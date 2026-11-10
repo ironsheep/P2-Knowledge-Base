@@ -103,7 +103,8 @@ time; the plan's Phase 1 tasks stay unstarted until all are answered.
 
 Sprint-start (`sprint-start` §1, §3) also owes him two decisions, recorded in *Sprint start — Phase 1*:
 the build number (recommended: none for Phase 1, agreed at Phase 2's start) and the leftover tasks
-(recommended: «#441» outside, «#435»–«#437» parked at backlog). And the final scope adjustment
+(recommended: «#441» outside, «#435»–«#437» parked at backlog; currently medium, `held:`, unstarted). And
+the final scope adjustment
 (`sprint-plan` §1) for the revision: the open register entries, shown to him as one group.
 
 *Note on labels:* Stephen's "Q1 yes, A" (2026-11-10) answered the earlier scope question "does the bench
@@ -741,10 +742,11 @@ and the sanctioned audit is recorded after them.
 
 **Re-cut check (`sprint-plan` §7).** Not due, judged against a Phase 1 reader (gate audit finding 5).
 Content no reader acts on: the pre-split gate-audit rounds and the "question as asked" history in Q1–Q6,
-about 165 of ~810 lines. Live for a Phase 1 reader: the header and revision, *Phases*, *Sprint start*,
+about 150 of 840 lines (round-2 audit measure). Live for a Phase 1 reader: the header and revision, *Phases*, *Sprint start*,
 the Q answers (rulings the tasks cite), §2, §3, §9–§11, the tables, Blast Radius and the split gate.
 Phase 2's sections (§4–§8, §12) are held, not finished: they still govern, because Phase 2's re-cut starts
-from them, so the act-differently test keeps them. Dead content is about a fifth, under the trigger. The
+from them, so the act-differently test keeps them. Dead content is under a fifth (about 35% even if the held Phase 2 sections were counted), under the
+trigger. The
 re-cut is due at Phase 2's start, when the incoming audit lands: that is when the pre-split rounds, the
 Phase 1 records and the superseded Phase 2 text are moved out to the archive. Revision lines stay until
 the retrospective reads them.
@@ -769,6 +771,12 @@ Resolutions (each hand-checked at its lines):
 8. Loose `validate-dod-release.py:1737` cite → `changed_files` at `audit-yaml-certification-record.py:111`
    and `:331` added.
 Fixes include reworded rules and new rows, so round 2 audits them.
+
+**Sanctioned gate audit, round 2 (fresh read-only agent, 2026-11-10): GATE MET, subject to the declared
+open questions 7–9 — 0 BLOCKS-GATE, 1 SHOULD-FIX, 2 MINOR.** All eight round-1 findings RESOLVED. Fixed:
+the Tasks note said `priority:` where the tasks carry `held:` (S-1); the re-cut line counts restated to
+the measure (M-2); the leftover-task recommendation now states the current state (M-3). Line-level, so
+no round 3. **The split's gate is met once Stephen answers the queued questions.**
 
 **Split-revision gate audit, round 1 (fresh read-only agent, 2026-11-10): GATE NOT MET — 1 BLOCKS,
 6 SHOULD-FIX, 3 MINOR.** Each was hand-checked at its lines before acting (range-file headings and row
@@ -808,7 +816,7 @@ verdict tokens (S-3); order 7 excludes the VO rows (M-2); range-8's sample keeps
 Sprint tag `evidence-trust`. All medium, no dependencies, ordered by `seq` 1–14 within medium («#441»,
 outside the sprint, sits at 14). Phase 2's YAML tasks «#435»–«#437» were parked at backlog before Stephen's
 answer and are restored to medium, ordered after the set, pending it (gate audit finding 2); each carries a
-`priority:` line naming the hold. Phase 2's own tasks are generated after its re-cut.
+`held:` line naming the hold. Phase 2's own tasks are generated after its re-cut.
 
 | Plan § | Deliverable | Task | seq |
 |---|---|---|---|
