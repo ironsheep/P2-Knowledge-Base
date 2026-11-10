@@ -60,7 +60,7 @@ control hits are listed in §4.
 | Branch | first instruction after a taken branch: 4 vs 5 clocks | P-A |
 | CALLA/CALLB | +1 clock: PTRA straddle vs target alignment | P-A |
 | USB | status bits [6],[3]–[0] by J/K/SE0/SE1; D[14] alone; one vs two WRPIN | P-G |
-| Control board | the weak-low recipe: released 0, pressed 1 | P-H |
+| ~~Control board~~ | ~~the weak-low recipe: released 0, pressed 1~~ — **dropped 2026-11-10 (plan Q6 = A): the recipe is removed from the KB instead of benched** | ~~P-H~~ |
 | optional | ADDS/ADDSX/SUBSX true sign; WAITxxx no-SETQ preset; TRGINT2/3 under STALLI; block rate slope | P-A / P-C |
 
 ## 3. Desk answers (no bench) — moved by the source search

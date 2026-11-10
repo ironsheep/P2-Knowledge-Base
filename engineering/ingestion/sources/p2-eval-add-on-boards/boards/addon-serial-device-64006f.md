@@ -22,4 +22,4 @@ user-controlled activity LEDs (**red + blue**) beside each microUSB socket.
 | 6 | Blue LED, 1 kΩ series resistor. Assert high to light. |
 | 7 | Red LED, 1 kΩ series resistor. Assert high to light. |
 
-> The v1.1 Rev B 5V note (ACC HDR/5V shunt jumper) applies to the Serial boards on the P2-ES Eval Board Rev B.
+> **Rev B 5V note — where the guide puts it.** The body note about the P2-ES Eval Board Rev B (shunt jumper across ACC HDR and 5V) sits in the **Serial Host** section only (`../p2-eval-add-on-boards-text.txt:113-115`; older edition `…-2020-edition-ocr-text.txt:70`). This Serial Device section carries no such note. The Revision History line for v1.1, in both editions, names the **Serial Device** board instead (`…-text.txt:405-407`; `…-ocr-text.txt:226`). The guide does not say which board the note was meant for; this extract does not decide it.

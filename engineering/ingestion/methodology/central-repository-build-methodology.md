@@ -100,14 +100,17 @@ Build a unified P2 knowledge repository aggregating all technical facts from aut
 - **HUB75 Adapter**: LED panel interface
 
 **P2 Eval Add-on Boards (8 individual boards)**:
-- **LED Array Board** (#64006A): 8 LEDs with current limiting
-- **Switch Array Board** (#64006B): 8 momentary push switches
-- **Potentiometer Board** (#64006C): 8 10kΩ potentiometers
-- **Servo Header Board** (#64006D): 8 3-pin servo connectors
-- **Sensor Board** (#64006E): Temperature, light, sound sensors
-- **Prototyping Board** (#64006F): Breadboard area
-- **Digital I/O Board** (#64006G): LEDs + switches combo
-- **Analog I/O Board** (#64006H): Potentiometers + analog sensors
+- **Control** (#64006A): four push-buttons and four blue LEDs
+- **Serial Host** (#64006B): twin USB-type A sockets, each with a current-limited load switch
+- **LED Matrix** (#64006C): 8 x 7 grid of Charlieplexed green LEDs on 8 I/O pins
+- **Digital Video Out** (#64006D): HDMI-type connector
+- **Mini Prototyping** (#64006E): 8x12 grid of plated thru-holes
+- **Serial Device** (#64006F): two microUSB-type sockets, each with two activity LEDs
+- **Goertzel** (#64006G): pads for non-contact switching or position sensing
+- **AV Breakout** (#64006H): headphone and microphone sockets, 4x RCA (audio or video), VGA socket
+
+_(Corrected 2026-11-10: this list previously carried eight invented board names that are not #64006 boards.
+The per-board source docs are `sources/p2-eval-add-on-boards/boards/addon-*-64006?.md`.)_
 
 ## Authoritative Sources for First Pass
 
@@ -200,14 +203,14 @@ spin2-v51/                                     # 🏆 100% trust - COMPLETE
 ├── propplug-rev-e/                           # 🏆 100% trust - Programmer
 ├── universal-motor-driver/                   # 🏆 100% trust - Motor control
 └── p2-eval-add-on-boards/                    # 🏆 100% trust - 8 I/O boards
-    ├── #64006A - LED Array Board
-    ├── #64006B - Switch Array Board
-    ├── #64006C - Potentiometer Board
-    ├── #64006D - Servo Header Board
-    ├── #64006E - Sensor Board
-    ├── #64006F - Prototyping Board
-    ├── #64006G - Digital I/O Board
-    └── #64006H - Analog I/O Board
+    ├── #64006A - Control
+    ├── #64006B - Serial Host
+    ├── #64006C - LED Matrix
+    ├── #64006D - Digital Video Out
+    ├── #64006E - Mini Prototyping
+    ├── #64006F - Serial Device
+    ├── #64006G - Goertzel
+    └── #64006H - AV Breakout
 ```
 
 ### Analysis & Synthesis Documents
@@ -269,7 +272,7 @@ spin2-v51/                                     # 🏆 100% trust - COMPLETE
 │   └── addons/
 │       ├── wx-wifi.yaml
 │       ├── p2-wx-adapter.yaml
-│       ├── led-array-board.yaml     # #64006A
+│       ├── addon-control-board.yaml # #64006A
 │       └── ...                      # 13+ addon modules
 └── metadata/
     ├── sources.yaml                   # Source document registry

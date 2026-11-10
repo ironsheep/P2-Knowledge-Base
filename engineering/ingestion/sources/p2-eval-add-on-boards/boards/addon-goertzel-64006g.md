@@ -2,7 +2,12 @@
 
 **Part:** #64006G · **Series:** P2 Eval Add-on Boards (#64006) · **Source:** Product Guide v2.0 (1/12/2021)
 **Cross-edition delta:** the 2020 #64006-ES edition's Goertzel had **probe posts**; **v2.0 (Rev B) replaced
-them with touch switch pads** (the documented edition change). Pin map/function otherwise consistent.
+them with touch switch pads** (the documented edition change). The pin map also differs at three
+offsets, which the Revision History does not mention: older edition I/O 4 *"Scope Turret - Signal X"*,
+I/O 5 *"Scope Turret - Signal Y"*, I/O 6 *"Green LED with 1 kΩ series resistor. Assert high to light."*
+(`../p2-eval-add-on-boards-2020-edition-ocr-text.txt:163, 171-173`); v2.0 I/O 4 *"Switch pad (Left)"*,
+I/O 5 *"Switch pad (Right)"*, I/O 6 *"Switch pad common reference"* (`../p2-eval-add-on-boards-text.txt:310-314`).
+I/O 0–3 and 7 are the same in both.
 
 **Image:** `../assets/images-p2-eval-add-on-boards-2026-06-22/img-011.png` (Rev B touch-pad board photo). See `image-catalog.md`.
 

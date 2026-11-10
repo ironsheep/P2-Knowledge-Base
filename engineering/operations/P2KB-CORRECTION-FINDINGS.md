@@ -23,7 +23,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **No inference or derivation.** Every correction must trace to an authoritative source. Aligning a file to an authority it contradicts is fine; **inventing a value or claim that no source states — by computation, reasoning, or "it must logically be" — is not.** If a change can only be justified by inference, log it as a finding that needs a source. Match the source's wording, not an interpretive paraphrase.
 
-**Next finding ID: `F-644`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-646`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -50,6 +50,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-11-07 at the Assembly Reference v3.1.12 release (F-625, F-626, F-631, F-634, F-635, F-639, F-268) → `correction-sweeps/2026-11-07-assembly-v3.1.12-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-07, KB findings served (F-637, F-636, F-569, F-567, F-564, F-545, F-377, F-375, F-372, F-361, F-359, F-352, F-347, F-337, F-320) → `correction-sweeps/2026-11-07-kb-closure-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-07 at the I/O & Smart Pins v1.0.12 release (F-356, F-202) → `correction-sweeps/2026-11-07-iosp-v1.0.12-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-11-10 by the #64006A Control add-on re-extraction (F-344) → `correction-sweeps/2026-11-10-control-addon-reextraction-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-06 at the XBYTE Guide v1.1.2 release (F-627, F-628) → `correction-sweeps/2026-11-06-xbyte-v1.1.2-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-06 at the P2AN003 v1.0.3 release (F-561) → `correction-sweeps/2026-11-06-p2an003-v1.0.3-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-06 at the P2AN007 v1.0.4 release (F-565) → `correction-sweeps/2026-11-06-p2an007-v1.0.4-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -72,6 +73,23 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the Control add-on re-extraction (2026-11-10) — F-644, F-645
+
+### F-645 — `addon-control-board.yaml` gives the button resistor a purpose the guide does not, and serves an unsourced weak-low recipe — `CONFIRMED` (found 2026-11-10, the evidence-trust plan's gate audit round 2)
+> **KB decision:** in batch v1.26.1
+The batch is the evidence-trust sprint's KB release; rewrite the version here when Stephen picks it.
+1. `deliverables/ai/P2/hardware/addon-control-board.yaml:18-19` `description`: *"each active-high tactile push switch has a 470 ohm series resistor **so the I/O pin reads high** while the button is pressed."* The guide gives the resistor's purpose as *"to allow the I/O pin to be driven low while the button is asserted"* (v2.0 p.2, `engineering/ingestion/sources/p2-eval-add-on-boards/p2-eval-add-on-boards-text.txt:60-64`). "Reads high while pressed" is right, and comes from "active-high", not from the resistor. Same paraphrase class as the extract defect F-344 closed.
+2. The weak-low drive recipe (Q6 = A in `engineering/planning/P2KB-EVIDENCE-TRUST-SPRINT-PLAN.md`: removed, not benched) sits at `:60`, `:64`, `:68`, `:72` (offset notes) **and** in `code_patterns.spin2.initialization` `:108-110` (the `WRPIN … P_LOW_15K` / `PINLOW` lines and their comment). No source states the released-state level.
+**Proposed correction:** (1) the description says the buttons are active high (the pin reads high while pressed) and that each has a 470 ohm series resistor so the pin may be driven low while the button is held, as the guide says; (2) the recipe goes from all five places. The offset notes keep "470 ohm series resistor; active high (pressed = high)" and the debounce advice. The init example keeps the LED lines, and its code block still compiles (`audit-kb-code-compiles.py`). The released-state unknown is recorded in `KNOWLEDGE-GAPS.md`.
+
+### F-644 — `addon-goertzel-touch.yaml` says the earlier Goertzel board differed only in its probe posts; the earlier guide's pin map differs at I/O 4, 5 and 6 — `CONFIRMED` (found 2026-11-10, the #64006 boards paraphrase sweep)
+> **KB decision:** in batch v1.26.1
+The batch is the evidence-trust sprint's KB release; rewrite the version here when Stephen picks it (the release gate's stale-decision check refuses it otherwise).
+`deliverables/ai/P2/hardware/addon-goertzel-touch.yaml:43-46` `board_revision_note` says *"Pin map and function are otherwise consistent across editions"*, and `:51-53` `board_revisions.earlier_revision.difference` says *"Probe posts instead of touch switch pads. The guide states no other difference."* The older #64006-ES edition's Goertzel pin map gives I/O 4 *"Scope Turret - Signal X"*, I/O 5 *"Scope Turret - Signal Y"*, I/O 6 *"Green LED with 1 kΩ series resistor. Assert high to light."* and describes *"a green activity LED"* (`engineering/ingestion/sources/p2-eval-add-on-boards/p2-eval-add-on-boards-2020-edition-ocr-text.txt:163, 171-173`); v2.0 gives I/O 4 *"Switch pad (Left)"*, I/O 5 *"Switch pad (Right)"*, I/O 6 *"Switch pad common reference"* (`…-text.txt:310-314`). The v2.0 Revision History names only the pads (`…-text.txt:409-410`), which is what the YAML's "the guide states" leaned on. I/O 0–3 and 7 match.
+**Proposed correction:** `earlier_revision.difference` states the probe posts **and** the three offsets that differ (4 and 5 = scope probe posts X and Y; 6 = a green LED, assert high to light); `board_revision_note` drops "otherwise consistent". Both name the earlier edition as the #64006-ES set guide, without the "2020" label (that label rests on the PDF's export date; see the add-on boards extraction audit). The extract `boards/addon-goertzel-64006g.md` is already corrected.
 
 ---
 
@@ -510,33 +528,6 @@ document staged*. It has one. That plan line is wrong and is corrected in «#318
 - **F-093 (`WONTFIX`):** `lockrel.yaml` C-flag polarity — the appendix's "inverted" claim is the error; the YAML is correct (C = lock-was-held).
 - **F-114b (`RESOLVED-INVALID`):** the MIDI display modes KEYBOARD / GRID / ROLL / MONITOR do **not** exist in PNut v55 — do **not** add them to `midi.yaml` (it carries an explicit `not_supported:` claim).
 - **Verified-resolved (don't re-chase):** the Jan-2026 streamer KB audit's issues were all reconciled in the 2026-05/06 passes (DAC routing, 32-pin groups, mode encoding, xcont/xzero phase wording, setxfrq 2³¹ formula, streamer symbols). Only the XZERO concept text was open and is fixed (F-003).
-
----
-
-## Five defects surfaced while ending the drive-strength mislabel class (2026-08-25, «#296» §5) — F-342…F-346
-
-> **Origin.** All five were found while correcting F-321…F-324 — three of them only because
-> R8 forces a **semantic read** of every example after it compiles. Three are fixed in that same
-> pass and marked so; two are not this task's repair and are filed for the head that owns them.
-> Every line number below was read off disk on 2026-08-25.
-
-### F-344 — the derived board extract contradicts itself in one sentence about switch polarity — `CONFIRMED`
-> **KB decision:** not KB: the derived extract in the ingestion tree
-
-> **Where:** `engineering/ingestion/sources/p2-eval-add-on-boards/boards/addon-control-64006a.md:9-11`
-> — *"each **active-high** push-button has a **470 Ω series resistor** so the I/O pin is **driven
-> low** while the button is asserted."*
->
-> **Active-high and driven-low-when-asserted cannot both be true of the same switch.** The rest of
-> that same file says active high in the pin map (`:20-23`), and the shipped
-> `hardware/addon-control-board.yaml:16-20` says *"the I/O pin reads high while the button is
-> pressed"* — so the KB already resolved it the other way. The extract's own summary sentence is
-> the outlier.
->
-> **Ingestion-tree defect, not a YAML edit** — this file is derived source-research and is frozen
-> to KB maintenance. Same class as **F-341** (our own derived documents inside the truth root).
-> **What is owed:** re-read the #64006A Product Guide v2.0 page and correct the extract's summary
-> sentence, or record why the guide itself says both.
 
 ---
 

@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-033`**
+> **Next erratum ID: `E-034`**
 
 ## What this register is for
 
@@ -115,6 +115,7 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-030 | P2 Hardware Manual | the serial loader's line format says the signal "should be inverted … data bits are high for 0"; the Silicon Doc, the loader's receive configuration and its autobaud pattern are plain non-inverted 8-N-1 | diverges deliberately (`serial_loader.yaml` copied it until «#459») | `CONFIRMED` |
 | E-031 | Spin2 Documentation v55 | the DAT Cog-exec example gives `ORG $100` a default cog limit of **`$1F8`**; the assembler gives `$200` (CP-045) | follows the assembler (`org.yaml`) | `CONFIRMED` |
 | E-032 | P2 Documentation v35 (Rev B/C) | the XZERO paragraph gives the ~1/3 NCO fraction as **`%5555_5555`**; the same section's SETXFRQ table gives 1/3 as **`$2AAA_AAAA+1`** | follows the table (`xzero.yaml`) | `CONFIRMED` |
+| E-033 | #64006 Eval Add-on Guide (v1.1 and v2.0) | the Rev B 5V shunt note sits in the **Serial Host** section; the v1.1 Revision History says it was added for the **Serial Device** board | follows the body (`addon-serial-host.yaml`) | `CONFIRMED` |
 
 ---
 
@@ -937,6 +938,27 @@ XZERO paragraph removes it. Erratum.
 document's other value (v1.26.0 change-set audit fix pass, 2026-11-09, «#467»). The Assembly
 Language Reference master `part-i/chapter-05-hardware.md:325` still carries `%5555_5555` (manual
 reach row).
+
+## E-033 — the Rev B 5V shunt note: placed under Serial Host, recorded as added for Serial Device · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **#64006 P2 Eval Add-on Boards Guide**, v2.0 (and the older #64006-ES edition, same text) | the **Serial Host** board section | *"Note that the Serial Host accessory board requires 5V to function. When used with the P2-ES Eval Board Rev B, the shunt jumper must connect that board's ACC HDR and 5V pins to supply 5V to its I/O Pin Breakout Edge Headers."* | `sources/p2-eval-add-on-boards/p2-eval-add-on-boards-text.txt:113-115`; older edition `…-2020-edition-ocr-text.txt:70` |
+| Against (same document) | the same, **Revision History** | Version 1.1 | *"Updated for Propeller 2 ES Eval Board Rev B note regarding the need to connect the ACC HDR/5V pins with a shunt jumper to supply 5V power to the **Serial Device** board via the I/O Pin Breakout Edge Headers."* | `…-text.txt:405-407`; older edition `…-ocr-text.txt:226` |
+
+**OUR FINDING.** The document disagrees with itself about which board the note is for. The body
+places it under Serial Host only; the Serial Device section (`…-text.txt:258-284`) carries no 5V
+note. Which board needs the shunt is **not established** — a gap, not a fact; the board's own
+schematic or Parallax would settle it.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — one consistent board name in
+both places. Erratum.
+
+**Evidence tier:** the document against its own revision history, both editions read; no schematic
+held, no bench. · **Reached our KB?** Follows the body: `hardware/addon-serial-host.yaml:70-77`
+carries the note; `hardware/addon-serial-device.yaml` carries none. Our derived extract
+`boards/addon-serial-device-64006f.md` had merged the two into "applies to the Serial boards"; it
+now records both placements (2026-11-10).
 
 ---
 

@@ -1,7 +1,7 @@
 # P2KB evidence-trust sprint — plan
 
-**Head:** yaml:p2kb. **Status:** DRAFT — Q1–Q3 answered; gate audit round 1 returned GATE NOT MET
-(2026-11-10); fixes applied, two questions to Stephen open (Q4, Q5); not ready for tasks.
+**Head:** yaml:p2kb. **Status:** READY (2026-11-10) — Q1–Q6 answered; Planning Gate met on audit round 3
+(rounds 1 and 2 GATE NOT MET, fixed). Next: `sprint-start`, then `plan-to-tasks`, on Stephen's word.
 **Bench catalogue:** `engineering/analysis/2026-11-10-bench-catalogue.md` (families F01–F23, programs,
 desk answers, search record, not-on-our-rig list) — the line lists §4–§9 act on.
 **Standard:** `engineering/ingestion/AUTHORITATIVE-SOURCES.md` Part 1 (adopted 2026-11-09, commits
@@ -17,7 +17,7 @@ Per the project overlay, this plan **points at** the study and registers; it doe
    Stephen's words) (`p2-eval-add-on-boards-2020-edition-ocr-text.txt:45,56-59`:
    active-high buttons; the 470 Ω lets the pin be driven low while a button is held). S-3 is refuted,
    "pressed = high" stays served, and E-006 is resolved as a misreading (§10). Only the weak-low drive
-   recipe is unproven advice: one program in visit V4 (P-H) proves it.
+   recipe is unproven advice; by Q6 (answered A, 2026-11-10) it is removed, not benched.
 2. **Answered 2026-11-10, "yes A":** `silicon_errata:` stays its own key with the standard's one shape;
    it is added to the toolbox key map as a recognised key; non-erratum traps go under `anti_patterns:`.
    *(The question as asked:)* **Erratum record shape vs the toolbox trap shape.** The debug-toolbox plan (TOOLBOX-PLAN.md §2) gives
@@ -39,11 +39,17 @@ Per the project overlay, this plan **points at** the study and registers; it doe
 4. **The standard's Outcome row (§2, S-12).** Part 1 "changes only on Stephen's rulings"
    (`AUTHORITATIVE-SOURCES.md:9`), so the §1.5.4 correction needs his word. *Recommended:* yes — it fixes
    a drafting defect without changing any rule. **Answered 2026-11-10, "yes A".**
-5. **The bench rig for visits V2–V4 (§9).** Facts about the rig need his confirmation: jumpers P0→P2 and
-   P1→P3 for V3; the #64006A header at base 0 taking P0–P7 for V4; relative-pin pairs P4/P5 and P32–P47
-   free for V2. *Recommended:* confirm as listed. *Asked 2026-11-10.*
+5. **The bench rig for visits V2–V3 (§9).** Facts about the rig need his confirmation: jumpers P0→P2 and
+   P1→P3 for V3; relative-pin pairs P4/P5 and P32–P47 free for V2 with no wiring. *Recommended:* confirm as
+   listed. *Asked 2026-11-10; V4 left the question when Q6 dropped it.* **Answered 2026-11-10:** "yes bench
+   can be wired that way for the runs."
 
-6. **Visit 4 (P-H) — HELD for the re-extraction (Stephen, 2026-11-10: "put the re-extraction first before
+6. **Answered 2026-11-10, "yes A": visit 4 (P-H) is dropped and the weak-low recipe is removed** from
+   `hardware/addon-control-board.yaml` in this sprint's change set (offset notes 4–7 and the init code
+   example; §4); the notes keep "470 ohm series resistor; active high (pressed = high)" and the debounce
+   advice. The released-state level is a
+   removed unknown and is recorded in `KNOWLEDGE-GAPS.md` with the others (§10). *(The question's history:)*
+   **Visit 4 (P-H) — HELD for the re-extraction (Stephen, 2026-11-10: "put the re-extraction first before
    we decide this").** Our extraction `engineering/ingestion/sources/p2-eval-add-on-boards/boards/addon-control-64006a.md`
    ("Function") paraphrases the guide's "to allow the I/O pin to be driven low while the button is asserted"
    as "so the I/O pin **is driven low** while the button is asserted" — reversing its sense and likely the
@@ -55,6 +61,13 @@ Per the project overlay, this plan **points at** the study and registers; it doe
    seven board extractions in `boards/` for the same paraphrase class. Then put the visit-4 question again:
    (A) drop V4 and remove the weak-low recipe line, or (B) keep V4 to prove it — recommendation A unless the
    re-extraction finds a source for the released state.
+   **Re-extraction done 2026-11-10:** the guide's sentence is the same word for word in both editions, and the
+   paraphrase was ours (F-344, closed and swept). **No source states the released-state level**: neither
+   edition says pull-down, pull-up or float, there is no schematic, and the photo shows only the series-resistor
+   networks. Recommendation A stands. The sweep also produced **F-644** (a served Goertzel edition claim → this
+   sprint's change set), **E-033**/**G-031** (the guide's Rev B note placement) and three extract fixes. The
+   extraction audit records an unexplained edition-date labelling question. Visit-4 question re-asked
+   2026-11-10.
 
 *Note on labels:* Stephen's "Q1 yes, A" (2026-11-10) answered the earlier scope question "does the bench
 work for the unknown families belong in this sprint?", not this list's Q1.
@@ -128,6 +141,19 @@ before and after.
   `KNOWLEDGE-GAPS.md`; F-354 stays held for the #64013 schematic.
 - HUBSET reserved `D[31:28]` values (`hubset.yaml:49`): NO-CODE, removed; not benched (a reserved mode
   can change clock or reset state).
+- **#64006 board pages (Q6 = A, 2026-11-10; F-644, F-645).** `hardware/addon-control-board.yaml`: the
+  weak-low recipe goes from all five places (offset notes `:60,64,68,72`; `code_patterns.spin2.initialization`
+  `:108-110`), and `description` `:18-19` stops crediting the resistor with "reads high" (F-645); the
+  released-state unknown goes to `KNOWLEDGE-GAPS.md`. The init block's compile-manifest entry
+  (`engineering/tools/validation/kb-compile-manifest/hardware/addon-control-board.yaml`, `at:
+  code_patterns.spin2.initialization`) gets its `fp` refreshed in the same change. `hardware/addon-goertzel-touch.yaml`
+  `board_revision_note` `:43-46` and `board_revisions.earlier_revision.difference` `:51-53` state the
+  earlier edition's I/O 4–6 differences (F-644). **Verify:** normal — the two files say what F-644 and
+  F-645 propose, and a grep of `addon-control-board.yaml` for `P_LOW_15K` and `weak` returns nothing;
+  edge — `addon-goertzel-touch.yaml` does not call the earlier guide "2020" (its edition date is
+  unconfirmed, add-on boards extraction audit); error — the init code block still compiles with its
+  refreshed manifest fingerprint (`audit-kb-code-compiles.py` reports no MOVED or stale entry), and a grep
+  for "otherwise consistent" in `addon-goertzel-touch.yaml` returns nothing.
 Every removed unknown is recorded in `KNOWLEDGE-GAPS.md` (§10). **Method:** by hand or by script with the
 doctrine's audits (*a scripted change is done only when an audit proves it changed nothing else*): per-file
 diff shape, parsed-data before/after differing by exactly the intended keys, every other file byte-identical.
@@ -148,9 +174,10 @@ error — no related link or alias is lost (crossref validator count unchanged e
   `$1F8`+ is never loaded; serve the `$1F8` image limit as the trap (`guides/pasm2-getting-started.yaml:133`,
   `language/pasm2/org.yaml:42,48`). SOURCE-ERRATA E-031 stays `CONFIRMED` on legality (the assembler's
   `$200` default, CP-045); its KB-side line changes from "follows the assembler" to the load-range trap.
-- **S-3** (refuted): button polarity stays as served. The weak-low recipe is kept in the working tree
-  only until P-H runs; the change set is released after the bench visits, so at release it is either
-  proven by P-H or removed — it never ships unproven.
+- **S-3** (refuted): button polarity stays as served. The weak-low recipe in
+  `hardware/addon-control-board.yaml` is removed in this change set (Q6 = A; target and verification in §4,
+  *#64006 board pages*); no source states the released-state level, and that unknown goes to
+  `KNOWLEDGE-GAPS.md` (§10).
 - ~50 REWORD-AS-TRAP clauses (S-34): DIR/OUT not OR'd across cogs (7 files, incl. S-26), hub PC range
   `$7FFFF` on the 512 KB part (11), slice `(addr>>2)&7`, ADDCTx passed-target, Z during reset, SINC2/SINC3
   samples to discard, USB IN on FIFO room, label length 30, crystal wait `/100`, SETXFRQ ~1/3, TRGINT1
@@ -242,7 +269,7 @@ printed, analysis hand-traced) and results are recorded to §1.5.4 (hash include
 | P-E DAC TT | modes %00010/%00011 at TT %00/%01; TT %10/%11 on even and odd pins; a second pin pair | P0–P7 relative |
 | P-F events & sync serial | EF-015 restart vs acknowledge; EF-090 separated arms (gap, enable order, clock rate) | P4–P6 relative |
 | P-G USB pair | status bits [6],[3]–[0] by J/K/SE0 duration and SE1; D[14] alone; one vs two WRPIN | P0/P1 + jumpers P0→P2, P1→P3 |
-| P-H control add-on | the served weak-low recipe: released reads 0 and pressed reads 1 under `P_LOW_15K` with DIR high; control: weak-high reads 1 both ways (no pull-down effect) | #64006A on a header at base 0 |
+| ~~P-H control add-on~~ | **dropped (Q6 = A, 2026-11-10)** — the recipe it would have proven is removed instead | — |
 | P-I S-branch `##` (F01) | backward `##Label` on the 46 other S-branches, cog and hub, with sleds | bare |
 | P-J SETQ spans & block ops (F02, F14) | SETQ separated by 0/1/2/4 instructions (and a cancelled one) for DIR/OUT/FLT/DRV/BITx/WRPIN/WXPIN/WYPIN/AKPIN; block count limits, first-LUT out of range, FIFO-slice delay, SETQ2 rates, 3–10-long timing, slice phase | P0–P7, P32–P47 |
 | P-K cog lifecycle (F03, F04, F21, F22) | state after COGINIT D[5]=1 / running / stopped / free (C, Z, Q, stack, pending ALT/AUG, skip, REP, PA/PB, DIRB/OUTB, CT2/CT3, ALLOWI, INT defaults, accumulators) and the extra-stack cause; the 12 event flags at cog start; COGINIT-to-first-instruction clocks; COGSTOP/restart and the lock pool (VO-J-056) | P0–P2, P32–P34 |
@@ -253,7 +280,7 @@ printed, analysis hand-traced) and results are recorded to §1.5.4 (hash include
 
 **Visits:** **V1** bare board — P-A, P-B, P-I, P-J (pin arms on free pins), P-K, P-L, P-O, P-D, then P-C last.
 **V2** relative-pin routing, no wiring — P-E, P-F, P-M, P-N, and P-G's own-receiver arms. **V3** jumpers
-P0→P2, P1→P3 — P-G's SE1 and D[14] arms, gated on a continuity check. **V4** (Q1) — P-H. The run sheet for
+P0→P2, P1→P3 — P-G's SE1 and D[14] arms, gated on a continuity check. ~~**V4** — P-H~~ dropped (Q6 = A). The run sheet for
 each visit follows the doctrine (*at the bench, the run is his*): programs, run times, what "done" looks
 like; analysis is ours. Each question gets a `VERIFICATION-OPPORTUNITIES.md` row before its rig is written
 (new rows for F01–F05, F07, F08, F12, F17, F23 and the F10 extension; existing rows cited where they exist).
@@ -283,7 +310,7 @@ served text (§4) and recorded in `KNOWLEDGE-GAPS.md` with their rig need.
 - `KNOWLEDGE-GAPS.md`: every unknown removed from served text in §4 and every not-on-our-rig line, with
   its rig need.
 - `VERIFICATION-OPPORTUNITIES.md`: the §9 rows.
-- `P2KB-CORRECTION-FINDINGS.md`: one `F-NNN` per root-cause batch the release drains (next id F-644), each
+- `P2KB-CORRECTION-FINDINGS.md`: one `F-NNN` per root-cause batch the release drains (next id F-646 — read the register's counter, not this line), each
   with its decision line, so `audit-kb-pending.py` sees the batch.
 **Verify:** normal — `audit-kb-pending.py --session` lists every new entry with a decision; edge — an entry
 that changes an existing one (E-006, E-015, E-017, E-031) keeps its history in the register's own
@@ -340,6 +367,7 @@ a defect seen in the live read is the next release now, per `release-yamls`.
 | `engineering/ingestion/AUTHORITATIVE-SOURCES.md` | §2 Outcome row |
 | `hardware-verification/EF-INDEX.md` (new), `README.md`, `P2-EMPIRICAL-FINDINGS.md` (header legend; new entries only) | §2, §3, §9 |
 | `deliverables/ai/P2/**` — ~97 clause files, ~269 unknown-bearing files, ~199 EF-citing files, 19 erratum files (overlapping sets) | §4–§9 |
+| `hardware/addon-control-board.yaml` `description`, offset notes 4–7, `code_patterns.spin2.initialization` (weak-low recipe removed, Q6 = A; F-645) and its `kb-compile-manifest/hardware/addon-control-board.yaml` entry (`fp` refreshed); `hardware/addon-goertzel-touch.yaml` `board_revision_note`, `board_revisions.earlier_revision` (F-644) | §4 |
 | `architecture/silicon_errata.yaml` | §5, §8 |
 | `kb-compile-manifest/language/pasm2/{augs,augd}.yaml`, `concepts/setq_block_ops.yaml` | §8 |
 | `SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`, `VERIFICATION-OPPORTUNITIES.md`, `COMPILE-PROOFS.md`, `P2KB-CORRECTION-FINDINGS.md` | §10 |
@@ -388,8 +416,9 @@ index, `TOOLBOX-PLAN.md`, the contract-gaps plan and dispatch rules):
   unknown is ours to turn into a known ("we can do that on their behalf").
 - 2026-11-10 — fold the trivially-safe set into this plan ("yes recommendation"); bench work for the
   unknown families in this sprint ("Q1 yes, A"); manuals follow the YAML, documentary differences fed back
-  to Parallax; Q1 board held, guide sufficient; Q2 "yes A"; Q3 "yes both"; F-354's served half in scope
-  ("yes your recommendation").
+  to Parallax; Q1 board held, guide sufficient; Q2 "yes A"; Q3 "yes both"; Q4 "yes A"; F-354's served half
+  in scope ("yes your recommendation"); "put the re-extraction first before we decide this" (visit 4),
+  then Q6 "yes A" — visit 4 dropped, the weak-low recipe removed.
 - 2026-10-13 — derived content does not ship; 2026-10-09 — tests we publish from must prove beyond
   doubt, our reasoning is not a source, the compiler decides legality; 2026-10-08 — bench only where
   sources are silent; 2026-10-07 — a tool's limits are not KB facts (applied to the Spin2 clock counts);
@@ -399,11 +428,14 @@ index, `TOOLBOX-PLAN.md`, the contract-gaps plan and dispatch rules):
 **2. Intent** — asked and answered: §1 *Intent* quotes the 2026-11-09/10 answers; *done* and the one
 release are his ("one change set, one release", folded set).
 
-**3. Decisions and open items** — Q1–Q3 answered by Stephen (quoted above); every design decision maps to
+**3. Decisions and open items** — Q1–Q6 answered by Stephen (quoted above); every design decision maps to
 a section (Q2 → §8, Q3 → §11, Spin2 clocks/PLL/VCO/HUBSET → §4 and §7, order → §1). Register items
 (`audit-kb-pending.py --session`, 2026-11-10): F-354 served half **taken** (§4); F-643, F-640 close with
 «#467»; F-566, F-562 held for Stephen; F-571, F-344, F-332, F-341 not KB — all **declined for this sprint
-by Stephen** ("yes your recommendation", 2026-11-10).
+by Stephen** ("yes your recommendation", 2026-11-10). Since then: F-344 closed by the Q6 re-extraction
+(2026-11-10, swept), and that re-extraction filed **F-644** (`addon-goertzel-touch.yaml` edition claim);
+gate audit round 2 filed **F-645** (`addon-control-board.yaml` resistor purpose + the recipe's five
+places). Both join this sprint's change set in §4 (*#64006 board pages*).
 
 **4. Premises** (commands recorded):
 - Tree clean under the KB, latest tag v1.26.0: `python3 engineering/tools/validation/audit-kb-pending.py --session` → "Uncommitted under deliverables/ai/P2/: 0 … Commits touching it since the tag: 0".
@@ -414,7 +446,7 @@ by Stephen** ("yes your recommendation", 2026-11-10).
 - Bench line lists: `engineering/analysis/2026-11-10-bench-catalogue.md` §1 (from `grep -rniE 'not (documented|established)' --include=*.yaml deliverables/ai/P2`, 542 raw hits, 2026-11-10).
 - No tool reads erratum key names: `grep -rn "silicon_errata\|\"affects\"\|'rule'" engineering/tools --include=*.py` → no hit (research 2026-11-10); manifest coupling at `kb-compile-manifest/language/pasm2/augs.yaml:5`.
 - `documentation_source` is stripped: `sed -n 45,53p engineering/tools/generate-p2kb-index.py | grep -c documentation_source` → 1.
-- Hardware: Stephen holds the #64006A board (2026-11-10); every rig stays on free pins P0–P7, P32–P47 (memory *bench free pins*, 2026-09-26); no clock changes. The V2–V4 rig details (jumpers, header placement) await his confirmation (Q5).
+- Hardware: every rig stays on free pins P0–P7, P32–P47 (memory *bench free pins*, 2026-09-26); no clock changes. The V2–V3 rig details are confirmed by Stephen (Q5, 2026-11-10: "yes bench can be wired that way for the runs"): V2 no wiring, P4/P5 and P32–P47 free; V3 jumpers P0→P2, P1→P3. The #64006A is no longer needed (Q6 = A).
 - *Counts marked "~" (clauses, unknown lines, universals) are from audit returns, not instruments;* the
   executing task derives each exact line list from the grep and the catalogue before editing (named
   unknown U1).
@@ -440,23 +472,45 @@ no rig changes the clock; P-C contains its hang risk with a fresh cog per trial.
 **Gate audit, round 1 (fresh read-only agent, 2026-11-10): GATE NOT MET — 3 BLOCKS-GATE, 10 SHOULD-FIX,
 4 MINOR.** Resolutions:
 1. Research not durable → `engineering/analysis/2026-11-10-bench-catalogue.md` written and cited (header, §4 premises).
-2. Part 1 edited without a ruling → §2 made subject to Q4, asked.
+2. Part 1 edited without a ruling → §2 made subject to Q4 (answered "yes A", 2026-11-10).
 3. Gate (a) not prototyped → prototype run, counts in §11; `untested`/`not_affected` values exempt.
 4. S-3 attribution → Q1 text says the re-reading is the author's.
-5. Unproven recipe served → §5: never ships unproven (released only after P-H, or removed).
+5. Unproven recipe served → §5: never ships unproven — removed (Q6 = A, 2026-11-10).
 6. "No mention of Parallax" vs KNOWN BUGS → §5 S-25: grounds stay in `source:`, served trap unattributed.
 7. Derived interrupt-save lines → moved from §7 to bench family F05.
 8. Listing edition and line locators → §7: v33_01j by routine, datasheet by page.
 9. `related:` in the erratum shape → §8 keeps `title` and `related`.
 10. Tool-kind list → §3 takes it from the index.
 11. Blast radius → task-execution overlay line, quick-queries, cert-bundle fixtures, README counts, index regeneration added.
-12. Rig facts → Q5, asked after Q4.
+12. Rig facts → Q5 (answered 2026-11-10: "yes bench can be wired that way for the runs").
 13. Verification cases → added to §7, §10, §12.
 14. Citations → `silicon-doc-text.txt:376`; `addon-rtc.yaml:100-101,109,154`; `language/pasm2/org.yaml:42,48`; `language/spin2/methods/getms.yaml:54`; manifest paths with prefix.
 15. Status line → updated.
 16. Label ambiguity → note under the questions.
 17. E-031 → §5 states it stays CONFIRMED on legality and its KB-side line changes.
 
-**Round 2** audits these fixes after Q4 and Q5 are answered.
+**Gate audit, round 2 (fresh read-only agent, 2026-11-10): GATE NOT MET — 2 BLOCKS-GATE, 2 SHOULD-FIX,
+2 MINOR.** Round-1 findings: 16 RESOLVED, #3 not re-verified (prototype counts not re-run). Each finding
+was hand-checked at its lines before acting. Resolutions:
+1. F-644 had no section with a target → §4 *#64006 board pages* (target, normal/edge/error).
+2. §10 "next id F-644" collided → §10 now reads the register's counter (F-646).
+3. The recipe also lives in the init code example (`addon-control-board.yaml:108-110`) → §4 names all five
+   places; the code block's compile is the error case. The same read found the `description` at `:18-19`
+   crediting the resistor with "reads high" → **F-645**, in §4.
+4. The recipe removal had no verification and no gap → §4 verification (grep `P_LOW_15K`/`weak` empty); the
+   released-state unknown is a §4 removed unknown, so §10 records it.
+5. Stale wording → resolutions 2 and 12 updated; the header updated with this verdict.
+6. Count of 97 not confirmed by the auditor → round 3 re-runs it.
 
-*Questions open: Q4, Q5.*
+**Gate audit, round 3 (fresh read-only agent, 2026-11-10): GATE MET — 0 BLOCKS-GATE, 1 SHOULD-FIX,
+2 MINOR.** All round-2 findings RESOLVED; round-1 #3 RESOLVED (the §11 prototype re-run printed the
+plan's counts exactly; the clause-file grep counts 97). Hand-checked, then fixed:
+1. The init block's compile-manifest entry (`kb-compile-manifest/hardware/addon-control-board.yaml`, `fp`
+   `29621392c25ab514`) would go stale → §4 bullet, its error case and the File table name it.
+2. The "2020" edge case named a file that never carried it → narrowed to `addon-goertzel-touch.yaml`.
+3. Gate §3 said "Q1–Q3 answered" → Q1–Q6.
+These are line-level fixes (a named file and two wordings), so no round 4 (gate-audit brief, *When*).
+Not checked by any round: the ~269 / ~199 counts (U1 re-derives every list per task) and the sources
+behind §5–§8 beyond the sampled citations.
+
+*No questions remain.*
