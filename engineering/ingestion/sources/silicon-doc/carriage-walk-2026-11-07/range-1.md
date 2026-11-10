@@ -1,7 +1,7 @@
 # Silicon Doc carriage walk — range 1 (SD:1-504)
 
 Source: `engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt`, lines 1-504, read whole.
-KB: `deliverables/ai/P2/` (paths below are relative to it). Plan: `engineering/planning/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md`.
+KB: `deliverables/ai/P2/` (paths below are relative to it). Plan: `engineering/history/sprints/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md`.
 
 ## Sections
 
@@ -55,7 +55,7 @@ KB: `deliverables/ai/P2/` (paths below are relative to it). Plan: `engineering/p
 | 155 | Code runs from register RAM, lookup RAM and hub RAM | C | `language/pasm2/concepts/execution_modes.yaml:11-91` | MATCH | |
 | 157 | 2-clock execution for all math/logic, including 16x16 multiply | C | `architecture/cog.yaml:16`; `language/pasm2/mul.yaml:27` | MATCH | "cycles: 2" |
 | 158 | 6-clock custom-bytecode executor | C | `architecture/xbyte_engine.yaml:12` | MATCH | "6 clocks per bytecode + routine execution time" |
-| 161 | Colorspace converter: 3x3 matrix with 8-bit signed/unsigned coefficients | C | `language/pasm2/setcy.yaml:12` | PARTIAL | The converter exists in the KB. The 3x3 / 8-bit detail is left to the streamer/colorspace range (grep `3 ?x ?3` found nothing in `architecture/`). |
+| 161 | Colorspace converter: 3x3 matrix with 8-bit signed/unsigned coefficients | C | `language/pasm2/setcy.yaml:12` | PARTIAL, CARRIED («#455»): `architecture/streamer/colorspace-and-dvi.yaml:89` | The converter exists in the KB. The 3x3 / 8-bit detail is left to the streamer/colorspace range (grep `3 ?x ?3` found nothing in `architecture/`). |
 | 164-167 | 16 event trackers; 3 prioritized interrupts; hidden debug interrupt; 8-level hardware stack; C and Z | C | `architecture/event_system.yaml:24`; `architecture/cog.yaml:100,133-138` | MATCH | "event_sources: 16"; "8 levels; a 9th push discards the oldest entry" |
 | 171 | Hub: up to 1 MB in a 20-bit space; P2X8C4M64P has 512 KB | C | `architecture/hub.yaml:15-19` | MATCH | "$00000-$7FFFF (512KB) or $00000-$FFFFF (1MB)" |
 | 172 | Hub gives 32 bits per clock sequential read/write to all cogs at once | C | `architecture/hub.yaml:121,189` | MATCH | "1 long per clock after initial sync"; "burst: 4 bytes per clock during block transfer" |
@@ -78,7 +78,7 @@ KB: `deliverables/ai/P2/` (paths below are relative to it). Plan: `engineering/p
 | 218 | Crystal oscillator with internal loading caps for 7.5 pF / 15 pF crystals | C | `architecture/clock_system.yaml:160-161` | MATCH | "15pF per pin" / "30pF per pin" (= 7.5 / 15 pF crystal load) |
 | 220 | PLL: 1..64 crystal divider, 1..1024 VCO multiplier, optional (1..15)*2 post-divider | C | `architecture/clock_system.yaml:94-125` | MATCH | "1..64 division of XI"; "1..1024"; PPPP table VCO/2..VCO/30, VCO/1 |
 | 221 | RCSLOW ~20 kHz, 130 µA | C | `architecture/clock_system.yaml:190-193` | MATCH | "Low-power operation (130 µA)" |
-| 222 | Clock can be stopped until reset (100 µA) | C | `language/pasm2/idioms/halt-and-fault-response.yaml:10` | PARTIAL | NOT in a file edited here (`idioms/halt-and-fault-response.yaml`); the 100 uA figure is left to the clock-system range. | "Stop the system clock until the next reset". The current figure is not carried. |
+| 222 | Clock can be stopped until reset (100 µA) | C | `language/pasm2/idioms/halt-and-fault-response.yaml:10` | PARTIAL, CARRIED: `architecture/clock_system.yaml:297` (`clock_stopped`, 100 µA) | NOT in a file edited here (`idioms/halt-and-fault-response.yaml`); the 100 uA figure is left to the clock-system range. | "Stop the system clock until the next reset". The current figure is not carried. |
 | 215 | Glitch-free switching between clock sources | C | `architecture/clock_system.yaml:177,209` | MATCH | deglitching text; "glitch_free: true" |
 | 232 | TEST pin is tied to ground | C (board) | NOT-CARRIED | CLOSED 2026-11-08: `hardware/p2-package-mechanical.yaml` board_design_guidance `test_pin` now reads "The TEST pin is tied to ground, and must always be connected to GND" (SD:232; Datasheet pp.6-7). | grep `TEST.{0,30}(ground\|GND\|tied)` found nothing. `architecture/pin-power-domains.yaml:52` only counts the pin. Board-design fact. Likely home is `hardware/p2-package-mechanical.yaml`. |
 | 233-236 | VDD 1.8 V; VIO 3.3 V per pin group; GIO ground | C (board) | `hardware/p2-package-mechanical.yaml:82`; `architecture/pin-power-domains.yaml:36` | MATCH | "All VDD pins must be connected to a single 1.8 V supply. All Vxxyy pins must be connected to 3.3 V" |

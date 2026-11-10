@@ -758,7 +758,7 @@ uses `BITH seedval,#31`, with the document's SETB recorded in its source field. 
 | Against (same document) | same | the branch-instruction section, the sentence above the JMP / CALL / CALLA / CALLB / CALLD / LOC encodings | *"Their addresses can be either relative to the program counter (R=1) or absolute (R=0):"* | `sources/silicon-doc/silicon-doc-text.txt:711` |
 | Against (other document) | **P2 Instructions v35 - Rev B/C Silicon** (the instruction CSV) | JMP, CALL, CALLA, CALLB and CALLD rows, Description column; the LOC row | *"If R = 1 then PC += A, else PC = A. "\" forces R = 0."*; LOC: *"If R = 1, address = PC + A, else address = A. "\" forces R = 0."* | `sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv:426-431` |
 | Against (assembler) | **pnut-ts** v1.55.10 | the assembled words | `call #sub1` is `FDB00058` with bit 20 = 1; `call #\sub1` is `FDA00017` with bit 20 = 0; `loc pa,#sub1` has R = 1 | `external-sources/compiler-verification/COMPILE-PROOFS.md` **CP-036** |
-| Against (assembler) | **pnut-ts** | the relative `CALLD` prototype of the plan (`callddemo.spin2`) | word `FE1FFC12`: bit 20 = 1 (R), A = -1006 | `engineering/planning/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md:336` |
+| Against (assembler) | **pnut-ts** | the relative `CALLD` prototype of the plan (`callddemo.spin2`) | word `FE1FFC12`: bit 20 = 1 (R), A = -1006 | `engineering/history/sprints/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md:337` |
 
 **OUR FINDING.** R is bit 20 of the branch word: **R = 1 is relative (PC += A); R = 0 is absolute
 (PC = A)**, and a `\` before the address forces R = 0. The key table has the two lines swapped; the

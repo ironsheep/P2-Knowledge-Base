@@ -1,7 +1,7 @@
 # Silicon Doc carriage ledger
 
 **Source:** P2 Documentation v35, Rev B/C silicon (`silicon-doc-text.txt`, 5,625 lines).
-**Walked:** 2026-11-07, from the source side, for `engineering/planning/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md` §15.
+**Walked:** 2026-11-07, from the source side, for `engineering/history/sprints/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md` §15.
 **Question per fact:** does a YAML file under `deliverables/ai/P2/` carry it, carry it wrongly, or not
 carry it?
 

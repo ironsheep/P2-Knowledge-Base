@@ -6,7 +6,7 @@
 is identifying, can you identify any crucial something in our process that caused us to miss all of
 these things? Is there something we should have done differently to not have these gaps?"*
 
-**Input:** `engineering/planning/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md` (the gaps), measured against git
+**Input:** `engineering/history/sprints/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md` (the gaps), measured against git
 history and our own process records. Every number below has its command at the end.
 
 ---

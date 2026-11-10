@@ -26,7 +26,7 @@ agree with SD:4930-4960.
 | 4894 | Reset to Boot Clock Configuration | MATCH |
 | 4901 | Prop_Hex (incl. DAT ORG example, tables 42-45) | MATCH; the example's source program is not carried (bytes are) |
 | 4936 | Prop_Txt | MATCH; alphabet values implicit; one internal inconsistency in the YAML |
-| 4964 | SUMMARY | PARTIAL (P61..P58 condition missing); "CR line endings" requirement contradicts SD |
+| 4964 | SUMMARY | PARTIAL (P61..P58 condition missing); "CR line endings" requirement contradicts SD. Both FIXED («#459»): rows 4966 and 4968 below |
 | 4969 | Assembly Language | Pointer to the Google doc / instructions.txt; nothing to carry |
 | 4981 | instruction timing (diagram) | Mechanism; not carried |
 | 5001 | instructions (encoding list) | 353/359 bit-identical; LOCKREL is an SD typo; `<empty>` slots and the TESTP/DIRx shared opcode not carried |

@@ -8,7 +8,7 @@ Knowledge Base (the YAML files) carries, carries wrongly, or does not carry at a
   (cite as `SD:<line>`). Read your WHOLE range, every line.
 - KB: `/workspaces/P2-Knowledge-Base/deliverables/ai/P2/` (YAML). Search it with grep -rn (try several
   phrasings, mnemonics, numbers, bit patterns), and read the candidate file at the lines found.
-- Already known: `/workspaces/P2-Knowledge-Base/engineering/planning/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md`
+- Already known: `/workspaces/P2-Knowledge-Base/engineering/history/sprints/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md`
   §1-§11. A fact the plan already lists is marked IN-PLAN (with the § number), not re-reported.
 
 ## Rules

@@ -4,7 +4,7 @@
 Gracey with an agent, November 2026, written against KB commit `1b0b173` (v1.24.7, 2026-10-12).
 **Measured:** 2026-11-07, against the working tree at KB v1.25.5 and `pnut-ts` 1.55.10.
 **Status:** report only. No YAML, register or manual has changed. Nothing here is decided.
-**Work from:** `engineering/planning/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md`, which re-measured every FIX, ADD
+**Work from:** `engineering/history/sprints/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md`, which re-measured every FIX, ADD
 and PROVE row at its cited lines and moved some rows. Where the two differ, the plan is right.
 
 ## The short answer

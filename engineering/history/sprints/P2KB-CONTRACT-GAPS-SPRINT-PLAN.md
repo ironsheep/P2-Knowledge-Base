@@ -1,3 +1,4 @@
+Closed: 2026-11-10 - audit: engineering/history/sprints/2026-11-10-p2kb-contract-gaps-CLOSEOUT.md
 # P2KB contract gaps — sprint plan
 
 **Head:** `yaml:p2kb` · **Written:** 2026-11-07 · **Status:** READY. Planning Gate met on 2026-11-07 after

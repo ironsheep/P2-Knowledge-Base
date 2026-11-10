@@ -23,7 +23,9 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **No inference or derivation.** Every correction must trace to an authoritative source. Aligning a file to an authority it contradicts is fine; **inventing a value or claim that no source states — by computation, reasoning, or "it must logically be" — is not.** If a change can only be justified by inference, log it as a finding that needs a source. Match the source's wording, not an interpretive paraphrase.
 
-**Next finding ID: `F-647`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
+
+**Next finding ID: `F-651`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -74,6 +76,37 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the contract-gaps sprint closeout (2026-11-10) — F-647 … F-650
+
+Record: `engineering/history/sprints/2026-11-10-p2kb-contract-gaps-CLOSEOUT.md` §2.2. Stephen carried all four into the batch on 2026-11-10, with the batch held (header line above).
+
+### F-650 — two served blocks carry no source line: `hub.yaml` `memory_map` and `special_registers.yaml` `random_generator` — `CONFIRMED` (found 2026-11-10, the contract-gaps closeout audit)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+1. `deliverables/ai/P2/architecture/hub.yaml:239-251` `memory_map` (boot-time and run-time ranges; $80000..$FBFFF empty on a 512KB part, reads $00; the debug save area $FFC00..$FFFFF) has no source in the block or above it. `language/pasm2/concepts/execution_modes.yaml:50` carries the Silicon Doc memory-map citation for the same facts.
+2. `deliverables/ai/P2/language/pasm2/concepts/special_registers.yaml:68-72` `random_generator` says *"xoroshiro128** pseudo-random generator, true-random seeded at start-up, updated every clock"*. That is SD:187's wording (`engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt:187`), but the entry cites nothing; the seeding detail is SD:2854.
+**Proposed correction:** cite the Silicon Doc sections on each block (memory map; OVERVIEW and HUBSET "Seeding the Xoroshiro128** PRNG"), checking every range in `memory_map` against the source as it is cited; a range no source states is removed or marked not documented.
+
+### F-649 — `fit.yaml` says FIT errors when the address reaches the limit, as compiler-verified; pnut-ts errors only above it, and the hub-address form is not stated — `CONFIRMED` (found 2026-11-10, the closeout's MATCH-sample re-read, range-8:117)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`deliverables/ai/P2/language/pasm2/fit.yaml:35` *"Generates an assembly error if the current address reaches/exceeds the limit"* (in a notes list whose `:33` says compiler-verified); `:4` says *"Generates error if current address exceeds specified limit"*. Measured 2026-11-10 with pnut-ts: `ORG` + four longs + `FIT 4` assembles, `FIT 3` errors *"Cog address exceeds FIT limit"*; `ORGH $400` + four longs + `FIT $410` assembles, `FIT $40F` errors *"Hub address exceeds FIT limit"*. SD:5602-5604: *"FIT cog_or_hub_address / Make sure cog code fits within cog or hub address."* The page's examples and common limits are cog and LUT only. A thinner second page, `language/spin2/assembly-directives/fit.yaml` ("FIT limit", one example), also serves FIT.
+**Proposed correction:** `:35` says the error is raised when the address exceeds the limit, and FIT at exactly the limit assembles; the page states FIT takes a cog or hub address (SD:5602-5604) with a hub example. Record the two probe programs as a CP in `COMPILE-PROOFS.md`. Decide the second page's role by the one-canonical-home rule (point it at `pasm2/fit.yaml`, or fold it). Then mark range-8:117 in the walk, and write the "Sample MATCH rows re-read" section into range-5..8 from the closeout record.
+
+### F-648 — `spi-flash-boot.yaml` says the ROM reads flash into cog 0's registers; the Silicon Doc loads it into hub $00000 first, sums it there, then copies it to the cog — `CONFIRMED` (found 2026-11-10, the contract-gaps closeout; walk row range-7.md:111 left PARTIAL)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`deliverables/ai/P2/architecture/boot-rom/spi-flash-boot.yaml:45-47` `phase_1_rom_booter.read_operation`: `flash_address_range: "$000000..$0003FF (first 1KB = 256 longs)"`, `destination: "Cog 0 register space $000..$0FF"`. SD:4800-4803 (`engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt`): *"Load the first 1024 bytes (256 longs) from SPI into the hub starting at $00000. Compute the 32-bit sum of the 256 longs. If the sum is "Prop" ($706F7250): Copy the first 256 longs from hub into cog registers $000..$0FF."* The hub copy at $00000..$003FF is not stated.
+**Proposed correction:** the read lands in hub $00000..$003FF; the "Prop" sum is computed there; on a match the 256 longs are copied into cog 0 registers $000..$0FF. Check `on_success` against SD:4804-4812 (the P60 pull-up and 100 ms serial-window branches) in the same pass. Then close walk row range-7.md:111.
+
+### F-647 — `setq_block_ops.yaml`'s `ptrx_with_block_transfers` was to be linked from the errata entries; nothing links it — `CONFIRMED` (found 2026-11-10, the contract-gaps closeout; plan §3 commitment, «#448»)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+The block exists at `deliverables/ai/P2/language/pasm2/concepts/setq_block_ops.yaml:128` (SD:3283-3298; EF-067). The plan (`engineering/history/sprints/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md` §3) says it is *"linked from the errata entries"*. The key name occurs in no other file; the errata block at `setq_block_ops.yaml:19-30` does not name it; `architecture/silicon_errata.yaml:39` (`intervening_altx_augs_augd_cancels_ptrx_block_delta`) relates only the file. «#448»'s CLOSED line does not record dropping the link.
+**Proposed correction:** the errata entries in `setq_block_ops.yaml` and `silicon_errata.yaml` name `ptrx_with_block_transfers` as the normal behaviour the erratum cancels (the related link stays a full path, Sacred Rule #7).
 
 ---
 

@@ -2,7 +2,7 @@
 
 The one home for what every agent dispatched in this sprint must follow. Each remaining task points
 here, and an agent reads this whole file before starting. Plan:
-`engineering/planning/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md`.
+`engineering/history/sprints/P2KB-CONTRACT-GAPS-SPRINT-PLAN.md`.
 
 ## How the sprint runs
 

@@ -27,7 +27,7 @@ published; per-document release history lives in the changelogs it links.
 ### Added
 
 - **Cog state**: `cog_state` lists each piece of cog state with what sets it, consumes it and ends it, and what COGINIT leaves
-- **Instruction encoding key**: `instruction_encoding_key` explains each letter in a `bits:` field; 183 PASM2 instruction pages point to it from their `encoding:` row
+- **Instruction encoding key**: `instruction_encoding_key` explains each letter in a `bits:` field; 186 PASM2 instruction pages point to it from their `encoding:` row
 - **Pixel mixer**: `pixel_mixer` covers ADDPIX, MULPIX, BLNPIX, MIXPIX, SETPIV and SETPIX, with the DMIX and SMIX choice per instruction
 - **Colorspace converter and DVI**: `colorspace-and-dvi` gives the `SETCMOD` bit map, the converter matrix and modulator, and DVI/HDMI output
 - **COGINIT / COGSPIN**: with no cog free, `COGEXEC_NEW` and `NEWCOG` as expressions return `$8000_000F`; test with `< 0`, not `== -1`
@@ -55,6 +55,15 @@ published; per-document release history lives in the changelogs it links.
 - **PTRx expressions**: `ptra[3]` assembles S = $103, `ptra[-20]` $12C and `ptrb[31]` $19F; the index scales by access size
 - **Branch offsets**: 9-bit S branch offsets count whole instructions, times four in hub execution
 - **Search terms**: `aliases` on `interrupts`, `io_pin_timing` and the four new pages answer questions such as "does COGINIT clear DIR and OUT"
+
+### Changed
+
+- **PASM2 instruction pages**: the `compiler_encoding` and `compiler_operand_format` tables leave all 358 instruction pages, and `compiler_syntax`, `compiler_effects` and `compiler_category` leave the 10 that carried them; each page's `encoding:` row points to `instruction_encoding_key`
+
+### Fixed
+
+- **Mixed execution modes** (F-640): the `spin2-pasm2-integration` example no longer jumps with `#\@sym` in a Spin2 object; it starts the cog with `COGINIT(COGEXEC_NEW, @fastCode, @slowCode)` and its cog code ends `JMP ptra`
+- **GETRND**: the "true random" and cryptographic-use claims are gone; the page says the boot ROM seeds the xoroshiro128** generator with thermal noise
 
 ## [1.25.5] - 2026-11-06
 
