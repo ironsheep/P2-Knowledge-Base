@@ -1,7 +1,20 @@
 # P2KB evidence-trust sprint — plan
 
-**Head:** yaml:p2kb. **Status:** READY (2026-11-10) — Q1–Q6 answered; Planning Gate met on audit round 3
-(rounds 1 and 2 GATE NOT MET, fixed). Next: `sprint-start`, then `plan-to-tasks`, on Stephen's word.
+**Head:** yaml:p2kb. **Status:** SPLIT (revision 2026-11-10, below). **Phase 1 READY** — Next:
+`sprint-start`, then `plan-to-tasks` for Phase 1 only. **Phase 2 HELD** with the YAML head. (Planning Gate
+met on audit round 3, 2026-11-10, for the plan before the split; the split had its own gate audit — see the
+end of the Planning Gate. Phase 2 is re-gated when it is re-cut.)
+
+**Revision 2026-11-10 (cause 6 — an owner-initiated change: the YAML hold).** Stephen held the YAML head
+on 2026-11-10: *"We're not making YAML changes yet while we get some other things resolved and practices
+established before we go forward again"* — a major audit and further external documents on what the
+download-on-demand system lacks are coming. Asked whether to split this plan, he answered *"yes option A"*
+(2026-11-10). The plan is now two phases (*Phases*, below): **Phase 1** runs now and changes nothing under
+`deliverables/ai/P2/`; **Phase 2** (the YAML change set and its release) waits for the hold to lift and for
+the incoming audit to be folded in by a re-cut of this plan, so served files are edited once. Two scope
+changes ride the revision: Phase 2's batch gains **F-647 … F-650** (filed at the contract-gaps closeout,
+2026-11-10; each register entry carries its target and proposed correction), and Phase 1 gains §11(c) and
+«#438», both offered in the split Stephen accepted.
 **Bench catalogue:** `engineering/analysis/2026-11-10-bench-catalogue.md` (families F01–F23, programs,
 desk answers, search record, not-on-our-rig list) — the line lists §4–§9 act on.
 **Standard:** `engineering/ingestion/AUTHORITATIVE-SOURCES.md` Part 1 (adopted 2026-11-09, commits
@@ -72,11 +85,52 @@ Per the project overlay, this plan **points at** the study and registers; it doe
 *Note on labels:* Stephen's "Q1 yes, A" (2026-11-10) answered the earlier scope question "does the bench
 work for the unknown families belong in this sprint?", not this list's Q1.
 
+## Phases (revision 2026-11-10)
+
+**Phase 1 — now. Practices, records, instruments and the bench; no served file changes.**
+
+| Order | Work | Plan § | Why it comes here |
+|---|---|---|---|
+| 1 | «#438»: `audit-register-hygiene.py` reads the `CP-` counter (`COMPILE-PROOFS.md:21`, `**Next record ID: `CP-058`**`). The tool models single-letter roots on purpose (`_SERIES`, `:313`, so the corrections register's `ENH-` series stays reported as unmodelled, not checked); the change admits the declared two-letter `CP` root only, admits the `·` separator CP and EF headings use (`### CP-001 · … — \`LEGALITY\``; `_ENTRY_HEAD`, `:322`, accepts only `—`/`-` today, so a CP counter would otherwise find zero entries and print CLEAN over nothing, the F-362 shape), and adds `record` to `VOCAB_BY_LABEL` (`:219`) with a vocabulary for CP's class tokens (`LEGALITY`, `BEHAVIOUR`, …, read from the file). Must-not-change input: the corrections register, `SOURCE-ERRATA.md` and gap-ledger results identical before and after, `ENH-` still unmodelled; the negative-control fixtures (`:568` on) gain a CP counter behind its entries (must FAIL) and one ahead (must be CLEAN). EF and XF declare no counter today: order 4 adds an EF counter line to the ledger header, and this gate then reads it | — | §3, §9 and §10 write EF and CP records; the hygiene gate must be able to see their counters first |
+| 2 | `TOOLBOX-PLAN.md` §2 records `silicon_errata` as a recognised key (Q2) | §1 order (0), §8 | a planning document only; B1 later reads it |
+| 3 | The standard's Outcome row; the EF ledger header legend points at it | §2 | the record shape every later entry uses |
+| 4 | EF index and the record template; an EF counter line (`**Next EF ID: …**`) added to the ledger header so order 1's gate reads it. Extra check: `audit-yaml-claim-sourcing.py` gives the same result before and after the index marks entries `superseded → EF-NNN` (served YAML still cites the superseded ids until Phase 2) | §3 | the bench entries of order 6 are written to it |
+| 5 | Prevention gates (a), (b) and (c), each with its negative control; the range files brought to (c)'s standard (§11(c)) | §11 | instruments before the work they guard; (a) is run on today's tree and its failing lines become Phase 2's measured line list (U1); its allow-list is started here and finished in Phase 2, after §4–§6 |
+| 6 | Bench campaign: `VERIFICATION-OPPORTUNITIES.md` rows, rigs written and compiled, run sheets, Stephen's visits V1–V3, results analysed and recorded as EF entries and campaign RESULTS | §9 (up to *Results*) | proof is gathered now; writing measured facts into served lines is Phase 2 |
+| 7 | Registers that need no served change, per the §10 split below, except the VO rows (order 6); plus the FIT compile proof (F-649's two probes, measured 2026-11-10) as a CP record | §10 (Phase 1 rows) | records only |
+| 8 | Process text: `.claude/skills/task-execution/project-overlay.md:23` changed to the boundary rule (an unknown code depends on goes to the bench register, not into served text); `release-yamls` gate list names gates (b) and (c) as wired and (a) as built, wired in Phase 2 | Blast Radius, §11 | a practice, in force before any YAML is written again |
+
+**§10 split by phase.**
+
+| §10 bullet | Phase |
+|---|---|
+| `SOURCE-ERRATA.md` new conflict entries; E-006 resolved as a misreading; E-015's "never carried" corrected | 1 |
+| E-017 and E-031 updated "with what the KB now serves" | 2 (the serving changes there) |
+| `COMPILE-PROOFS.md`: the `##`-after-SETQ AUGS record, and the FIT record | 1 |
+| `KNOWLEDGE-GAPS.md`: not-on-our-rig lines, recorded as gaps with their rig need (still served until Phase 2 removes them; the gap rows say so) | 1 |
+| `KNOWLEDGE-GAPS.md`: unknowns removed from served text by §4 | 2 |
+| `VERIFICATION-OPPORTUNITIES.md` rows | 1, inside order 6, before the rigs |
+| `P2KB-CORRECTION-FINDINGS.md` F-entries per root-cause batch | 2 |
+
+**Phase 1 done** = orders 1–8 carried out and verified as their sections say, with
+`audit-kb-pending.py --session` reading *Uncommitted under deliverables/ai/P2/: 0* and *Commits touching it
+since the tag: 0*. Gate (a) is built and proven but **wired into `validate-dod-release.py` in Phase 2**, where
+the tree it checks can pass; gates (b) and (c) are wired in Phase 1. Phase 1 commits are shared ground, by
+the commit-silo rule.
+
+**Phase 2 — held until Stephen lifts the YAML hold.** Before its tasks are generated, this plan is re-cut
+(`sprint-plan` §7) with the incoming audit and external documents folded in. Then: «#435» (toolbox B1, §1
+order 1); §4–§8 desk sweeps; §9's results written into served lines; §10's F-entries and removed-unknown gap
+rows; the batch **F-644 … F-650** (F-647 … F-650 targets and proposed corrections: their register entries;
+F-649's CP record, its range-8 re-mark and the sample sections are Phase 1 work, so Phase 2 owes only the
+`fit.yaml` fix); gate (a) wired;
+§12 release.
+
 ## 1. Scope, intent, order
 
 **Intent (Stephen 2026-11-09/10):** bring the served KB and its evidence into line with Part 1 — the
 served-content boundary, the bench and erratum standards, and "an unknown code depends on is ours to
-measure" — in **one change set and one KB release**, with the trivially-safe study rows folded in
+measure" — in **one change set and one KB release** (Phase 2; *Phases*, above), with the trivially-safe study rows folded in
 ("yes recommendation", 2026-11-10) and **all** bench work for benchable unknown families in this sprint
 ("Q1 yes, A", 2026-11-10). *Done* = every study row and every catalogued bench question has a disposition
 carried out, the release gates pass, and the live read shows the fixes.
@@ -84,7 +138,7 @@ carried out, the release gates pass, and the live read shows the fixes.
 **Excluded:** manuals (documentation suspended; manuals follow the YAML, ruling 2026-11-10); XF partner
 results; OBEX and Quick Bytes; compile proofs except the new one in §10.
 
-**Order (mine, D10):** (0) before B1 starts, `TOOLBOX-PLAN.md` §2 records `silicon_errata` as a
+**Order (mine, D10; items (1)–(3) are Phase 2):** (0) before B1 starts, `TOOLBOX-PLAN.md` §2 records `silicon_errata` as a
 recognised key (Q2) so B1 does not convert erratum blocks; (1) the debug-toolbox key convergence B1a–B1c (tasks «#435») runs **before** this
 sprint's YAML edits — it rewrites the same trap blocks into canonical keys, and running it second would
 edit those blocks twice; (2) this sprint; (3) toolbox B4–B8 («#436», «#437»), which then write their traps
@@ -324,7 +378,7 @@ convention, not overwritten; error — no register restates another's verdict (a
 for EF verdict words finds pointers only), and the CP record reproduces (command, `pnut-ts` version,
 verbatim output).
 
-## 11. Prevention — two new gates (Stephen, 2026-11-10: "yes both")
+## 11. Prevention — three new gates (Stephen, 2026-11-10: "yes both" for (a) and (b); (c) added by the 2026-11-10 revision, "yes option A")
 
 **(a) Served-prose check** — new `engineering/tools/validation/audit-yaml-served-prose.py`. Reads served
 text only (the delivery filter's rule: skip the ten stripped keys and column-0 comments, reusing the
@@ -347,10 +401,46 @@ legitimate counts ("4 of the 8 cogs").
 changed file with bench-backed claims, the EF ids and "inside tested scope" (or "no bench-backed claim");
 `audit-yaml-certification-record.py` fails a row whose file cites an EF in `source:` and whose coverage
 cell is empty. The gate checks presence; the judgement is the change-set auditor's (§12). Negative
-control: a row with the cell blanked fails.
+control: a row with the cell blanked fails. **Shape (revision 2026-11-10):** the coverage cell is an
+optional fifth cell, so the 504 existing four-cell rows stay valid (the parser at `:149` refuses anything
+but four cells today and is changed to accept four or five), and the presence check applies only to rows
+for files in the changed-file set the tool already computes (the default latest-tag-to-tree diff, as
+`validate-dod-release.py:1737` calls it, or `--range A..B`). On
+today's tree, with no YAML changed since v1.26.0, the gate passes; it bites from Phase 2's first certified
+row. No backfill of existing rows.
 
-Both are named in the standard's §1.8 as the instruments for audit B, and in `release-yamls`' gate list.
-**Verify:** normal — the post-sprint tree passes both; edge — a scope statement such as "in cog execution"
+**(c) Walk MATCH-sample check** *(added by the 2026-11-10 revision; the contract-gaps retrospective's
+strongest lesson, offered in the split Stephen accepted)* — new
+`engineering/tools/validation/audit-walk-match-sample.py`. For every carriage-walk range file
+(`engineering/ingestion/sources/*/carriage-walk-*/range-*.md`) that carries `| MATCH |` rows, it requires a
+`### Sample MATCH rows re-read` section with at least min(4, MATCH count) rows, each naming its ledger row and
+a verdict, and fails otherwise. **Why:** in the contract-gaps sprint the walk's MATCH verdicts were relied on
+unread twice («#456»; the closeout's first sample of ranges 5–8 found F-649), and no instrument looked for
+the sample the plan required. **Phase 1 brings the eight Silicon Doc range files to this standard** (they
+are records, not served files):
+- `range-1.md:202` and `range-2.md:129` carry their re-reads under other wording (range-2 as prose): the
+  heading is normalized and range-2's prose items become rows, their content unchanged.
+- `range-3.md:312` passes as it stands; `range-4.md:233` has 2 rows of the 4 needed, so two more MATCH rows
+  are re-read by hand and added.
+- `range-5.md` … `range-8.md` have none: each gets the closeout's seeded sample
+  (`engineering/history/sprints/2026-11-10-p2kb-contract-gaps-CLOSEOUT.md` §2.2 item 3 lists the
+  range-file line of each sampled row and the verdict; the per-row SD and YAML citations are taken by
+  re-reading each row as it is written, not from memory). `range-8.md:117` (FIT) is re-marked
+  PARTIAL → F-649 in the same pass.
+The section may hold any table whose rows name a ledger row and a verdict; the gate reads the heading and
+counts rows. **A row qualifies** when its first cell names a ledger row (an SD line or range, as the range
+table's first column gives it) and its result cell begins with a verdict token: `MATCH`, `MISMATCH`,
+`PARTIAL` or `NOT CARRIED`. Range-1's "holds" and range-2's blanket "No disagreement found" are rewritten
+to `MATCH` per row in the normalization (content otherwise unchanged). Range-8's sample keeps the FIT row (`:117`) with
+its re-read verdict `PARTIAL → F-649`: a sample records what the re-read found, and that row is why the
+check exists. Wired into `engineering/tools/validate-dod-release.py`.
+**Verify:** normal — the eight Silicon Doc range files pass; edge — a range file with fewer than four MATCH
+rows needs only that many; error — a negative control (one range file with its section removed, in a scratch
+copy) fails, and the 2026-11-09 state of range-5 (from git) fails.
+
+All three are named in the standard's §1.8 as the instruments for audit B, and in `release-yamls`' gate list.
+**Verify:** normal — at Phase 1's end the tree passes (b) and (c), and (a) is proven by its controls and
+run report-only; at Phase 2's end the tree passes all three; edge — a scope statement such as "in cog execution"
 passes (a); error — each negative control fails as designed, and a pre-sprint file (from the v1.26.0 tag)
 fails (a), proving it would have caught the class.
 
@@ -379,7 +469,8 @@ a defect seen in the live read is the next release now, per `release-yamls`.
 | `kb-compile-manifest/language/pasm2/{augs,augd}.yaml`, `concepts/setq_block_ops.yaml` | §8 |
 | `SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`, `VERIFICATION-OPPORTUNITIES.md`, `COMPILE-PROOFS.md`, `P2KB-CORRECTION-FINDINGS.md` | §10 |
 | `campaigns/2026-11-evidence-trust/` (new: README, tests, RESULTS, run sheets) | §9 |
-| `engineering/tools/validation/audit-yaml-served-prose.py` (new) + its allow-list; `audit-yaml-certification-record.py`; `validate-dod-release.py`; `.claude/skills/release-yamls/` gate list | §11 |
+| `engineering/tools/validation/audit-yaml-served-prose.py` (new) + its allow-list; `audit-yaml-certification-record.py`; `audit-walk-match-sample.py` (new) and the Silicon Doc walk's `range-1.md` … `range-8.md` sample sections; `engineering/tools/validate-dod-release.py`; `.claude/skills/release-yamls/` gate list | §11 |
+| `engineering/tools/validation/audit-register-hygiene.py` (series pattern, «#438») | Phases, order 1 |
 | `CHANGELOG.md`, `README.md` badge, `YAML-HEAD-DASHBOARD.md`, `engineering/README.md`, `YAML-CERTIFICATION-RECORD.md` | §12 |
 
 ## Design decisions to flag (overlay requirement)
@@ -523,3 +614,34 @@ Not checked by any round: the ~269 / ~199 counts (U1 re-derives every list per t
 behind §5–§8 beyond the sampled citations.
 
 *No questions remain.*
+
+**Split-revision gate audit, round 1 (fresh read-only agent, 2026-11-10): GATE NOT MET — 1 BLOCKS,
+6 SHOULD-FIX, 3 MINOR.** Each was hand-checked at its lines before acting (range-file headings and row
+counts; the record parser's four-cell rule at `audit-yaml-certification-record.py:149`; no EF/XF counter
+line in the tree; `_SERIES` at `audit-register-hygiene.py:313` and its ENH- rationale). Resolutions:
+1. Gate (c) would fail ranges 1, 2 and 4 too → §11(c): Phase 1 normalizes range-1 and range-2, adds two
+   re-read rows to range-4, writes range-5 … range-8.
+2. Gate (b)'s fifth cell would break 504 rows and fail EF-citing files → §11(b) *Shape*: optional fifth
+   cell, presence checked only for rows in the checked diff; passes today.
+3. range-8:117 would contradict its new sample row → re-marked in Phase 1 (§11(c)); the FIT CP moved to
+   order 7.
+4. Order 7 needed Phase 2 output (E-017/E-031 wording; "removed from served text") → the §10 split table.
+5. The §10 split was implicit → the §10 split table under *Phases*.
+6. «#438» overstated (no EF/XF counters; single-letter roots on purpose) → order 1 rewritten: `CP` only,
+   ENH- kept unmodelled, an EF counter added by order 4.
+7. Stale text → §11 heading, Verify line, Status line, File-table path, order 8's (a) qualifier, the
+   allow-list's Phase 2 finish.
+8. Two owners for the VO rows → order 6 only.
+9. §1 Order and Done read as one release → marked Phase 2.
+10. Sample source thin → §11(c): per-row citations are taken by re-reading each row as it is written.
+Not-checked item adopted: order 4 checks `audit-yaml-claim-sourcing.py` is unchanged once the index marks
+entries superseded.
+
+**Split-revision gate audit, round 2 (fresh read-only agent, 2026-11-10): GATE MET — 0 BLOCKS,
+3 SHOULD-FIX, 4 MINOR.** All ten round-1 resolutions RESOLVED. Hand-checked (`_ENTRY_HEAD` at
+`audit-register-hygiene.py:322`; `VOCAB_BY_LABEL` at `:219`; the four-cell test at
+`audit-yaml-certification-record.py:149`), then fixed: order 1 admits the `·` heading separator and gives
+`record` a vocabulary, with behind/ahead fixtures (S-1, M-1); §11(b) says the parser changes and the check
+keys off the tool's changed-file set in either mode (S-2, M-3); §11(c) defines a qualifying row and its
+verdict tokens (S-3); order 7 excludes the VO rows (M-2); range-8's sample keeps the FIT row as `PARTIAL`
+(M-4, decided the other way: the sample records what was found). Line-level, so no round 3.
