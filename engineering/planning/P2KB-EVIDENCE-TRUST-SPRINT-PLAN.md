@@ -43,6 +43,19 @@ Per the project overlay, this plan **points at** the study and registers; it doe
    P1→P3 for V3; the #64006A header at base 0 taking P0–P7 for V4; relative-pin pairs P4/P5 and P32–P47
    free for V2. *Recommended:* confirm as listed. *Asked 2026-11-10.*
 
+6. **Visit 4 (P-H) — HELD for the re-extraction (Stephen, 2026-11-10: "put the re-extraction first before
+   we decide this").** Our extraction `engineering/ingestion/sources/p2-eval-add-on-boards/boards/addon-control-64006a.md`
+   ("Function") paraphrases the guide's "to allow the I/O pin to be driven low while the button is asserted"
+   as "so the I/O pin **is driven low** while the button is asserted" — reversing its sense and likely the
+   origin of E-006. **First step, before Q5/Q6 are decided:** re-extract the Control add-on section through
+   `ingest-source` (never a hand edit of the ingested file): read the v2.0 product guide PDF
+   (`64006-P2-Eval-Add-on-Boards-Product-Guide.pdf`) and the 2020 edition at the page, including the board
+   photo/silk (`assets/…/img-004.png`), for the exact button wording and anything on the released state
+   (pull-down, float, schematic detail); record the supersession in `DOCUMENT-LINEAGE.md`; check the other
+   seven board extractions in `boards/` for the same paraphrase class. Then put the visit-4 question again:
+   (A) drop V4 and remove the weak-low recipe line, or (B) keep V4 to prove it — recommendation A unless the
+   re-extraction finds a source for the released state.
+
 *Note on labels:* Stephen's "Q1 yes, A" (2026-11-10) answered the earlier scope question "does the bench
 work for the unknown families belong in this sprint?", not this list's Q1.
 
