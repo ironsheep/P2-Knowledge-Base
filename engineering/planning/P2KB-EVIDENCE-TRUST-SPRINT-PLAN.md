@@ -164,6 +164,12 @@ error — no related link or alias is lost (crossref validator count unchanged e
 ## 5. Desk sweep B — traps
 
 **Why:** RC-A, RC-B; the four breaks-users rows. **Lines:**
+- **F-646** (filed 2026-11-10, after this plan's gate): the lock-ordering advice v1.26.0 removed as unsourced
+  from `spin2_cog_management.yaml` and `locks.yaml` is still served in six places (the register entry lists
+  them). Target: the class is made consistent with v1.26.0. **Verify:** normal — a grep of the served tree for
+  `same order`, `ascending by lock` and `prevent deadlock` returns nothing; edge — a kept mechanism block states
+  hardware behaviour only; error — the `locktry.yaml` and `multi_cog_synchronization.yaml` code blocks still
+  compile, with any manifest fingerprint refreshed.
 - **S-41** `cog_state.yaml:397` — GETXACC "clears X and Y" corrected to E4's behaviour.
 - **S-25** E1 `##` trap: after a SETQ, a `##` operand on the block transfer inserts an AUGS (new CP record,
   §10), and an AUGS there cancels the PTRx block step (grounds: Parallax's KNOWN BUGS, kept in `source:`;
@@ -310,7 +316,7 @@ served text (§4) and recorded in `KNOWLEDGE-GAPS.md` with their rig need.
 - `KNOWLEDGE-GAPS.md`: every unknown removed from served text in §4 and every not-on-our-rig line, with
   its rig need.
 - `VERIFICATION-OPPORTUNITIES.md`: the §9 rows.
-- `P2KB-CORRECTION-FINDINGS.md`: one `F-NNN` per root-cause batch the release drains (next id F-646 — read the register's counter, not this line), each
+- `P2KB-CORRECTION-FINDINGS.md`: one `F-NNN` per root-cause batch the release drains (next id F-647 — read the register's counter, not this line), each
   with its decision line, so `audit-kb-pending.py` sees the batch.
 **Verify:** normal — `audit-kb-pending.py --session` lists every new entry with a decision; edge — an entry
 that changes an existing one (E-006, E-015, E-017, E-031) keeps its history in the register's own
@@ -368,6 +374,7 @@ a defect seen in the live read is the next release now, per `release-yamls`.
 | `hardware-verification/EF-INDEX.md` (new), `README.md`, `P2-EMPIRICAL-FINDINGS.md` (header legend; new entries only) | §2, §3, §9 |
 | `deliverables/ai/P2/**` — ~97 clause files, ~269 unknown-bearing files, ~199 EF-citing files, 19 erratum files (overlapping sets) | §4–§9 |
 | `hardware/addon-control-board.yaml` `description`, offset notes 4–7, `code_patterns.spin2.initialization` (weak-low recipe removed, Q6 = A; F-645) and its `kb-compile-manifest/hardware/addon-control-board.yaml` entry (`fp` refreshed); `hardware/addon-goertzel-touch.yaml` `board_revision_note`, `board_revisions.earlier_revision` (F-644) | §4 |
+| `language/spin2/methods/{locktry,lockrel}.yaml`, `language/pasm2/locktry.yaml`, `language/pasm2/concepts/multi_cog_synchronization.yaml`, `application-notes/p2an007-data-structures-new-facilities.yaml` (F-646) | §5 |
 | `architecture/silicon_errata.yaml` | §5, §8 |
 | `kb-compile-manifest/language/pasm2/{augs,augd}.yaml`, `concepts/setq_block_ops.yaml` | §8 |
 | `SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`, `VERIFICATION-OPPORTUNITIES.md`, `COMPILE-PROOFS.md`, `P2KB-CORRECTION-FINDINGS.md` | §10 |
@@ -435,7 +442,9 @@ a section (Q2 → §8, Q3 → §11, Spin2 clocks/PLL/VCO/HUBSET → §4 and §7,
 by Stephen** ("yes your recommendation", 2026-11-10). Since then: F-344 closed by the Q6 re-extraction
 (2026-11-10, swept), and that re-extraction filed **F-644** (`addon-goertzel-touch.yaml` edition claim);
 gate audit round 2 filed **F-645** (`addon-control-board.yaml` resistor purpose + the recipe's five
-places). Both join this sprint's change set in §4 (*#64006 board pages*).
+places). Both join this sprint's change set in §4 (*#64006 board pages*). After the gate, the v1.26.0
+impact survey filed **F-646** (lock-ordering advice still served in six places), added to §5 as one
+line-level item with its own verification.
 
 **4. Premises** (commands recorded):
 - Tree clean under the KB, latest tag v1.26.0: `python3 engineering/tools/validation/audit-kb-pending.py --session` → "Uncommitted under deliverables/ai/P2/: 0 … Commits touching it since the tag: 0".

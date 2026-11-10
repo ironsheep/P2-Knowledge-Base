@@ -23,7 +23,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **No inference or derivation.** Every correction must trace to an authoritative source. Aligning a file to an authority it contradicts is fine; **inventing a value or claim that no source states — by computation, reasoning, or "it must logically be" — is not.** If a change can only be justified by inference, log it as a finding that needs a source. Match the source's wording, not an interpretive paraphrase.
 
-**Next finding ID: `F-646`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-647`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -51,6 +51,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 - closed 2026-11-07, KB findings served (F-637, F-636, F-569, F-567, F-564, F-545, F-377, F-375, F-372, F-361, F-359, F-352, F-347, F-337, F-320) → `correction-sweeps/2026-11-07-kb-closure-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-07 at the I/O & Smart Pins v1.0.12 release (F-356, F-202) → `correction-sweeps/2026-11-07-iosp-v1.0.12-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-10 by the #64006A Control add-on re-extraction (F-344) → `correction-sweeps/2026-11-10-control-addon-reextraction-P2KB-CORRECTION-FINDINGS-archive.md`
+- closed 2026-11-10 after the v1.26.0 live read (F-643, F-640) → `correction-sweeps/2026-11-10-v1.26.0-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-06 at the XBYTE Guide v1.1.2 release (F-627, F-628) → `correction-sweeps/2026-11-06-xbyte-v1.1.2-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-06 at the P2AN003 v1.0.3 release (F-561) → `correction-sweeps/2026-11-06-p2an003-v1.0.3-P2KB-CORRECTION-FINDINGS-archive.md`
 - closed 2026-11-06 at the P2AN007 v1.0.4 release (F-565) → `correction-sweeps/2026-11-06-p2an007-v1.0.4-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -76,6 +77,22 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 ---
 
+## Found by the v1.26.0 impact survey (2026-11-10) — F-646
+
+### F-646 — v1.26.0 removed the lock-ordering advice as unsourced from two files; six other places still serve it — `CONFIRMED` (found 2026-11-10, the v1.26.0 impact survey, P2AN007 check)
+> **KB decision:** in batch v1.26.1
+The batch is the evidence-trust sprint's KB release (plan §5, traps); rewrite the version here when Stephen picks it.
+v1.26.0 deleted `spin2_cog_management.yaml`'s anti-pattern `deadlock_wrong_order` (*"Always acquire locks in the SAME ORDER (e.g., ascending)"*) and `architecture/locks.yaml`'s `ordered_acquisition` practice and *"Always acquire locks in ascending order"* comment (`git diff v1.25.5 v1.26.0` over both; manual-reach row "Lock deadlock claim removed as unsourced"). The same class is still served at:
+- `language/spin2/methods/locktry.yaml:61-79` — anti-pattern `deadlock_lock_ordering`, *"ALWAYS acquire locks in the SAME ORDER (e.g., ascending by lock ID)"* (the twin of the one removed);
+- `language/spin2/methods/locktry.yaml:148`, `:150` — *"Acquire multiple locks in consistent order to prevent deadlock"*, *"Consider timeout to detect deadlocks"*;
+- `language/spin2/methods/lockrel.yaml:39` — *"Critical to release locks to prevent deadlock"*;
+- `language/pasm2/locktry.yaml:56` — comment *"Acquire multiple locks in order (prevent deadlock)"*;
+- `language/pasm2/concepts/multi_cog_synchronization.yaml:350-358` — a `deadlock` mechanism block (A takes 1 then 2, B takes 2 then 1); `architecture/locks.yaml` kept a comparable take-A-then-B, release-and-retry example in v1.26.0, so this one may be a mechanism and not advice;
+- `application-notes/p2an007-data-structures-new-facilities.yaml:168` — names *"deadlock ordering"* as content of `architecture/locks.yaml`, which no longer carries it.
+**Proposed correction:** apply v1.26.0's decision to the whole class in one pass: the advice and the anti-pattern twin go, a mechanism block is kept only if it states what the hardware does without advice, and the P2AN007 companion's line stops naming content that is gone. **Affects:** P2AN007 master `P2AN007.md:281` (*"The knowledge base lock model spells this out"*) and the Assembly and deSilva rows already in `P2KB-CONTRACT-GAPS-MANUAL-REACH.md` — manual-side, at each document's next pass.
+
+---
+
 ## Found by the Control add-on re-extraction (2026-11-10) — F-644, F-645
 
 ### F-645 — `addon-control-board.yaml` gives the button resistor a purpose the guide does not, and serves an unsourced weak-low recipe — `CONFIRMED` (found 2026-11-10, the evidence-trust plan's gate audit round 2)
@@ -93,14 +110,7 @@ The batch is the evidence-trust sprint's KB release; rewrite the version here wh
 
 ---
 
-## Found by the contract-gaps sprint (2026-11-09) — F-643
-
-### F-643 — what `COGINIT()` and `COGSPIN()` return when no cog is free: `$8000_000F`, not the Spin2 document's -1 (decided by EF-120) — `PENDING-VALIDATION` (found 2026-11-09, «#462»; decided 2026-11-09, «#465»)
-> **KB decision:** in batch v1.26.0
-Resolved 2026-11-09 by the bench; served text changed in this batch. Validation owed: the release and its code-compile gate. Close and sweep once the KB release carries it.
-Decided by EF-120 (`test-contract-gaps-p3-coginit-no-free-cog.spin2`, log `debug_261109-123259`). With all 8 cogs busy, `COGINIT(COGEXEC_NEW, ...)` and `COGSPIN(NEWCOG, ...)` used as expressions returned `$8000_000F` on every call, five calls each; controls and recovery passed (every other start read a cog ID in 0..7 and COGSTOP freed the cog). The document says otherwise: `spin2-v55-text.txt:516` (COGSPIN) and `:517` (COGINIT) give "-1 = no cog free". The premise is sourced: the Silicon Doc (`silicon-doc-text.txt:386`) says a failed COGINIT sets C and writes $F into D, and the interpreter listing (`Spin2_interpreter.spin2` v55 lines 1104-1105) runs `coginit x,y wc` then `_ret_ bitc x,#31`, which gives `$8000_000F`; the listing predicted the bench. The KB now states `$8000_000F` for the forms measured (`language/spin2/methods/coginit.yaml` and `cogspin.yaml` returns), gives the document's value as "Parallax's documents also give -1", and the `== -1` tests in the examples are sign tests (`< 0`, or `>= 0` for success). Not measured: the HUBEXEC_NEW and pair forms, and whether a failed COGSPIN writes its stack buffer. The document's wording is an erratum for `SOURCE-ERRATA.md` (a bench result, not a compile; the arbiter files it under the bench-proof rule).
-
-## Found by the RFVAR/RFVARS change «#440» (2026-11-05) — F-640 … F-642 (F-625 … F-639 archived)
+## Found by the RFVAR/RFVARS change «#440» (2026-11-05) — F-641, F-642 (F-625 … F-640 archived)
 
 ### F-642 — Assembly Chapter 5 keeps "interrupt-free zone" where the REP entry says "shielded block" — `CONFIRMED` (found 2026-11-07, the Assembly v3.1.12 verification)
 > **KB decision:** not KB: Assembly master, fixed at its next release
@@ -110,18 +120,12 @@ Accurate, and it fails no gate; the two passages only differ in wording. `chapte
 > **KB decision:** not KB: document masters, fixed at each document's next release
 Neither misstates anything, and neither fails a gate. Debug Window v1.1.5 p109: the first line of the note at `ch10-spectro.md:222` ends 19.3pt past the right margin at `RGB8/16/24,` (45.29pt overfull in the log), inside the margin gate's 20pt tolerance and the same line as in v1.1.4. Fix: reword so the list breaks earlier. deSilva v3.0.10 p43: the code span `long @` splits across a line, printing `LONG` at the end of one line and an indented ` @` at the start of the next. Fix: reword so the span does not fall at a line end, or write it as `long @label`.
 
-### F-640 — `spin2-pasm2-integration.yaml` `mixed_execution_modes` jumps with `#\@sym` in a Spin2 object — `CONFIRMED` (found 2026-11-06, the v1.25.5 live read)
-> **KB decision:** in batch v1.26.0
-Lines 359, 362, 363, with `PUB start()` in the same block. A `pnut-ts` probe encodes `jmp #\@hs` as absolute with the object offset (`$10`, the symbol at `$1898` in the image). F-639's sweep searched `##@`, `#@` and `@@` and missed this form. A search of the KB and every document master finds it nowhere else. No document is affected. The sweep by operand also reads `manuals/p2-errata/code-validation/test-briefs/BRIEF-SO109.md:383-395,472`, whose `##mbox` and `##tgt_hub` are F-639's class: a git-ignored test brief, not a printed document.
-
 ---
 
 
 
 
 ## Found during the 2026-10 manual releases, the register reconciliation and the pre-release audit (2026-10-04/07) — F-546 … F-562 (+ F-563, found 2026-10-09 by the VO-J-035 rework; + F-564, found 2026-10-09 by «#414»; + F-565, found 2026-10-09 by «#415»; + F-566, found 2026-10-10 by «#422»; + F-567, found 2026-10-10 by «#422»/«#423»; + F-568, F-569, found 2026-10-10 by «#422»; + F-570, reported 2026-10-10 by Stephen; + F-571, F-572, F-573, found 2026-10-11 by «#398» and the MCP agent's 1.5.1 review; + F-574, reported 2026-10-12 by Stephen; + F-575, found 2026-10-12 by the debug-techniques study; + F-576 … F-583, found 2026-10-13 by «#430» from the debug-techniques claim ledger; + F-584, found 2026-10-13 by «#430»'s independent check; + F-585 … F-600, found 2026-10-13 by «#430» batch 2 (Spin2 / debug pages, phase W part 1); + F-601 … F-613, found 2026-10-13 by «#430» batch 2 (hardware / smart-pin / streamer pages and the arbiter's part-1 follow-ups, phase W part 2); + F-614 … F-615, found 2026-10-13 by «#430»'s Phase S sourcing audit (pre-existing claims no golden source states); + F-617 … F-624, found 2026-10-15 by the debug toolbox's «#434» B0 (served defects and their whole class). F-616 was never filed: the arbiter read the `Next finding ID: F-616` line as the last ID used and allocated from F-617.) (F-564, F-567, F-569 archived)
-Fixed 2026-11-09 (task «#464»). The `mixed_execution_modes` block now starts the cog with `COGINIT(COGEXEC_NEW, @fastCode, @slowCode)`, so the run-time hub address of `slowCode` arrives in the new cog's PTRA; the cog code ends with `JMP ptra`, the hub code calls `complexMath` with the relative `CALL #complexMath`, and jumps back to cog address 0 with `JMP #\fastLoop`. A `pnut-ts` 1.55.10 listing decodes the three control-transfer words as `JMP ptra` = `$FD63F02C` (D = `$1F8`, PTRA), `CALL #complexMath` = `$FDB00004` (relative, +4 from the next long = `complexMath`) and `JMP #\fastLoop` = `$FD800000` (absolute, cog address 0). The block compiles in a Spin2 object under `audit-kb-code-compiles.py --files`. Sweep by operand (2026-11-09): the backslash-at form `#\@` appears in the KB only in `branch_addressing.yaml` (4 lines, a PASM-only table from the Silicon Doc, correct) and in the F-640 block; the backslash form `#\sym` has 35 lines in 13 YAML files (after the rewrite), none a hub symbol in a Spin2 object; `##@` 21 lines, `#@` 11, `@@` all in Spin2 methods, `LONG/WORD @` all stated as object offsets; every hub-symbol `##` or `#` fragment sits in a file that carries the PASM-only `hub_symbols` note or says PASM-only in place. Masters: no `#\@` hit in any of the 14 `opus-master` folders; three master examples use `#\hubsym` or `#hubsym` with a hub symbol (deSilva `COMPLETE-OPUS-MASTER.md` 3360, 3438, 3518, 4393; Assembly manual `instructions-r.md` 601) and each document states that its hub-symbol fragments are PASM-only. No document is affected. `BRIEF-SO109.md` 383-395 and 472: `mbox`, `isr_hub` and `tgt_hub` are defined as constants (the brief says so at 477-478), so `##mbox` is a literal address, not a DAT label.
-
 ### F-571 — `p2kb_obex_get` shows a zero quality score and an empty created date for every OBEX object — `PARTIAL` (found 2026-10-11 by the close-out release MCP test, step 5, «#398»; the date moved KB-side 2026-10-11 for v1.24.1; the KB is a pure mirror from v1.24.4; the server half, including dead download links, is requested for p2kb-mcp 1.5.1)
 > **KB decision:** not KB: the p2kb-mcp server half
 **Updated 2026-10-12 (KB v1.24.4, "pure mirror"):**
@@ -223,6 +227,39 @@ gives "ISP Hub75 Matrix Driver" and `.../isp-hub75-matrix-driver/`. Which is cur
 > which already agreed with each other; the old name was the GitHub repository's. **Not verifiable
 > here:** whether the live OBEX listing still carries that title and path (no network). Stephen:
 > open `https://obex.parallax.com/obex/isp-hub75-matrix-driver/` and say if it resolves.
+
+## Impact survey — v1.26.0 (`release-yamls` §8, run 2026-11-10)
+
+The v1.26.0 delta (504 YAMLs, `git diff --name-only v1.25.5 v1.26.0 -- deliverables/ai/P2`) reaches the
+declared sources of every live document with KB sources. The sites were recorded as the YAML changes were
+made, in `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (one row per master file:line). The seven
+documents that file did not name were surveyed on 2026-11-10 by a read-only agent: descriptor sources
+intersected with the delta, then the masters grepped. Every hit below was hand-checked at its lines. Each
+row is a **re-audit-against-HEAD** signal for that document's next pass. Documentation work is suspended
+(2026-10-15), so all of these wait for it to resume.
+
+| Document | What changed in the KB | Located in the manual |
+|---|---|---|
+| Assembly Reference | ~130 sites (BRK/GETBRK, RCR, TRGINT, MUXQ, ADDCT/ADDPIX/ADDSX, CALLA/B, COGATN/COGID/COGSTOP, AUGS, CALLD, FLTxx, DJNF/DJNZ/IJNZ, S-branch `##`, JNxxx, branch timing, ONES, SAR, REP, FIFO, CORDIC, interrupts, events, cog state) | reach-file rows; flag in `workspace/p2-assembly-language-manual/PUNCH-LIST.md` |
+| Streamer Guide | NCO video rates, pin-base alignment, `pin<<17` / `X_ALT_ON`, `%a` order, `$FFFE`, GETXACC, Goertzel input pins | reach-file rows; flag in `workspace/p2-streamer-programming-guide/PUNCH-LIST.md` |
+| Architect's Guide | cog OUT gated by own DIR (EF-114), GALS/Transputer glosses, register count | reach-file rows; flag in `workspace/p2-architect-guide/PUNCH-LIST.md` |
+| Debug Window | LOGIC plot-area width and no-POS overlap; "no protocol decoding" removed | reach-file rows; flag in `workspace/p2-debug-window-manual/PUNCH-LIST.md` |
+| I/O & Smart Pins | ~32 sites (counting and period/frequency `RDPIN` reads, serial-receive `GETMS` timeouts, `P_COUNTER_TICKS` duration, and others) | reach-file rows (no punch list) |
+| DeSilva Tutorial | ~13 sites (REP, I/O 5 V, FIFO depth, hub-exec clocks, COGINIT load range, COGATN, DIR/OUT after reset, CORDIC, lock deadlock claim, OUT gated by DIR) | reach-file rows (no punch list) |
+| Interpreters & Emulators (XBYTE) | ~13 sites (flags from the index, compressed-index formula, EXECF order, mode bit 1, single-step, RFVAR ranges, skip inside CALL, debug ISR and the call stack) | reach-file rows (no punch list) |
+| Getting Started | `cogspin` no-cog-free value is `$8000_000F` (EF-120), not −1 | `getting-started-body.md:632-634` — "or −1 if all eight were busy" / "That −1 travels in one direction only" |
+| P2AN001 | `pin-power-domains.yaml` `adc_reference` | reach-file row |
+| P2AN002 | CORDIC in-flight count, accuracy residual, 120/240° constants, OBEX description | reach-file row |
+| P2AN003 | DAC dither Y limit `$FF00` | reach-file row |
+| P2AN004 | run claims, quadrature counts per detent, series-resistor value, frequency ceiling, clock accuracy | reach-file rows |
+| P2AN005 | `taskspin.yaml`, `inline_pasm.yaml` | intersects; no contradicted statement found (`P2AN005.md:42` matches "−1 if all 32 slots are full", `:60` matches `$11F-n`) |
+| P2AN006 | `cogspin.yaml` now says no stack size is documented and no overflow check is documented | `P2AN006.md:83` and `:333` cite "the P2 Knowledge Base `cogspin` guidance" for a 32-long floor and 64–128 typical — the KB states no size (the figures were already absent at v1.25.5; v1.26.0 says so); `:333` "stack overflow is not detected in hardware" is stronger than the KB's "not documented" |
+| P2AN007 | `locks.yaml` lost its lock-ordering advice (unsourced) | `P2AN007.md:281` — "The knowledge base lock model spells this out"; the KB side is **F-646** |
+| Single-Step Debugger | `cogbrk`, `getbrk`, `debug_interrupt`, system registers | intersects; no contradicted statement found (`:1022` "PA … scratch / call argument" is loose against the index's CALLD/CALLPA/LOC roles, not contradicted) |
+| PNut-Term-TS User Guide | `debug-displays/logic.yaml` | intersects; no contradicted statement found (`:745` names LOGIC only as "Logic-analyzer timing") |
+| AI Privacy Guide | — | no intersection: no P2 technical content, no KB paths |
+
+P2 Errata (in progress, not live) has one reach-file row; it rides that document's own build.
 
 ## Impact survey — v1.25.0 (`release-yamls` §8, run 2026-11-05)
 
