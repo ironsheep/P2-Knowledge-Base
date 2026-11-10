@@ -89,23 +89,39 @@ Per the project overlay, this plan **points at** the study and registers; it doe
 overlay requires be put to Stephen (*flag design decisions*), each with its recommendation. Asked one at a
 time; the plan's Phase 1 tasks stay unstarted until all are answered.
 
-7. **Gate (b)'s shape (§11(b)).** *Recommended:* the coverage cell is an optional fifth cell, checked only
+7. **Answered 2026-11-10, "yes A": Gate (b)'s shape (§11(b)).** *Recommended (accepted):* the coverage cell is an optional fifth cell, checked only
    for rows of files in the release diff, with no backfill of the 504 existing rows. The alternative is
    to backfill every existing EF-citing row now (a large records task, and coverage judged after the fact).
-8. **Gate (a) is report-only in Phase 1 (§11(a), *Phases*).** *Recommended:* build and prove it now, run
+8. **Answered 2026-11-10, "yes A": Gate (a) is report-only in Phase 1 (§11(a), *Phases*).** *Recommended (accepted):* build and prove it now, run
    it report-only, and wire it into the release runner in Phase 2, when the tree can pass. The
    alternative is to wire it now, which leaves the release runner red until Phase 2's sweeps land.
-9. **Gate (c)'s row rule and the range-file normalization (§11(c)).** *Recommended:* a qualifying row
+9. **Answered 2026-11-10, "yes A": Gate (c)'s row rule and the range-file normalization (§11(c)).** *Recommended (accepted):* a qualifying row
    names a ledger row and starts with `MATCH`, `MISMATCH`, `PARTIAL` or `NOT CARRIED`; range-1 and range-2's
    existing re-reads are reformatted to it, content unchanged, and range-4 gets two new re-reads. The
    alternative is a gate that accepts the older wording as is, which leaves two dialects for the gate to
    read.
 
 Sprint-start (`sprint-start` §1, §3) also owes him two decisions, recorded in *Sprint start — Phase 1*:
-the build number (recommended: none for Phase 1, agreed at Phase 2's start) and the leftover tasks
-(recommended: «#441» outside, «#435»–«#437» parked at backlog; currently medium, `held:`, unstarted). And
+the build number (**answered 2026-11-10, "yes A, nothing's being released":** none for Phase 1; the
+version is agreed at Phase 2's start) and the leftover tasks
+(**answered 2026-11-10, "yes A":** «#441» stays outside the sprint at `seq` 14; «#435»–«#437» go to
+backlog for the YAML hold and return to medium when Phase 2 starts. Stephen asked that every answer be
+recorded before any is acted on, so the priority move waits until all six questions are recorded). And
 the final scope adjustment
-(`sprint-plan` §1) for the revision: the open register entries, shown to him as one group.
+(`sprint-plan` §1) for the revision: the open register entries, shown to him as one group
+(**answered 2026-11-10, "yes A":** the 13 open entries were shown; F-341 — our own derived analysis
+files at the root of `engineering/ingestion/sources/`, inside the Parallax documentary truth root — joins
+Phase 1, its disposition (correct and relabel, relocate, or retire) put to him as a further question;
+F-644 … F-650 stay in Phase 2's held batch v1.26.1; F-571, F-566, F-562 and F-354 stay where they are;
+F-332 stays with the next Hardware Manual ingestion pass). **F-341's disposition, answered 2026-11-10,
+"yes A":** retire the six files (`p2-addon-board-circuit-knowledge.md`,
+`p2-board-addon-compatibility-matrix.md`, `p2-board-pin-mapping-knowledge.md`,
+`p2-board-power-analysis-matrix.md`, `p2-complete-signal-flow-matrix.md`,
+`p2-hardware-validation-checklist.md`) to the tracked `engineering/analysis/archived/`, each headed as our
+derived analysis with no Parallax source, unverified, not for citation, superseded by the `hardware/`
+YAMLs; redirect the live pointers (`DOCUMENT-LINEAGE.md:35`, `:50`; `KNOWLEDGE-GAPS.md` G-019, G-020;
+a dated note in `INGESTION-PERSPECTIVES-STUDY.md`) and the path comments in `audit-constant-fidelity.py`;
+close F-341 (*Phases* order 9).
 
 *Note on labels:* Stephen's "Q1 yes, A" (2026-11-10) answered the earlier scope question "does the bench
 work for the unknown families belong in this sprint?", not this list's Q1.
@@ -124,6 +140,7 @@ work for the unknown families belong in this sprint?", not this list's Q1.
 | 6 | Bench campaign: `VERIFICATION-OPPORTUNITIES.md` rows, rigs written and compiled, run sheets, Stephen's visits V1–V3, results analysed and recorded as EF entries and campaign RESULTS | §9 (up to *Results*) | proof is gathered now; writing measured facts into served lines is Phase 2 |
 | 7 | Registers that need no served change, per the §10 split below, except the VO rows (order 6); plus the FIT compile proof (F-649's two probes, measured 2026-11-10) as a CP record | §10 (Phase 1 rows) | records only |
 | 8 | Process text: `.claude/skills/task-execution/project-overlay.md:23` changed to the boundary rule (an unknown code depends on goes to the bench register, not into served text); `release-yamls` gate list names gates (b) and (c) as wired and (a) as built, wired in Phase 2 | Blast Radius, §11 | a practice, in force before any YAML is written again |
+| 9 | F-341: the six derived analysis files at the root of `engineering/ingestion/sources/` retired to the tracked `engineering/analysis/archived/` with a provenance header (our analysis, no Parallax source, unverified, not for citation, superseded by the `hardware/` YAMLs); live pointers redirected (`DOCUMENT-LINEAGE.md:50` to the board-guide sources and `:35` to the new path, `KNOWLEDGE-GAPS.md` G-019/G-020, a dated note in `INGESTION-PERSPECTIVES-STUDY.md`, `audit-constant-fidelity.py` path comments); the fidelity tool's F-341 structural control, which cannot fail today, given a real subject; F-341 closed. Dated history files are not edited. Stephen, 2026-11-10, "yes A" (final scope adjustment, then disposition) | Open Questions (scope note) | the documentary truth root holds only captured sources, so a file's location no longer stands in for its provenance; no served file changes |
 
 **§10 split by phase.**
 
@@ -137,7 +154,7 @@ work for the unknown families belong in this sprint?", not this list's Q1.
 | `VERIFICATION-OPPORTUNITIES.md` rows | 1, inside order 6, before the rigs |
 | `P2KB-CORRECTION-FINDINGS.md` F-entries per root-cause batch | 2 |
 
-**Phase 1 done** = orders 1–8 carried out and verified as their sections say, with
+**Phase 1 done** = orders 1–9 carried out and verified as their sections say, with
 `audit-kb-pending.py --session` reading *Uncommitted under deliverables/ai/P2/: 0* and *Commits touching it
 since the tag: 0*. Gate (a) is built and proven but **wired into `validate-dod-release.py` in Phase 2**, where
 the tree it checks can pass; gates (b) and (c) are wired in Phase 1. Phase 1 commits are shared ground, by
@@ -153,13 +170,14 @@ F-649's CP record, its range-8 re-mark and the sample sections are Phase 1 work,
 
 ## Sprint start — Phase 1 (2026-11-10)
 
-**Entry checks recorded; the start is NOT complete.** `sprint-start` ran on Stephen's "yes option A"
+**Entry checks recorded; the start is complete except for Stephen's go** (his answers to §1, §3 and the
+scope adjustment landed 2026-11-10, recorded in Open Questions and below). `sprint-start` ran on Stephen's "yes option A"
 (2026-11-10) for Phase 1 only, and the task set was generated from it, but §1 (the build number) and §3
 (the leftover tasks) need his answers (Open Questions, note after 9), and the split's re-gate is not met.
 The task set is provisional until both land; no task starts before them and his go. Head/element:
 `yaml:p2kb`.
 
-- **Build number:** none. Phase 1 changes no served file and ships no KB release; the version is agreed
+- **Build number:** none (*answered 2026-11-10, "yes A, nothing's being released"*). Phase 1 changes no served file and ships no KB release; the version is agreed
   when Phase 2 is re-cut and started. Phase 1's records and tools are committed as shared ground.
 - **Working tree:** clean (`git status --short`) except the untracked
   `engineering/ingestion/external-inputs/fmAgent-NO-COMMIT/`, which no Phase 1 order touches and which is
@@ -167,8 +185,9 @@ The task set is provisional until both land; no task starts before them and his 
 - **Tracking readiness:** the contract-gaps exit check ran the same day (snapshot
   `tasks/backups/project_dump_20261110_125428.json`; board archived; verdict ready). Leftover tasks:
   «#438» is folded in as Phase 1 order 1 (in the split Stephen accepted); «#435»–«#437» are Phase 2,
-  held; «#431» and «#432» stay suspended by Stephen; «#441» stays outside the sprint unless Stephen takes
-  it in.
+  held; «#431» and «#432» stay suspended by Stephen; «#441» stays outside the sprint. *Answered
+  2026-11-10, "yes A":* «#441» outside at `seq` 14; «#435»–«#437» to backlog during the YAML hold, back
+  to medium at Phase 2's start (applied once all six questions are recorded).
 - **Entry baseline (yaml head, 2026-11-10, HEAD 32b5b28a):** `verify-yaml-format.py`,
   `validate-crossref-keys.py` (4890 resolve), `validate-dod-release.py`, `audit-yaml-claim-sourcing.py`,
   `audit-register-hygiene.py` (register CLEAN, 25 entries) all exit 0; `audit-kb-code-compiles.py` PASS
@@ -709,10 +728,12 @@ and the sanctioned audit is recorded after them.
    (2026-11-07); commit silos (2026-11-06). The pre-split rulings in aspect 1 above stand.
 2. **Intent.** Asked and answered: Phase 1 sets practices, records, instruments and the bench with no
    served change; Phase 2 is the YAML change set, re-cut after the incoming audit (*Phases*).
-3. **Decisions and open items.** The revision's design decisions are Open Questions 7–9, unanswered.
+3. **Decisions and open items.** The revision's design decisions are Open Questions 7–9.
    Sprint-start's build number and leftover tasks, and the final scope adjustment for the revision, are
    owed to Stephen (Open Questions, note after 9). F-647 … F-650: dispositioned by him (batch v1.26.1,
-   held). **Not met until those are answered.**
+   held). *Answered 2026-11-10:* all of them, each "yes A" — Open Questions 7–9 as recommended, no build
+   number for Phase 1, the leftover tasks as recommended, and the scope adjustment adds F-341 (retired,
+   *Phases* order 9). **Met.**
 4. **Premises (measured 2026-11-10, HEAD bbb8608b):**
    - `sed -n 149p engineering/tools/validation/audit-yaml-certification-record.py` → `if len(cells) != 4:`.
    - `grep -c '^| \`' engineering/operations/YAML-CERTIFICATION-RECORD.md` → `504`.
@@ -751,7 +772,8 @@ re-cut is due at Phase 2's start, when the incoming audit lands: that is when th
 Phase 1 records and the superseded Phase 2 text are moved out to the archive. Revision lines stay until
 the retrospective reads them.
 
-*Questions remain:* Open Questions 7–9, sprint-start's two, and the final scope adjustment.
+*Questions remain:* none — Open Questions 7–9, sprint-start's two, the final scope adjustment and
+F-341's disposition were answered by Stephen on 2026-11-10 (each "yes A") and recorded above.
 
 **Sanctioned gate audit, round 1 (`gate-audit-brief.md`, fresh read-only agent, 2026-11-10): GATE NOT MET
 — 0 BLOCKS-GATE, 4 SHOULD-FIX, 4 MINOR.** Premises re-run, all matched; 25+ citations opened, one loose.
@@ -813,10 +835,25 @@ verdict tokens (S-3); order 7 excludes the VO rows (M-2); range-8's sample keeps
 
 ## Tasks — Phase 1 (2026-11-10)
 
-Sprint tag `evidence-trust`. All medium, no dependencies, ordered by `seq` 1–14 within medium («#441»,
-outside the sprint, sits at 14). Phase 2's YAML tasks «#435»–«#437» were parked at backlog before Stephen's
-answer and are restored to medium, ordered after the set, pending it (gate audit finding 2); each carries a
-`held:` line naming the hold. Phase 2's own tasks are generated after its re-cut.
+Sprint tag `evidence-trust`. All medium, no dependencies, ordered by `seq` 1–15 within medium («#441»,
+outside the sprint, sits at 15). Phase 2's YAML tasks «#435»–«#437» are at **backlog** for the YAML hold
+(Stephen, 2026-11-10, "yes A"; applied after all seven answers were recorded), each with a `held:` line,
+and return to medium when Phase 2 starts. Phase 2's own tasks are generated after its re-cut.
+
+**Re-task after Stephen's answers (`plan-to-tasks` §6, 2026-11-10).** All seven answers accepted the
+recommendation each task had already been written to, so «#474» (gate (b), Q7), «#475» (gate (c), Q9) and
+«#476» (gate (a) report-only, Q8) stand as written. One task is new: «#481» (*Phases* order 9, F-341), at
+`seq` 13 ahead of «#480» because the documentation record runs last; «#480»'s artifact list gained
+F-341's files.
+
+*Set audit of the re-task (fresh `task-survey` agents, 2026-11-10).* Round 1: **SET NOT READY** — 1
+blocking (live pointers missed: `DOCUMENT-LINEAGE.md:35`, `KNOWLEDGE-GAPS.md` G-019/G-020,
+`INGESTION-PERSPECTIVES-STUDY.md`; the edge grep needed a history allow-list), 4 minor (the fidelity
+control confirmed a tautology, with a mutation named; F-341's counts four/six/twelve against 9 loose files
+measured; the before/after run is not a falsifier; the board guides for the lineage redirect named). All
+fixed in «#481» and «#480». Round 2: **SET READY** — every round-1 item checked against the tree, 0
+blocking, 3 minor (this plan and `tasks/backups/` added to the grep's allow-list and exclusions; the F-321
+blockquotes inside F-341 left as history), fixed.
 
 | Plan § | Deliverable | Task | seq |
 |---|---|---|---|
@@ -832,7 +869,8 @@ answer and are restored to medium, ordered after the set, pending it (gate audit
 | Phases order 6; §9 *Results* (V1) | Visit-1 results as EF entries | «#477» | 10 |
 | Phases order 6; §9 *Results* (V2, V3) | Visit-2/3 results as EF entries | «#478» | 11 |
 | Phases order 7; §10 Phase 1 rows | SOURCE-ERRATA, CP records (incl. FIT), gap rows | «#479» | 12 |
-| Phases order 8; Blast Radius (Phase 1 artifacts) | Practice text and the documentation record | «#480» | 13 |
+| Phases order 9; Open Questions scope note | F-341 files leave the documentary truth root | «#481» | 13 |
+| Phases order 8; Blast Radius (Phase 1 artifacts) | Practice text and the documentation record | «#480» | 14 |
 
 Phase 2 sections (§4–§8, §9's served-line writing, §10's Phase 2 rows, §12) get no task now.
 
