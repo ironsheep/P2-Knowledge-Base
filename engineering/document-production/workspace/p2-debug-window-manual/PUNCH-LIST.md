@@ -2,6 +2,15 @@
 
 Outstanding work items. Sweep completed items into a dated archive at closeout.
 
+- **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10)** — OPEN. The contract-gaps release changed
+  the LOGIC window's plot-area width and no-POS overlap (`opus-master/ch06-logic.md:88-90`, and the
+  ch14 multi-window PASM example), and removed the "no protocol decoding" statement the KB had carried
+  (`ch06-logic.md:9-11,413-416,452-453`). The rows are in
+  `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (Manual = Debug Window manual). Flagged by
+  `release-yamls` §8 at the v1.26.0 publish: not re-rendered or re-audited here. This is the drift
+  signal `document-audit` drains on this manual's next pass, after documentation work resumes
+  (suspended 2026-10-15).
+
 - **21 of 34 example headers are out of sync with `sync-manual-examples.py`** — OPEN, found
   2026-08-29. `python3 engineering/tools/sync-manual-examples.py --doc
   engineering/document-production/manuals/p2-debug-window-manual --check` exits **1** with
