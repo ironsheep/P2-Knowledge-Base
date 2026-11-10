@@ -1,7 +1,8 @@
 # P2KB evidence-trust sprint — plan
 
-**Head:** yaml:p2kb. **Status:** SPLIT (revision 2026-11-10, below). **Phase 1 READY** — Next:
-`sprint-start`, then `plan-to-tasks` for Phase 1 only. **Phase 2 HELD** with the YAML head. (Planning Gate
+**Head:** yaml:p2kb. **Status:** SPLIT (revision 2026-11-10, below). **Phase 1 tasked, NOT READY to
+start** — the split's re-gate through `sprint-plan` §5 holds Open Questions 7–9 and sprint-start's two
+decisions; Task 1 waits for their answers and Stephen's go. **Phase 2 HELD** with the YAML head. (Planning Gate
 met on audit round 3, 2026-11-10, for the plan before the split; the split had its own gate audit — see the
 end of the Planning Gate. Phase 2 is re-gated when it is re-cut.)
 
@@ -14,7 +15,10 @@ download-on-demand system lacks are coming. Asked whether to split this plan, he
 the incoming audit to be folded in by a re-cut of this plan, so served files are edited once. Two scope
 changes ride the revision: Phase 2's batch gains **F-647 … F-650** (filed at the contract-gaps closeout,
 2026-11-10; each register entry carries its target and proposed correction), and Phase 1 gains §11(c) and
-«#438», both offered in the split Stephen accepted.
+«#438». Both were in the Phase 1 list offered with the split, which named *"a gate that refuses a walk
+range file with no re-read sample"* and *"Option A: split now … start Phase 1 with «#438» as its first
+step"*; Stephen answered *"and yes option A"* (2026-11-10). They were the author's offer, accepted with the
+option, so the retrospective reads them as scope an agent proposed (cause 5 if it re-codes them).
 **Bench catalogue:** `engineering/analysis/2026-11-10-bench-catalogue.md` (families F01–F23, programs,
 desk answers, search record, not-on-our-rig list) — the line lists §4–§9 act on.
 **Standard:** `engineering/ingestion/AUTHORITATIVE-SOURCES.md` Part 1 (adopted 2026-11-09, commits
@@ -77,10 +81,30 @@ Per the project overlay, this plan **points at** the study and registers; it doe
    **Re-extraction done 2026-11-10:** the guide's sentence is the same word for word in both editions, and the
    paraphrase was ours (F-344, closed and swept). **No source states the released-state level**: neither
    edition says pull-down, pull-up or float, there is no schematic, and the photo shows only the series-resistor
-   networks. Recommendation A stands. The sweep also produced **F-644** (a served Goertzel edition claim → this
-   sprint's change set), **E-033**/**G-031** (the guide's Rev B note placement) and three extract fixes. The
-   extraction audit records an unexplained edition-date labelling question. Visit-4 question re-asked
-   2026-11-10.
+   networks. Recommendation A stands. The sweep's other results are in their registers (F-644 in
+   `P2KB-CORRECTION-FINDINGS.md`; E-033 and G-031; the add-on boards extraction audit). Visit-4 question
+   re-asked 2026-11-10.
+
+**Open after the split revision (2026-11-10)** — design decisions the revision made that the project
+overlay requires be put to Stephen (*flag design decisions*), each with its recommendation. Asked one at a
+time; the plan's Phase 1 tasks stay unstarted until all are answered.
+
+7. **Gate (b)'s shape (§11(b)).** *Recommended:* the coverage cell is an optional fifth cell, checked only
+   for rows of files in the release diff, with no backfill of the 504 existing rows. The alternative is
+   to backfill every existing EF-citing row now (a large records task, and coverage judged after the fact).
+8. **Gate (a) is report-only in Phase 1 (§11(a), *Phases*).** *Recommended:* build and prove it now, run
+   it report-only, and wire it into the release runner in Phase 2, when the tree can pass. The
+   alternative is to wire it now, which leaves the release runner red until Phase 2's sweeps land.
+9. **Gate (c)'s row rule and the range-file normalization (§11(c)).** *Recommended:* a qualifying row
+   names a ledger row and starts with `MATCH`, `MISMATCH`, `PARTIAL` or `NOT CARRIED`; range-1 and range-2's
+   existing re-reads are reformatted to it, content unchanged, and range-4 gets two new re-reads. The
+   alternative is a gate that accepts the older wording as is, which leaves two dialects for the gate to
+   read.
+
+Sprint-start (`sprint-start` §1, §3) also owes him two decisions, recorded in *Sprint start — Phase 1*:
+the build number (recommended: none for Phase 1, agreed at Phase 2's start) and the leftover tasks
+(recommended: «#441» outside, «#435»–«#437» parked at backlog). And the final scope adjustment
+(`sprint-plan` §1) for the revision: the open register entries, shown to him as one group.
 
 *Note on labels:* Stephen's "Q1 yes, A" (2026-11-10) answered the earlier scope question "does the bench
 work for the unknown families belong in this sprint?", not this list's Q1.
@@ -95,7 +119,7 @@ work for the unknown families belong in this sprint?", not this list's Q1.
 | 2 | `TOOLBOX-PLAN.md` §2 records `silicon_errata` as a recognised key (Q2) | §1 order (0), §8 | a planning document only; B1 later reads it |
 | 3 | The standard's Outcome row; the EF ledger header legend points at it | §2 | the record shape every later entry uses |
 | 4 | EF index and the record template; an EF counter line (`**Next EF ID: …**`) added to the ledger header so order 1's gate reads it. Extra check: `audit-yaml-claim-sourcing.py` gives the same result before and after the index marks entries `superseded → EF-NNN` (served YAML still cites the superseded ids until Phase 2) | §3 | the bench entries of order 6 are written to it |
-| 5 | Prevention gates (a), (b) and (c), each with its negative control; the range files brought to (c)'s standard (§11(c)) | §11 | instruments before the work they guard; (a) is run on today's tree and its failing lines become Phase 2's measured line list (U1); its allow-list is started here and finished in Phase 2, after §4–§6 |
+| 5 | Prevention gates (a), (b) and (c), each with its negative control; the range files brought to (c)'s standard (§11(c)) | §11 | instruments before the work they guard (they guard Phase 2's YAML and the records, not the bench rigs, so orders 5 and 6 interleave: the rigs are built first so Stephen's visits overlap the gate work; *Tasks — Phase 1* gives the `seq`); (a) is run on today's tree and its failing lines become Phase 2's measured line list (U1); its allow-list is started here and finished in Phase 2, after §4–§6 |
 | 6 | Bench campaign: `VERIFICATION-OPPORTUNITIES.md` rows, rigs written and compiled, run sheets, Stephen's visits V1–V3, results analysed and recorded as EF entries and campaign RESULTS | §9 (up to *Results*) | proof is gathered now; writing measured facts into served lines is Phase 2 |
 | 7 | Registers that need no served change, per the §10 split below, except the VO rows (order 6); plus the FIT compile proof (F-649's two probes, measured 2026-11-10) as a CP record | §10 (Phase 1 rows) | records only |
 | 8 | Process text: `.claude/skills/task-execution/project-overlay.md:23` changed to the boundary rule (an unknown code depends on goes to the bench register, not into served text); `release-yamls` gate list names gates (b) and (c) as wired and (a) as built, wired in Phase 2 | Blast Radius, §11 | a practice, in force before any YAML is written again |
@@ -128,7 +152,11 @@ F-649's CP record, its range-8 re-mark and the sample sections are Phase 1 work,
 
 ## Sprint start — Phase 1 (2026-11-10)
 
-Started on Stephen's "yes option A" (2026-11-10), for Phase 1 only. Head/element: `yaml:p2kb`.
+**Entry checks recorded; the start is NOT complete.** `sprint-start` ran on Stephen's "yes option A"
+(2026-11-10) for Phase 1 only, and the task set was generated from it, but §1 (the build number) and §3
+(the leftover tasks) need his answers (Open Questions, note after 9), and the split's re-gate is not met.
+The task set is provisional until both land; no task starts before them and his go. Head/element:
+`yaml:p2kb`.
 
 - **Build number:** none. Phase 1 changes no served file and ships no KB release; the version is agreed
   when Phase 2 is re-cut and started. Phase 1's records and tools are committed as shared ground.
@@ -148,6 +176,23 @@ Started on Stephen's "yes option A" (2026-11-10), for Phase 1 only. Head/element
   *uncommitted under the KB 0 and commits since the tag 0* (Phase 1 done).
 - **Doc audit:** `audit-guide-conformance.py --inventory` re-run: PASS over 49 files, as the Blast Radius
   run.
+- **Entry checks re-run through their skills (2026-11-10, after the split's re-gate began):**
+  - *baseline-health* (yaml head; the validators are the substitute gate, §2a; container, not
+    provisional for this gate, and silent on behaviour): `verify-yaml-format.py` 1142 files scanned, 1142
+    parsed, 0 warnings in the captured log; `validate-crossref-keys.py` 4890 references, all resolve;
+    `validate-dod-release.py` 90 checks passed, 0 failed; `audit-yaml-claim-sourcing.py` PASS over 1011
+    files; `audit-register-hygiene.py --negative-control` and `audit-yaml-certification-record.py
+    --negative-control` both pass (the controls of the two gates «#438» and «#474» change). 1142 YAML
+    files under `deliverables/ai/P2/` (`find … -name '*.yaml' | wc -l`), matching the scan. Clean: no
+    warnings task.
+  - *tracking-readiness* (entry): snapshot `tasks/backups/project_dump_20261110_134552.json`. No completed
+    task on the board. Context 84 → 73 keys: 11 deleted by supersession (three resume keys for finished
+    work, three parked keys that point at a newer key, the 11-06 session summary, two v1.0.9 Streamer
+    notes, the 08-08 render-wave record) and one deprecated `lesson_` key whose class is the open
+    punch-list item at `PUNCH-LIST.md:765`; keys not provably dead were kept. `MEMORY.md` 93 lines. Task
+    shape over live tasks: the 13 sprint tasks pass every test; outside the set, «#441», «#431», «#432»
+    carry two tags and no `attention:` line, and «#435»–«#437» no tag (older tasks, a backlog
+    observation). Verdict: ready, subject to the open questions.
 - **Register:** every open entry is dispositioned (F-644 … F-650 in Phase 2's batch; the rest as
   Planning Gate aspect 3 records), so nothing new is presented.
 
@@ -431,7 +476,8 @@ separate revision):** the coverage cell is an
 optional fifth cell, so the 504 existing four-cell rows stay valid (the parser at `:149` refuses anything
 but four cells today and is changed to accept four or five), and the presence check applies only to rows
 for files in the changed-file set the tool already computes (the default latest-tag-to-tree diff, as
-`validate-dod-release.py:1737` calls it, or `--range A..B`). On
+`validate-dod-release.py:1737` calls it with no arguments, or `--range A..B`; the set is computed by
+`changed_files`, `audit-yaml-certification-record.py:111`, called at `:331`). On
 today's tree, with no YAML changed since v1.26.0, the gate passes; it bites from Phase 2's first certified
 row. No backfill of existing rows.
 
@@ -497,6 +543,9 @@ a defect seen in the live read is the next release now, per `release-yamls`.
 | `campaigns/2026-11-evidence-trust/` (new: README, tests, RESULTS, run sheets) | §9 |
 | `engineering/tools/validation/audit-yaml-served-prose.py` (new) + its allow-list; `audit-yaml-certification-record.py`; `audit-walk-match-sample.py` (new) and the Silicon Doc walk's `range-1.md` … `range-8.md` sample sections; `engineering/tools/validate-dod-release.py`; `.claude/skills/release-yamls/` gate list | §11 |
 | `engineering/tools/validation/audit-register-hygiene.py` (series pattern, «#438») | Phases, order 1 |
+| `engineering/ingestion/sources/p2-debug-techniques/TOOLBOX-PLAN.md` §2 (`silicon_errata` recognised, Q2) | Phases, order 2; §8 |
+| `hardware-verification/P2-EMPIRICAL-FINDINGS.md` header (Outcome legend pointer; the `Next EF ID` counter line) | Phases, orders 3–4 |
+| `.claude/skills/task-execution/project-overlay.md:23`, `.claude/skills/release-yamls/SKILL.md` §5.5 gate table (git-ignored) | Phases, order 8 |
 | `CHANGELOG.md`, `README.md` badge, `YAML-HEAD-DASHBOARD.md`, `engineering/README.md`, `YAML-CERTIFICATION-RECORD.md` | §12 |
 
 ## Design decisions to flag (overlay requirement)
@@ -509,6 +558,9 @@ a defect seen in the live read is the next release now, per `release-yamls`.
   and the risk to the board.
 - HUBSET reserved values removed, not benched — NO-CODE; benching risks a clock/reset change.
 - Toolbox B1 before this sprint's YAML edits — sequencing (mine, D10).
+- *(Split revision)* Gate (b)'s optional fifth cell with no backfill — Open Question 7.
+- *(Split revision)* Gate (a) report-only until Phase 2 — Open Question 8.
+- *(Split revision)* Gate (c)'s row rule and the range-file normalization — Open Question 9.
 
 ## Documentation Blast Radius
 
@@ -639,7 +691,84 @@ These are line-level fixes (a named file and two wordings), so no round 4 (gate-
 Not checked by any round: the ~269 / ~199 counts (U1 re-derives every list per task) and the sources
 behind §5–§8 beyond the sampled citations.
 
-*No questions remain.*
+*No questions remain* (for the plan before the split).
+
+### Planning Gate — the 2026-11-10 split revision (re-gated through `sprint-plan` §5)
+
+The split was first written without this skill; this block re-gates it. The two audit rounds below it
+used briefs written by the author, not `sprint-plan`'s `gate-audit-brief.md`, so they count as review,
+and the sanctioned audit is recorded after them.
+
+1. **Standing rulings.** Searched `.claude/doctrine-overlay.md`, the memory index, the contract-gaps
+   closeout and retrospective, and this plan. Bearing on the split: the YAML hold (Stephen, 2026-11-10:
+   *"We're not making YAML changes yet while we get some other things resolved and practices established
+   before we go forward again"*); the split itself (*"yes option A"*, 2026-11-10); batch v1.26.1 carries
+   F-647 … F-650 and is not acted on (*"put them in the batch, and we will not act on this batch"*,
+   2026-11-10); push is never mentioned (doctrine overlay, sharpened 2026-11-10); commits are ours
+   (2026-11-07); commit silos (2026-11-06). The pre-split rulings in aspect 1 above stand.
+2. **Intent.** Asked and answered: Phase 1 sets practices, records, instruments and the bench with no
+   served change; Phase 2 is the YAML change set, re-cut after the incoming audit (*Phases*).
+3. **Decisions and open items.** The revision's design decisions are Open Questions 7–9, unanswered.
+   Sprint-start's build number and leftover tasks, and the final scope adjustment for the revision, are
+   owed to Stephen (Open Questions, note after 9). F-647 … F-650: dispositioned by him (batch v1.26.1,
+   held). **Not met until those are answered.**
+4. **Premises (measured 2026-11-10, HEAD bbb8608b):**
+   - `sed -n 149p engineering/tools/validation/audit-yaml-certification-record.py` → `if len(cells) != 4:`.
+   - `grep -c '^| \`' engineering/operations/YAML-CERTIFICATION-RECORD.md` → `504`.
+   - `sed -n 313p engineering/tools/validation/audit-register-hygiene.py` → `_SERIES = r"([A-Z](?:-[A-Z][A-Z0-9]*)*)"`;
+     `sed -n 322p` → `_ENTRY_HEAD` with `[—-]` after the id.
+   - `grep -c '^### CP-' engineering/ingestion/external-sources/compiler-verification/COMPILE-PROOFS.md` → `57`;
+     its counter at `:21` reads `CP-058`.
+   - `grep -rlE 'Next (EF|XF) ID' engineering/ingestion/external-sources | wc -l` → `0`.
+   - `grep -c '^### EF-' engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md` → `119`.
+   - `grep -ln 'Sample MATCH rows re-read' engineering/ingestion/sources/silicon-doc/carriage-walk-2026-11-07/range-*.md`
+     → range-3, range-4 only; `grep -c '| MATCH |'` per range: 1 → 68, 2 → 43, 3 → 47, 4 → 54, 5 → 37,
+     6 → 41, 7 → 38, 8 → 54.
+   - FIT boundary (§10 Phase 1 CP): the pnut-ts probes recorded in the contract-gaps closeout §2.2 item 3;
+     re-run by «#479» before the CP is written.
+   - `python3 engineering/tools/validation/audit-kb-pending.py --session` → uncommitted under the KB `0`,
+     commits since the tag `0`.
+   - No rig or hardware fact is new in the split; Q5's confirmation covers V2–V3.
+5. **Research.** The defect class behind gate (c) was searched across every walk range file (above), not
+   only ranges 5–8, which is how ranges 1, 2 and 4 were found. Gate (b)'s change was checked against the
+   parser and the release runner's call (`validate-dod-release.py:1737`). Gate (a) was prototyped
+   (§11(a)). `sprint-start`'s checks were run, not only previewed (*Sprint start — Phase 1*), and are
+   re-run through their own skills before Task 1.
+6. **Named unknowns.** **U6** — the incoming audit and external documents: their contents decide Phase 2's
+   scope; response: Phase 2 is re-cut through this skill when they arrive, before any Phase 2 task.
+   **U7** — when Stephen's bench visits happen: response: «#477»/«#478» wait for the logs, and the gate
+   tasks fill the window. U1–U5 stand, with U1's line list now measured by gate (a) in Phase 1.
+
+**Re-cut check (`sprint-plan` §7).** Not due, judged against a Phase 1 reader (gate audit finding 5).
+Content no reader acts on: the pre-split gate-audit rounds and the "question as asked" history in Q1–Q6,
+about 165 of ~810 lines. Live for a Phase 1 reader: the header and revision, *Phases*, *Sprint start*,
+the Q answers (rulings the tasks cite), §2, §3, §9–§11, the tables, Blast Radius and the split gate.
+Phase 2's sections (§4–§8, §12) are held, not finished: they still govern, because Phase 2's re-cut starts
+from them, so the act-differently test keeps them. Dead content is about a fifth, under the trigger. The
+re-cut is due at Phase 2's start, when the incoming audit lands: that is when the pre-split rounds, the
+Phase 1 records and the superseded Phase 2 text are moved out to the archive. Revision lines stay until
+the retrospective reads them.
+
+*Questions remain:* Open Questions 7–9, sprint-start's two, and the final scope adjustment.
+
+**Sanctioned gate audit, round 1 (`gate-audit-brief.md`, fresh read-only agent, 2026-11-10): GATE NOT MET
+— 0 BLOCKS-GATE, 4 SHOULD-FIX, 4 MINOR.** Premises re-run, all matched; 25+ citations opened, one loose.
+Resolutions (each hand-checked at its lines):
+1. "NOT READY" and "Started" at once → *Sprint start — Phase 1* now says the entry checks are recorded and
+   the start is not complete; the task set is provisional.
+2. Decisions acted on before his answer → «#435»–«#437» restored to medium after the set (`seq` 15–17,
+   `held:` line, not started); the rig-before-gate interleave reconciled in *Phases* order 5 (an ordering
+   in the author's lane, D10, recorded there); the §11(c)/«#438» acceptance quoted in the revision line.
+3. Q7–9 may be the author's lane → kept as questions, because the project overlay requires flagged design
+   decisions be put to Stephen; tasks not depending on them stay unstarted only until his go.
+4. File table missed TOOLBOX-PLAN.md, the ledger header lines and the two skill files → added.
+   (DOCUMENT-LINEAGE.md's supersession was done by the 2026-11-10 re-extraction, before the split.)
+5. Re-cut verdict → restated against the Phase 1 reader, above.
+6. Scope traceability in the revision line → the offer text is quoted; the retrospective can re-code it.
+7. Q6 restated register state → replaced with pointers (overlay: delete the restatement).
+8. Loose `validate-dod-release.py:1737` cite → `changed_files` at `audit-yaml-certification-record.py:111`
+   and `:331` added.
+Fixes include reworded rules and new rows, so round 2 audits them.
 
 **Split-revision gate audit, round 1 (fresh read-only agent, 2026-11-10): GATE NOT MET — 1 BLOCKS,
 6 SHOULD-FIX, 3 MINOR.** Each was hand-checked at its lines before acting (range-file headings and row
@@ -677,7 +806,8 @@ verdict tokens (S-3); order 7 excludes the VO rows (M-2); range-8's sample keeps
 ## Tasks — Phase 1 (2026-11-10)
 
 Sprint tag `evidence-trust`. All medium, no dependencies, ordered by `seq` 1–14 within medium («#441»,
-outside the sprint, sits at 14). Phase 2's YAML tasks «#435»–«#437» are parked at backlog with a
+outside the sprint, sits at 14). Phase 2's YAML tasks «#435»–«#437» were parked at backlog before Stephen's
+answer and are restored to medium, ordered after the set, pending it (gate audit finding 2); each carries a
 `priority:` line naming the hold. Phase 2's own tasks are generated after its re-cut.
 
 | Plan § | Deliverable | Task | seq |
