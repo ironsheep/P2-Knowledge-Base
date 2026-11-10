@@ -16,6 +16,12 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 `AUTHORITATIVE-SOURCES.md` §1.5.4, which defines them; an entry's lifecycle
 (`accepted` · `superseded → EF-NNN` · `retracted`) is its **Status** row there.
 
+**Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
+
+**Next EF ID: `EF-124`** — take the number from this line and advance it in the same edit that files
+the entry. Each accepted entry's record fields, and any later status, are in
+[`EF-INDEX.md`](EF-INDEX.md).
+
 > **From 2026-11-09, new entries carry the record in `AUTHORITATIVE-SOURCES.md` §1.5.4.** That
 > covers kind, relation to the documents, applicability (including the binary hash), coverage,
 > controls, support, separate verdicts, and status. Accepted entries above that date are frozen and

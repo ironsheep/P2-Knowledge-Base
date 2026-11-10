@@ -186,10 +186,12 @@ def build_status_res(words, closed, fold_case=False):
 # ledger entry's status is read from the ROW'S STATUS CELL, located from the table's
 # own header (see `parse`), never from the row's prose. That is what makes it safe to
 # admit a lowercase token, and it is what lets check 4 still FAIL on a blank cell.
-def _vocab(words, closed=CLOSED_WORDS, sweep=True, fold_case=False, class_line=False):
+def _vocab(words, closed=CLOSED_WORDS, sweep=True, fold_case=False, class_line=False,
+           lead_token=False):
     status_re, closed_re = build_status_res(words, closed, fold_case)
     return {"words": frozenset(words), "status": status_re,
-            "closed": closed_re, "sweep": sweep, "class_line": class_line}
+            "closed": closed_re, "sweep": sweep, "class_line": class_line,
+            "lead_token": lead_token}
 
 
 DEFAULT_VOCAB = _vocab(STATUS_WORDS)
@@ -231,7 +233,22 @@ CLASS_LINE = re.compile(r"^\*Class:\*.*$", re.M)
 # The trailing class token(s) of a record heading: `— `LEGALITY``, `— `LAYOUT` + `LEGALITY``.
 HEAD_CLASS_TAIL = re.compile(r"\s—\s+((?:`[^`]+`(?:\s*\+\s*)?)+)\s*$")
 
+# THE EMPIRICAL-FINDINGS LEDGER (`Next EF ID`). An entry carries an OUTCOME, not a
+# lifecycle status, and the outcome is the LEADING token of the heading's trailing
+# backticked group: `— `CONFIRMED``, `— `CONFIRMED-FALSE` (of the …)``, `— `NOT-OBSERVED`
+# (real wire)``, `— `HOST` (fixed)``. Words after the leading token (`CONFIRMED (PNut) /
+# REFUTED (pnut-term-ts)`, `CONFIRMED (blocking) / measured (no-wait)`) are annotation
+# and are not graded; only the leading token must be in this set (`unknown-outcome`).
+# The outcome is read from the heading alone, never from the body, where the same words
+# are ordinary prose. Nothing is closed and nothing is swept.
+OUTCOME_WORDS = ("CONFIRMED-FALSE", "CONFIRMED", "NOT-OBSERVED", "HOST")
+OUTCOME_VOCAB = _vocab(OUTCOME_WORDS, closed=(), sweep=False, lead_token=True)
+# The trailing ` — `group`` of an outcome heading; the LAST one wins, so a title that
+# itself contains an em dash before a backticked word is not mistaken for the outcome.
+HEAD_OUTCOME = re.compile(r"\s—\s+`([^`]+)`")
+
 VOCAB_BY_LABEL = {
+    "EF": OUTCOME_VOCAB,
     "record": RECORD_VOCAB,
     "finding": CORRECTIONS_VOCAB,
     "gap": LEDGER_VOCAB,
@@ -332,7 +349,15 @@ def lead_status(s, status_re=None):
 # It is listed, not derived: the allowlist is what keeps `ENH` (and any other two-letter
 # or longer root) UNMODELLED instead of swept in. A further record register is one more
 # name in `RECORD_ROOTS`, added when its counter is declared.
-RECORD_ROOTS = ("CP",)
+#
+# `EF`, the empirical-findings ledger's family (`**Next EF ID: `EF-124`**`, entries headed
+# `### EF-001 · … — `CONFIRMED``), is admitted the same way. That ledger also carries a
+# host-tool series, `EF-H01`, outside the numeric allocator: `build_id_res` reads
+# `EF-H<digits>` as an entry of the `EF` family (and no other family), and the checks
+# below count it, grade its outcome, catch its duplicates, and leave it out of the
+# counter comparison and the missing-ID scan, which are numeric.
+RECORD_ROOTS = ("CP", "EF")
+HOST_ID = r"H\d+"
 _SERIES = (r"(" + "|".join(RECORD_ROOTS) + r"|[A-Z](?:-[A-Z][A-Z0-9]*)*)")
 _ANY_SERIES = r"([A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*)"   # report-only, never a check
 COUNTER_RE = re.compile(r"\*\*Next\s+([\w-]+)\s+ID:\s*`?" + _SERIES + r"-0*(\d+)`?\*\*")
@@ -386,7 +411,10 @@ def build_id_res(series):
     `F-P1-001` cannot be read as an `F-` allocation with junk after it."""
     cls = "(?:" + "|".join(re.escape(p) for p in
                            sorted(series, key=lambda s: (-len(s), s))) + ")"
-    return (re.compile(_ENTRY_HEAD.replace("<P>", cls)),
+    entry_id = cls + r"-\d+[a-z]?"
+    if "EF" in series:
+        entry_id = r"(?:" + entry_id + r"|EF-" + HOST_ID + r")"
+    return (re.compile(_ENTRY_HEAD.replace("<P>-\\d+[a-z]?", entry_id)),
             re.compile(r"\b(" + cls + r")-0*(\d+)\s*(?:…|\.{3})\s*" + cls + r"-0*(\d+)\b"),
             re.compile(r"\b(" + cls + r")-0*(\d+)\b"),
             # Guardrail IDs are matched WHOLE, letter suffix included: the
@@ -451,6 +479,10 @@ def sections(lines, blocks):
         out.append((i, header, [b for b in blocks if i < b["line"] < end]))
     return out
 
+
+# `**Never allocated:** EF-005 … EF-009 — reason`: ids (and `A … B` ranges) the register
+# says no entry ever carried, so check 6 does not read them as entries that went silent.
+NEVER_ALLOCATED = re.compile(r"^\*\*Never allocated:\*\*(.*)$", re.M)
 
 TABLE_SEP = re.compile(r"^\s*\|[\s:|-]+\|\s*$")
 STATUS_COL = re.compile(r"\b(status|state)\b", re.I)
@@ -776,6 +808,66 @@ def negative_control():
          "**Next record ID: `CP-002`**\n\n"
          "### CP-001 ~ a fact — `LEGALITY`\n\nbody\n", True),
         # `ENH` must stay unmodelled, not be swept into a check by the two-letter root.
+        # THE EMPIRICAL-FINDINGS LEDGER: label `EF`, outcome = leading token of the heading.
+        ("EF dialect, counter AHEAD — MUST BE CLEAN",
+         "**Next EF ID: `EF-003`**\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-002 · a claim — `CONFIRMED-FALSE` (of the claim)\n\nbody\n", False),
+        ("EF dialect, counter BEHIND — MUST FAIL",
+         "**Next EF ID: `EF-002`**\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-002 · a claim — `CONFIRMED`\n\nbody\n", True),
+        ("EF dialect, UNKNOWN leading outcome token — MUST FAIL",
+         "**Next EF ID: `EF-002`**\n\n"
+         "### EF-001 · a fact — `WIBBLE`\n\nbody\n", True),
+        ("EF dialect, trailing variants after a valid leading token — MUST BE CLEAN",
+         "**Next EF ID: `EF-004`**\n\n"
+         "### EF-001 · a fact — `CONFIRMED (PNut) / REFUTED (pnut-term-ts)` — a TOOL DIVERGENCE\n\nbody\n"
+         "### EF-002 · a fact — `CONFIRMED` (blocking) / measured (no-wait)\n\nbody\n"
+         "### EF-003 · a fact — `NOT-OBSERVED` (real wire)\n\nbody\n", False),
+        ("EF dialect, no outcome token in the heading — MUST FAIL",
+         "**Next EF ID: `EF-002`**\n\n"
+         "### EF-001 · a fact with no outcome\n\nbody that says CONFIRMED\n", True),
+        ("EF dialect, a title with its own em dash and backticked word, then the outcome — MUST BE CLEAN",
+         "**Next EF ID: `EF-002`**\n\n"
+         "### EF-001 · a fact — `WAITX` timing — `CONFIRMED`\n\nbody\n", False),
+        ("EF dialect, non-numeric host entry `EF-H01` read, counter ahead — MUST BE CLEAN",
+         "**Next EF ID: `EF-002`**\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-H01 · a host defect — `HOST` (fixed)\n\nbody\n", False),
+        # An `EF-H01` the gate drops into the entry above would pass both of these.
+        ("EF dialect, `EF-H01` with an UNKNOWN outcome is graded, not dropped — MUST FAIL",
+         "**Next EF ID: `EF-002`**\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-H01 · a host defect — `WIBBLE`\n\nbody\n", True),
+        ("EF dialect, a DUPLICATE `EF-H01` — MUST FAIL",
+         "**Next EF ID: `EF-002`**\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-H01 · a host defect — `HOST`\n\nbody\n"
+         "### EF-H01 · again — `HOST`\n\nbody\n", True),
+        ("EF dialect, only host entries and a counter — MUST BE CLEAN",
+         "**Next EF ID: `EF-001`**\n\n"
+         "### EF-H01 · a host defect — `HOST`\n\nbody\n", False),
+        ("a gap in the numbering with a matching `Never allocated:` range — MUST BE CLEAN",
+         "**Next EF ID: `EF-006`**\n**Never allocated:** EF-002 … EF-004 — never carried by an entry.\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-005 · a fact — `CONFIRMED`\n\nbody\n", False),
+        ("a gap in the numbering with NO declaration — MUST FAIL",
+         "**Next EF ID: `EF-006`**\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-005 · a fact — `CONFIRMED`\n\nbody\n", True),
+        ("a declaration covering only PART of the gap — MUST FAIL",
+         "**Next EF ID: `EF-006`**\n**Never allocated:** EF-002 … EF-003\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-005 · a fact — `CONFIRMED`\n\nbody\n", True),
+        ("a `Never allocated:` id that IS a live entry — MUST FAIL",
+         "**Next EF ID: `EF-003`**\n**Never allocated:** EF-002\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-002 · a fact — `CONFIRMED`\n\nbody\n", True),
+        ("ids quoted in the reason after the dash are NOT declared — MUST BE CLEAN",
+         "**Next EF ID: `EF-004`**\n**Never allocated:** EF-002 — the numbering ran EF-001 → EF-003.\n\n"
+         "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
+         "### EF-003 · a fact — `CONFIRMED`\n\nbody\n", False),
         ("an unadmitted two-letter root is NOT checked (counter ignored) — MUST FAIL",
          "**Next record ID: `ENH-002`**\n\n"
          "### ENH-001 · a thing — `LEGALITY`\n\nbody\n", True),
@@ -933,9 +1025,16 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
     # checked, in whatever label it uses -- so `Next erratum ID: E-011` is
     # governed exactly as `Next finding ID: F-357` is.
     live_by_series = {}
+    host_ids = []                        # non-numeric ids (`EF-H01`): counted, not numbered
     for fid in seen:
         pre, n = canon(fid).rsplit("-", 1)   # rsplit: `G-P1-4` is family `G-P1`, no. 4
+        if not n.isdigit():
+            host_ids.append(fid)
+            continue
         live_by_series.setdefault(pre, set()).add(int(n))
+    if host_ids:
+        say(f"non-numeric ids   : {', '.join(sorted(host_ids))} — counted in the entry "
+            f"total and graded, outside the numeric counter and the missing-ID scan")
     if not counters:
         viol.append(("no-counter",
                      "register declares no `**Next <thing> ID: X-NNN**` line — its "
@@ -984,6 +1083,17 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
         status_scope = body if cell is None else cell
         head = scannable_head(b)
         head_scope = head if cell is None else cell
+        if v["lead_token"]:
+            # An outcome entry: the LEADING token of the heading's last ` — `group`.
+            tails = HEAD_OUTCOME.findall(b["headline"])
+            lead = re.match(r"[A-Z][A-Z-]*", tails[-1].strip()) if tails else None
+            if not lead:
+                viol.append(("no-status", f"{b['id']} (:{b['line']}) carries no outcome token"))
+            elif lead.group(0) not in v["words"]:
+                viol.append(("unknown-outcome",
+                             f"{b['id']} (:{b['line']}) heading outcome `{lead.group(0)}` "
+                             f"is not one of {'/'.join(sorted(v['words']))}"))
+            continue                      # an outcome is not a lifecycle: checks 3, 4b, 10 do not apply
         if v["class_line"]:
             # A record's class is its heading's trailing token or its `*Class:*` line.
             status_scope = head + "\n" + "\n".join(CLASS_LINE.findall(body))
@@ -1029,7 +1139,23 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
     # --- 6: no allocated ID went silent -----------------------------------------
     # Per series, so an F gap is never masked by a G that happens to share a number.
     live_ids = {canon(f) for f in seen}
-    known = live_ids | archived_ids
+    # A register may DECLARE ids that were never allocated: `**Never allocated:** EF-005
+    # … EF-009 — <reason>`. Only the text before the first ` — ` is read, so ids quoted
+    # in the reason are not part of the declaration. Declared ids are accounted for here
+    # and reported on their own line; a declared id that is also a live entry is a
+    # contradiction and its own violation.
+    never = set()
+    for decl in NEVER_ALLOCATED.findall(raw):
+        never |= header_ids(re.split(r"\s—\s", decl, maxsplit=1)[0])
+    if never:
+        nums = sorted(never, key=lambda s: (s.rsplit("-", 1)[0], int(s.rsplit("-", 1)[1])))
+        say(f"never allocated   : {len(nums)} ({nums[0]} … {nums[-1]}) — declared by the "
+            f"register, accounted for in the missing-ID scan")
+        for fid in sorted(never & live_ids):
+            viol.append(("declared-unallocated-but-live",
+                         f"{fid} is declared `Never allocated:` but is a live entry — "
+                         f"one of the two statements is wrong"))
+    known = live_ids | archived_ids | never
     gaps = []
     for pre, live_nums in sorted(live_by_series.items()):
         ceiling = max(live_nums | {int(n.rsplit("-", 1)[1]) for n in archived_ids
@@ -1109,7 +1235,7 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
 
     print(f"\nVIOLATIONS ({len(viol)}) — {reg}")
     order = ["sweep-lost-content", "duplicate-id", "counter-behind", "no-counter",
-             "no-entries", "unknown-class", "id-went-silent", "dangling-archive", "no-status", "closed-but-live",
+             "no-entries", "unknown-class", "unknown-outcome", "declared-unallocated-but-live", "id-went-silent", "dangling-archive", "no-status", "closed-but-live",
              "status-disagrees-with-body", "orphaned-section", "section-scope-drift",
              "status-hygiene"]
     for kind in order:

@@ -62,6 +62,40 @@ what one Rev C part proves (a structural fact outright; a magnitude as a single-
 limit). §1.7.1 covers how a result is written into served YAML, with its provenance kept in
 `source:` and stripped on delivery. In a `source:` field, cite an accepted result by its `EF-NNN`.
 
+**Before citing, read the entry's row in [`EF-INDEX.md`](EF-INDEX.md).** The index records each
+accepted entry's §1.5.4 fields: Kind, Outcome, Relation to the documents, Applicability, the cases
+not tested, Controls, Support, Status and Feeds. It also holds what the frozen entries cannot carry
+themselves: supersessions, renumbered and missing ids, notes on entries edited after acceptance, and
+record defects. A superseded entry's status names the entry that corrects it (§1.5.6); because
+accepted entries are frozen, that status is recorded in the index row, not in the entry. A result
+supports its tested scope (§1.5.5).
+
+## Record template — every new entry and campaign RESULTS
+
+Every new ledger entry, and every campaign `RESULTS.md` entry, follows this record (the fields are
+defined in `engineering/ingestion/AUTHORITATIVE-SOURCES.md` §1.5.4). Take the id from the ledger
+header's `**Next EF ID:**` line and advance that line in the same edit. When the entry is accepted,
+add its row to `EF-INDEX.md`.
+
+```markdown
+### EF-NNN · <the fact, as a declarative sentence> — `<Outcome>`
+*KB:* <the YAML file(s) and register entries it feeds>
+*Kind:* <conformance · characterization · erratum-reproduction · boundary-map · workaround-validation · regression · tool>
+*Relation to the documents:* <agrees (cite) · contradicts (cite the statement) · silent (the search made) · documents-conflict (cite both)>
+*Applicability:* silicon revision · board · system clock · VIO where it matters · `pnut-ts` version · `.bin` size and SHA-256 hash
+*Coverage:* the cases tested; **not tested:** <the cases not tested>
+*Controls:* <each positive and negative control, and what it showed>
+*Support:* <single-run · repeated (n) · re-derived (by whom) · external (XF agrees)>
+*Verdicts:* execution <completed · RIG FAIL> · observation <what was seen> · conformance <satisfies · violates · not applicable>
+*Status:* accepted
+*How proven:* <the `.spin2` path under the campaign's `tests/`; the rig; the log name>
+*Result:* <the salient raw values, verbatim>
+```
+
+`<Outcome>` is one of `CONFIRMED` · `CONFIRMED-FALSE` · `NOT-OBSERVED` · `HOST`; §1.5.4 gives one
+Outcome per entry. An accepted entry is corrected only by a new entry that supersedes it (§1.5.6);
+the old entry's changed status goes in its `EF-INDEX.md` row, because the entry itself is frozen.
+
 ## How to use it
 
 - **A finding wants empirical confirmation?** Classify the test by its rig —
@@ -88,6 +122,7 @@ limit). §1.7.1 covers how a result is written into served YAML, with its proven
 engineering/ingestion/external-sources/hardware-verification/
   README.md                  # this file
   P2-EMPIRICAL-FINDINGS.md   # THE running golden-source ledger (cross-campaign) — proofs we HAVE
+  EF-INDEX.md                # one row per accepted ledger entry: its §1.5.4 fields, supersessions, record defects
   VERIFICATION-OPPORTUNITIES.md  # the "could-verify" register — proofs we COULD get (jumper-only queue + external-hw catalog)
   campaigns/
     <YYYY-MM-topic>/
