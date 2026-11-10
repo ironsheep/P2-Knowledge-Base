@@ -366,18 +366,25 @@ The measured region is kept **separate from our explanation of it**. A record ho
 
 ### 1.7.2 Into the manuals
 
-- The evidence rules apply: a claim's tested scope, the wording rules, and single-part magnitudes
-  never written as limits. The served-content boundary of §1.7.1 was decided for the
-  download-on-demand KB. Whether a manual names a documentary conflict for its human reader is not
-  decided here (§1.10).
+- **Manuals are driven by the YAML.** A manual carries the fact the KB carries, under the same
+  evidence rules: tested scope, the wording rules, and single-part magnitudes never written as
+  limits. It never names a difference between Parallax's documents and ours. That difference is
+  resolved upstream (§1.7.3), not explained to the reader (ruling 2026-11-10).
 - A manual carries only errata Stephen has ratified. E1–E7 are ratified, but each is stated
   self-contained at the point of use: no E-number, and no citation to our unreleased P2 Errata.
 - The source citation waits until Parallax publishes the amended Silicon Doc.
 
 ### 1.7.3 To Parallax
 
-A documentary error our evidence proves is filed in `SOURCE-ERRATA.md` with the exact source text
-and the run (or compile) that proves it, ready to report. A suspicion is not filed.
+This is how a difference between Parallax's documents and the chip, or between the documents
+themselves, is resolved (ruling 2026-11-10):
+1. A documentary error our evidence proves is filed in `SOURCE-ERRATA.md` with the exact source
+   text and the run (or compile) that proves it. A suspicion is not filed.
+2. It is fed back to Parallax. Sending it is Stephen's, because it leaves the repository.
+3. When Parallax publishes a corrected edition, it is ingested (`ingest-source`). The entry closes
+   and the difference disappears; the YAML already carries the right fact.
+4. At that ingestion, every served trap that exists only because the old document stated the wrong
+   thing (its "not X" half) is re-checked against the new edition.
 
 ### 1.7.4 What stays in the repo
 
@@ -431,6 +438,7 @@ and every number about how we know something.
 | 2026-10-09 | Tests we publish from must prove their answer beyond doubt; our reasoning is not a source; the compiler decides legality |
 | 2026-10-13 | Derived content does not ship |
 | 2026-11-09 | This document is the master for trust. The three sources are distinguished by the question each answers. Served-content boundary: a statement is served only if it changes the code an agent writes, or stops it writing wrong code, and can be stated with confidence; everything else stays in the repo. Every conflict, whether bench against document or within Parallax's sources, is called out on our side. A documentation conflict about how the P2 runs warrants a bench run. All our parts are Rev C, so multi-part runs are rarely the right tool |
+| 2026-11-10 | Manuals are driven by the YAML and never name a documentary difference. Documentary issues are fed back to Parallax, and the difference disappears when the corrected edition is ingested |
 
 ## 1.10 Decided by the audits, not in advance
 
@@ -443,8 +451,6 @@ and every number about how we know something.
   - out of scope.
 
   What each class gets is decided only after the classification exists.
-- **Open for Stephen:** whether a manual tells its human reader that Parallax's documents differ. The
-  KB boundary does not decide it, because a manual's reader also reads Parallax's documents.
 - **The EF index covers every accepted entry,** because the run audit (§1.8 A) reads every one, and
   the index is what that audit produces.
 
