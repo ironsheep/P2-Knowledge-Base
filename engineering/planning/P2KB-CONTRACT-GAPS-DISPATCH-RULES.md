@@ -115,7 +115,11 @@ delta and the reason, never absorb it.
   in source fields. Inside source fields EF-/XF-/CP- ids and provenance are allowed; F-/E-/S-/VO-
   register ids are not (the gate rejects them). Keep a document's full title on one line in folded
   source scalars.
-- Two documents disagree: state both values, documents unnamed ("Parallax's documents also give …").
+- Two documents disagree, or the bench contradicts one: the served-content boundary in
+  `engineering/ingestion/AUTHORITATIVE-SOURCES.md` §1.7.1 decides (Stephen, 2026-11-09). Serve the
+  settled fact. Name the wrong expectation only where believing it would produce wrong code, as
+  guidance and with no mention of the documents. Every conflict is recorded in `SOURCE-ERRATA.md`.
+  This replaces the earlier "state both values" rule.
 - Compiler versus Spin2 document on legality: the KB teaches what compiles, and the document's error
   is filed once proven.
 - EF facts are scoped by tested conditions, not run counts. A bench-proven workaround may be stated
@@ -162,10 +166,12 @@ before close.
 
 ## Rulings: correct as they stand, do not report
 
-- "Parallax's documents also give …" for a two-document disagreement.
 - The allow-listed `not_stated_by_any_source` key.
 - EF results stated by tested conditions without per-run counts.
-- "Not documented: …" statements backed by a listed search.
+
+*(Since 2026-11-09, "Parallax's documents also give …" clauses and served "Not documented: …" lines
+are no longer rulings to leave alone. They are judged under `AUTHORITATIVE-SOURCES.md` §1.7.1 and
+§1.10 by the carry-forward audit.)*
 - The statement that the P2 has 8 cogs.
 - "egg beater" as a term.
 - `compiler_*` table blocks, until task «#468».

@@ -1,8 +1,461 @@
-# Authoritative Sources — Trust Catalog
+# Authoritative Sources — how we trust P2 information, and the catalog of sources
+
+**This is the master document for trust in the P2 Knowledge Base.** It says what our sources are,
+how far each can be trusted and for which question, how each one strengthens or corrects the
+others, how a bench run and a silicon-errata investigation are done so that every one is done the
+same way, and how what each source tells us is carried into the KB that agents download on demand
+and into the manuals.
+
+- **Part 1 — Trust model and practice.** Changes only on Stephen's rulings, each dated in §1.9.
+- **Part 2 — Catalog.** The admitted documents, their tiers and editions, and board part numbers.
+  It is maintained by `ingest-source` on every ingestion, exactly as before.
+
+Other documents point here for these rules rather than restating them. The doctrine overlay keeps
+the judgement behind them, the bench README and registers keep their own mechanics, and
+`p2-errata/CLASSIFICATION-GUIDANCE.md` keeps the erratum class definitions and grouping rule.
+
+---
+
+# Part 1 — Trust model and practice
+
+## 1.1 The three sources, and how they differ
+
+| | **Parallax documentation** | **Bench runs** | **Silicon errata investigations** |
+|---|---|---|---|
+| **What it is** | What Parallax (or the chip's designer) published: the Silicon Doc, datasheet, Hardware Manual, Spin2 document, PASM2 Manual (draft), board guides; Parallax's source listings at their edition; a chip maker's datasheet for its own chip; Stephen's documents for his own boards (Part 2, admission routes 1–3) | A test we designed, ran on Rev C silicon and accepted (`EF-NNN`); a partner project's run, at its grade (`XF-NNN`) | A bench investigation of a case where the silicon breaks what its design states (E1–E7). Parallax's published KNOWN SILICON BUGS list is its documentary half |
+| **The question it answers** | What is **specified**: encodings, documented behaviour, intent, published limits and guarantees | What **this silicon does**, under the conditions the run recorded | **Under exactly what conditions** a deviation occurs, **what it affects**, and **what avoids it** |
+| **What it cannot tell us** | What the chip did where the document is silent or wrong. 🏆 means the highest authority available, not inerrant | Anything Parallax promises (min/max, guarantees across parts, temperature or voltage); anything outside the tested scope | The specification itself. An erratum bounds an exception to a rule; it does not rewrite the rule |
+| **Where it is recorded** | Ingested captures under `sources/` (frozen); tiers in Part 2; documents' own mistakes in `SOURCE-ERRATA.md` (`E-NNN`) | `hardware-verification/P2-EMPIRICAL-FINDINGS.md` (EF), `EXTERNAL-HARDWARE-FINDINGS.md` (XF); questions not yet run in `VERIFICATION-OPPORTUNITIES.md` | The served `architecture/silicon_errata.yaml` and the per-instruction `silicon_errata:` blocks, backed by EF entries; the rigs in `manuals/p2-errata/examples-library/` and the errata campaign |
+
+**Why an erratum is a different kind of thing.** A bench run asks whether the P2 does what the
+documents say, or what it does where they say nothing. Once an erratum is identified the question
+changes: we are no longer gathering evidence that the exception exists, we are **mapping the
+exception**. That needs a different test shape (§1.6), and its result is a bounded region and a
+workaround, not a single fact.
+
+**Two words that are easy to confuse:**
+- **Documentation erratum** (`E-NNN`, `SOURCE-ERRATA.md`): *a document* is wrong. The test: if
+  Parallax fixed the document tomorrow, the entry would disappear.
+- **Silicon erratum** (E1–E7): *the chip* breaks what its design states. Classes and grouping are
+  defined in `p2-errata/CLASSIFICATION-GUIDANCE.md`.
+
+**"Characterization" has two senses here, and only one is ours:**
+- **Behavioural characterization:** a bench run that maps what happens where the documents are
+  silent, such as a divide by zero or a ninth stack push. It is a bench run and follows §1.5.
+- **Parametric characterization:** ENOB, drift, noise, envelopes, limits across parts. Only
+  Parallax's own figures are carried (the datasheet's DC/AC tables). We neither measure nor claim
+  our own (ruling of 2026-08-19).
+
+**Adjacent registers** (same proof standard, outside this Part's three sources):
+- **CP** compile proofs (`compiler-verification/COMPILE-PROOFS.md`) are the authority on
+  **legality**. A behaviour fact inferred from a compile moves to EF once a P2 run proves it.
+- **Our derived documents, our reasoning and our extractions are never sources** (doctrine overlay,
+  *Provenance is for us*).
+
+## 1.2 How much we trust each, and for which question
+
+Trust is decided **by the question being answered**, not by a single ranking. A trust score would
+hide the distinctions that matter.
+
+| Question | Governs | The others' role |
+|---|---|---|
+| **What does Parallax specify or promise?** | Parallax documentation only | A bench run can corroborate or challenge our reading of the document. It never turns an observation into a specification, and it never widens a published limit |
+| **What does the P2 do?** | An accepted bench run, within its recorded scope. **On this question the bench outranks the page** | The documentation is the expectation the run is designed against |
+| **What happens where the documents are silent?** | An accepted bench run: "observed on Rev C under these conditions" | Never "guaranteed" |
+| **What can generated code rely on?** | Behaviour that is both documented and corroborated is strongest. Where the two disagree, the code is written for what the chip does, in a form that is correct under both readings where one exists (§1.7.1) | — |
+
+**What one Rev C part proves.** Every P2 we hold is Rev C, and so is the fielded population we
+serve, so a bench result speaks for Rev C. One part settles a **structural fact** (a yes/no
+property, a bit order, which value is returned) outright. A **measured magnitude** from one part is
+a representative single-part value, never a limit. A run across several of our parts is used only
+when part-to-part spread is itself the question, which is rare, because parametric work is not
+ours. Our independent confirmation is:
+- a second reader re-deriving the verdict from the raw log;
+- analysis code proven separately from the rig;
+- a partner run (XF), where one is available.
+
+It is not more parts.
+
+## 1.3 How the sources strengthen and correct each other
+
+- **Agreement strengthens the claim.** A documented behaviour that a bench run corroborates is the
+  strongest thing we can serve.
+- **Disagreement is made visible on our side, never averaged and never silently reconciled.**
+  - When an accepted bench run contradicts an official document, the documented error is filed in
+    `SOURCE-ERRATA.md` with the run that proves it, so it can be reported to Parallax.
+  - The KB serves the measured fact. It reaches the agent as a conflict only when an agent that
+    believed the documented statement would write wrong code. It is then served as a trap, under the
+    served-content boundary (§1.7.1).
+  - Documentation does not suppress a reproducible observation, and an observation does not
+    silently rewrite a vendor promise.
+- **A weaker figure that a bench run supersedes is dropped.** A designer's forum estimate, a
+  community figure or a derived nominal that a measurement replaces is not mentioned at all
+  (ruling 2026-10-01). This is a different case from a contradicted official document, which agents
+  meet elsewhere as an authority.
+- **Where Parallax's sources contradict each other,** every conflict is called out. That covers one
+  document against itself, against another document, or against Parallax's own listings or the
+  compiler.
+  - The conflict is entered in `SOURCE-ERRATA.md`.
+  - The KB serves the settled fact. It names the wrong expectation only under the served-content
+    boundary (§1.7.1).
+  - A bench run settles what the chip does; the compiler settles legality.
+  - An unsettled conflict that matters to code is settled before it is served.
+- **Passes and counterexamples are not symmetric.** Passing cases support those cases; they do not
+  establish a universal claim. One genuine counterexample shows the universal claim does not hold as
+  stated. "Genuine" means the run met the preconditions, observed the relevant behaviour and
+  excluded a rig or capture defect. Never "999 passed, so the document is 99.9% right": the claim is
+  corroborated for those cases and the counterexample stands.
+- **An erratum refines the scope of an exception.** It does not replace the specification, and it
+  does not replace Parallax's own erratum wording where Parallax lists the bug.
+
+## 1.4 Parallax documentation in practice
+
+- **Admission and tier:** Part 2. 🏆 needs all four admission criteria; a draft gets ⚠.
+- **Editions are pinned.** A listing citation names its edition. A newer ingested edition makes
+  every citation of the older one stale until the fact is re-checked.
+- **Ingested documents are never edited** (doctrine overlay). A wrong extraction is fixed by a new
+  ingestion run, which owns the data it produces.
+- **A document's own inconsistencies** (self-contradictions, omissions, an incomplete section) go to
+  `SOURCE-ERRATA.md`. They do not lower the document's tier, but they do make the point a bench
+  question.
+- **Only what the document states is carried.** Arithmetic on a documented bound, a consequence of a
+  documented rule, or advice a reader would draw is derived, and derived content does not ship
+  (ruling 2026-10-13).
+- **Legality is the compiler's.** Where the Spin2 document and `pnut-ts` disagree on what compiles,
+  the KB teaches what compiles and the document's error is filed once our compile has proven it
+  (ruling 2026-10-09).
+
+## 1.5 Bench runs — how every one is done
+
+### 1.5.1 When a bench run is justified
+
+- **Only where the ingested sources are silent or contradict each other.** The search that found
+  them silent is recorded with the question: the terms, the files, and a control hit. If a source
+  answers the question, the source settles it and no run happens (ruling 2026-10-08).
+- **A conflict among Parallax's sources about how the P2 runs is a standing reason for a bench run.**
+  - Every such conflict in `SOURCE-ERRATA.md` gets a bench question unless a stronger Parallax
+    artifact already settles it. For legality that is the compiler; for an encoding, the assembler
+    and the instruction CSV; for boot, the ROM booter listing, which is what the silicon runs. A
+    printing slip needs no run.
+  - The run is designed to tell apart:
+    - statement A;
+    - statement B;
+    - both being true under different conditions (an applicability difference).
+  - It settles which statement the chip matches, and under what conditions. It does not explain why
+    a document says what it says: that would be our reasoning, which is not a source.
+  - Where the rig cannot reach the point (for example, pins outside the bench's free set), the
+    question is catalogued with its rig need, and the KB serves both statements until it is settled.
+- **The answer must be a specific P2 fact:** a mode's behaviour, an instruction's result, a
+  documented limit. A tool's limits (compiler caps, debugger layouts) are not P2 facts and are never
+  benched for the KB (ruling 2026-10-07).
+- **Classify the rig first:**
+  - **jumper-only:** we run it;
+  - **external hardware:** catalogued with its benefit;
+  - **a partner's standing rig:** we specify, they run, and the result returns as XF.
+
+  The register is `VERIFICATION-OPPORTUNITIES.md`.
+
+### 1.5.2 Designing the test
+
+A test we publish from must prove its answer beyond doubt (ruling 2026-10-09). Every test is
+designed to these rules, and they are the checklist the run audit (§1.8 A) reads:
+
+1. **Discriminating power.** The test is written to tell the documented (or expected) behaviour
+   apart from the **plausible alternatives**, and the alternatives are named. A test that would
+   print the same thing under two hypotheses settles neither.
+2. **A sound oracle.** The expected result for every reading is derived from the source before the
+   run and reviewed by someone who did not derive it.
+3. **Pre-registered readings, every one reachable.** Each outcome and its meaning is written into
+   the program before the run. A result outside them prints its raw values as the finding instead of
+   being forced into a label.
+4. **Controls that can fail.** A positive control shows the rig can see the effect. A negative
+   control, or a nearby case that should differ, shows the reading is not produced by the rig. A rig
+   that cannot see the effect prints `RIG FAIL`, never a verdict.
+5. **Coverage designed, not accumulated.**
+   - Inputs are split into meaningful classes, and each class and its boundaries are exercised.
+   - Initial state is set deliberately, never left to start-up defaults.
+   - Factors are varied one at a time first, then in the combinations a plausible mechanism suggests.
+6. **No unjudged steps.** Every step the test runs is judged by its own verdict logic. A step the
+   test cannot interpret produces an observation nobody can use.
+7. **The analysis code is proven, not only the rig.** It is hand-traced on a constructed record for
+   every reading, including a repeated-identical record and a varying one.
+
+### 1.5.3 Running and reading the result
+
+- **Raw values are always printed**, so the verdict can be re-derived from the log.
+- **A second reader re-derives the verdict** from the raw lines. An EF entry is written only when the
+  program's pre-registered verdict and that re-derivation agree. A withheld verdict is never
+  overridden from the raw lines: the test is fixed and re-run.
+- **The run is Stephen's; everything around it is ours.** He loads, runs and saves the log. Which log
+  came from which run, the analysis and the verdict are ours (doctrine overlay, *At the bench*).
+
+### 1.5.4 What every accepted result records
+
+| Field | Content |
+|---|---|
+| **Claim** | The fact established, as a declarative sentence |
+| **Kind** (one or more) | `conformance` (checks a documented claim) · `characterization` (behaviour where documents are silent) · `erratum-reproduction` · `boundary-map` · `workaround-validation` · `regression` · `tool` (a host or toolchain behaviour, not silicon) |
+| **Relation to the documents** | `agrees` (cite) · `contradicts` (cite the statement) · `silent` (the search) · `documents-conflict` (cite both) |
+| **Applicability** | Silicon revision · board · system clock · VIO where it matters · `pnut-ts` version · the built binary's size **and hash** |
+| **Coverage** | The cases tested, and **the cases not tested** |
+| **Controls** | Positive and negative, and what each showed |
+| **Support** | `single-run` · `repeated (n)` · `re-derived` (by whom) · `external` (XF agrees) |
+| **Verdicts, kept separate** | *execution* (completed / `RIG FAIL`) · *observation* (what was seen) · *conformance* (satisfies / violates the documented claim / not applicable) |
+| **Status** | `accepted` · `superseded → EF-NNN` · `retracted` (with the reason) |
+| **Feeds** | The KB YAML files and register entries it grounds |
+
+The status legend is these values and nothing else. An undeclared variant is a defect in the entry.
+
+### 1.5.5 What a result does and does not support
+
+- A result supports **its tested scope**. Wider wording needs a wider test.
+- **Repeated identical runs show stability under one condition.** They add no input coverage and
+  cannot remove a shared interpretation error, so confidence does not grow with the run count.
+- **A negative measured once is not a property** (D2). Before recording an absence, state what would
+  make it transient and check that.
+- Say "no occurrence was observed in the tested configurations", never "safe". Say "within the
+  exhaustively tested domain D, it occurred exactly when C held", never "C is the complete
+  condition".
+
+### 1.5.6 Acceptance and lifecycle
+
+- An accepted result is **frozen**. It is corrected only by a new entry that supersedes it, and the
+  old entry's status names the new one.
+- A retracted result keeps its entry, marked with the reason. A disproven claim is as valuable as a
+  confirmation, because it stops the claim coming back.
+- The `.spin2` and the ledger entry are versioned. Raw logs and binaries are not; the recorded
+  binary hash is what ties a later rebuild to the run.
+
+## 1.6 Silicon errata investigations — how every one is done
+
+### 1.6.1 Classification comes first, and it is not ours to bend
+
+- Whether a finding is a silicon erratum, an anti-pattern or an open question, and which findings
+  form one erratum, is decided by `p2-errata/CLASSIFICATION-GUIDANCE.md`:
+  - one erratum is one trigger, one window or condition, and one workaround;
+  - a shared mechanism alone never groups findings;
+  - **documented behaviour is not an erratum, however surprising**.
+- The classification is made where the design reading, Parallax's published intent and a run on
+  silicon meet.
+
+### 1.6.2 Authority is kept separate from how well we have mapped it
+
+- An erratum's **authority** is either:
+  - **listed by Parallax** (the Silicon Doc's KNOWN SILICON BUGS: E1, E2); or
+  - **found on our bench and ratified by Stephen** (E3–E7; all seven approved for the manuals,
+    2026-10-04).
+- Its **characterization confidence** is how thoroughly our runs have mapped it. The two are
+  independent: a Parallax-listed erratum can be sparsely mapped, and a bench-found one can be mapped
+  thoroughly without becoming a vendor erratum.
+- Our evidence refines an erratum's scope and its workaround's reach. It never replaces Parallax's
+  own wording for a bug Parallax lists.
+
+### 1.6.3 Test roles
+
+One test can carry several roles. Roles are tags, not exclusive categories.
+
+| Role | Question | Result |
+|---|---|---|
+| **Reproduction** | Can the deviation be observed under the stated conditions? | reproduced / not observed / inconclusive, with the raw values and applicability. Establishes the anchor, not the region |
+| **Boundary map** (characterization) | Where does the behaviour change as the conditions vary? | The transition points tested, the cases around them, and the gaps. A suspected boundary is distinguished from one established exhaustively over a finite domain |
+| **Workaround validation** | Does the workaround restore the required behaviour, within its claimed scope? | Supported or contradicted, with its restrictions and side effects |
+| **Regression** | Has previously recorded behaviour changed after a board, toolchain or harness change? | Match or mismatch against the recorded baseline. A mismatch starts an investigation; it is never taken as evidence the silicon changed |
+
+### 1.6.4 Shaping the investigation
+
+1. **Anchor plus control.** A minimal reproducer that shows the erratum and a closely matched control
+   that does not, with everything else kept the same and the difference recorded. Both are kept for
+   good. The unmodified reproducer is never replaced by the workaround: without it, "the workaround
+   works" cannot be told from "the trigger stopped occurring".
+2. **Four boundaries, each asked explicitly:**
+   - **trigger:** which inputs, states or sequences make it appear;
+   - **effect:** which results, flags, registers, memory, pins or later operations it touches. Never
+     stop at "the result is wrong" when a flag or a later operation may be the bigger consequence;
+   - **persistence:** whether it ends with the operation, carries into later ones, or needs
+     re-initialization;
+   - **applicability:** which parts, boards, clocks and conditions.
+3. **Probe each edge from both sides.** For a threshold: just below, at, just above, and further out.
+   For a sequence: vary the preceding operation, the following one, the separation, the initial
+   state, and once versus repeated. For a state: set contrasting initial states deliberately.
+4. **Never assume the affected region is contiguous.** Failing at separations 0 and 1 and passing at
+   2 does not show that every larger separation passes; sweep it.
+5. **Isolate, then combine.** Single factors first, then the interactions a plausible mechanism
+   suggests. Where the suspected trigger space is small and the erratum matters, test it exhaustively.
+   Combination coverage covers only the factors and values chosen; it never proves no other trigger
+   exists.
+6. **Intermittent errata record a rate.** Trials, occurrences, resets and execution history, never
+   just "reproduced". Example: E7, 43 of 64 hub alignments.
+
+### 1.6.5 Validating a workaround
+
+- Use **paired runs**: the reproducer as-is, then the same case with the workaround.
+- Confirm the intended result **and** the relevant side effects.
+- Repeat across the mapped affected region and its boundaries.
+- Check the workaround **does not break cases that were not affected**.
+- The workaround is its own claim, with its own result entry and its own coverage line.
+
+### 1.6.6 Verdicts for an erratum run
+
+Never one PASS/FAIL. A reproduction can succeed as an experiment while showing that the chip
+violates its specification. Each run records:
+- **execution**: completed, or `RIG FAIL`;
+- **observation**: erratum signature present or absent;
+- **conformance**: to the documented behaviour, satisfied or violated;
+- **match** to the erratum baseline;
+- **workaround assessment**, where the run applies one.
+
+When the signature is absent where it was expected, the disposition is *investigate the setup or the
+applicability*, never "fixed".
+
+### 1.6.7 What an erratum record holds
+
+The measured region is kept **separate from our explanation of it**. A record holds:
+- the observed affected cases;
+- the tested cases where the deviation was **not** observed;
+- the untested cases;
+- the hypothesized trigger rule, with the evidence for and against it;
+- the validated scope of the workaround.
+
+## 1.7 Carrying information forward
+
+### 1.7.1 Into the served KB (what agents download)
+
+- **The served-content boundary.** A statement is served only if it changes the code an agent
+  writes, or stops it writing wrong code, and it can be stated with confidence (ruling 2026-11-09).
+  Everything else stays in the repo for us:
+  - where a fact came from (titles, EF numbers, run counts, file and line), which is stripped on
+    delivery (doctrine overlay, *Provenance is for us*);
+  - conflicts between documents;
+  - our evidence quality;
+  - what we do not know.
+
+  The download-on-demand KB spends the agent's context, so every served line must earn its place.
+- **How each case is written:**
+
+| Documents | Bench | Served text |
+|---|---|---|
+| state it | untested, or agrees | The fact |
+| state it | contradicts, **and** believing the document would produce wrong code | The measured fact plus the wrong expectation as guidance: "returns `$8000_000F`, not −1; test with `< 0`". No mention of Parallax or its documents |
+| state it | contradicts, no code would differ | The measured fact only |
+| silent | structural fact measured | The fact (one Rev C part settles it) |
+| silent | magnitude measured | The value as a measured single-part value, never as a limit |
+| contradict each other (or a listing, or the compiler) | settled | The settled fact; "not X" only by the same code-difference test |
+| contradict each other | unsettled, matters to code | Not served until settled, or only a form correct under either reading |
+| any | bounded run | The tested scope where using an untested form would produce different code |
+
+- **What code may rely on.** Where a form exists that is correct under both the documented and the
+  measured behaviour, the KB teaches that form. Otherwise it teaches the measured behaviour and states
+  the assumption. This is carried by the keys the KB already serves (`silicon_errata.workaround`,
+  `anti_patterns`, `limitations`). No reliance field is served; the states behind it live in the
+  evidence record, joined to a claim through its `source:` line (ruling 2026-11-09).
+- **An unknown is ours to turn into a known.**
+  - If no code depends on it, it is not served, and is recorded in `KNOWLEDGE-GAPS.md`.
+  - If code depends on it, it is a bench question (or a partner's, as XF). The measured fact is
+    served once the run is accepted.
+- **Wording:**
+  - "always", "never", "guaranteed", "safe" and "complete" appear only where a document states them,
+    or where the tested domain was finite and exhaustive;
+  - a single-part magnitude is never written as a minimum or maximum;
+  - a published limit is never widened by a measurement.
+- **Every served erratum record has the same shape,** `silicon_errata.yaml` included:
+  - `condition`, `effect`, `workaround`;
+  - `not_affected` (tested, not observed);
+  - `untested`, where code using an untested form would differ.
+
+  Whether Parallax's KNOWN SILICON BUGS list carries an erratum is recorded on our side, not served.
+
+### 1.7.2 Into the manuals
+
+- The evidence rules apply: a claim's tested scope, the wording rules, and single-part magnitudes
+  never written as limits. The served-content boundary of §1.7.1 was decided for the
+  download-on-demand KB. Whether a manual names a documentary conflict for its human reader is not
+  decided here (§1.10).
+- A manual carries only errata Stephen has ratified. E1–E7 are ratified, but each is stated
+  self-contained at the point of use: no E-number, and no citation to our unreleased P2 Errata.
+- The source citation waits until Parallax publishes the amended Silicon Doc.
+
+### 1.7.3 To Parallax
+
+A documentary error our evidence proves is filed in `SOURCE-ERRATA.md` with the exact source text
+and the run (or compile) that proves it, ready to report. A suspicion is not filed.
+
+### 1.7.4 What stays in the repo
+
+The full result record (§1.5.4), the classification reasoning, register entries, raw-log references
+and every number about how we know something.
+
+## 1.8 The audits this Part defines
+
+**A. Run audit: did our bench runs and erratum investigations meet §1.5 and §1.6?**
+- Each accepted EF entry and each erratum record is read against the §1.5.2 design rules, the
+  §1.5.4 record and, for errata, §1.6.3–§1.6.7.
+- Each gets one verdict:
+  - **meets the standard;**
+  - **record incomplete:** the run is sound, but fields are missing; they are filled in the EF index,
+    never by editing the frozen entry;
+  - **needs more work:** a named gap such as no negative control, no discriminator, or an untested
+    boundary the KB's wording reaches past. The result is a specific bench question;
+  - **does not support its claim:** the claim is narrowed or withdrawn in the KB, and a superseding
+    entry follows the re-run.
+
+- **Every conflict among Parallax's sources in `SOURCE-ERRATA.md` is triaged** under §1.5.1: it is
+  either settled by the stronger artifact (named), or gets a bench question in
+  `VERIFICATION-OPPORTUNITIES.md` with its discriminator, or is a printing slip.
+
+**B. Carry-forward audit: does the served KB say what §1.7 requires?**
+- Both directions of the served-content boundary:
+  - every conflict where believing the documented statement would produce wrong code is served as a
+    trap;
+  - every served line that changes no code is removed. That includes "Parallax's documents also
+    give…" clauses that pass no code-difference test, and served statements of what we do not know.
+  - Each line's judgement is checked by a second reader.
+- Every magnitude is framed as single-part.
+- Every bounded run's scope and untested forms are served where they change the claim.
+- No over-reaching words rest on a bounded run.
+- Every erratum record is uniform.
+- Findings are fixed in the same pass and released through `release-yamls`.
+
+**Order:** A first, because its verdicts are B's worklist.
+
+## 1.9 Rulings this Part rests on
+
+| Date | Ruling (Stephen) |
+|---|---|
+| 2026-08-19 | Parametric characterization (ENOB, drift, envelopes) is out of scope: neither asked nor claimed |
+| 2026-09-19 | Partner rigs: we specify, they run; results return as XF |
+| 2026-09-25 | The erratum / anti-pattern / open classification governs, by reference to `CLASSIFICATION-GUIDANCE.md` |
+| 2026-10-01 | A bench measurement replaces a weaker figure on the same point, and the weaker source is not mentioned; one erratum is one trigger with one workaround |
+| 2026-10-04 | E1–E7 approved for the manuals; no E-number or P2 Errata citation until Parallax publishes |
+| 2026-10-07 | A tool's limits are not KB facts |
+| 2026-10-08 | Bench runs only where the ingested sources are silent |
+| 2026-10-09 | Tests we publish from must prove their answer beyond doubt; our reasoning is not a source; the compiler decides legality |
+| 2026-10-13 | Derived content does not ship |
+| 2026-11-09 | This document is the master for trust. The three sources are distinguished by the question each answers. Served-content boundary: a statement is served only if it changes the code an agent writes, or stops it writing wrong code, and can be stated with confidence; everything else stays in the repo. Every conflict, whether bench against document or within Parallax's sources, is called out on our side. A documentation conflict about how the P2 runs warrants a bench run. All our parts are Rev C, so multi-part runs are rarely the right tool |
+
+## 1.10 Decided by the audits, not in advance
+
+- **Every served "Not documented" and "Not established" is classified first.** Each one is sorted
+  as:
+  - no code depends on it;
+  - benchable on our rig;
+  - needs a partner's rig;
+  - needs external hardware or pins our rig does not drive;
+  - out of scope.
+
+  What each class gets is decided only after the classification exists.
+- **Open for Stephen:** whether a manual tells its human reader that Parallax's documents differ. The
+  KB boundary does not decide it, because a manual's reader also reads Parallax's documents.
+- **The EF index covers every accepted entry,** because the run audit (§1.8 A) reads every one, and
+  the index is what that audit produces.
+
+---
+
+# Part 2 — Catalog
 
 > Backing doc #1 of the ingestion quad (with the README dashboard + `DOCUMENT-LINEAGE` + `KNOWLEDGE-GAPS`).
-> The dashboard's **Auth** column derives from this catalog. **Existing trust mechanism adopted unchanged** —
-> tiers are not re-categorized. Per-source assignments marked _(re-ground)_ are confirmed during the verification pass. _Live 2026-06-12._
+> The dashboard's **Auth** column derives from this catalog. Tiers rank **documents against
+> documents**; how a document's claim meets a bench result is Part 1 §1.2–§1.3.
+> Per-source assignments marked _(re-ground)_ are confirmed during the verification pass. _Live 2026-06-12._
 
 ## Source-ID scheme  ‹decision: folder slug = canonical ID›
 The **`sources/<slug>/` folder name IS the canonical source ID** (e.g. `silicon-doc`, `smart-pins-titus`,
@@ -95,7 +548,7 @@ with `chip-gracey-clarifications` the tiebreaker on flag & semantics. _(from `in
 | AK5704 (`P2-HD-Audio-Add-on`) | AKM AK5704EN | #64014 · `hardware/addon-hd-audio.yaml` (`adc_codec_chip`) | *AK5704 Low-Power 4-ch 32-bit ADC with MIC-Amp* · Rev.1, 019000890-E-01, 2022/01 |
 | PCF8523 (`P2-RTC-Add-on`) | NXP PCF8523 | #64013 · `hardware/addon-rtc.yaml` (`rtc_chip`) | *PCF8523 Real-Time Clock (RTC) and calendar* · Rev. 7, 28 April 2015 |
 
-**Usage (AI consumers + developers):** treat 🏆 Authoritative as ground truth — cite without qualification, no cross-verification, conflicts resolve in its favor, generate code confidently. 🟢 Green = trusted, light verification. 🟡 Yellow = corroborate before use. All derived docs must align with Authoritative sources.
+**Usage (AI consumers + developers):** treat 🏆 Authoritative as the highest documentary authority — cite it, and among documents conflicts resolve in its favor. Where an accepted bench run disagrees, Part 1 §1.2–§1.3 decides, not the tier. 🟢 Green = trusted, light verification. 🟡 Yellow = corroborate before use. All derived docs must align with Authoritative sources.
 
 ## Maintenance
 Updated by `ingest-source` on each ingestion (new source → assign a tier; edition change → re-confirm). The dashboard's

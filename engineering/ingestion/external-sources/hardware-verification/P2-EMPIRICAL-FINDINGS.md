@@ -14,6 +14,11 @@ document. Cite these when grounding a YAML or manual change. Format per entry: t
 disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 `HOST` (a toolchain/host behavior, not silicon).
 
+> **From 2026-11-09, new entries carry the record in `AUTHORITATIVE-SOURCES.md` §1.5.4.** That
+> covers kind, relation to the documents, applicability (including the binary hash), coverage,
+> controls, support, separate verdicts, and status. Accepted entries above that date are frozen and
+> are not edited; the run audit (§1.8 A) records their fields in the EF index.
+
 > **Sibling ledger.** Hardware results from a PARTNER PROJECT's bench live in
 > [`EXTERNAL-HARDWARE-FINDINGS.md`](EXTERNAL-HARDWARE-FINDINGS.md) as `XF-NNN`. They are
 > **equal in kind** to these entries — silicon answered there too. They are kept separate
