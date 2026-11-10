@@ -1,5 +1,8 @@
 # P2KB contract-gaps sprint — closeout
 
+Retrospective: `engineering/history/sprints/2026-11-10-p2kb-contract-gaps-Retrospective.md` ·
+bookend commit: 70f66cd9
+
 **Plan:** `P2KB-CONTRACT-GAPS-SPRINT-PLAN.md` (archived beside this file at §8; written 2026-11-07, started
 2026-11-07). Companions: `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md`,
 `P2KB-CONTRACT-GAPS-DISPATCH-RULES.md`. **Head:** `yaml:p2kb`. **Shipped as:** KB v1.26.0 (content
@@ -172,5 +175,12 @@ closeout.
   pattern slot `PUNCH_LIST_ARCHIVE_PATTERN` was undefined; it is now in `.claude/skill-conventions.md`.
 - **Corrections register:** no RESOLVED entry left to sweep (F-640/F-643 were swept 2026-11-10);
   hygiene gate clean.
-- Remaining (after certification): tracking-readiness exit (archive the board), state memory, plan
-  archive, bookend commit, retrospective.
+- **Tracking-readiness exit (2026-11-10):** snapshot `tasks/backups/project_dump_20261110_125428.json`;
+  28 completed tasks archived (`tasks/archives/archive_20261110_125446.md`: the 27 sprint tasks and
+  «#430»); 3 context keys deleted (`resume_contract-gaps`, `release_hold_contract-gaps`,
+  `task_#461_progress`), 84 remain; `active_element` repointed; `MEMORY.md` 93 lines; sprint story in
+  the sprint-history memory. Board: 7 pending, 0 in progress, 0 paused. Verdict **ready**, with one
+  flag: «#435»–«#437» (debug toolbox) are YAML work and fall under the hold.
+- **Plan archived** to this directory under its own name; diff against the pre-stamp snapshot shows only
+  the added `Closed:` line. Nine references to the old path were moved to the archive path (one line
+  cite, SOURCE-ERRATA, shifted 336 → 337 by the marker).
