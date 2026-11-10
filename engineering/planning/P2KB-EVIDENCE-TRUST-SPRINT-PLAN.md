@@ -126,6 +126,31 @@ F-649's CP record, its range-8 re-mark and the sample sections are Phase 1 work,
 `fit.yaml` fix); gate (a) wired;
 §12 release.
 
+## Sprint start — Phase 1 (2026-11-10)
+
+Started on Stephen's "yes option A" (2026-11-10), for Phase 1 only. Head/element: `yaml:p2kb`.
+
+- **Build number:** none. Phase 1 changes no served file and ships no KB release; the version is agreed
+  when Phase 2 is re-cut and started. Phase 1's records and tools are committed as shared ground.
+- **Working tree:** clean (`git status --short`) except the untracked
+  `engineering/ingestion/external-inputs/fmAgent-NO-COMMIT/`, which no Phase 1 order touches and which is
+  never staged.
+- **Tracking readiness:** the contract-gaps exit check ran the same day (snapshot
+  `tasks/backups/project_dump_20261110_125428.json`; board archived; verdict ready). Leftover tasks:
+  «#438» is folded in as Phase 1 order 1 (in the split Stephen accepted); «#435»–«#437» are Phase 2,
+  held; «#431» and «#432» stay suspended by Stephen; «#441» stays outside the sprint unless Stephen takes
+  it in.
+- **Entry baseline (yaml head, 2026-11-10, HEAD 32b5b28a):** `verify-yaml-format.py`,
+  `validate-crossref-keys.py` (4890 resolve), `validate-dod-release.py`, `audit-yaml-claim-sourcing.py`,
+  `audit-register-hygiene.py` (register CLEAN, 25 entries) all exit 0; `audit-kb-code-compiles.py` PASS
+  3190 blocks; `audit-kb-pending.py --session`: uncommitted under the KB 0, commits since v1.26.0 0, 13
+  open entries all decided. Clean, so no warnings task. Phase 1's exit baseline asserts the same, plus
+  *uncommitted under the KB 0 and commits since the tag 0* (Phase 1 done).
+- **Doc audit:** `audit-guide-conformance.py --inventory` re-run: PASS over 49 files, as the Blast Radius
+  run.
+- **Register:** every open entry is dispositioned (F-644 … F-650 in Phase 2's batch; the rest as
+  Planning Gate aspect 3 records), so nothing new is presented.
+
 ## 1. Scope, intent, order
 
 **Intent (Stephen 2026-11-09/10):** bring the served KB and its evidence into line with Part 1 — the
@@ -401,7 +426,8 @@ legitimate counts ("4 of the 8 cogs").
 changed file with bench-backed claims, the EF ids and "inside tested scope" (or "no bench-backed claim");
 `audit-yaml-certification-record.py` fails a row whose file cites an EF in `source:` and whose coverage
 cell is empty. The gate checks presence; the judgement is the change-set auditor's (§12). Negative
-control: a row with the cell blanked fails. **Shape (revision 2026-11-10):** the coverage cell is an
+control: a row with the cell blanked fails. **Shape (part of the 2026-11-10 split revision, cause 6 — settled by that revision's own gate audit, not a
+separate revision):** the coverage cell is an
 optional fifth cell, so the 504 existing four-cell rows stay valid (the parser at `:149` refuses anything
 but four cells today and is changed to accept four or five), and the presence check applies only to rows
 for files in the changed-file set the tool already computes (the default latest-tag-to-tree diff, as
@@ -409,8 +435,8 @@ for files in the changed-file set the tool already computes (the default latest-
 today's tree, with no YAML changed since v1.26.0, the gate passes; it bites from Phase 2's first certified
 row. No backfill of existing rows.
 
-**(c) Walk MATCH-sample check** *(added by the 2026-11-10 revision; the contract-gaps retrospective's
-strongest lesson, offered in the split Stephen accepted)* — new
+**(c) Walk MATCH-sample check** *(added by the 2026-11-10 split revision, cause 6, above; the contract-gaps
+retrospective's strongest lesson, offered in the split Stephen accepted)* — new
 `engineering/tools/validation/audit-walk-match-sample.py`. For every carriage-walk range file
 (`engineering/ingestion/sources/*/carriage-walk-*/range-*.md`) that carries `| MATCH |` rows, it requires a
 `### Sample MATCH rows re-read` section with at least min(4, MATCH count) rows, each naming its ledger row and
@@ -645,3 +671,57 @@ entries superseded.
 keys off the tool's changed-file set in either mode (S-2, M-3); §11(c) defines a qualifying row and its
 verdict tokens (S-3); order 7 excludes the VO rows (M-2); range-8's sample keeps the FIT row as `PARTIAL`
 (M-4, decided the other way: the sample records what was found). Line-level, so no round 3.
+
+---
+
+## Tasks — Phase 1 (2026-11-10)
+
+Sprint tag `evidence-trust`. All medium, no dependencies, ordered by `seq` 1–14 within medium («#441»,
+outside the sprint, sits at 14). Phase 2's YAML tasks «#435»–«#437» are parked at backlog with a
+`priority:` line naming the hold. Phase 2's own tasks are generated after its re-cut.
+
+| Plan § | Deliverable | Task | seq |
+|---|---|---|---|
+| Phases order 1 | Register-hygiene gate reads the CP counter | «#438» | 1 |
+| Phases order 2; §1 Order (0); §8 key note | Toolbox key map recognises `silicon_errata` | «#469» | 2 |
+| Phases order 3; §2 | The standard's Outcome row; ledger legend pointer | «#470» | 3 |
+| Phases order 4; §3 | EF index, record template, EF counter | «#471» | 4 |
+| Phases order 6; §9 (V1) | Visit-1 rigs, VO rows, run sheet | «#472» | 5 |
+| Phases order 6; §9 (V2, V3) | Visit-2/3 rigs, VO rows, run sheets | «#473» | 6 |
+| Phases order 5; §11(b) | Certification coverage cell and check | «#474» | 7 |
+| Phases order 5; §11(c) | Walk MATCH-sample gate; eight range files to standard | «#475» | 8 |
+| Phases order 5; §11(a) | Served-prose gate, built and run report-only | «#476» | 9 |
+| Phases order 6; §9 *Results* (V1) | Visit-1 results as EF entries | «#477» | 10 |
+| Phases order 6; §9 *Results* (V2, V3) | Visit-2/3 results as EF entries | «#478» | 11 |
+| Phases order 7; §10 Phase 1 rows | SOURCE-ERRATA, CP records (incl. FIT), gap rows | «#479» | 12 |
+| Phases order 8; Blast Radius (Phase 1 artifacts) | Practice text and the documentation record | «#480» | 13 |
+
+Phase 2 sections (§4–§8, §9's served-line writing, §10's Phase 2 rows, §12) get no task now.
+
+**Ordering, against the *Phases* table.** The rigs (order 6) run before the gates (order 5) so Stephen's
+bench visits fill the window in which the gates are built (`plan-to-tasks` §3a-ii; nothing in order 5 feeds
+order 6). The register entries (order 7) run after the bench results so a source-erratum entry a bench arm
+settles carries that proof. The record template («#471») precedes the rigs and results that file against
+it; the hygiene gate («#438») precedes every task that writes a CP or EF counter. The documentation record
+(«#480») runs last because it cites every earlier task's commit.
+
+**Dispatch shape.** `arbiter-serial`, this head's default, so the resume key carries no override.
+«#471» is two-phase (the index's column design returns with ten rows filled before the rest is built).
+Environment: every task's own work runs in the container (`env: limited`, a line in each body). «#472» and
+«#473» end in a hand-over to the canonical side (Stephen's visits V1–V3 on his host, which are his and
+not tasks); «#477» and «#478» start only when his logs return. The gates «#474»–«#476» fill the V1
+window.
+
+**Set audit (`plan-to-tasks` §8, fresh `task-survey` agent, 2026-11-10), round 1: SET NOT READY — 9
+findings** (checks 1, 2, 3, 5 PASS; 22 anchors opened, all correct). Fixed: every body gained its `env:`
+line (4.1); «#472» and «#473» now copy each program's full question list from §9 (P-D's zero-burst
+flush, P-G's status-bit and WRPIN arms, P-K's state list and pins, RDPIN C's 15 lines, P-L, P-O, P-N's
+other taps, P-C's followers) and split the VO rows by visit (6.1–6.6); «#479» copies the not-on-our-rig
+list (6.7); «#480» gains the README citing section and `audit-register-hygiene.py` rows; the two §11
+revision markers are tied to the cause-6 split revision (7.1). Round 2 runs on the rewritten set.
+
+*Round 2* (fresh agent, on the stored rewritten set): **SET READY** — all round-1 findings RESOLVED, 0
+blocking, 2 minor. N-1, «#435»–«#437» carry no sprint tag: intended — they are held Phase 2 work, not this
+set, and are tagged when Phase 2 is re-cut. N-2, «#480»'s record lacked files Phase 1 writes outside the
+Blast Radius text: fixed (the registers, VO rows, campaign folder and baseline report added, plus a diff
+check against the split commit).
