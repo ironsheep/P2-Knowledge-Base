@@ -7,6 +7,14 @@ each closeout; the list above carries only **outstanding** work.
 
 ## Outstanding
 
+- [ ] **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10).** The contract-gaps release changed
+  three things this guide states: cog OUT is gated by the cog's own DIR (EF-114,
+  `architect-guide-body.md:358-362`), the GALS and Transputer glosses (`:522,1610,1648,1664,1732`), and
+  the register count (`:602`). The rows are in `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md`
+  (Manual = Architect Guide). Flagged by `release-yamls` §8 at the v1.26.0 publish: not re-rendered or
+  re-audited here. This is the drift signal `document-audit` drains on the guide's next pass, after
+  documentation work resumes (suspended 2026-10-15).
+
 - [ ] **Appendix B's Carloni citation overflows the right margin by 24.1pt — and has in every
       release.** `audit-pdf-margin-overflow.py` **exits 1** on it (tolerance 20pt, so 4.1pt
       beyond). Measured 2026-09-12 on both the v1.1.0 daemon render (p57) and the **released
