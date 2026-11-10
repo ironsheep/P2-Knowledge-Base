@@ -486,6 +486,7 @@ others: `grep -rnoE "^\s*(hazards|failure_modes|common_errors|known_issues|commo
 | `common_issues` | 1 nested (streamer_smartpin_control `debugging`) | a generic checklist, unsourced | list |
 | `debugging` | 13 | per-entry debugging content: limitations, techniques, monitoring tips — generic, often unsourced, two wrong (D-2) | mixed mappings |
 | singular `warning` / `gotcha` | 6 nested singletons (edge-standard-module, table_lookup, labels, cordic, boot-pattern-selection; type-propagation `gotcha`) | one trap or bound each | string |
+| `silicon_errata` | 18 top-level + 1 nested (`architecture/smart_pins.yaml:414`) — PASM2 hub-transfer and AUG/ALT instructions, `setq`, `getct`, `getxacc`, `rdfast`, `getms`, `getsec`, `wrpin` | silicon errata: the chip breaks what its design states (`AUTHORITATIVE-SOURCES.md` §1.1) — not a trap in meaning (1) and not a bound in meaning (2) | one standard shape `{condition, effect, workaround, not_affected, untested}` (already in `getct`, `rdfast`, `wrpin`); other blocks in older shapes, converged by the evidence-trust plan §8, not by B1 |
 | **not trap meanings** | `cog.yaml` `hazards` (pipeline hazards), `spi-flash-boot.yaml` `failure_modes` (ROM behaviour facts), `best_practices` (advice class) | — | excluded from the conversion (J-19) |
 
 **What the survey shows.** Two meanings recur under every spelling: **(1) a trap** — code or setup
@@ -524,6 +525,16 @@ item-level classing still runs on the 31 files already using it; the other ~57 f
 (Standard A applies to every item); its trap items move to `anti_patterns:`, its bounds to `limitations:`,
 and generic unsourced items go through Phase S (J-2).
 
+**`silicon_errata:` is a recognised key, left untouched by B1** (Stephen, 2026-11-10, "yes A", on the
+evidence-trust plan's Q2: *"`silicon_errata:` stays its own key with the standard's one shape; it is
+added to the toolbox key map as a recognised key; non-erratum traps go under `anti_patterns:`"*). An
+erratum is a different kind of thing from a trap (`engineering/ingestion/AUTHORITATIVE-SOURCES.md` §1.1),
+and its YAML key keeps the standard's one item shape: `condition / effect / workaround / not_affected /
+untested`. B1's conversion does not read, move or reshape a `silicon_errata:` block, and the per-file
+map below gives it no row; the evidence-trust plan §8 owns converging the older blocks to that shape.
+A trap that is not a silicon erratum is written under `anti_patterns:` in the shape above, never under
+`silicon_errata:`.
+
 **Conversion rule per item:** trap → `anti_patterns:`; bound → `limitations:`; advice → Phase S (kept only
 where a source states it, under the file's existing `best_practices:`; otherwise removed with a
 register entry); wrong claim → fixed in the same pass (KB carve-out). Item-level classing is the
@@ -532,7 +543,8 @@ first step of each conversion batch; this map is at key level.
 ### 2.3 Per-file conversion map (key level)
 
 `→ T` = to `anti_patterns:`; `→ L` = to `limitations:`; `→ T/L` = split per item; `adv?` = holds advice items
-Phase S must class; `!` = holds a defect already named in A.6.
+Phase S must class; `!` = holds a defect already named in A.6. A file's `silicon_errata:` block is
+excluded from every row: the row converts the file's trap and bound keys only (§2.2).
 
 | file (under `deliverables/ai/P2/`) | key now | → | note |
 |---|---|---|---|
