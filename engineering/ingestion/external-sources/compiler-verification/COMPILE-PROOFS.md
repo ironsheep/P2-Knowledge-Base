@@ -1758,6 +1758,7 @@ pnut-ts: Done
 ### CP-043 · PASM2 local label scope: a local name may repeat under different global labels and may be referenced forward; it cannot be referenced from under another global label or repeat under one; a label on a storage directive ends the scope
 
 *KB:* `language/pasm2/concepts/labels.yaml`
+*Class:* legality — which local-label forms the compiler accepts (exit status 0) and which it rejects (exit status 1).
 *Compiler:* `pnut-ts` v1.55.10, build date 11/5/2026.
 
 *Command (2026-11-09):* `pnut-ts engineering/ingestion/external-sources/compiler-verification/proofs/cp-043-local-scope-reuse.spin2`
@@ -2020,7 +2021,7 @@ pnut-ts: Done
 
 ### CP-053 · In-line PASM resolves a method's parameters, return values and locals to registers $1E0 onward in that order
 *KB:* `language/spin2/integration/spin2-pasm2-integration.yaml`
-*Class:* encoding (the assembler's output).
+*Class:* layout — the encoding the assembler emits.
 *Source:* `proofs/cp-053-inline-variable-registers.spin2` (accepted)
 *Compiler:* `pnut-ts` v1.55.10, build date 11/5/2026.
 
@@ -2152,7 +2153,7 @@ cp-055-rep-effects-control-jmp-wc.spin2:3:error:This effect is not allowed for t
 
 ### CP-056 · A backward `##label` 300 longs back assembles for each of the 47 S-branch instructions as `AUGS #$1FF` (`$FF00_01FF`) plus the instruction, with an 18-bit field that counts longs; a register Src assembles with no AUGS; `CALLD PA,#label` in hub carries a long count and a hand-encoded long carries a byte count
 *KB:* `language/pasm2/concepts/branch_addressing.yaml`; `language/pasm2/calld.yaml`; the 47 S-branch files: `language/pasm2/djz.yaml`; `language/pasm2/djnz.yaml`; `language/pasm2/djf.yaml`; `language/pasm2/djnf.yaml`; `language/pasm2/ijz.yaml`; `language/pasm2/ijnz.yaml`; `language/pasm2/tjz.yaml`; `language/pasm2/tjnz.yaml`; `language/pasm2/tjf.yaml`; `language/pasm2/tjnf.yaml`; `language/pasm2/tjs.yaml`; `language/pasm2/tjns.yaml`; `language/pasm2/tjv.yaml`; `language/pasm2/callpa.yaml`; `language/pasm2/callpb.yaml`; `language/pasm2/jint.yaml`; `language/pasm2/jnint.yaml`; `language/pasm2/jct1.yaml`; `language/pasm2/jnct1.yaml`; `language/pasm2/jct2.yaml`; `language/pasm2/jnct2.yaml`; `language/pasm2/jct3.yaml`; `language/pasm2/jnct3.yaml`; `language/pasm2/jse1.yaml`; `language/pasm2/jnse1.yaml`; `language/pasm2/jse2.yaml`; `language/pasm2/jnse2.yaml`; `language/pasm2/jse3.yaml`; `language/pasm2/jnse3.yaml`; `language/pasm2/jse4.yaml`; `language/pasm2/jnse4.yaml`; `language/pasm2/jpat.yaml`; `language/pasm2/jnpat.yaml`; `language/pasm2/jfbw.yaml`; `language/pasm2/jnfbw.yaml`; `language/pasm2/jxmt.yaml`; `language/pasm2/jnxmt.yaml`; `language/pasm2/jxfi.yaml`; `language/pasm2/jnxfi.yaml`; `language/pasm2/jxro.yaml`; `language/pasm2/jnxro.yaml`; `language/pasm2/jxrl.yaml`; `language/pasm2/jnxrl.yaml`; `language/pasm2/jatn.yaml`; `language/pasm2/jnatn.yaml`; `language/pasm2/jqmt.yaml`; `language/pasm2/jnqmt.yaml`
-*Class:* encoding (the assembler's output).
+*Class:* layout — the encoding the assembler emits.
 *Source:* `proofs/cp-056-branch-backward-all47.spin2` (the 47 instructions, each `##top` with `top` 300 longs back; accepted) and `proofs/cp-056-branch-register-and-long.spin2` (nine `##` forms, three register-Src forms, one near form, and in hub a `##` DJNZ, a `CALLD PA,#label`, a hand-encoded long, a `CALLD PA,#\label` and a register-Src DJNZ; accepted)
 *Compiler:* `pnut-ts` v1.55.10, build date 11/5/2026.
 

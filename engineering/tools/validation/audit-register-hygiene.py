@@ -186,10 +186,10 @@ def build_status_res(words, closed, fold_case=False):
 # ledger entry's status is read from the ROW'S STATUS CELL, located from the table's
 # own header (see `parse`), never from the row's prose. That is what makes it safe to
 # admit a lowercase token, and it is what lets check 4 still FAIL on a blank cell.
-def _vocab(words, closed=CLOSED_WORDS, sweep=True, fold_case=False):
+def _vocab(words, closed=CLOSED_WORDS, sweep=True, fold_case=False, class_line=False):
     status_re, closed_re = build_status_res(words, closed, fold_case)
     return {"words": frozenset(words), "status": status_re,
-            "closed": closed_re, "sweep": sweep}
+            "closed": closed_re, "sweep": sweep, "class_line": class_line}
 
 
 DEFAULT_VOCAB = _vocab(STATUS_WORDS)
@@ -216,7 +216,23 @@ LEDGER_VOCAB = _vocab(LEDGER_WORDS, closed=LEDGER_CLOSED, sweep=False, fold_case
 # `RESOLVED` rows are its lifecycle working, not entries awaiting a sweep.
 CORRECTIONS_VOCAB = _vocab(STATUS_WORDS, closed=CLOSED_WORDS + ("RESOLVED",))
 
+# THE COMPILE-PROOF REGISTER (`Next record ID`). A record carries a CLASS, not a
+# lifecycle status: the tokens are the ones its own legend declares (`LEGALITY`, `LAYOUT`,
+# `BEHAVIOUR`). Nothing is ever "closed" here and nothing is swept, so `closed` is empty
+# and `sweep` is off. The class is read from the heading's trailing backticked token(s)
+# and, for records whose heading carries none, from the entry's `*Class:*` line -- never
+# from the whole body, where the words are ordinary prose. Matching folds case because
+# the `*Class:*` lines write them lower case. A heading token outside this set is its own
+# violation (`unknown-class`), checked in `_audit_register`.
+RECORD_WORDS = ("LEGALITY", "LAYOUT", "BEHAVIOUR")
+RECORD_VOCAB = _vocab(RECORD_WORDS, closed=(), sweep=False, fold_case=True,
+                      class_line=True)
+CLASS_LINE = re.compile(r"^\*Class:\*.*$", re.M)
+# The trailing class token(s) of a record heading: `— `LEGALITY``, `— `LAYOUT` + `LEGALITY``.
+HEAD_CLASS_TAIL = re.compile(r"\s—\s+((?:`[^`]+`(?:\s*\+\s*)?)+)\s*$")
+
 VOCAB_BY_LABEL = {
+    "record": RECORD_VOCAB,
     "finding": CORRECTIONS_VOCAB,
     "gap": LEDGER_VOCAB,
     "expert-question": LEDGER_VOCAB,
@@ -310,7 +326,14 @@ def lead_status(s, status_re=None):
 # entries -- an allocator decision that belongs to the register's owner, not to this
 # tool. That family is reported below as UNMODELLED on every run rather than silently
 # dropped, so the question surfaces instead of being re-derived.
-_SERIES = r"([A-Z](?:-[A-Z][A-Z0-9]*)*)"
+#
+# ONE TWO-LETTER ROOT IS ADMITTED BY NAME: `CP`, the compile-proof register's record
+# family (`**Next record ID: `CP-058`**`, entries headed `### CP-001 · … — `LEGALITY``).
+# It is listed, not derived: the allowlist is what keeps `ENH` (and any other two-letter
+# or longer root) UNMODELLED instead of swept in. A further record register is one more
+# name in `RECORD_ROOTS`, added when its counter is declared.
+RECORD_ROOTS = ("CP",)
+_SERIES = (r"(" + "|".join(RECORD_ROOTS) + r"|[A-Z](?:-[A-Z][A-Z0-9]*)*)")
 _ANY_SERIES = r"([A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*)"   # report-only, never a check
 COUNTER_RE = re.compile(r"\*\*Next\s+([\w-]+)\s+ID:\s*`?" + _SERIES + r"-0*(\d+)`?\*\*")
 # THE THIRD ENTRY DIALECT — THE MARKDOWN TABLE ROW (F-362). This modelled exactly two
@@ -319,7 +342,10 @@ COUNTER_RE = re.compile(r"\*\*Next\s+([\w-]+)\s+ID:\s*`?" + _SERIES + r"-0*(\d+)
 # and Part B expert questions), so `parse` returned zero blocks and every check below
 # was computed over nothing -- while the tool printed CLEAN. A planted duplicate G-019
 # passed at exit 0.
-_ENTRY_HEAD = (r"^(?:#{2,4}\s+(<P>-\d+[a-z]?)\s*[—-]"
+# The heading separator after an id is `—`, `-` or `·`: the compile-proof and bench
+# ledgers head a record `### CP-001 · …`. Without `·` a register of such headings parses
+# to zero entries, every check runs over nothing and the verdict still reads CLEAN (F-362).
+_ENTRY_HEAD = (r"^(?:#{2,4}\s+(<P>-\d+[a-z]?)\s*[—·-]"
                r"|-\s+\*\*(<P>-\d+[a-z]?)\s+[—-]"
                r"|\|\s*(<P>-\d+[a-z]?)\s*\|)")
 ROW_GROUP = 3                            # which _ENTRY_HEAD group is the table dialect
@@ -720,6 +746,39 @@ def negative_control():
          "| # | Document | State |\n|---|---|---|\n"
          "| E-001 | a doc | `RESOLVED` |\n\n"
          "## E-001 — a thing · `RESOLVED`\n\nbody\n", False),
+        # THE RECORD DIALECT (`Next record ID`, `CP-NNN`, heading separator `·`).
+        ("record dialect, counter AHEAD — MUST BE CLEAN",
+         "**Next record ID: `CP-002`**\n\n"
+         "### CP-001 · a fact — `LEGALITY`\n\nbody\n", False),
+        ("record dialect, counter BEHIND — MUST FAIL",
+         "**Next record ID: `CP-001`**\n\n"
+         "### CP-001 · a fact — `LEGALITY`\n\nbody\n", True),
+        ("record dialect, combined and arrow class tokens — MUST BE CLEAN",
+         "**Next record ID: `CP-003`**\n\n"
+         "### CP-001 · a fact — `LAYOUT` + `LEGALITY`\n\nbody\n"
+         "### CP-002 · another — `BEHAVIOUR → EF-009`\n\nbody\n", False),
+        ("record dialect, no class token in the heading, `*Class:*` line present — MUST BE CLEAN",
+         "**Next record ID: `CP-002`**\n\n"
+         "### CP-001 · a fact\n*Class:* legality (the compiler's answer).\n", False),
+        ("record dialect, no class token anywhere — MUST FAIL",
+         "**Next record ID: `CP-002`**\n\n"
+         "### CP-001 · a fact\n\nbody about legality\n", True),
+        ("record dialect, `·` heading with an UNKNOWN class token — MUST FAIL",
+         "**Next record ID: `CP-002`**\n\n"
+         "### CP-001 · a fact — `LEGALITY` + `WIBBLE`\n\nbody\n", True),
+        ("record dialect, duplicate CP id — MUST FAIL",
+         "**Next record ID: `CP-002`**\n\n"
+         "### CP-001 · a fact — `LEGALITY`\n\nbody\n"
+         "### CP-001 · again — `LEGALITY`\n\nbody\n", True),
+        # The F-362 shape for this register: a counter, and headings the gate cannot
+        # read (`~` separator) -- zero entries parsed must not print CLEAN.
+        ("record dialect, counter but ZERO parseable entries — MUST FAIL",
+         "**Next record ID: `CP-002`**\n\n"
+         "### CP-001 ~ a fact — `LEGALITY`\n\nbody\n", True),
+        # `ENH` must stay unmodelled, not be swept into a check by the two-letter root.
+        ("an unadmitted two-letter root is NOT checked (counter ignored) — MUST FAIL",
+         "**Next record ID: `ENH-002`**\n\n"
+         "### ENH-001 · a thing — `LEGALITY`\n\nbody\n", True),
     ]
     for label, text, want_fail in cases:
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False,
@@ -881,6 +940,13 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
         viol.append(("no-counter",
                      "register declares no `**Next <thing> ID: X-NNN**` line — its "
                      "allocator is ungoverned and two filers will collide silently"))
+    if counters and not blocks:
+        # A declared counter over a file in which not one entry parsed is the F-362
+        # shape: every check below would run over nothing and report CLEAN.
+        viol.append(("no-entries",
+                     "register declares a counter but not one entry parsed — an entry "
+                     "heading in a shape this gate does not read, or an empty register; "
+                     "nothing below was checked"))
     for pre, (label, nxt) in sorted(counters.items()):
         nums = sorted(live_by_series.get(pre, set()))
         if not nums:
@@ -918,6 +984,17 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
         status_scope = body if cell is None else cell
         head = scannable_head(b)
         head_scope = head if cell is None else cell
+        if v["class_line"]:
+            # A record's class is its heading's trailing token or its `*Class:*` line.
+            status_scope = head + "\n" + "\n".join(CLASS_LINE.findall(body))
+            tail = HEAD_CLASS_TAIL.search(b["headline"])
+            for raw_tok in (re.findall(r"`([^`]+)`", tail.group(1)) if tail else []):
+                tok = re.split(r"\s*→", raw_tok)[0].strip()
+                if tok.upper() not in v["words"]:
+                    viol.append(("unknown-class",
+                                 f"{b['id']} (:{b['line']}) heading carries class token "
+                                 f"`{tok}`, which is not one of "
+                                 f"{'/'.join(sorted(v['words']))}"))
         if not v["status"].search(status_scope):
             viol.append(("no-status", f"{b['id']} (:{b['line']}) carries no status token"))
 
@@ -1032,7 +1109,7 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
 
     print(f"\nVIOLATIONS ({len(viol)}) — {reg}")
     order = ["sweep-lost-content", "duplicate-id", "counter-behind", "no-counter",
-             "id-went-silent", "dangling-archive", "no-status", "closed-but-live",
+             "no-entries", "unknown-class", "id-went-silent", "dangling-archive", "no-status", "closed-but-live",
              "status-disagrees-with-body", "orphaned-section", "section-scope-drift",
              "status-hygiene"]
     for kind in order:
