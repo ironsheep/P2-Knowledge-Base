@@ -1,0 +1,449 @@
+# P2KB evidence-trust sprint — plan
+
+**Head:** yaml:p2kb. **Status:** DRAFT — Q1–Q3 answered; gate audit round 1 returned GATE NOT MET
+(2026-11-10); fixes applied, two questions to Stephen open (Q4, Q5); not ready for tasks.
+**Bench catalogue:** `engineering/analysis/2026-11-10-bench-catalogue.md` (families F01–F23, programs,
+desk answers, search record, not-on-our-rig list) — the line lists §4–§9 act on.
+**Standard:** `engineering/ingestion/AUTHORITATIVE-SOURCES.md` Part 1 (adopted 2026-11-09, commits
+`02d78b80`, `a626a7fb`). **Seeded by:** the study `engineering/analysis/2026-11-09-evidence-trust-audit-study.md`
+(register rows cited here as *S-n*) and the index draft `engineering/analysis/2026-11-09-ef-index-draft.md`.
+Per the project overlay, this plan **points at** the study and registers; it does not restate their verdicts.
+
+## Open questions (asked one at a time; each carries a recommendation)
+
+1. ~~Control add-on board (#64006A): bench it, or fetch its schematic?~~ **Answered 2026-11-10:** Stephen
+   holds the board, and the ingested guide already states the pin assignment, so no schematic is needed.
+   On that answer the author re-read the guide and found it self-consistent (the author's reading, not
+   Stephen's words) (`p2-eval-add-on-boards-2020-edition-ocr-text.txt:45,56-59`:
+   active-high buttons; the 470 Ω lets the pin be driven low while a button is held). S-3 is refuted,
+   "pressed = high" stays served, and E-006 is resolved as a misreading (§10). Only the weak-low drive
+   recipe is unproven advice: one program in visit V4 (P-H) proves it.
+2. **Answered 2026-11-10, "yes A":** `silicon_errata:` stays its own key with the standard's one shape;
+   it is added to the toolbox key map as a recognised key; non-erratum traps go under `anti_patterns:`.
+   *(The question as asked:)* **Erratum record shape vs the toolbox trap shape.** The debug-toolbox plan (TOOLBOX-PLAN.md §2) gives
+   traps the `anti_patterns:` item shape (`anti_pattern / when / effect / instead / wrong / correct`);
+   served errata use `silicon_errata:` blocks in six shapes. *Recommended:* keep `silicon_errata:` as its
+   own key (an erratum is a different kind of thing, standard §1.1) with the one shape the standard
+   names (`condition / effect / workaround / not_affected / untested`), already used in `getct.yaml`,
+   `rdfast.yaml`, `wrpin.yaml`; add `silicon_errata` to the toolbox key map as a recognised key; and place
+   every *non-erratum* trap this sprint writes under `anti_patterns:` in the toolbox item shape.
+3. **Answered 2026-11-10, "yes both":** §11 builds (a) the served-prose check and (b) the certification
+   coverage column. *(The question as asked:)* **New gates so the causes do not recur (tooling is scope).** The study's two dominant causes (RC-A/RC-I:
+   documentary clauses and provenance prose served; RC-E: wording wider than the tested domain) have no
+   instrument. Candidates: (a) a check that fails on served "Parallax's documents …"-type prose and served
+   provenance phrases ("hardware-verified", "measured", "in N of N", "tested") outside a scope statement;
+   (b) a *coverage* column in the YAML certification record (each changed bench-backed claim names its EF
+   and states it is inside that EF's tested scope), checked for presence by `audit-yaml-certification-record.py`.
+   *Recommended:* both — (a) is mechanical and catches the class at the commit; (b) couples the coverage
+   question to the step that already reads every changed file.
+4. **The standard's Outcome row (§2, S-12).** Part 1 "changes only on Stephen's rulings"
+   (`AUTHORITATIVE-SOURCES.md:9`), so the §1.5.4 correction needs his word. *Recommended:* yes — it fixes
+   a drafting defect without changing any rule. **Answered 2026-11-10, "yes A".**
+5. **The bench rig for visits V2–V4 (§9).** Facts about the rig need his confirmation: jumpers P0→P2 and
+   P1→P3 for V3; the #64006A header at base 0 taking P0–P7 for V4; relative-pin pairs P4/P5 and P32–P47
+   free for V2. *Recommended:* confirm as listed. *Asked 2026-11-10.*
+
+*Note on labels:* Stephen's "Q1 yes, A" (2026-11-10) answered the earlier scope question "does the bench
+work for the unknown families belong in this sprint?", not this list's Q1.
+
+## 1. Scope, intent, order
+
+**Intent (Stephen 2026-11-09/10):** bring the served KB and its evidence into line with Part 1 — the
+served-content boundary, the bench and erratum standards, and "an unknown code depends on is ours to
+measure" — in **one change set and one KB release**, with the trivially-safe study rows folded in
+("yes recommendation", 2026-11-10) and **all** bench work for benchable unknown families in this sprint
+("Q1 yes, A", 2026-11-10). *Done* = every study row and every catalogued bench question has a disposition
+carried out, the release gates pass, and the live read shows the fixes.
+
+**Excluded:** manuals (documentation suspended; manuals follow the YAML, ruling 2026-11-10); XF partner
+results; OBEX and Quick Bytes; compile proofs except the new one in §10.
+
+**Order (mine, D10):** (0) before B1 starts, `TOOLBOX-PLAN.md` §2 records `silicon_errata` as a
+recognised key (Q2) so B1 does not convert erratum blocks; (1) the debug-toolbox key convergence B1a–B1c (tasks «#435») runs **before** this
+sprint's YAML edits — it rewrites the same trap blocks into canonical keys, and running it second would
+edit those blocks twice; (2) this sprint; (3) toolbox B4–B8 («#436», «#437»), which then write their traps
+under the boundary. The contract-gaps release's post-push steps («#467») are separate and do not touch
+these files. Inside this sprint the desk sections (§2–§8, §10) are written and audited before the bench
+results arrive; §9's results then land as a second desk pass on the lines they settle, inside the same
+change set.
+
+## 2. The standard's record table: an Outcome row (S-12)
+
+**Why:** §1.5.4 lists only lifecycle values under *Status* and says "nothing else", so the ledger's
+outcome words have no row; two audit agents misread every `CONFIRMED`. **Start:**
+`AUTHORITATIVE-SOURCES.md` §1.5.4 table. **Target:** add an *Outcome* row (`CONFIRMED` the claim held ·
+`CONFIRMED-FALSE` it did not · `NOT-OBSERVED` · `HOST`/tool), keep *Status* as lifecycle, and state that
+the closed legend is the two rows together. Update the EF ledger header legend (`P2-EMPIRICAL-FINDINGS.md:13-20`)
+to point at it. Approved by Stephen (Q4, "yes A", 2026-11-10); his dated answer goes in §1.9.
+**Verify:** normal — the table has both rows; edge — an existing heading like `CONFIRMED (characterisation)`
+maps to Outcome `CONFIRMED` + Kind `characterization` in the index; error — any heading variant the index
+cannot map is listed in the index as a record defect, not silently accepted.
+
+## 3. The EF index lands, and the record template
+
+**Why:** the run audit's index is the home for the §1.5.4 fields the frozen entries lack (standard
+§1.5.6, §1.10). **Start:** `engineering/analysis/2026-11-09-ef-index-draft.md` (119 rows; built from audit
+returns, rows not each re-opened). **Target:**
+`hardware-verification/EF-INDEX.md`, one row per accepted entry with Kind, Outcome, Relation to the
+documents, Applicability, Coverage-not-tested, Controls, Support, Status, Feeds, and the run verdict;
+every row re-checked against its entry by a reader who did not build it. No `### EF-NNN` headings in it
+(the sourcing gate parses those, `audit-yaml-claim-sourcing.py:660-673`). Kind `tool` is taken from
+the index draft's rows (30 rows carry it, 22 with a TOOL verdict) after their re-check, not from a list
+written here; entries edited in place
+(S-14) get an index note. Add a short **record template** section to `hardware-verification/README.md`
+that every new entry and campaign RESULTS follows (§1.5.4 fields, binary hash, separate verdicts).
+**Verify:** normal — 119 rows, every heading present; edge — renumbered/merged entries (EF-020/061, the
+missing EF-005–009) recorded as such; error — the claim-sourcing gate still finds exactly the same EF ids
+before and after.
+
+## 4. Desk sweep A — the served-content boundary, removal direction
+
+**Why:** RC-A, RC-C, RC-I. **Lines (from the study and the research):**
+- ~74 "Parallax's documents also give…" clauses that change no code (S-34), including the 45-file
+  "`##Label` 20-bit signed offset" note (resolved REMOVE, study note under row 37), and the wider phrasing
+  set S-37 names (sweep a wider pattern than the study's).
+- Served unknowns that change no code or are out of scope: ~79 NO-CODE and ~85 OUT-OF-SCOPE lines
+  (study §3 pass-3 table), including the ~57–60 Spin2 method clock counts (interpreter timing changes with
+  each interpreter release — ruling 2026-10-07, *a tool's limits are not KB facts*), compiler limits, and
+  analog/parametric items; the `not_stated_by_any_source:` block at `io_pin_timing.yaml:207`; the
+  "markers for what is not documented" lines at `boot-rom/_index.yaml:108,121`.
+- Served provenance and run data (S-39, S-42): counts, readings, "hardware-verified", "measured",
+  "tested", "in the tests", a partner project named (`pin-capture.yaml:74,115`). Where the tested scope
+  changes code it stays, **rephrased as scope** ("in cog execution"), never as provenance.
+- F-354's served half (taken into scope 2026-11-10): the "GAP / UNKNOWN" lines in
+  `hardware/addon-rtc.yaml:100-101,109,154` are removed (line 90, the "do not copy 150 k-ohm" text, stays); the board's own pull-up question goes to
+  `KNOWLEDGE-GAPS.md`; F-354 stays held for the #64013 schematic.
+- HUBSET reserved `D[31:28]` values (`hubset.yaml:49`): NO-CODE, removed; not benched (a reserved mode
+  can change clock or reset state).
+Every removed unknown is recorded in `KNOWLEDGE-GAPS.md` (§10). **Method:** by hand or by script with the
+doctrine's audits (*a scripted change is done only when an audit proves it changed nothing else*): per-file
+diff shape, parsed-data before/after differing by exactly the intended keys, every other file byte-identical.
+**Verify:** normal — a grep of the served tree for the clause and phrase patterns returns only kept scope
+lines; edge — lines inside stripped keys (`source:`, `sources:`, `documentation_source:`) are untouched;
+error — no related link or alias is lost (crossref validator count unchanged except where a file is removed).
+
+## 5. Desk sweep B — traps
+
+**Why:** RC-A, RC-B; the four breaks-users rows. **Lines:**
+- **S-41** `cog_state.yaml:397` — GETXACC "clears X and Y" corrected to E4's behaviour.
+- **S-25** E1 `##` trap: after a SETQ, a `##` operand on the block transfer inserts an AUGS (new CP record,
+  §10), and an AUGS there cancels the PTRx block step (grounds: Parallax's KNOWN BUGS, kept in `source:`;
+  the served trap states the effect and the fix, with no attribution); served where code meets it
+  (`setq_block_ops.yaml`, `rdlong.yaml`/`wrlong.yaml`/`wmlong.yaml`, `silicon_errata.yaml` E1). Bench P-B
+  (§9) then grounds the effect.
+- **S-36** ORG `$100`: COGINIT loads only `$000..$1F7` (`silicon-doc-text.txt:376`), so code placed at
+  `$1F8`+ is never loaded; serve the `$1F8` image limit as the trap (`guides/pasm2-getting-started.yaml:133`,
+  `language/pasm2/org.yaml:42,48`). SOURCE-ERRATA E-031 stays `CONFIRMED` on legality (the assembler's
+  `$200` default, CP-045); its KB-side line changes from "follows the assembler" to the load-range trap.
+- **S-3** (refuted): button polarity stays as served. The weak-low recipe is kept in the working tree
+  only until P-H runs; the change set is released after the bench visits, so at release it is either
+  proven by P-H or removed — it never ships unproven.
+- ~50 REWORD-AS-TRAP clauses (S-34): DIR/OUT not OR'd across cogs (7 files, incl. S-26), hub PC range
+  `$7FFFF` on the 512 KB part (11), slice `(addr>>2)&7`, ADDCTx passed-target, Z during reset, SINC2/SINC3
+  samples to discard, USB IN on FIFO room, label length 30, crystal wait `/100`, SETXFRQ ~1/3, TRGINT1
+  under STALLI, COGINIT −1 (trap already present; clause deleted), GETXACC idle; SUBSX's `Result[31]`
+  stated as wrong (S-2).
+- Trap placement: under `anti_patterns:` in the toolbox item shape (Q2), each `wrong`/`correct` pair
+  compiled where it is code.
+**Verify:** normal — each trap states "not X; do Y" with no mention of Parallax; edge — a trap whose "not X"
+exists only because of a document is marked in the corrections register for re-check at that document's
+next ingestion (standard §1.7.3 step 4); error — every new code fragment passes `audit-kb-code-compiles.py`.
+
+## 6. Desk sweep C — narrowing
+
+**Why:** RC-E. **Lines:** the ~60 universals and ~6 limits in S-42, plus S-9, S-10, S-20, S-27, S-28, S-31,
+S-32, S-38, S-40 and the wait-family `description`/`flags_affected` keys (S-18 widening). Each is narrowed
+to its EF's tested scope (the scope stated, not the provenance), or reframed as a single-part value.
+S-43 (derived universals with no source): full-tier search first (*"Unsourced" is a finding about our
+search*); sourced → cite, otherwise remove. **Verify:** normal — each narrowed line names a scope the EF's
+*Limits:* line supports; edge — a universal a Parallax document states is kept (and its cite checked);
+error — no measured magnitude is left reading as a min/max.
+
+## 7. Desk answers from sources (no bench)
+
+From bench catalogue B and the source-search pass (both 2026-11-10):
+- SD boot: `architecture/boot-rom/sd-card-boot.yaml:66-70` — boot file `_BOOT_P2.BIX` then `.BIY`, root
+  directory only, first match wins, FAT32 (`$0B`/`$0C`) only, 512-byte sectors, image up to 512 KB.
+  Cited as the ROM booter listing at its gated edition **v33_01j** by routine (`_readDIR`, `_searchDIR`,
+  `_validateMBR`), and the datasheet by title, edition and page — never by line
+  (`audit-yaml-claim-sourcing.py:573,598,628`).
+- Spin2 interpreter v55: a failed COGSPIN still writes its stack (`build_stack` before COGINIT); the
+  HUBEXEC and pair forms return `$8000_000F` by the same path (cite by routine). EF-120's "Not
+  established" lines updated.
+- Interrupt branch saves: **not** a desk answer — reading "nothing else is saved" off the documented
+  `CALLD IRETx,IJMPx WCZ` insertion (`silicon-doc-text.txt:2359`) is a derivation, and derived content
+  does not ship (2026-10-13). The seven lines move to bench family F05 (P-L).
+- EF-018 (ADDS true sign, CSV rows), EF-020 (WAITxxx "C/Z = timeout", CSV rows 311-325), EF-034 (block
+  rate, `silicon-doc-text.txt:3001,3257`), TRGINT2/3 under STALLI (`:2272`): desk fixes; the optional
+  bench arms in §9 add controls, not proof.
+- Leaving the PLL: serve only the Silicon Doc recipe (keep PPPP and CC), correct under both readings; VCO:
+  serve only the ≤200 MHz statement. Neither is benched (hang and overclock risk; a magnitude can never be
+  served as a limit).
+- S-11: the untested "re-check the sequence" advice in EF-038's grounds is not served; the P2AN007
+  statement is narrowed to what was measured.
+- Tool-kind entries EF-042, 043, 048, 050: settled from the PNut source study (`REF/theory-of-operations/`
+  BITMAP and PLOT), not the bench; EF-043's served PNut placement removed unless the REF states it.
+- NCO `%00110` frequency formula: no source states it (the served "Not documented" holds); classed with
+  the §9 smart-pin family so a run can state the measured relation.
+**Verify:** normal — each answer cites a Parallax artifact at its edition and `audit-yaml-claim-sourcing.py`
+accepts every new citation; edge — a listing citation names the currently ingested edition (a stale one
+fails `STALE_EDITION` and is fixed, not waived); error — a second reader checks each answer against the
+quoted source text and refuses any sentence the source does not state (derived → removed or benched).
+
+## 8. One erratum record shape
+
+**Why:** RC-H (S-29, S-30). **Start:** `architecture/silicon_errata.yaml:32-128` (E1–E7:
+`affects/effect/rule/related/sources`) and the 18 files with `silicon_errata:` blocks (six shapes).
+**Target:** `condition / effect / workaround / not_affected / untested` (Q2, "yes A"), in the master and
+every block; `TOOLBOX-PLAN.md` §2 (*PITFALL KEY*, line 465) gains `silicon_errata` as a recognised key, so
+B1's conversion leaves those blocks alone; `not_affected` and `untested` present
+where code using an untested form would differ; Parallax-listed status recorded on our side only. The
+master's `title` and `related` keys stay on every erratum (Sacred Rule 7: a `related:` reference is never
+removed); `rule` becomes `workaround`, `affects` becomes `condition`. **Integration:** the compile manifest
+addresses three blocks by key path (`engineering/tools/validation/kb-compile-manifest/language/pasm2/augs.yaml:5,9,13`,
+`…/augd.yaml:5,9`, `…/concepts/setq_block_ops.yaml:9,13`) — updated in the same change; prose
+cross-references by key name (`language/pasm2/rdfast.yaml:57`, `language/pasm2/getxacc.yaml:77`,
+`language/spin2/methods/getms.yaml:54`, `language/pasm2/rdlong.yaml:25`) updated; no Python tool reads the
+key names (research 2026-11-10); `engineering/tools/p2kb-categories.json:116` names the file, not keys; the
+p2kb-mcp cert-bundle fixtures are regenerated (§12).
+**Verify:** normal — every erratum file parses to the one shape; edge — `audit-kb-code-compiles.py`
+reports no orphaned or MOVED entry; error — a negative control (one block in the old shape) is caught by
+the check the sprint uses to verify the shape.
+
+## 9. Bench campaign
+
+**Why:** Stephen's ruling that an unknown code depends on is ours to measure; the ten NMW and two DNS index
+rows; E1, E4, E5, E6 (NEEDS-MORE-WORK) and E7 (record gaps); unsettled conflicts. Every question below
+passed the exhaustive source search (terms, files and a control hit recorded in the research returns,
+2026-11-10). **Rigs are written to standard §1.5.2** (discriminator naming the alternatives, oracle
+reviewed, every reading pre-registered and reachable, controls that can fail, `RIG FAIL` gating, raw values
+printed, analysis hand-traced) and results are recorded to §1.5.4 (hash included). Free pins only
+(P0–P7, P32–P47), no clock changes.
+
+| Program | Questions | Rig |
+|---|---|---|
+| P-A instruction flow & cog | COGATN D[15:8] and the self-strobe attention *interrupt*; COGINIT S→PTRB width (and SETQ→PTRA); first instruction after a taken branch (4 vs 5); CALLA/CALLB +1 clock; optional controls for EF-018/020 and TRGINT2/3 | bare |
+| P-B E1 map | AUGS/AUGD and the full ALTx set between SETQ and the transfer; the `##` form; `ptra--`/`++ptra`/`--ptra`/PTRB/WMLONG/SETQ2 forms | bare |
+| P-C E7 map | write window k = 0..8; block-read distances 4–16 incl. odd; second start phase; followers WRFAST, LOCK*, COGINIT, COGSTOP, SETQ2 | bare, fresh cog per trial; run last in its visit |
+| P-D streamer / Goertzel | EF-057 debugger perturbation (two `DEBUG_COGS` builds + BRK control); GETXACC across every non-Goertzel class; SINC2 idle/clear; SINC2 held term and zero-burst flush | P3 |
+| P-E DAC TT | modes %00010/%00011 at TT %00/%01; TT %10/%11 on even and odd pins; a second pin pair | P0–P7 relative |
+| P-F events & sync serial | EF-015 restart vs acknowledge; EF-090 separated arms (gap, enable order, clock rate) | P4–P6 relative |
+| P-G USB pair | status bits [6],[3]–[0] by J/K/SE0 duration and SE1; D[14] alone; one vs two WRPIN | P0/P1 + jumpers P0→P2, P1→P3 |
+| P-H control add-on | the served weak-low recipe: released reads 0 and pressed reads 1 under `P_LOW_15K` with DIR high; control: weak-high reads 1 both ways (no pull-down effect) | #64006A on a header at base 0 |
+| P-I S-branch `##` (F01) | backward `##Label` on the 46 other S-branches, cog and hub, with sleds | bare |
+| P-J SETQ spans & block ops (F02, F14) | SETQ separated by 0/1/2/4 instructions (and a cancelled one) for DIR/OUT/FLT/DRV/BITx/WRPIN/WXPIN/WYPIN/AKPIN; block count limits, first-LUT out of range, FIFO-slice delay, SETQ2 rates, 3–10-long timing, slice phase | P0–P7, P32–P47 |
+| P-K cog lifecycle (F03, F04, F21, F22) | state after COGINIT D[5]=1 / running / stopped / free (C, Z, Q, stack, pending ALT/AUG, skip, REP, PA/PB, DIRB/OUTB, CT2/CT3, ALLOWI, INT defaults, accumulators) and the extra-stack cause; the 12 event flags at cog start; COGINIT-to-first-instruction clocks; COGSTOP/restart and the lock pool (VO-J-056) | P0–P2, P32–P34 |
+| P-L interrupt & execution timing (F05, F06, F16) | interrupt branch and event-to-ISR latency (cog/hub), deferral hold-off, debug-interrupt entry, COGATN-to-flag latency, flag clear by the branch; sustained hub-exec clocks per instruction, REP hidden-jump cost in hub, hub→cog/LUT branch; nested REP in hub/LUT and edge cases, skip-pattern across REP, plain JMP, call forms under SKIPF/EXECF, SKIPF in hub under other patterns | bare |
+| P-M smart-pin modes (F07, F08, F09, F10, F11, F20, NCO) | RDPIN C per mode (15 lines); first-result values and the F08 set; reset-state IN/output/Z for %11000–%11011, %11101, %11111, async TX, WXPIN phase in %00111; sync serial with B = own pin and WXPIN mid-transfer; two cogs DIR-high different OUT at other drives (digital level only); the NCO measured relation | P32–P47 pairs, P4/P5 |
+| P-N streamer pins & filters (F12) | filter lag filt1–3 / other taps; LUT-read vs NCO-advance order; streamer + active smart-pin output on one pin; wrap-around group order (P0–P7 segment only) | P0–P7, P32–P47 |
+| P-O bit-exact & LUT/CORDIC (F13, F15, F17, F18, F23) | RDLUT/WRLUT address bits, PTRB/pre-inc/`--`/augmented forms, SETLUTS write vs enable, other block sizes; CORDIC queue depth, other loop hub ops, QDIV >32-bit cases, read orders, empty read, QVECTOR angle unit; XORO32 constants and `??` width, SEUSSF/SEUSSR permutation, RGBSQZ D[31], ALTI Dest[18], a second AUGS/AUGD, RETIn in a debug ISR; WAITXMT WC/WZ/WCZ without SETQ; word/long crossing a hub long | bare |
+
+**Visits:** **V1** bare board — P-A, P-B, P-I, P-J (pin arms on free pins), P-K, P-L, P-O, P-D, then P-C last.
+**V2** relative-pin routing, no wiring — P-E, P-F, P-M, P-N, and P-G's own-receiver arms. **V3** jumpers
+P0→P2, P1→P3 — P-G's SE1 and D[14] arms, gated on a continuity check. **V4** (Q1) — P-H. The run sheet for
+each visit follows the doctrine (*at the bench, the run is his*): programs, run times, what "done" looks
+like; analysis is ours. Each question gets a `VERIFICATION-OPPORTUNITIES.md` row before its rig is written
+(new rows for F01–F05, F07, F08, F12, F17, F23 and the F10 extension; existing rows cited where they exist).
+**Results:** each accepted run becomes an EF entry in the §1.5.4 record; a run that supersedes an older
+entry (EF-020, EF-043, EF-048, EF-071, EF-090 and others) marks it `superseded → EF-NNN` in the index.
+The measured facts are then written into the served lines the catalogue lists (bench catalogue A's
+file:line lists), replacing each unknown. **Verify:** normal — every catalogued line is either replaced by
+a measured fact or by a scope statement the run supports; edge — a `RIG FAIL` or an OTHER reading is
+re-run after the rig is fixed, never interpreted; error — a result that contradicts a served claim
+triggers the class search and fix in the same change set.
+
+**Not on our rig (catalogued with their need, not benched this sprint):** RESn reset values; RC-fallback and
+clock-recipe differences needing an external reference; 5 V on a pin; analog/parametric items; USB D[14]
+alone and J/SOP order needing a USB partner device (P-G covers what jumpers can); wrap-around pins
+P40–P63; the HD-audio CAD strap and the RTC board pull-ups (board facts). These lines are removed from
+served text (§4) and recorded in `KNOWLEDGE-GAPS.md` with their rig need.
+
+## 10. Registers and records
+
+- `SOURCE-ERRATA.md`: new entries for conflicts the study found without one (COGINIT S→PTRB width, branch
+  4 vs 5 clocks, CALLA/CALLB alignment, USB status-bit variants, DAC-mode TT table, GETXACC
+  capture-and-clear) and updated entries (E-006 resolved as a misreading — the guide is self-consistent; E-017 and E-031 with what the KB now
+  serves; E-015's "never carried" corrected, S-4 of the triage). Each carries the proof, ready for Stephen
+  to feed back to Parallax (§1.7.3).
+- `COMPILE-PROOFS.md`: a CP record for the `##`-operand AUGS placement after SETQ (currently only in a
+  manual working note, `p2-errata/verification/e1-sources.md` §8).
+- `KNOWLEDGE-GAPS.md`: every unknown removed from served text in §4 and every not-on-our-rig line, with
+  its rig need.
+- `VERIFICATION-OPPORTUNITIES.md`: the §9 rows.
+- `P2KB-CORRECTION-FINDINGS.md`: one `F-NNN` per root-cause batch the release drains (next id F-644), each
+  with its decision line, so `audit-kb-pending.py` sees the batch.
+**Verify:** normal — `audit-kb-pending.py --session` lists every new entry with a decision; edge — an entry
+that changes an existing one (E-006, E-015, E-017, E-031) keeps its history in the register's own
+convention, not overwritten; error — no register restates another's verdict (a grep of the new F-entries
+for EF verdict words finds pointers only), and the CP record reproduces (command, `pnut-ts` version,
+verbatim output).
+
+## 11. Prevention — two new gates (Stephen, 2026-11-10: "yes both")
+
+**(a) Served-prose check** — new `engineering/tools/validation/audit-yaml-served-prose.py`. Reads served
+text only (the delivery filter's rule: skip the ten stripped keys and column-0 comments, reusing the
+filter definition from `generate-p2kb-index.py:45-53`, not a copy). Fails on documentary attribution
+("Parallax's documents/documentation …", "the documents give/state/name/differ", "Parallax's instruction
+table") and on provenance phrases ("hardware-verified", "on silicon", "in N of N", "measured", "tested",
+"in the tests", "not run on the board") unless the line is an allow-listed scope statement. The
+allow-list is one reviewed file, each entry with its reason; the erratum record keys `untested` and
+`not_affected` are content by the standard and their values are exempt from the provenance patterns.
+Negative control: a planted line from this sprint's removals fails; mutation shows the verdict flips.
+Wired into `validate-dod-release.py`.
+**Prototype (2026-11-10, scratch, filter rule applied):** `python3 -I engineering/analysis/2026-11-10-gate-a-prototype.py
+deliverables/ai/P2` on today's tree → attribution 161 lines / 116 files; "tested" 69 / 55; "not run" 48 / 48;
+"measured" 24 / 15; "in N of N" 15 / 12; "on silicon" 6 / 6; "hardware-verified" 1 / 1 (25 raw, so the
+filter rule is applied); "in the tests" 1. Most of these are this sprint's removals; the remaining scope
+statements set the allow-list size, measured after §4–§6 land. "in N of N" needs the allow-list for
+legitimate counts ("4 of the 8 cogs").
+
+**(b) Certification coverage column** — `YAML-CERTIFICATION-RECORD.md` gains a *coverage* column: for a
+changed file with bench-backed claims, the EF ids and "inside tested scope" (or "no bench-backed claim");
+`audit-yaml-certification-record.py` fails a row whose file cites an EF in `source:` and whose coverage
+cell is empty. The gate checks presence; the judgement is the change-set auditor's (§12). Negative
+control: a row with the cell blanked fails.
+
+Both are named in the standard's §1.8 as the instruments for audit B, and in `release-yamls`' gate list.
+**Verify:** normal — the post-sprint tree passes both; edge — a scope statement such as "in cog execution"
+passes (a); error — each negative control fails as designed, and a pre-sprint file (from the v1.26.0 tag)
+fails (a), proving it would have caught the class.
+
+## 12. Release
+
+One change set through `release-yamls`: content commit with `P2KB_KB_RELEASE`, the change-set audit by
+fresh read-only agents (every hunk, four questions, files read whole), a certification row for every
+changed YAML file (expected ~150–250), pre-flight, the two-commit flow, Stephen's version and push, live
+probes (one trap, one narrowed line, one measured fact), `audit-kb-pending.py --final`, and the manual
+impact survey (manuals follow the YAML; reach recorded for the next manual releases). The filter
+certification bundle is rebuilt after the content commit (`build-filter-cert-bundle.py` refuses an
+uncommitted tree). **Verify:** normal — `validate-dod-release.py` passes pre- and post-commit with the two
+new gates counted; edge — the live probes run more than five minutes after the push (CDN window); error —
+a defect seen in the live read is the next release now, per `release-yamls`.
+
+## File table (overlay requirement)
+
+| File(s) | Scope |
+|---|---|
+| `engineering/ingestion/AUTHORITATIVE-SOURCES.md` | §2 Outcome row |
+| `hardware-verification/EF-INDEX.md` (new), `README.md`, `P2-EMPIRICAL-FINDINGS.md` (header legend; new entries only) | §2, §3, §9 |
+| `deliverables/ai/P2/**` — ~97 clause files, ~269 unknown-bearing files, ~199 EF-citing files, 19 erratum files (overlapping sets) | §4–§9 |
+| `architecture/silicon_errata.yaml` | §5, §8 |
+| `kb-compile-manifest/language/pasm2/{augs,augd}.yaml`, `concepts/setq_block_ops.yaml` | §8 |
+| `SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`, `VERIFICATION-OPPORTUNITIES.md`, `COMPILE-PROOFS.md`, `P2KB-CORRECTION-FINDINGS.md` | §10 |
+| `campaigns/2026-11-evidence-trust/` (new: README, tests, RESULTS, run sheets) | §9 |
+| `engineering/tools/validation/audit-yaml-served-prose.py` (new) + its allow-list; `audit-yaml-certification-record.py`; `validate-dod-release.py`; `.claude/skills/release-yamls/` gate list | §11 |
+| `CHANGELOG.md`, `README.md` badge, `YAML-HEAD-DASHBOARD.md`, `engineering/README.md`, `YAML-CERTIFICATION-RECORD.md` | §12 |
+
+## Design decisions to flag (overlay requirement)
+
+- Erratum shape vs `anti_patterns:` — Q2, answered A.
+- New gates — Q3, answered both.
+- Spin2 method clock counts removed, not benched — decided by the 2026-10-07 ruling (*a tool's limits are
+  not KB facts*); interpreter timing changes with each interpreter release.
+- PLL recipe and VCO range served in the form correct under both readings, not benched — standard §1.7.1
+  and the risk to the board.
+- HUBSET reserved values removed, not benched — NO-CODE; benching risks a clock/reset change.
+- Toolbox B1 before this sprint's YAML edits — sequencing (mine, D10).
+
+## Documentation Blast Radius
+
+`audit-guide-conformance.py --inventory` (the project's DOC_AUDIT_COMMAND) — run 2026-11-10:
+
+```
+2026-11-10
+PASS  guide layer conformant across 49 file(s)
+```
+
+(exit 0; the instrument covers the manual guide layer, which this sprint does not touch.) By hand, for the
+behaviours this sprint changes: the served YAML itself (§4–§9); the EF ledger header legend and README
+citing section (§2, §3); `AUTHORITATIVE-SOURCES.md` §1.5.4 (§2); `CHANGELOG.md` and the README version badge
+(§12); `YAML-HEAD-DASHBOARD.md` and `engineering/README.md` YAML row (§12); `.claude/skills/task-execution/project-overlay.md:23` (tells fix agents to write "Not documented: …"
+— changed to the boundary rule: an unknown code depends on goes to the bench register, not into served
+text); `deliverables/ai/P2/guides/quick-queries.yaml` and its compile-manifest copy (served answers that
+carry the changed lines); the p2kb-mcp cert-bundle fixtures under `engineering/tools/p2kb-mcp/cert-bundle/`
+(regenerated after the content commit, §12); `deliverables/ai/P2/README.md` counts; the regenerated
+`p2kb-index.json(.gz)` and `p2-reference.json` with their hashes (the two-commit flow, §12); counts in the standing sweep
+(YAML file count unchanged unless a file is removed; code-block count changes with the new traps — re-measured
+in §12). Manuals: none edited this sprint; the impact survey (§12) records reach. Duplication: the
+"Not documented" unknowns repeated across up to 8 files (S-16) get one home with links once measured.
+
+## Planning Gate
+
+**1. Standing rulings** (searched: `.claude/doctrine-overlay.md`, `AUTHORITATIVE-SOURCES.md` §1.9, memory
+index, `TOOLBOX-PLAN.md`, the contract-gaps plan and dispatch rules):
+- 2026-11-09 — Part 1 adopted "as our new current position"; served-content boundary ("yes A"); an
+  unknown is ours to turn into a known ("we can do that on their behalf").
+- 2026-11-10 — fold the trivially-safe set into this plan ("yes recommendation"); bench work for the
+  unknown families in this sprint ("Q1 yes, A"); manuals follow the YAML, documentary differences fed back
+  to Parallax; Q1 board held, guide sufficient; Q2 "yes A"; Q3 "yes both"; F-354's served half in scope
+  ("yes your recommendation").
+- 2026-10-13 — derived content does not ship; 2026-10-09 — tests we publish from must prove beyond
+  doubt, our reasoning is not a source, the compiler decides legality; 2026-10-08 — bench only where
+  sources are silent; 2026-10-07 — a tool's limits are not KB facts (applied to the Spin2 clock counts);
+  2026-10-04 — E1–E7 approved; 2026-11-04 — J-1 `anti_patterns` (toolbox); 2026-11-06 — commit silos,
+  pending decided at both ends; 2026-11-07 — commits are ours, pushes his; "Scope is his" (2026-10-12).
+
+**2. Intent** — asked and answered: §1 *Intent* quotes the 2026-11-09/10 answers; *done* and the one
+release are his ("one change set, one release", folded set).
+
+**3. Decisions and open items** — Q1–Q3 answered by Stephen (quoted above); every design decision maps to
+a section (Q2 → §8, Q3 → §11, Spin2 clocks/PLL/VCO/HUBSET → §4 and §7, order → §1). Register items
+(`audit-kb-pending.py --session`, 2026-11-10): F-354 served half **taken** (§4); F-643, F-640 close with
+«#467»; F-566, F-562 held for Stephen; F-571, F-344, F-332, F-341 not KB — all **declined for this sprint
+by Stephen** ("yes your recommendation", 2026-11-10).
+
+**4. Premises** (commands recorded):
+- Tree clean under the KB, latest tag v1.26.0: `python3 engineering/tools/validation/audit-kb-pending.py --session` → "Uncommitted under deliverables/ai/P2/: 0 … Commits touching it since the tag: 0".
+- Baseline green: `verify-yaml-format.py` (0 parse failures), `validate-crossref-keys.py` (4890 resolve), `audit-yaml-claim-sourcing.py` (exit 0) — run 2026-11-10.
+- File sets: `grep -rlE "Parallax's documents (also )?(give|state)" --include=*.yaml deliverables/ai/P2 | wc -l` → 97; `grep -rliE "not (documented|established)" --include=*.yaml deliverables/ai/P2 | grep -v community | wc -l` → 269; `grep -rlE "EF-[0-9]{3}" --include=*.yaml deliverables/ai/P2 | grep -v community | wc -l` → 199.
+- COGINIT load range: `grep -n "loads its own registers" engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt` → `376: … loads its own registers $000..$1F7`.
+- Gate (a) prototype: the command and counts in §11.
+- Bench line lists: `engineering/analysis/2026-11-10-bench-catalogue.md` §1 (from `grep -rniE 'not (documented|established)' --include=*.yaml deliverables/ai/P2`, 542 raw hits, 2026-11-10).
+- No tool reads erratum key names: `grep -rn "silicon_errata\|\"affects\"\|'rule'" engineering/tools --include=*.py` → no hit (research 2026-11-10); manifest coupling at `kb-compile-manifest/language/pasm2/augs.yaml:5`.
+- `documentation_source` is stripped: `sed -n 45,53p engineering/tools/generate-p2kb-index.py | grep -c documentation_source` → 1.
+- Hardware: Stephen holds the #64006A board (2026-11-10); every rig stays on free pins P0–P7, P32–P47 (memory *bench free pins*, 2026-09-26); no clock changes. The V2–V4 rig details (jumpers, header placement) await his confirmation (Q5).
+- *Counts marked "~" (clauses, unknown lines, universals) are from audit returns, not instruments;* the
+  executing task derives each exact line list from the grep and the catalogue before editing (named
+  unknown U1).
+
+**5. Research** — the defect *class* was searched across the served tree, not the reported instances
+(passes 3–4 covered all 269 / 97 / 199 files; the phrasing-variant sweep added the rest). Consumers of the
+changed keys and text were inventoried (no tool depends on the phrases; three manifest files on erratum
+key paths). Order checked against the toolbox plan. Bench questions each passed the exhaustive source
+search, which moved 13+17 items to the desk (§7). `sprint-start` checks previewed read-only: tree clean
+(above); tracking — 8 tasks outstanding, none touching these files mid-edit; baseline green (above). Risky
+designs: the two gates (§11) carry negative controls and a pre-sprint-tree mutation test as their proof;
+no rig changes the clock; P-C contains its hang risk with a fresh cog per trial.
+
+**6. Named unknowns**
+- **U1** exact line lists for §4–§6 → built per task from the greps and catalogues, each list re-checked
+  by a second reader before editing.
+- **U2** a bench result that contradicts a served claim → class search and fix in the same change set (§9).
+- **U3** a rig that returns `RIG FAIL` or an unregistered reading → fixed and re-run, never interpreted (§9).
+- **U4** the toolbox B1 conversion changes the line numbers this plan cites → tasks cite by key path and
+  re-derive line numbers after B1 lands.
+- **U5** the certification row count (~150–250) → measured at release by the gate itself.
+
+**Gate audit, round 1 (fresh read-only agent, 2026-11-10): GATE NOT MET — 3 BLOCKS-GATE, 10 SHOULD-FIX,
+4 MINOR.** Resolutions:
+1. Research not durable → `engineering/analysis/2026-11-10-bench-catalogue.md` written and cited (header, §4 premises).
+2. Part 1 edited without a ruling → §2 made subject to Q4, asked.
+3. Gate (a) not prototyped → prototype run, counts in §11; `untested`/`not_affected` values exempt.
+4. S-3 attribution → Q1 text says the re-reading is the author's.
+5. Unproven recipe served → §5: never ships unproven (released only after P-H, or removed).
+6. "No mention of Parallax" vs KNOWN BUGS → §5 S-25: grounds stay in `source:`, served trap unattributed.
+7. Derived interrupt-save lines → moved from §7 to bench family F05.
+8. Listing edition and line locators → §7: v33_01j by routine, datasheet by page.
+9. `related:` in the erratum shape → §8 keeps `title` and `related`.
+10. Tool-kind list → §3 takes it from the index.
+11. Blast radius → task-execution overlay line, quick-queries, cert-bundle fixtures, README counts, index regeneration added.
+12. Rig facts → Q5, asked after Q4.
+13. Verification cases → added to §7, §10, §12.
+14. Citations → `silicon-doc-text.txt:376`; `addon-rtc.yaml:100-101,109,154`; `language/pasm2/org.yaml:42,48`; `language/spin2/methods/getms.yaml:54`; manifest paths with prefix.
+15. Status line → updated.
+16. Label ambiguity → note under the questions.
+17. E-031 → §5 states it stays CONFIRMED on legality and its KB-side line changes.
+
+**Round 2** audits these fixes after Q4 and Q5 are answered.
+
+*Questions open: Q4, Q5.*
