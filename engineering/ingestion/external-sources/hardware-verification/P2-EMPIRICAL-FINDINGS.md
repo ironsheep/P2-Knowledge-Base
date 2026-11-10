@@ -10,9 +10,11 @@ document. Cite these when grounding a YAML or manual change. Format per entry: t
 > *downstream* of this. Where a host tool (PNut-Term-TS) behavior is recorded, note
 > it may since have been fixed; silicon behavior is stable.
 
-**Status legend:** `CONFIRMED` (test proved the claim) · `CONFIRMED-FALSE` (test
+**Outcome legend:** `CONFIRMED` (test proved the claim) · `CONFIRMED-FALSE` (test
 disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
-`HOST` (a toolchain/host behavior, not silicon).
+`HOST` (a toolchain/host behavior, not silicon). These are the **Outcome** row of
+`AUTHORITATIVE-SOURCES.md` §1.5.4, which defines them; an entry's lifecycle
+(`accepted` · `superseded → EF-NNN` · `retracted`) is its **Status** row there.
 
 > **From 2026-11-09, new entries carry the record in `AUTHORITATIVE-SOURCES.md` §1.5.4.** That
 > covers kind, relation to the documents, applicability (including the binary hash), coverage,

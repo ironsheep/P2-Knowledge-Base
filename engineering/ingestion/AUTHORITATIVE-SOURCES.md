@@ -201,10 +201,15 @@ designed to these rules, and they are the checklist the run audit (§1.8 A) read
 | **Controls** | Positive and negative, and what each showed |
 | **Support** | `single-run` · `repeated (n)` · `re-derived` (by whom) · `external` (XF agrees) |
 | **Verdicts, kept separate** | *execution* (completed / `RIG FAIL`) · *observation* (what was seen) · *conformance* (satisfies / violates the documented claim / not applicable) |
-| **Status** | `accepted` · `superseded → EF-NNN` · `retracted` (with the reason) |
+| **Outcome** | `CONFIRMED` (the claim held) · `CONFIRMED-FALSE` (it did not) · `NOT-OBSERVED` (could not be reproduced; not asserted) · `HOST` (a toolchain or host behaviour, not silicon) |
+| **Status** | `accepted` · `superseded → EF-NNN` · `retracted` (with the reason) — the entry's lifecycle, not its result |
 | **Feeds** | The KB YAML files and register entries it grounds |
 
-The status legend is these values and nothing else. An undeclared variant is a defect in the entry.
+The legend is the **Outcome** and **Status** rows together, these values and nothing else. An undeclared
+variant is a defect in the entry. A ledger heading's leading token is its Outcome, and a qualifier after
+it is carried to the field it names: `CONFIRMED` (characterisation) is Outcome `CONFIRMED` with Kind
+`characterization`. A heading variant this rule cannot place is a record defect, listed as such in the
+EF index, never silently accepted.
 
 ### 1.5.5 What a result does and does not support
 
@@ -439,6 +444,7 @@ and every number about how we know something.
 | 2026-10-13 | Derived content does not ship |
 | 2026-11-09 | This document is the master for trust. The three sources are distinguished by the question each answers. Served-content boundary: a statement is served only if it changes the code an agent writes, or stops it writing wrong code, and can be stated with confidence; everything else stays in the repo. Every conflict, whether bench against document or within Parallax's sources, is called out on our side. A documentation conflict about how the P2 runs warrants a bench run. All our parts are Rev C, so multi-part runs are rarely the right tool |
 | 2026-11-10 | Manuals are driven by the YAML and never name a documentary difference. Documentary issues are fed back to Parallax, and the difference disappears when the corrected edition is ingested |
+| 2026-11-10 | §1.5.4 gains an **Outcome** row (`CONFIRMED` · `CONFIRMED-FALSE` · `NOT-OBSERVED` · `HOST`) beside the lifecycle **Status** row, and the closed legend is the two rows together — a drafting correction that changes no rule ("yes A", on the evidence-trust plan's Q4) |
 
 ## 1.10 Decided by the audits, not in advance
 
