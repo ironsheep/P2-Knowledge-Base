@@ -47,6 +47,15 @@ technical correctness):
 
 ## Other open items (carried from the content audit)
 
+- [ ] **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10).** The contract-gaps release changed
+  what this guide teaches on: NCO video-rate values and the HDMI 720p row, pin-base alignment (body and
+  the constants appendix), the `pin<<17` split and `X_ALT_ON` in 8-bit modes, the `%a` order wording,
+  the terminating count `$FFFE`, GETXACC's DTMF context and "magnitude", and Goertzel input pins set
+  raw with DIR low. Every site is a row in `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md`
+  (Manual = Streamer Programming Guide). Flagged by `release-yamls` §8 at the v1.26.0 publish: not
+  re-rendered or re-audited here. This is the drift signal `document-audit` drains on this guide's
+  next pass, after documentation work resumes (suspended 2026-10-15).
+
 - [x] **§15.1 VGA sync/blank technique — FIXED 2026-06-03.** Rewritten against the reference driver (Eric R. Smith / Total Spectrum Software, OBEX 2847, `vga_tile_driver.spin2`). Now: sync/porch/blank use **`$7F01_0000` = `X_IMM_1X32_4DAC8 | X_DACS_3_2_1_0`** (immediate DAC-level output; S = `#0` blank / `#1` hsync-active), **VSYNC is a separate `DRVNOT` pin toggle**, and the §15.1 prose/hardware were corrected from "composite sync" to separate H/V sync. The old `$F080_0000` (a capture mode) and the streamer-folded-sync model are gone. Driver source is local-only at `NO-COMMIT/OB2847/` (gitignored; Total Spectrum © 2019-2020).
 - [x] **Emoji markers (⚠️ 💡 🔧)** — POLICY RESOLVED 2026-06-03: `voice-guide.md` §3 ("Enhancement Markers") explicitly prescribes these; they are by-design and family-consistent with the live PASM2 manual. Build-render watch remains: confirm they render on the Forge build; fallback = symbol mapping (`\warningmarker = \blacktriangle`) if they box.
 - [x] **Upstream KB defects** — DONE: applied in **KB v1.6.2** (F-016…F-022; F-019 split, F-022 new). Manual synced to the corrected KB on 2026-06-03: DDS/Goertzel frequency → `$8000_0000` (2³¹) at §10.6/§17.1/§17.2, SINC2 amplitude → ±10, Goertzel bitstream sum → −3..+3, Appendix A + B completed to all 56 mode symbols.
