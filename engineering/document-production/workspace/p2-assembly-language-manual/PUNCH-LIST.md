@@ -254,6 +254,18 @@ reintroduce wrapping.
 
 ### Open, carried to the next Assembly release (named expiry)
 
+- [ ] **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10).** The contract-gaps release changed
+  ~130 claims this master carries: BRK and GETBRK bit layouts, RCR's C, TRGINT under STALLI, Q read by
+  MUXQ, ADDCT/ADDPIX/ADDSX, CALLA/CALLB pointer step, COGATN/COGID/COGSTOP fields, AUGS bits and bug
+  status, CALLD relative form, FLTxx, the DJNF/DJNZ/IJNZ wording, the S-branch `##` offset, JNxxx event
+  branches, branch-timing order, ONES, SAR, REP, the FIFO, CORDIC and interrupt windows, and the
+  hardware chapter's event and cog-state text. Every site is a row in
+  `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (Manual = Assembly Language Reference),
+  with the master file:line and what it says. Flagged by `release-yamls` §8 at the v1.26.0 publish:
+  not re-rendered or re-audited here. This is the drift signal `document-audit` drains on this
+  manual's next pass. Documentation work is suspended (Stephen, 2026-10-15), so this waits for its
+  resumption.
+
 - [ ] **LOC moves from Arithmetic to Branch in the categorical index.** `loc.yaml` carried `category: "Math and Logic"`, which is why Appendix C and `instruction-categories.md` group LOC under Arithmetic — the manual was faithfully following its source. The YAML was corrected to `Branch` on 2026-09-22 (F-452, «#351»), matching `calld`/`callpa`/`callpb`/`jmp`. The manual now lags its source by one category on one instruction. **Deliberately not re-staged**: the v3.1.9 PDF is already built, and one category move does not justify a Forge cycle. **Expiry: the next Assembly release**, where Appendix C's Arithmetic and Branch sections and `instruction-categories.md` both need the row moved. Recount the per-category totals when it moves — Appendix C's counts are audited against the YAML.
 
 - [ ] **F7-8 — Appendix A drops hub-exec timing on ~50 branch rows.** Rows for J\*/TJ\*/DJ\*/IJ\*, JMP, RET, CALLA/CALLB and RESI/RETI give `2 or 4` where Part II *and* the YAML both give `2 or 4 / 2 or 13-20`. Appendix A is internally inconsistent about it too — TJNF and TJS already carry the full form. Mechanical and bounded; deferred only for size. **Expiry: the next Assembly release.**
