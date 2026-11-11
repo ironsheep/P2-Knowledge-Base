@@ -1,0 +1,1876 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pb-e1-map.spin2
+''   Purpose....  Map which instructions placed between SETQ/SETQ2 and a
+''                block RDLONG/WRLONG/WMLONG keep the block whole, and which
+''                PTRx step results, for each pointer form.  No pins are
+''                used.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  No pins
+  are touched.  Build pnut-ts -d.  Cog 0 supervises and prints; no other cog
+  has the debugger (DEBUG_COGS, EF-057).  Every run of every case is one
+  fresh worker cog, so no case inherits a pending SETQ, AUGS, AUGD or ALTx,
+  or a damaged register, from another.  The worker loads its case's code
+  (a "core", at most CORE_N longs) from hub to cog address SLOT and runs it
+  there, in cog execution; the core ends by jumping to the harness, which
+  writes the record and DONE last.  The supervisor stops a worker that has
+  not written DONE within STEP_MS and reports that run as hung.
+
+  THE MEASUREMENT  (the construction of EF-067's rig)
+    Hub source long k = RS_BASE + k, k = 0..47; every read case starts its
+    pointer at long RS_START = 16, so the decrementing forms have room.
+    Cog region A (w_a, 12 longs) and cog region B (w_b, 12 longs, the trap)
+    start as SENT in every fresh cog.  Lookup RAM regions A (LUT 0..11) and
+    B (LUT 16..27) are filled with SENT, LUT 32..43 with WS_BASE + k and
+    LUT 48..59 with WT_BASE + k.  The hub write area W (12 longs) is filled
+    with SENT before each run.  Every core loads the pointer, keeps it
+    (before), runs the case, keeps the pointer again (after), then writes
+    the two probes.  A transfer lands at slot 2 of its region; slots 0, 1
+    and those past the block are guards.
+    Recorded per run: before, after, delta = after - before (and the same
+    for PTRB in the S-side cases: ptrbDelta, 0 elsewhere); where the
+    block landed (where: 0 none, 1 the intended region, 2 the literal-D
+    region, 3 both); start = the source long index of the first long that
+    landed; n = the number of longs that landed in order from it; spill =
+    every slot of every region, guard and the probe guards that changed and
+    is not part of that run; dmg = cog longs from 0 up to region A (the
+    harness code and its constants) that differ from the hub image.
+    Probes, written after every transfer: WRLONG #PROBE_D to the record (a
+    pending AUGD would augment its #D) and MOV #PROBE_S (a pending AUGS
+    would augment its #S).  The three longs after the probe-D long are
+    guards: a SETQ that survived the transfer would write into them.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/p2-documentation.txt;
+    CSV = engineering/ingestion/sources/p2-instructions-csv/P2 Instructions
+    v35 - Rev B_C Silicon - Sheet1.csv.  Both are cited by file line.
+
+  CONTROLS  (each must read its documented value in every repeat, else
+    RIG FAIL and no reading for any case that depends on it)
+    C_SINGLE   rdlong ptra++: +4, one long from long 16.  SD:6946-6947 (U,
+               P), SD:6974 (PTRA++).
+    C_BLK      setq #3, rdlong ptra++: +16, 4 longs from 16.  SD:7236-7239.
+    C_ALTD1    altd, rdlong ptra++: +4, one long at the ALTD target.  EF-067
+               ("ALTD alone +4").
+    C_EF067    setq #3, altd, rdlong ptra++: +4, 4 longs at the ALTD target
+               from 16.  EF-067.  The case the map is built around: it must
+               reproduce EF-067 or the map reads nothing.
+    C_PRB_D    augd alone: the probe reads the augmented value, so the probe
+               can see a pending AUGD.  CSV:433 (AUGD).
+    C_PRB_S    augs alone: likewise for AUGS.  CSV:432 (AUGS).
+    C_ALTS1    alts (substitute S = ptrb++), rdlong ptra++, no SETQ: one long
+               from PTRB's long 32, PTRB +4, PTRA unchanged.  CSV:143 (ALTS
+               "Alter S field of next instruction"), SD:6946-6947.  Shows the
+               rig sees an S substitution; gates every S-side ALTx case.
+    Pointer forms, plain then block, each with no instruction between:
+      ptra-- -4 from 16 (SD:6946-6947, example SD:7117/7125) / -16 from 16
+      (SD:7245-7248);  ++ptra +4 from 17 (SD:6947, example SD:7133/7145) /
+      +16 from 20 (SD:7254-7257);  --ptra -4 from 15 (example SD:7129/7143)
+      / -16 from 12 (SD:7263-7266).  PTRB forms the same (SD:6945 S = 1
+      selects PTRB; SD:7221 "In plain PTRA/PTRB cases").
+    Transfer kinds, block, no instruction between, ptra++ +16 with 4 longs:
+      setq wrlong, setq wmlong, setq2 rdlong, setq2 wrlong, setq2 wmlong
+      (SD:7170-7218; CSV:172 WMLONG, CSV:178 RDLONG, CSV:247 WRLONG, each
+      "Prior SETQ/SETQ2 invokes cog/LUT block transfer"; SD:7220-7239 the
+      block step).  CSV:172 WMLONG writes "only non-$00 bytes"; every source
+      byte here is non-zero, so it writes whole longs.
+    AUG forms:
+      C_AUG_PL   rdlong ptra++[##24], no SETQ: +24, one long from 16 (the
+                 AUGS index is unscaled, SD:6925, SD:6936, SD:7153).
+      C_ABSREG   setq #3, rdlong from a register holding H_ABS: 4 longs, the
+                 pointer untouched (SD:7179-7183).
+      C_ABS1     rdlong ##H_ABS: one long (SD:6935).
+      C_FILL9    setq #3, wrlong #FILL9, ptra++: +16, 4 longs of FILL9
+                 (SD:7196-7199 filler, SD:7220-7239).
+      C_FILL1    wrlong ##FILL_V, ptra++: +4, one long of FILL_V.
+
+  CASES AND THEIR READINGS  (block = 4 longs; the reading names below are
+    printed as written)
+    ALTx group: setq #3, then one ALTx, then rdlong ptra++.  The full ALTx
+      set from CSV:126-147: ALTSN, ALTGN, ALTSB, ALTGB, ALTSW, ALTGW, ALTR,
+      ALTD (the control C_EF067), ALTS, ALTB, ALTI.  There is no other ALT
+      instruction in the CSV.
+      D-side ALTx (ALTR, ALTB, ALTSN, ALTSB, ALTSW, ALTI with a D
+      substitution) aim at region A while the literal D is region B, so a
+      redirect that does not happen is seen as a landing at the literal D.
+      S-side ALTx (ALTS, ALTGN, ALTGB, ALTGW) substitute S = ptrb++ (S_SUB,
+      checked against the encoded ptrb++) into a transfer written ptra++,
+      with PTRA at source long 16 and PTRB at source long 32.  A substitution
+      that happens is seen as data from long 32 with PTRB moving and PTRA
+      not; one that does not, as data from long 16 with PTRA moving and PTRB
+      not.  Both pointers are read before and after.
+    ALTx single group: ALTGN, ALTGB, ALTGW with the same substitute and no
+      SETQ: does each substitute a RDLONG's S at all?  Read beside the block
+      cases; not controls.
+    N FIELD  ALTSN/ALTGN, ALTSB/ALTGB and ALTSW/ALTGW also set the N field of
+      the next instruction (SD:1101-1102; CSV:126-137).  In the nibble, byte
+      and word instructions that N sits at bits 21..19 (CSV:108, CSV:110
+      100000N NNI / 100001N NNI), 20..19 (CSV:114, CSV:116 NNI) and 19
+      (CSV:120, CSV:122 0NI / 1NI).  In RDLONG those bits are the opcode's
+      last bit (0), C and Z (CSV:178 1011000 CZI; no WC/WZ here, so 0, 0).
+      These cases set N = 0.  How the N field reaches an instruction that is
+      not a nibble, byte or word instruction is not documented, so for these
+      six a landing at the literal D, or the literal S kept, is reported as
+      what was seen, never as "the ALTx does not redirect a RDLONG"; and an
+      outcome with no source long landed anywhere reads NOT AS RDLONG.
+    Pointer group: setq #3, altd, rdlong at ptra--, ++ptra, --ptra, ptrb++,
+      ptrb--, ++ptrb, --ptrb.
+    Kind group: setq/setq2, altd, then wrlong, wmlong (cog), rdlong (LUT),
+      wrlong, wmlong (LUT), all ptra++.
+    AUG group: H_AUG setq #3, rdlong ptra++[##24] (the assembler's AUGS sits
+      between); H_ABS setq #3, rdlong ##H_ABS (AUGS between, no PTRx);
+      H_FILL setq #3, wrlong ##FILL_V, ptra++ (AUGD between, consumed by the
+      transfer); H_AUGD setq #3, augd, rdlong ptra++ (AUGD between, nothing
+      for it to augment).
+    Readings, each with all repeats identical and no spill or damage:
+      BLOCK STEP        delta = the block step, n = 4 from the block form's
+                        start, at the intended region.  The intervening
+                        instruction does not cancel the block step.
+      E1                delta = the plain expression's step, n = 4 from the
+                        block form's start, intended region.  The KNOWN BUGS
+                        entry as EF-067 measured it.
+      E1 PLAIN ADDRESS  as E1, but the block starts at the plain
+                        expression's address (pre-modify forms only).
+      SETQ LOST         delta = the plain step, n = 1 from the plain address.
+      LITERAL D, BLOCK STEP / LITERAL D, E1   (D-side ALTx and ALTD cases
+                        only) the block landed at the literal D, the step as
+                        named.  A literal-D landing of ONE long with the
+                        plain step is deliberately OTHER, with raw values.
+      S SUBSTITUTED, BLOCK STEP / E1 / SETQ LOST   (S-side) the data came
+                        from PTRB's long 32, PTRB took the named step, PTRA
+                        did not move.
+      LITERAL S KEPT, BLOCK STEP / E1 / SETQ LOST   (S-side) the data came
+                        from PTRA's long 16, PTRA took the named step, PTRB
+                        did not move.
+      NOT AS RDLONG     (the six N-field cases) no source long landed in any
+                        region: the instruction after the ALTx did not act as
+                        the RDLONG.  Raw values printed.
+      OTHER             anything else; the raw values are the finding.
+      NO READING        the repeats disagreed, a repeat hung, or a control
+                        the case depends on failed.
+    H_ABS has no PTRx: BLOCK STEP there means 4 longs, SETQ LOST one.
+    H_AUGD also reads its probe: CONSUMED (no AUGD pending after the
+    transfer), PENDING (the AUGD survived and augmented the probe), OTHER.
+    Group lines count the readings, then: one recognised reading in every
+    case names it; every case OTHER with the same values reads OTHER with
+    those values; every case NO READING reads NO READING; two or more
+    recognised readings read MIXED, which across pointer forms can be a
+    mechanism that depends on the form (post- against pre-modify): the map
+    is in the case lines.
+
+  NOT MEASURED
+    Combinations of a non-ALTD ALTx with the other pointer forms and
+    transfer kinds; an ALTx with an immediate #S under a pending AUGS (EF-066)
+    between SETQ and the transfer; two instructions between; indexed forms
+    other than [##24]; an N field other than 0, and what the N field does to
+    a RDLONG; D-side ALTx without SETQ other than ALTD; byte masking by
+    WMLONG (every source byte is non-zero); hub execution; blocks other than
+    4 longs; WC/WZ.  One board.
+
+  HOW TO RUN
+    Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
+    once; run time not measured; nothing attached; no power-cycle needed;
+    all output is on the DEBUG terminal; nothing is written to flash.
+    Output: a legend, one RUN line and its region lines per run, then the
+    RIG lines, one VERDICT line per case, the MAP lines, and END.  RUN and
+    VERDICT lines carry [before after] of the case's pointer and [ptrb
+    before, ptrb after], which only the S-side cores record (0 0 elsewhere).
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001
+                                        ' no pins are used by any case
+
+  NREPS           = 3                   ' fresh-cog repeats of every case
+  STEP_MS         = 50
+  STACK_ROOM      = 8_192               ' room kept above the program for the Spin2 stack
+  H_ABS           = $7_0000             ' fixed hub source of the ## absolute-address cases
+
+  REGN            = 12                  ' longs per region: 2 guards, block at slot 2
+  SENT            = $5E5E_5E5E          ' "not written"
+  RS_BASE         = $A5A0_0000          ' hub source long k = RS_BASE + k
+  RS_START        = 16                  ' read cases start the pointer at source long 16
+  RS_LEN          = 48
+  WS_BASE         = $C1C2_C3D0          ' cog wsrc[k], LUT 32+k: every byte non-zero
+  WT_BASE         = $7E7D_7C70          ' cog wtrp[k], LUT 48+k: every byte non-zero
+  LUT_A           = 0                   ' lookup RAM destination, intended
+  LUT_B           = 16                  ' lookup RAM destination, literal
+  LUT_S           = 32                  ' lookup RAM source, intended
+  LUT_T           = 48                  ' lookup RAM source, literal
+  FILL9           = $0C3                ' 9-bit filler, no AUGD
+  FILL_V          = $9A8B_7C6D          ' 32-bit filler, the assembler adds AUGD
+  AUGD_V          = $1357_9A00
+  AUGS_V          = $2468_AC00
+  PROBE_D         = $0AA
+  PROBE_S         = $055
+  S_PAPP          = $161                ' S field of rdlong D,ptra++ (SD:6951 %1SUPNNNNN, S=0 U=1 P=1 N=1)
+  S_SUB           = $1E1                ' S field of rdlong D,ptrb++: the S-side ALTx substitute
+  SUB_START       = 32                  ' S-side cases start PTRB at source long 32
+  IDX_AUG         = 24                  ' the ## index; differs from the block step 16
+  DONE_V          = $0D0E_0D0E
+  SLOT            = $100                ' cog address every core runs at
+  CORE_N          = 12                  ' longs loaded per core
+
+  R_DONE          = 0                   ' record: the worker writes DONE_V here last
+  R_CORE          = 1                   ' hub address of the core
+  R_RSRC          = 2                   ' read pointer start
+  R_HW            = 3                   ' write pointer start
+  R_DUMP          = 4                   ' hub address of the image dump
+  R_BEF           = 5
+  R_AFT           = 6
+  R_PS            = 7                   ' probe S result
+  R_PD            = 8                   ' probe D target
+  R_PG            = 9                   ' three guards after the probe D long
+  R_CA            = 12                  ' cog region A
+  R_CB            = 24                  ' cog region B
+  R_LA            = 36                  ' LUT region A
+  R_LB            = 48                  ' LUT region B
+  R_BB            = 60                  ' PTRB before (S-side cores)
+  R_AB            = 61                  ' PTRB after (S-side cores)
+  REC_N           = 62
+
+  ' cases, in run order
+  #0, C_SINGLE, C_BLK, C_ALTD1, C_EF067, C_PRB_D, C_PRB_S, C_ALTS1
+  #7, H_ALTR, H_ALTS, H_ALTB, H_ALTSN, H_ALTGN, H_ALTSB, H_ALTGB, H_ALTSW, H_ALTGW, H_ALTI
+  #17, S_ALTGN1, S_ALTGB1, S_ALTGW1
+  #20, P_AMM_1, P_AMM_B, H_AMM, P_APP_1, P_APP_B, H_APP, P_AM_1, P_AM_B, H_AM
+  #29, P_BPP_1, P_BPP_B, H_BPP, P_BMM_1, P_BMM_B, H_BMM, P_BP_1, P_BP_B, H_BP, P_BM_1, P_BM_B, H_BM
+  #41, CK_WR, HK_WR, CK_WM, HK_WM, CK_Q2RD, HK_Q2RD, CK_Q2WR, HK_Q2WR, CK_Q2WM, HK_Q2WM
+  #51, CA_AUGPL, HA_AUG, CA_ABSREG, CA_ABS1, HA_ABS, CA_FILL9, CA_FILL1, HA_FILL, HA_AUGD
+  NC              = 60
+  NRUN            = NC * NREPS
+
+  ' case table fields
+  #0, F_KIND, F_N, F_BLK, F_PL, F_BS, F_PS, F_REDIR, F_ROLE, F_GRP, F_DEP1, F_DEP2, F_SS, F_NWR
+  NFL             = 13
+  CT_END          = $E0D0_E0D0          ' the long after the last table row
+
+  #0, KD_RD, KD_Q2RD, KD_WR, KD_FILL, KD_NONE           ' kinds
+  #0, RO_HAZ, RO_DOC, RO_E1, RO_PRB, RO_SUB             ' roles
+  #0, G_BASE, G_ALT, G_ALT1, G_PTR, G_KIND, G_AUG       ' groups
+  #0, W_NONE, W_INT, W_LIT, W_BOTH                      ' where the block landed
+
+  ' readings; R_BLOCK..R_NOTRD are the recognised ones (NREC of them)
+  #0, R_OTHER, R_BLOCK, R_E1, R_E1PA, R_SINGLE, R_LBLOCK, R_LE1, R_SBLOCK, R_SE1, R_SSINGLE
+  #10, R_NBLOCK, R_NE1, R_NSINGLE, R_NOTRD, R_PROBE, R_UNST, R_HUNG, R_GATED
+  NREC            = R_NOTRD - R_BLOCK + 1
+
+VAR ' ---- Rig State ----
+  long  rec[REC_N]
+  long  hsrc[RS_LEN]                    ' hub source of the read cases
+  long  hw[REGN]                        ' hub area of the write cases
+  long  dimg[512]                       ' the worker's cog image, dumped after the case
+  long  tok[NRUN]                       ' per run: finished, pointer-before right,
+  long  thb[NRUN]                       ' delta, where, start, n, spill, damage,
+  long  tdel[NRUN]                      ' PTRB delta, probe D, probe S, reading
+  long  tdb[NRUN]
+  long  twh[NRUN]
+  long  tst[NRUN]
+  long  tn[NRUN]
+  long  tsp[NRUN]
+  long  tdm[NRUN]
+  long  tpd[NRUN]
+  long  tps[NRUN]
+  long  trd[NRUN]
+  long  hok[NC]                         ' harness check passed in every run
+  long  cok[NC]                         ' control read its required reading
+  long  hrd[NC]                         ' final reading per case
+  long  rv[13]                          ' values of one printed line
+  long  gcnt[NREC + 2]                  ' group reading counts: recognised, OTHER, NO READING
+  long  guardEnd
+
+PUB main() | c, rp
+'' Run every case NREPS times, then print the controls, readings and map.
+''
+
+  p0(string("=== test-evidence-trust-pb-e1-map ==="))
+  p0(string("legend: where 0 none, 1 intended region, 2 literal-D region, 3 both; start = first source long index; n = longs in order"))
+  p0(string("legend: read cases: source long k = $A5A0_0000 + k, pointer at long 16; writes: wsrc k = $C1C2_C3D0 + k, wtrp k = $7E7D_7C70 + k"))
+  if @guardEnd + STACK_ROOM > H_ABS
+    p1(string("RIG FAIL: the program reaches the fixed hub source"), @guardEnd)
+  elseif not tables()
+    p0(string("RIG FAIL: the case tables are not in case order (core addresses, names or table rows)"))
+  else
+    repeat c from 0 to NC - 1
+      repeat rp from 0 to NREPS - 1
+        run(c, rp)
+    evaluate()
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+PRI go(pImg) : ok | cog, t0
+' Run one step in a fresh worker cog and wait for its DONE.
+'
+' @param pImg - hub address of the worker image
+' @returns ok - TRUE when the worker wrote DONE in time
+
+' Local Variables:
+' @local cog - the worker cog
+' @local t0 - CT at the launch
+
+  rec[R_DONE] := 0
+  cog := coginit(COGEXEC_NEW, pImg, @rec)
+  if cog < 0
+    p0(string("RIG FAIL: no free cog for a step"))
+    return FALSE
+  t0 := getct()
+  repeat until rec[R_DONE] == DONE_V
+    if getct() - t0 > clkfreq / 1000 * STEP_MS
+      cogstop(cog)
+      p0(string("STEP HUNG: no DONE within the step limit"))
+      return FALSE
+  cogstop(cog)
+  ok := TRUE
+
+' ---------------------------------------------------------------- case tables
+
+PRI fld(c, f) : v
+' One field of the case table.
+'
+' @param c - the case
+' @param f - the field
+' @returns v - its value
+
+  v := long[@ctab][c * NFL + f]
+
+PRI tables() : ok | c
+' The three case tables line up: every core lies after the previous one and
+' inside the core block, every case has a name, and the table row after the
+' last case is the end marker.
+'
+' @returns ok - TRUE when they do
+
+  ok := core(0) == @x_single and core(NC - 1) == @x_augd and long[@ctab][NC * NFL] == CT_END
+  repeat c from 1 to NC - 1
+    if core(c) <= core(c - 1)
+      ok := FALSE
+  repeat c from 0 to NC - 1
+    if cname(c) == 0
+      ok := FALSE
+
+PRI cname(c) : p
+' The case's name.
+'
+' @param c - the case
+' @returns p - the string
+
+  p := lookupz(c: string("C_SINGLE"), string("C_BLK"), string("C_ALTD1"), string("C_EF067"), string("C_PRB_D"), string("C_PRB_S"), {
+}   string("C_ALTS1"), {
+}   string("H_ALTR"), string("H_ALTS"), string("H_ALTB"), string("H_ALTSN"), string("H_ALTGN"), string("H_ALTSB"), {
+}   string("H_ALTGB"), string("H_ALTSW"), string("H_ALTGW"), string("H_ALTI"), {
+}   string("S_ALTGN1"), string("S_ALTGB1"), string("S_ALTGW1"), {
+}   string("P_AMM_1 ptra--"), string("P_AMM_B ptra--"), string("H_AMM ptra--"), string("P_APP_1 ++ptra"), {
+}   string("P_APP_B ++ptra"), string("H_APP ++ptra"), string("P_AM_1 --ptra"), string("P_AM_B --ptra"), string("H_AM --ptra"), {
+}   string("P_BPP_1 ptrb++"), string("P_BPP_B ptrb++"), string("H_BPP ptrb++"), string("P_BMM_1 ptrb--"), {
+}   string("P_BMM_B ptrb--"), string("H_BMM ptrb--"), string("P_BP_1 ++ptrb"), string("P_BP_B ++ptrb"), string("H_BP ++ptrb"), {
+}   string("P_BM_1 --ptrb"), string("P_BM_B --ptrb"), string("H_BM --ptrb"), {
+}   string("CK_WR"), string("HK_WR"), string("CK_WM"), string("HK_WM"), string("CK_Q2RD"), string("HK_Q2RD"), {
+}   string("CK_Q2WR"), string("HK_Q2WR"), string("CK_Q2WM"), string("HK_Q2WM"), {
+}   string("CA_AUGPL"), string("HA_AUG"), string("CA_ABSREG"), string("CA_ABS1"), string("HA_ABS"), {
+}   string("CA_FILL9"), string("CA_FILL1"), string("HA_FILL"), string("HA_AUGD"))
+
+PRI core(c) : p
+' Hub address of the case's core.
+'
+' @param c - the case
+' @returns p - the address
+
+  p := lookupz(c: @x_single, @x_blk, @x_altd1, @x_ef067, @x_prbd, @x_prbs, @x_alts1, {
+}   @x_altr, @x_alts, @x_altb, @x_altsn, @x_altgn, @x_altsb, @x_altgb, @x_altsw, @x_altgw, @x_alti, {
+}   @x_altgn1, @x_altgb1, @x_altgw1, {
+}   @x_amm1, @x_ammb, @x_ammh, @x_app1, @x_appb, @x_apph, @x_am1, @x_amb, @x_amh, {
+}   @x_bpp1, @x_bppb, @x_bpph, @x_bmm1, @x_bmmb, @x_bmmh, @x_bp1, @x_bpb, @x_bph, @x_bm1, @x_bmb, @x_bmh, {
+}   @x_kwr, @x_hwr, @x_kwm, @x_hwm, @x_kq2rd, @x_hq2rd, @x_kq2wr, @x_hq2wr, @x_kq2wm, @x_hq2wm, {
+}   @x_augpl, @x_aug, @x_absreg, @x_abs1, @x_abs, @x_fill9, @x_fill1, @x_fill, @x_augd)
+
+PRI rname(r) : p
+' The reading's name.
+'
+' @param r - the reading
+' @returns p - the string
+
+  p := lookupz(r: string("OTHER"), string("BLOCK STEP"), string("E1"), string("E1 PLAIN ADDRESS"), string("SETQ LOST"), {
+}   string("LITERAL D, BLOCK STEP"), string("LITERAL D, E1"), {
+}   string("S SUBSTITUTED, BLOCK STEP"), string("S SUBSTITUTED, E1"), string("S SUBSTITUTED, SETQ LOST"), {
+}   string("LITERAL S KEPT, BLOCK STEP"), string("LITERAL S KEPT, E1"), string("LITERAL S KEPT, SETQ LOST"), {
+}   string("NOT AS RDLONG"), string("PROBE"), string("NO READING, the repeats disagreed"), {
+}   string("NO READING, a repeat hung"), string("NO READING, a control it depends on failed"))
+
+PRI expb(c) : a
+' The pointer value the case's core loads.
+'
+' @param c - the case
+' @returns a - the hub address
+
+  if fld(c, F_KIND) == KD_WR or fld(c, F_KIND) == KD_FILL
+    a := @hw + 2 * 4
+  else
+    a := @hsrc + RS_START * 4
+
+PRI fillv(c) : v
+' The filler a fill case writes.
+'
+' @param c - the case
+' @returns v - the value
+
+  v := FILL_V
+  if c == CA_FILL9
+    v := FILL9
+
+PRI pend(pIns, low) : v
+' The value a #imm of 9 bits takes under a pending AUGS/AUGD, from the
+' encoded AUGS/AUGD word (CSV:432, CSV:433: its 23 bits become bits 31..9).
+'
+' @param pIns - hub address of the encoded AUGS/AUGD
+' @param low - the 9-bit immediate
+' @returns v - the augmented value
+
+  v := ((long[pIns] & $7F_FFFF) << 9) | low
+
+' ---------------------------------------------------------------- one run
+
+PRI run(c, rp) | ix, i, k
+' Run case c once in a fresh worker, record and print it.
+'
+' @param c - the case
+' @param rp - the repeat
+
+  longfill(@rec, SENT, REC_N)
+  repeat i from 0 to RS_LEN - 1
+    hsrc[i] := RS_BASE + i
+  repeat i from 0 to 15
+    long[H_ABS][i] := RS_BASE + RS_START + i
+  longfill(@hw, SENT, REGN)
+  longfill(@dimg, SENT, 512)
+  rec[R_CORE] := core(c)
+  rec[R_RSRC] := @hsrc + RS_START * 4
+  rec[R_HW] := @hw + 2 * 4
+  rec[R_DUMP] := @dimg
+  rec[R_BB] := 0                        ' only the S-side cores write PTRB here
+  rec[R_AB] := 0
+  ix := c * NREPS + rp
+  tok[ix] := go(@w_ent)
+  tdel[ix] := rec[R_AFT] - rec[R_BEF]
+  tdb[ix] := rec[R_AB] - rec[R_BB]
+  thb[ix] := rec[R_BEF] == expb(c)
+  if fld(c, F_SS)
+    thb[ix] := thb[ix] and rec[R_BB] == @hsrc + SUB_START * 4
+  twh[ix], tst[ix], tn[ix] := locate(c)
+  tsp[ix] := nonsent() - tn[ix]
+  tdm[ix] := damage()
+  tpd[ix] := rec[R_PD]
+  tps[ix] := rec[R_PS]
+  if tok[ix]
+    trd[ix] := classify(c, ix)
+  else
+    trd[ix] := R_HUNG
+  loadrv(ix)
+  prun(c, rp)
+  k := fld(c, F_KIND)
+  if k == KD_RD
+    parr(string("cog A"), @rec[R_CA])
+    parr(string("cog B"), @rec[R_CB])
+  elseif k == KD_Q2RD
+    parr(string("LUT A"), @rec[R_LA])
+    parr(string("LUT B"), @rec[R_LB])
+  elseif k == KD_WR or k == KD_FILL
+    parr(string("hub W"), @hw)
+
+PRI runs(p, b, rng) : s, n | v
+' The ordered run at slot 2 of a region, against pattern base b.
+'
+' @param p - hub address of the region
+' @param b - pattern base
+' @param rng - number of pattern values
+' @returns s - index of the first value, n - longs in order (0 = none)
+
+  v := long[p][2] - b
+  if not (v +< rng)
+    return 0, 0
+  s := v
+  n := 0
+  repeat while 2 + n < REGN and long[p][2 + n] == b + s + n
+    n++
+
+PRI locate(c) : wh, st, n | k, pX, pY, bX, bY, rng, sX, nX, sY, nY, v
+' Where the case's transfer landed, from the recorded regions.
+'
+' @param c - the case
+' @returns wh - where, st - start index, n - longs in order
+
+  k := fld(c, F_KIND)
+  wh := W_NONE
+  st := 0
+  n := 0
+  case k
+    KD_NONE:
+      return
+    KD_FILL:
+      v := fillv(c)
+      repeat while 2 + n < REGN and hw[2 + n] == v
+        n++
+      if n > 0
+        wh := W_INT
+      return
+    KD_RD:
+      pX := @rec[R_CA]
+      pY := @rec[R_CB]
+      bX := RS_BASE
+      bY := RS_BASE
+      rng := RS_LEN
+    KD_Q2RD:
+      pX := @rec[R_LA]
+      pY := @rec[R_LB]
+      bX := RS_BASE
+      bY := RS_BASE
+      rng := RS_LEN
+    KD_WR:
+      pX := @hw
+      pY := @hw
+      bX := WS_BASE
+      bY := WT_BASE
+      rng := REGN
+  sX, nX := runs(pX, bX, rng)
+  sY, nY := runs(pY, bY, rng)
+  if nX > 0 and nY == 0
+    wh, st, n := W_INT, sX, nX
+  elseif nY > 0 and nX == 0
+    wh, st, n := W_LIT, sY, nY
+  elseif nX > 0
+    wh, st, n := W_BOTH, sX, nX
+
+PRI nonsent() : t | i
+' Slots of every region and guard that no longer hold SENT.
+'
+' @returns t - the count
+
+  t := 0
+  repeat i from R_PG to R_LB + REGN - 1
+    if rec[i] <> SENT
+      t++
+  repeat i from 0 to REGN - 1
+    if hw[i] <> SENT
+      t++
+
+PRI damage() : d | i, wa
+' Cog longs below region A (the harness and its constants) that differ
+' from the hub image the cog was loaded from.
+'
+' @returns d - the count
+
+  wa := (@w_a - @w_ent) >> 2
+  d := 0
+  repeat i from 0 to wa - 1
+    if dimg[i] <> long[@w_ent][i]
+      d++
+
+PRI classify(c, ix) : r | k, nb, eD, eS, okp, dl, s, n, wh
+' The reading of one run.
+'
+' @param c - the case
+' @param ix - the run
+' @returns r - the reading
+
+  k := fld(c, F_KIND)
+  eD := PROBE_D
+  eS := PROBE_S
+  if c == C_PRB_D
+    eD := pend(@x_prbd_a, PROBE_D)
+  elseif c == C_PRB_S
+    eS := pend(@x_prbs_a, PROBE_S)
+  okp := tps[ix] == eS
+  if c == HA_AUGD
+    okp := okp and (tpd[ix] == PROBE_D or tpd[ix] == pend(@x_augd_a, PROBE_D))
+  else
+    okp := okp and tpd[ix] == eD
+  dl := tdel[ix]
+  s := tst[ix]
+  n := tn[ix]
+  wh := twh[ix]
+  nb := fld(c, F_N)
+  if not thb[ix]
+    return R_OTHER
+  if fld(c, F_NWR) and wh == W_NONE
+    return R_NOTRD                      ' no source long landed anywhere; raw values carry the rest
+  if not okp or tsp[ix] <> 0 or tdm[ix] <> 0
+    return R_OTHER
+  if k == KD_NONE
+    if dl == 0 and wh == W_NONE
+      return R_PROBE
+    return R_OTHER
+  if fld(c, F_SS)
+    return sside(c, ix)
+  r := R_OTHER
+  if wh == W_INT
+    if dl == fld(c, F_BLK) and n == nb and s == fld(c, F_BS)
+      r := R_BLOCK
+    elseif dl == fld(c, F_PL) and n == nb and s == fld(c, F_BS)
+      r := R_E1
+    elseif dl == fld(c, F_PL) and n == nb and s == fld(c, F_PS)
+      r := R_E1PA
+    elseif dl == fld(c, F_PL) and n == 1 and s == fld(c, F_PS)
+      r := R_SINGLE
+  elseif wh == W_LIT and fld(c, F_REDIR)
+    if dl == fld(c, F_BLK) and n == nb and s == fld(c, F_BS)
+      r := R_LBLOCK
+    elseif dl == fld(c, F_PL) and n == nb and s == fld(c, F_BS)
+      r := R_LE1
+
+PRI sside(c, ix) : r | dA, dB, s, n, nb
+' The reading of one clean run of an S-side ALTx case.  The transfer is
+' written ptra++ (PTRA at source long 16); the substitute is ptrb++ (PTRB
+' at source long 32).  Which source the data came from, and which pointer
+' moved, say whether the substitution happened.
+'
+' @param c - the case
+' @param ix - the run
+' @returns r - the reading
+
+  dA := tdel[ix]
+  dB := tdb[ix]
+  s := tst[ix]
+  n := tn[ix]
+  nb := fld(c, F_N)
+  r := R_OTHER
+  if twh[ix] <> W_INT
+    return
+  if s == SUB_START and dA == 0
+    if dB == fld(c, F_BLK) and n == nb
+      r := R_SBLOCK
+    elseif dB == fld(c, F_PL) and n == nb
+      r := R_SE1
+    elseif dB == fld(c, F_PL) and n == 1
+      r := R_SSINGLE
+  elseif s == fld(c, F_BS) and dB == 0
+    if dA == fld(c, F_BLK) and n == nb
+      r := R_NBLOCK
+    elseif dA == fld(c, F_PL) and n == nb
+      r := R_NE1
+    elseif dA == fld(c, F_PL) and n == 1
+      r := R_NSINGLE
+
+' ---------------------------------------------------------------- evaluation
+
+PRI cread(c) : r | b, i
+' The case's reading over its repeats: the reading when every repeat is
+' identical in every recorded value, else no reading.
+'
+' @param c - the case
+' @returns r - the reading
+
+  b := c * NREPS
+  repeat i from 0 to NREPS - 1
+    if trd[b + i] == R_HUNG
+      return R_HUNG
+  r := trd[b]
+  repeat i from 1 to NREPS - 1
+    if trd[b + i] <> trd[b] or tdel[b + i] <> tdel[b] or tdb[b + i] <> tdb[b] or twh[b + i] <> twh[b] or tst[b + i] <> tst[b]
+      return R_UNST
+    if tn[b + i] <> tn[b] or tsp[b + i] <> tsp[b] or tdm[b + i] <> tdm[b] or tpd[b + i] <> tpd[b] or tps[b + i] <> tps[b]
+      return R_UNST
+
+PRI harn(c) : ok | i
+' Every finished repeat kept the pointer value its core loaded.
+'
+' @param c - the case
+' @returns ok - TRUE when it did
+
+  ok := TRUE
+  repeat i from 0 to NREPS - 1
+    if tok[c * NREPS + i] and not thb[c * NREPS + i]
+      ok := FALSE
+
+PRI need(c) : r
+' The reading a control must give.
+'
+' @param c - the control
+' @returns r - the reading
+
+  case fld(c, F_ROLE)
+    RO_DOC: r := R_BLOCK
+    RO_E1:  r := R_E1
+    RO_PRB: r := R_PROBE
+    RO_SUB: r := R_SBLOCK
+
+PRI dep(c, f) : ok | d
+' A control the case depends on passed (or none is named).
+'
+' @param c - the case
+' @param f - F_DEP1 or F_DEP2
+' @returns ok - TRUE when it passed
+
+  d := fld(c, f)
+  ok := d < 0 or cok[d]
+
+PRI evaluate() | c, rig, base, ok, sok, pd
+' Gate the controls, read every case, and print the map.
+'
+
+  rig := FALSE
+  ' the S-side transfers are encoded ptra++, and the substitute is the encoded ptrb++
+  sok := (long[@x_bpp1_t] & $1FF) == S_SUB and S_SUB <> S_PAPP and (long[@x_alts1_t] & $1FF) == S_PAPP
+  sok := sok and (long[@x_alts_t] & $1FF) == S_PAPP and (long[@x_altgn_t] & $1FF) == S_PAPP
+  sok := sok and (long[@x_altgb_t] & $1FF) == S_PAPP and (long[@x_altgw_t] & $1FF) == S_PAPP
+  sok := sok and (long[@x_altgn1_t] & $1FF) == S_PAPP and (long[@x_altgb1_t] & $1FF) == S_PAPP
+  sok := sok and (long[@x_altgw1_t] & $1FF) == S_PAPP
+  if not sok
+    rig := TRUE
+    p0(string("RIG FAIL: an S-side transfer is not encoded ptra++, or the substitute is not the encoded ptrb++"))
+  repeat c from 0 to NC - 1
+    hok[c] := harn(c)
+    if not hok[c]
+      rig := TRUE
+      pcase(string("RIG FAIL harness"), c, string("the pointer before the case is not the address its core loaded"), c * NREPS)
+    if fld(c, F_ROLE) <> RO_HAZ
+      cok[c] := hok[c] and cread(c) == need(c)
+      if fld(c, F_SS)
+        cok[c] := cok[c] and sok
+      if not cok[c]
+        rig := TRUE
+        pcase(string("RIG FAIL control"), c, rname(cread(c)), c * NREPS)
+        pcase(string("RIG FAIL control"), c, string("needed in every repeat:"), c * NREPS)
+        pcase(string("RIG FAIL control"), c, rname(need(c)), c * NREPS)
+  if not rig
+    p0(string("RIG OK: every control read its documented value in every repeat"))
+  base := cok[C_SINGLE] and cok[C_BLK] and cok[C_ALTD1] and cok[C_EF067] and cok[C_PRB_D] and cok[C_PRB_S]
+  repeat c from 0 to NC - 1
+    if fld(c, F_ROLE) == RO_HAZ
+      ok := base and hok[c] and dep(c, F_DEP1) and dep(c, F_DEP2)
+      if fld(c, F_SS)
+        ok := ok and sok
+      if ok
+        hrd[c] := cread(c)
+      else
+        hrd[c] := R_GATED
+      say(c)
+  if hrd[HA_AUGD] <> R_GATED and hrd[HA_AUGD] <> R_UNST and hrd[HA_AUGD] <> R_HUNG
+    pd := tpd[HA_AUGD * NREPS]
+    if pd == PROBE_D
+      pcase(string("VERDICT"), HA_AUGD, string("AUGD after the transfer: CONSUMED, no AUGD was pending after the RDLONG"), HA_AUGD * NREPS)
+    elseif pd == pend(@x_augd_a, PROBE_D)
+      pcase(string("VERDICT"), HA_AUGD, string("AUGD after the transfer: PENDING, the AUGD survived the RDLONG and augmented the next #D"), HA_AUGD * NREPS)
+    else
+      pcase(string("VERDICT"), HA_AUGD, string("AUGD after the transfer: OTHER, see probeD"), HA_AUGD * NREPS)
+  gsum(G_ALT, string("ALTx between SETQ and rdlong ptra++"))
+  gsum(G_ALT1, string("S-side ALTx with an N field, no SETQ"))
+  gsum(G_PTR, string("ALTD between SETQ and each pointer form"))
+  gsum(G_KIND, string("ALTD between SETQ/SETQ2 and each transfer kind"))
+  gsum(G_AUG, string("AUGS/AUGD between SETQ and the transfer"))
+
+PRI say(c) | r
+' Print one case's reading.
+'
+' @param c - the case
+
+  r := hrd[c]
+  if r == R_BLOCK and fld(c, F_BLK) == 0
+    pcase(string("VERDICT"), c, string("BLOCK STEP, every long moved (this form has no PTRx)"), c * NREPS)
+  elseif r == R_SINGLE and fld(c, F_BLK) == 0
+    pcase(string("VERDICT"), c, string("SETQ LOST, one long moved (this form has no PTRx)"), c * NREPS)
+  elseif r == R_SBLOCK and fld(c, F_N) == 1
+    pcase(string("VERDICT"), c, string("S SUBSTITUTED, one long from the substitute ptrb++ (long 32); PTRB stepped, PTRA did not"), c * NREPS)
+  elseif r == R_NBLOCK and fld(c, F_N) == 1
+    pcase(string("VERDICT"), c, string("LITERAL S KEPT, one long via the literal ptra++ (long 16); PTRA stepped, PTRB did not"), c * NREPS)
+  elseif r == R_NBLOCK or r == R_NE1 or r == R_NSINGLE
+    pcase(string("VERDICT"), c, rname(r), c * NREPS)
+    pcase(string("VERDICT"), c, string("the data came via the literal ptra++ (long 16), PTRA took that step and PTRB did not move"), c * NREPS)
+  elseif r == R_SBLOCK or r == R_SE1 or r == R_SSINGLE
+    pcase(string("VERDICT"), c, rname(r), c * NREPS)
+    pcase(string("VERDICT"), c, string("the data came via the substitute ptrb++ (long 32), PTRB took that step and PTRA did not move"), c * NREPS)
+  elseif (r == R_LBLOCK or r == R_LE1) and fld(c, F_NWR)
+    pcase(string("VERDICT"), c, rname(r), c * NREPS)
+    pcase(string("VERDICT"), c, string("the block landed at the literal D; this ALTx also writes an N field into the RDLONG, so why is not established"), c * NREPS)
+  elseif r == R_NOTRD
+    pcase(string("VERDICT"), c, string("NOT AS RDLONG, no source long landed in any region: the instruction after the ALTx did not act as the RDLONG"), c * NREPS)
+  else
+    case r
+      R_BLOCK:  pcase(string("VERDICT"), c, string("BLOCK STEP, every long moved and the pointer took the block step: E1 does not apply"), c * NREPS)
+      R_E1:     pcase(string("VERDICT"), c, string("E1, every long moved from the block form's start and the pointer took the plain expression's step"), c * NREPS)
+      R_E1PA:   pcase(string("VERDICT"), c, string("E1 PLAIN ADDRESS, every long moved from the plain expression's address and the pointer took the plain step"), c * NREPS)
+      R_SINGLE: pcase(string("VERDICT"), c, string("SETQ LOST, one long moved and the pointer took the plain step"), c * NREPS)
+      R_LBLOCK: pcase(string("VERDICT"), c, string("LITERAL D, BLOCK STEP, the block landed at the literal D (not redirected) and the pointer took the block step"), c * NREPS)
+      R_LE1:    pcase(string("VERDICT"), c, string("LITERAL D, E1, the block landed at the literal D (not redirected) and the pointer took the plain step"), c * NREPS)
+      R_OTHER:  pcase(string("VERDICT"), c, string("OTHER, the raw values are the finding"), c * NREPS)
+      other:    pcase(string("VERDICT"), c, rname(r), c * NREPS)
+  if fld(c, F_NWR) and (r == R_NBLOCK or r == R_NE1 or r == R_NSINGLE)
+    pcase(string("VERDICT"), c, string("this ALTx also writes an N field into the RDLONG, so why the literal S was kept is not established"), c * NREPS)
+
+PRI same(a, b) : ok | ia, ib
+' Two cases' first repeats carry the same delta, PTRB delta, where, start,
+' n, spill, damage and probe values.
+'
+' @param a - a case
+' @param b - another case
+' @returns ok - TRUE when they do
+
+  ia := a * NREPS
+  ib := b * NREPS
+  ok := tdel[ia] == tdel[ib] and tdb[ia] == tdb[ib] and twh[ia] == twh[ib] and tst[ia] == tst[ib] and tn[ia] == tn[ib]
+  ok := ok and tsp[ia] == tsp[ib] and tdm[ia] == tdm[ib] and tpd[ia] == tpd[ib] and tps[ia] == tps[ib]
+
+PRI gsum(g, pName) | c, r, tot, nKinds, nO, nN, first, sm, rk, i
+' One group's counts and its summary line.
+'
+' @param g - the group
+' @param pName - its name
+
+  longfill(@gcnt, 0, NREC + 2)
+  tot := 0
+  first := -1
+  sm := TRUE
+  repeat c from 0 to NC - 1
+    if fld(c, F_GRP) == g and fld(c, F_ROLE) == RO_HAZ
+      tot++
+      r := hrd[c]
+      if r >= R_BLOCK and r <= R_NOTRD
+        gcnt[r - R_BLOCK]++
+      elseif r == R_OTHER
+        gcnt[NREC]++
+        if first == -1
+          first := c
+        elseif not same(c, first)
+          sm := FALSE
+      else
+        gcnt[NREC + 1]++
+  nKinds := 0
+  rk := R_OTHER
+  repeat i from 0 to NREC - 1
+    if gcnt[i] > 0
+      nKinds++
+      rk := R_BLOCK + i
+  nO := gcnt[NREC]
+  nN := gcnt[NREC + 1]
+  pmap(pName)
+  if nN == tot
+    pmapv(pName, string("NO READING, no case in the group gave a reading"))
+  elseif nKinds == 0 and nN == 0 and sm
+    pcase(string("MAP"), first, string("OTHER, every case in the group read the same unrecognised values, here from"), first * NREPS)
+  elseif nKinds == 0
+    pmapv(pName, string("OTHER, no case in the group gave a recognised reading (the OTHER values differ, or some cases gave no reading); see the case lines"))
+  elseif nKinds == 1 and nO == 0 and nN == 0
+    pmapv(pName, rname(rk))
+    pmapv(pName, string("the reading above in every case of the group"))
+  elseif nKinds == 1 and nO == 0
+    pmapv(pName, rname(rk))
+    pmapv(pName, string("the reading above in every case that read; the others gave NO READING"))
+  elseif nKinds == 1
+    pmapv(pName, rname(rk))
+    pmapv(pName, string("the reading above where recognised; at least one case read OTHER; see the case lines"))
+  else
+    pmapv(pName, string("MIXED, the cases gave different recognised readings; across pointer forms this can be a mechanism that depends on the form (post- against pre-modify): the map is in the case lines"))
+
+' ---------------------------------------------------------------- printing
+
+PRI loadrv(ix)
+' Copy one run's values into the print buffer.
+'
+' @param ix - the run
+
+  rv[0] := tdel[ix]
+  rv[1] := tdb[ix]
+  rv[2] := twh[ix]
+  rv[3] := tst[ix]
+  rv[4] := tn[ix]
+  rv[5] := tsp[ix]
+  rv[6] := tdm[ix]
+  rv[7] := tpd[ix]
+  rv[8] := tps[ix]
+
+PRI p0(pS)
+' Print a hub string.
+'
+' @param pS - the string
+
+  debug(zstr_(pS))
+
+PRI p1(pS, a)
+' Print a hub string and one value.
+'
+' @param pS - the string
+' @param a - the value
+
+  debug(zstr_(pS), " ", uhex_long_(a))
+
+PRI prun(c, rp)
+' Print one run's raw values.
+'
+' @param c - the case
+' @param rp - the repeat
+
+  rv[9] := rec[R_BEF]
+  rv[10] := rec[R_AFT]
+  rv[11] := rec[R_BB]
+  rv[12] := rec[R_AB]
+  debug("RUN ", zstr_(cname(c)), " rep ", udec_(rp), " [before after ptrbBefore ptrbAfter] ", uhex_long_array_(@rv[9], 4), " [delta ptrbDelta where start n spill dmg] ", sdec_long_array_(@rv, 7), " [probeD probeS] ", uhex_long_array_(@rv[7], 2))
+
+PRI parr(pS, p)
+' Print one region.
+'
+' @param pS - the region's name
+' @param p - hub address of its twelve longs
+
+  debug("    ", zstr_(pS), " ", uhex_long_array_(p, REGN))
+
+PRI pcase(pPre, c, pText, ix)
+' Print one line about a case, with the raw values of run ix.
+'
+' @param pPre - the line's prefix
+' @param c - the case
+' @param pText - the text
+' @param ix - the run whose values are printed
+
+  loadrv(ix)
+  debug(zstr_(pPre), " ", zstr_(cname(c)), ": ", zstr_(pText), " [delta ptrbDelta where start n spill dmg] ", sdec_long_array_(@rv, 7), " [probeD probeS] ", uhex_long_array_(@rv[7], 2))
+
+PRI pmap(pName)
+' Print one group's reading counts.
+'
+' @param pName - the group
+
+  debug("MAP ", zstr_(pName), " [BLOCK E1 E1PA SINGLE LITD-BLOCK LITD-E1 SUB-BLOCK SUB-E1 SUB-SINGLE LITS-BLOCK LITS-E1 LITS-SINGLE NOTRDLONG OTHER NOREADING] ", udec_long_array_(@gcnt, NREC + 2))
+
+PRI pmapv(pName, pText)
+' Print one group summary line.
+'
+' @param pName - the group
+' @param pText - the summary
+
+  debug("MAP ", zstr_(pName), ": ", zstr_(pText))
+
+DAT ' ---- worker: the harness (cog side) ----
+                alignl
+                org     0
+w_ent           mov     c_recp, ptra
+                rdlong  c_corep, ptra[R_CORE]
+                rdlong  c_rsrc, ptra[R_RSRC]
+                rdlong  c_hwst, ptra[R_HW]
+                rdlong  c_dumpp, ptra[R_DUMP]
+                mov     c_pdp, c_recp
+                add     c_pdp, #R_PD * 4
+                mov     c_didx, #w_a + 2        ' D-side ALTx targets: region A slot 2
+                mov     c_bidx, c_didx
+                shl     c_bidx, #5              ' ALTB: D[13:5]
+                mov     c_snidx, c_didx
+                shl     c_snidx, #3             ' ALTSN: D[11:3], N = 0
+                mov     c_sbidx, c_didx
+                shl     c_sbidx, #2             ' ALTSB: D[10:2], N = 0
+                mov     c_swidx, c_didx
+                shl     c_swidx, #1             ' ALTSW: D[9:1], N = 0
+                mov     c_iidx, c_didx
+                shl     c_iidx, #9              ' ALTI: D[17:9]
+                mov     c_rsrcb, c_rsrc         ' S-side cases: PTRB at source long 32
+                add     c_rsrcb, #(SUB_START - RS_START) * 4
+                mov     c_sid, #S_SUB           ' S-side ALTx: substitute S = ptrb++
+                mov     c_gnid, ##S_SUB << 3    ' ALTGN: D[11:3], N = 0
+                mov     c_gbid, ##S_SUB << 2    ' ALTGB: D[10:2], N = 0
+                mov     c_gwid, ##S_SUB << 1    ' ALTGW: D[9:1], N = 0
+                mov     c_widx, #wsrc + 2
+                mov     c_laidx, #LUT_A + 2
+                mov     c_lsidx, #LUT_S + 2
+                mov     c_absa, ##H_ABS
+                mov     c_i, #0                 ' LUT 0..31: SENT
+.lf             wrlut   c_sent, c_i
+                add     c_i, #1
+                cmp     c_i, #LUT_S     wz
+        if_nz   jmp     #.lf
+                mov     c_v, ##WS_BASE          ' LUT 32..43: WS_BASE + k
+.ls             wrlut   c_v, c_i
+                add     c_v, #1
+                add     c_i, #1
+                cmp     c_i, #LUT_S + REGN  wz
+        if_nz   jmp     #.ls
+                mov     c_i, #LUT_T             ' LUT 48..59: WT_BASE + k
+                mov     c_v, ##WT_BASE
+.lt             wrlut   c_v, c_i
+                add     c_v, #1
+                add     c_i, #1
+                cmp     c_i, #LUT_T + REGN  wz
+        if_nz   jmp     #.lt
+                setq    #CORE_N - 1             ' load the case's core to SLOT
+                rdlong  SLOT, c_corep
+                jmp     #\SLOT
+
+w_post          mov     c_t, c_recp             ' every core jumps here after its probes
+                add     c_t, #R_BEF * 4
+                wrlong  c_before, c_t
+                add     c_t, #4
+                wrlong  c_after, c_t
+                add     c_t, #4
+                wrlong  c_ps, c_t
+                mov     c_t, c_recp
+                add     c_t, #R_BB * 4
+                wrlong  c_bb, c_t
+                add     c_t, #4
+                wrlong  c_ab, c_t
+                mov     c_t, c_recp
+                add     c_t, #R_CA * 4
+                mov     c_i, #w_a               ' cog regions A and B
+                mov     c_n, #2 * REGN
+                call    #dumpc
+                mov     c_i, #LUT_A             ' LUT region A
+                mov     c_n, #REGN
+                call    #dumpl
+                mov     c_i, #LUT_B             ' LUT region B
+                mov     c_n, #REGN
+                call    #dumpl
+                mov     c_t, c_dumpp            ' the harness and its constants
+                mov     c_i, #0
+                mov     c_n, #w_a
+                call    #dumpc
+                wrlong  c_donev, c_recp
+                jmp     #$
+
+dumpc           alts    c_i                     ' cog c_i.. (c_n longs) to hub at c_t
+                mov     c_v, 0-0
+                wrlong  c_v, c_t
+                add     c_t, #4
+                add     c_i, #1
+                djnz    c_n, #dumpc
+                ret
+
+dumpl           rdlut   c_v, c_i                ' LUT c_i.. (c_n longs) to hub at c_t
+                wrlong  c_v, c_t
+                add     c_t, #4
+                add     c_i, #1
+                djnz    c_n, #dumpl
+                ret
+
+c_sent          long    SENT
+c_donev         long    DONE_V
+wsrc            long    WS_BASE + 0, WS_BASE + 1, WS_BASE + 2,  WS_BASE + 3
+                long    WS_BASE + 4, WS_BASE + 5, WS_BASE + 6,  WS_BASE + 7
+                long    WS_BASE + 8, WS_BASE + 9, WS_BASE + 10, WS_BASE + 11
+wtrp            long    WT_BASE + 0, WT_BASE + 1, WT_BASE + 2,  WT_BASE + 3
+                long    WT_BASE + 4, WT_BASE + 5, WT_BASE + 6,  WT_BASE + 7
+                long    WT_BASE + 8, WT_BASE + 9, WT_BASE + 10, WT_BASE + 11
+w_a             long    SENT[REGN]              ' region A; everything from here on changes
+w_b             long    SENT[REGN]              ' region B, the trap -- MUST follow w_a
+c_recp          long    0
+c_corep         long    0
+c_rsrc          long    0
+c_hwst          long    0
+c_dumpp         long    0
+c_pdp           long    0
+c_didx          long    0
+c_bidx          long    0
+c_snidx         long    0
+c_sbidx         long    0
+c_swidx         long    0
+c_iidx          long    0
+c_sid           long    0
+c_gnid          long    0
+c_gbid          long    0
+c_gwid          long    0
+c_widx          long    0
+c_laidx         long    0
+c_lsidx         long    0
+c_absa          long    0
+c_rsrcb         long    0
+c_before        long    0
+c_after         long    0
+c_bb            long    0                       ' PTRB before / after: written by S-side cores only
+c_ab            long    0
+c_ps            long    0
+c_i             long    0
+c_n             long    0
+c_t             long    0
+c_v             long    0
+                fit     SLOT
+
+DAT ' ---- cores: each is loaded to SLOT and run there ----
+'   base controls
+                org     SLOT
+x_single        mov     ptra, c_rsrc
+                mov     c_before, ptra
+                rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_blk           mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altd1         mov     ptra, c_rsrc
+                mov     c_before, ptra
+                altd    c_didx
+                rdlong  w_b + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_ef067         mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                altd    c_didx
+                rdlong  w_b + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_prbd          mov     ptra, c_rsrc
+                mov     c_before, ptra
+x_prbd_a        augd    #AUGD_V                 ' nothing between it and the probe has a #D
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_prbs          mov     ptra, c_rsrc
+                mov     c_before, ptra
+x_prbs_a        augs    #AUGS_V                 ' nothing between it and the probe has a #S
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT                    ' S substitution is visible: no SETQ
+x_alts1         mov     ptra, c_rsrc
+                mov     ptrb, c_rsrcb
+                mov     c_before, ptra
+                mov     c_bb, ptrb
+                alts    c_sid
+x_alts1_t       rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                mov     c_ab, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+'   ALTx group: setq #3, ALTx, rdlong ptra++
+                org     SLOT
+x_altr          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                altr    c_didx
+                rdlong  w_b + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_alts          mov     ptra, c_rsrc
+                mov     ptrb, c_rsrcb
+                mov     c_before, ptra
+                mov     c_bb, ptrb
+                setq    #4 - 1
+                alts    c_sid
+x_alts_t        rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                mov     c_ab, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altb          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                altb    c_bidx
+                rdlong  w_b + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altsn         mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                altsn   c_snidx
+                rdlong  w_b + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altgn         mov     ptra, c_rsrc
+                mov     ptrb, c_rsrcb
+                mov     c_before, ptra
+                mov     c_bb, ptrb
+                setq    #4 - 1
+                altgn   c_gnid
+x_altgn_t       rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                mov     c_ab, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altsb         mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                altsb   c_sbidx
+                rdlong  w_b + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altgb         mov     ptra, c_rsrc
+                mov     ptrb, c_rsrcb
+                mov     c_before, ptra
+                mov     c_bb, ptrb
+                setq    #4 - 1
+                altgb   c_gbid
+x_altgb_t       rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                mov     c_ab, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altsw         mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                altsw   c_swidx
+                rdlong  w_b + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altgw         mov     ptra, c_rsrc
+                mov     ptrb, c_rsrcb
+                mov     c_before, ptra
+                mov     c_bb, ptrb
+                setq    #4 - 1
+                altgw   c_gwid
+x_altgw_t       rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                mov     c_ab, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_alti          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                alti    c_iidx, #%000_100_000   ' D field from c_iidx[17:9]; nothing else substituted or modified
+                rdlong  w_b + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+'   ALTx single group: the S-side ALTx with an N field, no SETQ
+                org     SLOT
+x_altgn1        mov     ptra, c_rsrc
+                mov     ptrb, c_rsrcb
+                mov     c_before, ptra
+                mov     c_bb, ptrb
+                altgn   c_gnid
+x_altgn1_t      rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                mov     c_ab, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altgb1        mov     ptra, c_rsrc
+                mov     ptrb, c_rsrcb
+                mov     c_before, ptra
+                mov     c_bb, ptrb
+                altgb   c_gbid
+x_altgb1_t      rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                mov     c_ab, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_altgw1        mov     ptra, c_rsrc
+                mov     ptrb, c_rsrcb
+                mov     c_before, ptra
+                mov     c_bb, ptrb
+                altgw   c_gwid
+x_altgw1_t      rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                mov     c_ab, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+'   pointer group: plain control, block control, setq + altd case
+                org     SLOT
+x_amm1          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                rdlong  w_a + 2, ptra--
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_ammb          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                rdlong  w_a + 2, ptra--
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_ammh          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                altd    c_didx
+                rdlong  w_b + 2, ptra--
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_app1          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                rdlong  w_a + 2, ++ptra
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_appb          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                rdlong  w_a + 2, ++ptra
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_apph          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                altd    c_didx
+                rdlong  w_b + 2, ++ptra
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_am1           mov     ptra, c_rsrc
+                mov     c_before, ptra
+                rdlong  w_a + 2, --ptra
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_amb           mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                rdlong  w_a + 2, --ptra
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_amh           mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                altd    c_didx
+                rdlong  w_b + 2, --ptra
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bpp1          mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+x_bpp1_t        rdlong  w_a + 2, ptrb++         ' also the encoding the S-side substitute is checked against
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bppb          mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                setq    #4 - 1
+                rdlong  w_a + 2, ptrb++
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bpph          mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                setq    #4 - 1
+                altd    c_didx
+                rdlong  w_b + 2, ptrb++
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bmm1          mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                rdlong  w_a + 2, ptrb--
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bmmb          mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                setq    #4 - 1
+                rdlong  w_a + 2, ptrb--
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bmmh          mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                setq    #4 - 1
+                altd    c_didx
+                rdlong  w_b + 2, ptrb--
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bp1           mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                rdlong  w_a + 2, ++ptrb
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bpb           mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                setq    #4 - 1
+                rdlong  w_a + 2, ++ptrb
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bph           mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                setq    #4 - 1
+                altd    c_didx
+                rdlong  w_b + 2, ++ptrb
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bm1           mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                rdlong  w_a + 2, --ptrb
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bmb           mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                setq    #4 - 1
+                rdlong  w_a + 2, --ptrb
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_bmh           mov     ptrb, c_rsrc
+                mov     c_before, ptrb
+                setq    #4 - 1
+                altd    c_didx
+                rdlong  w_b + 2, --ptrb
+                mov     c_after, ptrb
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+'   kind group: block control, then the same with altd between
+                org     SLOT
+x_kwr           mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq    #4 - 1
+                wrlong  wsrc + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_hwr           mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq    #4 - 1
+                altd    c_widx
+                wrlong  wtrp + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_kwm           mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq    #4 - 1
+                wmlong  wsrc + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_hwm           mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq    #4 - 1
+                altd    c_widx
+                wmlong  wtrp + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_kq2rd         mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq2   #4 - 1
+                rdlong  LUT_A + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_hq2rd         mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq2   #4 - 1
+                altd    c_laidx
+                rdlong  LUT_B + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_kq2wr         mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq2   #4 - 1
+                wrlong  LUT_S + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_hq2wr         mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq2   #4 - 1
+                altd    c_lsidx
+                wrlong  LUT_T + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_kq2wm         mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq2   #4 - 1
+                wmlong  LUT_S + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_hq2wm         mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq2   #4 - 1
+                altd    c_lsidx
+                wmlong  LUT_T + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+'   AUG group
+                org     SLOT
+x_augpl         mov     ptra, c_rsrc
+                mov     c_before, ptra
+                rdlong  w_a + 2, ptra++[##IDX_AUG]
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_aug           mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                rdlong  w_a + 2, ptra++[##IDX_AUG]   ' the assembler's AUGS sits between
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_absreg        mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                rdlong  w_a + 2, c_absa
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_abs1          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                rdlong  w_a + 2, ##H_ABS
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_abs           mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+                rdlong  w_a + 2, ##H_ABS          ' the assembler's AUGS sits between
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_fill9         mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq    #4 - 1
+                wrlong  #FILL9, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_fill1         mov     ptra, c_hwst
+                mov     c_before, ptra
+                wrlong  ##FILL_V, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_fill          mov     ptra, c_hwst
+                mov     c_before, ptra
+                setq    #4 - 1
+                wrlong  ##FILL_V, ptra++          ' the assembler's AUGD sits between
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+                org     SLOT
+x_augd          mov     ptra, c_rsrc
+                mov     c_before, ptra
+                setq    #4 - 1
+x_augd_a        augd    #AUGD_V                 ' rdlong has no #D for it to augment
+                rdlong  w_a + 2, ptra++
+                mov     c_after, ptra
+                wrlong  #PROBE_D, c_pdp
+                mov     c_ps, #PROBE_S
+                jmp     #\w_post
+                fit     SLOT + CORE_N
+
+DAT ' ---- case table ----
+'   kind, n, block delta, plain delta, block start, plain start, redirected,
+'   role, group, depends-on 1, depends-on 2, S-side, writes an N field
+                orgh
+                alignl
+ctab            long    KD_RD,   1,   4,   4, 16, 16, 0, RO_DOC, G_BASE, -1, -1, 0, 0             ' C_SINGLE
+                long    KD_RD,   4,  16,   4, 16, 16, 0, RO_DOC, G_BASE, -1, -1, 0, 0             ' C_BLK
+                long    KD_RD,   1,   4,   4, 16, 16, 1, RO_DOC, G_BASE, -1, -1, 0, 0             ' C_ALTD1
+                long    KD_RD,   4,  16,   4, 16, 16, 1, RO_E1,  G_BASE, -1, -1, 0, 0             ' C_EF067
+                long    KD_NONE, 0,   0,   0,  0,  0, 0, RO_PRB, G_BASE, -1, -1, 0, 0             ' C_PRB_D
+                long    KD_NONE, 0,   0,   0,  0,  0, 0, RO_PRB, G_BASE, -1, -1, 0, 0             ' C_PRB_S
+                long    KD_RD,   1,   4,   4, 16, 16, 0, RO_SUB, G_ALT,  -1, -1, 1, 0             ' C_ALTS1
+                long    KD_RD,   4,  16,   4, 16, 16, 1, RO_HAZ, G_ALT,  -1, -1, 0, 0             ' H_ALTR
+                long    KD_RD,   4,  16,   4, 16, 16, 0, RO_HAZ, G_ALT,  C_ALTS1, -1, 1, 0        ' H_ALTS
+                long    KD_RD,   4,  16,   4, 16, 16, 1, RO_HAZ, G_ALT,  -1, -1, 0, 0             ' H_ALTB
+                long    KD_RD,   4,  16,   4, 16, 16, 1, RO_HAZ, G_ALT,  -1, -1, 0, 1             ' H_ALTSN
+                long    KD_RD,   4,  16,   4, 16, 16, 0, RO_HAZ, G_ALT,  C_ALTS1, -1, 1, 1        ' H_ALTGN
+                long    KD_RD,   4,  16,   4, 16, 16, 1, RO_HAZ, G_ALT,  -1, -1, 0, 1             ' H_ALTSB
+                long    KD_RD,   4,  16,   4, 16, 16, 0, RO_HAZ, G_ALT,  C_ALTS1, -1, 1, 1        ' H_ALTGB
+                long    KD_RD,   4,  16,   4, 16, 16, 1, RO_HAZ, G_ALT,  -1, -1, 0, 1             ' H_ALTSW
+                long    KD_RD,   4,  16,   4, 16, 16, 0, RO_HAZ, G_ALT,  C_ALTS1, -1, 1, 1        ' H_ALTGW
+                long    KD_RD,   4,  16,   4, 16, 16, 1, RO_HAZ, G_ALT,  -1, -1, 0, 0             ' H_ALTI
+                long    KD_RD,   1,   4,   4, 16, 16, 0, RO_HAZ, G_ALT1, C_ALTS1, -1, 1, 1        ' S_ALTGN1
+                long    KD_RD,   1,   4,   4, 16, 16, 0, RO_HAZ, G_ALT1, C_ALTS1, -1, 1, 1        ' S_ALTGB1
+                long    KD_RD,   1,   4,   4, 16, 16, 0, RO_HAZ, G_ALT1, C_ALTS1, -1, 1, 1        ' S_ALTGW1
+                long    KD_RD,   1,  -4,  -4, 16, 16, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_AMM_1
+                long    KD_RD,   4, -16,  -4, 16, 16, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_AMM_B
+                long    KD_RD,   4, -16,  -4, 16, 16, 1, RO_HAZ, G_PTR,  P_AMM_1, P_AMM_B, 0, 0   ' H_AMM
+                long    KD_RD,   1,   4,   4, 17, 17, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_APP_1
+                long    KD_RD,   4,  16,   4, 20, 17, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_APP_B
+                long    KD_RD,   4,  16,   4, 20, 17, 1, RO_HAZ, G_PTR,  P_APP_1, P_APP_B, 0, 0   ' H_APP
+                long    KD_RD,   1,  -4,  -4, 15, 15, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_AM_1
+                long    KD_RD,   4, -16,  -4, 12, 15, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_AM_B
+                long    KD_RD,   4, -16,  -4, 12, 15, 1, RO_HAZ, G_PTR,  P_AM_1, P_AM_B, 0, 0     ' H_AM
+                long    KD_RD,   1,   4,   4, 16, 16, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_BPP_1
+                long    KD_RD,   4,  16,   4, 16, 16, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_BPP_B
+                long    KD_RD,   4,  16,   4, 16, 16, 1, RO_HAZ, G_PTR,  P_BPP_1, P_BPP_B, 0, 0   ' H_BPP
+                long    KD_RD,   1,  -4,  -4, 16, 16, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_BMM_1
+                long    KD_RD,   4, -16,  -4, 16, 16, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_BMM_B
+                long    KD_RD,   4, -16,  -4, 16, 16, 1, RO_HAZ, G_PTR,  P_BMM_1, P_BMM_B, 0, 0   ' H_BMM
+                long    KD_RD,   1,   4,   4, 17, 17, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_BP_1
+                long    KD_RD,   4,  16,   4, 20, 17, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_BP_B
+                long    KD_RD,   4,  16,   4, 20, 17, 1, RO_HAZ, G_PTR,  P_BP_1, P_BP_B, 0, 0     ' H_BP
+                long    KD_RD,   1,  -4,  -4, 15, 15, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_BM_1
+                long    KD_RD,   4, -16,  -4, 12, 15, 0, RO_DOC, G_PTR,  -1, -1, 0, 0             ' P_BM_B
+                long    KD_RD,   4, -16,  -4, 12, 15, 1, RO_HAZ, G_PTR,  P_BM_1, P_BM_B, 0, 0     ' H_BM
+                long    KD_WR,   4,  16,   4,  2,  2, 0, RO_DOC, G_KIND, -1, -1, 0, 0             ' CK_WR
+                long    KD_WR,   4,  16,   4,  2,  2, 1, RO_HAZ, G_KIND, CK_WR, -1, 0, 0          ' HK_WR
+                long    KD_WR,   4,  16,   4,  2,  2, 0, RO_DOC, G_KIND, -1, -1, 0, 0             ' CK_WM
+                long    KD_WR,   4,  16,   4,  2,  2, 1, RO_HAZ, G_KIND, CK_WM, -1, 0, 0          ' HK_WM
+                long    KD_Q2RD, 4,  16,   4, 16, 16, 0, RO_DOC, G_KIND, -1, -1, 0, 0             ' CK_Q2RD
+                long    KD_Q2RD, 4,  16,   4, 16, 16, 1, RO_HAZ, G_KIND, CK_Q2RD, -1, 0, 0        ' HK_Q2RD
+                long    KD_WR,   4,  16,   4,  2,  2, 0, RO_DOC, G_KIND, -1, -1, 0, 0             ' CK_Q2WR
+                long    KD_WR,   4,  16,   4,  2,  2, 1, RO_HAZ, G_KIND, CK_Q2WR, -1, 0, 0        ' HK_Q2WR
+                long    KD_WR,   4,  16,   4,  2,  2, 0, RO_DOC, G_KIND, -1, -1, 0, 0             ' CK_Q2WM
+                long    KD_WR,   4,  16,   4,  2,  2, 1, RO_HAZ, G_KIND, CK_Q2WM, -1, 0, 0        ' HK_Q2WM
+                long    KD_RD,   1,  24,  24, 16, 16, 0, RO_DOC, G_AUG,  -1, -1, 0, 0             ' CA_AUGPL
+                long    KD_RD,   4,  16,  24, 16, 16, 0, RO_HAZ, G_AUG,  CA_AUGPL, -1, 0, 0       ' HA_AUG
+                long    KD_RD,   4,   0,   0, 16, 16, 0, RO_DOC, G_AUG,  -1, -1, 0, 0             ' CA_ABSREG
+                long    KD_RD,   1,   0,   0, 16, 16, 0, RO_DOC, G_AUG,  -1, -1, 0, 0             ' CA_ABS1
+                long    KD_RD,   4,   0,   0, 16, 16, 0, RO_HAZ, G_AUG,  CA_ABSREG, CA_ABS1, 0, 0 ' HA_ABS
+                long    KD_FILL, 4,  16,   4,  0,  0, 0, RO_DOC, G_AUG,  -1, -1, 0, 0             ' CA_FILL9
+                long    KD_FILL, 1,   4,   4,  0,  0, 0, RO_DOC, G_AUG,  -1, -1, 0, 0             ' CA_FILL1
+                long    KD_FILL, 4,  16,   4,  0,  0, 0, RO_HAZ, G_AUG,  CA_FILL9, CA_FILL1, 0, 0 ' HA_FILL
+                long    KD_RD,   4,  16,   4, 16, 16, 0, RO_HAZ, G_AUG,  C_BLK, -1, 0, 0          ' HA_AUGD
+                long    CT_END                  ' the end marker tables() checks
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

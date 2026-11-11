@@ -1,0 +1,2150 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pj-setq-spans.spin2
+''   Purpose....  F02: does a SETQ separated from a span instruction by 0, 1,
+''                2 or 4 other instructions, or by a cancelled one, still give
+''                the span its Q?  All 8 variants of DIRx, OUTx, FLTx, DRVx and
+''                BITx, and WRPIN, WXPIN, WYPIN, AKPIN, with RDLONG as the
+''                EF-108 reference.  F14: SETQ/SETQ2 block count limits, a
+''                LUT block running past $1FF, the FIFO-slice delay on a block
+''                write, block rates, 3..10-long timing and slice phase.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  Build
+  pnut-ts -d.  Cog 0 supervises and prints; no other cog has the debugger.
+  Every run is one fresh worker cog that writes its record to hub and DONE
+  last; the supervisor stops a worker that has not finished in STEP_MS and
+  reports that run as hung.  Raw values print before every verdict.
+
+  PINS  P0..P7 and P32..P47 only, each named in CON.  pins_ok() is a check
+    of the constants against each other (the free set, the bases, the
+    window, the widest span): it fails only if a constant is edited out of
+    the free set, and then nothing runs.  The run-time guards are: the F02
+    worker masks the DIRA/OUTA set-up values it reads from hub with PA_WIN
+    (P0..P7) before they reach the registers; every other pin number and
+    pin-configuration value the workers use is a constant in the cog image;
+    an instruction whose template word fails wcheck() is not run at all.
+      P0..P7    DIRx/OUTx/FLTx/DRVx cases: the set-up writes DIRA/OUTA bits
+                0..7; the span instruction (base P0) reaches P0..P3 under
+                every reading (Q is 0, 2 or 3; the field count is 3; 0+3 does
+                not wrap in DIRA).
+      P32..P39  WRPIN/WXPIN/WYPIN/AKPIN cases: configured one pin at a time
+                in modes that drive nothing (below); the span (base P32)
+                reaches P32..P35 under every reading.
+      P40..P47  the clean-up only: WRPIN #0.
+    The clean-up worker runs at the start, after a hung run and at the end:
+    SETQ #0 then WRPIN #0 on every free pin.  A stopped cog drives nothing
+    (EF-105).  At the end every DIR is low and every smart-pin mode is 0.
+    Rig code changes DIR/OUT only by MOV/OR on the registers, and every
+    WRPIN/WXPIN of the rig's own set-up or restore is immediately preceded
+    by SETQ #0, so it covers one pin under every reading.
+
+  SOURCES  CSV = engineering/ingestion/sources/p2-instructions-csv/P2
+    Instructions v35 - Rev B_C Silicon - Sheet1.csv; SD = engineering/
+    ingestion/sources/silicon-doc/silicon-doc-text.txt; PM = engineering/
+    ingestion/sources/pasm2-manual/pasm2-manual-text.txt.  Cited by line.
+
+  ======================= F02: SETQ AND THE SPAN INSTRUCTIONS ===============
+  TWO SOURCE READINGS, BOTH PRE-REGISTERED
+    CSV:373-404, :240-243, :66-73 say "Prior SETQ overrides D[10:6]" (S[10:6],
+    S[9:5]) without saying how far before.  PM:2115 (and the same sentence
+    for every family, PM:951, :1503-1579, :2094-2535, :3197-3271) says
+    "unless a SETQ instruction immediately precedes": separations 1, 2, 4
+    and the cancelled forms read NOT TAKEN.  SD:1181-1187 says a SETQ value
+    persists until XORO32, RDLUT, GETXACC, CRCNIB, or COGINIT/QDIV/QFRAC/
+    QROTATE without SETQ; none of the instructions placed between is one
+    of them, so a span that uses a persisting value reads TAKEN.  EF-108:
+    for RDLONG a cancelled instruction consumes the SETQ.
+    SOURCE LIMIT: the PM sentence is about a register operand ("When Dest
+    is a register ... unless a SETQ instruction immediately precedes",
+    PM:2115; "When Src is a register", PM:951, :1523).  Every case here uses
+    the immediate form (#PA_BASE, #BB_BASE, #PS_BASE), so reading A for
+    these cases extends the PM text to immediates; the CSV rows cover both
+    forms and do not say how far before.
+
+  THE CASES  45 instructions x 8 layouts, after a probe.  Each slot is
+    composed in hub from compiler-assembled words, loaded to cog F_SLOT and
+    entered by JMP.  Every slot begins RDLUT of a LUT long holding 2 (so
+    Q = 2 with no SETQ, SD:1184), then MODCZ with the case's C and Z:
+      PROBE  premise: RDLUT, MODCZ, then the Q read below, with no span; Q
+             must read 2, else the NOSQ and FIELD controls are not read
+      NOSQ   control: the span with no SETQ (Q = 2 from RDLUT)
+      FIELD  control: the span with count 3 in its own field, no SETQ
+      S0     control: SETQ #3, the span
+      S1 S2 S4  SETQ #3, 1/2/4 x ADD f_n,#1, the span
+      CANC   SETQ #3, IF_C_AND_Z ADD f_n,#1 (no case has C and Z both 1)
+      SKIP   SKIP #%10, SETQ #3, ADD f_n,#1 (skipped), the span (EF-108)
+    After the span MOV f_qv,#0 and MUXQ f_qv,f_ff read Q (SD:1191-1194;
+    EF-111 shows MUXQ reading a Q set earlier); after a span it is printed
+    only, so a span that changes Q is seen, not failed.  Each run is 32
+    trials; RND variants are read from the union of the 32.
+
+  WHAT IS READ  the bits the span changed, as a mask from its base:
+      DIRx DIRA; OUTx OUTA; FLTx DRVx DIRA, OUTA must agree; BITx the D
+      register (base bit 4); RDLONG which of f_r0..f_r7 left SENT (values
+      must be the hub pattern); WRPIN WYPIN AKPIN the IN bits of P32..P39;
+      WXPIN the Z of P32..P39 by RQPIN (no acknowledge, SD:3721).  Mode, X
+      and Y are write-only and Z is read by RDPIN/RQPIN (SD:3710-3713).
+    Set-ups: L variants start all ones, the rest all zeros; C = 1 for C,
+      Z = 1 for Z, otherwise C = Z = 0.  FLTx starts with DIR high on P0..P7,
+      DRVx with DIR low.
+      WRPIN: each of P32..P39 gets WRPIN $C000_0000 (mode 0, A = this pin's
+        OUT bit inverted, SD:3733-3743) with DIR low, so IN = 1 (SD:3767); the
+        span writes the long-repository mode %00001 (SD:3912), in which IN
+        is low during reset (SD:3918): a reached pin goes IN 1 -> 0.
+      WXPIN WYPIN AKPIN: each pin gets the repository mode with TT = 00, so
+        its output is disabled whatever DIR is (SD:3795-3796, :3858), DIR
+        high, WXPIN $5A00_0000+k (Z = it, IN raised, SD:3914-3916).  WXPIN's
+        span writes $C3C3_0000 (Z changes); WYPIN and AKPIN acknowledge
+        (CSV:240, :243; SD:3845): IN 1 -> 0.
+  READINGS of one run (mask m relative to the base):
+      TAKEN m = %1111 (Q+1 = 4)     NOT TAKEN m = %0001
+      STALE m = %0111 (RDLUT's Q = 2 taken with no SETQ)
+      OTHER any other m, or a register the family does not write changed
+    NO READING: c_n not the layout's count, a smart pin's IN not high or Z
+      not $5A00_0000+k before the span, the trials of a non-RND case
+      disagreeing, a hang, or the 3 repeats disagreeing.
+  CONTROLS (each instruction)
+    Template words: checked against the CSV row first; a failure is RIG
+      FAIL and the instruction is not run.
+    PROBE must read Q = 2 with c_n = 0 in every repeat, else RIG FAIL.
+    S0 must read TAKEN (CSV "Prior SETQ overrides", PM:2115), else RIG FAIL.
+    NOSQ NOT TAKEN with FIELD TAKEN (CSV "D[10:6]+D[5:0]..D[5:0]"; EF-064
+      for the field form): the separations are read.  NOSQ STALE with FIELD
+      STALE is itself a reading (the span uses Q with no SETQ) and the
+      separations are read as Q-ALWAYS.  Anything else: RIG FAIL.
+    RDLONG runs first: its CANC and SKIP must read NOT TAKEN (EF-108), else
+      every CANC and SKIP reading is NO READING.  RDLONG has no FIELD form.
+  SUMMARY per layout (S1 S2 S4 CANC SKIP), over the 44 spans and per
+    family: one recognised reading in every case names it; two recognised
+    readings MIXED; every case OTHER with one mask OTHER with it; no case
+    read NO READING.
+
+  ======================= F14: BLOCK LIMITS AND TIMING (no pins) ============
+  COUNT LIMIT  x = 511 (control: the whole RAM, SD:3261-3281 "x = number of
+    longs, minus 1", SD:153-154 512 longs), 512, 600, for SETQ2+RDLONG (LUT
+    read, whole LUT dumped by RDLUT), SETQ2+WRLONG (LUT to hub) and
+    SETQ+WRLONG (cog to hub).  Readings: WRAP (the LUT/cog address wraps,
+    x+1 longs move), STOP (512 longs), MASK9 (count (x & $1FF)+1), OTHER.
+    The hub destination is 1040 sentinel longs; every reading's writes stay
+    inside it.  The cog write's control also shows hub[$1F8..$1FF]: SD:3276
+    says those registers cannot be transferred.  A cog RDLONG count is not
+    run: a count reaching $1F8 would write DIRA..OUTB.
+  PAST $1FF  SETQ2 #7 with first LUT $1FC, read and write: WRAP / STOP /
+    OTHER; control first $100.  ALTD k_ix with $204 before RDLONG 0: the
+    D field is 9 bits and ALTD gives D[8:0] (CSV:141): TRUNC9 (LUT $004..
+    $007) or OTHER.  Gated on the EF-067 control: SETQ2 #3, ALTD ($040),
+    RDLONG 0,PTRA++ moves the whole block to $040 with PTRA +4, the plain
+    form +16 (EF-067).
+  FIFO DELAY  RDFAST #0 from hub + 4f (f = 0..7), streamer $B001_FFFF:
+    RFLONG to 32 pins with e = 0 and dddd = 0, no pins and no DACs
+    (SD:1360, :1439, :1421), perpetual (SD:1403), SETXFRQ $4000_0000 (one
+    long per 2 clocks, SD:1297); stopped by XINIT #0,#0 (SD:1405).  A 64-long
+    block, CT-aligned, idle and loaded, 8 trials each.  Readings: DELAYED,
+    NOT DELAYED, OTHER.  The idle trials must agree (self-calibrated), and
+    the SETQ RDLONG control must read DELAYED (SD:3257), else no reading.
+  SWEEP  SETQ RDLONG (cog), SETQ WRLONG (cog), SETQ2 RDLONG (LUT), SETQ2
+    WRLONG (LUT); N = 1, 3..10, 16, 64; first-long slice a = 0..7 (hub slice =
+    long address mod 8, SD:2999; 32-byte aligned base); CT phase p = 0..7 at
+    the GETCT before the op.  t = clocks between the GETCTs minus the in-run
+    GETCT pair.  Two source readings of the rate: one long per clock
+    (SD:3257) and EF-034's "setq8 = 2 clk/long".  Readings: RATE r when
+    t(64)-t(16) = 48r for all 64 (a, p); 3..10 LINEAR when t(N)-t(3) =
+    r'(N-3) for all (a, p), with the intercept range; phase CONSTANT, (a-p),
+    (a+p), a only, p only, or OTHER, per op and N.
+    Controls: a GETCT pair = 2 (EF-035) and 8 NOPs = 16 (CSV:25) in every
+    run, else the timing verdicts read NO READING.  EF-034 (not gating):
+    its figure "setq8 = 2" is the integer (t - base)/8 of one measurement
+    at an unrecorded phase (its source, conflict-testH-eggbeater-timing
+    .spin2:92, divides by 8), so it fixes t only to 16..23; the rig prints
+    the least and greatest t of SETQ #7 RDLONG over the 64 cells, from both
+    the min and the max cells, and how many cells have min and max both in
+    16..23.  Cells are words: $FFFF marks an empty cell, and a time that
+    reaches $FFFE is clamped there and printed as such.
+    Every cell filled and two runs equal, else no reading for that op.
+    EF-053 has no arm: no CORDIC is used.
+
+  NOT MEASURED
+    Span wrap past P31/P63; ALTx/AUGS between SETQ and a span; SETQ2 before
+    a span; register D/S spans; hub execution; cog RDLONG counts reaching
+    $1F8; other FIFO rates; WMLONG.  One board.
+
+  HOW TO RUN
+    Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
+    once; run time not measured; nothing attached (it drives P0-P7 and
+    configures P32-P47); no power-cycle needed; output is on the DEBUG
+    terminal; nothing is written to flash.
+    Output: legend; F02 CASE lines (one per instruction and layout, raw
+    lines after), VERDICT lines per instruction, MAP and SUMMARY lines; F14
+    raw and VERDICT lines per arm, SWEEP lines; END.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001
+
+  ' the only pins any case may touch
+  FREE_A_LO       = 0
+  FREE_A_HI       = 7
+  FREE_B_LO       = 32
+  FREE_B_HI       = 47
+  PA_BASE         = 0                   ' span base of the DIRx/OUTx/FLTx/DRVx cases
+  PA_WIN          = $FF                 ' P0..P7: the DIRA/OUTA bits the set-up writes
+  PS_BASE         = 32                  ' span base of the WRPIN/WXPIN/WYPIN/AKPIN cases (DIRB/INB bit 0)
+  PS_N            = 8                   ' P32..P39: the smart window
+  PS_MASKB        = $FF                 ' its DIRB/INB bits
+  SPAN_MAX        = 4                   ' the widest any reading can be: Q <= 3, field count 3
+  BB_BASE         = 4                   ' first bit of the BITx cases
+
+  Q_SPAN          = 3                   ' SETQ #3: Q+1 = 4
+  Q_LUT           = 2                   ' the LUT long RDLUT reads: Q = 2 with no SETQ (SD:1184)
+  F_CNT           = 3                   ' the FIELD form's count
+  LQ_ADR          = $1F0                ' that LUT long
+
+  NREPS           = 3                   ' fresh-cog repeats of every case
+  NT              = 32                  ' trials within one run
+  STEP_MS         = 50
+  DONE_V          = $0D0E_0D0E
+  SENT            = $5E5E_5E5E          ' "not written"
+  X0_V            = $5A00_0000          ' WXPIN value of window pin k in the set-up: X0_V + k
+  XV_V            = $C3C3_0000          ' the WXPIN span's value
+  YV_V            = $0000_1234          ' the WYPIN span's value
+  M0A_V           = $C000_0000          ' WRPIN: mode 0, A = this pin's OUT bit inverted (SD:3733-3743)
+  REPO_V          = %00001 << 1         ' WRPIN: long repository, TT = 00, no DAC mode (SD:3912)
+  #0, SPK_NONE, SPK_M0A, SPK_REPO
+
+  NI              = 45
+  NSPAN           = 44                  ' the span instructions; RDLONG is index 44
+  I_RDL           = 44
+  #0, FAM_DIR, FAM_OUT, FAM_FLT, FAM_DRV, FAM_BIT, FAM_SPWR, FAM_SPWX, FAM_SPWY, FAM_SPAK, FAM_RDL
+  #0, L_NOSQ, L_FIELD, L_S0, L_S1, L_S2, L_S4, L_CANC, L_SKIP
+  NL              = 8
+  L_PROBE         = 8                   ' the premise slot: RDLUT, MODCZ, the Q read, no span
+  NTL             = 5                   ' the layouts read: S1 S2 S4 CANC SKIP
+
+  ' classes
+  #1, C_TAKEN, C_NOT, C_STALE, C_ELSE, C_HUNG, C_UNST, C_PREM, C_STRAY, C_NA, V_RIG, V_GATE, V_QALW
+  #20, K_FULL, K_WRAP, K_STOP, K_MASK, K_TRUNC, K_ELSE, K_DEL, K_NDEL, K_NOBASE
+
+  ' F02 worker
+  F_SLOT          = $1D0
+  SLOT_N          = 12
+  SN_N            = 16                  ' snapshot: DIRA OUTA DIRB OUTB reg INA INB, Z of P32..P39, spare
+
+  ' run record
+  R_DONE          = 0
+  R_FAM           = 1
+  R_NT            = 2
+  R_DA0           = 3
+  R_OA0           = 4
+  R_B0            = 5
+  R_SPK           = 6
+  R_SLOTP         = 7
+  R_HP            = 8
+  R_OUT           = 10
+  O_QF            = 0                   ' first trial's change masks: DIRA OUTA DIRB OUTB reg INB(window) Z(window)
+  O_QO            = 7                   ' their union over the trials
+  O_QA            = 14                  ' their intersection
+  O_NO            = 21                  ' c_n union, intersection
+  O_NA            = 22
+  O_QVO           = 23                  ' Q after the span, union, intersection
+  O_QVA           = 24
+  O_IBA           = 25                  ' INB before the span, intersection
+  O_FB            = 26                  ' first trial's snapshot before
+  O_FA            = 42                  ' and after
+  O_FR            = 58                  ' first trial's f_r0..f_r7
+  O_CID           = 66
+  OUT_N           = 67
+  REC_N           = 80
+
+  KR_ARM          = 1
+  KR_X            = 2
+  KR_HP           = 3
+  KR_HD           = 4
+  KR_HR           = 5
+  KR_A1           = 6
+  KR_HF           = 7
+  KR_OUT          = 10                  ' base, nop, dt, ptr delta, cog
+  KOUT_N          = 5
+  #1, A_LRD, A_LWR, A_CWR, A_LERD, A_LEWR, A_E67, A_OOR, A_FIFO, A_SWEEP
+
+  ' F14 hub and cog
+  HP_N            = 1024                ' hub pattern P_TAG | i
+  HD_N            = 1040                ' hub destination, sentinel-filled before each run
+  P_TAG           = $A500_0000
+  L_TAG           = $B600_0000          ' LUT pattern L_TAG | j
+  K_BUF           = $180                ' cog block destination; N <= 64 reaches $1BF
+  FF_N            = 64                  ' the FIFO arm's block
+  FF_T            = 8
+  SW_T            = 4
+  NN              = 11                  ' N = 1, 3..10, 16, 64
+  SW_HALF         = NN * 64             ' word cells: min times, then max times
+  SW_B            = SW_HALF * 2
+  SW_EMPTY        = $FFFF               ' a cell the worker never wrote
+  SW_CAP          = $FFFE               ' a time clamped to the cell width
+  CW_A            = 88                  ' cog-write spot checks use image longs 0, 1, 88, 89
+  #0, D_CONST, D_DIFF, D_SUM, D_ADDR, D_CT, D_OTHER
+
+VAR ' ---- Rig State ----
+  long  rec[REC_N]
+  long  slot[SLOT_N]
+  long  raw[48]                         ' first repeat's first-trial snapshot before, after, registers
+  long  rcs[NREPS]
+  long  rmk[NREPS]
+  long  rqo[NREPS]
+  long  rno[NREPS]
+  long  rw[16]
+  long  ccl[NI * NL]                    ' per instruction and layout: class, mask, Q after
+  long  cvl[NI * NL]
+  long  cqv[NI * NL]
+  long  crd[NTL * NI]                   ' per layout read and instruction: the reading
+  long  ef108
+  long  hp                              ' 32-byte aligned hub pattern
+  long  hd                              ' 32-byte aligned hub destination
+  long  rok                             ' every F14 ruler held
+  long  hpraw[HP_N + 8]
+  long  hdraw[HD_N + 8]
+  long  lutd[512]
+  long  ffr[32]
+  long  ffa[32]
+  long  kpv[4]
+  word  swa[SW_B]                       ' sweep cells, one word each
+  word  swb[SW_B]
+  long  guardEnd
+
+PUB main()
+'' Check the pins and the layout, run F02 and F14, clean the pins up.
+''
+
+  p0(string("=== test-evidence-trust-pj-setq-spans ==="))
+  p0(string("legend: class 1 TAKEN, 2 NOT TAKEN, 3 STALE (Q from RDLUT), 4 OTHER, 5 HUNG, 6 trials or repeats disagree, 7 premise failed, 8 stray register, 9 none, 10 RIG FAIL, 11 EF-108 gate, 12 TAKEN with Q used without SETQ"))
+  p0(string("legend: layouts 0 NOSQ, 1 FIELD, 2 S0, 3 S1, 4 S2, 5 S4, 6 CANC, 7 SKIP; mask bit k = base + k"))
+  p0(string("legend: F14 class 20 FULL, 21 WRAP, 22 STOP, 23 MASK9, 24 TRUNC9, 25 OTHER, 26 DELAYED, 27 NOT DELAYED"))
+  hp := (@hpraw + 31) & !31
+  hd := (@hdraw + 31) & !31
+  if not pins_ok()
+    p0(string("RIG FAIL: a pin constant, or a pin a case can reach, is outside P0..P7, P32..P47; nothing runs"))
+  elseif not tables()
+    p0(string("RIG FAIL: a worker image or the slot is not laid out as the rig computes it; nothing runs"))
+  else
+    cleanup()
+    f02_all()
+    f14_all()
+    cleanup()
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ---------------------------------------------------------------- common
+
+PRI freepin(p) : ok
+' The pin is in the free set.
+'
+' @param p - pin number
+' @returns ok - TRUE when it is
+
+  ok := (p >= FREE_A_LO and p <= FREE_A_HI) or (p >= FREE_B_LO and p <= FREE_B_HI)
+
+PRI pins_ok() : ok | p
+' A check of the constants against each other: every pin constant, and
+' every pin the widest span from each base reaches, is in the free set.  It
+' fails only when a constant is edited; the run-time guard is the worker's
+' PA_WIN mask and the constant pin numbers of the cog images.
+'
+' @returns ok - TRUE when they are
+
+  ok := FREE_A_LO == 0 and FREE_A_HI == 7 and FREE_B_LO == 32 and FREE_B_HI == 47
+  ok := ok and PS_BASE == 32 and PS_MASKB == $FF and PA_WIN == $FF
+  repeat p from PA_BASE to PA_BASE + SPAN_MAX - 1
+    ok := ok and freepin(p)
+  repeat p from 0 to 7
+    if PA_WIN & (1 << p)
+      ok := ok and freepin(p)
+  repeat p from PS_BASE to PS_BASE + PS_N - 1
+    ok := ok and freepin(p)
+  ok := ok and Q_SPAN + 1 <= SPAN_MAX and Q_LUT + 1 <= SPAN_MAX and F_CNT + 1 <= SPAN_MAX
+  ok := ok and PA_BASE + SPAN_MAX - 1 <= 31  ' no wrap within DIRA
+
+PRI go(img) : ok | cog, t0
+' Run one worker in a fresh cog and wait for its DONE.
+'
+' @param img - hub address of the worker image
+' @returns ok - TRUE when it wrote DONE in time
+
+' Local Variables:
+' @local cog - the worker cog
+' @local t0 - CT at the launch
+
+  rec[R_DONE] := 0
+  cog := coginit(COGEXEC_NEW, img, @rec)
+  if cog < 0
+    p0(string("RIG FAIL: no free cog for a run"))
+    return FALSE
+  t0 := getct()
+  repeat until rec[R_DONE] == DONE_V
+    if getct() - t0 > clkfreq / 1000 * STEP_MS
+      cogstop(cog)
+      return FALSE
+  cogstop(cog)
+  ok := TRUE
+
+PRI cleanup()
+' Smart-pin mode 0 on every free pin, from a fresh cog.
+'
+
+  if not go(@z_ent)
+    p0(string("RIG FAIL: the clean-up worker did not finish"))
+
+PRI cga(p) : r
+' Cog address of a label in the F02 worker image.
+'
+' @param p - hub address of the label
+' @returns r - its cog address
+
+  r := (p - @f_ent) >> 2
+
+PRI cgk(p) : r
+' Cog address of a label in the F14 worker image.
+'
+' @param p - hub address of the label
+' @returns r - its cog address
+
+  r := (p - @k_ent) >> 2
+
+PRI tables() : ok | k
+' The worker images are laid out as the rig computes them, and the helper
+' words are the ones the CSV gives.
+'
+' @returns ok - TRUE when they are
+
+  ok := cga(@f_slt) == F_SLOT and cga(@f_cid) < F_SLOT and cga(@f_cid) - cga(@f_qf) == OUT_N - 1
+  ok := ok and cga(@f_fb) - cga(@f_qf) == O_FB and cga(@f_fr) - cga(@f_qf) == O_FR and cga(@f_iba) - cga(@f_qf) == O_IBA
+  ok := ok and @t_back - @t_ins == (NI + 10) * 4
+  ok := ok and long[@t_setq] == $FD64_0628             ' SETQ #3: 1101011 00L D 000101000 (SD:5317)
+  ok := ok and long[@t_skip] == $FD64_0431             ' SKIP #%10: 1101011 00L D 000110001 (CSV:349)
+  ok := ok and (long[@t_canc] >> 28) <> $F and (long[@t_canc] & $0FFF_FFFF) == (long[@t_add] & $0FFF_FFFF)
+  ok := ok and cgk(@k_cend) <= K_BUF and cgk(@k_kcid) - cgk(@k_base) == KOUT_N - 1
+  ok := ok and cgk(@k_code) > CW_A + 1 and cgk(@k_op0) > CW_A + 1
+  repeat k from 0 to 1
+    ok := ok and long[@k_ent][k] <> SENT and long[@k_ent][CW_A + k] <> SENT
+
+' ---------------------------------------------------------------- F02 tables
+
+PRI fam(i) : f
+' The instruction's family.
+'
+' @param i - the instruction
+' @returns f - FAM_xxx
+
+  if i < 40
+    f := i >> 3
+  else
+    f := FAM_SPWR + i - 40
+
+PRI iname(i) : p
+' The instruction's name.
+'
+' @param i - the instruction
+' @returns p - the string
+
+  p := lookupz(i: string("DIRL"), string("DIRH"), string("DIRC"), string("DIRNC"), string("DIRZ"), string("DIRNZ"), {
+}   string("DIRRND"), string("DIRNOT"), string("OUTL"), string("OUTH"), string("OUTC"), string("OUTNC"), {
+}   string("OUTZ"), string("OUTNZ"), string("OUTRND"), string("OUTNOT"), string("FLTL"), string("FLTH"), {
+}   string("FLTC"), string("FLTNC"), string("FLTZ"), string("FLTNZ"), string("FLTRND"), string("FLTNOT"), {
+}   string("DRVL"), string("DRVH"), string("DRVC"), string("DRVNC"), string("DRVZ"), string("DRVNZ"), {
+}   string("DRVRND"), string("DRVNOT"), string("BITL"), string("BITH"), string("BITC"), string("BITNC"), {
+}   string("BITZ"), string("BITNZ"), string("BITRND"), string("BITNOT"), string("WRPIN"), string("WXPIN"), {
+}   string("WYPIN"), string("AKPIN"), string("RDLONG"))
+
+PRI lname(l) : p
+' The layout's name.
+'
+' @param l - the layout
+' @returns p - the string
+
+  p := lookupz(l: string("NOSQ"), string("FIELD"), string("S0"), string("S1"), string("S2"), string("S4"), {
+}   string("CANC"), string("SKIP"))
+
+PRI expn(l) : n
+' The ADDs a layout executes.
+'
+' @param l - the layout
+' @returns n - the count c_n must read
+
+  n := lookupz(l: 0, 0, 0, 1, 2, 4, 0, 0)
+
+PRI tlay(t) : l
+' The layout of read-layout index t.
+'
+' @param t - 0..4
+' @returns l - L_S1, L_S2, L_S4, L_CANC or L_SKIP
+
+  l := lookupz(t: L_S1, L_S2, L_S4, L_CANC, L_SKIP)
+
+PRI fword(i) : w
+' The FIELD form of instruction i: its template with count F_CNT in the
+' span field (D[7:6] for DIRx..DRVx, S[6:5] for BITx, S[7:6] for the smart pins).
+'
+' @param i - the instruction
+' @returns w - the word
+
+  w := long[@t_ins][i]
+  if i < 32
+    w |= F_CNT << 15
+  elseif i < 40
+    w |= F_CNT << 5
+  else
+    w |= F_CNT << 6
+
+PRI wcheck(i) : ok | w, f, v, wf
+' The template and its FIELD form are the words the CSV gives for the
+' instruction (opcode, C = Z = 0, the immediate bit, D, S).
+'
+' @param i - the instruction
+' @returns ok - TRUE when they are
+
+  w := long[@t_ins][i]
+  f := fam(i)
+  v := i & 7
+  wf := fword(i)
+  ok := (w >> 28) == $F
+  if i < 32                                        ' CSV:373-404: 1101011 CZL D 0010xxxxx
+    ok := ok and ((w >> 21) & $7F) == $6B and ((w >> 19) & 3) == 0 and ((w >> 18) & 1) == 1
+    ok := ok and ((w >> 9) & $1FF) == PA_BASE and (w & $1FF) == $040 + i
+    ok := ok and ((wf >> 9) & $1FF) == PA_BASE | F_CNT << 6
+  elseif f == FAM_BIT                              ' CSV:66-73: 0100xxx CZI D S
+    ok := ok and ((w >> 21) & $7F) == $20 + v and ((w >> 19) & 3) == 0 and ((w >> 18) & 1) == 1
+    ok := ok and ((w >> 9) & $1FF) == cga(@f_b) and (w & $1FF) == BB_BASE
+    ok := ok and (wf & $1FF) == BB_BASE | F_CNT << 5
+  elseif f == FAM_RDL                              ' CSV:178: 1011000 CZI D S
+    ok := ok and ((w >> 21) & $7F) == $58 and ((w >> 18) & 7) == 0
+    ok := ok and ((w >> 9) & $1FF) == cga(@f_r0) and (w & $1FF) == cga(@f_hp)
+  else                                             ' CSV:240-243
+    ok := ok and ((w >> 18) & 1) == 1 and (w & $1FF) == PS_BASE and (wf & $1FF) == PS_BASE | F_CNT << 6
+    case f
+      FAM_SPWR:
+        ok := ok and ((w >> 20) & $FF) == $C0 and ((w >> 19) & 1) == 0 and ((w >> 9) & $1FF) == cga(@f_repo)
+      FAM_SPWX:
+        ok := ok and ((w >> 20) & $FF) == $C1 and ((w >> 19) & 1) == 0 and ((w >> 9) & $1FF) == cga(@f_xv)
+      FAM_SPWY:
+        ok := ok and ((w >> 20) & $FF) == $C2 and ((w >> 19) & 1) == 0 and ((w >> 9) & $1FF) == cga(@f_yv)
+      FAM_SPAK:
+        ok := ok and ((w >> 20) & $FF) == $C0 and ((w >> 19) & 1) == 1 and ((w >> 9) & $1FF) == 1
+
+PRI czword(i) : w | v
+' The MODCZ word of the instruction's set-up: C = 1 for the C variant, Z = 1
+' for the Z variant, otherwise C = Z = 0.
+'
+' @param i - the instruction
+' @returns w - the word
+
+  v := i & 7
+  if i < 40 and v == 2
+    w := long[@t_cz10]
+  elseif i < 40 and v == 4
+    w := long[@t_cz01]
+  else
+    w := long[@t_cz00]
+
+PRI compose(i, l) | n, k
+' Build the slot of instruction i in layout l (L_PROBE: no span word).
+'
+' @param i - the instruction
+' @param l - the layout
+
+  n := 0
+  slot[n++] := long[@t_rdlut]
+  slot[n++] := czword(i)
+  case l
+    L_S0:
+      slot[n++] := long[@t_setq]
+    L_S1, L_S2, L_S4:
+      slot[n++] := long[@t_setq]
+      repeat expn(l)
+        slot[n++] := long[@t_add]
+    L_CANC:
+      slot[n++] := long[@t_setq]
+      slot[n++] := long[@t_canc]
+    L_SKIP:
+      slot[n++] := long[@t_skip]
+      slot[n++] := long[@t_setq]
+      slot[n++] := long[@t_add]
+  if l == L_FIELD
+    slot[n++] := fword(i)
+  elseif l <> L_PROBE
+    slot[n++] := long[@t_ins][i]
+  slot[n++] := long[@t_mq0]
+  slot[n++] := long[@t_mq1]
+  repeat k from n to SLOT_N - 1
+    slot[k] := long[@t_back]
+
+PRI setrec(i) | f, allone, da0, oa0, b0, spk
+' Fill the run record for instruction i.
+'
+' @param i - the instruction
+
+  f := fam(i)
+  allone := i < 40 and (i & 7) == 0               ' the L variants start all ones
+  da0 := 0
+  oa0 := 0
+  b0 := 0
+  spk := SPK_NONE
+  case f
+    FAM_DIR:
+      da0 := allone ? PA_WIN : 0
+    FAM_OUT, FAM_DRV:
+      oa0 := allone ? PA_WIN : 0
+    FAM_FLT:
+      da0 := PA_WIN
+      oa0 := allone ? PA_WIN : 0
+    FAM_BIT:
+      b0 := allone ? $FFFF_FFFF : 0
+    FAM_SPWR:
+      spk := SPK_M0A
+    FAM_SPWX, FAM_SPWY, FAM_SPAK:
+      spk := SPK_REPO
+  longfill(@rec, SENT, REC_N)
+  rec[R_FAM] := f
+  rec[R_NT] := NT
+  rec[R_DA0] := da0
+  rec[R_OA0] := oa0
+  rec[R_B0] := b0
+  rec[R_SPK] := spk
+  rec[R_SLOTP] := @slot
+  rec[R_HP] := hp
+
+' ---------------------------------------------------------------- F02 classes
+
+PRI q(o, k) : v
+' One change mask from the record.
+'
+' @param o - O_QF, O_QO or O_QA
+' @param k - 0 DIRA, 1 OUTA, 2 DIRB, 3 OUTB, 4 register, 5 INB window, 6 Z window
+' @returns v - the mask
+
+  v := rec[R_OUT + o + k]
+
+PRI fcls(i, l) : cls, m | f, rnd, st, k, bb
+' The class of one run of instruction i in layout l.
+'
+' @param i - the instruction
+' @param l - the layout
+' @returns cls - the class, m - the mask (or the failing value)
+
+  f := fam(i)
+  rnd := i < 40 and (i & 7) == 6
+  if rec[R_OUT + O_NO] <> rec[R_OUT + O_NA] or rec[R_OUT + O_NO] <> expn(l)
+    return C_PREM, rec[R_OUT + O_NO]
+  if f >= FAM_SPWR and f <= FAM_SPAK
+    if (rec[R_OUT + O_IBA] & PS_MASKB) <> PS_MASKB
+      return C_PREM, rec[R_OUT + O_IBA]
+    if f == FAM_SPWX
+      repeat k from 0 to PS_N - 1
+        if rec[R_OUT + O_FB + 7 + k] <> X0_V + k
+          return C_PREM, rec[R_OUT + O_FB + 7 + k]
+  st := q(O_QO, 2) | q(O_QO, 3)                   ' no case writes DIRB or OUTB between the snapshots
+  case f
+    FAM_DIR:
+      st |= q(O_QO, 1) | (q(O_QO, 0) & !PA_WIN) | q(O_QO, 4)
+      k := 0
+    FAM_OUT:
+      st |= q(O_QO, 0) | (q(O_QO, 1) & !PA_WIN) | q(O_QO, 4)
+      k := 1
+    FAM_FLT, FAM_DRV:
+      st |= (q(O_QO, 0) & !PA_WIN) | (q(O_QO, 1) & !PA_WIN) | q(O_QO, 4)
+      k := 0
+    FAM_BIT, FAM_RDL:
+      st |= q(O_QO, 0) | q(O_QO, 1)
+      k := 4
+    FAM_SPWR, FAM_SPWY, FAM_SPAK:
+      st |= q(O_QO, 0) | q(O_QO, 1) | q(O_QO, 4)
+      k := 5
+    FAM_SPWX:
+      st |= q(O_QO, 0) | q(O_QO, 1) | q(O_QO, 4)
+      k := 6
+  if st
+    return C_STRAY, st
+  if rnd and f <> FAM_FLT and f <> FAM_DRV
+    m := q(O_QO, k)
+  else
+    if q(O_QF, k) <> q(O_QO, k) or q(O_QF, k) <> q(O_QA, k)
+      return C_UNST, q(O_QO, k)
+    m := q(O_QF, k)
+  if f == FAM_FLT or f == FAM_DRV                 ' OUT must change on the pins DIR did
+    if rnd
+      if q(O_QO, 1) <> m
+        return C_ELSE, q(O_QO, 1) | $8000_0000
+    else
+      if q(O_QF, 1) <> q(O_QO, 1) or q(O_QF, 1) <> q(O_QA, 1)
+        return C_UNST, q(O_QO, 1)
+      if q(O_QF, 1) <> m
+        return C_ELSE, q(O_QF, 1) | $8000_0000
+  if f == FAM_RDL
+    repeat k from 0 to 7
+      if (m & (1 << k)) and rec[R_OUT + O_FR + k] <> long[hp][k]
+        return C_ELSE, m | $8000_0000
+  if f == FAM_SPWX
+    repeat k from 0 to PS_N - 1
+      if (m & (1 << k)) and rec[R_OUT + O_FA + 7 + k] <> XV_V
+        return C_ELSE, m | $8000_0000
+  bb := 0
+  if f == FAM_BIT
+    bb := BB_BASE
+  elseif f <= FAM_DRV
+    bb := PA_BASE
+  if m == $F << bb
+    return C_TAKEN, m
+  if m == 1 << bb
+    return C_NOT, m
+  if m == 7 << bb
+    return C_STALE, m
+  return C_ELSE, m
+
+' ---------------------------------------------------------------- F02 runs
+
+PRI run_case(i, l) | r, ok, cls, m, ix
+' Run one instruction in one layout NREPS times in fresh cogs, print the raw
+' values and store the case's class.
+'
+' @param i - the instruction
+' @param l - the layout
+
+  longfill(@raw, 0, 48)                         ' a hung first repeat prints zeros, not the last case
+  compose(i, l)
+  repeat r from 0 to NREPS - 1
+    setrec(i)
+    ok := go(@f_ent)
+    if not ok
+      rcs[r] := C_HUNG
+      rmk[r] := 0
+      rqo[r] := 0
+      rno[r] := 0
+      cleanup()
+    else
+      rcs[r], rmk[r] := fcls(i, l)
+      rqo[r] := rec[R_OUT + O_QVO]
+      rno[r] := rec[R_OUT + O_NO]
+      if r == 0
+        longmove(@raw, @rec[R_OUT + O_FB], 40)
+  cls := rcs[0]
+  m := rmk[0]
+  repeat r from 0 to NREPS - 1
+    if rcs[r] == C_HUNG
+      cls := C_HUNG
+  if cls <> C_HUNG
+    repeat r from 1 to NREPS - 1
+      if rcs[r] <> rcs[0] or rmk[r] <> rmk[0]
+        cls := C_UNST
+  ix := i * NL + l
+  ccl[ix] := cls
+  cvl[ix] := m
+  cqv[ix] := rqo[0]
+  repeat r from 0 to NREPS - 1
+    rw[r * 4] := rcs[r]
+    rw[r * 4 + 1] := rmk[r]
+    rw[r * 4 + 2] := rno[r]
+    rw[r * 4 + 3] := rqo[r]
+  debug("CASE ", zstr_(iname(i)), " ", zstr_(lname(l)), " class ", udec_(cls), " mask ", uhex_long_(m), " [class mask c_n Q-after] per repeat ", uhex_long_array_(@rw, 12))
+  debug("  first trial [DIRA OUTA DIRB OUTB reg INA INB] before ", uhex_long_array_(@raw, 7), " after ", uhex_long_array_(@raw[16], 7))
+  if fam(i) >= FAM_SPWR and fam(i) <= FAM_SPAK
+    debug("  Z of P32..P39 before ", uhex_long_array_(@raw[7], 8), " after ", uhex_long_array_(@raw[23], 8))
+  elseif fam(i) == FAM_RDL
+    debug("  f_r0..f_r7 after ", uhex_long_array_(@raw[32], 8))
+
+PRI run_probe(i) : ok | r
+' The premise of the no-SETQ controls: the slot's RDLUT puts 2 in Q.  The
+' probe slot is RDLUT, MODCZ and the Q read with no span instruction, run
+' NREPS times in fresh cogs with instruction i's set-up.
+'
+' @param i - the instruction
+' @returns ok - TRUE when every repeat read Q = 2 in every trial, with c_n = 0
+
+  compose(i, L_PROBE)
+  ok := TRUE
+  repeat r from 0 to NREPS - 1
+    setrec(i)
+    if go(@f_ent)
+      rw[r * 2] := rec[R_OUT + O_QVO]
+      rw[r * 2 + 1] := rec[R_OUT + O_QVA]
+      ok := ok and rec[R_OUT + O_QVO] == Q_LUT and rec[R_OUT + O_QVA] == Q_LUT
+      ok := ok and rec[R_OUT + O_NO] == 0 and rec[R_OUT + O_NA] == 0
+    else
+      rw[r * 2] := 0
+      rw[r * 2 + 1] := 0
+      ok := FALSE
+      cleanup()
+  debug("PROBE ", zstr_(iname(i)), " Q after RDLUT with no span [union intersection] per repeat ", uhex_long_array_(@rw, 6), " premise held (1 yes) ", udec_(ok ? 1 : 0))
+
+PRI run_instr(i) | l, t, wok, pok, mode, c0, cn, cf, ix, rd
+' Check the instruction's words; when they hold, run the probe and every
+' layout, decide the controls and print the verdicts.
+'
+' @param i - the instruction
+
+' Local Variables:
+' @local wok - the template words are the CSV's
+' @local pok - the probe read Q = 2
+
+  wok := wcheck(i)
+  pok := FALSE
+  if wok
+    pok := run_probe(i)
+  repeat l from L_NOSQ to L_SKIP
+    if not wok or (i == I_RDL and l == L_FIELD)
+      ccl[i * NL + l] := C_NA
+      cvl[i * NL + l] := 0
+      cqv[i * NL + l] := 0
+      next
+    run_case(i, l)
+  c0 := ccl[i * NL + L_S0]
+  cn := ccl[i * NL + L_NOSQ]
+  cf := ccl[i * NL + L_FIELD]
+  mode := 0
+  if not wok
+    pvh(i, string("RIG FAIL, a template word is not the CSV's form for this instruction, so it was not run; words"), long[@t_ins][i], fword(i))
+  elseif not pok
+    pvi(i, string("RIG FAIL, the probe did not read Q = 2 after RDLUT, so the no-SETQ controls test nothing"))
+  elseif c0 <> C_TAKEN
+    pvh(i, string("RIG FAIL, the S0 control (SETQ #3 adjacent) did not read TAKEN; class, mask"), c0, cvl[i * NL + L_S0])
+  elseif cn == C_NOT and (i == I_RDL or cf == C_TAKEN)
+    mode := 1
+    pvh(i, string("CONTROLS: probe Q = 2, S0 TAKEN, NOSQ NOT TAKEN, FIELD TAKEN (none for RDLONG); Q after the span in NOSQ, FIELD"), cqv[i * NL + L_NOSQ], cqv[i * NL + L_FIELD])
+  elseif cn == C_STALE and (i == I_RDL or cf == C_STALE)
+    mode := 2
+    pvh(i, string("CONTROLS: probe Q = 2, S0 TAKEN; NOSQ and FIELD read STALE: the span uses Q (RDLUT's 2) with no SETQ; Q after in NOSQ, FIELD"), cqv[i * NL + L_NOSQ], cqv[i * NL + L_FIELD])
+  else
+    pvh(i, string("RIG FAIL, the NOSQ or FIELD control is neither NOT TAKEN/TAKEN nor STALE/STALE; classes NOSQ, FIELD"), cn, cf)
+  if i == I_RDL
+    ef108 := mode <> 0 and ccl[i * NL + L_CANC] == C_NOT and ccl[i * NL + L_SKIP] == C_NOT
+    if ef108
+      pvi(i, string("CONTROL: CANC and SKIP read one long: EF-108 reproduced"))
+    else
+      pvh(i, string("CONTROL FAILED, EF-108 not reproduced: every CANC and SKIP reading is NO READING; classes CANC, SKIP"), ccl[i * NL + L_CANC], ccl[i * NL + L_SKIP])
+  repeat t from 0 to NTL - 1
+    l := tlay(t)
+    ix := i * NL + l
+    if i == I_RDL and (l == L_CANC or l == L_SKIP)
+      rd := C_NA
+    elseif mode == 0
+      rd := V_RIG
+    elseif (l == L_CANC or l == L_SKIP) and not ef108
+      rd := V_GATE
+      pvl(i, l, string("NO READING, the EF-108 control failed"), 0)
+    else
+      rd := ccl[ix]
+      if mode == 2 and rd == C_TAKEN
+        rd := V_QALW
+      say(i, l, rd, cvl[ix], cqv[ix])
+    crd[t * NI + i] := rd
+
+PRI say(i, l, c, m, qv)
+' Print one reading.
+'
+' @param i - the instruction
+' @param l - the layout
+' @param c - the class
+' @param m - the mask
+' @param qv - Q after the span
+
+  case c
+    C_TAKEN:
+      pvl(i, l, string("TAKEN: the span covered Q+1 = 4; Q after"), qv)
+    V_QALW:
+      pvl(i, l, string("TAKEN, with the span using Q without SETQ (see the controls); Q after"), qv)
+    C_NOT:
+      pvl(i, l, string("NOT TAKEN: the span covered one; Q after"), qv)
+    C_STALE:
+      pvl(i, l, string("OTHER: the span covered 3, RDLUT's Q, mask"), m)
+    C_ELSE:
+      pvl(i, l, string("OTHER: mask (bit 31 set: OUT or values disagree)"), m)
+    C_STRAY:
+      pvl(i, l, string("OTHER: a register this instruction does not write changed, mask"), m)
+    C_HUNG:
+      pvl(i, l, string("NO READING, a repeat hung"), 0)
+    C_UNST:
+      pvl(i, l, string("NO READING, the trials or the repeats disagreed; mask"), m)
+    C_PREM:
+      pvl(i, l, string("NO READING, a premise failed (c_n, or the smart pins' IN or Z before); value"), m)
+    other:
+      pvl(i, l, string("NO READING, class"), c)
+
+PRI f02_all() | i
+' Run RDLONG first (the EF-108 control), then the 44 span instructions, then
+' print the summaries.
+'
+
+  p0(string("=== F02: a SETQ separated from a span instruction ==="))
+  ef108 := FALSE
+  run_instr(I_RDL)
+  repeat i from 0 to NSPAN - 1
+    run_instr(i)
+  f02_summaries()
+
+PRI f02_summaries() | t
+' The MAP and SUMMARY lines of every read layout.
+'
+
+  repeat t from 0 to NTL - 1
+    debug("MAP ", zstr_(lname(tlay(t))), " reading per instruction (DIRL..AKPIN, RDLONG) ", udec_long_array_(@crd[t * NI], NI))
+    summ(t, 0, NSPAN - 1, string("all 44 spans"))
+    summ(t, 0, 7, string("DIRx"))
+    summ(t, 8, 15, string("OUTx"))
+    summ(t, 16, 23, string("FLTx"))
+    summ(t, 24, 31, string("DRVx"))
+    summ(t, 32, 39, string("BITx"))
+    summ(t, 40, 43, string("WRPIN WXPIN WYPIN AKPIN"))
+    if tlay(t) <> L_CANC and tlay(t) <> L_SKIP
+      summ(t, I_RDL, I_RDL, string("RDLONG"))
+
+PRI summ(t, lo, hi, pN) | i, c, n, kTk, kNt, kQa, kOt, kNr, fo, sm, kinds, rk
+' One summary line: the readings of instructions lo..hi in read layout t.
+'
+' @param t - the read layout
+' @param lo - first instruction
+' @param hi - last instruction
+' @param pN - the group's name
+
+' Local Variables:
+' @local kTk - cases TAKEN
+' @local kNt - cases NOT TAKEN
+' @local kQa - cases TAKEN with Q used without SETQ
+' @local kOt - cases OTHER
+' @local kNr - cases with no reading
+' @local fo - first OTHER case
+' @local sm - every OTHER case has the same class and mask
+' @local kinds - how many recognised readings occur
+' @local rk - the recognised reading, when there is one
+
+  kTk := 0
+  kNt := 0
+  kQa := 0
+  kOt := 0
+  kNr := 0
+  fo := -1
+  sm := TRUE
+  repeat i from lo to hi
+    c := crd[t * NI + i]
+    case c
+      C_TAKEN: kTk++
+      C_NOT:   kNt++
+      V_QALW:  kQa++
+      C_ELSE, C_STALE, C_STRAY:
+        kOt++
+        if fo == -1
+          fo := i
+        elseif c <> crd[t * NI + fo] or cvl[i * NL + tlay(t)] <> cvl[fo * NL + tlay(t)]
+          sm := FALSE
+      other:   kNr++
+  n := hi - lo + 1
+  kinds := (kTk > 0 ? 1 : 0) + (kNt > 0 ? 1 : 0) + (kQa > 0 ? 1 : 0)
+  rk := kTk ? C_TAKEN : (kNt ? C_NOT : V_QALW)
+  debug("SUMMARY ", zstr_(lname(tlay(t))), " ", zstr_(pN), " [TAKEN NOTTAKEN TAKEN-QALWAYS OTHER NOREADING] of ", udec_(n), ": ", udec_(kTk), " ", udec_(kNt), " ", udec_(kQa), " ", udec_(kOt), " ", udec_(kNr))
+  if kNr == n
+    psum(t, pN, string("NO READING, no case gave a reading"), 0)
+  elseif kinds == 0 and kNr == 0 and sm
+    psum(t, pN, string("OTHER, every case read the same mask"), cvl[fo * NL + tlay(t)])
+  elseif kinds == 0
+    psum(t, pN, string("OTHER, no recognised reading (the masks differ, or some gave none); see the cases"), 0)
+  elseif kinds > 1
+    psum(t, pN, string("MIXED, the cases gave different recognised readings; see the MAP"), 0)
+  elseif kOt == 0 and kNr == 0
+    psum(t, pN, string("one reading in every case (1 TAKEN, 2 NOT TAKEN, 12 TAKEN-QALWAYS)"), rk)
+  elseif kOt == 0
+    psum(t, pN, string("one reading in every case that read, the rest NO READING (1 TAKEN, 2 NOT TAKEN, 12 TAKEN-QALWAYS)"), rk)
+  else
+    psum(t, pN, string("one reading where recognised, at least one OTHER; see the cases (1 TAKEN, 2 NOT TAKEN, 12 TAKEN-QALWAYS)"), rk)
+
+' ---------------------------------------------------------------- F14
+
+PRI kgo(arm, x, a1, hr) : ok
+' Run one F14 arm in a fresh cog, the hub destination sentinel-filled first.
+'
+' @param arm - A_xxx
+' @param x - the count register
+' @param a1 - the arm's parameter
+' @param hr - hub address of the arm's result area
+' @returns ok - TRUE when it finished
+
+  longfill(@rec, SENT, REC_N)
+  longfill(hd, SENT, HD_N)
+  rec[KR_ARM] := arm
+  rec[KR_X] := x
+  rec[KR_HP] := hp
+  rec[KR_HD] := hd
+  rec[KR_HR] := hr
+  rec[KR_A1] := a1
+  rec[KR_HF] := hp
+  ok := go(@k_ent)
+  if ok and (rec[KR_OUT] <> 2 or rec[KR_OUT + 1] <> 16)
+    rok := FALSE
+    p2(string("RULER FAILED: GETCT pair (EF-035: 2), 8 NOPs (CSV:25: 16)"), rec[KR_OUT], rec[KR_OUT + 1])
+
+PRI lpred(j, s1, c1, o1, s2, c2, o2, tag) : v
+' The value a prediction puts at index j: tag | (o + j - s) inside a
+' segment, SENT outside both.
+'
+' @param j - the index
+' @param s1 - first segment start
+' @param c1 - its count
+' @param o1 - its source start
+' @param s2 - second segment start
+' @param c2 - its count
+' @param o2 - its source start
+' @param tag - P_TAG or L_TAG
+' @returns v - the value
+
+  if j >= s1 and j < s1 + c1
+    return tag | (o1 + j - s1)
+  if j >= s2 and j < s2 + c2
+    return tag | (o2 + j - s2)
+  return SENT
+
+PRI lmatch(s1, c1, o1, s2, c2, o2) : ok | j
+' The LUT dump equals the prediction of hub pattern longs at those segments.
+'
+' @returns ok - TRUE when every one of the 512 longs does
+
+  repeat j from 0 to 511
+    if lutd[j] <> lpred(j, s1, c1, o1, s2, c2, o2, P_TAG)
+      return FALSE
+  ok := TRUE
+
+PRI hmatch(s1, c1, o1, s2, c2, o2) : ok | j
+' The hub destination equals the prediction of LUT pattern longs at those
+' segments, and sentinel everywhere else.
+'
+' @returns ok - TRUE when every one of the HD_N longs does
+
+  repeat j from 0 to HD_N - 1
+    if long[hd][j] <> lpred(j, s1, c1, o1, s2, c2, o2, L_TAG)
+      return FALSE
+  ok := TRUE
+
+PRI nsent(p, n) : c | j
+' How many of n longs are not SENT.
+'
+' @param p - hub address
+' @param n - count
+' @returns c - the count
+
+  c := 0
+  repeat j from 0 to n - 1
+    if long[p][j] <> SENT
+      c++
+
+PRI kcls(op, x) : c | m, im
+' The class of one count-limit run.
+'
+' @param op - 0 LUT read, 1 LUT write, 2 cog write
+' @param x - the count register
+' @returns c - K_xxx
+
+  m := x & $1FF
+  if op == 0
+    if x == 511
+      return lmatch(0, 512, 0, 0, 0, 0) ? K_FULL : K_ELSE
+    if lmatch(0, x - 511, 512, x - 511, 1023 - x, x - 511)
+      return K_WRAP
+    if lmatch(0, 512, 0, 0, 0, 0)
+      return K_STOP
+    if lmatch(0, m + 1, 0, 0, 0, 0)
+      return K_MASK
+    return K_ELSE
+  if op == 1
+    if x == 511
+      return hmatch(0, 512, 0, 0, 0, 0) ? K_FULL : K_ELSE
+    if hmatch(0, 512, 0, 512, x - 511, 0)
+      return K_WRAP
+    if hmatch(0, 512, 0, 0, 0, 0)
+      return K_STOP
+    if hmatch(0, m + 1, 0, 0, 0, 0)
+      return K_MASK
+    return K_ELSE
+  im := @k_ent
+  if x == 511
+    return (long[hd][0] == long[im][0] and long[hd][1] == long[im][1] and long[hd][512] == SENT) ? K_FULL : K_ELSE
+  if long[hd][512] == long[im][0] and long[hd][x + 1] == SENT and (x < 513 or long[hd][513] == long[im][1])
+    return K_WRAP
+  if long[hd][1] == long[im][1] and long[hd][CW_A + 1] <> SENT and long[hd][512] == SENT
+    return K_STOP
+  if long[hd][m + 1] == SENT and long[hd][0] == long[im][0] and (m == 0 or long[hd][1] == long[im][1]) and long[hd][512] == SENT
+    return K_MASK
+  return K_ELSE
+
+PRI kname(c) : p
+' The name of an F14 class.
+'
+' @param c - K_xxx or C_xxx
+' @returns p - the string
+
+  case c
+    K_FULL:  p := string("FULL (x+1 longs, as SD:3261-3281 give)")
+    K_WRAP:  p := string("WRAP: the LUT/cog address wraps at 512 and x+1 longs move")
+    K_STOP:  p := string("STOP: 512 longs move")
+    K_MASK:  p := string("MASK9: (x & $1FF)+1 longs move")
+    K_TRUNC: p := string("TRUNC9: the first address is taken mod 512")
+    K_DEL:   p := string("DELAYED: a loaded block took longer than idle")
+    K_NDEL:  p := string("NOT DELAYED: loaded equal to idle in every phase")
+    K_NOBASE: p := string("NO READING, the idle trials disagreed")
+    C_HUNG:  p := string("NO READING, a repeat hung")
+    C_UNST:  p := string("NO READING, the repeats disagreed")
+    other:   p := string("OTHER: see the raw line")
+
+PRI agree3() : c | r
+' The class of NREPS repeats: the first's when all agree.
+'
+' @returns c - the class
+
+  c := rcs[0]
+  repeat r from 0 to NREPS - 1
+    if rcs[r] == C_HUNG
+      return C_HUNG
+  repeat r from 1 to NREPS - 1
+    if rcs[r] <> rcs[0]
+      return C_UNST
+
+PRI k_count() | op, xi, x, r, c, ctl
+' Count limits: SETQ2 RDLONG, SETQ2 WRLONG, SETQ WRLONG with x = 511
+' (control), 512, 600.
+'
+
+  p0(string("=== F14 count limit (op 0 SETQ2 RDLONG to LUT, 1 SETQ2 WRLONG from LUT, 2 SETQ WRLONG from cog) ==="))
+  repeat op from 0 to 2
+    ctl := FALSE
+    repeat xi from 0 to 2
+      x := lookupz(xi: 511, 512, 600)
+      repeat r from 0 to NREPS - 1
+        if kgo(lookupz(op: A_LRD, A_LWR, A_CWR), x, 0, @lutd)
+          rcs[r] := kcls(op, x)
+        else
+          rcs[r] := C_HUNG
+        if r == 0
+          kraw(op, x)
+      c := agree3()
+      if xi == 0
+        ctl := c == K_FULL
+        if ctl
+          pk(op, x, string("CONTROL"), kname(c))
+        else
+          pk(op, x, string("RIG FAIL, the x = 511 control did not read FULL"), kname(c))
+      elseif not ctl
+        pk(op, x, string("NO READING, the control failed"), kname(c))
+      else
+        pk(op, x, string("reads"), kname(c))
+
+PRI kraw(op, x) | b
+' Print the raw values of a count-limit run.
+'
+' @param op - 0, 1 or 2
+' @param x - the count register
+
+  b := hd
+  if op == 0
+    rw[0] := lutd[0]
+    rw[1] := lutd[1]
+    rw[2] := lutd[88]
+    rw[3] := lutd[89]
+    rw[4] := lutd[511]
+    rw[5] := nsent(@lutd, 512)
+    debug("  RAW op ", udec_(op), " x ", udec_(x), " clocks ", udec_(rec[KR_OUT + 2]), " LUT[0 1 88 89 511] and not-SENT count ", uhex_long_array_(@rw, 6))
+  else
+    rw[0] := long[b][0]
+    rw[1] := long[b][1]
+    rw[2] := long[b][CW_A]
+    rw[3] := long[b][CW_A + 1]
+    rw[4] := long[b][511]
+    rw[5] := long[b][512]
+    rw[6] := long[b][513]
+    rw[7] := long[b][x]
+    rw[8] := long[b][x + 1]
+    rw[9] := nsent(b, HD_N)
+    debug("  RAW op ", udec_(op), " x ", udec_(x), " clocks ", udec_(rec[KR_OUT + 2]), " hub[0 1 88 89 511 512 513 x x+1] and not-SENT count ", uhex_long_array_(@rw, 10))
+    if op == 2 and x == 511
+      debug("  hub[$1F8..$1FF] after SETQ #511 WRLONG from cog $000 (SD:3276: cannot be transferred) ", uhex_long_array_(b + $1F8 * 4, 8), " not-SENT count ", udec_(nsent(b + $1F8 * 4, 8)))
+      debug("  image longs 0 1 88 89 ", uhex_long_(long[@k_ent][0]), " ", uhex_long_(long[@k_ent][1]), " ", uhex_long_(long[@k_ent][CW_A]), " ", uhex_long_(long[@k_ent][CW_A + 1]))
+
+PRI k_end() | op, a, r, c, ctl
+' A SETQ2 #7 block whose first LUT address is $1FC, read and write;
+' control first $100.
+'
+
+  p0(string("=== F14 LUT block from $1FC (op 3 SETQ2 #7 RDLONG, op 4 SETQ2 #7 WRLONG; x = first LUT address) ==="))
+  repeat op from 3 to 4
+    ctl := FALSE
+    repeat a from 0 to 1
+      repeat r from 0 to NREPS - 1
+        if kgo(op == 3 ? A_LERD : A_LEWR, 7, a, @lutd)
+          if op == 3
+            if a == 0
+              rcs[r] := lmatch($100, 8, 0, 0, 0, 0) ? K_FULL : K_ELSE
+            elseif lmatch($1FC, 4, 0, 0, 4, 4)
+              rcs[r] := K_WRAP
+            elseif lmatch($1FC, 4, 0, 0, 0, 0)
+              rcs[r] := K_STOP
+            else
+              rcs[r] := K_ELSE
+          else
+            if a == 0
+              rcs[r] := hmatch(0, 8, $100, 0, 0, 0) ? K_FULL : K_ELSE
+            elseif hmatch(0, 4, $1FC, 4, 4, 0)
+              rcs[r] := K_WRAP
+            elseif hmatch(0, 4, $1FC, 0, 0, 0)
+              rcs[r] := K_STOP
+            else
+              rcs[r] := K_ELSE
+        else
+          rcs[r] := C_HUNG
+        if r == 0
+          if op == 3
+            debug("  RAW op 3 first ", uhex_(a ? $1FC : $100), " LUT[$1FC..$1FF] ", uhex_long_array_(@lutd[$1FC], 4), " LUT[0..3] ", uhex_long_array_(@lutd, 4), " LUT[$100..$107] ", uhex_long_array_(@lutd[$100], 8), " not-SENT ", udec_(nsent(@lutd, 512)))
+          else
+            debug("  RAW op 4 first ", uhex_(a ? $1FC : $100), " hub[0..9] ", uhex_long_array_(hd, 10), " not-SENT ", udec_(nsent(hd, HD_N)))
+      c := agree3()
+      if a == 0
+        ctl := c == K_FULL
+        pk(op, $100, ctl ? string("CONTROL") : string("RIG FAIL, the first-$100 control did not read FULL"), kname(c))
+      elseif not ctl
+        pk(op, $1FC, string("NO READING, the control failed"), kname(c))
+      else
+        pk(op, $1FC, string("reads"), kname(c))
+
+PRI k_e67oor() | a, r, c, ok
+' The EF-067 control (SETQ2 #3, ALTD, RDLONG 0,PTRA++), then ALTD with a
+' first LUT address of $204.
+'
+
+  p0(string("=== F14 EF-067 control and ALTD first address $204 (op 5 plain, 6 with ALTD, 7 ALTD $204; x = ptr delta) ==="))
+  ok := TRUE
+  repeat a from 0 to 1
+    repeat r from 0 to NREPS - 1
+      if kgo(A_E67, 0, a, @lutd)
+        rcs[r] := (lmatch($040, 4, 0, 0, 0, 0) and rec[KR_OUT + 3] == (a ? 4 : 16)) ? K_FULL : K_ELSE
+      else
+        rcs[r] := C_HUNG
+      if r == 0
+        debug("  RAW op ", udec_(5 + a), " PTRA delta ", sdec_(rec[KR_OUT + 3]), " LUT[$040..$043] ", uhex_long_array_(@lutd[$040], 4), " not-SENT ", udec_(nsent(@lutd, 512)))
+    c := agree3()
+    ok := ok and c == K_FULL
+    pk(5 + a, a ? 4 : 16, c == K_FULL ? string("CONTROL: the block at $040, delta as EF-067") : string("CONTROL FAILED, not EF-067's block or delta"), kname(c))
+  repeat r from 0 to NREPS - 1
+    if kgo(A_OOR, 0, 0, @lutd)
+      rcs[r] := lmatch(4, 4, 0, 0, 0, 0) ? K_TRUNC : K_ELSE
+    else
+      rcs[r] := C_HUNG
+    if r == 0
+      debug("  RAW op 7 PTRA delta ", sdec_(rec[KR_OUT + 3]), " LUT[0..7] ", uhex_long_array_(@lutd, 8), " LUT[$1FC..$1FF] ", uhex_long_array_(@lutd[$1FC], 4), " not-SENT ", udec_(nsent(@lutd, 512)))
+  c := agree3()
+  if ok
+    pk(7, $204, string("reads"), kname(c))
+  else
+    pk(7, $204, string("NO READING, the EF-067 control failed"), kname(c))
+
+PRI fcls14() : c | f, st, del, nd
+' The class of one FIFO run from ffr.
+'
+' @returns c - K_DEL, K_NDEL, K_NOBASE or K_ELSE
+
+  st := TRUE
+  del := FALSE
+  nd := TRUE
+  repeat f from 0 to 7
+    if ffr[f * 4] <> ffr[f * 4 + 1]
+      st := FALSE
+    if ffr[f * 4 + 3] > ffr[f * 4 + 1]
+      del := TRUE
+    if ffr[f * 4 + 2] <> ffr[f * 4] or ffr[f * 4 + 3] <> ffr[f * 4 + 1]
+      nd := FALSE
+  if not st
+    return K_NOBASE
+  if del
+    return K_DEL
+  if nd
+    return K_NDEL
+  return K_ELSE
+
+PRI k_fifo() | oi, op, r, c, ctl
+' The FIFO-slice delay: a 64-long block idle and with the streamer pulling
+' the FIFO, per FIFO slice phase.
+'
+
+  p0(string("=== F14 FIFO load (op 0 SETQ RDLONG control, 1 SETQ WRLONG, 3 SETQ2 WRLONG, verdicts printed as op 10, 11, 13; [idle min max loaded min max] per FIFO phase 0..7) ==="))
+  ctl := FALSE
+  repeat oi from 0 to 2
+    op := lookupz(oi: 0, 1, 3)
+    repeat r from 0 to 1
+      if kgo(A_FIFO, 0, op, @ffr)
+        rcs[r] := fcls14()
+      else
+        rcs[r] := C_HUNG
+      debug("  RAW FIFO op ", udec_(op), " repeat ", udec_(r), " ", udec_long_array_(@ffr, 32))
+    c := rcs[0]
+    if rcs[0] == C_HUNG or rcs[1] == C_HUNG
+      c := C_HUNG
+    elseif rcs[1] <> rcs[0]
+      c := C_UNST
+    if oi == 0
+      ctl := c == K_DEL and rok
+      pk(10 + op, FF_N, ctl ? string("CONTROL: block RDLONG yields to the FIFO (SD:3257)") : string("CONTROL FAILED, the RDLONG block was not delayed or a ruler failed"), kname(c))
+    elseif not ctl
+      pk(10 + op, FF_N, string("NO READING, the RDLONG control failed"), kname(c))
+    else
+      pk(10 + op, FF_N, string("reads"), kname(c))
+
+PRI swt(nx, a, p) : v
+' One swept time: N index nx, first-long slice a, CT phase p.
+'
+' @returns v - clocks
+
+  v := swa[nx * 64 + a * 8 + p]
+
+PRI dep(nx) : c | a, p, ok
+' How the time of N index nx depends on (a, p).
+'
+' @param nx - the N index
+' @returns c - D_xxx
+
+  ok := TRUE
+  repeat a from 0 to 7
+    repeat p from 0 to 7
+      if swt(nx, a, p) <> swt(nx, 0, 0)
+        ok := FALSE
+  if ok
+    return D_CONST
+  repeat c from D_DIFF to D_CT
+    ok := TRUE
+    repeat a from 0 to 7
+      repeat p from 0 to 7
+        case c
+          D_DIFF: ok := ok and swt(nx, a, p) == swt(nx, (a - p) & 7, 0)
+          D_SUM:  ok := ok and swt(nx, a, p) == swt(nx, (a + p) & 7, 0)
+          D_ADDR: ok := ok and swt(nx, a, p) == swt(nx, a, 0)
+          D_CT:   ok := ok and swt(nx, a, p) == swt(nx, 0, p)
+    if ok
+      return c
+  c := D_OTHER
+
+PRI k_sweep() | op, nx, k, filled, same, unst, ncap, d, r, ok, lin, cmin, cmax, a, p, rp, e34, c
+' The sweep: four block ops, N = 1, 3..10, 16, 64, eight slices, eight CT
+' phases; rates, 3..10 timing and the phase dependence.
+'
+
+' Local Variables:
+' @local ncap - cells clamped at SW_CAP
+' @local e34 - cells of SETQ #7 RDLONG whose min and max are both 16..23
+
+  p0(string("=== F14 SWEEP (op 0 SETQ RDLONG cog, 1 SETQ WRLONG cog, 2 SETQ2 RDLONG LUT, 3 SETQ2 WRLONG LUT); index a*8+p, a = first-long slice, p = CT phase ==="))
+  repeat op from 0 to 3
+    wordfill(@swa, SW_EMPTY, SW_B)
+    ok := kgo(A_SWEEP, 0, op, @swa)
+    wordmove(@swb, @swa, SW_B)
+    wordfill(@swa, SW_EMPTY, SW_B)
+    ok := kgo(A_SWEEP, 0, op, @swa) and ok
+    filled := TRUE
+    same := TRUE
+    unst := 0
+    ncap := 0
+    repeat k from 0 to SW_HALF - 1
+      if swa[k] == SW_EMPTY or swa[SW_HALF + k] == SW_EMPTY
+        filled := FALSE
+      if swa[k] <> swa[SW_HALF + k]
+        unst++
+    repeat k from 0 to SW_B - 1
+      if swa[k] <> swb[k]
+        same := FALSE
+      if swa[k] == SW_CAP
+        ncap++
+    repeat nx from 0 to NN - 1
+      debug("SWEEP op ", udec_(op), " N ", udec_(lookupz(nx: 1, 3, 4, 5, 6, 7, 8, 9, 10, 16, 64)), " min ", udec_word_array_(@swa[nx * 64], 64))
+    p3(string("  premises: every cell filled (1), the two runs equal (1), cells with max <> min"), filled ? 1 : 0, same ? 1 : 0, unst)
+    p1(string("  cells clamped at 65534 (a time that does not fit a word)"), ncap)
+    if not ok or not filled or not same or not rok or ncap
+      pkv(op, string("NO READING, a run hung, a cell is empty or clamped, the runs differ, or a ruler failed"), 0)
+      next
+    ' rate from N = 16 to 64
+    d := swt(10, 0, 0) - swt(9, 0, 0)
+    r := d / 48
+    ok := d == 48 * r
+    repeat a from 0 to 7
+      repeat p from 0 to 7
+        ok := ok and swt(10, a, p) - swt(9, a, p) == d
+    if ok
+      pkv(op, string("RATE: t(64) - t(16) = 48 r in every (a, p); r (1 = SD:3257, 2 = EF-034 read as a rate)"), r)
+    else
+      pkv(op, string("OTHER: t(64) - t(16) differs between cells or is not a multiple of 48; at (0,0)"), d)
+    ' 3..10
+    d := swt(8, 0, 0) - swt(1, 0, 0)
+    rp := d / 7
+    lin := d == 7 * rp
+    cmin := 999
+    cmax := -999
+    repeat a from 0 to 7
+      repeat p from 0 to 7
+        repeat k from 1 to 7
+          lin := lin and swt(1 + k, a, p) - swt(1, a, p) == rp * k
+        c := swt(1, a, p) - 3 * rp
+        cmin <#= c
+        cmax #>= c
+    if lin
+      p3(string("  3..10 LINEAR: t(N) = r' N + c in every (a, p); r', c min, c max"), rp, cmin, cmax)
+      pkv(op, string("3..10 LINEAR, clocks per long r'"), rp)
+    else
+      pkv(op, string("3..10 OTHER: t(N) - t(3) is not r'(N - 3) in every cell; r' at (0,0)"), rp)
+    ' phase
+    repeat nx from 0 to NN - 1
+      c := dep(nx)
+      repeat k from 0 to 7
+        rw[k] := c == D_CT ? swt(nx, 0, k) : swt(nx, k, 0)
+      debug("  PHASE op ", udec_(op), " N ", udec_(lookupz(nx: 1, 3, 4, 5, 6, 7, 8, 9, 10, 16, 64)), " dependence (0 none, 1 a-p, 2 a+p, 3 a only, 4 p only, 5 OTHER) ", udec_(c), " profile ", udec_long_array_(@rw, 8))
+    if op == 0                                   ' EF-034, not gating: its "2" is (t - base)/8, so t is 16..23
+      e34 := 0
+      cmin := SW_EMPTY
+      cmax := 0
+      repeat k from 0 to 63
+        cmin <#= swa[6 * 64 + k]
+        cmax #>= swa[SW_HALF + 6 * 64 + k]
+        if swa[6 * 64 + k] >= 16 and swa[SW_HALF + 6 * 64 + k] <= 23
+          e34++
+      p3(string("  EF-034 check, SETQ #7 RDLONG over the 64 cells: least t (min cells), greatest t (max cells), cells with min and max both 16..23"), cmin, cmax, e34)
+      pkv(op, e34 ? string("EF-034 CONSISTENT: (t - base)/8 = 2 in this many cells, as EF-034's integer figure gives") : string("EF-034 NOT REPRODUCED: no cell has t in 16..23; cells"), e34)
+
+PRI f14_all() | i
+' The F14 arms.
+'
+
+  p0(string("=== F14: SETQ/SETQ2 block limits and timing; no pins ==="))
+  repeat i from 0 to HP_N - 1
+    long[hp][i] := P_TAG | i
+  rok := TRUE
+  k_count()
+  k_end()
+  k_e67oor()
+  k_fifo()
+  k_sweep()
+  p1(string("F14 rulers held in every run (1 yes)"), rok ? 1 : 0)
+
+' ---------------------------------------------------------------- printing
+
+PRI p0(pS)
+' Print a hub string.
+'
+' @param pS - the string
+
+  debug(zstr_(pS))
+
+PRI p1(pS, a)
+' Print a hub string and one value.
+'
+' @param pS - the string
+' @param a - the value
+
+  debug(zstr_(pS), " ", sdec_(a))
+
+PRI p2(pS, a, b)
+' Print a hub string and two values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+
+  debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b))
+
+PRI p3(pS, a, b, c)
+' Print a hub string and three values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+
+  debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b), " ", sdec_(c))
+
+PRI pvi(i, pT)
+' Print one instruction-level line.
+'
+' @param i - the instruction
+' @param pT - the text
+
+  debug("VERDICT ", zstr_(iname(i)), ": ", zstr_(pT))
+
+PRI pvh(i, pT, a, b)
+' Print one instruction-level line with two values.
+'
+' @param i - the instruction
+' @param pT - the text
+' @param a - first value
+' @param b - second value
+
+  debug("VERDICT ", zstr_(iname(i)), ": ", zstr_(pT), " ", uhex_long_(a), " ", uhex_long_(b))
+
+PRI pvl(i, l, pT, v)
+' Print one reading.
+'
+' @param i - the instruction
+' @param l - the layout
+' @param pT - the text
+' @param v - a value
+
+  debug("VERDICT ", zstr_(iname(i)), " ", zstr_(lname(l)), ": ", zstr_(pT), " ", uhex_long_(v))
+
+PRI psum(t, pN, pT, v)
+' Print one summary verdict.
+'
+' @param t - the read layout
+' @param pN - the group
+' @param pT - the text
+' @param v - a value
+
+  debug("SUMMARY ", zstr_(lname(tlay(t))), " ", zstr_(pN), ": ", zstr_(pT), " ", uhex_long_(v))
+
+PRI pk(op, x, pT, pC)
+' Print one F14 verdict.
+'
+' @param op - the op number
+' @param x - the count, address or block size
+' @param pT - the verdict text
+' @param pC - the class text
+
+  debug("VERDICT F14 op ", udec_(op), " x ", udec_(x), ": ", zstr_(pT), ": ", zstr_(pC))
+
+PRI pkv(op, pT, v)
+' Print one F14 sweep verdict.
+'
+' @param op - the op number
+' @param pT - the text
+' @param v - a value
+
+  debug("VERDICT F14 SWEEP op ", udec_(op), ": ", zstr_(pT), " ", sdec_(v))
+
+DAT ' ---- F02 worker image: loaded to cog $000..$1F7 (SD:376) ----
+                alignl
+                org     0
+f_ent           mov     f_rp, ptra
+                rdlong  f_fam, ptra[R_FAM]
+                rdlong  f_nt, ptra[R_NT]
+                rdlong  f_da0, ptra[R_DA0]
+                and     f_da0, #PA_WIN          ' the guard: the DIRA set-up reaches P0..P7 only
+                rdlong  f_oa0, ptra[R_OA0]
+                and     f_oa0, #PA_WIN          ' and the OUTA set-up
+                rdlong  f_b0, ptra[R_B0]
+                rdlong  f_spk, ptra[R_SPK]
+                rdlong  f_hp, ptra[R_HP]
+                rdlong  f_t, ptra[R_SLOTP]
+                setq    #SLOT_N - 1
+                rdlong  f_slt, f_t             ' the case's words
+                wrlut   f_two, f_lq             ' RDLUT of this long sets Q = Q_LUT (SD:1184)
+                cmp     f_spk, #SPK_M0A wz
+        if_z    mov     f_cfg, f_m0a
+        if_nz   mov     f_cfg, f_repo
+                mov     f_k, #0
+                rep     @f_c1, #7
+                altd    f_k, #f_qo
+                mov     0-0, #0
+                altd    f_k, #f_qa
+                neg     0-0, #1
+                add     f_k, #1
+f_c1            mov     f_no, #0
+                neg     f_na, #1
+                mov     f_qvo, #0
+                neg     f_qva, #1
+                neg     f_iba, #1
+                mov     f_first, #1
+f_trial         call    #f_setup
+                call    #f_snap
+                mov     f_k, #0
+                rep     @f_c2, #SN_N
+                alts    f_k, #f_cur
+                mov     f_u, 0-0
+                altd    f_k, #f_bef
+                mov     0-0, f_u
+                add     f_k, #1
+f_c2            jmp     #\f_slt                ' the slot ends JMP #\f_back
+f_back          waitx   #16                     ' IN settles after an acknowledge (SD:3847, :1997)
+                call    #f_snap
+                call    #f_acc
+                call    #f_rest
+                djnz    f_nt, #f_trial
+                cogid   f_cid
+                mov     f_t, f_rp
+                add     f_t, #R_OUT * 4
+                setq    #OUT_N - 1
+                wrlong  f_qf, f_t
+                wrlong  f_donev, f_rp
+                jmp     #$
+
+' The set-up: DIR and OUT by MOV, the BITx register, f_r0..f_r7 SENT, and
+' for the smart cases each window pin configured alone, after SETQ #0.
+f_setup         mov     dirb, #0
+                mov     outb, #0
+                mov     dira, #0
+                mov     outa, f_oa0
+                mov     dira, f_da0
+                mov     f_b, f_b0
+                mov     f_k, #0
+                rep     @f_u1, #8
+                altd    f_k, #f_r0
+                mov     0-0, f_sent
+                add     f_k, #1
+f_u1            mov     f_n, #0
+                mov     f_qv, #0
+                setq    #0                      ' Q = 0 for every pin write of the set-up
+                mov     f_u, #0
+                tjz     f_spk, #f_u9
+                mov     f_p, #PS_BASE
+                rep     @f_u2, #PS_N
+                setq    #0
+                wrpin   f_cfg, f_p              ' DIR is low: configured in reset (SD:3854)
+                add     f_p, #1
+f_u2            cmp     f_spk, #SPK_REPO wz
+        if_nz   jmp     #f_u3
+                or      dirb, #PS_MASKB         ' repository, TT = 00: output disabled whatever DIR (SD:3796)
+                mov     f_p, #PS_BASE
+                mov     f_x, f_x0
+                rep     @f_u3, #PS_N
+                setq    #0
+                wxpin   f_x, f_p                ' Z = X0_V + k, IN raised (SD:3916)
+                add     f_x, #1
+                add     f_p, #1
+f_u3            waitx   #32
+f_u9            ret
+
+' A snapshot into f_cur: DIRA OUTA DIRB OUTB, the register (BITx) or the
+' mask of f_r0..f_r7 not SENT (RDLONG), INA, INB, Z of P32..P39 by RQPIN.
+f_snap          mov     f_cur + 0, dira
+                mov     f_cur + 1, outa
+                mov     f_cur + 2, dirb
+                mov     f_cur + 3, outb
+                mov     f_cur + 4, f_b
+                cmp     f_fam, #FAM_RDL wz
+        if_z    call    #f_rmask
+                mov     f_cur + 5, ina
+                mov     f_cur + 6, inb
+                mov     f_p, #PS_BASE
+                mov     f_k, #0
+                rep     @f_s1, #PS_N
+                altd    f_k, #f_cur + 7
+                rqpin   0-0, f_p                ' Z, no acknowledge (SD:3721)
+                add     f_k, #1
+                add     f_p, #1
+f_s1            ret
+
+f_rmask         mov     f_cur + 4, #0
+                mov     f_k, #0
+                rep     @f_m1, #8
+                alts    f_k, #f_r0
+                cmp     f_sent, 0-0     wz
+        if_nz   decod   f_u, f_k
+        if_nz   or      f_cur + 4, f_u
+                add     f_k, #1
+f_m1            ret
+
+' Change masks of this trial, folded into first / union / intersection.
+f_acc           mov     f_k, #0
+                rep     @f_a1, #5
+                alts    f_k, #f_bef
+                mov     f_u, 0-0
+                alts    f_k, #f_cur
+                xor     f_u, 0-0
+                altd    f_k, #f_q
+                mov     0-0, f_u
+                add     f_k, #1
+f_a1            mov     f_q + 5, f_bef + 6
+                xor     f_q + 5, f_cur + 6
+                and     f_q + 5, #PS_MASKB
+                mov     f_q + 6, #0
+                mov     f_k, #0
+                rep     @f_a2, #PS_N
+                alts    f_k, #f_bef + 7
+                mov     f_u, 0-0
+                alts    f_k, #f_cur + 7
+                cmp     f_u, 0-0        wz
+        if_nz   decod   f_u, f_k
+        if_nz   or      f_q + 6, f_u
+                add     f_k, #1
+f_a2            cmp     f_first, #0     wz
+                mov     f_k, #0
+                rep     @f_a3, #7
+                alts    f_k, #f_q
+                mov     f_u, 0-0
+                altd    f_k, #f_qo
+                or      0-0, f_u
+                altd    f_k, #f_qa
+                and     0-0, f_u
+        if_nz   altd    f_k, #f_qf
+        if_nz   mov     0-0, f_u
+                add     f_k, #1
+f_a3            or      f_no, f_n
+                and     f_na, f_n
+                or      f_qvo, f_qv
+                and     f_qva, f_qv
+                and     f_iba, f_bef + 6
+        if_z    ret
+                mov     f_k, #0
+                rep     @f_a4, #SN_N
+                alts    f_k, #f_bef
+                mov     f_u, 0-0
+                altd    f_k, #f_fb
+                mov     0-0, f_u
+                alts    f_k, #f_cur
+                mov     f_u, 0-0
+                altd    f_k, #f_fa
+                mov     0-0, f_u
+                add     f_k, #1
+f_a4            mov     f_k, #0
+                rep     @f_a5, #8
+                alts    f_k, #f_r0
+                mov     f_u, 0-0
+                altd    f_k, #f_fr
+                mov     0-0, f_u
+                add     f_k, #1
+f_a5            ret
+
+' Restore: the smart window to DIR low and mode 0, one pin at a time after
+' SETQ #0, then DIR and OUT 0.
+f_rest          mov     dirb, #0
+                mov     f_p, #PS_BASE
+                rep     @f_e1, #PS_N
+                setq    #0
+                wrpin   #0, f_p
+                add     f_p, #1
+f_e1            mov     dira, #0
+                mov     outa, #0
+                mov     outb, #0
+        _ret_   mov     f_first, #0
+
+f_m0a           long    M0A_V
+f_repo          long    REPO_V
+f_xv            long    XV_V
+f_yv            long    YV_V
+f_x0            long    X0_V
+f_two           long    Q_LUT
+f_lq            long    LQ_ADR
+f_ff            long    $FFFF_FFFF
+f_sent          long    SENT
+f_donev         long    DONE_V
+f_rp            long    0
+f_fam           long    0
+f_nt            long    0
+f_da0           long    0
+f_oa0           long    0
+f_b0            long    0
+f_spk           long    0
+f_hp            long    0
+f_cfg           long    0
+f_t             long    0
+f_u             long    0
+f_k             long    0
+f_p             long    0
+f_x             long    0
+f_n             long    0                       ' the ADDs of a layout count here
+f_qv            long    0                       ' Q after the span, by MUXQ
+f_b             long    0                       ' the BITx register
+f_first         long    0
+f_r0            long    0[8]                    ' the RDLONG registers
+f_cur           long    0[SN_N]
+f_bef           long    0[SN_N]
+f_q             long    0[7]
+f_qf            long    0[7]                    ' f_qf..f_cid: the record, in this order
+f_qo            long    0[7]
+f_qa            long    0[7]
+f_no            long    0
+f_na            long    0
+f_qvo           long    0
+f_qva           long    0
+f_iba           long    0
+f_fb            long    0[SN_N]
+f_fa            long    0[SN_N]
+f_fr            long    0[8]
+f_cid           long    0
+                long    0[F_SLOT - $]
+f_slt          long    0[SLOT_N]               ' F_SLOT: the case's words
+
+DAT ' ---- templates: the words the Spin side composes into the slot ----
+                alignl
+                org     0
+t_ins           dirl    #PA_BASE
+                dirh    #PA_BASE
+                dirc    #PA_BASE
+                dirnc   #PA_BASE
+                dirz    #PA_BASE
+                dirnz   #PA_BASE
+                dirrnd  #PA_BASE
+                dirnot  #PA_BASE
+                outl    #PA_BASE
+                outh    #PA_BASE
+                outc    #PA_BASE
+                outnc   #PA_BASE
+                outz    #PA_BASE
+                outnz   #PA_BASE
+                outrnd  #PA_BASE
+                outnot  #PA_BASE
+                fltl    #PA_BASE
+                flth    #PA_BASE
+                fltc    #PA_BASE
+                fltnc   #PA_BASE
+                fltz    #PA_BASE
+                fltnz   #PA_BASE
+                fltrnd  #PA_BASE
+                fltnot  #PA_BASE
+                drvl    #PA_BASE
+                drvh    #PA_BASE
+                drvc    #PA_BASE
+                drvnc   #PA_BASE
+                drvz    #PA_BASE
+                drvnz   #PA_BASE
+                drvrnd  #PA_BASE
+                drvnot  #PA_BASE
+                bitl    f_b, #BB_BASE
+                bith    f_b, #BB_BASE
+                bitc    f_b, #BB_BASE
+                bitnc   f_b, #BB_BASE
+                bitz    f_b, #BB_BASE
+                bitnz   f_b, #BB_BASE
+                bitrnd  f_b, #BB_BASE
+                bitnot  f_b, #BB_BASE
+                wrpin   f_repo, #PS_BASE
+                wxpin   f_xv, #PS_BASE
+                wypin   f_yv, #PS_BASE
+                akpin   #PS_BASE
+                rdlong  f_r0, f_hp
+t_rdlut         rdlut   f_t, f_lq               ' Q = 2 (SD:1184)
+t_cz00          modcz   _clr, _clr      wcz
+t_cz10          modcz   _set, _clr      wcz
+t_cz01          modcz   _clr, _set      wcz
+t_setq          setq    #Q_SPAN
+t_add           add     f_n, #1
+t_canc  if_c_and_z add  f_n, #1                 ' cancelled: no case has C and Z both 1
+t_skip          skip    #%10                    ' the instruction after the SETQ is skipped
+t_mq0           mov     f_qv, #0
+t_mq1           muxq    f_qv, f_ff              ' f_qv = Q (SD:1191-1194)
+t_back          jmp     #\f_back
+
+DAT ' ---- F14 worker image: loaded to cog $000..$1F7 (SD:376) ----
+                alignl
+                org     0
+k_ent           mov     k_rp, ptra
+                rdlong  k_arm, ptra[KR_ARM]
+                rdlong  k_x, ptra[KR_X]
+                rdlong  k_hp, ptra[KR_HP]
+                rdlong  k_hd, ptra[KR_HD]
+                rdlong  k_hr, ptra[KR_HR]
+                rdlong  k_a1, ptra[KR_A1]
+                rdlong  k_hf, ptra[KR_HF]
+                getct   k_t0                    ' the ruler: a GETCT pair (EF-035)
+                getct   k_t1
+                mov     k_base, k_t1
+                sub     k_base, k_t0
+                getct   k_t0                    ' and eight NOPs, 2 clocks each (CSV:25)
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getct   k_t1
+                mov     k_nop, k_t1
+                sub     k_nop, k_t0
+                sub     k_nop, k_base
+                mov     k_dt, #0
+                mov     k_pd, #0
+                cmp     k_arm, #A_LRD   wz
+        if_z    jmp     #k_lrd
+                cmp     k_arm, #A_LWR   wz
+        if_z    jmp     #k_lwr
+                cmp     k_arm, #A_CWR   wz
+        if_z    jmp     #k_cwr
+                cmp     k_arm, #A_LERD  wz
+        if_z    jmp     #k_lerd
+                cmp     k_arm, #A_LEWR  wz
+        if_z    jmp     #k_lewr
+                cmp     k_arm, #A_E67   wz
+        if_z    jmp     #k_e67
+                cmp     k_arm, #A_OOR   wz
+        if_z    jmp     #k_oor
+                cmp     k_arm, #A_FIFO  wz
+        if_z    jmp     #kw_fifo
+                cmp     k_arm, #A_SWEEP wz
+        if_z    jmp     #kw_sweep
+k_fin           cogid   k_kcid
+                mov     k_t, k_rp
+                add     k_t, #KR_OUT * 4
+                setq    #KOUT_N - 1
+                wrlong  k_base, k_t
+                wrlong  k_donev, k_rp
+                jmp     #$
+
+k_lrd           call    #k_lutsent              ' count limit, LUT read
+                getct   k_t0
+                setq2   k_x
+                rdlong  0, k_hp
+                getct   k_t1
+                call    #k_dtc
+                call    #k_lutdump
+                jmp     #k_fin
+
+k_lwr           call    #k_lutpat               ' count limit, LUT to hub
+                getct   k_t0
+                setq2   k_x
+                wrlong  0, k_hd
+                getct   k_t1
+                call    #k_dtc
+                jmp     #k_fin
+
+k_cwr           getct   k_t0                    ' count limit, cog to hub: reads only
+                setq    k_x
+                wrlong  0, k_hd
+                getct   k_t1
+                call    #k_dtc
+                jmp     #k_fin
+
+k_lerd          call    #k_lutsent              ' 8 longs into LUT from $100 or $1FC
+                tjnz    k_a1, #k_lerd1
+                setq2   #7
+                rdlong  $100, k_hp
+                jmp     #k_lerd2
+k_lerd1         setq2   #7
+                rdlong  $1FC, k_hp
+k_lerd2         call    #k_lutdump
+                jmp     #k_fin
+
+k_lewr          call    #k_lutpat               ' 8 longs from LUT $100 or $1FC to hub
+                tjnz    k_a1, #k_lewr1
+                setq2   #7
+                wrlong  $100, k_hd
+                jmp     #k_fin
+k_lewr1         setq2   #7
+                wrlong  $1FC, k_hd
+                jmp     #k_fin
+
+k_e67           call    #k_lutsent              ' EF-067: plain, then with ALTD
+                mov     ptra, k_hp
+                mov     k_ix, #$040
+                tjnz    k_a1, #k_e671
+                setq2   #3
+                rdlong  $040, ptra++
+                jmp     #k_e672
+k_e671          setq2   #3
+                altd    k_ix
+                rdlong  0, ptra++
+k_e672          mov     k_pd, ptra
+                sub     k_pd, k_hp
+                call    #k_lutdump
+                jmp     #k_fin
+
+k_oor           call    #k_lutsent              ' ALTD gives the D field $204: D[8:0] (CSV:141)
+                mov     ptra, k_hp
+                mov     k_ix, ##$204
+                setq2   #3
+                altd    k_ix
+                rdlong  0, ptra
+                mov     k_pd, ptra
+                sub     k_pd, k_hp
+                call    #k_lutdump
+                jmp     #k_fin
+
+kw_fifo         call    #k_ldop                ' a 64-long block, idle and with the FIFO loaded
+                mov     k_q, #FF_N - 1
+                mov     k_ha, k_hb
+                mov     k_kk, #0
+                mov     k_f, #0
+                mov     k_w2, k_hr
+k_ff1           mov     k_ntr, #FF_T
+                call    #k_trials
+                wrlong  k_mn, k_w2
+                add     k_w2, #4
+                wrlong  k_mx, k_w2
+                add     k_w2, #4
+                mov     k_t, k_f
+                shl     k_t, #2
+                add     k_t, k_hf
+                rdfast  #0, k_t                 ' FIFO from hub + 4f, no wrap (CSV:250)
+                setxfrq k_fq                    ' one NCO rollover every 2 clocks (SD:1297)
+                xinit   k_xm, #0                ' RFLONG to pins, e = 0, dddd = 0, perpetual
+                waitx   #200
+                mov     k_ntr, #FF_T
+                call    #k_trials
+                xinit   #0, #0                  ' the streamer stops (SD:1405)
+                wrlong  k_mn, k_w2
+                add     k_w2, #4
+                wrlong  k_mx, k_w2
+                add     k_w2, #4
+                add     k_f, #1
+                cmp     k_f, #8         wz
+        if_nz   jmp     #k_ff1
+                jmp     #k_fin
+
+kw_sweep        call    #k_ldop                ' N x slice x CT phase
+                mov     k_ni, #0
+k_sw1           alts    k_ni, #k_ntab
+                mov     k_q, 0-0
+                sub     k_q, #1
+                mov     k_a, #0
+k_sw2           mov     k_ha, k_a
+                shl     k_ha, #2
+                add     k_ha, k_hb
+                mov     k_kk, #0
+k_sw3           mov     k_ntr, #SW_T
+                call    #k_trials
+                mov     k_t, k_ni
+                shl     k_t, #3
+                add     k_t, k_a
+                shl     k_t, #3
+                add     k_t, k_ph
+                shl     k_t, #1                 ' word cells
+                add     k_t, k_hr
+                fle     k_mn, k_cap             ' a time past the cell width reads SW_CAP, not SW_EMPTY
+                fle     k_mx, k_cap
+                wrword  k_mn, k_t
+                add     k_t, ##SW_HALF * 2
+                wrword  k_mx, k_t
+                add     k_kk, #1
+                cmp     k_kk, #8        wz
+        if_nz   jmp     #k_sw3
+                add     k_a, #1
+                cmp     k_a, #8         wz
+        if_nz   jmp     #k_sw2
+                add     k_ni, #1
+                cmp     k_ni, #NN       wz
+        if_nz   jmp     #k_sw1
+                jmp     #k_fin
+
+k_trials        neg     k_mn, #1                ' k_ntr aligned measurements: min, max
+                mov     k_mx, #0
+k_tr1           call    #k_meas
+                fle     k_mn, k_dt
+                fge     k_mx, k_dt
+                djnz    k_ntr, #k_tr1
+                ret
+
+k_meas          getct   k_t0                    ' align CT mod 8, then time the op pair
+                mov     k_w, k_kk
+                sub     k_w, k_t0
+                and     k_w, #7
+                waitx   k_w
+                getct   k_t1
+k_op0           nop                             ' loaded from k_opt by k_ldop
+k_op1           nop
+                getct   k_t2
+                mov     k_dt, k_t2
+                sub     k_dt, k_t1
+                sub     k_dt, k_base
+                mov     k_ph, k_t1
+        _ret_   and     k_ph, #7
+
+k_ldop          mov     k_t, k_a1               ' the op pair of op k_a1, and its hub base
+                and     k_t, #3                 ' only the four k_opt pairs can be loaded
+                shl     k_t, #1
+                alts    k_t, #k_opt
+                mov     k_op0, 0-0
+                add     k_t, #1
+                alts    k_t, #k_opt
+                mov     k_op1, 0-0
+                test    k_a1, #1        wz      ' ops 1 and 3 write hub
+        if_z    mov     k_hb, k_hp
+        if_nz   mov     k_hb, k_hd
+                ret
+
+k_lutsent       mov     k_t, #0                 ' LUT[0..511] = SENT
+                rep     @k_ls1, ##512
+                wrlut   k_sent, k_t
+                add     k_t, #1
+k_ls1           ret
+
+k_lutpat        mov     k_t, #0                 ' LUT[j] = L_TAG | j
+                mov     k_v, k_ltag
+                rep     @k_lp1, ##512
+                wrlut   k_v, k_t
+                add     k_t, #1
+                add     k_v, #1
+k_lp1           ret
+
+k_lutdump       mov     k_t, #0                 ' LUT[j] to hub k_hr + 4j, one long at a time
+                mov     k_w, k_hr
+                rep     @k_ld1, ##512
+                rdlut   k_v, k_t
+                wrlong  k_v, k_w
+                add     k_t, #1
+                add     k_w, #4
+k_ld1           ret
+
+k_dtc           mov     k_dt, k_t1
+                sub     k_dt, k_t0
+        _ret_   sub     k_dt, k_base
+k_code
+k_opt           setq    k_q                     ' op 0: hub to cog
+                rdlong  K_BUF, k_ha
+                setq    k_q                     ' op 1: cog to hub
+                wrlong  K_BUF, k_ha
+                setq2   k_q                     ' op 2: hub to LUT
+                rdlong  0, k_ha
+                setq2   k_q                     ' op 3: LUT to hub
+                wrlong  0, k_ha
+k_ntab          long    1, 3, 4, 5, 6, 7, 8, 9, 10, 16, 64
+k_sent          long    SENT
+k_cap           long    SW_CAP
+k_ltag          long    L_TAG
+k_donev         long    DONE_V
+k_fq            long    $4000_0000
+k_xm            long    $B001_FFFF              ' %1011 dddd=0 e=0 ppp=0 %0001: RFLONG to 32 pins, count $FFFF
+k_rp            long    0
+k_arm           long    0
+k_x             long    0
+k_hp            long    0
+k_hd            long    0
+k_hr            long    0
+k_a1            long    0
+k_hf            long    0
+k_t0            long    0
+k_t1            long    0
+k_t2            long    0
+k_t             long    0
+k_v             long    0
+k_w             long    0
+k_w2            long    0
+k_ix            long    0
+k_q             long    0
+k_ha            long    0
+k_hb            long    0
+k_kk            long    0
+k_f             long    0
+k_a             long    0
+k_ni            long    0
+k_ntr           long    0
+k_mn            long    0
+k_mx            long    0
+k_ph            long    0
+k_base          long    0                       ' k_base..k_kcid: the record, in this order
+k_nop           long    0
+k_dt            long    0
+k_pd            long    0
+k_kcid          long    0
+k_cend          long    0
+
+DAT ' ---- clean-up worker: smart-pin mode 0 on every free pin ----
+                alignl
+                org     0
+z_ent           mov     z_p, #FREE_A_LO
+z_a             setq    #0
+                wrpin   #0, z_p
+                add     z_p, #1
+                cmp     z_p, #FREE_A_HI + 1 wz
+        if_nz   jmp     #z_a
+                mov     z_p, #FREE_B_LO
+z_b             setq    #0
+                wrpin   #0, z_p
+                add     z_p, #1
+                cmp     z_p, #FREE_B_HI + 1 wz
+        if_nz   jmp     #z_b
+                wrlong  z_donev, ptra
+                jmp     #$
+z_p             long    0
+z_donev         long    DONE_V

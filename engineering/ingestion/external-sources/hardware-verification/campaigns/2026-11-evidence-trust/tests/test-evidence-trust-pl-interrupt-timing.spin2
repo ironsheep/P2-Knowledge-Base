@@ -1,0 +1,4460 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pl-interrupt-timing.spin2
+''   Purpose....  F05: interrupt-branch clocks, event-to-ISR latency, the
+''                deferral hold-off, COGATN-to-flag latency, whether the
+''                branch clears its flag, and what the branch saves.  F06:
+''                sustained hub-execution clocks, REP's hidden jump in hub,
+''                the branch from hub to cog and LUT.  F16: nested REP and
+''                REP edge cases in hub and LUT, a skip pattern across REP,
+''                call forms under SKIPF and EXECF, SKIPF in hub under other
+''                patterns.  Arms T, H, I, S, F.  No pins are used.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  No pins
+  are touched.  Build pnut-ts -d.  Cog 0 supervises and prints; no other cog
+  has the debugger (DEBUG_COGS = %0000_0001).  Every run is a fresh worker
+  cog that writes its record to hub and DONE last; the supervisor stops a
+  worker that has not finished in STEP_MS and reports the run as hung.  Raw
+  values print before every verdict.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt;
+    CSV = engineering/ingestion/sources/p2-instructions-csv/P2 Instructions
+    v35 - Rev B_C Silicon - Sheet1.csv (8-cog columns: cog/LUT, then hub;
+    "same" = the cog figure); DBG = engineering/ingestion/external-inputs/
+    source-code/spin-debugger/v51/Spin2_debugger.spin2; EF = the hardware-
+    verification ledger.  Cited by line.
+
+  THE WORKER  An engine at cog $000..$07F loads the case's overlay from hub
+    into cog $080 on and the LUT image into LUT $000 on (executed at $200),
+    then runs the case in 8 passes.  Each pass reads a hub long (fixing the
+    cog's place in the hub rotation); the case waits k clocks (k = the pass,
+    0..7), takes GETCT, runs, takes GETCT.  A pass records dt (the GETCT
+    interval) and up to five values x1..x5.  Every case runs in 3 fresh
+    workers.  Cog 0 copies ADD, POLLATN and RCL words into the placeholder
+    sleds before any run and checks them; NOP is $0000_0000 (CSV:25), so the
+    NOP sleds are zero longs, also checked.  Hub code is entered and left by
+    absolute branches and register CALLs only (EF-106: no relative CALL or
+    CALLD in hub code).  Overlays end below $1F0, clear of IJMP3..PB.
+  HUB PAIRS  Two hub routines whose times are subtracted pass by pass sit at
+    one place in the eight-long hub rotation (their addresses equal modulo
+    32 bytes, padded so and checked before any run), so pass k of each
+    starts at one hub phase.  The hub REP case and its control are one
+    routine: a register picks the set-up routine and the tail.
+  CANARIES  A canary long sits on each side of the record, the arm S blocks
+    and the result buffers (their places checked before any run).  A run
+    can execute data longs if a case runs away, so the canaries are checked
+    after every hung run and, with the sled and template words, after the
+    last run; one changed is RIG FAIL for every verdict.
+
+  RULER  BASE = the back-to-back GETCT interval, measured; it must be 2
+    (EF-035).  A "cost" is dt less BASE: the clocks of the instructions
+    between the two GETCTs, nothing of either GETCT.  A start time is what a
+    GETCT in that slot would read.  Every figure below names its interval.
+
+  ======================= ARM T: TIMING CONTROLS ===========================
+  The controls of test-evidence-trust-pa-instruction-flow.spin2, run here
+  again.  Cog: NOP NOP costs 4 (CSV:25), WAITX #10 12 (CSV:290), each flat; a WRLONG
+  gives 8 distinct costs over the 8 passes (CSV:247, 3...10: eight values),
+  so the sweep reaches every hub phase.  Hub: BASE equal to the cog's, NOP
+  NOP 4, WAITX #10 12 (CSV "same").  LUT: BASE, NOP NOP 4 (CSV:25, cog/LUT
+  column).  A failure is RIG FAIL for every arm that needs that memory.
+
+  ======================= ARM H: F06, HUB EXECUTION ========================
+  H1 sustained.  32 and 96 NOPs, and 32 and 96 ADD acc,#1, in hub: the 64
+    extra instructions' clocks, per pass and repeat.  128 = 2 PER
+    INSTRUCTION, the cog figure (CSV:25 NOP, CSV:34 ADD: hub column "same");
+    one other common value = OTHER with it; varying = NO READING.  Controls:
+    the NOP sleds in cog and in LUT cost 64 and 192 (CSV:25), flat.  The
+    32-sled cost less 64 (the start cost) prints.
+  H2 REP in hub (SD:773, "a hidden jump").  REP #1 over a NOP and REP #4
+    over four NOPs, 8 and 16 times: J = (the 16 run less the 8 run) less
+    8 x 2 x the body = the hidden jumps of 8 iterations.  The same bodies as
+    DJNZ loops give dd, 8 iterations of the body and a taken hub DJNZ
+    (CSV:193 "2 or 13...20").  dd holds the whole DJNZ, the instruction's
+    own clocks included; J holds only what the hidden jump adds, with no
+    instruction of its own.  NO COST (J = 0), AS A TAKEN DJNZ (the REP
+    difference equals dd: each hidden jump costs a whole taken DJNZ), LESS
+    THAN A TAKEN DJNZ (0 < J < dd less 8 x 2 x the body), OTHER (J).  The
+    REP difference varying = NO READING; the DJNZ difference varying with J
+    not 0 = NOT SEPARABLE (J cannot be placed against it), J and the DJNZ
+    spread printed.  Totals print.
+    Controls: the cog REPs cost 18, 34, 66, 130 (CSV:257 REP 2, CSV:25 NOP
+    2, SD:755 no branching delay), flat.
+  H3 branches.  JMP #\ then the target's GETCT: cog to cog and cog to LUT
+    (references, must be flat), hub to cog, hub to LUT (SD:743), hub to hub
+    (context only, CSV:426 13...20).  SAME AS THE COG FORM (lowest = highest
+    = the reference), CONSTANT n, RANGE lo..hi.
+
+  ======================= ARM I: F05, INTERRUPTS ===========================
+  RULERS  Each cost a branch figure subtracts is measured in the run and
+    must be flat over every pass and repeat: 32 ADD acc,#1 in cog cost 64
+    (CSV:34); ADDCT1 in cog and in hub costs 2 (CSV:169); TRGINT1 in cog
+    and in hub costs 2 (CSV:328).  The TRGINT1 rulers run under STALLI, so
+    no branch can fall between their GETCTs (SD:2272; EF-112: a trigger
+    under STALLI is held until ALLOWI), and must count no ISR inside that
+    interval; ALLOWI then lets the held branch run, its count printed only.
+    Premise: TRGINT1 costs under ALLOWI what its ruler measures under
+    STALLI.  CSV:328 gives one cost, 2, for every mode; its "regardless of
+    STALLI mode" says the trigger registers under STALLI (EF-112), not what
+    it costs.  Under ALLOWI the branch follows TRGINT1, so that cost cannot
+    be measured alone; every branch figure that subtracts the ruler and
+    every TRGINT1 hold-off says so.  Hub ADDs are H1's 2 PER INSTRUCTION
+    reading.  A ruler that misses is RIG FAIL for itself and
+    NO READING for every branch figure that subtracts it.
+  I1 TRGINT1.  GETCT t0, TRGINT1, 16 ADD acc,#1.  The ISR's first
+    instruction is GETCT g; it keeps acc (k = the ADDs that ran before the
+    branch) and IRET1.  Main in cog or hub, ISR in cog or hub.  The branch
+    B = (g - t0 - BASE) - TR - 2k, TR the TRGINT1 ruler of the main code's
+    memory and 2 per ADD the ADD ruler: from where ADD k+1 would have
+    started to the ISR's first instruction.  Control, the
+    explicit form (SD:2359: the branch is an inserted 'CALLD IRETx,IJMPx
+    WCZ'): GETCT t0, CALLD reg,reg WCZ to a GETCT: Bx = g - t0 - BASE, the
+    CALLD and its target's first-instruction start, self-calibrated.
+    Premises: IRET1[19:0] = the address of ADD k+1; acc 16 after; one ISR.
+    Readings: BRANCH AFTER k; TRGINT1 TO ISR lowest..highest (TRGINT1, the
+    k ADDs that ran and the branch); AS ITS CALLD (B's lowest and highest
+    equal Bx's), CALLD PLUS n, OTHER.  The branch readings need the rulers
+    of the main code's memory, else NO READING, and carry the ruler's
+    premise (TRGINT1 costs under ALLOWI what it costs under STALLI).
+  I2 CT1 event.  GETCT, ADDCT1 to D = 16 + pass clocks ahead (CSV:169), 32
+    ADDs.  L = g - the CT1 target: CONSTANT / RANGE; n, the ADDs before the
+    branch, prints lowest and highest.  B as I1, the ADDCT1 ruler in place
+    of TRGINT1's.  The target sweeps the two clocks of an ADD, so B holds
+    the branch and whatever the event's place inside an ADD adds.  When B
+    is one value in every pass the place added nothing: SAME BRANCH AS
+    TRGINT1 (I1's B, same placement, one value and equal) / OTHER.  When B
+    varies: NOT SEPARABLE, the branch cannot be told from the event's
+    alignment.  Main in cog and hub, ISR in cog.
+  I3 flags.  The CT1 ISR polls CT1 and INT.  Control, INT1 off: CT passes a
+    CT1 target; the first POLLCT1 must read 1 (SD:2137); the second reads 0
+    (the poll cleared it) or 1 (SD:2137's "MSB of CT minus CT1 is 0" holds,
+    the flag sets again).  CT1 flag in the ISR: CLEARED BY THE BRANCH /
+    NOT CLEARED when the control reads 0; NOT SEPARABLE when it reads 1.
+    INT flag in the ISR: SET (SD:2130) / CLEAR.
+  I4 COGATN.  A sender cog and the receiver wait for one CT2 time; the
+    sender strobes 40 + pass clocks later (GETCT ts, COGATN).  Poll form:
+    from GETCT r0, 32 x (POLLATN WC, RCL acc,#1), 4 clocks a pair (CSV:309,
+    CSV:31).  With s = ts + BASE (the COGATN's start) and p(i) = r0 + BASE +
+    4i (poll i's start), the one poll i that saw the flag gives p(i-1) - s <
+    lam <= p(i) - s, lam = the clocks from the COGATN's start to the start of
+    the first POLLATN that sees it.  The bounds intersect over 24 passes:
+    EXACT / RANGE / NO READING (empty, or a strobe seen by the first poll).
+    Premises: one poll saw it; the sled costs 128.  ISR form: INT1 on event
+    14 over 32 ADDs: g - s lowest..highest; the attention flag in the ISR:
+    CLEARED BY THE BRANCH / NOT CLEARED (the poll premise shows a strobe sets
+    it once and a poll clears it); INT flag SET / CLEAR.
+  I5 deferral.  The CT1 target swept over 8 D values into sleds of 16
+    pairs: NOPs (control), SETQ #n / MUXQ (CSV:337 shielded), AUGS / MOV #5
+    (CSV:432), ALTD / MOV (CSV:141), GETCT WC / GETCT (CSV:284 "if WC"); SD:
+    2349-2351.  A landing (IRET1) on an odd slot is between a pair.  Premise:
+    the NOP sled lands on even and on odd slots.  A pass whose ISR did not
+    run (IRET1 not recorded) is NO READING.  DEFERS (no branch between a
+    pair) / NOT SHIELDED (count).  In flight, read only when NOT SHIELDED,
+    one class in every such pass or MIXED: SETQ NOT SEPARABLE (the MUXQ
+    after the ISR reads Q, which the ISR's SETQ sets; whether Q comes back
+    is arm S's Q item, not the deferral; the counts print); AUGS SURVIVES /
+    LOST / LEAKS INTO THE ISR (the ISR's MOV #7 came out augmented); ALTD
+    SURVIVES / LOST / LEAKS INTO THE ISR (an ISR ran and its GETCT did not
+    write its register) / TAKEN BY THE BRANCH (IRET1 not written: RETI1
+    reaches a preset safe address).  When DEFERS, the in-flight state is
+    not reachable and is reported so.
+  I6 hold-off.  TRGINT1 inside REP #2,#20 (20 triggers), cog and hub; CT1
+    passing inside REP #1,#60 of NOPs; CT1 passing inside WAITX #200;
+    TRGINT1 just before WAITX #200.  Controls, each the case's own
+    instructions with no branch possible: TRGINT1 NOP inside REP #2,#20
+    under STALLI, in cog 82 (CSV:257 REP 2, CSV:328 TRGINT1 2, CSV:25 NOP
+    2), in hub self-calibrated pass by pass, each with no ISR inside its
+    interval; ADDCT1 then REP #1,#60 of NOPs, INT1 off, 124 (CSV:169,
+    CSV:257, CSV:25); ADDCT1 then WAITX #200, INT1 off, 204 (CSV:169,
+    CSV:290 "2 + D"); TRGINT1 then WAITX #200 under STALLI, 204 (CSV:328,
+    CSV:290), no ISR inside.  The hub case and its control are one hub
+    routine: a register CALL runs a cog set-up that ends in ALLOWI (the
+    case) or STALLI (the control), each set-up running one ALLOWI and one
+    STALLI so the two cost alike, and a register JMP takes the tail.  The
+    block's end is its control's measured time; the TRGINT1 forms carry the
+    ruler's premise (TRGINT1 costs alike under STALLI and ALLOWI).  HELD TO
+    THE END (one ISR, IRET1 after the block, the ISR at or after the
+    block's end) / LOST (no ISR) / BREAKS IN (IRET1 inside the block, or the
+    ISR before its end) / OTHER.  For TRGINT1 before WAITX, IRET1 may name
+    any of the four ADDs after the WAITX (I1's k sets how many instructions
+    run before the branch, the WAITX counted as one); the case reads only
+    when I1's cog main, cog ISR placement ran at least one ADD before the
+    branch in every pass, so the WAITX had begun before the branch could
+    come.  Pre-registered disagreement: SD:775 "Interrupts will be ignored
+    during REP looping" (literally: LOST) against SD:2352 "REP must not be
+    executing or active" (the branch waits: HELD).  WAITX: SD:2354 "The cog
+    must not be stalled in any WAITx instruction" (HELD).  SD:2353, STALLI
+    active, is not a hold-off case here; the rulers use STALLI only to keep
+    the branch out of their interval.  The CT1 forms cannot tell held from
+    raised again by a flag that stays set (I3); the TRGINT1 forms can: one
+    TRGINT1 raises the branch once and nothing raises it again.  The
+    hold-off (the ISR's start less the block's end) prints.
+
+  ======================= ARM S: WHAT THE BRANCH SAVES =====================
+  Main code in cog, and in hub, sets each item, then TRGINT1 and 8 ADDs.
+  The ISR (cog) records each item, overwrites it, sets C/Z and RETI1s; the
+  main code reads each item again.  Variant A: main C=1 Z=0, IJMP1 bit 30
+  set, the ISR leaves C=0 Z=1.  B: C=0 Z=1, IJMP1 bit 31, the ISR leaves
+  C=1 Z=0.  The ISR's C and its Z each differ from the main code's, so C
+  and Z each separate RESTORED from NOT RESTORED.  The ISR sets them with
+  TESTB WC and TESTB WZ of a register s_pre loads (CSV:58).  Controls: a
+  NOP at the site, once with A's flags and once with B's, each run before
+  the variants.  Items, main / ISR value: Q $5A5A_0001 / $1A5 (MUXQ,
+  SD:1191-1194); PA, PB, PTRA, PTRB, a cog register; the hardware stack
+  (main pushes G, S1, S2; the ISR pops one, pushes it back, pushes M; the
+  main code then pops until it finds G, up to 7 pops, the 8-level stack
+  (SD:166) less the engine's return, and with no G returns to the engine
+  by an absolute jump); the FIFO (cog main only: RDFAST of a table, 2
+  RFLONGs; the ISR GETPTRs and RFLONGs once); a QMUL in flight; C and Z.
+  IJMP1 carries the ISR's address with bit 30 or 31 set.  The sources give
+  C = S[31], Z = S[30] and "PC = register S" (CSV:181, CSV:5) and are
+  silent on whether the PC takes S[19:0] only.  Pre-registered as that
+  silence: a branch that does not reach the ISR leaves its first field
+  unwritten, and the variant reads NO READING.
+  READINGS
+    entry C/Z   FROM IJMP1 (bits 31/30, as CALLD D,S WCZ sets C,Z from S,
+                CSV:181) / KEPT (the main code's) / OTHER
+    IRET1       C/Z SAVED (SD:2294); bits 29..20 ZERO (CSV:181 "10'b0");
+                PC = the next ADD (SD:2359)
+    after C/Z   RESTORED / NOT RESTORED (the ISR's) / OTHER
+    values      UNTOUCHED (the ISR saw the main value and its own stayed) /
+                SAVED AND RESTORED (the main value came back) / LOST (the
+                ISR saw another value and the main one did not come back)
+    stack       UNTOUCHED / RESTORED / PUSHED BY THE BRANCH (one entry above
+                the main code's) / PUSHED BY THE BRANCH, MORE THAN ONE /
+                OTHER
+    FIFO        UNTOUCHED (the ISR read the next long, the main code the one
+                after) / RESTORED; the GETPTRs SAME POINTER / OTHER
+    CORDIC      UNTOUCHED (GETQX gives the product, no QMT) / LOST / OTHER
+    INT flag    SET (SD:2130) / CLEAR, as the ISR polls it
+    MIXED when passes disagree; RIG FAIL when either control does not read
+    every value the main code set, its own C and Z included (the values were
+    chosen so that every pair of readings differs).
+  Skip pattern: SKIP or SKIPF $3406 over 16 BITH slots, TRGINT1 at slot 3
+  (never skipped), cog and hub; the ISR keeps GETBRK WZ (SD:2591-2593) and
+  sets 4 marker bits.  Control (NOP at slot 3): mask $CBF1 (SD:789), no ISR.
+  RESUMES (the pattern carried on after RETI1, the ISR ran whole) / LOST
+  AT THE ISR (every slot after the landing ran) / ISR SKIPPED (a marker
+  missing) / NOT SEPARABLE (no skipped slot after the landing) / OTHER.
+  Pre-registered, two sentences the readings answer: SD:780 "Skipping only
+  works outside of interrupt service routines; i.e. in main code" and
+  SD:791 "an interrupt service routine will execute normally during a
+  skipping sequence, with the skipping sequence resuming upon its
+  completion".  RESUMES agrees with SD:791, and with SD:780 read as "the
+  ISR's own instructions are not skipped"; LOST AT THE ISR contradicts
+  SD:791 and agrees with SD:780 only read as "a pattern does not outlive
+  an ISR"; ISR SKIPPED contradicts both.
+  Not reachable here: REP state (no branch while REP is active, I6); an
+  in-flight ALT, AUG or SETQ (I5).
+
+  ======================= ARM F: F16, REP AND SKIP =========================
+  F1 nested REP, EF-121's construction, in cog, hub, LUT.  Controls: outer
+    only 5,5,5,5, inner only 1,3,3,1.  Both / an inner block ending on the
+    outer's last / a one-instruction inner: NESTS / INNER REPLACES / INNER
+    IGNORED / BOTH CANCELLED / OTHER.
+  F2 REP #0,#5 (SD:759 "nothing will be repeated"): NOTHING REPEATED / OTHER,
+    cog and hub.  REP #3,#0 left by a conditional JMP on the 7th pass (SD:759,
+    SD:775): UNTIL THE BRANCH (7,1,0) / RAN ONCE (1,1,1) / OTHER.  A JMP to
+    the next instruction inside REP #3,#5 (SD:775 "Any branch ... will cancel
+    REP activity"): CANCELS (1,1,1) / CONTINUES (5,5,1) / OTHER.  Cog, hub,
+    LUT.
+  F3 SKIP $148 before REP #2,#4 (SD:883): AS ENCOUNTERED (3,2,1) / BY ADDRESS
+    (4,4,0) / LOST AT THE REP (4,4,1) / OTHER; cog SKIP, hub SKIP, cog SKIPF
+    (SD:885).  SKIP #1 inside REP #3,#4: EACH PASS (0,4,1) / NOT APPLIED
+    (4,4,1) / OTHER, cog and hub.  Gate: that memory's F1 controls and F5's
+    SKIP controls.
+  F4 call forms, cog, under SKIP, SKIPF and EXECF, pattern %1001: inline (no
+    call), CALL #\, CALLPA reg, CALLPB reg, CALLA #\, CALLB #\, CALLD PA,#\.
+    Controls per initiator: inline sub 16 main 15; CALL 48,13 (SD:791,
+    SD:889).  Premise: the marker under bit 0 is 0.  SUSPENDED (48,13) / NOT
+    SUSPENDED (16,15) / OTHER; GETBRK WC depth prints (SD:2563).  Overlaps
+    EF-109 (CALL, CALLA, CALLB, CALLD PA under SKIP, pattern %101, cog);
+    new here: pattern %1001, CALLPA, CALLPB, SKIPF and EXECF.
+  F5 SKIPF in hub under other patterns.  12 BITHs after the site; patterns
+    0, %1011_1110 (EF-122's), %0101_0101 (first skipped), %11_1111_1100 (8 in
+    a row), %1010_1010_1010.  Cog SKIP control: the mask !pattern & $FFF,
+    cost 26 (CSV:349, SD:780).  Cog SKIPF reading against SD:876-881 (costs
+    26, 14, 20, 12, 14): AGREES / OTHER.  Hub SKIP control: the mask, stable.
+    Hub SKIPF: AS SKIP (mask, lowest and highest equal hub SKIP's) / LEAPS
+    (lower by cog SKIP less cog SKIPF) / NO EFFECT (all twelve ran) / OTHER.
+    Overlaps EF-122 (hub SKIPF with %1011_1110 reverts to SKIP); new here:
+    pattern 0, a first-instruction skip, eight skipped in a row, and the
+    alternating pattern.
+
+  DEBUG INTERRUPT: NOT MEASURED.  With DEBUG_COGS = %0000_0001 the debugger's
+    HUBSET enables the debug interrupt in cog 0 only (DBG:121, DBG:172; SD:
+    2759-2761), so no worker has one.  In cog 0 the debug ISR is the
+    debugger's: the ROM entry saves and loads $000..$00F (SD:2411-2415), then
+    the debugger waits for lock 15, saves and loads $010..$1F7 (DBG:201-208)
+    and talks to the host before it returns (DBG:232-242).  Its ISR image is
+    in the write-protected top of hub (SD:2399, DBG:94-99, DBG:121), writable
+    only from inside a debug ISR, so no rig code can take the entry without
+    replacing the debugger; a BRK's round trip would time the debugger, not
+    the entry.  A rig that enables a worker's debug interrupt would start the
+    debugger in that cog at every COGINIT (SD:2397).
+
+  NOT MEASURED  The self-COGATN attention interrupt (measured by
+    test-evidence-trust-pa-instruction-flow.spin2).  INT2, INT3,
+    priorities and nesting.  The STALLI hold-off as a case (SD:2353; the
+    rulers only use it).  A CT1 ISR in hub; deferral and hold-off with the
+    main code in hub (except REP with TRGINT1); RESIx; the hub FIFO in hub
+    main; the breakpoint, single-step and COGBRK debug sources.  Nested REP
+    deeper than two; SKIPF across REP in hub or LUT; call forms in hub or
+    LUT.
+
+  HOW TO RUN  Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with
+    DEBUG").  Runs once, a few seconds; output on the DEBUG terminal; nothing
+    is written to flash.  Output: the layout lines; one raw line per run and
+    field; the T, H, I, S, F verdict lines; END.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001
+                                        ' no pins are used by any arm
+  OV_ORG          = $080                ' case overlays load here
+  OV_MAX          = $1F0 - OV_ORG       ' an overlay ends below IJMP3..PB ($1F0..$1F7)
+  LUT_ORG         = $200                ' LUT execution addresses
+  LUT_MAX         = $200
+  HUB_MIN         = $400                ' the lowest hub-execution address
+
+  R_DONE          = 0                   ' the worker record
+  R_CASE          = 1
+  R_OV            = 2
+  R_OVN           = 3
+  R_LUT           = 4
+  R_LUTN          = 5
+  R_SYNC          = 6
+  R_P1            = 7
+  R_P2            = 8
+  R_P3            = 9
+  R_P4            = 10
+  R_V             = 11                  ' 8 passes of dt, x1..x5
+  PASS_N          = 6
+  N_PH            = 8
+  RES_N           = N_PH * PASS_N
+  REC_N           = R_V + RES_N
+  N_T             = 3                   ' fresh workers per case
+  DONE_V          = $0D0E_0D0E
+  SENT            = $5E5E_5E5E          ' "not written"
+  CAN_V           = $CA9A_2B17          ' a canary: no rig value, SENT or DONE_V
+  STEP_MS         = 50
+
+  FAR             = $4000_0000          ' a CT target this far ahead is not reached in a run
+  D_CT            = 16                  ' CT1 target, clocks after its GETCT, plus the pass
+  LEAD            = 4_000               ' the COGATN step's start, clocks after the receiver's GETCT
+  SD0             = 40                  ' the strobe, clocks after that start, plus the pass
+  EV_ATN          = 14                  ' interrupt source: attention requested
+  ISR_Q           = $1A5                ' the Q an ISR sets
+
+  SB_DONE         = 0                   ' the COGATN sender's block
+  SB_SLOT         = 1
+  SB_MASK         = 2
+  SB_READY        = 3
+  SB_SD0          = 4
+  SB_TS           = 5
+  SB_N            = SB_TS + N_PH
+
+  SS_N            = 39                  ' arm S block, one per pass
+  SF_G            = 0
+  SF_EC           = 1
+  SF_EZ           = 2
+  SF_EIR          = 3
+  SF_EQ           = 4
+  SF_EPA          = 5
+  SF_EPB          = 6
+  SF_EPTRA        = 7
+  SF_EPTRB        = 8
+  SF_EGR          = 9
+  SF_ET           = 10
+  SF_EFP          = 11
+  SF_EFR          = 12
+  SF_EINT         = 13
+  SF_EACC         = 14
+  SF_AC           = 15
+  SF_AZ           = 16
+  SF_AQ           = 17
+  SF_APA          = 18
+  SF_APB          = 19
+  SF_APTRA        = 20
+  SF_APTRB        = 21
+  SF_AGR          = 22
+  SF_AFR          = 23
+  SF_AQX          = 24
+  SF_AQM          = 25
+  SF_NP           = 26
+  SF_V1           = 27
+  SF_V2           = 28
+  SF_V3           = 29
+  SF_V4           = 30
+  SF_V5           = 31
+  SF_V6           = 32
+  SF_V7           = 33
+  SF_MFP          = 34
+  SF_ACC          = 35
+  SF_IJV          = 36
+  SF_F0           = 37
+  SF_F1           = 38
+  S_POPS          = 7                   ' the 8-level stack (SD:166) less the engine's return
+
+  SV_Q            = $5A5A_0001          ' arm S: the main code's values
+  SV_PA           = $A5A5_0002
+  SV_PB           = $5A5A_0003
+  SV_PTRA         = $0003_4561
+  SV_PTRB         = $0006_789A
+  SV_GR           = $C0DE_0007
+  SV_G            = $6000_0001
+  SV_S1           = $6000_0002
+  SV_S2           = $6000_0003
+  SV_M            = $6000_0004          ' the entry the ISR leaves on the stack
+  SI_PAV          = $1111_0002          ' the ISR's values
+  SI_PBV          = $2222_0003
+  SI_PTRAV        = $0001_1111
+  SI_PTRBV        = $0002_2222
+  SI_GRV          = $15A0_0007
+  SQ_A            = 12_345              ' the QMUL in flight
+  SQ_B            = 6_789
+  FT_BASE         = $F1F0_0000          ' the FIFO table
+  CTOP            = $8000_0000          ' IJMP1 bit 31 (variant B)
+  ZTOP            = $4000_0000          ' IJMP1 bit 30 (variant A)
+
+  SKP_V          = $3406               ' arm S skip pattern: slots 1, 2, 10, 12, 13
+  SK_EXP          = $CBF1               ' the 16 slots less those and slot 3
+
+  PAT_C           = %1001               ' arm F4 pattern
+  SR_PAT          = $148                ' arm F3 pattern
+
+  SI_ECZ          = 0                   ' arm S items
+  SI_ICZ          = 1
+  SI_IMID         = 2
+  SI_IPC          = 3
+  SI_ACZ          = 4
+  SI_Q            = 5
+  SI_PA           = 6
+  SI_PB           = 7
+  SI_PTRA         = 8
+  SI_PTRB         = 9
+  SI_GR           = 10
+  SI_STK          = 11
+  SI_FIFO         = 12
+  SI_FPTR         = 13
+  SI_CORD         = 14
+  SI_INT          = 15
+  S_ITEMS         = 16
+
+  S_SETS          = 8                   ' arm S block sets: cog and hub, two controls and two variants each
+
+  ' the cases, in run order: every control and ruler before the cases it gates
+  #0, CK_BASE, CK_NOP2, CK_WX10, CK_WRL, H_BASE, H_NOP2, H_WX10, CL_BASE, CL_NOP2
+  #9, CK_A32, CK_ACT, H_ACT, CI_TRG, H_TRG                 ' arm I's rulers
+  #14, CK_S32, CK_S96, CL_S32, CL_S96, CH_S32, CH_S96, CH_A32, CH_A96
+  #22, CK_R1A, CK_R1B, CK_R4A, CK_R4B, CH_D1A, CH_D1B, CH_D4A, CH_D4B
+  #30, CH_R1A, CH_R1B, CH_R4A, CH_R4B, CK_JK, CK_JL, CH_JK, CH_JL, CH_JH
+  #39, I_XCC, I_XHC, I_XCH, I_XHH, I_TCC, I_THC, I_TCH, I_THH
+  #47, CI_EFL, I_ECC, I_EHC, I_APL, I_AIS
+  #52, I_DPL, I_DSQ, I_DAU, I_DAL, I_DGW
+  #57, CI_RCN, CI_RCC, CI_WCN, CI_WTN, I_RHN, CI_RTG, I_RTH, CI_RCT, CI_WCT, CI_WTG
+  #67, S_CNA, S_CNB, S_CA, S_CB, S_HNA, S_HNB, S_HA, S_HB
+  #75, S_KSN, S_KS, S_KFN, S_KF, S_HSN, S_HS, S_HFN, S_HF
+  F_N0            = 83                  ' nested REP: F_N0 + memory * 5 + variant (controls 0, 1)
+  F_SK0           = 98                  ' SKIPF patterns: F_SK0 + pattern * 4 + mode (SKIP controls 0, 2)
+  #118, F_R0C, F_R0H, F_RSC, F_RSH, F_RSL, F_JRC, F_JRH, F_JRL
+  #126, F_SRK, F_SRH, CF_SRF, F_SIK, F_SIH
+  F_CF0           = 131                 ' call forms: F_CF0 + form * 3 + initiator (controls forms 0, 1)
+  NC              = 152
+
+VAR ' ---- Rig State ----
+  long  cnR0                            ' canaries: cnR0 rec cnR1 tres cnT1 tok cnK1
+  long  rec[REC_N]
+  long  cnR1
+  long  tres[NC * N_T * RES_N]          ' every pass of every run
+  long  cnT1
+  long  tok[NC * N_T]                   ' every run finished
+  long  cnK1
+  long  tv[N_PH]
+  long  syncl                           ' the hub long each pass reads first
+  long  aslot                           ' the COGATN step's start time
+  long  sblk[SB_N]
+  long  ats[2 * N_T * N_PH]             ' the sender's GETCTs
+  long  hstk[16]                        ' the hub stack for CALLA and CALLB
+  long  ftab[8]                         ' the FIFO table
+  long  cnS0                            ' canaries: cnS0 ssb cnS1 sres cnQ1
+  long  ssb[N_PH * SS_N]                ' arm S blocks of one run
+  long  cnS1
+  long  sres[S_SETS * N_T * N_PH * SS_N] ' arm S blocks of every run
+  long  cnQ1
+  long  cEnt, cOvA, cOvN, cP1, cP2, cP3, cP4, cUse, cNm
+  long  gBase, gCog, gHub, gLut, gSled, gLutS, gRateA, gRep, gSkC, gSkH
+  long  gAddC, gActC, gActH, gTrgC, gTrgH   ' arm I's rulers passed
+  long  gNest[3]
+  long  bLo[4], bHi[4]                  ' arm I1's branch per placement
+  long  kLo[4]                          ' arm I1's fewest ADDs before the branch per placement
+  long  cfN, cf1N, cf2N                 ' arm I2's flag counts
+  long  gCan                            ' every canary held after every hung run
+
+PUB main() | c, rp
+'' Run every case, then print every verdict.
+''
+
+  p0(string("=== test-evidence-trust-pl-interrupt-timing ==="))
+  if not prep()
+    p0(string("RIG FAIL: a layout premise failed; nothing ran"))
+  else
+    repeat c from 0 to NC - 1
+      repeat rp from 0 to N_T - 1
+        run(c, rp)
+    if not canok()
+      gCan := FALSE
+      p0(string("RIG FAIL: a canary around the record, an arm S block or a result buffer changed by the last run"))
+    if not sleds()
+      gCan := FALSE
+      p0(string("RIG FAIL: a sled or template word changed during the runs"))
+    if not gCan
+      p0(string("RIG FAIL: hub state a run should not touch changed; no verdict prints"))
+    else
+      arm_t()
+      arm_h()
+      arm_i()
+      arm_s()
+      arm_f()
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ---------------------------------------------------------------- the rig
+
+PRI prep() : ok | i, nE, nT, nI, nA, nD, nS, nF, nL, hp
+' Copy the sled words, give the overlays their hub addresses, check the layout.
+'
+' @returns ok - TRUE when every layout premise holds
+
+' Local Variables:
+' @local i - index
+' @local hp - the hub pairs' distances ORed: low 5 bits 0 when each pair shares its rotation place
+' @local nE - engine longs
+' @local nT - overlay T longs
+' @local nI - overlay I longs
+' @local nA - overlay A longs
+' @local nD - overlay D longs
+' @local nS - overlay S longs
+' @local nF - overlay F longs
+' @local nL - LUT image longs
+
+  fill(@i_tc_s, 16, long[@tpl_add], long[@tpl_add])
+  fill(@hi_tc_s, 16, long[@tpl_add], long[@tpl_add])
+  fill(@i_ec_s, 32, long[@tpl_add], long[@tpl_add])
+  fill(@hi_ec_s, 32, long[@tpl_add], long[@tpl_add])
+  fill(@a_ai_s, 32, long[@tpl_add], long[@tpl_add])
+  fill(@a_ap_s, 64, long[@tpl_poll], long[@tpl_rcl])
+  fill(@h_a32_s, 32, long[@tpl_add], long[@tpl_add])
+  fill(@h_a96_s, 96, long[@tpl_add], long[@tpl_add])
+  fill(@k_a32_s, 32, long[@tpl_add], long[@tpl_add])
+  cnR0 := CAN_V
+  cnR1 := CAN_V
+  cnT1 := CAN_V
+  cnK1 := CAN_V
+  cnS0 := CAN_V
+  cnS1 := CAN_V
+  cnQ1 := CAN_V
+  gCan := TRUE
+  long[@s_hent] := @hs_main
+  long[@s_hsite] := @hs_site
+  long[@s_hkb] := @hsk_body
+  long[@s_hks] := @hsk_site
+  long[@s_hkt] := @hsk_tr
+  long[@f_hsa] := @hf_site
+  long[@f_hba] := @hf_body
+  repeat i from 0 to 7
+    ftab[i] := FT_BASE + i
+  nE := (@w_end - @w_ent) >> 2
+  nT := (@ov_t_end - @ov_t) >> 2
+  nI := (@ov_i_end - @ov_i) >> 2
+  nA := (@ov_a_end - @ov_a) >> 2
+  nD := (@ov_d_end - @ov_d) >> 2
+  nS := (@ov_s_end - @ov_s) >> 2
+  nF := (@ov_f_end - @ov_f) >> 2
+  nL := (@lut_end - @lut_img) >> 2
+  p4(string("L longs: engine (max 128), overlays T, I, A (max 368 each)"), nE, nT, nI, nA)
+  p4(string("L longs: overlays D, S, F (max 368 each), LUT image (max 512)"), nD, nS, nF, nL)
+  ph4(string("L hub: first hub code, hub ISR, hub SKIP site, last (all $400 or above)"), @hx_base, @hi_isr, @hf_site, @hsk_tr)
+  ph4(string("L words: NOP, ADD acc,#1, POLLATN WC, RCL acc,#1"), long[@tpl_nop], long[@tpl_add], long[@tpl_poll], long[@tpl_rcl])
+  ph4(string("L hub: canaries before the record, after it, after the results, after the run flags"), @cnR0, @cnR1, @cnT1, @cnK1)
+  ph4(string("L hub: canaries before the S blocks, after them, after the S results; the record"), @cnS0, @cnS1, @cnQ1, @rec)
+  hp := (@h_s96 - @h_s32) | (@h_a96 - @h_a32) | (@h_r1b - @h_r1a) | (@h_r4b - @h_r4a) | (@h_d1b - @h_d1a) | (@h_d4b - @h_d4a)
+  ph4(string("L hub: H pair distances ORed (low 5 bits must be 0); the hub REP routine, its REP body, after the block"), hp, @hi_rtg, @hi_rtg_b, @hi_rtg_a)
+  ok := TRUE
+  if hp & $1F
+    p0(string("L RIG FAIL: two hub routines compared pass by pass sit at different places in the hub rotation"))
+    ok := FALSE
+  if nE > OV_ORG or nT > OV_MAX or nI > OV_MAX or nA > OV_MAX or nD > OV_MAX or nS > OV_MAX or nF > OV_MAX or nL > LUT_MAX
+    p0(string("L RIG FAIL: an image does not fit its cog or LUT range"))
+    ok := FALSE
+  if @hx_base < HUB_MIN
+    p0(string("L RIG FAIL: the hub code lies below $400"))
+    ok := FALSE
+  if @rec <> @cnR0 + 4 or @cnR1 <> @rec + REC_N * 4 or @tres <> @cnR1 + 4 or @cnT1 <> @tres + NC * N_T * RES_N * 4
+    p0(string("L RIG FAIL: a canary does not sit against the record or the results"))
+    ok := FALSE
+  if @tok <> @cnT1 + 4 or @cnK1 <> @tok + NC * N_T * 4 or @ssb <> @cnS0 + 4 or @cnS1 <> @ssb + N_PH * SS_N * 4
+    p0(string("L RIG FAIL: a canary does not sit against the run flags or the S blocks"))
+    ok := FALSE
+  if @sres <> @cnS1 + 4 or @cnQ1 <> @sres + S_SETS * N_T * N_PH * SS_N * 4 or not canok()
+    p0(string("L RIG FAIL: a canary does not sit against the S results, or a canary was not set"))
+    ok := FALSE
+  if not sleds()
+    ok := FALSE
+
+PRI sleds() : ok
+' Whether every template word and sled holds what cog 0 put there.
+'
+' @returns ok - TRUE when every one does
+
+  ok := TRUE
+  if long[@tpl_nop] <> 0 or long[@tpl_add] == 0 or long[@tpl_poll] == 0 or long[@tpl_rcl] == 0
+    p0(string("RIG FAIL: a template word is not what its sled needs"))
+    ok := FALSE
+  if not (chk(@k_s32_s, 32, 0, 0) and chk(@k_s96_s, 96, 0, 0) and chk(@l_s32_s, 32, 0, 0) and chk(@l_s96_s, 96, 0, 0))
+    p0(string("RIG FAIL: a cog or LUT NOP sled holds a word other than NOP"))
+    ok := FALSE
+  if not (chk(@h_s32_s, 32, 0, 0) and chk(@h_s96_s, 96, 0, 0) and chk(@d_pl_s, 32, 0, 0))
+    p0(string("RIG FAIL: a hub or deferral NOP sled holds a word other than NOP"))
+    ok := FALSE
+  if not (chk(@i_tc_s, 16, long[@tpl_add], long[@tpl_add]) and chk(@hi_tc_s, 16, long[@tpl_add], long[@tpl_add]) and chk(@i_ec_s, 32, long[@tpl_add], long[@tpl_add]))
+    p0(string("RIG FAIL: an ADD sled was not copied"))
+    ok := FALSE
+  if not (chk(@hi_ec_s, 32, long[@tpl_add], long[@tpl_add]) and chk(@a_ai_s, 32, long[@tpl_add], long[@tpl_add]) and chk(@a_ap_s, 64, long[@tpl_poll], long[@tpl_rcl]))
+    p0(string("RIG FAIL: an ADD or poll sled was not copied"))
+    ok := FALSE
+  if not (chk(@h_a32_s, 32, long[@tpl_add], long[@tpl_add]) and chk(@h_a96_s, 96, long[@tpl_add], long[@tpl_add]) and chk(@k_a32_s, 32, long[@tpl_add], long[@tpl_add]))
+    p0(string("RIG FAIL: a hub ADD sled or the cog ADD ruler was not copied"))
+    ok := FALSE
+
+PRI canok() : ok
+' Whether every canary still holds its value.
+'
+' @returns ok - TRUE when all seven do
+
+  ok := cnR0 == CAN_V and cnR1 == CAN_V and cnT1 == CAN_V and cnK1 == CAN_V
+  ok := ok and cnS0 == CAN_V and cnS1 == CAN_V and cnQ1 == CAN_V
+
+PRI fill(p, n, w1, w2) | i
+' Write n longs from p, alternating w1 and w2.
+'
+' @param p - hub address of the first long
+' @param n - the number of longs
+' @param w1 - the even longs
+' @param w2 - the odd longs
+
+' Local Variables:
+' @local i - index
+
+  repeat i from 0 to n - 1
+    long[p][i] := (i & 1) ? w2 : w1
+
+PRI chk(p, n, w1, w2) : ok | i
+' Whether n longs from p alternate w1 and w2.
+'
+' @param p - hub address of the first long
+' @param n - the number of longs
+' @param w1 - the even longs
+' @param w2 - the odd longs
+' @returns ok - TRUE when every long matches
+
+' Local Variables:
+' @local i - index
+
+  ok := TRUE
+  repeat i from 0 to n - 1
+    if long[p][i] <> ((i & 1) ? w2 : w1)
+      ok := FALSE
+
+PRI cga(p, pOv) : r
+' The cog address of a label in an overlay.
+'
+' @param p - hub address of the label
+' @param pOv - hub address of the overlay's first long
+' @returns r - the cog address
+
+  r := OV_ORG + ((p - pOv) >> 2)
+
+PRI lga(p) : r
+' The LUT-execution address of a label in the LUT image.
+'
+' @param p - hub address of the label
+' @returns r - the address, $200 and up
+
+  r := LUT_ORG + ((p - @lut_img) >> 2)
+
+PRI cset(pOv, pEnd, ent, use, pName)
+' Set the overlay, entry, printed fields and name of the case.
+'
+' @param pOv - hub address of the overlay
+' @param pEnd - hub address just past it
+' @param ent - the entry: a cog, LUT or hub address
+' @param use - bit f set: field f (1..5) prints
+' @param pName - the case's name
+
+  cOvA := pOv
+  cOvN := (pEnd - pOv) >> 2
+  cEnt := ent
+  cUse := use
+  cNm := pName
+
+PRI cinfo(c) | m, v
+' Set the descriptor of case c.
+'
+' @param c - the case
+
+' Local Variables:
+' @local m - a group index
+' @local v - a variant index
+
+  cP1 := 0
+  cP2 := 0
+  cP3 := 0
+  cP4 := 0
+  case c
+    CK_BASE:  cset(@ov_t, @ov_t_end, cga(@k_base, @ov_t), 0, string("T cog GETCT pair"))
+    CK_NOP2:  cset(@ov_t, @ov_t_end, cga(@k_nop2, @ov_t), 0, string("T cog NOP NOP"))
+    CK_WX10:  cset(@ov_t, @ov_t_end, cga(@k_wx10, @ov_t), 0, string("T cog WAITX #10"))
+    CK_WRL:   cset(@ov_t, @ov_t_end, cga(@k_wrl, @ov_t), 0, string("T cog WRLONG sweep"))
+    H_BASE:  cset(@ov_t, @ov_t_end, @hx_base, 0, string("T hub GETCT pair"))
+    H_NOP2:  cset(@ov_t, @ov_t_end, @hx_nop2, 0, string("T hub NOP NOP"))
+    H_WX10:  cset(@ov_t, @ov_t_end, @hx_wx10, 0, string("T hub WAITX #10"))
+    CL_BASE:  cset(@ov_t, @ov_t_end, lga(@l_base), 0, string("T LUT GETCT pair"))
+    CL_NOP2:  cset(@ov_t, @ov_t_end, lga(@l_nop2), 0, string("T LUT NOP NOP"))
+    CK_A32:   cset(@ov_t, @ov_t_end, cga(@k_a32, @ov_t), 0, string("I ruler cog 32 ADDs"))
+    CK_ACT:   cset(@ov_t, @ov_t_end, cga(@k_act, @ov_t), 0, string("I ruler cog ADDCT1"))
+    H_ACT:    cset(@ov_t, @ov_t_end, @hx_act, 0, string("I ruler hub ADDCT1"))
+    CI_TRG:   cset(@ov_i, @ov_i_end, cga(@i_trc, @ov_i), %11_0010, string("I ruler cog TRGINT1 under STALLI"))
+    H_TRG:    cset(@ov_i, @ov_i_end, @hi_trh, %11_0010, string("I ruler hub TRGINT1 under STALLI"))
+    CK_S32:   cset(@ov_t, @ov_t_end, cga(@k_s32, @ov_t), 0, string("H cog 32 NOPs"))
+    CK_S96:   cset(@ov_t, @ov_t_end, cga(@k_s96, @ov_t), 0, string("H cog 96 NOPs"))
+    CL_S32:   cset(@ov_t, @ov_t_end, lga(@l_s32), 0, string("H LUT 32 NOPs"))
+    CL_S96:   cset(@ov_t, @ov_t_end, lga(@l_s96), 0, string("H LUT 96 NOPs"))
+    CH_S32:   cset(@ov_t, @ov_t_end, @h_s32, 0, string("H hub 32 NOPs"))
+    CH_S96:   cset(@ov_t, @ov_t_end, @h_s96, 0, string("H hub 96 NOPs"))
+    CH_A32:   cset(@ov_t, @ov_t_end, @h_a32, 0, string("H hub 32 ADDs"))
+    CH_A96:   cset(@ov_t, @ov_t_end, @h_a96, 0, string("H hub 96 ADDs"))
+    CK_R1A:   cset(@ov_t, @ov_t_end, cga(@k_r1a, @ov_t), 0, string("H cog REP 1 x 8"))
+    CK_R1B:   cset(@ov_t, @ov_t_end, cga(@k_r1b, @ov_t), 0, string("H cog REP 1 x 16"))
+    CK_R4A:   cset(@ov_t, @ov_t_end, cga(@k_r4a, @ov_t), 0, string("H cog REP 4 x 8"))
+    CK_R4B:   cset(@ov_t, @ov_t_end, cga(@k_r4b, @ov_t), 0, string("H cog REP 4 x 16"))
+    CH_R1A:   cset(@ov_t, @ov_t_end, @h_r1a, 0, string("H hub REP 1 x 8"))
+    CH_R1B:   cset(@ov_t, @ov_t_end, @h_r1b, 0, string("H hub REP 1 x 16"))
+    CH_R4A:   cset(@ov_t, @ov_t_end, @h_r4a, 0, string("H hub REP 4 x 8"))
+    CH_R4B:   cset(@ov_t, @ov_t_end, @h_r4b, 0, string("H hub REP 4 x 16"))
+    CH_D1A:   cset(@ov_t, @ov_t_end, @h_d1a, 0, string("H hub DJNZ 1 x 8"))
+    CH_D1B:   cset(@ov_t, @ov_t_end, @h_d1b, 0, string("H hub DJNZ 1 x 16"))
+    CH_D4A:   cset(@ov_t, @ov_t_end, @h_d4a, 0, string("H hub DJNZ 4 x 8"))
+    CH_D4B:   cset(@ov_t, @ov_t_end, @h_d4b, 0, string("H hub DJNZ 4 x 16"))
+    CK_JK:    cset(@ov_t, @ov_t_end, cga(@k_jk, @ov_t), 0, string("H JMP cog to cog"))
+    CK_JL:    cset(@ov_t, @ov_t_end, cga(@k_jl, @ov_t), 0, string("H JMP cog to LUT"))
+    CH_JK:    cset(@ov_t, @ov_t_end, @h_jk, 0, string("H JMP hub to cog"))
+    CH_JL:    cset(@ov_t, @ov_t_end, @h_jl, 0, string("H JMP hub to LUT"))
+    CH_JH:    cset(@ov_t, @ov_t_end, @h_jh, 0, string("H JMP hub to hub"))
+    I_TCC..I_THH:
+      m := c - I_TCC
+      v := lookupz(m: cga(@i_tc, @ov_i), @hi_tc, cga(@i_tc, @ov_i), @hi_tc)
+      cset(@ov_i, @ov_i_end, v, %11_1110, lookupz(m: string("I TRGINT1 cog main cog ISR"), string("I TRGINT1 hub main cog ISR"), {
+}       string("I TRGINT1 cog main hub ISR"), string("I TRGINT1 hub main hub ISR")))
+      cP1 := (m >= 2) ? @hi_isr : cga(@i_isr, @ov_i)
+    I_XCC..I_XHH:
+      m := c - I_XCC
+      v := lookupz(m: cga(@i_xc, @ov_i), @hi_xc, cga(@i_xc, @ov_i), @hi_xc)
+      cset(@ov_i, @ov_i_end, v, %11_1110, lookupz(m: string("I CALLD cog to cog"), string("I CALLD hub to cog"), {
+}       string("I CALLD cog to hub"), string("I CALLD hub to hub")))
+      cP1 := (m >= 2) ? @hi_xt : cga(@i_xt, @ov_i)
+    I_ECC:   cset(@ov_i, @ov_i_end, cga(@i_ec, @ov_i), %11_1110, string("I CT1 cog main"))
+    I_EHC:   cset(@ov_i, @ov_i_end, @hi_ec, %11_1110, string("I CT1 hub main"))
+    CI_EFL:   cset(@ov_i, @ov_i_end, cga(@i_efl, @ov_i), %00_0110, string("I CT1 flag control"))
+    I_APL:   cset(@ov_a, @ov_a_end, cga(@a_ap, @ov_a), %00_1110, string("I COGATN poll"))
+    I_AIS:   cset(@ov_a, @ov_a_end, cga(@a_ai, @ov_a), %11_1110, string("I COGATN ISR"))
+    I_DPL..I_DGW:
+      m := c - I_DPL
+      v := lookupz(m: cga(@d_pl, @ov_d), cga(@d_sq, @ov_d), cga(@d_au, @ov_d), cga(@d_al, @ov_d), cga(@d_gw, @ov_d))
+      cset(@ov_d, @ov_d_end, v, %11_1110, lookupz(m: string("I deferral NOP sled"), string("I deferral SETQ pairs"), {
+}       string("I deferral AUGS pairs"), string("I deferral ALTD pairs"), string("I deferral GETCT WC pairs")))
+      cP3 := lookupz(m: cga(@d_pl_s, @ov_d), cga(@d_sq_s, @ov_d), cga(@d_au_s, @ov_d), cga(@d_al_s, @ov_d), cga(@d_gw_s, @ov_d))
+      cP4 := (m == 2) ? cga(@d_a0, @ov_d) : cga(@d_q0, @ov_d)
+    CI_RTG:   cset(@ov_i, @ov_i_end, cga(@i_rtg, @ov_i), %11_1110, string("I TRGINT1 in cog REP"))
+    CI_RCN:   cset(@ov_i, @ov_i_end, cga(@i_rcn, @ov_i), %11_0010, string("I cog REP TRGINT1 NOP control, STALLI"))
+    CI_RCC:   cset(@ov_i, @ov_i_end, cga(@i_rcc, @ov_i), 0, string("I cog ADDCT1 REP NOP control"))
+    I_RTH:                                      ' one hub routine with I_RHN: P1 the set-up, P2 the tail
+      cset(@ov_i, @ov_i_end, @hi_rtg, %11_1110, string("I TRGINT1 in hub REP"))
+      cP1 := cga(@i_alw, @ov_i)
+      cP2 := cga(@i_rto, @ov_i)
+    I_RHN:
+      cset(@ov_i, @ov_i_end, @hi_rtg, %11_0010, string("I hub REP TRGINT1 NOP control, STALLI"))
+      cP1 := cga(@i_stl, @ov_i)
+      cP2 := cga(@i_tro, @ov_i)
+    CI_RCT:   cset(@ov_i, @ov_i_end, cga(@i_rct, @ov_i), %11_1110, string("I CT1 during cog REP"))
+    CI_WCT:   cset(@ov_i, @ov_i_end, cga(@i_wct, @ov_i), %11_1110, string("I CT1 during WAITX"))
+    CI_WCN:   cset(@ov_i, @ov_i_end, cga(@i_wcn, @ov_i), 0, string("I ADDCT1 WAITX #200 control"))
+    CI_WTG:   cset(@ov_i, @ov_i_end, cga(@i_wtg, @ov_i), %11_1110, string("I TRGINT1 before WAITX"))
+    CI_WTN:   cset(@ov_i, @ov_i_end, cga(@i_wtn, @ov_i), %11_0010, string("I TRGINT1 WAITX #200 control, STALLI"))
+    S_CNA..S_HB:
+      m := c - S_CNA
+      v := (m >= 4) ? cga(@s_hub, @ov_s) : cga(@s_main, @ov_s)
+      cset(@ov_s, @ov_s_end, v, %11_1110, lookupz(m: string("S cog main control, A's flags"), {
+}       string("S cog main control, B's flags"), string("S cog main A"), string("S cog main B"), {
+}       string("S hub main control, A's flags"), string("S hub main control, B's flags"), string("S hub main A"), {
+}       string("S hub main B")))
+      cP1 := lookupz(m & 3: 2, 3, 0, 1)         ' bit 0: B's flags and IJMP1 bit 31; bit 1: a NOP at the site
+      cP2 := @ftab
+      cP3 := (m >= 4) ? 0 : 1
+      cP4 := @ssb
+    S_KSN..S_HF:
+      m := c - S_KSN
+      v := (m >= 4) ? cga(@s_skh, @ov_s) : cga(@s_skc, @ov_s)
+      cset(@ov_s, @ov_s_end, v, %11_1110, lookupz(m: string("S cog SKIP control"), string("S cog SKIP, TRGINT1"), {
+}       string("S cog SKIPF control"), string("S cog SKIPF, TRGINT1"), string("S hub SKIP control"), string("S hub SKIP, TRGINT1"), {
+}       string("S hub SKIPF control"), string("S hub SKIPF, TRGINT1")))
+      cP1 := (m >> 1) & 1
+      cP2 := (m & 1) ^ 1
+    F_N0..F_N0 + 14:
+      m := (c - F_N0) / 5
+      v := (c - F_N0) // 5
+      case m
+        0: v := lookupz(v: cga(@f_no, @ov_f), cga(@f_ni, @ov_f), cga(@f_nb, @ov_f), cga(@f_ne, @ov_f), cga(@f_n1, @ov_f))
+        1: v := lookupz(v: @hf_no, @hf_ni, @hf_nb, @hf_ne, @hf_n1)
+        2: v := lookupz(v: lga(@l_no), lga(@l_ni), lga(@l_nb), lga(@l_ne), lga(@l_n1))
+      cset(@ov_f, @ov_f_end, v, %01_1110, lookupz(c - F_N0: string("F cog REP outer only"), string("F cog REP inner only"), {
+}       string("F cog REP both"), string("F cog REP ends on outer's last"), string("F cog REP one-instruction inner"), {
+}       string("F hub REP outer only"), string("F hub REP inner only"), string("F hub REP both"), {
+}       string("F hub REP ends on outer's last"), string("F hub REP one-instruction inner"), string("F LUT REP outer only"), {
+}       string("F LUT REP inner only"), string("F LUT REP both"), string("F LUT REP ends on outer's last"), {
+}       string("F LUT REP one-instruction inner")))
+    F_R0C..F_SIH:
+      m := c - F_R0C
+      v := lookupz(m: cga(@f_r0, @ov_f), @hf_r0, cga(@f_rs, @ov_f), @hf_rs, lga(@l_rs), cga(@f_jr, @ov_f), @hf_jr, lga(@l_jr), {
+}       cga(@f_sr, @ov_f), @hf_sr, cga(@f_srf, @ov_f), cga(@f_si, @ov_f), @hf_si)
+      cset(@ov_f, @ov_f_end, v, %01_1110, lookupz(m: string("F cog REP #0,#5"), string("F hub REP #0,#5"), {
+}       string("F cog REP #3,#0 left by JMP"), string("F hub REP #3,#0 left by JMP"), string("F LUT REP #3,#0 left by JMP"), {
+}       string("F cog JMP inside REP"), string("F hub JMP inside REP"), string("F LUT JMP inside REP"), {
+}       string("F cog SKIP across REP"), string("F hub SKIP across REP"), string("F cog SKIPF across REP"), {
+}       string("F cog SKIP inside REP"), string("F hub SKIP inside REP")))
+    F_CF0..F_CF0 + 20:
+      m := (c - F_CF0) / 3
+      v := lookupz(m: cga(@f_c0, @ov_f), cga(@f_c1, @ov_f), cga(@f_c2, @ov_f), cga(@f_c3, @ov_f), cga(@f_c4, @ov_f), {
+}       cga(@f_c5, @ov_f), cga(@f_c6, @ov_f))
+      cset(@ov_f, @ov_f_end, v, %01_1110, lookupz(c - F_CF0: string("F SKIP inline"), string("F SKIPF inline"), {
+}       string("F EXECF inline"), string("F SKIP CALL"), string("F SKIPF CALL"), string("F EXECF CALL"), {
+}       string("F SKIP CALLPA"), string("F SKIPF CALLPA"), string("F EXECF CALLPA"), string("F SKIP CALLPB"), {
+}       string("F SKIPF CALLPB"), string("F EXECF CALLPB"), string("F SKIP CALLA"), string("F SKIPF CALLA"), {
+}       string("F EXECF CALLA"), string("F SKIP CALLB"), string("F SKIPF CALLB"), string("F EXECF CALLB"), {
+}       string("F SKIP CALLD"), string("F SKIPF CALLD"), string("F EXECF CALLD")))
+      cP1 := (c - F_CF0) // 3
+      cP3 := @hstk
+    F_SK0..F_SK0 + 19:
+      m := (c - F_SK0) // 4
+      v := (m >= 2) ? cga(@f_hsk, @ov_f) : cga(@f_sk, @ov_f)
+      cset(@ov_f, @ov_f_end, v, %00_0110, lookupz(c - F_SK0: string("F pattern 0 cog SKIP"), string("F pattern 0 cog SKIPF"), {
+}       string("F pattern 0 hub SKIP"), string("F pattern 0 hub SKIPF"), string("F pattern A cog SKIP"), string("F pattern A cog SKIPF"), {
+}       string("F pattern A hub SKIP"), string("F pattern A hub SKIPF"), string("F pattern first cog SKIP"), {
+}       string("F pattern first cog SKIPF"), string("F pattern first hub SKIP"), string("F pattern first hub SKIPF"), {
+}       string("F pattern eight cog SKIP"), string("F pattern eight cog SKIPF"), string("F pattern eight hub SKIP"), {
+}       string("F pattern eight hub SKIPF"), string("F pattern alternate cog SKIP"), string("F pattern alternate cog SKIPF"), {
+}       string("F pattern alternate hub SKIP"), string("F pattern alternate hub SKIPF")))
+      cP1 := m & 1
+      cP2 := patv((c - F_SK0) / 4)
+  if c == I_APL or c == I_AIS
+    cP2 := @aslot
+    cP3 := @sblk[SB_READY]
+  if c == I_ECC or c == I_EHC or (c >= I_DPL and c <= I_DGW)
+    cP2 := D_CT                                 ' the CT1 target: D_CT + the pass, clocks after its GETCT
+
+PRI patv(p) : v
+' The arm F5 skip pattern p.
+'
+' @param p - 0..4
+' @returns v - the pattern
+
+  v := lookupz(p: 0, %1011_1110, %0101_0101, %11_1111_1100, %1010_1010_1010)
+
+PRI run(c, rp) | ok, b, si, k, f, n, d
+' Run case c once, keep its record and print it.
+'
+' @param c - the case
+' @param rp - the repeat
+
+' Local Variables:
+' @local ok - the run finished
+' @local b - index of the run in the results
+' @local si - arm S block set
+' @local k - the pass
+' @local f - a field
+' @local n - the fields of a block that differ between passes
+' @local d - a difference seen
+
+  cinfo(c)
+  longfill(@rec, SENT, REC_N)
+  rec[R_DONE] := 0
+  rec[R_CASE] := cEnt
+  rec[R_OV] := cOvA
+  rec[R_OVN] := cOvN
+  rec[R_LUT] := @lut_img
+  rec[R_LUTN] := (@lut_end - @lut_img) >> 2
+  rec[R_SYNC] := @syncl
+  rec[R_P1] := cP1
+  rec[R_P2] := cP2
+  rec[R_P3] := cP3
+  rec[R_P4] := cP4
+  longfill(@ssb, SENT, N_PH * SS_N)
+  if c == I_APL or c == I_AIS
+    ok := go_atn(c, rp)
+  else
+    ok := go()
+  if not ok and not canok()
+    if gCan
+      p1(string("RIG FAIL: a canary changed after this hung run, case"), c)
+    gCan := FALSE
+  tok[c * N_T + rp] := ok
+  b := (c * N_T + rp) * RES_N
+  longmove(@tres[b], @rec[R_V], RES_N)
+  repeat f from 0 to PASS_N - 1
+    if f == 0 or (cUse & (1 << f))
+      repeat k from 0 to N_PH - 1
+        tv[k] := tres[b + k * PASS_N + f]
+      prun(cNm, rp, f, @tv)
+  if c >= S_CNA and c <= S_HB
+    si := c - S_CNA
+    longmove(@sres[(si * N_T + rp) * N_PH * SS_N], @ssb, N_PH * SS_N)
+    n := 0
+    repeat f from 1 to SS_N - 1
+      if f <> SF_EIR and f <> SF_EACC
+        d := FALSE
+        repeat k from 1 to N_PH - 1
+          if ssb[k * SS_N + f] <> ssb[f]
+            d := TRUE
+        if d
+          n++
+    pblk(string("S block entry fields 0..14, pass 0"), rp, @ssb, 15)
+    pblk(string("S block after fields 15..38, pass 0"), rp, @ssb[15], SS_N - 15)
+    p2(string("S block: repeat, fields that differ between passes (IRET1 and acc excepted)"), rp, n)
+
+PRI go() : ok | cog, t0
+' Run the record in a fresh worker cog and wait for its DONE.
+'
+' @returns ok - TRUE when the worker wrote DONE in time
+
+' Local Variables:
+' @local cog - the worker cog
+' @local t0 - CT at the launch
+
+  cog := coginit(COGEXEC_NEW, @w_ent, @rec)
+  if cog < 0
+    p0(string("RIG FAIL: no free cog for a run"))
+    return FALSE
+  t0 := getct()
+  repeat until rec[R_DONE] == DONE_V
+    if getct() - t0 > clkfreq / 1000 * STEP_MS
+      cogstop(cog)
+      p1(string("RUN HUNG: no DONE within the run limit, case entry"), cEnt)
+      return FALSE
+  cogstop(cog)
+  ok := TRUE
+
+PRI go_atn(c, rp) : ok | ncog, cog, t0
+' Run the COGATN step: the sender cog, then the receiver worker.
+'
+' @param c - the case
+' @param rp - the repeat
+' @returns ok - TRUE when both finished in time
+
+' Local Variables:
+' @local ncog - the sender cog
+' @local cog - the receiver cog
+' @local t0 - CT at the launch
+
+  longfill(@sblk, 0, SB_N)
+  aslot := 0
+  sblk[SB_SLOT] := @aslot
+  sblk[SB_SD0] := SD0
+  ncog := coginit(COGEXEC_NEW, @n_ent, @sblk)
+  if ncog < 0
+    p0(string("RIG FAIL: no free cog for the sender"))
+    return FALSE
+  cog := coginit(COGEXEC_NEW, @w_ent, @rec)
+  if cog < 0
+    cogstop(ncog)
+    p0(string("RIG FAIL: no free cog for the receiver"))
+    return FALSE
+  sblk[SB_MASK] := 1 << cog
+  t0 := getct()
+  repeat until rec[R_DONE] == DONE_V and sblk[SB_DONE] == DONE_V
+    if getct() - t0 > clkfreq / 1000 * STEP_MS
+      cogstop(cog)
+      cogstop(ncog)
+      p0(string("RUN HUNG: the COGATN step did not finish"))
+      return FALSE
+  cogstop(cog)
+  cogstop(ncog)
+  longmove(@ats[((c - I_APL) * N_T + rp) * N_PH], @sblk[SB_TS], N_PH)
+  ok := TRUE
+
+' ---------------------------------------------------------------- reading the results
+
+PRI rv(c, rp, k, f) : v
+' One recorded value.
+'
+' @param c - the case
+' @param rp - the repeat
+' @param k - the pass
+' @param f - the field: 0 dt, 1..5 x1..x5
+' @returns v - the value
+
+  v := tres[((c * N_T + rp) * N_PH + k) * PASS_N + f]
+
+PRI v0(c, f) : v
+' The first pass's value.
+'
+' @param c - the case
+' @param f - the field
+' @returns v - the value
+
+  v := tres[c * N_T * RES_N + f]
+
+PRI ran(c) : r | i
+' Every repeat of the case finished.
+'
+' @param c - the case
+' @returns r - TRUE when all finished
+
+' Local Variables:
+' @local i - the repeat
+
+  r := TRUE
+  repeat i from 0 to N_T - 1
+    if not tok[c * N_T + i]
+      r := FALSE
+
+PRI vlo(c, f) : v | rp, k
+' The lowest value of a field over every pass and repeat.
+'
+' @param c - the case
+' @param f - the field
+' @returns v - the lowest
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+
+  v := POSX
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      v := v <# rv(c, rp, k, f)
+
+PRI vhi(c, f) : v | rp, k
+' The highest value of a field over every pass and repeat.
+'
+' @param c - the case
+' @param f - the field
+' @returns v - the highest
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+
+  v := NEGX
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      v := v #> rv(c, rp, k, f)
+
+PRI same(c, f) : r
+' Every pass and repeat read one value in this field.
+'
+' @param c - the case
+' @param f - the field
+' @returns r - TRUE when they did
+
+  r := vlo(c, f) == vhi(c, f)
+
+PRI flat(c) : r
+' Finished, and every pass of every repeat took the same time.
+'
+' @param c - the case
+' @returns r - TRUE when flat
+
+  r := ran(c) and same(c, 0)
+
+PRI stab(c) : r | rp, k, mn, mx, m0, x0
+' Finished, and every repeat had the same lowest and highest time.
+'
+' @param c - the case
+' @returns r - TRUE when stable
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local mn - this repeat's lowest
+' @local mx - this repeat's highest
+' @local m0 - the first repeat's lowest
+' @local x0 - the first repeat's highest
+
+  r := ran(c)
+  repeat rp from 0 to N_T - 1
+    mn := POSX
+    mx := NEGX
+    repeat k from 0 to N_PH - 1
+      mn := mn <# rv(c, rp, k, 0)
+      mx := mx #> rv(c, rp, k, 0)
+    if rp == 0
+      m0 := mn
+      x0 := mx
+    elseif mn <> m0 or mx <> x0
+      r := FALSE
+
+PRI cost(c) : r
+' The case's lowest time less the GETCT pair.
+'
+' @param c - the case
+' @returns r - clocks
+
+  r := vlo(c, 0) - gBase
+
+PRI costx(c) : r
+' The case's highest time less the GETCT pair.
+'
+' @param c - the case
+' @returns r - clocks
+
+  r := vhi(c, 0) - gBase
+
+PRI dist8(c, rp) : n | i, j, d
+' The number of distinct times among one repeat's 8 passes.
+'
+' @param c - the case
+' @param rp - the repeat
+' @returns n - 1..8
+
+' Local Variables:
+' @local i - a pass
+' @local j - an earlier pass
+' @local d - pass i is new
+
+  n := 0
+  repeat i from 0 to N_PH - 1
+    d := TRUE
+    repeat j from 0 to N_PH - 1
+      if j < i and rv(c, rp, j, 0) == rv(c, rp, i, 0)
+        d := FALSE
+    if d
+      n++
+
+PRI dif(cA, cB) : d | rp, k
+' The time of cB less that of cA, pass by pass: one common value or NEGX.
+'
+' @param cA - the shorter case
+' @param cB - the longer case
+' @returns d - the common difference, NEGX when it varies
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+
+  d := rv(cB, 0, 0, 0) - rv(cA, 0, 0, 0)
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      if rv(cB, rp, k, 0) - rv(cA, rp, k, 0) <> d
+        return NEGX
+
+PRI difl(cA, cB) : d | rp, k
+' The lowest pass-by-pass difference.
+'
+' @param cA - the shorter case
+' @param cB - the longer case
+' @returns d - the lowest
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+
+  d := POSX
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      d := d <# (rv(cB, rp, k, 0) - rv(cA, rp, k, 0))
+
+PRI difh(cA, cB) : d | rp, k
+' The highest pass-by-pass difference.
+'
+' @param cA - the shorter case
+' @param cB - the longer case
+' @returns d - the highest
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+
+  d := NEGX
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      d := d #> (rv(cB, rp, k, 0) - rv(cA, rp, k, 0))
+
+' ---------------------------------------------------------------- arm T
+
+PRI arm_t() | rp, dm
+' The timing controls: cog, hub, LUT.
+'
+
+' Local Variables:
+' @local rp - the repeat
+' @local dm - the fewest distinct WRLONG costs in a repeat
+
+  gCog := FALSE
+  gHub := FALSE
+  gLut := FALSE
+  gBase := vlo(CK_BASE, 0)
+  dm := 8
+  repeat rp from 0 to N_T - 1
+    dm := dm <# dist8(CK_WRL, rp)
+  p4(string("T cog: GETCT pair, NOP NOP, WAITX #10 (less the pair), fewest distinct WRLONG costs"), gBase, cost(CK_NOP2), cost(CK_WX10), dm)
+  p3(string("T hub: GETCT pair, NOP NOP, WAITX #10 (less the cog pair)"), vlo(H_BASE, 0), cost(H_NOP2), cost(H_WX10))
+  p2(string("T LUT: GETCT pair, NOP NOP (less the cog pair)"), vlo(CL_BASE, 0), cost(CL_NOP2))
+  if not (ran(CK_BASE) and ran(CK_NOP2) and ran(CK_WX10) and ran(CK_WRL))
+    pv(string("T"), string("cog"), string("NO READING, a cog control run hung"))
+  elseif not (flat(CK_BASE) and flat(CK_NOP2) and flat(CK_WX10))
+    pv(string("T"), string("cog"), string("RIG FAIL, a cog control varied between passes or repeats"))
+  elseif gBase <> 2 or cost(CK_NOP2) <> 4 or cost(CK_WX10) <> 12
+    pv(string("T"), string("cog"), string("RIG FAIL, the GETCT pair is not 2 (EF-035) or a control missed its CSV cost"))
+  elseif dm <> 8
+    pv(string("T"), string("cog"), string("RIG FAIL, the phase sweep did not reach eight hub phases"))
+  else
+    gCog := TRUE
+    pv(string("T"), string("cog"), string("cog timing controls pass"))
+  if not gCog
+    return
+  if not (flat(H_BASE) and flat(H_NOP2) and flat(H_WX10))
+    pv(string("T"), string("hub"), string("RIG FAIL, a hub control hung or varied"))
+  elseif vlo(H_BASE, 0) <> gBase or cost(H_NOP2) <> 4 or cost(H_WX10) <> 12
+    pv(string("T"), string("hub"), string("RIG FAIL, a hub control missed its cost"))
+  else
+    gHub := TRUE
+    pv(string("T"), string("hub"), string("hub timing controls pass"))
+  if not (flat(CL_BASE) and flat(CL_NOP2))
+    pv(string("T"), string("LUT"), string("RIG FAIL, a LUT control hung or varied"))
+  elseif vlo(CL_BASE, 0) <> gBase or cost(CL_NOP2) <> 4
+    pv(string("T"), string("LUT"), string("RIG FAIL, a LUT control missed its cost"))
+  else
+    gLut := TRUE
+    pv(string("T"), string("LUT"), string("LUT timing controls pass"))
+
+' ---------------------------------------------------------------- arm H
+
+PRI arm_h()
+' F06: sustained hub execution, REP in hub, branches to cog and LUT.
+'
+
+  gSled := FALSE
+  gLutS := FALSE
+  gRateA := FALSE
+  gRep := FALSE
+  p2(string("H cog sleds: 32 NOPs, 96 NOPs (cost)"), cost(CK_S32), cost(CK_S96))
+  p2(string("H LUT sleds: 32 NOPs, 96 NOPs (cost)"), cost(CL_S32), cost(CL_S96))
+  p4(string("H cog REP controls: 1 x 8, 1 x 16, 4 x 8, 4 x 16 (cost)"), cost(CK_R1A), cost(CK_R1B), cost(CK_R4A), cost(CK_R4B))
+  if not gCog
+    pv(string("H"), string("-"), string("NO READING, the cog timing controls did not pass"))
+    return
+  gSled := flat(CK_S32) and flat(CK_S96) and cost(CK_S32) == 64 and cost(CK_S96) == 192
+  gLutS := gLut and flat(CL_S32) and flat(CL_S96) and cost(CL_S32) == 64 and cost(CL_S96) == 192
+  if gLutS
+    pv(string("H"), string("LUT sled"), string("the LUT NOP sleds cost 64 and 192, as the CSV's cog/LUT column gives"))
+  else
+    pv(string("H"), string("LUT sled"), string("RIG FAIL, a LUT NOP sled hung, varied or missed 64 or 192; the LUT cases do not read"))
+  if not gSled
+    pv(string("H"), string("sustained"), string("RIG FAIL, a cog NOP sled did not cost 64 or 192, or varied"))
+  elseif not gHub
+    pv(string("H"), string("sustained"), string("NO READING, the hub timing controls did not pass"))
+  else
+    h_rate(CH_S32, CH_S96, string("sustained NOP"))
+    gRateA := h_rate(CH_A32, CH_A96, string("sustained ADD"))
+  gRep := flat(CK_R1A) and flat(CK_R1B) and flat(CK_R4A) and flat(CK_R4B)
+  gRep := gRep and cost(CK_R1A) == 18 and cost(CK_R1B) == 34 and cost(CK_R4A) == 66 and cost(CK_R4B) == 130
+  if not gRep
+    pv(string("H"), string("REP"), string("RIG FAIL, a cog REP control hung, varied or missed its CSV total"))
+  elseif not gHub
+    pv(string("H"), string("REP"), string("NO READING, the hub timing controls did not pass"))
+  else
+    h_rep(CH_R1A, CH_R1B, CH_D1A, CH_D1B, 1, string("REP of 1"))
+    h_rep(CH_R4A, CH_R4B, CH_D4A, CH_D4B, 4, string("REP of 4"))
+  h_br()
+
+PRI h_rate(cA, cB, pItem) : two | d
+' The clocks of 64 more instructions in hub execution.
+'
+' @param cA - the 32-instruction case
+' @param cB - the 96-instruction case
+' @param pItem - the verdict's item
+' @returns two - TRUE when every pass read 128
+
+' Local Variables:
+' @local d - the common difference
+
+  two := FALSE
+  d := dif(cA, cB)
+  p4(string("H sustained: 64 more instructions lowest, highest; start cost lowest, highest"), difl(cA, cB), difh(cA, cB), cost(cA) - 64, costx(cA) - 64)
+  if not ran(cA) or not ran(cB)
+    pv(string("H"), pItem, string("NO READING, a run hung"))
+  elseif d == NEGX
+    pv(string("H"), pItem, string("NO READING, the 64 extra instructions' clocks varied; see the line above"))
+  elseif d == 128
+    two := TRUE
+    pv(string("H"), pItem, string("2 PER INSTRUCTION, 64 more instructions cost 128 in every pass, the cog figure (CSV hub column 'same')"))
+  else
+    pvv(string("H"), pItem, string("OTHER, 64 more instructions cost, in every pass"), d)
+
+PRI h_rep(cA, cB, dA, dB, len, pItem) | b8, dr, dd, j
+' REP in hub: the hidden jump over 8 iterations against a taken DJNZ.
+'
+' @param cA - REP, 8 iterations
+' @param cB - REP, 16 iterations
+' @param dA - DJNZ loop, 8 iterations
+' @param dB - DJNZ loop, 16 iterations
+' @param len - the body's instructions
+' @param pItem - the verdict's item
+
+' Local Variables:
+' @local b8 - the body's clocks over 8 iterations
+' @local dr - the REP difference
+' @local dd - the DJNZ difference
+' @local j - the hidden jumps' clocks over 8 iterations
+
+  b8 := 16 * len
+  dr := dif(cA, cB)
+  dd := dif(dA, dB)
+  p4(string("H REP: 8 more iterations lowest, highest; DJNZ loop lowest, highest"), difl(cA, cB), difh(cA, cB), difl(dA, dB), difh(dA, dB))
+  p4(string("H REP totals: 8 iterations lowest, highest; 16 lowest, highest"), cost(cA), costx(cA), cost(cB), costx(cB))
+  if not (ran(cA) and ran(cB) and ran(dA) and ran(dB))
+    pv(string("H"), pItem, string("NO READING, a run hung"))
+  elseif dr == NEGX
+    pv(string("H"), pItem, string("NO READING, the 8 extra iterations' clocks varied; see the lines above"))
+  else
+    j := dr - b8
+    if j == 0
+      pv(string("H"), pItem, string("NO COST, 8 more iterations cost only their body"))
+    elseif dd == NEGX
+      pv2(string("H"), pItem, string("NOT SEPARABLE, the DJNZ reference varied (its spread above), so J cannot be placed against it; J, DJNZ spread"), j, difh(dA, dB) - difl(dA, dB))
+    elseif dr == dd
+      pvv(string("H"), pItem, string("AS A TAKEN DJNZ, each hidden jump costs a whole taken hub DJNZ, the DJNZ instruction's own clocks included; J over 8 iterations"), j)
+    elseif j > 0 and j < dd - b8
+      pv2(string("H"), pItem, string("LESS THAN A TAKEN DJNZ, J over 8 iterations, and 8 taken DJNZs whole"), j, dd - b8)
+    else
+      pv2(string("H"), pItem, string("OTHER, J over 8 iterations, and 8 taken DJNZs whole"), j, dd - b8)
+
+PRI h_br()
+' The branch from hub to cog and to LUT.
+'
+
+  p4(string("H branch: cog to cog lowest, highest; cog to LUT lowest, highest"), cost(CK_JK), costx(CK_JK), cost(CK_JL), costx(CK_JL))
+  p4(string("H branch: hub to cog lowest, highest; hub to LUT lowest, highest"), cost(CH_JK), costx(CH_JK), cost(CH_JL), costx(CH_JL))
+  p2(string("H branch: hub to hub lowest, highest (context: CSV:426 gives 13...20 for the JMP)"), cost(CH_JH), costx(CH_JH))
+  h_br1(CH_JK, CK_JK, gHub, string("hub to cog"))
+  h_br1(CH_JL, CK_JL, gHub and gLut, string("hub to LUT"))
+
+PRI h_br1(c, cRef, gate, pItem)
+' One hub branch against its cog form.
+'
+' @param c - the hub case
+' @param cRef - the cog form
+' @param gate - the controls this case needs passed
+' @param pItem - the verdict's item
+
+  if not gate
+    pv(string("H"), pItem, string("NO READING, the timing controls it needs did not pass"))
+  elseif not flat(cRef)
+    pv(string("H"), pItem, string("NO READING, the cog form did not take one time"))
+  elseif not ran(c)
+    pv(string("H"), pItem, string("NO READING, a run hung"))
+  elseif cost(c) == cost(cRef) and costx(c) == cost(cRef)
+    pv(string("H"), pItem, string("SAME AS THE COG FORM, in every pass"))
+  elseif cost(c) == costx(c)
+    pvv(string("H"), pItem, string("CONSTANT, the same cost in every pass, against the cog form's above"), cost(c))
+  else
+    pv2(string("H"), pItem, string("RANGE, lowest and highest over the eight phases"), cost(c), costx(c))
+
+' ---------------------------------------------------------------- arm I
+
+PRI arm_i()
+' F05: interrupt timing.
+'
+
+  if not gCog
+    pv(string("I"), string("-"), string("NO READING, the cog timing controls did not pass"))
+    return
+  i_rul()
+  i_trg(0, I_TCC, I_XCC, FALSE, string("cog main cog ISR"))
+  i_trg(1, I_THC, I_XHC, TRUE, string("hub main cog ISR"))
+  i_trg(2, I_TCH, I_XCH, FALSE, string("cog main hub ISR"))
+  i_trg(3, I_THH, I_XHH, TRUE, string("hub main hub ISR"))
+  cfN := 0
+  cf1N := 0
+  cf2N := 0
+  i_ct(I_ECC, 0, FALSE, string("CT1 cog main"))
+  i_ct(I_EHC, 1, TRUE, string("CT1 hub main"))
+  i_flag()
+  i_atn()
+  i_def()
+  i_hold()
+
+PRI i_rul()
+' The rulers every branch figure subtracts: ADD, ADDCT1, TRGINT1.
+'
+
+  p4(string("I rulers cog: 32 ADDs, ADDCT1, TRGINT1 (cost); ISRs inside the TRGINT1 interval, highest"), cost(CK_A32), cost(CK_ACT), cost(CI_TRG), vhi(CI_TRG, 5))
+  p4(string("I rulers cog: 32 ADDs, ADDCT1, TRGINT1 (highest cost); ISRs after ALLOWI, highest"), costx(CK_A32), costx(CK_ACT), costx(CI_TRG), vhi(CI_TRG, 4))
+  p4(string("I rulers hub: ADDCT1, TRGINT1 (cost, highest); ISRs inside the TRGINT1 interval, highest"), cost(H_ACT), costx(H_ACT), cost(H_TRG), vhi(H_TRG, 5))
+  p2(string("I rulers hub: TRGINT1 highest cost; ISRs after ALLOWI, highest"), costx(H_TRG), vhi(H_TRG, 4))
+  gAddC := flat(CK_A32) and cost(CK_A32) == 64
+  gActC := flat(CK_ACT) and cost(CK_ACT) == 2
+  gTrgC := flat(CI_TRG) and cost(CI_TRG) == 2 and same(CI_TRG, 5) and v0(CI_TRG, 5) == 0
+  gActH := gHub and flat(H_ACT) and cost(H_ACT) == 2
+  gTrgH := gHub and flat(H_TRG) and cost(H_TRG) == 2 and same(H_TRG, 5) and v0(H_TRG, 5) == 0
+  if gAddC
+    pv(string("I ruler"), string("cog ADD"), string("32 ADDs cost 64 in every pass (CSV:34)"))
+  else
+    pv(string("I ruler"), string("cog ADD"), string("RIG FAIL, 32 cog ADDs hung, varied or did not cost 64"))
+  if gActC
+    pv(string("I ruler"), string("cog ADDCT1"), string("ADDCT1 costs 2 in every pass (CSV:169)"))
+  else
+    pv(string("I ruler"), string("cog ADDCT1"), string("RIG FAIL, the cog ADDCT1 hung, varied or did not cost 2"))
+  if gTrgC
+    pv(string("I ruler"), string("cog TRGINT1"), string("TRGINT1 under STALLI costs 2 in every pass, no ISR inside (CSV:328)"))
+  else
+    pv(string("I ruler"), string("cog TRGINT1"), string("RIG FAIL, the cog TRGINT1 hung, varied, did not cost 2, or an ISR ran inside it"))
+  if not gHub
+    pv(string("I ruler"), string("hub"), string("NO READING, the hub timing controls did not pass"))
+  else
+    if gActH
+      pv(string("I ruler"), string("hub ADDCT1"), string("ADDCT1 costs 2 in every pass (CSV:169 'same')"))
+    else
+      pv(string("I ruler"), string("hub ADDCT1"), string("RIG FAIL, the hub ADDCT1 hung, varied or did not cost 2"))
+    if gTrgH
+      pv(string("I ruler"), string("hub TRGINT1"), string("TRGINT1 under STALLI costs 2 in every pass, no ISR inside (CSV:328 'same')"))
+    else
+      pv(string("I ruler"), string("hub TRGINT1"), string("RIG FAIL, the hub TRGINT1 hung, varied, did not cost 2, or an ISR ran inside it"))
+
+PRI i_trg(j, cT, cX, hubM, pItem) | rp, k, ok, okx, kk, b, t, x, kL, kH, bL, bH, tL, tH, xL, xH, sb, un, xr, rOk, tr
+' TRGINT1 latency and the branch against the explicit CALLD.
+'
+' @param j - the placement 0..3
+' @param cT - the TRGINT1 case
+' @param cX - the explicit CALLD case
+' @param hubM - the main code is in hub
+' @param pItem - the verdict's item
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local ok - every TRGINT1 pass met its premises
+' @local okx - every explicit pass reached its target and returned
+' @local kk - the ADDs before the branch
+' @local b - the branch, one pass
+' @local t - TRGINT1 to the ISR, one pass
+' @local x - the explicit CALLD, one pass
+' @local kL - lowest k
+' @local kH - highest k
+' @local bL - lowest branch
+' @local bH - highest branch
+' @local tL - lowest TRGINT1 to ISR
+' @local tH - highest TRGINT1 to ISR
+' @local xL - lowest explicit
+' @local xH - highest explicit
+' @local sb - the address of the first ADD
+' @local un - address units per instruction
+' @local xr - the explicit CALLD's return address
+' @local rOk - the rulers this placement's branch subtracts passed
+' @local tr - the TRGINT1 ruler's cost
+
+  bLo[j] := NEGX
+  bHi[j] := NEGX
+  kLo[j] := NEGX
+  if hubM
+    sb := @hi_tc_s
+    un := 4
+    xr := @hi_xc_r
+    rOk := gRateA and gTrgH
+    tr := cost(H_TRG)
+  else
+    sb := cga(@i_tc_s, @ov_i)
+    un := 1
+    xr := cga(@i_xc_r, @ov_i)
+    rOk := gAddC and gTrgC
+    tr := cost(CI_TRG)
+  ok := ran(cT)
+  okx := ran(cX)
+  kL := POSX
+  kH := NEGX
+  bL := POSX
+  bH := NEGX
+  tL := POSX
+  tH := NEGX
+  xL := POSX
+  xH := NEGX
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      kk := rv(cT, rp, k, 2)
+      if kk < 0 or kk > 16
+        ok := FALSE
+      elseif (rv(cT, rp, k, 3) & $F_FFFF) <> sb + kk * un or rv(cT, rp, k, 4) <> 16 or rv(cT, rp, k, 5) <> 1
+        ok := FALSE
+      else
+        t := rv(cT, rp, k, 1) - gBase
+        b := t - tr - 2 * kk
+        kL := kL <# kk
+        kH := kH #> kk
+        bL := bL <# b
+        bH := bH #> b
+        tL := tL <# t
+        tH := tH #> t
+      if rv(cX, rp, k, 2) <> 0 or (rv(cX, rp, k, 3) & $F_FFFF) <> xr
+        okx := FALSE
+      else
+        x := rv(cX, rp, k, 1) - gBase
+        xL := xL <# x
+        xH := xH #> x
+  p4(string("I TRGINT1: ADDs before the branch lowest, highest; branch lowest, highest"), kL, kH, bL, bH)
+  p4(string("I TRGINT1: TRGINT1 to ISR lowest, highest; explicit CALLD lowest, highest"), tL, tH, xL, xH)
+  if not ok
+    pv(string("I"), pItem, string("NO READING, an ISR did not run once, IRET1 did not name the next ADD, or the ADDs did not all run once"))
+  elseif not okx
+    pv(string("I"), pItem, string("NO READING, the explicit CALLD did not reach its target and come back"))
+  else
+    kLo[j] := kL
+    if kL == kH
+      pvv(string("I"), pItem, string("BRANCH AFTER k, this many ADDs ran between TRGINT1 and the branch in every pass"), kL)
+    else
+      pv2(string("I"), pItem, string("k VARIES, the ADDs between TRGINT1 and the branch, lowest and highest"), kL, kH)
+    pv2(string("I"), pItem, string("TRGINT1 TO ISR, from TRGINT1's start to the ISR's first instruction: TRGINT1, the k ADDs that ran and the branch; lowest and highest"), tL, tH)
+    if not rOk
+      pv(string("I"), pItem, string("NO READING for the branch, a ruler it subtracts did not pass (ADD 2, TRGINT1 2; hub ADDs: H's sustained ADD)"))
+    else
+      bLo[j] := bL
+      bHi[j] := bH
+      if bL == xL and bH == xH
+        pv2(string("I"), pItem, string("AS ITS CALLD, the branch's lowest and highest equal the explicit CALLD's"), bL, bH)
+      elseif bL - xL == bH - xH
+        pvv(string("I"), pItem, string("CALLD PLUS n, the branch costs the explicit CALLD and this many clocks more"), bL - xL)
+      else
+        pv(string("I"), pItem, string("OTHER, the branch and the explicit CALLD differ by different amounts; see the lines above"))
+      pv(string("I"), pItem, string("premise of the branch figure: TRGINT1 under ALLOWI costs what its ruler measured under STALLI (CSV:328 gives one cost; not measurable alone, as the branch follows it)"))
+
+PRI i_ct(c, j, hubM, pItem) | rp, k, ok, n, f, d, l, b, lL, lH, bL, bH, sb, un, nL, nH, rOk, ar
+' CT1 event to ISR, and the branch against TRGINT1's.
+'
+' @param c - the case
+' @param j - the TRGINT1 placement to compare
+' @param hubM - the main code is in hub
+' @param pItem - the verdict's item
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local ok - every pass met its premises
+' @local n - the ADDs before the branch
+' @local f - the flags and count word
+' @local d - the CT1 target's distance
+' @local l - the latency, one pass
+' @local b - the branch, one pass
+' @local lL - lowest latency
+' @local lH - highest latency
+' @local bL - lowest branch
+' @local bH - highest branch
+' @local sb - the address of the first ADD
+' @local un - address units per instruction
+' @local nL - fewest ADDs before the branch
+' @local nH - most
+' @local rOk - the rulers this branch subtracts passed
+' @local ar - the ADDCT1 ruler's cost
+
+  if hubM
+    sb := @hi_ec_s
+    un := 4
+    rOk := gRateA and gActH
+    ar := cost(H_ACT)
+  else
+    sb := cga(@i_ec_s, @ov_i)
+    un := 1
+    rOk := gAddC and gActC
+    ar := cost(CK_ACT)
+  ok := ran(c)
+  lL := POSX
+  lH := NEGX
+  bL := POSX
+  bH := NEGX
+  nL := POSX
+  nH := NEGX
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      n := rv(c, rp, k, 2)
+      f := rv(c, rp, k, 5)
+      d := D_CT + k
+      if n < 0 or n > 31
+        ok := FALSE
+      elseif (rv(c, rp, k, 3) & $F_FFFF) <> sb + n * un or rv(c, rp, k, 4) <> 32 or ((f >> 8) & $FF) <> 1
+        ok := FALSE
+      else
+        l := rv(c, rp, k, 1) - d
+        b := rv(c, rp, k, 1) - gBase - ar - 2 * n
+        lL := lL <# l
+        lH := lH #> l
+        bL := bL <# b
+        bH := bH #> b
+        nL := nL <# n
+        nH := nH #> n
+        cfN++
+        cf1N += f & 1
+        cf2N += (f >> 1) & 1
+  p4(string("I CT1: target to ISR (L) lowest, highest; ADDs before the branch (n) lowest, highest"), lL, lH, nL, nH)
+  p4(string("I CT1: branch lowest, highest; I1's branch for this placement lowest, highest"), bL, bH, bLo[j], bHi[j])
+  if not ok
+    pv(string("I"), pItem, string("NO READING, an ISR did not run once inside the sled, IRET1 did not name the next ADD, or the ADDs did not all run"))
+    return
+  if lL == lH
+    pvv(string("I"), pItem, string("CONSTANT, clocks from the CT1 target to the ISR's first GETCT, every pass"), lL)
+  else
+    pv2(string("I"), pItem, string("RANGE, clocks from the CT1 target to the ISR's first GETCT, lowest and highest"), lL, lH)
+  if not rOk
+    pv(string("I"), pItem, string("NO READING for the branch, a ruler it subtracts did not pass (ADD 2, ADDCT1 2; hub ADDs: H's sustained ADD)"))
+  elseif bL <> bH
+    pv2(string("I"), pItem, string("NOT SEPARABLE, the branch varied with where the CT1 target fell, so it cannot be told from the event's alignment; lowest, highest"), bL, bH)
+  elseif bLo[j] == NEGX
+    pvv(string("I"), pItem, string("NO READING against TRGINT1, I1 has no branch reading for this placement; the branch, every pass"), bL)
+  elseif bLo[j] <> bHi[j]
+    pvv(string("I"), pItem, string("NO READING against TRGINT1, I1's branch varied; the branch, every pass"), bL)
+  elseif bL == bLo[j]
+    pvv(string("I"), pItem, string("SAME BRANCH AS TRGINT1, one branch time in every pass, equal to I1's"), bL)
+  else
+    pv2(string("I"), pItem, string("OTHER, one branch time in every pass, against I1's"), bL, bLo[j])
+
+PRI i_flag()
+' Whether the branch clears the CT1 flag, and the INT flag in the ISR.
+'
+
+  p4(string("I flags: control first poll lowest, highest; second poll lowest, highest"), vlo(CI_EFL, 1), vhi(CI_EFL, 1), vlo(CI_EFL, 2), vhi(CI_EFL, 2))
+  p3(string("I flags: CT1 ISR passes read, CT1 flag set in, INT flag set in"), cfN, cf1N, cf2N)
+  if not ran(CI_EFL) or not same(CI_EFL, 1) or v0(CI_EFL, 1) <> 1
+    pv(string("I"), string("CT1 flag"), string("RIG FAIL, the control's first poll after CT passed CT1 did not read 1 every pass"))
+  elseif not same(CI_EFL, 2)
+    pv(string("I"), string("CT1 flag"), string("NO READING, the control's second poll varied"))
+  elseif v0(CI_EFL, 2) == 1
+    pv(string("I"), string("CT1 flag"), string("NOT SEPARABLE, the flag sets again while CT is past CT1, so a clear by the branch cannot be seen"))
+  elseif cfN == 0
+    pv(string("I"), string("CT1 flag"), string("NO READING, no CT1 ISR pass met its premises"))
+  elseif cf1N == 0
+    pv(string("I"), string("CT1 flag"), string("CLEARED BY THE BRANCH, the ISR's poll read 0 in every pass"))
+  elseif cf1N == cfN
+    pv(string("I"), string("CT1 flag"), string("NOT CLEARED, the ISR's poll read 1 in every pass"))
+  else
+    pv(string("I"), string("CT1 flag"), string("MIXED, the ISR's poll read 1 in some passes and 0 in others"))
+  if cfN == 0
+    pv(string("I"), string("INT flag"), string("NO READING, no CT1 ISR pass met its premises"))
+  elseif cf2N == cfN
+    pv(string("I"), string("INT flag"), string("SET, POLLINT in the ISR read 1 in every pass (SD:2130)"))
+  elseif cf2N == 0
+    pv(string("I"), string("INT flag"), string("CLEAR, POLLINT in the ISR read 0 in every pass"))
+  else
+    pv(string("I"), string("INT flag"), string("MIXED, POLLINT in the ISR read both"))
+
+PRI i_atn() | rp, k, ok, okI, a, i, r0, s, lb, ub, lo1, hi1, bad, g, gL, gH, sb, n, f, fA, fI, fn
+' COGATN to the receiver's flag and to its ISR.
+'
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local ok - every poll pass met its premises
+' @local okI - every ISR pass met its premises
+' @local a - the poll pattern
+' @local i - the first poll that saw the flag
+' @local r0 - the receiver's GETCT
+' @local s - the COGATN's start
+' @local lb - this pass's lower bound
+' @local ub - this pass's upper bound
+' @local lo1 - the intersected lower bound
+' @local hi1 - the intersected upper bound
+' @local bad - passes whose first poll saw the flag
+' @local g - COGATN to ISR, one pass
+' @local gL - lowest
+' @local gH - highest
+' @local sb - the address of the first ADD
+' @local n - the ADDs before the branch
+' @local f - the flags word
+' @local fA - passes whose ISR saw the attention flag
+' @local fI - passes whose ISR saw the INT flag
+' @local fn - ISR passes counted
+
+  ok := ran(I_APL)
+  lo1 := NEGX
+  hi1 := POSX
+  bad := 0
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      a := rv(I_APL, rp, k, 1)
+      r0 := rv(I_APL, rp, k, 2)
+      s := ats[(0 * N_T + rp) * N_PH + k] + gBase
+      if ones(a) <> 1 or rv(I_APL, rp, k, 0) - gBase <> 128
+        ok := FALSE
+      else
+        i := 31 - encod(a)
+        if i == 0
+          bad++
+        else
+          ub := r0 + gBase + 4 * i - s
+          lb := r0 + gBase + 4 * (i - 1) - s + 1
+          lo1 := lo1 #> lb
+          hi1 := hi1 <# ub
+  p3(string("I COGATN poll: latency bounds lower, upper; passes seen by the first poll"), lo1, hi1, bad)
+  if not ok
+    pv(string("I"), string("COGATN to flag"), string("NO READING, a run hung, a pass did not see exactly one poll set, or the sled did not cost 128"))
+  elseif bad > 0
+    pv(string("I"), string("COGATN to flag"), string("NO READING, a strobe was seen by the first poll, so its lower bound is open"))
+  elseif lo1 > hi1
+    pv(string("I"), string("COGATN to flag"), string("NO READING, the passes' bounds do not overlap"))
+  elseif lo1 == hi1
+    pvv(string("I"), string("COGATN to flag"), string("EXACT, clocks from the COGATN's start to the first POLLATN that sees the flag"), lo1)
+  else
+    pv2(string("I"), string("COGATN to flag"), string("RANGE, those clocks lie within"), lo1, hi1)
+  okI := ran(I_AIS)
+  sb := cga(@a_ai_s, @ov_a)
+  gL := POSX
+  gH := NEGX
+  fA := 0
+  fI := 0
+  fn := 0
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      n := rv(I_AIS, rp, k, 2)
+      f := rv(I_AIS, rp, k, 5)
+      if n < 0 or n > 31
+        okI := FALSE
+      elseif (rv(I_AIS, rp, k, 3) & $F_FFFF) <> sb + n or (f >> 8) <> 32
+        okI := FALSE
+      else
+        s := ats[(1 * N_T + rp) * N_PH + k] + gBase
+        g := rv(I_AIS, rp, k, 1) + rv(I_AIS, rp, k, 4) - s
+        gL := gL <# g
+        gH := gH #> g
+        fA += f & 1
+        fI += (f >> 1) & 1
+        fn++
+  p4(string("I COGATN ISR: COGATN to ISR lowest, highest; ISR passes with the attention flag, of"), gL, gH, fA, fn)
+  if not okI
+    pv(string("I"), string("COGATN to ISR"), string("NO READING, an ISR did not run inside the sled, IRET1 did not name the next ADD, or the ADDs did not all run"))
+    return
+  pv2(string("I"), string("COGATN to ISR"), string("from the COGATN's start to the ISR's first GETCT, lowest and highest"), gL, gH)
+  if fA == 0
+    pv(string("I"), string("ATN flag"), string("CLEARED BY THE BRANCH, the ISR's POLLATN read 0 in every pass"))
+  elseif fA == fn
+    pv(string("I"), string("ATN flag"), string("NOT CLEARED, the ISR's POLLATN read 1 in every pass"))
+  else
+    pv(string("I"), string("ATN flag"), string("MIXED, the ISR's POLLATN read both"))
+  if fI == fn
+    pv(string("I"), string("ATN INT flag"), string("SET, POLLINT in the ISR read 1 in every pass (SD:2130)"))
+  elseif fI == 0
+    pv(string("I"), string("ATN INT flag"), string("CLEAR, POLLINT in the ISR read 0 in every pass"))
+  else
+    pv(string("I"), string("ATN INT flag"), string("MIXED, POLLINT in the ISR read both"))
+
+PRI i_def() | rp, k, ev, od, bad, o, x4
+' The deferral of the branch by SETQ, AUGS, ALTD and GETCT WC.
+'
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local ev - the NOP sled's even landings
+' @local od - its odd landings
+' @local bad - landings outside the sled or a lost return
+' @local o - a landing's slot
+' @local x4 - the probe and flags word
+
+  ev := 0
+  od := 0
+  bad := 0
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      x4 := rv(I_DPL, rp, k, 4)
+      o := (rv(I_DPL, rp, k, 2) & $1FF) - cga(@d_pl_s, @ov_d)
+      if (x4 & $30_0000) or o < 0 or o > 31
+        bad++
+      elseif o & 1
+        od++
+      else
+        ev++
+  p4(string("I deferral NOP sled: even landings, odd landings, bad passes; ISR after target lowest"), ev, od, bad, vlo(I_DPL, 1))
+  if not ran(I_DPL) or bad > 0
+    pv(string("I"), string("deferral"), string("NO READING, the NOP sled hung, landed outside itself or lost its return"))
+  elseif ev == 0 or od == 0
+    pv(string("I"), string("deferral"), string("NO READING, the NOP sled did not land on both even and odd slots, so a shield cannot show"))
+  else
+    d_one(I_DSQ, @d_sq_s, 1, string("SETQ"))
+    d_one(I_DAU, @d_au_s, 2, string("AUGS"))
+    d_one(I_DAL, @d_al_s, 3, string("ALTD"))
+    d_one(I_DGW, @d_gw_s, 4, string("GETCT WC"))
+
+PRI d_one(c, pS, kind, pItem) | rp, k, base, gap, tot, ni, tk, bad, nsv, ls, lki, ot, nin, o, p, x3, x4, prb
+' One shield: the landings, and the in-flight state when not shielded.
+'
+' @param c - the case
+' @param pS - hub address of the sled's first slot
+' @param kind - 1 SETQ, 2 AUGS, 3 ALTD, 4 GETCT WC
+' @param pItem - the verdict's item
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local base - the sled's first slot, cog address
+' @local gap - landings between a pair
+' @local tot - landings inside the sled
+' @local ni - passes whose ISR did not run (IRET1 not recorded, d_safe not reached)
+' @local tk - passes whose IRET1 the branch did not write (RETI1 reached d_safe)
+' @local bad - landings outside the sled, or an ALTD diversion at a landing between pairs
+' @local nsv - in-flight SURVIVES
+' @local ls - in-flight LOST
+' @local lki - in-flight LEAKS INTO THE ISR (AUGS: MOV #7 augmented; ALTD: the ISR's GETCT diverted)
+' @local ot - in-flight other
+' @local nin - passes with the branch between a pair: gap landings and IRET1 not written
+' @local o - the landing's slot
+' @local p - its pair
+' @local x3 - the pair's dependent value
+' @local x4 - the probe and flags word
+' @local prb - the probe
+
+  base := cga(pS, @ov_d)
+  gap := 0
+  tot := 0
+  ni := 0
+  tk := 0
+  bad := 0
+  nsv := 0
+  ls := 0
+  lki := 0
+  ot := 0
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      x4 := rv(c, rp, k, 4)
+      prb := x4 & $F_FFFF
+      if x4 & $10_0000
+        tk++
+      elseif rv(c, rp, k, 2) == SENT
+        ni++
+      else
+        o := (rv(c, rp, k, 2) & $1FF) - base
+        if o < 0 or o > 31
+          bad++
+        elseif (o & 1) == 0
+          tot++
+          if kind == 3 and (x4 & $20_0000)
+            bad++
+        else
+          tot++
+          gap++
+          p := o >> 1
+          x3 := rv(c, rp, k, 3)
+          case kind
+            1:
+              if x3 == p + 16
+                nsv++
+              elseif x3 == ISR_Q
+                ls++
+              else
+                ot++
+            2:
+              if prb <> 7
+                lki++
+              elseif x3 == ($200 * (p + 1)) | 5
+                nsv++
+              elseif x3 == 5
+                ls++
+              else
+                ot++
+            3:
+              if x4 & $20_0000
+                lki++
+              elseif rv(c, rp, k, 5) == p
+                ls++
+              elseif rv(c, rp, k, 5) == SENT
+                nsv++
+              else
+                ot++
+  nin := gap + tk
+  p4(string("I deferral: no ISR, outside the sled or diverted between pairs, landings inside, gap landings"), ni, bad, tot, gap)
+  p4(string("I deferral in flight: IRET1 not written, survives, lost, leaks into the ISR"), tk, nsv, ls, lki)
+  p3(string("I deferral in flight: other; ISR after the CT1 target lowest, highest"), ot, vlo(c, 1), vhi(c, 1))
+  if not ran(c)
+    pv(string("I deferral"), pItem, string("NO READING, a run hung"))
+  elseif ni > 0
+    pvv(string("I deferral"), pItem, string("NO READING, the ISR did not run in this many passes"), ni)
+  elseif bad > 0
+    pv(string("I deferral"), pItem, string("NO READING, a landing fell outside the sled, or the ISR's GETCT was diverted at a landing between pairs"))
+  elseif nin == 0
+    pv(string("I deferral"), pItem, string("DEFERS, no branch came between the instruction and the one after it"))
+    if kind < 4
+      pv(string("I deferral"), pItem, string("in flight NOT REACHABLE, the branch never came while the prefix was pending"))
+  else
+    pvv(string("I deferral"), pItem, string("NOT SHIELDED, branches came between the pair in this many passes"), nin)
+    if kind == 4
+      return
+    if kind == 1
+      pv2(string("I deferral"), pItem, string("in flight NOT SEPARABLE, the MUXQ after the ISR reads Q, which the ISR's SETQ sets, so what it reads is arm S's Q item (Q kept or not by the branch); survives, lost"), nsv, ls)
+    elseif tk == nin
+      pv(string("I deferral"), pItem, string("in flight TAKEN BY THE BRANCH, in every such pass the branch did not write IRET1 (RETI1 reached the preset safe address)"))
+    elseif nsv == nin
+      pv(string("I deferral"), pItem, string("in flight SURVIVES, in every such pass the instruction after the ISR used the prefix"))
+    elseif ls == nin
+      pv(string("I deferral"), pItem, string("in flight LOST, in every such pass the instruction after the ISR did not use the prefix"))
+    elseif lki == nin and kind == 2
+      pv(string("I deferral"), pItem, string("in flight LEAKS INTO THE ISR, in every such pass the ISR's MOV #7 came out augmented"))
+    elseif lki == nin
+      pv(string("I deferral"), pItem, string("in flight LEAKS INTO THE ISR, in every such pass an ISR ran and its first GETCT wrote another register"))
+    elseif ot == nin
+      pv(string("I deferral"), pItem, string("in flight OTHER, every such pass read another value; see the counts above"))
+    else
+      pv(string("I deferral"), pItem, string("in flight MIXED, the passes read more than one way; see the counts above"))
+
+PRI i_hold()
+' The branch against an active REP and a WAITX.
+'
+
+  p4(string("I hold-off controls: cog TRGINT1 NOP REP, ADDCT1 NOP REP, ADDCT1 WAITX #200 (cost); ISRs inside the REP, highest"), cost(CI_RCN), cost(CI_RCC), cost(CI_WCN), vhi(CI_RCN, 5))
+  p3(string("I hold-off controls: hub TRGINT1 NOP REP lowest, highest; ISRs inside it, highest"), cost(I_RHN), costx(I_RHN), vhi(I_RHN, 5))
+  p3(string("I hold-off controls: cog TRGINT1 WAITX #200 (cost), ISRs inside it, highest; I1 cog main cog ISR, fewest ADDs before the branch"), cost(CI_WTN), vhi(CI_WTN, 5), kLo[0])
+  if not (flat(CI_RCN) and cost(CI_RCN) == 82 and same(CI_RCN, 5) and v0(CI_RCN, 5) == 0)
+    pv(string("I hold-off"), string("TRGINT1 in cog REP"), string("RIG FAIL, its control hung, varied, did not cost 82, or an ISR ran inside it under STALLI"))
+  else
+    hold1(CI_RTG, cga(@i_rtg_b, @ov_i), cga(@i_rtg_a, @ov_i), cga(@i_rtg_a, @ov_i) + 1, 1, cost(CI_RCN), -1, FALSE, string("TRGINT1 in cog REP"))
+    pv(string("I hold-off"), string("TRGINT1 in cog REP"), string("premise: the control's TRGINT1s under STALLI cost what the case's cost under ALLOWI (CSV:328)"))
+    pv(string("I hold-off"), string("TRGINT1 in cog REP"), string("note: HELD accepts IRET1 only at the first instruction after the block; OTHER with IRET1 one instruction later is a branch taken one instruction late"))
+  if not (flat(CI_RCC) and cost(CI_RCC) == 124)
+    pv(string("I hold-off"), string("CT1 in cog REP"), string("RIG FAIL, its control hung, varied or did not cost 124"))
+  else
+    hold1(CI_RCT, cga(@i_rct_b, @ov_i), cga(@i_rct_a, @ov_i), cga(@i_rct_a, @ov_i) + 1, 1, cost(CI_RCC), -1, FALSE, string("CT1 in cog REP"))
+    pv(string("I hold-off"), string("CT1 in cog REP"), string("note: with a CT1 flag that sets again (I flags), HELD and LOST-then-raised-again read alike; TRGINT1 is the discriminator"))
+  if not gHub
+    pv(string("I hold-off"), string("TRGINT1 in hub REP"), string("NO READING, the hub timing controls did not pass"))
+  elseif not (stab(I_RHN) and same(I_RHN, 5) and v0(I_RHN, 5) == 0)
+    pv(string("I hold-off"), string("TRGINT1 in hub REP"), string("NO READING, its control hung, its lowest or highest varied, or an ISR ran inside it under STALLI"))
+  else
+    hold1(I_RTH, @hi_rtg_b, @hi_rtg_a, @hi_rtg_a + 4, 4, 0, I_RHN, FALSE, string("TRGINT1 in hub REP"))
+    pv(string("I hold-off"), string("TRGINT1 in hub REP"), string("premise: the control's TRGINT1s under STALLI cost what the case's cost under ALLOWI (CSV:328); case and control are one hub routine"))
+    pv(string("I hold-off"), string("TRGINT1 in hub REP"), string("note: HELD accepts IRET1 only at the first instruction after the block; OTHER with IRET1 one instruction later is a branch taken one instruction late"))
+  if not (flat(CI_WCN) and cost(CI_WCN) == 204)
+    pv(string("I hold-off"), string("CT1 in WAITX"), string("RIG FAIL, its control hung, varied or did not cost 204"))
+  else
+    hold1(CI_WCT, cga(@i_wct_w, @ov_i), cga(@i_wct_a, @ov_i), cga(@i_wct_a, @ov_i) + 1, 1, cost(CI_WCN), -1, TRUE, string("CT1 in WAITX"))
+    pv(string("I hold-off"), string("CT1 in WAITX"), string("note: with a CT1 flag that sets again (I flags), HELD and LOST-then-raised-again read alike; TRGINT1 before WAITX is the discriminator"))
+  if not (flat(CI_WTN) and cost(CI_WTN) == 204 and same(CI_WTN, 5) and v0(CI_WTN, 5) == 0)
+    pv(string("I hold-off"), string("TRGINT1 before WAITX"), string("RIG FAIL, its control hung, varied, did not cost 204, or an ISR ran inside it under STALLI"))
+  elseif kLo[0] == NEGX
+    pv(string("I hold-off"), string("TRGINT1 before WAITX"), string("NO READING, I1 (cog main, cog ISR) has no k reading, so whether the WAITX began before the branch could come is not known"))
+  elseif kLo[0] < 1
+    pv(string("I hold-off"), string("TRGINT1 before WAITX"), string("NOT REACHABLE, in I1 the branch came before the instruction after TRGINT1 in some pass, so the WAITX need not have begun"))
+  else
+    hold1(CI_WTG, cga(@i_wtg_w, @ov_i), cga(@i_wtg_a, @ov_i), cga(@i_wtg_z, @ov_i), 1, cost(CI_WTN), -1, TRUE, string("TRGINT1 before WAITX"))
+    pv(string("I hold-off"), string("TRGINT1 before WAITX"), string("note: one TRGINT1 raised the branch and nothing raises it again, so HELD here is a pending branch kept through the stall, not one lost and raised again"))
+    pv(string("I hold-off"), string("TRGINT1 before WAITX"), string("premise: the control's TRGINT1 under STALLI costs what the case's costs under ALLOWI (CSV:328)"))
+
+PRI hold1(c, aB, aA, aZ, un, eEnd, cCtl, wx, pItem) | rp, k, n, ir, h, nH, nL, nB, nO, hL, hH, oL, oH, inBlk
+' One hold-off case.
+'
+' @param c - the case
+' @param aB - the first address of the block
+' @param aA - the address after the block
+' @param aZ - the end of the addresses a HELD IRET1 may name: aA plus one instruction, or past the tail ADDs
+' @param un - address units per instruction
+' @param eEnd - the block's end, clocks after its GETCT's start less BASE (a flat control's cost); 0: from the control, pass by pass
+' @param cCtl - the control case for eEnd = 0, else -1
+' @param wx - the block is a WAITX, not a REP
+' @param pItem - the verdict's item
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local n - ISRs in the pass
+' @local ir - IRET1
+' @local h - the ISR's start less the block's end
+' @local nH - passes HELD
+' @local nL - passes LOST
+' @local nB - passes BREAKS IN
+' @local nO - passes other
+' @local hL - lowest hold-off
+' @local hH - highest hold-off
+' @local oL - a held IRET1's place after the block, instructions, lowest
+' @local oH - highest
+' @local inBlk - IRET1 inside the block
+
+  nH := 0
+  nL := 0
+  nB := 0
+  nO := 0
+  hL := POSX
+  hH := NEGX
+  oL := POSX
+  oH := NEGX
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      n := rv(c, rp, k, 5)
+      ir := rv(c, rp, k, 3) & $F_FFFF
+      if eEnd
+        h := rv(c, rp, k, 1) - gBase - eEnd
+      else
+        h := rv(c, rp, k, 1) - rv(cCtl, rp, k, 0)
+      inBlk := ir >= aB and ir < aA
+      if n == 0
+        nL++
+      elseif n == 1 and ir >= aA and ir < aZ and h >= 0
+        nH++
+        hL := hL <# h
+        hH := hH #> h
+        oL := oL <# (ir - aA) / un
+        oH := oH #> (ir - aA) / un
+      elseif n >= 1 and (inBlk or h < 0)
+        nB++
+      else
+        nO++
+  p4(string("I hold-off: passes held, lost, broke in, other"), nH, nL, nB, nO)
+  p4(string("I hold-off: held passes, the ISR's start less the block's end, lowest, highest; IRET1's place after the block, lowest, highest"), hL, hH, oL, oH)
+  if not ran(c)
+    pv(string("I hold-off"), pItem, string("NO READING, a run hung"))
+  elseif nH == N_T * N_PH and wx
+    pv(string("I hold-off"), pItem, string("HELD TO THE END, one ISR after the WAITX in every pass (SD:2354, the cog must not be stalled in any WAITx)"))
+  elseif nH == N_T * N_PH
+    pv(string("I hold-off"), pItem, string("HELD TO THE END, one ISR after the block in every pass (SD:2352)"))
+  elseif nL == N_T * N_PH and wx
+    pv(string("I hold-off"), pItem, string("LOST, no ISR in any pass (against SD:2354 and SD:2357: the pending branch waits for the conditions)"))
+  elseif nL == N_T * N_PH
+    pv(string("I hold-off"), pItem, string("LOST, no ISR in any pass (SD:775 read literally)"))
+  elseif nB == N_T * N_PH
+    pv(string("I hold-off"), pItem, string("BREAKS IN, the ISR ran inside the block in every pass"))
+  elseif nO == N_T * N_PH
+    pv(string("I hold-off"), pItem, string("OTHER, every pass read some other way; see the raw lines"))
+  else
+    pv(string("I hold-off"), pItem, string("MIXED, the passes did not read one way; see the counts"))
+
+' ---------------------------------------------------------------- arm S
+
+PRI sv(si, rp, k, f) : v
+' One arm S block value.
+'
+' @param si - the block set 0..7: cog then hub; control A's flags, control B's flags, A, B
+' @param rp - the repeat
+' @param k - the pass
+' @param f - the field
+' @returns v - the value
+
+  v := sres[((si * N_T + rp) * N_PH + k) * SS_N + f]
+
+PRI arm_s()
+' What the interrupt branch saves.
+'
+
+  s_main_arm(0, string("S cog main"))
+  s_main_arm(1, string("S hub main"))
+  s_skip(S_KS, S_KSN, FALSE, string("cog SKIP"))
+  s_skip(S_KF, S_KFN, FALSE, string("cog SKIPF"))
+  s_skip(S_HS, S_HSN, TRUE, string("hub SKIP"))
+  s_skip(S_HF, S_HFN, TRUE, string("hub SKIPF"))
+
+PRI s_ctl(si, rp, k, h, fb) : ok
+' Whether a control pass read every value the main code set.
+'
+' @param si - the block set
+' @param rp - the repeat
+' @param k - the pass
+' @param h - hub main
+' @param fb - the flags set: 0 A's (C = 1, Z = 0), 1 B's (C = 0, Z = 1)
+' @returns ok - TRUE when it did
+
+  ok := sv(si, rp, k, SF_G) == SENT and sv(si, rp, k, SF_AC) == 1 - fb and sv(si, rp, k, SF_AZ) == fb
+  ok := ok and sv(si, rp, k, SF_AQ) == SV_Q and sv(si, rp, k, SF_APA) == SV_PA and sv(si, rp, k, SF_APB) == SV_PB
+  ok := ok and sv(si, rp, k, SF_APTRA) == SV_PTRA and sv(si, rp, k, SF_APTRB) == SV_PTRB and sv(si, rp, k, SF_AGR) == SV_GR
+  ok := ok and sv(si, rp, k, SF_AQX) == SQ_A * SQ_B and sv(si, rp, k, SF_AQM) == 0 and sv(si, rp, k, SF_NP) == 3
+  ok := ok and sv(si, rp, k, SF_V1) == SV_S2 and sv(si, rp, k, SF_V2) == SV_S1 and sv(si, rp, k, SF_V3) == SV_G
+  ok := ok and sv(si, rp, k, SF_ACC) == 8
+  if not h
+    ok := ok and sv(si, rp, k, SF_AFR) == FT_BASE + 2
+
+PRI s_main_arm(h, pArm) | cN, si, v, rp, k, okc, ok, sl, un, it
+' The saved-state items for one main-code memory.
+'
+' @param h - 0 cog main, 1 hub main
+' @param pArm - the verdict's arm
+
+' Local Variables:
+' @local cN - the first case: the control with A's flags, then B's, then variants A and B
+' @local si - its block set
+' @local v - the variant
+' @local rp - the repeat
+' @local k - the pass
+' @local okc - both controls read every value set
+' @local ok - every ISR ran and every ADD ran once
+' @local sl - the first ADD's address
+' @local un - address units per instruction
+' @local it - the item
+
+  cN := S_CNA + 4 * h
+  si := 4 * h
+  if h
+    sl := @hs_sl
+    un := 4
+  else
+    sl := cga(@s_sl, @ov_s)
+    un := 1
+  okc := ran(cN) and ran(cN + 1)
+  ok := ran(cN + 2) and ran(cN + 3)
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      repeat v from 0 to 1
+        if not s_ctl(si + v, rp, k, h, v)
+          okc := FALSE
+        if sv(si + 2 + v, rp, k, SF_G) == SENT or sv(si + 2 + v, rp, k, SF_ACC) <> 8
+          ok := FALSE
+  if not okc
+    pv(pArm, string("-"), string("RIG FAIL, a control without an interrupt (A's flags or B's) did not read every value the main code set"))
+    return
+  if not ok
+    pv(pArm, string("-"), string("NO READING, an ISR did not run or the ADDs did not all run once"))
+    return
+  repeat it from 0 to S_ITEMS - 1
+    if h and (it == SI_FIFO or it == SI_FPTR)
+      pv(pArm, s_iname(it), string("NOT MEASURED, in hub execution the FIFO carries the main code"))
+    else
+      s_item(it, si + 2, sl, un, pArm)
+
+PRI s_iname(it) : p
+' The name of an arm S item.
+'
+' @param it - the item
+' @returns p - the string
+
+  p := lookupz(it: string("entry C/Z"), string("IRET1 C/Z"), string("IRET1 bits 29..20"), string("IRET1 PC"), {
+}   string("after C/Z"), string("Q"), string("PA"), string("PB"), string("PTRA"), string("PTRB"), string("cog register"), {
+}   string("stack"), string("FIFO"), string("FIFO pointer"), string("CORDIC"), string("INT flag"))
+
+PRI s_item(it, si, sl, un, pArm) | v, rp, k, x, cls, mixed, raw
+' One item over both variants, every repeat and pass.
+'
+' @param it - the item
+' @param si - variant A's block set in this memory; B's follows it
+' @param sl - the first ADD's address
+' @param un - address units per instruction
+' @param pArm - the verdict's arm
+
+' Local Variables:
+' @local v - the variant
+' @local rp - the repeat
+' @local k - the pass
+' @local x - one pass's class
+' @local cls - the first class
+' @local mixed - the classes differ
+' @local raw - the first pass's value
+
+  cls := -2
+  mixed := FALSE
+  raw := 0
+  repeat v from 0 to 1
+    repeat rp from 0 to N_T - 1
+      repeat k from 0 to N_PH - 1
+        x := s_cls(it, si + v, v, rp, k, sl, un)
+        if cls == -2
+          cls := x
+          raw := s_raw(it, si + v, rp, k)
+        elseif x <> cls
+          mixed := TRUE
+  if mixed
+    pv(pArm, s_iname(it), string("MIXED, the passes or variants did not read one way; see the block lines"))
+  elseif cls == 0
+    pvh(pArm, s_iname(it), string("OTHER, variant A's first pass read"), raw)
+  else
+    pv(pArm, s_iname(it), s_text(it, cls))
+
+PRI s_cls(it, s, v, rp, k, sl, un) : r | e, a, m, i, c1, z1
+' The class of one item in one pass.
+'
+' @param it - the item
+' @param s - the block set
+' @param v - the variant: 0 A, 1 B
+' @param rp - the repeat
+' @param k - the pass
+' @param sl - the first ADD's address
+' @param un - address units per instruction
+' @returns r - the class, 0 = OTHER
+
+' Local Variables:
+' @local e - the entry value
+' @local a - the value after the return
+' @local m - the main code's value
+' @local i - the ISR's value
+' @local c1 - a C flag
+' @local z1 - a Z flag
+
+  r := 0
+  case it
+    SI_ECZ:
+      c1 := sv(s, rp, k, SF_EC)
+      z1 := sv(s, rp, k, SF_EZ)
+      if c1 == v and z1 == 1 - v
+        r := 1                                  ' IJMP1's bits: A bit 30 (Z), B bit 31 (C)
+      elseif c1 == 1 - v and z1 == v
+        r := 2                                  ' the main code's: A C=1 Z=0, B C=0 Z=1
+    SI_ICZ:
+      e := sv(s, rp, k, SF_EIR)
+      if (e >> 31) & 1 == 1 - v and (e >> 30) & 1 == v
+        r := 1
+    SI_IMID:
+      if (sv(s, rp, k, SF_EIR) >> 20) & $3FF == 0
+        r := 1
+    SI_IPC:
+      if sv(s, rp, k, SF_EIR) & $F_FFFF == sl + sv(s, rp, k, SF_EACC) * un
+        r := 1
+    SI_ACZ:
+      c1 := sv(s, rp, k, SF_AC)
+      z1 := sv(s, rp, k, SF_AZ)
+      if c1 == 1 - v and z1 == v
+        r := 1                                  ' the main code's: A C=1 Z=0, B C=0 Z=1
+      elseif c1 == v and z1 == 1 - v
+        r := 2                                  ' the ISR's: A C=0 Z=1, B C=1 Z=0
+    SI_Q..SI_GR:
+      e := sv(s, rp, k, lookupz(it - SI_Q: SF_EQ, SF_EPA, SF_EPB, SF_EPTRA, SF_EPTRB, SF_EGR))
+      a := sv(s, rp, k, lookupz(it - SI_Q: SF_AQ, SF_APA, SF_APB, SF_APTRA, SF_APTRB, SF_AGR))
+      m := lookupz(it - SI_Q: SV_Q, SV_PA, SV_PB, SV_PTRA, SV_PTRB, SV_GR)
+      i := lookupz(it - SI_Q: ISR_Q, SI_PAV, SI_PBV, SI_PTRAV, SI_PTRBV, SI_GRV)
+      if e == m and a == i
+        r := 1
+      elseif a == m
+        r := 2
+      elseif e <> m and a <> m
+        r := 3
+    SI_STK:
+      e := sv(s, rp, k, SF_ET)
+      i := sv(s, rp, k, SF_NP)                  ' the pops that reached G
+      if e == SV_S2 and i == 4 and sv(s, rp, k, SF_V1) == SV_M and sv(s, rp, k, SF_V2) == SV_S2
+        if sv(s, rp, k, SF_V3) == SV_S1 and sv(s, rp, k, SF_V4) == SV_G
+          r := 1
+      elseif i == 3 and sv(s, rp, k, SF_V1) == SV_S2 and sv(s, rp, k, SF_V2) == SV_S1
+        if sv(s, rp, k, SF_V3) == SV_G
+          r := 2
+      elseif e <> SV_S2 and i >= 5 and i <= S_POPS and sv(s, rp, k, SF_V1) == SV_M and sv(s, rp, k, SF_V2) == e
+        if sv(s, rp, k, SF_V1 + i - 3) == SV_S2 and sv(s, rp, k, SF_V1 + i - 2) == SV_S1 and sv(s, rp, k, SF_V1 + i - 1) == SV_G
+          r := (i == 5) ? 3 : 4                 ' the branch's entries: i - 4
+    SI_FIFO:
+      if sv(s, rp, k, SF_EFR) == FT_BASE + 2 and sv(s, rp, k, SF_AFR) == FT_BASE + 3
+        r := 1
+      elseif sv(s, rp, k, SF_AFR) == FT_BASE + 2
+        r := 2
+    SI_FPTR:
+      if sv(s, rp, k, SF_EFP) == sv(s, rp, k, SF_MFP)
+        r := 1
+    SI_CORD:
+      if sv(s, rp, k, SF_AQX) == SQ_A * SQ_B and sv(s, rp, k, SF_AQM) == 0
+        r := 1
+      elseif sv(s, rp, k, SF_AQM) == 1
+        r := 3
+    SI_INT:
+      if sv(s, rp, k, SF_EINT) == 1
+        r := 1
+      elseif sv(s, rp, k, SF_EINT) == 0
+        r := 2
+
+PRI s_raw(it, s, rp, k) : v
+' The value an OTHER reading prints for an item.
+'
+' @param it - the item
+' @param s - the block set
+' @param rp - the repeat
+' @param k - the pass
+' @returns v - the value
+
+  v := sv(s, rp, k, lookupz(it: SF_EZ, SF_EIR, SF_EIR, SF_EIR, SF_AZ, SF_AQ, SF_APA, SF_APB, SF_APTRA, SF_APTRB, {
+}   SF_AGR, SF_ET, SF_AFR, SF_EFP, SF_AQX, SF_EINT))
+
+PRI s_text(it, cls) : p
+' The verdict text of an item's class.
+'
+' @param it - the item
+' @param cls - the class, 1..3
+' @returns p - the string
+
+  case it
+    SI_ECZ:
+      p := (cls == 1) ? string("FROM IJMP1, the ISR starts with C and Z from IJMP1 bits 31 and 30, as CALLD D,S WCZ sets them from S (CSV:181)") : {
+}       string("KEPT, the ISR starts with the main code's C and Z")
+    SI_ICZ:
+      p := string("SAVED, IRET1 bits 31 and 30 hold the main code's C and Z (SD:2294)")
+    SI_IMID:
+      p := string("ZERO, IRET1 bits 29..20 are 0 (CSV:181)")
+    SI_IPC:
+      p := string("NEXT INSTRUCTION, IRET1[19:0] is the address of the first ADD that had not run (SD:2359)")
+    SI_ACZ:
+      p := (cls == 1) ? string("RESTORED, after RETI1 the main code had its own C and Z") : string("NOT RESTORED, after RETI1 C and Z were the ISR's")
+    SI_STK:
+      p := lookupz(cls - 1: string("UNTOUCHED, the branch pushed nothing and the ISR's push stayed"), {
+}       string("RESTORED, the stack came back without the ISR's push"), string("PUSHED BY THE BRANCH, the ISR found one entry above the main code's"), {
+}       string("PUSHED BY THE BRANCH, MORE THAN ONE, the ISR found entries above the main code's; their count, pops less 4, is in the block lines"))
+    SI_FIFO:
+      p := (cls == 1) ? string("UNTOUCHED, the ISR read the next long and the main code the one after") : {
+}       string("RESTORED, the main code read the long the ISR had read")
+    SI_FPTR:
+      p := string("SAME POINTER, GETPTR in the ISR equals the main code's before the site")
+    SI_CORD:
+      p := (cls == 1) ? string("UNTOUCHED, the main code's GETQX got its product and no QMT") : string("LOST, the main code's GETQX found no result")
+    SI_INT:
+      p := (cls == 1) ? string("SET, POLLINT in the ISR read 1 (SD:2130)") : string("CLEAR, POLLINT in the ISR read 0")
+    other:
+      p := lookupz(cls - 1: string("UNTOUCHED, the ISR saw the main code's value and its own change stayed after RETI1"), {
+}       string("SAVED AND RESTORED, the main code had its value back after RETI1"), {
+}       string("LOST, the ISR saw another value and the main code's did not come back"))
+
+PRI s_skip(c, cn, hub, pItem) | rp, k, okc, ok, nR, nL, nS, nN, nO, base, un, l, lp, m1
+' The skip pattern across an interrupt.
+'
+' @param c - the TRGINT1 case
+' @param cn - the control
+' @param hub - the body is in hub
+' @param pItem - the verdict's item
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local okc - the control read the pattern's mask with no ISR
+' @local ok - every pass's landing is a slot after the trigger
+' @local nR - passes RESUMES
+' @local nL - passes LOST AT THE ISR
+' @local nS - passes ISR SKIPPED
+' @local nN - passes NOT SEPARABLE
+' @local nO - passes other
+' @local base - the first slot's address
+' @local un - address units per instruction
+' @local l - the landing's slot
+' @local lp - the LOST prediction
+' @local m1 - bits below the landing
+
+  if hub
+    base := @hsk_site + 4
+    un := 4
+  else
+    base := cga(@sk_site, @ov_s) + 1
+    un := 1
+  okc := ran(cn) and same(cn, 1) and v0(cn, 1) == SK_EXP and same(cn, 2) and v0(cn, 2) == 0 and same(cn, 5) and v0(cn, 5) == SENT
+  ok := ran(c)
+  nR := 0
+  nL := 0
+  nS := 0
+  nN := 0
+  nO := 0
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      l := ((rv(c, rp, k, 3) & $F_FFFF) - base) / un
+      if l < 4 or l > 16
+        ok := FALSE
+      else
+        m1 := (1 << l) - 1
+        lp := (SK_EXP & m1) | ($FFF7 & !m1 & $FFFF)
+        if rv(c, rp, k, 2) <> $F
+          nS++
+        elseif rv(c, rp, k, 1) == SK_EXP and lp == SK_EXP
+          nN++
+        elseif rv(c, rp, k, 1) == SK_EXP
+          nR++
+        elseif rv(c, rp, k, 1) == lp
+          nL++
+        else
+          nO++
+  p4(string("S skip: control mask, its ISR markers; GETBRK WZ in the ISR lowest, highest"), v0(cn, 1), v0(cn, 2), vlo(c, 4), vhi(c, 4))
+  p4(string("S skip: passes resume, lost, ISR skipped, not separable"), nR, nL, nS, nN)
+  if not okc
+    pv(string("S skip"), pItem, string("RIG FAIL, the control did not read mask $CBF1 with no ISR"))
+  elseif not ok
+    pv(string("S skip"), pItem, string("NO READING, a run hung, an ISR did not run, or IRET1 did not name a slot after the trigger"))
+  elseif nR == N_T * N_PH
+    pv(string("S skip"), pItem, string("RESUMES, the pattern carried on after RETI1 and the ISR ran unskipped (agrees with SD:791; with SD:780 read as the ISR not skipped)"))
+  elseif nL == N_T * N_PH
+    pv(string("S skip"), pItem, string("LOST AT THE ISR, every slot after the landing ran (contradicts SD:791; agrees with SD:780 only read as a pattern not outliving an ISR)"))
+  elseif nS == N_T * N_PH
+    pv(string("S skip"), pItem, string("ISR SKIPPED, a marker in the ISR did not run (contradicts SD:780 and SD:791)"))
+  elseif nN == N_T * N_PH
+    pv(string("S skip"), pItem, string("NOT SEPARABLE, no skipped slot came after the landing"))
+  elseif nO == N_T * N_PH
+    pvh(string("S skip"), pItem, string("OTHER, every pass read another mask; the first"), v0(c, 1))
+  else
+    pv(string("S skip"), pItem, string("MIXED, the passes did not read one way; see the counts"))
+
+' ---------------------------------------------------------------- arm F
+
+PRI fok(c) : r | rp, k, f
+' Finished, and every pass and repeat read the first pass's x1..x4.
+'
+' @param c - the case
+' @returns r - TRUE when they did
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local f - the field
+
+  r := ran(c)
+  repeat rp from 0 to N_T - 1
+    repeat k from 0 to N_PH - 1
+      repeat f from 1 to 4
+        if rv(c, rp, k, f) <> v0(c, f)
+          r := FALSE
+
+PRI fpk(c) : p
+' The first pass's x1..x4 packed one byte each.
+'
+' @param c - the case
+' @returns p - x1 | x2 << 8 | x3 << 16 | x4 << 24
+
+  p := (v0(c, 1) & $FF) | (v0(c, 2) & $FF) << 8 | (v0(c, 3) & $FF) << 16 | (v0(c, 4) & $FF) << 24
+
+PRI mk(a, b, c, d) : p
+' Four counts packed one byte each.
+'
+' @param a - x1
+' @param b - x2
+' @param c - x3
+' @param d - x4
+' @returns p - the packed counts
+
+  p := a | b << 8 | c << 16 | d << 24
+
+PRI fprt(c)
+' Print one arm F case's first-pass counters.
+'
+' @param c - the case
+
+  cinfo(c)
+  p4(cNm, v0(c, 1), v0(c, 2), v0(c, 3), v0(c, 4))
+
+PRI fsay(c, gate, pItem, m1, t1, m2, t2, m3, t3, m4, t4) | p
+' Read one arm F case against up to four models.
+'
+' @param c - the case
+' @param gate - its controls passed
+' @param pItem - the verdict's item
+' @param m1 - model 1 (packed), or -1
+' @param t1 - its text
+' @param m2 - model 2
+' @param t2 - its text
+' @param m3 - model 3
+' @param t3 - its text
+' @param m4 - model 4
+' @param t4 - its text
+
+' Local Variables:
+' @local p - the packed reading
+
+  fprt(c)
+  p := fpk(c)
+  if not gate
+    pv(string("F"), pItem, string("NO READING, the controls this case needs did not pass"))
+  elseif not ran(c)
+    pv(string("F"), pItem, string("NO READING, a run hung"))
+  elseif not fok(c)
+    pv(string("F"), pItem, string("MIXED, the passes did not read one way"))
+  elseif p == m1
+    pv(string("F"), pItem, t1)
+  elseif p == m2
+    pv(string("F"), pItem, t2)
+  elseif p == m3
+    pv(string("F"), pItem, t3)
+  elseif p == m4
+    pv(string("F"), pItem, t4)
+  else
+    pvh(string("F"), pItem, string("OTHER, the counters packed x1 | x2 << 8 | x3 << 16 | x4 << 24"), p)
+
+PRI arm_f()
+' F16: nested REP and REP edges, skip across REP, call forms, SKIPF patterns.
+'
+
+  f_nest(0, string("cog nested REP"))
+  f_nest(1, string("hub nested REP"))
+  f_nest(2, string("LUT nested REP"))
+  f_skp()
+  f_misc()
+  f_calls()
+
+PRI f_nest(m, pItem) | b
+' Nested REP in one memory.
+'
+' @param m - 0 cog, 1 hub, 2 LUT
+' @param pItem - the verdict's item
+
+' Local Variables:
+' @local b - the memory's first case
+
+  b := F_N0 + m * 5
+  gNest[m] := FALSE
+  fprt(b)
+  fprt(b + 1)
+  if m == 2 and not gLut
+    pv(string("F"), pItem, string("NO READING, the LUT timing controls did not pass"))
+  elseif not (fok(b) and fpk(b) == mk(5, 5, 5, 5))
+    pv(string("F"), pItem, string("RIG FAIL, the outer-only control did not count 5, 5, 5, 5"))
+  elseif not (fok(b + 1) and fpk(b + 1) == mk(1, 3, 3, 1))
+    pv(string("F"), pItem, string("RIG FAIL, the inner-only control did not count 1, 3, 3, 1"))
+  else
+    gNest[m] := TRUE
+    fsay(b + 2, TRUE, pItem, mk(5, 15, 15, 5), string("both: NESTS, the inner REP repeated inside the outer"), {
+}     mk(1, 3, 3, 1), string("both: INNER REPLACES, the inner REP ran and the outer is gone (EF-121 in cog)"), {
+}     mk(5, 5, 5, 5), string("both: INNER IGNORED, the outer repeated and the inner REP did nothing"), {
+}     mk(1, 1, 1, 1), string("both: BOTH CANCELLED, neither repeated"))
+    fsay(b + 3, TRUE, pItem, mk(5, 15, 15, 1), string("ends on outer's last: NESTS"), {
+}     mk(1, 3, 3, 1), string("ends on outer's last: INNER REPLACES"), {
+}     mk(5, 5, 5, 1), string("ends on outer's last: INNER IGNORED"), -1, string("-"))
+    fsay(b + 4, TRUE, pItem, mk(5, 15, 5, 1), string("one-instruction inner: NESTS"), {
+}     mk(1, 3, 1, 1), string("one-instruction inner: INNER REPLACES"), {
+}     mk(5, 5, 5, 1), string("one-instruction inner: INNER IGNORED"), -1, string("-"))
+
+PRI f_misc()
+' REP #0, REP #3,#0 with a branch out, JMP inside REP, skip across and inside REP.
+'
+
+  fsay(F_R0C, gNest[0], string("cog REP #0,#5"), mk(1, 1, 0, 0), string("NOTHING REPEATED, each instruction ran once (SD:759)"), -1, string("-"), -1, string("-"), -1, string("-"))
+  fsay(F_R0H, gNest[1], string("hub REP #0,#5"), mk(1, 1, 0, 0), string("NOTHING REPEATED, each instruction ran once (SD:759)"), -1, string("-"), -1, string("-"), -1, string("-"))
+  fsay(F_RSC, gNest[0], string("cog REP #3,#0"), mk(7, 1, 0, 0), string("UNTIL THE BRANCH, it repeated until the JMP left it"), mk(1, 1, 1, 0), string("RAN ONCE"), -1, string("-"), -1, string("-"))
+  fsay(F_RSH, gNest[1], string("hub REP #3,#0"), mk(7, 1, 0, 0), string("UNTIL THE BRANCH, it repeated until the JMP left it"), mk(1, 1, 1, 0), string("RAN ONCE"), -1, string("-"), -1, string("-"))
+  fsay(F_RSL, gNest[2], string("LUT REP #3,#0"), mk(7, 1, 0, 0), string("UNTIL THE BRANCH, it repeated until the JMP left it"), mk(1, 1, 1, 0), string("RAN ONCE"), -1, string("-"), -1, string("-"))
+  fsay(F_JRC, gNest[0], string("cog JMP in REP"), mk(1, 1, 1, 0), string("CANCELS, the JMP ended the REP (SD:775)"), mk(5, 5, 1, 0), string("CONTINUES, the REP repeated through the JMP"), -1, string("-"), -1, string("-"))
+  fsay(F_JRH, gNest[1], string("hub JMP in REP"), mk(1, 1, 1, 0), string("CANCELS, the JMP ended the REP (SD:775)"), mk(5, 5, 1, 0), string("CONTINUES, the REP repeated through the JMP"), -1, string("-"), -1, string("-"))
+  fsay(F_JRL, gNest[2], string("LUT JMP in REP"), mk(1, 1, 1, 0), string("CANCELS, the JMP ended the REP (SD:775)"), mk(5, 5, 1, 0), string("CONTINUES, the REP repeated through the JMP"), -1, string("-"), -1, string("-"))
+  fsay(F_SRK, gNest[0] and gSkC, string("cog SKIP across REP"), mk(3, 2, 1, 0), string("AS ENCOUNTERED, each repeated instruction took the next bit (SD:883)"), {
+}   mk(4, 4, 0, 0), string("BY ADDRESS, the bits followed the instructions' places"), mk(4, 4, 1, 0), string("LOST AT THE REP"), -1, string("-"))
+  fsay(F_SRH, gNest[1] and gSkH, string("hub SKIP across REP"), mk(3, 2, 1, 0), string("AS ENCOUNTERED, each repeated instruction took the next bit (SD:883)"), {
+}   mk(4, 4, 0, 0), string("BY ADDRESS, the bits followed the instructions' places"), mk(4, 4, 1, 0), string("LOST AT THE REP"), -1, string("-"))
+  fsay(CF_SRF, gNest[0] and gSkC, string("cog SKIPF across REP"), mk(3, 2, 1, 0), string("AS ENCOUNTERED, each repeated instruction took the next bit"), {
+}   mk(4, 4, 0, 0), string("BY ADDRESS, the bits followed the instructions' places"), mk(4, 4, 1, 0), string("LOST AT THE REP"), -1, string("-"))
+  fsay(F_SIK, gNest[0] and gSkC, string("cog SKIP inside REP"), mk(0, 4, 1, 0), string("EACH PASS, the SKIP applied on every pass"), mk(4, 4, 1, 0), string("NOT APPLIED"), -1, string("-"), -1, string("-"))
+  fsay(F_SIH, gNest[1] and gSkH, string("hub SKIP inside REP"), mk(0, 4, 1, 0), string("EACH PASS, the SKIP applied on every pass"), mk(4, 4, 1, 0), string("NOT APPLIED"), -1, string("-"), -1, string("-"))
+
+PRI f_calls() | m, f, c, cin, ccl, okI, okC
+' The call forms under SKIP, SKIPF and EXECF.
+'
+
+' Local Variables:
+' @local m - the initiator
+' @local f - the form
+' @local c - a case
+' @local cin - the inline control
+' @local ccl - the CALL control
+' @local okI - the inline control read 16, 15, 0
+' @local okC - the CALL control read 48, 13, 0
+
+  repeat m from 0 to 2
+    repeat f from 0 to 6
+      fprt(F_CF0 + f * 3 + m)
+    cin := F_CF0 + m
+    ccl := F_CF0 + 3 + m
+    okI := fok(cin) and v0(cin, 1) == 16 and v0(cin, 2) == 15 and v0(cin, 3) == 0
+    okC := fok(ccl) and v0(ccl, 1) == 48 and v0(ccl, 2) == 13 and v0(ccl, 3) == 0
+    if not okI
+      pv(string("F calls"), lookupz(m: string("SKIP"), string("SKIPF"), string("EXECF")), string("RIG FAIL, the inline control did not read sub 16, main 15, marker 0"))
+    elseif not okC
+      pv(string("F calls"), lookupz(m: string("SKIP"), string("SKIPF"), string("EXECF")), string("RIG FAIL, the CALL control did not read sub 48, main 13, marker 0 (SD:791, SD:889)"))
+    else
+      repeat f from 2 to 6
+        c := F_CF0 + f * 3 + m
+        cinfo(c)
+        if not ran(c)
+          pv(string("F calls"), cNm, string("NO READING, a run hung"))
+        elseif not fok(c)
+          pv(string("F calls"), cNm, string("MIXED, the passes did not read one way"))
+        elseif v0(c, 3) <> 0
+          pv(string("F calls"), cNm, string("NO READING, the marker under bit 0 ran, so the pattern was not in force"))
+        elseif v0(c, 1) == 48 and v0(c, 2) == 13
+          pvh(string("F calls"), cNm, string("SUSPENDED, the subroutine ran whole and the pattern resumed after it; GETBRK WC D"), v0(c, 4))
+        elseif v0(c, 1) == 16 and v0(c, 2) == 15
+          pvh(string("F calls"), cNm, string("NOT SUSPENDED, the subroutine took the pattern's bits; GETBRK WC D"), v0(c, 4))
+        else
+          pv2(string("F calls"), cNm, string("OTHER, sub and main sums"), v0(c, 1), v0(c, 2))
+
+PRI f_skp() | p, pat, ex, ecf, cS, cF, hS, hF, okS, okH, save
+' SKIP and SKIPF under five patterns, cog and hub.
+'
+
+' Local Variables:
+' @local p - the pattern number
+' @local pat - the pattern
+' @local ex - the mask it leaves
+' @local ecf - the cog SKIPF cost SD:876-881 gives
+' @local cS - cog SKIP
+' @local cF - cog SKIPF
+' @local hS - hub SKIP
+' @local hF - hub SKIPF
+' @local okS - the cog SKIP control passed
+' @local okH - the hub SKIP control passed
+' @local save - cog SKIP less cog SKIPF
+
+  gSkC := gCog
+  gSkH := gHub
+  repeat p from 0 to 4
+    pat := patv(p)
+    ex := !pat & $FFF
+    ecf := lookupz(p: 26, 14, 20, 12, 14)
+    cS := F_SK0 + p * 4
+    cF := cS + 1
+    hS := cS + 2
+    hF := cS + 3
+    p4(string("F pattern: pattern, mask expected, cog SKIP cost, cog SKIPF cost"), pat, ex, cost(cS), cost(cF))
+    p4(string("F pattern: hub SKIP lowest, highest; hub SKIPF lowest, highest"), cost(hS), costx(hS), cost(hF), costx(hF))
+    p4(string("F pattern: masks cog SKIP, cog SKIPF, hub SKIP, hub SKIPF"), v0(cS, 1), v0(cF, 1), v0(hS, 1), v0(hF, 1))
+    okS := gCog and flat(cS) and cost(cS) == 26 and same(cS, 1) and v0(cS, 1) == ex and same(cS, 2) and v0(cS, 2) == long[@f_wsk2]
+    okH := gHub and stab(hS) and same(hS, 1) and v0(hS, 1) == ex and same(hS, 2) and v0(hS, 2) == long[@f_wsk2]
+    if not okS
+      gSkC := FALSE
+      pv(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("RIG FAIL, cog SKIP did not leave the mask, cost 26, or read back its site"))
+    elseif not (flat(cF) and same(cF, 1) and same(cF, 2) and v0(cF, 2) == long[@f_wskf2])
+      pv(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("NO READING, cog SKIPF hung, varied, or did not read back its site"))
+    elseif v0(cF, 1) == ex and cost(cF) == ecf
+      pvv(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("cog SKIPF AGREES, the mask and the SD:876-881 cost"), ecf)
+    else
+      pv2(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("cog SKIPF OTHER, mask and cost"), v0(cF, 1), cost(cF))
+    save := cost(cS) - cost(cF)
+    if not okH
+      gSkH := FALSE
+      pv(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("RIG FAIL, hub SKIP did not leave the mask, was not stable, or did not read back its site"))
+    elseif not (stab(hF) and same(hF, 1) and same(hF, 2) and v0(hF, 2) == long[@f_wskf2])
+      pv(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("NO READING, hub SKIPF hung, was not stable, or did not read back its site"))
+    elseif v0(hF, 1) == ex and cost(hF) == cost(hS) and costx(hF) == costx(hS)
+      pv(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("hub SKIPF AS SKIP, the mask and hub SKIP's lowest and highest time"))
+    elseif v0(hF, 1) == ex and save > 0 and cost(hF) == cost(hS) - save and costx(hF) == costx(hS) - save
+      pv(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("hub SKIPF LEAPS, the mask, lower by what cog SKIPF saves"))
+    elseif v0(hF, 1) == $FFF and pat <> 0
+      pv(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("hub SKIPF NO EFFECT, all twelve ran"))
+    else
+      pv2(string("F pattern"), lookupz(p: string("0"), string("A"), string("first"), string("eight"), string("alternate")), {
+}       string("hub SKIPF OTHER, mask and lowest cost"), v0(hF, 1), cost(hF))
+
+' ---------------------------------------------------------------- printing
+
+PRI p0(pS)
+' Print a hub string.
+'
+' @param pS - the string
+
+  debug(zstr_(pS))
+
+PRI p1(pS, a)
+' Print a hub string and one value.
+'
+' @param pS - the string
+' @param a - the value
+
+  debug(zstr_(pS), " ", sdec_(a))
+
+PRI p2(pS, a, b)
+' Print a hub string and two values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+
+  debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b))
+
+PRI p3(pS, a, b, c)
+' Print a hub string and three values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+
+  debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b), " ", sdec_(c))
+
+PRI p4(pS, a, b, c, d)
+' Print a hub string and four values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+' @param d - fourth value
+
+  debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b), " ", sdec_(c), " ", sdec_(d))
+
+PRI ph4(pS, a, b, c, d)
+' Print a hub string and four values in hex.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+' @param d - fourth value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b), " ", uhex_long_(c), " ", uhex_long_(d))
+
+PRI prun(pS, rp, f, pVal)
+' Print one field of one run: 8 passes.
+'
+' @param pS - the case's name
+' @param rp - the repeat
+' @param f - the field: 0 dt, 1..5 x1..x5
+' @param pVal - hub address of the 8 values
+
+  debug("RAW ", zstr_(pS), " rep ", udec_(rp), " f", udec_(f), " ", sdec_long_array_(pVal, N_PH))
+
+PRI pblk(pS, rp, pVal, n)
+' Print part of an arm S block in hex.
+'
+' @param pS - the label
+' @param rp - the repeat
+' @param pVal - hub address of the first value
+' @param n - the number of values
+
+  debug("RAW ", zstr_(pS), " rep ", udec_(rp), " ", uhex_long_array_(pVal, n))
+
+PRI pv(pArm, pItem, pText)
+' Print one verdict line.
+'
+' @param pArm - the arm
+' @param pItem - the item
+' @param pText - the verdict
+
+  debug("VERDICT ", zstr_(pArm), " ", zstr_(pItem), ": ", zstr_(pText))
+
+PRI pvv(pArm, pItem, pText, v)
+' Print one verdict line with its value.
+'
+' @param pArm - the arm
+' @param pItem - the item
+' @param pText - the verdict
+' @param v - the value
+
+  debug("VERDICT ", zstr_(pArm), " ", zstr_(pItem), ": ", zstr_(pText), " ", sdec_(v))
+
+PRI pv2(pArm, pItem, pText, a, b)
+' Print one verdict line with two values.
+'
+' @param pArm - the arm
+' @param pItem - the item
+' @param pText - the verdict
+' @param a - first value
+' @param b - second value
+
+  debug("VERDICT ", zstr_(pArm), " ", zstr_(pItem), ": ", zstr_(pText), " ", sdec_(a), " ", sdec_(b))
+
+PRI pvh(pArm, pItem, pText, v)
+' Print one verdict line with its value in hex.
+'
+' @param pArm - the arm
+' @param pItem - the item
+' @param pText - the verdict
+' @param v - the value
+
+  debug("VERDICT ", zstr_(pArm), " ", zstr_(pItem), ": ", zstr_(pText), " ", uhex_long_(v))
+
+DAT ' ---- the worker engine: cog $000..$07F ----
+                alignl
+                org     0
+w_ent           mov     t_rec, ptra
+                rdlong  t_case, ptra[R_CASE]
+                rdlong  t_ov, ptra[R_OV]
+                rdlong  t_ovn, ptra[R_OVN]
+                rdlong  t_lut, ptra[R_LUT]
+                rdlong  t_lutn, ptra[R_LUTN]
+                rdlong  t_sync, ptra[R_SYNC]
+                rdlong  t_p1, ptra[R_P1]
+                rdlong  t_p2, ptra[R_P2]
+                rdlong  t_p3, ptra[R_P3]
+                rdlong  t_p4, ptra[R_P4]
+                sub     t_ovn, #1
+                setq    t_ovn
+                rdlong  OV_ORG, t_ov            ' the case's overlay into cog $080 on
+                sub     t_lutn, #1
+                setq2   t_lutn
+                rdlong  0, t_lut                ' the LUT image into LUT $000 on
+                mov     t_wp, t_rec
+                add     t_wp, #R_V * 4
+                mov     t_k, #0
+w_pass          mov     t_t0, #0
+                mov     t_t1, #0
+                mov     t_x1, t_sent
+                mov     t_x2, t_sent
+                mov     t_x3, t_sent
+                mov     t_x4, t_sent
+                mov     t_x5, t_sent
+                rdlong  t_y, t_sync             ' a hub read fixes the phase against the rotation
+                call    t_case                  ' WAITX t_k, GETCT, the case, GETCT, returns
+w_back          mov     t_dt, t_t1              ' also reached by an absolute jump when a case's stack is not its own
+                sub     t_dt, t_t0
+                setq    #PASS_N - 1
+                wrlong  t_dt, t_wp              ' dt, x1..x5
+                add     t_wp, #PASS_N * 4
+                add     t_k, #1
+                cmp     t_k, #N_PH      wz
+        if_nz   jmp     #w_pass
+                wrlong  t_donev, t_rec
+                jmp     #$
+tpl_add         add     t_acc, #1               ' the words cog 0 copies into the sleds
+tpl_poll        pollatn                 wc
+tpl_rcl         rcl     t_acc, #1
+tpl_nop         nop
+t_rec           long    0
+t_case          long    0
+t_ov            long    0
+t_ovn           long    0
+t_lut           long    0
+t_lutn          long    0
+t_sync          long    0
+t_p1            long    0
+t_p2            long    0
+t_p3            long    0
+t_p4            long    0
+t_wp            long    0
+t_k             long    0
+t_y             long    0
+t_t0            long    0
+t_t1            long    0
+t_dt            long    0                       ' t_dt..t_x5: one pass's record, in this order
+t_x1            long    0
+t_x2            long    0
+t_x3            long    0
+t_x4            long    0
+t_x5            long    0
+t_g             long    0                       ' the ISR's first GETCT
+t_ia            long    0                       ' acc as the ISR found it
+t_ir            long    0                       ' IRET1 as the ISR found it
+t_f1            long    0
+t_z             long    0
+t_tg            long    0
+t_n             long    0                       ' ISRs run
+t_c             long    0
+t_pr            long    0
+t_acc           long    0
+t_sent          long    SENT
+t_donev         long    DONE_V
+t_far           long    FAR
+t_ones          long    $FFFF_FFFF
+t_lead          long    LEAD
+w_end
+
+DAT ' ---- the COGATN sender ----
+                alignl
+                org     0
+n_ent           mov     n_blk, ptra
+                rdlong  n_slot, ptra[SB_SLOT]
+                rdlong  n_sd0, ptra[SB_SD0]
+.m              rdlong  n_mask, ptra[SB_MASK]   wz
+        if_z    jmp     #.m
+                wrlong  #1, ptra[SB_READY]      ' the receiver may start
+                mov     n_wp, n_blk
+                add     n_wp, #SB_TS * 4
+                mov     n_last, #0
+                mov     n_k, #0
+.w              rdlong  n_v, n_slot             ' the receiver's start time, new each pass
+                cmp     n_v, n_last     wz
+        if_z    jmp     #.w
+                mov     n_last, n_v
+                add     n_v, n_sd0
+                add     n_v, n_k
+                addct2  n_v, #0
+                waitct2
+                getct   n_ts
+                cogatn  n_mask
+                wrlong  n_ts, n_wp
+                add     n_wp, #4
+                add     n_k, #1
+                cmp     n_k, #N_PH      wz
+        if_nz   jmp     #.w
+                wrlong  n_donev, n_blk
+                jmp     #$
+n_blk           long    0
+n_slot          long    0
+n_sd0           long    0
+n_mask          long    0
+n_wp            long    0
+n_last          long    0
+n_k             long    0
+n_v             long    0
+n_ts            long    0
+n_donev         long    DONE_V
+
+DAT ' ---- overlay T: timing controls, sleds, REP, branches ----
+                alignl
+                org     OV_ORG
+ov_t
+k_base          waitx   t_k
+                getct   t_t0
+                getct   t_t1
+                ret
+k_nop2          waitx   t_k
+                getct   t_t0
+                nop
+                nop
+                getct   t_t1
+                ret
+k_wx10          waitx   t_k
+                getct   t_t0
+                waitx   #10
+                getct   t_t1
+                ret
+k_wrl           waitx   t_k
+                getct   t_t0
+                wrlong  t_y, t_sync
+                getct   t_t1
+                ret
+k_s32           waitx   t_k
+                getct   t_t0
+k_s32_s         long    0[32]                   ' 32 NOPs (NOP is $0000_0000, CSV:25)
+                getct   t_t1
+                ret
+k_s96           waitx   t_k
+                getct   t_t0
+k_s96_s         long    0[96]                   ' 96 NOPs
+                getct   t_t1
+                ret
+k_r1a           waitx   t_k
+                getct   t_t0
+                rep     #1, #8
+                nop
+                getct   t_t1
+                ret
+k_r1b           waitx   t_k
+                getct   t_t0
+                rep     #1, #16
+                nop
+                getct   t_t1
+                ret
+k_r4a           waitx   t_k
+                getct   t_t0
+                rep     #4, #8
+                nop
+                nop
+                nop
+                nop
+                getct   t_t1
+                ret
+k_r4b           waitx   t_k
+                getct   t_t0
+                rep     #4, #16
+                nop
+                nop
+                nop
+                nop
+                getct   t_t1
+                ret
+k_jk            waitx   t_k
+                getct   t_t0
+                jmp     #\k_jkt
+k_jl            waitx   t_k
+                getct   t_t0
+                jmp     #\l_jt
+k_jkt           getct   t_t1                    ' the cog target of the cog and hub JMPs
+                ret
+k_a32           waitx   t_k                     ' ruler: 32 ADDs in cog
+                getct   t_t0
+k_a32_s         long    0[32]                   ' 32 x ADD acc,#1, copied in
+                getct   t_t1
+                ret
+k_act           waitx   t_k                     ' ruler: ADDCT1 in cog, INT1 off
+                getct   t_t0
+                addct1  t_z, t_far
+                getct   t_t1
+                ret
+ov_t_end
+
+DAT ' ---- overlay I: TRGINT1, CALLD, CT1, hold-off ----
+                alignl
+                org     OV_ORG
+ov_i
+' TRGINT1 at a GETCT-known time, the main code in cog RAM
+i_tc            mov     ijmp1, t_p1             ' the ISR: cog i_isr or hub hi_isr
+                mov     t_acc, #0
+                mov     t_n, #0
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                mov     t_f1, t_sent
+                waitx   t_k
+                getct   t_t0
+                trgint1
+i_tc_s          long    0[16]                   ' 16 x ADD acc,#1, copied in before any run
+                getct   t_t1
+                mov     t_f1, t_n
+i_out           mov     t_x1, t_g
+                sub     t_x1, t_t0              ' the ISR's first GETCT less t0
+                mov     t_x2, t_ia
+                mov     t_x3, t_ir
+                mov     t_x4, t_acc
+        _ret_   mov     t_x5, t_f1
+i_isr           getct   t_g                     ' the ISR's first instruction
+                mov     t_ia, t_acc
+                mov     t_ir, iret1
+                add     t_n, #1
+                reti1
+' the explicit form of the inserted branch: CALLD D,S WCZ with registers
+i_xc            mov     t_acc, #0
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                mov     t_f1, t_sent
+                waitx   t_k
+                getct   t_t0
+                calld   t_ir, t_p1      wcz
+i_xc_r          getct   t_t1
+                jmp     #i_out
+i_xt            getct   t_g                     ' the explicit CALLD's target, first instruction
+                mov     t_ia, t_acc
+                jmp     t_ir
+' a CT1 event at a known clock
+i_ec            mov     ijmp1, #i_isrc
+                call    #i_ctpre
+                waitx   t_k
+                getct   t_tg
+                addct1  t_tg, t_y               ' CT1 = the GETCT + D; t_tg becomes the target
+i_ec_s          long    0[32]                   ' 32 x ADD acc,#1
+                getct   t_t1
+i_ecout         setint1 #0
+                mov     t_t0, t_tg
+                sub     t_t0, t_y               ' the GETCT's own value
+                shl     t_n, #8
+                or      t_f1, t_n               ' x5 = flags | ISR count << 8
+                jmp     #i_out
+i_ctpre         getct   t_z
+                addct1  t_z, t_far              ' CT1 far ahead: its flag cleared
+                setint1 #1                      ' INT1 on CT-passed-CT1
+                mov     t_acc, #0
+                mov     t_n, #0
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                mov     t_f1, t_sent
+                mov     t_y, t_p2
+        _ret_   add     t_y, t_k                ' D = P2 + the pass
+i_isrc          getct   t_g                     ' the CT1 ISR's first instruction
+                mov     t_ia, t_acc
+                mov     t_ir, iret1
+                add     t_n, #1
+                pollct1                 wc      ' the CT1 flag after the branch
+                wrc     t_f1
+                pollint                 wc      ' the interrupt-occurred flag
+                wrc     t_z
+                shl     t_z, #1
+                or      t_f1, t_z
+                getct   t_z
+                addct1  t_z, t_far              ' no second CT1 interrupt in this pass
+                reti1
+' the CT1 flag with INT1 off: the first poll, then a second with CT still past CT1
+i_efl           setint1 #0
+                waitx   t_k
+                getct   t_t0
+                mov     t_z, t_t0
+                addct1  t_z, #40
+                waitx   #200
+                pollct1                 wc
+                wrc     t_x1
+                pollct1                 wc
+                wrc     t_x2
+                getct   t_t1
+                getct   t_z
+        _ret_   addct1  t_z, t_far
+' TRGINT1 while a REP is active, 20 times
+i_rtg           mov     ijmp1, #i_isr
+                mov     t_acc, #0
+                mov     t_n, #0
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                waitx   t_k
+                getct   t_t0
+                rep     #2, #20
+i_rtg_b         trgint1
+                nop
+i_rtg_a         add     t_acc, #1               ' the first instruction after the block
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                getct   t_t1
+                mov     t_f1, t_n
+                jmp     #i_out
+i_rcn           call    #i_stl                  ' control: the block under STALLI
+                waitx   t_k
+                getct   t_t0
+                rep     #2, #20
+                trgint1
+                nop
+                getct   t_t1
+                jmp     #i_tro
+' ruler: TRGINT1 under STALLI
+i_trc           call    #i_stl
+                waitx   t_k
+                getct   t_t0
+                trgint1
+                getct   t_t1
+                jmp     #i_tro
+' the set-ups: each runs one ALLOWI and one STALLI, so both take the same clocks;
+' i_stl leaves STALLI in force, i_alw ALLOWI
+i_stl           mov     ijmp1, #i_isr           ' the held branch's ISR, once ALLOWI lets it run
+                mov     t_n, #0
+                mov     t_g, t_sent
+                mov     t_acc, #0
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                allowi
+                stalli
+                ret
+i_alw           mov     ijmp1, #i_isr
+                mov     t_n, #0
+                mov     t_g, t_sent
+                mov     t_acc, #0
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                stalli
+                allowi
+                ret
+i_rto           mov     t_f1, t_n               ' the hub REP case's tail: ISRs run
+                jmp     #i_out
+i_tro           mov     t_x5, t_n               ' ISRs inside the interval: none under STALLI
+                allowi
+                nop                             ' the held branch may come here
+                nop
+                nop
+                nop
+                mov     t_x4, t_n               ' ISRs after ALLOWI
+                mov     t_x1, t_g
+        _ret_   sub     t_x1, t_t1              ' the ISR's first GETCT less the second GETCT
+' control: the CT1-in-REP block, INT1 off
+i_rcc           waitx   t_k
+                getct   t_t0
+                addct1  t_z, #30
+                rep     #1, #60
+                nop
+                getct   t_t1
+                ret
+' CT1 passing while a REP is active
+i_rct           mov     ijmp1, #i_isrc
+                call    #i_ctpre
+                waitx   t_k
+                getct   t_tg
+                addct1  t_tg, #30
+                rep     #1, #60
+i_rct_b         nop
+i_rct_a         add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                getct   t_t1
+                setint1 #0
+                mov     t_t0, t_tg
+                sub     t_t0, #30
+                mov     t_f1, t_n
+                jmp     #i_out
+' CT1 passing during a WAITX
+i_wct           mov     ijmp1, #i_isrc
+                call    #i_ctpre
+                waitx   t_k
+                getct   t_tg
+                addct1  t_tg, #30
+i_wct_w         waitx   #200
+i_wct_a         add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                getct   t_t1
+                setint1 #0
+                mov     t_t0, t_tg
+                sub     t_t0, #30
+                mov     t_f1, t_n
+                jmp     #i_out
+i_wcn           waitx   t_k                     ' control: the CT1-in-WAITX block, INT1 off
+                getct   t_t0
+                addct1  t_z, #30
+                waitx   #200
+                getct   t_t1
+                ret
+' TRGINT1 just before a WAITX: one trigger, pending while the cog is stalled
+i_wtg           mov     ijmp1, #i_isr
+                mov     t_acc, #0
+                mov     t_n, #0
+                mov     t_g, t_sent
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                waitx   t_k
+                getct   t_t0
+                trgint1
+i_wtg_w         waitx   #200
+i_wtg_a         add     t_acc, #1               ' the first instruction after the WAITX
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+i_wtg_z         getct   t_t1
+                mov     t_f1, t_n
+                jmp     #i_out
+i_wtn           call    #i_stl                  ' control: TRGINT1 then WAITX #200, under STALLI
+                waitx   t_k
+                getct   t_t0
+                trgint1
+                waitx   #200
+                getct   t_t1
+                jmp     #i_tro
+ov_i_end
+
+DAT ' ---- overlay A: COGATN to the flag and to the ISR (the receiver) ----
+                alignl
+                org     OV_ORG
+ov_a
+a_ap            rdlong  t_y, t_p3       wz      ' the sender is ready
+        if_z    jmp     #a_ap
+                pollatn                 wc      ' clear this cog's attention flag
+                mov     t_acc, #0
+                getct   t_tg
+                add     t_tg, t_lead
+                wrlong  t_tg, t_p2              ' the start time, for the sender
+                addct2  t_tg, #0
+                waitct2
+                getct   t_t0
+a_ap_s          long    0[64]                   ' 32 x (POLLATN WC, RCL acc,#1), copied in
+                getct   t_t1
+                mov     t_x1, t_acc             ' poll i's result is bit 31 - i
+                mov     t_x2, t_t0
+        _ret_   mov     t_x3, t_tg
+a_ai            rdlong  t_y, t_p3       wz
+        if_z    jmp     #a_ai
+                mov     ijmp1, #a_isra
+                pollatn                 wc
+                setint1 #EV_ATN                 ' INT1 on attention
+                mov     t_acc, #0
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                mov     t_f1, t_sent
+                getct   t_tg
+                add     t_tg, t_lead
+                wrlong  t_tg, t_p2
+                addct2  t_tg, #0
+                waitct2
+                getct   t_t0
+a_ai_s          long    0[32]                   ' 32 x ADD acc,#1
+                getct   t_t1
+                setint1 #0
+                mov     t_x1, t_g
+                sub     t_x1, t_t0
+                mov     t_x2, t_ia
+                mov     t_x3, t_ir
+                mov     t_x4, t_t0
+                mov     t_z, t_acc
+                shl     t_z, #8
+                or      t_f1, t_z
+        _ret_   mov     t_x5, t_f1              ' flags | acc << 8
+a_isra          getct   t_g
+                mov     t_ia, t_acc
+                mov     t_ir, iret1
+                pollatn                 wc      ' the attention flag after the branch
+                wrc     t_f1
+                pollint                 wc
+                wrc     t_z
+                shl     t_z, #1
+                or      t_f1, t_z
+                reti1
+ov_a_end
+
+DAT ' ---- overlay D: the deferral sleds ----
+                alignl
+                org     OV_ORG
+ov_d
+d_pro           mov     ijmp1, #d_isr
+                getct   t_z
+                addct1  t_z, t_far
+                setint1 #1
+                mov     t_g, t_sent
+                mov     t_ir, t_sent
+                mov     iret1, #d_safe          ' a branch that does not write IRET1 returns to d_safe
+                mov     t_pr, #0
+                mov     d_sf, #0
+                mov     d_ad, t_sent
+                mov     d_ap, #d_at
+                mov     t_y, t_p2
+        _ret_   add     t_y, t_k
+d_pl            call    #d_pro
+                waitx   t_k
+                getct   t_tg
+                addct1  t_tg, t_y
+d_pl_s          long    0[32]                   ' 32 NOPs
+                jmp     #d_out
+d_sq            call    #d_pro
+                waitx   t_k
+                getct   t_tg
+                addct1  t_tg, t_y
+d_sq_s          setq    #16
+                muxq    d_q0, t_ones
+                setq    #17
+                muxq    d_q1, t_ones
+                setq    #18
+                muxq    d_q2, t_ones
+                setq    #19
+                muxq    d_q3, t_ones
+                setq    #20
+                muxq    d_q4, t_ones
+                setq    #21
+                muxq    d_q5, t_ones
+                setq    #22
+                muxq    d_q6, t_ones
+                setq    #23
+                muxq    d_q7, t_ones
+                setq    #24
+                muxq    d_q8, t_ones
+                setq    #25
+                muxq    d_q9, t_ones
+                setq    #26
+                muxq    d_q10, t_ones
+                setq    #27
+                muxq    d_q11, t_ones
+                setq    #28
+                muxq    d_q12, t_ones
+                setq    #29
+                muxq    d_q13, t_ones
+                setq    #30
+                muxq    d_q14, t_ones
+                setq    #31
+                muxq    d_q15, t_ones
+                jmp     #d_out
+d_au            call    #d_pro
+                waitx   t_k
+                getct   t_tg
+                addct1  t_tg, t_y
+d_au_s          augs    #$200
+                mov     d_a0, #5
+                augs    #$400
+                mov     d_a1, #5
+                augs    #$600
+                mov     d_a2, #5
+                augs    #$800
+                mov     d_a3, #5
+                augs    #$A00
+                mov     d_a4, #5
+                augs    #$C00
+                mov     d_a5, #5
+                augs    #$E00
+                mov     d_a6, #5
+                augs    #$1000
+                mov     d_a7, #5
+                augs    #$1200
+                mov     d_a8, #5
+                augs    #$1400
+                mov     d_a9, #5
+                augs    #$1600
+                mov     d_a10, #5
+                augs    #$1800
+                mov     d_a11, #5
+                augs    #$1A00
+                mov     d_a12, #5
+                augs    #$1C00
+                mov     d_a13, #5
+                augs    #$1E00
+                mov     d_a14, #5
+                augs    #$2000
+                mov     d_a15, #5
+                jmp     #d_out
+d_al            call    #d_pro
+                waitx   t_k
+                getct   t_tg
+                addct1  t_tg, t_y
+d_al_s          altd    d_ap
+                mov     d_ad, #0                ' with its ALTD this writes d_at; d_ad only if the ALTD is lost
+                altd    d_ap
+                mov     d_ad, #1
+                altd    d_ap
+                mov     d_ad, #2
+                altd    d_ap
+                mov     d_ad, #3
+                altd    d_ap
+                mov     d_ad, #4
+                altd    d_ap
+                mov     d_ad, #5
+                altd    d_ap
+                mov     d_ad, #6
+                altd    d_ap
+                mov     d_ad, #7
+                altd    d_ap
+                mov     d_ad, #8
+                altd    d_ap
+                mov     d_ad, #9
+                altd    d_ap
+                mov     d_ad, #10
+                altd    d_ap
+                mov     d_ad, #11
+                altd    d_ap
+                mov     d_ad, #12
+                altd    d_ap
+                mov     d_ad, #13
+                altd    d_ap
+                mov     d_ad, #14
+                altd    d_ap
+                mov     d_ad, #15
+                jmp     #d_out
+d_gw            call    #d_pro
+                waitx   t_k
+                getct   t_tg
+                addct1  t_tg, t_y
+d_gw_s          getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                getct   d_hi            wc
+                getct   d_lo
+                jmp     #d_out
+d_out           getct   t_t1
+                setint1 #0
+                mov     t_t0, t_tg
+                sub     t_t0, t_y
+                mov     t_x1, t_g
+                sub     t_x1, t_tg              ' the ISR's first GETCT less the CT1 target
+                mov     t_x2, t_ir
+                mov     t_z, t_ir
+                and     t_z, #$1FF
+                sub     t_z, t_p3               ' the landing's slot from the sled's first (P3)
+                shr     t_z, #1                 ' its pair
+                and     t_z, #15
+                alts    t_z, t_p4               ' that pair's dependent register (P4 = the first)
+                mov     t_x3, 0-0
+                mov     t_x4, t_pr              ' the ISR's MOV #7
+                mov     t_z, d_sf
+                shl     t_z, #20
+                or      t_x4, t_z               ' bit 20: RETI1 reached d_safe
+                cmp     t_g, t_sent     wz
+                wrz     t_z                     ' 1: t_g not written
+                cmp     t_ir, t_sent    wz
+        if_z    mov     t_z, #0                 ' no ISR ran: nothing was due to write t_g
+                shl     t_z, #21
+                or      t_x4, t_z               ' bit 21: an ISR ran and its GETCT did not write t_g
+        _ret_   mov     t_x5, d_ad
+d_safe          mov     d_sf, #1                ' reached only through an IRET1 the branch did not write
+                jmp     #d_out
+d_isr           getct   t_g
+                mov     t_ir, iret1
+                setq    #ISR_Q                  ' a Q the main code did not set
+                mov     t_pr, #7                ' an immediate a pending AUGS would augment
+                getct   t_z
+                addct1  t_z, t_far
+                reti1
+d_q0            long    0
+d_q1            long    0
+d_q2            long    0
+d_q3            long    0
+d_q4            long    0
+d_q5            long    0
+d_q6            long    0
+d_q7            long    0
+d_q8            long    0
+d_q9            long    0
+d_q10           long    0
+d_q11           long    0
+d_q12           long    0
+d_q13           long    0
+d_q14           long    0
+d_q15           long    0
+d_a0            long    0
+d_a1            long    0
+d_a2            long    0
+d_a3            long    0
+d_a4            long    0
+d_a5            long    0
+d_a6            long    0
+d_a7            long    0
+d_a8            long    0
+d_a9            long    0
+d_a10           long    0
+d_a11           long    0
+d_a12           long    0
+d_a13           long    0
+d_a14           long    0
+d_a15           long    0
+d_ad            long    0
+d_at            long    0
+d_ap            long    0
+d_sf            long    0
+d_hi            long    0
+d_lo            long    0
+ov_d_end
+
+DAT ' ---- overlay S: what the branch saves ----
+                alignl
+                org     OV_ORG
+ov_s
+' the main code in cog RAM; P1 variant (0 A, 1 B, 2 control with A's flags, 3 control with B's),
+' P2 the FIFO table, P3 1, P4 the blocks
+s_main          call    #s_pre
+                mov     s_site, s_sw            ' TRGINT1, or a NOP for the control
+                rdfast  #0, t_p2                ' the FIFO reads the table
+                rflong  s_f0
+                rflong  s_f1
+                getptr  s_mfp
+                mov     pa, s_vpa
+                mov     pb, s_vpb
+                mov     ptra, s_vptra
+                mov     ptrb, s_vptrb
+                mov     s_gr, s_vgr
+                push    s_vg
+                push    s_vs1
+                push    s_vs2
+                qmul    s_qa, s_qb              ' a CORDIC result in flight across the site
+                setq    s_vq                    ' Q, read back with MUXQ
+                testb   t_p1, #0        wz      ' Z = 1: B's flags
+        if_nz   modcz   _set, _clr      wcz     ' A and its control: C = 1, Z = 0
+        if_z    modcz   _clr, _set      wcz     ' B and its control: C = 0, Z = 1
+                jmp     #s_site                 ' the branch clears the pipeline past the patch
+s_site          nop
+s_sl            add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                rflong  s_afr                   ' the FIFO's next long
+' read every item again: C and Z first
+s_aft           wrc     s_ac
+                wrz     s_az
+                mov     s_aq, #0
+                muxq    s_aq, t_ones
+                mov     s_apa, pa
+                mov     s_apb, pb
+                mov     s_aptra, ptra
+                mov     s_aptrb, ptrb
+                mov     s_agr, s_gr
+                getqx   s_aqx
+                pollqmt                 wc
+                wrc     s_aqm
+                mov     s_acc, t_acc
+                mov     s_np, #0                ' pop to the guard G, at most S_POPS entries
+                mov     t_z, #s_v1
+.dr             pop     t_c
+                altd    t_z
+                mov     0-0, t_c                ' s_v1 on
+                add     t_z, #1
+                add     s_np, #1
+                cmp     t_c, s_vg       wz
+        if_z    jmp     #s_wr
+                cmp     s_np, #S_POPS   wz
+        if_nz   jmp     #.dr
+s_wr            mov     t_z, t_k
+                mul     t_z, #SS_N * 4
+                add     t_z, t_p4
+                setq    #SS_N - 1
+                wrlong  s_g, t_z                ' this pass's block
+                mov     t_x1, s_g
+                mov     t_x2, s_eacc
+                mov     t_x3, s_eir
+                mov     t_x4, s_acc
+                mov     t_x5, s_np
+                cmp     t_c, s_vg       wz      ' G found: the engine's return is on top
+        if_z    ret
+                jmp     #\w_back                ' G not found: the stack is not the engine's
+s_pre           mov     t_z, #s_g               ' every block field "not written"
+                rep     #3, #SS_N
+                altd    t_z
+                mov     0-0, t_sent
+                add     t_z, #1
+                mov     s_ijv, #s_isr
+                testb   t_p1, #0        wz      ' Z = 1: B and its control
+        if_z    or      s_ijv, s_ctop           ' B: IJMP1 bit 31 set
+        if_nz   or      s_ijv, s_ztop           ' A: bit 30 set
+        if_z    mov     s_lcz, #%10             ' B: the ISR leaves C = 1, Z = 0 (bit 1 C, bit 0 Z)
+        if_nz   mov     s_lcz, #%01             ' A: the ISR leaves C = 0, Z = 1
+                mov     ijmp1, s_ijv
+                mov     s_sw, s_wtrg
+                testb   t_p1, #1        wz      ' Z = 1: a control
+        if_z    mov     s_sw, #0                ' the control: a NOP at the site
+        _ret_   mov     t_acc, #0
+' the main code in hub: the cog stub writes the hub site and jumps there
+s_hub           call    #s_pre
+                wrlong  s_sw, s_hsite
+                jmp     s_hent
+' the ISR: record, overwrite, return
+s_isr           getct   s_g
+                wrc     s_ec
+                wrz     s_ez
+                mov     s_eir, iret1
+                mov     s_eacc, t_acc
+                mov     s_eq, #0
+                muxq    s_eq, t_ones
+                mov     s_epa, pa
+                mov     s_epb, pb
+                mov     s_eptra, ptra
+                mov     s_eptrb, ptrb
+                mov     s_egr, s_gr
+                pop     s_et
+                push    s_et
+                push    s_vm                    ' an entry the ISR leaves on the stack
+                tjz     t_p3, #.nf              ' hub main: the FIFO carries its instructions
+                getptr  s_efp
+                rflong  s_efr                   ' the ISR's own FIFO read
+.nf             pollint                 wc
+                wrc     s_eint
+                setq    #ISR_Q
+                mov     pa, s_ipa
+                mov     pb, s_ipb
+                mov     ptra, s_iptra
+                mov     ptrb, s_iptrb
+                mov     s_gr, s_igr
+                testb   s_lcz, #1       wc      ' A: C = 0, B: C = 1
+                testb   s_lcz, #0       wz      ' A: Z = 1, B: Z = 0
+                reti1
+' the skip pattern across an interrupt, cog; P1 0 SKIP / 1 SKIPF, P2 0 TRGINT1 / 1 control
+s_skc           call    #s_skp
+                mov     sk_site, s_wsk
+                tjz     t_p1, #.k
+                mov     sk_site, s_wskf
+.k              mov     sk_tr, s_wtrg
+                tjz     t_p2, #.t
+                mov     sk_tr, #0
+.t              jmp     #sk_site
+sk_site         nop                             ' SKIP or SKIPF sk_pat, patched
+                bith    sk_m, #0
+                bith    sk_m, #1
+                bith    sk_m, #2
+sk_tr           nop                             ' slot 3: TRGINT1 or NOP, never skipped
+                bith    sk_m, #4
+                bith    sk_m, #5
+                bith    sk_m, #6
+                bith    sk_m, #7
+                bith    sk_m, #8
+                bith    sk_m, #9
+                bith    sk_m, #10
+                bith    sk_m, #11
+                bith    sk_m, #12
+                bith    sk_m, #13
+                bith    sk_m, #14
+                bith    sk_m, #15
+s_skout         mov     t_x1, sk_m
+                mov     t_x2, sk_i
+                mov     t_x3, t_ir
+                mov     t_x4, sk_bz
+        _ret_   mov     t_x5, t_g
+s_skp           mov     ijmp1, #s_isk
+                mov     sk_m, #0
+                mov     sk_i, #0
+                mov     sk_bz, t_sent
+                mov     t_g, t_sent
+        _ret_   mov     t_ir, t_sent
+' the same in hub: the cog stub writes the two hub words and jumps there
+s_skh           call    #s_skp
+                mov     t_z, s_wsk
+                tjz     t_p1, #.k
+                mov     t_z, s_wskf
+.k              wrlong  t_z, s_hks
+                mov     t_z, s_wtrg
+                tjz     t_p2, #.t
+                mov     t_z, #0
+.t              wrlong  t_z, s_hkt
+                jmp     s_hkb
+s_isk           getct   t_g
+                mov     t_ir, iret1
+                getbrk  sk_bz           wz      ' the skip pattern as the ISR sees it
+                bith    sk_i, #0
+                bith    sk_i, #1
+                bith    sk_i, #2
+                bith    sk_i, #3
+                reti1
+s_wtrg          trgint1                         ' the words patched in
+s_wsk           skip    sk_pat
+s_wskf          skipf   sk_pat
+sk_pat          long    SKP_V
+sk_m            long    0
+sk_i            long    0
+sk_bz           long    0
+s_vq            long    SV_Q
+s_vpa           long    SV_PA
+s_vpb           long    SV_PB
+s_vptra         long    SV_PTRA
+s_vptrb         long    SV_PTRB
+s_vgr           long    SV_GR
+s_vg            long    SV_G
+s_vs1           long    SV_S1
+s_vs2           long    SV_S2
+s_vm            long    SV_M
+s_ipa           long    SI_PAV
+s_ipb           long    SI_PBV
+s_iptra         long    SI_PTRAV
+s_iptrb         long    SI_PTRBV
+s_igr           long    SI_GRV
+s_qa            long    SQ_A
+s_qb            long    SQ_B
+s_ctop          long    CTOP
+s_ztop          long    ZTOP
+s_gr            long    0                       ' the cog register item
+s_lcz           long    0                       ' the C (bit 1) and Z (bit 0) the ISR leaves
+s_sw            long    0
+s_hent          long    0                       ' hub addresses, set by cog 0
+s_hsite         long    0
+s_hkb           long    0
+s_hks           long    0
+s_hkt           long    0
+s_g             long    0                       ' s_g..s_f1: one pass's block, in this order
+s_ec            long    0
+s_ez            long    0
+s_eir           long    0
+s_eq            long    0
+s_epa           long    0
+s_epb           long    0
+s_eptra         long    0
+s_eptrb         long    0
+s_egr           long    0
+s_et            long    0
+s_efp           long    0
+s_efr           long    0
+s_eint          long    0
+s_eacc          long    0
+s_ac            long    0
+s_az            long    0
+s_aq            long    0
+s_apa           long    0
+s_apb           long    0
+s_aptra         long    0
+s_aptrb         long    0
+s_agr           long    0
+s_afr           long    0
+s_aqx           long    0
+s_aqm           long    0
+s_np            long    0
+s_v1            long    0
+s_v2            long    0
+s_v3            long    0
+s_v4            long    0
+s_v5            long    0
+s_v6            long    0
+s_v7            long    0
+s_mfp           long    0
+s_acc           long    0
+s_ijv           long    0
+s_f0            long    0
+s_f1            long    0
+ov_s_end
+
+DAT ' ---- overlay F: REP edges, skip across REP, call forms, SKIPF patterns ----
+                alignl
+                org     OV_ORG
+ov_f
+' call forms: P1 0 SKIP, 1 SKIPF, 2 EXECF; P3 the hub stack
+f_c0            call    #f_cpro
+                mov     f_sp, #f_s0
+                jmp     #f_disp
+f_s0            nop                             ' SKIP or SKIPF f_cpat, patched
+                add     f_c, #1                 ' bit 0, skipped: the pattern is in force
+                nop                             ' bit 1: where the call is in the other forms
+                add     f_a, #16                ' bit 2
+                add     f_a, #32                ' bit 3, skipped
+                nop                             ' bit 4: where the return is
+                add     f_b, #1
+                add     f_b, #2
+                add     f_b, #4
+                add     f_b, #8
+                getbrk  f_d             wc      ' D[31:28] = CALL depth since the skip began
+                jmp     #f_cout
+f_c1            call    #f_cpro
+                mov     f_sp, #f_s1
+                jmp     #f_disp
+f_s1            nop
+                add     f_c, #1
+                call    #\f_subc
+                add     f_b, #1
+                add     f_b, #2
+                add     f_b, #4
+                add     f_b, #8
+                getbrk  f_d             wc
+                jmp     #f_cout
+f_c2            call    #f_cpro
+                mov     f_sp, #f_s2
+                jmp     #f_disp
+f_s2            nop
+                add     f_c, #1
+                callpa  #0, f_rsub
+                add     f_b, #1
+                add     f_b, #2
+                add     f_b, #4
+                add     f_b, #8
+                getbrk  f_d             wc
+                jmp     #f_cout
+f_c3            call    #f_cpro
+                mov     f_sp, #f_s3
+                jmp     #f_disp
+f_s3            nop
+                add     f_c, #1
+                callpb  #0, f_rsub
+                add     f_b, #1
+                add     f_b, #2
+                add     f_b, #4
+                add     f_b, #8
+                getbrk  f_d             wc
+                jmp     #f_cout
+f_c4            call    #f_cpro
+                mov     f_sp, #f_s4
+                jmp     #f_disp
+f_s4            nop
+                add     f_c, #1
+                calla   #\f_suba
+                add     f_b, #1
+                add     f_b, #2
+                add     f_b, #4
+                add     f_b, #8
+                getbrk  f_d             wc
+                jmp     #f_cout
+f_c5            call    #f_cpro
+                mov     f_sp, #f_s5
+                jmp     #f_disp
+f_s5            nop
+                add     f_c, #1
+                callb   #\f_subb
+                add     f_b, #1
+                add     f_b, #2
+                add     f_b, #4
+                add     f_b, #8
+                getbrk  f_d             wc
+                jmp     #f_cout
+f_c6            call    #f_cpro
+                mov     f_sp, #f_s6
+                jmp     #f_disp
+f_s6            nop
+                add     f_c, #1
+                calld   pa, #\f_subd
+                add     f_b, #1
+                add     f_b, #2
+                add     f_b, #4
+                add     f_b, #8
+                getbrk  f_d             wc
+                jmp     #f_cout
+f_subc          add     f_a, #16                ' CALL, CALLPA and CALLPB push; RET pops
+                add     f_a, #32
+                ret
+f_suba          add     f_a, #16
+                add     f_a, #32
+                reta
+f_subb          add     f_a, #16
+                add     f_a, #32
+                retb
+f_subd          add     f_a, #16
+                add     f_a, #32
+                jmp     pa
+f_cpro          mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                neg     f_d, #1                 ' the depth reads %1111 unless GETBRK runs
+                mov     ptra, t_p3              ' the hub stack for CALLA
+                mov     ptrb, t_p3              ' and for CALLB
+        _ret_   mov     f_rsub, #f_subc
+f_disp          mov     f_w, f_wsk
+                cmp     t_p1, #1        wz
+        if_z    mov     f_w, f_wskf
+                altd    f_sp
+                mov     0-0, f_w                ' the site
+                mov     f_x, f_sp
+                add     f_x, #1                 ' EXECF: D[9:0] the instruction after the site
+                or      f_x, f_xpat             ' D[31:10] the pattern
+                cmp     t_p1, #2        wz
+        if_z    execf   f_x
+                jmp     f_sp                    ' the branch clears the pipeline past the patch
+f_cout          mov     t_x1, f_a
+                mov     t_x2, f_b
+                mov     t_x3, f_c
+        _ret_   mov     t_x4, f_d
+f_zero          mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+        _ret_   mov     f_d, #0
+' nested REP, EF-121's construction
+f_no            call    #f_zero                 ' outer only
+                rep     #5, #5
+                add     f_a, #1
+                nop
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #f_cout
+f_ni            call    #f_zero                 ' inner only
+                nop
+                add     f_a, #1
+                rep     #2, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #f_cout
+f_nb            call    #f_zero                 ' both
+                rep     #5, #5
+                add     f_a, #1
+                rep     #2, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #f_cout
+f_ne            call    #f_zero                 ' the inner block ends on the outer's last
+                rep     #4, #5
+                add     f_a, #1
+                rep     #2, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #f_cout
+f_n1            call    #f_zero                 ' a one-instruction inner block
+                rep     #4, #5
+                add     f_a, #1
+                rep     #1, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #f_cout
+f_r0            call    #f_zero                 ' REP of no instructions
+                rep     #0, #5
+                add     f_a, #1
+                add     f_b, #1
+                jmp     #f_cout
+f_rs            call    #f_zero                 ' REP without end, left by a JMP
+                rep     #3, #0
+                add     f_a, #1
+                cmp     f_a, #7         wz
+        if_z    jmp     #.o
+                add     f_c, #1
+.o              add     f_b, #1
+                jmp     #f_cout
+f_jr            call    #f_zero                 ' a JMP to the next instruction inside REP
+                rep     #3, #5
+                add     f_a, #1
+                jmp     #.n
+.n              add     f_b, #1
+                add     f_c, #1
+                jmp     #f_cout
+f_sr            call    #f_zero                 ' SKIP across REP
+                skip    #SR_PAT
+                rep     #2, #4
+                add     f_a, #1
+                add     f_b, #1
+                add     f_c, #1
+                jmp     #f_cout
+f_srf           call    #f_zero                 ' SKIPF across REP
+                skipf   #SR_PAT
+                rep     #2, #4
+                add     f_a, #1
+                add     f_b, #1
+                add     f_c, #1
+                jmp     #f_cout
+f_si            call    #f_zero                 ' SKIP inside REP
+                rep     #3, #4
+                skip    #1
+                add     f_a, #1
+                add     f_b, #1
+                add     f_c, #1
+                jmp     #f_cout
+' SKIP or SKIPF timing, cog; P1 0 SKIP / 1 SKIPF, P2 the pattern
+f_sk            mov     f_pat, t_p2
+                mov     f_ssite, f_wsk2
+                tjz     t_p1, #.k
+                mov     f_ssite, f_wskf2
+.k              mov     t_acc, #0
+                jmp     #.g                     ' the branch clears the pipeline past the patch
+.g              waitx   t_k
+                getct   t_t0
+f_ssite         nop                             ' SKIP or SKIPF f_pat, patched
+                bith    t_acc, #0
+                bith    t_acc, #1
+                bith    t_acc, #2
+                bith    t_acc, #3
+                bith    t_acc, #4
+                bith    t_acc, #5
+                bith    t_acc, #6
+                bith    t_acc, #7
+                bith    t_acc, #8
+                bith    t_acc, #9
+                bith    t_acc, #10
+                bith    t_acc, #11
+                getct   t_t1
+                mov     t_x1, t_acc
+        _ret_   mov     t_x2, f_ssite
+' the same in hub: the cog stub writes the hub site and jumps there
+f_hsk           mov     f_pat, t_p2
+                mov     f_w, f_wsk2
+                tjz     t_p1, #.k
+                mov     f_w, f_wskf2
+.k              wrlong  f_w, f_hsa
+                rdlong  f_rb, f_hsa
+                mov     t_acc, #0
+                jmp     f_hba
+f_wsk           skip    f_cpat                  ' the words patched in
+f_wskf          skipf   f_cpat
+f_wsk2          skip    f_pat
+f_wskf2         skipf   f_pat
+f_cpat          long    PAT_C
+f_xpat          long    PAT_C << 10
+f_pat           long    0
+f_a             long    0
+f_b             long    0
+f_c             long    0
+f_d             long    0
+f_sp            long    0
+f_w             long    0
+f_x             long    0
+f_rsub          long    0
+f_rb            long    0
+f_hsa           long    0                       ' hub addresses, set by cog 0
+f_hba           long    0
+ov_f_end
+
+DAT ' ---- the LUT image, executed at $200 on ----
+                alignl
+                org     LUT_ORG
+lut_img
+l_base          waitx   t_k
+                getct   t_t0
+                getct   t_t1
+                ret
+l_nop2          waitx   t_k
+                getct   t_t0
+                nop
+                nop
+                getct   t_t1
+                ret
+l_s32           waitx   t_k
+                getct   t_t0
+l_s32_s         long    0[32]                   ' 32 NOPs
+                getct   t_t1
+                ret
+l_s96           waitx   t_k
+                getct   t_t0
+l_s96_s         long    0[96]                   ' 96 NOPs
+                getct   t_t1
+                ret
+l_jt            getct   t_t1                    ' the LUT target of the cog and hub JMPs
+                ret
+l_no            call    #\f_zero
+                rep     #5, #5
+                add     f_a, #1
+                nop
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+l_ni            call    #\f_zero
+                nop
+                add     f_a, #1
+                rep     #2, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+l_nb            call    #\f_zero
+                rep     #5, #5
+                add     f_a, #1
+                rep     #2, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+l_ne            call    #\f_zero
+                rep     #4, #5
+                add     f_a, #1
+                rep     #2, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+l_n1            call    #\f_zero
+                rep     #4, #5
+                add     f_a, #1
+                rep     #1, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+l_rs            call    #\f_zero
+                rep     #3, #0
+                add     f_a, #1
+                cmp     f_a, #7         wz
+        if_z    jmp     #.o
+                add     f_c, #1
+.o              add     f_b, #1
+                jmp     #\f_cout
+l_jr            call    #\f_zero
+                rep     #3, #5
+                add     f_a, #1
+                jmp     #.n
+.n              add     f_b, #1
+                add     f_c, #1
+                jmp     #\f_cout
+lut_end
+
+DAT ' ---- hub code ----
+                orgh
+                alignl
+' arm T and H
+hx_base         waitx   t_k
+                getct   t_t0
+                getct   t_t1
+                ret
+hx_nop2         waitx   t_k
+                getct   t_t0
+                nop
+                nop
+                getct   t_t1
+                ret
+hx_wx10         waitx   t_k
+                getct   t_t0
+                waitx   #10
+                getct   t_t1
+                ret
+hx_act          waitx   t_k                     ' ruler: ADDCT1 in hub, INT1 off
+                getct   t_t0
+                addct1  t_z, t_far
+                getct   t_t1
+                ret
+h_s32           waitx   t_k
+                getct   t_t0
+h_s32_s         long    0[32]                   ' 32 NOPs
+                getct   t_t1
+                ret
+                long    0[4]                    ' pad: h_s96 at h_s32's place in the eight-long rotation (checked in prep)
+h_s96           waitx   t_k
+                getct   t_t0
+h_s96_s         long    0[96]                   ' 96 NOPs
+                getct   t_t1
+                ret
+h_a32           waitx   t_k
+                getct   t_t0
+h_a32_s         long    0[32]                   ' 32 x ADD acc,#1, copied in
+                getct   t_t1
+                ret
+                long    0[4]                    ' pad: h_a96 at h_a32's place in the rotation
+h_a96           waitx   t_k
+                getct   t_t0
+h_a96_s         long    0[96]                   ' 96 x ADD acc,#1, copied in
+                getct   t_t1
+                ret
+h_r1a           waitx   t_k
+                getct   t_t0
+                rep     #1, #8
+                nop
+                getct   t_t1
+                ret
+                long    0[2]                    ' pad: h_r1b at h_r1a's place in the rotation
+h_r1b           waitx   t_k
+                getct   t_t0
+                rep     #1, #16
+                nop
+                getct   t_t1
+                ret
+h_r4a           waitx   t_k
+                getct   t_t0
+                rep     #4, #8
+                nop
+                nop
+                nop
+                nop
+                getct   t_t1
+                ret
+                long    0[7]                    ' pad: h_r4b at h_r4a's place in the rotation
+h_r4b           waitx   t_k
+                getct   t_t0
+                rep     #4, #16
+                nop
+                nop
+                nop
+                nop
+                getct   t_t1
+                ret
+h_d1a           mov     t_c, #8
+                waitx   t_k
+                getct   t_t0
+.l              nop
+                djnz    t_c, #.l
+                getct   t_t1
+                ret
+                long    0[1]                    ' pad: h_d1b at h_d1a's place in the rotation
+h_d1b           mov     t_c, #16
+                waitx   t_k
+                getct   t_t0
+.l              nop
+                djnz    t_c, #.l
+                getct   t_t1
+                ret
+h_d4a           mov     t_c, #8
+                waitx   t_k
+                getct   t_t0
+.l              nop
+                nop
+                nop
+                nop
+                djnz    t_c, #.l
+                getct   t_t1
+                ret
+                long    0[6]                    ' pad: h_d4b at h_d4a's place in the rotation
+h_d4b           mov     t_c, #16
+                waitx   t_k
+                getct   t_t0
+.l              nop
+                nop
+                nop
+                nop
+                djnz    t_c, #.l
+                getct   t_t1
+                ret
+h_jk            waitx   t_k
+                getct   t_t0
+                jmp     #\k_jkt                 ' hub to cog
+h_jl            waitx   t_k
+                getct   t_t0
+                jmp     #\l_jt                  ' hub to LUT
+h_jh            waitx   t_k
+                getct   t_t0
+                jmp     #h_jht                  ' hub to hub, relative
+                alignl
+h_jht           getct   t_t1
+                ret
+' arm I
+hi_tc           mov     ijmp1, t_p1
+                mov     t_acc, #0
+                mov     t_n, #0
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                mov     t_f1, t_sent
+                waitx   t_k
+                getct   t_t0
+                trgint1
+hi_tc_s         long    0[16]                   ' 16 x ADD acc,#1, copied in
+                getct   t_t1
+                mov     t_f1, t_n
+                jmp     #\i_out
+hi_isr          getct   t_g                     ' the hub ISR's first instruction
+                mov     t_ia, t_acc
+                mov     t_ir, iret1
+                add     t_n, #1
+                reti1
+hi_xc           mov     t_acc, #0
+                mov     t_ia, t_sent
+                mov     t_ir, t_sent
+                mov     t_f1, t_sent
+                waitx   t_k
+                getct   t_t0
+                calld   t_ir, t_p1      wcz     ' a register CALLD: absolute
+hi_xc_r         getct   t_t1
+                jmp     #\i_out
+hi_xt           getct   t_g                     ' the explicit CALLD's hub target
+                mov     t_ia, t_acc
+                jmp     t_ir
+hi_ec           mov     ijmp1, #i_isrc
+                call    #\i_ctpre
+                waitx   t_k
+                getct   t_tg
+                addct1  t_tg, t_y
+hi_ec_s         long    0[32]                   ' 32 x ADD acc,#1, copied in
+                getct   t_t1
+                jmp     #\i_ecout
+' TRGINT1 while a REP is active, in hub: the case and its control are this one
+' routine; P1 the cog set-up (i_alw for the case, i_stl for the control), P2 the
+' cog tail (i_rto, i_tro)
+hi_rtg          call    t_p1                    ' a register CALL: absolute
+                waitx   t_k
+                getct   t_t0
+                rep     #2, #20
+hi_rtg_b        trgint1
+                nop
+hi_rtg_a        getct   t_t1                    ' the first instruction after the block
+                jmp     t_p2
+hi_trh          call    #\i_stl                 ' ruler: TRGINT1 in hub under STALLI
+                waitx   t_k
+                getct   t_t0
+                trgint1
+                getct   t_t1
+                jmp     #\i_tro
+' arm S
+hs_main         mov     pa, s_vpa
+                mov     pb, s_vpb
+                mov     ptra, s_vptra
+                mov     ptrb, s_vptrb
+                mov     s_gr, s_vgr
+                push    s_vg
+                push    s_vs1
+                push    s_vs2
+                qmul    s_qa, s_qb
+                setq    s_vq
+                testb   t_p1, #0        wz      ' Z = 1: B's flags
+        if_nz   modcz   _set, _clr      wcz
+        if_z    modcz   _clr, _set      wcz
+hs_site         nop                             ' TRGINT1 or NOP, written by the cog stub
+hs_sl           add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                add     t_acc, #1
+                jmp     #\s_aft
+hsk_body
+hsk_site        nop                             ' SKIP or SKIPF sk_pat, written by the cog stub
+                bith    sk_m, #0
+                bith    sk_m, #1
+                bith    sk_m, #2
+hsk_tr          nop                             ' slot 3: TRGINT1 or NOP
+                bith    sk_m, #4
+                bith    sk_m, #5
+                bith    sk_m, #6
+                bith    sk_m, #7
+                bith    sk_m, #8
+                bith    sk_m, #9
+                bith    sk_m, #10
+                bith    sk_m, #11
+                bith    sk_m, #12
+                bith    sk_m, #13
+                bith    sk_m, #14
+                bith    sk_m, #15
+                jmp     #\s_skout
+' arm F
+hf_no           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                rep     #5, #5
+                add     f_a, #1
+                nop
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+hf_ni           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                nop
+                add     f_a, #1
+                rep     #2, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+hf_nb           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                rep     #5, #5
+                add     f_a, #1
+                rep     #2, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+hf_ne           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                rep     #4, #5
+                add     f_a, #1
+                rep     #2, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+hf_n1           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                rep     #4, #5
+                add     f_a, #1
+                rep     #1, #3
+                add     f_b, #1
+                add     f_c, #1
+                add     f_d, #1
+                jmp     #\f_cout
+hf_r0           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                rep     #0, #5
+                add     f_a, #1
+                add     f_b, #1
+                jmp     #\f_cout
+hf_rs           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                rep     #3, #0
+                add     f_a, #1
+                cmp     f_a, #7         wz
+        if_z    jmp     #.o
+                add     f_c, #1
+.o              add     f_b, #1
+                jmp     #\f_cout
+hf_jr           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                rep     #3, #5
+                add     f_a, #1
+                jmp     #.n
+.n              add     f_b, #1
+                add     f_c, #1
+                jmp     #\f_cout
+hf_sr           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                skip    #SR_PAT
+                rep     #2, #4
+                add     f_a, #1
+                add     f_b, #1
+                add     f_c, #1
+                jmp     #\f_cout
+hf_si           mov     f_a, #0
+                mov     f_b, #0
+                mov     f_c, #0
+                mov     f_d, #0
+                rep     #3, #4
+                skip    #1
+                add     f_a, #1
+                add     f_b, #1
+                add     f_c, #1
+                jmp     #\f_cout
+hf_body         waitx   t_k
+                getct   t_t0
+hf_site         nop                             ' SKIP or SKIPF f_pat, written by the cog stub
+                bith    t_acc, #0
+                bith    t_acc, #1
+                bith    t_acc, #2
+                bith    t_acc, #3
+                bith    t_acc, #4
+                bith    t_acc, #5
+                bith    t_acc, #6
+                bith    t_acc, #7
+                bith    t_acc, #8
+                bith    t_acc, #9
+                bith    t_acc, #10
+                bith    t_acc, #11
+                getct   t_t1
+                mov     t_x1, t_acc
+        _ret_   mov     t_x2, f_rb

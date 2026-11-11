@@ -1,0 +1,1825 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pi-sbranch-aug.spin2
+''   Purpose....  Does a backward ##label (AUGS + the instruction) land on its
+''                label for each of the 47 S-branch instructions, in cog and
+''                in hub execution?  DJNZ is the control that must reproduce
+''                EF-107.  No pins are used.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  No pins
+  are touched.  Build pnut-ts -d.  Cog 0 supervises and prints; no other cog
+  has the debugger.  Every run is one fresh worker cog that writes its record
+  to hub and DONE last; the supervisor stops a worker that has not finished
+  in STEP_MS and reports that run as hung.  Raw values print before every
+  verdict.
+
+  SOURCES  CSV = engineering/ingestion/sources/p2-instructions-csv/P2
+    Instructions v35 - Rev B_C Silicon - Sheet1.csv; SD = engineering/
+    ingestion/sources/silicon-doc/silicon-doc-text.txt.  Both are cited by
+    file line.
+
+  THE CONSTRUCTION  (the words of EF-107's rig, branched once instead of
+    looped)
+    Every instruction has three forms, each assembled by the compiler:
+      far   instr ##label with the label 303 longs back of the instruction
+            after the pair (the label, 300 longs, AUGS, the instruction), the
+            distance of EF-107 and CP-056
+      near  instr #label with the label 9 longs back (a 9-bit field, no AUGS)
+      after each form, JMP #\c_nt: reaching it means the branch fell through
+    Cog execution.  The worker image fills cog $0B0..$1EE with CALL #\c_csled
+    (the cog sled) and $1EF with JMP #\c_nt.  The label is cog $0C0.  For a
+    far run the worker loads the far pair (assembled at cog $1ED by ORG) to
+    $1ED; for a near run it loads the near form and its JMP (assembled at
+    $0C8) to $0C8.  The 303-long distance puts the instruction after the far
+    pair at $1EF.
+    Hub execution.  Each instruction has a hub block run in place: an 18-long
+    near block (8 sled longs, its label, 7 sled longs, the near form, JMP)
+    then a 320-long far block (16 sled longs, its label, 300 sled longs, the
+    far pair, JMP).  Every sled long is SLED_W = CALL #\HANDLER, the same
+    word at every 2-byte offset (CSV:427, CALL #{\}A), and HANDLER holds
+    JMP #\c_hsled.
+    Every LUT long is CALL #\c_lsled; hub $3F000..$43FFF is SLED_W, which
+    covers the cog far form's EF-107 landing (PC plus the field taken
+    positive, here hub $400C0).
+    The sled marks a landing by the return address its CALL pushed (CSV:427):
+    each sled long is told apart by its own address, so the label, a landing
+    k longs (cog) or k bytes (hub, even k) from it, the hub sled and LUT all
+    report as an address, and the JMP as NOT TAKEN.
+
+  THE WORDS  checked before any reading, from the words the run used:
+    the far pair is AUGS #$1FF ($FF00_01FF, CSV:432) then the instruction:
+    condition %1111, the opcode bits 27..19 the CSV row gives, I = 1, D =
+    c_x or the event number; its field ((AUGS & $7F_FFFF) << 9 | S) is the
+    label's distance in longs as an 18-bit count (CP-056); the near form is
+    the same word above S with a 9-bit S of -9.  Any other word is RIG FAIL:
+    a far form that assembled without AUGS tests nothing.
+
+  CONDITIONS  (D = c_x; each condition is made in cog by the run's setup, just
+    before the branch is entered by JMP D)
+    DJZ  1 / 2 (taken / not taken; CSV:192)   DJNZ 2 / 1 (CSV:193)
+    DJF  0 / 1 (CSV:194)                      DJNF 1 / 0 (CSV:195)
+    IJZ  $FFFF_FFFF / 0 (CSV:196)             IJNZ 0 / $FFFF_FFFF (CSV:197)
+    TJZ  0 / 1 (CSV:198)                      TJNZ 1 / 0 (CSV:199)
+    TJF  $FFFF_FFFF / 0 (CSV:200)             TJNF 0 / $FFFF_FFFF (CSV:201)
+    TJS  $8000_0000 / 0 (CSV:202)             TJNS 0 / $8000_0000 (CSV:203)
+    TJV  $8000_0000 with C = 0 / with C = 1 (CSV:204, D[31] != C); C is set
+         by TESTB c_cv,#0 WC (CSV:58), the last instruction before the entry.
+    CALLPA, CALLPB  unconditional (CSV:190-191); D = $5A, so PA or PB reads
+         $5A after the call.  They have no not-taken control.
+    Event jumps (CSV:205-236; the D field is the event number).  Jxxx is
+    taken with its flag set, JNxxx with it clear (SD:2104), so each event
+    needs a SET and a CLEAR setup.  Jxxx: taken under SET, not taken under
+    CLEAR; JNxxx the reverse.
+      INT    SET  SETINT1 #0, TRGINT1, an ISR of RETI1 (SD:2130; EF-112's
+                  control shows the ISR runs).  CLEAR fresh cog (SD:2129).
+      CT1..3 SET  GETCT, ADDCTn #16, WAITX #64 (CSV:169-171, SD:2137).
+             CLEAR GETCT, ADDCTn $4000_0000 (SD:2136); CT does not reach it
+                  within the step.
+      SE1..4 SET  SETSEn #3, this cog reads LUT $1FF (CSV:291-294, SD:2246),
+                  then RDLUT of $1FF (SD:2240).  CLEAR SETSEn #3 alone
+                  (SD:2242).
+      PAT    SET  C=0 Z=1, SETPAT #0,#0: (INA & 0) == 0 always (CSV:239,
+                  SD:2159).  CLEAR C=0 Z=0, SETPAT #0,#0: (INA & 0) != 0
+                  never (SD:2157-2158).
+      FBW    SET  RDFAST #1 (one 64-byte block, CSV:250), 17 RFLONGs: the
+                  FIFO exhausts its block and reloads (SD:2168).  CLEAR
+                  RDFAST #0 (SD:2167; no wrap within 1 MB, SD:3020).
+      XMT, XFI, XRO  SET  XINIT $4000_0004,#0: immediate 32x1 to 1 pin and
+                  1 DAC (SD:1327) with no DAC override (dddd = 0, SD:1421) and
+                  no pin output (e = 0, SD:1439), 4 rollovers at the start-up
+                  NCO frequency $8000_0000 (SD:1296): the command starts
+                  (XMT, SD:2175), rolls over (XRO, SD:2189), runs out (XFI,
+                  SD:2182).  CLEAR XFI, XRO  SETXFRQ #0, XINIT $4000_FFFF
+                  (perpetual, SD:1403): no rollover, never runs out; XINIT
+                  clears them (SD:2181, SD:2188).  CLEAR XMT  the same, then
+                  XCONT $4000_FFFF fills the one-level buffer (SD:1311) and
+                  clears XMT (SD:2174).
+      XRL    SET  XINIT $300F_0004, $1F1F_1F1F: immediate 4x8 through LUT
+                  base $1E0 (SD:1323, SD:1464), every value $1F, so the
+                  streamer reads LUT $1FF (SD:2196); e = 0, dddd = 0.
+                  CLEAR fresh cog (SD:2195).
+      ATN    SET  COGATN of this cog's own bit (EF-099).  CLEAR fresh cog
+                  (SD:2202).
+      QMT    SET  GETQX with no CORDIC command (SD:2210, SD:3413).  CLEAR
+                  fresh cog (SD:2209).
+    In hub execution the setup still runs in cog (RDFAST cannot run in hub
+    execution, SD:353-355) and the branch is entered by JMP D into hub; the
+    near control in hub shows whether the condition survives that entry.
+    GETBRK D WC before and after the setup records the 16 event flags
+    (SD:2557-2584); those values are printed, never used in a verdict.
+
+  CONTROLS  (each in all NREPS repeats, per instruction and per execution)
+    Positive   the near form, under the taken setup, lands on its label.
+               This shows the condition and the sled.
+    Negative   the near form, under the not-taken setup, falls through to
+               its JMP (none for CALLPA, CALLPB).
+    EF-107     DJNZ runs first in each execution.  Its far form must read
+               PC PLUS FIELD in cog (landing at the far pair's next address
+               plus the field taken positive, computed from the words) and
+               LANDS ON LABEL in hub (EF-107), else every other instruction
+               in that execution gives no reading.
+    Handler    HANDLER still holds JMP #\c_hsled after every case.
+
+  READINGS  of the far form under the taken setup, all NREPS repeats agreeing
+    in class, value, reporter and the D register after:
+      LANDS ON LABEL      the label's sled long reported.
+      PC PLUS FIELD       (cog) the hub sled reported at the computed address:
+                          EF-107's miss.
+      OFF BY k            another long of the same sled: k longs (cog) or
+                          bytes (hub) from the label.
+      NOT TAKEN           the JMP after the far pair reported.
+      OTHER               any other reporter or address; the raw values are
+                          the finding.
+      NO READING          a repeat hung, the repeats disagreed, a control or
+                          the word check failed, or DJNZ did not reproduce
+                          EF-107.
+    Per execution the summary counts the readings of the 46: one recognised
+    reading in every case names it; every case OTHER with the same reporter
+    and offset from its label reads OTHER with that value; every case with
+    no reading reads NO READING; two or more recognised readings read MIXED.
+
+  NOT MEASURED
+    Other distances, forward far forms, a register S, odd-byte hub landings
+    (SLED_W is the same word only at 2-byte offsets), LUT execution, the far
+    forms with a false condition, the CALLPA/CALLPB return.  One board.
+
+  HOW TO RUN
+    Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
+    once; run time not measured; nothing attached; no power-cycle needed;
+    all output is on the DEBUG terminal; nothing is written to flash.
+    Output: legend, then per execution and instruction a CASE line, its word
+    lines, one raw line per form (P near taken, N near not taken, T far),
+    one VERDICT line; then the MAP and SUMMARY lines, and END.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001
+                                        ' no pins are used by any case
+  NI              = 47                  ' S-branch instructions, in CP-056's order
+  I_DJNZ          = 1                   ' the control
+  NREPS           = 3                   ' fresh-cog repeats of every form
+  STEP_MS         = 50
+  STACK_ROOM      = 8_192               ' room kept above the program for the Spin2 stack
+  DONE_V          = $0D0E_0D0E
+  SENT            = $5E5E_5E5E          ' "not written"
+
+  ' cog layout of the worker image
+  C_REP           = $040                ' the reporters start here
+  SN_SLOT         = $0A0                ' the condition setup is loaded and called here
+  SN_N            = 12
+  CS_LO           = $0B0                ' cog sled, first long
+  CLAB            = $0C0                ' the label
+  N_SLOT          = $0C8                ' near form, then its JMP
+  F_SLOT          = $1ED                ' far pair: AUGS, the instruction
+  CS_HI           = $1EE                ' cog sled, last long
+  C_NTW           = $1EF                ' JMP #\c_nt after the far pair
+  CSW             = $FDA0_0000 | C_REP  ' CALL #\c_csled (CSV:427), c_csled is at C_REP
+
+  ' hub
+  SLED_LO         = $3_F000             ' hub sled for the cog far form's EF-107 landing
+  SLED_LONGS      = 5_120               ' $3F000..$43FFF
+  HANDLER         = $4_FDA4             ' every hub sled long calls this address
+  SLED_W          = $FDA4_FDA4          ' CALL #\$4FDA4, the same word at a 2-byte offset
+
+  ' hub block of one instruction, byte offsets from its start
+  HB_NL           = 32                  ' near label
+  HB_N            = 64                  ' near form, then its JMP
+  HB_FPRE         = 72                  ' far block's first sled long
+  HB_FL           = 136                 ' far label
+  HB_F            = 1_340               ' far pair, then its JMP
+  HB_SZ           = 1_352
+  CT_SZ           = 16                  ' cog template of one instruction: far pair, near form, JMP
+
+  ' run record
+  R_DONE          = 0
+  R_ENT           = 1                   ' entry: cog address, or hub address
+  R_SNP           = 2                   ' hub address of the setup
+  R_FAR           = 3                   ' hub address of the far pair to load, 0 = none
+  R_NEAR          = 4                   ' hub address of the near form to load, 0 = none
+  R_DV            = 5                   ' D register value
+  R_CV            = 6                   ' C before the entry (bit 0)
+  R_FB            = 7                   ' hub FIFO block for the FBW setups
+  R_V             = 8                   ' reporter, return address, D after, flags before, flags after, PA, PB
+  REC_N           = 15
+
+  K_CS            = 1                   ' reporters
+  K_LS            = 2
+  K_HS            = 3
+  K_NT            = 4
+
+  ' classes of a run, and of a case
+  #1, L_LABEL, L_PRED, L_OFF, L_NT, L_ELSE, L_HUNG, L_UNST, L_NA, V_RIG, V_GATE
+
+  RT_P            = 0                   ' near form, taken setup
+  RT_N            = 1                   ' near form, not-taken setup
+  RT_T            = 2                   ' far form, taken setup
+  M_COG           = 0
+  M_HUB           = 1
+
+  ' condition setups
+  #0, ST_NONE, ST_INTS, ST_CT1S, ST_CT1C, ST_CT2S, ST_CT2C, ST_CT3S, ST_CT3C
+  #8, ST_SE1S, ST_SE1C, ST_SE2S, ST_SE2C, ST_SE3S, ST_SE3C, ST_SE4S, ST_SE4C
+  #16, ST_PATS, ST_PATC, ST_FBWS, ST_FBWC, ST_XS, ST_XFC, ST_XMC, ST_XRLS, ST_ATNS, ST_QMTS
+
+  SE_CFG          = %000_00_0011        ' SETSEn: this cog reads LUT $1FF (SD:2246)
+  XS_D            = $4000_0004          ' XINIT D: immediate 32x1, dddd 0, e 0, 4 rollovers
+  XP_D            = $4000_FFFF          ' the same, perpetual (SD:1403)
+  XL_D            = $300F_0004          ' XINIT D: immediate 4x8 through LUT base $1E0, dddd 0, e 0
+  XL_S            = $1F1F_1F1F          ' every 8-bit value $1F: LUT $1E0 + $1F = $1FF
+  CT_FAR          = $4000_0000          ' a CT target the step never reaches
+  CALL_V          = $5A                 ' D of CALLPA / CALLPB
+
+VAR ' ---- Rig State ----
+  long  rec[REC_N]
+  long  fbuf[32]                        ' FIFO block of the FBW setups, long-aligned
+  long  rok[9]                          ' per run of a case (form * NREPS + repeat)
+  long  rkd[9]
+  long  rrt[9]
+  long  rxx[9]
+  long  rs0[9]
+  long  rsn[9]
+  long  rpa[9]
+  long  rpb[9]
+  long  rcs[9]
+  long  rvl[9]
+  long  rw[9]                           ' one printed run
+  long  crd[NI * 2]                     ' per case: reading, value, reporter, label
+  long  cval[NI * 2]
+  long  ckd[NI * 2]
+  long  clb[NI * 2]
+  long  dj[2]                           ' DJNZ reproduced EF-107, per execution
+  long  wfa                             ' the case's words
+  long  wfw
+  long  wnw
+  long  wnj
+  long  wfl
+  long  wef
+  long  wen
+  long  gPred                           ' cog far form: next address plus the field taken positive
+  long  guardEnd
+
+PUB main() | m, i
+'' Run every instruction in cog and in hub execution, then print the summaries.
+''
+
+  p0(string("=== test-evidence-trust-pi-sbranch-aug ==="))
+  p0(string("legend: class 1 LANDS ON LABEL, 2 PC PLUS FIELD, 3 OFF BY k, 4 NOT TAKEN, 5 OTHER, 6 HUNG, 7 repeats disagree, 8 none, 9 RIG FAIL, 10 DJNZ gate"))
+  p0(string("legend: kind 1 cog sled, 2 LUT sled, 3 hub sled, 4 fell through; value: k for class 3 (cog longs, hub bytes), the landing for 2 and 5"))
+  p0(string("legend: ret = the return address the sled's CALL pushed; snap0/snap = GETBRK WC event flags before/after the setup (SD:2568-2584)"))
+  if @guardEnd + STACK_ROOM > SLED_LO
+    p1(string("RIG FAIL: the program reaches the hub sled"), @guardEnd)
+  elseif not tables()
+    p0(string("RIG FAIL: the image, the templates or the hub blocks are not laid out as the rig computes them"))
+  else
+    longfill(SLED_LO, SLED_W, SLED_LONGS)
+    long[HANDLER] := long[@c_hj]
+    repeat m from M_COG to M_HUB
+      dj[m] := FALSE
+      p1(string("=== execution (0 cog, 1 hub) ==="), m)
+      run_case(I_DJNZ, m)
+      repeat i from 0 to NI - 1
+        if i <> I_DJNZ
+          run_case(i, m)
+    repeat m from M_COG to M_HUB
+      summary(m)
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+PRI go(ent, sp, fp, np, dv, cv) : ok | cog, t0
+' Run one form in a fresh worker cog and wait for its DONE.
+'
+' @param ent - entry address: a cog address, or a hub address
+' @param sp - hub address of the condition setup
+' @param fp - hub address of the far pair to load, or 0
+' @param np - hub address of the near form to load, or 0
+' @param dv - D register value
+' @param cv - C before the entry
+' @returns ok - TRUE when the worker wrote DONE in time
+
+' Local Variables:
+' @local cog - the worker cog
+' @local t0 - CT at the launch
+
+  longfill(@rec, SENT, REC_N)
+  rec[R_DONE] := 0
+  rec[R_ENT] := ent
+  rec[R_SNP] := sp
+  rec[R_FAR] := fp
+  rec[R_NEAR] := np
+  rec[R_DV] := dv
+  rec[R_CV] := cv
+  rec[R_FB] := @fbuf
+  cog := coginit(COGEXEC_NEW, @w_ent, @rec)
+  if cog < 0
+    p0(string("RIG FAIL: no free cog for a run"))
+    return FALSE
+  t0 := getct()
+  repeat until rec[R_DONE] == DONE_V
+    if getct() - t0 > clkfreq / 1000 * STEP_MS
+      cogstop(cog)
+      return FALSE
+  cogstop(cog)
+  ok := TRUE
+
+' ---------------------------------------------------------------- tables
+
+PRI cga(p) : r
+' Cog address of a label in the worker image.
+'
+' @param p - hub address of the label
+' @returns r - its cog address
+
+  r := (p - @w_ent) >> 2
+
+PRI cft(i) : p
+' Hub address of instruction i's cog template (far pair, near form, JMP).
+'
+' @param i - the instruction
+' @returns p - the address
+
+  p := @cf_djz + i * CT_SZ
+
+PRI hbt(i) : p
+' Hub address of instruction i's hub block.
+'
+' @param i - the instruction
+' @returns p - the address
+
+  p := @hb_djz + i * HB_SZ
+
+PRI tables() : ok | i
+' The worker image, the cog templates and the hub blocks are laid out as the
+' rig computes their addresses.
+'
+' @returns ok - TRUE when they are
+
+  ok := @hb_jnqmt == @hb_djz + (NI - 1) * HB_SZ and @hb_djz >= $400
+  ok := ok and @hnl_djz == @hb_djz + HB_NL and @hn_djz == @hb_djz + HB_N
+  ok := ok and @hl_djz == @hb_djz + HB_FL and @hf_djz == @hb_djz + HB_F
+  ok := ok and @hl_jnqmt == @hb_jnqmt + HB_FL and @hf_jnqmt == @hb_jnqmt + HB_F
+  ok := ok and @cf_jnqmt == @cf_djz + (NI - 1) * CT_SZ and @cn_djz == @cf_djz + 8
+  ok := ok and cga(@c_csled) == C_REP and cga(@w_snip) == SN_SLOT
+  ok := ok and long[@c_cw] == CSW and cga(@w_ntw) == C_NTW
+  repeat i from CS_LO to CS_HI
+    if long[@w_ent][i] <> CSW
+      ok := FALSE
+
+PRI iname(i) : p
+' The instruction's name.
+'
+' @param i - the instruction
+' @returns p - the string
+
+  p := lookupz(i: string("DJZ"), string("DJNZ"), string("DJF"), string("DJNF"), string("IJZ"), string("IJNZ"), {
+}   string("TJZ"), string("TJNZ"), string("TJF"), string("TJNF"), string("TJS"), string("TJNS"), string("TJV"), {
+}   string("CALLPA"), string("CALLPB"), string("JINT"), string("JNINT"), string("JCT1"), string("JNCT1"), {
+}   string("JCT2"), string("JNCT2"), string("JCT3"), string("JNCT3"), string("JSE1"), string("JNSE1"), {
+}   string("JSE2"), string("JNSE2"), string("JSE3"), string("JNSE3"), string("JSE4"), string("JNSE4"), {
+}   string("JPAT"), string("JNPAT"), string("JFBW"), string("JNFBW"), string("JXMT"), string("JNXMT"), {
+}   string("JXFI"), string("JNXFI"), string("JXRO"), string("JNXRO"), string("JXRL"), string("JNXRL"), {
+}   string("JATN"), string("JNATN"), string("JQMT"), string("JNQMT"))
+
+PRI mname(m) : p
+' The execution's name.
+'
+' @param m - M_COG or M_HUB
+' @returns p - the string
+
+  p := m == M_COG ? string("cog") : string("hub")
+
+PRI iop(i) : v
+' Bits 27..19 of the instruction word (opcode and the two bits after it), from
+' the CSV rows: CALLPA 1011010 0L, CALLPB 1011010 1L with L = 0 (CSV:190-191);
+' DJZ..TJV (CSV:192-204); the event jumps 1011110 01 (CSV:205-236).
+'
+' @param i - the instruction
+' @returns v - the nine bits
+
+  if i <= 12
+    v := lookupz(i: $16C, $16D, $16E, $16F, $170, $171, $172, $173, $174, $175, $176, $177, $178)
+  elseif i == 13
+    v := $168
+  elseif i == 14
+    v := $16A
+  else
+    v := $179
+
+PRI idf(i) : v
+' The D field the instruction word must carry: the event number for an event
+' jump (CSV:205-236), else c_x.
+'
+' @param i - the instruction
+' @returns v - the D field
+
+  if i >= 15
+    v := ((i - 15) & 1) << 4 | ((i - 15) >> 1)
+  else
+    v := cga(@c_x)
+
+PRI sname(s) : p
+' The condition setup's name.
+'
+' @param s - the setup
+' @returns p - the string
+
+  p := lookupz(s: string("fresh cog"), string("INT set: SETINT1 #0, TRGINT1, ISR"), {
+}   string("CT1 set: ADDCT1 +16, passed"), string("CT1 clear: ADDCT1 +$4000_0000"), {
+}   string("CT2 set: ADDCT2 +16, passed"), string("CT2 clear: ADDCT2 +$4000_0000"), {
+}   string("CT3 set: ADDCT3 +16, passed"), string("CT3 clear: ADDCT3 +$4000_0000"), {
+}   string("SE1 set: SETSE1 #3, RDLUT $1FF"), string("SE1 clear: SETSE1 #3"), {
+}   string("SE2 set: SETSE2 #3, RDLUT $1FF"), string("SE2 clear: SETSE2 #3"), {
+}   string("SE3 set: SETSE3 #3, RDLUT $1FF"), string("SE3 clear: SETSE3 #3"), {
+}   string("SE4 set: SETSE4 #3, RDLUT $1FF"), string("SE4 clear: SETSE4 #3"), {
+}   string("PAT set: C=0 Z=1, SETPAT #0,#0"), string("PAT clear: C=0 Z=0, SETPAT #0,#0"), {
+}   string("FBW set: RDFAST #1, 17 RFLONG"), string("FBW clear: RDFAST #0"), {
+}   string("XMT XFI XRO set: XINIT $4000_0004"), string("XFI XRO clear: SETXFRQ #0, XINIT $4000_FFFF"), {
+}   string("XMT clear: SETXFRQ #0, XINIT and XCONT $4000_FFFF"), string("XRL set: XINIT $300F_0004, $1F1F_1F1F"), {
+}   string("ATN set: COGATN own bit"), string("QMT set: GETQX, no command"))
+
+PRI snp(s) : p
+' Hub address of the condition setup.
+'
+' @param s - the setup
+' @returns p - the address
+
+  p := lookupz(s: @s_none, @s_ints, @s_ct1s, @s_ct1c, @s_ct2s, @s_ct2c, @s_ct3s, @s_ct3c, {
+}   @s_se1s, @s_se1c, @s_se2s, @s_se2c, @s_se3s, @s_se3c, @s_se4s, @s_se4c, {
+}   @s_pats, @s_patc, @s_fbws, @s_fbwc, @s_xs, @s_xfc, @s_xmc, @s_xrls, @s_atns, @s_qmts)
+
+PRI tset(i, r) : s, dv, cv, has | e
+' The setup of form r of instruction i.
+'
+' @param i - the instruction
+' @param r - RT_P, RT_N or RT_T
+' @returns s - the setup, dv - D, cv - C, has - FALSE when the form does not exist
+
+' Local Variables:
+' @local e - the event number
+
+  s := ST_NONE
+  dv := 0
+  cv := 0
+  has := TRUE
+  if i <= 11
+    if r == RT_N
+      dv := lookupz(i: 2, 1, 1, 0, 0, $FFFF_FFFF, 1, 0, 0, $FFFF_FFFF, 0, $8000_0000)
+    else
+      dv := lookupz(i: 1, 2, 0, 1, $FFFF_FFFF, 0, 0, 1, $FFFF_FFFF, 0, $8000_0000, 0)
+  elseif i == 12
+    dv := $8000_0000
+    if r == RT_N
+      cv := 1
+  elseif i <= 14
+    dv := CALL_V
+    if r == RT_N
+      has := FALSE
+  else
+    e := (i - 15) >> 1
+    if (r <> RT_N) == (((i - 15) & 1) == 0)
+      s := lookupz(e: ST_INTS, ST_CT1S, ST_CT2S, ST_CT3S, ST_SE1S, ST_SE2S, ST_SE3S, ST_SE4S, {
+}       ST_PATS, ST_FBWS, ST_XS, ST_XS, ST_XS, ST_XRLS, ST_ATNS, ST_QMTS)
+    else
+      s := lookupz(e: ST_NONE, ST_CT1C, ST_CT2C, ST_CT3C, ST_SE1C, ST_SE2C, ST_SE3C, ST_SE4C, {
+}       ST_PATC, ST_FBWC, ST_XMC, ST_XFC, ST_XFC, ST_NONE, ST_NONE, ST_NONE)
+
+' ---------------------------------------------------------------- one case
+
+PRI words(i, m) : ok | pf, pn, hb
+' Read the case's words and check them against CP-056's form: AUGS #$1FF, the
+' instruction with the CSV's opcode, I = 1 and its D, an 18-bit field that is
+' the label's distance in longs; the near form the same word above a 9-bit S.
+'
+' @param i - the instruction
+' @param m - M_COG or M_HUB
+' @returns ok - TRUE when every check holds
+
+  if m == M_COG
+    pf := cft(i)
+    pn := pf + 8
+    wef := (CLAB - (F_SLOT + 2)) & $3_FFFF
+    wen := (CLAB - (N_SLOT + 1)) & $1FF
+  else
+    hb := hbt(i)
+    pf := hb + HB_F
+    pn := hb + HB_N
+    wef := ((hb + HB_FL - (pf + 8)) sar 2) & $3_FFFF
+    wen := ((hb + HB_NL - (pn + 4)) sar 2) & $1FF
+  wfa := long[pf]
+  wfw := long[pf + 4]
+  wnw := long[pn]
+  wnj := long[pn + 4]
+  wfl := ((wfa & $7F_FFFF) << 9) | (wfw & $1FF)
+  ok := wfa == $FF00_01FF
+  ok := ok and (wfw >> 28) == $F and ((wfw >> 19) & $1FF) == iop(i) and ((wfw >> 18) & 1) == 1
+  ok := ok and ((wfw >> 9) & $1FF) == idf(i)
+  ok := ok and (wnw >> 9) == (wfw >> 9)
+  ok := ok and wfl == wef and (wnw & $1FF) == wen
+  ok := ok and wnj == long[@w_ntw]
+  gPred := (F_SLOT + 2 + wfl) & $F_FFFF
+
+PRI classify(m, r, i, ok, kind, rta) : cls, val | land, lab, lo, hi, hb
+' The class of one run.
+'
+' @param m - M_COG or M_HUB
+' @param r - the form
+' @param i - the instruction
+' @param ok - the run finished
+' @param kind - the reporter
+' @param rta - the return address the sled pushed
+' @returns cls - the class, val - the offset (OFF BY k) or the landing
+
+  if not ok
+    return L_HUNG, 0
+  if kind == K_NT
+    return L_NT, 0
+  if m == M_COG
+    if kind == K_CS
+      land := rta - 1
+      if land == CLAB
+        return L_LABEL, 0
+      if land >= CS_LO and land <= CS_HI
+        return L_OFF, land - CLAB
+      return L_ELSE, land
+    if kind == K_HS
+      land := rta - 4
+      if r == RT_T and land == gPred
+        return L_PRED, land
+      return L_ELSE, land
+    if kind == K_LS
+      return L_ELSE, rta - 1
+    return L_ELSE, rta
+  hb := hbt(i)
+  if r == RT_T
+    lab := hb + HB_FL
+    lo := hb + HB_FPRE
+    hi := hb + HB_F - 1
+  else
+    lab := hb + HB_NL
+    lo := hb
+    hi := hb + HB_N - 1
+  if kind == K_HS
+    land := rta - 4
+    if land == lab
+      return L_LABEL, 0
+    if land >= lo and land <= hi
+      return L_OFF, land - lab
+    return L_ELSE, land
+  if kind == K_CS or kind == K_LS
+    return L_ELSE, rta - 1
+  return L_ELSE, rta
+
+PRI tres(r) : cls, val | b, k
+' The class of form r over its repeats: the first repeat's when every repeat
+' agrees in class, value, reporter and D after; HUNG when any repeat hung.
+'
+' @param r - the form
+' @returns cls - the class, val - its value
+
+  b := r * NREPS
+  if rcs[b] == L_NA
+    return L_NA, 0
+  repeat k from 0 to NREPS - 1
+    if rcs[b + k] == L_HUNG
+      return L_HUNG, 0
+  repeat k from 1 to NREPS - 1
+    if rcs[b + k] <> rcs[b] or rvl[b + k] <> rvl[b] or rkd[b + k] <> rkd[b] or rxx[b + k] <> rxx[b]
+      return L_UNST, 0
+  return rcs[b], rvl[b]
+
+PRI agree(r) : a | b, k
+' Every repeat of form r recorded the same raw values.
+'
+' @param r - the form
+' @returns a - TRUE when they did
+
+  b := r * NREPS
+  a := TRUE
+  repeat k from 1 to NREPS - 1
+    if rcs[b + k] <> rcs[b] or rvl[b + k] <> rvl[b] or rkd[b + k] <> rkd[b] or rrt[b + k] <> rrt[b]
+      a := FALSE
+    if rxx[b + k] <> rxx[b] or rs0[b + k] <> rs0[b] or rsn[b + k] <> rsn[b] or rpa[b + k] <> rpa[b] or rpb[b + k] <> rpb[b]
+      a := FALSE
+
+PRI run_case(i, m) | r, rp, ix, s, dv, cv, has, ok, pf, pn, ent, fp, np, b0, b1, b2, b3, wok, hok, same, pc, pvl, nc, nvl, tc, tv, ci, sT, sN, dT, dN, cT, cN, hN, predok
+' Run the three forms of one instruction in one execution, print the raw
+' values and the verdict.
+'
+' @param i - the instruction
+' @param m - M_COG or M_HUB
+
+  if m == M_COG
+    pf := cft(i)
+    pn := pf + 8
+  else
+    pf := hbt(i) + HB_F
+    pn := hbt(i) + HB_N
+  b0 := long[pf]
+  b1 := long[pf + 4]
+  b2 := long[pn]
+  b3 := long[pn + 4]
+  wok := words(i, m)                    ' also sets gPred, which classify uses
+  repeat r from RT_P to RT_T
+    s, dv, cv, has := tset(i, r)
+    repeat rp from 0 to NREPS - 1
+      ix := r * NREPS + rp
+      if not has
+        rcs[ix] := L_NA
+        next
+      if m == M_COG
+        if r == RT_T
+          ent, fp, np := F_SLOT, pf, 0
+        else
+          ent, fp, np := N_SLOT, 0, pn
+      else
+        if r == RT_T
+          ent, fp, np := pf, 0, 0
+        else
+          ent, fp, np := pn, 0, 0
+      ok := go(ent, snp(s), fp, np, dv, cv)
+      rok[ix] := ok
+      rkd[ix] := rec[R_V]
+      rrt[ix] := rec[R_V + 1]
+      rxx[ix] := rec[R_V + 2]
+      rs0[ix] := rec[R_V + 3]
+      rsn[ix] := rec[R_V + 4]
+      rpa[ix] := rec[R_V + 5]
+      rpb[ix] := rec[R_V + 6]
+      if not ok
+        rkd[ix] := SENT
+      rcs[ix], rvl[ix] := classify(m, r, i, ok, rkd[ix], rrt[ix])
+
+  same :=long[pf] == b0 and long[pf + 4] == b1 and long[pn] == b2 and long[pn + 4] == b3
+  hok := long[HANDLER] == long[@c_hj]
+  if not hok
+    long[HANDLER] := long[@c_hj]
+  predok := m == M_HUB or (gPred >= SLED_LO and gPred < SLED_LO + SLED_LONGS * 4 and (gPred & 3) == 0)
+  sT, dT, cT, has := tset(i, RT_T)
+  sN, dN, cN, hN := tset(i, RT_N)
+  if hN
+    debug("CASE ", zstr_(iname(i)), " ", zstr_(mname(m)), ": taken setup [", zstr_(sname(sT)), "] D ", uhex_long_(dT), " C ", udec_(cT), "; not-taken setup [", zstr_(sname(sN)), "] D ", uhex_long_(dN), " C ", udec_(cN))
+  else
+    debug("CASE ", zstr_(iname(i)), " ", zstr_(mname(m)), ": taken setup [", zstr_(sname(sT)), "] D ", uhex_long_(dT), " C ", udec_(cT), "; no not-taken setup (unconditional)")
+  p4(string("  words: far AUGS, far instruction, near form, near fall-through"), wfa, wfw, wnw, wnj)
+  p4(string("  field (18-bit count), expected; near S, expected"), wfl, wef, wnw & $1FF, wen)
+  if m == M_COG
+    p2(string("  cog: label, far form's next address plus the field taken positive"), CLAB, gPred)
+  else
+    p3(string("  hub: label, far pair, far words equal to the cog template's (1 yes)"), hbt(i) + HB_FL, pf, (long[cft(i)] == wfa and long[cft(i) + 4] == wfw) ? 1 : 0)
+  prow(string("P near, taken"), RT_P)
+  prow(string("N near, not taken"), RT_N)
+  prow(string("T far, taken"), RT_T)
+
+  pc, pvl := tres(RT_P)
+  nc, nvl := tres(RT_N)
+  tc, tv := tres(RT_T)
+  ci := m * NI + i
+  crd[ci] := V_RIG
+  cval[ci] := tv
+  ckd[ci] := rkd[RT_T * NREPS]
+  if m == M_COG
+    clb[ci] := CLAB
+  else
+    clb[ci] := hbt(i) + HB_FL
+  if not wok
+    pc4(i, m, string("RIG FAIL, a word is not CP-056's AUGS #$1FF plus this instruction with the 18-bit count to its label, or the near form is not the same word with a 9-bit S; the far run is not read"))
+  elseif not same
+    pc4(i, m, string("RIG FAIL, the case's words changed during its runs"))
+  elseif not hok
+    pc4(i, m, string("RIG FAIL, the hub sled handler was overwritten during the case (restored)"))
+  elseif not predok
+    pc4(i, m, string("RIG FAIL, the far form's PC plus field address is not a long inside the hub sled"))
+  elseif pc <> L_LABEL
+    pcv(i, m, string("RIG FAIL, the near form under the taken setup did not land on its label, so the condition or the sled is not shown in this execution; the far run is not read; near class"), pc)
+  elseif hN and nc <> L_NT
+    pcv(i, m, string("RIG FAIL, the near form under the not-taken setup did not fall through, so the condition is not shown to decide the branch; the far run is not read; near class"), nc)
+  elseif i <> I_DJNZ and not dj[m]
+    crd[ci] := V_GATE
+    pc4(i, m, string("NO READING, DJNZ did not reproduce EF-107 in this execution"))
+  else
+    crd[ci] := tc
+    say(i, m, tc, tv)
+    if i == I_DJNZ
+      if (m == M_COG and tc == L_PRED) or (m == M_HUB and tc == L_LABEL)
+        dj[m] := TRUE
+        pc4(i, m, string("CONTROL: reproduces EF-107 (cog lands in hub at PC plus the field taken positive; hub lands on its label)"))
+      else
+        pc4(i, m, string("RIG FAIL, DJNZ does not reproduce EF-107 in this execution; no other instruction is read in it"))
+
+PRI say(i, m, tc, tv)
+' Print the far form's reading.
+'
+' @param i - the instruction
+' @param m - M_COG or M_HUB
+' @param tc - the class
+' @param tv - its value
+
+  case tc
+    L_LABEL:
+      pc4(i, m, string("LANDS ON LABEL"))
+    L_PRED:
+      pch(i, m, string("PC PLUS FIELD, the EF-107 miss: lands in hub at the far pair's next address plus the 18-bit field taken positive, at"), tv)
+    L_OFF:
+      if m == M_COG
+        pcv(i, m, string("OFF BY k longs from its label, k ="), tv)
+      else
+        pcv(i, m, string("OFF BY k bytes from its label, k ="), tv)
+    L_NT:
+      pc4(i, m, string("NOT TAKEN, the far form fell through while its near form under the same setup branched"))
+    L_ELSE:
+      pch(i, m, string("OTHER, the reporter is in the T line; the landing is"), tv)
+    L_HUNG:
+      pc4(i, m, string("NO READING, a repeat of the far run hung: no reporter was reached within the step limit"))
+    L_UNST:
+      pc4(i, m, string("NO READING, the repeats of the far run disagreed"))
+    other:
+      pcv(i, m, string("NO READING, class"), tc)
+
+' ---------------------------------------------------------------- summary
+
+PRI osame(a, b) : ok
+' Two OTHER cases carry the same reporter and offset from their own label.
+'
+' @param a - a case index
+' @param b - another case index
+' @returns ok - TRUE when they do
+
+  ok := ckd[a] == ckd[b] and cval[a] - clb[a] == cval[b] - clb[b]
+
+PRI summary(m) | i, ci, c, nL, nP, nF, nT, nO, nN, rk, rv0, diff, fo, sm
+' Count the 46 readings of one execution and print its summary.
+'
+' @param m - M_COG or M_HUB
+
+  nL := 0
+  nP := 0
+  nF := 0
+  nT := 0
+  nO := 0
+  nN := 0
+  rk := -1
+  rv0 := 0
+  diff := FALSE
+  fo := -1
+  sm := TRUE
+  repeat i from 0 to NI - 1
+    if i == I_DJNZ
+      next
+    ci := m * NI + i
+    c := crd[ci]
+    case c
+      L_LABEL: nL++
+      L_PRED:  nP++
+      L_OFF:   nF++
+      L_NT:    nT++
+      L_ELSE:
+        nO++
+        if fo == -1
+          fo := ci
+        elseif not osame(ci, fo)
+          sm := FALSE
+      other:   nN++
+    if c == L_LABEL or c == L_PRED or c == L_OFF or c == L_NT
+      if rk == -1
+        rk := c
+        rv0 := cval[ci]
+      elseif c <> rk or (c == L_OFF and cval[ci] <> rv0)
+        diff := TRUE
+  debug("MAP ", zstr_(mname(m)), " class per instruction, CP-056 order (DJNZ second) ", udec_long_array_(@crd[m * NI], NI))
+  debug("SUMMARY ", zstr_(mname(m)), " [LABEL PC+FIELD OFF NOTTAKEN OTHER NOREADING] of 46: ", udec_(nL), " ", udec_(nP), " ", udec_(nF), " ", udec_(nT), " ", udec_(nO), " ", udec_(nN), "; DJNZ control reproduced EF-107 (1 yes) ", udec_(dj[m] ? 1 : 0))
+  if nN == NI - 1
+    psum(m, string("NO READING, no case in this execution gave a reading"))
+  elseif rk == -1 and nN == 0 and sm
+    psumv(m, string("OTHER, every case read the same reporter and offset from its label; offset"), cval[fo] - clb[fo])
+  elseif rk == -1
+    psum(m, string("OTHER, no case gave a recognised reading (the OTHER values differ, or some gave no reading); see the case lines"))
+  elseif diff
+    psum(m, string("MIXED, the cases gave different recognised readings; see the MAP and the case lines"))
+  elseif nO == 0 and nN == 0
+    psumv(m, string("one reading in every case of the 46, class"), rk)
+  elseif nO == 0
+    psumv(m, string("one reading in every case that read, the others NO READING; class"), rk)
+  else
+    psumv(m, string("one reading where recognised, at least one case OTHER; see the case lines; class"), rk)
+
+' ---------------------------------------------------------------- printing
+
+PRI p0(pS)
+' Print a hub string.
+'
+' @param pS - the string
+
+  debug(zstr_(pS))
+
+PRI p1(pS, a)
+' Print a hub string and one value.
+'
+' @param pS - the string
+' @param a - the value
+
+  debug(zstr_(pS), " ", uhex_long_(a))
+
+PRI p2(pS, a, b)
+' Print a hub string and two values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b))
+
+PRI p3(pS, a, b, c)
+' Print a hub string and three values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b), " ", uhex_long_(c))
+
+PRI p4(pS, a, b, c, d)
+' Print a hub string and four values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+' @param d - fourth value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b), " ", uhex_long_(c), " ", uhex_long_(d))
+
+PRI prow(pT, r) | k, ix
+' Print form r's first repeat, whether the repeats agree, and every repeat
+' when they do not.
+'
+' @param pT - the form's name
+' @param r - the form
+
+  if rcs[r * NREPS] == L_NA
+    debug("    ", zstr_(pT), ": none for this instruction")
+    return
+  repeat k from 0 to NREPS - 1
+    if k == 0 or not agree(r)
+      ix := r * NREPS + k
+      rw[0] := rcs[ix]
+      rw[1] := rvl[ix]
+      rw[2] := rkd[ix]
+      rw[3] := rrt[ix]
+      rw[4] := rxx[ix]
+      rw[5] := rs0[ix]
+      rw[6] := rsn[ix]
+      rw[7] := rpa[ix]
+      rw[8] := rpb[ix]
+      debug("    ", zstr_(pT), " rep ", udec_(k), " [class value kind ret x snap0 snap pa pb] ", uhex_long_array_(@rw, 9), " repeats agree ", udec_(agree(r) ? 1 : 0))
+
+PRI pc4(i, m, pText)
+' Print one verdict line.
+'
+' @param i - the instruction
+' @param m - the execution
+' @param pText - the verdict
+
+  debug("VERDICT ", zstr_(iname(i)), " ", zstr_(mname(m)), ": ", zstr_(pText))
+
+PRI pcv(i, m, pText, v)
+' Print one verdict line with a signed value.
+'
+' @param i - the instruction
+' @param m - the execution
+' @param pText - the verdict
+' @param v - the value
+
+  debug("VERDICT ", zstr_(iname(i)), " ", zstr_(mname(m)), ": ", zstr_(pText), " ", sdec_(v))
+
+PRI pch(i, m, pText, v)
+' Print one verdict line with an address.
+'
+' @param i - the instruction
+' @param m - the execution
+' @param pText - the verdict
+' @param v - the address
+
+  debug("VERDICT ", zstr_(iname(i)), " ", zstr_(mname(m)), ": ", zstr_(pText), " ", uhex_long_(v))
+
+PRI psum(m, pText)
+' Print one summary verdict.
+'
+' @param m - the execution
+' @param pText - the verdict
+
+  debug("SUMMARY ", zstr_(mname(m)), ": ", zstr_(pText))
+
+PRI psumv(m, pText, v)
+' Print one summary verdict with a value.
+'
+' @param m - the execution
+' @param pText - the verdict
+' @param v - the value
+
+  debug("SUMMARY ", zstr_(mname(m)), ": ", zstr_(pText), " ", sdec_(v))
+
+DAT ' ---- worker image: loaded to cog $000..$1F7 (SD:376) ----
+                alignl
+                org     0
+w_ent           mov     c_op, ptra
+                add     c_op, #R_V * 4
+                rdlong  c_ent, ptra[R_ENT]
+                rdlong  c_sp, ptra[R_SNP]
+                rdlong  c_fp, ptra[R_FAR]
+                rdlong  c_np, ptra[R_NEAR]
+                rdlong  c_x, ptra[R_DV]
+                rdlong  c_cv, ptra[R_CV]
+                rdlong  c_fbuf, ptra[R_FB]
+                mov     c_t, #0
+                rep     @.lf, ##512             ' every LUT long calls c_lsled
+                wrlut   c_lw, c_t
+                add     c_t, #1
+.lf             tjz     c_fp, #.nf
+                setq    #1
+                rdlong  F_SLOT, c_fp            ' the far pair under test
+.nf             tjz     c_np, #.nn
+                setq    #1
+                rdlong  N_SLOT, c_np            ' the near form and its fall-through
+.nn             setq    #SN_N - 1
+                rdlong  SN_SLOT, c_sp           ' the condition setup
+                getbrk  c_snap0         wc      ' event flags before the setup
+                call    #\SN_SLOT
+                getbrk  c_snap          wc      ' event flags after the setup
+                testb   c_cv, #0        wc      ' C before the entry (TJV)
+                jmp     c_ent                   ' to the near or far form, in cog or in hub
+                long    0[C_REP - $]
+
+c_csled         pop     c_r                     ' a landing in the cog sled: return = landing + 1
+                mov     c_k, #K_CS
+                jmp     #c_report
+c_lsled         pop     c_r                     ' a landing in LUT: return = landing + 1
+                mov     c_k, #K_LS
+                jmp     #c_report
+c_hsled         pop     c_r                     ' a landing in a hub sled: return = landing + 4
+                mov     c_k, #K_HS
+                jmp     #c_report
+c_nt            mov     c_r, #0                 ' the branch fell through
+                mov     c_k, #K_NT
+c_report        and     c_r, c_m20
+                mov     c_pa, pa
+                mov     c_pb, pb
+                setq    #6                      ' c_k..c_pb
+                wrlong  c_k, c_op
+                wrlong  c_donev, ptra
+                jmp     #$
+
+c_lw            call    #\c_lsled               ' the LUT sled word
+c_cw            call    #\c_csled               ' the cog sled word, checked against CSW
+c_hj            jmp     #\c_hsled               ' copied to HANDLER at run time
+c_m20           long    $F_FFFF
+c_donev         long    DONE_V
+c_far           long    CT_FAR
+c_l1ff          long    $1FF
+c_xs            long    XS_D
+c_xp            long    XP_D
+c_xl            long    XL_D
+c_xld           long    XL_S
+c_ent           long    0
+c_sp            long    0
+c_fp            long    0
+c_np            long    0
+c_cv            long    0
+c_fbuf          long    0
+c_t             long    0
+c_op            long    0
+c_k             long    0                       ' c_k..c_pb: the report, in this order
+c_r             long    0
+c_x             long    0                       ' D of every register-test instruction
+c_snap0         long    0
+c_snap          long    0
+c_pa            long    0
+c_pb            long    0
+                long    0[SN_SLOT - $]
+w_snip          long    0[SN_N]
+                long    0[CS_LO - $]
+w_sled          long    CSW[CS_HI - CS_LO + 1]  ' cog sled $0B0..$1EE, the label at $0C0
+w_ntw           jmp     #\c_nt                  ' $1EF: after the far pair
+                long    0[8]                    ' $1F0..$1F7
+
+DAT ' ---- condition setups: each is loaded to SN_SLOT and called there ----
+                alignl
+                org     SN_SLOT
+s_none          ret
+
+                org     SN_SLOT
+s_ints          mov     ijmp1, #s_isr           ' INT set: one INT1, its ISR returns
+                setint1 #0
+                trgint1
+                waitx   #64
+                ret
+s_isr           reti1
+
+                org     SN_SLOT
+s_ct1s          getct   c_t                     ' CT1 set: the target is passed
+                addct1  c_t, #16
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_ct1c          getct   c_t                     ' CT1 clear: the target is far ahead
+                addct1  c_t, c_far
+                ret
+
+                org     SN_SLOT
+s_ct2s          getct   c_t
+                addct2  c_t, #16
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_ct2c          getct   c_t
+                addct2  c_t, c_far
+                ret
+
+                org     SN_SLOT
+s_ct3s          getct   c_t
+                addct3  c_t, #16
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_ct3c          getct   c_t
+                addct3  c_t, c_far
+                ret
+
+                org     SN_SLOT
+s_se1s          setse1  #SE_CFG                 ' SE1 set: this cog reads LUT $1FF
+                rdlut   c_t, c_l1ff
+                waitx   #16
+                ret
+
+                org     SN_SLOT
+s_se1c          setse1  #SE_CFG                 ' SE1 clear: configured, no read
+                ret
+
+                org     SN_SLOT
+s_se2s          setse2  #SE_CFG
+                rdlut   c_t, c_l1ff
+                waitx   #16
+                ret
+
+                org     SN_SLOT
+s_se2c          setse2  #SE_CFG
+                ret
+
+                org     SN_SLOT
+s_se3s          setse3  #SE_CFG
+                rdlut   c_t, c_l1ff
+                waitx   #16
+                ret
+
+                org     SN_SLOT
+s_se3c          setse3  #SE_CFG
+                ret
+
+                org     SN_SLOT
+s_se4s          setse4  #SE_CFG
+                rdlut   c_t, c_l1ff
+                waitx   #16
+                ret
+
+                org     SN_SLOT
+s_se4c          setse4  #SE_CFG
+                ret
+
+                org     SN_SLOT
+s_pats          modcz   _clr, _set      wcz     ' PAT set: INA, equal, mask 0, match 0
+                setpat  #0, #0
+                waitx   #16
+                ret
+
+                org     SN_SLOT
+s_patc          modcz   _clr, _clr      wcz     ' PAT clear: INA, not equal, mask 0, match 0
+                setpat  #0, #0
+                waitx   #16
+                ret
+
+                org     SN_SLOT
+s_fbws          rdfast  #1, c_fbuf              ' FBW set: one 64-byte block, read past it
+                rep     #1, #17
+                rflong  c_t
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_fbwc          rdfast  #0, c_fbuf              ' FBW clear: no wrap
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_xs            xinit   c_xs, #0                ' XMT, XFI, XRO set: a short command, no pins, no DACs
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_xfc           setxfrq #0                      ' XFI, XRO clear: a perpetual command, no rollover
+                xinit   c_xp, #0
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_xmc           setxfrq #0                      ' XMT clear: the same, and the buffer filled
+                xinit   c_xp, #0
+                xcont   c_xp, #0
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_xrls          xinit   c_xl, c_xld             ' XRL set: the streamer reads LUT $1FF, no pins, no DACs
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_atns          cogid   c_t                     ' ATN set: strobe this cog
+                decod   c_t
+                cogatn  c_t
+                waitx   #64
+                ret
+
+                org     SN_SLOT
+s_qmts          getqx   c_t                     ' QMT set: no CORDIC command in progress
+                waitx   #8
+                ret
+
+DAT ' ---- cog templates: far pair assembled at F_SLOT, near form at N_SLOT ----
+                alignl
+                org     CLAB
+ct_lab          long    0                       ' the label every cog template branches to
+
+                org     F_SLOT
+cf_djz          djz     c_x, ##ct_lab
+                org     N_SLOT
+cn_djz          djz     c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_djnz         djnz    c_x, ##ct_lab
+                org     N_SLOT
+                djnz    c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_djf          djf     c_x, ##ct_lab
+                org     N_SLOT
+                djf     c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_djnf         djnf    c_x, ##ct_lab
+                org     N_SLOT
+                djnf    c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_ijz          ijz     c_x, ##ct_lab
+                org     N_SLOT
+                ijz     c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_ijnz         ijnz    c_x, ##ct_lab
+                org     N_SLOT
+                ijnz    c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_tjz          tjz     c_x, ##ct_lab
+                org     N_SLOT
+                tjz     c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_tjnz         tjnz    c_x, ##ct_lab
+                org     N_SLOT
+                tjnz    c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_tjf          tjf     c_x, ##ct_lab
+                org     N_SLOT
+                tjf     c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_tjnf         tjnf    c_x, ##ct_lab
+                org     N_SLOT
+                tjnf    c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_tjs          tjs     c_x, ##ct_lab
+                org     N_SLOT
+                tjs     c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_tjns         tjns    c_x, ##ct_lab
+                org     N_SLOT
+                tjns    c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_tjv          tjv     c_x, ##ct_lab
+                org     N_SLOT
+                tjv     c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_callpa       callpa  c_x, ##ct_lab
+                org     N_SLOT
+                callpa  c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_callpb       callpb  c_x, ##ct_lab
+                org     N_SLOT
+                callpb  c_x, #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jint         jint    ##ct_lab
+                org     N_SLOT
+                jint    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnint        jnint   ##ct_lab
+                org     N_SLOT
+                jnint   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jct1         jct1    ##ct_lab
+                org     N_SLOT
+                jct1    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnct1        jnct1   ##ct_lab
+                org     N_SLOT
+                jnct1   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jct2         jct2    ##ct_lab
+                org     N_SLOT
+                jct2    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnct2        jnct2   ##ct_lab
+                org     N_SLOT
+                jnct2   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jct3         jct3    ##ct_lab
+                org     N_SLOT
+                jct3    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnct3        jnct3   ##ct_lab
+                org     N_SLOT
+                jnct3   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jse1         jse1    ##ct_lab
+                org     N_SLOT
+                jse1    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnse1        jnse1   ##ct_lab
+                org     N_SLOT
+                jnse1   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jse2         jse2    ##ct_lab
+                org     N_SLOT
+                jse2    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnse2        jnse2   ##ct_lab
+                org     N_SLOT
+                jnse2   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jse3         jse3    ##ct_lab
+                org     N_SLOT
+                jse3    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnse3        jnse3   ##ct_lab
+                org     N_SLOT
+                jnse3   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jse4         jse4    ##ct_lab
+                org     N_SLOT
+                jse4    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnse4        jnse4   ##ct_lab
+                org     N_SLOT
+                jnse4   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jpat         jpat    ##ct_lab
+                org     N_SLOT
+                jpat    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnpat        jnpat   ##ct_lab
+                org     N_SLOT
+                jnpat   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jfbw         jfbw    ##ct_lab
+                org     N_SLOT
+                jfbw    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnfbw        jnfbw   ##ct_lab
+                org     N_SLOT
+                jnfbw   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jxmt         jxmt    ##ct_lab
+                org     N_SLOT
+                jxmt    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnxmt        jnxmt   ##ct_lab
+                org     N_SLOT
+                jnxmt   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jxfi         jxfi    ##ct_lab
+                org     N_SLOT
+                jxfi    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnxfi        jnxfi   ##ct_lab
+                org     N_SLOT
+                jnxfi   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jxro         jxro    ##ct_lab
+                org     N_SLOT
+                jxro    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnxro        jnxro   ##ct_lab
+                org     N_SLOT
+                jnxro   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jxrl         jxrl    ##ct_lab
+                org     N_SLOT
+                jxrl    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnxrl        jnxrl   ##ct_lab
+                org     N_SLOT
+                jnxrl   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jatn         jatn    ##ct_lab
+                org     N_SLOT
+                jatn    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnatn        jnatn   ##ct_lab
+                org     N_SLOT
+                jnatn   #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jqmt         jqmt    ##ct_lab
+                org     N_SLOT
+                jqmt    #ct_lab
+                jmp     #\c_nt
+                org     F_SLOT
+cf_jnqmt        jnqmt   ##ct_lab
+                org     N_SLOT
+                jnqmt   #ct_lab
+                jmp     #\c_nt
+
+DAT ' ---- hub blocks, run in place: near block (18 longs), far block (320 longs) ----
+                orgh
+                alignl
+hb_djz          long    SLED_W[8]
+hnl_djz         long    SLED_W[8]               ' near label and the 7 longs after it
+hn_djz          djz     c_x, #hnl_djz
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_djz          long    SLED_W[301]             ' far label and the 300 longs after it
+hf_djz          djz     c_x, ##hl_djz
+                jmp     #\c_nt
+
+hb_djnz         long    SLED_W[8]
+hnl_djnz        long    SLED_W[8]
+                djnz    c_x, #hnl_djnz
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_djnz         long    SLED_W[301]
+                djnz    c_x, ##hl_djnz
+                jmp     #\c_nt
+
+hb_djf          long    SLED_W[8]
+hnl_djf         long    SLED_W[8]
+                djf     c_x, #hnl_djf
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_djf          long    SLED_W[301]
+                djf     c_x, ##hl_djf
+                jmp     #\c_nt
+
+hb_djnf         long    SLED_W[8]
+hnl_djnf        long    SLED_W[8]
+                djnf    c_x, #hnl_djnf
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_djnf         long    SLED_W[301]
+                djnf    c_x, ##hl_djnf
+                jmp     #\c_nt
+
+hb_ijz          long    SLED_W[8]
+hnl_ijz         long    SLED_W[8]
+                ijz     c_x, #hnl_ijz
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_ijz          long    SLED_W[301]
+                ijz     c_x, ##hl_ijz
+                jmp     #\c_nt
+
+hb_ijnz         long    SLED_W[8]
+hnl_ijnz        long    SLED_W[8]
+                ijnz    c_x, #hnl_ijnz
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_ijnz         long    SLED_W[301]
+                ijnz    c_x, ##hl_ijnz
+                jmp     #\c_nt
+
+hb_tjz          long    SLED_W[8]
+hnl_tjz         long    SLED_W[8]
+                tjz     c_x, #hnl_tjz
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_tjz          long    SLED_W[301]
+                tjz     c_x, ##hl_tjz
+                jmp     #\c_nt
+
+hb_tjnz         long    SLED_W[8]
+hnl_tjnz        long    SLED_W[8]
+                tjnz    c_x, #hnl_tjnz
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_tjnz         long    SLED_W[301]
+                tjnz    c_x, ##hl_tjnz
+                jmp     #\c_nt
+
+hb_tjf          long    SLED_W[8]
+hnl_tjf         long    SLED_W[8]
+                tjf     c_x, #hnl_tjf
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_tjf          long    SLED_W[301]
+                tjf     c_x, ##hl_tjf
+                jmp     #\c_nt
+
+hb_tjnf         long    SLED_W[8]
+hnl_tjnf        long    SLED_W[8]
+                tjnf    c_x, #hnl_tjnf
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_tjnf         long    SLED_W[301]
+                tjnf    c_x, ##hl_tjnf
+                jmp     #\c_nt
+
+hb_tjs          long    SLED_W[8]
+hnl_tjs         long    SLED_W[8]
+                tjs     c_x, #hnl_tjs
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_tjs          long    SLED_W[301]
+                tjs     c_x, ##hl_tjs
+                jmp     #\c_nt
+
+hb_tjns         long    SLED_W[8]
+hnl_tjns        long    SLED_W[8]
+                tjns    c_x, #hnl_tjns
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_tjns         long    SLED_W[301]
+                tjns    c_x, ##hl_tjns
+                jmp     #\c_nt
+
+hb_tjv          long    SLED_W[8]
+hnl_tjv         long    SLED_W[8]
+                tjv     c_x, #hnl_tjv
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_tjv          long    SLED_W[301]
+                tjv     c_x, ##hl_tjv
+                jmp     #\c_nt
+
+hb_callpa       long    SLED_W[8]
+hnl_callpa      long    SLED_W[8]
+                callpa  c_x, #hnl_callpa
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_callpa       long    SLED_W[301]
+                callpa  c_x, ##hl_callpa
+                jmp     #\c_nt
+
+hb_callpb       long    SLED_W[8]
+hnl_callpb      long    SLED_W[8]
+                callpb  c_x, #hnl_callpb
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_callpb       long    SLED_W[301]
+                callpb  c_x, ##hl_callpb
+                jmp     #\c_nt
+
+hb_jint         long    SLED_W[8]
+hnl_jint        long    SLED_W[8]
+                jint    #hnl_jint
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jint         long    SLED_W[301]
+                jint    ##hl_jint
+                jmp     #\c_nt
+
+hb_jnint        long    SLED_W[8]
+hnl_jnint       long    SLED_W[8]
+                jnint   #hnl_jnint
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnint        long    SLED_W[301]
+                jnint   ##hl_jnint
+                jmp     #\c_nt
+
+hb_jct1         long    SLED_W[8]
+hnl_jct1        long    SLED_W[8]
+                jct1    #hnl_jct1
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jct1         long    SLED_W[301]
+                jct1    ##hl_jct1
+                jmp     #\c_nt
+
+hb_jnct1        long    SLED_W[8]
+hnl_jnct1       long    SLED_W[8]
+                jnct1   #hnl_jnct1
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnct1        long    SLED_W[301]
+                jnct1   ##hl_jnct1
+                jmp     #\c_nt
+
+hb_jct2         long    SLED_W[8]
+hnl_jct2        long    SLED_W[8]
+                jct2    #hnl_jct2
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jct2         long    SLED_W[301]
+                jct2    ##hl_jct2
+                jmp     #\c_nt
+
+hb_jnct2        long    SLED_W[8]
+hnl_jnct2       long    SLED_W[8]
+                jnct2   #hnl_jnct2
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnct2        long    SLED_W[301]
+                jnct2   ##hl_jnct2
+                jmp     #\c_nt
+
+hb_jct3         long    SLED_W[8]
+hnl_jct3        long    SLED_W[8]
+                jct3    #hnl_jct3
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jct3         long    SLED_W[301]
+                jct3    ##hl_jct3
+                jmp     #\c_nt
+
+hb_jnct3        long    SLED_W[8]
+hnl_jnct3       long    SLED_W[8]
+                jnct3   #hnl_jnct3
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnct3        long    SLED_W[301]
+                jnct3   ##hl_jnct3
+                jmp     #\c_nt
+
+hb_jse1         long    SLED_W[8]
+hnl_jse1        long    SLED_W[8]
+                jse1    #hnl_jse1
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jse1         long    SLED_W[301]
+                jse1    ##hl_jse1
+                jmp     #\c_nt
+
+hb_jnse1        long    SLED_W[8]
+hnl_jnse1       long    SLED_W[8]
+                jnse1   #hnl_jnse1
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnse1        long    SLED_W[301]
+                jnse1   ##hl_jnse1
+                jmp     #\c_nt
+
+hb_jse2         long    SLED_W[8]
+hnl_jse2        long    SLED_W[8]
+                jse2    #hnl_jse2
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jse2         long    SLED_W[301]
+                jse2    ##hl_jse2
+                jmp     #\c_nt
+
+hb_jnse2        long    SLED_W[8]
+hnl_jnse2       long    SLED_W[8]
+                jnse2   #hnl_jnse2
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnse2        long    SLED_W[301]
+                jnse2   ##hl_jnse2
+                jmp     #\c_nt
+
+hb_jse3         long    SLED_W[8]
+hnl_jse3        long    SLED_W[8]
+                jse3    #hnl_jse3
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jse3         long    SLED_W[301]
+                jse3    ##hl_jse3
+                jmp     #\c_nt
+
+hb_jnse3        long    SLED_W[8]
+hnl_jnse3       long    SLED_W[8]
+                jnse3   #hnl_jnse3
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnse3        long    SLED_W[301]
+                jnse3   ##hl_jnse3
+                jmp     #\c_nt
+
+hb_jse4         long    SLED_W[8]
+hnl_jse4        long    SLED_W[8]
+                jse4    #hnl_jse4
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jse4         long    SLED_W[301]
+                jse4    ##hl_jse4
+                jmp     #\c_nt
+
+hb_jnse4        long    SLED_W[8]
+hnl_jnse4       long    SLED_W[8]
+                jnse4   #hnl_jnse4
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnse4        long    SLED_W[301]
+                jnse4   ##hl_jnse4
+                jmp     #\c_nt
+
+hb_jpat         long    SLED_W[8]
+hnl_jpat        long    SLED_W[8]
+                jpat    #hnl_jpat
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jpat         long    SLED_W[301]
+                jpat    ##hl_jpat
+                jmp     #\c_nt
+
+hb_jnpat        long    SLED_W[8]
+hnl_jnpat       long    SLED_W[8]
+                jnpat   #hnl_jnpat
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnpat        long    SLED_W[301]
+                jnpat   ##hl_jnpat
+                jmp     #\c_nt
+
+hb_jfbw         long    SLED_W[8]
+hnl_jfbw        long    SLED_W[8]
+                jfbw    #hnl_jfbw
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jfbw         long    SLED_W[301]
+                jfbw    ##hl_jfbw
+                jmp     #\c_nt
+
+hb_jnfbw        long    SLED_W[8]
+hnl_jnfbw       long    SLED_W[8]
+                jnfbw   #hnl_jnfbw
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnfbw        long    SLED_W[301]
+                jnfbw   ##hl_jnfbw
+                jmp     #\c_nt
+
+hb_jxmt         long    SLED_W[8]
+hnl_jxmt        long    SLED_W[8]
+                jxmt    #hnl_jxmt
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jxmt         long    SLED_W[301]
+                jxmt    ##hl_jxmt
+                jmp     #\c_nt
+
+hb_jnxmt        long    SLED_W[8]
+hnl_jnxmt       long    SLED_W[8]
+                jnxmt   #hnl_jnxmt
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnxmt        long    SLED_W[301]
+                jnxmt   ##hl_jnxmt
+                jmp     #\c_nt
+
+hb_jxfi         long    SLED_W[8]
+hnl_jxfi        long    SLED_W[8]
+                jxfi    #hnl_jxfi
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jxfi         long    SLED_W[301]
+                jxfi    ##hl_jxfi
+                jmp     #\c_nt
+
+hb_jnxfi        long    SLED_W[8]
+hnl_jnxfi       long    SLED_W[8]
+                jnxfi   #hnl_jnxfi
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnxfi        long    SLED_W[301]
+                jnxfi   ##hl_jnxfi
+                jmp     #\c_nt
+
+hb_jxro         long    SLED_W[8]
+hnl_jxro        long    SLED_W[8]
+                jxro    #hnl_jxro
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jxro         long    SLED_W[301]
+                jxro    ##hl_jxro
+                jmp     #\c_nt
+
+hb_jnxro        long    SLED_W[8]
+hnl_jnxro       long    SLED_W[8]
+                jnxro   #hnl_jnxro
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnxro        long    SLED_W[301]
+                jnxro   ##hl_jnxro
+                jmp     #\c_nt
+
+hb_jxrl         long    SLED_W[8]
+hnl_jxrl        long    SLED_W[8]
+                jxrl    #hnl_jxrl
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jxrl         long    SLED_W[301]
+                jxrl    ##hl_jxrl
+                jmp     #\c_nt
+
+hb_jnxrl        long    SLED_W[8]
+hnl_jnxrl       long    SLED_W[8]
+                jnxrl   #hnl_jnxrl
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnxrl        long    SLED_W[301]
+                jnxrl   ##hl_jnxrl
+                jmp     #\c_nt
+
+hb_jatn         long    SLED_W[8]
+hnl_jatn        long    SLED_W[8]
+                jatn    #hnl_jatn
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jatn         long    SLED_W[301]
+                jatn    ##hl_jatn
+                jmp     #\c_nt
+
+hb_jnatn        long    SLED_W[8]
+hnl_jnatn       long    SLED_W[8]
+                jnatn   #hnl_jnatn
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnatn        long    SLED_W[301]
+                jnatn   ##hl_jnatn
+                jmp     #\c_nt
+
+hb_jqmt         long    SLED_W[8]
+hnl_jqmt        long    SLED_W[8]
+                jqmt    #hnl_jqmt
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jqmt         long    SLED_W[301]
+                jqmt    ##hl_jqmt
+                jmp     #\c_nt
+
+hb_jnqmt        long    SLED_W[8]
+hnl_jnqmt       long    SLED_W[8]
+                jnqmt   #hnl_jnqmt
+                jmp     #\c_nt
+                long    SLED_W[16]
+hl_jnqmt        long    SLED_W[301]
+hf_jnqmt        jnqmt   ##hl_jnqmt
+                jmp     #\c_nt

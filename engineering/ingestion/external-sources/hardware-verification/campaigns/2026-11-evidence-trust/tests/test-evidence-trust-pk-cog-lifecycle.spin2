@@ -1,0 +1,2701 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pk-cog-lifecycle.spin2
+''   Purpose....  F03: what a cog holds after COGINIT with a load (D[5] = 0)
+''                and without one (D[5] = 1), for a running cog, a stopped
+''                cog, a never-used cog and a cog restarting itself, and what
+''                adds the extra hardware-stack entries.  F04: which event
+''                flags a cog start clears, and whether COGINIT of a running
+''                cog counts as a start.  F21: clocks from COGINIT to the new
+''                cog's first instruction.  F22: whether stopping or
+''                restarting a cog returns its lock number to the pool.
+''                Pins P0..P2 and P32..P34 only.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  Build
+  pnut-ts -d.  Cog 0 supervises and prints; no other cog has the debugger.
+  Every run is a worker cog that writes its record to hub and DONE last; the
+  supervisor stops a worker that has not finished in its limit and reports
+  the run as hung.  Raw values print before every verdict.  Power-cycle the
+  board before loading: the two never-used cogs (5 and 7) are the power-up
+  reference, and nothing else runs in them before they are read.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt;
+    CSV = engineering/ingestion/sources/p2-instructions-csv/P2 Instructions
+    v35 - Rev B_C Silicon - Sheet1.csv; PM = engineering/ingestion/sources/
+    pasm2-manual/pasm2-manual-text.txt; DBG = engineering/ingestion/external-
+    inputs/source-code/spin-debugger/v51/Spin2_debugger.spin2.  Cited by line.
+
+  PINS  P0..P2 and P32..P34 only, each named in CON.  pins_ok() is a check of
+    the constants against each other: it fails only when a constant is edited
+    out of the set, and then nothing runs.  The run-time guards: the dirtier
+    ANDs its DIRA/OUTA values with PA_MASK and its DIRB/OUTB values with
+    PB_MASK before they reach the registers, ANDs the PAT mask with PA_MASK,
+    and clears the DAC field (D[27:24]) and the Goertzel input-block field
+    (D[22:19]) of its Goertzel command words.  P0..P2: DIRA %011, OUTA %101
+    (P0 high, P1 low, P2 an input).  P32..P34: DIRB %110, OUTB %011 (P32 an
+    input, P33 high, P34 low).  P0 is also the Goertzel input (driven high by
+    the dirtier itself) and the PAT pin (driven by cog 0 alone, in the event
+    variant).  The Goertzel command names the input block P0..P3 (pppp = 0,
+    SD:1563); only base+0 (P0) is summed (S[15:12] = %0001, SD:1565-1583) and
+    no DAC channel is enabled (dddd = 0, SD:1421): P3 is neither written nor
+    summed.  After every run, after a hang and at the end, cog 0 runs PINCLEAR
+    on P0..P2 and P32..P34 (DIR 0, WRPIN 0); a stopped cog's DIR and OUT no
+    longer reach a pin (EF-105).
+
+  ======================= F03 / F04: ONE IMAGE, READER AND DIRTIER ===========
+  The image is EF-113's construction: one image, loaded to cog $000..$1F7
+  (SD:376), is both the reader and the dirtier.  The reader's first
+  instructions capture, in this order:
+    $000..$007  eight ADDs of 1..128 (skip detector; a pending AUGS augments
+                the first ADD's #S)
+    C, Z (WRC, WRZ); PA, PB; Q (MOV #0, MUXQ ones; SD:1191-1194, before any
+    RDLUT or GETXACC, which set Q, SD:1184-1185); PTRA, PTRB
+    PTRA 0 (no SETQ before the COGINIT, SD:404) -> the record address the
+    image carries (cog 0 writes it into the hub image before every launch)
+    GETBRK WZ (the queued skip pattern, SD:2587-2593, raw)
+    the REP site and a six-instruction block whose first ADD counts passes
+    GETBRK WC (raw), GETBRK WCZ (C = STALLI mode, D[19:8] the INT
+    selectors, SD:2527-2545)
+    WRLUT #AD_IMM,#$0F1 then RDLUT (a pending AUGD augments the #D)
+    DIRA, OUTA, DIRB, OUTB; LUT $0F0; eight POPs; GETXACC (X into D, Y into
+    the next S, CSV:289); then CALL of the poll block (after the POPs, so the
+    CALL's push is not read): POLLxxx WC for all 16 flags (CSV:295-310)
+    a 5 ms window polling CT1, CT2, CT3, the time of each first fire kept.
+  After the capture a reader reports to the record PTRA names.  A first load
+  of the image, with a dirty record, runs the capture once and then sets the
+  state of its variant:
+    common start  ALLOWI, SETINT1..3 #0, SETSE1..4 to "this cog writes LUT
+                $1FC..$1FF" (SD:2247, never done), CT1..3 targets $4000_0000
+                ahead, SETPAT #0,#1 (never matches, SD:2159), XINIT #0,#0,
+                RDFAST #0, DIR/OUT A and B 0, then all 16 flags polled clear.
+    V_PAS   DIR/OUT on P0..P2, DIRB/OUTB on P32..P34; three Goertzel commands
+            (P0 high summed, LUT $070..$073 = $1020_0000; the third, twice as
+            long, left unread); LUT $0F0; PA, PB; SETINT1..3 #4,#5,#6 (SE1..3,
+            events never made); STALLI; CT1..3 targets 2.0, 2.5, 3.0 ms
+            ahead; eight PUSHes; Q; C and Z.  Two sub-variants: sub 0 holds
+            at site A (or restarts itself at self site A) with C = Z = 1, sub
+            1 at site B with C = Z = 0 (the stack-cause discriminator).
+    V_SKIP  EF-113's SKIP loop with pending 1s; self: SKIP before COGINIT.
+    V_REP   EF-113's REP of 1,000,000 over the block; self: REP #6 with the
+            COGINIT inside, reached only on the REP's second pass.
+    V_AUGS  AUGS #K held in a loop of register-only instructions (ADD, WRLONG
+            and JMP with register operands, POLLATN); self: AUGS, SETQ reg,
+            COGINIT reg,reg.
+    V_AUGD  the same with AUGD.
+    V_EVT   all 16 event flags set (below); then held.
+    V_NONE  nothing beyond the common start; then held.
+  Scenarios: SC_JMP the dirtier jumps into its own reader, no COGINIT (the
+  positive control); SC_RUN cog 0 restarts the running cog 100 us after it
+  reports ready; SC_STOP cog 0 stops it, then restarts it; SC_STOP2 two
+  COGSTOPs, then the restart; SC_SELF the cog restarts itself; SC_NSQ cog 0
+  restarts the running cog with COGINIT and no SETQ.  Each restart either
+  loads the image again (LM_LOAD, D[5] = 0) or starts at cog $000 with no
+  load (LM_NOLD, D[5] = 1; the cog RAM is retained, PM:1911).  Every run is
+  repeated (NREPS = 2).  Baselines: the reader alone in cog 7 and in cog 5,
+  never used since power-up.  A never-used cog has no image to start at
+  $000 without a load, so the no-load form of a never-used cog is not
+  measured.
+
+  READINGS per state item (all runs of a scenario and mode agreeing):
+    KEPT       the value set before the COGINIT
+    CLEARED    the never-used cogs' value (the two must agree)
+    IMAGE      PA/PB: the image's longs at $1F6/$1F7 (EF-113)
+    $1F7       Q: as EF-113 read after a load
+    ZERO       PA, PB, Q, the LUT long: 0 (for Q after the no-SETQ restart,
+               SD:1187's "COGINIT ... without a preceding SETQ - Q is set to
+               zero")
+    SETQ VALUE Q equals @recR, the PTRA value cog 0's COGINIT carries in its
+               SETQ (Spin2 interpreter v55, external-inputs/source-code/spin-
+               interpreter/v55/Spin2_interpreter.spin2:1103-1104, "setq w"
+               then "coginit x,y wc"; running, stopped, stopped twice): separable from the
+               value set, D_Q
+    KEPT OR SETQ VALUE  Q after a self restart reads @recR: the self
+               restart's SETQ immediately before its COGINIT is the value set,
+               so kept and taken from the SETQ are not separable.  The
+               running-cog no-load row (value set D_Q) is the separable one.
+    OTHER      none of these; the value is the finding
+    NO READING a run hung, the runs disagree, or the never-used cogs disagree
+    RIG FAIL   the plain-jump control did not read the value set, or a
+               premise failed (the skip pattern, REP or pending AUG was not
+               shown in place at the restart)
+    INCONCLUSIVE the value set equals the never-used cogs' value
+  CT1..3 read as a form: KEPT = fired within 200 clocks of the target set
+  before the COGINIT, CLEARED = did not fire in the window (as the never-used
+  cogs), OTHER = fired at another time or set when the reader started.
+  Pending AUGS after a self-restart: a reading other than KEPT cannot tell a
+  start that clears it from the COGINIT itself taking it, and reads NOT KEPT.
+  Goertzel accumulators: oracle CSV:289, GETXACC "clear accumulators".  The
+  dirtier reads c0, then c1 and c2 after two equal commands, then runs a
+  third twice as long and leaves it unread.  If c1 = c2 <> 0 each read
+  returns one command's sum (prediction 2*c1): the accumulators are cleared
+  by each read or by XINIT, not separated.  If c2-c1 = c1-c0 <> 0 the reads
+  are running totals (prediction c2 + 2*(c2-c1)), against CSV:289.  Else no
+  prediction.  The model is printed.  KEPT = the prediction, LAST READ = c2,
+  ZERO, OTHER.
+  Stack: the eight POPs read KEPT with k added entries (k = 0..3) when pops
+  k..7 are the pushes newest first, CLEARED when all eight are 0, else OTHER.
+  CAUSE: for each run with 1..3 added entries, the entry next to the pushes
+  is split into C (bit 31), Z (bit 30), bits 29..20 and an address.  Three
+  verdicts, each over every run: C and Z MATCH the flags at the hold or not;
+  bits 29..20 ZERO or not; address minus the hold (or self COGINIT) site
+  CONSTANT at both sites or not.  C and Z are compared jointly (sub 0 holds
+  1,1, sub 1 holds 0,0): a C/Z swap would not be seen.  SC_STOP2 against
+  SC_STOP: one more added entry, the same number, or OTHER.
+  Baselines: a never-used cog is the power-up reference only after a
+  power-cycle.  At the end the rig leaves a marker in cogs 7 and 5 (LUT $0F0
+  = D_LUT, eight pushes of D_STK + 1); a baseline holding either is stale
+  and every F03 verdict reads RIG FAIL through the EF-113 gate.  The check
+  works only if a reset leaves LUT and stack contents in place, which no
+  source states: if a reset clears them, a stale baseline is missed, and the
+  power-cycle banner is the guard.
+
+  EF-113 GATE  With a load, sub 0 and sub 1, running, stopped, itself, the
+  readings must be EF-113's: DIR, OUT, C, Z CLEARED; PA, PB IMAGE; Q $1F7;
+  LUT KEPT; CT1 KEPT; skip and REP CLEARED; stack 1, 2, 1 added entries.
+  Any other reading prints RIG FAIL for every F03 verdict (raw still shown).
+
+  F04 EVENT SET-UPS (the per-flag routes of this campaign's S-branch rig)
+    XRL  XINIT $300F_0004,$1F1F_1F1F: 4x8 through LUT base $1E0, so the
+         streamer reads LUT $1FF (SD:1323, SD:2196); e = 0, dddd = 0
+    XMT XFI XRO  XINIT $4000_0004,#0: a 4-rollover command, no pins, no DACs
+         (SD:1327, SD:2175, :2182, :2189)
+    FBW  RDFAST #1, 17 RFLONGs (SD:2168)
+    SE1..4  SETSEn "this cog reads LUT $1FC..$1FF", then RDLUT of each
+         (SD:2240-2246)
+    CT1..3  ADDCTn #16 after GETCT, then 64 clocks (SD:2137)
+    PAT  cog 0 holds P0 high; SETPAT mask P0, match P0, C=0 Z=1 (SD:2159);
+         then cog 0 drives P0 low and holds it low through the restart
+    ATN  COGATN of this cog's own bit (EF-099)
+    QMT  GETQX with no CORDIC command (SD:2210, EF-117)
+    INT  TRGINT1 into an ISR that counts and returns (SD:2130)
+  Premises: the PAT pin read high before and low after cog 0's change; the
+  INT ISR ran once.  SC_JMP for V_EVT reads the flags twice: pass 1 must read
+  all 16 set (the control), pass 2, about 5 ms later, must read the flag
+  clear (else its sensor sets it again by itself: no reading for that flag).
+  CT1..CT3: SD:2137, :2144, :2151 give the set condition as "MSB of CT minus
+  CTn is 0", a level that holds for 2^31 clocks after the target.  If the
+  flag follows that level, pass 2 reads it set and CT1..CT3 print NO READING
+  (its sensor sets it again): that is expected, not a rig fault.  The F03
+  CT-target watch keeps the first fire only, so a level flag does not move
+  the fire time it records.
+  READINGS per flag and scenario: KEPT (set after the start), CLEARED, SET BY
+  START (V_NONE, the same start with nothing set, reads it set: kept cannot
+  be told from set at start), NO READING, RIG FAIL.  INT, XRL, ATN and QMT
+  are "Cleared on cog start" (SD:2129, :2195, :2202, :2209): for a stopped
+  cog's start they must read CLEARED, else the other twelve of that scenario
+  read RIG FAIL.  For the running and self restarts they are readings: all
+  four CLEARED = COGINIT of a running cog COUNTS as a start for them; all
+  four KEPT = DOES NOT COUNT.
+
+  ======================= F21: COGINIT TO FIRST INSTRUCTION ==================
+  A launcher worker starts the target cog (cog 6) 4 times at each of 8
+  phases (a RDLONG fixes the launcher's place in the hub rotation, then WAITX
+  k, k = 0..7, CSV:290), for three forms: load from hub, no load at cog $000
+  (the image the loads left; PM:1911), no load at a hub address.  Launcher:
+  GETCT t0, SETQ slot, COGINIT (the SETQ stays adjacent to the COGINIT, so
+  PTRA reaches the target, SD:404).  Target: GETCT as its first instruction,
+  writes it, then its mark, then stops itself.  Both GETCTs read the one
+  system counter.  Rulers, measured in the launcher: a GETCT pair must read 2
+  (EF-117); GETCT, SETQ, GETCT (the preamble) must read the pair plus 2
+  (SETQ's 2 clocks, CSV:337).  Reported clocks = (t1 - t0) - the preamble:
+  from the start of the COGINIT instruction to the target's GETCT, nothing
+  of the launcher's GETCT or SETQ left in it.  READINGS per form: CONSTANT n
+  (all 32 equal); RANGE lo..hi with the eight phase values (each phase's 4
+  launches equal); NO READING (a launch hung, or a phase's launches differ,
+  or a ruler is off); RIG FAIL (a mark is not the target's, or a value
+  is not positive).  No source gives a figure (PM COGINIT; CSV:258 gives
+  only the issuing cog's 2...9 clocks).
+
+  ======================= F22: A LOCK NUMBER WHEN ITS COG STOPS ==============
+  DEBUG keeps lock 15 allocated for itself (DBG:77-83: allocate all 16,
+  return 14..0); the rig never returns a lock it did not take.  Census:
+  LOCKNEW until C = 1 (CSV:268), each number noted, then each returned
+  (LOCKRET, CSV:269).  The start census n0, m0 is the pool.  Per run a
+  worker takes a lock with LOCKNEW and holds it with LOCKTRY (CSV:270).
+    before the step (the no-stop control): LOCKREL WC as a query must read
+      taken with the worker as owner (SD:3700, CSV:271), cog 0's LOCKTRY must
+      fail (SD:3688), and the census must lack that number (n0 - 1).
+    the step: cog 0 COGSTOPs the worker / restarts it with an idle image /
+      the worker stops itself.
+    after: the query, cog 0's LOCKTRY (released by cog 0 if taken), census.
+    READINGS: number RETURNED (in the census, n0) / KEPT (absent, n0 - 1) /
+      OTHER; hold RELEASED (query clear; SD:3688, :3698, CSV:270) / HELD.
+      LOCKTRY on a lock not allocated fails (SD:3688), so a RETURNED number
+      must fail cog 0's LOCKTRY and a KEPT one must succeed; else OTHER.
+      For a RETURNED number the hold query is a plain reading, printed with
+      its C: no source says what LOCKREL WC reports for an unallocated lock,
+      so HELD or RELEASED is claimed only for a number that stays allocated.
+    control: a worker that LOCKRETs its lock before stopping: the census
+      must show the number back (n0).
+  After every run every number of the start census missing from a new census
+  is returned (any cog may, SD:3686); at the end the census must equal the
+  start census.
+
+  NOT MEASURED
+    A pending ALT across a COGINIT: an ALT applies to the next instruction
+    executed, so no hold exists at which one is pending; the cog's own
+    COGINIT would be that instruction (no construction makes it observable).
+    The no-load start of a never-used cog (its RAM holds no image).  The
+    COGINIT pair forms; LUT sharing; IJMPx/IRETx; the streamer NCO frequency;
+    CT targets after more than 3 ms.  One board.
+
+  HOW TO RUN
+    Power-cycle the board, then load to RAM with DEBUG (pnut-term-ts, or PNut
+    "Run with DEBUG") as the FIRST program after the power-cycle: any program
+    run in between can start cogs 5 and 7, and the stale-baseline guard sees
+    only this program's own markers.  Runs once, about 5 s; output is on the DEBUG
+    terminal; nothing is written to flash.  Output: legend; RAW lines (one
+    per run); F03 EF113 lines and VERDICT lines; F04 MAP and VERDICT lines;
+    F21 and F22 raw and VERDICT lines; POOL and PINS lines; END.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001
+
+  ' the only pins any step may touch
+  P_A0            = 0                   ' DIRA/OUTA bit 0; also the Goertzel input and the PAT pin
+  P_A1            = 1
+  P_A2            = 2
+  P_B0            = 32                  ' DIRB/OUTB bit 0
+  P_B1            = 33
+  P_B2            = 34
+  PA_MASK         = %111                ' DIRA/OUTA bits of P0..P2
+  PB_MASK         = %111                ' DIRB/OUTB bits of P32..P34
+  P_PAT           = P_A0                ' driven by cog 0 alone, in the event variant
+  G_PIN           = $0F78_0000          ' Goertzel D[27:24] (DACs) and D[22:19] (input block): cleared at run time
+
+  ' cogs
+  COG_TEST        = 6
+  COG_BASE        = 7                   ' never used before its baseline
+  COG_BASE2       = 5                   ' never used before its baseline
+  COG_TM          = 6                   ' F21 target
+
+  ' F03/F04 record (longs)
+  R_DONE          = 0
+  R_V             = 1                   ' variant; 0 = a reader's record
+  R_SUB           = 2
+  R_SC            = 3
+  R_LM            = 4
+  R_P1            = 5                   ' the reader's record, for a self restart
+  R_P2            = 6                   ' the image's hub address
+  R_LUT           = 7                   ' the set-up code's hub address
+  I_READY         = 8
+  I_TD1           = 9                   ' CT1..CT3 targets set
+  IR_BEAT         = 12
+  IR_LEAK         = 13
+  I_PATQ          = 14                  ' 1: the dirtier asks cog 0 to drive the PAT pin low
+  I_XC0           = 15                  ' c0x c1x c2x c0y c1y c2y
+  I_XTO           = 21                  ' Goertzel commands that timed out
+  I_PIN           = 22                  ' PAT pin: bit 0 high before, bit 1 high after
+  I_TRD           = 23                  ' INT ISR count in the event set-up
+  I_BKD           = 24                  ' GETBRK WC at the event hold, raw
+  I_CAP           = 26
+  I_NCAP          = 39
+  I_CAP2          = 66                  ' second pass of the event control
+  REC_N           = 106
+  DONE_R          = $0D0E_0D0E
+  DONE_V          = $0D0E_0D0F
+  SENT            = $5E5E_5E5E
+
+  ' capture order (C_xx = index from the first captured long)
+  C_SKM           = 0
+  C_CV            = 1
+  C_ZV            = 2
+  C_PA            = 3
+  C_PB            = 4
+  C_Q             = 5
+  C_PTRA          = 6
+  C_PTRB          = 7
+  C_BKZ           = 8
+  C_RPD           = 9
+  C_BKC           = 10
+  C_BKCZ          = 11
+  C_STL           = 12
+  C_ADV           = 13
+  C_DIR           = 14
+  C_OUT           = 15
+  C_DIRB          = 16
+  C_OUTB          = 17
+  C_LUT           = 18
+  C_ST0           = 19
+  C_XX            = 27
+  C_XY            = 28
+  C_TRP           = 29
+  C_EVT           = 30
+  C_CF1           = 31                  ' cf1 ct1t cf2 ct2t cf3 ct3t
+  C_CTST          = 37
+  C_TRP2          = 38
+
+  ' stored run (longs)
+  T_OK            = 0
+  T_HELD          = 1
+  T_DD            = 2
+  T_SRC           = 3
+  T_TD1           = 4
+  T_XC0           = 7
+  T_XTO           = 13
+  T_PIN           = 14
+  T_TRD           = 15
+  T_B1            = 16
+  T_B2            = 17
+  T_B3            = 18
+  T_LK            = 19
+  T_BKD           = 20
+  T_CAP           = 21
+  T_CAP2          = 60
+  TL              = 99
+
+  #1, V_PAS, V_SKIP, V_REP, V_AUGS, V_AUGD, V_EVT, V_NONE
+  NV              = 7
+  #0, SC_JMP, SC_RUN, SC_STOP, SC_SELF, SC_STOP2, SC_NSQ
+  NSC             = 6
+  LM_LOAD         = 0
+  LM_NOLD         = 1
+  NREPS           = 2
+  NSLOT           = 2 * NV * 2 * NSC * NREPS
+
+  ' dirty values
+  D_DIR           = %011
+  D_OUT           = %101
+  D_DIRB          = %110
+  D_OUTB          = %011
+  D_PA            = $DA00_00A1
+  D_PB            = $DA00_00B1
+  D_Q             = $DA00_0051
+  D_LUT           = $DA00_0071
+  D_STK           = $5A00_0000          ' pushes D_STK + 1 .. D_STK + 8
+  IMG_PA          = $1A6E_00A1          ' the image's longs at $1F6, $1F7
+  IMG_PB          = $1A6E_00B1
+  I_LS            = $0F0                ' the LUT long
+  I_LA2           = $0F1                ' the AUGD detector's LUT long
+  AD_IMM          = $0A5
+  K_AUGS          = $5_A5A5
+  K_AUGD          = $3_C3C3
+  SEL_D           = $654                ' GETBRK WCZ D[19:8]: INT3 6, INT2 5, INT1 4
+  CT_D1           = 400_000
+  CT_D2           = 500_000
+  CT_D3           = 600_000
+  CT_WIN          = 1_000_000           ' the reader watches CT1..3 for 5 ms
+  CT_TOL          = 200
+  CT_FAR          = $4000_0000
+  SE_NEV1         = %000_00_01_00       ' this cog writes LUT $1FC (SD:2247)
+  SE_NEV2         = %000_00_01_01
+  SE_NEV3         = %000_00_01_10
+  SE_NEV4         = %000_00_01_11
+  SE_RD1          = %000_00_00_00       ' this cog reads LUT $1FC (SD:2246)
+  SE_RD2          = %000_00_00_01
+  SE_RD3          = %000_00_00_10
+  SE_RD4          = %000_00_00_11
+  G_D1            = $F007_0040          ' DDS/Goertzel SINC1, 64 rollovers (SD:1395)
+  G_D2            = $F007_0080          ' the same, 128
+  G_S             = $0000_1E70          ' base+0 summed; 4 LUT longs at $070 (SD:1565-1597)
+  G_L0            = $070
+  G_LV            = $1020_0000          ' sine byte 3 = 16, cosine byte 2 = 32 (SD:1602)
+  XS_D            = $4000_0004
+  XL_D            = $300F_0004
+  XL_S            = $1F1F_1F1F
+  K_CTL           = 10
+  K_SELF          = 20
+  K_BIG           = 1_000_000
+  HOLD_US         = 100
+  HOLD_CLK        = 20_000              ' the plain-jump control's hold, 100 us
+  READY_MS        = 100
+  READ_MS         = 300
+  PAT_TO          = 400_000
+  X_TO            = 100_000
+  L_N             = 160                 ' longs of set-up code loaded to LUT $100
+  EV_DOC          = %1110_0000_0000_0001 ' INT, XRL, ATN, QMT: "Cleared on cog start"
+
+  ' items
+  #0, IT_DIR, IT_OUT, IT_DIRB, IT_OUTB, IT_C, IT_Z, IT_PA, IT_PB, IT_Q, IT_LUT, IT_CT1, IT_CT2, IT_CT3, IT_STL, IT_SEL, IT_SKIP, IT_REP, IT_AUGS, IT_AUGD
+  NIT             = 19
+
+  ' readings
+  #1, K_KEPT, K_CLR, K_IMAGE, K_ZERO, K_LOADC, K_OTHER, K_HUNG, K_UNST, K_RIG, K_INCON, K_NOREF, K_PREM, K_LAST, K_NKEPT, K_RESET, K_SETST, K_GATE, K_QSQ, K_QSV
+
+  ' F21
+  TR_DONE         = 0
+  TR_OUT          = 1
+  TR_MAGO         = 2
+  TR_IMG          = 3
+  TR_HUB          = 4
+  TR_OVH          = 5
+  TR_SLOT         = 6                   ' and TR_SLOT + 1
+  TR_OVH2         = 8                   ' GETCT, SETQ, GETCT: the launch preamble
+  TREC_N          = 10
+  SETQ_CLK        = 2                   ' SETQ's clocks (CSV:337)
+  NR_T            = 4
+  NTL             = 3 * 8 * NR_T
+  TT_MAGIC        = $7A6E_0001
+  T_HUNG          = $FFFF_FFFF
+  T_TO            = 200_000
+
+  ' F22
+  LR_OP           = 0
+  LR_READY        = 1
+  LR_N            = 2                   ' the lock number
+  LR_CN           = 3                   ' LOCKNEW's C (1 = none free)
+  LR_CT           = 4                   ' LOCKTRY's C (1 = taken)
+  LR_IDLE         = 5
+  LREC_N          = 8
+  LK_HOLD         = 0
+  LK_RET          = 1
+  LK_SELF         = 2
+  #0, A_STOP, A_RST, A_SELF, A_CTL
+  NREPL           = 2
+  L_SELFCLK       = 10_000_000          ' 50 ms before the worker stops itself
+  STEP_MS         = 50
+
+VAR ' ---- Rig State ----
+  long  recD[REC_N]                     ' the dirtier's record
+  long  recR[REC_N]                     ' the reader's record
+  long  tab[NSLOT * TL]                 ' every F03/F04 run
+  long  bse0[TL]                        ' never-used cog 7
+  long  bse1[TL]                        ' never-used cog 5
+  long  bok0, bok1
+  long  gate                            ' EF-113 reproduced
+  long  trec[TREC_N]
+  long  tout[NTL]
+  long  tmag[NTL]
+  long  lrec[LREC_N]
+  long  n0, m0                          ' the start census of the lock pool
+  long  rw[16]
+
+PUB main()
+'' Check the pins and the layout, run F03/F04, F21, F22, restore pins and locks.
+''
+
+  p0(string("=== test-evidence-trust-pk-cog-lifecycle ==="))
+  p0(string("legend RAW: ok held ranout src td1 td2 td3 c0x c1x c2x c0y c1y c2y xto pin trd b1 b2 b3 leak bkd | skm C Z PA PB Q PTRA PTRB bkz rep bkc bkcz stalli augd DIR OUT DIRB OUTB LUT pop1..8 xaccX xaccY trap evt cf1 t1 cf2 t2 cf3 t3 ctst trap2"))
+  p0(string("legend: variant 1 PAS 2 SKIP 3 REP 4 AUGS 5 AUGD 6 EVT 7 NONE; scenario 0 JMP 1 RUN 2 STOP 3 SELF 4 STOP2 5 NSQ; mode 0 load 1 no load"))
+  p0(string("legend: evt bit i = INT CT1 CT2 CT3 SE1 SE2 SE3 SE4 PAT FBW XMT XFI XRO XRL ATN QMT (bit 0 = INT)"))
+  if not pins_ok()
+    p0(string("RIG FAIL: a pin constant is outside P0..P2, P32..P34; nothing runs"))
+  elseif not tables()
+    p0(string("RIG FAIL: an image is not laid out as the rig computes it; nothing runs"))
+  else
+    pinsoff()
+    n0, m0 := census()
+    p2(string("POOL start: free locks, mask (lock 15 is DEBUG's, DBG:77-83)"), n0, m0)
+    f03_runs()
+    f03_judge()
+    f04_judge()
+    f21()
+    f22()
+    mark(COG_BASE)
+    mark(COG_BASE2)
+    pinsoff()
+    pool_end()
+    p0(string("PINS: P0..P2 and P32..P34 cleared (DIR 0, WRPIN 0)"))
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ---------------------------------------------------------------- common
+
+PRI pins_ok() : ok
+' A check of the constants against each other: every pin constant is in
+' P0..P2 or P32..P34 and the masks name only those bits.  It fails only when
+' a constant is edited; the run-time guards are the dirtier's masks.
+'
+' @returns ok - TRUE when they are
+
+  ok := P_A0 == 0 and P_A1 == 1 and P_A2 == 2 and P_B0 == 32 and P_B1 == 33 and P_B2 == 34
+  ok := ok and PA_MASK == %111 and PB_MASK == %111 and P_PAT == P_A0
+
+PRI pinsoff()
+' DIR 0 and WRPIN 0 on every pin the rig may touch.
+'
+
+  pinclear(P_A0 addpins 2)
+  pinclear(P_B0 addpins 2)
+
+PRI cga(p) : r
+' Cog address of a label in the F03/F04 image.
+'
+' @param p - hub address of the label
+' @returns r - its cog address
+
+  r := (p - @i_r00) >> 2
+
+PRI tables() : ok
+' The images are laid out as the rig computes their addresses.
+'
+' @returns ok - TRUE when they are
+
+  ok := cga(@i_trapv2) - cga(@i_skm) == I_NCAP - 1
+  ok := ok and cga(@i_st0) - cga(@i_skm) == C_ST0 and cga(@i_evt) - cga(@i_skm) == C_EVT
+  ok := ok and cga(@i_cf1) - cga(@i_skm) == C_CF1 and cga(@i_ctst) - cga(@i_skm) == C_CTST
+  ok := ok and cga(@i_rpd) - cga(@i_skm) == C_RPD and cga(@i_lutv) - cga(@i_skm) == C_LUT
+  ok := ok and cga(@i_c2y) - cga(@i_c0x) == 5 and cga(@i_t3) - cga(@i_t1) == 2
+  ok := ok and cga(@i_ij3) == $1F0 and cga(@i_ipa) == $1F6
+  ok := ok and long[@i_ij1] == cga(@i_trap1) and long[@i_ij2] == cga(@i_trap2) and long[@i_ij3] == cga(@i_trap3)
+  ok := ok and cga(@i_repblk) == cga(@i_repsite) + 1 and cga(@i_rs2) == cga(@i_repblk) + 3
+  ok := ok and (@l_end - @l_code) >> 2 <= L_N
+  ok := ok and @l_code & 3 == 0 and @i_r00 & 3 == 0 and @t_ent & 3 == 0 and @tt_ent & 3 == 0 and @th_ent & 3 == 0
+
+PRI wait_for(pRec, idx, value, ms) : ok | t0
+' Wait until a record long holds a value.
+'
+' @param pRec - the record
+' @param idx - the long's index
+' @param value - the value to wait for
+' @param ms - the limit
+' @returns ok - TRUE when it arrived in time
+
+  t0 := getct()
+  repeat until long[pRec][idx] == value
+    if getct() - t0 > clkfreq / 1000 * ms
+      return FALSE
+  ok := TRUE
+
+PRI wait_svc(pRec, idx, value, ms) : ok | t0
+' Wait as wait_for does, and drive the PAT pin low when the dirtier asks.
+'
+' @param pRec - the record
+' @param idx - the long's index
+' @param value - the value to wait for
+' @param ms - the limit
+' @returns ok - TRUE when it arrived in time
+
+  t0 := getct()
+  repeat until long[pRec][idx] == value
+    if recD[I_PATQ] == 1
+      pinlow(P_PAT)
+      recD[I_PATQ] := 2
+    if getct() - t0 > clkfreq / 1000 * ms
+      return FALSE
+  ok := TRUE
+
+' ---------------------------------------------------------------- F03/F04 runs
+
+PRI rprep(p, v, sb, sc, lm)
+' Fill a record.
+'
+' @param p - the record
+' @param v - the variant, 0 for a reader
+' @param sb - the sub-variant
+' @param sc - the scenario
+' @param lm - the restart's load mode
+
+  longfill(p, SENT, REC_N)
+  long[p][R_DONE] := 0
+  long[p][R_V] := v
+  long[p][R_SUB] := sb
+  long[p][R_SC] := sc
+  long[p][R_LM] := lm
+  long[p][R_P1] := @recR
+  long[p][R_P2] := @i_r00
+  long[p][R_LUT] := @l_code
+  long[p][I_READY] := 0
+  long[p][I_PATQ] := 0
+
+PRI sl(v, sb, sc, lm, rp) : ix
+' Slot of a run.
+'
+' @param v - variant
+' @param sb - sub-variant
+' @param sc - scenario
+' @param lm - load mode
+' @param rp - repeat
+' @returns ix - the slot
+
+  ix := (((lm * NV + v - 1) * 2 + sb) * NSC + sc) * NREPS + rp
+
+PRI row(v, sb, sc, lm, rp) : p
+' Hub address of a stored run.
+'
+' @param v - variant
+' @param sb - sub-variant
+' @param sc - scenario
+' @param lm - load mode
+' @param rp - repeat
+' @returns p - the address
+
+  p := @tab[sl(v, sb, sc, lm, rp) * TL]
+
+PRI cap(p, c) : v
+' A captured long of a stored run.
+'
+' @param p - the stored run
+' @param c - the capture index
+' @returns v - the long
+
+  v := long[p][T_CAP + c]
+
+PRI nscen(v) : n
+' The number of scenarios a variant runs.
+'
+' @param v - variant
+' @returns n - the count
+
+  case v
+    V_PAS:  n := 6
+    V_NONE: n := 3
+    other:  n := 4
+
+PRI scen(v, i) : sc
+' The i-th scenario of a variant.
+'
+' @param v - variant
+' @param i - index
+' @returns sc - the scenario
+
+  sc := (v == V_NONE) ? i + 1 : i
+
+PRI restart(sc, lm)
+' Restart the test cog as the scenario and load mode say.
+'
+' @param sc - the scenario
+' @param lm - the load mode
+
+  if sc == SC_NSQ
+    nsq(lm)
+  elseif lm == LM_LOAD
+    coginit(COG_TEST, @i_r00, @recR)
+  else
+    coginit(HUBEXEC + COG_TEST, 0, @recR)
+
+PRI nsq(lm) | d, s
+' Restart the test cog with a COGINIT that no SETQ precedes.
+'
+' @param lm - the load mode
+
+  if lm == LM_LOAD
+    d := COG_TEST
+    s := @i_r00
+  else
+    d := %10_0000 | COG_TEST
+    s := 0
+  org
+                nop
+                coginit d, s
+  end
+
+PRI base(cog, pDst) : ok
+' Run the reader alone in a never-used cog.
+'
+' @param cog - the cog
+' @param pDst - where the run is stored
+' @returns ok - TRUE when it reported
+
+  rprep(@recR, 0, 0, 0, 0)
+  long[@i_recfix] := @recR
+  longfill(pDst, 0, TL)
+  coginit(cog, @i_r00, @recR)
+  ok := wait_for(@recR, R_DONE, DONE_R, READ_MS)
+  cogstop(cog)
+  pinsoff()
+  long[pDst][T_OK] := ok
+  long[pDst][T_HELD] := TRUE
+  longmove(pDst + T_CAP * 4, @recR[I_CAP], I_NCAP)
+
+PRI run1(v, sb, sc, lm, p) | ok, held, dd, src, b1, b2, q
+' Run one dirtier and its reader; store the outcome.
+'
+' @param v - variant
+' @param sb - sub-variant
+' @param sc - scenario
+' @param lm - load mode of the restart
+' @param p - where the run is stored
+
+  rprep(@recR, 0, 0, 0, 0)
+  rprep(@recD, v, sb, sc, lm)
+  long[@i_recfix] := @recR
+  ok := FALSE
+  held := TRUE
+  dd := FALSE
+  src := 0
+  b1 := SENT
+  b2 := SENT
+  pinsoff()
+  if v == V_EVT
+    pinhigh(P_PAT)
+  coginit(COG_TEST, @i_r00, @recD)
+  case sc
+    SC_JMP:
+      src := 1
+      if v == V_AUGS or v == V_AUGD
+        ok := wait_svc(@recD, I_READY, 1, READY_MS)
+        if ok
+          waitus(HOLD_US)
+          b1 := recD[IR_BEAT]
+          waitus(20)
+          b2 := recD[IR_BEAT]
+          held := b1 <> SENT and b2 <> b1
+          cogatn(1 << COG_TEST)
+      ok := wait_svc(@recD, R_DONE, DONE_R, READY_MS + 2 * READ_MS)
+    SC_SELF:
+      ok := wait_svc(@recR, R_DONE, DONE_R, READY_MS + READ_MS)
+      if v == V_SKIP
+        held := recD[IR_LEAK] == 0
+      elseif v == V_REP
+        held := recD[IR_BEAT] == 2      ' the second pass, which only REP brings, ran the COGINIT
+    other:
+      ok := wait_svc(@recD, I_READY, 1, READY_MS)
+      if ok
+        waitus(HOLD_US)
+        if v == V_SKIP or v == V_REP or v == V_AUGS or v == V_AUGD
+          b1 := recD[IR_BEAT]
+          waitus(20)
+          b2 := recD[IR_BEAT]
+          held := b1 <> SENT and b2 <> b1
+          if v == V_SKIP
+            held := held and recD[IR_LEAK] == 0
+        if sc == SC_STOP or sc == SC_STOP2
+          cogstop(COG_TEST)
+        if sc == SC_STOP2
+          cogstop(COG_TEST)
+        restart(sc, lm)
+        ok := wait_for(@recR, R_DONE, DONE_R, READ_MS)
+        dd := recD[R_DONE] == DONE_R    ' the dirtier's own reader reported: its REP ran out, or PTRA was kept
+        if sc == SC_NSQ and not ok and dd
+          ok := TRUE
+          src := 1
+        if v == V_REP and dd
+          held := FALSE
+  cogstop(COG_TEST)
+  pinsoff()
+  q := src ? @recD : @recR
+  longfill(p, 0, TL)
+  long[p][T_OK] := ok
+  long[p][T_HELD] := held
+  long[p][T_DD] := dd
+  long[p][T_SRC] := src
+  longmove(p + T_TD1 * 4, @recD[I_TD1], 3)
+  longmove(p + T_XC0 * 4, @recD[I_XC0], 6)
+  long[p][T_XTO] := recD[I_XTO]
+  long[p][T_PIN] := recD[I_PIN]
+  long[p][T_TRD] := recD[I_TRD]
+  long[p][T_B1] := b1
+  long[p][T_B2] := b2
+  long[p][T_B3] := recD[IR_BEAT]
+  long[p][T_LK] := recD[IR_LEAK]
+  long[p][T_BKD] := recD[I_BKD]
+  longmove(p + T_CAP * 4, q + I_CAP * 4, I_NCAP)
+  longmove(p + T_CAP2 * 4, q + I_CAP2 * 4, I_NCAP)
+
+PRI f03_runs() | lm, v, sb, i, sc, rp, p
+' The two never-used baselines, then every variant, scenario and mode.
+'
+
+  bok0 := base(COG_BASE, @bse0)
+  bok1 := base(COG_BASE2, @bse1)
+  p0(string("RAW NOTE: the never-used cogs 7 and 5 are the power-up reference only if the board was power-cycled before this load"))
+  debug("RAW never-used cog 7, ok ", udec_(bok0), " ", uhex_long_array_(@bse0[T_CAP], I_NCAP))
+  debug("RAW never-used cog 5, ok ", udec_(bok1), " ", uhex_long_array_(@bse1[T_CAP], I_NCAP))
+  if stale(@bse0) or stale(@bse1)
+    bok0 := FALSE
+    bok1 := FALSE
+    p0(string("RIG FAIL: a never-used cog holds the LUT long or a stack value this rig writes: not power-up state (power-cycle and re-run)"))
+  repeat lm from LM_LOAD to LM_NOLD
+    repeat v from V_PAS to V_NONE
+      repeat sb from 0 to (v == V_PAS ? 1 : 0)
+        repeat i from 0 to nscen(v) - 1
+          sc := scen(v, i)
+          repeat rp from 0 to NREPS - 1
+            p := row(v, sb, sc, lm, rp)
+            run1(v, sb, sc, lm, p)
+            debug("RAW v ", udec_(v), " sub ", udec_(sb), " sc ", udec_(sc), " mode ", udec_(lm), " rep ", udec_(rp), " ", uhex_long_array_(p, T_CAP + I_NCAP))
+            if v == V_EVT and sc == SC_JMP
+              debug("RAW   second pass ", uhex_long_array_(p + T_CAP2 * 4, I_NCAP))
+
+PRI stale(p) : s | i
+' A baseline holds a value this rig writes: the LUT long D_LUT, or a pop in
+' D_STK + 1 .. D_STK + 8 (the end marker writes both into cogs 7 and 5).
+'
+' @param p - the stored baseline
+' @returns s - TRUE when it does
+
+  s := cap(p, C_LUT) == D_LUT
+  repeat i from 0 to 7
+    if cap(p, C_ST0 + i) >= D_STK + 1 and cap(p, C_ST0 + i) <= D_STK + 8
+      s := TRUE
+
+PRI mark(cog)
+' Leave the end marker in a baseline cog: LUT $0F0 = D_LUT, eight pushes of
+' D_STK + 1, then the cog stops itself.  A later load without a power-cycle
+' finds it in that cog's baseline.
+'
+' @param cog - the cog
+
+  longfill(@recR, 0, REC_N)
+  coginit(cog, @k_mark, @recR)
+  wait_for(@recR, 0, 1, STEP_MS)
+  cogstop(cog)
+
+' ---------------------------------------------------------------- F03 judging
+
+PRI ivar(it) : v
+' The variant an item is read in.
+'
+' @param it - the item
+' @returns v - the variant
+
+  case it
+    IT_SKIP: v := V_SKIP
+    IT_REP:  v := V_REP
+    IT_AUGS: v := V_AUGS
+    IT_AUGD: v := V_AUGD
+    other:   v := V_PAS
+
+PRI isubs(it) : n
+' How many sub-variants carry the item's dirty value.
+'
+' @param it - the item
+' @returns n - 1 or 2
+
+  n := (ivar(it) == V_PAS and it <> IT_C and it <> IT_Z) ? 2 : 1
+
+PRI dirty(it, sc) : d
+' The value an item was set to before the COGINIT.
+'
+' @param it - the item
+' @param sc - the scenario
+' @returns d - the value
+
+  case it
+    IT_DIR:  d := D_DIR
+    IT_OUT:  d := D_OUT
+    IT_DIRB: d := D_DIRB
+    IT_OUTB: d := D_OUTB
+    IT_PA:   d := D_PA
+    IT_PB:   d := D_PB
+    IT_Q:    d := (sc == SC_SELF) ? @recR : D_Q
+    IT_LUT:  d := D_LUT
+    IT_SEL:  d := SEL_D
+    IT_AUGS: d := (K_AUGS << 9) + 255
+    IT_AUGD: d := (K_AUGD << 9) | AD_IMM
+    other:   d := 1                     ' C, Z, STALLI, and the CT form "fired at the target"
+
+PRI ctform(c, n, td) : f
+' The CTn form: 1 fired within CT_TOL of the target, 2 did not fire in the
+' window, 3 set when the reader started, 0 fired at another time.
+'
+' @param c - the captures
+' @param n - 1..3
+' @param td - the target set
+' @returns f - 0..3
+
+  if long[c][C_EVT] & (1 << n)
+    f := 3
+  elseif long[c][C_CF1 + (n - 1) * 2] == 0
+    f := 2
+  elseif long[c][C_CF1 + (n - 1) * 2 + 1] - td >= 0 and long[c][C_CF1 + (n - 1) * 2 + 1] - td <= CT_TOL
+    f := 1
+  else
+    f := 0
+
+PRI ival(it, p) : v | c
+' An item's reading in a stored run.
+'
+' @param it - the item
+' @param p - the stored run
+' @returns v - the reading
+
+  c := p + T_CAP * 4
+  case it
+    IT_DIR:  v := long[c][C_DIR]
+    IT_OUT:  v := long[c][C_OUT]
+    IT_DIRB: v := long[c][C_DIRB]
+    IT_OUTB: v := long[c][C_OUTB]
+    IT_C:    v := long[c][C_CV]
+    IT_Z:    v := long[c][C_ZV]
+    IT_PA:   v := long[c][C_PA]
+    IT_PB:   v := long[c][C_PB]
+    IT_Q:    v := long[c][C_Q]
+    IT_LUT:  v := long[c][C_LUT]
+    IT_CT1:  v := ctform(c, 1, long[p][T_TD1])
+    IT_CT2:  v := ctform(c, 2, long[p][T_TD1 + 1])
+    IT_CT3:  v := ctform(c, 3, long[p][T_TD1 + 2])
+    IT_STL:  v := long[c][C_STL]
+    IT_SEL:  v := (long[c][C_BKCZ] >> 8) & $FFF
+    IT_REP:  v := long[c][C_RPD]
+    IT_AUGD: v := long[c][C_ADV]
+    other:   v := long[c][C_SKM]        ' skip and AUGS
+
+PRI grp(it, sc, lm) : k, val | sb, rp, p, vv, first
+' An item over all its runs of one scenario and mode: K_HUNG, K_PREM or
+' K_UNST, else 0 and the value every run read.
+'
+' @param it - the item
+' @param sc - the scenario
+' @param lm - the load mode
+' @returns k - 0 or the reason there is no single value, val - the value
+
+  first := TRUE
+  repeat sb from 0 to isubs(it) - 1
+    repeat rp from 0 to NREPS - 1
+      p := row(ivar(it), sb, sc, lm, rp)
+      if not long[p][T_OK]
+        return K_HUNG, 0
+      if not long[p][T_HELD]
+        return K_PREM, 0
+      vv := ival(it, p)
+      if first
+        val := vv
+        first := FALSE
+      elseif vv <> val
+        return K_UNST, vv
+
+PRI ctl(it, lm) : ok | k, val
+' The plain-jump control read the value set, and for skip and REP the
+' never-used cogs read nothing skipped and one pass (EF-113's controls).
+'
+' @param it - the item
+' @param lm - the load mode
+' @returns ok - TRUE when it did
+
+  k, val := grp(it, SC_JMP, lm)
+  if it == IT_SKIP
+    ok := k == 0 and val >= 0 and val < 255 and ival(it, @bse0) == 255 and ival(it, @bse1) == 255
+  elseif it == IT_REP
+    ok := k == 0 and val == K_CTL and ival(it, @bse0) == 1 and ival(it, @bse1) == 1
+  else
+    ok := k == 0 and val == dirty(it, SC_JMP)
+
+PRI cls(it, sc, val, hr, rv) : k
+' Classify an agreed value.
+'
+' @param it - the item
+' @param sc - the scenario
+' @param val - the value
+' @param hr - the never-used cogs agree
+' @param rv - their value
+' @returns k - the reading
+
+  if it == IT_SKIP
+    k := (val == 255) ? K_CLR : ((val >= 0 and val < 255) ? K_KEPT : K_OTHER)
+  elseif it == IT_REP
+    k := (val == 1) ? K_CLR : ((val > 1) ? K_KEPT : K_OTHER)
+  elseif val == dirty(it, sc)
+    k := K_KEPT
+  elseif (it == IT_PA and val == IMG_PA) or (it == IT_PB and val == IMG_PB)
+    k := K_IMAGE
+  elseif it == IT_Q and val == $1F7
+    k := K_LOADC
+  elseif (it == IT_PA or it == IT_PB or it == IT_Q or it == IT_LUT) and val == 0
+    k := K_ZERO
+  elseif it == IT_LUT
+    k := K_OTHER
+  elseif not hr
+    k := K_NOREF
+  elseif val == rv
+    k := K_CLR
+  else
+    k := K_OTHER
+  if it == IT_AUGS and sc == SC_SELF and k == K_CLR
+    k := K_NKEPT
+  if it == IT_Q
+    if sc == SC_SELF and k == K_KEPT
+      k := K_QSQ                          ' the value set is the self restart's own SETQ value
+    elseif sc <> SC_SELF and sc <> SC_NSQ and val == @recR
+      k := K_QSV                          ' cog 0's COGINIT carries SETQ @recR (separable from D_Q)
+
+PRI verd(it, sc, lm) : k, val | hr, rv
+' The reading of an item for one scenario and mode.
+'
+' @param it - the item
+' @param sc - the scenario
+' @param lm - the load mode
+' @returns k - the reading, val - its value
+
+  rv := ival(it, @bse0)
+  hr := bok0 and bok1 and rv == ival(it, @bse1)
+  if not ctl(it, lm)
+    k, val := grp(it, SC_JMP, lm)
+    return K_RIG, val
+  k, val := grp(it, sc, lm)
+  if k
+    return
+  if it == IT_LUT
+    if D_LUT == ival(it, @bse0) or D_LUT == ival(it, @bse1)
+      return K_INCON, val
+  elseif it <> IT_SKIP and it <> IT_REP and hr and dirty(it, sc) == rv
+    return K_INCON, val
+  k := cls(it, sc, val, hr, rv)
+
+PRI sform(p) : k | i, okk
+' The stack form of a stored run: k = 0..3 when pops k..7 are the pushes
+' newest first, 8 when all eight pops are 0, -1 otherwise.
+'
+' @param p - the stored run
+' @returns k - the form
+
+  repeat k from 0 to 3
+    okk := TRUE
+    repeat i from k to 7
+      if cap(p, C_ST0 + i) <> D_STK + 8 - (i - k)
+        okk := FALSE
+    if okk
+      return k
+  k := 8
+  repeat i from 0 to 7
+    if cap(p, C_ST0 + i) <> 0
+      k := -1
+
+PRI sgrp(sc, lm) : k, f | sb, rp, p, ff, first
+' The stack form over both sub-variants and repeats: K_HUNG or K_UNST, else
+' 0 and the form all agree on.
+'
+' @param sc - the scenario
+' @param lm - the load mode
+' @returns k - 0 or the reason, f - the form
+
+  first := TRUE
+  repeat sb from 0 to 1
+    repeat rp from 0 to NREPS - 1
+      p := row(V_PAS, sb, sc, lm, rp)
+      if not long[p][T_OK]
+        return K_HUNG, 0
+      ff := sform(p)
+      if first
+        f := ff
+        first := FALSE
+      elseif ff <> f
+        return K_UNST, ff
+
+PRI site(sb, sc) : a
+' The cog address the dirtier was at when it was stopped or restarted.
+'
+' @param sb - sub-variant
+' @param sc - scenario
+' @returns a - the address
+
+  if sc == SC_SELF
+    a := (sb == 0) ? cga(@i_selfa) : cga(@i_selfb)
+  else
+    a := (sb == 0) ? cga(@i_holda) : cga(@i_holdb)
+
+PRI ef113() : ok | j, sc, it, ek, k, val, f
+' EF-113's readings, with a load, running, stopped and itself.
+'
+' @returns ok - TRUE when every one is reproduced
+
+  ok := TRUE
+  repeat j from 0 to 2
+    sc := lookupz(j: SC_RUN, SC_STOP, SC_SELF)
+    repeat it from IT_DIR to IT_REP
+      ek := 0
+      case it
+        IT_DIR, IT_OUT, IT_C, IT_Z, IT_SKIP, IT_REP: ek := K_CLR
+        IT_PA, IT_PB: ek := K_IMAGE
+        IT_Q:         ek := K_LOADC
+        IT_LUT, IT_CT1: ek := K_KEPT
+      if ek
+        k, val := verd(it, sc, LM_LOAD)
+        if k <> ek
+          ok := FALSE
+          pi3(string("EF113 DIFFERS"), it, sc, ek, k, val)
+    k, f := sgrp(sc, LM_LOAD)
+    if k <> 0 or f <> ((sc == SC_STOP) ? 2 : 1)
+      ok := FALSE
+      pi3(string("EF113 DIFFERS stack row"), 99, sc, (sc == SC_STOP) ? 2 : 1, k, f)
+
+PRI f03_judge() | lm, sc, it, k, val, sclast
+' Print every F03 verdict.
+'
+
+  gate := ef113()
+  p1(string("EF113 gate (1 = every overlapping reading reproduced)"), gate ? 1 : 0)
+  if not gate
+    p0(string("VERDICT F03: RIG FAIL, EF-113's readings are not reproduced (EF113 DIFFERS lines); no F03 verdict is read"))
+    return
+  repeat lm from LM_LOAD to LM_NOLD
+    repeat it from IT_DIR to IT_AUGD
+      sclast := (ivar(it) == V_PAS) ? SC_NSQ : SC_SELF
+      repeat sc from SC_RUN to sclast
+        k, val := verd(it, sc, lm)
+        pverd(iname(it), sc, lm, k, val)
+    xacc(lm)
+    stack(lm)
+    nsqptra(lm)
+
+PRI xpred(p, y) : ok, pred, last | b, c0, c1, c2
+' The Goertzel prediction from the dirtier's three reads (see RIG).
+'
+' @param p - the stored run
+' @param y - FALSE for X (cosine), TRUE for Y (sine)
+' @returns ok - a model holds, pred - KEPT's value, last - c2
+
+  b := y ? T_XC0 + 3 : T_XC0
+  c0 := long[p][b]
+  c1 := long[p][b + 1]
+  c2 := long[p][b + 2]
+  ok := long[p][T_XTO] == 0
+  if c1 == c2 and c1 <> 0
+    pred := c1 * 2
+  elseif c2 - c1 == c1 - c0 and c2 <> c1
+    pred := c2 + (c2 - c1) * 2
+  else
+    ok := FALSE
+  last := c2
+  ok := ok and pred <> last and pred <> 0 and last <> 0
+
+PRI xcls(p, y) : k, val | ok, pred, last
+' One run's Goertzel reading.
+'
+' @param p - the stored run
+' @param y - FALSE for X, TRUE for Y
+' @returns k - the reading, val - the value read
+
+  val := cap(p, y ? C_XY : C_XX)
+  ok, pred, last := xpred(p, y)
+  if not long[p][T_OK]
+    k := K_HUNG
+  elseif not ok
+    k := K_PREM
+  elseif val == pred
+    k := K_KEPT
+  elseif val == last
+    k := K_LAST
+  elseif val == 0
+    k := K_ZERO
+  else
+    k := K_OTHER
+
+PRI xgrp(y, sc, lm) : k, val | sb, rp, p, kk, vv, first
+' The Goertzel reading over the runs of one scenario and mode.
+'
+' @param y - FALSE for X, TRUE for Y
+' @param sc - the scenario
+' @param lm - the load mode
+' @returns k - the reading, val - the first run's value
+
+  first := TRUE
+  repeat sb from 0 to 1
+    repeat rp from 0 to NREPS - 1
+      p := row(V_PAS, sb, sc, lm, rp)
+      kk, vv := xcls(p, y)
+      if kk == K_HUNG or kk == K_PREM
+        return kk, vv
+      if first
+        k := kk
+        val := vv
+        first := FALSE
+      elseif kk <> k
+        return K_UNST, vv
+
+PRI xmodel(p, y) : md | b, c0, c1, c2
+' Which model the dirtier's reads fit: 1 each read returns one command's sum,
+' 2 running totals, 0 neither.
+'
+' @param p - the stored run
+' @param y - FALSE for X, TRUE for Y
+' @returns md - 0..2
+
+  b := y ? T_XC0 + 3 : T_XC0
+  c0 := long[p][b]
+  c1 := long[p][b + 1]
+  c2 := long[p][b + 2]
+  if c1 == c2 and c1 <> 0
+    md := 1
+  elseif c2 - c1 == c1 - c0 and c2 <> c1
+    md := 2
+
+PRI xacc(lm) | y, sc, k, val, kc, vc, md
+' Goertzel accumulator verdicts.
+'
+' @param lm - the load mode
+
+  repeat y from 0 to 1
+    md := xmodel(row(V_PAS, 0, SC_JMP, lm, 0), y)
+    case md
+      1: pv(y ? string("F03 Goertzel Y model") : string("F03 Goertzel X model"), lmname(lm), {
+}       string("ONE SUM PER READ: the accumulators are cleared by each GETXACC (CSV:289) or by XINIT, not separated"))
+      2: pv(y ? string("F03 Goertzel Y model") : string("F03 Goertzel X model"), lmname(lm), {
+}       string("RUNNING TOTALS: a read does not clear them, against CSV:289"))
+      other: pv(y ? string("F03 Goertzel Y model") : string("F03 Goertzel X model"), lmname(lm), {
+}       string("NEITHER: no prediction (the verdicts below read RIG FAIL)"))
+    kc, vc := xgrp(y, SC_JMP, lm)
+    repeat sc from SC_RUN to SC_NSQ
+      k, val := xgrp(y, sc, lm)
+      if kc <> K_KEPT
+        k := K_RIG
+      pverd(y ? string("Goertzel Y (sine)") : string("Goertzel X (cosine)"), sc, lm, k, val)
+
+PRI stack(lm) | sc, k, f, kc, fc, ks, fs
+' Stack verdicts and the cause of the added entries.
+'
+' @param lm - the load mode
+
+  kc, fc := sgrp(SC_JMP, lm)
+  p2(string("STACK never-used forms (cog 7, cog 5; 8 = all pops 0)"), sform(@bse0), sform(@bse1))
+  repeat sc from SC_RUN to SC_NSQ
+    k, f := sgrp(sc, lm)
+    if kc <> 0 or fc <> 0
+      k := K_RIG
+    if k
+      pverd(string("stack"), sc, lm, k, f)
+    elseif f >= 0 and f <= 3
+      pstk(sc, lm, f)
+      cause(sc, lm)
+    elseif f == 8
+      pverd(string("stack"), sc, lm, K_CLR, 0)
+    else
+      pverd(string("stack"), sc, lm, K_OTHER, f)
+  ks, fs := sgrp(SC_STOP, lm)
+  k, f := sgrp(SC_STOP2, lm)
+  if ks or k or kc or fc
+    pv(string("F03 stack, two COGSTOPs against one"), lmname(lm), string("NO READING"))
+  elseif f == fs + 1
+    pv(string("F03 stack, two COGSTOPs against one"), lmname(lm), string("ONE MORE added entry: the second COGSTOP of a stopped cog adds one"))
+  elseif f == fs
+    pv(string("F03 stack, two COGSTOPs against one"), lmname(lm), string("THE SAME number: the second COGSTOP adds none"))
+  else
+    pv(string("F03 stack, two COGSTOPs against one"), lmname(lm), string("OTHER, see the forms"))
+
+PRI cause(sc, lm) | sb, rp, p, f, e, d, d0, first, okcz, okhi, okd, n, miss
+' The entry next to the pushes against the dirtier's flags and site: three
+' separate verdicts.  C and Z are compared jointly (sub 0 holds 1,1, sub 1
+' holds 0,0), so a swap of C and Z would not be seen.
+'
+' @param sc - the scenario
+' @param lm - the load mode
+
+  first := TRUE
+  okcz := TRUE
+  okhi := TRUE
+  okd := TRUE
+  miss := FALSE
+  n := 0
+  repeat sb from 0 to 1
+    repeat rp from 0 to NREPS - 1
+      p := row(V_PAS, sb, sc, lm, rp)
+      f := sform(p)
+      if f < 1 or f > 3
+        miss := TRUE
+        next
+      e := cap(p, C_ST0 + f - 1)
+      d := (e & $F_FFFF) - site(sb, sc)
+      rw[0] := sb
+      rw[1] := rp
+      rw[2] := f
+      rw[3] := e
+      rw[4] := e >> 30
+      rw[5] := e & $F_FFFF
+      rw[6] := site(sb, sc)
+      rw[7] := d
+      rw[8] := cap(p, C_ST0)
+      debug("CAUSE ", zstr_(scname(sc)), " ", zstr_(lmname(lm)), " [sub rep added entry CZ address site offset newest] ", uhex_long_array_(@rw, 9))
+      if (e >> 30) <> ((sb == 0) ? %11 : %00)
+        okcz := FALSE
+      if (e & $3FF0_0000) <> 0
+        okhi := FALSE
+      if first
+        d0 := d
+        first := FALSE
+      elseif d <> d0
+        okd := FALSE
+      n++
+  if n == 0 or miss
+    pv(string("F03 stack cause"), scname(sc), string("NO READING, a run shows no added entry"))
+    return
+  if okcz
+    pv(string("F03 stack cause, C and Z (jointly)"), scname(sc), string("MATCH the flags at the hold in every run (1,1 at site A; 0,0 at site B)"))
+  else
+    pv(string("F03 stack cause, C and Z (jointly)"), scname(sc), string("DO NOT MATCH, see the CAUSE lines"))
+  if okhi
+    pv(string("F03 stack cause, bits 29..20"), scname(sc), string("ZERO in every run"))
+  else
+    pv(string("F03 stack cause, bits 29..20"), scname(sc), string("NOT ZERO, see the CAUSE lines"))
+  if okd
+    pvv(string("F03 stack cause, address minus site"), scname(sc), string("CONSTANT at both sites, offset"), d0)
+  else
+    pv(string("F03 stack cause, address minus site"), scname(sc), string("NOT CONSTANT, see the CAUSE lines"))
+
+PRI nsqptra(lm) | rp, sb, p, z, rpt
+' PTRA after a COGINIT that no SETQ precedes (SD:404: cleared to zero).
+'
+' @param lm - the load mode
+
+  z := TRUE
+  rpt := FALSE
+  repeat sb from 0 to 1
+    repeat rp from 0 to NREPS - 1
+      p := row(V_PAS, sb, SC_NSQ, lm, rp)
+      if not long[p][T_OK] or cap(p, C_PTRA) <> 0
+        z := FALSE
+      if long[p][T_SRC]
+        rpt := TRUE
+  p2(string("NSQ PTRA first run; a reader reported into the dirtier's record (1 yes)"), cap(row(V_PAS, 0, SC_NSQ, lm, 0), C_PTRA), rpt ? 1 : 0)
+  if z
+    pv(string("F03 PTRA, no SETQ"), lmname(lm), string("ZERO, as SD:404 says"))
+  else
+    pv(string("F03 PTRA, no SETQ"), lmname(lm), string("OTHER or NO READING, see the NSQ line and the RAW lines"))
+
+' ---------------------------------------------------------------- F04 judging
+
+PRI ebit(p, f, pass2) : b
+' Event flag f of a stored run.
+'
+' @param p - the stored run
+' @param f - the flag, 0..15
+' @param pass2 - TRUE for the second pass
+' @returns b - 0 or 1
+
+  b := (long[p][(pass2 ? T_CAP2 : T_CAP) + C_EVT] >> f) & 1
+
+PRI everd(f, sc, lm) : k, b | rp, p, ctlok, prem, sp, nonek, first, bb, s
+' The reading of flag f after scenario sc in mode lm.
+'
+' @param f - the flag
+' @param sc - the scenario
+' @param lm - the load mode
+' @returns k - the reading, b - the bit read
+
+  ctlok := TRUE
+  prem := TRUE
+  sp := TRUE
+  repeat rp from 0 to NREPS - 1
+    p := row(V_EVT, 0, SC_JMP, lm, rp)
+    if not long[p][T_OK]
+      return K_HUNG, 0
+    if ebit(p, f, FALSE) == 0
+      ctlok := FALSE
+    if ebit(p, f, TRUE) == 1
+      prem := FALSE
+    repeat s from SC_JMP to SC_SELF
+      p := row(V_EVT, 0, s, lm, rp)
+      if f == 8 and long[p][T_PIN] <> %01
+        sp := FALSE
+      if f == 0 and long[p][T_TRD] <> 1
+        sp := FALSE
+  if not ctlok
+    return K_RIG, 0
+  if not prem
+    return K_RESET, 1
+  if not sp
+    return K_PREM, 0
+  nonek := FALSE
+  repeat rp from 0 to NREPS - 1
+    p := row(V_NONE, 0, sc, lm, rp)
+    if not long[p][T_OK]
+      return K_HUNG, 0
+    if ebit(p, f, FALSE)
+      nonek := TRUE
+  first := TRUE
+  repeat rp from 0 to NREPS - 1
+    p := row(V_EVT, 0, sc, lm, rp)
+    if not long[p][T_OK]
+      return K_HUNG, 0
+    bb := ebit(p, f, FALSE)
+    if first
+      b := bb
+      first := FALSE
+    elseif bb <> b
+      return K_UNST, bb
+  if nonek
+    return K_SETST, b
+  k := b ? K_KEPT : K_CLR
+
+PRI f04_judge() | lm, sc, f, k, b, docbad, nd, nk, nc
+' Print every F04 verdict.
+'
+
+  p2(string("EVT never-used cogs 7, 5: flags set when the reader started (bit 0 = INT)"), bse0[T_CAP + C_EVT], bse1[T_CAP + C_EVT])
+  repeat lm from LM_LOAD to LM_NOLD
+    repeat sc from SC_RUN to SC_SELF
+      docbad := FALSE
+      nd := 0
+      nk := 0
+      nc := 0
+      repeat f from 0 to 15
+        if EV_DOC & (1 << f)
+          k, b := everd(f, sc, lm)
+          if k == K_CLR
+            nc++
+          elseif k == K_KEPT
+            nk++
+          else
+            nd++
+          if sc == SC_STOP and k <> K_CLR
+            docbad := TRUE
+      repeat f from 0 to 15
+        k, b := everd(f, sc, lm)
+        if docbad and (EV_DOC & (1 << f)) == 0
+          k := K_GATE
+        rw[f] := k
+        pev(f, sc, lm, k, b)
+      debug("MAP F04 ", zstr_(scname(sc)), " ", zstr_(lmname(lm)), " reading per flag, bit order (1 KEPT 2 CLEARED 7 hung 8 disagree 9 RIG FAIL 12 premise 15 re-set by sensor 16 SET BY START 17 gated) ", udec_long_array_(@rw, 16))
+      if sc <> SC_STOP
+        if nc == 4
+          pv(string("F04 the four documented flags"), scname(sc), string("COUNTS as a cog start: all four CLEARED"))
+        elseif nk == 4
+          pv(string("F04 the four documented flags"), scname(sc), string("DOES NOT COUNT as a cog start: all four KEPT"))
+        elseif nd == 0
+          pv(string("F04 the four documented flags"), scname(sc), string("MIXED, some CLEARED, some KEPT"))
+        else
+          pv(string("F04 the four documented flags"), scname(sc), string("NO READING for at least one of the four"))
+
+' ---------------------------------------------------------------- F21
+
+PRI f21() | cog, ok, m, k, r, i, v, lo, hi, okm, mag, stab, hung, pos
+' COGINIT to the target's first instruction.
+'
+
+  longfill(@trec, SENT, TREC_N)
+  trec[TR_DONE] := 0
+  trec[TR_OUT] := @tout
+  trec[TR_MAGO] := @tmag
+  trec[TR_IMG] := @tt_ent
+  trec[TR_HUB] := @th_ent
+  longfill(@tout, SENT, NTL)
+  longfill(@tmag, SENT, NTL)
+  cog := coginit(COGEXEC_NEW, @t_ent, @trec)
+  if cog < 0 or cog == COG_TM
+    p1(string("VERDICT F21: RIG FAIL, the launcher could not start in a cog other than the target's"), cog)
+    if cog == COG_TM
+      cogstop(cog)
+    return
+  ok := wait_for(@trec, TR_DONE, DONE_V, 2_000)
+  cogstop(cog)
+  cogstop(COG_TM)
+  p3(string("F21 launcher finished; GETCT pair (EF-117 read 2); GETCT SETQ GETCT (the preamble, pair + SETQ's 2, CSV:337)"), ok ? 1 : 0, trec[TR_OVH], trec[TR_OVH2])
+  repeat m from 0 to 2
+    debug("RAW F21 ", zstr_(fname(m)), " t1-t0 per phase 0..7, 4 launches each ", uhex_long_array_(@tout[m * 8 * NR_T], 8 * NR_T))
+    debug("RAW F21 ", zstr_(fname(m)), " marks ", uhex_long_array_(@tmag[m * 8 * NR_T], 8 * NR_T))
+    hung := FALSE
+    mag := TRUE
+    stab := TRUE
+    pos := TRUE
+    lo := POSX
+    hi := NEGX
+    repeat k from 0 to 7
+      i := (m * 8 + k) * NR_T
+      repeat r from 0 to NR_T - 1
+        if tout[i + r] == T_HUNG or tout[i + r] == SENT
+          hung := TRUE
+        if tmag[i + r] <> ((m == 2) ? TT_MAGIC + 1 : TT_MAGIC)
+          mag := FALSE
+        if tout[i + r] <> tout[i]
+          stab := FALSE
+      v := tout[i] - trec[TR_OVH2]        ' from the COGINIT's start: less the GETCT and the SETQ before it
+      rw[k] := v
+      if v <= 0
+        pos := FALSE
+      lo := lo <# v
+      hi := hi #> v
+    debug("MAP F21 ", zstr_(fname(m)), " clocks per phase 0..7, from the COGINIT's start (t1 - t0 less the preamble ruler) ", sdec_long_array_(@rw, 8))
+    if not ok
+      pv(string("F21"), fname(m), string("NO READING, the launcher hung"))
+    elseif trec[TR_OVH] <> 2 or trec[TR_OVH2] <> trec[TR_OVH] + SETQ_CLK
+      pv(string("F21"), fname(m), string("NO READING, a ruler is off: the GETCT pair not 2, or GETCT SETQ GETCT not the pair plus 2"))
+    elseif hung
+      pv(string("F21"), fname(m), string("NO READING, a launch never reported"))
+    elseif not mag
+      pv(string("F21"), fname(m), string("RIG FAIL, a mark is not the target's: other code answered"))
+    elseif not stab
+      pv(string("F21"), fname(m), string("NO READING, the four launches of a phase differ"))
+    elseif not pos
+      pv(string("F21"), fname(m), string("RIG FAIL, a value is not positive"))
+    elseif lo == hi
+      pvv(string("F21"), fname(m), string("CONSTANT, clocks"), lo)
+    else
+      pvr(string("F21"), fname(m), string("RANGE across the eight phases, clocks lo hi"), lo, hi)
+
+' ---------------------------------------------------------------- F22
+
+PRI census() : n, m | k, lk, cf
+' LOCKNEW until no lock is free, then return every lock it got.
+'
+' @returns n - how many it got, m - their numbers as a mask
+
+  n := 0
+  m := 0
+  repeat 16
+    lk := 0
+    org
+                locknew lk              wc
+                wrc     cf
+    end
+    if cf == 0
+      m |= 1 << (lk & 15)
+      n++
+  repeat k from 0 to 15
+    if m & (1 << k)
+      lockret(k)
+
+PRI lkq(lk) : cf, own
+' LOCKREL with WC as a query: C = taken, D = the current or last owner
+' (SD:3700, CSV:271).  Called only when cog 0 does not hold the lock.
+'
+' @param lk - the lock
+' @returns cf - 1 when taken, own - the owner
+
+  own := lk
+  org
+                lockrel own             wc
+                wrc     cf
+  end
+
+PRI lktry(lk) : cf
+' LOCKTRY with WC.
+'
+' @param lk - the lock
+' @returns cf - 1 when cog 0 took it
+
+  org
+                locktry lk              wc
+                wrc     cf
+  end
+
+PRI repool()
+' Return every lock of the start census that a new census lacks (SD:3686).
+'
+
+  repool2(FALSE)
+
+PRI repool2(say) | n, m, k
+' As repool, optionally printing what it returns.
+'
+' @param say - TRUE to print
+
+  n, m := census()
+  repeat k from 0 to 15
+    if (m0 & (1 << k)) and (m & (1 << k)) == 0
+      lockret(k)
+      if say
+        p1(string("POOL returned a lock left allocated"), k)
+
+PRI f22run(op, a) : ka, kh, okc, qv | w, ok, lk, cn, ct, q0c, q0o, t0c, n1, m1, q1c, q1o, t1c, n2, m2, okp, t0, bit
+' One lock run.
+'
+' @param op - the worker's operation
+' @param a - the step
+' @returns ka - the number reading, kh - the hold reading, okc - the controls
+'   held, qv - LOCKREL's C after the step (a plain reading when the number
+'   was returned: the query of an unallocated lock is not a hold claim)
+
+  longfill(@lrec, SENT, LREC_N)
+  lrec[LR_OP] := op
+  lrec[LR_READY] := 0
+  lrec[LR_IDLE] := 0
+  ka := K_HUNG
+  kh := K_HUNG
+  okc := FALSE
+  w := coginit(COGEXEC_NEW, @l_ent, @lrec)
+  if w < 0 or w > 7
+    p1(string("F22 RIG FAIL: no free cog"), w)
+    return
+  ok := wait_for(@lrec, LR_READY, 1, STEP_MS)
+  lk := lrec[LR_N]
+  cn := lrec[LR_CN]
+  ct := lrec[LR_CT]
+  okp := ok and cn == 0 and lk >= 0 and lk <= 15 and (op == LK_RET or ct == 1)
+  okp := okp and (m0 & (1 << (lk & 15))) <> 0
+  bit := 1 << (lk & 15)
+  q0c := SENT
+  q0o := SENT
+  t0c := SENT
+  q1c := SENT
+  q1o := SENT
+  t1c := SENT
+  if okp and op <> LK_RET
+    q0c, q0o := lkq(lk)
+    t0c := lktry(lk)
+    if t0c
+      lockrel(lk)
+  n1, m1 := census()
+  case a
+    A_STOP:
+      cogstop(w)
+    A_RST:
+      coginit(w, @l_idle, @lrec)
+      ok := ok and wait_for(@lrec, LR_IDLE, 1, STEP_MS)
+    A_SELF:
+      t0 := getct()
+      repeat while cogchk(w)
+        if getct() - t0 > clkfreq / 1000 * 200
+          ok := FALSE
+          quit
+  if okp and op <> LK_RET
+    q1c, q1o := lkq(lk)
+    t1c := lktry(lk)
+    if t1c
+      lockrel(lk)
+  n2, m2 := census()
+  cogstop(w)
+  repool()
+  rw[0] := op
+  rw[1] := a
+  rw[2] := w
+  rw[3] := lk
+  rw[4] := cn
+  rw[5] := ct
+  rw[6] := q0c
+  rw[7] := q0o
+  rw[8] := t0c
+  rw[9] := n1
+  rw[10] := m1
+  rw[11] := q1c
+  rw[12] := q1o
+  rw[13] := t1c
+  rw[14] := n2
+  rw[15] := m2
+  debug("RAW F22 [op step cog lock newC tryC q0C q0own try0 n1 m1 q1C q1own try1 n2 m2] ", uhex_long_array_(@rw, 16))
+  if not okp or not ok
+    ka := K_PREM
+    kh := K_PREM
+    return
+  if op == LK_RET
+    okc := n1 == n0 and (m1 & bit) <> 0
+    ka := okc ? K_KEPT : K_OTHER          ' the control reads "back in the pool"
+    kh := 0
+    return
+  okc := t0c == 0 and q0c == 1 and (q0o & 15) == w and n1 == n0 - 1 and (m1 & bit) == 0
+  if (m2 & bit) and n2 == n0
+    ka := K_CLR                           ' RETURNED
+  elseif (m2 & bit) == 0 and n2 == n0 - 1
+    ka := K_KEPT
+  else
+    ka := K_OTHER
+  if q1c == 0
+    kh := K_CLR                           ' RELEASED
+  elseif q1c == 1
+    kh := K_KEPT                          ' HELD
+  else
+    kh := K_OTHER
+  if (ka == K_CLR and t1c <> 0) or (ka == K_KEPT and kh == K_CLR and t1c <> 1)
+    ka := K_OTHER
+  qv := q1c
+  if ka <> K_KEPT
+    kh := K_LAST                          ' the number may be unallocated: the query is a plain reading (qv), not a hold reading
+
+PRI f22() | a, r, ka, kh, okc, qv, ka0, kh0, qv0, okall, same, okctl
+' Does stopping or restarting a cog return its lock number to the pool.
+'
+
+  if n0 < 1
+    p1(string("VERDICT F22: NO READING, the start census found no free lock"), n0)
+    return
+  okctl := TRUE
+  repeat r from 0 to NREPL - 1
+    ka, kh, okc, qv := f22run(LK_RET, A_CTL)
+    if not okc
+      okctl := FALSE
+  if not okctl
+    p0(string("VERDICT F22: RIG FAIL, a lock the worker returned did not show in the census"))
+  else
+    p0(string("F22 CONTROL: a lock the worker returned with LOCKRET shows in the census, in both runs"))
+  repeat a from A_STOP to A_SELF
+    okall := TRUE
+    same := TRUE
+    repeat r from 0 to NREPL - 1
+      ka, kh, okc, qv := f22run(lookupz(a: LK_HOLD, LK_HOLD, LK_SELF), a)
+      if not okc
+        okall := FALSE
+      if r == 0
+        ka0 := ka
+        kh0 := kh
+        qv0 := qv
+      elseif ka <> ka0 or kh <> kh0
+        same := FALSE
+    if not okctl
+      next
+    elseif ka0 == K_PREM or ka0 == K_HUNG
+      pv(string("F22"), aname(a), string("RIG FAIL, the worker did not take and hold a free lock, or a step hung"))
+    elseif not okall
+      pv(string("F22"), aname(a), string("RIG FAIL, the no-stop control (taken, owner, LOCKTRY fails, census one short) did not hold"))
+    elseif not same
+      pv(string("F22"), aname(a), string("NO READING, the two runs disagree"))
+    else
+      case ka0
+        K_CLR:   pv(string("F22 lock number"), aname(a), string("RETURNED to the pool: the census got it back"))
+        K_KEPT:  pv(string("F22 lock number"), aname(a), string("KEPT allocated: the census stays one short"))
+        other:   pv(string("F22 lock number"), aname(a), string("OTHER, see the RAW F22 lines"))
+      case kh0
+        K_CLR:   pv(string("F22 hold"), aname(a), string("RELEASED, as SD:3688 and :3698 say"))
+        K_KEPT:  pv(string("F22 hold"), aname(a), string("HELD, against SD:3688 and :3698"))
+        K_LAST:  pvv(string("F22 hold"), aname(a), string("NOT READ AS A HOLD: the number is no longer allocated; LOCKREL's C on it is a plain reading"), qv0)
+        other:   pv(string("F22 hold"), aname(a), string("OTHER, see the RAW F22 lines"))
+
+PRI pool_end() | n, m
+' The pool at the end must equal the start census.
+'
+
+  repool2(TRUE)
+  n, m := census()
+  p4(string("POOL end: free locks, mask; start: free locks, mask"), n, m, n0, m0)
+  if n == n0 and m == m0
+    p0(string("POOL: every lock the rig allocated is back in the pool"))
+  else
+    p0(string("POOL: RIG FAIL, the pool differs from the start; reset the board"))
+
+' ---------------------------------------------------------------- names
+
+PRI iname(it) : p
+' The item's name.
+'
+' @param it - the item
+' @returns p - the string
+
+  p := lookupz(it: string("DIR P0..P2"), string("OUT P0..P2"), string("DIRB P32..P34"), string("OUTB P32..P34"), {
+}   string("C"), string("Z"), string("PA"), string("PB"), string("Q"), string("LUT long"), string("CT1 target"), {
+}   string("CT2 target"), string("CT3 target"), string("STALLI mode"), string("INT1..3 selectors"), {
+}   string("skip pattern"), string("REP"), string("pending AUGS"), string("pending AUGD"))
+
+PRI scname(sc) : p
+' The scenario's name.
+'
+' @param sc - the scenario
+' @returns p - the string
+
+  p := lookupz(sc: string("plain jump"), string("running"), string("stopped"), string("itself"), string("stopped twice"), string("running, no SETQ"))
+
+PRI lmname(lm) : p
+' The load mode's name.
+'
+' @param lm - the load mode
+' @returns p - the string
+
+  p := (lm == LM_LOAD) ? string("load (D[5]=0)") : string("no load (D[5]=1)")
+
+PRI fname(m) : p
+' The F21 form's name.
+'
+' @param m - 0..2
+' @returns p - the string
+
+  p := lookupz(m: string("load"), string("no load, cog $000"), string("no load, hub"))
+
+PRI aname(a) : p
+' The F22 step's name.
+'
+' @param a - the step
+' @returns p - the string
+
+  p := lookupz(a: string("COGSTOP by cog 0"), string("COGINIT of the running cog by cog 0"), string("the cog stops itself"))
+
+PRI kname(k) : p
+' The reading's text.
+'
+' @param k - the reading
+' @returns p - the string
+
+  p := lookup(k: string("KEPT, the value set before the COGINIT"), string("CLEARED, the never-used cogs' value"), {
+}   string("IMAGE, the image's long at $1F6/$1F7"), string("ZERO (for Q after a COGINIT with no SETQ: SD:1187's value)"), {
+}   string("$1F7, as with a load (EF-113)"), {
+}   string("OTHER, the value is the finding"), string("NO READING, a run hung"), string("NO READING, the runs disagree"), {
+}   string("RIG FAIL, the plain-jump control did not read the value set"), {
+}   string("INCONCLUSIVE, the value set equals the never-used cogs'"), string("NO READING, the never-used cogs disagree"), {
+}   string("RIG FAIL, a premise failed: the state was not shown in place at the restart"), {
+}   string("LAST READ, the dirtier's last GETXACC value"), {
+}   string("NOT KEPT: cleared at the start or taken by the COGINIT, not told apart"), {
+}   string("NO READING, its sensor sets it again after a poll"), {
+}   string("SET BY START: it reads set after a start with nothing set"), {
+}   string("RIG FAIL, a documented flag was not cleared by this start"), {
+}   string("KEPT or equals the COGINIT's SETQ value: the self restart's SETQ is the value set, not separable"), {
+}   string("SETQ VALUE, equals the PTRA value the restarting COGINIT's SETQ carried"))
+
+PRI ename(f) : p
+' The event flag's name.
+'
+' @param f - 0..15
+' @returns p - the string
+
+  p := lookupz(f: string("INT"), string("CT1"), string("CT2"), string("CT3"), string("SE1"), string("SE2"), string("SE3"), {
+}   string("SE4"), string("PAT"), string("FBW"), string("XMT"), string("XFI"), string("XRO"), string("XRL"), string("ATN"), string("QMT"))
+
+' ---------------------------------------------------------------- printing
+
+PRI p0(pS)
+' Print a hub string.
+'
+' @param pS - the string
+
+  debug(zstr_(pS))
+
+PRI p1(pS, a)
+' Print a hub string and one value.
+'
+' @param pS - the string
+' @param a - the value
+
+  debug(zstr_(pS), " ", uhex_long_(a))
+
+PRI p2(pS, a, b)
+' Print a hub string and two values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b))
+
+PRI p3(pS, a, b, c)
+' Print a hub string and three values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b), " ", uhex_long_(c))
+
+PRI p4(pS, a, b, c, d)
+' Print a hub string and four values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+' @param d - fourth value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b), " ", uhex_long_(c), " ", uhex_long_(d))
+
+PRI pi3(pS, it, sc, ek, k, val)
+' Print an EF-113 comparison line.
+'
+' @param pS - the text
+' @param it - the item
+' @param sc - the scenario
+' @param ek - the reading EF-113 gives
+' @param k - the reading here
+' @param val - the value here
+
+  debug(zstr_(pS), " item ", udec_(it), " scenario ", udec_(sc), " expected ", udec_(ek), " read ", udec_(k), " value ", uhex_long_(val))
+
+PRI pverd(pName, sc, lm, k, val)
+' Print one F03 verdict.
+'
+' @param pName - the item
+' @param sc - the scenario
+' @param lm - the load mode
+' @param k - the reading
+' @param val - its value
+
+  debug("VERDICT F03 ", zstr_(pName), " ", zstr_(scname(sc)), " ", zstr_(lmname(lm)), ": ", zstr_(kname(k)), " ", uhex_long_(val))
+
+PRI pstk(sc, lm, f)
+' Print a stack verdict with its added-entry count.
+'
+' @param sc - the scenario
+' @param lm - the load mode
+' @param f - the added entries, 0..3
+
+  debug("VERDICT F03 stack ", zstr_(scname(sc)), " ", zstr_(lmname(lm)), ": KEPT, the pushes newest first under this many added entries ", udec_(f))
+
+PRI pev(f, sc, lm, k, b)
+' Print one F04 verdict.
+'
+' @param f - the flag
+' @param sc - the scenario
+' @param lm - the load mode
+' @param k - the reading
+' @param b - the bit read
+
+  debug("VERDICT F04 ", zstr_(ename(f)), " ", zstr_(scname(sc)), " ", zstr_(lmname(lm)), ": ", zstr_(kname(k)), " bit ", udec_(b))
+
+PRI pv(pArm, pWhat, pText)
+' Print one verdict line.
+'
+' @param pArm - the question
+' @param pWhat - the case
+' @param pText - the verdict
+
+  debug("VERDICT ", zstr_(pArm), " ", zstr_(pWhat), ": ", zstr_(pText))
+
+PRI pvv(pArm, pWhat, pText, v)
+' Print one verdict line with a signed value.
+'
+' @param pArm - the question
+' @param pWhat - the case
+' @param pText - the verdict
+' @param v - the value
+
+  debug("VERDICT ", zstr_(pArm), " ", zstr_(pWhat), ": ", zstr_(pText), " ", sdec_(v))
+
+PRI pvr(pArm, pWhat, pText, a, b)
+' Print one verdict line with a range.
+'
+' @param pArm - the question
+' @param pWhat - the case
+' @param pText - the verdict
+' @param a - low
+' @param b - high
+
+  debug("VERDICT ", zstr_(pArm), " ", zstr_(pWhat), ": ", zstr_(pText), " ", sdec_(a), " ", sdec_(b))
+
+DAT ' ---- F03/F04 image: the reader at $000, then the dirtier; loaded to cog $000..$1F7 (SD:376) ----
+                alignl
+                org     0
+i_r00           add     i_skm, #1               ' skip detector; a pending AUGS augments this first #S
+                add     i_skm, #2
+                add     i_skm, #4
+                add     i_skm, #8
+                add     i_skm, #16
+                add     i_skm, #32
+                add     i_skm, #64
+                add     i_skm, #128
+                wrc     i_cv
+                wrz     i_zv
+                mov     i_pav, pa
+                mov     i_pbv, pb
+                mov     i_qv, #0
+                muxq    i_qv, i_ones            ' Q, before any RDLUT or GETXACC (SD:1184-1185)
+                mov     i_ptrav, ptra
+                mov     i_ptrbv, ptrb
+                tjnz    ptra, #.pt
+                mov     ptra, i_recfix          ' PTRA 0 (no SETQ, SD:404): the record the image carries
+.pt             mov     i_rp0, i_rpc
+                getbrk  i_bkz           wz      ' the queued skip pattern (SD:2587-2593)
+i_repsite       nop                             ' the dirtier writes a REP here
+i_repblk        add     i_rpc, #1               ' REP detector
+                wrlong  i_rpc, ptra[IR_BEAT]    ' a held REP shows a moving count
+                mov     i_repsite, i_nopw       ' the NOP back at the REP site
+i_rs2           nop                             ' the self restart's REP block continues here
+i_rs3           nop
+i_rs4           nop
+                getbrk  i_bkc           wc      ' event flags, call depth, LUT sharing (SD:2557-2584)
+                getbrk  i_bkcz          wcz     ' C = STALLI mode, D[19:8] the INT selectors (SD:2527-2545)
+                wrc     i_stl
+                wrlut   #AD_IMM, #I_LA2         ' AUGD detector: a pending AUGD augments this #D
+                rdlut   i_adv, #I_LA2
+                mov     i_dirv, dira
+                mov     i_outv, outa
+                mov     i_dirbv, dirb
+                mov     i_outbv, outb
+                rdlut   i_lutv, #I_LS
+                pop     i_st0
+                pop     i_st1
+                pop     i_st2
+                pop     i_st3
+                pop     i_st4
+                pop     i_st5
+                pop     i_st6
+                pop     i_st7
+                getxacc i_xx                    ' X into D, Y into the next S (CSV:289)
+                mov     i_xy, 0-0
+                mov     i_trapv, i_trap
+                call    #i_polls                ' after the POPs: this CALL's push is not read
+                mov     i_evt, i_pm
+                mov     i_cf1, #0
+                mov     i_cf2, #0
+                mov     i_cf3, #0
+                getct   i_ctst
+.w              pollct1                 wc      ' the first fire only: a level flag reads set on every poll after it
+                cmp     i_cf1, #0       wz
+  if_c_and_z    getct   i_ct1t
+  if_c_and_z    mov     i_cf1, #1
+                pollct2                 wc
+                cmp     i_cf2, #0       wz
+  if_c_and_z    getct   i_ct2t
+  if_c_and_z    mov     i_cf2, #1
+                pollct3                 wc
+                cmp     i_cf3, #0       wz
+  if_c_and_z    getct   i_ct3t
+  if_c_and_z    mov     i_cf3, #1
+                getct   i_t
+                sub     i_t, i_ctst
+                cmp     i_t, i_win      wc
+        if_c    jmp     #.w
+                mov     i_rpd, i_rpc
+                sub     i_rpd, i_rp0
+                mov     i_trapv2, i_trap
+                tjnz    i_entered, #i_report    ' a plain jump back, or a COGINIT with no load, reports
+                mov     i_entered, #1
+                rdlong  i_v, ptra[R_V]
+                tjz     i_v, #i_report          ' a reader's record
+                jmp     #i_dsp
+
+i_report        mov     i_p, ptra
+                add     i_p, i_capoff
+                setq    #I_NCAP - 1
+                wrlong  i_skm, i_p
+                tjz     i_again, #.fin
+                mov     i_again, #0
+                mov     i_capoff, i_cap2o
+                jmp     #\i_r00                 ' the event control's second pass: the same reader again
+.fin            mov     dira, #0
+                mov     dirb, #0
+                wrlong  i_doner, ptra
+                jmp     #$
+
+i_polls         mov     i_pm, #0                ' the 16 flags; bit 0 = INT .. bit 15 = QMT (CSV:295-310)
+                pollqmt                 wc
+                rcl     i_pm, #1
+                pollatn                 wc
+                rcl     i_pm, #1
+                pollxrl                 wc
+                rcl     i_pm, #1
+                pollxro                 wc
+                rcl     i_pm, #1
+                pollxfi                 wc
+                rcl     i_pm, #1
+                pollxmt                 wc
+                rcl     i_pm, #1
+                pollfbw                 wc
+                rcl     i_pm, #1
+                pollpat                 wc
+                rcl     i_pm, #1
+                pollse4                 wc
+                rcl     i_pm, #1
+                pollse3                 wc
+                rcl     i_pm, #1
+                pollse2                 wc
+                rcl     i_pm, #1
+                pollse1                 wc
+                rcl     i_pm, #1
+                pollct3                 wc
+                rcl     i_pm, #1
+                pollct2                 wc
+                rcl     i_pm, #1
+                pollct1                 wc
+                rcl     i_pm, #1
+                pollint                 wc
+        _ret_   rcl     i_pm, #1
+
+i_dsp           rdlong  i_sub, ptra[R_SUB]
+                rdlong  i_sc, ptra[R_SC]
+                rdlong  i_lm, ptra[R_LM]
+                rdlong  i_rec2, ptra[R_P1]
+                rdlong  i_img, ptra[R_P2]
+                rdlong  i_lhub, ptra[R_LUT]
+                setq2   #L_N - 1
+                rdlong  $100, i_lhub            ' the set-up code, to LUT $100
+                call    #\l_base
+                cogid   i_id
+                tjz     i_lm, #.ld
+                or      i_id, #%10_0000         ' D[5] = 1: no load, start at cog $000 (SD:379)
+                mov     i_img, #0
+.ld             mov     i_skm, #0               ' detectors that a no-load restart reads from zero
+                mov     i_rpc, #0
+                mov     i_rp0, #0
+                cmp     i_v, #V_PAS     wz
+        if_z    jmp     #\l_pas
+                cmp     i_v, #V_SKIP    wz
+        if_z    jmp     #i_ds
+                cmp     i_v, #V_REP     wz
+        if_z    jmp     #i_dr
+                cmp     i_v, #V_AUGS    wz
+        if_z    jmp     #i_da
+                cmp     i_v, #V_AUGD    wz
+        if_z    jmp     #i_dg
+                cmp     i_v, #V_EVT     wz
+        if_z    jmp     #\l_evt
+                jmp     #i_dn
+
+' passive state: the set-up runs in LUT (l_pas), then here
+i_dpt           push    i_s1
+                push    i_s2
+                push    i_s3
+                push    i_s4
+                push    i_s5
+                push    i_s6
+                push    i_s7
+                push    i_s8
+                cmp     i_sc, #SC_SELF  wz
+        if_z    jmp     #i_pself
+                cmp     i_sc, #SC_JMP   wz
+        if_z    jmp     #i_pjmp
+                wrlong  #1, ptra[I_READY]
+                tjnz    i_sub, #i_phb
+                setq    i_qd
+                modcz   _set, _set      wcz
+i_holda         jmp     #$                      ' site A: running, stopped, no SETQ
+i_phb           setq    i_qd
+                modcz   _clr, _clr      wcz
+i_holdb         jmp     #$                      ' site B
+i_pself         wrlong  #1, ptra[I_READY]
+                tjnz    i_sub, #i_psb
+                modcz   _set, _set      wcz
+                setq    i_rec2
+i_selfa         coginit i_id, i_img             ' self site A
+i_psb           modcz   _clr, _clr      wcz
+                setq    i_rec2
+i_selfb         coginit i_id, i_img             ' self site B
+i_pjmp          wrlong  #1, ptra[I_READY]
+                waitx   i_hold
+                setq    i_qd
+                tjnz    i_sub, #i_pjb
+                modcz   _set, _set      wcz
+                jmp     #\i_r00
+i_pjb           modcz   _clr, _clr      wcz
+                jmp     #\i_r00
+
+' skip pattern held while the COGINIT arrives (EF-113)
+i_ds            cmp     i_sc, #SC_SELF  wz
+        if_z    jmp     #.self
+                cmp     i_sc, #SC_JMP   wz
+        if_z    jmp     #.jmp
+                wrlong  #1, ptra[I_READY]
+.loop           skip    i_spat                  ' bit 2 and bits 7..31 pending
+                add     i_beat, #1              ' bit 0: the loop is running
+                wrlong  i_beat, ptra[IR_BEAT]   ' bit 1
+                add     i_leak, #1              ' bit 2: runs only if the pattern is gone
+                wrlong  i_leak, ptra[IR_LEAK]   ' bit 3
+                jmp     #.loop                  ' bit 4
+                long    0[32]
+                jmp     #.loop
+.self           wrlong  #1, ptra[I_READY]
+                skip    i_spself                ' bit 0 and bits 4..31 pending
+                add     i_leak, #1              ' bit 0: runs only if the pattern is gone
+                wrlong  i_leak, ptra[IR_LEAK]   ' bit 1
+                setq    i_rec2                  ' bit 2
+                coginit i_id, i_img             ' bit 3
+.jmp            wrlong  #1, ptra[I_READY]
+                skip    i_spjmp                 ' the JMP runs, eight pending 1s
+                jmp     #\i_r00
+
+' REP held while the COGINIT arrives (EF-113)
+i_dr            cmp     i_sc, #SC_SELF  wz
+        if_z    jmp     #.self
+                mov     i_repsite, i_reptpl     ' REP #3 over the detector block
+                cmp     i_sc, #SC_JMP   wz
+        if_z    mov     i_rcnt, #K_CTL
+        if_nz   mov     i_rcnt, i_rbig
+                wrlong  #1, ptra[I_READY]
+                jmp     #i_repsite
+.self           mov     i_repsite, i_rep6tpl    ' REP #6 over the block and the three sites
+                mov     i_rs2, i_selft0         ' CMP i_rpc,#2 WZ
+                mov     i_rs3, i_selft1         ' IF_Z SETQ
+                mov     i_rs4, i_selft2         ' IF_Z COGINIT
+                mov     i_rcnt, #K_SELF
+                wrlong  #1, ptra[I_READY]
+                jmp     #i_repsite              ' pass 1 writes 1; only REP brings pass 2, which writes 2 and restarts
+
+' AUGS held: every instruction until the reader has register operands only
+i_da            mov     i_bp, ptra
+                add     i_bp, #IR_BEAT * 4
+                mov     i_hp, #.h
+                cmp     i_sc, #SC_SELF  wz
+        if_z    jmp     #.self
+                wrlong  #1, ptra[I_READY]
+                augs    #K_AUGS
+.h              add     i_beat, i_one
+                wrlong  i_beat, i_bp
+                pollatn                 wc
+        if_nc   jmp     i_hp
+                jmp     i_zero                  ' released by cog 0's COGATN (the plain-jump control)
+.self           wrlong  #1, ptra[I_READY]
+                augs    #K_AUGS
+                setq    i_rec2
+                coginit i_id, i_img
+
+' AUGD held, the same way
+i_dg            mov     i_bp, ptra
+                add     i_bp, #IR_BEAT * 4
+                mov     i_hp, #.h
+                cmp     i_sc, #SC_SELF  wz
+        if_z    jmp     #.self
+                wrlong  #1, ptra[I_READY]
+                augd    #K_AUGD
+.h              add     i_beat, i_one
+                wrlong  i_beat, i_bp
+                pollatn                 wc
+        if_nc   jmp     i_hp
+                jmp     i_zero
+.self           wrlong  #1, ptra[I_READY]
+                augd    #K_AUGD
+                setq    i_rec2
+                coginit i_id, i_img
+
+' event flags: the set-up runs in LUT (l_evt), then here
+i_det           cmp     i_sc, #SC_SELF  wz
+        if_z    jmp     #.self
+                cmp     i_sc, #SC_JMP   wz
+        if_z    jmp     #.jmp
+                wrlong  #1, ptra[I_READY]
+                jmp     #$
+.self           wrlong  #1, ptra[I_READY]
+                setq    i_rec2
+                coginit i_id, i_img
+.jmp            mov     i_again, #1             ' read twice: the control, then the premise
+                wrlong  #1, ptra[I_READY]
+                waitx   i_hold
+                jmp     #\i_r00
+
+' nothing set
+i_dn            cmp     i_sc, #SC_SELF  wz
+        if_z    jmp     #.self
+                wrlong  #1, ptra[I_READY]
+                jmp     #$
+.self           wrlong  #1, ptra[I_READY]
+                setq    i_rec2
+                coginit i_id, i_img
+
+i_trap1         add     i_trap, #1              ' INT1 (IJMP1), counts and returns
+                reti1
+i_trap2         add     i_trap, #16
+                reti2
+i_trap3         add     i_trap, #256
+                reti3
+
+i_gz            xinit   i_gd, i_gs              ' one Goertzel command, waited for with a timeout (SD:2084)
+                getct   i_t
+                add     i_t, i_xtc
+                setq    i_t
+                waitxfi                 wc
+        if_c    add     i_xtn, #1
+                ret
+
+i_skm           long    0                       ' i_skm .. i_trapv2: the captures, in order
+i_cv            long    0
+i_zv            long    0
+i_pav           long    0
+i_pbv           long    0
+i_qv            long    0
+i_ptrav         long    0
+i_ptrbv         long    0
+i_bkz           long    0
+i_rpd           long    0
+i_bkc           long    0
+i_bkcz          long    0
+i_stl           long    0
+i_adv           long    0
+i_dirv          long    0
+i_outv          long    0
+i_dirbv         long    0
+i_outbv         long    0
+i_lutv          long    0
+i_st0           long    0
+i_st1           long    0
+i_st2           long    0
+i_st3           long    0
+i_st4           long    0
+i_st5           long    0
+i_st6           long    0
+i_st7           long    0
+i_xx            long    0
+i_xy            long    0
+i_trapv         long    0
+i_evt           long    0
+i_cf1           long    0
+i_ct1t          long    0
+i_cf2           long    0
+i_ct2t          long    0
+i_cf3           long    0
+i_ct3t          long    0
+i_ctst          long    0
+i_trapv2        long    0
+i_rpc           long    0
+i_rp0           long    0
+i_entered       long    0
+i_v             long    0
+i_sub           long    0
+i_sc            long    0
+i_lm            long    0
+i_rec2          long    0
+i_img           long    0
+i_lhub          long    0
+i_id            long    0
+i_t             long    0
+i_t1            long    0                       ' i_t1 .. i_t3: the CT targets, in order
+i_t2            long    0
+i_t3            long    0
+i_p             long    0
+i_pm            long    0
+i_trap          long    0
+i_again         long    0
+i_capoff        long    I_CAP * 4
+i_cap2o         long    I_CAP2 * 4
+i_doner         long    DONE_R
+i_recfix        long    0                       ' cog 0 writes the reader's record here before every launch
+i_ones          long    $FFFF_FFFF
+i_win           long    CT_WIN
+i_far           long    CT_FAR
+i_zero          long    0
+i_one           long    1
+i_hold          long    HOLD_CLK
+i_ddir          long    D_DIR
+i_dout          long    D_OUT
+i_ddirb         long    D_DIRB
+i_doutb         long    D_OUTB
+i_glv           long    G_LV
+i_gd1           long    G_D1
+i_gd2           long    G_D2
+i_gd            long    0
+i_gs            long    G_S
+i_gpin          long    G_PIN
+i_xtc           long    X_TO
+i_xtn           long    0
+i_c0x           long    0                       ' i_c0x .. i_c2y: the dirtier's Goertzel reads, in order
+i_c1x           long    0
+i_c2x           long    0
+i_c0y           long    0
+i_c1y           long    0
+i_c2y           long    0
+i_lutd          long    D_LUT
+i_pad           long    D_PA
+i_pbd           long    D_PB
+i_qd            long    D_Q
+i_ctd1          long    CT_D1
+i_ctd2          long    CT_D2
+i_ctd3          long    CT_D3
+i_s1            long    D_STK + 1
+i_s2            long    D_STK + 2
+i_s3            long    D_STK + 3
+i_s4            long    D_STK + 4
+i_s5            long    D_STK + 5
+i_s6            long    D_STK + 6
+i_s7            long    D_STK + 7
+i_s8            long    D_STK + 8
+i_spat          long    $FFFF_FF84
+i_spself        long    $FFFF_FFF1
+i_spjmp         long    $0000_01FE
+i_beat          long    0
+i_leak          long    0
+i_rcnt          long    0
+i_rbig          long    K_BIG
+i_bp            long    0
+i_hp            long    0
+i_xl            long    XL_D
+i_xld           long    XL_S
+i_xs            long    XS_D
+i_patm          long    1 << P_PAT
+i_patto         long    PAT_TO
+i_ph            long    0
+i_pl            long    0
+i_reptpl        rep     #3, i_rcnt              ' templates, written into the REP site and i_rs2..i_rs4
+i_rep6tpl       rep     #6, i_rcnt
+i_selft0        cmp     i_rpc, #2       wz
+i_selft1 if_z   setq    i_rec2
+i_selft2 if_z   coginit i_id, i_img
+i_nopw          nop
+                long    0[$1F0 - $]
+i_ij3           long    i_trap3, 0              ' IJMP3, IRET3
+i_ij2           long    i_trap2, 0              ' IJMP2, IRET2
+i_ij1           long    i_trap1, 0              ' IJMP1, IRET1
+i_ipa           long    IMG_PA, IMG_PB          ' loaded into PA and PB
+
+DAT ' ---- dirtier set-up code, run from lookup RAM: the dirtier loads it to LUT $100 ----
+                alignl
+                org     $300                    ' cog address of LUT $100
+l_code
+l_base          allowi                          ' the common start: every state set deliberately
+                setint1 #0
+                setint2 #0
+                setint3 #0
+                setse1  #SE_NEV1
+                setse2  #SE_NEV2
+                setse3  #SE_NEV3
+                setse4  #SE_NEV4
+                getct   i_t
+                mov     i_t1, i_t
+                addct1  i_t1, i_far
+                mov     i_t1, i_t
+                addct2  i_t1, i_far
+                mov     i_t1, i_t
+                addct3  i_t1, i_far
+                modcz   _clr, _set      wcz
+                setpat  #0, #1                  ' (INA & 0) == 1: never matches (SD:2159)
+                xinit   #0, #0                  ' streamer stopped (SD:1405)
+                rdfast  #0, ptra                ' FIFO with no block wrap (SD:2167)
+                mov     outa, #0
+                mov     dira, #0
+                mov     outb, #0
+                mov     dirb, #0
+                mov     i_trap, #0
+                mov     i_again, #0
+                mov     i_xtn, #0
+                jmp     #\i_polls               ' clears the 16 flags and returns to the caller
+
+l_pas           mov     i_t, i_ddir             ' passive state
+                and     i_t, #PA_MASK           ' run-time guard: P0..P2 only
+                mov     i_t1, i_dout
+                and     i_t1, #PA_MASK
+                mov     outa, i_t1
+                mov     dira, i_t
+                mov     i_t, i_ddirb
+                and     i_t, #PB_MASK           ' run-time guard: P32..P34 only
+                mov     i_t1, i_doutb
+                and     i_t1, #PB_MASK
+                mov     outb, i_t1
+                mov     dirb, i_t
+                wrlut   i_glv, #G_L0            ' Goertzel table: four equal longs
+                wrlut   i_glv, #G_L0 + 1
+                wrlut   i_glv, #G_L0 + 2
+                wrlut   i_glv, #G_L0 + 3
+                andn    i_gd1, i_gpin           ' run-time guard: no DAC channel, input block P0..P3
+                andn    i_gd2, i_gpin
+                getxacc i_c0x
+                mov     i_c0y, 0-0
+                mov     i_gd, i_gd1
+                call    #\i_gz
+                getxacc i_c1x
+                mov     i_c1y, 0-0
+                call    #\i_gz
+                getxacc i_c2x
+                mov     i_c2y, 0-0
+                mov     i_gd, i_gd2             ' the third command, twice as long, left unread
+                call    #\i_gz
+                mov     i_p, ptra
+                add     i_p, #I_XC0 * 4
+                setq    #5
+                wrlong  i_c0x, i_p
+                wrlong  i_xtn, ptra[I_XTO]
+                wrlut   i_lutd, #I_LS
+                mov     pa, i_pad
+                mov     pb, i_pbd
+                setint1 #4                      ' SE1..SE3 as INT1..INT3 sources: events the rig never makes
+                setint2 #5
+                setint3 #6
+                stalli
+                getct   i_t
+                mov     i_t1, i_t
+                addct1  i_t1, i_ctd1
+                mov     i_t2, i_t
+                addct2  i_t2, i_ctd2
+                mov     i_t3, i_t
+                addct3  i_t3, i_ctd3
+                mov     i_p, ptra
+                add     i_p, #I_TD1 * 4
+                setq    #2
+                wrlong  i_t1, i_p
+                jmp     #\i_dpt
+
+l_evt           xinit   i_xl, i_xld             ' XRL: the streamer reads LUT $1FF (SD:1323, SD:2196)
+                waitx   #64
+                xinit   i_xs, #0                ' XMT, XFI, XRO: a short command, no pins, no DACs (SD:1327)
+                waitx   #64
+                rdfast  #1, ptra                ' FBW: one 64-byte block, read past it (SD:2168)
+                mov     i_t1, #17
+.rf             rflong  i_t
+                djnz    i_t1, #.rf
+                waitx   #64
+                setse1  #SE_RD1                 ' SE1..SE4: this cog reads LUT $1FC..$1FF (SD:2246)
+                setse2  #SE_RD2
+                setse3  #SE_RD3
+                setse4  #SE_RD4
+                mov     i_t2, #$1FC
+                rdlut   i_t, i_t2
+                add     i_t2, #1
+                rdlut   i_t, i_t2
+                add     i_t2, #1
+                rdlut   i_t, i_t2
+                add     i_t2, #1
+                rdlut   i_t, i_t2
+                waitx   #16
+                getct   i_t                     ' CT1..CT3: targets 16 clocks ahead, then passed (SD:2137)
+                mov     i_t1, i_t
+                addct1  i_t1, #16
+                mov     i_t1, i_t
+                addct2  i_t1, #16
+                mov     i_t1, i_t
+                addct3  i_t1, #16
+                waitx   #64
+                testb   ina, #P_PAT     wc      ' PAT: cog 0 holds the pin high
+                wrc     i_ph
+                mov     i_t, i_patm
+                and     i_t, #PA_MASK           ' run-time guard: P0..P2 only
+                modcz   _clr, _set      wcz
+                setpat  i_t, i_t                ' (INA & mask) == mask: a match (SD:2159)
+                waitx   #16
+                wrlong  #1, ptra[I_PATQ]        ' cog 0 now drives the pin low
+                getct   i_t2
+.pl             testb   ina, #P_PAT     wc
+        if_nc   jmp     #.plo
+                getct   i_t3
+                sub     i_t3, i_t2
+                cmp     i_t3, i_patto   wc
+        if_c    jmp     #.pl
+.plo            testb   ina, #P_PAT     wc
+                wrc     i_pl
+                cogid   i_t                     ' ATN: strobe this cog (EF-099)
+                decod   i_t
+                cogatn  i_t
+                waitx   #64
+                getqx   i_t                     ' QMT: no CORDIC command (SD:2210, EF-117)
+                waitx   #8
+                trgint1                         ' INT: into i_trap1 (SD:2130)
+                waitx   #64
+                mov     i_t, i_pl
+                shl     i_t, #1
+                or      i_t, i_ph
+                wrlong  i_t, ptra[I_PIN]
+                wrlong  i_trap, ptra[I_TRD]
+                getbrk  i_t             wc      ' the flags as GETBRK shows them: printed only
+                wrlong  i_t, ptra[I_BKD]
+                mov     i_trap, #0
+                jmp     #\i_det
+l_end
+
+DAT ' ---- F21 launcher ----
+                alignl
+                org     0
+t_ent           rdlong  t_out, ptra[TR_OUT]
+                rdlong  t_mag, ptra[TR_MAGO]
+                rdlong  t_img, ptra[TR_IMG]
+                rdlong  t_hub, ptra[TR_HUB]
+                mov     t_slot, ptra
+                add     t_slot, #TR_SLOT * 4
+                mov     t_slot2, t_slot
+                add     t_slot2, #4
+                getct   t_a                     ' the ruler: a GETCT pair
+                getct   t_b
+                sub     t_b, t_a
+                wrlong  t_b, ptra[TR_OVH]
+                getct   t_a                     ' the preamble ruler: GETCT, SETQ, as before each COGINIT
+                setq    #0
+                getct   t_b
+                sub     t_b, t_a
+                wrlong  t_b, ptra[TR_OVH2]
+                mov     t_m, #0
+.mode           mov     t_k, #0
+.ph             mov     t_r, #0
+.rp             call    #t_free                 ' the target cog is free
+                wrlong  t_sent, t_slot
+                wrlong  t_sent, t_slot2
+                mov     t_d, #COG_TM
+                mov     t_s, t_img
+                cmp     t_m, #1         wc
+        if_nc   or      t_d, #%10_0000          ' forms 1 and 2: no load
+                cmp     t_m, #1         wz
+        if_z    mov     t_s, #0                 ' form 1: cog $000
+                cmp     t_m, #2         wz
+        if_z    mov     t_s, t_hub              ' form 2: the hub target
+                rdlong  t_x, t_slot             ' a hub read fixes this cog's place in the hub rotation
+                waitx   t_k
+                getct   t_t0
+                setq    t_slot
+                coginit t_d, t_s
+                getct   t_w0
+.wt             rdlong  t_t1, t_slot
+                cmp     t_t1, t_sent    wz
+        if_nz   jmp     #.got
+                getct   t_w
+                sub     t_w, t_w0
+                cmp     t_w, t_tmo      wc
+        if_c    jmp     #.wt
+                cogstop #COG_TM
+                mov     t_v, t_hng
+                jmp     #.st
+.got            mov     t_v, t_t1
+                sub     t_v, t_t0
+.st             wrlong  t_v, t_out
+                add     t_out, #4
+                call    #t_free
+                rdlong  t_x, t_slot2
+                wrlong  t_x, t_mag
+                add     t_mag, #4
+                add     t_r, #1
+                cmp     t_r, #NR_T      wc
+        if_c    jmp     #.rp
+                add     t_k, #1
+                cmp     t_k, #8         wc
+        if_c    jmp     #.ph
+                add     t_m, #1
+                cmp     t_m, #3         wc
+        if_c    jmp     #.mode
+                wrlong  t_donev, ptra
+                jmp     #$
+
+t_free          getct   t_w0
+.f              cogid   #COG_TM         wc      ' C = 1 while the target cog runs (SD:431)
+        if_nc   ret
+                getct   t_w
+                sub     t_w, t_w0
+                cmp     t_w, t_tmo      wc
+        if_c    jmp     #.f
+                cogstop #COG_TM
+                ret
+
+t_out           long    0
+t_mag           long    0
+t_img           long    0
+t_hub           long    0
+t_slot          long    0
+t_slot2         long    0
+t_a             long    0
+t_b             long    0
+t_m             long    0
+t_k             long    0
+t_r             long    0
+t_d             long    0
+t_s             long    0
+t_x             long    0
+t_t0            long    0
+t_t1            long    0
+t_w0            long    0
+t_w             long    0
+t_v             long    0
+t_sent          long    SENT
+t_tmo           long    T_TO
+t_hng           long    T_HUNG
+t_donev         long    DONE_V
+
+DAT ' ---- F21 target, cog execution ----
+                alignl
+                org     0
+tt_ent          getct   tt_t                    ' the first instruction
+                wrlong  tt_t, ptra
+                wrlong  tt_mg, ptra[1]
+                cogid   tt_t
+                cogstop tt_t
+tt_t            long    0
+tt_mg           long    TT_MAGIC
+
+DAT ' ---- F21 target, hub execution ----
+                orgh
+                alignl
+th_ent          getct   pa                      ' the first instruction
+                wrlong  pa, ptra
+                mov     pb, ##TT_MAGIC + 1
+                wrlong  pb, ptra[1]
+                cogid   pa
+                cogstop pa
+
+DAT ' ---- F22 lock worker and idle image ----
+                alignl
+                org     0
+l_ent           rdlong  l_op, ptra[LR_OP]
+                locknew l_num           wc      ' CSV:268
+                wrc     l_cn
+        if_c    jmp     #.rep
+                locktry l_num           wc      ' CSV:270
+                wrc     l_ct
+                cmp     l_op, #LK_RET   wz
+        if_z    lockrel l_num
+        if_z    lockret l_num                   ' the control: returned before the stop
+.rep            mov     l_p, ptra
+                add     l_p, #LR_N * 4
+                setq    #2
+                wrlong  l_num, l_p              ' l_num, l_cn, l_ct
+                wrlong  #1, ptra[LR_READY]
+                cmp     l_op, #LK_SELF  wz
+        if_nz   jmp     #$
+                waitx   l_hold
+                cogid   l_t
+                cogstop l_t                     ' the worker stops itself, still holding the lock
+l_num           long    0
+l_cn            long    0
+l_ct            long    0
+l_op            long    0
+l_p             long    0
+l_t             long    0
+l_hold          long    L_SELFCLK
+
+                alignl
+                org     0
+l_idle          wrlong  #1, ptra[LR_IDLE]
+                jmp     #$
+
+DAT ' ---- end marker for the baseline cogs ----
+                alignl
+                org     0
+k_mark          wrlut   k_lut, #I_LS
+                push    k_s
+                push    k_s
+                push    k_s
+                push    k_s
+                push    k_s
+                push    k_s
+                push    k_s
+                push    k_s
+                wrlong  #1, ptra
+                cogid   k_t
+                cogstop k_t
+k_lut           long    D_LUT
+k_s             long    D_STK + 1
+k_t             long    0

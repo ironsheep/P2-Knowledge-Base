@@ -1,0 +1,1561 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pd-goertzel-a.spin2 and
+''                test-evidence-trust-pd-goertzel-b.spin2: one program, built
+''                twice; the two files differ only in the DEBUG_COGS line
+''   Purpose....  Whether the debugger in a measuring cog changes a Goertzel
+''                read when that cog executes no BRK (a BRK inside a read is
+''                the control); whether GETXACC clears the accumulators in
+''                each non-Goertzel streamer class; SINC2 idle reads, a read
+''                inside a SINC2 burst, the held first stage and the zero
+''                burst.  P3 is the only pin the worker uses; the debugger's
+''                ISR uses P62/P63 as always.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  The
+  measuring worker drives P3 as a plain output (WRPIN 0, DIR 1), low except
+  during the calibration's high half; no other pin is driven.  Build
+  pnut-ts -d; load to RAM with DEBUG.  Cog 0 supervises and prints.  Every
+  trial is a fresh COGINIT of a fixed cog, 1 or 2, that writes its record to
+  hub and DONE last; the supervisor stops a worker that has not finished in
+  STEP_MS and reports the trial as hung (NO READING for every verdict that
+  needs it).  Raw values print before every verdict.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt;
+    CSV = engineering/ingestion/sources/p2-instructions-csv/P2 Instructions
+    v35 - Rev B_C Silicon - Sheet1.csv; DBG = engineering/ingestion/external-
+    inputs/source-code/spin-debugger/v51/Spin2_debugger.spin2; EF = the
+    hardware-verification ledger (P2-EMPIRICAL-FINDINGS.md).  Cited by line.
+
+  THE TWO BUILDS  DEBUG_COGS becomes the debug-interrupt enable bits of the
+    debugger's HUBSET (DBG:121, DBG:172; SD:2743-2761).  Build a enables cogs
+    0 and 2, build b cogs 0 and 1.  Both builds run the same trials in cogs 1
+    and 2, so in each build one measuring cog has the debugger and one does
+    not, and the two builds swap them.  A debug-enabled cog takes a debug
+    interrupt at each COGINIT (SD:2397; the "CogN INIT" line).  The debugger
+    leaves that interrupt with BRK cond, cond = $10 or $110 (DBG:213, DBG:240,
+    DBG:417): the next debug interrupt comes only from a BRK instruction (%E)
+    or a COGBRK from another cog (%I) (SD:2498-2517).  No cog here executes
+    COGBRK.  A plain trial executes no BRK.
+
+  THE WORKER  Cog code only, no hub execution, no overlay: every timed
+    window (XINIT to the GETXACC inside a burst; the GETCT pair around the
+    site) is cog code, so no hub phase enters a reading.  Its image ends
+    below $1F0.  The record is written to hub with WRLONG PTRB++ outside
+    every window.  Start: GETXACC as the first instruction (the fresh cog's
+    first read), GETCT, a back-to-back GETCT pair (BASE, which must be 2:
+    EF-035), SETLUTS #0, WRPIN #0,#3, DRVL #3, SETXFRQ $8000_0000 (one NCO
+    rollover per clock, SD:1294-1296), every one of the 512 LUT longs set to
+    $2513_0000 and read back, a SINC1 zero burst.  No SETQ precedes any
+    XINIT.  Every Goertzel D word has D[27:24] (DAC) and D[22:19] (pin group)
+    cleared at run time; every class word has D[27:23] (DAC, pin-output or
+    hub-write enable) cleared at run time.
+
+  THE TERM  LUT byte 2 (cosine, X) = 19, byte 3 (sine, Y) = 37 (SD:1602,
+    SD:1604).  S = $0000_8000: base pin +3 = P3 summed, not inverted
+    (SD:1581-1583); an IN of 0 counts -1 (SD:1563).  With P3 low each active
+    clock adds C = -19 to X and -37 to Y (EF-070 measured -19 at P3 low with
+    S[19] = 0).  S[15:12] = 0 makes every term 0 (the zero burst).
+    The accumulator model, from EF-069 and EF-070 and SD:1608-1618: on each
+    active clock the second stage A adds the first stage J held before the
+    clock; then SINC1 sets J to the term and SINC2 adds the term to J.  A
+    GETXACC inside a Goertzel burst returns A and zeroes it; idle, or in any
+    other mode measured so far, it returns A and changes nothing (EF-069).
+
+  BLOCKS (every value is read idle unless named "inside")
+    preamble  SINC1 burst of 8, SINC1 zero burst of 4 (J ends at 0), read B;
+              retried up to 3 times while B = 0.
+    CAL       zero burst, read P, SINC1 burst of 64, zero burst, read R:
+              R - P = 64 C (the EF-070 flush; EF-072 and EF-076 measured it).
+              P3 low, then high (R - P = -64 C), then low again.
+    run A     preamble, read P, burst of 256 unread, read RA.
+    run B     preamble, read P, XINIT the same burst, GETCT, the SITE, GETCT,
+              WAITX dly, GETXACC inside (R1), POLLXFI (XM: 1 = burst ended),
+              wait, POLLXFI only if XM = 0 (a poll clears it, SD:2183), R2,
+              R2b.  RUL (GETCT to GETCT) = BASE + the site's 2 clocks: a NOP
+              (CSV:25) or, in the BRK control, a PASM debug()'s BRK (CSV:355).
+    class     preamble (B), G1 idle, [RDFAST #0 for the RDFAST classes,
+              SD:1458], XINIT the class command (count $400), G2 the next
+              instruction, WAITX 100, G2L, POLLXFI (must still run), wait,
+              POLLXFI (must have ended; read only after XMID = 0), G3.
+    sequence  for SINC1 or SINC2 and N = 64 or 65: SINC1 zero burst, read
+              B0s; SINC1 zero burst, read B; burst N in the mode, read R1;
+              1000 clocks, read R1b; zero burst in the mode, read R2; again,
+              R3; SINC1 zero burst, R4; again, R5.
+
+  TRIALS  0..3 BRK trials (cogs 1, 2, 1, 2): CAL, run A (SINC1), run B with
+    the NOP site at dly 30, run B with the BRK site at dly 30.  4..9 plain
+    trials (cogs 1, 2 alternating): CAL; SINC1 run A and run B at dly 30 and
+    94; the seven classes; the four sequences (SINC1 64, 65, then SINC2 64,
+    65); SINC2 run A and run B at dly 30 and 94.  Every trial ends with a
+    last idle read.  Controls run before what they gate: the BRK trials
+    before the plain trials; in a trial CAL first, the SINC1 run B before
+    the classes and the SINC2 run B, the class EF-069 measured before the
+    other classes, the SINC1 sequences before the SINC2 sequences.
+
+  ======================= EF-057: THE DEBUGGER AND A READ ==================
+  Q   Does the debugger in the measuring cog change any Goertzel read when
+      that cog executes no BRK?  NOT PERTURBED (every compared value of the
+      debug cog equals the other cog's) or PERTURBED (count and the first
+      differing value printed).  Compared: every difference of a read from
+      its own baseline and every ruler and flag, trial by trial, plain
+      trials and the BRK trials' NOP runs; absolute reads carry history and
+      are not compared.  NO READING when a trial hung or the non-debug
+      cog's own trials do not repeat.
+  CONTROL (gates the verdict)  The BRK site.  In the debug cog the BRK
+      raises a debug interrupt (CSV:355; SD:2491; DBG:378-380 prints the
+      message and returns).  The debugger saves 488 longs and loads 500
+      (DBG:204-208) at one long per clock at most (SD:3257): more than the
+      256-clock burst, so the read lands after the burst: INTERRUPTED, READ
+      MOVED PAST THE BURST = RUL >= 272 and R1 - P = RA - P; XM then reads
+      1 and is the run's XFI check.  In the other cog the BRK takes 2 clocks
+      (SD:2491: the interrupt must first be enabled inside a debug ISR): NOT
+      INTERRUPTED = RUL = BASE + 2, XM = 0, R1 - P equal to its NOP run's.
+      Other readings: INTERRUPTED, READ INSIDE (RUL > BASE + 2, XM = 0, R1 -
+      P not the whole burst); OTHER.  Any outcome other than the two
+      expected is RIG FAIL for EF-057.
+  RESIDUE  A fresh cog's first read against the last read of the trial
+      before it in the same cog: CARRIED (equal) / CLEARED (0) / OTHER /
+      MIXED, per cog; a last read of 0 is not scored.  EF-056 saw CARRIED.
+
+  ======================= GETXACC IN THE NON-GOERTZEL CLASSES ==============
+  One command of each class SD:1316-1391 names (count $400, S = 0, every
+  enable cleared): imm->LUT $0000, imm->pins $4000 (EF-069's, the control),
+  RDFAST->LUT $7002, RDFAST->pins $8000, RDFAST->RGB $B006, pins->DACs/
+  WRFAST $C000, ADC->DACs/WRFAST $F002.  Readings per class, both channels:
+  UNCHANGED (G1, G2, G2L, G3 all = B); CLEARED BY THE COMMAND (G1 = B, G2 =
+  G2L = G3 = 0); CLEARED BY A READ IN THE CLASS (G1 = G2 = B, G2L = G3 = 0);
+  CLEARED BY THE LAST READ OR THE COMMAND'S END, NOT SEPARABLE (G1 = G2 =
+  G2L = B, G3 = 0); OTHER; MIXED across trials; NO READING (B = 0, or the
+  command did not run as constructed).  Pre-registered disagreement: SD:1604
+  and CSV:289 say GETXACC clears; EF-069 measured no clear idle and in
+  $4000.  Control: $4000 must read UNCHANGED (EF-069), else RIG FAIL.
+
+  ======================= SINC2 ============================================
+  Model predictions in units of C with N the burst (SINC2 = SD:1615-1618):
+    burst      d1 = R1 - B: LAG C*N(N-1)/2 (the EF-070 trail) / NO LAG
+               C*N(N+1)/2 / OTHER.  The first stage then holds J = N*C.
+    idle       R1b - R1: HOLDS (0) / CLEARED (R1b = 0) / MOVES.
+    SINC2 zero d2 = R2 - R1b, d3 = R3 - R2: NOT FLUSHED (d2 = d3 = 4*N*C:
+               every zero clock adds the held J) / FLUSHED ONCE (N*C, 0) /
+               LOST AT THE NEW COMMAND (0, 0) / OTHER.
+    SINC1 zero d4, d5: FLUSHES THE FIRST STAGE (N*C, 0) / NOTHING HELD
+               (0, 0) / OTHER.
+    read inside (SINC2 run B): landing i from R1 - P = C*i(i-1)/2 (2..255,
+               XM 0, RUL BASE + 2; else NOT LANDED: counted, printed, left
+               out of the merge; none landed = NO READING); dd = R1 - P + R2
+               - (RA - P): PARTITIONS (0) / THE READ ALSO CLEARS THE FIRST
+               STAGE (-C*i(N-i), i +-1) / NO CLEAR WHILE RUNNING (dd = R1) /
+               OTHER.  Idle after a landed read: R2b - R2 as "idle".
+  Controls: the SINC1 sequences reproduce EF-070 (d1 = (N-1)C, R1b - R1 = 0,
+  d2 = C, d3 = d4 = d5 = 0, B - B0s = 0 in every sequence); the SINC1 run B
+  reproduces EF-069 (RA - P = 255 C, 1 <= R1 - P over C <= 254, dd = 0, R2b
+  = R2, RUL = BASE + 2, XM = 0).  A miss is RIG FAIL for the SINC2 verdicts.
+  Every SINC2 verdict is read in the cog without the debugger.
+
+  IN-RUN CONTROLS, every trial: BASE = 2; cog and kind echo the plan; LUT
+  512 of 512; P3 at the driven level at every check; XFI set after every
+  wait (run B: XM if 1); CAL = -64 C low, +64 C high on both channels.
+  CANARIES  One long on each side of the hub block the worker writes and of
+  the result store; checked after every hung trial and at the end; one
+  changed is RIG FAIL for every verdict.
+
+  HOW TO RUN  Load build a, then build b, each with DEBUG to RAM.  Each runs
+  well under a second and ends "=== END ===".  The debug cog prints "CogN
+  INIT" at each of its trials and "CogN  BRK" in its two BRK trials.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0011          ' cog 0 prints; of the measuring cogs 1 and 2, the debugger is in this mask's one
+
+  COG_X           = 1                   ' the two measuring cogs
+  COG_Y           = 2
+  PIN             = 3                   ' P3: base pin +3 of Goertzel pin group 0
+  G_COS           = 19                  ' LUT byte 2: cosine, X
+  G_SIN           = 37                  ' LUT byte 3: sine, Y
+  LUTV            = (G_SIN << 24) | (G_COS << 16)
+  CX              = -G_COS              ' X term per active clock, P3 low, S[19] = 0
+  CY              = -G_SIN              ' Y term per active clock
+  MODE_S1         = $F007_0000          ' DDS/Goertzel SINC1, no DAC, pin group 0
+  MODE_S2         = $F087_0000          ' the same with D[23] = 1: SINC2
+  G_MASK          = $0F78_0000          ' D[27:24] and D[22:19], cleared in every Goertzel word
+  C_MASK          = $0F80_0000          ' D[27:23], cleared in every class word
+  IMM_K           = $0000_8000          ' S[15] = 1: base pin +3 summed
+  IMM_Z           = 0                   ' S[15:12] = 0: every term zero
+  FRQ             = $8000_0000          ' one NCO rollover per clock
+  N_CHG           = 8
+  N_Z             = 4
+  N_CAL           = 64
+  N_RUN           = 256
+  N_A             = 64
+  N_B             = 65
+  DLY0            = 30
+  DLY1            = 94
+  G2L_WAIT        = 100
+  WAIT_IDLE       = 4000                ' > $400 + 16 clocks
+  WAIT_GAP        = 1000
+  WAIT_PIN        = 10_000
+  MAXTRY          = 3
+
+  CL_IMMP         = $4000_0400          ' imm -> 1 pin (the class EF-069 measured)
+  CL_IMML         = $0000_0400          ' imm -> 32 x 1-bit LUT
+  CL_RFL          = $7002_0400          ' RFLONG -> 32 x 1-bit LUT
+  CL_RFP          = $8000_0400          ' 1/8 RFBYTE -> 1 pin
+  CL_RGB          = $B006_0400          ' RFLONG -> RGB24
+  CL_PIN          = $C000_0400          ' 1 pin -> 1-DAC1, no hub write
+  CL_ADC          = $F002_0400          ' 1-ADC8 -> 1-DAC8, no hub write
+
+CON ' ---- Record and Plan ----
+  H_B0X = 0, H_B0Y = 1, H_T1 = 2, H_BASE = 3, H_COG = 4, H_KIND = 5, H_B1X = 6, H_B1Y = 7
+  H_LASTX = 8, H_LASTY = 9, H_LUTF = 10, H_PINF = 11, H_PINL = 12, H_XFIF = 13, H_XFIL = 14, H_BZ = 15
+  CAL0            = 16                  ' P3 low: PX PY RX RY; P3 high at CAL0 + 4
+  RUN1            = 24                  ' SINC1 run A, then two run B blocks
+  RB_N            = 10                  ' run B: PX PY R1X R1Y RUL XM R2X R2Y R2BX R2BY
+  PART_N          = 4 + 2 * RB_N
+  CLS             = RUN1 + PART_N       ' 7 class blocks
+  CL_N            = 12                  ' BX BY G1X G1Y G2X G2Y G2LX G2LY G3X G3Y XMID XEND
+  NCLS            = 7
+  SQ              = CLS + NCLS * CL_N   ' 4 sequence blocks
+  SQ_N            = 16                  ' B0s B R1 R1b R2 R3 R4 R5, X and Y each
+  NSQ             = 4
+  RUN2            = SQ + NSQ * SQ_N     ' SINC2 run A, then two run B blocks
+  REC_N           = RUN2 + PART_N
+
+  RB_PX = 0, RB_R1X = 2, RB_RUL = 4, RB_XM = 5, RB_R2X = 6, RB_R2BX = 8
+  SB_B0X = 0, SB_BX = 2, SB_R1X = 4, SB_R1BX = 6, SB_R2X = 8, SB_R3X = 10, SB_R4X = 12, SB_R5X = 14
+
+  K_BRK           = 1
+  K_PLAIN         = 2
+  NT              = 10
+  N_BRKT          = 4
+  DONE_V          = $0D0E_0D0E
+  SENT            = $5E5E_5E5E          ' "not written"
+  CAN_V           = $CA9A_2B17          ' a canary: no rig value, SENT or DONE_V
+  STEP_MS         = 50
+  BASE_EXP        = 2                   ' back-to-back GETCT (EF-035)
+  SITE_EXP        = BASE_EXP + 2        ' NOP (CSV:25) or BRK (CSV:355) between the GETCTs
+  BRK_MIN         = N_RUN + 16
+  MIXED           = 99
+
+  ' readings
+  #1, BK_NOINT, BK_MOVED, BK_INSIDE, BK_OTHER
+  #1, Q8_UNCH, Q8_CMD, Q8_READ, Q8_LATE, Q8_OTHER, Q8_NOB, Q8_NRUN
+  #1, SB_LAG, SB_NOLAG, SB_OTHER
+  #1, ID_HOLD, ID_CLR, ID_MOVE, ID_NOLAND
+  #1, ZB_NOTF, ZB_ONCE, ZB_LOST, ZB_OTHER
+  #1, Z1_FL, Z1_NONE, Z1_OTHER
+  #1, PT_PART, PT_JCLR, PT_NOCLR, PT_OTHER, PT_NOLAND
+  #1, RS_CAR, RS_CLR, RS_OTHER
+
+VAR ' ---- Rig State ----
+  long  cnA                             ' canaries: cnA blk cnB rr cnC
+  long  blk[2 + REC_N]                  ' [0] DONE, [1] the trial kind, then the record
+  long  cnB
+  long  rr[NT * REC_N]                  ' every trial's record
+  long  cnC
+  long  tran[NT]                        ' the trial finished
+  long  tlat[NT]                        ' the worker's first GETCT less the supervisor's before COGINIT
+  long  cD, cN                          ' the debug cog and the other measuring cog
+  long  gCan, gCtl, gBrk, gP1, gC2, gS1
+  long  mo, ma, mb                      ' the first value that differed: offset, debug cog, other cog
+
+PUB main() | t
+'' Run every trial, then print every control and verdict.
+''
+
+' Local Variables:
+' @local t - the trial
+
+  p0(string("=== test-evidence-trust-pd-goertzel ==="))
+  p1(string("L DEBUG_COGS"), DEBUG_COGS)
+  if not prep()
+    p0(string("RIG FAIL: a layout premise failed; nothing ran"))
+  else
+    repeat t from 0 to NT - 1
+      run(t)
+    if not canok()
+      gCan := FALSE
+      p0(string("RIG FAIL: a canary around the worker's block or the result store changed"))
+    preds()
+    controls()
+    v_ef057()
+    v_resid()
+    v_class()
+    v_sinc2()
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ---------------------------------------------------------------- the rig
+
+PRI prep() : ok | c
+' Name the debug cog from the build's mask, set the canaries, check the layout.
+'
+' @returns ok - TRUE when every layout premise holds
+
+' Local Variables:
+' @local c - a cog's debug-enable bit pair
+
+  ok := TRUE
+  c := ((DEBUG_COGS >> COG_X) & 1) | (((DEBUG_COGS >> COG_Y) & 1) << 1)
+  if c == %01
+    cD := COG_X
+    cN := COG_Y
+  elseif c == %10
+    cD := COG_Y
+    cN := COG_X
+  else
+    p0(string("L RIG FAIL: the mask must enable exactly one of the measuring cogs"))
+    ok := FALSE
+  if (DEBUG_COGS & 1) == 0
+    p0(string("L RIG FAIL: the mask must enable cog 0, which prints"))
+    ok := FALSE
+  p2(string("L debug cog, other cog"), cD, cN)
+  if not ((PIN >= 0 and PIN <= 7) or (PIN >= 32 and PIN <= 47))
+    p0(string("L RIG FAIL: the driven pin is not a free bench pin"))
+    ok := FALSE
+  cnA := CAN_V
+  cnB := CAN_V
+  cnC := CAN_V
+  gCan := TRUE
+  ph4(string("L hub: canaries A B C, the worker's block"), @cnA, @cnB, @cnC, @blk)
+  p2(string("L longs: worker image (code and data), record"), (@w_end - @w_ent) >> 2, REC_N)
+  if @blk <> @cnA + 4 or @cnB <> @blk + (2 + REC_N) * 4 or @rr <> @cnB + 4 or @cnC <> @rr + NT * REC_N * 4
+    p0(string("L RIG FAIL: a canary does not sit against the block or the result store"))
+    ok := FALSE
+
+PRI canok() : ok
+' Whether every canary still holds its value.
+'
+' @returns ok - TRUE when all three do
+
+  ok := cnA == CAN_V and cnB == CAN_V and cnC == CAN_V
+
+PRI tcog(t) : c
+' The cog a trial runs in.
+'
+' @param t - the trial
+' @returns c - COG_X or COG_Y
+
+  c := (t & 1) ? COG_Y : COG_X
+
+PRI tkind(t) : k
+' The kind of a trial.
+'
+' @param t - the trial
+' @returns k - K_BRK or K_PLAIN
+
+  k := (t < N_BRKT) ? K_BRK : K_PLAIN
+
+PRI rv(t, o) : v
+' One recorded value.
+'
+' @param t - the trial
+' @param o - the record offset
+' @returns v - the value
+
+  v := rr[t * REC_N + o]
+
+PRI run(t) | cog, t0, c
+' Run trial t in a fresh COGINIT of its cog, keep its record and print it.
+'
+' @param t - the trial
+
+' Local Variables:
+' @local cog - the cog
+' @local t0 - CT before the COGINIT
+' @local c - a class or sequence index
+
+  cog := tcog(t)
+  longfill(@blk, SENT, 2 + REC_N)
+  blk[0] := 0
+  blk[1] := tkind(t)
+  tran[t] := FALSE
+  t0 := getct()
+  coginit(cog, @w_ent, @blk)
+  repeat until blk[0] == DONE_V
+    if getct() - t0 > clkfreq / 1000 * STEP_MS
+      cogstop(cog)
+      p1(string("RUN HUNG: no DONE within the run limit, trial"), t)
+      if not canok()
+        if gCan
+          p1(string("RIG FAIL: a canary changed after this hung trial"), t)
+        gCan := FALSE
+      longmove(@rr[t * REC_N], @blk[2], REC_N)
+      return
+  cogstop(cog)
+  tran[t] := TRUE
+  longmove(@rr[t * REC_N], @blk[2], REC_N)
+  tlat[t] := rv(t, H_T1) - t0
+  p4(string("TRIAL t, cog, kind (1 BRK, 2 plain), debugger in this cog (1 yes)"), t, cog, tkind(t), (cog == cD) & 1)
+  p2(string("PRINT-ONLY t, COGINIT to the worker's first GETCT (clocks)"), t, tlat[t])
+  prw(t, string("hdr"), 0, 16)
+  prw(t, string("cal"), CAL0, 8)
+  prw(t, string("run1"), RUN1, PART_N)
+  if tkind(t) == K_PLAIN
+    repeat c from 0 to NCLS - 1
+      prw(t, lookupz(c: string("cls imm-pins"), string("cls imm-LUT"), string("cls RDFAST-LUT"), {
+}       string("cls RDFAST-pins"), string("cls RDFAST-RGB"), string("cls pins-DAC"), string("cls ADC-DAC")), CLS + c * CL_N, CL_N)
+    repeat c from 0 to NSQ - 1
+      prw(t, lookupz(c: string("seq SINC1 N64"), string("seq SINC1 N65"), string("seq SINC2 N64"), string("seq SINC2 N65")), SQ + c * SQ_N, SQ_N)
+    prw(t, string("run2"), RUN2, PART_N)
+
+' ---------------------------------------------------------------- controls
+
+PRI preds() | n
+' Print the predicted values the verdicts compare against (units of C, both channels).
+
+' Local Variables:
+' @local n - a burst length
+
+  p4(string("PRED C: X, Y; CAL R-P low X, high X"), CX, CY, N_CAL * CX, -N_CAL * CX)
+  p2(string("PRED SINC1 run A: RA-P X, Y"), (N_RUN - 1) * CX, (N_RUN - 1) * CY)
+  p2(string("PRED SINC2 run A: RA-P X, Y"), CX * N_RUN * (N_RUN - 1) / 2, CY * N_RUN * (N_RUN - 1) / 2)
+  repeat n from N_A to N_B
+    p4(string("PRED SINC1 N, d1, d2, d3=d4=d5 (X)"), n, (n - 1) * CX, CX, 0)
+    p4(string("PRED SINC2 N, d1 lag, d1 no lag, J = N*C (X)"), n, CX * n * (n - 1) / 2, CX * n * (n + 1) / 2, n * CX)
+    p4(string("PRED SINC2 N, d2=d3 not flushed, once, lost (X)"), n, 4 * n * CX, n * CX, 0)
+
+PRI controls() | t, k, ok
+' Check every trial's own controls, then the arm controls, and set the gates.
+
+' Local Variables:
+' @local t - the trial
+' @local k - a reading
+' @local ok - this trial's controls held
+
+  gCtl := TRUE
+  repeat t from 0 to NT - 1
+    if tran[t]
+      ok := TRUE
+      if rv(t, H_BASE) <> BASE_EXP
+        p2(string("RIG FAIL: back-to-back GETCT, trial and value (expected 2, EF-035)"), t, rv(t, H_BASE))
+        ok := FALSE
+      if rv(t, H_COG) <> tcog(t) or rv(t, H_KIND) <> tkind(t)
+        p3(string("RIG FAIL: the record's cog or kind is not the plan's, trial, cog, kind"), t, rv(t, H_COG), rv(t, H_KIND))
+        ok := FALSE
+      if rv(t, H_LUTF) or rv(t, H_PINF) or rv(t, H_XFIF)
+        p4(string("RIG FAIL: LUT mismatches, P3 level misses, XFI misses (each expected 0), trial"), rv(t, H_LUTF), rv(t, H_PINF), rv(t, H_XFIF), t)
+        p3(string("  last P3 site, last XFI site, trial"), rv(t, H_PINL), rv(t, H_XFIL), t)
+        ok := FALSE
+      if not calok(t)
+        p1(string("RIG FAIL: CAL is not -64 C (P3 low) and +64 C (P3 high) on X and Y, trial"), t)
+        ok := FALSE
+      if not ok
+        gCtl := FALSE
+  ' the BRK control (a hung BRK trial is NO READING for EF-057, decided there)
+  gBrk := TRUE
+  repeat t from 0 to N_BRKT - 1
+    if tran[t]
+      k := bkc(t)
+      p3(string("CONTROL BRK t, debugger in this cog (1 yes), reading (1 NOT INTERRUPTED 2 INTERRUPTED READ MOVED PAST THE BURST 3 INTERRUPTED READ INSIDE 4 OTHER)"), t, (tcog(t) == cD) & 1, k)
+      p3(string("  NOP run RUL, BRK run RUL, BRK run XM"), rv(t, RUN1 + 4 + RB_RUL), rv(t, RUN1 + 4 + RB_N + RB_RUL), rv(t, RUN1 + 4 + RB_N + RB_XM))
+      if tcog(t) == cD
+        if k <> BK_MOVED
+          gBrk := FALSE
+      elseif k <> BK_NOINT or rv(t, RUN1 + 4 + RB_RUL) <> SITE_EXP or rv(t, RUN1 + 4 + RB_XM) <> 0
+        gBrk := FALSE
+  if not gBrk
+    p0(string("RIG FAIL: the BRK control did not read as expected (debug cog: 2; other cog: 1)"))
+  ' the EF-069 run B, the EF-069 class and the EF-070 sequences, in the cog
+  ' without the debugger; a hung trial gives no values and is not scored
+  gP1 := TRUE
+  gC2 := TRUE
+  gS1 := TRUE
+  repeat t from N_BRKT to NT - 1
+    if tcog(t) == cN and tran[t]
+      if not p1ok(t)
+        gP1 := FALSE
+      if clsc(t, 0) <> Q8_UNCH
+        gC2 := FALSE
+      if not (s1ok(t, 0, N_A) and s1ok(t, 1, N_B) and zzok(t))
+        gS1 := FALSE
+  p3(string("CONTROL SINC1 run B as EF-069, $4000 class UNCHANGED as EF-069, SINC1 sequences as EF-070 (1 = held)"), gP1 & 1, gC2 & 1, gS1 & 1)
+
+PRI calok(t) : ok | b
+' Whether CAL reads -64 C with P3 low and +64 C with P3 high on both channels.
+'
+' @param t - the trial
+' @returns ok - TRUE when all four do
+
+' Local Variables:
+' @local b - the CAL block
+
+  b := t * REC_N + CAL0
+  ok := rr[b + 2] - rr[b] == N_CAL * CX and rr[b + 3] - rr[b + 1] == N_CAL * CY
+  ok := ok and rr[b + 6] - rr[b + 4] == -N_CAL * CX and rr[b + 7] - rr[b + 5] == -N_CAL * CY
+
+PRI bkc(t) : k | b, q0, q1, ch, nint, mvd
+' The BRK run's reading in a BRK trial.
+'
+' @param t - the trial
+' @returns k - BK_NOINT, BK_MOVED, BK_INSIDE or BK_OTHER
+
+' Local Variables:
+' @local b - the run block
+' @local q0 - the NOP run
+' @local q1 - the BRK run
+' @local ch - the channel
+' @local nint - both channels read as the NOP run
+' @local mvd - both channels read the whole burst
+
+  b := t * REC_N + RUN1
+  q0 := b + 4
+  q1 := b + 4 + RB_N
+  nint := TRUE
+  mvd := TRUE
+  repeat ch from 0 to 1
+    if rr[q1 + RB_R1X + ch] - rr[q1 + RB_PX + ch] <> rr[q0 + RB_R1X + ch] - rr[q0 + RB_PX + ch]
+      nint := FALSE
+    if rr[q1 + RB_R1X + ch] - rr[q1 + RB_PX + ch] <> rr[b + 2 + ch] - rr[b + ch]
+      mvd := FALSE
+  if rr[q1 + RB_RUL] == SITE_EXP and rr[q1 + RB_XM] == 0 and nint
+    k := BK_NOINT
+  elseif rr[q1 + RB_RUL] >= BRK_MIN and rr[q1 + RB_XM] == 1 and mvd
+    k := BK_MOVED
+  elseif rr[q1 + RB_RUL] > SITE_EXP and rr[q1 + RB_XM] == 0 and not mvd
+    k := BK_INSIDE
+  else
+    k := BK_OTHER
+
+PRI p1ok(t) : ok | b, q, j, ch, c, da, e
+' Whether the SINC1 run A and run B read as EF-069.
+'
+' @param t - the trial
+' @returns ok - TRUE when every value does
+
+' Local Variables:
+' @local b - the run block
+' @local q - a run B block
+' @local j - the run B
+' @local ch - the channel
+' @local c - the channel's term
+' @local da - RA - P
+' @local e - R1 - P
+
+  ok := TRUE
+  b := t * REC_N + RUN1
+  repeat ch from 0 to 1
+    c := ch ? CY : CX
+    da := rr[b + 2 + ch] - rr[b + ch]
+    if da <> (N_RUN - 1) * c
+      ok := FALSE
+    repeat j from 0 to 1
+      q := b + 4 + j * RB_N
+      e := rr[q + RB_R1X + ch] - rr[q + RB_PX + ch]
+      if e // c <> 0 or e / c < 1 or e / c > N_RUN - 2
+        ok := FALSE
+      if e + rr[q + RB_R2X + ch] - da <> 0 or rr[q + RB_R2BX + ch] <> rr[q + RB_R2X + ch]
+        ok := FALSE
+      if rr[q + RB_RUL] <> SITE_EXP or rr[q + RB_XM] <> 0
+        ok := FALSE
+
+PRI s1ok(t, s, n) : ok | b, ch, c
+' Whether a SINC1 sequence reads as EF-070.
+'
+' @param t - the trial
+' @param s - the sequence
+' @param n - its burst length
+' @returns ok - TRUE when both channels do
+
+' Local Variables:
+' @local b - the sequence block
+' @local ch - the channel
+' @local c - the channel's term
+
+  ok := TRUE
+  repeat ch from 0 to 1
+    b := t * REC_N + SQ + s * SQ_N + ch
+    c := ch ? CY : CX
+    if rr[b + SB_R1X] - rr[b + SB_BX] <> (n - 1) * c or rr[b + SB_R1BX] <> rr[b + SB_R1X]
+      ok := FALSE
+    if rr[b + SB_R2X] - rr[b + SB_R1BX] <> c or rr[b + SB_R3X] <> rr[b + SB_R2X]
+      ok := FALSE
+    if rr[b + SB_R4X] <> rr[b + SB_R3X] or rr[b + SB_R5X] <> rr[b + SB_R4X]
+      ok := FALSE
+
+PRI zzok(t) : ok | s, ch, b
+' Whether every sequence's second SINC1 zero burst added nothing (EF-070).
+'
+' @param t - the trial
+' @returns ok - TRUE when B = B0s in all four, both channels
+
+' Local Variables:
+' @local s - the sequence
+' @local ch - the channel
+' @local b - the sequence block
+
+  ok := TRUE
+  repeat s from 0 to NSQ - 1
+    repeat ch from 0 to 1
+      b := t * REC_N + SQ + s * SQ_N + ch
+      if rr[b + SB_BX] <> rr[b + SB_B0X]
+        ok := FALSE
+
+' ---------------------------------------------------------------- EF-057
+
+PRI v_ef057() | t, n, nr, rp, pd, pn
+' The debugger in the measuring cog against the cog without it.
+
+' Local Variables:
+' @local t - the trial
+' @local n - values that differ between the cogs
+' @local nr - values that differ between the other cog's own trials
+' @local rp - every trial finished
+' @local pd - a debug-cog trial
+' @local pn - the other cog's trial run beside it
+
+  rp := TRUE
+  repeat t from 0 to NT - 1
+    if not tran[t]
+      rp := FALSE
+  if not (gCan and gCtl)
+    pv(string("EF-057 the debugger in the measuring cog, no BRK"), string("RIG FAIL: a canary or a trial control failed"))
+    return
+  if not rp
+    pv(string("EF-057 the debugger in the measuring cog, no BRK"), string("NO READING: a trial hung"))
+    return
+  if not gBrk
+    pv(string("EF-057 the debugger in the measuring cog, no BRK"), string("RIG FAIL: the BRK control did not show that a debug interrupt moves the read"))
+    return
+  ' the other cog's own trials must repeat
+  mo := -1
+  nr := 0
+  repeat t from N_BRKT + 2 to NT - 1
+    if tcog(t) == cN
+      nr += cmpt(t, pfirst(cN), TRUE)
+  nr += cmpt(bfirst(cN) + 2, bfirst(cN), FALSE)
+  if nr
+    pv3(string("EF-057 the debugger in the measuring cog, no BRK"), string("NO READING: the other cog's trials do not repeat (count, first offset, values)"), nr, mo, ma)
+    return
+  mo := -1
+  n := 0
+  repeat t from N_BRKT to NT - 1
+    if tcog(t) == cD
+      pd := t
+      pn := (t & 1) ? t - 1 : t + 1
+      n += cmpt(pd, pn, TRUE)
+  repeat t from 0 to N_BRKT - 1
+    if tcog(t) == cD
+      n += cmpt(t, (t & 1) ? t - 1 : t + 1, FALSE)
+  if n == 0
+    pv1(string("EF-057 the debugger in the measuring cog, no BRK"), string("NOT PERTURBED: every compared value of the debug cog equals the other cog's; debug cog"), cD)
+  else
+    pv3(string("EF-057 the debugger in the measuring cog, no BRK"), string("PERTURBED: values differ (count, first offset, debug cog's value)"), n, mo, ma)
+    p1(string("  the other cog's value"), mb)
+
+PRI pfirst(c) : t
+' The first plain trial in cog c.
+'
+' @param c - the cog
+' @returns t - the trial
+
+  t := (tcog(N_BRKT) == c) ? N_BRKT : N_BRKT + 1
+
+PRI bfirst(c) : t
+' The first BRK trial in cog c.
+'
+' @param c - the cog
+' @returns t - the trial
+
+  t := (tcog(0) == c) ? 0 : 1
+
+PRI cmpt(ta, tb, full) : n | c, s, b, i
+' Count the compared values that differ between two trials.  Every value is
+' a read less its own baseline, or a ruler or a flag.
+'
+' @param ta - one trial (the debug cog's, where they differ)
+' @param tb - the other trial
+' @param full - TRUE: the whole plain record; FALSE: a BRK trial's run A and NOP run
+' @returns n - the count
+
+' Local Variables:
+' @local c - the class
+' @local s - the sequence
+' @local b - a block
+' @local i - a field
+
+  n := cpart(ta, tb, RUN1, full ? 2 : 1)
+  if full
+    n += cpair(ta, tb, CAL0 + 2, CAL0) + cpair(ta, tb, CAL0 + 3, CAL0 + 1)
+    n += cpair(ta, tb, CAL0 + 6, CAL0 + 4) + cpair(ta, tb, CAL0 + 7, CAL0 + 5)
+    repeat c from 0 to NCLS - 1
+      b := CLS + c * CL_N
+      repeat i from 2 to 9
+        n += cpair(ta, tb, b + i, b + (i & 1))
+      n += craw(ta, tb, b + 10) + craw(ta, tb, b + 11)
+    repeat s from 0 to NSQ - 1
+      b := SQ + s * SQ_N
+      repeat i from 0 to SQ_N - 1
+        if i <> 2 and i <> 3
+          n += cpair(ta, tb, b + i, b + 2 + (i & 1))
+    n += cpart(ta, tb, RUN2, 2)
+
+PRI cpart(ta, tb, b, nb) : n | j, q
+' Compare a run A and its run B blocks: RA - P, R1 - P, RUL, XM, R2, R2b - R2.
+'
+' @param ta - one trial
+' @param tb - the other trial
+' @param b - the block
+' @param nb - how many run B blocks
+' @returns n - values that differ
+
+' Local Variables:
+' @local j - the run B
+' @local q - its block
+
+  n := cpair(ta, tb, b + 2, b) + cpair(ta, tb, b + 3, b + 1)
+  repeat j from 0 to nb - 1
+    q := b + 4 + j * RB_N
+    n += cpair(ta, tb, q + 2, q) + cpair(ta, tb, q + 3, q + 1) + craw(ta, tb, q + 4) + craw(ta, tb, q + 5)
+    n += craw(ta, tb, q + 6) + craw(ta, tb, q + 7) + cpair(ta, tb, q + 8, q + 6) + cpair(ta, tb, q + 9, q + 7)
+
+PRI cpair(ta, tb, o, b) : n
+' Whether field o less field b differs between two trials.
+'
+' @param ta - one trial
+' @param tb - the other trial
+' @param o - the field
+' @param b - its baseline field
+' @returns n - 1 when it differs
+
+  n := cnote(o, rv(ta, o) - rv(ta, b), rv(tb, o) - rv(tb, b))
+
+PRI craw(ta, tb, o) : n
+' Whether field o differs between two trials.
+'
+' @param ta - one trial
+' @param tb - the other trial
+' @param o - the field
+' @returns n - 1 when it differs
+
+  n := cnote(o, rv(ta, o), rv(tb, o))
+
+PRI cnote(o, va, vb) : n
+' Count one comparison, keeping the first that differs.
+'
+' @param o - the field
+' @param va - one trial's value
+' @param vb - the other's
+' @returns n - 1 when they differ
+
+  if va <> vb
+    n := 1
+    if mo < 0
+      mo := o
+      ma := va
+      mb := vb
+
+PRI v_resid() | i, c, t, k, a, l, ly
+' A fresh cog's first read against the last read before it in that cog.
+
+' Local Variables:
+' @local i - 0 the debug cog, 1 the other
+' @local c - the cog
+' @local t - the trial
+' @local k - one pair's reading
+' @local a - the reading over the pairs
+' @local l - the earlier trial's last X
+' @local ly - its last Y
+
+  repeat i from 0 to 1
+    c := i ? cN : cD
+    a := 0
+    repeat t from 2 to NT - 1
+      if tcog(t) == c and tran[t] and tran[t - 2]
+        l := rv(t - 2, H_LASTX)
+        ly := rv(t - 2, H_LASTY)
+        p4(string("RESIDUE t, first read X, last read of the trial before in this cog X, Y"), t, rv(t, H_B0X), l, ly)
+        p2(string("PRINT-ONLY t, first SINC1 zero burst's gain on X (B1 - B0)"), t, rv(t, H_B1X) - rv(t, H_B0X))
+        if l <> 0 and ly <> 0
+          if rv(t, H_B0X) == l and rv(t, H_B0Y) == ly
+            k := RS_CAR
+          elseif rv(t, H_B0X) == 0 and rv(t, H_B0Y) == 0
+            k := RS_CLR
+          else
+            k := RS_OTHER
+          a := mrg(a, k)
+    if not (gCan and gCtl)
+      pv1(string("EF-057 residue across COGINIT, cog"), string("RIG FAIL: a canary or a trial control failed"), c)
+    elseif a == MIXED
+      pv1(string("EF-057 residue across COGINIT, cog"), string("MIXED: the pairs disagree, see the RESIDUE lines"), c)
+    else
+      pv1(string("EF-057 residue across COGINIT, cog"), lookupz(a: string("NO READING: no pair scored"), {
+}       string("CARRIED: the first read equals the last read before it"), string("CLEARED: the first read is 0"), {
+}       string("OTHER, see the RESIDUE lines")), c)
+
+PRI mrg(acc, k) : r
+' Merge one reading into a reading over many: the same reading, or MIXED.
+'
+' @param acc - the reading so far (0 = none)
+' @param k - this reading
+' @returns r - the merged reading
+
+  if acc == 0
+    r := k
+  elseif acc <> k
+    r := MIXED
+  else
+    r := acc
+
+' ---------------------------------------------------------------- the classes
+
+PRI clsc(t, c) : k | b, kx, ky
+' A class's reading in one trial, both channels.
+'
+' @param t - the trial
+' @param c - the class
+' @returns k - a Q8_ reading
+
+' Local Variables:
+' @local b - the class block
+' @local kx - X's reading
+' @local ky - Y's reading
+
+  b := t * REC_N + CLS + c * CL_N
+  ' XMID = 1 alone gives Q8_NRUN; XEND then reads 0 (that poll cleared the flag)
+  if rr[b + 10] <> 0 or rr[b + 11] <> 1
+    k := Q8_NRUN
+  else
+    kx := cls1(b)
+    ky := cls1(b + 1)
+    k := (kx == ky) ? kx : Q8_OTHER
+
+PRI cls1(b) : k | bb, g1, g2, gl, g3
+' A class's reading on one channel.
+'
+' @param b - the index of the channel's B in rr
+' @returns k - a Q8_ reading
+
+' Local Variables:
+' @local bb - B
+' @local g1 - G1
+' @local g2 - G2
+' @local gl - G2L
+' @local g3 - G3
+
+  bb := rr[b]
+  g1 := rr[b + 2]
+  g2 := rr[b + 4]
+  gl := rr[b + 6]
+  g3 := rr[b + 8]
+  if bb == 0
+    k := Q8_NOB
+  elseif g1 == bb and g2 == bb and gl == bb and g3 == bb
+    k := Q8_UNCH
+  elseif g1 == bb and g2 == 0 and gl == 0 and g3 == 0
+    k := Q8_CMD
+  elseif g1 == bb and g2 == bb and gl == 0 and g3 == 0
+    k := Q8_READ
+  elseif g1 == bb and g2 == bb and gl == bb and g3 == 0
+    k := Q8_LATE
+  else
+    k := Q8_OTHER
+
+PRI v_class() | c, t, a, k, nx, nr, kx, pName
+' GETXACC in each non-Goertzel class, read in the cog without the debugger.
+
+' Local Variables:
+' @local c - the class
+' @local t - the trial
+' @local a - the reading over the trials that gave one
+' @local k - one trial's reading
+' @local nx - trials that gave no reading (B was 0, or the command did not run)
+' @local nr - trials read
+' @local kx - the last no-reading kind
+' @local pName - the class's name
+
+  repeat c from 0 to NCLS - 1
+    pName := lookupz(c: string("GETXACC class imm->pins $4000 (control)"), string("GETXACC class imm->LUT $0000"), {
+}     string("GETXACC class RDFAST->LUT $7002"), string("GETXACC class RDFAST->pins $8000"), {
+}     string("GETXACC class RDFAST->RGB $B006"), string("GETXACC class pins->DACs/WRFAST $C000"), {
+}     string("GETXACC class ADC->DACs/WRFAST $F002"))
+    a := nx := nr := kx := 0
+    repeat t from N_BRKT to NT - 1
+      if tcog(t) == cN and tran[t]
+        nr++
+        k := clsc(t, c)
+        if k == Q8_NOB or k == Q8_NRUN
+          nx++
+          kx := k
+        else
+          a := mrg(a, k)
+    if a == 0
+      a := kx
+    if nx
+      p2(string("  trials with no reading (B 0 or command not run), left out, of all"), nx, nr)
+    if not (gCan and gCtl)
+      pv(pName, string("RIG FAIL: a canary or a trial control failed"))
+    elseif not gC2
+      pv(pName, string("RIG FAIL: the $4000 control did not read UNCHANGED (EF-069), see the cls lines"))
+    elseif a == MIXED
+      pv(pName, string("MIXED: the trials disagree, see the cls lines"))
+    else
+      pv(pName, lookupz(a: string("NO READING: no trial"), string("UNCHANGED: every read equals B"), {
+}       string("CLEARED BY THE COMMAND: G2 and later read 0"), string("CLEARED BY A READ IN THE CLASS: G2L and G3 read 0"), {
+}       string("CLEARED BY THE LAST READ OR THE COMMAND'S END, NOT SEPARABLE: G3 reads 0"), string("OTHER, see the cls lines"), {
+}       string("NO READING: B was 0, a clear would not show"), string("NO READING: the command did not run as constructed (XFI)")))
+
+' ---------------------------------------------------------------- SINC2
+
+PRI s2c(t, s, n, ch) : kb, ki, kz, kf | b, c, d1, d2, d3, d4, d5
+' A SINC2 sequence's four readings on one channel.
+'
+' @param t - the trial
+' @param s - the sequence
+' @param n - its burst length
+' @param ch - the channel
+' @returns kb - the burst
+' @returns ki - the idle read
+' @returns kz - the SINC2 zero bursts
+' @returns kf - the SINC1 zero bursts after them
+
+' Local Variables:
+' @local b - the channel's sequence block
+' @local c - the channel's term
+' @local d1 - R1 - B
+' @local d2 - R2 - R1b
+' @local d3 - R3 - R2
+' @local d4 - R4 - R3
+' @local d5 - R5 - R4
+
+  b := t * REC_N + SQ + s * SQ_N + ch
+  c := ch ? CY : CX
+  d1 := rr[b + SB_R1X] - rr[b + SB_BX]
+  d2 := rr[b + SB_R2X] - rr[b + SB_R1BX]
+  d3 := rr[b + SB_R3X] - rr[b + SB_R2X]
+  d4 := rr[b + SB_R4X] - rr[b + SB_R3X]
+  d5 := rr[b + SB_R5X] - rr[b + SB_R4X]
+  if d1 == c * n * (n - 1) / 2
+    kb := SB_LAG
+  elseif d1 == c * n * (n + 1) / 2
+    kb := SB_NOLAG
+  else
+    kb := SB_OTHER
+  ki := idc(rr[b + SB_R1X], rr[b + SB_R1BX])
+  if d2 == 4 * n * c and d3 == 4 * n * c
+    kz := ZB_NOTF
+  elseif d2 == n * c and d3 == 0
+    kz := ZB_ONCE
+  elseif d2 == 0 and d3 == 0
+    kz := ZB_LOST
+  else
+    kz := ZB_OTHER
+  if d4 == n * c and d5 == 0
+    kf := Z1_FL
+  elseif d4 == 0 and d5 == 0
+    kf := Z1_NONE
+  else
+    kf := Z1_OTHER
+
+PRI idc(r, rb) : k
+' An idle read after r.
+'
+' @param r - the earlier read
+' @param rb - the idle read after it
+' @returns k - ID_HOLD, ID_CLR or ID_MOVE
+
+  if rb == r
+    k := ID_HOLD
+  elseif rb == 0
+    k := ID_CLR
+  else
+    k := ID_MOVE
+
+PRI ptc(t, j, ch) : k | b, q, c, e, da, i, dd
+' The SINC2 run B reading on one channel.
+'
+' @param t - the trial
+' @param j - the run B
+' @param ch - the channel
+' @returns k - a PT_ reading
+
+' Local Variables:
+' @local b - the run block
+' @local q - the run B block
+' @local c - the channel's term
+' @local e - R1 - P over C
+' @local da - RA - P
+' @local i - the landing
+' @local dd - R1 - P + R2 - (RA - P)
+
+  b := t * REC_N + RUN2
+  q := b + 4 + j * RB_N
+  c := ch ? CY : CX
+  da := rr[b + 2 + ch] - rr[b + ch]
+  e := rr[q + RB_R1X + ch] - rr[q + RB_PX + ch]
+  if e // c <> 0 or rr[q + RB_XM] <> 0 or rr[q + RB_RUL] <> SITE_EXP
+    return PT_NOLAND
+  e /= c
+  i := (1 + sqrt(1 + 8 * e)) / 2
+  if i * (i - 1) / 2 <> e or i < 2 or i > N_RUN - 1
+    return PT_NOLAND
+  dd := rr[q + RB_R1X + ch] - rr[q + RB_PX + ch] + rr[q + RB_R2X + ch] - da
+  if dd == 0
+    k := PT_PART
+  elseif dd == -c * i * (N_RUN - i) or dd == -c * (i - 1) * (N_RUN - i + 1) or dd == -c * (i + 1) * (N_RUN - i - 1)
+    k := PT_JCLR
+  elseif dd == rr[q + RB_R1X + ch]
+    k := PT_NOCLR
+  else
+    k := PT_OTHER
+
+PRI v_sinc2() | t, s, ch, kb, ki, kz, kf, ab, ai, az, af, ap, aq, j, g, kp, nl, na
+' The SINC2 verdicts, read in the cog without the debugger.
+
+' Local Variables:
+' @local t - the trial
+' @local s - the sequence
+' @local ch - the channel
+' @local kb - the burst reading
+' @local ki - the idle reading
+' @local kz - the SINC2 zero-burst reading
+' @local kf - the SINC1 zero-burst reading
+' @local ab - kb over everything
+' @local ai - ki over everything
+' @local az - kz over everything
+' @local af - kf over everything
+' @local ap - the run B reading over the landed reads
+' @local aq - the idle read after a landed read, over them all
+' @local j - the run B
+' @local g - the gate held
+' @local kp - one run B reading on one channel
+' @local nl - run B readings not landed
+' @local na - run B readings in all
+
+  ab := 0
+  ai := 0
+  az := 0
+  af := 0
+  ap := 0
+  aq := 0
+  nl := 0
+  na := 0
+  repeat t from N_BRKT to NT - 1
+    if tcog(t) == cN and tran[t]
+      repeat s from 2 to 3
+        repeat ch from 0 to 1
+          kb, ki, kz, kf := s2c(t, s, (s == 2) ? N_A : N_B, ch)
+          ab := mrg(ab, kb)
+          ai := mrg(ai, ki)
+          az := mrg(az, kz)
+          af := mrg(af, kf)
+      repeat j from 0 to 1
+        repeat ch from 0 to 1
+          kp := ptc(t, j, ch)
+          na++
+          if kp == PT_NOLAND
+            nl++                        ' counted and printed, not merged
+          else
+            ap := mrg(ap, kp)
+            aq := mrg(aq, idc(rv(t, RUN2 + 4 + j * RB_N + RB_R2X + ch), rv(t, RUN2 + 4 + j * RB_N + RB_R2BX + ch)))
+  if ap == 0 and nl > 0
+    ap := PT_NOLAND
+    aq := ID_NOLAND
+  g := gCan and gCtl and gS1
+  pv(string("SINC2 burst of N from J = 0"), sv(g, ab, lookupz(ab: 0, string("LAG: d1 = C*N(N-1)/2, the EF-070 trail; J holds N*C"), {
+}   string("NO LAG: d1 = C*N(N+1)/2"), string("OTHER, see the seq lines"))))
+  pv(string("SINC2 idle read after a burst"), sv(g, ai, lookupz(ai: 0, string("HOLDS: R1b = R1 1000 clocks later"), {
+}   string("CLEARED: R1b = 0"), string("MOVES, see the seq lines"))))
+  pv(string("SINC2 zero burst in SINC2 mode"), sv(g, az, lookupz(az: 0, string("NOT FLUSHED: each of two zero bursts adds 4*N*C; the held first stage stays"), {
+}   string("FLUSHED ONCE: N*C, then 0"), string("LOST AT THE NEW COMMAND: 0, 0"), string("OTHER, see the seq lines"))))
+  pv(string("SINC1 zero burst after the SINC2 ones"), sv(g, af, lookupz(af: 0, string("FLUSHES THE FIRST STAGE: N*C once, then 0"), {
+}   string("NOTHING HELD: 0, 0"), string("OTHER, see the seq lines"))))
+  g := gCan and gCtl and gP1
+  p2(string("SINC2 read inside: run B readings (run, channel) not landed and left out, of all"), nl, na)
+  pv(string("SINC2 read inside a burst"), sv(g, ap, lookupz(ap: 0, string("PARTITIONS: R1 - P + R2 = RA - P; the first stage is not cleared"), {
+}   string("THE READ ALSO CLEARS THE FIRST STAGE: dd = -C*i(N-i)"), string("NO CLEAR WHILE RUNNING: dd = R1"), {
+}   string("OTHER, see the run2 lines"), string("NO READING: no read landed inside the burst"))))
+  pv(string("SINC2 idle read after a read inside a burst"), sv(g, aq, lookupz(aq: 0, string("HOLDS: R2b = R2"), {
+}   string("CLEARED: R2b = 0"), string("MOVES, see the run2 lines"), string("NO READING: no read landed inside the burst"))))
+
+PRI sv(g, a, pText) : p
+' The verdict text for a gated reading.
+'
+' @param g - the gate held
+' @param a - the reading over everything
+' @param pText - the reading's text
+' @returns p - the text to print
+
+  if not g
+    p := string("RIG FAIL: a canary, a trial control or the SINC1 control it rests on failed")
+  elseif a == 0
+    p := string("NO READING: no trial")
+  elseif a == MIXED
+    p := string("MIXED: the trials, lengths or channels disagree, see the raw lines")
+  else
+    p := pText
+
+' ---------------------------------------------------------------- printing
+
+PRI p0(pS)
+' Print a hub string.
+'
+' @param pS - the string
+
+  debug(zstr_(pS))
+
+PRI p1(pS, a)
+' Print a hub string and one value.
+'
+' @param pS - the string
+' @param a - the value
+
+  debug(zstr_(pS), " ", sdec_(a))
+
+PRI p2(pS, a, b)
+' Print a hub string and two values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+
+  debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b))
+
+PRI p3(pS, a, b, c)
+' Print a hub string and three values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+
+  debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b), " ", sdec_(c))
+
+PRI p4(pS, a, b, c, d)
+' Print a hub string and four values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+' @param d - fourth value
+
+  debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b), " ", sdec_(c), " ", sdec_(d))
+
+PRI ph4(pS, a, b, c, d)
+' Print a hub string and four values in hex.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+' @param d - fourth value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b), " ", uhex_long_(c), " ", uhex_long_(d))
+
+PRI prw(t, pS, o, n)
+' Print n recorded values of trial t from offset o.
+'
+' @param t - the trial
+' @param pS - the block's name
+' @param o - the offset
+' @param n - the count
+
+  debug("RAW t", udec_(t), " ", zstr_(pS), " ", sdec_long_array_(@rr[t * REC_N + o], n))
+
+PRI pv(pItem, pText)
+' Print one verdict line.
+'
+' @param pItem - the item
+' @param pText - the verdict
+
+  debug("VERDICT ", zstr_(pItem), ": ", zstr_(pText))
+
+PRI pv1(pItem, pText, a)
+' Print one verdict line with a value.
+'
+' @param pItem - the item
+' @param pText - the verdict
+' @param a - the value
+
+  debug("VERDICT ", zstr_(pItem), ": ", zstr_(pText), " ", sdec_(a))
+
+PRI pv3(pItem, pText, a, b, c)
+' Print one verdict line with three values.
+'
+' @param pItem - the item
+' @param pText - the verdict
+' @param a - first value
+' @param b - second value
+' @param c - third value
+
+  debug("VERDICT ", zstr_(pItem), ": ", zstr_(pText), " ", sdec_(a), " ", sdec_(b), " ", sdec_(c))
+
+' ===========================================================================
+'  THE WORKER -- cog code; PTRA = @blk; the record goes to blk[2] on
+' ===========================================================================
+DAT             org     0               ' ---- Measuring Worker ----
+w_ent           getxacc gx_                     ' the fresh cog's first read
+                mov     gy_, 0-0
+                getct   t1_                     ' the worker's first GETCT
+                getct   ta_                     ' a back-to-back GETCT pair: BASE
+                getct   tb_
+                mov     ptrb, ptra
+                add     ptrb, #8                ' H_B0X
+                call    #put                    ' H_B0X, H_B0Y
+                mov     v_, t1_
+                call    #put1                   ' H_T1
+                mov     v_, tb_
+                sub     v_, ta_
+                call    #put1                   ' H_BASE
+                cogid   v_
+                call    #put1                   ' H_COG
+                rdlong  kind_, ptra[1]
+                mov     v_, kind_
+                call    #put1                   ' H_KIND
+                andn    dch_, gmask_            ' no DAC and pin group 0 in every Goertzel word
+                andn    dz1_, gmask_
+                andn    dz2_, gmask_
+                andn    dcal_, gmask_
+                andn    dr1_, gmask_
+                andn    dr2_, gmask_
+                andn    mk1_, gmask_
+                andn    mk2_, gmask_
+                setluts #0                      ' LUT sharing off
+                wrpin   #0, #PIN                ' P3: smart pin off
+                drvl    #PIN                    ' P3 driven low
+                setxfrq frq_                    ' one NCO rollover per clock
+                mov     z_, #$1FF               ' the same long in every LUT entry
+.fill           wrlut   lutv_, z_
+                djnf    z_, #.fill
+                mov     z_, #$1FF               ' read all 512 back
+.chk            rdlut   t_, z_
+                cmp     t_, lutv_               wz
+        if_nz   add     lutf_, #1
+                djnf    z_, #.chk
+                waitx   ##WAIT_PIN
+                mov     site_, #1
+                call    #pin_check
+                mov     bd_, dz1_
+                mov     bs_, sz_
+                call    #brd                    ' H_B1X, H_B1Y: after the first SINC1 zero burst
+
+' ---- CAL: P3 low, then high, then low again ---------------------------------
+                mov     v_, #CAL0
+                call    #at
+                call    #cal
+                drvh    #PIN
+                mov     pinexp_, #1
+                waitx   ##WAIT_PIN
+                mov     site_, #2
+                call    #cal
+                drvl    #PIN
+                mov     pinexp_, #0
+                waitx   ##WAIT_PIN
+                mov     site_, #3
+                call    #pin_check
+
+' ---- SINC1 run A and two run B ---------------------------------------------
+                mov     v_, #RUN1
+                call    #at
+                mov     mr_, dr1_
+                call    #runa
+                mov     b_site, nop_
+                mov     dly_, #DLY0
+                call    #runb
+                cmp     kind_, #K_BRK           wz
+        if_z    mov     b_site, brk_tpl_        ' the BRK trial's second run B
+        if_nz   mov     dly_, #DLY1
+                call    #runb
+                mov     b_site, nop_
+                cmp     kind_, #K_BRK           wz
+        if_z    jmp     #t_end
+
+' ---- the seven classes ------------------------------------------------------
+                mov     v_, #CLS
+                call    #at
+                mov     cn_, #0
+.cl             alts    cn_, #ctab_
+                mov     cd_, 0-0
+                andn    cd_, cmask_             ' no DAC, pin output or hub write
+                alts    cn_, #cftab_
+                mov     cf_, 0-0
+                call    #clsrun
+                add     cn_, #1
+                cmp     cn_, #NCLS              wz
+        if_nz   jmp     #.cl
+
+' ---- the sequences: SINC1 64, 65, then SINC2 64, 65 ------------------------
+                mov     v_, #SQ
+                call    #at
+                mov     mk_, mk1_
+                mov     mz_, dz1_
+                mov     nn_, #N_A
+                call    #seq
+                mov     nn_, #N_B
+                call    #seq
+                mov     mk_, mk2_
+                mov     mz_, dz2_
+                mov     nn_, #N_A
+                call    #seq
+                mov     nn_, #N_B
+                call    #seq
+
+' ---- SINC2 run A and two run B ---------------------------------------------
+                mov     v_, #RUN2
+                call    #at
+                mov     mr_, dr2_
+                call    #runa
+                mov     dly_, #DLY0
+                call    #runb
+                mov     dly_, #DLY1
+                call    #runb
+
+' ---- the last read, the counters, DONE -------------------------------------
+t_end           mov     site_, #9
+                call    #pin_check
+                mov     v_, #H_LASTX
+                call    #at
+                call    #rd                     ' H_LASTX, H_LASTY
+                mov     v_, lutf_
+                call    #put1                   ' H_LUTF
+                mov     v_, pinf_
+                call    #put1                   ' H_PINF
+                mov     v_, pinl_
+                call    #put1                   ' H_PINL
+                mov     v_, xfif_
+                call    #put1                   ' H_XFIF
+                mov     v_, xfil_
+                call    #put1                   ' H_XFIL
+                mov     v_, bzc_
+                call    #put1                   ' H_BZ
+                wrlong  donev_, ptra            ' DONE: the last hub write
+                cogid   t_
+                cogstop t_
+
+' ---- CAL at the present P3 level: zero burst, P, 64-clock burst, zero burst, R
+cal             call    #pin_check
+                mov     bd_, dz1_
+                mov     bs_, sz_
+                call    #bnr
+                call    #rd                     ' P
+                mov     bd_, dcal_
+                mov     bs_, sk_
+                call    #bnr
+                mov     bd_, dz1_
+                mov     bs_, sz_
+                jmp     #brd                    ' R
+
+' ---- one sequence: mk_ the mode, mz_ its zero-burst word, nn_ the length ----
+seq             mov     site_, #4
+                call    #pin_check
+                mov     dk_, mk_
+                or      dk_, nn_
+                mov     bd_, dz1_
+                mov     bs_, sz_
+                call    #brd                    ' B0s
+                call    #brd                    ' B
+                mov     bd_, dk_
+                mov     bs_, sk_
+                call    #brd                    ' R1
+                waitx   ##WAIT_GAP
+                call    #rd                     ' R1b
+                mov     bd_, mz_
+                mov     bs_, sz_
+                call    #brd                    ' R2
+                call    #brd                    ' R3
+                mov     bd_, dz1_
+                call    #brd                    ' R4
+                call    #brd                    ' R5
+                mov     site_, #5
+                jmp     #pin_check
+
+' ---- run A: mr_ the burst word ---------------------------------------------
+runa            call    #pre
+                call    #rd                     ' P
+                mov     bd_, mr_
+                mov     bs_, sk_
+                jmp     #brd                    ' RA
+
+' ---- run B: mr_ the burst word, dly_ the wait, b_site the site --------------
+runb            call    #pre
+                call    #rd                     ' P
+                xinit   mr_, sk_
+                getct   ta_
+b_site          nop                             ' the site: NOP, or the BRK word
+                getct   tb_
+                waitx   dly_
+                getxacc gx_                     ' R1, inside the burst
+                mov     gy_, 0-0
+                pollxfi                 wc      ' C = 1: the burst had ended
+                wrc     xm_
+                call    #put                    ' R1
+                mov     v_, tb_
+                sub     v_, ta_
+                call    #put1                   ' RUL
+                mov     v_, xm_
+                call    #put1                   ' XM
+                waitx   ##WAIT_IDLE
+                mov     site_, #6
+                cmp     xm_, #0                 wz      ' XM = 1: that poll saw the end and cleared the flag (SD:2183)
+        if_z    call    #xfi_end                ' XM = 0: the streamer must have finished by now
+                call    #rd                     ' R2
+                jmp     #rd                     ' R2b
+
+' ---- one class: cd_ the command, cf_ 1 for the RDFAST classes ---------------
+clsrun          call    #pre
+                call    #put                    ' B
+                call    #rd                     ' G1, idle
+                tjz     cf_, #.go
+                rdfast  #0, ptra                ' the FIFO ready for the RDFAST classes
+.go             xinit   cd_, cs_
+                getxacc gx_                     ' G2, the next instruction
+                mov     gy_, 0-0
+                mov     g2x_, gx_
+                mov     g2y_, gy_
+                waitx   #G2L_WAIT
+                getxacc gx_                     ' G2L
+                mov     gy_, 0-0
+                pollxfi                 wc      ' C = 0: the command still runs
+                wrc     xm_
+                mov     g3x_, gx_
+                mov     g3y_, gy_
+                mov     gx_, g2x_
+                mov     gy_, g2y_
+                call    #put                    ' G2
+                mov     gx_, g3x_
+                mov     gy_, g3y_
+                call    #put                    ' G2L
+                waitx   ##WAIT_IDLE
+                pollxfi                 wc      ' C = 1: the command has ended (meaningful only after XMID = 0)
+                wrc     xe_
+                call    #rd                     ' G3
+                mov     v_, xm_
+                call    #put1                   ' XMID
+                mov     v_, xe_
+                jmp     #put1                   ' XEND
+
+' ---- preamble: charge burst, zero burst, B into gx_/gy_ (retried while 0) ---
+pre             mov     tries_, #0
+.again          add     tries_, #1
+                mov     bd_, dch_
+                mov     bs_, sk_
+                call    #bnr                    ' charge burst
+                mov     bd_, dz1_
+                mov     bs_, sz_
+                call    #bnr                    ' zero burst: the first stage ends at 0
+                getxacc gx_                     ' B
+                mov     gy_, 0-0
+                tjnz    gx_, #.done
+                cmp     tries_, #MAXTRY         wz
+        if_nz   jmp     #.again
+                add     bzc_, #1
+.done           ret
+
+' ---- point PTRB at record offset v_ ----------------------------------------
+at              mov     ptrb, v_
+                shl     ptrb, #2
+                add     ptrb, ptra
+        _ret_   add     ptrb, #8
+
+' ---- a burst (bd_, bs_), the wait, then a read; or the read alone ----------
+brd             call    #bnr
+rd              getxacc gx_
+                mov     gy_, 0-0
+put             wrlong  gx_, ptrb++
+        _ret_   wrlong  gy_, ptrb++
+put1    _ret_   wrlong  v_, ptrb++
+
+' ---- a burst (bd_, bs_) and the wait, no read ------------------------------
+bnr             xinit   bd_, bs_
+                waitx   ##WAIT_IDLE
+xfi_end         pollxfi                 wc      ' the streamer must have finished
+        if_nc   add     xfif_, #1
+        if_nc   mov     xfil_, site_
+                ret
+
+pin_check       testp   #PIN                    wc
+                wrc     t_
+                cmp     t_, pinexp_             wz
+        if_nz   add     pinf_, #1
+        if_nz   mov     pinl_, site_
+                ret
+
+' ---- data (the COGINIT load sets every long) --------------------------------
+nop_            long    0
+donev_          long    DONE_V
+frq_            long    FRQ
+lutv_           long    LUTV
+gmask_          long    G_MASK
+cmask_          long    C_MASK
+sk_             long    IMM_K
+sz_             long    IMM_Z
+cs_             long    0
+dch_            long    MODE_S1 | N_CHG
+dz1_            long    MODE_S1 | N_Z
+dz2_            long    MODE_S2 | N_Z
+dcal_           long    MODE_S1 | N_CAL
+dr1_            long    MODE_S1 | N_RUN
+dr2_            long    MODE_S2 | N_RUN
+mk1_            long    MODE_S1
+mk2_            long    MODE_S2
+ctab_           long    CL_IMMP, CL_IMML, CL_RFL, CL_RFP, CL_RGB, CL_PIN, CL_ADC
+cftab_          long    0, 0, 1, 1, 1, 0, 0
+lutf_           long    0
+pinf_           long    0
+pinl_           long    0
+xfif_           long    0
+xfil_           long    0
+bzc_            long    0
+pinexp_         long    0
+brk_tpl_                                        ' the BRK word the BRK trial copies to the site
+                debug("BRK")
+w_end
+gx_             res     1
+gy_             res     1
+v_              res     1
+t_              res     1
+t1_             res     1
+ta_             res     1
+tb_             res     1
+kind_           res     1
+z_              res     1
+site_           res     1
+bd_             res     1
+bs_             res     1
+mr_             res     1
+dly_            res     1
+xm_             res     1
+xe_             res     1
+tries_          res     1
+cn_             res     1
+cd_             res     1
+cf_             res     1
+g2x_            res     1
+g2y_            res     1
+g3x_            res     1
+g3y_            res     1
+mk_             res     1
+mz_             res     1
+nn_             res     1
+dk_             res     1
+w_last          res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

@@ -1,0 +1,1473 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pa-instruction-flow.spin2
+''   Purpose....  Four instruction-flow and cog questions, arms A to D, each
+''                with controls that must come out both ways.  No pins are
+''                used.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  No pins
+  are touched.  Build pnut-ts -d.  Cog 0 supervises and prints; no other cog
+  has the debugger.  Every step runs in a fresh worker cog that writes its
+  record to hub and DONE last; the supervisor stops a worker that has not
+  finished in STEP_MS and reports that step as hung.  Results print before
+  verdicts, and every reading not named below is printed raw as OTHER or
+  NO READING.
+
+ARM A  COGATN.
+  A mask: does COGATN use D[15:8] on the 8-cog part?  Seven listener cogs and
+  cog 0 make all eight cogs.  Per case every cog clears its own attention flag
+  (POLLATN), the supervisor waits until all seven listeners have cleared,
+  strobes with COGATN(mask), waits ATN_US, then every cog reads its own flag.
+  The case's record is the set of cogs that saw attention, bit n = cog n.
+    Controls     mask 0: no cog sees attention; mask 1 << n, n = 0..7: exactly
+                 cog n sees it (cog 0's own bit is the self strobe of EF-099).
+    Cases        mask 1 << b, b = 8..15, and mask $FF00.
+    Readings     per upper bit: IGNORED (no cog) or ALIASED (exactly cog b-8);
+                 $FF00: no cog, or exactly cogs 0..7.  The arm reads IGNORED or
+                 ALIASED when all nine cases agree on it, OTHER when all nine
+                 are neither, else MIXED.
+  A interrupt: does a self strobe raise the attention interrupt?  A worker arms
+  INT1 on event 14 (attention); its ISR counts.  Each window is an
+  interruptible DJNZ loop of IDLE_N passes (no WAITX, no REP).
+    Negative     nothing strobes: count 0.
+    Positive     cog 0 strobes the worker: count 1 or more.
+    Premise      with INT1 off, a self strobe sets the flag (EF-099) and the
+                 ISR does not run.
+    Readings     self strobe with INT1 armed: INTERRUPTS (the count equals the
+                 positive control's), FLAG ONLY (count 0, flag set), NEITHER
+                 (count 0, flag clear).  Three fresh workers must agree.
+
+ARM B  COGINIT S -> PTRB and SETQ -> PTRA width.  The started cog's first
+  instructions write PTRB and PTRA to hub at H_REC.  Started by inline PASM so
+  SETQ is present or absent by case.  Load form (D = COGEXEC_NEW) and hub-exec
+  form (D = HUBEXEC_NEW); S carries the image address in bits 19..0 and a
+  pattern in bits 31..20.
+    Controls     S with bits 31..20 clear in each form: PTRB = S.  A load-form
+                 start with SETQ Q = $0001_2340, below bit 20: PTRA = Q, so
+                 the SETQ path is shown to work before its width is read.
+    Readings     PTRB: FULL (= S) or LOW20 (= S[19:0]); PTRA after SETQ: FULL
+                 (= Q) or LOW20 (= Q[19:0]); PTRA with no SETQ: ZERO (the
+                 P2 Documentation's statement).  A case whose cog never
+                 reports reads DID NOT START.  With no SETQ, a PTRA that is
+                 not 0 may be a Q left by an earlier SETQ in cog 0's
+                 interpreter rather than a departure from the documentation;
+                 it reads OTHER with its raw value, never a width.
+
+ARMS C AND D  Timing.  One worker per case and repeat.  Each pass syncs on a
+  hub read of the slot long, waits K clocks (K = 0..7, eight passes), takes
+  GETCT, runs the case, takes GETCT.  The interval less the back-to-back
+  GETCT interval (BASE, measured, not assumed) is the case's cost.
+    Controls     BASE flat; NOP NOP costs 4, WAITX #10 costs 12, WAITX #11
+                 costs 13 (one-clock resolution), each flat (instruction CSV
+                 rows NOP, WAITX); a hub WRLONG gives eight distinct costs
+                 across the eight passes, so the sweep reaches every hub
+                 phase (the instruction CSV, WRLONG {#}D,{#}S/P at line 247 of
+                 the file, gives 3...10 in cog execution: eight values).  The
+                 same four in hub execution gate the hub cases.
+    Stability    every case has three repeats; a case reads only if its
+                 lowest and highest cost agree across the repeats.
+
+ARM C  The first instruction after a taken branch: 4 clocks or 5?  Each form
+  branches to a NOP, then GETCT, so the cost is the branch plus the first
+  instruction after it.  Forms: JMP #rel, JMP #\abs, JMP D, TJZ taken, and
+  JMP to a cancelled (if_c, C clear) first instruction.  Each must be flat.
+    Readings     6 FOUR (the table's 4-clock JMP and a 2-clock NOP, or a
+                 2-clock JMP and a 4-clock first instruction); 7 FIVE (a
+                 2-clock JMP and a 5-clock first instruction); 8 FOUR ADDED;
+                 9 FIVE ADDED.  The arm reads one of them when all forms agree
+                 on it; OTHER when every form's cost is unrecognised (the line
+                 says whether they are one cost); NO READING when every form
+                 varied; else MIXED.
+    Nearby       TJZ not taken, then a NOP: must cost less than every taken
+                 form, else RIG FAIL; read as 4 (the table's 2) or OTHER.
+    Second       JMP to NOP NOP: two more than JMP #rel, else OTHER.
+    Hub          JMP D hub to a long-aligned hub NOP: lowest cost 15 (MIN 13)
+                 or 16 (MIN 14); highest at most 22 (the table's 20 plus 2).
+
+ARM D  CALLA / CALLB: is the extra clock the PTRx straddle or the target's
+  alignment?  The case is the call plus the first instruction (a NOP) at its
+  target; RETA / RETB are timed to the same target.
+    Cog          CALLA, RETA with PTRx at slot + 0, 1, 2, 3; CALLB, RETB at
+                 slot + 0, 1.  STRADDLE +1: every offset's lowest and highest
+                 cost one more than offset 0's; NO STRADDLE COST: equal.
+                 CALLA at offset 0 against CALL: one more reads +1 OVER CALL.
+    Hub          CALLA D at (target aligned, offset 0), (aligned, 1),
+                 (unaligned, 0), (unaligned, 1); CALLB D at the same four.
+                 Lowest costs against (aligned, 0): STRADDLE ONLY, ALIGNMENT
+                 ONLY, BOTH, NEITHER.  JMP D to the same two targets reads the
+                 alignment cost the P2 Documentation gives for hub branches.
+    Premises     each call wrote its return address at its PTRx; the
+                 unaligned target is one byte past a long in the same hub bank
+                 as the aligned one.
+
+NOT MEASURED
+  COGATN bits 16..31, the immediate form, attention latency; the attention
+  interrupt on INT2/INT3; PTRB with bit 19 set; COGINIT of a specific cog; LUT
+  execution; hub RETA/RETB; the PTRx straddle for PTRA/PTRB writes other than
+  the call.  One board, N = 1.
+
+HOW TO RUN
+  Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
+  once; run time not measured; nothing attached; no power-cycle needed;
+  nothing is written to flash.  Arm A starts cogs 1 to 7, so on a visit that
+  also runs test-evidence-trust-pk-cog-lifecycle.spin2, load this one after
+  it, never between its power-cycle and its load.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001
+                                        ' no pins are used by any arm
+  REC_N           = 24
+  R_DONE          = 0                   ' the worker writes DONE_V here last
+  R_P1            = 1                   ' PTRA / PTRB value of a timed case
+  R_P2            = 2                   ' branch target held in a register
+  R_P3            = 3                   ' hub long the sweep syncs on
+  R_P4            = 4                   ' long placed at PTRx before each pass
+  R_P5            = 5                   ' address of the case routine
+  R_V             = 6                   ' eight intervals, then the long at PTRx
+  DONE_V          = $0D0E_0D0E
+  SENT            = $5E5E_5E5E          ' "not written"
+  STEP_MS         = 50
+  STACK_ROOM      = 8_192               ' room kept above the program for the Spin2 stack
+  H_REC           = $1_F000             ' fixed hub record arm B's started cog writes
+
+  N_PH            = 8                   ' passes per timed case, one per hub phase
+  N_T             = 3                   ' repeats of each timed case
+  ATN_US          = 100                 ' wait after a strobe before flags are read
+  IDLE_N          = 1_000               ' DJNZ passes of an interrupt window
+  EV_ATN          = 14                  ' interrupt source: attention requested
+
+  AB_PH           = 0                   ' arm A mask block: phase
+  AB_SD           = 1                   ' strobe done
+  AB_ACK          = 2                   ' eight acknowledgements, by cog id
+  AB_RS           = 10                  ' eight results, (phase << 8) | seen, by cog id
+  AB_N            = 18
+  A_NM            = 18                  ' mask cases: 0, bits 0..15, $FF00
+
+  I_READY         = 1                   ' arm A interrupt worker: ready for the other cog's strobe
+  I_HDONE         = 2                   ' the other cog's strobe is done
+  I_V             = 6                   ' n0, c1, f1, c2, f2, c3, f3, id
+
+  I_INT           = 1                   ' arm A interrupt classes
+  I_FLAG          = 2
+  I_NEITHER       = 3
+  I_OTHER         = 4
+  I_RIG           = 5
+  I_HUNG          = 6
+
+  B_NC            = 9                   ' arm B cases
+  B_FULL          = 1
+  B_LOW           = 2
+  B_ZERO          = 3
+  B_HUNG          = 4
+  B_OTH           = 0
+
+  K_BASE          = 0                   ' timed cases
+  K_NOP2          = 1
+  K_WX10          = 2
+  K_WX11          = 3
+  K_WRL           = 4
+  J_REL           = 5
+  J_ABS           = 6
+  J_REG           = 7
+  J_TJZ           = 8
+  J_CAN           = 9
+  J_NT            = 10
+  J_TWO           = 11
+  H_BASE          = 12
+  H_NOP2          = 13
+  H_WX10          = 14
+  H_WX11          = 15
+  HJ_A            = 16
+  HJ_U            = 17
+  Q_CALL          = 18
+  QA_0            = 19
+  QA_1            = 20
+  QA_2            = 21
+  QA_3            = 22
+  QB_0            = 23
+  QB_1            = 24
+  RA_0            = 25
+  RA_1            = 26
+  RA_2            = 27
+  RA_3            = 28
+  RB_0            = 29
+  RB_1            = 30
+  HA_A0           = 31
+  HA_A1           = 32
+  HA_U0           = 33
+  HA_U1           = 34
+  HB_A0           = 35
+  HB_A1           = 36
+  HB_U0           = 37
+  HB_U1           = 38
+  NC              = 39
+
+  C_OTHER         = 0                   ' arm C readings
+  C_FOUR          = 1
+  C_FIVE          = 2
+  C_FOURADD       = 3
+  C_FIVEADD       = 4
+  C_NR            = 5
+
+VAR ' ---- Rig State ----
+  long  rec[REC_N]
+  long  ab[AB_N]                        ' arm A mask block
+  long  lcog[8]                         ' listener cog ids
+  long  avec[A_NM]                      ' cogs that saw attention, per mask case
+  long  icls[N_T]                       ' arm A interrupt class per repeat
+  long  islf[N_T]                       ' flag after the self strobe, per repeat
+  long  ioth[N_T]                       ' flag after the other cog's strobe, per repeat
+  long  bpb[B_NC]                       ' arm B PTRB, PTRA, S, Q, done
+  long  bpa[B_NC]
+  long  bs[B_NC]
+  long  bq[B_NC]
+  long  bok[B_NC]
+  long  slotb[16]                       ' hub longs the timed PTRx writes and reads use
+  long  tok[NC * N_T]                   ' per case and repeat: finished, lowest, highest,
+  long  tmn[NC * N_T]                   ' distinct values, long at PTRx
+  long  tmx[NC * N_T]
+  long  tdc[NC * N_T]
+  long  tpr[NC * N_T]
+  long  gBase                           ' back-to-back GETCT interval
+  long  gCog                            ' cog-execution timing controls passed
+  long  gHub                            ' hub-execution timing controls passed
+  long  guardEnd
+
+PUB main()
+'' Run arms A to D and print every reading and verdict.
+''
+
+  p0(string("=== test-evidence-trust-pa-instruction-flow ==="))
+  if @guardEnd + STACK_ROOM > H_REC
+    p1(string("RIG FAIL: the program reaches the fixed hub record"), @guardEnd)
+  else
+    arm_a_mask()
+    arm_a_int()
+    arm_b()
+    t_all()
+    t_controls()
+    arm_c()
+    arm_d()
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+PRI go(pImg) : ok | cog, t0
+' Run one step in a fresh worker cog and wait for its DONE.
+'
+' @param pImg - hub address of the worker image
+' @returns ok - TRUE when the worker wrote DONE in time
+
+' Local Variables:
+' @local cog - the worker cog
+' @local t0 - CT at the launch
+
+  rec[R_DONE] := 0
+  cog := coginit(COGEXEC_NEW, pImg, @rec)
+  if cog < 0
+    p0(string("RIG FAIL: no free cog for a step"))
+    return FALSE
+  t0 := getct()
+  repeat until rec[R_DONE] == DONE_V
+    if getct() - t0 > clkfreq / 1000 * STEP_MS
+      cogstop(cog)
+      p0(string("STEP HUNG: no DONE within the step limit"))
+      return FALSE
+  cogstop(cog)
+  ok := TRUE
+
+' ---------------------------------------------------------------- arm A, mask
+
+PRI a_mask(k) : m
+' The COGATN mask of case k: 0, then bits 0..15, then $FF00.
+'
+' @param k - the case
+' @returns m - the mask
+
+  if k == 0
+    m := 0
+  elseif k <= 16
+    m := 1 << (k - 1)
+  else
+    m := $FF00
+
+PRI a_case(ph, m, sup, n) : v | i, t0, s0
+' One mask case: clear every flag, strobe, read every flag.
+'
+' @param ph - the phase number of this case
+' @param m - the mask
+' @param sup - this cog's id
+' @param n - the number of listeners
+' @returns v - bit n set when cog n saw attention, or -1 when a listener hung
+
+' Local Variables:
+' @local i - listener index
+' @local t0 - CT at the start of a wait
+' @local s0 - this cog's own flag after the strobe
+
+  ab[AB_SD] := 0
+  ab[AB_PH] := ph
+  s0 := pollatn()                       ' clear this cog's flag
+  t0 := getct()
+  repeat i from 0 to n - 1
+    repeat until ab[AB_ACK + lcog[i]] == ph
+      if getct() - t0 > clkfreq / 1000 * STEP_MS
+        return -1
+  cogatn(m)
+  waitus(ATN_US)
+  s0 := pollatn()
+  ab[AB_SD] := ph
+  t0 := getct()
+  repeat i from 0 to n - 1
+    repeat until (ab[AB_RS + lcog[i]] >> 8) == ph
+      if getct() - t0 > clkfreq / 1000 * STEP_MS
+        return -1
+  v := 0
+  if s0 <> 0
+    v := 1 << sup
+  repeat i from 0 to n - 1
+    v |= (ab[AB_RS + lcog[i]] & 1) << lcog[i]
+
+PRI a_up(b, v) : cls
+' Class of one upper-bit case: 1 IGNORED, 2 ALIASED, 0 other.
+'
+' @param b - the mask bit, 8..15, or 16 for $FF00
+' @param v - the cogs that saw attention
+' @returns cls - the class
+
+  cls := 0
+  if v == 0
+    cls := 1
+  elseif b < 16 and v == 1 << (b - 8)
+    cls := 2
+  elseif b == 16 and v == $FF
+    cls := 2
+
+PRI arm_a_mask() | sup, n, c, have, k, ctl, hung, cls, nI, nA
+' COGATN with bits above cog 7, against every cog's flag.
+'
+
+  sup := cogid()
+  longfill(@ab, 0, AB_N)
+  have := 1 << sup
+  n := 0
+  repeat 7
+    c := coginit(COGEXEC_NEW, @l_ent, @ab)
+    if c < 0
+      quit
+    lcog[n++] := c
+    have |= 1 << c
+  p2(string("A mask: supervisor cog, cogs running (must be $FF)"), sup, have)
+  if n <> 7 or have <> $FF
+    k := 0
+    repeat while k < n
+      cogstop(lcog[k++])
+    pv(string("A mask"), string("RIG FAIL, the eight cogs could not all be started"))
+    return
+  hung := FALSE
+  repeat k from 0 to A_NM - 1
+    avec[k] := a_case(k + 1, a_mask(k), sup, n)
+    if avec[k] == -1
+      hung := TRUE
+  repeat k from 0 to n - 1
+    cogstop(lcog[k])
+  repeat k from 0 to A_NM - 1
+    p2(string("A mask: mask, cogs that saw attention (bit n = cog n)"), a_mask(k), avec[k])
+  ctl := avec[0] == 0
+  repeat k from 1 to 8
+    if avec[k] <> 1 << (k - 1)
+      ctl := FALSE
+  nI := 0
+  nA := 0
+  repeat k from 9 to 17
+    cls := a_up(k - 1, avec[k])
+    p2(string("A mask: upper case (16 = $FF00), class (1 IGNORED, 2 ALIASED, 0 other)"), k - 1, cls)
+    if cls == 1
+      nI++
+    elseif cls == 2
+      nA++
+  if hung
+    pv(string("A mask"), string("NO READING, a listener did not answer within the step limit"))
+  elseif not ctl
+    pv(string("A mask"), string("RIG FAIL, mask 0 raised attention or a bit 0..7 did not reach exactly its cog"))
+  elseif nI == 9
+    pv(string("A mask"), string("IGNORED, no cog sees attention from any bit in D[15:8]"))
+  elseif nA == 9
+    pv(string("A mask"), string("ALIASED, bit 8+n strobes cog n"))
+  elseif nI == 0 and nA == 0
+    pv(string("A mask"), string("OTHER, all nine upper cases were neither IGNORED nor ALIASED; see the case lines"))
+  else
+    pv(string("A mask"), string("MIXED, the upper bits did not all read one way; see the case lines"))
+
+' ---------------------------------------------------------------- arm A, interrupt
+
+PRI a_int_run(rp) : cls | cog, t0, n0, c1, f1, c2, f2, c3, f3
+' One fresh worker: no strobe, self strobe, the other cog's strobe, self
+' strobe with INT1 off.
+'
+' @param rp - the repeat
+' @returns cls - the class
+
+  longfill(@rec, SENT, REC_N)
+  rec[R_DONE] := 0
+  rec[I_READY] := 0
+  rec[I_HDONE] := 0
+  cog := coginit(COGEXEC_NEW, @i_ent, @rec)
+  if cog < 0
+    p0(string("RIG FAIL: no free cog for a step"))
+    return I_HUNG
+  t0 := getct()
+  repeat until rec[I_READY] == 1
+    if getct() - t0 > clkfreq / 1000 * STEP_MS
+      cogstop(cog)
+      return I_HUNG
+  cogatn(1 << cog)                      ' the other cog's strobe
+  waitus(ATN_US)
+  rec[I_HDONE] := 1
+  t0 := getct()
+  repeat until rec[R_DONE] == DONE_V
+    if getct() - t0 > clkfreq / 1000 * STEP_MS
+      cogstop(cog)
+      return I_HUNG
+  cogstop(cog)
+  n0 := rec[I_V]
+  c1 := rec[I_V + 1]
+  f1 := rec[I_V + 2]
+  c2 := rec[I_V + 3]
+  f2 := rec[I_V + 4]
+  c3 := rec[I_V + 5]
+  f3 := rec[I_V + 6]
+  p3(string("A interrupt: repeat, worker cog, ISR count with no strobe"), rp, rec[I_V + 7], n0)
+  p2(string("A interrupt: self strobe, INT1 armed: ISR count, flag after"), c1, f1)
+  p2(string("A interrupt: other cog's strobe, INT1 armed: ISR count, flag after"), c2, f2)
+  p2(string("A interrupt: self strobe, INT1 off: ISR count (must be 0), flag (must be 1)"), c3, f3)
+  islf[rp] := f1
+  ioth[rp] := f2
+  if n0 <> 0 or c2 < 1 or c3 <> 0 or f3 == 0
+    cls := I_RIG
+  elseif c1 == c2
+    cls := I_INT
+  elseif c1 == 0 and f1 <> 0
+    cls := I_FLAG
+  elseif c1 == 0
+    cls := I_NEITHER
+  else
+    cls := I_OTHER
+
+PRI arm_a_int() | rp, same
+' Self strobe and the attention interrupt, three fresh workers.
+'
+
+  repeat rp from 0 to N_T - 1
+    icls[rp] := a_int_run(rp)
+  p3(string("A interrupt classes per repeat (1 INT, 2 FLAG, 3 NEITHER, 4 OTHER, 5 RIG, 6 HUNG)"), icls[0], icls[1], icls[2])
+  same := icls[0] == icls[1] and icls[1] == icls[2]
+  if icls[0] == I_HUNG or icls[1] == I_HUNG or icls[2] == I_HUNG
+    pv(string("A interrupt"), string("NO READING, a worker hung"))
+  elseif icls[0] == I_RIG or icls[1] == I_RIG or icls[2] == I_RIG
+    pv(string("A interrupt"), string("RIG FAIL, an ISR ran with no strobe, missed the other cog's strobe, ran with INT1 off, or the self strobe set no flag"))
+  elseif not same
+    pv(string("A interrupt"), string("MIXED, the repeats did not agree; see the raw lines"))
+  elseif icls[0] == I_INT
+    pv(string("A interrupt"), string("INTERRUPTS, a self strobe raises the attention interrupt as another cog's strobe does"))
+    if islf[0] == ioth[0] and islf[1] == ioth[1] and islf[2] == ioth[2]
+      pv(string("A interrupt flag"), string("the flag after the ISR is the same as after the other cog's strobe"))
+    else
+      pv(string("A interrupt flag"), string("the flag after the ISR differs from the other cog's case; see the raw lines"))
+  elseif icls[0] == I_FLAG
+    pv(string("A interrupt"), string("FLAG ONLY, a self strobe sets the flag but does not raise the interrupt"))
+  elseif icls[0] == I_NEITHER
+    pv(string("A interrupt"), string("NEITHER, with INT1 armed a self strobe left no interrupt and no flag"))
+  else
+    pv(string("A interrupt"), string("OTHER, see the raw lines"))
+
+' ---------------------------------------------------------------- arm B
+
+PRI b_start(d, s, q, useq) : r
+' COGINIT D,S WC, with SETQ q just before it when useq is not 0.
+'
+' @param d - COGINIT D
+' @param s - COGINIT S
+' @param q - the SETQ value
+' @param useq - 0 for no SETQ
+' @returns r - the cog started, or -1
+
+  org
+                tjz     useq, #.noq
+                setq    q
+.noq            coginit d, s            wc
+        if_c    neg     d, #1
+  end
+  r := d
+
+PRI b_cls(v, x) : cls
+' PTRx class against the value handed over.
+'
+' @param v - the PTRx value read back
+' @param x - the value handed over
+' @returns cls - B_FULL, B_LOW or B_OTH
+
+  cls := B_OTH
+  if v == x
+    cls := B_FULL
+  elseif v == x & $F_FFFF
+    cls := B_LOW
+
+PRI b_form(k0, k1, pName) | k, nF, nL, nH, cls
+' One PTRB verdict over cases k0..k1, all with bits 31..20 of S set.
+'
+' @param k0 - first case
+' @param k1 - last case
+' @param pName - the verdict's name
+
+  nF := 0
+  nL := 0
+  nH := 0
+  repeat k from k0 to k1
+    if not bok[k]
+      nH++
+    else
+      cls := b_cls(bpb[k], bs[k])
+      if cls == B_FULL
+        nF++
+      elseif cls == B_LOW
+        nL++
+  if nF == k1 - k0 + 1
+    pv(pName, string("FULL, PTRB holds all 32 bits of S"))
+  elseif nL == k1 - k0 + 1
+    pv(pName, string("LOW20, PTRB holds S[19:0], bits 31..20 cleared"))
+  elseif nH == k1 - k0 + 1
+    pv(pName, string("DID NOT START, no cog reported when S had bits above 19"))
+  else
+    pv(pName, string("OTHER, the cases did not read one way; see the raw lines"))
+
+PRI arm_b() | k, d, s, q, uq, cog, t0, nF, nL, nZ, nQ, nN, ok, cls
+' COGINIT S -> PTRB and SETQ -> PTRA, load and hub-exec forms.
+'
+
+  repeat k from 0 to B_NC - 1
+    d := COGEXEC_NEW
+    s := @p_ent
+    if k >= 5 and k <= 7
+      d := HUBEXEC_NEW
+      s := @p_hent
+    s |= lookupz(k: 0, $A5A0_0000, $5A50_0000, $0010_0000, $8000_0000, 0, $A5A0_0000, $8000_0000, 0)
+    q := lookupz(k: 0, $C3C3_C3C3, 0, $0018_0000, $8000_1234, $3C3C_3C3C, $C3C3_C3C3, 0, $0001_2340)
+    uq := lookupz(k: 0, 1, 0, 1, 1, 1, 1, 0, 1)
+    bs[k] := s
+    bq[k] := uq ? q : 0
+    long[H_REC] := 0
+    long[H_REC + 4] := SENT
+    long[H_REC + 8] := SENT
+    cog := b_start(d, s, q, uq)
+    bok[k] := FALSE
+    if cog >= 0
+      t0 := getct()
+      repeat until long[H_REC] == DONE_V
+        if getct() - t0 > clkfreq / 1000 * STEP_MS
+          quit
+      bok[k] := long[H_REC] == DONE_V
+      cogstop(cog)
+    bpb[k] := long[H_REC + 4]
+    bpa[k] := long[H_REC + 8]
+    p4(string("B case: S, SETQ value (0 = none), PTRB, PTRA"), bs[k], bq[k], bpb[k], bpa[k])
+    p3(string("B case: number, form (0 load, 1 hub exec), reported (1 yes)"), k, (k >= 5 and k <= 7) ? 1 : 0, bok[k] ? 1 : 0)
+
+  nF := 0
+  nL := 0
+  nQ := 0
+  repeat k from 0 to B_NC - 1
+    if lookupz(k: 0, 1, 0, 1, 1, 1, 1, 0, 0) and bok[k]
+      nQ++
+      cls := b_cls(bpa[k], bq[k])
+      if cls == B_FULL
+        nF++
+      elseif cls == B_LOW
+        nL++
+  nZ := 0
+  nN := 0
+  repeat k from 0 to B_NC - 1
+    if lookupz(k: 1, 0, 1, 0, 0, 0, 0, 1, 0)
+      nN++
+      if bok[k] and bpa[k] == 0
+        nZ++
+  ok := TRUE
+  repeat k from 1 to B_NC - 2                   ' the test cases; 5 and 8 are controls
+    if bs[k] == bs[k] & $F_FFFF and k <> 5
+      ok := FALSE
+    if bq[k] <> 0 and bq[k] == bq[k] & $F_FFFF
+      ok := FALSE
+  if bq[8] <> bq[8] & $F_FFFF or bs[8] <> bs[8] & $F_FFFF
+    ok := FALSE                                 ' the SETQ control keeps Q and S below bit 20
+  p2(string("B image addresses: load, hub exec (hub exec must be $400 or above)"), @p_ent, @p_hent)
+  if not ok
+    pv(string("B"), string("RIG FAIL, a test case's S or Q does not differ from its low 20 bits, or the SETQ control's does"))
+  elseif @p_hent < $400
+    pv(string("B"), string("RIG FAIL, the hub-exec image lies below $400, where S would be a cog address"))
+  elseif not bok[0] or not bok[5] or not bok[8]
+    pv(string("B"), string("NO READING, a control cog did not report"))
+  elseif bpb[0] <> bs[0] or bpb[5] <> bs[5] or bpb[8] <> bs[8]
+    pv(string("B"), string("RIG FAIL, a control's PTRB is not the S it was started with"))
+  elseif bpa[8] <> bq[8]
+    pv(string("B"), string("RIG FAIL, the SETQ control's PTRA is not the Q it was started with"))
+  else
+    b_form(1, 4, string("B PTRB load form"))
+    b_form(6, 7, string("B PTRB hub-exec form"))
+    if nQ <> 5
+      pv(string("B PTRA after SETQ"), string("NO READING, a SETQ case did not report"))
+    elseif nF == 5
+      pv(string("B PTRA after SETQ"), string("FULL, PTRA holds all 32 bits of Q"))
+    elseif nL == 5
+      pv(string("B PTRA after SETQ"), string("LOW20, PTRA holds Q[19:0]"))
+    else
+      pv(string("B PTRA after SETQ"), string("OTHER, the cases did not read one way; see the raw lines"))
+    if nZ == nN
+      pv(string("B PTRA without SETQ"), string("ZERO, as the P2 Documentation states"))
+    else
+      pv(string("B PTRA without SETQ"), string("OTHER, a case without SETQ did not read 0 or did not report; see the raw lines"))
+
+' ---------------------------------------------------------------- arms C and D, measurement
+
+PRI cga(p) : r
+' Cog address of a label in the timing worker image.
+'
+' @param p - hub address of the label
+' @returns r - its cog address
+
+  r := (p - @t_ent) >> 2
+
+PRI t_entry(c) : r
+' Address of case c's routine: a cog address, or a hub address.
+'
+' @param c - the case
+' @returns r - the address
+
+  r := lookupz(c: cga(@c_base), cga(@c_nop2), cga(@c_wx10), cga(@c_wx11), cga(@c_wrl), {
+}   cga(@c_jrel), cga(@c_jabs), cga(@c_jreg), cga(@c_tjz), cga(@c_jcan), cga(@c_nt), cga(@c_two), {
+}   @hx_base, @hx_nop2, @hx_wx10, @hx_wx11, @h_jmp, @h_jmp, {
+}   cga(@c_call), cga(@c_calla), cga(@c_calla), cga(@c_calla), cga(@c_calla), cga(@c_callb), cga(@c_callb), {
+}   cga(@c_reta), cga(@c_reta), cga(@c_reta), cga(@c_reta), cga(@c_retb), cga(@c_retb), {
+}   @h_calla, @h_calla, @h_calla, @h_calla, @h_callb, @h_callb, @h_callb, @h_callb)
+
+PRI t_name(c) : p
+' The case's name.
+'
+' @param c - the case
+' @returns p - the string
+
+  p := lookupz(c: string("T base GETCT GETCT"), string("T NOP NOP"), string("T WAITX #10"), string("T WAITX #11"), {
+}   string("T WRLONG sweep"), string("T JMP #rel"), string("T JMP #\abs"), string("T JMP D"), string("T TJZ taken"), {
+}   string("T JMP to cancelled"), string("T TJZ not taken"), string("T JMP to NOP NOP"), string("T hub base"), {
+}   string("T hub NOP NOP"), string("T hub WAITX #10"), string("T hub WAITX #11"), string("T hub JMP D aligned"), {
+}   string("T hub JMP D unaligned"), string("T CALL #\abs"), string("T CALLA +0"), string("T CALLA +1"), {
+}   string("T CALLA +2"), string("T CALLA +3"), string("T CALLB +0"), string("T CALLB +1"), string("T RETA +0"), {
+}   string("T RETA +1"), string("T RETA +2"), string("T RETA +3"), string("T RETB +0"), string("T RETB +1"), {
+}   string("T hub CALLA aligned +0"), string("T hub CALLA aligned +1"), string("T hub CALLA unaligned +0"), {
+}   string("T hub CALLA unaligned +1"), string("T hub CALLB aligned +0"), string("T hub CALLB aligned +1"), {
+}   string("T hub CALLB unaligned +0"), string("T hub CALLB unaligned +1"))
+
+PRI t_off(c) : o
+' The case's PTRx offset from the slot long.
+'
+' @param c - the case
+' @returns o - 0..3
+
+  o := 0
+  case c
+    QA_1, QB_1, RA_1, RB_1, HA_A1, HA_U1, HB_A1, HB_U1:
+      o := 1
+    QA_2, RA_2:
+      o := 2
+    QA_3, RA_3:
+      o := 3
+
+PRI t_ret(c) : r
+' The return address a call case must leave at its PTRx, or -1.
+'
+' @param c - the case
+' @returns r - the address
+
+  r := -1
+  case c
+    QA_0..QA_3:
+      r := cga(@c_calla_r)
+    QB_0, QB_1:
+      r := cga(@c_callb_r)
+    HA_A0..HA_U1:
+      r := @h_calla_r
+    HB_A0..HB_U1:
+      r := @h_callb_r
+
+PRI t_run(c, rp) | slot, i, j, v, mn, mx, dc, d, ix
+' Run one timed case once and keep its lowest, highest and distinct values.
+'
+' @param c - the case
+' @param rp - the repeat
+
+  slot := @slotb + 32
+  longfill(@slotb, SENT, 16)
+  longfill(@rec, SENT, REC_N)
+  rec[R_P1] := slot + t_off(c)
+  rec[R_P2] := 0
+  rec[R_P3] := slot
+  rec[R_P4] := SENT
+  case c
+    J_REG:
+      rec[R_P2] := cga(@t_tg)
+    HJ_A, HA_A0, HA_A1, HB_A0, HB_A1:
+      rec[R_P2] := @h_ta
+    HJ_U, HA_U0, HA_U1, HB_U0, HB_U1:
+      rec[R_P2] := @h_tu
+    RA_0..RB_1:
+      rec[R_P4] := cga(@t_tg)
+  rec[R_P5] := t_entry(c)
+  ix := c * N_T + rp
+  tok[ix] := go(@t_ent)
+  mn := POSX
+  mx := NEGX
+  dc := 0
+  repeat i from 0 to N_PH - 1
+    v := rec[R_V + i]
+    mn := mn <# v
+    mx := mx #> v
+    d := TRUE
+    j := 0
+    repeat while j < i
+      if rec[R_V + j] == v
+        d := FALSE
+      j++
+    if d
+      dc++
+  tmn[ix] := mn
+  tmx[ix] := mx
+  tdc[ix] := dc
+  tpr[ix] := rec[R_V + N_PH]
+  ptd(t_name(c), rp, @rec[R_V], tpr[ix])
+
+PRI t_all() | c, rp
+' Run every timed case N_T times.
+'
+
+  repeat c from 0 to NC - 1
+    repeat rp from 0 to N_T - 1
+      t_run(c, rp)
+
+PRI ran(c) : r | i
+' Every repeat of the case finished.
+'
+' @param c - the case
+' @returns r - TRUE when all finished
+
+  r := TRUE
+  repeat i from 0 to N_T - 1
+    if not tok[c * N_T + i]
+      r := FALSE
+
+PRI stab(c) : r | i, b
+' Every repeat finished with the same lowest and highest value.
+'
+' @param c - the case
+' @returns r - TRUE when stable
+
+  b := c * N_T
+  r := ran(c)
+  repeat i from 1 to N_T - 1
+    if tmn[b + i] <> tmn[b] or tmx[b + i] <> tmx[b]
+      r := FALSE
+
+PRI flat(c) : r
+' Stable, and every pass of every repeat read the same value.
+'
+' @param c - the case
+' @returns r - TRUE when flat
+
+  r := stab(c) and tmn[c * N_T] == tmx[c * N_T]
+
+PRI cost(c) : r
+' The case's lowest interval less the GETCT base.
+'
+' @param c - the case
+' @returns r - clocks
+
+  r := tmn[c * N_T] - gBase
+
+PRI costx(c) : r
+' The case's highest interval less the GETCT base.
+'
+' @param c - the case
+' @returns r - clocks
+
+  r := tmx[c * N_T] - gBase
+
+PRI wrote(c) : r | i, e
+' Every repeat of a call case left its return address at its PTRx.
+'
+' @param c - the case
+' @returns r - TRUE when it did, or when the case is not a call
+
+  r := TRUE
+  e := t_ret(c)
+  if e <> -1
+    repeat i from 0 to N_T - 1
+      if (tpr[c * N_T + i] & $F_FFFF) <> e
+        r := FALSE
+
+PRI t_controls() | c, dmin, lay
+' The known-cost controls of arms C and D.
+'
+
+  gCog := FALSE
+  gHub := FALSE
+  gBase := tmn[K_BASE * N_T]
+  dmin := 8
+  repeat c from 0 to N_T - 1
+    dmin := dmin <# tdc[K_WRL * N_T + c]
+  p4(string("CD cog controls: base, NOP NOP, WAITX #10, WAITX #11 (less base)"), gBase, cost(K_NOP2), cost(K_WX10), cost(K_WX11))
+  ' The sweep gate: the instruction CSV, WRLONG {#}D,{#}S/P (line 247 of the
+  ' file), gives 3...10 clocks in cog execution, eight values, so eight passes
+  ' that reach every hub phase give eight distinct costs.
+  p2(string("CD cog WRLONG sweep: lowest, highest cost (less base)"), cost(K_WRL), costx(K_WRL))
+  p3(string("CD cog WRLONG sweep: distinct costs in repeats 0, 1, 2 (each must be 8)"), tdc[K_WRL * N_T], tdc[K_WRL * N_T + 1], tdc[K_WRL * N_T + 2])
+  p4(string("CD hub controls: base, NOP NOP, WAITX #10, WAITX #11 (less cog base)"), tmn[H_BASE * N_T], cost(H_NOP2), cost(H_WX10), cost(H_WX11))
+  lay := (@h_ta & 3) == 0 and (@h_tu & 3) == 1 and ((@h_tu - 1 - @h_ta) & $1F) == 0 and @hx_base >= $400
+  p4(string("CD hub code: first case, aligned target, unaligned target, layout right (1 yes)"), @hx_base, @h_ta, @h_tu, lay ? 1 : 0)
+  repeat c from K_BASE to K_WRL
+    if not ran(c)
+      pv(string("CD"), string("NO READING, a cog-execution control step hung"))
+      return
+  if not flat(K_BASE) or not flat(K_NOP2) or not flat(K_WX10) or not flat(K_WX11)
+    pv(string("CD"), string("RIG FAIL, a cog-execution control varied between passes or repeats"))
+  elseif cost(K_NOP2) <> 4 or cost(K_WX10) <> 12 or cost(K_WX11) <> 13
+    pv(string("CD"), string("RIG FAIL, a cog-execution control did not read its known cost"))
+  elseif not stab(K_WRL) or dmin <> 8
+    pv(string("CD"), string("RIG FAIL, the phase sweep did not reach eight hub phases"))
+  else
+    gCog := TRUE
+    pv(string("CD"), string("cog-execution controls pass"))
+  if not gCog
+    return
+  if not lay
+    pv(string("CD hub"), string("RIG FAIL, the hub code is below $400, or the targets are not one long-aligned and one a byte past a long in the same bank"))
+  elseif not ran(H_BASE) or not ran(H_NOP2) or not ran(H_WX10) or not ran(H_WX11)
+    pv(string("CD hub"), string("NO READING, a hub-execution control step hung"))
+  elseif not flat(H_BASE) or not flat(H_NOP2) or not flat(H_WX10) or not flat(H_WX11)
+    pv(string("CD hub"), string("RIG FAIL, a hub-execution control varied between passes or repeats"))
+  elseif tmn[H_BASE * N_T] <> gBase or cost(H_NOP2) <> 4 or cost(H_WX10) <> 12 or cost(H_WX11) <> 13
+    pv(string("CD hub"), string("RIG FAIL, a hub-execution control did not read its known cost"))
+  else
+    gHub := TRUE
+    pv(string("CD hub"), string("hub-execution controls pass"))
+
+' ---------------------------------------------------------------- arm C
+
+PRI c_read(c) : r | v
+' Arm C reading of one taken-branch form.
+'
+' @param c - the case
+' @returns r - C_FOUR .. C_FIVEADD, C_OTHER, or C_NR when not flat
+
+  if not flat(c)
+    return C_NR
+  v := cost(c)
+  r := C_OTHER
+  case v
+    6: r := C_FOUR
+    7: r := C_FIVE
+    8: r := C_FOURADD
+    9: r := C_FIVEADD
+
+PRI c_say(pName, r)
+' Print one arm C reading.
+'
+' @param pName - the verdict's name
+' @param r - the reading
+
+  case r
+    C_FOUR:    pv(pName, string("FOUR, branch and first instruction 6 clocks: a 4-clock branch then 2, or 2 then 4"))
+    C_FIVE:    pv(pName, string("FIVE, branch and first instruction 7 clocks: a 2-clock branch then 5"))
+    C_FOURADD: pv(pName, string("FOUR ADDED, 8 clocks: a 4-clock branch then a 4-clock first instruction"))
+    C_FIVEADD: pv(pName, string("FIVE ADDED, 9 clocks: a 4-clock branch then a 5-clock first instruction"))
+    C_NR:      pv(pName, string("NO READING, the form varied between passes or repeats"))
+    other:     pv(pName, string("OTHER, see the raw lines"))
+
+PRI arm_c() | c, r0, r, same, eqc, minT, hm, hx
+' The first instruction after a taken branch.
+'
+
+  if not gCog
+    pv(string("C"), string("NO READING, the cog-execution controls did not pass"))
+    return
+  minT := POSX
+  repeat c from J_REL to J_CAN
+    p3(string("C form: case, lowest cost, highest cost"), c, cost(c), costx(c))
+    minT := minT <# cost(c)
+  p3(string("C TJZ not taken, JMP to NOP NOP: case costs"), cost(J_NT), cost(J_TWO), cost(J_REL))
+  repeat c from J_REL to J_TWO
+    if not ran(c)
+      pv(string("C"), string("NO READING, a branch step hung"))
+      return
+  if not flat(J_NT)
+    pv(string("C"), string("NO READING, the not-taken case varied between passes or repeats"))
+    return
+  if cost(J_NT) >= minT
+    pv(string("C"), string("RIG FAIL, the not-taken case does not cost less than every taken form"))
+    return
+  r0 := c_read(J_REL)
+  same := TRUE
+  repeat c from J_REL to J_CAN
+    r := c_read(c)
+    c_say(t_name(c), r)
+    if r <> r0
+      same := FALSE
+  eqc := TRUE
+  repeat c from J_REL to J_CAN
+    if cost(c) <> cost(J_REL)
+      eqc := FALSE
+  if same and r0 >= C_FOUR and r0 <= C_FIVEADD
+    c_say(string("C"), r0)
+  elseif same and r0 == C_OTHER and eqc
+    pvv(string("C"), string("OTHER, all forms cost the same unrecognised value, see the form lines; the cost is"), cost(J_REL))
+  elseif same and r0 == C_OTHER
+    pv(string("C"), string("OTHER, every form cost an unrecognised value, not all the same; see the form lines"))
+  elseif same and r0 == C_NR
+    pv(string("C"), string("NO READING, every form varied between passes or repeats"))
+  else
+    pv(string("C"), string("MIXED, the branch forms did not all read one way; see the form lines"))
+  if cost(J_NT) == 4
+    pv(string("C not taken"), string("4, a not-taken TJZ costs 2 and the NOP after it 2, as the table gives"))
+  else
+    pv(string("C not taken"), string("OTHER, see the raw lines"))
+  if flat(J_TWO) and cost(J_TWO) - cost(J_REL) == 2
+    pv(string("C second"), string("NORMAL, the second instruction after the branch costs 2"))
+  else
+    pv(string("C second"), string("OTHER, see the raw lines"))
+  if not gHub
+    pv(string("C hub"), string("NO READING, the hub-execution controls did not pass"))
+  elseif not stab(HJ_A)
+    pv(string("C hub"), string("NO READING, the hub JMP's lowest or highest varied between repeats"))
+  else
+    hm := cost(HJ_A)
+    hx := costx(HJ_A)
+    p2(string("C hub JMP D aligned: lowest, highest cost"), hm, hx)
+    if hm == 15
+      pv(string("C hub"), string("MIN 13, a hub branch and the NOP after it cost 15 at best"))
+    elseif hm == 16
+      pv(string("C hub"), string("MIN 14, a hub branch and the NOP after it cost 16 at best"))
+    else
+      pv(string("C hub"), string("OTHER, see the raw lines"))
+    if hx <= 22
+      pv(string("C hub highest"), string("WITHIN, the worst pass is within the table's 20 plus the NOP"))
+    else
+      pv(string("C hub highest"), string("ABOVE, the worst pass exceeds the table's 20 plus the NOP"))
+
+' ---------------------------------------------------------------- arm D
+
+PRI d_strad(c0, cN, pName) | c, sm, sx, all1, all0, okA
+' Cog-execution straddle reading for one form: offsets 1.. against offset 0.
+'
+' @param c0 - the offset-0 case
+' @param cN - the last offset case
+' @param pName - the verdict's name
+
+  all1 := TRUE
+  all0 := TRUE
+  okA := stab(c0) and wrote(c0)
+  repeat c from c0 to cN
+    p3(string("D cog: case, lowest cost, highest cost"), c, cost(c), costx(c))
+  repeat c from c0 + 1 to cN
+    if not stab(c) or not wrote(c)
+      okA := FALSE
+    sm := tmn[c * N_T] - tmn[c0 * N_T]
+    sx := tmx[c * N_T] - tmx[c0 * N_T]
+    if sm <> 1 or sx <> 1
+      all1 := FALSE
+    if sm <> 0 or sx <> 0
+      all0 := FALSE
+  if not ran(c0) or not ran(cN)
+    pv(pName, string("NO READING, a step hung"))
+  elseif not okA
+    pv(pName, string("NO READING, a case varied between repeats or did not leave its return address at PTRx"))
+  elseif all1
+    pv(pName, string("STRADDLE +1, a PTRx that crosses a hub long costs one clock more, best and worst pass"))
+  elseif all0
+    pv(pName, string("NO STRADDLE COST, every offset costs the same"))
+  else
+    pv(pName, string("OTHER, see the raw lines"))
+
+PRI d_hub(cA0, cA1, cU0, cU1, pName) | s, a, b, okA
+' Hub-execution reading for one call form: straddle, alignment, both.
+'
+' @param cA0 - aligned target, offset 0
+' @param cA1 - aligned target, offset 1
+' @param cU0 - unaligned target, offset 0
+' @param cU1 - unaligned target, offset 1
+' @param pName - the verdict's name
+
+' Local Variables:
+' @local s - straddle: (aligned, +1) less (aligned, +0)
+' @local a - alignment: (unaligned, +0) less (aligned, +0)
+' @local b - both, measured: (unaligned, +1) less (aligned, +0)
+' @local okA - every case stable and its return address written
+
+  okA := stab(cA0) and stab(cA1) and stab(cU0) and stab(cU1)
+  okA := okA and wrote(cA0) and wrote(cA1) and wrote(cU0) and wrote(cU1)
+  s := tmn[cA1 * N_T] - tmn[cA0 * N_T]
+  a := tmn[cU0 * N_T] - tmn[cA0 * N_T]
+  b := tmn[cU1 * N_T] - tmn[cA0 * N_T]
+  p4(string("D hub: aligned +0 lowest cost, straddle, alignment, both (each measured)"), cost(cA0), s, a, b)
+  if not okA
+    pv(pName, string("NO READING, a case varied between repeats, hung, or did not leave its return address at PTRx"))
+  elseif s == 1 and a == 0 and b == 1
+    pv(pName, string("STRADDLE ONLY, the PTRx straddle costs one clock, the target's alignment none"))
+  elseif s == 0 and a == 1 and b == 1
+    pv(pName, string("ALIGNMENT ONLY, an unaligned target costs one clock, the straddle none"))
+  elseif s == 1 and a == 1 and b == 2
+    pv(pName, string("BOTH, the straddle and the unaligned target each cost one clock"))
+  elseif s == 0 and a == 0 and b == 0
+    pv(pName, string("NEITHER, no extra clock for the straddle or the alignment"))
+  else
+    pv(pName, string("OTHER, see the raw lines"))
+
+PRI arm_d() | v
+' CALLA / CALLB: the PTRx straddle and the target's alignment.
+'
+
+  if not gCog
+    pv(string("D"), string("NO READING, the cog-execution controls did not pass"))
+    return
+  d_strad(QA_0, QA_3, string("D cog CALLA"))
+  d_strad(QB_0, QB_1, string("D cog CALLB"))
+  d_strad(RA_0, RA_3, string("D cog RETA"))
+  d_strad(RB_0, RB_1, string("D cog RETB"))
+  p2(string("D CALL #\abs cost, CALLA +0 lowest cost"), cost(Q_CALL), cost(QA_0))
+  if not flat(Q_CALL) or not stab(QA_0)
+    pv(string("D over CALL"), string("NO READING, CALL or CALLA +0 varied"))
+  else
+    v := cost(QA_0) - cost(Q_CALL)
+    if v == 1
+      pv(string("D over CALL"), string("+1 OVER CALL, CALLA's best pass costs one clock more than CALL"))
+    else
+      pvv(string("D over CALL"), string("OTHER, CALLA's best pass less CALL's cost is"), v)
+  if not gHub
+    pv(string("D hub"), string("NO READING, the hub-execution controls did not pass"))
+    return
+  d_hub(HA_A0, HA_A1, HA_U0, HA_U1, string("D hub CALLA"))
+  d_hub(HB_A0, HB_A1, HB_U0, HB_U1, string("D hub CALLB"))
+  p2(string("D hub JMP D: aligned, unaligned lowest cost"), cost(HJ_A), cost(HJ_U))
+  if not stab(HJ_A) or not stab(HJ_U)
+    pv(string("D hub JMP"), string("NO READING, a hub JMP case varied between repeats"))
+  elseif cost(HJ_U) - cost(HJ_A) == 1
+    pv(string("D hub JMP"), string("+1, a JMP to an unaligned hub target costs one clock more, as the P2 Documentation gives"))
+  elseif cost(HJ_U) == cost(HJ_A)
+    pv(string("D hub JMP"), string("NO ALIGNMENT COST, the two targets cost the same"))
+  else
+    pv(string("D hub JMP"), string("OTHER, see the raw lines"))
+
+' ---------------------------------------------------------------- printing
+
+PRI p0(pS)
+' Print a hub string.
+'
+' @param pS - the string
+
+  debug(zstr_(pS))
+
+PRI p1(pS, a)
+' Print a hub string and one value.
+'
+' @param pS - the string
+' @param a - the value
+
+  debug(zstr_(pS), " ", uhex_long_(a))
+
+PRI p2(pS, a, b)
+' Print a hub string and two values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b))
+
+PRI p3(pS, a, b, c)
+' Print a hub string and three values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b), " ", uhex_long_(c))
+
+PRI p4(pS, a, b, c, d)
+' Print a hub string and four values.
+'
+' @param pS - the string
+' @param a - first value
+' @param b - second value
+' @param c - third value
+' @param d - fourth value
+
+  debug(zstr_(pS), " ", uhex_long_(a), " ", uhex_long_(b), " ", uhex_long_(c), " ", uhex_long_(d))
+
+PRI ptd(pS, rp, pVals, xLast)
+' Print one timed run: its name, repeat, eight intervals and the long at PTRx.
+'
+' @param pS - the case name
+' @param rp - the repeat
+' @param pVals - hub address of the eight intervals
+' @param xLast - the long at PTRx after the last pass
+
+  debug(zstr_(pS), " rep ", udec_(rp), " clocks ", udec_long_array_(pVals, N_PH), " ptrx ", uhex_long_(xLast))
+
+PRI pv(pArm, pText)
+' Print one verdict line.
+'
+' @param pArm - the arm
+' @param pText - the verdict
+
+  debug("VERDICT ", zstr_(pArm), ": ", zstr_(pText))
+
+PRI pvv(pArm, pText, v)
+' Print one verdict line with its raw value.
+'
+' @param pArm - the arm
+' @param pText - the verdict
+' @param v - the raw value
+
+  debug("VERDICT ", zstr_(pArm), ": ", zstr_(pText), " ", sdec_(v))
+
+DAT ' ---- arm A mask: listener ----
+                alignl
+                org     0
+l_ent           cogid   l_id
+                mov     l_ack, l_id
+                shl     l_ack, #2
+                add     l_ack, ptra
+                mov     l_rs, l_ack
+                add     l_ack, #AB_ACK * 4      ' this cog's acknowledgement long
+                add     l_rs, #AB_RS * 4        ' this cog's result long
+                mov     l_sd, ptra
+                add     l_sd, #AB_SD * 4
+                mov     l_last, #0
+.wait           rdlong  l_ph, ptra              ' a new phase starts a case
+                cmp     l_ph, l_last    wz
+        if_z    jmp     #.wait
+                mov     l_last, l_ph
+                pollatn                 wc      ' clear this cog's attention flag
+                wrlong  l_ph, l_ack             ' cleared for this phase
+.sd             rdlong  l_t, l_sd               ' wait until the strobe is done
+                cmp     l_t, l_ph       wz
+        if_nz   jmp     #.sd
+                pollatn                 wc      ' C = attention seen since the clear
+                wrc     l_seen
+                mov     l_t, l_ph
+                shl     l_t, #8
+                or      l_t, l_seen
+                wrlong  l_t, l_rs
+                jmp     #.wait
+l_id            long    0
+l_ack           long    0
+l_rs            long    0
+l_sd            long    0
+l_last          long    0
+l_ph            long    0
+l_t             long    0
+l_seen          long    0
+
+DAT ' ---- arm A interrupt: worker ----
+                alignl
+                org     0
+i_ent           mov     i_wp, ptra
+                add     i_wp, #I_V * 4
+                cogid   i_id
+                decod   i_m, i_id               ' this cog's own COGATN bit
+                mov     ijmp1, #i_isr
+                pollatn                 wc      ' clear any earlier attention
+                setint1 #EV_ATN                 ' INT1 on the attention event
+                mov     i_cnt, #0
+                call    #i_idle                 ' nothing strobes
+                mov     i_n0, i_cnt
+                mov     i_cnt, #0
+                cogatn  i_m                     ' self strobe, INT1 armed
+                call    #i_idle
+                mov     i_c1, i_cnt
+                pollatn                 wc
+                wrc     i_f1
+                pollatn                 wc      ' clear before the other cog's strobe
+                mov     i_cnt, #0
+                wrlong  #1, ptra[I_READY]
+.wh             rdlong  i_t, ptra[I_HDONE]      ' interruptible wait for the strobe to be done
+                tjz     i_t, #.wh
+                call    #i_idle
+                mov     i_c2, i_cnt
+                pollatn                 wc
+                wrc     i_f2
+                setint1 #0                      ' INT1 off
+                pollatn                 wc
+                mov     i_cnt, #0
+                cogatn  i_m                     ' self strobe, INT1 off
+                call    #i_idle
+                mov     i_c3, i_cnt
+                pollatn                 wc
+                wrc     i_f3
+                setq    #7                      ' i_n0..i_id
+                wrlong  i_n0, i_wp
+                wrlong  i_donev, ptra
+                jmp     #$
+
+i_idle          mov     i_t, ##IDLE_N           ' an interruptible window
+.l              djnz    i_t, #.l
+                ret
+
+i_isr           add     i_cnt, #1
+                reti1
+
+i_wp            long    0
+i_m             long    0
+i_cnt           long    0
+i_t             long    0
+i_n0            long    0                       ' i_n0..i_id are one block
+i_c1            long    0
+i_f1            long    0
+i_c2            long    0
+i_f2            long    0
+i_c3            long    0
+i_f3            long    0
+i_id            long    0
+i_donev         long    DONE_V
+
+DAT ' ---- arm B: the started cog reports PTRB and PTRA, load form ----
+                alignl
+                org     0
+p_ent           wrlong  ptrb, ##H_REC + 4       ' first instructions: nothing else touches PTRB or PTRA
+                wrlong  ptra, ##H_REC + 8
+                wrlong  p_dn, ##H_REC
+                cogid   p_t
+                cogstop p_t
+p_dn            long    DONE_V
+p_t             long    0
+
+' ---- arm B: hub-exec form ----
+                orgh
+                alignl
+p_hent          wrlong  ptrb, ##H_REC + 4
+                wrlong  ptra, ##H_REC + 8
+                wrlong  ##DONE_V, ##H_REC
+                cogid   pa
+                cogstop pa
+
+DAT ' ---- arms C and D: timing worker, the cog side ----
+                alignl
+                org     0
+t_ent           mov     t_rec, ptra
+                rdlong  t_p1, ptra[R_P1]
+                rdlong  t_p2, ptra[R_P2]
+                rdlong  t_p3, ptra[R_P3]
+                rdlong  t_p4, ptra[R_P4]
+                rdlong  t_case, ptra[R_P5]
+                mov     t_wp, t_rec
+                add     t_wp, #R_V * 4
+                mov     t_k, #0
+.pass           mov     ptra, t_p1
+                mov     ptrb, t_p1
+                wrlong  t_p4, t_p1              ' the long at PTRx: a RETA/RETB return address
+                rdlong  t_x, t_p3               ' a hub read fixes the phase against the rotation
+                call    t_case                  ' waits t_k, GETCT, the case, GETCT, returns
+                mov     t_x, t_t1
+                sub     t_x, t_t0
+                wrlong  t_x, t_wp
+                add     t_wp, #4
+                add     t_k, #1
+                cmp     t_k, #N_PH      wz
+        if_nz   jmp     #.pass
+                rdlong  t_x, t_p1               ' the long at PTRx after the last pass
+                wrlong  t_x, t_wp
+                wrlong  t_donev, t_rec
+                jmp     #$
+
+c_base          waitx   t_k
+                getct   t_t0
+                getct   t_t1
+                ret
+
+c_nop2          waitx   t_k
+                getct   t_t0
+                nop
+                nop
+                getct   t_t1
+                ret
+
+c_wx10          waitx   t_k
+                getct   t_t0
+                waitx   #10
+                getct   t_t1
+                ret
+
+c_wx11          waitx   t_k
+                getct   t_t0
+                waitx   #11
+                getct   t_t1
+                ret
+
+c_wrl           waitx   t_k
+                getct   t_t0
+                wrlong  t_x, t_p3
+                getct   t_t1
+                ret
+
+c_jrel          waitx   t_k
+                getct   t_t0
+                jmp     #t_tg
+
+c_jabs          waitx   t_k
+                getct   t_t0
+                jmp     #\t_tg
+
+c_jreg          waitx   t_k
+                getct   t_t0
+                jmp     t_p2
+
+c_tjz           waitx   t_k
+                getct   t_t0
+                tjz     t_zero, #t_tg           ' taken
+                mov     t_t1, t_t0              ' fell through: interval 0
+                ret
+
+c_jcan          modc    _clr            wc      ' the first instruction at the target is cancelled
+                waitx   t_k
+                getct   t_t0
+                jmp     #t_tg3
+
+c_nt            waitx   t_k
+                getct   t_t0
+                tjz     t_one, #t_fell          ' not taken
+                nop
+                getct   t_t1
+                ret
+
+c_two           waitx   t_k
+                getct   t_t0
+                jmp     #t_tg2
+
+c_call          waitx   t_k
+                getct   t_t0
+                call    #\t_tgc
+                ret
+
+c_calla         waitx   t_k
+                getct   t_t0
+                calla   #\t_tg
+c_calla_r       ret                             ' the return address CALLA records
+
+c_callb         waitx   t_k
+                getct   t_t0
+                callb   #\t_tg
+c_callb_r       ret                             ' the return address CALLB records
+
+c_reta          add     ptra, #4                ' RETA reads the long at PTRx
+                waitx   t_k
+                getct   t_t0
+                reta
+
+c_retb          add     ptrb, #4                ' RETB reads the long at PTRx
+                waitx   t_k
+                getct   t_t0
+                retb
+
+t_tg            nop                             ' first instruction after the branch
+                getct   t_t1
+                ret                             ' back to the pass loop
+
+t_tg2           nop
+                nop
+                getct   t_t1
+                ret
+
+t_tg3   if_c    mov     t_t0, #0                ' cancelled: C is clear; if it ran, the interval would read as CT itself
+                getct   t_t1
+                ret
+
+t_tgc           nop
+                getct   t_t1
+                ret                             ' back into c_call
+
+t_fell          mov     t_t1, t_t0              ' a wrong branch: interval 0
+                ret
+
+t_rec           long    0
+t_wp            long    0
+t_p1            long    0
+t_p2            long    0
+t_p3            long    0
+t_p4            long    0
+t_case          long    0
+t_k             long    0
+t_x             long    0
+t_t0            long    0
+t_t1            long    0
+t_zero          long    0
+t_one           long    1
+t_donev         long    DONE_V
+
+' ---- arms C and D: timing worker, the hub side ----
+                orgh
+                alignl
+hx_base         waitx   t_k
+                getct   t_t0
+                getct   t_t1
+                ret
+
+hx_nop2         waitx   t_k
+                getct   t_t0
+                nop
+                nop
+                getct   t_t1
+                ret
+
+hx_wx10         waitx   t_k
+                getct   t_t0
+                waitx   #10
+                getct   t_t1
+                ret
+
+hx_wx11         waitx   t_k
+                getct   t_t0
+                waitx   #11
+                getct   t_t1
+                ret
+
+h_jmp           waitx   t_k
+                getct   t_t0
+                jmp     t_p2
+
+h_calla         waitx   t_k
+                getct   t_t0
+                calla   t_p2
+h_calla_r       ret                             ' the return address CALLA records
+
+h_callb         waitx   t_k
+                getct   t_t0
+                callb   t_p2
+h_callb_r       ret                             ' the return address CALLB records
+
+                alignl
+h_ta            nop                             ' long-aligned target
+                getct   t_t1
+                ret
+                long    0[13]                   ' sixteen longs from h_ta
+                byte    0
+h_tu            nop                             ' one byte past a long, the same bank as h_ta
+                getct   t_t1
+                ret

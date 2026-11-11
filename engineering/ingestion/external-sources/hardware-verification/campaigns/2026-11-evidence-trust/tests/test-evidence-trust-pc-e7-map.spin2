@@ -1,0 +1,3175 @@
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pc-e7-map.spin2
+''   Purpose....  The extent of erratum E7's release window after a no-wait
+''                RDFAST: a WRLONG at k = 0..8 NOPs, a SETQ block RDLONG at
+''                4..16 clocks (odd ones included), a second start phase,
+''                and the followers WRFAST, LOCKNEW, LOCKRET, LOCKTRY,
+''                LOCKREL, COGINIT, COGSTOP and a SETQ2 block RDLONG.
+''                Arms R, 0A, 0B, D, P, W, F, B, Q.  No pins are used.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  No pin
+  is driven or configured and the clock is never changed.  Build pnut-ts -d.
+  Cog 0 supervises and prints; only cog 0 has the debugger (DEBUG_COGS =
+  %0000_0001).  Outside arm 0A every trial runs in a FRESH measuring cog:
+  COGINIT, one trial, COGSTOP.  A cog that has not written its DONE within
+  the step limit (STEP_US, 1 ms) is stopped and the trial reads H (no
+  reading).  Raw codes print as each run completes; every verdict prints at
+  the end, after the last canary, program-image, lock-pool and cog-pool
+  checks.  Run this program last in its visit: a released block read can
+  lose the measuring cog.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt;
+    CSV = engineering/ingestion/sources/p2-instructions-csv/P2 Instructions
+    v35 - Rev B_C Silicon - Sheet1.csv; SP = engineering/ingestion/sources/
+    spin2-v55/spin2-v55-text.txt; DBG = engineering/ingestion/external-inputs/
+    source-code/spin-debugger/v51/Spin2_debugger.spin2; EF = the hardware-
+    verification ledger P2-EMPIRICAL-FINDINGS.md; LO = the EF-084 run log
+    debug_261001-000927.log, whose rows EF-084 cites.  Cited by line.
+
+  ALREADY MEASURED (Rev C, 200 MHz, one cog, cog execution)
+    EF-084: rdlong primer / rdfast $8000_0000 / k NOP / rdlong test.  The
+      test read returned the primer $A5A5_0001 in 43, 54, 61, 64, 48, 32,
+      16, 0, 0 of the 64 (af, ar) cells for k = 0..8, every repetition the
+      same (maps LO:151-238).  A WRLONG at k = 0 with a read-back after it
+      was lost in exactly those 43 cells, and the read-back was released in
+      the other 21 (LO:263-270); with a NOP after it the write landed in
+      all 64 (LO:274-281).  The waiting form was clean at every k.
+    EF-086: every width alike; a no-wait WRFAST in place of the RDFAST
+      released nothing.
+    EF-087: SETQ #7 + RDLONG starting 4 clocks after the no-wait RDFAST, in
+      a fresh cog: af0/ar0 and af0/ar4 wrote the primer to long 0 and
+      nothing else; af2/ar0 and af1/ar3 did not finish.  At 16, 18 and 20
+      clocks, and after the waiting form, the right block.
+    EF-088: a RDLONG and a WRLONG 16 clocks after the no-wait RDFAST
+      (WAITX #12) read and wrote right in all 64 cells.
+
+  THE TRIAL  One cog-RAM routine runs every trial; its timed part is a
+    16-long slot that cog 0 assembles for the run from template longs (the
+    templates are assembled below in the measuring cog's register space and
+    never executed where they stand) and the cog loads into t_slot before
+    its first trial.  The slot holds, adjacent and nothing else:
+      primer      rdlong c_tmp, c_pa     ($A5A5_0001 at slot bits 0: the
+                                          previous hub read; fixes the phase)
+      [shim]      waitx #1               (arm P only: 3 clocks)
+      head        rdfast c_mode, c_pf    (c_mode $8000_0000 no-wait or 0
+                                          waiting) | nop (control)
+      filler      k x nop | waitx c_wx   (none for the 2-clock gap)
+      body        the instruction under test, and what follows it
+      jmp #\t_back
+    The slot of every run prints in hex before its trials.  Stream long n
+    holds $1E1E_0000 + n, its address slot af; the read target or block
+    source starts at slot ar.  Every trial starts with the FIFO full and
+    idle: a waiting rdfast #0 of the stream and a settle (>= 200 clocks)
+    when the cog starts, and a settle before the primer.  All trials run
+    from the same cog addresses: there is no hub-executed case.
+
+  DISTANCES  gap = clocks from the start of the RDFAST to the start of the
+    hub instruction under test, every instruction between them named: the
+    RDFAST (no-wait: 2, SD:3043, CSV:250), k NOPs (2 each, CSV:25), or one
+    WAITX c_wx (2 + c_wx, CSV:290), and for a block read the SETQ or SETQ2
+    before it (2, CSV:337, CSV:338).  So gap = 2 + 2k, or 4 + c_wx; a block
+    read at d = 4 (no filler) or d = 6 + c_wx.  Arm R measures every one of
+    these costs in the run.  With the SETQ directly before the RDLONG the
+    shortest block distance is 4 and the next 6.  Q persists until XORO32,
+    RDLUT, GETXACC, CRCNIB, or a COGINIT/QDIV/QFRAC/QROTATE without a SETQ
+    (SD:1181-1187), so arm B also puts SETQ #7 BEFORE the RDFAST: d = 2 (no
+    filler), 4 and 5 (waitx c_wx = 0, 1).  Whether that Q still makes the
+    RDLONG a block read is measured by its own controls first.
+
+  CONTAINMENT  A runaway measuring cog is contained so: (1) one trial per
+    cog, stopped at its DONE or at the step limit, so nothing it does runs
+    into a later trial; (2) cog registers $000-$003 re-check a run-once flag,
+    so a re-entry at $000 stops in c_halt; (3) every unused register up to
+    $1F7 holds jmp #\c_halt; (4) before any hub write after the trial the cog
+    compares every record and copy address with a second copy, and PTRA with
+    its saved mailbox address, and writes nothing if one differs; (5) the
+    WRFAST under test has a block count of 1, so its FIFO writes wrap inside
+    one 64-byte window (SD:3020), between two 64-long guard bands; (6) the
+    COGINIT under test starts only a free cog (D = %0_1_0000, SD:383) whose
+    image stops itself; the COGSTOP under test names only the victim, which
+    the cog checks is neither cog 0 nor itself, else it writes nothing;
+    (7) a canary long sits on each side of every result buffer and every
+    hub record or copy area, and the program image (DAT and bytecode) has a
+    checksum; both are checked after every trial that did not finish, after
+    every arm and at the end, and any change is RIG FAIL for every verdict.
+    The checksum must also be unchanged over arm R's clean trials, else it
+    cannot be used and every verdict is RIG FAIL.  Hub data the trials only
+    read (stream, table, block source, primer) is compared after every trial
+    and refilled; a trial that changed it reads W (no reading), and the
+    run's first such change prints with its address and value.
+    Locks: DEBUG holds lock 15 (DBG:77-83).  The free pool at the start is
+    recorded; after every lock trial every lock of it that a new census
+    lacks is returned (SD:3686); the end pool must equal the start pool.
+    Cogs: no cog but cog 0 may run at the start; after every trial any cog
+    other than cog 0 still running is stopped and counted.
+
+  ========================== ARM R: RULERS ================================
+  GETCT a, X, GETCT b; interval b - a; 8 trials each, every one equal:
+    X none 2 (EF-035; GETCT 2, CSV:284); NOP 4 (CSV:25); waitx c_wx for
+    c_wx = 0..12: 4 + c_wx (CSV:290); rdfast no-wait 4 (SD:3043, CSV:250);
+    SETQ #7 4 (CSV:337); SETQ2 #7 4 (CSV:338); waitx #1 5 (CSV:290).
+    Any other value: RIG FAIL for every verdict.
+
+  ===================== ARM 0A / 0B: EF-084 CONTROLS =======================
+  Run first; RIG FAIL for every verdict unless both reproduce EF-084.
+  0A: one cog per run, 16 repetitions x 64 cells, the EF-084 regime.
+  0B: the same cells, a fresh cog per trial, 4 repetitions.
+    C1 NOP for the RDFAST, RDLONG: sentinel $5A5A_0002 in every trial.
+    PS no-wait RDFAST, WAITX #200, RFLONG: the stream's first long
+       $1E1E_0000 + af in every trial.
+    C2 (0B) waiting RDFAST, RDLONG: sentinel in every trial.
+    T1 k (0A k = 0, 7; 0B k = 0..8): every trial equal to the EF-084 map
+       for its cell (LO:151-158, 161-238): P where it read the primer.
+    C3 NOP, WRLONG new, RDLONG read-back: (new, new) in every trial.
+    C4 waiting RDFAST, WRLONG, read-back: (new, new).
+    T3 no-wait RDFAST, WRLONG, read-back: (old, old) where T1 k0 is P and
+       (primer, new) where it is S, every trial (LO:263-270).
+    T4 no-wait RDFAST, WRLONG, NOP: (seed, new) in every trial (LO:274-281).
+
+  ===================== ARM D: SINGLE READ, EVERY GAP ======================
+  T1W g: no-wait RDFAST, waitx c_wx, RDLONG; g = 4 + c_wx = 4..16; fresh
+    cog, 4 repetitions.  CONTROL: g = 16 sentinel in every trial (EF-088,
+    WAITX #12).  PREMISE FILLER: at every even g the map equals T1 k =
+    (g - 2) / 2 of arm 0B cell for cell; if not, every reading that rests
+    on a WAITX filler (odd gaps here, block reads at d >= 6) is NOT
+    SEPARABLE from the filler kind.  Per odd g, against g - 1 and g + 1:
+    AS g-1 / AS g+1 (the same map) / MIDWAY (count = the mean of the
+    neighbours and the released cells nested between theirs; reachable only
+    where the neighbours' sum is even) / BETWEEN (nested, count strictly
+    between) / OTHER.  Expected from EF-084's rows (whole af rows leave two
+    per two clocks from 8): MIDWAY at 9, 11, 13, 15 (56, 40, 24, 8).  If
+    the filler premise failed, each odd gap reads NOT SEPARABLE instead.
+    BOUNDARY: SAFE FROM 16 (as E7's rule) / SAFE FROM g (none from g < 16
+    on); g = 16 itself is the control, so a release there is RIG FAIL.
+
+  ===================== ARM P: SECOND START PHASE ==========================
+  waitx #1 (3 clocks) between the primer and the RDFAST; fresh cog, 4
+    repetitions.  CONTROL P1C: NOP for the RDFAST, sentinel everywhere.
+    P1R = T1 k0, P1W = T3 with the shim.  Reading against 0B's T1 k0 / T3:
+    ROTATED BY r when map(af, ar) = ref((af - r) & 7, (ar - r) & 7) for
+    every cell.  Predicted ROTATED BY 3: the RDFAST and the test start 3
+    clocks later against a rotation that steps one slice a clock (SD:2999,
+    SD:3001).  Also: SAME AS THE FIRST PHASE (r = 0), ROTATED BY r (another
+    r), NOT SEPARABLE (more than one r fits), NOT A ROTATION.
+
+  ===================== ARM W: THE WRITE WINDOW ============================
+  W1 k: no-wait RDFAST, k NOP, WRLONG new, RDLONG read-back, then (after a
+    settle) a second read; W2 k: the same with a NOP for the read-back;
+    k = 0..8; fresh cog, 4 repetitions.  Codes (read-back, later read):
+    L (old, old) the write lost; R (primer, new) the read-back released, the
+    write landed; N (new, new); O (old, new) the write landed late; W2: D
+    (seed, new) landed, l (seed, old) lost.  Per k, the L cells against the
+    P cells of 0B's T1 at the same k: SAME CELLS AS THE READ (EF-086's k = 0
+    result, predicted at every k) / SUBSET / SUPERSET / DIFFERENT.  k = 7, 8:
+    ALL LANDED predicted (EF-088: 16 clocks), else REFUTED.  W2: ALL LAND
+    (EF-084 at k = 0) / LOST IN n; a landed write here cannot tell escaped
+    from released-then-landed: NOT SEPARABLE, W1 separates them.
+
+  ===================== ARM F: THE FOLLOWERS ===============================
+  Each follower after the no-wait RDFAST at gap g = 2, 4, 5 .. 16, cells af
+    0..7, fresh cog, 2 repetitions; F1 = an immediate RDLONG of a table long
+    after it, F2 = a NOP after it.  First the CONTROL, a NOP for the RDFAST,
+    which MUST read the documented result (below) in every trial, else RIG
+    FAIL for that follower; then the waiting RDFAST, predicted CLEAN (SD:3041;
+    the waiting form was clean in EF-084, EF-086, EF-087, which did not run
+    these instructions), else RELEASED IN n.  Codes:
+    WRFAST c_wfd (waiting, 1 block), WFLONG new; then WAITX #20 (SD:3120),
+      waiting RDFAST (waits for the WRFAST, SD:3041), and cog 0 scans the
+      window, its guards and the stream.  . new at the window's long 0 and
+      nothing else (SD:3112-3118); L nothing written; E new written
+      somewhere else; X other.
+    LOCKNEW D WC (D preset seed, C 1): . D a lock number, C 0, that lock the
+      one newly allocated (SD:3684, CSV:268); P D the primer and one lock
+      allocated; p D the primer, none allocated; X other.
+    LOCKRET L (L allocated by cog 0): . L free afterwards (SD:3686); K L
+      still allocated; X other locks changed.
+    LOCKTRY L WC (C preset 0): . held by the measuring cog, C 1 (SD:3688);
+      c held, C 0; n not held, C 1; z not held, C 0; X held by another.
+    LOCKREL D WC by the holder (the cog takes L first; D preset L): . D =
+      its own cog ID and L released (SD:3696, :3700); P D the primer, L
+      released; p D the primer, L still held; h D its ID, still held; X
+      other; Q the take before the trial failed.  C prints only: SD:3700
+      does not say whether the holder's query reports before or after its
+      own release.
+    COGINIT D, image WC (D preset %0_1_0000): . a cog started (its image
+      writes $C1C1_0000 + its ID, then stops itself), D its ID, C 0
+      (SD:383-386); P started, D the primer; p not started, D the primer;
+      n not started, D not the primer; X other; M a non-zero mark that is not
+      the image's (no reading; any M is RIG FAIL for every COGINIT verdict,
+      the waiting-form verdicts included).
+    COGSTOP V (V a victim cog cog 0 started, its heartbeat moving): .
+      stopped (SD:421; SP:520 COGCHK); R still running; Q the victim did
+      not start.
+    On F2, a . for LOCKRET or COGSTOP is NOT SEPARABLE (escaped, or released
+    and done later); F1 separates them.  Per follower and variant, over the
+    cells with a reading: RELEASED IN n of the m cells with a reading, gaps lo..hi, with RULE
+    FAILS AT 16 if any at g = 16 (NO READING at 16 when no cell there has a
+    reading), whenever any release was seen; else NO READING when more than
+    half of the 112 cells lack a reading or are MIXED; else NONE RELEASED
+    (said to be among the cells with a reading when any lacks one).  The
+    positive control for a NONE is arm 0: the same rig in the same run
+    showed the release.
+
+  ===================== ARM B: SETQ BLOCK READ, EVERY DISTANCE ============
+  SETQ #7 + RDLONG c_blk0 at d = 4 and 6..16 (waitx c_wx = d - 6); fresh
+    cog, 2 repetitions, 64 cells.  Codes: . the right block; P long 0 the
+    primer, longs 1-7 the seed (EF-087's pattern); D all seed; q long 0 the
+    right long, longs 1-7 the seed (one long read: not a block read); X
+    other; H did not finish.  Every finished trial copies cog RAM and LUT before and
+    after; registers changed outside the destination and the variables,
+    and LUT changed, are counted and the first change prints.
+    CONTROLS (first): NOP for the RDFAST, the waiting form, and 6 NOPs
+    (d = 16, EF-087): the right block in every trial, nothing changed.
+    POSITIVE CONTROL: at d = 4 the cells af0/ar0, af0/ar4, af2/ar0, af1/ar3
+    (EF-087) read P, D, X or H (Z, Q, W, M or ? do not count), else RIG
+    FAIL for the arm.
+    Per d, against the single read at the same gap (d = 4: 0B's T1 k1;
+    d >= 6: arm D at g = d), over the cells that finished (the headline
+    says how many; H is left out though EF-087 saw a hang where the single
+    read was released, and its count prints): AS THE SINGLE READ (SAME
+    CELLS) / SUBSET / SUPERSET / DIFFERENT, with NONE RELEASED when no cell
+    lacks a reading.  d = 16: RULE HOLDS (right block, nothing changed, in
+    every cell; "among the cells that finished" when some did not) / RULE
+    FAILS (a cell with a reading not the right block, or a change) / NO
+    READING (no cell finished with a reading).  Every headline computed
+    over cells with a reading prints NO READING when there are none.
+    SETQ FIRST: slot primer / setq #7 / rdfast (or NOP) / [waitx c_wx] /
+    rdlong block.  CONTROLS first: setq / nop / rdlong (the same
+    instructions as d = 2); setq / nop / waitx #1 / rdlong (as d = 4, 5);
+    setq / no-wait rdfast / waitx #12 / rdlong (d = 16), the only control
+    whose Q crosses a no-wait RDFAST.  Each reads BLOCK (the right block,
+    nothing changed, every cell: Q reached the RDLONG) / Q DID NOT SURVIVE
+    (q in every cell) / OTHER.  Every distance rests on its own control and
+    the d = 16 control together: d = 2 on the first and the third, d = 4, 5
+    on the second and the third; OTHER in either, or the two disagreeing,
+    is RIG FAIL for those cells.  Cells d = 2, 4, 5, against single reads
+    with a NOP where the SETQ sits (arm D, gap 2, 4, 5), over the cells
+    that finished and did not read q: readings as above.  If the controls
+    read Q DID NOT SURVIVE, a P in these cells is a released single read,
+    not a block read, so the verdict is NOT A BLOCK READ instead.  A
+    released block read (P: long 0 the primer) and a single read that
+    escaped (q: long 0 right) differ in long 0.  NOT TESTED: the controls
+    run only timings at which nothing is released, so whether Q survives a
+    RELEASED no-wait RDFAST is not tested; if Q were lost only when the
+    RDFAST releases, a P in a SETQ-first cell could not tell a released
+    block read from a released single read.
+
+  ===================== ARM Q: SETQ2 BLOCK READ ============================
+  SETQ2 #7 + RDLONG to LUT $100..$107 (between guard bands at $0F8 and
+    $108), d as arm B; CONTROL a NOP for the RDFAST (the right block,
+    SD:3257, :3264-3266, nothing else changed); the waiting form predicted
+    CLEAN; codes as arm B, the LUT guards included.  Readings as arm B; no
+    measured positive control for this form exists, so a NONE RELEASED rests
+    on arm 0.
+
+  MIXED, NO READING  A cell's code is the code its repetitions agree on,
+    trials without a reading (H, Q, Z, W, M) left out; ? when two
+    repetitions with readings differ (MIXED); H when no repetition has a
+    reading.  Comparisons leave out cells without a reading and say how
+    many; no headline counts a cell without a reading toward NONE RELEASED,
+    ALL LANDED, ALL LAND, RULE HOLDS or a positive control.
+
+  OUTPUT  Every line at most 320 characters (LINE_MAX); a longer one is cut
+    and counted, and any cut is RIG FAIL (raw values lost).  Each line names
+    its run, arm or item, so the log parses line by line.
+
+  HOW TO RUN  Reset-load to RAM with DEBUG (pnut-term-ts, or PNut Ctrl-F10);
+    nothing attached; runs once, some seconds; ends with DEBUG_END_SESSION.
+    No power-cycle is needed: no reading rests on a cog or lock state left
+    from power-up; the rig checks its own start (no cog but cog 0 running,
+    the free-lock pool recorded) and needs the end pool equal to that start.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  NSLOT           = 8                   ' hub slices: address bits [4:2]
+  NCELL           = NSLOT * NSLOT       ' (af, ar) cells
+  BLKN            = 8                   ' longs per block read
+  SETTLE_N        = 100                 ' DJNZ count of a settle loop: at least 200 clocks
+  STREAM_WAIT     = 200                 ' PS: WAITX between the no-wait RDFAST and its RFLONG
+  SLOT_N          = 16                  ' longs of trial code in the measuring cog
+  COG_N           = $1F0                ' cog registers $000-$1EF in a cog-RAM copy
+  LUT_N           = $200                ' LUT longs in a LUT copy
+  LUT_G0          = $0F8                ' LUT guard band below the SETQ2 destination
+  LUT_DST         = $100                ' the SETQ2 block's first LUT address
+  LUT_G1          = LUT_DST + BLKN      ' LUT guard band above it
+  LUT_END         = LUT_G1 + BLKN
+  LUT_CP          = LUT_END - LUT_G0    ' LUT longs copied into the record (24)
+
+  ' the record the measuring cog writes, longs
+  #0, R_DST, R_RB1, R_RB2, R_FL, R_PRE, R_ID, R_ECHO, R_X
+  REC_S           = 8                   ' the scalars c_dst .. c_x
+  R_BLK           = REC_S               ' the cog block c_blk0 .. +7
+  R_LUT           = R_BLK + BLKN        ' LUT $0F8 .. $10F
+  R_DONE          = R_LUT + LUT_CP      ' the trial's number, written last
+  REC_N           = R_DONE + 1
+
+  PRIMV           = $A5A5_0001          ' primer: the previous hub read
+  SENTV           = $5A5A_0002          ' sentinel, table T
+  SEEDV           = $C3C3_0003          ' seed: a destination before the trial
+  OLDV            = $0F0F_0004          ' the write target before a write trial
+  NEWV            = $F0F0_0005          ' what WRLONG and WFLONG write
+  BLK_V           = $5A5A_0100          ' block source long i
+  STRM_V          = $1E1E_0000          ' stream long n
+  WIN_V           = $3C3C_0000          ' WRFAST window long i
+  WG_V            = $3D3D_0000          ' window guard long i
+  LG_V            = $7E7E_0000          ' LUT guard long i
+  GUARD_V         = $6D6D_0000          ' cog guard long i
+  UNWRITTEN       = $EEEE_EEEE          ' record fill: nothing written here
+  CAN_V           = $CA9A_2B17          ' a canary
+  CI_MAGIC        = $C1C1_0000          ' the COGINIT image's mark, + its ID
+  CI_D            = %0_1_0000           ' COGINIT D: load from hub, start a free cog (SD:376-386)
+  WRF_D           = 1                   ' WRFAST D: waiting (D[31] = 0), 1 block, wraps (SD:3020, :3032-3033)
+  NOWAIT          = $8000_0000          ' RDFAST D: D[31] = 1 no-wait, block count 0
+  REFUSE_V        = $5EF0_5EF0          ' R_PRE of a COGSTOP trial the cog refused (victim cog 0 or itself)
+
+  ' fixed hub layout: every region starts on a 32-byte boundary, so long n
+  ' of a region has slot bits n mod 8
+  HUB_STRM        = $4_0000             ' stream, 64 longs
+  STRM_LONGS      = 64
+  HUB_TBL         = $4_1000             ' table T, 8 sentinels
+  HUB_BLK         = $4_1200             ' block source, 15 longs
+  BLK_LONGS       = NSLOT + BLKN - 1
+  HUB_W           = $4_2000             ' write targets, 8 longs
+  HUB_PRIM        = $4_3000             ' primer, slot bits 0
+  HUB_WG0         = $4_3700             ' window guard below, 64 longs
+  WG_LONGS        = 64
+  HUB_WIN         = $4_3800             ' WRFAST window: 16 longs, 64-byte aligned
+  WIN_LONGS       = 16
+  HUB_WG1         = HUB_WIN + WIN_LONGS * 4 ' window guard above, 64 longs
+  HUB_HB          = $4_3C00             ' the COGSTOP victim's heartbeat
+  HUB_MARK        = $4_3C40             ' the COGINIT image's mark
+  HUB_REC         = $4_6000             ' the record
+  HUB_D0          = $4_7000             ' cog RAM before the trial
+  HUB_D1          = $4_7800             ' cog RAM after the trial
+  HUB_L0          = $4_8000             ' LUT before the trial
+  HUB_L1          = $4_9000             ' LUT after the trial
+  HUB_DATA_LO     = HUB_STRM
+  HUB_DATA_END    = HUB_L1 + LUT_N * 4 + 4
+  HUB_TOP16K      = $7_C000
+  STACK_MARGIN    = $4000
+  NCANH           = 10                  ' hub canaries
+
+  STEP_US         = 1000                ' a trial's step limit
+  MARK_US         = 1000                ' wait for the COGINIT image's mark, and its stop
+
+  ' option bits the measuring cog reads per trial
+  #0, OB_OLD, OB_TAKE, OB_FLUSH, OB_C, OB_Z, OB_DUMP, OB_STOP
+
+  ' mailbox longs (PTRA of the measuring cog)
+  #0, MB_SEQ, MB_SLOT, MB_OPT, MB_AF, MB_AR, MB_MODE, MB_WX, MB_AUX, MB_RBASE, MB_DST0, MB_IMG, MB_N
+
+  ' shapes, heads, fillers, followers of a read or write, ruler items
+  #0, SH_RUL, SH_R, SH_PS, SH_W1, SH_W2, SH_BLK, SH_LUT, SH_WRF, SH_LNEW, SH_LRET, SH_LTRY, SH_LREL, SH_CINI, SH_CSTP, SH_BLKQ
+  #0, HD_NOP, HD_RDF, HD_WAIT
+  #0, SM_NONE, SM_WX1, SM_NOP, SM_SETQ  ' what sits between the primer and the head
+  #0, FL_NONE, FL_NOP, FL_WX
+  #0, FO_NONE, FO_READ, FO_NOP
+  #0, RX_NONE, RX_NOP, RX_WX, RX_RDF, RX_SETQ, RX_SETQ2, RX_SHIM
+
+  #0, ARM_R, ARM_0A, ARM_0B, ARM_D, ARM_P, ARM_W, ARM_F, ARM_B, ARM_Q
+  #0, FX_WRF, FX_LNEW, FX_LRET, FX_LTRY, FX_LREL, FX_CINI, FX_CSTP
+  NFX             = 7
+  NGAP            = 14                  ' follower gaps: 2, then 4..16
+  NDIST           = 12                  ' block distances: 4, then 6..16
+  NRUL            = 19
+  F_SLOTS         = 2 + NGAP            ' per follower variant: NOP control, waiting control, the gaps
+
+  #0, J_C1, J_PS, J_T1K0, J_T1K7, J_C3, J_C4, J_T3, J_T4
+  N0A             = 8
+  #0, K_C1, K_PS, K_C2, K_T1
+  #12, K_C3, K_C4, K_T3, K_T4
+  N0B             = 16
+  NDG             = 13                  ' arm D gaps 4..16
+  #0, B_N, B_C, B_K6, B_D
+  B_QN1           = B_D + NDIST         ' SETQ first: setq, nop, rdlong block (control)
+  B_QN2           = B_QN1 + 1           ' setq, nop, waitx #1, rdlong block (control)
+  B_Q16           = B_QN1 + 2           ' setq, rdfast no-wait, waitx #12, rdlong block: d = 16 (control)
+  B_QD            = B_QN1 + 3           ' setq, rdfast no-wait, [waitx], rdlong block: d = 2, 4, 5
+  NQD             = 3
+  NB              = B_QD + NQD
+  NSG             = 3                   ' single reads with a NOP before the RDFAST: g = 2, 4, 5
+  #0, Q_N, Q_C, Q_D
+  NQ              = Q_D + NDIST
+
+  ' per-run information
+  #0, RI_ARM, RI_SH, RI_HD, RI_FL, RI_FV, RI_FO, RI_SHIM, RI_NC, RI_REPS, RI_PASS
+  #10, RI_LOST, RI_NR, RI_MIX, RI_DMG, RI_REG, RI_LUT, RI_LEAK, RI_C1, RI_XN, RI_NOCP
+  RI_N            = 20
+  NRUN_MAX        = 330
+  REP_MAX         = 16
+  TC_N            = REP_MAX * NCELL
+  LINE_MAX        = 320                 ' longest output line; a longer one is cut and counted
+
+VAR ' ---- Rig State ----
+  long  cvA                             ' canaries: cvA mbox cvB slot cvC tcodeL cvD runMapL cvE info cvF tallies cvG lineL cvH
+  long  mbox[MB_N]
+  long  cvB
+  long  slot[SLOT_N]                    ' the run's trial code
+  long  cvC
+  long  tcodeL[TC_N / 4]                ' this run's trial codes, one byte each
+  long  cvD
+  long  runMapL[NRUN_MAX * NCELL / 4]   ' every run's cell codes, one byte each
+  long  cvE
+  long  info[NRUN_MAX * RI_N]
+  long  cvF
+  long  cnt[128]                        ' this run's trials per code
+  long  repRel[REP_MAX]                 ' this run's released cells per repetition
+  long  rulV[NSLOT]                     ' this ruler run's intervals
+  long  xraw[REC_S + BLKN]              ' the first X trial's record
+  long  cvG
+  long  lineL[LINE_MAX / 4 + 1]         ' the output line
+  long  cvH
+  long  iRul[NRUL], rulExp[NRUL]
+  long  i0a[N0A], i0b[N0B], iD[NDG], iP[3], iW1[9], iW2[9]
+  long  iFol[NFX * 2 * F_SLOTS], iB[NB], iQ[NQ], iSg[NSG]
+  long  nRun, gSeq, measCog, tLock, tVic, slotN, gExp, gRep, gCell, linePos
+  long  m0, sum0, gR, g0a, g0b, gCan, gSum, gPool0, gLeak, gLockEnd, gCogEnd, gAll, pFill, gDmgEnd
+  long  xcell, xrep, stepClk, dmgA, dmgV, gCut, gMark, wfOth, wfNew, wfA, wfV
+
+PUB main() | pStack
+'' Run every arm in order, check the rig, then print every verdict.
+''
+
+' Local Variables:
+' @local pStack - hub address of this method's locals: cog 0's stack
+
+  pStack := @pStack
+  linePos := 0
+  nRun := 0
+  gSeq := 0
+  measCog := -1
+  tLock := -1
+  tVic := -1
+  gCut := 0
+  gMark := 0
+  stepClk := clkfreq / 1_000_000 * STEP_US
+  if not prep(pStack)
+    say(string("RIG FAIL: a layout premise failed (line above); nothing ran"))
+    finish()
+  print_header(pStack)
+  start_census()
+  sum0 := imgsum()
+  go_r()
+  gSum := imgsum() == sum0
+  go_0a()
+  go_0b()
+  go_d()
+  go_p()
+  go_w()
+  go_f()
+  go_b()
+  go_q()
+  end_checks()
+  verdicts()
+  finish()
+
+PRI finish()
+' Every terminal path ends here.
+'
+
+  debug("DEBUG_END_SESSION")
+  repeat
+
+' ---------------------------------------------------------------- output
+' Text lives in hub (string(...)); each line is built in lineL and sent by
+' the single debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    byte[@lineL][linePos++] := ch
+  elseif linePos == LINE_MAX
+    gCut++
+    linePos++
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_d(value) | divisor, bStarted
+' Append a signed decimal.
+'
+' @param value - the number
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local bStarted - a digit has been printed
+
+  if value == NEGX
+    ln_s(string("-2147483648"))
+  else
+    if value < 0
+      ln_c("-")
+      value := -value
+    divisor := 1_000_000_000
+    bStarted := FALSE
+    repeat 10
+      if value >= divisor or bStarted or divisor == 1
+        ln_c("0" + value / divisor)
+        value //= divisor
+        bStarted := TRUE
+      divisor /= 10
+
+PRI ln_hx(value, digits) | idx, nibble
+' Append "$" and the low hex digits of value.
+'
+' @param value - the number
+' @param digits - hex digits to print (1..8)
+
+' Local Variables:
+' @local idx - nibble index
+' @local nibble - the nibble
+
+  ln_c("$")
+  repeat idx from digits - 1 to 0
+    nibble := (value >> (idx * 4)) & $F
+    if nibble < 10
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - 10)
+
+PRI ln_h(value) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param value - the long
+
+' Local Variables:
+' @local idx - nibble index
+' @local nibble - the nibble
+
+  ln_c("$")
+  repeat idx from 7 to 0
+    nibble := (value >> (idx * 4)) & $F
+    if nibble < 10
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - 10)
+    if idx == 4
+      ln_c("_")
+
+PRI ln_sd(pStr, value)
+' Append a string, then a decimal.
+'
+' @param pStr - the string
+' @param value - the number
+
+  ln_s(pStr)
+  ln_d(value)
+
+PRI ln_out()
+' Send the line as one debug() record and start a new one.
+'
+
+  if linePos > LINE_MAX
+    linePos := LINE_MAX
+  byte[@lineL][linePos] := 0
+  debug(zstr_(@lineL))
+  linePos := 0
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - the string
+
+  ln_s(pStr)
+  ln_out()
+
+' ---------------------------------------------------------------- set-up
+
+PRI prep(pStack) : ok | i, nImg, nVar
+' Set the canaries and the hub data, check the layout and the templates.
+'
+' @param pStack - hub address of main()'s locals
+' @returns ok - TRUE when every premise holds
+
+' Local Variables:
+' @local i - index
+' @local nImg - registers of the measuring cog's image
+' @local nVar - first register past the variables
+
+  ok := TRUE
+  cvA := CAN_V
+  cvB := CAN_V
+  cvC := CAN_V
+  cvD := CAN_V
+  cvE := CAN_V
+  cvF := CAN_V
+  cvG := CAN_V
+  cvH := CAN_V
+  if pStack + STACK_MARGIN > HUB_DATA_LO or HUB_DATA_END > HUB_TOP16K
+    ln_sd(string("RIG FAIL: hub layout - cog 0 stack at "), pStack)
+    ln_sd(string(" must lie at least 16384 below the data at "), HUB_DATA_LO)
+    ln_out()
+    return FALSE
+  repeat i from 0 to NCANH - 1
+    long[long[@canHub][i]] := CAN_V
+  if @mbox <> @cvA + 4 or @cvB <> @mbox + MB_N * 4 or @slot <> @cvB + 4 or @cvC <> @slot + SLOT_N * 4
+    say(string("RIG FAIL: a canary does not sit against the mailbox or the slot buffer"))
+    ok := FALSE
+  if @tcodeL <> @cvC + 4 or @cvD <> @tcodeL + TC_N or @runMapL <> @cvD + 4 or @cvE <> @runMapL + NRUN_MAX * NCELL
+    say(string("RIG FAIL: a canary does not sit against the trial codes or the run maps"))
+    ok := FALSE
+  if @info <> @cvE + 4 or @cvF <> @info + NRUN_MAX * RI_N * 4 or @cnt <> @cvF + 4 or @cvG <> @xraw + (REC_S + BLKN) * 4
+    say(string("RIG FAIL: a canary does not sit against the run information or the tallies"))
+    ok := FALSE
+  if @lineL <> @cvG + 4 or @cvH <> @lineL + (LINE_MAX / 4 + 1) * 4 or not canok()
+    say(string("RIG FAIL: a canary does not sit against the output line, or a canary was not set"))
+    ok := FALSE
+  nImg := cog_addr(@pasm_end)
+  nVar := cog_addr(@c_var_end)
+  if nImg <> $1F8 or nVar > cog_addr(@trap) or cog_addr(@t_back) == 0
+    ln_sd(string("RIG FAIL: the measuring cog's image ends at "), nImg)
+    ln_sd(string(" (must be 504), its variables at "), nVar)
+    ln_out()
+    ok := FALSE
+  if long[@tp_nop] <> 0 or long[@tp_prim] == 0 or long[@tp_back] == 0
+    say(string("RIG FAIL: a template long is not what the slot needs (NOP must be $0000_0000, CSV:25)"))
+    ok := FALSE
+  if @tp_end - @tp_prim <> 27 * 4
+    say(string("RIG FAIL: the template table is not 27 longs"))
+    ok := FALSE
+  fill_regions()
+
+PRI print_header(pStack) | i
+' Print the rig, its layout and the templates before any run.
+'
+' @param pStack - hub address of main()'s locals
+
+' Local Variables:
+' @local i - index
+
+  say(string("=== test-evidence-trust-pc-e7-map: the extent of E7's release window after a no-wait RDFAST (pnut-ts -d, clk 200 MHz, bare board, no pins) ==="))
+  say(string("values: primer $A5A5_0001 sentinel $5A5A_0002 seed $C3C3_0003 old $0F0F_0004 new $F0F0_0005 block long i $5A5A_0100+i stream long n $1E1E_0000+n unwritten $EEEE_EEEE"))
+  ln_s(string("hub: stream "))
+  ln_h(HUB_STRM)
+  ln_s(string(" table "))
+  ln_h(HUB_TBL)
+  ln_s(string(" block "))
+  ln_h(HUB_BLK)
+  ln_s(string(" write targets "))
+  ln_h(HUB_W)
+  ln_s(string(" primer "))
+  ln_h(HUB_PRIM)
+  ln_s(string(" WRFAST window "))
+  ln_h(HUB_WIN)
+  ln_s(string(" record "))
+  ln_h(HUB_REC)
+  ln_s(string(" copies "))
+  ln_h(HUB_D0)
+  ln_s(string(" .. data end "))
+  ln_h(HUB_DATA_END)
+  ln_s(string("; program image "))
+  ln_h(@chk_lo)
+  ln_s(string(" .. "))
+  ln_h(@cvA)
+  ln_s(string("; cog 0 stack "))
+  ln_h(pStack)
+  ln_out()
+  ln_s(string("measuring cog: slot "))
+  ln_hx(cog_addr(@t_slot), 3)
+  ln_s(string(" t_back "))
+  ln_hx(cog_addr(@t_back), 3)
+  ln_s(string(" c_halt "))
+  ln_hx(cog_addr(@c_halt), 3)
+  ln_s(string(" guards "))
+  ln_hx(cog_addr(@c_glo), 3)
+  ln_s(string(" block "))
+  ln_hx(cog_addr(@c_blk0), 3)
+  ln_s(string(" variables "))
+  ln_hx(cog_addr(@c_dst), 3)
+  ln_c("-")
+  ln_hx(cog_addr(@c_var_end) - 1, 3)
+  ln_s(string(" trap fill "))
+  ln_hx(cog_addr(@trap), 3)
+  ln_s(string("-$1F7 ("))
+  ln_h(long[@trap])
+  ln_s(string(")"))
+  ln_out()
+  ln_s(string("templates 0-8 (prim nop rdf wxr shim rd w200 rfl wr):"))
+  repeat i from 0 to 8
+    ln_c(" ")
+    ln_h(long[@tp_prim][i])
+  ln_out()
+  ln_s(string("templates 9-17 (rb setq blk setq2 lut wrf wfl lnew lret):"))
+  repeat i from 9 to 17
+    ln_c(" ")
+    ln_h(long[@tp_prim][i])
+  ln_out()
+  ln_s(string("templates 18-26 (ltry lrel cini cstp frd wrc gct0 gct1 back):"))
+  repeat i from 18 to 26
+    ln_c(" ")
+    ln_h(long[@tp_prim][i])
+  ln_out()
+  say(string("codes: R P primer S sentinel D seed F stream X other | W1 L (old,old) R (primer,new) N (new,new) O (old,new) | W2 D (seed,new) l (seed,old)"))
+  say(string("codes: block . right P long 0 primer + seed D seed q long 0 right + seed (one long read) X other | followers . the documented result, others as the header"))
+  say(string("codes: no reading H no DONE within 1 ms (stopped) Q premise failed Z no cog W changed hub data it only reads M a COGINIT mark not the image's | ? repetitions disagree"))
+  say(string("ORDER: R rulers, 0A and 0B (EF-084 controls), D, P, W, F (followers), B (SETQ block), Q (SETQ2 block); controls first in every arm; every verdict at the end"))
+
+PRI fill_regions() | i
+' Write every hub data region its pattern.
+'
+
+' Local Variables:
+' @local i - long index
+
+  repeat i from 0 to STRM_LONGS - 1
+    long[HUB_STRM][i] := STRM_V + i
+  longfill(HUB_TBL, SENTV, NSLOT)
+  repeat i from 0 to BLK_LONGS - 1
+    long[HUB_BLK][i] := BLK_V + i
+  longfill(HUB_W, OLDV, NSLOT)
+  long[HUB_PRIM] := PRIMV
+  repeat i from 0 to WG_LONGS - 1
+    long[HUB_WG0][i] := WG_V + i
+    long[HUB_WG1][i] := WG_V + WG_LONGS + i
+  repeat i from 0 to WIN_LONGS - 1
+    long[HUB_WIN][i] := WIN_V + i
+
+PRI region_damage(bWin) : n | i
+' Count read-only hub data longs that no longer hold their pattern; the
+' first one's address and value go to dmgA and dmgV.
+'
+' @param bWin - TRUE to include the WRFAST window and its guards
+' @returns n - changed longs
+
+' Local Variables:
+' @local i - long index
+
+  n := 0
+  repeat i from 0 to STRM_LONGS - 1
+    n += dmg1(HUB_STRM + i * 4, STRM_V + i, n)
+  repeat i from 0 to NSLOT - 1
+    n += dmg1(HUB_TBL + i * 4, SENTV, n)
+  repeat i from 0 to BLK_LONGS - 1
+    n += dmg1(HUB_BLK + i * 4, BLK_V + i, n)
+  n += dmg1(HUB_PRIM, PRIMV, n)
+  if bWin
+    repeat i from 0 to WG_LONGS - 1
+      n += dmg1(HUB_WG0 + i * 4, WG_V + i, n)
+      n += dmg1(HUB_WG1 + i * 4, WG_V + WG_LONGS + i, n)
+    repeat i from 0 to WIN_LONGS - 1
+      n += dmg1(HUB_WIN + i * 4, WIN_V + i, n)
+
+PRI dmg1(a, v, n) : d
+' One read-only long against its pattern.
+'
+' @param a - its hub address
+' @param v - its pattern
+' @param n - changed longs found so far (the first is kept)
+' @returns d - 1 when changed
+
+  d := 0
+  if long[a] <> v
+    d := 1
+    if n == 0
+      dmgA := a
+      dmgV := long[a]
+
+PRI lock_census() : m | lk
+' LOCKNEW until no lock is free, then return every lock it got.
+'
+' @returns m - the free locks as a mask
+
+' Local Variables:
+' @local lk - a lock number
+
+  m := 0
+  repeat 17
+    lk := locknew()
+    if lk < 0
+      quit
+    m |= 1 << lk
+  repeat lk from 0 to 15
+    if m & (1 << lk)
+      lockret(lk)
+
+PRI repool() : n | m, lk
+' Return every lock of the start pool that a new census lacks (SD:3686).
+'
+' @returns n - locks returned
+
+' Local Variables:
+' @local m - the free locks now
+' @local lk - a lock number
+
+  m := lock_census()
+  n := 0
+  repeat lk from 0 to 15
+    if (m0 & (1 << lk)) and (m & (1 << lk)) == 0
+      lockret(lk)
+      n++
+
+PRI cog_scan() : n | i
+' Stop every cog other than cog 0 that is running (SP:520 COGCHK).
+'
+' @returns n - cogs stopped
+
+' Local Variables:
+' @local i - a cog
+
+  n := 0
+  repeat i from 1 to 7
+    if cogchk(i)
+      cogstop(i)
+      n++
+
+PRI start_census() | i
+' Record the free lock pool and check that no cog but cog 0 runs.
+'
+
+' Local Variables:
+' @local i - a cog
+
+  m0 := lock_census()
+  gPool0 := TRUE
+  ln_s(string("POOL at start: free locks mask "))
+  ln_hx(m0, 4)
+  ln_s(string(" (lock 15 is held by DEBUG, DBG:77-83: expected $7FFF); running cogs other than cog 0:"))
+  repeat i from 1 to 7
+    if cogchk(i)
+      ln_c(" ")
+      ln_d(i)
+      gPool0 := FALSE
+  if gPool0
+    ln_s(string(" none"))
+  else
+    ln_s(string(" - RIG FAIL: every other cog must be free"))
+  ln_out()
+  if m0 & $8000
+    say(string("NOTE: lock 15 is free at the start, so DEBUG does not hold it here; the end pool must still equal this one"))
+
+PRI imgsum() : s | p, n, v
+' A checksum of the program image: DAT and bytecode, @chk_lo up to VAR.
+'
+' @returns s - the checksum
+
+' Local Variables:
+' @local p - hub address
+' @local n - longs left
+' @local v - a long
+
+  p := @chk_lo
+  n := (@cvA - @chk_lo) >> 2
+  s := 0
+  org
+cs_lp           rdlong  v, p
+                add     p, #4
+                rol     s, #1
+                xor     s, v
+                djnz    n, #cs_lp
+  end
+
+PRI canok() : ok | i
+' Whether every canary still holds its value.
+'
+' @returns ok - TRUE when every one does
+
+' Local Variables:
+' @local i - index
+
+  ok := cvA == CAN_V and cvB == CAN_V and cvC == CAN_V and cvD == CAN_V
+  ok := ok and cvE == CAN_V and cvF == CAN_V and cvG == CAN_V and cvH == CAN_V
+  repeat i from 0 to NCANH - 1
+    if long[long[@canHub][i]] <> CAN_V
+      ok := FALSE
+
+PRI rig_check(pWhere)
+' Check the canaries and the program image; RIG FAIL on any change.
+'
+' @param pWhere - what was just run
+
+  if not canok() or imgsum() <> sum0
+    if gCan
+      ln_s(string("RIG FAIL: a canary or the program image changed ("))
+      ln_s(pWhere)
+      say(string("); no verdict prints"))
+    gCan := FALSE
+
+PRI cog_addr(hubAddr) : cogAddr
+' @param hubAddr - hub address of a long in the measuring cog's image
+' @returns cogAddr - its cog register address
+
+  cogAddr := (hubAddr - @pasm) >> 2
+
+PRI end_checks() | m, n
+' The last checks: canaries, image, lock pool, cog pool, hub data.
+'
+
+' Local Variables:
+' @local m - the free locks now
+' @local n - a count
+
+  gCan := gCan and canok() and imgsum() == sum0
+  m := lock_census()
+  gLockEnd := m == m0
+  n := cog_scan()
+  gCogEnd := n == 0
+  gDmgEnd := region_damage(TRUE)
+  ln_s(string("END: canaries and image "))
+  ln_s(gCan ? string("unchanged") : string("CHANGED"))
+  ln_s(string("; free locks "))
+  ln_hx(m, 4)
+  ln_s(string(" (start "))
+  ln_hx(m0, 4)
+  ln_s(string("); cogs left running "))
+  ln_d(n)
+  ln_s(string("; cogs stopped after trials "))
+  ln_d(gLeak)
+  ln_s(string("; hub data changed "))
+  ln_d(gDmgEnd)
+  ln_out()
+
+' ---------------------------------------------------------------- one run
+
+PRI put(pTpl)
+' Append one template long to the slot.
+'
+' @param pTpl - hub address of the template long
+
+  if slotN < SLOT_N - 1
+    slot[slotN++] := long[pTpl]
+  else
+    say(string("RIG FAIL: a slot does not fit 16 longs"))
+    finish()
+
+PRI build(sh, hd, fl, fv, fo, shim, rx) | i
+' Assemble the run's trial code from the templates.
+'
+' @param sh - SH_*
+' @param hd - HD_*
+' @param fl - FL_*
+' @param fv - NOPs (FL_NOP)
+' @param fo - FO_*
+' @param shim - SM_*: waitx #1, a NOP or SETQ #7 between the primer and the head
+' @param rx - RX_* (rulers)
+
+' Local Variables:
+' @local i - index
+
+  slotN := 0
+  if sh == SH_RUL
+    put(@tp_gct0)
+    if rx == RX_NOP
+      put(@tp_nop)
+    elseif rx == RX_WX
+      put(@tp_wxr)
+    elseif rx == RX_RDF
+      put(@tp_rdf)
+    elseif rx == RX_SETQ
+      put(@tp_setq)
+    elseif rx == RX_SETQ2
+      put(@tp_setq2)
+    elseif rx == RX_SHIM
+      put(@tp_shim)
+    put(@tp_gct1)
+  else
+    put(@tp_prim)
+    if shim == SM_WX1
+      put(@tp_shim)
+    elseif shim == SM_NOP
+      put(@tp_nop)
+    elseif shim == SM_SETQ
+      put(@tp_setq)
+    if hd == HD_NOP
+      put(@tp_nop)
+    else
+      put(@tp_rdf)
+    if fl == FL_NOP
+      repeat fv
+        put(@tp_nop)
+    elseif fl == FL_WX
+      put(@tp_wxr)
+    if sh == SH_R
+      put(@tp_rd)
+    elseif sh == SH_PS
+      put(@tp_w200)
+      put(@tp_rfl)
+    elseif sh == SH_W1
+      put(@tp_wr)
+      put(@tp_rb)
+    elseif sh == SH_W2
+      put(@tp_wr)
+      put(@tp_nop)
+    elseif sh == SH_BLK
+      put(@tp_setq)
+      put(@tp_blk)
+    elseif sh == SH_BLKQ
+      put(@tp_blk)                      ' its SETQ sits before the head (shim SM_SETQ)
+    elseif sh == SH_LUT
+      put(@tp_setq2)
+      put(@tp_lut)
+    elseif sh == SH_WRF
+      put(@tp_wrf)
+      put(@tp_wfl)
+    else
+      put(lookupz(sh - SH_LNEW: @tp_lnew, @tp_lret, @tp_ltry, @tp_lrel, @tp_cini, @tp_cstp))
+      if fo == FO_READ
+        put(@tp_frd)
+      else
+        put(@tp_nop)
+      put(@tp_wrc)
+  i := slotN
+  put(@tp_back)
+  repeat while i < SLOT_N - 1
+    slot[++i] := long[@tp_back]
+
+PRI opts(sh, same) : o
+' The option bits for a shape.
+'
+' @param sh - SH_*
+' @param same - TRUE: one cog for the run
+' @returns o - OB_* bits
+
+  o := (1 << OB_C) | (1 << OB_Z)
+  if sh == SH_W1 or sh == SH_W2
+    o |= 1 << OB_OLD
+  elseif sh == SH_LREL
+    o |= 1 << OB_TAKE
+  elseif sh == SH_WRF
+    o |= 1 << OB_FLUSH
+  elseif sh == SH_CSTP
+    o |= 1 << OB_STOP
+  elseif sh == SH_LTRY
+    o := 0
+  if not same
+    o |= 1 << OB_DUMP
+
+PRI gapof(sh, fl, fv) : g
+' Clocks from the start of the RDFAST to the start of the hub instruction.
+'
+' @param sh - SH_*
+' @param fl - FL_*
+' @param fv - NOPs or the WAITX value
+' @returns g - the gap
+
+  if fl == FL_NONE
+    g := 2
+  elseif fl == FL_NOP
+    g := 2 + 2 * fv
+  else
+    g := 4 + fv
+  if sh == SH_BLK or sh == SH_LUT
+    g += 2
+
+PRI do_run(arm, sh, hd, fl, fv, fo, shim, rx, reps, nc, same) : ri | rp, cell, ch, p
+' Assemble, run and print one run; keep its cell codes.
+'
+' @param arm - ARM_*
+' @param sh - SH_*
+' @param hd - HD_*
+' @param fl - FL_*
+' @param fv - NOPs (FL_NOP) or the WAITX value (FL_WX, RX_WX)
+' @param fo - FO_*
+' @param shim - SM_*: what sits between the primer and the head
+' @param rx - RX_* (rulers)
+' @param reps - repetitions
+' @param nc - cells: 64 (af, ar) or 8 (af)
+' @param same - TRUE: one cog for the whole run
+' @returns ri - the run's index
+
+' Local Variables:
+' @local rp - repetition
+' @local cell - cell
+' @local ch - a trial's code
+' @local p - info base
+
+  ri := nRun
+  if ri >= NRUN_MAX
+    say(string("RIG FAIL: more runs than the tables hold"))
+    finish()
+  nRun++
+  p := ri * RI_N
+  longfill(@info[p], 0, RI_N)
+  info[p + RI_ARM] := arm
+  info[p + RI_SH] := sh
+  info[p + RI_HD] := hd
+  info[p + RI_FL] := fl
+  info[p + RI_FV] := fv
+  info[p + RI_FO] := fo
+  info[p + RI_SHIM] := shim
+  info[p + RI_NC] := nc
+  info[p + RI_REPS] := reps
+  build(sh, hd, fl, fv, fo, shim, rx)
+  mbox[MB_SLOT] := @slot
+  mbox[MB_OPT] := opts(sh, same)
+  mbox[MB_MODE] := (hd == HD_RDF) ? NOWAIT : 0
+  mbox[MB_WX] := (fl == FL_WX or rx == RX_WX) ? fv : 0
+  mbox[MB_RBASE] := (sh == SH_BLK or sh == SH_LUT or sh == SH_BLKQ) ? HUB_BLK : HUB_TBL
+  mbox[MB_IMG] := @ci_img
+  print_run_head(ri, rx)
+  longfill(@cnt, 0, 128)
+  longfill(@repRel, 0, REP_MAX)
+  xcell := -1
+  if same
+    mbox[MB_SEQ] := 0
+    mbox[MB_AF] := 0
+    mbox[MB_AR] := 0
+    measCog := coginit(COGEXEC_NEW, @pasm, @mbox)
+    if measCog < 0
+      say(string("  COG START FAILED for a one-cog run: every trial reads Z"))
+  repeat rp from 0 to reps - 1
+    repeat cell from 0 to nc - 1
+      gRep := rp
+      gCell := cell
+      if same and measCog < 0
+        ch := "Z"
+      else
+        ch := trial(ri, sh, cell, nc, same)
+      byte[@tcodeL][rp * nc + cell] := ch
+      cnt[ch]++
+      if isrel(sh, ch)
+        repRel[rp]++
+  if same and measCog >= 0
+    cogstop(measCog)
+    measCog := -1
+  if same
+    leak_check(ri)
+  if region_damage(TRUE) > 0
+    info[p + RI_DMG]++
+    fill_regions()
+  merge(ri)
+  print_run_res(ri)
+
+PRI trial(ri, sh, cell, nc, same) : ch | af, ar, seq, cog, t0, done, lk, p, n
+' One trial: set it up, run it, read it, clean up.
+'
+' @param ri - the run
+' @param sh - SH_*
+' @param cell - the cell
+' @param nc - 64 or 8 cells
+' @param same - TRUE: the run's one cog
+' @returns ch - the trial's code
+
+' Local Variables:
+' @local af - stream slot bits
+' @local ar - target slot bits
+' @local seq - the trial's number
+' @local cog - the measuring cog
+' @local t0 - CT at the start
+' @local done - the cog wrote DONE in time
+' @local lk - LOCKCHK of the trial's lock, read while the cog runs
+' @local p - info base
+' @local n - read-only hub longs the trial changed
+
+  p := ri * RI_N
+  if nc == NCELL
+    af := cell >> 3
+    ar := cell & (NSLOT - 1)
+  else
+    af := cell
+    ar := 0
+  mbox[MB_AF] := af
+  mbox[MB_AR] := ar
+  mbox[MB_AUX] := 0
+  mbox[MB_DST0] := SEEDV
+  tLock := -1
+  tVic := -1
+  lk := 0
+  if sh == SH_LRET or sh == SH_LTRY or sh == SH_LREL
+    tLock := locknew()
+    if tLock < 0
+      info[p + RI_NR]++
+      return "Q"
+    mbox[MB_AUX] := tLock
+    if sh == SH_LREL
+      mbox[MB_DST0] := tLock
+  elseif sh == SH_CSTP
+    if not vic_start()
+      info[p + RI_NR]++
+      return "Q"
+    mbox[MB_AUX] := tVic
+  elseif sh == SH_CINI
+    long[HUB_MARK] := 0
+    mbox[MB_DST0] := CI_D
+  elseif sh == SH_WRF
+    fill_regions()                      ' every region its pattern: the write targets hold new after a write run
+  longfill(HUB_REC, UNWRITTEN, REC_N)
+  long[HUB_D0] := UNWRITTEN
+  long[HUB_D1] := UNWRITTEN
+  seq := ++gSeq
+  mbox[MB_SEQ] := seq
+  if same
+    cog := measCog
+  else
+    cog := coginit(COGEXEC_NEW, @pasm, @mbox)
+    if cog < 0
+      trial_clean(sh)
+      info[p + RI_NR]++
+      return "Z"
+  t0 := getct()
+  done := TRUE
+  repeat until long[HUB_REC][R_DONE] == seq
+    if getct() - t0 > stepClk
+      done := FALSE
+      quit
+  if sh == SH_LTRY or sh == SH_LREL
+    lk := lockchk(tLock)
+  if not same or not done
+    cogstop(cog)
+    if same
+      measCog := -1
+  if done
+    ch := classify(ri, sh, af, ar, lk)
+  else
+    ch := "H"
+    info[p + RI_LOST]++
+    rig_check(string("after a trial that did not finish"))
+  trial_clean(sh)
+  if not same
+    leak_check(ri)
+  if sh <> SH_WRF
+    n := region_damage(FALSE)
+    if n > 0
+      if info[p + RI_DMG]++ == 0
+        ln_sd(string("  first trial that changed hub data it only reads: cell "), cell)
+        ln_sd(string(" rep "), gRep)
+        ln_sd(string(", longs changed "), n)
+        ln_s(string(", first at "))
+        ln_h(dmgA)
+        ln_s(string(" now "))
+        ln_h(dmgV)
+        ln_out()
+      fill_regions()
+      ch := "W"
+
+PRI vic_start() : ok | t0
+' Start the COGSTOP victim and wait for its heartbeat.
+'
+' @returns ok - TRUE when it runs
+
+' Local Variables:
+' @local t0 - CT at the start
+
+  long[HUB_HB] := 0
+  tVic := coginit(COGEXEC_NEW, @vic_img, HUB_HB)
+  if tVic < 0
+    return FALSE
+  t0 := getct()
+  repeat until long[HUB_HB] <> 0
+    if getct() - t0 > stepClk
+      cogstop(tVic)
+      tVic := -1
+      return FALSE
+  ok := TRUE
+
+PRI trial_clean(sh)
+' Stop the victim, return any lock the trial left allocated.
+'
+' @param sh - SH_*
+
+  if tVic >= 0
+    cogstop(tVic)
+    tVic := -1
+  if sh == SH_LNEW or sh == SH_LRET or sh == SH_LTRY or sh == SH_LREL
+    repool()
+
+PRI leak_check(ri) | n
+' Stop and count any cog other than cog 0 still running after a trial.
+'
+' @param ri - the run
+
+' Local Variables:
+' @local n - cogs stopped
+
+  n := cog_scan()
+  if n > 0
+    info[ri * RI_N + RI_LEAK] += n
+    gLeak += n
+
+' ---------------------------------------------------------------- reading a trial
+
+PRI classify(ri, sh, af, ar, lk) : ch | p, v, c, m, a, held, own, mk, sid, t0, stopped
+' The code of a finished trial, from its record and the state it left.
+'
+' @param ri - the run
+' @param sh - SH_*
+' @param af - stream slot bits
+' @param ar - target slot bits
+' @param lk - LOCKCHK of the trial's lock (SP:525: bit 31 taken, bits 3:0 owner)
+' @returns ch - the code
+
+' Local Variables:
+' @local p - the record
+' @local v - the record's first scalar
+' @local c - C after the instruction under test
+' @local m - free locks
+' @local a - locks newly allocated
+' @local held - the lock is taken
+' @local own - its owner
+' @local mk - the COGINIT image's mark
+' @local sid - the started cog
+' @local t0 - CT at the start of a wait
+' @local stopped - the started cog stopped itself
+
+  p := HUB_REC
+  v := long[p][R_DST]
+  c := long[p][R_FL] & 1
+  if sh == SH_RUL
+    rulV[af] := long[p][R_RB1] - long[p][R_DST]
+    ch := (rulV[af] == gExp) ? "." : "X"
+  elseif sh == SH_R
+    ch := cls_r(v)
+  elseif sh == SH_PS
+    ch := (v == STRM_V + af) ? "." : "X"
+  elseif sh == SH_W1
+    ch := cls_w1(long[p][R_RB1], long[p][R_RB2])
+  elseif sh == SH_W2
+    ch := cls_w2(long[p][R_RB1], long[p][R_RB2])
+  elseif sh == SH_BLK or sh == SH_BLKQ
+    ch := cls_blk(p + R_BLK * 4, ar, FALSE)
+    integ(ri)
+  elseif sh == SH_LUT
+    ch := cls_blk(p + (R_LUT + BLKN) * 4, ar, TRUE)
+    integ(ri)
+  elseif sh == SH_WRF
+    ch := cls_wrf(ri)
+    fill_regions()
+  elseif sh == SH_LNEW
+    m := lock_census()
+    a := m0 & !m
+    if v +< 16 and c == 0 and a == 1 << v
+      ch := "."
+    elseif v == PRIMV and popc(a) == 1
+      ch := "P"
+    elseif v == PRIMV and a == 0
+      ch := "p"
+    else
+      ch := "X"
+  elseif sh == SH_LRET
+    m := lock_census()
+    a := (m0 & !m) & !(1 << tLock)
+    if a
+      ch := "X"
+    elseif m & (1 << tLock)
+      ch := "."
+    else
+      ch := "K"
+  elseif sh == SH_LTRY
+    held := (lk >> 31) & 1
+    own := lk & $F
+    if held and own <> long[p][R_ID]
+      ch := "X"
+    elseif held
+      ch := c ? "." : "c"
+    else
+      ch := c ? "n" : "z"
+  elseif sh == SH_LREL
+    held := (lk >> 31) & 1
+    info[ri * RI_N + RI_C1] += c
+    if long[p][R_PRE] <> 1
+      ch := "Q"
+      info[ri * RI_N + RI_NR]++
+    elseif v == long[p][R_ID]
+      ch := held ? "h" : "."
+    elseif v == PRIMV
+      ch := held ? "p" : "P"
+    else
+      ch := "X"
+  elseif sh == SH_CINI
+    t0 := getct()
+    repeat until long[HUB_MARK] <> 0
+      if getct() - t0 > clkfreq / 1_000_000 * MARK_US
+        quit
+    mk := long[HUB_MARK]
+    sid := mk & 7
+    if (mk & !7) == CI_MAGIC
+      stopped := TRUE
+      t0 := getct()
+      repeat while cogchk(sid)
+        if getct() - t0 > clkfreq / 1_000_000 * MARK_US
+          cogstop(sid)
+          stopped := FALSE
+          quit
+      if not stopped
+        ch := "X"
+      elseif v == sid and c == 0
+        ch := "."
+      elseif v == PRIMV
+        ch := "P"
+      else
+        ch := "X"
+    elseif mk <> 0
+      ch := "M"
+      gMark++
+      keep_x(ri)
+    elseif v == PRIMV
+      ch := "p"
+    else
+      ch := "n"
+  elseif sh == SH_CSTP
+    if long[p][R_PRE] == REFUSE_V
+      ch := "Q"
+      info[ri * RI_N + RI_NR]++
+    else
+      ch := cogchk(tVic) ? "R" : "."
+  if ch == "X"
+    keep_x(ri)
+
+PRI popc(x) : n
+' @param x - a mask
+' @returns n - its set bits
+
+  n := 0
+  repeat while x
+    n += x & 1
+    x >>= 1
+
+PRI keep_x(ri) | p
+' Keep the first X trial's record of the run for printing.
+'
+' @param ri - the run
+
+' Local Variables:
+' @local p - info base
+
+  p := ri * RI_N
+  if info[p + RI_XN]++ == 0
+    longmove(@xraw, HUB_REC, REC_S + BLKN)
+    xcell := gCell
+    xrep := gRep
+
+PRI cls_r(v) : ch
+' @param v - a read's value
+' @returns ch - P S D F U X
+
+  if v == PRIMV
+    ch := "P"
+  elseif v == SENTV
+    ch := "S"
+  elseif v == SEEDV
+    ch := "D"
+  elseif v == UNWRITTEN
+    ch := "U"
+  elseif (v - STRM_V) +< STRM_LONGS
+    ch := "F"
+  else
+    ch := "X"
+
+PRI cls_w1(b1, b2) : ch
+' @param b1 - the immediate read-back
+' @param b2 - the later read
+' @returns ch - L R N O X
+
+  if b1 == OLDV and b2 == OLDV
+    ch := "L"
+  elseif b1 == PRIMV and b2 == NEWV
+    ch := "R"
+  elseif b1 == NEWV and b2 == NEWV
+    ch := "N"
+  elseif b1 == OLDV and b2 == NEWV
+    ch := "O"
+  else
+    ch := "X"
+
+PRI cls_w2(b1, b2) : ch
+' @param b1 - the read-back register (not read in W2: the seed)
+' @param b2 - the later read
+' @returns ch - D l X
+
+  if b1 == SEEDV and b2 == NEWV
+    ch := "D"
+  elseif b1 == SEEDV and b2 == OLDV
+    ch := "l"
+  else
+    ch := "X"
+
+PRI cls_blk(pBlk, ar, bLut) : ch | j, d, right, rest, allSd, gd
+' Classify an 8-long block against the block expected for ar.
+'
+' @param pBlk - hub address of the block in the record
+' @param ar - the block's first slot bits
+' @param bLut - TRUE: also the LUT guards in the record
+' @returns ch - . P D q X
+
+' Local Variables:
+' @local j - long index
+' @local d - a long
+' @local right - every long right
+' @local rest - longs 1-7 the seed
+' @local allSd - every long the seed
+' @local gd - the LUT guards intact
+
+  right := TRUE
+  rest := TRUE
+  allSd := TRUE
+  repeat j from 0 to BLKN - 1
+    d := long[pBlk][j]
+    if d <> BLK_V + ar + j
+      right := FALSE
+    if d <> SEEDV
+      allSd := FALSE
+      if j > 0
+        rest := FALSE
+  gd := TRUE
+  if bLut
+    repeat j from 0 to BLKN - 1
+      if long[HUB_REC][R_LUT + j] <> LG_V + j or long[HUB_REC][R_LUT + 2 * BLKN + j] <> LG_V + BLKN + j
+        gd := FALSE
+  if right and gd
+    ch := "."
+  elseif long[pBlk][0] == PRIMV and rest and gd
+    ch := "P"
+  elseif long[pBlk][0] == BLK_V + ar and rest and gd
+    ch := "q"                           ' one long read, right: not a block read
+  elseif allSd and gd
+    ch := "D"
+  else
+    ch := "X"
+
+PRI cls_wrf(ri) : ch | i, w0
+' Classify a WRFAST trial from every hub data region: the window, its
+' guards, the stream, and the table, block source, primer and write targets
+' (no WRFAST trial writes any of them but the window's long 0).  The run's
+' first trial with another change prints it.
+'
+' @param ri - the run
+' @returns ch - . L E X
+
+' Local Variables:
+' @local i - long index
+' @local w0 - the window's long 0
+
+  w0 := long[HUB_WIN]
+  wfOth := 0
+  wfNew := 0
+  repeat i from 1 to WIN_LONGS - 1
+    wrf1(HUB_WIN + i * 4, WIN_V + i)
+  repeat i from 0 to WG_LONGS - 1
+    wrf1(HUB_WG0 + i * 4, WG_V + i)
+    wrf1(HUB_WG1 + i * 4, WG_V + WG_LONGS + i)
+  repeat i from 0 to STRM_LONGS - 1
+    wrf1(HUB_STRM + i * 4, STRM_V + i)
+  repeat i from 0 to NSLOT - 1
+    wrf1(HUB_TBL + i * 4, SENTV)
+    wrf1(HUB_W + i * 4, OLDV)
+  repeat i from 0 to BLK_LONGS - 1
+    wrf1(HUB_BLK + i * 4, BLK_V + i)
+  wrf1(HUB_PRIM, PRIMV)
+  if w0 == NEWV and wfOth == 0
+    ch := "."
+  elseif w0 == WIN_V and wfOth == 0
+    ch := "L"
+  elseif wfNew > 0
+    ch := "E"
+  else
+    ch := "X"
+  if wfOth > 0 and info[ri * RI_N + RI_DMG]++ == 0
+    ln_sd(string("  first WRFAST trial that changed hub data outside the window's long 0: cell "), gCell)
+    ln_sd(string(" rep "), gRep)
+    ln_sd(string(", longs changed "), wfOth)
+    ln_sd(string(", holding new "), wfNew)
+    ln_s(string(", first at "))
+    ln_h(wfA)
+    ln_s(string(" now "))
+    ln_h(wfV)
+    ln_out()
+
+PRI wrf1(a, v)
+' One hub data long against its pattern, for a WRFAST trial: counts a
+' change in wfOth, a change to new in wfNew, keeps the first change.
+'
+' @param a - its hub address
+' @param v - its pattern
+
+  if long[a] <> v
+    if wfOth++ == 0
+      wfA := a
+      wfV := long[a]
+    if long[a] == NEWV
+      wfNew++
+
+PRI integ(ri) | p, a, vlo, vhi, blo, nC, nL, fC, fL
+' Compare the cog-RAM and LUT copies taken before and after the trial;
+' count the trials with a change and print the run's first one.
+'
+' @param ri - the run
+
+' Local Variables:
+' @local p - info base
+' @local a - address
+' @local vlo - first variable register
+' @local vhi - first register past the variables
+' @local blo - the block destination
+' @local nC - cog registers changed
+' @local nL - LUT longs changed
+' @local fC - first changed register
+' @local fL - first changed LUT long
+
+  p := ri * RI_N
+  if long[HUB_D0] == UNWRITTEN or long[HUB_D1] == UNWRITTEN
+    info[p + RI_NOCP]++
+    return
+  vlo := cog_addr(@c_dst)
+  vhi := cog_addr(@c_var_end)
+  blo := cog_addr(@c_blk0)
+  nC := 0
+  fC := -1
+  repeat a from 0 to COG_N - 1
+    if (a < vlo or a >= vhi) and (a < blo or a >= blo + BLKN)
+      if long[HUB_D1][a] <> long[HUB_D0][a]
+        nC++
+        if fC < 0
+          fC := a
+  nL := 0
+  fL := -1
+  repeat a from 0 to LUT_N - 1
+    if a < LUT_DST or a >= LUT_DST + BLKN
+      if long[HUB_L1][a] <> long[HUB_L0][a]
+        nL++
+        if fL < 0
+          fL := a
+  if nC > 0
+    if info[p + RI_REG]++ == 0
+      ln_sd(string("  first trial with cog registers changed: cell "), gCell)
+      ln_sd(string(" rep "), gRep)
+      ln_sd(string(", registers changed "), nC)
+      ln_s(string(", first "))
+      ln_hx(fC, 3)
+      ln_s(string(" was "))
+      ln_h(long[HUB_D0][fC])
+      ln_s(string(" now "))
+      ln_h(long[HUB_D1][fC])
+      ln_out()
+  if nL > 0
+    if info[p + RI_LUT]++ == 0
+      ln_sd(string("  first trial with LUT changed outside the destination: cell "), gCell)
+      ln_sd(string(" rep "), gRep)
+      ln_sd(string(", longs changed "), nL)
+      ln_s(string(", first "))
+      ln_hx(fL, 3)
+      ln_s(string(" was "))
+      ln_h(long[HUB_L0][fL])
+      ln_s(string(" now "))
+      ln_h(long[HUB_L1][fL])
+      ln_out()
+
+' ---------------------------------------------------------------- run results
+
+PRI noread(ch) : r
+' @param ch - a code
+' @returns r - TRUE for a trial or cell without a reading
+
+  r := ch == "H" or ch == "Q" or ch == "Z" or ch == "W" or ch == "M"
+
+PRI isrel(sh, ch) : r
+' Whether a code is the release the shape looks for.
+'
+' @param sh - SH_*
+' @param ch - a code
+' @returns r - TRUE when released
+
+  if noread(ch) or ch == "?" or sh == SH_RUL
+    r := FALSE
+  elseif sh == SH_R or sh == SH_PS
+    r := ch == "P"
+  elseif sh == SH_W1
+    r := ch == "L"
+  elseif sh == SH_W2
+    r := ch == "l"
+  elseif sh == SH_BLKQ
+    r := ch == "P" or ch == "D" or ch == "X"
+  else
+    r := ch <> "."
+
+PRI merge(ri) | nc, reps, cell, rp, ch, m, nr, p
+' Merge the repetitions of every cell into the run's map.
+'
+' @param ri - the run
+
+' Local Variables:
+' @local nc - cells
+' @local reps - repetitions
+' @local cell - cell
+' @local rp - repetition
+' @local ch - a trial's code
+' @local m - the cell's code so far
+' @local nr - the first code without a reading
+' @local p - info base
+
+  p := ri * RI_N
+  nc := info[p + RI_NC]
+  reps := info[p + RI_REPS]
+  repeat cell from 0 to NCELL - 1
+    byte[@runMapL][ri * NCELL + cell] := " "
+  repeat cell from 0 to nc - 1
+    m := 0
+    nr := 0
+    repeat rp from 0 to reps - 1
+      ch := byte[@tcodeL][rp * nc + cell]
+      if noread(ch)
+        if nr == 0 or ch == "H"
+          nr := ch
+      elseif m == 0
+        m := ch
+      elseif m <> ch
+        m := "?"
+    if m == 0
+      m := nr
+    if m == "?"
+      info[p + RI_MIX]++
+    byte[@runMapL][ri * NCELL + cell] := m
+
+PRI mapc(ri, cell) : ch
+' @param ri - the run
+' @param cell - the cell
+' @returns ch - the cell's merged code
+
+  ch := byte[@runMapL][ri * NCELL + cell]
+
+PRI print_run_head(ri, rx) | p, sh, i
+' Print the run's description and its slot in hex.
+'
+' @param ri - the run
+' @param rx - RX_* (rulers)
+
+' Local Variables:
+' @local p - info base
+' @local sh - SH_*
+' @local i - index
+
+  p := ri * RI_N
+  sh := info[p + RI_SH]
+  ln_sd(string("RUN "), ri)
+  ln_c(" ")
+  ln_s(lookupz(info[p + RI_ARM]: string("R"), string("0A"), string("0B"), string("D"), string("P"), string("W"), string("F"), string("B"), string("Q")))
+  ln_s(string(": "))
+  ln_s(lookupz(sh: string("RULER getct / X / getct"), string("RDLONG test"), string("PS: waitx #200, RFLONG"), string("W1: WRLONG new, RDLONG read-back"), string("W2: WRLONG new, NOP"), string("SETQ #7 + RDLONG block"), string("SETQ2 #7 + RDLONG block to LUT $100"), string("WRFAST (waiting, 1 block), WFLONG new"), string("LOCKNEW D WC"), string("LOCKRET L"), string("LOCKTRY L WC"), string("LOCKREL D WC by the holder"), string("COGINIT free cog WC"), string("COGSTOP victim"), string("RDLONG block, its SETQ #7 before the head")))
+  if sh == SH_RUL
+    ln_s(string(" | X = "))
+    ln_s(lookupz(rx: string("none"), string("NOP"), string("waitx c_wx"), string("rdfast no-wait"), string("setq #7"), string("setq2 #7"), string("waitx #1")))
+    if rx == RX_WX
+      ln_sd(string(", c_wx "), info[p + RI_FV])
+    ln_sd(string(" | expected interval "), gExp)
+  else
+    if info[p + RI_SHIM]
+      ln_s(lookupz(info[p + RI_SHIM]: string(" | none"), string(" | waitx #1"), string(" | NOP"), string(" | SETQ #7")))
+      ln_s(string(" between the primer and the head"))
+    ln_s(lookupz(info[p + RI_HD]: string(" | NOP for the RDFAST"), string(" | RDFAST no-wait"), string(" | RDFAST waiting")))
+    if info[p + RI_FL] == FL_NOP
+      ln_sd(string(" | NOP x "), info[p + RI_FV])
+    elseif info[p + RI_FL] == FL_WX
+      ln_sd(string(" | waitx c_wx = "), info[p + RI_FV])
+    if info[p + RI_FO] == FO_READ
+      ln_s(string(" | F1: RDLONG of a table long after it"))
+    elseif info[p + RI_FO] == FO_NOP
+      ln_s(string(" | F2: NOP after it"))
+    if info[p + RI_HD] == HD_RDF
+      ln_sd(string(" | gap "), gapof(sh, info[p + RI_FL], info[p + RI_FV]))
+  ln_sd(string(" | "), info[p + RI_REPS])
+  ln_sd(string(" reps x "), info[p + RI_NC])
+  ln_s(info[p + RI_ARM] == ARM_0A ? string(" cells, one cog for the run") : string(" cells, a fresh cog per trial"))
+  ln_out()
+  ln_s(string("  slot:"))
+  repeat i from 0 to slotN - 1
+    ln_c(" ")
+    ln_h(slot[i])
+  ln_out()
+
+PRI print_run_res(ri) | p, nc, cell, ch, i
+' Print the run's map, counts and no-reading tallies.
+'
+' @param ri - the run
+
+' Local Variables:
+' @local p - info base
+' @local nc - cells
+' @local cell - cell
+' @local ch - a code
+' @local i - index
+
+  p := ri * RI_N
+  nc := info[p + RI_NC]
+  ln_s(string("  map af0-7:"))
+  repeat cell from 0 to nc - 1
+    if nc == NSLOT
+      if cell == 0
+        ln_c(" ")
+    elseif (cell & 7) == 0
+      ln_c(" ")
+    ln_c(mapc(ri, cell))
+  ln_s(string(" | trials:"))
+  repeat ch from 32 to 126
+    if cnt[ch] > 0
+      ln_c(" ")
+      ln_c(ch)
+      ln_c(" ")
+      ln_d(cnt[ch])
+  ln_out()
+  ln_sd(string("  tallies run "), ri)
+  if info[p + RI_REPS] > 1
+    ln_s(string(": released per rep"))
+    repeat i from 0 to info[p + RI_REPS] - 1
+      ln_c(" ")
+      ln_d(repRel[i])
+  ln_sd(string(" | not finished "), info[p + RI_LOST])
+  ln_sd(string(" premise/no cog "), info[p + RI_NR])
+  ln_sd(string(" mixed cells "), info[p + RI_MIX])
+  ln_sd(string(" data changed "), info[p + RI_DMG])
+  ln_sd(string(" cogs left "), info[p + RI_LEAK])
+  if info[p + RI_SH] == SH_BLK or info[p + RI_SH] == SH_LUT or info[p + RI_SH] == SH_BLKQ
+    ln_sd(string(" | cog regs changed in "), info[p + RI_REG])
+    ln_sd(string(" LUT changed in "), info[p + RI_LUT])
+    ln_sd(string(" no copy "), info[p + RI_NOCP])
+  if info[p + RI_SH] == SH_LREL
+    ln_sd(string(" | C=1 after the holder's LOCKREL WC in "), info[p + RI_C1])
+  ln_out()
+  if info[p + RI_SH] == SH_RUL
+    ln_s(string("  intervals:"))
+    repeat i from 0 to NSLOT - 1
+      ln_c(" ")
+      ln_d(rulV[i])
+    ln_out()
+  if info[p + RI_XN] > 0
+    ln_sd(string("  first X trial: cell "), xcell)
+    ln_sd(string(" rep "), xrep)
+    ln_s(string(" record"))
+    repeat i from 0 to REC_S + BLKN - 1
+      ln_c(" ")
+      ln_h(xraw[i])
+    ln_out()
+
+PRI all_is(ri, ch) : ok | n, i
+' Whether every trial of the run (still in tcodeL) has the code.
+'
+' @param ri - the run
+' @param ch - the code
+' @returns ok - TRUE when every one does
+
+' Local Variables:
+' @local n - trials
+' @local i - index
+
+  n := info[ri * RI_N + RI_NC] * info[ri * RI_N + RI_REPS]
+  ok := TRUE
+  repeat i from 0 to n - 1
+    if byte[@tcodeL][i] <> ch
+      ok := FALSE
+
+PRI all_or(ri, pOr) : ok | reps, rp, cell
+' Whether every trial of the run equals the oracle map for its cell.
+'
+' @param ri - the run
+' @param pOr - hub address of 64 oracle codes
+' @returns ok - TRUE when every one does
+
+' Local Variables:
+' @local reps - repetitions
+' @local rp - repetition
+' @local cell - cell
+
+  reps := info[ri * RI_N + RI_REPS]
+  ok := TRUE
+  repeat rp from 0 to reps - 1
+    repeat cell from 0 to NCELL - 1
+      if byte[@tcodeL][rp * NCELL + cell] <> byte[pOr][cell]
+        ok := FALSE
+
+PRI ctl(ri, ok) : r
+' Record and print a control's result.
+'
+' @param ri - the run
+' @param ok - TRUE when the control read its expected result
+' @returns r - ok
+
+  info[ri * RI_N + RI_PASS] := ok
+  ln_sd(string("  CONTROL run "), ri)
+  if ok
+    say(string(": as expected"))
+  else
+    say(string(": NOT as expected - RIG FAIL for what it gates"))
+  r := ok
+
+' ---------------------------------------------------------------- the arms
+
+PRI go_r() | wx, j, ri
+' Arm R: the cost of every instruction a gap is built from.
+'
+
+' Local Variables:
+' @local wx - a WAITX value
+' @local j - ruler index
+' @local ri - the run
+
+  say(string("===== ARM R: RULERS (getct, X, getct; the interval is 2 + the clocks of X; a fresh cog per trial, 8 trials) ====="))
+  gR := TRUE
+  j := 0
+  rul(RX_NONE, 0, 2, j++)
+  rul(RX_NOP, 0, 4, j++)
+  repeat wx from 0 to 12
+    rul(RX_WX, wx, 4 + wx, j++)
+  rul(RX_RDF, 0, 4, j++)
+  rul(RX_SETQ, 0, 4, j++)
+  rul(RX_SETQ2, 0, 4, j++)
+  rul(RX_SHIM, 0, 5, j++)
+  rig_check(string("arm R"))
+
+PRI rul(rx, wx, ex, j) | ri
+' One ruler run.
+'
+' @param rx - RX_*
+' @param wx - the WAITX value (RX_WX)
+' @param ex - the expected interval
+' @param j - ruler index
+
+' Local Variables:
+' @local ri - the run
+
+  gExp := ex
+  ri := do_run(ARM_R, SH_RUL, HD_RDF, FL_NONE, wx, FO_NONE, FALSE, rx, 1, NSLOT, FALSE)
+  iRul[j] := ri
+  rulExp[j] := ex
+  if not ctl(ri, all_is(ri, "."))
+    gR := FALSE
+
+PRI go_0a()
+' Arm 0A: the EF-084 controls, one cog per run, 16 repetitions.
+'
+
+  say(string("===== ARM 0A: EF-084 CONTROLS, one cog per run, 16 repetitions x 64 cells (MUST reproduce EF-084, else RIG FAIL for every verdict) ====="))
+  g0a := TRUE
+  i0a[J_C1] := do_run(ARM_0A, SH_R, HD_NOP, FL_NONE, 0, FO_NONE, FALSE, 0, 16, NCELL, TRUE)
+  g0a &= ctl(i0a[J_C1], all_is(i0a[J_C1], "S"))
+  i0a[J_PS] := do_run(ARM_0A, SH_PS, HD_RDF, FL_NONE, 0, FO_NONE, FALSE, 0, 16, NCELL, TRUE)
+  g0a &= ctl(i0a[J_PS], all_is(i0a[J_PS], "."))
+  i0a[J_T1K0] := do_run(ARM_0A, SH_R, HD_RDF, FL_NONE, 0, FO_NONE, FALSE, 0, 16, NCELL, TRUE)
+  g0a &= ctl(i0a[J_T1K0], all_or(i0a[J_T1K0], @orK))
+  i0a[J_T1K7] := do_run(ARM_0A, SH_R, HD_RDF, FL_NOP, 7, FO_NONE, FALSE, 0, 16, NCELL, TRUE)
+  g0a &= ctl(i0a[J_T1K7], all_is(i0a[J_T1K7], "S"))
+  i0a[J_C3] := do_run(ARM_0A, SH_W1, HD_NOP, FL_NONE, 0, FO_NONE, FALSE, 0, 16, NCELL, TRUE)
+  g0a &= ctl(i0a[J_C3], all_is(i0a[J_C3], "N"))
+  i0a[J_C4] := do_run(ARM_0A, SH_W1, HD_WAIT, FL_NONE, 0, FO_NONE, FALSE, 0, 16, NCELL, TRUE)
+  g0a &= ctl(i0a[J_C4], all_is(i0a[J_C4], "N"))
+  i0a[J_T3] := do_run(ARM_0A, SH_W1, HD_RDF, FL_NONE, 0, FO_NONE, FALSE, 0, 16, NCELL, TRUE)
+  g0a &= ctl(i0a[J_T3], all_or(i0a[J_T3], @orT3))
+  i0a[J_T4] := do_run(ARM_0A, SH_W2, HD_RDF, FL_NONE, 0, FO_NONE, FALSE, 0, 16, NCELL, TRUE)
+  g0a &= ctl(i0a[J_T4], all_is(i0a[J_T4], "D"))
+  rig_check(string("arm 0A"))
+
+PRI go_0b() | k
+' Arm 0B: the same controls and the k sweep, a fresh cog per trial.
+'
+
+' Local Variables:
+' @local k - NOPs
+
+  say(string("===== ARM 0B: EF-084 CONTROLS AND THE k SWEEP, a fresh cog per trial, 4 repetitions x 64 cells (MUST reproduce EF-084, else RIG FAIL for every verdict) ====="))
+  g0b := TRUE
+  i0b[K_C1] := do_run(ARM_0B, SH_R, HD_NOP, FL_NONE, 0, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+  g0b &= ctl(i0b[K_C1], all_is(i0b[K_C1], "S"))
+  i0b[K_PS] := do_run(ARM_0B, SH_PS, HD_RDF, FL_NONE, 0, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+  g0b &= ctl(i0b[K_PS], all_is(i0b[K_PS], "."))
+  i0b[K_C2] := do_run(ARM_0B, SH_R, HD_WAIT, FL_NONE, 0, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+  g0b &= ctl(i0b[K_C2], all_is(i0b[K_C2], "S"))
+  repeat k from 0 to 8
+    i0b[K_T1 + k] := do_run(ARM_0B, SH_R, HD_RDF, k ? FL_NOP : FL_NONE, k, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+    g0b &= ctl(i0b[K_T1 + k], all_or(i0b[K_T1 + k], @orK + k * NCELL))
+  i0b[K_C3] := do_run(ARM_0B, SH_W1, HD_NOP, FL_NONE, 0, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+  g0b &= ctl(i0b[K_C3], all_is(i0b[K_C3], "N"))
+  i0b[K_C4] := do_run(ARM_0B, SH_W1, HD_WAIT, FL_NONE, 0, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+  g0b &= ctl(i0b[K_C4], all_is(i0b[K_C4], "N"))
+  i0b[K_T3] := do_run(ARM_0B, SH_W1, HD_RDF, FL_NONE, 0, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+  g0b &= ctl(i0b[K_T3], all_or(i0b[K_T3], @orT3))
+  i0b[K_T4] := do_run(ARM_0B, SH_W2, HD_RDF, FL_NONE, 0, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+  g0b &= ctl(i0b[K_T4], all_is(i0b[K_T4], "D"))
+  rig_check(string("arm 0B"))
+
+PRI go_d() | g
+' Arm D: the single read at every gap 4..16 with a WAITX filler.
+'
+
+' Local Variables:
+' @local g - the gap
+
+  say(string("===== ARM D: SINGLE READ AT EVERY GAP 4..16 (no-wait RDFAST, waitx c_wx = gap - 4, RDLONG; a fresh cog per trial, 4 repetitions x 64 cells) ====="))
+  repeat g from 4 to 16
+    iD[g - 4] := do_run(ARM_D, SH_R, HD_RDF, FL_WX, g - 4, FO_NONE, SM_NONE, 0, 4, NCELL, FALSE)
+  ctl(iD[12], all_is(iD[12], "S"))
+  ' the single reads the SETQ-first block reads are set against: a NOP where
+  ' their SETQ sits, so the RDFAST starts at the same place against the primer
+  say(string("ARM D: single reads with a NOP between the primer and the RDFAST, gap 2 (no filler), 4 and 5 (waitx c_wx = 0, 1)"))
+  iSg[0] := do_run(ARM_D, SH_R, HD_RDF, FL_NONE, 0, FO_NONE, SM_NOP, 0, 4, NCELL, FALSE)
+  iSg[1] := do_run(ARM_D, SH_R, HD_RDF, FL_WX, 0, FO_NONE, SM_NOP, 0, 4, NCELL, FALSE)
+  iSg[2] := do_run(ARM_D, SH_R, HD_RDF, FL_WX, 1, FO_NONE, SM_NOP, 0, 4, NCELL, FALSE)
+  rig_check(string("arm D"))
+
+PRI go_p()
+' Arm P: the second start phase (waitx #1 before the head).
+'
+
+  say(string("===== ARM P: SECOND START PHASE (waitx #1 = 3 clocks between the primer and the RDFAST; a fresh cog per trial, 4 repetitions x 64 cells) ====="))
+  iP[0] := do_run(ARM_P, SH_R, HD_NOP, FL_NONE, 0, FO_NONE, SM_WX1, 0, 4, NCELL, FALSE)
+  ctl(iP[0], all_is(iP[0], "S"))
+  iP[1] := do_run(ARM_P, SH_R, HD_RDF, FL_NONE, 0, FO_NONE, SM_WX1, 0, 4, NCELL, FALSE)
+  iP[2] := do_run(ARM_P, SH_W1, HD_RDF, FL_NONE, 0, FO_NONE, SM_WX1, 0, 4, NCELL, FALSE)
+  rig_check(string("arm P"))
+
+PRI go_w() | k
+' Arm W: the write at k = 0..8, with and without a read-back after it.
+'
+
+' Local Variables:
+' @local k - NOPs
+
+  say(string("===== ARM W: THE WRITE WINDOW (no-wait RDFAST, k NOP, WRLONG new, then RDLONG read-back (W1) or NOP (W2); k = 0..8; a fresh cog per trial, 4 repetitions x 64 cells) ====="))
+  repeat k from 0 to 8
+    iW1[k] := do_run(ARM_W, SH_W1, HD_RDF, k ? FL_NOP : FL_NONE, k, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+  repeat k from 0 to 8
+    iW2[k] := do_run(ARM_W, SH_W2, HD_RDF, k ? FL_NOP : FL_NONE, k, FO_NONE, FALSE, 0, 4, NCELL, FALSE)
+  rig_check(string("arm W"))
+
+PRI go_f() | fx, v, nv, sh, fo, gi, b
+' Arm F: every follower at every gap, F1 and F2, controls first.
+'
+
+' Local Variables:
+' @local fx - FX_*
+' @local v - variant: 0 F1, 1 F2
+' @local nv - variants of the follower
+' @local sh - SH_*
+' @local fo - FO_*
+' @local gi - gap index
+' @local b - index base in iF
+
+  say(string("===== ARM F: THE FOLLOWERS (each after the no-wait RDFAST at gap 2, 4..16; cells af 0-7; F1 a RDLONG after it, F2 a NOP; a fresh cog per trial, 2 repetitions) ====="))
+  repeat fx from 0 to NFX - 1
+    sh := lookupz(fx: SH_WRF, SH_LNEW, SH_LRET, SH_LTRY, SH_LREL, SH_CINI, SH_CSTP)
+    nv := (fx == FX_WRF) ? 1 : 2
+    repeat v from 0 to nv - 1
+      if fx == FX_WRF
+        fo := FO_NONE
+      else
+        fo := v ? FO_NOP : FO_READ
+      b := (fx * 2 + v) * F_SLOTS
+      iFol[b] := do_run(ARM_F, sh, HD_NOP, FL_NONE, 0, fo, FALSE, 0, 2, NSLOT, FALSE)
+      ctl(iFol[b], all_is(iFol[b], "."))
+      iFol[b + 1] := do_run(ARM_F, sh, HD_WAIT, FL_NONE, 0, fo, FALSE, 0, 2, NSLOT, FALSE)
+      repeat gi from 0 to NGAP - 1
+        iFol[b + 2 + gi] := do_run(ARM_F, sh, HD_RDF, gi ? FL_WX : FL_NONE, gi ? gi - 1 : 0, fo, FALSE, 0, 2, NSLOT, FALSE)
+    rig_check(string("arm F"))
+
+PRI go_b() | di
+' Arm B: the SETQ block read at every distance, controls first.
+'
+
+' Local Variables:
+' @local di - distance index
+
+  say(string("===== ARM B: SETQ #7 + RDLONG BLOCK AT d = 4, 6..16, then SETQ #7 BEFORE THE RDFAST at d = 2, 4, 5; a fresh cog per trial, 2 repetitions x 64 cells; cog RAM and LUT copied before and after ====="))
+  iB[B_N] := do_run(ARM_B, SH_BLK, HD_NOP, FL_NONE, 0, FO_NONE, FALSE, 0, 2, NCELL, FALSE)
+  ctl(iB[B_N], all_is(iB[B_N], ".") and info[iB[B_N] * RI_N + RI_REG] == 0 and info[iB[B_N] * RI_N + RI_LUT] == 0)
+  iB[B_C] := do_run(ARM_B, SH_BLK, HD_WAIT, FL_NONE, 0, FO_NONE, FALSE, 0, 2, NCELL, FALSE)
+  ctl(iB[B_C], all_is(iB[B_C], ".") and info[iB[B_C] * RI_N + RI_REG] == 0 and info[iB[B_C] * RI_N + RI_LUT] == 0)
+  iB[B_K6] := do_run(ARM_B, SH_BLK, HD_RDF, FL_NOP, 6, FO_NONE, FALSE, 0, 2, NCELL, FALSE)
+  ctl(iB[B_K6], all_is(iB[B_K6], ".") and info[iB[B_K6] * RI_N + RI_REG] == 0 and info[iB[B_K6] * RI_N + RI_LUT] == 0)
+  repeat di from 0 to NDIST - 1
+    iB[B_D + di] := do_run(ARM_B, SH_BLK, HD_RDF, di ? FL_WX : FL_NONE, di ? di - 1 : 0, FO_NONE, SM_NONE, 0, 2, NCELL, FALSE)
+    rig_check(string("arm B"))
+  ' SETQ first (SD:1181-1187: Q persists across RDFAST and WAITX): the
+  ' controls first, each the same instructions as the cells it gates
+  say(string("ARM B: SETQ #7 between the primer and the head; controls: NOP for the RDFAST (no filler; waitx #1), no-wait RDFAST + waitx #12 (d = 16)"))
+  iB[B_QN1] := do_run(ARM_B, SH_BLKQ, HD_NOP, FL_NONE, 0, FO_NONE, SM_SETQ, 0, 2, NCELL, FALSE)
+  rig_check(string("arm B"))
+  iB[B_QN2] := do_run(ARM_B, SH_BLKQ, HD_NOP, FL_WX, 1, FO_NONE, SM_SETQ, 0, 2, NCELL, FALSE)
+  rig_check(string("arm B"))
+  iB[B_Q16] := do_run(ARM_B, SH_BLKQ, HD_RDF, FL_WX, 12, FO_NONE, SM_SETQ, 0, 2, NCELL, FALSE)
+  rig_check(string("arm B"))
+  repeat di from 0 to NQD - 1
+    iB[B_QD + di] := do_run(ARM_B, SH_BLKQ, HD_RDF, di ? FL_WX : FL_NONE, di ? di - 1 : 0, FO_NONE, SM_SETQ, 0, 2, NCELL, FALSE)
+    rig_check(string("arm B"))
+
+PRI go_q() | di
+' Arm Q: the SETQ2 block read into LUT at every distance, controls first.
+'
+
+' Local Variables:
+' @local di - distance index
+
+  say(string("===== ARM Q: SETQ2 #7 + RDLONG BLOCK TO LUT $100 AT d = 4, 6..16; a fresh cog per trial, 2 repetitions x 64 cells ====="))
+  iQ[Q_N] := do_run(ARM_Q, SH_LUT, HD_NOP, FL_NONE, 0, FO_NONE, FALSE, 0, 2, NCELL, FALSE)
+  ctl(iQ[Q_N], all_is(iQ[Q_N], ".") and info[iQ[Q_N] * RI_N + RI_REG] == 0 and info[iQ[Q_N] * RI_N + RI_LUT] == 0)
+  iQ[Q_C] := do_run(ARM_Q, SH_LUT, HD_WAIT, FL_NONE, 0, FO_NONE, FALSE, 0, 2, NCELL, FALSE)
+  repeat di from 0 to NDIST - 1
+    iQ[Q_D + di] := do_run(ARM_Q, SH_LUT, HD_RDF, di ? FL_WX : FL_NONE, di ? di - 1 : 0, FO_NONE, FALSE, 0, 2, NCELL, FALSE)
+    rig_check(string("arm Q"))
+
+' ---------------------------------------------------------------- verdict helpers
+
+PRI ctlok(ri) : r
+' @param ri - the run
+' @returns r - the control passed
+
+  r := info[ri * RI_N + RI_PASS]
+
+PRI nrel(ri) : n | cell, sh, nc
+' @param ri - the run
+' @returns n - cells whose code is the release
+
+' Local Variables:
+' @local cell - cell
+' @local sh - SH_*
+' @local nc - cells
+
+  sh := info[ri * RI_N + RI_SH]
+  nc := info[ri * RI_N + RI_NC]
+  n := 0
+  repeat cell from 0 to nc - 1
+    if isrel(sh, mapc(ri, cell))
+      n++
+
+PRI nnr(ri) : n | cell, nc, ch
+' @param ri - the run
+' @returns n - cells without a reading, or MIXED
+
+' Local Variables:
+' @local cell - cell
+' @local nc - cells
+' @local ch - a code
+
+  nc := info[ri * RI_N + RI_NC]
+  n := 0
+  repeat cell from 0 to nc - 1
+    ch := mapc(ri, cell)
+    if noread(ch) or ch == "?"
+      n++
+
+PRI nnr0(ri) : n | cell, nc
+' @param ri - the run
+' @returns n - cells without a reading (H Q Z W M), MIXED cells not counted
+
+' Local Variables:
+' @local cell - cell
+' @local nc - cells
+
+  nc := info[ri * RI_N + RI_NC]
+  n := 0
+  repeat cell from 0 to nc - 1
+    if noread(mapc(ri, cell))
+      n++
+
+PRI nch(ri, ch) : n | cell, nc
+' @param ri - the run
+' @param ch - a code
+' @returns n - cells with that code
+
+' Local Variables:
+' @local cell - cell
+' @local nc - cells
+
+  nc := info[ri * RI_N + RI_NC]
+  n := 0
+  repeat cell from 0 to nc - 1
+    if mapc(ri, cell) == ch
+      n++
+
+PRI samemap(rA, rB) : r | cell
+' @param rA - a run
+' @param rB - a run
+' @returns r - TRUE when every one of the 64 cells has the same code
+
+' Local Variables:
+' @local cell - cell
+
+  r := TRUE
+  repeat cell from 0 to NCELL - 1
+    if mapc(rA, cell) <> mapc(rB, cell)
+      r := FALSE
+
+PRI cmpset(rA, rB) : aOnly, bOnly, nOut | cell, sA, sB, a, b, ca, cb
+' Released cells of run A against those of run B, cells with a reading only.
+'
+' @param rA - a run
+' @param rB - the reference run
+' @returns aOnly - released in A only, bOnly - released in B only, nOut - cells left out
+
+' Local Variables:
+' @local cell - cell
+' @local sA - A's shape
+' @local sB - B's shape
+' @local a - released in A
+' @local b - released in B
+' @local ca - A's code
+' @local cb - B's code
+
+  sA := info[rA * RI_N + RI_SH]
+  sB := info[rB * RI_N + RI_SH]
+  aOnly := 0
+  bOnly := 0
+  nOut := 0
+  repeat cell from 0 to NCELL - 1
+    ca := mapc(rA, cell)
+    cb := mapc(rB, cell)
+    if noread(ca) or noread(cb) or ca == "?" or cb == "?" or (sA == SH_BLKQ and ca == "q")
+      nOut++                            ' a SETQ-first cell that read one long is not a block reading
+    else
+      a := isrel(sA, ca)
+      b := isrel(sB, cb)
+      if a and not b
+        aOnly++
+      elseif b and not a
+        bOnly++
+
+PRI ln_rel(aOnly, bOnly, nA)
+' Append the set reading: SAME / SUBSET / SUPERSET / DIFFERENT.
+'
+' @param aOnly - released in the run only
+' @param bOnly - released in the reference only
+' @param nA - released in the run
+
+  if aOnly == 0 and bOnly == 0
+    ln_s(string("SAME CELLS"))
+  elseif aOnly == 0
+    ln_s(string("SUBSET"))
+  elseif bOnly == 0
+    ln_s(string("SUPERSET"))
+  else
+    ln_s(string("DIFFERENT"))
+  ln_sd(string(" (released "), nA)
+  ln_sd(string(", here only "), aOnly)
+  ln_sd(string(", there only "), bOnly)
+  ln_c(")")
+
+PRI rotmask(rA, rRef) : m | r, af, ar, ok
+' The rotations r for which run A's map is the reference map rotated by r.
+'
+' @param rA - the run
+' @param rRef - the reference run
+' @returns m - bit r set when map(af, ar) = ref((af - r) & 7, (ar - r) & 7) everywhere
+
+' Local Variables:
+' @local r - rotation
+' @local af - stream slot
+' @local ar - target slot
+' @local ok - every cell fits
+
+  m := 0
+  repeat r from 0 to 7
+    ok := TRUE
+    repeat af from 0 to 7
+      repeat ar from 0 to 7
+        if mapc(rA, af * 8 + ar) <> mapc(rRef, ((af - r) & 7) * 8 + ((ar - r) & 7))
+          ok := FALSE
+    if ok
+      m |= 1 << r
+
+PRI vgo(gate, pWhy) : ok
+' End a verdict line's item name; when the rig or the item's own gate
+' failed, finish the line as NO VERDICT.
+'
+' @param gate - the item's own gate (TRUE when it has none)
+' @param pWhy - what failed when the gate is FALSE
+' @returns ok - TRUE when the reading may follow on the line
+
+  ln_s(string(": "))
+  ok := FALSE
+  if not gAll
+    say(string("NO VERDICT - RIG FAIL (see the gate lines)"))
+  elseif not gate
+    ln_s(string("NO VERDICT - RIG FAIL ("))
+    ln_s(pWhy)
+    say(string(")"))
+  else
+    ok := TRUE
+
+PRI between(c, a, b) : r
+' @param c - a count
+' @param a - one neighbour's count
+' @param b - the other's
+' @returns r - TRUE when c lies strictly between them
+
+  r := (c > a and c < b) or (c < a and c > b)
+
+' ---------------------------------------------------------------- verdicts
+
+PRI verdicts()
+' Every verdict, after every run and the last rig checks.
+'
+
+  say(string("===== VERDICTS ====="))
+  ln_s(string("GATE rulers "))
+  ln_s(gR ? string("RIG OK") : string("RIG FAIL"))
+  ln_s(string(" | arm 0A "))
+  ln_s(g0a ? string("RIG OK (EF-084 reproduced, one cog)") : string("RIG FAIL (EF-084 not reproduced, one cog)"))
+  ln_s(string(" | arm 0B "))
+  ln_s(g0b ? string("RIG OK (EF-084 reproduced, fresh cogs)") : string("RIG FAIL (EF-084 not reproduced, fresh cogs)"))
+  ln_out()
+  ln_s(string("GATE canaries and image "))
+  ln_s(gCan ? string("unchanged") : string("RIG FAIL"))
+  ln_s(string(" | checksum steady over arm R "))
+  ln_s(gSum ? string("yes") : string("NO - RIG FAIL"))
+  ln_out()
+  ln_s(string("GATE cogs free at the start "))
+  ln_s(gPool0 ? string("yes") : string("NO - RIG FAIL"))
+  ln_sd(string(" | cogs stopped after trials "), gLeak)
+  if gLeak
+    ln_s(string(" - RIG FAIL"))
+  ln_s(string(" | cogs left at the end "))
+  ln_s(gCogEnd ? string("none") : string("SOME - RIG FAIL"))
+  ln_out()
+  ln_s(string("GATE lock pool at the end "))
+  ln_s(gLockEnd ? string("as at the start") : string("CHANGED - RIG FAIL"))
+  ln_sd(string(" | output lines cut at 320 characters "), gCut)
+  if gCut
+    ln_s(string(" - RIG FAIL (raw values lost)"))
+  ln_out()
+  gAll := gR and g0a and g0b and gCan and gSum and gPool0 and gLeak == 0 and gLockEnd and gCogEnd and gCut == 0
+  v_d()
+  v_p()
+  v_w()
+  v_f()
+  v_b(FALSE)
+  v_b(TRUE)
+  ln_s(string("SUMMARY: "))
+  ln_s(gAll ? string("every gate passed; verdicts above") : string("RIG FAIL - no verdict counts; raw rows above"))
+  ln_out()
+
+PRI v_d() | g, ri, c, a, b, nest, gd, g0, rA, rB, gs
+' Arm D verdicts: the filler premise, the odd gaps, the boundary.
+'
+
+' Local Variables:
+' @local g - the gap
+' @local ri - the run
+' @local c - released cells at g
+' @local a - released cells at g - 1
+' @local b - released cells at g + 1
+' @local nest - the released cells nest between the neighbours'
+' @local gd - the arm's gate
+' @local g0 - the first gap with no release from there to 16
+' @local rA - the run at g - 1
+' @local rB - the run at g + 1
+' @local gs - the gap where the walk down stopped (0: it did not)
+
+  pFill := TRUE
+  ln_s(string("PREMISE FILLER (the map with waitx c_wx equals the map with NOPs, even gaps 4..16):"))
+  repeat g from 4 to 16 step 2
+    ln_sd(string(" g"), g)
+    if samemap(iD[g - 4], i0b[K_T1 + (g - 2) / 2])
+      ln_s(string(" holds"))
+    else
+      ln_s(string(" FAILS"))
+      pFill := FALSE
+  ln_out()
+  gd := ctlok(iD[12])
+  repeat g from 4 to 16
+    ri := iD[g - 4]
+    ln_sd(string("  arm D g"), g)
+    ln_sd(string(": released cells "), nrel(ri))
+    ln_sd(string(", without a reading or mixed "), nnr(ri))
+    ln_out()
+  repeat g from 5 to 15 step 2
+    ri := iD[g - 4]
+    rA := iD[g - 5]
+    rB := iD[g - 3]
+    ln_sd(string("VERDICT D ODD GAP "), g)
+    if vgo(gd and nnr(ri) == 0 and nnr(rA) == 0 and nnr(rB) == 0, string("the g16 control (EF-088), or a cell without a reading"))
+      c := nrel(ri)
+      a := nrel(rA)
+      b := nrel(rB)
+      nest := (sub_rel(ri, rA) and sub_rel(rB, ri)) or (sub_rel(rA, ri) and sub_rel(ri, rB))
+      if not pFill
+        ln_s(string("NOT SEPARABLE (the filler premise failed: the waitx filler is not the NOP filler)"))
+      elseif samemap(ri, rA)
+        ln_s(string("AS g-1"))
+      elseif samemap(ri, rB)
+        ln_s(string("AS g+1"))
+      elseif nest and ((a + b) & 1) == 0 and c == (a + b) / 2
+        ln_s(string("MIDWAY"))
+      elseif nest and between(c, a, b)
+        ln_s(string("BETWEEN"))
+      else
+        ln_s(string("OTHER"))
+      ln_sd(string(" - released "), c)
+      ln_sd(string(", g-1 "), a)
+      ln_sd(string(", g+1 "), b)
+      ln_s(nest ? string(", nested") : string(", not nested"))
+      ln_out()
+  ln_s(string("VERDICT D BOUNDARY"))
+  if vgo(gd, string("the g16 control (EF-088)"))
+    g0 := 16
+    gs := 0
+    repeat g from 15 to 4
+      if nrel(iD[g - 4]) <> 0 or nnr(iD[g - 4]) <> 0
+        gs := g
+        quit
+      g0 := g
+    if gs and nrel(iD[gs - 4]) == 0
+      ' the walk stopped at a gap with cells without a reading, none released
+      ln_sd(string("NO READING for the boundary: none released from "), g0)
+      ln_sd(string(" up, but gap "), gs)
+      ln_s(string(" has cells without a reading and none released"))
+    elseif g0 == 16
+      ln_s(string("SAFE FROM 16 (as E7's rule)"))
+    else
+      ln_sd(string("SAFE FROM "), g0)
+    ln_sd(string(" - at 15 released "), nrel(iD[11]))
+    ln_sd(string(", without a reading or mixed "), nnr(iD[11]))
+    if not pFill
+      ln_s(string(" (the filler premise failed: these are waitx gaps)"))
+    ln_out()
+
+PRI sub_rel(rA, rB) : r | cell, sA, sB
+' Whether every released cell of run A is released in run B.
+'
+' @param rA - a run
+' @param rB - a run
+' @returns r - TRUE when so
+
+' Local Variables:
+' @local cell - cell
+' @local sA - A's shape
+' @local sB - B's shape
+
+  sA := info[rA * RI_N + RI_SH]
+  sB := info[rB * RI_N + RI_SH]
+  r := TRUE
+  repeat cell from 0 to NCELL - 1
+    if isrel(sA, mapc(rA, cell)) and not isrel(sB, mapc(rB, cell))
+      r := FALSE
+
+PRI v_p() | j, m, rRef, ri, r, pr
+' Arm P verdicts: the second start phase, read and write; and the read with
+' a NOP before the RDFAST (arm D's comparator for the SETQ-first block reads).
+'
+
+' Local Variables:
+' @local j - 1 read, 2 write, 3 the NOP-shim read
+' @local m - rotation mask
+' @local rRef - the first-phase run
+' @local ri - the second-phase run
+' @local r - the one rotation that fits
+' @local pr - the predicted rotation: the shift in clocks
+
+  repeat j from 1 to 3
+    if j == 3
+      ri := iSg[0]
+      pr := 2
+    else
+      ri := iP[j]
+      pr := 3
+    rRef := (j == 2) ? i0b[K_T3] : i0b[K_T1]
+    ln_s(lookupz(j: string("-"), string("VERDICT PHASE READ"), string("VERDICT PHASE WRITE"), string("VERDICT PHASE READ, NOP SHIM (2 clocks)")))
+    if vgo((j == 3 or ctlok(iP[0])) and nnr(ri) == 0 and nnr(rRef) == 0, string("the shim control, or a cell without a reading"))
+      m := rotmask(ri, rRef)
+      if m == 1 << pr
+        ln_sd(string("ROTATED BY "), pr)
+        ln_s(string(" (as predicted)"))
+      elseif m == 1
+        ln_s(string("SAME AS THE FIRST PHASE"))
+      elseif m == 0
+        ln_s(string("NOT A ROTATION"))
+      elseif popc(m) > 1
+        ln_s(string("NOT SEPARABLE (more than one rotation fits)"))
+      else
+        ln_s(string("ROTATED BY "))
+        r := 0
+        repeat while m <> 1 << r
+          r++
+        ln_d(r)
+      ln_s(string(" - rotation mask "))
+      ln_hx(m, 2)
+      ln_sd(string(", released "), nrel(ri))
+      ln_sd(string(", first phase "), nrel(rRef))
+      ln_out()
+
+PRI v_w() | k, ri, a, b, s
+' Arm W verdicts: the write at every k, and the write with a NOP after it.
+'
+
+' Local Variables:
+' @local k - NOPs
+' @local ri - the run
+' @local a - lost here only
+' @local b - released in the read only
+' @local s - cells left out
+
+  repeat k from 0 to 8
+    ri := iW1[k]
+    ln_sd(string("VERDICT WRITE W1 k"), k)
+    if vgo(TRUE, string("none"))
+      if k >= 7
+        ' cells without a reading are neither landed nor refuting; a MIXED
+        ' cell had a trial that did not land, so it refutes
+        if NCELL - nch(ri, "N") - nnr0(ri) > 0
+          ln_s(string("REFUTED - a cell read a write not landed"))
+        elseif nnr0(ri) == NCELL
+          ln_s(string("NO READING (no cell has a reading)"))
+        elseif nnr0(ri) > 0
+          ln_s(string("ALL LANDED among the cells with a reading (as predicted, EF-088)"))
+        else
+          ln_s(string("ALL LANDED (as predicted, EF-088)"))
+      else
+        a, b, s := cmpset(ri, i0b[K_T1 + k])
+        if s == NCELL
+          ln_s(string("NO READING (no cell has a reading in both this run and the read)"))
+        else
+          ln_rel(a, b, nrel(ri))
+          ln_s(string(" against the read at the same k"))
+      ln_sd(string(" | over cells with a reading; without a reading or mixed "), nnr(ri))
+      ln_out()
+      ln_sd(string("  W1 k"), k)
+      ln_sd(string(" counts: L "), nch(ri, "L"))
+      ln_sd(string(" R "), nch(ri, "R"))
+      ln_sd(string(" N "), nch(ri, "N"))
+      ln_sd(string(" O "), nch(ri, "O"))
+      ln_sd(string(" X "), nch(ri, "X"))
+      ln_sd(string(" H "), nch(ri, "H"))
+      ln_sd(string(" W "), nch(ri, "W"))
+      ln_sd(string(" ? "), nch(ri, "?"))
+      ln_sd(string(" | read released at this k "), nrel(i0b[K_T1 + k]))
+      ln_out()
+  ln_s(string("VERDICT WRITE W2 k0-8"))
+  if vgo(TRUE, string("none"))
+    s := 0
+    a := 0
+    repeat k from 0 to 8
+      if NCELL - nch(iW2[k], "D") - nnr0(iW2[k]) > 0
+        s++
+      a += nnr0(iW2[k])
+    if s
+      ln_sd(string("NOT ALL LAND at k values: "), s)
+    elseif a == 9 * NCELL
+      ln_s(string("NO READING (no cell at any k has a reading)"))
+    elseif a
+      ln_sd(string("ALL LAND among the cells with a reading (cells without a reading "), a)
+      ln_c(")")
+    else
+      ln_s(string("ALL LAND (as EF-084 at k0)"))
+    b := 0
+    repeat k from 0 to 8
+      if nnr0(iW2[k]) == NCELL
+        b++
+    if b and a <> 9 * NCELL
+      ln_sd(string("; k values where no cell has a reading "), b)
+    ln_s(string("; a landed write here is NOT SEPARABLE from released-then-landed"))
+    ln_out()
+    repeat k from 0 to 8
+      ln_sd(string("  W2 k"), k)
+      ln_sd(string(" counts: D "), nch(iW2[k], "D"))
+      ln_sd(string(" l "), nch(iW2[k], "l"))
+      ln_sd(string(" X "), nch(iW2[k], "X"))
+      ln_sd(string(" without a reading or mixed "), nnr(iW2[k]))
+      ln_out()
+
+PRI v_f() | fx, v, nv, b, ok, gi, n, tot, lo, hi, nr, g
+' Arm F verdicts: per follower and variant.
+'
+
+' Local Variables:
+' @local fx - FX_*
+' @local v - variant
+' @local nv - variants
+' @local b - index base in iF
+' @local ok - both controls passed
+' @local gi - gap index
+' @local n - released cells at a gap
+' @local tot - released cells over all gaps
+' @local lo - lowest gap with a release
+' @local hi - highest gap with a release
+' @local nr - cells without a reading
+' @local g - the gap
+
+  repeat fx from 0 to NFX - 1
+    nv := (fx == FX_WRF) ? 1 : 2
+    repeat v from 0 to nv - 1
+      b := (fx * 2 + v) * F_SLOTS
+      ok := ctlok(iFol[b])
+      if fx == FX_CINI
+        ok := ok and gMark == 0         ' any M: both COGINIT verdicts, waiting form included
+      ln_s(string("VERDICT FOLLOWER "))
+      ln_s(lookupz(fx: string("WRFAST"), string("LOCKNEW"), string("LOCKRET"), string("LOCKTRY"), string("LOCKREL"), string("COGINIT"), string("COGSTOP")))
+      if fx <> FX_WRF
+        ln_s(v ? string(" F2") : string(" F1"))
+      ln_s(string(" WAITING FORM"))
+      if vgo(ok, string("the NOP control did not read the documented result, or a COGINIT mark was not the image's"))
+        if nrel(iFol[b + 1])
+          ln_sd(string("RELEASED IN cells "), nrel(iFol[b + 1]))
+          ln_sd(string(", cells without a reading "), nnr(iFol[b + 1]))
+        elseif nnr(iFol[b + 1])
+          ln_sd(string("NO READING in cells "), nnr(iFol[b + 1]))
+        else
+          ln_s(string("CLEAN (as predicted: SD:3041, and the waiting form clean in EF-084, EF-086, EF-087)"))
+        ln_out()
+      ln_s(string("VERDICT FOLLOWER "))
+      ln_s(lookupz(fx: string("WRFAST"), string("LOCKNEW"), string("LOCKRET"), string("LOCKTRY"), string("LOCKREL"), string("COGINIT"), string("COGSTOP")))
+      if fx <> FX_WRF
+        ln_s(v ? string(" F2") : string(" F1"))
+      if vgo(ok, string("the NOP control did not read the documented result, or a COGINIT mark was not the image's"))
+        tot := 0
+        nr := 0
+        lo := 0
+        hi := 0
+        repeat gi from 0 to NGAP - 1
+          n := nrel(iFol[b + 2 + gi])
+          nr += nnr(iFol[b + 2 + gi])
+          g := gi ? gi + 3 : 2
+          if n
+            if lo == 0
+              lo := g
+            hi := g
+          tot += n
+        ' a release seen is always reported; with none seen, more than half
+        ' of the cells without a reading (or mixed) is NO READING
+        if tot > 0
+          ln_sd(string("RELEASED IN "), tot)
+          ln_sd(string(" of the "), NGAP * NSLOT - nr)
+          ln_sd(string(" cells with a reading, gaps "), lo)
+          ln_sd(string(".."), hi)
+          if nrel(iFol[b + 2 + NGAP - 1])
+            ln_s(string("; RULE FAILS AT 16"))
+          elseif nnr(iFol[b + 2 + NGAP - 1]) == NSLOT
+            ln_s(string("; NO READING at 16 (no cell has a reading)"))
+          elseif nnr(iFol[b + 2 + NGAP - 1])
+            ln_s(string("; none at 16 among the cells with a reading"))
+          else
+            ln_s(string("; none at 16 (as E7's rule)"))
+          ln_sd(string(" (cells without a reading or mixed "), nr)
+          ln_c(")")
+        elseif nr * 2 > NGAP * NSLOT
+          ln_sd(string("NO READING ("), nr)
+          ln_s(string(" of 112 cells without a reading or mixed, none released)"))
+        elseif nr
+          ln_sd(string("NONE RELEASED among the cells with a reading at gaps 2..16 (without a reading or mixed "), nr)
+          ln_c(")")
+        else
+          ln_s(string("NONE RELEASED at any gap 2..16"))
+        ln_out()
+        ln_s(string("  FOLLOWER "))
+        ln_s(lookupz(fx: string("WRFAST"), string("LOCKNEW"), string("LOCKRET"), string("LOCKTRY"), string("LOCKREL"), string("COGINIT"), string("COGSTOP")))
+        if fx <> FX_WRF
+          ln_s(v ? string(" F2") : string(" F1"))
+        ln_s(string(" per gap 2,4..16 released:"))
+        repeat gi from 0 to NGAP - 1
+          ln_c(" ")
+          ln_d(nrel(iFol[b + 2 + gi]))
+        ln_s(string(" | without a reading or mixed:"))
+        repeat gi from 0 to NGAP - 1
+          ln_c(" ")
+          ln_d(nnr(iFol[b + 2 + gi]))
+        ln_out()
+        if not pFill
+          say(string("  note: the filler premise failed: gaps 4..16 are waitx gaps"))
+        if v == 1 and (fx == FX_LRET or fx == FX_CSTP)
+          say(string("  note: a . here is NOT SEPARABLE (escaped, or released and done later); F1 separates them"))
+
+PRI v_b(bLut) | pTab, gd, di, ri, rSg, a, b, s, d, nPos, rel4
+' Arm B or Q verdicts: per distance, against the single read, and d = 16.
+'
+' @param bLut - FALSE arm B (SETQ), TRUE arm Q (SETQ2)
+
+' Local Variables:
+' @local pTab - the arm's run index table
+' @local gd - the arm's gate
+' @local di - distance index
+' @local ri - the run
+' @local rSg - the single-read run at the same gap
+' @local a - released here only
+' @local b - released in the single read only
+' @local s - cells left out
+' @local d - the distance
+' @local nPos - the positive-control cells not escaped
+' @local rel4 - the positive control passed
+
+  if bLut
+    pTab := @iQ
+    gd := ctlok(long[pTab][Q_N])
+    rel4 := TRUE
+    ri := long[pTab][Q_C]
+    ln_s(string("VERDICT SETQ2 BLOCK WAITING FORM"))
+    if vgo(gd, string("the NOP control"))
+      if NCELL - nch(ri, ".") - nnr(ri) > 0 or info[ri * RI_N + RI_REG] or info[ri * RI_N + RI_LUT]
+        ln_sd(string("NOT CLEAN - cells with a reading not the right block "), NCELL - nch(ri, ".") - nnr(ri))
+        ln_sd(string(", cells without a reading "), nnr(ri))
+      elseif nnr(ri)
+        ln_sd(string("NO READING in cells "), nnr(ri))
+      else
+        ln_s(string("CLEAN (as predicted: SD:3041, and the SETQ form clean in EF-087)"))
+      ln_sd(string(", cog regs changed in "), info[ri * RI_N + RI_REG])
+      ln_sd(string(", LUT changed in "), info[ri * RI_N + RI_LUT])
+      ln_out()
+  else
+    pTab := @iB
+    gd := ctlok(long[pTab][B_N]) and ctlok(long[pTab][B_C]) and ctlok(long[pTab][B_K6])
+    ri := long[pTab][B_D]
+    nPos := 0
+    repeat a from 0 to 3
+      s := mapc(ri, lookupz(a: 0, 4, 16, 11))
+      if s == "P" or s == "D" or s == "X" or s == "H"
+        nPos++
+    rel4 := nPos == 4
+    ln_sd(string("GATE SETQ BLOCK POSITIVE CONTROL d4 (af0/ar0, af0/ar4, af2/ar0, af1/ar3 must read P, D, X or H, EF-087): cells shown "), nPos)
+    ln_s(rel4 ? string(" of 4 - RIG OK") : string(" of 4 - RIG FAIL for arm B"))
+    ln_out()
+  repeat di from 0 to NDIST - 1
+    d := di ? di + 5 : 4
+    ri := long[pTab][(bLut ? Q_D : B_D) + di]
+    ln_s(bLut ? string("VERDICT SETQ2 BLOCK d") : string("VERDICT SETQ BLOCK d"))
+    ln_d(d)
+    if vgo(gd and rel4, string("a control, or the d4 positive control"))
+      if d == 16
+        blk16(ri)
+      elseif d >= 6 and not pFill
+        ln_s(string("NOT SEPARABLE: the waitx filler and the NOP filler give different single-read maps (premise)"))
+      else
+        rSg := (d == 4) ? i0b[K_T1 + 1] : iD[d - 4]
+        blkcmp(ri, rSg)
+      ln_out()
+      blkcounts(ri, bLut ? string("  SETQ2 BLOCK d") : string("  SETQ BLOCK d"), d)
+  if not bLut
+    v_bq(gd and rel4)
+
+PRI blk16(ri) | bad
+' The d = 16 block reading: RULE HOLDS / RULE FAILS, cells without a
+' reading never counted as holding.
+'
+' @param ri - the run
+
+' Local Variables:
+' @local bad - cells with a reading that are not the right block, MIXED included
+
+  bad := NCELL - nch(ri, ".") - nnr0(ri)
+  if bad > 0 or info[ri * RI_N + RI_REG] or info[ri * RI_N + RI_LUT]
+    ln_s(string("RULE FAILS"))
+  elseif nnr0(ri) == NCELL
+    ln_s(string("NO READING (no cell finished with a reading)"))
+  elseif nnr0(ri)
+    ln_sd(string("RULE HOLDS among the cells that finished (right block, nothing else changed); without a reading "), nnr0(ri))
+  else
+    ln_s(string("RULE HOLDS (right block, nothing else changed, every cell)"))
+
+PRI blkcmp(ri, rSg) | a, b, s
+' A block run's released cells against a single read's, over the cells
+' with a reading (a cell that did not finish, H, is left out: EF-087 saw a
+' hang where the single read was released).
+'
+' @param ri - the block run
+' @param rSg - the single-read run
+
+' Local Variables:
+' @local a - released here only
+' @local b - released in the single read only
+' @local s - cells left out
+
+  a, b, s := cmpset(ri, rSg)
+  if s == NCELL
+    ln_s(string("NO READING (no cell has a reading in both this run and the single read)"))
+    return
+  ln_sd(string("over the "), NCELL - s)
+  ln_s(string(" cells that finished (H, other cells without a reading, and q left out): "))
+  if nrel(ri) == 0 and nnr(ri) == 0 and nch(ri, "q") == 0
+    ln_s(string("NONE RELEASED; "))
+  ln_rel(a, b, nrel(ri))
+  ln_s(string(" against the single read at the same gap"))
+
+PRI blkcounts(ri, pLbl, d)
+' The block run's code counts and copy changes, on a line of their own.
+'
+' @param ri - the run
+' @param pLbl - the line's label
+' @param d - the distance
+
+  ln_s(pLbl)
+  ln_d(d)
+  ln_sd(string(" counts: . "), nch(ri, "."))
+  ln_sd(string(" P "), nch(ri, "P"))
+  ln_sd(string(" D "), nch(ri, "D"))
+  ln_sd(string(" q "), nch(ri, "q"))
+  ln_sd(string(" X "), nch(ri, "X"))
+  ln_sd(string(" H "), nch(ri, "H"))
+  ln_sd(string(" other without a reading "), nnr0(ri) - nch(ri, "H"))
+  ln_sd(string(" ? "), nch(ri, "?"))
+  ln_sd(string(" | cog regs changed in "), info[ri * RI_N + RI_REG])
+  ln_sd(string(" LUT changed in "), info[ri * RI_N + RI_LUT])
+  ln_s(string(" trials"))
+  ln_out()
+
+PRI qform(ri) : f
+' A SETQ-first control's form: 1 BLOCK (the right block in every cell,
+' nothing else changed), 2 Q DID NOT SURVIVE (long 0 right, longs 1-7 seed
+' in every cell), 0 other.
+'
+' @param ri - the control run
+' @returns f - 0, 1 or 2
+
+  f := 0
+  if nch(ri, ".") == NCELL and info[ri * RI_N + RI_REG] == 0 and info[ri * RI_N + RI_LUT] == 0
+    f := 1
+  elseif nch(ri, "q") == NCELL
+    f := 2
+
+PRI v_bq(gd) | j, f1, f2, f3, fs, ri, d
+' The SETQ-first block reads (SETQ #7 before the RDFAST): the controls'
+' form, then d = 2, 4, 5 against the NOP-shim single reads.
+'
+' @param gd - arm B's controls and its d4 positive control passed
+
+' Local Variables:
+' @local j - control or distance index
+' @local f1 - form of setq / nop / rdlong
+' @local f2 - form of setq / nop / waitx #1 / rdlong
+' @local f3 - form of setq / rdfast / waitx #12 / rdlong (d = 16)
+' @local fs - the form a distance's cells rest on
+' @local ri - the run
+' @local d - the distance
+
+  f1 := qform(iB[B_QN1])
+  f2 := qform(iB[B_QN2])
+  f3 := qform(iB[B_Q16])
+  repeat j from 0 to 2
+    ri := iB[B_QN1 + j]
+    ln_s(lookupz(j: string("VERDICT SETQ FIRST CONTROL setq/nop/rdlong"), string("VERDICT SETQ FIRST CONTROL setq/nop/waitx #1/rdlong"), string("VERDICT SETQ FIRST CONTROL d16 setq/rdfast/waitx #12/rdlong")))
+    if vgo(TRUE, string("none"))
+      fs := lookupz(j: f1, f2, f3)
+      if fs == 1
+        ln_s(string("BLOCK (the right block in every cell: Q reached the RDLONG, SD:1181-1187)"))
+      elseif fs == 2
+        ln_s(string("Q DID NOT SURVIVE (one long read, right, in every cell)"))
+      else
+        ln_s(string("OTHER - RIG FAIL for the SETQ-first cells it gates"))
+      ln_out()
+      blkcounts(ri, string("  SETQ FIRST CONTROL "), j)
+  repeat j from 0 to NQD - 1
+    d := lookupz(j: 2, 4, 5)
+    ri := iB[B_QD + j]
+    ' every distance also rests on the d = 16 control, the only one whose Q
+    ' crosses a no-wait RDFAST: its own control and that one must agree
+    fs := (j == 0) ? ((f1 == f3) ? f1 : 0) : ((f2 == f3) ? f2 : 0)
+    ln_sd(string("VERDICT SETQ FIRST BLOCK d"), d)
+    if vgo(gd and fs <> 0, string("arm B's controls, or a SETQ-first control reading OTHER, or its own control and the d16 control disagreeing"))
+      if fs == 2
+        ln_s(string("NOT A BLOCK READ: Q set before the RDFAST did not reach the RDLONG (controls read q), so this distance has no block reading"))
+      else
+        blkcmp(ri, iSg[j])
+        ln_s(string(" (with a NOP before the RDFAST)"))
+      ln_out()
+      blkcounts(ri, string("  SETQ FIRST BLOCK d"), d)
+
+DAT ' ---- the hub canaries and the oracles ----
+chk_lo
+canHub          long    HUB_REC - 4, HUB_REC + REC_N * 4, HUB_D0 - 4, HUB_D0 + COG_N * 4, HUB_D1 - 4
+                long    HUB_D1 + COG_N * 4, HUB_L0 - 4, HUB_L0 + LUT_N * 4, HUB_L1 - 4, HUB_L1 + LUT_N * 4
+
+' EF-084 single-read maps for k = 0..8, rows af0..af7, P = the primer
+' (LO:151-158 k0, 161-168 k1, 171-178 k2, 181-188 k3, 191-198 k4, 201-208 k5,
+' 211-218 k6, 221-228 k7, 231-238 k8)
+orK             byte    "PPPSSSSS", "SPPSSSSS", "PPPPPPPP", "PPPPPPPP", "PPPSPPPP", "PPPSSPPP", "PPPSSSPP", "PPPSSSSP"
+                byte    "PPPPPSSS", "SPPPPSSS", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPSPP", "PPPPPSSP"
+                byte    "PPPPPPPS", "SPPPPPPS", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP"
+                byte    "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP"
+                byte    "PPPPPPPP", "PPPPPPPP", "SSSSSSSS", "SSSSSSSS", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP", "PPPPPPPP"
+                byte    "PPPPPPPP", "PPPPPPPP", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "PPPPPPPP", "PPPPPPPP"
+                byte    "PPPPPPPP", "PPPPPPPP", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS"
+                byte    "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS"
+                byte    "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS", "SSSSSSSS"
+' EF-084 T3 (W1, k = 0): L = (old, old), R = (primer, new) (LO:263-270)
+orT3            byte    "LLLRRRRR", "RLLRRRRR", "LLLLLLLL", "LLLLLLLL", "LLLRLLLL", "LLLRRLLL", "LLLRRRLL", "LLLRRRRL"
+                alignl
+
+DAT ' ---- templates: the longs cog 0 copies into the trial slot (never executed here) ----
+                org     0
+tp_prim         rdlong  c_tmp, c_pa                     ' the primer: the previous hub read, fixes the phase
+tp_nop          nop
+tp_rdf          rdfast  c_mode, c_pf                    ' D[31] from c_mode: $8000_0000 no-wait, 0 waiting
+tp_wxr          waitx   c_wx                            ' 2 + c_wx clocks (CSV:290)
+tp_shim         waitx   #1                              ' 3 clocks: the second start phase
+tp_rd           rdlong  c_dst, c_pr                     ' the read under test
+tp_w200         waitx   #STREAM_WAIT                    ' PS
+tp_rfl          rflong  c_dst                           ' PS: the stream's first long
+tp_wr           wrlong  c_newv, c_pw                    ' the write under test
+tp_rb           rdlong  c_rb1, c_pw                     ' W1: the immediate read-back
+tp_setq         setq    #BLKN - 1
+tp_blk          rdlong  c_blk0, c_pr                    ' the SETQ block read under test
+tp_setq2        setq2   #BLKN - 1
+tp_lut          rdlong  LUT_DST, c_pr                   ' the SETQ2 block read under test: D = LUT $100
+tp_wrf          wrfast  c_wfd, c_wfa                    ' the WRFAST under test: waiting, one block
+tp_wfl          wflong  c_newv
+tp_lnew         locknew c_dst                   wc
+tp_lret         lockret c_lk
+tp_ltry         locktry c_lk                    wc
+tp_lrel         lockrel c_dst                   wc
+tp_cini         coginit c_dst, c_img            wc
+tp_cstp         cogstop c_lk
+tp_frd          rdlong  c_rb1, c_ptab                   ' F1: a hub read right after the follower
+tp_wrc          wrc     c_fl                            ' C after the follower
+tp_gct0         getct   c_dst                           ' rulers
+tp_gct1         getct   c_rb1
+tp_back         jmp     #\t_back
+tp_end
+
+DAT ' ---- the measuring cog: cog execution, PTRA = @mbox ----
+' One trial per fresh cog (a run's trials in one cog for arm 0A).  No
+' debug(), no BRK, no interrupt, no ## anywhere.
+                org     0
+pasm            tjnz    c_once, #c_halt                 ' $000-$003: a re-entry at $000 stops here
+                tjnz    c_once, #c_halt
+                tjnz    c_once, #c_halt
+                tjnz    c_once, #c_halt
+                mov     c_once, #1
+                mov     c_mb, ptra
+                rdlong  c_slotp, ptra[MB_SLOT]
+                setq    #SLOT_N - 1
+                rdlong  t_slot, c_slotp                 ' the run's trial code
+                cogid   c_id
+                rdfast  #0, c_strm                      ' FIFO pre-conditioning: waiting form
+                call    #settle
+                mov     c_first, #1
+m_poll          rdlong  c_seq, ptra[MB_SEQ]             ' wait for a new trial number
+                cmp     c_seq, c_last           wz
+        if_z    jmp     #m_poll
+                mov     c_last, c_seq
+                rdlong  c_opt, ptra[MB_OPT]
+                rdlong  c_af, ptra[MB_AF]
+                rdlong  c_ar, ptra[MB_AR]
+                rdlong  c_mode, ptra[MB_MODE]
+                rdlong  c_wx, ptra[MB_WX]
+                rdlong  c_lk, ptra[MB_AUX]
+                rdlong  c_rbase, ptra[MB_RBASE]
+                rdlong  c_dst0, ptra[MB_DST0]
+                rdlong  c_img, ptra[MB_IMG]
+                mov     c_pf, c_af
+                shl     c_pf, #2
+                add     c_pf, c_strm                    ' the stream: slot bits af
+                mov     c_pr, c_ar
+                shl     c_pr, #2
+                add     c_pr, c_rbase                   ' the read target or block source: slot bits ar
+                mov     c_pw, c_ar
+                shl     c_pw, #2
+                add     c_pw, c_wbase                   ' the write target: slot bits ar
+                mov     c_dst, c_dst0
+                mov     c_rb1, c_seedv
+                mov     c_rb2, c_seedv
+                mov     c_fl, #0
+                mov     c_pre, #0
+                mov     c_echo, c_mode
+                mov     c_x, c_seedv
+                mov     c_blk0 + 0, c_seedv             ' the block destination := seed
+                mov     c_blk0 + 1, c_seedv
+                mov     c_blk0 + 2, c_seedv
+                mov     c_blk0 + 3, c_seedv
+                mov     c_blk0 + 4, c_seedv
+                mov     c_blk0 + 5, c_seedv
+                mov     c_blk0 + 6, c_seedv
+                mov     c_blk0 + 7, c_seedv
+                mov     c_t, #LUT_G0                    ' LUT $0F8-$0FF guards, $100-$107 seed, $108-$10F guards
+                mov     c_u, c_lgv
+m_lg0           wrlut   c_u, c_t
+                add     c_u, #1
+                add     c_t, #1
+                cmp     c_t, #LUT_DST           wz
+        if_nz   jmp     #m_lg0
+m_ld            wrlut   c_seedv, c_t
+                add     c_t, #1
+                cmp     c_t, #LUT_G1            wz
+        if_nz   jmp     #m_ld
+m_lg1           wrlut   c_u, c_t
+                add     c_u, #1
+                add     c_t, #1
+                cmp     c_t, #LUT_END           wz
+        if_nz   jmp     #m_lg1
+                testb   c_opt, #OB_STOP         wz      ' a COGSTOP trial: its victim is neither cog 0 nor this cog
+        if_nz   jmp     #m_go
+                cmp     c_lk, #0                wz
+        if_nz   cmp     c_lk, c_id              wz
+        if_z    mov     c_pre, c_refv                   ' refused: the slot does not run
+        if_z    jmp     #t_back
+m_go            tjz     c_first, #m_pre
+                mov     c_first, #0
+                testb   c_opt, #OB_DUMP         wz
+        if_nz   jmp     #m_pre
+                call    #verify
+                setq    #COG_N - 1
+                wrlong  0, c_d0                         ' cog RAM $000-$1EF before the trial
+                setq2   #LUT_N - 1
+                wrlong  0, c_l0                         ' LUT $000-$1FF before the trial
+                call    #settle
+m_pre           testb   c_opt, #OB_OLD          wz
+        if_z    wrlong  c_oldv, c_pw                    ' the write target's old long
+                testb   c_opt, #OB_TAKE         wz
+        if_z    locktry c_lk                    wc      ' LOCKREL trials: take the lock first
+        if_z    wrc     c_pre
+                call    #settle
+                testb   c_opt, #OB_C            wc      ' the flags preset
+                testb   c_opt, #OB_Z            wz
+                jmp     #\t_slot                        ' the trial: primer .. jmp #\t_back
+
+t_back          call    #settle
+                rdlong  c_rb2, c_pw                     ' the later read of the write target
+                testb   c_opt, #OB_FLUSH        wz
+        if_z    waitx   #20                             ' SD:3120
+        if_z    rdfast  #0, c_strm                      ' waiting form: waits for the WRFAST to finish (SD:3041)
+        if_z    call    #settle
+        if_z    rdlong  c_x, c_wfa                      ' the window's long 0 as this cog reads it
+                mov     c_t, #0
+m_lc            mov     c_u, c_t
+                add     c_u, #LUT_G0
+                altd    c_t, #c_lc0
+                rdlut   0-0, c_u                        ' LUT $0F8-$10F into the record
+                add     c_t, #1
+                cmp     c_t, #LUT_CP            wz
+        if_nz   jmp     #m_lc
+                call    #verify
+                setq    #REC_S - 1
+                wrlong  c_dst, c_rec                    ' c_dst .. c_x
+                setq    #BLKN - 1
+                wrlong  c_blk0, c_recb
+                setq    #LUT_CP - 1
+                wrlong  c_lc0, c_recl
+                testb   c_opt, #OB_DUMP         wz
+        if_z    setq    #COG_N - 1
+        if_z    wrlong  0, c_d1                         ' cog RAM after the trial
+        if_z    setq2   #LUT_N - 1
+        if_z    wrlong  0, c_l1                         ' LUT after the trial
+                wrlong  c_seq, c_recd                   ' DONE: the trial's number, written last
+                jmp     #m_poll
+
+verify          cmp     c_rec, c_rec2           wz      ' every address a hub write uses, against its copy
+        if_z    cmp     c_recb, c_recb2         wz
+        if_z    cmp     c_recl, c_recl2         wz
+        if_z    cmp     c_recd, c_recd2         wz
+        if_z    cmp     c_d0, c_d02             wz
+        if_z    cmp     c_d1, c_d12             wz
+        if_z    cmp     c_l0, c_l02             wz
+        if_z    cmp     c_l1, c_l12             wz
+        if_z    cmp     c_mb, ptra              wz
+        if_nz   jmp     #c_halt                         ' an address changed: write nothing
+                ret
+
+settle          mov     c_t, #SETTLE_N                  ' at least 200 clocks; changes no flag
+m_sd            djnz    c_t, #m_sd
+                ret
+
+c_halt          jmp     #c_halt
+
+t_slot          long    0[SLOT_N]                       ' the trial, loaded from cog 0's slot
+
+'--- constants: compared by the integrity check
+c_strm          long    HUB_STRM
+c_pa            long    HUB_PRIM
+c_ptab          long    HUB_TBL
+c_wbase         long    HUB_W
+c_wfa           long    HUB_WIN
+c_wfd           long    WRF_D
+c_seedv         long    SEEDV
+c_oldv          long    OLDV
+c_newv          long    NEWV
+c_lgv           long    LG_V
+c_refv          long    REFUSE_V
+c_rec           long    HUB_REC
+c_recb          long    HUB_REC + R_BLK * 4
+c_recl          long    HUB_REC + R_LUT * 4
+c_recd          long    HUB_REC + R_DONE * 4
+c_d0            long    HUB_D0
+c_d1            long    HUB_D1
+c_l0            long    HUB_L0
+c_l1            long    HUB_L1
+c_rec2          long    HUB_REC
+c_recb2         long    HUB_REC + R_BLK * 4
+c_recl2         long    HUB_REC + R_LUT * 4
+c_recd2         long    HUB_REC + R_DONE * 4
+c_d02           long    HUB_D0
+c_d12           long    HUB_D1
+c_l02           long    HUB_L0
+c_l12           long    HUB_L1
+
+'--- the block destination between guard bands
+c_glo           long    GUARD_V + 0, GUARD_V + 1, GUARD_V + 2, GUARD_V + 3, GUARD_V + 4, GUARD_V + 5, GUARD_V + 6, GUARD_V + 7
+c_blk0          long    0[BLKN]
+c_ghi           long    GUARD_V + 8, GUARD_V + 9, GUARD_V + 10, GUARD_V + 11, GUARD_V + 12, GUARD_V + 13, GUARD_V + 14, GUARD_V + 15
+
+'--- variables (left out of the integrity check): c_dst .. c_var_end
+c_dst           long    0                               ' the record scalars: c_dst .. c_x, in this order
+c_rb1           long    0
+c_rb2           long    0
+c_fl            long    0
+c_pre           long    0
+c_id            long    0
+c_echo          long    0
+c_x             long    0
+c_lc0           long    0[LUT_CP]                       ' LUT $0F8-$10F
+c_once          long    0
+c_first         long    0
+c_last          long    0
+c_seq           long    0
+c_mb            long    0
+c_slotp         long    0
+c_opt           long    0
+c_af            long    0
+c_ar            long    0
+c_mode          long    0
+c_wx            long    0
+c_lk            long    0
+c_rbase         long    0
+c_dst0          long    0
+c_img           long    0
+c_pf            long    0
+c_pr            long    0
+c_pw            long    0
+c_tmp           long    0                               ' the primer's destination
+c_t             long    0
+c_u             long    0
+c_var_end
+trap            long    $FD80_0000 | c_halt [$1F8 - $]  ' jmp #\c_halt to $1F7
+pasm_end
+
+DAT ' ---- the image the COGINIT under test starts: mark, then stop ----
+                org     0
+ci_img          cogid   ci_t
+                mov     ci_v, ci_t
+                or      ci_v, ci_m
+                wrlong  ci_v, ci_a                      ' $C1C1_0000 + its ID
+                waitx   #20
+                cogstop ci_t
+ci_t            long    0
+ci_v            long    0
+ci_m            long    CI_MAGIC
+ci_a            long    HUB_MARK
+
+DAT ' ---- the COGSTOP victim: a heartbeat at PTRA ----
+                org     0
+vic_img         add     vic_n, #1
+                wrlong  vic_n, ptra
+                jmp     #vic_img
+vic_n           long    0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
