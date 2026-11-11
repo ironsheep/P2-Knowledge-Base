@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-651`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-654`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -76,6 +76,30 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found designing the evidence-trust Visit-1 rigs (2026-11-11) — F-651 … F-653
+
+F-651 and F-652 surfaced while building the bit-exact/CORDIC rig `engineering/ingestion/external-sources/hardware-verification/campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` (design: `engineering/analysis/2026-11-10-evidence-trust-v1-rig-design/po-design.md`); F-653 while building the E7-map rig `.../tests/test-evidence-trust-pc-e7-map.spin2` (design: `pc-design.md` in the same folder). Each rig's Visit-1 run settles its findings; until then none is acted on.
+
+### F-653 — `silicon_errata.yaml` E7 says a released write "is lost if another hub instruction follows"; EF-086 measured the loss only with a read-back following — `NEEDS-VERIFICATION` (found 2026-11-11, the evidence-trust P-C rig design)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`deliverables/ai/P2/architecture/silicon_errata.yaml:121` (E7 `effect`): *"a write is lost if another hub instruction follows"*. EF-086 (`engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md:1505-1507`): *"with a read-back following, 43 cells kept the target's old long unchanged — the write lost — and 21 released the read-back; with nothing following, all 64 landed"*. No measured case has a hub instruction other than a read following the released write, so "another hub instruction" generalises past the evidence. P-C's write-window arms (W1 read-back after, W2 NOP after) and follower arms (waiting WRFAST, LOCK*, COGINIT, COGSTOP after the no-wait RDFAST) measure the followers.
+**Proposed correction (after the run):** the sentence names exactly the followers measured to lose the write, with the new EF entry; any follower class not measured is stated as not measured.
+
+### F-651 — two Spin2 pages name XORO32's algorithm "xoroshiro32+"; EF-101's logged values fit xoroshiro32++ and not "+" — `NEEDS-VERIFICATION` (found 2026-11-11, the evidence-trust P-O rig design)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`deliverables/ai/P2/language/spin2/operators/op_rand.yaml:5` and `deliverables/ai/P2/language/spin2/concepts/random_generation.yaml:11` say `??` runs XORO32, *"the xoroshiro32+ algorithm"*. That is the instruction CSV's wording (`engineering/ingestion/sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv:413`, *"Iterate D with xoroshiro32+"*); the Silicon Doc says only *"XORO32 improved"* (SD:69). Re-fitting the 48 values EF-101 logged: two xoroshiro32++ [13,5,10,9] steps per XORO32 reproduce 48 of 48, and xoroshiro32+ [14,2,7] reproduces 0 of 48. The fit is desk work on logged data, not an accepted result. The P-O rig tests eight candidate models on new seeds, with EF-101's 48 values as the control.
+**Proposed correction (after the run):** if P-O's arm X accepts xoroshiro32++, both pages state that algorithm, cite the new EF entry, and drop the CSV's name; the documents' name is pre-registered as a source disagreement. If no model matches, the pages stop naming an algorithm. Check every other served mention of XORO32's algorithm in the same pass (`grep -rn -i "xoroshiro32" deliverables/ai/P2`).
+
+### F-652 — `cordic.yaml` concludes the X and Y reads "advance independently"; EF-115's orders do not separate that from one held result per channel — `NEEDS-VERIFICATION` (found 2026-11-11, the evidence-trust P-O rig design)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`deliverables/ai/P2/architecture/cordic.yaml:105` `result_retrieval.read_order` ends *"In these orders the X reads and the Y reads advance independently."* EF-115 measured four read orders over two queued QMUL results. The documented model, hidden X and Y registers *"overwritten by the following result, if any"* and *"deposited into the cog's hidden "X" and "Y" registers"* (`engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text.txt:655`; `engineering/ingestion/sources/p2-datasheet/p2-datasheet-text.txt:925`), predicts the same values for every order EF-115 ran. So the sentence draws a conclusion the measurement does not reach. P-O's arm C runs read orders where the two models predict different values (`po-design.md` §8), plus read-ahead delays for N = 2..8.
+**Proposed correction (after the run):** the sentence is replaced by the model the run accepts, with its EF entry. If the run cannot separate the two models, the sentence is removed and the measured orders stand alone.
 
 ---
 
