@@ -1,15 +1,15 @@
-# Campaign 2026-11 evidence trust — Visit 1 results (2026-11-12)
+# Campaign 2026-11 evidence trust — Visit 1 and Visit 1B results (2026-11-12)
 
 Bare Rev C board, 200 MHz from the 20 MHz crystal, `pnut-ts` v1.55.10 `-d`, run by Stephen on 2026-11-12. Each
 accepted result is an entry in [`../../P2-EMPIRICAL-FINDINGS.md`](../../P2-EMPIRICAL-FINDINGS.md) under
-"2026-11 evidence-trust campaign — Visit 1" and a row in [`../../EF-INDEX.md`](../../EF-INDEX.md). Every
+"2026-11 evidence-trust campaign — Visit 1" or "— Visit 1B" and a row in [`../../EF-INDEX.md`](../../EF-INDEX.md). Every
 entry was derived from the raw log by a first reader and re-derived by a second reader, and carries the
 second reader's wording corrections. Raw logs are not versioned.
 
 **Source versions.** The `.spin2` files of P-A, P-B, P-C, P-J and P-L in the working tree were changed after
-the run (fixes for the held items below). The source and `.bin` that ran are those of commit `5a73787f`; the
-`.bin` size and SHA-256 in each entry are the run's. The `.bin` files of P-A, P-B and P-J in `tests/` have been
-rebuilt since and no longer carry those hashes.
+the Visit-1 run (fixes for the held items below). The source and `.bin` that ran in Visit 1 are those of commit
+`5a73787f`; the `.bin` size and SHA-256 in each Visit-1 entry are that run's. The Visit-1B runs used the sources of
+commit `922c5b28`, with the `.bin` size and SHA-256 recorded in each Visit-1B entry.
 
 ## Entries recorded, per program
 
@@ -23,48 +23,81 @@ rebuilt since and no longer carry those hashes.
 | P-L interrupt and execution timing | `debug_261112-134433` | EF-150 .. EF-167 | hub 2 clocks per instruction; hub REP cost; hub JMP to cog; interrupt branch 4 / 13..20; CT1 latency 8..9; ATN flag not cleared; deferral; REP hold-off; WAITX; entry and save; skip resume; nested REP; REP edges; SKIP across REP; call forms under skip; SKIPF patterns; TRGINT1 under STALLI in hub |
 | P-O bit-exact, LUT and CORDIC | `debug_261112-134447` | EF-168 .. EF-186 | XORO32 is xoroshiro32++; `??` width; SEUSS maps; RGBSQZ bit 31; ALTI; second AUGS/AUGD; RDLUT/WRLUT PTRx and register forms; SETLUTS boundary; LUT block sizes; CORDIC one held result per channel; empty reads; QSQRT GETQY; CORDIC across COGINIT; hub operations in CORDIC loops; over-range QDIV; QDIV/QFRAC exact; QVECTOR angle unit; crossing access +1 |
 | P-D streamer and Goertzel | `debug_261112-134311`, `debug_261112-134323` | EF-187 .. EF-192 | debug-enabled cog without BRK reads the same; BRK delay; GETXACC residue across COGINIT; GETXACC clears nothing in seven non-Goertzel classes; SINC2 accumulation; a read inside a SINC2 burst |
-| P-C E7 map | `debug_261112-134501` | none | the whole run is gated by a rig defect (see below) |
+| P-C E7 map | `debug_261112-134501` | none | the whole run is gated by a rig defect (see below); re-run in Visit 1B (EF-207 .. EF-213) |
 
-## Register findings settled by this run
+## Visit 1B — re-run of the held items (2026-11-12, 15:31–15:34)
+
+Entries EF-193 .. EF-213, in the ledger section "2026-11 evidence-trust campaign — Visit 1B". Sources of commit
+`922c5b28`; each `.bin` equalled a fresh compile of its source when it was run; PNut-Term-TS v1.1.2.
+
+| Program | Log | EF ids | Facts |
+|---|---|---|---|
+| P-P PAT and XMT event premises (new) | `debug_261112-153208` | EF-193 .. EF-197 | the PAT flag is set on a false-to-true transition of the SETPAT condition, not while it holds, and not again after a consume (EF-193, EF-194); the XMT flag is not set by an idle streamer, an empty buffer or a lone `XINIT` (EF-195); it was set after a queued `XCONT` took over, within 10 clocks of an NCO start, and after a lone `XCONT` or `XZERO` (EF-196); an `XCONT` into an empty buffer returns in 2 clocks, a third command waited 249 (EF-197) |
+| P-A instruction flow and cog | `debug_261112-153221` | EF-198 | hub `JMP D`, `CALLA D`, `CALLB D` to a target +1..+3 bytes past a long at two slot phases cost the same as to a long-aligned target; the documented extra clock was not observed (`NOT-OBSERVED`) |
+| P-B E1 map | `debug_261112-153240` | EF-199 | lone `AUGD`: the three further longs written are the guards after the probe long, record slots 9..11, each `$1357_9AAA`; no mechanism |
+| P-I S-branch `##Label` | `debug_261112-153248` | EF-200 .. EF-201 | JPAT, JNPAT, JXMT, JNXMT: cog lands at PC plus the field, hub lands on the label; with them the 46 other S-branches are complete (cog 46 PC+FIELD, hub 46 LABEL) |
+| P-J SETQ spans, block limits and timing | `debug_261112-153305` | EF-202 .. EF-203 | hub longs for cog `$1F8..$1FD` equal the values set in PTRA, PTRB, DIRA, DIRB, OUTA, OUTB; the longs for `$1FE` and `$1FF` hold `$0000_01F8` and `$4000_0200`, not INA or INB |
+| P-L interrupt and execution timing | `debug_261112-153319` | EF-204 | COGATN to the attention flag is exactly 2 clocks; the ISR's first GETCT reads 8..9 clocks after the COGATN's start |
+| P-O bit-exact, LUT and CORDIC | `debug_261112-153332` | EF-205 .. EF-206 | `WAITXMT WC/WZ/WCZ` without SETQ writes 0 to the named flag(s) and leaves the other; the CORDIC hub-operation arm read different costs in the 1B build than in the Visit-1 build (regression mismatch against EF-182) |
+| P-C E7 map | `debug_261112-153348` | EF-207 .. EF-213 | write window k = 0..8; every single-read gap 2..16; second start phase; SETQ block read d = 4, 6..16; followers (`NOT-OBSERVED`); SETQ-first; SETQ2 block read |
+
+**Reproduced, not filed again.** The first readers found every other P-A, P-B, P-I, P-J, P-L and P-O reading of Visit 1 reproduced in
+Visit 1B with no disagreement except EF-182 (EF-206); differences are addresses only (P-A cog `ptrx` +5, hub placement +`$60`; P-B
+hub `before`/`after` +`$104`; P-L hub code +`$64`, one slice, with every hub reading unchanged). These regression comparisons were
+made by the first readers; the second readers re-derived the new items and the EF-182 table, not the full regression tables of P-A, P-B, P-J and P-L.
+
+**Not filed.** The P-O arm A sweep: seven cog pairings x four start lags read NO READING by design (no torn value in 28 crossing
+phase-cases; both byte-by-byte controls tore in every phase); its text must not be turned into "never torn". P-K: its 1B load ran
+nothing (a layout check, fixed in `0550d36a`); another load is pending.
+
+## Register findings settled by these runs
 
 | Finding | State | Entry |
 |---|---|---|
 | F-651 (XORO32 algorithm name) | settled for xoroshiro32++ | EF-168 |
 | F-652 (CORDIC results held per channel) | settled for one held result per channel | EF-178 |
-| F-653 (a write is lost if another hub instruction follows) | not settled by this run: P-C is held, and even after its fix the write-follower arm covers only a RDLONG and a NOP as followers | none |
+| F-653 (a write is lost if another hub instruction follows) | not settled: P-C ran in Visit 1B, but the write-follower arm covers only a RDLONG and a NOP as followers, and arm F follows the RDFAST, not a released write; no run follows a released WRLONG with a WRLONG, WRFAST, SETQ, lock op, COGINIT or COGSTOP (a W3 arm would be needed) | EF-207 (the read-back and NOP followers only) |
 
-## Held, RIG FAIL and no reading — re-run
+## Held, RIG FAIL and no reading — status after Visit 1B
 
-| Program | Item | Cause | Fix status |
+| Program | Item | Cause | Status |
 |---|---|---|---|
-| P-A | hub `JMP D` / `CALLA D` / `CALLB D` alignment null (a +1 for a target one byte past a long was not seen) | a negative measured once at one offset and one slot phase; the byte at which the unaligned fetch began was never checked from the bytes; hub CALLA and CALLB differ by 4 clocks unexplained | fix built, awaiting re-run |
-| P-B | lone `AUGD` case `HA_AUGD` (setq, augd, rdlong ptra++) | the rig prints OTHER: three further slots outside the landed block were written (spill 3), location not printed | fix built, awaiting re-run |
-| P-C | everything (arms D, W, F, S, Q and the write window) | the "canaries and image unchanged" flag was never set TRUE, so the gate printed RIG FAIL whatever the hub held; every raw row above it is internally consistent but gated | fix built, awaiting re-run |
-| P-I | JPAT, JNPAT | the PAT flag was not raised by `MODCZ` + `SETPAT #0,#0` + `WAITX #16` (the taken-side control of JPAT and the not-taken-side control of JNPAT failed), cog and hub | fix built (pin-transition PAT set-up gated by GETBRK), awaiting re-run |
-| P-I | JXMT, JNXMT | the XMT flag was not raised after `XINIT $4000_0004` + `WAITX #64`, cog and hub | fix built (XINIT plus a queued XCONT, gated by GETBRK), awaiting re-run |
-| P-J | `SETQ #511` then `WRLONG` of hub from cog `$000`, hub longs for `$1F8..$1FF` | eight hub longs were written, not left at the sentinel, with values the rig does not identify (`$0000_4CE7 $0008_0000 $0000_0000 $0000_0000 $0000_0000 $0000_0000 $0000_01F8 $4000_0200`); PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB were not printed beside them; printed for repeat 0 only | fix built, awaiting re-run |
-| P-K | pending AUGS and pending AUGD after COGINIT (12 lines) | oracle constant wrong: `augs #K` queues bits 31:9 of K, so the expected value was computed as if K were already the 23-bit field; the control read the augmented value | fix built (constants `$B4B_4A00`, `$787_8600`), awaiting re-run |
-| P-K | Goertzel after COGINIT with D[5] = 0 (12 lines) | the first Goertzel burst of the program reads 63 terms (EF-070, a burst with no predecessor), failing the model premise | fix built (a priming burst before the measured ones, printed raw), awaiting re-run |
-| P-K | F04 PAT and XMT (12 lines) | the control did not read the flag set after its own route (pin match for PAT, `XINIT` for XMT) | fix built (the P-I set-ups, gated by GETBRK per flag), awaiting re-run |
-| P-K | F04 CT1, CT2, CT3 (18 lines) | no reading: the level flag is set again by its sensor | no fix by design; a different probe if wanted |
-| P-K | F21 (3 lines) | the GETCT / SETQ / GETCT ruler read 0 (a real sequence cannot), so no form was a measurement; the no-load cog `$000` form shows other code answering | fix built (rulers moved off `trec[8..10]`, which the F22 worker's block write reaches when run under F21's PTRA; per-launch words and the whole record printed; F22 runs first), awaiting re-run |
-| P-K | F22 (control run 1 and the step verdicts) | six locks (0..5) were allocated, and not returned, when F22 began; cause unexplained | fix built (lock census before F22, between F22 and F21, and after F21; F22 runs first), awaiting re-run |
-| P-L | record F: COGATN to the flag "EXACT 2" and COGATN to the ISR "8..9" | the sender's `GETCT` stamps are not printed; the two figures turn on one unprinted offset (the sender's GETCT release delta, assumed to equal the receiver's 4); every delta gives a non-empty single-valued answer | fix built, awaiting re-run |
-| P-O | arm W (WAITXMT), 6 cells | the premise P0 missed and the state-0 steps hung; the XMT flag is the same event as the P-I XMT set-up | fix built (XINIT plus a queued XCONT, GETBRK before every wait), awaiting re-run |
-| P-O | record E20 (no torn value at a crossing access) | held: the reader and writer loops are deterministic, the relative slot phases that occurred were not logged, and the detector control is a wide-window tear; transient-ness unchecked | fix built (a phase sweep over seven cog pairings and four start lags, printed per phase); no control can show a one-clock tear is detectable, so a clean sweep reads NO READING, not NOT OBSERVED; awaiting re-run |
+| P-A | hub `JMP D` / `CALLA D` / `CALLB D` alignment null (a +1 for a target one byte past a long was not seen) | a negative measured once at one offset and one slot phase; the byte at which the unaligned fetch began was never checked from the bytes | settled by EF-198 (`NOT-OBSERVED`: three forms, offsets +1..+3, two slot phases; the fetch began at the target's byte in 72 of 72 passes) |
+| P-A | hub `CALLA` costs 4 clocks more than hub `CALLB` | unexplained | re-run: costs reproduced (23 and 19 at +0); not filed; see the unexplained list |
+| P-B | lone `AUGD` case `HA_AUGD` (setq, augd, rdlong ptra++) | the rig prints OTHER: three further slots outside the landed block were written (spill 3), location not printed | settled by EF-199 (the location: record slots 9..11, each `$1357_9AAA`); the why is not explained |
+| P-C | everything (arms D, W, F, S, Q and the write window) | the "canaries and image unchanged" flag was never set TRUE, so the gate printed RIG FAIL whatever the hub held | settled by EF-207 .. EF-213 (the fixed gate held on raw evidence; EF-211 `NOT-OBSERVED`) |
+| P-I | JPAT, JNPAT | the PAT flag was not raised by `MODCZ` + `SETPAT #0,#0` + `WAITX #16`, cog and hub | settled by EF-200 (cog) and EF-201 (hub): the pin-transition PAT set-up raised the flag and the GETBRK gate held |
+| P-I | JXMT, JNXMT | the XMT flag was not raised after `XINIT $4000_0004` + `WAITX #64`, cog and hub | settled by EF-200 (cog) and EF-201 (hub): `XINIT` plus a queued `XCONT` raised the flag and the GETBRK gate held (the XFI half of the gate passed on a leftover in some repeats) |
+| P-J | `SETQ #511` then `WRLONG` of hub from cog `$000`, hub longs for `$1F8..$1FF` | eight hub longs were written with values the rig did not identify; the registers were not printed beside them | settled by EF-202 (`$1F8..$1FD`) and EF-203 (`$1FE`, `$1FF`; identity open) |
+| P-K | pending AUGS and pending AUGD after COGINIT (12 lines) | oracle constant wrong: `augs #K` queues bits 31:9 of K | 1B load ran nothing (layout check, fixed in 0550d36a); P-K-only load pending |
+| P-K | Goertzel after COGINIT with D[5] = 0 (12 lines) | the first Goertzel burst of the program reads 63 terms (EF-070), failing the model premise | 1B load ran nothing (layout check, fixed in 0550d36a); P-K-only load pending |
+| P-K | F04 PAT and XMT (12 lines) | the control did not read the flag set after its own route | 1B load ran nothing (layout check, fixed in 0550d36a); P-K-only load pending |
+| P-K | F04 CT1, CT2, CT3 (18 lines) | no reading: the level flag is set again by its sensor; no fix by design | 1B load ran nothing (layout check, fixed in 0550d36a); P-K-only load pending |
+| P-K | F21 (3 lines) | the GETCT / SETQ / GETCT ruler read 0, so no form was a measurement | 1B load ran nothing (layout check, fixed in 0550d36a); P-K-only load pending |
+| P-K | F22 (control run 1 and the step verdicts) | six locks (0..5) were allocated, and not returned, when F22 began; cause unexplained | 1B load ran nothing (layout check, fixed in 0550d36a); P-K-only load pending |
+| P-L | record F: COGATN to the flag "EXACT 2" and COGATN to the ISR "8..9" | the sender's `GETCT` stamps were not printed | settled by EF-204 (sender offset 4 in 24 of 24 passes; EXACT 2 and RANGE 8..9) |
+| P-O | arm W (WAITXMT), 6 cells | the premise P0 missed and the state-0 steps hung | settled by EF-205 (6 of 6 cells CLEARED) |
+| P-O | record E20 (no torn value at a crossing access) | held: the relative slot phases that occurred were not logged, and the detector control is a wide-window tear | re-run: NO READING by design (phase sweep over seven cog pairings x four start lags, 0 torn in 28 crossing phase-cases); not filed |
 | P-O | RETIn | not measured by design | none |
 
-The ATN-flag-not-cleared and ATN-INT-set results of P-L stand and are in EF-155; only the two latency
-figures are held.
+The ATN-flag-not-cleared and ATN-INT-set results of P-L stand and are in EF-155; the two latency figures
+that were held are EF-204.
 
 ## Unexplained observations (recorded, not chased)
 
-- P-L: a CT1 event arriving during `WAITX #200` branches one instruction later than a `TRGINT1` raised before it (h = 6 against h = 4). Not an entry.
-- P-L: `SKIPF` before a `REP #2,#4` leaves counts 4, 3, 2 in cog, matching none of the three models. Not an entry.
-- P-C: every WRFAST follower run prints `data changed 16` with all cells clean; the end-of-run `hub data changed 0` stands. A printing or counting question.
-- P-C: in arm Q the LUT is written outside the destination (four longs at LUT addresses printed from `integ`) after the SETQ2 release; unexplained.
-- P-A: hub `CALLA` costs 4 clocks more than hub `CALLB` at identical alignment cases; hypothesis (not tested): the two calls sit at different hub slot phases. Compare CALLA with CALLA and CALLB with CALLB only.
+- P-L: a CT1 event arriving during `WAITX #200` branches one instruction later than a `TRGINT1` raised before it (h = 6 against h = 4). Not an entry. Reproduced in 1B.
+- P-L: `SKIPF` before a `REP #2,#4` leaves counts 4, 3, 2 in cog, matching none of the three models. Not an entry. Reproduced in 1B.
+- P-C: every WRFAST follower run prints `data changed 16` with all cells clean; the end-of-run `hub data changed 0` stands. The 1B reads mark it as a counter artefact: 16 appears in all 16 WRFAST runs (the NOP control and the waiting form included), 16 is the run's trial count, and every cell reads `.`. The candidate cause is a counter incremented on every trial if the Spin2 `and` evaluates both operands (`wfOth > 0 and info[...]++`); the Spin2 `and` rule was not verified.
+- P-C: in arm Q the LUT is written outside the destination after the SETQ2 release (four longs, the first at LUT `$000` holding a block-source long); unexplained. The destination and the guard longs are not printed (the printed X record is the cog-register block); to explain it the rig must print `R_LUT` and every changed LUT address with its old and new value for the first X trial of a run.
+- P-A: hub `CALLA` costs 4 clocks more than hub `CALLB` at +0 (23 and 19; 24 and 20 at the second slot phase). Moving the target one slice later raised every CALLA and CALLB pass by 1 and rotated the `JMP D` sequence by one pass. A fit with the target-slice distance exists (6 slices after the call for CALLA, 2 for CALLB) and has not been tested: CALLA and CALLB were never run at the same relation. Compare CALLA with CALLA and CALLB with CALLB only.
 - P-D: the first SINC1 zero burst of a fresh cog gained -19 (B1 - B0) where the previous run in that cog ended with a SINC1 burst and -4,864 (= 256 C) where it ended with a SINC2 burst; consistent with the first stage also surviving COGSTOP/COGINIT. Not pre-registered.
 - P-K: GETBRK D[0] = 1 after a restart with D[5] = 1 at S = 0, 0 after a load start. The second read says this is probably expected: D[5] = 1 is the HUBEXEC bit, and `getbrk.yaml` says D[0] = 1 if the cog started in hub-exec. Not a finding unless a bench question shows otherwise.
 - P-O: QDIV over-range, post hoc: Q = (S - 1 - hi) mod 2^32 fits 10 of 13 new cases and both EF-116 controls and fails 3; not a pre-registered reading.
-- P-I, P-K, P-O: the PAT and XMT flags were not raised by the rigs' set-ups (P-I `SETPAT #0,#0` with C = 0, Z = 1 and a lone `XINIT $4000_0004`; P-K a pin match and the same `XINIT`; P-O the XMT set-up of arm W), by two or three independent constructions. Cause under design: either the flags are raised by a form the rigs do not use, or the premise behind SD:2155-2162 and :2172-2176 is wrong.
+- P-O: the CORDIC hub-operation arm read different costs in the Visit-1B build than in the Visit-1 build (EF-206); the cause is not tested.
+- P-I, P-K, P-O (Visit 1): the PAT and XMT flags were not raised by the rigs' set-ups. Visit 1B: the pin-transition PAT set-up and the `XINIT` plus queued `XCONT` XMT set-up raise them (P-I gates, P-P), and the flags are not level flags (EF-193 .. EF-196).
+- P-P: in arm X-D (a third command waiting for the buffer) no XMT flag was present at the first sample, 271, ten clocks after the third `XCONT` returned at 261; the flag was first seen at 1307. Observed and unexplained (EF-196).
+- P-P and P-I: the constant background in the GETBRK word differs between the rigs: P-P `g0` reads `$0000_000E` throughout, P-I `snap0` reads `$0070` (bits 4..6 stale); the cause of the difference is not established.
+- P-I: bit 8 (PAT) and bit 10 (XMT) are clear at the start of each next run after a run whose last post-set-up word had them set, while bits 11 and 12 (XFI, XRO) persist; whether the jump, the cog restart or something else clears them is not separated.
+- P-J: the hub longs for cog `$1FE` and `$1FF` hold `$0000_01F8` and `$4000_0200` (the same two values in Visit 1 on a different `.bin`); their identity is open (EF-203).
+- P-J: the single-run `clocks` of the count arm for ops 0 and 1 are 2 higher than in Visit 1 (op 2 unchanged); consistent with the swept start-up range for the op, not explained per run.
+- P-B: after `SETQ #3` / `AUGD` / `RDLONG ptra++` the probe `WRLONG #imm` value appears in the three longs after the probe long; why the SETQ count appears to outlive the RDLONG while an AUGD is pending is not explained (EF-199 gives the location only).
