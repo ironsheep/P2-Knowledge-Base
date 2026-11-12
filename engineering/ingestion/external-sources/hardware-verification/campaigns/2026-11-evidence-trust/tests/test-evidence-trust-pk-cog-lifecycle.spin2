@@ -594,7 +594,7 @@ PRI tables() : ok
   ok := ok and cga(@i_repblk) == cga(@i_repsite) + 1 and cga(@i_rs2) == cga(@i_repblk) + 3
   ok := ok and (@l_end - @l_code) >> 2 <= L_N
   ok := ok and @l_code & 3 == 0 and @i_r00 & 3 == 0 and @t_ent & 3 == 0 and @tt_ent & 3 == 0 and @th_ent & 3 == 0
-  ok := ok and (@tt_ent & $3F) == $10 and (@th_ent & $3F) == $2C      ' the F21 images' hub phase (byte address mod 64)
+  ok := ok and ((@tt_ent - @i_r00) & $3F) == $28 and ((@th_ent - @i_r00) & $3F) == $04   ' the F21 images' hub phase relative to the image (offsets mod 64)
 
 PRI wait_for(pRec, idx, value, ms) : ok | t0
 ' Wait until a record long holds a value.

@@ -22,7 +22,7 @@ accepted Visit-1 results are ledger entries EF-124 to EF-192 and do not depend o
 
 | # | Program (`tests/`) | `.bin` bytes | Pins in use (keep clear) | Runs | Hang limit | Ends with |
 |---|---|---|---|---|---|---|
-| 1 | `test-evidence-trust-pk-cog-lifecycle.spin2` | 27,909 | **P0–P2, P32–P34** (driven) | about 5 s | 60 s | `=== END ===` |
+| 1 | `test-evidence-trust-pk-cog-lifecycle.spin2` (see *P-K again* below) | 27,917 | **P0–P2, P32–P34** (driven) | about 5 s | 60 s | `=== END ===` |
 | 2 | `test-evidence-trust-pp-event-premises.spin2` (new) | 19,322 | **P0, P1, P32** (driven) | under 2 s | 30 s | `=== END ===` |
 | 3 | `test-evidence-trust-pa-instruction-flow.spin2` | 26,468 | none | under 1 s | 60 s | `=== END ===` |
 | 4 | `test-evidence-trust-pb-e1-map.spin2` | 25,024 | none | under 1 s | 60 s | `=== END ===` |
@@ -56,6 +56,14 @@ accepted Visit-1 results are ledger entries EF-124 to EF-192 and do not depend o
 - P-O: the crossing-access sweep reads NO READING if no torn value is seen — the program cannot prove
   a one-clock tear would be caught, so a clean sweep is not recorded as an absence.
 - P-P: some arms are characterisation only and print raw values without a verdict.
+
+**P-K again (after the 1B run of 2026-11-12, 15:31).** That load stopped at
+`RIG FAIL: an image is not laid out as the rig computes it; nothing runs`, before any arm ran. The
+check compared the absolute hub address of the F21 images (which includes where the object sits in
+hub RAM) against offsets taken from the listing, so it could not pass on the board. It now compares
+offsets within the image. To run: **power-cycle, then load P-K alone**:
+`test-evidence-trust-pk-cog-lifecycle.spin2`, **27,917 bytes**, pins P0–P2 and P32–P34, about 5 s,
+ends with `=== END ===`. Nothing else needs to run again.
 
 **Reading it.** As in Visit 1: `RIG FAIL`, `NO READING`, `NOT SEPARABLE` and `HUNG`/`RUN HUNG` mean
 that arm is not a result; `OTHER` and `MIXED` are readings outside the expected ones, with their raw
