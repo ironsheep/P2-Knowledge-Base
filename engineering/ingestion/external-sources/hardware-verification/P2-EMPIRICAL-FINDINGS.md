@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-124`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-193`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -2095,6 +2095,907 @@ Each of the three forms read as the inline control did. Rig verdicts: NOT SUSPEN
 - **First run (log `debug_261109-123208`, `.bin` 27,654 bytes): arm D was a RIG FAIL**, verdict `RIG FAIL, a control did not read the augmented value and $1FF`. The rig's expected constant was `($12345 << 9) | $1FF`; the assembler keeps bits 31:9 of the AUG operand, so the control correctly read `$0001_23FF`. The constant was corrected to `($12345 & !$1FF) | $1FF` and the program re-run; the first run's arm D is not used.
 
 **Grounds:** the Silicon Doc gives the encodings `AUGS #N` and `AUGD #N` (`silicon-doc-text.txt:5427-5428`), says an intervening `ALTx` with an immediate `#S` uses the AUGS value without cancelling it (`:129`), and lists AUGS and AUGD as pending prefixes (`:2350-2351`). None of these says what a cancelled next instruction does to the prefix. *Limits:* one board. Cog execution; these forms: `AUGS` before a `MOV` with `#S`, `AUGD` before a `WRLUT` with `#D`, one cancelled instruction between the prefix and its user, a false condition from `IF_C` and `SKIP #%10`. Hub execution, other instructions in the cancelled slot and other cancel causes are not measured. Extends EF-033 (the augment survives intervening instructions) and EF-091 (a skipped instruction leaves a preceding `AUGS` pending). *Source:* `campaigns/2026-11-kb-contract-gaps/tests/test-contract-gaps-p1-instruction-flow.spin2`.
+
+## 2026-11 evidence-trust campaign — Visit 1 (silicon, 2026-11-12, VO-J-056..079)
+
+Campaign [2026-11 — evidence trust](campaigns/2026-11-evidence-trust/README.md); the per-program list, the held and RIG FAIL items and the unexplained observations are in its [RESULTS.md](campaigns/2026-11-evidence-trust/RESULTS.md). Bare Rev C board, 200 MHz from the 20 MHz crystal (`_clkfreq 200_000_000`), `pnut-ts` v1.55.10 `-d`; each run binary equalled a fresh compile of its source when it was run; the programs and the logs are named in each entry, and the raw logs are not versioned. Every entry was derived from the raw log by a first reader and re-derived by a second reader on 2026-11-12, and carries the second reader's wording corrections (claims narrowed to the cases measured). Held, RIG FAIL and no-reading items are not entries here; they are listed in the campaign RESULTS.md and re-run. **Source versions:** the `.spin2` files of P-A, P-B, P-J and P-L in the working tree were changed after the run (fixes for the held items); the source and `.bin` that ran are the ones in commit `5a73787f`, and the `.bin` size and SHA-256 in each entry are the run's. CSV citations: P-A entries cite the instruction table by its row number (column 1); the other entries cite the CSV file line.
+
+### EF-124 · On the 8-cog part, a `COGATN` with any single bit 8..15 set, or with `$0000_FF00`, raises no cog's attention flag; bits 0..7 reach exactly cogs 0..7 — `CONFIRMED`
+*KB:* `language/pasm2/cogatn.yaml`; `language/spin2/methods/cogatn.yaml`; `architecture/cog_attention.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent for bits 8..15 on the 8-cog part. The documents give the operand as 16 bits ("bits 0..15 represent cogs 0..15", `silicon-doc-text.txt:2020`; CSV row 340 "D[15:0]") and as 8 bits ("lower 8 bits", `p2-datasheet-text.txt` Cog Attention; PASM2 manual p.63 "Dest bit positions 7:0"); none says what a bit for an absent cog does. The served wording "bit N selects cog N" (`cog_attention.yaml:24-27`) is true only for N <= 7 here.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 23,423 bytes, SHA-256 `467273d99b4a15d06adcb8b193e918a82b9c1bce69759f855c7aae70797d7ea1`; log `debug_261112-134335`, 2026-11-12.
+*Coverage:* masks 0, 1<<0 .. 1<<7, 1<<8 .. 1<<15 and `$0000_FF00`; all eight cogs running and polling their own flag (cog 0 by its own strobe); the flag read 100 us after the strobe. **not tested:** bits 16..31, the immediate (`#`) form, an upper bit combined with lower bits, attention latency, a COGATN issued from a cog other than cog 0, a delayed strobe later than 100 us.
+*Controls:* mask 0 reached no cog (negative); mask 1<<n, n = 0..7, reached exactly cog n (positive, per lane; n = 0 is the self strobe of EF-099); eight cogs running (`$FF`). The bits 0..7 lanes used the same 100 us wait and flag read as the upper-bit cases, so a slow read does not explain the upper-bit null.
+*Support:* single-run, one case per mask (handshake: clear, acknowledge, strobe, read); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation no cog saw attention for any of the nine upper cases · conformance not applicable (the documents are silent)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pa-instruction-flow.spin2` arm A mask; log `debug_261112-134335`.
+*Result:* `A mask: mask, cogs that saw attention` `$0000_0000` -> `$0000_0000`; `$0000_0001` -> `$0000_0001` ... `$0000_0080` -> `$0000_0080` (l.22-30); `$0000_0100`, `$0000_0200`, `$0000_0400`, `$0000_0800`, `$0000_1000`, `$0000_2000`, `$0000_4000`, `$0000_8000` and `$0000_FF00` -> `$0000_0000` each (l.31-39); `VERDICT A mask: IGNORED` (l.49).
+
+### EF-125 · A cog that strobes itself with `COGATN` while its INT1 is armed on event 14 takes the attention interrupt, exactly as for another cog's strobe, and the attention flag is still set after the interrupt — `CONFIRMED`
+*KB:* `language/pasm2/cogatn.yaml`; `architecture/cog_attention.yaml`; `architecture/interrupts.yaml`; `language/pasm2/setint1.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent on the self case. Event 14 is "requested by another cog or other cogs" (`silicon-doc-text.txt:2053`) and "Attention requested by other cog(s)" (:2290), against the strobe causing "an 'attention' event for POLLATN/WAITATN and interrupt use" (:2020); the "other cog" wording could be read to exclude the issuing cog; measured: it does not. Extends EF-099 (flag only; its interrupt path was not tested).
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 23,423 bytes, SHA-256 `467273d99b4a15d06adcb8b193e918a82b9c1bce69759f855c7aae70797d7ea1`; log `debug_261112-134335`.
+*Coverage:* INT1 on event 14 (`SETINT1 #14`) in a fresh cog-1 worker; the ISR increments a counter and `RETI1`; 1,000-pass interruptible `DJNZ` windows; self strobe by `COGATN` of the worker's own bit in PASM. **not tested:** INT2/INT3, the Spin2 `COGATN()` self strobe with an interrupt, a self strobe while the cog sits in a WAIT instruction, more than one strobe per window, a second strobe with the flag left uncleared.
+*Controls:* no strobe -> ISR count 0 (negative); another cog's strobe with INT1 armed -> count 1 (positive); self strobe with INT1 off -> count 0 and flag 1 (the EF-099 premise reproduced).
+*Support:* repeated (3 fresh workers, identical records); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation self-strobe ISR count 1 = other-cog count 1 in all three; flag after = 1 in both · conformance not applicable (documents silent)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pa-instruction-flow.spin2` arm A interrupt; log `debug_261112-134335`.
+*Result:* per repeat `n0, c1, f1, c2, f2, c3, f3` = 0, 1, 1, 1, 1, 0, 1 (l.50-61): no strobe ISR count `$0000_0000`; self strobe INT1 armed ISR count `$0000_0001`, flag after `$0000_0001`; other cog's strobe `$0000_0001`, `$0000_0001`; self strobe INT1 off `$0000_0000`, `$0000_0001`; classes 1 1 1 (l.62); `VERDICT A interrupt: INTERRUPTS` (l.63); flag `same` (l.64).
+
+### EF-126 · `COGINIT` writes all 32 bits of S into the new cog's `PTRB`, in the load form (D = `COGEXEC_NEW`) and in the hub-exec form (D = `HUBEXEC_NEW`) — `CONFIRMED`
+*KB:* `language/pasm2/coginit.yaml`; `language/spin2/methods/coginit.yaml`
+*Kind:* conformance · characterization
+*Relation to the documents:* documents-conflict, decided for the width. The Silicon Doc "This 32-bit value will be written into the target cog's PTRB register" (`silicon-doc-text.txt:395-398`) agrees with the measurement; CSV row 234 and the datasheet "S[19:0] sets hub startup address and PTRB of cog" contradict it if read as PTRB = S[19:0] (served in `coginit.yaml` as "Parallax's documents differ").
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 23,423 bytes, SHA-256 `467273d99b4a15d06adcb8b193e918a82b9c1bce69759f855c7aae70797d7ea1`; log `debug_261112-134335`.
+*Coverage:* load form with S bits 31..20 = `$A5A`, `$5A5`, bit 20 only, bit 31 only; hub-exec form with `$A5A` and bit 31; image addresses `$1A94` (load) and `$1ABC` (hub exec, >= `$400`); inline PASM `COGINIT D,S WC`. **not tested:** S with bit 19 set, COGINIT of a named cog or a pair, Spin2 `coginit`, S above `$FFFFF` in the LUT-exec form.
+*Controls:* S with bits 31..20 clear in each form (cases 0 and 5): PTRB = S; S differs from S[19:0] in every test case so the full-width and low-20-bit readings cannot coincide; distinct S per case so a stale PTRB would read as another value; every started cog reported.
+*Support:* single-run, one case per pattern (6 test cases and 2 controls); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation PTRB = S in 6 of 6 · conformance satisfies the Silicon Doc, contradicts the CSV/datasheet wording read as PTRB = S[19:0]
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pa-instruction-flow.spin2` arm B; log `debug_261112-134335`.
+*Result:* `B case: S, SETQ, PTRB, PTRA` load `$A5A0_1A94 $C3C3_C3C3 $A5A0_1A94 $C3C3_C3C3`; `$5A50_1A94 $0000_0000 $5A50_1A94 $0000_0000`; `$0010_1A94 $0018_0000 $0010_1A94 $0018_0000`; `$8000_1A94 $8000_1234 $8000_1A94 $8000_1234`; hub exec `$A5A0_1ABC $C3C3_C3C3 $A5A0_1ABC $C3C3_C3C3`; `$8000_1ABC $0000_0000 $8000_1ABC $0000_0000` (l.67-80); `VERDICT B PTRB load form: FULL`, `PTRB hub-exec form: FULL` (l.84-85). Note, an inference and not a verdict: every started cog ran its image from the low-20-bit address although S bits 31..20 were non-zero, which is consistent with S[19:0] being the start address; the rig did not read the start address separately.
+
+### EF-127 · A `SETQ` before `COGINIT` writes all 32 bits of its value into the new cog's `PTRA`; with no `SETQ` the new cog's `PTRA` is 0 — `CONFIRMED`
+*KB:* `language/pasm2/coginit.yaml`; `language/pasm2/setq.yaml`; `language/spin2/methods/coginit.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees: "If COGINIT is preceded by SETQ, the SETQ value will be written into the target cog's PTRA register ... If no SETQ is used, the target cog's PTRA register will be cleared to zero" (`silicon-doc-text.txt:404`; CSV row 234 "Prior SETQ sets PTRA of cog"). The documents do not state the width; measured: 32 bits.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 23,423 bytes, SHA-256 `467273d99b4a15d06adcb8b193e918a82b9c1bce69759f855c7aae70797d7ea1`; log `debug_261112-134335`.
+*Coverage:* SETQ Q = `$C3C3_C3C3` (load and hub exec), `$0018_0000`, `$8000_1234`, `$3C3C_3C3C` (hub exec), with PTRA = Q in all five; no-SETQ in the load form (cases 0, 2) and the hub-exec form (case 7). **not tested:** SETQ2, a SETQ separated from the COGINIT by other instructions, an unrelated earlier SETQ other than via cases 1 -> 2 and 6 -> 7.
+*Controls:* the SETQ control (case 8, Q = `$0001_2340`, below bit 20, where the full-width and low-20-bit readings coincide) read PTRA = Q; the two no-SETQ cases that follow SETQ cases (2 after 1, 7 after 6) read 0, so a stale Q is not carried.
+*Support:* single-run; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation PTRA = Q in 5 of 5, PTRA = 0 in 3 of 3 no-SETQ cases · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pa-instruction-flow.spin2` arm B; log `debug_261112-134335`.
+*Result:* PTRA `$C3C3_C3C3`, `$0018_0000`, `$8000_1234`, `$3C3C_3C3C`, `$C3C3_C3C3` (cases 1, 3, 4, 5, 6); `$0000_0000` for cases 0, 2, 7; control `$0001_2340` (l.65-82); `VERDICT B PTRA after SETQ: FULL`, `VERDICT B PTRA without SETQ: ZERO` (l.86-87).
+
+### EF-128 · In cog execution a taken branch and the instruction after it take 6 clocks together, for `JMP #rel`, `JMP #\abs`, `JMP D`, a taken `TJZ` and a `JMP` into a cancelled instruction; the 6 does not show whether the branch is 4 and the next instruction 2, or the reverse — `CONFIRMED`
+*KB:* `architecture/cog.yaml`; `language/pasm2/concepts/cog_hub_execution.yaml`; `language/pasm2/jmp.yaml`; `language/pasm2/tjz.yaml`
+*Kind:* conformance · characterization
+*Relation to the documents:* documents-conflict on the first instruction after a branch: "at least four" (`silicon-doc-text.txt:286`) against "at least five" (`p2-hardware-manual-text.txt:394, 438`; `p2-datasheet-text.txt:622`); CSV rows 317/402 give JMP 4, row 174 TJZ "2 or 4", row 1 NOP 2. Measured 6 agrees with CSV + SD:286 (a 4-clock JMP plus a normal 2-clock NOP). A first instruction of at least 5 clocks after a branch of at least 2 would total at least 7; totals of 7, 8 and 9 were not seen, so the "at least five" reading is not what a 6-clock total allows (the cancelled form also read 6).
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 23,423 bytes, SHA-256 `467273d99b4a15d06adcb8b193e918a82b9c1bce69759f855c7aae70797d7ea1`; log `debug_261112-134335`.
+*Coverage:* a branch to a NOP then `GETCT`, GETCT-bracketed, eight hub-phase passes x 3 fresh-cog repeats per form, flat in all; a not-taken `TJZ` + NOP; a `JMP` to NOP NOP. **not tested:** branches in LUT or hub-to-cog, a first instruction other than NOP or a cancelled one, a relative `JMP` out of range, the split of the 6, DJNZ and other conditional branches.
+*Controls:* base 2, NOP NOP 4, WAITX #10 / #11 12 / 13, each flat; the WRLONG sweep reached eight distinct costs in 3 repeats; the not-taken `TJZ` + NOP (4) below every taken form (6); a `JMP` to NOP NOP 8 = 6 + 2.
+*Support:* repeated (3 repeats x 8 passes, identical); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation FOUR (6) for all five forms · conformance satisfies CSV + SD:286; not consistent with a per-instruction "at least five" added to a branch of 2 or more
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pa-instruction-flow.spin2` arm C; log `debug_261112-134335`.
+*Result:* `T JMP #rel rep 0 clocks 8 8 8 8 8 8 8 8` and the same for `JMP #\abs`, `JMP D`, `TJZ` taken, `JMP` to cancelled, all three repeats (l.103-117); `C TJZ not taken, JMP to NOP NOP: case costs` `$0000_0004 $0000_0008 $0000_0006` (l.217); `VERDICT C: FOUR` (l.223), `C not taken: 4` (l.224), `C second: NORMAL` (l.225). The 4 + 2 or 2 + 4 split is not shown by these intervals.
+
+### EF-129 · In hub execution, a `JMP D` to a long-aligned hub NOP, with the `GETCT` interval removed, costs 15 clocks at best and 22 at worst over the eight hub phases (branch plus the 2-clock NOP) — `CONFIRMED`
+*KB:* `language/pasm2/concepts/cog_hub_execution.yaml`; `architecture/cog.yaml`; `language/pasm2/jmp.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees: minimum 13 clocks (`silicon-doc-text.txt:351`; CSV row 317 hub `13...20`) plus the 2-clock NOP = 15...22 observed. The hardware manual's "13 or 14" (`p2-hardware-manual-text.txt:394, 438`) would give a minimum of 16 and was not observed.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 23,423 bytes, SHA-256 `467273d99b4a15d06adcb8b193e918a82b9c1bce69759f855c7aae70797d7ea1`; log `debug_261112-134335`.
+*Coverage:* hub-exec `JMP D` (D = a register holding a hub address) from hub exec to the long-aligned target (`$1D54`), eight passes x 3 repeats, lowest and highest each stable. **not tested:** hub `JMP #rel`, cog-to-hub branches, a first instruction other than NOP.
+*Controls:* hub base = cog base (2), hub NOP NOP 4, hub WAITX 12 / 13, each flat; the layout premise (aligned target at `$1D54`).
+*Support:* repeated (3 x 8, identical); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation lowest 15 (MIN 13 plus the NOP), highest 22 · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pa-instruction-flow.spin2` arm C hub; log `debug_261112-134335`.
+*Result:* `T hub JMP D aligned rep 0 clocks 19 18 17 24 23 22 21 20` (l.136-138); `C hub JMP D aligned: lowest, highest cost` `$0000_000F $0000_0016` (l.226); `VERDICT C hub: MIN 13`, `C hub highest: WITHIN` (l.227-228).
+
+### EF-130 · In cog execution `CALLA`, `CALLB`, `RETA` and `RETB` each cost one more clock, at both the lowest and the highest cost, when `PTRA`/`PTRB` is not long-aligned (offsets +1, +2, +3 for A; +1 for B); `CALLA`'s lowest cost (best of eight hub phases) is one more than the flat `CALL` cost of 6 — `CONFIRMED`
+*KB:* `language/pasm2/calla.yaml`; `language/pasm2/callb.yaml`; `language/pasm2/reta.yaml`; `language/pasm2/retb.yaml`; `language/pasm2/call.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees: CSV rows 320-323 and 404-405 give CALLA/CALLB `5...12 *` and RETA/RETB `11...18 *`, header "* +1 if crosses hub long" (served `calla.yaml`, `reta.yaml`); `CALL` 4 (CSV row 403). Observed with a 2-clock NOP at the target: CALLA/CALLB 7...14 and RETA/RETB 13...20 aligned, 8...15 and 14...21 at a crossing offset; `CALL #\abs` 6.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 23,423 bytes, SHA-256 `467273d99b4a15d06adcb8b193e918a82b9c1bce69759f855c7aae70797d7ea1`; log `debug_261112-134335`.
+*Coverage:* `CALLA #\abs` with PTRA at slot + 0, 1, 2, 3; `CALLB` with PTRB at slot + 0, 1; `RETA`/`RETB` reading a long placed at the same offsets; target in cog RAM; eight hub phases x 3 repeats. **not tested:** hub RETA/RETB, LUT execution, PTRB offsets 2 and 3, `CALLPA`/`CALLPB`, `CALLA` with a register D. CALLA against CALL holds for the lowest pass only: CALLA's highest (14) is 8 above the flat 6.
+*Controls:* each call left its return address at its PTRx (cog address `$54` for CALLA, `$58` for CALLB, read back at the unaligned address); `CALL #\abs` flat at 6; the cog controls passed; eight passes cover eight hub phases.
+*Support:* repeated (3 x 8, identical); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation +1 at lowest and highest for every non-aligned offset of all four forms; CALLA lowest 7 against CALL 6 · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pa-instruction-flow.spin2` arm D cog; log `debug_261112-134335`.
+*Result:* clocks per pass: `CALLA +0 16 15 14 13 12 11 10 9 ptrx $0000_0054`; `CALLA +1`, `+2`, `+3` `17 16 15 14 13 12 11 10`; `CALLB +0 16 15 14 13 12 11 10 9 ptrx $0000_0058`, `CALLB +1` `17 16 15 14 13 12 11 10`; `RETA +0 20 19 18 17 16 15 22 21`, `RETA +1`, `+2`, `+3` `21 20 19 18 17 16 23 22`; `RETB +0` and `RETB +1` the same lists as RETA; `CALL #\abs` flat 8 (l.145-180); `D CALL #\abs cost, CALLA +0 lowest cost` `$0000_0006 $0000_0007` (l.245); `VERDICT D cog CALLA: STRADDLE +1` (and CALLB, RETA, RETB; l.233, 236, 241, 244), `D over CALL: +1 OVER CALL` (l.246).
+
+### EF-131 · With `SETQ #3` before any of `ALTR`, `ALTB`, `ALTSN`, `ALTSB`, `ALTSW`, `ALTI`, `ALTS`, `ALTGN`, `ALTGB` or `ALTGW` and a following `RDLONG …,ptra++`, all four longs transfer and the pointer that supplies the address steps by the plain expression's +4, not +16 — `CONFIRMED`
+*KB:* `architecture/silicon_errata.yaml`; `language/pasm2/concepts/setq_block_ops.yaml`; `language/pasm2/setq.yaml`; `language/pasm2/alts.yaml`; `language/pasm2/altr.yaml`; `language/pasm2/altb.yaml`; `language/pasm2/alti.yaml`; `language/pasm2/altsn.yaml`; `language/pasm2/altsb.yaml`; `language/pasm2/altsw.yaml`; `language/pasm2/altgn.yaml`; `language/pasm2/altgb.yaml`; `language/pasm2/altgw.yaml`
+*Kind:* erratum-reproduction · boundary-map
+*Relation to the documents:* agrees. Silicon Doc lines 197-200 ("Intervening ALTx/AUGS/AUGD instructions between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx instructions will cancel the special-case block-size PTRx deltas. The expected number of longs will transfer, but PTRx will only be modified according to normal PTRx expression behavior"); the Silicon Doc example names ALTD only (:201-210); the served `silicon_errata.yaml` names "an ALTx, AUGS or AUGD". ALTD is EF-067 and is reproduced by this entry's control; the ten ALTx are each measured here.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 24,109 bytes, SHA-256 `6349e1277df5dc3272aa195246d0680dbc4df706164ef75bb45883580d4b8dd0`; log `debug_261112-134346`, 2026-11-12.
+*Coverage:* one ALTx between `setq #3` and `rdlong …, ptra++`, N field 0, one pointer form, a 4-long block. D-side (ALTR, ALTB, ALTSN, ALTSB, ALTSW, ALTI) aimed at a cog region apart from the literal D. S-side (ALTS, ALTGN, ALTGB, ALTGW) substituted S = `ptrb++` into a transfer written `ptra++`, PTRA at long 16, PTRB at long 32. **not tested:** non-ALTD ALTx with other pointer forms or transfer kinds, an ALTx with an immediate `#S` under a pending AUGS, two instructions between SETQ and the transfer, an N field other than 0, blocks other than 4 longs, WC/WZ, hub execution.
+*Controls:* C_EF067 (`setq #3`, `altd`, `rdlong ptra++`) +4, 4 longs at the ALTD target; C_BLK +16; C_ALTS1 (`alts`, no SETQ) shows the rig sees an S substitution (data from long 32, PTRB +4, PTRA 0); all read their documented value in all 3 repeats.
+*Support:* single-run, 3 fresh-cog repeats inside the run, identical; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation D-side: 4 longs at the intended region, the literal-D region untouched, pointer +4; S-side: 4 longs from long 32, PTRB +4, PTRA +0; spill 0, dmg 0 · conformance satisfies SD:197-200 for these ten ALTx
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pb-e1-map.spin2`; 60 cases x 3 fresh cogs, no pins; log `debug_261112-134346`.
+*Result:* D-side `H_ALTR` fields (delta, ptrbDelta, where, start, n, spill, dmg) `4 0 1 16 4 0 0`, region A `$A5A0_0010 $A5A0_0011 $A5A0_0012 $A5A0_0013` (L74, L75); `H_ALTB`, `H_ALTSN`, `H_ALTSB`, `H_ALTSW`, `H_ALTI` the same `4 0 1 16 4 0 0` (L92, L101, L119, L137, L155). S-side `H_ALTS` `0 4 1 32 4 0 0`, PTRA `$0000_5264 -> $0000_5264`, PTRB `$0000_52A4 -> $0000_52A8`, region A `$A5A0_0020` .. `$A5A0_0023` (L83, L84); `H_ALTGN`, `H_ALTGB`, `H_ALTGW` `0 4 1 32 4 0 0` (L110, L128, L146). The group MAP lines print MIXED because the counters key on two labels for one behaviour (D-side and S-side); the case lines are the result.
+
+### EF-132 · `ALTSN`/`ALTSB`/`ALTSW` (N = 0) after `setq #3` redirect the D of the next `RDLONG`, and `ALTGN`/`ALTGB`/`ALTGW` (N = 0), with and without `setq #3`, replace its S — `CONFIRMED`
+*KB:* `language/pasm2/altsn.yaml`; `language/pasm2/altsb.yaml`; `language/pasm2/altsw.yaml`; `language/pasm2/altgn.yaml`; `language/pasm2/altgb.yaml`; `language/pasm2/altgw.yaml`
+*Kind:* characterization
+*Relation to the documents:* agrees with the served wording and the PASM2 manual statement that the instruction "alters the next instruction regardless of its kind" (`altgn.yaml`, `altsn.yaml`, `altgb.yaml`, `altgw.yaml`, `altsb.yaml`, `altsw.yaml`). The instruction table describes them for SETNIB/SETBYTE/SETWORD and GETNIB/ROLNIB/GETBYTE/ROLBYTE/GETWORD/ROLWORD only (CSV:126-137; SD:1101-1102). Whether the N field reaches an instruction that is not a nibble/byte/word instruction is not documented; this entry measures N = 0 only.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 24,109 bytes, SHA-256 `6349e1277df5dc3272aa195246d0680dbc4df706164ef75bb45883580d4b8dd0`; log `debug_261112-134346`.
+*Coverage:* the six instructions followed by `rdlong w_a+2, ptra++`; ALTSN, ALTSB, ALTSW only after `setq #3` (4 longs); ALTGN, ALTGB, ALTGW both after `setq #3` (4 longs) and without a SETQ (1 long). **not tested:** an N field other than 0 and what it does to a RDLONG (bits 21..19 are the opcode's last bit, C, Z), ALTSN/ALTSB/ALTSW without a SETQ, instructions other than RDLONG, WC/WZ on the RDLONG.
+*Controls:* C_ALTS1 (ALTS substitutes S, the rig sees it); no `NOT AS RDLONG` outcome occurred in any case.
+*Support:* single-run, 3 fresh-cog repeats inside the run, identical; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation ALTS* landed 4 longs at the aimed region (not the literal D); ALTG* took the data from the `ptrb++` substitute (long 32), PTRB +4, PTRA unchanged · conformance satisfies "regardless of its kind" for N = 0
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pb-e1-map.spin2`; log `debug_261112-134346`.
+*Result:* `S_ALTGN1` `0 4 1 32 1 0 0` (L164), `S_ALTGB1` (L173), `S_ALTGW1` (L182), each PTRB `$0000_52A4 -> $0000_52A8`, region A slot 2 `$A5A0_0020`; `H_ALTSN` `4 0 1 16 4 0 0` (L101), `H_ALTSB` (L119), `H_ALTSW` (L137).
+
+### EF-133 · With `SETQ #3` then `ALTD` and a block `RDLONG` at `ptra--`, `++ptra`, `--ptra`, `ptrb++`, `ptrb--`, `++ptrb` or `--ptrb`, four longs transfer and the pointer takes the plain step (+-4); the post-modify forms read from the pointer and the pre-modify forms from the plain pre-modified address, not the block form's — `CONFIRMED`
+*KB:* `architecture/silicon_errata.yaml`; `language/pasm2/concepts/setq_block_ops.yaml`; `language/pasm2/setq.yaml`; `language/pasm2/altd.yaml`
+*Kind:* erratum-reproduction · boundary-map
+*Relation to the documents:* the step agrees with SD:197-200. The block addresses without ALTD are SD:7254-7257 (`++PTRA`: from PTRA+(x+1)*4) and SD:7263-7266 (`--PTRA`: from PTRA-(x+1)*4), mirrored in `setq_block_ops.yaml`. The documents are silent on the transfer address when an ALTx intervenes (searched SD:197-216, `silicon_errata.yaml`, `setq_block_ops.yaml`, `augd.yaml`): they speak of the step only. This entry measures the address: with ALTD between, the block starts at the plain expression's address. (SD line numbers here are those of `p2-documentation.txt`.)
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 24,109 bytes, SHA-256 `6349e1277df5dc3272aa195246d0680dbc4df706164ef75bb45883580d4b8dd0`; log `debug_261112-134346`.
+*Coverage:* ALTD between `setq #3` and RDLONG for the 7 forms; 4-long block; pointer at long 16 (PTRB the same for the PTRB forms). **not tested:** non-ALTD ALTx or AUGS/AUGD with the pre-modify forms, indexed pre-modify forms (`++ptra[n]`), blocks other than 4, WRLONG/WMLONG with the pre-modify forms.
+*Controls:* each form's plain and block controls without ALTD read their documented values (block start 16 / 16 / 20 / 12 for post-increment/decrement, `++`, `--`); C_EF067 for `ptra++`.
+*Support:* single-run, 3 fresh-cog repeats inside the run, identical; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation delta +-4, n 4, intended region, spill 0, dmg 0 in all 7; start 16 (`ptra--`, `ptrb++`, `ptrb--`), 17 (`++ptra`, `++ptrb`), 15 (`--ptra`, `--ptrb`) · conformance satisfies SD:197-200 on the step; the address behaviour is not documented
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pb-e1-map.spin2`; log `debug_261112-134346`.
+*Result:* `H_AMM` `-4 0 1 16 4 0 0` (L209); `H_APP` `4 0 1 17 4 0 0`, A = `$A5A0_0011` .. `$A5A0_0014` (L236, L237); `H_AM` `-4 0 1 15 4 0 0`, A = `$A5A0_000F` .. `$A5A0_0012` (L263, L264); `H_BPP` `4 0 1 16 4 0 0` (L290); `H_BMM` `-4 0 1 16 4 0 0` (L317); `H_BP` `4 0 1 17 4 0 0` (L344); `H_BM` `-4 0 1 15 4 0 0` (L371). Block controls: `P_APP_B` `16 0 1 20 4 0 0` (L227), `P_AM_B` `-16 0 1 12 4 0 0` (L254).
+
+### EF-134 · With `SETQ`/`SETQ2 #3` then `ALTD` and a block `WRLONG` or `WMLONG` (cog), `RDLONG` (LUT), `WRLONG` or `WMLONG` (LUT) at `ptra++`, four longs land at the ALTD target and PTRA steps +4, not +16 — `CONFIRMED`
+*KB:* `architecture/silicon_errata.yaml`; `language/pasm2/concepts/setq_block_ops.yaml`; `language/pasm2/setq.yaml`; `language/pasm2/setq2.yaml`; `language/pasm2/wmlong.yaml`; `language/pasm2/wrlong.yaml`; `language/pasm2/rdlong.yaml`
+*Kind:* erratum-reproduction · boundary-map
+*Relation to the documents:* agrees (SD:197-200; CSV:172 WMLONG, CSV:178 RDLONG, CSV:247 WRLONG: "Prior SETQ/SETQ2 invokes cog/LUT block transfer"). EF-067 measured `wrlong` and `setq2 rdlong`; `wmlong` and `setq2 wrlong` / `wmlong` are new here.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 24,109 bytes, SHA-256 `6349e1277df5dc3272aa195246d0680dbc4df706164ef75bb45883580d4b8dd0`; log `debug_261112-134346`.
+*Coverage:* the five kinds with ALTD (to the `wsrc` source register or a LUT source at 32+, a trap at `wtrp` / LUT 48+). **not tested:** WMLONG byte masking (every source byte is non-zero, so whole longs are written), other ALTx or AUGS/AUGD with these kinds, blocks other than 4.
+*Controls:* CK_WR, CK_WM, CK_Q2RD, CK_Q2WR, CK_Q2WM (no ALTD): +16, 4 longs.
+*Support:* single-run, 3 fresh-cog repeats inside the run, identical; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation delta +4, where 1, n 4, spill 0, dmg 0 in all five; the trap sources `$7E7D_7C7x` never reached hub W · conformance satisfies SD:197-200
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pb-e1-map.spin2`; log `debug_261112-134346`.
+*Result:* `HK_WR` `4 0 1 2 4 0 0`, hub W slots 2..5 `$C1C2_C3D2` .. `$C1C2_C3D5` (L386, L387); `HK_WM` (L398); `HK_Q2RD` `4 0 1 16 4 0 0`, LUT A `$A5A0_0010` .. `$A5A0_0013` (L413, L414); `HK_Q2WR` (L428); `HK_Q2WM` `4 0 1 2 4 0 0` (L440).
+
+### EF-135 · With `SETQ #3`, an AUGS or an assembler-inserted AUGD between SETQ and the block transfer leaves the four-long count intact: `rdlong …, ptra++[##24]` steps +24 (the plain index), `wrlong ##FILL_V, ptra++` steps +4 and not +16, and `rdlong …, ##H_ABS` transfers four longs — `CONFIRMED`
+*KB:* `architecture/silicon_errata.yaml`; `language/pasm2/augs.yaml`; `language/pasm2/augd.yaml`; `language/pasm2/concepts/setq_block_ops.yaml`
+*Kind:* erratum-reproduction · boundary-map
+*Relation to the documents:* agrees with SD:197-200 (the known-bugs entry names AUGS and AUGD) and with SD:7220-7222 read as the no-AUGS rule ("the index will be overridden with the number of longs": +16 here; not observed with AUGS between, where the plain index 24 is used). The index-override half is documented; its cancellation by AUGS was not measured before. The served `augs.yaml` records "AUGS and AUGD not tested".
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 24,109 bytes, SHA-256 `6349e1277df5dc3272aa195246d0680dbc4df706164ef75bb45883580d4b8dd0`; log `debug_261112-134346`.
+*Coverage:* `rdlong w_a+2, ptra++[##24]`, `rdlong w_a+2, ##H_ABS`, `wrlong ##FILL_V, ptra++`, each directly after `setq #3` with the assembler's AUGS/AUGD between; 4-long block. **not tested:** an explicit hand-written `AUGS` or `AUGD` instruction (the lone-AUGD case is held, see the campaign RESULTS.md), other indices, AUGS with WRLONG/WMLONG-PTRx forms, `##` with pre-modify forms, a pending AUGS that survives the transfer (the probe read `$55` in every case). `H_ABS` has no PTRx, so it measures the count only.
+*Controls:* CA_AUGPL (no SETQ, `[##24]`) +24 n1; CA_ABSREG (`setq #3` from a register) 4 longs, pointer untouched; CA_ABS1 (`##H_ABS`, no SETQ) 1 long; CA_FILL9 (`setq #3`, `wrlong #FILL9`) +16 n4; CA_FILL1 (`##FILL_V`) +4 n1.
+*Support:* single-run, 3 fresh-cog repeats inside the run, identical; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation `HA_AUG` +24, n 4, start 16; `HA_ABS` 0, n 4, start 16; `HA_FILL` +4, n 4 of FILL_V; spill 0, dmg 0, probes clean · conformance satisfies SD:197-200
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pb-e1-map.spin2`; log `debug_261112-134346`.
+*Result:* `HA_AUG` `24 0 1 16 4 0 0`, A = `$A5A0_0010` .. `$A5A0_0013`, PTRA `$0000_5264 -> $0000_527C` (L455, L456); `HA_ABS` `0 0 1 16 4 0 0` (L482, L483); `HA_FILL` `4 0 1 0 4 0 0`, hub W `$9A8B_7C6D` x4 at slots 2..5, PTRA `$0000_52EC -> $0000_52F0` (L503, L506).
+
+### EF-136 · In cog execution a backward `<instr> ...,##label` (AUGS plus the instruction, the compiler's 18-bit count, label 303 longs back) misses its label on 42 S-branch instructions other than `DJNZ` and lands in hub at PC plus the field taken positive, as `DJNZ` does — `CONFIRMED`
+*KB:* `language/pasm2/concepts/branch_addressing.yaml`; `language/pasm2/djnz.yaml`; `language/pasm2/djz.yaml`; `language/pasm2/djf.yaml`; `language/pasm2/djnf.yaml`; `language/pasm2/ijz.yaml`; `language/pasm2/ijnz.yaml`; `language/pasm2/tjz.yaml`; `language/pasm2/tjnz.yaml`; `language/pasm2/tjf.yaml`; `language/pasm2/tjnf.yaml`; `language/pasm2/tjs.yaml`; `language/pasm2/tjns.yaml`; `language/pasm2/tjv.yaml`; `language/pasm2/callpa.yaml`; `language/pasm2/callpb.yaml`; `language/pasm2/jint.yaml`; `language/pasm2/jnint.yaml`; `language/pasm2/jct1.yaml`; `language/pasm2/jnct1.yaml`; `language/pasm2/jct2.yaml`; `language/pasm2/jnct2.yaml`; `language/pasm2/jct3.yaml`; `language/pasm2/jnct3.yaml`; `language/pasm2/jse1.yaml`; `language/pasm2/jnse1.yaml`; `language/pasm2/jse2.yaml`; `language/pasm2/jnse2.yaml`; `language/pasm2/jse3.yaml`; `language/pasm2/jnse3.yaml`; `language/pasm2/jse4.yaml`; `language/pasm2/jnse4.yaml`; `language/pasm2/jfbw.yaml`; `language/pasm2/jnfbw.yaml`; `language/pasm2/jxfi.yaml`; `language/pasm2/jnxfi.yaml`; `language/pasm2/jxro.yaml`; `language/pasm2/jnxro.yaml`; `language/pasm2/jxrl.yaml`; `language/pasm2/jnxrl.yaml`; `language/pasm2/jatn.yaml`; `language/pasm2/jnatn.yaml`; `language/pasm2/jqmt.yaml`; `language/pasm2/jnqmt.yaml` (the DJNZ page as the control only)
+*Kind:* characterization · boundary-map (positive control: EF-107)
+*Relation to the documents:* documents-conflict for the cog result. The PASM2 manual (`pasm2-manual-text.txt:2192, 2209, 2613, 2648, 2673, 2690`, for DJF/DJNF, DJZ/DJNZ, IJZ/IJNZ, JATN/JNATN, JCTx and JFBW/JNFBW) says `##Label` (or a prior AUGS) is "a 20-bit signed offset (-524288 to +524287)" in whole instructions, "added to PC as-is when in Cog/LUT execution mode". The cog result (a backward target lands in hub at PC plus the 18-bit field taken positive) does not match that statement; the manual sentence is about the instruction family and does not state the 18-bit field. The Silicon Doc lists the family as `rel_imm9/ind_reg20` (`silicon-doc-text.txt:5566`) and shows `##` only as `AND address,##$FFFFF` and `DJNZ register,##far_away` (:5571-5575); the instruction table gives "jump to S" (CSV rows 190-236). The served `branch_addressing.yaml` says "Not documented: a backward ##label on any S-branch other than DJNZ ... have not been run"; this fills it for these 42.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 84,425 bytes, SHA-256 `89d9ae18b7ec89333e175f79767311f9c37e05686cd1d5aa31673c84a0ac06c4`; log `debug_261112-134407`, 2026-11-12.
+*Coverage:* backward `##label` of 303 longs (field `$0003_FED1`, 18-bit count) executed in cog RAM from `$1EF`, label at cog `$0C0`, on DJZ, DJF, DJNF, IJZ, IJNZ, TJZ, TJNZ, TJF, TJNF, TJS, TJNS, TJV, CALLPA, CALLPB, JINT, JNINT, JCT1, JNCT1, JCT2, JNCT2, JCT3, JNCT3, JSE1, JNSE1, JSE2, JNSE2, JSE3, JNSE3, JSE4, JNSE4, JFBW, JNFBW, JXFI, JNXFI, JXRO, JNXRO, JXRL, JNXRL, JATN, JNATN, JQMT, JNQMT, each under the setup that makes its condition true. **not tested:** JPAT, JNPAT, JXMT, JNXMT (the rig's set-ups did not raise the PAT or XMT flag; held, see the campaign RESULTS.md), any other distance, forward `##`, a register S, LUT execution, the far form with a false condition, the CALLPA/CALLPB return, a second board.
+*Controls:* positive: the near form `instr #label` (9 longs back, 9-bit S) under the same taken setup landed on its label in 3 of 3 repeats for each of the 42 (cog sled return `$0000_00C1`); negative: the near form under the not-taken setup fell through to its `JMP` in 3 of 3 for each of the 40 that have one (CALLPA and CALLPB have no not-taken form); EF-107 control: `DJNZ` far form read PC PLUS FIELD (landing `$0004_00C0`) before any other case was read; words checked for every case (AUGS `$FF00_01FF`, the CSV opcode, I = 1, D = `c_x` or the event number, field = the label's distance as an 18-bit count, near form = the same word with S = -9, fall-through = the `$1EF` JMP); the hub sled handler and the case words unchanged after every case.
+*Support:* single-run, 3 fresh-cog repeats of every form, agreeing in class, value, reporter and D-after; re-derived by a second reader 2026-11-12 (all 96 verdict lines)
+*Verdicts:* execution completed · observation the far form's pushed return address is `$0004_00C4` in a hub sled long, i.e. landing `$0004_00C0` = `$1EF + $3FED1`, for every one of the 42 · conformance violates the PASM2 manual's "signed offset added to PC as-is" for these 42 in cog execution
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pi-sbranch-aug.spin2`; each case runs in a fresh worker cog (near taken, near not taken, far taken; 3 repeats) with cog `$0B0..$1EE` filled with `CALL #\c_csled`, the LUT with `CALL #\c_lsled`, hub `$3F000..$43FFF` with `CALL #\HANDLER` (`JMP #\c_hsled`); the landing is read from the CALL's pushed return address; log `debug_261112-134407`.
+*Result:* the far-taken (T) line of each case: class 2, value `$0004_00C0`, kind 3, return `$0004_00C4` in all three repeats (DJNZ control log:29-33, DJZ log:38-40, JNQMT log:472-474); field line `$0003_FED1 $0003_FED1 $0000_01F7 $0000_01F7`; `SUMMARY cog [LABEL PC+FIELD OFF NOTTAKEN OTHER NOREADING] of 46: 0 42 0 0 0 4` (log:935) and `DJNZ control reproduced EF-107 (1 yes) 1`; the 4 in the last column are JPAT, JNPAT, JXMT, JNXMT, which are not part of this entry.
+
+### EF-137 · In hub execution a backward `<instr> ...,##label` (AUGS plus the instruction, the compiler's 18-bit count, label 303 longs back) lands on its label on 42 S-branch instructions other than `DJNZ`, as `DJNZ` does — `CONFIRMED`
+*KB:* `language/pasm2/concepts/branch_addressing.yaml`; `language/pasm2/djnz.yaml`; `language/pasm2/djz.yaml`; `language/pasm2/djf.yaml`; `language/pasm2/djnf.yaml`; `language/pasm2/ijz.yaml`; `language/pasm2/ijnz.yaml`; `language/pasm2/tjz.yaml`; `language/pasm2/tjnz.yaml`; `language/pasm2/tjf.yaml`; `language/pasm2/tjnf.yaml`; `language/pasm2/tjs.yaml`; `language/pasm2/tjns.yaml`; `language/pasm2/tjv.yaml`; `language/pasm2/callpa.yaml`; `language/pasm2/callpb.yaml`; `language/pasm2/jint.yaml`; `language/pasm2/jnint.yaml`; `language/pasm2/jct1.yaml`; `language/pasm2/jnct1.yaml`; `language/pasm2/jct2.yaml`; `language/pasm2/jnct2.yaml`; `language/pasm2/jct3.yaml`; `language/pasm2/jnct3.yaml`; `language/pasm2/jse1.yaml`; `language/pasm2/jnse1.yaml`; `language/pasm2/jse2.yaml`; `language/pasm2/jnse2.yaml`; `language/pasm2/jse3.yaml`; `language/pasm2/jnse3.yaml`; `language/pasm2/jse4.yaml`; `language/pasm2/jnse4.yaml`; `language/pasm2/jfbw.yaml`; `language/pasm2/jnfbw.yaml`; `language/pasm2/jxfi.yaml`; `language/pasm2/jnxfi.yaml`; `language/pasm2/jxro.yaml`; `language/pasm2/jnxro.yaml`; `language/pasm2/jxrl.yaml`; `language/pasm2/jnxrl.yaml`; `language/pasm2/jatn.yaml`; `language/pasm2/jnatn.yaml`; `language/pasm2/jqmt.yaml`; `language/pasm2/jnqmt.yaml` (the DJNZ page as the control only)
+*Kind:* characterization · boundary-map (positive control: EF-107)
+*Relation to the documents:* agrees for the hub case: the PASM2 manual (`pasm2-manual-text.txt:2192, 2209, 2613, 2648, 2673, 2690`) says the `##Label` offset is "multiplied by 4 then added to PC when in Hub execution mode", and a backward target landing on its label is what that gives. The Silicon Doc and CSV rows are as in EF-136 (no statement of the augmented field in cog execution); the served `branch_addressing.yaml` "have not been run" is filled for these 42.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 84,425 bytes, SHA-256 `89d9ae18b7ec89333e175f79767311f9c37e05686cd1d5aa31673c84a0ac06c4`; log `debug_261112-134407`.
+*Coverage:* the same 42 instructions executed in place in hub RAM, each in its own 320-long block (16 sled longs, the label, 300 sled longs, AUGS, the instruction, `JMP`), the pair 1,340 bytes after the block start and the label 136 bytes after it (field `$0003_FED1`). **not tested:** JPAT, JNPAT, JXMT, JNXMT (held), odd-byte landings (the sled word repeats only at 2-byte offsets, so a miss by an odd count would read OTHER or HUNG; none occurred), other distances, forward `##`, a register S, the far form with a false condition, the CALLPA/CALLPB return, a second board.
+*Controls:* positive: the near form under the taken setup landed on its label (hub sled return = near label + 4) in 3 of 3 for each of the 42; negative: the near form under the not-taken setup fell through in 3 of 3 for each of the 40 that have one; the condition survives the `JMP D` entry into hub (the near controls show it, including JFBW/JNFBW, which the run sheet flagged as at risk); EF-107 control: the `DJNZ` far form in hub landed on its label (return `$2B20` = label `$2B1C` + 4); each hub far pair equals the cog template's word for word; words and handler checked and unchanged.
+*Support:* single-run, 3 fresh-cog repeats of every form, agreeing; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation the far form's pushed return address is the block's label + 4 for each of the 42 (DJZ `$25D8` for label `$25D4`; JNQMT `$0001_18C8` for label `$0001_18C4`) · conformance satisfies the PASM2 manual's hub statement
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pi-sbranch-aug.spin2` (the hub half of the same run); log `debug_261112-134407`.
+*Result:* the far-taken (T) line of each case: kind 3, return = label + 4 in all three repeats (DJNZ control log:481-485, DJZ log:490-492, JNQMT log:930-932); successive cases' returns differ by `$548` (the block stride); `SUMMARY hub [LABEL PC+FIELD OFF NOTTAKEN OTHER NOREADING] of 46: 42 0 0 0 0 4` (log:938) and `DJNZ control reproduced EF-107 (1 yes) 1`; the 4 in the last column are JPAT, JNPAT, JXMT, JNXMT, which are not part of this entry.
+
+### EF-138 · A `SETQ #3` followed by one, two or four executed `ADD`s, by a cancelled `ADD` or by a `SKIP`-skipped `ADD`, then a `DIRx`/`OUTx`/`FLTx`/`DRVx`/`BITx`/`WRPIN`/`WXPIN`/`WYPIN`/`AKPIN` with an immediate operand, is not applied: the span covers one pin or bit (44 of 44 instructions), and Q still reads 3 afterwards — `CONFIRMED`
+*KB:* `language/pasm2/dirl.yaml`; `language/pasm2/dirh.yaml`; `language/pasm2/dirc.yaml`; `language/pasm2/dirnc.yaml`; `language/pasm2/dirz.yaml`; `language/pasm2/dirnz.yaml`; `language/pasm2/dirrnd.yaml`; `language/pasm2/dirnot.yaml`; `language/pasm2/outl.yaml`; `language/pasm2/outh.yaml`; `language/pasm2/outc.yaml`; `language/pasm2/outnc.yaml`; `language/pasm2/outz.yaml`; `language/pasm2/outnz.yaml`; `language/pasm2/outrnd.yaml`; `language/pasm2/outnot.yaml`; `language/pasm2/fltl.yaml`; `language/pasm2/flth.yaml`; `language/pasm2/fltc.yaml`; `language/pasm2/fltnc.yaml`; `language/pasm2/fltz.yaml`; `language/pasm2/fltnz.yaml`; `language/pasm2/fltrnd.yaml`; `language/pasm2/fltnot.yaml`; `language/pasm2/drvl.yaml`; `language/pasm2/drvh.yaml`; `language/pasm2/drvc.yaml`; `language/pasm2/drvnc.yaml`; `language/pasm2/drvz.yaml`; `language/pasm2/drvnz.yaml`; `language/pasm2/drvrnd.yaml`; `language/pasm2/drvnot.yaml`; `language/pasm2/bitl.yaml`; `language/pasm2/bith.yaml`; `language/pasm2/bitc.yaml`; `language/pasm2/bitnc.yaml`; `language/pasm2/bitz.yaml`; `language/pasm2/bitnz.yaml`; `language/pasm2/bitrnd.yaml`; `language/pasm2/bitnot.yaml`; `language/pasm2/wrpin.yaml`; `language/pasm2/wxpin.yaml`; `language/pasm2/wypin.yaml`; `language/pasm2/akpin.yaml`; `language/pasm2/concepts/special_registers.yaml`; `language/pasm2/setq.yaml`
+*Kind:* boundary-map
+*Relation to the documents:* consistent with the PASM2 manual's "unless a SETQ instruction immediately precedes the DIRH / DIRL instruction" (`pasm2-manual-text.txt:2115`, the same sentence at :951, :1503-1579, :2094-2535, :3197-3271), extended from the register form, for which those sentences are written ("When Dest is a register"), to the immediate form; the instruction table says "Prior SETQ overrides D[10:6]" and does not say how far before (CSV:373-404, :240-243, :66-73). It does not support reading SD:1181-1187 ("The value written to the Q register by SETQ/SETQ2 will persist until ...") as "the span uses Q while Q persists": Q persists (MUXQ reads 3) but is not applied. The served pages say "a SETQ separated from X by other instructions is not documented" (e.g. `dirh.yaml`); this result documents it for the cases below. An ALTx between SETQ and a span is not measured here: EF-067 shows an intervening ALTD does not consume a SETQ for a block RDLONG, and the served pages state that an ALTx keeps the override for the spans.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,897 bytes, SHA-256 `05ef59aa763cf60a94dd9cf73bfc9ff01b098bef397368809918fdb814b3f02a`; log `debug_261112-134418`, 2026-11-12; pins P0-P7 and P32-P39 only, nothing attached.
+*Coverage:* 44 instructions (DIRL DIRH DIRC DIRNC DIRZ DIRNZ DIRRND DIRNOT, the same 8 for OUT, FLT, DRV and BIT, then WRPIN, WXPIN, WYPIN, AKPIN), cog execution, immediate operand (`#0` pin base, BITx base bit 4, `#32` smart-pin base), `SETQ #3` (Q = 3) then 1, 2 or 4 `ADD f_n,#1`, or an `IF_C_AND_Z ADD` (C and Z never both set), or `SKIP #%10` + SETQ + a skipped `ADD`, then the span instruction; every C/Z variant as its set-up; 32 trials x 3 fresh-cog repeats per case; 359 cases. **not tested:** the register operand form, `ALTx`/`AUGS`/`AUGD` between SETQ and the span, `SETQ2` before a span, other intervening instruction kinds (only `ADD`, the cancelled `ADD`, the skipped `ADD`), other Q values, a separation of 3 or of more than 4, hub execution, span wrap past P31/P63.
+*Controls:* probe (RDLUT, MODCZ, MUXQ read, no span): Q = 2, c_n = 0 in every repeat (45 PROBE lines); S0 (adjacent `SETQ #3`): TAKEN, 4 pins/bits, 45 of 45; NOSQ (Q = 2 left by RDLUT, no SETQ): NOT TAKEN, 45 of 45; FIELD (count 3 in the span's own field): TAKEN, 44 of 44; EF-108 on RDLONG: CANC and SKIP read one long (lines 41-48); c_n = 1 / 2 / 4 / 0 / 0 in S1 / S2 / S4 / CANC / SKIP (the intervening instructions ran, or did not, as laid out).
+*Support:* single-run, 3 fresh-cog repeats x 32 trials, all agreeing; re-derived by a second reader 2026-11-12 (297 verdict lines, 359 cases)
+*Verdicts:* execution completed · observation NOT TAKEN in S1, S2, S4, CANC and SKIP for 44 of 44 span instructions (RDLONG: EF-139) · conformance consistent with PM:2115 extended to the immediate form; not applicable to SD persistence as an override
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pj-setq-spans.spin2` F02 arm; slots composed in hub from compiler-assembled words and run from cog `$1D0`; the mask read as DIRA/OUTA bits (DIRx/OUTx/FLTx/DRVx), the D register (BITx), IN of P32..P39 (WRPIN/WYPIN/AKPIN) or Z of P32..P39 by RQPIN (WXPIN); log `debug_261112-134418`.
+*Result:* `CASE DIRL S1 class 2 mask $0000_0001 ...` per repeat `$0000_0002 $0000_0001 $0000_0001 $0000_0003` x3, DIRA `$0000_00FF -> $0000_00FE` (lines 59-60); `CASE DIRL S0 class 1 mask $0000_000F`, DIRA `-> $0000_00F0` (57-58); `CASE DIRL FIELD class 1 mask $0000_000F` (55); `CASE BITL S1 class 2 mask $0000_0010`, register `$FFFF_FFFF -> $FFFF_FFEF` (BITL lines 788-805); WRPIN S1 INB `$3FFF_FFFF -> $3FFF_FFFE`, S0 `-> $3FFF_FFF0` (982-983, 979-980); WXPIN S1 Z of P32 `$C3C3_0000`, P33..P39 `$5A00_000k` (1013-1015). SUMMARY S1 / S2 / S4 / CANC / SKIP `[TAKEN NOTTAKEN TAKEN-QALWAYS OTHER NOREADING] of 44: 0 44 0 0 0` (lines 1097, 1114, 1131, 1148, 1163). Q after the span (MUXQ) `$0000_0003` in S0/S1/S2/S4/CANC/SKIP, `$0000_0002` in NOSQ/FIELD.
+
+### EF-139 · `RDLONG` after a `SETQ #3` separated by one, two or four executed `ADD`s transfers one long, and Q still reads 3 afterwards — `CONFIRMED`
+*KB:* `architecture/cog_state.yaml`; `language/pasm2/rdlong.yaml`; `language/pasm2/concepts/setq_block_ops.yaml`
+*Kind:* boundary-map
+*Relation to the documents:* silent for the executed-instruction case (the same search as EF-108: SD:1181-1187 says the SETQ value persists until the listed events, none of which is an executed `ADD`); agrees with EF-108 for the cancelled and skipped cases and extends it.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,897 bytes, SHA-256 `05ef59aa763cf60a94dd9cf73bfc9ff01b098bef397368809918fdb814b3f02a`; log `debug_261112-134418`.
+*Coverage:* `SETQ #3`, then 1, 2 or 4 `ADD f_n,#1`, then `RDLONG f_r0, f_hp` (hub pattern), plus the cancelled and skipped cases as in EF-108; hub source, cog destination f_r0..f_r7 (sentinel `$5E5E_5E5E`), cog execution, 32 trials x 3 repeats. **not tested:** WRLONG/WMLONG, SETQ2, the PTRx forms, ALTx between, other registers beyond f_r0..f_r7.
+*Controls:* adjacent `SETQ #3` + RDLONG: 4 registers (f_r0..f_r3 = hub pattern, f_r4..f_r7 sentinel; line 31); a plain RDLONG after RDLUT with no SETQ: 1 register; c_n = 1 / 2 / 4 in S1 / S2 / S4; EF-108 reproduced (cancelled and skipped: 1 register, lines 41-48).
+*Support:* single-run, 3 repeats x 32 trials agree; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation 1 long in S1, S2, S4, CANC, SKIP · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pj-setq-spans.spin2`, family RDLONG; log `debug_261112-134418`, lines 25-51.
+*Result:* `CASE RDLONG S1 class 2 mask $0000_0001 ...` per repeat `$0000_0002 $0000_0001 $0000_0001 $0000_0003` x3, f_r0..f_r7 after `$0000_0000 $5E5E_5E5E` x7 (lines 32-34); S2 c_n 2, S4 c_n 4 (35-40); S0 `class 1 mask $0000_000F` (29). Q after every layout with a SETQ `$0000_0003` (EF-108's "Q after was not read" is answered: it is 3).
+
+### EF-140 · A block count above 511 does not stop or mask: `SETQ2`/`SETQ` with x = 512 and x = 600 before a LUT read, a LUT write and a cog write move x+1 longs, and the LUT or cog address wraps from `$1FF` to `$000` — `CONFIRMED`
+*KB:* `language/pasm2/concepts/setq_block_ops.yaml`; `language/pasm2/setq.yaml`; `language/pasm2/setq2.yaml`; `architecture/hub.yaml`; `architecture/lookup_ram.yaml`
+*Kind:* boundary-map
+*Relation to the documents:* silent for x > 511 (SD:3261-3281 "x = number of longs, minus 1"; SD:153-154 512 longs); the served pages say the maximum is not documented. Agrees with the Silicon Doc for x = 511 (512 longs).
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,897 bytes, SHA-256 `05ef59aa763cf60a94dd9cf73bfc9ff01b098bef397368809918fdb814b3f02a`; log `debug_261112-134418`.
+*Coverage:* x = 511, 512, 600 in a register (`SETQ2 x, RDLONG 0,hub`; `SETQ2 x, WRLONG 0,hub`; `SETQ x, WRLONG 0,hub` from cog `$000`); hub pattern 1024 longs `$A500_0000|i`, LUT pattern `$B600_0000|j`, hub destination 1040 sentinel longs. **not tested:** x > 600, cog `RDLONG` (would write `$1F8..` registers), WMLONG, a hub source or destination near the top of hub RAM, a start address other than 0 / `$000`.
+*Controls:* x = 511 reads FULL for all three ops (512 longs, hub[512] stays sentinel / LUT[0..511] = hub[0..511]); GETCT pair = 2 and 8 NOPs = 16 held (line 1336); the whole-LUT dump is by scalar RDLUT/WRLONG, independent of the op.
+*Support:* single-run, 3 fresh-cog repeats per cell agreeing; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation WRAP at x = 512 and x = 600 for each of the three ops (6 of 6) · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pj-setq-spans.spin2` F14 count arm; the destination compared to four predictions (FULL, WRAP, STOP, MASK9); log `debug_261112-134418`, lines 1178-1198.
+*Result:* op 0 x 512: LUT `[0 1 88 89 511] = $A500_0200 $A500_0001 $A500_0058 $A500_0059 $A500_01FF`; x 600: `$A500_0200 $A500_0201 $A500_0258 $A500_0059 $A500_01FF` (1181, 1183). Op 1 x 512: hub `[511 512 513] = $B600_01FF $B600_0000 $5E5E_5E5E`, 513 not-sentinel (1187); x 600: hub `[512 513 x x+1] = $B600_0000 $B600_0001 $B600_0058 $5E5E_5E5E`, 601 not-sentinel (1189). Op 2 x 512: hub `[512 513] = $F602_11F8 $5E5E_5E5E` (image long 0) (1195); x 600: `[512 513 x x+1] = $F602_11F8 $FB06_1301 $FC63_F90C $5E5E_5E5E` (1197). Clocks = (x+1) + 12 / 8 / 4 for ops 0 / 1 / 2.
+
+### EF-141 · A `SETQ2 #7` block whose first LUT address is `$1FC` wraps: the read puts hub longs 0..3 at LUT `$1FC..$1FF` and 4..7 at `$000..$003`, and the write takes LUT `$1FC..$1FF` then `$000..$003` — `CONFIRMED`
+*KB:* `language/pasm2/concepts/setq_block_ops.yaml`; `architecture/lookup_ram.yaml`; `language/pasm2/setq2.yaml`
+*Kind:* boundary-map
+*Relation to the documents:* silent (no source states the behaviour of a block that runs past `$1FF`; SD:153-154 gives 512 longs); consistent with EF-140, the same wrap.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,897 bytes, SHA-256 `05ef59aa763cf60a94dd9cf73bfc9ff01b098bef397368809918fdb814b3f02a`; log `debug_261112-134418`.
+*Coverage:* `SETQ2 #7` with `RDLONG $1FC,hub` and `WRLONG $1FC,hub`; control first `$100`. **not tested:** other starts or counts, start addresses reached through a register or `PTRx`.
+*Controls:* first `$100` reads FULL for read and write (LUT `$100..$107` = `$A500_0000..07`; hub `[0..7] = $B600_0100..07`).
+*Support:* single-run, 3 repeats agree; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation WRAP, read and write · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pj-setq-spans.spin2` F14 `$1FC` arm; log `debug_261112-134418`, lines 1199-1207.
+*Result:* read: `LUT[$1FC..$1FF] $A500_0000 $A500_0001 $A500_0002 $A500_0003`, `LUT[0..3] $A500_0004 $A500_0005 $A500_0006 $A500_0007`; write: `hub[0..9] $B600_01FC $B600_01FD $B600_01FE $B600_01FF $B600_0000 $B600_0001 $B600_0002 $B600_0003 $5E5E_5E5E $5E5E_5E5E`.
+
+### EF-142 · `ALTD` with a register holding `$204`, before a `SETQ2 #3` block `RDLONG 0,PTRA`, puts the block at LUT `$004..$007`: the D field is taken as D[8:0] — `CONFIRMED`
+*KB:* `language/pasm2/altd.yaml`; `language/pasm2/concepts/setq_block_ops.yaml`; `language/pasm2/setq.yaml`
+*Kind:* characterization
+*Relation to the documents:* agrees with CSV:141 ("Alter D field of next instruction to D[8:0]"); EF-067's block-moves-whole result extends to this value.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,897 bytes, SHA-256 `05ef59aa763cf60a94dd9cf73bfc9ff01b098bef397368809918fdb814b3f02a`; log `debug_261112-134418`.
+*Coverage:* one value, D register = `$204`, `SETQ2 #3`, `ALTD k_ix`, `RDLONG 0,PTRA` (no `++`). **not tested:** other values above `$1FF`, WRLONG, SETQ (cog), a `++` form.
+*Controls:* the EF-067 control reproduced: `SETQ2 #3` + `RDLONG $040,PTRA++` moves the block to LUT `$040` with PTRA +16; with `ALTD` (D = `$040`) the block is at `$040` with PTRA +4 (lines 1209-1212).
+*Support:* single-run, 3 repeats agree; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation TRUNC9 (block at `$004`) · conformance satisfies CSV:141
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pj-setq-spans.spin2` F14 EF-067/ALTD arm; log `debug_261112-134418`, lines 1208-1214.
+*Result:* `RAW op 7 PTRA delta 0 LUT[0..7] $5E5E_5E5E $5E5E_5E5E $5E5E_5E5E $5E5E_5E5E $A500_0000 $A500_0001 $A500_0002 $A500_0003 LUT[$1FC..$1FF] $5E5E_5E5E x4 not-SENT 4`.
+
+### EF-143 · With the streamer pulling the FIFO (`RDFAST #0` + `RFLONG` at one long per 2 clocks), a 64-long `SETQ RDLONG`, `SETQ WRLONG` and `SETQ2 WRLONG` block takes 48..72 clocks longer than idle, at every FIFO start phase 0..7 — `CONFIRMED`
+*KB:* `language/pasm2/concepts/setq_block_ops.yaml`; `architecture/hub.yaml`; `language/pasm2/wrlong.yaml`
+*Kind:* characterization
+*Relation to the documents:* agrees with SD:3257 for the block read ("the FIFO gets priority access and the block move must wait"), which the served text limits to RDLONG; extends it to block writes, for which the documents are silent.
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,897 bytes, SHA-256 `05ef59aa763cf60a94dd9cf73bfc9ff01b098bef397368809918fdb814b3f02a`; log `debug_261112-134418`.
+*Coverage:* 64-long block, CT-aligned, 8 trials per phase; FIFO start `hub + 4f`, f = 0..7; streamer `$B001_FFFF` (RFLONG to 32 pins, no DAC), SETXFRQ `$4000_0000`; ops `SETQ RDLONG` (cog), `SETQ WRLONG` (cog), `SETQ2 WRLONG` (LUT); block times as GETCT-to-GETCT minus the GETCT pair. **not tested:** other FIFO rates, other block lengths, SETQ2 RDLONG, WMLONG, the op's phase relative to the FIFO (uncontrolled: loaded min differs from max), a formula for the delay.
+*Controls:* idle min = max in all 8 phases for every op (self-calibrated); the `SETQ RDLONG` block read is DELAYED (SD:3257); GETCT pair 2, 8 NOPs 16 (line 1336).
+*Support:* repeated (2 runs per op, identical); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation DELAYED in all three ops · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pj-setq-spans.spin2` F14 FIFO arm; log `debug_261112-134418`, lines 1215-1224.
+*Result:* per phase `[idle min, idle max, loaded min, loaded max]`: op 0 `81 81 145 153`, `81 81 145 153`, `81 81 145 153`, `81 81 145 153`, `81 81 145 153`, `81 81 129 145`, `81 81 153 153`, `81 81 145 153`; op 1 `75 75 139 147` (phases 0-4), `75 75 123 139`, `75 75 147 147`, `75 75 139 147`; op 3 identical to op 1 (lines 1216, 1219, 1222).
+
+### EF-144 · `SETQ`/`SETQ2` block `RDLONG`/`WRLONG` of N = 1, 3..10, 16 and 64 longs takes N + c clocks (GETCT pair removed, the SETQ included), c in 10..17 (hub-to-cog and hub-to-LUT read), 4..11 (cog-to-hub write) and 5..12 (LUT-to-hub write): one clock per long, with c depending only on (first-long slice - CT phase) mod 8 — `CONFIRMED`
+*KB:* `language/pasm2/concepts/setq_block_ops.yaml`; `architecture/hub.yaml`; `language/pasm2/rdlong.yaml`; `language/pasm2/wrlong.yaml`
+*Kind:* characterization
+*Relation to the documents:* agrees with SD:3257 ("one long per clock") and the hardware manual statement cited in `setq_block_ops.yaml`; fills "Not documented: ... the clocks a block transfer spends before its first long moves". Reproduces EF-034's `setq8` = 2 clk/long as the average over an 8-long block (floor(t/8) = 2 in 48 of the 64 cells, 3 in the other 16) and decomposes it into a rate of 1 clock per long plus a phase-dependent start-up of 10..17; it does not refute EF-034's figure, it shows that figure is not a streaming rate (EF-INDEX row EF-034).
+*Applicability:* Rev C P2, one board, bare, 200 MHz (EF-034's rig ran at 100 MHz; both count system clocks); `pnut-ts` v1.55.10 `-d`; `.bin` 26,897 bytes, SHA-256 `05ef59aa763cf60a94dd9cf73bfc9ff01b098bef397368809918fdb814b3f02a`; log `debug_261112-134418`.
+*Coverage:* 4 ops (`SETQ RDLONG` cog `$180`, `SETQ WRLONG` cog `$180`, `SETQ2 RDLONG` LUT, `SETQ2 WRLONG` LUT), N = 1, 3, 4, 5, 6, 7, 8, 9, 10, 16, 64; first-long slice a = 0..7 (32-byte-aligned hub base + 4a); CT phase p = 0..7 at the GETCT before the op; 4 trials min and max per cell (equal in every cell), two runs per op equal. **not tested:** N above 64, hub addresses other than the aligned base + 4a, the op after other hub traffic, execution from hub, the register-count form's extra cost, other clock frequencies.
+*Controls:* GETCT pair = 2 and 8 NOPs = 16 in every run (`F14 rulers held in every run (1 yes) 1`, line 1336); every cell filled, no clamped cell, two runs equal (lines 1237-1238, 1266-1267, 1293-1294, 1320-1321).
+*Support:* repeated (2 runs per op; all 704 cells per op, 2,816 over the four ops, equal); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation rate r = 1 (t(64) - t(16) = 48 in all 64 (a,p) cells for each op); N = 3..10 linear with r' = 1; phase dependence class 1 · conformance satisfies SD:3257
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pj-setq-spans.spin2` F14 sweep arm; log `debug_261112-134418`, lines 1225-1335.
+*Result:* `VERDICT F14 SWEEP op 0: RATE ... 1`; `3..10 LINEAR ... r', c min, c max 1 10 17` (op 0, op 2), `1 4 11` (op 1), `1 5 12` (op 3); `PHASE op 0 N 64 dependence ... 1 profile 75 76 77 78 79 80 81 74`; `PHASE op 1 N 64 ... 69 70 71 72 73 74 75 68`; `PHASE op 3 N 64 ... 69 70 71 72 73 74 75 76`; EF-034 check `t 18..25`, 48 of 64 cells in 16..23 (line 1253). Per op and N, t(a, p) = profile[(a - p) mod 8].
+
+### EF-145 · After `COGINIT` with D[5] = 0 and with D[5] = 1, of a running cog, a stopped cog, a cog stopped twice, the cog itself and a running cog with no `SETQ`, DIRA, OUTA, DIRB, OUTB, C, Z, the STALLI mode and the INT1..3 selectors read as in a never-used cog (0, 0, 0, 0, 0, 0, ALLOWI, selectors 0); a pending skip pattern and a REP count read as in a never-used cog (no pattern, REP count 1) after a running, a stopped and the cog itself — `CONFIRMED`
+*KB:* `architecture/cog_state.yaml`; `architecture/system-registers/dira-dirb-registers.yaml`; `architecture/system-registers/complete-system-registers-index.yaml`; `language/spin2/methods/cogstop.yaml`
+*Kind:* characterization (extends EF-113 from D[5] = 0 to D[5] = 1, to DIRB/OUTB, STALLI and the INT selectors, to a twice-stopped cog and to a COGINIT without a SETQ)
+*Relation to the documents:* silent for D[5] = 1 and for these items after COGINIT. The INT selectors default 0 and ALLOWI is the default "on cog start" (`silicon-doc-text.txt:2276`, :2343); the documents do not say that a COGINIT of a running or stopped cog is a cog start for them (`cog_state.yaml` "Not documented"); agrees with the load case of EF-113.
+*Applicability:* Rev C P2, one board, nothing attached, pins P0..P2 and P32..P34 only, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,638 bytes, SHA-256 `cca06ab978590cb770b155375691278b24af54a9d003bbcd7e44bffe9c9ac3f0`; log `debug_261112-134124`, 2026-11-12; test cog 6, never-used baselines cogs 7 and 5.
+*Coverage:* scenarios RUN, STOP, STOP2, SELF and NSQ (no SETQ), D[5] = 0 and D[5] = 1, sub-variants C = Z = 1 (sub 0) and C = Z = 0 (sub 1) for the DIR, OUT, DIRB, OUTB, STALLI and selector items, 2 repeats each (4 runs per cell); C and Z read on sub 0 only; the skip pattern and REP variants only for RUN, STOP and SELF, 2 repeats. **not tested:** a start at an address other than `$000`, `COGINIT` of a never-used cog without a load, other cogs than 6, other skip patterns or REP forms, pending ALT; the skip pattern and REP after a cog stopped twice or after a COGINIT with no SETQ.
+*Controls:* a plain jump into the reader reads every item dirty (DIR 3, OUT 5, DIRB 6, OUTB 3, C 1, Z 1, STALLI 1, selectors `$654`, skip `$00`, REP `$0A`); never-used cogs 7 and 5 agree on all (0, 0, 0, 0, 0, 0, 0, 0, skip `$FF`, REP 1); the EF-113 gate reproduced.
+*Support:* single-run, n = 2 repeats x 2 sub-variants per cell; re-derived by a second reader 2026-11-12 (all 342 F03/F04 readings)
+*Verdicts:* execution completed · observation CLEARED, equal to the never-used cogs · conformance not applicable (no documented claim)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pk-cog-lifecycle.spin2`; log `debug_261112-134124`, lines 173-202, 238-253, 316-345, 381-396.
+*Result:* `VERDICT F03 DIR P0..P2 running no load (D[5]=1): CLEARED, the never-used cogs' value $0000_0000` and the same line for each item and scenario; raw fields 35-38 all `$0000_0000`, 22-23 `$0000_0000`, 33 `$0000_0000`, GETBRK selector field `$0000_0000` (load) or `$0000_0001` (no load, the selector bits 0), skip `$FF`, REP 1.
+
+### EF-146 · `COGINIT` with D[5] = 1 keeps PA, PB, Q, a lookup-RAM long and the CT1, CT2 and CT3 targets; with D[5] = 0 the CT1..CT3 targets and the lookup-RAM long also survive; the SETQ value goes to PTRA and not into the target's Q — `CONFIRMED`
+*KB:* `architecture/cog_state.yaml`; `language/pasm2/coginit.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent on PA/PB/Q/LUT/CT after `COGINIT` with D[5] = 1 (`cog_state.yaml` "Not documented"); consistent with SD:404 (SETQ value into PTRA; cleared without a SETQ) and with `silicon-doc-text.txt:395-398` (S into PTRB: PTRB read `$0000_19B0` = S after a load and `$0000_0000` = S after a start at 0 with D[5] = 1).
+*Applicability:* Rev C P2, one board, nothing attached, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,638 bytes, SHA-256 `cca06ab978590cb770b155375691278b24af54a9d003bbcd7e44bffe9c9ac3f0`; log `debug_261112-134124`; test cog 6.
+*Coverage:* D[5] = 1: PA `$DA00_00A1`, PB `$DA00_00B1`, Q `$DA00_0051`, LUT `$DA00_0071`, CT1..3 firing 7..39 clocks after targets set 2.0, 2.5, 3.0 ms ahead, RUN, STOP, STOP2, NSQ (SELF: Q equals the SETQ value as well as the value set, so not separable); D[5] = 0: CT1..3 firing 15..37 clocks after target and LUT `$DA00_0071` (RUN, STOP, STOP2, SELF, NSQ), PA/PB taking the image's `$1A6E_00A1` / `$1A6E_00B1` and Q reading `$0000_01F7` (also with no SETQ, NSQ). **not tested:** LUT beyond one long, CT after more than 3 ms, the no-load start of a never-used cog, PTRA/PTRB beyond one value each, other cogs.
+*Controls:* the plain-jump control reads all dirty; never-used cogs read PA `$1A6E_00A1`, PB `$1A6E_00B1`, Q `$0000_01F7`, LUT `$FDA7_C4F9` / `$FD63_A81A`, CT1..3 flags already set at start (event word `$0E`); the dirty values equal neither.
+*Support:* single-run, 4 runs per cell; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation KEPT / IMAGE / `$1F7` as stated · conformance agrees with SD:404
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pk-cog-lifecycle.spin2`; log `debug_261112-134124`, lines 203-237, 346-380 (rows 28-51 and 100-123).
+*Result:* `VERDICT F03 Q running no load (D[5]=1): KEPT, the value set before the COGINIT $DA00_0051` (the SETQ value in PTRA was `$0000_5A40`); `VERDICT F03 Q running, no SETQ no load (D[5]=1): KEPT ... $DA00_0051`; `VERDICT F03 Q running, no SETQ load (D[5]=0): $1F7, as with a load (EF-113) $0000_01F7`; `VERDICT F03 PTRA, no SETQ load (D[5]=0): ZERO, as SD:404 says`; raw PTRB `$0000_19B0` (load) / `$0000_0000` (D[5] = 1, S = 0).
+
+### EF-147 · A cog's hardware stack is not cleared by `COGSTOP` or `COGINIT`: one `COGINIT` of a running cog or of the cog itself adds one entry, `COGSTOP` then `COGINIT` adds two, two `COGSTOP`s then `COGINIT` adds three; the first added entry holds the cog's C and Z and an address 0 to 2 longs from the hold or COGINIT site, the rest read 0 — `CONFIRMED`
+*KB:* `architecture/cog_state.yaml`
+*Kind:* characterization (explains the extra entries EF-113 left open)
+*Relation to the documents:* silent (the Silicon Doc names the 8-level stack, `silicon-doc-text.txt:166`, nothing about COGSTOP/COGINIT); extends EF-113 (its `$C000_0059`, `$C000_005F` and the leading 0).
+*Applicability:* Rev C P2, one board, nothing attached, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,638 bytes, SHA-256 `cca06ab978590cb770b155375691278b24af54a9d003bbcd7e44bffe9c9ac3f0`; log `debug_261112-134124`; test cog 6.
+*Coverage:* eight pushes (`$5A00_0001..8`), then RUN (1 entry), STOP (2), STOP2 (3), SELF (1), NSQ (1), D[5] = 0 and D[5] = 1, sub 0 (C = Z = 1) and sub 1 (C = Z = 0), 2 repeats: the pops read k added entries ahead of the newest remaining pushes; the entry next to the pushes: sub 0 `$C000_00A9` (C 1, Z 1, bits 29..20 0, address = hold site `$0A8` + 1), sub 1 `$0000_00AB` (C 0, Z 0, address = hold site `$0AB` + 0), self `$C000_00B2` / `$0000_00B5` (COGINIT site + 2); the entries after it read 0. **not tested:** which of COGSTOP and COGINIT pushes a given entry (only the counts and the STOP2 - STOP difference are measured), other hold instructions, depth beyond 3 added entries, interrupt cases, why the held-JMP offset is 1 at one site and 0 at the other (unexplained), other cogs.
+*Controls:* the plain jump reads the eight pushes with no added entry; never-used cogs read all 0.
+*Support:* single-run, 4 runs per cell, identical in both modes; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation counts 1 / 2 / 3 / 1 / 1; C and Z match the flags at the hold (jointly), bits 29..20 zero, address minus site NOT CONSTANT (hold: +1 at site A, +0 at site B; itself: +2) · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pk-cog-lifecycle.spin2`; log `debug_261112-134124`, lines 272-313 and 415-456 (rows 28-51 and 100-123).
+*Result:* `VERDICT F03 stack stopped twice load (D[5]=0): KEPT, ... this many added entries 3`; pops for stopped twice `$0000_0000 $0000_0000 $C000_00A9 $5A00_0008 ... $5A00_0004`; `VERDICT F03 stack, two COGSTOPs against one load (D[5]=0): ONE MORE added entry: the second COGSTOP of a stopped cog adds one`; `VERDICT F03 stack cause, C and Z (jointly) running: MATCH the flags at the hold in every run`; `... bits 29..20 running: ZERO in every run`; `... address minus site running: NOT CONSTANT`; `... itself: CONSTANT at both sites, offset 2`.
+
+### EF-148 · After `COGINIT` with D[5] = 1 (a start at S = 0), the Goertzel accumulators keep their running totals across a running, a stopped, a twice-stopped, the cog-itself and a no-SETQ restart (24 of 24 rows) — `CONFIRMED`
+*KB:* `architecture/cog_state.yaml`; `language/pasm2/getxacc.yaml`; `architecture/streamer/dds-goertzel.yaml`
+*Kind:* characterization (extends EF-069 and EF-056: the idle-streamer no-clear is theirs; this entry claims only the D[5] = 1 restart)
+*Relation to the documents:* the accumulator-clearing part contradicts `silicon-doc-text.txt:1604` and the instruction table (CSV:289, "clear accumulators") for the idle streamer, as EF-069 already records (agrees with EF-069 and `getxacc.yaml`); the `COGINIT` part is silent (`cog_state.yaml`).
+*Applicability:* Rev C P2, one board, nothing attached, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,638 bytes, SHA-256 `cca06ab978590cb770b155375691278b24af54a9d003bbcd7e44bffe9c9ac3f0`; log `debug_261112-134124`; test cog 6.
+*Coverage:* SINC1 DDS/Goertzel, 3 commands of 64, 64 and 128 clocks, input P0 driven high, base+0 summed, sine/cosine bytes `$10`/`$20`, reads between them; the reader reads after RUN, STOP, STOP2, SELF, NSQ with D[5] = 1, 24 rows: the reader's X accumulator = c2x + `$1000` and Y = c2y + `$800` in every row. The same running totals ran on in cog 6 across the whole program (c0 of a row = the previous row's accumulator). **not tested:** D[5] = 0 (its model premise failed on the first burst; held), a different cog (all commands ran in cog 6, so a per-cog accumulator cannot be told from one the hardware keeps across cogs; never-used cogs 7 and 5 read 0 before any Goertzel use), a non-idle streamer at the COGINIT, SINC2, XZERO.
+*Controls:* the plain jump reads KEPT; never-used cogs read 0.
+*Support:* single-run, 24 rows; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation RUNNING TOTALS, KEPT · conformance violates the documented "clear accumulators" for the idle streamer (known: EF-069)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pk-cog-lifecycle.spin2`; log `debug_261112-134124`, lines 403-414 (rows 100-123).
+*Result:* `VERDICT F03 Goertzel X model no load (D[5]=1): RUNNING TOTALS: a read does not clear them, against CSV:289`; `... Goertzel X (cosine) stopped no load (D[5]=1): KEPT ... $0003_9FE0`; row 1: c0x `$0002_FFE0`, c1x `$0003_07E0`, c2x `$0003_0FE0`, reader X accumulator `$0003_1FE0`.
+
+### EF-149 · After `COGINIT` of a running cog, of a stopped cog and of the cog itself, with D[5] = 0 and with D[5] = 1, the INT, XRL, ATN and QMT event flags read cleared, and the SE1..SE4, FBW, XFI and XRO flags read as they were set before the restart — `CONFIRMED`
+*KB:* `architecture/event_system.yaml`; `architecture/cog_state.yaml`
+*Kind:* characterization and conformance (the four documented flags)
+*Relation to the documents:* agrees with "Cleared on cog start" for INT, XRL, ATN, QMT (`silicon-doc-text.txt:2129`, :2195, :2202, :2209) and shows that `COGINIT` of a running cog and of the cog itself count as a start for them; the documents are silent on the other twelve and on whether they clear (`event_system.yaml`).
+*Applicability:* Rev C P2, one board, nothing attached, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 26,638 bytes, SHA-256 `cca06ab978590cb770b155375691278b24af54a9d003bbcd7e44bffe9c9ac3f0`; log `debug_261112-134124`; test cog 6.
+*Coverage:* each flag set before the restart by its own route (INT: TRGINT1 into a counting ISR, ISR count 1; SE1..4: SETSEn reading LUT `$1FC..$1FF` then RDLUT; FBW: RDFAST + 17 RFLONG; XFI, XRO: `XINIT $4000_0004,#0`; XRL: `XINIT $300F_0004,$1F1F_1F1F`; ATN: its own COGATN; QMT: GETQX with no CORDIC command), restart by cog 0 100 us later (RUN, STOP) or by the cog itself (SELF), D[5] = 0 and 1, 2 repeats. **not tested:** CT1, CT2, CT3 (level flags set again by their sensor: no reading), PAT and XMT (the control did not read set: RIG FAIL, held), other set-up routes, restart delays other than 100 us, other cogs.
+*Controls:* the plain jump's pass 1 reads the flag set (event word `$0000_FAFF`; 14 of 16 flags); pass 2 about 5 ms later reads it clear except CT1..3 (`$0000_000E`), so the sensors of the 12 non-CT flags do not set them again; V_NONE (the same start, nothing set) reads 0 for every flag (`$0000_0000` in all 12 rows); STOP reads the four documented flags cleared.
+*Support:* single-run, 2 repeats per cell, identical in all 12 event restart rows; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed (PAT and XMT excluded) · observation as stated · conformance satisfies for the four documented flags
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pk-cog-lifecycle.spin2`; log `debug_261112-134124`, lines 459-565 (rows 84-99 and 156-171).
+*Result:* restart rows event word `$0000_1AFE` (12 of 12), JMP pass 1 `$0000_FAFF`, pass 2 `$0000_000E`; `VERDICT F04 the four documented flags running: COUNTS as a cog start: all four CLEARED`; `MAP F04 running load (D[5]=0) ... 2 15 15 15 1 1 1 1 9 1 9 1 1 2 2 2` (the 15s are CT1..3 and the 9s are PAT and XMT, not part of this entry).
+
+### EF-150 · In hub execution, 64 additional straight-line `NOP`s or `ADD acc,#1` cost 128 clocks in every one of eight hub phases (2 clocks per instruction), and a 32-instruction run costs exactly 64 — `CONFIRMED`
+*KB:* `language/pasm2/hubexec.yaml`; `language/pasm2/concepts/execution_modes.yaml`; `language/pasm2/concepts/cog_hub_execution.yaml`; `architecture/cog.yaml`; `architecture/fifo.yaml`; `language/spin2/constructs/inline_pasm.yaml`; `language/spin2/integration/spin2-pasm2-integration.yaml`; `guides/pasm2-getting-started.yaml`
+*Kind:* characterization
+*Relation to the documents:* agrees with the instruction table's hub column "same" for NOP and ADD (CSV:25, CSV:34); silent on a general rule (`hubexec.yaml` records "Not documented"); the measured rule is stated for these two instructions only.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`, 2026-11-12. Every case ran in 3 fresh worker cogs x 8 passes (pass k = a hub read, then `WAITX k`, k = 0..7, so the cog's place in the hub rotation sweeps); intervals are GETCT-to-GETCT less the 2-clock base (EF-035).
+*Coverage:* 32 and 96 `NOP`s and 32 and 96 `ADD acc,#1` in hub, eight hub phases; cog and LUT 32/96 NOP sleds as controls. **not tested:** other instructions, runs outside 32..96, other cogs loading the hub, a streamer or FIFO client active, a branch into the run at other alignments.
+*Controls:* cog and LUT sleds cost 64 and 192 flat (lines 88-99); GETCT pair 2; hub NOP NOP 4.
+*Support:* single-run, 24 passes per case, all equal; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation 128 per 64 instructions in every pass; start cost 0 · conformance satisfies the table's "same"
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm H1; log `debug_261112-134433`.
+*Result:* dt (base 2 included), every pass and repeat: hub 32 NOPs 66, 96 NOPs 194; hub 32 ADDs 66, 96 ADDs 194 (lines 100-111); `64 more instructions lowest, highest; start cost lowest, highest` `128 128 0 0` (lines 1889, 1891).
+
+### EF-151 · A `REP` over one or four `NOP`s executed from hub costs, per extra iteration, the same as the same body as a `DJNZ` loop: 16 clocks for a one-`NOP` body and 24 for a four-`NOP` body, so the hidden jump costs 14 and 16 clocks — `CONFIRMED`
+*KB:* `language/pasm2/hubexec.yaml`; `language/pasm2/concepts/execution_modes.yaml`; `language/pasm2/concepts/cog_hub_execution.yaml`; `language/pasm2/concepts/rep_instruction.yaml`; `language/pasm2/rep.yaml`; `language/pasm2/idioms/loop-control.yaml`; `language/pasm2/djnz.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent on the cost (SD:773 says only "a hidden jump to get back to the top"); the 14 and 16 measured lie inside the taken hub `DJNZ` range "2 or 13...20" (CSV:193). The cog form has no cost (SD:755 "without branching delays"): cog REP 8 -> 16 iterations adds 16 and 128 clocks (2 per `NOP`).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes per case.
+*Coverage:* `REP #1,#8`/`#16` over one `NOP` and `REP #4,#8`/`#16` over four `NOP`s, and `DJNZ` loops of the same bodies, in hub at the program's two paired routine addresses (equal modulo 32 bytes), eight hub phases; cog REP as controls. **not tested:** other bodies, lengths other than 1 and 4, counts other than 8 and 16, other alignments, `REP` with a register count or count 0, the first iteration's cost.
+*Controls:* cog REP costs 18, 34, 66, 130 flat (lines 112-123); the hub `DJNZ` loops give the difference per pass.
+*Support:* single-run, 24 passes per case; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation REP difference = DJNZ difference in all 16 (case, pass) cells · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm H2; log `debug_261112-134433`.
+*Result:* 8 more iterations: hub REP 1 x 16 less 1 x 8 = 128 and hub DJNZ 1 x 16 less 1 x 8 = 128 in every pass; REP 4 and DJNZ 4 = 192 in every pass; J = 128 - 16 = 112 and 192 - 64 = 128 (lines 1893-1898). Totals dt: hub REP 1 x 8 `115 122 121 120 119 118 117 116`; hub DJNZ 1 x 8 `123 122 121 120 119 118 117 124`; hub REP 4 x 16 `369 368 367 374 373 372 371 370`; hub DJNZ 4 x 16 `369 376 375 374 373 372 371 370`.
+
+### EF-152 · `JMP #\` from hub code to a cog or LUT target takes 4 clocks in every hub phase, as from cog; hub to hub takes 13..20 — `CONFIRMED`
+*KB:* `language/pasm2/concepts/branch_addressing.yaml`; `language/pasm2/jmp.yaml`; `language/pasm2/concepts/cog_hub_execution.yaml`; `language/pasm2/concepts/execution_modes.yaml`; `language/pasm2/hubexec.yaml`
+*Kind:* characterization
+*Relation to the documents:* the instruction table's hub column gives `13...20` for `JMP #\A` with no target qualifier (CSV:426; cog/LUT 4); `execution_modes.yaml` says "13...20 clocks for a branch instruction executed from hub. Not documented: a separate figure for a branch whose target is in cog or LUT". The measurement answers that: a hub-executed branch to a cog or LUT target is 4; 13..20 is the hub-to-hub figure. A refinement of the table's reading, not a contradiction of the hub-to-hub range (SD:743 gives hub-to-cog as always absolute, no clock count).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes per case.
+*Coverage:* `JMP #\` to a `GETCT` target: cog-to-cog, cog-to-LUT, hub-to-cog, hub-to-LUT (flat), hub-to-hub (context). **not tested:** relative forms, other source or target addresses, conditional jumps.
+*Controls:* cog-to-cog and cog-to-LUT flat (lines 148-153).
+*Support:* single-run, 24 passes per case; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation 4 and 4 flat; 13..20 over the phases · conformance refines the table's hub column (4 to a cog or LUT target)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm H3; log `debug_261112-134433`.
+*Result:* dt 6 in all 8 passes for cog to cog, cog to LUT, hub to cog, hub to LUT (lines 148-159); hub to hub `17 16 15 22 21 20 19 18` (line 160), `13 20` (line 1901).
+
+### EF-153 · A `TRGINT1` interrupt branch taken one instruction after the trigger costs 4 clocks to a cog ISR and 13..20 to a hub ISR, the same figures as an explicit `CALLD reg,reg WCZ` to the same place, whether the main code runs from cog or from hub; an explicit `CALLD` from hub to a cog target costs 4 — `CONFIRMED`
+*KB:* `architecture/interrupts.yaml`; `language/pasm2/trgint1.yaml`; `language/pasm2/concepts/event_interrupt_config.yaml`; `architecture/event_system.yaml`; `language/pasm2/reti1.yaml`
+*Kind:* characterization
+*Relation to the documents:* the clock count of the interrupt branch is silent (`interrupts.yaml` "Not documented: a clock count for the interrupt branch"); agrees with SD:2359 that the branch is an inserted `CALLD IRETx,IJMPx WCZ` and with CSV:181 (CALLD 4 cog/LUT, 13...20 hub) for the hub-ISR range. The served `interrupts.yaml` and `event_interrupt_config.yaml` say "CALLD takes 13...20 in hub execution"; the measured explicit `CALLD` from hub to a cog target is 4 (log 181-198), and 13..20 applies to a hub target.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes per placement. **Premise:** `TRGINT1` costs under ALLOWI what its STALLI ruler measured (2); supported (three independent branch figures agree, and a 20-fold amplifier gives h = 4), not isolated.
+*Coverage:* INT1 by `TRGINT1`, 16 `ADD acc,#1` after it; main code in cog and in hub (ADD 2 clocks, EF-150), ISR in cog and in hub; one `TRGINT1`, one ISR. For the hub ISR only the range 13..20 equals the explicit `CALLD`'s; pass by pass the two differ by a phase offset, each covering 13..20 once. **not tested:** INT2/INT3, an ISR in LUT, other trigger sources here (see EF-154), `TRGINT1` immediately before a multi-clock instruction other than WAITX, an ISR's return time.
+*Controls:* the explicit `CALLD reg,reg WCZ` to the ISR's first instruction (self-calibrated; no interrupt); rulers: 32 cog ADDs 64, TRGINT1 under STALLI 2 in cog and hub, ADDCT1 2.
+*Support:* single-run, 24 passes per placement; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation cog ISR: branch 4 = the explicit CALLD's 4 in every pass; hub ISR: branch range 13..20 = the explicit CALLD's range · conformance satisfies SD:2359 and CSV:181
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm I1; log `debug_261112-134433`.
+*Result:* ADDs before the branch k = 1 in every pass. `TRGINT1` start to the ISR's first instruction: 8, 8 (cog ISR; main in cog and in hub), 17..24 (hub ISR; both mains). Branch B = (g - t0 - 2) - 2 - 2k: 4 (cog ISR), 13..20 (hub ISR, every value once over the eight phases). Explicit CALLD Bx: 4 (cog and hub main to cog), 13..20 (to hub). Lines 1913-1936; raw g - t0: cog main, cog ISR `10` x 8 (236); hub ISR, cog main `20 19 26 25 24 23 22 21` (272); explicit CALLD cog to hub `22 21 20 19 18 17 16 15` (200). IRET1 `$8A` = the 2nd ADD (line 238).
+
+### EF-154 · A `CT1` event reaches a cog ISR 8 or 9 clocks after its target, with the branch costing the same 4 clocks as the `TRGINT1` branch, whether the main code runs from cog or hub — `CONFIRMED`
+*KB:* `architecture/interrupts.yaml`; `architecture/event_system.yaml`; `language/pasm2/concepts/event_interrupt_config.yaml`; `language/pasm2/addct1.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent on a clock count (`event_system.yaml` "Not documented as a clock count").
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes. Premise as EF-153 (a TRGINT1-free branch figure agrees).
+*Coverage:* `ADDCT1` to D = 16..23 clocks after its `GETCT`, 32 ADDs, INT1 on CT-passed-CT1, ISR in cog, main in cog and in hub (ADD-aligned targets). **not tested:** CT2/CT3, other event sources, an ISR in hub, D beyond 23, an event during a multi-clock instruction.
+*Controls:* ADDCT1 ruler 2 (cog and hub), ADD ruler 64 per 32.
+*Support:* single-run, 24 passes per placement; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation latency 8..9; branch 4 in every pass · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm I2; log `debug_261112-134433`.
+*Result:* L = g - target = `8 9 8 9 8 9 8 9` (D = 16..23); ADDs before the branch n = `8 9 9 10 10 11 11 12`; B = 4 in all passes; `RANGE ... 8 9`, `SAME BRANCH AS TRGINT1 ... 4` for both mains (lines 1937-1944; raw g - t0 `24 26 26 28 28 30 30 32`, n `8 9 9 10 10 11 11 12`, lines 317-318).
+
+### EF-155 · In an INT1 ISR entered on the attention event (event 14) the attention flag still reads 1 and the INT flag reads 1; in an ISR entered on a `CT1` event the INT flag reads 1; and `POLLCT1` read twice with CT past CT1 and INT1 off reads 1 both times — `CONFIRMED`
+*KB:* `architecture/interrupts.yaml`; `architecture/event_system.yaml`; `language/pasm2/pollatn.yaml`; `language/pasm2/pollint.yaml`; `language/pasm2/pollct1.yaml`; `architecture/cog_attention.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent on the branch and the ATN flag (`interrupts.yaml` "Not documented: whether an interrupt branch clears its source's event flag"); agrees with SD:2130 (the INT flag is set whenever interrupt 1, 2 or 3 occurs) and with SD:2137's level definition for CT1 ("MSB of CT minus CT1 is 0"). The CT1 control reads are not a branch result: the CT1 flag is a level, so whether the branch clears it cannot be separated.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; two cogs for the attention arm.
+*Coverage:* ATN as the INT1 source (24 passes), CT1 as the INT1 source (48 passes), TRGINT1 (arm S); the control polls CT1 twice with INT1 off. **not tested:** other flags or sources, INT2/INT3, whether the flag clears later in the ISR, a CT1 clear, the attention latency (held).
+*Controls:* in the poll form a single `POLLATN` clears the flag and 20 or more later polls read 0, so a 1 in the ISR is the flag still set; CT1: first poll 1, second 1.
+*Support:* single-run; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation ATN flag 1 in 24 of 24; INT flag 1 in all; CT1 control 1, 1 · conformance satisfies SD:2130 and SD:2137
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arms I3 and I4; log `debug_261112-134433`.
+*Result:* `ATN flag: NOT CLEARED` (line 1953); ISR flag word 8,195 = `$0000_2003` (bit 0 attention flag 1, bit 1 INT flag 1, accumulator 32 in the upper byte); `I flags: control first poll lowest, highest; second poll lowest, highest` `1 1 1 1`; `CT1 ISR passes read, CT1 flag set in, INT flag set in` `48 48 48` (lines 1945-1946); `INT flag: SET` (1948).
+
+### EF-156 · A `CT1` interrupt branch, with INT1 on CT1, ISR and sleds in cog, is not taken between `SETQ` and the instruction after it, between `AUGS` and the instruction after it, between `ALTD` and its target, or between `GETCT ... WC` and the next `GETCT` — `CONFIRMED`
+*KB:* `architecture/interrupts.yaml`; `language/pasm2/setq.yaml`; `language/pasm2/augs.yaml`; `language/pasm2/altd.yaml`; `language/pasm2/getct.yaml`; `architecture/event_system.yaml`; `language/pasm2/concepts/special_registers.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees with SD:2349-2351 and the CSV shield column (CSV:337 SETQ, CSV:432 AUGS, CSV:141 ALTD, CSV:284 GETCT with WC).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes.
+*Coverage:* CT1 event, INT1, ISR and sleds in cog RAM, eight event alignments D = 16..23, 16-pair sleds; the plain `NOP` sled lands on both parities. **not tested:** main in hub, other sources, an ISR in hub, an in-flight state (not reachable: the branch never came inside a pair), `CRCNIB`/`SCA`/`SCAS`/`GETXACC`/`XORO32`/`XBYTE`, `AUGD`.
+*Controls:* the `NOP` sled: 12 even and 12 odd landings, 0 bad.
+*Support:* single-run, 24 passes per shield; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation 24 of 24 landings on pair boundaries per shield · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm I5; log `debug_261112-134433`.
+*Result:* landing slot = IRET1 - sled base: NOP `8 9 9 10 10 11 11 12` (IRET1 153..157, line 384); SETQ `8 10 10 10 10 12 12 12` (402); AUGS (420), ALTD (438), GETCT WC (456) the same; ISR start after the CT1 target: NOP `8 9 8 9 8 9 8 9`, shielded `8 11 10 9 8 11 10 9`; `DEFERS` x 4 (1959, 1964, 1969, 1974). The three "in flight NOT REACHABLE" lines are not readings.
+
+### EF-157 · An interrupt raised by 20 `TRGINT1`s inside a `REP #2,#20` block, in cog or in hub, is held to the end of the block and not lost: one ISR starts 4 clocks after the block's end with IRET1 at the first instruction after it; a `CT1` target inside a cog `REP #1,#60` gives no ISR inside the block and one ISR 4 clocks after it — `CONFIRMED`
+*KB:* `language/pasm2/rep.yaml`; `language/pasm2/concepts/rep_instruction.yaml`; `architecture/cog_state.yaml`; `language/pasm2/idioms/loop-control.yaml`; `architecture/interrupts.yaml`; `language/pasm2/concepts/event_interrupt_config.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees with SD:2352 ("REP must not be executing or active ... before the interrupt branch can happen; ... any pending interrupt is allowed to branch"; the quoted text splices SD:2347, :2352, :2357); the literal reading of SD:775 "Interrupts will be ignored during REP looping" (an interrupt during the REP is lost) is contradicted. The served YAML carries both sentences (`rep.yaml`).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes. **Premise** as EF-153; the 20-fold amplifier in this arm supports it.
+*Coverage:* `TRGINT1` x 20 inside `REP #2,#20` in cog and in hub; a CT1 target 30 clocks into `REP #1,#60` over `NOP`s (cog); ISR in cog; cog main. "Held, not lost" is shown by the TRGINT1 forms (cog and hub: 20 triggers, one ISR, h = 4); the CT1 form cannot separate held from raised again by the level flag (EF-155), so it shows no ISR inside and one after. **not tested:** the debug interrupt (the served YAML says non-stallable debug interrupts too), hub CT1, INT2/INT3, other REP forms, an interrupt at the REP's first or last iteration.
+*Controls:* the same blocks with no branch possible (STALLI, or INT1 off): cog REP 82, CT1 REP 124, hub REP self-calibrated pass by pass; ISRs inside 0.
+*Support:* single-run, 24 passes per case; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation TRGINT1 forms 24 of 24 held, 0 lost, 0 broke in; CT1 form one ISR after the block · conformance agrees with SD:2352, violates the literal SD:775
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm I6; log `debug_261112-134433`.
+*Result:* `passes held, lost, broke in, other` `24 0 0 0`; `the ISR's start less the block's end ...` `4 4 0 0` for cog TRGINT1, cog CT1, hub TRGINT1 (lines 1978-1979, 1983-1984, 1987-1988); IRET1 268 (`i_rtg_a`), 332 (`i_rct_a`), 15,428 (`hi_rtg_a`); ISR count 1 for the 20 triggers.
+
+### EF-158 · A `TRGINT1` executed immediately before a `WAITX #200` is not cut into the wait: the ISR runs once, 4 clocks after the wait ends, with IRET1 at the first instruction after the `WAITX` — `CONFIRMED`
+*KB:* `architecture/interrupts.yaml`; `language/pasm2/waitx.yaml`; `language/pasm2/concepts/event_interrupt_config.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees with SD:2354 ("The cog must not be stalled in any WAITx instruction").
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes. **Premise** as EF-153.
+*Coverage:* cog main, cog ISR, `WAITX #200`; the `TRGINT1` immediately before it (EF-153's k = 1: the instruction after `TRGINT1` always runs first, so this shows that a 200-clock WAITX is not cut short, not that WAITX adds a hold-off beyond that). **not tested:** hub main, `WAITX` of other lengths, `WAITx` other than `WAITX`, `WAITSEx`/`WAITCT`/`WAITATN`, a CT1 event during the wait (held as unexplained, see the campaign RESULTS.md).
+*Controls:* `ADDCT1` + `WAITX #200` 204; `TRGINT1` + `WAITX #200` under STALLI 204, ISRs inside 0.
+*Support:* single-run, 24 passes; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation ISR once, h = 4, IRET1 = the first instruction after the wait · conformance satisfies SD:2354
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm I6; log `debug_261112-134433`.
+*Result:* TRGINT1 before WAITX: g - t0 210, IRET1 374 (= `i_wtg_a`), ISR count 1, `HELD TO THE END` (lines 586-591, 1996-1998); control dt 206.
+
+### EF-159 · An INT1 branch starts the ISR with C and Z taken from IJMP1 bits 31 and 30, stores the main code's C, Z and the address of the next instruction in IRET1 as `{C, Z, 10'b0, PC[19:0]}` (a hub address when the main code runs from hub), and `RETI1` restores C and Z — `CONFIRMED`
+*KB:* `architecture/interrupts.yaml`; `language/pasm2/concepts/event_interrupt_config.yaml`; `language/pasm2/reti1.yaml`; `language/pasm2/special-registers.yaml`; `architecture/debug_interrupt.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees with CSV:181 (CALLD writes `{C, Z, 10'b0, PC[19:0]}`, C = S[31], Z = S[30]), SD:2294 and SD:2359; the sources are silent on whether the PC takes S[19:0] only, and the ISR was reached with IJMP1 bit 30 or 31 set, so those bits did not disturb the branch.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes per variant.
+*Coverage:* TRGINT1, INT1, ISR in cog; main code in cog and in hub; variant A (main C 1, Z 0, IJMP1 bit 30) and B (main C 0, Z 1, IJMP1 bit 31). **not tested:** INT2/INT3, an ISR in hub, IJMP1 with both bits set, bits above 19 of the PC field set in IJMP1.
+*Controls:* NOP-at-the-site controls with each variant's flags read every value the main code set, C and Z included (lines 604-657, 712-765).
+*Support:* single-run, 24 passes per variant; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation entry C,Z = IJMP1's; IRET1 C,Z = the main code's; bits 29..20 zero; PC = the next ADD; after RETI1 C,Z = the main code's · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm S; log `debug_261112-134433`.
+*Result:* variant A, cog main: entry C 0, Z 1; IRET1 `$8000_0096`; after C 1, Z 0. Variant B: entry C 1, Z 0; IRET1 `$4000_0096`; after C 0, Z 1 (lines 664-665, 691-692). Hub main IRET1 `$8000_3CA0`, `$4000_3CA0`. Verdicts at lines 2001-2005, 2017-2021.
+
+### EF-160 · Over the items tested (Q, PA, PB, PTRA, PTRB, one cog register, the 8-level stack, a QMUL started before the branch, the INT flag, and the FIFO read position in cog main), the INT1 branch and `RETI1` save and restore only C, Z and PC: the ISR sees the main code's values and its changes persist, the branch pushes nothing, and a `QMUL` started before the branch returns its product after `RETI1` — `CONFIRMED`
+*KB:* `architecture/interrupts.yaml`; `language/pasm2/concepts/event_interrupt_config.yaml`; `architecture/cog_state.yaml`; `language/pasm2/concepts/special_registers.yaml`; `language/pasm2/muxq.yaml`; `architecture/fifo.yaml`; `architecture/cordic.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent beyond "C/Z flags and return address" (`interrupts.yaml` "Not documented: any other automatic save"); consistent with SD:2359 (an inserted `CALLD`, which saves only C, Z and PC).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes per variant and memory.
+*Coverage:* TRGINT1, INT1, ISR in cog; main in cog (FIFO items) and in hub (FIFO not measured); items: Q (`SETQ` then `MUXQ`), PA, PB, PTRA, PTRB, one cog register, the hardware stack (main pushes three, the ISR pops one and pushes it back and pushes one more), the FIFO (`RDFAST`, two `RFLONG`, the ISR reads one), a `QMUL` issued about 14 clocks before the trigger (the figure derived from the instruction list, not measured), the INT flag. Two readings are weak: the FIFO pointer reads the same because no FIFO read lay between the two GETPTRs, and the CORDIC result survives only because the ISR issues no CORDIC operation. **not tested:** INT2/INT3, an ISR that issues CORDIC or FIFO operations of its own, nested interrupts, the debug interrupt, an interrupt landing at any other instruction boundary, hub-main FIFO.
+*Controls:* NOP at the site: every item read the main code's value back (both flag variants).
+*Support:* single-run, 24 passes per variant and memory; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation each ISR value persisted; the ISR saw each main value first · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm S; log `debug_261112-134433`.
+*Result:* the ISR saw Q `$5A5A_0001`, PA `$A5A5_0002`, PB `$5A5A_0003`, PTRA `$0003_4561`, PTRB `$0006_789A`, register `$C0DE_0007`, stack top `$6000_0003`; main saw after RETI1 Q `$0000_01A5`, PA `$1111_0002`, PB `$2222_0003`, PTRA `$0001_1111`, PTRB `$0002_2222`, register `$15A0_0007`; stack pops `$6000_0004 $6000_0003 $6000_0002 $6000_0001` (4 pops to the guard); FIFO: the ISR read `$F1F0_0002`, main after `$F1F0_0003`; GETQX `$04FE_D79D`, QMT 0; INT flag 1 (lines 664-665; verdicts 2006-2016, 2022-2032).
+
+### EF-161 · A skip pattern in force when an INT1 branch lands resumes after `RETI1` at the slots it would have skipped, and the ISR runs unskipped, for `SKIP` and `SKIPF` in cog and in hub — `CONFIRMED`
+*KB:* `language/pasm2/concepts/instruction_skipping.yaml`; `language/pasm2/concepts/skipf_branching.yaml`; `language/pasm2/skip.yaml`; `language/pasm2/skipf.yaml`; `language/pasm2/getbrk.yaml`; `architecture/interrupts.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees with SD:791 ("an interrupt service routine will execute normally during a skipping sequence, with the skipping sequence resuming upon its completion") and with SD:780 read as "the ISR's own instructions are not skipped"; hub `SKIPF` follows SKIP (SD:793, EF-122).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes.
+*Coverage:* pattern `$3406` over 16 `BITH` slots (slots 1, 2, 10, 12, 13 skipped), TRGINT1 at slot 3, landing at slot 5, ISR in cog; `SKIP` and `SKIPF`, cog and hub bodies. **not tested:** other patterns or landing slots, `EXECF`/`XBYTE`, an ISR containing calls, an ISR in hub, a landing between skipped slots.
+*Controls:* NOP at slot 3: mask `$CBF1`, no ISR.
+*Support:* single-run, 24 passes per case; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation mask `$CBF1` (not `$FFF1`); ISR markers 15 · conformance satisfies SD:791
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm S skip; log `debug_261112-134433`.
+*Result:* `S skip: control mask, its ISR markers; GETBRK WZ in the ISR lowest, highest` `52_209 0 416 416`; `passes resume, lost, ISR skipped, not separable` `24 0 0 0` x 4 (lines 2033-2044); IRET1 257 (cog), 15,576 (hub): slot 5; `GETBRK D WZ` in the ISR = 416 = `$3406 >> 5`.
+
+### EF-162 · A `REP` block that contains a second `REP` runs the inner one and drops the outer, in hub and in LUT as in cog, also when the inner block ends on the outer's last instruction and when the inner block is one instruction — `CONFIRMED`
+*KB:* `language/pasm2/rep.yaml`; `language/pasm2/concepts/rep_instruction.yaml`; `architecture/cog_state.yaml`
+*Kind:* characterization (extends EF-121)
+*Relation to the documents:* silent (SD:753-775 describe one REP at a time).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes.
+*Coverage:* EF-121's block in cog, hub and LUT; plus (outer `REP #4,#5`, inner `REP #2,#3` ending on the outer's last instruction) and (inner `REP #1,#3`). **not tested:** nesting deeper than two, a count 0, other counts, the inner REP in the outer's first instruction.
+*Controls:* outer only `5 5 5 5` and inner only `1 3 3 1` in all three memories.
+*Support:* single-run, 24 passes per case; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation both = inner only (9 of 9) · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm F1; log `debug_261112-134433`.
+*Result:* both `1 3 3 1` (cog, hub, LUT: lines 2047, 2055, 2063); ends on outer's last `1 3 3 1`; one-instruction inner `1 3 1 1` (2049-2052, 2057-2060, 2065-2068). The hub and LUT verdict lines print "(EF-121 in cog)", a print defect in the rig's shared string, not a cog measurement.
+
+### EF-163 · `REP #0,#5` repeats nothing; `REP #3,#0` repeats until a taken `JMP` leaves it, and a conditional `JMP` that is not taken does not end it; a `JMP` to the next instruction inside a `REP` ends the `REP`; in cog, hub and LUT as listed — `CONFIRMED`
+*KB:* `language/pasm2/rep.yaml`; `language/pasm2/concepts/rep_instruction.yaml`; `language/pasm2/idioms/loop-control.yaml`; `architecture/cog_state.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees with SD:759 (D = 0 repeats nothing; S = 0 repeats indefinitely) and SD:775 ("Any branch within the repeating instruction block will cancel REP activity").
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes.
+*Coverage:* `REP #0,#5` in cog and hub; `REP #3,#0` over (ADD, CMP, `IF_Z JMP`) left on the 7th pass in cog, hub, LUT; `JMP` to the next instruction inside `REP #3,#5` in cog, hub, LUT. **not tested:** `REP #0,#0`, a register count, a `CALL`/`RET` or a skip inside, an interrupt inside (EF-157).
+*Controls:* none beyond the program's own gates (the nested-REP controls must pass).
+*Support:* single-run, 24 passes per case; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation `REP #0,#5` `1 1`; `REP #3,#0` `7 1 0`; JMP in REP `1 1 1` · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm F2; log `debug_261112-134433`.
+*Result:* lines 2094-2109 and raw 1369-1383, 1399-1413, 1444-1458 (JMP inside REP f1 1, f2 1, f3 1).
+
+### EF-164 · A `SKIP` pattern started before a `REP #2,#4` is consumed one bit per instruction encountered, in cog and in hub, and a `SKIP #1` inside the block applies on every pass — `CONFIRMED`
+*KB:* `language/pasm2/concepts/instruction_skipping.yaml`; `language/pasm2/rep.yaml`; `language/pasm2/skip.yaml`
+*Kind:* characterization
+*Relation to the documents:* agrees with SD:883 ("SKIP is fully compatible with REP, since SKIP only cancels instructions").
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes.
+*Coverage:* `SKIP $148` before `REP #2,#4` over three ADDs (A, B in the block, C after) in cog and hub; `SKIP #1` inside `REP #3,#4` in cog and hub. **not tested:** other patterns, other REP shapes, LUT. (`SKIPF` before the same `REP` read a count that matches none of the models and is recorded as an unexplained observation in the campaign RESULTS.md, not here.)
+*Controls:* the nested-REP and SKIP controls gate.
+*Support:* single-run, 24 passes per case; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation SKIP counts `3 2 1`, SKIP inside `0 4 1` · conformance satisfies SD:883
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm F3; log `debug_261112-134433`.
+*Result:* A, B, C: cog SKIP `3 2 1` (line 2110), hub SKIP `3 2 1` (2112), cog SKIP inside REP `0 4 1` (2116), hub `0 4 1` (2118); raw SKIP `$148` across `REP #2,#4` cog 1489-1493, hub 1504-1508; SKIP `#1` inside 1534-1548.
+
+### EF-165 · Under `SKIP`, `SKIPF` and `EXECF` with pattern `%1001`, a not-skipped `CALL`, `CALLPA` or `CALLPB` suspends the pattern for its subroutine and `CALLA`, `CALLB` and `CALLD PA` do not — `CONFIRMED`
+*KB:* `language/pasm2/concepts/instruction_skipping.yaml`; `language/pasm2/concepts/skipf_branching.yaml`; `language/pasm2/skip.yaml`; `language/pasm2/skipf.yaml`; `language/pasm2/execf.yaml`; `language/pasm2/getbrk.yaml`; `language/pasm2/call.yaml`; `language/pasm2/calla.yaml`; `language/pasm2/callb.yaml`; `language/pasm2/callpa.yaml`; `language/pasm2/callpb.yaml`; `language/pasm2/calld.yaml`
+*Kind:* conformance (CALL, CALLPA, CALLPB) · characterization (CALLA, CALLB, CALLD PA)
+*Relation to the documents:* agrees with SD:791, which names only CALL, CALLPA, CALLPB; extends EF-109 (CALLA, CALLB, CALLD PA under SKIP, pattern `%101`) to SKIPF and EXECF, to pattern `%1001`, and to `CALLPA`/`CALLPB`.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes.
+*Coverage:* cog execution; absolute forms (`CALL #\`, `CALLA #\`, `CALLB #\`, `CALLD PA,#\`), `CALLPA`/`CALLPB` with a register target; one call per pattern; each form under the three initiators (15 cells). **not tested:** hub or LUT execution, relative call forms, a second call in the subroutine, other patterns, other CALLD registers.
+*Controls:* inline (no call) sub 16, main 15, and CALL sub 48, main 13, marker 0, for each initiator.
+*Support:* single-run, 24 passes per case; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation `48 13` for CALL, CALLPA, CALLPB; `16 15` for CALLA, CALLB, CALLD · conformance satisfies SD:791
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm F4; log `debug_261112-134433`.
+*Result:* lines 2120-2155; depth D[31:28] 0 in all; D `$0800_000C` (SKIP), `$0000_000C` (SKIPF, EXECF); D[27] = SKIP mode (SD:2563).
+
+### EF-166 · `SKIPF` costs 26, 14, 20, 12 and 14 clocks in cog under five 12-slot patterns and `SKIP` 26 in cog and hub; `SKIPF` in hub follows its pattern exactly like hub `SKIP`, at 26 clocks for every pattern — `CONFIRMED`
+*KB:* `language/pasm2/skipf.yaml`; `language/pasm2/skip.yaml`; `language/pasm2/execf.yaml`; `language/pasm2/concepts/skipf_branching.yaml`; `language/pasm2/concepts/instruction_skipping.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees with SD:856 ("If SKIPF is used in hub exec, it will revert to SKIP behavior") and SD:876-881 (the first-instruction skip and the 8th skip in a row are cancelled, 2 clocks each) and with EF-122; the instruction table gives `ILLEGAL` for SKIPF in hub execution (CSV:350), yet it ran and followed the pattern.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes.
+*Coverage:* 12 `BITH` after the site; patterns 0, `%1011_1110`, `%0101_0101` (first skipped), `%11_1111_1100` (8 in a row), `%1010_1010_1010`; `SKIP` and `SKIPF`, cog and hub; hub placement in 8 phases. **not tested:** `EXECF` timing, LUT execution, other lengths, more than 12 slots.
+*Controls:* cog `SKIP` leaves the mask `!pattern & $FFF` and costs 26 for every pattern; hub `SKIP` stable; the site read-back shows each case's own instruction.
+*Support:* single-run, 24 passes per case; re-derived by a second reader 2026-11-12 (the five costs re-derived independently from SD:856, :876-881)
+*Verdicts:* execution completed · observation cog SKIPF equals the five costs derived from the Silicon Doc; hub SKIPF = hub SKIP · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm F5; log `debug_261112-134433`.
+*Result:* masks `4,095 / 3,905 / 4,010 / 3,075 / 1,365` for cog SKIP, cog SKIPF, hub SKIP, hub SKIPF alike; cog SKIP 26 for all; cog SKIPF `26 14 20 12 14`; hub SKIP and SKIPF `26 26` (lowest, highest) for every pattern (lines 2069-2093).
+
+### EF-167 · `TRGINT1` under `STALLI` costs 2 clocks and is held in hub execution as in cog: no ISR inside the interval, one after `ALLOWI` — `CONFIRMED`
+*KB:* `language/pasm2/trgint1.yaml`; `language/pasm2/stalli.yaml`; `language/pasm2/allowi.yaml`
+*Kind:* conformance (extends EF-112 to hub)
+*Relation to the documents:* agrees with EF-112 and SD:2272; CSV:328 gives 2 for every mode.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 60,526 bytes, SHA-256 `23e3183c4f586dd83153537630f75ebbedf173e67f495f51167a216aba44abfb`; log `debug_261112-134433`; 3 fresh cogs x 8 passes.
+*Coverage:* one `TRGINT1` under `STALLI`, main in cog and in hub, `ALLOWI` then four NOPs; the evidence is the first possible boundary and the next two instructions (EF-112 observed a 16-NOP window). **not tested:** INT2/INT3, more than one trigger, a longer hold window in hub.
+*Controls:* `STALLI` and `ALLOWI` each run once in the set-up so the costs match.
+*Support:* single-run, 24 passes per placement; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation 0 ISRs inside the interval, 1 after `ALLOWI`; cost 2 · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pl-interrupt-timing.spin2` arm I rulers; log `debug_261112-134433`.
+*Result:* dt 4 (cost 2); ISRs inside 0, after `ALLOWI` 1 (lines 64-87; summary 1904-1907, 1910, 1912).
+
+### EF-168 · `XORO32` performs two xoroshiro32++ [13,5,10,9] steps on 16-bit words (state {s1,s0} = D[31:16],D[15:0]; result {second step, first step}); the "xoroshiro32+ [14,2,7]" form reproduces none of 128 values — `CONFIRMED`
+*KB:* `language/pasm2/xoro32.yaml`; `language/spin2/operators/op_rand.yaml`; `language/spin2/concepts/random_generation.yaml`
+*Kind:* characterization · conformance (a documented algorithm name)
+*Relation to the documents:* documents-conflict: the instruction CSV (`P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv:413`), the PASM2 manual (`pasm2-manual-text.txt:681`, :4875) and the datasheet (`p2-datasheet-text.txt:1557`) name "xoroshiro32+"; the Silicon Doc says only "XORO32 improved" (`silicon-doc-text.txt:69`). The measured values contradict the "+" [14,2,7] form (0 of 128) and fit the "++" form; none of the documents gives constants. Settles register finding F-651 for xoroshiro32++.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`, 2026-11-12.
+*Coverage:* PASM `XORO32 x` then `MOV r,x`, 8 seeds x 8 steps = 64 executions, result and new state each (128 values): seeds `$0000_0001`, `$DEAD_BEEF`, `$0001_0000` (EF-101's), `$8000_0000`, `$1234_5678`, `$0000_FFFF`, `$FFFF_FFFF`, `$5555_AAAA`. **not tested:** seed 0 here (EF-101 covers it), any other seed, XORO32 as the target of a non-`MOV` next instruction, a non-DEBUG build.
+*Controls:* the program's model reproduces EF-101's 48 logged values (48/48) before any run and the hardware reproduces the same 48; eight candidate models (constants ++ or +, result halves straight or swapped, state halves straight or swapped) compared on all 128 values.
+*Support:* single-run (each seed run twice in fresh cogs, identical; the three EF-101 seeds also equal EF-101's separate earlier run); re-derived by a second reader 2026-11-12 (128 of 128; the five out-of-sample seeds 80 of 80)
+*Verdicts:* execution completed · observation variant 0 (++, result {second, first}, state {s1,s0}) 128 of 128; every "+" variant 0 of 128; the result-halves-swapped variant 64 of 128 (the states only) · conformance violates the CSV/PASM2 manual/datasheet name "xoroshiro32+"; consistent with the Silicon Doc "XORO32 improved"
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm X `x_xoro`; step: r = rotl16(s0+s1, 9) + s0, s1 ^= s0, s0' = rotl16(s0,13) ^ s1 ^ (s1 << 5), s1' = rotl16(s1,10); XORO32 = two steps, result = (second r << 16) | first r, state = (s1 << 16) | s0; log `debug_261112-134447`.
+*Result:* seed `$0000_0001` (`$6269_0201 $8490_8405 $12A2_AE16 $DFDA_9401 ...`), seed `$8000_0000` (`$8104_0100 $0208_D200 $DD25_E3A8 $23A0_F061 ...`), seed `$0000_FFFF` (`$BFDF_FFFE $7C00_1C03 ...`); `X model variant ... 0 128 128`, `... 1 0 128`, `... 2 64 128`, `... 4 8 128`; `X variant 0, out-of-sample seeds 3..7: matched, of 80  80 80`; `X EF-101 control ... 48 $0000_0030` (log lines 29-47).
+
+### EF-169 · Spin2 `??` on a long local returns XORO32's 32-bit result and leaves its new state; on a DAT byte and a DAT word it uses the zero-extended variable and the variable keeps the new state's low byte or low word — `CONFIRMED`
+*KB:* `language/spin2/operators/op_rand.yaml`; `language/spin2/concepts/random_generation.yaml`; `language/pasm2/xoro32.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent: the served `op_rand.yaml` says "Not documented: the width of the ?? result"; the Spin2 v55 source for `??` says only "iterate long var per XORO32". EF-101 ran `??` on a method local and an object VAR for three non-zero seeds.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* `??` on a long local against the PASM pairs of EF-168 (128 of 128: result and state); `??` on a DAT byte with `$01`, `$EF`, `$80`; on a DAT word with `$0001`, `$BEEF`, `$8000`, neighbours fenced. **not tested:** `??` on a signed or other-sized local, in a cog other than cog 0, with the result discarded.
+*Controls:* the neighbour bytes and words read back unchanged (`$C1` .. `$C7`, `$C8C9`, `$CACB`, `$CCCD`); the PASM XORO32 of the same zero-extended value is the oracle.
+*Support:* single-run (n = 3 per width); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation 128 of 128 on the long; byte results `$6269_0201`, `$2884_DEF0`, `$34B1_0081` with the byte left `$05`, `$93`, `$C0`; word results `$6269_0201`, `$2F79_9E6C`, `$9124_8100` with the word left `$8405`, `$3D93`, `$C000` · conformance not applicable (nothing stated)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm X `x_qq`; log `debug_261112-134447`, lines 48-63.
+*Result:* `X ?? on a long local ... matched, of 128 128`; `X ?? on a DAT byte: start, ?? result, PASM XORO32 result ..., byte after` `$0000_0001 $6269_0201 $6269_0201 $0000_0005`; word `$0000_0001 $6269_0201 $6269_0201 $0000_8405`.
+
+### EF-170 · `SEUSSF` and `SEUSSR` are affine permutations of the 32 bits, inverse to each other, each returning `$1234_5678` to itself on the 32nd iteration — `CONFIRMED`
+*KB:* `language/pasm2/seussf.yaml`; `language/pasm2/seussr.yaml`
+*Kind:* characterization · conformance (CSV:409-410 "returns to original value on 32nd iteration")
+*Relation to the documents:* agrees for the period (CSV:409-410 and the two served pages' description); silent for the bit permutation (both pages: "Not documented: the bit permutation, and which bits are inverted on which iteration"). "Inverse" follows the CSV's "Forward pattern" / "Reverse pattern".
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* 0, each single bit (32), `$FFFF_FFFF` and 16 further inputs per instruction; 50 inputs for the inverse test both ways; the period from `$1234_5678` over 64 applications, per instruction. SEUSSF(x) = P(x) XOR `$354D_AE51`, P moving input bit i to bit p(i): p = 11 5 18 24 27 19 20 30 28 26 21 25 3 8 7 23 13 12 16 2 15 1 9 31 0 29 17 10 14 4 6 22 (i = 0..31). SEUSSR(x) = P'(x) XOR `$EB55_032D`, p' = 24 21 19 12 29 1 30 14 13 22 27 0 17 16 28 20 18 26 2 5 6 10 31 15 3 11 9 4 8 25 7 23. **not tested:** the full 2^32 input space (the affine form rests on 33 measurements and 16 independent predictions per instruction), the iteration count at which other values first repeat, the iterates between. (From the printed maps each is a single 32-cycle, so the period holds for every input by derivation, not measurement.)
+*Controls:* the derived map must be 32 distinct single-bit targets and predict the 16 further inputs plus all-ones: 17/17 each; the inverse and period are separate runs.
+*Support:* single-run (each step run twice, identical); re-derived by a second reader 2026-11-12 (maps, 17/17, 50/50 and period 32 reproduced)
+*Verdicts:* execution completed · observation 17/17 and 17/17; SEUSSR(SEUSSF(x)) = x and SEUSSF(SEUSSR(x)) = x for 50 of 50; first return of `$1234_5678` at iteration 32 for both · conformance satisfies (period)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm X `x_seuss`; log `debug_261112-134447`, lines 64-112.
+*Result:* SEUSSF(0) `$354D_AE51`, SEUSSR(0) `$EB55_032D`; `X checks equal to the prediction (of 17) ... 17 1` twice; `... 50 50`; `... 32 32`.
+
+### EF-171 · `RGBSQZ` writes D = {15'b0, D[31:27], D[23:18], D[15:11]} and the result's bit 31 is 0 — `CONFIRMED`
+*KB:* `language/pasm2/rgbsqz.yaml`
+*Kind:* conformance · characterization (bit 31)
+*Relation to the documents:* agrees for D[30:0] (CSV:411 and `rgbsqz.yaml`); silent for D[31] (`rgbsqz.yaml` "Not documented: the value written to D[31], because the listed fields total 31 bits").
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* 32 single-bit inputs and 8 patterns (`$FFFF_FFFF`, `$8000_0000`, `$7FFF_FFFF`, 0, `$A5C3_96FF`, `$5A3C_6900`, `$FFFF_FF00`, `$8000_00FF`). **not tested:** any other input (the 40 cover each input bit alone).
+*Controls:* the expected value computed in the program from CSV:411 and compared on all 40; recomputed by hand for the single bits and the 8 patterns.
+*Support:* single-run (twice, identical); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation D[30:0] equal in 40 of 40; result bit 31 = 0 for every input, including the six whose input D[31] is set (bit 31, `$FFFF_FFFF`, `$8000_0000`, `$A5C3_96FF`, `$FFFF_FF00`, `$8000_00FF`) · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm X `x_rgb`; log `debug_261112-134447`, lines 113-119.
+*Result:* `X RGBSQZ D[30:0] equal to CSV:411 (of 40) ... 40 0 -1` (40 equal, 0 single-bit inputs set D[31]); e.g. `$A5C3_96FF` -> `$0000_A612`, `$8000_0000` -> `$0000_8000`.
+
+### EF-172 · `ALTI` does not use the template's Dest[18] (I) outside %RRR = %101, in the four configurations tested — `CONFIRMED`
+*KB:* `language/pasm2/alti.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent: `alti.yaml` "Dest[18] ... under %RRR = %101 it is substituted ... Not documented: what Dest[18] does under any other %RRR value."
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* (a) %RRR = 000, %SSS = 100, template I = 1, next instruction a register-S `MOV`; (b) %SSS = 100, I = 0, next instruction an immediate-S `MOV`; (c) %RRR = 100, %SSS = 100, I = 1, register-S `MOV`; (d) %DDD = 100 alone, I = 1, register-S `MOV`. In all four the next instruction kept its own I. **not tested:** I = 0 for (c) and (d), %RRR values 001..011, 110, 111, other %SSS/%DDD values, the Src mask-size fields.
+*Controls:* %RRR = %101 (execute the template) with I set executes `MOV xa_r,#5` (r = 5); with I cleared it executes `MOV xa_r,5` (r = the register's value `$F601_64A9`): both held.
+*Support:* single-run (twice, identical); re-derived by a second reader 2026-11-12 (hand-traced from `xw_alti`)
+*Verdicts:* execution completed · observation NOT SUBSTITUTED in 4 of 4 · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm X `x_alti`, worker `xw_alti`; log `debug_261112-134447`, lines 120-143.
+*Result:* case 0 r `$1234_5678` (the register's value, not the address `$BD`); case 1 r `$BD`; case 2 r2 `$1234_5678`; case 3 d `$0000_0ABC`; controls r `$0000_0005`, `$F601_64A9`.
+
+### EF-173 · A second `AUGS` (or `AUGD`) before the first is used replaces it; an `AUGD` then an `AUGS` are independent — `CONFIRMED`
+*KB:* `language/pasm2/augs.yaml`; `language/pasm2/augd.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent: `augs.yaml` and `augd.yaml` "Not documented: what happens when a second AUGS (AUGD) executes before the first ...". Extends EF-033 (an augment survives intervening instructions) and EF-123.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* `AUGS A, AUGS B, MOV r1,#5, MOV r2,#7`; `AUGD A, AUGD B, WRLUT #5,#$10, WRLUT #7,#$11`; `AUGD A, AUGS B, MOV r1,#5, WRLUT #7,#$13`, with A = `$A5A5_A000`, B = `$5A5A_4000`. **not tested:** a second augment after an intervening instruction, AUGS then AUGD, three augments, an augment before a non-immediate target.
+*Controls:* with no augment the result is 5; one AUGS gives `$A5A5_A005`; one AUGD gives `$A5A5_A005` (EF-033's behaviour): held.
+*Support:* single-run (twice, identical); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation AUGS pair r1 `$5A5A_4005`, r2 7; AUGD pair LUT[`$10`] `$5A5A_4005`, LUT[`$11`] 7; AUGD + AUGS r1 `$5A5A_4005`, LUT[`$13`] `$A5A5_A007` · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm X `x_aug`, worker `xw_aug`; log `debug_261112-134447`, lines 144-153.
+*Result:* L146 `$5A5A_4005 $0000_0007`; L148 `... $5A5A_4005 $0000_0007`; L149 `$5A5A_4005 ... $A5A5_A007`; controls L144-L147 `5`, `$A5A5_A005`, `$A5A5_A005`.
+
+### EF-174 · `RDLUT`/`WRLUT` with PTRA, PTRB, an augmented index or a PTRx value outside 0..511 count lookup-RAM longs (scale 1) and use the low 9 bits of the address — `CONFIRMED`
+*KB:* `language/pasm2/rdlut.yaml`; `language/pasm2/wrlut.yaml`; `architecture/lookup_ram.yaml`
+*Kind:* characterization · conformance (the SD:3184-3205 table with scale 1); extends EF-118
+*Relation to the documents:* agrees with the Silicon Doc PTRx expression table (`silicon-doc-text.txt:3184-3205`) read with scale 1; the scale for RDLUT/WRLUT is not stated (:3173 lists byte, word, long only); `rdlut.yaml` "Not documented: the PTRB, pre-increment and -- forms ...".
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* LUT[i] = `$C0DE_0000` + i, i = 0..511, PTRA 8 and PTRB 20 unless stated. RDLUT: PTRA[2], PTRA++, PTRA--, ++PTRA, --PTRA, PTRA[-3], PTRA++[3], ++PTRA[3], --PTRA[3], PTRA--[3], PTRA[31], PTRA[-32] (at 40), PTRA++[16]; PTRB, [2], ++, --, ++PTRB, --PTRB, [-3], ++[5], --[4]; PTRA[##40], ++PTRA[##100], PTRA++[##300]; PTRA = `$205`, PTRA++ at `$1FF`, PTRA[5] at `$1FE`, PTRA[-5] at 2. WRLUT: PTRA++, [2], --, ++PTRA, --PTRA, [-3]; PTRB, ++, [2], --PTRB, ++PTRB[3]; PTRA[##40]. All 38 cases of these families, and the 5 control cases, read the predicted index and the predicted PTR change (index = PTR + n, update = n LUT longs; PTRx after = before +- n unwrapped, e.g. PTRA++ at `$1FF` read 511 and left PTRA +1; the index taken modulo 512: PTRA[5] at `$1FE` read 3). **not tested:** index and PTR combinations beyond those listed, forms inside REP or SKIP; the scale-4 and "augment ignored" alternatives were read in no case.
+*Controls:* fill and dump read back 512 of 512; RDLUT #5 and WRLUT #7; EF-118's three forms reproduced (PTRA[2] 10, PTRA++ 8/+1, WRLUT PTRA++ 8/+1); each case run twice and repeated; a write is found by whole-LUT comparison (exactly one changed long holding the case's mark).
+*Support:* single-run (each case twice, identical); re-derived by a second reader 2026-11-12 (family counts 14 / 14 / 4 / 4 / 2)
+*Verdicts:* execution completed · observation 38 of 38 AS PREDICTED in the families PTRA (14), PTRB (14), augmented index (4), PTRx bits (4), WRLUT with an index (2); none as the named alternative, none OTHER · conformance satisfies (scale 1 assumed)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm L; log `debug_261112-134447`, lines 157-224.
+*Result:* e.g. `L 11 RDLUT PTRA[31] ... index 39 dPTRA 0`; `L 25 RDLUT PTRA++[##300] ... index 8 dPTRA 300`; `L 31 RDLUT PTRA++, PTRA $1FF ... index 511 dPTRA 1`; `L 33 RDLUT PTRA[-5], PTRA 2 ... index 509`.
+
+### EF-175 · `RDLUT`/`WRLUT` with a register S use S[8:0] as the address and ignore the bits above; an augmented immediate (`##`) address uses its low 9 bits — `CONFIRMED`
+*KB:* `language/pasm2/rdlut.yaml`; `language/pasm2/wrlut.yaml`; `architecture/lookup_ram.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent: `rdlut.yaml` "Not documented: which bits of the register form ..." and "RDLUT D,##256 assembles. Not documented: what RDLUT does with an augmented S"; SD:486 gives addresses `$000..$1FF`.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* RDLUT register S = `$205`, `$FFFF_FE05` (both read 5), `$8000_01F3` (499), `$100` (256); WRLUT register `$205`, `$FFFF_FE05` (5), `$1F3` (499); RDLUT `##$105` and `##$2105` (both read 261 = `$105`, not PTRA[5] = 305), WRLUT `##$105` (261), with PTRA 300. **not tested:** other bit patterns above bit 8, augmented values with bit 8 or the PTR-expression pattern set in the upper field.
+*Controls:* as EF-174 (512/512, plain forms, EF-118).
+*Support:* single-run (twice, identical); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation 7 of 7 register-S cases and 3 of 3 augmented-immediate cases AS PREDICTED · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm L; log `debug_261112-134447`, lines 183-186, 191-192, 206-209.
+*Result:* `L 28 RDLUT register $8000_01F3 (pred $1F3): index 499`; `L 35 RDLUT ##$2105, PTRA 300 ...: index 261`.
+
+### EF-176 · A partner's `WRLUT` arrives in an enabled lookup RAM exactly when it starts 2 or more clocks after `SETLUTS #1` starts, and exactly when it starts fewer than 2 clocks after `SETLUTS #0` starts (+-1 clock) — `CONFIRMED`
+*KB:* `language/pasm2/setluts.yaml`; `architecture/lookup_ram.yaml`
+*Kind:* boundary-map (extends EF-096)
+*Relation to the documents:* silent: `setluts.yaml` "Not documented: the timing of a write against a concurrent enable"; `lookup_ram.yaml` the same.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`; even/odd pair cogs 2 and 3 (`COGEXEC_NEW_PAIR`), even = sender, odd = receiver.
+*Coverage:* offsets d = sender GETCT stamp minus receiver GETCT stamp (each taken directly before its instruction) swept -20..+20 in 1-clock steps (k = 0..40), 3 repeats each mode; enable boundary d0 = 2 and disable boundary d1 = 2 in every repeat; highest earlier-side d 1, lowest later-side d 2, adjacent. **not tested:** odd to even, other starting phases of the two cogs relative to the hub window, offsets beyond +-20, hub-exec senders.
+*Controls:* a cross-cog counter control (COGATN round trip, 16 rounds, starters alternating): leg 1 = leg 2 = 6 clocks, 2o = 0 in all rounds, no timeout or pending request, so d0 and d1 carry +-1 clock (a counter offset and unequal legs are not separable); wake difference e = d - (k - 20) = 0 in all rounds; k = 0 and k = 40 on opposite sides in every repeat; handshakes ok; 0 LUT longs changed outside the written addresses.
+*Support:* repeated (3) inside the run (one deterministic sweep; the sweep over d is the coverage); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation arrives for d >= 2 after SETLUTS #1; arrives for d < 2 after SETLUTS #0 · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm S; log `debug_261112-134447`, lines 699-738.
+*Result:* L734 `d0 ... = 2`; L738 `d1 ... = 2`; L717 `0 0 0`; L733, L737 `0 0 0`; arrays L718-L729: non-arrival d = -20..1 and arrival d = 2..20 (enable), the reverse (disable).
+
+### EF-177 · `SETQ2` + `RDLONG` block loads of 1, 2, 3, 255, 256 and 512 longs, at starts 0, 5, `$100`, `$1F0` and `$1FF`, arrive whole in an enabled partner's lookup RAM and change nothing else — `CONFIRMED`
+*KB:* `architecture/lookup_ram.yaml`; `language/pasm2/setluts.yaml`
+*Kind:* characterization (extends EF-096)
+*Relation to the documents:* silent: `lookup_ram.yaml` "Not documented: other block sizes".
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`; cogs 2 and 3.
+*Coverage:* (start, longs) = (0,1), (0,2), (5,3), (0,255), (0,256), (0,512), (`$100`,256), (`$1F0`,16), (`$1FF`,1), plus controls (0,128), (`$100`,64). **not tested:** blocks that run past LUT address 511, the receiver enabled mid-block, SETQ2 with RDLONG from other hub alignments.
+*Controls:* receiver disabled, 128 longs: 0 arrived (NONE); EF-096's (0,128) and (`$100`,64) arrived whole.
+*Support:* single-run; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation ALL ARRIVED in 9 of 9 new blocks (arrived = block size, unchanged = 512 - size, other 0; disabled receiver 0 of 128) · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm S blocks; log `debug_261112-134447`, lines 740-773.
+*Result:* `arrived ...` `$0000_0200 $0000_0000 $0000_0000 $0000_0001` for (0,512); `$0000_0001 $0000_01FF` ... for (`$1FF`,1).
+
+### EF-178 · CORDIC results are held one per channel: each of the X and Y channels keeps only the latest result that arrived, and an unread result is overwritten by the next arrival (QMUL, cog execution) — `CONFIRMED`
+*KB:* `architecture/cordic.yaml`; `language/pasm2/getqx.yaml`; `language/pasm2/getqy.yaml`
+*Kind:* characterization · conformance (HM:655 / DS:925 "overwritten by the following result, if any")
+*Relation to the documents:* agrees with the Hardware Manual (`p2-hardware-manual-text.txt:655`) and the Datasheet (`p2-datasheet-text.txt:925`) hidden X and Y registers; contradicts the reading in `cordic.yaml` that the X and Y reads "advance independently" if that is read as independent queues (EF-115's four orders do not separate the two models; this run's orders do). Settles register finding F-652 for one held result per channel. EF-053 sweeps the fill only to 7 results; the loss at N = 8 and beyond is new here.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* `QMUL k,$FFFF_FFFF` (X = -k, Y = k - 1), k = 3, 5, 7 ..., back to back. Orders over N = 2 and 3 with no delay: X X Y Y reads X3 X5 Y5 Y5; Y Y X X reads Y3 Y5 X5 X5; X X X Y Y Y (N = 3) reads X3 X5 X7 Y7 Y7 Y7; Y Y Y X X X reads Y3 Y5 Y7 X7 X7 X7; the orders that cannot separate the models (X Y Y X, Y X X Y, X Y X Y, EF-115's four, an empty X) read as both models predict. After `WAITX #400`, N = 2, 3, 4, 6, 8: only the last result is read (X5, X7, X9, X13, X17) then repeated; N = 2 Y Y Y: Y5 x3; N = 4 Y x5: Y9 (value 8) x5; N = 2 X Y X Y: X5 Y5 X5 Y5; hold depth h = 1 only (h = 2..8 each predicted and each not fitting). Fill sweep (REP QMUL/ADD back to back, then REP drain): N = 1..7 read X3.. in order; N = 8..12 lose the first N-7 results (N = 8 first value X5, N = 12 first value X13); the fill-loss clocks were not derived. **not tested:** CORDIC commands other than QMUL queued between QMULs, reads interleaved with new commands, interrupts enabled, other fill spacing, hub operations other than as in EF-182.
+*Controls:* GETCT pair = 2 in every run (EF-035); EF-115's X X X X and Y X Y X reproduced; EF-115's three pairs reproduced; EF-117's empty read reproduced (first read waited 50 clocks vs 6 for the delayed N = 1 read, second read 2 clocks, QMT set); X X X X reads 2..4 took 6 clocks each (the arrival-spacing premise); N = 1..7 of the fill clean (EF-053).
+*Support:* single-run (each sequence twice in fresh cogs, identical); re-derived by a second reader 2026-11-12 (the four separating orders re-derived from the values)
+*Verdicts:* execution completed · observation of cases 6-13, only the four orders 7, 8, 12 and 13 separate the models: all four read ONE HELD (0 independent, 0 neither); the other four read as both models predict; delayed cases 15-22 all ONE HELD · conformance satisfies HM:655 / DS:925
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm C `c_seqs`, `c_fills`; log `debug_261112-134447`, lines 226-385.
+*Result:* case 7 values `$FFFF_FFFD $FFFF_FFFB $0000_0004 $0000_0004`; case 12 `$FFFF_FFFD $FFFF_FFFB $FFFF_FFF9 $0000_0006 $0000_0006 $0000_0006`; case 19 `$FFFF_FFEF` x9; `C delayed cases 15..22: ... that fit every case (bit h-1 set) 1 $0000_0001`.
+
+### EF-179 · An empty `GETQY` after a `QMUL` result was read, an empty `GETQX` after `QDIV` and an empty `GETQX` after `QSQRT` each return the last value read, in 2 clocks, with QMT set — `CONFIRMED`
+*KB:* `architecture/cordic.yaml`; `language/pasm2/getqx.yaml`; `language/pasm2/getqy.yaml`
+*Kind:* characterization (extends EF-117)
+*Relation to the documents:* agrees on 2 clocks and QMT (SD:3413); the value is silent: `getqx.yaml` "Not documented: the value of an empty read before any result, or after a different CORDIC command"; `cordic.yaml` `empty_read` adds "or by GETQY".
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* `GETQY` after `QMUL 3` (X then Y read, then a second GETQY): Y3 = 2 again; `GETQX` after `QDIV 1000,3` (X 333, Y 1 read): `$14D` again; `GETQX` after `QSQRT 144` (root 12 read): `$C` again. **not tested:** GETQY after QDIV or QVECTOR, GETQX after QVECTOR/QROTATE/QLOG/QEXP, an empty read before any result since power-up.
+*Controls:* GETCT pair 2; each case required 2 clocks and QMT set (L270-L271, L604-L605, L610-L611); EF-117's GETQX reproduced.
+*Support:* single-run (twice for the sequence case; once each for the QDIV and QSQRT sub-cases); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation stale value, 2 clocks, QMT 1 in all three · conformance satisfies SD:3413 (clocks and flag)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm C `c_seqs` case 6 and `c_emps`; log `debug_261112-134447`, lines 262-267, 604-606, 610-612.
+*Result:* case 6 `$FFFF_FFFD $0000_0002 $0000_0002`, clocks `50 2 2`; QDIV sub-case read `$0000_014D`, clocks 2, QMT 1; QSQRT sub-case read `$0000_000C`, 2, 1.
+
+### EF-180 · After `QMUL`, `QSQRT 144` and a `GETQX` that read the root, `GETQY` returns 0 in 2 clocks with QMT clear (not an empty read, not the earlier QMUL's Y) — `CONFIRMED`
+*KB:* `language/pasm2/qsqrt.yaml`; `language/pasm2/getqy.yaml`; `architecture/cordic.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent: `cordic.yaml` `square_root.result` names only the X root (SD:3353 says only "Compute square root of {S:D}" and names neither register).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* one operand, `QSQRT D=144, S=0` after a `QMUL 3,$FFFF_FFFF` whose X and Y had been read (Y = 2). 144 is a perfect square, so the 0 cannot be told apart from a remainder or from a constant 0. **not tested:** any other radicand, S non-zero, GETQY before GETQX.
+*Controls:* GETQX read the root 12 first; the earlier QMUL's Y (2) differs from the value read, so it is not a stale value.
+*Support:* single-run (n = 1); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation value `$0000_0000`, 2 clocks, QMT 0 · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm C `c_emp1` sub-case 4; log `debug_261112-134447`, lines 607-609.
+*Result:* `C empty sub-case ...` `$FFFF_FFFF $0000_000C $0000_0002 $0000_0000`; `clocks, QMT after the read` `2 0`.
+
+### EF-181 · The CORDIC's last X and Y results survive a `COGSTOP` and `COGINIT` of the same cog: the first `GETQX` and `GETQY` in the restarted cog are empty reads returning the previous program's last X and Y — `CONFIRMED`
+*KB:* `architecture/cordic.yaml`; `language/pasm2/getqx.yaml`; `language/pasm2/getqy.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent: `getqx.yaml` "Not documented: the value of an empty read before any result".
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`; the marker ran in cog 1.
+*Coverage:* marker `QMUL 11,$FFFF_FFFF` (X `$FFFF_FFF5` = -11, Y 10) read in cog 1, the cog stopped, the same cog restarted with `COGINIT`; QMT clear at start; first `GETQX` and `GETQY`. **not tested:** a different cog id for the restart, a power-up or reset baseline, a restart after other CORDIC commands, a different marker.
+*Controls:* each read took 2 clocks and set QMT (empty reads); QMT 0 at the start of the restarted program.
+*Support:* single-run (n = 1, one marker); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation X `$FFFF_FFF5` in 2 clocks, Y 10 in 2 clocks · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm C `c_emps`; log `debug_261112-134447`, lines 600-603.
+*Result:* `C empty: marker run in cog ...` `$0000_0001 $FFFF_FFFF $FFFF_FFF5 $0000_000A`; `first reads after COGINIT ...` `$FFFF_FFFF $0000_0000 $FFFF_FFF5 $0000_0002`, `$0000_0001 $0000_000A $0000_0002 $0000_0001`.
+
+### EF-182 · In a CORDIC drain or fill, the results lost with a hub operation in the loop match those lost with a `WAITX` of the same mean period (7 of 9 operations); in the wait position none of six hub operations lost a result — `CONFIRMED`
+*KB:* `architecture/cordic.yaml`; `application-notes/p2an002-cordic-for-real-work.yaml`
+*Kind:* characterization (extends EF-053, which "measures where results are lost, not why")
+*Relation to the documents:* agrees with HM:655 / DS:925 (a result not retrieved on time is overwritten); silent on hub operations.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* WAIT (4 QMULs, op, then 4 reads): NOP, RDLONG, WRLONG, RDBYTE, WRBYTE, COGID, SETQ+RDLONG x4 all clean (op intervals 4, 14, 8, 14, 8, 6, 17 clocks); `WAITX #8` (12) clean; `WAITX #40` (44) lost (all four reads the last result); nothing between 17 and 44 clocks was run in the wait position, so "undisturbed" there says only that an operation of up to 17 clocks lost no result, as a WAITX of 17 would not either. DRAIN (6 results, GETQX/GETQ/op each): NOP period 8 clean; RDLONG 16, WRLONG 15, RDBYTE 16, WRBYTE 15, COGID 14 all lost, as every WAITX rung (periods 10..30) lost. FILL (4 results, QMUL/ADD/GETCT/op each): NOP 16 clean; RDLONG 24 and RDBYTE 24 lost; WRLONG 16 and WRBYTE 16 clean; rungs of period 16 clean, 24 and 32 lost. Seven of nine DRAIN/FILL operations read AS THE WAITX OF EQUAL PERIOD (equality of the mean period only: the RDLONG DRAIN's largest interval is 18 against the rung's 16); WRLONG and WRBYTE in DRAIN (period 15) have no rung of that period: not separable, no reading. **not tested:** other hub ops, other fill or drain counts, longer or other op mixes, hub-exec code.
+*Controls:* NOP clean at each position; `WAITX #8` clean and `WAITX #40` lost in WAIT.
+*Support:* single-run (each case twice in fresh cogs, identical); re-derived by a second reader 2026-11-12 (the drain and fill part reproduced)
+*Verdicts:* execution completed · observation WAIT 6 of 6 UNDISTURBED (no loss to explain); DRAIN/FILL 7 AS WAITX, 2 NOT SEPARABLE, 0 DIFFERS · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm C `c_hubs`; log `debug_261112-134447`, lines 386-516.
+*Result:* e.g. L410-411 `WAITX #40` `$0000_0000 ... $FFFF_FFF7` x4, period 44; L416-418 DRAIN RDLONG clean 0, `$FFFF_FFFD $FFFF_FFF9 $FFFF_FFF5 $FFFF_FFF3 $FFFF_FFF3 $FFFF_FFF3`, period 16; L467-469 FILL WRLONG clean -1, period 16.
+
+### EF-183 · `QDIV` with a numerator high long at or above the divisor follows none of WRAP, SATURATE or the EF-116 pattern across 13 cases; in all 24 divides measured, Q*S + R = the numerator's low long (mod 2^32) — `CONFIRMED`
+*KB:* `language/pasm2/qdiv.yaml`; `architecture/cordic.yaml`
+*Kind:* characterization (extends EF-116 and EF-089)
+*Relation to the documents:* silent for over-range quotients (`qdiv.yaml` "Not documented: the result for any other dividend whose quotient exceeds 32 bits"). Agrees with EF-116 (its two cases reproduced) and EF-089 (divide by zero reproduced).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* `SETQ hi` + `QDIV lo,S`: {2,7}/2 -> Q `$FFFF_FFFF` R 9; {2,0}/2 -> `$FFFF_FFFF`, 2; {4,0}/2 -> `$FFFF_FFFD`, 6; {1,0}/1 -> `$FFFF_FFFF`, 1; {7,5}/1 -> `$FFFF_FFF9`, `$C`; {`$8000_0000`,0}/`$8000_0000` -> `$FFFF_FFFF`, `$8000_0000`; {`$FFFF_FFFF`,`$FFFF_FFFF`}/1 -> 0, `$FFFF_FFFF`; {`$FFFF_FFFF`,`$FFFF_FFFF`}/`$FFFF_FFFF` -> 0, `$FFFF_FFFF`; {100,0}/3 -> `$FFFF_FF9E`, `$126`; {`$1234_5678`,`$9ABC_DEF0`}/`$1000` -> `$EDCB_B864`, `$DF36_9EF0`; {3,7}/3 -> `$FFFF_FFFF`, `$A`; {6,1}/5 -> `$FFFF_FFFE`, `$B`; {9,9}/8 -> `$FFFF_FFFE`, `$19`. Classes: 5 give Q = `$FFFF_FFFF` (the SATURATE shape, but R = low long + S in all five, not the true remainder), 2 give `$FFFF_FFFE` with R = low long + 2S (the EF-116 shape), 6 are neither, none is the low long of the true quotient (the true low long is `$FFFF_FFFF` only in {-1,-1}/1, which did not read it). Post-hoc, not tested: Q = (S - 1 - hi) mod 2^32 fits 10 of the 13 new cases and both EF-116 controls, and fails 3. **not tested:** signed forms, other numerators, interrupts.
+*Controls:* the 64/32 long division was checked against EF-116's stated true quotients and 1000/3 before use; EF-116's {3,7}/2 and {5,11}/4 and EF-089's {`$1234_5678`,7}/0 reproduced; 1000/3 and {1,0}/4 exact.
+*Support:* single-run (twice, identical); re-derived by a second reader 2026-11-12 (true quotients recomputed for all 24 divides)
+*Verdicts:* execution completed · observation NO ONE RULE (WRAP 0, SATURATE-shape 5, EF-116 pattern 2, OTHER 6) · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm C `c_divs`; log `debug_261112-134447`, lines 517-593.
+*Result:* L591 `$0000_0000 $0000_0005 $0000_0002 $0000_0006` (WRAP, SATURATE, EF-116 PATTERN, OTHER), L592 `... $0000_0000`.
+
+### EF-184 · `QDIV` {1,7}/2 and {`$FFFF_FFFE`,`$FFFF_FFFF`}/`$FFFF_FFFF` and `QFRAC` {0,1000}/3 are exact; `QFRAC` over 32 bits returns the same Q and R as `QDIV` in three cases — `CONFIRMED`
+*KB:* `language/pasm2/qdiv.yaml`; `language/pasm2/qfrac.yaml`; `architecture/cordic.yaml`
+*Kind:* conformance · characterization
+*Relation to the documents:* agrees with SD:3331-3341 ("Divide {Q:D} by S", QFRAC "{D:Q}"); extends EF-116.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* QDIV {1,7}/2 = `$8000_0003` r 1; QDIV {`$FFFF_FFFE`,`$FFFF_FFFF`}/`$FFFF_FFFF` = `$FFFF_FFFF` r `$FFFF_FFFE`; QFRAC {0,1000}/3 (D = 0, Q = 1000) = 333 r 1; QFRAC {3,7}/2, {5,11}/4, {1,0}/1 equal QDIV of the same numerator and divisor ({3,7}/2 and {5,11}/4: Q `$FFFF_FFFE`, R `$B`, `$13`; {1,0}/1: `$FFFF_FFFF`, 1). **not tested:** QFRAC with D >= S across other operands, signed forms.
+*Controls:* the measured controls of EF-183.
+*Support:* single-run; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation exact x3, QFRAC over-range SAME x3 · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm C `c_divs`; log `debug_261112-134447`, lines 524-529, 578-589, 594-599.
+*Result:* L525 `$8000_0003 r 1`; L528 `$FFFF_FFFF r $FFFF_FFFE`; L588 `$0000_014D r 1`.
+
+### EF-185 · `QVECTOR`'s angle uses `QROTATE`'s unit (`$0000_0000..$FFFF_FFFF` = 0..360 degrees, counter-clockwise from +X) — `CONFIRMED`
+*KB:* `language/pasm2/qvector.yaml`; `architecture/cordic.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent for QVECTOR: `qvector.yaml` "the angle unit of the QVECTOR result is not stated (the Silicon Doc gives an angle unit only for the QROTATE input)"; the QROTATE unit is SD:3362.
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* QVECTOR (1000,0), (0,1000), (-1000,0), (0,-1000), (1000,1000), (-1000,-1000): angles `$0000_0000`, `$4000_0000`, `$8000_0000`, `$C000_0000`, `$2000_0000`, `$A000_0000` (exact), lengths 1000, 1000, 1000, 1000, 1414 (`$586`), 1414; round trip QVECTOR (300,400) -> length 500, angle `$25C8_0A3B` -> QROTATE -> (300, 400) exactly. **not tested:** accuracy (no source states it; only the unit is read), other points, large magnitudes.
+*Controls:* QROTATE (1000,0) by `$4000_0000` -> (0, 1000) and by `$2000_0000` -> (707, 707), each coordinate within 16 of expected: held; Y positive (counter-clockwise).
+*Support:* single-run (twice, identical); re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation 6 of 6 within 2^16 of QROTATE's unit, counter-clockwise · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm C `c_vecs`; log `debug_261112-134447`, lines 613-635.
+*Result:* L616 `$0000_03E8 $4000_0000`; L622 `$0000_0586 $2000_0000`; L630 `$0000_01F4 $25C8_0A3B $0000_012C $0000_0190`.
+
+### EF-186 · For cog-executed `RDLONG` and `WRLONG` at long offsets 1, 2 and 3 and `RDWORD` and `WRWORD` at word offset 3, the access that crosses a long boundary costs one more clock than the aligned access, in all eight hub phases — `CONFIRMED`
+*KB:* `architecture/p2-architecture-mental-model.yaml`
+*Kind:* conformance
+*Relation to the documents:* agrees: CSV:14 and CSV:20 "+1 if crosses hub long" (`p2-architecture-mental-model.yaml` repeats it).
+*Applicability:* Rev C P2, one board, bare, no pins, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 58,800 bytes, SHA-256 `5587df9630480d78c6df582be0a07f3686abc7bab3245be130d4f53b1da64414`; log `debug_261112-134447`.
+*Coverage:* WRLONG and RDLONG at offsets 0..3, WRWORD and RDWORD at 2 and 3, each over 8 hub phases (RDLONG sync, `WAITX k`, GETCT, op, GETCT). **not tested:** RDBYTE/WRBYTE (cannot cross), FIFO-based accesses, hub-exec fetches, forms other than the cog-executed ones listed.
+*Controls:* aligned offset 0 (long) and offset 2 (word) are the references.
+*Support:* single-run; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation +1 in all 8 phases for all 8 crossing forms · conformance satisfies
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-po-bitexact-lut-cordic.spin2` arm A timing; log `debug_261112-134447`, lines 775-802.
+*Result:* WRLONG aligned `9 8 7 6 5 4 3 10`, offset 1 `10 9 8 7 6 5 4 11` (the aligned costs 3..10 and the crossing costs 4..11); RDLONG aligned 9..16 and crossing 10..17 in the same phase order (lines 775-802).
+
+### EF-187 · In two builds (debugger in cog 2, then in cog 1), a measuring cog with the debugger enabled whose only debug interrupt was the INIT one at `COGINIT`, and that executed no `BRK` during a measurement, read the same Goertzel values as a cog without the debugger: 518 of 518 compared values per build — `CONFIRMED`
+*KB:* `architecture/debug_interrupt.yaml`; `architecture/streamer/overview.yaml`; `language/spin2/debug-commands/debug-strategy-guide.yaml`
+*Kind:* characterization · regression (EF-057's 1,000,000-7,000,000 is not reproduced, and its cause is not established)
+*Relation to the documents:* agrees: the Silicon Doc has a debug-enabled cog take a debug interrupt at each COGINIT and leave only by BRK/COGBRK (`silicon-doc-text.txt:2397`, :2498-2517), and nothing in the served YAML says that interrupt alters a read; `debug_interrupt.yaml` and `overview.yaml` state the EF-057 effect without a mechanism ("Not documented: the mechanism"). Silent on whether the INIT interrupt itself perturbs a streamer. EF-057's launched cog ran under the default mask with a probe that "crashed into the single-step debugger's memory dump", an unrecorded program; this run neither reproduces nor explains its 1,000,000-7,000,000 (absolute reads in these logs reach -526,110 and -1,415,139 with no debugger involvement: history carried across bursts and cogs).
+*Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; debug serial 2,000,000 baud; pin P3 only (driven by the measuring cog, nothing attached); build a `test-evidence-trust-pd-goertzel-a.bin` 20,121 bytes, SHA-256 `9eaac145fd5a519e6247c862111a559474e54b8207a5dc49f0ffe735c0b2ebc2` (log `debug_261112-134311`, `DEBUG_COGS` 5, debug cog 2); build b `test-evidence-trust-pd-goertzel-b.bin` 20,121 bytes, SHA-256 `bdaacbf65b06f7abc920fcc617c293dc58b5b3d4217f667e027e2a5de92a7769` (log `debug_261112-134323`, `DEBUG_COGS` 3, debug cog 1); RAM download, 2026-11-12. The two sources differ only on line 178.
+*Coverage:* per build 3 plain trials per cog and 2 BRK trials per cog (NOP runs compared); SINC1 and SINC2 Goertzel reads, 7 non-Goertzel classes, CAL, S = `$8000`, C = -19 / -37; N = 8, 64, 65, 256. The debug cog took one INIT debug interrupt at COGINIT (COGINIT to the first GETCT 42,333 / 42,326 clocks against 707 / 706 without), finished before the first GETCT; no message from cog 0 was in flight during any read. **not tested:** a debug interrupt inside the measurement other than the BRK control of EF-188, message traffic during a read, `DEBUG()`/`BRK` statements executed in the measuring cog outside the control, COGBRK, `DEBUG_COGS` bits for cogs other than 0, 1, 2, cogs 3-7 as the measuring cog, other serial rates, XCONT loops, other Goertzel configurations.
+*Controls:* the BRK control (EF-188): the debug cog's read moved past the burst, XM 1; the non-debug cog's BRK a 2-clock no-op; SINC1 run B, the `$4000` class and the SINC1 sequences reproduce EF-069/EF-070 (`1 1 1`); the non-debug cog's own three trials repeat in every compared cell; CAL +-64 C; BASE 2; LUT 512 of 512; P3 level and XFI at every check.
+*Support:* single-run per build (builds a and b, crossover); 3 repeats of each plain trial per cog inside a build; re-derived by a second reader 2026-11-12 (518 values per build recompared outside the rig)
+*Verdicts:* execution completed · observation NOT PERTURBED (count 0, A:172, B:172) · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pd-goertzel-a.spin2` and `test-evidence-trust-pd-goertzel-b.spin2`; logs `debug_261112-134311` (A) and `debug_261112-134323` (B); `CogN INIT` x5 and `CogN  BRK` x2 for the debug cog per build (A:30,31,42,43,66,101,136; B:25,26,37,38,49,84,119).
+*Result:* `VERDICT EF-057 the debugger in the measuring cog, no BRK: NOT PERTURBED: every compared value of the debug cog equals the other cog's; debug cog 2` (A:172) and `... debug cog 1` (B:172). Equal in the debug and the other cog: class lines e.g. `cls imm-pins -3_135 -6_105 ... 0 1`, sequence `SINC2 N64 -6_498 -12_654 -6_498 -12_654 -44_802 -87_246 ...`, run2 `-106_533 -207_459 -726_693 -1_415_139 ...`; per-trial deltas RA-P -4,845 / -9,435 (SINC1), -620,160 / -1,207,680 (SINC2).
+
+### EF-188 · A `BRK` executed inside a Goertzel read window in a debug-enabled cog delays the read past the end of the burst (RUL 13,331 and 13,323 clocks at 2,000,000 baud) without changing the accumulator; the same `BRK` in a cog without the debugger is a 2-clock no-op — `CONFIRMED`
+*KB:* `language/pasm2/brk.yaml`; `architecture/debug_interrupt.yaml`
+*Kind:* characterization · conformance
+*Relation to the documents:* agrees: `brk.yaml` requires debug interrupts enabled; SD:2491 says BRK in a normal program needs the interrupt enabled from a prior debug ISR (the non-debug no-op and the interrupt in the debug cog both fit); `debug_interrupt.yaml` "Not documented: a clock count for the debug interrupt branch": this adds a whole-ISR measurement, message transmission included. Silent on a streamer's state across the ISR.
+*Applicability:* as EF-187 (builds a and b; the ISR contains the message's serial transmission at 2,000,000 baud).
+*Coverage:* the BRK word of a PASM `debug("BRK")` copied into a 4-clock GETCT-bracketed site, a SINC1 256-clock burst, a read 30 clocks into the burst; 2 trials per cog per build. The delay is the ISR with its message at this baud rate, not a constant (about 11 bytes for the BRK message and 39 for INIT at roughly 1,000 clocks a byte is arithmetic, not measured). **not tested:** other baud rates, BRK codes other than the one `debug("BRK")` emits, a BRK before the burst begins, hub execution, whether the ISR's length depends on the message, other burst lengths.
+*Controls:* the same site holding a NOP in the same trial (NOP twin; RUL 4, XM 0, R1-P -665); RA-P -4,845 from the unread run A in the same trial.
+*Support:* single-run per build; 2 BRK trials per cog; crossover; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation debug cog: RUL 13,331 (cog 2, A:36, 48) and 13,323 (cog 1, B:31, 43), XM 1, R1-P = RA-P = -4,845 (Y -9,435), R2 = R1; non-debug cog: RUL 4, XM 0, R1-P = -665 as its NOP twin (A:29, 41; B:36, 48) · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pd-goertzel-a.spin2` and `-b.spin2`; `CONTROL BRK` lines A:163-170 and B:163-170 (readings 1 / 2 / 1 / 2 in A and 2 / 1 / 2 / 1 in B); logs `debug_261112-134311` and `debug_261112-134323`.
+*Result:* `CONTROL BRK t, ... 1 1 2` (A:165), `NOP run RUL, BRK run RUL, BRK run XM` `4 13_331 1` (A:166); `... 0 1 2` (B:163), `4 13_323 1` (B:164); non-debug `0 0 1` (A:163), `4 4 0` (A:164).
+
+### EF-189 · A fresh cog's first `GETXACC` returns the last value the previous run in that cog read, in a debug-enabled cog as well as in one without: 8 of 8 same-cog pairs per build, both channels — `CONFIRMED`
+*KB:* `language/pasm2/getxacc.yaml`; `architecture/streamer/dds-goertzel.yaml`
+*Kind:* characterization
+*Relation to the documents:* silent (searched `getxacc.yaml`, `dds-goertzel.yaml`, and the Silicon Doc GETXACC passages SD:1285, SD:1604, SD:1608: nothing on state across COGSTOP/COGINIT); extends EF-056 (a fresh cog's first read equalled the previous cog's last read, five times).
+*Applicability:* as EF-187 (builds a and b).
+*Coverage:* per build, 4 pairs per cog (t2..t9 against t0..t7), both channels, last reads from runs ending in a SINC1 or a SINC2 256-clock burst, one fresh COGINIT each. **not tested:** a different cog between runs (the pair is same-cog only), a power-cycle or chip reset between, a long idle between runs, cogs 3-7, a run whose last read was 0 (not scored).
+*Controls:* the debug cog and the other cog; the BRK trials (the debug cog's last read was the whole-burst value -9,196, carried).
+*Support:* single-run per build; 4 of 4 pairs per cog, 8 of 8 per build; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation CARRIED, both cogs, both builds (A:181, 190; B:181, 190) · conformance not applicable
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pd-goertzel-a.spin2` and `-b.spin2`; `RESIDUE` lines A:173-189 and B:173-189; logs `debug_261112-134311` and `debug_261112-134323`.
+*Result:* `RESIDUE t, first read X, last read of the trial before in this cog X, Y` `3 -9_196 -9_196 -17_908` (A:173); `7 -526_110 -526_110 -1_024_530` (A:177); `2 -4_180 -4_180 -8_140` (A:182). Print-only and not part of the claim: the gain of the first SINC1 zero burst of a fresh cog was -19 after SINC1-ended runs and -4,864 (= 256 C) after SINC2-ended runs (A:174..189), recorded in the campaign RESULTS.md as an unexplained observation.
+
+### EF-190 · `GETXACC` clears nothing in any of the seven non-Goertzel streamer command classes: read idle, in the instruction after `XINIT`, about 100 clocks in, and after the command, the reading is unchanged — `CONFIRMED`
+*KB:* `language/pasm2/getxacc.yaml`; `architecture/streamer/dds-goertzel.yaml`
+*Kind:* conformance · characterization (boundary-map of EF-069)
+*Relation to the documents:* contradicts SD:1604 "captured into holding registers and cleared using the GETXACC instruction ... Subsequent GETXACC instructions will return the same values until a new streamer command executes" and SD:1285 / CSV:289 "clear X and Y"; agrees with EF-069 and `getxacc.yaml`. The equality of the four reads alone does not contradict SD:1604's "same values" (a holding-register reread would look the same); the contradiction rests on the cross-class ladder: the baseline B falls by 8 C per class (-3,135, -3,287, -3,439, -3,591, -3,743, -3,895, -4,047, the 8-term preamble each time), so the accumulator was carried through each class's command and three reads and not cleared; CSV:289 ("clear accumulators") is the plainer contradiction. Extends EF-069 from one non-Goertzel mode (`$4000`) to the seven classes of SD:1316-1391.
+*Applicability:* as EF-187 (builds a and b).
+*Coverage:* one command per class, count `$400`, S = 0, D[27:23] cleared at run time: imm->LUT `$0000_0400`, imm->pins `$4000_0400`, RDFAST->LUT `$7002_0400`, RDFAST->pins `$8000_0400`, RDFAST->RGB `$B006_0400`, pins->DACs/WRFAST `$C000_0400`, ADC->DACs/WRFAST `$F002_0400`; B non-zero per class (-3,135 .. -4,047); reads G1 idle, G2 next instruction, G2L at 100 clocks, G3 after; both channels; 3 trials per build in the cog without the debugger (the debug cog's three trials print the same). **not tested:** other mode words in a class (DAC, pin-output or hub-write enables are cleared by the rig), non-zero S, other counts, whether each class's data path produced its output (not observed: the command is evidenced by the XFI flag and its duration only), `XCONT`/`XZERO` forms, GETXACC in the same cycle as a command boundary.
+*Controls:* `$4000` UNCHANGED as EF-069; XMID 0 and XEND 1 each class, each trial (the command ran its count); B non-zero so a clear would show; the SINC1 control held.
+*Support:* single-run per build; 3 repeats per build per cog; two builds; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation UNCHANGED in 7 of 7 classes (A:191-197, B:191-197): G1 = G2 = G2L = G3 = B, X and Y · conformance violates SD:1604 and CSV:289 for the non-Goertzel classes
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pd-goertzel-a.spin2` and `-b.spin2`; `RAW tN cls ...` lines (A:54-60, B:55-61 and the later trials); logs `debug_261112-134311` and `debug_261112-134323`.
+*Result:* `cls imm-pins -3_135 -6_105 -3_135 -6_105 -3_135 -6_105 -3_135 -6_105 -3_135 -6_105 0 1`; `cls imm-LUT -3_287 -6_401` x5 `0 1`; `cls RDFAST-LUT -3_439 -6_697 ...`; `cls RDFAST-pins -3_591 -6_993`; `cls RDFAST-RGB -3_743 -7_289`; `cls pins-DAC -3_895 -7_585`; `cls ADC-DAC -4_047 -7_881` (each followed by XMID 0 XEND 1).
+
+### EF-191 · After a SINC2 Goertzel burst of N clocks the second stage holds C N(N-1)/2, an idle read keeps it, and a SINC2-mode zero-term burst adds the first stage N C on every clock; the next SINC1-mode zero burst adds it once and zeroes it — `CONFIRMED`
+*KB:* `language/pasm2/getxacc.yaml`; `architecture/streamer/dds-goertzel.yaml`
+*Kind:* characterization · boundary-map (scopes EF-070's zero-burst workaround to SINC1)
+*Relation to the documents:* agrees with the accumulation table, SD:1608-1617 (SINC2 `SIN_MUL += ...`, `SIN_ACC += SIN_MUL`); agrees with EF-072's carry model and resolves its scope note ("in SINC2 the E5 zero-burst workaround does not flush the first stage", untested); contradicts the unscoped "A short zero-term burst (same mode ...) after the burst delivers it: the reading then holds all N terms" if applied to SINC2 (`getxacc.yaml`): for SINC2 the reading does not hold N terms and a same-mode zero burst is not a delivery.
+*Applicability:* as EF-187 (builds a and b).
+*Coverage:* N = 64 and 65; sequence: SINC1 zero burst, SINC1 zero burst, SINC2 burst N, 1,000 clocks, idle read, two SINC2 zero bursts (4 clocks, S[15:12] = 0), two SINC1 zero bursts; P3 low, C = -19 (X) and -37 (Y); fixed LUT, NCO `$8000_0000`; 3 trials per build in the cog without the debugger (identical in the debug cog). **not tested:** other N, P3 high, a non-zero first stage at burst start in this rig (EF-072 covers it in streams), XCONT streams, zero bursts of another length, SINC2 with a non-constant term.
+*Controls:* the SINC1 sequences reproduce EF-070 (d1 = (N-1)C, R1b = R1, d2 = C, d3 = d4 = d5 = 0, B = B0s) (`CONTROL ... 1 1 1`); CAL +-64 C.
+*Support:* single-run per build; 3 repeats per build; two builds; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation LAG (d1 -38,304 / -39,520; Y -74,592 / -76,960), HOLDS (R1b = R1), NOT FLUSHED (d2 = d3 = -4,864 / -4,940 = 4 N C; Y -9,472 / -9,620), SINC1 flushes once (d4 = -1,216 / -1,235 = N C, d5 = 0) (A:198-201, B:198-201) · conformance agrees with the accumulation table
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pd-goertzel-a.spin2` and `-b.spin2`; `seq SINC2 N64` / `seq SINC2 N65` lines (A:63-64, B:64-65 and the later trials); logs `debug_261112-134311` and `debug_261112-134323`.
+*Result:* `seq SINC2 N64 -6_498 -12_654 -6_498 -12_654 -44_802 -87_246 -44_802 -87_246 -49_666 -96_718 -54_530 -106_190 -55_746 -108_558 -55_746 -108_558`; `seq SINC2 N65 -55_746 -108_558 -55_746 -108_558 -95_266 -185_518 -95_266 -185_518 -100_206 -195_138 -105_146 -204_758 -106_381 -207_163 -106_381 -207_163`.
+
+### EF-192 · A `GETXACC` inside a running SINC2 Goertzel burst zeroes the second stage and leaves the first stage running: the read plus the next read equal one unread burst — `CONFIRMED`
+*KB:* `language/pasm2/getxacc.yaml`
+*Kind:* characterization · regression (extends EF-069 half B to SINC2)
+*Relation to the documents:* agrees with `getxacc.yaml` (a read inside a Goertzel burst clears and partitions, shown for SINC1) and supplies by direct measurement the premise of its SINC2 constraint ("SINC2's first stage is a running integral GETXACC does not clear"); SD:1608 says ACC is read and cleared, silent on the first stage.
+*Applicability:* as EF-187 (builds a and b).
+*Coverage:* a SINC2 burst N = 256, reads 36 and 100 active clocks in (dly 30, 94), both channels, 3 trials per build in the cog without the debugger; an idle read afterwards. **not tested:** other N or landing points (36 and 100 only; 2..255 allowed), P3 high, XCONT streams.
+*Controls:* the unread SINC2 run A in the same trial: RA-P = -620,160 / -1,207,680 (= C N(N-1)/2); SINC1 run B reproduces EF-069 (landing 35 / 99, dd = 0, R2b = R2); a not-landed filter (none dropped: 12 of 12 landed).
+*Support:* single-run per build; 3 trials x 2 reads x 2 channels = 12 per build; two builds; re-derived by a second reader 2026-11-12
+*Verdicts:* execution completed · observation PARTITIONS (dd = 0 in 12 of 12 per build, A:203, B:203), an idle read after a read inside HOLDS (R2b = R2, A:204, B:204) · conformance not applicable (silent)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pd-goertzel-a.spin2` and `-b.spin2`; `RAW tN run2` lines (A:65, B:66 and the later trials); logs `debug_261112-134311` and `debug_261112-134323`.
+*Result:* `run2 -106_533 -207_459 -726_693 -1_415_139 | -731_709 -1_424_907 -743_679 -1_448_217 4 0 -608_190 -1_184_370 -608_190 -1_184_370 | -613_206 -1_194_138 -707_256 -1_377_288 4 0 -526_110 -1_024_530 -526_110 -1_024_530`: R1-P = -11,970 (i = 36) and -94,050 (i = 100); dd = 0 and 0.
 
 ## Open / pending empirical questions
 
