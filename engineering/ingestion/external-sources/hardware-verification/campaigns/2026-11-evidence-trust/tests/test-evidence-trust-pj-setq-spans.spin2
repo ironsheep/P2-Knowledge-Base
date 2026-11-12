@@ -8,7 +8,9 @@
 ''                BITx, and WRPIN, WXPIN, WYPIN, AKPIN, with RDLONG as the
 ''                EF-108 reference.  F14: SETQ/SETQ2 block count limits, a
 ''                LUT block running past $1FF, the FIFO-slice delay on a block
-''                write, block rates, 3..10-long timing and slice phase.
+''                write, block rates, 3..10-long timing and slice phase.  What
+''                the hub longs for cog $1F8..$1FF hold after SETQ + WRLONG
+''                from cog $000: the registers' live values or the sentinel.
 ''   Manual.....  P2 Knowledge Base
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
@@ -39,7 +41,10 @@
       P32..P39  WRPIN/WXPIN/WYPIN/AKPIN cases: configured one pin at a time
                 in modes that drive nothing (below); the span (base P32)
                 reaches P32..P35 under every reading.
-      P40..P47  the clean-up only: WRPIN #0.
+      P40..P47  the clean-up (WRPIN #0) and the F14 cog-write worker, which
+                drives them through DIRB/OUTB for the register block (below);
+                P0..P7 are driven there through DIRA/OUTA.  Both are cleared
+                before the worker finishes.
     The clean-up worker runs at the start, after a hung run and at the end:
     SETQ #0 then WRPIN #0 on every free pin.  A stopped cog drives nothing
     (EF-105).  At the end every DIR is low and every smart-pin mode is 0.
@@ -138,6 +143,32 @@
     inside it.  The cog write's control also shows hub[$1F8..$1FF]: SD:3276
     says those registers cannot be transferred.  A cog RDLONG count is not
     run: a count reaching $1F8 would write DIRA..OUTB.
+  REGISTER BLOCK  the cog-write worker (SETQ + WRLONG from cog $000, x = 511,
+    512, 600) first sets PTRA, PTRB, DIRA, DIRB, OUTA, OUTB to known values,
+    waits 64 clocks, reads all eight registers PTRA PTRB DIRA DIRB OUTA OUTB
+    INA INB (INA, INB last) before the GETCT that opens the timed pair, does
+    the transfer, reads the eight again (INA, INB first) after the GETCT that
+    closes it, then clears DIRA DIRB OUTA OUTB.  The known values: PTRA
+    RG_PTRA, PTRB RG_PTRB, DIRA $FF and OUTA $A5 (P0..P7), DIRB $FF00 and
+    OUTB $5A00 (P40..P47), so INA[7:0] and INB[15:8] read the driven levels.
+    INA and INB are read before and after because other pins can change
+    between the reads; the comparison covers only the driven pins, INA[7:0]
+    and INB[15:8], since undriven pins carry levels.  Every repeat prints the
+    before, after and hub values.  Pre-registered reading per repeat:
+      LIVE REGISTERS  all eight hub longs equal the registers: PTRA..OUTB
+        each equal to its value before (and after); INA and INB equal, bit
+        by bit on the driven pins, to the value before or after the transfer
+      SENTINEL KEPT   all eight hub longs still SENT (not transferred)
+      OTHER           anything else (the match mask is printed: bits 0..5
+        the six exact registers, 6 INA, 7 INB)
+      NO READING      the run hung, the transfer did not write the image
+        (hub[0], hub[1]), the x = 511 count control was not FULL, or the
+        three repeats disagree
+      RIG FAIL        a register read before is not the value set, a register
+        read after differs from the one before, or a driven pin does not read
+        its driven level in INA or INB before or after
+    The SETQ2 forms move LUT $1F8..$1FF, plain lookup RAM, so they have no
+    comparable case.
   PAST $1FF  SETQ2 #7 with first LUT $1FC, read and write: WRAP / STOP /
     OTHER; control first $100.  ALTD k_ix with $204 before RDLONG 0: the
     D field is 9 bits and ALTD gives D[8:0] (CSV:141): TRUNC9 (LUT $004..
@@ -180,7 +211,7 @@
   HOW TO RUN
     Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
     once; run time not measured; nothing attached (it drives P0-P7 and
-    configures P32-P47); no power-cycle needed; output is on the DEBUG
+    P40-P47 and configures P32-P47); no power-cycle needed; output is on the DEBUG
     terminal; nothing is written to flash.
     Output: legend; F02 CASE lines (one per instruction and layout, raw
     lines after), VERDICT lines per instruction, MAP and SUMMARY lines; F14
@@ -273,7 +304,9 @@ CON ' ---- Rig Parameters ----
   KR_A1           = 6
   KR_HF           = 7
   KR_OUT          = 10                  ' base, nop, dt, ptr delta, cog
-  KOUT_N          = 5
+  KO_RB           = 5                   ' record offsets from KR_OUT: registers before the block write
+  KO_RA           = 13                  ' and after it: PTRA PTRB DIRA DIRB OUTA OUTB INA INB
+  KOUT_N          = 21
   #1, A_LRD, A_LWR, A_CWR, A_LERD, A_LEWR, A_E67, A_OOR, A_FIFO, A_SWEEP
 
   ' F14 hub and cog
@@ -293,11 +326,24 @@ CON ' ---- Rig Parameters ----
   CW_A            = 88                  ' cog-write spot checks use image longs 0, 1, 88, 89
   #0, D_CONST, D_DIFF, D_SUM, D_ADDR, D_CT, D_OTHER
 
+  ' the register block: values set in the cog-write worker before SETQ + WRLONG
+  RG_PTRA         = $0001_2345
+  RG_PTRB         = $0006_789A
+  RG_DIRA         = $0000_00FF          ' P0..P7
+  RG_OUTA         = $0000_00A5
+  RG_DIRB         = $0000_FF00          ' P40..P47
+  RG_OUTB         = $0000_5A00
+  RG_WINB         = $0000_FF00
+  RG_INA_M        = $0000_00FF          ' INA bits compared: the driven pins P0..P7 only
+  RG_INB_M        = $0000_FF00          ' INB bits compared: the driven pins P40..P47 only
+  #30, W_LIVE, W_SENT, W_OTHER, W_NOREAD, W_RIGF
+
 VAR ' ---- Rig State ----
   long  rec[REC_N]
   long  slot[SLOT_N]
   long  raw[48]                         ' first repeat's first-trial snapshot before, after, registers
   long  rcs[NREPS]
+  long  rvd[NREPS]                      ' register-block verdict per repeat
   long  rmk[NREPS]
   long  rqo[NREPS]
   long  rno[NREPS]
@@ -372,6 +418,10 @@ PRI pins_ok() : ok | p
     ok := ok and freepin(p)
   ok := ok and Q_SPAN + 1 <= SPAN_MAX and Q_LUT + 1 <= SPAN_MAX and F_CNT + 1 <= SPAN_MAX
   ok := ok and PA_BASE + SPAN_MAX - 1 <= 31  ' no wrap within DIRA
+  repeat p from 8 to 15
+    if RG_WINB & (1 << p)
+      ok := ok and freepin(32 + p)
+  ok := ok and ((RG_DIRA | RG_OUTA) & !PA_WIN) == 0 and ((RG_DIRB | RG_OUTB) & !RG_WINB) == 0
 
 PRI go(img) : ok | cog, t0
 ' Run one worker in a fresh cog and wait for its DONE.
@@ -431,7 +481,8 @@ PRI tables() : ok | k
   ok := ok and long[@t_setq] == $FD64_0628             ' SETQ #3: 1101011 00L D 000101000 (SD:5317)
   ok := ok and long[@t_skip] == $FD64_0431             ' SKIP #%10: 1101011 00L D 000110001 (CSV:349)
   ok := ok and (long[@t_canc] >> 28) <> $F and (long[@t_canc] & $0FFF_FFFF) == (long[@t_add] & $0FFF_FFFF)
-  ok := ok and cgk(@k_cend) <= K_BUF and cgk(@k_kcid) - cgk(@k_base) == KOUT_N - 1
+  ok := ok and cgk(@k_cend) <= K_BUF and cgk(@k_kcid) - cgk(@k_base) == 4 and cgk(@k_cend) - cgk(@k_base) == KOUT_N
+  ok := ok and cgk(@k_rgb) - cgk(@k_base) == KO_RB and cgk(@k_rga) - cgk(@k_base) == KO_RA
   ok := ok and cgk(@k_code) > CW_A + 1 and cgk(@k_op0) > CW_A + 1
   repeat k from 0 to 1
     ok := ok and long[@k_ent][k] <> SENT and long[@k_ent][CW_A + k] <> SENT
@@ -1128,7 +1179,11 @@ PRI k_count() | op, xi, x, r, c, ctl
           rcs[r] := C_HUNG
         if r == 0
           kraw(op, x)
+        if op == 2
+          rvd[r] := kreg(x, r, rcs[r])
       c := agree3()
+      if op == 2
+        kregsay(x)
       if xi == 0
         ctl := c == K_FULL
         if ctl
@@ -1168,8 +1223,88 @@ PRI kraw(op, x) | b
     rw[9] := nsent(b, HD_N)
     debug("  RAW op ", udec_(op), " x ", udec_(x), " clocks ", udec_(rec[KR_OUT + 2]), " hub[0 1 88 89 511 512 513 x x+1] and not-SENT count ", uhex_long_array_(@rw, 10))
     if op == 2 and x == 511
-      debug("  hub[$1F8..$1FF] after SETQ #511 WRLONG from cog $000 (SD:3276: cannot be transferred) ", uhex_long_array_(b + $1F8 * 4, 8), " not-SENT count ", udec_(nsent(b + $1F8 * 4, 8)))
       debug("  image longs 0 1 88 89 ", uhex_long_(long[@k_ent][0]), " ", uhex_long_(long[@k_ent][1]), " ", uhex_long_(long[@k_ent][CW_A]), " ", uhex_long_(long[@k_ent][CW_A + 1]))
+
+PRI wname(w) : p
+' The name of a register-block reading.
+'
+' @param w - W_xxx
+' @returns p - the string
+
+  case w
+    W_LIVE:   p := string("LIVE REGISTERS: each hub long equals its register")
+    W_SENT:   p := string("SENTINEL KEPT: all eight hub longs still SENT, not transferred")
+    W_OTHER:  p := string("OTHER: see the match masks")
+    W_NOREAD: p := string("NO READING: hung, no transfer, count control not FULL, or the repeats disagree")
+    other:    p := string("RIG FAIL: a register was not the value set, changed across the transfer, or a driven pin did not read its level")
+
+PRI kreg(x, r, cls) : w | j, hubp, vb, va, hv, m, sm, bad
+' Print the register values before and after one cog-write block and the hub
+' longs for cog $1F8..$1FF, and read them: hub long j against register j
+' (PTRA PTRB DIRA DIRB OUTA OUTB exactly, INA and INB bit by bit against the
+' value before or after, under the compared-bits masks).
+'
+' @param x - the count register
+' @param r - the repeat
+' @param cls - the count-limit class of the run (C_HUNG when it hung)
+' @returns w - W_xxx
+
+' Local Variables:
+' @local vb - hub address of the registers read before the block write
+' @local va - hub address of the registers read after it
+' @local m - bit j set when hub long j matches its register
+' @local sm - bit j set when hub long j is SENT
+' @local bad - a register or a driven pin read wrong
+
+  hubp := hd + $1F8 * 4
+  vb := @rec[KR_OUT + KO_RB]
+  va := @rec[KR_OUT + KO_RA]
+  m := 0
+  sm := 0
+  bad := FALSE
+  repeat j from 0 to 7
+    hv := long[hubp][j]
+    if hv == SENT
+      sm |= 1 << j
+    if j < 6
+      if hv == long[vb][j]
+        m |= 1 << j
+      if long[vb][j] <> lookupz(j: RG_PTRA, RG_PTRB, RG_DIRA, RG_DIRB, RG_OUTA, RG_OUTB) or long[va][j] <> long[vb][j]
+        bad := TRUE
+    elseif j == 6
+      if ((hv ^ long[vb][6]) & (hv ^ long[va][6]) & RG_INA_M) == 0
+        m |= 1 << j
+    else
+      if ((hv ^ long[vb][7]) & (hv ^ long[va][7]) & RG_INB_M) == 0
+        m |= 1 << j
+  if ((long[vb][6] ^ RG_OUTA) & RG_DIRA) or ((long[va][6] ^ RG_OUTA) & RG_DIRA)
+    bad := TRUE
+  if ((long[vb][7] ^ RG_OUTB) & RG_DIRB) or ((long[va][7] ^ RG_OUTB) & RG_DIRB)
+    bad := TRUE
+  if cls == C_HUNG
+    w := W_NOREAD
+  elseif long[hd][0] <> long[@k_ent][0] or long[hd][1] <> long[@k_ent][1] or (x == 511 and cls <> K_FULL)
+    w := W_NOREAD
+  elseif bad
+    w := W_RIGF
+  elseif sm == $FF
+    w := W_SENT
+  elseif m == $FF
+    w := W_LIVE
+  else
+    w := W_OTHER
+  debug("  REG x ", udec_(x), " repeat ", udec_(r), " [PTRA PTRB DIRA DIRB OUTA OUTB INA INB] before ", uhex_long_array_(vb, 8), " after ", uhex_long_array_(va, 8), " hub[$1F8..$1FF] ", uhex_long_array_(hubp, 8), " match mask ", uhex_(m), " SENT mask ", uhex_(sm), " class ", udec_(w))
+
+PRI kregsay(x) | r, w
+' The register-block reading of the NREPS repeats: the first's when all agree.
+'
+' @param x - the count register
+
+  w := rvd[0]
+  repeat r from 1 to NREPS - 1
+    if rvd[r] <> w
+      w := W_NOREAD
+  pk(2, x, string("hub[$1F8..$1FF] against the registers (SD:3276); class 30 LIVE, 31 SENTINEL KEPT, 32 OTHER, 33 NO READING, 34 RIG FAIL"), wname(w))
 
 PRI k_end() | op, a, r, c, ctl
 ' A SETQ2 #7 block whose first LUT address is $1FC, read and write;
@@ -1899,10 +2034,37 @@ k_lwr           call    #k_lutpat               ' count limit, LUT to hub
                 call    #k_dtc
                 jmp     #k_fin
 
-k_cwr           getct   k_t0                    ' count limit, cog to hub: reads only
+k_cwr           mov     ptra, ##RG_PTRA         ' count limit, cog to hub: the eight registers
+                mov     ptrb, ##RG_PTRB         ' $1F8..$1FF get known values (pins P0..P7, P40..P47)
+                mov     outa, ##RG_OUTA
+                mov     outb, ##RG_OUTB
+                mov     dira, ##RG_DIRA
+                mov     dirb, ##RG_DIRB
+                waitx   #64                     ' the driven pins settle
+                mov     k_rgb + 0, ptra         ' the registers before the block write
+                mov     k_rgb + 1, ptrb
+                mov     k_rgb + 2, dira
+                mov     k_rgb + 3, dirb
+                mov     k_rgb + 4, outa
+                mov     k_rgb + 5, outb
+                mov     k_rgb + 6, ina
+                mov     k_rgb + 7, inb
+                getct   k_t0
                 setq    k_x
                 wrlong  0, k_hd
                 getct   k_t1
+                mov     k_rga + 6, ina          ' the registers after it
+                mov     k_rga + 7, inb
+                mov     k_rga + 0, ptra
+                mov     k_rga + 1, ptrb
+                mov     k_rga + 2, dira
+                mov     k_rga + 3, dirb
+                mov     k_rga + 4, outa
+                mov     k_rga + 5, outb
+                mov     dira, #0
+                mov     dirb, #0
+                mov     outa, #0
+                mov     outb, #0
                 call    #k_dtc
                 jmp     #k_fin
 
@@ -2127,6 +2289,8 @@ k_nop           long    0
 k_dt            long    0
 k_pd            long    0
 k_kcid          long    0
+k_rgb           long    0[8]                    ' the registers before and after the cog write
+k_rga           long    0[8]
 k_cend          long    0
 
 DAT ' ---- clean-up worker: smart-pin mode 0 on every free pin ----

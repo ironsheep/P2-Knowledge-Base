@@ -461,6 +461,7 @@ PUB main() | pStack
   print_header(pStack)
   start_census()
   sum0 := imgsum()
+  gCan := canok()
   go_r()
   gSum := imgsum() == sum0
   go_0a()

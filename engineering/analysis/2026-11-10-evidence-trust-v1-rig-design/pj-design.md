@@ -192,3 +192,41 @@ name the lookup RAM). F14 touches **no pin**: the streamer has e = 0, dddd = 0.
 
 Wrap of a pin span past P31/P63 (needs non-free pins); ALTx/AUGS between SETQ and a span; SETQ2 before a span; register
 D/S spans; hub execution; cog RDLONG counts reaching $1F8; FIFO load at other rates; WMLONG; more than one part.
+
+## Re-run amendments 2026-11-12
+
+Cause: in the 2026-11-12 run, `SETQ #511` + `WRLONG` from cog $000 wrote eight non-sentinel hub longs for cog $1F8..$1FF
+(`$4CE7 $80000 0 0 0 0 $1F8 $40000200`, log line 1192, repeat 0 only), with no register readout beside them, so the values
+were not identified. SD:3276 says these registers "cannot be transferred". Hypothesis to test, not assumed: the block carried
+the live registers PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB.
+
+Changes (cog-write worker `k_cwr` and its record; the program's other arms are unchanged):
+
+- Before the transfer the worker sets PTRA = `$0001_2345`, PTRB = `$0006_789A`, OUTA = `$A5`, DIRA = `$FF` (P0..P7), OUTB =
+  `$5A00`, DIRB = `$FF00` (P40..P47), waits 64 clocks, reads all eight registers (INA, INB last, just before the opening
+  GETCT), does the timed `SETQ x` + `WRLONG`, reads all eight again (INA, INB first, just after the closing GETCT), then
+  clears DIRA, DIRB, OUTA, OUTB. The captures sit outside the GETCT pair, so the printed clocks are as before. `pins_ok()`
+  checks the new constants against the free set (P0..P7, P40..P47). PTRA/PTRB are not used by the worker after its
+  parameter reads. The 16 record longs follow `k_kcid`; `tables()` checks their positions and that the image ends below $180.
+- Every repeat of x = 511, 512 and 600 prints `REG x r [PTRA PTRB DIRA DIRB OUTA OUTB INA INB] before ... after ... hub[$1F8..$1FF]
+  ...` with the match mask (bit j: hub long j equals register j; bits 6, 7 for INA, INB) and the SENT mask. Previously the hub
+  longs printed for repeat 0 at x = 511 only.
+- INA and INB can change between the reads (undriven pins; P62/P63, the serial lines). INA bits 7:0 and INB bits 15:8 are
+  driven and must read their levels before and after (else RIG FAIL). The INA/INB match is bit by bit: each unmasked bit of
+  the hub long must equal the same bit before or after the transfer. Mask: INA none, INB bits 31:30 (P63, P62) excluded.
+  PTRA..OUTB must equal the value before (the set value) and be unchanged after.
+- SETQ2 forms: no comparable case. LUT $1F8..$1FF are ordinary lookup RAM; the existing $1FC arm already covers them.
+
+Pre-registered reading per repeat (all three repeats must agree, else NO READING):
+
+| Reading | Condition |
+|---|---|
+| LIVE REGISTERS | all eight hub longs match: six exact, INA and INB per the masked bit-by-bit rule |
+| SENTINEL KEPT | all eight hub longs still `$5E5E_5E5E` |
+| OTHER | anything else; the match mask and SENT mask are printed |
+| NO READING | hung; hub[0], hub[1] not the image; x = 511 count class not FULL; repeats disagree |
+| RIG FAIL | a register read before is not the set value, one read after differs, or a driven pin does not read its level |
+
+If the hub longs read `$0001_2345 $0006_789A $FF $FF00 $A5 $5A00` and INA, INB values within the rule, LIVE. If the earlier
+values `$4CE7 $80000 0 0 0 0 $1F8 $40000200` come back unchanged, the block carries something other than the set registers
+(OTHER, the match mask showing which longs differ).

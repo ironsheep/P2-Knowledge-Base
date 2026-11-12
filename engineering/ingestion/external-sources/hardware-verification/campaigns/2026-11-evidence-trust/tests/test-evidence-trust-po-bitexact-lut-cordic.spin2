@@ -129,8 +129,14 @@ ARM C  CORDIC.  X = -k and Y = k - 1 for QMUL k,$FFFF_FFFF, so every value
   QROTATE round trip is printed with its reading.
 
 ARM W  WAITXMT WC / WZ / WCZ with no SETQ, with the XMT flag already set
-  (XINIT of a 4-rollover command, 200 clocks earlier) and with it set during
-  the wait (XINIT 256 rollovers then XCONT), from preset C,Z = 1,1 and 0,0.
+  (SETQ $8000_0000, XINIT of a 256-rollover command, XCONT of a 4-rollover
+  command queued behind it, WAITX #400, so both commands are over) and with
+  it set during the wait (XINIT 256 rollovers then XCONT, no wait), from
+  preset C,Z = 1,1 and 0,0.  Every wait and poll is preceded in the same run
+  by GETBRK D WC, which clears nothing; its XMT bit (bit 10) is printed and
+  gated: in state 0 (flag set before) and in every event-first control run it
+  must be 1, else that cell or control reads RIG FAIL, apart from a missed
+  premise or SETQ control.
   Controls: with SETQ and the event first (the first state's setup, timeout
   100,000 clocks on) the written flags read 0 from preset 1; with SETQ and
   the timeout first they read 1 from preset 0 in 300..600 clocks (CSV:321,
@@ -139,7 +145,8 @@ ARM W  WAITXMT WC / WZ / WCZ with no SETQ, with the XMT flag already set
   buffered behind a perpetual one begins only at the next NCO rollover
   (SD:1407), so with no rollover the streamer is never ready for a new
   command and XMT stays clear (SD:2174-2175).  Premises (separate POLLXMT runs,
-  each at the point the wait would start): XMT set in the first state, clear
+  each at the point the wait would start; POLLXMT consumes the flag, so the
+  in-run control above is the GETBRK): XMT set in the first state, clear
   in the second, clear in the timeout-first state; a missed premise and a
   missed control print as different RIG FAILs.  Readings per form and
   state: CLEARED, SET, UNCHANGED, OTHER; the flag the effect does not name
@@ -194,23 +201,54 @@ ARM A  A word or long that crosses a hub long, seen from another cog.
   reads it R times, counting each pattern, every change, and any value that
   is neither.  Both start from one CT1 target; the writer's window must
   cover the reader's and the reader must see the value change at least R/32
-  times, else RIG FAIL (the cogs did not overlap).  Varying WAITX in both
-  loops moves the relative hub phase.  Controls: the aligned long and the
-  word inside one long must never read torn (else the detector is wrong);
-  the same straddling address written byte by byte must read torn (else the
-  detector cannot see a torn value).  Readings: NO TORN VALUE SEEN in R reads
-  per repeat, or TORN VALUE SEEN (the split may be in the write or the
-  read; not separable).
+  times, else RIG FAIL (the cogs did not overlap).  Controls: the aligned
+  long and the word inside one long must never read torn (else the detector
+  is wrong); the same straddling address written byte by byte must read torn
+  (else the detector cannot see a torn value).  Readings of the fixed pairing
+  (the two cogs as COGINIT gives them, two repeats of one deterministic
+  loop pair, so the repeats add no coverage): NO TORN VALUE SEEN in this one
+  pairing, or TORN VALUE SEEN (the split may be in the write or the read; not
+  separable).
+  Sweep  Every access snaps to its cog's hub window for the slice, so the
+  relative hub phase of two cogs' accesses to one slice is set by which two
+  cogs they are (each cog reaches the next slice on every clock, SD:2999;
+  taking that offset as the cog-number difference is the rig's premise, not
+  the SD's), and the WAITX in the loops and the start time do not change it.
+  The sweep therefore runs the race for seven reader/writer cog pairs, d =
+  (writer - reader) mod 8 = 1..7 (d = 0 needs one cog), and for each pair for
+  four reader start lags of 0..3 clocks, for the four crossing cases and
+  their four controls (aligned long, in-long word, the two byte-by-byte
+  writes).  Per phase and case it prints the runs that overlapped (of 4), the
+  reads, the value changes and the torn values, summed over the lags, and
+  each torn run in full.  Per crossing case the sweep reading is, in this
+  order: RIG FAIL (in some phase the aligned or in-long control read torn,
+  or the byte-by-byte control overlapped in every run and never tore);
+  TORN VALUE SEEN (a torn value in some phase); NO READING (a run hung or
+  the cogs did not provably overlap in some phase); else NO READING with
+  the phases and counts printed.  The
+  fourth pre-registered reading, NOT OBSERVED IN THE TESTED PHASES, needs a
+  positive control showing that a one-clock tear window can be hit by this
+  harness, and none exists: a crossing write puts its two halves on adjacent
+  clocks, a crossing read does too, both in the same slice order (SD:2999),
+  so the read's two samples can never fall either side of the write's one
+  clock; a reader that samples the halves separately (two reads of one slice
+  apart, at least seven clocks) also tears when a whole write falls between
+  them, so it cannot tell a split write from an atomic one.  The widest
+  window the controls show hit is the byte-by-byte write (about eight clocks
+  or more).  The rig therefore never prints NOT OBSERVED IN THE TESTED
+  PHASES, and a clean sweep reads NO READING.
 
 NOT MEASURED
   RETIn in a debug ISR; LUT sharing from odd to even; the CORDIC with other
   commands queued between QMULs; QDIV signed forms; QVECTOR accuracy; other
   streamer states for WAITXMT; straddling writes against aligned reads of
-  one half.  One board, N = 1.
+  one half; a one-clock tear window (no control can show one hit).  One
+  board, N = 1.
 
 HOW TO RUN
   Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
-  once; about 5 s by desk estimate, not measured; nothing attached; no
+  once; about 12 s by desk estimate (the arm A sweep is 224 races of about
+  25 ms), not measured; nothing attached; no
   power-cycle needed; nothing is written to flash.
 }
 
@@ -311,6 +349,9 @@ CON ' ---- Rig Parameters ----
   N_AC            = 8
   N_AT            = 12
   A_REP           = 2
+  N_PH            = 7                   ' relative hub phases swept: reader/writer cog pairs with d = 1..7
+  N_LG            = 4                   ' reader start lags swept, 0..3 clocks
+  N_SC            = 8                   ' cases per phase
 
 VAR ' ---- Rig State ----
   long  rigFail                         ' a canary changed
@@ -344,6 +385,10 @@ VAR ' ---- Rig State ----
   long  rda[N_RND * 2]
   long  sEven
   long  sOdd
+  long  swok[N_PH * N_SC]               ' arm A sweep, per phase and case: runs overlapped, reads, changes, torn
+  long  swrd[N_PH * N_SC]
+  long  swch[N_PH * N_SC]
+  long  swtn[N_PH * N_SC]
 
 PUB main()
 '' Run arms X, L, C, W, S and A and print every reading and verdict.
@@ -1783,18 +1828,19 @@ PRI w_run(st, form, pre, prem) : ok
 ' @param form - 0 WC, 1 WZ, 2 WCZ
 ' @param pre - preset %CZ
 ' @param prem - 1 polls the flag instead of waiting
-' @returns ok - repeated
+' @returns ok - repeated, with the XMT bit of the GETBRK just before the wait also repeated
 
   prep(0)
   setp(0, st)
   setp(1, form)
   setp(2, pre)
   setp(3, prem)
-  ok := run2(@w_ent, 2) == 1
+  ok := run2(@w_ent, 3) == 1
   p4(string("W state, form (0 WC, 1 WZ, 2 WCZ), preset %CZ, poll only"), st, form, pre, prem)
-  p4(string("W     repeated, C, Z, clocks (stamp interval less the pair; holds WAITXMT, and SETQ in states 2, 3)"), ok, rec[R_V], rec[R_V + 1], rec[R_V + 2] - rec[R_V + 3])
+  p4(string("W     repeated, C, Z, clocks (stamp interval less the pair; holds WAITXMT, and SETQ in states 2, 3)"), ok, rec[R_V], rec[R_V + 1], rec[R_V + 3] - rec[R_V + 4])
+  p1(string("W     XMT bit of GETBRK WC just before the wait or poll (clears nothing)"), rec[R_V + 2])
 
-PRI arm_w() | p0x, p1x, p3x, ctlE, ctlT, form, st, c1, z1, c0, z0, ck1, ck0, ok, wr1, wr0, un1, un0, cls
+PRI arm_w() | p0x, p1x, p3x, ctlE, ctlT, ctlB, bkok, form, st, c1, z1, c0, z0, ck1, ck0, ok, wr1, wr0, un1, un0, cls
 ' WAITXMT flag effects with no SETQ.
 '
 
@@ -1804,25 +1850,30 @@ PRI arm_w() | p0x, p1x, p3x, ctlE, ctlT, form, st, c1, z1, c0, z0, ck1, ck0, ok,
   p3x := w_run(3, 0, 0, 1) and rec[R_V] == 0
   ctlE := TRUE
   ctlT := TRUE
+  ctlB := TRUE
   repeat form from 0 to 2
     ok := w_run(2, form, 3, 0)
     ctlE &= ok and w_wr(form, rec[R_V], rec[R_V + 1], 3) == 0
+    ctlB &= ok and rec[R_V + 2] == 1
     ok := w_run(3, form, 0, 0)
-    ck1 := rec[R_V + 2] - rec[R_V + 3]
+    ck1 := rec[R_V + 3] - rec[R_V + 4]
     ctlT &= ok and w_wr(form, rec[R_V], rec[R_V + 1], 0) == 3 and ck1 > 300 and ck1 < 600
   cancheck()
   p3(string("W POLLXMT premises (-1 held, 0 missed): XMT set in state 0, clear after XCONT in state 1, clear with no NCO rollover and a command buffered in state 3"), p0x, p1x, p3x)
   p2(string("W SETQ controls (-1 held, 0 missed): event first wrote 0 from preset 1; timeout first wrote 1 from preset 0 in 300..600 clocks"), ctlE, ctlT)
+  p1(string("W in-run control, state 2 (-1 held, 0 missed): XMT bit of GETBRK WC was 1 just before every event-first wait"), ctlB)
   repeat st from 0 to 1
     repeat form from 0 to 2
       ok := w_run(st, form, 3, 0)
       c1 := rec[R_V]
       z1 := rec[R_V + 1]
-      ck1 := rec[R_V + 2] - rec[R_V + 3]
+      bkok := rec[R_V + 2] == 1
+      ck1 := rec[R_V + 3] - rec[R_V + 4]
       ok &= w_run(st, form, 0, 0)
       c0 := rec[R_V]
       z0 := rec[R_V + 1]
-      ck0 := rec[R_V + 2] - rec[R_V + 3]
+      bkok &= rec[R_V + 2] == 1
+      ck0 := rec[R_V + 3] - rec[R_V + 4]
       if st == 0
         ok &= ck1 <= 10 and ck0 <= 10
       else
@@ -1845,6 +1896,10 @@ PRI arm_w() | p0x, p1x, p3x, ctlE, ctlT, form, st, c1, z1, c0, z0, ck1, ck0, ok,
         pv(nth(@wformn, st * 3 + form), string("RIG FAIL, a POLLXMT premise missed (see the premises line)"))
       elseif not (ctlE and ctlT)
         pv(nth(@wformn, st * 3 + form), string("RIG FAIL, a SETQ control missed while every POLLXMT premise held (see the controls line)"))
+      elseif not ctlB
+        pv(nth(@wformn, st * 3 + form), string("RIG FAIL, the set-up did not raise XMT in the event-first control runs (GETBRK in-run control, see its line)"))
+      elseif st == 0 and not bkok
+        pv(nth(@wformn, st * 3 + form), string("RIG FAIL, the set-up did not raise XMT before this cell's wait (GETBRK in-run control, see the XMT bit lines)"))
       elseif not ok
         pv(nth(@wformn, st * 3 + form), string("NO READING, a run hung or did not repeat, or the wait did not match its state"))
       else
@@ -2210,6 +2265,7 @@ PRI arm_a()
   p0(string("--- ARM A: a word or long that crosses a hub long ---"))
   a_timing()
   a_races()
+  a_sweep()
 
 PRI a_timing() | o, kind, off, st, i, lo, hi, pr, lo0[4], hi0[4], ok
 ' Cost of aligned and crossing accesses over eight hub phases.
@@ -2246,13 +2302,17 @@ PRI a_timing() | o, kind, off, st, i, lo, hi, pr, lo0[4], hi0[4], ok
     else
       pv(string("A timing premise"), string("NO READING"))
 
-PRI a_run(ty, off, patA, patB) : st | cR, cW, t0, tgt, i
+PRI a_run(ty, off, patA, patB, rcg, wcg, lag, say) : st | cR, cW, t0, tgt, i
 ' One race: reader cog and writer cog on one straddling address.
 '
 ' @param ty - 0 long, 1 word, 2 long written byte by byte, 3 word written byte by byte
 ' @param off - byte offset in the straddle buffer
 ' @param patA - first pattern
 ' @param patB - second pattern
+' @param rcg - the reader's cog number, or COGEXEC_NEW
+' @param wcg - the writer's cog number, or COGEXEC_NEW
+' @param lag - clocks added to the reader's start, after the worker's own lag
+' @param say - TRUE prints the two cog numbers
 ' @returns st - 1 finished, 0 hung or no cog
 
   longfill(@sbx, 0, 4)
@@ -2276,8 +2336,9 @@ PRI a_run(ty, off, patA, patB) : st | cR, cW, t0, tgt, i
   longmove(@rec2, @rec, R_V)
   rec2[R_MODE] := 0
   rec2[R_P0 + 4] := A_W
-  cR := coginit(COGEXEC_NEW, @a_ent, @rec)
-  cW := coginit(COGEXEC_NEW, @a_ent, @rec2)
+  rec[R_P0 + 5] := tgt + lag
+  cR := coginit(rcg, @a_ent, @rec)
+  cW := coginit(wcg, @a_ent, @rec2)
   if cR < 0 or cW < 0
     if cR >= 0
       cogstop(cR)
@@ -2296,7 +2357,8 @@ PRI a_run(ty, off, patA, patB) : st | cR, cW, t0, tgt, i
       return 0
   cogstop(cR)
   cogstop(cW)
-  p2(string("A     reader cog, writer cog"), cR, cW)
+  if say
+    p2(string("A     reader cog, writer cog"), cR, cW)
   st := 1
 
 PRI a_races() | c, base, ty, off, patA, patB, rp, st, over, torn, none, cls[N_AC], gA, gP, nm
@@ -2313,7 +2375,7 @@ PRI a_races() | c, base, ty, off, patA, patB, rp, st, over, torn, none, cls[N_AC
     none := TRUE
     over := TRUE
     repeat rp from 0 to A_REP - 1
-      st := a_run(ty, off, patA, patB)
+      st := a_run(ty, off, patA, patB, COGEXEC_NEW, COGEXEC_NEW, 0, TRUE)
       nm := rec[R_V + 2]
       over &= st == 1
       over &= rec[R_V + 5] - rec2[R_V] > 0 and rec2[R_V + 1] - rec[R_V + 6] > 0 and rec[R_V + 4] >= A_R / 32
@@ -2347,9 +2409,68 @@ PRI a_races() | c, base, ty, off, patA, patB, rp, st, over, torn, none, cls[N_AC
     elseif not gP
       pv(nth(@aracen, c), string("RIG FAIL, the byte-by-byte control was never seen torn: the rig cannot see a torn value"))
     elseif cls[c] == 1
-      pv(nth(@aracen, c), string("NO TORN VALUE SEEN, the crossing access was never seen half-done by the other cog in the tested phases (both repeats, overlap proven)"))
+      pv(nth(@aracen, c), string("NO TORN VALUE SEEN in this one pairing (cogs as COGINIT gave them, one deterministic interleaving, overlap proven); no phase coverage is claimed here, see the sweep"))
     else
       pv(nth(@aracen, c), string("TORN VALUE SEEN, the other cog saw the crossing access half-done (write or read split; not separable)"))
+
+PRI a_sweep() | ph, lg, k, c, base, st, rcg, wcg, ix, ia, ib, rig, nr, torn
+' The race over every relative hub phase two distinct cogs can have, with the reader's start moved by clocks.
+' Each phase is a reader/writer cog pair with d = (writer - reader) mod 8 = 1..7 (d = 0 needs one cog); each
+' (phase, case) is run for N_LG reader start lags and summed.  Per phase and case it prints the runs that
+' overlapped, the reads, the value changes and the torn values.
+'
+
+  p0(string("--- ARM A sweep: reader/writer cog pairs, relative hub phase d = (writer - reader) mod 8, reader start lag 0..3 clocks ---"))
+  repeat ph from 0 to N_PH - 1
+    rcg := long[@aph][ph * 2]
+    wcg := long[@aph][ph * 2 + 1]
+    repeat k from 0 to N_SC - 1
+      ix := ph * N_SC + k
+      swok[ix] := 0
+      swrd[ix] := 0
+      swch[ix] := 0
+      swtn[ix] := 0
+    repeat lg from 0 to N_LG - 1
+      repeat k from 0 to N_SC - 1
+        c := long[@asc][k]
+        base := @arace + c * 16
+        st := a_run(long[base][0], long[base][1], long[base][2], long[base][3], rcg, wcg, lg, FALSE)
+        ix := ph * N_SC + k
+        if st == 1
+          if rec[R_V + 5] - rec2[R_V] > 0 and rec2[R_V + 1] - rec[R_V + 6] > 0 and rec[R_V + 4] >= A_R / 32
+            swok[ix]++
+          swrd[ix] += rec[R_V] + rec[R_V + 1] + rec[R_V + 2]
+          swch[ix] += rec[R_V + 4]
+          swtn[ix] += rec[R_V + 2]
+          if k < 4 and rec[R_V + 2] > 0
+            debug("A sweep torn run, d ", udec_((wcg - rcg) & 7), " lag ", udec_(lg), " case ", udec_(c), " torn ", udec_(rec[R_V + 2]), " first torn value ", uhex_long_(rec[R_V + 3]))
+    repeat k from 0 to N_SC - 1
+      ix := ph * N_SC + k
+      debug("A sweep d ", udec_((wcg - rcg) & 7), " cogs ", udec_(rcg), " ", udec_(wcg), " case ", udec_(long[@asc][k]), " runs overlapped of ", udec_(N_LG), " ", udec_(swok[ix]), " reads ", udec_(swrd[ix]), " changes ", udec_(swch[ix]), " torn ", udec_(swtn[ix]))
+  cancheck()
+  repeat k from 0 to 3
+    ib := k == 3 ? 5 : 4                ' the byte-by-byte control of this width (asc index)
+    ia := k == 3 ? 7 : 6                ' the aligned or in-long control of this width
+    rig := FALSE
+    nr := FALSE
+    torn := FALSE
+    repeat ph from 0 to N_PH - 1
+      ix := ph * N_SC + k
+      if swok[ix] < N_LG or swok[ph * N_SC + ib] < N_LG or swok[ph * N_SC + ia] < N_LG
+        nr := TRUE
+      if swtn[ph * N_SC + ia] > 0 or (swok[ph * N_SC + ib] == N_LG and swtn[ph * N_SC + ib] == 0)
+        rig := TRUE
+      if swtn[ix] > 0
+        torn := TRUE
+    c := long[@asc][k]
+    if rig
+      pv(nth(@aracen, c), string("RIG FAIL in the sweep, in some phase the aligned or in-long control read torn or the byte-by-byte control never did (see the sweep lines)"))
+    elseif torn
+      pv(nth(@aracen, c), string("TORN VALUE SEEN in the sweep, in at least one cog pairing (see the torn run lines; write or read split, not separable)"))
+    elseif nr
+      pv(nth(@aracen, c), string("NO READING in the sweep, some run hung or the cogs did not provably overlap (see the sweep lines)"))
+    else
+      pv(nth(@aracen, c), string("NO READING, no torn value in 7 cog pairings (hub phase assumed from cog numbers) x 4 start lags with every control held, but no control can show that a 1-clock window is hit, so absence is not called NOT OBSERVED"))
 
 ' ================================================================ printing
 
@@ -3361,7 +3482,8 @@ w_ent           mov     w_rec, ptra
                 mov     w_c, w_sent
                 mov     w_z, w_sent
                 mov     w_ck, w_sent
-                mov     w_x, w_form             ' entry of the timed wait: 0..2 no SETQ, 3..5 SETQ
+                mov     w_bk, w_sent
+                mov     w_x, w_form            ' entry of the timed wait: 0..2 no SETQ, 3..5 SETQ
                 cmp     w_st, #2                wc
         if_nc   add     w_x, #3
                 add     w_x, #w_tab
@@ -3375,16 +3497,18 @@ w_ent           mov     w_rec, ptra
         if_z    jmp     #w_s2
                 jmp     #w_s3
 w_s0            setq    w_fq                    ' NCO rollover every clock ($8000_0000 = 1, SD:1296, SD:1307)
-                xinit   w_cs, #0                ' 4 rollovers, no pins, no DACs
-                waitx   #200
+                xinit   w_cl, #0                ' 256 rollovers, no pins, no DACs
+                xcont   w_cs, #0                ' 4 rollovers, queued behind it while it runs
+                waitx   #400                    ' past the handover and both ends
                 jmp     #w_go
 w_s1            setq    w_fq
                 xinit   w_cl, #0                ' 256 rollovers
                 xcont   w_cs, #0                ' buffered behind it: the flag clears
                 jmp     #w_go
 w_s2            setq    w_fq
-                xinit   w_cs, #0
-                waitx   #200
+                xinit   w_cl, #0
+                xcont   w_cs, #0
+                waitx   #400
                 getct   w_to
                 add     w_to, w_far
                 jmp     #w_go
@@ -3393,7 +3517,10 @@ w_s3            setxfrq #0                      ' no NCO rollover from here on
                 xcont   w_cx, #0                ' buffered; it starts only at a rollover (SD:1407), so XMT stays clear
                 getct   w_to
                 add     w_to, w_near
-w_go            tjz     w_prem, #.wt
+w_go            getbrk  w_bk                    wc      ' the event flags just before the wait or the poll; clears none
+                shr     w_bk, #10                       ' XMT is bit 10 (SD:2576)
+                and     w_bk, #1
+                tjz     w_prem, #.wt
                 pollxmt                         wc
                 wrc     w_c
                 jmp     #w_out
@@ -3431,8 +3558,8 @@ w_cap           wrc     w_c
                 mov     w_ck, w_t1
                 sub     w_ck, w_t0
 w_out           xinit   #0, #0
-                setq    #3
-                wrlong  w_c, w_wp               ' w_c, w_z, w_ck, w_pair
+                setq    #4
+                wrlong  w_c, w_wp               ' w_c, w_z, w_bk, w_ck, w_pair
                 wrlong  w_donev, w_rec
                 jmp     #$
 
@@ -3452,8 +3579,9 @@ w_tg            long    0
 w_to            long    0
 w_t0            long    0
 w_t1            long    0
-w_c             long    0                       ' w_c, w_z, w_ck, w_pair are one block
+w_c             long    0                       ' w_c, w_z, w_bk, w_ck, w_pair are one block
 w_z             long    0
+w_bk            long    0
 w_ck            long    0
 w_pair          long    0
 w_fq            long    $8000_0000
@@ -3978,7 +4106,13 @@ arace           long    0, 0, $A1A2_A3A4, $B5B6_B7B8
                 long    2, 1, $A1A2_A3A4, $B5B6_B7B8
                 long    3, 3, $0000_A1A2, $0000_B5B6
 
-stn             byte    "HUNG", 0, "REPEATED", 0, "RUNS DIFFER", 0
+' arm A sweep: reader cog, writer cog; d = (writer - reader) mod 8 is 1, 2, 3, 4, 5, 6, 7 in turn
+aph             long    1, 2,  1, 3,  1, 4,  1, 5,  1, 6,  1, 7,  2, 1
+
+' arm A sweep cases, as arace indices: the four crossing cases, the two byte-by-byte controls, the two aligned or in-long controls
+asc             long    1, 2, 3, 4, 6, 7, 0, 5
+
+stn           byte    "HUNG", 0, "REPEATED", 0, "RUNS DIFFER", 0
 lclsn           byte    "OTHER", 0, "AS PREDICTED", 0, "AS THE ALTERNATIVE", 0, "NO READING, hung", 0
 lfamn           byte    "L plain", 0, "L EF-118", 0, "L PTRA forms", 0, "L PTRB forms", 0, "L augmented PTRx index", 0
                 byte    "L register-S address bits", 0, "L PTRx address bits", 0, "L augmented immediate address", 0, "L WRLUT with an index", 0

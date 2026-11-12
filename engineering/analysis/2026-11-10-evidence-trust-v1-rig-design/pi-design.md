@@ -160,3 +160,17 @@ A setup runs in cog, CALLed from the snippet slot `$0A0`, just before the entry 
 - **Why the result happens** (the hub arithmetic) is not shown, as in EF-107.
 - **The GETBRK snapshots are not gated.** If a flag differs between the P run and the T run, the snapshots show it but no verdict uses them.
 - **N = 1 part.**
+
+## Re-run amendments 2026-11-12
+
+Source: `engineering/analysis/2026-11-12-evidence-trust-v1-results/event-premise-design.md` §4.1, §4.2, §4.3. The v1 run could not raise PAT or XMT, because the set-ups made the condition true at the SETPAT and ended on a lone `XINIT` (log-PI:314-316, 346-348). Sections 2.3 (PAT, XMT/XFI/XRO rows), 4 and 5 above are superseded for JPAT, JNPAT, JXMT and JNXMT only. The other 43 instructions' set-ups and cases are unchanged. `.bin` 84,996 bytes, sha256 `f407f9812cef3fce4bc8a7ba8d0861d390d8adb4b62380cb8a08da18d3fca2a4`; DEBUG data 726 of 15,872 bytes (`pnut-ts -d -l`, listing outside the repo).
+
+- **Pin.** P0 is now used, by the PAT set only (`PAT_PIN = 0`, INA bit 0, C = 0). The worker releases it with `FLTL` before it reports, and a stopped worker releases it too. Nothing may be attached to P0. No clock change.
+- **PAT set** (`s_pats`, 10 longs, fits `SN_N = 12`): `DRVL P0`, `WAITX #32`, `MODCZ _clr,_set WCZ` (C=0, Z=1), `SETPAT #1,#1` (mask = match = P0: false now), `WAITX #16`, `DRVH P0` (true), `WAITX #32`, `DRVL P0` (false again), `WAITX #32`. The worker's existing `GETBRK c_snap WC` then reads the flag.
+- **PAT clear** is unchanged (`s_patc`: C=0 Z=0, `SETPAT #0,#0`, no pin).
+- **XMT set** is the new `s_xms` (`ST_XMS`, 6 longs): `SETXFRQ $8000_0000` (`c_xfq`), `XINIT $4000_0100,#0` (`c_xm`, 256 rollovers), `XCONT $4000_0004,#0` (`c_xs`), `WAITX #400`. It sits in the e = 10 position of the SET list. JXFI and JNXFI, JXRO and JNXRO keep `s_xs`. **XMT clear** is unchanged (`s_xmc`).
+- **Control, per run.** `sbad()` tests the worker's existing post-setup `GETBRK WC` word (`snap`): under `ST_PATS` bit 8 must be 1, under `ST_PATC` bit 8 must be 0, under `ST_XMS` bits 10 and 11 must both be 1, under `ST_XMC` bit 10 must be 0. So the "not taken" set-ups are checked as well as the "taken" ones. `run_case` counts runs checked and runs failing, prints them (`flag control after the setup, runs checked n, not as intended k`), and a case with k > 0 prints `RIG FAIL, the setup did not leave the event flag as intended ...` for that case only, ahead of the near-form gates, so a failed flag and a failed branch read differently. A hung run is not checked here (it already fails the near-form gates).
+- **Other edits.** The `sname` and `snp` tables gain the `ST_XMS` entry; the `ST_XS` name now reads "XFI XRO set". `c_report` gains `FLTL #PAT_PIN`.
+- **Hub-phase pairing.** The hub blocks and the far/near forms of each instruction are unchanged (stride, offsets and the `tables()` checks as before); every P, N and T run of one instruction still runs in the same in-place block. The set-ups run in cog; no hub timing is read.
+- **Readings.** Unchanged for the branch itself: LANDS ON LABEL, PC PLUS FIELD, OFF BY k, NOT TAKEN, OTHER, NO READING. New: RIG FAIL for JPAT, JNPAT, JXMT or JNXMT when a set-up did not leave its flag as intended (for example under H-P6, a PAT that nothing raises).
+- **Not checked.** Nothing was run. The `.bin` and listing were compiled (`pnut-ts -d`, exit 0); the new set-up words were read back from the image as hex (the WAITX #32, #400 and RET words match their encodings; the others were not decoded by hand).

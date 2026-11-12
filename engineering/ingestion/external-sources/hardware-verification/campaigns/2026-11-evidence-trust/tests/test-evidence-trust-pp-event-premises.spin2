@@ -1,0 +1,1838 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pp-event-premises.spin2
+''   Purpose....  What raises the PAT event flag after SETPAT, and what
+''                raises the XMT event flag after XINIT, XCONT and XZERO.
+''                PAT: the documented level reading against a transition
+''                into the condition, a change of a masked input while the
+''                condition holds, the reversed-Z transition and the null.
+''                XMT: the documented "ready for a new command" reading
+''                against a queued command taken from the buffer, a taken
+''                command ending, and a level "active and buffer empty".
+''                Pins P0, P1 and P32 only.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  Build
+  pnut-ts -d.  Cog 0 supervises and prints; no other cog has the debugger.
+  Every run is a fresh worker cog (COGINIT COGEXEC_NEW) that writes its
+  record to hub and DONE last; the supervisor stops a worker that has not
+  finished in 20 ms and reports the run as HUNG.  Raw values print before
+  every verdict.  The worker records raw values only; cog 0 computes every
+  verdict.  All worker code runs from cog RAM: no hub execution.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt,
+    cited by line.  PAT flag: SD:2155-2162 (cleared on SETPAT; "set whenever
+    (INA & D) != S ... C=0 and Z=0", "== S ... C=0 and Z=1", INB with C=1;
+    cleared on POLLPAT/WAITPAT/JPAT/JNPAT).  XMT flag: SD:2172-2176 (cleared
+    on XINIT/XZERO/XCONT; "set whenever the streamer is ready for a new
+    command"; cleared on POLLXMT/WAITXMT/JXMT/JNXMT).  GETBRK D WC event
+    bits: SD:2557-2584 (bit 4 SE1, bit 8 PAT, bit 10 XMT, bit 11 XFI, bit 12
+    XRO).  SE1 "pin rises": SD:2255.  NCO $8000_0000 = one rollover per
+    clock: SD:1296.  The single-level command buffer: SD:1311.  Mode
+    $4000 = "imm 32 x 1 -> 1-pin + 1-DAC1": SD:1327; dddd = 0, no DAC
+    output; e = 0, no pin output (SD:1421, SD:1439); D[15:0] = rollover
+    count, $FFFF = perpetual; 'XINIT #0,#0' stops the streamer (SD:1401-1405).
+
+  PINS  P0 and P1 (INA bits 0, 1) and P32 (INB bit 0) only, each named in
+    CON.  pins_ok() checks the constants and the PAT parameter table against
+    each other before anything runs.  Run-time guards in the worker: start
+    and toggle masks ANDed with %11 (OUTA) and %1 (OUTB); in PA11 the worker
+    clears its own OUTA bit 0 and never drives P0; every streamer mode word
+    has D[27:23] (DAC channels and pin-output enable) cleared before use.
+    The worker drives the pins it reads (DIR = 1), so no reading comes from
+    a floating pin; in PA11 cog 0 drives P0.  Cog 0 runs PINCLEAR (DIR 0,
+    WRPIN 0) on P0, P1 and P32 before and after every run and at the end; a
+    stopped worker no longer drives a pin.
+
+  PREAMBLE  Every arm starts with it, because event flags other than INT,
+    XRL, ATN and QMT survive a COGINIT and streamer state may too:
+      XINIT #0,#0 (clears XMT XFI XRO); SETXFRQ $8000_0000 (set explicitly,
+      not left to the cog-start default); MODCZ _clr,_clr; SETPAT #0,#0
+      (park: (INA & 0) != 0, never true); POLLPAT; POLLSE1; in the pin arms
+      (controls, PA1..PA11, PG) DRVL P0, P1, P32 (PA11: P1, P32 only);
+      WAITX #32; GETBRK g0 WC (the CLEAN reading).
+
+  CONTROLS (each can fail)
+    CTL-PIN  P0, P1, P32 each: DRVL, WAITX 32, TESTP -> 0; DRVH, WAITX 32,
+             TESTP -> 1.  All six as expected in all repeats, else the PAT
+             family is RIG FAIL (pin not free or not driven).
+    CTL-SE   P0 low, SETSE1 "P0 rises", WAITX 16, POLLSE1, GETBRK gA; DRVH
+             P0, WAITX 32, GETBRK gB, POLLSE1 WC -> cS.  gA bit 4 = 0, gB bit
+             4 = 1, cS = 1, else the PAT family is RIG FAIL (a pin transition
+             does not reach this cog's event logic, or GETBRK's view is not
+             as assumed).
+    CLEAN    PAT arms and PG: g0 bit 8 = 0 in every repeat, else that arm is
+             RIG FAIL.  XMT arms: not gated (X-N reads g0 bit 10).
+    PIN      every PAT arm records P32:P1:P0 at the start and after each
+             toggle; they must equal the intended levels (PA11: and no ack
+             timeout), else that arm is RIG FAIL.  PG: P0 high after its
+             drive high, low in its keep-low build, else RIG FAIL.
+    CTL-XFI  X-A: f11 and f12 <= 40+2p; X-B: f11 ~1024; every repeat, else
+             the XMT family is RIG FAIL (the streamer did not run as
+             commanded).
+    X-C      f11 ~1280 in every repeat (every hypothesis predicts it), else
+             X-C is RIG FAIL.
+    CTL-NCO0 X-E: gE1 bits 11 and 12 = 0 (NCO 0 holds the streamer) and f11
+             ~1024 after the SETXFRQ, every repeat, else X-E is NO READING.
+    REP      3 repeats.  PAT: signatures identical.  PG/XG: summaries and
+             the dt class identical.  XMT: f10, f11, f12 within 2p of repeat
+             1 (none = none), the same f10 and f11 classes, the same
+             consistent set and the gated bit equal.  Else NO READING.
+    A HUNG repeat makes its arm NO READING.  NO READING never counts toward
+    a hypothesis; a gated arm is left out of the verdict.
+
+  PAT ARMS  PA1..PA11, common sequence (parameters in the table pprm):
+    0 preamble; OUTA[1:0], OUTB[0] := start levels; WAITX 32; pins0
+    1 TESTB sel WC (C: 0 INA, 1 INB); TESTB zsel WZ (Z: 0 !=, 1 ==);
+      SETPAT mask,match; WAITX 32; GETBRK r1 WC
+    2 POLLPAT WC -> c1; WAITX 32; GETBRK r2 WC
+    3 toggle 1 (XOR OUTA/OUTB; PA11: request cog 0); WAITX 32; GETBRK r3 WC;
+      pins1
+    4 POLLPAT WC -> c2; WAITX 32; GETBRK r4 WC
+    5 toggle 2; WAITX 32; GETBRK r5 WC; pins2
+    6 POLLPAT WC -> c3
+    Signature, 8 bits MSB first: r1.8 c1 r2.8 r3.8 c2 r4.8 r5.8 c3.
+    Pre-registered signatures (H-P1 level as documented; H-P3 a transition
+    into the doc condition; H-P3r H-P3 with Z reversed; H-P7 a masked-input
+    change after which the doc condition holds; H-P6 never raised):
+      arm   port C Z  mask/match pins start>t1>t2   cond  P1  P3  P3r P7  P6
+      PA1   INA  0 1  0/0        none                TTT  $FF $00 $00 $00 $00
+      PA2   INA  0 0  0/0        none                FFF  $00 $00 $00 $00 $00
+      PA3   INA  0 1  %1/%1      P0 L>H>L            FTF  $1F $18 $03 $18 $00
+      PA4   INA  0 1  %1/%1      P0 H>L>H            TFT  $FB $03 $18 $03 $00
+      PA5   INA  0 0  %1/%1      P0 H>L>H            FTF  $1F $18 $03 $18 $00
+      PA6   INA  0 0  %1/%1      P0 L>H>L            TFT  $FB $03 $18 $03 $00
+      PA7   INB  1 1  %1/%1      P32 L>H>L, P0 L     FTF  $1F $18 $03 $18 $00
+      PA8   INB  1 1  %1/%1      P32 H>L>H, P0 L     TFT  $FB $03 $18 $03 $00
+      PA9   INA  0 0  %11/%00    P1:P0 01>11>01      TTT  $FF $00 $00 $1B $00
+      PA10  INB  1 0  %1/%1      P32 H>L>H, P0 L     FTF  $1F $18 $03 $18 $00
+      PA11  as PA3, cog 0 drives P0 (worker REQ 1 -> cog 0 high, ack; REQ 2
+            -> cog 0 low, ack; the worker's ack wait times out at 1,000,000
+            clocks)                                  FTF  $1F $18 $03 $18 $00
+    Per arm the hypotheses whose signature equals the reading are its
+    consistent set; a signature in no column is consistent with none.
+  PG  (bit 8 is the flag the consumers clear)  build = DRVL P0, WAITX 32,
+    MODCZ _clr,_set, SETPAT #1,#1, WAITX 32, DRVH P0, WAITX 32.
+    1 build; GETBRK g1; POLLPAT c1; WAITX 32; GETBRK g2; POLLPAT c2
+    2 build; JPAT -> jp; WAITX 32; GETBRK g3
+    3 build; SETQ CT+200; WAITPAT WC -> cw; dt = its clocks (GETCT pair off)
+    4 build without the DRVH (P0 low); JNPAT -> jn
+    Summary g1.8 c1 g2.8 c2 jp g3.8 cw jn: H-P1 %11111101 with dt <= 10;
+    H-P3 and H-P7 %11001001 with dt <= 10; g1.8 = 0 (H-P6, H-P3r) is NO
+    READING; anything else is consistent with no hypothesis.
+  PAT VERDICT  AND of the consistent sets of every arm read (PA1..PA11,
+    PG): one hypothesis -> READING H-Px; none -> OTHER, see raw; several ->
+    UNRESOLVED; no arm read -> NO READING; CTL-PIN or CTL-SE failed -> RIG
+    FAIL.
+
+  XMT ARMS  common: preamble; GETCT pair; GETCT t0; the arm's commands, each
+    XCONT/XZERO between GETCT s0 and GETCT s1 (stall = s1 - s0 - pair);
+    GETBRK gX WC; (X-E: WAITX 200, GETBRK gE1 WC, GETCT t0, SETXFRQ
+    $8000_0000); a GETBRK loop for the window, recording the first elapsed
+    time (from t0) at which bit 10, 11, 12 is set (f10, f11, f12; none =
+    never) and the loop period p; GETBRK gF; POLLXMT cP1; WAITX 32; GETBRK
+    gP; POLLXMT cP2; XINIT #0,#0.  All modes $4000 (no DAC, no pin).
+      X-N   no command (idle after the preamble's stop)          window 2000
+      X-A   XINIT $4000_0004 (4 rollovers)                      2000
+      X-B   XINIT $4000_0400 (1024)                             3000
+      X-C   XINIT $4000_0100 (256), XCONT $4000_0400            3000
+      X-D   X-C plus XCONT $4000_0004 (waits for a buffer slot) 3000
+      X-E   SETXFRQ #0, XINIT $4000_FFFF (perpetual), XCONT
+            $4000_0400, then the X-E sequence above             2000
+      X-F   lone XCONT $4000_0400 on the idle streamer          2000
+      X-F2  lone XZERO $4000_0400 on the idle streamer          2000
+    Classes: "<=40" = [0, 40+2p]; "~N" = [N-20, N+40+2p].
+    Pre-registered f10 per hypothesis (H-X0 set whenever the streamer can
+    take a command; H-X1 set when a queued command is taken from the buffer;
+    H-X2 set when a taken command ends; H-X4 level "active and buffer
+    empty"):
+      arm  quantity            X0              X1      X2      X4
+      X-N  f10 / g0.10         <=40 / 1        none/0  none/0  none/0
+      X-A  f10                 <=40            none    none    <=40
+      X-B  f10                 <=40 or ~1024   none    none    <=40
+      X-C  f10 (gX.10 = 0)     ~256            ~256    ~1280   ~256
+      X-E  f10 (gE1.10 = 0)    <=40            <=40    ~1024   <=40
+    X-D, X-F, X-F2: characterization, not in the verdict.  X-D f10: ~ the
+    end of the third command's stall, ~1280, none or other; stalls
+    IMMEDIATE (<= 4) or WAITED.  X-F, X-F2: f10 none / <=40 / ~1024 / other,
+    and f11 likewise (whether a command taken from idle raises XMT, and
+    whether it runs its count).
+  XG  (bit 10 is the flag the consumers clear)  build = XINIT $4000_0100,
+    XCONT $4000_0400, WAITX 1500 (past both commands).
+    1 build; GETBRK g1; POLLXMT c1; WAITX 32; GETBRK g2; POLLXMT c2
+    2 build; JXMT -> jx; WAITX 32; GETBRK g3
+    3 build; SETQ CT+200; WAITXMT WC -> cw; dt (GETCT pair off)
+    4 XINIT $4000_0100 alone, WAITX 1500; GETBRK gn; JNXMT -> jn
+    Summary g1.10 c1 g2.10 c2 jx g3.10 cw jn: %11001001 with dt <= 10 is
+    AS PREDICTED; g1.10 = 0 is NO READING; else OTHER.  Not in the verdict.
+  XMT VERDICT  AND of the consistent sets of X-N, X-A, X-B, X-C, X-E read:
+    READING H-Xn / OTHER, see raw / UNRESOLVED / NO READING; CTL-XFI failed
+    -> RIG FAIL.
+
+  NOT MEASURED  WAITPAT/WAITXMT without a timeout; interrupts on PAT or XMT;
+    streamer modes other than $4000; NCO rates other than 1 and 0; pins
+    other than P0, P1, P32; INB arms with Z = 0 start-low and Z = 1 with the
+    P1 shape.  One board.
+
+  HOW TO RUN
+    Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
+    once, well under 1 s of test time plus the output; output is on the
+    DEBUG terminal; nothing is written to flash.  Output: legend; HUNG lines
+    if any; per arm its RAW lines (one per repeat) and its reading; the PAT
+    and XMT VERDICT lines; PINS; END.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001
+
+  ' the only pins any step may touch
+  P_A0            = 0                   ' INA/OUTA bit 0
+  P_A1            = 1                   ' INA/OUTA bit 1
+  P_B0            = 32                  ' INB/OUTB bit 0
+  PM_A0           = 1 << P_A0           ' SETPAT mask/match bit of P0
+
+  ' streamer mode words: mode %0100, dddd = 0, e = 0 (SD:1327, :1421, :1439)
+  XW_4            = $4000_0004          ' 4 rollovers
+  XW_256          = $4000_0100          ' 256
+  XW_1K           = $4000_0400          ' 1024
+  XW_P            = $4000_FFFF          ' perpetual
+  XW_GUARD        = $0F80_0000          ' D[27:24] DAC channels, D[23] pin-output enable
+  NCO_1           = $8000_0000          ' one rollover per clock (SD:1296)
+
+  ' hub record (longs)
+  R_DONE          = 0
+  R_ARM           = 1
+  R_REQ           = 2                   ' PA11: the worker asks cog 0 to drive P0 (1 high, 2 low)
+  R_ACK           = 3                   ' PA11: cog 0 has driven it
+  R_PRM           = 4                   ' PAT parameters
+  NPRM            = 9
+  R_D             = 13                  ' data
+  ND              = 19
+  REC_N           = 32
+  SENT            = $5E5E_5E5E
+  DONE_V          = $0D0E_0D0E
+  NONE            = $FFFF_FFFF
+
+  ' PAT parameter indices
+  Q_SEL           = 0                   ' C at SETPAT: 0 INA, 1 INB
+  Q_ZSEL          = 1                   ' Z at SETPAT: 0 !=, 1 ==
+  Q_MASK          = 2
+  Q_MATCH         = 3
+  Q_SA            = 4                   ' start OUTA[1:0]
+  Q_SB            = 5                   ' start OUTB[0]
+  Q_TA            = 6                   ' toggle OUTA[1:0]
+  Q_TB            = 7                   ' toggle OUTB[0]
+  Q_C0D           = 8                   ' 1: cog 0 drives P0
+
+  ' data indices: every arm
+  K_G0            = 0                   ' GETBRK WC after the preamble
+  ' PAT arms
+  K_R1            = 1
+  K_C1            = 2
+  K_R2            = 3
+  K_R3            = 4
+  K_C2            = 5
+  K_R4            = 6
+  K_R5            = 7
+  K_C3            = 8
+  K_P0            = 9                   ' pins: bit 0 P0, bit 1 P1, bit 2 P32
+  K_P1            = 10
+  K_P2            = 11
+  K_TO            = 12                  ' PA11 ack timeouts
+  ' PG and XG
+  G_G1            = 1
+  G_C1            = 2
+  G_G2            = 3
+  G_C2            = 4
+  G_J             = 5                   ' JPAT / JXMT taken
+  G_G3            = 6
+  G_CW            = 7
+  G_DT            = 8                   ' raw clocks GETCT to GETCT around SETQ + WAITxxx
+  G_JN            = 9                   ' JNPAT / JNXMT taken
+  G_X1            = 10                  ' PG: pins after the drive high; XG: GETBRK before the JNXMT
+  G_X2            = 11                  ' PG: pins in the keep-low build
+  G_PAIR          = 12
+  ' XMT arms
+  X_PAIR          = 1
+  X_GX            = 2
+  X_GE1           = 3
+  X_F10           = 4
+  X_F11           = 5
+  X_F12           = 6
+  X_N             = 7                   ' loop samples
+  X_E1            = 8                   ' elapsed at the first sample
+  X_EN            = 9                   ' elapsed at the last sample
+  X_GF            = 10
+  X_CP1           = 11
+  X_GP            = 12
+  X_CP2           = 13
+  X_DS1           = 14                  ' s1 - s0 around the first XCONT/XZERO
+  X_DS2           = 15                  ' s3 - s2 around X-D's third command
+  X_TEND          = 16                  ' X-D: s3 - t0
+  ' controls
+  C_LO            = 1                   ' CTL-PIN reads after DRVL, bit 0 P0, 1 P1, 2 P32
+  C_HI            = 2                   ' after DRVH
+  S_GA            = 1
+  S_GB            = 2
+  S_CS            = 3
+
+  ' arms, in run order: controls first
+  #0, A_CPIN, A_CSE, A_PA1, A_PA2, A_PA3, A_PA4, A_PA5, A_PA6, A_PA7, A_PA8, A_PA9, A_PA10, A_PA11, A_PG
+  A_XN, A_XA, A_XB, A_XC, A_XD, A_XE, A_XF, A_XF2, A_XG, NARM
+
+  NREP            = 3
+  STEP_CLK        = _clkfreq / 1000 * 20 ' 20 ms step limit
+  ACK_TO          = 1_000_000
+
+  ' arm status
+  #0, ST_READ, ST_FAM, ST_HUNG, ST_CLEAN, ST_PIN, ST_CTL, ST_PREM, ST_REP
+
+  ' time classes
+  #0, C_NONE, C_LE40, C_256, C_1024, C_1280, C_SEND, C_OTH
+
+  LB_N            = 240
+
+VAR ' ---- Rig State ----
+  long  rec[REC_N]
+  long  tab[NARM * NREP * REC_N]        ' every run's record
+  long  hung[NARM * NREP]
+  long  famp                            ' PAT family controls passed
+  long  famx                            ' XMT family control passed
+  long  lp
+  byte  lbuf[LB_N]
+
+PUB main() | a, r
+'' Check the constants, run every arm NREP times, judge, restore the pins.
+''
+
+  p0(string("=== test-evidence-trust-pp-event-premises ==="))
+  p0(string("EVTP PAT/XMT event-premise probe; pins P0 P1 P32 only; 200 MHz; NREP 3; step limit 20 ms"))
+  p0(string("legend GETBRK WC bits: 4 SE1, 8 PAT, 10 XMT, 11 XFI, 12 XRO (SD:2557-2584); pins %abc = P32 P1 P0"))
+  p0(string("legend PAT sig = r1.8 c1 r2.8 r3.8 c2 r4.8 r5.8 c3 (MSB first); hyp %abcde = P1 P3 P3r P7 P6"))
+  p0(string("legend PG/XG sum = g1 c1 g2 c2 j g3 cw jn (MSB first; g = bit 8 for PG, bit 10 for XG)"))
+  p0(string("legend XMT f10 f11 f12 = clocks from t0 to the first loop sample with bit 10 11 12 set; p = loop period; hyp %abcd = X0 X1 X2 X4"))
+  if not pins_ok()
+    p0(string("RIG FAIL: a pin, streamer-mode or layout constant is outside the rig's set; nothing runs"))
+  else
+    pinsoff()
+    repeat a from 0 to NARM - 1
+      repeat r from 0 to NREP - 1
+        run1(a, r)
+    pinsoff()
+    ctl_judge()
+    pat_judge()
+    xmt_judge()
+    pinsoff()
+    p0(string("PINS: P0, P1, P32 cleared (DIR 0, WRPIN 0)"))
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ---------------------------------------------------------------- common
+
+PRI pins_ok() : ok | i, sa, sb, oa, ob
+' A check of the constants and tables against each other: the pins are P0,
+' P1, P32; every streamer mode word is mode %0100 with no DAC and no pin
+' output; the PAT table names only OUTA[1:0] and OUTB[0], and PA11 never
+' sets OUTA bit 0; the record and the worker's registers are laid out as
+' the supervisor indexes them.
+'
+' @returns ok - TRUE when they are
+
+  ok := P_A0 == 0 and P_A1 == 1 and P_B0 == 32
+  ok := ok and (XW_4 & XW_GUARD) == 0 and (XW_256 & XW_GUARD) == 0 and (XW_1K & XW_GUARD) == 0 and (XW_P & XW_GUARD) == 0
+  ok := ok and (XW_4 >> 28) == 4 and (XW_256 >> 28) == 4 and (XW_1K >> 28) == 4 and (XW_P >> 28) == 4
+  repeat i from 0 to A_PA11 - A_PA1
+    sa := pp(i, Q_SA)
+    sb := pp(i, Q_SB)
+    oa := pp(i, Q_TA)
+    ob := pp(i, Q_TB)
+    ok := ok and sa <= %11 and oa <= %11 and sb <= 1 and ob <= 1 and pp(i, Q_SEL) <= 1 and pp(i, Q_ZSEL) <= 1
+    ok := ok and pp(i, Q_MASK) <= %11 and pp(i, Q_MATCH) <= %11 and pp(i, Q_C0D) <= 1
+    if pp(i, Q_C0D)
+      ok := ok and (sa & 1) == 0 and (oa & 1) == 0
+  ok := ok and R_PRM + NPRM == R_D and R_D + ND == REC_N
+  ok := ok and @u_c0d - @h_done == (R_PRM + NPRM - 1) * 4 and @d18 - @d0 == (ND - 1) * 4
+  ok := ok and (@w_ent & 3) == 0 and (@w_end - @w_ent) >> 2 < $1F0
+
+PRI pinsoff()
+' DIR 0 and WRPIN 0 on every pin the rig may touch.
+'
+
+  pinclear(P_A0 addpins 1)
+  pinclear(P_B0)
+
+PRI pp(i, k) : v
+' A PAT parameter.
+'
+' @param i - the PAT arm, 0 = PA1
+' @param k - the parameter index
+' @returns v - the value
+
+  v := byte[@pprm][i * NPRM + k]
+
+PRI run1(a, r) | i, cog, tst, ok
+' Run one arm once in a fresh worker and store its record.
+'
+' @param a - the arm
+' @param r - the repeat, 0..NREP-1
+
+  longfill(@rec, SENT, REC_N)
+  rec[R_ARM] := a
+  rec[R_REQ] := 0
+  rec[R_ACK] := 0
+  longfill(@rec[R_PRM], 0, NPRM)
+  if a >= A_PA1 and a <= A_PA11
+    repeat i from 0 to NPRM - 1
+      rec[R_PRM + i] := pp(a - A_PA1, i)
+  rec[R_DONE] := 0
+  pinsoff()
+  if a == A_PA11
+    pinlow(P_A0)                        ' PA11 start level, driven by cog 0
+  ok := FALSE
+  cog := coginit(COGEXEC_NEW, @w_ent, @rec)
+  tst := getct()
+  if cog >= 0
+    repeat
+      if rec[R_DONE] == DONE_V
+        ok := TRUE
+        quit
+      if a == A_PA11
+        if rec[R_REQ] == 1 and rec[R_ACK] == 0
+          pinhigh(P_A0)
+          rec[R_ACK] := 1
+        elseif rec[R_REQ] == 2 and rec[R_ACK] == 1
+          pinlow(P_A0)
+          rec[R_ACK] := 2
+      if getct() - tst > STEP_CLK
+        quit
+    cogstop(cog)
+  pinsoff()
+  longmove(@tab[(a * NREP + r) * REC_N], @rec, REC_N)
+  hung[a * NREP + r] := not ok
+  if not ok
+    ls(string("HUNG "))
+    la(aname(a))
+    lc(" ")
+    ld(r + 1)
+    lo()
+
+PRI dv(a, r, k) : v
+' A data long of a stored run.
+'
+' @param a - the arm
+' @param r - the repeat
+' @param k - the data index
+' @returns v - the long
+
+  v := tab[(a * NREP + r) * REC_N + R_D + k]
+
+PRI hg(a, r) : h
+' Whether a run hung.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns h - TRUE when it did not report in the step limit
+
+  h := hung[a * NREP + r]
+
+PRI bt(v, n) : b
+' One bit.
+'
+' @param v - the value
+' @param n - the bit number
+' @returns b - 0 or 1
+
+  b := (v >> n) & 1
+
+' ---------------------------------------------------------------- controls
+
+PRI ctl_judge() | r, ok
+' CTL-PIN and CTL-SE: raw lines, then pass or fail; both gate the PAT family.
+'
+
+  ok := TRUE
+  repeat r from 0 to NREP - 1
+    rawhead(A_CPIN, r)
+    la(string(" lo "))
+    lb(dv(A_CPIN, r, C_LO), 3)
+    la(string(" hi "))
+    lb(dv(A_CPIN, r, C_HI), 3)
+    lo()
+    if hg(A_CPIN, r) or dv(A_CPIN, r, C_LO) <> %000 or dv(A_CPIN, r, C_HI) <> %111
+      ok := FALSE
+  if ok
+    p0(string("CTL PIN: PASS, P0 P1 P32 read 0 after DRVL and 1 after DRVH in every repeat"))
+  else
+    p0(string("CTL PIN: FAIL (expected lo %000 hi %111 in every repeat): PAT family RIG FAIL"))
+  famp := ok
+  ok := TRUE
+  repeat r from 0 to NREP - 1
+    rawhead(A_CSE, r)
+    la(string(" gA "))
+    lh(dv(A_CSE, r, S_GA))
+    la(string(" gB "))
+    lh(dv(A_CSE, r, S_GB))
+    la(string(" cS "))
+    ld(dv(A_CSE, r, S_CS))
+    lo()
+    if hg(A_CSE, r) or bt(dv(A_CSE, r, S_GA), 4) <> 0 or bt(dv(A_CSE, r, S_GB), 4) <> 1 or dv(A_CSE, r, S_CS) <> 1
+      ok := FALSE
+  if ok
+    p0(string("CTL SE: PASS, gA bit 4 = 0, gB bit 4 = 1, cS = 1 in every repeat"))
+  else
+    p0(string("CTL SE: FAIL (expected gA.4 0, gB.4 1, cS 1 in every repeat): PAT family RIG FAIL"))
+  famp := famp and ok
+
+' ---------------------------------------------------------------- PAT
+
+PRI sig(a, r) : s | b
+' The 8-bit PAT signature r1.8 c1 r2.8 r3.8 c2 r4.8 r5.8 c3, MSB first.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns s - the signature
+
+  s := bt(dv(a, r, K_R1), 8) << 7
+  s |= (dv(a, r, K_C1) & 1) << 6
+  s |= bt(dv(a, r, K_R2), 8) << 5
+  s |= bt(dv(a, r, K_R3), 8) << 4
+  s |= (dv(a, r, K_C2) & 1) << 3
+  s |= bt(dv(a, r, K_R4), 8) << 2
+  s |= bt(dv(a, r, K_R5), 8) << 1
+  s |= dv(a, r, K_C3) & 1
+
+PRI patarm(a) : st, s, ag, cm | i, r, e0, e1, h, cl, pn
+' One PAT arm's status and reading.
+'
+' @param a - the arm, A_PA1..A_PA11
+' @returns st - the status
+' @returns s - repeat 1's signature
+' @returns ag - repeats whose signature equals repeat 1's
+' @returns cm - the consistent set, %P1 P3 P3r P7 P6
+
+  i := a - A_PA1
+  s := sig(a, 0)
+  e0 := pp(i, Q_SA) | (pp(i, Q_SB) << 2)
+  if pp(i, Q_C0D)
+    e1 := e0 ^ %001
+  else
+    e1 := e0 ^ (pp(i, Q_TA) | (pp(i, Q_TB) << 2))
+  ag := 0
+  h := FALSE
+  cl := TRUE
+  pn := TRUE
+  repeat r from 0 to NREP - 1
+    if hg(a, r)
+      h := TRUE
+    else
+      if sig(a, r) == s
+        ag++
+      if bt(dv(a, r, K_G0), 8)
+        cl := FALSE
+      if dv(a, r, K_P0) <> e0 or dv(a, r, K_P1) <> e1 or dv(a, r, K_P2) <> e0 or dv(a, r, K_TO) <> 0
+        pn := FALSE
+  cm := 0
+  repeat r from 0 to 4
+    if byte[@ppred][i * 5 + r] == s
+      cm |= 1 << (4 - r)
+  if not famp
+    st := ST_FAM
+  elseif h
+    st := ST_HUNG
+  elseif not cl
+    st := ST_CLEAN
+  elseif not pn
+    st := ST_PIN
+  elseif ag <> NREP
+    st := ST_REP
+  else
+    st := ST_READ
+
+PRI gsum(a, r, b) : s, dk
+' The PG/XG summary g1 c1 g2 c2 j g3 cw jn, MSB first, and the dt class.
+'
+' @param a - A_PG or A_XG
+' @param r - the repeat
+' @param b - the GETBRK bit: 8 or 10
+' @returns s - the summary
+' @returns dk - TRUE when dt = raw - GETCT pair <= 10
+
+  s := bt(dv(a, r, G_G1), b) << 7
+  s |= (dv(a, r, G_C1) & 1) << 6
+  s |= bt(dv(a, r, G_G2), b) << 5
+  s |= (dv(a, r, G_C2) & 1) << 4
+  s |= (dv(a, r, G_J) & 1) << 3
+  s |= bt(dv(a, r, G_G3), b) << 2
+  s |= (dv(a, r, G_CW) & 1) << 1
+  s |= dv(a, r, G_JN) & 1
+  dk := dv(a, r, G_DT) - dv(a, r, G_PAIR) <= 10
+
+PRI pgarm() : st, s, dk, ag, cm | r, sx, dx, h, cl, pn, pr
+' The PG arm's status and reading.
+'
+' @returns st - the status
+' @returns s - repeat 1's summary
+' @returns dk - repeat 1's dt class
+' @returns ag - repeats whose summary and dt class equal repeat 1's
+' @returns cm - the consistent set, %P1 P3 P3r P7 P6
+
+  s, dk := gsum(A_PG, 0, 8)
+  ag := 0
+  h := FALSE
+  cl := TRUE
+  pn := TRUE
+  pr := TRUE
+  repeat r from 0 to NREP - 1
+    if hg(A_PG, r)
+      h := TRUE
+    else
+      sx, dx := gsum(A_PG, r, 8)
+      if sx == s and dx == dk
+        ag++
+      if bt(dv(A_PG, r, K_G0), 8)
+        cl := FALSE
+      if dv(A_PG, r, G_X1) <> %001 or dv(A_PG, r, G_X2) <> %000
+        pn := FALSE
+      if bt(dv(A_PG, r, G_G1), 8) == 0
+        pr := FALSE
+  cm := 0
+  if s == %1111_1101 and dk
+    cm := %10000
+  elseif s == %1100_1001 and dk
+    cm := %01010
+  if not famp
+    st := ST_FAM
+  elseif h
+    st := ST_HUNG
+  elseif not cl
+    st := ST_CLEAN
+  elseif not pn
+    st := ST_PIN
+  elseif not pr
+    st := ST_PREM
+  elseif ag <> NREP
+    st := ST_REP
+  else
+    st := ST_READ
+
+PRI pat_judge() | a, r, st, s, dk, ag, cm, all, nr
+' Every PAT arm's raw lines and reading, then the PAT verdict.
+'
+
+  all := %11111
+  nr := 0
+  repeat a from A_PA1 to A_PA11
+    repeat r from 0 to NREP - 1
+      rawhead(a, r)
+      la(string(" g0 "))
+      lh(dv(a, r, K_G0))
+      la(string(" r1 "))
+      lh(dv(a, r, K_R1))
+      la(string(" c1 "))
+      ld(dv(a, r, K_C1))
+      la(string(" r2 "))
+      lh(dv(a, r, K_R2))
+      la(string(" r3 "))
+      lh(dv(a, r, K_R3))
+      la(string(" c2 "))
+      ld(dv(a, r, K_C2))
+      la(string(" r4 "))
+      lh(dv(a, r, K_R4))
+      la(string(" r5 "))
+      lh(dv(a, r, K_R5))
+      la(string(" c3 "))
+      ld(dv(a, r, K_C3))
+      la(string(" pins "))
+      lb(dv(a, r, K_P0), 3)
+      lc(" ")
+      lb(dv(a, r, K_P1), 3)
+      lc(" ")
+      lb(dv(a, r, K_P2), 3)
+      la(string(" ackto "))
+      ld(dv(a, r, K_TO))
+      la(string(" sig "))
+      lb(sig(a, r), 8)
+      lo()
+    st, s, ag, cm := patarm(a)
+    ls(aname(a))
+    la(string(": "))
+    if st == ST_READ
+      la(string("READING sig "))
+      lb(s, 8)
+      la(string(" hyp "))
+      lb(cm, 5)
+      la(string(" of P1 P3 P3r P7 P6, agree "))
+      ld(ag)
+      all &= cm
+      nr++
+    else
+      lstat(st)
+      la(string(", sig "))
+      lb(s, 8)
+      la(string(" agree "))
+      ld(ag)
+    lo()
+  repeat r from 0 to NREP - 1
+    rawhead(A_PG, r)
+    la(string(" g0 "))
+    lh(dv(A_PG, r, K_G0))
+    la(string(" g1 "))
+    lh(dv(A_PG, r, G_G1))
+    la(string(" c1 "))
+    ld(dv(A_PG, r, G_C1))
+    la(string(" g2 "))
+    lh(dv(A_PG, r, G_G2))
+    la(string(" c2 "))
+    ld(dv(A_PG, r, G_C2))
+    la(string(" jp "))
+    ld(dv(A_PG, r, G_J))
+    la(string(" g3 "))
+    lh(dv(A_PG, r, G_G3))
+    la(string(" cw "))
+    ld(dv(A_PG, r, G_CW))
+    la(string(" dtraw "))
+    ld(dv(A_PG, r, G_DT))
+    la(string(" pair "))
+    ld(dv(A_PG, r, G_PAIR))
+    la(string(" jn "))
+    ld(dv(A_PG, r, G_JN))
+    la(string(" pins "))
+    lb(dv(A_PG, r, G_X1), 3)
+    lc(" ")
+    lb(dv(A_PG, r, G_X2), 3)
+    s, dk := gsum(A_PG, r, 8)
+    la(string(" sum "))
+    lb(s, 8)
+    lo()
+  st, s, dk, ag, cm := pgarm()
+  ls(string("PG: "))
+  if st == ST_READ
+    la(string("READING sum "))
+    lb(s, 8)
+    if cm == %10000
+      la(string(" LEVEL (H-P1 row)"))
+    elseif cm == %01010
+      la(string(" CONSUMED, NOT RE-SET (H-P3/H-P7 row)"))
+    else
+      la(string(" OTHER, see raw"))
+    la(string(" dt<=10 "))
+    ld(dk & 1)
+    la(string(" hyp "))
+    lb(cm, 5)
+    la(string(" of P1 P3 P3r P7 P6, agree "))
+    ld(ag)
+    all &= cm
+    nr++
+  else
+    lstat(st)
+    la(string(", sum "))
+    lb(s, 8)
+    la(string(" agree "))
+    ld(ag)
+  lo()
+  ls(string("VERDICT PAT: "))
+  if not famp
+    la(string("RIG FAIL (CTL-PIN or CTL-SE failed; no PAT reading)"))
+  elseif nr == 0
+    la(string("NO READING (no arm gave a reading)"))
+  else
+    if all == 0
+      la(string("OTHER, see raw"))
+    elseif (all & (all - 1)) == 0
+      la(string("READING H-"))
+      la(pname(all))
+    else
+      la(string("UNRESOLVED"))
+    la(string(" (consistent "))
+    lb(all, 5)
+    la(string(" of P1 P3 P3r P7 P6; arms read "))
+    ld(nr)
+    la(string(" of 12)"))
+  lo()
+
+' ---------------------------------------------------------------- XMT
+
+PRI xp(a, r) : p | n
+' The GETBRK loop period of a run, rounded up.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns p - clocks per sample
+
+  n := dv(a, r, X_N)
+  if n > 1
+    p := (dv(a, r, X_EN) - dv(a, r, X_E1) + n - 2) / (n - 1)
+  else
+    p := 0
+
+PRI near(v, n, p) : y
+' Whether a time is in the class "~n" = [n-20, n+40+2p].
+'
+' @param v - the time, NONE when never
+' @param n - the centre
+' @param p - the loop period
+' @returns y - TRUE when it is
+
+  y := v <> NONE and v >= n - 20 and v <= n + 40 + 2 * p
+
+PRI xcls(v, p) : c
+' The class of a time: none, <=40, ~256, ~1024, ~1280, other.
+'
+' @param v - the time, NONE when never
+' @param p - the loop period
+' @returns c - the class
+
+  if v == NONE
+    c := C_NONE
+  elseif v >= 0 and v <= 40 + 2 * p
+    c := C_LE40
+  elseif near(v, 256, p)
+    c := C_256
+  elseif near(v, 1024, p)
+    c := C_1024
+  elseif near(v, 1280, p)
+    c := C_1280
+  else
+    c := C_OTH
+
+PRI xdcls(v, p, te) : c
+' X-D's f10 class: ~ the end of the third command's stall, ~1280, none,
+' other.
+'
+' @param v - f10
+' @param p - the loop period
+' @param te - the end of the stall, clocks from t0
+' @returns c - the class
+
+  if v == NONE
+    c := C_NONE
+  elseif v >= te - 20 and v <= te + 40 + 2 * p
+    c := C_SEND
+  elseif near(v, 1280, p)
+    c := C_1280
+  else
+    c := C_OTH
+
+PRI xcons(a, r) : m | p, c
+' The XMT hypotheses consistent with one run, %X0 X1 X2 X4.
+'
+' @param a - A_XN, A_XA, A_XB, A_XC or A_XE
+' @param r - the repeat
+' @returns m - the consistent set
+
+  p := xp(a, r)
+  c := xcls(dv(a, r, X_F10), p)
+  m := 0
+  case a
+    A_XN:
+      if c == C_LE40 and bt(dv(a, r, K_G0), 10) == 1
+        m := %1000
+      elseif c == C_NONE and bt(dv(a, r, K_G0), 10) == 0
+        m := %0111
+    A_XA:
+      if c == C_LE40
+        m := %1001
+      elseif c == C_NONE
+        m := %0110
+    A_XB:
+      if c == C_LE40
+        m := %1001
+      elseif c == C_1024
+        m := %1000
+      elseif c == C_NONE
+        m := %0110
+    A_XC:
+      if bt(dv(a, r, X_GX), 10) == 0
+        if c == C_256
+          m := %1101
+        elseif c == C_1280
+          m := %0010
+    A_XE:
+      if bt(dv(a, r, X_GE1), 10) == 0
+        if c == C_LE40
+          m := %1101
+        elseif c == C_1024
+          m := %0010
+
+PRI xsame(a, r, p) : y | k, v0, v1
+' Whether a repeat agrees with repeat 1: f10, f11, f12 within 2p (none
+' with none), the f10 and f11 classes equal, the consistent set equal (the
+' verdict arms), and the arm's gated bit equal.
+'
+' @param a - the arm
+' @param r - the repeat
+' @param p - repeat 1's loop period
+' @returns y - TRUE when it agrees
+
+  y := TRUE
+  repeat k from X_F10 to X_F12
+    v0 := dv(a, 0, k)
+    v1 := dv(a, r, k)
+    if (v0 == NONE) <> (v1 == NONE)
+      y := FALSE
+    elseif v0 <> NONE and abs (v1 - v0) > 2 * p
+      y := FALSE
+  y := y and xcls(dv(a, r, X_F10), xp(a, r)) == xcls(dv(a, 0, X_F10), xp(a, 0))
+  y := y and xcls(dv(a, r, X_F11), xp(a, r)) == xcls(dv(a, 0, X_F11), xp(a, 0))
+  if a == A_XN or a == A_XA or a == A_XB or a == A_XC or a == A_XE
+    y := y and xcons(a, r) == xcons(a, 0)
+  case a
+    A_XN:
+      y := y and bt(dv(a, 0, K_G0), 10) == bt(dv(a, r, K_G0), 10)
+    A_XE:
+      y := y and bt(dv(a, 0, X_GE1), 10) == bt(dv(a, r, X_GE1), 10)
+    other:
+      y := y and bt(dv(a, 0, X_GX), 10) == bt(dv(a, r, X_GX), 10)
+
+PRI xfi() : ok | r
+' CTL-XFI: X-A f11 and f12 <= 40+2p, X-B f11 ~1024, in every repeat.
+'
+' @returns ok - TRUE when the control passed
+
+  ok := TRUE
+  repeat r from 0 to NREP - 1
+    if hg(A_XA, r) or hg(A_XB, r)
+      ok := FALSE
+    else
+      if xcls(dv(A_XA, r, X_F11), xp(A_XA, r)) <> C_LE40 or xcls(dv(A_XA, r, X_F12), xp(A_XA, r)) <> C_LE40
+        ok := FALSE
+      if not near(dv(A_XB, r, X_F11), 1024, xp(A_XB, r))
+        ok := FALSE
+
+PRI xarm(a) : st, ag | r, p, h, ck
+' One XMT arm's status.
+'
+' @param a - the arm, A_XN..A_XF2
+' @returns st - the status
+' @returns ag - repeats that agree with repeat 1
+
+  p := xp(a, 0)
+  ag := 0
+  h := FALSE
+  ck := TRUE
+  repeat r from 0 to NREP - 1
+    if hg(a, r)
+      h := TRUE
+    else
+      if xsame(a, r, p)
+        ag++
+      if a == A_XC and not near(dv(a, r, X_F11), 1280, xp(a, r))
+        ck := FALSE
+      if a == A_XE
+        if bt(dv(a, r, X_GE1), 11) or bt(dv(a, r, X_GE1), 12) or not near(dv(a, r, X_F11), 1024, xp(a, r))
+          ck := FALSE
+  if not famx
+    st := ST_FAM
+  elseif h
+    st := ST_HUNG
+  elseif not ck
+    st := (a == A_XE) ? ST_PREM : ST_CTL
+  elseif ag <> NREP
+    st := ST_REP
+  else
+    st := ST_READ
+
+PRI xraw(a, r)
+' One XMT arm's raw line.
+'
+' @param a - the arm
+' @param r - the repeat
+
+  rawhead(a, r)
+  la(string(" g0 "))
+  lh(dv(a, r, K_G0))
+  la(string(" pair "))
+  ld(dv(a, r, X_PAIR))
+  la(string(" gX "))
+  lh(dv(a, r, X_GX))
+  if a == A_XE
+    la(string(" gE1 "))
+    lh(dv(a, r, X_GE1))
+  la(string(" f10 "))
+  lt(dv(a, r, X_F10))
+  la(string(" f11 "))
+  lt(dv(a, r, X_F11))
+  la(string(" f12 "))
+  lt(dv(a, r, X_F12))
+  la(string(" n "))
+  ld(dv(a, r, X_N))
+  la(string(" e1 "))
+  ld(dv(a, r, X_E1))
+  la(string(" eN "))
+  ld(dv(a, r, X_EN))
+  la(string(" p "))
+  ld(xp(a, r))
+  la(string(" gF "))
+  lh(dv(a, r, X_GF))
+  la(string(" cP "))
+  ld(dv(a, r, X_CP1))
+  lc(" ")
+  ld(dv(a, r, X_CP2))
+  la(string(" gP "))
+  lh(dv(a, r, X_GP))
+  la(string(" ds1 "))
+  ld(dv(a, r, X_DS1))
+  if a == A_XD
+    la(string(" ds2 "))
+    ld(dv(a, r, X_DS2))
+    la(string(" tend "))
+    ld(dv(a, r, X_TEND))
+  lo()
+
+PRI lstall(pT, ds, pair)
+' Append a stall: clocks and IMMEDIATE (<= 4) or WAITED.
+'
+' @param pT - its label
+' @param ds - s1 - s0
+' @param pair - the GETCT pair
+
+  la(pT)
+  ld(ds - pair)
+  if ds - pair <= 4
+    la(string(" IMMEDIATE"))
+  else
+    la(string(" WAITED"))
+
+PRI xmt_judge() | a, r, st, ag, p, all, nr, m, s, dk
+' CTL-XFI, every XMT arm's raw lines and reading, XG, then the XMT verdict.
+'
+
+  famx := xfi()
+  if famx
+    p0(string("CTL XFI: PASS, X-A f11 f12 <=40+2p and X-B f11 ~1024 in every repeat"))
+  else
+    p0(string("CTL XFI: FAIL (X-A f11 f12 <=40+2p, X-B f11 ~1024 expected; see XA XB raw): XMT family RIG FAIL"))
+  all := %1111
+  nr := 0
+  repeat a from A_XN to A_XF2
+    repeat r from 0 to NREP - 1
+      xraw(a, r)
+    st, ag := xarm(a)
+    p := xp(a, 0)
+    ls(aname(a))
+    la(string(": "))
+    if st <> ST_READ
+      lstat(st)
+      la(string(", agree "))
+      ld(ag)
+    elseif a == A_XD
+      la(string("CHARACTERIZATION f10 "))
+      la(cname(xdcls(dv(a, 0, X_F10), p, dv(a, 0, X_TEND))))
+      la(string(" f11 "))
+      la(cname(xcls(dv(a, 0, X_F11), p)))
+      lstall(string(" stall2 "), dv(a, 0, X_DS1), dv(a, 0, X_PAIR))
+      lstall(string(" stall3 "), dv(a, 0, X_DS2), dv(a, 0, X_PAIR))
+      la(string(" tend "))
+      ld(dv(a, 0, X_TEND))
+      la(string(", agree "))
+      ld(ag)
+    elseif a == A_XF or a == A_XF2
+      la(string("CHARACTERIZATION f10 "))
+      la(cname(xcls(dv(a, 0, X_F10), p)))
+      la(string(" f11 "))
+      la(cname(xcls(dv(a, 0, X_F11), p)))
+      lstall(string(" stall "), dv(a, 0, X_DS1), dv(a, 0, X_PAIR))
+      la(string(", agree "))
+      ld(ag)
+    else
+      m := xcons(a, 0)
+      la(string("READING f10 "))
+      la(cname(xcls(dv(a, 0, X_F10), p)))
+      if a == A_XN
+        la(string(" g0.10 "))
+        ld(bt(dv(a, 0, K_G0), 10))
+      elseif a == A_XC
+        la(string(" gX.10 "))
+        ld(bt(dv(a, 0, X_GX), 10))
+        lstall(string(" stall2 "), dv(a, 0, X_DS1), dv(a, 0, X_PAIR))
+      elseif a == A_XE
+        la(string(" gE1.10 "))
+        ld(bt(dv(a, 0, X_GE1), 10))
+        lstall(string(" stall "), dv(a, 0, X_DS1), dv(a, 0, X_PAIR))
+      la(string(" hyp "))
+      lb(m, 4)
+      la(string(" of X0 X1 X2 X4, agree "))
+      ld(ag)
+      all &= m
+      nr++
+    lo()
+  repeat r from 0 to NREP - 1
+    rawhead(A_XG, r)
+    la(string(" g0 "))
+    lh(dv(A_XG, r, K_G0))
+    la(string(" g1 "))
+    lh(dv(A_XG, r, G_G1))
+    la(string(" c1 "))
+    ld(dv(A_XG, r, G_C1))
+    la(string(" g2 "))
+    lh(dv(A_XG, r, G_G2))
+    la(string(" c2 "))
+    ld(dv(A_XG, r, G_C2))
+    la(string(" jx "))
+    ld(dv(A_XG, r, G_J))
+    la(string(" g3 "))
+    lh(dv(A_XG, r, G_G3))
+    la(string(" cw "))
+    ld(dv(A_XG, r, G_CW))
+    la(string(" dtraw "))
+    ld(dv(A_XG, r, G_DT))
+    la(string(" pair "))
+    ld(dv(A_XG, r, G_PAIR))
+    la(string(" gn "))
+    lh(dv(A_XG, r, G_X1))
+    la(string(" jn "))
+    ld(dv(A_XG, r, G_JN))
+    s, dk := gsum(A_XG, r, 10)
+    la(string(" sum "))
+    lb(s, 8)
+    lo()
+  st, s, dk, ag := xgarm()
+  ls(string("XG: "))
+  if st == ST_READ
+    la(string("READING sum "))
+    lb(s, 8)
+    if s == %1100_1001 and dk
+      la(string(" AS PREDICTED (bit 10 is the flag POLLXMT, JXMT and WAITXMT clear; lone XINIT leaves it clear)"))
+    else
+      la(string(" OTHER, see raw"))
+    la(string(" dt<=10 "))
+    ld(dk & 1)
+    la(string(", agree "))
+    ld(ag)
+  else
+    lstat(st)
+    la(string(", sum "))
+    lb(s, 8)
+    la(string(" agree "))
+    ld(ag)
+  lo()
+  ls(string("VERDICT XMT: "))
+  if not famx
+    la(string("RIG FAIL (CTL-XFI failed; no XMT reading)"))
+  elseif nr == 0
+    la(string("NO READING (no arm gave a reading)"))
+  else
+    if all == 0
+      la(string("OTHER, see raw"))
+    elseif (all & (all - 1)) == 0
+      la(string("READING H-"))
+      la(xname(all))
+    else
+      la(string("UNRESOLVED"))
+    la(string(" (consistent "))
+    lb(all, 4)
+    la(string(" of X0 X1 X2 X4; arms read "))
+    ld(nr)
+    la(string(" of 5)"))
+  lo()
+
+PRI xgarm() : st, s, dk, ag | r, sx, dx, h, pr
+' The XG arm's status and reading.
+'
+' @returns st - the status
+' @returns s - repeat 1's summary
+' @returns dk - repeat 1's dt class
+' @returns ag - repeats whose summary and dt class equal repeat 1's
+
+  s, dk := gsum(A_XG, 0, 10)
+  ag := 0
+  h := FALSE
+  pr := TRUE
+  repeat r from 0 to NREP - 1
+    if hg(A_XG, r)
+      h := TRUE
+    else
+      sx, dx := gsum(A_XG, r, 10)
+      if sx == s and dx == dk
+        ag++
+      if bt(dv(A_XG, r, G_G1), 10) == 0
+        pr := FALSE
+  if not famx
+    st := ST_FAM
+  elseif h
+    st := ST_HUNG
+  elseif not pr
+    st := ST_PREM
+  elseif ag <> NREP
+    st := ST_REP
+  else
+    st := ST_READ
+
+' ---------------------------------------------------------------- names
+
+PRI aname(a) : p
+' The arm's tag.
+'
+' @param a - the arm
+' @returns p - the string
+
+  p := lookupz(a: string("CPIN"), string("CSE"), string("PA1"), string("PA2"), string("PA3"), string("PA4"), string("PA5"), {
+}   string("PA6"), string("PA7"), string("PA8"), string("PA9"), string("PA10"), string("PA11"), string("PG"), string("XN"), {
+}   string("XA"), string("XB"), string("XC"), string("XD"), string("XE"), string("XF"), string("XF2"), string("XG"))
+
+PRI cname(c) : p
+' The time class's name.
+'
+' @param c - the class
+' @returns p - the string
+
+  p := lookupz(c: string("none"), string("<=40"), string("~256"), string("~1024"), string("~1280"), string("~stall-end"), string("other"))
+
+PRI pname(m) : p
+' The PAT hypothesis of a one-bit set %P1 P3 P3r P7 P6.
+'
+' @param m - the set
+' @returns p - the string
+
+  case m
+    %10000: p := string("P1")
+    %01000: p := string("P3")
+    %00100: p := string("P3r")
+    %00010: p := string("P7")
+    other:  p := string("P6")
+
+PRI xname(m) : p
+' The XMT hypothesis of a one-bit set %X0 X1 X2 X4.
+'
+' @param m - the set
+' @returns p - the string
+
+  case m
+    %1000: p := string("X0")
+    %0100: p := string("X1")
+    %0010: p := string("X2")
+    other: p := string("X4")
+
+PRI lstat(st)
+' Append a non-reading status.
+'
+' @param st - the status
+
+  case st
+    ST_FAM:   la(string("RIG FAIL (family control failed)"))
+    ST_HUNG:  la(string("NO READING (a repeat HUNG)"))
+    ST_CLEAN: la(string("RIG FAIL (CLEAN: g0 bit 8 set after the preamble)"))
+    ST_PIN:   la(string("RIG FAIL (PIN premise: pins not at the intended levels, or an ack timed out)"))
+    ST_CTL:   la(string("RIG FAIL (arm control: f11 not ~1280)"))
+    ST_PREM:  la(string("NO READING (premise: the flag was not raised by the build, or CTL-NCO0 failed)"))
+    ST_REP:   la(string("NO READING (repeats disagree)"))
+
+' ---------------------------------------------------------------- printing
+
+PRI rawhead(a, r)
+' Start a raw line: RAW, the arm, the repeat, HUNG when it hung.
+'
+' @param a - the arm
+' @param r - the repeat
+
+  ls(string("RAW "))
+  la(aname(a))
+  lc(" ")
+  ld(r + 1)
+  if hg(a, r)
+    la(string(" HUNG"))
+
+PRI p0(pS)
+' Print a hub string as one line.
+'
+' @param pS - the string
+
+  ls(pS)
+  lo()
+
+PRI ls(pS)
+' Start a line in the hub buffer.
+'
+' @param pS - its first text
+
+  lp := 0
+  lbuf[0] := 0
+  la(pS)
+
+PRI la(pS) | c
+' Append a hub string.
+'
+' @param pS - the string
+
+  repeat
+    c := byte[pS++]
+    if c == 0
+      quit
+    lc(c)
+
+PRI lc(c)
+' Append one character.
+'
+' @param c - the character
+
+  if lp < LB_N - 1
+    lbuf[lp++] := c
+    lbuf[lp] := 0
+
+PRI lh(v) | i, d
+' Append a long as $xxxx_xxxx.
+'
+' @param v - the value
+
+  lc("$")
+  repeat i from 7 to 0
+    d := (v >> (i * 4)) & $F
+    if d < 10
+      lc("0" + d)
+    else
+      lc("A" + d - 10)
+    if i == 4
+      lc("_")
+
+PRI lb(v, n) | i
+' Append the low n bits as %bbb.
+'
+' @param v - the value
+' @param n - the bit count
+
+  lc("%")
+  repeat i from n - 1 to 0
+    lc("0" + ((v >> i) & 1))
+
+PRI ld(v) | d, q, s
+' Append a signed decimal.
+'
+' @param v - the value
+
+  if v < 0
+    lc("-")
+    v := -v
+  d := 1_000_000_000
+  s := FALSE
+  repeat 10
+    q := v / d
+    v := v // d
+    if q or s or d == 1
+      lc("0" + q)
+      s := TRUE
+    d /= 10
+
+PRI lt(v)
+' Append a time: "none" for NONE, else decimal.
+'
+' @param v - the time
+
+  if v == NONE
+    la(string("none"))
+  else
+    ld(v)
+
+PRI lo()
+' Print the line buffer.
+'
+
+  debug(zstr_(@lbuf))
+
+DAT ' ---- PAT parameters, PA1..PA11: C, Z, mask, match, start OUTA[1:0], start OUTB[0], toggle OUTA[1:0], toggle OUTB[0], cog 0 drives P0 ----
+pprm            byte    0, 1, %00, %00, %00, 0, %00, 0, 0       ' PA1   INA ==  mask 0
+                byte    0, 0, %00, %00, %00, 0, %00, 0, 0       ' PA2   INA !=  mask 0
+                byte    0, 1, %01, %01, %00, 0, %01, 0, 0       ' PA3   INA ==  P0 L>H>L
+                byte    0, 1, %01, %01, %01, 0, %01, 0, 0       ' PA4   INA ==  P0 H>L>H
+                byte    0, 0, %01, %01, %01, 0, %01, 0, 0       ' PA5   INA !=  P0 H>L>H
+                byte    0, 0, %01, %01, %00, 0, %01, 0, 0       ' PA6   INA !=  P0 L>H>L
+                byte    1, 1, %01, %01, %00, 0, %00, 1, 0       ' PA7   INB ==  P32 L>H>L
+                byte    1, 1, %01, %01, %00, 1, %00, 1, 0       ' PA8   INB ==  P32 H>L>H
+                byte    0, 0, %11, %00, %01, 0, %10, 0, 0       ' PA9   INA !=  P1:P0 01>11>01
+                byte    1, 0, %01, %01, %00, 1, %00, 1, 0       ' PA10  INB !=  P32 H>L>H
+                byte    0, 1, %01, %01, %00, 0, %00, 0, 1       ' PA11  INA ==  P0 L>H>L by cog 0
+
+DAT ' ---- pre-registered PAT signatures per arm: H-P1, H-P3, H-P3r, H-P7, H-P6 ----
+ppred           byte    $FF, $00, $00, $00, $00                 ' PA1   T T T
+                byte    $00, $00, $00, $00, $00                 ' PA2   F F F
+                byte    $1F, $18, $03, $18, $00                 ' PA3   F T F
+                byte    $FB, $03, $18, $03, $00                 ' PA4   T F T
+                byte    $1F, $18, $03, $18, $00                 ' PA5   F T F
+                byte    $FB, $03, $18, $03, $00                 ' PA6   T F T
+                byte    $1F, $18, $03, $18, $00                 ' PA7   F T F
+                byte    $FB, $03, $18, $03, $00                 ' PA8   T F T
+                byte    $FF, $00, $00, $1B, $00                 ' PA9   T T T, masked input changes
+                byte    $1F, $18, $03, $18, $00                 ' PA10  F T F
+                byte    $1F, $18, $03, $18, $00                 ' PA11  F T F
+
+DAT ' ---- worker: one image, loaded to cog $000 by COGINIT; dispatches on the record's arm ----
+                alignl
+                org     0
+w_ent           setq    #R_PRM + NPRM - 1       ' header and PAT parameters
+                rdlong  h_done, ptra
+                mov     wp, ptra
+                add     wp, #R_D * 4
+                and     u_sa, #%11              ' run-time pin guards: OUTA bits of P0, P1
+                and     u_ta, #%11
+                and     u_sb, #1                ' OUTB bit of P32
+                and     u_tb, #1
+                tjz     u_c0d, #.pre
+                andn    u_sa, #PM_A0            ' cog 0 drives P0: this cog never sets OUTA bit 0
+                andn    u_ta, #PM_A0
+.pre            xinit   #0, #0                  ' stop the streamer: clears XMT XFI XRO (SD:1405, :2172-2189)
+                setxfrq w_f80                   ' one rollover per clock, set explicitly (SD:1296)
+                modcz   _clr, _clr      wcz
+                setpat  #0, #0                  ' park: (INA & 0) <> 0, never true; clears PAT
+                pollpat                         ' clears PAT
+                pollse1                         ' clears SE1
+                cmp     h_arm, #A_XN    wc      ' C = a pin arm: controls, PA1..PA11, PG
+        if_nc   jmp     #.np
+                tjnz    u_c0d, #.n0
+                drvl    #P_A0
+.n0             drvl    #P_A1
+                drvl    #P_B0
+.np             waitx   #32
+                getbrk  d0              wc      ' CLEAN reading
+                cmp     h_arm, #NARM    wc
+        if_nc   jmp     #w_fin
+                jmprel  h_arm
+                jmp     #m_cpin
+                jmp     #m_cse
+                jmp     #m_pat                  ' PA1
+                jmp     #m_pat
+                jmp     #m_pat
+                jmp     #m_pat
+                jmp     #m_pat
+                jmp     #m_pat
+                jmp     #m_pat
+                jmp     #m_pat
+                jmp     #m_pat
+                jmp     #m_pat
+                jmp     #m_pat                  ' PA11
+                jmp     #m_pg
+                jmp     #m_xn
+                jmp     #m_xa
+                jmp     #m_xb
+                jmp     #m_xc
+                jmp     #m_xd
+                jmp     #m_xe
+                jmp     #m_xf
+                jmp     #m_xf2
+                jmp     #m_xg
+
+' ---- CTL-PIN: d1 = reads after DRVL, d2 = after DRVH (bit 0 P0, 1 P1, 2 P32) ----
+m_cpin          mov     d1, #0
+                mov     d2, #0
+                drvl    #P_A0
+                waitx   #32
+                testp   #P_A0           wc
+                bitc    d1, #0
+                drvh    #P_A0
+                waitx   #32
+                testp   #P_A0           wc
+                bitc    d2, #0
+                drvl    #P_A1
+                waitx   #32
+                testp   #P_A1           wc
+                bitc    d1, #1
+                drvh    #P_A1
+                waitx   #32
+                testp   #P_A1           wc
+                bitc    d2, #1
+                drvl    #P_B0
+                waitx   #32
+                testp   #P_B0           wc
+                bitc    d1, #2
+                drvh    #P_B0
+                waitx   #32
+                testp   #P_B0           wc
+                bitc    d2, #2
+                drvl    #P_A0
+                drvl    #P_A1
+                drvl    #P_B0
+                jmp     #w_fin
+
+' ---- CTL-SE: d1 = gA, d2 = gB, d3 = cS ----
+m_cse           drvl    #P_A0
+                waitx   #32
+                setse1  #%001_000000 | P_A0     ' SE1 = INA bit of P0 rises (SD:2255); clears SE1
+                waitx   #16
+                pollse1
+                getbrk  d1              wc      ' gA: bit 4 must be 0
+                drvh    #P_A0                   ' P0 rises
+                waitx   #32
+                getbrk  d2              wc      ' gB: bit 4 must be 1
+                pollse1                 wc
+                wrc     d3                      ' cS must be 1
+                drvl    #P_A0
+                jmp     #w_fin
+
+' ---- PA1..PA11: d1 r1, d2 c1, d3 r2, d4 r3, d5 c2, d6 r4, d7 r5, d8 c3, d9..d11 pins0..2, d12 ack timeouts ----
+m_pat           andn    outa, #%11              ' start levels (guarded masks)
+                or      outa, u_sa
+                andn    outb, #1
+                or      outb, u_sb
+                waitx   #32
+                call    #w_pins
+                mov     d9, pv                  ' pins0
+                testb   u_sel, #0       wc      ' C: 0 INA, 1 INB
+                testb   u_zsel, #0      wz      ' Z: 0 !=, 1 ==
+                setpat  u_mask, u_match
+                waitx   #32
+                getbrk  d1              wc      ' r1
+                pollpat                 wc
+                wrc     d2                      ' c1
+                waitx   #32
+                getbrk  d3              wc      ' r2
+                mov     tk, #1
+                call    #w_tog                  ' toggle 1
+                waitx   #32
+                getbrk  d4              wc      ' r3
+                call    #w_pins
+                mov     d10, pv                 ' pins1
+                pollpat                 wc
+                wrc     d5                      ' c2
+                waitx   #32
+                getbrk  d6              wc      ' r4
+                mov     tk, #2
+                call    #w_tog                  ' toggle 2
+                waitx   #32
+                getbrk  d7              wc      ' r5
+                call    #w_pins
+                mov     d11, pv                 ' pins2
+                pollpat                 wc
+                wrc     d8                      ' c3
+                mov     d12, tko
+                jmp     #w_fin
+
+' ---- PG: d1 g1, d2 c1, d3 g2, d4 c2, d5 jp, d6 g3, d7 cw, d8 dt raw, d9 jn, d10 pins after the drive high, d11 pins in the keep-low build, d12 pair ----
+m_pg            getct   s0
+                getct   s1
+                mov     d12, s1
+                sub     d12, s0                 ' GETCT pair
+                call    #w_pgb                  ' build 1
+                call    #w_pins
+                mov     d10, pv
+                getbrk  d1              wc      ' g1
+                pollpat                 wc
+                wrc     d2                      ' c1
+                waitx   #32
+                getbrk  d3              wc      ' g2
+                pollpat                 wc
+                wrc     d4                      ' c2
+                call    #w_pgb                  ' build 2
+                mov     d5, #0
+                jpat    #.t2
+                jmp     #.n2
+.t2             mov     d5, #1                  ' jp taken
+.n2             waitx   #32
+                getbrk  d6              wc      ' g3
+                call    #w_pgb                  ' build 3
+                getct   tt
+                add     tt, #200                ' timeout target, 200 clocks on
+                getct   ta
+                setq    tt
+                waitpat                 wc
+                getct   tb
+                wrc     d7                      ' cw: 1 = timed out
+                sub     tb, ta
+                mov     d8, tb
+                call    #w_pgl                  ' build 4: P0 kept low
+                call    #w_pins
+                mov     d11, pv
+                mov     d9, #0
+                jnpat   #.t4
+                jmp     #w_fin
+.t4             mov     d9, #1                  ' jn taken
+                jmp     #w_fin
+
+' ---- X-N .. X-F2: d1 pair, d2 gX, d3 gE1, d4 f10, d5 f11, d6 f12, d7 samples, d8 e first, d9 e last, d10 gF, d11 cP1, d12 gP, d13 cP2, d14 ds1, d15 ds2, d16 tend ----
+m_xn            call    #w_xi
+                mov     win, w_2k
+                getct   t0
+                getbrk  d2              wc
+                call    #w_xl
+                jmp     #w_xend
+
+m_xa            call    #w_xi
+                mov     win, w_2k
+                getct   t0
+                xinit   w_x4, #0                ' 4 rollovers
+                getbrk  d2              wc
+                call    #w_xl
+                jmp     #w_xend
+
+m_xb            call    #w_xi
+                mov     win, w_3k
+                getct   t0
+                xinit   w_x1k, #0               ' 1024 rollovers
+                getbrk  d2              wc
+                call    #w_xl
+                jmp     #w_xend
+
+m_xc            call    #w_xi
+                mov     win, w_3k
+                getct   t0
+                xinit   w_x256, #0              ' 256 rollovers
+                getct   s0
+                xcont   w_x1k, #0               ' 1024, into the buffer
+                getct   s1
+                getbrk  d2              wc      ' gX
+                call    #w_xl
+                mov     d14, s1
+                sub     d14, s0
+                jmp     #w_xend
+
+m_xd            call    #w_xi
+                mov     win, w_3k
+                getct   t0
+                xinit   w_x256, #0              ' 256 rollovers
+                getct   s0
+                xcont   w_x1k, #0               ' 1024, into the buffer
+                getct   s1
+                getct   s2
+                xcont   w_x4, #0                ' 4: waits for a buffer slot
+                getct   s3
+                getbrk  d2              wc
+                call    #w_xl
+                mov     d14, s1
+                sub     d14, s0
+                mov     d15, s3
+                sub     d15, s2
+                mov     d16, s3
+                sub     d16, t0                 ' end of the third command's stall, from t0
+                jmp     #w_xend
+
+m_xe            call    #w_xi
+                mov     win, w_2k
+                setxfrq #0                      ' NCO stopped
+                xinit   w_xp, #0                ' perpetual
+                getct   s0
+                xcont   w_x1k, #0               ' 1024, into the buffer
+                getct   s1
+                getbrk  d2              wc      ' gX
+                waitx   #200
+                getbrk  d3              wc      ' gE1: bits 11, 12 must be 0
+                getct   t0
+                setxfrq w_f80                   ' NCO runs: the perpetual command hands over
+                call    #w_xl
+                mov     d14, s1
+                sub     d14, s0
+                jmp     #w_xend
+
+m_xf            call    #w_xi
+                mov     win, w_2k
+                getct   t0
+                getct   s0
+                xcont   w_x1k, #0               ' lone XCONT on the idle streamer
+                getct   s1
+                getbrk  d2              wc
+                call    #w_xl
+                mov     d14, s1
+                sub     d14, s0
+                jmp     #w_xend
+
+m_xf2           call    #w_xi
+                mov     win, w_2k
+                getct   t0
+                getct   s0
+                xzero   w_x1k, #0               ' lone XZERO on the idle streamer
+                getct   s1
+                getbrk  d2              wc
+                call    #w_xl
+                mov     d14, s1
+                sub     d14, s0
+                jmp     #w_xend
+
+' ---- XG: d1 g1, d2 c1, d3 g2, d4 c2, d5 jx, d6 g3, d7 cw, d8 dt raw, d9 jn, d10 gn, d12 pair ----
+m_xg            andn    w_x256, w_xg            ' mode guards
+                andn    w_x1k, w_xg
+                getct   s0
+                getct   s1
+                mov     d12, s1
+                sub     d12, s0                 ' GETCT pair
+                call    #w_xgb                  ' build 1
+                getbrk  d1              wc      ' g1
+                pollxmt                 wc
+                wrc     d2                      ' c1
+                waitx   #32
+                getbrk  d3              wc      ' g2
+                pollxmt                 wc
+                wrc     d4                      ' c2
+                call    #w_xgb                  ' build 2
+                mov     d5, #0
+                jxmt    #.t2
+                jmp     #.n2
+.t2             mov     d5, #1                  ' jx taken
+.n2             waitx   #32
+                getbrk  d6              wc      ' g3
+                call    #w_xgb                  ' build 3
+                getct   tt
+                add     tt, #200                ' timeout target, 200 clocks on
+                getct   ta
+                setq    tt
+                waitxmt                 wc
+                getct   tb
+                wrc     d7                      ' cw: 1 = timed out
+                sub     tb, ta
+                mov     d8, tb
+                xinit   w_x256, #0              ' build 4: a lone XINIT
+                waitx   w_1500
+                getbrk  d10             wc      ' gn
+                mov     d9, #0
+                jnxmt   #.t4
+                jmp     #w_fin
+.t4             mov     d9, #1                  ' jn taken
+                jmp     #w_fin
+
+' ---- subroutines ----
+w_pins          mov     pv, ina                 ' pv = P32:P1:P0
+                and     pv, #%11
+                testb   inb, #0         wc
+        _ret_   bitc    pv, #2
+
+w_tog           tjnz    u_c0d, #.req
+                xor     outa, u_ta
+        _ret_   xor     outb, u_tb
+.req            wrlong  tk, ptra[R_REQ]         ' ask cog 0 to drive P0 (1 high, 2 low)
+                getct   t
+.w              rdlong  t2, ptra[R_ACK]
+                cmp     t2, tk          wz
+        if_z    ret
+                getct   t3
+                sub     t3, t
+                cmp     t3, w_ato       wc
+        if_c    jmp     #.w
+        _ret_   add     tko, #1                 ' no ack in the limit
+
+w_pgb           drvl    #P_A0
+                waitx   #32
+                modcz   _clr, _set      wcz     ' C = 0 INA, Z = 1 ==
+                setpat  #PM_A0, #PM_A0          ' (INA & 1) == 1: false with P0 low
+                waitx   #32
+                drvh    #P_A0                   ' the condition becomes true
+        _ret_   waitx   #32
+
+w_pgl           drvl    #P_A0
+                waitx   #32
+                modcz   _clr, _set      wcz
+                setpat  #PM_A0, #PM_A0
+                waitx   #32
+        _ret_   waitx   #32                     ' P0 stays low
+
+w_xgb           xinit   w_x256, #0              ' 256 rollovers
+                xcont   w_x1k, #0               ' 1024, into the buffer
+        _ret_   waitx   w_1500                  ' past both commands
+
+w_xi            andn    w_x4, w_xg              ' mode guards: no DAC, no pin output
+                andn    w_x256, w_xg
+                andn    w_x1k, w_xg
+                andn    w_xp, w_xg
+                getct   s0
+                getct   s1
+                mov     d1, s1
+                sub     d1, s0                  ' GETCT pair
+                mov     d4, w_none
+                mov     d5, w_none
+                mov     d6, w_none
+                mov     d7, #0
+                mov     d8, w_none
+                mov     d9, #0
+                mov     d14, #0
+                mov     d15, #0
+        _ret_   mov     d16, #0
+
+w_xl            getbrk  w_v             wc      ' one sample
+                getct   e
+                sub     e, t0
+                testb   w_v, #10        wz
+        if_z    fle     d4, e                   ' f10: first time seen
+                testb   w_v, #11        wz
+        if_z    fle     d5, e                   ' f11
+                testb   w_v, #12        wz
+        if_z    fle     d6, e                   ' f12
+                fle     d8, e                   ' first sample
+                add     d7, #1
+                cmp     e, win          wc
+        if_c    jmp     #w_xl
+        _ret_   mov     d9, e                   ' last sample
+
+w_xend          getbrk  d10             wc      ' gF
+                pollxmt                 wc
+                wrc     d11                     ' cP1
+                waitx   #32
+                getbrk  d12             wc      ' gP
+                pollxmt                 wc
+                wrc     d13                     ' cP2
+                jmp     #w_fin
+
+w_fin           xinit   #0, #0                  ' stop the streamer
+                mov     dira, #0                ' release this cog's pins
+                mov     dirb, #0
+                setq    #ND - 1
+                wrlong  d0, wp                  ' the data, then DONE
+                wrlong  w_dn, ptra
+                jmp     #$
+
+w_f80           long    NCO_1
+w_none          long    NONE
+w_dn            long    DONE_V
+w_ato           long    ACK_TO
+w_2k            long    2_000
+w_3k            long    3_000
+w_1500          long    1_500
+w_x4            long    XW_4
+w_x256          long    XW_256
+w_x1k           long    XW_1K
+w_xp            long    XW_P
+w_xg            long    XW_GUARD
+tko             long    0
+t               long    0
+t2              long    0
+t3              long    0
+tk              long    0
+t0              long    0
+s0              long    0
+s1              long    0
+s2              long    0
+s3              long    0
+tt              long    0
+ta              long    0
+tb              long    0
+win             long    0
+w_v             long    0
+e               long    0
+pv              long    0
+wp              long    0
+h_done          long    0                       ' the record's first 13 longs: header, then PAT parameters
+h_arm           long    0
+h_req           long    0
+h_ack           long    0
+u_sel           long    0
+u_zsel          long    0
+u_mask          long    0
+u_match         long    0
+u_sa            long    0
+u_sb            long    0
+u_ta            long    0
+u_tb            long    0
+u_c0d           long    0
+d0              long    SENT                    ' data, written to the record from index R_D
+d1              long    SENT
+d2              long    SENT
+d3              long    SENT
+d4              long    SENT
+d5              long    SENT
+d6              long    SENT
+d7              long    SENT
+d8              long    SENT
+d9              long    SENT
+d10             long    SENT
+d11             long    SENT
+d12             long    SENT
+d13             long    SENT
+d14             long    SENT
+d15             long    SENT
+d16             long    SENT
+d17             long    SENT
+d18             long    SENT
+w_end

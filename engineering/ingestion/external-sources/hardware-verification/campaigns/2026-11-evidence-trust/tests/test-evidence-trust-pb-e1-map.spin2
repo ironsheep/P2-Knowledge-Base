@@ -159,6 +159,15 @@
     H_ABS has no PTRx: BLOCK STEP there means 4 longs, SETQ LOST one.
     H_AUGD also reads its probe: CONSUMED (no AUGD pending after the
     transfer), PENDING (the AUGD survived and augmented the probe), OTHER.
+    H_AUGD also prints where its spill is, after its cog A and cog B lines:
+    the LUT A, LUT B and hub W regions, and one SPILL group per run: the
+    probe D long (rec 8) and the three guards after it (rec 9..11); the spill
+    count, how many spilled slots lie outside the landed block in rec 9..59, how
+    many of those are in rec 9..11, and how many in hub W; the rec index of each
+    spilled slot (rec 9..11 the probe guards, 12..23 cog A, 24..35 cog B,
+    36..47 LUT A, 48..59 LUT B); and one label: NONE, PROBE GUARDS ONLY,
+    NOT THE PROBE GUARDS, or PROBE GUARDS AND ELSEWHERE.  The label is not a
+    reading of the case; the case's reading is unchanged.
     Group lines count the readings, then: one recognised reading in every
     case names it; every case OTHER with the same values reads OTHER with
     those values; every case NO READING reads NO READING; two or more
@@ -179,7 +188,8 @@
     Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
     once; run time not measured; nothing attached; no power-cycle needed;
     all output is on the DEBUG terminal; nothing is written to flash.
-    Output: a legend, one RUN line and its region lines per run, then the
+    Output: a legend, one RUN line and its region lines per run (the three
+    HA_AUGD runs also print their LUT, hub W and SPILL lines), then the
     RIG lines, one VERDICT line per case, the MAP lines, and END.  RUN and
     VERDICT lines carry [before after] of the case's pointer and [ptrb
     before, ptrb after], which only the S-side cores record (0 0 elsewhere).
@@ -485,6 +495,48 @@ PRI run(c, rp) | ix, i, k
     parr(string("LUT B"), @rec[R_LB])
   elseif k == KD_WR or k == KD_FILL
     parr(string("hub W"), @hw)
+  if c == HA_AUGD
+    parr(string("LUT A"), @rec[R_LA])
+    parr(string("LUT B"), @rec[R_LB])
+    parr(string("hub W"), @hw)
+    pspill(ix, rp)
+
+PRI pspill(ix, rp) | i, n, ng, nw, nk, lo, hi
+' Where the spill counter's slots changed in one HA_AUGD run.  The counter
+' covers rec 9..59 (the three probe guards 9..11, cog A 12..23, cog B 24..35,
+' LUT A 36..47, LUT B 48..59) and hub W, less the block that landed in cog A
+' from slot 2.
+'
+' @param ix - the run
+' @param rp - the repeat
+
+  n := 0
+  ng := 0
+  nk := 0
+  lo := R_CA + 2
+  hi := lo + tn[ix]
+  repeat i from R_PG to R_LB + REGN - 1
+    if rec[i] <> SENT and not (i >= lo and i < hi)
+      if nk < 13
+        rv[nk++] := i
+      n++
+      if i < R_CA
+        ng++
+  nw := 0
+  repeat i from 0 to REGN - 1
+    if hw[i] <> SENT
+      nw++
+  debug("SPILL ", zstr_(cname(HA_AUGD)), " rep ", udec_(rp), " [probe D rec 8, guards rec 9..11 after the case] ", uhex_long_array_(@rec[R_PD], 4), " [spill counted, outside the block in rec, of those in rec 9..11, in hub W] ", udec_(tsp[ix]), " ", udec_(n), " ", udec_(ng), " ", udec_(nw))
+  if nk > 0
+    debug("SPILL ", zstr_(cname(HA_AUGD)), " rep ", udec_(rp), " [rec index of each spilled slot] ", udec_long_array_(@rv, nk))
+  if n + nw == 0
+    debug("SPILL ", zstr_(cname(HA_AUGD)), " rep ", udec_(rp), ": NONE, no slot outside the landed block changed")
+  elseif ng == n and nw == 0
+    debug("SPILL ", zstr_(cname(HA_AUGD)), " rep ", udec_(rp), ": PROBE GUARDS ONLY, every spilled long is in rec 9..11, after the probe D long")
+  elseif ng == 0
+    debug("SPILL ", zstr_(cname(HA_AUGD)), " rep ", udec_(rp), ": NOT THE PROBE GUARDS, no spilled long is in rec 9..11; see the indices and the region lines")
+  else
+    debug("SPILL ", zstr_(cname(HA_AUGD)), " rep ", udec_(rp), ": PROBE GUARDS AND ELSEWHERE, some spilled longs are in rec 9..11 and some are not; see the indices and the region lines")
 
 PRI runs(p, b, rng) : s, n | v
 ' The ordered run at slot 2 of a region, against pattern base b.

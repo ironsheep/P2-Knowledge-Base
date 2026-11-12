@@ -220,3 +220,24 @@ SETQ and the transfer; two intervening instructions; indexed forms other than [#
 the N field does to a RDLONG; D-side ALTx without SETQ other than ALTD; WMLONG byte masking; hub
 execution; blocks other than 4; WC/WZ; LUT beyond 0..27 and cog registers outside the compared range
 for damage. One part.
+
+## Re-run amendments 2026-11-12
+
+Why. In the first run HA_AUGD (`setq #3`, lone `augd`, `rdlong ptra++`) printed OTHER because `spill` was 3 in all three repeats, and the log did not say which slots were spilled: `run()` printed cog A and cog B for it but not the LUT regions, the probe record or the hub write area (`pb-analysis.md` §3; `pa-pb-second-read.md` §3, record F). The case's step, count and pending AUGD were read; the spill was not located.
+
+What changed. Only printing, for HA_AUGD, after its cog A and cog B lines:
+- the LUT A, LUT B and hub W regions (`parr`, 12 longs each);
+- one `SPILL` group per run (`pspill`): the probe D long (rec 8) and the three guards after it (rec 9..11); the spill count (`tsp`), how many non-SENT slots lie outside the landed block in rec 9..59, how many of those are in rec 9..11, and how many in hub W; the rec index of each spilled slot (rec 9..11 the probe guards, 12..23 cog A, 24..35 cog B, 36..47 LUT A, 48..59 LUT B); and a label: NONE, PROBE GUARDS ONLY, NOT THE PROBE GUARDS, or PROBE GUARDS AND ELSEWHERE.
+
+The spill counter (`nonsent() - n`) covers rec 9..59 and hub W (12 longs); the landed block is cog A slots 2..2+n-1 (rec 14..14+n-1). `pspill` counts the same slots with that block removed, so `n + nw` equals the case's `spill` when the block landed in order from cog A slot 2. The label is a print, not a reading: `classify`, `cread`, the gates and the group lines are unchanged, and no other case prints anything new. The method added shifts hub addresses (VAR, hsrc, the case table) by 4 bytes; every case runs from cog RAM and reads values, not timing, so no reading depends on it.
+
+Build: `pnut-ts -d` exit 0; `.bin` 25,024 bytes, sha256 `785136429a71d526043837487fa31fff69e7d8bdce26786f2d3f76e8821d7aa3` (was 24,109 bytes); DEBUG data 1,026 of 15,872 bytes (was 383); DEBUG records 14. Header (HA_AUGD paragraph and HOW TO RUN output line) updated to match.
+
+Hand-trace of the new print, on constructed records (`tn` = 4, block at rec 14..17):
+- the first run's record read as the guards: rec 9..11 non-SENT, nothing else → `n = 3`, `ng = 3`, `nw = 0`, `tsp = 3` → indices `9 10 11`, label PROBE GUARDS ONLY. ✓
+- rec 9, 10 non-SENT and LUT A slot 0 (rec 36) non-SENT → `n = 3`, `ng = 2` → PROBE GUARDS AND ELSEWHERE, indices `9 10 36`. ✓
+- three LUT B slots (rec 48..50) → `ng = 0` → NOT THE PROBE GUARDS. ✓
+- one hub W slot non-SENT and nothing in rec → `n = 0`, `nw = 1` → `ng == n` but `nw <> 0` → falls to `ng == 0` → NOT THE PROBE GUARDS. ✓
+- nothing outside the block → `n + nw = 0` → NONE (no index line). ✓
+- the probe D long (rec 8) is printed with the guards but is outside the counter's range, as before.
+

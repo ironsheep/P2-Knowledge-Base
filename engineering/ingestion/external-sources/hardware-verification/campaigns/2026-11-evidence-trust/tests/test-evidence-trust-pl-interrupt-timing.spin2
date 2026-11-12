@@ -141,15 +141,26 @@
     NOT CLEARED when the control reads 0; NOT SEPARABLE when it reads 1.
     INT flag in the ISR: SET (SD:2130) / CLEAR.
   I4 COGATN.  A sender cog and the receiver wait for one CT2 time; the
-    sender strobes 40 + pass clocks later (GETCT ts, COGATN).  Poll form:
+    sender strobes 40 + pass clocks later (GETCT ts, COGATN).  The sender
+    cog prints, per run and pass, its GETCT, its target and the GETCT less
+    the target (the offset the strobe's start depends on).  Its own rulers,
+    run once per run before the receiver starts: a GETCT pair must read BASE
+    (r1), and GETCT, COGATN #0 (no cog strobed), GETCT must read r1 + 2
+    (CSV:340, COGATN 2); a miss is RIG FAIL.  Poll form:
     from GETCT r0, 32 x (POLLATN WC, RCL acc,#1), 4 clocks a pair (CSV:309,
-    CSV:31).  With s = ts + BASE (the COGATN's start) and p(i) = r0 + BASE +
-    4i (poll i's start), the one poll i that saw the flag gives p(i-1) - s <
-    lam <= p(i) - s, lam = the clocks from the COGATN's start to the start of
-    the first POLLATN that sees it.  The bounds intersect over 24 passes:
-    EXACT / RANGE / NO READING (empty, or a strobe seen by the first poll).
+    CSV:31).  With s = ts + r1 (the COGATN's start, the sender's own GETCT
+    interval) and p(i) = r0 + BASE + 4i (poll i's start), the one poll i that
+    saw the flag gives p(i-1) - s < lam <= p(i) - s, lam = the clocks from
+    the COGATN's start to the start of the first POLLATN that sees it.  The
+    bounds intersect over 24 passes, each pass corrected by its own measured
+    offset: EXACT n (the bounds meet; n and the sender's offset print) /
+    RANGE a..b / OTHER (the sender's GETCT is not one offset from its target
+    in every pass) / NO READING (empty, a strobe seen by the first poll, a
+    run hung, a premise missed) / RIG FAIL (a sender ruler missed).  NO
+    READING never counts toward EXACT.
     Premises: one poll saw it; the sled costs 128.  ISR form: INT1 on event
-    14 over 32 ADDs: g - s lowest..highest; the attention flag in the ISR:
+    14 over 32 ADDs: g - s, EXACT n / RANGE a..b / OTHER / NO READING / RIG
+    FAIL as for the poll form; the attention flag in the ISR:
     CLEARED BY THE BRANCH / NOT CLEARED (the poll premise shows a strobe sets
     it once and a poll clears it); INT flag SET / CLEAR.
   I5 deferral.  The CT1 target swept over 8 D values into sleds of 16
@@ -192,7 +203,10 @@
     come.  Pre-registered disagreement: SD:775 "Interrupts will be ignored
     during REP looping" (literally: LOST) against SD:2352 "REP must not be
     executing or active" (the branch waits: HELD).  WAITX: SD:2354 "The cog
-    must not be stalled in any WAITx instruction" (HELD).  SD:2353, STALLI
+    must not be stalled in any WAITx instruction" (HELD).  The CT1 form in
+    WAITX accepts IRET1 at the first ADD after the WAITX; IRET1 one
+    instruction later prints OTHER, the reading pre-registered as LATE BY
+    ONE, read from its raw lines.  SD:2353, STALLI
     active, is not a hold-off case here; the rulers use STALLI only to keep
     the branch out of their interval.  The CT1 forms cannot tell held from
     raised again by a flag that stays set (I3); the TRGINT1 forms can: one
@@ -361,8 +375,16 @@ CON ' ---- Rig Parameters ----
   SB_MASK         = 2
   SB_READY        = 3
   SB_SD0          = 4
-  SB_TS           = 5
-  SB_N            = SB_TS + N_PH
+  SB_R1           = 5                   ' the sender's ruler: GETCT pair interval
+  SB_R2           = 6                   ' the sender's ruler: GETCT, COGATN to no cog, GETCT interval
+  SB_TS           = 7                   ' 8 GETCTs
+  SB_TG           = SB_TS + N_PH        ' 8 targets
+  SB_N            = 29                  ' the block's length, 16 longs above the data it holds, so the variables after it keep their place in the eight-long rotation
+  SC_TS           = 0                   ' a run's copy of the sender's values: the GETCTs
+  SC_TG           = N_PH                '   the targets
+  SC_R1           = 2 * N_PH            '   ruler 1
+  SC_R2           = 2 * N_PH + 1        '   ruler 2
+  SC_N            = 24                  ' the copy's length
 
   SS_N            = 39                  ' arm S block, one per pass
   SF_G            = 0
@@ -484,7 +506,7 @@ VAR ' ---- Rig State ----
   long  syncl                           ' the hub long each pass reads first
   long  aslot                           ' the COGATN step's start time
   long  sblk[SB_N]
-  long  ats[2 * N_T * N_PH]             ' the sender's GETCTs
+  long  asb[2 * N_T * SC_N]             ' the sender's GETCTs, targets and rulers, per case and run (the pad keeps the variables after it in place in the rotation)
   long  hstk[16]                        ' the hub stack for CALLA and CALLB
   long  ftab[8]                         ' the FIFO table
   long  cnS0                            ' canaries: cnS0 ssb cnS1 sres cnQ1
@@ -500,6 +522,8 @@ VAR ' ---- Rig State ----
   long  kLo[4]                          ' arm I1's fewest ADDs before the branch per placement
   long  cfN, cf1N, cf2N                 ' arm I2's flag counts
   long  gCan                            ' every canary held after every hung run
+  long  toff[N_PH]                      ' the sender's GETCT less its target, one run
+  long  gDL, gDH                        ' the sender's GETCT less its target, lowest and highest of a case
 
 PUB main() | c, rp
 '' Run every case, then print every verdict.
@@ -964,7 +988,7 @@ PRI go() : ok | cog, t0
   cogstop(cog)
   ok := TRUE
 
-PRI go_atn(c, rp) : ok | ncog, cog, t0
+PRI go_atn(c, rp) : ok | ncog, cog, t0, b
 ' Run the COGATN step: the sender cog, then the receiver worker.
 '
 ' @param c - the case
@@ -975,6 +999,7 @@ PRI go_atn(c, rp) : ok | ncog, cog, t0
 ' @local ncog - the sender cog
 ' @local cog - the receiver cog
 ' @local t0 - CT at the launch
+' @local b - this run's place in asb
 
   longfill(@sblk, 0, SB_N)
   aslot := 0
@@ -999,7 +1024,10 @@ PRI go_atn(c, rp) : ok | ncog, cog, t0
       return FALSE
   cogstop(cog)
   cogstop(ncog)
-  longmove(@ats[((c - I_APL) * N_T + rp) * N_PH], @sblk[SB_TS], N_PH)
+  b := ((c - I_APL) * N_T + rp) * SC_N
+  longmove(@asb[b + SC_TS], @sblk[SB_TS], 2 * N_PH)
+  asb[b + SC_R1] := sblk[SB_R1]
+  asb[b + SC_R2] := sblk[SB_R2]
   ok := TRUE
 
 ' ---------------------------------------------------------------- reading the results
@@ -1664,7 +1692,39 @@ PRI i_flag()
   else
     pv(string("I"), string("INT flag"), string("MIXED, POLLINT in the ISR read both"))
 
-PRI i_atn() | rp, k, ok, okI, a, i, r0, s, lb, ub, lo1, hi1, bad, g, gL, gH, sb, n, f, fA, fI, fn
+PRI snd(w) : ok | rp, k, b, r1
+' Print the COGATN sender's values for one case and check its rulers.
+'
+' @param w - 0 the poll form, 1 the ISR form
+' @returns ok - TRUE when every run's rulers read: GETCT pair equal to BASE, COGATN to no cog 2 more
+'
+' Also sets gDL and gDH: the sender's GETCT less its target, lowest and highest over the case.
+
+' Local Variables:
+' @local rp - the repeat
+' @local k - the pass
+' @local b - this run's place in asb
+' @local r1 - the sender's GETCT pair interval
+
+  ok := TRUE
+  gDL := POSX
+  gDH := NEGX
+  repeat rp from 0 to N_T - 1
+    b := (w * N_T + rp) * SC_N
+    r1 := asb[b + SC_R1]
+    p3(lookupz(w: string("RAW I4 poll sender rep, rulers GETCT pair, COGATN gap"), string("RAW I4 ISR sender rep, rulers GETCT pair, COGATN gap")), rp, r1, asb[b + SC_R2])
+    if r1 <> gBase or asb[b + SC_R2] <> r1 + 2
+      ok := FALSE
+    repeat k from 0 to N_PH - 1
+      toff[k] := asb[b + SC_TS + k] - asb[b + SC_TG + k]
+      gDL := gDL <# toff[k]
+      gDH := gDH #> toff[k]
+    debug("RAW I4 sender GETCT rep ", udec_(rp), " ", sdec_long_array_(@asb[b + SC_TS], N_PH))
+    debug("RAW I4 sender target rep ", udec_(rp), " ", sdec_long_array_(@asb[b + SC_TG], N_PH))
+    debug("RAW I4 sender GETCT less target rep ", udec_(rp), " ", sdec_long_array_(@toff, N_PH))
+  p2(string("I COGATN sender: GETCT less its target, lowest, highest"), gDL, gDH)
+
+PRI i_atn() | rp, k, ok, okI, a, i, r0, s, lb, ub, lo1, hi1, bad, g, gL, gH, sb, n, f, fA, fI, fn, rn, ru, sbase
 ' COGATN to the receiver's flag and to its ISR.
 '
 
@@ -1691,8 +1751,13 @@ PRI i_atn() | rp, k, ok, okI, a, i, r0, s, lb, ub, lo1, hi1, bad, g, gL, gH, sb,
 ' @local fA - passes whose ISR saw the attention flag
 ' @local fI - passes whose ISR saw the INT flag
 ' @local fn - ISR passes counted
+' @local rn - the run finished
+' @local ru - the sender's rulers read
+' @local sbase - the sender's GETCT pair interval, the clocks from its GETCT's start to its COGATN's start
 
   ok := ran(I_APL)
+  rn := ok
+  ru := snd(0)
   lo1 := NEGX
   hi1 := POSX
   bad := 0
@@ -1700,7 +1765,8 @@ PRI i_atn() | rp, k, ok, okI, a, i, r0, s, lb, ub, lo1, hi1, bad, g, gL, gH, sb,
     repeat k from 0 to N_PH - 1
       a := rv(I_APL, rp, k, 1)
       r0 := rv(I_APL, rp, k, 2)
-      s := ats[(0 * N_T + rp) * N_PH + k] + gBase
+      sbase := asb[(0 * N_T + rp) * SC_N + SC_R1]
+      s := asb[(0 * N_T + rp) * SC_N + SC_TS + k] + sbase
       if ones(a) <> 1 or rv(I_APL, rp, k, 0) - gBase <> 128
         ok := FALSE
       else
@@ -1713,17 +1779,23 @@ PRI i_atn() | rp, k, ok, okI, a, i, r0, s, lb, ub, lo1, hi1, bad, g, gL, gH, sb,
           lo1 := lo1 #> lb
           hi1 := hi1 <# ub
   p3(string("I COGATN poll: latency bounds lower, upper; passes seen by the first poll"), lo1, hi1, bad)
-  if not ok
+  if rn and not ru
+    pv(string("I"), string("COGATN to flag"), string("RIG FAIL, a sender ruler missed: the GETCT pair did not read BASE or the COGATN to no cog did not cost 2"))
+  elseif not ok
     pv(string("I"), string("COGATN to flag"), string("NO READING, a run hung, a pass did not see exactly one poll set, or the sled did not cost 128"))
   elseif bad > 0
     pv(string("I"), string("COGATN to flag"), string("NO READING, a strobe was seen by the first poll, so its lower bound is open"))
   elseif lo1 > hi1
     pv(string("I"), string("COGATN to flag"), string("NO READING, the passes' bounds do not overlap"))
+  elseif gDL <> gDH
+    pv2(string("I"), string("COGATN to flag"), string("OTHER, the sender's GETCT is not one offset from its target (lowest, highest); each pass is corrected by its own, the bounds print above"), gDL, gDH)
   elseif lo1 == hi1
-    pvv(string("I"), string("COGATN to flag"), string("EXACT, clocks from the COGATN's start to the first POLLATN that sees the flag"), lo1)
+    pv2(string("I"), string("COGATN to flag"), string("EXACT, clocks from the COGATN's start to the first POLLATN that sees the flag, after the sender's offset from its target (clocks)"), lo1, gDL)
   else
     pv2(string("I"), string("COGATN to flag"), string("RANGE, those clocks lie within"), lo1, hi1)
   okI := ran(I_AIS)
+  rn := okI
+  ru := snd(1)
   sb := cga(@a_ai_s, @ov_a)
   gL := POSX
   gH := NEGX
@@ -1739,7 +1811,8 @@ PRI i_atn() | rp, k, ok, okI, a, i, r0, s, lb, ub, lo1, hi1, bad, g, gL, gH, sb,
       elseif (rv(I_AIS, rp, k, 3) & $F_FFFF) <> sb + n or (f >> 8) <> 32
         okI := FALSE
       else
-        s := ats[(1 * N_T + rp) * N_PH + k] + gBase
+        sbase := asb[(1 * N_T + rp) * SC_N + SC_R1]
+        s := asb[(1 * N_T + rp) * SC_N + SC_TS + k] + sbase
         g := rv(I_AIS, rp, k, 1) + rv(I_AIS, rp, k, 4) - s
         gL := gL <# g
         gH := gH #> g
@@ -1747,10 +1820,19 @@ PRI i_atn() | rp, k, ok, okI, a, i, r0, s, lb, ub, lo1, hi1, bad, g, gL, gH, sb,
         fI += (f >> 1) & 1
         fn++
   p4(string("I COGATN ISR: COGATN to ISR lowest, highest; ISR passes with the attention flag, of"), gL, gH, fA, fn)
-  if not okI
+  if rn and not ru
+    pv(string("I"), string("COGATN to ISR"), string("RIG FAIL, a sender ruler missed: the GETCT pair did not read BASE or the COGATN to no cog did not cost 2"))
+    if not okI
+      return
+  elseif not okI
     pv(string("I"), string("COGATN to ISR"), string("NO READING, an ISR did not run inside the sled, IRET1 did not name the next ADD, or the ADDs did not all run"))
     return
-  pv2(string("I"), string("COGATN to ISR"), string("from the COGATN's start to the ISR's first GETCT, lowest and highest"), gL, gH)
+  elseif gDL <> gDH
+    pv2(string("I"), string("COGATN to ISR"), string("OTHER, the sender's GETCT is not one offset from its target (lowest, highest); each pass is corrected by its own, the figures print above"), gDL, gDH)
+  elseif gL == gH
+    pv2(string("I"), string("COGATN to ISR"), string("EXACT, clocks from the COGATN's start to the ISR's first GETCT, after the sender's offset from its target (clocks)"), gL, gDL)
+  else
+    pv2(string("I"), string("COGATN to ISR"), string("RANGE, from the COGATN's start to the ISR's first GETCT, lowest and highest"), gL, gH)
   if fA == 0
     pv(string("I"), string("ATN flag"), string("CLEARED BY THE BRANCH, the ISR's POLLATN read 0 in every pass"))
   elseif fA == fn
@@ -2852,11 +2934,22 @@ DAT ' ---- the COGATN sender ----
 n_ent           mov     n_blk, ptra
                 rdlong  n_slot, ptra[SB_SLOT]
                 rdlong  n_sd0, ptra[SB_SD0]
+                getct   n_ra                    ' ruler 1: a GETCT pair
+                getct   n_rb
+                getct   n_rc                    ' ruler 2: GETCT, a COGATN that strobes no cog, GETCT
+                cogatn  #0
+                getct   n_rd
+                sub     n_rb, n_ra
+                sub     n_rd, n_rc
+                wrlong  n_rb, ptra[SB_R1]
+                wrlong  n_rd, ptra[SB_R2]
 .m              rdlong  n_mask, ptra[SB_MASK]   wz
         if_z    jmp     #.m
                 wrlong  #1, ptra[SB_READY]      ' the receiver may start
                 mov     n_wp, n_blk
                 add     n_wp, #SB_TS * 4
+                mov     n_wt, n_blk
+                add     n_wt, #SB_TG * 4
                 mov     n_last, #0
                 mov     n_k, #0
 .w              rdlong  n_v, n_slot             ' the receiver's start time, new each pass
@@ -2871,6 +2964,8 @@ n_ent           mov     n_blk, ptra
                 cogatn  n_mask
                 wrlong  n_ts, n_wp
                 add     n_wp, #4
+                wrlong  n_v, n_wt               ' the target this GETCT waited for
+                add     n_wt, #4
                 add     n_k, #1
                 cmp     n_k, #N_PH      wz
         if_nz   jmp     #.w
@@ -2885,7 +2980,13 @@ n_last          long    0
 n_k             long    0
 n_v             long    0
 n_ts            long    0
+n_ra            long    0
+n_rb            long    0
+n_rc            long    0
+n_rd            long    0
+n_wt            long    0
 n_donev         long    DONE_V
+                long    0[6]                    ' pad: the sender grows by 24 longs, so every address after it keeps its place in the eight-long rotation
 
 DAT ' ---- overlay T: timing controls, sleds, REP, branches ----
                 alignl

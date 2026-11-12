@@ -109,18 +109,54 @@ ARM D  CALLA / CALLB: is the extra clock the PTRx straddle or the target's
                  unaligned target is one byte past a long in the same hub bank
                  as the aligned one.
 
+ARM D, HUB WIDENED  Is there an alignment cost for a hub JMP D, CALLA D or
+  CALLB D to a target that is not long-aligned, at every byte offset and at
+  more than one slot phase?  Eight targets, n = 0..7: byte offset n & 3 of a
+  long (+0 is the control), slot phase n >> 2.  A target's long lies on the
+  same hub slice as its phase's +0 control's (the longs differ by a multiple of
+  32 bytes); the second phase's longs are one slice (4 bytes) on from the
+  first's.  PTRx is long-aligned in every case.  The first instruction at a
+  target writes a marker, MK_BASE + n, to a register nothing else writes and
+  that is cleared before every pass; the second is GETCT, the third RET.  The
+  case is the branch plus that first instruction, as in arms C and D.
+    Premises     every pass of every repeat ran its target's marker (the first
+                 instruction executed was the one at the byte under test, not
+                 a long rounded down); the three instructions are read back
+                 from hub at each target's own address and equal target 0's;
+                 each target's byte offset, slice and phase are as above, else
+                 RIG FAIL.  The hub-execution controls gate the arm.  Each
+                 CALLA/CALLB wrote its return address at its PTRx.
+    Readings     per case, lowest and highest cost less the +0 control's:
+                 ALIGNMENT COST (both one more), NO ALIGNMENT COST (both
+                 equal), OTHER (anything else; the raw values are printed),
+                 NO READING (the case or its control varied between repeats,
+                 hung, left no return address, or ran no marker in some pass).
+                 Per form, over its six cases (+1, +2, +3 at two phases):
+                 ALIGNMENT COST or NO ALIGNMENT COST when all six read it, NO
+                 READING when none could be read, else OTHER.  A NO READING
+                 case never counts toward NO ALIGNMENT COST.
+    Placement    printed: the hub address of the CALLA, CALLB and JMP
+                 instructions, of the aligned target and of the PTRx slot, each
+                 as a long index mod 8, and the distance in longs mod 8 from
+                 each branch instruction to the aligned target.
+
 NOT MEASURED
   COGATN bits 16..31, the immediate form, attention latency; the attention
   interrupt on INT2/INT3; PTRB with bit 19 set; COGINIT of a specific cog; LUT
   execution; hub RETA/RETB; the PTRx straddle for PTRA/PTRB writes other than
-  the call.  One board, N = 1.
+  the call; a hub-exec relative JMP # or a cog-to-hub branch to an unaligned
+  target; slot phases other than the two above.  One board, N = 1.
 
 HOW TO RUN
   Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
   once; run time not measured; nothing attached; no power-cycle needed;
-  nothing is written to flash.  Arm A starts cogs 1 to 7, so on a visit that
-  also runs test-evidence-trust-pk-cog-lifecycle.spin2, load this one after
-  it, never between its power-cycle and its load.
+  nothing is written to flash.  Output: the arm A to D lines, then the D hub
+  placement lines, one line per widened target and its layout line, one raw T
+  line per widened run (clocks, ptrx, marks), one comparison line and one
+  VERDICT per widened case, a count line and a VERDICT per form, and END.  The
+  widened arm adds 24 timed cases of 3 repeats.  Arm A starts cogs 1 to 7, so
+  on a visit that also runs test-evidence-trust-pk-cog-lifecycle.spin2, load
+  this one after it, never between its power-cycle and its load.
 }
 
 CON ' ---- Rig Parameters ----
@@ -135,6 +171,9 @@ CON ' ---- Rig Parameters ----
   R_P4            = 4                   ' long placed at PTRx before each pass
   R_P5            = 5                   ' address of the case routine
   R_V             = 6                   ' eight intervals, then the long at PTRx
+  R_M             = 15                  ' eight markers, one per pass
+  NT_N            = 8                   ' widened targets: two slot phases x byte offsets 0..3
+  MK_BASE         = $0B0                ' the marker target n writes is MK_BASE + n
   DONE_V          = $0D0E_0D0E
   SENT            = $5E5E_5E5E          ' "not written"
   STEP_MS         = 50
@@ -211,7 +250,10 @@ CON ' ---- Rig Parameters ----
   HB_A1           = 36
   HB_U0           = 37
   HB_U1           = 38
-  NC              = 39
+  NJ_0            = 39                  ' widened hub cases, JMP D: target n = phase * 4 + byte offset
+  NA_0            = NJ_0 + NT_N         ' CALLA D
+  NB_0            = NA_0 + NT_N         ' CALLB D
+  NC              = NB_0 + NT_N
 
   C_OTHER         = 0                   ' arm C readings
   C_FOUR          = 1
@@ -239,7 +281,8 @@ VAR ' ---- Rig State ----
   long  tmx[NC * N_T]
   long  tdc[NC * N_T]
   long  tpr[NC * N_T]
-  long  gBase                           ' back-to-back GETCT interval
+  long  tmk[NC * N_T]                   ' passes whose marker was the target's own
+  long  gBase                          ' back-to-back GETCT interval
   long  gCog                            ' cog-execution timing controls passed
   long  gHub                            ' hub-execution timing controls passed
   long  guardEnd
@@ -259,6 +302,7 @@ PUB main()
     t_controls()
     arm_c()
     arm_d()
+    arm_d_wide()
   p0(string("=== END ==="))
   debug(DEBUG_END_SESSION)
   repeat
@@ -653,6 +697,8 @@ PRI t_entry(c) : r
 ' @param c - the case
 ' @returns r - the address
 
+  if c >= NJ_0
+    return lookupz((c - NJ_0) / NT_N: @h_jmp, @h_calla, @h_callb)
   r := lookupz(c: cga(@c_base), cga(@c_nop2), cga(@c_wx10), cga(@c_wx11), cga(@c_wrl), {
 }   cga(@c_jrel), cga(@c_jabs), cga(@c_jreg), cga(@c_tjz), cga(@c_jcan), cga(@c_nt), cga(@c_two), {
 }   @hx_base, @hx_nop2, @hx_wx10, @hx_wx11, @h_jmp, @h_jmp, {
@@ -708,9 +754,14 @@ PRI t_ret(c) : r
       r := @h_calla_r
     HB_A0..HB_U1:
       r := @h_callb_r
+    NA_0..NB_0 - 1:
+      r := @h_calla_r
+    NB_0..NC - 1:
+      r := @h_callb_r
 
-PRI t_run(c, rp) | slot, i, j, v, mn, mx, dc, d, ix
-' Run one timed case once and keep its lowest, highest and distinct values.
+PRI t_run(c, rp) | slot, i, j, v, mn, mx, dc, d, ix, mk
+' Run one timed case once and keep its lowest, highest and distinct values,
+' and for a widened case the passes that ran the target's own marker.
 '
 ' @param c - the case
 ' @param rp - the repeat
@@ -731,6 +782,8 @@ PRI t_run(c, rp) | slot, i, j, v, mn, mx, dc, d, ix
       rec[R_P2] := @h_tu
     RA_0..RB_1:
       rec[R_P4] := cga(@t_tg)
+  if c >= NJ_0
+    rec[R_P2] := nt_addr(nt_of(c))
   rec[R_P5] := t_entry(c)
   ix := c * N_T + rp
   tok[ix] := go(@t_ent)
@@ -753,7 +806,40 @@ PRI t_run(c, rp) | slot, i, j, v, mn, mx, dc, d, ix
   tmx[ix] := mx
   tdc[ix] := dc
   tpr[ix] := rec[R_V + N_PH]
-  ptd(t_name(c), rp, @rec[R_V], tpr[ix])
+  mk := 0
+  if c >= NJ_0
+    repeat i from 0 to N_PH - 1
+      if rec[R_M + i] == MK_BASE + nt_of(c)
+        mk++
+  tmk[ix] := mk
+  if c >= NJ_0
+    ptn(c, rp, @rec[R_V], tpr[ix], @rec[R_M])
+  else
+    ptd(t_name(c), rp, @rec[R_V], tpr[ix])
+
+PRI nt_of(c) : n
+' The widened target of a widened case: slot phase * 4 + byte offset.
+'
+' @param c - the case, NJ_0 or above
+' @returns n - 0..7
+
+  n := (c - NJ_0) & (NT_N - 1)
+
+PRI nt_addr(n) : p
+' Hub address of widened target n, at its byte offset.
+'
+' @param n - the target, 0..7
+' @returns p - the address
+
+  p := lookupz(n: @h_n0, @h_n1, @h_n2, @h_n3, @h_n4, @h_n5, @h_n6, @h_n7)
+
+PRI nt_form(c) : p
+' The form of a widened case.
+'
+' @param c - the case, NJ_0 or above
+' @returns p - the string
+
+  p := lookupz((c - NJ_0) / NT_N: string("hub JMP D"), string("hub CALLA D"), string("hub CALLB D"))
 
 PRI t_all() | c, rp
 ' Run every timed case N_T times.
@@ -822,6 +908,18 @@ PRI wrote(c) : r | i, e
     repeat i from 0 to N_T - 1
       if (tpr[c * N_T + i] & $F_FFFF) <> e
         r := FALSE
+
+PRI seen(c) : r | i
+' Every pass of every repeat of a widened case ran the marker instruction at
+' the target's byte.
+'
+' @param c - the case
+' @returns r - TRUE when every pass did
+
+  r := TRUE
+  repeat i from 0 to N_T - 1
+    if tmk[c * N_T + i] <> N_PH
+      r := FALSE
 
 PRI t_controls() | c, dmin, lay
 ' The known-cost controls of arms C and D.
@@ -1074,6 +1172,95 @@ PRI arm_d() | v
   else
     pv(string("D hub JMP"), string("OTHER, see the raw lines"))
 
+' ---------------------------------------------------------------- arm D, hub widened
+
+PRI nt_lay() : ok | n, a, o, b0
+' The widened targets are where the cases assume: each at its byte offset and
+' intact in hub, its long on the same slice as its +0 control's, the second
+' slot phase one slice on from the first, and the code at $400 or above.
+'
+' @returns ok - TRUE when they are
+
+  ok := nt_addr(0) >= $400 and ((nt_addr(4) - nt_addr(0)) & $1F) == 4
+  repeat n from 0 to NT_N - 1
+    a := nt_addr(n)
+    o := n & 3
+    b0 := nt_addr(n & 4)
+    if (a & 3) <> o or ((a - o - b0) & $1F) <> 0
+      ok := FALSE
+    if (long[a] & $FFFF_FE00) <> (long[@h_n0] & $FFFF_FE00) or (long[a] & $1FF) <> MK_BASE + n
+      ok := FALSE
+    if long[a + 4] <> long[@h_n0 + 4] or long[a + 8] <> long[@h_n0 + 8]
+      ok := FALSE
+
+PRI d_align(f, pName) | cb, ph, o, c0, c, ok, dm, dx, nSame, nPlus, nOther, nNoRd
+' One hub branch form at byte offsets +1..+3 of its target, at each of two slot
+' phases, each against its +0 control.
+'
+' @param f - 0 JMP D, 1 CALLA D, 2 CALLB D
+' @param pName - the verdict's name
+
+  cb := NJ_0 + f * NT_N
+  nSame := 0
+  nPlus := 0
+  nOther := 0
+  nNoRd := 0
+  repeat ph from 0 to 1
+    c0 := cb + ph * 4
+    repeat o from 1 to 3
+      c := c0 + o
+      ok := stab(c) and stab(c0) and seen(c) and seen(c0) and wrote(c) and wrote(c0)
+      dm := tmn[c * N_T] - tmn[c0 * N_T]
+      dx := tmx[c * N_T] - tmx[c0 * N_T]
+      pal(nt_form(c), ph, o, cost(c), costx(c), cost(c0), costx(c0), dm, dx)
+      if not ok
+        nNoRd++
+        pvc(pName, ph, o, string("NO READING, the case or its +0 control varied between repeats, hung, left no return address, or did not run the marker at its byte in every pass"))
+      elseif dm == 1 and dx == 1
+        nPlus++
+        pvc(pName, ph, o, string("ALIGNMENT COST, the target costs one clock more than its +0 control, best and worst pass"))
+      elseif dm == 0 and dx == 0
+        nSame++
+        pvc(pName, ph, o, string("NO ALIGNMENT COST, the target costs the same as its +0 control, best and worst pass"))
+      else
+        nOther++
+        pvc(pName, ph, o, string("OTHER, see the raw lines"))
+  p4(string("D hub align: cases reading NO ALIGNMENT COST, ALIGNMENT COST, OTHER, NO READING (six per form)"), nSame, nPlus, nOther, nNoRd)
+  if nSame == 6
+    pv(pName, string("NO ALIGNMENT COST, offsets +1, +2 and +3 at both slot phases cost the same as +0"))
+  elseif nPlus == 6
+    pv(pName, string("ALIGNMENT COST, offsets +1, +2 and +3 at both slot phases each cost one clock more than +0"))
+  elseif nNoRd == 6
+    pv(pName, string("NO READING, none of the six cases could be read"))
+  else
+    pv(pName, string("OTHER, the six cases did not all read one way; a NO READING case never counts toward NO ALIGNMENT COST; see the case lines"))
+
+PRI arm_d_wide() | n, a, ca, cb, tj, lay
+' Hub JMP D, CALLA D and CALLB D to a target at byte offsets +0..+3, at two
+' slot phases, and where the three branch instructions sit.
+'
+
+  ca := @h_calla_r - 4
+  cb := @h_callb_r - 4
+  tj := @h_jmp + 8
+  p4(string("D hub placement: CALLA, CALLB, JMP instruction address, aligned target"), ca, cb, tj, @h_ta)
+  p4(string("D hub placement: the same, long index mod 8"), (ca >> 2) & 7, (cb >> 2) & 7, (tj >> 2) & 7, (@h_ta >> 2) & 7)
+  p4(string("D hub placement: aligned target less CALLA, less CALLB, less JMP (longs, mod 8); PTRx slot long index mod 8"), ((@h_ta - ca) >> 2) & 7, ((@h_ta - cb) >> 2) & 7, ((@h_ta - tj) >> 2) & 7, ((@slotb + 32) >> 2) & 7)
+  p2(string("D hub placement: CALLA, CALLB return address long index mod 8"), (@h_calla_r >> 2) & 7, (@h_callb_r >> 2) & 7)
+  lay := nt_lay()
+  repeat n from 0 to NT_N - 1
+    a := nt_addr(n)
+    p3(string("D hub align target: number, address, long index mod 8 of its first byte"), n, a, (a >> 2) & 7)
+  p3(string("D hub align layout: first target, first target of the second phase, layout right (1 yes)"), nt_addr(0), nt_addr(4), lay ? 1 : 0)
+  if not gHub
+    pv(string("D hub align"), string("NO READING, the hub-execution controls did not pass"))
+  elseif not lay
+    pv(string("D hub align"), string("RIG FAIL, a target is not at its byte offset or not intact, not on its +0 control's slice, the second phase is not one slice on, or the code is below $400"))
+  else
+    d_align(0, string("D hub align JMP D"))
+    d_align(1, string("D hub align CALLA D"))
+    d_align(2, string("D hub align CALLB D"))
+
 ' ---------------------------------------------------------------- printing
 
 PRI p0(pS)
@@ -1130,6 +1317,43 @@ PRI ptd(pS, rp, pVals, xLast)
 ' @param xLast - the long at PTRx after the last pass
 
   debug(zstr_(pS), " rep ", udec_(rp), " clocks ", udec_long_array_(pVals, N_PH), " ptrx ", uhex_long_(xLast))
+
+PRI ptn(c, rp, pVals, xLast, pMk)
+' Print one widened timed run: its form, slot phase, byte offset, repeat, eight
+' intervals, the long at PTRx and the eight markers.
+'
+' @param c - the case
+' @param rp - the repeat
+' @param pVals - hub address of the eight intervals
+' @param xLast - the long at PTRx after the last pass
+' @param pMk - hub address of the eight markers
+
+  debug("T ", zstr_(nt_form(c)), " phase ", udec_(nt_of(c) >> 2), " +", udec_(nt_of(c) & 3), " rep ", udec_(rp), " clocks ", udec_long_array_(pVals, N_PH), " ptrx ", uhex_long_(xLast), " marks ", uhex_long_array_(pMk, N_PH))
+
+PRI pal(pName, ph, o, lo, hi, lo0, hi0, dm, dx)
+' Print one widened comparison: the case's and its control's lowest and highest cost and the differences.
+'
+' @param pName - the form
+' @param ph - the slot phase
+' @param o - the byte offset
+' @param lo - the case's lowest cost
+' @param hi - the case's highest cost
+' @param lo0 - the control's lowest cost
+' @param hi0 - the control's highest cost
+' @param dm - lowest less the control's lowest
+' @param dx - highest less the control's highest
+
+  debug("D hub align: ", zstr_(pName), " phase ", udec_(ph), " +", udec_(o), " lowest, highest cost ", udec_(lo), " ", udec_(hi), " control ", udec_(lo0), " ", udec_(hi0), " differences ", sdec_(dm), " ", sdec_(dx))
+
+PRI pvc(pArm, ph, o, pText)
+' Print one verdict line for a widened case.
+'
+' @param pArm - the arm
+' @param ph - the slot phase
+' @param o - the byte offset
+' @param pText - the verdict
+
+  debug("VERDICT ", zstr_(pArm), " phase ", udec_(ph), " +", udec_(o), ": ", zstr_(pText))
 
 PRI pv(pArm, pText)
 ' Print one verdict line.
@@ -1279,16 +1503,21 @@ t_ent           mov     t_rec, ptra
                 rdlong  t_case, ptra[R_P5]
                 mov     t_wp, t_rec
                 add     t_wp, #R_V * 4
+                mov     t_mp, t_rec
+                add     t_mp, #R_M * 4
                 mov     t_k, #0
 .pass           mov     ptra, t_p1
                 mov     ptrb, t_p1
                 wrlong  t_p4, t_p1              ' the long at PTRx: a RETA/RETB return address
+                mov     t_mk, #0                ' only an alignment target sets this
                 rdlong  t_x, t_p3               ' a hub read fixes the phase against the rotation
                 call    t_case                  ' waits t_k, GETCT, the case, GETCT, returns
                 mov     t_x, t_t1
                 sub     t_x, t_t0
                 wrlong  t_x, t_wp
                 add     t_wp, #4
+                wrlong  t_mk, t_mp              ' this pass's marker
+                add     t_mp, #4
                 add     t_k, #1
                 cmp     t_k, #N_PH      wz
         if_nz   jmp     #.pass
@@ -1419,7 +1648,10 @@ t_t0            long    0
 t_t1            long    0
 t_zero          long    0
 t_one           long    1
+t_mk            long    0
+t_mp            long    0
 t_donev         long    DONE_V
+                long    0[7]                    ' pad: puts hx_base at hub address $18 mod 32 (the object starts at $1888)
 
 ' ---- arms C and D: timing worker, the hub side ----
                 orgh
@@ -1471,3 +1703,56 @@ h_ta            nop                             ' long-aligned target
 h_tu            nop                             ' one byte past a long, the same bank as h_ta
                 getct   t_t1
                 ret
+
+' ---- arm D hub, widened: targets at byte offsets +0..+3, two slot phases ----
+'   Target n is at byte offset n & 3 of the long at the start of its 32-byte
+'   slot; slots 0..3 are the first slot phase, slots 4..7 the second, whose
+'   longs are one slice (4 bytes) on.  The first instruction of every target
+'   writes its own marker; the three instructions are the same at every target.
+                alignl
+                long    0[4]
+h_n0            mov     t_mk, #MK_BASE + 0
+                getct   t_t1
+                ret
+                long    0[5]
+                byte    0
+h_n1            mov     t_mk, #MK_BASE + 1
+                getct   t_t1
+                ret
+                alignl
+                long    0[4]
+                byte    0[2]
+h_n2            mov     t_mk, #MK_BASE + 2
+                getct   t_t1
+                ret
+                alignl
+                long    0[4]
+                byte    0[3]
+h_n3            mov     t_mk, #MK_BASE + 3
+                getct   t_t1
+                ret
+                alignl
+                long    0[4]
+                long    0
+h_n4            mov     t_mk, #MK_BASE + 4
+                getct   t_t1
+                ret
+                long    0[5]
+                byte    0
+h_n5            mov     t_mk, #MK_BASE + 5
+                getct   t_t1
+                ret
+                alignl
+                long    0[4]
+                byte    0[2]
+h_n6            mov     t_mk, #MK_BASE + 6
+                getct   t_t1
+                ret
+                alignl
+                long    0[4]
+                byte    0[3]
+h_n7            mov     t_mk, #MK_BASE + 7
+                getct   t_t1
+                ret
+                alignl
+                long    0[2]                    ' keeps the VAR block (the PTRx slot) at its earlier hub slice

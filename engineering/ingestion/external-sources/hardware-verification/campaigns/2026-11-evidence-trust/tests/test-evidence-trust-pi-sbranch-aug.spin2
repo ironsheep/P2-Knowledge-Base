@@ -5,7 +5,7 @@
 ''   Purpose....  Does a backward ##label (AUGS + the instruction) land on its
 ''                label for each of the 47 S-branch instructions, in cog and
 ''                in hub execution?  DJNZ is the control that must reproduce
-''                EF-107.  No pins are used.
+''                EF-107.  P0 is the only pin used, by the PAT set-up.
 ''   Manual.....  P2 Knowledge Base
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
@@ -15,8 +15,11 @@
 '' ===========================================================================
 
 { RIG
-  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  No pins
-  are touched.  Build pnut-ts -d.  Cog 0 supervises and prints; no other cog
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  P0 is the
+  only pin touched: the PAT set-up drives it (low, high, low) and every worker
+  releases it (FLTL) before it reports, and a stopped worker releases it too.
+  P0 must be free (nothing attached, no jumper).  Build pnut-ts -d.  Cog 0
+  supervises and prints; no other cog
   has the debugger.  Every run is one fresh worker cog that writes its record
   to hub and DONE last; the supervisor stops a worker that has not finished
   in STEP_MS and reports that run as hung.  Raw values print before every
@@ -87,22 +90,29 @@
       SE1..4 SET  SETSEn #3, this cog reads LUT $1FF (CSV:291-294, SD:2246),
                   then RDLUT of $1FF (SD:2240).  CLEAR SETSEn #3 alone
                   (SD:2242).
-      PAT    SET  C=0 Z=1, SETPAT #0,#0: (INA & 0) == 0 always (CSV:239,
-                  SD:2159).  CLEAR C=0 Z=0, SETPAT #0,#0: (INA & 0) != 0
-                  never (SD:2157-2158).
+      PAT    SET  P0 driven low (INA bit 0, IN defined), 32 clocks, C=0 Z=1,
+                  SETPAT #1,#1 (mask = match = P0: (INA & 1) == 1, false now,
+                  CSV:239, SD:2159), 16 clocks, P0 driven high (the condition
+                  becomes true), 32 clocks, P0 driven low again (the match is
+                  gone), 32 clocks.  CLEAR C=0 Z=0, SETPAT #0,#0: (INA & 0)
+                  != 0 never (SD:2157-2158), no pin.
       FBW    SET  RDFAST #1 (one 64-byte block, CSV:250), 17 RFLONGs: the
                   FIFO exhausts its block and reloads (SD:2168).  CLEAR
                   RDFAST #0 (SD:2167; no wrap within 1 MB, SD:3020).
-      XMT, XFI, XRO  SET  XINIT $4000_0004,#0: immediate 32x1 to 1 pin and
+      XFI, XRO  SET  XINIT $4000_0004,#0: immediate 32x1 to 1 pin and
                   1 DAC (SD:1327) with no DAC override (dddd = 0, SD:1421) and
                   no pin output (e = 0, SD:1439), 4 rollovers at the start-up
-                  NCO frequency $8000_0000 (SD:1296): the command starts
-                  (XMT, SD:2175), rolls over (XRO, SD:2189), runs out (XFI,
-                  SD:2182).  CLEAR XFI, XRO  SETXFRQ #0, XINIT $4000_FFFF
-                  (perpetual, SD:1403): no rollover, never runs out; XINIT
-                  clears them (SD:2181, SD:2188).  CLEAR XMT  the same, then
-                  XCONT $4000_FFFF fills the one-level buffer (SD:1311) and
-                  clears XMT (SD:2174).
+                  NCO frequency $8000_0000 (SD:1296): the command rolls over
+                  (XRO, SD:2189) and runs out (XFI, SD:2182).  CLEAR XFI, XRO
+                  SETXFRQ #0, XINIT $4000_FFFF (perpetual, SD:1403): no
+                  rollover, never runs out; XINIT clears them (SD:2181,
+                  SD:2188).
+      XMT    SET  SETXFRQ $8000_0000, XINIT $4000_0100,#0 (256 rollovers),
+                  XCONT $4000_0004,#0 queued behind it, WAITX #400: the queued
+                  command is taken and ends, both long done by the read.
+                  CLEAR  SETXFRQ #0, XINIT $4000_FFFF (perpetual), XCONT
+                  $4000_FFFF fills the one-level buffer (SD:1311) and clears
+                  XMT (SD:2174).
       XRL    SET  XINIT $300F_0004, $1F1F_1F1F: immediate 4x8 through LUT
                   base $1E0 (SD:1323, SD:1464), every value $1F, so the
                   streamer reads LUT $1FF (SD:2196); e = 0, dddd = 0.
@@ -115,7 +125,12 @@
     execution, SD:353-355) and the branch is entered by JMP D into hub; the
     near control in hub shows whether the condition survives that entry.
     GETBRK D WC before and after the setup records the 16 event flags
-    (SD:2557-2584); those values are printed, never used in a verdict.
+    (SD:2557-2584) and clears none.  The values are printed.  For JPAT, JNPAT,
+    JXMT and JNXMT the after-setup value is also a control: under the PAT set
+    bit 8 must be 1 and under the PAT clear 0; under the XMT set bits 10 and 11
+    must both be 1 and under the XMT clear bit 10 must be 0.  A run that reads
+    otherwise makes that case RIG FAIL (the flag was not raised or cleared by
+    the set-up), reported apart from a failed near-form control.
 
   CONTROLS  (each in all NREPS repeats, per instruction and per execution)
     Positive   the near form, under the taken setup, lands on its label.
@@ -154,8 +169,10 @@
 
   HOW TO RUN
     Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
-    once; run time not measured; nothing attached; no power-cycle needed;
-    all output is on the DEBUG terminal; nothing is written to flash.
+    once; run time not measured; nothing attached, P0 free; no power-cycle
+    needed; all output is on the DEBUG terminal; nothing is written to flash.
+    The JPAT, JNPAT, JXMT and JNXMT cases also print RIG FAIL, the set-up did
+    not leave the event flag as intended, when their GETBRK control fails.
     Output: legend, then per execution and instruction a CASE line, its word
     lines, one raw line per form (P near taken, N near not taken, T far),
     one VERDICT line; then the MAP and SUMMARY lines, and END.
@@ -164,8 +181,8 @@
 CON ' ---- Rig Parameters ----
   _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
   DEBUG_COGS      = %0000_0001
-                                        ' no pins are used by any case
-  NI              = 47                  ' S-branch instructions, in CP-056's order
+  PAT_PIN         = 0                   ' the one pin used: the PAT set-up drives it (INA bit 0)
+  NI             = 47                  ' S-branch instructions, in CP-056's order
   I_DJNZ          = 1                   ' the control
   NREPS           = 3                   ' fresh-cog repeats of every form
   STEP_MS         = 50
@@ -229,8 +246,13 @@ CON ' ---- Rig Parameters ----
   ' condition setups
   #0, ST_NONE, ST_INTS, ST_CT1S, ST_CT1C, ST_CT2S, ST_CT2C, ST_CT3S, ST_CT3C
   #8, ST_SE1S, ST_SE1C, ST_SE2S, ST_SE2C, ST_SE3S, ST_SE3C, ST_SE4S, ST_SE4C
-  #16, ST_PATS, ST_PATC, ST_FBWS, ST_FBWC, ST_XS, ST_XFC, ST_XMC, ST_XRLS, ST_ATNS, ST_QMTS
+  #16, ST_PATS, ST_PATC, ST_FBWS, ST_FBWC, ST_XS, ST_XFC, ST_XMC, ST_XRLS, ST_ATNS, ST_QMTS, ST_XMS
 
+  XM_D            = $4000_0100          ' XINIT D: the same command, 256 rollovers
+  XM_FRQ          = $8000_0000          ' SETXFRQ: one rollover per clock (SD:1296)
+  BK_PAT          = 8                   ' GETBRK WC bit of the PAT flag (SD:2574)
+  BK_XMT          = 10                  ' of XMT
+  BK_XFI          = 11                  ' of XFI
   SE_CFG          = %000_00_0011        ' SETSEn: this cog reads LUT $1FF (SD:2246)
   XS_D            = $4000_0004          ' XINIT D: immediate 32x1, dddd 0, e 0, 4 rollovers
   XP_D            = $4000_FFFF          ' the same, perpetual (SD:1403)
@@ -441,11 +463,12 @@ PRI sname(s) : p
 }   string("SE2 set: SETSE2 #3, RDLUT $1FF"), string("SE2 clear: SETSE2 #3"), {
 }   string("SE3 set: SETSE3 #3, RDLUT $1FF"), string("SE3 clear: SETSE3 #3"), {
 }   string("SE4 set: SETSE4 #3, RDLUT $1FF"), string("SE4 clear: SETSE4 #3"), {
-}   string("PAT set: C=0 Z=1, SETPAT #0,#0"), string("PAT clear: C=0 Z=0, SETPAT #0,#0"), {
+}   string("PAT set: P0 low, C=0 Z=1, SETPAT #1,#1, P0 high then low"), string("PAT clear: C=0 Z=0, SETPAT #0,#0"), {
 }   string("FBW set: RDFAST #1, 17 RFLONG"), string("FBW clear: RDFAST #0"), {
-}   string("XMT XFI XRO set: XINIT $4000_0004"), string("XFI XRO clear: SETXFRQ #0, XINIT $4000_FFFF"), {
+}   string("XFI XRO set: XINIT $4000_0004"), string("XFI XRO clear: SETXFRQ #0, XINIT $4000_FFFF"), {
 }   string("XMT clear: SETXFRQ #0, XINIT and XCONT $4000_FFFF"), string("XRL set: XINIT $300F_0004, $1F1F_1F1F"), {
-}   string("ATN set: COGATN own bit"), string("QMT set: GETQX, no command"))
+}   string("ATN set: COGATN own bit"), string("QMT set: GETQX, no command"), {
+}   string("XMT set: XINIT $4000_0100, XCONT $4000_0004, wait 400"))
 
 PRI snp(s) : p
 ' Hub address of the condition setup.
@@ -455,7 +478,7 @@ PRI snp(s) : p
 
   p := lookupz(s: @s_none, @s_ints, @s_ct1s, @s_ct1c, @s_ct2s, @s_ct2c, @s_ct3s, @s_ct3c, {
 }   @s_se1s, @s_se1c, @s_se2s, @s_se2c, @s_se3s, @s_se3c, @s_se4s, @s_se4c, {
-}   @s_pats, @s_patc, @s_fbws, @s_fbwc, @s_xs, @s_xfc, @s_xmc, @s_xrls, @s_atns, @s_qmts)
+}   @s_pats, @s_patc, @s_fbws, @s_fbwc, @s_xs, @s_xfc, @s_xmc, @s_xrls, @s_atns, @s_qmts, @s_xms)
 
 PRI tset(i, r) : s, dv, cv, has | e
 ' The setup of form r of instruction i.
@@ -488,7 +511,7 @@ PRI tset(i, r) : s, dv, cv, has | e
     e := (i - 15) >> 1
     if (r <> RT_N) == (((i - 15) & 1) == 0)
       s := lookupz(e: ST_INTS, ST_CT1S, ST_CT2S, ST_CT3S, ST_SE1S, ST_SE2S, ST_SE3S, ST_SE4S, {
-}       ST_PATS, ST_FBWS, ST_XS, ST_XS, ST_XS, ST_XRLS, ST_ATNS, ST_QMTS)
+}       ST_PATS, ST_FBWS, ST_XMS, ST_XS, ST_XS, ST_XRLS, ST_ATNS, ST_QMTS)
     else
       s := lookupz(e: ST_NONE, ST_CT1C, ST_CT2C, ST_CT3C, ST_SE1C, ST_SE2C, ST_SE3C, ST_SE4C, {
 }       ST_PATC, ST_FBWC, ST_XMC, ST_XFC, ST_XFC, ST_NONE, ST_NONE, ST_NONE)
@@ -611,13 +634,39 @@ PRI agree(r) : a | b, k
     if rxx[b + k] <> rxx[b] or rs0[b + k] <> rs0[b] or rsn[b + k] <> rsn[b] or rpa[b + k] <> rpa[b] or rpb[b + k] <> rpb[b]
       a := FALSE
 
-PRI run_case(i, m) | r, rp, ix, s, dv, cv, has, ok, pf, pn, ent, fp, np, b0, b1, b2, b3, wok, hok, same, pc, pvl, nc, nvl, tc, tv, ci, sT, sN, dT, dN, cT, cN, hN, predok
+PRI sctl(s) : k
+' Whether a setup is one whose flag the run checks after the setup.
+'
+' @param s - the setup
+' @returns k - TRUE for the PAT and XMT set and clear setups
+
+  k := s == ST_PATS or s == ST_PATC or s == ST_XMS or s == ST_XMC
+
+PRI sbad(s, f) : bad
+' The GETBRK WC value after a setup does not show the flag the setup is meant
+' to leave: PAT set bit 8 = 1, PAT clear bit 8 = 0, XMT set bits 10 and 11 both
+' 1, XMT clear bit 10 = 0.
+'
+' @param s - the setup
+' @param f - the event flags after the setup
+' @returns bad - TRUE when the flags are not as the setup intends
+
+  case s
+    ST_PATS: bad := ((f >> BK_PAT) & 1) <> 1
+    ST_PATC: bad := ((f >> BK_PAT) & 1) <> 0
+    ST_XMS:  bad := ((f >> BK_XMT) & 1) <> 1 or ((f >> BK_XFI) & 1) <> 1
+    ST_XMC:  bad := ((f >> BK_XMT) & 1) <> 0
+    other:   bad := FALSE
+
+PRI run_case(i, m) | r, rp, ix, s, dv, cv, has, ok, pf, pn, ent, fp, np, b0, b1, b2, b3, wok, hok, same, pc, pvl, nc, nvl, tc, tv, ci, sT, sN, dT, dN, cT, cN, hN, predok, sc, sf
 ' Run the three forms of one instruction in one execution, print the raw
 ' values and the verdict.
 '
 ' @param i - the instruction
 ' @param m - M_COG or M_HUB
 
+  sc := 0
+  sf := 0
   if m == M_COG
     pf := cft(i)
     pn := pf + 8
@@ -657,6 +706,10 @@ PRI run_case(i, m) | r, rp, ix, s, dv, cv, has, ok, pf, pn, ent, fp, np, b0, b1,
       rpb[ix] := rec[R_V + 6]
       if not ok
         rkd[ix] := SENT
+      elseif sctl(s)
+        sc++
+        if sbad(s, rsn[ix])
+          sf++
       rcs[ix], rvl[ix] := classify(m, r, i, ok, rkd[ix], rrt[ix])
 
   same :=long[pf] == b0 and long[pf + 4] == b1 and long[pn] == b2 and long[pn + 4] == b3
@@ -679,6 +732,8 @@ PRI run_case(i, m) | r, rp, ix, s, dv, cv, has, ok, pf, pn, ent, fp, np, b0, b1,
   prow(string("P near, taken"), RT_P)
   prow(string("N near, not taken"), RT_N)
   prow(string("T far, taken"), RT_T)
+  if sc > 0
+    debug("    flag control after the setup, runs checked ", udec_(sc), ", not as intended ", udec_(sf))
 
   pc, pvl := tres(RT_P)
   nc, nvl := tres(RT_N)
@@ -699,6 +754,8 @@ PRI run_case(i, m) | r, rp, ix, s, dv, cv, has, ok, pf, pn, ent, fp, np, b0, b1,
     pc4(i, m, string("RIG FAIL, the hub sled handler was overwritten during the case (restored)"))
   elseif not predok
     pc4(i, m, string("RIG FAIL, the far form's PC plus field address is not a long inside the hub sled"))
+  elseif sf > 0
+    pcv(i, m, string("RIG FAIL, the setup did not leave the event flag as intended (GETBRK WC after the setup: PAT bit 8, XMT bits 10 and 11; see the snap values); the branch is not read; runs not as intended"), sf)
   elseif pc <> L_LABEL
     pcv(i, m, string("RIG FAIL, the near form under the taken setup did not land on its label, so the condition or the sled is not shown in this execution; the far run is not read; near class"), pc)
   elseif hN and nc <> L_NT
@@ -972,6 +1029,7 @@ c_hsled         pop     c_r                     ' a landing in a hub sled: retur
 c_nt            mov     c_r, #0                 ' the branch fell through
                 mov     c_k, #K_NT
 c_report        and     c_r, c_m20
+                fltl    #PAT_PIN                ' the pin is released before the run reports
                 mov     c_pa, pa
                 mov     c_pb, pb
                 setq    #6                      ' c_k..c_pb
@@ -987,6 +1045,8 @@ c_donev         long    DONE_V
 c_far           long    CT_FAR
 c_l1ff          long    $1FF
 c_xs            long    XS_D
+c_xm            long    XM_D
+c_xfq           long    XM_FRQ
 c_xp            long    XP_D
 c_xl            long    XL_D
 c_xld           long    XL_S
@@ -1099,9 +1159,15 @@ s_se4c          setse4  #SE_CFG
                 ret
 
                 org     SN_SLOT
-s_pats          modcz   _clr, _set      wcz     ' PAT set: INA, equal, mask 0, match 0
-                setpat  #0, #0
-                waitx   #16
+s_pats          drvl    #PAT_PIN                ' PAT set: the pin is away from the match, driven
+                waitx   #32                     ' input lag and margin
+                modcz   _clr, _set      wcz     ' INA, equal
+                setpat  #1 << PAT_PIN, #1 << PAT_PIN    ' mask = match = the pin: false now
+                waitx   #16                     ' longer than the arming latency
+                drvh    #PAT_PIN                ' the condition becomes true
+                waitx   #32
+                drvl    #PAT_PIN                ' and false again before the read
+                waitx   #32
                 ret
 
                 org     SN_SLOT
@@ -1123,8 +1189,15 @@ s_fbwc          rdfast  #0, c_fbuf              ' FBW clear: no wrap
                 ret
 
                 org     SN_SLOT
-s_xs            xinit   c_xs, #0                ' XMT, XFI, XRO set: a short command, no pins, no DACs
+s_xs            xinit   c_xs, #0                ' XFI, XRO set: a short command, no pins, no DACs
                 waitx   #64
+                ret
+
+                org     SN_SLOT
+s_xms           setxfrq c_xfq                   ' XMT set: full rate, a long command and a queued one behind it
+                xinit   c_xm, #0                ' 256 rollovers, no pins, no DACs
+                xcont   c_xs, #0                ' queued while the first runs: taken, then ends
+                waitx   #400                    ' past the handover and both ends
                 ret
 
                 org     SN_SLOT

@@ -108,3 +108,24 @@ Hand-trace SKIP across REP (encountered): REP b0, A b1, B b2, A b3(skip), B b4, 
 
 ## Not measured
 Debug-interrupt entry (above); self-COGATN attention interrupt (measured by `test-evidence-trust-pa-instruction-flow.spin2`); INT2/INT3, priority, nesting; the STALLI hold-off as a case (SD:2353); CT1 ISR in hub; deferral and CT1/WAITX hold-off in hub main; RESIx; FIFO state in hub main; nested REP deeper than two; SKIPF across REP in hub/LUT; call forms in hub/LUT. One part.
+
+## Re-run amendments 2026-11-12
+Purpose: settle the two I4 timings that the first run held ("COGATN to flag" EXACT 2, "COGATN to ISR" 8..9) because the sender's GETCT offset from its target was never printed. Every other arm is unchanged in behaviour; no pins, no clock change.
+
+**Sender (cog code).** Before it releases the receiver, the sender runs two rulers in its own cog: r1 = GETCT pair interval (must equal BASE, 2), r2 = GETCT, `COGATN #0` (strobes no cog), GETCT interval (must equal r1 + 2, CSV:340). Per pass it also writes the target it waited for, beside the GETCT it already wrote. The sender block is longer (29 longs) and the sender code grows by 24 longs, so every hub address after it moves by 96 bytes, a multiple of 32.
+
+**Printed per run and case (poll form, then ISR form).** `RAW I4 poll|ISR sender rep, rulers GETCT pair, COGATN gap` (rep, r1, r2); `RAW I4 sender GETCT rep n` (8 stamps); `RAW I4 sender target rep n` (8 targets); `RAW I4 sender GETCT less target rep n` (8 offsets); then `I COGATN sender: GETCT less its target, lowest, highest`.
+
+**Verdict.** s = the sender's GETCT + r1 (the sender's own GETCT interval, not the receiver's BASE); every pass is corrected by its own measured stamp.
+- RIG FAIL: a run finished and a sender ruler missed (r1 <> BASE, or r2 <> r1 + 2).
+- NO READING: a run hung, a pass did not see exactly one poll set, the sled did not cost 128, a strobe seen by the first poll, or the passes' bounds do not overlap (poll); an ISR did not run inside the sled, IRET1 did not name the next ADD, or the ADDs did not all run (ISR). Never counts toward EXACT.
+- OTHER: the sender's GETCT is not one offset from its target in every pass (lowest, highest print).
+- EXACT n (n and the sender's offset print): the poll bounds meet (poll), or the lowest and highest g - s are equal (ISR).
+- RANGE a..b: otherwise.
+The attention-flag and INT-flag verdicts are unchanged and do not use the sender's stamps.
+
+**What a reader can now do from the log alone.** Offset = printed GETCT less printed target; the poll bounds follow from the receiver's raw lines (f1 pattern, f2 r0) and the printed GETCT; the ISR figure from f1 + f4 less the printed GETCT less r1.
+
+**Layout.** The object's method table grew by one entry (4 bytes, the new print routine); the sender's 24 added longs are padded so each later hub address keeps its place in the eight-long rotation, and the variables after the sender block and its copy grow by whole multiples of 8 longs. Hub pair distances re-read from `pnut-ts -d -l`: h_s32/h_s96 $A0, h_a32/h_a96 $A0, h_r1a/h_r1b $20, h_r4a/h_r4b $40, h_d1a/h_d1b $20, h_d4a/h_d4b $40, each equal to the first run's, so `prep()`'s check (low 5 bits of the ORed distances) passes. Every symbol after the sender moved by the same $64 bytes (the engine's, before it, by $4), so no distance between hub routines changed. The variables' addresses move with a different offset from the code's, which only re-pairs which pass meets which hub phase; the eight passes still sweep all eight. DEBUG data 342 B (230 B before).
+
+**Header note.** The CT1-in-WAITX window is unchanged (IRET1 at the first ADD after the WAITX); one instruction later prints OTHER and is pre-registered as LATE BY ONE, read from the raw lines.
