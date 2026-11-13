@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-693`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-694`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -78,6 +78,15 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > deferral's condition is discharged.
 
 ---
+
+## Found by the need test (2026-11-12) — F-693
+
+### F-693 — the RETI1, RETI2 and RETI3 pages serve "the effect of RETIn executed [in a debug ISR] is not documented", a state only misuse reaches — `CONFIRMED` (found 2026-11-12, Stephen's ruling on VO-J-062)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+A debug ISR returns with `RETI0`; `RETI1`..`RETI3` inside one is a coding error that its author meets on the first run, and with DEBUG built in no user code runs in the debug ISR at all (DEBUG's `HUBSET $2003_00xx` write-protects it, SD:2747-2761). No user sets out to reach this state, so it fails the need test (`.claude/doctrine-overlay.md`, *The KB serves only what changes the code an agent writes*, sharpened 2026-11-12). The clause entered at v1.26.0 (488a70fc, the Silicon Doc carriage walk) and became the VO-J-062 `RETIn` line, now struck.
+Class search `grep -rn -i "debug ISR" deliverables/ai/P2 --include=*.yaml | grep -iE "not documented|undocumented"`: 3 locations in 3 files: `language/pasm2/reti1.yaml:9`, `language/pasm2/reti2.yaml:9`, `language/pasm2/reti3.yaml:9`. Not in this class: `reti0.yaml` and `resi0.yaml` describe the correct debug-ISR return and resume, which a debugger author does on purpose, and stay.
+**Proposed correction:** each `notes:` line ends after "(Parallax's documents also give D in the write column)"; the sentence "During a debug ISR INB is the writable register IRET0; the effect of RETIn executed there is not documented" is removed. The same need test is applied, with discretion, to the served "not documented" lines in Phase 2's sweep; it is not run here as a bulk pass.
 
 ## Found by the evidence-trust Visit-1B bench results (2026-11-12) — F-685 … F-692
 
