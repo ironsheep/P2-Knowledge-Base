@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-219`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-241`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -3342,6 +3342,613 @@ Campaign [2026-11 — evidence trust](campaigns/2026-11-evidence-trust/README.md
 *Status:* accepted
 *How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pk-cog-lifecycle.spin2`; log `debug_261112-213740`, L616-632.
 *Result:* `VERDICT F22 lock number COGSTOP by cog 0: KEPT allocated: the census stays one short`; `VERDICT F22 hold COGSTOP by cog 0: RELEASED, as SD:3688 and :3698 say` (and the same for `COGINIT of the running cog by cog 0` and `the cog stops itself`); raw `RAW F22 ... lock 0 ... n1 14 m1 $7FFE q1C 0 q1own 1 try1 1 n2 14 m2 $7FFE`.
+
+## 2026-11 evidence-trust campaign — Visit 2 and Visit 3 (silicon, 2026-11-13)
+
+Campaign [2026-11 — evidence trust](campaigns/2026-11-evidence-trust/README.md); the per-program list, the items still held and the unexplained observations are in its [RESULTS.md](campaigns/2026-11-evidence-trust/RESULTS.md) ("Visit 2" and "Visit 3"). Visit 2 was five RAM loads on 2026-11-13 between 10:29 and 10:31, in this order: P-E (`debug_261113-102905`), P-F (`-102916`), P-M (`-102930`), P-N (`-102946`) and P-G's V2 program (`-103048`); Visit 3 was P-G's V3 program (`-103309`), 2 min 21 s later, with jumpers P0→P2 and P1→P3 fitted. Same board and clock as Visits 1 and 1B: Rev C P2 Edge, bare unless stated, 200 MHz from the 20 MHz crystal (`_clkfreq 200_000_000`), `pnut-ts` v1.55.12 `-d` (the logs carry the `.bin` size and modification time, not a hash; the SHA-256 in each entry is the container `tests/*.bin`'s, equal to a fresh rebuild). Programs are under `campaigns/2026-11-evidence-trust/tests/`. No power-cycle between the loads; every program writes its own configuration before reading. Every entry was derived from the raw log by a first reader and re-derived by a second reader on 2026-11-13, whose wording corrections it carries; the two reads (`pe-`, `pf-`, `pn-`, `pm-`, `pg-` `analysis.md` and `second-read.md`) are in `engineering/analysis/2026-11-13-evidence-trust-v2-results/`. Filed here: P-E EF-219 .. EF-221, P-F EF-222 .. EF-224, P-N EF-225 .. EF-228, P-M EF-229 .. EF-235, P-G EF-236 .. EF-240. Not filed: the P-M M4 mode arms and the M4R / DOC cells (held for a re-run), P-N readings at taps above 7 (NO PREDICTION by design), and P-G's bit-time readings (held for a re-run). `SD:` is `silicon-doc-text.txt`, `HM:` is `p2-hardware-manual-text.txt`, `CSV:` is the instruction table's file line, `S:` the program's source line, `L` a log line.
+
+### EF-219 · In the DAC smart-pin modes `%00010` (pseudo-random dither) and `%00011` (PWM dither), raising `OUT` with `TT` = `%00` shows no ADC on either observable: the pin's read state is 0 in every sample and `RQPIN` returns 0 for each completed sample period read, exactly as with `OUT` low, while the ADC on the same pin left undriven reads about half scale; with `TT` = `%01` raising `OUT` runs the ADC on both observables; the same on P4 and on P2 — `CONFIRMED`
+*KB:* `architecture/silicon_errata.yaml` (E6, lines 103-116); `architecture/smart_pins.yaml` (lines 26, 377, 413-416); `architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml` (lines 45-47, 58, 101, 175, 185); `architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml` (lines 48-50, 61, 109, 200); `language/spin2/methods/wrpin.yaml` (lines 61-66, 146-151)
+*Kind:* erratum-reproduction · boundary-map (E6's region widened from `%00001` to `%00010` and `%00011`, in two four-pin groups) · conformance
+*Relation to the documents:* contradicts, at `TT` = `%00` (below) · documents-conflict: `silicon-doc-text.txt:3800` "OUT enables ADC" against `p2-hardware-manual-text.txt:905` "OUT enables DAC" (this run reads the ADC half only).
+- `silicon-doc-text.txt:3799-3800`: "for DAC smart pin modes (%SSSSS = %00001..%00011): 0x = OUT enables ADC in DAC_MODE". `TT` = `%00` is a `0x` form.
+- `silicon-doc-text.txt:3944`, `:3961` and `p2-hardware-manual-text.txt:1086`, `:1096`: "If OUT is high, the ADC will be enabled and RDPIN/RQPIN can be used to retrieve the 16-bit ADC accumulation from the last sample period".
+It agrees at `TT` = `%01`. The documents conflict with each other: `p2-hardware-manual-text.txt:904-906` gives the same row as "0x | OUT enables DAC in DAC_MODE" (DAC, not ADC). Search record: VO-J-080 (`VERIFICATION-OPPORTUNITIES.md:125`).
+*Applicability:* Rev C P2, one board, bare P2 Edge, nothing attached, no jumpers, 200 MHz (20 MHz crystal); DAC words with `P_DAC_990R_3V` (M = `%1_0100_0000_0000`), control U `P_ADC_1X`; VIO of P0..P7 is what the Edge board supplies and was not measured; `pnut-ts` v1.55.12 `-d`; `.bin` 22,238 bytes, SHA-256 `9e69d041c0e08df9a923752ec140906044b2b787e5ba19d1f3d14ceb1d70575a`, built from commit `afb8d9a5` (the log carries the size and mtime only; the hash is the container file's, equal to a fresh rebuild); loaded to RAM as load 1 of 5 in Visit 2, no power-cycle before it (operator); log `debug_261113-102905`, 2026-11-13 10:29; pins P2..P5 only (P4 and P2 under test, P5 and P3 the observers, `P_MINUS1_A | P_LOGIC_A`, DIR low); X = 256 (P = 256 clocks), Y = `$8080`.
+*Coverage:*
+- Per run, for 5 rounds, each condition is set from reset: `DIRL`, `WRPIN`, `WXPIN`, `WYPIN`, `DIRH`, `OUTC`. The conditions are C1 `TT` `%01` `OUT` low, C2 `TT` `%01` `OUT` high, C3 `TT` `%00` `OUT` low, C4 `TT` `%00` `OUT` high, then CU (plain ADC 1x, DIR low).
+- Read state: 4,096 `INA` reads (6 clocks each) after a 10,000-clock settle.
+- Z: `RQPIN` after the second IN rise, with each rise following an `AKPIN`. Z is the whole period that ends at the second IN rise; it begins at the first rise, 0 to P clocks after the read-state sample ends.
+- Modes `%00010` and `%00011` on P4 (P4..P7 group) and on P2 (P0..P3 group): 4 runs, 20 samples and 20 Z values per condition.
+
+**not tested:**
+- `TT` = `%1x` (OTHER as the enable; cut by the need screen, E2).
+- Other DAC drive settings (only `P_DAC_990R_3V` was run; the served examples use `P_DAC_124R_3V`, and the `%00011` file also `P_DAC_600R_2V` at `:101` and `:154`); other X and Y; Y near the rails.
+- `OUT` set before or together with `DIR` (the served Spin2 example uses `PINWRITE`, which raises both; the rig raises `OUT` two instructions (about 4 clocks) after `DIRH`, so for those clocks the smart pin runs with the previous condition's `OUT`).
+- Whether the DAC drives the pin at `TT` = `%01`. With Y at mid-scale, a driven pin and the floating pin both read about half scale (C2 2,062..2,216 against CU 2,051..2,219), so drive is not separable here. The served "the DAC drives the pin while the ADC runs" rests on the `%TT` table (`silicon-doc-text.txt:3797` "x1 = output enabled"; `p2-hardware-manual-text.txt:903`, `:905`), not on EF-071's data or this run's; EF-054 measured drive only in the smart-pin-off cog-DAC mode.
+- Whether the output is off at `TT` = `%00` (design N1); HM's "OUT enables DAC".
+- The pin's voltage in any condition; an ADC running on a pin held near ground (U covers the floating pin only; the 1x reading at 0 V is inferred from EF-024, not measured).
+- `RDPIN` (the acknowledging read); a load on the pin (the documented purpose); odd-numbered DAC pins; pins outside P2..P5; other boards and clocks.
+
+*Controls:*
+- W: 8 of 8 words decode and equal their symbols (L35-42); 382 of 382 fill longs as intended (L44).
+- K: 4,096 / 0 before and after in each run (L62, 77, 107, 122).
+- OFF: C1 and C3 are 0 x 5 in each run, the negative.
+- POS: C2 is apart from C1 and inside 1..4095 in each run, the positive.
+- U: CU is in 1..4095 (2,054..2,197) and apart from C3 in each run, so a running ADC on the undriven pin, from C4's history, reads about half scale. CU is sampled 10,000 clocks after C4 ended, with the pin re-configured; it shows where the undriven pin sat then, and C4's own pin voltage is not measured. U excludes "an ADC running but reading like the off state" for a floating pin only.
+- ZPOS: Z(C2) 129..133 is apart from Z(C1) = 0.
+- On run 1, the EF-071 control and the Z-path control both passed (L136-137).
+- No timeout in 80 of 80 accumulations of these four runs.
+
+*Support:* single-run (one load), 5 rounds per condition; the first reader's derivation agrees with the program in every cell; re-derived by a second reader 2026-11-13 (`pe-second-read.md`), who re-implemented every test and reading from the raw rows and found every cell equal to the printed one. Repeated identical runs would add no coverage (§1.5.5).
+*Verdicts:* execution completed · observation ERRATUM EXTENDS at `TT` = `%00` on the read state and on Z, and ENABLES at `TT` = `%01` on both, in 4 of 4 runs (2 modes x 2 pairs); "the ADC is off" is the inference, the observation is that both observables sit at the `OUT`-low value against a floating-pin running ADC of about 52 % · conformance violates SD:3800, SD:3944, SD:3961, HM:1086 and HM:1096 at `TT` = `%00`; satisfies the `0x` row at `TT` = `%01`
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pe-dac-adc-enable.spin2`; log `debug_261113-102905`, L61-90, L106-135 (raw), L141-144, L147-150 (read state), L154-157, L160-163 (Z), L167-170, L174-177 (headlines).
+*Result:* `READING P4/P5 %00010 TT=%00: ERRATUM EXTENDS (OUT high reads as OUT low, the off value; a running ADC on the undriven pin would not)` (and `%00011`, and P2/P3 both modes); `READING P4/P5 %00010 Z TT=%00: ERRATUM EXTENDS ...`; `HEADLINE %00010 TT=%00: P4/P5 ERRATUM EXTENDS; P2/P3 ERRATUM EXTENDS -> SAME ON BOTH PAIRS`; raw run 2 (L63-73): C1 `0 0 0 0 0`, C2 `2174 2216 2104 2153 2173`, C3 `0 0 0 0 0`, C4 `0 0 0 0 0`, CU `2141 2153 2158 2112 2144`, Z C2 `133 132 132 132 131`, Z C4 `0 0 0 0 0`.
+
+### EF-220 · EF-071 holds on a second pin pair: in DAC-noise mode `%00001`, on P2 (observer P3, the P0..P3 group) as on P4 (observer P5), raising `OUT` with `TT` = `%00` reads exactly as `OUT` low (0 in every sample; `RQPIN` 0 over each 65,536-clock period read, 5 per condition per pair), and with `TT` = `%01` `OUT` runs the ADC on both observables — `CONFIRMED`
+*KB:* `architecture/silicon_errata.yaml` (E6, lines 104-106); `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml` (lines 34, 150); `architecture/smart_pins.yaml` (lines 377, 415)
+*Kind:* erratum-reproduction (E6 on a second pin pair and a second four-pin group; EF-071 reproduced on P4/P5 by a different binary and construction) · regression (run 1 against EF-071: the reading matches; the C2 level does not, see *Support*)
+*Relation to the documents:*
+- Contradicts `silicon-doc-text.txt:3799-3800` at `TT` = `%00`, as EF-071 records.
+- `silicon-doc-text.txt:3927` ("RDPIN/RQPIN can be used to retrieve the 16-bit ADC accumulation from the last sample period") names no enable condition for `%00001`. The `%TT` table supplies `OUT` as the enable.
+
+*Applicability:* as EF-219 (`.bin` 22,238 bytes, SHA-256 `9e69d041c0e08df9a923752ec140906044b2b787e5ba19d1f3d14ceb1d70575a`, log `debug_261113-102905`); X = 0 (P = 65,536 clocks, SD:3925), Y = 0. EF-071 wrote neither X nor Y.
+*Coverage:*
+- Runs 1 (P4/P5, the control) and 4 (P2/P3), with the same construction as EF-219: 10 samples and 10 Z values per condition.
+- Z = 0 is not taken as a wrapped full count at P = 65,536, because the same conditions' read state never reached 4,096 (maximum 0 in C1, C3 and C4). The residual window gap (the read state and Z cover different spans of time) is stated in `pe-design.md:330`; the reviews did not address it further.
+
+**not tested:** `TT` = `%1x`; four-pin groups other than P0..P3 and P4..P7; odd DAC pins; other drive settings; whether the DAC drives at `TT` = `%01` (as in EF-219); `RDPIN`; a load on the pin; other boards.
+*Controls:* as EF-219, runs 1 and 4. CTL REPRODUCED (L136): C1 and C3 all 0, C2 apart and inside 1..4095, C4 in C3, C4 apart from C2. ZCTL PASS (L137). U: CU 2,141..2,186 (run 1) and 2,051..2,219 (run 4).
+*Support:* single-run; EF-071's two runs (2026-09-25) and this run agree; this run used a different binary and construction. On P4/P5 the C2 level (2,129..2,158) lies above both EF-071 ranges: 36 above run 1's highest (2,093) and 112 above run 2's (2,017); P2/P3 (2,091..2,113) meets run 1's top. Not part of EF-071's claim; unexplained (the rigs differ in X and Y written, the IN waits and `AKPIN` between conditions, the binary and the date). Re-derived by a second reader 2026-11-13 (`pe-second-read.md`).
+*Verdicts:* execution completed · observation ERRATUM EXTENDS (read state and Z) at `TT` = `%00` and ENABLES at `TT` = `%01` on both pairs; E3 HOLDS · conformance violates SD:3800 at `TT` = `%00`
+*Status:* accepted
+*How proven:* as EF-219; log `debug_261113-102905`, L46-60, L91-105 (raw), L136-137 (controls), L139-140, L145-146, L152-153, L158-159 (readings), L165-166, L171-173 (headlines).
+*Result:* `HEADLINE E3 EF-071 (%00001 TT=%00) on P2/P3: HOLDS (OUT high reads as OUT low; a running ADC on the undriven pin would not)`; `HEADLINE %00001 TT=%00: P4/P5 ERRATUM EXTENDS; P2/P3 ERRATUM EXTENDS -> SAME ON BOTH PAIRS`; `HEADLINE Z %00001 TT=%00: ... -> SAME ON BOTH PAIRS`; raw run 4 (L93-103): C2 `2113 2091 2100 2091 2094`, C4 `0 0 0 0 0`, CU `2219 2102 2150 2150 2051`, Z C2 `33048 33177 33084 33077 33073`, Z C4 `0 0 0 0 0`.
+
+### EF-221 · In the conditions read as ADC-off (`OUT` low at `TT` = `%00` or `%01`, and `OUT` high at `TT` = `%00`), in the DAC smart-pin modes `%00001`, `%00010` and `%00011`, IN still rises (two rises after an `AKPIN`, each within the 200,000-clock wait, in 90 of 90 accumulations) and `RQPIN` then returns 0; with `OUT` high at `TT` = `%01` it returns 50.4 to 52.0 % of the period (129..133 of 256; 33,048..33,776 of 65,536) — `CONFIRMED`
+*KB:* `architecture/silicon_errata.yaml` (E6 `effect`, line 106); `language/spin2/methods/wrpin.yaml` (line 149); `architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml` (`z_register`, `in_flag`, lines 44-52); `architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml` (lines 47-55)
+*Kind:* characterization
+*Relation to the documents:*
+- IN: agrees with `silicon-doc-text.txt:3925`, `:3940`, `:3957` (IN is raised at each period completion, with no `OUT` condition), as far as tested: the rises arrived; their timing against the period was not measured.
+- `RQPIN` with the ADC not running: silent. SD:3927, :3944 and :3961 describe the accumulation only with the ADC enabled. Searched: the same VO-J-080 search terms; no source states the value.
+
+This is what a program reading `RDPIN` under E6 sees: a clean 0 each period, and no hang on IN.
+*Applicability:* as EF-219 (`.bin` 22,238 bytes, SHA-256 `9e69d041c0e08df9a923752ec140906044b2b787e5ba19d1f3d14ceb1d70575a`, log `debug_261113-102905`); X = 0 (`%00001`) and 256 (`%00010`, `%00011`).
+*Coverage:*
+- The ADC-off conditions C1, C3 and C4: 90 accumulations (3 conditions x 5 rounds x 6 runs). Each is two `AKPIN` + IN waits (timeout 200,000 clocks) and then `RQPIN`.
+- Both IN rises arrived within the wait in 90 of 90, and Z = 0 in 90 of 90.
+- The condition C2 (`OUT` high at `TT` = `%01`): 30 of 30 Z in 1..P-1.
+
+**not tested:**
+- `RDPIN` (whether acknowledging changes the value); IN timing within the period (only arrival within 200,000 clocks is tested).
+- Whether Z is complete at the IN rise (Z is read a few clocks after it; the duty agrees with the read state to within 1.3 percentage points, which does not resolve a one-clock difference at P = 256).
+- Accumulations above half scale. The 16-bit width at P = 65,536 is not exercised (largest Z 33,776).
+- `TT` = `%1x`; other X and Y; other drive settings.
+
+*Controls:* K, OFF, POS and U in each run; ZCTL PASS (L137); read state 0 in each ADC-off condition (no wrap possible at P = 65,536); W and T gates.
+*Support:* single-run, as EF-219; it rests on the judged Z TESTS `check ok` and `Z(Cn) ref ok` lines, so the pre-registered and re-derived results agree; re-derived by a second reader 2026-11-13 (`pe-second-read.md`).
+*Verdicts:* execution completed · observation IN rises in 90 of 90 ADC-off accumulations with Z = 0 in 90 of 90; `OUT` high at `TT` = `%01` Z/P 0.504..0.520 · conformance satisfies SD:3925, :3940, :3957 (IN) as far as tested; the Z = 0 value is undocumented
+*Status:* accepted
+*How proven:* as EF-219; log `debug_261113-102905`, the `Z C1` .. `Z C4` lines of each run (L55-58, 70-73, 85-88, 100-103, 115-118, 130-133).
+*Result:* `Z C1 TT=%01 OUT low : 0 0 0 0 0  timeouts 0 0 0 0 0  range 0..0` (all 18 `Z C1` / `Z C3` / `Z C4` rows of the six runs read `0 0 0 0 0` with timeouts `0 0 0 0 0`); `Z C2 TT=%01 OUT high: 33618 33775 33660 33776 33727  timeouts 0 0 0 0 0` (L56); `Z C2 ... 131 133 132 132 133` (L86).
+### EF-222 · In sync serial TX `%11100` continuous mode, with the clock started only after the writes, the first of two words was sent exactly when it was written while DIR was low: written so, it was sent also with 4,000 clocks between it and DIRH or between DIRH and the second write; written after DIRH, it was in neither of the two word slots at W1->W2 intervals from 2 to 100,004 clocks, with 4,004 clocks from DIRH to W1, and at 10 to 1,000 clocks per clock transition — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml` (`timing.continuous_mode`, lines 155-156); `language/pasm2/wypin.yaml` (lines 72-73); `language/spin2/methods/pinstart.yaml` (lines 18-23); `architecture/smart_pins.yaml` (line 495, and the `correct_sequence` source at line 105); VO-J-081
+*Kind:* conformance (the SD:4650 procedure) · characterization (gap, delay and rate do not change the outcome)
+*Relation to the documents:*
+- **Agrees** with `silicon-doc-text.txt:4650`: "a first word is written via WYPIN during reset (DIR=0) to prime the shifter. Then, after reset (DIR=1), the second word is buffered via WYPIN". Also with `:4656` ("During reset, the buffer flows straight into the shifter") and `:4660`.
+- **Silent** on a WYPIN after release and before the first clock, and on any gap or rate dependence. Search record in VO-J-081 (`VERIFICATION-OPPORTUNITIES.md:126`): terms `prime the shifter`, `written via WYPIN during reset`, `first word`, and `WYPIN.{0,60}(clock|gap|delay|after|before)` over the Silicon Doc, the hardware manual and the Titus text; control hit `silicon-doc-text.txt:4650`.
+- Extends EF-090: separates the order from the W1->W2 gap and adds the rates 10-1,000; closes EF-090's index NMW "arms differ in two ways".
+- Contrast, also measured here: in start-stop mode (`:4652`) a WYPIN after DIRH and before the first clock is the word sent (EF-224).
+
+*Applicability:* Rev C P2, one board, bare P2 Edge, nothing attached, no jumpers (operator); 200 MHz from the 20 MHz crystal (`S:229`), set once; VIO not relevant (internal relative routing only; TX P4, CLK P5, RX P6); `pnut-ts` v1.55.12 `-d`; `.bin` 23,926 bytes, SHA-256 `a1e88a2ae4c0f20371334b11686e3acccba4ab457bc4b8aebb878a4ced475e6b` (container file and rebuild; the log carries the size and a matching modification time), built from commit `927c1f54`; log `debug_261113-102916`, 2026-11-13 10:29, load 2 of 5 of Visit 2, after P-E (which used P2-P5), no power-cycle; no reading depends on P-E's leftover state (second read A6).
+*Coverage:* 8-bit words, LSB first. W1 = `$A5`, W2 = `$3C`; 32 clock transitions (two words) per run. Every arm starts from a pre-run: arm A's own sequence at N = 100 in the same worker, checked `$A5 $3C` with the clock done in 100 of 100 rounds, then DIRL, WRPIN #0 and OUTL on all three pins. Arms:
+- AH: W1 in reset, DIRH, W2: kept.
+- BP: DIRH, W1, DIRH, W2: lost.
+- BN: DIRH, W1, NOP, W2: lost.
+- BH, BG1, BG2, BG3: DIRH, W1, a W1->W2 interval of 2, 34, 4,004 or 100,004 clocks, W2: lost.
+- BD: DIRH, 4,004 clocks, W1, W2: lost.
+- AGP: W1 in reset, 4,000 clocks, DIRH, W2: kept.
+- AGQ: W1 in reset, DIRH, 4,000 clocks, W2: kept.
+- AH and BH again at N = 10, 30, 300 and 1,000 clocks per transition: kept and lost respectively.
+
+"Lost" means W1 was in neither of the two word slots: the first slot carried `$3C` (the pre-run's last word, which is also W2; which of the two is not separated) and the second carried W2.
+
+**not tested:**
+- whether W1 would be sent later, as a third word: only two words were clocked, though SD:4656 says the buffer is single-stage; the `extra` check runs with no clock edges, so it cannot see a pending word;
+- a single WYPIN after DIRH with no second write;
+- a starting state whose last sent word differs from W2: the pre-run ends on W2, so the pre-run arms cannot tell the held word from W2;
+- a post-DIRH W1 on a pin that has never held a word (every arm's pin held one from the pre-run);
+- a gap with the clock running (streaming), or a W1 written after the clock has started;
+- word lengths other than 8 bits; MSB-first data; B inverted (`P_INVERT_B`); RX X[5] = 1;
+- other pins; other system clocks; N outside 10..1,000;
+- a pre-run at the cell's own N (rate cells use a pre-run at N = 100);
+- start-stop mode with a reset-time write;
+- DIRH->W1 delays other than 2 and 4,004 clocks.
+
+*Controls:*
+- Start-stop C1 (`$A5`) and C2 (`$3C`): DIRH, then WYPIN, 16 transitions. Each was received exactly in 5 of 5 rounds at each of N = 10, 30, 100, 300 and 1,000, so the rig receives each word identity in its slot at every rate.
+- EF-090 reproduced: A `$A5 $3C` 5 of 5 and B0 `$3C $3C` 5 of 5, at N = 100.
+- The pre-run is checked in every round.
+- Premise pair: AH kept 5 of 5 and BH lost 5 of 5, the positive and the negative from the same starting state.
+- BN = BP: the extra DIRH is inert.
+- Timing: t1 and t2 - t1 inside the pre-registered windows in 175 of 175 rounds; t2 - t1 = 158, 480, 1,600, 4,806 and 16,006 clocks at N = 10, 30, 100, 300 and 1,000, which is 16N within 6 clocks. t1 fits d0 + 14N at all five N (residual 18-30 clocks), so the words are framed at transition 15 as the TIME window assumes; BG1's 1,454 (the others 1,482 at N = 100) is the clock pin's base-period phase.
+
+*Support:* single-run (one load); repeated (5 rounds per arm, every arm's 5 rounds identical; each round a fresh worker cog and a full reset of P4-P6); re-derived by a second reader 2026-11-13 (`pf-second-read.md`), who re-derived every cell from the raw rows and found the printed readings equal.
+*Verdicts:* execution completed · observation ORDER decides; GAP, RATE (and the HISTORY and PRE-LOAD WORD state factors) do not, in the tested range · conformance satisfies SD:4650 and :4660 for the reset-time arms (A, AH, AGP, AGQ); not applicable for the post-DIRH arms (documents silent)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pf-sync-tx-first-word.spin2`; TX P4 `P_SYNC_TX | P_OE | P_PLUS1_B`, clock P5 `P_TRANSITION | P_OE` driving P4's B through relative routing, receiver P6 `P_SYNC_RX | P_MINUS2_A | P_MINUS1_B`; log `debug_261113-102916`, L26-235 (rows), L236-243 (gates), L282-292 (factors), L296-297.
+*Result:*
+- `ORDER (BP vs AH, interval 4, DIRH between in both): BP lost, BN lost -> DECIDES: at arm A's spacing, W1 written after DIRH is lost`
+- `GAP W1->W2 ladder (B order, after the pre-run): 2 lost 4 lost 34 lost 4004 lost 100004 lost -> does not decide: lost at every interval up to 100004 clocks`
+- `GAP DIRH->W1 (BD 4004 vs BH 2): lost vs lost -> does not decide`
+- `RATE (F4): does not decide`
+- `VERDICT: DECIDES: ORDER (the others do not, in the tested range; ORDER GAP RATE read after a pre-run of arm A, EF-090's state)`
+- Raw: `RAW AH 1 n $02 w $A5 $3C x $00 cd $01 t 1482 3082 p n $02 w $A5 $3C cd $01`; `RAW BG3 1 n $02 w $3C $3C x $00 cd $01 t 1482 3082 p n $02 w $A5 $3C cd $01`; `RAW AGQ 1 n $02 w $A5 $3C ...`.
+
+### EF-223 · In sync serial TX `%11100` continuous mode, a word written with WYPIN while DIR is low is the first word sent after DIRH also when `WRPIN #0` and a new `WRPIN` and `WXPIN` of the mode come between the write and the DIRH, DIR staying low throughout: a pin given `$C6` that way sent `$C6` and then the last word written after DIRH (`$3C`), or `$C6` twice when nothing was written after DIRH; of two words written while DIR is low, the later is sent first and again — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml` (line 155, "the first of two words is lost and the second is sent twice"; line 159 `reset_state`); `architecture/smart_pins.yaml` (line 495); `language/spin2/methods/pinclear.yaml` (lines 18, 31-32); `language/pasm2/wypin.yaml` (line 72)
+*Kind:* characterization · conformance (AA, AAG: SD:4656; BS, R: SD:4660)
+*Relation to the documents:*
+- Agrees with SD:4660 (the word written by WYPIN during reset is sent at release; `$C6` was written during the reset the arm's DIRH ends) and SD:4656 (AA, AAG).
+- Silent on whether a `WRPIN #0` and a re-configuration within that reset clear the word (SD:3854-3862, :4640-4660 searched; `:3856` says only that the configuration survives DIR low and that "some mode-related state bits will be reset while DIR is low"; `:3862` gives `WRPIN #0` to return a pin to normal mode).
+- Contradicts EF-090's heading clause "sends the second twice" as a general statement: BS enabled first and wrote two words, and sent `$C6, $3C`. In EF-090's own arrangement, `$3C, $3C` is reproduced (B0); whether its first `$3C` is the pin's previous word or W2 is not separated. Partly supersedes EF-090 (that clause); EF-090's observations are reproduced and it stays `accepted` (EF-INDEX RD-7).
+
+*Applicability:* as EF-222 (`.bin` 23,926 bytes, SHA-256 `a1e88a2ae4c0f20371334b11686e3acccba4ab457bc4b8aebb878a4ced475e6b`, log `debug_261113-102916`).
+*Coverage:* three arms with a pre-load. Each: DRVL P5; TX WRPIN, WXPIN continuous, WYPIN pre-load with DIR low, WAITX 100; then DIRL, WRPIN #0 and OUTL on P4-P6 (the worker's `w_reset`, `S:1784-1794`: PINCLEAR's two operations plus OUTL; TX's DIR was already low, so the DIRL is not a reset edge on TX; TX's DIR is low from before the `$C6` write to the arm's DIRH); then CLK and RX set-up; then TX WRPIN and WXPIN with DIR low; then:
+- BS (`$C6`): DIRH, W1 `$A5`, W2 `$3C`: sent `$C6, $3C`.
+- R (`$C6`): DIRH and no write: sent `$C6, $C6`.
+- B (`$3C`): DIRH, W1, W2: sent `$3C, $3C`.
+
+Also:
+- AA: W1 then W2, both with DIR low, then DIRH: sent `$3C, $3C`.
+- AAG: the same with 4,000 clocks between the writes: sent `$3C, $3C`.
+- Every pre-run arm in the B order sent `$3C` first. That is the pre-run's last word and also W2, so those arms do not show the held word surviving a DIR high-to-low.
+- Two summaries fit all 35 arms of the run: "word 1 = the last word written with WYPIN before the DIRH" and "word 1 = the last word written in the current reset, else W2". The STALE reading is shown for a word written in the same reset as the arm's release; it cannot be carried to BH or to EF-090's arm B by the data.
+
+**not tested:**
+- **a DIR high-to-low after the pin has run, with a held word other than W2.** The design's H-ORD/W2-first, read with "a reset-time write" as any WYPIN in the current DIR-low period, fits all 35 cells;
+- Spin2 `PINCLEAR` on a running transmitter, and a stop of the cog and a start of a new one between the write and the release;
+- a different smart-pin mode, or WRPIN of other non-zero values, between the held word and the reconfiguration;
+- longer times in reset (the pre-load to DIRH span is some hundreds of clocks);
+- other held values and other word lengths;
+- what a never-written pin sends (a power-up value);
+- whether the held word sits in the shifter, the buffer, or both (the rig sees only the sent words).
+
+*Controls:*
+- C1/C2 exact framing at N = 100 (L27-37). `$C6` is neither W1 nor W2, so `$C6` received can only come from the pre-load.
+- B (pre-load `$3C`) against BS (pre-load `$C6`): the first word follows the pre-load word with everything else equal (the PRE-LOAD WORD comparison).
+- R cross-checks BS (W1'S PLACE reads STALE only with R RMM or RM).
+- TIME and RX classes clean in all rounds.
+
+*Support:* single-run (one load); repeated (5 rounds per arm, identical); re-derived by a second reader 2026-11-13 (`pf-second-read.md`).
+*Verdicts:* execution completed · observation STALE (BS LM, R RMM), RESET-ONLY L3C (AA, AAG) · conformance satisfies SD:4656 (AA, AAG) and SD:4660 (BS, R); documents silent on WRPIN #0 within the reset
+*Status:* accepted
+*How proven:* as EF-222; log `debug_261113-102916`, L50-67, L128-139, L281, L293-295.
+*Result:*
+- `RAW BS 1 n $02 w $C6 $3C x $00 cd $01 t 1482 3082`; `RAW R 1 n $02 w $C6 $C6 x $00 cd $01 t 1482 3082`
+- `PRE-LOAD WORD (B pre $3C vs BS pre $C6): B lost, BS lost -> does not decide; replacement word differs: L3C vs LM`
+- `W1'S PLACE (BS LM, R RMM) -> STALE: the word the pin held before the reconfiguration is sent first, W2 after it`
+- `RESET-ONLY AA: L3C - the later write in reset replaces the first (SD:4656)`
+
+### EF-224 · In sync serial TX `%11100` start-stop mode (X[5] = 1), a WYPIN after DIRH and before the first clock is the word sent, at 10 to 1,000 clocks per clock transition — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml` (line 157 `start_stop_mode`; the `spin2_inline` example, lines 147-150); the `spin2_complete` example (lines 62-64) writes a reset-time Y = 0 and is not tested (see Coverage)
+*Kind:* conformance
+*Relation to the documents:* agrees with `silicon-doc-text.txt:4652`: "the current output word can always be updated via WYPIN before the first clock, flowing right through the buffer into the shifter".
+*Applicability:* as EF-222 (`.bin` 23,926 bytes, SHA-256 `a1e88a2ae4c0f20371334b11686e3acccba4ab457bc4b8aebb878a4ced475e6b`, log `debug_261113-102916`).
+*Coverage:* TX WRPIN, WXPIN `%1_00111` with DIR low, DIRH, WYPIN W (C1 `$A5`, C2 `$3C`), 16 transitions, at N = 10, 30, 100, 300 and 1,000. The pin held the previous run's word: C2 follows C1's `$A5`, and C1 at N = 100 round 1 follows P-E's load. Rounds that discriminate against "the held word is sent" are those where the pin's previous run ended on a different word: C2 round 1 at each of the five N (after C1's `$A5`) and C1 round 1 at N = 10, 30, 300 and 1,000 (after `$3C`), 9 of 50; C1 round 1 at N = 100 follows P-E, so its held word is unknown. Against "zero" or any other word, all 50 discriminate. **not tested:** a reset-time write in start-stop mode (the `spin2_complete` example, `:62-64`, writes Y = 0 in reset through `PINSTART`; C1/C2 wrote nothing in reset); a WYPIN after the first clock; other word lengths.
+*Controls:* exact reception is the gate itself; the continuous-mode arms in the same run read the other outcome (EF-222).
+*Support:* single-run (one load); repeated (5 rounds per cell, 10 cells); re-derived by a second reader 2026-11-13 (`pf-second-read.md`).
+*Verdicts:* execution completed · observation EXACT 50 of 50 rounds · conformance satisfies SD:4652.
+*Status:* accepted
+*How proven:* as EF-222; log `debug_261113-102916`, L26-37, L140-151, L164-175, L188-199, L212-223, L236-240.
+*Result:* `GATE RATE N=10: C1 EXACT 5 C2 EXACT 5 -> PASS, both start-stop words received exactly at this rate` (and N = 30, 100, 300, 1000); `RAW C2 1 n $01 w $3C none x $00 cd $01 t 1482 none`.
+### EF-225 · In streamer pin capture, filt0 at timing tap T = 1..7 with N = 2, 3, 5 or 8 flip-flops delays its lane against an unfiltered lane by (N − 1)·2^T + 2 + D clocks, D in 0..2^T − 1, where D depends on the CT phase at which the edge arrives: D = (e_T − φ) mod 2^T with one e_T per tap, the same for all four lengths and for rising and falling edges, and no single e for all seven taps; over the phases tested the delay filled the range (N − 1)·2^T + 2 .. N·2^T + 1 exactly at taps 1–4 and stayed inside it at taps 5–7 — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`input_routing.global_digital_filters.filter_delay`, lines 234-236); `architecture/streamer/pin-capture.yaml` (`capture_behaviour.filter_delay`, lines 183-188)
+*Kind:* characterization
+*Relation to the documents:* silent on a delay figure.
+- SD:2780 says the flip-flops "shift pin state data at the timing tap rate" and that "Each time the selected tap transitions, the current pin state is shifted into the flipflops". SD:2792 gives "every single clock, every 2nd clock, every 4th clock, ..." for taps 0..31.
+- The measured period of the phase dependence (2^T clocks) agrees with that rate.
+- No delay or phase figure is in SD:2776-2847 or the hardware manual (VO-J-086 search record, `VERIFICATION-OPPORTUNITIES.md:131`).
+- Served: "Not documented: the lag … for any other tap" (`smart_pins.yaml:235`).
+- The single-e model was the design's reading of SD:2780 (pn-design §2); the SD states no CT phase for the shift, so the cross-tap result answers a silence and is not a contradiction of the document.
+- Agrees with EF-095 at tap 0 (reproduced, see Controls); EF-095's 37 at tap 3 with 5 flip-flops is one of the eight values 34..41 this entry's phase scan covers (see Coverage), so the 37 is phase-dependent; EF-095 is not edited.
+
+*Applicability:* Rev C P2, one board, bare P2 Edge, nothing attached, no jumpers; 200 MHz (`_clkfreq`, 20 MHz crystal, CLKMODE `$010009FB` per design); VIO not relevant (digital input path); `pnut-ts` v1.55.12 `-d`; `.bin` 28,802 bytes, SHA-256 `49af4e0f770ee88c5447de2d45410e9023f1229b6572a7503d9301068163c269` (the log carries the size only; the hash is the container file's, equal to a fresh rebuild from commit `2f464885`); loaded to RAM, no power-cycle (operator), Visit-2 load 4 of 5; log `debug_261113-102946`, 2026-11-13 10:29. N1 pins: P32 SRC (plain pin), P33 REF (A = relative -1, unfiltered), P34 FX (A = relative -2, `%FFF` under test), P35 low; 4-pin capture `X_4P_4DAC1_WFBYTE` at base P32.
+*Coverage:*
+- filt0, construction P (a CT-targeted DRVH/DRVL pulse pair on a plain pin, every edge at the same CT phase φ, 1 sample per clock), taps 1..7 × lengths 2/3/5/8.
+- Phases: every φ at taps 1-4; φ = 0, 1, 2, 3, P/4, P/2, 3P/4, P-4..P-1 at taps 5-7.
+- 252 cells, 4 edges each (2 rising, 2 falling), one capture per cell in a fresh worker cog. Every filter set by HUBSET in the run itself.
+- φ is the phase, mod 2^T, of the CT target of the rig's DRVH/DRVL (WAITCT1); e_T is in that frame and includes the fixed path from that target to the pin. e_T = 1, 0, 2, 14, 6, 22, 54 for T = 1..7. Each e_(T+1) mod 2^T differs from e_T for every adjacent pair (and for every pair of taps), so the program read `INCONSISTENT ACROSS TAPS`. EF-095's 37 at tap 3 with 5 flip-flops is one of the eight values 34..41; this run's construction T read 41.
+
+**not tested:**
+- taps 8-31 with a model verdict (taps 10, 14, 19, 22 were captured but their model readings printed NO PREDICTION, a designed branch of `INCONSISTENT ACROSS TAPS`; the raw lags are not a result);
+- filt1..filt3 at taps 1, 2 and 4..7 (filt1's lags at its Table 30 setting, tap 5, are recorded in EF-227 without a model verdict: DEF filt1 printed NO PREDICTION);
+- at taps 5-7, phases other than the eleven (with eleven phases a shifted additive constant cannot be told from a shifted e_T; the lags are the same);
+- the B input; a pin running a smart-pin mode; capture modes other than 4-pin; pulses shorter than (N + 2)·2^T clocks (rejection width);
+- an absolute CT phase of the shift instant; other clock frequencies; other boards.
+
+*Controls:*
+- CTLT: construction T reproduced EF-095's tap-0 lags 0 / 3 / 4 / 6 / 9 in 15 of 15 runs.
+- CTLP: construction P reproduced them in 10 of 10.
+- NIB: one clock more of XINIT lead moves every edge exactly one sample (4 of 4).
+- CAR in 462 of 462 runs: edge count, direction, interval H/K, the rise target's low T bits = φ, no over-run, NUL lane never high.
+- CTLT3: construction-T tap-3 runs read 41 rise and fall, inside S = {34..41}, and EF-095's 37 ∈ S.
+- SEL filt0 passed.
+
+*Support:* single-run; re-derived by a second reader 2026-11-13 (`pn-second-read.md`), who re-derived every gate, ladder cell and reading from the raw rows and found each printed line equal. The cross-tap reading rests on the same 252 cells, controls and applicability as the per-tap readings, and is recorded here with them.
+*Verdicts:* execution completed · observation LAD MODEL HOLDS at each of taps 1..7 (e = 1 mod 2, 0 mod 4, 2 mod 8, 14 mod 16, 6 mod 32, 22 mod 64, 54 mod 128; 0 out-of-band edges, 0 edges implying another e, 0 CAR failures); MODEL taps 1..7 INCONSISTENT ACROSS TAPS · conformance not applicable (no documented figure)
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pn-filter-lag-wrap-order.spin2`; log `debug_261113-102946`, L118-L369 (LAD rows), L505-L547.
+*Result:* `LAD tap 1: cells 8, out of band 0 edges, another e 0 edges, CAR failed 0 cells: MODEL HOLDS, e = 1 mod 2` … `LAD tap 4: cells 64 … MODEL HOLDS, e = 14 mod 16` … `LAD tap 7: cells 44 … MODEL HOLDS, e = 54 mod 128`; `BAND tap 4 8 flip-flops: lag 114..129 clocks over 16 phases (model band 114..129)`; raw `RAW #139 LAD f0 L0 T4 ph0 … lag 32 32 32 32`, `RAW #154 … ph15 … lag 33 33 33 33`, `RAW #324 LAD f0 L3 T7 ph0 … lag 952`, `RAW #329 … ph64 … lag 1016`; `MODEL taps 1..7: INCONSISTENT ACROSS TAPS (the e values above disagree mod the smaller tap period)`.
+
+### EF-226 · filt1, filt2 and filt3 delay a streamer-captured lane exactly as filt0 does at tap 0 (N + 1 clocks for 2, 3, 5 and 8 flip-flops) and at tap 3 (cell for cell over all four lengths and all eight CT phases); WRPIN `%FFF` = `%1rr` reads filter r, and the HUBSET words `$4000_0080 / _0100 / _0180 + Length<<5 + Tap` set filt1..filt3 — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (lines 211-214 `%FFF`, 221-224 HUBSET, 234-236 `filter_delay`); `architecture/streamer/pin-capture.yaml` (lines 183-188)
+*Kind:* characterization · conformance (the `%FFF` selector and the HUBSET layout)
+*Relation to the documents:*
+- The selector and the words agree with SD:3757-3765 ("A, B, both filtered using global filt0..filt3 settings") and SD:2784-2787.
+- The delay is silent (no figure; VO-J-086 search). Served: "Not documented: the lag for filt1, filt2 and filt3" (`smart_pins.yaml:235`).
+
+*Applicability:* as EF-225 (`.bin` 28,802 bytes, SHA-256 `49af4e0f770ee88c5447de2d45410e9023f1229b6572a7503d9301068163c269`, log `debug_261113-102946`).
+*Coverage:*
+- SEL: filter r at 2 flip-flops / tap 0, the other three at 8 flip-flops / tap 0, FX `%FFF = %1rr`, r = 0..3, 2 runs each.
+- ID: filt1..3 × 4 lengths × tap 0 × 2 runs (24 cells).
+- T3: filt1..3 × 4 lengths × φ 0..7 at tap 3 (96 cells), each compared edge for edge with the filt0 LAD cell of the same length and phase.
+- **not tested:** filt1..3 at every tap other than 0 and 3 (at their Table 30 taps 5, 19 and 22 the DEF cells were captured but printed NO PREDICTION, L568-L573; EF-227 records only that the as-found filters equal those settings); the B input; all four filters active on different pins at once (only P34 selected a filter).
+
+*Controls:* SEL's other three filters at 8 flip-flops would give 9; every SEL run read 3 (so the selected filter, not another, was read); CTLT, CTLP, NIB, CAR as EF-225.
+*Support:* single-run; re-derived by a second reader 2026-11-13 (`pn-second-read.md`).
+*Verdicts:* execution completed · observation SELECTS FILT0..3; IDENTICAL TO FILT0 AT TAP 0 (8 of 8 cells per filter); SAME AS FILT0 AT TAP 3 (32 of 32 per filter) · conformance satisfies SD:3757-3765 and SD:2784-2787.
+*Status:* accepted
+*How proven:* as EF-225; log L86-L117, L370-L465, L501-L504, L549-L554.
+*Result:* `SEL filt2 (filt2 = 2 flip-flops tap 0, the others 8; FX %FFF = %110): runs 2, all lags 3 in 2, all 9 in 0, CAR failed 0: SELECTS FILT2`; `ID filt3 tap 0, 2/3/5/8 flip-flops: cells 8, lag N + 1 on every edge 8, other 0, CAR failed 0: IDENTICAL TO FILT0 AT TAP 0 (N + 1 at all four lengths)`; `T3 filt1 tap 3, 4 lengths x 8 phases: cells 32, equal to filt0 32, differ 0, no reading 0: SAME AS FILT0 AT TAP 3 (every cell, edge for edge)`; raw `RAW #388 T3 f2 L2 T3 ph5 … lag 39 39 39 39`.
+
+### EF-227 · At program start after a RAM load, the four global filters delay a captured lane exactly as the Table 30 settings (filt0 2 flip-flops tap 0, filt1 3 tap 5, filt2 5 tap 19, filt3 8 tap 22) set explicitly by HUBSET do, at every phase tested — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`reset_defaults`, lines 228-233)
+*Kind:* conformance
+*Relation to the documents:* agrees with SD:2794-2847 ("The filters are set to the following defaults on reset", Table 30). The load passes through the ROM booter; whether a reset or the loader set the filters is not separated (design §11 risk 4; `pn-review-1.md` N7).
+*Applicability:* as EF-225 (`.bin` 28,802 bytes, SHA-256 `49af4e0f770ee88c5447de2d45410e9023f1229b6572a7503d9301068163c269`, log `debug_261113-102946`); the as-found cells ran before any `%0100` HUBSET of this program, and no power-cycle preceded the load.
+*Coverage:*
+- filt0 2 cells (tap 0, phase-independent).
+- filt1 11 phases (tap 5, φ 0, 1, 2, 3, 8, 16, 24, 28, 29, 30, 31), 4 edges each.
+- filt2 3 phases (tap 19, K 4,096), filt3 3 phases (tap 22, K 32,768), 2 edges each.
+- Each compared edge for edge with the cell run after HUBSET of the four Table 30 words; the program's tolerance is 0 at K = 1 and 2K − 1 at K > 1, and every difference was 0 (equal exactly in 19 of 19 cells).
+- **not tested:** the state after a power-on reset without a load, or after a flash boot; whether the loader or the reset sets them; other phases at taps 19 and 22; filt1's tap-5 lags against filt0's (no registered comparison).
+
+*Controls:* the DEF cells read the expected tap-0 lag (filt0: 3, L564-567); CAR in all 38 AF/DEF runs; SEL for each filter; CTLT3. The DEF cells for filt1-filt3 have no model verdict (NO PREDICTION, L569-L573); the AF = DEF comparison needs none. That the DEF words land is shown by SEL (the RR and length fields) and T3 (the tap field, filt1-3).
+*Support:* single-run; re-derived by a second reader 2026-11-13 (`pn-second-read.md`).
+*Verdicts:* execution completed · observation AS FOUND = TABLE 30 DEFAULT for filt0..3 · conformance consistent with SD:2794-2847 (defaults on reset); the reset is taken from the RAM-load path (`pn-review-1.md` N7), not shown by this run
+*Status:* accepted
+*How proven:* as EF-225; log L35-L53, L478-L496 (DEF rows #443-#461), L574-L577.
+*Result:* `AF filt1 as found at program start vs set to Table 30: cells 11, equal 11, differ 0, no reading 0: AS FOUND = TABLE 30 DEFAULT` (and filt0 2/2, filt2 3/3, filt3 3/3); raw `RAW #6 AF f1 L1 T5 ph8 … lag 96 96 96 96` = `RAW #449 DEF f1 L1 T5 ph8 … lag 96 96 96 96`; `RAW #17 AF f3 L3 T22 ph2097152 K32768 … lag 33521664 33521664` = `RAW #460 DEF …`.
+
+### EF-228 · In a 32-pin streamer capture, the wrap-around groups follow lane n = P((8·%ppp + n) mod 64) at every lane that holds a driven pin: `%101` puts P40..P47 in lanes 0..7 and P0..P7 in lanes 24..31, `%110` puts P0..P7 in lanes 16..23, `%111` puts P0..P7 in lanes 8..15; a 1-pin `%pppa` capture at `%101` reads P(40 + offset), equal to 32-pin lane k; at `%110` and `%111` the 1-pin offsets 0..7 do not read P0..P7 — `CONFIRMED`
+*KB:* `architecture/streamer/pin-selection.yaml` (`pin_groups` lines 54-64; `one_pin_mapping.note` lines 95-98); `architecture/streamer/pin-capture.yaml` (`lane_order`, lines 101 and 176)
+*Kind:* conformance (the group table) · characterization (the order within the group, and the 1-pin offsets)
+*Relation to the documents:*
+- Agrees with SD:1443-1452 ("The selection wraps around": `101 = select pins 7..0, 63..40`, `110 = 15..0, 63..48`, `111 = 23..0, 63..56`), read in the same highest-lane-first order as the rows `000 = select pins 31..0` … `100 = 63..32`, which the controls show is the hardware's order for those rows.
+- It excludes reading the wrap rows with the low-pin segment in lanes 0 upward (LOW).
+- SD:1454 gives the 1-pin field only as "lower-order %p bit(s) in D[19:19..17] are used to further resolve the pin number(s)".
+- Served: "Not documented: the offset order within the wrap-around groups %101..%111" (`pin-selection.yaml:97-98`).
+
+*Applicability:* as EF-225 (`.bin` 28,802 bytes, SHA-256 `49af4e0f770ee88c5447de2d45410e9023f1229b6572a7503d9301068163c269`, log `debug_261113-102946`). N4 pins: P0-P7 and P32-P47 driven as plain pins; the 32-pin capture reads every pin as input only; 1:16 sampling, 16 samples (32-pin) / 64 samples (1-pin), static levels; P8-P31 and P48-P63 only read.
+*Coverage:*
+- 24 driven pins (P0-P7, P32-P47) each carry a 5-bit code and its complement over 10 patterns.
+- 32-pin captures at `%ppp` = 0..7; 1-pin captures at `%000, %100, %101, %110, %111`, offsets 0..7.
+- The 1-pin `%101` offsets 0..7 reach P40..P47, all below 64, so no 1-pin capture here exercises the wrap; the 1-pin `%101` reading shows the offset counts from pin 40 = 8·%ppp and excludes LOW. The wrap itself is measured only in the 32-pin captures.
+- **not tested:**
+  - which pin occupies a lane that holds none of the rig's pins (32-pin `%101` lanes 8..23, `%110` lanes 0..15 and 24..31, `%111` lanes 0..7 and 16..31, and the 1-pin `%110` / `%111` offsets), so which pin is there, including base + offset (P48 + k, P56 + k), is not tested: any pin other than the 24 driven ones reads the same;
+  - 2-, 4-, 8- and 16-pin modes at the wrap groups; output modes at the wrap groups;
+  - the `%a` bit; sample rates other than 1:16.
+
+*Controls:* N4CTL:
+- 32-pin `%000..%100` read lane n = P(8·%ppp + n) at every driven pin, with no rig code in any other lane. Together they place driven pins in all four lane octets.
+- 1-pin `%000` / `%100` offset k = P(k) / P(32 + k).
+- No over-run in any capture; no capture late; every pattern run done.
+
+*Support:* single-run; re-derived by a second reader 2026-11-13 (`pn-second-read.md`).
+*Verdicts:* execution completed · observation WRAP for 32-pin `%101`, `%110`, `%111`; 1-pin `%101` WRAP with OFFSET k = 32-PIN LANE k at 8 offsets; 1-pin `%110`, `%111` LOW EXCLUDED, NOT COMPARED · conformance satisfies SD:1450-1452 read highest-lane-first, at the lanes that hold a driven pin
+*Status:* accepted
+*How proven:* as EF-225; log L579-L599 (raw), L601-L622.
+*Result:* `MAP 32P %101: 0:P40 … 7:P47 8:- … 23:- 24:P0 … 31:P7`; `MAP 32P %110: … 16:P0 … 23:P7 …`; `MAP 32P %111: … 8:P0 … 15:P7 …`; `MAP 1P  %101 offsets: 0:P40 … 7:P47`; `N4 32-pin %101 (WRAP 0 over 16 driven-pin lanes, LOW 1 over 16; 0 = fits): WRAP (lane n = P((8*ppp + n) mod 64))`; `N4 1-pin  %110 … LOW EXCLUDED - NO DRIVEN PIN AT ANY OFFSET (base + offset not testable: P48..P63 undriven) | NOT COMPARED (no driven pin at any offset, in either capture)`; `N4CTL PASSED`.
+### EF-229 · In `%10101` with Y = %00 (A and B on one pin), X counts clocks from the start of the measurement and Z holds only the time inside periods, so a first measurement whose first period starts late is shorter than X: with X = 1100 and a 256-clock source whose first rise came about 130, 738 and 3138 clocks after DIRH, Z read 1024, 512 and 256 (the pre-registered ceil((X − s)/T)·T for s < X; one whole period for s > X); the measurements after the first read 1280 = ceil(X/T)·T — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-10101-count-ticks-in-x-clocks.yaml` (:41 z_register, :45 in_flag, :6, :12, :24, :32); VO-J-082 (M3a)
+*Kind:* characterization
+*Relation to the documents:* silent. `silicon-doc-text.txt:4233` gives X as "the minimum number of clock cycles to track periods for". `:4244` says "until X clock cycles elapse and then any period in progress completes". Neither says whether X counts from the start or within periods, nor what happens when no period is in progress. Search record: VO-J-082. Served :41 says "Not documented".
+*Applicability:* Rev C P2, one board, bare P2 Edge, nothing attached, no jumpers; 20 MHz crystal, 200 MHz; VIO of the P0-P7 group as the Edge supplies it, not measured; pins P3-P6 configured or driven by the rig; `pnut-ts` v1.55.12 `-d`; `.bin` 33,434 bytes, SHA-256 `e961fb0e3ebe8ab07c4c5379999393b1a6cf0a3960defde5546d12336d5ea458`, built from commit `65e67b23` (the log carries size and mtime; the hash is the container file's, equal to a rebuild); loaded to RAM as load 3 of five on 2026-11-13, after P-E and P-F, with no power-cycle; every arm writes its own configuration; log `debug_261113-102930`. Measuring pin P4 `P_COUNTER_TICKS | P_PLUS1_A | P_PLUS1_B` (`$1100_002A`), A = B = P5; P5 `P_NCO_FREQ | P_OE`, X = 1, Y = `$0100_0000` (T = 256 clocks, 50 % duty); Y of P4 written while DIR low (EF-097).
+*Coverage:* Y = %00 with the source started 2000 clocks before DIRH (E), at 600 clocks after (L) and at 3000 after (LL, beyond X); four measurements each, read with RDPIN at IN; Y = %01, %10, %11 with the source early and at 600 (characterization: Z below X in 4 of 6 arms; with Y = %01 Z was below X in every measurement (E arm: 640); with %10 and %11 only in the late-start first measurement). **not tested:** other X or T (only X = 1100, T = 256); a first rise before the boundary s = 76 (here Z would be ≥ X; not run); a source with a duty other than 50 %; A and B on different pins with Y ≠ %00; X near or below T; Z near the `$80000000` limit; modes `%10110` and `%10111`; a restart on the RDPIN acknowledge was not pre-registered (measurements 2-4, 1280 back to back, are consistent with SD:4244's new measurement beginning at completion); first-rise times other than the three listed.
+*Controls:* CTL M3a (model-free): every Y = %00 arm gave four measurements, the fourth 1280 (k·T, k = 5) in every repeat (L148). Premises in all 27 runs: c_pre 0, ts present (late arms), s1 present, c_post 128 (the source ran: 128 of 256 reads high). Each W cell is separable: the prediction is constant over the s range [s1 − p − 4, s1 + 16] and differs from PM = 1280. The P model (Z = 1280) is excluded by all three arms.
+*Support:* single run, 3 repeats per arm, identical except where stated (E rep 1's first event time differs by one poll period, 1186 against 1154, with z identical); re-derived by a second reader 2026-11-13 (`pm-second-read.md`), agrees.
+*Verdicts:* execution completed · observation z1 < X in 3 of 3 Y = %00 arms (W, W, first-period-only); z2..z4 ≥ X; gap modes Z < X in 4 of 6 · conformance not applicable.
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pm-smart-pin-modes.spin2`; log `debug_261113-102930`, L121-160.
+*Result:* `VERDICT M3a-late (VO-J-082, the served case: z1 of Y=%00 E, L, LL): Z CAN BE LESS THAN X (z1 < X in 3 of 3 arms read); model: X COUNTS WALL CLOCKS FROM THE START, a late first period completes it`; raw `RAW M3a-Y%00-E 2 c_pre 0 ts none s1 162 n 4 z 1024 1280 1280 1280 t 1154 2448 3742 5004 loops 156 tend 5004 c_post 128`; `RAW M3a-Y%00-L 1 … ts 602 s1 770 n 4 z 512 1280 1280 1280 t 1250 …`; `RAW M3a-Y%00-LL 1 … ts 3002 s1 3170 n 4 z 256 1280 1280 1280 t 3394 …`.
+
+### EF-230 · In `%11010` (ADC scope), PASM2 `RQPIN` and `RDPIN` returned Z with bits 31..8 zero in every read of ten configurations (digital, GIO, VIO, 1x at both rails, no input mode, undriven): only the 8-bit sample (the Spin2 methods return C in bit 31) — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11010-adc-scope-trigger.yaml` (:134); VO-J-082 (M3b)
+*Kind:* characterization
+*Relation to the documents:* silent on the upper bits; consistent with `silicon-doc-text.txt:4546`, which names only the 8-bit sample: "RDPIN/RQPIN always returns the 8-bit sample, along with the 'armed' state in the C flag". Served :134 says "Not documented: the contents of Z bits above the 8-bit sample".
+*Applicability:* as EF-229 (`.bin` 33,434 bytes, SHA-256 `e961fb0e3ebe8ab07c4c5379999393b1a6cf0a3960defde5546d12336d5ea458`, log `debug_261113-102930`); P4 in `%11010`, X = `$C040` (B 48, A 16, 68-tap); 1 ms ADC settle after DIRH (1,000 clocks for O-FH / O-FL).
+*Coverage:* 10 configurations x 3 repeats x (one RQPIN, 64 RQPIN WC 102 clocks apart, one RDPIN WC). Samples span 0..255 (means 0, 45, 46, 214, 215, 255). PASM `RQPIN` / `RDPIN` give Z itself; the Spin2 methods put C in bit 31 (`spin2` v55). **not tested:** a triggered state (no arm triggered: constant inputs); the 45- and 28-tap filters; GETSCP and the scope data pipe; other X trigger values; Z read while the sample changes quickly.
+*Controls:* CTL M3b ADC (R-GIO 45 + 64 ≤ R-VIO 214, both in 8..247) and DIGITAL (C-DH 255 constant, C-DL 0 constant) PASS (L191-192). The C flag agrees with Table 35 in 10 of 10 arms (64 of 64 when the mean < 64, else 0; L195-204): characterization only. The need screen cut per-mode C (M1), so it is not for serving.
+*Support:* single run, 3 repeats per arm, identical except where stated; re-derived by a second reader 2026-11-13 (`pm-second-read.md`), agrees.
+*Verdicts:* execution completed · observation bits 31..8 zero in every read · conformance not applicable (no documented claim).
+*Status:* accepted
+*How proven:* as EF-229; log `debug_261113-102930`, L161-204.
+*Result:* `VERDICT M3b-Z (VO-J-082): BITS 31..8 ZERO IN EVERY READ (RQPIN and RDPIN, every arm)`; `RAW C-DH 1 first $0000_00FF last $0000_00FF … OR $0000_00FF`; `RAW R-VIO 1 first $0000_00D7 … OR $0000_00DF AND $0000_00D0 min 213 max 217 sum 13752 mean 214 C1 0`.
+
+### EF-231 · In `%11010` (ADC scope) with no ADC input mode in the WRPIN word (M[12:10] = %000), the samples follow the pin's logic level, not the ADC: a pad held high / low by the pin's own output read 255 / 0, as the digital references did; with `P_ADC_1X` the same pad levels read 215 / 46, within 1 of the VIO / GIO references (214 / 45); an undriven pad read its pre-charge level (255 / 0) within about 44 µs of release — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11010-adc-scope-trigger.yaml` (:135, :127, :54); VO-J-082 (M3b)
+*Kind:* characterization
+*Relation to the documents:* silent. The `%11010` text (`silicon-doc-text.txt:4509-4548`) speaks of "the incoming ADC bit" and states no input-mode requirement. Search record: VO-J-082. Served :135 says "Not documented: whether the scope mode needs the ADC input mode set separately".
+*Applicability:* as EF-229 (`.bin` 33,434 bytes, SHA-256 `e961fb0e3ebe8ab07c4c5379999393b1a6cf0a3960defde5546d12336d5ea458`, log `debug_261113-102930`); P4 X = `$C040`; pad levels set by P4's own output with `P_OE` (OUT 1 / 0), or by P5 through `P_PLUS1_A` for the digital references.
+*Coverage:* `P_ADC_SCOPE | P_ADC_1X | P_OE` OUT 1 / 0 (R-1XH 215, R-1XL 46); `P_ADC_SCOPE | P_OE` OUT 1 / 0 (O-H 255, O-L 0); `P_ADC_SCOPE | P_ADC_GIO` (45) and `| P_ADC_VIO` (214); `P_ADC_SCOPE | P_PLUS1_A` with P5 high / low (C-DH 255, C-DL 0); `P_ADC_SCOPE` alone, undriven, P4 pre-charged high / low (O-FH 255, O-FL 0, read within about 44 µs of release: characterization). Only two M settings were compared: none, and 1x (GIO and VIO as references). **not tested:** M[12:10] values other than %000 and the ADC modes 1x / GIO / VIO (3x..100x, FB modes); an external analogue level between the rails; an undriven pad held longer than 44 µs; other filters; other pins or groups.
+*Controls:* CTL M3b ADC and DIGITAL PASS (L191-192). Rail premise per side: |R-1XH − R-VIO| = 1, |R-1XL − R-GIO| = 1, both ≤ 12; R-1XH separates from DH (40 ≥ 12). Repeats within ±1.
+*Support:* single run, 3 repeats per arm, identical except where stated; re-derived by a second reader 2026-11-13 (`pm-second-read.md`), agrees.
+*Verdicts:* execution completed · observation DIGITAL both sides → NEEDED; O-F FOLLOWS THE PRE-CHARGE · conformance not applicable.
+*Status:* accepted
+*How proven:* as EF-229; log `debug_261113-102930`, L161-194, L205.
+*Result:* `VERDICT M3b-input (VO-J-082): high O-H 255 R-1XH 215 DH 255 R-VIO 214 DIGITAL; low O-L 0 R-1XL 46 DL 0 R-GIO 45 DIGITAL -> NEEDED (without it the scope filters the pin's logic state)`; `M3b O-F (…): means 255/0 -> FOLLOWS THE PRE-CHARGE (the floating pad's logic level is filtered)`. An ADC input mode is needed for the ADC to be sampled (tested: none against `P_ADC_1X`).
+
+### EF-232 · In NCO duty `%00111`, as in NCO frequency `%00110`, a phase written with WXPIN in X[31:16] while DIR is low is in force after DIRH: with base period 100, Y = 2^28 and phase `$C000`, the first IN came 416 clocks after the Y write whether the phase was written in reset or after DIRH, against 1616 with no phase, and the pad agreed — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00111-nco-duty.yaml` (:26); `architecture/smart_pins.yaml` (:476, and :475 for `%00110`); `language/spin2/methods/wxpin.yaml` (:147); VO-J-083 (M5)
+*Kind:* characterization (`%00111`) · conformance (`%00110`)
+*Relation to the documents:*
+- `%00111`: silent. `silicon-doc-text.txt:4023` gives the phase write without "even during reset", and `:4031` says "Z is set to zero" during reset; served :26, SP:476 and wxpin :147 say "Not documented". The phase written 50 clocks into reset survived to DIRH, so the zeroing SD:4031 describes did not overwrite it in this sequence.
+- `%00110`: agrees with `:4006` ("even during reset").
+- Neither mode separates the documents' "Z[15:0] set to zero" (`:4014`) from the hardware manual's "Z set to zero" (SP:475) during reset. The test shows only that the phase is in force after release, not Z's internal value while DIR is low.
+
+*Applicability:* as EF-229 (`.bin` 33,434 bytes, SHA-256 `e961fb0e3ebe8ab07c4c5379999393b1a6cf0a3960defde5546d12336d5ea458`, log `debug_261113-102930`); P4 `P_NCO_DUTY | P_OE` / `P_NCO_FREQ | P_OE`, pad read on P3 (`P_PLUS1_A`).
+*Coverage:* per mode, arms N (no phase), A (phase written after DIRH, the positive control), K (phase written in reset); each run starts from a scrub: run, phase 0 after DIRH, Y = 0, back to reset (`S:2252-2258`). IN timed from the Y write; pad first high; second IN after AKPIN. **not tested:** other phases, base periods or Y; a phase written in reset and then WXPIN again in reset; a phase written before the WRPIN; a WRPIN while DIR is high; a WXPIN issued before reset is entered (DIR high, WXPIN, DIRL, DIRH); write times other than 50 clocks into reset and 50 before DIRH; two pins phased against each other (EF-019).
+*Controls:* gate per mode: fN − fA = 1200 ≥ 4B; overflow period 1582 equal in N, A, K; IN in every run (L76, L86). The scrub rules out a phase left by an earlier arm (N reads 1616).
+*Support:* single run, 3 repeats per arm, identical in every repeat; re-derived by a second reader 2026-11-13 (`pm-second-read.md`), agrees.
+*Verdicts:* execution completed · observation KEPT on IN and on the pad, both modes · conformance `%00110` satisfies SD:4006; `%00111` not applicable.
+*Status:* accepted
+*How proven:* as EF-229; log `debug_261113-102930`, L67-86.
+*Result:* `M5 %00111: IN fN 1616 fA 416 fK 416 -> KEPT; pad pN 1496 pA 296 pK 296 -> KEPT; READING KEPT`; `M5 %00110: IN fN 1616 fA 416 fK 416 -> KEPT; pad pN 704 pA 8 pK 8 -> KEPT; READING KEPT`.
+
+### EF-233 · Synchronous serial transmit `%11100 | P_OE` with no B selector (B = the pin's own read state), primed in reset with the 8-bit word `$A5` (continuous mode), shifted once and then stopped: the pad went to bit 0 (1) at release, that rise on its own pad shifted out bit 1 (0), and nothing moved in the next ~37k clocks; no IN — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml` (:26); `architecture/smart-pins/spi-implementation-guide.yaml` (:23-24, :30-34 `default_example`, :42-43); VO-J-084 (M6)
+*Kind:* characterization
+*Relation to the documents:* silent. `silicon-doc-text.txt:4644` says each bit goes out "two internal clock cycles after registering a positive edge on the B input". The B selector default is "this pin's read state" (`:3736`, `:3748`). Nothing describes the own-pin case. Search record: VO-J-084.
+*Applicability:* as EF-229 (`.bin` 33,434 bytes, SHA-256 `e961fb0e3ebe8ab07c4c5379999393b1a6cf0a3960defde5546d12336d5ea458`, log `debug_261113-102930`); P4 `P_SYNC_TX | P_OE` (`$78`), X = `%0_00111` (continuous, 8 bits), W1 `$A5` written in reset, W2 `$3C` after DIRH; pad sampled on P3 2048 times (about 18 clocks apart).
+*Coverage:* one word pattern (`$A5`: b0 = 1, b1 = 0), an 8-bit word in continuous mode. **not tested:** words with b0 = 0 or b1 = 1; 1-bit words (X[4:0] = 0), which complete on a single shift; a window beyond ~37k clocks (2048 samples × ~18); start-stop mode (X[5] = 1); `P_INVERT_B` (negative edge) with the own pin; other word lengths; TT other than %01.
+*Controls:* the CTL M6 TX gate. TX-K+ (`P_PLUS1_B`, 16 rising clock edges on P5) gives 9 pad transitions ending at 0 with IN: exactly the change count of `$A5` then `$3C`, so W1 and W2 were sent (EF-090). TX-K− (B = P5, no clock) holds the pad at W1's LSB with 0 transitions. So neither the release nor the W2 write shifts by itself, and the only B edge in TX-S is its own pad's rise. Premise: c_pre 0, the pad low in reset (SD:4660).
+*Support:* single run, 3 repeats per arm, identical; re-derived by a second reader 2026-11-13 (`pm-second-read.md`), agrees.
+*Verdicts:* execution completed · observation ONE SHIFT ON ITS OWN RELEASE RISE (first 1, 1 transition, last 0, IN 0, x 3) · conformance not applicable.
+*Status:* accepted
+*How proven:* as EF-229; log `debug_261113-102930`, L87-97.
+*Result:* `M6 TX-S (no B selector): ONE SHIFT ON ITS OWN RELEASE RISE, IN 0`; `RAW TX-S 1 c_pre 0 first 1 transitions 1 last 0 IN 0`; `RAW TX-K- 1 c_pre 0 first 1 transitions 0 last 1 IN 0`; `RAW TX-K+ 1 c_pre 0 first 1 transitions 9 last 0 IN 1`.
+
+### EF-234 · Synchronous serial receive `%11101` with no B selector is clocked by the pin's own read state when the pin's own output moves its pad: with `P_OE` and OUT pulsed 8 times it received the 8 bits on its A input (`$A5` from P5) with IN; with A also its own pad it received `$00` sampling before the edge (X[5] = 0) and `$FF` at the edge (X[5] = 1). With the own pad undriven (no `P_OE`) no B edge reached it and no claim is made (NOT OBSERVABLE) — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11101-sync-serial-receive.yaml` (:26); `architecture/smart-pins/spi-implementation-guide.yaml` (:23-24, :42-43); VO-J-084 (M6)
+*Kind:* characterization (own-pin B) · conformance (X[5] sample position, SD:4671, :4673)
+*Relation to the documents:* silent on the own-pin case (as EF-233). The X[5] readings agree with `silicon-doc-text.txt:4671` ("the A input sample just before the B input edge was registered") and `:4673` ("coincident with the B edge being registered").
+*Applicability:* as EF-229 (`.bin` 33,434 bytes, SHA-256 `e961fb0e3ebe8ab07c4c5379999393b1a6cf0a3960defde5546d12336d5ea458`, log `debug_261113-102930`); P4 `P_SYNC_RX | P_PLUS1_A | P_OE` (`$1000_007A`, RX-b) and `P_SYNC_RX | P_OE` (`$7A`, RX-c0 / RX-c1), X = `%0_00111` / `%1_00111`; data on P5 (RX-b); own pad pulsed by `OUTH` / `OUTL`, 20 clocks per phase.
+*Coverage:* 8-bit words; one data pattern (`$A5`); A = P5 or A = own pad. **not tested:** an undriven own pad (RX-a: no B edge, NOT OBSERVABLE, grounds nothing); other word lengths or patterns; `P_INVERT_B`; faster own-pad clocking.
+*Controls:* CTL M6 RX: RX-K+ (B = P6, A = P5) received `$A5` with IN in every repeat; RX-K− (no clock) raised no IN (L116). Premise (lesson 3): the own pad read 1 after each of 8 OUT highs and 0 after each low, in every run of RX-b / c (L107-115). Z's low byte changed from `$00` to `$A5` in RX-b, so 8 bits shifted in. IN does not carry over between runs (RX-K− and RX-a read IN 0 after RX-K+ read IN 1), while Z does, so each run's IN is that run's own.
+*Support:* single run, 3 repeats per arm, identical; re-derived by a second reader 2026-11-13 (`pm-second-read.md`), agrees.
+*Verdicts:* execution completed · observation WORD OF THE PATTERN; ZEROS; ONES · conformance satisfies SD:4671 / :4673 for the sample position.
+*Status:* accepted
+*How proven:* as EF-229; log `debug_261113-102930`, L98-120.
+*Result:* `M6 RX-b: WORD OF THE PATTERN, byte $A5`; `M6 RX-c0: ZEROS, byte $00`; `M6 RX-c1: ONES, byte $FF`; `RAW RX-b 1 IN 1 Z $A5A5_A5A5 byte $A5 pad-hi-after-high 8 pad-hi-after-low 0`.
+
+### EF-235 · The NCO frequency `%00110` mean output period is X·2^32/Y clocks: over N rise-to-rise periods, measured by `%10011` on the neighbouring pin, the time equalled floor(N·X·2^32/Y) clocks exactly in 31 of 31 cells (X 1, 2, 3, 10, 100, 1000; Y `$0001_0000` to `$7FFF_FFFF`; periods 8 to 655,360 clocks); the X + 1 and doubled-Y models fit no cell with X ≥ 2 — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml` (:20, :164; the example's `calc_nco_value` :70-72, Y = freq·X FRAC clkfreq, is the same relation); VO-J-085 (M9)
+*Kind:* characterization
+*Relation to the documents:* silent. `silicon-doc-text.txt:4004-4012` gives the mechanism (X[15:0] base period, Y added into Z each base period, output = Z[31]) and no formula. Search record: VO-J-085. Served :20 / :164 say "Not documented: a stated output-frequency formula".
+*Applicability:* as EF-229 (`.bin` 33,434 bytes, SHA-256 `e961fb0e3ebe8ab07c4c5379999393b1a6cf0a3960defde5546d12336d5ea458`, log `debug_261113-102930`); source P4 `P_NCO_FREQ | P_OE` (`$4C`), X written with phase 0, Y after DIRH; meter P5 `P_PERIODS_TICKS | P_MINUS1_A | P_MINUS1_B` (`$7700_0026`), Y = %00, X = N periods; the second of two measurements read.
+*Coverage:* 31 cells (`S:2096-2126`; the header's rule would keep 36: Y = `$2000_0000` was run only at X = 1), 3 repeats each. **not tested:**
+- a Y whose 2^32/Y is far from an integer: every Y run has 2^32/Y within 2.8·10^-8 (relative; `$0123_4567`, the others within 1·10^-9) of 2, 4, 8, 12, 64, 225 or 65536, so the period-to-period variation of a fractional ratio was not exercised;
+- single-period lengths (only totals over N, so the period is a mean);
+- Y above `$7FFF_FFFF`;
+- periods below 8 clocks;
+- X = 0 or X[15:0] above 1000;
+- a nonzero phase.
+
+*Controls:* CTL M9: P4 toggled by the cog at half-periods 2, 37, 100 and 5000 clocks was measured as N·2·half exactly with IN, every repeat (L206-218). So the `%10011` chain is exact from 4-clock periods up.
+*Support:* single run, 3 repeats per arm; z1 = z2 in 92 of 93 runs (one differs by 1 clock); re-derived by a second reader 2026-11-13 (`pm-second-read.md`), agrees.
+*Verdicts:* execution completed · observation set `%1000` (X ≥ 2) and `%1001` (X = 1, where M0 = M3) in every cell; AND `%1000` → M0; back-to-back in every cell (characterization) · conformance not applicable.
+*Status:* accepted
+*How proven:* as EF-229; log `debug_261113-102930`, L206-343.
+*Result:* `VERDICT M9 (VO-J-085): READING M0 X*2^32/Y (consistent %1000 of M0 M1 M2 M3; cells read 31 of 31; cells with no model 0)`; `RAW M9-X1000-Y$4000_0000 1 N 2097 z1 8388000 z2 8388000 … set %1000`; `RAW M9-X3-Y$0123_4567 1 N 6213 z1 4193775 z2 4193775 … set %1000`.
+### EF-236 · On a USB host pair's own receiver, error bit [6] was set by an end-of-packet SE0 of 4 bit periods and not by one of 3: after a state-written SOP and byte `$A5`, an SE0 of 1, 2 or 3 bit periods followed by J left [6] clear, and an SE0 of 4, 5 or 8 bit periods set it, at baud 3932 (WXPIN `$CF5C`) and at baud 491 (`$81EB`) — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11011-usb-host-device.yaml` (`z_register.bits` [6], line 77; `status_word_variant`, line 84)
+*Kind:* conformance (documents-conflict decided)
+*Relation to the documents:* documents-conflict.
+- `silicon-doc-text.txt:4623`: "[6] error - cleared on SOP, set on bit-unstuff error or EOP SE0 > 2 bit periods or SE1".
+- `p2-hardware-manual-text.txt:1507`: "set on bit-unstuff error, EOP SE0 > 3 bits, or SE1".
+- The chip matched HM:1507 and contradicted SD:4623's "> 2 bit periods", in the tested domain.
+
+*Applicability:* Rev C P2, one board, P2 Edge, 200 MHz from the 20 MHz crystal (`_clkfreq`), host mode (D[15] = 1), pins P0 (DM) and P1 (DP) driven and P2 / P3 read only; VIO: the Edge board's default pin supply, not measured (digital pad reads); `pnut-ts` v1.55.12 `-d`; RAM load with no power-cycle before or between the loads (operator). V2 program: `.bin` 30,138 bytes, SHA-256 `400a8b7efc3d4c50e0beeb1f171a995a9d1a7d5a75250b7f0c3326767b98a1e0`, commit `435ce3c1`; log `debug_261113-103048`, 2026-11-13 10:30:48, load 5 of Visit 2; bare board, nothing attached (the logs carry the size only; the hash is the rebuild's, equal to the container `.bin`).
+*Coverage:*
+- P0/P1 own receiver (the pair senses its own output, SD:4614), nothing attached.
+- Stream J×12, sync K J K J K J K K, `$A5` in NRZI, SE0 × n, J×12, each state written by WYPIN, paced by the DP IN, one bit per state (STREAM premise).
+- n = 1, 2, 3, 4, 5, 8; 3 repeats per cell; both bauds: 36 runs.
+- SE0 measured on the pads: FS 12-18, 30-36, 48-54, 66, 84, 132-138 clocks; LS 130, 260, 390, 520, 650, 1066-1092 clocks.
+- Printed, not judged: [6] first seen 3.3-4.0 bit periods after the SE0 began on the pads (FS 60-66 clocks, LS 442-468), while the pads still read SE0 in 17 of 18 SET runs and at the first J sample in one (FS n4 r3); [6] still set at the window end after ≥ 12 bits of J in 18 of 18 SET runs. n1 CLEAR at both speeds (characterisation; both documents allow either).
+- Printed, not judged: EOP-in [5] is set at the SE0 for every n, n1 included.
+- **not tested:**
+  - an SE0 between 3 and 4 bit periods (states are whole bits);
+  - the transmitter's own EOP made longer than its 2 bits;
+  - device mode; other bauds and system clocks; the words `$8F5C` and `$C1EB`;
+  - a line driven by another device;
+  - the SE1 cause of [6];
+  - what clears [6] (one SOP per run, every run a fresh start);
+  - the pad-to-status latency (not calibrated, design §7 risk 6).
+
+*Controls:*
+- UNSTUFF (K×8, an unstuffed `$FF`: a bit-unstuff error under both documents) reads [6] SET, 3 / 3 per speed.
+- The hardware packet decodes `$A5 $5A $3C $C3`, 3 / 3 per speed. Its automatic-EOP SE0 (FS 30-36 clocks, LS 260, about 2 bits) leaves [6] 0 at the J after it and at the end.
+- G1-SOP (SOP-in before the SE0, first byte `$A5`, [6] 0 just before the SE0) held 36 / 36.
+- STREAM held 150 / 150; MON 3 / 3; J pad code self-calibrated (%10 FS, %01 LS) in every run.
+- PACING: no STREAM failure, HUNG or SYNC retry.
+
+*Support:* single-run (one load), 3 repeats per cell; re-derived by a second reader 2026-11-13 (`pg-second-read.md`), who found every cell equal to the first reader's.
+*Verdicts:* execution completed · observation n1, n2, n3 CLEAR; n4, n5, n8 SET; UNSTUFF SET; at both bauds · conformance satisfies HM:1507, violates SD:4623.
+*Status:* accepted
+*How proven:* `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pg-usb-status-start.spin2`; log `debug_261113-103048`, L47-109 (FS), L281-343 (LS), L587-593, L612-614, L626-632, L651-653.
+*Result:*
+- `FS VERDICT G1 (VO-J-087; SD:4623 vs HM:1507): HM (> 3 BIT PERIODS): [6] set at an EOP SE0 of 4 bits, not 3` (L613), and the same at LS (L652).
+- Raw FS n3 r1 `138:$A5A4 146:$A5A1 166:$A589` (L75).
+- Raw FS n4 r1 `136:$A5A4 145:$A5E4 147:$A5E1 167:$A5C9` (L84).
+- Raw LS n4 r1 `218:$A5A4 234:$A5E4 239:$A5E1 275:$A5C9` (L318).
+
+### EF-237 · On a USB host pair's own receiver, status bits [2], [1] and [0] (SE0, K, J) follow the line: each was set within 2 bit periods of its state reaching the pads, for holds of 1, 2, 6, 7, 8 and 12 bit periods; bit [3] is a steady-state bit, set 7.4 to 7.9 bit periods after the last line change reached the pads, on J, K and SE0 alike, with no SE1 driven, and cleared at the next change — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11011-usb-host-device.yaml` (lines 80-83; `status_word_variant`, line 84; `packet_complete`, line 70)
+*Kind:* conformance (documents-conflict decided)
+*Relation to the documents:* documents-conflict.
+- `silicon-doc-text.txt:4626-4629` ("[3] steady state - cleared on DP/DM state change, set on 7 bit periods of no change", "[2] SE0 in - high when DP/DM state is SE0", "[1] K in - high when … K", "[0] J in - high when … J") against `p2-hardware-manual-text.txt:1510-1513` ("[3] SE1 in (illegal) - cleared on !SE1, set on 1+ bits of SE1", "[2] … set on 1+ bits of SE0", "[1] … set on 7+ bits of K", "[0] … set on 7+ bits of J").
+- Agrees with SD for all four bits, and is consistent with HM:1511 for [2] at the pre-registered resolution (set within 2 bits; "at once" and "after 1 bit" are not separated).
+- Contradicts HM:1512-1513's 7+ bits.
+- Contradicts HM:1510 as a description of what sets [3] on a J, K or SE0 line. HM's SE1 clause itself is not tested: SE1 is cut (need screen G4).
+
+*Applicability:* as EF-236 (V2: `.bin` 30,138 bytes, SHA-256 `400a8b7efc3d4c50e0beeb1f171a995a9d1a7d5a75250b7f0c3326767b98a1e0`, log `debug_261113-103048`).
+*Coverage:*
+- Holds J×12, X×n, J×12 for X = K and SE0, and K×12, J×n, K×12; n = 1, 2, 6, 7, 8, 12.
+- Both bauds, 3 repeats: 108 runs. Classes in bits = clocks × baud / 65536.
+- dS: FS 6-12 clocks, LS 52-78 clocks (0.36-0.72 bit), with the pad-to-status latency caveat. All IMM.
+- [3]: s3 = 1 before every hold; set again inside holds of 8 and 12 bits (d3h FS 126-132 clocks, LS 988-1014: 7.4-7.9 bits); not inside holds of 1-7 bits; set 7.4-7.9 bits after every hold ends (d3p).
+- Printed, not judged: the bit cleared 6-12 clocks (FS) and 52-78 clocks (LS) after its state left the pads.
+- **not tested:**
+  - SE1;
+  - holds of 3-5 and 9-11 bits;
+  - device mode; other bauds;
+  - a line driven by another device;
+  - whether a bit sets "at once" or "after 1 bit" (the IMM class, ≤ 2.0 bits, does not separate them);
+  - the pad-to-status latency.
+
+*Controls:*
+- CTL G2 at n = 12 (where both documents agree): [2:0] = the held bit alone at the hold end, and the next state's bit alone at the window end, 9 / 9 per speed.
+- G2-BIT0 premise 108 / 108; STREAM 108 / 108; MON; HWP.
+
+*Support:* single-run (one load), 3 repeats per cell; re-derived by a second reader 2026-11-13 (`pg-second-read.md`).
+*Verdicts:* execution completed · observation [1] and [0] FOLLOWS LINE, [2] SET WITHIN 2 BITS, [3] STEADY STATE (18 of 18 cells), at both bauds · conformance satisfies SD:4626-4629; violates HM:1512, :1513; violates HM:1510 as a description of [3] on J, K and SE0 lines (SE1 not tested); consistent with HM:1511 at the pre-registered resolution
+*Status:* accepted
+*How proven:* the V2 program (as EF-236); log `debug_261113-103048`, L110-271, L344-505 (rows), L586, L594-611, L615-618, L625, L633-650, L654-657.
+*Result:*
+- `FS VERDICT G2 bit [1] …: n1=IMM n2=IMM n6=IMM n7=IMM n8=IMM n12=IMM -> SD (FOLLOWS LINE): set within 2 bits at every n` (L615).
+- `… bit [2] …: SET WITHIN 2 BITS (SD and HM agree)` (L616).
+- `… bit [3] …: SD-like 18, HM-like 0, other 0, not read 0 of 18 -> SD (STEADY STATE): set 7 bits after the last change` (L618). LS the same (L654-657).
+- Raw FS K n8 r1 `0:$0009 93:$0002 112:$000A 115:$0001 135:$0009` (L147).
+
+### EF-238 · Starting a full-speed USB host pair with one `WRPIN #%1_11011_0` whose pin operand covers both pins, or with one `WRPIN` per pin in either order, gave the same start in all 15 compared fields, 3 of 3 repeats per arm: receiver status and pin INs after DIRH + 20,000 clocks and after a J + 4,000 clocks, the hardware packet's decode (`$A5 $5A $3C $C3`, EOP-in, [6] clear) and the end state; with the upper pin's `WRPIN` left at 0 the upper pin's IN never rose, the rig's SYNC failed in 3 of 3 and no packet was written or received — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11011-usb-host-device.yaml` (`start_sequence`, line 43; `notes`, line 193; `wrpin_data`, line 21)
+*Kind:* conformance (documents-conflict decided: both procedures hold)
+*Relation to the documents:* documents-conflict.
+- `silicon-doc-text.txt:4579` ("They can both be configured via a single WRPIN with D data of %1_11011_0") and `:4593` ("configure them both using 'WRPIN #%1_11011_0,bothpins'").
+- `p2-hardware-manual-text.txt:1488` ("configured via WRPIN with identical D data") and `:1493` ("configure them each via WRPIN").
+- Both procedures gave the same observed start.
+
+*Applicability:* as EF-236 (V2: `.bin` 30,138 bytes, SHA-256 `400a8b7efc3d4c50e0beeb1f171a995a9d1a7d5a75250b7f0c3326767b98a1e0`, log `debug_261113-103048`); full speed (`$CF5C`) only.
+*Coverage:*
+- Arms BOTH (one WRPIN, pin operand P0 + 1 pin), EACH-LU (P0 then P1), EACH-UL (P1 then P0), each followed by WXPIN, DIRH, 20,000 clocks, record A, WYPIN J, 4,000 clocks, record B, a hardware packet, record C.
+- The three arms run the same instructions (a conditional WRPIN not taken still costs 2 clocks, design §4).
+- Compared fields: 7 byte count, 8-11 bytes, 12 EOP-in, 14 [6] at the J after the EOP, 15 [6] at the end, 16-21 records A, B, C (status and INA[3:0]), 22 sync. Field 13 (automatic-EOP SE0 clocks) is printed only and reads 30 or 36 in every arm.
+- **not tested:**
+  - low speed; other pairs; device mode;
+  - a WRPIN per pin with different D data;
+  - the two per-pin WRPINs with any gap or other instruction between them (they are consecutive instructions, S2:2344-2349);
+  - the WRPIN placed after the WXPIN;
+  - a WRPIN on a running pair (EF-093);
+  - any timing inside the start (the fields are states, not times);
+  - a start that is the pair's first since power-up (G3 ran after 150+ starts of the same pair, design §7 risk 7).
+
+*Controls:*
+- G3-POS: BOTH decodes 4 bytes, 3 / 3.
+- LOWER (P0 alone in USB mode, P1 a plain pin driven low) differs from BOTH in fields 7-12, 14 and 18-22 in agreeing repeats: SENSITIVITY SHOWN. It has 0 bytes, status `$000C` throughout, B `$000C/%0000`, and the sync fails.
+- This control shows the fields see a pair whose upper pin is not in USB mode. It does not show they would see a subtler difference.
+
+*Support:* single-run (one load), 3 repeats per arm; re-derived by a second reader 2026-11-13 (`pg-second-read.md`).
+*Verdicts:* execution completed · observation SAME (EACH-LU 15, EACH-UL 15 fields compared, no field NOT COMPARABLE); LOWER SENSITIVITY SHOWN · conformance satisfies both SD:4593 and HM:1493.
+*Status:* accepted
+*How proven:* the V2 program (as EF-236); log `debug_261113-103048`, L506-541, L658-676.
+*Result:*
+- `VERDICT G3 (VO-J-087; SD:4593 vs HM:1493): SAME: one WRPIN covering both pins and one WRPIN per pin (either order) gave identical agreeing fields (EACH-LU 15, EACH-UL 15 fields compared); LOWER: SENSITIVITY SHOWN` (L676).
+- `G3 G3-BOTH r1: st=OK fields 4 165 90 60 195 1 36 0 0 12 1 9 11 49964 3 1` (L658).
+- `G3 G3-LOWER r1: st=OK fields 0 none none none none 0 none none 0 12 1 12 0 12 0 0` (L667).
+
+### EF-239 · With the baud field fixed, WXPIN D[14] alone exchanges the DP and DM levels of a driven J and K on a USB host pair: at baud 3932 and at baud 491 a driven J reads DP high, DM low (%10) with D[14] = 1 and DP low, DM high (%01) with D[14] = 0, a driven K the opposite and SE0 %00 in both; the host IDLE after the automatic EOP reads %00 with either D[14]; internal pad routing and jumpered pads give the same reading — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11011-usb-host-device.yaml` (`wxpin_on_the_fly` "Not documented: the effect of D[14] alone", lines 40-41; `speed_idle_levels`, line 32; `x_register.D_14`, line 55; `caveat`, line 19; `detailed_description.sources`, line 13)
+*Kind:* characterization; conformance for the known words (SD:4585)
+*Relation to the documents:*
+- Silent on D[14] alone with the baud fixed. VO-J-088's search: terms `D\.\[14\]`, `D\[14\]`, `full-speed`, `low-speed` in `silicon-doc-text.txt` and `p2-hardware-manual-text.txt`; control hit SD:4585.
+- Agrees with `silicon-doc-text.txt:4585` (full-speed IDLE state "DM is low and DP is high", low-speed "DP is low and DM is high") read with `:4602` (J = "like IDLE, but driven") for EF-102's words. It agrees with :4585's "The DP/DM electrical designations can actually be switched by swapping 'low-speed' and 'full-speed' modes". No conflict with EF-102, which is not edited.
+- Consistent with `:4583` / `:4599` (host IDLE: two 15k pull-downs): both pads read %00 at the window end; the pull-downs themselves are not measured.
+
+*Applicability:* Rev C P2, one board, P2 Edge, 200 MHz from the 20 MHz crystal, host mode (D[15] = 1), pins P0 (DM) and P1 (DP) driven and P2 / P3 read only; `pnut-ts` v1.55.12 `-d`; RAM loads with no power-cycle (operator). Observer 1 is V2: `.bin` 30,138 bytes, SHA-256 `400a8b7efc3d4c50e0beeb1f171a995a9d1a7d5a75250b7f0c3326767b98a1e0`, commit `435ce3c1`, log `debug_261113-103048`, bare board, P2/P3 with A = relative -2 read state (`CFG_MON $6000_0000`), never driven. Observer 2 is V3: `.bin` 22,746 bytes, SHA-256 `eef10240264095d8f2fb91bcecf03d9b0f3969c7a38f2c23ede8ef67c0e5edb4`, commit `435ce3c1`, log `debug_261113-103309`, 2026-11-13 10:33:09, jumpers P0→P2 and P1→P3 and nothing else, P2/P3 as plain inputs through the jumpers. The logs carry the size only; the hashes are the rebuilds', equal to the container `.bin` files.
+*Coverage:*
+- Words W0 `$CF5C` (D14 1, baud 3932), W1 `$8F5C` (D14 0, 3932), W2 `$C1EB` (D14 1, 491), W3 `$81EB` (D14 0, 491).
+- Stream J×12, K×12, SE0×12, J×12, then SOP `$A5 $5A` with automatic EOP.
+- 3 repeats per word per observer: 24 runs.
+- c0 = pad code at sample 0 (the driven J). STRUCT (J, K = c0 xor 3, SE0 %00, J) in 24 / 24. IDLE = pad code at the last sample.
+- V2 also: pads at record A (after DIRH + 20,000, before any WYPIN) %00 in 12 / 12, and at record B equal to c0 in 12 / 12 (gated for W0 and W3; W1 and W2 printed, not gated, design §5A).
+- Printed, not judged: the pair's own receiver read %010 in the K hold and %001 in the J hold for all four words in both programs. It calls its own driven J "J" whatever D[14], which is why D[14] cannot be seen from the status of a self-sensing pair (EF-102).
+- **not tested:**
+  - device mode (D[14]'s pull-up choice, SD:4583);
+  - a device's view of the line;
+  - bauds other than 3932 and 491, and other system clocks;
+  - D[14] changed on a running pair (every run is a fresh start);
+  - analogue levels (digital pad reads only);
+  - the bit time of the D[14]-alone words;
+  - how the host IDLE level is produced (pull-down presence or value);
+  - a separate receiver's classification (EF-240).
+
+*Controls:*
+- V2: MON 3 / 3; G5 CTL IDLE CHANGE on W0 and W3 (A %00, then a complementary B) 6 / 6.
+- V3: CONT 3 / 3, both polarities on both jumpers (a crossed jumper would read `%0110` / `%1001`); PADKNOWN.
+- No stretched hold, no missing SOP pattern and no SYNC retry in either program.
+- The two observers agree on TRANSMIT 3932, TRANSMIT 491, c0 of every word, IDLE and KNOWN WORDS.
+
+*Support:* single-run per program (one load each); two observers in two programs, agree on every line; 3 repeats each; re-derived by a second reader 2026-11-13 (`pg-second-read.md`).
+*Verdicts:* execution completed (both) · observation EXCHANGED at 3932 and at 491; IDLE %00 for every word; KNOWN WORDS SD:4585 AGREE · conformance satisfies SD:4585 for W0 and W3; not applicable for D[14] alone (documents silent).
+*Status:* accepted
+*How proven:*
+- V2 program (`campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pg-usb-status-start.spin2`): log `debug_261113-103048`, L542-577, L677-688.
+- V3 program (`campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pg3-usb-d14.spin2`): log `debug_261113-103309`, L30-69, L142-153.
+
+*Result:*
+- `VERDICT G5-V2 TRANSMIT baud 3932 (VO-J-088; SD:4585): c0(D14=1) %10, c0(D14=0) %01 -> EXCHANGED: D14 alone swaps the DP/DM levels of a driven J and K` (V2:L684), and baud 491 (V2:L685).
+- `VERDICT G5 TRANSMIT baud 3932 …: … -> EXCHANGED …` (V3:L149), and 491 (V3:L150).
+- `VERDICT G5-V2 IDLE …: W0=%00 W1=%00 W2=%00 W3=%00 -> IDLE %00 for every word` (V2:L687; V3:L152).
+- `VERDICT G5 KNOWN WORDS: c0(W0 $CF5C) %10, c0(W3 $81EB) %01 -> SD:4585 AGREE` (V2:L688; V3:L153).
+- Raw V2 W1 r1 `runs 1:91 2:33 0:34 1:33 …`, A `$000C/%0001`, B `$0009/%0111` (V2:L551).
+
+### EF-240 · A USB sniffer pair (`WRPIN %0_11011_0`, TT %00, host, the driver's baud) reads as J the line state whose pad code is DP high (%10, read in the PAD runs) when its own WXPIN D[14] = 1, and as J the DM-high state (%01) when D[14] = 0, for every driver word (D[14] 1 or 0) at baud 3932 and 491, and reads SE0 as %100 in both — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11011-usb-host-device.yaml` (`wrpin_data` sniffer sentence, line 21; `caveat`, line 19; `wxpin_on_the_fly` lines 40-41)
+*Kind:* characterization
+*Relation to the documents:*
+- Silent on the receiver. SD:4585 / HM:1492 state only that the designations "can be switched by swapping" the modes. VO-J-088 search as in EF-239.
+- Consistent with SD:4585's sentence; the documents state no receive rule to test against.
+
+*Applicability:* as EF-239, V3 only (`.bin` 22,746 bytes, SHA-256 `eef10240264095d8f2fb91bcecf03d9b0f3969c7a38f2c23ede8ef67c0e5edb4`, log `debug_261113-103309`; jumpers P0→P2 and P1→P3).
+*Coverage:*
+- 4 driver words × sniffer D[14] 1 / 0 × 3 repeats = 24 runs.
+- The sniffer's [2:0] is read 3 bits before its own SE0-in (≥ 9.6 / 9.1 bits into the driver's K hold), at mid-SE0, and 9 bits after (≥ 8.4 / 8.8 bits into the J hold). Past 7 bits, both documents have the J/K bit set.
+- The line's pad code in the SNIFF runs is not read in those runs, because P2/P3 are in sniffer mode. It is the PAD arm's c0 for the same driver word, from separate runs of the same feeder code (pre-registered, design §5.2). The driver's own receiver reading J (%001) at the sniffer's J read point in 24 of 24 SNIFF runs supports that the driver held its J there.
+- Printed, not judged: the sniffer decoded `$A5 $5A` only when its D[14] equalled the driver's (3 / 3 in each of W0 s1, W1 s0, W2 s1, W3 s0; 0 / 3 in each mismatched cell); the driver's own receiver read %001 at its J in 24 / 24.
+- **not tested:**
+  - a sniffer at a baud other than the driver's;
+  - whether TT %00 USB pins apply the host pull-downs (design §7 risk 9);
+  - device mode;
+  - D[14] changed on a running sniffer;
+  - why a mismatched sniffer does not decode (only DECODED / NOT is printed).
+
+*Controls:*
+- CONT 3 / 3; PADKNOWN.
+- SNIFFOK (D14-agnostic: W0 and W3 each read SE0 %100 with complementary J/K under some sniffer setting, and some cell decodes): PASS.
+- The sniffer guard did not abort (abort = 0, 24 / 24).
+- The read points sit past 7 bits, where both documents agree, so G2's open question could not move the reading. EF-237 then measured J/K following the line within 2 bits anyway.
+
+*Support:* single-run, one observer (V3), 3 repeats; re-derived by a second reader 2026-11-13 (`pg-second-read.md`).
+*Verdicts:* execution completed · observation FOLLOWS D14 (D14 = 1 calls %10 J, D14 = 0 calls %01 J, all four words, both bauds) · conformance not applicable (documents silent).
+*Status:* accepted
+*How proven:* the V3 program (as EF-239); log `debug_261113-103309`, L70-141, L154-168.
+*Result:*
+- `VERDICT G5 RECEIVE sniffer D14=1 (VO-J-088): code called J per driver word: W0=%10 W1=%10 W2=%10 W3=%10` (L164).
+- `… D14=0 …: W0=%01 W1=%01 W2=%01 W3=%01` (L166).
+- `VERDICT G5 RECEIVE: FOLLOWS D14 (D14=1 calls DP-high J, D14=0 calls DM-high J; SD:4585)` (L168).
+- `CELL SNIFF W0 $CF5C s14=0: [K %001 SE0 %100 J %010 self %001 n 0 dec 0] …-> NOT DECODED; SELF J` (L156).
 
 ## Open / pending empirical questions
 
