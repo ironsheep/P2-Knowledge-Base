@@ -12,6 +12,10 @@
 > `p2-board-pin-mapping-knowledge.md` and `p2-complete-signal-flow-matrix.md` — are our own derived
 > analysis, not Parallax documents; they were retired to `engineering/analysis/archived/` and are no
 > longer proposed for registration in the lineage. The study text below is left as written.
+>
+> **Note 2026-11-13:** `sources/CROSS-SOURCE-CONNECTION-TEMPLATE.md`, which the study names as binding the
+> cross-source docs, is our template, not a Parallax document; it now lives at
+> `engineering/ingestion/methodology/CROSS-SOURCE-CONNECTION-TEMPLATE.md`.
 
 ---
 

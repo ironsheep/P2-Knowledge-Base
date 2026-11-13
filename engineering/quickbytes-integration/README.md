@@ -12,7 +12,7 @@
 - **What exists vs. what's missing:**
   - ✅ **Plans staged** — `ingestion/plans/QUICK-BYTES-READY-TO-EXECUTE.md` + `quick-bytes-ingestion-plan.md` + summary.
   - ✅ **Scraper tooling staged** — `engineering/tools/quick-bytes-integration/scrape-quick-bytes.py` (+ tag-taxonomy / youtube-playlist-correlator tools referenced in the plan).
-  - ◐ **Partial discovery** — `ingestion/sources/quick-bytes-code/` holds a few discovered objects (~15%) + `quick-bytes-discovery-manifest.md`.
+  - ◐ **Partial discovery** — `ingestion/sources/quick-bytes-code/` holds a few discovered objects (~15%); the discovery manifest is this folder's `quick-bytes-discovery-manifest.md`.
   - 🔴 **This integration head (`engineering/quickbytes-integration/`) is otherwise empty** — no ingested catalog, no metadata extraction, no MCP serving.
 
 ## Tier 2 — Outstanding work (when it's eventually picked up)
@@ -35,7 +35,7 @@ in `extract-tag-taxonomy.py` still describe the old site and need re-pointing wh
 ## Tier 3 — Drill-down
 - **Execution plan** → `engineering/ingestion/plans/QUICK-BYTES-READY-TO-EXECUTE.md`
 - **Plan + summary** → `engineering/ingestion/plans/quick-bytes-ingestion-plan.md` · `quick-bytes-ingestion-summary.md`
-- **Discovery manifest** → `engineering/ingestion/sources/quick-bytes-discovery-manifest.md`
+- **Discovery manifest** → `engineering/quickbytes-integration/quick-bytes-discovery-manifest.md`
 - **Partial source** → `engineering/ingestion/sources/quick-bytes-code/`
 - **Tooling** → `engineering/tools/quick-bytes-integration/`
 

@@ -1,3 +1,6 @@
+> **ARCHIVED STATUS NOTE - NOT A SOURCE - NOT FOR CITATION.** Our own dated note on an image-extraction cleanup; it names no Parallax document.
+> Retired 2026-11-13 from `engineering/ingestion/sources/` (that folder holds captured Parallax documents only); the text below this header is unchanged.
+
 # Final Image Extraction Cleanup - COMPLETE
 **Date**: 2025-09-02  
 **Status**: ✅ Git-ready, No redundancy
