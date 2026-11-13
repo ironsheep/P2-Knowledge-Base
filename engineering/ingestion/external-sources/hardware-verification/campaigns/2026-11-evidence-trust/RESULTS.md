@@ -1,9 +1,9 @@
-# Campaign 2026-11 evidence trust — Visit 1, Visit 1B, Visit 2 and Visit 3 results (2026-11-12, 2026-11-13)
+# Campaign 2026-11 evidence trust — Visit 1, Visit 1B, Visit 2, Visit 3 and Visit 4 results (2026-11-12, 2026-11-13)
 
 Visit 1 and Visit 1B: bare Rev C board, 200 MHz from the 20 MHz crystal, `pnut-ts` v1.55.10 `-d`, run by Stephen on
-2026-11-12. Visit 2 and Visit 3 (`pnut-ts` v1.55.12 `-d`, run on 2026-11-13) are in their own section below. Each
+2026-11-12. Visit 2, Visit 3 and Visit 4 (`pnut-ts` v1.55.12 `-d`, run on 2026-11-13) are in their own sections below. Each
 accepted result is an entry in [`../../P2-EMPIRICAL-FINDINGS.md`](../../P2-EMPIRICAL-FINDINGS.md) under
-"2026-11 evidence-trust campaign — Visit 1", "— Visit 1B" or the Visit 2 and Visit 3 section, and a row in
+"2026-11 evidence-trust campaign — Visit 1", "— Visit 1B", the Visit 2 and Visit 3 section or "— Visit 4", and a row in
 [`../../EF-INDEX.md`](../../EF-INDEX.md). Every
 entry was derived from the raw log by a first reader and re-derived by a second reader, and carries the
 second reader's wording corrections. Raw logs are not versioned.
@@ -132,6 +132,53 @@ DOES NOT RISE"; record A, 180 of 180 low, is the ready negative control; add one
 alternative). The BIT TIME, TRANSMIT, IDLE and KNOWN WORDS paths do not otherwise change. The first reader raised this
 design gap (§7 risk 13 named only a SOPS miss as a route to VARIES); its planning-gap paragraph is not written here.
 
+## Visit 4 (2026-11-13, 15:47–15:58)
+
+Four RAM loads on the same bare Rev C P2 Edge, 200 MHz from the 20 MHz crystal, no power-cycle between them: P-M 15:47:09,
+P-N 15:47:22, P-G (bare, routed monitors) 15:56:46, and 1 min 29 s later P-G3 with jumpers P0→P2 and P1→P3 (15:58:15).
+All four programs were built from commit `9825e495` with `pnut-ts` v1.55.12 `-d`; each `.bin` equals a fresh compile of its
+source (the container file's hash equals the first reader's rebuild); the logs carry the size and the load's modification
+time only, so the downloaded image is tied to the hash by size and mtime. Accepted results are EF-241 .. EF-251, each
+derived from the raw rows by a first reader and re-derived by a second reader, whose Part B rulings are carried in the
+entries (reads in `engineering/analysis/2026-11-13-evidence-trust-v4-results/`). Every gate passed in every load, nothing
+hung, and no log carried a non-result word outside its legend except the two expected P-G rate-cell NO READINGs per log.
+
+| Program | Log | Binary (commit) | EF ids | Facts |
+|---|---|---|---|---|
+| P-M M4-out | `debug_261113-154709` | 21,678 B (`9825e495`) | EF-241 .. EF-243 | in `%11000`, `%11001`, `%11010` with `P_ADC_1X` and DIR low, TT `%00` left P4's pad floating (pre-high 1024 of 1024, pre-low 530–531, as normal-mode `P_ADC_1X`; attribution to the ADC input inferred) and TT `%01` read it 0 of 1024 at both OUT levels (EF-241); in the USB pair `%11011` neither pad was moved by a drive or a pull within about 62 µs, at both TT, both OUT and all four D[15:14] words (EF-242); in `%11101` and `%11111` TT `%00` floated and TT `%01` read low whatever OUT was (EF-243) |
+| P-N long taps | `debug_261113-154722` | 28,454 B (`9825e495`) | EF-244 .. EF-247 | filt0 at taps 1..7 follows (N−1)·2^T + ((2^(T−1) − c − ψ) mod 2^T) + 2 with one c = 4 (EF-244); the same model, not refitted, predicts filt0 at taps 8..22 to within one sample, c fixed to the clock by a wrap pair (EF-245); filt1..3 equal filt0 at taps 1, 2, 4..7 and 10, 14, 19, 22 (EF-246); the rig's GETCT frame is the target + 6 after DRVH and DRVL and the relative-A REF pin is on the pin's own sample (EF-247) |
+| P-G USB (bare) | `debug_261113-155646` | 30,978 B (`9825e495`) | EF-248, EF-249, EF-250 | D[14] alone leaves the bit time at the baud field's (EF-248, with the jumper load); the upper pin's IN stays low with nothing written and the first J written after DIRH raises it (EF-249); a SOP written first is output and raises IN, the pair's own receiver decodes nothing (EF-250) |
+| P-G3 USB (jumpers) | `debug_261113-155815` | 25,822 B (`9825e495`) | EF-248 (second observer), EF-251 | the jumpered pads agree with the routed monitors on the bit time (EF-248); a sniffer decodes only with the driver's D[14] (EF-251) |
+
+Binary SHA-256: P-M `3fc6edbeecfc6e222e4c5da4a50587d533963a75017fa9329b0b80cd8e16777c`; P-N
+`e586d0486f37ae38e1c296566952ab6667918b384030520a66e0d7e1bceec770`; P-G
+`1fd8b16902b3784a1c60f47001aa8aacc33da0ae43eed638d2ae5ee62a4dc781`; P-G3
+`ff9e31131f292d654d74e735c0335661e8b66e4cc848daca61ea9893f6047511`.
+
+**Findings.** F-716 .. F-718 are new (P-M, the reset-state lines of `smart_pins.yaml`); F-702, F-714 and F-715 carry a
+dated Visit-4 update with the revised proposed correction (`../../../../operations/P2KB-CORRECTION-FINDINGS.md`). The YAML is held.
+
+**Held items of Visit 2 and Visit 3, settled.** The P-M M4-out arms (void, rig defect) were re-run with the fix: every one
+of the 282 recorded condition words equals the intended word, and EF-241 .. EF-243 stand on them. Held item (h) (the M4R
+ADC loading cells) is the premise reading of EF-241; held item (i) (the DOC cells) is the shared Controls of EF-242 and
+EF-243, not an entry. The false `%11011` "HELD" reading of Visit 2 is replaced by EF-242 (both pins floated). The P-G
+bit time (five NO READING lines) is EF-248, and the record-B DP IN count that grounded nothing is now pre-registered and
+read (EF-249). The P-N model readings at taps 10, 14, 19 and 22, which had no verdict, are judged (EF-245, EF-246); the
+post-hoc cross-tap fit recorded under Visit 2 as "not a result" is now a prospective, confirmed reading (EF-244, EF-245).
+EF-225 and EF-226 are extended by the new entries, not superseded.
+
+### Held, not run and not filed — Visit 4
+
+| Program | Item | Status |
+|---|---|---|
+| P-N | filt1 at its Table 30 setting (3 flip-flops, tap 5) | not run (FT has L0 and L3 at tap 5 only); listed in EF-246's not-tested |
+| P-N | taps 23..31; filt1..3 at the SWEEP taps; lengths 3 and 5 at taps 5..7; the B input | not run, listed in the entries |
+| P-N | the INTERIM REPORT (L1460-L1599) | a complete earlier pass over runs #0-#1425, equal to the FINAL REPORT in every reading; the final is the record, nothing filed from it |
+| P-G | rate cells W1 @491 and W2 @3932, both observers | NO READING by design (W1 no SOP pattern, W2 no structure); the decision THE BAUD FIELD SETS THE RATE rests on the own-cadence cells (EF-248) |
+| P-G | own receiver FOLLOWS ITS OWN D14 (24 of 24), TRANSMIT, IDLE, KNOWN WORDS, RECEIVE | repeats of EF-239 and EF-240, filed as support lines in the index, not as entries |
+| P-G | why the pair's own receiver decodes nothing after a SOP-first start | unexplained: the missing J and the host IDLE start change together (EF-250). The second reader's discriminating run, not built: from host IDLE write an SE0 (`WYPIN #1`), let its IN rise, then the SOP |
+| P-M | an odd pin outside the USB pair; TT `%10` / `%11`; the state after DIRH; IN or Z in reset | not run (ruled out of this load), listed in the entries |
+
 ## Register findings settled by these runs
 
 | Finding | State | Entry |
@@ -197,4 +244,15 @@ Visit 2 and Visit 3 (2026-11-13), from the second reads in `engineering/analysis
 - P-M, `P_ADC_1X` floating pad drifting to about 54 % (normal mode, DIR low, OUT 0 or 1): the ADC's own bits (P3) converge from both sides to about 54 % in the second half of the window (pre-high 61.5 % to 53.7 %, pre-low 46.7 % to 54.1 %), and the pre-low pad is read high by P5 in only 16-17 of the first 512 reads and in all 512 of the second (the first half of the window is 512 reads of 12 clocks, about 6,100 clocks or 31 µs; the count does not locate the crossing, scattered reads near the threshold fit as well); the pre-high pad stays above the threshold on P5 while its ADC bits sit well below the driven rail. Mechanism (input load, bias, charge injection) not measured. Held with the M4R record.
 - P-G, the J after the automatic EOP lasts longer on the jumpered pads (Visit 3) than on the routed monitors (Visit 2): 14-16 samples = 84-96 clocks against 5-6 samples = 30-36 clocks at baud 3932, 7-8 samples = 182-208 clocks against 5-6 = 130-156 at baud 491. The pad goes from driven J to IDLE, two 15k pull-downs not driven, so an RC decay is plausible and the extra capacitance of the jumper and second pad would lengthen it; not tested. No reading touches it (IDLE is read at sample 511; the bit-time span ends at the EOP SE0).
 - P-G, the sync release clock steps by a deterministic amount per run (`debug_261113-103048`, `debug_261113-103309`): V2's low-speed block of 78 runs falls 133 to 59 by 1 clock per run, with three zero steps (123, 98, 73), and G5 at 491 continues the sweep (39 to 34); the full-speed block cycles 14..28 (about −9.7 modulo 16.67); V3 at 491 steps by −22 (PAD) and −52 (SNIFF), wrapping at about 134 clocks, one bit at 491. The values sweep the whole bit and wrap at its length, so the release waited for a real take at a bit boundary, which supports the early-release premise (an early release would sit at the instruction floor, about 14 clocks, in every run). Why the per-run step is 1, 22 or 52 clocks in the different blocks is not explained (it depends on cog 0's per-run timing against the fractional bit, which is not printed); no reading depends on it.
-- P-M, `%11011` with OUT 0 showed no pull at TT `%00` or `%01` in the void rows (second read A8.4): not a result; if the fixed re-run confirms it, SD:4583's host pull-downs would not be active in reset in host mode with this X. Held with the M4-out arms.
+- P-M, `%11011` with OUT 0 showed no pull at TT `%00` or `%01` in the void rows (second read A8.4): not a result; if the fixed re-run confirms it, SD:4583's host pull-downs would not be active in reset in host mode with this X. Held with the M4-out arms. Visit 4 re-ran it (EF-242): neither pad moved within about 62 µs in any of the four words; SD:4583's resistors describe the IDLE state after DIRH and were neither measured nor contradicted, so nothing is said about them.
+
+Visit 4 (2026-11-13), from the second reads in `engineering/analysis/2026-11-13-evidence-trust-v4-results/`:
+
+- P-M, why the USB pair floats at TT `%01` (`debug_261113-154709`): the ADC modes, `%11101` and `%11111` read low at TT `%01`, `%11100` and `%11110` hold their documented level, and the pair `%11011` floats. The `*` (OUT overridden) marking of `SD:3843` does not sort them (`%11011`, `%11100`, `%11110` marked; ADC, `%11101`, `%11111` not). Recorded, not chased (EF-242).
+- P-M, the pre-low total of the floating ADC pad: 530 or 531 in every one of the 24 pre-low cells (the 18 mode-arm cells and the 6 M4R loading cells), constant to ±1 within the build, and 2 above Visit 2's 528 / 529 (other build, `65e67b23`). The second reader's hypothesis: the condition word moved the release-to-first-read time from about 46 to about 84 clocks (design §V4.9), so a single monotone crossing would sit about 3 reads earlier, observed +2. A hypothesis only, not tested; a half-count print on the loading cells would close it. Not in any entry as a claim.
+- P-N, the mechanism of the P/2 term (`debug_261113-154722`): the sawtooth's wrap sits at ψ ≡ P/2 − c (mod P) at every tap 1..22 with c fixed; that is consistent with a shift on the 0→1 transition of CT bit T−1 plus a fixed 10-clock path. An interpretation: this run read no CT bit, so which bit and which edge shifts is not established, and the absolute CT phase is not separated from the OUT → pin → IN path. It stays out of every entry and every served line. A direct CT-bit test, and taps 23..31, are not scheduled.
+- P-N, the construction-T tap-3 lag changes between loads (EF-095 37, Visit 2 41, this load 35); all three are in S = {34..41} and the phase of construction T is not controlled or measured. Nothing depends on it.
+- P-G, `glt` = 1 (a merged switching-glitch sample) in all 6 runs of the W1 rate cell (3 per log) and in no other run, although the FS cells switch J/K every 16.7 clocks under a 6-clock sample, so "bits shorter than a sample" alone does not explain it. No reading uses it.
+- P-G, the sync release and rise clocks step by 10 clocks per run at baud 491 (the bare-board B-window 106, 96, 86 … 22; SOP-first 125, 115, 105), a per-run phase walk of cog 0 against the bit; the FS rise values (12..18, 14..17 clocks) sit at the instruction floor, so FS alone cannot separate a take at the bit boundary from a fixed latency. No reading uses either; the mechanism of the rise is not claimed (EF-249, EF-250).
+- P-G, two SYNC tries in two runs of the load-4 W2 rate cell (`J:L157`, `J:L160`): the designed path (the 70-clock SYNC bound against a 133.5-clock bit), `sfail` 0, status OK.
+- P-G, the post-EOP J is 5–6 samples on the routed monitors and 13–15 (FS) / 7–8 (LS) on the jumpers, as in Visit 2 and Visit 3 (see the Visit-3 bullet above); ruled not a reading by the design.

@@ -48,10 +48,10 @@ that folder; every program was reviewed by a fresh reader to READY, and built wi
 |---|---|---|---|---|
 | P-E DAC ADC enable | OUT-high ADC enable in %00010/%00011 against the %00001 erratum (EF-071); a second pin pair; read state and RQPIN accumulation | VO-J-080 | P2–P5 | RUN 2026-11-13; accepted EF-219 … EF-221, nothing held |
 | P-F sync-serial first word | WYPIN gap, enable order and clock rate as the cause of a lost first word in %11100 continuous mode (EF-090) | VO-J-081 | P4–P6 | RUN 2026-11-13; accepted EF-222 … EF-224, nothing held |
-| P-M smart-pin modes | %10101 Z < X after a late start; scope-mode Z and input mode; the level each ADC/USB/serial mode holds in reset; WXPIN phase in %00111 reset; sync serial with B = own pin; %00110 NCO frequency | VO-J-082 … VO-J-085 | P3–P6 | RUN 2026-11-13; accepted EF-229 … EF-235 (M3a, M3b, M5, M6, M9); **M4 out-mode arms held for re-run** (void: rig defect S571; the `%11011` "HELD" lines are false), with the M4R loading and DOC cells folded into that record |
-| P-N streamer pin capture | input-filter capture lag (filt1–3, other taps); pin order in wrap groups %101..%111 | VO-J-086 | P0–P7, P32–P47 (reads others as inputs only) | RUN 2026-11-13; accepted EF-225 … EF-228; the model readings at taps 10, 14, 19, 22 have no verdict (pre-registered INCONSISTENT branch, a re-run needs a model with a tap-dependent phase) |
-| P-G USB pair (Visit 2) | error bit [6] at EOP SE0; status bits [3]–[0] by duration; one vs two WRPIN; D[14] idle levels via routed pad monitors | VO-J-087, VO-J-088 | P0–P3 | RUN 2026-11-13; accepted EF-236 … EF-239 (with Visit 3); **bit time held for re-run** (rig defect: exact-equality repeat rule, five NO READING) |
-| P-G3 USB D[14] (Visit 3) | D[14] idle levels through the jumpers, continuity first | VO-J-088 | P0–P3, jumpers | RUN 2026-11-13; accepted EF-239, EF-240 (second observer; sniffer); **bit time held for re-run** with V2 |
+| P-M smart-pin modes | %10101 Z < X after a late start; scope-mode Z and input mode; the level each ADC/USB/serial mode holds in reset; WXPIN phase in %00111 reset; sync serial with B = own pin; %00110 NCO frequency | VO-J-082 … VO-J-085 | P3–P6 | RUN 2026-11-13; accepted EF-229 … EF-235 (M3a, M3b, M5, M6, M9); **M4 out-mode arms held for re-run** (void: rig defect S571; the `%11011` "HELD" lines are false), with the M4R loading and DOC cells folded into that record; re-run in Visit 4, EF-241 … EF-243 |
+| P-N streamer pin capture | input-filter capture lag (filt1–3, other taps); pin order in wrap groups %101..%111 | VO-J-086 | P0–P7, P32–P47 (reads others as inputs only) | RUN 2026-11-13; accepted EF-225 … EF-228; the model readings at taps 10, 14, 19, 22 have no verdict (pre-registered INCONSISTENT branch, a re-run needs a model with a tap-dependent phase); judged in Visit 4, EF-244 … EF-247 |
+| P-G USB pair (Visit 2) | error bit [6] at EOP SE0; status bits [3]–[0] by duration; one vs two WRPIN; D[14] idle levels via routed pad monitors | VO-J-087, VO-J-088 | P0–P3 | RUN 2026-11-13; accepted EF-236 … EF-239 (with Visit 3); **bit time held for re-run** (rig defect: exact-equality repeat rule, five NO READING); read in Visit 4, EF-248 |
+| P-G3 USB D[14] (Visit 3) | D[14] idle levels through the jumpers, continuity first | VO-J-088 | P0–P3, jumpers | RUN 2026-11-13; accepted EF-239, EF-240 (second observer; sniffer); **bit time held for re-run** with V2; read in Visit 4, EF-248 |
 
 Run sheets: `RUN-SHEET-VISIT-2.md` (five loads, no jumpers) and `RUN-SHEET-VISIT-3.md` (one load, jumpers).
 Visit 2 and Visit 3 ran on 2026-11-13. Their accepted results are EF-219 … EF-240; `RESULTS.md` lists them by program,
@@ -68,9 +68,12 @@ sections of `pm-design.md`, `pn-design.md` and `pg-design.md`; reviews `pm-revie
 
 | Program (`tests/`) | Questions | VO | Pins | Status |
 |---|---|---|---|---|
-| P-M M4 out-mode | the level each ADC/USB/serial smart mode holds the pin at in reset, OUT and TT by cell, every cell's set-up checked in-run | VO-J-083 | P3–P6 | READY, not run |
-| P-N long taps | filter capture lag at taps 10/14/19/22, all filters, lengths and edges, against the pre-registered cross-tap model; taps 1–7 fix its constant in the same load | VO-J-086 | P0–P7, P32–P47 (reads others as inputs only) | READY, not run |
-| P-G USB (bare) | bit time with D[14] alone, every word; DP IN after the first J; SOP-first start | VO-J-087, VO-J-088 | P0–P3 | READY, not run |
-| P-G3 USB (jumpers) | the same bit time through the jumpers (second observer) | VO-J-088 | P0–P3, jumpers | READY, not run |
+| P-M M4 out-mode | the level each ADC/USB/serial smart mode holds the pin at in reset, OUT and TT by cell, every cell's set-up checked in-run | VO-J-083 | P3–P6 | RUN 2026-11-13; accepted EF-241 … EF-243 (the M4R loading and DOC cells folded in), nothing held |
+| P-N long taps | filter capture lag at taps 10/14/19/22, all filters, lengths and edges, against the pre-registered cross-tap model; taps 1–7 fix its constant in the same load | VO-J-086 | P0–P7, P32–P47 (reads others as inputs only) | RUN 2026-11-13; accepted EF-244 … EF-247; filt1 at its Table 30 setting and taps 23–31 not run |
+| P-G USB (bare) | bit time with D[14] alone, every word; DP IN after the first J; SOP-first start | VO-J-087, VO-J-088 | P0–P3 | RUN 2026-11-13; accepted EF-248 … EF-250 (bit time, DP IN after DIRH, SOP-first start) |
+| P-G3 USB (jumpers) | the same bit time through the jumpers (second observer) | VO-J-088 | P0–P3, jumpers | RUN 2026-11-13; accepted EF-248 (second observer), EF-251 (sniffer decode) |
 
 Run sheet: `RUN-SHEET-VISIT-4.md` (four loads).
+Visit 4 ran on 2026-11-13 (15:47–15:58). Its accepted results are EF-241 … EF-251; `RESULTS.md` lists them by program, with
+the items not run and the unexplained observations. The held Visit-2/3 items are settled: the P-M M4-out arms (re-run after
+the S571 fix), the P-G bit time, and the P-N readings at taps 10, 14, 19 and 22.
