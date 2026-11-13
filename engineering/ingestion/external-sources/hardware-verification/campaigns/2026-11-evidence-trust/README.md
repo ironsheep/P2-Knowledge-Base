@@ -1,4 +1,4 @@
-# Campaign — 2026-11 evidence trust (VO-J-056 … VO-J-079)
+# Campaign — 2026-11 evidence trust (VO-J-056 … VO-J-088)
 
 **Purpose:** measure, on real silicon, the unknowns that code depends on and that the ingested sources
 leave unsettled, so the served KB can state them as measured facts or drop them. Every question here
@@ -35,5 +35,22 @@ Visit 1 ran on 2026-11-12. Its accepted results are EF-124 … EF-192; `RESULTS.
 program, with the held, RIG FAIL and no-reading items and their causes. Those items are fixed and
 re-run as Visit 1B (`RUN-SHEET-VISIT-1B.md`), with one new program, P-P (`tests/test-evidence-trust-pp-event-premises.spin2`):
 what sets the PAT and XMT event flags, which Visit 1's set-ups never raised in three programs.
-Visits 2 and 3 (relative-pin routing; jumpers P0→P2, P1→P3) are added to this README by their own
-programs.
+P-K's own re-load ran later on 2026-11-12 (EF-214 … EF-218).
+
+## Visit 2 — bare board, relative-pin routing; Visit 3 — jumpers P0→P2, P1→P3
+
+Before any rig was built, the planned V2/V3 questions were screened against the need test (a user would set
+out to do it, and getting it right is hard): 15 kept, 11 cut, Stephen accepting the cuts on 2026-11-12
+(`engineering/analysis/2026-11-12-evidence-trust-v2-rig-design/need-screen.md`). Designs and reviews are in
+that folder; every program was reviewed by a fresh reader to READY, and built with `pnut-ts -d` 1.55.12.
+
+| Program (`tests/`) | Questions | VO | Pins | Status |
+|---|---|---|---|---|
+| P-E DAC ADC enable | OUT-high ADC enable in %00010/%00011 against the %00001 erratum (EF-071); a second pin pair; read state and RQPIN accumulation | VO-J-080 | P2–P5 | READY, not run |
+| P-F sync-serial first word | WYPIN gap, enable order and clock rate as the cause of a lost first word in %11100 continuous mode (EF-090) | VO-J-081 | P4–P6 | READY, not run |
+| P-M smart-pin modes | %10101 Z < X after a late start; scope-mode Z and input mode; the level each ADC/USB/serial mode holds in reset; WXPIN phase in %00111 reset; sync serial with B = own pin; %00110 NCO frequency | VO-J-082 … VO-J-085 | P3–P6 | READY, not run |
+| P-N streamer pin capture | input-filter capture lag (filt1–3, other taps); pin order in wrap groups %101..%111 | VO-J-086 | P0–P7, P32–P47 (reads others as inputs only) | READY, not run |
+| P-G USB pair (Visit 2) | error bit [6] at EOP SE0; status bits [3]–[0] by duration; one vs two WRPIN; D[14] idle levels via routed pad monitors | VO-J-087, VO-J-088 | P0–P3 | READY, not run |
+| P-G3 USB D[14] (Visit 3) | D[14] idle levels through the jumpers, continuity first | VO-J-088 | P0–P3, jumpers | READY, not run |
+
+Run sheets: `RUN-SHEET-VISIT-2.md` (five loads, no jumpers) and `RUN-SHEET-VISIT-3.md` (one load, jumpers).
