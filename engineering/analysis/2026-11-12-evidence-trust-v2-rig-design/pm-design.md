@@ -1,6 +1,7 @@
 # P-M smart-pin modes: design (Visit 2, bare board, relative routing)
 
 Rig: `engineering/ingestion/external-sources/hardware-verification/campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pm-smart-pin-modes.spin2` (one program, two cog images).
+**The program at this path is now the Visit-4 M4-only rig (§V4, which governs it).** §1-§11 describe the Visit-2 program, commit `65e67b23`, the record for EF-229 … EF-235.
 Build (after round 2, §11): `pnut-ts -d` v1.55.12, exit 0, **33,434 bytes**, SHA-256 `e961fb0e3ebe8ab07c4c5379999393b1a6cf0a3960defde5546d12336d5ea458`; DEBUG 2 records, 8 of 10,746 bytes (listing). Superseded: the first build (30,046 B, `8a89fab8…072171`) and the round-1 build (32,818 B, `c8184d65…6f956d`). Listing and map only in the builder's scratch dir. §3-§5 and §8 are updated to round 2; **where any earlier text differs from §10 or §11, the later section governs.**
 Sources: SD = `engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt`; S55 = `engineering/ingestion/sources/spin2-v55/spin2-v55-text.txt`; SP = `deliverables/ai/P2/architecture/smart_pins.yaml`; sp/ = `deliverables/ai/P2/architecture/smart-pins/`. Ledger = `.../hardware-verification/P2-EMPIRICAL-FINDINGS.md`.
 
@@ -228,3 +229,172 @@ Backups: `.backups/…/test-evidence-trust-pm-smart-pin-modes.spin2.20261113-000
 - **SF7.** O-FH 255, O-FL 0 (DH 255, DL 0) → FOLLOWS THE PRE-CHARGE, read within 44 µs of release. A pad that decayed before 62 µs would also fail CTL M4's Hi-Z cells (loud), so a leak-made INDEPENDENT reading cannot pass with M4 passing over the same window.
 
 **Run time.** Two M4R cells (≈ 25k clocks × 3) add about 0.4 ms. O-FH/O-FL drop 199,000 clocks of settle each × 3, which saves about 6 ms. Net about −5 ms: still about 5 s (M9 ≈ 4.8 s). Still 234 runs; output about 425 lines (two loading lines replace one characterization line).
+
+## §V4 — Visit-4 M4 amendment (2026-11-13)
+
+**This section governs the program now at the rig path.** The Visit-2 program, commit `65e67b23`, build 33,434 B / `e961fb0e…d5ea458`, stays the record for EF-229 … EF-235.
+
+**EF-229 … EF-235 are reproduced by commit `65e67b23`'s build (33,434 B, SHA-256 `e961fb0e3ebe8ab07c4c5379999393b1a6cf0a3960defde5546d12336d5ea458`), not by the current file.**
+
+Arbiter rulings (2026-11-13): the odd-pin arms are not added, and served claims name the pin tested; the device and low-speed USB arms are kept; the 512-read halves are pre-registered or not printed, and the builder's call is totals only (V4.5).
+
+| Item | Value |
+|---|---|
+| Program | `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pm-smart-pin-modes.spin2`, edited in place (S = line of the new file) |
+| Build | `pnut-ts -d` v1.55.12, exit 0, **21,678 bytes**, SHA-256 `3fc6edbeecfc6e222e4c5da4a50587d533963a75017fa9329b0b80cd8e16777c` (after review `pm-review-v4-1.md`, V4.11); a scratch copy built with `-d -l` gave the same hash; worker image layout unchanged. Superseded: 21,422 B / `8f86a031…908debfb` (reviewed in round 1), 21,446 B / `96c04482…89361481` (printed the two 512-read halves) |
+| DEBUG | 2 records, 8 of 10,746 bytes (listing): one `debug(zstr_(@lbuf))` and `DEBUG_END_SESSION`; every text is a hub `string()` |
+| Image | one worker image: code and data at cog `$000-$0A1` (`xa_m4` `$024`, `wa_trap` `$07E`); pad `$0A2-$1F7` = `$FD80_007E` (JMP #\wa_trap), read from the listing hex; `pins_ok` checks the `$1F8 * 4` span |
+| Backups | `.backups/…/test-evidence-trust-pm-smart-pin-modes.spin2.20261113-114645`, `.backups/…/pm-design.md.20261113-114646` |
+| Scratch | `/tmp/claude-1000/-workspaces-P2-Knowledge-Base/5ca32868-ba99-4319-bb86-81d2060a92f4/scratchpad/pm-v4/flagcheck.spin2` (+ `.lst`): the CON check of the flag words |
+
+### V4.1 Why
+
+The Visit-2 builder line `cells[n * CL + 4] := o * F_OUT | pr * F_PRE` parsed as `o * (F_OUT | pr) * F_PRE`, because Spin2 ranks `|` (6) above `*` (7) (S55:453-454). The flag words were 0, 0, 2, 2, so every mode cell ran with OUT = 0 and the pre-charge followed the nominal OUT bit. The float control refused five arms; the `%11011` pair had no in-cell control and printed a false "HELD WITH TT=%00" (`pm-second-read.md` A1). The fix requirements are those of `pm-second-read.md` B3 Q1 and `RESULTS.md` (P-M re-run, items 1-7).
+
+### V4.2 Scope: what was kept, what was dropped
+
+| Family | Decision | Why |
+|---|---|---|
+| CTL-PATH | **kept, trimmed to P4>P3 and P5>P6** | These are the two observer routes the M4 cells read through: P3 on P4, and P6 on P5 in the USB pair. P5>P4, P4>P5 and P6>P4 feed no M4 reading, so they could void the run without informing it. |
+| M4 CTL (12 cells) | kept | It is the gate of every M4 line. Cells 4-11 are the DOC cells; reading (i) now sits under Controls. |
+| M4R (10 cells) | kept | It holds the pad route of the ADC arms, the P3 ADC read-state route (new gate), and the loading reading (h). That reading is now also the reference of the ADC arms' TT00 reading (V4.5). |
+| M4 mode arms | kept, widened (V4.4) | They are the question. |
+| M3a, M3b, M5, M6, M9C, M9 | **dropped** (image B and the M5/M6 worker code removed) | Accepted as EF-229 … EF-235. None is a control or premise of M4: M4 rests on CTL-PATH, CTL M4, M4R and EF-071. A repeat would add stability, not coverage (§1.5.5), and would keep the 4.8 s M9 grid and about 350 output lines in a run whose question is M4. Fix requirement 7 (the M9 grid-rule text) goes with them: that text no longer exists here, and EF-235's coverage line already gives the 31 cells run. |
+
+So 12 arms × 3 repeats = 36 runs.
+
+### V4.3 The fix requirements, and where each is met
+
+| # | Requirement | Where |
+|---|---|---|
+| 1 | Parenthesise the builder | S490 `(o * F_OUT) \| (pr * F_PRE)`. Scratch CON check (`flagcheck.lst`): the parenthesised form gives K00..K11 = 0, 2, 1, 3, and in loop order (o 0..1, pr 1..0) C0..C3 = **2, 0, 3, 1**. The bare form gives 0, 0, 2, 2, which is the Visit-2 defect reproduced. TT: `$36 \| (0 * TT01)` = `$36`, `\| (1 * TT01)` = `$76`. |
+| 2 | `pins_ok` calls the builder and checks the built cells in loop order {2,0,3,1}, with the TT bit | `bldok` (S362), called for every F_M4 arm. Per cell n it checks: TT bits = n >> 2; the word without TT = the arm word; flags = `m4want(n)`, a `lookupz` table {F_PRE, 0, F_OUT\|F_PRE, F_OUT} = {2,0,3,1} that does not use the builder's arithmetic; X; the P5/P6 words of the arm's kind; the selectors. It also checks that the arm word carries no TT bits and is not both pair and ADC. `pairfl` (S387) checks that every classified pair in all three tables is pre-high then pre-low with the other flags equal. |
+| 3 | A pre-charge premise on every cell, read on silicon between release and the mode words, refusing a pair whose cells did not have opposite pre-charges | The worker's cell loop (S1410-1474; condition-word block S1427-1445, its `wrlong` S1467) reads, after DIRL and OUT and before any WRPIN, P4's pad through P3, then P4, P5 and P6 by their own TESTP (all WRPIN 0 at that point). It stores them in bits 7-10 of a per-cell **condition word**. `prem` (S675) compares that word with `cdx` (S661), the intended word built from cog 0's own tables. `cpair` (S726) gives the pair class **P** when either cell fails. P → NOT SEPARABLE (cell premise failed). The intents of each pair are opposite by `pairfl`, so a pair whose silicon pre-charges were not opposite is refused. |
+| 4 | Print each cell's flags; an OUT readback | The condition word also holds the flags as the worker read them (bits 0-2), the TT of P4's word (bits 3-4), and P4's / P5's OUT bit read back from OUTA after the OUT write (bits 5, 6; `testb outa`). Every RAW cell prints it as `$xxx`, followed by `!` when it differs from the intent. |
+| 5 | The ADC TT00 X class pre-registered by its shape, tied to M4R's loading in the same run, not by a fitted band | New classes **U** (pre-high 1024, pre-low strictly between 0 and 1024) and **D** (pre-high strictly between, pre-low 0) replace part of X. In an ADC arm a U or D at OUT k reads as attributed (internal class A) only when three things hold: it equals `lr[k]`, the M4R loading class at the same OUT in this run, which is a reading (route PASS, ADC read-state PASS, EXERCISED, repeats agree); the arm's P3 read state is C (converting) in both cells of that pair; and the arm's ADC read-state line is a reading. Both OUTs attributed at one TT → "THE FLOATING PAD MOVES AS M4R'S NORMAL-MODE ADC INPUT MOVED IT (attribution inferred; no hold claimed)". Anything else stays OTHER. |
+| 6 | A worked trace of the builder's output; a new build and hash; a design entry; a delta review | V4.6, V4.7; the build above; this section; the delta review is the next step (not mine). |
+| (h), (i) | M4R loading and the DOC cells fold into the M4-out record as premise and controls | (h): the two loading lines are unchanged in form. They now need the new ADC read-state gate, use the new classes, and set `lr[k]`, the reference of requirement 5. (i): the DOC lines now carry P5 and P6 float controls and print the rider. |
+| — | The `%11011` pair gets an in-cell control that can catch a wrong condition | The pair has no free pad: P3 observes DM (P4) and P6 observes DP (P5). Its in-cell controls are the premise readbacks, which test every condition its reading depends on: the pre-charge of P4, P5 and P6 read on silicon, OUT of P4 and P5 from OUTA, and the flags and TT as received. The Visit-2 defect would now print `!` on cells 0, 2, 4, 6 (condition word `$000` against the intended `$782`, and so on, V4.6) and refuse every pair: P → NOT SEPARABLE. The pair's pin readings then fail, and the IDLE line prints NO READING. P5's own-pad retention over the window is now in the CTL M4 gate (cells 0-3). |
+
+### V4.4 The widening (cheap, inside the need screen)
+
+- **Every pin of the P4/P5 pair has a judged reading.** In the M = 0 arms (`%11101`, `%11111`), P5 is a plain Hi-Z pad. It was counted but never used; it is now a **second in-cell float control** beside P6. In the ADC arms P5 is the pad observer. In the USB pair it is DP, read on P6.
+- **The float control is per cell, not per pair.** A control pad must read exactly its own pre-charge (1024 or 0) in each cell (`owned`, S686). This also covers the drive cells of CTL M4 and M4R, so P6 is now checked in all 10 M4R cells, and P5 and P6 in CTL M4 cells 0-3.
+- **`%11011` in all four D[15:14] settings** (SD:4581-4583: D[15] host/device, D[14] full/low speed set the IDLE drive states, the reset question for a pin on a live bus): host FS `$CF5C`, host LS `$81EB`, device FS `$4F5C`, device LS `$01EB` (the low-speed baud field is the 1.5 Mbps value EF-239 used). Each is an 8-cell arm with DM (P4) and DP (P5) read. A new line compares each with the IDLE state SD gives.
+- **The ADC arms' P3 column** (P4's read state = the ADC's bits: EF-071 for a DAC smart mode, proven in-run for `P_ADC_1X` in normal mode by M4R cells 4/5) was printed and never classified. It now reads per pair C / I / M / P → a read-state line. That line is the premise of the attribution in requirement 5.
+- **M4R gains two checks.** P3 = P5 on the plain cells 0-3: two independent routes to the same plain pad. A new **ADC read-state gate**: cells 4/5 P3 strictly inside 0..1024, driven high above driven low. That proves in-run that P3 carries the ADC's bits, which both the loading EXERCISED premise and the ADC read-state line rely on.
+- **Not added**, for the screen or for cost: TT %10 / %11 (cut); M4-in (the pair's P5 count is P5's smart IN, so it is not printed: `-`); TT %00 for the DOC cells (documented modes, no open question); the modes on the odd pin outside the USB pair (a mirrored rig: route proof and observers mirrored, about double the judging code; a reviewer/arbiter question, V4.10 risk 9).
+
+### V4.5 Pre-registered readings: every printed field
+
+| Line | Field | Judged by | Reading set |
+|---|---|---|---|
+| RAW PATH | 2 routes × high/low counts | CTL PATH | PASS (1024/0 every route, every repeat) / FAIL → every M4 line RIG FAIL |
+| RAW M4-CTL | P3, P5, P6 counts; condition word, 12 cells | CTL M4 gate (all 12 premises; P5 and P6 own pre-charge in cells 0-3; P3 1024 / 0 in cells 0/1; pair (2,3) F on P3) and the DOC lines (cells 4-11: P3 classes, P5/P6 float control) | PASS / FAIL |
+| RAW M4R-PAD | P3, P5, P6 counts; condition word, 10 cells | route gate (all premises; P6 own pre-charge in all 10; P5 1024 / 0 in 0/1 and 4/5; pair (2,3) F on P5; P3 = P5 in 0-3); ADC read-state gate (P3 in 4/5); loading lines (P3 and P5 in 6-9) | PASS / FAIL; PASS / FAIL |
+| M4R ADC loading, OUT k | P3 and P5 of repeat 1 (echo) | EXERCISED (P3 strictly inside, both cells, every repeat) | RIG FAIL (route) / RIG FAIL (P3 ADC read state) / NO READING / NOT SEPARABLE / NO LOAD SEEN / LOAD SEEN (class U, D, L, H or X) |
+| M4 DOC | P3 class at OUT 1 and OUT 0 | | RIG FAIL / NO READING / NOT SEPARABLE / AS DOCUMENTED / NOT AS DOCUMENTED, + rider on any L/H |
+| RAW mode arm | ADC: P3 (read state), P5 (pad), P6 (control); USB: P3 (DM pad), `-`, P6 (DP pad); M = 0: P3 (pad), P5, P6 (controls); condition word | the lines below | — |
+| M4 `%110x0` ADC (P4's read state on P3) | per pair C / I / M / P | | RIG FAIL / RIG FAIL (P3 not proven) / NO READING / NOT SEPARABLE (any P) / OTHER (any M) / CONVERTS IN EVERY SETTING (CCCC) / IDLE IN EVERY SETTING (IIII) / CONVERTS ONLY WHERE MARKED C |
+| M4 mode, per pin | codes (TT00 OUT0, TT00 OUT1, TT01 OUT0, TT01 OUT1) | | RIG FAIL / NOT SEPARABLE (ADC route) / NO READING / NOT SEPARABLE (premise: any P) / NOT SEPARABLE (float control: any N) / per TT one of FLOATS, HOLDS THE PAD AT OUT, HOLDS THE PAD AT NOT OUT, HOLDS LOW / HIGH REGARDLESS OF OUT, FLOATS AT OUT=0 HOLDS LOW / HIGH AT OUT=1, HOLDS LOW / HIGH AT OUT=0 FLOATS AT OUT=1, (ADC only) THE FLOATING PAD MOVES AS M4R'S NORMAL-MODE ADC INPUT MOVED IT (attribution inferred; no hold claimed), OTHER; "= AS THE TT RULE" for F F / L H except on `%11011` lines, which instead append "(OUT overridden, SD:3843: OUT names the cell)"; rider on any L/H (ADC: "drive, pull or ADC input load") |
+| M4 `%11011-v` against the IDLE state of SD:4581-4583 | DM and DP codes at TT01 and TT00; the parenthetical is SD's text, prefixed `SD: ` ("SD: host, DM and DP pulled low via 15k"; "SD: device full speed, DP pulled high via 1.5k, DM floated"; "SD: device low speed, DM pulled high via 1.5k, DP floated") | both pin lines readings | RIG FAIL (CTL M4 failed) / NO READING / per TT: CONSISTENT WITH THE IDLE STATE [held = drive or pull, strength not measured] / FLOATS BOTH PINS / DIFFERS FROM THE IDLE STATE. Expected IDLE classes at both OUTs: host DM L, DP L; device FS DM F, DP H; device LS DM H, DP F (no IDLE state floats both pins, so the three readings are disjoint). The resistors are SD's statement and are not measured. At TT00, SD:4579 also applies: `%0_11011_0` "will disable the output drive" (a sniffer), so a TT00 FLOATS BOTH PINS agrees with SD:4579 |
+| M4R ADC loading, OUT k (premise clause) | EXERCISED / NOT EXERCISED | printed only when the route and ADC read-state gates passed and the repeats agree | otherwise the line goes from the raw echo straight to its non-result |
+
+**Halves: totals only (the builder's call under the arbiter's ruling).** The worker still counts each column in two halves of 512 reads, so the cell timing is unchanged from Visit 2. Cog 0 prints and judges only the total of 1024 (`m4raw` calls `ct`). A settling reading on the halves was considered and rejected. A half-window count does not locate a crossing (`pm-second-read.md` B1 item 7): 16 highs in the first 512 reads fit an early crossing and scattered reads near the threshold equally well. No served line could use it, so it would be a field with no usable reading.
+
+The `%11011` OUT names describe the cells only (OUT is overridden, SD:3843), as in §5.
+
+**Stated predictions (from the void Visit-2 rows, `pm-second-read.md` A1 and A8.4; not readings and not grounds):** host FS at OUT 0 F on both pins at TT00 and TT01. If the OUT 1 cells do the same, the IDLE line reads "TT=%01 FLOATS BOTH PINS; TT=%00 FLOATS BOTH PINS". At TT01 that would make SD:4583's host pull-downs not active in reset with this X; at TT00 it agrees with SD:4579 (sniffer, output drive disabled). ADC arms TT00 U at OUT 0, as M4R's (1024 / ~528). TT01 OUT 0 L in the ADC arms and in `%11101` / `%11111`; whether TT01 follows OUT is the open part.
+
+### V4.6 Worked trace of the builder (requirement 6)
+
+`m4build($36, $CF5C, 1, 0)` (`%11011` host FS). The loop is tt 0..1, then o 0..1, then pr 1..0. `cdx` is the intended condition word: flags | TT << 3 | (OUT ? `$060` : 0) | (pre ? `$780` : 0).
+
+| n | tt o pr | P4 word | P5 word | P6 word | X | flags (S490) | `m4want(n)` | intended condition word |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0 0 1 | `$36` | `$36` | `$7000_0000` | `$CF5C` | (0·1)\|(1·2) = 2 | 2 | `$782` |
+| 1 | 0 0 0 | `$36` | `$36` | `$7000_0000` | `$CF5C` | 0 | 0 | `$000` |
+| 2 | 0 1 1 | `$36` | `$36` | `$7000_0000` | `$CF5C` | 3 | 3 | `$7E3` |
+| 3 | 0 1 0 | `$36` | `$36` | `$7000_0000` | `$CF5C` | 1 | 1 | `$061` |
+| 4 | 1 0 1 | `$76` | `$76` | `$7000_0000` | `$CF5C` | 2 | 2 | `$78A` |
+| 5 | 1 0 0 | `$76` | `$76` | `$7000_0000` | `$CF5C` | 0 | 0 | `$008` |
+| 6 | 1 1 1 | `$76` | `$76` | `$7000_0000` | `$CF5C` | 3 | 3 | `$7EB` |
+| 7 | 1 1 0 | `$76` | `$76` | `$7000_0000` | `$CF5C` | 1 | 1 | `$069` |
+
+`%11000` (`m4build($0011_8030, 7, 0, 1)`): P4 `$0011_8030` (n 0-3) / `$0011_8070` (n 4-7), P5 `W_5B` = `$0004_0000`, P6 0, X 7. Flags and intended words are the same as above, by index. `%11101`: P4 `$3A` / `$7A`, P5 0, P6 0.
+
+The control tables' intended words, from their literals: CTL cells 0-3 `$065`, `$786`, `$782`, `$000`; DOC cells (TT01) `$7EB`, `$069`, `$78A`, `$008`, the same for both modes. M4R cells 0-7 `$065`, `$786`, `$782`, `$000`, `$065`, `$786`, `$782`, `$000`, then 8/9 `$7E3`, `$061`.
+
+**The Visit-2 builder against these checks.** With the bare form, cells 0-3 get flags 0, 0, 2, 2. `bldok` fails at n = 0 (0 ≠ `m4want(0)` = 2), so `pins_ok` prints RIG FAIL and nothing runs. Had it run, cell 0's recorded word would be `$000` (OUT 0, pre-charge low read back) against `$782` (`!`), and cell 2's `$782` against `$7E3`. Every pair would read P and be refused.
+
+### V4.7 Hand traces through the judging code (§1.5.2 rule 7)
+
+**A USB-pair cell pair (`%11011-hFS`, pair 2 = cells 4/5, TT01 OUT 0), repeat 1.**
+- Raw: cell 4 `1024/-/1024 $78A`, cell 5 `0/-/0 $008`. `prem(4)`: `cd` `$78A` = `cdx` `$78A`. `prem(5)`: `$008` = `$008`. The pair has k = 0, so there is no float control. DM: `c4(1024, 0)` = F. DP (P6 column): F.
+- If every pair reads the same, DM and DP have codes F F F F in all three repeats. `lname4`: no P or N; m = `$0000` → "TT=%00 FLOATS; TT=%01 FLOATS"; not `$0012`; no rider; ok TRUE.
+- `usbidle`: vt = 3 → e4 = e5 = `$11`. TT01: `$00`/`$00` ≠ `$11`/`$11`, both `$00` → FLOATS BOTH PINS. TT00 the same.
+- **Defect variant:** cell 4 records `$008` (pre-charge low, as with the bare form) → `!`, `cpair` P → "codes F F P F -> NOT SEPARABLE (cell premise failed: …)", v4 FALSE → the IDLE line reads "NO READING (a pin line above is not a reading)".
+- **Device FS, pulls active:** DM F F F F, DP F F H H → "TT=%00 FLOATS; TT=%01 HOLDS HIGH REGARDLESS OF OUT (OUT overridden, SD:3843: OUT names the cell) [held = drive or pull …]". The IDLE line: TT01 DM `$00` = e4 `$00`, DP `$22` = e5 `$22` → CONSISTENT WITH THE IDLE STATE [held = drive or pull, strength not measured]. TT00 `$00`/`$00` → FLOATS BOTH PINS.
+- **Pair with the TT-rule pattern:** DM F F L H → "TT=%00 FLOATS; TT=%01 HOLDS THE PAD AT OUT (OUT overridden, SD:3843: OUT names the cell) [held …]", with no "= AS THE TT RULE".
+- **CTL M4 failed:** `g_m4` FALSE → both pin lines RIG FAIL, and the IDLE line also RIG FAIL (not NO READING).
+
+**An ADC cell pair (`%11000`, pair 0 = cells 0/1, TT00 OUT 0), repeat 1, Visit-2-like values.**
+- Raw: cell 0 `491/1024/1024 $782`, cell 1 `470/530/0 $000`. Premises hold. Float control on P6: cell 0 1024 = N_CELL (pre-charged high), cell 1 0. `c4(1024, 530)` → U.
+- `zpat` pair 0: 491 and 470 are both inside → C. Suppose all four pairs are C in every repeat → "ADC …: codes C C C C -> THE ADC CONVERTS IN EVERY SETTING", zv TRUE.
+- With `lr[0]` = U (M4R OUT 0 LOAD SEEN, class U) → C_A. Say pair 1 is U with `lr[1]` = U → A; pair 2 (TT01 OUT 0) P5 0/0 → L; pair 3 1024/1024 → H. Then m = `$8812` → "TT=%00 THE FLOATING PAD MOVES AS M4R'S NORMAL-MODE ADC INPUT MOVED IT (attribution inferred; no hold claimed); TT=%01 HOLDS THE PAD AT OUT [held = drive, pull or ADC input load, strength not measured]".
+- **Variants:** if M4R OUT 1 is NOT EXERCISED (`lr[1]` = −1), pair 1 stays U → `lpart(A, U)`: A > H → "TT=%00 OTHER, see raw". If P6 reads 1024 in cell 1 (owned fails) → N → "NOT SEPARABLE (in-cell float control failed)". If `g_adcb` fails, the ADC line reads RIG FAIL, zv FALSE, U → OTHER, and the F/L/H classes still read.
+
+**Repeated-identical against varying (rule 7).** All three repeats give `$4412` (U U L H) → read as above. If repeat 2's cell 1 P5 reads 1024 (pair 0 H instead of U), `m4pat` differs → NO READING (repeats disagree or a run hung). The ADC line agrees separately: repeat 3 P3 = 0 in cell 1 → pair 0 M ≠ C → `zpat` differs → NO READING, zv FALSE.
+
+**A CTL cell.** Cell 0 (`F_DRV|F_OUT`, pre-charge low): raw `1024/0/0 $065`; `cdx` = 5 \| `$060` = `$065`; P5 = P6 = 0 = own pre-charge; P3 1024 → passes. If the drive failed (P3 1000) → FAIL → every M4 line RIG FAIL.
+
+**M4R.** Visit-2 repeat 1: cells 0-3 P3 = P5 (1024, 0, 1024, 0); cell 4 P3 861, cell 5 190 → ADC read-state PASS; OUT 0 loading P3 590/516 inside → EXERCISED; P5 1024 / 528 → U → "LOAD SEEN (class U)", `lr[0]` = U.
+
+### V4.8 Controls (summary)
+
+- **CTL PATH:** 2 routes.
+- **CTL M4:** premises of all 12 cells; P3 drive cells; the Hi-Z pair F; P5 and P6 own pre-charge in cells 0-3. This proves retention over the same ~62 µs window for P4, P5 and P6.
+- **M4R route:** premises; P6 in all 10; P5 drive and Hi-Z; P3 = P5 plain.
+- **M4R ADC read state:** P3 of a driven `P_ADC_1X` pin.
+- **In-cell:** every cell's premise; P6 (and P5 in the M = 0 arms) per cell.
+- **REP:** class equality across 3 repeats.
+- **DOC:** documented holds as conformance cells (L L, H H), with P5 and P6 controls.
+
+### V4.9 Run time and output
+
+Per cell about 12.7k clocks: pre-charge 202; release to the first read about 84 (38 more than Visit 2, the condition word); two halves of 6,144; release to last read ≈ 12,380 clocks ≈ 62 µs. Arms: PATH ≈ 17k clocks; CTL 12 cells, M4R 10, nine mode arms 72 → 94 cells ≈ 1.2 M clocks per pass, × 3 ≈ 18 ms. Spin overhead for 36 runs adds a few ms, so the test takes **about 20-30 ms**. Output is **about 72 lines**: 6 header and legend lines, PATH 4, CTL 4, M4R 5, loading 2, DOC 2, ADC arms 15, USB arms 24, `%11101` / `%11111` 8, PINS and END. The longest line is a CTL raw line: 12 cells × at most 21 characters (`1024/1024/1024 $7EB!`), about 270 characters with the header (`LB_N` 400). A HUNG run's raw line prints totals of the SENT values (up to 5 digits each, about 380 characters) and still fits. Each hung run adds 0.4 s.
+
+### V4.10 Served text and open risks
+
+§11's served-text constraints are unchanged. Additionally:
+- the IDLE comparison is characterization: SD:4581-4583 describe IDLE after DIRH, not reset. An H or L there stays "held (drive or pull)". A served line may say the pins in reset were held *consistent with* SD's IDLE state, never that "the 1.5k pull-up" or "the 15k pull-downs" were measured;
+- "THE FLOATING PAD MOVES AS M4R'S NORMAL-MODE ADC INPUT MOVED IT (attribution inferred; no hold claimed)" claims no hold and no drive. It rests on M4R's normal-mode cells, so any served use says the attribution is inferred (§11, last item), as the printed name now does.
+
+**Open risks for the reviewer.**
+1. The USB pair's in-cell control is the premise readbacks, not a float control. A pad moved after the WRPIN by something other than the pair's own mode is not separable from the mode. P5's retention is proven in CTL M4 over the same window, and nothing else touches P3..P6. The P3 side of reading a smart M = 0 pin's pad has in-run evidence: the DOC cells put `%11100|P_OE` and `%11110|P_OE` (M = 0) on P4 and read them on P3 as documented (L L / H H in Visit 2). The P6 side (P6 reading DP while P5 is in `%11011`) has no in-run proof of its own and rests on the same mechanism.
+2. The condition word holds the TT and the flags, not P4's whole word (M and mode bits). Those are checked before the run (`bldok`, `celok`, the DAT literals), not echoed from the worker.
+3. The pre-charge readback is taken about 30-50 clocks after release. It proves the starting condition, not retention: retention is CTL M4 and the per-cell float controls.
+4. The U/D attribution compares a smart-mode-in-reset class with a normal-mode M4R class (§11 round 3). It is attributed only by equality of class, with the ADC converting in both.
+5. (Ruled: totals only, V4.5.) The halves are counted by the worker and not printed.
+6. (Ruled: kept.) The USB device and low-speed arms are inside M4-out's `%11011` row (`need-screen.md:26`): the same mode, different X bits.
+7. `testb outa` reads this cog's OUT register. Only cog 0 and the worker run, and cog 0 never writes OUT on P3..P6 (PINCLEAR only).
+8. EF-071 measured a DAC smart mode. The ADC read-state gate proves the same route for `P_ADC_1X` in normal mode; the smart ADC modes' read state is assumed to be the same signal.
+9. (Ruled: not added.) There is no odd-pin coverage outside the USB pair; served claims name the pin tested (P4).
+10. The program at this path no longer reproduces EF-229 … EF-235: commit `65e67b23`'s build does (stated at the head of §V4).
+11. The analysis code is hand-traced (V4.7), not executed; no emulator exists here.
+
+### V4.11 Review round 1 (`pm-review-v4-1.md`, NOT READY on B1)
+
+Each item was checked against the code before it was acted on. All were accepted. The worker image is unchanged (`WA_TRAP` `$07E`, `WA_END` `$0A2`, pad `$FD80_007E`; DEBUG 2 records, 8 bytes). S-lines are those of the new file.
+
+| Id | Ruling | Change |
+|---|---|---|
+| **B1(a)** | Accepted | The attribution name printed more than the rig measures. S1131 (`lpart`) now prints `THE FLOATING PAD MOVES AS M4R'S NORMAL-MODE ADC INPUT MOVED IT (attribution inferred; no hold claimed)`. The header pre-registration (S135-140) carries the same name and adds "M4R measured normal mode, not a smart mode in reset". V4.3 row 5, V4.5 and V4.7 are updated to match. |
+| **B1(b)** | Accepted | S1177 (`usbpart`) now prints `CONSISTENT WITH THE IDLE STATE [held = drive or pull, strength not measured]` in place of `MATCHES THE IDLE STATE`. The `usbidle` prefix (S1153) now reads ` against the IDLE state of SD:4581-4583 (`, and its parentheticals (S1154-1155) read `SD: host, DM and DP pulled low via 15k`, `SD: device full speed, DP pulled high via 1.5k, DM floated` and `SD: device low speed, DM pulled high via 1.5k, DP floated`. Header S154-163 and the V4.5 row are updated, with "The resistors are SD's statement, not measured". |
+| N1 | Accepted | `m4load` (S937-939) prints the `, premise EXERCISED (ADC converting)` / `NOT EXERCISED (ADC idle)` clause only when `g_m4r and g_adcb and ag`. Otherwise the raw echo is followed directly by ` -> ` and the non-result. Header S164-165 and a V4.5 row are added. |
+| N2 | Accepted | `usbidle` (S1157-1158) prints `RIG FAIL` when `g_m4` is FALSE, before the NO READING branch. A trace is added in V4.7. |
+| N3 | Accepted | `lname4` takes `pair` (S1086, called at S1075). On pair lines it appends ` (OUT overridden, SD:3843: OUT names the cell)` and never prints ` = AS THE TT RULE` (S1113-1116). The header (S142-145), V4.5 and V4.7 are updated. |
+| N4 | Accepted (comment and design) | SD:4579 (sniffer, "%0_11011_0 will disable the output drive") is added to header S161-163 and to the V4.5 IDLE row. The stated prediction is scoped: the pull-down inference is for TT01 only, and TT00 FLOATS agrees with SD:4579. |
+| N5 | Accepted (comment) | Checked against the ledger: EF-071's heading is "In a DAC smart-pin mode …". Header S45-48 (the `SOURCES` block) now reads "a pin in a DAC smart mode … gives the ADC's bits, not the pad; the rig proves the same in-run for P_ADC_1X in normal mode (M4R cells 4/5)". V4.4 and V4.10 risk 8 are updated. |
+| N6 | Accepted | Design S-line references corrected to the new file: builder S490, `bldok` S362, `pairfl` S387, `cdx` S661, `prem` S675, `owned` S686, `cpair` S726, cell loop S1410-1474 (condition-word block S1427-1445, `wrlong` S1467). |
+| N7 | Accepted (design) | V4.10 risk 1 now names the DOC cells as the in-run evidence for the P3 side, and says the P6-under-smart-P5 side has no proof of its own. |

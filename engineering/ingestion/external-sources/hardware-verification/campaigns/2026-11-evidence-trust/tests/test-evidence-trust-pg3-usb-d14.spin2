@@ -2,8 +2,8 @@
 '' ===========================================================================
 ''
 ''   File.......  test-evidence-trust-pg3-usb-d14.spin2
-''   Purpose....  USB smart-pin mode %11011, jumpers P0->P2 and P1->P3
-''                (Visit 3): G5 -- what does WXPIN D[14] do with the baud
+''   Purpose....  USB smart-pin mode %11011, jumpers P0->P2 and P1->P3:
+''                G5 -- what does WXPIN D[14] do with the baud
 ''                field fixed?  The line levels at a driven J, K, SE0 and at
 ''                IDLE, the bit time, and how a separate sniffer pair with
 ''                its own D[14] classifies the line.  The continuity check
@@ -87,16 +87,19 @@
     baud 3932 / + 540 at 491 (about 4 bits), WAITSE1 WC, <= 3 tries; a
     retried stream starts at most about 10 / 8 bits late, inside every
     window) and the stream paced by WAITSE1 on that event (12-clock loop,
-    the write 2 clocks after the release; as in the Visit-2 program, whose
-    header states the unmeasured latencies).  EF-020 measured which way a
+    the write 2 clocks after the release; the latencies from the DP IN to
+    the event flag, of the WAITSE1 release and of the write to the
+    transmitter are not documented or measured).  EF-020 measured which way a
     SETQ + WAITSE1 WC releases (C = 0 event first, C = 1 timeout first), not
     how many clocks the release takes.  UNMEASURED PREMISE: configuring the
     "rises" event while the DP IN is already high registers no rise; if it
-    did, SYNC would release before the J's take (v0 here is J, harmless) and
-    the release clocks would read a constant few on the PAD PACING line.
-    The release time is recorded per run.  The line holds to the window
-    end; pins off.  A late write stretches a
-    written state: PAD's STRT premise catches it in the K/SE0/J holds, and
+    did, SYNC would release before the J's take (v0 here is J, harmless).
+    The release time is recorded raw per run (RAWD) and no reading uses it.
+    The line holds to the window end + 400 clocks; pins off.  When the stream
+    ends nearer than 32 clocks to that target or after it (a slow stream in a
+    RATE cell), the feeder does not wait at all: no wait in this program
+    depends on CT1 firing for a target already passed.  A late write stretches a
+    written state: PAD's STRT flag catches it in the K/SE0/J holds, and
     no reading is taken from the written holds' lengths.
     STREAM S5: J x12, K x12, SE0 x12, J x12, then $80 $A5 $5A (a hardware
     packet, automatic EOP: SE0 SE0 J then IDLE, SD:4603-4604).
@@ -110,13 +113,16 @@
            sample %00/%11 between J and K runs merged as a switching
            glitch); c0 = pad code of the driven J (sample 0); STRUCT = the
            runs read J, K (= c0 xor %11), SE0 (%00), J (= c0) in that order;
-           BIT TIME = the hardware-timed span from the first SOP K to the
-           automatic-EOP SE0 (SOP + $A5 $5A = 24 bits) x cadence / 48, in
-           half-samples (a run's first sample follows its boundary by 0..1
-           sample; a merged glitch sample is the boundary); bt10(holds) =
-           (K + SE0 + J) x cadence / 36 is printed only; IDLE = pad code at
-           the last sample; the driver's own status line bits [2:0] 10 bit
-           periods into its K and J holds.
+           span = the hardware-timed span from the first SOP K to the
+           automatic-EOP SE0 (SOP + $A5 $5A = 24 bits) in half-samples (a
+           run's first sample follows its boundary by 0..1 sample; a merged
+           glitch sample is the boundary); BIT TIME = span x cadence x 10 /
+           48 (tenths of a clock per bit); IDLE = pad code at the last
+           sample, read only when an SE0 run (the automatic EOP) comes after
+           the second J hold and before the last run (a window that ends
+           mid-stream has no IDLE: NO READING); the driver's own status line
+           bits [2:0] 10 bit periods
+           into its K and second J holds (selfK, selfJ).
     SNIFF  driver W0..W3 x sniffer D14 1 / 0.  The SE0 hold is found from
            the sniffer's SE0-in (bit 2: both documents agree it follows
            SE0) -- the first run of >= 8 bit periods that is not the
@@ -125,10 +131,13 @@
            the driver's K hold at baud 3932 / 491), at its middle (SE0) and
            9 bit periods after it (at least 8.4 / 8.8 bits into the J
            hold) -- past the 7 bits after which SD:4627-4629 and
-           HM:1511-1513 both have the bit set, so G2's open question cannot
-           move this reading; the
-           sniffer's packet decode ($A5 $5A) and the driver's own [2:0] at
-           the J point.
+           HM:1511-1513 both have the bit set; the driver's own [2:0] at the
+           same three points (premise PLACE); the sniffer's packet decode
+           ($A5 $5A).
+    RATE   PAD cells with W1 sampled at the 491 cadence, LEAD and window and
+           W2 at the 3932 ones (the feeder's SYNC bound follows the cadence
+           word: 540 clocks for W1, 70 for W2 with its 3 tries); measured as
+           PAD; they read only the RATE verdict.
 
   CONTROLS AND GATES (each can fail; TRUE/FALSE assignments in the design note)
     CONT     as above -> RIG FAIL, stop.
@@ -138,19 +147,25 @@
     PADKNOWN the PAD cells of EF-102's words W0 and W3 read STRUCT = 1 with
              c0 complementary, else G5 is RIG FAIL (the driver does not
              drive the stream at a measured configuration).
-    STRT     (a COUNT on the PAD PACING line, not a premise) the written K,
-             SE0 and J holds (12 bits each) equal within 2 half-samples; a
-             stretched bit adds 5.6 (3932) or 10.3 (491) half-samples.  A
-             stretch voids only that run's selfK/selfJ (read inside those
-             holds); no judged reading comes from the written holds.
-    SOPS     from the first SOP K to the automatic-EOP SE0 the pad runs are
-             the 15 runs of SOP + $A5 $5A in NRZI (1 1 1 1 1 1 3 2 1 2 2 2 3 2
-             1 bits), each run's share of the span rounding to its count -- no
-             baud assumed.  A missing pattern leaves only that run's BIT TIME
-             unread (counted).  TRANSMIT (sample 0), IDLE (last sample),
-             KNOWN WORDS, PADKNOWN and RECEIVE never depend on STRT or SOPS.
-             A pacing stretch cannot print MOVED, and Visit 2 and Visit 3
-             (the same feeder loop) cannot agree on one.
+    STRT     (a per-run flag, strf, not a premise) the written K, SE0 and J
+             holds (12 bits each) equal within 2 half-samples; a stretched
+             bit adds 5.6 (3932) or 10.3 (491) half-samples.  A stretch voids
+             only that run's selfK/selfJ (read inside those holds); no judged
+             reading comes from the written holds.
+    SOPS     (a per-run flag, sopf, not a premise) from the first SOP K to
+             the automatic-EOP SE0 the pad runs are the 15 runs of SOP + $A5
+             $5A in NRZI (1 1 1 1 1 1 3 2 1 2 2 2 3 2 1 bits), each run's
+             share of the span rounding to its count -- no baud assumed.  A
+             missing pattern leaves only that run's BIT TIME unread.
+             TRANSMIT (sample 0), IDLE (last sample), KNOWN WORDS, PADKNOWN
+             and RECEIVE never depend on STRT or SOPS.  A pacing stretch
+             cannot print MOVED, and this program and the routed-monitor
+             program (the same feeder loop) cannot agree on one.
+    PLACE    (SNIFF premise) the driver's own [2:0] at the three read points
+             is a K/J bit, SE0 %100, and the other K/J bit (%010 %100 %001 or
+             %001 %100 %010): the points sit in the driver's K, SE0 and J
+             holds, whichever pad code its receiver calls J.  Else the run is
+             unread.
     SNIFFOK  D14-agnostic: for W0 and for W3, at least one sniffer setting
              reads the driver's SE0 as %100 and its J and K as a
              complementary pair (%001/%010 either way round), every repeat;
@@ -167,12 +182,53 @@
                   levels of a driven J and K (the SD:4585 reading)
       UNCHANGED   c0 equal: D14 alone does not change the driven levels
       OTHER       STRUCT fails for a D14-alone word, or anything else (raw)
-    G5 BIT TIME, per word: BAUD FIELD (within 3 % of 65536 / baud, so D14
-      did not move the baud) / MOVED (ratio printed).
+    G5 BIT TIME, per word: each repeat is BAUD FIELD (within 3 % of 655360 /
+      baud, tenths of a clock: D14 did not move the bit time) or MOVED
+      (ratio x1000); the word reads BAUD FIELD when its 3 repeats are all
+      BAUD FIELD, MOVED when all are MOVED with ratios within 3 % of each
+      other, else NO READING (VARIES).  The class is compared, never the raw
+      tenths: the span is counted in whole samples, so repeats of one bit
+      time land a sample apart.  The repeats' tenths and spans print first.
+      MOVED is measurable only while the stream fits the window and a bit
+      spans samples: about 0.7x to 2.2x the baud-field bit at 3932, 0.4x to
+      1.2x at 491.  A rate set by D14 alone (x8 at 3932, /8 at 491) is not
+      measurable here: at 3932 the stream outlasts the 3,072-clock window
+      (STRUCT fails: TRANSMIT OTHER, BIT TIME NO READING); at 491 the SOP's
+      1-bit runs are shorter than a sample (sopf: BIT TIME NO READING).
+      BAUD FIELD at W1 and W2 excludes that alternative; a NO READING there
+      does not establish it; the RATE cells reach it.
+    G5 RATE, per D14-alone word (W1 sampled at the 491 cadence, W2 at the
+      3932 cadence; each repeat classed against the OTHER baud's bit time,
+      655360/491 = 1334 for W1, 655360/3932 = 166 for W2, by the BIT TIME
+      rule):
+        CONFLICT                       the RATE cell reads AT THE OTHER BAUD'S
+                                       BIT TIME and the own-cadence cell reads
+                                       BAUD FIELD or MOVED (two bit times for
+                                       one word)
+        D14 SETS THE RATE              the RATE cell reads AT THE OTHER BAUD'S
+                                       BIT TIME, the own-cadence cell no bit
+                                       time
+        THE BAUD FIELD SETS THE RATE   the own-cadence PAD W1/W2 cell reads
+                                       BAUD FIELD and the RATE cell does not
+                                       read the other baud's bit time
+        OTHER                          a bit time at neither rate (either cell
+                                       MOVED, the other not as above; raw
+                                       values on the cell lines)
+        NO READING                     neither cell read a bit time
+      A NO READING in the RATE cell is what the baud-field reading predicts
+      (at the other cadence the stream does not fit or its bits are shorter
+      than a sample); it does NOT by itself prove anything: the decision
+      for the baud field rests on the own-cadence BAUD FIELD cell.  The RATE
+      cell exists so the D14 alternative is reachable as a reading.
     G5 IDLE: %00 for every word (host pull-downs, SD:4583, D14 no effect) /
-      OTHER (the codes).
+      OTHER (the codes) / NO READING.
     G5 KNOWN WORDS: c0(W0) = %10 (DP high) and c0(W3) = %01 (DM high):
-      SD:4585 AGREE / DISAGREE.
+      SD:4585 AGREE / DISAGREE / NO READING.
+    G5 OWN RECEIVER (the driver's selfK, selfJ per word, with its c0):
+      FOLLOWS ITS OWN D14 (every word: K %010, J %001 -- it calls its
+      driven J "J" whichever pad code that is) / FIXED (it calls one pad
+      code J for every word) / NOT SEPARABLE (every word's c0 the same) /
+      OTHER / NO READING.
     G5 RECEIVE, per sniffer D14: the pad code the sniffer calls J, from each
       driver word's c0 and the sniffer's reading at that J: all four words
       the same -> that code; FOLLOWS D14 when D14s 1 calls %10 J and D14s 0
@@ -181,18 +237,21 @@
       words disagree, or the codes are the reverse of FOLLOWS; NO READING
       when a word did not read (or its c0 is not a complementary J) or
       SNIFFOK failed.
-    Printed per cell, characterisation: the sniffer's packet decode
-      (DECODED / NOT) and the driver's own receiver at its J (SELF J / K /
-      other).
+    G5 SNIFFER DECODE (per word, the cell whose sniffer D14 equals the
+      driver's D14 against the other; only when SNIFFOK passes):
+      ONLY WITH THE DRIVER'S D14 (every word: the matched cell DECODED $A5
+      $5A, the other NOT) / WITH EITHER D14 (every word: both DECODED) /
+      OTHER / NO READING.  The matched cell decoding is each word's own
+      positive control: the packet was sent and is decodable.
     Non-results: RIG FAIL, NO READING, HUNG, NO VERDICT; anything outside
       prints OTHER with raw values.
 
-  NOT MEASURED  SE1 (cut, G4); device mode (D14's pull-up choice); a real
+  NOT MEASURED  SE1 (HM:1510 names it illegal); device mode (D14's pull-up choice); a real
     device's view of the line; bauds other than 3932 and 491.  One board.
 
   HOW TO RUN
     Fit the two jumpers P0-P2 and P1-P3 and nothing else.  Load to RAM with
-    DEBUG; save the whole output.  39 runs; under 5 s including the output.
+    DEBUG; save the whole output.  45 runs; under 5 s including the output.
     Done at "=== END ===" then DEBUG_END_SESSION.  A RIG FAIL at CONT means
     a jumper: check it and re-run.  Nothing within 60 s = a hang:
     power-cycle and send the last line seen.
@@ -268,12 +327,12 @@ CON ' ---- Rig Parameters ----
   R_M0            = 16
   R_SREL          = R_M0 + NMON         ' 24: SYNC release clocks (GETCT after the v0 WYPIN - GETCT after the SYNC WYPIN)
   NFRES           = 14                  ' R_FLATE .. R_SREL
-  R_FTRAP         = R_FLATE + NFRES     ' 24
-  R_STRAP         = R_FTRAP + 1         ' 25
-  R_SLATE         = R_STRAP + 1         ' 26: sampler results, 3 longs as one block
-  R_ST0           = R_SLATE + 1         ' 27
-  R_ST1           = R_ST0 + 1           ' 28
-  R_STRM          = R_ST1 + 1           ' 29
+  R_FTRAP         = R_FLATE + NFRES     ' 25
+  R_STRAP         = R_FTRAP + 1         ' 26
+  R_SLATE         = R_STRAP + 1         ' 27: sampler results, 3 longs as one block
+  R_ST0           = R_SLATE + 1         ' 28
+  R_ST1           = R_ST0 + 1           ' 29
+  R_STRM          = R_ST1 + 1           ' 30
   NSTRM           = 64
   R_BUF           = R_STRM + NSTRM
   REC_N           = R_BUF + NSAMP
@@ -286,11 +345,13 @@ CON ' ---- Rig Parameters ----
 
   ' kinds
   #0, K_CONT, K_PAD, K_SNIFF
-  ' cells: 0 CONT; 1..4 PAD W0..W3; 5..12 SNIFF (W0 s1, W0 s0, W1 s1, ... W3 s0)
+  ' cells: 0 CONT; 1..4 PAD W0..W3; 5..12 SNIFF (W0 s1, W0 s0, W1 s1, ... W3 s0);
+  ' 13, 14 RATE: PAD cells with W1 sampled at the 491 cadence and W2 at the 3932 cadence
   C_CONT          = 0
   C_PAD0          = 1
   C_SN0           = 5
-  NCELL           = 13
+  C_RT0           = 13
+  NCELL           = 15
   NREP            = 3
 
   ' run status
@@ -299,6 +360,7 @@ CON ' ---- Rig Parameters ----
   ' premise bits
   PB_ROVF         = 2                   ' more pad runs than the analysis holds
   PB_NOSE0        = 4                   ' SNIFF: the 12-bit SE0 hold not found in the sniffer's bit 2
+  PB_PLACE        = 8                   ' SNIFF: the driver's own [2:0] at the read points not K/J, SE0, J/K
 
   ' per-run table fields
   F_STAT          = 0
@@ -312,11 +374,10 @@ CON ' ---- Rig Parameters ----
   F_STR           = 7
   F_BT10          = 8                   ' bit time, tenths of a clock
   F_IDLE          = 9
-  F_SOPA          = 10                  ' one-bit alternating runs after the J hold
+  F_SPAN          = 10                  ' the SOP + $A5 $5A span, half-samples
   F_SELFK         = 11
   F_SELFJ         = 12
-  F_BTS           = 13                  ' the written holds' bit time, tenths of a clock (printed, never judged)
-  F_STRF          = 14                  ' 1: the written K/SE0/J holds differ (a stretch): counted; voids selfK/selfJ only
+  F_STRF          = 14                  ' 1: the written K/SE0/J holds differ (a stretch): voids selfK/selfJ only
   F_SOPF          = 15                  ' 1: the SOP + $A5 $5A pattern not found: voids BIT TIME only
   ' SNIFF
   F_SK            = 6
@@ -333,10 +394,15 @@ CON ' ---- Rig Parameters ----
   F_M0            = 6
   ' every PAD / SNIFF run
   F_SREL          = 16                  ' SYNC release clocks (0 = no release)
-  TN              = 18
+  ' SNIFF: the driver's own [2:0] at the K and SE0 read points (F_DJ: at the J point)
+  F_DK            = 17
+  F_DS            = 18
+  TN              = 19
 
   CR_NOREAD       = -1
   CR_VARIES       = -2
+  #1, BT_BF, BT_MOV                     ' bit time classes
+  #1, OR_J, OR_K, OR_OTH                ' own receiver: driven J read as J / as K / else
   SX_NR           = -1                  ' RECEIVE: a word did not read (or its c0 is not a complementary J)
   SX_INC          = -4                  ' RECEIVE: read, but inconsistent (or the words disagree)
 
@@ -361,7 +427,7 @@ PUB main() | c, r, ok
 '' Check the constants, run the continuity check, then every cell NREP times, judge, restore the pins.
 ''
 
-  p0(string("=== test-evidence-trust-pg3-usb-d14 (P-G Visit 3: USB %11011 D[14] with the baud fixed; VO-J-088) ==="))
+  p0(string("=== test-evidence-trust-pg3-usb-d14 (P-G: USB %11011 D[14] with the baud fixed, jumpered pads; VO-J-088) ==="))
   p0(string("JUMPERS P0-P2, P1-P3; P0 P1 drive (host pair / plain in CONT); P2 P3 read only (plain inputs, or a TT %00 sniffer)"))
   p0(string("words W0 $CF5C (D14 1, baud 3932) W1 $8F5C (D14 0, 3932) W2 $C1EB (D14 1, 491) W3 $81EB (D14 0, 491); NREP 3"))
   p0(string("legend PAD sample: status[15:0] | INA<<16, pad code %DP_DM = bits 19:18; SNIFF sample: sniffer status[15:0] | driver[7:0]<<16 | INA[3:0]<<24"))
@@ -396,10 +462,13 @@ PRI predictions()
 '
 
   p0(string("PRE-REGISTERED (G5 transmit, per baud W0/W1, W2/W3): EXCHANGED (c0 swapped by D14) / UNCHANGED / OTHER"))
-  p0(string("  bit time per word: BAUD FIELD (within 3 % of 65536/baud) / MOVED; IDLE %00 every word / OTHER"))
-  p0(string("  known words: c0(W0) = %10 and c0(W3) = %01 -> SD:4585 AGREE, else DISAGREE"))
+  p0(string("  bit time per word: each repeat BAUD FIELD (within 3 % of 655360/baud, tenths) or MOVED; BAUD FIELD / MOVED when the 3 classes agree (MOVED: ratios within 3 %), else NO READING (VARIES)"))
+  p0(string("  IDLE %00 every word / OTHER; known words: c0(W0) = %10 and c0(W3) = %01 -> SD:4585 AGREE, else DISAGREE"))
+  p0(string("  own receiver: FOLLOWS ITS OWN D14 (selfK %010 selfJ %001 every word) / FIXED (one pad code called J for every word) / NOT SEPARABLE / OTHER"))
+  p0(string("  rate (W1 at the 491 cadence, W2 at the 3932 cadence, against the other baud's bit time): D14 SETS THE RATE / THE BAUD FIELD SETS THE RATE (own-cadence BAUD FIELD) / CONFLICT / OTHER / NO READING"))
+  p0(string("    a rate-cell NO READING is what the baud-field reading predicts and proves nothing alone; the decision rests on the own-cadence W1/W2 BAUD FIELD"))
   p0(string("PRE-REGISTERED (G5 receive, per sniffer D14): the pad code it calls J; FOLLOWS D14 (1 -> %10, 0 -> %01) / IGNORES D14 / OTHER"))
-  p0(string("  printed per cell: sniffer decode DECODED / NOT; driver self at its J: SELF J / K / other"))
+  p0(string("  sniffer decode per word: ONLY WITH THE DRIVER'S D14 (matched cell DECODED, other NOT) / WITH EITHER D14 / OTHER"))
   p0(string("  non-results: RIG FAIL, NO READING, HUNG, NO VERDICT; anything outside prints OTHER with raw values"))
 
 PRI consts_ok() : ok
@@ -436,22 +505,32 @@ PRI ckind(c) : k
 ' The kind of a cell.
 '
 ' @param c - the cell
-' @returns k - K_CONT, K_PAD or K_SNIFF
+' @returns k - K_CONT, K_PAD (the rate cells too) or K_SNIFF
 
   if c == C_CONT
     k := K_CONT
-  elseif c < C_SN0
+  elseif c < C_SN0 or c >= C_RT0
     k := K_PAD
   else
     k := K_SNIFF
 
+PRI israte(c) : y
+' Whether a cell is a rate cell (a PAD cell sampled at the other baud's cadence).
+'
+' @param c - the cell
+' @returns y - TRUE for the rate cells
+
+  y := c >= C_RT0
+
 PRI cw(c) : w
-' The driver word index of a PAD or SNIFF cell.
+' The driver word index of a PAD, SNIFF or rate cell.
 '
 ' @param c - the cell
 ' @returns w - 0..3
 
-  if c < C_SN0
+  if c >= C_RT0
+    w := c - C_RT0 + 1                  ' W1, W2
+  elseif c < C_SN0
     w := c - C_PAD0
   else
     w := (c - C_SN0) / 2
@@ -488,6 +567,25 @@ PRI wd14(w) : d
 
   d := (xword(w) >> 14) & 1
 
+PRI cfs(c) : y
+' Whether a cell samples at the baud-3932 cadence, LEAD and window: the
+' word's own baud field, the other one in a rate cell.
+'
+' @param c - the cell
+' @returns y - TRUE for the 3932 cadence
+
+  y := wbaud(cw(c)) == BAUD_FS
+  if israte(c)
+    y := not y
+
+PRI rbaud(c) : b
+' The baud field whose cadence a cell samples at (the other baud in a rate cell).
+'
+' @param c - the cell
+' @returns b - 3932 or 491
+
+  b := cfs(c) ? BAUD_FS : BAUD_LS
+
 PRI ccad(c) : k
 ' Sampler cadence of a cell, clocks.
 '
@@ -495,9 +593,9 @@ PRI ccad(c) : k
 ' @returns k - clocks per sample
 
   if ckind(c) == K_PAD
-    k := wbaud(cw(c)) == BAUD_FS ? 6 : 26
+    k := cfs(c) ? 6 : 26
   else
-    k := wbaud(cw(c)) == BAUD_FS ? 10 : 30
+    k := cfs(c) ? 10 : 30
 
 ' ---------------------------------------------------------------- one run
 
@@ -527,7 +625,7 @@ PRI run1(c, r) | k, w, cs, cf, tst, st, ok, nd, fs
 
   k := ckind(c)
   w := cw(c)
-  fs := wbaud(w) == BAUD_FS
+  fs := cfs(c)                          ' the sampling cadence, LEAD and window (the other baud's in a rate cell)
   longfill(@rec, 0, R_STRM)
   longfill(@rec[R_STRM], W_J, NSTRM)
   longfill(@rec[R_BUF], SENT, NSAMP)
@@ -726,7 +824,7 @@ PRI decode() | k, w, pw, op, dn, tr
           dn := TRUE
     pw := w
 
-PRI analyse(c, r, st) | k, w, cad, baud, prm, i, n, c0, spb10, k1, k2, m1, m2, m3, alt
+PRI analyse(c, r, st) | k, w, cad, baud, prm, i, n, c0, spb10, k1, k2, m1, m2, m3, x, y, z
 ' Every per-run field of one run.
 '
 ' @param c - the cell
@@ -784,24 +882,18 @@ PRI analyse(c, r, st) | k, w, cad, baud, prm, i, n, c0, spb10, k1, k2, m1, m2, m
         k1 := sopspan(c0)
         long[tp(c, r, F_SOPF)] := -(k1 == NONE)
         if k1 <> NONE
+          long[tp(c, r, F_SPAN)] := k1
           long[tp(c, r, F_BT10)] := k1 * cad * 10 / 48
-        long[tp(c, r, F_BTS)] := (rl[1] + rl[2] + rl[3]) * cad * 10 / 36   ' printed only
-        ' stretch check on the written K, SE0, J holds (equal within 2 half-samples): counted on the PACING
-        ' line; it voids only the selfK/selfJ points read inside those holds (F_STRF)
+        ' stretch check on the written K, SE0, J holds (equal within 2 half-samples): a per-run flag that
+        ' voids only the selfK/selfJ points read inside those holds (F_STRF)
         long[tp(c, r, F_STRF)] := -(abs(hlen(1) - hlen(2)) > 2 or abs(hlen(2) - hlen(3)) > 2)
         if tv(c, r, F_STRF) == 0
-          long[tp(c, r, F_SELFK)] := sw(rs[1] + rl[1] * 5 / 6) & 7   ' 10 bits into the 12-bit hold: set by then under SD and HM
-          long[tp(c, r, F_SELFJ)] := sw(rs[3] + rl[3] * 5 / 6) & 7
-        alt := 0
-        n := 65536 / baud / cad + 1     ' samples in a bit, rounded up
-        if nr >= 6
-          repeat i from 4 to nr - 2
-            if rl[i] <= n and (rc[i] ^ rc[i - 1]) == 3
-              alt++
-            else
-              quit
-        long[tp(c, r, F_SOPA)] := alt
-      long[tp(c, r, F_IDLE)] := pcd(NSAMP - 1)
+          n := rs[1] + rl[1] * 5 / 6    ' 10 bits into the 12-bit K hold: set by then under SD and HM
+          long[tp(c, r, F_SELFK)] := sw(n) & 7
+          n := rs[3] + rl[3] * 5 / 6    ' 10 bits into the second 12-bit J hold
+          long[tp(c, r, F_SELFJ)] := sw(n) & 7
+      if eopseen()                      ' IDLE only when the last sample follows the automatic EOP
+        long[tp(c, r, F_IDLE)] := pcd(NSAMP - 1)
   else
     ' SNIFF: the first run of sniffer SE0-in >= 8 bit periods that ends before the window end
     spb10 := 655360 / baud / cad        ' tenths of a sample per bit
@@ -834,7 +926,14 @@ PRI analyse(c, r, st) | k, w, cad, baud, prm, i, n, c0, spb10, k1, k2, m1, m2, m
         long[tp(c, r, F_SK)] := sw(m1) & 7
         long[tp(c, r, F_SS)] := sw(m2) & 7
         long[tp(c, r, F_SJ)] := sw(m3) & 7
-        long[tp(c, r, F_DJ)] := (rec[R_BUF + m3] >> 16) & 7
+        x := (rec[R_BUF + m1] >> 16) & 7      ' the driver's own [2:0] at the same three points
+        y := (rec[R_BUF + m2] >> 16) & 7
+        z := (rec[R_BUF + m3] >> 16) & 7
+        long[tp(c, r, F_DK)] := x
+        long[tp(c, r, F_DS)] := y
+        long[tp(c, r, F_DJ)] := z
+        if y <> %100 or not ((x == %010 and z == %001) or (x == %001 and z == %010))
+          prm |= PB_PLACE
     decode()
     long[tp(c, r, F_NB)] := nb
     if nb > 0
@@ -844,6 +943,19 @@ PRI analyse(c, r, st) | k, w, cad, baud, prm, i, n, c0, spb10, k1, k2, m1, m2, m
     long[tp(c, r, F_DEC)] := -(nb >= 2 and bv[0] == $A5 and bv[1] == $5A)
   long[tp(c, r, F_STAT)] := st
   long[tp(c, r, F_PRM)] := prm
+
+PRI eopseen() : y | i
+' Whether an SE0 run (the automatic EOP) appears after the second J hold
+' (run 3) and before the last run, so the last sample follows the EOP.
+'
+' @returns y - TRUE when it does
+
+  y := FALSE
+  if nr >= 6
+    repeat i from 4 to nr - 2
+      if rc[i] == 0
+        y := TRUE
+        quit
 
 PRI rread(c, r) : y
 ' Whether a run reads: status OK and every premise held.
@@ -972,32 +1084,14 @@ PRI cont_judge() : ok | r, i, m, p
   la(ok ? string("PASS") : string("FAIL"))
   lo()
 
-PRI judge() | w, c, v, pk, b, ca, cb, sok, s, conv, x, ok, bt10, xp10
+PRI judge() | w, c, v, pk, b, ca, cb, sok, s, conv, x, ok
 ' PAD and SNIFF cell lines, gates and the G5 verdicts.
 '
 
-  p0(string("--- PAD cells (c0 = pad code at the driven J; STR; bit time x10 clocks; IDLE code; SOP 1-bit runs; self [2:0] at K, J) ---"))
+  p0(string("--- PAD cells (c0 = pad code at the driven J; span half-samples; bt10 tenths of a clock per bit; IDLE code; self [2:0] at K, J) ---"))
   repeat w from 0 to 3
     c := C_PAD0 + w
     pad_line(c)
-  ca := 0
-  cb := 0
-  repeat w from 0 to 3
-    repeat s from 0 to NREP - 1
-      if rread(C_PAD0 + w, s)
-        if tv(C_PAD0 + w, s, F_STRF) == 1
-          ca++
-        if tv(C_PAD0 + w, s, F_SOPF) == 1
-          cb++
-  ls(string("PAD PACING: stretched written hold (counted; voids selfK/selfJ only) "))
-  ld(ca)
-  la(string(" of 12, SOP pattern missing (voids that run's BIT TIME only) "))
-  ld(cb)
-  la(string(" of 12; baud 3932"))
-  lsync(C_PAD0, C_PAD0 + 1, C_SN0, C_SN0 + 3)
-  la(string("; baud 491"))
-  lsync(C_PAD0 + 2, C_PAD0 + 3, C_SN0 + 4, C_SN0 + 7)
-  lo()
   pk := cread(C_PAD0, F_STR) == 1 and cread(C_PAD0 + 3, F_STR) == 1
   ls(string("GATE PADKNOWN (W0 and W3 drive the stream: J, K, SE0, J with complementary J/K): "))
   la(pk ? string("PASS") : string("FAIL"))
@@ -1028,26 +1122,7 @@ PRI judge() | w, c, v, pk, b, ca, cb, sok, s, conv, x, ok, bt10, xp10
     else
       la(string("OTHER"))
     lo()
-  ' bit time
-  ls(string("VERDICT G5 BIT TIME (x10 clocks, measured vs 655360/baud):"))
-  repeat w from 0 to 3
-    la(string(" W"))
-    ld(w)
-    lc("=")
-    bt10 := cread(C_PAD0 + w, F_BT10)
-    xp10 := 655360 / wbaud(w)
-    if bt10 < 0 or bt10 == NONE
-      la(string("NO READING"))
-    else
-      ld(bt10)
-      lc("/")
-      ld(xp10)
-      if abs(bt10 - xp10) * 100 <= xp10 * BT_TOL_PCT
-        la(string(" BAUD FIELD"))
-      else
-        la(string(" MOVED ratio x1000 "))
-        ld(bt10 * 1000 / xp10)
-  lo()
+  bt_verdict()
   ' idle
   ok := TRUE
   x := FALSE
@@ -1082,9 +1157,11 @@ PRI judge() | w, c, v, pk, b, ca, cb, sok, s, conv, x, ok, bt10, xp10
   else
     la(string(" -> SD:4585 DISAGREE"))
   lo()
+  own_verdict()
+  rate_verdict()
   ' sniffer
-  p0(string("--- SNIFF cells (sniffer [2:0] at driver K / SE0 / J; driver self [2:0] at J; decode) ---"))
-  repeat c from C_SN0 to NCELL - 1
+  p0(string("--- SNIFF cells (sniffer [2:0] at the driver's K / SE0 / J; the driver's own [2:0] at the same points, premise PLACE; decode) ---"))
+  repeat c from C_SN0 to C_RT0 - 1
     sniff_line(c)
   ' SNIFFOK, D14-agnostic: for W0 and for W3, some sniffer setting reads the driver's SE0 as %100 and its
   ' J and K as a complementary pair (either way round) in every repeat; and some SNIFF cell decodes $A5 $5A
@@ -1092,7 +1169,7 @@ PRI judge() | w, c, v, pk, b, ca, cb, sok, s, conv, x, ok, bt10, xp10
   ' each readable whatever TRANSMIT reads.
   sok := (sline_ok(C_SN0) or sline_ok(C_SN0 + 1)) and (sline_ok(C_SN0 + 6) or sline_ok(C_SN0 + 7))
   x := FALSE
-  repeat c from C_SN0 to NCELL - 1
+  repeat c from C_SN0 to C_RT0 - 1
     if sdec_ok(c)
       x := TRUE
   sok := sok and x
@@ -1139,44 +1216,312 @@ PRI judge() | w, c, v, pk, b, ca, cb, sok, s, conv, x, ok, bt10, xp10
     else
       la(string("OTHER"))
     lo()
+  dec_verdict(sok)
 
-PRI lsync(a0, a1, b0, b1) | c, r, nret, nfail, mn, mx, v, k
-' Append the SYNC statistics of cells a0..a1 and b0..b1 (one baud's PAD and
-' SNIFF cells): runs whose SYNC needed more than one try and still released,
-' SYNC FAILs, and the release clocks min..max (GETCT after the v0 WYPIN
-' minus GETCT after the SYNC WYPIN).
+PRI bt_verdict() | w, c, v, mn, mx, xp
+' The BIT TIME verdict: per word the repeats' tenths, spans and classes, then
+' the word's reading (the classes compared, never the raw tenths).
 '
-' @param a0 - first PAD cell
-' @param a1 - last PAD cell
-' @param b0 - first SNIFF cell
-' @param b1 - last SNIFF cell
 
-  nret := 0
-  nfail := 0
+  ls(string("VERDICT G5 BIT TIME (per repeat: tenths, span, BF = within 3 % of 655360/baud, MV = moved):"))
+  repeat w from 0 to 3
+    c := C_PAD0 + w
+    xp := 655360 / wbaud(w)
+    la(string(" W"))
+    ld(w)
+    lbtreps(c, xp)
+    v, mn, mx := btcell(c, F_BT10, xp)
+    lbtv(v, mn, mx, xp, FALSE)
+    if w < 3
+      lc(";")
+  lo()
+
+PRI rate_verdict() | w, c, v, b, mn, mx, xp
+' The RATE verdict: W1 and W2 sampled at the other baud's cadence, each
+' repeat classed against the other baud's bit time; the word's decision with
+' its own-cadence BIT TIME.
+'
+
+  p0(string("--- RATE cells (PAD cells: W1 sampled at the 491 cadence, W2 at the 3932 cadence; only what the RATE reading uses) ---"))
+  repeat c from C_RT0 to C_RT0 + 1
+    rate_line(c)
+  ls(string("VERDICT G5 RATE (W1 at the 491 cadence, W2 at the 3932 cadence, against the other baud's bit time; the decision rests on the own-cadence BIT TIME):"))
+  repeat w from 1 to 2
+    c := C_RT0 + w - 1
+    xp := 655360 / rbaud(c)             ' the other baud's bit time
+    la(string(" W"))
+    ld(w)
+    la(string(" @"))
+    ld(rbaud(c))
+    lbtreps(c, xp)
+    v, mn, mx := btcell(c, F_BT10, xp)
+    lbtv(v, mn, mx, xp, TRUE)
+    b, mn, mx := btcell(C_PAD0 + w, F_BT10, 655360 / wbaud(w))           ' the own-cadence cell's class
+    lrate(v, b)
+    if w < 2
+      lc(";")
+  lo()
+
+PRI rate_line(c) | r
+' One rate cell's per-repeat values: STRUCT, span, bit time, the SOP-pattern flag.
+'
+' @param c - the rate cell
+
+  ls(string("CELL "))
+  cname(c)
+  la(string(":"))
+  repeat r from 0 to NREP - 1
+    la(string(" ["))
+    if not rread(c, r)
+      la(sname(tv(c, r, F_STAT)))
+      if tv(c, r, F_STAT) == ST_OK
+        la(string(" prm "))
+        ld(tv(c, r, F_PRM))
+    else
+      la(string("str "))
+      lt(tv(c, r, F_STR))
+      la(string(" span "))
+      lt(tv(c, r, F_SPAN))
+      la(string(" bt10 "))
+      lt(tv(c, r, F_BT10))
+      la(string(" sopf "))
+      lt(tv(c, r, F_SOPF))
+    la(string("]"))
+  lo()
+
+PRI lbtreps(c, xp) | r
+' Append a cell's per-repeat bit times: tenths, span and class against xp.
+'
+' @param c - the cell
+' @param xp - the reference, 655360 / baud
+
+  la(string(" ["))
+  repeat r from 0 to NREP - 1
+    if r
+      la(string(", "))
+    if not rread(c, r) or tv(c, r, F_BT10) == NONE
+      la(string("none"))
+    else
+      ld(tv(c, r, F_BT10))
+      la(string(" s"))
+      ld(tv(c, r, F_SPAN))
+      la(btclass(tv(c, r, F_BT10), xp) == BT_BF ? string(" BF") : string(" MV"))
+  la(string("] "))
+
+PRI lrate(v, b)
+' Append a rate cell's reading and the word's decision.
+'
+' @param v - the rate cell's btcell result against the other baud's bit time
+' @param b - the own-cadence cell's btcell result against its own baud field
+
+  la(string(" -> "))
+  if v == BT_BF and (b == BT_BF or b == BT_MOV)
+    la(string("CONFLICT (two bit times read for one word)"))
+  elseif v == BT_BF
+    la(string("D14 SETS THE RATE (the other baud's bit time)"))
+  elseif b == BT_BF
+    la(string("THE BAUD FIELD SETS THE RATE (own-cadence BAUD FIELD; this cell's result alone proves nothing)"))
+  elseif v == BT_MOV or b == BT_MOV
+    la(string("OTHER (a bit time at neither rate: see the cell lines)"))
+  else
+    la(string("NO READING (neither cell read a bit time)"))
+
+PRI btclass(x, xp) : y
+' One repeat's BIT TIME class.
+'
+' @param x - measured tenths of a clock per bit
+' @param xp - 655360 / baud
+' @returns y - BT_BF (within BT_TOL_PCT) or BT_MOV
+
+  if abs(x - xp) * 100 <= xp * BT_TOL_PCT
+    y := BT_BF
+  else
+    y := BT_MOV
+
+PRI btcell(c, f, xp) : v, mn, mx | r, x, cl, n
+' A word's BIT TIME: every repeat read with a bit time and the same class;
+' for MOVED the ratios also agree within BT_TOL_PCT.  The class is compared,
+' never the raw tenths (the span is measured in whole samples).
+'
+' @param c - the cell
+' @param f - the bit-time field
+' @param xp - 655360 / baud
+' @returns v - BT_BF, BT_MOV, CR_NOREAD or CR_VARIES
+' @returns mn - the smallest repeat's tenths (posx if none)
+' @returns mx - the largest repeat's tenths (negx if none)
+
   mn := posx
   mx := negx
-  repeat k from 0 to 1
-    repeat c from (k ? b0 : a0) to (k ? b1 : a1)
-      repeat r from 0 to NREP - 1
-        if tv(c, r, F_STAT) == ST_SYNC
-          nfail++
-        elseif tv(c, r, F_TRIES) > 1 and tv(c, r, F_TRIES) <> NONE
-          nret++
-        v := tv(c, r, F_SREL)
-        if v > 0
-          mn <#= v
-          mx #>= v
-  la(string(": SYNC retried and released "))
-  ld(nret)
-  la(string(", SYNC FAIL "))
-  ld(nfail)
-  la(string(", release clocks "))
-  if mx < 0
-    la(string("none"))
+  n := 0
+  v := 0
+  repeat r from 0 to NREP - 1
+    if rread(c, r) and tv(c, r, f) <> NONE
+      x := tv(c, r, f)
+      mn <#= x
+      mx #>= x
+      cl := btclass(x, xp)
+      if n == 0
+        v := cl
+      elseif cl <> v
+        v := CR_VARIES
+      n++
+  if v == CR_VARIES
+    return
+  if n < NREP
+    v := CR_NOREAD
+  elseif v == BT_MOV and (mx * 1000 / xp - mn * 1000 / xp) * 100 > (mn * 1000 / xp) * BT_TOL_PCT
+    v := CR_VARIES
+
+PRI lbtv(v, mn, mx, xp, rate)
+' Append a word's BIT TIME reading.
+'
+' @param v - btcell result
+' @param mn - smallest tenths
+' @param mx - largest tenths
+' @param xp - 655360 / baud (the other baud's, in a rate cell)
+' @param rate - TRUE in a rate cell: BF there is "at the other baud's bit time"
+
+  if v == CR_NOREAD
+    la(string("NO READING"))
+  elseif v == CR_VARIES
+    la(string("NO READING (VARIES)"))
   else
     ld(mn)
     la(string(".."))
     ld(mx)
+    lc("/")
+    ld(xp)
+    if v == BT_BF
+      la(rate ? string(" AT THE OTHER BAUD'S BIT TIME") : string(" BAUD FIELD"))
+    else
+      la(string(" MOVED ratio x1000 "))
+      ld(mn * 1000 / xp)
+      la(string(".."))
+      ld(mx * 1000 / xp)
+
+PRI ocell(c) : v | r, a, b, y, n
+' A PAD cell's own-receiver class: every repeat read with selfK and selfJ and
+' the same class.
+'
+' @param c - the PAD cell
+' @returns v - OR_J, OR_K, OR_OTH, CR_NOREAD or CR_VARIES
+
+  n := 0
+  repeat r from 0 to NREP - 1
+    if rread(c, r)
+      a := tv(c, r, F_SELFK)
+      b := tv(c, r, F_SELFJ)
+      if a == NONE or b == NONE
+        y := NONE
+      elseif a == %010 and b == %001
+        y := OR_J
+      elseif a == %001 and b == %010
+        y := OR_K
+      else
+        y := OR_OTH
+      if n == 0
+        v := y
+      elseif y <> v
+        v := CR_VARIES
+        return
+      n++
+  if n < NREP or v == NONE
+    v := CR_NOREAD
+
+PRI own_verdict() | w, s[4], cz[4], jcd[4], nr5, ok, allj, same, diff
+' The OWN RECEIVER verdict: which pad code the driver's own receiver calls J,
+' per word, from selfK/selfJ and the word's c0.
+'
+
+  ls(string("VERDICT G5 OWN RECEIVER (selfK/selfJ 10 bits into the K and J holds; the pad code it calls J):"))
+  nr5 := FALSE
+  ok := TRUE
+  repeat w from 0 to 3
+    s[w] := ocell(C_PAD0 + w)
+    cz[w] := cread(C_PAD0 + w, F_C0)
+    la(string(" W"))
+    ld(w)
+    lc("=")
+    if s[w] < 0 or cz[w] < 0 or (cz[w] <> %10 and cz[w] <> %01)
+      nr5 := TRUE
+      la(string("NR"))
+    elseif s[w] == OR_OTH
+      ok := FALSE
+      la(string("other"))
+    else
+      jcd[w] := s[w] == OR_J ? cz[w] : cz[w] ^ 3
+      lb(jcd[w], 2)
+      la(s[w] == OR_J ? string(" (its J)") : string(" (its K)"))
+  la(string(" -> "))
+  if nr5
+    la(string("NO READING (a word unread, varying, or its c0 not a complementary J)"))
+  elseif not ok
+    la(string("OTHER"))
+  else
+    allj := TRUE
+    same := TRUE
+    diff := FALSE
+    repeat w from 0 to 3
+      if s[w] <> OR_J
+        allj := FALSE
+      if jcd[w] <> jcd[0]
+        same := FALSE
+      if cz[w] <> cz[0]
+        diff := TRUE
+    if not diff
+      la(string("NOT SEPARABLE (every word's driven J has the same pad code)"))
+    elseif allj
+      la(string("FOLLOWS ITS OWN D14: it calls its driven J 'J' for every word, whichever pad code that is"))
+    elseif same
+      la(string("FIXED: it calls "))
+      lb(jcd[0], 2)
+      la(string(" J for every word, whatever its D14"))
+    else
+      la(string("OTHER"))
+  lo()
+
+PRI dec_verdict(sok) | w, m, x, nm, ne, nn, oth
+' The SNIFFER DECODE verdict: per word, the cell whose sniffer D14 equals
+' the driver's against the other.
+'
+' @param sok - SNIFFOK
+
+  ls(string("VERDICT G5 SNIFFER DECODE (per word: matched-D14 cell / other cell decodes $A5 $5A):"))
+  nm := 0                               ' words: matched only
+  ne := 0                               ' words: either
+  nn := 0                               ' words: a cell unread or varying
+  oth := 0
+  repeat w from 0 to 3
+    m := cread(C_SN0 + w * 2 + (1 - wd14(w)), F_DEC)
+    x := cread(C_SN0 + w * 2 + wd14(w), F_DEC)
+    la(string(" W"))
+    ld(w)
+    lc("=")
+    if m < 0 or x < 0
+      nn++
+      la(string("NR"))
+    else
+      la(m ? string("DEC") : string("NOT"))
+      lc("/")
+      la(x ? string("DEC") : string("NOT"))
+      if m == 1 and x == 0
+        nm++
+      elseif m == 1 and x == 1
+        ne++
+      else
+        oth++
+  la(string(" -> "))
+  if not sok
+    la(string("NO READING (SNIFFOK failed)"))
+  elseif nn
+    la(string("NO READING (a cell unread or varying)"))
+  elseif nm == 4
+    la(string("ONLY WITH THE DRIVER'S D14: a sniffer whose D14 differs from the driver's did not decode the packet"))
+  elseif ne == 4
+    la(string("WITH EITHER D14"))
+  else
+    la(string("OTHER"))
+  lo()
 
 PRI rconv(s) : conv | w, x, any
 ' The code a sniffer D14 setting calls J, the same for every driver word.
@@ -1264,23 +1609,36 @@ PRI pad_line(c) | r
       lc_code(tv(c, r, F_C0))
       la(string(" str "))
       lt(tv(c, r, F_STR))
-      la(string(" bt10(SOP) "))
+      la(string(" span "))
+      lt(tv(c, r, F_SPAN))
+      la(string(" bt10 "))
       lt(tv(c, r, F_BT10))
-      la(string(" bt10(holds, printed only) "))
-      lt(tv(c, r, F_BTS))
       la(string(" idle "))
       lc_code(tv(c, r, F_IDLE))
-      la(string(" sopa "))
-      lt(tv(c, r, F_SOPA))
       la(string(" selfK "))
-      lt(tv(c, r, F_SELFK))
+      lc3(tv(c, r, F_SELFK))
       la(string(" selfJ "))
-      lt(tv(c, r, F_SELFJ))
+      lc3(tv(c, r, F_SELFJ))
+      la(string(" strf "))
+      lt(tv(c, r, F_STRF))
+      la(string(" sopf "))
+      lt(tv(c, r, F_SOPF))
     la(string("]"))
   lo()
 
+PRI lc3(v)
+' Append a 3-bit status code, or "none".
+'
+' @param v - code or NONE
+
+  if v == NONE
+    la(string("none"))
+  else
+    lb(v, 3)
+
 PRI sniff_line(c) | r, v
-' One SNIFF cell's per-repeat values and its printed characterisation.
+' One SNIFF cell's per-repeat values and its decode (a cell value used by the
+' SNIFFER DECODE verdict).
 '
 ' @param c - the SNIFF cell
 
@@ -1301,7 +1659,11 @@ PRI sniff_line(c) | r, v
       lb(tv(c, r, F_SS), 3)
       la(string(" J "))
       lb(tv(c, r, F_SJ), 3)
-      la(string(" self "))
+      la(string(" driver "))
+      lb(tv(c, r, F_DK), 3)
+      lc(" ")
+      lb(tv(c, r, F_DS), 3)
+      lc(" ")
       lb(tv(c, r, F_DJ), 3)
       la(string(" n "))
       lt(tv(c, r, F_NB))
@@ -1314,16 +1676,6 @@ PRI sniff_line(c) | r, v
     la(string("decode NO READING"))
   else
     la(v == 1 ? string("DECODED") : string("NOT DECODED"))
-  v := cread(c, F_DJ)
-  la(string("; "))
-  if v == %001
-    la(string("SELF J"))
-  elseif v == %010
-    la(string("SELF K"))
-  elseif v < 0
-    la(string("self NO READING"))
-  else
-    la(string("self other"))
   lo()
 
 ' ---------------------------------------------------------------- names
@@ -1338,10 +1690,16 @@ PRI cname(c) | k, w
     la(string("CONT"))
     return
   w := cw(c)
-  la(k == K_PAD ? string("PAD W") : string("SNIFF W"))
+  if israte(c)
+    la(string("RATE W"))
+  else
+    la(k == K_PAD ? string("PAD W") : string("SNIFF W"))
   ld(w)
   la(string(" $"))
   lh4(xword(w))
+  if israte(c)
+    la(string(" @"))
+    ld(rbaud(c))
   if k == K_SNIFF
     la(string(" s14="))
     ld(cs1(c))
@@ -1547,7 +1905,7 @@ f_drv           dirl    #PAIR
 .rs             add     tries_, #1
                 setse1  #%001_000000 | PIN_DP   ' SE1 = the DP IN rises (SD:2255); clears the SE1 flag
                 wypin   #W_J, #PAIR             ' J on a J line: no change; its take raises the DP IN
-                getct   sy_                     ' the SYNC reference (release time, N15)
+                getct   sy_                     ' the SYNC reference for the release time
                 mov     t_, sy_
                 add     t_, sb_                 ' about 4 bits (SYNC_FS / SYNC_LS)
                 setq    t_                      ' timeout target (EF-020: event first C = 0, timeout first C = 1)
@@ -1572,8 +1930,12 @@ fe_hold         tjz     srel_, #.ns             ' no release (late, SYNC FAIL, C
                 sub     srel_, sy_
 .ns             mov     t_, p_tgo_
                 add     t_, p_hold_
-                addct1  t_, #0
-                waitct1
+                getct   n_
+                mov     d_, t_
+                sub     d_, n_
+                cmps    d_, #MIN_AHEAD  wc      ' C = the hold target near or passed (a stream that outlasted it): no wait
+        if_nc   addct1  t_, #0
+        if_nc   waitct1
 fe_fin          call    #f_off
                 mov     a_, rp_
                 add     a_, #R_FLATE * 4

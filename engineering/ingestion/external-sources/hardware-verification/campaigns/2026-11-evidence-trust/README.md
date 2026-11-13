@@ -56,3 +56,21 @@ that folder; every program was reviewed by a fresh reader to READY, and built wi
 Run sheets: `RUN-SHEET-VISIT-2.md` (five loads, no jumpers) and `RUN-SHEET-VISIT-3.md` (one load, jumpers).
 Visit 2 and Visit 3 ran on 2026-11-13. Their accepted results are EF-219 … EF-240; `RESULTS.md` lists them by program,
 with the held items (P-M M4 out-mode arms; P-G bit time, V2 and V3), their causes and the fixes the re-runs need.
+
+## Visit 4 — re-runs (three loads bare, one with jumpers P0→P2, P1→P3)
+
+The held Visit-2/3 items, plus the long filter taps P-N left without a verdict (Stephen chose the re-run on
+2026-11-13). Each program was edited in place: hardened against the defect that held it and widened to gather
+everything the load cheaply can, every printed field with a pre-registered reading. Designs are the "§V4"
+sections of `pm-design.md`, `pn-design.md` and `pg-design.md`; reviews `pm-review-v4-1.md`, `pn-review-v4-1.md`,
+`pg-review-v4-1.md` (all READY). The Visit-2/3 results stay reproduced by their commits (65e67b23, 2f464885,
+435ce3c1), not by the current files.
+
+| Program (`tests/`) | Questions | VO | Pins | Status |
+|---|---|---|---|---|
+| P-M M4 out-mode | the level each ADC/USB/serial smart mode holds the pin at in reset, OUT and TT by cell, every cell's set-up checked in-run | VO-J-083 | P3–P6 | READY, not run |
+| P-N long taps | filter capture lag at taps 10/14/19/22, all filters, lengths and edges, against the pre-registered cross-tap model; taps 1–7 fix its constant in the same load | VO-J-086 | P0–P7, P32–P47 (reads others as inputs only) | READY, not run |
+| P-G USB (bare) | bit time with D[14] alone, every word; DP IN after the first J; SOP-first start | VO-J-087, VO-J-088 | P0–P3 | READY, not run |
+| P-G3 USB (jumpers) | the same bit time through the jumpers (second observer) | VO-J-088 | P0–P3, jumpers | READY, not run |
+
+Run sheet: `RUN-SHEET-VISIT-4.md` (four loads).

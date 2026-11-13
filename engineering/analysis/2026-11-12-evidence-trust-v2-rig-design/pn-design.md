@@ -220,3 +220,394 @@ Checked against the code first. The worker, the inline PASM and the pins are unc
   - `v_prem` (both lengths; take the L3 cells all readable and following e = 130): `st0` 1, `nPrime` 0, `nref` 7 → `NO READING (no candidate fits every cell; a cell without a reading leaves some unrefuted)`; `premOk` FALSE → taps 14, 19, 22 print NO PREDICTION. Before: `NOT ESTABLISHED (no single e fits tap 10)`.
 - **SF-A controls.** The same record with the φ = 512 cell readable: m = 1 st 0 → `nfit` 1 → LONG `AGREES AT e = 130 mod 1024, NOT eStar`, PREMISE `FAILS: only e = 130 mod 1024 fits`. A lag of 1,500 at every φ, every cell readable: all eight candidates st 1 → `nref` 8 → LONG `DIFFERS AT EVERY e = eAll mod 128`, PREMISE `NOT ESTABLISHED`. True e = 2, every cell readable: m = 0 st 0, the rest st 1 → `HOLDS (e = eStar mod 1024 at tap 10; …)`.
 - **NB.** SEL filt0 fails (both runs lag 9), CTLT3 passes: `lad_ok()` FALSE → DEF filt1 (tap 5), filt2, filt3 print `WITHHELD`. Before: `NO PREDICTION (the model did not hold at taps 1..7)`. DEF filt0 (tap 0) still reads.
+
+## §V4 — Visit-4 long-tap amendment
+
+**Goal (Stephen, 2026-11-13).** Re-run the filter-lag capture so taps 10, 14, 19, 22 get a verdict, and collect every combination the run can cheaply reach. Every printed observable has a pre-registered reading.
+
+**Why a re-run.** Visit 2 printed `MODEL taps 1..7: INCONSISTENT ACROSS TAPS` (EF-225). That pre-registered branch switched every model reading above tap 7 to NO PREDICTION (`pn-analysis.md` §3.2, `pn-second-read.md` A3). Both readers then fitted the same cross-tap form after the run (`pn-analysis.md` §3.4, `pn-second-read.md` A2, RESULTS.md *Unexplained observations*). This build pre-registers that form. Its one constant c is fixed in the same load by filt0 at taps 1..7.
+
+**Build.** Same file, edited in place: `campaigns/2026-11-evidence-trust/tests/test-evidence-trust-pn-filter-lag-wrap-order.spin2`.
+- `pnut-ts -d` v1.55.12, exit 0, **28,454 bytes**, SHA-256 `e586d0486f37ae38e1c296566952ab6667918b384030520a66e0d7e1bceec770`. The in-place build and a `-d -l` build of a scratch copy are byte-identical. This is the build after review round 2 (V4.11).
+- Superseded builds:
+  - 25,774 bytes, `446ee250…0b8e`: half the Visit-2 settle.
+  - 25,778 bytes, `4d1ec240…7795`: the settle restored; reviewed in round 1.
+  - 28,246 bytes, `398bd27a…31e5`: after round 1; reviewed in round 2.
+- Listing: OBJ 19,228 bytes, VAR 397,468 bytes (1,600 records × 61 longs, plus the rest).
+  - The loaded image (28,454 bytes, interpreter included) plus VAR is 425,922 bytes.
+  - That leaves about 82 KB below the debugger's `$7C000` (507,904) for cog 0's stack.
+  - The worker stack is in VAR, and cog 0 does not recurse.
+- 2 DEBUG records, 8 of 10,746 bytes of DEBUG data. CLKMODE `$010009FB`.
+- Plan, run-time and trace script: `engineering/analysis/2026-11-12-evidence-trust-v2-rig-design/pn-v4-plan.py` (`python3 -I`).
+- The file name keeps "wrap-order" (Sacred Rule 5: no renaming). The N4 arm is no longer in the program.
+
+### V4.1 The model, and the frame of the phase
+
+For tap T ≥ 1, P = 2^T and N = 2, 3, 5 or 8 flip-flops:
+
+  **lag = (N − 1)·P + ((P/2 − c − ψ) mod P) + 2**
+
+| Term | Definition (as coded) |
+|---|---|
+| lag | (FX edge sample − REF edge sample) · K in one capture (`lagk`). K = 1 at taps 0..7 and 2^(T−7) above, so P/K = 128 |
+| ψ | g mod P (`psi_of`). g is the value of a GETCT executed from cog RAM as the instruction right after the DRVH (`getct gr`, `$FD63_D61A`, directly after `DRVH #32`). The worker records g for the last rise of each capture. All edges of a cell share ψ: they are H apart, H is a multiple of P, and CAR checks every REF interval = H/K. The model takes ψ from the rise for both edges |
+| gf | the GETCT right after the DRVL (`getct phi`, `$FD63_C81A`, directly after `DRVL #32`). `phi` is dead after `add t, phi`, and its register comes back to the method at END (`inline_pasm.yaml`:163, :303). `cap_timed` stores it in `R_GF`. FALL FRAME judges gf − (fall target) against δ, so the agent-facing claim that `drvl #pin / getct x` is in the rise's frame is measured, not assumed |
+| c | one integer for every tap, length, filter and edge direction. filt0 at taps 1..7, every phase at one sample per clock, gives c mod 2^T per tap; the taps must agree, which fixes c mod 128; c is taken in −64..63 (`fit_ladder`, gate CFIX) |
+| δ | g − (CT target of the WAITCT1 before that DRVH) (`dlt_of`); one value in every timed run (gate GPH). φ = target mod P is the rig's schedule, and c + δ is c in that target frame |
+
+- **Why ψ, not φ or "the CT at which OUT changed".** No instruction can read the CT at which OUT changes. A GETCT in the next instruction slot can be read, and an agent can write the same two instructions (`drvh #pin` / `getct x`) and apply the formula to x. φ is the rig's internal WAITCT1 target; it includes the WAITCT1 release and the DRVH, so it is not portable.
+- **Expected values (not a verdict reference).**
+  - Visit 2's fit was c = −10 in the analysis's sign convention (`+ c`), which is **c = +10** in this sign convention (`− c`), in the target frame.
+  - The timed code before the DRVH is unchanged. The GETCT comes after the DRVH, so it moves nothing the pin sees.
+  - So the expected values are c + δ = 10 and c = 10 − δ.
+  - No reading compares against 10. A comparison with Visit 2 is left to the analysis.
+- **Applicability (header).** The model applies to a clock-aligned source: an edge the cog makes with DRVH/DRVL at a CT it can read. For any other edge, only the band (N−1)·P + 2 .. N·P + 1 applies.
+  - ψ was measured with the DRVH/DRVL and the GETCT executing from cog RAM, the GETCT as the very next instruction.
+  - Hub execution, Spin2 `pinhigh()`/`getct()`, and a GETCT that is not the next instruction are not covered. They are in the header's NOT MEASURED list and carry into the EF's Applicability.
+- **Tap 0** is N + 1 (EF-095), held by CTLT and CTLP. The formula is stated for T ≥ 1.
+
+### V4.2 What the cells separate
+
+- **Quantisation bound.** The measured lag is K·(j_FX − j_REF). Each j is the index of the first sample at or after the edge. For any alignment of the sample grid, |measured − true lag| < K. FITS therefore uses |lag − model| < K, which is exact at K = 1. `pn-v4-plan.py` checks this with quantised values at grid offsets 0 to 7.
+- **The wrap pair.** Phase index 8 sits at φ = (P/2 − x) mod P and index 9 one clock later. Here x = c + δ, taken from the LAD records before the first tap-8 run (`plan_wrap`). With c fixed, ψ is P/2 − c at index 8 (model D = 0, the least lag) and P/2 − c + 1 at index 9 (D = P − 1, the greatest).
+  - Suppose the true constant at tap T is c + d, with d in (−P/2, P/2).
+  - For d > 0, index 8 moves by about P − d, and index 9 by about −d.
+  - For d < 0, index 9 moves by about −(P − |d|), and index 8 by about |d|.
+  - The large move is at least P/2 = 64K, far beyond one sample. The small move is within one sample when |d| < K, up to the one sample of quantisation (V4.2's bound). So the small one may or may not be off; the large one always is.
+  - So FITS fixes c to the clock at every tap ≥ 8, and that includes c ± 128 (review round 1, trace 2: index 8 fits only if d mod P is in {0, −1, …, −(2K−1)}, index 9 only if it is in {0, …, 2K−1}).
+  - This replaces Visit 2's PREMISE test, which could only see e mod 1024 at tap 10.
+- **The c window.** c is taken in −64..63 from c mod 128. The two other values that share c mod 128 and lie within ±128, c + 128 and c − 128, are pre-registered (N10).
+  - When a set reads OTHER and every cell has a reading, `v_fit` re-judges every cell at c + 128 and at c − 128 (`cell_fits`).
+  - If either fits every cell, it prints `OTHER - FITS THE MODEL AT c ± 128 INSTEAD (c lies outside -64..63 …)`.
+  - At tap 8 the two are one value mod 256, so c + 128 is the one named.
+
+| Alternative | What the run shows | Reading |
+|---|---|---|
+| No P/2 term: one offset for all taps, the reading of SD:2780 that EF-225 found does not hold at taps 1..7 | every cell at taps ≥ 8 is off by about P/2 (tap 22, 8 ff: +2,064,392 or −2,129,912 at the spread phases; `pn-v4-plan.py`) | OTHER |
+| c at tap T is c + d, d ≠ 0 (c ± 1, c ± 128 …) | the wrap pair, at tap 22 (`pn-v4-plan.py` at grid offset 3): c + 1 → index 8 off by +4,194,302, index 9 −1 (fits); c − 1 → index 9 off by −4,194,305, index 8 −2 (fits); c + 128 → index 8 off by +4,161,534, while index 9 is −128 plus up to one sample of quantisation (−32,769 at offset 3, so just past K; at other offsets it can be inside K, and at taps ≥ 15, K ≥ 256 > 128); c − 128 → index 9 off by −4,194,305 | OTHER, or OTHER - FITS AT c ± 128 |
+| Period other than P, or no phase dependence | the eight spread phases j·P/8 | OTHER |
+| Length term other than (N − 1)·P | all four lengths at taps 10, 14, 19, 22 | OTHER |
+| filt1..filt3 unlike filt0 | FT exact at taps 1, 2, 4..7; LONG filt r against the model and against filt0's cell | DIFFERS / OTHER |
+| Filter not settled before the capture (settle 2·(N+2)·P, as Visit 2; V4.6) | an extra FX edge | CAR → NO READING, never a reading |
+| Set-up slip in a condition word (the P-M class) | HUBSET / WRPIN / NCO word decoded against the cell | RIG FAIL CW |
+
+### V4.3 Cells (1586 runs; `pn-v4-plan.py` rebuilds the count from the same loops)
+
+| Group | Cells | Purpose |
+|---|---|---|
+| CTLT | construction T: unfiltered ×3; filt0 L0..L3 tap 0 ×3; filt0 L2 tap 3 ×3 (18) | EF-095 control, CTLT3 |
+| NIB | construction P unfiltered, xlead + 0..3 (4) | edge follows its CT target; low nibble first |
+| CTLP | construction P: unfiltered ×2; filt0 L0..L3 tap 0 ×2 (10) | construction P reproduces EF-095 |
+| SEL | filter r at L0 T0, the others L3 T0, `%1rr`, ×2 (8) | `%1rr` reads filter r; HUBSET RR/LL land |
+| LAD | filt0, **every phase**: taps 1..4 at L0..L3 (120), taps 5..7 at L0 and L3 (448) (568) | fixes c (CFIX); BAND at every phase, which fills EF-225's "taps 5–7, phases other than the eleven" |
+| FT | filt1..filt3 × taps 1, 2, 4, 5, 6, 7 × L0, L3; every phase at taps 1, 2, eight phases j·P/8 at taps 4..7 (228) | EF-226 extended beyond taps 0 and 3, cell for cell against LAD |
+| SWEEP | filt0 L0, taps 8, 9, 11, 12, 13, 15, 16, 17, 18, 20, 21 × 10 phases (110) | the model at every tap 8..22 not in LONG |
+| LONG | filt0..filt3 × L0..L3 × taps 10, 14, 19, 22 × 10 phases (640) | the target: every filter, length and edge at the long taps; filt2 L2 T19 and filt3 L3 T22 are their Table 30 settings |
+
+- Every cell has both edge directions: 2 rises and 2 falls at taps 0..7, 1 rise and 1 fall above.
+- **Order:** controls → LAD → FT → `plan_wrap` (prints the WRAP PLAN line) → SWEEP → LONG taps 10, 14, 19 → **INTERIM REPORT** → LONG tap 22 → **FINAL REPORT**.
+- **RAW lines stream.** Each RAW line prints as its run ends, so a session lost at tap 22 still keeps everything before it.
+- **The interim report** protects the verdicts as well (N2). `report(FALSE)`, called from `run_n1` before the first tap-22 run:
+  - judges every gate, then every reading, over the runs made so far;
+  - skips only tap 22's two LONG lines;
+  - is gated exactly as the final report.
+  - The final report (`report(TRUE)`) repeats everything over all 1,586 runs and supersedes it.
+  - The interim report is the record only when a session is lost during the tap-22 runs.
+
+**Kept, and why.**
+- CFG and CERT (pins).
+- CTLT, NIB, CTLP: construction P and the 4-pin decode, which every cell uses.
+- SEL: every filt1..3 reading needs `%1rr` → filter r.
+- CTLT3: ties construction P to EF-095's construction above tap 0, which every tap > 0 reading needs.
+
+**Dropped, and why.** All accepted, and none is a control for the long-tap arm:
+- N4 (EF-228).
+- AF and DEF (EF-227). AF must precede every HUBSET, and the Table 30 settings at taps 19 and 22 are still measured inside LONG with explicit HUBSET.
+- ID and T3 (EF-226; SEL stays as the selection control).
+- PREMISE, replaced by the wrap pair.
+- LAD L1 and L2 at taps 5..7. EF-225 has them at eleven phases, and the length term is tested at all four lengths at the long taps.
+
+### V4.4 Gates (TRUE/FALSE assignments, line numbers in this build)
+
+| Flag | TRUE | FALSE | Effect when FALSE |
+|---|---|---|---|
+| `cfgOk` (CFG) | `check_words` :1058 | :1060, :1062, :1064, :1066, :1068, :1070 | RIG FAIL CFG, nothing runs |
+| `certDone` | `launch` :658 (via `run_cert` :634) | :427, `launch` :651 | RIG FAIL CERT, nothing else runs |
+| CAR (`car`, per run) | :1292 | :1294, :1296, :1299, :1302, :1307, :1312, :1314, :1317, :1320, :1322 | that cell NO READING |
+| CW (`cw_ok` per run; `cwOk`) | :1339; `v_cw` :1510 | :1346, :1348, :1351, :1353, :1359, :1363, :1365; :1510 | every reading WITHHELD (`timed_ok`) |
+| `ctltOk` (CTLT) | `v_ctlt` :1534 | :1544, :1546 | every reading WITHHELD |
+| `nibOk` (NIB) | `v_nib` :1563 | :1566, :1568, :1572, :1574, :1578 | every construction-P reading WITHHELD |
+| `ctlpOk` (CTLP) | `v_ctlp` :1594 | :1604, :1606 | every construction-P reading WITHHELD |
+| `selOk[r]` (SEL) | `v_sel` :1675 | :1655 | filter r's readings WITHHELD; SEL filt0 also LAD, BAND, MODEL, CFIX, FT and every comparison with filt0 |
+| `ctlt3Ok` (CTLT3) | `v_ctlt3` :1711 | :1730, :1736, :1747, :1752, :1754, :1767, :1769 | every reading for taps > 0 WITHHELD |
+| `gphOk` (GPH) | `v_gph` :1816 | :1816 | every model reading WITHHELD (`lad_ok`); FALL FRAME WITHHELD |
+| `cwSrc` (wrap plan) | `plan_wrap` :537 | :429, :540 | CFIX fails |
+| `lagSt[t]` | 0 :2049 | 1 :2045 (out of band or c varies) · 2 :2047 (CAR failed, or `lagCells[t]` ≠ the planned `lad_nl(t)·2^t`, N11) | MODEL FAILS / NO READING |
+| `modelSt` | 0 :2072 | 1 :2070 · 2 :2066 · 3 :2068 | CFIX fails unless 0 |
+| `cfixOk` (CFIX) | `v_cfix` :2084 | :2084 | every SWEEP/LONG model reading WITHHELD |
+| `bInterim` (line prefix) | `report` :1131 (interim pass) | :430, `report` :1204 | — (every line of the interim pass starts `INTERIM `) |
+
+- **Composite gates:**
+  - `timed_ok` (:1615) = CFG ∧ CW ∧ CTLT ∧ NIB ∧ CTLP. It also gates XINIT FRAME and SRC VS REF.
+  - `lad_ok` (:1621) = `timed_ok` ∧ CTLT3 ∧ SEL filt0 ∧ GPH. It gates BAND, LAD, MODEL and CFIX.
+  - `cmp_ok(r)` (:1627) = `timed_ok` ∧ CTLT3 ∧ SEL filt0 ∧ SEL r. It gates FT and LONG vs filt0; neither needs c.
+  - `v_fit` gates on `lad_ok` ∧ CFIX ∧ SEL r. FALL FRAME gates on `timed_ok` ∧ GPH.
+- **Order in `report`.** CW, CTLT, NIB, CTLP, SEL ×4, CTLT3, GPH, `fit_ladder`, CFIX (:1146–:1155), and only then the first reading (XINIT FRAME, FALL FRAME, SRC VS REF, then the ladder). The order is the same in the interim and the final report.
+- **What CFIX checks.**
+  - The ladder holds under its gates.
+  - The wrap pair was planned at x = c + δ.
+  - `plan_wrap` runs `fit_ladder` on the same LAD records without gates. CFIX re-checks that its x equals `cStar + deltaV`, so the plan's reference is checked in-run.
+  - The third branch ("planned at x ≠ c + δ") is a code-consistency check, not a silicon outcome, and it is unreachable when the other two conditions hold (N5). With GPH passed, every δ is equal, so `plan_wrap`'s `dl` = `deltaV`; with `modelSt` = 0 at report time, the same LAD records gave 0 at plan time. The source comment says so.
+
+### V4.5 Pre-registered readings
+
+NO READING always means that a cell of the set has no usable capture (CAR failed, the run hung, or the cell is missing from the plan) and no readable cell decides the reading. It says nothing about the model there. WITHHELD always means that a gate the reading depends on failed. Anything else prints OTHER or DIFFERS with the raw values.
+
+| Line | Readings |
+|---|---|
+| CW / GPH / CFIX | PASSED \| RIG FAIL |
+| CTLT, CTLP, CTLT3 / NIB | REPRODUCED / PASSED \| RIG FAIL (as Visit 2) |
+| XINIT FRAME (`v_xinit`; tr − tx − xlead over every construction-P run with CAR; gates nothing) | ONE VALUE v CLOCKS IN EVERY RUN \| VARIES (min..max) \| NO READING \| WITHHELD. Visit 2's analysis found `tr − tx` = 64·K + xs − 6 in every row (`pn-analysis.md`:23), so v = −6 is the expected value |
+| FALL FRAME (`v_fall`; gf − (tr + 2H(np−1) + H) against GPH's δ; gates nothing) | SAME FRAME AS THE RISE (one value, = δ) \| DIFFERS FROM THE RISE (min..max) \| NO READING \| WITHHELD |
+| SRC VS REF (`v_srcref`; SRC own-IN sample − REF sample on every edge of every K = 1 construction-P run with CAR; gates nothing) | SAME SAMPLE ON EVERY EDGE (relative routing adds no clock) \| ONE OTHER VALUE v SAMPLES ON EVERY EDGE \| VARIES (min..max) \| OTHER (new levels differ on n edges) \| NO READING \| WITHHELD. Visit-2 RAW rows show SRC = REF edge for edge (e.g. #2: 143 462 783 1102 on both) |
+| SEL r | SELECTS FILT r \| READS ANOTHER FILTER (lag 9) \| OTHER \| NO READING \| WITHHELD |
+| BAND T N (every LAD tap and length; all 2^T phases) | FILLS THE BAND (least (N−1)·2^T + 2, greatest N·2^T + 1) \| PART OF THE BAND \| OUTSIDE THE BAND \| NO READING \| WITHHELD. This is the Visit-2 "printed, not judged" line, now judged. |
+| LAD T | MODEL HOLDS, c = x mod 2^T \| OUT OF BAND (n edges) \| c VARIES (n edges) \| NO READING \| WITHHELD |
+| MODEL taps 1..7 | HOLDS FOR TAPS 1..7, c = x (c mod 128, −64..63, both frames printed) \| INCONSISTENT ACROSS TAPS \| FAILS \| NO READING \| WITHHELD |
+| FT r T | SAME AS FILT0 AT TAP T (every cell, edge for edge) \| DIFFERS (n cells) \| NO READING \| WITHHELD |
+| SWEEP T; LONG T filt r | **FITS THE MODEL** (every edge of every cell within one sample, the wrap pair included; largest \|lag − model\| printed) \| **OTHER - FITS THE MODEL AT c + 128 INSTEAD** \| **OTHER - FITS THE MODEL AT c − 128 INSTEAD** (c lies outside −64..63; tried only when cells are off and every cell has a reading) \| **OTHER** (each off cell printed with L, φ, index, ψ, lag, model, lag − model) \| NO READING \| WITHHELD |
+| LONG T filt r vs filt0 | SAME AS FILT0 WITHIN ONE SAMPLE (\|lag r − lag filt0\| ≤ K on every edge) \| DIFFERS (each cell printed) \| NO READING \| WITHHELD |
+
+- **Ordering.** A set with any off or differing cell prints OTHER or DIFFERS even when other cells have no reading. A NO READING cell never counts toward FITS, SAME or HOLDS.
+- **Repeat-class rule.** Two quantised lags of one cell type are compared by class: within one sample, ≤ K. FT and the K = 1 ladder compare exactly, because at one sample per clock the lag is an exact integer with no quantisation: NIB and CTLP prove that every edge lands on its clock.
+- **Every RAW field and what judges it** (B1):
+
+  | RAW field | Judged by |
+  |---|---|
+  | cell identity: group, f, L, T, ph, i, K, xs, r | the plan; CW and CAR read them |
+  | `hw`, `fx`, `nco` | CW |
+  | `done`, `bytes`, `late`, `pad`, `null`, `tr&(P-1)`, the ref and fx edges and counts | CAR |
+  | `src` count (construction P) and edges (construction P at K = 1 only) | CAR (the count) and SRC VS REF (the edges). At K > 1 the line prints the count alone (R2-B1). Construction-T lines print no `src`: P32 is a smart pin there, and its own-IN lane is not judged |
+  | `tr-tx-xl` | XINIT FRAME |
+  | `g-tr` | GPH |
+  | `gf-tf` | FALL FRAME |
+  | `psi`, `lag` | the model readings |
+  | `CAR ok/FAIL`, `CW ok/FAIL` | the gates |
+
+  Under V4.2's bound the grid offset cannot change a reading, so XINIT FRAME is a determinism observation and gates nothing.
+- **Interim and final.** Every gate and reading line prints in both reports (tap 22's LONG lines only in the final). Every interim line starts with `INTERIM ` (R2-N3), so the two can never be confused. The final supersedes the interim. The interim one is the record only for a session lost during the tap-22 runs, and a reader who uses it says so.
+- **c ± 128 sub-reading** (R2-N1). It fixes c ± 128 only to one sample, not to the clock, because the wrap pair sits at the ladder's c. The reading text says so.
+- **Truncated lines** (N1). `LB_N` is 640; a line that would be longer ends in `~` (`lc`). The readings read the records, never the printed lines.
+- **What a FITS at tap T ≥ 8 establishes:**
+  - the lag at the eight spread phases within K clocks;
+  - c at tap T equals the taps-1..7 c to the clock;
+  - both edge directions;
+  - for LONG, all four lengths and that filter.
+
+### V4.6 Run time, hang limits, trims
+
+**Estimate.** `pn-v4-plan.py` estimates run time, not silicon timing. A short run costs 14.5 ms: Visit-2's measured rate of about 10.6 ms per short run, plus about 3.9 ms for the streamed RAW line (Visit-2 log timestamps). A long run adds 2·(N + 2)·P of settle (Visit 2's setting, restored by the arbiter's ruling), about P of wait to the XINIT target, and (2N + 3)·P + 192K of capture.
+
+| Arm | s |
+|---|---|
+| CTLT + NIB + CTLP + SEL | 0.6 |
+| LAD | 8.2 |
+| FT | 3.3 |
+| SWEEP | 4.8 |
+| LONG tap 10 / 14 / 19 / 22 | 2.3 / 2.7 / 13.9 / **94.6** |
+| **Runs total** | **130** |
+
+- **Reports.** Two passes, each roughly 5–10 s (estimate; the comparisons with filt0 use `find`, which scans up to the matched run):
+  - the interim report before tap 22, about 115 lines;
+  - the final report, about 125 lines.
+  - `pn-v4-plan.py` does not model them.
+- **Expected end:** about 150 s after the load.
+- **Session size, for the run sheet.** About **1,950 lines and 530 KB** of log (review round 2, by hand from the report routines): 1,586 RAW + about 160 interim + about 175 final + about 20 header and banner lines, at about 270 bytes a line. That is against Visit 2's 628 lines and 133 KB. The largest log of this campaign so far is 266 KB. Review round 1 (Q3) found no link risk: about 25 KB/s at peak, against 2 Mbaud.
+- **Hang limits:**
+  - Per run (computed in `leg`): 300 ms + 2·(settle + 2P + xlead + capture). That is 300 ms at taps 0..7 and 2,102 ms for tap 22, 8 flip-flops; the longest run is about 0.9 s (`pn-v4-plan.py`, LONGEST and LIMIT lines).
+  - A run over its limit is stopped, prints `HUNG`, reads NO READING, and the session continues.
+  - **Operator: the only stop rule is no new line for 10 s** (N3). The longest silence is about 1 s: `plan_wrap`'s ladder fit, one tap-22 run, or the slowest report step.
+  - Elapsed time is not a stop rule. A session in which every tap-22 run hit its limit would still finish, at about 160 × 2.1 s for that arm, and must not be cut off.
+
+**What was trimmed, and why:**
+
+| Trim | Saving | Why |
+|---|---|---|
+| SWEEP at 2 flip-flops only | about 3× SWEEP | the length term is tested at four lengths on the four long taps |
+| FT at L0 and L3, eight phases at taps 4..7 | about 400 runs | the extremes of length, and the comparison is cell for cell |
+| One pulse (2 edges) at taps ≥ 8 | about 2× long time | as Visit 2; both directions are present |
+| Taps 23..31 not run | — | tap 23 costs about 0.5 s per 2-flip-flop cell, and tap 31 is 10.7 s per period |
+| N4, AF, DEF, ID, T3, PREMISE, LAD L1/L2 at taps 5..7 | about 160 runs | accepted or replaced (V4.3) |
+
+Nothing at taps 10, 14, 19, 22 was trimmed. All 4 filters × 4 lengths × 10 phases × 2 edges are kept.
+
+**Not trimmed: the settle.** The first build halved the settle to (N + 2)·P, which saved about 22 s at tap 22. The arbiter ruled it back to Visit 2's 2·(N + 2)·P on 2026-11-13. The run is meant to be robust first, and 22 s of bench time costs little against losing the tap-22 arm to unsettled filters. `leg` :619 sets `R_SETTLE = 100 + (2·(N + 2)·2^T)/200` µs, the Visit-2 expression.
+
+### V4.7 Hand traces (judging code; constructed δ = 4, so c = 10 − 4 = 6 in the GETCT frame)
+
+`pn-v4-plan.py` reproduces every number here with the program's formulas (`pred_c`, the implied c of `fit_ladder`, the FITS rule).
+
+**c-fixing cell (LAD).** Visit-2 RAW #112: LAD f0 L0 T3 φ5, lag 15 on 4 edges; N 2, P 8, K 1.
+- CAR as Visit 2 (#112).
+- `psi_of`: g = tr_last + 4 with tr ≡ 5 mod 8, so ψ = (5 + 4) & 7 = 1.
+- `fit_ladder`: d = 15 − 8 − 2 = 5, in 0..7. ck = ((4 − 1) − 5) & 7 = 6. `lagC[3]` = 6.
+- The other seven phases come from the formula (Visit 2 logged 12 / 17 / 15 at φ0 / φ3 / φ5, #107 / #110 / #112): lags 12, 11, 10, 17, 16, 15, 14, 13 give ck = 6 at every phase, so `lagMix` = 0.
+- With all 32 tap-3 cells in band and CAR ok: `LAD tap 3: … MODEL HOLDS, c = 6 mod 8`. BAND tap 3, 2 flip-flops: lag 10..17 = model band 10..17 over 8 phases → FILLS THE BAND.
+- Tap 7, L3 (Visit-2 #324 / #329 / #334, φ 0 / 64 / 127, lags 952 / 1016 / 953): ψ = 4 / 68 / 3, and ck = 6 at each.
+- Across taps: `lagC[7]` & 7 = 6 = `lagC[3]` (and likewise every adjacent pair), so `modelSt` 0, `cMod` 6, `cStar` 6.
+- `MODEL taps 1..7: HOLDS FOR TAPS 1..7, c = 6 (c mod 128 = 6 …; target frame c + delta = 10)`.
+- `v_cfix`: `lad_ok` TRUE; `modelSt` 0; `plan_wrap` saw the same records, so `cwSrc` is TRUE and `cwTr` = 6 + 4 = 10 = `cStar + deltaV` → CFIX PASSED.
+- **Repeated-identical record.** Lag 15 at all eight phases. At φ0, ψ = 4 and d = 5, so ck = (4 − 4 − 5) & 7 = 3 ≠ 6 → `lagMix` > 0 → `LAD tap 3: c VARIES` → `modelSt` 2 → MODEL FAILS → RIG FAIL CFIX → every SWEEP/LONG fit line prints `reading: WITHHELD`. FT and LONG vs filt0 still read.
+- **Varying-across-taps record.** Tap 4 gives c = 13 mod 16; 13 & 7 = 5 ≠ 6 → INCONSISTENT ACROSS TAPS → RIG FAIL CFIX.
+- **Out of band.** A lag of 9 at tap 3, 2 flip-flops: d = −1 → `lagNob` → OUT OF BAND.
+
+**Long-tap cells (LONG T22 filt0 L3, N 8, P 4,194,304, K 32,768).**
+- **φ = P/2 (index 4).** Visit-2 raw lag 33,521,664 (AF/DEF #17 / #460, the same setting). ψ = 2,097,156. Model = 7P + ((P/2 − 6 − ψ) & (P − 1)) + 2 = 7P + (P − 10) + 2 = 33,554,424. lag − model = −32,760, and |−32,760| < 32,768 → this cell fits.
+  - φ = P/4 gives model 30,408,696 against Visit-2's 30,375,936, and 3P/4 gives 32,505,848 against 32,473,088. Both are −32,760 → fit.
+- **Wrap pair.** Index 8: φ = (P/2 − 10) & (P − 1) = 2,097,142, ψ = 2,097,146 = P/2 − 6, D = 0, model 29,360,130.
+  - With the REF edge 1 to 7 clocks after a sample instant, the measured value is 29,360,128, so lag − model = −2 → fit.
+  - Index 9: φ 2,097,143, model 33,554,433, measured 33,554,432, lag − model = −1 → fit.
+- **Reading.** All 40 cells fit → `reading: cells 40, fit 40, off 0, no reading 0, largest |lag - model| 32760 clocks: FITS THE MODEL`.
+- **Alternatives:**
+  - True c = 7: index 8 lag − model = +4,194,302 → `off cell #… i8 …` line → OTHER.
+  - True c = 5: index 9 is off by −4,194,305 → OTHER.
+  - No P/2 term: every spread cell is off by +2,064,392 or −2,129,912 → OTHER (`pn-v4-plan.py`).
+- **NO READING.** One tap-22 cell HUNG (done ≠ DONE_V) fails CAR → `nnr` 1, `noff` 0 → NO READING. The same set with one other cell off → OTHER (the ordering rule).
+
+**Tap-10 cell.** LONG T10 L0 φ256 (index 2), N 2, K 8: ψ 260, model 1024 + ((512 − 6 − 260) & 1023) + 2 = 1,272. That equals Visit-2's raw 1,272 exactly → fit.
+
+**SWEEP tap 8 (K 2).**
+- Wrap pair φ 118 / 119, ψ 122 / 123: models 258 / 513.
+- At grid offsets 0 and 1, index 9 measures 514 or 512, so lag − model = ±1 < 2 → fit.
+- c = 7 would put index 8 at 258 + 255 → OTHER.
+
+**LONG vs filt0.**
+- filt2 tap 19 L2 φ P/4, K 4,096: filt2 2,224,128 against filt0 2,224,128 → same.
+- 2,228,224 (one sample, 4,096) → still within one sample.
+- 2,232,320 (two samples) → `differ cell` line → DIFFERS.
+
+**FT.**
+- filt1 T5 L3 φ8 equal to the filt0 LAD T5 L3 φ8 cell on all 4 edges → counts equal.
+- One edge one clock different → DIFFERS (exact compare at K 1).
+- filt0's cell CAR FAIL → `nnr` → NO READING if nothing differs.
+
+**CW.**
+- LONG f2 L2 T19: hw `$4000_0153`. (hw >> 9) = `$20_0000` = FILT_BASE >> 9; (hw >> 7) & 3 = 2 = r; (hw >> 5) & 3 = 2 = L; hw & 31 = 19 = T.
+- fx `$60C0_0000`: >> 28 = `%0110`; (>> 21) & 7 = 6 = 4 + r; & `$0F1F_FFFF` = 0.
+- nco `$0008_0000`: klog 12; << 12 = `$8000_0000`; >> 19 = 1.
+- hh = 7·2^19 is a multiple of P, ≥ (5 + 2)·P; np 1 → ok.
+- A slip that built the word as `FILT_BASE | r << 7 + l << 5 | t`, a precedence error, gives a different RR/LL. The decode mismatches → `CW FAIL` on the RAW line → RIG FAIL CW → every reading WITHHELD.
+
+**GPH.**
+- Every timed run with CAR gives g − tr_last = 4 → PASSED, deltaV 4.
+- One run reading 6 → `4..6 - RIG FAIL GPH` → every model reading WITHHELD.
+- FT and LONG vs filt0 still read: they use `cmp_ok`, not GPH.
+
+**XINIT FRAME (`v_xinit`, `xin_of`).** Visit-2 RAW #112: `tr-tx` 58, K 1, xs 0, so xlead = 64 and tr − tx − xlead = −6.
+- At tap 22, `tr-tx` 2,097,146 with xlead 64·32,768 = 2,097,152 also gives −6. NIB xs 3: tr − tx 61, xlead 67 → −6.
+- So every run reads −6 → `ONE VALUE -6 CLOCKS IN EVERY RUN`.
+- One run at −5 → `VARIES (-6..-5)`. Nothing is withheld either way.
+- CW fails → `timed_ok` FALSE → WITHHELD.
+
+**FALL FRAME (`v_fall`, `dlf_of`).** Constructed: LAD T3 L0 φ5, tr = 8m + 5, H 64, np 2. The last fall's target is tr + 2·64·1 + 64 = tr + 192.
+- With the DRVL path timed like the DRVH path, gf = tr + 192 + 4, so gf − tf = 4 = δ.
+- Every run 4, with GPH passed at δ 4 → `SAME FRAME AS THE RISE (4 clocks in every run)`.
+- A fall path one clock slower in every run → 5 everywhere → `DIFFERS FROM THE RISE (5..5)`.
+- GPH failed → WITHHELD.
+- The pin edge timing is unchanged: the GETCT follows the DRVL.
+  - At taps 0..7 the next rise's ADDCT1 still comes about 8 clocks after the DRVL, against H ≥ 64.
+  - CAR's REF-interval check (H/K exactly) is untouched, because the targets did not move.
+
+**SRC VS REF (`v_srcref`).** Visit-2 RAW #2 (`L1 T5 ph0`): src 143 462 783 1102, ref 143 462 783 1102.
+- Per edge: (143 >> 1) − (143 >> 1) = 0, and so on, with the same new levels (bit 0).
+- Every K = 1 construction-P run alike → `SAME SAMPLE ON EVERY EDGE (relative routing adds no clock)`.
+- REF one sample later everywhere → `ONE OTHER VALUE -1 SAMPLES ON EVERY EDGE`.
+- A level mismatch on one edge → `OTHER (… direction differs on 1 …)`.
+- K > 1 runs are not counted (quantised).
+
+**c window (`cell_fits`, N10).** Tap 22, true c = cStar + 128 at grid offset 3 (`pn-v4-plan.py`, ALT c + 128):
+- Index 8 is off by +4,161,534 and index 9 by −32,769, so `noff` 2.
+- Every cell has a reading, so `offP` is computed: at c + 128 every cell fits → `OTHER - FITS THE MODEL AT c + 128 INSTEAD`.
+- With one tap-22 cell HUNG, `nnr` 1, so nothing is tried (`offP` −1) → `OTHER (the off cells above)`.
+
+**Interim report.** The runs before tap 22 are 18 + 4 + 10 + 8 + 568 + 228 + 110 + 480 = 1,426, so the tap-22 runs are #1426–#1585. `run_n1` calls `report(FALSE)` when `t` first equals `T_LAST` (22), before run #1426.
+- It prints `=== INTERIM REPORT …`, the gates and readings over runs #0–#1425, the LONG header `taps 10, 14, 19 (tap 22 not yet run)`, and `=== INTERIM GATES: …`. It prints no RESTORE line.
+- If the session is lost at run #1,500, this block holds every verdict below tap 22.
+- If it is not lost, `=== FINAL REPORT …` repeats everything over runs #0–#1,585 and adds tap 22.
+
+**HUBSET guard (`hub_filt`, N9).** `DEF2` `$4000_0153` >> 28 = `%0100` → issued. A word of 0 (a missing `R_HW`) >> 28 = 0 → not issued. CW then fails the run, because `hw` does not decode to its cell.
+
+### V4.8 Verification done here
+
+- Builds: `pnut-ts -d` in place, and `pnut-ts -d -l` on a scratch copy. Same SHA-256.
+- The listing rows in the header OPCODES block were re-read from that `.lst` (`cap_timed` at hub `$009DC`–`$00A77`, SETXFRQ to the interpreter's RET; round 2 moved it 6 bytes and changed no long):
+  - registers `$1E0..$1EF` = cmd xfrq xlead per phi hh np budget | late tx tr gr | addr t n t1;
+  - `DRVH #32 $FD64_4059` is followed by `GETCT gr $FD63_D61A`;
+  - `DRVL #32 $FD64_4058` is followed by `GETCT phi $FD63_C81A` (D field `$1E4` = phi);
+  - DJNZ `$FB6F_DDF6` (−10 instructions, back to `.pulse`);
+  - the JMP byte offsets are +8 and −28, unchanged;
+  - every other long is as before; there is no hub instruction between the first WAITCT1 and the last DRVL.
+- The CW decode constants are themselves checked by CFG: `CFG_FXN >> 28 = FX_A_REL2` and `CFG_FXN & FX_OTHER_MASK = 0`, both at :1069.
+- The precedence grep found every mix of `* / //` or `+ -` with `& | ^` in code fully parenthesised. The hits are :590, :719, :925, :929, :933, :1048, :1263, :1278, :1311, :1321, :1347, :1362, :1468, :1782, :1791, :1948, :2039, :2063 and :2596; the other hits are header text and strings.
+- `pn-v4-plan.py` rebuilds the 1,586-run plan, the run-time table, the per-run limits and every trace number in V4.2 and V4.7.
+
+### V4.9 Open risks for the reviewer
+
+1. **Settle.** This risk is closed by the arbiter's ruling: the settle is Visit 2's proven 2·(N+2)·P (V4.6). It was CAR-clean at taps 19 and 22 in Visit 2. An unsettled filter would still read NO READING through CAR, never a wrong reading.
+2. **The GETCT frame.** δ is assumed one value because the timed section is deterministic. GPH checks it. The fall's frame is now measured: GETCT after the DRVL, read as FALL FRAME. The earlier "no free register" was wrong: `phi` and five other registers are dead before the first DRVL.
+3. **Adaptive wrap placement.** `plan_wrap` uses the ladder before any gate is judged. The WRAP PLAN line prints x only, as a planning value: no c and no CFIX outcome are printed before the gates (B3). If the ladder gives no single c, the pair sits at P/2 and P/2 + 1, and CFIX fails, so every model reading at taps ≥ 8 is WITHHELD while the raw values are kept. CFIX requires the plan's x = c + δ.
+4. **The one-clock claim of the wrap pair** assumes the filter's shift instant is deterministic to the clock. Visit 2 showed this at taps 1..4, every phase. A ±1-clock jitter at a long tap would print OTHER with lag − model ≈ ±P at one wrap cell; the off-cell line would show it.
+5. **Memory and output.**
+   - VAR 397,464 B (1,600 records × 61 longs) plus the 28,246-byte image leaves about 82 KB of stack below the debugger.
+   - The log will be about 500 KB, larger than any earlier log in this campaign. The debugger output path is unchanged (`zstr_` of a hub buffer, 8 bytes of DEBUG data).
+   - That pnut-term-ts flushes its log as it goes is not verified. The interim report protects the verdicts if it does.
+6. **Run time** (130 s plus readings) is computed, not timed. The per-run limits are computed too.
+7. **Report-time scans** are O(runs²) at worst (`find` inside FT and LONG vs filt0, about 0.7 M record reads). That is estimated at a few seconds.
+8. **No reading compares c with Visit 2's fitted value.** A comparison against a post-hoc value in a source comment would carry history, so it is left to the analysis. Both frames are printed for it.
+9. **Not measured** (header): taps 23..31; lengths 3/5/8 and filt1..3 at the SWEEP taps; lengths 3, 5 at taps 5..7; the B input; a smart-pin mode on the pin; capture modes other than 4-pin; edges that are not clock-aligned; ψ from hub execution, from Spin2 `pinhigh()`/`getct()`, or with a GETCT that is not the next instruction; the own-IN lane of a pin in a smart mode; the absolute CT of the shift instant (c includes the OUT → pin → IN path); one board.
+10. **More judging code.** The interim report, three frame readings and the c-window sub-reading add judging code in cog 0, which is where this campaign's rig defects have sat. Each is hand-traced in V4.7. A delta review should trace `v_srcref`'s edge loop (`nedge <# 4`) and the `offP`/`offM` gating in `v_fit`.
+
+### V4.10 Review round 1 (`pn-review-v4-1.md`, NOT READY on B1–B3)
+
+Each item was checked against the code before it was acted on. All were accepted. Arbiter rulings 2026-11-13: B1 as below; B2 measure, do not strike; B3 a plan value only; N2, N3, N4 and N6 as specified; every other N item accepted unless shown wrong (none was). Line numbers in this table are those of the round-1 build (28,246 bytes, `398bd27a…31e5`). Round 2 shifted them by up to 11 lines (V4.11); V4.4 and V4.8 carry the current numbers.
+
+| Id | Ruling | Change |
+|---|---|---|
+| **B1(a)** | Accepted | New reading XINIT FRAME (`v_xinit` :1829, `xin_of` :1244): tr − tx − xlead, ONE VALUE / VARIES / NO READING / WITHHELD; gates nothing. The RAW field is now `tr-tx-xl`, the judged quantity |
+| **B1(b)** | Accepted, the reading option (it gives a usable fact: does relative-A routing add a clock against the pin's own IN) | New reading SRC VS REF (`v_srcref` :1914): SAME SAMPLE / ONE OTHER VALUE / VARIES / OTHER (direction) / NO READING / WITHHELD, over every edge of K = 1 construction-P runs |
+| **B1(c)** | Accepted | `raw_line` prints `src` only on construction-P runs; a construction-T line has no `src` field. The header's RAW-field list maps every field to its judge |
+| **B2** | Accepted, measured (arbiter) | `getct phi` right after `drvl #SRC` (:834); `rec[R_GF] := phi` after `end` (:847); new record long `R_GF` before `R_ESRC` (REC_W 61); `gf-tf` on the RAW line; new reading FALL FRAME (`v_fall` :1871, `dlf_of` :1238): SAME FRAME AS THE RISE / DIFFERS FROM THE RISE / NO READING / WITHHELD. Listing re-read: DJNZ −10, JMPs +8 / −28, the edge timing unchanged; CAR's interval check is untouched (the targets did not move). The "(or DRVL)" model text now names a measured frame |
+| **B3** | Accepted | `plan_wrap` prints `WRAP PLAN: … x = <x> (a planning value from the LAD records, not a reading; gate CFIX judges it after the last run)`, or `(the LAD records gave no planning value)`. No c, delta or CFIX text before the gates |
+| N1 | Accepted | `LB_N` 640; `lc` marks a full line with `~` in its last character |
+| N2 | Accepted (arbiter) | Interim report: `report(FALSE)` before the first tap-22 run (`run_n1` :503), every gate then every reading over the runs so far, tap 22 skipped, the same gating; `report(TRUE)` at the end supersedes it. Header and V4.3, V4.5 say when the interim one is the record |
+| N3 | Accepted (arbiter) | The only stop rule is "no new line for 10 s" (header HOW TO RUN, V4.6); the 240 s rule is gone; about 150 s is given as the expected end, not a stop |
+| N4 | Accepted | V4.2 text and table: c + 128 puts index 8 off by P − 128; index 9 is −128 plus up to one sample of quantisation, inside or just past K; at taps ≥ 15 the index-9 part is within K. The header's alternatives paragraph says the same |
+| N5 | Accepted | V4.4 and a source comment at CFIX's third branch: a code-consistency check, unreachable when GPH passes and the ladder holds |
+| N6 | Accepted (arbiter) | The script is versioned at `engineering/analysis/2026-11-12-evidence-trust-v2-rig-design/pn-v4-plan.py`; every citation names that path |
+| N7 | Accepted | Memory: image 28,246 + VAR 397,464, so about 82 KB below `$7C000` (Build line, risk 5) |
+| N8 | Accepted | Header APPLICABILITY and NOT MEASURED: ψ measured from cog RAM with the GETCT as the next instruction; hub execution and Spin2 `pinhigh()`/`getct()` not covered (V4.1, risk 9) |
+| N9 | Accepted | `hub_filt` (:679): a HUBSET is issued only when D[31:28] = `%0100`; `set_filters` and `restore_filters` use it. The header's HUBSET paragraph says so |
+| N10 | Accepted, pre-registered | `cell_fits` (:2269) and the `offP`/`offM` branch of `v_fit`: OTHER - FITS THE MODEL AT c ± 128 INSTEAD, tried only when cells are off and every cell has a reading (V4.2, V4.5, V4.7) |
+| N11 | Accepted | `fit_ladder` :2038: `lagSt` 2 (NO READING) when `lagCells[t]` ≠ `lad_nl(t) << t`, so a missing LAD cell cannot count toward HOLDS (unreachable while PLAN cannot fail) |
+
+### V4.11 Review round 2 (`pn-review-v4-1.md` "Round 2", NOT READY on R2-B1)
+
+Arbiter rulings 2026-11-13: R2-B1 option (a); R2-N1, R2-N2 and R2-N3 as below. No PASM change: the `cap_timed` block is long for long the same, and moved 6 bytes to hub `$009DC`. Line numbers are those of this build.
+
+| Id | Ruling | Change |
+|---|---|---|
+| **R2-B1** | Accepted, option (a) | `raw_line` (:1442–:1448) prints the SRC edge positions only when `R_KLOG` = 0, where SRC VS REF judges them. At K > 1 (the 750 SWEEP and LONG runs) it prints `src n`, the count alone, which CAR judges. The header's RAW-field map (:246–:248) says so |
+| R2-N1 | Accepted | The c ± 128 reading text (:2413, :2415) now adds "c ± 128 is fixed only to one sample, not to the clock: the wrap pair sits at c". The header's pre-registered text (:235–:237) says the same. Reason: the wrap pair was placed for the ladder's c, so under c ± 128 it sits 128 clocks from that value's discontinuity |
+| R2-N2 | Accepted | Run-sheet estimate (the reviewer's, by hand): 1,586 RAW + about 175 final-report + about 160 interim-report + about 20 header and banner lines ≈ **1,950 lines, about 530 KB**. V4.6 carries it. The stop rule is unchanged |
+| R2-N3 | Accepted, prefix (arbiter) | Every line the interim pass prints starts with `INTERIM `. `report` sets `bInterim` (:1131) at its first line and clears it after its last (:1204); `ls` (:2556) prepends the prefix. Every printed line starts with `ls`, through `p0` or directly, so no interim line can lack it, and no RAW or final line can carry it. The final report's lines carry no prefix |
+
+**Diff of this round (Spin2 only).** Header text at :235–:237 and :246–:248; OBJ/VAR row (:287); VAR `bInterim` (:409); `bInterim := FALSE` in `main` (:430); `report` :1121–:1122, :1131 and :1204; `raw_line` :1439–:1448; `v_fit` :2413, :2415; `ls` :2556–:2557.
+
+**Build:** `pnut-ts -d` v1.55.12, exit 0, **28,454 bytes**, SHA-256 `e586d0486f37ae38e1c296566952ab6667918b384030520a66e0d7e1bceec770`. A scratch `-d -l` build is byte-identical. Listing: OBJ 19,228, VAR 397,468, DEBUG 2 records / 8 bytes, CLKMODE `$010009FB`. Headroom below `$7C000`: 507,904 − 28,454 − 397,468 = 81,982 bytes.
+
+**Hand traces:**
+- **R2-B1.** A LONG T22 run with NSRC 2 prints `| src 2 | ref 2: …`. A LAD T3 run prints `| src 4: 143 270 399 526 | ref 4: …`, as before.
+- **R2-N3.**
+  - Interim: `report(FALSE)` sets `bInterim` TRUE, so the first line prints `INTERIM === INTERIM REPORT …` and, for example, `INTERIM CW PASSED: …` and `INTERIM LONG tap 19 filt3 vs filt0 …`. The last line is `INTERIM === INTERIM GATES: …`. Then `bInterim` is FALSE, and the next tap-22 RAW line prints `RAW #1426 …` with no prefix.
+  - Final: `report(TRUE)` sets `bInterim` FALSE, so no prefix appears.
+  - `report` has no early return, so the flag is always cleared.
