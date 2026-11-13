@@ -11,8 +11,8 @@ tree, the plan, `engineering/analysis/2026-11-10-bench-catalogue.md` and the ing
 `engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt`; HM = the hardware-manual text; served paths
 are under `deliverables/ai/P2/`, `sp/` = `architecture/smart-pins/`, `SP` = `architecture/smart_pins.yaml`.
 
-**Status: proposed, awaiting Stephen's word on the cuts.** The KEEP rigs are built meanwhile; a CUT reversed
-later adds an arm, it does not undo work.
+**Status: decided.** Stephen accepted all eleven cuts on 2026-11-12 ("yes accept all 11 cuts"). The CUT
+rows get no rig and no VO row; their served "not documented" lines are cut in Phase 2's sweep.
 
 ## KEEP (15 rows)
 
