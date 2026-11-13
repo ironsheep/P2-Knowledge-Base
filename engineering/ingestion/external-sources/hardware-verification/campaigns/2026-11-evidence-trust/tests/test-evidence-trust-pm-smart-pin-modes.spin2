@@ -1,0 +1,2751 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pm-smart-pin-modes.spin2
+''   Purpose....  Smart-pin mode questions on a bare board, relative routing:
+''                M3a  can Z be less than X in %10101;
+''                M3b  scope %11010: Z above the 8-bit sample, and whether the
+''                     ADC input mode must be set separately;
+''                M4   what the pin drives while DIR is low in %11000..%11011,
+''                     %11101, %11111 (%11100 and %11110 as documented cells);
+''                M5   is a phase written by WXPIN during reset kept after DIRH
+''                     in %00111 (%00110 alongside);
+''                M6   %11100 / %11101 with B = the pin's own read state;
+''                M9   the measured relation from X, Y and the clock to the
+''                     %00110 output period, against pre-registered models.
+''                Pins P3, P4, P5 and P6 only.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached, no
+  wiring.  Build pnut-ts -d (v1.55.12).  Cog 0 supervises and prints; no
+  other cog has the debugger (DEBUG on P62/P63).  Every run is a fresh worker
+  cog (COGINIT COGEXEC_NEW) started from one of two cog images, A or B; each
+  image is padded to $1F8 longs (COGINIT loads $000..$1F7, SD:376) with an
+  absolute jump to its own trap, which writes TRAP to the record, so a
+  runaway is loud.  The worker records raw
+  values only and writes DONE last; cog 0 stops a worker that has not
+  finished in 400 ms and reports the run HUNG.  Cog 0 computes every verdict
+  and prints every raw value before it.  All worker code runs from cog RAM.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt,
+    S55 = engineering/ingestion/sources/spin2-v55/spin2-v55-text.txt, cited by
+    line.  A/B selectors SD:3731-3755; "the resultant A drives IN in
+    non-smart-pin modes" SD:3767; TT SD:3774-3805 (smart modes: x0 output
+    disabled, x1 enabled, regardless of DIR; non-DAC 0x SMART/OUT drives);
+    mode list and "* OUT signal overridden" SD:3807-3843; TT governs output
+    enable regardless of DIR SD:3858.  %00110 SD:4000-4014 (phase "even during
+    reset" :4006); %00111 SD:4017-4031 (no "even during reset" :4023);
+    %10011 SD:4208-4226; %10101 SD:4229-4254; %11000/%11001 SD:4257-4264;
+    %11010 SD:4509-4548 (":4546 RDPIN/RQPIN always returns the 8-bit sample");
+    %11011 SD:4577-4593; %11100 SD:4640-4660 (held low in reset :4660);
+    %11101 SD:4663-4677; %11110 SD:4684-4714 (held high in reset :4714);
+    %11111 SD:4717-4725.  Symbols S55:1426-1561 (P_ADC_GIO/VIO/1X :1466-1469).
+    Accepted results: EF-097 (Y written in reset is in force for %10011,
+    %10101 and the other counter modes; its raw log debug_261009-123933
+    lines 119-122 also show %10101 Z = 462 and 126 with X = 2600); EF-098
+    (%00111 with Y = 0, IN raised with Y > 0); EF-090 (%11100 word written in
+    reset is sent, A selector rig); EF-019 (NCO phase pair); EF-024 (GIO and
+    VIO bracket the ADC scale, about 16 % and 82 %); EF-013.
+
+  PINS  P3 (observer of P4's read state: plain, A = +1; that is P4's pad
+    only while P4's low-level mode is logic, M = 0), P4 (pin under test), P5
+    (source, partner, measuring pin, or in M4 the observer of P4's PAD:
+    P_LOGIC_B_FB, B = the pair partner's pad, SD:3869, S55:1458), P6
+    (observer of P5's read state: plain, A = -1; the clock pin of M6 RX-K;
+    in M4 outside the USB pair, a plain Hi-Z pad read by its own TESTP).
+    Every relative selector the rig writes reaches only these four: P3+1,
+    P4+1, P4+2, P5-1, P6-1; the B input of P5 is P4 (the P4/P5 pair).
+    pins_ok() checks every mode word against the pin it is written to, and
+    the worker images' constant words against CON, before anything runs.  The worker addresses pins only by immediates P3..P6.  Cog 0 runs
+    PINCLEAR on P3..P6 before and after every run and at the end.
+
+  CONTROLS (each can fail; a failed family control prints RIG FAIL)
+    CTL-PATH  P4>P3, P5>P6, P5>P4, P4>P5, P6>P4: source driven high reads
+              1024 of 1024, driven low reads 0, every repeat.  Gates every
+              family.
+    M4 CTL    cell 0: P4 driven high in normal mode after a LOW pre-charge
+              -> 1024 on P3; cell 1: driven low after a HIGH pre-charge -> 0;
+              cells 2, 3: P4 and P6 normal mode, DIR low (Hi-Z) after a high
+              and a low pre-charge -> FLOATS (1024 then 0) on P3 and on P6.
+              Gates M4.  The %11100 and %11110 cells are documented
+              conformance cells, not gates.
+    M4R       the pad route for the ADC-mode arms, before they are read.
+              P5 = P_LOGIC_B_FB, DIR low.  Route gate: plain P4 driven high /
+              low over the opposite pre-charge -> P5 1024 / 0; plain Hi-Z ->
+              P5 F and P6 own pad F; P4 in normal mode with P_ADC_1X driven
+              (DIR high, OUT) -> P5 1024 / 0.  Failed -> every %11000,
+              %11001, %11010 cell is NOT SEPARABLE (not RIG FAIL for M4).
+              ADC loading (a reading, per OUT 0 and OUT 1): P_ADC_1X P4, DIR
+              low, pre-charged high and low.  Premise EXERCISED only when P3
+              (P4's read state = the ADC's bits) is strictly between 0 and
+              1024 in both cells of every repeat, else NOT EXERCISED (ADC
+              idle) and the loading reading is NOT SEPARABLE.  Exercised:
+              P5 F -> NO LOAD SEEN; P5 L, H or X -> LOAD SEEN (class).
+    M5        per mode: N (no phase) minus A (phase written after DIRH) >= 4
+              base periods, and the overflow period equal (+-20) in N, A, K.
+    M6        TX-K+ (P_PLUS1_B, 32 transitions on P5): >= 6 pad transitions
+              and IN; TX-K- (no clock): <= 1 transition and the pad at W1's
+              LSB (1); RX-K+ (A = P5, B = P6, 8 software clocks): word $A5
+              and IN; RX-K- (no clock): no IN.
+    M3a       Y=%00 arms: four measurements, the fourth a nonzero whole
+              number of T = 256 clock periods (+-4).  Model-free: every
+              model, with or without a restart on the RDPIN acknowledge
+              (EF-015 found one in %10010), gives k * T, k >= 1.  The z of
+              measurements 2..4 are printed, not judged against a model.
+    M3b       ADC: mean(R-GIO) + 64 <= mean(R-VIO), both in 8..247;
+              digital: C-DH and C-DL each constant (max-min <= 2) and their
+              means 128 or more apart.  Rail premise per side of the input-
+              mode reading: |R-1XH - R-VIO| <= 12, |R-1XL - R-GIO| <= 12,
+              else that side NOT SEPARABLE.
+    M9        M9C: P4 toggled by the cog (REP DRVNOT [WAITX]); the run's own
+              GETCT gives half = dt / count; Z of P5 (%10011, N periods) must
+              equal N * 2 * half +-2, with IN, every repeat.
+    REP       3 repeats per arm; readings must agree, else NO READING.
+    HUNG / TRAP make the arm NO READING.  NO READING, NOT SEPARABLE, NOT
+    OBSERVABLE and RIG FAIL are non-results and never count toward a
+    headline.
+
+  PRE-REGISTERED READINGS (anything else prints OTHER with raw values)
+    M4 cell class from the pre-high and pre-low reads of one pad (1024 reads
+      each): H = 1024 and 1024 (held high), L = 0 and 0 (held low), F = 1024
+      and 0 (follows the pre-charge: floats), X = anything else; N = the
+      in-cell float control (P6's own Hi-Z pad, pre-charged the same) failed
+      (non-pair modes only).  HELD means drive OR pull: the rig cannot tell
+      a strong drive from a pull (SD:4583, :4599 name 15k pull-downs in
+      %11011), and every H/L reading prints that rider; in the ADC-mode arms
+      the rider reads "drive, pull or ADC input load".  The pad read: P3
+      for %11011 (P4; P5 on P6), %11101, %11111 (M = 0); P5 (P_LOGIC_B_FB)
+      for %11000, %11001, %11010, whose P4 carries P_ADC_1X so P3 would read
+      the ADC's output (EF-071), never classified.
+      Per mode and pin, codes for (TT00 OUT0, TT00 OUT1, TT01 OUT0, TT01 OUT1):
+        F F L H  AS THE TT RULE (TT=%00 floats; TT=%01 holds the pad at OUT)
+        F F F F  FLOATS AT TT=%00 AND %01
+        F F L L  TT=%01 HOLDS LOW REGARDLESS OF OUT
+        F F H H  TT=%01 HOLDS HIGH REGARDLESS OF OUT
+        F F H L  TT=%01 HOLDS AT NOT OUT
+        L or H at TT=%00 (no X, N)  HELD WITH TT=%00
+        any N  NOT SEPARABLE;  ADC mode with M4R failed  NOT SEPARABLE;
+        else OTHER.
+      Documented cells: %11100|P_OE OUT 1 and 0 -> L L = AS DOCUMENTED (held
+      low, SD:4660); %11110|P_OE -> H H = AS DOCUMENTED (held high, SD:4714).
+    M5 (B = 100, Y = 2^28, phase $C000 in X[31:16]): fin = clocks from the
+      Y write to the first IN; fpad = to the first pad high.  K's fin within
+      B of A's and at least S-B from N's (S = fN - fA) -> KEPT; within B of
+      N's and at least S-B from A's -> LOST; else OTHER.  The same on fpad
+      when fpad separates (S >= 4B); fpad and fin disagreeing -> NOT
+      SEPARABLE.  Expected: A ~4B; N ~16B (fin), ~8B (fpad, %00110 only).
+    M6 TX-S (W1 $A5 in reset, W2 $3C after DIRH, no B selector):
+      pad last 1, <= 1 transition -> NO SHIFT; last 0, <= 2 -> ONE SHIFT ON
+      ITS OWN RELEASE RISE; >= 3 -> SELF-CLOCKED; else OTHER.  Premise: pad 0
+      before DIRH (c_pre = 0), else NOT SEPARABLE.
+    M6 RX (8 bits of $A5, X[5] per arm): RX-a (B own pad, undriven): no IN ->
+      NOT OBSERVABLE, IN -> WORD WITHOUT A DRIVEN B (raw).  RX-b (B own pad
+      driven by own OUT, A = P5): $A5 -> WORD OF THE PATTERN; no IN -> NO
+      WORD; else GARBAGE.  RX-c0/c1 (A = B = own pad, own OUT pulses):
+      $00 -> ZEROS, $FF -> ONES, no IN -> NO WORD, else OTHER.  Premise for b,
+      c: the own pad read 1 after each of 8 OUT highs and 0 after each low.
+    M3a (X = 1100; source P5 %00110 period T = 256; PM = 1280 = ceil(X/T)*T;
+      s = P5's first rise after DIRH of P4, measured on P6 within the loop
+      period p):  Y=%00: W (X counts wall clocks from the start) predicts
+      z1 = ceil((X - s)/T)*T, P (X counts clocks inside periods) predicts
+      PM; LL (s > X): z1 = 0 -> EMPTY MEASUREMENT COMPLETES, z1 = T -> FIRST
+      PERIOD ONLY, z1 = PM -> P.  A W prediction that changes over [s-p-4,
+      s+16] or equals PM -> NOT SEPARABLE.  Expected: W E 1024, W L 512.
+      Three verdicts, kept apart:
+        M3a-late (the served case, the headline): z1 of the Y=%00 arms E, L,
+          LL: Z CAN BE LESS THAN X (z1 < X in k of n) / Z1 >= X IN EVERY
+          READ ARM; model X COUNTS CLOCKS INSIDE PERIODS (all P) / X COUNTS
+          WALL CLOCKS FROM THE START (all W, WA, WB) / MIXED / any read arm
+          fitting no model -> MIXED / OTHER naming the arm(s); NOT SEPARABLE
+          arms are counted and printed, not used.
+        M3a-restart (characterization): z2..z4 of the Y=%00 arms below X.
+        M3a-gap (characterization): any Z below X in Y=%01..%11 (one pin,
+          gaps between periods; EF-097's log already shows the two-pin case).
+    M3b  Z above bit 7 (OR and AND of every read): BITS 31..8 ZERO / CONSTANT
+      $v / VARY.  Input mode, high side: |R-1XH - DH| < 12 or |R-1XH -
+      R-VIO| > 12 -> NOT SEPARABLE; |O-H - DH| <= 3 -> DIGITAL; |O-H -
+      R-1XH| <= 12 -> ADC; else OTHER; low side likewise with O-L, R-1XL, DL,
+      R-GIO.  Both DIGITAL -> NEEDED; both ADC -> NOT NEEDED.  C flag
+      (characterization): 64 of 64 set when the mean < 64 (armed, A = 16), 0
+      otherwise -> AS THE ARMING TABLE; mean 56..72 -> NEAR THRESHOLD; else
+      NOT AS TABLE.  O-FH / O-FL (characterization: undriven pad, no input
+      mode, P4 pre-charged high / low first, so the arm before leaves no
+      charge; settle 1,000 clocks, so release to the last read is about
+      44 us, inside the 62 us over which M4 proves a pad keeps its charge):
+      both within 3 of DH / DL -> FOLLOWS THE PRE-CHARGE; within 3
+      of each other -> INDEPENDENT OF THE PRE-CHARGE, DIGITAL HIGH / DIGITAL
+      LOW / ADC RANGE / OTHER; else OTHER.
+    M9  P0 = floor(X * 2^32 / Y); N periods per measurement = 2^22 / P0
+      (2^23 for X = 1000), at least 8; the reading is the second
+      measurement z2.  Models, total clocks for N periods: M0 = N*X*2^32/Y
+      (the SD mechanism at face value), M1 = N*(X+1)*2^32/Y, M2 = N*X*2^31/Y
+      (doubled Y), M3 = N*(X+1)*2^31/Y; a model matches when |z2 - Mk| <=
+      X + 6.  Per cell: the matching set; none -> NO MODEL MATCHES.  Verdict:
+      AND of the read cells' sets: one -> READING Mk; none -> NO SINGLE MODEL
+      FITS EVERY READ CELL (cells with no model: n); several -> UNRESOLVED.
+      Back-to-back check (characterization): the wall time between the two
+      completions minus z2 <= 64 -> BACK-TO-BACK, else GAP.
+      Grid rule (fixed before the run, applied in the arm table): X in 1, 2,
+      3, 10, 100, 1000; Y from $7FFF_FFFF, $4000_0000, $2000_0000,
+      $1555_5555, $0400_0000, $0123_4567, $0001_0000; a cell is kept when
+      every model's period is >= 4 clocks (the chain is proven at 4 by M9C)
+      and P0 <= 2^20: 31 cells.
+
+  NOT MEASURED  M1, M2, M3c, M4-in, M7, M8 (cut by the need screen).  USB
+    device mode; drive strength (HELD = drive or pull); TT=%00 for
+    %11100/%11110; other pins (the VO's second pair P32-P47 is not built),
+    clocks, boards.
+
+  HOW TO RUN
+    Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
+    once, about 5 s of test time (M9 is about 4.8 s of it) plus the output,
+    about 420 lines; a run that hangs adds 0.4 s; nothing is written to
+    flash.  No power-cycle needed.  Output: legend, HUNG/TRAP lines if any,
+    then per family the RAW lines and readings, the VERDICT lines, PINS,
+    and "=== END ===".  A line ending in "~" overflowed the line buffer.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001
+
+  ' the only pins any step may touch
+  PN_O3           = 3                   ' observer of P4's pad
+  PN_T4           = 4                   ' pin under test
+  PN_S5           = 5                   ' source / partner / measuring pin
+  PN_O6           = 6                   ' observer of P5's pad; RX-K clock
+  PN_LO           = PN_O3
+  PN_HI           = PN_O6
+
+  ' plain-mode routing words: the A input drives IN (SD:3767)
+  W_O3            = P_PLUS1_A           ' P3 reads P4
+  W_O6            = P_MINUS1_A          ' P6 reads P5
+  W_4F5           = P_PLUS1_A           ' P4 reads P5
+  W_5F4           = P_MINUS1_A          ' P5 reads P4
+  W_4F6           = P_PLUS2_A           ' P4 reads P6
+  N_PATH          = 1024
+
+  ' M4-out
+  W_ADC1          = P_ADC | P_ADC_1X
+  W_ADCX1         = P_ADC_EXT | P_ADC_1X
+  W_SCO1          = P_ADC_SCOPE | P_ADC_1X
+  W_USB           = P_USB_PAIR
+  W_SRX           = P_SYNC_RX
+  W_ARX           = P_ASYNC_RX
+  W_STX           = P_SYNC_TX | P_OE
+  W_ATX           = P_ASYNC_TX | P_OE
+  X_ADC           = %00_0111            ' SINC2 sampling, 128 clocks (SD:4264)
+  X_SCO           = (48 << 10) | (16 << 2) ' B 48, A 16, 68-tap (SD:4538-4544)
+  X_USB           = $C000 | $0F5C       ' host, full speed, 12 Mbps at 200 MHz (SD:4583-4587)
+  X_SRX           = %0_00111            ' 8 bits, sample before the B edge (SD:4671, :4675)
+  X_ARX           = (1736 << 16) | 7    ' 115,200 baud, 8 bits (SD:4723-4725)
+  X_STX           = %0_00111            ' continuous, 8 bits (SD:4650, :4654)
+  X_ATX           = (1736 << 16) | 7
+  TT01            = %01 << 6            ' P_OE (S55:1525)
+  W_5B            = P_LOGIC_B_FB        ' on P5, DIR low: IN = logic level of B, the pair partner P4's pad (SD:3869, S55:1458)
+  W_A1N           = P_ADC_1X            ' normal mode, ADC 1x: the M4R ADC-pad cells
+  F_OUT           = %001
+  F_PRE           = %010
+  F_DRV           = %100                ' normal-mode drive of P4 only
+  N_HALF          = 512
+  N_CELL          = 2 * N_HALF          ' reads per pin per cell
+  CL              = 5                   ' longs per M4 cell: P4 word, P5 word, P6 word, X, flags
+  N_M4C           = 12
+  N_M4R           = 10
+  N_M4M           = 8
+  #0, O_P3, O_P5, O_P6                  ' M4 data columns: P3 = P4's read state, P5 = P4's pad (W_5B), P6 = own pad or P5's read state
+
+  ' M5
+  W_DUTY          = P_NCO_DUTY | P_OE
+  W_FREQ          = P_NCO_FREQ | P_OE
+  B_M5            = 100
+  PH_M5           = $C000 << 16
+  Y_M5            = $1000_0000          ' 2^28
+  M5_TO           = 20_000
+  M5_TO2          = 40_000
+  #0, V_N, V_A, V_K
+
+  ' M6
+  W_TXK           = P_SYNC_TX | P_OE | P_PLUS1_B
+  W_TXS           = P_SYNC_TX | P_OE
+  W_TRN           = P_TRANSITION | P_OE
+  W_RXK           = P_SYNC_RX | P_PLUS1_A | P_PLUS2_B
+  W_RXA           = P_SYNC_RX | P_PLUS1_A
+  W_RXB           = P_SYNC_RX | P_PLUS1_A | P_OE
+  W_RXC           = P_SYNC_RX | P_OE
+  X_RX0           = %0_00111
+  X_RX1           = %1_00111
+  WD1             = $A5
+  WD2             = $3C
+  TRN_N           = 32
+  TRN_BASE        = 100
+  N_TXS           = 2048
+
+  ' M3a
+  W_M3            = P_COUNTER_TICKS | P_PLUS1_A | P_PLUS1_B
+  X_M3            = 1100
+  T_M3            = 256
+  PM_M3           = (X_M3 + T_M3 - 1) / T_M3 * T_M3
+  Y_SRC           = $0100_0000          ' 2^32 / 256
+  D_L             = 600
+  D_LL            = 3000
+  WIN_M3          = 20_000
+  E_PRE           = 2000
+  NEV             = 4
+
+  ' M3b
+  W_SCD           = P_ADC_SCOPE | P_PLUS1_A
+  W_SCG           = P_ADC_SCOPE | P_ADC_GIO
+  W_SCV           = P_ADC_SCOPE | P_ADC_VIO
+  W_SC1O          = P_ADC_SCOPE | P_ADC_1X | P_OE
+  W_SCO           = P_ADC_SCOPE | P_OE
+  W_SCF           = P_ADC_SCOPE
+  SETTLE_B        = 200_000
+  SETTLE_F        = 1_000               ' O-F: 68-tap filter settles in 68 clocks; release to last read about 8,800 clocks (44 us) < the 62 us M4 proves
+  N_SCO           = 64
+
+  ' M9
+  W_PTK           = P_PERIODS_TICKS | P_MINUS1_A | P_MINUS1_B
+  M9_W1           = 1 << 22
+  M9_W2           = 1 << 23
+
+  ' hub record (longs)
+  R_DONE          = 0
+  R_KIND          = 1
+  R_P             = 2                   ' 8 parameters
+  R_D             = 10                  ' data
+  ND              = 36
+  REC_N           = R_D + ND
+  SENT            = $5E5E_5E5E
+  DONE_V          = $0D0E_0D0E
+  TRAP_V          = $7AA9_7AA9
+  NONE            = $FFFF_FFFF
+
+  ' arm table
+  AF_FAM          = 0
+  AF_IMG          = 1
+  AF_KIND         = 2
+  AF_P            = 3
+  AL              = 11
+  #0, IMG_A, IMG_B
+  #0, KA_PATH, KA_M4, KA_M5, KA_TX, KA_RX, NKA
+  #0, KB_M3A, KB_M3B, KB_M9C, KB_M9, NKB
+  #0, F_PATH, F_M4C, F_M4R, F_M4, F_M5, F_TX, F_RX, F_M3A, F_M3B, F_M9C, F_M9
+
+  ' arms, in run order: controls first within each family
+  A_PATH          = 0
+  A_M4C           = 1
+  A_M4R           = 2                   ' the P5-B pad route, plain and ADC-configured P4
+  A_M4            = 3                   ' 6 modes
+  A_M5            = 9                   ' duty N A K, freq N A K
+  A_TX            = 15                  ' TX-K+, TX-K-, TX-S
+  A_RX            = 18                  ' RX-K+, RX-K-, RX-a, RX-b, RX-c0, RX-c1
+  A_M3A           = 24                  ' 9
+  A_M3B           = 33                  ' C-DH C-DL R-GIO R-VIO R-1XH R-1XL O-H O-L O-FH O-FL
+  A_M9C           = 43                  ' 4
+  A_M9            = 47                  ' 31
+  NM9             = 31
+  NARM            = 78
+
+  NREP            = 3
+  STEP_CLK        = _clkfreq / 1000 * 400 ' 400 ms step limit
+  #0, H_OK, H_HUNG, H_TRAP
+
+  ' M4 cell classes
+  #0, C_F, C_L, C_H, C_X, C_N
+
+  ' readings (shared codes)
+  #0, Q_RF, Q_NR, Q_NS, Q_OT, Q_KEPT, Q_LOST, Q_W, Q_P, Q_WA, Q_WB, Q_DIG, Q_ADC
+
+  ' M3a arm agreement
+  #0, AG_OK, AG_PREM, AG_REP
+
+  LB_N            = 400
+
+VAR ' ---- Rig State ----
+  long  rec[REC_N]
+  long  tab[NARM * NREP * REC_N]        ' every run's record
+  long  hung[NARM * NREP]
+  long  cells[16 * CL]
+  long  m9n[NM9]
+  long  m9to[NM9]
+  long  g_path, g_m4, g_m4r, g_tx, g_rx, g_m3a, g_adc, g_dig, g_m9
+  long  lp
+  byte  lbuf[LB_N]
+
+PUB main() | a, r
+'' Check the constants, run every arm NREP times, judge, restore the pins.
+''
+
+  p0(string("=== test-evidence-trust-pm-smart-pin-modes ==="))
+  p0(string("PM smart-pin modes; pins P3 P4 P5 P6 only; 200 MHz; NREP 3; step limit 400 ms; pnut-ts -d v1.55.12"))
+  p0(string("legend M4 cell class: H held high, L held low (drive or pull: strength not measured), F follows pre-charge (floats), X other, N in-cell float control failed"))
+  p0(string("legend M4 codes per pin: TT00 OUT0, TT00 OUT1, TT01 OUT0, TT01 OUT1; raw per cell P3/P5/P6 = highs of 512 + 512 reads"))
+  p0(string("legend M4 ADC-mode arms (%11000 %11001 %11010): P4's pad is read on P5 (P_LOGIC_B_FB); P3 there is the ADC's read state, raw only, never classified"))
+  p0(string("legend M9 sets %abcd = M0 M1 M2 M3 (M0 X*2^32/Y, M1 (X+1)*2^32/Y, M2 X*2^31/Y, M3 (X+1)*2^31/Y per period)"))
+  if not pins_ok()
+    p0(string("RIG FAIL: a pin, mode-word, image or layout constant is outside the rig's set; nothing runs"))
+  else
+    m9prep()
+    pinsoff()
+    repeat a from 0 to NARM - 1
+      repeat r from 0 to NREP - 1
+        run1(a, r)
+    pinsoff()
+    path_judge()
+    m4_judge()
+    m5_judge()
+    m6_judge()
+    m3a_judge()
+    m3b_judge()
+    m9_judge()
+    pinsoff()
+    p0(string("PINS: P3 P4 P5 P6 cleared (DIR 0, WRPIN 0)"))
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ---------------------------------------------------------------- common
+
+PRI pins_ok() : ok | a, f, w
+' A check of the constants and tables against each other: the pins are P3..P6;
+' every mode word reaches only P3..P6 through its selectors from the pin it is
+' written to; the worker images hold the CON words and fill 496 longs; the
+' arm table's families sit in their index ranges.
+'
+' @returns ok - TRUE when they are
+
+  ok := PN_O3 == 3 and PN_T4 == 4 and PN_S5 == 5 and PN_O6 == 6
+  ok := ok and long[@wa_o3] == W_O3 and long[@wa_o6] == W_O6 and long[@wa_4f5] == W_4F5
+  ok := ok and long[@wa_5f4] == W_5F4 and long[@wa_4f6] == W_4F6 and long[@wa_trn] == W_TRN
+  ok := ok and long[@wb_o6] == W_O6 and long[@wb_nco] == W_FREQ and long[@wb_m3] == W_M3 and long[@wb_ptk] == W_PTK
+  ok := ok and selok(PN_O3, W_O3) and selok(PN_O6, W_O6) and selok(PN_T4, W_4F5) and selok(PN_S5, W_5F4)
+  ok := ok and selok(PN_T4, W_4F6) and selok(PN_S5, W_TRN) and selok(PN_T4, W_M3) and selok(PN_S5, W_PTK)
+  ok := ok and selok(PN_S5, W_FREQ) and selok(PN_T4, W_FREQ) and selok(PN_S5, W_5B) and selok(PN_T4, W_A1N)
+  repeat a from 0 to N_M4C - 1
+    ok := ok and celok(@m4ctl, a)
+  repeat a from 0 to N_M4R - 1
+    ok := ok and celok(@m4rt, a) and long[@m4rt][a * CL + 1] == W_5B and long[@m4rt][a * CL + 2] == 0
+  repeat a from 0 to NARM - 1
+    f := af(a, AF_FAM)
+    w := ap(a, 0)
+    case f
+      F_M4, F_M5, F_TX, F_RX, F_M3B:
+        ok := ok and selok(PN_T4, w)
+        if f == F_M4 and ap(a, 2)
+          ok := ok and selok(PN_S5, w)
+    ok := ok and f == famof(a)
+  ok := ok and @wa_pend - @wa_ent == $1F8 * 4 and @wb_pend - @wb_ent == $1F8 * 4
+  ok := ok and @wa_end - @wa_ent < @wa_pend - @wa_ent and @wb_end - @wb_ent < @wb_pend - @wb_ent
+  ok := ok and @ha_p7 - @ha_done == (R_D - 1) * 4 and @hb_p7 - @hb_done == (R_D - 1) * 4
+  ok := ok and @ca_fl - @ca_w4 == (CL - 1) * 4
+  ok := ok and A_M9 + NM9 == NARM and 3 * N_M4C <= ND and 3 * N_M4R <= ND
+
+PRI celok(pt, i) : ok
+' Whether an M4 cell's three words reach only P3..P6 from the pins they are
+' written to.
+'
+' @param pt - the cell table
+' @param i - the cell
+' @returns ok - TRUE when they do
+
+  ok := selok(PN_T4, long[pt][i * CL]) and selok(PN_S5, long[pt][i * CL + 1]) and selok(PN_O6, long[pt][i * CL + 2])
+
+PRI famof(a) : f
+' The family an arm index belongs to.
+'
+' @param a - the arm
+' @returns f - the family
+
+  if a == A_PATH
+    f := F_PATH
+  elseif a == A_M4C
+    f := F_M4C
+  elseif a == A_M4R
+    f := F_M4R
+  elseif a < A_M5
+    f := F_M4
+  elseif a < A_TX
+    f := F_M5
+  elseif a < A_RX
+    f := F_TX
+  elseif a < A_M3A
+    f := F_RX
+  elseif a < A_M3B
+    f := F_M3A
+  elseif a < A_M9C
+    f := F_M3B
+  elseif a < A_M9
+    f := F_M9C
+  else
+    f := F_M9
+
+PRI selok(pin, w) : ok | i, s, d
+' Whether the A and B selectors of a mode word written to a pin reach only
+' P3..P6 (SD:3733-3755; %x100 is the OUT bit, no pin).
+'
+' @param pin - the pin the word is written to
+' @param w - the mode word
+' @returns ok - TRUE when they do
+
+  ok := TRUE
+  repeat i from 0 to 1
+    s := (w >> (28 - 4 * i)) & %111
+    d := lookupz(s: 0, 1, 2, 3, 0, -3, -2, -1)
+    ok := ok and pin + d >= PN_LO and pin + d <= PN_HI
+
+PRI pinsoff()
+' DIR 0 and WRPIN 0 on every pin the rig may touch.
+'
+
+  pinclear(PN_O3 addpins 3)
+
+PRI af(a, k) : v
+' A field of the arm table.
+'
+' @param a - the arm
+' @param k - AF_FAM, AF_IMG or AF_KIND
+' @returns v - the value
+
+  v := long[@arms][a * AL + k]
+
+PRI ap(a, i) : v
+' A parameter of the arm table.
+'
+' @param a - the arm
+' @param i - 0..7
+' @returns v - the value
+
+  v := long[@arms][a * AL + AF_P + i]
+
+PRI m9prep() | i, x, y, p, w
+' N periods per measurement and the wait limit of each M9 cell.
+'
+
+  repeat i from 0 to NM9 - 1
+    x := ap(A_M9 + i, 0)
+    y := ap(A_M9 + i, 1)
+    p := m9p0(x, y)
+    w := (x >= 1000) ? M9_W2 : M9_W1
+    m9n[i] := w / p #> 8
+    m9to[i] := 2 * m9n[i] * (p + 1) + 4 * p + 20_000
+
+PRI m9p0(x, y) : p
+' floor(X * 2^32 / Y): the M0 period.
+'
+' @param x - the base period
+' @param y - the Y value
+' @returns p - clocks
+
+  p := muldiv64(x * 2, $8000_0000, y)
+
+PRI m4build(w, x, pair, adc) : n | tt, o, pr, ww
+' The eight cells of an M4 mode arm: TT 00/01, OUT 0/1, pre-charge high then
+' low, in that order.  USB pair: P5 gets the same word and P6 reads P5's read
+' state.  ADC modes: P5 reads P4's pad (W_5B).  Otherwise P5 is plain Hi-Z.
+' Outside the pair P6 is plain Hi-Z, read by its own TESTP: the in-cell float
+' control.
+'
+' @param w - the mode word without TT
+' @param x - the WXPIN value
+' @param pair - 1 when P5 is configured the same (USB pair)
+' @param adc - 1 for the ADC modes
+' @returns n - the cell count
+
+  n := 0
+  repeat tt from 0 to 1
+    repeat o from 0 to 1
+      repeat pr from 1 to 0
+        ww := w | (tt * TT01)
+        cells[n * CL] := ww
+        cells[n * CL + 1] := pair ? ww : (adc ? W_5B : 0)
+        cells[n * CL + 2] := pair ? W_O6 : 0
+        cells[n * CL + 3] := x
+        cells[n * CL + 4] := o * F_OUT | pr * F_PRE
+        n++
+
+PRI run1(a, r) | i, cog, tst, ok, img
+' Run one arm once in a fresh worker and store its record.
+'
+' @param a - the arm
+' @param r - the repeat, 0..NREP-1
+
+  longfill(@rec, SENT, REC_N)
+  rec[R_KIND] := af(a, AF_KIND)
+  repeat i from 0 to 7
+    rec[R_P + i] := ap(a, i)
+  case af(a, AF_FAM)
+    F_M4C:
+      rec[R_P] := @m4ctl
+      rec[R_P + 1] := N_M4C
+    F_M4R:
+      rec[R_P] := @m4rt
+      rec[R_P + 1] := N_M4R
+    F_M4:
+      rec[R_P + 1] := m4build(ap(a, 0), ap(a, 1), ap(a, 2), ap(a, 4))
+      rec[R_P] := @cells
+    F_M9:
+      rec[R_P + 2] := m9n[a - A_M9]
+      rec[R_P + 3] := m9to[a - A_M9]
+  rec[R_DONE] := 0
+  pinsoff()
+  ok := H_HUNG
+  if af(a, AF_IMG) == IMG_A
+    cog := coginit(COGEXEC_NEW, @wa_ent, @rec)
+  else
+    cog := coginit(COGEXEC_NEW, @wb_ent, @rec)
+  tst := getct()
+  if cog >= 0
+    repeat
+      if rec[R_DONE] == DONE_V
+        ok := H_OK
+        quit
+      if rec[R_DONE] == TRAP_V
+        ok := H_TRAP
+        quit
+      if getct() - tst > STEP_CLK
+        quit
+    cogstop(cog)
+  pinsoff()
+  longmove(@tab[(a * NREP + r) * REC_N], @rec, REC_N)
+  hung[a * NREP + r] := ok
+  if ok <> H_OK
+    ls(ok == H_TRAP ? string("TRAP ") : string("HUNG "))
+    label(a)
+    lc(" ")
+    ld(r + 1)
+    lo()
+
+PRI dv(a, r, k) : v
+' A data long of a stored run.
+'
+' @param a - the arm
+' @param r - the repeat
+' @param k - the data index
+' @returns v - the long
+
+  v := tab[(a * NREP + r) * REC_N + R_D + k]
+
+PRI hg(a, r) : h
+' Whether a run failed to finish (HUNG or TRAP).
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns h - TRUE when it did not report DONE
+
+  h := hung[a * NREP + r] <> H_OK
+
+PRI anyhg(a) : h | r
+' Whether any repeat of an arm failed to finish.
+'
+' @param a - the arm
+' @returns h - TRUE when one did
+
+  h := FALSE
+  repeat r from 0 to NREP - 1
+    if hg(a, r)
+      h := TRUE
+
+PRI ceilt(v, t) : c
+' v rounded up to a multiple of t (v >= 0).
+'
+' @param v - the value
+' @param t - the step
+' @returns c - the multiple
+
+  c := (v + t - 1) / t * t
+
+' ---------------------------------------------------------------- CTL-PATH
+
+PRI path_judge() | r, i, ok
+' CTL-PATH: raw lines, then pass or fail; gates every family.
+'
+
+  ok := TRUE
+  repeat r from 0 to NREP - 1
+    rawhead(A_PATH, r)
+    repeat i from 0 to 4
+      lc(" ")
+      la(lookupz(i: string("P4>P3"), string("P5>P6"), string("P5>P4"), string("P4>P5"), string("P6>P4")))
+      lc(" ")
+      ld(dv(A_PATH, r, 2 * i))
+      lc("/")
+      ld(dv(A_PATH, r, 2 * i + 1))
+    lo()
+    if hg(A_PATH, r)
+      ok := FALSE
+    else
+      repeat i from 0 to 4
+        if dv(A_PATH, r, 2 * i) <> N_PATH or dv(A_PATH, r, 2 * i + 1) <> 0
+          ok := FALSE
+  g_path := ok
+  if ok
+    p0(string("CTL PATH: PASS, every route reads 1024 of 1024 driven high and 0 driven low in every repeat"))
+  else
+    p0(string("CTL PATH: FAIL (1024/0 expected on every route, every repeat): every P-M verdict is RIG FAIL"))
+
+' ---------------------------------------------------------------- M4-out
+
+PRI tot(v) : t
+' The two 16-bit halves of a packed count, summed.
+'
+' @param v - (first half << 16) | second half
+' @returns t - the total
+
+  t := (v >> 16) + (v & $FFFF)
+
+PRI c4(vh, vl) : c
+' A pin's class from its pre-high and pre-low totals.
+'
+' @param vh - highs after the high pre-charge
+' @param vl - highs after the low pre-charge
+' @returns c - C_H, C_L, C_F or C_X
+
+  if vh == N_CELL and vl == N_CELL
+    c := C_H
+  elseif vh == 0 and vl == 0
+    c := C_L
+  elseif vh == N_CELL and vl == 0
+    c := C_F
+  else
+    c := C_X
+
+PRI ct(a, r, ci, pn) : t
+' One cell's total highs on one observer column.
+'
+' @param a - the arm
+' @param r - the repeat
+' @param ci - the cell
+' @param pn - O_P3, O_P5 or O_P6
+' @returns t - highs of 1024
+
+  t := tot(dv(a, r, 3 * ci + pn))
+
+PRI cc(a, r, i, pn) : c
+' The class of cell pair i (cells 2i pre-high, 2i+1 pre-low) on one observer.
+'
+' @param a - the arm
+' @param r - the repeat
+' @param i - the pair
+' @param pn - O_P3, O_P5 or O_P6
+' @returns c - the class
+
+  c := c4(ct(a, r, 2 * i, pn), ct(a, r, 2 * i + 1, pn))
+
+PRI m4raw(a, r, n) | i, k
+' One M4 raw line: every cell's packed P3, P5 and P6 counts.
+'
+' @param a - the arm
+' @param r - the repeat
+' @param n - the cell count
+
+  rawhead(a, r)
+  repeat i from 0 to n - 1
+    lc(" ")
+    repeat k from 0 to 2
+      if k
+        lc("/")
+      ld(dv(a, r, 3 * i + k) >> 16)
+      lc("+")
+      ld(dv(a, r, 3 * i + k) & $FFFF)
+  lo()
+
+PRI m4pat(a, r, pn, ctl) : pat | j, c
+' The four codes of one pin in a mode arm, packed as nibbles.
+'
+' @param a - the arm
+' @param r - the repeat
+' @param pn - the observer column of the pin's pad
+' @param ctl - TRUE: P6's own pad must read F (the in-cell float control)
+' @returns pat - c0 << 12 | c1 << 8 | c2 << 4 | c3
+
+  pat := 0
+  repeat j from 0 to 3
+    c := cc(a, r, j, pn)
+    if ctl and cc(a, r, j, O_P6) <> C_F
+      c := C_N
+    pat := (pat << 4) | c
+
+PRI lpat(pat) | j
+' Append four class letters.
+'
+' @param pat - the packed codes
+
+  repeat j from 3 to 0
+    lc(byte[@clet][(pat >> (4 * j)) & $F])
+    if j
+      lc(" ")
+
+PRI lname4(pat, adc) | c0, c1, c2, c3, bad, n
+' Append the named M4 reading of a pin's codes.
+'
+' @param pat - the packed codes
+' @param adc - TRUE for the ADC modes (the rider names the ADC input load)
+
+  c0 := (pat >> 12) & $F
+  c1 := (pat >> 8) & $F
+  c2 := (pat >> 4) & $F
+  c3 := pat & $F
+  bad := c0 == C_X or c1 == C_X or c2 == C_X or c3 == C_X
+  n := c0 == C_N or c1 == C_N or c2 == C_N or c3 == C_N
+  if n
+    la(string("NOT SEPARABLE (in-cell float control failed)"))
+  elseif pat == $0012
+    la(string("AS THE TT RULE (TT=%00 floats; TT=%01 holds the pad at OUT)"))
+  elseif pat == $0000
+    la(string("FLOATS AT TT=%00 AND %01"))
+  elseif pat == $0011
+    la(string("TT=%01 HOLDS LOW REGARDLESS OF OUT"))
+  elseif pat == $0022
+    la(string("TT=%01 HOLDS HIGH REGARDLESS OF OUT"))
+  elseif pat == $0021
+    la(string("TT=%01 HOLDS AT NOT OUT"))
+  elseif not bad and (c0 <> C_F or c1 <> C_F)
+    la(string("HELD WITH TT=%00"))
+  else
+    la(string("OTHER, see raw"))
+  if not n and (c0 == C_L or c0 == C_H or c1 == C_L or c1 == C_H or c2 == C_L or c2 == C_H or c3 == C_L or c3 == C_H)
+    if adc
+      la(string(" [held = drive, pull or ADC input load, strength not measured]"))
+    else
+      la(string(" [held = drive or pull, strength not measured]"))
+
+PRI m4load(k) | r, i, ex, c1, ag, cl6, t
+' The M4R ADC-loading reading for OUT = k: P4 normal mode with P_ADC_1X, DIR
+' low, pre-charged high (cell 6 + 2k) and low (7 + 2k).  The premise is
+' exercised only if the ADC converted: P3 (P4's read state = the ADC's bits)
+' strictly between 0 and 1024 in both cells of every repeat.
+'
+' @param k - the OUT level, 0 or 1
+
+  ex := TRUE
+  ag := not anyhg(A_M4R)
+  cl6 := TRUE
+  c1 := cc(A_M4R, 0, 3 + k, O_P5)
+  repeat r from 0 to NREP - 1
+    repeat i from 6 + 2 * k to 7 + 2 * k
+      t := ct(A_M4R, r, i, O_P3)
+      if t == 0 or t == N_CELL
+        ex := FALSE
+    if cc(A_M4R, r, 3 + k, O_P5) <> c1
+      ag := FALSE
+    if cc(A_M4R, r, 3 + k, O_P6) <> C_F
+      cl6 := FALSE
+  ls(string("M4R ADC loading, OUT "))
+  ld(k)
+  la(string(": read state on P3 (repeat 1) "))
+  ld(ct(A_M4R, 0, 6 + 2 * k, O_P3))
+  lc("/")
+  ld(ct(A_M4R, 0, 7 + 2 * k, O_P3))
+  la(string(", pad on P5 "))
+  ld(ct(A_M4R, 0, 6 + 2 * k, O_P5))
+  lc("/")
+  ld(ct(A_M4R, 0, 7 + 2 * k, O_P5))
+  la(ex ? string(", premise EXERCISED (ADC converting) -> ") : string(", premise NOT EXERCISED (ADC idle) -> "))
+  if not g_m4r
+    la(string("RIG FAIL (route not proven)"))
+  elseif not ag
+    la(string("NO READING (repeats disagree or a run hung)"))
+  elseif not ex
+    la(string("NOT SEPARABLE"))
+  elseif not cl6
+    la(string("NOT SEPARABLE (in-cell float control failed)"))
+  elseif c1 == C_F
+    la(string("NO LOAD SEEN (the floating pad keeps its charge with the ADC converting)"))
+  else
+    la(string("LOAD SEEN (class "))
+    lc(byte[@clet][c1])
+    la(string("): the ADC input moves a floating pad"))
+  lo()
+
+PRI m4_judge() | r, a, ok, p1, p2, q1, ag, k, pr, t1, fcl, pn, ctl
+' M4 CTL (gate and documented cells), M4R (the P5-B pad route), then every
+' mode arm.
+'
+
+  ok := TRUE
+  repeat r from 0 to NREP - 1
+    m4raw(A_M4C, r, N_M4C)
+    if hg(A_M4C, r)
+      ok := FALSE
+    else
+      if ct(A_M4C, r, 0, O_P3) <> N_CELL or ct(A_M4C, r, 1, O_P3) <> 0
+        ok := FALSE
+      if cc(A_M4C, r, 1, O_P3) <> C_F or cc(A_M4C, r, 1, O_P6) <> C_F
+        ok := FALSE
+  g_m4 := ok and g_path
+  if g_m4
+    p0(string("CTL M4: PASS, P4 driven reads the drive over the opposite pre-charge on P3; P4 and P6 Hi-Z follow the pre-charge; every repeat"))
+  else
+    p0(string("CTL M4: FAIL (P3 1024 / 0 for P4 driven over the opposite pre-charge, F for Hi-Z P4 and P6, or CTL PATH failed): M4 RIG FAIL"))
+  ok := g_m4
+  repeat r from 0 to NREP - 1
+    m4raw(A_M4R, r, N_M4R)
+    if hg(A_M4R, r)
+      ok := FALSE
+    else
+      repeat k from 0 to 1
+        if ct(A_M4R, r, 4 * k, O_P5) <> N_CELL or ct(A_M4R, r, 4 * k + 1, O_P5) <> 0
+          ok := FALSE
+      if cc(A_M4R, r, 1, O_P5) <> C_F or cc(A_M4R, r, 1, O_P6) <> C_F
+        ok := FALSE
+  g_m4r := ok
+  if g_m4r
+    p0(string("CTL M4R route: PASS, P5 (P_LOGIC_B_FB) reads P4's pad 1024 / 0 driven (plain and P_ADC_1X P4) and F for plain Hi-Z P4, every repeat"))
+  else
+    p0(string("CTL M4R route: FAIL (P5 1024 / 0 driven, plain and P_ADC_1X P4, F for plain Hi-Z, or CTL M4 failed): the ADC-mode M4 arms are NOT SEPARABLE"))
+  repeat k from 0 to 1
+    m4load(k)
+  repeat k from 0 to 1
+    ls(string("M4 DOC "))
+    la(k ? string("%11110|P_OE (SD:4714 held high)") : string("%11100|P_OE (SD:4660 held low)"))
+    la(string(": "))
+    p1 := cc(A_M4C, 0, 2 + 2 * k, O_P3)
+    p2 := cc(A_M4C, 0, 3 + 2 * k, O_P3)
+    ag := TRUE
+    fcl := TRUE
+    repeat r from 0 to NREP - 1
+      if hg(A_M4C, r) or cc(A_M4C, r, 2 + 2 * k, O_P3) <> p1 or cc(A_M4C, r, 3 + 2 * k, O_P3) <> p2
+        ag := FALSE
+      if cc(A_M4C, r, 2 + 2 * k, O_P6) <> C_F or cc(A_M4C, r, 3 + 2 * k, O_P6) <> C_F
+        fcl := FALSE
+    if not g_m4
+      la(string("RIG FAIL"))
+    elseif not ag
+      la(string("NO READING (repeats disagree or a run hung)"))
+    elseif not fcl
+      la(string("NOT SEPARABLE (in-cell float control failed)"))
+    else
+      la(string("OUT1 "))
+      lc(byte[@clet][p1])
+      la(string(" OUT0 "))
+      lc(byte[@clet][p2])
+      t1 := k ? C_H : C_L
+      if p1 == t1 and p2 == t1
+        la(string(" AS DOCUMENTED"))
+      else
+        la(string(" NOT AS DOCUMENTED"))
+    lo()
+  repeat a from A_M4 to A_M5 - 1
+    repeat r from 0 to NREP - 1
+      m4raw(a, r, N_M4M)
+    repeat pr from 0 to ap(a, 2)
+      if ap(a, 2)
+        pn := pr ? O_P6 : O_P3
+        ctl := FALSE
+      else
+        pn := ap(a, 4) ? O_P5 : O_P3
+        ctl := TRUE
+      q1 := m4pat(a, 0, pn, ctl)
+      ag := not anyhg(a)
+      repeat r from 1 to NREP - 1
+        if m4pat(a, r, pn, ctl) <> q1
+          ag := FALSE
+      ls(string("M4 %"))
+      lbn(ap(a, 3), 5)
+      la(pr ? string(" P5: ") : string(" P4: "))
+      if pn == O_P5
+        la(string("(pad on P5) "))
+      if not g_m4
+        la(string("RIG FAIL"))
+      elseif ap(a, 4) and not g_m4r
+        la(string("NOT SEPARABLE (the pad route of an ADC-configured pin was not proven in-run)"))
+      elseif not ag
+        la(string("NO READING (repeats disagree or a run hung)"))
+      else
+        la(string("codes "))
+        lpat(q1)
+        la(string(" -> "))
+        lname4(q1, ap(a, 4))
+      lo()
+
+' ---------------------------------------------------------------- M5
+
+PRI m5_judge() | m, a_n, a_a, a_k, r, ok, ag, f_n, f_a, f_k, q_n, q_a, q_k, kin, kpd, b
+' M5 for %00111 then %00110: raw lines, the controls, K's reading.
+'
+
+  b := B_M5
+  repeat m from 0 to 1
+    a_n := A_M5 + 3 * m
+    a_a := a_n + 1
+    a_k := a_n + 2
+    repeat r from 0 to NREP - 1
+      m5raw(a_n, r)
+      m5raw(a_a, r)
+      m5raw(a_k, r)
+    ok := g_path
+    ag := TRUE
+    repeat r from 0 to NREP - 1
+      if hg(a_n, r) or hg(a_a, r) or hg(a_k, r)
+        ok := FALSE
+      else
+        if dv(a_n, r, 0) == NONE or dv(a_a, r, 0) == NONE or dv(a_k, r, 0) == NONE
+          ok := FALSE
+        elseif dv(a_n, r, 2) == NONE or dv(a_a, r, 2) == NONE or dv(a_k, r, 2) == NONE
+          ok := FALSE
+        else
+          if dv(a_n, r, 0) - dv(a_a, r, 0) < 4 * b
+            ok := FALSE
+          if abs (per5(a_a, r) - per5(a_n, r)) > 20 or abs (per5(a_k, r) - per5(a_n, r)) > 20
+            ok := FALSE
+          if not (near5(a_n, r, 0) and near5(a_a, r, 0) and near5(a_k, r, 0) and near5(a_n, r, 1) and near5(a_a, r, 1) and near5(a_k, r, 1))
+            ag := FALSE
+    ls(string("M5 "))
+    la(m ? string("%00110") : string("%00111"))
+    la(string(": "))
+    if not ok
+      la(string("RIG FAIL (CTL PATH, a hung run, no IN, N-A < 4 base periods, or the overflow period differs between arms)"))
+    elseif not ag
+      la(string("NO READING (repeats disagree)"))
+    else
+      f_n := dv(a_n, 0, 0)
+      f_a := dv(a_a, 0, 0)
+      f_k := dv(a_k, 0, 0)
+      q_n := dv(a_n, 0, 1)
+      q_a := dv(a_a, 0, 1)
+      q_k := dv(a_k, 0, 1)
+      kin := kcls(f_k, f_a, f_n, f_n - f_a, b)
+      if q_n == NONE or q_a == NONE or q_k == NONE or q_n - q_a < 4 * b
+        kpd := Q_NS
+      else
+        kpd := kcls(q_k, q_a, q_n, q_n - q_a, b)
+      la(string("IN fN "))
+      ld(f_n)
+      la(string(" fA "))
+      ld(f_a)
+      la(string(" fK "))
+      ld(f_k)
+      la(string(" -> "))
+      lq(kin)
+      la(string("; pad pN "))
+      lt(q_n)
+      la(string(" pA "))
+      lt(q_a)
+      la(string(" pK "))
+      lt(q_k)
+      la(string(" -> "))
+      lq(kpd)
+      la(string("; READING "))
+      if kpd == Q_NS or kpd == kin
+        lq(kin)
+      else
+        la(string("NOT SEPARABLE (IN and pad disagree)"))
+    lo()
+
+PRI per5(a, r) : p
+' The overflow period of an M5 run: second IN minus first.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns p - clocks
+
+  p := dv(a, r, 2) - dv(a, r, 0)
+
+PRI near5(a, r, k) : y | v0, v1
+' Whether repeat r agrees with repeat 1 on one M5 value (+-20, NONE with NONE).
+'
+' @param a - the arm
+' @param r - the repeat
+' @param k - 0 fin, 1 fpad
+' @returns y - TRUE when it does
+
+  v0 := dv(a, 0, k)
+  v1 := dv(a, r, k)
+  if v0 == NONE or v1 == NONE
+    y := v0 == v1
+  else
+    y := abs (v1 - v0) <= 20
+
+PRI kcls(k, xa, xn, s, b) : q
+' K against A (phase applied) and N (no phase).
+'
+' @param k - K's value
+' @param xa - A's value
+' @param xn - N's value
+' @param s - xn - xa
+' @param b - the base period
+' @returns q - Q_KEPT, Q_LOST or Q_OT
+
+  if abs (k - xa) <= b and abs (k - xn) >= s - b
+    q := Q_KEPT
+  elseif abs (k - xn) <= b and abs (k - xa) >= s - b
+    q := Q_LOST
+  else
+    q := Q_OT
+
+PRI m5raw(a, r)
+' One M5 raw line.
+'
+' @param a - the arm
+' @param r - the repeat
+
+  rawhead(a, r)
+  la(string(" fin "))
+  lt(dv(a, r, 0))
+  la(string(" fpad "))
+  lt(dv(a, r, 1))
+  la(string(" fin2 "))
+  lt(dv(a, r, 2))
+  lo()
+
+' ---------------------------------------------------------------- M6
+
+PRI m6_judge() | a, r, ok, okr, q0, ag
+' M6 TX controls and TX-S, then RX controls and RX-a, RX-b, RX-c0, RX-c1.
+'
+
+  ok := g_path
+  repeat a from A_TX to A_TX + 2
+    repeat r from 0 to NREP - 1
+      rawhead(a, r)
+      la(string(" c_pre "))
+      ld(dv(a, r, 0))
+      la(string(" first "))
+      ld(dv(a, r, 1))
+      la(string(" transitions "))
+      ld(dv(a, r, 2))
+      la(string(" last "))
+      ld(dv(a, r, 3))
+      la(string(" IN "))
+      ld(dv(a, r, 4))
+      lo()
+  repeat r from 0 to NREP - 1
+    if hg(A_TX, r) or dv(A_TX, r, 0) <> 0 or dv(A_TX, r, 2) < 6 or dv(A_TX, r, 4) <> 1
+      ok := FALSE
+    if hg(A_TX + 1, r) or dv(A_TX + 1, r, 0) <> 0 or dv(A_TX + 1, r, 2) > 1 or dv(A_TX + 1, r, 3) <> 1
+      ok := FALSE
+  g_tx := ok
+  if ok
+    p0(string("CTL M6 TX: PASS, TX-K+ moves the pad with IN; TX-K- holds W1's LSB with no clock; pad low in reset; every repeat"))
+  else
+    p0(string("CTL M6 TX: FAIL (TX-K+ >= 6 transitions and IN, TX-K- <= 1 and last 1, c_pre 0): M6 TX RIG FAIL"))
+  q0 := txcls(A_TX + 2, 0)
+  ag := not anyhg(A_TX + 2)
+  repeat r from 1 to NREP - 1
+    if txcls(A_TX + 2, r) <> q0
+      ag := FALSE
+  ls(string("M6 TX-S (no B selector): "))
+  if not g_tx
+    la(string("RIG FAIL"))
+  elseif not ag
+    la(string("NO READING (repeats disagree or a run hung)"))
+  else
+    la(lookupz(q0: string("NOT SEPARABLE (pad not low in reset)"), string("NO SHIFT"), string("ONE SHIFT ON ITS OWN RELEASE RISE"), string("SELF-CLOCKED"), string("OTHER, see raw")))
+    la(string(", IN "))
+    ld(dv(A_TX + 2, 0, 4))
+  lo()
+  repeat a from A_RX to A_RX + 5
+    repeat r from 0 to NREP - 1
+      rawhead(a, r)
+      la(string(" IN "))
+      ld(dv(a, r, 0))
+      la(string(" Z "))
+      lh(dv(a, r, 1))
+      la(string(" byte "))
+      lh8(dv(a, r, 1) >> 24)
+      la(string(" pad-hi-after-high "))
+      ld(dv(a, r, 2))
+      la(string(" pad-hi-after-low "))
+      ld(dv(a, r, 3))
+      lo()
+  okr := g_path
+  repeat r from 0 to NREP - 1
+    if hg(A_RX, r) or dv(A_RX, r, 0) <> 1 or (dv(A_RX, r, 1) >> 24) <> WD1
+      okr := FALSE
+    if hg(A_RX + 1, r) or dv(A_RX + 1, r, 0) <> 0
+      okr := FALSE
+  g_rx := okr
+  if okr
+    p0(string("CTL M6 RX: PASS, RX-K+ (B = P6) received $A5 with IN and RX-K- (no clock) raised no IN, every repeat"))
+  else
+    p0(string("CTL M6 RX: FAIL (RX-K+ $A5 with IN, RX-K- no IN): M6 RX RIG FAIL"))
+  repeat a from A_RX + 2 to A_RX + 5
+    q0 := rxcls(a, 0)
+    ag := not anyhg(a)
+    repeat r from 1 to NREP - 1
+      if rxcls(a, r) <> q0
+        ag := FALSE
+    ls(string("M6 "))
+    label(a)
+    la(string(": "))
+    if not g_rx
+      la(string("RIG FAIL"))
+    elseif not ag
+      la(string("NO READING (repeats disagree or a run hung)"))
+    else
+      la(lookupz(q0: string("NOT OBSERVABLE (no B edge reached: no word)"), string("WORD WITHOUT A DRIVEN B, see raw"), string("NOT SEPARABLE (own pad did not follow OUT)"), {
+}       string("WORD OF THE PATTERN"), string("NO WORD"), string("GARBAGE, see raw"), string("ZEROS"), string("ONES"), string("OTHER, see raw")))
+      la(string(", byte "))
+      lh8(dv(a, 0, 1) >> 24)
+    lo()
+
+PRI txcls(a, r) : q | n, l
+' TX-S class: 0 not separable, 1 no shift, 2 one shift, 3 self-clocked, 4 other.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns q - the class
+
+  n := dv(a, r, 2)
+  l := dv(a, r, 3)
+  if dv(a, r, 0) <> 0
+    q := 0
+  elseif l == 1 and n <= 1
+    q := 1
+  elseif l == 0 and n <= 2
+    q := 2
+  elseif n >= 3
+    q := 3
+  else
+    q := 4
+
+PRI rxcls(a, r) : q | i, z, k
+' RX class: 0 not observable, 1 word without driven B, 2 not separable,
+' 3 pattern, 4 no word, 5 garbage, 6 zeros, 7 ones, 8 other.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns q - the class
+
+  i := dv(a, r, 0)
+  z := dv(a, r, 1) >> 24
+  k := a - A_RX
+  if k == 2
+    q := i ? 1 : 0
+  elseif dv(a, r, 2) <> 8 or dv(a, r, 3) <> 0
+    q := 2
+  elseif k == 3
+    if i == 0
+      q := 4
+    elseif z == WD1
+      q := 3
+    else
+      q := 5
+  else
+    if i == 0
+      q := 4
+    elseif z == $00
+      q := 6
+    elseif z == $FF
+      q := 7
+    else
+      q := 8
+
+' ---------------------------------------------------------------- M3a
+
+PRI m3araw(a, r) | i
+' One M3a raw line.
+'
+' @param a - the arm
+' @param r - the repeat
+
+  rawhead(a, r)
+  la(string(" c_pre "))
+  ld(dv(a, r, 0))
+  la(string(" ts "))
+  lt(dv(a, r, 1))
+  la(string(" s1 "))
+  lt(dv(a, r, 2))
+  la(string(" n "))
+  ld(dv(a, r, 3))
+  la(string(" z"))
+  repeat i from 0 to NEV - 1
+    lc(" ")
+    lt(dv(a, r, 4 + i))
+  la(string(" t"))
+  repeat i from 0 to NEV - 1
+    lc(" ")
+    lt(dv(a, r, 8 + i))
+  la(string(" loops "))
+  ld(dv(a, r, 12))
+  la(string(" tend "))
+  ld(dv(a, r, 13))
+  la(string(" c_post "))
+  ld(dv(a, r, 14))
+  lo()
+
+PRI m3prem(a, r) : ok | n
+' The M3a premises of one run.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns ok - TRUE when they hold
+
+  n := dv(a, r, 3)
+  ok := not hg(a, r) and n >= 2 and n <= NEV and dv(a, r, 14) >= 64 and dv(a, r, 14) <= 192 and dv(a, r, 2) <> NONE
+  if not ap(a, 2)
+    ok := ok and dv(a, r, 0) == 0 and dv(a, r, 1) <> NONE
+
+PRI m3lt(a, r, i0) : y | i
+' Whether a recorded Z of a run from index i0 on is below X.
+'
+' @param a - the arm
+' @param r - the repeat
+' @param i0 - 0: every Z; 1: z2..zn
+' @returns y - TRUE when one is
+
+  y := FALSE
+  repeat i from i0 to dv(a, r, 3) - 1
+    if dv(a, r, 4 + i) < X_M3
+      y := TRUE
+
+PRI m3mod(a, r) : q | z, s, p, slo, shi, w1, w2
+' The model class of the first Z of a Y=%00 run.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns q - Q_W, Q_P, Q_WA, Q_WB, Q_NS or Q_OT
+
+  z := dv(a, r, 4)
+  s := dv(a, r, 2)
+  p := dv(a, r, 13) / (dv(a, r, 12) #> 1) + 1
+  slo := s - p - 4
+  shi := s + 16
+  if slo > X_M3
+    if z <= 4
+      q := Q_WA
+    elseif abs (z - T_M3) <= 4
+      q := Q_WB
+    elseif abs (z - PM_M3) <= 4
+      q := Q_P
+    else
+      q := Q_OT
+  elseif shi >= X_M3
+    q := Q_NS
+  else
+    w1 := ceilt(X_M3 - (slo #> 0), T_M3)
+    w2 := ceilt(X_M3 - shi, T_M3)
+    if w1 <> w2 or w1 == PM_M3
+      q := Q_NS
+    elseif abs (z - w1) <= 4
+      q := Q_W
+    elseif abs (z - PM_M3) <= 4
+      q := Q_P
+    else
+      q := Q_OT
+
+PRI m3a_judge() | a, r, ok, n, ag, lt1, lt2, ltg, md0, nr0, n1lt, n2lt, ngr, nglt, nw, np, nwa, nwb, n00, not1, nns, g, om
+' M3a: raw lines, the Y=%00 control, each arm's reading, then three verdicts
+' kept apart: z1 of the Y=%00 arms (the late first period, the served case),
+' z2..z4 of the Y=%00 arms (after an RDPIN acknowledge), and the Y=%01..%11
+' single-pin gap modes.
+'
+
+  ok := g_path
+  repeat a from A_M3A to A_M3B - 1
+    repeat r from 0 to NREP - 1
+      m3araw(a, r)
+      if ap(a, 1) == %00
+        n := dv(a, r, 3)
+        if hg(a, r) or n <> NEV
+          ok := FALSE
+        elseif dv(a, r, 4 + NEV - 1) < T_M3 - 4 or (dv(a, r, 4 + NEV - 1) + 4) // T_M3 > 8
+          ok := FALSE
+  g_m3a := ok
+  if ok
+    p0(string("CTL M3a: PASS, every Y=%00 arm gave four measurements, the fourth a nonzero whole number of 256-clock periods +-4, every repeat"))
+  else
+    p0(string("CTL M3a: FAIL (four Y=%00 measurements, the fourth k*256 +-4 with k >= 1, expected; or CTL PATH failed): M3a RIG FAIL"))
+  nr0 := 0
+  n1lt := 0
+  n2lt := 0
+  ngr := 0
+  nglt := 0
+  nw := 0
+  np := 0
+  nwa := 0
+  nwb := 0
+  n00 := 0
+  not1 := 0
+  nns := 0
+  om := 0
+  repeat a from A_M3A to A_M3B - 1
+    g := ap(a, 1) <> %00
+    ag := AG_OK
+    repeat r from 0 to NREP - 1
+      if not m3prem(a, r)
+        ag := AG_PREM
+    lt1 := dv(a, 0, 4) < X_M3
+    lt2 := m3lt(a, 0, 1)
+    ltg := m3lt(a, 0, 0)
+    md0 := g ? Q_OT : m3mod(a, 0)
+    repeat r from 1 to NREP - 1
+      if ag == AG_OK
+        if g
+          if m3lt(a, r, 0) <> ltg
+            ag := AG_REP
+        elseif (dv(a, r, 4) < X_M3) <> lt1 or m3lt(a, r, 1) <> lt2 or m3mod(a, r) <> md0
+          ag := AG_REP
+    ls(string("M3a "))
+    label(a)
+    la(string(": "))
+    if not g_m3a
+      la(string("RIG FAIL"))
+    elseif ag == AG_PREM
+      la(string("NO READING (a run hung, or a premise failed: c_pre, ts, s1, c_post, n)"))
+    elseif ag == AG_REP
+      la(string("NO READING (repeats disagree)"))
+    elseif g
+      ngr++
+      la(string("gap mode (characterization): "))
+      la(ltg ? string("Z BELOW X SEEN") : string("Z >= X IN EVERY MEASUREMENT"))
+      if ltg
+        nglt++
+      la(string(", z1 "))
+      ld(dv(a, 0, 4))
+    else
+      nr0++
+      la(string("z1 "))
+      ld(dv(a, 0, 4))
+      la(lt1 ? string(" BELOW X") : string(" >= X"))
+      if lt1
+        n1lt++
+      la(string(", model "))
+      lq(md0)
+      case md0
+        Q_W:  nw++
+        Q_P:  np++
+        Q_WA: nwa++
+        Q_WB: nwb++
+        Q_OT:
+          not1++
+          om |= 1 << (a - A_M3A)
+        Q_NS: nns++
+      if md0 == Q_W or md0 == Q_P or md0 == Q_WA or md0 == Q_WB
+        n00++
+      la(string("; z2..z4 "))
+      la(lt2 ? string("BELOW X SEEN") : string(">= X"))
+      if lt2
+        n2lt++
+    lo()
+  ls(string("VERDICT M3a-late (VO-J-082, the served case: z1 of Y=%00 E, L, LL): "))
+  if not g_m3a
+    la(string("RIG FAIL"))
+  elseif nr0 == 0
+    la(string("NO READING (no Y=%00 arm gave a reading)"))
+  else
+    if n1lt
+      la(string("Z CAN BE LESS THAN X (z1 < X in "))
+      ld(n1lt)
+      la(string(" of "))
+    else
+      la(string("Z1 >= X IN EVERY READ ARM ("))
+    ld(nr0)
+    la(string(" arms read); model: "))
+    if not1
+      la(string("MIXED / OTHER ("))
+      ld(not1)
+      la(string(" arm(s) fit no model:"))
+      repeat a from A_M3A to A_M3B - 1
+        if om & (1 << (a - A_M3A))
+          lc(" ")
+          label(a)
+      lc(")")
+    elseif n00 == 0
+      la(string("NO READING"))
+    elseif np == n00
+      la(string("X COUNTS CLOCKS INSIDE PERIODS"))
+    elseif np == 0
+      la(string("X COUNTS WALL CLOCKS FROM THE START"))
+      if nwa
+        la(string(", an empty measurement completes"))
+      if nwb
+        la(string(", a late first period completes it"))
+    else
+      la(string("MIXED, see arms"))
+    if nns
+      la(string("; NOT SEPARABLE arms "))
+      ld(nns)
+  lo()
+  ls(string("M3a-restart (characterization: z2..z4 of Y=%00, after an RDPIN acknowledge): "))
+  if not g_m3a
+    la(string("RIG FAIL"))
+  elseif nr0 == 0
+    la(string("NO READING"))
+  else
+    la(n2lt ? string("Z < X SEEN in ") : string("Z >= X in every read arm, "))
+    ld(n2lt)
+    la(string(" of "))
+    ld(nr0)
+  lo()
+  ls(string("M3a-gap (characterization: Y=%01..%11, one pin, gaps between periods): "))
+  if not g_m3a
+    la(string("RIG FAIL"))
+  elseif ngr == 0
+    la(string("NO READING"))
+  else
+    la(nglt ? string("Z < X SEEN in ") : string("Z >= X in every read arm, "))
+    ld(nglt)
+    la(string(" of "))
+    ld(ngr)
+  lo()
+
+' ---------------------------------------------------------------- M3b
+
+PRI mean(a, r) : m
+' The mean low byte of an M3b run's 64 reads.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns m - the mean
+
+  m := dv(a, r, 7) / N_SCO
+
+PRI m3b_judge() | a, r, ok, ag, oh, rh, dh, ol, rl, dl, qh, ql, orx, anx, m, pc, c0
+' M3b: raw lines, the ADC and digital controls, Z above bit 7, the input
+' mode, the C flag, O-F.
+'
+
+  repeat a from A_M3B to A_M9C - 1
+    repeat r from 0 to NREP - 1
+      rawhead(a, r)
+      la(string(" first "))
+      lh(dv(a, r, 0))
+      la(string(" last "))
+      lh(dv(a, r, 1))
+      la(string(" Clast "))
+      ld(dv(a, r, 2))
+      la(string(" OR "))
+      lh(dv(a, r, 3))
+      la(string(" AND "))
+      lh(dv(a, r, 4))
+      la(string(" min "))
+      ld(dv(a, r, 5))
+      la(string(" max "))
+      ld(dv(a, r, 6))
+      la(string(" sum "))
+      ld(dv(a, r, 7))
+      la(string(" mean "))
+      ld(mean(a, r))
+      la(string(" C1 "))
+      ld(dv(a, r, 8))
+      lo()
+  ok := g_path
+  repeat r from 0 to NREP - 1
+    if hg(A_M3B + 2, r) or hg(A_M3B + 3, r)
+      ok := FALSE
+    elseif mean(A_M3B + 2, r) + 64 > mean(A_M3B + 3, r) or mean(A_M3B + 2, r) < 8 or mean(A_M3B + 3, r) > 247
+      ok := FALSE
+  g_adc := ok
+  ok := g_path
+  repeat r from 0 to NREP - 1
+    if hg(A_M3B, r) or hg(A_M3B + 1, r)
+      ok := FALSE
+    elseif dv(A_M3B, r, 6) - dv(A_M3B, r, 5) > 2 or dv(A_M3B + 1, r, 6) - dv(A_M3B + 1, r, 5) > 2
+      ok := FALSE
+    elseif abs (mean(A_M3B, r) - mean(A_M3B + 1, r)) < 128
+      ok := FALSE
+  g_dig := ok
+  p0(g_adc ? string("CTL M3b ADC: PASS, R-GIO mean + 64 <= R-VIO mean, both in 8..247, every repeat") : string("CTL M3b ADC: FAIL: M3b RIG FAIL"))
+  p0(g_dig ? string("CTL M3b DIGITAL: PASS, C-DH and C-DL constant and 128 or more apart, every repeat") : string("CTL M3b DIGITAL: FAIL: M3b input-mode RIG FAIL"))
+  ag := TRUE
+  repeat a from A_M3B to A_M9C - 1
+    repeat r from 1 to NREP - 1
+      if anyhg(a) or abs (mean(a, r) - mean(a, 0)) > 8
+        ag := FALSE
+  orx := 0
+  anx := NONE
+  repeat a from A_M3B to A_M9C - 1
+    repeat r from 0 to NREP - 1
+      orx |= dv(a, r, 3) | dv(a, r, 0) | dv(a, r, 1)
+      anx &= dv(a, r, 4) & dv(a, r, 0) & dv(a, r, 1)
+  orx &= $FFFF_FF00
+  anx &= $FFFF_FF00
+  ls(string("VERDICT M3b-Z (VO-J-082): "))
+  if not g_adc
+    la(string("RIG FAIL"))
+  elseif not ag
+    la(string("NO READING (repeats disagree or a run hung)"))
+  elseif orx == 0
+    la(string("BITS 31..8 ZERO IN EVERY READ (RQPIN and RDPIN, every arm)"))
+  elseif orx == anx
+    la(string("BITS 31..8 CONSTANT "))
+    lh(orx)
+  else
+    la(string("BITS 31..8 VARY (OR "))
+    lh(orx)
+    la(string(", AND "))
+    lh(anx)
+    la(string("), see raw"))
+  lo()
+  dh := mean(A_M3B, 0)
+  dl := mean(A_M3B + 1, 0)
+  rh := mean(A_M3B + 4, 0)
+  rl := mean(A_M3B + 5, 0)
+  oh := mean(A_M3B + 6, 0)
+  ol := mean(A_M3B + 7, 0)
+  qh := imcls(oh, rh, dh, mean(A_M3B + 3, 0))
+  ql := imcls(ol, rl, dl, mean(A_M3B + 2, 0))
+  ls(string("VERDICT M3b-input (VO-J-082): "))
+  if not (g_adc and g_dig)
+    la(string("RIG FAIL"))
+  elseif not ag
+    la(string("NO READING (repeats disagree or a run hung)"))
+  else
+    la(string("high O-H "))
+    ld(oh)
+    la(string(" R-1XH "))
+    ld(rh)
+    la(string(" DH "))
+    ld(dh)
+    la(string(" R-VIO "))
+    ld(mean(A_M3B + 3, 0))
+    lc(" ")
+    lq(qh)
+    la(string("; low O-L "))
+    ld(ol)
+    la(string(" R-1XL "))
+    ld(rl)
+    la(string(" DL "))
+    ld(dl)
+    la(string(" R-GIO "))
+    ld(mean(A_M3B + 2, 0))
+    lc(" ")
+    lq(ql)
+    la(string(" -> "))
+    if qh == Q_DIG and ql == Q_DIG
+      la(string("NEEDED (without it the scope filters the pin's logic state)"))
+    elseif qh == Q_ADC and ql == Q_ADC
+      la(string("NOT NEEDED (the mode samples the ADC without it)"))
+    elseif qh == Q_NS or ql == Q_NS
+      la(string("NOT SEPARABLE"))
+    else
+      la(string("OTHER, see raw"))
+  lo()
+  repeat a from A_M3B to A_M9C - 1
+    m := mean(a, 0)
+    pc := (m < 64) ? N_SCO : 0
+    c0 := TRUE
+    repeat r from 0 to NREP - 1
+      if dv(a, r, 8) <> pc
+        c0 := FALSE
+    ls(string("M3b "))
+    label(a)
+    la(string(": mean "))
+    ld(m)
+    la(string(", C set in "))
+    ld(dv(a, 0, 8))
+    la(string(" of 64 -> "))
+    if not g_adc or not ag
+      la(string("NO READING"))
+    elseif m >= 56 and m <= 72
+      la(string("NEAR THRESHOLD"))
+    elseif c0
+      la(string("AS THE ARMING TABLE"))
+    else
+      la(string("NOT AS TABLE"))
+    lo()
+  oh := mean(A_M3B + 8, 0)
+  ol := mean(A_M3B + 9, 0)
+  ls(string("M3b O-F (characterization: undriven pad, no input mode, pre-charged high / low first): means "))
+  ld(oh)
+  lc("/")
+  ld(ol)
+  la(string(" -> "))
+  if not (g_adc and g_dig and ag)
+    la(string("NO READING"))
+  elseif abs (oh - dh) <= 3 and abs (ol - dl) <= 3
+    la(string("FOLLOWS THE PRE-CHARGE (the floating pad's logic level is filtered)"))
+  elseif abs (oh - ol) <= 3
+    la(string("INDEPENDENT OF THE PRE-CHARGE, "))
+    if abs (oh - dh) <= 3
+      la(string("DIGITAL HIGH"))
+    elseif abs (oh - dl) <= 3
+      la(string("DIGITAL LOW"))
+    elseif oh >= mean(A_M3B + 2, 0) - 12 and oh <= mean(A_M3B + 3, 0) + 12
+      la(string("ADC RANGE"))
+    else
+      la(string("OTHER"))
+  else
+    la(string("OTHER, see raw"))
+  lo()
+
+PRI imcls(o, rr, d, rf) : q
+' One side of the M3b input-mode reading.
+'
+' @param o - the mean without the input mode
+' @param rr - the mean with P_ADC_1X, the same pad level
+' @param d - the digital reference mean
+' @param rf - the internal reference of that rail (R-VIO high, R-GIO low)
+' @returns q - Q_NS, Q_DIG, Q_ADC or Q_OT
+
+  if abs (rr - d) < 12 or abs (rr - rf) > 12
+    q := Q_NS
+  elseif abs (o - d) <= 3
+    q := Q_DIG
+  elseif abs (o - rr) <= 12
+    q := Q_ADC
+  else
+    q := Q_OT
+
+' ---------------------------------------------------------------- M9
+
+PRI m9set(a, r) : s | i, x, y, n, z, t, tol
+' The models a run's z2 matches, %M0 M1 M2 M3.
+'
+' @param a - the arm
+' @param r - the repeat
+' @returns s - the set
+
+  i := a - A_M9
+  x := ap(a, 0)
+  y := ap(a, 1)
+  n := m9n[i]
+  z := dv(a, r, 1)
+  tol := x + 6
+  s := 0
+  t := muldiv64(n * x * 2, $8000_0000, y)
+  if abs (z - t) <= tol
+    s |= %1000
+  t := muldiv64(n * (x + 1) * 2, $8000_0000, y)
+  if abs (z - t) <= tol
+    s |= %0100
+  t := muldiv64(n * x, $8000_0000, y)
+  if abs (z - t) <= tol
+    s |= %0010
+  t := muldiv64(n * (x + 1), $8000_0000, y)
+  if abs (z - t) <= tol
+    s |= %0001
+
+PRI m9_judge() | a, r, ok, h, ex, all, nr, s0, ag, i, nnm
+' M9C controls, every grid cell's raw line and set, then the verdict.
+'
+
+  ok := g_path
+  repeat a from A_M9C to A_M9 - 1
+    repeat r from 0 to NREP - 1
+      h := dv(a, r, 2) / (dv(a, r, 3) #> 1)
+      ex := ap(a, 1) * 2 * h
+      rawhead(a, r)
+      la(string(" z "))
+      ld(dv(a, r, 0))
+      la(string(" IN "))
+      ld(dv(a, r, 1))
+      la(string(" dt "))
+      ld(dv(a, r, 2))
+      la(string(" count "))
+      ld(dv(a, r, 3))
+      la(string(" half "))
+      ld(h)
+      la(string(" expected "))
+      ld(ex)
+      lo()
+      if hg(a, r) or dv(a, r, 1) <> 1 or abs (dv(a, r, 0) - ex) > 2
+        ok := FALSE
+  g_m9 := ok
+  if ok
+    p0(string("CTL M9: PASS, every cog-toggled period is measured as N * 2 * half +-2 with IN, every repeat"))
+  else
+    p0(string("CTL M9: FAIL (Z = N * 2 * half +-2 with IN expected, or CTL PATH failed): M9 RIG FAIL"))
+  all := %1111
+  nr := 0
+  nnm := 0
+  repeat a from A_M9 to NARM - 1
+    i := a - A_M9
+    repeat r from 0 to NREP - 1
+      rawhead(a, r)
+      la(string(" N "))
+      ld(m9n[i])
+      la(string(" z1 "))
+      ld(dv(a, r, 0))
+      la(string(" z2 "))
+      ld(dv(a, r, 1))
+      la(string(" wall1 "))
+      ld(dv(a, r, 2))
+      la(string(" wall2 "))
+      ld(dv(a, r, 3))
+      la(string(" ok "))
+      ld(dv(a, r, 4))
+      ld(dv(a, r, 5))
+      la(string(" set "))
+      lb(m9set(a, r), 4)
+      lo()
+    s0 := m9set(a, 0)
+    ag := not anyhg(a)
+    repeat r from 0 to NREP - 1
+      if dv(a, r, 4) <> 1 or dv(a, r, 5) <> 1 or m9set(a, r) <> s0
+        ag := FALSE
+    ls(string("M9 "))
+    label(a)
+    la(string(": "))
+    if not g_m9
+      la(string("RIG FAIL"))
+    elseif not ag
+      la(string("NO READING (a run hung or timed out, or repeats disagree)"))
+    else
+      nr++
+      all &= s0
+      la(string("period x1000 "))
+      ld(muldiv64(dv(a, 0, 1), 1000, m9n[i]))
+      la(string(" P0 "))
+      ld(m9p0(ap(a, 0), ap(a, 1)))
+      la(string(" set "))
+      lb(s0, 4)
+      if s0 == 0
+        la(string(" NO MODEL MATCHES"))
+        nnm++
+      la(abs (dv(a, 0, 3) - dv(a, 0, 1)) <= 64 ? string(", BACK-TO-BACK") : string(", GAP"))
+    lo()
+  ls(string("VERDICT M9 (VO-J-085): "))
+  if not g_m9
+    la(string("RIG FAIL"))
+  elseif nr == 0
+    la(string("NO READING (no cell gave a reading)"))
+  else
+    if all == 0
+      la(string("NO SINGLE MODEL FITS EVERY READ CELL"))
+    elseif (all & (all - 1)) == 0
+      la(string("READING "))
+      la(lookupz((encod all): string("M3 (X+1)*2^31/Y"), string("M2 X*2^31/Y"), string("M1 (X+1)*2^32/Y"), string("M0 X*2^32/Y")))
+    else
+      la(string("UNRESOLVED"))
+    la(string(" (consistent "))
+    lb(all, 4)
+    la(string(" of M0 M1 M2 M3; cells read "))
+    ld(nr)
+    la(string(" of 31; cells with no model "))
+    ld(nnm)
+    lc(")")
+  lo()
+
+' ---------------------------------------------------------------- names
+
+PRI label(a) | f, k
+' Append an arm's label.
+'
+' @param a - the arm
+
+  f := af(a, AF_FAM)
+  case f
+    F_PATH:
+      la(string("PATH"))
+    F_M4C:
+      la(string("M4-CTL"))
+    F_M4R:
+      la(string("M4R-PAD"))
+    F_M4:
+      la(string("M4-%"))
+      lbn(ap(a, 3), 5)
+    F_M5:
+      la(ap(a, 0) == W_DUTY ? string("M5-duty-") : string("M5-freq-"))
+      la(lookupz(ap(a, 4): string("N"), string("A"), string("K")))
+    F_TX:
+      la(lookupz(a - A_TX: string("TX-K+"), string("TX-K-"), string("TX-S")))
+    F_RX:
+      la(lookupz(a - A_RX: string("RX-K+"), string("RX-K-"), string("RX-a"), string("RX-b"), string("RX-c0"), string("RX-c1")))
+    F_M3A:
+      la(string("M3a-Y%"))
+      lbn(ap(a, 1), 2)
+      if ap(a, 2)
+        la(string("-E"))
+      elseif ap(a, 3) == D_L
+        la(string("-L"))
+      else
+        la(string("-LL"))
+    F_M3B:
+      k := a - A_M3B
+      la(lookupz(k: string("C-DH"), string("C-DL"), string("R-GIO"), string("R-VIO"), string("R-1XH"), string("R-1XL"), string("O-H"), string("O-L"), string("O-FH"), string("O-FL")))
+    F_M9C:
+      la(string("M9C-k"))
+      if ap(a, 0) == NONE
+        la(string("none"))
+      else
+        ld(ap(a, 0))
+    F_M9:
+      la(string("M9-X"))
+      ld(ap(a, 0))
+      la(string("-Y"))
+      lh(ap(a, 1))
+
+PRI lq(q)
+' Append a reading code's name.
+'
+' @param q - the code
+
+  la(lookupz(q: string("RIG FAIL"), string("NO READING"), string("NOT SEPARABLE"), string("OTHER"), string("KEPT"), string("LOST"), {
+}   string("W (wall clocks)"), string("P (in-period clocks)"), string("EMPTY MEASUREMENT COMPLETES"), string("FIRST PERIOD ONLY"), {
+}   string("DIGITAL"), string("ADC")))
+
+' ---------------------------------------------------------------- printing
+
+PRI rawhead(a, r)
+' Start a raw line: RAW, the arm, the repeat, HUNG or TRAP when so.
+'
+' @param a - the arm
+' @param r - the repeat
+
+  ls(string("RAW "))
+  label(a)
+  lc(" ")
+  ld(r + 1)
+  if hung[a * NREP + r] == H_HUNG
+    la(string(" HUNG"))
+  elseif hung[a * NREP + r] == H_TRAP
+    la(string(" TRAP"))
+
+PRI p0(pS)
+' Print a hub string as one line.
+'
+' @param pS - the string
+
+  ls(pS)
+  lo()
+
+PRI ls(pS)
+' Start a line in the hub buffer.
+'
+' @param pS - its first text
+
+  lp := 0
+  lbuf[0] := 0
+  la(pS)
+
+PRI la(pS) | c
+' Append a hub string.
+'
+' @param pS - the string
+
+  repeat
+    c := byte[pS++]
+    if c == 0
+      quit
+    lc(c)
+
+PRI lc(c)
+' Append one character.
+'
+' @param c - the character
+
+  if lp < LB_N - 2
+    lbuf[lp++] := c
+    lbuf[lp] := 0
+  elseif lp == LB_N - 2
+    lbuf[lp++] := "~"                   ' truncation marker: the line overflowed
+    lbuf[lp] := 0
+
+PRI lh(v) | i, d
+' Append a long as $xxxx_xxxx.
+'
+' @param v - the value
+
+  lc("$")
+  repeat i from 7 to 0
+    d := (v >> (i * 4)) & $F
+    lc(d < 10 ? "0" + d : "A" + d - 10)
+    if i == 4
+      lc("_")
+
+PRI lh8(v) | i, d
+' Append a byte as $xx.
+'
+' @param v - the value
+
+  lc("$")
+  repeat i from 1 to 0
+    d := (v >> (i * 4)) & $F
+    lc(d < 10 ? "0" + d : "A" + d - 10)
+
+PRI lb(v, n)
+' Append the low n bits as %bbb.
+'
+' @param v - the value
+' @param n - the bit count
+
+  lc("%")
+  lbn(v, n)
+
+PRI lbn(v, n) | i
+' Append the low n bits, no prefix.
+'
+' @param v - the value
+' @param n - the bit count
+
+  repeat i from n - 1 to 0
+    lc("0" + ((v >> i) & 1))
+
+PRI ld(v) | d, q, s
+' Append a signed decimal.
+'
+' @param v - the value
+
+  if v < 0
+    lc("-")
+    v := -v
+  d := 1_000_000_000
+  s := FALSE
+  repeat 10
+    q := v / d
+    v := v // d
+    if q or s or d == 1
+      lc("0" + q)
+      s := TRUE
+    d /= 10
+
+PRI lt(v)
+' Append a time: "none" for NONE, else decimal.
+'
+' @param v - the time
+
+  if v == NONE
+    la(string("none"))
+  else
+    ld(v)
+
+PRI lo()
+' Print the line buffer.
+'
+
+  debug(zstr_(@lbuf))
+
+DAT ' ---- M4 class letters ----
+clet            byte    "FLHXN", 0
+
+DAT ' ---- M4 control cells: P4 word, P5 word, P6 word, X, flags (F_OUT, F_PRE, F_DRV) ----
+                alignl
+m4ctl           long    0,      0, 0, 0,     F_DRV | F_OUT      ' 0  P4 driven high after a low pre-charge
+                long    0,      0, 0, 0,     F_DRV | F_PRE      ' 1  P4 driven low after a high pre-charge
+                long    0,      0, 0, 0,     F_PRE              ' 2  P4 Hi-Z after a high pre-charge
+                long    0,      0, 0, 0,     0                  ' 3  P4 Hi-Z after a low pre-charge
+                long    W_STX,  0, 0, X_STX, F_OUT | F_PRE      ' 4  %11100|P_OE OUT 1, pre high
+                long    W_STX,  0, 0, X_STX, F_OUT              ' 5               OUT 1, pre low
+                long    W_STX,  0, 0, X_STX, F_PRE              ' 6               OUT 0, pre high
+                long    W_STX,  0, 0, X_STX, 0                  ' 7               OUT 0, pre low
+                long    W_ATX,  0, 0, X_ATX, F_OUT | F_PRE      ' 8  %11110|P_OE OUT 1, pre high
+                long    W_ATX,  0, 0, X_ATX, F_OUT              ' 9
+                long    W_ATX,  0, 0, X_ATX, F_PRE              ' 10 OUT 0
+                long    W_ATX,  0, 0, X_ATX, 0                  ' 11
+
+DAT ' ---- M4R cells: P5 reads P4's pad through B (W_5B); P4 plain, then normal mode with P_ADC_1X ----
+                alignl
+m4rt            long    0,      W_5B, 0, 0, F_DRV | F_OUT       ' 0  plain P4 driven high after a low pre-charge
+                long    0,      W_5B, 0, 0, F_DRV | F_PRE       ' 1  plain P4 driven low after a high pre-charge
+                long    0,      W_5B, 0, 0, F_PRE               ' 2  plain P4 Hi-Z, pre high
+                long    0,      W_5B, 0, 0, 0                   ' 3  plain P4 Hi-Z, pre low
+                long    W_A1N,  W_5B, 0, 0, F_DRV | F_OUT       ' 4  ADC 1x P4 driven high (OUT, DIR high) after a low pre-charge
+                long    W_A1N,  W_5B, 0, 0, F_DRV | F_PRE       ' 5  ADC 1x P4 driven low after a high pre-charge
+                long    W_A1N,  W_5B, 0, 0, F_PRE               ' 6  ADC 1x P4 DIR low, OUT 0, pre high: the ADC input on a floating pad
+                long    W_A1N,  W_5B, 0, 0, 0                   ' 7  ADC 1x P4 DIR low, OUT 0, pre low
+                long    W_A1N,  W_5B, 0, 0, F_OUT | F_PRE       ' 8  ADC 1x P4 DIR low, OUT 1, pre high
+                long    W_A1N,  W_5B, 0, 0, F_OUT               ' 9  ADC 1x P4 DIR low, OUT 1, pre low
+
+DAT ' ---- arms: family, image, kind, p0..p7 ----
+                alignl
+arms            long    F_PATH, IMG_A, KA_PATH, 0, 0, 0, 0, 0, 0, 0, 0
+                long    F_M4C,  IMG_A, KA_M4,   0, 0, 0, 0, 0, 0, 0, 0
+                long    F_M4R,  IMG_A, KA_M4,   0, 0, 0, 0, 0, 0, 0, 0
+' M4 modes: word (no TT), X, pair, mode number, ADC mode (pad read on P5)
+                long    F_M4,   IMG_A, KA_M4,   W_ADC1,  X_ADC, 0, %11000, 1, 0, 0, 0
+                long    F_M4,   IMG_A, KA_M4,   W_ADCX1, X_ADC, 0, %11001, 1, 0, 0, 0
+                long    F_M4,   IMG_A, KA_M4,   W_SCO1,  X_SCO, 0, %11010, 1, 0, 0, 0
+                long    F_M4,   IMG_A, KA_M4,   W_USB,   X_USB, 1, %11011, 0, 0, 0, 0
+                long    F_M4,   IMG_A, KA_M4,   W_SRX,   X_SRX, 0, %11101, 0, 0, 0, 0
+                long    F_M4,   IMG_A, KA_M4,   W_ARX,   X_ARX, 0, %11111, 0, 0, 0, 0
+' M5: word, base period, phase, Y, variant
+                long    F_M5,   IMG_A, KA_M5,   W_DUTY, B_M5, PH_M5, Y_M5, V_N, 0, 0, 0
+                long    F_M5,   IMG_A, KA_M5,   W_DUTY, B_M5, PH_M5, Y_M5, V_A, 0, 0, 0
+                long    F_M5,   IMG_A, KA_M5,   W_DUTY, B_M5, PH_M5, Y_M5, V_K, 0, 0, 0
+                long    F_M5,   IMG_A, KA_M5,   W_FREQ, B_M5, PH_M5, Y_M5, V_N, 0, 0, 0
+                long    F_M5,   IMG_A, KA_M5,   W_FREQ, B_M5, PH_M5, Y_M5, V_A, 0, 0, 0
+                long    F_M5,   IMG_A, KA_M5,   W_FREQ, B_M5, PH_M5, Y_M5, V_K, 0, 0, 0
+' M6 TX: word, X, W1, W2, clock pin used, transitions
+                long    F_TX,   IMG_A, KA_TX,   W_TXK, X_STX, WD1, WD2, 1, TRN_N, 0, 0
+                long    F_TX,   IMG_A, KA_TX,   W_TXK, X_STX, WD1, WD2, 1, 0, 0, 0
+                long    F_TX,   IMG_A, KA_TX,   W_TXS, X_STX, WD1, WD2, 0, 0, 0, 0
+' M6 RX: word, X, pattern, clock (0 none, 1 P6, 2 own OUT)
+                long    F_RX,   IMG_A, KA_RX,   W_RXK, X_RX0, WD1, 1, 0, 0, 0, 0
+                long    F_RX,   IMG_A, KA_RX,   W_RXK, X_RX0, WD1, 0, 0, 0, 0, 0
+                long    F_RX,   IMG_A, KA_RX,   W_RXA, X_RX0, WD1, 1, 0, 0, 0, 0
+                long    F_RX,   IMG_A, KA_RX,   W_RXB, X_RX0, WD1, 2, 0, 0, 0, 0
+                long    F_RX,   IMG_A, KA_RX,   W_RXC, X_RX0, WD1, 2, 0, 0, 0, 0
+                long    F_RX,   IMG_A, KA_RX,   W_RXC, X_RX1, WD1, 2, 0, 0, 0, 0
+' M3a: X, Y, early, D, source Y, window
+                long    F_M3A,  IMG_B, KB_M3A,  X_M3, %00, 1, 0,    Y_SRC, WIN_M3, 0, 0
+                long    F_M3A,  IMG_B, KB_M3A,  X_M3, %00, 0, D_L,  Y_SRC, WIN_M3, 0, 0
+                long    F_M3A,  IMG_B, KB_M3A,  X_M3, %00, 0, D_LL, Y_SRC, WIN_M3, 0, 0
+                long    F_M3A,  IMG_B, KB_M3A,  X_M3, %01, 1, 0,    Y_SRC, WIN_M3, 0, 0
+                long    F_M3A,  IMG_B, KB_M3A,  X_M3, %01, 0, D_L,  Y_SRC, WIN_M3, 0, 0
+                long    F_M3A,  IMG_B, KB_M3A,  X_M3, %10, 1, 0,    Y_SRC, WIN_M3, 0, 0
+                long    F_M3A,  IMG_B, KB_M3A,  X_M3, %10, 0, D_L,  Y_SRC, WIN_M3, 0, 0
+                long    F_M3A,  IMG_B, KB_M3A,  X_M3, %11, 1, 0,    Y_SRC, WIN_M3, 0, 0
+                long    F_M3A,  IMG_B, KB_M3A,  X_M3, %11, 0, D_L,  Y_SRC, WIN_M3, 0, 0
+' M3b: word, X, OUT of P4, action (0 none, 1 P5 high, 2 P5 low, 3 P4 pre-charged high, 4 P4 pre-charged low)
+                long    F_M3B,  IMG_B, KB_M3B,  W_SCD,  X_SCO, 0, 1, 0, 0, 0, 0   ' C-DH
+                long    F_M3B,  IMG_B, KB_M3B,  W_SCD,  X_SCO, 0, 2, 0, 0, 0, 0   ' C-DL
+                long    F_M3B,  IMG_B, KB_M3B,  W_SCG,  X_SCO, 0, 0, 0, 0, 0, 0   ' R-GIO
+                long    F_M3B,  IMG_B, KB_M3B,  W_SCV,  X_SCO, 0, 0, 0, 0, 0, 0   ' R-VIO
+                long    F_M3B,  IMG_B, KB_M3B,  W_SC1O, X_SCO, 1, 0, 0, 0, 0, 0   ' R-1XH
+                long    F_M3B,  IMG_B, KB_M3B,  W_SC1O, X_SCO, 0, 0, 0, 0, 0, 0   ' R-1XL
+                long    F_M3B,  IMG_B, KB_M3B,  W_SCO,  X_SCO, 1, 0, 0, 0, 0, 0   ' O-H
+                long    F_M3B,  IMG_B, KB_M3B,  W_SCO,  X_SCO, 0, 0, 0, 0, 0, 0   ' O-L
+                long    F_M3B,  IMG_B, KB_M3B,  W_SCF,  X_SCO, 0, 3, 0, 0, 0, 0   ' O-FH
+                long    F_M3B,  IMG_B, KB_M3B,  W_SCF,  X_SCO, 0, 4, 0, 0, 0, 0   ' O-FL
+' M9C: WAITX k (NONE = DRVNOT alone), N periods, half-period count
+                long    F_M9C,  IMG_B, KB_M9C,  NONE, 1024, 6 * 1024 + 64, 0, 0, 0, 0, 0
+                long    F_M9C,  IMG_B, KB_M9C,  33,   256,  6 * 256 + 64,  0, 0, 0, 0, 0
+                long    F_M9C,  IMG_B, KB_M9C,  96,   64,   6 * 64 + 64,   0, 0, 0, 0, 0
+                long    F_M9C,  IMG_B, KB_M9C,  4996, 8,    6 * 8 + 16,    0, 0, 0, 0, 0
+' M9 grid: X, Y
+                long    F_M9,   IMG_B, KB_M9,   1, $2000_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   1, $1555_5555, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   1, $0400_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   1, $0123_4567, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   1, $0001_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   2, $4000_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   2, $1555_5555, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   2, $0400_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   2, $0123_4567, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   2, $0001_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   3, $4000_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   3, $1555_5555, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   3, $0400_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   3, $0123_4567, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   3, $0001_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   10, $7FFF_FFFF, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   10, $4000_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   10, $1555_5555, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   10, $0400_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   10, $0123_4567, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   10, $0001_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   100, $7FFF_FFFF, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   100, $4000_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   100, $1555_5555, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   100, $0400_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   100, $0123_4567, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   1000, $7FFF_FFFF, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   1000, $4000_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   1000, $1555_5555, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   1000, $0400_0000, 0, 0, 0, 0, 0, 0
+                long    F_M9,   IMG_B, KB_M9,   1000, $0123_4567, 0, 0, 0, 0, 0, 0
+
+DAT ' ---- worker image A: CTL-PATH, M4-out, M5, M6; loaded to cog $000 by COGINIT ----
+                alignl
+                org     0
+wa_ent          setq    #R_D - 1                ' header and parameters
+                rdlong  ha_done, ptra
+                mov     ptrb, ptra
+                add     ptrb, #R_D * 4          ' data area, written with ptrb++
+                cmp     ha_kind, #NKA   wc
+        if_nc   jmp     #wa_trap
+                jmprel  ha_kind
+                jmp     #xa_path
+                jmp     #xa_m4
+                jmp     #xa_m5
+                jmp     #xa_tx
+                jmp     #xa_rx
+
+' ---- CTL-PATH: per route, source driven high then low, observer highs of 1024 ----
+xa_path         mov     rs, #PN_T4
+                mov     ro, #PN_O3
+                mov     rw, wa_o3
+                call    #wa_rt
+                mov     rs, #PN_S5
+                mov     ro, #PN_O6
+                mov     rw, wa_o6
+                call    #wa_rt
+                mov     rs, #PN_S5
+                mov     ro, #PN_T4
+                mov     rw, wa_4f5
+                call    #wa_rt
+                mov     rs, #PN_T4
+                mov     ro, #PN_S5
+                mov     rw, wa_5f4
+                call    #wa_rt
+                mov     rs, #PN_O6
+                mov     ro, #PN_T4
+                mov     rw, wa_4f6
+                call    #wa_rt
+                jmp     #wa_fin
+
+wa_rt           wrpin   #0, rs
+                wrpin   rw, ro                  ' observer: plain mode, DIR 0, A drives IN
+                drvh    rs
+                waitx   #200
+                call    #wa_c1k
+                wrlong  va, ptrb++
+                drvl    rs
+                waitx   #200
+                call    #wa_c1k
+                wrlong  va, ptrb++
+                dirl    rs
+                wrpin   #0, ro
+                ret
+
+wa_c1k          mov     va, #0
+                rep     #2, wa_n1k
+                testp   ro              wc
+        if_c    add     va, #1
+                ret
+
+' ---- M4-out: per cell, pre-charge P4 P5 P6, release, write the three words (P4 in reset), count P3 P5 P6 ----
+xa_m4           mov     ca_p, ha_p0             ' hub cells
+                mov     ca_n, ha_p1
+                wrpin   wa_o3, #PN_O3
+.cell           setq    #CL - 1
+                rdlong  ca_w4, ca_p
+                add     ca_p, #CL * 4
+                wrpin   #0, #PN_T4
+                wrpin   #0, #PN_S5
+                wrpin   #0, #PN_O6
+                testb   ca_fl, #1       wc      ' pre-charge level
+                drvc    #PN_T4
+                drvc    #PN_S5
+                drvc    #PN_O6
+                waitx   #200
+                dirl    #PN_T4                  ' the pads float with the pre-charge
+                dirl    #PN_S5
+                dirl    #PN_O6
+                testb   ca_fl, #0       wc      ' OUT level (P4, and P5 of a USB pair)
+                outc    #PN_T4
+                outc    #PN_S5
+                wrpin   ca_w4, #PN_T4           ' smart mode with DIR low: held in reset
+                wrpin   ca_w5, #PN_S5
+                wrpin   ca_w6, #PN_O6
+                testb   ca_fl, #2       wz      ' Z = 1: normal-mode drive of P4
+        if_z    dirh    #PN_T4
+        if_nz   wxpin   ca_x, #PN_T4
+                waitx   #8
+                call    #wa_c2
+                mov     ca_a3, ca_c3
+                mov     ca_a5, ca_c5
+                mov     ca_a6, ca_c6
+                call    #wa_c2
+                shl     ca_a3, #16
+                or      ca_a3, ca_c3
+                shl     ca_a5, #16
+                or      ca_a5, ca_c5
+                shl     ca_a6, #16
+                or      ca_a6, ca_c6
+                wrlong  ca_a3, ptrb++
+                wrlong  ca_a5, ptrb++
+                wrlong  ca_a6, ptrb++
+                dirl    #PN_T4
+                dirl    #PN_S5
+                dirl    #PN_O6
+                wrpin   #0, #PN_T4
+                wrpin   #0, #PN_S5
+                wrpin   #0, #PN_O6
+                djnz    ca_n, #.cell
+                jmp     #wa_fin
+
+wa_c2           mov     ca_c3, #0
+                mov     ca_c5, #0
+                mov     ca_c6, #0
+                rep     #6, wa_nh
+                testp   #PN_O3          wc      ' P4's read state
+        if_c    add     ca_c3, #1
+                testp   #PN_S5          wc      ' P5's IN: P4's pad when P5 = W_5B
+        if_c    add     ca_c5, #1
+                testp   #PN_O6          wc      ' P6's IN: own pad (plain) or P5's read state (W_O6)
+        if_c    add     ca_c6, #1
+                ret
+
+' ---- M5: scrub, base period (and K: phase) in reset, DIRH, (A: phase), Y; time IN and pad ----
+xa_m5           wrpin   wa_o3, #PN_O3
+                wrpin   ha_p0, #PN_T4           ' scrub: run, phase 0 written after DIRH (the A act), Y = 0, back to reset
+                dirh    #PN_T4
+                wxpin   ha_p1, #PN_T4
+                wypin   #0, #PN_T4
+                waitx   #200
+                dirl    #PN_T4
+                waitx   #50
+                mov     va, ha_p1
+                cmp     ha_p4, #V_K     wz
+        if_z    or      va, ha_p2               ' K: the phase written in reset
+                wxpin   va, #PN_T4
+                waitx   #50
+                mov     va, ha_p1
+                or      va, ha_p2
+                cmp     ha_p4, #V_A     wz
+                dirh    #PN_T4                  ' release
+        if_z    wxpin   va, #PN_T4              ' A: the phase written after DIRH (2 clocks either way)
+                wypin   ha_p3, #PN_T4
+                getct   ta0
+                mov     fa_in, wa_none
+                mov     fa_pd, wa_none
+                mov     fa_in2, wa_none
+.lp             getct   ta
+                sub     ta, ta0
+                testp   #PN_T4          wc      ' smart IN
+        if_c    fle     fa_in, ta
+                testp   #PN_O3          wc      ' pad
+        if_c    fle     fa_pd, ta
+                cmp     fa_in, wa_none  wz
+        if_nz   cmp     fa_pd, wa_none  wz
+        if_nz   jmp     #.got
+                cmp     ta, wa_m5to     wc
+        if_c    jmp     #.lp
+                jmp     #.out
+.got            akpin   #PN_T4
+                waitx   #4
+.lp2            getct   ta
+                sub     ta, ta0
+                testp   #PN_T4          wc
+        if_c    jmp     #.in2
+                cmp     ta, wa_m5to2    wc
+        if_c    jmp     #.lp2
+                jmp     #.out
+.in2            mov     fa_in2, ta
+.out            wrlong  fa_in, ptrb++
+                wrlong  fa_pd, ptrb++
+                wrlong  fa_in2, ptrb++
+                jmp     #wa_fin
+
+' ---- M6 TX: (clock on P5), W1 in reset, DIRH, W2, (start clock); sample P4's pad on P3 ----
+xa_tx           wrpin   wa_o3, #PN_O3
+                tjz     ha_p4, #.nc
+                wrpin   wa_trn, #PN_S5          ' clock: transition output, low until WYPIN
+                wxpin   #TRN_BASE, #PN_S5
+                dirh    #PN_S5
+.nc             wrpin   ha_p0, #PN_T4
+                wxpin   ha_p1, #PN_T4
+                wypin   ha_p2, #PN_T4           ' W1 in reset (EF-090)
+                waitx   #100
+                call    #wa_c64                 ' the pad in reset
+                wrlong  va, ptrb++
+                dirh    #PN_T4
+                wypin   ha_p3, #PN_T4           ' W2
+                tjz     ha_p4, #.ns
+                wypin   ha_p5, #PN_S5           ' the clock run (0 = none)
+.ns             mov     ntr, #0
+                mov     ins, #0
+                mov     kk, wa_ntx
+                testp   #PN_O3          wc
+                wrc     fst
+                mov     prv, fst
+.s              testp   #PN_O3          wc
+                wrc     cur
+                cmp     cur, prv        wz
+        if_nz   add     ntr, #1
+                mov     prv, cur
+                testp   #PN_T4          wc
+        if_c    mov     ins, #1
+                djnz    kk, #.s
+                wrlong  fst, ptrb++
+                wrlong  ntr, ptrb++
+                wrlong  prv, ptrb++
+                wrlong  ins, ptrb++
+                jmp     #wa_fin
+
+wa_c64          mov     va, #0
+                rep     #2, #64
+                testp   #PN_O3          wc
+        if_c    add     va, #1
+                ret
+
+' ---- M6 RX: data on P5, clock on P6 or own OUT, 8 bits LSB first; IN, Z, own-pad checks ----
+xa_rx           wrpin   wa_o3, #PN_O3
+                wrpin   #0, #PN_S5
+                drvl    #PN_S5                  ' data
+                wrpin   #0, #PN_O6
+                drvl    #PN_O6                  ' clock for RX-K and RX-a
+                wrpin   ha_p0, #PN_T4
+                wxpin   ha_p1, #PN_T4
+                outl    #PN_T4
+                dirh    #PN_T4                  ' release the receiver
+                waitx   #100
+                mov     kk, #8
+                mov     bi, #0
+                mov     phh, #0
+                mov     pll, #0
+.b              testb   ha_p2, bi       wc
+                drvc    #PN_S5                  ' data bit
+                waitx   #20
+                cmp     ha_p3, #1       wz
+        if_z    drvh    #PN_O6                  ' clock rise on P6
+                cmp     ha_p3, #2       wz
+        if_z    outh    #PN_T4                  ' clock rise on the own pad
+                waitx   #20
+                testp   #PN_O3          wc
+        if_c    add     phh, #1
+                cmp     ha_p3, #1       wz
+        if_z    drvl    #PN_O6
+                cmp     ha_p3, #2       wz
+        if_z    outl    #PN_T4
+                waitx   #20
+                testp   #PN_O3          wc
+        if_c    add     pll, #1
+                add     bi, #1
+                djnz    kk, #.b
+                waitx   #200
+                testp   #PN_T4          wc
+                wrc     ins
+                rqpin   va, #PN_T4
+                wrlong  ins, ptrb++
+                wrlong  va, ptrb++
+                wrlong  phh, ptrb++
+                wrlong  pll, ptrb++
+                jmp     #wa_fin
+
+wa_fin          dirl    #PN_O3
+                dirl    #PN_T4
+                dirl    #PN_S5
+                dirl    #PN_O6
+                wrpin   #0, #PN_O3
+                wrpin   #0, #PN_T4
+                wrpin   #0, #PN_S5
+                wrpin   #0, #PN_O6
+                wrlong  wa_dn, ptra             ' DONE, last
+                jmp     #$
+
+wa_trap         wrlong  wa_tv, ptra             ' TRAP: a jump left the code
+                jmp     #$
+
+wa_o3           long    W_O3
+wa_o6           long    W_O6
+wa_4f5          long    W_4F5
+wa_5f4          long    W_5F4
+wa_4f6          long    W_4F6
+wa_trn          long    W_TRN
+wa_none         long    NONE
+wa_dn           long    DONE_V
+wa_tv           long    TRAP_V
+wa_nh           long    N_HALF
+wa_n1k          long    N_PATH
+wa_ntx          long    N_TXS
+wa_m5to         long    M5_TO
+wa_m5to2        long    M5_TO2
+ha_done         long    0                       ' the record's first 10 longs
+ha_kind         long    0
+ha_p0           long    0
+ha_p1           long    0
+ha_p2           long    0
+ha_p3           long    0
+ha_p4           long    0
+ha_p5           long    0
+ha_p6           long    0
+ha_p7           long    0
+ca_w4           long    0                       ' one M4 cell (SETQ #CL-1 block)
+ca_w5           long    0
+ca_w6           long    0
+ca_x            long    0
+ca_fl           long    0
+ca_p            long    0
+ca_n            long    0
+ca_c3           long    0
+ca_c5           long    0
+ca_c6           long    0
+ca_a3           long    0
+ca_a5           long    0
+ca_a6           long    0
+va              long    0
+ta              long    0
+ta0             long    0
+fa_in           long    0
+fa_pd           long    0
+fa_in2          long    0
+ntr             long    0
+ins             long    0
+kk              long    0
+fst             long    0
+prv             long    0
+cur             long    0
+bi              long    0
+phh             long    0
+pll             long    0
+rs              long    0
+ro              long    0
+rw              long    0
+wa_end
+wa_pad          long    $FD80_0000 | wa_trap [$1F8 - $]   ' JMP #\wa_trap to $1F7, the last register COGINIT loads (SD:376)
+wa_pend
+
+DAT ' ---- worker image B: M3a, M3b, M9C, M9; loaded to cog $000 by COGINIT ----
+                alignl
+                org     0
+wb_ent          setq    #R_D - 1
+                rdlong  hb_done, ptra
+                mov     ptrb, ptra
+                add     ptrb, #R_D * 4
+                cmp     hb_kind, #NKB   wc
+        if_nc   jmp     #wb_trap
+                jmprel  hb_kind
+                jmp     #xb_m3a
+                jmp     #xb_m3b
+                jmp     #xb_m9c
+                jmp     #xb_m9
+
+' ---- M3a: P4 %10101 (A = B = P5), P5 NCO source started early or at D; record IN events ----
+xb_m3a          wrpin   wb_o6, #PN_O6           ' P6 reads P5's pad
+                wrpin   wb_nco, #PN_S5          ' source: NCO frequency, output enabled, low in reset
+                wxpin   #1, #PN_S5
+                wrpin   wb_m3, #PN_T4
+                wxpin   hb_p0, #PN_T4
+                wypin   hb_p1, #PN_T4           ' Y in reset (EF-097)
+                waitx   #100
+                call    #wb_c256
+                wrlong  vb, ptrb++              ' c_pre
+                mov     st, hb_p2
+                tjz     hb_p2, #.go
+                dirh    #PN_S5                  ' early: the source runs before DIRH of P4
+                wypin   hb_p4, #PN_S5
+                waitx   wb_epre
+.go             mov     nn, #0
+                mov     ts, wb_none
+                mov     s1, wb_none
+                mov     nl, #0
+                mov     zr0, wb_none
+                mov     zr1, wb_none
+                mov     zr2, wb_none
+                mov     zr3, wb_none
+                mov     tr0, wb_none
+                mov     tr1, wb_none
+                mov     tr2, wb_none
+                mov     tr3, wb_none
+                testp   #PN_O6          wc
+                wrc     hs                      ' P5's pad before the start
+                dirh    #PN_T4                  ' the measurement begins
+                getct   tb0
+.lp             getct   tb
+                sub     tb, tb0
+                add     nl, #1
+                tjnz    st, #.ns
+                cmp     tb, hb_p3       wc
+        if_nc   dirh    #PN_S5                  ' late: the source starts at D
+        if_nc   wypin   hb_p4, #PN_S5
+        if_nc   mov     ts, tb
+        if_nc   mov     st, #1
+.ns             testp   #PN_O6          wc
+                rcl     hs, #1
+                and     hs, #%11
+                cmp     hs, #%01        wz      ' low, then high: a rise
+        if_z    fle     s1, tb
+                testp   #PN_T4          wc      ' IN of the measuring pin
+        if_nc   jmp     #.nz
+                rdpin   zb, #PN_T4
+                altd    nn, #zr0
+                mov     0-0, zb
+                altd    nn, #tr0
+                mov     0-0, tb
+                add     nn, #1
+                cmp     nn, #NEV        wz
+        if_z    jmp     #.end
+.nz             cmp     tb, hb_p5       wc
+        if_c    jmp     #.lp
+.end            mov     te, tb
+                call    #wb_c256                ' c_post: the source runs
+                wrlong  ts, ptrb++
+                wrlong  s1, ptrb++
+                wrlong  nn, ptrb++
+                wrlong  zr0, ptrb++
+                wrlong  zr1, ptrb++
+                wrlong  zr2, ptrb++
+                wrlong  zr3, ptrb++
+                wrlong  tr0, ptrb++
+                wrlong  tr1, ptrb++
+                wrlong  tr2, ptrb++
+                wrlong  tr3, ptrb++
+                wrlong  nl, ptrb++
+                wrlong  te, ptrb++
+                wrlong  vb, ptrb++
+                jmp     #wb_fin
+
+wb_c256         mov     vb, #0
+                rep     #2, #256
+                testp   #PN_O6          wc
+        if_c    add     vb, #1
+                ret
+
+' ---- M3b: P5 level, P4 OUT, scope word and X in reset, DIRH, settle, 64 RQPIN WC, RDPIN WC ----
+xb_m3b          cmp     hb_p3, #1       wz
+        if_z    drvh    #PN_S5
+                cmp     hb_p3, #2       wz
+        if_z    drvl    #PN_S5
+                cmp     hb_p3, #3       wz
+        if_z    drvh    #PN_T4                  ' O-FH: P4's pad pre-charged high (normal mode)
+                cmp     hb_p3, #4       wz
+        if_z    drvl    #PN_T4                  ' O-FL: pre-charged low
+                waitx   #200
+                dirl    #PN_T4                  ' release (no change for the other arms: DIR already low)
+                testb   hb_p2, #0       wc
+                outc    #PN_T4
+                wrpin   hb_p0, #PN_T4
+                wxpin   hb_p1, #PN_T4
+                mov     kk2, wb_set             ' ADC settle, 1 ms
+                cmp     hb_p3, #3       wc
+        if_nc   mov     kk2, wb_setf            ' O-FH / O-FL: 1,000 clocks, inside the proven charge-holding window
+                dirh    #PN_T4
+                waitx   kk2
+                mov     orv, #0
+                mov     anv, wb_none
+                mov     mnv, #255
+                mov     mxv, #0
+                mov     smv, #0
+                mov     ccv, #0
+                mov     kk2, #N_SCO
+                rqpin   fsv, #PN_T4
+.s              rqpin   vb, #PN_T4      wc
+        if_c    add     ccv, #1
+                or      orv, vb
+                and     anv, vb
+                getbyte bb, vb, #0
+                fle     mnv, bb
+                fge     mxv, bb
+                add     smv, bb
+                waitx   #100
+                djnz    kk2, #.s
+                rdpin   lsv, #PN_T4     wc
+                wrc     crd
+                wrlong  fsv, ptrb++
+                wrlong  lsv, ptrb++
+                wrlong  crd, ptrb++
+                wrlong  orv, ptrb++
+                wrlong  anv, ptrb++
+                wrlong  mnv, ptrb++
+                wrlong  mxv, ptrb++
+                wrlong  smv, ptrb++
+                wrlong  ccv, ptrb++
+                jmp     #wb_fin
+
+' ---- M9C: P5 %10011 (A = B = P4), N periods; P4 toggled by REP DRVNOT [WAITX k]; GETCT around ----
+xb_m9c          wrpin   wb_ptk, #PN_S5
+                wxpin   hb_p1, #PN_S5
+                wypin   #0, #PN_S5
+                wrpin   #0, #PN_T4
+                drvl    #PN_T4
+                waitx   #100
+                dirh    #PN_S5
+                waitx   #100
+                getct   tba
+                cmp     hb_p0, wb_none  wz
+        if_z    jmp     #.f
+                rep     #2, hb_p2
+                drvnot  #PN_T4
+                waitx   hb_p0
+                jmp     #.e
+.f              rep     #1, hb_p2
+                drvnot  #PN_T4
+.e              getct   tbb
+                waitx   #100
+                rqpin   zb, #PN_S5
+                testp   #PN_S5          wc
+                wrc     vb
+                sub     tbb, tba
+                wrlong  zb, ptrb++
+                wrlong  vb, ptrb++
+                wrlong  tbb, ptrb++
+                wrlong  hb_p2, ptrb++
+                jmp     #wb_fin
+
+' ---- M9: P5 %10011 (A = B = P4), N periods; P4 %00110 X, Y; two measurements ----
+xb_m9           wrpin   wb_ptk, #PN_S5          ' measuring pin, held in reset
+                wxpin   hb_p2, #PN_S5           ' N periods
+                wypin   #0, #PN_S5              ' rise to rise
+                wrpin   wb_nco, #PN_T4          ' NCO frequency, output enabled
+                wxpin   hb_p0, #PN_T4           ' base period X, phase 0
+                dirh    #PN_T4
+                wypin   hb_p1, #PN_T4           ' Y after DIRH
+                waitx   #100
+                dirh    #PN_S5
+                getct   tb0
+                call    #wb_win
+                wrc     ok1
+                rdpin   z1, #PN_S5
+                getct   tb1
+                call    #wb_win
+                wrc     ok2
+                rdpin   z2, #PN_S5
+                getct   tb2
+                mov     vb, tb1
+                sub     vb, tb0
+                sub     tb2, tb1
+                wrlong  z1, ptrb++
+                wrlong  z2, ptrb++
+                wrlong  vb, ptrb++
+                wrlong  tb2, ptrb++
+                wrlong  ok1, ptrb++
+                wrlong  ok2, ptrb++
+                jmp     #wb_fin
+
+wb_win          getct   tws                     ' C = 1: IN of P5 within hb_p3 clocks
+.w              testp   #PN_S5          wc
+        if_c    ret
+                getct   tb
+                sub     tb, tws
+                cmp     tb, hb_p3       wc
+        if_c    jmp     #.w
+                ret                             ' C = 0 from the CMP
+
+wb_fin          dirl    #PN_O3
+                dirl    #PN_T4
+                dirl    #PN_S5
+                dirl    #PN_O6
+                wrpin   #0, #PN_O3
+                wrpin   #0, #PN_T4
+                wrpin   #0, #PN_S5
+                wrpin   #0, #PN_O6
+                wrlong  wb_dn, ptra             ' DONE, last
+                jmp     #$
+
+wb_trap         wrlong  wb_tv, ptra
+                jmp     #$
+
+wb_o6           long    W_O6
+wb_nco          long    W_FREQ
+wb_m3           long    W_M3
+wb_ptk          long    W_PTK
+wb_none         long    NONE
+wb_dn           long    DONE_V
+wb_tv           long    TRAP_V
+wb_epre         long    E_PRE
+wb_set          long    SETTLE_B
+wb_setf         long    SETTLE_F
+hb_done         long    0                       ' the record's first 10 longs
+hb_kind         long    0
+hb_p0           long    0
+hb_p1           long    0
+hb_p2           long    0
+hb_p3           long    0
+hb_p4           long    0
+hb_p5           long    0
+hb_p6           long    0
+hb_p7           long    0
+vb              long    0
+st              long    0
+nn              long    0
+ts              long    0
+s1              long    0
+nl              long    0
+hs              long    0
+te              long    0
+zb              long    0
+zr0             long    0                       ' the four Z values (ALTD index nn)
+zr1             long    0
+zr2             long    0
+zr3             long    0
+tr0             long    0                       ' their times
+tr1             long    0
+tr2             long    0
+tr3             long    0
+tb              long    0
+tb0             long    0
+tb1             long    0
+tb2             long    0
+tba             long    0
+tbb             long    0
+tws             long    0
+z1              long    0
+z2              long    0
+ok1             long    0
+ok2             long    0
+orv             long    0
+anv             long    0
+mnv             long    0
+mxv             long    0
+smv             long    0
+ccv             long    0
+kk2             long    0
+fsv             long    0
+lsv             long    0
+crd             long    0
+bb              long    0
+wb_end
+wb_pad          long    $FD80_0000 | wb_trap [$1F8 - $]   ' JMP #\wb_trap to $1F7, the last register COGINIT loads (SD:376)
+wb_pend
