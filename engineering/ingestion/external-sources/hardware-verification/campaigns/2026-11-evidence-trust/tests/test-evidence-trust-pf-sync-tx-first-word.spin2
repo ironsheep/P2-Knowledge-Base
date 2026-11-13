@@ -1,0 +1,1845 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pf-sync-tx-first-word.spin2
+''   Purpose....  In sync serial transmit %11100 continuous mode, which of
+''                the enable order, the WYPIN gap or the clock rate decides
+''                whether the first word is sent.  EF-090's arms A and B
+''                differed in the enable order and the W1->W2 gap together
+''                and ran at one clock rate; this rig changes one factor at
+''                a time from them.  Pins P4, P5, P6 only, no wiring.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 Edge board, 200 MHz from its 20 MHz crystal, set once, no clock
+  change.  NOTHING attached to P4, P5 or P6 (the run sheet keeps P0..P7
+  free).  Built with pnut-ts -d (v1.55.12).  DEBUG_COGS = %0000_0001: the
+  debugger is in cog 0 only, on P62/P63.  Cog 0 supervises and prints.
+  Every run is a fresh worker cog (COGINIT COGEXEC_NEW) that loads its own
+  image to $000..$1F7, does one run, writes its record to hub and DONE last;
+  cog 0 stops a worker that has not reported in 20 ms and the run is HUNG.
+  Workers record raw values only; cog 0 computes every verdict, and the raw
+  lines print before any verdict.  All worker code runs from cog RAM.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt.
+    %11100: SD:4640-4660 (continuous mode X.[5]=0, "a first word is written
+    via WYPIN during reset (DIR=0) to prime the shifter. Then, after reset
+    (DIR=1), the second word is buffered via WYPIN" :4650; start-stop X.[5]=1
+    "updated via WYPIN before the first clock, flowing right through the
+    buffer into the shifter" :4652; X.[4..0] = bits - 1 :4654; "single-stage
+    buffer ... During reset, the buffer flows straight into the shifter"
+    :4656; output low in reset, LSB at release :4660).  %11101: SD:4663-4679
+    (X.[5]=0 samples A just before the B edge :4671; MSB-justified, SHR 24
+    for 8 bits :4677, :4679).  %00101 transition output: SD:3987-3997 (base
+    period free-running from release :3991; Y transitions "starting at the
+    next base period" :3993; IN on completion :3995).  Smart-pin reset and
+    state: SD:3854-3862 ("some mode-related state bits will be reset while
+    DIR is low" :3856).  IN acknowledge and its 2-clock drop: SD:3845-3851.
+    COGINIT loads $000..$1F7: SD:376-377.  EF-090 (ledger): arm A ($A5,$3C)
+    and arm B ($3C,$3C), 5 of 5 each, this rig's pins and words at N = 100.
+
+  PINS  P4 = TX  P_SYNC_TX | P_OE | P_PLUS1_B: B input = P5.
+        P5 = CLK P_TRANSITION | P_OE: drives P5; its A/B selectors are its
+             own pin and the mode reads neither.
+        P6 = RX  P_SYNC_RX | P_MINUS2_A | P_MINUS1_B: A = P4, B = P5; TT %00,
+             it never drives P6.
+    Relative routing reaches P4 and P5 only.  pins_ok() checks the pin
+    constants, the selector and mode fields of the three words and the arm
+    table before anything runs; else RIG FAIL and nothing runs.  Cog 0 runs
+    PINCLEAR on P4..P6 before and after every run and at the end.
+
+  EVERY RUN (worker, in this order)
+    reset all three (DIRL, WRPIN #0, OUTL, WAITX 100);
+    the starting state, one of three (the arm table's pre column):
+      none     nothing: the pin keeps what the run before left.  The C1/C2
+               controls, A, and B0, which runs straight after A's fifth
+               round exactly as EF-090's arm B followed its arm A;
+      PRE-RUN  every factor arm: arm A's own sequence at N = 100 in this
+               worker (clock and RX set up, TX WRPIN, WXPIN continuous,
+               WYPIN W1 in reset, DIRH, WYPIN W2, 32 transitions, both words
+               recorded), then all three reset.  This is EF-090's state
+               (a run since the last reset-time WYPIN, last word W2), set
+               inside every round; each round must have received $A5,$3C,
+               else that round is PRE;
+      PRE-LOAD B ($3C), BS and R ($C6) only: DRVL P5 (TX's B input held
+               low), TX WRPIN, WXPIN continuous, WYPIN pre (in reset),
+               WAITX 100, then all three reset -- a reset-time WYPIN since
+               the pin last ran, with no run after it;
+    CLK WRPIN, WXPIN N, DIRH; RX WRPIN, WXPIN X_RX, DIRH; WAITX 100 (no clock
+      edge until the clock WYPIN);
+    TX WRPIN, WXPIN X (the arm's mode), the arm's sequence, JMP to the
+      common tail (the same instructions from the last TX write to the clock
+      WYPIN in every arm);
+    GETCT t0, WYPIN transitions to CLK; poll RX IN for each expected word
+      (RDPIN, SHR 24, time from t0), 400,000-clock limit per word; poll CLK
+      IN for the end of the run (800,000 limit); WAITX 4N; TESTP RX = extra;
+      reset all three; write the record; DONE.
+
+  WORDS  W1 = $A5, W2 = $3C (EF-090's); pre-load marker M = $C6; zero $00.
+
+  ARMS  (N = clocks per clock-pin transition; a 16-transition run carries one
+  8-bit word; intervals are from the start of the W1 WYPIN to the start of
+  the W2 WYPIN, WAITX g = 2 + g clocks)
+    C1, C2  start-stop control, X = %1_00111: DIRH, WYPIN W (C1 W1, C2 W2),
+            16 transitions; no pre-load.                            CONTROL
+    A    EF-090 arm A, none: WYPIN W1 (in reset), DIRH, WYPIN W2; 32 tr.
+                                                                    CONTROL
+    B0   EF-090 arm B, none, run straight after A: DIRH, WYPIN W1, WYPIN W2.
+                                                                    CONTROL
+    B    arm B, pre-load $3C.                      HISTORY, PRE-LOAD WORD
+    BS   arm B, pre-load M.                     PRE-LOAD WORD, W1'S PLACE
+    R    pre-load M: DIRH, no write after the reconfiguration.  W1'S PLACE
+    --- every arm below starts from the PRE-RUN ---
+    AH   arm A's sequence.                            PREMISE (KEEP), base
+    BH   arm B's sequence (interval 2).        PREMISE (LOSS), ladder base
+    BP   DIRH, W1, DIRH, W2: arm A's interval (4) and arm A's instruction
+         between the writes; only the leading DIRH differs from AH.  ORDER
+    BN   DIRH, W1, NOP, W2 (interval 4, no DIR operation).
+    BG1  DIRH, W1, WAITX 30, W2 (34)     BG2  WAITX 4000 (4004)
+    BG3  WAITX 100000 (100004)  -- 4004 and 100004 exceed one word time at
+         N = 100 (1600 clocks); no clock runs during any gap.
+    BD   DIRH, WAITX 4000, W1, W2 (DIRH -> W1 4004, W1 -> W2 2).
+    AGP  W1 (reset), WAITX 4000, DIRH, W2.
+    AGQ  W1 (reset), DIRH, WAITX 4000, W2.
+    AA   W1, W2 (both in reset), DIRH.        AAG  W1, WAITX 4000, W2, DIRH.
+    All of the above at N = 100.  Rate groups at N = 10, 30, 300, 1000:
+    C1, C2 (none), AH, BH (pre-run, always at N = 100; only the arm's own
+    clock run is at N), named C1@10 ...  5 rounds per arm, every round a
+    fresh worker and a full pin reset.
+
+  ROUND CLASSES (cog 0, from the raw record; checked in this order)
+    HUNG   the worker did not report in 20 ms                  NO READING
+    PRE    a pre-run arm whose pre-run did not receive exactly 2 words $A5,$3C
+           with its clock run complete (EF-090's state not set)  RIG FAIL
+    CLK    the clock run did not complete (CLK IN)               RIG FAIL
+    RX     words received <> expected, or an extra word          RIG FAIL
+    TIME   t1 outside [13N, 16N+64], or t2-t1 outside 16N +- (N+32)
+           (RX frames on clock edges alone: wrong time = wrong clock)
+                                                                 RIG FAIL
+    controls:  EXACT the one word sent / WRONG anything else
+    R:         RMM $C6,$C6 / RM $C6 then another / R00 $00,$00 / OTHER
+    others:    K   $A5,$3C  first word KEPT
+               L3C $3C,$3C  W1 LOST, W2 sent first and again
+               LM  $C6,$3C  W1 LOST, the pre-load word sent first
+               L00 $00,$3C  W1 LOST, zero sent first
+               OTHER        any other pair (raw printed)
+
+  ARM STATUS  its gate failed -> RIG FAIL (gAH alone -> NO READING); a
+    PRE/CLK/RX/TIME round -> RIG FAIL;
+    a HUNG round -> NO READING; rounds of different classes -> NO READING
+    (the per-class tally prints first, so a seen effect is shown); else the
+    arm reads the common class.  Kept = K; lost = L3C, LM or L00.
+
+  GATES (each assigned TRUE and FALSE in gates())
+    gPins        pins_ok(); FALSE -> nothing runs.
+    gRate[N]     C1@N and C2@N read EXACT; FALSE -> every arm at N RIG FAIL.
+    gEf          A reads K and B0 reads L3C (EF-090 reproduced), with
+                 gRate[100]; FALSE -> every arm but the C1/C2 controls (at
+                 every N), A and B0 RIG FAIL.
+    gAH          AH reads K (after the pre-run, a W1 written in reset is
+                 kept, as in A); FALSE -> the factor arms NO READING, and
+                 ORDER, GAP, RATE NO READING.
+    gBH          BH reads lost, L3C, LM or L00 (after the pre-run the B
+                 order loses W1, as B0 does); BH is gated by gRate+gEf, not
+                 by itself.  FALSE -> ORDER, GAP and RATE NO READING (no loss
+                 to decompose), and HISTORY NO READING (its reference BH is
+                 then not in B0's state).
+    gAH and gBH are the two-sided control on the state every factor arm
+    starts from.  PRE-LOAD WORD, W1'S PLACE and RESET-ONLY print whatever
+    they are.  Under every hypothesis in the design note, BH is in
+    B0's state, so gBH does not depend on the pre-load at all.
+    Gating per arm: C1/C2 none; A, B0 gRate; B, BS, R, AH, BH gRate+gEf;
+    the other factor arms gRate+gEf+gAH.
+
+  PRE-REGISTERED FACTOR READINGS (printed with the arms they rest on)
+    F2-F4 are read only on pre-run arms; each pair below differs in one
+    thing, and every factor arm starts from the same pre-run.
+    ORDER (F3)  needs BN read: BP and BN read and differ -> NOT SEPARABLE (a
+                DIRH with DIR already high acted); BN OTHER -> NOT SEPARABLE
+                (the DIRH check cannot pass); BN not read -> NO READING (BN
+                check not read); else BP kept -> DOES NOT DECIDE, BP lost ->
+                DECIDES, BP OTHER -> OTHER, BP not read -> NO READING.
+    GAP (F2)    W1->W2 ladder BH 2, BN 4, BG1 34, BG2 4004, BG3 100004:
+                all lost or all kept -> does not decide; lost then kept
+                (monotone) -> DECIDES, threshold printed; not monotone ->
+                OTHER; with an unread cell, a kept and a lost cell both seen
+                -> DECIDES (seen), else NO READING/OTHER.
+                DIRH->W1: BD vs BH, differ -> DECIDES.
+                primed:   AGP, AGQ lost -> DECIDES (AH is kept by gAH).
+                GAP DECIDES if any part does; else OTHER / NO READING if any
+                part is; else DOES NOT DECIDE.
+    RATE (F4)   per N in 10, 30, 300, 1000: AH@N kept/lost vs AH, BH@N vs
+                BH; any read pair differs -> DECIDES; a class change with
+                the same kept/lost prints as "replacement word differs".
+    W1'S PLACE  BS not read -> NO READING; BS LM with R RMM or RM -> STALE
+                (the word the pin held before the reconfiguration is sent
+                first, W2 after it); BS LM with R read otherwise -> OTHER
+                (inconsistent); BS LM with R not read -> NO READING; BS L3C
+                -> W2 FIRST; BS L00 -> ZERO FIRST; BS K -> KEPT WITH PRE M;
+                else OTHER.
+    RESET-ONLY  AA, AAG: L3C -> the later write in reset replaces the first
+                (SD:4656); K -> the first reset write is kept; else as read.
+    HISTORY     B vs BH, the same sequence and the same last word $3C.  B has
+                had a reset-time WYPIN since the pin last ran (its pre-load);
+                BH, like B0, has run since its last reset-time WYPIN (the
+                pre-run).  Read only with gBH TRUE.  gBH FALSE -> NO READING
+                (BH did not reproduce B0), plus an observation line "B0
+                lost, BH <class>: the in-worker pre-run differs from a run in
+                a stopped worker".  Else both read and kept/lost differ ->
+                DECIDES (a reset-time WYPIN since the pin last ran, vs a run
+                since it, flips the first word); same -> does not decide (a
+                different replacement word prints); else OTHER / NO READING.
+    PRE-LOAD WORD  B (pre $3C) vs BS (pre $C6), the same sequence: both read
+                and kept/lost differ -> DECIDES (the earlier word flips the
+                first word); same -> does not decide (a different
+                replacement word prints); else OTHER / NO READING.
+    VERDICT     CAUSE line: each of ORDER, GAP, RATE, HISTORY, PRE-LOAD WORD.
+                All five read (each DECIDES or does not) -> "DECIDES: <list>
+                (the others do not, in the tested range; ORDER GAP RATE read
+                after a pre-run of arm A, EF-090's state)".  NONE is not a
+                reading: with BH lost (gBH), ORDER not deciding needs BN
+                kept, and the ladder then flips 2 -> 4, so at least one
+                factor decides; an all-"does not decide" record prints
+                VERDICT: OTHER.  Any factor OTHER, NOT SEPARABLE or NO
+                READING -> "INCOMPLETE - deciding: ...; OTHER: ...; NOT
+                SEPARABLE: ...; not read: ... (ORDER GAP RATE read after a
+                pre-run of arm A)".  gRate[100] or gEf FALSE -> NO VERDICT
+                (RIG FAIL).
+    Hypotheses and their predictions are tabled in the design note
+    (engineering/analysis/2026-11-12-evidence-trust-v2-rig-design/pf-design.md).
+
+  NOT MEASURED  word lengths other than 8; MSB-first data; a gap with the
+    clock running; B inverted; RX X.[5] = 1; pins other than P4..P6; other
+    system clocks.  One board.
+
+  HOW TO RUN
+    Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
+    once, about 1 s; nothing is written to flash.  Output: legend; HUNG lines
+    if any; ARM and RAW lines for every arm; GATE lines; READ lines; the
+    factor lines; VERDICT; PINS; "=== END ===".
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001          ' debugger in cog 0 only (EF-057)
+
+  PIN_TX          = 4                   ' sync TX under test
+  PIN_CLK         = PIN_TX + 1          ' transition clock (TX B = relative +1)
+  PIN_RX          = PIN_TX + 2          ' sync RX (A = relative -2, B = relative -1)
+
+  CFG_TX          = P_SYNC_TX | P_OE | P_PLUS1_B
+  CFG_CLK         = P_TRANSITION | P_OE
+  CFG_RX          = P_SYNC_RX | P_MINUS2_A | P_MINUS1_B
+
+  X_CONT          = %0_00111            ' TX continuous, 8 bits (SD:4650, :4654)
+  X_SS            = %1_00111            ' TX start-stop, 8 bits (SD:4652)
+  X_RX            = %0_00111            ' RX sample before the B edge, 8 bits (SD:4671)
+
+  W1              = $A5
+  W2              = $3C
+  WM              = $C6                 ' the pre-load marker
+  W0              = $00
+
+  N_EF            = 100                 ' EF-090's clocks per transition
+  K_EF            = 2                   ' its index in the rate table
+  NRATE           = 5
+  GAP_S           = 30
+  GAP_L           = 4_000
+  GAP_XL          = 100_000
+  TR1             = 16                  ' transitions for one 8-bit word
+  TR2             = 32
+
+  WORD_TO         = 400_000             ' clocks to wait for one received word
+  CLK_TO          = 800_000             ' clocks to wait for the clock run to end
+  NREP            = 5
+  STEP_CLK        = _clkfreq / 1000 * 20 ' 20 ms step limit per run
+
+  ' TX sequences (the worker's jump table is in this order)
+  #0, S_C, S_A, S_B, S_BP, S_BN, S_BG, S_BD, S_AGP, S_AGQ, S_AA, S_AAG, S_R, S_N
+
+  ' hub record (longs): header, then data
+  R_DONE          = 0
+  R_SELF          = 1                   ' the record's own hub address, checked against PTRA
+  R_ARM           = 2
+  R_SEQ           = 3                   ' R_SEQ .. R_XTX = the arm table's columns, in order
+  R_N             = 4
+  R_PRE           = 5
+  R_GAP           = 6
+  R_W1            = 7
+  R_W2            = 8
+  R_TR            = 9
+  R_EXP           = 10
+  R_XTX           = 11
+  R_HN            = 12
+  R_D             = R_HN
+  D_N             = 0                   ' words received
+  D_W1            = 1
+  D_W2            = 2
+  D_EX            = 3                   ' RX IN after the run
+  D_CD            = 4                   ' the clock run completed
+  D_T1            = 5                   ' clocks from t0 to word 1
+  D_T2            = 6
+  D_PN            = 7                   ' pre-run: words received
+  D_P1            = 8                   ' pre-run: word 1
+  D_P2            = 9                   ' pre-run: word 2
+  D_PCD           = 10                  ' pre-run: the clock run completed
+  ND              = 11
+  REC_N           = R_D + ND
+  SENT            = $5E5E_5E5E
+  DONE_V          = $0D0E_0D0E
+  NONE            = $FFFF_FFFF          ' pre: no pre-load and no pre-run (the pin keeps what the run before left)
+  PRUN            = $FFFF_FFFE          ' pre: the pre-run (arm A's sequence at N = 100, 32 transitions, then reset)
+
+  ' arm table columns
+  #0, Q_SEQ, Q_N, Q_PRE, Q_GAP, Q_W1, Q_W2, Q_TR, Q_EXP, Q_XTX, NPAR
+
+  ' arms, in run order: controls first
+  #0, A_C1, A_C2, A_A, A_B0, A_B, A_BS, A_R, A_AH, A_BH, A_BP, A_BN, A_BG1, A_BG2, A_BG3, A_BD, A_AGP, A_AGQ, A_AA, A_AAG, A_RT
+  #0, G_C1, G_C2, G_AH, G_BH            ' slots in a rate group
+  NARM            = A_RT + (NRATE - 1) * 4
+
+  ' round classes
+  #0, C_HUNG, C_PRE, C_CLK, C_RX, C_TIME, C_EX, C_WR, C_K, C_L3C, C_LM, C_L00, C_RMM, C_RM, C_R00, C_OTH, NCLS
+
+  ' arm status
+  #0, ST_READ, ST_GATE, ST_RIG, ST_HUNG, ST_MIX
+
+  ' factor values
+  F_NOT           = 0
+  F_DEC           = 1
+  F_NR            = -1
+  F_OTH           = -2
+  F_NS            = -3
+
+  LB_N            = 240
+
+VAR ' ---- Rig State ----
+  long  rec[REC_N]
+  long  tab[NARM * NREP * ND]           ' every run's data
+  long  hung[NARM * NREP]
+  long  gPins, gEf, gAH, gBH
+  long  gRate[NRATE]
+  long  lp
+  byte  lbuf[LB_N]
+
+PUB main() | a, r
+'' Check the constants, run every arm NREP times, judge, restore the pins.
+''
+
+  p0(string("=== test-evidence-trust-pf-sync-tx-first-word ==="))
+  p0(string("PF %11100 continuous first word: TX P4 (B=P5), CLK P5, RX P6 (A=P4 B=P5); 200 MHz; NREP 5; step limit 20 ms"))
+  p0(string("legend words W1 $A5, W2 $3C, pre-load M $C6; N = clocks per clock transition; intervals W1->W2 in clocks"))
+  p0(string("legend K $A5,$3C kept | L3C $3C,$3C lost, W2 first | LM $C6,$3C lost, pre-load first | L00 $00,$3C lost, zero first | OTHER"))
+  p0(string("legend R: RMM $C6,$C6 | RM $C6,other | R00 $00,$00; controls: EXACT/WRONG; PRE CLK RX TIME = RIG FAIL; HUNG = NO READING"))
+  p0(string("legend pre-run = arm A's sequence at N=100 then reset, in the same worker, before the arm; p = its words (must be $A5 $3C)"))
+  gPins := FALSE
+  if pins_ok()
+    gPins := TRUE
+  if not gPins
+    p0(string("RIG FAIL: a pin, configuration-word, arm-table or layout constant is outside the rig's set; nothing runs"))
+  else
+    pinsoff()
+    repeat a from 0 to NARM - 1
+      repeat r from 0 to NREP - 1
+        run1(a, r)
+    pinsoff()
+    judge()
+    pinsoff()
+    p0(string("PINS: P4, P5, P6 cleared (DIR 0, WRPIN 0)"))
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ---------------------------------------------------------------- common
+
+PRI pins_ok() : ok | a, i, sq, k, x, n
+' The constants and tables against each other: the pins are P4, P5, P6 and
+' the relative selectors reach only P4 and P5; the mode fields are the three
+' modes; the arm table names only known sequences, rates and words, and its
+' rate groups and ladder hold the arms the verdicts read; the record and the
+' worker's registers are laid out as the supervisor indexes them; the worker
+' image fills $000..$1F7 exactly.
+'
+' @returns ok - TRUE when they are
+
+  ok := PIN_TX == 4 and PIN_CLK == 5 and PIN_RX == 6
+  ok := ok and (CFG_TX >> 28) == %0000 and ((CFG_TX >> 24) & $F) == %0001 and (CFG_TX & $3E) == %11100 << 1
+  ok := ok and (CFG_CLK >> 24) == 0 and (CFG_CLK & $3E) == %00101 << 1
+  ok := ok and (CFG_RX >> 28) == %0110 and ((CFG_RX >> 24) & $F) == %0111 and (CFG_RX & $3E) == %11101 << 1
+  ok := ok and (CFG_RX & $C0) == 0      ' TT %00: the receiver never drives P6
+  ok := ok and W1 <> W2 and W1 <> WM and W2 <> WM and W0 <> W1 and W0 <> W2 and W0 <> WM
+  ok := ok and long[@rates][K_EF] == N_EF
+  repeat a from 0 to NARM - 1
+    sq := ap(a, Q_SEQ)
+    n := ap(a, Q_N)
+    x := ap(a, Q_XTX)
+    ok := ok and sq >= 0 and sq < S_N and rix(n) >= 0
+    ok := ok and (ap(a, Q_EXP) == 1 or ap(a, Q_EXP) == 2) and ap(a, Q_TR) == TR1 * ap(a, Q_EXP)
+    ok := ok and (sq == S_C) == (x == X_SS) and (x == X_SS or x == X_CONT) and (sq == S_C) == (ap(a, Q_EXP) == 1)
+    ok := ok and ap(a, Q_GAP) >= 0 and ap(a, Q_GAP) <= GAP_XL
+    ok := ok and ap(a, Q_PRE) == xpre(a)  ' each arm's starting state is the one its role needs
+    if sq <> S_C
+      ok := ok and ap(a, Q_W1) == W1 and ap(a, Q_W2) == W2
+  repeat k from 0 to NRATE - 1
+    ok := ok and ap(c1arm(k), Q_SEQ) == S_C and ap(c1arm(k), Q_W1) == W1
+    ok := ok and ap(c2arm(k), Q_SEQ) == S_C and ap(c2arm(k), Q_W1) == W2
+    ok := ok and ap(aharm(k), Q_SEQ) == S_A and ap(bharm(k), Q_SEQ) == S_B
+    ok := ok and ap(c1arm(k), Q_N) == long[@rates][k] and ap(c2arm(k), Q_N) == long[@rates][k]
+    ok := ok and ap(aharm(k), Q_N) == long[@rates][k] and ap(bharm(k), Q_N) == long[@rates][k]
+  ok := ok and ap(A_A, Q_SEQ) == S_A and ap(A_B, Q_SEQ) == S_B and ap(A_BS, Q_SEQ) == S_B
+  ok := ok and A_B0 == A_A + 1 and ap(A_B0, Q_SEQ) == S_B   ' B0 runs straight after A, as in EF-090
+  ok := ok and ap(A_R, Q_SEQ) == S_R and ap(A_BP, Q_SEQ) == S_BP and ap(A_BD, Q_SEQ) == S_BD
+  ok := ok and ap(A_AGP, Q_SEQ) == S_AGP and ap(A_AGQ, Q_SEQ) == S_AGQ and ap(A_AA, Q_SEQ) == S_AA and ap(A_AAG, Q_SEQ) == S_AAG
+  repeat a from A_C1 to A_AAG
+    ok := ok and ap(a, Q_N) == N_EF
+  repeat i from 0 to 4
+    a := long[@ladr][i]
+    sq := ap(a, Q_SEQ)
+    case sq
+      S_B:  ok := ok and long[@ladi][i] == 2
+      S_BN: ok := ok and long[@ladi][i] == 4
+      S_BG: ok := ok and long[@ladi][i] == ap(a, Q_GAP) + 4
+      other: ok := FALSE
+  ok := ok and R_SEQ + NPAR == R_HN and R_D + ND == REC_N
+  ok := ok and @h_xtx - @h_done == (R_HN - 1) * 4 and @o_pcd - @o_n == (ND - 1) * 4
+  ok := ok and (@w_ent & 3) == 0 and @w_end - @w_ent == $1F8 * 4
+
+PRI pinsoff()
+' DIR 0 and WRPIN 0 on every pin the rig may touch.
+'
+
+  pinclear(PIN_TX addpins 2)
+
+PRI ap(a, i) : v
+' An arm-table value.
+'
+' @param a - the arm
+' @param i - the column
+' @returns v - the value
+
+  v := long[@atab][a * NPAR + i]
+
+PRI rix(n) : k | i
+' The rate-table index of a clocks-per-transition value.
+'
+' @param n - clocks per transition
+' @returns k - its index, or -1
+
+  k := -1
+  repeat i from 0 to NRATE - 1
+    if long[@rates][i] == n
+      k := i
+
+PRI garm(k, s) : a
+' The arm in slot s of the rate with index k.
+'
+' @param k - rate index
+' @param s - G_C1, G_C2, G_AH or G_BH
+' @returns a - the arm
+
+  if k == K_EF
+    a := lookupz(s: A_C1, A_C2, A_AH, A_BH)
+  elseif k < K_EF
+    a := A_RT + k * 4 + s
+  else
+    a := A_RT + (k - 1) * 4 + s
+
+PRI c1arm(k) : a
+' C1 at rate k.
+'
+' @param k - rate index
+' @returns a - the arm
+
+  a := garm(k, G_C1)
+
+PRI c2arm(k) : a
+' C2 at rate k.
+'
+' @param k - rate index
+' @returns a - the arm
+
+  a := garm(k, G_C2)
+
+PRI aharm(k) : a
+' AH (arm A after the pre-run) at rate k.
+'
+' @param k - rate index
+' @returns a - the arm
+
+  a := garm(k, G_AH)
+
+PRI bharm(k) : a
+' BH (arm B after the pre-run) at rate k.
+'
+' @param k - rate index
+' @returns a - the arm
+
+  a := garm(k, G_BH)
+
+PRI xpre(a) : p | s
+' The starting state an arm must use: no pre-load (the start-stop controls,
+' and A and B0, EF-090's own arms), the $3C pre-load (B), the $C6 pre-load
+' (BS, R), or the pre-run (every factor arm).
+'
+' @param a - the arm
+' @returns p - NONE, W2, WM or PRUN
+
+  s := -1
+  if a >= A_RT
+    s := (a - A_RT) // 4
+  if a == A_C1 or a == A_C2 or s == G_C1 or s == G_C2 or a == A_A or a == A_B0
+    p := NONE
+  elseif a == A_B
+    p := W2
+  elseif a == A_BS or a == A_R
+    p := WM
+  else
+    p := PRUN
+
+PRI run1(a, r) | i, cog, tst, ok
+' Run one arm once in a fresh worker and store its data.
+'
+' @param a - the arm
+' @param r - the round, 0..NREP-1
+
+  longfill(@rec, SENT, REC_N)
+  rec[R_DONE] := 0
+  rec[R_SELF] := @rec
+  rec[R_ARM] := a
+  repeat i from 0 to NPAR - 1
+    rec[R_SEQ + i] := ap(a, i)
+  pinsoff()
+  ok := FALSE
+  cog := coginit(COGEXEC_NEW, @w_ent, @rec)
+  tst := getct()
+  if cog >= 0
+    repeat
+      if rec[R_DONE] == DONE_V
+        ok := TRUE
+        quit
+      if getct() - tst > STEP_CLK
+        quit
+    cogstop(cog)
+  pinsoff()
+  longmove(@tab[(a * NREP + r) * ND], @rec[R_D], ND)
+  hung[a * NREP + r] := not ok
+  if not ok
+    ls(string("HUNG "))
+    lname(a)
+    lc(" ")
+    ld(r + 1)
+    if cog < 0
+      la(string(" (no free cog)"))
+    lo()
+
+PRI dv(a, r, k) : v
+' A data long of a stored run.
+'
+' @param a - the arm
+' @param r - the round
+' @param k - the data index
+' @returns v - the long
+
+  v := tab[(a * NREP + r) * ND + k]
+
+PRI hg(a, r) : h
+' Whether a run hung.
+'
+' @param a - the arm
+' @param r - the round
+' @returns h - TRUE when it did not report in the step limit
+
+  h := hung[a * NREP + r]
+
+' ---------------------------------------------------------------- classes
+
+PRI rclass(a, r) : c | rn, v1, v2, rt1, rt2, nn, ne
+' One round's class.
+'
+' @param a - the arm
+' @param r - the round
+' @returns c - the class
+
+  rn := dv(a, r, D_N)
+  v1 := dv(a, r, D_W1)
+  v2 := dv(a, r, D_W2)
+  rt1 := dv(a, r, D_T1)
+  rt2 := dv(a, r, D_T2)
+  nn := ap(a, Q_N)
+  ne := ap(a, Q_EXP)
+  if hg(a, r)
+    c := C_HUNG
+  elseif ap(a, Q_PRE) == PRUN and (dv(a, r, D_PN) <> 2 or dv(a, r, D_P1) <> W1 or dv(a, r, D_P2) <> W2 or dv(a, r, D_PCD) <> 1)
+    c := C_PRE                          ' the pre-run did not establish EF-090's state
+  elseif dv(a, r, D_CD) <> 1
+    c := C_CLK
+  elseif rn <> ne or dv(a, r, D_EX) <> 0
+    c := C_RX
+  elseif rt1 < 13 * nn or rt1 > 16 * nn + 64
+    c := C_TIME
+  elseif ne == 2 and (rt2 - rt1 < 16 * nn - (nn + 32) or rt2 - rt1 > 16 * nn + (nn + 32))
+    c := C_TIME
+  elseif ne == 1
+    if v1 == ap(a, Q_W1)
+      c := C_EX
+    else
+      c := C_WR
+  elseif ap(a, Q_SEQ) == S_R
+    if v1 == WM and v2 == WM
+      c := C_RMM
+    elseif v1 == W0 and v2 == W0
+      c := C_R00
+    elseif v1 == WM
+      c := C_RM
+    else
+      c := C_OTH
+  elseif v1 == W1 and v2 == W2
+    c := C_K
+  elseif v1 == W2 and v2 == W2
+    c := C_L3C
+  elseif v1 == WM and v2 == W2
+    c := C_LM
+  elseif v1 == W0 and v2 == W2
+    c := C_L00
+  else
+    c := C_OTH
+
+PRI agate(a) : g | k, s
+' Whether the gates this arm rests on passed.
+'
+' @param a - the arm
+' @returns g - TRUE when they did
+
+  k := rix(ap(a, Q_N))
+  s := -1
+  if a >= A_RT
+    s := (a - A_RT) // 4
+  if a == A_C1 or a == A_C2 or s == G_C1 or s == G_C2
+    g := TRUE
+  elseif a == A_A or a == A_B0
+    g := gRate[k]
+  elseif a == A_B or a == A_BS or a == A_R or a == A_AH or a == A_BH
+    g := gRate[k] and gEf
+  else
+    g := gRate[k] and gEf and gAH
+
+PRI arm(a) : st, c | r, c0, x, h, rg, same
+' An arm's status and, when it reads, its class.
+'
+' @param a - the arm
+' @returns st - the status
+' @returns c - the common class (ST_READ only; else NCLS)
+
+  c0 := rclass(a, 0)
+  h := FALSE
+  rg := FALSE
+  same := TRUE
+  repeat r from 0 to NREP - 1
+    x := rclass(a, r)
+    if x == C_HUNG
+      h := TRUE
+    elseif x == C_PRE or x == C_CLK or x == C_RX or x == C_TIME
+      rg := TRUE
+    if x <> c0
+      same := FALSE
+  c := NCLS
+  if not agate(a)
+    st := ST_GATE
+  elseif rg
+    st := ST_RIG
+  elseif h
+    st := ST_HUNG
+  elseif not same
+    st := ST_MIX
+  else
+    st := ST_READ
+    c := c0
+
+PRI kl(a) : v | st, c
+' Kept, lost or neither.
+'
+' @param a - the arm
+' @returns v - 1 kept, 0 lost, F_NR not read, F_OTH an OTHER (or a control class)
+
+  st, c := arm(a)
+  if st <> ST_READ
+    v := F_NR
+  elseif c == C_K
+    v := 1
+  elseif c == C_L3C or c == C_LM or c == C_L00
+    v := 0
+  else
+    v := F_OTH
+
+' ---------------------------------------------------------------- judging
+
+PRI judge() | a, r
+' Raw lines for every arm, then the gates, every arm's reading, the factors.
+'
+
+  repeat a from 0 to NARM - 1
+    ahead(a)
+    repeat r from 0 to NREP - 1
+      rawline(a, r)
+  gates()
+  repeat a from 0 to NARM - 1
+    readline(a)
+  factors()
+
+PRI gates() | k, s1, c1, s2, c2
+' Compute and print gRate, gEf, gAH and gBH, in that order (each rests on the ones before).
+'
+
+  gEf := FALSE
+  gAH := FALSE
+  gBH := FALSE
+  repeat k from 0 to NRATE - 1
+    s1, c1 := arm(c1arm(k))
+    s2, c2 := arm(c2arm(k))
+    if s1 == ST_READ and c1 == C_EX and s2 == ST_READ and c2 == C_EX
+      gRate[k] := TRUE
+    else
+      gRate[k] := FALSE
+    ls(string("GATE RATE N="))
+    ld(long[@rates][k])
+    la(string(": C1 "))
+    tally(c1arm(k))
+    la(string("C2 "))
+    tally(c2arm(k))
+    if gRate[k]
+      la(string("-> PASS, both start-stop words received exactly at this rate"))
+    else
+      la(string("-> FAIL (expected EXACT 5 each): every arm at this rate RIG FAIL"))
+    lo()
+  s1, c1 := arm(A_A)
+  s2, c2 := arm(A_B0)
+  if s1 == ST_READ and c1 == C_K and s2 == ST_READ and c2 == C_L3C
+    gEf := TRUE
+  else
+    gEf := FALSE
+  ls(string("GATE EF-090: A "))
+  tally(A_A)
+  la(string("B0 "))
+  tally(A_B0)
+  if gEf
+    la(string("-> PASS, A $A5,$3C and B0 $3C,$3C reproduced"))
+  else
+    la(string("-> FAIL (expected A K 5, B0 L3C 5, rate N=100 PASS): every arm but C1/C2 A B0 RIG FAIL"))
+  lo()
+  s1, c1 := arm(A_AH)
+  if s1 == ST_READ and c1 == C_K
+    gAH := TRUE
+  else
+    gAH := FALSE
+  ls(string("GATE PRE-RUN KEEP: AH "))
+  tally(A_AH)
+  if gAH
+    la(string("-> PASS, after the pre-run a W1 written in reset is kept, as in A"))
+  else
+    la(string("-> FAIL (expected K 5): the factor arms NO READING; ORDER, GAP, RATE NO READING"))
+  lo()
+  s1, c1 := arm(A_BH)
+  if s1 == ST_READ and (c1 == C_L3C or c1 == C_LM or c1 == C_L00)
+    gBH := TRUE
+  else
+    gBH := FALSE
+  ls(string("GATE PRE-RUN LOSS: BH "))
+  tally(A_BH)
+  if gBH
+    la(string("-> PASS, after the pre-run the B order loses W1, as B0 does"))
+    if c1 <> C_L3C
+      la(string(" (class differs from B0's L3C)"))
+  else
+    la(string("-> FAIL (expected L3C, LM or L00 in all 5): ORDER, GAP, RATE NO READING (no loss to decompose)"))
+  lo()
+
+PRI readline(a) | st, c
+' One arm's tally and reading.
+'
+' @param a - the arm
+
+  st, c := arm(a)
+  ls(string("READ "))
+  lname(a)
+  la(string(": "))
+  tally(a)
+  la(string("-> "))
+  case st
+    ST_READ: la(cname(c))
+    ST_GATE:
+      if not gRate[rix(ap(a, Q_N))]
+        la(string("RIG FAIL (the rate gate at its N failed)"))
+      elseif not gEf
+        la(string("RIG FAIL (the EF-090 gate failed)"))
+      else
+        la(string("NO READING (the pre-run keep gate, AH, failed)"))
+    ST_RIG:  la(string("RIG FAIL (a round's pre-run, clock, word count or word timing was off)"))
+    ST_HUNG: la(string("NO READING (a round HUNG)"))
+    ST_MIX:  la(string("NO READING (rounds disagree)"))
+  lo()
+
+PRI factors() | vo, vn, ord, g, gw, gd, gp, gq, rt, hist, pw, k, va, vb, sa, ca, sb, cb, s0, c0
+' The factor readings and the verdict.
+'
+
+  p0(string("--- FACTORS ---"))
+  if not gRate[K_EF] or not gEf
+    p0(string("NO VERDICT: RIG FAIL - the N=100 rate gate or the EF-090 reproduction failed; raw lines above are for diagnosis"))
+    return
+  ' HISTORY: B (a reset-time WYPIN since the pin last ran) against BH (a run since its last
+  ' reset-time WYPIN, as B0); read only when gBH shows BH in B0's state
+  hist := hline()
+  ' PRE-LOAD WORD: B (pre $3C) against BS (pre $C6), the same sequence
+  pw := pwline()
+
+  if not gAH or not gBH
+    ord := F_NR
+    g := F_NR
+    rt := F_NR
+    if not gAH
+      p0(string("ORDER, GAP, RATE (F2-F4): NO READING - after the pre-run AH did not keep W1 (GATE PRE-RUN KEEP above)"))
+    else
+      p0(string("ORDER, GAP, RATE (F2-F4): NO READING - after the pre-run BH did not lose W1; no loss to decompose (GATE PRE-RUN LOSS above)"))
+  else
+    ' ORDER (F3): BP against AH (kept by gAH); BN must be read and agree (the redundant DIRH is inert)
+    vo := kl(A_BP)
+    vn := kl(A_BN)
+    ls(string("ORDER (BP vs AH, interval 4, DIRH between in both): BP "))
+    la(klname(vo))
+    la(string(", BN "))
+    la(klname(vn))
+    la(string(" -> "))
+    if vo >= 0 and vn >= 0 and vo <> vn
+      ord := F_NS
+      la(string("NOT SEPARABLE: BP and BN differ, so the DIRH with DIR already high acted"))
+    elseif vn == F_OTH
+      ord := F_NS
+      la(string("NOT SEPARABLE: BN read OTHER, so the DIRH check cannot pass"))
+    elseif vn == F_NR
+      ord := F_NR
+      la(string("NO READING (BN check not read)"))
+    elseif vo == 1
+      ord := F_NOT
+      la(string("DOES NOT DECIDE: W1 written after DIRH is kept at arm A's spacing"))
+    elseif vo == 0
+      ord := F_DEC
+      la(string("DECIDES: at arm A's spacing, W1 written after DIRH is lost"))
+    elseif vo == F_OTH
+      ord := F_OTH
+      la(string("OTHER (BP's pair is in no class; raw above)"))
+    else
+      ord := F_NR
+      la(string("NO READING (BP did not read)"))
+    lo()
+
+    ' GAP (F2)
+    gw := ladder()
+    gd := pairf(string("GAP DIRH->W1 (BD 4004 vs BH 2): "), A_BD, A_BH)
+    gp := primed(string("GAP W1->DIRH, primed (AGP 4006): "), A_AGP)
+    gq := primed(string("GAP DIRH->W2, primed (AGQ 4006): "), A_AGQ)
+    g := comb4(gw, gd, gp, gq)
+    ls(string("GAP (F2): "))
+    la(fname(g))
+    lo()
+
+    ' RATE (F4)
+    rt := F_NOT
+    s0, c0 := arm(A_BH)
+    repeat k from 0 to NRATE - 1
+      if k <> K_EF
+        va := kl(aharm(k))
+        vb := kl(bharm(k))
+        sa, ca := arm(aharm(k))
+        sb, cb := arm(bharm(k))
+        ls(string("RATE N="))
+        ld(long[@rates][k])
+        la(string(": AH "))
+        la(klname(va))
+        la(string(" (N=100 kept), BH "))
+        la(klname(vb))
+        la(string(" (N=100 "))
+        la(klname(kl(A_BH)))
+        la(string(") -> "))
+        if (va >= 0 and va <> 1) or (vb >= 0 and kl(A_BH) >= 0 and vb <> kl(A_BH))
+          rt := comb2(rt, F_DEC)
+          la(string("FLIPS: the outcome changes with the clock rate"))
+        elseif va < 0 or vb < 0 or kl(A_BH) < 0
+          rt := comb2(rt, lower(va, lower(vb, kl(A_BH))))
+          la(string("not read (see READ lines)"))
+        else
+          la(string("same kept/lost"))
+          if sb == ST_READ and s0 == ST_READ and cb <> c0
+            la(string("; replacement word differs: "))
+            la(cname(cb))
+            la(string(" vs "))
+            la(cname(c0))
+        lo()
+    ls(string("RATE (F4): "))
+    la(fname(rt))
+    lo()
+
+  place()
+  resetonly()
+
+  ' VERDICT (ORDER, GAP and RATE are always read after the pre-run; the line says so)
+  ls(string("CAUSE: ORDER "))
+  la(fname(ord))
+  la(string(" | GAP "))
+  la(fname(g))
+  la(string(" | RATE "))
+  la(fname(rt))
+  la(string(" | HISTORY "))
+  la(fname(hist))
+  la(string(" | PRE-LOAD WORD "))
+  la(fname(pw))
+  lo()
+  if ord >= 0 and g >= 0 and rt >= 0 and hist >= 0 and pw >= 0
+    if vlist(ord, g, rt, hist, pw, F_DEC, FALSE) > 0
+      ls(string("VERDICT: DECIDES:"))
+      vlist(ord, g, rt, hist, pw, F_DEC, TRUE)
+      la(string(" (the others do not, in the tested range; ORDER GAP RATE read after a pre-run of arm A, EF-090's state)"))
+      lo()
+    else
+      p0(string("VERDICT: OTHER - no factor decides, which these arms cannot give with BH lost; raw above"))
+  else
+    ls(string("VERDICT: INCOMPLETE - deciding:"))
+    vlist(ord, g, rt, hist, pw, F_DEC, TRUE)
+    la(string("; OTHER:"))
+    vlist(ord, g, rt, hist, pw, F_OTH, TRUE)
+    la(string("; NOT SEPARABLE:"))
+    vlist(ord, g, rt, hist, pw, F_NS, TRUE)
+    la(string("; not read:"))
+    vlist(ord, g, rt, hist, pw, F_NR, TRUE)
+    la(string(" (ORDER GAP RATE read after a pre-run of arm A)"))
+    lo()
+
+PRI vlist(ord, g, rt, hist, pw, want, show) : n
+' Count, and optionally append, the factors whose value is want; " none" when there are none.
+'
+' @param ord - ORDER's value
+' @param g - GAP's value
+' @param rt - RATE's value
+' @param hist - HISTORY's value
+' @param pw - PRE-LOAD WORD's value
+' @param want - the value to list
+' @param show - TRUE to append the names
+' @returns n - how many have that value
+
+  n := 0
+  if ord == want
+    n++
+    if show
+      la(string(" ORDER"))
+  if g == want
+    n++
+    if show
+      la(string(" GAP"))
+  if rt == want
+    n++
+    if show
+      la(string(" RATE"))
+  if hist == want
+    n++
+    if show
+      la(string(" HISTORY"))
+  if pw == want
+    n++
+    if show
+      la(string(" PRE-LOAD-WORD"))
+  if show and n == 0
+    la(string(" none"))
+
+PRI pwline() : f | vb, vs, sb, cb, ss, cs
+' B (pre-load $3C) against BS (pre-load $C6): the same sequence, one word different.
+'
+' @returns f - F_DEC (kept/lost differ), F_NOT (same), F_OTH or F_NR
+
+  vb := kl(A_B)
+  vs := kl(A_BS)
+  sb, cb := arm(A_B)
+  ss, cs := arm(A_BS)
+  ls(string("PRE-LOAD WORD (B pre $3C vs BS pre $C6): B "))
+  la(klname(vb))
+  la(string(", BS "))
+  la(klname(vs))
+  la(string(" -> "))
+  if vb >= 0 and vs >= 0
+    if vb <> vs
+      f := F_DEC
+      la(string("DECIDES: the word the pin held before the reconfiguration flips the first word"))
+    else
+      f := F_NOT
+      la(string("does not decide"))
+      if cb <> cs
+        la(string("; replacement word differs: "))
+        la(cname(cb))
+        la(string(" vs "))
+        la(cname(cs))
+  else
+    f := lower(vb, vs)
+    la(fname(f))
+  lo()
+
+PRI hline() : f | sb, cb, sh, ch, vb, vh
+' B against BH: the same sequence and the same last word ($3C).  B has had a
+' reset-time WYPIN since the pin last ran (its pre-load); BH, like B0, has run
+' since its last reset-time WYPIN (the pre-run).  Read only when gBH holds,
+' i.e. BH is shown to be in B0's state.
+'
+' @returns f - F_DEC (kept/lost differ), F_NOT (same), F_OTH or F_NR
+
+  sb, cb := arm(A_B)
+  sh, ch := arm(A_BH)
+  vb := kl(A_B)
+  vh := kl(A_BH)
+  ls(string("HISTORY (B: reset-time WYPIN since last run; BH: run since last reset-time WYPIN): B "))
+  la(klname(vb))
+  la(string(", BH "))
+  la(klname(vh))
+  la(string(" -> "))
+  if not gBH
+    f := F_NR
+    la(string("NO READING (BH did not reproduce B0; GATE PRE-RUN LOSS above)"))
+    lo()
+    ls(string("HISTORY observation: B0 lost, BH "))
+    if sh == ST_READ
+      la(cname(ch))
+    else
+      la(string("not read"))
+    la(string(" - the in-worker pre-run differs from a run in a stopped worker"))
+  elseif vb >= 0 and vh >= 0
+    if vb <> vh
+      f := F_DEC
+      la(string("DECIDES: a reset-time WYPIN since the pin last ran, vs a run since it, flips the first word"))
+    else
+      f := F_NOT
+      la(string("does not decide"))
+      if cb <> ch
+        la(string("; replacement word differs: "))
+        la(cname(cb))
+        la(string(" vs "))
+        la(cname(ch))
+  else
+    f := lower(vb, vh)
+    la(fname(f))
+  lo()
+
+PRI ladder() : f | i, v, nk, nl, nb, no, mono, fk
+' The W1->W2 interval ladder in the B order after the pre-run: BH 2, BN 4,
+' BG1 34, BG2 4004, BG3 100004.
+'
+' @returns f - F_DEC, F_NOT, F_OTH or F_NR
+
+  ls(string("GAP W1->W2 ladder (B order, after the pre-run):"))
+  nk := 0
+  nl := 0
+  nb := 0
+  no := 0
+  fk := -1
+  repeat i from 0 to 4
+    v := kl(long[@ladr][i])
+    lc(" ")
+    ld(long[@ladi][i])
+    lc(" ")
+    la(klname(v))
+    if v == 1
+      nk++
+      if fk < 0
+        fk := i
+    elseif v == 0
+      nl++
+    elseif v == F_OTH
+      no++
+    else
+      nb++
+  mono := TRUE
+  if fk >= 0
+    repeat i from 0 to 4
+      v := kl(long[@ladr][i])
+      if (i < fk and v <> 0) or (i >= fk and v <> 1)
+        mono := FALSE
+  la(string(" -> "))
+  if nb == 0 and no == 0
+    if nk == 0
+      f := F_NOT
+      la(string("does not decide: lost at every interval up to 100004 clocks"))
+    elseif nl == 0
+      f := F_NOT
+      la(string("does not decide: kept at every interval, BS too (B's loss followed its pre-load)"))
+    elseif mono
+      f := F_DEC
+      la(string("DECIDES: lost at "))
+      ld(long[@ladi][fk - 1])
+      la(string(", kept from "))
+      ld(long[@ladi][fk])
+      la(string(" clocks"))
+    else
+      f := F_OTH
+      la(string("OTHER: kept/lost not monotone in the interval"))
+  elseif nk > 0 and nl > 0
+    f := F_DEC
+    la(string("DECIDES (seen: a kept and a lost cell); other cells not read or OTHER"))
+  elseif no > 0
+    f := F_OTH
+    la(string("OTHER (a cell read OTHER; raw above)"))
+  else
+    f := F_NR
+    la(string("NO READING (a cell did not read)"))
+  lo()
+
+PRI pairf(pT, a, b) : f | va, vb
+' Two arms that differ in one gap: DECIDES when both read and differ.
+'
+' @param pT - the line's label
+' @param a - the gap arm
+' @param b - its base arm
+' @returns f - F_DEC, F_NOT, F_OTH or F_NR
+
+  va := kl(a)
+  vb := kl(b)
+  ls(pT)
+  la(klname(va))
+  la(string(" vs "))
+  la(klname(vb))
+  la(string(" -> "))
+  if va >= 0 and vb >= 0
+    if va <> vb
+      f := F_DEC
+    else
+      f := F_NOT
+  else
+    f := lower(va, vb)
+  la(fname(f))
+  lo()
+
+PRI primed(pT, a) : f | v
+' A primed arm with a gap, against AH (kept by gAH): lost -> DECIDES.
+'
+' @param pT - the line's label
+' @param a - the arm
+' @returns f - F_DEC, F_NOT, F_OTH or F_NR
+
+  v := kl(a)
+  ls(pT)
+  la(klname(v))
+  la(string(" (AH kept) -> "))
+  if v == 1
+    f := F_NOT
+  elseif v == 0
+    f := F_DEC
+  else
+    f := v
+  la(fname(f))
+  lo()
+
+PRI place() | sb, cb, sr, cr
+' What is sent in W1's place in the B order (BS, cross-checked by R).
+'
+
+  sb, cb := arm(A_BS)
+  sr, cr := arm(A_R)
+  ls(string("W1'S PLACE (BS "))
+  if sb == ST_READ
+    la(cname(cb))
+  else
+    la(string("not read"))
+  la(string(", R "))
+  if sr == ST_READ
+    la(cname(cr))
+  else
+    la(string("not read"))
+  la(string(") -> "))
+  if sb <> ST_READ
+    la(string("NO READING"))
+  elseif cb == C_LM
+    if sr == ST_READ and (cr == C_RMM or cr == C_RM)
+      la(string("STALE: the word the pin held before the reconfiguration is sent first, W2 after it"))
+    elseif sr == ST_READ
+      la(string("OTHER: BS sent the pre-load first but R did not"))
+    else
+      la(string("NO READING (R did not read)"))
+  elseif cb == C_L3C
+    la(string("W2 FIRST: W2 is sent in W1's place and again"))
+  elseif cb == C_L00
+    la(string("ZERO FIRST: $00 is sent in W1's place, then W2"))
+  elseif cb == C_K
+    la(string("KEPT WITH PRE $C6: EF-090's loss followed the earlier word"))
+  else
+    la(string("OTHER (raw above)"))
+  lo()
+
+PRI resetonly() | a, st, c
+' Both words written during reset (AA, AAG).
+'
+
+  repeat a from A_AA to A_AAG
+    st, c := arm(a)
+    ls(string("RESET-ONLY "))
+    lname(a)
+    la(string(": "))
+    if st <> ST_READ
+      la(string("NO READING (see READ line)"))
+    elseif c == C_L3C
+      la(string("L3C - the later write in reset replaces the first (SD:4656)"))
+    elseif c == C_K
+      la(string("K - the first reset-time write is kept, the second sent after it"))
+    else
+      la(cname(c))
+      la(string(" - as read (raw above)"))
+    lo()
+
+PRI comb2(f1, f2) : f
+' Combine two factor values: DECIDES wins, then OTHER, then NO READING.
+'
+' @param f1 - a value
+' @param f2 - a value
+' @returns f - the combination
+
+  if f1 == F_DEC or f2 == F_DEC
+    f := F_DEC
+  elseif f1 == F_OTH or f2 == F_OTH
+    f := F_OTH
+  elseif f1 < 0 or f2 < 0
+    f := F_NR
+  else
+    f := F_NOT
+
+PRI comb4(f1, f2, f3, f4) : f
+' Combine four factor values as comb2 does.
+'
+' @param f1 - a value
+' @param f2 - a value
+' @param f3 - a value
+' @param f4 - a value
+' @returns f - the combination
+
+  f := comb2(comb2(f1, f2), comb2(f3, f4))
+
+PRI lower(v1, v2) : f
+' The non-result of two kept/lost values (both read -> F_NOT).
+'
+' @param v1 - a kl value
+' @param v2 - a kl value
+' @returns f - F_OTH if either is OTHER, F_NR if either is not read, else F_NOT
+
+  if v1 == F_OTH or v2 == F_OTH
+    f := F_OTH
+  elseif v1 < 0 or v2 < 0
+    f := F_NR
+  else
+    f := F_NOT
+
+' ---------------------------------------------------------------- names
+
+PRI lname(a) | s
+' Append the arm's name.
+'
+' @param a - the arm
+
+  if a < A_RT
+    case a
+      A_C1:  la(string("C1"))
+      A_C2:  la(string("C2"))
+      A_A:   la(string("A"))
+      A_B0:  la(string("B0"))
+      A_B:   la(string("B"))
+      A_BS:  la(string("BS"))
+      A_R:   la(string("R"))
+      A_AH:  la(string("AH"))
+      A_BH:  la(string("BH"))
+      A_BP:  la(string("BP"))
+      A_BN:  la(string("BN"))
+      A_BG1: la(string("BG1"))
+      A_BG2: la(string("BG2"))
+      A_BG3: la(string("BG3"))
+      A_BD:  la(string("BD"))
+      A_AGP: la(string("AGP"))
+      A_AGQ: la(string("AGQ"))
+      A_AA:  la(string("AA"))
+      A_AAG: la(string("AAG"))
+  else
+    s := (a - A_RT) // 4
+    case s
+      G_C1: la(string("C1"))
+      G_C2: la(string("C2"))
+      G_AH: la(string("AH"))
+      G_BH: la(string("BH"))
+    lc("@")
+    ld(ap(a, Q_N))
+
+PRI sname(sq) : p
+' A sequence's name.
+'
+' @param sq - the sequence
+' @returns p - the string
+
+  case sq
+    S_C:   p := string("C start-stop: DIRH W")
+    S_A:   p := string("A: W1 DIRH W2")
+    S_B:   p := string("B: DIRH W1 W2")
+    S_BP:  p := string("BP: DIRH W1 DIRH W2")
+    S_BN:  p := string("BN: DIRH W1 NOP W2")
+    S_BG:  p := string("BG: DIRH W1 WAITX W2")
+    S_BD:  p := string("BD: DIRH WAITX W1 W2")
+    S_AGP: p := string("AGP: W1 WAITX DIRH W2")
+    S_AGQ: p := string("AGQ: W1 DIRH WAITX W2")
+    S_AA:  p := string("AA: W1 W2 DIRH")
+    S_AAG: p := string("AAG: W1 WAITX W2 DIRH")
+    S_R:   p := string("R: DIRH, no write")
+    other: p := string("?")
+
+PRI cname(c) : p
+' A class's name.
+'
+' @param c - the class
+' @returns p - the string
+
+  case c
+    C_HUNG: p := string("HUNG")
+    C_PRE:  p := string("PRE")
+    C_CLK:  p := string("CLK")
+    C_RX:   p := string("RX")
+    C_TIME: p := string("TIME")
+    C_EX:   p := string("EXACT")
+    C_WR:   p := string("WRONG")
+    C_K:    p := string("K")
+    C_L3C:  p := string("L3C")
+    C_LM:   p := string("LM")
+    C_L00:  p := string("L00")
+    C_RMM:  p := string("RMM")
+    C_RM:   p := string("RM")
+    C_R00:  p := string("R00")
+    C_OTH:  p := string("OTHER")
+    other:  p := string("?")
+
+PRI klname(v) : p
+' A kept/lost value's name.
+'
+' @param v - 1, 0, F_NR or F_OTH
+' @returns p - the string
+
+  case v
+    1:     p := string("kept")
+    0:     p := string("lost")
+    F_OTH: p := string("OTHER")
+    other: p := string("not read")
+
+PRI fname(f) : p
+' A factor value's name.
+'
+' @param f - the value
+' @returns p - the string
+
+  case f
+    F_DEC: p := string("DECIDES")
+    F_NOT: p := string("does not decide")
+    F_OTH: p := string("OTHER")
+    F_NS:  p := string("NOT SEPARABLE")
+    other: p := string("NO READING")
+
+PRI tally(a) | c, r, n
+' Append the per-class count of an arm's rounds.
+'
+' @param a - the arm
+
+  repeat c from 0 to NCLS - 1
+    n := 0
+    repeat r from 0 to NREP - 1
+      if rclass(a, r) == c
+        n++
+    if n
+      la(cname(c))
+      lc(" ")
+      ld(n)
+      lc(" ")
+
+' ---------------------------------------------------------------- printing
+
+PRI ahead(a)
+' An arm's parameter line.
+'
+' @param a - the arm
+
+  ls(string("ARM "))
+  lname(a)
+  la(string(" seq "))
+  la(sname(ap(a, Q_SEQ)))
+  la(string(" | N "))
+  ld(ap(a, Q_N))
+  la(string(" pre "))
+  case ap(a, Q_PRE)
+    NONE: la(string("none"))
+    PRUN: la(string("pre-run"))
+    other: lw(ap(a, Q_PRE))
+  la(string(" gap "))
+  ld(ap(a, Q_GAP))
+  la(string(" w "))
+  lw(ap(a, Q_W1))
+  lc(" ")
+  lw(ap(a, Q_W2))
+  la(string(" tr "))
+  ld(ap(a, Q_TR))
+  la(string(" x "))
+  lb(ap(a, Q_XTX), 6)
+  lo()
+
+PRI rawline(a, r)
+' One round's raw values.
+'
+' @param a - the arm
+' @param r - the round
+
+  ls(string("RAW "))
+  lname(a)
+  lc(" ")
+  ld(r + 1)
+  if hg(a, r)
+    la(string(" HUNG"))
+  la(string(" n "))
+  lw(dv(a, r, D_N))
+  la(string(" w "))
+  lw(dv(a, r, D_W1))
+  lc(" ")
+  lw(dv(a, r, D_W2))
+  la(string(" x "))
+  lw(dv(a, r, D_EX))
+  la(string(" cd "))
+  lw(dv(a, r, D_CD))
+  la(string(" t "))
+  lt(dv(a, r, D_T1))
+  lc(" ")
+  lt(dv(a, r, D_T2))
+  if ap(a, Q_PRE) == PRUN
+    la(string(" p n "))
+    lw(dv(a, r, D_PN))
+    la(string(" w "))
+    lw(dv(a, r, D_P1))
+    lc(" ")
+    lw(dv(a, r, D_P2))
+    la(string(" cd "))
+    lw(dv(a, r, D_PCD))
+  lo()
+
+PRI p0(pS)
+' Print a hub string as one line.
+'
+' @param pS - the string
+
+  ls(pS)
+  lo()
+
+PRI ls(pS)
+' Start a line in the hub buffer.
+'
+' @param pS - its first text
+
+  lp := 0
+  lbuf[0] := 0
+  la(pS)
+
+PRI la(pS) | c
+' Append a hub string.
+'
+' @param pS - the string
+
+  repeat
+    c := byte[pS++]
+    if c == 0
+      quit
+    lc(c)
+
+PRI lc(c)
+' Append one character.
+'
+' @param c - the character
+
+  if lp < LB_N - 1
+    lbuf[lp++] := c
+    lbuf[lp] := 0
+
+PRI lh(v) | i, d
+' Append a long as $xxxx_xxxx.
+'
+' @param v - the value
+
+  lc("$")
+  repeat i from 7 to 0
+    d := (v >> (i * 4)) & $F
+    if d < 10
+      lc("0" + d)
+    else
+      lc("A" + d - 10)
+    if i == 4
+      lc("_")
+
+PRI lw(v) | i, d
+' Append a small value as $xx, NONE as "none", anything else as $xxxx_xxxx.
+'
+' @param v - the value
+
+  if v == NONE
+    la(string("none"))
+  elseif v >= 0 and v <= $FF
+    lc("$")
+    repeat i from 1 to 0
+      d := (v >> (i * 4)) & $F
+      if d < 10
+        lc("0" + d)
+      else
+        lc("A" + d - 10)
+  else
+    lh(v)
+
+PRI lb(v, n) | i
+' Append the low n bits as %bbb.
+'
+' @param v - the value
+' @param n - the bit count
+
+  lc("%")
+  repeat i from n - 1 to 0
+    lc("0" + ((v >> i) & 1))
+
+PRI ld(v) | d, q, s
+' Append a signed decimal.
+'
+' @param v - the value
+
+  if v < 0
+    lc("-")
+    v := -v
+  d := 1_000_000_000
+  s := FALSE
+  repeat 10
+    q := v / d
+    v := v // d
+    if q or s or d == 1
+      lc("0" + q)
+      s := TRUE
+    d /= 10
+
+PRI lt(v)
+' Append a time: "none" for NONE, the raw long for a sentinel, else decimal.
+'
+' @param v - the time
+
+  if v == NONE
+    la(string("none"))
+  elseif v == SENT
+    lh(v)
+  else
+    ld(v)
+
+PRI lo()
+' Print the line buffer.
+'
+
+  debug(zstr_(@lbuf))
+
+DAT ' ---- rate table: clocks per transition; index K_EF is EF-090's ----
+rates           long    10, 30, 100, 300, 1000
+
+DAT ' ---- the W1->W2 ladder in the B order, and its intervals (clocks, WYPIN start to WYPIN start) ----
+ladr            long    A_BH, A_BN, A_BG1, A_BG2, A_BG3
+ladi            long    2, 4, GAP_S + 4, GAP_L + 4, GAP_XL + 4
+
+DAT ' ---- arm table: seq, N, pre, gap, w1, w2, transitions, words expected, TX X ----
+atab            long    S_C,   N_EF, NONE, 0,    W1, W2, TR1, 1, X_SS      ' C1   control
+                long    S_C,   N_EF, NONE, 0,    W2, W2, TR1, 1, X_SS      ' C2   control
+                long    S_A,   N_EF, NONE, 0,    W1, W2, TR2, 2, X_CONT    ' A    EF-090 arm A
+                long    S_B,   N_EF, NONE, 0,    W1, W2, TR2, 2, X_CONT    ' B0   EF-090 arm B: EF-090's history (A's fifth round)
+                long    S_B,   N_EF, W2, 0,      W1, W2, TR2, 2, X_CONT    ' B    arm B, pre-load W2: HISTORY, PRE-LOAD WORD
+                long    S_B,   N_EF, WM, 0,      W1, W2, TR2, 2, X_CONT    ' BS   arm B, pre-load $C6: PRE-LOAD WORD, W1'S PLACE
+                long    S_R,   N_EF, WM, 0,      W1, W2, TR2, 2, X_CONT    ' R    no write after release: W1'S PLACE
+                long    S_A,   N_EF, PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' AH   arm A after the pre-run: premise (keep)
+                long    S_B,   N_EF, PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' BH   arm B after the pre-run: premise (loss), ladder base
+                long    S_BP,  N_EF, PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' BP   order
+                long    S_BN,  N_EF, PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' BN
+                long    S_BG,  N_EF, PRUN, GAP_S,  W1, W2, TR2, 2, X_CONT  ' BG1
+                long    S_BG,  N_EF, PRUN, GAP_L,  W1, W2, TR2, 2, X_CONT  ' BG2
+                long    S_BG,  N_EF, PRUN, GAP_XL, W1, W2, TR2, 2, X_CONT  ' BG3
+                long    S_BD,  N_EF, PRUN, GAP_L,  W1, W2, TR2, 2, X_CONT  ' BD
+                long    S_AGP, N_EF, PRUN, GAP_L,  W1, W2, TR2, 2, X_CONT  ' AGP
+                long    S_AGQ, N_EF, PRUN, GAP_L,  W1, W2, TR2, 2, X_CONT  ' AGQ
+                long    S_AA,  N_EF, PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' AA
+                long    S_AAG, N_EF, PRUN, GAP_L,  W1, W2, TR2, 2, X_CONT  ' AAG
+                long    S_C,   10,   NONE, 0,    W1, W2, TR1, 1, X_SS      ' C1@10
+                long    S_C,   10,   NONE, 0,    W2, W2, TR1, 1, X_SS      ' C2@10
+                long    S_A,   10,   PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' AH@10
+                long    S_B,   10,   PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' BH@10
+                long    S_C,   30,   NONE, 0,    W1, W2, TR1, 1, X_SS      ' C1@30
+                long    S_C,   30,   NONE, 0,    W2, W2, TR1, 1, X_SS      ' C2@30
+                long    S_A,   30,   PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' AH@30
+                long    S_B,   30,   PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' BH@30
+                long    S_C,   300,  NONE, 0,    W1, W2, TR1, 1, X_SS      ' C1@300
+                long    S_C,   300,  NONE, 0,    W2, W2, TR1, 1, X_SS      ' C2@300
+                long    S_A,   300,  PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' AH@300
+                long    S_B,   300,  PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' BH@300
+                long    S_C,   1000, NONE, 0,    W1, W2, TR1, 1, X_SS      ' C1@1000
+                long    S_C,   1000, NONE, 0,    W2, W2, TR1, 1, X_SS      ' C2@1000
+                long    S_A,   1000, PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' AH@1000
+                long    S_B,   1000, PRUN, 0,    W1, W2, TR2, 2, X_CONT    ' BH@1000
+
+DAT ' ---- worker: one image, loaded to cog $000..$1F7 by COGINIT; one run, then waits to be stopped ----
+                alignl
+                org     0
+w_ent           tjnz    w_once, #w_halt         ' a re-entry at $000 stops here
+                mov     w_once, #1
+                setq    #R_HN - 1
+                rdlong  h_done, ptra            ' the record header
+                cmp     h_self, ptra    wz      ' the record is where cog 0 put it
+        if_nz   jmp     #w_halt
+                cmp     h_seq, #S_N     wc      ' a known sequence
+        if_nc   jmp     #w_halt
+                mov     w_dp, ptra
+                add     w_dp, #R_D * 4
+                mov     o_pn, w_none            ' pre-run fields: NONE unless a pre-run runs
+                mov     o_p1, w_none
+                mov     o_p2, w_none
+                mov     o_pcd, w_none
+                call    #w_reset
+' the starting state: pre = NONE -> nothing (the pin keeps what the run before left: the
+' controls, A, and B0 after A as in EF-090); PRUN -> the pre-run; else the pre-load word
+                cmp     h_pre, w_none   wz
+        if_z    jmp     #w_np
+                cmp     h_pre, w_prun   wz
+        if_z    jmp     #w_pr
+' pre-load: TX in continuous mode, the pre-load word written in reset, then all reset again
+                drvl    #PIN_CLK                ' TX's B input held low, not floating; cleared by the reset below
+                wrpin   w_cfgtx, #PIN_TX
+                wxpin   #X_CONT, #PIN_TX
+                wypin   h_pre, #PIN_TX
+                waitx   #100
+                call    #w_reset
+                jmp     #w_np
+' pre-run: arm A's sequence at N = 100 (W1 in reset, DIRH, W2; 32 transitions), its words
+' recorded, then all reset -- the state EF-090's arm B started from, set inside this run
+w_pr            mov     w_cn, #N_EF
+                call    #w_cr
+                wrpin   w_cfgtx, #PIN_TX
+                wxpin   #X_CONT, #PIN_TX
+                wypin   #W1, #PIN_TX            ' W1 in reset
+                dirh    #PIN_TX
+                wypin   #W2, #PIN_TX
+                mov     w_trn, #TR2
+                mov     w_nexp, #2
+                call    #w_col
+                mov     o_pn, o_n
+                mov     o_p1, o_w1
+                mov     o_p2, o_w2
+                mov     o_pcd, o_cd
+                call    #w_reset
+' clock and receiver at the arm's N, then TX configured in reset, then the arm's sequence
+w_np            mov     w_cn, h_n
+                call    #w_cr
+                wrpin   w_cfgtx, #PIN_TX
+                wxpin   h_xtx, #PIN_TX
+                jmprel  h_seq
+                jmp     #e_c
+                jmp     #e_a
+                jmp     #e_b
+                jmp     #e_bp
+                jmp     #e_bn
+                jmp     #e_bg
+                jmp     #e_bd
+                jmp     #e_agp
+                jmp     #e_agq
+                jmp     #e_aa
+                jmp     #e_aag
+                jmp     #e_r
+
+e_c             dirh    #PIN_TX                 ' start-stop: enable, the word before the first clock
+                wypin   h_w1, #PIN_TX
+                jmp     #w_run
+e_a             wypin   h_w1, #PIN_TX           ' W1 in reset
+                dirh    #PIN_TX
+                wypin   h_w2, #PIN_TX
+                jmp     #w_run
+e_b             dirh    #PIN_TX
+                wypin   h_w1, #PIN_TX
+                wypin   h_w2, #PIN_TX
+                jmp     #w_run
+e_bp            dirh    #PIN_TX
+                wypin   h_w1, #PIN_TX
+                dirh    #PIN_TX                 ' DIR already high: arm A's spacing and instruction
+                wypin   h_w2, #PIN_TX
+                jmp     #w_run
+e_bn            dirh    #PIN_TX
+                wypin   h_w1, #PIN_TX
+                nop
+                wypin   h_w2, #PIN_TX
+                jmp     #w_run
+e_bg            dirh    #PIN_TX
+                wypin   h_w1, #PIN_TX
+                waitx   h_gap
+                wypin   h_w2, #PIN_TX
+                jmp     #w_run
+e_bd            dirh    #PIN_TX
+                waitx   h_gap
+                wypin   h_w1, #PIN_TX
+                wypin   h_w2, #PIN_TX
+                jmp     #w_run
+e_agp           wypin   h_w1, #PIN_TX           ' W1 in reset
+                waitx   h_gap
+                dirh    #PIN_TX
+                wypin   h_w2, #PIN_TX
+                jmp     #w_run
+e_agq           wypin   h_w1, #PIN_TX           ' W1 in reset
+                dirh    #PIN_TX
+                waitx   h_gap
+                wypin   h_w2, #PIN_TX
+                jmp     #w_run
+e_aa            wypin   h_w1, #PIN_TX           ' both in reset
+                wypin   h_w2, #PIN_TX
+                dirh    #PIN_TX
+                jmp     #w_run
+e_aag           wypin   h_w1, #PIN_TX           ' both in reset
+                waitx   h_gap
+                wypin   h_w2, #PIN_TX
+                dirh    #PIN_TX
+                jmp     #w_run
+e_r             dirh    #PIN_TX                 ' no word written after the reconfiguration
+                jmp     #w_run
+
+' the common tail: the arm's clock run and its words, then reset and report
+w_run           mov     w_trn, h_tr
+                mov     w_nexp, h_exp
+                call    #w_col
+                call    #w_reset
+                setq    #ND - 1
+                wrlong  o_n, w_dp               ' the data
+                wrlong  w_donev, ptra           ' DONE, the last write
+w_halt          jmp     #w_halt
+
+' Clock and receiver: configured in reset, then released, the clock at w_cn clocks per
+' transition; no clock edge until the clock WYPIN.
+w_cr            wrpin   w_cfgclk, #PIN_CLK
+                wxpin   w_cn, #PIN_CLK
+                dirh    #PIN_CLK
+                wrpin   w_cfgrx, #PIN_RX
+                wxpin   #X_RX, #PIN_RX
+                dirh    #PIN_RX
+                waitx   #100
+                ret
+
+' One clock run of w_trn transitions: read up to w_nexp words into o_n, o_w1, o_w2 (times
+' o_t1, o_t2 from the clock WYPIN), wait for the run to end (o_cd), WAITX 4 transitions,
+' then o_ex = RX IN.
+w_col           getct   w_t0
+                wypin   w_trn, #PIN_CLK         ' transitions start at the next base period (SD:3993)
+                mov     o_n, #0
+                mov     o_w1, w_none
+                mov     o_w2, w_none
+                mov     o_t1, w_none
+                mov     o_t2, w_none
+                call    #w_word
+        if_c    mov     o_w1, w_w
+        if_c    mov     o_t1, w_tw
+        if_c    add     o_n, #1
+                cmp     w_nexp, #2      wz
+        if_z    call    #w_word                 ' w_word leaves Z alone
+        if_z_and_c mov  o_w2, w_w
+        if_z_and_c mov  o_t2, w_tw
+        if_z_and_c add  o_n, #1
+
+                getct   w_t1
+.clk            testp   #PIN_CLK        wc      ' IN: the transitions are complete (SD:3995)
+        if_c    jmp     #.cd
+                getct   w_t2
+                sub     w_t2, w_t1
+                cmp     w_t2, w_cto     wc
+        if_c    jmp     #.clk
+                mov     o_cd, #0
+                jmp     #.ex
+.cd             mov     o_cd, #1
+.ex             mov     w_t1, w_cn
+                shl     w_t1, #2
+                waitx   w_t1                    ' 4 transitions: a late word would have landed
+                testp   #PIN_RX         wc
+                wrc     o_ex
+                ret
+
+' One received word: C = 1, w_w = the byte, w_tw = clocks from w_t0; or C = 0 at the limit.
+w_word          getct   w_t1
+.poll           testp   #PIN_RX         wc
+        if_c    jmp     #.got
+                getct   w_t2
+                sub     w_t2, w_t1
+                cmp     w_t2, w_wto     wc      ' C = 1 while under the limit
+        if_c    jmp     #.poll
+                ret                             ' C = 0: no word (RET without WCZ keeps the flags)
+.got            getct   w_tw
+                rdpin   w_w, #PIN_RX            ' read and acknowledge; no WC, C stays 1
+                shr     w_w, #24                ' MSB-justified 8-bit word (SD:4677, :4679)
+                sub     w_tw, w_t0
+                ret
+
+' All three pins: smart pin off, DIR low, OUT low.
+w_reset         dirl    #PIN_TX
+                dirl    #PIN_CLK
+                dirl    #PIN_RX
+                wrpin   #0, #PIN_TX
+                wrpin   #0, #PIN_CLK
+                wrpin   #0, #PIN_RX
+                outl    #PIN_TX
+                outl    #PIN_CLK
+                outl    #PIN_RX
+                waitx   #100
+                ret
+
+w_cfgtx         long    CFG_TX
+w_cfgclk        long    CFG_CLK
+w_cfgrx         long    CFG_RX
+w_none          long    NONE
+w_prun          long    PRUN
+w_cn            long    0                       ' clocks per transition of the clock run being set up
+w_trn           long    0                       ' transitions of the clock run
+w_nexp          long    0                       ' words it should carry
+w_wto           long    WORD_TO
+w_cto           long    CLK_TO
+w_donev         long    DONE_V
+w_once          long    0
+w_dp            long    0
+w_w             long    0
+w_tw            long    0
+w_t0            long    0
+w_t1            long    0
+w_t2            long    0
+h_done          long    0                       ' the record header R_DONE .. R_XTX, in this order
+h_self          long    0
+h_arm           long    0
+h_seq           long    0
+h_n             long    0
+h_pre           long    0
+h_gap           long    0
+h_w1            long    0
+h_w2            long    0
+h_tr            long    0
+h_exp           long    0
+h_xtx           long    0
+o_n             long    SENT                    ' the data, written to the record from R_D, in this order
+o_w1            long    SENT
+o_w2            long    SENT
+o_ex            long    SENT
+o_cd            long    SENT
+o_t1            long    SENT
+o_t2            long    SENT
+o_pn            long    SENT                    ' pre-run: words, word 1, word 2, clock run done
+o_p1            long    SENT
+o_p2            long    SENT
+o_pcd           long    SENT
+w_trap          long    $FD80_0000 | w_halt [$1F8 - $]  ' jmp #\w_halt to $1F7
+w_end
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+  See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
