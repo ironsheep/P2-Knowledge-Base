@@ -4,6 +4,10 @@
 Same kind of evidence as [`P2-EMPIRICAL-FINDINGS.md`](P2-EMPIRICAL-FINDINGS.md); different rig,
 different hands. Entries are `XF-NNN` and each one **names the project it came from**.
 
+**Next XF ID: `XF-020`** — take the number from this line and advance it in the same edit that
+files the entry. The hygiene gate (`engineering/tools/validation/audit-register-hygiene.py`)
+fails a counter at or behind the highest `XF` id and fails a duplicate id.
+
 ## Why this is a separate register, and what that does NOT mean
 
 It does **not** mean weaker. Stephen, 2026-09-19: *"This comes from the project that is developing

@@ -255,7 +255,14 @@ QUEUE_WORDS = ("IDENTIFIED", "PLANNED", "AUTHORED", "BUILT", "SPECIFIED", "RUN",
                "CATALOGED", "DONE", "STRUCK")
 QUEUE_VOCAB = _vocab(QUEUE_WORDS, closed=(), sweep=False)
 
+# THE EXTERNAL-PROJECT HARDWARE LEDGER (`Next XF ID`). Same shape as the EF ledger -- the
+# outcome is the leading token of the heading's trailing backticked group -- with the
+# grades its own legend declares (`SCOPED`, `UNGRADED`, `SUPERSEDED` beside the EF ones).
+XF_WORDS = ("CONFIRMED-FALSE", "CONFIRMED", "SCOPED", "UNGRADED", "SUPERSEDED")
+XF_VOCAB = _vocab(XF_WORDS, closed=(), sweep=False, lead_token=True)
+
 VOCAB_BY_LABEL = {
+    "XF": XF_VOCAB,
     "VO-J": QUEUE_VOCAB,
     "VO-P": QUEUE_VOCAB,
     "VO-X": QUEUE_VOCAB,
@@ -376,7 +383,7 @@ def lead_status(s, status_re=None):
 # family is a PREFIX STRING, so `VO-J` is one series whose ids end `-NNN`, and the three
 # are counted, gap-scanned and counter-checked apart. Its entries are table rows whose id
 # cell is bold (`| **VO-J-001** |`), which the row dialect below admits.
-RECORD_ROOTS = ("CP", "EF")
+RECORD_ROOTS = ("CP", "EF", "XF")
 SUBSERIES_ROOTS = ("VO-J", "VO-P", "VO-X")
 HOST_ID = r"H\d+"
 _SERIES = (r"(" + "|".join(SUBSERIES_ROOTS + RECORD_ROOTS)
@@ -924,6 +931,37 @@ def negative_control():
         ("queue dialect, no counter at all — MUST FAIL",
          "| ID | Verifies | Status |\n|----|----|----|\n"
          "| **VO-J-001** | a | **PLANNED** |\n", True),
+        # THE EXTERNAL-PROJECT LEDGER: label `XF`, the EF shape with its own grades.
+        ("XF dialect, counter AHEAD, each XF grade — MUST BE CLEAN",
+         "**Next XF ID: `XF-005`**\n\n"
+         "### XF-001 · a fact — `SCOPED`\n\nbody\n"
+         "### XF-002 · a fact — `UNGRADED`\n\nbody\n"
+         "### XF-003 · a fact — `CONFIRMED`\n\nbody\n"
+         "### XF-004 · a fact — `SUPERSEDED`\n\nbody\n", False),
+        ("XF dialect, a DUPLICATE XF id — MUST FAIL",
+         "**Next XF ID: `XF-003`**\n\n"
+         "### XF-001 · a fact — `SCOPED`\n\nbody\n"
+         "### XF-001 · the same id — `SCOPED`\n\nbody\n"
+         "### XF-002 · a fact — `SCOPED`\n\nbody\n", True),
+        ("XF dialect, counter BEHIND — MUST FAIL",
+         "**Next XF ID: `XF-002`**\n\n"
+         "### XF-001 · a fact — `SCOPED`\n\nbody\n"
+         "### XF-002 · a fact — `SCOPED`\n\nbody\n", True),
+        ("XF dialect, UNKNOWN grade — MUST FAIL",
+         "**Next XF ID: `XF-002`**\n\n"
+         "### XF-001 · a fact — `WIBBLE`\n\nbody\n", True),
+        ("XF dialect, no counter — MUST FAIL",
+         "### XF-001 · a fact — `SCOPED`\n\nbody\n", True),
+        # A register declared before its first filing: an allocator with nothing allocated.
+        ("declared before first use, counter at the first id, no entries — MUST BE CLEAN",
+         "> **Next P1-finding ID: `F-P1-001`** (none yet)\n\n"
+         "| ID | Finding |\n|----|----|\n| _(empty)_ | |\n", False),
+        ("declared before first use, counter AHEAD of nothing — MUST FAIL",
+         "> **Next P1-finding ID: `F-P1-005`**\n\n"
+         "| ID | Finding |\n|----|----|\n| _(empty)_ | |\n", True),
+        ("counter at the first id but an entry present in an unread shape — MUST FAIL",
+         "> **Next P1-finding ID: `F-P1-001`**\n\n"
+         "### F-P1-001 ~ a thing · `CONFIRMED`\n\nbody\n", True),
         ("an unadmitted two-letter root is NOT checked (counter ignored) — MUST FAIL",
          "**Next record ID: `ENH-002`**\n\n"
          "### ENH-001 · a thing — `LEGALITY`\n\nbody\n", True),
@@ -1097,11 +1135,20 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
                      "allocator is ungoverned and two filers will collide silently"))
     if counters and not blocks:
         # A declared counter over a file in which not one entry parsed is the F-362
-        # shape: every check below would run over nothing and report CLEAN.
-        viol.append(("no-entries",
-                     "register declares a counter but not one entry parsed — an entry "
-                     "heading in a shape this gate does not read, or an empty register; "
-                     "nothing below was checked"))
+        # shape: every check below would run over nothing and report CLEAN. The one
+        # exception is a register declared before its first filing: every counter
+        # stands at its series' first id and no id of those series appears anywhere
+        # outside the counter lines, so there is nothing an unread shape could hide.
+        # A counter ahead of nothing, or id-shaped text with no entry, still fails.
+        body_ids = ID_ONE.findall(COUNTER_RE.sub("", raw))
+        if all(nxt == 1 for _l, nxt in counters.values()) and not body_ids:
+            say("entries           : none filed yet; every counter stands at its "
+                "series' first id")
+        else:
+            viol.append(("no-entries",
+                         "register declares a counter but not one entry parsed — an entry "
+                         "heading in a shape this gate does not read, or a counter ahead "
+                         "of an empty register; nothing below was checked"))
     for pre, (label, nxt) in sorted(counters.items()):
         nums = sorted(live_by_series.get(pre, set()))
         if not nums:
