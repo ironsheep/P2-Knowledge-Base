@@ -1,0 +1,2572 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pg-usb-status-start.spin2
+''   Purpose....  USB smart-pin mode %11011, own receiver, no wiring (Visit 2):
+''                G1  does the error bit [6] set at an EOP SE0 of more than 2
+''                    or more than 3 bit periods?
+''                G2  when do status bits [3]..[0] set and clear for J, K and
+''                    SE0 held 1, 2, 6, 7, 8 and 12 bit periods?
+''                G3  is one WRPIN covering both pins the same start as one
+''                    WRPIN per pin?
+''                G5  (second observer of the Visit-3 PAD arm) what does
+''                    WXPIN D[14] do to the line levels with the baud fixed?
+''                Pins P0..P3 only, nothing attached (P2, P3 read P0, P1 by
+''                internal routing and are never driven).
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 Edge, 200 MHz from its 20 MHz crystal, set once by _clkfreq; no
+  clock change.  NOTHING attached.  Build: pnut-ts -d (v1.55.12).  Cog 0
+  supervises, analyses and prints; no other cog has the debugger.  Every run
+  is two fresh worker cogs (COGINIT COGEXEC_NEW): a FEEDER that owns the
+  pins and a SAMPLER that only reads them.  Each writes DONE last; a run in
+  which either has not reported within 20 ms is HUNG (both are stopped, the
+  pins cleared).  Workers record raw values; cog 0 computes every verdict;
+  every run's raw lines print before any verdict.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt
+    HM = engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text.txt
+    USB mode: SD:4577-4637, HM:1487-1513.  The conflicts this program reads:
+      G1  SD:4623 "[6] error - cleared on SOP, set on bit-unstuff error or
+          EOP SE0 > 2 bit periods or SE1"; HM:1507 "... EOP SE0 > 3 bits".
+      G2  SD:4626-4629 "[3] steady state - cleared on DP/DM state change, set
+          on 7 bit periods of no change", "[2] SE0 in - high when DP/DM state
+          is SE0", "[1] K in - high when ... K", "[0] J in - high when ... J";
+          HM:1510-1513 "[3] SE1 in (illegal) - cleared on !SE1, set on 1+ bits
+          of SE1", "[2] SE0 in - cleared on !SE0, set on 1+ bits of SE0",
+          "[1] K in - cleared on !K, set on 7+ bits of K", "[0] J in -
+          cleared on !J, set on 7+ bits of J".
+      G3  SD:4579 "They can both be configured via a single WRPIN", SD:4593
+          "configure them both using 'WRPIN #%1_11011_0,bothpins'"; HM:1488
+          "configured via WRPIN with identical D data", HM:1493 "configure
+          them each via WRPIN".
+    Mechanism used by the rig: WYPIN codes 0 IDLE, 1 SE0, 2 K, 3 J, $80 SOP
+    (SD:4597-4605); states "will each be one bit period in duration, if
+    immediately followed by another state.  Otherwise, the last-set state
+    will remain" (SD:4610); DP IN high = the output buffer has room
+    (SD:4589, :4595; HM:1490, :1501); the receiver hears all local output
+    (SD:4614); host IDLE = two 15k pull-downs (SD:4583, :4599); the 'A'
+    input drives IN in a non-smart mode (SD:3767); relative -2 read state =
+    A selector %x110 (SD:3742); RQPIN reads without acknowledging (SD:3721,
+    :3725).  Base results: EF-093 (live WRPIN on a running P0/P1 pair; FS
+    driven J reads %001 J, K %010) and EF-102 (WXPIN $CF5C / $81EB packets
+    GOOD at full and low speed; IDLE with nothing attached reads SE0; the DP
+    IN did not rise after a fresh DIRH in 70 of 75 arms and rose after a
+    packet).
+
+  PINS AND DIRECTIONS (each named in CON; consts_ok() checks them)
+    P0 DM, P1 DP   the USB host pair, DRIVEN by the feeder (and, in arm MON
+                   only, driven high/low as plain pins).
+    P2, P3         MONITORS, read only: smart mode off, TT %00, DIR low
+                   always, A = relative -2 (CFG_MON $6000_0000), so P2's IN
+                   = P0's pad and P3's IN = P1's pad.  Routing reaches P0
+                   and P1 only.  Nothing drives P2 or P3 in this program; if
+                   the Visit-3 jumpers (P0-P2, P1-P3) are still fitted
+                   nothing fights: P2/P3 stay inputs.
+    The sampler cog only executes RQPIN (quiet) and reads INA: it never
+    acknowledges or writes a pin.  Cog 0 runs PINCLEAR on P0..P3 before and
+    after every run and at the end.
+
+  TIMING  FS = WXPIN $0000_CF5C (host, D14 = 1, baud 3932: 16.667 clocks per
+    bit); LS = $0000_81EB (host, D14 = 0, baud 491: 133.476 clocks per
+    bit).  Both are EF-102's measured words.  Sampler cadence: FS 6 clocks
+    (RQPIN, SETBYTE INA, WRLUT in a REP), LS 26 clocks (plus WAITX #18);
+    512 samples.  Sample = status[15:0] | INA[7:0] << 16: bit 16 P0 IN, 17
+    P1 IN (DP buffer room), 18 P2 = DM pad, 19 P3 = DP pad.  Pad code =
+    bits 19:18 (%DP_DM).  The sampler starts at T_GO; the feeder starts its
+    stream at T_GO + LEAD (FS 300, LS 1600 clocks).
+
+  THE FEEDER  documented start (SD:4593): DIRL; WRPIN %1_11011_0 ($76) by
+    the cell's variant (both pins at once, or each pin); WXPIN; DIRH;
+    20,000 clocks; RQPIN + INA (record A); WYPIN J; 4,000 clocks; RQPIN +
+    INA (record B); wait for T_GO + LEAD.  The DP IN is paced by a
+    selectable event: SETSE1 %001 = "pin rises" on P1 (SD:2255; SETSE1
+    clears the SE1 flag, SD:2242), and WAITSE1 releases on the latched flag
+    and clears it.  EF-020 measured WHICH WAY a SETQ + WAITSE1 WC releases
+    (event first C = 0, timeout first C = 1) on a plain pin; it did not
+    measure how many clocks the release takes.  SYNC: SETSE1, WYPIN J (no
+    line change), GETCT, SETQ (that CT + SYNC_FS = 70 clocks at baud 3932,
+    4.2 bits; + SYNC_LS = 540 at 491, 4.05 bits; chosen by the cadence word)
+    and WAITSE1 WC: the J's take, due within 1 bit plus the latencies,
+    raises the DP IN, and the first stream value is written 2 clocks after
+    the release, just after a bit boundary; a timeout (a rise lost to the
+    acknowledge, or none) retries, up to 3 tries -- a retried stream starts
+    at most about 11 (3932) / 8 (491) bits late, which every window holds --
+    then the run is SYNC FAIL (nothing sent).  The release time (GETCT after
+    the v0 WYPIN minus GETCT after the SYNC WYPIN) is recorded per run.
+    UNMEASURED PREMISE: configuring the "rises" event while the DP IN is
+    already high (high since record B's J take) registers no rise.  If it
+    did, SYNC would release before the J's take and v0 would go into a
+    buffer still holding the J: harmless where v0 is J; caught by STREAM
+    where v0 is K (G2 J cells) and by HWP / G3-POS where v0 is $80 (a lost
+    SOP); and visible on the PACING lines (printed before the HWP verdict):
+    by the instruction path (MOV, ADD, SETQ, WAITSE1, IF_C JMP not taken,
+    WYPIN, GETCT) a release reads at least about 14 clocks plus L1 and the
+    release; a genuine take adds 0..1 bit (0..17 at 3932, 0..134 at 491),
+    an early release would sit at the floor in every run -- so the telling
+    sign is the spread at 491, not the minimum.
+    STREAM: WAITSE1, WYPIN, ALTS, MOV, DJNZ -- a 12-clock period when the
+    flag is already set; each write ends 2 clocks after the release.  Rise
+    to the end of the write = L1 (DP IN to the event flag) + the WAITSE1
+    release + 2; the write reaches the transmitter after L2.  L1, the
+    release latency and L2 are NOT documented or measured, against a bit of
+    16 or 17 clocks at full speed (133 or 134 at low speed).  A lost rise
+    leaves WAITSE1 waiting: the run is HUNG, never a reading.  A late write
+    stretches the previous state by one bit: STREAM fails (G1/G2: the run
+    is unread) or STRT counts it (G5: only selfK/selfJ are voided).  STATED
+    NON-RESULT PATH: if the full-speed margin is short, the FS G1/G2 cells
+    read NO READING and the line "FS PACING: STREAM failures k of 75 ...;
+    SYNC retried and released r, SYNC FAIL f, release clocks a..b" names
+    the cause apart from SYNC; the LS cells,
+    with 8x the margin, then carry G1/G2 alone.  After the stream the line
+    holds the last state (SD:4610) to T_GO + window + 400; then RQPIN + INA
+    (record C) and the pins off.
+
+  STREAMS (each value one bit; J 3, K 2, SE0 1; cog 0 builds them)
+    G1 n     J x12, SOP sync K J K J K J K K, byte $A5 in NRZI (K J J K J J
+             K K: no stuffing needed), SE0 x n, J x12.  n = 1,2,3,4,5,8.
+    UNSTUFF  J x12, sync, K x8 (an unstuffed $FF: 10 bit periods of K),
+             SE0 x2, J x12.
+    G2 K n   J x12, K x n, J x12.     G2 S n  J x12, SE0 x n, J x12.
+    G2 J n   K x12, J x n, K x12.     n = 1,2,6,7,8,12.
+    HWP, G3  $80, $A5, $5A, $3C, $C3 (a hardware packet; automatic EOP).
+    G5 Wn    J x12, K x12, SE0 x12, J x12, $80 $A5 $5A (Visit 3's S5), with
+             WXPIN W0 $CF5C (D14 1, baud 3932), W1 $8F5C (D14 0, 3932), W2
+             $C1EB (D14 1, 491), W3 $81EB (D14 0, 491); cadence and LEAD by
+             the baud field.  The G5 sources are SD:4583, :4585, :4587,
+             HM:1489, :1492 (VO-J-088).
+
+  CONTROLS AND PREMISES (each can fail)
+    MON      P0/P1 plain, driven %00 %01 %10 %11 %10 %01 %11 %00 (DP:DM);
+             INA[3:2] (P3:P2) and INA[1:0] must equal each pattern, every
+             repeat.  Fail -> RIG FAIL: every pad reading is void, NO
+             VERDICT for anything.
+    RUN      a run is read only if: both cogs started and reported (else
+             NOCOG / HUNG), neither reached its CT target late (LATE),
+             neither executed its trap fill (TRAP), the feeder's stream start
+             is LEAD +/- 64 clocks after the sampler's start (ORDER), the
+             sampler took 512 x cadence + 0..24 clocks (CAD), and the sync
+             succeeded (SYNC).
+    PRE      sample 0: pad code %10 or %01 (a driven J), status bits 4 and 5
+             clear.  The J pad code is self-calibrated from sample 0 and must
+             be the same in every run of a speed (JC).
+    STREAM   synthetic streams only: the measured pad runs (a one-sample
+             %00/%11 between a J run and a K run is a pad-switching glitch
+             and is merged into the next run, counted as glt) must equal the
+             intended runs: same count, same codes, every inner run rounds to
+             its intended bit count, the last run at least its count.
+             Otherwise the run is a premise failure, never a reading.  This
+             is the in-run proof of SD:4610's "one bit per state".
+    HWP      per speed: the hardware packet decodes $A5 $5A $3C $C3 from the
+             status trace in every repeat, else that speed is RIG FAIL (the
+             pair does not run or the trace cannot decode).
+    G1-SOP   G1/UNSTUFF runs: SOP-in rises before the SE0, the first byte
+             decoded is $A5 (G1), and [6] reads 0 at the sample before the
+             SE0 (G1; cleared on SOP, SD:4623, and not set by the byte) or
+             at some sample after SOP-in (UNSTUFF) -- else premise failure
+             (a stale [6] cannot make a reading).
+    G1-VIS   [6] seen set: UNSTUFF reads SET (bit-unstuff error, both
+             documents), or some n in 4,5,8 reads SET (both documents agree
+             there).  Else G1 is NO READING ([6] never seen set).
+    G2-BIT0  G2 runs: the cell's bit is 0 two samples before the hold
+             starts on the pads.
+    G2-CTL   in the n = 12 cells (both documents agree): at the hold's last
+             sample bits [2:0] = the held state's bit alone; at the window's
+             last sample = the following state's bit alone.  Any miss ->
+             that speed's G2 is RIG FAIL.
+    G3-POS   arm BOTH (the SD:4593 sequence) decodes the 4 bytes in every
+             repeat, else G3 is RIG FAIL.
+    G5-IDLE  (with MON) on EF-102's words W0 and W3 the monitors read host
+             IDLE %00 at record A (after DIRH, before any WYPIN: two 15k
+             pull-downs, SD:4583; EF-102 read IDLE as SE0) and a
+             complementary code at record B (after the J write), every
+             repeat: the monitors see a known idle level change.  Else G5
+             here is RIG FAIL.  G5 runs have no PRE/JC premise: the J code
+             is their reading.
+    G5-STRT  (a COUNT on the G5 PACING line, not a premise) the software-
+             written K, SE0 and J holds (12 bits each) equal within 2
+             half-samples (lengths from boundary estimates: a run's first
+             sample follows its boundary by 0..1 sample, a merged glitch
+             sample is the boundary).  A stretched bit adds 5.6 (3932) or
+             10.3 (491) half-samples.  A stretch voids only that run's
+             selfK/selfJ (read inside those holds); no judged reading comes
+             from the written holds.
+    G5-SOPS  from the first SOP K to the automatic-EOP SE0 the pad runs are
+             the 15 runs of SOP + $A5 $5A in NRZI (1 1 1 1 1 1 3 2 1 2 2 2 3
+             2 1 bits), each run's share of the span rounding to its count --
+             no baud assumed.  The BIT TIME is this hardware-timed span / 24
+             only; a missing pattern leaves only that run's BIT TIME unread
+             (counted on the G5 PACING line).  TRANSMIT (sample 0), IDLE (the
+             last sample), KNOWN WORDS and G5-IDLE never depend on STRT or
+             SOPS.  The written holds' figure prints as bt10(holds), never
+             judged, so a pacing stretch cannot print MOVED, and Visit 2 and
+             Visit 3 (the same feeder loop) cannot agree on a stretch.
+    REP      NREP 3.  A cell reads only when all 3 repeats read and agree;
+             otherwise it is NO READING (the repeats' values print, a seen
+             effect before the NO READING).  NO READING never counts toward
+             a reading; the cells left out are named.
+
+  MEASURED PER RUN (cog 0, from the trace)
+    G2   tin/tout = first/after-last sample of the hold (pad runs).  dS =
+         clocks from tin to the first sample with the bit set, searched to
+         tout + 3 bits, else none; dC = clocks from tout to its clear; s3 =
+         [3] at tin - 1; d3h = clocks from tin to [3] set again inside the
+         hold (after a clear); d3p = the same after tout, within 12 bits.
+         Classes (bits = clocks x baud / 65536): IMM <= 2.0, AT7 5.5..8.5,
+         NEV none, OTH else.
+    G1   eSet = [6] seen set at any sample from the SE0 start to the window
+         end (UNSTUFF: from the first [6] = 0 after SOP-in), the reading;
+         eFirst = clocks from the SE0 start to that sample; eLast = [6] at
+         the window's last sample, after >= 12 bits of J (printed: SD:4623
+         says only SOP clears it); EOP-in seen after the SE0; the SE0 hold
+         measured.
+    HWP/G3  bytes, EOP-in, automatic-EOP SE0 length, [6] at the J after it
+         and at the end; G3 also records A, B, C and the sync result.
+    G5   as Visit 3's PAD: c0 = pad code at sample 0 (the driven J);
+         STRUCT = runs J, K (= c0 xor %11), SE0 (%00), J (= c0); bit time
+         = the SOP + $A5 $5A span x cadence / 48 (half-samples, 24 bits;
+         G5-SOPS); bt10(holds) = (K + SE0 + J) x cadence / 36, printed
+         only; IDLE = pad code at the
+         last sample (after the automatic EOP); one-bit SOP runs; own
+         receiver [2:0] 10 bits into the K and J holds; pad codes at
+         records A and B.
+
+  PRE-REGISTERED READINGS (also printed at start)
+    G1 per speed (cells n = 2, 3, 4 must read; n = 5, 8 must agree or be
+    unread; n = 1 is characterisation only -- a 1-bit SE0 then J x12 may be
+    twelve NRZI 1s inside the packet, a bit-unstuff error under both
+    documents, so SET and CLEAR are both compatible with SD and HM):
+      SD (> 2 BIT PERIODS)  n2 CLEAR, n3 SET, n4 SET, n5 SET, n8 SET
+      HM (> 3 BIT PERIODS)  n2, n3 CLEAR, n4, n5, n8 SET
+      NONE UP TO 8          n2..n8 CLEAR while G1-VIS held via UNSTUFF
+      G1 n1                 SET / CLEAR / NO READING, printed on its own line
+      OTHER                 anything else (raw values are the finding)
+      NO READING            a needed cell unread, G1-VIS failed
+    G2 per speed, bits [0] (J cells) and [1] (K cells):
+      SD (FOLLOWS LINE)     IMM in every cell read
+      HM (7+ BITS)          NEV at n = 1, 2, 6; AT7 at n = 8, 12; n = 7 AT7 or NEV
+      OTHER / NO READING    (at least one of n = 1, 2, 6 and one of n = 8, 12 read)
+    bit [2] (SE0 cells):
+      SET WITHIN 2 BITS     IMM in every cell read, n = 1 read (SD and HM agree)
+      NEEDS MORE THAN 1 BIT NEV at n = 1, IMM at n >= 2
+      OTHER / NO READING
+    bit [3] (every G2 cell):
+      SD (STEADY STATE)     s3 = 1; d3p AT7; d3h AT7 for n >= 8, NEV for
+                            n <= 6, AT7 or NEV for n = 7
+      HM-CONSISTENT         s3 = 0, d3h NEV, d3p NEV: [3] is not a steady-
+                            state bit; SE1 is never driven (cut), so SE1-in
+                            is not shown
+      OTHER / NO READING
+    G3 (the REP rule applies to every arm: an arm's value of a field is
+    used only when all 3 of its repeats read and agree; otherwise the field
+    is NOT COMPARABLE for that arm, printed per arm):
+      SAME          every field BOTH reproduces (3 of 3) is reproduced by
+                    both EACH arms and equal; a field left out only because
+                    an EACH run did not read stays "not compared"
+      DIFFERENT     an EACH arm's agreeing value differs from BOTH's (field
+                    and arm named); never from a single repeat
+      NO READING    (VARIES: EACH-x field f varies while BOTH reproduces it)
+                    every EACH run read, BOTH reproduces f, the arm's three
+                    repeats do not agree on f, and no field is DIFFERENT
+      NO READING    (VARIES) an EACH arm has no comparable field
+      plus SENSITIVITY SHOWN (LOWER, upper pin's WRPIN left 0: its agreeing
+      value differs from BOTH's in some field) or NOT SHOWN (it does not:
+      SAME then says only that the upper pin's WRPIN had no observable
+      effect).  A field that varies among BOTH's own repeats is NOT
+      COMPARABLE for every arm and is named.
+    Pad code at a driven J (characterisation, both speeds): printed, with
+    "SD:4585 AGREE" when FS J = %10 (DP high) and LS J = %01 (DM high).
+    G5 (VO-J-088, second observer; the same readings as Visit 3's PAD):
+      TRANSMIT per baud (W0/W1, W2/W3): EXCHANGED (c0(D14 0) = c0(D14 1)
+        xor %11, the SD:4585 reading) / UNCHANGED (equal) / OTHER (a STRUCT
+        failed, or else) / NO READING
+      BIT TIME per word: BAUD FIELD (within 3 % of 65536 / baud) / MOVED
+      IDLE: %00 for every word / OTHER
+      KNOWN WORDS: c0(W0) = %10 and c0(W3) = %01 -> SD:4585 AGREE, else
+        DISAGREE
+    Whether this program's G5 and Visit 3's agree is read in the analysis
+    (design note), not gated here.
+    Non-results: RIG FAIL, NO READING, NOT SEPARABLE (G3 sensitivity not
+    shown), HUNG, NO VERDICT.
+
+  NOT MEASURED  SE1 (cut: HM:1510 names it illegal; reached only by a
+    fault); device mode; bauds other than 3932 and 491; a device's view of
+    the line; how a separate receiver classifies D[14] (Visit 3's sniffer).
+    One board.
+
+  HOW TO RUN
+    Nothing attached to P0..P3.  Load to RAM with DEBUG (pnut-term-ts, or
+    PNut "Run with DEBUG"); save the whole output.  183 runs; under
+    10 s including the output.  Done at "=== END ===" then
+    DEBUG_END_SESSION.  Nothing within 60 s = a hang: power-cycle and send
+    the last line seen.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001          ' the debugger lives in cog 0 only (EF-057)
+
+  ' pins -- the only pins any step may touch
+  PIN_DM          = 0                   ' USB DM (lower, even)
+  PIN_DP          = 1                   ' USB DP (upper, odd)
+  PAIR            = PIN_DM | (1 << 6)   ' P0 and P1
+  PIN_MDM         = 2                   ' monitor of P0's pad (relative -2)
+  PIN_MDP         = 3                   ' monitor of P1's pad (relative -2)
+  MONPAIR         = PIN_MDM | (1 << 6)  ' P2 and P3
+
+  ' configuration words
+  CFG_DRIVE       = $0000_0076          ' %1_11011_0 = P_USB_PAIR | P_OE (SD:4579)
+  CFG_MON         = $6000_0000          ' AAAA %0110 = relative -2 read state; mode off; TT %00
+  X_FS            = $0000_CF5C          ' host, D14 = 1, baud 3932 = (12_000_000 FRAC 200_000_000) >> 16
+  X_LS            = $0000_81EB          ' host, D14 = 0, baud 491 = (1_500_000 FRAC 200_000_000) >> 16
+  BAUD_FS         = 3932
+  BAUD_LS         = 491
+  XW0             = $0000_CF5C          ' G5 words, the baud field fixed within a pair (as Visit 3's PAD):
+  XW1             = $0000_8F5C          '   W0 D14 1 / W1 D14 0 at baud 3932,
+  XW2             = $0000_C1EB          '   W2 D14 1 / W3 D14 0 at baud 491
+  XW3             = $0000_81EB
+
+  ' WYPIN values (SD:4597-4605)
+  W_IDLE          = 0
+  W_SE0           = 1
+  W_K             = 2
+  W_J             = 3
+  W_SOP           = $80
+
+  ' timing, clocks
+  START_CLK       = 20_000              ' after DIRH (EF-102)
+  J_SETTLE        = 4_000               ' after the J write (EF-102): 240 FS / 30 LS bits
+  GO_DELAY        = 100_000             ' cog 0's COGINITs to T_GO
+  LEAD_FS         = 300                 ' T_GO to the stream start
+  LEAD_LS         = 1_600
+  CAD_FS          = 6                   ' sampler cadence
+  CAD_LS          = 26
+  WX_LS           = 18                  ' WAITX operand in the LS sampler body (2 + 18 + 6 = 26)
+  NSAMP           = 512
+  HOLD_PAD        = 400                 ' the feeder holds the line to T_GO + NSAMP x cadence + this
+  MIN_AHEAD       = 32                  ' a CT target nearer than this is LATE
+  SYNC_FS         = 70                  ' SYNC wait bound from the GETCT after the SYNC WYPIN: 4.2 bits at baud 3932
+  SYNC_LS         = 540                 '   and 4.05 bits at 491 (a take is due within 1 bit + latencies)
+  SYNC_TRIES      = 3
+  MON_WAIT        = 64
+  NMON            = 8
+  ORD_TOL         = 64
+  CAD_SLACK       = 24
+  STEP_MS         = 20
+
+  ' hub record (longs)
+  R_FDONE         = 0
+  R_SDONE         = 1
+  R_KIND          = 2                   ' header, NHDR longs read by the feeder as one block
+  R_X             = 3
+  R_VAR           = 4
+  R_NV            = 5
+  R_CAD           = 6
+  R_TGO           = 7
+  R_LEAD          = 8
+  R_HOLD          = 9
+  NHDR            = 8
+  R_FLATE         = 10                  ' feeder results, NFRES longs written as one block
+  R_TRIES         = 11
+  R_SFAIL         = 12
+  R_TW0           = 13
+  R_AST           = 14
+  R_AIN           = 15
+  R_BST           = 16
+  R_BIN           = 17
+  R_CST           = 18
+  R_CIN           = 19
+  R_M0            = 20
+  R_SREL          = R_M0 + NMON         ' 28: SYNC release clocks (GETCT after the v0 WYPIN - GETCT after the SYNC WYPIN)
+  NFRES           = 19                  ' R_FLATE .. R_SREL
+  R_FTRAP         = R_FLATE + NFRES     ' 29
+  R_STRAP         = R_FTRAP + 1         ' 30
+  R_SLATE         = R_STRAP + 1         ' 31: sampler results, 3 longs as one block
+  R_ST0           = R_SLATE + 1         ' 32
+  R_ST1           = R_ST0 + 1           ' 33
+  R_STRM          = R_ST1 + 1           ' 34
+  NSTRM           = 64
+  R_BUF           = R_STRM + NSTRM
+  REC_N           = R_BUF + NSAMP
+
+  DONE_V          = $0D0E_0D0E
+  TRAPV           = $FD80_0001          ' JMP #\1: the trap fill of both images (cog address 1 = the trap routine)
+  TRAPMARK        = $7EA0_7EA0
+  SENT            = $5E5E_5E5E
+  NONE            = $8000_0000
+
+  ' kinds, variants
+  #0, K_MON, K_HWP, K_UNS, K_G1, K_G2, K_G3, K_G5
+  #0, V_BOTH, V_LU, V_UL, V_LOWER
+
+  ' cells: 0 MON; 1..26 FS block; 27..52 LS block; 53..56 G3; 57..60 G5 W0..W3
+  C_MON           = 0
+  C_FS0           = 1
+  C_LS0           = 27
+  NBLK            = 26
+  C_G30           = 53
+  C_G50           = 57
+  NCELL           = 61
+  NREP            = 3
+
+  ' run status
+  #0, ST_OK, ST_HUNG, ST_NOCOG, ST_FLATE, ST_SLATE, ST_TRAP, ST_ORDER, ST_CAD, ST_SYNC
+
+  ' premise bits
+  PB_PRE0         = 1                   ' sample 0 not a driven J, or bit 4/5 set
+  PB_STRM         = 2                   ' pad runs not the intended stream
+  PB_JC           = 4                   ' J pad code differs from the speed's reference
+  PB_BITPRE       = 8                   ' G2: the bit was set before the hold
+  PB_SOP          = 16                  ' G1: no SOP-in before the SE0
+  PB_BYTE         = 32                  ' G1: first byte not $A5
+  PB_ECLR         = 64                  ' G1: [6] never 0 after SOP-in
+  PB_ROVF         = 128                 ' more pad runs than the analysis holds
+
+  ' per-run table fields
+  F_STAT          = 0
+  F_PRM           = 1
+  F_JC            = 2
+  F_GLT           = 3
+  F_TRIES         = 4
+  F_ORD           = 5
+  F_CADM          = 6
+  F_A             = 7                   ' kind-specific fields from here (7..22)
+  F_RB            = 23                  ' every USB run: record B INA[3:0] (bit 1 = the DP IN after the J take)
+  F_SREL          = 24                  ' every USB run: SYNC release clocks (0 = no release)
+  TN              = 26
+
+  ' G2 fields
+  F_HOLD          = 7
+  F_DS            = 8
+  F_DC            = 9
+  F_S3            = 10
+  F_D3H           = 11
+  F_D3P           = 12
+  F_CTL           = 13
+  ' G1 / UNSTUFF fields
+  F_SOP           = 7
+  F_BYTE          = 8
+  F_ECLR          = 9
+  F_EEND          = 10
+  F_EOP           = 11
+  F_EFST          = 12
+  F_SE0L          = 13
+  F_ELAST         = 14                  ' [6] at the window's last sample (printed: is it sticky?)
+  ' HWP / G3 fields
+  F_NB            = 7
+  F_B0            = 8
+  F_HEOP          = 12
+  F_AEL           = 13
+  F_EJ            = 14
+  F_HEND          = 15
+  F_AST           = 16
+  F_AIN           = 17
+  F_BST           = 18
+  F_BIN           = 19
+  F_CST           = 20
+  F_CIN           = 21
+  F_SOK           = 22
+  ' MON fields
+  F_M0            = 7
+  ' G5 fields (pad codes %DP_DM from the P2/P3 monitors)
+  F_5C0           = 7                   ' pad code of the driven J (sample 0)
+  F_5STR          = 8                   ' 1: runs J, K = c0 xor %11, SE0, J
+  F_5BT           = 9                   ' bit time, tenths of a clock
+  F_5IDLE         = 10                  ' pad code at the last sample (after the automatic EOP: IDLE)
+  F_5SOPA         = 11                  ' one-bit alternating runs after the J hold
+  F_5SK           = 12                  ' own receiver [2:0] 10 bits into the K hold
+  F_5SJ           = 13                  ' own receiver [2:0] 10 bits into the second J hold
+  F_5APAD         = 14                  ' pad code at record A (host IDLE after DIRH, before any WYPIN)
+  F_5BPAD         = 15                  ' pad code at record B (after WYPIN J and 4,000 clocks)
+  F_5BTS          = 16                  ' the written holds' bit time, tenths of a clock (printed, never judged)
+  F_5STRF         = 17                  ' 1: the written K/SE0/J holds differ (a stretch): counted; voids selfK/selfJ only
+  F_5SOPF         = 18                  ' 1: the SOP + $A5 $5A pattern not found: voids BIT TIME only
+  BT_TOL_PCT      = 3
+
+  ' delay classes
+  #0, C_IMM, C_AT7, C_NEV, C_OTH
+  ' cell results
+  CR_NOREAD       = -1
+  CR_VARIES       = -2
+  AV_NC           = $7EAD_7EAD          ' G3: an arm's field not comparable (a value no field takes)
+
+  MAXR            = 96
+  LB_N            = 760
+  LB_BRK          = 600
+
+VAR ' ---- Rig State ----
+  long  rec[REC_N]                      ' the run record (header, results, stream, trace)
+  long  tab[NCELL * NREP * TN]          ' every run's analysed fields
+  long  rc[MAXR]                        ' measured pad runs: code, start sample, length
+  long  rs[MAXR]
+  long  rl[MAXR]
+  long  rg[MAXR]                        ' 1: the run starts at a merged glitch sample
+  long  ec[MAXR]                        ' intended runs: code, bits
+  long  el[MAXR]
+  long  nr, ne, glt, rovf
+  long  bv[8]                           ' decoded bytes
+  long  nb, ksop, keop
+  long  jref[2]                         ' J pad code per speed (first valid run)
+  long  monok                           ' MON control passed
+  long  lp
+  byte  lbuf[LB_N]
+
+PUB main() | c, r
+'' Check the constants, run every cell NREP times, judge, restore the pins.
+''
+
+  p0(string("=== test-evidence-trust-pg-usb-status-start (P-G Visit 2: USB %11011 own receiver; VO-J-087; G5 second observer, VO-J-088) ==="))
+  p0(string("pins P0 DM, P1 DP driven (host pair); P2, P3 read P0, P1 pads by relative -2 routing, never driven; nothing attached"))
+  p0(string("FS X $0000_CF5C (16.667 clk/bit, cadence 6); LS X $0000_81EB (133.476 clk/bit, cadence 26); NREP 3; step limit 20 ms"))
+  p0(string("legend sample = status[15:0] | INA[7:0]<<16; pad code %DP_DM = bits 19:18; status [7] toggle [6] error [5] EOP in [4] SOP in [3] [2] SE0 [1] K [0] J"))
+  p0(string("legend RAWP: c:len = pad-code runs (code 0..3, length in samples); RAWS: k:$wwww = status word at every change"))
+  predictions()
+  jref[0] := -1
+  jref[1] := -1
+  if not consts_ok()
+    p0(string("RIG FAIL: a pin, word, layout or image constant is outside the rig's set; nothing runs"))
+    p0(string("NO VERDICT"))
+  else
+    pinsoff()
+    repeat c from 0 to NCELL - 1
+      repeat r from 0 to NREP - 1
+        run1(c, r)
+    pinsoff()
+    judge()
+    pinsoff()
+    p0(string("PINS: P0..P3 cleared (DIR 0, WRPIN 0)"))
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ---------------------------------------------------------------- set-up
+
+PRI predictions()
+' Print the pre-registered readings.
+'
+
+  p0(string("PRE-REGISTERED (G1 per speed; cells n2 n3 n4 needed; n5 n8 must agree; n1 characterisation, SET or CLEAR both allowed):"))
+  p0(string("  SD (> 2 BIT PERIODS): n2 CLEAR, n3 n4 n5 n8 SET | HM (> 3 BIT PERIODS): n2 n3 CLEAR, n4 n5 n8 SET"))
+  p0(string("  NONE UP TO 8: n2..n8 CLEAR with UNSTUFF SET | OTHER: anything else | NO READING: cell unread or [6] never seen set"))
+  p0(string("PRE-REGISTERED (G2 per speed; classes IMM <=2 bits, AT7 5.5..8.5, NEV none, OTH):"))
+  p0(string("  [0] J cells, [1] K cells: SD (FOLLOWS LINE) IMM everywhere | HM (7+ BITS) NEV at n1 n2 n6, AT7 at n8 n12, n7 AT7/NEV"))
+  p0(string("  [2] SE0 cells: SET WITHIN 2 BITS (IMM everywhere, n1 read) | NEEDS MORE THAN 1 BIT (n1 NEV, n>=2 IMM)"))
+  p0(string("  [3] all cells: SD (STEADY STATE) s3=1, d3p AT7, d3h AT7 n>=8 / NEV n<=6 | HM-CONSISTENT s3=0, d3h NEV, d3p NEV (SE1 not driven)"))
+  p0(string("PRE-REGISTERED (G3): SAME / DIFFERENT (field named); LOWER: SENSITIVITY SHOWN / NOT SHOWN (= NOT SEPARABLE)"))
+  p0(string("PRE-REGISTERED (G5, routed monitors): per baud EXCHANGED / UNCHANGED / OTHER; bit time BAUD FIELD / MOVED; IDLE %00 / OTHER; known words SD:4585 AGREE / DISAGREE"))
+  p0(string("  non-results: RIG FAIL, NO READING, NOT SEPARABLE, HUNG, NO VERDICT; anything outside prints OTHER with raw values"))
+
+PRI consts_ok() : ok
+' The pins, words, layout and image sizes checked against each other.
+'
+' @returns ok - TRUE when every check holds
+
+  ok := PIN_DM == 0 and PIN_DP == 1 and PIN_MDM == 2 and PIN_MDP == 3
+  ok := ok and PAIR == 64 and MONPAIR == 66
+  ok := ok and CFG_DRIVE == (P_USB_PAIR | P_OE)
+  ok := ok and CFG_MON == (%0110 << 28)                         ' A only; mode off, TT %00: never an output
+  ok := ok and (X_FS >> 14) == %11 and (X_FS & $3FFF) == BAUD_FS
+  ok := ok and (X_LS >> 14) == %10 and (X_LS & $3FFF) == BAUD_LS
+  ok := ok and BAUD_FS == (12_000_000 frac clkfreq) >> 16 and BAUD_LS == (1_500_000 frac clkfreq) >> 16
+  ok := ok and XW0 == X_FS and XW3 == X_LS and XW1 == ($8000 | BAUD_FS) and XW2 == ($C000 | BAUD_LS)
+  ok := ok and R_BUF + NSAMP == REC_N and R_FLATE + NFRES == R_FTRAP and R_KIND + NHDR == R_FLATE
+  ok := ok and R_M0 + NMON == R_SREL and R_SREL + 1 == R_FLATE + NFRES and R_FTRAP + 2 == R_SLATE and R_SLATE + 3 == R_STRM
+  ' the cog-register blocks against the record blocks: byte offset against byte offset
+  ok := ok and @p_hold_ - @p_kind_ == (R_HOLD - R_KIND) * 4 and @m0_ - @flate_ == (R_M0 - R_FLATE) * 4
+  ok := ok and @c_in_ - @flate_ == (R_CIN - R_FLATE) * 4 and @srel_ - @m0_ == NMON * 4 and @strm_ - @srel_ == 4
+  ok := ok and @st1_ - @slate_ == (R_ST1 - R_SLATE) * 4
+  ok := ok and R_BUF * 4 < 512 and CAD_LS == 8 + WX_LS
+  ok := ok and @f_end - @f_ent == $1F0 * 4 and @s_end - @s_ent == $1F0 * 4
+  ok := ok and (@f_ent & 3) == 0 and (@s_ent & 3) == 0
+
+PRI pinsoff()
+' DIR 0 and WRPIN 0 on every pin the rig may touch.
+'
+
+  pinclear(PIN_DM addpins 3)
+
+' ---------------------------------------------------------------- cells
+
+PRI ckind(c) : k | j
+' The kind of a cell.
+'
+' @param c - the cell
+' @returns k - K_MON .. K_G3
+
+  if c == C_MON
+    k := K_MON
+  elseif c >= C_G50
+    k := K_G5
+  elseif c >= C_G30
+    k := K_G3
+  else
+    j := (c - C_FS0) // NBLK
+    if j == 0
+      k := K_HWP
+    elseif j == 1
+      k := K_UNS
+    elseif j < 8
+      k := K_G1
+    else
+      k := K_G2
+
+PRI cspeed(c) : s
+' The speed of a cell: 0 FS, 1 LS (MON and G3 are FS).  For a G5 cell it
+' is the baud field's index (W0, W1: 0 = 3932; W2, W3: 1 = 491), which sets
+' the cadence, LEAD and window.
+'
+' @param c - the cell
+' @returns s - 0 or 1
+
+  s := 0
+  if c >= C_LS0 and c < C_G30
+    s := 1
+  elseif c >= C_G50 + 2
+    s := 1
+
+PRI cx(c) : x
+' The WXPIN word of a cell.
+'
+' @param c - the cell
+' @returns x - the word
+
+  if c >= C_G50
+    x := lookupz(c - C_G50 : XW0, XW1, XW2, XW3)
+  else
+    x := cspeed(c) ? X_LS : X_FS
+
+PRI cj(c) : j
+' The index of a cell inside its speed block.
+'
+' @param c - an FS or LS block cell
+' @returns j - 0..25
+
+  j := (c - C_FS0) // NBLK
+
+PRI cn(c) : n
+' The bit count n of a G1 or G2 cell.
+'
+' @param c - the cell
+' @returns n - the count
+
+  n := 0
+  if ckind(c) == K_G1
+    n := lookupz(cj(c) - 2 : 1, 2, 3, 4, 5, 8)
+  elseif ckind(c) == K_G2
+    n := lookupz((cj(c) - 8) // 6 : 1, 2, 6, 7, 8, 12)
+
+PRI cstate(c) : s
+' The held state of a G2 cell.
+'
+' @param c - the cell
+' @returns s - W_K, W_SE0 or W_J
+
+  s := lookupz((cj(c) - 8) / 6 : W_K, W_SE0, W_J)
+
+PRI cvar(c) : v
+' The start variant of a cell.
+'
+' @param c - the cell
+' @returns v - V_BOTH .. V_LOWER
+
+  v := V_BOTH
+  if c >= C_G30 and c < C_G50
+    v := c - C_G30
+
+PRI sbaud(s) : b
+' Baud field of a speed.
+'
+' @param s - 0 FS, 1 LS
+' @returns b - 3932 or 491
+
+  b := BAUD_FS
+  if s
+    b := BAUD_LS
+
+PRI scad(s) : k
+' Sampler cadence of a speed, clocks.
+'
+' @param s - 0 FS, 1 LS
+' @returns k - 6 or 26
+
+  k := CAD_FS
+  if s
+    k := CAD_LS
+
+PRI sbit(s) : b
+' The bit index of a G2 state: J 0, K 1, SE0 2.
+'
+' @param s - W_J, W_K or W_SE0
+' @returns b - 0..2
+
+  b := lookupz(s : 9, 2, 1, 0)
+
+' ---------------------------------------------------------------- one run
+
+PRI mkstream(c) : n | k, s, lv, i, d
+' Build a cell's stream in rec[R_STRM..].
+'
+' @param c - the cell
+' @returns n - the number of values
+
+  n := 0
+  k := ckind(c)
+  if k == K_HWP or k == K_G3
+    repeat i from 0 to 4
+      rec[R_STRM + n++] := lookupz(i : W_SOP, $A5, $5A, $3C, $C3)
+  elseif k == K_G5                      ' Visit 3's S5: J x12, K x12, SE0 x12, J x12, $80 $A5 $5A
+    repeat i from 0 to 47
+      rec[R_STRM + n++] := lookupz(i / 12 : W_J, W_K, W_SE0, W_J)
+    repeat i from 0 to 2
+      rec[R_STRM + n++] := lookupz(i : W_SOP, $A5, $5A)
+  elseif k == K_G1 or k == K_UNS
+    repeat 12
+      rec[R_STRM + n++] := W_J
+    repeat i from 0 to 7                ' SOP sync K J K J K J K K
+      rec[R_STRM + n++] := lookupz(i : W_K, W_J, W_K, W_J, W_K, W_J, W_K, W_K)
+    if k == K_G1
+      lv := W_K
+      d := $A5
+      repeat i from 0 to 7              ' NRZI, LSB first: 0 = change, 1 = no change
+        if ((d >> i) & 1) == 0
+          lv := (lv == W_K) ? W_J : W_K
+        rec[R_STRM + n++] := lv
+      repeat cn(c)
+        rec[R_STRM + n++] := W_SE0
+    else
+      repeat 8                          ' $FF without stuffing: K stays
+        rec[R_STRM + n++] := W_K
+      repeat 2
+        rec[R_STRM + n++] := W_SE0
+    repeat 12
+      rec[R_STRM + n++] := W_J
+  elseif k == K_G2
+    s := cstate(c)
+    lv := W_J
+    if s == W_J
+      lv := W_K
+    repeat 12
+      rec[R_STRM + n++] := lv
+    repeat cn(c)
+      rec[R_STRM + n++] := s
+    repeat 12
+      rec[R_STRM + n++] := lv
+  rec[R_STRM + n] := W_J                ' fetched after the last write, never written
+
+PRI run1(c, r) | sp, cs, cf, tst, st, ok, nd
+' Run one cell once in fresh worker cogs, analyse it, store and print it.
+'
+' @param c - the cell
+' @param r - the repeat
+
+  sp := cspeed(c)
+  longfill(@rec, 0, R_STRM)
+  longfill(@rec[R_STRM], W_J, NSTRM)
+  longfill(@rec[R_BUF], SENT, NSAMP)
+  rec[R_KIND] := ckind(c)
+  rec[R_X] := cx(c)
+  rec[R_VAR] := cvar(c)
+  rec[R_NV] := mkstream(c)
+  rec[R_CAD] := sp ? WX_LS : 0
+  rec[R_LEAD] := sp ? LEAD_LS : LEAD_FS
+  rec[R_HOLD] := NSAMP * scad(sp) + HOLD_PAD
+  pinsoff()
+  nd := ckind(c) <> K_MON
+  cs := -1
+  st := ST_OK
+  rec[R_TGO] := getct() + GO_DELAY
+  if nd
+    cs := coginit(COGEXEC_NEW, @s_ent, @rec)
+  cf := coginit(COGEXEC_NEW, @f_ent, @rec)
+  tst := getct()
+  if cf < 0 or (nd and cs < 0)
+    st := ST_NOCOG
+  else
+    ok := FALSE
+    repeat
+      if rec[R_FDONE] == DONE_V and (not nd or rec[R_SDONE] == DONE_V)
+        ok := TRUE
+        quit
+      if getct() - tst > clkfreq / 1000 * STEP_MS
+        quit
+    if not ok
+      st := ST_HUNG
+      if rec[R_FTRAP] or rec[R_STRAP]   ' a worker in its trap fill never writes DONE: name it
+        st := ST_TRAP
+  if cf >= 0
+    cogstop(cf)
+  if cs >= 0
+    cogstop(cs)
+  pinsoff()
+  analyse(c, r, st)
+  rawprint(c, r)
+
+' ---------------------------------------------------------------- analysis
+
+PRI tp(c, r, f) : a
+' Address of a table field.
+'
+' @param c - the cell
+' @param r - the repeat
+' @param f - the field
+' @returns a - hub address
+
+  a := @tab[(c * NREP + r) * TN + f]
+
+PRI tv(c, r, f) : v
+' A table field.
+'
+' @param c - the cell
+' @param r - the repeat
+' @param f - the field
+' @returns v - its value
+
+  v := long[tp(c, r, f)]
+
+PRI sw(k) : v
+' Status word of sample k.
+'
+' @param k - 0..NSAMP-1
+' @returns v - bits 15:0
+
+  v := rec[R_BUF + k] & $FFFF
+
+PRI pcd(k) : v
+' Pad code of sample k (%DP_DM).
+'
+' @param k - 0..NSAMP-1
+' @returns v - 0..3
+
+  v := (rec[R_BUF + k] >> 18) & 3
+
+PRI bt(v, n) : b
+' One bit.
+'
+' @param v - the value
+' @param n - the bit number
+' @returns b - 0 or 1
+
+  b := (v >> n) & 1
+
+PRI nbits(clk, baud) : n
+' Clocks to the nearest whole bit count.
+'
+' @param clk - clocks
+' @param baud - baud field
+' @returns n - bits, rounded
+
+  n := (clk * baud + 32768) / 65536
+
+PRI d10(clk, baud) : d
+' Clocks to tenths of a bit.
+'
+' @param clk - clocks
+' @param baud - baud field
+' @returns d - tenths of a bit
+
+  d := clk * baud * 10 / 65536
+
+PRI dcls(clk, baud) : k | d
+' The delay class of a measured delay.
+'
+' @param clk - clocks, or NONE
+' @param baud - baud field
+' @returns k - C_IMM, C_AT7, C_NEV or C_OTH
+
+  if clk == NONE
+    k := C_NEV
+  else
+    d := d10(clk, baud)
+    if d <= 20
+      k := C_IMM
+    elseif d >= 55 and d <= 85
+      k := C_AT7
+    else
+      k := C_OTH
+
+PRI mkruns() | k, c, i
+' The measured pad runs of the trace, a one-sample J/K switching glitch
+' merged into the run after it.
+'
+
+  nr := 0
+  glt := 0
+  rovf := FALSE
+  repeat k from 0 to NSAMP - 1
+    c := pcd(k)
+    if nr > 0 and c == rc[nr - 1]
+      rl[nr - 1]++
+    elseif nr == MAXR
+      rovf := TRUE
+      quit
+    else
+      rc[nr] := c
+      rs[nr] := k
+      rl[nr] := 1
+      rg[nr] := 0
+      nr++
+  i := 1
+  repeat while i < nr - 1
+    if rl[i] == 1 and (rc[i - 1] ^ rc[i + 1]) == 3 and rc[i] <> rc[i - 1] and rc[i] <> rc[i + 1]
+      rs[i + 1]--
+      rl[i + 1]++
+      rg[i + 1] := 1                    ' this run starts at a glitch sample: the boundary is AT that sample
+      longmove(@rc[i], @rc[i + 1], nr - i - 1)
+      longmove(@rs[i], @rs[i + 1], nr - i - 1)
+      longmove(@rl[i], @rl[i + 1], nr - i - 1)
+      longmove(@rg[i], @rg[i + 1], nr - i - 1)
+      nr--
+      glt++
+    else
+      i++
+
+PRI bnd(i) : h
+' The boundary at the start of run i, in half-samples: a run's first sample
+' follows its boundary by 0..1 sample (estimate: half a sample before it);
+' a glitch-merged start sample IS the boundary.
+'
+' @param i - the run
+' @returns h - boundary, half-samples
+
+  h := 2 * rs[i] - 1 + rg[i]
+
+PRI sopspan(c0) : h | k, s, b
+' The hardware-timed span of a G5/PAD trace: from the first SOP K (run 4) to
+' the automatic-EOP SE0, which must be 15 runs later (SOP KJKJKJKK + $A5 $5A
+' in NRZI: 1,1,1,1,1,1,3,2,1,2,2,2,3,2,1 bits, 24 in all), each run's share of
+' the span rounding to its bit count -- a check that needs no baud.
+'
+' @param c0 - the J pad code
+' @returns h - the span in half-samples, or NONE if the pattern is not there
+
+  h := NONE
+  if nr < 20 or rc[19] <> 0
+    return
+  s := bnd(19) - bnd(4)
+  if s <= 0
+    return
+  repeat k from 0 to 14
+    if rc[4 + k] <> ((k & 1) ? c0 : c0 ^ 3)
+      return
+    b := ((bnd(5 + k) - bnd(4 + k)) * 48 + s) / (2 * s)          ' share x 24, rounded
+    if b <> lookupz(k : 1, 1, 1, 1, 1, 1, 3, 2, 1, 2, 2, 2, 3, 2, 1)
+      return
+  h := s
+
+PRI hlen(i) : h
+' Run i's length in half-samples, a glitch boundary at either end counted at the boundary.
+'
+' @param i - the run (i + 1 must exist)
+' @returns h - half-samples
+
+  h := bnd(i + 1) - bnd(i)
+
+PRI lcode(v, jc) : c
+' The pad code a stream value should produce.
+'
+' @param v - W_J, W_K, W_SE0
+' @param jc - the J pad code
+' @returns c - pad code
+
+  if v == W_J
+    c := jc
+  elseif v == W_K
+    c := jc ^ 3
+  else
+    c := 0
+
+PRI mkexp(jc) | k, c
+' The intended runs: the pre-state J, then the stream merged.
+'
+' @param jc - the J pad code
+
+  ne := 1
+  ec[0] := jc
+  el[0] := 0
+  repeat k from 0 to rec[R_NV] - 1
+    c := lcode(rec[R_STRM + k], jc)
+    if c == ec[ne - 1]
+      el[ne - 1]++
+    elseif ne < MAXR
+      ec[ne] := c
+      el[ne] := 1
+      ne++
+
+PRI cmpruns(baud, cad) : ok | i, b
+' Measured runs against the intended runs.
+'
+' @param baud - baud field
+' @param cad - cadence, clocks
+' @returns ok - TRUE when they match
+
+  ok := nr == ne and not rovf
+  if ok
+    repeat i from 0 to nr - 1
+      b := nbits(rl[i] * cad, baud)
+      if rc[i] <> ec[i]
+        ok := FALSE
+      elseif i > 0 and i < nr - 1 and b <> el[i]
+        ok := FALSE
+      elseif i > 0 and i == nr - 1 and b < el[i]
+        ok := FALSE
+
+PRI decode() | k, w, pw, op, dn, tr
+' Decode a packet from the status trace: SOP-in rising opens it, each change
+' of the toggle (bit 7) is a byte, the first EOP-in rising closes it.
+'
+
+  nb := 0
+  ksop := NONE
+  keop := NONE
+  op := FALSE
+  dn := FALSE
+  pw := sw(0)
+  repeat k from 1 to NSAMP - 1
+    w := sw(k)
+    if not dn
+      if not op
+        if bt(w, 4) and not bt(pw, 4)
+          op := TRUE
+          ksop := k
+          tr := bt(w, 7)
+      else
+        if bt(w, 7) <> tr
+          tr := bt(w, 7)
+          if nb < 8
+            bv[nb] := (w >> 8) & $FF
+          nb++
+        if bt(w, 5) and not bt(pw, 5)
+          keop := k
+          dn := TRUE
+    pw := w
+
+PRI analyse(c, r, st) | sp, baud, cad, k, jc, prm, ix, tin, tout, b, by, w3, ks, clr, i, k0, kc, x
+' Every per-run field of one run, from the record and the trace.
+'
+' @param c - the cell
+' @param r - the repeat
+' @param st - ST_OK or the supervisor's status
+
+  sp := cspeed(c)
+  baud := sbaud(sp)
+  cad := scad(sp)
+  k := ckind(c)
+  longfill(tp(c, r, 0), NONE, TN)
+  prm := 0
+  if st == ST_OK
+    if rec[R_FTRAP] or rec[R_STRAP]
+      st := ST_TRAP
+    elseif rec[R_FLATE]
+      st := ST_FLATE
+    elseif k <> K_MON and rec[R_SLATE]
+      st := ST_SLATE
+  if k == K_MON
+    repeat i from 0 to NMON - 1
+      long[tp(c, r, F_M0 + i)] := rec[R_M0 + i]
+    long[tp(c, r, F_STAT)] := st
+    long[tp(c, r, F_PRM)] := 0
+    return
+  long[tp(c, r, F_TRIES)] := rec[R_TRIES]
+  long[tp(c, r, F_ORD)] := rec[R_TW0] - rec[R_ST0]
+  long[tp(c, r, F_CADM)] := rec[R_ST1] - rec[R_ST0]
+  long[tp(c, r, F_RB)] := rec[R_BIN] & $F
+  long[tp(c, r, F_SREL)] := rec[R_SREL]
+  if st == ST_OK
+    if abs(rec[R_TW0] - rec[R_ST0] - rec[R_LEAD]) > ORD_TOL
+      st := ST_ORDER
+    elseif rec[R_ST1] - rec[R_ST0] - NSAMP * cad < 0 or rec[R_ST1] - rec[R_ST0] - NSAMP * cad > CAD_SLACK
+      st := ST_CAD
+    elseif rec[R_SFAIL] and k <> K_G3
+      st := ST_SYNC                     ' G3: a failed sync is a recorded field (F_SOK), not a void run
+  if k == K_G3 or k == K_HWP
+    long[tp(c, r, F_AST)] := rec[R_AST] & $FFFF
+    long[tp(c, r, F_AIN)] := rec[R_AIN] & $F
+    long[tp(c, r, F_BST)] := rec[R_BST] & $FFFF
+    long[tp(c, r, F_BIN)] := rec[R_BIN] & $F
+    long[tp(c, r, F_CST)] := rec[R_CST] & $FFFF
+    long[tp(c, r, F_CIN)] := rec[R_CIN] & $F
+    long[tp(c, r, F_SOK)] := -(rec[R_SFAIL] == 0)             ' flags are stored 1 / 0
+  mkruns()
+  jc := pcd(0)
+  long[tp(c, r, F_JC)] := jc
+  long[tp(c, r, F_GLT)] := glt
+  if st <> ST_OK
+    long[tp(c, r, F_STAT)] := st
+    return
+  if k == K_G3                          ' G3 compares fields; only the decode needs a clean start
+    if sw(0) & $30
+      prm |= PB_PRE0
+  elseif k == K_G5                      ' G5: the J code is the reading, whatever it is (no PRE0, no JC)
+    long[tp(c, r, F_5APAD)] := (rec[R_AIN] >> 2) & 3
+    long[tp(c, r, F_5BPAD)] := (rec[R_BIN] >> 2) & 3
+  elseif (jc <> %10 and jc <> %01) or (sw(0) & $30)
+    prm |= PB_PRE0
+  else
+    if jref[sp] < 0
+      jref[sp] := jc
+    elseif jc <> jref[sp]
+      prm |= PB_JC
+  if rovf
+    prm |= PB_ROVF
+  if prm == 0 and k == K_G5             ' as Visit 3's PAD, from the routed monitors
+    long[tp(c, r, F_5C0)] := jc
+    long[tp(c, r, F_5STR)] := -((jc == %10 or jc == %01) and nr >= 5 and rc[1] == (jc ^ 3) and rc[2] == 0 and rc[3] == jc)
+    if tv(c, r, F_5STR) == 1
+      ' bit time from the hardware-timed SOP + $A5 $5A section only (24 bits), never from the written holds;
+      ' a missing pattern leaves only BIT TIME unread (F_5SOPF), every other reading stands
+      x := sopspan(jc)
+      long[tp(c, r, F_5SOPF)] := -(x == NONE)
+      if x <> NONE
+        long[tp(c, r, F_5BT)] := x * cad * 10 / 48
+      long[tp(c, r, F_5BTS)] := (rl[1] + rl[2] + rl[3]) * cad * 10 / 36    ' the written holds' figure, printed only
+      ' stretch check on the software-written K, SE0, J holds (equal within 2 half-samples): counted on the
+      ' PACING line; it voids only the selfK/selfJ points read inside those holds (F_5STRF)
+      long[tp(c, r, F_5STRF)] := -(abs(hlen(1) - hlen(2)) > 2 or abs(hlen(2) - hlen(3)) > 2)
+      if tv(c, r, F_5STRF) == 0
+        long[tp(c, r, F_5SK)] := sw(rs[1] + rl[1] * 5 / 6) & 7
+        long[tp(c, r, F_5SJ)] := sw(rs[3] + rl[3] * 5 / 6) & 7
+      long[tp(c, r, F_5SOPA)] := 0
+      w3 := 65536 / baud / cad + 1      ' samples in a bit, rounded up
+      if nr >= 6
+        repeat i from 4 to nr - 2
+          if rl[i] <= w3 and (rc[i] ^ rc[i - 1]) == 3
+            long[tp(c, r, F_5SOPA)]++
+          else
+            quit
+    long[tp(c, r, F_5IDLE)] := pcd(NSAMP - 1)
+  decode()
+  if k == K_G1 or k == K_UNS or k == K_G2
+    mkexp(jc)
+    if not cmpruns(baud, cad)
+      prm |= PB_STRM
+  if prm == 0 and k == K_G2
+    b := sbit(cstate(c))
+    by := sbit(cstate(c) == W_J ? W_K : W_J)
+    ix := (cstate(c) == W_J) ? 2 : 1
+    tin := rs[ix]
+    tout := tin + rl[ix]
+    long[tp(c, r, F_HOLD)] := rl[ix] * cad
+    if bt(sw(tin - 2), b)               ' two samples before the pad change: a status one sample ahead of the monitor is not voided
+      prm |= PB_BITPRE
+    w3 := (3 * 65536 / baud) / cad + 2
+    ks := NONE
+    repeat i from tin to (tout + w3) <# (NSAMP - 1)
+      if bt(sw(i), b)
+        long[tp(c, r, F_DS)] := (i - tin) * cad
+        ks := i
+        quit
+    if ks <> NONE
+      repeat i from ks #> tout to NSAMP - 1
+        if not bt(sw(i), b)
+          long[tp(c, r, F_DC)] := (i - tout) * cad
+          quit
+    long[tp(c, r, F_S3)] := bt(sw(tin - 1), 3)
+    clr := FALSE
+    repeat i from tin to tout - 1
+      if not bt(sw(i), 3)
+        clr := TRUE
+      elseif clr
+        long[tp(c, r, F_D3H)] := (i - tin) * cad
+        quit
+    clr := FALSE
+    repeat i from tout to (tout + (12 * 65536 / baud) / cad + 2) <# (NSAMP - 1)
+      if not bt(sw(i), 3)
+        clr := TRUE
+      elseif clr
+        long[tp(c, r, F_D3P)] := (i - tout) * cad
+        quit
+    if cn(c) == 12
+      long[tp(c, r, F_CTL)] := -(((sw(tout - 1) & 7) == (1 << b)) and ((sw(NSAMP - 1) & 7) == (1 << by)))
+  if prm == 0 and (k == K_G1 or k == K_UNS)
+    ix := ne - 2                        ' the SE0 run: the last run is J, the one before it SE0
+    k0 := rs[ix]
+    long[tp(c, r, F_SE0L)] := rl[ix] * cad
+    long[tp(c, r, F_SOP)] := ksop
+    if nb > 0
+      long[tp(c, r, F_BYTE)] := bv[0]
+    if ksop == NONE or ksop >= k0
+      prm |= PB_SOP
+    elseif k == K_G1 and (nb == 0 or bv[0] <> $A5)
+      prm |= PB_BYTE
+    else
+      ' G1: [6] must be 0 at the sample before the SE0 (cleared by the SOP and not set by the byte);
+      ' UNSTUFF: [6] must read 0 at some sample after SOP-in (its error comes before the SE0)
+      kc := NONE
+      if k == K_G1
+        if not bt(sw(k0 - 1), 6)
+          kc := k0
+      else
+        repeat i from ksop to k0 - 1
+          if not bt(sw(i), 6)
+            kc := i
+            quit
+      long[tp(c, r, F_ECLR)] := -(kc <> NONE)
+      if kc == NONE
+        prm |= PB_ECLR
+      else
+        long[tp(c, r, F_EEND)] := 0     ' the reading: [6] seen set at any sample from kc to the window end
+        repeat i from kc to NSAMP - 1
+          if bt(sw(i), 6)
+            long[tp(c, r, F_EFST)] := (i - k0) * cad
+            long[tp(c, r, F_EEND)] := 1
+            quit
+    long[tp(c, r, F_ELAST)] := bt(sw(NSAMP - 1), 6)
+    long[tp(c, r, F_EOP)] := 0
+    repeat i from k0 to NSAMP - 1
+      if bt(sw(i), 5)
+        long[tp(c, r, F_EOP)] := 1
+        quit
+  if prm == 0 and (k == K_HWP or k == K_G3)
+    long[tp(c, r, F_NB)] := nb
+    repeat i from 0 to 3
+      if i < nb
+        long[tp(c, r, F_B0 + i)] := bv[i]
+    long[tp(c, r, F_HEOP)] := -(keop <> NONE)
+    long[tp(c, r, F_HEND)] := bt(sw(NSAMP - 1), 6)
+    if ksop <> NONE and nr >= 2
+      repeat i from 0 to nr - 2
+        if rc[i] == 0 and rs[i] > ksop
+          long[tp(c, r, F_AEL)] := rl[i] * cad
+          long[tp(c, r, F_EJ)] := bt(sw(rs[i + 1] + rl[i + 1] / 2), 6)
+          quit
+  long[tp(c, r, F_STAT)] := st
+  long[tp(c, r, F_PRM)] := prm
+
+PRI rread(c, r) : y
+' Whether a run reads: its status OK and every premise held.
+'
+' @param c - the cell
+' @param r - the repeat
+' @returns y - TRUE when it reads
+
+  y := tv(c, r, F_STAT) == ST_OK and tv(c, r, F_PRM) == 0
+
+' ---------------------------------------------------------------- raw lines
+
+PRI rawprint(c, r) | k, i, w, pw
+' The raw lines of one run (the record is still in rec[]).
+'
+' @param c - the cell
+' @param r - the repeat
+
+  k := ckind(c)
+  ls(string("RAWP "))
+  cname(c)
+  la(string(" r"))
+  ld(r + 1)
+  la(string(" st="))
+  la(sname(tv(c, r, F_STAT)))
+  if k == K_MON
+    la(string(" reads(INA[3:0])"))
+    repeat i from 0 to NMON - 1
+      lc(" ")
+      lb(rec[R_M0 + i], 4)
+    lo()
+    return
+  la(string(" prm="))
+  ld(tv(c, r, F_PRM))
+  la(string(" tries="))
+  ld(rec[R_TRIES])
+  la(string(" sfail="))
+  ld(rec[R_SFAIL])
+  la(string(" ord="))
+  ld(tv(c, r, F_ORD))
+  la(string(" cadm="))
+  ld(tv(c, r, F_CADM))
+  la(string(" glt="))
+  ld(glt)
+  la(string(" A=$"))
+  lh4(rec[R_AST])
+  la(string("/"))
+  lb(rec[R_AIN], 4)
+  la(string(" B=$"))
+  lh4(rec[R_BST])
+  la(string("/"))
+  lb(rec[R_BIN], 4)
+  la(string(" C=$"))
+  lh4(rec[R_CST])
+  la(string("/"))
+  lb(rec[R_CIN], 4)
+  la(string(" runs"))
+  repeat i from 0 to nr - 1
+    lbrk()
+    lc(" ")
+    ld(rc[i])
+    lc(":")
+    ld(rl[i])
+  lo()
+  ls(string("RAWS "))
+  cname(c)
+  la(string(" r"))
+  ld(r + 1)
+  pw := -1
+  repeat i from 0 to NSAMP - 1
+    w := sw(i)
+    if w <> pw
+      lbrk()
+      lc(" ")
+      ld(i)
+      la(string(":$"))
+      lh4(w)
+      pw := w
+  lo()
+  if k <> K_MON
+    ls(string("RAWD "))
+    cname(c)
+    la(string(" r"))
+    ld(r + 1)
+    la(string(" fields"))
+    repeat i from F_A to TN - 1
+      lc(" ")
+      lt(tv(c, r, i))
+    lo()
+
+' ---------------------------------------------------------------- judging
+
+PRI judge() | sp, g1ok
+' Controls, cell lines and verdicts.
+'
+
+  p0(string("--- controls ---"))
+  monok := mon_judge()
+  if not monok
+    p0(string("RIG FAIL: MON (the P2/P3 monitors do not follow P0/P1); every pad reading is void"))
+    p0(string("NO VERDICT"))
+    return
+  repeat sp from 0 to 1
+    speed_judge(sp)
+  g3_judge()
+  g5_judge()
+
+PRI mon_judge() : ok | r, i, m, p
+' The MON control.
+'
+' @returns ok - TRUE when every read equals its pattern
+
+  ok := TRUE
+  repeat r from 0 to NREP - 1
+    if tv(C_MON, r, F_STAT) <> ST_OK
+      ok := FALSE
+    else
+      repeat i from 0 to NMON - 1
+        p := lookupz(i : %00, %01, %10, %11, %10, %01, %11, %00)
+        m := tv(C_MON, r, F_M0 + i)
+        if (m & 3) <> p or ((m >> 2) & 3) <> p
+          ok := FALSE
+  ls(string("CTL MON: "))
+  la(ok ? string("PASS (P2 = P0 pad, P3 = P1 pad, every pattern, every repeat)") : string("FAIL"))
+  lo()
+
+PRI cread(c, f, mode) : v | r, x, y, n
+' A cell's reading: every repeat read and equal, else NO READING or VARIES.
+'
+' @param c - the cell
+' @param f - the field (or a code for a derived value)
+' @param mode - 0 raw field, 1 delay class of the field, 2 the [3] triple
+' @returns v - the value, CR_NOREAD or CR_VARIES
+
+  n := 0
+  repeat r from 0 to NREP - 1
+    if rread(c, r)
+      y := rval(c, r, f, mode)
+      if n == 0
+        x := y
+      elseif y <> x
+        v := CR_VARIES
+        return
+      n++
+  if n < NREP
+    v := CR_NOREAD
+  else
+    v := x
+
+PRI rval(c, r, f, mode) : y | baud
+' One run's value for cread.
+'
+' @param c - the cell
+' @param r - the repeat
+' @param f - the field
+' @param mode - as cread
+' @returns y - the value
+
+  baud := sbaud(cspeed(c))
+  if mode == 0
+    y := tv(c, r, f)
+  elseif mode == 1
+    y := dcls(tv(c, r, f), baud)
+  else
+    y := tv(c, r, F_S3) * 100 + dcls(tv(c, r, F_D3H), baud) * 10 + dcls(tv(c, r, F_D3P), baud)
+
+PRI speed_judge(sp) | b0, hok, i, c, ctl, n, x, v, g1r, cntx
+' One speed's gates, cells and verdicts.
+'
+' @param sp - 0 FS, 1 LS
+
+  b0 := sp ? C_LS0 : C_FS0
+  ' HWP gate
+  hok := TRUE
+  repeat i from 0 to NREP - 1
+    if not rread(b0, i) or tv(b0, i, F_NB) <> 4 or tv(b0, i, F_B0) <> $A5 or tv(b0, i, F_B0 + 1) <> $5A or tv(b0, i, F_B0 + 2) <> $3C or tv(b0, i, F_B0 + 3) <> $C3
+      hok := FALSE
+  ls(spname(sp))
+  la(string(" CTL HWP: "))
+  la(hok ? string("PASS ($A5 $5A $3C $C3 decoded, every repeat)") : string("FAIL"))
+  lo()
+  hwp_line(b0)
+  ls(spname(sp))
+  la(string(" pad code at a driven J: "))
+  if jref[sp] < 0
+    la(string("none read"))
+  else
+    lb(jref[sp], 2)
+    la(string(" (%DP_DM); "))
+    if (sp == 0 and jref[sp] == %10) or (sp == 1 and jref[sp] == %01)
+      la(string("SD:4585 AGREE"))
+    else
+      la(string("SD:4585 DISAGREE"))
+  lo()
+  ' pacing, printed before the HWP verdict so a failed HWP still shows its SYNC release clocks and counts:
+  ' STREAM failures over the synthetic runs (UNSTUFF, G1, G2), the DP IN after the J take, the SYNC statistics
+  n := 0
+  v := 0
+  x := 0
+  repeat c from b0 + 1 to b0 + NBLK - 1
+    repeat i from 0 to NREP - 1
+      n++
+      if tv(c, i, F_STAT) == ST_OK and (tv(c, i, F_PRM) & PB_STRM)
+        v++
+      if tv(c, i, F_STAT) == ST_HUNG
+        x++
+  ls(spname(sp))
+  la(string(" PACING: STREAM failures "))
+  ld(v)
+  la(string(" of "))
+  ld(n)
+  la(string(" synthetic runs; HUNG "))
+  ld(x)
+  la(string("; record B DP IN high (after the J take, nothing acknowledged) in "))
+  x := 0
+  repeat c from b0 to b0 + NBLK - 1
+    repeat i from 0 to NREP - 1
+      if tv(c, i, F_RB) <> NONE and (tv(c, i, F_RB) >> 1) & 1
+        x++
+  ld(x)
+  la(string(" of "))
+  ld(n + NREP)
+  la(string(" runs"))
+  lsync(b0, b0 + NBLK - 1)
+  lo()
+  if not hok
+    ls(spname(sp))
+    la(string(": RIG FAIL (HWP) -- G1 and G2 at this speed: NO VERDICT"))
+    lo()
+    return
+  ' G2 controls
+  ctl := TRUE
+  x := 0
+  repeat i from 0 to 2
+    c := b0 + 8 + i * 6 + 5             ' n = 12 cell of K, SE0, J
+    repeat n from 0 to NREP - 1
+      if not rread(c, n)
+        ctl := FALSE
+        x++
+      elseif tv(c, n, F_CTL) <> 1
+        ctl := FALSE
+  ls(spname(sp))
+  la(string(" CTL G2 (n=12 holds: held bit alone at hold end, next state's bit alone at window end): "))
+  la(ctl ? string("PASS") : string("FAIL"))
+  if x
+    la(string(" ("))
+    ld(x)
+    la(string(" of 9 runs not read)"))
+  lo()
+  ' cell lines
+  repeat c from b0 + 1 to b0 + NBLK - 1
+    cell_line(c)
+  ' G1
+  g1_verdict(sp, b0)
+  ' G2
+  if not ctl
+    ls(spname(sp))
+    la(string(" G2: RIG FAIL (CTL G2) -- NO VERDICT"))
+    lo()
+  else
+    repeat i from 0 to 2
+      g2_bit_verdict(sp, b0, i)
+    g2_b3_verdict(sp, b0)
+
+PRI hwp_line(c) | r
+' The HWP cell's printed fields.
+'
+' @param c - the HWP cell
+
+  repeat r from 0 to NREP - 1
+    ls(string("  "))
+    cname(c)
+    la(string(" r"))
+    ld(r + 1)
+    la(string(": n="))
+    lt(tv(c, r, F_NB))
+    la(string(" eop="))
+    lt(tv(c, r, F_HEOP))
+    la(string(" autoEOP SE0 clk="))
+    lt(tv(c, r, F_AEL))
+    la(string(" [6]@J="))
+    lt(tv(c, r, F_EJ))
+    la(string(" [6]@end="))
+    lt(tv(c, r, F_HEND))
+    lo()
+
+PRI cell_line(c) | k, r, v
+' One cell's per-repeat values and its reading.
+'
+' @param c - the cell
+
+  k := ckind(c)
+  ls(string("CELL "))
+  cname(c)
+  la(string(":"))
+  repeat r from 0 to NREP - 1
+    la(string(" ["))
+    if not rread(c, r)
+      la(sname(tv(c, r, F_STAT)))
+      if tv(c, r, F_STAT) == ST_OK
+        la(string(" prm "))
+        ld(tv(c, r, F_PRM))
+    elseif k == K_G2
+      la(string("hold "))
+      lt(tv(c, r, F_HOLD))
+      la(string(" dS "))
+      lt(tv(c, r, F_DS))
+      la(string(" dC "))
+      lt(tv(c, r, F_DC))
+      la(string(" s3 "))
+      lt(tv(c, r, F_S3))
+      la(string(" d3h "))
+      lt(tv(c, r, F_D3H))
+      la(string(" d3p "))
+      lt(tv(c, r, F_D3P))
+    else
+      la(string("se0 "))
+      lt(tv(c, r, F_SE0L))
+      la(string(" eSet "))
+      lt(tv(c, r, F_EEND))
+      la(string(" eFirst "))
+      lt(tv(c, r, F_EFST))
+      la(string(" eLast "))
+      lt(tv(c, r, F_ELAST))
+      la(string(" eop "))
+      lt(tv(c, r, F_EOP))
+    la(string("]"))
+  if k == K_G2
+    la(string(" -> bit "))
+    cls_name(cread(c, F_DS, 1))
+    la(string(", [3] "))
+    v := cread(c, 0, 2)
+    if v < 0
+      cls_name(v)
+    else
+      la(string("s3="))
+      ld(v / 100)
+      la(string(" d3h "))
+      cls_name((v / 10) // 10)
+      la(string(" d3p "))
+      cls_name(v // 10)
+  else
+    la(string(" -> [6] "))
+    eend_name(cread(c, F_EEND, 0), c)
+  lo()
+
+PRI eend_name(v, c) | r, n, s
+' Print a [6]-at-end cell reading (SET / CLEAR / non-result with seen counts).
+'
+' @param v - cread result
+' @param c - the cell
+
+  if v == CR_NOREAD or v == CR_VARIES
+    n := 0
+    s := 0
+    repeat r from 0 to NREP - 1
+      if rread(c, r)
+        n++
+        if tv(c, r, F_EEND)
+          s++
+    la(string("seen SET in "))
+    ld(s)
+    la(string(" of "))
+    ld(n)
+    la(string(" read; "))
+    la(v == CR_VARIES ? string("VARIES -> NO READING") : string("NO READING"))
+  elseif v
+    la(string("SET"))
+  else
+    la(string("CLEAR"))
+
+PRI g1_verdict(sp, b0) | e[6], i, vis, uns, need, sd, hm, allclr
+' The G1 verdict of one speed.
+'
+' @param sp - 0 FS, 1 LS
+' @param b0 - the speed block's first cell
+
+  repeat i from 0 to 5
+    e[i] := cread(b0 + 2 + i, F_EEND, 0)        ' n = 1, 2, 3, 4, 5, 8
+  uns := cread(b0 + 1, F_EEND, 0)                 ' cell values: 1 SET, 0 CLEAR, CR_NOREAD / CR_VARIES (negative)
+  vis := uns == 1 or e[3] == 1 or e[4] == 1 or e[5] == 1
+  need := e[1] >= 0 and e[2] >= 0 and e[3] >= 0
+  ls(spname(sp))
+  la(string(" G1 cells n1..n8:"))
+  repeat i from 0 to 5
+    lc(" ")
+    ld(lookupz(i : 1, 2, 3, 4, 5, 8))
+    lc("=")
+    g1v(e[i])
+  la(string("; UNSTUFF="))
+  g1v(uns)
+  lo()
+  ls(spname(sp))
+  la(string(" VERDICT G1 (VO-J-087; SD:4623 vs HM:1507): "))
+  if not vis
+    la(string("NO READING ([6] never seen set: G1-VIS failed)"))
+  elseif not need
+    la(string("NO READING (a cell of n2, n3, n4 did not read)"))
+  else
+    ' n1 is not in either model: a 1-bit SE0 then J x12 may be twelve NRZI 1s inside the packet, a
+    ' bit-unstuff error under both SD:4623 and HM:1507 -- it prints as characterisation below
+    sd := e[1] == 0 and e[2] == 1 and e[3] == 1 and agree(e[4], 1) and agree(e[5], 1)
+    hm := e[1] == 0 and e[2] == 0 and e[3] == 1 and agree(e[4], 1) and agree(e[5], 1)
+    allclr := TRUE
+    repeat i from 1 to 5
+      if e[i] <> 0
+        allclr := FALSE
+    if sd
+      la(string("SD (> 2 BIT PERIODS): [6] set at an EOP SE0 of 3 bits, not 2"))
+    elseif hm
+      la(string("HM (> 3 BIT PERIODS): [6] set at an EOP SE0 of 4 bits, not 3"))
+    elseif allclr and uns == 1
+      la(string("NONE UP TO 8: no EOP SE0 of 1..8 bits set [6]"))
+    else
+      la(string("OTHER (see the cell lines)"))
+    if e[4] < 0 or e[5] < 0
+      la(string("; not read: "))
+      repeat i from 4 to 5
+        if e[i] < 0
+          la(string("n"))
+          ld(lookupz(i : 1, 2, 3, 4, 5, 8))
+          lc(" ")
+  lo()
+  ls(spname(sp))
+  la(string(" G1 n1 (characterisation, both documents allow either): "))
+  if e[0] == 1
+    la(string("SET (an unstuff error after a non-EOP 1-bit SE0, or an EOP error)"))
+  elseif e[0] == 0
+    la(string("CLEAR"))
+  else
+    la(string("NO READING"))
+  lo()
+
+PRI agree(v, want) : y
+' An extension cell agrees: it read want, or it did not read (NO READING and
+' VARIES never count for or against; the verdict line names it).
+'
+' @param v - cread result
+' @param want - 1 SET or 0 CLEAR
+' @returns y - TRUE when v is want or negative
+
+  y := v < 0 or v == want
+
+PRI g1v(v)
+' Print a G1 cell value.
+'
+' @param v - cread result
+
+  if v == CR_NOREAD
+    la(string("NR"))
+  elseif v == CR_VARIES
+    la(string("VAR"))
+  elseif v
+    la(string("SET"))
+  else
+    la(string("CLR"))
+
+PRI g2_bit_verdict(sp, b0, s) | cbase, i, v[6], sd, hm, shortr, longr
+' The verdict for bit [0], [1] or [2] of one speed.
+'
+' @param sp - 0 FS, 1 LS
+' @param b0 - the speed block's first cell
+' @param s - 0 K cells (bit 1), 1 SE0 cells (bit 2), 2 J cells (bit 0)
+
+  cbase := b0 + 8 + s * 6
+  repeat i from 0 to 5
+    v[i] := cread(cbase + i, F_DS, 1)           ' n = 1, 2, 6, 7, 8, 12
+  ls(spname(sp))
+  la(string(" VERDICT G2 bit ["))
+  ld(lookupz(s : 1, 2, 0))
+  la(string("] (VO-J-087; SD:"))
+  ld(lookupz(s : 4628, 4627, 4629))
+  la(string(" vs HM:"))
+  ld(lookupz(s : 1512, 1511, 1513))
+  la(string("): "))
+  repeat i from 0 to 5
+    lc("n")
+    ld(lookupz(i : 1, 2, 6, 7, 8, 12))
+    lc("=")
+    cls_name(v[i])
+    lc(" ")
+  la(string("-> "))
+  if s == 1
+    sd := v[0] == C_IMM
+    hm := v[0] == C_NEV
+    repeat i from 1 to 5
+      if v[i] >= 0 and v[i] <> C_IMM
+        sd := FALSE
+        hm := FALSE
+    if v[0] < 0
+      la(string("NO READING (n1 did not read)"))
+    elseif sd
+      la(string("SET WITHIN 2 BITS (SD and HM agree)"))
+    elseif hm
+      la(string("NEEDS MORE THAN 1 BIT"))
+    else
+      la(string("OTHER"))
+  else
+    shortr := v[0] >= 0 or v[1] >= 0 or v[2] >= 0
+    longr := v[4] >= 0 or v[5] >= 0
+    sd := TRUE
+    repeat i from 0 to 5
+      if v[i] >= 0 and v[i] <> C_IMM
+        sd := FALSE
+    hm := TRUE
+    repeat i from 0 to 2
+      if v[i] >= 0 and v[i] <> C_NEV
+        hm := FALSE
+    if v[3] >= 0 and v[3] <> C_AT7 and v[3] <> C_NEV
+      hm := FALSE
+    repeat i from 4 to 5
+      if v[i] >= 0 and v[i] <> C_AT7
+        hm := FALSE
+    if not shortr or not longr
+      la(string("NO READING (no read cell among n1 n2 n6, or among n8 n12)"))
+    elseif sd
+      la(string("SD (FOLLOWS LINE): set within 2 bits at every n"))
+    elseif hm
+      la(string("HM (7+ BITS): not set for n <= 6, set at about 7 bits"))
+    else
+      la(string("OTHER"))
+  lo()
+
+PRI g2_b3_verdict(sp, b0) | c, n, v, sdc, hmc, nr3, oth, s3, dh, dp
+' The [3] verdict of one speed, over every G2 cell.
+'
+' @param sp - 0 FS, 1 LS
+' @param b0 - the speed block's first cell
+
+  sdc := 0
+  hmc := 0
+  nr3 := 0
+  oth := 0
+  repeat c from b0 + 8 to b0 + NBLK - 1
+    v := cread(c, 0, 2)
+    if v < 0
+      nr3++
+    else
+      n := cn(c)
+      s3 := v / 100
+      dh := (v / 10) // 10
+      dp := v // 10
+      if s3 == 1 and dp == C_AT7 and ((n >= 8 and dh == C_AT7) or (n <= 6 and dh == C_NEV) or (n == 7 and (dh == C_AT7 or dh == C_NEV)))
+        sdc++
+      elseif s3 == 0 and dh == C_NEV and dp == C_NEV
+        hmc++
+      else
+        oth++
+  ls(spname(sp))
+  la(string(" VERDICT G2 bit [3] (VO-J-087; SD:4626 vs HM:1510): SD-like "))
+  ld(sdc)
+  la(string(", HM-like "))
+  ld(hmc)
+  la(string(", other "))
+  ld(oth)
+  la(string(", not read "))
+  ld(nr3)
+  la(string(" of 18 -> "))
+  if sdc + hmc + oth == 0
+    la(string("NO READING"))
+  elseif oth == 0 and hmc == 0
+    la(string("SD (STEADY STATE): set 7 bits after the last change"))
+  elseif oth == 0 and sdc == 0
+    la(string("HM-CONSISTENT: never set on J, K or SE0 (not a steady-state bit; SE1 not driven, SE1-in not shown)"))
+  else
+    la(string("OTHER"))
+  lo()
+
+PRI g3_judge() | r, f, c, pos, v0, x, dm[3], nc[4], ncmp[2], vr[2], i
+' G3: gate, fields, verdict.
+'
+
+  pos := TRUE
+  repeat r from 0 to NREP - 1
+    if not rread(C_G30, r) or tv(C_G30, r, F_NB) <> 4
+      pos := FALSE
+    else
+      repeat i from 0 to 3
+        if tv(C_G30, r, F_B0 + i) <> lookupz(i : $A5, $5A, $3C, $C3)
+          pos := FALSE
+  repeat c from C_G30 to C_G30 + 3
+    repeat r from 0 to NREP - 1
+      ls(string("G3 "))
+      cname(c)
+      la(string(" r"))
+      ld(r + 1)
+      la(string(": st="))
+      la(sname(tv(c, r, F_STAT)))
+      la(string(" fields"))
+      repeat f from F_NB to F_SOK
+        lc(" ")
+        lt(tv(c, r, f))
+      lo()
+  ls(string("G3 PACING (the four arms; LOWER's SYNC FAILs are expected)"))
+  lsync(C_G30, C_G30 + 3)
+  lo()
+  ls(string("G3 CTL BOTH (SD:4593 sequence decodes the packet, every repeat): "))
+  la(pos ? string("PASS") : string("FAIL"))
+  lo()
+  if not pos
+    p0(string("VERDICT G3 (VO-J-087; SD:4593 vs HM:1493): RIG FAIL (G3-POS) -- NO VERDICT"))
+    return
+  ' A field is compared only between ARM values: an arm's value is the field's value when all three of
+  ' its repeats read and agree; otherwise that field is NOT COMPARABLE for that arm (the REP rule, applied
+  ' to every arm).  DIFFERENT / SENSITIVITY SHOWN come only from agreeing repeats on both sides.
+  repeat i from 0 to 3
+    nc[i] := 0                          ' NOT COMPARABLE fields per arm (BOTH, EACH-LU, EACH-UL, LOWER), one bit per field
+  repeat i from 0 to 2
+    dm[i] := 0                          ' differing fields vs BOTH: EACH-LU, EACH-UL, LOWER
+  ncmp[0] := 0                          ' fields actually compared: EACH-LU, EACH-UL
+  ncmp[1] := 0
+  vr[0] := 0                            ' fields BOTH reproduces that an EACH arm (all repeats read) does not
+  vr[1] := 0
+  repeat f from F_NB to F_SOK
+    if f == F_AEL                       ' a clock count: printed only
+      next
+    v0 := armval(C_G30, f)
+    if v0 == AV_NC
+      nc[0] |= 1 << f
+      next
+    repeat i from 1 to 3
+      x := armval(C_G30 + i, f)
+      if x == AV_NC
+        nc[i] |= 1 << f
+        if i < 3 and armvar(C_G30 + i, f)
+          vr[i - 1] |= 1 << f           ' BOTH reproduces f; this EACH arm read 3 of 3 and did not
+      else
+        if i < 3
+          ncmp[i - 1]++
+        if x <> v0
+          dm[i - 1] |= 1 << f
+  repeat i from 0 to 3
+    ls(string("G3 fields NOT COMPARABLE for "))
+    cname(C_G30 + i)
+    la(string(" (its repeats unread or not agreeing):"))
+    lfields(nc[i])
+    lo()
+  ls(string("VERDICT G3 (VO-J-087; SD:4593 vs HM:1493): "))
+  if dm[0] or dm[1]
+    la(string("DIFFERENT -- fields (numbers as RAWD: 7 n, 8-11 bytes, 12 eop, 14 [6]@J, 15 [6]@end, 16 A st, 17 A in, 18 B st, 19 B in, 20 C st, 21 C in, 22 sync)"))
+    repeat i from 0 to 1
+      if dm[i]
+        la(i ? string("; EACH-UL:") : string("; EACH-LU:"))
+        lfields(dm[i])
+    if vr[0] or vr[1]
+      la(string("; also varying while BOTH reproduces them:"))
+      repeat i from 0 to 1
+        if vr[i]
+          la(i ? string(" EACH-UL") : string(" EACH-LU"))
+          lfields(vr[i])
+  elseif vr[0] or vr[1]
+    la(string("NO READING (VARIES:"))
+    repeat i from 0 to 1
+      if vr[i]
+        la(i ? string(" EACH-UL field") : string(" EACH-LU field"))
+        lfields(vr[i])
+    la(string(" varies while BOTH reproduces it)"))
+  elseif ncmp[0] == 0 or ncmp[1] == 0
+    la(string("NO READING (VARIES: an EACH arm has no field whose three repeats read and agree)"))
+  else
+    la(string("SAME: one WRPIN covering both pins and one WRPIN per pin (either order) gave identical agreeing fields (EACH-LU "))
+    ld(ncmp[0])
+    la(string(", EACH-UL "))
+    ld(ncmp[1])
+    la(string(" fields compared)"))
+  la(string("; LOWER: "))
+  la(dm[2] ? string("SENSITIVITY SHOWN") : string("NOT SHOWN -> NOT SEPARABLE"))
+  lo()
+
+PRI armval(c, f) : v | r, x
+' An arm's value of a field: all NREP repeats read and agree, else AV_NC.
+'
+' @param c - the G3 cell
+' @param f - the field
+' @returns v - the value, or AV_NC
+
+  v := AV_NC
+  repeat r from 0 to NREP - 1
+    if not rread(c, r)
+      v := AV_NC
+      return
+    x := tv(c, r, f)
+    if r == 0
+      v := x
+    elseif x <> v
+      v := AV_NC
+      return
+
+PRI armvar(c, f) : y | r
+' Whether an arm's repeats all read and do not agree on a field.
+'
+' @param c - the G3 cell
+' @param f - the field
+' @returns y - TRUE when every repeat read and the values differ
+
+  y := FALSE
+  repeat r from 0 to NREP - 1
+    if not rread(c, r)
+      return
+  repeat r from 1 to NREP - 1
+    if tv(c, r, f) <> tv(c, 0, f)
+      y := TRUE
+
+PRI lfields(m) | f
+' Append the field numbers set in a mask, or " none".
+'
+' @param m - one bit per field number
+
+  if m == 0
+    la(string(" none"))
+  else
+    repeat f from F_NB to F_SOK
+      if (m >> f) & 1
+        lc(" ")
+        ld(f)
+
+PRI g5_judge() | w, c, r, gok, b, ca, cb, v, bt10, xp10, ok, nr5
+' G5 in Visit 2 (second observer of Visit 3's PAD): cell lines, the idle-change gate, verdicts.
+'
+
+  p0(string("--- G5 cells (routed monitors; c0 = pad code at the driven J; A/B = pads at host IDLE / after the J write) ---"))
+  repeat w from 0 to 3
+    c := C_G50 + w
+    ls(string("CELL "))
+    cname(c)
+    la(string(":"))
+    repeat r from 0 to NREP - 1
+      la(string(" ["))
+      if not rread(c, r)
+        la(sname(tv(c, r, F_STAT)))
+        if tv(c, r, F_STAT) == ST_OK
+          la(string(" prm "))
+          ld(tv(c, r, F_PRM))
+      else
+        la(string("A "))
+        lc_code(tv(c, r, F_5APAD))
+        la(string(" B "))
+        lc_code(tv(c, r, F_5BPAD))
+        la(string(" c0 "))
+        lc_code(tv(c, r, F_5C0))
+        la(string(" str "))
+        lt(tv(c, r, F_5STR))
+        la(string(" bt10(SOP) "))
+        lt(tv(c, r, F_5BT))
+        la(string(" bt10(holds, printed only) "))
+        lt(tv(c, r, F_5BTS))
+        la(string(" idle "))
+        lc_code(tv(c, r, F_5IDLE))
+        la(string(" sopa "))
+        lt(tv(c, r, F_5SOPA))
+        la(string(" selfK "))
+        lt(tv(c, r, F_5SK))
+        la(string(" selfJ "))
+        lt(tv(c, r, F_5SJ))
+      la(string("]"))
+    lo()
+  ls(string("G5 PACING: stretched written hold (counted; voids selfK/selfJ only) "))
+  ld(g5cnt(F_5STRF))
+  la(string(" of 12, SOP pattern missing (voids that run's BIT TIME only) "))
+  ld(g5cnt(F_5SOPF))
+  la(string(" of 12; baud 3932"))
+  lsync(C_G50, C_G50 + 1)
+  la(string("; baud 491"))
+  lsync(C_G50 + 2, C_G50 + 3)
+  lo()
+  ' gate: on the known words W0 and W3 the monitors see host IDLE %00 change to a complementary driven J
+  gok := TRUE
+  repeat w from 0 to 3 step 3
+    c := C_G50 + w
+    repeat r from 0 to NREP - 1
+      if not rread(c, r) or tv(c, r, F_5APAD) <> 0 or (tv(c, r, F_5BPAD) <> %10 and tv(c, r, F_5BPAD) <> %01)
+        gok := FALSE
+  ls(string("G5 CTL IDLE CHANGE (W0, W3: monitors read host IDLE %00 after DIRH, then a complementary J; SD:4583, EF-102): "))
+  la(gok ? string("PASS") : string("FAIL"))
+  lo()
+  if not gok
+    p0(string("VERDICT G5-V2 (VO-J-088, second observer): RIG FAIL (G5 CTL IDLE CHANGE) -- NO VERDICT"))
+    return
+  repeat b from 0 to 1
+    ca := cread(C_G50 + b * 2, F_5C0, 0)            ' D14 = 1 word at this baud
+    cb := cread(C_G50 + b * 2 + 1, F_5C0, 0)        ' D14 = 0 word
+    ls(string("VERDICT G5-V2 TRANSMIT baud "))
+    ld(b ? BAUD_LS : BAUD_FS)
+    la(string(" (VO-J-088; SD:4585): c0(D14=1) "))
+    lc_code(ca)
+    la(string(", c0(D14=0) "))
+    lc_code(cb)
+    la(string(" -> "))
+    if ca < 0 or cb < 0
+      la(string("NO READING"))
+    elseif cread(C_G50 + b * 2, F_5STR, 0) <> 1 or cread(C_G50 + b * 2 + 1, F_5STR, 0) <> 1
+      la(string("OTHER (STRUCT failed for a word: see the G5 cell lines)"))
+    elseif cb == (ca ^ 3)
+      la(string("EXCHANGED: D14 alone swaps the DP/DM levels of a driven J and K"))
+    elseif cb == ca
+      la(string("UNCHANGED: D14 alone does not change the driven levels"))
+    else
+      la(string("OTHER"))
+    lo()
+  ls(string("VERDICT G5-V2 BIT TIME (x10 clocks, measured vs 655360/baud):"))
+  repeat w from 0 to 3
+    la(string(" W"))
+    ld(w)
+    lc("=")
+    bt10 := cread(C_G50 + w, F_5BT, 0)
+    xp10 := 655360 / (cx(C_G50 + w) & $3FFF)
+    if bt10 < 0
+      la(string("NO READING"))
+    else
+      ld(bt10)
+      lc("/")
+      ld(xp10)
+      if abs(bt10 - xp10) * 100 <= xp10 * BT_TOL_PCT
+        la(string(" BAUD FIELD"))
+      else
+        la(string(" MOVED ratio x1000 "))
+        ld(bt10 * 1000 / xp10)
+  lo()
+  ok := TRUE
+  nr5 := FALSE
+  ls(string("VERDICT G5-V2 IDLE (SD:4583 host pull-downs; pad code at the window end):"))
+  repeat w from 0 to 3
+    v := cread(C_G50 + w, F_5IDLE, 0)
+    la(string(" W"))
+    ld(w)
+    lc("=")
+    lc_code(v)
+    if v < 0
+      nr5 := TRUE                       ' unread or VARIES: never counted as a code
+    elseif v <> 0
+      ok := FALSE
+  if not ok
+    la(string(" -> OTHER"))
+  elseif nr5
+    la(string(" -> NO READING (a word unread or varying)"))
+  else
+    la(string(" -> IDLE %00 for every word (D14 no effect on host IDLE)"))
+  lo()
+  ca := cread(C_G50, F_5C0, 0)
+  cb := cread(C_G50 + 3, F_5C0, 0)
+  ls(string("VERDICT G5-V2 KNOWN WORDS: c0(W0 $CF5C) "))
+  lc_code(ca)
+  la(string(", c0(W3 $81EB) "))
+  lc_code(cb)
+  if ca < 0 or cb < 0
+    la(string(" -> NO READING (a word unread or varying)"))
+  elseif ca == %10 and cb == %01
+    la(string(" -> SD:4585 AGREE (FS J = DP high, LS J = DM high)"))
+  else
+    la(string(" -> SD:4585 DISAGREE"))
+  lo()
+
+PRI lsync(c0, c1) | c, r, nret, nfail, mn, mx, v
+' Append the SYNC statistics of cells c0..c1: runs whose SYNC needed more
+' than one try and still released, SYNC FAILs, and the release clocks
+' min..max (GETCT after the v0 WYPIN minus GETCT after the SYNC WYPIN).
+'
+' @param c0 - first cell
+' @param c1 - last cell
+
+  nret := 0
+  nfail := 0
+  mn := posx
+  mx := negx
+  repeat c from c0 to c1
+    repeat r from 0 to NREP - 1
+      if tv(c, r, F_STAT) == ST_SYNC or (ckind(c) == K_G3 and tv(c, r, F_SOK) == 0)
+        nfail++
+      elseif tv(c, r, F_TRIES) > 1 and tv(c, r, F_TRIES) <> NONE
+        nret++
+      v := tv(c, r, F_SREL)
+      if v > 0
+        mn <#= v
+        mx #>= v
+  la(string("; SYNC retried and released "))
+  ld(nret)
+  la(string(", SYNC FAIL "))
+  ld(nfail)
+  la(string(", release clocks "))
+  if mx < 0
+    la(string("none"))
+  else
+    ld(mn)
+    la(string(".."))
+    ld(mx)
+
+PRI g5cnt(f) : n | w, r
+' G5 runs (read) whose flag field f is 1.
+'
+' @param f - F_5STRF or F_5SOPF
+' @returns n - the count over the 12 G5 runs
+
+  n := 0
+  repeat w from 0 to 3
+    repeat r from 0 to NREP - 1
+      if rread(C_G50 + w, r) and tv(C_G50 + w, r, f) == 1
+        n++
+
+PRI lc_code(v)
+' Append a 2-bit pad code, or the non-result.
+'
+' @param v - code, CR_NOREAD, CR_VARIES or NONE
+
+  if v == CR_NOREAD or v == NONE
+    la(string("NR"))
+  elseif v == CR_VARIES
+    la(string("VAR"))
+  elseif v < 0
+    la(string("--"))
+  else
+    lb(v, 2)
+
+' ---------------------------------------------------------------- names
+
+PRI cname(c) | k
+' Append a cell's name.
+'
+' @param c - the cell
+
+  k := ckind(c)
+  if k == K_MON
+    la(string("MON"))
+  elseif k == K_G5
+    la(string("G5 W"))
+    ld(c - C_G50)
+    la(string(" $"))
+    lh4(cx(c))
+  elseif k == K_G3
+    la(lookupz(c - C_G30 : string("G3-BOTH"), string("G3-EACH-LU"), string("G3-EACH-UL"), string("G3-LOWER")))
+  else
+    la(spname(cspeed(c)))
+    lc(" ")
+    if k == K_HWP
+      la(string("HWP"))
+    elseif k == K_UNS
+      la(string("UNSTUFF"))
+    elseif k == K_G1
+      la(string("G1 n"))
+      ld(cn(c))
+    else
+      la(string("G2 "))
+      la(lookupz((cj(c) - 8) / 6 : string("K"), string("SE0"), string("J")))
+      la(string(" n"))
+      ld(cn(c))
+
+PRI spname(s) : p
+' A speed's name.
+'
+' @param s - 0 FS, 1 LS
+' @returns p - string
+
+  p := s ? string("LS") : string("FS")
+
+PRI sname(s) : p
+' A run status name.
+'
+' @param s - ST_ code
+' @returns p - string
+
+  p := lookupz(s : string("OK"), string("HUNG"), string("NOCOG"), string("LATE-F"), string("LATE-S"), string("TRAP"), string("ORDER"), string("CAD"), string("SYNC FAIL"))
+
+PRI cls_name(v)
+' Append a class or cell result.
+'
+' @param v - C_ class, CR_NOREAD or CR_VARIES
+
+  if v == CR_NOREAD
+    la(string("NO READING"))
+  elseif v == CR_VARIES
+    la(string("VARIES"))
+  else
+    la(lookupz(v : string("IMM"), string("AT7"), string("NEV"), string("OTH")))
+
+' ---------------------------------------------------------------- line output
+
+PRI p0(pS)
+' Print a hub string as one line.
+'
+' @param pS - the string
+
+  ls(pS)
+  lo()
+
+PRI ls(pS)
+' Start a line in the hub buffer.
+'
+' @param pS - its first text
+
+  lp := 0
+  lbuf[0] := 0
+  la(pS)
+
+PRI la(pS) | c
+' Append a hub string.
+'
+' @param pS - the string
+
+  repeat
+    c := byte[pS++]
+    if c == 0
+      quit
+    lc(c)
+
+PRI lc(c)
+' Append one character.
+'
+' @param c - the character
+
+  if lp < LB_N - 1
+    lbuf[lp++] := c
+    lbuf[lp] := 0
+
+PRI lbrk()
+' Continue on a new line when the line is long.
+'
+
+  if lp > LB_BRK
+    lo()
+    ls(string("    +"))
+
+PRI lh4(v) | i, d
+' Append the low 16 bits as four hex digits.
+'
+' @param v - the value
+
+  repeat i from 3 to 0
+    d := (v >> (i * 4)) & $F
+    if d < 10
+      lc("0" + d)
+    else
+      lc("A" + d - 10)
+
+PRI lb(v, n) | i
+' Append the low n bits as %bbb.
+'
+' @param v - the value
+' @param n - the bit count
+
+  lc("%")
+  repeat i from n - 1 to 0
+    lc("0" + ((v >> i) & 1))
+
+PRI ld(v) | d, q, s
+' Append a signed decimal.
+'
+' @param v - the value
+
+  if v < 0
+    lc("-")
+    v := -v
+  d := 1_000_000_000
+  s := FALSE
+  repeat 10
+    q := v / d
+    v := v // d
+    if q or s or d == 1
+      lc("0" + q)
+      s := TRUE
+    d /= 10
+
+PRI lt(v)
+' Append a value: "none" for NONE, else decimal.
+'
+' @param v - the value
+
+  if v == NONE
+    la(string("none"))
+  else
+    ld(v)
+
+PRI lo()
+' Print the line buffer.
+'
+
+  debug(zstr_(@lbuf))
+
+DAT ' ---- feeder: loaded to cog $000 by COGINIT; the only code that drives P0/P1 ----
+                alignl
+                org     0
+f_ent           jmp     #f_go
+f_trap          tjz     ftrapa_, #.stop         ' the fill below is JMP #\f_trap: a runaway lands here
+                wrlong  trapm_, ftrapa_
+.stop           cogid   t_
+                cogstop t_
+f_go            mov     rp_, ptra
+                mov     ftrapa_, rp_
+                add     ftrapa_, #R_FTRAP * 4
+                mov     a_, rp_
+                add     a_, #R_KIND * 4
+                setq    #NHDR - 1
+                rdlong  p_kind_, a_             ' p_kind_ .. p_hold_
+                mov     a_, rp_
+                add     a_, #R_STRM * 4
+                setq    #NSTRM - 1
+                rdlong  strm_, a_
+                call    #f_off
+                wrpin   cfg_mon_, #MONPAIR      ' P2, P3: A = relative -2, mode off, TT %00, DIR low (never driven)
+                cmp     p_kind_, #K_MON wz
+        if_z    jmp     #f_mon
+                ' ---- the documented start (SD:4593), by variant; every variant runs the same instructions ----
+                dirl    #PAIR
+                cmp     p_var_, #V_BOTH wz
+        if_z    wrpin   cfg_drv_, #PAIR         ' one WRPIN, both pins
+                cmp     p_var_, #V_LU   wz
+        if_z    wrpin   cfg_drv_, #PIN_DM       ' each pin: lower then upper
+        if_z    wrpin   cfg_drv_, #PIN_DP
+                cmp     p_var_, #V_UL   wz
+        if_z    wrpin   cfg_drv_, #PIN_DP       ' each pin: upper then lower
+        if_z    wrpin   cfg_drv_, #PIN_DM
+                cmp     p_var_, #V_LOWER wz
+        if_z    wrpin   cfg_drv_, #PIN_DM       ' lower only: the upper stays WRPIN 0 (sensitivity control)
+                wxpin   p_x_, #PIN_DM
+                dirh    #PAIR
+                waitx   ##START_CLK
+                rqpin   a_st_, #PIN_DM          ' record A
+                mov     a_in_, ina
+                wypin   #W_J, #PAIR             ' J (EF-102 drive_j)
+                waitx   ##J_SETTLE
+                rqpin   b_st_, #PIN_DM          ' record B
+                mov     b_in_, ina
+                mov     sb_, ##SYNC_LS          ' SYNC wait bound by the baud: cadence word 0 = baud 3932
+                tjnz    p_cad_, #.lsb
+                mov     sb_, #SYNC_FS
+.lsb
+                ' ---- the stream starts at T_GO + LEAD ----
+                mov     t_, p_tgo_
+                add     t_, p_lead_
+                getct   n_
+                mov     d_, t_
+                sub     d_, n_
+                cmps    d_, #MIN_AHEAD  wc      ' C = target too near or passed
+        if_c    mov     flate_, #1
+        if_c    jmp     #fe_hold
+                addct1  t_, #0
+                waitct1
+                getct   tw0_
+                mov     i_, #0
+                alts    i_, incs_
+                mov     v_, 0-0                 ' v_ = stream[0], i_ = 1
+                mov     n_, p_nv_
+                mov     tries_, #0
+.rs             add     tries_, #1
+                setse1  #%001_000000 | PIN_DP   ' SE1 = the DP IN rises (SD:2255); clears the SE1 flag
+                wypin   #W_J, #PAIR             ' J on a J line: no change; its take raises the DP IN
+                getct   sy_                     ' the SYNC reference (N15)
+                mov     t_, sy_
+                add     t_, sb_                 ' about 4 bits (SYNC_FS / SYNC_LS)
+                setq    t_                      ' timeout target (EF-020: event first C = 0, timeout first C = 1)
+                waitse1                 wc
+        if_c    jmp     #.rf                    ' no rise seen (lost to the acknowledge, or none): retry
+                wypin   v_, #PAIR               ' stream value 0, just after the rise (a bit boundary)
+                getct   srel_                   ' release time, kept raw; made relative after the stream
+                alts    i_, incs_
+                mov     v_, 0-0
+                djnz    n_, #.p
+                jmp     #fe_hold
+.p              waitse1                         ' the next take: released by the latched SE1 flag, which it clears
+                wypin   v_, #PAIR               ' writes DM, acknowledges DP (IN drops 2 clocks later, SD:3847)
+                alts    i_, incs_
+                mov     v_, 0-0
+                djnz    n_, #.p                 ' period 12 clocks with the flag already set
+                jmp     #fe_hold
+.rf             cmp     tries_, #SYNC_TRIES wc
+        if_c    jmp     #.rs
+                mov     sfail_, #1              ' no DP IN rise seen: nothing sent
+fe_hold         tjz     srel_, #.ns             ' no release (late, SYNC FAIL, MON): stays 0
+                sub     srel_, sy_              ' clocks from the GETCT after the SYNC WYPIN to the GETCT after the v0 WYPIN
+.ns             mov     t_, p_tgo_
+                add     t_, p_hold_
+                addct1  t_, #0
+                waitct1                         ' a target already passed fires at once
+                rqpin   c_st_, #PIN_DM          ' record C
+                mov     c_in_, ina
+fe_fin          call    #f_off
+                mov     a_, rp_
+                add     a_, #R_FLATE * 4
+                setq    #NFRES - 1
+                wrlong  flate_, a_              ' flate_ .. m7_
+                wrlong  donev_, rp_             ' R_FDONE, last
+                cogid   t_
+                cogstop t_
+
+' MON: P0/P1 as plain pins driven to each pattern; INA[3:0] recorded.
+f_mon           wrpin   #0, #PAIR
+                mov     k_, #0
+.m              alts    k_, #mpat_
+                mov     q_, 0-0
+                testb   q_, #0          wc
+                drvc    #PIN_DM
+                testb   q_, #1          wc
+                drvc    #PIN_DP
+                waitx   #MON_WAIT
+                mov     x_, ina
+                and     x_, #$F
+                altd    k_, #m0_
+                mov     0-0, x_
+                add     k_, #1
+                cmp     k_, #NMON       wc
+        if_c    jmp     #.m
+                fltl    #PAIR
+                jmp     #fe_fin
+
+' All off: P0..P3 DIR low first, then WRPIN 0.
+f_off           dirl    #PAIR
+                wrpin   #0, #PAIR
+                outl    #PAIR
+                dirl    #MONPAIR
+                wrpin   #0, #MONPAIR
+                waitx   #100
+                ret
+
+cfg_drv_        long    CFG_DRIVE
+cfg_mon_        long    CFG_MON
+donev_          long    DONE_V
+trapm_          long    TRAPMARK
+incs_           long    (1 << 9) | strm_        ' ALTS base strm_, auto-increment +1
+mpat_           long    %00, %01, %10, %11, %10, %01, %11, %00
+rp_             long    0
+ftrapa_         long    0
+a_              long    0
+t_              long    0
+n_              long    0
+d_              long    0
+g_              long    0
+i_              long    0
+v_              long    0
+k_              long    0
+q_              long    0
+x_              long    0
+p_kind_         long    0                       ' header block: record order R_KIND..R_HOLD
+p_x_            long    0
+p_var_          long    0
+p_nv_           long    0
+p_cad_          long    0
+p_tgo_          long    0
+p_lead_         long    0
+p_hold_         long    0
+flate_          long    0                       ' result block: record order R_FLATE..R_M0+7
+tries_          long    0
+sfail_          long    0
+tw0_            long    0
+a_st_           long    0
+a_in_           long    0
+b_st_           long    0
+b_in_           long    0
+c_st_           long    0
+c_in_           long    0
+m0_             long    0[NMON]
+srel_           long    0                       ' R_SREL, the last long of the result block
+strm_           long    0[NSTRM]
+sy_             long    0                       ' GETCT after the SYNC WYPIN (per try)
+sb_             long    0                       ' SYNC wait bound, clocks
+f_fill          long    TRAPV[$1F0 - $]         ' JMP #\f_trap to the end of the image
+f_end
+
+DAT ' ---- sampler: loaded to cog $000 by COGINIT; reads only (RQPIN, INA) ----
+                alignl
+                org     0
+s_ent           jmp     #s_go
+s_trap          tjz     strapa_, #.stop         ' the fill below is JMP #\s_trap
+                wrlong  strapm_, strapa_
+.stop           cogid   st_
+                cogstop st_
+s_go            mov     srp_, ptra
+                mov     strapa_, srp_
+                add     strapa_, #R_STRAP * 4
+                mov     sa_, srp_
+                add     sa_, #R_CAD * 4
+                rdlong  scad_, sa_
+                mov     sa_, srp_
+                add     sa_, #R_TGO * 4
+                rdlong  stgo_, sa_
+                mov     ptra, #0                ' LUT index
+                getct   sn_
+                mov     sd_, stgo_
+                sub     sd_, sn_
+                cmps    sd_, #MIN_AHEAD wc
+        if_c    mov     slate_, #1
+        if_c    jmp     #s_fin
+                addct1  stgo_, #0
+                waitct1
+                getct   st0_
+                tjz     scad_, #.fast
+                rep     #4, sn512_              ' LS: 2 + 2 + 2 + (2 + 18) = 26 clocks
+                rqpin   ss_, #PIN_DM
+                setbyte ss_, ina, #2
+                wrlut   ss_, ptra++
+                waitx   scad_
+                jmp     #.end
+.fast           rep     #3, sn512_              ' FS: 6 clocks
+                rqpin   ss_, #PIN_DM
+                setbyte ss_, ina, #2
+                wrlut   ss_, ptra++
+.end            getct   st1_
+                mov     sa_, srp_
+                add     sa_, #R_BUF * 4
+                setq2   #NSAMP - 1
+                wrlong  0, sa_                  ' LUT[0..511] to the trace
+s_fin           mov     sa_, srp_
+                add     sa_, #R_SLATE * 4
+                setq    #2
+                wrlong  slate_, sa_             ' slate_, st0_, st1_
+                mov     sa_, srp_
+                add     sa_, #R_SDONE * 4
+                wrlong  sdonev_, sa_
+                cogid   st_
+                cogstop st_
+
+sdonev_         long    DONE_V
+strapm_         long    TRAPMARK
+sn512_          long    NSAMP
+srp_            long    0
+strapa_         long    0
+sa_             long    0
+sn_             long    0
+sd_             long    0
+st_             long    0
+ss_             long    0
+scad_           long    0
+stgo_           long    0
+slate_          long    0                       ' result block: record order R_SLATE, R_ST0, R_ST1
+st0_            long    0
+st1_            long    0
+s_fill          long    TRAPV[$1F0 - $]         ' JMP #\s_trap to the end of the image
+s_end
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+  See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
