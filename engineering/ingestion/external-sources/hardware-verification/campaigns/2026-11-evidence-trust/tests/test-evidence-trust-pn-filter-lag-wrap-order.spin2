@@ -1,0 +1,2827 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pn-filter-lag-wrap-order.spin2
+''   Purpose....  P-N (VO-J-086).  N1: the clocks by which an input filter
+''                delays a streamer-captured lane, for filt1..filt3 and for
+''                taps other than 0 (EF-095 measured filt0 at tap 0 only, and
+''                one tap-3 value).  N4: which pin each lane of a streamer pin
+''                capture reads in the wrap-around groups %101, %110, %111.
+''                Pins P0..P7 and P32..P47 only, nothing attached.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 Edge board, 200 MHz from its 20 MHz crystal, set once by _clkfreq,
+  never changed.  NOTHING attached.  Build pnut-ts -d (v1.55.12).  Cog 0
+  supervises and prints; DEBUG_COGS = %0000_0001 keeps the debugger out of
+  every other cog.  Every run is a fresh worker cog (COGSPIN NEWCOG) that
+  writes its raw record to hub and DONE last; cog 0 stops a worker that has
+  not finished inside its run's limit and reports the run HUNG.  The worker
+  records raw values only (edge positions, byte counts, sample words); cog 0
+  computes every lag and every verdict from them.  Raw values print before
+  every verdict.  The capture code is inline PASM run from cog RAM; the timed
+  section between the first WAITCT1 and the last DRVL holds no hub
+  instruction, so its timing does not depend on the hub.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt,
+    cited by line.
+    Filters: SD:2776-2792 (four global filters; length 2, 3, 5, 8 flip-flops
+      by 0..3; tap = one of CT's low 32 bits; "Each time the selected tap
+      transitions, the current pin state is shifted into the flipflops and if
+      the flipflops are all in agreement, the filter output goes to that
+      state"; the HUBSET words $4000_0000 / $0080 / $0100 / $0180 + L<<5 + T);
+      SD:2605 (HUBSET %0100_..._RRLL_TTTTT); Table 30 SD:2797-2847 (reset
+      defaults filt0 tap 0 len %00, filt1 tap 5 len %01, filt2 tap 19 len
+      %10, filt3 tap 22 len %11).  WRPIN %FFF: SD:3757-3765 (%100..%111 = A, B
+      filtered by filt0..filt3).
+    Streamer: SD:1288-1303 (NCO; $8000_0000 = 1 per clock); SD:1370-1383 (the
+      Pins -> WRFAST modes: 1-pin %1100 dddd wppp pppa, 4-pin %1110 dddd wppp
+      p00a, 32-pin %1111 dddd wppp 0001); SD:1443-1454 (%ppp groups, "The
+      selection wraps around", 101 = "pins 7..0, 63..40", 110 = "15..0,
+      63..48", 111 = "23..0, 63..56"; D[19:17] resolves pins below 8); SD:2181
+      (XFI cleared on XINIT); SD:2134-2137 and :2228 (ADDCT1 sets the CT1
+      target and clears the flag; the flag sets when CT passes it).
+    Measured: EF-095 (filt0 tap 0 with 2, 3, 5, 8 flip-flops delays its lane
+      3, 4, 6, 9 clocks; 5 flip-flops at tap 3 delayed 37 clocks; 4-pin
+      samples low nibble first); EF-064 (a 1-pin mode's pin field spans
+      D[22:17]); EF-105 (4-pin bases 32, 36, 40, 44 read the pins they name;
+      a stopped cog's OUT and DIR no longer reach a pin).
+    The debugger's pins carry no filter: Spin2_debugger.spin2 (v51) :58, :63,
+      :353, :358, :394 write P62/P63 modes with %FFF = 000.
+
+  PINS  N1: P32 SRC, P33 REF, P34 FX, P35 NUL (the 4-pin base P32, group
+    %100, EF-095's construction).  REF takes A from relative -1 (P32) and FX
+    from relative -2 (P32): the relative routing reaches P32 only.  N4: all 24
+    free pins P0..P7, P32..P47 driven as plain pins.  CERT holds the 24 pins
+    at a 15 kOhm low and reads them back before anything is driven hard: a
+    pin that reads 1 has something attached and the run STOPS naming it.  Cog
+    0 runs PINCLEAR on the 24 pins before and after every run.  No pin outside
+    P0..P7, P32..P47 is driven or configured.  The 32-pin capture of N4 READS
+    the input states of P8..P31 and P48..P63 (it cannot read fewer lanes),
+    passively: no capture mode here drives a pin (dddd = 0, input modes).
+    A verdict may ask whether a P8..P31 or P48..P63 lane carries one of the
+    rig's own codes (match, gate N4CTL): that locates the rig's own signal and
+    draws no conclusion about what the board drives there.  No verdict or
+    reading line reports or judges any other value on those lanes; the lane
+    maps print such a lane as "-" (none of the rig's codes) or "u" (unstable
+    or no record: the code question cannot be answered on that lane; within
+    the ruling, never reported as a property of a pin, and it can only move
+    a verdict toward NO READING).  The N4 RAW lines carry the whole captured words, so the
+    verdicts can be re-derived (standard 1.5.3); nothing is concluded from
+    their other bits.
+
+  HUBSET  Only %0100 words are issued (D[31:28] = %0100, the filter command,
+    SD:2605); the clock (%0000), reset (%0001), write-protect/debug (%0010)
+    and PRNG (%1xxx) commands are never issued.  A filter word changes that
+    filter for EVERY pin on the chip whose %FFF selects it; in this program
+    only FX (P34) selects one.  Each run sets all four filters itself before
+    it captures (except the as-found runs, which set none), so no run reads
+    a setting another run left behind.  At the end cog 0 restores the four
+    Table 30 words DEF0..DEF3.
+
+N1  FILTER LAG
+  Construction T (EF-095's): SRC = TRANSITION smart pin, 64 clocks per
+    transition, a 10-transition burst started by WYPIN right after XINIT.
+  Construction P (timed plain pin, used by every new cell): SRC is a plain
+    pin; the worker's inline PASM computes a rise target R = a multiple of
+    P = 2^T plus the phase phi (0 <= phi < P), starts the capture with XINIT
+    at R - xlead (WAITCT1), then DRVH at R, DRVL at R + H, and for 1:1
+    captures a second pulse at R + 2H, R + 3H.  H is a multiple of P, so every
+    edge of a capture has the same CT phase phi.  xlead = 64 samples.
+  Capture: 4-pin X_4P_4DAC1_WFBYTE at base P32: lane 0 SRC (its own IN), lane
+    1 REF (unfiltered routed copy), lane 2 FX (routed copy, %FFF selects the
+    filter under test, or 000), lane 3 NUL (driven low).  Taps 0..7 at one
+    sample per clock; taps 10, 14, 19, 22 at one sample per K = 2^(T-7)
+    clocks.  Lag of edge k = (FX edge k sample - REF edge k sample) * K.
+  Model under test (SD:2780 + EF-095): lag = (N - 1) * 2^T + D + 2, where
+    D = clocks from the edge to the first tap sample, D = (e - phi) mod 2^T
+    for one integer e (the fixed pipeline offset between the WAITCT1 target
+    and the tap sample instant).  At tap 0 this is N + 1 (EF-095).  The rig
+    does not assume e: every cell yields D = lag - (N-1)*2^T - 2 and, when D
+    is in 0..2^T-1, an implied e_cell = (D + phi) mod 2^T.  The model HOLDS at
+    a tap when every cell is in band and every cell implies the same e; the
+    taps agree when e_T = e_T' mod 2^min(T,T').
+  Alternatives the cells separate: a filter that samples at every clock
+    regardless of tap (D = 0 at every phase; lag N + 1); a lag that is
+    (N)*2^T (counts the first sample as a full period: out of band high); a
+    lag that does not depend on phase (D constant over phi: e varies); filt1..
+    filt3 different from filt0 (ID, T3 cells differ); a %FFF code that reads
+    another filter (SEL lag 9 instead of 3); as-found settings that are not
+    Table 30's (AF differs from DEF).
+
+  RUN ORDER AND CELLS (462 N1 runs; each run one capture; then 10 N4 runs)
+    AF   as found (no HUBSET yet): filt0 L0 T0 x2; filt1 L1 T5 x 11 phases;
+         filt2 L2 T19 x 3 phases (K 4096); filt3 L3 T22 x 3 phases (K 32768)
+    CTLT construction T: unfiltered x3; filt0 L0..L3 tap 0 x3; filt0 L2 tap 3
+         x3 (18)
+    NIB  construction P, unfiltered, xlead + 0, 1, 2, 3 clocks (4)
+    CTLP construction P: unfiltered x2; filt0 L0..L3 tap 0 x2 (10)
+    SEL  filter r = L0 T0, the other three = L3 T0, FX %FFF = %1rr; r = 0..3,
+         x2 (8)
+    ID   filt1..filt3, L0..L3, tap 0, x2 (24)
+    LAD  filt0, taps 1..7, L0..L3; phases: every phi for taps 1..4, and
+         0 1 2 3 P/4 P/2 3P/4 P-4 P-3 P-2 P-1 for taps 5..7 (252)
+    T3   filt1..filt3, L0..L3, tap 3, every phi 0..7 (96)
+    LONG filt0, taps 10 and 14, L0 and L3, phi P/4 P/2 3P/4 (12)
+    DEF  the AF cells again after HUBSET of the four Table 30 words (19)
+
+  GATES (a failed gate prints RIG FAIL; its dependants print WITHHELD)
+    CFG   every composed word equals the value decoded below (else nothing runs)
+    CERT  the 24 free pins read 0 under the 15 kOhm low (else STOP)
+    CAR   per run: done; bytes written = samples/2 exactly; no LATE; the 16
+          pad longs after the buffer still $A5A5_A5A5; NUL lane never 1; REF
+          has the planned edges (P: 2 per pulse, rise first, alternating,
+          every interval = H/K samples exactly; T: 8..12 edges, intervals 64);
+          FX has as many edges, same directions; P: SRC (own IN) as many
+          edges; P: the rise target's low T bits = phi (the program's own
+          value, read back).  A run failing CAR is NO READING for its cell.
+    CTLT  unfiltered: every lag 0; filt0 2/3/5/8 flip-flops at tap 0: every
+          lag 3/4/6/9 (EF-095), all 15 runs -> else every tap-0 reading and
+          everything after WITHHELD
+    CTLT3 each construction-T tap-3 run has one rise lag, in S_rise, and one
+          fall lag, in S_fall (the lags the LAD tap-3 5-flip-flop cells
+          produced on rising and on falling REF edges), and EF-095's 37 is in
+          S_rise or S_fall -> else every reading for taps > 0 WITHHELD (the
+          LAD and MODEL lines included; CTLT3 is judged before the ladder
+          prints).  A rise/fall difference is not a failure here: it reads e
+          VARIES in the ladder.
+    NIB   one clock more of xlead moves every REF and FX edge exactly one
+          sample later (4-pin low nibble first, EF-095; the timed edge follows
+          its CT target to the clock) -> else every construction-P reading
+          WITHHELD
+    CTLP  construction P reproduces CTLT's tap-0 values -> else every
+          construction-P reading WITHHELD
+    SEL   per r: lag 3 on every edge (filt r at 2 flip-flops, the others at 8
+          give 9) -> else filter r's readings WITHHELD (SEL filt0 covers the
+          LAD, MODEL and LONG lines: they are filt0's)
+    PLAN  every cell fits the buffer and the run table (RIG FAIL PLAN;
+          unreachable with these constants: 462 <= 470 runs, 5,184 <= 8,192
+          samples)
+  Every gate is judged before any reading line prints.
+  TRUE/FALSE assignments of every gate flag are listed in the design note.
+
+  PRE-REGISTERED READINGS (anything else prints OTHER with the raw values)
+    CTLT  REPRODUCED | RIG FAIL CTLT          CTLT3 REPRODUCED | RIG FAIL CTLT3
+    NIB   PASSED | RIG FAIL NIB               CTLP  REPRODUCED | RIG FAIL CTLP
+    SEL r SELECTS FILT r | READS ANOTHER FILTER (lag 9) | OTHER | NO READING |
+          WITHHELD
+    ID r  IDENTICAL TO FILT0 AT TAP 0 (N + 1 at all four lengths) | DIFFERS |
+          NO READING | WITHHELD
+    LAD T MODEL HOLDS, e = x mod 2^T | OUT OF BAND (n edges) | e VARIES (n
+          edges) | NO READING (n cells) | WITHHELD
+    MODEL HOLDS FOR TAPS 1..7, e = x mod 128 | INCONSISTENT ACROSS TAPS |
+          FAILS | NO READING | WITHHELD
+    BAND  per tap and length: the lag range seen over the phases, and the
+          model band [(N-1)*2^T + 2, N*2^T + 1] (printed, not judged)
+    T3 r  SAME AS FILT0 AT TAP 3 (every cell, edge for edge) | DIFFERS (n
+          cells) | NO READING | WITHHELD
+    PREMISE  every prediction at taps above 7 takes e in -64..63, so that
+          eStar (e mod 128 from the ladder, in -64..63) is e.  Tested at tap
+          10 (K = 8), where the eight candidates eStar + 128m (m = 0..7, every
+          e = eAll mod 128 at a 1024-clock tap) are told apart:
+          HOLDS (e = eStar mod 1024 at tap 10; e in -64..63 is taken beyond
+          that, never measured) | FAILS: only e = x mod 1024 fits, NOT eStar |
+          SEVERAL e FIT (unreachable) | NOT ESTABLISHED (every candidate
+          refuted by a cell with a reading) | NOT TESTED (no model) | NO
+          READING (also when no candidate fits but a cell without a reading
+          leaves some unrefuted) | WITHHELD.  Anything but HOLDS: taps 14, 19,
+          22 print NO PREDICTION.
+    LONG tap 10  AGREES WITH THE MODEL WITHIN ONE SAMPLE (e = eStar) | AGREES
+          AT e = x mod 1024, NOT eStar - the e premise fails | DIFFERS AT EVERY
+          e = eAll mod 128 (only when all eight candidates are refuted by
+          cells with a reading) | SEVERAL e FIT (unreachable at K = 8:
+          candidates 128 apart) | NO PREDICTION | NO READING (also when no
+          candidate fits but some are refuted by no readable cell) | WITHHELD
+    LONG tap 14  AGREES WITH THE MODEL WITHIN ONE SAMPLE (|lag - prediction|
+          < K) | DIFFERS FROM THE MODEL WITH e = eStar (e in -64..63 taken;
+          e = eStar mod 1024 shown at tap 10) | NO PREDICTION (model did not
+          hold, or the e premise not established) | NO READING | WITHHELD
+    DEF r AGREES WITH THE MODEL (exact at K = 1, within one sample at K > 1) |
+          DIFFERS (filt0, filt1) | DIFFERS FROM THE MODEL WITH e = eStar (e in
+          -64..63 taken; e = eStar mod 1024 shown at tap 10) (filt2, filt3) |
+          NO PREDICTION | NO READING | WITHHELD
+    Every model cell line prints, per edge, lag - (N-1)*2^T - 2 (the
+          measured D plus any offset), so a shifted offset is visible.
+    AF r  AS FOUND = TABLE 30 DEFAULT (each as-found lag equals the explicit
+          default lag at the same phase; at K > 1 within 2K - 1 clocks, that
+          is 0 or one sample) | AS FOUND DIFFERS | NO READING | WITHHELD
+          (filt1..filt3 also need CTLT3: their taps are above 0)
+
+N4  WRAP-AROUND GROUP ORDER
+  Each free pin i (0..23 = P0..P7, P32..P47) carries the 5-bit code i + 1.
+  Ten patterns: pattern j < 5 drives pin i high when bit j of its code is 1;
+  pattern j >= 5 is the complement of pattern j - 5.  A lane whose ten bits
+  are a code and its complement reads that pin; any other lane carries none
+  of the rig's codes (printed "-"; the decoder's internal CONST / MIXED split
+  is never printed or judged); a lane that changed during a capture, or a
+  capture that was late, is UNSTABLE ("u").  Per pattern (one worker run): 32-pin X_32P_4DAC8_WFLONG
+  captures at %ppp = 0..7 (16 samples at 1:16), then 1-pin X_1P_1DAC1_WFBYTE
+  captures at %ppp = %000, %100, %101, %110, %111, offsets 0..7 (64 samples).
+  Buffers are filled with alternating $A5A5_A5A5 / $5A5A_5A5A first, so an
+  unwritten buffer reads UNSTABLE on every lane, and the 16 longs after each
+  capture are checked for an over-run.
+  Hypotheses for a wrap group (both are readings of SD:1450-1452):
+    WRAP  lane n = P((8 * ppp + n) mod 64): %101 lanes 0..7 = P40..P47,
+          24..31 = P0..P7; %110 lanes 16..23 = P0..P7; %111 lanes 8..15 =
+          P0..P7 (the 1-pin pin<<17 field of EF-064 continued past P40)
+    LOW   lanes 0.. hold the low-pin segment: %101 lanes 0..7 = P0..P7, 8..15
+          = P40..P47; %110 lanes 0..7 = P0..P7; %111 lanes 0..7 = P0..P7
+  Readable: only lanes that hold a driven pin under one of the hypotheses.
+    The lanes either hypothesis gives to P8..P31 or P48..P63 can show only
+    "not a driven pin"; the order of those pins inside the group is not
+    established by any reading here.
+  Controls (gate N4CTL, else every N4 reading WITHHELD): 32-pin groups
+    %000..%100 read lane n = P(8 * ppp + n) at every driven pin and no driven
+    pin elsewhere (between them they place driven pins in every lane octet);
+    1-pin %000 and %100 offsets k read P(k) and P(32 + k); no over-run; every
+    pattern run done.
+  A hypothesis is read as holding only when it gives at least one judged
+    lane to a driven pin and that pin is there; a hypothesis that gives every
+    judged lane to an undriven pin can be excluded by a driven pin appearing,
+    never confirmed by absence.
+  Readings per wrap group (32-pin): WRAP | LOW SEGMENT FIRST | OTHER (the lane
+    map is the finding) | NO READING | WITHHELD.  Per wrap group (1-pin):
+    WRAP (%101 only) | LOW SEGMENT FIRST | LOW EXCLUDED - NO DRIVEN PIN AT ANY
+    OFFSET (base + offset not testable: P48..P63 undriven) (%110, %111 when
+    no rig code appears and LOW's P0..P7 are absent) | OTHER | NO READING |
+    WITHHELD; and OFFSET k = 32-PIN LANE k (at the offsets carrying a driven
+    pin on either side) | DIFFERS | NOT COMPARED (no driven pin at any
+    offset, in either capture).  NOT SEPARABLE is coded but unreachable: in
+    every wrap group WRAP and LOW put different driven pins, or a driven pin
+    against none, in lanes 0..7.
+
+NOT MEASURED  taps 8, 9, 11..13, 15..18, 20, 21, 23..31; lengths at taps 10,
+  14 other than 2 and 8 flip-flops; B-input filtering; filters on a pin
+  running a smart-pin mode; any capture mode but 4-pin (N1); filt1..filt3 at
+  taps other than 0, 3 and their Table 30 tap (a served claim that they follow
+  the model at every tap would extrapolate); the order of the P8..P31 and
+  P48..P63 lanes; one board.
+
+HOW TO RUN
+  Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG"); nothing is
+  written to flash.  P0..P7 and P32..P47 must be completely free.  About 15 s
+  of measurement (filt3's four-tenths-of-a-second filter dominates), then the
+  printout.  The last line before DEBUG_END_SESSION is "=== END ===".  A run
+  that prints no "=== END ===" within 120 s is a hang or a lost session.
+  Output: header and readings; WORDS; CERT; HUNG count; one RAW line per N1
+  run; the gate and reading lines; N4 raw, maps and readings; RESTORE; GATES;
+  END.
+
+OPCODES, WORDS AND ADDRESSES (pnut-ts -d -l, v1.55.12, read from the .lst)
+  Symbol values, also compared at run time (gate CFG):
+    CFG_TRANS $0000_004A  CFG_REF $7000_0000  CFG_FXN $6000_0000
+    CFG_FX0 $6080_0000  CFG_FX1 $60A0_0000  CFG_FX2 $60C0_0000
+    CFG_FX3 $60E0_0000  CAP4 $E0C0_0000  CAP1 $C080_0000  CAP32 $F081_0000
+    DEF0 $4000_0000  DEF1 $4000_00A5  DEF2 $4000_0153  DEF3 $4000_01F6
+  CLKMODE $010009FB (XINFREQ 20_000_000).  2 DEBUG records, 8 bytes of DEBUG
+  data.  Inline PASM of cap_timed (hub-image longs, little-endian): registers
+  $1E0..$1EF = cmd xfrq xlead per phi hh np budget | late tx tr | addr t m n
+  t1.  SETXFRQ $FD63_C21D; WRFAST #0,addr $FC88_01EB; GETCT t $FD63_D81A;
+  ANDN t,m $F523_D9ED; ADDCT1 t,#0 $FA67_D800; WAITCT1 $FD60_2224 (SD:5287);
+  XINIT cmd,#0 $FCA7_C000; GETCT tx $FD63_D21A; DRVH #32 $FD64_4059 and DRVL
+  #32 $FD64_4058 (SD:5389-5390); ADDCT1 t,hh $FA63_D9E5; DJNZ n,#.pulse
+  $FB6F_DDF8 (9-bit field -8 instructions: back to the ADDCT1 t,#0; the
+  20-bit JMPs of the block are encoded in bytes, +8 and -28); POLLXFI WC $FD70_1624
+  (SD:5280); XSTOP $FCAC_0000.  The timed section (first WAITCT1 to the last
+  DRVL) holds GETCT, MOV, ADDCT1, WAITCT1, DRVH, DRVL, ADD, DJNZ only: no
+  hub instruction.  cap_trans adds WYPIN ycnt,#32 $FC27_C420 after XINIT.
+  If you edit this file, recompile with -l and re-read every row above.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001          ' debugger in cog 0 only
+  CLK_MS          = _clkfreq / 1000
+
+  ' N1 pins: the 4-pin base P32 (group %100), EF-095's construction
+  SRC             = 32                  ' stimulus: plain pin (P) or TRANSITION smart pin (T)
+  REF             = 33                  ' A = relative -1 (P32), unfiltered
+  FXP             = 34                  ' A = relative -2 (P32), %FFF = the filter under test
+  NUL             = 35                  ' plain pin held low: lane 3 must never read 1
+  ' the free pins: P0..P7 and P32..P47
+  PA_LO           = 0
+  PA_N            = 8
+  PB_LO           = 32
+  PB_N            = 16
+  NFREE           = PA_N + PB_N
+
+  ' filter words: HUBSET %0100_..._RRLL_TTTTT (SD:2605, :2784-2792)
+  FILT_BASE       = $4000_0000
+  DEF0            = FILT_BASE | (0 << 7) | (0 << 5) | 0     ' Table 30: filt0 tap 0, 2 flip-flops
+  DEF1            = FILT_BASE | (1 << 7) | (1 << 5) | 5     ' filt1 tap 5, 3 flip-flops
+  DEF2            = FILT_BASE | (2 << 7) | (2 << 5) | 19    ' filt2 tap 19, 5 flip-flops
+  DEF3            = FILT_BASE | (3 << 7) | (3 << 5) | 22    ' filt3 tap 22, 8 flip-flops
+  DEF0_X          = $4000_0000
+  DEF1_X          = $4000_00A5
+  DEF2_X          = $4000_0153
+  DEF3_X          = $4000_01F6
+
+  ' WRPIN words  %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0  (SD:3731, :3757-3765)
+  CFG_TRANS       = P_TRANSITION | P_OE                     ' TT %01, SSSSS %00101
+  CFG_REF         = P_MINUS1_A                              ' A = P32, mode off, no filter
+  CFG_FXN         = P_MINUS2_A                              ' A = P32, mode off, no filter
+  CFG_FX0         = P_MINUS2_A | P_FILT0_AB                 ' %FFF = 100
+  CFG_FX1         = P_MINUS2_A | P_FILT1_AB                 ' %FFF = 101
+  CFG_FX2         = P_MINUS2_A | P_FILT2_AB                 ' %FFF = 110
+  CFG_FX3         = P_MINUS2_A | P_FILT3_AB                 ' %FFF = 111
+  CFG_TRANS_X     = $0000_004A
+  CFG_REF_X       = $7000_0000
+  CFG_FXN_X       = $6000_0000
+  CFG_FX0_X       = $6080_0000
+  CFG_FX1_X       = $60A0_0000
+  CFG_FX2_X       = $60C0_0000
+  CFG_FX3_X       = $60E0_0000
+
+  ' streamer words (SD:1372, :1375, :1383); the count is ORed in at run time
+  CAP4            = X_4P_4DAC1_WFBYTE | X_WRITE_ON | (SRC << 17)   ' group %100, D[19] = 0: base P32
+  CAP1            = X_1P_1DAC1_WFBYTE | X_WRITE_ON                 ' | ppp << 20 | offset << 17
+  CAP32           = X_32P_4DAC8_WFLONG | X_WRITE_ON                ' | ppp << 20
+  CAP4_X          = $E0C0_0000
+  CAP1_X          = $C080_0000
+  CAP32_X         = $F081_0000
+  NCO_1           = $8000_0000          ' one sample per clock (SD:1296); 1:K = NCO_1 >> log2 K
+  NCO_1_16        = $0800_0000
+
+  ' capture buffer
+  BUF_LONGS       = 1024
+  BUF_BYTES       = BUF_LONGS * 4
+  PAD_LONGS       = 16                  ' guard longs after the buffer
+  PAD_FILL        = $A5A5_A5A5
+  SENT            = $A5                 ' 4-pin byte with lane 3 (NUL) high in its upper sample: not producible
+  MAX_CNT         = BUF_BYTES * 2       ' 4-pin samples the buffer holds
+  EMAX            = 12                  ' edges kept per lane
+  FAST_PER        = 64                  ' construction T: clocks per transition
+  BURST_T         = 10                  ' construction T: transitions per capture
+  CNT_T           = 1024                ' construction T: samples
+  XL_SAMPLES      = 64                  ' construction P: samples before the first rise
+  LEAD_PAD        = 64                  ' clocks of margin before the XINIT target
+  TAIL            = 128                 ' samples kept after the last expected FX edge
+  N32_CNT         = 16                  ' N4: 32-pin samples
+  N1P_CNT         = 64                  ' N4: 1-pin samples (8 bytes)
+  N4_FILL         = 48                  ' N4: longs pre-filled before every capture
+  ALT_A           = $A5A5_A5A5
+  ALT_B           = $5A5A_5A5A
+  N4_BUDGET       = 100_000
+  NPATN           = 10                  ' N4 patterns
+  NG1             = 5                   ' N4 1-pin groups: %000 %100 %101 %110 %111
+  EF095_T3        = 37                  ' EF-095: 5 flip-flops at tap 3
+  STACK_N         = 300
+  DONE_V          = $0D0E_0D0E
+  NRUN_MAX        = 470
+  LB_N            = 480
+
+  ' run kinds, filter modes, groups
+  #0, K_CERT, K_TIMED, K_TRANS, K_N4
+  #0, FM_NONE, FM_LEG, FM_SEL
+  #0, G_CERT, G_AF, G_CTLT, G_NIB, G_CTLP, G_SEL, G_ID, G_LAD, G_T3, G_LONG, G_DEF, G_N4
+  R_NONE          = 4                   ' "filter" index meaning FX unfiltered
+
+  ' record longs
+  #0, R_DONE, R_GRP, R_KIND, R_FMODE, R_R, R_L, R_T, R_PHI, R_KLOG, R_NP, R_XS, R_REP
+  R_HW, R_FXW, R_CNT, R_H, R_XLEAD, R_BUDGET, R_SETTLE, R_PAT
+  R_WROTE, R_LATE, R_PAD, R_NULLH, R_NSRC, R_NREF, R_NFX, R_TR, R_TX, R_CERT, R_ESRC
+  R_EREF          = R_ESRC + 4
+  R_EFX           = R_EREF + EMAX
+  REC_W           = R_EFX + EMAX
+
+  ' N4 record: per 32-pin group 4 longs (first sample, change mask, longs written, flags);
+  ' per 1-pin capture 3 longs (bytes 0..3, bytes 4..7, flags); flags bit 0 late, bit 1 pad changed
+  N4_P1           = 32
+  N4W             = N4_P1 + NG1 * 8 * 3
+  ' N4 lane tokens: 0..63 = that pin
+  TK_C            = 100                 ' constant: not a driven pin
+  TK_X            = 101                 ' mixed: not a driven pin
+  TK_U            = 102                 ' unstable or no record
+  #0, H_WRAP, H_LOW
+
+VAR ' ---- Rig State ----
+  long  rec[REC_W]                      ' the current run's record (worker writes)
+  long  tab[NRUN_MAX * REC_W]           ' every N1 run's record
+  long  n4cur[N4W]
+  long  n4tab[NPATN * N4W]
+  long  n4done[NPATN]
+  long  buf[BUF_LONGS + PAD_LONGS]      ' capture buffer, then its guard longs
+  long  wstack[STACK_N]
+  long  nrun, nhung, n4hung, planErr, cfgOk, certMask, certDone
+  long  ctltOk, ctlt3Ok, nibOk, ctlpOk, selOk[4], modelOk, eAll, eStar, n4ctlOk
+  long  lagE[8], lagSt[8]               ' per tap 1..7: implied e and status
+  long  sSet[4]                         ' CTLT3: S_fall (longs 0, 1) and S_rise (2, 3), bits = lags 0..63
+  long  premOk, ePrime, nPrime          ' the e premise at tap 10: held, the e that fits, how many fit
+  long  lp
+  byte  lbuf[LB_N]
+
+PUB main() | j
+'' Check the words, certify the pins, run every cell in a fresh worker,
+'' restore the filters and pins, print the records and the readings.
+''
+
+' Local Variables:
+' @local j - N4 pattern
+
+  print_header()
+  cfgOk := check_words()
+  pins_off()
+  nrun := 0
+  nhung := 0
+  n4hung := 0
+  planErr := 0
+  certMask := -1
+  certDone := FALSE
+  longfill(@n4done, 0, NPATN)
+  if cfgOk
+    run_cert()
+    if certDone and certMask == 0
+      run_n1()
+      repeat j from 0 to NPATN - 1
+        run_n4(j)
+  restore_filters()
+  pins_off()
+  report()
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ===========================================================================
+' SUPERVISOR: run plan (cog 0)
+' ===========================================================================
+PRI run_n1() | rp, l, r, t, i, xs
+' Every N1 cell, in the order of the header's RUN ORDER.
+'
+
+' Local Variables:
+' @local rp - repetition
+' @local l - filter length code 0..3
+' @local r - filter 0..3, R_NONE = unfiltered
+' @local t - tap
+' @local i - phase index
+' @local xs - extra XINIT lead (NIB)
+
+  af_cells(G_AF, FM_NONE)                       ' before any HUBSET by this program
+  repeat rp from 0 to 2
+    leg(G_CTLT, K_TRANS, FM_LEG, R_NONE, 0, 0, 0, 0, rp)
+  repeat l from 0 to 3
+    repeat rp from 0 to 2
+      leg(G_CTLT, K_TRANS, FM_LEG, 0, l, 0, 0, 0, rp)
+  repeat rp from 0 to 2
+    leg(G_CTLT, K_TRANS, FM_LEG, 0, 2, 3, 0, 0, rp)
+  repeat xs from 0 to 3
+    leg(G_NIB, K_TIMED, FM_LEG, R_NONE, 0, 0, 0, xs, 0)
+  repeat rp from 0 to 1
+    leg(G_CTLP, K_TIMED, FM_LEG, R_NONE, 0, 0, 0, 0, rp)
+  repeat l from 0 to 3
+    repeat rp from 0 to 1
+      leg(G_CTLP, K_TIMED, FM_LEG, 0, l, 0, 0, 0, rp)
+  repeat r from 0 to 3
+    repeat rp from 0 to 1
+      leg(G_SEL, K_TIMED, FM_SEL, r, 0, 0, 0, 0, rp)
+  repeat r from 1 to 3
+    repeat l from 0 to 3
+      repeat rp from 0 to 1
+        leg(G_ID, K_TIMED, FM_LEG, r, l, 0, 0, 0, rp)
+  repeat t from 1 to 7
+    repeat l from 0 to 3
+      repeat i from 0 to nph(t) - 1
+        leg(G_LAD, K_TIMED, FM_LEG, 0, l, t, phv(t, i), 0, 0)
+  repeat r from 1 to 3
+    repeat l from 0 to 3
+      repeat i from 0 to 7
+        leg(G_T3, K_TIMED, FM_LEG, r, l, 3, i, 0, 0)
+  repeat t from 0 to 1
+    repeat l from 0 to 1
+      repeat i from 0 to 2
+        leg(G_LONG, K_TIMED, FM_LEG, 0, l * 3, 10 + t * 4, phv(10 + t * 4, i), 0, 0)
+  af_cells(G_DEF, FM_LEG)                       ' the same cells after HUBSET of the Table 30 words
+
+PRI af_cells(g, fm) | i, rp
+' The as-found (FM_NONE) or explicit-default (FM_LEG with the Table 30
+' words) cells: each filter at its Table 30 length and tap.
+'
+' @param g - G_AF or G_DEF
+' @param fm - FM_NONE or FM_LEG
+
+' Local Variables:
+' @local i - phase index
+' @local rp - repetition
+
+  repeat rp from 0 to 1
+    leg(g, K_TIMED, fm, 0, 0, 0, 0, 0, rp)
+  repeat i from 0 to nph(5) - 1
+    leg(g, K_TIMED, fm, 1, 1, 5, phv(5, i), 0, 0)
+  repeat i from 0 to nph(19) - 1
+    leg(g, K_TIMED, fm, 2, 2, 19, phv(19, i), 0, 0)
+  repeat i from 0 to nph(22) - 1
+    leg(g, K_TIMED, fm, 3, 3, 22, phv(22, i), 0, 0)
+
+PRI leg(g, kind, fm, r, l, t, phi, xs, rp) | nf, per, klog, np, hh, cnt, lim
+' Plan one N1 cell, run it in a fresh worker, store its record.
+'
+' @param g - group
+' @param kind - K_TIMED or K_TRANS
+' @param fm - filter mode
+' @param r - filter under test, R_NONE = FX unfiltered
+' @param l - length code 0..3
+' @param t - tap
+' @param phi - phase of every edge against 2^t (K_TIMED)
+' @param xs - extra clocks of XINIT lead
+' @param rp - repetition
+
+' Local Variables:
+' @local nf - flip-flops
+' @local per - 2^t
+' @local klog - log2 of clocks per sample
+' @local np - pulses
+' @local hh - clocks between edges
+' @local cnt - samples
+' @local lim - run limit in ms
+
+  if nrun >= NRUN_MAX
+    planErr++
+    return
+  nf := nff(l)
+  per := 1 << t
+  if kind == K_TRANS
+    klog := 0
+    np := 0
+    hh := FAST_PER
+    cnt := CNT_T
+  else
+    klog := 0
+    np := 2
+    if t > 7
+      klog := t - 7
+      np := 1
+    hh := ((nf + 2) * per) #> 64        ' a multiple of 2^t in every case (64 for 2^t <= 64)
+    cnt := XL_SAMPLES + (2 * np - 1) * (hh >> klog) + (((nf + 1) * per) >> klog) + TAIL
+    cnt := (cnt + 7) & !7
+  if cnt > MAX_CNT
+    planErr++
+    return
+  longfill(@rec, 0, REC_W)
+  rec[R_GRP] := g
+  rec[R_KIND] := kind
+  rec[R_FMODE] := fm
+  rec[R_R] := r
+  rec[R_L] := l
+  rec[R_T] := t
+  rec[R_PHI] := phi
+  rec[R_KLOG] := klog
+  rec[R_NP] := np
+  rec[R_XS] := xs
+  rec[R_REP] := rp
+  rec[R_HW] := 0
+  if r < R_NONE
+    rec[R_HW] := fword(r, l, t)
+  rec[R_FXW] := fx_word(r)
+  rec[R_CNT] := cnt
+  rec[R_H] := hh
+  rec[R_XLEAD] := (XL_SAMPLES << klog) + xs
+  rec[R_BUDGET] := (cnt << klog) + 200_000
+  if kind == K_TRANS
+    rec[R_SETTLE] := 1000
+  else
+    rec[R_SETTLE] := 100 + (2 * (nf + 2) * per) / 200
+  lim := 300 + 2 * (rec[R_SETTLE] / 1000 + (2 * per + rec[R_XLEAD] + (cnt << klog)) / 200_000)
+  if not launch(lim)
+    nhung++
+  longmove(@tab[nrun * REC_W], @rec, REC_W)
+  nrun++
+
+PRI run_cert()
+' The CERT run: the 24 free pins at a 15 kOhm low, read back.
+'
+
+  longfill(@rec, 0, REC_W)
+  rec[R_GRP] := G_CERT
+  rec[R_KIND] := K_CERT
+  certDone := launch(100)
+  if certDone
+    certMask := rec[R_CERT]
+
+PRI run_n4(j) | ok
+' One N4 pattern run.
+'
+' @param j - pattern 0..NPATN-1
+
+' Local Variables:
+' @local ok - the worker finished
+
+  longfill(@rec, 0, REC_W)
+  longfill(@n4cur, 0, N4W)
+  rec[R_GRP] := G_N4
+  rec[R_KIND] := K_N4
+  rec[R_PAT] := j
+  ok := launch(500)
+  if not ok
+    n4hung++
+  longmove(@n4tab[j * N4W], @n4cur, N4W)
+  n4done[j] := ok
+
+PRI launch(limMs) : ok | cog, t0, ms
+' Start a fresh worker on rec, wait for DONE up to limMs, stop the cog.
+'
+' @param limMs - the run's limit in milliseconds
+' @returns ok - TRUE when the worker wrote DONE in time
+
+' Local Variables:
+' @local cog - the worker's cog
+' @local t0 - CT at the start of the current millisecond
+' @local ms - milliseconds waited
+
+  rec[R_DONE] := 0
+  pins_off()
+  ok := FALSE
+  cog := cogspin(NEWCOG, worker(), @wstack)
+  if cog >= 0
+    t0 := getct()
+    ms := 0
+    repeat
+      if rec[R_DONE] == DONE_V
+        ok := TRUE
+        quit
+      if getct() - t0 >= CLK_MS
+        t0 += CLK_MS
+        ms++
+        if ms > limMs
+          quit
+    cogstop(cog)                        ' DONE is the worker's last write; stopping it is safe either way
+  pins_off()
+
+PRI pins_off()
+' DIR 0 and WRPIN 0 on every free pin.
+'
+
+  pinclear(PA_LO addpins PA_N - 1)
+  pinclear(PB_LO addpins PB_N - 1)
+
+PRI restore_filters()
+' The four Table 30 words (SD:2797-2847).
+'
+
+  hubset(DEF0)
+  hubset(DEF1)
+  hubset(DEF2)
+  hubset(DEF3)
+
+' ===========================================================================
+' WORKER (a fresh Spin2 cog per run).  Records raw values only.
+' ===========================================================================
+PRI worker()
+' Run the cell described in rec; write DONE last.
+'
+
+  case rec[R_KIND]
+    K_CERT:
+      rec[R_CERT] := cert_pins()
+    K_TIMED, K_TRANS:
+      n1_run()
+    K_N4:
+      n4_run()
+  rec[R_DONE] := DONE_V
+
+PRI cert_pins() : busy
+' Hold the 24 free pins at a 15 kOhm low and read them back.
+'
+' @returns busy - bit i set when free pin i read 1 (bit 0 = P0, bit 8 = P32)
+
+  pinclear(PA_LO addpins PA_N - 1)
+  pinclear(PB_LO addpins PB_N - 1)
+  wrpin(PA_LO addpins PA_N - 1, P_LOW_15K)
+  wrpin(PB_LO addpins PB_N - 1, P_LOW_15K)
+  pinlow(PA_LO addpins PA_N - 1)
+  pinlow(PB_LO addpins PB_N - 1)
+  waitms(1)
+  busy := pinread(PA_LO addpins PA_N - 1) | (pinread(PB_LO addpins PB_N - 1) << PA_N)
+  pinclear(PA_LO addpins PA_N - 1)
+  pinclear(PB_LO addpins PB_N - 1)
+
+PRI set_filters() | fm, r, q
+' The run's filter settings: none (as found), the leg's word for its filter
+' and the Table 30 words for the other three, or the SEL settings.
+'
+
+' Local Variables:
+' @local fm - filter mode
+' @local r - filter under test
+' @local q - filter being set
+
+  fm := rec[R_FMODE]
+  r := rec[R_R]
+  if fm == FM_LEG
+    repeat q from 0 to 3
+      if q == r
+        hubset(rec[R_HW])
+      else
+        hubset(def_word(q))
+  elseif fm == FM_SEL
+    repeat q from 0 to 3
+      if q == r
+        hubset(fword(q, 0, 0))          ' 2 flip-flops, tap 0: lag 3 (EF-095)
+      else
+        hubset(fword(q, 3, 0))          ' 8 flip-flops, tap 0: lag 9 (EF-095)
+
+PRI n1_run() | kind, cmd, xfrq, late, tx, tr
+' One N1 capture: filters, pins, settle, capture, release, edge scan.
+'
+
+' Local Variables:
+' @local kind - K_TIMED or K_TRANS
+' @local cmd - streamer word
+' @local xfrq - NCO value
+' @local late - XFI not seen within the budget
+' @local tx - CT after XINIT
+' @local tr - the rise target (K_TIMED)
+
+  kind := rec[R_KIND]
+  set_filters()
+  pinclear(SRC addpins 3)
+  if kind == K_TRANS
+    wrpin(SRC, CFG_TRANS)               ' P_OE: the smart pin drives the pin
+    wxpin(SRC, FAST_PER)
+    pinlow(SRC)                         ' DIR high: enabled; WYPIN starts it (EF-011)
+  else
+    pinlow(SRC)                         ' plain pin, OUT low
+  wrpin(REF, CFG_REF)                   ' DIR stays low on both monitors
+  wrpin(FXP, rec[R_FXW])
+  pinlow(NUL)
+  waitus(rec[R_SETTLE])                 ' input low for 2 * (N + 2) * 2^T clocks: filter settled low
+  bytefill(@buf, SENT, BUF_BYTES)
+  longfill(@buf[BUF_LONGS], PAD_FILL, PAD_LONGS)
+  cmd := CAP4 | rec[R_CNT]
+  xfrq := NCO_1 >> rec[R_KLOG]
+  tr := 0
+  if kind == K_TRANS
+    late, tx := cap_trans(cmd, xfrq, BURST_T, rec[R_BUDGET])
+  else
+    late, tx, tr := cap_timed(cmd, xfrq, rec[R_XLEAD], 1 << rec[R_T], rec[R_PHI], rec[R_H], rec[R_NP], rec[R_BUDGET])
+  pinclear(SRC addpins 3)
+  rec[R_LATE] := late
+  rec[R_TX] := tx
+  rec[R_TR] := tr
+  scan()
+
+PRI cap_timed(cmd, xfrq, xlead, per, phi, hh, np, budget) : late, tx, tr | addr, t, m, n, t1
+' Construction P: XINIT at the target minus xlead, then np pulses on SRC,
+' every edge at a CT target = a multiple of per plus phi (hh is a multiple of
+' per), then a bounded wait for XFI and the FIFO drain.
+'
+' @param cmd - streamer word
+' @param xfrq - NCO value
+' @param xlead - clocks from XINIT to the first rise
+' @param per - 2^tap
+' @param phi - phase 0..per-1
+' @param hh - clocks between edges
+' @param np - pulses
+' @param budget - clocks allowed from XINIT to XFI
+' @returns late - 1 when XFI was not seen within the budget
+' @returns tx - CT just after XINIT
+' @returns tr - the first rise target
+
+' Local Variables:
+' @local addr - hub address of the buffer
+' @local t - CT target
+' @local m - per - 1
+' @local n - pulses left
+' @local t1 - CT in the wait loop
+
+  addr := @buf
+  late := 0
+  org
+        setxfrq xfrq
+        wrfast  #0, addr
+        mov     m, per
+        sub     m, #1
+        getct   t
+        add     t, xlead
+        add     t, #LEAD_PAD
+        andn    t, m                    ' down to a multiple of per ...
+        add     t, per                  ' ... the next one up ...
+        add     t, phi                  ' ... plus the phase: the first rise
+        mov     tr, t
+        sub     t, xlead                ' the XINIT target
+        addct1  t, #0
+        waitct1
+        xinit   cmd, #0                 ' starts the capture (clears XFI, SD:2181)
+        getct   tx
+        mov     t, tr
+        mov     n, np
+.pulse  addct1  t, #0                   ' CT1 = the rise
+        waitct1
+        drvh    #SRC
+        addct1  t, hh                   ' CT1 = the fall
+        waitct1
+        drvl    #SRC
+        add     t, hh                   ' the next rise
+        djnz    n, #.pulse
+.wait   getct   t1
+        sub     t1, tx
+        cmp     t1, budget      wc
+  if_nc mov     late, #1
+  if_nc jmp     #.done
+        pollxfi                 wc
+  if_nc jmp     #.wait
+.done   waitx   ##10_000
+        xstop
+  end
+
+PRI cap_trans(cmd, xfrq, ycnt, budget) : late, tx | addr, t1
+' Construction T (EF-095's capture): XINIT, then WYPIN starts the
+' TRANSITION burst; bounded wait for XFI; FIFO drain.
+'
+' @param cmd - streamer word
+' @param xfrq - NCO value
+' @param ycnt - transitions
+' @param budget - clocks allowed from XINIT to XFI
+' @returns late - 1 when XFI was not seen within the budget
+' @returns tx - CT just after XINIT
+
+' Local Variables:
+' @local addr - hub address of the buffer
+' @local t1 - CT in the wait loop
+
+  addr := @buf
+  late := 0
+  org
+        setxfrq xfrq
+        wrfast  #0, addr
+        xinit   cmd, #0
+        getct   tx
+        wypin   ycnt, #SRC
+.wait   getct   t1
+        sub     t1, tx
+        cmp     t1, budget      wc
+  if_nc mov     late, #1
+  if_nc jmp     #.done
+        pollxfi                 wc
+  if_nc jmp     #.wait
+.done   waitx   ##10_000
+        xstop
+  end
+
+PRI cap_static(cmd, xfrq, budget) : late | addr, tx, t1
+' N4: one capture with no stimulus; bounded wait for XFI; FIFO drain.
+'
+' @param cmd - streamer word
+' @param xfrq - NCO value
+' @param budget - clocks allowed from XINIT to XFI
+' @returns late - 1 when XFI was not seen within the budget
+
+' Local Variables:
+' @local addr - hub address of the buffer
+' @local tx - CT just after XINIT
+' @local t1 - CT in the wait loop
+
+  addr := @buf
+  late := 0
+  org
+        setxfrq xfrq
+        wrfast  #0, addr
+        xinit   cmd, #0
+        getct   tx
+.wait   getct   t1
+        sub     t1, tx
+        cmp     t1, budget      wc
+  if_nc mov     late, #1
+  if_nc jmp     #.done
+        pollxfi                 wc
+  if_nc jmp     #.wait
+.done   waitx   ##10_000
+        xstop
+  end
+
+PRI scan() | nb, i, b, h, s, prev, ch, n, ns, nr, nx, nh, w
+' The raw record of a 4-pin capture: every edge of lanes 0..2 as
+' (sample << 1) | new level (low nibble = the earlier sample, EF-095), NUL
+' highs, bytes written over the whole buffer, the pad.
+'
+
+' Local Variables:
+' @local nb - bytes the capture should write
+' @local i - byte index
+' @local b - a byte
+' @local h - nibble 0 (earlier) or 1
+' @local s - a sample
+' @local prev - the previous sample (-1 before the first)
+' @local ch - changed lanes
+' @local n - sample index << 1
+' @local ns - SRC edges
+' @local nr - REF edges
+' @local nx - FX edges
+' @local nh - NUL highs
+' @local w - bytes not equal to the fill
+
+  nb := rec[R_CNT] >> 1
+  prev := -1
+  ns := 0
+  nr := 0
+  nx := 0
+  nh := 0
+  repeat i from 0 to nb - 1
+    b := byte[@buf][i]
+    repeat h from 0 to 1
+      s := (b >> (h << 2)) & $F
+      if prev >= 0
+        ch := s ^ prev
+        if ch <> 0
+          n := ((i << 1) + h) << 1
+          if ch & 1
+            if ns < 4
+              rec[R_ESRC + ns] := n | (s & 1)
+            ns++
+          if ch & 2
+            if nr < EMAX
+              rec[R_EREF + nr] := n | ((s >> 1) & 1)
+            nr++
+          if ch & 4
+            if nx < EMAX
+              rec[R_EFX + nx] := n | ((s >> 2) & 1)
+            nx++
+      nh += (s >> 3) & 1
+      prev := s
+  rec[R_NSRC] := ns
+  rec[R_NREF] := nr
+  rec[R_NFX] := nx
+  rec[R_NULLH] := nh
+  w := 0
+  repeat i from 0 to BUF_BYTES - 1
+    if byte[@buf][i] <> SENT
+      w++
+  rec[R_WROTE] := w
+  rec[R_PAD] := 1
+  repeat i from 0 to PAD_LONGS - 1
+    if buf[BUF_LONGS + i] <> PAD_FILL
+      rec[R_PAD] := 0
+
+PRI n4_run() | pv, g, k, chg, w, f, gi, off, base
+' One N4 pattern: drive the 24 free pins, capture every group in the 32-pin
+' mode and the five 1-pin groups at every offset, record raw words.
+'
+
+' Local Variables:
+' @local pv - the pattern, bit i = free pin i
+' @local g - %ppp
+' @local k - long index
+' @local chg - lanes that changed during the capture
+' @local w - longs not equal to the fill
+' @local f - flags: bit 0 late, bit 1 pad changed
+' @local gi - 1-pin group index
+' @local off - 1-pin offset
+' @local base - record index
+
+  pv := pat_vec(rec[R_PAT])
+  pinclear(PA_LO addpins PA_N - 1)
+  pinclear(PB_LO addpins PB_N - 1)
+  pinwrite(PA_LO addpins PA_N - 1, pv & $FF)
+  pinwrite(PB_LO addpins PB_N - 1, (pv >> PA_N) & $FFFF)
+  waitms(2)
+  repeat g from 0 to 7
+    alt_fill()
+    f := cap_static(CAP32 | (g << 20) | N32_CNT, NCO_1_16, N4_BUDGET)
+    chg := 0
+    repeat k from 1 to N32_CNT - 1
+      chg |= buf[k] ^ buf[0]
+    w := 0
+    repeat k from 0 to N32_CNT - 1
+      if buf[k] <> alt_val(k)
+        w++
+    repeat k from N32_CNT to N32_CNT + PAD_LONGS - 1
+      if buf[k] <> alt_val(k)
+        f |= 2
+    n4cur[g * 4] := buf[0]
+    n4cur[g * 4 + 1] := chg
+    n4cur[g * 4 + 2] := w
+    n4cur[g * 4 + 3] := f
+  repeat gi from 0 to NG1 - 1
+    g := g1_grp(gi)
+    repeat off from 0 to 7
+      alt_fill()
+      f := cap_static(CAP1 | (g << 20) | (off << 17) | N1P_CNT, NCO_1_16, N4_BUDGET)
+      repeat k from 2 to 2 + PAD_LONGS - 1
+        if buf[k] <> alt_val(k)
+          f |= 2
+      base := N4_P1 + (gi * 8 + off) * 3
+      n4cur[base] := buf[0]
+      n4cur[base + 1] := buf[1]
+      n4cur[base + 2] := f
+  pinclear(PA_LO addpins PA_N - 1)
+  pinclear(PB_LO addpins PB_N - 1)
+
+PRI alt_fill() | k
+' Fill the first N4_FILL longs alternately with ALT_A and ALT_B.
+'
+
+' Local Variables:
+' @local k - long index
+
+  repeat k from 0 to N4_FILL - 1
+    buf[k] := alt_val(k)
+
+PRI alt_val(k) : v
+' @param k - long index
+' @returns v - the fill value of that long
+
+  if k & 1
+    v := ALT_B
+  else
+    v := ALT_A
+
+' ===========================================================================
+' TABLES
+' ===========================================================================
+PRI nff(l) : n
+' @param l - length code 0..3
+' @returns n - flip-flops (SD:2790)
+
+  n := lookupz(l & 3: 2, 3, 5, 8)
+
+PRI fword(r, l, t) : w
+' @param r - filter 0..3
+' @param l - length code
+' @param t - tap
+' @returns w - the HUBSET word (SD:2605)
+
+  w := FILT_BASE | (r << 7) | (l << 5) | t
+
+PRI def_word(q) : w
+' @param q - filter 0..3
+' @returns w - its Table 30 word
+
+  w := lookupz(q: DEF0, DEF1, DEF2, DEF3)
+
+PRI fx_word(r) : w
+' @param r - filter 0..3 or R_NONE
+' @returns w - FX's WRPIN word
+
+  w := lookupz(r: CFG_FX0, CFG_FX1, CFG_FX2, CFG_FX3, CFG_FXN)
+
+PRI nph(t) : n
+' @param t - tap
+' @returns n - phases measured at that tap
+
+  if t == 0
+    n := 1
+  elseif t <= 4
+    n := 1 << t
+  elseif t <= 7
+    n := 11
+  else
+    n := 3
+
+PRI phv(t, i) : phi | p
+' @param t - tap
+' @param i - phase index
+' @returns phi - the phase
+
+' Local Variables:
+' @local p - 2^t
+
+  p := 1 << t
+  if t <= 4
+    phi := i
+  elseif t <= 7
+    phi := lookupz(i: 0, 1, 2, 3, p >> 2, p >> 1, (p >> 2) * 3, p - 4, p - 3, p - 2, p - 1)
+  else
+    phi := lookupz(i: p >> 2, p >> 1, (p >> 2) * 3)
+
+PRI pat_vec(j) : pv | i, c, b
+' @param j - N4 pattern 0..9
+' @returns pv - bit i = level of free pin i
+
+' Local Variables:
+' @local i - free pin index
+' @local c - its code
+' @local b - its level
+
+  pv := 0
+  repeat i from 0 to NFREE - 1
+    c := i + 1
+    if j < 5
+      b := (c >> j) & 1
+    else
+      b := ((c >> (j - 5)) & 1) ^ 1
+    pv |= b << i
+
+PRI fpin(i) : p
+' @param i - free pin index 0..23
+' @returns p - the pin number
+
+  if i < PA_N
+    p := PA_LO + i
+  else
+    p := PB_LO + i - PA_N
+
+PRI pidx(p) : i
+' @param p - pin number 0..63
+' @returns i - free pin index, or -1
+
+  i := -1
+  if p >= PA_LO and p < PA_LO + PA_N
+    i := p - PA_LO
+  elseif p >= PB_LO and p < PB_LO + PB_N
+    i := p - PB_LO + PA_N
+
+PRI g1_grp(gi) : g
+' @param gi - 1-pin group index
+' @returns g - its %ppp
+
+  g := lookupz(gi: 0, 4, 5, 6, 7)
+
+' ===========================================================================
+' WORD CHECK AND HEADER (cog 0)
+' ===========================================================================
+PRI check_words() : ok
+' Gate CFG: every composed word against its decoded value.
+'
+' @returns ok - TRUE when all agree
+
+  ok := TRUE
+  if CFG_TRANS <> CFG_TRANS_X or CFG_REF <> CFG_REF_X or CFG_FXN <> CFG_FXN_X
+    ok := FALSE
+  if CFG_FX0 <> CFG_FX0_X or CFG_FX1 <> CFG_FX1_X or CFG_FX2 <> CFG_FX2_X or CFG_FX3 <> CFG_FX3_X
+    ok := FALSE
+  if CAP4 <> CAP4_X or CAP1 <> CAP1_X or CAP32 <> CAP32_X
+    ok := FALSE
+  if DEF0 <> DEF0_X or DEF1 <> DEF1_X or DEF2 <> DEF2_X or DEF3 <> DEF3_X
+    ok := FALSE
+  if SRC <> 32 or REF <> SRC + 1 or FXP <> SRC + 2 or NUL <> SRC + 3
+    ok := FALSE
+  ls(string("WORDS: TRANS "))
+  lh(CFG_TRANS)
+  la(string(" REF "))
+  lh(CFG_REF)
+  la(string(" FX- "))
+  lh(CFG_FXN)
+  la(string(" FX0..3 "))
+  lh(CFG_FX0)
+  lc(" ")
+  lh(CFG_FX1)
+  lc(" ")
+  lh(CFG_FX2)
+  lc(" ")
+  lh(CFG_FX3)
+  la(string(" | CAP4 "))
+  lh(CAP4)
+  la(string(" CAP1 "))
+  lh(CAP1)
+  la(string(" CAP32 "))
+  lh(CAP32)
+  la(string(" | DEF0..3 "))
+  lh(DEF0)
+  lc(" ")
+  lh(DEF1)
+  lc(" ")
+  lh(DEF2)
+  lc(" ")
+  lh(DEF3)
+  lo()
+  if not ok
+    p0(string("RIG FAIL CFG: a composed word differs from its decoded value - nothing runs"))
+
+PRI print_header()
+' The rig identity and the pre-registered readings, before any run.
+'
+
+  p0(string("=== test-evidence-trust-pn-filter-lag-wrap-order (P-N, VO-J-086 N1 + N4; pnut-ts v1.55.12 -d; 200 MHz; nothing attached) ==="))
+  p0(string("PINS: N1 P32 SRC, P33 REF (A = rel -1, unfiltered), P34 FX (A = rel -2, %FFF under test), P35 NUL low; N4 drives P0..P7, P32..P47; 32-pin capture READS P8..P31, P48..P63 (raw only)"))
+  p0(string("N1 model: lag = (N-1)*2^T + ((e - phase) mod 2^T) + 2, e one integer; tap 0 -> N + 1 (EF-095). Lag = (FX edge - REF edge) samples * K clocks."))
+  p0(string("N1 readings: CTLT/CTLP REPRODUCED | NIB PASSED | SEL r SELECTS FILT r / READS ANOTHER FILTER / OTHER | ID r IDENTICAL TO FILT0 AT TAP 0 / DIFFERS"))
+  p0(string("  LAD T MODEL HOLDS e = x / OUT OF BAND / e VARIES | MODEL HOLDS FOR TAPS 1..7 / INCONSISTENT / FAILS | T3 r SAME AS FILT0 AT TAP 3 / DIFFERS"))
+  p0(string("  PREMISE e in -64..63 (tap 10) HOLDS / FAILS / NOT ESTABLISHED | LONG and DEF r AGREES WITH THE MODEL / AGREES AT e = x NOT eStar (tap 10) / DIFFERS / NO PREDICTION"))
+  p0(string("  AF r AS FOUND = TABLE 30 DEFAULT / AS FOUND DIFFERS | each also NO READING / WITHHELD"))
+  p0(string("N4 readings per wrap group: WRAP (lane n = P((8*ppp+n) mod 64)) | LOW SEGMENT FIRST (lanes 0.. = P0..) | OTHER | NO READING | WITHHELD"))
+  p0(string("  1-pin: the same, or LOW EXCLUDED - NO DRIVEN PIN AT ANY OFFSET; OFFSET k = 32-PIN LANE k / DIFFERS / NOT COMPARED"))
+  p0(string("  Lanes of P8..P31, P48..P63 are asked only whether they carry a rig code. Gates: CFG CERT CAR CTLT CTLT3 NIB CTLP SEL N4CTL, judged before any reading."))
+  p0(string("HUBSET: filter words only (%0100); each run sets all four filters (as-found runs set none); the Table 30 words are restored at the end."))
+
+' ===========================================================================
+' REPORT (cog 0): raw lines, gates, readings
+' ===========================================================================
+PRI report() | ri, r, t
+' Print everything; every verdict after the raw values it rests on.
+'
+
+' Local Variables:
+' @local ri - run index
+' @local r - filter
+' @local t - tap
+
+  if not cfgOk
+    return
+  if not certDone
+    p0(string("RIG FAIL CERT: the CERT worker did not finish - nothing else ran"))
+    return
+  if certMask <> 0
+    ls(string("STOP: free pins not free - read 1 under the 15k low, mask (bit 0 = P0, bit 8 = P32) "))
+    lh(certMask)
+    lo()
+    p0(string("   Nothing was driven hard. Detach whatever is on those pins and run again."))
+    return
+  p0(string("CERT passed: P0..P7, P32..P47 all read 0 under the 15k low"))
+  ls(string("RUNS: "))
+  ld(nrun)
+  la(string(" N1 runs, "))
+  ld(nhung)
+  la(string(" HUNG; N4 runs 10, "))
+  ld(n4hung)
+  la(string(" HUNG; plan errors "))
+  ld(planErr)
+  lo()
+  if planErr <> 0
+    p0(string("RIG FAIL PLAN: a cell did not fit the buffer or the run table - the missing cells read NO READING"))
+  p0(string("--- N1 RAW (edges = sample << 1 | new level; lag = (FX - REF) samples * K clocks, computed by cog 0) ---"))
+  repeat ri from 0 to nrun - 1
+    raw_line(ri)
+  p0(string("--- N1 GATES ---"))
+  ctltOk := v_ctlt()
+  nibOk := v_nib()
+  ctlpOk := v_ctlp()
+  repeat r from 0 to 3
+    selOk[r] := v_sel(r)
+  ctlt3Ok := v_ctlt3()                  ' every gate is known before any reading prints
+  p0(string("--- N1 TAP LADDER (filt0, construction P) ---"))
+  v_ladder()
+  p0(string("--- N1 READINGS ---"))
+  repeat r from 1 to 3
+    v_id(r)
+  repeat r from 1 to 3
+    v_t3(r)
+  v_prem()
+  repeat t from 0 to 1
+    v_long(10 + t * 4, 0)
+    v_long(10 + t * 4, 3)
+  repeat r from 0 to 3
+    v_def(r)
+  repeat r from 0 to 3
+    v_af(r)
+  v_n4()
+  p0(string("RESTORE: the four Table 30 filter words re-issued by cog 0; P0..P7, P32..P47 cleared (DIR 0, WRPIN 0)"))
+  ls(string("=== GATES: CFG 1 CERT 1 CTLT "))
+  ld(ctltOk & 1)
+  la(string(" CTLT3 "))
+  ld(ctlt3Ok & 1)
+  la(string(" NIB "))
+  ld(nibOk & 1)
+  la(string(" CTLP "))
+  ld(ctlpOk & 1)
+  la(string(" SEL "))
+  repeat r from 0 to 3
+    ld(selOk[r] & 1)
+  la(string(" N4CTL "))
+  ld(n4ctlOk & 1)
+  la(string(" (1 = passed) ==="))
+  lo()
+
+PRI fv(ri, f) : v
+' @param ri - run index
+' @param f - record long
+' @returns v - its value
+
+  v := tab[ri * REC_W + f]
+
+PRI eref(ri, k) : v
+' @param ri - run index
+' @param k - edge
+' @returns v - REF edge k
+
+  v := tab[ri * REC_W + R_EREF + k]
+
+PRI efx(ri, k) : v
+' @param ri - run index
+' @param k - edge
+' @returns v - FX edge k
+
+  v := tab[ri * REC_W + R_EFX + k]
+
+PRI lagk(ri, k) : v
+' @param ri - run index
+' @param k - edge
+' @returns v - lag of edge k in clocks
+
+  v := ((efx(ri, k) >> 1) - (eref(ri, k) >> 1)) << fv(ri, R_KLOG)
+
+PRI nedge(ri) : n
+' @param ri - run index
+' @returns n - edges compared (REF and FX, at most EMAX)
+
+  n := fv(ri, R_NREF) <# fv(ri, R_NFX) <# EMAX
+
+PRI car(ri) : ok
+' Gate CAR for one run (see the header).
+'
+' @param ri - run index
+' @returns ok - TRUE when the capture is a usable carrier
+
+  ok := car_x(ri, TRUE)
+
+PRI car_x(ri, bFx) : ok | n, k, hk, per
+' Gate CAR, with or without its FX checks.
+'
+' @param ri - run index
+' @param bFx - TRUE: also FX edge count and directions; FALSE: the REF carrier only
+' @returns ok - TRUE when the checks hold
+
+' Local Variables:
+' @local n - REF edges
+' @local k - edge
+' @local hk - samples between REF edges
+' @local per - 2^tap
+
+  ok := TRUE
+  if fv(ri, R_DONE) <> DONE_V
+    ok := FALSE
+  if fv(ri, R_WROTE) <> fv(ri, R_CNT) >> 1 or fv(ri, R_LATE) <> 0 or fv(ri, R_PAD) <> 1 or fv(ri, R_NULLH) <> 0
+    ok := FALSE
+  n := fv(ri, R_NREF)
+  if bFx and fv(ri, R_NFX) <> n
+    ok := FALSE
+  if fv(ri, R_KIND) == K_TRANS
+    if n < 8 or n > EMAX
+      ok := FALSE
+      return
+    hk := FAST_PER
+  else
+    if n <> 2 * fv(ri, R_NP) or fv(ri, R_NSRC) <> n or n < 2
+      ok := FALSE
+      return
+    hk := fv(ri, R_H) >> fv(ri, R_KLOG)
+    per := 1 << fv(ri, R_T)
+    if (fv(ri, R_TR) & (per - 1)) <> fv(ri, R_PHI)
+      ok := FALSE
+    if (eref(ri, 0) & 1) <> 1
+      ok := FALSE
+  repeat k from 0 to n - 1
+    if bFx and (efx(ri, k) & 1) <> (eref(ri, k) & 1)
+      ok := FALSE
+    if k > 0
+      if (eref(ri, k) >> 1) - (eref(ri, k - 1) >> 1) <> hk
+        ok := FALSE
+      if (eref(ri, k) & 1) == (eref(ri, k - 1) & 1)
+        ok := FALSE
+
+PRI all_lags(ri, want) : ok | k, n
+' @param ri - run index
+' @param want - the lag every edge must have
+' @returns ok - TRUE when CAR holds and every compared edge has lag want
+
+' Local Variables:
+' @local k - edge
+' @local n - edges
+
+  ok := car(ri)
+  n := nedge(ri)
+  if n < 1
+    ok := FALSE
+    return
+  repeat k from 0 to n - 1
+    if lagk(ri, k) <> want
+      ok := FALSE
+
+PRI raw_line(ri) | k, n, per
+' One RAW line: the cell, then its record, then the lags cog 0 derives.
+'
+' @param ri - run index
+
+' Local Variables:
+' @local k - edge
+' @local n - edges
+' @local per - 2^tap
+
+  ls(string("RAW #"))
+  ld(ri)
+  lc(" ")
+  la(gname(fv(ri, R_GRP)))
+  la(string(" f"))
+  if fv(ri, R_R) == R_NONE
+    lc("-")
+  else
+    ld(fv(ri, R_R))
+  la(string(" L"))
+  ld(fv(ri, R_L))
+  la(string(" T"))
+  ld(fv(ri, R_T))
+  la(string(" ph"))
+  ld(fv(ri, R_PHI))
+  la(string(" K"))
+  ld(1 << fv(ri, R_KLOG))
+  la(string(" xs"))
+  ld(fv(ri, R_XS))
+  la(string(" r"))
+  ld(fv(ri, R_REP))
+  if fv(ri, R_DONE) <> DONE_V
+    la(string(" HUNG"))
+  la(string(" | done "))
+  ld((fv(ri, R_DONE) == DONE_V) & 1)
+  la(string(" bytes "))
+  ld(fv(ri, R_WROTE))
+  lc("/")
+  ld(fv(ri, R_CNT) >> 1)
+  la(string(" late "))
+  ld(fv(ri, R_LATE))
+  la(string(" pad "))
+  ld(fv(ri, R_PAD))
+  la(string(" null "))
+  ld(fv(ri, R_NULLH))
+  la(string(" | src "))
+  ld(fv(ri, R_NSRC))
+  lc(":")
+  n := fv(ri, R_NSRC) <# 4
+  if n > 0
+    repeat k from 0 to n - 1
+      lc(" ")
+      ld(fv(ri, R_ESRC + k))
+  la(string(" | ref "))
+  ld(fv(ri, R_NREF))
+  lc(":")
+  n := fv(ri, R_NREF) <# EMAX
+  if n > 0
+    repeat k from 0 to n - 1
+      lc(" ")
+      ld(eref(ri, k))
+  la(string(" | fx "))
+  ld(fv(ri, R_NFX))
+  lc(":")
+  n := fv(ri, R_NFX) <# EMAX
+  if n > 0
+    repeat k from 0 to n - 1
+      lc(" ")
+      ld(efx(ri, k))
+  if fv(ri, R_KIND) == K_TIMED
+    per := 1 << fv(ri, R_T)
+    la(string(" | tr&(P-1) "))
+    ld(fv(ri, R_TR) & (per - 1))
+    la(string(" tr-tx "))
+    ld(fv(ri, R_TR) - fv(ri, R_TX))
+  la(string(" | lag"))
+  n := nedge(ri)
+  if n > 0
+    repeat k from 0 to n - 1
+      lc(" ")
+      ld(lagk(ri, k))
+  if car(ri)
+    la(string(" | CAR ok"))
+  else
+    la(string(" | CAR FAIL"))
+  lo()
+
+PRI v_ctlt() : ok | ri, cnt, want
+' Gate CTLT: construction T at tap 0 reproduces EF-095.
+'
+' @returns ok - TRUE when it does
+
+' Local Variables:
+' @local ri - run index
+' @local cnt - runs judged
+' @local want - the expected lag
+
+  ok := TRUE
+  cnt := 0
+  repeat ri from 0 to nrun - 1
+    if fv(ri, R_GRP) == G_CTLT and fv(ri, R_T) == 0
+      cnt++
+      if fv(ri, R_R) == R_NONE
+        want := 0
+      else
+        want := nff(fv(ri, R_L)) + 1
+      if not all_lags(ri, want)
+        ok := FALSE
+  if cnt <> 15
+    ok := FALSE
+  if ok
+    p0(string("CTLT REPRODUCED: construction T (EF-095's) - unfiltered 0, filt0 tap 0 with 2/3/5/8 flip-flops 3/4/6/9 clocks on every edge of 15 runs"))
+  else
+    p0(string("RIG FAIL CTLT: construction T did not reproduce EF-095's tap-0 lags (RAW CTLT lines above) - every N1 reading is WITHHELD"))
+
+PRI v_nib() : ok | ri, r0, xs, k
+' Gate NIB: one clock more of XINIT lead moves every edge one sample later.
+'
+' @returns ok - TRUE when it does
+
+' Local Variables:
+' @local ri - run index
+' @local r0 - the xs = 0 run
+' @local xs - its extra lead
+' @local k - edge
+
+  ok := TRUE
+  r0 := find(G_NIB, R_NONE, 0, 0, 0, 0, 0)
+  if r0 < 0
+    ok := FALSE
+  elseif not all_lags(r0, 0)
+    ok := FALSE
+  repeat xs from 1 to 3
+    ri := find(G_NIB, R_NONE, 0, 0, 0, xs, 0)
+    if ri < 0 or r0 < 0
+      ok := FALSE
+    elseif not all_lags(ri, 0)
+      ok := FALSE
+    else
+      repeat k from 0 to 3
+        if (eref(ri, k) >> 1) - (eref(r0, k) >> 1) <> xs or (efx(ri, k) >> 1) - (efx(r0, k) >> 1) <> xs
+          ok := FALSE
+  if ok
+    p0(string("NIB PASSED: each extra clock of XINIT lead moved every REF and FX edge exactly one sample later (low nibble first; the timed edge follows its CT target)"))
+  else
+    p0(string("RIG FAIL NIB: the edges did not move one sample per clock of lead (RAW NIB lines above) - every construction-P reading is WITHHELD"))
+
+PRI v_ctlp() : ok | ri, cnt, want
+' Gate CTLP: construction P reproduces the tap-0 lags.
+'
+' @returns ok - TRUE when it does
+
+' Local Variables:
+' @local ri - run index
+' @local cnt - runs judged
+' @local want - the expected lag
+
+  ok := TRUE
+  cnt := 0
+  repeat ri from 0 to nrun - 1
+    if fv(ri, R_GRP) == G_CTLP
+      cnt++
+      if fv(ri, R_R) == R_NONE
+        want := 0
+      else
+        want := nff(fv(ri, R_L)) + 1
+      if not all_lags(ri, want)
+        ok := FALSE
+  if cnt <> 10
+    ok := FALSE
+  if ok
+    p0(string("CTLP REPRODUCED: construction P - unfiltered 0, filt0 tap 0 with 2/3/5/8 flip-flops 3/4/6/9 clocks on every edge of 10 runs"))
+  else
+    p0(string("RIG FAIL CTLP: construction P did not reproduce the tap-0 lags (RAW CTLP lines above) - every construction-P reading is WITHHELD"))
+
+PRI timed_ok() : ok
+' @returns ok - the gates every construction-P reading needs
+
+  ok := cfgOk and ctltOk and nibOk and ctlpOk
+
+PRI lad_ok() : ok
+' @returns ok - the gates every filt0 reading for taps above 0 needs
+'               (computed before v_ladder runs)
+
+  ok := timed_ok() and ctlt3Ok and selOk[0]
+
+PRI v_sel(r) : ok | ri, n3, n9, nr, cnt
+' Gate SEL for filter r.
+'
+' @param r - filter 0..3
+' @returns ok - TRUE when %FFF = %1rr read filter r
+
+' Local Variables:
+' @local ri - run index
+' @local n3 - runs with every lag 3
+' @local n9 - runs with every lag 9
+' @local nr - runs failing CAR
+' @local cnt - runs
+
+  n3 := 0
+  n9 := 0
+  nr := 0
+  cnt := 0
+  repeat ri from 0 to nrun - 1
+    if fv(ri, R_GRP) == G_SEL and fv(ri, R_R) == r
+      cnt++
+      if not car(ri)
+        nr++
+      elseif all_lags(ri, 3)
+        n3++
+      elseif all_lags(ri, 9)
+        n9++
+  ok := FALSE
+  ls(string("SEL filt"))
+  ld(r)
+  la(string(" (filt"))
+  ld(r)
+  la(string(" = 2 flip-flops tap 0, the others 8; FX %FFF = %1"))
+  ld((r >> 1) & 1)
+  ld(r & 1)
+  la(string("): runs "))
+  ld(cnt)
+  la(string(", all lags 3 in "))
+  ld(n3)
+  la(string(", all 9 in "))
+  ld(n9)
+  la(string(", CAR failed "))
+  ld(nr)
+  la(string(": "))
+  if not timed_ok()
+    la(string("WITHHELD (a construction-P gate failed)"))
+  elseif cnt == 2 and n3 == 2
+    ok := TRUE
+    la(string("SELECTS FILT"))
+    ld(r)
+  elseif n9 > 0 and n3 == 0
+    la(string("READS ANOTHER FILTER (lag 9) - RIG FAIL SEL: filter "))
+    ld(r)
+    la(string("'s readings are WITHHELD"))
+  elseif nr > 0 and n3 + nr == cnt
+    la(string("NO READING - RIG FAIL SEL: filter "))
+    ld(r)
+    la(string("'s readings are WITHHELD"))
+  else
+    la(string("OTHER (RAW SEL lines above) - RIG FAIL SEL: filter "))
+    ld(r)
+    la(string("'s readings are WITHHELD"))
+  lo()
+
+PRI v_ladder() | t, l, ri, k, n, per, nf, d, ek, nob, nmix, nnr, cells, lo_, hi_, ok, bFail, bNr
+' The filt0 tap ladder: per tap the model test, per tap and length the band;
+' then the cross-tap consistency (modelOk, eAll, eStar).
+'
+
+' Local Variables:
+' @local t - tap
+' @local l - length code
+' @local ri - run index
+' @local k - edge
+' @local n - edges
+' @local per - 2^t
+' @local nf - flip-flops
+' @local d - lag - (N-1)*2^t - 2
+' @local ek - implied e of one edge
+' @local nob - edges out of band
+' @local nmix - edges implying another e
+' @local nnr - cells failing CAR
+' @local cells - cells
+' @local lo_ - least lag seen
+' @local hi_ - greatest lag seen
+' @local ok - consistency across taps
+' @local bFail - a tap read OUT OF BAND or e VARIES
+' @local bNr - a tap read NO READING
+
+  repeat t from 1 to 7
+    per := 1 << t
+    lagE[t] := -1
+    nob := 0
+    nmix := 0
+    nnr := 0
+    cells := 0
+    repeat l from 0 to 3
+      nf := nff(l)
+      lo_ := POSX
+      hi_ := NEGX
+      repeat ri from 0 to nrun - 1
+        if fv(ri, R_GRP) == G_LAD and fv(ri, R_T) == t and fv(ri, R_L) == l
+          cells++
+          if not car(ri)
+            nnr++
+          else
+            n := nedge(ri)
+            repeat k from 0 to n - 1
+              lo_ <#= lagk(ri, k)
+              hi_ #>= lagk(ri, k)
+              d := lagk(ri, k) - (nf - 1) * per - 2
+              if d < 0 or d >= per
+                nob++
+              else
+                ek := (d + fv(ri, R_PHI)) & (per - 1)
+                if lagE[t] == -1
+                  lagE[t] := ek
+                elseif ek <> lagE[t]
+                  nmix++
+      ls(string("BAND tap "))
+      ld(t)
+      la(string(" "))
+      ld(nf)
+      la(string(" flip-flops: lag "))
+      if lo_ == POSX
+        la(string("none read"))
+      else
+        ld(lo_)
+        la(string(".."))
+        ld(hi_)
+      la(string(" clocks over "))
+      ld(nph(t))
+      la(string(" phases (model band "))
+      ld((nf - 1) * per + 2)
+      la(string(".."))
+      ld(nf * per + 1)
+      lc(")")
+      lo()
+    ls(string("LAD tap "))
+    ld(t)
+    la(string(": cells "))
+    ld(cells)
+    la(string(", out of band "))
+    ld(nob)
+    la(string(" edges, another e "))
+    ld(nmix)
+    la(string(" edges, CAR failed "))
+    ld(nnr)
+    la(string(" cells: "))
+    if not lad_ok()
+      lagSt[t] := 3
+      la(string("WITHHELD (a gate over the tap ladder failed: CTLT, NIB, CTLP, CTLT3 or SEL filt0)"))
+    elseif nob > 0
+      lagSt[t] := 1
+      la(string("OUT OF BAND"))
+    elseif nmix > 0
+      lagSt[t] := 1
+      la(string("e VARIES"))
+    elseif nnr > 0 or cells == 0
+      lagSt[t] := 2
+      la(string("NO READING"))
+    else
+      lagSt[t] := 0
+      la(string("MODEL HOLDS, e = "))
+      ld(lagE[t])
+      la(string(" mod "))
+      ld(per)
+    lo()
+  ok := TRUE
+  repeat t from 1 to 7
+    if lagSt[t] <> 0
+      ok := FALSE
+  repeat t from 1 to 6
+    if ok
+      if (lagE[t + 1] & ((1 << t) - 1)) <> lagE[t]
+        ok := FALSE
+  modelOk := FALSE
+  eAll := lagE[7]
+  bFail := FALSE
+  bNr := FALSE
+  repeat t from 1 to 7
+    if lagSt[t] == 1
+      bFail := TRUE
+    if lagSt[t] == 2
+      bNr := TRUE
+  ls(string("MODEL taps 1..7: "))
+  if not lad_ok()
+    la(string("WITHHELD"))
+  else
+    if bFail
+      la(string("FAILS (a tap above read OUT OF BAND or e VARIES)"))
+    else
+      if bNr
+        la(string("NO READING (a tap above read NO READING)"))
+      elseif not ok
+        la(string("INCONSISTENT ACROSS TAPS (the e values above disagree mod the smaller tap period)"))
+      else
+        modelOk := TRUE
+        la(string("MODEL HOLDS FOR TAPS 1..7, e = "))
+        ld(eAll)
+        la(string(" mod 128"))
+  lo()
+  eStar := eAll
+  if eStar > 63
+    eStar -= 128
+
+PRI v_ctlt3() : ok | ri, k, n, v, d, vr, vf, cnt
+' Gate CTLT3: the sets S_rise and S_fall of LAD tap-3 5-flip-flop lags (by
+' REF edge direction), and construction T's tap-3 rise and fall values
+' against them.  A rise/fall difference is not a rig failure: each direction
+' is held to its own set, and it shows in the ladder as e VARIES.
+'
+' @returns ok - TRUE when every construction-T tap-3 run has one rise lag in
+'               S_rise and one fall lag in S_fall, and 37 is in S_rise or S_fall
+
+' Local Variables:
+' @local ri - run index
+' @local k - edge
+' @local n - edges
+' @local v - a lag
+' @local d - edge direction: 1 rise, 0 fall
+' @local vr - the run's rise lag (-1 before the first)
+' @local vf - the run's fall lag (-1 before the first)
+' @local cnt - construction-T tap-3 runs
+
+  longfill(@sSet, 0, 4)
+  ok := TRUE
+  repeat ri from 0 to nrun - 1
+    if fv(ri, R_GRP) == G_LAD and fv(ri, R_T) == 3 and fv(ri, R_L) == 2 and car(ri)
+      n := nedge(ri)
+      repeat k from 0 to n - 1
+        set_add(eref(ri, k) & 1, lagk(ri, k))
+  repeat d from 1 to 0
+    ls(string("CTLT3: set S_"))
+    if d
+      la(string("rise"))
+    else
+      la(string("fall"))
+    la(string(" of construction-P tap-3 5-flip-flop lags:"))
+    repeat v from 0 to 63
+      if in_set(d, v)
+        lc(" ")
+        ld(v)
+    lo()
+  if not in_set(1, EF095_T3) and not in_set(0, EF095_T3)
+    ok := FALSE
+  cnt := 0
+  repeat ri from 0 to nrun - 1
+    if fv(ri, R_GRP) == G_CTLT and fv(ri, R_T) == 3
+      cnt++
+      if not car(ri)
+        ok := FALSE
+      else
+        vr := -1
+        vf := -1
+        n := nedge(ri)
+        repeat k from 0 to n - 1
+          v := lagk(ri, k)
+          if eref(ri, k) & 1
+            if vr == -1
+              vr := v
+            elseif v <> vr
+              ok := FALSE
+          else
+            if vf == -1
+              vf := v
+            elseif v <> vf
+              ok := FALSE
+        if not in_set(1, vr) or not in_set(0, vf)
+          ok := FALSE
+        ls(string("CTLT3 construction T run #"))
+        ld(ri)
+        la(string(": rise lag "))
+        ld(vr)
+        la(string(", fall lag "))
+        ld(vf)
+        if vr == EF095_T3 or vf == EF095_T3
+          la(string(" (EF-095's 37 seen)"))
+        else
+          la(string(" (EF-095 read 37; the phase of construction T is not controlled)"))
+        lo()
+  if cnt <> 3
+    ok := FALSE
+  if not timed_ok()                     ' CTLT, NIB, CTLP: the sets come from construction P
+    ok := FALSE
+  if ok
+    p0(string("CTLT3 REPRODUCED: every construction-T tap-3 run had one rise lag in S_rise and one fall lag in S_fall, and EF-095's 37 is in S_rise or S_fall"))
+  else
+    p0(string("RIG FAIL CTLT3: a construction-T tap-3 run is not one rise value in S_rise and one fall value in S_fall, or 37 is in neither set - every reading for taps above 0 is WITHHELD"))
+
+PRI set_add(d, v)
+' Add a lag to S_rise (d = 1) or S_fall (d = 0); lags outside 0..63 are not kept.
+'
+' @param d - edge direction
+' @param v - the lag
+
+  if v >= 0 and v < 64
+    sSet[(d & 1) * 2 + (v >> 5)] |= 1 << (v & 31)
+
+PRI in_set(d, v) : yes
+' @param d - edge direction: 1 rise, 0 fall
+' @param v - a lag
+' @returns yes - TRUE when v is in S_rise (d = 1) or S_fall (d = 0)
+
+  yes := FALSE
+  if v >= 0 and v < 64
+    yes := ((sSet[(d & 1) * 2 + (v >> 5)] >> (v & 31)) & 1) == 1
+
+PRI v_id(r) | l, ri, nsame, nnr, cells, ndiff
+' Reading ID for filter r: tap 0 at all four lengths against N + 1.
+'
+' @param r - filter 1..3
+
+' Local Variables:
+' @local l - length code
+' @local ri - run index
+' @local nsame - cells with every lag N + 1
+' @local nnr - cells failing CAR
+' @local cells - cells
+' @local ndiff - cells with another lag
+
+  nsame := 0
+  nnr := 0
+  cells := 0
+  ndiff := 0
+  repeat l from 0 to 3
+    repeat ri from 0 to nrun - 1
+      if fv(ri, R_GRP) == G_ID and fv(ri, R_R) == r and fv(ri, R_L) == l
+        cells++
+        if not car(ri)
+          nnr++
+        elseif all_lags(ri, nff(l) + 1)
+          nsame++
+        else
+          ndiff++
+  ls(string("ID filt"))
+  ld(r)
+  la(string(" tap 0, 2/3/5/8 flip-flops: cells "))
+  ld(cells)
+  la(string(", lag N + 1 on every edge "))
+  ld(nsame)
+  la(string(", other "))
+  ld(ndiff)
+  la(string(", CAR failed "))
+  ld(nnr)
+  la(string(": "))
+  if not timed_ok() or not selOk[r]
+    la(string("WITHHELD"))
+  elseif ndiff > 0
+    la(string("DIFFERS (RAW ID lines above)"))
+  elseif nnr > 0 or cells <> 8
+    la(string("NO READING"))
+  else
+    la(string("IDENTICAL TO FILT0 AT TAP 0 (N + 1 at all four lengths)"))
+  lo()
+
+PRI v_t3(r) | ri, r0, k, n, nsame, ndiff, nnr, cells, bSame
+' Reading T3 for filter r: each tap-3 cell against filt0's cell at the same
+' length and phase, edge for edge.
+'
+' @param r - filter 1..3
+
+' Local Variables:
+' @local ri - run index
+' @local r0 - filt0's cell
+' @local k - edge
+' @local n - edges
+' @local nsame - cells equal
+' @local ndiff - cells that differ
+' @local nnr - cells without a reading
+' @local cells - cells
+' @local bSame - this cell equal so far
+
+  nsame := 0
+  ndiff := 0
+  nnr := 0
+  cells := 0
+  repeat ri from 0 to nrun - 1
+    if fv(ri, R_GRP) == G_T3 and fv(ri, R_R) == r
+      cells++
+      r0 := find(G_LAD, 0, fv(ri, R_L), 3, fv(ri, R_PHI), 0, 0)
+      if r0 < 0
+        nnr++
+      elseif not car(ri) or not car(r0)
+        nnr++
+      else
+        bSame := TRUE
+        n := nedge(ri)
+        repeat k from 0 to n - 1
+          if lagk(ri, k) <> lagk(r0, k)
+            bSame := FALSE
+        if bSame
+          nsame++
+        else
+          ndiff++
+  ls(string("T3 filt"))
+  ld(r)
+  la(string(" tap 3, 4 lengths x 8 phases: cells "))
+  ld(cells)
+  la(string(", equal to filt0 "))
+  ld(nsame)
+  la(string(", differ "))
+  ld(ndiff)
+  la(string(", no reading "))
+  ld(nnr)
+  la(string(": "))
+  if not timed_ok() or not selOk[r] or not selOk[0] or not ctlt3Ok
+    la(string("WITHHELD"))
+  elseif ndiff > 0
+    la(string("DIFFERS (RAW T3 and LAD tap-3 lines above)"))
+  elseif nnr > 0 or cells <> 32
+    la(string("NO READING"))
+  else
+    la(string("SAME AS FILT0 AT TAP 3 (every cell, edge for edge)"))
+  lo()
+
+PRI pred_e(ri, ec) : p | per, nf
+' The model's lag for a cell, with e taken as ec.
+'
+' @param ri - run index
+' @param ec - the e used
+' @returns p - predicted lag in clocks
+
+' Local Variables:
+' @local per - 2^tap
+' @local nf - flip-flops
+
+  per := 1 << fv(ri, R_T)
+  nf := nff(fv(ri, R_L))
+  p := (nf - 1) * per + ((ec - fv(ri, R_PHI)) & (per - 1)) + 2
+
+PRI v_model_cells(g, r, l, t, tol) : st, cells
+' Judge every cell of a group against the model at e = eStar, printing each cell.
+'
+' @param g - group
+' @param r - filter
+' @param l - length code (-1: any)
+' @param t - tap (-1: any)
+' @param tol - TRUE: within one sample (|lag - pred| < K); FALSE: exact
+' @returns st - 0 agrees, 1 differs, 2 no reading
+' @returns cells - cells judged
+
+  st, cells := cells_fit(g, r, l, t, tol, eStar, TRUE)
+
+PRI fit_count(l, t) : nfit, efit, st0, nref | m, st, cells
+' The e premise at one coarse tap: how many of the eight candidates
+' e = eStar + 128m (m = 0..7, every e = eAll mod 128 at a tap of 1024 clocks
+' or less) fit every filt0 LONG cell of the tap within one sample, and how
+' many are refuted by a cell that has a reading.  A candidate that no
+' readable cell refutes but that meets a cell without a reading is neither.
+'
+' @param l - length code (-1: both)
+' @param t - tap
+' @returns nfit - candidates that fit
+' @returns efit - the first candidate that fits (eStar when none)
+' @returns st0 - the judgement at e = eStar (0 agrees, 1 differs, 2 no reading)
+' @returns nref - candidates a readable cell refutes ("every e" readings need all 8)
+
+' Local Variables:
+' @local m - candidate index
+' @local st - one candidate's judgement
+' @local cells - cells
+
+  nfit := 0
+  nref := 0
+  efit := eStar
+  st0, cells := cells_fit(G_LONG, 0, l, t, TRUE, eStar, FALSE)
+  repeat m from 0 to 7
+    st, cells := cells_fit(G_LONG, 0, l, t, TRUE, eStar + 128 * m, FALSE)
+    if st == 0
+      if nfit == 0
+        efit := eStar + 128 * m
+      nfit++
+    elseif st == 1
+      nref++
+
+PRI cells_fit(g, r, l, t, tol, ec, bPrint) : st, cells | ri, k, n, nag, nd, nnr, ok
+' Judge every cell of a group against the model at a given e.
+'
+' @param g - group
+' @param r - filter
+' @param l - length code (-1: any)
+' @param t - tap (-1: any)
+' @param tol - TRUE: within one sample (|lag - pred| < K); FALSE: exact
+' @param ec - the e used
+' @param bPrint - TRUE: one line per cell
+' @returns st - 0 agrees, 1 differs, 2 no reading
+' @returns cells - cells judged
+
+' Local Variables:
+' @local ri - run index
+' @local k - edge
+' @local n - edges
+' @local nag - cells that agree
+' @local nd - cells that differ
+' @local nnr - cells without a reading
+' @local ok - this cell agrees
+
+  nag := 0
+  nd := 0
+  nnr := 0
+  cells := 0
+  repeat ri from 0 to nrun - 1
+    if fv(ri, R_GRP) == g and fv(ri, R_R) == r and (l < 0 or fv(ri, R_L) == l) and (t < 0 or fv(ri, R_T) == t)
+      cells++
+      if not car(ri)
+        nnr++
+      else
+        ok := TRUE
+        n := nedge(ri)
+        repeat k from 0 to n - 1
+          if tol
+            if abs (lagk(ri, k) - pred_e(ri, ec)) >= (1 << fv(ri, R_KLOG))
+              ok := FALSE
+          elseif lagk(ri, k) <> pred_e(ri, ec)
+            ok := FALSE
+        if ok
+          nag++
+        else
+          nd++
+        if bPrint
+          ls(string("   cell #"))
+          ld(ri)
+          la(string(" T"))
+          ld(fv(ri, R_T))
+          la(string(" L"))
+          ld(fv(ri, R_L))
+          la(string(" ph"))
+          ld(fv(ri, R_PHI))
+          la(string(": model (e = "))
+          ld(ec)
+          la(string(") "))
+          ld(pred_e(ri, ec))
+          la(string(", lag"))
+          repeat k from 0 to n - 1
+            lc(" ")
+            ld(lagk(ri, k))
+          la(string(", lag - (N-1)*2^T - 2:"))
+          repeat k from 0 to n - 1
+            lc(" ")
+            ld(lagk(ri, k) - (nff(fv(ri, R_L)) - 1) * (1 << fv(ri, R_T)) - 2)
+          if ok
+            la(string(" agree"))
+          else
+            la(string(" differ"))
+          lo()
+  if nd > 0
+    st := 1
+  elseif nnr > 0 or cells == 0
+    st := 2
+  else
+    st := 0
+
+PRI v_long(t, l) | st, cells, nfit, efit, st0, nref
+' Reading LONG for filt0 at tap t, length l (one sample = K clocks).
+'
+' @param t - tap 10 or 14
+' @param l - length code 0 or 3
+
+' Local Variables:
+' @local st - the judgement at e = eStar
+' @local cells - cells
+' @local nfit - tap 10: candidates e that fit
+' @local efit - tap 10: the first that fits
+' @local st0 - tap 10: the judgement at e = eStar (from fit_count)
+' @local nref - tap 10: candidates refuted by a cell with a reading
+
+  ls(string("LONG filt0 tap "))
+  ld(t)
+  la(string(" "))
+  ld(nff(l))
+  la(string(" flip-flops (K = "))
+  ld(1 << (t - 7))
+  la(string(" clocks per sample, model band "))
+  ld((nff(l) - 1) * (1 << t) + 2)
+  la(string(".."))
+  ld(nff(l) * (1 << t) + 1)
+  la(string("):"))
+  lo()
+  if not lad_ok()
+    p0(string("   WITHHELD"))
+    return
+  if not modelOk
+    p0(string("   NO PREDICTION (the model did not hold at taps 1..7); the RAW LONG lines are the record"))
+    return
+  if t == 10
+    nfit, efit, st0, nref := fit_count(l, 10)
+    st, cells := v_model_cells(G_LONG, 0, l, t, TRUE)
+    ls(string("   LONG reading: "))
+    if st == 2
+      la(string("NO READING"))
+    elseif st == 0
+      la(string("AGREES WITH THE MODEL WITHIN ONE SAMPLE (e = eStar)"))
+    elseif nfit == 1
+      la(string("AGREES AT e = "))
+      ld(efit & 1023)
+      la(string(" mod 1024, NOT eStar - the e premise fails"))
+    elseif nfit > 1
+      la(string("SEVERAL e FIT"))
+    elseif nref == 8
+      la(string("DIFFERS AT EVERY e = eAll mod 128 (every candidate refuted by a cell with a reading; cells above)"))
+    else
+      la(string("NO READING (no candidate fits every cell, but "))
+      ld(8 - nref)
+      la(string(" of 8 are refuted by no cell with a reading)"))
+    lo()
+    return
+  if not premOk
+    p0(string("   NO PREDICTION (the e premise was not established at tap 10); the RAW LONG lines are the record"))
+    return
+  st, cells := v_model_cells(G_LONG, 0, l, t, TRUE)
+  ls(string("   LONG reading: "))
+  case st
+    0:
+      la(string("AGREES WITH THE MODEL WITHIN ONE SAMPLE"))
+    1:
+      la(string("DIFFERS FROM THE MODEL WITH e = eStar (e in -64..63 taken; e = eStar mod 1024 shown at tap 10; cells above)"))
+    other:
+      la(string("NO READING"))
+  lo()
+
+PRI v_prem() | st0, nref
+' The premise behind every prediction at taps above 7: e lies in -64..63, so
+' eStar (e mod 128 from the ladder) is e itself.  Tested at tap 10, where
+' K = 8 separates the eight candidates e = eAll mod 128 (128 apart); what a
+' pass shows is e = eStar mod 1024.
+'
+
+' Local Variables:
+' @local st0 - the tap-10 judgement at e = eStar
+' @local nref - candidates refuted by a cell with a reading
+
+  premOk := FALSE
+  ePrime := eStar
+  nPrime := 0
+  ls(string("PREMISE e in -64..63 (tap 10, K = 8, candidates eStar + 128m, m = 0..7): "))
+  if not lad_ok()
+    la(string("WITHHELD"))
+  elseif not modelOk
+    la(string("NOT TESTED (the model did not hold at taps 1..7)"))
+  else
+    nPrime, ePrime, st0, nref := fit_count(-1, 10)
+    la(string("eStar "))
+    ld(eStar)
+    la(string(", candidates that fit every tap-10 cell "))
+    ld(nPrime)
+    la(string(", refuted by a cell with a reading "))
+    ld(nref)
+    la(string(": "))
+    if st0 == 2
+      la(string("NO READING"))
+    elseif st0 == 0 and nPrime == 1
+      premOk := TRUE
+      la(string("HOLDS (e = eStar mod 1024 at tap 10; e in -64..63 is taken beyond that)"))
+    elseif nPrime == 1
+      la(string("FAILS: only e = "))
+      ld(ePrime & 1023)
+      la(string(" mod 1024 fits, NOT eStar - taps 14, 19, 22 print NO PREDICTION"))
+    elseif nPrime > 1
+      la(string("SEVERAL e FIT - taps 14, 19, 22 print NO PREDICTION"))
+    elseif nref == 8
+      la(string("NOT ESTABLISHED (every candidate refuted by a cell with a reading) - taps 14, 19, 22 print NO PREDICTION"))
+    else
+      la(string("NO READING (no candidate fits every cell; a cell without a reading leaves some unrefuted) - taps 14, 19, 22 print NO PREDICTION"))
+  lo()
+
+PRI v_def(r) | st, cells, t
+' Reading DEF for filter r at its Table 30 setting, set explicitly.
+'
+' @param r - filter 0..3
+
+' Local Variables:
+' @local st - the judgement
+' @local cells - cells
+' @local t - its tap
+
+  t := lookupz(r: 0, 5, 19, 22)
+  ls(string("DEF filt"))
+  ld(r)
+  la(string(" Table 30 (tap "))
+  ld(t)
+  la(string(", "))
+  ld(nff(r))
+  la(string(" flip-flops): model band "))
+  ld((nff(r) - 1) * (1 << t) + 2)
+  la(string(".."))
+  ld(nff(r) * (1 << t) + 1)
+  la(string(" clocks"))
+  lo()
+  if not timed_ok() or not selOk[r] or (t > 0 and not lad_ok())   ' taps above 0 use the filt0 ladder's e
+    p0(string("   WITHHELD"))
+    return
+  if t > 0 and not modelOk
+    p0(string("   NO PREDICTION (the model did not hold at taps 1..7); the RAW DEF lines are the record"))
+    return
+  if t > 7 and not premOk
+    p0(string("   NO PREDICTION (the e premise was not established at tap 10); the RAW DEF lines are the record"))
+    return
+  st, cells := v_model_cells(G_DEF, r, -1, -1, t > 7)
+  ls(string("   DEF reading filt"))
+  ld(r)
+  la(string(": "))
+  case st
+    0:
+      la(string("AGREES WITH THE MODEL"))
+    1:
+      if t > 7
+        la(string("DIFFERS FROM THE MODEL WITH e = eStar (e in -64..63 taken; e = eStar mod 1024 shown at tap 10; cells above)"))
+      else
+        la(string("DIFFERS (cells above)"))
+    other:
+      la(string("NO READING"))
+  lo()
+
+PRI v_af(r) | ri, rd, k, n, tol, nsame, ndiff, nnr, cells, bSame
+' Reading AF for filter r: each as-found cell against the explicit-default
+' cell at the same phase and repetition, edge for edge.
+'
+' @param r - filter 0..3
+
+' Local Variables:
+' @local ri - run index (as found)
+' @local rd - run index (explicit default)
+' @local k - edge
+' @local n - edges
+' @local tol - allowed difference (0 at K = 1, 2K - 1 at K > 1)
+' @local nsame - cells equal
+' @local ndiff - cells that differ
+' @local nnr - cells without a reading
+' @local cells - cells
+' @local bSame - this cell equal so far
+
+  nsame := 0
+  ndiff := 0
+  nnr := 0
+  cells := 0
+  repeat ri from 0 to nrun - 1
+    if fv(ri, R_GRP) == G_AF and fv(ri, R_R) == r
+      cells++
+      rd := find(G_DEF, r, fv(ri, R_L), fv(ri, R_T), fv(ri, R_PHI), 0, fv(ri, R_REP))
+      if rd < 0
+        nnr++
+      elseif not car(rd) or not car_x(ri, FALSE)
+        nnr++                           ' the default cell or the as-found REF carrier is not usable
+      elseif not car(ri)
+        ndiff++                         ' REF carrier good, FX edges do not match it: the as-found filter differs
+      else
+        tol := 0
+        if fv(ri, R_KLOG) > 0
+          tol := (2 << fv(ri, R_KLOG)) - 1
+        bSame := TRUE
+        n := nedge(ri)
+        repeat k from 0 to n - 1
+          if abs (lagk(ri, k) - lagk(rd, k)) > tol
+            bSame := FALSE
+        if bSame
+          nsame++
+        else
+          ndiff++
+  ls(string("AF filt"))
+  ld(r)
+  la(string(" as found at program start vs set to Table 30: cells "))
+  ld(cells)
+  la(string(", equal "))
+  ld(nsame)
+  la(string(", differ "))
+  ld(ndiff)
+  la(string(", no reading "))
+  ld(nnr)
+  la(string(": "))
+  if not timed_ok() or not selOk[r] or (r > 0 and not ctlt3Ok)
+    la(string("WITHHELD"))
+  elseif ndiff > 0
+    la(string("AS FOUND DIFFERS (RAW AF and DEF lines above)"))
+  elseif nnr > 0 or cells == 0
+    la(string("NO READING"))
+  else
+    la(string("AS FOUND = TABLE 30 DEFAULT"))
+  lo()
+
+PRI find(g, r, l, t, phi, xs, rp) : ri | i
+' @param g - group
+' @param r - filter
+' @param l - length code
+' @param t - tap
+' @param phi - phase
+' @param xs - extra XINIT lead
+' @param rp - repetition
+' @returns ri - the run with these fields, or -1
+
+' Local Variables:
+' @local i - run index
+
+  ri := -1
+  repeat i from 0 to nrun - 1
+    if fv(i, R_GRP) == g and fv(i, R_R) == r and fv(i, R_L) == l and fv(i, R_T) == t and fv(i, R_PHI) == phi and fv(i, R_XS) == xs and fv(i, R_REP) == rp
+      ri := i
+      quit
+
+PRI gname(g) : p
+' @param g - group
+' @returns p - its printed name
+
+  p := lookupz(g: string("CERT"), string("AF"), string("CTLT"), string("NIB"), string("CTLP"), string("SEL"), string("ID"), string("LAD"), string("T3"), string("LONG"), string("DEF"), string("N4"))
+
+' ---------------------------------------------------------------------------
+' N4 report
+' ---------------------------------------------------------------------------
+PRI decode(v, u) : tk | c, cm
+' @param v - ten pattern bits (bit j = pattern j)
+' @param u - TRUE when any of the ten was unstable
+' @returns tk - a pin 0..63, TK_C, TK_X or TK_U
+
+' Local Variables:
+' @local c - the code half
+' @local cm - the complement half
+
+  c := v & 31
+  cm := (v >> 5) & 31
+  if u
+    tk := TK_U
+  elseif cm == (c ^ 31) and c >= 1 and c <= NFREE
+    tk := fpin(c - 1)
+  elseif cm == c
+    tk := TK_C
+  else
+    tk := TK_X
+
+PRI tok32(g, lane) : tk | j, v, u, b
+' @param g - %ppp
+' @param lane - 0..31
+' @returns tk - what the lane read over the ten patterns
+
+' Local Variables:
+' @local j - pattern
+' @local v - the ten bits
+' @local u - unstable
+' @local b - record index
+
+  v := 0
+  u := FALSE
+  repeat j from 0 to NPATN - 1
+    b := j * N4W + g * 4
+    if not n4done[j]
+      u := TRUE
+    if (n4tab[b + 1] >> lane) & 1
+      u := TRUE
+    if n4tab[b + 3] & 1
+      u := TRUE
+    v |= ((n4tab[b] >> lane) & 1) << j
+  tk := decode(v, u)
+
+PRI tok1(gi, off) : tk | j, v, u, b
+' @param gi - 1-pin group index
+' @param off - offset 0..7
+' @returns tk - what the 1-pin capture read over the ten patterns
+
+' Local Variables:
+' @local j - pattern
+' @local v - the ten bits
+' @local u - unstable
+' @local b - record index
+
+  v := 0
+  u := FALSE
+  repeat j from 0 to NPATN - 1
+    b := j * N4W + N4_P1 + (gi * 8 + off) * 3
+    if not n4done[j]
+      u := TRUE
+    if n4tab[b + 2] & 1
+      u := TRUE
+    if n4tab[b] == -1 and n4tab[b + 1] == -1
+      v |= 1 << j
+    elseif n4tab[b] <> 0 or n4tab[b + 1] <> 0
+      u := TRUE                         ' neither all $00 nor all $FF: unwritten or changing
+  tk := decode(v, u)
+
+PRI exp_pin(g, lane, hyp) : p | s
+' @param g - %ppp
+' @param lane - lane (or 1-pin offset)
+' @param hyp - H_WRAP or H_LOW
+' @returns p - the pin the hypothesis puts there
+
+' Local Variables:
+' @local s - pins in the low segment
+
+  if hyp == H_WRAP or g <= 4
+    p := (8 * g + lane) & 63
+  else
+    s := 8 * (g - 4)
+    if lane < s
+      p := lane
+    else
+      p := 8 * g + lane - s
+
+PRI match(g, gi, hyp, n) : st, nexp | lane, tk, ep, mm, nr
+' Judge a group's lanes against a hypothesis.  A lane the hypothesis gives
+' to an undriven pin is asked one question only: does it carry one of the
+' rig's own codes (it must not).
+'
+' @param g - %ppp
+' @param gi - 1-pin group index, or -1 for the 32-pin capture
+' @param hyp - H_WRAP or H_LOW
+' @param n - lanes to judge (32, or 8 for 1-pin)
+' @returns st - 0 matches, 1 does not, 2 no reading (a driven-pin lane unstable)
+' @returns nexp - judged lanes the hypothesis gives to a driven pin (0: it is
+'                 not testable here, a 0 in st is absence only)
+
+' Local Variables:
+' @local lane - lane
+' @local tk - its token
+' @local ep - the expected pin
+' @local mm - a mismatch seen
+' @local nr - an unstable driven-pin lane seen
+
+  mm := FALSE
+  nr := FALSE
+  nexp := 0
+  repeat lane from 0 to n - 1
+    if gi < 0
+      tk := tok32(g, lane)
+    else
+      tk := tok1(gi, lane)
+    ep := exp_pin(g, lane, hyp)
+    if pidx(ep) >= 0
+      nexp++
+      if tk == TK_U
+        nr := TRUE
+      elseif tk <> ep
+        mm := TRUE
+    elseif tk < 64
+      mm := TRUE
+  if mm
+    st := 1
+  elseif nr
+    st := 2
+  else
+    st := 0
+
+PRI ltok(tk)
+' Append a lane token: the rig's code of pin n, "-" for a lane that carries
+' none of the rig's codes (no other property of such a lane is reported), or
+' "u" for unstable / no record.
+'
+' @param tk - token
+
+  if tk < 64
+    lc("P")
+    ld(tk)
+  elseif tk == TK_U
+    lc("u")
+  else
+    lc("-")
+
+PRI v_n4() | j, g, gi, off, lane, b, f, npad, nlate, w, lo_, st2, wn, ln, ncmp
+' N4: raw words, lane maps, controls, readings.
+'
+
+' Local Variables:
+' @local j - pattern
+' @local g - %ppp
+' @local gi - 1-pin group index
+' @local off - offset
+' @local lane - lane
+' @local b - record index
+' @local f - flags
+' @local npad - captures whose pad changed
+' @local nlate - late captures
+' @local w - WRAP judgement
+' @local lo_ - LOW judgement
+' @local st2 - the 1-pin vs 32-pin comparison
+' @local wn - lanes WRAP gives to a driven pin
+' @local ln - lanes LOW gives to a driven pin
+' @local ncmp - offsets compared (a rig code on either side)
+
+  p0(string("--- N4 RAW (32-pin: first sample / change mask / longs not the fill / flags; 1-pin: bit per offset 0..7, u = not all $00 or all $FF) ---"))
+  npad := 0
+  nlate := 0
+  repeat j from 0 to NPATN - 1
+    ls(string("N4RAW32 pat "))
+    ld(j)
+    la(string(" vec "))
+    lh(pat_vec(j))
+    la(string(" done "))
+    ld(n4done[j] & 1)
+    repeat g from 0 to 7
+      b := j * N4W + g * 4
+      la(string(" | g"))
+      ld(g)
+      lc(" ")
+      lh(n4tab[b])
+      lc("/")
+      lh(n4tab[b + 1])
+      lc("/")
+      ld(n4tab[b + 2])
+      lc("/")
+      ld(n4tab[b + 3])
+      if n4tab[b + 3] & 2
+        npad++
+      if n4tab[b + 3] & 1
+        nlate++
+    lo()
+    ls(string("N4RAW1 pat "))
+    ld(j)
+    repeat gi from 0 to NG1 - 1
+      la(string(" | %"))
+      ld((g1_grp(gi) >> 2) & 1)
+      ld((g1_grp(gi) >> 1) & 1)
+      ld(g1_grp(gi) & 1)
+      lc(" ")
+      repeat off from 0 to 7
+        b := j * N4W + N4_P1 + (gi * 8 + off) * 3
+        f := n4tab[b + 2]
+        if f & 2
+          npad++
+        if f & 1
+          nlate++
+        if n4tab[b] == 0 and n4tab[b + 1] == 0
+          lc("0")
+        elseif n4tab[b] == -1 and n4tab[b + 1] == -1
+          lc("1")
+        else
+          lc("u")
+    lo()
+  ls(string("N4 captures: pad changed "))
+  ld(npad)
+  la(string(", late "))
+  ld(nlate)
+  lo()
+  p0(string("--- N4 LANE MAPS (lane:token; Pn = the rig's code of pin n, - = none of the rig's codes, u = unstable or no record: the code question cannot be answered on that lane) ---"))
+  repeat g from 0 to 7
+    ls(string("MAP 32P %"))
+    ld((g >> 2) & 1)
+    ld((g >> 1) & 1)
+    ld(g & 1)
+    lc(":")
+    repeat lane from 0 to 31
+      lc(" ")
+      ld(lane)
+      lc(":")
+      ltok(tok32(g, lane))
+    lo()
+  repeat gi from 0 to NG1 - 1
+    ls(string("MAP 1P  %"))
+    ld((g1_grp(gi) >> 2) & 1)
+    ld((g1_grp(gi) >> 1) & 1)
+    ld(g1_grp(gi) & 1)
+    la(string(" offsets:"))
+    repeat off from 0 to 7
+      lc(" ")
+      ld(off)
+      lc(":")
+      ltok(tok1(gi, off))
+    lo()
+  ' ---- gate N4CTL ----
+  n4ctlOk := TRUE
+  if npad <> 0 or n4hung <> 0
+    n4ctlOk := FALSE
+  repeat g from 0 to 4
+    w, wn := match(g, -1, H_WRAP, 32)
+    if w <> 0 or wn == 0
+      n4ctlOk := FALSE
+  repeat gi from 0 to 1                 ' 1-pin %000 and %100
+    w, wn := match(g1_grp(gi), gi, H_WRAP, 8)
+    if w <> 0 or wn == 0
+      n4ctlOk := FALSE
+  if n4ctlOk
+    p0(string("N4CTL PASSED: groups %000..%100 read lane n = P(8*ppp + n) at every driven pin and no driven pin elsewhere; 1-pin %000/%100 offset k = P(k)/P(32+k); no over-run"))
+  else
+    p0(string("RIG FAIL N4CTL: a control group's map is not base + n, a pad changed or a pattern run hung - every N4 reading is WITHHELD"))
+  p0(string("N4 readable lanes: WRAP puts P40..P47 at %101 lanes 0..7 and P0..P7 at %101 24..31, %110 16..23, %111 8..15; LOW puts P0..P7 at lanes 0..7 of each and P40..P47 at %101 8..15"))
+  p0(string("N4 NOT established by any reading: the order of the P8..P31 and P48..P63 lanes (they can only read 'not a driven pin')"))
+  repeat g from 5 to 7
+    w, wn := match(g, -1, H_WRAP, 32)
+    lo_, ln := match(g, -1, H_LOW, 32)
+    ls(string("N4 32-pin %"))
+    ld((g >> 2) & 1)
+    ld((g >> 1) & 1)
+    ld(g & 1)
+    la(string(" (WRAP "))
+    ld(w)
+    la(string(" over "))
+    ld(wn)
+    la(string(" driven-pin lanes, LOW "))
+    ld(lo_)
+    la(string(" over "))
+    ld(ln)
+    la(string("; 0 = fits): "))
+    n4_reading(w, wn, lo_, ln)
+    lo()
+    gi := g - 3                         ' 1-pin group index of %101, %110, %111
+    w, wn := match(g, gi, H_WRAP, 8)
+    lo_, ln := match(g, gi, H_LOW, 8)
+    st2 := 0
+    ncmp := 0
+    repeat off from 0 to 7
+      if tok1(gi, off) < 64 or tok32(g, off) < 64   ' compared only where a rig code appears on either side
+        ncmp++
+        if tok1(gi, off) <> tok32(g, off)
+          st2 := 1
+    ls(string("N4 1-pin  %"))
+    ld((g >> 2) & 1)
+    ld((g >> 1) & 1)
+    ld(g & 1)
+    la(string(" offsets 0..7 (WRAP "))
+    ld(w)
+    la(string(" over "))
+    ld(wn)
+    la(string(" driven-pin offsets, LOW "))
+    ld(lo_)
+    la(string(" over "))
+    ld(ln)
+    la(string("): "))
+    n4_reading(w, wn, lo_, ln)
+    if n4ctlOk
+      if ncmp == 0
+        la(string(" | NOT COMPARED (no driven pin at any offset, in either capture)"))
+      elseif st2 == 0
+        la(string(" | OFFSET k = 32-PIN LANE k (at the "))
+        ld(ncmp)
+        la(string(" offsets carrying a driven pin)"))
+      else
+        la(string(" | DIFFERS from the 32-pin lanes 0..7"))
+    lo()
+
+PRI n4_reading(w, wn, lo_, ln)
+' Append the reading for one wrap group from its two judgements.  A
+' hypothesis that gives no judged lane to a driven pin cannot be read as
+' holding: its 0 is absence only.
+'
+' @param w - WRAP judgement (0 fits, 1 does not, 2 no reading)
+' @param wn - lanes WRAP gives to a driven pin
+' @param lo_ - LOW judgement
+' @param ln - lanes LOW gives to a driven pin
+
+  if not n4ctlOk
+    la(string("WITHHELD"))
+  elseif w == 0 and lo_ == 0 and wn > 0 and ln > 0
+    la(string("NOT SEPARABLE"))         ' unreachable: in every wrap group the two put different driven pins in lanes 0..7
+  elseif w == 0 and wn > 0 and lo_ == 1
+    la(string("WRAP (lane n = P((8*ppp + n) mod 64))"))
+  elseif lo_ == 0 and ln > 0 and w == 1
+    la(string("LOW SEGMENT FIRST"))
+  elseif w == 0 and wn == 0 and lo_ == 1
+    la(string("LOW EXCLUDED - NO DRIVEN PIN AT ANY OFFSET (base + offset not testable: P48..P63 undriven)"))
+  elseif w == 1 and lo_ == 1
+    la(string("OTHER (the lane map above is the finding)"))
+  else
+    la(string("NO READING (a lane that would hold a driven pin was unstable)"))
+
+' ---------------------------------------------------------------------------
+' line output: one debug() record for every line
+' ---------------------------------------------------------------------------
+PRI p0(pS)
+' Print a hub string as one line.
+'
+' @param pS - the string
+
+  ls(pS)
+  lo()
+
+PRI ls(pS)
+' Start a line.
+'
+' @param pS - its first text
+
+  lp := 0
+  lbuf[0] := 0
+  la(pS)
+
+PRI la(pS) | c
+' Append a hub string.
+'
+' @param pS - the string
+
+' Local Variables:
+' @local c - a character
+
+  repeat
+    c := byte[pS++]
+    if c == 0
+      quit
+    lc(c)
+
+PRI lc(c)
+' Append one character.
+'
+' @param c - the character
+
+  if lp < LB_N - 1
+    lbuf[lp++] := c
+    lbuf[lp] := 0
+
+PRI lh(v) | i, d
+' Append a long as $xxxx_xxxx.
+'
+' @param v - the value
+
+' Local Variables:
+' @local i - nibble index
+' @local d - nibble value
+
+  lc("$")
+  repeat i from 7 to 0
+    d := (v >> (i * 4)) & $F
+    if d < 10
+      lc("0" + d)
+    else
+      lc("A" + d - 10)
+    if i == 4
+      lc("_")
+
+PRI ld(v) | d, q, s
+' Append a signed decimal.
+'
+' @param v - the value
+
+' Local Variables:
+' @local d - decimal place
+' @local q - digit
+' @local s - a digit has been printed
+
+  if v < 0
+    lc("-")
+    v := -v
+  d := 1_000_000_000
+  s := FALSE
+  repeat 10
+    q := v / d
+    v := v // d
+    if q or s or d == 1
+      lc("0" + q)
+      s := TRUE
+    d /= 10
+
+PRI lo()
+' Print the line buffer.
+'
+
+  debug(zstr_(@lbuf))
+
+{{
+ ---------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ ---------------------------------------------------------------------------
+}}
