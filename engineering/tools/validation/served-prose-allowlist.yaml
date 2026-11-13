@@ -1,0 +1,104 @@
+# Reviewed allow-list for audit-yaml-served-prose.py.
+#
+# One entry per served line the gate would otherwise fail. An entry matches a line by its file
+# (relative to deliverables/ai/P2/), the pattern it excuses, and the line's exact text with
+# surrounding whitespace stripped, so it survives line renumbering and dies when the line changes.
+#
+# What belongs here: a scope statement, or content that happens to use a pattern word (a count of
+# board pins, bit 8 of the 9-bit S field, a voltage "measured" at a sense node).
+# What never belongs here: a line that says where a fact came from or how it was found (a run
+# count, "measured on the bench", "hardware-verified", "Parallax's documents ..."). Those are removed
+# from the served text; adding one here would readmit provenance.
+#
+# Every entry needs file, pattern (a name from PATTERNS in the script, or a list of names), text and
+# reason. The script refuses an entry with a field missing and reports an entry that matches no line
+# as stale.
+entries:
+- file: architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml
+  pattern: in N of N
+  text: 'period := $0008_0010            '' X[15:0] = 16-clock period, X[31:16] = 8: high for 8 of 16 clocks (50% duty)'
+  reason: 'duty arithmetic of the example: 8 of 16 clocks high, a property of the mode'
+- file: architecture/smart-pins/smart-pin-00111-nco-duty.yaml
+  pattern: in N of N
+  text: nco_duty(PWM_PIN, 25)      ' Y = 25 / 100 of 2^32
+  reason: a fraction of the 32-bit NCO range, the mode's arithmetic
+- file: architecture/smart-pins/smart-pin-00111-nco-duty.yaml
+  pattern: in N of N
+  text: duty_pct      LONG  75              ' 75 / 100 of 2^32
+  reason: a fraction of the 32-bit NCO range, the mode's arithmetic
+- file: architecture/smart-pins/smart-pin-01000-pwm-triangle.yaml
+  pattern: in N of N
+  text: yval := $0000_0100                       ' 50% duty (256 of 512)
+  reason: 'duty arithmetic: 256 of 512 counts, a property of the mode'
+- file: architecture/smart-pins/smart-pin-01001-pwm-sawtooth.yaml
+  pattern: in N of N
+  text: yval := $0000_0080                       ' 25% duty (128 of 512)
+  reason: 'duty arithmetic: 128 of 512 counts, a property of the mode'
+- file: hardware/edge-32mb-module.yaml
+  pattern: in N of N
+  text: '- "Only 46 of the 64 Smart I/O pins reach the edge connector; 18 are dedicated to the on-board RAM."'
+  reason: 'pin count of a board: how many Smart I/O pins reach the connector'
+- file: hardware/hardware-compatibility-matrix.yaml
+  pattern: in N of N
+  text: '- description: "The #64019 Mini Breakout brings out only 40 of the 64 I/O pins (P0-P31, P56-P63) at four accessory headers"'
+  reason: 'pin count of a board: how many I/O pins the breakout brings out'
+- file: hardware/hub75_adapter.yaml
+  pattern: in N of N
+  text: 'pin_budget: "uses 14 of the 16 pins in a dual-header block; offsets 14 and 15 are spare"'
+  reason: 'pin count of a board: pins used of a header block'
+- file: hardware/p2-hardware-selection-guide.yaml
+  pattern: in N of N
+  text: 'rationale: "Smallest carrier footprint -- 3.15 x 1.4 in (80 x 35.5 mm) -- with 40 of the 64 I/O pins at headers"'
+  reason: 'pin count of a board: how many I/O pins reach the headers'
+- file: language/pasm2/concepts/skipf_branching.yaml
+  pattern: in N of N
+  text: SKIPF pat               ' pat = %001_110_110 executes 4 of 9 instructions
+  reason: 'code comment: how many of the pattern''s 9 instructions execute'
+- file: language/pasm2/qsqrt.yaml
+  pattern: in N of N
+  text: gives the next lower integer (the root of 8 is 2, of 99 is 9, of $FFFF_FFFF is
+  reason: worked square-root values; the pattern read "2, of 99" out of a number list, not a count of runs
+- file: language/pasm2/rdbyte.yaml
+  pattern: in N of N
+  text: '##$00000..$FFFFF. Bit 8 of the 9-bit S field selects a PTRx expression'
+  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
+- file: language/pasm2/rdword.yaml
+  pattern: in N of N
+  text: '##$00000..$FFFFF. Bit 8 of the 9-bit S field selects a PTRx expression'
+  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
+- file: language/pasm2/rdlong.yaml
+  pattern: in N of N
+  text: invokes AUGS). Without AUGS, bit 8 of the 9-bit S field selects a PTR expression
+  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
+- file: language/pasm2/wmlong.yaml
+  pattern: in N of N
+  text: invokes AUGS). Without AUGS, bit 8 of the 9-bit S field selects a PTR expression
+  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
+- file: language/pasm2/wrlong.yaml
+  pattern: in N of N
+  text: invokes AUGS). Without AUGS, bit 8 of the 9-bit S field selects a PTR expression
+  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
+- file: language/spin2/methods/qsin.yaml
+  pattern: in N of N
+  text: y := QSIN(1000, $4000_0000, 0)  ' $4000_0000 is 1/4 of 2^32 -> 90 deg -> ~1000
+  reason: 'code comment: a quarter of the 32-bit angle range'
+- file: hardware/addon-motor-driver.yaml
+  pattern: measured
+  text: 'worked_example: "If the voltage measured at Sense Common is 1500 mV, the MOSFET current is 1500 mV / 150 (mV/A) = 10 Amp."'
+  reason: a voltage measured at the board's sense node, the quantity the circuit is read from; not a test
+- file: language/pasm2/concepts/streamer_smartpin_control.yaml
+  pattern: measured
+  text: 'x_param: "X[31:0] establishes how many A-input rise/edge to B-input rise/edge periods are to be measured"'
+  reason: what the smart pin mode measures, a quantity the hardware measures; not a test result
+- file: language/spin2/concepts/timing_operations.yaml
+  pattern: measured
+  text: 'use_for: "Timestamps, timeouts measured as elapsed time"'
+  reason: '"measured as elapsed time" states what a timestamp is for'
+- file: language/spin2/concepts/timing_operations.yaml
+  pattern: measured
+  text: '- "Use GETMS/GETSEC for timestamps and timeouts measured as elapsed time"'
+  reason: '"measured as elapsed time" states what a timestamp is for'
+- file: language/spin2/methods/getms.yaml
+  pattern: measured
+  text: 'description: "Multi-second timeout measured with GETMS"'
+  reason: '"measured with GETMS" states what the method is for'
