@@ -29,7 +29,8 @@ DEBUG output within the proven size; built with `pnut-ts -d`.
 The Visit 1 run sheet is `RUN-SHEET-VISIT-1.md`: the file for each program, the load order (P-K first after
 a power-cycle, P-C last), pins, run times and end markers. Every program compiled with `pnut-ts -d` and
 was reviewed by a fresh reader before the sheet was written. P-D is two builds (`-a`, `-b`) that differ
-only in `DEBUG_COGS`. RETIn inside a debug ISR (VO-J-062) is not measured: DEBUG locks the debug ISR.
+only in `DEBUG_COGS`. RETIn inside a debug ISR (VO-J-062) is not measured: DEBUG locks the debug ISR, and on 2026-11-12
+the question was struck as one only misuse reaches (F-693).
 Visit 1 ran on 2026-11-12. Its accepted results are EF-124 … EF-192; `RESULTS.md` lists them by
 program, with the held, RIG FAIL and no-reading items and their causes. Those items are fixed and
 re-run as Visit 1B (`RUN-SHEET-VISIT-1B.md`), with one new program, P-P (`tests/test-evidence-trust-pp-event-premises.spin2`):
