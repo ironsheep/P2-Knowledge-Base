@@ -17,12 +17,18 @@ certified whole like any other.
 
 ## How to write a row
 
-The table has four columns, in this order:
+The table has four columns, in this order, and an optional fifth:
 
 - **file**: the path relative to `deliverables/ai/P2/`, in backticks.
 - **date**: the ISO date of the certification, `YYYY-MM-DD`.
 - **sources read**: the source lines, compile proofs and EF/XF results the claims were checked against.
 - **result**: `certified`, or `certified with fixes` plus a count in parentheses, e.g. `certified with fixes (3)`.
+- **coverage** (optional): for a file with bench-backed claims, the EF ids that back them and the words
+  "inside tested scope"; for a file with none, "no bench-backed claim". A row with four cells is valid.
+  The release gate requires this cell, non-empty, on the row of a changed file (one that differs from the
+  latest KB tag, or lies in the `--range`) when the file cites an `EF-<digits>` id in the value of a
+  `source`, `sources` or `documentation_source` key. The gate checks only that the cell is present; whether
+  the claims lie inside the tested scope is judged by the change-set auditor.
 
 A re-certification updates the file's row. It never adds a second row for the same file. A file the
 release deletes needs no row. A renamed file is a new path and needs its own row.

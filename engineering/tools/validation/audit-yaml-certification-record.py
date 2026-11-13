@@ -23,10 +23,19 @@ HOW A CHANGE IS CLASSED
 
 THE RECORD
     Only the table after the "## Record" heading is read. A row is
-    | `path` | YYYY-MM-DD | sources read | certified | or | certified with fixes (N) |.
+    | `path` | YYYY-MM-DD | sources read | certified | or | certified with fixes (N) |,
+    with an optional fifth cell, coverage. A four-cell row is valid as it stands.
     A VALID row for a file that is not in the diff is harmless. A MALFORMED row, or
     a second row for the same path, fails the audit wherever it is, in the diff or
     out of it: the record promises one valid row per file.
+
+THE COVERAGE CELL
+    A changed file whose row has an empty or absent coverage cell fails when the file
+    cites a hardware-verification result: an `EF-<digits>` id inside the value of a
+    `source`, `sources` or `documentation_source` key (the value on the key's line and
+    every following line indented deeper than the key). Only the presence of the cell
+    is checked; what it says is for the change-set auditor. The file is read from the
+    working tree, or at the end of --range A..B.
 
 EXIT CODES
     0  pass        1  fail (missing, malformed or duplicate rows)
@@ -50,6 +59,8 @@ RECORD_HEADING = "## Record"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 RESULT = re.compile(r"certified( with fixes \(\d+\))?")
 PATH_CELL = re.compile(r"`([^`]+)`")
+SOURCE_KEY = re.compile(r"^(\s*)(- )?(?:source|sources|documentation_source):(.*)$")
+EF_ID = re.compile(r"\bEF-\d+")
 
 
 class GitError(Exception):
@@ -128,13 +139,32 @@ def path_problem(path):
     return None
 
 
+def cites_ef_in_source(text):
+    """True when an EF id sits inside the value of a source, sources or documentation_source key."""
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        m = SOURCE_KEY.match(line)
+        if not m:
+            continue
+        key_indent = len(m.group(1)) + (2 if m.group(2) else 0)
+        block = [m.group(3)]
+        for nxt in lines[i + 1:]:
+            if nxt.strip() and len(nxt) - len(nxt.lstrip()) <= key_indent:
+                break
+            block.append(nxt)
+        if EF_ID.search("\n".join(block)):
+            return True
+    return False
+
+
 def parse_record(text):
-    """Read the record table. Returns (rows, problems).
+    """Read the record table. Returns (rows, problems, coverage).
 
     rows maps each valid path to the list of line numbers carrying it;
-    problems is a list of (line number, reason) for malformed rows.
+    problems is a list of (line number, reason) for malformed rows;
+    coverage maps each valid path to the text of its coverage cell ("" when absent).
     """
-    rows, problems = {}, []
+    rows, problems, coverage = {}, [], {}
     in_record = False
     for n, line in enumerate(text.split("\n"), 1):
         if not in_record:
@@ -146,8 +176,8 @@ def parse_record(text):
         cells = [c.strip() for c in s.strip("|").split("|")]
         if cells and (cells[0] == "file" or re.fullmatch(r"[-: ]+", cells[0])):
             continue
-        if len(cells) != 4:
-            problems.append((n, f"{len(cells)} cells, expected 4"))
+        if len(cells) not in (4, 5):
+            problems.append((n, f"{len(cells)} cells, expected 4 or 5"))
             continue
         m = PATH_CELL.fullmatch(cells[0])
         if not m:
@@ -167,29 +197,39 @@ def parse_record(text):
             problems.append((n, "result is not 'certified' or 'certified with fixes (N)'"))
             continue
         rows.setdefault(m.group(1), []).append(n)
-    return rows, problems
+        coverage.setdefault(m.group(1), cells[4] if len(cells) == 5 else "")
+    return rows, problems, coverage
 
 
-def judge(need, rows, problems):
-    """Returns (missing, bad, duplicates): sorted paths, problem list, {path: lines}."""
+def judge(need, rows, problems, coverage, cites):
+    """Returns (missing, bad, duplicates, uncovered).
+
+    missing and uncovered are sorted paths, bad a problem list, duplicates {path: lines}.
+    uncovered holds the changed files with a valid row, an EF citation (cites(path))
+    and an empty or absent coverage cell.
+    """
     missing = sorted(p for p in need if p not in rows)
     duplicates = {p: ls for p, ls in sorted(rows.items()) if len(ls) > 1}
-    return missing, list(problems), duplicates
+    uncovered = sorted(p for p in need if p in rows and not coverage.get(p) and cites(p))
+    return missing, list(problems), duplicates, uncovered
 
 
-def report(need, rows, problems):
-    missing, bad, duplicates = judge(need, rows, problems)
+def report(need, rows, problems, coverage, cites):
+    missing, bad, duplicates, uncovered = judge(need, rows, problems, coverage, cites)
     for p in missing:
         print(f"  MISSING ROW: {p}")
     for n, why in bad:
         print(f"  BAD ROW line {n}: {why}")
     for p, ls in duplicates.items():
         print(f"  DUPLICATE ROW: {p} (lines {', '.join(map(str, ls))})")
-    return missing, bad, duplicates
+    for p in uncovered:
+        print(f"  NO COVERAGE CELL: {p} cites an EF in a source key; its row's coverage cell is empty or absent")
+    return missing, bad, duplicates, uncovered
 
 
-def row(path, date="2026-01-01", sources="Silicon Doc p1", result="certified"):
-    return f"| `{path}` | {date} | {sources} | {result} |"
+def row(path, date="2026-01-01", sources="Silicon Doc p1", result="certified", coverage=None):
+    cells = f"| `{path}` | {date} | {sources} | {result} |"
+    return cells if coverage is None else f"{cells} {coverage} |"
 
 
 def record_text(*row_lines):
@@ -198,11 +238,13 @@ def record_text(*row_lines):
     return head + "".join(r + "\n" for r in row_lines)
 
 
-def verdict(entries, text):
+def verdict(entries, text, ef_files=()):
+    """ef_files stands in for the files that cite an EF in a source key."""
     need = needing_rows(entries)
-    rows, problems = parse_record(text)
-    missing, bad, duplicates = judge(need, rows, problems)
-    return set(missing), bool(missing or bad or duplicates)
+    rows, problems, coverage = parse_record(text)
+    missing, bad, duplicates, uncovered = judge(need, rows, problems, coverage,
+                                                lambda p: p in ef_files)
+    return set(missing), bool(missing or bad or duplicates or uncovered)
 
 
 def real_git_cases():
@@ -286,6 +328,36 @@ def negative_control():
         missing, failed = verdict(entries, text)
         if failed != should_fail or missing != named:
             wrong.append(label)
+    ef = {"a.yaml"}
+    coverage_cases = [
+        # (label, diff entries, record text, should_fail)
+        ("changed EF-citing file, coverage cell absent", [m("a.yaml")],
+         record_text(row("a.yaml")), True),
+        ("changed EF-citing file, coverage cell blank", [m("a.yaml")],
+         record_text(row("a.yaml", coverage="")), True),
+        ("changed EF-citing file, coverage cell filled", [m("a.yaml")],
+         record_text(row("a.yaml", coverage="EF-001; inside tested scope")), False),
+        ("changed file citing no EF, four cells", [m("b.yaml")], record_text(row("b.yaml")), False),
+        ("changed file citing no EF, coverage cell filled", [m("b.yaml")],
+         record_text(row("b.yaml", coverage="no bench-backed claim")), False),
+        ("EF-citing file outside the diff, four cells", [m("b.yaml")],
+         record_text(row("a.yaml"), row("b.yaml")), False),
+        ("six cells is malformed", [], record_text("| `a.yaml` | 2026-01-01 | src | certified | c | extra |"),
+         True),
+    ]
+    for label, entries, text, should_fail in coverage_cases:
+        if verdict(entries, text, ef)[1] != should_fail:
+            wrong.append(label)
+    _, _, cov = parse_record(record_text(row("a.yaml", coverage="EF-001"), row("b.yaml")))
+    if cov != {"a.yaml": "EF-001", "b.yaml": ""}:
+        wrong.append("coverage cell parse")
+    if not (cites_ef_in_source("source: \"Doc p1; EF-012\"\n")
+            and cites_ef_in_source("x: 1\nsources:\n  - \"Doc\"\n  - \"EF-3\"\ny: 2\n")
+            and cites_ef_in_source("a:\n  - source: >\n      note EF-77\n")
+            and not cites_ef_in_source("source: \"Doc p1\"\nnotes: \"EF-012\"\n")
+            and not cites_ef_in_source("sources:\n  - \"Doc\"\nz: EF-9\n")
+            and not cites_ef_in_source("source_note: \"EF-1\"\nresources: \"EF-1\"\n")):
+        wrong.append("EF citation in a source key")
     parsed = parse_name_status(["R100", "old.yaml", "new.yaml", "D", "gone.yaml", "M", "m.yaml", ""])
     if parsed != [("R", "new.yaml"), ("D", "gone.yaml"), ("M", "m.yaml")]:
         wrong.append("name-status parse")
@@ -335,11 +407,23 @@ def main():
 
     need = needing_rows(entries)
     print(f"Changed YAML files needing a row: {len(need)}")
-    rows, problems = parse_record(record.read_text(encoding="utf-8"))
-    missing, bad, duplicates = report(need, rows, problems)
-    if missing or bad or duplicates:
+    end = re.split(r"\.{2,3}", args.range)[-1] if args.range and re.search(r"\.\.", args.range) else None
+
+    def cites(path):
+        if args.range and end is not None:
+            return cites_ef_in_source(git(root, "show", f"{end or 'HEAD'}:{KB_TREE}{path}"))
+        return cites_ef_in_source((root / KB_TREE / path).read_text(encoding="utf-8"))
+
+    rows, problems, coverage = parse_record(record.read_text(encoding="utf-8"))
+    try:
+        missing, bad, duplicates, uncovered = report(need, rows, problems, coverage, cites)
+    except (GitError, OSError) as e:
+        print(f"ERROR: could not read a changed file: {e}")
+        return 2
+    if missing or bad or duplicates or uncovered:
         print(f"FAIL: {len(missing)} of {len(need)} changed YAML file(s) lack a certification row; "
-              f"{len(bad)} malformed row(s); {len(duplicates)} duplicated path(s)")
+              f"{len(bad)} malformed row(s); {len(duplicates)} duplicated path(s); "
+              f"{len(uncovered)} EF-citing changed file(s) with no coverage cell")
         return 1
     if need:
         print(f"PASS: {len(need)} changed YAML file(s), all with a record row")
