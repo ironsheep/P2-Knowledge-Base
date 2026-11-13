@@ -1,0 +1,1714 @@
+{Spin2_v52}
+'' ===========================================================================
+''
+''   File.......  test-evidence-trust-pe-dac-adc-enable.spin2
+''   Purpose....  Does OUT high enable the ADC in the DAC smart-pin modes
+''                %00010 and %00011 at TT = %00 and %01 (as EF-071 found it
+''                does not at TT = %00 in %00001), and does the EF-071
+''                result hold on a second pin pair?  Two observables: the
+''                pin's read state (the VO-J-014 construction) and, judged
+''                separately, the RQPIN accumulation of one completed
+''                sample period (SD:3944).  Pins P2..P5 only.
+''   Manual.....  P2 Knowledge Base
+''   Authors....  Iron Sheep Productions, LLC
+''   E-mail.....  stephen@ironsheep.biz
+''   Started....  Nov 2026
+''   Updated....  Nov 2026
+''
+'' ===========================================================================
+
+{ RIG
+  Bare P2 Edge board, 200 MHz from its 20 MHz crystal (set once, no clock
+  changes), NOTHING attached to P0..P7.  Built with pnut-ts -d (v1.55.12).
+  Cog 0 supervises and prints; DEBUG_COGS = %0000_0001, so no other cog has
+  the debugger.  Every run is a fresh worker cog (COGINIT COGEXEC_NEW) that
+  records raw counts to hub and writes DONE last; cog 0 stops a worker that
+  has not finished in 200 ms and reports that run HUNG.  The worker records
+  raw values only; cog 0 computes every verdict; raw values print before
+  every verdict.  All worker code runs from cog RAM.
+
+  SOURCES  SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt
+           HM = engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text.txt
+           V55 = engineering/ingestion/sources/spin2-v55/spin2-v55-text.txt
+    WRPIN D layout %AAAA_BBBB_FFF_M13_TT_SSSSS_0: SD:3731.  A selector x111 =
+    relative -1 pin's read state: SD:3743.  FFF %000 = A, B; "the resultant
+    A will drive the IN signal in non-smart-pin modes": SD:3758, SD:3767.
+    DAC_MODE when M[12:10] = %101: SD:3779.  %TT, smart pin modes: "x0 =
+    output disabled, regardless of DIR / x1 = output enabled": SD:3795-3797;
+    DAC smart modes "0x = OUT enables ADC in DAC_MODE": SD:3799-3800 (the
+    statement under test).  Modes: %00001 DAC noise SD:3921-3929 (X = 0 for
+    no sample period, SD:3925); %00010 SD:3932-3946 and %00011 SD:3949-3963
+    ("If OUT is high, the ADC will be enabled", SD:3944, SD:3961; HM:1086,
+    HM:1096); X = sample period, Y[15:0] = DAC value captured during reset
+    (SD:3936-3946); %00011 needs X[7:0] = 0 (SD:3953).  Configure with DIR
+    low, then DIR high: SD:3854.  RDPIN/RQPIN return "the 16-bit ADC
+    accumulation from the last sample period": SD:3927 (%00001), SD:3944,
+    SD:3961; IN is raised at each sample-period completion: SD:3925,
+    SD:3940, SD:3957; RQPIN reads Z without acknowledging, AKPIN
+    acknowledges: SD:3720-3722, SD:3845; after AKPIN, two clocks before IN
+    can be polled again: SD:3847-3851.  Spin2 symbols: V55:1432 P_MINUS1_A, :1456
+    P_LOGIC_A, :1469 P_ADC_1X, :1476 P_DAC_990R_3V, :1521-1522 P_TT_00 /
+    P_TT_01, :1529 P_NORMAL, :1531-1533 P_DAC_NOISE / P_DAC_DITHER_RND /
+    P_DAC_DITHER_PWM.  COGINIT loads $000..$1F7: SD:376-377.  JMP #\A
+    encoding (R = 0 absolute): CSV row 402.
+    Accepted results this extends: EF-071 (%00001, P4/P5, TT %00 OUT high
+    reads as OUT low; TT %01 OUT high runs the ADC); EF-054 (an ADC reading
+    an undriven pin returns a non-zero count).
+
+  PINS  Pair A: P4 under test, P5 observer.  Pair B: P2 under test, P3
+    observer (the P0..P3 four-pin group, not P4..P7).  The observer is
+    configured W_OBS = P_MINUS1_A | P_LOGIC_A (DIR low, never drives), so
+    its A input, and so its IN = INA bit (pin + 1), is the read state of the
+    pin under test; that selector reaches exactly one pin, pin - 1 of the
+    observer, which is the pin under test.  No other pin is touched.
+    Checks: consts_ok() requires both pins under test even, observers =
+    pin + 1, all four in P0..P7, the pairs in different four-pin groups, and
+    P2..P5 contiguous (cog 0's pinsoff range).  Run-time guards in the
+    worker: pin := pin AND %110, and a pin other than PIN_LO or PIN_LO + 2
+    (P2, P4) goes to the trap before any pin is touched; observer := pin + 1;
+    the DAC words are ANDed with W_GUARD (A, B and FFF cleared); X, Y zero-
+    extended above bit 15; the observer and control-U words come from the
+    worker's own image, not the record.  Cog 0 runs PINCLEAR (DIR 0, WRPIN
+    0) on P2..P5 before and after every run.  Cog 0 never sets OUT on them.
+
+  WORDS (decoded into these fields and compared with their Spin2 symbol
+    compositions at run time: control W)
+    W_N00 $0014_0002 = P_DAC_990R_3V | P_TT_00 | P_DAC_NOISE
+    W_N01 $0014_0042 = P_DAC_990R_3V | P_TT_01 | P_DAC_NOISE
+    W_R00 $0014_0004 = P_DAC_990R_3V | P_TT_00 | P_DAC_DITHER_RND
+    W_R01 $0014_0044 = P_DAC_990R_3V | P_TT_01 | P_DAC_DITHER_RND
+    W_P00 $0014_0006 = P_DAC_990R_3V | P_TT_00 | P_DAC_DITHER_PWM
+    W_P01 $0014_0046 = P_DAC_990R_3V | P_TT_01 | P_DAC_DITHER_PWM
+      AAAA BBBB FFF 0; M = %1_0100_0000_0000 (M[12:10] = %101 DAC_MODE,
+      990 ohm 3.3 V, ADC 1x -> IN; M[7:0] overridden in these modes);
+      TT %00 / %01; SSSSS %00001 / %00010 / %00011; bit 0 = 0.
+    W_OBS $7000_0000 = P_MINUS1_A | P_LOGIC_A | P_TT_00 | P_NORMAL
+    W_ADC $0011_8000 = P_ADC_1X | P_TT_00 | P_NORMAL  (control U: M[12:10] =
+      %100, smart pin off, DIR low = output off; the ADC runs on the
+      undriven pin and its bit is the pin's read state)
+    X, Y per mode: %00001 X = 0, Y = 0 (SD:3925); %00010 and %00011 X = 256
+    (X[7:0] = 0, SD:3953), Y = $8080 (DAC near mid-scale, fraction $80 so
+    the dither runs).  Written by WXPIN / WYPIN with DIR low.  Sample
+    period P = 65,536 clocks for %00001 (X = 0, SD:3925), 256 for the others;
+    an accumulation lies in 0..P.
+
+  SEQUENCE (one worker per run; runs in this order, controls first)
+    run 1 P4/P5 %00001 (the EF-071 control) | run 2 P4/P5 %00010 |
+    run 3 P4/P5 %00011 | run 4 P2/P3 %00001 | run 5 P2/P3 %00010 |
+    run 6 P2/P3 %00011
+    worker: observer DIRL, WRPIN W_OBS, OUTL (DIR low all run);
+      K pre: pin plain (WRPIN #0), DRVH -> sample; DRVL -> sample;
+      5 rounds of C1, C2, C3, C4 (EF-071's order), then CU:
+        Cn: DIRL; WRPIN word; WXPIN X; WYPIN Y; DIRH; OUTC level
+        C1 TT=%01 word, OUT low    C2 TT=%01 word, OUT high
+        C3 TT=%00 word, OUT low    C4 TT=%00 word, OUT high
+        CU: DIRL; WRPIN W_ADC; OUTL (DIR stays low)
+        each followed by WAITX 10,000 and one sample;
+        C1..C4 then take one ACCUMULATION: twice { AKPIN; WAITX #2; wait
+        for IN high (timeout 200,000 clocks) }, then RQPIN -> Z.  The
+        second completion ends a period that began after the first, so Z
+        covers one whole period with the condition settled.  Recorded: Z
+        and a timeout flag.  CU has no smart pin and no accumulation.
+      K post: as K pre;
+      release both pins (DIRL, WRPIN #0, OUTL); DONE.
+    One SAMPLE = 4096 reads of INA in a REP loop (6 clocks per read),
+    counting the reads with the observer's bit set.  The sample is taken
+    before the accumulation, so the read-state record is unchanged by it.
+
+  CONTROLS AND GATES (each can fail)
+    W      every word decodes to its fields and equals its symbol
+           composition; pins, X, Y and the record/image layout as above;
+           the image fill holds only the trap word.  Fails -> RIG FAIL,
+           nothing runs.
+    K      per run, before and after the rounds: the pin under test plain,
+           driven high -> 4096, driven low -> 0.  Fails -> that run RIG FAIL.
+    T      per run: DONE within 200 ms, else HUNG; the worker reaching an
+           image fill long writes TRAP_V -> RIG FAIL; every count must be
+           0..4096 and every timeout flag 0 or 1 (no sentinel left) -> else
+           RIG FAIL.
+    OFF    per run: every C1 sample = 0 and every C3 sample = 0.  A running
+           ADC on a pin anywhere in its window toggles, so a constant 0 is
+           the in-run proof that OUT low leaves the ADC off (EF-071 measured
+           0).  C1 not all 0 -> the TT = %01 reading is OTHER (REF) and POS
+           fails; C3 not all 0 -> the TT = %00 reading is OTHER (REF).
+    POS    per run: C1 all 0, C2 sep C1 AND every C2 in 1..4095 (the rig
+           sees an ADC stream in this mode at TT = %01).  Fails -> that run's
+           TT = %00 reading is NOT SEPARABLE.
+    U      per run: every CU sample in 1..4095 AND CU separates from C3 (a
+           running ADC on the undriven pin reads unlike the OUT-low state).
+           Fails -> a TT = %00 "does not separate" is NOT SEPARABLE.
+    CTL    EF-071 reproduced on run 1 (P4/P5 %00001): run complete, K
+           passed, C1 all 0, C3 all 0, C2 sep C1, every C2 in 1..4095, C4 in
+           C3, C4 sep C2 (EF-071's pattern).  Fails -> NO VERDICT for every
+           run and both observables; the raw lines are printed.
+    ZCTL   the accumulation path's own control, run 1, the path only (no
+           Z result at TT = %00 has been measured anywhere, so none is a
+           gate): run complete, K passed, no timeout, every Z <= $FFFF,
+           ZPOS (Z(C1) is the off reference, Z(C2) sep Z(C1), every Z(C2)
+           in 1..P-1).  Fails -> NO VERDICT (Z); the read-state verdicts
+           stand.  Run 1's Z at TT = %00 is an ordinary reading.
+
+  READINGS, READ STATE (pre-registered; X sep Y = every X sample outside
+    [min Y, max Y]; X in Y = every X sample inside it; bounds inclusive)
+    Alternatives the readings separate: (a) the published table: OUT high
+    runs the ADC at TT = %00; (b) E6 extended: OUT high runs nothing at
+    TT = %00; (c) the ADC runs whatever OUT is (C1 or C3 is then a stream,
+    not 0: caught by OFF); (d) the ADC runs at TT = %00 but reads like the
+    off state (caught by U); (e) OUT changes the read state without an ADC
+    stream (a constant C2 or C4: caught by the 1..4095 tests).
+    TT = %01, per run:
+      ENABLES        C1 all 0, C2 sep C1 and every C2 in 1..4095: OUT high
+                     starts an ADC stream at TT = %01, OUT low leaves it off
+      OTHER (REF)    C1 not all 0: OUT low does not leave the read state at
+                     the ADC-off value; raw values are the finding
+      OTHER          C2 sep C1 with a C2 sample at 0 or 4096
+      NOT SEPARABLE  C2 does not sep C1 (the rig cannot show the ADC here;
+                     not read as "OUT does not enable")
+    TT = %00, per run (needs POS):
+      TABLE HOLDS    C3 all 0, C4 sep C3 and every C4 in 1..4095: OUT high
+                     runs the ADC at TT = %00 in this mode, as SD:3800
+                     states (this shows the ADC half of SD:3800 only, not
+                     that the output is off)
+      ERRATUM EXTENDS  C3 all 0, C4 in C3 and U passed: OUT high reads as
+                     OUT low (the ADC-off value) and a running ADC on the
+                     undriven pin would not; E6 extends to this mode here
+      OTHER (REF)    C3 not all 0 (alternative c at TT = %00)
+      NOT SEPARABLE  POS failed; or C4 in C3 with U failed
+      OTHER          C4 sep C3 with a C4 sample at 4096; or C4 neither sep
+                     C3 nor in C3 (mixed); raw values are the finding
+  READINGS, ACCUMULATION Z (a separate observable, same rules, Z ranges;
+    "full scale" = P)
+    every Z <= $FFFF (a 16-bit accumulation, SD:3944) and no timeout, else
+    OTHER (Z above 16 bits) or NO READING (IN did not rise twice within the
+    wait: no completed period to read).  Both apply to both TT readings.
+    OFF REFERENCE for Z(Cn), n = 1 or 3: every Z(Cn) = 0.  For %00001, P =
+      65,536, and a full period of ones does not fit in 16 bits, so Z = 0
+      cannot tell "off" from a wrapped full count.  A wrap needs an ADC
+      saturated high, which the read state of Cn shows as a sample at
+      4096; so there Z(Cn) = 0 with a read-state Cn sample at 4096 is NOT
+      SEPARABLE (WRAP), a non-result.  A read state that toggles (1..4095)
+      cannot sum to a full count, so Z = 0 stands as the reference, as for
+      P = 256; a toggling read state with Z = 0 is the observables
+      disagreeing, which the read state's own OTHER (REF) line shows; at
+      TT = %00, where Z(C4) also falls in Z(C3), zcls00 then reports NOT
+      SEPARABLE (the read state does not confirm the ADC is off), and a
+      Z(C4) apart from it is Z's own TABLE HOLDS.  For P = 256, Z = 0 is
+      unambiguous.
+    TT = %01 (Z(C1) the reference):
+      OTHER (REF)    Z(C1) not all 0
+      NOT SEPARABLE (WRAP)  Z(C1) all 0, read-state C1 reaches 4096 (above)
+      ENABLES        Z(C2) sep Z(C1) and every Z(C2) in 1..P-1
+      OTHER          sep, with a Z(C2) at 0 or >= P
+      NOT SEPARABLE  no separation
+      (Z(C3) has no part in the TT = %01 reading.)
+    TT = %00 (needs ZPOS = the TT = %01 ENABLES pattern, else NOT SEPARABLE;
+      Z(C3) the reference):
+      OTHER (REF)    Z(C3) not all 0 (RQPIN accumulates with OUT low)
+      NOT SEPARABLE (WRAP)  Z(C3) all 0, read-state C3 reaches 4096 (above)
+      TABLE HOLDS    Z(C4) sep Z(C3), every Z(C4) in 1..P-1 (RQPIN shows the
+                     ADC run with OUT high; needs no U and no read state)
+      Z(C4) in Z(C3), decided with the same run's read-state TT = %00
+      reading, never on U alone:
+        read state ERRATUM EXTENDS -> ERRATUM EXTENDS (the read state shows
+          no stream in C4, U shows a running ADC would, and Z(C2) shows the
+          Z path reports a running ADC: all agree the ADC is off)
+        read state TABLE HOLDS -> OTHER (DISAGREE): the read state shows the
+          ADC running in C4 and Z shows no accumulation; raw values are the
+          finding
+        anything else -> NOT SEPARABLE (the read state does not confirm the
+          ADC is off)
+      OTHER          anything else (mixed, or a Z(C4) at >= P)
+    How this keeps a wrapped Z = 0 for %00001 from a false reading: a Z(C4)
+    of 0 can give ERRATUM EXTENDS only with the read state's C4 all 0, which
+    a saturated ADC would show as 4096; and Z(C1) or Z(C3) of 0 is not
+    taken as the off reference where the read state there reaches 4096.
+    Non-results: RIG FAIL (W, K, TRAP, incomplete record, no free cog),
+    HUNG, NOT SEPARABLE, NO READING, NO VERDICT.  OTHER is a finding but
+    not a recognised reading.  None of them counts toward a headline.
+    HEADLINES, per mode, TT = %00: each pair's reading, a pair with a
+    recognised reading (HOLDS / EXTENDS) printed before a pair without one;
+    both recognised and equal -> SAME ON BOTH PAIRS; both recognised and
+    different -> PAIR-DEPENDENT; else NOT COMPARED.  TT = %01: each pair's
+    reading.  E3 for %00001: P2/P3 EXTENDS -> EF-071 HOLDS ON P2/P3; P2/P3
+    HOLDS -> EF-071 DOES NOT HOLD ON P2/P3; else that pair's reading.  The
+    accumulation has the same per-mode headlines, tagged Z, but no E3 line:
+    EF-071 measured the read state only, so Z on P2/P3 is compared with Z
+    on P4/P5 (the Z %00001 headline), never with EF-071.
+    Printed, not judged (the INFO line of every run): C4 sep C2, C4 in CU,
+    C1 sep C3 (CU shares C4's floating history: CU follows C4 in each
+    round); and Z(C4) sep Z(C2) on the Z INFO line.
+
+  IMAGE  COGINIT loads $000..$1F7 from @w_ent.  $000 JMP to the code; $001
+    the trap (writes TRAP_V to the record, then halts); the code and its
+    data; every long from the end of the data to $1F7 is TRAP_JMP (JMP
+    #\$001), the unused interrupt vectors and PA/PB included.  cog 0
+    checks the layout and every fill long before any run.  No hub
+    execution; the LUT is never executed.
+
+  NOT MEASURED  TT = %10 / %11 (cut: no use found for OTHER as the ADC
+    enable in a DAC mode); RDPIN (the acknowledging read; RQPIN is used);
+    an accumulation in CU (no smart pin there); pins other than P2..P5; DAC
+    values other than mid-scale; other drive strengths; one board.
+
+  HOW TO RUN
+    Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Test
+    time about 55 ms; output about 160 lines on the DEBUG terminal; nothing
+    is written to flash.  Output: legend, W lines, RAW per run, the CONTROL
+    lines, READING lines, HEADLINE lines, PINS, then "=== END ===".
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  ' the two pairs: pin under test (even) and observer (pin under test + 1)
+  PIN_TA          = 4
+  PIN_OA          = 5
+  PIN_TB          = 2
+  PIN_OB          = 3
+  PIN_LO          = 2                   ' cog 0 clears PIN_LO..PIN_LO+3 around every run
+  PIN_N           = 4
+  FREE_MAX        = 7                   ' the free set these pairs must stay inside: P0..P7
+
+  ' WRPIN words (derivation in the header)
+  W_N00           = $0014_0002
+  W_N01           = $0014_0042
+  W_R00           = $0014_0004
+  W_R01           = $0014_0044
+  W_P00           = $0014_0006
+  W_P01           = $0014_0046
+  W_OBS           = $7000_0000
+  W_ADC           = $0011_8000
+  W_GUARD         = $001F_FFFE          ' keeps M, TT, SSSSS; clears AAAA, BBBB, FFF and bit 0
+
+  ' the same words from the Spin2 v55 symbols (control W)
+  S_N00           = P_DAC_990R_3V | P_TT_00 | P_DAC_NOISE
+  S_N01           = P_DAC_990R_3V | P_TT_01 | P_DAC_NOISE
+  S_R00           = P_DAC_990R_3V | P_TT_00 | P_DAC_DITHER_RND
+  S_R01           = P_DAC_990R_3V | P_TT_01 | P_DAC_DITHER_RND
+  S_P00           = P_DAC_990R_3V | P_TT_00 | P_DAC_DITHER_PWM
+  S_P01           = P_DAC_990R_3V | P_TT_01 | P_DAC_DITHER_PWM
+  S_OBS           = P_MINUS1_A | P_LOGIC_A | P_TT_00 | P_NORMAL
+  S_ADC           = P_ADC_1X | P_TT_00 | P_NORMAL
+
+  ' expected fields
+  AA_THIS         = %0000               ' this pin's read state
+  AA_MINUS1       = %0111               ' relative -1 pin's read state
+  M_DAC           = %1_0100_0000_0000   ' M[12:10] = %101 DAC_MODE, 990 ohm 3.3 V
+  M_ADC1X         = %1_0001_1000_0000   ' M[12:10] = %100 ADC, 1x
+  M_LOGIC         = 0
+
+  ' X and Y per mode
+  X_N             = 0                   ' %00001: no sample period (SD:3925)
+  Y_N             = 0                   ' %00001: Y unused
+  X_D             = 256                 ' %00010, %00011: sample period, X[7:0] = 0 (SD:3953)
+  Y_D             = $8080               ' %00010, %00011: DAC value near mid-scale, fraction $80
+  ZP_N            = 65_536              ' %00001: sample period P in clocks (X = 0)
+  ZP_D            = X_D                 ' %00010, %00011: P = X
+  Z16_MAX         = $FFFF               ' a 16-bit accumulation (SD:3944)
+
+  ' sampling
+  NREAD           = 4096                ' INA reads per sample
+  NROUND          = 5
+  SETTLE_CLK      = 10_000              ' WAITX after each condition is set
+  ZTO_CLK         = 200_000             ' wait for one IN rise (P <= 65,536)
+  STEP_CLK        = _clkfreq / 1000 * 200 ' 200 ms step limit per run
+
+  ' conditions, in storage order within a round
+  #0, C1, C2, C3, C4, CU
+  NC              = 5
+
+  ' data longs, in the order the worker writes them
+  D_KPH           = 0                   ' K before: pin driven high
+  D_KPL           = 1                   ' K before: pin driven low
+  D_S0            = 2                   ' NROUND * NC samples, round-major
+  D_KQH           = D_S0 + NROUND * NC  ' K after: high
+  D_KQL           = D_KQH + 1           ' K after: low
+  D_Z0            = D_KQL + 1           ' accumulations: per round, C1..C4, the pair (Z, timeout flag)
+  NZC             = 4                   ' conditions with an accumulation: C1..C4
+  ND              = D_Z0 + NROUND * NZC * 2
+
+  ' hub record (longs)
+  R_DONE          = 0
+  R_PIN           = 1
+  R_W00           = 2
+  R_W01           = 3
+  R_WX            = 4
+  R_WY            = 5
+  R_HDR           = 6
+  R_D             = R_HDR
+  REC_N           = R_D + ND
+
+  SENT            = $5E5E_5E5E
+  DONE_V          = $0D0E_0D0E
+  TRAP_V          = $7A7A_0BAD
+  TRAP_JMP        = $FD80_0001          ' JMP #\$001 (CSV row 402, R = 0)
+  IMG_LONGS       = $1F8                ' COGINIT loads $000..$1F7 (SD:376); the fill runs to $1F7
+
+  ' runs: run r = pair (r / NMODE), mode (r // NMODE)
+  NPAIR           = 2
+  NMODE           = 3
+  NRUN            = NPAIR * NMODE
+
+  ' run status
+  #0, ST_DONE, ST_HUNG, ST_TRAP, ST_INC, ST_NOCOG
+
+  ' readings
+  #0, RD_NONE, RD_ENABLES, RD_HOLDS, RD_EXTENDS, RD_OTHER, RD_OREF, RD_ZBIG, RD_NSEP_POS, RD_NSEP_U
+  RD_NSEP_WRAP, RD_NSEP_X, RD_ZDIS, RD_ZTO, RD_KFAIL, RD_HUNG, RD_TRAP, RD_INC, RD_NOCOG
+
+  LB_N            = 240
+
+VAR ' ---- Rig State ----
+  long  rec[REC_N]                      ' the worker's record
+  long  tab[NRUN * ND]                  ' every run's data
+  long  rst[NRUN]                       ' run status
+  long  rk[NRUN]                        ' path control K passed
+  long  smin[NRUN * NC]                 ' smallest sample per run and condition
+  long  smax[NRUN * NC]                 ' largest
+  long  r01[NRUN]                       ' TT = %01 reading
+  long  r00[NRUN]                       ' TT = %00 reading
+  long  zmin[NRUN * NZC]                ' smallest accumulation per run and condition C1..C4
+  long  zmax[NRUN * NZC]                ' largest
+  long  z01[NRUN]                       ' TT = %01 reading of the accumulation
+  long  z00[NRUN]                       ' TT = %00 reading of the accumulation
+  long  gConst                          ' control W passed
+  long  gCtl                            ' the EF-071 control reproduced (read state)
+  long  gZc                             ' the accumulation's own control passed
+  long  lp
+  byte  lbuf[LB_N]
+
+PUB main() | r
+'' Check the constants, run the six runs, judge, restore the pins.
+''
+
+  p0(string("=== test-evidence-trust-pe-dac-adc-enable ==="))
+  p0(string("PE DAC smart modes: does OUT enable the ADC at TT %00 / %01? pairs P4/P5 and P2/P3; 200 MHz; 5 rounds; step limit 200 ms"))
+  p0(string("LEGEND count = reads (of 4096) with the observer's INA bit = 1, i.e. the read state of the pin under test"))
+  p0(string("LEGEND Z = RQPIN after the second IN rise: the accumulation of one whole sample period P (65536 for %00001, 256 otherwise)"))
+  p0(string("LEGEND C1 TT=%01 OUT low | C2 TT=%01 OUT high | C3 TT=%00 OUT low | C4 TT=%00 OUT high | CU plain ADC 1x, DIR low"))
+  p0(string("LEGEND X sep Y = every X sample outside [min Y, max Y]; X in Y = every X sample inside it; OFF = every C1 and C3 = 0"))
+  p0(string("LEGEND TT=%01: C1 not 0 -> OTHER (REF); C2 sep C1, C2 in 1..4095 -> ENABLES; sep with C2 0/4096 -> OTHER; else NOT SEPARABLE"))
+  p0(string("LEGEND TT=%00 (needs POS = TT=%01 ENABLES): C3 not 0 -> OTHER (REF); C4 sep C3, C4 in 1..4095 -> TABLE HOLDS"))
+  p0(string("LEGEND   C4 in C3 and U -> ERRATUM EXTENDS; C4 in C3 without U -> NOT SEPARABLE; else OTHER.  U = every CU in 1..4095, CU sep C3"))
+  p0(string("LEGEND Z: as the read state on Z (full scale P); Z > $FFFF -> OTHER; IN timeout -> NO READING; Z(C1)/Z(C3) not 0 -> OTHER (REF) at TT=%01/%00"))
+  p0(string("LEGEND Z: %00001 Z = 0 where the read state there reaches 4096 -> NOT SEPARABLE (WRAP)"))
+  p0(string("LEGEND Z TT=%00, Z(C4) in Z(C3): read state EXTENDS -> EXTENDS; read state HOLDS -> OTHER (DISAGREE); else NOT SEPARABLE (no U alone)"))
+  p0(string("LEGEND gates: W; K pre/post 4096/0; HUNG; TRAP; record complete; CTL = P4/P5 %00001 OFF, ENABLES, C4 in C3, C4 sep C2"))
+  p0(string("LEGEND ZCTL = run 1 path only: no timeout, Z <= $FFFF, ZPOS (Z(C1) off, Z(C2) sep Z(C1), in 1..P-1); run 1's Z TT=%00 is a reading"))
+  p0(string("LEGEND INFO (printed, not judged): C4 sep C2, C4 in CU, C1 sep C3; Z(C4) sep Z(C2)"))
+  gConst := consts_ok()
+  if gConst == FALSE
+    p0(string("RIG FAIL: a word, pin, X/Y or layout check failed (lines above); nothing runs"))
+  else
+    pinsoff()
+    repeat r from 0 to NRUN - 1
+      run1(r)
+    pinsoff()
+    report()
+    pinsoff()
+    p0(string("PINS: P2..P5 cleared (DIR 0, WRPIN 0)"))
+  p0(string("=== END ==="))
+  debug(DEBUG_END_SESSION)
+  repeat
+
+' ---------------------------------------------------------------- control W
+
+PRI consts_ok() : ok | a, i
+' Control W: every word decodes to its fields and equals its symbol
+' composition; the pins, X and Y are as the header states; the record and
+' the worker image are laid out as the supervisor and COGINIT use them.
+'
+' @returns ok - TRUE when every check passes
+
+  ok := TRUE
+  if check_word(string("N TT00"), W_N00, S_N00, AA_THIS, M_DAC, %00, %00001) == FALSE
+    ok := FALSE
+  if check_word(string("N TT01"), W_N01, S_N01, AA_THIS, M_DAC, %01, %00001) == FALSE
+    ok := FALSE
+  if check_word(string("R TT00"), W_R00, S_R00, AA_THIS, M_DAC, %00, %00010) == FALSE
+    ok := FALSE
+  if check_word(string("R TT01"), W_R01, S_R01, AA_THIS, M_DAC, %01, %00010) == FALSE
+    ok := FALSE
+  if check_word(string("P TT00"), W_P00, S_P00, AA_THIS, M_DAC, %00, %00011) == FALSE
+    ok := FALSE
+  if check_word(string("P TT01"), W_P01, S_P01, AA_THIS, M_DAC, %01, %00011) == FALSE
+    ok := FALSE
+  if check_word(string("OBS   "), W_OBS, S_OBS, AA_MINUS1, M_LOGIC, %00, %00000) == FALSE
+    ok := FALSE
+  if check_word(string("ADC U "), W_ADC, S_ADC, AA_THIS, M_ADC1X, %00, %00000) == FALSE
+    ok := FALSE
+  ' pins
+  if (PIN_TA & 1) <> 0 or (PIN_TB & 1) <> 0 or PIN_OA <> PIN_TA + 1 or PIN_OB <> PIN_TB + 1
+    p0(string("RIG FAIL: W pins: a pin under test is odd or an observer is not pin + 1"))
+    ok := FALSE
+  if PIN_TA < 0 or PIN_TB < 0 or PIN_OA > FREE_MAX or PIN_OB > FREE_MAX
+    p0(string("RIG FAIL: W pins: a pin is outside P0..P7"))
+    ok := FALSE
+  if (PIN_TA >> 2) == (PIN_TB >> 2)
+    p0(string("RIG FAIL: W pins: the two pairs are in the same four-pin group"))
+    ok := FALSE
+  if (PIN_TA <# PIN_TB) <> PIN_LO or (PIN_OA #> PIN_OB) <> PIN_LO + PIN_N - 1
+    p0(string("RIG FAIL: W pins: the pairs do not fill PIN_LO..PIN_LO+3"))
+    ok := FALSE
+  ' X and Y
+  if X_N > $FFFF or Y_N > $FFFF or X_D > $FFFF or Y_D > $FFFF or X_D == 0 or (X_D & $FF) <> 0
+    p0(string("RIG FAIL: W X/Y: a value exceeds 16 bits, or X for %00011 is 0 or not a multiple of 256"))
+    ok := FALSE
+  if X_N <> 0 or ZP_N <> $1_0000 or ZP_D <> X_D or ZTO_CLK < 3 * ZP_N
+    p0(string("RIG FAIL: W periods: P must be 65536 for X = 0 and X otherwise, and the IN wait must exceed 3 P"))
+    ok := FALSE
+  ls(string("W XY %00001 X "))
+  ld(X_N)
+  la(string(" Y "))
+  ld(Y_N)
+  la(string(" | %00010 and %00011 X "))
+  ld(X_D)
+  la(string(" (X[7:0] = "))
+  ld(X_D & $FF)
+  la(string(") Y "))
+  lh(Y_D)
+  lo()
+  ' record and image layout (hub offsets against hub offsets)
+  if R_HDR + ND <> REC_N or @h_wy - @h_done <> (R_HDR - 1) * 4
+    p0(string("RIG FAIL: W layout: the record header and the worker's header registers differ"))
+    ok := FALSE
+  if (@w_ent & 3) <> 0 or @w_trap - @w_ent <> 4 or long[@w_tjmp] <> TRAP_JMP
+    p0(string("RIG FAIL: W layout: the trap is not at cog $001 or its jump word differs from TRAP_JMP"))
+    ok := FALSE
+  if @w_imgend - @w_ent <> IMG_LONGS * 4 or @w_fill >= @w_imgend
+    p0(string("RIG FAIL: W layout: the worker image is not $1F8 longs with a fill ending at $1F7"))
+    ok := FALSE
+  if long[@w_obsw] <> W_OBS or long[@w_adcw] <> W_ADC or long[@w_wg] <> W_GUARD or long[@w_tomax] <> ZTO_CLK
+    p0(string("RIG FAIL: W layout: a word in the worker image differs from its constant"))
+    ok := FALSE
+  a := @w_fill
+  i := 0
+  repeat while a < @w_imgend
+    if long[a] <> TRAP_JMP
+      i++
+    a += 4
+  ls(string("W image: code and data $000.."))
+  lh((@w_fill - @w_ent) >> 2)
+  la(string(" (exclusive), fill longs to $1F7: "))
+  ld((@w_imgend - @w_fill) >> 2)
+  la(string(" of TRAP_JMP "))
+  lh(TRAP_JMP)
+  la(string("; longs not as intended "))
+  ld(i)
+  lo()
+  if i <> 0
+    p0(string("RIG FAIL: W image: a fill long is not as intended"))
+    ok := FALSE
+
+PRI check_word(pL, w, sym, eA, eM, eT, eS) : ok | fA, fB, fF, fM, fT, fS, f0
+' Decode one WRPIN word into its published fields (SD:3731), print them,
+' and fail if a field or the symbol composition disagrees.
+'
+' @param pL - label
+' @param w - the word the rig writes
+' @param sym - the same word from the Spin2 symbols
+' @param eA - expected AAAA
+' @param eM - expected M (13 bits)
+' @param eT - expected TT
+' @param eS - expected SSSSS
+' @returns ok - TRUE when every field and the composition agree
+
+  fA := (w >> 28) & %1111
+  fB := (w >> 24) & %1111
+  fF := (w >> 21) & %111
+  fM := (w >> 8) & %1_1111_1111_1111
+  fT := (w >> 6) & %11
+  fS := (w >> 1) & %1_1111
+  f0 := w & 1
+  ls(string("W "))
+  la(pL)
+  lc(" ")
+  lh(w)
+  la(string(" AAAA "))
+  lb(fA, 4)
+  la(string(" BBBB "))
+  lb(fB, 4)
+  la(string(" FFF "))
+  lb(fF, 3)
+  la(string(" M "))
+  lb(fM, 13)
+  la(string(" (M[12:10] "))
+  lb(fM >> 10, 3)
+  la(string(") TT "))
+  lb(fT, 2)
+  la(string(" SSSSS "))
+  lb(fS, 5)
+  la(string(" b0 "))
+  ld(f0)
+  la(string(" sym "))
+  lh(sym)
+  ok := TRUE
+  if fA <> eA or fB <> 0 or fF <> 0 or fM <> eM or fT <> eT or fS <> eS or f0 <> 0 or w <> sym
+    ok := FALSE
+    la(string(" FAIL"))
+  else
+    la(string(" ok"))
+  lo()
+
+' ---------------------------------------------------------------- runs
+
+PRI pinsoff()
+' DIR 0 and WRPIN 0 on every pin the rig may touch (P2..P5).
+'
+
+  pinclear(PIN_LO addpins (PIN_N - 1))
+
+PRI run1(r) | cog, t0, st, k, v
+' Run one (pair, mode) in a fresh worker and store its data.
+'
+' @param r - the run, 0..NRUN-1
+
+  longfill(@rec, SENT, REC_N)
+  rec[R_DONE] := 0
+  rec[R_PIN] := pin_t(r / NMODE)
+  rec[R_W00] := word00(r // NMODE)
+  rec[R_W01] := word01(r // NMODE)
+  rec[R_WX] := xval(r // NMODE)
+  rec[R_WY] := yval(r // NMODE)
+  pinsoff()
+  st := ST_NOCOG
+  cog := coginit(COGEXEC_NEW, @w_ent, @rec)
+  if cog >= 0
+    st := ST_HUNG
+    t0 := getct()
+    repeat
+      if rec[R_DONE] == DONE_V
+        st := ST_DONE
+        quit
+      if rec[R_DONE] == TRAP_V
+        st := ST_TRAP
+        quit
+      if getct() - t0 > STEP_CLK
+        quit
+    cogstop(cog)
+  pinsoff()
+  if st == ST_DONE
+    repeat k from 0 to D_KQL
+      v := rec[R_D + k]
+      if v < 0 or v > NREAD
+        st := ST_INC
+    repeat k from 0 to NROUND * NZC - 1
+      v := rec[R_D + D_Z0 + k * 2 + 1]
+      if v <> 0 and v <> 1
+        st := ST_INC
+  longmove(@tab[r * ND], @rec[R_D], ND)
+  rst[r] := st
+  if st <> ST_DONE
+    ls(string("RUN "))
+    ld(r + 1)
+    lc(" ")
+    lpair(r / NMODE)
+    lc(" ")
+    lmode(r // NMODE)
+    lc(" ")
+    la(stname(st))
+    lo()
+
+PRI pin_t(p) : v
+' The pin under test of a pair.
+'
+' @param p - the pair, 0 = A, 1 = B
+' @returns v - the pin
+
+  v := lookupz(p : PIN_TA, PIN_TB)
+
+PRI word00(m) : v
+' The TT = %00 word of a mode.
+'
+' @param m - the mode, 0 = %00001, 1 = %00010, 2 = %00011
+' @returns v - the word
+
+  v := lookupz(m : W_N00, W_R00, W_P00)
+
+PRI word01(m) : v
+' The TT = %01 word of a mode.
+'
+' @param m - the mode
+' @returns v - the word
+
+  v := lookupz(m : W_N01, W_R01, W_P01)
+
+PRI xval(m) : v
+' X of a mode.
+'
+' @param m - the mode
+' @returns v - X
+
+  v := lookupz(m : X_N, X_D, X_D)
+
+PRI yval(m) : v
+' Y of a mode.
+'
+' @param m - the mode
+' @returns v - Y
+
+  v := lookupz(m : Y_N, Y_D, Y_D)
+
+PRI dv(r, k) : v
+' A data long of a stored run.
+'
+' @param r - the run
+' @param k - the data index
+' @returns v - the long
+
+  v := tab[r * ND + k]
+
+PRI sv(r, rd, c) : v
+' One sample.
+'
+' @param r - the run
+' @param rd - the round, 0..NROUND-1
+' @param c - the condition, C1..CU
+' @returns v - the count
+
+  v := tab[r * ND + D_S0 + rd * NC + c]
+
+PRI zv(r, rd, c) : v
+' One accumulation (RQPIN Z).
+'
+' @param r - the run
+' @param rd - the round
+' @param c - the condition, C1..C4
+' @returns v - Z
+
+  v := tab[r * ND + D_Z0 + (rd * NZC + c) * 2]
+
+PRI zt(r, rd, c) : v
+' The timeout flag of one accumulation.
+'
+' @param r - the run
+' @param rd - the round
+' @param c - the condition, C1..C4
+' @returns v - 1 when an IN rise did not come within ZTO_CLK
+
+  v := tab[r * ND + D_Z0 + (rd * NZC + c) * 2 + 1]
+
+PRI zper(m) : v
+' The sample period P of a mode, in clocks.
+'
+' @param m - the mode
+' @returns v - P
+
+  v := lookupz(m : ZP_N, ZP_D, ZP_D)
+
+' ---------------------------------------------------------------- judging
+
+PRI judge_k(r)
+' Control K for one run: 4096 high and 0 low, before and after.
+'
+' @param r - the run
+
+  rk[r] := FALSE
+  if rst[r] == ST_DONE
+    if dv(r, D_KPH) == NREAD and dv(r, D_KPL) == 0 and dv(r, D_KQH) == NREAD and dv(r, D_KQL) == 0
+      rk[r] := TRUE
+
+PRI ranges(r) | c, rd, v, i
+' Smallest and largest sample per condition of one run.
+'
+' @param r - the run
+
+  repeat c from C1 to CU
+    i := r * NC + c
+    smin[i] := sv(r, 0, c)
+    smax[i] := smin[i]
+    repeat rd from 1 to NROUND - 1
+      v := sv(r, rd, c)
+      if v < smin[i]
+        smin[i] := v
+      if v > smax[i]
+        smax[i] := v
+
+PRI sep(r, cx, cy) : b | rd, v
+' X separates from Y: every X sample outside [min Y, max Y].
+'
+' @param r - the run
+' @param cx - condition X
+' @param cy - condition Y
+' @returns b - TRUE when no X sample lies in Y's range
+
+  b := TRUE
+  repeat rd from 0 to NROUND - 1
+    v := sv(r, rd, cx)
+    if v >= smin[r * NC + cy] and v <= smax[r * NC + cy]
+      b := FALSE
+
+PRI inside(r, cx, cy) : b | rd, v
+' X falls in Y: every X sample inside [min Y, max Y].
+'
+' @param r - the run
+' @param cx - condition X
+' @param cy - condition Y
+' @returns b - TRUE when every X sample lies in Y's range
+
+  b := TRUE
+  repeat rd from 0 to NROUND - 1
+    v := sv(r, rd, cx)
+    if v < smin[r * NC + cy] or v > smax[r * NC + cy]
+      b := FALSE
+
+PRI inner(r, c) : b | rd, v
+' Every sample of a condition in 1..NREAD-1 (neither all-low nor all-high).
+'
+' @param r - the run
+' @param c - the condition
+' @returns b - TRUE when they all are
+
+  b := TRUE
+  repeat rd from 0 to NROUND - 1
+    v := sv(r, rd, c)
+    if v < 1 or v > NREAD - 1
+      b := FALSE
+
+PRI uok(r) : b
+' Control U: a running ADC on the undriven pin reads unlike the OUT-low state.
+'
+' @param r - the run
+' @returns b - TRUE when every CU is in 1..4095 and CU separates from C3
+
+  b := FALSE
+  if inner(r, CU) and sep(r, CU, C3)
+    b := TRUE
+
+PRI nonres(r) : c
+' The non-result a run carries, or RD_NONE when it can be read.
+'
+' @param r - the run
+' @returns c - the reading code
+
+  case rst[r]
+    ST_DONE:
+      if rk[r]
+        c := RD_NONE
+      else
+        c := RD_KFAIL
+    ST_HUNG:
+      c := RD_HUNG
+    ST_TRAP:
+      c := RD_TRAP
+    ST_INC:
+      c := RD_INC
+    other:
+      c := RD_NOCOG
+
+PRI zero(r, c) : b | rd
+' Every sample of a condition is 0: the ADC-off read state (EF-071).
+'
+' @param r - the run
+' @param c - the condition
+' @returns b - TRUE when they all are
+
+  b := TRUE
+  repeat rd from 0 to NROUND - 1
+    if sv(r, rd, c) <> 0
+      b := FALSE
+
+PRI pos(r) : b
+' POS: OUT low at TT = %01 is the off state and OUT high an ADC stream apart from it.
+'
+' @param r - the run
+' @returns b - TRUE when C1 is all 0, C2 separates from C1 and every C2 is in 1..4095
+
+  b := FALSE
+  if zero(r, C1) and sep(r, C2, C1) and inner(r, C2)
+    b := TRUE
+
+PRI cls01(r) : c
+' The TT = %01 reading of a run.
+'
+' @param r - the run
+' @returns c - the reading code
+
+  c := nonres(r)
+  if c == RD_NONE
+    if zero(r, C1) == FALSE
+      c := RD_OREF
+    elseif sep(r, C2, C1)
+      if inner(r, C2)
+        c := RD_ENABLES
+      else
+        c := RD_OTHER
+    else
+      c := RD_NSEP_POS
+
+PRI cls00(r) : c
+' The TT = %00 reading of a run.
+'
+' @param r - the run
+' @returns c - the reading code
+
+  c := nonres(r)
+  if c == RD_NONE
+    if pos(r) == FALSE
+      c := RD_NSEP_POS
+    elseif zero(r, C3) == FALSE
+      c := RD_OREF
+    elseif sep(r, C4, C3)
+      if inner(r, C4)
+        c := RD_HOLDS
+      else
+        c := RD_OTHER
+    elseif inside(r, C4, C3)
+      if uok(r)
+        c := RD_EXTENDS
+      else
+        c := RD_NSEP_U
+    else
+      c := RD_OTHER
+
+' ---------------------------------------------------------------- judging the accumulation
+
+PRI zranges(r) | c, rd, v, i
+' Smallest and largest accumulation per condition C1..C4 of one run.
+'
+' @param r - the run
+
+  repeat c from C1 to C4
+    i := r * NZC + c
+    zmin[i] := zv(r, 0, c)
+    zmax[i] := zmin[i]
+    repeat rd from 1 to NROUND - 1
+      v := zv(r, rd, c)
+      if v +< zmin[i]
+        zmin[i] := v
+      if v +> zmax[i]
+        zmax[i] := v
+
+PRI zsep(r, cx, cy) : b | rd, v
+' Z(X) separates from Z(Y) (unsigned compare: Z is a raw 32-bit long).
+'
+' @param r - the run
+' @param cx - condition X
+' @param cy - condition Y
+' @returns b - TRUE when no Z(X) lies in Z(Y)'s range
+
+  b := TRUE
+  repeat rd from 0 to NROUND - 1
+    v := zv(r, rd, cx)
+    if v +>= zmin[r * NZC + cy] and v +<= zmax[r * NZC + cy]
+      b := FALSE
+
+PRI zinside(r, cx, cy) : b | rd, v
+' Z(X) falls in Z(Y).
+'
+' @param r - the run
+' @param cx - condition X
+' @param cy - condition Y
+' @returns b - TRUE when every Z(X) lies in Z(Y)'s range
+
+  b := TRUE
+  repeat rd from 0 to NROUND - 1
+    v := zv(r, rd, cx)
+    if v +< zmin[r * NZC + cy] or v +> zmax[r * NZC + cy]
+      b := FALSE
+
+PRI zinner(r, c) : b | rd, v, p
+' Every Z of a condition in 1..P-1 (neither empty nor full scale).
+'
+' @param r - the run
+' @param c - the condition
+' @returns b - TRUE when they all are
+
+  p := zper(r // NMODE)
+  b := TRUE
+  repeat rd from 0 to NROUND - 1
+    v := zv(r, rd, c)
+    if v == 0 or v +>= p
+      b := FALSE
+
+PRI zzero(r, c) : b | rd
+' Every Z of a condition is 0.
+'
+' @param r - the run
+' @param c - the condition
+' @returns b - TRUE when they all are
+
+  b := TRUE
+  repeat rd from 0 to NROUND - 1
+    if zv(r, rd, c) <> 0
+      b := FALSE
+
+PRI zcheck(r) : c | rd, k
+' The accumulation's own non-results, for both TT readings: an IN timeout, a Z above 16 bits.
+'
+' @param r - the run
+' @returns c - RD_NONE when Z can be read, else the reading code
+
+  c := RD_NONE
+  repeat rd from 0 to NROUND - 1
+    repeat k from C1 to C4
+      if zt(r, rd, k) <> 0
+        c := RD_ZTO
+  if c == RD_NONE
+    repeat rd from 0 to NROUND - 1
+      repeat k from C1 to C4
+        if zv(r, rd, k) +> Z16_MAX
+          c := RD_ZBIG
+
+PRI zref(r, cr) : c
+' The Z off reference of one OUT-low condition.  Z = 0 is off.  For a
+' period longer than 16 bits can count (%00001), a full period of ones
+' wraps to 0; that needs an ADC saturated high, which the read state of
+' the same condition shows as a sample at 4096.  So there Z = 0 is not
+' accepted as off when the read state reaches 4096.  A read state that
+' toggles cannot sum to a full count, and falls through as for P = 256.
+'
+' @param r - the run (complete, so its ranges are computed)
+' @param cr - the reference condition, C1 or C3
+' @returns c - RD_NONE when it is the off reference, RD_OREF when a Z is not 0, RD_NSEP_WRAP when 0 may be a wrap
+
+  if zzero(r, cr) == FALSE
+    c := RD_OREF
+  elseif zper(r // NMODE) +> Z16_MAX and smax[r * NC + cr] == NREAD
+    c := RD_NSEP_WRAP
+  else
+    c := RD_NONE
+
+PRI zpos(r) : b
+' The accumulation's positive: Z(C1) is the off reference, Z(C2) separates from it and lies in 1..P-1.
+'
+' @param r - the run
+' @returns b - TRUE when it does
+
+  b := FALSE
+  if zref(r, C1) == RD_NONE and zsep(r, C2, C1) and zinner(r, C2)
+    b := TRUE
+
+PRI zcls01(r) : c
+' The TT = %01 reading of the accumulation (Z(C3) takes no part).
+'
+' @param r - the run
+' @returns c - the reading code
+
+  c := nonres(r)
+  if c == RD_NONE
+    c := zcheck(r)
+  if c == RD_NONE
+    c := zref(r, C1)
+  if c == RD_NONE
+    if zsep(r, C2, C1)
+      if zinner(r, C2)
+        c := RD_ENABLES
+      else
+        c := RD_OTHER
+    else
+      c := RD_NSEP_POS
+
+PRI zcls00(r) : c | rs
+' The TT = %00 reading of the accumulation.  "Does not separate" is
+' decided with the same run's read-state reading, never on U alone.
+'
+' @param r - the run
+' @returns c - the reading code
+
+  c := nonres(r)
+  if c == RD_NONE
+    c := zcheck(r)
+  if c == RD_NONE
+    if zpos(r) == FALSE
+      c := RD_NSEP_POS
+    else
+      c := zref(r, C3)
+  if c == RD_NONE
+    if zsep(r, C4, C3)
+      if zinner(r, C4)
+        c := RD_HOLDS
+      else
+        c := RD_OTHER
+    elseif zinside(r, C4, C3)
+      rs := cls00(r)
+      if rs == RD_EXTENDS
+        c := RD_EXTENDS
+      elseif rs == RD_HOLDS
+        c := RD_ZDIS
+      else
+        c := RD_NSEP_X
+    else
+      c := RD_OTHER
+
+PRI known00(c) : b
+' A recognised TT = %00 reading.
+'
+' @param c - the reading code
+' @returns b - TRUE for TABLE HOLDS and ERRATUM EXTENDS
+
+  b := FALSE
+  if c == RD_HOLDS or c == RD_EXTENDS
+    b := TRUE
+
+PRI report() | r, m
+' Raw lines for every run, then the EF-071 control, then the readings and
+' the headlines, or NO VERDICT.
+'
+
+  p0(string("--- RAW (counts of 4096 per sample, and Z per accumulation, rounds 1..5) ---"))
+  repeat r from 0 to NRUN - 1
+    judge_k(r)
+    if rst[r] == ST_DONE
+      ranges(r)
+      zranges(r)
+    print_run(r)
+  gCtl := FALSE
+  if nonres(0) == RD_NONE
+    if zero(0, C1) and zero(0, C3) and pos(0) and inside(0, C4, C3) and sep(0, C4, C2)
+      gCtl := TRUE
+  ls(string("CONTROL EF-071 on "))
+  lpair(0)
+  lc(" ")
+  lmode(0)
+  la(string(" (C1, C3 all 0; C2 sep C1, C2 in 1..4095; C4 in C3; C4 sep C2): "))
+  if gCtl
+    la(string("REPRODUCED"))
+  else
+    la(string("NOT REPRODUCED"))
+  lo()
+  gZc := FALSE
+  if nonres(0) == RD_NONE and zcheck(0) == RD_NONE
+    if zpos(0)
+      gZc := TRUE
+  ls(string("CONTROL Z PATH on "))
+  lpair(0)
+  lc(" ")
+  lmode(0)
+  la(string(" (run complete, K, no timeout, Z <= $FFFF; Z(C1) the off reference; Z(C2) sep Z(C1), in 1..P-1): "))
+  if gZc
+    la(string("PASS"))
+  else
+    la(string("FAIL"))
+  lo()
+  if gCtl == FALSE
+    p0(string("NO VERDICT: the EF-071 control did not reproduce; no reading is given for either observable; the RAW lines above are the record"))
+  else
+    p0(string("--- READINGS, READ STATE ---"))
+    repeat r from 0 to NRUN - 1
+      r01[r] := cls01(r)
+      r00[r] := cls00(r)
+      lread(r, string(" TT=%01: "), r01[r])
+      lread(r, string(" TT=%00: "), r00[r])
+    if gZc == FALSE
+      p0(string("NO VERDICT (Z): the accumulation's own control failed; the read-state readings stand; the Z RAW lines are the record"))
+    else
+      p0(string("--- READINGS, ACCUMULATION Z ---"))
+      repeat r from 0 to NRUN - 1
+        z01[r] := zcls01(r)
+        z00[r] := zcls00(r)
+        lread(r, string(" Z TT=%01: "), z01[r])
+        lread(r, string(" Z TT=%00: "), z00[r])
+    p0(string("--- HEADLINES ---"))
+    repeat m from 0 to NMODE - 1
+      headline(m, FALSE, @r00, @r01)
+    e3_line()
+    if gZc
+      repeat m from 0 to NMODE - 1
+        headline(m, TRUE, @z00, @z01)
+
+PRI lread(r, pT, c)
+' Print one READING line.
+'
+' @param r - the run
+' @param pT - the observable and TT tag
+' @param c - the reading code
+
+  ls(string("READING "))
+  lpair(r / NMODE)
+  lc(" ")
+  lmode(r // NMODE)
+  la(pT)
+  la(rlong(c))
+  lo()
+
+PRI print_run(r) | p, m, c, rd
+' The raw lines of one run: words, status, K, every sample, the tests.
+'
+' @param r - the run
+
+  p := r / NMODE
+  m := r // NMODE
+  ls(string("RUN "))
+  ld(r + 1)
+  lc(" ")
+  lpair(p)
+  lc(" ")
+  lmode(m)
+  la(string(" TT00 "))
+  lh(word00(m))
+  la(string(" TT01 "))
+  lh(word01(m))
+  la(string(" X "))
+  ld(xval(m))
+  la(string(" Y "))
+  lh(yval(m))
+  la(string(" status "))
+  la(stname(rst[r]))
+  lo()
+  ls(string("  K before: high "))
+  ldn(dv(r, D_KPH))
+  la(string(" low "))
+  ldn(dv(r, D_KPL))
+  la(string(" | after: high "))
+  ldn(dv(r, D_KQH))
+  la(string(" low "))
+  ldn(dv(r, D_KQL))
+  la(string(" | expect 4096 / 0 -> "))
+  if rk[r]
+    la(string("PASS"))
+  else
+    la(string("FAIL"))
+  lo()
+  repeat c from C1 to CU
+    ls(string("  "))
+    la(cname(c))
+    la(string(":"))
+    repeat rd from 0 to NROUND - 1
+      lc(" ")
+      ldn(sv(r, rd, c))
+    if rst[r] == ST_DONE
+      la(string("  range "))
+      ld(smin[r * NC + c])
+      la(string(".."))
+      ld(smax[r * NC + c])
+    lo()
+  if rst[r] == ST_DONE
+    ls(string("  TESTS C1 all 0 "))
+    la(yn(zero(r, C1)))
+    la(string(" | C3 all 0 "))
+    la(yn(zero(r, C3)))
+    la(string(" | C2 sep C1 "))
+    la(yn(sep(r, C2, C1)))
+    la(string(" | C2 in 1..4095 "))
+    la(yn(inner(r, C2)))
+    la(string(" | C4 sep C3 "))
+    la(yn(sep(r, C4, C3)))
+    la(string(" | C4 in C3 "))
+    la(yn(inside(r, C4, C3)))
+    la(string(" | C4 in 1..4095 "))
+    la(yn(inner(r, C4)))
+    la(string(" | CU in 1..4095 "))
+    la(yn(inner(r, CU)))
+    la(string(" | CU sep C3 "))
+    la(yn(sep(r, CU, C3)))
+    lo()
+    ls(string("  INFO  C4 sep C2 "))
+    la(yn(sep(r, C4, C2)))
+    la(string(" | C4 in CU "))
+    la(yn(inside(r, C4, CU)))
+    la(string(" | C1 sep C3 "))
+    la(yn(sep(r, C1, C3)))
+    la(string(" (printed, not judged)"))
+    lo()
+  repeat c from C1 to C4
+    ls(string("  Z "))
+    la(cname(c))
+    la(string(":"))
+    repeat rd from 0 to NROUND - 1
+      lc(" ")
+      lzn(zv(r, rd, c))
+    la(string("  timeouts"))
+    repeat rd from 0 to NROUND - 1
+      lc(" ")
+      lzn(zt(r, rd, c))
+    if rst[r] == ST_DONE
+      la(string("  range "))
+      lzn(zmin[r * NZC + c])
+      la(string(".."))
+      lzn(zmax[r * NZC + c])
+    lo()
+  if rst[r] == ST_DONE
+    ls(string("  Z TESTS P "))
+    ld(zper(m))
+    la(string(" | check "))
+    la(rshort(zcheck(r)))
+    la(string(" | Z(C1) ref "))
+    la(rshort(zref(r, C1)))
+    la(string(" | Z(C3) ref "))
+    la(rshort(zref(r, C3)))
+    la(string(" | Z(C2) sep Z(C1) "))
+    la(yn(zsep(r, C2, C1)))
+    la(string(" | Z(C2) in 1..P-1 "))
+    la(yn(zinner(r, C2)))
+    la(string(" | Z(C4) sep Z(C3) "))
+    la(yn(zsep(r, C4, C3)))
+    la(string(" | Z(C4) in Z(C3) "))
+    la(yn(zinside(r, C4, C3)))
+    la(string(" | Z(C4) in 1..P-1 "))
+    la(yn(zinner(r, C4)))
+    lo()
+    ls(string("  Z INFO Z(C4) sep Z(C2) "))
+    la(yn(zsep(r, C4, C2)))
+    la(string(" (printed, not judged)"))
+    lo()
+
+PRI ltag(bZ)
+' Append "Z " for the accumulation; nothing for the read state.
+'
+' @param bZ - TRUE for the accumulation
+
+  if bZ
+    la(string("Z "))
+
+PRI headline(m, bZ, p00, p01) | ra, rb, ia, ib, ta, tb
+' One mode's headlines for one observable: TT = %00 per pair and across
+' pairs, then TT = %01.
+'
+' @param m - the mode
+' @param bZ - FALSE for the read state, TRUE for the accumulation
+' @param p00 - address of that observable's TT = %00 readings
+' @param p01 - address of its TT = %01 readings
+
+  ia := 0 * NMODE + m
+  ib := 1 * NMODE + m
+  ra := long[p00][ia]
+  rb := long[p00][ib]
+  ta := long[p01][ia]
+  tb := long[p01][ib]
+  ls(string("HEADLINE "))
+  ltag(bZ)
+  lmode(m)
+  la(string(" TT=%00: "))
+  if known00(ra) == FALSE and known00(rb)
+    lpair(1)
+    lc(" ")
+    la(rshort(rb))
+    la(string("; "))
+    lpair(0)
+    lc(" ")
+    la(rshort(ra))
+  else
+    lpair(0)
+    lc(" ")
+    la(rshort(ra))
+    la(string("; "))
+    lpair(1)
+    lc(" ")
+    la(rshort(rb))
+  la(string(" -> "))
+  if known00(ra) and known00(rb)
+    if ra == rb
+      la(string("SAME ON BOTH PAIRS"))
+    else
+      la(string("PAIR-DEPENDENT"))
+  else
+    la(string("NOT COMPARED (a pair has no recognised reading)"))
+  lo()
+  ls(string("HEADLINE "))
+  ltag(bZ)
+  lmode(m)
+  la(string(" TT=%01: "))
+  if ta <> RD_ENABLES and tb == RD_ENABLES
+    lpair(1)
+    lc(" ")
+    la(rshort(tb))
+    la(string("; "))
+    lpair(0)
+    lc(" ")
+    la(rshort(ta))
+  else
+    lpair(0)
+    lc(" ")
+    la(rshort(ta))
+    la(string("; "))
+    lpair(1)
+    lc(" ")
+    la(rshort(tb))
+  lo()
+
+PRI e3_line() | rb
+' E3: does EF-071 (%00001, a read-state result) hold on the second pair?
+' Read state only: EF-071 measured nothing through RQPIN.
+'
+
+  rb := r00[1 * NMODE + 0]
+  ls(string("HEADLINE E3 EF-071 ("))
+  lmode(0)
+  la(string(" TT=%00) on "))
+  lpair(1)
+  la(string(": "))
+  if rb == RD_EXTENDS
+    la(string("HOLDS (OUT high reads as OUT low; a running ADC on the undriven pin would not)"))
+  elseif rb == RD_HOLDS
+    la(string("DOES NOT HOLD (OUT high separates from OUT low at TT=%00)"))
+  else
+    la(rshort(rb))
+    la(string(" (no E3 reading)"))
+  lo()
+
+' ---------------------------------------------------------------- names
+
+PRI rlong(c) : p
+' The full text of a reading.
+'
+' @param c - the reading code
+' @returns p - the text
+
+  case c
+    RD_ENABLES:  p := string("ENABLES (OUT high starts an ADC stream apart from the OUT-low off value)")
+    RD_HOLDS:    p := string("TABLE HOLDS (OUT high runs the ADC: apart from the OUT-low off value, neither 0 nor full scale)")
+    RD_EXTENDS:  p := string("ERRATUM EXTENDS (OUT high reads as OUT low, the off value; a running ADC on the undriven pin would not)")
+    RD_OTHER:    p := string("OTHER (see RAW)")
+    RD_OREF:     p := string("OTHER (REF: an OUT-low sample is not 0, so OUT low is not the ADC-off value here; see RAW)")
+    RD_ZBIG:     p := string("OTHER (a Z above 16 bits; see RAW)")
+    RD_NSEP_POS: p := string("NOT SEPARABLE (TT=%01 OUT high does not give an ADC stream apart from OUT low in this mode)")
+    RD_NSEP_U:   p := string("NOT SEPARABLE (control U failed: a running ADC on the undriven pin does not read unlike OUT low)")
+    RD_NSEP_WRAP: p := string("NOT SEPARABLE (WRAP: Z = 0 over a 65536-clock period where the read state reaches 4096: may be a wrapped full count)")
+    RD_NSEP_X:   p := string("NOT SEPARABLE (Z falls with OUT low, and the read state does not confirm the ADC is off)")
+    RD_ZDIS:     p := string("OTHER (DISAGREE: Z shows no accumulation while the read state shows the ADC running; see RAW)")
+    RD_ZTO:      p := string("NO READING (IN did not rise twice within the wait: no completed sample period)")
+    RD_KFAIL:    p := string("RIG FAIL (path control K)")
+    RD_HUNG:     p := string("HUNG")
+    RD_TRAP:     p := string("RIG FAIL (the worker reached an image fill long)")
+    RD_INC:      p := string("RIG FAIL (record incomplete)")
+    other:       p := string("RIG FAIL (no free cog)")
+
+PRI rshort(c) : p
+' The short name of a reading.
+'
+' @param c - the reading code
+' @returns p - the text
+
+  case c
+    RD_ENABLES:  p := string("ENABLES")
+    RD_HOLDS:    p := string("TABLE HOLDS")
+    RD_EXTENDS:  p := string("ERRATUM EXTENDS")
+    RD_OTHER, RD_OREF, RD_ZBIG, RD_ZDIS: p := string("OTHER")
+    RD_NSEP_POS, RD_NSEP_U, RD_NSEP_WRAP, RD_NSEP_X: p := string("NOT SEPARABLE")
+    RD_ZTO:      p := string("NO READING")
+    RD_HUNG:     p := string("HUNG")
+    RD_NONE:     p := string("ok")
+    other:       p := string("RIG FAIL")
+
+PRI stname(st) : p
+' The name of a run status.
+'
+' @param st - the status
+' @returns p - the text
+
+  case st
+    ST_DONE:  p := string("DONE")
+    ST_HUNG:  p := string("HUNG (no DONE in 200 ms)")
+    ST_TRAP:  p := string("RIG FAIL (TRAP: an image fill long ran)")
+    ST_INC:   p := string("RIG FAIL (record incomplete)")
+    other:    p := string("RIG FAIL (no free cog)")
+
+PRI cname(c) : p
+' The label of a condition.
+'
+' @param c - the condition
+' @returns p - the text
+
+  case c
+    C1:    p := string("C1 TT=%01 OUT low ")
+    C2:    p := string("C2 TT=%01 OUT high")
+    C3:    p := string("C3 TT=%00 OUT low ")
+    C4:    p := string("C4 TT=%00 OUT high")
+    other: p := string("CU ADC 1x DIR low ")
+
+PRI yn(b) : p
+' YES or NO.
+'
+' @param b - TRUE or FALSE
+' @returns p - the text
+
+  if b
+    p := string("YES")
+  else
+    p := string("NO")
+
+PRI lpair(pr) | t
+' Append a pair as P<test>/P<observer>.
+'
+' @param pr - the pair
+
+  t := pin_t(pr)
+  lc("P")
+  ld(t)
+  la(string("/P"))
+  ld(t + 1)
+
+PRI lmode(m)
+' Append a mode as its SSSSS bits, read from its TT = %00 word.
+'
+' @param m - the mode
+
+  lb((word00(m) >> 1) & %1_1111, 5)
+
+' ---------------------------------------------------------------- printing
+
+PRI p0(pS)
+' Print a hub string as one line.
+'
+' @param pS - the string
+
+  ls(pS)
+  lo()
+
+PRI ls(pS)
+' Start a line in the hub buffer.
+'
+' @param pS - its first text
+
+  lp := 0
+  lbuf[0] := 0
+  la(pS)
+
+PRI la(pS) | c
+' Append a hub string.
+'
+' @param pS - the string
+
+  repeat
+    c := byte[pS++]
+    if c == 0
+      quit
+    lc(c)
+
+PRI lc(c)
+' Append one character.
+'
+' @param c - the character
+
+  if lp < LB_N - 1
+    lbuf[lp++] := c
+    lbuf[lp] := 0
+
+PRI lh(v) | i, d
+' Append a long as $xxxx_xxxx.
+'
+' @param v - the value
+
+  lc("$")
+  repeat i from 7 to 0
+    d := (v >> (i * 4)) & $F
+    if d < 10
+      lc("0" + d)
+    else
+      lc("A" + d - 10)
+    if i == 4
+      lc("_")
+
+PRI lb(v, n) | i
+' Append the low n bits as %bbb.
+'
+' @param v - the value
+' @param n - the bit count
+
+  lc("%")
+  repeat i from n - 1 to 0
+    lc("0" + ((v >> i) & 1))
+
+PRI ld(v) | d, q, s
+' Append a signed decimal.
+'
+' @param v - the value
+
+  if v < 0
+    lc("-")
+    v := -v
+  d := 1_000_000_000
+  s := FALSE
+  repeat 10
+    q := v / d
+    v := v // d
+    if q or s or d == 1
+      lc("0" + q)
+      s := TRUE
+    d /= 10
+
+PRI ldn(v)
+' Append a count, or "none" for a long the worker never wrote.
+'
+' @param v - the value
+
+  if v == SENT
+    la(string("none"))
+  else
+    ld(v)
+
+PRI lzn(v)
+' Append a raw Z: "none" for a long never written, hex for one with bit 31 set, else decimal.
+'
+' @param v - the value
+
+  if v == SENT
+    la(string("none"))
+  elseif v < 0
+    lh(v)
+  else
+    ld(v)
+
+PRI lo()
+' Print the line buffer.
+'
+
+  debug(zstr_(@lbuf))
+
+DAT ' ---- worker: one image, loaded to cog $000..$1F7 by COGINIT ----
+                alignl
+                org     0
+w_ent           jmp     #w_main                 ' $000
+w_trap          wrlong  w_tv, ptra              ' $001: every fill long jumps here; TRAP_V marks the record
+                jmp     #$
+
+w_main          setq    #R_HDR - 1              ' header: done, pin, TT00 word, TT01 word, X, Y
+                rdlong  h_done, ptra
+                and     h_pin, #%110            ' guard: an even pin of P0..P6 ...
+                cmp     h_pin, #PIN_LO  wz      ' ... and only P2 or P4, else the trap
+        if_nz   cmp     h_pin, #PIN_LO + 2 wz
+        if_nz   jmp     #w_trap
+                mov     h_obs, h_pin
+                add     h_obs, #1               ' observer: the odd pin above it
+                and     h_w00, w_wg             ' guard: no A, B or FFF routing from a DAC word
+                and     h_w01, w_wg
+                zerox   h_wx, #15               ' guard: X and Y are 16-bit fields
+                zerox   h_wy, #15
+                mov     ptrb, ptra
+                add     ptrb, #R_D * 4          ' counts, in the order the D_ constants list
+                mov     w_pz, ptra
+                add     w_pz, #(R_D + D_Z0) * 4 ' accumulations: (Z, timeout) per round, C1..C4
+
+                dirl    h_obs                   ' observer: A = relative -1 pin, smart off, DIR low all run
+                wrpin   w_obsw, h_obs
+                outl    h_obs
+
+                call    #w_path                 ' K before
+
+                mov     w_rnd, #NROUND
+.round          mov     w_cfg, h_w01
+                mov     w_out, #0
+                call    #w_cond                 ' C1: TT = %01, OUT low
+                mov     w_out, #1
+                call    #w_cond                 ' C2: TT = %01, OUT high
+                mov     w_cfg, h_w00
+                mov     w_out, #0
+                call    #w_cond                 ' C3: TT = %00, OUT low
+                mov     w_out, #1
+                call    #w_cond                 ' C4: TT = %00, OUT high
+                call    #w_u                    ' CU: plain ADC 1x, DIR low
+                djnz    w_rnd, #.round
+
+                call    #w_path                 ' K after
+
+                dirl    h_pin                   ' release both pins
+                wrpin   #0, h_pin
+                outl    h_pin
+                dirl    h_obs
+                wrpin   #0, h_obs
+                outl    h_obs
+                wrlong  w_dn, ptra              ' DONE: always the last write
+                jmp     #$
+
+' Control K: the pin under test as a plain pin, one sample driven high, one driven low.
+w_path          dirl    h_pin
+                wrpin   #0, h_pin
+                drvh    h_pin                   ' DIR = 1, OUT = 1
+                call    #w_samp
+                drvl    h_pin                   ' DIR = 1, OUT = 0
+                call    #w_samp
+                ret
+
+' One DAC condition: configure in reset, run, set OUT, settle, sample.
+w_cond          dirl    h_pin                   ' smart pin in reset (SD:3854)
+                wrpin   w_cfg, h_pin
+                wxpin   h_wx, h_pin
+                wypin   h_wy, h_pin             ' Y captured during reset (SD:3946, SD:3963)
+                dirh    h_pin                   ' the smart pin runs
+                testb   w_out, #0       wc
+                outc    h_pin                   ' OUT set explicitly
+                call    #w_samp                 ' the read state first, unchanged by what follows
+                call    #w_acc
+                ret
+
+' One accumulation: two completed sample periods, then RQPIN of the second.
+w_acc           mov     w_tof, #0
+                call    #w_rise                 ' the period running at the AKPIN ends
+                call    #w_rise                 ' a whole period, begun after the first rise, ends
+                rqpin   w_z, h_pin              ' Z = its accumulation; no acknowledge (SD:3721)
+                wrlong  w_z, w_pz
+                add     w_pz, #4
+                wrlong  w_tof, w_pz
+                add     w_pz, #4
+                ret
+
+' Wait for the next IN rise: acknowledge, two clocks (SD:3847-3851), poll with a timeout.
+w_rise          akpin   h_pin
+                waitx   #2
+                getct   w_t0
+.wait           testp   h_pin           wc
+        if_c    ret
+                getct   w_t
+                sub     w_t, w_t0
+                cmp     w_t, w_tomax    wc
+        if_c    jmp     #.wait
+                mov     w_tof, #1               ' timed out: no completed period
+                ret
+
+' Control U: plain ADC 1x, smart pin off, DIR low (output off), the ADC on the undriven pin.
+w_u             dirl    h_pin
+                wrpin   w_adcw, h_pin
+                outl    h_pin
+                call    #w_samp
+                ret
+
+' One sample: settle, then NREAD reads of INA, counting the observer's bit.
+w_samp          waitx   w_settle
+                mov     w_cnt, #0
+                rep     #3, w_reads
+                mov     w_snap, ina
+                testb   w_snap, h_obs   wc
+        if_c    add     w_cnt, #1
+                wrlong  w_cnt, ptrb
+                add     ptrb, #4
+                ret
+
+w_tjmp          jmp     #\w_trap                ' never executed: the fill word's template
+w_tv            long    TRAP_V
+w_dn            long    DONE_V
+w_obsw          long    W_OBS
+w_adcw          long    W_ADC
+w_wg            long    W_GUARD
+w_settle        long    SETTLE_CLK
+w_reads         long    NREAD
+w_tomax         long    ZTO_CLK
+w_pz            long    0
+w_z             long    0
+w_tof           long    0
+w_t0            long    0
+w_t             long    0
+w_rnd           long    0
+w_cfg           long    0
+w_out           long    0
+w_cnt           long    0
+w_snap          long    0
+h_obs           long    0
+h_done          long    0                       ' the record header, R_DONE..R_WY, in order
+h_pin           long    0
+h_w00           long    0
+h_w01           long    0
+h_wx            long    0
+h_wy            long    0
+w_fill          long    TRAP_JMP[IMG_LONGS - $] ' to $1F7 (unused vectors, PA, PB included): a stray PC lands in the trap
+w_imgend
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
