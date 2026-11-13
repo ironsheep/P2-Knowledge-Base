@@ -1,3 +1,8 @@
+> **RETIRED ANALYSIS - NOT A SOURCE - NOT FOR CITATION.** Our own derived analysis: it names no Parallax document.
+> Its claims are unverified, including the pull-up descriptions and the part numbers it uses (64028, 64029 relabelled, 40003, 40007).
+> Superseded by the `hardware/` YAMLs, which cite the Parallax board guides.
+> Retired 2026-11-10 (F-341) from `engineering/ingestion/sources/`; the text below this header is unchanged.
+
 # P2 Hardware Validation Checklist
 *Comprehensive testing procedures for board-addon combinations*
 

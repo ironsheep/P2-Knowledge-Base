@@ -7,6 +7,11 @@
 >
 > **Key framing:** most instance docs are **stale** (2025-08/09, pre-`ingest-source`-skill, pre-v55). We extract
 > the **perspective** (the lens) here; the stale instances then **fold-and-archive** once a panel carries the lens.
+>
+> **Note 2026-11-10 (F-341):** the `sources/` files this study names for perspective #14 —
+> `p2-board-pin-mapping-knowledge.md` and `p2-complete-signal-flow-matrix.md` — are our own derived
+> analysis, not Parallax documents; they were retired to `engineering/analysis/archived/` and are no
+> longer proposed for registration in the lineage. The study text below is left as written.
 
 ---
 

@@ -193,16 +193,21 @@ TRUTH_EXCLUDED = [
     (INGEST_ROOT / "extracted-documentation", "raw extraction staging, superseded by sources/"),
 ]
 
-# ...AND THE SAME DISARM CAN HAPPEN INSIDE A CORRECT ROOT. F-341: six of OUR OWN
-# derived analysis documents sit at the TOP LEVEL of `ingestion/sources/` --
+# ...AND THE SAME DISARM CAN HAPPEN INSIDE A CORRECT ROOT. Six of OUR OWN
+# derived analysis documents once sat at the TOP LEVEL of `ingestion/sources/` --
 # `p2-complete-signal-flow-matrix.md`, `p2-board-power-analysis-matrix.md` and
 # four more -- self-describing as generated cross-references, naming no Parallax
 # publication, and repeating the very pull-up mislabel this tool exists to kill.
+# They have since been moved out of the truth root, to the tracked
+# `engineering/analysis/archived/` (each under a provenance header), because a
+# folder reserved for captured Parallax documents is the wrong home for our own
+# analysis. The rule below stays: it is what keeps the next stray file out.
 # They contributed 0 truth entries under the old row shape, so the disarm was
 # LATENT: a row shape away, not a policy away. Widening the harvest woke it up.
 # Measured 2026-08-25 with the repaired row parser and this rule OFF:
-# `p2-complete-signal-flow-matrix.md:100` -- a SIGNAL-FLOW table whose last cell
-# happens to be a constant name -- defined `P_PWM_SAWTOOTH` as "P38".
+# `p2-complete-signal-flow-matrix.md:100` (line 105 under the header the archived
+# copy now carries) -- a SIGNAL-FLOW table whose last cell happens to be a
+# constant name -- defined `P_PWM_SAWTOOTH` as "P38".
 #
 # The discriminator is structural, not a hand-kept list: an INGESTED SOURCE IS A
 # DIRECTORY. Every real source under `sources/` lives in its own folder
@@ -241,8 +246,8 @@ BULLET_RE = re.compile(rf"^\s*[-*]\s*{_N}\s*:\s*(.+?)\s*$")
 # bearing rather than cosmetic. A DEFINITION table names the symbol and then
 # describes it; a table that mentions a constant in its LAST column is using it,
 # not defining it. Without the bound, `p2-complete-signal-flow-matrix.md`'s
-# signal-flow table (Function | Source | Conditioning | ... | Smart Pin Config)
-# defined `P_PWM_SAWTOOTH` as "P38" -- the pin number in the neighbouring cell.
+# signal-flow table (Function | Source | Conditioning | ... | Smart Pin Config;
+# now at `engineering/analysis/archived/`) defined `P_PWM_SAWTOOTH` as "P38" -- the pin number in the neighbouring cell.
 NAME_CELL_RE = re.compile(
     r"^[`*]{0,2}\s*([A-Z][A-Z0-9_]{2,})\s*[`*]{0,2}"
     r"(?:\s*\((?:default|alias|for brevity)\))?"
@@ -383,15 +388,16 @@ def parse_row(line, prefix):
     return None
 
 
-def truth_candidates():
+def truth_candidates(roots=TRUTH_ROOTS):
     """Every file the truth side is allowed to read, and why.
 
     Two filters, both structural: the FILE TYPE (a source extract is `.md` or
     `.txt` -- the current-edition Spin2 symbol table is the latter), and the
     DEPTH (an ingested source is a directory under a truth root; a loose file at
-    the root is not one -- see MIN_DEPTH_BELOW_ROOT)."""
+    the root is not one -- see MIN_DEPTH_BELOW_ROOT). `roots` defaults to the
+    real truth roots; the negative control passes a scratch directory."""
     out = []
-    for root in TRUTH_ROOTS:
+    for root in roots:
         if not root.is_dir():
             continue
         for pattern in ("*.md", "*.txt"):
@@ -399,6 +405,19 @@ def truth_candidates():
                 if len(p.relative_to(root).parts) > MIN_DEPTH_BELOW_ROOT:
                     out.append(p)
     return sorted(set(out))
+
+
+def _loose_file_control():
+    """True when truth_candidates() drops a loose file at a root and keeps one
+    folder down. Runs the real function over a scratch root, so it can fail."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "loose.md").write_text("# loose\n")
+        (root / "x").mkdir()
+        (root / "x" / "y.md").write_text("# nested\n")
+        got = {p.relative_to(root).as_posix() for p in truth_candidates([root])}
+    return got == {"x/y.md"}
 
 
 def _edition_wins(cur, new):
@@ -663,10 +682,9 @@ def negative_control(prefix):
     struct_cases = [
         ("HTML entities in the v55 extract are unescaped, not a difference",
          strip_desc("Select A &amp; B, B") == "Select A & B, B"),
-        ("a loose file at a truth root is NOT an ingested source (F-341)",
-         all(len(p.relative_to(r).parts) > MIN_DEPTH_BELOW_ROOT
-             for r in TRUTH_ROOTS if r.is_dir() for p in truth_candidates()
-             if str(p).startswith(str(r)))),
+        ("a loose file at a truth root is NOT an ingested source; a file one "
+         "folder down IS kept (scratch root with a planted loose .md and x/y.md)",
+         _loose_file_control()),
         ("a later edition of the SAME family supersedes an earlier one",
          _edition_wins(("spin2", 51), ("spin2", 55)) is True),
         ("an earlier edition does NOT supersede a later one",
