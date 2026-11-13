@@ -247,7 +247,18 @@ OUTCOME_VOCAB = _vocab(OUTCOME_WORDS, closed=(), sweep=False, lead_token=True)
 # itself contains an em dash before a backticked word is not mistaken for the outcome.
 HEAD_OUTCOME = re.compile(r"\s—\s+`([^`]+)`")
 
+# THE VERIFICATION-OPPORTUNITIES QUEUE (`Next VO-J ID`, `Next VO-P ID`, `Next VO-X ID`).
+# A row moves through the words its status cell uses; the cell's LEADING word is the
+# state and the rest is annotation. Like the gap ledgers it is a MOVING LEDGER: a
+# performed row stays, marked `DONE → EF-NNN`, so nothing is swept and nothing is closed.
+QUEUE_WORDS = ("IDENTIFIED", "PLANNED", "AUTHORED", "BUILT", "SPECIFIED", "RUN", "OPEN",
+               "CATALOGED", "DONE", "STRUCK")
+QUEUE_VOCAB = _vocab(QUEUE_WORDS, closed=(), sweep=False)
+
 VOCAB_BY_LABEL = {
+    "VO-J": QUEUE_VOCAB,
+    "VO-P": QUEUE_VOCAB,
+    "VO-X": QUEUE_VOCAB,
     "EF": OUTCOME_VOCAB,
     "record": RECORD_VOCAB,
     "finding": CORRECTIONS_VOCAB,
@@ -356,9 +367,20 @@ def lead_status(s, status_re=None):
 # `EF-H<digits>` as an entry of the `EF` family (and no other family), and the checks
 # below count it, grade its outcome, catch its duplicates, and leave it out of the
 # counter comparison and the missing-ID scan, which are numeric.
+#
+# THE VERIFICATION-OPPORTUNITIES REGISTER carries THREE series in one file, each its own
+# number space with its own counter: `VO-J-NNN` (jumper-only), `VO-X-NNN` (external
+# hardware), `VO-P-NNN` (partner rig). Each is a fixed two-segment prefix, so each is
+# listed whole in `SUBSERIES_ROOTS` -- the same allowlist discipline as `RECORD_ROOTS`,
+# and for the same reason: a derived "any capitals" shape would sweep in `ENH-NN`. A
+# family is a PREFIX STRING, so `VO-J` is one series whose ids end `-NNN`, and the three
+# are counted, gap-scanned and counter-checked apart. Its entries are table rows whose id
+# cell is bold (`| **VO-J-001** |`), which the row dialect below admits.
 RECORD_ROOTS = ("CP", "EF")
+SUBSERIES_ROOTS = ("VO-J", "VO-P", "VO-X")
 HOST_ID = r"H\d+"
-_SERIES = (r"(" + "|".join(RECORD_ROOTS) + r"|[A-Z](?:-[A-Z][A-Z0-9]*)*)")
+_SERIES = (r"(" + "|".join(SUBSERIES_ROOTS + RECORD_ROOTS)
+           + r"|[A-Z](?:-[A-Z][A-Z0-9]*)*)")
 _ANY_SERIES = r"([A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*)"   # report-only, never a check
 COUNTER_RE = re.compile(r"\*\*Next\s+([\w-]+)\s+ID:\s*`?" + _SERIES + r"-0*(\d+)`?\*\*")
 # THE THIRD ENTRY DIALECT — THE MARKDOWN TABLE ROW (F-362). This modelled exactly two
@@ -372,7 +394,7 @@ COUNTER_RE = re.compile(r"\*\*Next\s+([\w-]+)\s+ID:\s*`?" + _SERIES + r"-0*(\d+)
 # to zero entries, every check runs over nothing and the verdict still reads CLEAN (F-362).
 _ENTRY_HEAD = (r"^(?:#{2,4}\s+(<P>-\d+[a-z]?)\s*[—·-]"
                r"|-\s+\*\*(<P>-\d+[a-z]?)\s+[—-]"
-               r"|\|\s*(<P>-\d+[a-z]?)\s*\|)")
+               r"|\|\s*(?:\*\*)?(<P>-\d+[a-z]?)(?:\*\*)?\s*\|)")
 ROW_GROUP = 3                            # which _ENTRY_HEAD group is the table dialect
 
 
@@ -383,7 +405,8 @@ def series_in(text, declared=None):
     found = set(declared or ())
     found.update(re.findall(r"^#{2,4}\s+" + _SERIES + r"-\d+", text, re.M))
     found.update(re.findall(r"^-\s+\*\*" + _SERIES + r"-\d+\s+[—-]", text, re.M))
-    found.update(re.findall(r"^\|\s*" + _SERIES + r"-\d+[a-z]?\s*\|", text, re.M))
+    found.update(re.findall(r"^\|\s*(?:\*\*)?" + _SERIES + r"-\d+[a-z]?(?:\*\*)?\s*\|",
+                            text, re.M))
     return found or {"F"}
 
 
@@ -394,7 +417,7 @@ def unmodelled_series(text, modelled):
     found = set()
     for pat in (r"^#{2,4}\s+" + _ANY_SERIES + r"-\d+",
                 r"^-\s+\*\*" + _ANY_SERIES + r"-\d+\s+[—-]",
-                r"^\|\s*" + _ANY_SERIES + r"-\d+[a-z]?\s*\|"):
+                r"^\|\s*(?:\*\*)?" + _ANY_SERIES + r"-\d+[a-z]?(?:\*\*)?\s*\|"):
         found.update(re.findall(pat, text, re.M))
     return sorted(found - set(modelled))
 
@@ -499,7 +522,8 @@ def cells(row):
         r = r[1:]
     if r.endswith("|"):
         r = r[:-1]
-    return [c.strip() for c in r.split("|")]
+    # `\|` is a literal pipe inside a cell (`P_ADC_1X \| P_ADC`), not a boundary.
+    return [c.strip() for c in re.split(r"(?<!\\)\|", r)]
 
 
 def parse(path, finding_start=None):
@@ -868,6 +892,38 @@ def negative_control():
          "**Next EF ID: `EF-004`**\n**Never allocated:** EF-002 — the numbering ran EF-001 → EF-003.\n\n"
          "### EF-001 · a fact — `CONFIRMED`\n\nbody\n"
          "### EF-003 · a fact — `CONFIRMED`\n\nbody\n", False),
+        # THE QUEUE REGISTER: three series, bold id cells, one counter per series.
+        ("queue dialect, three series each with its own counter ahead — MUST BE CLEAN",
+         "**Next VO-J ID: `VO-J-003`** · **Next VO-X ID: `VO-X-002`** · "
+         "**Next VO-P ID: `VO-P-002`**\n\n"
+         "| ID | Verifies | Status |\n|----|----|----|\n"
+         "| **VO-J-001** | a | **DONE → EF-001** (2026-01-01) |\n"
+         "| **VO-J-002** | b with a \\| pipe | **AUTHORED, NOT RUN** |\n"
+         "| **VO-X-001** | c | CATALOGED |\n"
+         "| **VO-P-001** | d | **SPECIFIED** |\n", False),
+        ("queue dialect, a DUPLICATE VO-J id — MUST FAIL",
+         "**Next VO-J ID: `VO-J-003`**\n\n"
+         "| ID | Verifies | Status |\n|----|----|----|\n"
+         "| **VO-J-001** | a | **DONE → EF-001** |\n"
+         "| **VO-J-001** | the same id again | **PLANNED** |\n"
+         "| **VO-J-002** | b | **PLANNED** |\n", True),
+        ("queue dialect, VO-J counter BEHIND the highest id — MUST FAIL",
+         "**Next VO-J ID: `VO-J-002`**\n\n"
+         "| ID | Verifies | Status |\n|----|----|----|\n"
+         "| **VO-J-001** | a | **PLANNED** |\n"
+         "| **VO-J-002** | b | **PLANNED** |\n", True),
+        ("queue dialect, a counter for another series does not cover this one — MUST FAIL",
+         "**Next VO-J ID: `VO-J-002`** · **Next VO-X ID: `VO-X-009`**\n\n"
+         "| ID | Verifies | Status |\n|----|----|----|\n"
+         "| **VO-J-001** | a | **PLANNED** |\n"
+         "| **VO-P-001** | d | **SPECIFIED** |\n", True),
+        ("queue dialect, a row with a blank status cell — MUST FAIL",
+         "**Next VO-J ID: `VO-J-002`**\n\n"
+         "| ID | Verifies | Status |\n|----|----|----|\n"
+         "| **VO-J-001** | a prose word PLANNED outside the cell |  |\n", True),
+        ("queue dialect, no counter at all — MUST FAIL",
+         "| ID | Verifies | Status |\n|----|----|----|\n"
+         "| **VO-J-001** | a | **PLANNED** |\n", True),
         ("an unadmitted two-letter root is NOT checked (counter ignored) — MUST FAIL",
          "**Next record ID: `ENH-002`**\n\n"
          "### ENH-001 · a thing — `LEGALITY`\n\nbody\n", True),

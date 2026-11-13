@@ -8,6 +8,14 @@ whether we run it soon or file it for "someday." It is the forward-looking compa
 accepted, it graduates to an `EF-NNN` entry in the ledger and is marked `DONE → EF-NNN`
 here.
 
+**Next VO-J ID: `VO-J-089`** · **Next VO-X ID: `VO-X-003`** · **Next VO-P ID: `VO-P-003`**
+
+Three id series, each its own number space (`VO-J` jumper-only, `VO-X` external-hardware,
+`VO-P` partner rig). **Allocate from the counter above, then advance it in the same edit** —
+never by grepping for the highest id, which two filers can do at once. The hygiene gate
+(`engineering/tools/validation/audit-register-hygiene.py`) fails a counter at or behind its
+series' highest id and fails a duplicate id.
+
 ## The classification rule (fold this into every audit / finding)
 
 When an audit or a correction-finding surfaces a claim that wants empirical
