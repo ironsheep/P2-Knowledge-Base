@@ -1,0 +1,7 @@
+' CP-059: ORGH $400, four longs, FIT $410 (the hub address equals the limit).
+' Outcome: accepted.
+' Command: pnut-ts engineering/ingestion/external-sources/compiler-verification/proofs/cp-059-fit-hub-410.spin2
+DAT
+        orgh    $400
+        long    0[4]
+        fit     $410

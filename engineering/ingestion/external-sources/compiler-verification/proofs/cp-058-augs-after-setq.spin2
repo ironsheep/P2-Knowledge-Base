@@ -1,0 +1,12 @@
+' CP-058: where the assembler places the AUGS for a ## operand on a block transfer.
+' Outcome: accepted. The AUGS lands between the SETQ and the RDLONG.
+' Command: pnut-ts -l engineering/ingestion/external-sources/compiler-verification/proofs/cp-058-augs-after-setq.spin2
+DAT
+        org
+        setq    #3
+        rdlong  buf, ptra++[##100]
+        setq    #3
+        rdlong  buf, ##$1_2345
+        setq    #3
+        rdlong  buf, ptra++
+buf     long    0[4]

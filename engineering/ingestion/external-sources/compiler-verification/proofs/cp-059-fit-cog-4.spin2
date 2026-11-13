@@ -1,0 +1,7 @@
+' CP-059: ORG, four longs, FIT 4 (the address equals the limit).
+' Outcome: accepted.
+' Command: pnut-ts engineering/ingestion/external-sources/compiler-verification/proofs/cp-059-fit-cog-4.spin2
+DAT
+        org
+        long    0[4]
+        fit     4

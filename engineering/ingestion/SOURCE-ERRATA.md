@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-034`**
+> **Next erratum ID: `E-040`**
 
 ## What this register is for
 
@@ -88,7 +88,7 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-003 | P2 Hardware Manual | VCO "kept within 350 MHz" contradicts its own PLL Example | follows the majority | `RESOLVED` |
 | E-004 | #64013 RTC Add-on Guide | pull-up mislabel, prescribed in input mode where it cannot work | diverged; **KB fixed 2026-08-25** | `RESOLVED` |
 | E-005 | #64000 Eval Board Rev C Guide | §18 reverses the SPI/SD pin directions | never carried | `RESOLVED` |
-| E-006 | #64006 Eval Add-on Guide | button "active-high" *and* "driven low when asserted" | ⚠️ **diverges** | `RESEARCHING` |
+| E-006 | #64006 Eval Add-on Guide | button "active-high" *and* "driven low when asserted" — **a misreading of ours: the guide is self-consistent** (2026-11-13) | follows (the KB's "pressed = high" stands) | `RESOLVED` |
 | E-007 | Hardware Manual vs Datasheet | clock limits — recommended-use vs absolute-limit framing | follows, unlabelled | `RESOLVED` |
 | E-008 | #64010 Universal Motor Driver Guide | pin-definitions table duplicates channel X on offsets 9/8 and omits channel U | never carried | `RESOLVED` |
 | E-009 | #64000 Eval Board Rev C Guide | board size printed as "3.55″ × 3.55″ (90 x 90 cm)" — the metric unit is wrong | never carried | `RESOLVED` |
@@ -98,7 +98,7 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-012 | P2 Documentation v35 (Rev B/C) | the hub-address operand list omits **RDLUT/WRLUT**, which its own encoding table gives `S/#/PTRx` | never carried | `CONFIRMED` |
 | E-013 | P2 Documentation v35 (Rev B/C) | *"in every mode, the three %ppp bits"* — its own four-pin input block uses **%pppp in D[22:19]** | see entry | `CONFIRMED` |
 | E-014 | P2 Documentation v35 (Rev B/C) | the booter description omits **microSD boot**, which the Hardware Manual documents with a pin table | follows the better sources | `CONFIRMED` |
-| E-015 | P2 Documentation v35 (Rev B/C) | **KNOWN SILICON BUGS** omits the RDFAST corruption bug the designer confirms in the document's own comments | never carried | `CONFIRMED` |
+| E-015 | P2 Documentation v35 (Rev B/C) | **KNOWN SILICON BUGS** omits the RDFAST corruption bug the designer confirms in the document's own comments | the hazard is carried (the no-wait RDFAST errata); the thread itself is not cited (corrected 2026-11-13) | `CONFIRMED` |
 | E-016 | PASM2 Manual 2022-11-01 | **ADDS** prose says C is *signed overflow*; its own table on the same page says *sign of (D + S)* — **sibling sweep done 2026-08-27**: same defect in `SUBS`, `ADDSX`, `SUBSX`; `SUM*` (4) and `CMPS`/`CMPSX` clean | diverges deliberately on ADDS/SUBS · **ADDSX + SUBSX copied the wrong sentence** → corrections register | `CONFIRMED` |
 | E-018 | Spin2 Documentation v55 | the operator table's `//` row gives the term as **`x // 7`**; every other binary row uses `x <op> y` | never carried | `CONFIRMED` |
 | E-019 | Spin2 Documentation v55 | NEXT/QUIT levels: the REPEAT section says **1..16, default 1 = the current level**; the version history says **1..15, `NEXT 1` = the 1st-outer level** | follows the history (and the compiler) | `CONFIRMED` |
@@ -116,6 +116,12 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-031 | Spin2 Documentation v55 | the DAT Cog-exec example gives `ORG $100` a default cog limit of **`$1F8`**; the assembler gives `$200` (CP-045) | follows the assembler (`org.yaml`) | `CONFIRMED` |
 | E-032 | P2 Documentation v35 (Rev B/C) | the XZERO paragraph gives the ~1/3 NCO fraction as **`%5555_5555`**; the same section's SETXFRQ table gives 1/3 as **`$2AAA_AAAA+1`** | follows the table (`xzero.yaml`) | `CONFIRMED` |
 | E-033 | #64006 Eval Add-on Guide (v1.1 and v2.0) | the Rev B 5V shunt note sits in the **Serial Host** section; the v1.1 Revision History says it was added for the **Serial Device** board | follows the body (`addon-serial-host.yaml`) | `CONFIRMED` |
+| E-034 | Propeller 2 Documentation v35 **against** P2 Datasheet and PASM2 Manual | COGINIT's S: *"This 32-bit value will be written into the target cog's PTRB register"* against *"S[19:0] sets hub startup address and PTRB of cog"* | serves one side in `cog_state.yaml`, "differ" in `cog.yaml` and `coginit.yaml` | `CONFIRMED` |
+| E-035 | Propeller 2 Documentation v35 **against** Hardware Manual and P2 Datasheet | the first instruction after a branch takes **at least four** clocks against **at least five** | serves "at least four", names the five | `CONFIRMED` |
+| E-036 | PASM2 Manual (CALLA / CALLB page) **against** its own and the Datasheet's table | the extra clock on CALLA/CALLB is for a target that **isn't long-aligned**, against *"+1 if crosses hub long"* | serves the table's rule, names the target-alignment one | `CONFIRMED` |
+| E-037 | Propeller 2 Documentation v35 **against** P2 Hardware Manual | the USB receiver status word: bit [6] at **SE0 > 2** against **> 3** bit periods, and bits [3]–[0] defined as steady state / SE0 / K / J against SE1 / SE0 / K / J with different set times | serves the Silicon Doc's bits, names the manual's | `CONFIRMED` |
+| E-038 | Propeller 2 Documentation v35 **against** P2 Hardware Manual | the `%TT` table's DAC-mode rows (`%00001`…`%00011`): *"OUT enables ADC in DAC_MODE"* against *"OUT enables DAC in DAC_MODE"* | follows the Silicon Doc's ADC wording; the served erratum E6 covers the DAC-noise mode only (F-696) | `CONFIRMED` |
+| E-039 | Propeller 2 Documentation v35 **and** PASM2 Manual | GETXACC is described as capturing into holding registers and **clearing** | diverges: `getxacc.yaml` serves the measured behaviour; `cog_state.yaml:397` still says "clears X and Y" | `CONFIRMED` |
 
 ---
 
@@ -234,21 +240,46 @@ so they cannot be read as a P2 capability. Filed to the corrections register as 
 **Evidence tier:** the ROM booter is the authority that actually runs. · **Reached our KB?** Never
 carried — the KB was already correct and stands unchanged.
 
-## E-006 — "active-high" and "driven low when asserted", in one sentence · `RESEARCHING`
+## E-006 — "active-high" and "driven low when asserted", in one sentence · `RESOLVED`
 
 | Side | Document @ edition | Where in that document | Verbatim | Our locator |
 |---|---|---|---|---|
 | The claim | **#64006 P2 Eval Add-on Boards Guide**, 2020 ed. | the **Control accessory board** description (*"The Control accessory board includes four push-buttons and four blue LEDs"*). ⚠️ **No navigable heading in the capture — OCR text.** Cite by the paragraph text. | *"Each **active-high** push-button has a 470 Ω series resistor to allow the I/O pin to be **driven low** while the button is asserted."* | `sources/p2-eval-add-on-boards/p2-eval-add-on-boards-2020-edition-ocr-text.txt:45` |
 | Same guide | **#64006 …Guide**, 2020 ed. | next paragraph | *"The LEDs are active-high…"* — so the guide does use the term precisely elsewhere | `:47` |
+| Same guide | **#64006 …Guide**, 2020 ed. | the Control board's I/O-pin table, offsets 4–7 | *"Tactile push switch with 470 Q series resistor, active high."* (four rows) | `:56-59` |
 | Our KB says | `hardware/addon-control-board.yaml` | — | *"the I/O pin **reads high** while the button is pressed"* | — |
 
-**OUR FINDING — NOT YET ESTABLISHED.** The two halves cannot both be true, and **which one holds
-decides whether generated code tests for high or low.** Our KB resolved it opposite to the guide's
-mechanical description.
+> **History — the entry as filed 2026-08-25, state `RESEARCHING` (kept; superseded below).**
+> **OUR FINDING — NOT YET ESTABLISHED.** The two halves cannot both be true, and **which one holds
+> decides whether generated code tests for high or low.** Our KB resolved it opposite to the guide's
+> mechanical description.
+> **Evidence tier:** self-contradiction confirmed verbatim in the **original** capture — not
+> introduced by our summarisation. Nothing yet settles which half is right. · **Reached our KB?**
+> ⚠️ Diverges. · **See Part B.**
 
-**Evidence tier:** self-contradiction confirmed verbatim in the **original** capture — not
-introduced by our summarisation. Nothing yet settles which half is right. · **Reached our KB?**
-⚠️ Diverges. · **See Part B.**
+**Resolved 2026-11-13 as a misreading of ours.** The guide is self-consistent. *"active-high"*
+(the button's own polarity, repeated at `:56-59`) and *"to allow the I/O pin to be **driven low**
+while the button is asserted"* do not contradict: the second is a permission — the 470 Ω lets the P2
+drive the pin low as an output while the button is held — and says nothing about the level the pin
+reads. The apparent contradiction came from our own extraction, which paraphrased the sentence as
+*"so the I/O pin **is driven low** while the button is asserted"*, turning the permission into a
+statement of the level (`sources/p2-eval-add-on-boards/boards/addon-control-64006a.md` before its
+re-extraction, corrections register F-344; the re-extraction of 2026-11-10 found the guide's sentence
+word for word the same in both editions, and the extraction now quotes it verbatim). So the history
+paragraph's *"the two halves cannot both be true"* is withdrawn.
+
+**OUR FINDING.** There is no conflict in the guide. The KB's *"pressed = high"* follows the guide's
+*"active-high"* and stands. **Not established, and not claimed:** the level the pin reads while the
+button is *released* — no source states it (no pull-down, pull-up or float is named in either edition
+and no schematic is held), so the weak-low drive recipe the KB served for it is unproven advice, not a
+fact; its removal and the released-state gap are the evidence-trust sprint's Phase 2 work
+(`engineering/planning/P2KB-EVIDENCE-TRUST-SPRINT-PLAN.md` open question 1 and 6).
+
+**Evidence tier:** the guide's text, both editions, read in the original capture; **no bench** (the
+Control-board run was dropped by Stephen's answer to question 6, 2026-11-10). The resolution is a
+re-reading of the sentence, not a measurement. · **Reached our KB?** **Follows** — the KB's
+polarity matches the guide; nothing to correct there. That the board reads high when pressed is
+untested on hardware and rests on the guide's *"active-high"* (`:45`) and *"active high"* (`:56-59`).
 
 ## E-007 — clock limits: a framing difference, not an error · `RESOLVED`
 
@@ -527,8 +558,23 @@ what conditions RDFAST corrupts, and how many clock cycles suffice — is routed
 `KNOWLEDGE-GAPS` **Q-009** (expert: Chip Gracey), where it belongs.
 
 **Evidence tier:** designer confirmation in the source document's own review thread. ·
-**Reached our KB?** **Never carried** — `deliverables/ai/P2/` has no RDFAST hazard note, which is
-itself the gap, not a divergence.
+**Reached our KB?** *(as filed 2026-08-25, superseded below:)* **Never carried** —
+`deliverables/ai/P2/` has no RDFAST hazard note, which is itself the gap, not a divergence.
+
+**Corrected 2026-11-13: "never carried" is wrong for the hazard, and stays right for the thread.**
+`deliverables/ai/P2/` now carries an RDFAST hazard note: `language/pasm2/rdfast.yaml`
+`silicon_errata.no_wait_rdfast_releases_next_hub_op` (`:64-68`, "Use the waiting form (D[31]=0), or start
+the next hub instruction at least 16 clocks after the no-wait RDFAST starts") and
+`architecture/silicon_errata.yaml:119` ("After a No-Wait RDFAST, the Next Hub Instruction Can Complete
+Early"), with its bench evidence in `P2-EMPIRICAL-FINDINGS.md` (`rdfast.yaml:20` names the entries). The
+KB does **not** cite this erratum or the comment thread (a review thread is not a citable source; the
+corrections archive records that decision), and **it is not established that the bug Chip confirmed in
+the thread is that hazard**: his *"Yes"* is unexplained and his mitigation (*"allow enough clock cycles
+before using the FIFO"*) is consistent with it, which makes it plausible, not settled. So the
+mechanism question stays with **Q-009**, and the "section omits it" finding above stands as filed.
+When the cell is read: **diverges in neither direction — the hazard is carried; the thread is not
+cited.** Checked by reading the two served files on 2026-11-13; when the note arrived was not
+checked.
 
 ---
 
@@ -960,13 +1006,168 @@ carries the note; `hardware/addon-serial-device.yaml` carries none. Our derived 
 `boards/addon-serial-device-64006f.md` had merged the two into "applies to the Serial boards"; it
 now records both placements (2026-11-10).
 
+## E-034 — COGINIT's S operand: the Silicon Doc says all 32 bits go to PTRB; the Datasheet and the PASM2 Manual say `S[19:0]` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon; the Silicon Doc) | §**STARTING AND STOPPING COGS**, the COGINIT `S/#` operand (the `S/# = address` entry) | *"This value is either the hub address from which the target cog will load from, or it is the cog/hub address from which the target cog will begin executing at, depending on D[5]. This 32-bit value will be written into the target cog's PTRB register."* | `sources/silicon-doc/silicon-doc-text.txt:395-398` |
+| Against | **P2 Datasheet**, 2022/11/01 | **p.41**, the Hub Control & Cog instruction table, COGINIT row | *"Start cog selected by D. S[19:0] sets hub startup address and PTRB of cog. Prior SETQ sets PTRA of cog."* | `sources/p2-datasheet/p2-datasheet-text.txt:1789` |
+| Against | **PASM2 Manual**, 2022-11-01 | the instruction-summary table, COGINIT row (extraction table t198, row 5; the printed page was not read off the PDF) | the same sentence as the Datasheet's | `sources/pasm2-manual/pasm2-manual-text.txt:5191` |
+
+**OUR FINDING.** The documents disagree about what COGINIT writes into the new cog's PTRB: one says the
+whole 32-bit S, the other two say `S[19:0]` in a sentence that can also be read as only naming the
+start address. **What the chip does is settled on the bench and lives in `EF-126`** (the load form and
+the hub-exec form), not here; the neighbouring SETQ-to-PTRA statement, on which the documents agree, is
+`EF-127`. Parallax's side of the fix is to state the PTRB width the same way in all three places.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — one width, stated once and
+repeated. Erratum.
+
+**Evidence tier:** the three documents read directly, plus the accepted bench entry `EF-126`
+(`engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md`; its
+*Coverage* names what was and was not tested). · **Reached our KB?** It serves both sides unevenly:
+`architecture/cog_state.yaml:295-296` gives S, all 32 bits, with "Parallax's documents also give
+S[19:0]", while `architecture/cog.yaml:182` and `language/pasm2/coginit.yaml:13` say the documents
+differ; grepped 2026-11-13. The wording is settled in the evidence-trust sprint's Phase 2. Found by
+the evidence-trust study (`engineering/analysis/2026-11-09-evidence-trust-audit-study.md` row 35);
+filed 2026-11-13 («#479»).
+
+## E-035 — the first instruction after a branch takes "at least four" clocks (Silicon Doc) or "at least five" (Hardware Manual, Datasheet) · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**COGS**, the pipeline paragraph | *"Branch instructions cause the pipeline to be flushed, so the first instruction following the branch will take at least four clock cycles."* | `sources/silicon-doc/silicon-doc-text.txt:286` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | §**Instruction Pipeline** (Heading 2) | *"Branch instructions cause the pipeline to be flushed; the first instruction following the branch will take at least five clock cycles (13 or 14 if branching to a hub address) since the pipeline is refilling"* | `sources/p2-hardware-manual/p2-hardware-manual-text.txt:394` |
+| Against (same manual) | **P2 Hardware Manual**, 2022-11-01 | §**Branch (Pipeline Flush)** (Heading 3) | *"Due to the pipeline flush and the need to refill it, the instruction following an executed branch will take at least five clock cycles to execute (13 or 14 if branching to a hub address)."* | `:438` |
+| Against | **P2 Datasheet**, 2022/11/01 | **p.14**, §Execution | *"Branch instructions cause the pipeline to be flushed, so the first instruction following the branch will take at least five clock cycles."* | `sources/p2-datasheet/p2-datasheet-text.txt:622` |
+
+**OUR FINDING.** The documents disagree by one clock on the minimum cost of the first instruction after
+a taken branch. **The chip's side is a bench result and lives in `EF-128`** (cog execution, five branch
+forms; its *Relation to the documents* line sets the figure against these sentences, and its *Coverage*
+names what was not tested, including the split of a branch and its next instruction); this row does
+not restate it.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — one number in the three
+sentences. Erratum.
+
+**Evidence tier:** the three documents read directly, plus the accepted bench entry `EF-128`. ·
+**Reached our KB?** Serves "at least four" and names the five: `architecture/cog.yaml:15,18,167`,
+`language/pasm2/concepts/cog_hub_execution.yaml:62`, `language/pasm2/concepts/skipf_branching.yaml:92,114`,
+`language/spin2/integration/spin2-pasm2-integration.yaml:414`; grepped 2026-11-13, Phase 2 settles
+the wording. Found by the evidence-trust study (row 35); filed 2026-11-13 («#479»).
+
+## E-036 — CALLA and CALLB: the extra clock is for a target that "isn't long-aligned" (the PASM2 page) or "if crosses hub long" (the tables) · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **PASM2 Manual**, 2022-11-01 | §**CALLA / CALLB**, the page's timing footnote (the manual's p.57) | *"+1 clock cycle if target address isn't long-aligned in Hub RAM."* | `sources/pasm2-manual/pasm2-manual-text.txt:1671` |
+| Against | **P2 Datasheet**, 2022/11/01 | **p.40–41**, the instruction table: CALLA rows' clocks cell, and its footnote | `5...12 1 / 14...32 1`; footnote *"+1 if crosses hub long"* | `sources/p2-datasheet/p2-datasheet-text.txt:1728`, `:1730`, `:1780` |
+| Against | **PASM2 Manual**, 2022-11-01 | the instruction-summary table, same footnote | *"+1 if crosses hub long"* | `pasm2-manual-text.txt:5174` |
+| Context (the general rule) | **Propeller 2 Documentation** v35; **P2 Hardware Manual**; **P2 Datasheet** p.15 | the hub-branch paragraphs | *"If the instruction being branched to is not long-aligned, one additional clock cycle is required."* | `silicon-doc-text.txt:351`; `p2-hardware-manual-text.txt:458`; `p2-datasheet-text.txt:656-657` |
+
+**OUR FINDING.** The documents give two different conditions for the extra clock on CALLA and CALLB:
+the **target address** not being long-aligned (the instruction's own page, and the general hub-branch
+rule), and the access **crossing a hub long** (the tables' footnote, which does not say whether the long
+is the target or the return-address write at PTRA/PTRB). They are not the same condition. **What the
+chip does for each is a bench result:** `EF-130` (cog execution, PTRA/PTRB alignment) and `EF-198`
+(hub execution, target alignment); each entry's *Coverage* names what was not tested. This row does not
+restate them.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — one condition, named once, on the
+page and in the tables. Erratum.
+
+**Evidence tier:** the documents read directly, plus the accepted bench entries `EF-130` and `EF-198`. ·
+**Reached our KB?** `language/pasm2/calla.yaml:22` and `callb.yaml:24` serve "Each count is 1 clock
+more if it crosses a hub long" and name the target-alignment sentence ("Parallax's documents also give
++1 clock if the target address isn't long-aligned in Hub RAM"); grepped 2026-11-13. Found by the
+evidence-trust study (row 35); filed 2026-11-13 («#479»).
+
+## E-037 — the USB receiver status word: bit [6]'s SE0 length and bits [3]–[0] are defined differently by the Silicon Doc and the Hardware Manual · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**SMART PINS**, USB Host/Device (%11011), the receiver's status bits | *"[6] error - cleared on SOP, set on bit-unstuff error or EOP SE0 > 2 bit periods or SE1"* · *"[3] steady state - cleared on DP/DM state change, set on 7 bit periods of no change"* · *"[2] SE0 in - high when DP/DM state is SE0"* · *"[1] K in - high when DP/DM state is K"* · *"[0] J in - high when DP/DM state is J"* | `sources/silicon-doc/silicon-doc-text.txt:4623`, `:4626-4629` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | §**USB Host/Device (%11011)** (Heading 3), the status-bit list | *"[6] error - cleared on SOP, set on bit-unstuff error, EOP SE0 > 3 bits, or SE1"* · *"[3] SE1 in (illegal) - cleared on !SE1, set on 1+ bits of SE1"* · *"[2] SE0 in (RESET) - cleared on !SE0, set on 1+ bits of SE0"* · *"[1] K in (RESUME) - cleared on !K, set on 7+ bits of K"* · *"[0] J in (IDLE) - cleared on !J, set on 7+ bits of J"* | `sources/p2-hardware-manual/p2-hardware-manual-text.txt:1507`, `:1510-1513` |
+
+**OUR FINDING.** The two documents define five of the status word's bits differently: [6] sets at
+a different SE0 length (more than 2 against more than 3 bit periods); [3] is a steady-state bit in one
+and an SE1 flag in the other; [2], [1] and [0] are level flags in one and are set after 1+, 7+ and 7+
+bit periods in the other. **What the chip does is a bench result:** `EF-236` for bit [6] and `EF-237`
+for bits [3]–[0] on a host pair's own receiver; their *Coverage* lines name what was not tested (for
+[3], the SE1 clause is untested there). This row does not restate them. Bits [5] and [4] differ in
+wording only.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — one definition per bit.
+Erratum.
+
+**Evidence tier:** the two documents read directly, plus the accepted bench entries `EF-236` and
+`EF-237`. · **Reached our KB?** `architecture/smart-pins/smart-pin-11011-usb-host-device.yaml:77`
+and `:80-83` serve the Silicon Doc's bits and `status_word_variant` (`:84`) gives the manual's as
+"Parallax's documents also give"; grepped 2026-11-13. Found by the evidence-trust study (row 35); filed
+2026-11-13 («#479»). The same pages' one-WRPIN-or-two conflict (Silicon Doc `:4579`, `:4593` against
+Hardware Manual `:1488`, `:1493`) has its bench entry `EF-238` and no erratum here yet.
+
+## E-038 — the `%TT` table's DAC-mode rows: "OUT enables ADC" (Silicon Doc) against "OUT enables DAC" (Hardware Manual), for the three DAC smart-pin modes · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**SMART PINS**, WRPIN `%TT` (*pin DIR/OUT control*) | *"for DAC smart pin modes (%SSSSS = %00001..%00011): 0x = OUT enables ADC in DAC_MODE, M.[7..0] overridden; 1x = OTHER enables ADC in DAC_MODE, M.[7..0] overridden"* | `sources/silicon-doc/silicon-doc-text.txt:3799-3801` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | §**Pin Modes** (Heading 2), the *Pin DIR/OUT Control* table | *"for DAC smart pin modes (%SSSSS = %00001..%00011) \| 0x \| OUT enables DAC in DAC_MODE, M[7:0] overridden \| 1x \| OTHER enables DAC in DAC_MODE, M[7:0] overridden"* | `sources/p2-hardware-manual/p2-hardware-manual-text.txt:904-906` |
+| Same documents, the mode sections | Silicon Doc §SMART PINS, `%00010` and `%00011`; Hardware Manual, the same two modes | the OUT-high sentence in each | *"If OUT is high, the ADC will be enabled and RDPIN/RQPIN can be used to retrieve the 16-bit ADC accumulation from the last sample period."* (no `TT` condition stated) | `silicon-doc-text.txt:3944`, `:3961`; `p2-hardware-manual-text.txt:1086`, `:1096` |
+
+**OUR FINDING.** The two documents disagree on what OUT enables in the DAC smart-pin modes (the ADC or
+the DAC), and the mode sections' sentence that OUT-high enables the ADC names no `TT` setting at all.
+Per Stephen's ruling of 2026-11-13 (corrections register F-696), this is **one erratum across the
+three DAC smart-pin modes `%00001`, `%00010` and `%00011`**, not one per mode; the served erratum E6
+(`architecture/silicon_errata.yaml:103-116`, the P2 Errata manual's E6) is its silicon side and its
+title and scope follow that ruling. **What the chip does at `TT` = `%00` and `%01` is a bench result:**
+`EF-071` (DAC-noise mode), `EF-219` (`%00010` and `%00011`, two pin groups) and `EF-220` (`%00001` on a
+second pair), with `EF-221` for what `RQPIN` and the pin's IN do; their *Coverage* and *not tested*
+lines bound it (the ADC half only is measured; the DAC half of the Hardware Manual's wording is not).
+**Not established, and not claimed here:** that the DAC drives the pin while the ADC runs (F-699). This
+row does not restate the bench results.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — one word (ADC or DAC) in the two
+tables, and the `TT` condition stated in the mode sections. Erratum.
+
+**Evidence tier:** the two documents read directly, plus the accepted bench entries `EF-071`, `EF-219`,
+`EF-220` and `EF-221`. · **Reached our KB?** Follows the Silicon Doc's ADC wording for the table;
+the erratum's title and key still name the DAC-noise mode only (`silicon_errata.yaml:104`,
+`architecture/smart_pins.yaml:26,415`, `language/spin2/methods/wrpin.yaml:147`; grepped 2026-11-13);
+widening them is F-696 and F-697, a Phase 2 change. Found by the evidence-trust study (row 10); filed
+2026-11-13 («#479»).
+
+## E-039 — GETXACC is described as capturing the Goertzel accumulators and clearing them · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**STREAMER**, the DDS/Goertzel mode paragraph | *"After some number of complete NCO cycles, both accumulators can be simultaneously captured into holding registers and cleared using the GETXACC instruction. … Subsequent GETXACC instructions will return the same values until a new streamer command executes."* | `sources/silicon-doc/silicon-doc-text.txt:1604` |
+| Also | same document | the instruction list; the mode table header | *"GETXACC D - Get Goertzel X into D and Y into next S, clear X and Y"*; *"(SIN_ACC/COS_ACC are read and cleared by GETXACC)"* | `:1285`, `:1608` |
+| Also | **PASM2 Manual**, 2022-11-01 | the instruction list | *"GETXACC Get the streamer's Goertzel accumulator results and clear the accumulators"* | `sources/pasm2-manual/pasm2-manual-text.txt:397` |
+
+**OUR FINDING.** The documents state GETXACC as a capture-and-clear that holds its values until the
+next streamer command, without saying that the clear depends on the streamer's state or that the
+accumulators keep running. **What the chip does is a bench result:** `EF-069` (idle, other-mode and
+mid-burst reads), `EF-190` (the seven non-Goertzel command classes) and `EF-192` (a read inside a
+SINC2 burst); their *Relation to the documents* lines say how each stands against these sentences and
+their *Coverage* names what was not tested. This row does not restate them.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — the sentences would describe
+what the instruction does. Erratum.
+
+**Evidence tier:** the documents read directly, plus the accepted bench entries `EF-069`, `EF-190` and
+`EF-192`. · **Reached our KB?** `language/pasm2/getxacc.yaml:14-17,25-27` serves the measured behaviour and names the document's
+statement; `architecture/cog_state.yaml:397` (`ended_by`) still says "GETXACC clears X and Y" (the
+evidence-trust plan's S-41, a Phase 2 change); grepped 2026-11-13. Found by the evidence-trust study
+(rows 9 and 41); filed 2026-11-13 («#479»).
+
 ---
 
 ## Part B — what would settle the open ones
 
 | # | The question | What would settle it | Runnable here? |
 |---|---|---|---|
-| **E-006** | On the **#64006A Control** board, does a pressed button make the P2 pin read **high** or **low**? | A **bench test**: configure the pin, press the button, read `INA`. Or the board schematic from Parallax. | **Yes** — jumper-only rig, no external instrument. The result becomes an `EF-NNN` empirical finding and E-006 cites it. |
+| ~~**E-006**~~ | ~~On the **#64006A Control** board, does a pressed button make the P2 pin read **high** or **low**?~~ **Closed 2026-11-13:** E-006 is resolved as a misreading (the guide is self-consistent), so the question no longer stands; the released-state level is a gap for Phase 2 of the evidence-trust sprint | ~~A **bench test**: configure the pin, press the button, read `INA`. Or the board schematic from Parallax.~~ | ~~**Yes** — jumper-only rig, no external instrument. The result becomes an `EF-NNN` empirical finding and E-006 cites it.~~ — **not run** (question 6, 2026-11-10) |
 
 ---
 

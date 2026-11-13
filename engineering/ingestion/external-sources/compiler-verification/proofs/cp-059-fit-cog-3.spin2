@@ -1,0 +1,7 @@
+' CP-059: ORG, four longs, FIT 3 (the address is one above the limit).
+' Outcome: refused, "Cog address exceeds FIT limit".
+' Command: pnut-ts engineering/ingestion/external-sources/compiler-verification/proofs/cp-059-fit-cog-3.spin2
+DAT
+        org
+        long    0[4]
+        fit     3
