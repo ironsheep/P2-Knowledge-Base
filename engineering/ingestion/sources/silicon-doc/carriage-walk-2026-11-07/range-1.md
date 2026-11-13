@@ -199,16 +199,18 @@ cog-count family lists out of served text. Rows 58 and 81 are homed in files not
 `idioms/halt-and-fault-response.yaml`) and stay with their ranges. Rows 37-42 stay with «#448», «#449». Row 69 stays with «#445», «#452».
 No row was refuted.
 
+### Sample MATCH rows re-read
+
 MATCH rows re-read by hand at both the SD and the YAML (all hold; none inverted):
 
 | Row | SD | YAML | Result |
 |---|---|---|---|
-| 54 (512 longs register and lookup RAM) | 153-154, 247-281 | `cog.yaml:23-34`, `lookup_ram.yaml:33-34` | holds; memory table ranges $000..$1FF, PC $00000..$001FF / $00200..$003FF / $00400..$FFFFF |
-| 88 (memory table) | 247-281 | `cog.yaml` execution_modes, `execution_modes.yaml:15,38,62`, `hub.yaml:17-19` | holds |
-| 101 (hub branch 13 clocks, +1) | 351 | `cog.yaml:122`, `execution_modes.yaml:66` | holds |
-| 105 (hub $00000-$003FF) | 360 | `execution_modes.yaml:62`, `cog_hub_execution.yaml:75` | holds |
-| 116 (COGSTOP 4 LSBs) | 421 | `cogstop.yaml:5` | holds |
-| 117, 118 (COGID) | 429, 431 | `cogid.yaml:5` | holds. Checked: SD:429 gives the COGID result in D[3:0] (cogid.yaml agrees); for the WC status form SD:431 names the cog "D/#" with no bit width, and the PASM2 manual (COGID Explanation) says Dest[2:0]; `cogid.yaml` cites the manual, so it is sourced and is left unchanged. COGSTOP's 4 LSBs (SD:421) are in `cogstop.yaml:5` |
-| 35 (GETCT WC upper 32 bits) | 55 | `special_registers.yaml` ct_registers, `getct.yaml:15-16` | holds |
-| 130, 133 (LUT pair sharing) | 493, 500, 502 | `lookup_ram.yaml:52-56, 73-80, 102-108` | holds; "sharing is a write path" at :55, external write wins at :78 |
-| 129 (RDLUT/WRLUT $000-$1FF) | 482-486 | `lookup_ram.yaml:34,41` | holds |
+| 54 (512 longs register and lookup RAM) | 153-154, 247-281 | `cog.yaml:23-34`, `lookup_ram.yaml:33-34` | MATCH; memory table ranges $000..$1FF, PC $00000..$001FF / $00200..$003FF / $00400..$FFFFF |
+| 88 (memory table) | 247-281 | `cog.yaml` execution_modes, `execution_modes.yaml:15,38,62`, `hub.yaml:17-19` | MATCH |
+| 101 (hub branch 13 clocks, +1) | 351 | `cog.yaml:122`, `execution_modes.yaml:66` | MATCH |
+| 105 (hub $00000-$003FF) | 360 | `execution_modes.yaml:62`, `cog_hub_execution.yaml:75` | MATCH |
+| 116 (COGSTOP 4 LSBs) | 421 | `cogstop.yaml:5` | MATCH |
+| 117, 118 (COGID) | 429, 431 | `cogid.yaml:5` | MATCH. Checked: SD:429 gives the COGID result in D[3:0] (cogid.yaml agrees); for the WC status form SD:431 names the cog "D/#" with no bit width, and the PASM2 manual (COGID Explanation) says Dest[2:0]; `cogid.yaml` cites the manual, so it is sourced and is left unchanged. COGSTOP's 4 LSBs (SD:421) are in `cogstop.yaml:5` |
+| 35 (GETCT WC upper 32 bits) | 55 | `special_registers.yaml` ct_registers, `getct.yaml:15-16` | MATCH |
+| 130, 133 (LUT pair sharing) | 493, 500, 502 | `lookup_ram.yaml:52-56, 73-80, 102-108` | MATCH; "sharing is a write path" at :55, external write wins at :78 |
+| 129 (RDLUT/WRLUT $000-$1FF) | 482-486 | `lookup_ram.yaml:34,41` | MATCH |

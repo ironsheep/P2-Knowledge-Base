@@ -144,3 +144,14 @@ Also recorded (not KB defects): the SD booter prose (SD:4805) puts fast boot on 
 MATCH 39 (one is a KB match against an SD self-conflict) · PARTIAL 20 · MISMATCH 12 (3 code, 1 internal, 1 comment, 2 unsourced) · NOT-CARRIED 10 (1 mechanism) · IN-PLAN 3 (one partly) · UNEXPLAINED 1.
 
 Closure (task «#458»): the 12 MISMATCH rows, the 9 contract NOT-CARRIED rows, the PARTIAL rows on the touched files, the busy-poll IN-PLAN row and the UNEXPLAINED row are marked FIXED with the fix's file and line; the one mechanism NOT-CARRIED row (filter-shape plots) stays not carried. The two IN-PLAN rows on async TX IN and buffering (SD:4696-4705, 4727-4736) stay with «#445» and «#454». The boot-process rows (PARTIAL SD:4799-4804, source conflict SD:4805) are outside this task's files and stay as recorded.
+
+### Sample MATCH rows re-read
+
+Four MATCH rows, re-read 2026-11-13 at the Silicon Doc line and then at the YAML line as the file now stands (`silicon-doc-text.txt` for SD; YAML under `deliverables/ai/P2/`; `sp-NNNNN` = `architecture/smart-pins/smart-pin-NNNNN-*.yaml`). The same four rows were the closeout's seeded sample (16 rows across ranges 5-8); each verdict below is the re-read's own.
+
+| Ledger row | Result |
+|---|---|
+| 4600-4605 WYPIN 1 SE0, 2 K, 3 J, 4 EOP, $80 SOP, data bytes after SOP (line 73) | MATCH. SD:4599-4605 list 0 IDLE, 1 SE0, 2 K, 3 J, 4 EOP, $80 SOP and $00..$FF data after $80. `sp-11011:61-67` (`y_register.D_values`) carries all seven, with the same descriptions. |
+| 4650 X[5]=0 continuous: first word by WYPIN in reset primes the shifter, second after DIR high, IN on each advance (line 84) | MATCH. SD:4650 says the first word is written via WYPIN during reset to prime the shifter, the second is buffered after reset, and IN is raised as each word advances. `sp-11100:155` (`timing.continuous_mode`) and `:44` (`in_flag`) say the same; the example at `:73-79` writes the first word with DIR low and the second after PINHIGH; `architecture/smart_pins.yaml:123-125` states the exception. The row's `sp-11100:71-79` is `:73-79`. |
+| 4654 X[4:0] = bits-1 (line 86) | MATCH. SD:4654: X[4..0] sets the number of bits minus 1 (7 gives 8 bits). `sp-11100:38` (`X[4:0]: "bit_count - 1 (e.g., 7 for 8 bits)"`). |
+| 4671-4673 X[5]=0 sample before edge (no hold), X[5]=1 coincident with the B edge, pairs with TX's 2-clock hold (line 91) | MATCH. SD:4671 and :4673 as stated; the 2-clock remark is SD:4673's own ("steady for two internal clocks after the B edge"). `sp-11101:39` and `:57-58` carry both X[5] cases; `:188-189` (`timing`) carries the sample positions and the transmitter's two-clock steady data. |

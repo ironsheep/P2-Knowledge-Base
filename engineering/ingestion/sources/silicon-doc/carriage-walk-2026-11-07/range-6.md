@@ -134,3 +134,14 @@ Also worth fixing in the same pass (PARTIAL, contract):
 - `smart-pin-10010:241 acknowledge_restarts` has no source.
 - `smart-pin-01011` "4 counts per detent" has no source.
 - `smart-pin-00011:220` quotes the PDF-edition wording rather than the DOCX ("two adjacent 8-bit DAC levels are set").
+
+### Sample MATCH rows re-read
+
+Four MATCH rows, re-read 2026-11-13 at the Silicon Doc line and then at the YAML line as the file now stands (`silicon-doc-text.txt` for SD; YAML under `deliverables/ai/P2/`; `smart-pin-NNNNN` = `architecture/smart-pins/smart-pin-NNNNN-*.yaml`). The same four rows were the closeout's seeded sample (16 rows across ranges 5-8); each verdict below is the re-read's own.
+
+| Ledger row | Result |
+|---|---|
+| 3854 configure with DIR low, raise DIR, then WXPIN/WYPIN or RDPIN/RQPIN (line 39) | MATCH. SD:3854 says configure while DIR is low (in reset), then raise DIR, after which the pin may be fed via WXPIN/WYPIN or read via RDPIN/RQPIN. `architecture/smart_pins.yaml:103-134` (`critical_requirements.reset_before_configure`) gives the order Reset, Setup, Enable, Operate, and `:595-599` (`live_update_behavior.principle`) quotes SD's "Once configured ... retrieve results using RDPIN/RQPIN". The row's `:575-581` is now `:595-599`. |
+| 3908-3910 %00000 normal mode, no smart function (line 48) | MATCH. SD:3908-3910: normal operation without any smart pin functionality. `smart-pin-00000:15-18` (`operation`): smart pin disabled, the pin is standard I/O under DIR/OUT/IN. |
+| 3912-3914 %00001-%00011 without DAC_MODE: long repository, WXPIN writes, RDPIN/RQPIN read (line 49) | MATCH. SD:3912-3914 as stated. `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml:22-24` (`repository_mode`: X "written by WXPIN", Z "RDPIN/RQPIN") and `architecture/smart_pin_patterns.yaml:182` (the sentence repeats SD's). The row's `smart-pin-00001:170-174` is now `:22-27`. |
+| 4000-4014 NCO frequency, X[31:16] to Z[31:16] even in reset, Y added each period, output Z[31], IN on overflow (line 61) | MATCH. SD:4000-4014 each statement against `smart-pin-00110:15-19` and `:23-38`, and `:45` (reset: IN low, output low, Z[15:0] zero). `language/spin2/methods/wxpin.yaml:146` carries the "even during reset" sentence for %00110. |

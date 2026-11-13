@@ -126,4 +126,17 @@ YAML paths under `deliverables/ai/P2/`. Line numbers are those of the files afte
 | 82 (SD:1067-1134) | CLOSED | `architecture/xbyte_engine.yaml:280-287` `relative_branch_bytecode` (RFVARS PA / ADD PB,PA / _RET_ RDFAST #0,PB; offset byte `(bytecodes-$) & $7F`) |
 | 89 (SD:1196) | MATCH, unchanged | |
 
-MATCH rows re-read by hand at both ends in this task (SD line, then the YAML line now in the file): 41-43 (SD:720-724 against `branch_addressing.yaml:22,33`); 45 and 46 (SD:757-759 against `rep_instruction.yaml:8,17-18,86`); 70 (SD:897 against `xbyte_engine.yaml:13,302-310`); 73-75 (SD:965-969 against `xbyte_engine.yaml:61-112`); 76 (Table 9 pattern strings and index formulas against `:115-201`, row by row, all agree); 80 and 81 (SD:1046-1063 against `flag_control` and `programming_examples.simple_interpreter`). No disagreement found.
+### Sample MATCH rows re-read
+
+MATCH rows re-read by hand at both ends in this task (SD line, then the YAML line now in the file):
+
+| Row | SD | YAML | Result |
+|---|---|---|---|
+| 41-43 | SD:720-724 | `branch_addressing.yaml:22,33` | MATCH |
+| 45 | SD:757-759 | `rep_instruction.yaml:8,17-18,86` | MATCH |
+| 46 | SD:757-759 | `rep_instruction.yaml:8,17-18,86` | MATCH |
+| 70 | SD:897 | `xbyte_engine.yaml:13,302-310` | MATCH |
+| 73-75 | SD:965-969 | `xbyte_engine.yaml:61-112` | MATCH |
+| 76 | Table 9 pattern strings and index formulas | `:115-201`, row by row | MATCH, all agree |
+| 80 | SD:1046-1063 | `flag_control` and `programming_examples.simple_interpreter` | MATCH |
+| 81 | SD:1046-1063 | `flag_control` and `programming_examples.simple_interpreter` | MATCH |

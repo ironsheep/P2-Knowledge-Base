@@ -177,3 +177,14 @@ Contract rows only, most consequential first.
     bytes/second per COG", `:187-188` sustained "Clock_freq / 8", beside `:189` "burst: 4 bytes per
     clock". SD:2999: "continuously-ascending bidirectional streaming of 32 bits per clock". The
     theoretical figure is 8x below the burst figure next to it, and the sustained figures have no source.
+
+### Sample MATCH rows re-read
+
+Four MATCH rows, re-read 2026-11-13 at the Silicon Doc line and then at the YAML line as the file now stands (`silicon-doc-text.txt` for SD; YAML under `deliverables/ai/P2/`). The same four rows were the closeout's seeded sample (16 rows across ranges 5-8); each verdict below is the re-read's own.
+
+| Ledger row | Result |
+|---|---|
+| 3142-3145 WRBYTE/WRWORD/WRLONG/WMLONG encodings (line 65) | MATCH. SD:3142-3145 give `EEEE 1100010 0LI` WRBYTE, `1100010 1LI` WRWORD, `1100011 0LI` WRLONG and `EEEE 1010011 11I` WMLONG, each `DDDDDDDDD SSSSSSSSS`. `pasm2/wrbyte.yaml:4`, `wrword.yaml:4`, `wrlong.yaml:4` and `wmlong.yaml:4` carry the same four bit strings. The row cites `wrlong.yaml:5`; the encoding is at :4. |
+| 3315 command waits 0..cogs-1 for its slot, results 55 clocks later, GETQx waits (line 78) | MATCH. SD:3315 says the cog waits zero to (cogs-1) clocks for its hub slot and that results arrive fifty-five clocks later via GETQX/GETQY, which wait. `architecture/cordic.yaml:18` (`access_model`) and `:22` (`result_latency`) say the same; `pasm2/qmul.yaml:9-10` gives clocks "2...9" and `:19-20` "both wait if the result has not yet arrived"; every `pasm2/q*.yaml` page carries "2...9". The row's `cordic.yaml:20` is now `:18`/`:22`. |
+| 3319-3326 QMUL D*S, GETQX low, GETQY high (line 79) | MATCH. SD:3319-3326: QMUL multiplies two unsigned 32-bit numbers; GETQX returns the lower long, GETQY the upper. `pasm2/qmul.yaml:12-13` and `:18-20` say the same, and `architecture/cordic.yaml:47-48` (`multiply.setup`, `.result`) gives "GETQX=low 32, GETQY=high 32". The row's `cordic.yaml:58-59` is now `:47-48`. |
+| 3379-3386 QVECTOR X=D, Y=S gives length, angle (line 83) | MATCH. SD:3379-3386: `QVECTOR D/#,S` with X=D, Y=S; GETQX returns the length, GETQY the angle. `pasm2/qvector.yaml:12-14` and `:18-22` say X is D, Y is S, GETQX the length, GETQY the angle; `architecture/cordic.yaml:82-87` agrees. |

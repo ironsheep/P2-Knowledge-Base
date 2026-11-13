@@ -1741,6 +1741,20 @@ def validate_yaml_certification_record(verbose: bool = False) -> ValidationResul
         "wherever it sits. The row's content is not judged here.", verbose)
 
 
+def validate_walk_match_sample(verbose: bool = False) -> ValidationResult:
+    """BLOCKING. Does every carriage-walk range file that carries MATCH rows carry its re-read sample?
+
+    A walk's MATCH verdict is only worth something if someone read both the source
+    line and the YAML line. Each range file with MATCH rows needs a
+    `### Sample MATCH rows re-read` section holding at least min(4, MATCH count)
+    rows that name a ledger row and open their result with a verdict.
+    """
+    return _two_phase_gate(
+        "Walk MATCH Sample Re-read", "audit-walk-match-sample.py",
+        "Scope: that the sample section exists and holds enough verdict-bearing rows. "
+        "Whether a row's verdict is true is not judged here.", verbose)
+
+
 def validate_index_integrity(verbose: bool = False) -> ValidationResult:
     """BLOCKING. Does the index agree with what is committed (F-441 / F-405)?
 
@@ -2061,6 +2075,7 @@ def run_all_validations(verbose: bool = False, incremental: bool = False) -> boo
         validate_provenance_key_names,
         validate_adc_encoding,
         validate_plain_scalar_comment,
+        validate_walk_match_sample,
         validate_index_integrity,
         validate_hardware_revision_scope,
         validate_index_findability,
