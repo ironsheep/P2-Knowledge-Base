@@ -127,8 +127,18 @@ same terms as a board guide.
 
 ## 1. Order and dispatch
 
-Order: §2 → §3–§7 (per-source completion, independent of each other, except that §7.5's F-332
-runs before §7.3) → §8 → §9 → **§11 → §10 → §15** → §12 → §13 → §14.
+Order: §2 → **§7.5** → §3–§7 (per-source completion, independent of each other) → §8 → §9 →
+**§11 → §10 → §15** → §12 → §13 → §14. §7.5's F-332 repair runs first: §7.3 reads Table 18, and §3's
+boot cross-source reads the Hardware Manual's boot-pattern header (`p2-hardware-manual-text.txt:272`),
+which is one of the fused instances that §7.5 repairs.
+
+*Revision 2026-11-25 (cause 2, research incomplete):* §7.5 moved ahead of §3. The sweep prototype had
+already found the :272 fusion in the boot header (§7.5), but §1 ordered §7.5 ahead of §7.3 only. The
+gap was found by the `plan-to-tasks` set audit, check 5. The fix moves «#494» ahead of «#487» and
+adds the reason to «#487»'s body. Both were changed in place, not superseded. That is the route the
+set-audit brief gives for a finding raised before the set is handed back (*"fixed (the
+`todo_update`, tag change or re-sequence)"*, followed by a re-audit). Superseding under
+`plan-to-tasks` §6 applies when a set that is already live is re-tasked.
 - §15 runs after §10, so each gap is researched against finished captures, with the sweep's topic
   matrix in hand.
 - §9 runs first so the register has no known gaps when the classification starts.
@@ -860,3 +870,67 @@ All are resolved, and the arbiter re-ran the greps:
    is deliberately last. First person in the plan → removed.
 
 **Verdict: GATE MET, 2026-11-25. No questions remain.**
+
+## Tasks (`plan-to-tasks`, 2026-11-25)
+
+Sprint tag `ingestion-completion`. Every task points at the sprint rules file,
+`engineering/planning/INGESTION-COMPLETION-SPRINT-RULES.md`. That file holds the edit routes, the trust
+rulings, the three registers, the two halves of the gap ledger, and the standing sweep with its entry
+values.
+
+**Ordering** follows §1, including the 2026-11-25 revision that puts §7.5 first. One choice goes
+beyond it:
+- §10 is split. Its first task builds the topic matrix and measures the pair count. That is the
+  instrument whose first run re-sizes the three topic tasks after it, so their estimates are
+  provisional until it has run.
+
+The rework pass found nothing more to fix:
+- source repair (§4a, §7.5) comes before every consumer;
+- §11 is written before the sweep that uses it as a control;
+- §15 runs after §10;
+- the ledger and the retirement pass come after everything they record;
+- the §13 skill text comes after the method it describes has been run.
+
+No task leaves the tree red, so there is no atomic pair.
+
+**Dispatch.** The project default is `arbiter-serial`, with `conductor-parallel` on the ingestion head.
+This sprint departs from the default only inside a single task:
+- «#502»–«#504» (the topic sweeps) may fan out one agent per topic, and «#505»–«#506» one agent per
+  batch of rows. Each agent writes to staging only.
+- The arbiter is the single writer to `SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`,
+  `P2KB-CORRECTION-FINDINGS.md` and the sweep file, and it allocates every E-, G-, Q- and F-ID.
+- Every other task makes one dispatch at a time.
+- «#500», «#509» and «#510» run inline.
+
+**Two-phase:** «#501». The matrix is the shape the three sweep tasks build on, so the arbiter reviews
+it before «#502» starts.
+
+| Plan § | Deliverable | Task | seq |
+| ------ | ----------- | ---- | --- |
+| §7.5 | F-332 footnote-fusion class + F-341 | «#494» | 2 |
+| §3 | ROM booter audit of record | «#487» | 3 |
+| §4 (1/2) | v55 digit gate + run-join sweep + re-extraction | «#488» | 4 |
+| §4 (2/2) | v55 compile record, image catalog, `comments.xml` | «#489» | 5 |
+| §5 | CSV row-level reconciliation | «#490» | 6 |
+| §6 | Spec sheet ingest | «#491» | 7 |
+| §7.1 | Silicon Doc legacy files | «#492» | 8 |
+| §7.2 | Datasheet residuals | «#493» | 9 |
+| §7.3 | Hardware Manual figures | «#495» | 10 |
+| §7.4 | Edge Mini Breakout | «#496» | 11 |
+| §8 (1/2) | Designer-trust wording | «#497» | 12 |
+| §8 (2/2) | Designer provenance audit | «#498» | 13 |
+| §9 | Bench-vs-document errata | «#499» | 14 |
+| §11 | Errata summary by kind (pre-sweep; refreshed in «#504») | «#500» | 15 |
+| §10 (1/4) | Topic × document matrix + pair count | «#501» | 16 |
+| §10 (2/4) | Topics 1–5 | «#502» | 17 |
+| §10 (3/4) | Topics 6–10 | «#503» | 18 |
+| §10 (4/4) | Topics 11–14 + negative control + supersede marks | «#504» | 19 |
+| §15 (1/2) | Gaps | «#505» | 20 |
+| §15 (2/2) | Expert questions | «#506» | 21 |
+| §12 (1/2) | Ledger rows | «#507» | 22 |
+| §12 (2/2) | Retirement pass | «#508» | 23 |
+| §13 | Process fixes | «#509» | 24 |
+| §14 + Blast Radius | Record-keeping close (the documentation task) | «#510» | 25 |
+
+Seq 1 is «#441», a medium-priority task outside this sprint (declined in the Planning Gate). Select
+the sprint's next task with `todo_next tags:["ingestion-completion"]`.
