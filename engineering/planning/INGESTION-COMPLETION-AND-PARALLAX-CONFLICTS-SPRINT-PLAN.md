@@ -1,0 +1,862 @@
+# Ingestion completion and Parallax-document conflicts — sprint plan
+
+**Opened:** 2026-11-25 · **Head:** ingestion (`active_element` at start: `yaml:p2kb`, held) ·
+**Status:** STARTED 2026-11-25 (`sprint-start` record in § Sprint start, below §2); Planning Gate met
+2026-11-25 (three audit rounds)
+
+## Why now
+
+Small pieces of ingestion work have been left unfinished, and the ledger that reports them overstates
+what is done: `audit-ingestion-row-artifacts.py` reports **33 WARN** on dashboard rows, 25 of them
+on formal rows (§12). Among them are 11 formal cross-source passes marked ✅ with no artifact behind
+them (§10 lists them), and percentages marked "(stated)" that nobody measured. Before the November agent documents are studied, and before the YAML Phase 2 re-cut
+draws on any of this, Stephen wants (1) the formal Parallax documents fully ingested, (2) the ledger
+stating only what the files prove, and (3) **the exact list of places where the official Parallax
+documents conflict**, in front of us, in one register.
+
+## Scope (confirmed by Stephen, 2026-11-25)
+
+**In.**
+1. Finish ingestion of the **formal Parallax documents** (§3–§7).
+2. File every known bench-versus-document conflict that has no source-errata row (§9).
+3. A pairwise conflict sweep across the formal set, with every hit in `SOURCE-ERRATA.md` and a summary
+   at the register's head grouped by kind (§10, §11).
+4. Bring the ledger up to date: the dashboard, `AUTHORITATIVE-SOURCES.md`, `DOCUMENT-LINEAGE.md`,
+   `KNOWLEDGE-GAPS.md`, including the 33 row-artifact warnings (§12).
+5. Apply the 2026-11-25 designer-trust ruling across the records, and audit where designer content
+   reached the KB or the manuals (§8).
+6. The ingestion-affecting punch-list items: **F-332** (the Hardware Manual's table capture with ten
+   footnote-fused `%SSSSS` values) and **F-341** (six derived files moved off the sources root by
+   `ef00bc86` and `0cf01e91`, never validated and closed) — §7.5. Punch-list scope is items that
+   affect ingestion, nothing else (Stephen, 2026-11-25).
+7. **Every open knowledge gap and expert question researched against the formal set, one by one**
+   (§15). Stephen, 2026-11-25: *"yes B"*, to the option *"also research each gap against the formal
+   set directly, gap by gap, beyond what the sweep happens to cover"*.
+8. **Every related record is current at the sprint's end** — the closing condition, checked by §14
+   (Stephen, 2026-11-25: *"the sprint should include making sure all of our related record keeping is
+   up to date by the end of the sprint"*).
+
+**Out, by ruling.** Each is recorded on the dashboard so it does not resurface (§12). Stephen's words,
+2026-11-25:
+- *"P2 Spin Manual Draft 20240607.docx to be ignored, fmJonnyMac/elte_spin_programming_standards.pdf to
+  be ignored, and p2docs-github-io to be ignored... dbg-display-theory used for manual work, not
+  ingestion. pnut-ts-pasm-ref not official doc so ignored, p2-debug-techniques ignored — i'm talking
+  ingesion of formal parallax docs only."*
+- `iron-sheep-compiler`: *"what is meant by iron-sheep-compiler? you have pnut-ts which is our
+  compiler"*. The folder is one pnut-ts condition-code note, not a Parallax document, so it falls
+  under "formal parallax docs only".
+- `chip-gracey-clarifications`: *"chips clarifications are only hints that we would need to prove"*
+  (§8).
+- `flash-loader`: *"The flash loader changes potentially with each compiler release, so I wouldn't
+  count it, and it's probably not useful to count it anyway."*
+- `p2-qa-spreadsheet`: *"that's probably hints more than real information. Let's just leave it
+  classified as it is."* It stays 🟢. It is not formal, so it gets no cross-source pass and is not in
+  the sweep. Only its `AUTHORITATIVE-SOURCES` row is corrected: *"You're right to split those two out"*
+  (§12).
+- `smart-pins` (2022 PDF) and `smart-pins-titus` (rev 5): *"yes A"*, to the option *"Both stay outside
+  the formal set and keep their current tiers; the sprint only settles which edition is which in
+  DOCUMENT-LINEAGE and makes the two AUTHORITATIVE-SOURCES lines agree"* (§12).
+- `ROM_Booter.lst`: the 2018 FPGA build. It is lineage only, by the ROM ruling, which covers the ROM
+  in the silicon (§3).
+- Any edit under `deliverables/ai/P2/` (Stephen's YAML hold, 2026-11-10). Anything this sprint finds
+  wrong in served YAML goes to `P2KB-CORRECTION-FINDINGS.md`.
+- Any manual or app-note edit (documentation work postponed, 2026-10-15). Findings are recorded
+  (§8).
+- The study of the agent documents in `external-inputs/from-Chip/`: a separate **study** after this
+  sprint closes, covering whatever the folder holds on the day it starts (Stephen, 2026-11-25).
+
+## Standing rulings (quoted, dated)
+
+- **Trust.** *"Only document revisions of the Parallax official documentation carry the trust that we
+  need"*; Chip's clarifications *"are only hints that we would need to prove"* — Stephen, 2026-11-25,
+  applied in full (option A) after its scope was laid out. Recorded:
+  `.claude/doctrine-overlay.md`, *Only a revision of a Parallax official document carries documentary
+  trust*. It supersedes, for the designer, the 2026-10-01 "framed as approximate" outcome.
+- **Stephen's boards.** *"info that i provide about my boards is ground truth quality"* — 2026-11-25,
+  re-affirming admission route 2 (2026-10-10). "Designer" in `AUTHORITATIVE-SOURCES.md` :515, :550–556
+  means Stephen and is **not** touched by §8.
+- **Agent output.** Indicators only, never evidence — 2026-11-13 (overlay, *An input is ranked by who
+  produced it*).
+- **Empirical outranks documentary for what the chip does; only documents speak for what Parallax
+  specifies** — 2026-11-09 (`AUTHORITATIVE-SOURCES.md` Part 1, adopted as current position).
+- **Never edit an ingested document; an ingestion run owns the data it produces** — overlay, *The chain
+  runs one way*. Every change to `sources/` here is made by an `ingest-source` pass with its full
+  record, never by hand.
+- **Figures.** *"You have better tools now … If you still can't read them, then we do it by eye … I
+  want you to make your own pass first before I have to look at anything"* — 2026-11-25 (§7.3).
+- **ROM.** *"The ROM listings are fixed in time, as the ROM is in the silicon"* — 2026-11-25 (§3).
+- **CSV.** *"The instruction CSV is a trusted source"* — 2026-11-25 (§12, its own 🏆 row).
+- **Row-artifact warnings.** Q1 = A: the sweep supplies the missing cross-source records; "(stated)"
+  percentages become measured figures or pass lists — 2026-11-25 (§12).
+- **Commits.** A commit holds one silo, enforced by the `pre-commit` hook; YAML is not touched here.
+  `.claude/` is git-ignored, so the skill and overlay edits in §8/§13 are not commits.
+- **Which files may be edited by hand.** Anything under `engineering/ingestion/sources/` or
+  `engineering/ingestion/external-inputs/` is an ingested document or our extraction of one, whatever
+  its name. That includes `SUPERSEDED-*.md` notes, `INGEST.md` records, folder READMEs and
+  `external-inputs/p2/README.md`. Those change **only** through an `ingest-source` pass carrying its
+  full record (overlay, *An ingestion run owns the data it produces*). The registers, the dashboard,
+  `AUTHORITATIVE-SOURCES.md`, `DOCUMENT-LINEAGE.md`, `KNOWLEDGE-GAPS.md`, `SOURCE-ERRATA.md`,
+  `central-analysis/`, the methodology and work-mode documents, `DRAFTS/` and the skills are
+  maintained records, edited directly (overlay, *What is maintained, not frozen*).
+- **Retiring a superseded document:** one decision per document (keep-live, merge, archive or
+  delete), carry-across first, then archive. Our working scaffolding goes to a git-ignored
+  `archive/`; anything with look-back value goes to a tracked `archived/` (memory
+  `feedback_archive_retired_docs_locally`, 2026-11-04).
+
+## The formal set (the sweep's universe)
+
+Measured 2026-11-25 by survey of `sources/` (agent report, re-verified for the load-bearing rows):
+
+| Source | Edition |
+|---|---|
+| silicon-doc | P2 Documentation v35 (Rev B/C), 2021-05-18 export |
+| spin2-v55 | Spin2 Documentation v55 |
+| p2-hardware-manual | Hardware Manual 2022-11-01 |
+| p2-datasheet | P2X8C4M64P Datasheet 2022-11-01 |
+| p2-spec-sheet | Spec Sheet 2021-10-13 |
+| pasm2-manual | PASM2 Manual 2022-11-01 (preliminary; ⚠️ Draft/Partial) |
+| p2-instructions-csv | P2 Instructions v35 Rev B/C sheet |
+| rom-booter | `rom_booter_v33_01j.lst` (silicon ROM) |
+| board and add-on guides | p2-eval-board #64000 · edge-standard-module · edge-32mb-module · edge-module-breadboard · edge-breakout-board · edge-mini-breakout · p2-eval-add-on-boards #64006 · hyperRam-n-hyperFlash #64004-ES · p2-click-adapter #64008 · p2-wx-adapter #64007 · parallax-wx-wifi #32420 · p2-universal-motor-driver #64010 · p2-microSD-addon #64009 · P2-RTC-Add-on #64013 · P2-HD-Audio-Add-on #64014 · propplug-rev-e #32201 |
+
+Companion third-party datasheets (AK5704, PCF8523) are own-chip facts only (route 3) and join the
+sweep only on their own chip's facts. `p2-hub75-adapter` is Stephen's board (route 2) and joins on the
+same terms as a board guide.
+
+---
+
+## 1. Order and dispatch
+
+Order: §2 → §3–§7 (per-source completion, independent of each other, except that §7.5's F-332
+runs before §7.3) → §8 → §9 → **§11 → §10 → §15** → §12 → §13 → §14.
+- §15 runs after §10, so each gap is researched against finished captures, with the sweep's topic
+  matrix in hand.
+- §9 runs first so the register has no known gaps when the classification starts.
+- §11 classifies every entry by kind **before** the sweep, because §10's negative control is §11's
+  kind-(ii) list. It is then refreshed with the sweep's new entries.
+- §10 needs every source in §3–§7 complete, because the sweep compares finished captures.
+- §12 and §14 close last, over everything.
+
+Dispatch: §3–§7 are independent per source and may be dispatched to fresh agents, one source each, in
+stage-only form (`ingest-conductor` / `ingest-wrap-reduce` own a parallel wave and its single-writer
+merge). The arbiter re-runs every gate the agent reports.
+
+## 2. Entry state
+
+The preview, measured 2026-11-25:
+- `audit-extraction-digit-density.py --all` → `CLEAN 68 artifact(s)`, exit 0.
+- `audit-ingestion-row-artifacts.py` → `CRITICAL 0 · WARN 33 · INFO 1`.
+- `audit-register-hygiene.py --quiet` on `SOURCE-ERRATA.md` and `KNOWLEDGE-GAPS.md` → CLEAN, exit 0.
+- `audit-kb-pending.py --session` → KB v1.26.0, 0 uncommitted under `deliverables/ai/P2/`, 81 open
+  register entries naming the KB (the held v1.26.1 batch). No YAML work here, so nothing joins that
+  batch, but §8–§10 may add entries to it.
+- Tree: untracked by design — `engineering/analysis/2026-11-13-agent-findings-triage/`,
+  `external-inputs/fmAgent-NO-COMMIT/`, the `from-Chip/` inputs. Not touched by this sprint.
+
+`sprint-start` re-runs these on the tree the sprint starts from; that run is the recorded baseline.
+
+## Sprint start — 2026-11-25
+
+**Build number.** None. This is an ingestion sprint, and the ingestion head has no version and no
+release notes (`skill-conventions.md` `BUILD_VERSION_LOCATION`: *N/A for ingestion*;
+`HEAD-DISPATCH-DRAFT.md`, *INGESTION is the odd head*). The plan's progress is shown by the gates and
+the dashboard, and §14 is the exit condition.
+
+**Working tree.** Audited live with `git status --short`: no tracked file is modified. Six paths are
+untracked:
+- This plan is committed as the sprint's foundation, in a planning-silo commit of its own.
+- The other five are by-design inputs that this sprint does not touch (§2):
+  `engineering/analysis/2026-11-13-agent-findings-triage/`, `external-inputs/fmAgent-NO-COMMIT/`, and
+  the three `external-inputs/from-Chip/` inputs (`Editor_compiler_simulator.eml`,
+  `p2kb-findings-2026-11.yaml`, `p2kb-findings-2026-11/`).
+
+They stay untracked for the post-sprint study.
+
+**Tracking readiness (entry).**
+- The snapshot is `tasks/backups/project_dump_20261125_162027.json`.
+- 19 completed tasks were archived to `tasks/archives/archive_20261125_162034.md`.
+- 3 stranded breadcrumbs for closed tasks were deleted (`task_#473_state`, `task_#477_state`,
+  `task_#477_compiler_check`). Context now holds 75 keys. `MEMORY.md` is 94 lines, and no feedback
+  memory was written since the 2026-11-04 retirement pass.
+- Six tasks are left over from earlier work, and none of them belongs to this sprint:
+  - «#441» is manual-release tooling, declined visibly in the Planning Gate.
+  - «#432» and «#431» are suspended by Stephen (2026-10-15).
+  - «#435», «#436» and «#437» are held under the YAML hold (2026-11-10).
+  - Each stays as it is. That follows his rulings: punch-list scope is ingestion only, and YAML is held.
+- Task shape, measured over the 6 live tasks:
+  - first line 60 characters or fewer: 0/6
+  - single tag: 0/3 of the tagged tasks
+  - an `attention:` line: 3/6
+  - priority set but no `priority:` line: 6/6
+  - dependencies: 0
+  - no `seq` collision within a priority.
+  All six predate this sprint. The task set this sprint generates is shaped at creation (`plan-to-tasks` §2).
+- Verdict: **ready**.
+
+**Entry baseline (ingestion head; the measure is the plan's §2 gate set).** Re-run 2026-11-25 on the
+tree this plan is committed to. It matches the §2 preview exactly:
+- `audit-extraction-digit-density.py --all`: `CLEAN 68 artifact(s)`, exit 0. This is a total-loss
+  floor only, not a completeness certificate (the instrument's own words).
+- `audit-ingestion-row-artifacts.py`: `CRITICAL 0 · WARN 33 · INFO 1 · not checked 0`, exit 0
+  (advisory). The 33 WARN are §12's subject. They are not an entry defect.
+- `audit-register-hygiene.py --quiet`: CLEAN on `SOURCE-ERRATA.md` and on `KNOWLEDGE-GAPS.md`.
+- `audit-kb-pending.py --session`: KB v1.26.0. Nothing under `deliverables/ai/P2/` is uncommitted,
+  and no commit has touched it since the tag. There are 81 open register entries, all in the held
+  v1.26.1 batch.
+- YAML regression floor (not touched by this sprint):
+  - `verify-yaml-format.py`: 1142 parsed, 0 failed, 0 warnings. That reconciles with
+    `find deliverables/ai/P2 -name '*.yaml' | wc -l` = 1142.
+  - `validate-crossref-keys.py`: 4890 checked, 100.0% resolved, 0 warnings.
+- `audit-guide-conformance.py --inventory`: PASS over 49 files. This is a re-run. The newest commit
+  is 2026-11-13, which is earlier than the plan's 2026-11-25 run, so no new findings were possible.
+
+There are no failure groups, so no fix decision is owed. A green gate set proves capture and
+register shape. It does not prove that any captured fact is correct: that is what §10 and §15
+are for.
+
+**Punch list.** `P2KB-CORRECTION-FINDINGS.md` and the ingestion registers were re-read. No commit has
+landed since the Planning Gate's punch-list pass (newest commit 2026-11-13), so no item exists that
+the gate's aspect-3 dispositions do not already cover. The YAML-side entries (the v1.26.1 batch, which
+includes F-716 … F-718) are outside scope by Stephen's ruling, *"we're only dealing with things that
+affect … ingestion, nothing else"*, and by the YAML hold.
+
+## 3. ROM booter — the silicon listing
+
+**Why.** The ROM is fixed in the silicon, so its listing is a fixed formal record. The dashboard row
+(`README.md:109`, "~40%, no audit / cross-source") predates the 2026-09-10 derived files.
+
+**Starting point.** `sources/rom-booter/`: `rom_booter_v33_01j.lst` (silicon, `ver = "G"`),
+`ROM_Booter.lst` (FPGA, `ver = "A"`, F-421), and the 2026-09-10 derived files (`rom-facility-map.md`,
+`rom-monitor-command-grammar.md`, `taqoz-rom-dictionary.md`, `romdict-data.json`). They all cite
+`v33_01j`; `ROM_Booter.lst` is named only as a warning (measured 2026-11-25 by grep). The listing
+already serves as evidence in E-005, E-014, E-029 and G-026. `rom-booter-narrative.txt` lists
+facilities (math tables, character font, recovery mode) that F-403 retracted.
+
+**Target.**
+- `rom-booter-complete-extraction-audit.md`, the audit of record, scoped to `v33_01j`.
+- The FPGA-versus-silicon comparison recorded in that audit and in `DOCUMENT-LINEAGE.md`. Measured
+  2026-11-25 by `diff -w` over the source columns with CR stripped: 126 hunks, 188/248 lines. It covers
+  the SD booter rework (pull-up test by drive/float/test, `_SDcard_Init0/1`, `_releaseDO`, the
+  timeout fix, named fail exits), Monitor V1.0 → V1.3 (download `-` → `:`; list `addr - [addr] [L]`),
+  the TAQOZ edits and the 20 MHz constants. The comparison is re-run in the task, not copied from here.
+- The narrative is classed as a lead, not a record: each facility it names is either found in
+  `v33_01j` (with a line) or listed as absent.
+- A cross-source pass of the listing's boot behaviour against the boot sections of the Silicon Doc and
+  the Hardware Manual. Conflicts go to §9/§10's register path.
+- The digit-density gate run on the listing and recorded.
+
+**Verify.** *Normal:* every boot-path claim in the audit carries a `v33_01j` line. *Edge:* a facility
+the narrative names and the listing lacks is reported as absent, not silently dropped. *Error:* a claim
+that can be sourced only to `ROM_Booter.lst` is a finding (FPGA ≠ silicon), never a fact.
+
+## 4. Spin2 v55 — complete the remaining passes
+
+**Starting point.** `sources/spin2-v55/` (survey 2026-11-25): text, audit, operator reference,
+interpreter delta analysis, 169 code files, 24 images with a thin catalog. No digit-density result is
+recorded. The DOCX run-join defect (`spin2-v55-complete-extraction-audit.md:68–95`) was found by
+reading one value and was never swept. No per-example compile record exists. `comments.xml` was never
+checked. Cross-source is ⏳ (`README.md:26`).
+
+**Target.**
+- The gate run and recorded.
+- A run-join sweep over the whole extraction. Each hit is a finding against our extraction, fixed
+  by an `ingest-source` re-extraction beside the old one, never by hand.
+- A per-example compile record (169 blocks) by `pnut-ts`, with every non-compiling block classed
+  (fragment / needs harness / defect).
+- The image catalog repaired to the catalog standard (caption, consumer).
+- The harvest of the DOCX review comments: `word/comments.xml` is present (30,074 B, `unzip -l`,
+  2026-11-25). Each comment is routed as the Silicon Doc's 27 were. A comment by Chip Gracey is a
+  hint (§8).
+- The cross-source pass, which §10 supplies for the fact types `ingest-source` §4 assigns to Spin2.
+
+**Verify.** *Normal:* compile counts are derived from the record, not prose; every comment in
+`comments.xml` has a routing line, with the count matching the file's `w:comment` count. *Edge:* a
+fragment is classed, not counted as a failure. *Error:* a run-join hit that changes a value the KB
+serves goes to the corrections register.
+
+## 5. Instruction CSV — row-level reconciliation
+
+**Starting point.** `sources/p2-instructions-csv/` (515 lines). Its audit (2025-08-14) checked counts
+and categories only. E-026 and E-027 already use it as a witness.
+
+**Target.** A row-level reconciliation of encoding, operand forms and flag columns against the Silicon
+Doc's line-addressable `EEEE` rows and the PASM2 Manual's instruction tables. The gate is run. Every
+disagreement goes to the §10 register path.
+
+**Verify.** *Normal:* every CSV row is matched or listed unmatched. *Edge:* an alias row (two
+mnemonics, one encoding) is matched once, not reported as a conflict. *Error:* a CSV-only instruction
+is listed, not dropped.
+
+## 6. Spec sheet — capture and images
+
+**Starting point.** `sources/p2-spec-sheet/` holds a narrative, an audit and a style analysis — no raw
+text and no primary. The PDF (1 page, ©10/13/2021) is only at
+`external-inputs/archive/P2X8C4M64P_Propeller-2-Spec-Sheet_20211013.pdf`. `pdfimages -list` shows 2
+images. A 2025 joint cross-source file exists (`central-analysis/marketing-docs-cross-source-qa.md`).
+
+**Target.** All of this is one `ingest-source` pass with its full record, because every file lands
+in `sources/` (§ Standing rulings). Copy the primary into the source folder (copy, not move; like
+every PDF here it is untracked under `.gitignore:117`). Produce the raw text (`pdftotext -layout`), catalog both images,
+run the gate, and write the audit of record. Cross-source comes from §10.
+
+**Verify.** *Normal:* every numeric claim in the text is checked against the datasheet. *Edge:* a
+marketing rounding of a datasheet figure is recorded as such, not as a conflict. *Error:* a figure the
+datasheet contradicts goes to §10.
+
+## 7. Leftovers on finished documents
+
+### 7.1 Silicon Doc legacy files
+The reconciliation table (`silicon-doc-complete-extraction-audit.md:98–107`) covers 6 legacy files.
+Not covered: `silicon-doc-v35-comparative-analysis.md`, `-critical-findings.md`, `-walkthrough-audit.md`
+(128 KB), `SILICON-DOC-V35-INTEGRATION-SUMMARY.md`, `silicon-extraction-audit.md`. Each claim in them
+is checked against `silicon-doc-text.txt`, and anything they hold that the new capture lacks is found or
+refuted. The over-statement in `SUPERSEDED-BY-2026-08-26-DOCX.md:55–63` is corrected by the same pass.
+
+### 7.2 Datasheet
+Its audit §9 (`p2-datasheet-complete-extraction-audit.md:304–310`) records three items:
+- **Code pass.** The four code items are classed: the p.19 clock-switch sequence is compiled inside the
+  smallest wrapper and the result recorded as a wrapper result; the monitor transcripts and TAQOZ
+  one-liners are classed as non-compilable.
+- **pp.36–46 against `pasm2-complete-instruction-tables.md`.** The `camelot` clocks column is
+  reconciled row by row, with no second instruction reference produced.
+- **p.49 package drawing.** It is read with the image tools (as §7.3).
+
+### 7.3 Hardware Manual figures (image tools first)
+The figures are in `assets/images-p2-hardware-manual-20260824/` at their DOCX-native resolution
+(fig-01 1648×1652). No PDF of this manual is held.
+
+The image-tools pass runs on all three residual groups: fig-01 (rotated pin labels), fig-21..33
+(mode-bit prefixes) and fig-03/05–08 (flow art).
+- **Methods:** crop per side, rotate 90°/270°, OCR by region, upscale, colour cleanup.
+- **Cross-checks:** fig-01's pin order against the Silicon Doc's TQFP-100 drawing (G-021); fig-21..33
+  against Table 18.
+- **Result:** each figure is recorded READ (with the method) or NOT READ (with what was tried).
+
+Only the NOT READ list, with its renders, goes to Stephen. Titus figure labels stay WON'T-DO (2026-06-22
+decision). A reading is accepted only when it agrees with an independent document; a reading with no
+second witness is recorded as unconfirmed.
+
+### 7.4 Edge Mini Breakout
+**What is on disk** (`ls`, 2026-11-25): the PDF (`pdfinfo` → 10 pages); a narrative;
+`edge-mini-breakout-complete-extraction-audit.md`, which claims *"100% (Complete systematic
+extraction)"* (:9, :172) with no raw text and no image catalog behind it; and a 2025
+`edge-mini-breakout-cross-source-analysis.md`.
+
+`pdfimages -list` shows 12 distinct image sizes, after excluding smask rows. The survey counted 13
+distinct objects. The task re-counts by object and records the number.
+
+**Work:**
+- Produce the raw text and run the gate.
+- Cut the ruled tables with `camelot lattice`.
+- Catalog and read every image. The dimension and pin figures on pp.7–10 are the high-value ones.
+- **Supersede the 2025 audit** with an audit of record that states what was measured. Its "100%" is
+  retired, not edited. The cross-source file is decided in §12's retirement pass.
+
+### 7.5 Punch-list items: F-332 and F-341
+- **F-332** (`P2KB-CORRECTION-FINDINGS.md:1169`, CONFIRMED): the Hardware Manual's table artifact
+  carries ten six-digit `%SSSSS` values for a five-bit field. Fixed by an `ingest-source`
+  re-extraction of that table beside the old capture, reconciled against Table 18 and the datasheet's
+  2026-08-24 table repair (`p2-datasheet-complete-extraction-audit.md`, the footnote-fused mode
+  numbers), with the supersession recorded. **Runs before §7.3**, because
+  the figure cross-check reads Table 18. **It is a class, not one table:** the 2026-11-25 sweep
+  prototype found the same footnote fusion in the boot-pattern header,
+  `p2-hardware-manual-text.txt:272` (`P611 | P601 | P591` for P61¹/P60¹/P59¹). The task searches the
+  whole capture for footnote-fused tokens (a value with one more digit than its field, a pin number
+  above P63) and repairs every instance in the same re-extraction.
+- **F-341** (`:1213`, PENDING-VALIDATION): validate that the six files are off the sources root and
+  that no reference points at the old paths, then close it under the register's own lifecycle.
+
+**Verify (7.1–7.5).** *Normal:* each residual named in an audit closes, or is re-stated with the
+measured reason it cannot. *Edge:* a figure read by the tools but contradicted by a document is a
+finding for §10, not a reading. *Error:* nothing is closed by a "(stated)" mark.
+
+## 8. The designer-trust ruling, applied
+
+**The instrument is the list.** `grep -rliE "chip.?gracey|designer|cgracey" engineering/ingestion
+--include=*.md`, re-run at the task's start, gives the files to check. On 2026-11-25, outside
+`sources/` and `external-inputs/`, it returned 47. They include 24 of the 54 files in the 2025-era
+`central-analysis/` tree, the methodology and work-mode documents (`work-modes/document-ingestion-focused.md`,
+`INGESTION-UPDATE-WORKFLOW.md`, `methodology/pasm2-instruction-clarification-methodology.md`, …), and
+the P1 trust records (`P1-AUTHORITATIVE-SOURCES.md`, `P1-KNOWLEDGE-GAPS.md`). The rule is general, so
+the P1 records follow it too.
+
+Each hit gets one disposition:
+- **grants trust** → edit it to the ruling
+- **historical mention** → no change
+- **a superseded document** → §12's retirement pass
+
+"Designer" meaning Stephen is never touched. The lines already known:
+- `AUTHORITATIVE-SOURCES.md`:
+  - :25 — drop "or the chip's designer".
+  - :492 — the 🏆 definition loses "chip designer".
+  - :499–500 — remove the tiebreaker.
+  - :505 — the Silicon Doc row names the document revision as the authority, not the person.
+  - :509 — `chip-gracey-clarifications` becomes a hint.
+  - Not touched: :515, :550–556 (Stephen's boards).
+- Under `external-inputs/forum-threads/`, which are ingestion records and change through an
+  `ingest-source` record (§ Standing rulings): `FORUM-THREAD-INGESTION-POLICY.md` §1 and its rules at
+  :62, :71–72, :97–101; each thread's `INGEST.md` participant table; `forum-threads/README.md` rows. Chip's posts
+  become hints and the CG-N findings are re-labelled hint findings. The README :86 attribution is
+  corrected, because the Silicon Doc carries the SINC2 note (`silicon-doc-text.txt:1705`).
+- `sources/chip-gracey-clarifications/README.md` and `INGESTION-PROCESS.md`, through `ingest-source`'s
+  ownership of that folder's records (its "ABSOLUTE AUTHORITY" lines).
+- `engineering/ingestion/README.md` :13, :25 (the E-015 narrative) and :28 (the row).
+- `KNOWLEDGE-GAPS.md` :88, :93–103: Part B questions stay. An answer from the designer is recorded as a
+  hint and its proof route (bench or document revision) is named. Q-009 is re-worded to rest on
+  EF-073/EF-074.
+- `SOURCE-ERRATA.md` E-015 (:101, :539–577): the omission is argued from the document's own text; the
+  comment is a hint.
+- `engineering/operations/P2KB-CORRECTION-FINDINGS.md:1000`: "bench or Chip Gracey" becomes "bench, or
+  a Parallax revision".
+- `DRAFTS/QUESTIONS-FOR-CHIP-GRACEY.md`: the 2026-07-16 answers are marked as hints.
+- Skills (git-ignored, process fixes shipped with the work): `ingest-source` :378–385 (the matrix drops
+  the clarifications), `document-audit` :299 ("keep, framed as approximate" becomes "hint, not served"
+  for the designer), `ingest-wrap-reduce` :186 (wording).
+
+**The provenance audit.**
+- *Method* (prototyped 2026-11-25 on 11 atoms; 9 hit the YAML, all with a Parallax document twin):
+  1. Seed distinctive atoms from the four clarification files and each forum `raw-capture.md`.
+  2. Search `deliverables/ai/P2/` and the manual and app-note masters with `grep -F` (single-quoted
+     atoms).
+  3. For each hit, apply the citation test and the document-coverage test.
+  4. Run a reverse pass over files that mention Chip, designer, cgracey or clarification.
+- *First targets:* the `xbyte_engine.yaml` 2026-07-16 answers (:123–143, :177–201), the unprobed
+  clarification items (ALTx in hub exec, INCMOD/DECMOD), and the forum figures.
+- *Output:*
+  - a provenance record, `central-analysis/DESIGNER-PROVENANCE-AUDIT.md`
+  - every designer-only served claim filed to `P2KB-CORRECTION-FINDINGS.md`
+  - every manual or app-note hit filed to that document's punch list
+
+  Nothing is edited.
+
+**Verify.** *Normal:* every listed line re-reads consistent with the ruling. *Edge:* "designer" meaning
+Stephen is left intact; the negative control is grep showing :515/:550–556 unchanged. *Error:* a
+designer-only claim found in served YAML is filed, not removed (YAML hold).
+
+## 9. File the known bench-versus-document conflicts
+
+**Starting point.** `SOURCE-ERRATA.md` next ID is E-040 (:6). Of E-001..E-039, only E-039 is
+document-versus-bench (survey classification, 2026-11-25).
+
+**Target.** One erratum per conflict, in the register's existing entry form. Each cites every side in
+each document's own terms.
+- *Named:* EF-193/194 (PAT flag), EF-195/196 (XMT flag), EF-202/203 (`$1F8..$1FF` block write),
+  EF-157 (REP ignored/held — the document against itself, the bench siding with SD:2352), EF-249/250
+  (USB IN after DIRH), EF-198 (the general "+1 unaligned" rule, beyond E-036's footnote), and the `WXPN`
+  slip (a pure document slip, no EF).
+- *Found by the class search:* EF-071, 093, 112, 120, 136, 148, 168, 197, 215, 238, and the Spin2 v55
+  DEBUG-display text against the PNut tool group (EF-025..052; `DRAFTS/V55-DOC-ERRATA-debug-displays.md`).
+- The class search is **re-run** in the task over every EF relation line, so the list is the
+  instrument's output, not this paragraph's.
+
+**Verify.** *Normal:* every EF whose relation is contradicts / documents-conflict names an E-row.
+*Edge:* NOT-OBSERVED (EF-198) is filed as "not observed", never as "wrong". *Error:* an EF that
+contradicts only our KB or manual is excluded; it goes to the corrections register.
+
+## 10. The pairwise conflict sweep
+
+**Why.** Every earlier cross-source pass compared one newly ingested document with the corpus.
+Conflicts between two documents ingested earlier were never looked for. And 11 formal rows carry
+cross-source ✅ with no artifact: `audit-ingestion-row-artifacts.py`, 2026-11-25, lists
+hyperRam-n-hyperFlash, p2-click-adapter, p2-hardware-manual, P2-HD-Audio-Add-on, p2-hub75-adapter,
+p2-microSD-addon, P2-RTC-Add-on, p2-universal-motor-driver, p2-wx-adapter, parallax-wx-wifi and
+propplug-rev-e. It also lists taqoz, which is not formal.
+
+**Topics** (from the `ingest-source` §4 fact-type matrix, `SKILL.md:381–392`, plus the hardware
+topics that matrix lacks):
+1. instruction encodings and flags
+2. instruction timing
+3. clock, HUBSET and PLL
+4. assembler directives
+5. Spin2 methods, operators and constants
+6. smart-pin modes and their registers
+7. ADC, DAC and analog figures
+8. boot and loader behaviour
+9. CORDIC
+10. counters, events and interrupts
+11. hub, cog RAM, LUT and FIFO
+12. streamer
+13. pin electrical (DC/AC, drive, pull)
+14. board pin maps, headers and power
+
+**Size, measured first.** The sweep's first step is the topic × document matrix: each formal capture
+grepped for each topic's keywords, recorded with counts. The 2026-11-25 prototype on topic 8 found 2–6
+passages per document. The pair count (Σ over topics of k(k−1)/2, for the k documents that speak to
+each topic) is computed from that matrix and recorded before any comparison begins. A topic whose pair
+count is large is split by sub-topic, never sampled.
+
+**Method.**
+- **Topic-indexed.** Use the `ingest-source` §4 fact-type matrix (encodings and flags, timing, clock and
+  PLL, smart-pin modes, pins and electrical, boot, memory map, board pin maps). For each topic, every
+  formal document that speaks to it is read at the passage and compared with every other.
+- **Recorded.** Each topic-pair result is AGREE, CONFLICT (to an E-row) or SILENT, with the passages
+  cited.
+- **Output:** `central-analysis/FORMAL-SET-CONFLICT-SWEEP.md`. This is the cross-source artifact each
+  formal row's ✅ points at (§12).
+- **Retired:** the 2025 `cross-source-qa/conflicts-and-trust-zones.md` ("NO CONFLICTS FOUND") and
+  `CROSS-SOURCE-CONNECTION-SUMMARY.md` are superseded by it and marked so.
+- **Routing:** every conflict touching served YAML is routed to `P2KB-CORRECTION-FINDINGS.md`.
+
+**Verify.**
+- *Normal:* every formal document appears in at least one topic.
+- *Edge:* two documents stating the same fact at different precision is AGREE with a note, not CONFLICT.
+- *Error:* a conflict already in the register is linked to its E-row, not re-filed.
+- *Negative control:* §11's kind-(ii) list, made before the sweep. The sweep must rediscover every
+  entry on it. When it misses one, **doubt the instruments first**. Re-read the E-row's
+  classification: was it really two documents, or one document and a misread? Then check the topic's
+  keywords: did the grep reach that passage? Only when both hold is the sweep incomplete, and that
+  topic is re-run. Each miss and its resolution is recorded.
+
+## 11. SOURCE-ERRATA — the summary at the head (runs before §10, refreshed after)
+
+**Why.** The register has 39 entries in one undifferentiated index (`SOURCE-ERRATA.md:86–124`).
+Stephen asked for the exact list of documents conflicting with each other in front of us, and §10
+needs that list as its control.
+
+**Starting point.** No entry carries a kind. A first classification exists only in the 2026-11-25
+survey report, so it is the author's, and §11 re-does it from each entry's own text.
+
+A summary table at the register's head, grouped by kind: (i) a document against itself, (ii) one
+document against another, (iii) a document against the compiler or tool, (iv) a document against our
+bench, (v) other. One line per entry, pointing at the full entry; generated by hand from the entries
+and checked by a count against the index. **The kind-(ii) group is the "exact list" Stephen asked for.**
+
+**Verify.** *Normal:* the counts per kind sum to the index count, and `audit-register-hygiene.py`
+stays CLEAN. *Edge:* an entry with two kinds (for example E-028, documents and the assembler) takes the
+kind of its primary conflict and lists the secondary one. *Error:* an entry whose text does not
+support any kind is flagged and read again, never forced into one.
+
+## 12. The ledger
+
+- **Dashboard (`engineering/ingestion/README.md`):**
+  - Every formal row's cross-source cell points at §10's artifact or reads ⏳.
+  - Every "(stated)" percentage is replaced by a measured figure or a pass list.
+  - Each ruled-out source carries its ruling and date.
+  - The flash-loader row reads "not counted" with the reason.
+  - The Q&A row is unchanged in tier.
+  - The "What is actually outstanding" table and the Tier-1 counts are re-derived.
+- **`AUTHORITATIVE-SOURCES.md`:**
+  - :521 is split: the CSV gets its own 🏆 row, and the Q&A row stays 🟢 with a correct description.
+  - The two smart-pins lines (:523, :524) are made to agree.
+  - The `rom-booter` row (:516) names `v33_01j` and records the FPGA listing as lineage.
+- **`DOCUMENT-LINEAGE.md`:** the ROM FPGA → silicon lineage (§3), and which Titus document is which
+  edition (the 2022 PDF against rev 5), established from the documents' own text.
+- **`KNOWLEDGE-GAPS.md`:** new gaps from §3–§10, the §8 rewording, §15's outcome line on every
+  researched row, and counts re-measured.
+- **Stale facts:** `external-inputs/p2/README.md:22` (3,026 paragraphs; the audit of record says
+  3,198). It is in `external-inputs/`, so it changes through an `ingest-source` record (§ Standing
+  rulings).
+- **Retirement pass, one decision per document:**
+  - all 54 files of the `central-analysis/` tree (2025 era; `find … -type f`), including
+    `cross-source-qa/` (four files)
+  - `CROSS-SOURCE-CONNECTION-SUMMARY.md` (ingestion root)
+  - the 13 per-source cross-source files named by
+    `find engineering/ingestion/sources -name "*cross-source*"`. Those for formal sources are merged
+    into §10's artifact or archived. Those for non-formal sources (`spin2-v51` lineage, `smart-pins`,
+    `smart-pins-titus/cross-source-qa.md`) are kept-live, as records of a non-formal source, or
+    archived, each decided explicitly.
+  - any other document the §8 grep marks superseded
+
+  Each is decided keep-live, merge into §10's artifact, archive or delete. References are redirected
+  before anything moves. The ones in `sources/` move through an `ingest-source` record.
+- **The flash loader's other mentions:**
+  - `README.md:88`, `:110`, `:137`, `:151`
+  - `AUTHORITATIVE-SOURCES.md:516`, the row it shares with rom-booter, which is split
+  - `ingest-source` `SKILL.md:389`, its fact-type row
+  - `COMPLETE-PATTERN-AUDIT-730-FILES.md` and `SOURCE-CODE-COVERAGE-AUDIT.md`, each decided by the
+    retirement pass
+
+**The formal-row boundary for the row-artifact gate.** `audit-ingestion-row-artifacts.py` on
+2026-11-25: 33 WARN in all. 8 are on rows outside the formal set (taqoz 3, pnut-ts-pasm-ref 2,
+smart-pins 1, quick-bytes-code 1, flash-loader 1). They stay WARN and are listed with their ruling. The
+other 25 are on formal rows (Stephen's HUB75 board counted as formal, route 2), and all 25 are
+cleared. Among them is rom-booter's code-✅ WARN, which §3's audit of record clears.
+Two of the 25 are "content artifact only N bytes" on the schematic-only boards (p2-click-adapter
+1,190 B; p2-hub75-adapter 1,921 B), where a tiny text layer is the document's nature, not a lossy
+capture. If the instrument has no way to record a verified exception, each of those two stays WARN with
+its measured reason written in the row.
+
+**Verify.** *Normal:* `audit-ingestion-row-artifacts.py` → CRITICAL 0. The 25 formal WARN are
+cleared, or (for the two schematic rows only) stand with a measured reason. *Edge:* the 8 non-formal
+WARN are listed with their rulings. *Error:* a WARN cleared by editing a mark, with no artifact behind
+it, is a regression. The digit-density gate stays CLEAN, and both hygiene runs stay CLEAN.
+
+## 13. Process fixes that ship with the work
+
+- `ingest-source`: the corroboration matrix loses the clarifications (§8). Its pass-6 text names the
+  topic-indexed method of §10 as the way a cross-source pass is evidenced. That gap is why 12 rows
+  could carry ✅ with nothing on disk.
+- `document-audit` :299 (§8).
+- A planning-gap paragraph in `feedback_skill_evolution_candidates.md` for each unplanned discovery.
+
+## 15. Gap-by-gap research against the formal set
+
+**Why.** Stephen chose to have every open gap and expert question checked deliberately, not left to
+whatever the sweep happens to touch (*"yes B"*, 2026-11-25).
+
+**Starting point.** Measured 2026-11-25, with `K=engineering/ingestion/KNOWLEDGE-GAPS.md`:
+- `grep -E "^\| G-[0-9]+" $K | grep -vE "ANSWERED|RESOLVED|RELOCATED"` → 16 gaps (G-002, 015, 019,
+  020, 022, 029, 030, 031, 032 … 039).
+- `grep -E "^\| Q-[0-9]+" $K | grep -vE "ANSWERED|RESOLVED|RELOCATED"` → 10 questions.
+- **Q-004** is excluded by the filter only because its row reads "largely resolved". It is included,
+  because "largely" leaves a part open. That makes 11 (Q-001 … Q-011). Q-006 is among the 10 (re-opened
+  2026-10-10, F-568).
+
+The task re-runs both greps; the list is theirs, not this paragraph's.
+
+**Target.** For each gap and each question:
+1. Name the fact it asks for and the topics (§10's list) it touches.
+2. Search every formal capture for it: by the topic matrix, then by the gap's own terms and their
+   synonyms. Read each hit at the passage.
+3. Record the outcome in the ledger row:
+   - **ANSWERED**, with the passage cited in the document's own terms
+   - **PARTIAL**, saying what is answered and what is not
+   - **STILL OPEN**, listing what was read and the proof route that remains (bench, a Parallax
+     revision, or a standard we do not hold)
+4. A passage that answers a gap against what the KB serves is routed to `P2KB-CORRECTION-FINDINGS.md`.
+   A passage that answers it two different ways goes to §10's register path.
+
+The eight "not on our rig" gaps are researched the same way: a document may state what the bench
+could not reach. An answer from the designer stays a hint (§8). G-030, which Stephen deferred on
+2026-10-10, is researched without changing that deferral: the record says what the formal set holds.
+
+**Verify.** *Normal:* every gap and question has an outcome line naming the documents read.
+*Edge:* a document that states the fact for a different silicon revision or board edition is PARTIAL,
+not ANSWERED. *Error:* no gap is closed by inference from a passage that does not state it, because
+DERIVED does not ship (overlay, *"Certified as a derivation" is not certified*).
+
+## 14. Record-keeping close — the sprint's exit condition
+
+No task closes the sprint until each record below has been re-read against the work done and
+states current fact. Each is checked by its instrument where one exists, otherwise by a recorded
+read.
+
+| Record | Current means | Check |
+|---|---|---|
+| Dashboard `engineering/ingestion/README.md` | every formal row backed; rulings recorded; Tier-1 counts re-derived | `audit-ingestion-row-artifacts.py`: CRITICAL 0; formal-row WARN 0, except the two schematic-board rows §12 allows to stand with a measured reason |
+| `AUTHORITATIVE-SOURCES.md` | §8 and §12 edits; no line contradicting the 2026-11-25 ruling | grep for designer trust wording; route-2 lines unchanged |
+| `DOCUMENT-LINEAGE.md` | ROM and Titus lineage; every edition touched this sprint | read |
+| `KNOWLEDGE-GAPS.md` | every open gap and question carries its §15 outcome line; ANSWERED ones closed with the passage; counts in the dashboard match the ledger | `audit-register-hygiene.py` CLEAN; count match |
+| `SOURCE-ERRATA.md` | E-040+ filed; head summary; next ID correct | hygiene CLEAN; per-kind counts sum to the index |
+| `P2KB-CORRECTION-FINDINGS.md` (ingestion entries and routed findings) | F-332, F-341 closed; §8/§10 findings filed | `audit-kb-pending.py --session` lists them decided |
+| Hardware-verification records touched (`P2-EMPIRICAL-FINDINGS.md` relation lines, `EF-INDEX.md`, `VERIFICATION-OPPORTUNITIES.md`) | each EF filed in §9 names its E-row where the record carries that field | `audit-register-hygiene.py` on each; read |
+| Per-source audits of record (§3–§7) | each names its gate results and residuals measured | `audit-extraction-digit-density.py --all` CLEAN |
+| Forum-thread policy and index; `chip-gracey-clarifications` records | §8 | grep |
+| todo-mcp resume key and `active_element` | point at this plan's closed state and its named next step: open the agent-document study under the `study` skill, over `external-inputs/from-Chip/` as it stands that day (Stephen, 2026-11-25) | read |
+
+**Verify.** Every row's check passes, or the row records why it cannot and what it waits on.
+
+---
+
+## Documentation Blast Radius
+
+`python3 engineering/tools/validation/audit-guide-conformance.py --inventory`, run 2026-11-25:
+
+```
+scanned   49 guide file(s), discovered by glob
+retired set (from the roster): Smart Pins Tutorial
+PASS  guide layer conformant across 49 file(s)
+```
+
+The guide layer is not touched by this sprint. The radius is the ingestion records and the process
+documents, enumerated by hand:
+
+| Artifact | Why it is in the radius | Section |
+|---|---|---|
+| `engineering/ingestion/README.md` (dashboard) | rows, counts, rulings, outstanding table | §12 |
+| `AUTHORITATIVE-SOURCES.md` | trust lines, the split row, tier lines | §8, §12 |
+| `DOCUMENT-LINEAGE.md` | ROM and Titus lineage | §12 |
+| `KNOWLEDGE-GAPS.md` | Part B wording, new gaps, per-row research outcomes, counts | §8, §12, §15 |
+| `SOURCE-ERRATA.md` | E-040+, E-015, head summary, next-ID | §8, §9, §11 |
+| `P2KB-CORRECTION-FINDINGS.md` | :1000 wording; routed findings | §8, §10 |
+| forum-thread policy, README, 4 × `INGEST.md` | trust model | §8 |
+| `central-analysis/` (54 files incl. `cross-source-qa/`), `CROSS-SOURCE-CONNECTION-SUMMARY.md`, 13 per-source cross-source files | superseded by §10; designer-trust wording | §8, §10, §12 retirement pass |
+| methodology and work-mode documents carrying designer trust (`work-modes/document-ingestion-focused.md`, `INGESTION-UPDATE-WORKFLOW.md`, `INGESTION-PERSPECTIVES-STUDY.md`, `methodology/*`, `P2-SOURCE-STUDY-COMPLETE-MAP.md`, `ingestion-metadata/README.md`, `work-modes/central-repository-build.md`, `work-modes/download-on-demand-api.md`) | trust model | §8 (the grep is the list) |
+| P1 trust records (`P1-AUTHORITATIVE-SOURCES.md`, `P1-KNOWLEDGE-GAPS.md`, `plans/P1-KB-BOOTSTRAP-CHARTER.md`) | the ruling is general | §8 |
+| hardware-verification records mentioning the designer (`EF-INDEX.md`, `P2-EMPIRICAL-FINDINGS.md`, `VERIFICATION-OPPORTUNITIES.md`, campaign READMEs) | checked; accepted results are frozen, so a hit there is a historical mention unless it grants trust in a maintained line | §8 |
+| flash-loader mentions (`README.md:88/110/137/151`, `AUTHORITATIVE-SOURCES.md:516`, `ingest-source:389`, two root audits) | ruled out | §12 |
+| `external-inputs/p2/README.md` | stale count (ingest-source record) | §12 |
+| `DRAFTS/QUESTIONS-FOR-CHIP-GRACEY.md` | answers marked as hints | §8 |
+| skills: `ingest-source`, `document-audit`, `ingest-wrap-reduce` | process | §8, §13 |
+| per-source audits of record (rom-booter, spin2-v55, csv, spec sheet, datasheet, HM, edge-mini, silicon-doc) | the completion record | §3–§7 |
+
+No changelog: the ingestion head has no version or release notes (`HEAD-DISPATCH-DRAFT.md`, *INGESTION
+is the odd head*).
+
+## Planning Gate
+
+**Final scope adjustment (the punch-list pass), 2026-11-25.** The open ingestion-side items were
+shown as one unfiltered group: F-332, F-341, G-002 … G-039 (16 open), Q-001 … Q-011, «#441» and the
+four parked dashboard ideas. Stephen: *"As for punchlist items, we're only dealing with things that
+affect … ingestion, nothing else at this point."*
+- **Taken:** F-332 and F-341 (§7.5).
+- **Gaps and expert questions:** each is researched against the formal set, one by one (§15), and
+  its record brought current (§14). Stephen: *"yes B"*. This supersedes the author's first reading,
+  which was records only.
+- **Declined visibly:** «#441» (manual-release tooling) and the four parked dashboard ideas (enrichment
+  axis, completeness-% method, style/voice analysis, pipeline deliverables). None of them affects
+  ingestion.
+
+**1. Standing rulings.**
+- *Searched:*
+  - `.claude/doctrine-overlay.md` (trust: :182–275; the 2026-10-01 removal rule: :716–750)
+  - memory index (`reference_jon_titus_attribution`, `reference_corrections_register_two_dialects`,
+    `reference_pdf_extraction_false_missing`, `reference_pdftotext_rejoins_line_end_hyphens`,
+    `feedback_no_unsourced_claims`, `project_p2kb_corrections_register`)
+  - `engineering/planning/INGESTION-BACKLOG-SPRINT-PLAN.md`
+  - `engineering/planning/P2KB-EVIDENCE-TRUST-SPRINT-PLAN.md` (the YAML hold of 2026-11-10)
+- *Quoted with dates* in § Standing rulings. The Titus attribution memory ("Smart Pin Supplementary
+  Doc, Parallax 2020") is an input to §12's lineage work, not a tier ruling.
+
+**2. Intent.**
+- *What it is for:* asked and answered (scope confirmation, option A, 2026-11-25).
+- *What done means:* every formal document complete, the conflict list exact, every open gap and
+  question researched (§15), and every related record current (§14). Stephen's words are quoted in
+  Scope 7 and 8.
+- *How it runs:* §1. The agent-document study is a separate study afterwards (Stephen, 2026-11-25).
+
+**3. Decisions and open items.** Each 2026-11-25 ruling, in his words, maps to a section:
+- *"i'm talking ingesion of formal parallax docs only"* → Scope, *Out* (each exclusion quoted there).
+- *"A, apply it in full"* (the designer ruling, after its scope was laid out) → §8.
+- *"Agree with your A"* (Group G of the triage study) → the triage study, not this plan.
+- *"make your own pass first before I have to look at anything"* → §7.3.
+- *"The ROM listings are fixed in time … The flash loader … I wouldn't count it"* → §3, §12.
+- *"Let's just leave it classified as it is"* (Q&A) → §12.
+- *"The instruction CSV is a trusted source"* → §12.
+- *"please determine for me if there are any differences between the two bootloader listings"* →
+  answered in conversation (2026-11-25) and recorded by §3.
+- *"Q1 yes A"* — to the option *"Yes, and let the conflict sweep supply the cross-source records;
+  each '(stated)' percentage is replaced with what was measured or a plain list of passes done"* →
+  §10, §12.
+- *"yes A"* (Titus; option text quoted in Scope) → §12.
+- *"we're only dealing with things that affect … ingestion, nothing else"* → F-332, F-341 taken (§7.5);
+  «#441» and the parked ideas declined.
+- *"making sure all of our related record keeping is up to date by the end of the sprint"* → §14.
+
+- The open gaps and expert questions: *"yes B"* — research each against the formal set, gap by gap
+  → §15. (The recommendation was A; he chose B.)
+
+**4. Premises** (each measured 2026-11-25, with the command):
+- Gate baselines (§2): `audit-extraction-digit-density.py --all` → CLEAN 68;
+  `audit-ingestion-row-artifacts.py` → CRITICAL 0 · WARN 33 · INFO 1; `audit-register-hygiene.py --quiet`
+  on `SOURCE-ERRATA.md` and `KNOWLEDGE-GAPS.md` → CLEAN; `audit-kb-pending.py --session` → v1.26.0,
+  0 uncommitted.
+- `grep -c "^## E-" engineering/ingestion/SOURCE-ERRATA.md` → 39; next ID E-040 (`:6`).
+- WARN by row: `audit-ingestion-row-artifacts.py | sed -n '/WARN (33)/,/INFO/p' | grep -E '^\s+(🏆|🟢|🟡)' | awk '{print $2}' | sort | uniq -c`
+  gives 25 formal and 8 non-formal (§12). The 11 formal cross-source rows come from the same output,
+  filtered by `grep 'cross-source — ✅'`.
+- Designer-trust files: `grep -rliE "chip.?gracey|designer|cgracey" engineering/ingestion --include=*.md | grep -vE "/sources/|/external-inputs/|/archive"`
+  → 47 files, 24 of them under `central-analysis/`. `find engineering/ingestion/central-analysis -type f | wc -l`
+  → 54 files in that tree (30 at its top level, plus 5 subfolders).
+- Per-source cross-source files: `find engineering/ingestion/sources -name "*cross-source*" | wc -l` → 13.
+- Edge Mini: `ls` → PDF, narrative, 2025 audit, 2025 cross-source file; `pdfinfo` → 10 pages;
+  `pdfimages -list | grep -v smask`, unique sizes → 12.
+- Spec sheet: `pdfinfo` → 1 page; `pdfimages -list | grep -vc smask` → 2.
+- Gaps and questions for §15: the two greps in §15's starting point → 16 and 10, plus Q-004.
+- PDFs untracked by policy: `git check-ignore -v` on both archive PDFs → `.gitignore:117:*.pdf`;
+  `git ls-files engineering/ingestion/sources | grep -c '\.pdf$'` → 0.
+- ROM listings (in `engineering/ingestion/sources/rom-booter/`): `file ROM_Booter.lst
+  rom_booter_v33_01j.lst` → ASCII / ASCII with CRLF. For each file `f`,
+  `tr -d '\r' < f | cut -c20- > f.src`; then `diff -w ROM_Booter.lst.src rom_booter_v33_01j.lst.src`
+  → 126 hunks, 188 removed / 248 added. `ver = "A"` (FPGA) against `ver = "G"` ("Prop2 Silicon v2"),
+  `rom-facility-map.md:7–11`. The derived files cite `v33_01j`, from
+  `grep -c 'v33_01j'` / `grep -c 'ROM_Booter.lst'` per file.
+- Q&A origin: `unzip -p "engineering/ingestion/external-inputs/p2/Propeller 2 Questions & Answers.xlsx" xl/sharedStrings.xml | grep -o 'scratchpad[^<]\{0,120\}'`
+  → *"scratchpad" for a Propeller 2 Questions & Answers list*.
+- Designer reliance in served YAML:
+  - `grep -rli gracey deliverables/ai/P2/` → 47 files and 53 lines (`grep -rhi gracey … | wc -l`).
+  - Excluding the indented `author:`/`code_author:` lines
+    (`grep -rhi gracey deliverables/ai/P2/ | grep -viE '^\s*(- )?"?(author|code_author)'`) leaves
+    6 lines. Every one is a code-authorship credit or attribution (a Quick Bytes credit, an example-code
+    credit, an EightPinADC link, "based on work by", PNut naming, a flash-file-system credit). None is a
+    claim resting on his word.
+  - `grep -rliE "forums?\.parallax|forum thread|forum-threads" deliverables/ai/P2/` → 15 files, and
+    `| grep -vc '^deliverables/ai/P2/community/obex/objects/'` → 0, so all 15 are OBEX catalog entries.
+- Spin2 v55 DOCX carries `word/comments.xml` (30,074 B): `unzip -l`.
+- The figure resolutions (§7.3), spec-sheet images and edge-mini images are from the survey's
+  `file` / `pdfimages -list` runs. The fig-01 size and the spec-sheet page were re-read by the
+  arbiter, the rest are to be re-run in their tasks.
+- No rig or hardware fact is assumed: the sprint runs no bench. EF results are cited, never re-run.
+
+**5. Research.**
+- *Class searches:* the bench-versus-document conflicts (§9) were searched across every EF relation
+  line, not only the named seven, and the search is re-run in the task. Designer reliance was searched
+  across the ingestion records, the skills, the corrections register and the served YAML (§8).
+- *Prototypes:*
+  - the provenance method on 11 atoms (§8)
+  - the sweep method on one topic, boot pins, across 5 formal captures; it surfaced the E-029 passages
+    (SD:4805, :4827 against HM:264–287) and found F-332's class at HM:272
+- *Order and resources:* §1. No new tooling: every check uses an existing instrument.
+- *`sprint-start` preview* (read-only): the tree carries only by-design untracked inputs. todo-mcp has
+  6 pending, 0 in progress, and 77 context keys. The gate baselines are above.
+
+**6. Named unknowns**, each with its response:
+- *Whether fig-01 (and the p.49 package drawing) can be read by the tools.* If not, the NOT READ list
+  goes to Stephen with its renders (§7.3).
+- *How many conflicts the sweep finds.* Each is filed as found. The sweep must rediscover every
+  existing kind-(ii) entry, or it is not done (§10).
+- *How many designer-only claims are served.* Each is filed to the corrections register under the YAML
+  hold (§8).
+- *Whether the 2022 smart-pins PDF is an edition of rev 5.* Settled from the documents' own text in
+  §12. If they don't say, it is recorded as unknown, with what was read.
+- *The yield of the v55 run-join sweep and of `comments.xml`.* Each hit goes to a re-extraction finding
+  or a register (§4).
+- *Footnote-fusion instances beyond the two known.* Every instance found is repaired in the same
+  re-extraction (§7.5).
+
+**Skill gap check.** §10's topic-indexed pairwise sweep is a procedure no current skill states.
+`ingest-source` pass 6 compares a newly ingested source against the corpus, one source at a time. The
+gap is recorded in `feedback_skill_evolution_candidates.md` (PLANNING GAP, 2026-11-25), and §13 ships
+the `ingest-source` change.
+
+**Gate audit — round 1 (fresh read-only agent, 2026-11-25): GATE NOT MET — 6 BLOCKS-GATE ·
+6 SHOULD-FIX · 2 MINOR.** How each was resolved:
+1. The audit had not been run → this record.
+2. Paraphrased dispositions → quoted item by item (aspect 3, Scope *Out*). The one remaining reading
+   goes to him as the open question.
+3. Edge Mini "only a narrative" was false → §7.4 re-measured; the 2025 audit and cross-source file
+   are named and superseded.
+4. Premises without commands → every premise now carries its full command (aspect 4). Gracey was
+   re-measured at 53 lines, of which 6 are non-author lines and all 6 are credits. The forum count was
+   re-measured at 15, all OBEX.
+5. The circular negative control → §11 runs before §10 and re-classifies from each entry's own text.
+   §10 doubts the classification and the keywords before declaring a miss.
+6. Blast radius omissions → greps re-run. The radius now names the central-analysis tree, the
+   cross-source files, the methodology and work-mode documents, the P1 trust records, the
+   hardware-verification mentions and every flash-loader mention. The §8 grep is itself the list.
+7. The edit rule → § Standing rulings states which files change only through `ingest-source`.
+8. Sweep size → §10 names 14 topics, measures the topic × document matrix and the pair count before
+   comparing, and splits rather than samples.
+9. The formal-row boundary → §12 lists the 25 formal and 8 non-formal WARN, and the two
+   schematic-board exceptions.
+10. The `comments.xml` conditional → removed; §4 verifies the count against `w:comment`.
+11. The unlisted cross-source rows → listed in §10, from the instrument.
+12. The resume key → §14 names the next step, the `study` skill, and its input.
+13. Survey counts → §6 and §7.4 record them as measured on 2026-11-25 and re-counted in the task.
+14. README :109–:110 → they are the rom-booter and flash-loader rows, changed by §3 and §12.
+
+**Round 2 (fresh read-only agent, 2026-11-25): GATE MET (pending the one owner question) — 0
+BLOCKS-GATE · 5 SHOULD-FIX · 3 MINOR.** All resolved, and the arbiter re-measured each count:
+1. The Gracey command → fixed with `^\s*`; it reproduces 6.
+2. The designer grep → 47 files, 24 under `central-analysis/`; that tree is 54 files.
+3. Per-source cross-source files → 13. The non-formal ones are decided explicitly (§12).
+4. §14 against §12 → §14 now carries the two schematic-row exceptions.
+5. The edit route → named in §6 and §8.
+6. The leftover conditional in §4 → deleted.
+7. The header → updated on close.
+8. rom-booter's code WARN → named in §12.
+
+**Owner question answered**, 2026-11-25: *"yes B"*. §15 was added, and Scope 7, §1 and §14 were
+updated for it. §15 is new text, so it went to a round-3 audit.
+
+**Round 3 (fresh read-only agent, 2026-11-25): GATE MET — 0 BLOCKS-GATE · 2 SHOULD-FIX · 3 MINOR.**
+All are resolved, and the arbiter re-ran the greps:
+1. The punch-list bullet still read "records only" → rewritten to point at §15 and to record "yes B".
+2. §15's commands were elided → both are given in full. They reproduce 16 and 10, and the Q-004
+   inclusion is stated.
+3. Aspect 4 and aspect 2 lacked §15 → both added.
+4. The radius and §12 lacked §15 → both added.
+5. §15 sits before §14 in the file, out of numeric order → accepted. §14 is the exit condition and
+   is deliberately last. First person in the plan → removed.
+
+**Verdict: GATE MET, 2026-11-25. No questions remain.**
