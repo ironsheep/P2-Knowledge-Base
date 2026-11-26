@@ -108,6 +108,16 @@ Measured at the sprint-start entry baseline, 2026-11-25, at commit `042e86e0`:
 | `python3 engineering/tools/validation/audit-register-hygiene.py --quiet engineering/ingestion/KNOWLEDGE-GAPS.md` | CLEAN |
 | `python3 engineering/tools/validation/audit-kb-pending.py --session` | KB v1.26.0, 0 uncommitted, 81 open entries (held batch v1.26.1) |
 
+**Who runs these.** The arbiter, never a dispatched agent (`GATE_COMMANDS`,
+`.claude/skill-conventions.md`). That includes the digit-density run that `ingest-source` requires on
+every new extraction: the agent produces the artifact and names the run in its claims; the arbiter
+runs the gate on it and the result is recorded in the audit of record. A task body that says "run the
+gate" means the arbiter's run at the task boundary.
+
+**Scripts a task writes** (a comparison, a join, a detector) live in the session scratchpad, never in
+the repo; the task's audit of record names the method and its output, and any repo tool is a
+separate request.
+
 The WARN 33 is the subject of plan §12; it is the starting condition, not breakage. If a change moves
 any number, report the delta and the reason; never absorb it silently. A new artifact must raise the
 digit-density count, not leave it unchanged. The dispatched agent runs none of these; it names them
