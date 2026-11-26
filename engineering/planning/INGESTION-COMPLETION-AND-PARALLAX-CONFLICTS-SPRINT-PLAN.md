@@ -130,15 +130,17 @@ same terms as a board guide.
 Order: §2 → **§7.5** → §3–§7 (per-source completion, independent of each other) → §8 → §9 →
 **§11 → §10 → §15** → §12 → §13 → §14. §7.5's F-332 repair runs first because §3's boot
 cross-source reads the Hardware Manual's boot-pattern header (`p2-hardware-manual-text.txt:272`),
-one of the fused instances §7.5 repairs. §7.3 also follows it and reads the repaired capture.
-(The earlier reason, "§7.3 reads Table 18", was wrong: Table 18 holds no fused value. See §7.5's
-fourth revision.)
+one of the fused instances §7.5 repairs. §7.3 follows it too, because it reads Table 18, and Table 18
+carries the same footnote fusion on words: its header cells `Pin Output1` and `OE2`, and
+`ADC, Pin 1x 3`, with footnotes 1–3 printed below the table (`complete-tables-reference.md:187-197`;
+§7.5's fifth revision).
 
 *Revision 2026-11-25 (cause 2, research incomplete):* §7.5 moved ahead of §3. The sweep prototype had
 already found the :272 fusion in the boot header (§7.5), but §1 ordered §7.5 ahead of §7.3 only. The
-gap was found by the `plan-to-tasks` set audit, check 5. The fix moved the §7.5 task (then «#494»,
-since superseded by «#516» and then «#517» for other reasons) ahead of «#487», and added the reason
-to «#487»'s body. Both were changed in place, not superseded. That is the route the skill's own audit
+gap was found by the `plan-to-tasks` set audit, check 5. The fix moved the §7.5 task ahead of «#487»
+(it was «#494» then; it has since been superseded four times for other reasons, and is now «#519»),
+and added the reason to «#487»'s body. Both were changed in place, not superseded. «#487» is still
+that original task, edited since. That is the route the skill's own audit
 brief gives for a finding raised before the set is handed back. The brief is
 `~/.claude/skills/plan-to-tasks/references/set-audit-brief.md`, the file §8 points at; it says the
 finding is *"fixed (the `todo_update`, tag change or re-sequence)"*, followed by a re-audit.
@@ -401,16 +403,17 @@ distinct objects. The task re-counts by object and records the number.
   retired, not edited. The cross-source file is decided in §12's retirement pass.
 
 ### 7.5 Punch-list items: F-332 and F-341
-- **F-332** (`P2KB-CORRECTION-FINDINGS.md:1169`, CONFIRMED): the Hardware Manual's table artifact
-  carries ten six-digit `%SSSSS` values for a five-bit field. Fixed by an `ingest-source`
-  re-extraction of that table beside the old capture, reconciled against Table 18 and the datasheet's
-  2026-08-24 table repair (`p2-datasheet-complete-extraction-audit.md`, the footnote-fused mode
-  numbers), with the supersession recorded. **Runs before §7.3**, because
-  the figure cross-check reads Table 18. **It is a class, not one table:** the 2026-11-25 sweep
-  prototype found the same footnote fusion in the boot-pattern header,
-  `p2-hardware-manual-text.txt:272` (`P611 | P601 | P591` for P61¹/P60¹/P59¹). The task searches the
-  whole capture for footnote-fused tokens (a value with one more digit than its field, a pin number
-  above P63) and repairs every instance in the same re-extraction.
+- **F-332** (`P2KB-CORRECTION-FINDINGS.md:1169`, CONFIRMED). As revised below, the repair is the
+  one the entry proposes (:1197-1201). It is an `ingest-source` re-extraction beside the old capture
+  that carries the datasheet artifact's R1/R2 reconciliation into the Hardware Manual's artifact
+  beside Table 25, with the supersession recorded.
+  - **It runs before §3 and §7.3**, which read captures it repairs: §3 reads the boot header, §7.3
+    reads Table 18.
+  - **It is a class, not one table.** The detector looks for a footnote digit fused onto a value, a
+    pin number or a word. The known instances are its control: F-332's values (Table 25),
+    `p2-hardware-manual-text.txt:272` (`P611 | P601 | P591`), Table 9's `INA`/`INB` (the datasheet's
+    R8), and Table 18's `Output1`, `OE2` and `1x 3`. Every instance is repaired in the same
+    re-extraction.
 - **F-341** (`:1213`, PENDING-VALIDATION): validate the moves its entry lists, and that no live
   reference points at the old paths; then close it under the register's own lifecycle. This bullet
   is as revised below. The plan first said "the six files … no reference".
@@ -457,9 +460,18 @@ the control's known set. Found by the sixth set audit. «#516» is superseded an
 
 So the repair is reconciled against Table 25's own footnote and the datasheet's R1/R2/R8, and the
 detector's control set is the F-332 values, `:272`, and Table 9. §7.3's cross-check of fig-21..33
-against Table 18 is right as it stands. The order (§7.5 first) holds, now on the strength of §3's
-`:272` dependency alone. Found by the seventh set audit. «#517» is superseded and regenerated as
-«#518».
+against Table 18 is right as it stands. Found by the seventh set audit. «#517» is superseded and
+regenerated as «#518».
+
+*Revision 2026-11-25 (cause 2, research incomplete):* the fourth revision was itself incomplete.
+- It said Table 18 "holds no `%SSSSS` value". That is true, but Table 18 does carry the same footnote
+  fusion on words: the header cells `Pin Output1` and `OE2`, and `ADC, Pin 1x 3`, with footnotes 1–3
+  printed below it (`complete-tables-reference.md:187-197`).
+- So the detector covers a footnote digit fused onto a word as well as onto a value or a pin number,
+  and Table 18's instances join the control set.
+- §7.3 does read a repaired table, so its dependency on §7.5 is real (§1, as corrected).
+
+Found by the eighth set audit. «#518» is superseded and regenerated as «#519».
 
 **Verify (7.1–7.5).** *Normal:* each residual named in an audit closes, or is re-stated with the
 measured reason it cannot. *Edge:* a figure read by the tools but contradicted by a document is a
@@ -876,7 +888,9 @@ affect … ingestion, nothing else at this point."*
   `pdfimages -list | grep -v smask`, unique sizes → 12.
 - Spec sheet: `pdfinfo` → 1 page; `pdfimages -list | grep -vc smask` → 2.
 - Gaps and questions for §15: the two greps in §15's starting point → 16 and 10, plus Q-004.
-- PDFs untracked by policy: `git check-ignore -v` on both archive PDFs → `.gitignore:117:*.pdf`;
+- PDFs untracked by policy: `git check-ignore -v` on both archive PDFs → `.gitignore:197:archive/`
+  (corrected 2026-11-25 by the eighth set audit; the copy §6 makes in `sources/` falls under
+  `.gitignore:117:*.pdf`);
   `git ls-files engineering/ingestion/sources | grep -c '\.pdf$'` → 0.
 - ROM listings (in `engineering/ingestion/sources/rom-booter/`): `file ROM_Booter.lst
   rom_booter_v33_01j.lst` → ASCII / ASCII with CRLF. For each file `f`,
@@ -982,7 +996,8 @@ All are resolved, and the arbiter re-ran the greps:
 5. §15 sits before §14 in the file, out of numeric order → accepted. §14 is the exit condition and
    is deliberately last. First person in the plan → removed.
 
-**Verdict: GATE MET, 2026-11-25. No questions remain.**
+**Verdict: GATE MET, 2026-11-25. No questions remain.** *(As of the gate. Questions raised later, by
+the tasking and its set audits, are listed in § Tasks under "Open questions".)*
 
 ## Tasks (`plan-to-tasks`, 2026-11-25)
 
@@ -1013,9 +1028,12 @@ This sprint departs from the default only inside a single task:
 - The arbiter is the single writer to `SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`,
   `P2KB-CORRECTION-FINDINGS.md` and the sweep file, and it allocates every E-, G-, Q- and F-ID.
 - Every other task makes one dispatch at a time.
-- «#509» and «#510» run inline:
-  - «#509» names its files and its changes.
-  - «#510» is the arbiter's own certification of the records.
+- «#509» runs inline: it names its files and its changes.
+- «#510» is dispatched (`task-standard`). The agent drafts one row per record, and the arbiter
+  re-runs every row's check before the row stands (eighth set audit; `task-execution` §1a).
+- The arbiter's preparations: any piped or redirected command a body needs is run by the arbiter
+  and handed to the agent, because a dispatched profile runs one plain command per call
+  (`~/.claude/agents/task-*.md`). The same goes for the fan-out of «#502»–«#504».
 - «#500» is dispatched (`task-standard`). Classifying every entry from its own text is not surgical
   work (seventh set audit; `task-execution` §1a).
 
@@ -1024,38 +1042,48 @@ it before «#502» starts.
 
 | Plan § | Deliverable | Task | seq |
 | ------ | ----------- | ---- | --- |
-| §7.5 | F-332 footnote-fusion class (Table 25, :272, Table 9) + F-341 (its entry's list; live references) | «#518» | 2 |
-| §3 | ROM booter audit of record | «#487» | 6 |
-| §4 (1/2) | v55 run-join sweep + re-extraction, with control (§4 Error) | «#513» | 7 |
-| §4 (2/2) | v55 compile record, image catalog, `comments.xml` (§4 Normal, Edge) | «#489» | 8 |
-| §5 | CSV row-level reconciliation, with control | «#514» | 10 |
-| §6 | Spec sheet ingest | «#491» | 12 |
-| §7.1 | Silicon Doc legacy files | «#492» | 13 |
-| §7.2 | Datasheet residuals | «#493» | 14 |
-| §7.3 | Hardware Manual figures | «#495» | 15 |
-| §7.4 | Edge Mini Breakout | «#496» | 16 |
-| §8 (1/2) | Designer-trust wording (§8 Normal, Edge) | «#497» | 17 |
-| §8 (2/2) | Designer provenance audit (§8 Error) | «#498» | 18 |
-| §9 | Bench-vs-document errata | «#499» | 19 |
-| §11 | Errata summary by kind (pre-sweep; refreshed in «#504») | «#500» | 20 |
-| §10 (1/4) | Topic × document matrix + pair count (§10 Normal) | «#501» | 21 |
-| §10 (2/4) | Topics 1–5 (§10 Edge, Error) | «#502» | 22 |
-| §10 (3/4) | Topics 6–10 (§10 Edge, Error) | «#503» | 23 |
-| §10 (4/4) | Topics 11–14 + negative control + supersede marks (§10 all) | «#504» | 24 |
-| §15 (1/2) | Gaps, by the status column, 18 rows (§15 all, gap rows) | «#511» | 25 |
-| §15 (2/2) | Expert questions, by the status column (§15 all, question rows) | «#515» | 27 |
-| §12 (1/2) | Ledger rows (§12 all) | «#507» | 29 |
-| §12 (2/2) | Retirement pass, restore path first (§12 Error CLEAN clause) | «#512» | 30 |
-| §13 | Process fixes | «#509» | 32 |
-| §14 + Blast Radius | Record-keeping close (the documentation task) | «#510» | 33 |
+| §7.5 | F-332 footnote-fusion class (Table 25, :272, Table 9, Table 18) + F-341 (its entry's list; live references) | «#519» | 2 |
+| §3 | ROM booter audit of record | «#487» | 7 |
+| §4 (1/2) | v55 run-join sweep + re-extraction, with control (§4 Error) | «#513» | 8 |
+| §4 (2/2) | v55 compile record, image catalog, `comments.xml` (§4 Normal, Edge; image steps held, Q1) | «#489» | 9 |
+| §5 | CSV row-level reconciliation, with control | «#514» | 11 |
+| §6 | Spec sheet ingest | «#491» | 13 |
+| §7.1 | Silicon Doc legacy files | «#492» | 14 |
+| §7.2 | Datasheet residuals (p.49 image steps held, Q1) | «#493» | 15 |
+| §7.3 | Hardware Manual figures (image-tools steps held, Q1) | «#495» | 16 |
+| §7.4 | Edge Mini Breakout (image-tools steps held, Q1) | «#496» | 17 |
+| §8 (1/2) | Designer-trust wording (§8 Normal, Edge) | «#497» | 18 |
+| §8 (2/2) | Designer provenance audit (§8 Error) | «#498» | 19 |
+| §9 | Bench-vs-document errata | «#499» | 20 |
+| §11 | Errata summary by kind (pre-sweep; refreshed in «#504») | «#500» | 21 |
+| §10 (1/4) | Topic × document matrix + pair count (§10 Normal) | «#501» | 22 |
+| §10 (2/4) | Topics 1–5 (§10 Edge, Error) | «#502» | 23 |
+| §10 (3/4) | Topics 6–10 (§10 Edge, Error) | «#503» | 24 |
+| §10 (4/4) | Topics 11–14 + negative control + supersede marks (§10 all) | «#504» | 25 |
+| §15 (1/2) | Gaps, by the status column, 18 rows (§15 all, gap rows; G-014/G-039 wait on Q2) | «#511» | 26 |
+| §15 (2/2) | Expert questions, by the status column (§15 all, question rows) | «#515» | 28 |
+| §12 (1/2) | Ledger rows (§12 all) | «#507» | 30 |
+| §12 (2/2) | Retirement pass, restore path first (§12 Error CLEAN clause) | «#512» | 31 |
+| §13 | Process fixes | «#509» | 33 |
+| §14 + Blast Radius | Record-keeping close (the documentation task) | «#510» | 34 |
 
-§7's verify note is carried by each of the five §7 tasks («#517», «#492», «#493», «#495», «#496»)
+§7's verify note is carried by each of the five §7 tasks («#519», «#492», «#493», «#495», «#496»)
 for its own residuals; each body says so.
 
-**One question is open for Stephen.** The §1 revision moved the §7.5 task in place, before the set
-was handed back, on the set-audit brief's route. The question is whether that stands or should have
-been a supersede. It reaches only that record: no task's content depends on the answer, and both
-tasks it touched have since been regenerated for other reasons.
+**Open questions** (each asked in prose, one at a time; each holds only the work it reaches):
+1. **How the image-reading steps run.** No dispatch profile under `~/.claude/agents/` carries
+   `image-tools-mcp`. A dispatched agent has only `Read` (viewing an image), `tesseract` and
+   `pdftoppm`. It cannot crop, rotate, or OCR by region. Those agent definitions are central, so the
+   choice is Stephen's.
+   - Reaches: the image steps of «#489» (catalog), «#493» (p.49), «#495» (figures) and «#496»
+     (images). Those steps are held. The rest of each task can run.
+2. **Whether the held #64014 Rev A schematic gets a visual ingestion pass this sprint.** G-014
+   (`KNOWLEDGE-GAPS.md:42`) names it as the route that closes the board strap question. No section
+   covers it, and adding the pass is scope.
+   - Reaches: «#511»'s outcome for G-014 and G-039, and a possible new section.
+3. **The in-place move recorded in §1.** Should the §1 move have been a supersede? It was made in
+   place, before the set was handed back, on the set-audit brief's route.
+   - Reaches: that record only. No task's content depends on it.
 
 Superseded 2026-11-25, each by a dated revision line above, each `SUPERSEDED` first line naming its
 replacement:
@@ -1067,6 +1095,7 @@ replacement:
 - «#494» (§7.5, cause 3), replaced by «#516»
 - «#516» (§7.5, cause 3), replaced by «#517»
 - «#517» (§7.5, cause 3), replaced by «#518»
+- «#518» (§7.5, cause 2), replaced by «#519»
 
 The seq gaps are the superseded tasks' slots. Seq 1 is «#441», a medium-priority task
 outside this sprint (declined in the Planning Gate). Select the sprint's next task with

@@ -115,8 +115,17 @@ runs the gate on it and the result is recorded in the audit of record. A task bo
 gate" means the arbiter's run at the task boundary.
 
 **Scripts a task writes** (a comparison, a join, a detector) live in the session scratchpad, never in
-the repo; the task's audit of record names the method and its output, and any repo tool is a
-separate request.
+the repo. The task body names each one, since a dispatched agent creates nothing the task does not
+name. The task's audit of record names the method and its output, and any repo tool is a separate
+request.
+
+**What a dispatched agent can run** (`~/.claude/agents/task-*.md`): one plain command per call, with
+no pipes, redirects, `cd … &&`, heredocs, `$(…)` or `python -c`. A step that needs one is either
+prepared by the arbiter before dispatch, with its output handed over, or returned as a QUESTION
+naming the command. The agent can view an image with Read and run `tesseract` and `pdftoppm`. It has
+no `image-tools-mcp` (crop, rotate, OCR by region): see the open question in the plan's § Tasks.
+**HELD is a holding state, not an outcome.** A task with any step HELD on an open question does not
+close. Its hand-back lists the held steps, and the task stays open until the answer lets them run.
 
 The WARN 33 is the subject of plan §12; it is the starting condition, not breakage. If a change moves
 any number, report the delta and the reason; never absorb it silently. A new artifact must raise the
