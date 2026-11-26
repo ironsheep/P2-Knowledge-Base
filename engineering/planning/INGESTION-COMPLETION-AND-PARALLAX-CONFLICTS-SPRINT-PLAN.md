@@ -409,6 +409,21 @@ distinct objects. The task re-counts by object and records the number.
 - **F-341** (`:1213`, PENDING-VALIDATION): validate that the six files are off the sources root and
   that no reference points at the old paths, then close it under the register's own lifecycle.
 
+*Revision 2026-11-25 (cause 2, research incomplete):* §7.5's fusion search gets two verify cases. Both
+have been in «#494» since it was generated, but this section never stated them; the fourth set
+audit (check 7) found the gap.
+- *Control:* the search must find both known instances, the F-332 table and `:272`. All ten values
+  F-332 counts must be among the instances repaired.
+- *Edge:* a value that really is six digits wide (its field is wider) is not "repaired", and its
+  field width is cited.
+
+*Revision 2026-11-25 (cause 3, a premise unmeasured):* F-341's close condition is "no **live**
+reference points at the old paths". The entry itself (`P2KB-CORRECTION-FINDINGS.md:1221`) excludes
+dated history files (sprint plans, the 2026-08-26 and 2026-10-08 analyses, the correction-sweep
+archives, `P2KB-EVIDENCE-TRUST-SPRINT-PLAN.md`), which name the old paths and are not edited. So "no
+reference" anywhere could never be met. The register writes for F-332 and F-341 are the arbiter's.
+Found by the fifth set audit. «#494» is superseded and regenerated as «#516».
+
 **Verify (7.1–7.5).** *Normal:* each residual named in an audit closes, or is re-stated with the
 measured reason it cannot. *Edge:* a figure read by the tools but contradicted by a document is a
 finding for §10, not a reading. *Error:* nothing is closed by a "(stated)" mark.
@@ -668,9 +683,12 @@ Its status reads `ANSWERED 2026-06-29`, but its row ends "Still open, board-leve
 carries SDA/SCL pull-ups", so only that open half is researched (the same treatment as Q-004). That
 makes 18 gap rows. The question list is unchanged: column 6 of every Q row gives Q-001 … Q-011 open
 and Q-012 ANSWERED. Found by reading the register whole in the `sprint-start` re-do. «#505» is
-superseded and regenerated as «#511». «#506» keeps its scope, the same 11 questions. Its list
-instrument is restated on column 6, so the two lists are drawn the same way, and its body is
-updated in place.
+superseded and regenerated as «#511». The question task «#506» is also superseded and regenerated,
+as «#515». Its list is the same 11 questions, but this revision moves its list instrument to
+column 6, so that the gap and question lists are drawn the same way. That instrument sits in its
+verify count, so the change is material. The same cause applies: the gap and question lists were
+never measured on their status fields. The third set audit (check 7) caught that «#506» had first
+been edited in place.
 
 **Target.** For each gap and each question:
 1. Name the fact it asks for and the topics (§10's list) it touches.
@@ -953,7 +971,7 @@ No task leaves the tree red, so there is no atomic pair.
 
 **Dispatch.** The project default is `arbiter-serial`, with `conductor-parallel` on the ingestion head.
 This sprint departs from the default only inside a single task:
-- «#502»–«#504» (the topic sweeps) may fan out one agent per topic, and «#511» and «#506» one agent
+- «#502»–«#504» (the topic sweeps) may fan out one agent per topic, and «#511» and «#515» one agent
   per batch of rows. Each agent writes to staging only.
 - The arbiter is the single writer to `SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`,
   `P2KB-CORRECTION-FINDINGS.md` and the sweep file, and it allocates every E-, G-, Q- and F-ID.
@@ -965,30 +983,30 @@ it before «#502» starts.
 
 | Plan § | Deliverable | Task | seq |
 | ------ | ----------- | ---- | --- |
-| §7.5 | F-332 footnote-fusion class + F-341 | «#494» | 2 |
-| §3 | ROM booter audit of record | «#487» | 3 |
-| §4 (1/2) | v55 digit gate + run-join sweep + re-extraction, with control | «#513» | 4 |
-| §4 (2/2) | v55 compile record, image catalog, `comments.xml` | «#489» | 5 |
-| §5 | CSV row-level reconciliation, with control | «#514» | 7 |
-| §6 | Spec sheet ingest | «#491» | 9 |
-| §7.1 | Silicon Doc legacy files | «#492» | 10 |
-| §7.2 | Datasheet residuals | «#493» | 11 |
-| §7.3 | Hardware Manual figures | «#495» | 12 |
-| §7.4 | Edge Mini Breakout | «#496» | 13 |
-| §8 (1/2) | Designer-trust wording | «#497» | 14 |
-| §8 (2/2) | Designer provenance audit | «#498» | 15 |
-| §9 | Bench-vs-document errata | «#499» | 16 |
-| §11 | Errata summary by kind (pre-sweep; refreshed in «#504») | «#500» | 17 |
-| §10 (1/4) | Topic × document matrix + pair count | «#501» | 18 |
-| §10 (2/4) | Topics 1–5 | «#502» | 19 |
-| §10 (3/4) | Topics 6–10 | «#503» | 20 |
-| §10 (4/4) | Topics 11–14 + negative control + supersede marks | «#504» | 21 |
-| §15 (1/2) | Gaps, by the status column (18 rows) | «#511» | 22 |
-| §15 (2/2) | Expert questions | «#506» | 24 |
-| §12 (1/2) | Ledger rows | «#507» | 25 |
-| §12 (2/2) | Retirement pass, restore path first | «#512» | 26 |
-| §13 | Process fixes | «#509» | 28 |
-| §14 + Blast Radius | Record-keeping close (the documentation task) | «#510» | 29 |
+| §7.5 | F-332 footnote-fusion class + F-341 (live references) | «#516» | 2 |
+| §3 | ROM booter audit of record | «#487» | 4 |
+| §4 (1/2) | v55 digit gate + run-join sweep + re-extraction, with control | «#513» | 5 |
+| §4 (2/2) | v55 compile record, image catalog, `comments.xml` | «#489» | 6 |
+| §5 | CSV row-level reconciliation, with control | «#514» | 8 |
+| §6 | Spec sheet ingest | «#491» | 10 |
+| §7.1 | Silicon Doc legacy files | «#492» | 11 |
+| §7.2 | Datasheet residuals | «#493» | 12 |
+| §7.3 | Hardware Manual figures | «#495» | 13 |
+| §7.4 | Edge Mini Breakout | «#496» | 14 |
+| §8 (1/2) | Designer-trust wording (carries §8 Normal, Edge) | «#497» | 15 |
+| §8 (2/2) | Designer provenance audit (carries §8 Error) | «#498» | 16 |
+| §9 | Bench-vs-document errata | «#499» | 17 |
+| §11 | Errata summary by kind (pre-sweep; refreshed in «#504») | «#500» | 18 |
+| §10 (1/4) | Topic × document matrix + pair count | «#501» | 19 |
+| §10 (2/4) | Topics 1–5 | «#502» | 20 |
+| §10 (3/4) | Topics 6–10 | «#503» | 21 |
+| §10 (4/4) | Topics 11–14 + negative control + supersede marks | «#504» | 22 |
+| §15 (1/2) | Gaps, by the status column (18 rows) | «#511» | 23 |
+| §15 (2/2) | Expert questions, by the status column | «#515» | 25 |
+| §12 (1/2) | Ledger rows | «#507» | 27 |
+| §12 (2/2) | Retirement pass, restore path first | «#512» | 28 |
+| §13 | Process fixes | «#509» | 30 |
+| §14 + Blast Radius | Record-keeping close (the documentation task) | «#510» | 31 |
 
 Superseded 2026-11-25, each by a dated revision line above, each `SUPERSEDED` first line naming its
 replacement:
@@ -996,7 +1014,9 @@ replacement:
 - «#490» (§5, cause 2), replaced by «#514»
 - «#505» (§15, cause 3), replaced by «#511»
 - «#508» (§12, cause 2), replaced by «#512»
+- «#506» (§15, cause 3), replaced by «#515»
+- «#494» (§7.5, cause 3), replaced by «#516»
 
-The seq gaps (6, 8, 23, 27) are the superseded tasks' slots. Seq 1 is «#441», a medium-priority task
+The seq gaps are the superseded tasks' slots. Seq 1 is «#441», a medium-priority task
 outside this sprint (declined in the Planning Gate). Select the sprint's next task with
 `todo_next tags:["ingestion-completion"]`.

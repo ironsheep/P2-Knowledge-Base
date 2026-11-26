@@ -65,6 +65,10 @@ this sprint touches: the three registers above and the ingestion dashboard
 **Consulting a register** (the protocol is `.claude/skills/REGISTER-CONSULTATION.md`; read it whole):
 - Never cite an entry without **its status and its line number**, read from the entry itself, e.g.
   `E-029 (CONFIRMED, SOURCE-ERRATA.md:877)`. A bare ID is not a citation.
+- **Every line number in a task body was read on 2026-11-25.** Registers grow during this sprint:
+  E-rows are added and a head summary table is inserted. So before relying on a cited line,
+  re-locate the entry by its ID (`grep -n '^## E-029'`), re-read its status there, and cite the line
+  you read. A cited line that no longer holds its entry is drift, not a finding against the entry.
 - An ID that resolves to two entries is a step halt: reconcile it, and run
   `audit-register-hygiene.py` after any status change.
 - Grep the register for a fact before researching it; the answer may already be filed.
