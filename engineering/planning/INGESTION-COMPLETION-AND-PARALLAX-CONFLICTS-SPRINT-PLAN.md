@@ -186,8 +186,30 @@ They stay untracked for the post-sprint study.
 - The snapshot is `tasks/backups/project_dump_20261125_162027.json`.
 - 19 completed tasks were archived to `tasks/archives/archive_20261125_162034.md`.
 - 3 stranded breadcrumbs for closed tasks were deleted (`task_#473_state`, `task_#477_state`,
-  `task_#477_compiler_check`). Context now holds 75 keys. `MEMORY.md` is 94 lines, and no feedback
-  memory was written since the 2026-11-04 retirement pass.
+  `task_#477_compiler_check`). Context now holds 75 keys. `MEMORY.md` is 94 lines.
+- **Re-done in full the same day, after Stephen's correction** (*"please let's not shorten anything"*).
+  The first pass had judged the memories by date and left the old context keys undecided.
+  - All 13 feedback memories were read whole. None is a misfiled principle whose every line has
+    another home: each carries facts or procedure that live nowhere else, so none is retired. Two
+    contradicted later rulings and were corrected in place, after a preserved copy was saved:
+    - `feedback_no_unsourced_claims` cited "named Chip Gracey clarification" as a source. It is now a
+      hint, per the 2026-11-25 ruling.
+    - `feedback_hardware_verification_…` prescribed "real P2 silicon". It now reads "run on the P2
+      hardware", per the 2026-09-26 qualifier ruling.
+  - The five context keys older than 50 days were read whole. Each is kept, because none has a newer
+    snapshot of its own stream:
+    - `checkpoint_donna_parked`: a parked element.
+    - `resume_hdl_study_intake`: paused by Stephen, *"do not want to lose any of our reasoning"*.
+    - `resume_ingestion_priorities_2026-09-10`: holds non-formal TAQOZ items, outside this sprint's
+      scope.
+    - `resume_gate_runner_program`: partly stale, since the row-artifact gate it calls unbuilt now
+      exists.
+    - `resume_p2_errata_v020`: partly stale, since the errata publication path has changed.
+    The two stale ones are recorded here, not rewritten.
+  - `audit-register-hygiene.py` on `P2KB-CORRECTION-FINDINGS.md` reads CLEAN. The first pass had not
+    run it.
+  - The allocator comments in `skill-conventions.md` read "at F-294" and "at EF-065". They now point
+    at each register's own head line.
 - Six tasks are left over from earlier work, and none of them belongs to this sprint:
   - «#441» is manual-release tooling, declined visibly in the Planning Gate.
   - «#432» and «#431» are suspended by Stephen (2026-10-15).
@@ -279,6 +301,12 @@ checked. Cross-source is ⏳ (`README.md:26`).
   hint (§8).
 - The cross-source pass, which §10 supplies for the fact types `ingest-source` §4 assigns to Spin2.
 
+*Revision 2026-11-25 (cause 2, research incomplete):* the run-join sweep gets a negative control.
+It must rediscover the one run-join instance already recorded at
+`spin2-v55-complete-extraction-audit.md:68-95`, or it is not trusted (D2: an instrument shown only
+healthy input is not verified). Found while adding the register citations in the `sprint-start`
+re-do. The run-join half of §4 («#488») is superseded and regenerated.
+
 **Verify.** *Normal:* compile counts are derived from the record, not prose; every comment in
 `comments.xml` has a routing line, with the count matching the file's `w:comment` count. *Edge:* a
 fragment is classed, not counted as a failure. *Error:* a run-join hit that changes a value the KB
@@ -295,7 +323,12 @@ disagreement goes to the §10 register path.
 
 **Verify.** *Normal:* every CSV row is matched or listed unmatched. *Edge:* an alias row (two
 mnemonics, one encoding) is matched once, not reported as a conflict. *Error:* a CSV-only instruction
-is listed, not dropped.
+is listed, not dropped. *Control:* the reconciliation must reproduce E-026 (`CONFIRMED`,
+`SOURCE-ERRATA.md:799`) and E-027 (`CONFIRMED`, `:827`) as disagreements.
+
+*Revision 2026-11-25 (cause 2, research incomplete):* the control above is added. It is a negative
+case drawn from real material, which D2 requires before the instrument's clean rows are trusted.
+Found in the `sprint-start` re-do. «#490» is superseded and regenerated.
 
 ## 6. Spec sheet — capture and images
 
@@ -569,6 +602,18 @@ support any kind is flagged and read again, never forced into one.
 
   Each is decided keep-live, merge into §10's artifact, archive or delete. References are redirected
   before anything moves. The ones in `sources/` move through an `ingest-source` record.
+
+  *Revision 2026-11-25 (cause 2, research incomplete):* the restore-path check
+  (`SOURCE-REPAIR-ORDER.md` §3) was not run at planning. Run now, over the whole scope:
+  - Of the 54 `central-analysis/` files, 53 are tracked. All 13 per-source cross-source files,
+    `CROSS-SOURCE-CONNECTION-SUMMARY.md`, `COMPLETE-PATTERN-AUDIT-730-FILES.md` and
+    `SOURCE-CODE-COVERAGE-AUDIT.md` are tracked. Each of these can be restored from git history.
+  - `central-analysis/INSTRUCTION-COVERAGE-FINAL-UPDATE.md` has never been in git
+    (`git log --all` is empty). `.gitignore:152` (`*-FINAL-*.md`) ignores it, and that pattern would
+    ignore it under any folder, `archived/` included. Archiving or deleting it would be permanent.
+    It is kept where it is, or carried across in full, and never removed without Stephen's word.
+
+  «#508» is superseded and regenerated.
 - **The flash loader's other mentions:**
   - `README.md:88`, `:110`, `:137`, `:151`
   - `AUTHORITATIVE-SOURCES.md:516`, the row it shares with rom-booter, which is split
@@ -613,6 +658,19 @@ whatever the sweep happens to touch (*"yes B"*, 2026-11-25).
   2026-10-10, F-568).
 
 The task re-runs both greps; the list is theirs, not this paragraph's.
+
+*Revision 2026-11-25 (cause 3, a premise unmeasured):* the gap grep matches `ANSWERED` anywhere on
+the line, so it silently drops **G-014**. G-014's status cell reads `PARTIAL 2026-10-10 (was ANSWERED
+2026-06-29 …)`. The premise "16 gaps" was never measured on the status column. Measured there
+instead, with `awk -F'|' '$2 ~ /^ *G-[0-9]+/'` taking the first token of column 5 and excluding
+`ANSWERED`/`RESOLVED`/`RELOCATED`: **17 rows**, the 16 above plus G-014. **G-013** is also included.
+Its status reads `ANSWERED 2026-06-29`, but its row ends "Still open, board-level: whether #64013
+carries SDA/SCL pull-ups", so only that open half is researched (the same treatment as Q-004). That
+makes 18 gap rows. The question list is unchanged: column 6 of every Q row gives Q-001 … Q-011 open
+and Q-012 ANSWERED. Found by reading the register whole in the `sprint-start` re-do. «#505» is
+superseded and regenerated as «#511». «#506» keeps its scope, the same 11 questions. Its list
+instrument is restated on column 6, so the two lists are drawn the same way, and its body is
+updated in place.
 
 **Target.** For each gap and each question:
 1. Name the fact it asks for and the topics (§10's list) it touches.
@@ -895,8 +953,8 @@ No task leaves the tree red, so there is no atomic pair.
 
 **Dispatch.** The project default is `arbiter-serial`, with `conductor-parallel` on the ingestion head.
 This sprint departs from the default only inside a single task:
-- «#502»–«#504» (the topic sweeps) may fan out one agent per topic, and «#505»–«#506» one agent per
-  batch of rows. Each agent writes to staging only.
+- «#502»–«#504» (the topic sweeps) may fan out one agent per topic, and «#511» and «#506» one agent
+  per batch of rows. Each agent writes to staging only.
 - The arbiter is the single writer to `SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`,
   `P2KB-CORRECTION-FINDINGS.md` and the sweep file, and it allocates every E-, G-, Q- and F-ID.
 - Every other task makes one dispatch at a time.
@@ -909,28 +967,36 @@ it before «#502» starts.
 | ------ | ----------- | ---- | --- |
 | §7.5 | F-332 footnote-fusion class + F-341 | «#494» | 2 |
 | §3 | ROM booter audit of record | «#487» | 3 |
-| §4 (1/2) | v55 digit gate + run-join sweep + re-extraction | «#488» | 4 |
+| §4 (1/2) | v55 digit gate + run-join sweep + re-extraction, with control | «#513» | 4 |
 | §4 (2/2) | v55 compile record, image catalog, `comments.xml` | «#489» | 5 |
-| §5 | CSV row-level reconciliation | «#490» | 6 |
-| §6 | Spec sheet ingest | «#491» | 7 |
-| §7.1 | Silicon Doc legacy files | «#492» | 8 |
-| §7.2 | Datasheet residuals | «#493» | 9 |
-| §7.3 | Hardware Manual figures | «#495» | 10 |
-| §7.4 | Edge Mini Breakout | «#496» | 11 |
-| §8 (1/2) | Designer-trust wording | «#497» | 12 |
-| §8 (2/2) | Designer provenance audit | «#498» | 13 |
-| §9 | Bench-vs-document errata | «#499» | 14 |
-| §11 | Errata summary by kind (pre-sweep; refreshed in «#504») | «#500» | 15 |
-| §10 (1/4) | Topic × document matrix + pair count | «#501» | 16 |
-| §10 (2/4) | Topics 1–5 | «#502» | 17 |
-| §10 (3/4) | Topics 6–10 | «#503» | 18 |
-| §10 (4/4) | Topics 11–14 + negative control + supersede marks | «#504» | 19 |
-| §15 (1/2) | Gaps | «#505» | 20 |
-| §15 (2/2) | Expert questions | «#506» | 21 |
-| §12 (1/2) | Ledger rows | «#507» | 22 |
-| §12 (2/2) | Retirement pass | «#508» | 23 |
-| §13 | Process fixes | «#509» | 24 |
-| §14 + Blast Radius | Record-keeping close (the documentation task) | «#510» | 25 |
+| §5 | CSV row-level reconciliation, with control | «#514» | 7 |
+| §6 | Spec sheet ingest | «#491» | 9 |
+| §7.1 | Silicon Doc legacy files | «#492» | 10 |
+| §7.2 | Datasheet residuals | «#493» | 11 |
+| §7.3 | Hardware Manual figures | «#495» | 12 |
+| §7.4 | Edge Mini Breakout | «#496» | 13 |
+| §8 (1/2) | Designer-trust wording | «#497» | 14 |
+| §8 (2/2) | Designer provenance audit | «#498» | 15 |
+| §9 | Bench-vs-document errata | «#499» | 16 |
+| §11 | Errata summary by kind (pre-sweep; refreshed in «#504») | «#500» | 17 |
+| §10 (1/4) | Topic × document matrix + pair count | «#501» | 18 |
+| §10 (2/4) | Topics 1–5 | «#502» | 19 |
+| §10 (3/4) | Topics 6–10 | «#503» | 20 |
+| §10 (4/4) | Topics 11–14 + negative control + supersede marks | «#504» | 21 |
+| §15 (1/2) | Gaps, by the status column (18 rows) | «#511» | 22 |
+| §15 (2/2) | Expert questions | «#506» | 24 |
+| §12 (1/2) | Ledger rows | «#507» | 25 |
+| §12 (2/2) | Retirement pass, restore path first | «#512» | 26 |
+| §13 | Process fixes | «#509» | 28 |
+| §14 + Blast Radius | Record-keeping close (the documentation task) | «#510» | 29 |
 
-Seq 1 is «#441», a medium-priority task outside this sprint (declined in the Planning Gate). Select
-the sprint's next task with `todo_next tags:["ingestion-completion"]`.
+Superseded 2026-11-25, each by a dated revision line above, each `SUPERSEDED` first line naming its
+replacement:
+- «#488» (§4, cause 2), replaced by «#513»
+- «#490» (§5, cause 2), replaced by «#514»
+- «#505» (§15, cause 3), replaced by «#511»
+- «#508» (§12, cause 2), replaced by «#512»
+
+The seq gaps (6, 8, 23, 27) are the superseded tasks' slots. Seq 1 is «#441», a medium-priority task
+outside this sprint (declined in the Planning Gate). Select the sprint's next task with
+`todo_next tags:["ingestion-completion"]`.

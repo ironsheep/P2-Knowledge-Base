@@ -23,6 +23,11 @@ its section there for the *why*. This file is the *how* that every task shares.
 - **Retiring a document:** one decision per document (keep-live, merge, archive, delete). Carry
   content across first, redirect references, then archive. Our scaffolding goes to a git-ignored
   `archive/`; anything with look-back value goes to a tracked `archived/`.
+- **Before anything is removed, confirm a restore path for it** (`.claude/skills/SOURCE-REPAIR-ORDER.md`
+  §3). A tracked file can be restored from git history. A file that has never been in git
+  (`git log --all -- <path>` is empty) has no restore path, so moving it into an ignored folder or
+  deleting it is permanent. Such a file is never deleted, and it is kept where git or a recorded
+  backup holds it.
 
 ## 2. Trust (rulings, 2026-11-25 unless dated)
 
@@ -53,6 +58,28 @@ carried). A conflict already in a register is linked to its row, never re-filed.
 
 IDs are allocated by the arbiter. A dispatched agent proposes entries in its report with
 placeholder IDs and writes no register; the arbiter assigns IDs and writes them (single writer).
+The same holds for every single-writer file in `EXCLUSIVE_RESOURCES` (`.claude/skill-conventions.md`)
+this sprint touches: the three registers above and the ingestion dashboard
+`engineering/ingestion/README.md`. An agent proposes the edit; the arbiter makes it.
+
+**Consulting a register** (the protocol is `.claude/skills/REGISTER-CONSULTATION.md`; read it whole):
+- Never cite an entry without **its status and its line number**, read from the entry itself, e.g.
+  `E-029 (CONFIRMED, SOURCE-ERRATA.md:877)`. A bare ID is not a citation.
+- An ID that resolves to two entries is a step halt: reconcile it, and run
+  `audit-register-hygiene.py` after any status change.
+- Grep the register for a fact before researching it; the answer may already be filed.
+- Point at an entry; never restate its verdict, reasoning or numbers in another document.
+- A correction is filed in the register **before** the fix it names is applied.
+
+## 2a. Clean-room exclusions (`CLEAN_ROOM_EXCLUSIONS`, `.claude/skill-conventions.md`)
+
+- **The published KB (`deliverables/ai/P2/`, and anything `p2kb-mcp` serves) is never evidence**
+  in a pass whose job is to check: a capture, a conflict verdict, a gap closure, an erratum. It is
+  the artifact under test. It may be read only in the step that **compares** it against the
+  ingestion tree, e.g. to find whether a wrong value reached served YAML.
+- **P2 source we hold that was generated from the KB** is not a source for the claim it came from.
+- **One manual or app note is never evidence about another**; they are peer derivations.
+- Community, forum and Titus material is an upstream lead, never a citable authority.
 
 ## 4. Every source task reports the gap ledger in both halves
 
