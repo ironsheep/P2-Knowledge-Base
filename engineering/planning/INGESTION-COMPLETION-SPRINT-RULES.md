@@ -114,18 +114,40 @@ every new extraction: the agent produces the artifact and names the run in its c
 runs the gate on it and the result is recorded in the audit of record. A task body that says "run the
 gate" means the arbiter's run at the task boundary.
 
-**Scripts a task writes** (a comparison, a join, a detector) live in the session scratchpad, never in
-the repo. The task body names each one, since a dispatched agent creates nothing the task does not
-name. The task's audit of record names the method and its output, and any repo tool is a separate
-request.
+**Scripts a task writes** (a comparison, a join, a detector). Stephen, 2026-11-27: *"Prefer scripts
+that are usable over throwaway, but anytime you need to make a throwaway script, why would you need to
+ask my permissions?"*
+- A script that a later pass or another source would run is a **kept tool**. It goes under
+  `engineering/tools/` (`validation/` for a check, `extraction/` for an extractor), with a docstring
+  that states its question, its inputs and its control. It is committed with the records of the task
+  that first uses it, in that task's commit.
+- A truly single-use script goes in the session scratchpad and is never committed.
+- Either way, the task body names it, since a dispatched agent creates nothing the task does not
+  name. The audit of record states its method and its output.
+- Every kept tool has a control that must fail: a known instance it has to find, run on real
+  material.
+
+**Fan-out staging.** A fanned-out agent writes only under
+`engineering/ingestion/_staging/<task-slug>/<unit>/` (git-ignored). The plan's § Tasks, Dispatch,
+names each task's folder. The arbiter merges from there and is the single writer of the destination.
 
 **What a dispatched agent can run** (`~/.claude/agents/task-*.md`): one plain command per call, with
 no pipes, redirects, `cd … &&`, heredocs, `$(…)` or `python -c`. A step that needs one is either
 prepared by the arbiter before dispatch, with its output handed over, or returned as a QUESTION
-naming the command. The agent can view an image with Read and run `tesseract` and `pdftoppm`. It has
-no `image-tools-mcp` (crop, rotate, OCR by region): see the open question in the plan's § Tasks.
-**HELD is a holding state, not an outcome.** A task with any step HELD on an open question does not
-close. Its hand-back lists the held steps, and the task stays open until the answer lets them run.
+naming the command. The agent can view an image with Read and run `tesseract` and `pdftoppm`.
+
+**Image operations** (crop, rotate, OCR by region, upscale, colour cleanup) go through the arbiter's
+`image-tools-mcp`, because no dispatch profile carries it. A task with image steps runs in two
+phases:
+1. The first dispatch does what it can and returns, per image, the operations it needs (image,
+   region, operation, purpose).
+2. The arbiter runs them into `engineering/ingestion/_staging/image-ops/<task>/`, with each output
+   named `<image>-<op>-<region>.png` and any OCR text beside it as `.txt`.
+3. A second dispatch reads those outputs and records the readings.
+
+A reading from an image operation still needs a second witness.
+**HELD is a holding state, not an outcome.** A task with any step HELD does not close. Its
+hand-back lists the held steps, and the task stays open until they run.
 
 The WARN 33 is the subject of plan §12; it is the starting condition, not breakage. If a change moves
 any number, report the delta and the reason; never absorb it silently. A new artifact must raise the
