@@ -344,6 +344,23 @@ it examined. Its control is the old capture's `01_1 1` ×2. On the new capture i
 Folded from the round-9 set audit, under Stephen's 2026-11-27 ruling on scripts. «#513» is fixed in
 place (§1).
 
+*Revision 2026-11-27 (cause 2, research incomplete; round-12 set audit):* three additions to §4.
+- **Parity, as in §7.5, adapted to a capture of a different form.** The old `spin2-v55-text.txt`
+  carries HTML entities (184 lines with `&lt;` or `&amp;`) and tab-led table rows, so a plain `diff`
+  against the new file would differ everywhere. The run-join tool therefore also writes a token
+  stream (`--tokens <path>`): word tokens, with entities decoded and whitespace collapsed. The
+  arbiter diffs the old file's stream against the new file's. The only differences allowed are the
+  listed run-join repairs and superscript marks. Any other difference is read at the DOCX.
+- **The gate on both captures.** The digit-density gate is run on the old v55 artifacts as well as
+  the new one, because §4's starting point is that no result was ever recorded.
+- **The broken pointer.** The audit's *"See F-378"* (`spin2-v55-complete-extraction-audit.md:90`)
+  points at F-378 (`RESOLVED`,
+  `correction-sweeps/2026-10-05-register-reconciliation-P2KB-CORRECTION-FINDINGS-archive.md:2045`),
+  which is about the `_CLKFREQ` range. The entry that records the `%01_11` decision is found and
+  cited, or recorded as absent. The new audit of record carries the corrected pointer.
+
+«#513» is fixed in place (§1).
+
 **Verify.** *Normal:* compile counts are derived from the record, not prose; every comment in
 `comments.xml` has a routing line, with the count matching the file's `w:comment` count. *Edge:* a
 fragment is classed, not counted as a failure. *Error:* a run-join hit that changes a value the KB
@@ -532,9 +549,20 @@ before it. So:
   - `--tables-out <path>`: tables only, each under `## Table N — R rows × C cols`, like
     `complete-tables-reference.md` (53 tables)
 - **What it must not change.** With the new flags off, `walk()` must yield the same items, so the
-  recorded callers' results stand. This is proved by a digest of the `walk()` output before and
-  after the change, on all four formal DOCX sources: the Hardware Manual, PASM2 Manual, Silicon Doc
-  and Spin2 v55.
+  recorded callers' results stand. A `--digest` flag prints a sha256 over the `walk()` items. It is
+  run before and after the change, flags off, on all four formal DOCX sources (the Hardware Manual,
+  PASM2 Manual, Silicon Doc and Spin2 v55), and each pair must match. Its control: with
+  `--mark-superscript` on, the Hardware Manual's digest must differ, because 49 runs change.
+  `docx_walk.py`'s docstring gains its question, inputs, modes and that control, as every kept tool's
+  does.
+- **The PASM2 Manual defect is filed first.** The arbiter files it as a new F-entry before the
+  re-extraction (the rules file §3: a correction is filed before its fix).
+- **Every file that carries a fused token is accounted for,** not only the two captures. Each token
+  the tool lists is searched for across `sources/p2-hardware-manual/` and `sources/pasm2-manual/`.
+  `extracted-instruction-tables.json`, `pasm2-manual-narrative.txt` and `updated-yamls/callb.yaml`
+  already carry `5–122 / 14–322` (round-12 audit). The supersession note lists each such file as
+  superseded by a named new file, or as *"carries fused values; do not read"*. A consumer reads only
+  the files the note names as current.
 - **One new file per old capture file.** Each lands **beside** its old file as
   `<old-stem>-<run date>.<ext>`. For the Hardware Manual those are the text and the tables file; for
   the PASM2 Manual, the text and the Markdown reference. The supersession is recorded in
@@ -731,6 +759,14 @@ register. Measured instead, by finding every E-row whose text names the EF (an `
   yet". So EF-238 is owed a new entry. *(Corrected by the round-10 set audit. The round-9 fold had
   counted it as already filed.)*
 
+A search by EF name is not enough (round-12 set audit). EF-148 (`CONFIRMED`, `EF-INDEX.md:189`) and
+EF-215 (`CONFIRMED`, `:256`) are not named in any E-row. But each contradicts the same passage that
+E-039 (`CONFIRMED`, `SOURCE-ERRATA.md:1140`) already records through EF-069: `silicon-doc-text.txt:1604`
+and CSV:289, "clear accumulators". So the match is made **by the contradicted passage**. An EF whose
+passage an E-row already records is linked to that E-row as an added bench side. That makes four
+links (EF-071, EF-198, EF-148, EF-215) and one new filing (EF-238), before the rest of the list is
+matched the same way.
+
 EF-071 and EF-198 are **linked, never re-filed**: the task reads the E-row and records whether it
 already carries the bench side. A new entry is drafted only for a document claim the E-row does not
 cover. EF-198's "beyond E-036's footnote" is settled the same way, from E-036's own text. EF-112's
@@ -907,11 +943,12 @@ The task re-runs both greps; the list is theirs, not this paragraph's.
 the line, so it silently drops **G-014**. G-014's status cell reads `PARTIAL 2026-10-10 (was ANSWERED
 2026-06-29 …)`. The premise "16 gaps" was never measured on the status column. Measured there
 instead, with `awk -F'|' '$2 ~ /^ *G-[0-9]+/'` taking the first token of column 5 and excluding
-`ANSWERED`/`RESOLVED`/`RELOCATED`: **17 rows**, the 16 above plus G-014. **G-013** is also included.
-Its status reads `ANSWERED 2026-06-29`, but its row ends "Still open, board-level: whether #64013
+`ANSWERED`/`RESOLVED`/`RELOCATED`: **17 rows**, the 16 above plus G-014 (`PARTIAL`,
+`KNOWLEDGE-GAPS.md:42`). Those rows, with their status and line, are listed in «#511». **G-013**
+(`:41`) is also included. Its status reads `ANSWERED 2026-06-29`, but its row ends "Still open, board-level: whether #64013
 carries SDA/SCL pull-ups", so only that open half is researched (the same treatment as Q-004). That
 makes 18 gap rows. The question list is unchanged: column 6 of every Q row gives Q-001 … Q-011 open
-and Q-012 ANSWERED. Found by reading the register whole in the `sprint-start` re-do. «#505» is
+and Q-012 ANSWERED (`:104`). Found by reading the register whole in the `sprint-start` re-do. «#505» is
 superseded and regenerated as «#511». The question task «#506» is also superseded and regenerated,
 as «#515». Its list is the same 11 questions, but this revision moves its list instrument to
 column 6, so that the gap and question lists are drawn the same way. That instrument sits in its
@@ -953,7 +990,7 @@ read.
 | `DOCUMENT-LINEAGE.md` | ROM and Titus lineage; every edition touched this sprint | read |
 | `KNOWLEDGE-GAPS.md` | every open gap and question carries its §15 outcome line; ANSWERED ones closed with the passage; counts in the dashboard match the ledger | `audit-register-hygiene.py` CLEAN; count match |
 | `SOURCE-ERRATA.md` | E-040+ filed; head summary; next ID correct | hygiene CLEAN; per-kind counts sum to the index |
-| `P2KB-CORRECTION-FINDINGS.md` (ingestion entries and routed findings) | F-332, F-341 closed; §8/§10 findings filed | `audit-kb-pending.py --session` lists them decided |
+| `P2KB-CORRECTION-FINDINGS.md` (ingestion entries and routed findings) | F-332 (`CONFIRMED` at entry, :1169) and F-341 (`PENDING-VALIDATION` at entry, :1213) closed; the PASM2 capture entry §7.5 files, closed; §8/§10 findings filed | `audit-kb-pending.py --session` lists them decided |
 | Hardware-verification records touched (`P2-EMPIRICAL-FINDINGS.md` relation lines, `EF-INDEX.md`, `VERIFICATION-OPPORTUNITIES.md`) | each EF filed in §9 names its E-row where the record carries that field | `audit-register-hygiene.py` on each; read |
 | Per-source audits of record (§3–§7) | each names its gate results and residuals measured | `audit-extraction-digit-density.py --all` CLEAN |
 | Forum-thread policy and index; `chip-gracey-clarifications` records | §8 | grep |
@@ -1109,7 +1146,7 @@ affect … ingestion, nothing else at this point."*
 - *Order and resources:* §1. *As planned:* no new tooling. *Revised 2026-11-27 (cause 6, new
   information: Stephen's ruling that day, "Prefer scripts that are usable over throwaway, but anytime
   you need to make a throwaway script, why would you need to ask my permissions?").* The tasks build
-  five kept tools and two single-use scripts. Each tool is committed with the work that first uses
+  five new kept tools, extend one existing tool, and use two single-use scripts. Each tool is committed with the work that first uses
   it, and each audit of record states the tool's method and output:
   - `extraction/docx_walk.py`: `--text-out`, `--md-out` and `--tables-out` write the three capture
     forms, and `--mark-superscript` marks superscript runs `^{…}` (§7.5)
@@ -1261,7 +1298,10 @@ This sprint departs from the default only inside a single task:
   git-ignored): `conflict-sweep/topic-NN/` for «#502»–«#504», `gap-research/batch-N/` for «#511»,
   `question-research/batch-N/` for «#515». The arbiter merges from there.
 
-**Two-phase:** «#501». The matrix is the shape the three sweep tasks build on, so the arbiter reviews
+**Two-phase:** «#519» (round-12 set audit). Its first dispatch returns the tools, the walker change and
+the Hardware Manual re-extraction, with the parity and digest results. The arbiter reviews them
+before a second dispatch re-extracts the PASM2 Manual, because every later task reads those output
+forms. **Also two-phase:** «#501». The matrix is the shape the three sweep tasks build on, so the arbiter reviews
 it before «#502» starts.
 
 | Plan § | Deliverable | Task | seq |
@@ -1279,7 +1319,7 @@ it before «#502» starts.
 | §7.6 | #64014 Rev A schematic, visual ingestion (§7.6 all; image steps two-phase) | «#520» | 18 |
 | §8 (1/2) | Designer-trust wording (§8 Normal, Edge) | «#497» | 19 |
 | §8 (2/2) | Designer provenance audit (§8 Error) | «#498» | 20 |
-| §9 | Bench-vs-document errata (EF-071 and EF-198 linked; EF-238 filed new) | «#499» | 21 |
+| §9 | Bench-vs-document errata (EF-071, EF-198, EF-148 and EF-215 linked; EF-238 filed new; statuses and lines in §9) | «#499» | 21 |
 | §11 | Errata summary by kind (pre-sweep; refreshed in «#504») | «#500» | 22 |
 | §10 (1/4) | Topic × document matrix + pair count (§10 Normal) | «#501» | 23 |
 | §10 (2/4) | Topics 1–5 (§10 Edge, Error) | «#502» | 24 |
@@ -1302,7 +1342,7 @@ first. The other three were settled once his answer showed they were not his to 
 - **Q-A, scratch scripts** (posted 2026-11-25). Answered by Stephen, 2026-11-27: *"I'm not entirely
   sure why you're asking me if you can do something you need to do. Prefer scripts that are usable
   over throwaway, but anytime you need to make a throwaway script, why would you need to ask my
-  permissions?"* → the five kept tools and one scratch script of § Planning Gate 5, and the rules
+  permissions?"* → the kept tools and the two scratch scripts of § Planning Gate 5, and the rules
   file §5.
 - **Q-B, the image steps** (open question 1) → the two-phase image route under Dispatch. No step is
   held.
@@ -1389,6 +1429,30 @@ Fixed in place:
 - *2.1:* §9's table row.
 - *11.2:* §1 names §5 and §10 as readers of the repaired PASM2 capture.
 - *11.3:* «#500»'s "about 60" → counted with `grep`.
+
+**Round 12 (fresh read-only agent, 2026-11-27): SET NOT READY, 19 findings.** Checks 1, 2, 3 and 5
+passed. The arbiter re-checked 11.3 at `EF-INDEX.md:189` and `:256` before acting. Fixed in place:
+- *11.3:* EF-148 and EF-215 contradict the passage E-039 already records → §9 and «#499» now match
+  by passage, not by EF name, and link both. «#499» → `task-design`.
+- *11.7:* three more PASM2 files carry the fused timing → §7.5 accounts for every file that carries
+  a fused token, and «#514» reads only the files the note names as current.
+- *11.2:* consumers of re-extracted captures → the rules file §6 now states the rule once for every
+  task.
+- *6.1:* «#519»'s control → all ten F-332 values.
+- *6.2 and 6.3:* «#513» → gate on old and new captures, and token-stream parity, since the old v55
+  form differs.
+- *7.1:* the F-378 pointer and the PASM2 F-entry → now in §4 and §7.5.
+- *8.1, 12.1 and 11.4:* the `walk()` digest → a `--digest` flag with a failing control, and a
+  docstring duty.
+- *8.2:* `pdftoppm` output paths in «#493» and «#496».
+- *4.1:* «#500» → `task-design`. «#497» stays `task-standard`, because its negative control guards
+  its risk.
+- *4.2:* «#519» → two-phase, with the Hardware Manual half reviewed first.
+- *9.1:* the §14 and §15 first mentions and the table row.
+- *10.1:* «#497» adds `ingest-source` :383.
+- *11.1:* «#513»'s `--out` → `--text-out`.
+- *11.5:* the tool and script counts.
+- *11.6:* the rules file's line-read dates.
 
 **Entry baseline re-taken 2026-11-27** on the tree at `d70f5e1f`, which differs from the 2026-11-25
 baseline only in planning files. Unchanged:

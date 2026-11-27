@@ -65,7 +65,8 @@ this sprint touches: the three registers above and the ingestion dashboard
 **Consulting a register** (the protocol is `.claude/skills/REGISTER-CONSULTATION.md`; read it whole):
 - Never cite an entry without **its status and its line number**, read from the entry itself, e.g.
   `E-029 (CONFIRMED, SOURCE-ERRATA.md:877)`. A bare ID is not a citation.
-- **Every line number in a task body was read on 2026-11-25.** Registers grow during this sprint:
+- **Every line number in a task body was read on 2026-11-25 or 2026-11-27,** the dates of the tasking
+  and of its fold. Registers grow during this sprint:
   E-rows are added and a head summary table is inserted. So before relying on a cited line,
   re-locate the entry by its ID (`grep -n '^## E-029'`), re-read its status there, and cite the line
   you read. A cited line that no longer holds its entry is drift, not a finding against the entry.
@@ -162,6 +163,12 @@ in its claims, and the arbiter re-runs them at the boundary.
 - PDF tools: `pdf2md` first, `pdf-layout` for code, `camelot lattice -p all -f csv -o <out.csv> <pdf>`
   for ruled tables. No `pip install`, no `apt-get`.
 - Code examples compile with `pnut-ts`, with `-d` for any `debug()` code.
+- **Re-extracted captures.** After a re-extraction, the source folder's
+  `SUPERSEDED-BY-<run date>-REEXTRACTION.md` names the current files, and marks any file that still
+  carries a defect as *"do not read"*. Read only the files it names as current. The Hardware Manual,
+  PASM2 Manual and Spin2 v55 are re-extracted this sprint. A line number taken from an old capture,
+  whether in a task body, a register entry (for example E-029's `p2-hardware-manual-text.txt:276`)
+  or an audit, is re-located in the new file and cited there. It is never cited as it stood.
 
 ## 7. Commits
 
