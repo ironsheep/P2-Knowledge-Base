@@ -370,9 +370,15 @@ serves goes to the corrections register.
 reconciliation basis. A text capture carries no code-block marks, so "the capture's block count"
 cannot be derived from it. The 169 files are the blocks of three or more lines among the DOCX's 952
 monospace blocks (`spin2-v55-complete-extraction-audit.md:16`). So the compile tool takes
-`--from-docx <docx>`. Using `docx_walk.walk()`'s monospace flag, it re-derives the runs of three or
-more consecutive monospace paragraphs and compares each with its file. A block with no file, or a
-file that differs from its block, is a finding. «#489» is fixed in place (§1).
+`--from-docx <docx>`. It parses `word/document.xml` itself, every `w:p` including those inside table
+cells (`w:tc`). It re-derives the runs of three or more consecutive monospace paragraphs, with the
+monospace test that `docx_walk.py`'s `is_monospace` applies (:39), and compares each run with its
+file. `walk()` alone is not enough, because it flags only body paragraphs; `walk_table` (:50-76)
+yields cell text with no flag. Changing `walk()` would break §7.5's digest guard. Cell-hosted blocks
+are expected: `assets/code-20260610/ex-126.spin2` is the text of a table row
+(`spin2-v55-text.txt:1144`), and it is the named positive case. A block with no file, or a file that
+differs from its block, is a finding. *(Method corrected by the round-14 set audit.)* «#489» is
+fixed in place (§1).
 
 ## 5. Instruction CSV — row-level reconciliation
 
@@ -585,7 +591,8 @@ before it. So:
   carried beside Table 25 in the new tables file.
 - **Parity, so a fix does not hide a loss.** A cell-collapse defect once passed every gate
   (`silicon-doc-complete-extraction-audit.md:50`). So each new file is compared with its old one
-  after the `^{…}` marks are stripped. The comparison is a `diff`, run by the arbiter, with the
+  after each whole `^{…}` token, digit included, is removed from the new file. The diff then shows
+  each repair as the fused digit present only in the old file. The comparison is a `diff`, run by the arbiter, with the
   output handed over. The only differences allowed are the listed repairs and the header. Any other
   difference is a finding, read at the DOCX before either file is trusted. The digit-density gate
   runs on each new file.
@@ -773,9 +780,10 @@ register. Measured instead, by finding every E-row whose text names the EF (an `
 
 *(Added to this revision by the round-12 set audit; same date, same cause.)* A search by EF name is
 not enough. EF-148 (`CONFIRMED`, `EF-INDEX.md:189`) and EF-215 (`CONFIRMED`, `:256`) are not named
-in any E-row. Each contradicts `silicon-doc-text.txt:1604` ("clear accumulators"; their relation
-lines also cite CSV:289), and E-039 (`CONFIRMED`, `SOURCE-ERRATA.md:1140`) already records `:1604`
-through EF-069. So the match is made **by the contradicted passage**. An EF whose
+in any E-row. Each contradicts `silicon-doc-text.txt:1604` (the accumulators "captured … and
+cleared using the GETXACC instruction"; their relation lines label it "clear accumulators" and also
+cite CSV:289). E-039 (`CONFIRMED`, `SOURCE-ERRATA.md:1140`) already records `:1604` through EF-069
+(`CONFIRMED`, `EF-INDEX.md:110`). So the match is made **by the contradicted passage**. An EF whose
 passage an E-row already records is linked to that E-row as an added bench side. That makes four
 links (EF-071, EF-198, EF-148, EF-215) and one new filing (EF-238), before the rest of the list is
 matched the same way.
@@ -1173,8 +1181,7 @@ affect … ingestion, nothing else at this point."*
     the pair count, re-runnable for a periodic whole-set sweep (§10)
 
   There are two single-use scripts, both kept in the scratchpad: the §7.2 clock-switch wrapper, and
-  the §7.5 footnote heuristics script. All paths
-  are under `engineering/tools/`.
+  the §7.5 footnote heuristics script. Every kept-tool path above is under `engineering/tools/`.
 - *`sprint-start` preview* (read-only): the tree carries only by-design untracked inputs. todo-mcp has
   6 pending, 0 in progress, and 77 context keys. The gate baselines are above.
 
@@ -1323,7 +1330,7 @@ it before «#502» starts.
 
 | Plan § | Deliverable | Task | seq |
 | ------ | ----------- | ---- | --- |
-| §7.5 | F-332 footnote-fusion class, repaired at the walker for the Hardware Manual and PASM2 Manual (control: Table 25, :272, Table 9, Table 18) + F-341 (its entry's list; live references); two-phase | «#519» | 2 |
+| §7.5 | F-332 (`CONFIRMED`, `P2KB-CORRECTION-FINDINGS.md:1169`) footnote-fusion class, repaired at the walker for the Hardware Manual and PASM2 Manual (control: Table 25, :272, Table 9, Table 18) + F-341 (`PENDING-VALIDATION`, `:1213`; its entry's list; live references); two-phase | «#519» | 2 |
 | §3 | ROM booter audit of record | «#487» | 7 |
 | §4 (1/2) | v55 run-join sweep + re-extraction, with control (§4 Error) | «#513» | 8 |
 | §4 (2/2) | v55 compile record, image catalog, `comments.xml` (§4 Normal, Edge; image steps two-phase) | «#489» | 9 |
@@ -1342,7 +1349,7 @@ it before «#502» starts.
 | §10 (2/4) | Topics 1–5 (§10 Edge, Error) | «#502» | 24 |
 | §10 (3/4) | Topics 6–10 (§10 Edge, Error) | «#503» | 25 |
 | §10 (4/4) | Topics 11–14 + negative control + supersede marks (§10 all) | «#504» | 26 |
-| §15 (1/2) | Gaps, by the status column, 18 rows (§15 all, gap rows; G-014/G-039 cite §7.6) | «#511» | 27 |
+| §15 (1/2) | Gaps, by the status column, 18 rows (§15 all, gap rows; G-014 `PARTIAL` `KNOWLEDGE-GAPS.md:42` and G-039 `OPEN` `:67` cite §7.6) | «#511» | 27 |
 | §15 (2/2) | Expert questions, by the status column (§15 all, question rows) | «#515» | 29 |
 | §12 (1/2) | Ledger rows (§12 all) | «#507» | 31 |
 | §12 (2/2) | Retirement pass, restore path first (§12 Error CLEAN clause) | «#512» | 32 |
@@ -1483,6 +1490,17 @@ the 15 round-12 fixes held. All nine findings are fixed in place, the minor ones
 - *Minor:* §9's added paragraph and «#519»'s two-phase line carry their dates and causes. E-039's
   passage is attributed correctly (`:1604`, not CSV:289). EF-052 reads `CONFIRMED (PNut)`. Q-004
   cites `:96`. «#519» defines `<run date>`.
+
+**Round 14 (fresh read-only agent, 2026-11-27): SET NOT READY on 2 MATERIAL findings and a citation
+item; 5 MINOR.** Checks 1–5, 7, 10 and 12 passed. Fixed in place:
+- *MATERIAL-1:* `walk()`'s monospace flag misses code blocks hosted in table cells → «#489»'s tool
+  parses every `w:p`, including those in `w:tc`. `ex-126` is the named positive (§4 revision).
+- *MATERIAL-2:* «#520»'s render and text outputs are now named.
+- *Citation item:* EF-069 is cited in §9 and «#499», and the §7.5 and §15 table rows carry their
+  statuses.
+- *Minor:* `:1604` is quoted in its own words. The parity step removes each whole `^{…}` token.
+  «#519»'s second phase amends the Hardware Manual note. Planning Gate 5's path sentence is
+  corrected. «#495» names its audit of record.
 
 **Entry baseline re-taken 2026-11-27** on the tree at `d70f5e1f`, which differs from the 2026-11-25
 baseline only in planning files. Unchanged:
