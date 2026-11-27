@@ -25,9 +25,9 @@ documents conflict**, in front of us, in one register.
    `KNOWLEDGE-GAPS.md`, including the 33 row-artifact warnings (§12).
 5. Apply the 2026-11-25 designer-trust ruling across the records, and audit where designer content
    reached the KB or the manuals (§8).
-6. The ingestion-affecting punch-list items: **F-332** (the Hardware Manual's table capture with ten
-   footnote-fused `%SSSSS` values) and **F-341** (six derived files moved off the sources root by
-   `ef00bc86` and `0cf01e91`, never validated and closed) — §7.5. Punch-list scope is items that
+6. The ingestion-affecting punch-list items: **F-332** (`CONFIRMED`,
+   `engineering/operations/P2KB-CORRECTION-FINDINGS.md:1169`; footnote fusion in the Hardware
+   Manual's capture) and **F-341** (`PENDING-VALIDATION`, `:1213`; the moves its entry lists) — §7.5. Punch-list scope is items that
    affect ingestion, nothing else (Stephen, 2026-11-25).
 7. **Every open knowledge gap and expert question researched against the formal set, one by one**
    (§15). Stephen, 2026-11-25: *"yes B"*, to the option *"also research each gap against the formal
@@ -128,12 +128,15 @@ same terms as a board guide.
 ## 1. Order and dispatch
 
 Order: §2 → **§7.5** → §3–§7 (per-source completion, independent of each other) → §8 → §9 →
-**§11 → §10 → §15** → §12 → §13 → §14. §7.5's F-332 repair runs first because §3's boot
+**§11 → §10 → §15** → §12 → §13 → §14. §7.5's F-332 repair (`CONFIRMED`,
+`P2KB-CORRECTION-FINDINGS.md:1169`) runs first because §3's boot
 cross-source reads the Hardware Manual's boot-pattern header (`p2-hardware-manual-text.txt:272`),
 one of the fused instances §7.5 repairs. §7.3 follows it too, because it reads Table 18, and Table 18
 carries the same footnote fusion on words: its header cells `Pin Output1` and `OE2`, and
 `ADC, Pin 1x 3`, with footnotes 1–3 printed below the table (`complete-tables-reference.md:187-197`;
-§7.5's fifth revision).
+§7.5's fifth revision). Since §7.5's 2026-11-27 revision, its re-extraction also covers the PASM2
+Manual. That capture is read by §5's CSV reconciliation and by §10's timing topic, so both also
+follow §7.5. The order is unchanged.
 
 *Revision 2026-11-25 (cause 2, research incomplete):* §7.5 moved ahead of §3. The sweep prototype had
 already found the :272 fusion in the boot header (§7.5), but §1 ordered §7.5 ahead of §7.3 only. The
@@ -275,7 +278,8 @@ affect … ingestion, nothing else"*, and by the YAML hold.
 (`README.md:109`, "~40%, no audit / cross-source") predates the 2026-09-10 derived files.
 
 **Starting point.** `sources/rom-booter/`: `rom_booter_v33_01j.lst` (silicon, `ver = "G"`),
-`ROM_Booter.lst` (FPGA, `ver = "A"`, F-421), and the 2026-09-10 derived files (`rom-facility-map.md`,
+`ROM_Booter.lst` (FPGA, `ver = "A"`; F-421, `RESOLVED`,
+`correction-sweeps/2026-10-11-mcp-validation-P2KB-CORRECTION-FINDINGS-archive.md:818`), and the 2026-09-10 derived files (`rom-facility-map.md`,
 `rom-monitor-command-grammar.md`, `taqoz-rom-dictionary.md`, `romdict-data.json`). They all cite
 `v33_01j`; `ROM_Booter.lst` is named only as a warning (measured 2026-11-25 by grep). The listing
 already serves as evidence in E-005 (`RESOLVED`, `SOURCE-ERRATA.md:215`), E-014 (`CONFIRMED`,
@@ -331,7 +335,7 @@ re-do. The run-join half of §4 («#488») is superseded and regenerated.
 named. `spin2-v55-text.txt` was first produced 2026-06-10 (`86dfcdd2`; renamed in `b122530e`). Its walker put a separator at run
 boundaries inside a cell (`spin2-v55-complete-extraction-audit.md:93-95`).
 `engineering/tools/extraction/docx_walk.py` joins runs with no separator (`text_of`, :17-27). After
-the §7.5 change it writes a capture (`--out`) and marks superscripts. It is the driver for the
+the §7.5 change it writes the plain-text capture form (`--text-out`) and marks superscripts. It is the driver for the
 re-extraction, which lands beside the old capture under §7.5's naming and supersession note. The sweep
 is a kept tool, `engineering/tools/validation/audit-docx-run-join.py`. It takes a DOCX and a capture.
 For every run boundary inside a paragraph or cell where the capture shows a separator the DOCX does
@@ -348,7 +352,8 @@ serves goes to the corrections register.
 ## 5. Instruction CSV — row-level reconciliation
 
 **Starting point.** `sources/p2-instructions-csv/` (515 lines). Its audit (2025-08-14) checked counts
-and categories only. E-026 and E-027 already use it as a witness.
+and categories only. E-026 (`CONFIRMED`, `SOURCE-ERRATA.md:799`) and E-027 (`CONFIRMED`, `:827`)
+already use it as a witness.
 
 **Target.** A row-level reconciliation of encoding, operand forms and flag columns against the Silicon
 Doc's line-addressable `EEEE` rows and the PASM2 Manual's instruction tables. The gate is run. Every
@@ -506,24 +511,44 @@ measurable. Every footnote marker in the Hardware Manual DOCX is a Word run with
 `1 ` ×1 and `2 ` ×1 (counted over `word/document.xml`, 5,637 runs in all, 2026-11-27). A walker that
 concatenates `w:t` runs with no regard to `w:vertAlign` lands every marker fused onto the text
 before it. So:
-- **No capture driver is kept in the repo.** The Hardware Manual capture was committed 2026-08-24
-  (`ece5c74a`) and the PASM2 Manual capture 2026-08-26 (`3ce1afea`), each by a script that was never
-  committed. `engineering/tools/extraction/docx_walk.py` was first committed 2026-08-26
-  (`22b06587`). Its `text_of` (:17-27) joins runs with the same blindness, but its command line
-  (:88-101) only prints four counts, and no `.py` file imports it. *(Corrected 2026-11-27 by the
-  round-10 set audit. The fold's first text called it the walker that made the captures.)*
-- **The repair builds the driver.** `docx_walk.py` gains `--out <path>`, which writes the ordered
-  capture: paragraphs and tables in document order, nested tables included, tables as Markdown pipe
-  tables. It also gains `--mark-superscript`, which emits a superscript run as `^{…}`. The mark is
-  neutral, because a superscript is not always a footnote: the Silicon Doc's only one is an
-  exponent, `n`. With neither flag, its printed counts are unchanged. That is proved by running it
-  before and after the change on all four formal DOCX sources, the Hardware Manual, PASM2 Manual,
-  Silicon Doc and Spin2 v55. It has no other consumer to protect.
-- Each re-extraction lands **beside** the old capture as `<old-name>-<run date>` with the same
-  extension. The supersession is recorded in `sources/<src>/SUPERSEDED-BY-<run date>-REEXTRACTION.md`,
-  which names every new path, on the model of `sources/silicon-doc/SUPERSEDED-BY-2026-08-26-DOCX.md`.
-  Every later task reads the capture that note names. The R1/R2 reconciliation F-332 prescribes is
-  carried beside Table 25 in the new capture.
+- **The walker is kept; the scripts that called it are not.** `engineering/tools/extraction/docx_walk.py`
+  (first committed 2026-08-26, `22b06587`) is a library: `walk()` (:78) yields the document in
+  order, and its command line (:88-101) only prints four counts. The PASM2 Manual and Silicon Doc
+  audits name it as their tooling (`pasm2-manual-complete-extraction-audit.md:6`;
+  `silicon-doc-complete-extraction-audit.md:8`, `:50`). The scripts that called it and wrote those
+  captures were never committed. The Hardware Manual capture (`ece5c74a`, 2026-08-24) predates the
+  file, and its walker is not recorded. Its `text_of` (:17-27) joins runs with no regard to
+  `w:vertAlign`. *(Corrected twice by set audits: round 10 found the CLI is counts-only, and round 11
+  found the library use. The fold's first text called it the driver, and round 10's fix said it
+  never was.)*
+- **The repair makes the driver a kept tool.** `docx_walk.py` gains `--mark-superscript`, which
+  emits a superscript run as `^{…}`. The mark is neutral, because a superscript is not always a
+  footnote: the Silicon Doc's only one is an exponent, `n`. It also gains three output modes, one
+  for each capture form on disk:
+  - `--text-out <path>`: plain ordered text, like `p2-hardware-manual-text.txt` and
+    `pasm2-manual-text.txt`
+  - `--md-out <path>`: Markdown with headings and inline pipe tables, like
+    `complete-pasm2-manual-reference.md`
+  - `--tables-out <path>`: tables only, each under `## Table N — R rows × C cols`, like
+    `complete-tables-reference.md` (53 tables)
+- **What it must not change.** With the new flags off, `walk()` must yield the same items, so the
+  recorded callers' results stand. This is proved by a digest of the `walk()` output before and
+  after the change, on all four formal DOCX sources: the Hardware Manual, PASM2 Manual, Silicon Doc
+  and Spin2 v55.
+- **One new file per old capture file.** Each lands **beside** its old file as
+  `<old-stem>-<run date>.<ext>`. For the Hardware Manual those are the text and the tables file; for
+  the PASM2 Manual, the text and the Markdown reference. The supersession is recorded in
+  `sources/<src>/SUPERSEDED-BY-<run date>-REEXTRACTION.md`, which maps each old file to its new
+  path, on the model of `sources/silicon-doc/SUPERSEDED-BY-2026-08-26-DOCX.md`. Every later task
+  reads the files that note names. An anchor read from an old file (`:272`, Table 18 at `:187`) is
+  re-located in its new file before it is cited. The R1/R2 reconciliation F-332 prescribes is
+  carried beside Table 25 in the new tables file.
+- **Parity, so a fix does not hide a loss.** A cell-collapse defect once passed every gate
+  (`silicon-doc-complete-extraction-audit.md:50`). So each new file is compared with its old one
+  after the `^{…}` marks are stripped. The comparison is a `diff`, run by the arbiter, with the
+  output handed over. The only differences allowed are the listed repairs and the header. Any other
+  difference is a finding, read at the DOCX before either file is trusted. The digit-density gate
+  runs on each new file.
 - **The class reaches a second formal source.** The PASM2 Manual DOCX has **230** superscript runs
   (`1` ×209, `2` ×16, `3` ×2, `4` ×2, `, 2` ×1, over 25,163 runs). Its capture carries them fused.
   For example, `complete-pasm2-manual-reference.md:3870-3872` reads `Hub1 and PC` and
@@ -544,7 +569,8 @@ before it. So:
   instance: F-332's values, `:272`, Table 9 and Table 18. On the new captures it must pass, 49 of 49
   marked, and 230 of 230 on the PASM2 Manual's. It is reusable on any DOCX-primary source.
 - The field-width and footnote-match heuristics of the earlier revisions remain as a second witness
-  over the old capture, for any fusion that did not come from a superscript run. Expected: none.
+  over the old capture, for any fusion that did not come from a superscript run. Expected: none. They
+  run as a single-use scratchpad script, the footnote heuristics script (Planning Gate 5).
   Their earlier verify cases still bind. A value that really is six digits wide is not "repaired",
   and its field width is cited. Nothing is closed by a "(stated)" mark.
 
@@ -661,12 +687,18 @@ Each hit gets one disposition:
   Nothing is edited.
 
 **Verify.** *Normal:* every listed line re-reads consistent with the ruling. *Edge:* "designer" meaning
-Stephen is left intact; the negative control is grep showing :515/:550–556 unchanged. *Error:* a
+Stephen is left intact; the negative control is grep showing :515/:550–556 unchanged, and the
+dashboard's p2-hub75-adapter row (`README.md:74`) unchanged.
+
+*Revision 2026-11-27 (cause 3, a premise unmeasured):* the Edge's control set assumed that Stephen's
+"designer" lines were only in `AUTHORITATIVE-SOURCES.md`. The dashboard row `README.md:74` reads *"by
+the board's designer (Stephen, Iron Sheep Productions)"*, and it is added. Found by the round-9 set
+audit (check 6). «#497» is fixed in place (§1). *Error:* a
 designer-only claim found in served YAML is filed, not removed (YAML hold).
 
 ## 9. File the known bench-versus-document conflicts
 
-**Starting point.** `SOURCE-ERRATA.md` next ID is E-040 (:6). Of E-001..E-039, only E-039 is
+**Starting point.** `SOURCE-ERRATA.md` next ID is E-040 (:6). Of E-001..E-039, only E-039 (`CONFIRMED`, `:1140`) is
 document-versus-bench (survey classification, 2026-11-25).
 
 **Target.** One erratum per conflict, in the register's existing entry form. Each cites every side in
@@ -675,7 +707,8 @@ each document's own terms.
   EF-195/196 (`CONFIRMED`, :236-237; XMT flag), EF-202/203 (`CONFIRMED`, :243-244; `$1F8..$1FF`
   block write), EF-157 (`CONFIRMED`, :198; REP, the document against itself), EF-249/250
   (`CONFIRMED`, :290-291; USB IN after DIRH), EF-198 (`NOT-OBSERVED`, :239; the general "+1
-  unaligned" rule, beyond E-036's footnote), and the `WXPN` slip (a pure document slip, no EF).
+  unaligned" rule, beyond the footnote of E-036, `CONFIRMED`, `SOURCE-ERRATA.md:1059`), and the
+  `WXPN` slip (a pure document slip, no EF).
 - *Found by the class search*, each `CONFIRMED` in `EF-INDEX.md`: EF-071 (:112), 093 (:134),
   112 (:153), 120 (:161), 136 (:177), 148 (:189), 168 (:209), 197 (:238), 215 (:256), 238 (:279),
   and the Spin2 v55 DEBUG-display text against the PNut tool group (EF-025 :66 … EF-052 :93;
@@ -775,7 +808,7 @@ bench, (v) other. One line per entry, pointing at the full entry; generated by h
 and checked by a count against the index. **The kind-(ii) group is the "exact list" Stephen asked for.**
 
 **Verify.** *Normal:* the counts per kind sum to the index count, and `audit-register-hygiene.py`
-stays CLEAN. *Edge:* an entry with two kinds (for example E-028, documents and the assembler) takes the
+stays CLEAN. *Edge:* an entry with two kinds (for example E-028, `CONFIRMED`, `SOURCE-ERRATA.md:853`, documents and the assembler) takes the
 kind of its primary conflict and lists the secondary one. *Error:* an entry whose text does not
 support any kind is flagged and read again, never forced into one.
 
@@ -863,7 +896,7 @@ whatever the sweep happens to touch (*"yes B"*, 2026-11-25).
 - `grep -E "^\| G-[0-9]+" $K | grep -vE "ANSWERED|RESOLVED|RELOCATED"` → 16 gaps (G-002, 015, 019,
   020, 022, 029, 030, 031, 032 … 039).
 - `grep -E "^\| Q-[0-9]+" $K | grep -vE "ANSWERED|RESOLVED|RELOCATED"` → 10 questions.
-- **Q-004** is excluded by the filter only because its row reads "largely resolved". It is included,
+- **Q-004** (`KNOWLEDGE-GAPS.md:96`) is excluded by the filter only because its row reads "largely resolved". It is included,
   because "largely" leaves a part open. That makes 11 (Q-001 … Q-011, rows `:93-103`). Q-006 (open,
   `:98`) is among the 10. It was re-opened 2026-10-10 by F-568 (`RESOLVED`,
   `correction-sweeps/2026-10-11-mcp-validation-P2KB-CORRECTION-FINDINGS-archive.md:41`).
@@ -899,7 +932,7 @@ been edited in place.
    A passage that answers it two different ways goes to §10's register path.
 
 The eight "not on our rig" gaps are researched the same way: a document may state what the bench
-could not reach. An answer from the designer stays a hint (§8). G-030, which Stephen deferred on
+could not reach. An answer from the designer stays a hint (§8). G-030 (OPEN, `KNOWLEDGE-GAPS.md:58`), which Stephen deferred on
 2026-10-10, is researched without changing that deferral: the record says what the formal set holds.
 
 **Verify.** *Normal:* every gap and question has an outcome line naming the documents read.
@@ -1076,10 +1109,10 @@ affect … ingestion, nothing else at this point."*
 - *Order and resources:* §1. *As planned:* no new tooling. *Revised 2026-11-27 (cause 6, new
   information: Stephen's ruling that day, "Prefer scripts that are usable over throwaway, but anytime
   you need to make a throwaway script, why would you need to ask my permissions?").* The tasks build
-  five kept tools and one single-use script. Each tool is committed with the work that first uses
+  five kept tools and two single-use scripts. Each tool is committed with the work that first uses
   it, and each audit of record states the tool's method and output:
-  - `extraction/docx_walk.py`: `--out` writes the ordered capture, and `--mark-superscript` marks
-    superscript runs `^{…}` (§7.5)
+  - `extraction/docx_walk.py`: `--text-out`, `--md-out` and `--tables-out` write the three capture
+    forms, and `--mark-superscript` marks superscript runs `^{…}` (§7.5)
   - `validation/audit-docx-superscript-fusion.py` (§7.5)
   - `validation/audit-docx-run-join.py` (§4)
   - `validation/compile-source-examples.py`: compiles a source's example files in a temporary
@@ -1089,7 +1122,8 @@ affect … ingestion, nothing else at this point."*
   - `validation/sweep-topic-matrix.py`, with its keyword data file: the topic × document matrix and
     the pair count, re-runnable for a periodic whole-set sweep (§10)
 
-  The single-use script is the §7.2 clock-switch wrapper, which stays in the scratchpad. All paths
+  There are two single-use scripts, both kept in the scratchpad: the §7.2 clock-switch wrapper, and
+  the §7.5 footnote heuristics script. All paths
   are under `engineering/tools/`.
 - *`sprint-start` preview* (read-only): the tree carries only by-design untracked inputs. todo-mcp has
   6 pending, 0 in progress, and 77 context keys. The gate baselines are above.
@@ -1168,6 +1202,11 @@ the tasking and its set audits, are listed in § Tasks under "Open questions".)*
 
 ## Tasks (`plan-to-tasks`, 2026-11-25)
 
+*Citation convention (stated 2026-11-27 for the set audits).* A register ID carries its status and
+line at its first mention in each section, and in each task body. A repeat mention inside the same
+section relies on that first citation. Records of what was shown on a past date, such as the Planning
+Gate rounds and the superseded list, cite as they stood.
+
 Sprint tag `ingestion-completion`. Every task points at the sprint rules file,
 `engineering/planning/INGESTION-COMPLETION-SPRINT-RULES.md`. That file holds the edit routes, the trust
 rulings, the three registers, the two halves of the gap ledger, and the standing sweep with its entry
@@ -1240,7 +1279,7 @@ it before «#502» starts.
 | §7.6 | #64014 Rev A schematic, visual ingestion (§7.6 all; image steps two-phase) | «#520» | 18 |
 | §8 (1/2) | Designer-trust wording (§8 Normal, Edge) | «#497» | 19 |
 | §8 (2/2) | Designer provenance audit (§8 Error) | «#498» | 20 |
-| §9 | Bench-vs-document errata (three already-cited EFs linked) | «#499» | 21 |
+| §9 | Bench-vs-document errata (EF-071 and EF-198 linked; EF-238 filed new) | «#499» | 21 |
 | §11 | Errata summary by kind (pre-sweep; refreshed in «#504») | «#500» | 22 |
 | §10 (1/4) | Topic × document matrix + pair count (§10 Normal) | «#501» | 23 |
 | §10 (2/4) | Topics 1–5 (§10 Edge, Error) | «#502» | 24 |
@@ -1326,6 +1365,38 @@ relied on was re-checked first. Fixed in place:
 - *12.4:* «#501»'s negative control measured: `p2-eval-board-text.txt` has 0 CORDIC hits, while
   `edge-standard-module-text.txt` has 1.
 - *4.1–4.4:* the missing attention reasons on «#500», «#507», «#509» and «#512» → given.
+
+**Round 11 (fresh read-only agent, 2026-11-27): SET NOT READY, 16 findings.** Checks 1, 3 and 5
+passed, and most round-10 fixes held. The arbiter re-checked 10.1 at its sources before acting.
+Fixed in place:
+- *10.1 and 12.1:* round 10 over-corrected. `docx_walk.py` *is* the walker the PASM2 and Silicon Doc
+  audits name; only its callers are uncommitted. → §7.5 restated. Protection is now a digest of
+  `walk()` output on four DOCX, not the counts.
+- *11.1:* each manual has two capture files → three output forms, one new file per old file, and
+  the note maps each old file to its new one. «#487» and «#495» re-locate old anchors in the new
+  files.
+- *6.1:* no old-versus-new check → a parity `diff` with the marks stripped, and digit-density on
+  each new file.
+- *4.1:* «#519» and «#501» → `task-design`; each is a shape later work depends on.
+- *7.1:* «#520»'s cause → 4.
+- *6.2 and 7.2:* §8 gets a revision line for the `README.md:74` control.
+- *8.1 and 8.2:* output paths named in «#496» (folder created; CSVs at the root, as p2-wx-adapter
+  keeps them), «#491», «#489» and «#514».
+- *8.3:* the heuristics run as a named single-use script, now counted in Planning Gate 5.
+- *8.4:* «#497»'s split of the grep hits → the arbiter's.
+- *9.1:* the remaining first mentions are now cited. The citation convention is stated at the head
+  of § Tasks.
+- *2.1:* §9's table row.
+- *11.2:* §1 names §5 and §10 as readers of the repaired PASM2 capture.
+- *11.3:* «#500»'s "about 60" → counted with `grep`.
+
+**Entry baseline re-taken 2026-11-27** on the tree at `d70f5e1f`, which differs from the 2026-11-25
+baseline only in planning files. Unchanged:
+- `audit-extraction-digit-density.py --all`: CLEAN, 68 artifacts
+- `audit-ingestion-row-artifacts.py`: CRITICAL 0 · WARN 33 · INFO 1
+- `audit-register-hygiene.py --quiet`: CLEAN on `SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md` and
+  `P2KB-CORRECTION-FINDINGS.md`
+- `audit-kb-pending.py --session`: KB v1.26.0, 0 uncommitted, 0 commits since the tag, 81 open
 
 Superseded 2026-11-25, each by a dated revision line above, each `SUPERSEDED` first line naming its
 replacement:
