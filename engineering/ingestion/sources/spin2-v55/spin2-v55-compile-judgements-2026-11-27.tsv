@@ -1,0 +1,32 @@
+# Files, class, reading of the content. Tab-separated.
+ex-014.spin2,ex-015.spin2,ex-016.spin2,ex-017.spin2	fragment	a column of bare names (operators, methods, constants); the appended-method harness only reads them as enumerated constants, which says nothing about the content
+ex-001.spin2,ex-003.spin2	fragment	pointer / child-object structure declaration forms naming types that are not declared in the text (`structname`, `Object.StructA`); the compiler also needs {Spin2_v45}
+ex-012.spin2,ex-013.spin2	fragment	structure declaration plus bare member-access lines (`vMulti.A, vMulti.B`) that are not statements; illustrates use, not a program; the compiler also needs {Spin2_v45}
+ex-023.spin2	fragment	structure declarations of which the last names a child object's structure that is not declared; with {Spin2_v55} and a method added, the first nine declarations compile (checked at scratchpad level)
+ex-002.spin2,ex-025.spin2	fragment	pointer-variable forms with the placeholder name `ptrvar`; syntax notation, not a program
+ex-004.spin2,ex-007.spin2,ex-053.spin2	fragment	code with prose lines between it ("This code...", "Generates...", "...where...") in the same monospace block; the prose is in the block, so the block is not code
+ex-006.spin2	fragment	a table of escape sequences (`\a = 7, alarm bell`, `\x01 to \xFF = $01 to $FF`); not code
+ex-008.spin2	fragment	syntax pattern with a placeholder (`PUB/PRI...`)
+ex-009.spin2,ex-010.spin2,ex-011.spin2,ex-044.spin2,ex-045.spin2,ex-046.spin2,ex-047.spin2,ex-057.spin2,ex-058.spin2,ex-068.spin2,ex-072.spin2	fragment	syntax forms with placeholders or undeclared names (operator, method, variable, structure and FIELD forms), or statements that need an enclosing method / REPEAT; notation, not a program
+ex-020.spin2	needs harness	a complete program that needs the child object `VGA_640x480_text_80x40.spin2` and the text file it includes, which are not in the document; the compiler stops at the object and what follows it is not checked
+ex-024.spin2	needs harness	OBJ declarations naming child objects (`VGA_Driver`, `USB_Mouse`, `PWM_Driver`, `VocalSynth`) that are not in the document
+ex-026.spin2	fragment	VAR declarations naming structure types (`StructTypeA`, `StructTypeB`, `StructTypeC`) that are not declared in the text
+ex-027.spin2	fragment	the file merges the four monospace columns of one table (method headings, 0..3 indexes, sizes in longs); not code
+ex-028.spin2	needs harness	a DAT listing that includes a file named `Filename`, which does not exist; the compiler stops at `FILE "Filename"` and what follows it is not checked
+ex-030.spin2	fragment	a seven-line cog program (compiles alone, checked at scratchpad level) followed by alternative ORG / ORGF / FIT / RES forms listed one after another; run in sequence the origin passes the ORGF target, so the listing does not assemble as one program and was not meant to
+ex-031.spin2	fragment	a six-line hub-exec program (compiles alone, checked at scratchpad level) followed by alternative ORGH / FIT forms listed one after another; run in sequence the address passes the FIT limit
+ex-032.spin2,ex-033.spin2	fragment	prose sentences and two ORGH lines in one monospace block
+ex-034.spin2,ex-035.spin2,ex-036.spin2,ex-052.spin2,ex-054.spin2,ex-055.spin2,ex-061.spin2,ex-062.spin2	fragment	statements or a CASE excerpt that need an enclosing method and declared variables; comment-form and statement illustrations
+ex-037.spin2..ex-043.spin2	fragment	value listings (number forms, float forms, register addresses, register names); not code
+ex-048.spin2,ex-049.spin2,ex-050.spin2,ex-051.spin2	fragment	table cells showing notation (`.[BitfieldCon]`, `13..9`, `:=`, `symbol = x`); not code
+ex-056.spin2	fragment	three PRI methods that reference `ErrorCode`, which is not declared, and no PUB; an ABORT illustration excerpted from a larger program
+ex-071.spin2	fragment	the file merges the columns of a table of register and hub-variable forms with their bit encodings; not code
+ex-073.spin2..ex-116.spin2	fragment	three-line table-cell cuts: each joins the minimum and maximum cells of one row of the DEBUG output-format tables with the method-name cell of the NEXT row (`ex-075` is `0`, `4_294_967_295`, `UDEC_BYTE(value)`, while the document's UDEC_BYTE row is `0` and `255`, `:3244`); the pairing is an artifact of the cut, not the document's, so the file must not be read as a per-method range; not code
+ex-117.spin2	fragment	LONG member listing with comments and no VAR / DAT header; the layout of a mouse record, not a program
+ex-119.spin2,ex-121.spin2	fragment	a DEBUG terminal transcript (`Cog0  INIT ...`, `Cog0  i = 1`), program output, not code
+ex-135.spin2	needs harness	two programs in one block: the second compiles alone; the first needs the five .bmp files its DAT includes, which are not in the document (the compiler stops at the first, `bird_lut1.bmp`; what follows is not checked)
+ex-138.spin2..ex-151.spin2	fragment	tables of DEBUG streamer-mode constants and their bit patterns (`X_IMM_32X1_LUT`, `%0111_DDDD_EPPP_001A << 16`), and of smartpin pin-mode constants; constant listings, not code
+ex-152.spin2..ex-163.spin2	fragment	command-line invocations (`pnut filename -c`) and check marks from a compatibility table; not Spin2
+ex-164.spin2	fragment	a Windows batch script (`@echo off`, `pnut_v48 %1`); not Spin2
+ex-165.spin2,ex-166.spin2,ex-169.spin2	fragment	the file merges table cells holding clock-mode bit values (`10_11`, `1x_11`, `01_11`) with CON clock settings; not a program
+ex-167.spin2,ex-168.spin2	fragment	PASM instruction lines with no DAT / ORG header, using `clkmode_` and `x` that the text does not declare

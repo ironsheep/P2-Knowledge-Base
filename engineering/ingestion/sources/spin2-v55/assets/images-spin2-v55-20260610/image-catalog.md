@@ -1,37 +1,68 @@
 # Spin2 v55 — Image Catalog
 
-**Source:** `Parallax Spin2 Documentation v55.docx` (24 embedded figures, all PNG/GIF — directly viewable).  
-**Extracted:** 2026-06-10 via DOCX `word/media/` (lossless; no PyMuPDF/coordinate-rescue needed).  
-**Quality:** 0 black/failed extractions (DOCX-media source eliminates that failure class).
+**Source:** `Parallax Spin2 Documentation v55.docx` — 24 embedded figures (11 PNG, 13 GIF), all directly viewable.
+**Extracted:** 2026-06-10 from DOCX `word/media/` (lossless; no PyMuPDF / coordinate rescue needed).
+**Catalog repaired:** 2026-11-27. The 2026-06-10 table gave each figure the *nearest heading plus the last line of nearby text* as its "location" and "purpose", which was wrong for many (for example `image2.png` was catalogued under a code line, `image6.png` under `image5 file "bird_rgb24.bmp"`, `image4.png` under `debug(ubin_long(k))` with no statement of what it shows). Every row below was rebuilt by resolving each `a:blip` of `word/document.xml` through `word/_rels/document.xml.rels` (24 of 24 resolved, in document order), then looking at the figure.
 
-| File | WxH | Location in doc | Purpose |
-|------|-----|-----------------|---------|
-| `image1.gif` | 452x268 | SPECTRO Display Spectrograph with 4..2048- | waitus(100) |
-| `image2.png` | 795x1740 | PASM-Level Debugger | For decent debugger performance, it is necessary to go into the Window |
-| `image3.png` | 226x249 | SCOPE_XY Display XY oscilloscope with 1..8 | debug(`MyXY `(x,y)) |
-| `image4.png` | 445x321 | FIELD POINTERS | debug(ubin_long(k)) |
-| `image5.gif` | 594x154 | MIDI Display MIDI keyboard for viewing not | debug(`MyMidi $80 `(i, 0)) |
-| `image6.png` | 805x1174 | BITMAP Display Pixel-driven bitmap | image5 file "bird_rgb24.bmp" |
-| `image7.gif` | 324x347 | SCOPE_XY Display XY oscilloscope with 1..8 | waitms(5) |
-| `image8.png` | 805x879 | BITMAP Display Pixel-driven bitmap | * Color is ORANGE / BLUE / GREEN / CYAN / RED / MAGENTA / YELLOW / GRA |
-| `image9.gif` | 267x161 | BITMAP Display Pixel-driven bitmap | long %%0000000000000000 |
-| `image10.gif` | 553x152 | Graphical DEBUG Displays | waitms(50) |
-| `image11.png` | 226x249 | SCOPE_XY Display XY oscilloscope with 1..8 | debug(`MyXY `(x,y)) |
-| `image12.gif` | 433x89 | LOGIC Display Logic analyzer with single a | waitms(20) |
-| `image13.png` | 906x179 | SPECTRO Display Spectrograph with 4..2048- | Below, a SPECTRO display was fed ADC samples from a pin attached to a  |
-| `image14.gif` | 297x121 | TERM Display Terminal for displaying text | waitms(500) |
-| `image15.gif` | 360x452 | BITMAP Display Pixel-driven bitmap | Rate is set to 1 so that each pixel can be seen as it's loaded. |
-| `image16.gif` | 408x511 | PLOT Display General-purpose plotter with  | k++ |
-| `image17.png` | 1113x805 | PASM-Level Debugger | Note that 'DEBUG' break sensitivity is exclusive to all but 'INIT' (CO |
-| `image18.gif` | 326x149 | LOGIC Display Logic analyzer with single a | waitms(25) |
-| `image19.png` | 572x304 | FIELD POINTERS | debug(ubin_long(k), udec(field[p]++)) 'show k and three bits via p |
-| `image20.png` | 1113x805 | PASM-Level Debugger | Note that 'DEBUG' break sensitivity is exclusive to all but 'INIT' (CO |
-| `image21.gif` | 579x268 | FFT Display Fast Fourier Transform with 1. | waitus(100) |
-| `image22.gif` | 846x131 | MIDI Display MIDI keyboard for viewing not | x res 1 |
-| `image23.png` | 667x448 | DEBUG() memory utilization | that a bytecode is needed to read the variable 'i', and then three obl |
-| `image24.gif` | 278x324 | SCOPE Display Oscilloscope with 1..8 chann | waitus(200) |
+## How the catalog was made
+
+| Step | Result |
+|---|---|
+| `a:blip` elements in `word/document.xml` | 24, each resolved to one `word/media` file; 24 files in this folder; every file placed once |
+| Viewed | all 24, one by one (Read). None is a black frame, blank frame or full-page capture. For GIFs the Read tool shows the first frame only; frame counts came from a separate read of every GIF (below) |
+| OCR (tesseract, whole image) | `image2`, `image4`, `image14`, `image16`, `image19`, `image23` read; results used only as a second witness, see the notes |
+| Crop, enlarge, OCR | `image23` and `image2`, see "Readings from image operations" |
+| GIF frames | every GIF's frame count and frame delay read with PIL (`/opt/pdf-tools/venv`), because the image-tools server has no frame operation; every frame of `image15.gif` exported as PNG, plus a contact sheet of every 8th frame (frames 0, 8, … 120, 4×4 grid, left to right, top to bottom) |
+| Capture lines | against `spin2-v55-text-2026-11-27.txt`. A body figure has an `[[IMAGE x1]]` line; a figure inside a table cell has none (its table is written as ` | `), so its row gives the table number and the line of `=== TABLE n ===` |
+| Illustrates | the example block that produced the figure (the figure is that program's output), with its `assets/code-20260610/ex-NNN.spin2` file and its row in `spin2-v55-compile-record-2026-11-27.md`; or the text paragraph it illustrates when there is no code |
+| Referenced by | for each file name, `grep -rlF '<filename>' deliverables engineering/document-production`, one search per image. It records where a figure is used downstream, not evidence about P2 |
+
+The document prints no figure numbers or captions. **Caption** below is what the figure shows, written from the figure, with the document's own lead-in line where one exists. For a GIF the caption is from frame 0 unless the row says otherwise.
+
+## The catalog (document order)
+
+| # | File | W×H | Section · capture line | Caption (what it shows) | Illustrates | Referenced by |
+|--:|---|---|---|---|---|---|
+| 1 | `image19.png` | 572×304 | FIELD POINTERS · `:3091` (body) | DEBUG Output window, 9 report lines after `Cog0 INIT $0000_0000 $0000_0000 load` and `Cog0 INIT $0000_0EB8 $0000_14B0 jump`: `k = %00000000_00000000_00000000_00000000, field[p] = 0`, then `...00100000..., field[p] = 1`, `01000000` → 2, `01100000` → 3, `10000000` → 4, `10100000` → 5, `11000000` → 6, `11100000` → 7, and `field[p] = 0` again with all bits clear | the code line `debug(ubin_long(k), udec(field[p]++)) 'show k and three bits via p` (a paragraph, not a file) and the sentence after the figure, "Here is an example using indexing to affect successive bitfields" (`:3094`). The k / field[p] pairs exist only in the figure | none |
+| 2 | `image4.png` | 445×321 | FIELD POINTERS · `:3110` (body) | DEBUG Output window, the same two INIT lines, then ten `Cog0 k = %…` lines in which the low bits fill with ones from `…00000111` through `%00111111_11111111_11111111_11111111` | the code line `debug(ubin_long(k))` (`:3107`). The bit patterns exist only in the figure | none |
+| 3 | `image17.png` | 1113×805 | PASM-Level Debugger · `:3489` (body) | "Debugger - Cog 0" window, full: REG and LUT maps, flags `C 1 Z 1`, `PC 00249`, SKIPF and XBYTE fields, a disassembly pane at `L-246..L-255` with `shl $1D5,#$002` highlighted, register panes `1EF..1FF`, event fields `INT CT1..CT3 SE1..SE4 PAT FBW XMT XFI XRO XRL ATN QMT`, STACK, INT1..3, RFxx / PTRA / PTRB, DIR OUT IN, RQPIN, a HUB dump at `00000..00070`, break buttons (`BREAK INIT CT1 ->INT3..`, `DEBUG`, `MAIN`), and a `Go` button. Cog 0 runs the Spin2 interpreter | `ex-122` (the `DEBUG_MAIN` two-cog program, `:3460` table 53); the lead-in at `:3482` names Cog 0 as the Spin2 `i`-incrementing program | none |
+| 4 | `image20.png` | 1113×805 | PASM-Level Debugger · `:3491` (body) | "Debugger - Cog 1" window, same layout: `C 0 Z 0`, `PC 00002`, disassembly `R-000..R-004` = `add $100,#$001`, `add $101,#$001`, `add $102,#$001` (highlighted), `add $103,#$001`, `jmp #$000`, then `nop`; register values `100..103` = `00000075 00000075 00000074 00000074` | `ex-122`; the lead-in at `:3482` names Cog 1 as the PASM program adding one to registers `$100` to `$103` | none |
+| 5 | `image2.png` | 795×1740 | PASM-Level Debugger · `:3498` (body) | Three Windows dialogs joined by red arrows: Device Manager with "USB Serial Port (COM3)" under Ports; its Properties dialog on the Port Settings tab (9600, 8, None, 1, None) with the Advanced button; and "Advanced Settings for COM3": Receive (Bytes) and Transmit (Bytes) both **4096** (crop reading below), **Latency Timer (msec) circled, value 1, annotated "Set to 1 msec."** | the paragraph at `:3495`: *set the USB Serial Port's Latency Timer to 1 ms, instead of the default 16 ms ... "USB Transfer Sizes" both set to 4096*. The text carries the same two numbers, so nothing exists only in the figure. Whole-image OCR read the size boxes as `406`; the crop reads 4096, agreeing with the text | none |
+| 6 | `image23.png` | 667×448 | DEBUG() memory utilization · `:3541` (body) | Diagram for `debug("What? ", udec(i))`. Left, "Spin2 bytecodes in application": `$E0 - read 'i'`, `$44 - DEBUG bytecode`, `$04 - stack adjustment`, `$01 - unique BRK code` (crop reading below). Right, "DEBUG database in top 16KB of RAM": `$04 - output "CogN  "`, `$06 - output string`, `$57 "W"`, `$68 "h"`, `$61 "a"`, `$74 "t"`, `$3F "?"`, `$20 " "`, `$00 - end of string`, `$41 - UDEC + output string`, `$69 "i"`, `$00 - end of string`, `$00 - end of DEBUG statement` | the paragraph at `:3538` ("a bytecode is needed to read the variable 'i', and then three obligatory bytecodes make up the actual DEBUG() command", which is one of the five unaccepted tracked insertions, audit of record §5, so it is **not** Parallax's published text) and the heading "DEBUG() memory utilization" (`:3534`). The byte values exist only in the figure. The ASCII codes `$57 $68 $61 $74 $3F $20 $69` equal "W h a t ? space i" (computed, independent of OCR). Whole-image OCR read the left column as `$EO` and `$e4`; the crop confirms `$E0 $44 $04 $01` | none |
+| 7 | `image10.gif` | 553×152 | Graphical DEBUG Displays · table 58, `:3617` | animated, 58 frames; caption from frame 0: two windows: "DEBUG Output" listing `` `MyScope 61 ``, `62`, `63`, `0`, `1`, `2`, `2`, and "MyScope - SCOPE" labelled *Sawtooth*, a rising ramp from the `+0` line to the `+63` line that drops back | `ex-124` (`debug(`SCOPE MyScope SIZE 254 84 SAMPLES 128)`; `:3632` `waitms(50)` is the example's last line) | none |
+| 8 | `image18.gif` | 326×149 | LOGIC Display · table 61, `:3656` | animated, 8 frames (250 ms each); caption from frame 0: "MyLogic - LOGIC" with six traces labelled `High`, `1`, `Mid 0`, `2`, `1`, `Low 0`: bit-pattern steps of a counter, the lowest trace a square wave | `ex-125` (`SAMPLES 32 'Low' 3 'Mid' 2 'High'`, `TRIGGER $07 $04 HOLDOFF 2`) | none |
+| 9 | `image12.gif` | 433×89 | LOGIC Display · table 64, `:3699` | animated, 256 frames (40 ms each); caption from frame 0: "Serial - LOGIC" with two traces `IN` (red) and `TX` (green): the serial bit stream captured by the streamer | `ex-126` (cell-hosted nested table 65, `:3704-3737`; lead-in `:3697` says the P2 is generating 8-N-1 serial at 333 Mbaud) | none |
+| 10 | `image24.gif` | 278×324 | SCOPE Display · table 66, `:3741` | animated, 50 frames; caption from frame 0: "MyScope - SCOPE", two channels `FreqA` (magenta, one slow sine) and `FreqB` (orange, a faster sine), scale `+1000` / `-1000` | `ex-127` (`'FreqA' ... MAGENTA`, `'FreqB' ... ORANGE`) | none |
+| 11 | `image7.gif` | 324×347 | SCOPE_XY Display · table 69, `:3790` | animated, 39 frames; caption from frame 0: "MyXY - SCOPE_XY", `r=500`, three spirals `G` (green), `R` (red), `B` (cyan) drawn in polar mode | `ex-128` (`RANGE 500 POLAR 360 'G' 'R' 'B'`) | none |
+| 12 | `image3.png` | 226×249 | SCOPE_XY Display · table 72, `:3830` | "MyXY - SCOPE_XY", label *Normal*, `r=8`: a 17×17 grid of points inside a circle | `ex-129` first program (`RANGE 8 ... 'Normal'`; the file holds two programs, see the compile record) | none |
+| 13 | `image11.png` | 226×249 | SCOPE_XY Display · table 72, `:3830` | Same window, label *Logscale*, `r=8 logscale`: the same grid pulled into a barrel shape, dense near the centre | `ex-129` second program (`LOGSCALE 'Logscale'`) | none |
+| 14 | `image21.gif` | 579×268 | FFT Display · table 75, `:3857` | animated, 106 frames; caption from frame 0: two windows: "MyFFT - FFT" (yellow, `logscale`, one peak) and "MyScope - SCOPE" (cyan, *Sine*, `+1000` / `-1000`) | `ex-130` (`FFT MyFFT SIZE 250 200 SAMPLES 2048 0 127 RATE 256 LOGSCALE`, a `scope` fed the same samples) | none |
+| 15 | `image1.gif` | 452×268 | SPECTRO Display · table 78, `:3908` | animated, 118 frames (60 ms each); caption from frame 0: "MySpectro - SPECTRO" (a green sine ridge) and "MyScope - SCOPE" (*Sine*, green) | `ex-131` (`SPECTRO MySpectro SAMPLES 2048 0 236 RANGE 1000 LUMA8X GREEN` and a `SCOPE`) | none |
+| 16 | `image13.png` | 906×179 | SPECTRO Display · `:3957` (body) | "p - SPECTRO", orange-on-black spectrogram of ten spoken digits: harmonic trend lines (glottal pitch) and formant brightness | the paragraph before it, `:3954`: ADC samples from a pin attached to a microphone, counting "1" to "10". No code | none |
+| 17 | `image16.gif` | 408×511 | PLOT Display · table 81, `:3962` | animated, 70 frames; caption from frame 0: "myplot - PLOT", titled "Hub RAM Interface / Cogs can r/w 32 bits per clock": eight cogs `Cog0..Cog7` (orange) around a centre labelled "Address LSBs / 8 Hub RAMs / 16K x 32", with eight cyan nodes numbered `0..7` | `ex-132` (the `Hub RAM Interface` plot program, 31 lines). The figure also states the hub is 8 RAMs of 16K x 32 with address LSBs selecting the RAM | none |
+| 18 | `image14.gif` | 297×121 | TERM Display · table 84, `:4130` | animated, 11 frames (460 to 500 ms each); caption from frame 0: "MyTerm - TERM", orange text `Temp = 58` on black | `ex-133` (`TERM MyTerm SIZE 9 1 TEXTSIZE 40`, `'Temp = `(i)'`) | none |
+| 19 | `image9.gif` | 267×161 | BITMAP Display · table 87, `:4220` | animated, 32 frames; caption from frame 0: "MyBitmap - BITMAP", a 32×16 flag: blue field with white stars, red and white stripes | `ex-134` (`bitmap MyBitmap SIZE 32 16 DOTSIZE 8 LUT2 LONGS_2BIT`, `TRACE 14`, 2-bit packed data) | none |
+| 20 | `image15.gif` | 360×452 | BITMAP Display · table 90, `:4301` | animated, 128 frames (60 ms each). Every frame is one 4×4 arrangement of sixteen small bitmap windows titled `0` to `15`, one per TRACE mode, all loading the same sprite (green field, brown and orange body, yellow and cyan details, a few gray and blue cells; a black cell also appears). Read across the every-8th-frame contact sheet (frames 0 to 120): in every sampled frame each window holds the same sprite, rotated, flipped or scrolled differently from window to window; between sampled frames the unfilled (white) area and the sprite's placement change, so the figure shows the pixels arriving one by one and the image shifting when a line completes, the way the table text describes TRACE ("pixel loading direction and whether to scroll after each line is filled"). The contact sheet shows the progression only at every 8th frame; the other 120 frames were exported but not each viewed, so the exact load order of each mode is not recorded here | the heading "TRACE modes" and the line "Rate is set to 1 so that each pixel can be seen as it's loaded" (`:4305`); the table row `TRACE 0_to_15 ... See animation below` (`:4279`) names this figure as the animation. No code | none |
+| 21 | `image8.png` | 805×879 | BITMAP Display · `:4399` (body) | Seven windows `LUT1 LUT2 LUT4 LUT8 RGB8 RGB16 RGB24` all showing one bird photograph at increasing colour depth | `ex-135` first program (the `bitmap a..g` LUT/RGB program with `bird_lut1.bmp .. bird_rgb24.bmp`, which the document does not carry) | none |
+| 22 | `image6.png` | 805×1174 | BITMAP Display · `:4444` (body) | Twelve windows in a 4×3 grid: `LUMA8 LUMA8W LUMA8X`, `RGBI8 RGBI8W RGBI8X`, `HSV8 HSV8W HSV8X`, `HSV16 HSV16W HSV16X`; gradients in each colour mode | `ex-135` second program (the luma / rgbi / hsv program, `:4399` onward). Table 93 holds it; the file `ex-135` merges it with the first program | none |
+| 23 | `image5.gif` | 594×154 | MIDI Display · table 94, `:4472` | animated, 51 frames; caption from frame 0: "MyMidi - MIDI", a keyboard with white and black keys numbered from `37`, the lowest key lit cyan | `ex-136` (`midi MyMidi size 3 range 36 84`, `$90` note-on, `$80` note-off) | none |
+| 24 | `image22.gif` | 846×131 | MIDI Display · `:4556` (body) | animated, 118 frames; caption from frame 0: "m - MIDI (288, 1672)", a long keyboard with key numbers `22` to `106`, no key lit; the title shows the mouse coordinates | `ex-137` (a PASM MIDI-input program, `debug (`midi m size 2)`, reading serial MIDI bytes on pin 16 and echoing each as ``"`m ", uhex_byte_(x)``), the window title `m` matching the `m` of that line | none |
+
+## Readings from image operations
+
+| Image | Operation | Reading | Witnesses |
+|---|---|---|---|
+| `image23.png` | crop x=60, y=165, w=210, h=85, enlarged 3×; tesseract on the crop | `$E0 - read 'i'`, `$44 - DEBUG bytecode`, `$04 - stack adjustment`, `$01 - unique BRK code`; the OCR printed the first value as `$E@`, the font's slashed zero | the crop viewed (reads `$E0`, with a slashed zero in every zero) and the crop OCR |
+| `image2.png` | crop x=30, y=1370, w=330, h=70, enlarged 3×; tesseract on the crop | `Receive (Bytes): 4096`, `Transmit (Bytes): 4096` | the crop viewed and the crop OCR (identical); the surrounding text also says 4096 |
+
+## Animated GIFs
+
+All thirteen GIFs (`image1`, `5`, `7`, `9`, `10`, `12`, `14`, `15`, `16`, `18`, `21`, `22`, `24`) are animated. Frame counts (PIL) are: `image1` 118 (60 ms), `image5` 51, `image7` 39, `image9` 32, `image10` 58, `image12` 256 (40 ms), `image14` 11 (460 to 500 ms), `image15` 128 (60 ms), `image16` 70, `image18` 8 (250 ms), `image21` 106, `image22` 118, `image24` 50. Delays are not recorded for the others. Only `image15` had its frames exported and viewed (a contact sheet); the other twelve captions are from frame 0, and what their animation shows beyond frame 0 (a moving trace, a changing value, a note lit) is not recorded.
 
 ## Notes
-- All 24 figures are DEBUG-display screenshots / illustrative diagrams (SCOPE, SCOPE_XY, LOGIC, BITMAP, PLOT, FFT, MIDI, SPECTRO, TERM), the PASM-Level Debugger, FIELD POINTERS, and DEBUG() memory utilization.
-- These are **screenshots** (high color count), not line-diagrams, so OCR yields limited structured text; figure *purpose* is carried by the doc heading/caption mapping above.
-- `image-tools-mcp` available for on-demand OCR/region analysis of any figure (quality-gate + label extraction).
+
+- All figures are DEBUG-window screenshots (SCOPE, SCOPE_XY, LOGIC, FFT, SPECTRO, PLOT, TERM, BITMAP, MIDI, the DEBUG Output window), the PASM-level debugger window, a Windows Device Manager walk-through, and two diagrams (DEBUG() memory utilization; FIELD POINTERS output). They are screenshots, so OCR yields little beyond labels; what each shows is carried by the caption column.
+- **Referenced by:** none of the 24 file names appears under `deliverables` or `engineering/document-production` (24 searches, 24 empty results). The figures have no downstream consumer yet.
+- **Facts that exist only in a figure** (no sentence or table carries them): the `k` / `field[p]` sequences (`image19`, `image4`); the byte values of the DEBUG() memory-utilization diagram (`image23`); the window layout of the PASM-level debugger (`image17`, `image20`); the sixteen TRACE-mode orientations (`image15`); the hub's eight-RAM structure and "Cogs can r/w 32 bits per clock" in `image16` (also printed in the example's own text strings).
+- `image3` and `image11` are the same size (226×249) and the same window; they differ in the label (*Normal* / *Logscale*).
+- `image17` and `image20` are both 1113×805: Cog 0 (Spin2) and Cog 1 (PASM) of the same two-cog program.

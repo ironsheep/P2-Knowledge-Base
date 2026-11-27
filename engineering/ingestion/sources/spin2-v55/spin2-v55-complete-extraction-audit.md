@@ -282,3 +282,159 @@ current file and marks `spin2-v55-text.txt` *do not read*; the old file is not m
 - **New errata or gaps:** none. The tracked insertions of §5 are unaccepted reviewer edits absent from
   the published PDF, so the register test files them nowhere; §5 records how to read them. No run-join
   hit changes a served value (the served KB carries `%01_11`).
+
+---
+
+## Examples, images and review comments — 2026-11-27
+
+**Why.** Pass 2 recorded "29 compile clean" and a count of 169 files with no per-file record, and
+the audit never compared the files with the DOCX. Pass 3 had a catalog whose "location" and
+"purpose" were the nearest heading and the last line of nearby text. `word/comments.xml` was never
+read. This section records the three repairs. The new capture (`spin2-v55-text-2026-11-27.txt`) is the
+text read here; no earlier capture is cited.
+
+### 1. The compile record — `engineering/tools/validation/compile-source-examples.py`
+
+**Question.** Which of the example files compile under pnut-ts, which are fragments, which need a
+harness, which are defects; and does the folder hold exactly the code blocks the DOCX prints?
+
+**Method.** Each file is copied into a temporary directory and compiled there (`pnut-ts`, `-d` added by
+the tool for any file that contains `debug(`, and the row says so); nothing is written into the source
+folder. A file that fails as it stands is retried with six harnesses (a `PUB main()` appended; a
+`{Spin2_v55}` directive before it; both; the text inside `PUB main()`; after a `CON` line; and, for a
+block of several programs, each part alone). The rule class then reads the compiler's message and the
+file's first line. It cannot read what the text is, so the content of every non-compiling file was read and
+a judged class is recorded over the rule class, with the reading, in the record (a `--judgements`
+file, echoed in the record; where a harness compiled text that is not code, as with bare names read as
+enumerated constants, the judgement overrides it and says so). Run: compiler `PNut-TS: v1.55.12`
+(the 2026-06-10 pass used v1.55.0).
+
+**Output, counted from the record's rows** (`spin2-v55-compile-record-2026-11-27.md`;
+`grep -c` of the row lines = 169):
+
+| Class | Files | Note |
+|---|---:|---|
+| compiles | 29 | the same 29 as pass 2 recorded; 21 files carry `debug(` and were compiled with `-d` |
+| needs harness | 7 | `ex-021`, `ex-022` (CON-only blocks that compile with a method added); `ex-129` (two programs in one file, each compiles alone); `ex-020`, `ex-024`, `ex-028`, `ex-135` (programs that need child objects or files the document does not carry; the compiler stops at the first missing one and what follows is not checked) |
+| fragment | 133 | classed, not counted as failures |
+| defect | 0 | by the judged reading, none; the rule class alone gave 7 (`ex-003`, `ex-012`, `ex-013`, `ex-023`, `ex-030`, `ex-031`, `ex-056`), each overridden with its reading |
+| **rows** | **169** | equal to the files in the folder (`ls` count 169, 2026-11-27) |
+
+The 133 fragments, by what the content is (each file's reading is in the record's *Judgements*
+table): table-cell listings of notation, values, constants and bit patterns (the large majority);
+statements that need an enclosing method; code with prose in the same monospace block;
+command-line and batch text; DEBUG output transcripts; and merges of several table cells.
+
+**Controls (run inside the tool on every run, both held).** (a) the real example holding `debug()`,
+**`ex-126.spin2`** (the LOGIC example, the cell-hosted positive case below), appears in the record
+with `-d: yes`, class `compiles`. (b) a deliberately broken copy of it (an unclosed parenthesis
+appended, made in the temporary directory) records `defect`
+(`broken-ex-126.spin2:36:error:Expected an instruction or variable`). **(b) is synthetic**: no real block
+of this source is known not to compile, so the instrument has not been shown a real defect. It was
+shown a broken file, which is the weaker claim.
+
+**The DOCX reconciliation (`--from-docx`).** The tool parses `word/document.xml` itself
+(`docx_xml_common.located_paragraphs`, every `w:p` of the body and of table cells including nested
+tables) and applies `docx_walk.is_monospace` to each (imported, not copied; `docx_walk.py` is not
+changed). A block is a run of consecutive monospace paragraphs in one container (the body, or one
+table), an empty paragraph between two monospace paragraphs not ending it. Counts: **987** monospace
+blocks; **197** of three or more paragraphs with text, **177** of them hosted in a table cell; 169
+files. This is **not** the 952 / 169 of pass 2: that audit does not record its rule, and no rule tried
+here gave 952 blocks and 169 of three or more (per cell 1,687 and 132; per table 1,004 and 180; one run over the whole document 995 and 184; per table with empty paragraphs transparent, the rule kept, 987 and 197).
+So the counts do not reconcile by number; they were reconciled by content:
+
+| Block against file | Count |
+|---|---:|
+| block identical to a file | 142 |
+| block that differs from its most similar file (similarity 0.61-0.93, shown) | 16 |
+| block with no file | 39 |
+| file with no block | 11 |
+
+**Findings.** (1) **`ex-126` is a cell-hosted block**: it is nested table 65 inside table 64
+(`:3699-3737`, row 151 of the cell-hosted table in the record), identical to its file. 177 of 197
+blocks are cell-hosted, so a body-only walk (`walk()` flags only body paragraphs) sees 20.
+(2) `ex-129` and `ex-135` each hold **two blocks** (nested tables 73 + 74; tables 92 + 93): a finding on
+the file set, which cut two blocks into one file. The split compile shows both parts of `ex-129` compile
+and the second part of `ex-135` compiles. (3) **Files `ex-073`..`ex-116` (44 files) each join the
+Min and Max cells of one row of the DEBUG output-format tables with the method-name cell of the *next*
+row** (`ex-075` is `0`, `4_294_967_295`, `UDEC_BYTE(value)`; the document's `UDEC_BYTE` row reads
+`0` and `255`, `:3244`; `ex-073` is the `FDEC` row's `-3.4e+38` and `3.4e+38` with `FDEC_REG_ARRAY`,
+`:3236-3237`; read in full for `ex-073`, `ex-075` and `ex-082`, the others by the shape of their lines).
+The pairing is an artifact of the cut and is not the document's; the files must not
+be read as per-method ranges. (4) `ex-153`..`ex-161` (the `pnut filename -c` rows) omit the leading
+`okay` cell of their block, and `ex-167` holds the first three of its block's six lines; the other
+`differs` are cuts or merges of larger blocks (each first difference is in the record). The 11 files
+with no block (`ex-140`..`ex-147`, `ex-149`..`ex-151`) are listings of streamer-mode and smart-pin constants
+cut from the cells of tables 99-100 by a rule this tool does not reproduce; each equals no block of this
+tool's derivation.
+(5) The 39 blocks with no file are mostly monospace notation and table cells that pass 2's "prose-in-
+monospace" filter left out; two are code that sits in a file only inside a merged one (the
+`'Normal mode'` program of table 73, inside `ex-129`; the second bitmap program of table 93, inside
+`ex-135`, finding 2). Listed in the record's *Findings*. None changes a served value (the KB was not
+read).
+
+**Erratum candidates from the compile: none.** No block is a defect by reading. `ex-030` and `ex-031`
+are the nearest: each is a short program followed by alternative `ORG` / `ORGF` / `FIT` (`ORGH` / `FIT`)
+forms listed in sequence; the seven-line and six-line programs compile alone, and the full listing does not
+assemble (`Origin already exceeds target`; `Hub address exceeds FIT limit`) because the forms are
+alternatives. They are classed fragment and flagged for the arbiter's decision, not filed.
+Version-gated structure examples (`ex-003`, `ex-012`, `ex-013`, `ex-023`) fail with `"STRUCT" requires
+{Spin2_v45} or later`: the document prints no directive and the compiler's default edition is
+`Spin2_v41`; that is a gating fact, not a disagreement on legality.
+
+### 2. The image catalog
+
+`assets/images-spin2-v55-20260610/image-catalog.md` is rebuilt: each of the 24 `a:blip` elements is
+resolved through the relationships file to its media file (24 of 24, document order), each figure
+was viewed, and each row now carries a caption (what the figure shows), its capture line and its consumer
+(the example block whose output it is, with its `ex-NNN` file, or the paragraph it illustrates). Eleven
+are PNG and thirteen GIF. Every row also carries a "Referenced by" column.
+
+Image operations (method): the image-tools server has no frame operation, so GIF frames were read with PIL
+(`/opt/pdf-tools/venv`). **All 13 GIFs are animated**; frame counts are `image1` 118 (60 ms), `image5` 51,
+`image7` 39, `image9` 32, `image10` 58, `image12` 256 (40 ms), `image14` 11 (460 to 500 ms), `image15` 128
+(60 ms), `image16` 70, `image18` 8 (250 ms), `image21` 106, `image22` 118, `image24` 50. The first-pass
+captions described frame 0 only. Every frame of `image15.gif` (the TRACE-mode animation the text names with
+"See animation below") was exported, with a contact sheet of every 8th frame; its row now describes the
+sixteen windows loading the same sprite in sixteen orientations. The other twelve GIFs were not exported, so
+their captions say "animated, N frames; caption from frame 0" and what their animation shows beyond frame 0
+is not recorded.
+
+Two readings that whole-image OCR got wrong were redone on crops enlarged 3×, each with two witnesses (the crop
+viewed, and tesseract on the crop): `image23.png` reads `$E0 $44 $04 $01` (whole-image OCR gave `$EO` and
+`$e4`; the crop OCR's `$E@` is the font's slashed zero); `image2.png` reads `Receive (Bytes): 4096`,
+`Transmit (Bytes): 4096` (whole-image OCR gave `406`), agreeing with the text.
+
+Referenced-by search: `grep -rlF '<file name>' deliverables engineering/document-production`, one search
+per image, 24 searches. Result: none of the 24 files is referenced there. Control (arbiter): the same
+search over this source folder finds `image1.gif` in the catalog itself, and neither any
+`image<N>.png`/`.gif` name nor the path `spin2-v55/assets` occurs anywhere under `deliverables/` or
+`engineering/document-production/` (`grep -rhoE`, `grep -rlE`). The catalog has 24 rows and no
+reading still marked pending.
+
+### 3. The review comments — `reviewer-comments-harvest-2026-11-27.md`
+
+`word/comments.xml` holds **10** `<w:comment>` elements; the document's `commentRangeStart` and
+`commentReference` ids are 0-9 (10 each). Each is paired to its anchor and has one routing line:
+**gap 3 comments in 2 proposals, no action 7, erratum 0, correction 0; routed 10 = 10.** One is by
+Chip Gracey (id 3), a hint; its two claims are in the document text and one is reproduced by our
+compile. Comment 0 (decimal constants above `$7FFF_FFFF` read as signed 32-bit in a CON expression)
+was tested: pnut-ts gives `4294967295 / 32` = `$00000000`, `+/` gives `$07FFFFFF`, and
+`ROUND(4294967295.0 / 32.0)` = `$08000000`; no document states it. Comment 4 (the in-line PASM note
+"ORG, ORGH, ALIGNW, ALIGNL and FILE are not allowed within in-line PASM code") is right as the
+compiler has it.
+
+### 4. Gap ledger and errata, this source (both halves)
+
+- **Moved OPEN->ANSWERED:** none. `KNOWLEDGE-GAPS.md` was searched for `%TT`, `P_TT`, `ORGH`, in-line
+  PASM, `signed 32`, `ALT keyword`, `LONGS_16BIT` and `repeat with`; no row carries any of them (only
+  G-027, a USB smart-pin row, matched `TT`, on `WRPIN` text, and is unrelated).
+- **New rows filed (2026-11-27):** **G-041** (`OPEN`; decimal literals above `$7FFF_FFFF` in a CON
+  expression — a scratch pnut-ts compile is the indicator; it is held open until recorded as a compile
+  proof) and **G-042** (`OPEN`; what ALT does to packed data and to which packed-data modes).
+- **Re-tested and left open:** none existed to re-test. G-042 is open because the reordering is done by
+  the DEBUG host, which no source we hold settles, and the document says only "reordered end-to-end".
+- **`SOURCE-ERRATA.md`:** no new entry. E-011 (RESOLVED, `SOURCE-ERRATA.md:613`) concerns the sentence at
+  `:3697`, which still reads as that entry quotes it; `ex-126`, the example under it, compiles with `-d`.
+  No entry's status changed.
+- **Corrections register:** no served value was shown wrong; the published KB was not read.
