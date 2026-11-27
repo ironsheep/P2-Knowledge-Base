@@ -76,12 +76,15 @@ USAGE
         <docx> <capture> [<capture> ...] [--context N]
 """
 import argparse
+import os
 import re
 import sys
 import zipfile
 from xml.etree import ElementTree as ET
 
-W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from docx_xml_common import W, located_paragraphs, normalized_with_lines  # noqa: E402
+
 CONTEXT = 14
 
 
@@ -125,53 +128,8 @@ def paragraph_pieces(p):
     return pieces
 
 
-def all_paragraphs(root):
-    """Every w:p in the body, in document order, with a location label."""
-    body = root.find(W + 'body')
-    out = []
-    counters = {'para': 0, 'table': 0}
-
-    def walk_tbl(tbl, label):
-        for ri, tr in enumerate(tbl.findall(W + 'tr'), 1):
-            for ci, tc in enumerate(tr.findall(W + 'tc'), 1):
-                for pi, p in enumerate(tc.findall(W + 'p'), 1):
-                    out.append((f'{label} r{ri} c{ci} p{pi}', p))
-                for inner in tc.findall(W + 'tbl'):
-                    counters['table'] += 1
-                    walk_tbl(inner, f"table {counters['table']} (nested)")
-
-    for child in body:
-        if child.tag == W + 'p':
-            counters['para'] += 1
-            out.append((f"body paragraph {counters['para']}", child))
-        elif child.tag == W + 'tbl':
-            counters['table'] += 1
-            walk_tbl(child, f"table {counters['table']}")
-    return out
-
-
 def norm(s):
     return re.sub(r'\s+', ' ', s).strip()
-
-
-def normalized_with_lines(text):
-    """Collapse whitespace runs to one space; keep the line of each char."""
-    chars, lines = [], []
-    line = 1
-    pending_space = False
-    for ch in text:
-        if ch.isspace():
-            if ch == '\n':
-                line += 1
-            pending_space = bool(chars)
-            continue
-        if pending_space:
-            chars.append(' ')
-            lines.append(line)
-            pending_space = False
-        chars.append(ch)
-        lines.append(line)
-    return ''.join(chars), lines
 
 
 def find_all(hay, needle, at_start=False, at_end=False):
@@ -250,7 +208,7 @@ def main():
     total_sup = sum(1 for r in root.iter(W + 'r') if is_superscript_run(r))
     toks = []          # (location, window, fused, text, runs, at_start, at_end)
     unprintable = []   # (location, runs)
-    for loc, p in all_paragraphs(root):
+    for loc, p in located_paragraphs(root):
         pieces = paragraph_pieces(p)
         if not any(s for _, s in pieces):
             continue
