@@ -366,6 +366,14 @@ place (§1).
 fragment is classed, not counted as a failure. *Error:* a run-join hit that changes a value the KB
 serves goes to the corrections register.
 
+*Revision 2026-11-27 (cause 3, a premise unmeasured; round-13 set audit):* the compile record's
+reconciliation basis. A text capture carries no code-block marks, so "the capture's block count"
+cannot be derived from it. The 169 files are the blocks of three or more lines among the DOCX's 952
+monospace blocks (`spin2-v55-complete-extraction-audit.md:16`). So the compile tool takes
+`--from-docx <docx>`. Using `docx_walk.walk()`'s monospace flag, it re-derives the runs of three or
+more consecutive monospace paragraphs and compares each with its file. A block with no file, or a
+file that differs from its block, is a finding. «#489» is fixed in place (§1).
+
 ## 5. Instruction CSV — row-level reconciliation
 
 **Starting point.** `sources/p2-instructions-csv/` (515 lines). Its audit (2025-08-14) checked counts
@@ -550,15 +558,19 @@ before it. So:
     `complete-tables-reference.md` (53 tables)
 - **What it must not change.** With the new flags off, `walk()` must yield the same items, so the
   recorded callers' results stand. A `--digest` flag prints a sha256 over the `walk()` items. It is
-  run before and after the change, flags off, on all four formal DOCX sources (the Hardware Manual,
-  PASM2 Manual, Silicon Doc and Spin2 v55), and each pair must match. Its control: with
+  added **alone, first**, and run on all four formal DOCX sources (the Hardware Manual, PASM2
+  Manual, Silicon Doc and Spin2 v55). Only then are the other flags added, and the digest is run
+  again with them off. Each pair must match. *(Ordering corrected by the round-13 set audit: the
+  digest is part of the change, so a "before" run needs it to exist first.)* Its control: with
   `--mark-superscript` on, the Hardware Manual's digest must differ, because 49 runs change.
   `docx_walk.py`'s docstring gains its question, inputs, modes and that control, as every kept tool's
   does.
 - **The PASM2 Manual defect is filed first.** The arbiter files it as a new F-entry before the
   re-extraction (the rules file §3: a correction is filed before its fix).
 - **Every file that carries a fused token is accounted for,** not only the two captures. Each token
-  the tool lists is searched for across `sources/p2-hardware-manual/` and `sources/pasm2-manual/`.
+  the tool lists is searched for across `sources/p2-hardware-manual/` and `sources/pasm2-manual/`,
+  both literally and in its JSON-escaped form: `extracted-instruction-tables.json` stores the en dash
+  as `–`, so a literal search misses it (round-13 audit). Besides the old captures themselves,
   `extracted-instruction-tables.json`, `pasm2-manual-narrative.txt` and `updated-yamls/callb.yaml`
   already carry `5–122 / 14–322` (round-12 audit). The supersession note lists each such file as
   superseded by a named new file, or as *"carries fused values; do not read"*. A consumer reads only
@@ -759,10 +771,11 @@ register. Measured instead, by finding every E-row whose text names the EF (an `
   yet". So EF-238 is owed a new entry. *(Corrected by the round-10 set audit. The round-9 fold had
   counted it as already filed.)*
 
-A search by EF name is not enough (round-12 set audit). EF-148 (`CONFIRMED`, `EF-INDEX.md:189`) and
-EF-215 (`CONFIRMED`, `:256`) are not named in any E-row. But each contradicts the same passage that
-E-039 (`CONFIRMED`, `SOURCE-ERRATA.md:1140`) already records through EF-069: `silicon-doc-text.txt:1604`
-and CSV:289, "clear accumulators". So the match is made **by the contradicted passage**. An EF whose
+*(Added to this revision by the round-12 set audit; same date, same cause.)* A search by EF name is
+not enough. EF-148 (`CONFIRMED`, `EF-INDEX.md:189`) and EF-215 (`CONFIRMED`, `:256`) are not named
+in any E-row. Each contradicts `silicon-doc-text.txt:1604` ("clear accumulators"; their relation
+lines also cite CSV:289), and E-039 (`CONFIRMED`, `SOURCE-ERRATA.md:1140`) already records `:1604`
+through EF-069. So the match is made **by the contradicted passage**. An EF whose
 passage an E-row already records is linked to that E-row as an added bench side. That makes four
 links (EF-071, EF-198, EF-148, EF-215) and one new filing (EF-238), before the rest of the list is
 matched the same way.
@@ -1278,7 +1291,8 @@ This sprint departs from the default only inside a single task:
 - The arbiter's preparations: any piped or redirected command a body needs is run by the arbiter
   and handed to the agent, because a dispatched profile runs one plain command per call
   (`~/.claude/agents/task-*.md`). The same goes for the fan-out of «#502»–«#504».
-- «#500» is dispatched (`task-standard`). Classifying every entry from its own text is not surgical
+- «#500» is dispatched (`task-design`, since round 12: its kind-(ii) list is the shape the sweep's
+  negative control is built on). Classifying every entry from its own text is not surgical
   work (seventh set audit; `task-execution` §1a).
 - **Image operations** (crop, rotate, OCR by region, upscale, colour cleanup) run with the arbiter's
   `image-tools-mcp`, by the same route as pipes. No dispatch profile carries that tool. A task with
@@ -1298,7 +1312,10 @@ This sprint departs from the default only inside a single task:
   git-ignored): `conflict-sweep/topic-NN/` for «#502»–«#504», `gap-research/batch-N/` for «#511»,
   `question-research/batch-N/` for «#515». The arbiter merges from there.
 
-**Two-phase:** «#519» (round-12 set audit). Its first dispatch returns the tools, the walker change and
+*Revision 2026-11-27 (cause 2, research incomplete):* «#519» is two-phase. Found by the round-12 set
+audit.
+
+**Two-phase:** «#519». Its first dispatch returns the tools, the walker change and
 the Hardware Manual re-extraction, with the parity and digest results. The arbiter reviews them
 before a second dispatch re-extracts the PASM2 Manual, because every later task reads those output
 forms. **Also two-phase:** «#501». The matrix is the shape the three sweep tasks build on, so the arbiter reviews
@@ -1306,7 +1323,7 @@ it before «#502» starts.
 
 | Plan § | Deliverable | Task | seq |
 | ------ | ----------- | ---- | --- |
-| §7.5 | F-332 footnote-fusion class, repaired at the walker for the Hardware Manual and PASM2 Manual (control: Table 25, :272, Table 9, Table 18) + F-341 (its entry's list; live references) | «#519» | 2 |
+| §7.5 | F-332 footnote-fusion class, repaired at the walker for the Hardware Manual and PASM2 Manual (control: Table 25, :272, Table 9, Table 18) + F-341 (its entry's list; live references); two-phase | «#519» | 2 |
 | §3 | ROM booter audit of record | «#487» | 7 |
 | §4 (1/2) | v55 run-join sweep + re-extraction, with control (§4 Error) | «#513» | 8 |
 | §4 (2/2) | v55 compile record, image catalog, `comments.xml` (§4 Normal, Edge; image steps two-phase) | «#489» | 9 |
@@ -1453,6 +1470,19 @@ passed. The arbiter re-checked 11.3 at `EF-INDEX.md:189` and `:256` before actin
 - *11.1:* «#513»'s `--out` → `--text-out`.
 - *11.5:* the tool and script counts.
 - *11.6:* the rules file's line-read dates.
+
+**Round 13 (fresh read-only agent, 2026-11-27): SET NOT READY on 4 MATERIAL findings and 5 MINOR.**
+Findings were classed MATERIAL or MINOR for the first time this round. Checks 1–6 passed, and 14 of
+the 15 round-12 fixes held. All nine findings are fixed in place, the minor ones too:
+- *12.1:* the `--digest` guard could not produce a "before" → the digest is added alone, first.
+- *11.1:* «#489» cannot derive a block count from a text capture → it reconciles against the DOCX's
+  monospace runs (§4 revision). Also: Dispatch's stale `task-standard` for «#500», and the §7.5
+  table row now notes two-phase.
+- *10.1:* the JSON file escapes the en dash → the search uses both forms.
+- *8.1:* audit-of-record files are named in «#496», «#513», «#489» and «#519».
+- *Minor:* §9's added paragraph and «#519»'s two-phase line carry their dates and causes. E-039's
+  passage is attributed correctly (`:1604`, not CSV:289). EF-052 reads `CONFIRMED (PNut)`. Q-004
+  cites `:96`. «#519» defines `<run date>`.
 
 **Entry baseline re-taken 2026-11-27** on the tree at `d70f5e1f`, which differs from the 2026-11-25
 baseline only in planning files. Unchanged:
