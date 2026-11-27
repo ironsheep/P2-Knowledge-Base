@@ -146,7 +146,9 @@ brief gives for a finding raised before the set is handed back. The brief is
 finding is *"fixed (the `todo_update`, tag change or re-sequence)"*, followed by a re-audit.
 Superseding under `plan-to-tasks` §6 applies when a set that is already live is re-tasked.
 
-*Settled 2026-11-27 (record only; no task depends on it).* The reading holds. Until Stephen gives
+*Settled 2026-11-27 (record only; no task depends on it). Not a revision under `sprint-plan` §6: it
+changes no deliverable, verify criterion, order or scope, so it carries no cause code.* The reading
+holds. Until Stephen gives
 the go, the set is not live. A set-audit finding is fixed in place with `todo_update`, and a
 material change also gets a dated revision line in the plan section it changes. `plan-to-tasks` §6
 supersede-and-regenerate applies once the set is live. The nine supersedes made on 2026-11-25 were
@@ -263,7 +265,8 @@ are for.
 **Punch list.** `P2KB-CORRECTION-FINDINGS.md` and the ingestion registers were re-read. No commit has
 landed since the Planning Gate's punch-list pass (newest commit 2026-11-13), so no item exists that
 the gate's aspect-3 dispositions do not already cover. The YAML-side entries (the v1.26.1 batch, which
-includes F-716 … F-718) are outside scope by Stephen's ruling, *"we're only dealing with things that
+includes F-716, F-717 and F-718, each `CONFIRMED`, `P2KB-CORRECTION-FINDINGS.md:240`, `:247`,
+`:254`) are outside scope by Stephen's ruling, *"we're only dealing with things that
 affect … ingestion, nothing else"*, and by the YAML hold.
 
 ## 3. ROM booter — the silicon listing
@@ -327,8 +330,9 @@ re-do. The run-join half of §4 («#488») is superseded and regenerated.
 *Revision 2026-11-27 (cause 2, research incomplete):* the re-extraction driver and the sweep tool are
 named. `spin2-v55-text.txt` was first produced 2026-06-10 (`86dfcdd2`; renamed in `b122530e`). Its walker put a separator at run
 boundaries inside a cell (`spin2-v55-complete-extraction-audit.md:93-95`).
-`engineering/tools/extraction/docx_walk.py` joins runs with no separator (`text_of`, :17-27), and
-after the §7.5 change it also marks superscripts. It is the driver for the re-extraction. The sweep
+`engineering/tools/extraction/docx_walk.py` joins runs with no separator (`text_of`, :17-27). After
+the §7.5 change it writes a capture (`--out`) and marks superscripts. It is the driver for the
+re-extraction, which lands beside the old capture under §7.5's naming and supersession note. The sweep
 is a kept tool, `engineering/tools/validation/audit-docx-run-join.py`. It takes a DOCX and a capture.
 For every run boundary inside a paragraph or cell where the capture shows a separator the DOCX does
 not hold, it reports the token, its location and its before/after. It prints the runs and paragraphs
@@ -400,7 +404,8 @@ The figures are in `assets/images-p2-hardware-manual-20260824/` at their DOCX-na
 The image-tools pass runs on all three residual groups: fig-01 (rotated pin labels), fig-21..33
 (mode-bit prefixes) and fig-03/05–08 (flow art).
 - **Methods:** crop per side, rotate 90°/270°, OCR by region, upscale, colour cleanup.
-- **Cross-checks:** fig-01's pin order against the Silicon Doc's TQFP-100 drawing (G-021); fig-21..33
+- **Cross-checks:** fig-01's pin order against the Silicon Doc's TQFP-100 drawing (G-021,
+  `ANSWERED 2026-08-26`, `KNOWLEDGE-GAPS.md:49`); fig-21..33
   against Table 18.
 - **Result:** each figure is recorded READ (with the method) or NOT READ (with what was tried).
 
@@ -498,15 +503,27 @@ Found by the eighth set audit. «#518» is superseded and regenerated as «#519�
 *Revision 2026-11-27 (cause 2, research incomplete):* the fusion has one mechanism, and it is
 measurable. Every footnote marker in the Hardware Manual DOCX is a Word run with
 `w:vertAlign w:val="superscript"`. There are **49 such runs**: `1` ×29, `2` ×8, `3` ×5, a space ×5,
-`1 ` ×1 and `2 ` ×1 (counted over `word/document.xml`, 5,637 runs in all, 2026-11-27). Our walker
-`engineering/tools/extraction/docx_walk.py` concatenates `w:t` runs with no regard to
-`w:vertAlign` (`text_of`, :17-27), so every marker lands fused onto the text before it. So:
-- **The repair is at the walker, not per instance.** Behind a new `--mark-superscript` flag,
-  `docx_walk.py` emits a superscript run as `^{…}`. The flag keeps the default output unchanged, so
-  the existing captures made with it re-run byte for byte. The mark is neutral, because a
-  superscript is not always a footnote: the Silicon Doc's only one is an exponent, `n`. The
-  Hardware Manual is re-extracted with the flag, beside the old capture. The R1/R2 reconciliation
-  that F-332 prescribes is still carried beside Table 25.
+`1 ` ×1 and `2 ` ×1 (counted over `word/document.xml`, 5,637 runs in all, 2026-11-27). A walker that
+concatenates `w:t` runs with no regard to `w:vertAlign` lands every marker fused onto the text
+before it. So:
+- **No capture driver is kept in the repo.** The Hardware Manual capture was committed 2026-08-24
+  (`ece5c74a`) and the PASM2 Manual capture 2026-08-26 (`3ce1afea`), each by a script that was never
+  committed. `engineering/tools/extraction/docx_walk.py` was first committed 2026-08-26
+  (`22b06587`). Its `text_of` (:17-27) joins runs with the same blindness, but its command line
+  (:88-101) only prints four counts, and no `.py` file imports it. *(Corrected 2026-11-27 by the
+  round-10 set audit. The fold's first text called it the walker that made the captures.)*
+- **The repair builds the driver.** `docx_walk.py` gains `--out <path>`, which writes the ordered
+  capture: paragraphs and tables in document order, nested tables included, tables as Markdown pipe
+  tables. It also gains `--mark-superscript`, which emits a superscript run as `^{…}`. The mark is
+  neutral, because a superscript is not always a footnote: the Silicon Doc's only one is an
+  exponent, `n`. With neither flag, its printed counts are unchanged. That is proved by running it
+  before and after the change on all four formal DOCX sources, the Hardware Manual, PASM2 Manual,
+  Silicon Doc and Spin2 v55. It has no other consumer to protect.
+- Each re-extraction lands **beside** the old capture as `<old-name>-<run date>` with the same
+  extension. The supersession is recorded in `sources/<src>/SUPERSEDED-BY-<run date>-REEXTRACTION.md`,
+  which names every new path, on the model of `sources/silicon-doc/SUPERSEDED-BY-2026-08-26-DOCX.md`.
+  Every later task reads the capture that note names. The R1/R2 reconciliation F-332 prescribes is
+  carried beside Table 25 in the new capture.
 - **The class reaches a second formal source.** The PASM2 Manual DOCX has **230** superscript runs
   (`1` ×209, `2` ×16, `3` ×2, `4` ×2, `, 2` ×1, over 25,163 runs). Its capture carries them fused.
   For example, `complete-pasm2-manual-reference.md:3870-3872` reads `Hub1 and PC` and
@@ -515,20 +532,21 @@ measurable. Every footnote marker in the Hardware Manual DOCX is a Word run with
   re-extracted in the same pass, before either reads it. A `grep -rE` over `deliverables/ai/P2/` for
   the fused timing forms found 0 (the comparison step only, 2026-11-27). The task re-runs it over
   every fused token the tool lists.
-- Every other capture `docx_walk.py` produced is measured with the tool, and each count is recorded.
-  Those are the Silicon Doc (1 run, an exponent), Spin2 v55 (0, though its capture predates the
-  walker), and the non-formal TAQOZ and Titus re-verification captures. A fusion in a non-formal
-  capture is filed to `P2KB-CORRECTION-FINDINGS.md`. It is not repaired here, because Scope 1 is the
-  formal set.
+- The other two formal DOCX-primary sources are measured with the tool, and each count is recorded:
+  the Silicon Doc (1 superscript run, the exponent `n`, against `silicon-doc-text.txt`) and Spin2 v55
+  (0 runs). The Spin2 v55 re-extraction is §4's. Non-formal captures are outside Scope 1 and are not
+  measured.
 - **The detector is exact, and kept.** `engineering/tools/validation/audit-docx-superscript-fusion.py`
-  enumerates the superscript runs in a DOCX and checks that each one appears marked in a capture.
-  It lists every run it finds unmarked, with its surrounding text. Its control is the old capture:
-  there it must FAIL, and its list must include every known instance (F-332's values, `:272`,
-  Table 9, Table 18). On the new capture it must pass with 49 of 49 marked, and 230 of 230 on the
-  PASM2 Manual's. It is reusable on any
-  DOCX-primary source (the Silicon Doc, Spin2 v55).
+  takes a DOCX and one or more capture files, enumerates the superscript runs, and checks that each
+  appears marked in the captures. It lists every run it finds unmarked, with its surrounding text.
+  Its control is the old Hardware Manual capture, both files (`p2-hardware-manual-text.txt` and
+  `complete-tables-reference.md`). There it must FAIL, and its list must include every known
+  instance: F-332's values, `:272`, Table 9 and Table 18. On the new captures it must pass, 49 of 49
+  marked, and 230 of 230 on the PASM2 Manual's. It is reusable on any DOCX-primary source.
 - The field-width and footnote-match heuristics of the earlier revisions remain as a second witness
   over the old capture, for any fusion that did not come from a superscript run. Expected: none.
+  Their earlier verify cases still bind. A value that really is six digits wide is not "repaired",
+  and its field width is cited. Nothing is closed by a "(stated)" mark.
 
 Both tools are built under Stephen's ruling of 2026-11-27: *"Prefer scripts that are usable over
 throwaway"* (overlay, *A script the work needs is written, not asked about*). Found while folding
@@ -536,8 +554,11 @@ the round-9 set audit. «#519» is fixed in place (§1).
 
 ### 7.6 The #64014 Rev A schematic — visual ingestion
 
-*Added 2026-11-27 (cause 6, new information: Stephen's instruction that day, "ask me only questions
-where you really need my opinion", under which open question 2 was answered by the plan's own aim).*
+*Added 2026-11-27 (cause 4, a known item left undispositioned).* G-014 had read *"Closable now: the
+Parallax 64014 Rev A schematic is held but image-only, so it needs a visual ingestion pass"* since
+2026-10-10 (`KNOWLEDGE-GAPS.md:42`). The Planning Gate's punch-list pass did not dispose of it. It
+surfaced as open question 2 and was settled by the plan's own aim. *(Re-coded from 6 by the
+round-10 set audit.)*
 The sprint's aim is to finish ingesting the formal Parallax documents (Scope 1). G-014
 (`KNOWLEDGE-GAPS.md:42`, PARTIAL) and Q-006 (`:98`, open) both name this sheet as the route that
 closes the board-level CAD strap question. G-039 (`:67`, OPEN) points at G-014 for it. CLAUDE.md:
@@ -612,9 +633,9 @@ Each hit gets one disposition:
   ownership of that folder's records (its "ABSOLUTE AUTHORITY" lines).
 - `engineering/ingestion/README.md` :13, :25 (the E-015 narrative) and :28 (the row).
 - `KNOWLEDGE-GAPS.md` :88, :93–103: Part B questions stay. An answer from the designer is recorded as a
-  hint and its proof route (bench or document revision) is named. Q-009 is re-worded to rest on
-  EF-073/EF-074.
-- `SOURCE-ERRATA.md` E-015 (:101, :539–577): the omission is argued from the document's own text; the
+  hint and its proof route (bench or document revision) is named. Q-009 (open, `:101`) is re-worded
+  to rest on EF-073 and EF-074 (each `CONFIRMED`, `EF-INDEX.md:114`, `:115`).
+- `SOURCE-ERRATA.md` E-015 (`CONFIRMED`; index row :101, entry :539–577): the omission is argued from the document's own text; the
   comment is a hint.
 - `engineering/operations/P2KB-CORRECTION-FINDINGS.md:1000`: "bench or Chip Gracey" becomes "bench, or
   a Parallax revision".
@@ -650,12 +671,15 @@ document-versus-bench (survey classification, 2026-11-25).
 
 **Target.** One erratum per conflict, in the register's existing entry form. Each cites every side in
 each document's own terms.
-- *Named:* EF-193/194 (PAT flag), EF-195/196 (XMT flag), EF-202/203 (`$1F8..$1FF` block write),
-  EF-157 (REP ignored/held — the document against itself, the bench siding with SD:2352), EF-249/250
-  (USB IN after DIRH), EF-198 (the general "+1 unaligned" rule, beyond E-036's footnote), and the `WXPN`
-  slip (a pure document slip, no EF).
-- *Found by the class search:* EF-071, 093, 112, 120, 136, 148, 168, 197, 215, 238, and the Spin2 v55
-  DEBUG-display text against the PNut tool group (EF-025..052; `DRAFTS/V55-DOC-ERRATA-debug-displays.md`).
+- *Named* (status and line from `EF-INDEX.md`): EF-193/194 (`CONFIRMED`, :234-235; PAT flag),
+  EF-195/196 (`CONFIRMED`, :236-237; XMT flag), EF-202/203 (`CONFIRMED`, :243-244; `$1F8..$1FF`
+  block write), EF-157 (`CONFIRMED`, :198; REP, the document against itself), EF-249/250
+  (`CONFIRMED`, :290-291; USB IN after DIRH), EF-198 (`NOT-OBSERVED`, :239; the general "+1
+  unaligned" rule, beyond E-036's footnote), and the `WXPN` slip (a pure document slip, no EF).
+- *Found by the class search*, each `CONFIRMED` in `EF-INDEX.md`: EF-071 (:112), 093 (:134),
+  112 (:153), 120 (:161), 136 (:177), 148 (:189), 168 (:209), 197 (:238), 215 (:256), 238 (:279),
+  and the Spin2 v55 DEBUG-display text against the PNut tool group (EF-025 :66 … EF-052 :93;
+  `DRAFTS/V55-DOC-ERRATA-debug-displays.md`).
 - The class search is **re-run** in the task over every EF relation line, so the list is the
   instrument's output, not this paragraph's.
 
@@ -666,19 +690,21 @@ contradicts only our KB or manual is excluded; it goes to the corrections regist
 *Revision 2026-11-27 (cause 3, a premise unmeasured):* "Of E-001..E-039, only E-039 is
 document-versus-bench" came from the survey's classification and was not measured against the
 register. Measured instead, by finding every E-row whose text names the EF (an `awk` over
-`SOURCE-ERRATA.md`, 2026-11-27), three EFs on the lists above are already cited:
-- EF-071 in E-038 (`CONFIRMED`, `SOURCE-ERRATA.md:1110`)
-- EF-198 in E-036 (`CONFIRMED`, `:1059`)
-- EF-238 in E-037 (`CONFIRMED`, `:1085`)
+`SOURCE-ERRATA.md`, 2026-11-27), three EFs on the lists above are named by an E-row:
+- EF-071 in E-038 (`CONFIRMED`, `SOURCE-ERRATA.md:1110`), as its bench side
+- EF-198 in E-036 (`CONFIRMED`, `:1059`), as its bench side
+- EF-238 in E-037 (`CONFIRMED`, `:1085`), but **not** as its subject. E-037's entry (`:1107-1108`)
+  says the same pages' one-WRPIN-or-two conflict "has its bench entry `EF-238` and no erratum here
+  yet". So EF-238 is owed a new entry. *(Corrected by the round-10 set audit. The round-9 fold had
+  counted it as already filed.)*
 
-Each is **linked, never re-filed**: the task reads the E-row and records whether it already carries
-the bench side. A new entry is drafted only for a document claim the E-row does not cover. EF-198's
-"beyond E-036's footnote" is settled the same way, from E-036's own text. And EF-112's relation is
-itself in doubt. `EF-INDEX.md:153` records defect RD-6 (`:316`): the heading says the result differs
-from the table, while the Grounds say that it agrees under one reading. EF-112 is filed only for the
-reading its Grounds support, and the RD-6 ambiguity is quoted in the entry. Every other ID in the
-list is unchanged, and the class search is still re-run, so the list remains the instrument's
-output. Found by the round-9 set audit. «#499» is fixed in place (§1).
+EF-071 and EF-198 are **linked, never re-filed**: the task reads the E-row and records whether it
+already carries the bench side. A new entry is drafted only for a document claim the E-row does not
+cover. EF-198's "beyond E-036's footnote" is settled the same way, from E-036's own text. EF-112's
+relation is itself in doubt: see record defect RD-6 (`EF-INDEX.md:316`, against EF-112 at `:153`).
+EF-112 is filed only for the reading its Grounds support, and the entry points at RD-6. Every other
+ID in the list is unchanged, and the class search is still re-run, so the list remains the
+instrument's output. Found by the round-9 set audit. «#499» is fixed in place (§1).
 
 ## 10. The pairwise conflict sweep
 
@@ -838,8 +864,9 @@ whatever the sweep happens to touch (*"yes B"*, 2026-11-25).
   020, 022, 029, 030, 031, 032 … 039).
 - `grep -E "^\| Q-[0-9]+" $K | grep -vE "ANSWERED|RESOLVED|RELOCATED"` → 10 questions.
 - **Q-004** is excluded by the filter only because its row reads "largely resolved". It is included,
-  because "largely" leaves a part open. That makes 11 (Q-001 … Q-011). Q-006 is among the 10 (re-opened
-  2026-10-10, F-568).
+  because "largely" leaves a part open. That makes 11 (Q-001 … Q-011, rows `:93-103`). Q-006 (open,
+  `:98`) is among the 10. It was re-opened 2026-10-10 by F-568 (`RESOLVED`,
+  `correction-sweeps/2026-10-11-mcp-validation-P2KB-CORRECTION-FINDINGS-archive.md:41`).
 
 The task re-runs both greps; the list is theirs, not this paragraph's.
 
@@ -941,7 +968,9 @@ is the odd head*).
 ## Planning Gate
 
 **Final scope adjustment (the punch-list pass), 2026-11-25.** The open ingestion-side items were
-shown as one unfiltered group: F-332, F-341, G-002 … G-039 (16 open), Q-001 … Q-011, «#441» and the
+shown as one unfiltered group: F-332 (`CONFIRMED`, `P2KB-CORRECTION-FINDINGS.md:1169`), F-341
+(`PENDING-VALIDATION`, `:1213`), G-002 … G-039 (16 open, `KNOWLEDGE-GAPS.md:30-67`), Q-001 … Q-011
+(open, `:93-103`), «#441» and the
 four parked dashboard ideas. Stephen: *"As for punchlist items, we're only dealing with things that
 affect … ingestion, nothing else at this point."*
 - **Taken:** F-332 and F-341 (§7.5).
@@ -1041,14 +1070,16 @@ affect … ingestion, nothing else at this point."*
   across the ingestion records, the skills, the corrections register and the served YAML (§8).
 - *Prototypes:*
   - the provenance method on 11 atoms (§8)
-  - the sweep method on one topic, boot pins, across 5 formal captures; it surfaced the E-029 passages
-    (SD:4805, :4827 against HM:264–287) and found F-332's class at HM:272
+  - the sweep method on one topic, boot pins, across 5 formal captures; it surfaced the passages E-029
+    cites (`CONFIRMED`, `SOURCE-ERRATA.md:877`; SD:4805, :4827 against HM:264–287) and found F-332's
+    class at HM:272
 - *Order and resources:* §1. *As planned:* no new tooling. *Revised 2026-11-27 (cause 6, new
   information: Stephen's ruling that day, "Prefer scripts that are usable over throwaway, but anytime
   you need to make a throwaway script, why would you need to ask my permissions?").* The tasks build
   five kept tools and one single-use script. Each tool is committed with the work that first uses
   it, and each audit of record states the tool's method and output:
-  - `extraction/docx_walk.py`: superscript runs marked `[^N]` (§7.5)
+  - `extraction/docx_walk.py`: `--out` writes the ordered capture, and `--mark-superscript` marks
+    superscript runs `^{…}` (§7.5)
   - `validation/audit-docx-superscript-fusion.py` (§7.5)
   - `validation/audit-docx-run-join.py` (§4)
   - `validation/compile-source-examples.py`: compiles a source's example files in a temporary
@@ -1183,8 +1214,9 @@ This sprint departs from the default only inside a single task:
      `<image>-<op>-<region>.png`. The OCR text goes beside each output as `.txt`.
   3. A second dispatch reads the outputs and records the readings.
 
-  Settled 2026-11-27. This was open question 1. It was not Stephen's to answer: the route the rules
-  file already gives for pipes covers it, and no central file changes.
+  *Revision 2026-11-27 (cause 3, a premise unmeasured):* open question 1 rested on "the choice is
+  Stephen's", and that premise was never tested. The route the rules file already gives for pipes
+  covers it, and no central file changes. It makes five tasks two-phase.
 - **Fan-out staging.** A fanned-out task's agents write only under
   `engineering/ingestion/_staging/<task-slug>/<unit>/` (`ingest-conductor`'s staging convention,
   git-ignored): `conflict-sweep/topic-NN/` for «#502»–«#504», `gap-research/batch-N/` for «#511»,
@@ -1224,7 +1256,9 @@ it before «#502» starts.
 §7's verify note is carried by each of the five §7.1–§7.5 tasks («#519», «#492», «#493», «#495»,
 «#496») for its own residuals; each body says so. §7.6 has its own verify, carried whole by «#520».
 
-**Open questions: none, as of 2026-11-27.** Four were raised by the tasking. Stephen answered the
+**Open questions: none, as of 2026-11-27.** *(A record of how each was resolved. The material
+changes it led to carry their own revision lines in §1, §4, §7.5, §7.6, §9, Planning Gate 5 and
+Dispatch.)* Four were raised by the tasking. Stephen answered the
 first. The other three were settled once his answer showed they were not his to answer.
 - **Q-A, scratch scripts** (posted 2026-11-25). Answered by Stephen, 2026-11-27: *"I'm not entirely
   sure why you're asking me if you can do something you need to do. Prefer scripts that are usable
@@ -1265,6 +1299,33 @@ Folded 2026-11-27, in place (§1), together with the answers above:
 - *Check 9.6:* a minor finding whose detail was in the session scratchpad and was lost at the
   session break. It is not reconstructed. Round 10 re-audits every class, so it will surface again
   if it still stands.
+
+**Round 10 (fresh read-only agent, 2026-11-27): SET NOT READY, 19 findings.** For the first time,
+every class was checked in one pass: the brief's seven checks plus profile fit, register citations,
+facts on disk, consistency and kept tools. Checks 1, 2, 3 and 5 passed. Each finding the arbiter
+relied on was re-checked first. Fixed in place:
+- *10.1 and 8.1, the largest:* `docx_walk.py` was never the capture driver. Its CLI prints counts
+  only, it postdates the Hardware Manual capture, and no file imports it. → §7.5 corrected. The
+  walker gains `--out`. Re-extractions land beside the old captures as `<old-name>-<run date>`, with
+  a `SUPERSEDED-BY-<run date>-REEXTRACTION.md` note naming the new paths (covering 11.2 and 12.1).
+- *9.3:* EF-238 is only *owed* an erratum by E-037 (`SOURCE-ERRATA.md:1107-1108`) → §9 and «#499»
+  file it new.
+- *9.1 and 9.2:* the bare IDs at the lines the audit named → now cited with status and line. RD-6's
+  content is pointed at, not restated.
+- *6.1 and 6.2:* «#519» lacked §7.5's six-digit Edge, the "(stated)" Error, the second-witness
+  heuristics and the expected Silicon Doc and v55 counts → carried.
+- *7.1:* §7.6 re-coded from cause 6 to 4.
+- *7.2:* the three 2026-11-27 notes → Dispatch's is now a cause-3 revision; the other two are marked
+  as not revisions.
+- *8.2:* «#496» → `pdf2md --output`, and a pipe-free `pdfimages -list` count.
+- *10.2:* «#519» lists the four formal DOCX by name.
+- *10.3 and 11.1:* `[^N]` → `^{…}`.
+- *11.3:* «#509»'s diff edge → pass-6 hunk only.
+- *12.2:* the fusion tool runs on both old Hardware Manual files.
+- *12.3:* «#489»'s control → a real `debug()` example plus a stated synthetic defect.
+- *12.4:* «#501»'s negative control measured: `p2-eval-board-text.txt` has 0 CORDIC hits, while
+  `edge-standard-module-text.txt` has 1.
+- *4.1–4.4:* the missing attention reasons on «#500», «#507», «#509» and «#512» → given.
 
 Superseded 2026-11-25, each by a dated revision line above, each `SUPERSEDED` first line naming its
 replacement:
