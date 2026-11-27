@@ -49,7 +49,7 @@ its section there for the *why*. This file is the *how* that every task shares.
 
 | Finding | Register | Test |
 |---|---|---|
-| our shipped KB is wrong | `engineering/operations/P2KB-CORRECTION-FINDINGS.md` (next `F-719`) | fix later, under the YAML hold |
+| our shipped KB is wrong | `engineering/operations/P2KB-CORRECTION-FINDINGS.md` (next ID: read its head line) | fix later, under the YAML hold |
 | no source tells us | `engineering/ingestion/KNOWLEDGE-GAPS.md` (next `G-040`, `Q-013`) | fill it, or ask |
 | **the source document is wrong** | `engineering/ingestion/SOURCE-ERRATA.md` (next `E-040`) | report upstream; never edit the source |
 

@@ -5,6 +5,9 @@
 **Supersedes:** the 2025-08-15 audit of the same name (prior text preserved in git and in
 `.backups/`). It is replaced rather than amended because its headline numbers were not
 measurements of anything in this repository — see *§0 What the prior audit claimed*.
+**Re-extracted 2026-11-27 (superscript marking):** the pass-1 artifacts named in §2 are superseded
+by `p2-hardware-manual-text-2026-11-27.txt` and `complete-tables-reference-2026-11-27.md` — see
+*§7* and `SUPERSEDED-BY-2026-11-27-REEXTRACTION.md`.
 
 ---
 
@@ -293,3 +296,168 @@ so nothing here escalates under `SOURCE-REPAIR-ORDER.md` §4.**
 **What this audit does NOT certify.** That every number in the document is correct, or that the KB
 agrees with it. The digit gate catches total numeral loss only; the corroboration in §5 covers the
 facts actually checked, not the document as a whole. Coverage of names is not coverage of meaning.
+
+---
+
+## 7. 2026-11-27 — re-extraction with superscript runs marked
+
+**Why.** The 2026-08-24 captures join every superscript run onto the text before it. Recorded
+first for Table 25 as F-332 (`CONFIRMED`, `engineering/operations/P2KB-CORRECTION-FINDINGS.md:1198`).
+The run below measures the whole class in this document: **49 superscript runs** in 44 tokens
+(adjacent runs form one), every one a footnote or table-note mark (`1`, `2` or `3`; seven tokens
+end in a superscript space); none is an exponent.
+
+**New artifacts** (beside the old ones, which are not edited; mapping and line-number rules in
+`SUPERSEDED-BY-2026-11-27-REEXTRACTION.md`):
+
+| New file | Mode | Mirrors |
+|---|---|---|
+| `p2-hardware-manual-text-2026-11-27.txt` | `--text-out`, 1,908 lines | `p2-hardware-manual-text.txt` (1,907 lines) |
+| `complete-tables-reference-2026-11-27.md` | `--tables-out`, 506 lines, 53 tables | `complete-tables-reference.md` (496 lines) |
+
+```
+python3 engineering/tools/extraction/docx_walk.py \
+    "engineering/ingestion/sources/p2-hardware-manual/Propeller 2 Hardware Manual - 20221101.docx" \
+    --mark-superscript \
+    --text-out engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt \
+    --tables-out engineering/ingestion/sources/p2-hardware-manual/complete-tables-reference-2026-11-27.md
+```
+
+The tables file carries one block written by hand: the reading of Table 25 (`:317-324`),
+reconciliation R1/R2 of `sources/p2-datasheet/complete-tables-reference.md:49-50`, with the
+table's own footnote 1 (*"OUT signal overridden"*, new text `:1061`) as the reading.
+
+### 7.1 The fusion audit — `engineering/tools/validation/audit-docx-superscript-fusion.py`
+
+**Method.** It parses `word/document.xml` itself (it does not import the walker). A superscript
+run is a `w:r` whose own `w:rPr` sets `w:vertAlign w:val="superscript"`; adjacent ones form one
+token. For each token it takes up to 14 characters of the token's own paragraph on each side and
+looks for that window in the captures, whitespace collapsed, as `^{…}` (marked) and as bare text
+(fused); a window that reaches its paragraph's edge must meet a non-alphanumeric character there.
+
+| Captures | `w:r` | superscript runs | marked | fused occurrences | exit |
+|---|---:|---:|---:|---:|---:|
+| old text + old tables (the control) | 5,637 | 49 | **0 of 49** | 77 | **1** |
+| old text alone | 5,637 | 49 | 0 of 49 | 44, one per token | 1 |
+| new text + new tables | 5,637 | 49 | **49 of 49** | **0** | **0** |
+| new text alone | 5,637 | 49 | 49 of 49 | 0 | 0 |
+| new text + old tables (mixed control) | 5,637 | 49 | 49 of 49 | 33, all in the old tables file | 1 |
+
+**The control's list contains every known instance:** `P611 | P601 | P591` (old text `:272`,
+old tables `:63`); `INA1`, `INB2` (`:368`, tables `:99`); `Pin Output1`, `OE2` (`:831`, tables
+`:192`); `ADC, Pin 1x 3` ×4 (`:834`, tables `:195`); and F-332's ten values `001001` `001011`
+`001101` `001111` `010001` `010011` `010101` `110111` `111001` `111101` (old text `:1030-1036`,
+`:1053`, `:1054`, `:1056`; old tables `:287-293`, `:310`, `:311`, `:313`). Beyond those it lists
+`⇧2` ×2 (Table 5, `:277-278`), Table 5's footnotes (`:281-282`), `PC Increment 1` and its note
+(`:324`, `:330`), Table 9's notes (`:371-372`), `20 MHz+1` and its note (`:595`, `:598`), Table 18's
+three in-table notes (`:836`), `Live 1` / `Clocked 2` (`:849`) and their notes (`:876`, `:878`),
+Table 25's note (`:1060`), `Post-diff ENOB1` ×2 (`:1278`) and its note (`:1297`), and
+`($3D)1` (`:1600`) with its note (`:1603`).
+
+### 7.2 The walker — `engineering/tools/extraction/docx_walk.py`
+
+New: `--digest`, `--mark-superscript`, `--text-out`, `--md-out`, `--tables-out`. The capture modes
+read the XML through `walk_full()`; `walk()` gained only a `mark_superscript` argument, off by
+default. **The `walk()` items are unchanged with the new flags off**, by digest (`--digest`, a
+sha256 over the `repr` of each item). The "before" column was taken with `--digest` as the only
+change to the file; the "after" column with every new flag present in the code and off on the
+command line.
+
+| DOCX | before | after (flags off) | equal |
+|---|---|---|---|
+| `p2-hardware-manual/Propeller 2 Hardware Manual - 20221101.docx` | `ad83a745…b1cf6565` | `ad83a745…b1cf6565` | yes |
+| `pasm2-manual/Propeller 2 Assembly Language (PASM2) Manual - 20221101.docx` | `b5bdff2d…15f4cadf` | `b5bdff2d…15f4cadf` | yes |
+| `silicon-doc/Parallax Propeller 2 Documentation v35 - Rev B_C Silicon.docx` | `21c00bf9…c44b6278` | `21c00bf9…c44b6278` | yes |
+| `spin2-v55/Parallax Spin2 Documentation v55.docx` | `098e425a…a66192f3` | `098e425a…a66192f3` | yes |
+| Hardware Manual with `--mark-superscript` (control) | — | `5ba28c35…6303ad2f` | **differs**, as it must |
+
+Full digests: Hardware Manual `ad83a74501cf1a9d7c3ceaf0af7bd00be6e0abce6cfe38c9beda7d55b1cf6565`;
+PASM2 Manual `b5bdff2d74de69f53a39b09c6de9a023fa8dc9e47c8a6352e27497ee15f4cadf`; Silicon Doc
+`21c00bf993e5a15795db64c2d776eee2a9901856f9e3b4e1ddb690c2e44b6278`; Spin2 v55
+`098e425ae94bc781ad18a5e1040ef26c0f2616a218382c1f7f5eea4ba66192f3`; Hardware Manual marked
+`5ba28c35854e61567dd7999727a5f90e3f99df1d820bac04495dfe136303ad2f`.
+
+**The two capture forms reproduce the old captures exactly.** Rendered with `--mark-superscript`
+off, `--text-out` differs from `p2-hardware-manual-text.txt` by its one header line only, and
+`--tables-out` differs from `complete-tables-reference.md` by its title line only (`diff`, 0 other
+lines). The form rules this fixed, all read from the old files: a styled paragraph is
+`### [Style] text` with its text right-stripped; a cell's non-blank lines (paragraphs, and lines
+broken inside one) are joined ` / ` and the joined cell is stripped at its ends only, so aligned
+spacing inside it is kept; a merged cell is padded with empty cells to its span.
+
+### 7.3 Second witness — footnote heuristics over the old capture
+
+A single-use script (session scratchpad, not kept) applied three tests to the old captures,
+blind to the DOCX formatting: **A** a pure-digit value one digit wider than its column's usual
+width; **B** a pin above P63; **C** a token whose trailing digit, or a cell whose last word, is a
+footnote number printed below (or inside) its table. **38 candidates in the old text, 3 in the
+old tables file; nothing beyond the fusion audit's list.** The candidates not in that list are
+genuine values, read at the DOCX (no superscript run there): Table 10's `%PPPP` values `10`..`15`
+(old text `:575`, decimal 0..15 of a 4-bit field) and the filter names `SINC2` / `SINC3`
+(`:1277`). Six-digit values that really are six digits are untouched, e.g. Table 38's
+`Code (6-bit) Binary` row `111110` … `100011` (old tables `:415`) and Table 18's `100000_OHHHLLL`,
+6 + 7 characters of the 13-bit `M[12:0]` field (old tables `:194`).
+
+### 7.4 Parity and the digit-density gate
+
+**Parity.** Each whole `^{…}` token was removed from the new file (Python `re.sub(r'\^\{[^}]*\}', '', text)`)
+and the old file diffed against the result.
+
+| Pair | old-only lines | new-only lines | every difference is |
+|---|---:|---:|---|
+| `p2-hardware-manual-text.txt` → `-2026-11-27.txt` | 33 | 34 | a fused superscript digit present only in the old file (each one in §7.1's list), plus the one header line |
+| `complete-tables-reference.md` → `-2026-11-27.md` | 23 | 33 | the same, plus the title line, one header line and the 9-line Table 25 reading |
+
+No other line differs: the re-extraction changed nothing but the 49 marks.
+
+**The old walker's `walk()` items, recomputed independently.** The committed walker (`git show
+HEAD:engineering/tools/extraction/docx_walk.py`, before this change) was imported from a scratch
+copy and the same sha256 taken over its `walk()` items on all four DOCX; each equals the "after"
+column of §7.2.
+
+**Digit density.** `audit-extraction-digit-density.py --all`: `CLEAN 70 artifact(s)`, up from 68 by
+exactly the two new files (new text 75.6 %, new tables 71.2 %). The tool's artifact test now
+ignores a trailing `-YYYY-MM-DD` run date before the extension; before that it did not collect
+re-extractions named `<old-stem>-<run date>.<ext>`, and the count stayed at 68.
+
+### 7.5 Gap ledger and errata, this source
+
+- **Moved OPEN→ANSWERED:** none. The re-extraction changes only how the 49 marks are written; it
+  adds no text.
+- **Re-tested and left open:** G-002 (`PARTIAL`, `KNOWLEDGE-GAPS.md:30`) — its cited lines (old
+  `:1080`, `:1084`, `:1091`, `:1094`) carry no superscript; the only ENOB mark in the document is
+  the ADC table's (`Post-diff ENOB^{1}`, note *"ENOB = Effective…"*, new text `:1279`, `:1298`),
+  not a DAC-dither figure. G-029 (`STILL-UNKNOWN`, `:57`) — old `:379` and `:383-388` carry no
+  superscript; the nearest marks are Table 9's debug-interrupt notes, not a Lookup RAM mechanism.
+- **Re-tested, status unaffected, locator re-anchored:** G-026 (`ANSWERED`, `:54`) and E-014
+  (`CONFIRMED`, `SOURCE-ERRATA.md:514`) cite the boot table at old `:272-274`, whose header row is
+  a fused line; both entries already name the columns `P61 / P60 / P59`; new text `:273-275`.
+  E-029 (`CONFIRMED`, `SOURCE-ERRATA.md:877`) cites old `:276` and `:1595`, neither fused; new
+  `:277` and `:1596`.
+- **New errata or gaps:** none. Each of the 49 marks reads as a footnote of its own table or
+  paragraph.
+
+### 7.6 Fused values elsewhere
+
+Each fused string in §7.1's list was searched (`grep -rF`; the ten Table 25 values also as words,
+`grep -rwE`) over this folder, over `sources/pasm2-manual/` and over the served KB
+`deliverables/ai/P2/` (a comparison, no edit). Strings: `P611`, `P601`, `P591`, `⇧2`, `INA1`,
+`INB2`, `PC Increment 1`, `20 MHz+1`, `Pin Output1`, `| OE2 |` (and `OE2` as a word),
+`ADC, Pin 1x 3`, `Live 1 / Clocked 2`, `Post-diff ENOB1`, `($3D)1`, each Table 25 value with its
+mode name (`001001 | pulse` … `111101 | async`) and the leading number of each note (`1 OUT signal
+ov`, `1 ENOB = Effect`, `1 The equal sig`, `1 Development b`, `2 Built into mi`, `1 PC is the Pro`,
+`1 Also debug int`, `2 Also debug int`, `1 Designed to r`, `1 OUT means outp`, `2 OE is digital`,
+`3 if OUT bit = 1`, `1 used for feedb`, `2 signal updates`).
+
+- **This folder:** only the two 2026-08-24 captures carry them; this audit and the SUPERSEDED-BY
+  note quote them to name the defect. `hardware-manual-2022-extraction.md`, the two
+  `hardware-manual-audit-*.md` files and `assets/` carry none.
+- **Served KB:** no hit. The one near-hit is `%010001` in
+  `language/spin2/patterns/implementation/spin2_cog_management.yaml:21`, a COGINIT mode value, as
+  F-332 records. A control in the same command form finds the correct forms `%00100` and `P61` in
+  10 served files under `architecture/` (among them
+  `smart-pins/smart-pin-00100-pulse-cycle-output.yaml` and `boot-rom/boot-pattern-selection.yaml`).
+
+**What this section does not certify.** That nothing else in the old captures is wrong. The
+fusion audit and the heuristics cover superscript runs and values that look like fused
+footnotes; the form check covers the form, not each value.

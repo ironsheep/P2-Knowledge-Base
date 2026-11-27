@@ -148,6 +148,9 @@ def measure(path):
 
 
 def is_artifact(name):
+    # A re-extraction lands beside the capture it supersedes as
+    # `<old-stem>-<YYYY-MM-DD>.<ext>`; the run date is not part of the form.
+    name = re.sub(r"-\d{4}-\d{2}-\d{2}(\.[A-Za-z0-9]+)$", r"\1", name)
     if name.endswith(TEXT_SUFFIXES):
         return True
     if name.endswith(CURATED_SUFFIXES) and name.startswith(CURATED_PREFIXES):
