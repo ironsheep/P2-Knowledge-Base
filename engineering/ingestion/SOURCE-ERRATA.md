@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-040`**
+> **Next erratum ID: `E-041`**
 
 ## What this register is for
 
@@ -122,6 +122,7 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-037 | Propeller 2 Documentation v35 **against** P2 Hardware Manual | the USB receiver status word: bit [6] at **SE0 > 2** against **> 3** bit periods, and bits [3]–[0] defined as steady state / SE0 / K / J against SE1 / SE0 / K / J with different set times | serves the Silicon Doc's bits, names the manual's | `CONFIRMED` |
 | E-038 | Propeller 2 Documentation v35 **against** P2 Hardware Manual | the `%TT` table's DAC-mode rows (`%00001`…`%00011`): *"OUT enables ADC in DAC_MODE"* against *"OUT enables DAC in DAC_MODE"* | follows the Silicon Doc's ADC wording; the served erratum E6 covers the DAC-noise mode only (F-696) | `CONFIRMED` |
 | E-039 | Propeller 2 Documentation v35 **and** PASM2 Manual | GETXACC is described as capturing into holding registers and **clearing** | diverges: `getxacc.yaml` serves the measured behaviour; `cog_state.yaml:397` still says "clears X and Y" | `CONFIRMED` |
+| E-040 | Propeller 2 Documentation v35 **and** P2 Hardware Manual **against** ROM Booter v33_01j | the boot-pattern tables mark P60 *ignored* on the flash rows; after a failed flash boot the ROM tests P60 and a pull-up starts the microSD boot | follows the tables in `boot-pattern-selection.yaml`'s rows, diverges in its own prose (F-721) | `CONFIRMED` |
 
 ---
 
@@ -1160,6 +1161,38 @@ what the instruction does. Erratum.
 statement; `architecture/cog_state.yaml:397` (`ended_by`) still says "GETXACC clears X and Y" (the
 evidence-trust plan's S-41, a Phase 2 change); grepped 2026-11-13. Found by the evidence-trust study
 (rows 9 and 41); filed 2026-11-13 («#479»).
+
+---
+
+## E-040 — the boot-pattern tables mark P60 "ignored" on the flash rows; when the flash boot fails, the ROM reads P60 and boots the microSD card · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Hardware Manual**, Nov 1, 2022 release | Operation, Boot Up, the Boot Pattern table (columns P61, P60, P59), rows 3 and 4 | `⇧ \| ⨯ \| ƒ \| Program from serial within 100 ms or boot from flash.  If fails, program from serial within 60 s window.` and `⇧ \| ⨯ \| ⇩ \| Fast boot from flash; no serial.  If it fails, shutdown.` | `sources/p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt:276-277` |
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | BOOT PROCESS, Table 36 *Boot Pattern Set By Resistors*, rows 4 and 5 | P61 *pull-up*, P60 *ignored*, P59 *none* — *"Serial window of 100ms, then SPI flash. If SPI flash fails then serial window of 60s."*; P61 *pull-up*, P60 *ignored*, P59 *pull-down* — *"SPI flash only (fast boot), no serial window. If SPI flash fails then shutdown."* | `sources/silicon-doc/silicon-doc-text.txt:4757-4768` |
+| Against (the code that runs) | **Parallax Propeller 2 ROM Booter** v33_01j | the pin checks; after the SPI load | *"If pull-up on spi_cs then try to load from SPI memory"* → `jmp #try_spi`; after the load, *"If SPI failed, check for pull-up on spi_ck (also sd_cs)"* → `if_nz_and_c jmp #@_start_sdcard`, else `jmp #try_serial` (`spi_cs` = P61, `spi_ck` = P60, `spi_di` = P59) | `sources/rom-booter/rom_booter_v33_01j.lst:224-226`, `:286-291`, pins `:135-137` |
+| Against (the code that runs) | same | `try_serial`, where the P59 test decides serial or shutdown | *"Try serial if no pull-down on spi_di / else, run SPI program if valid or float SPI pins and shut down"* | `sources/rom-booter/rom_booter_v33_01j.lst:318-334` |
+
+**OUR FINDING.** On both flash rows the tables say P60 does not matter. In the ROM it matters when the
+flash boot fails: with P61 pulled up, a failed SPI load (no SPI memory, or a bad checksum) is followed
+by the P60 pull-up test, and a pull-up there starts the microSD boot before `try_serial` is reached.
+So with a pull-up on P60 the "if it fails" outcome of each flash row is not what the table states
+(serial window, or shutdown) but a microSD boot attempt first. E-029 (`CONFIRMED`, `SOURCE-ERRATA.md:877`)
+records the same listing lines against the Silicon Doc's booter prose and judges the two tables right
+on how fast boot is *selected*; this row is about the *failure* outcome those cells state, which E-029
+does not file.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — a note on the flash rows (or a
+P60 column value for the failure path) removes it. Erratum.
+
+**Evidence tier:** the ROM booter listing (Parallax's running code); no bench run cited. · **Reached
+our KB?** **Follows the documents in the table and diverges in the prose of the same page:**
+`architecture/boot-rom/boot-pattern-selection.yaml:41-51` serves both flash rows with `p60: any` and
+"If flash fails: serial 60 s" / "If flash fails: shutdown", while its `without_a_p59_pullup` text
+(`:69`) says *"If the probe finds no program, the ROM then checks P60. A pull-up found on P60 starts
+the microSD card boot."* The served conflict is F-721 (`P2KB-CORRECTION-FINDINGS.md`). Grepped
+2026-11-27. Found by the ROM booter audit of record
+(`sources/rom-booter/rom-booter-complete-extraction-audit.md`, claim B14); filed 2026-11-27.
 
 ---
 

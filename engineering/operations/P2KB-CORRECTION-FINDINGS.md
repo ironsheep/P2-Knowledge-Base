@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-721`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-722`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -77,6 +77,34 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the ROM booter audit of record (2026-11-27) — F-721
+
+### F-721 — the boot-pattern page serves both flash rows with `p60: any` and a flash-failure outcome of serial or shutdown; its own prose, and the ROM, put a microSD boot first when P60 is pulled up — `CONFIRMED` (found 2026-11-27, E-040)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`architecture/boot-rom/boot-pattern-selection.yaml:41-45` (`p61: up`, `p60: any`, `p59: float`,
+fallback "If flash fails: serial 60 s") and `:47-51` (`p61: up`, `p60: any`, `p59: down`, fallback "If
+flash fails: shutdown") follow the two documents' tables. The same page's `without_a_p59_pullup`
+(`:69`) says *"If the probe finds no program, the ROM then checks P60. A pull-up found on P60 starts
+the microSD card boot."*, which is what the ROM does: after a failed SPI load it tests P60 and jumps to
+`_start_sdcard` on a pull-up before `try_serial` (`sources/rom-booter/rom_booter_v33_01j.lst:286-291`,
+`:318-334`). The document side is E-040 (`CONFIRMED`, `engineering/ingestion/SOURCE-ERRATA.md`).
+Class search `grep -rn -i 'flash fails\|p60: any' deliverables/ai/P2 --include=*.yaml` (every hit
+opened): the two rows above and `:35-39` (`p61: any`, `p60: any`, `p59: up`, "Serial only", which goes to
+serial before any P61 or P60 test, `lst:220-221`; not wrong); `hardware/edge-standard-module.yaml:234-235`
+and `hardware/edge-32mb-module.yaml:218-219` quote the Edge guide's switch table ("If SPI flash fails
+then serial window of 60 seconds" / "then shutdown"), the board guide's own wording, against the same
+listing fact.
+**Proposed correction:** on the two flash rows, the fallback becomes: if flash fails and P60 is pulled
+up, the ROM tries the microSD card first; otherwise serial 60 s (row 3) or shutdown (row 4) — with
+`lst:286-291` cited; `p60: any` stays for how the row is *selected*. The two Edge module pages keep
+the guide's text and gain a note, citing `lst:286-291`, that after a failed flash load a pull-up on
+P60 starts the microSD boot first (whether that board pulls P60 up is the guide's to state, not ours).
+Code-difference test: met. An agent writing a fast-boot product with a microSD socket on P58-P61 expects
+a failed flash to shut the chip down; with the correction it knows the ROM will try the card first.
 
 ---
 
