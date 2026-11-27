@@ -73,7 +73,7 @@ documents conflict**, in front of us, in one register.
   `.claude/doctrine-overlay.md`, *Only a revision of a Parallax official document carries documentary
   trust*. It supersedes, for the designer, the 2026-10-01 "framed as approximate" outcome.
 - **Stephen's boards.** *"info that i provide about my boards is ground truth quality"* — 2026-11-25,
-  re-affirming admission route 2 (2026-10-10). "Designer" in `AUTHORITATIVE-SOURCES.md` :515, :550–556
+  re-affirming admission route 2 (2026-10-10). "Designer" in `AUTHORITATIVE-SOURCES.md` :486, :515, :550–556 (and `README.md:74`)
   means Stephen and is **not** touched by §8.
 - **Agent output.** Indicators only, never evidence — 2026-11-13 (overlay, *An input is ranked by who
   produced it*).
@@ -696,7 +696,8 @@ Each hit gets one disposition:
   - :499–500 — remove the tiebreaker.
   - :505 — the Silicon Doc row names the document revision as the authority, not the person.
   - :509 — `chip-gracey-clarifications` becomes a hint.
-  - Not touched: :515, :550–556 (Stephen's boards).
+  - Not touched: :486 (the HUB75 alias row, "from the designer's schematic"), :515, :550–556
+    (Stephen's boards).
 - Under `external-inputs/forum-threads/`, which are ingestion records and change through an
   `ingest-source` record (§ Standing rulings): `FORUM-THREAD-INGESTION-POLICY.md` §1 and its rules at
   :62, :71–72, :97–101; each thread's `INGEST.md` participant table; `forum-threads/README.md` rows. Chip's posts
@@ -734,14 +735,20 @@ Each hit gets one disposition:
   Nothing is edited.
 
 **Verify.** *Normal:* every listed line re-reads consistent with the ruling. *Edge:* "designer" meaning
-Stephen is left intact; the negative control is grep showing :515/:550–556 unchanged, and the
-dashboard's p2-hub75-adapter row (`README.md:74`) unchanged.
+Stephen is left intact; the negative control is grep showing :486/:515/:550–556 unchanged, and the
+dashboard's p2-hub75-adapter row (`README.md:74`) unchanged. *Error:* a designer-only claim found in
+served YAML is filed, not removed (YAML hold).
 
 *Revision 2026-11-27 (cause 3, a premise unmeasured):* the Edge's control set assumed that Stephen's
-"designer" lines were only in `AUTHORITATIVE-SOURCES.md`. The dashboard row `README.md:74` reads *"by
-the board's designer (Stephen, Iron Sheep Productions)"*, and it is added. Found by the round-9 set
-audit (check 6). «#497» is fixed in place (§1). *Error:* a
-designer-only claim found in served YAML is filed, not removed (YAML hold).
+"designer" lines were only `AUTHORITATIVE-SOURCES.md` :515 and :550–556. Two more are added:
+- the dashboard row `README.md:74`, which reads *"by the board's designer (Stephen, Iron Sheep
+  Productions)"* (round-9 set audit, check 6)
+- the HUB75 alias row `AUTHORITATIVE-SOURCES.md:486`, *"from the designer's schematic"* (round-15 set
+  audit)
+
+`:91` ("a designer's forum estimate") is not Stephen's and stays in scope. «#497» is fixed in place
+(§1). *(The Error clause above was split off by this revision's first insertion and is restored to
+the Verify paragraph.)*
 
 ## 9. File the known bench-versus-document conflicts
 
@@ -1501,6 +1508,24 @@ item; 5 MINOR.** Checks 1–5, 7, 10 and 12 passed. Fixed in place:
 - *Minor:* `:1604` is quoted in its own words. The parity step removes each whole `^{…}` token.
   «#519»'s second phase amends the Hardware Manual note. Planning Gate 5's path sentence is
   corrected. «#495» names its audit of record.
+
+**Round 15 (fresh read-only agent, 2026-11-27): 1 MATERIAL finding, 3 MINOR; every other check
+passed, and every round-14 fix held.**
+- *MATERIAL:* `AUTHORITATIVE-SOURCES.md:486` (the HUB75 alias row, "from the designer's schematic")
+  is a Stephen line missing from the control. → Added in §8, in Standing rulings, in the rules
+  file §2 and in «#497». The same edit restores §8's *Error* clause, which the round-9 fold's
+  revision line had split off.
+- *MINOR, all fixed:*
+  - «#519» defines a superscript run as a `w:r` whose own `w:rPr` carries it.
+  - «#513»'s tokens drop table pipes.
+  - «#497» states each Q row as open in its State column.
+- The arbiter re-measured the counts the auditor could not: 49 of 5,637 `w:r` and 230 of 25,163, by
+  XML parse.
+- **Not re-audited.** These fixes add two line numbers and two definitions. They re-cut, re-order and
+  rewrite nothing, so the set-audit brief's re-run condition is not met.
+
+**Set verdict, 2026-11-27: SET READY.** The open-question queue is empty, and every finding of
+rounds 9–15 is fixed. 25 live tasks, seq 2–35.
 
 **Entry baseline re-taken 2026-11-27** on the tree at `d70f5e1f`, which differs from the 2026-11-25
 baseline only in planning files. Unchanged:

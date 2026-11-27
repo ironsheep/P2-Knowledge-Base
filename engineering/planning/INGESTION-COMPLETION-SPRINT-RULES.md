@@ -34,7 +34,8 @@ its section there for the *why*. This file is the *how* that every task shares.
 - Only a revision of a Parallax official document carries documentary trust. **Chip Gracey's
   clarifications, forum posts and comments are hints that would need proving** (bench, or a Parallax
   document revision). A hint is never cited as a source of a fact.
-- "Designer" meaning **Stephen** (his own boards, `AUTHORITATIVE-SOURCES.md` :515, :550–556) is
+- "Designer" meaning **Stephen** (his own boards, `AUTHORITATIVE-SOURCES.md` :486, :515, :550–556, and the dashboard's
+  HUB75 row, `engineering/ingestion/README.md:74`) is
   ground truth and is never touched.
 - Agent output is an indicator only, never evidence (2026-11-13).
 - For what the chip *does*, an accepted bench result (EF-NNN) outranks a document. For what Parallax
