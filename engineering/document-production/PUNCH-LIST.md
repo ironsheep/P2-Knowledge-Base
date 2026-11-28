@@ -358,6 +358,33 @@ the same kind of site. Not fixed by rewording — which line a span ends depends
 
 ---
 
+## Designer-sourced statements with no Parallax line, in seven documents without their own punch list — OPEN
+
+Found 2026-11-27 by `engineering/ingestion/central-analysis/DESIGNER-PROVENANCE-AUDIT.md` §7, which holds
+each item's evidence (Chip Gracey's forum posts and clarifications are hints, not sources; ruling
+2026-11-25). Recorded here because these documents keep no `PUNCH-LIST.md` of their own; move each to its
+document's list if one is created. For the next documentation pass (documentation suspended 2026-10-15).
+
+- **P2AN002** (`P2AN002.md:342`, `:383`): "~3 ms at 250 MHz", "~700 µs" and "79 longs" are designer
+  figures with no document or bench result (PL-1).
+- **P2AN005** (`P2AN005.md:60`): cites "Chip Gracey clarification" as its source; Spin2 v55 states the
+  fact (`spin2-v55-text-2026-11-27.txt:273`, `:2881` per the audit) — cite that (PL-2).
+- **deSilva** (`COMPLETE-OPUS-MASTER.md:1614`, `CHANGELOG.md:213`): ALTx "identical in cog-exec and
+  hub-exec" — the Silicon Doc only leaves ALTx off the hub-exec forbidden list (PL-4); `:210-211` — the
+  Chip Gracey epigraph has no source (PL-13).
+- **I/O & Smart Pins** (`chapter-09-pwm-output.md:37-52`, `CHANGELOG.md:69`): "a complementary pair is
+  always two Smart Pins … dead-band in software" — the Silicon Doc lists no complementary mode, nothing
+  states the rest (PL-5; the served side is F-724); `chapter-16-adc.md:493` — the microphone-needs-no-bias
+  claim goes beyond `silicon-doc-text.txt:115` and EF-024 (PL-7).
+- **XBYTE guide** (`xbyte-body.md:992`, `:1062`, `:1110`, `:2389`, `:2562`): "genuine don't-care" /
+  "ignored in 256 mode" for the mode operand's bit 1 is in no document or bench result; the Silicon Doc's
+  table shows it as `x` (undefined) (PL-6).
+- **P2AN001** (`P2AN001.md:245`): the three-pin technique is the designer's forum technique; say that no
+  document or bench result states it (PL-11; the served side is F-725).
+- **P2AN004** (`P2AN004.md:333`): "a few ppm" is a forum-derived figure (PL-12).
+
+---
+
 ## Front-matter `\markboth{}{}` missing in four manuals — OPEN
 
 **Status:** ⏳ Open — relocated here 2026-08-15 from a stale auto-memory during the Sprint-2
