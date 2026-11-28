@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-048`**
+> **Next erratum ID: `E-049`**
 
 ## What this register is for
 
@@ -130,6 +130,7 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-045 | P2 Spec Sheet (10/13/2021) **against** P2 Datasheet (2022/11/01) | the DAC's 3 ns paired with 75 ohm against the Datasheet's 120-ohm (3ns); 75 Ω is the Datasheet's separate 2.0 V mode | never carried (KB serves the Datasheet's pairing) | `CONFIRMED` |
 | E-046 | Propeller 2 Documentation v35 **against itself** | `ZCONT` for `XCONT` (events 10, 11) and `SETXFREQ` for `SETXFRQ` (the Goertzel note) | never carried | `CONFIRMED` |
 | E-047 | Propeller 2 Documentation v35 **against itself** | eight CORDIC prose lines print `D/#,S,#`; its QMUL line and encoding table give `D/#,S/#` | never carried | `CONFIRMED` |
+| E-048 | P2 Edge Mini Breakout (#64019) guide **against itself** | §6 says all 64 I/O pins reach an accessory header (and a figure shows a P48-P55 header); the guide's overview, features and drawings give 40 pins on five headers | follows the right statements (40 pins) | `CONFIRMED` |
 
 ---
 
@@ -1353,6 +1354,30 @@ bit and the section's own QMUL line show; `S,#` is a slip repeated on the eight 
 **Evidence tier:** the document against itself. · **Reached our KB?** **Never carried** (`grep -rl
 'D/#,S,#'` over `deliverables/ai/P2/`, 2026-11-27). Found while reconciling the Silicon Doc's legacy
 analysis files; filed 2026-11-27.
+
+---
+
+## E-048 — the P2 Edge Mini Breakout guide says each of the 64 I/O pins connects to an accessory header; its own overview, features and drawings give 40 pins on five headers · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **P2 Edge Mini Breakout Board (#64019)** guide v1.1, 11/30/2020 | p.5, §6 *I/O Pin Accessory Headers (with 5V output)* | *"With the P2 Edge Module plugged in, Each of the Propeller 2's 64 smart I/O pins connect to an accessory header, in specific groups of eight."* | `sources/edge-mini-breakout/edge-mini-breakout-text.txt:176-180` |
+| Against (same document) | same | p.1 overview; p.2 features | *"Forty of the P2 Edge Smart I/O pins are available at five 0.1" pin header sockets …"*; *"40 Smart I/O pins brought out to 0.1" 2x6 way P2 accessory headers"* | `:18-20`; `:35` |
+| Against (same document) | same | p.1, P32-P55 | reached *"by adding jumper wires on the bottom side of the PCB to the mini prototyping"* areas, not a header | `:26` |
+
+**OUR FINDING.** Five headers of eight I/O pins carry 40 pins (P0-P31 and P56-P63); P32-P55 are not on
+a header. The §6 sentence reads as if it was carried over from a board that brings all 64 out. The
+p.5-p.6 figure of a P48-P55 header (image object 36 in the guide's image catalog) shows a header this
+board does not have, the same slip in a picture.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** the document against itself (three statements and the p.10 drawings against one
+sentence and one figure). · **Reached our KB?** **Follows the right statements** —
+`hardware/edge-mini-breakout.yaml:28`, `:31`, `:38-41` serve 40 accessible pins and P32-P55 not on
+headers (grepped 2026-11-27). Found by the Edge Mini Breakout re-extraction
+(`sources/edge-mini-breakout/edge-mini-breakout-complete-extraction-audit-2026-11-27.md`); filed
+2026-11-27.
 
 ---
 

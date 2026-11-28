@@ -1,0 +1,4 @@
+"Symbol","Quantity","Recommended","Maximum","Units"
+"5 VDC","DC Barrel Jack Supply Voltage †","5","5.5","V"
+"P0 - P63","Any I/O Pin","3.3","3.6","V"
+"RESn","Reset input, active low","3.3","3.6","V"
