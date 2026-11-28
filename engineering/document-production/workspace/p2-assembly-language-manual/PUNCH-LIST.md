@@ -4,6 +4,17 @@ This document catalogues narrative improvements to add more detail in future rev
 
 ---
 
+## ALTx "operate identically in cog-exec and hub-exec" has no source beyond "not forbidden" (OPEN)
+
+Found 2026-11-27 by `engineering/ingestion/central-analysis/DESIGNER-PROVENANCE-AUDIT.md` §7 (PL-3).
+`part-i/chapter-06-address-modes.md:471` (and `CHANGELOG.md:295`) says the ALTx instructions operate
+identically in both modes. The Silicon Doc's HUB EXECUTION section (`silicon-doc-text.txt:353-358`) only
+lists what cannot be used in hub execution, and no ALTx is on it; no document states that they behave
+identically there. Re-word to what the document supports ("not in the hub-execution forbidden list"). For
+the next documentation pass.
+
+---
+
 ## Hub RDLONG/WRLONG "shapes" timing — hardware study TABLED (OPEN)
 
 **Status:** ⏳ Tabled 2026-07-21 — the RDLONG half is measured on real P2; parked pending a decision to pursue hub-timing enrichment. (Was todo #203; relocated here as it has no pending action.)
