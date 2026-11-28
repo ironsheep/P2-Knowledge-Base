@@ -1,0 +1,696 @@
+# Topic keyword lists and the formal-set manifest for sweep-topic-matrix.py.
+#
+# What this file is
+#   The fourteen topics of the formal-set conflict sweep, each with the
+#   keywords that find the passages where a document speaks to it; the
+#   formal set itself (one label per document, with its current capture);
+#   the two companion datasheets, which join only on their own chip's facts;
+#   the tool's controls; and the reach checks, which test that each topic's
+#   keywords reach the passages of the document-against-document errata.
+#
+# How a keyword is matched
+#   Each keyword is a Python regular expression, matched against one line of
+#   a capture at a time, after every superscript mark `^{...}` is removed
+#   (so `PLL^{1}` is read as `PLL` and `00100^{1}` as `00100`).
+#   `any_case` keywords ignore case; `exact_case` keywords do not.
+#   Instruction mnemonics and Spin2 names are `exact_case` and upper case:
+#   the documents print them in upper case in prose and tables, while code
+#   examples (and the ROM listing's code) are mostly lower case. A lower-case
+#   code line therefore does not count as the document speaking to a topic;
+#   its comments and prose do.
+#   A line counts once per topic however many keywords it matches. A line may
+#   count for several topics.
+#   An `exclude` pattern, where given, removes a line from that topic.
+#
+# What "speaks to a topic" means here
+#   A document speaks to a topic when it has at least `min_hits` hit lines on
+#   it. The count is an indicator for sizing the sweep, not a reading: a
+#   topic-pair the sweep reads and finds silent is recorded SILENT.
+#
+# Paths are relative to the repository root.
+
+min_hits: 1
+
+# Hit lines no more than this many lines apart in one capture are counted as
+# one passage (a table, a list, a paragraph wrapped over lines).
+passage_gap: 3
+
+# Lines no topic counts. The ROM listing carries TAQOZ, a Forth system:
+# its dictionary entries (byte N, "WORD") and its stack comments
+# ( a b -- c ) name Forth words, not statements about the chip.
+exclude_all:
+  - 'byte\s+\d+(\+im)?,\s*"'
+  - '\(\s+([^()]*\s)?--\s[^()]*\)'
+
+# A topic whose pair count is above this is split by sub-topic (never sampled).
+# 100 pairs is k >= 15: only the topics that the board and add-on guides join
+# in numbers pass it. A board guide speaks there to facts of its own board,
+# which no guide for another board states, so the split puts each such fact
+# with the documents that describe the same hardware. Topics between 45 and
+# 100 pairs (k 11-14) are chip documents plus a few board feature lists, and
+# are read whole.
+split_threshold_pairs: 100
+
+topics:
+  1:
+    name: instruction encodings and flags
+    exact_case:
+      - '\bEEEE\b'                          # encoding condition field
+      - '\b[DS]{9}\b'                       # DDDDDDDDD / SSSSSSSSS operand fields
+      - '\bCZ[IL]\b'                        # effect / immediate bits
+      - '\b[DS]/#'                          # D/# and S/# operand forms
+      - '\{#\}[DSA]\b'                      # {#}D, {#}S syntax
+      - '\bD,\s*\{#\}S\b'
+      - '\b[CZ] = '                         # flag-effect statements
+      - '\{(WC|WZ|WCZ|ANDC|ANDZ|ORC|ORZ|XORC|XORZ)\b[^}]*\}'
+      - '\bIF_[A-Z0-9_]+\b'                 # condition codes
+      - '\b_RET_\b'
+      - '\b[DS]\[\d+(:\d+)?\]'              # operand bit fields, e.g. S[19:0]
+      - '\bregister(/#)? = [A-Z]'           # alias list form
+    any_case:
+      - '\bencod(ing|ings|ed)\b'
+      - '\bopcodes?\b'
+      - '\b(C|Z|carry|zero) flags?\b'
+      - '\bcondition(al)? (code|field|execution|prefix)e?s?\b'
+      - '\binstruction (word|field|format|encoding)s?\b'
+      - '\baliases\b'
+  2:
+    name: instruction timing
+    exact_case:
+      - '\bILLEGAL\b'                       # timing cell for a disallowed mode
+      - '(^|\]\s|\s{2,})\d+(\s*or\s*\d+)?(\s*(\.\.\.|–|-)\s*\d+)?\s*/\s*(\d+(\s*or\s*\d+)?(\s*(\.\.\.|–)\s*\d+)?|same|ILLEGAL)\s*$'
+                                            # a clocks cell: cog / hub, e.g. "4 / 13...20"
+      - ',(same|ILLEGAL),'                  # the CSV's clock columns
+      - '\b\d+\.\.\.\d+\b'                  # three-dot clock ranges, e.g. 5...12
+    any_case:
+      - '\bclock cycles?\b'
+      - '\b\d+\s*(sys)?clocks?\b'
+      - '\b(instruction|execution) timing\b'
+      - '\bpipeline\b'
+      - '\bstall(s|ed|ing)?\b'
+      - '\bhub (window|slot)s?\b'
+      - '\begg.?beater\b'
+      - 'crosses hub long|long-aligned'
+  3:
+    name: clock, HUBSET and PLL
+    exact_case:
+      - '\bHUBSET\b'
+      - '\bPLL\b'
+      - '\bVCO\b'
+      - '\bXTAL\b'
+      - '\b(RCFAST|RCSLOW)\b'
+      - '\b_?(CLKMODE|CLKFREQ)\b'
+      - '\bCLKSET\b'
+      - '\b_(XTLFREQ|XINFREQ|ERRFREQ)\b'
+      - '\bX[IO]\b'
+      - '%(PPPP|DDDDDD|MMMMMMMMMM)\b'
+    any_case:
+      - '\bcrystals?\b'
+      - '\boscillat(or|ors|ion)\b'
+      - '\bclock (mode|source|generator|setting|setup|frequency|configuration|switch)(es|s)?\b'
+      - '\bsystem clock\b'
+      - '\bsys ?clock\b|\bsysclk\b'
+  4:
+    name: assembler directives
+    exact_case:
+      - '\b(ORGH|ORGF|ORG|FIT|ALIGNW|ALIGNL|DITTO|BYTEFIT|WORDFIT)\b'
+      - '^\s*(\w+\s+)?RES\s+(\d|cog_)'      # RES as a statement: [label] RES count
+      - '^\s*(\w+\s+)?FILE\s+"'             # FILE as a statement: [label] FILE "name"
+    any_case:
+      - '\b(assembler|assembly) directives?\b'
+      - '\bdirectives?\b'
+      - '\bcog (address )?limit\b'
+  5:
+    name: Spin2 methods, operators and constants
+    exact_case:
+      # Spin2 built-in methods (names that are not also PASM2 mnemonics)
+      - '\b(PINWRITE|PINLOW|PINHIGH|PINTOGGLE|PINFLOAT|PINREAD|PINSTART|PINCLEAR|PINW|PINL|PINH|PINT|PINF|PINR)\b'
+      - '\b(COGSPIN|WAITUS|WAITMS|GETSEC|GETMS|REGEXEC|REGLOAD|CALL)\('
+      - '\b(COGSPIN|WAITUS|WAITMS|GETSEC|GETMS|REGEXEC|REGLOAD)\b'
+      - '\b(BYTEMOVE|WORDMOVE|LONGMOVE|BYTEFILL|WORDFILL|LONGFILL|BYTESWAP|WORDSWAP|LONGSWAP|BYTECOMP|WORDCOMP|LONGCOMP)\b'
+      - '\b(STRSIZE|STRCOMP|STRCOPY|GETCRC|LSTRING|STRING|LOOKUPZ|LOOKDOWNZ|LOOKUP|LOOKDOWN|CASE_FAST|ELSEIFNOT|SEND|RECV)\b'
+      - '\b(ROTXY|POLXY|XYPOL|QSIN|QCOS|MULDIV64)\b'
+      - '\b(TASKSPIN|TASKSTOP|TASKHALT|TASKCONT|TASKCHK|TASKID|TASKNEXT)\b'
+      # Spin2 operators that are not PASM2 mnemonics
+      - '\b(SQRT|FSQRT|FABS|TRUNC|ROUND|FLOAT|NAN|LOG2|EXP2|LOG10|EXP10|POW)\b'
+      - '\+//|\+/(?![\d/-])|<=>|\+<=|\+>=|\+<|\+>'   # not "+/-"
+      # Spin2 built-in symbols (block keywords such as CON are not counted:
+      # every program has them, so they mark code, not a statement)
+      - '\bP_[A-Z0-9_]{2,}\b'
+      - '\bX_[A-Z0-9_]{2,}\b'
+      - '\bEVENT_[A-Z0-9_]+\b'
+      - '\bDEBUG_[A-Z_]+\b'
+      - '\b(VARBASE|CLKFREQ|CLKMODE|_CLKFREQ)\b'
+    any_case:
+      - '\boperators?\b'
+      - '\bbuilt-?in (method|symbol|constant|variable)s?\b'
+      - '\bspin2? (method|operator|constant)s?\b'
+  6:
+    name: smart-pin modes and their registers
+    exact_case:
+      - '\b(WRPIN|WXPIN|WYPIN|RDPIN|RQPIN|AKPIN)\b'
+      - '%[01]{5}\s*[=-]'                   # a mode line: %00100 = ...
+      - '%[01_]*SSSSS\b|\bSSSSS\b|%TT\b|\bMMMMM\b'
+      - '\b(AAAA|BBBB)\b'                   # A / B input selectors
+      - '\bP_[A-Z0-9_]{2,}\b'
+      - '\b(PWM|NCO)\b'
+      - '\b(SOP|EOP|SE0)\b'                 # USB line states
+      - '\bDP/DM\b'
+    any_case:
+      - '\bsmart[ -]?pins?\b'
+      - '\bquadrature\b'
+      - '\bUSB (host/device|pair|smart pin|sniffer)\b'
+    exclude:
+      # PWM as a signal or pin name in a pin table (e.g. the mikroBUS PWM
+      # pin), and a capture's own note listing tokens it searched for
+      - '\|\s*PWM\s*\||`PWM`'
+    subtopics:
+      a:
+        name: mode encodings, registers and configuration
+        exact_case:
+          - '\b(WRPIN|WXPIN|WYPIN|RDPIN|RQPIN|AKPIN)\b'
+          - '%[01]{5}\s*[=-]'
+          - '%[01_]*SSSSS\b|\bSSSSS\b|%TT\b|\bMMMMM\b'
+          - '\b(AAAA|BBBB)\b'
+          - '\bP_[A-Z0-9_]{2,}\b'
+          - '\b(SOP|EOP|SE0)\b'
+          - '\bDP/DM\b'
+        any_case:
+          - '\bUSB (host/device|pair|smart pin|sniffer)\b'
+      b:
+        name: smart-pin capabilities named in overviews and feature lists
+        exact_case:
+          - '\b(PWM|NCO)\b'
+        any_case:
+          - '\bsmart[ -]?pins?\b'
+          - '\bquadrature\b'
+  7:
+    name: ADC, DAC and analog figures
+    exact_case:
+      - '\bADCs?\b'
+      - '\bDACs?\b'
+      - '\b(ENOB|SINAD|SNR|THD)\b'
+      - '\bSINC[123]\b'
+      - '\b(VREF|Vxxyy)\b'
+      - '\b(990|600|124|123\.75|75)R\b'
+    any_case:
+      - '\banalog(ue)?\b'
+      - '\bsigma.?delta\b'
+      - '\bcomparators?\b'
+      - '\bdither(ing|ed)?\b'
+      - '\bcalibrat(e|ion|ed|ing)\b'
+      - '\b(990|600|123\.75|120|75)[ -]?(ohm|Ω)'
+      - '\bsampl(e|ing) (rate|frequency|period)s?\b'
+  8:
+    name: boot and loader behaviour
+    exact_case:
+      - '\bROM\b'
+      - '\bP5[89]\b|\bP6[0-3]\b'            # the boot pins
+      - '\bProp_(Chk|Clk|Txt|Hex|Ver)\b'
+      - '\b(RESn|DTR)\b'
+    any_case:
+      - '\bboot(s|ing|ed|er|loader|up)?\b'
+      - '\bloaders?\b'
+      - '\bserial (load|loading|download|boot|loader|window)\b'
+      - '\bautobaud'
+      - '\bSPI flash\b'
+      - '\bflash (chip|memory|boot|loader|program)\b'
+      - '\b(micro)?SD (card )?boot\b'
+      - '\bTAQOZ\b'
+      - '\b(P2|Propeller( 2)?|microcontroller|controller|target|chip) reset\b'
+      - '\breset (button|switch)e?s?\b'
+      - '\bdownload(ing|ed)? (a |the )?(program|code|binary|image)s?\b'
+    exclude:
+      - '\bP\d{1,2}\s*\.\.\s*P\d{1,2}\b'    # a register's pin range, e.g. P63..P32
+      - '\breset events?\b'                 # another device cleared by a P2 reset
+    subtopics:
+      a:
+        name: boot sequence and boot-pin selection (ROM booter, P58-P63, flash, SD, serial)
+        exact_case:
+          - '\bROM\b'
+          - '\bP5[89]\b|\bP6[0-3]\b'
+        any_case:
+          - '\bboot(s|ing|ed|er|loader|up)?\b'
+          - '\bSPI flash\b'
+          - '\bflash (chip|memory|boot|loader|program)\b'
+          - '\b(micro)?SD (card )?boot\b'
+          - '\bTAQOZ\b'
+        exclude:
+          - '\bP\d{1,2}\s*\.\.\s*P\d{1,2}\b'
+      b:
+        name: serial loader protocol (Prop_ commands, autobaud, serial window)
+        exact_case:
+          - '\bProp_(Chk|Clk|Txt|Hex|Ver)\b'
+        any_case:
+          - '\bloaders?\b'
+          - '\bserial (load|loading|download|boot|loader|window)\b'
+          - '\bautobaud'
+          - '\bdownload(ing|ed)? (a |the )?(program|code|binary|image)s?\b'
+      c:
+        name: reset and download hardware on boards (reset button, DTR, RESn)
+        exact_case:
+          - '\b(RESn|DTR)\b'
+        any_case:
+          - '\b(P2|Propeller( 2)?|microcontroller|controller|target|chip) reset\b'
+          - '\breset (button|switch)e?s?\b'
+  9:
+    name: CORDIC
+    exact_case:
+      - '\b(QROTATE|QVECTOR|QMUL|QDIV|QFRAC|QSQRT|QLOG|QEXP|GETQX|GETQY)\b'
+      - '\b(ROTXY|POLXY|XYPOL|QSIN|QCOS|MULDIV64)\b'
+      - '\b(POLLQMT|JQMT|JNQMT)\b'
+    any_case:
+      - '\bCORDIC\b'
+  10:
+    name: counters, events and interrupts
+    exact_case:
+      - '\b(INT[123]|IJMP[0-3]|IRET[0-3]|RETI[0-3]|RESI[0-3]|SETINT[123]|TRGINT[123]|NIXINT[123]|STALLI|ALLOWI)\b'
+      - '\b(BRK|GETBRK|COGBRK|SETBRK)\b'
+      - '\b(SE[1-4]|SETSE[1-4]|WAITSE[1-4]|POLLSE[1-4]|JSE[1-4]|JNSE[1-4])\b'
+      - '\b(CT[123]|ADDCT[123]|WAITCT[123]|POLLCT[123]|JCT[123]|JNCT[123]|GETCT)\b'
+      - '\b(SETPAT|WAITPAT|POLLPAT|JPAT|JNPAT|WAITINT|POLLINT|JINT|JNINT)\b'
+      - '\b(WAITATN|POLLATN|JATN|JNATN|COGATN|WAITX)\b'
+      - '\b(POLL|WAIT|J|JN)(FBW|XMT|XFI|XRO|XRL|QMT)\b'
+      - '\bEVENT_[A-Z0-9_]+\b'
+    any_case:
+      - '\binterrupts?\b'
+      - '(?<!in the )\bevents?\b'
+      - '\b(system|free-running|64-bit) counter\b'
+      - '\bdebug interrupt'
+    exclude:                                # another chip's interrupt pin, not the P2's
+      - '\binterrupt (pin|signal|output)s?\b'
+      - 'INT#|\bINT Output\b|\bWINTN\b|open-drain interrupt'
+      - '\breset events?\b'
+  11:
+    name: hub, cog RAM, LUT and FIFO
+    exact_case:
+      - '\b(RDFAST|WRFAST|FBLOCK|RFBYTE|RFWORD|RFLONG|RFVAR|RFVARS|WFBYTE|WFWORD|WFLONG|GETPTR)\b'
+      - '\b(RDLONG|WRLONG|RDWORD|WRWORD|RDBYTE|WRBYTE|WMLONG|RDLUT|WRLUT|SETLUTS|SETQ2?|PTR[AB]|COGINIT)\b'
+      - '\bLUT\b'
+      - '\bFIFO\b'
+      - '\$1F[0-9A-F]\b'                    # the special-purpose registers
+    any_case:
+      - '\bhub (RAM|memory|exec(ution)?|longs?|address(es)?|window|slot|ROM)\b'
+      - '\bhubexec\b'
+      - '\bcog ?RAM\b'
+      - '\bcog (register|memory)s?\b'
+      - '\bregister RAM\b'
+      - '\blookup ?(table )?RAM\b'
+      - '\bmemory map\b'
+      - '\bblock (transfer|read|write|move)s?\b'
+      - '\b512 ?KB\b'
+  12:
+    name: streamer
+    exact_case:
+      - '\b(XINIT|XCONT|XZERO|XSTOP|GETXACC|SETXFRQ|SETCMOD|SETCY|SETCI|SETCQ|SETCFRQ|SETDACS)\b'
+      - '\bX_[A-Z0-9_]{3,}\b'
+      - '\b(POLL|WAIT|J|JN)(XMT|XFI|XRO|XRL)\b'
+      - '\bDDS\b'
+    any_case:
+      - '\bstreamers?\b'
+      # Goertzel as the streamer's mode, not as the name of the #64006G board or its pads
+      - '\bgoertzel\b(?! *(\(#|HID|[EWNSC] \(|input|experimenter|module|PCB|add-on|board))'
+      - '\bcolou?r ?space\b'
+  13:
+    name: pin electrical (DC/AC, drive, pull)
+    exact_case:
+      - '\b(VOH|VOL|VIH|VIL|IOH|IOL|IIL|IIH)\b(?=.*\d\s*(V|mA|µA|uA)\b)'   # with a value on the line
+      - '\b(HHH|LLL)\b|%(HHH|LLL)\b'
+      - '\bP_(HIGH|LOW)_[A-Z0-9]+\b'
+    any_case:
+      - '\bpull[- ]?(up|down)s?\b'
+      - '\bdrive (strength|level|current|mode)s?\b'
+      - '\b(drive|driven|driving) (high|low)\b'
+      - '\b(source|sink)(ing)? current\b'
+      - '\bcurrent (limit|source|sink)'
+      - '\bopen[- ](drain|collector)\b'
+      - '\bschmitt\b'
+      - '\bhysteresis\b'
+      - '\bthresholds?\b'
+      - '\binput (voltage|current|capacitance|leakage|impedance|resistance)\b'
+      - '\boutput (voltage|current|impedance|resistance)\b'
+      - '\btolerant\b'
+      - '\bESD\b'
+      - '\bclamp(s|ing|ed)?\b'
+      - '\babsolute maximum'
+      - '\bleakage\b'
+      - '\bslew\b'
+      - '\b(rise|fall) times?\b'
+      - '\b(1\.5|15|150)\s?k(Ω|ohm|-ohm| ohm|\b)'
+      - '\b(1|30)\s?mA\b'
+      - '\b(10|100)\s?[uµμ]A\b'
+      - '\b(DC|AC) characteristics\b'
+      - '\bhigh[- ]impedance\b'
+    subtopics:
+      a:
+        name: DC/AC characteristics and limits
+        exact_case:
+          - '\b(VOH|VOL|VIH|VIL|IOH|IOL|IIL|IIH)\b(?=.*\d\s*(V|mA|µA|uA)\b)'
+        any_case:
+          - '\bschmitt\b'
+          - '\bhysteresis\b'
+          - '\bthresholds?\b'
+          - '\binput (voltage|current|capacitance|leakage|impedance|resistance)\b'
+          - '\boutput (voltage|current|impedance|resistance)\b'
+          - '\btolerant\b'
+          - '\bESD\b'
+          - '\bclamp(s|ing|ed)?\b'
+          - '\babsolute maximum'
+          - '\bleakage\b'
+          - '\bslew\b'
+          - '\b(rise|fall) times?\b'
+          - '\b(DC|AC) characteristics\b'
+      b:
+        name: drive modes and strengths (HHH/LLL, the drive ladder)
+        exact_case:
+          - '\b(HHH|LLL)\b|%(HHH|LLL)\b'
+          - '\bP_(HIGH|LOW)_[A-Z0-9]+\b'
+        any_case:
+          - '\bdrive (strength|level|current|mode)s?\b'
+          - '\b(drive|driven|driving) (high|low)\b'
+          - '\b(source|sink)(ing)? current\b'
+          - '\bcurrent (limit|source|sink)'
+          - '\bopen[- ](drain|collector)\b'
+          - '\b(1\.5|15|150)\s?k(Ω|ohm|-ohm| ohm|\b)'
+          - '\b(1|30)\s?mA\b'
+          - '\b(10|100)\s?[uµμ]A\b'
+          - '\bhigh[- ]impedance\b'
+      c:
+        name: pull-ups and pull-downs (on the chip, and the resistors boards fit)
+        any_case:
+          - '\bpull[- ]?(up|down)s?\b'
+  14:
+    name: board pin maps, headers and power
+    exact_case:
+      - '\bJ\d{1,3}\b'                      # connector reference designators
+      - '\bIO\s?\+\s?\d{1,2}\b'             # header offsets IO+0 .. IO+15
+      - '(^|\|)\s*\+[0-7]\s*(\||\s{2,}|$)'  # a header-offset table cell: +0 .. +7
+      - '\bP\d{1,2}\s*[-–]\s*P\d{1,2}\b'    # pin ranges, e.g. P0-P7
+      - '\b(VIO|GIO)\w*\b'
+      - '\b(VDD|VSS\d?|GND)\b'
+    any_case:
+      - '\bheaders?\b'
+      - '\bpin ?outs?\b'
+      - '\bpin (map|mapping|assignment|connection|table)s?\b'
+      - '\bconnectors?\b'
+      - '\bjumpers?\b'
+      - '\bpower (supply|supplies|input|jack|rail|LED|switch|requirement|consumption)s?\b'
+      - '\bregulators?\b'
+      - '\bbattery\b'
+      - '\bexpansion (socket|header|port)s?\b'
+      - '\bLEDs?\b'
+      - '\b(3\.3|1\.8|5)\s?V(DC)?\b'
+      - '\bpin groups?\b'
+      # "base pin" (a pinfield's or a pin group's first pin) and "button"
+      # (debugger and mouse buttons in Spin2) are counted only in the
+      # board sub-topics below, where they name a header or a board part
+    exclude:
+      # the ROM's TAQOZ dictionary headers and its WS2812 LED-string driver
+      - 'dictionary|smudge|\bCPA\b|next header|dump header|headers set|header attribute|word buffer'
+      - 'between each led|/LED\b|leds are'
+      # Spin2 method headers
+      - '\b(PUB|PRI)\b.*\bheaders?\b'
+    subtopics:
+      a:
+        name: chip power pins and I/O pin groups (VDD, VIO, GIO, 1.8 V core, 3.3 V I/O)
+        exact_case:
+          - '\b(VIO|GIO)\w*\b'
+          - '\bVDD\b'
+        any_case:
+          - '\b(1\.8|3\.3)\s?V(DC)?\b'
+          - '\bpin groups?\b'
+      b:
+        name: Edge connector and Edge-module pinout
+        documents: [edge-standard-module, edge-32mb-module, edge-module-breadboard, edge-breakout-board, edge-mini-breakout]
+        exact_case:
+          - '\bP\d{1,2}\s*[-–]\s*P\d{1,2}\b'
+          - '\bJ\d{1,3}\b'
+        any_case:
+          - '\bEdge (module|connector|card|socket)s?\b'
+          - '\bpin ?outs?\b'
+          - '\bpin (map|mapping|assignment|connection|table)s?\b'
+          - '\bheaders?\b'
+      c:
+        name: Eval accessory headers and the add-on boards' header pin maps
+        documents: [p2-eval-board, edge-breakout-board, edge-mini-breakout, edge-module-breadboard, p2-eval-add-on-boards, hyperRam-n-hyperFlash, p2-click-adapter, p2-wx-adapter, p2-universal-motor-driver, p2-microSD-addon, P2-RTC-Add-on, P2-HD-Audio-Add-on, p2-hub75-adapter]
+        exact_case:
+          - '\bIO\s?\+\s?\d{1,2}\b'
+          - '(^|\|)\s*\+[0-7]\s*(\||\s{2,}|$)'
+          - '\bJ\d{1,3}\b'
+        any_case:
+          - '\bheaders?\b'
+          - '\bbase ?pins?\b'
+          - '\bexpansion (socket|header|port)s?\b'
+          - '\bpin (map|mapping|assignment|connection|table)s?\b'
+      d:
+        name: Prop Plug / serial programming header and the WX module pinout
+        documents: [propplug-rev-e, p2-wx-adapter, parallax-wx-wifi, p2-eval-board, edge-module-breadboard, edge-breakout-board, edge-mini-breakout]
+        exact_case:
+          - '\b(DTR|RES|RESn|TX|RX|DI|DO)\b'
+          - '\bP6[23]\b'
+        any_case:
+          - '\bprop ?plug\b'
+          - '\bprogramming (header|port)\b'
+      e:
+        name: board power inputs, regulators and indicator LEDs
+        documents: [p2-eval-board, edge-standard-module, edge-32mb-module, edge-module-breadboard, edge-breakout-board, edge-mini-breakout]
+        any_case:
+          - '\bpower (supply|supplies|input|jack|rail|LED|switch|requirement|consumption)s?\b'
+          - '\bregulators?\b'
+          - '\bbattery\b'
+          - '\bLEDs?\b'
+          - '\bbuttons?\b'
+          - '\b5\s?V(DC)?\b'
+
+# The formal set: one label per document and the capture(s) read for it.
+# Several captures under one label are one document (their hits are summed).
+# `lines: [start, end]` reads only that line range of the capture.
+formal_set:
+  silicon-doc:
+    - path: engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt
+  spin2-v55:
+    - path: engineering/ingestion/sources/spin2-v55/spin2-v55-text-2026-11-27.txt
+  p2-hardware-manual:
+    - path: engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt
+  p2-datasheet:
+    - path: engineering/ingestion/sources/p2-datasheet/p2-datasheet-text.txt
+  p2-spec-sheet:
+    - path: engineering/ingestion/sources/p2-spec-sheet/p2-spec-sheet-text.txt
+  pasm2-manual:
+    - path: engineering/ingestion/sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt
+  p2-instructions-csv:
+    - path: engineering/ingestion/sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+  rom-booter:
+    - path: engineering/ingestion/sources/rom-booter/rom_booter_v33_01j.lst
+  p2-eval-board:
+    - path: engineering/ingestion/sources/p2-eval-board/p2-eval-board-text.txt
+  edge-standard-module:
+    - path: engineering/ingestion/sources/edge-standard-module/edge-standard-module-text.txt
+  edge-32mb-module:
+    - path: engineering/ingestion/sources/edge-32mb-module/edge-32mb-module-narrative.txt
+  edge-module-breadboard:
+    - path: engineering/ingestion/sources/edge-module-breadboard/edge-module-breadboard-narrative.txt
+  edge-breakout-board:
+    - path: engineering/ingestion/sources/edge-breakout-board/edge-breakout-board-narrative.txt
+  edge-mini-breakout:
+    - path: engineering/ingestion/sources/edge-mini-breakout/edge-mini-breakout-text.txt
+  p2-eval-add-on-boards:
+    - path: engineering/ingestion/sources/p2-eval-add-on-boards/p2-eval-add-on-boards-text.txt
+  hyperRam-n-hyperFlash:
+    - path: engineering/ingestion/sources/hyperRam-n-hyperFlash/hyperram-hyperflash-text.txt
+  p2-click-adapter:
+    - path: engineering/ingestion/sources/p2-click-adapter/p2-click-adapter-netlist.md
+    - path: engineering/ingestion/sources/p2-click-adapter/p2-click-adapter-catalog-page.txt
+  p2-wx-adapter:
+    - path: engineering/ingestion/sources/p2-wx-adapter/p2-wx-adapter-text.txt
+  parallax-wx-wifi:
+    - path: engineering/ingestion/sources/parallax-wx-wifi/parallax-wx-wifi-text.txt
+  p2-universal-motor-driver:
+    - path: engineering/ingestion/sources/p2-universal-motor-driver/p2-universal-motor-driver-text.txt
+  p2-microSD-addon:
+    - path: engineering/ingestion/sources/p2-microSD-addon/p2-microSD-addon-text.txt
+  P2-RTC-Add-on:
+    - path: engineering/ingestion/sources/P2-RTC-Add-on/P2-RTC-Add-on-text.txt
+  P2-HD-Audio-Add-on:
+    - path: engineering/ingestion/sources/P2-HD-Audio-Add-on/P2-HD-Audio-Add-on-text.txt
+    # the #64014 Rev A schematic has no text capture; its reading is the
+    # zone-reading tables of the audit of record (sheets 1-3)
+    - path: engineering/ingestion/sources/P2-HD-Audio-Add-on/P2-HD-Audio-Add-on-complete-extraction-audit.md
+      lines: [120, 197]
+  propplug-rev-e:
+    - path: engineering/ingestion/sources/propplug-rev-e/propplug-rev-e-text.txt
+  p2-hub75-adapter:
+    - path: engineering/ingestion/sources/p2-hub75-adapter/p2-hub75-adapter-netlist.md
+    - path: engineering/ingestion/sources/p2-hub75-adapter/p2-hub75-adapter-designer-statement-2026-10-10.md
+
+expected_document_count: 25
+
+# Companion datasheets speak only for their own chip. Each is matched only
+# on the topics listed, with the keywords listed there (the chip's own facts
+# that its board's guide also states); a pair is formed with its board on a
+# topic when both have hits on those keywords.
+companions:
+  AK5704-datasheet:
+    board: P2-HD-Audio-Add-on
+    captures:
+      - path: engineering/ingestion/sources/P2-HD-Audio-Add-on/ak5704-datasheet-text.txt
+    topics:
+      7:
+        any_case:
+          - '\bsampling frequency\b'
+          - '\b192\s?kHz\b'
+          - '\b32-?bit\b'
+          - '\b4-?ch(annel)?\b'
+      14:
+        exact_case:
+          - '\b(CAD|PDN|MCKI|BCLK|LRCK|SDTO1|SDTO2|TDMIN|SCL|SDA)\b'
+        any_case:
+          - '\bslave address\b|\bI2C address\b'
+  PCF8523-datasheet:
+    board: P2-RTC-Add-on
+    captures:
+      - path: engineering/ingestion/sources/P2-RTC-Add-on/pcf8523-datasheet-text.txt
+    topics:
+      14:
+        exact_case:
+          - '\b(SCL|SDA|CLKOUT|INT1?)\b'
+        any_case:
+          - '\b1000 ?kHz\b|\b1 ?MHz\b|\bFast-mode Plus\b'
+          - '\bslave address\b'
+          - '\bbattery\b'
+
+# Controls. Each must hold, or the keywords are wrong; the tool exits 2.
+controls:
+  - name: topic 8 positive (the Silicon Doc's boot section)
+    capture: engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt
+    topic: 8
+    expect: positive
+  - name: topic 9 negative (the Eval Board guide prints nothing on the CORDIC)
+    capture: engineering/ingestion/sources/p2-eval-board/p2-eval-board-text.txt
+    topic: 9
+    expect: zero
+  - name: topic 12 negative (the Prop Plug guide, a USB-serial adapter, cannot speak to the streamer)
+    capture: engineering/ingestion/sources/propplug-rev-e/propplug-rev-e-text.txt
+    topic: 12
+    expect: zero
+
+# Reach checks: for each document-against-document erratum, the passage in
+# each of its documents (found by a string the capture prints) must have a
+# hit on the erratum's topic within `window` lines. A failure means the topic
+# cannot re-find that conflict, and the keywords are wrong.
+reach_window: 2
+reach_checks:
+  - entry: E-004
+    topic: 13
+    passages:
+      - {doc: P2-RTC-Add-on, text: '3.3 k-ohm pull-up'}
+      - {doc: spin2-v55, text: 'Drive high 150k'}
+      - {doc: p2-datasheet, text: '0: input (float), 1: output (drive)'}
+  - entry: E-007
+    topic: 3
+    passages:
+      - {doc: p2-hardware-manual, text: '10 - 20 MHz crystal (P2 Clock PLL enabled)'}
+      - {doc: p2-datasheet, text: 'Crystal (between XI and XO)'}
+  - entry: E-010
+    topic: 13
+    passages:
+      - {doc: edge-standard-module, text: 'have I/O pin pull-ups activated'}
+      - {doc: edge-32mb-module, text: 'have I/O pin pull-ups'}
+      - {doc: p2-datasheet, text: '0: input (float), 1: output (drive)'}
+      - {doc: spin2-v55, text: 'Drive high 15k'}
+  - entry: E-014
+    topic: 8
+    passages:
+      - {doc: silicon-doc, text: 'The booter program (ROM_Booter.spin2) performs the following steps'}
+      - {doc: p2-hardware-manual, text: 'no flash or microSD card boot'}
+  - entry: E-028
+    topic: 4
+    passages:
+      - {doc: silicon-doc, text: 'Defaults to $000,$200'}
+      - {doc: spin2-v55, text: 'cog limit = $1F8'}
+  - entry: E-034
+    topic: 1
+    passages:
+      - {doc: silicon-doc, text: "written into the target cog's PTRB register"}
+      - {doc: p2-datasheet, text: 'S[19:0] sets hub startup address'}
+      - {doc: pasm2-manual, text: 'S[19:0] sets hub startup address'}
+  - entry: E-035
+    topic: 2
+    passages:
+      - {doc: silicon-doc, text: 'will take at least four clock cycles'}
+      - {doc: p2-hardware-manual, text: 'the first instruction following the branch will take at least five clock cycles'}
+      - {doc: p2-datasheet, text: 'will take at least five clock cycles'}
+  - entry: E-036
+    topic: 2
+    passages:
+      - {doc: pasm2-manual, text: "+1 clock cycle if target address isn't long-aligned"}
+      - {doc: p2-datasheet, text: '+1 if crosses hub long'}
+      - {doc: pasm2-manual, text: '+1 if crosses hub long'}
+  - entry: E-037
+    topic: 6
+    passages:
+      - {doc: silicon-doc, text: 'set on bit-unstuff error or EOP SE0 > 2 bit periods'}
+      - {doc: p2-hardware-manual, text: 'set on bit-unstuff error, EOP SE0 > 3 bits'}
+  - entry: E-038
+    topic: 6
+    passages:
+      - {doc: silicon-doc, text: 'OUT enables ADC in DAC_MODE'}
+      - {doc: p2-hardware-manual, text: 'OUT enables DAC in DAC_MODE'}
+  - entry: E-041
+    topic: 1
+    passages:
+      - {doc: pasm2-manual, text: '01I | 000010001 | SSSSSSSSS'}
+      - {doc: silicon-doc, text: '000010011 SSSSSSSSS JNCT3'}
+      - {doc: p2-instructions-csv, text: 'EEEE 1011110 01I 000010011 SSSSSSSSS'}
+  - entry: E-042
+    topic: 1
+    passages:
+      - {doc: pasm2-manual, text: 'CZI | DDDDDDDDD | 001000100'}
+      - {doc: silicon-doc, text: '001000100 DIRZ'}
+      - {doc: p2-instructions-csv, text: 'DIRZ    {#}D'}
+  - entry: E-043
+    topic: 1
+    passages:
+      - {doc: pasm2-manual, text: 'Alter D field of next instruction to D[13:5].'}
+      - {doc: p2-datasheet, text: 'Alter D field of next instruction to D[13:5].'}
+      - {doc: p2-instructions-csv, text: 'ALTB    D'}
+      - {doc: silicon-doc, text: 'ALTB register = ALTB register,#0'}
+  - entry: E-045
+    topic: 7
+    passages:
+      - {doc: p2-spec-sheet, text: 'DAC: 64 x 16-bit, 3 ns 75 ohm'}
+      - {doc: p2-datasheet, text: '120-ohm (3ns)'}
+  - entry: E-053
+    topic: 6
+    passages:
+      - {doc: silicon-doc, text: 'has room for another byte, signaling'}
+      - {doc: p2-hardware-manual, text: 'IN is raised whenever the output buffer empties'}
+  - entry: E-055
+    topic: 6
+    passages:
+      - {doc: p2-hardware-manual, text: 'without resetting the smart pin'}
+      - {doc: silicon-doc, text: 'A smart pin should be configured while its DIR bit is low'}
+  - entry: E-056
+    topic: 10
+    passages:
+      - {doc: p2-instructions-csv, text: 'Trigger INT1, regardless of STALLI mode'}
+      - {doc: p2-datasheet, text: 'Trigger INT1, regardless of STALLI mode'}
+      - {doc: pasm2-manual, text: 'Trigger interrupt 1; regardless of STALLI mode'}
+      - {doc: silicon-doc, text: 'The STALLI instruction can be used to hold off'}
+  - entry: E-058
+    topic: 2
+    passages:
+      - {doc: p2-instructions-csv, text: '2,ILLEGAL,2,ILLEGAL'}
+      - {doc: p2-datasheet, text: 'the PC leaps over them.          2 / ILLEGAL'}
+      - {doc: pasm2-manual, text: '[t197 r36c3] 2 / ILLEGAL'}
+      - {doc: silicon-doc, text: 'If SKIPF is used in hub exec'}
+  - entry: E-062
+    topic: 6
+    passages:
+      - {doc: silicon-doc, text: 'configure them both using'}
+      - {doc: p2-hardware-manual, text: 'configure them each via WRPIN'}
+  - entry: E-063
+    topic: 10
+    passages:
+      - {doc: spin2-v55, text: 'a condition has no effect'}
+      - {doc: silicon-doc, text: 'Regardless of the execution condition, the BRK instruction'}
