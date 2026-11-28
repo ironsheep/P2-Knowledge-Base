@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-045`**
+> **Next erratum ID: `E-046`**
 
 ## What this register is for
 
@@ -127,6 +127,7 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-042 | PASM2 Manual **against** Propeller 2 Documentation v35 and the instruction CSV | DIRZ / DIRNZ printed with FX `CZI`; every other source and DIRx row gives `CZL` | diverges: `dirz.yaml` / `dirnz.yaml` serve `CZL`, note the variant | `CONFIRMED` |
 | E-043 | PASM2 Manual (IN BRIEF) **against** its own ALTx pattern, the CSV and the Silicon Doc | ALTB's two-operand syntax printed twice, the one-operand `ALTB D` missing | never carried | `CONFIRMED` |
 | E-044 | PASM2 Manual Conditions table **against** its own encodings and the CSV | `IF_NOT_00` (`%1110`) described as "C clear and Z clear"; `IF_NC_OR_NZ`'s parenthesis reads "C = 1" | never carried | `CONFIRMED` |
+| E-045 | P2 Spec Sheet (10/13/2021) **against** P2 Datasheet (2022/11/01) | the DAC's 3 ns paired with 75 ohm against the Datasheet's 120-ohm (3ns); 75 Ω is the Datasheet's separate 2.0 V mode | never carried (KB serves the Datasheet's pairing) | `CONFIRMED` |
 
 ---
 
@@ -1282,6 +1283,33 @@ conflict class (the wording against the encoding), two rows.
 **Never carried** — `concepts/instruction_encoding_key.yaml:107` and
 `concepts/conditional_execution.yaml:120` file `IF_NOT_00` under `1110` with `IF_C_OR_Z`. Found in
 passing by the instruction-CSV reconciliation; filed 2026-11-27.
+
+---
+
+## E-045 — the Spec Sheet pairs the DAC's 3 ns with 75 ohm; the Datasheet pairs the 3 ns with its 120-ohm DAC and lists 75 Ω as a separate 2.0 V mode · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Spec Sheet** (P2X8C4M64P), 10/13/2021 | Hardware Function Highlights | `DAC: 64 x 16-bit, 3 ns 75 ohm` | `sources/p2-spec-sheet/p2-spec-sheet-text.txt:38` |
+| Against | **P2X8C4M64P Datasheet**, 2022/11/01 | p.3, features | *"8-bit, 120-ohm (3ns) and 1k-ohm DACs with 16-bit oversampling, noise, and high/low digital modes"* | `sources/p2-datasheet/p2-datasheet-text.txt:109` |
+| Also | same | p.24, Pin Mode table (M) | `DAC 123.75 Ω, 3.3 V` and `DAC 75 Ω, 2.0 V` (two of the four DAC modes) | `:1118`, `:1119` |
+
+**OUR FINDING.** The two documents attach the 3 ns to different impedances: the Spec Sheet to 75 ohm,
+the Datasheet to its 120-ohm DAC. 75 Ω is a real Datasheet figure (the 2.0 V mode), so the Spec Sheet
+did not invent it; neither document says what the 3 ns measures or under which mode it holds, so the
+documents cannot settle which pairing is right. The conflict between them is confirmed; which side is
+wrong is not.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — either document naming one
+impedance for the 3 ns removes it. Erratum.
+
+**Evidence tier:** documentary against documentary; no bench run. · **Reached our KB?** **Never
+carried** (the Spec Sheet's pairing): `architecture/smart_pins.yaml:51` serves the Datasheet's
+*"120-ohm (3ns)"*; `hardware/addon-hd-audio.yaml:129-130`,
+`language/spin2/symbols/spin2-builtin-symbols-complete.yaml:1160`, `:1173` and
+`application-notes/p2an003-dac-analog-signal-generation.yaml:146` list 123.75 Ω and 75 Ω as modes with
+no time. Grepped 2026-11-27. Found by the Spec Sheet ingestion's Datasheet check
+(`sources/p2-spec-sheet/p2-spec-sheet-complete-extraction-audit.md`, claim row 32); filed 2026-11-27.
 
 ---
 
