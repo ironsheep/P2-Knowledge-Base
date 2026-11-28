@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-049`**
+> **Next erratum ID: `E-069`**
 
 ## What this register is for
 
@@ -131,6 +131,26 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-046 | Propeller 2 Documentation v35 **against itself** | `ZCONT` for `XCONT` (events 10, 11) and `SETXFREQ` for `SETXFRQ` (the Goertzel note) | never carried | `CONFIRMED` |
 | E-047 | Propeller 2 Documentation v35 **against itself** | eight CORDIC prose lines print `D/#,S,#`; its QMUL line and encoding table give `D/#,S/#` | never carried | `CONFIRMED` |
 | E-048 | P2 Edge Mini Breakout (#64019) guide **against itself** | §6 says all 64 I/O pins reach an accessory header (and a figure shows a P48-P55 header); the guide's overview, features and drawings give 40 pins on five headers | follows the right statements (40 pins) | `CONFIRMED` |
+| E-049 | Propeller 2 Documentation v35 and PASM2 Manual **against** EF-193/194 | the PAT event flag "set whenever" the condition holds; set on entry into it | follows the documents (F-685) | `CONFIRMED` |
+| E-050 | Propeller 2 Documentation v35 and PASM2 Manual **against** EF-195/196 | the XMT flag "set whenever … ready" and "established by XINIT/…"; an idle empty streamer or a lone XINIT does not set it | follows the documents (F-686) | `CONFIRMED` |
+| E-051 | Propeller 2 Documentation v35 **against** EF-202 | `$1F8..$1FF` "cannot be transferred … via SETQ+WRLONG/WMLONG"; values reach the hub for six | follows the document (F-689) | `CONFIRMED` |
+| E-052 | Propeller 2 Documentation v35 **against itself**, with EF-157 | "Interrupts will be ignored during REP looping" against the pending-branch conditions | serves both (F-661) | `CONFIRMED` |
+| E-053 | Propeller 2 Documentation v35 **against** P2 Hardware Manual, with EF-249/250 | the USB upper pin's IN after DIRH: wait-for-IN against write-first | serves the wait rule (F-715) | `CONFIRMED` |
+| E-054 | Propeller 2 Documentation v35 **against itself** | `WXPN` for `WXPIN` in the USB baud example | never carried | `CONFIRMED` |
+| E-055 | P2 Hardware Manual **against** Propeller 2 Documentation v35, with EF-093 | a live WRPIN between USB drive and sniffer without reset, against "configure only with DIR low" | follows the Hardware Manual, cites the bench | `CONFIRMED` |
+| E-056 | instruction CSV, Datasheet, PASM2 Manual **against** Propeller 2 Documentation v35, with EF-112 | TRGINT1..3 "regardless of STALLI mode" read as the branch (see RD-6) | diverges (serves the held branch) | `CONFIRMED` |
+| E-057 | Spin2 v55 **against** the v55 interpreter, with EF-120 | COGSPIN/COGINIT "-1 = no cog free"; returns `$8000_000F` | diverges | `CONFIRMED` |
+| E-058 | instruction CSV, Datasheet, PASM2 Manual **against** Propeller 2 Documentation v35, with EF-122/166 | SKIPF in hub exec `ILLEGAL` against "reverts to SKIP behavior" | serves the measured behaviour | `CONFIRMED` |
+| E-059 | PASM2 Manual, with EF-136 | `##Label` S-branch offset "added to PC as-is" in cog execution; the assembled backward form does not reach | partly (F-669) | `CONFIRMED` |
+| E-060 | instruction CSV, Datasheet, PASM2 Manual, with EF-168 | XORO32 named "xoroshiro32+"; the chip computes "++" | follows the documents (F-651) | `CONFIRMED` |
+| E-061 | Propeller 2 Documentation v35 **against itself**, with EF-197 | XZERO/XCONT "wait for the prior command's last clock cycle" against the command buffer | follows the document (F-687) | `CONFIRMED` |
+| E-062 | Propeller 2 Documentation v35 **against** P2 Hardware Manual, with EF-238 | starting USB: one WRPIN for both pins against one per pin (both work as tested) | serves one, names the other (F-713) | `CONFIRMED` |
+| E-063 | Spin2 v55 **against** Propeller 2 Documentation v35, with EF-085 | a condition on the DEBUG BRK "has no effect"; it gates the code | diverges | `CONFIRMED` |
+| E-064 | Spin2 v55, with EF-025 (PNut) | TERM default pairs name GREEN; the default green is `$00FF00` | diverges | `CONFIRMED` |
+| E-065 | Spin2 v55, with EF-027 (PNut) | LOGIC SAMPLES / SPACING / LINESIZE ranges and LINESIZE default | diverges | `CONFIRMED` |
+| E-066 | Spin2 v55, with EF-030 (PNut) | SCOPE SIZE default printed `255, 256` | diverges | `CONFIRMED` |
+| E-067 | Spin2 v55, with EF-031 (PNut) | PLOT TEXTSTYLE vertical justification reversed | diverges | `CONFIRMED` |
+| E-068 | Spin2 v55, with EF-052 (PNut) | BITMAP Feeding `RATE -1` at run time freezes the display | diverges | `CONFIRMED` |
 
 ---
 
@@ -1082,7 +1102,9 @@ rule), and the access **crossing a hub long** (the tables' footnote, which does 
 is the target or the return-address write at PTRA/PTRB). They are not the same condition. **What the
 chip does for each is a bench result:** `EF-130` (cog execution, PTRA/PTRB alignment) and `EF-198`
 (hub execution, target alignment); each entry's *Coverage* names what was not tested. This row does not
-restate them.
+restate them. `EF-198` is `NOT-OBSERVED` (`EF-INDEX.md:239`): in the hub cases tested the extra clock was
+not observed, which is not a finding that the documents are wrong; the general rule in the Context row
+is the passage it sets its result against, linked here and not filed again (2026-11-27).
 
 **Would it disappear if Parallax fixed the document tomorrow?** Yes — one condition, named once, on the
 page and in the tables. Erratum.
@@ -1116,7 +1138,7 @@ Erratum.
 and `:80-83` serve the Silicon Doc's bits and `status_word_variant` (`:84`) gives the manual's as
 "Parallax's documents also give"; grepped 2026-11-13. Found by the evidence-trust study (row 35); filed
 2026-11-13 («#479»). The same pages' one-WRPIN-or-two conflict (Silicon Doc `:4579`, `:4593` against
-Hardware Manual `:1488`, `:1493`) has its bench entry `EF-238` and no erratum here yet.
+Hardware Manual `:1488`, `:1493`) has its bench entry `EF-238`, and is filed as **E-062** (2026-11-27).
 
 ## E-038 — the `%TT` table's DAC-mode rows: "OUT enables ADC" (Silicon Doc) against "OUT enables DAC" (Hardware Manual), for the three DAC smart-pin modes · `CONFIRMED`
 
@@ -1154,20 +1176,23 @@ widening them is F-696 and F-697, a Phase 2 change. Found by the evidence-trust 
 |---|---|---|---|---|
 | The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**STREAMER**, the DDS/Goertzel mode paragraph | *"After some number of complete NCO cycles, both accumulators can be simultaneously captured into holding registers and cleared using the GETXACC instruction. … Subsequent GETXACC instructions will return the same values until a new streamer command executes."* | `sources/silicon-doc/silicon-doc-text.txt:1604` |
 | Also | same document | the instruction list; the mode table header | *"GETXACC D - Get Goertzel X into D and Y into next S, clear X and Y"*; *"(SIN_ACC/COS_ACC are read and cleared by GETXACC)"* | `:1285`, `:1608` |
-| Also | **PASM2 Manual**, 2022-11-01 | the instruction list | *"GETXACC Get the streamer's Goertzel accumulator results and clear the accumulators"* | `sources/pasm2-manual/pasm2-manual-text.txt:397` |
+| Also | **PASM2 Manual**, 2022-11-01 | the instruction list | *"GETXACC Get the streamer's Goertzel accumulator results and clear the accumulators"* | `sources/pasm2-manual/pasm2-manual-text.txt:397` (current capture `pasm2-manual-text-2026-11-27.txt:398`) |
+| Also | **P2 Instructions v35 – Rev B/C Silicon** (the instruction CSV) | GETXACC D | *"Get the streamer's Goertzel X accumulator into D and the Y accumulator into the next instruction's S, clear accumulators."* | `sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv:289` (added 2026-11-27) |
 
 **OUR FINDING.** The documents state GETXACC as a capture-and-clear that holds its values until the
 next streamer command, without saying that the clear depends on the streamer's state or that the
 accumulators keep running. **What the chip does is a bench result:** `EF-069` (idle, other-mode and
 mid-burst reads), `EF-190` (the seven non-Goertzel command classes) and `EF-192` (a read inside a
-SINC2 burst); their *Relation to the documents* lines say how each stands against these sentences and
+SINC2 burst), and — added 2026-11-27, by the same passage `:1604` and CSV:289 — `EF-148` (`CONFIRMED`,
+`EF-INDEX.md:189`) and `EF-215` (`CONFIRMED`, `EF-INDEX.md:256`), the accumulators across a `COGINIT`
+restart with D[5] = 1 and D[5] = 0; their *Relation to the documents* lines say how each stands against these sentences and
 their *Coverage* names what was not tested. This row does not restate them.
 
 **Would it disappear if Parallax fixed the document tomorrow?** Yes — the sentences would describe
 what the instruction does. Erratum.
 
-**Evidence tier:** the documents read directly, plus the accepted bench entries `EF-069`, `EF-190` and
-`EF-192`. · **Reached our KB?** `language/pasm2/getxacc.yaml:14-17,25-27` serves the measured behaviour and names the document's
+**Evidence tier:** the documents read directly, plus the accepted bench entries `EF-069`, `EF-190`,
+`EF-192`, `EF-148` and `EF-215`. · **Reached our KB?** `language/pasm2/getxacc.yaml:14-17,25-27` serves the measured behaviour and names the document's
 statement; `architecture/cog_state.yaml:397` (`ended_by`) still says "GETXACC clears X and Y" (the
 evidence-trust plan's S-41, a Phase 2 change); grepped 2026-11-13. Found by the evidence-trust study
 (rows 9 and 41); filed 2026-11-13 («#479»).
@@ -1380,6 +1405,446 @@ sentence and one figure). · **Reached our KB?** **Follows the right statements*
 headers (grepped 2026-11-27). Found by the Edge Mini Breakout re-extraction
 (`sources/edge-mini-breakout/edge-mini-breakout-complete-extraction-audit-2026-11-27.md`); filed
 2026-11-27.
+
+---
+
+## E-049 — the PAT event flag is described as "set whenever" the SETPAT condition holds; it is set when the condition becomes true · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**EVENTS**, *POLLPAT/WAITPAT event flag* | *"Cleared on SETPAT"* · *"Set whenever (INA & D) != S after 'SETPAT D/#,S/#' with C=0 and Z=0."* (and the three other C/Z lines) · *"Also cleared on POLLPAT/WAITPAT/JPAT/JNPAT."* | `sources/silicon-doc/silicon-doc-text.txt:2157-2162` |
+| Same wording | **PASM2 Manual**, 2022-11-01 | POLLPAT and WAITPAT, *Explanation* | *"The pin-pattern-detected event flag is set whenever the masked input pins match or don't match the pattern described by a previous SETPAT instruction."* | `sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt:3353`, `:4305` |
+| Context (same document) | Silicon Doc | §EVENTS, the event list | *"Event 8 = A pattern match or mismatch occurred on either INA or INB"* | `silicon-doc-text.txt:2047` |
+
+**OUR FINDING.** Read as a level, set for as long as the condition holds, the "Set whenever" lines do not
+describe the flag; read as an event, the words fit, but the document does not say which. **What the chip
+does is a bench result:** `EF-193` (`CONFIRMED`, `EF-INDEX.md:234`; ledger `:3004`, relation `:3007`) found
+the flag set when the condition went from false to true, and not by a condition already true at the
+`SETPAT`; `EF-194` (`CONFIRMED`, `EF-INDEX.md:235`; ledger `:3017`, relation `:3020`) found that a
+condition still true after a `POLLPAT` did not set the flag again within 32 clocks. Their *Coverage* names
+what was not tested; this row does not restate them.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: state that the flag is set on entry
+into the condition. Erratum.
+
+**Evidence tier:** the documents read directly, plus `EF-193` and `EF-194`. · **Reached our KB?** **Follows
+the documents:** `language/pasm2/setpat.yaml:16-17`, `pollpat.yaml:10-13`, `waitpat.yaml:27`; the served
+conflict is F-685. Grepped 2026-11-27. Found by the bench-versus-document class search over the EF relation
+lines; filed 2026-11-27.
+
+---
+
+## E-050 — the XMT flag is described as "set whenever the streamer is ready for a new command" and event 10 as "established by XINIT/XZERO/ZCONT"; an idle streamer with an empty buffer, or a lone XINIT, does not set it · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**EVENTS**, *POLLXMT/WAITXMT event flag* | *"Cleared on XINIT/XZERO/XCONT."* · *"Set whenever the streamer is ready for a new command."* · *"Also cleared on POLLXMT/WAITXMT/JXMT/JNXMT."* | `sources/silicon-doc/silicon-doc-text.txt:2174-2176` |
+| The claim | same | §EVENTS, the event list; the interrupt-source list | *"Event 10 = Streamer command buffer is empty - it's ready to accept a new command"*; *"Streamer is ready for another command, established by XINIT/XZERO/ZCONT"* | `:2049`; `:2286` (its `ZCONT` spelling is E-046) |
+| Same wording | **PASM2 Manual**, 2022-11-01 | POLLXMT and WAITXMT, *Explanation* | *"The streamer-empty event flag is set whenever the streamer is ready for a new command."* | `sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt:3420`, `:4362` |
+
+**OUR FINDING.** Read as a level, `:2175` does not describe the flag, and neither does `:2049`; and `:2286`
+names `XINIT` among the commands that establish the event. **What the chip does is a bench result:**
+`EF-195` (`CONFIRMED`, `EF-INDEX.md:236`; ledger `:3030`, relation `:3033`) saw no flag from an idle streamer
+with an empty buffer, or after a lone `XINIT`; `EF-196` (`CONFIRMED`, `EF-INDEX.md:237`; ledger `:3043`,
+relation `:3046`) saw it set after a queued `XCONT` took over, and after a lone `XCONT` or `XZERO`. Their
+*Coverage* names what was not tested; this row does not restate them.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: state what sets the flag. Erratum.
+
+**Evidence tier:** the documents read directly, plus `EF-195` and `EF-196`. · **Reached our KB?** **Follows
+the documents:** `language/pasm2/pollxmt.yaml:10`, `waitxmt.yaml:27`, `architecture/event_system.yaml:39`,
+`:132`; served conflict F-686. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+## E-051 — the Silicon Doc says `$1F8..$1FF` "cannot be transferred to hub RAM via SETQ+WRLONG/WMLONG"; a block write puts values in the hub for six of them · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**FAST BLOCK MOVES** | *"RAM registers $1F8..$1FF are special-purpose registers which cannot be transferred to hub RAM via SETQ+WRLONG/WMLONG."* | `sources/silicon-doc/silicon-doc-text.txt:3276` |
+
+**OUR FINDING.** For six of the eight registers the sentence does not hold. `EF-202` (`CONFIRMED`,
+`EF-INDEX.md:243`; ledger `:3121`, relation `:3124`): a `SETQ`+`WRLONG` block write from cog `$000` put
+values equal to the program's PTRA, PTRB, DIRA, DIRB, OUTA and OUTB into the hub longs for `$1F8..$1FD`. Its
+*Coverage* says the run cannot tell whether the hub got the register or the cog RAM behind it, and
+`WMLONG` was not run; this row does not claim which. Context only: `EF-203` (`CONFIRMED`,
+`EF-INDEX.md:244`; relation `:3137`, silent on the value) found the hub longs for `$1FE` and `$1FF` written
+too.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: state what a block write puts in the
+hub for these addresses. Erratum.
+
+**Evidence tier:** the document read directly, plus `EF-202` (and `EF-203` as context). · **Reached our
+KB?** **Follows the document:** `language/pasm2/wrlong.yaml:20`, `concepts/setq_block_ops.yaml:229`; served
+conflict F-689. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+## E-052 — "Interrupts will be ignored during REP looping" against the same document's interrupt-branch conditions · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**INSTRUCTION REPEATING** | *"Any branch within the repeating instruction block will cancel REP activity. Interrupts will be ignored during REP looping."* | `sources/silicon-doc/silicon-doc-text.txt:775` |
+| Against (same document) | same | §**INTERRUPTS**, the branch conditions | *"When an interrupt event occurs, certain conditions must be met during execution before the interrupt branch can happen:"* · *"REP must not be executing or active"* · *"Once these conditions are all met, any pending interrupt is allowed to branch"* | `:2347`, `:2352`, `:2357` |
+
+**OUR FINDING.** Read literally, `:775` says an interrupt during a REP is lost; the same document's branch
+conditions say it is held pending until the REP ends. **The chip's side is a bench result:** `EF-157`
+(`CONFIRMED`, `EF-INDEX.md:198`; ledger `:2532`, relation `:2535`) agrees with `:2352`; its *Coverage* names
+what was not tested, including the debug interrupt.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: "held until the block ends" in place
+of "ignored". Erratum.
+
+**Evidence tier:** the document against itself, plus `EF-157`. · **Reached our KB?** **Serves both:**
+`language/pasm2/rep.yaml:19` and `concepts/rep_instruction.yaml` carry "ignored during REP looping";
+`rep.yaml:20` and `rep_instruction.yaml:67` carry the pending-branch rule. Served conflict F-661. Grepped
+2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+## E-053 — the USB upper pin's IN after DIRH: the Silicon Doc's "goes high whenever … room" and "wait for IN" against the Hardware Manual's write-first order · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**SMART PINS**, `%11011` USB host or device | *"This pin's IN goes high whenever the two-level FIFO output buffer in the USB smart pin has room for another byte"* · *"To affect the line states or send a packet, wait for the upper pin's IN to be high"* | `sources/silicon-doc/silicon-doc-text.txt:4589`, `:4595` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | §**USB Host/Device (%11011)** | *"This pin's IN is raised whenever the output buffer empties"* · *"To send a packet, first do a 'WYPIN #$80,lowerpin'. Then, after each IN rise on the upper pin, do a 'WYPIN byte,lowerpin'"* | `sources/p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt:1491`, `:1502` |
+
+**OUR FINDING.** The documents give different rules for the first write after DIRH. **What the chip does,
+in the tested window, is a bench result:** `EF-249` (`CONFIRMED`, `EF-INDEX.md:290`; ledger `:4141`, relation
+`:4144-4148`) and `EF-250` (`CONFIRMED`, `EF-INDEX.md:291`; relation `:4176`): with nothing written, IN did
+not rise in the window, so `:4589` read as a level does not describe it and `:4595`'s wait could not end
+before the first write; a first write without that wait was output and raised IN, as `HM:1502`'s order has
+it. Their *Coverage* bounds the window (no read in the first 20,000 clocks; device mode untested).
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: one rule for the first write after
+DIRH. Erratum.
+
+**Evidence tier:** the two documents read directly, plus `EF-249` and `EF-250`. · **Reached our KB?**
+`architecture/smart-pins/smart-pin-11011-usb-host-device.yaml:44` serves the Silicon Doc's wait rule; `:45`
+says the post-DIRH question is not documented (F-715). Grepped 2026-11-27. Found by the class search; filed
+2026-11-27.
+
+---
+
+## E-054 — the Silicon Doc's USB baud example writes `WXPN` for `WXPIN` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**SMART PINS**, `%11011`, the D.[13..0] baud paragraph | *"… you could do 'WXPN ##$C000 \| $2666,lowerpin'."* | `sources/silicon-doc/silicon-doc-text.txt:4587` |
+| Against (same document) | same | the paragraph above | *"WXPIN is used on the lower pin to establish the specific USB mode and set the baud rate."* | `:4581` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | §**USB Host/Device (%11011)** | *"… you could do 'WXPIN ##$E666,lowerpin'."* | `sources/p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt:1490` |
+
+**OUR FINDING.** `WXPN` is not an instruction; the example means `WXPIN`. Its operand, `$C000 | $2666`, is
+`$E666`, the Hardware Manual's value. The slip is in the DOCX itself (`word/document.xml`), so it is the
+document's.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** the document against itself and the Hardware Manual. · **Reached our KB?** **Never
+carried:** no `WXPN` under `deliverables/ai/P2/`; the USB page writes `WXPIN`. Grepped 2026-11-27. Found in
+the Silicon Doc carriage walk (`sources/silicon-doc/carriage-walk-2026-11-07/range-7.md:66`); filed
+2026-11-27.
+
+---
+
+## E-055 — a live WRPIN between USB drive and sniffer: the Hardware Manual says no reset is needed; the Silicon Doc says smart-pin modes are configured only with DIR low · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **P2 Hardware Manual**, 2022-11-01 | §**USB Host/Device (%11011)** | *"Using D data of %0_11011_0 will disable output drive and effectively create a USB 'sniffer'. A new WRPIN can be done to effect such a change without resetting the smart pin."* | `sources/p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt:1489` |
+| Against | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**SMART PINS**, the configuration paragraphs | *"A smart pin should be configured while its DIR bit is low, holding it in reset."* · *"… This is why smart pin modes should be selected and configured only while DIR is low."* | `sources/silicon-doc/silicon-doc-text.txt:3854`, `:3856` |
+| Context (Silicon Doc, the same mode) | same | `%11011` | *"Using D data of %0_11011_0 will disable the output drive and effectively create a USB 'sniffer'."* (no reset statement either way) | `:4579` |
+
+**OUR FINDING.** The Hardware Manual gives an exception — a live `WRPIN` between the drive and sniffer
+words — that the Silicon Doc's general rule does not admit. **What the chip does in that case is a bench
+result:** `EF-093` (`CONFIRMED`, `EF-INDEX.md:134`; ledger `:1694`, Grounds `:1706-1708`) found the live
+change took effect without a reset. Its *Limits* are one pair, full speed, host mode, and a change of `TT`
+only; the Silicon Doc's reason is a change of the *selected mode*, which `EF-093` did not make. This row
+claims no more than the tested case.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: the general rule names the exception,
+or the manual qualifies it. Erratum.
+
+**Evidence tier:** the two documents read directly, plus `EF-093`. · **Reached our KB?** **Follows the
+Hardware Manual, citing the bench:** `smart-pin-11011-usb-host-device.yaml:21-25`. Grepped 2026-11-27. Found
+by the class search; filed 2026-11-27.
+
+---
+
+## E-056 — TRGINT1..3 "regardless of STALLI mode": read as the interrupt branch, it is not so; STALLI holds the branch · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **P2 Instructions v35 – Rev B/C Silicon** (the instruction CSV) | TRGINT1..3, *Description* | *"Trigger INT1, regardless of STALLI mode."* (INT2, INT3 likewise) | `sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv:328-330` |
+| Same sentence | **P2 Datasheet**, 2022/11/01 | p.44, the instruction table, TRGINT1..3 | *"Trigger INT1, regardless of STALLI mode."* | `sources/p2-datasheet/p2-datasheet-text.txt:1958-1960` |
+| Same sentence | **PASM2 Manual**, 2022-11-01 | the *Interrupts* group list; the instruction summary | *"Trigger interrupt 1; regardless of STALLI mode"*; *"Trigger INT1, regardless of STALLI mode."* | `pasm2-manual-text-2026-11-27.txt:587-589`, `:5556` |
+| Against | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §**INTERRUPTS** | *"The STALLI instruction can be used to hold off INT1, INT2 and INT3 interrupt branches indefinitely, while the ALLOWI instruction allows those interrupt branches to occur."* | `sources/silicon-doc/silicon-doc-text.txt:2272` |
+
+**OUR FINDING.** "regardless of STALLI mode" names neither the trigger nor the branch. **Filed for one
+reading only, the one the bench entry's Grounds contradict:** read as "the INT1 branch happens regardless
+of STALLI", it disagrees with `:2272`. `EF-112` (`CONFIRMED`, `EF-INDEX.md:153`; ledger `:2002`, Grounds
+`:2007`) found that `TRGINT1` under `STALLI` branched only after `ALLOWI`. Read as "the trigger is
+registered regardless", the Grounds say it agrees, and this row does not file it. The entry's heading states
+the result as "unlike" the sentence without that qualification; `EF-INDEX.md` records this as **RD-6**
+(`:316`). Context: `EF-167` (`CONFIRMED`, `EF-INDEX.md:208`; relation `:2665`) found the same in hub
+execution. INT2 and INT3 carry the same wording and are not measured.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: "the trigger is held until ALLOWI
+under STALLI". Erratum.
+
+**Evidence tier:** the documents read directly, plus `EF-112` (see RD-6) and `EF-167`. · **Reached our
+KB?** **Diverges:** `language/pasm2/trgint1.yaml:13-15`, `:30` serve the held branch and name the table's
+sentence. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+## E-057 — Spin2 v55 gives −1 for COGSPIN/COGINIT with no cog free; the expression returns `$8000_000F` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Spin2 Documentation** v55 | Built-In Methods, Table 26 *Hub Methods*, the COGSPIN and COGINIT rows | *"… returns cog's ID if used as an expression element, -1 = no cog free."* (both rows) | `sources/spin2-v55/spin2-v55-text-2026-11-27.txt:2431-2432` |
+| Against (the code that runs) | **Spin2 interpreter** v55 | the COGINIT handler | `coginit x,y wc` then `_ret_ bitc x,#31` | `external-inputs/source-code/spin-interpreter/v55/Spin2_interpreter.spin2:1104-1105` |
+| Context | **Propeller 2 Documentation**, v35 | §**STARTING AND STOPPING COGS** | *"Otherwise, C will be set and D will be overwritten with $F."* | `sources/silicon-doc/silicon-doc-text.txt:386` |
+
+**OUR FINDING.** With no cog free, the documented −1 is not the value returned. **What the chip returns is a
+bench result:** `EF-120` (`CONFIRMED`, `EF-INDEX.md:161`; ledger `:2066`, Grounds `:2071`), matching the
+interpreter code above. Its *Limits* are the new-cog selector only.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: the value, or "negative", in the two
+rows. Erratum.
+
+**Evidence tier:** the document, the interpreter listing, plus `EF-120`. · **Reached our KB?**
+**Diverges:** `language/spin2/methods/coginit.yaml:54`, `cogspin.yaml:54` serve `$8000_000F` and name the
+−1. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+## E-058 — the instruction tables mark SKIPF in hub execution `ILLEGAL`; the Silicon Doc says it reverts to SKIP behaviour there · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **P2 Instructions v35 – Rev B/C Silicon** | SKIPF, the two Hub Exec clock columns | `2,ILLEGAL,2,ILLEGAL` | `…/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv:350` |
+| Same | **P2 Datasheet**, 2022/11/01 | p.41, the instruction table, SKIPF | `2 / ILLEGAL` | `p2-datasheet-text.txt:1770` |
+| Same | **PASM2 Manual**, 2022-11-01 | the instruction summary, SKIPF | `2 / ILLEGAL` | `pasm2-manual-text-2026-11-27.txt:5152` |
+| Against | **Propeller 2 Documentation**, v35 | §**INSTRUCTION SKIPPING** | *"If SKIPF is used in hub exec, it will revert to SKIP behavior, canceling instructions in the pipeline, instead of stepping over them."* | `silicon-doc-text.txt:856` |
+
+**OUR FINDING.** The tables mark the case illegal; the Silicon Doc describes what it does. **What the chip
+does is a bench result:** `EF-122` (`CONFIRMED`, `EF-INDEX.md:163`; ledger `:2080`, Grounds `:2085`) and
+`EF-166` (`CONFIRMED`, `EF-INDEX.md:207`; relation `:2652`) agree with `:856`. Whether `ILLEGAL` means "not to
+be used" is for Parallax to say; this row records the disagreement and does not claim the use is supported.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: one statement in the tables and the
+text. Erratum.
+
+**Evidence tier:** the documents read directly, plus `EF-122` and `EF-166`. · **Reached our KB?**
+`language/pasm2/skipf.yaml:18-19` serve the measured behaviour and name the `ILLEGAL`. Grepped 2026-11-27.
+Found by the class search; filed 2026-11-27.
+
+---
+
+## E-059 — the PASM2 Manual's S-branch pages give `##Label` "a 20-bit signed offset … added to PC as-is" in cog execution; the assembled backward form does not reach its label there · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **PASM2 Manual**, 2022-11-01 | *Explanation* of DJF/DJNF, DJZ/DJNZ, IJZ/IJNZ, JATN/JNATN, JCTx/JNCTx, JFBW/JNFBW | *"… use ##Label (or insert a prior AUGS instruction) for a 20-bit signed offset (a range of -524288 to +524287). … it is added to PC as-is when in Cog/LUT execution mode and is multiplied by 4 then added to PC when in Hub execution mode"* | `pasm2-manual-text-2026-11-27.txt:2193`, `:2210`, `:2614`, `:2649`, `:2674`, `:2691` |
+| Same sentence | same | the other S-branch pages | as above | `:2707`, `:2724`, `:2740`, `:2768`, `:2785`, `:2800`, `:2816`, `:2832`, `:4166`, `:4183`, `:4198`, `:4216` |
+| Context | **Propeller 2 Documentation**, v35 | the instruction-set summary | the family as `rel_imm9/ind_reg20`; `DJNZ register,##far_away` | `silicon-doc-text.txt:5566`, `:5571-5575` |
+
+**OUR FINDING.** Assembled as the assembler encodes it (an 18-bit count in the augmented field), a backward
+`##label` in cog execution does not reach its label; in hub execution it does, as the manual's hub clause
+says. **What the chip does is a bench result:** `EF-136` (`CONFIRMED`, `EF-INDEX.md:177`; ledger `:2259`,
+relation `:2262`; 42 instructions), with context from `EF-200` (`:241`), `EF-107` (`:148`) and `EF-137`
+(`:178`). **The bench does not separate the sentence from the encoding the assembler emits;** this row
+records only that the sentence does not describe what the assembled form does in cog execution.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: state the field the form carries and
+its cog-execution reach. Erratum.
+
+**Evidence tier:** the manual read directly, plus `EF-136` (context `EF-107`, `EF-137`, `EF-200`). ·
+**Reached our KB?** `language/pasm2/concepts/branch_addressing.yaml:97` serves the DJNZ case; `:100-101`
+leave the others undocumented and name the 20-bit offset; served conflict F-669. Grepped 2026-11-27. Found by
+the class search; filed 2026-11-27.
+
+---
+
+## E-060 — XORO32 is named "xoroshiro32+"; the chip computes the "++" form · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **P2 Instructions v35 – Rev B/C Silicon** | XORO32 | *"Iterate D with xoroshiro32+ PRNG algorithm and put PRNG result into next instruction's S."* | `…Sheet1.csv:413` |
+| Same | **P2 Datasheet**, 2022/11/01 | p.38, the instruction table | the same sentence | `p2-datasheet-text.txt:1557` |
+| Same | **PASM2 Manual**, 2022-11-01 | the instruction group list; the instruction summary | *"Create Xoroshiro32+ random value from D and store in next instruction's S value"*; the CSV sentence | `pasm2-manual-text-2026-11-27.txt:682`, `:4876` |
+| Context | **Propeller 2 Documentation**, v35 | the revision table, the 2019_04_11 (Rev B) improvements | *"XORO32 improved."* | `silicon-doc-text.txt:69` |
+
+**OUR FINDING.** Three documents name the algorithm "xoroshiro32+"; the Silicon Doc says only "improved";
+none gives constants. **What the chip computes is a bench result:** `EF-168` (`CONFIRMED`,
+`EF-INDEX.md:209`; ledger `:2675`, relation `:2678`) found xoroshiro32++ [13,5,10,9]; the "+" [14,2,7] form
+it tested reproduced none of its values.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: name the "++" form and its constants.
+Erratum.
+
+**Evidence tier:** the documents read directly, plus `EF-168`. · **Reached our KB?** **Follows the
+documents:** `language/pasm2/xoro32.yaml:13`, `:17`, `:19`, `:90`; served conflict F-651. Grepped 2026-11-27.
+Found by the class search; filed 2026-11-27.
+
+---
+
+## E-061 — XZERO/XCONT are described as waiting "for the prior command's last clock cycle"; an XCONT into an empty command buffer returns at once · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 | §**STREAMER**, the instruction list | *"XZERO D/#,S/# - Issue command on final NCO rollover (waits), zeroing phase"*; XCONT likewise | `silicon-doc-text.txt:1283-1284` |
+| The claim | same | §STREAMER, the XZERO/XCONT paragraph | *"XZERO and XCONT are used to maintain seamless streamer I/O, from command to command. They wait for the prior command's last clock cycle. If the streamer count has already run down to 0, there is no waiting."* | `:1407` |
+| Against (same document) | same | §STREAMER, the command-buffer paragraph | *"There is a single-level command buffer in the streamer, enabling you to give it two initial commands before it makes you wait for the first command to finish before accepting another."* | `:1311` |
+
+**OUR FINDING.** Read as the instruction stalling, `:1407` and `:1283-1284` disagree with `:1311`; read as
+the buffered command waiting, they fit, but the document does not say which. **What the chip does is a bench
+result:** `EF-197` (`CONFIRMED`, `EF-INDEX.md:238`; ledger `:3056`, relation `:3059`) agrees with `:1311`.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: say that the command waits, and that
+the instruction stalls only with the buffer occupied. Erratum.
+
+**Evidence tier:** the document against itself, plus `EF-197`. · **Reached our KB?** **Follows the
+document:** `language/pasm2/xcont.yaml:36`; served conflict F-687. Grepped 2026-11-27. Found by the class
+search; filed 2026-11-27.
+
+---
+
+## E-062 — starting USB: one WRPIN covering both pins (Silicon Doc) against a WRPIN on each pin (Hardware Manual) · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 | §**SMART PINS**, `%11011` | *"They can both be configured via a single WRPIN with D data of %1_11011_0."* · *"To start USB, clear the DIR bits of the intended two pins and configure them both using 'WRPIN #%1_11011_0,bothpins'."* | `silicon-doc-text.txt:4579`, `:4593` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | §**USB Host/Device (%11011)** | *"They can be configured via WRPIN with identical D data of %1_11011_0."* · *"To start USB, clear the DIR bits of the intended two pins and configure them each via WRPIN."* | `p2-hardware-manual-text-2026-11-27.txt:1489`, `:1494` |
+
+**OUR FINDING.** The documents give different start procedures, each without the other. **Neither is shown
+wrong:** `EF-238` (`CONFIRMED`, `EF-INDEX.md:279`; ledger `:3835`, relation `:3838-3841`) found both gave the
+same start, at full speed in host mode with the per-pin `WRPIN`s consecutive. Its *Coverage* names what was
+not tested (low speed, device mode, a gap between the two). As in E-037, a disagreement neither side of which
+is shown wrong is still an erratum.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: one procedure, or a statement that
+either works. Erratum.
+
+**Evidence tier:** the two documents read directly, plus `EF-238`. · **Reached our KB?**
+`smart-pin-11011-usb-host-device.yaml:43` serves the single `WRPIN` and names the other (F-713). Grepped
+2026-11-27. Owed by E-037; filed 2026-11-27.
+
+---
+
+## E-063 — Spin2 v55: a condition on the DEBUG BRK "has no effect"; it gates the 8-bit code · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Spin2 Documentation** v55 | the version-history table, the v50 entry | *"Because the BRK instruction used for DEBUG is handled early in the pipeline, a condition has no effect, though an _RET_ will execute normally."* | `spin2-v55-text-2026-11-27.txt:400` |
+| Against | **Propeller 2 Documentation**, v35 | §**DEBUG INTERRUPT**, `BRK D/#` | *"Regardless of the execution condition, the BRK instruction will trigger a debug interrupt, if enabled. The execution condition only gates the writing of the 8-bit code"* | `silicon-doc-text.txt:2491` |
+
+**OUR FINDING.** Filed only for the literal reading: the condition does not stop the break, but it is not
+without effect, because it gates the code. `EF-085` (`CONFIRMED`, `EF-INDEX.md:126`; ledger `:1463`, Grounds
+`:1478-1482`) agrees with `:2491`, stating the v55 sentence is "right about the break and, read literally,
+wrong about the code". v55's next sentence (`:401`) is not in question.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: "a condition does not stop the break;
+it gates only the code". Erratum.
+
+**Evidence tier:** the two documents, plus `EF-085`. · **Reached our KB?** **Diverges:**
+`language/pasm2/brk.yaml:43` and `debug.yaml:9` serve the code-gating behaviour. Grepped 2026-11-27. Found
+by the class search; filed 2026-11-27.
+
+---
+
+The five DEBUG-display entries below share one evidence note: the bench entries for EF-025, 027, 030 and 031
+do not record the display host (EF-031 says "both macOS + Windows"); the campaign's audit record
+(`engineering/document-production/manuals/p2-debug-window-manual/audit/v55-vs-REF-reconciliation-2026-07-10.md:196`,
+`:245`) states the runs were in PNut v55, and EF-052 records PNut v55 itself. PNut is the ground truth for
+what a DEBUG display does.
+
+## E-064 — v55 TERM: the default colour pairs name GREEN; the default green is `$00FF00`, the GREEN keyword `$09FF09` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Spin2 Documentation** v55 | Graphical DEBUG Displays, Table 86 *TERM Instantiation*, COLOR row, Default | *"0 = ORANGE/BLACK · 1 = BLACK/ORANGE · 2 = GREEN/BLACK · 3 = BLACK/GREEN"* | `spin2-v55-text-2026-11-27.txt:4162-4168` |
+
+**OUR FINDING.** The default column names GREEN for pairs 2 and 3. **What the tool renders is a bench
+result:** `EF-025` (`CONFIRMED`, `EF-INDEX.md:66`; ledger `:93`, Grounds `:99`) found the default green distinct
+from the GREEN keyword's colour. The orange pairs were not measured.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: give the default as `$00FF00`. Erratum.
+
+**Evidence tier:** the document, plus `EF-025` (host: the note above). · **Reached our KB?** **Diverges:**
+`language/spin2/debug-displays/term.yaml:33`. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+## E-065 — v55 LOGIC instantiation ranges: SAMPLES `4_to_2048`, SPACING `2_to_32`, LINESIZE `1_to_7` default 1 · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Spin2 Documentation** v55 | Graphical DEBUG Displays, Table 63 *LOGIC Instantiation* | `SAMPLES 4_to_2048 … 32` · `SPACING 2_to_32 … 8` · `LINESIZE 1_to_7 \| Set the line size. \| 1` | `spin2-v55-text-2026-11-27.txt:3678`, `:3679`, `:3681` |
+
+**OUR FINDING.** The three ranges, and the LINESIZE default, are not what the window accepts: `EF-027`
+(`CONFIRMED`, `EF-INDEX.md:68`; ledger `:111`, Grounds `:118`). Its ranges stand; its pixel-unit conclusion was
+retracted by `EF-041` (RD-4, `EF-INDEX.md:314`) and is not used here.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: three cells. Erratum.
+
+**Evidence tier:** the document, plus `EF-027` (host: the note above). · **Reached our KB?** **Diverges:**
+`logic.yaml:38`, `:39`, `:42`. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+## E-066 — v55 SCOPE: the SIZE default is printed `255, 256` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Spin2 Documentation** v55 | Table 68 *SCOPE Instantiation*, SIZE row | `SIZE width height \| Set the display size (32..2048 x 32..2048) \| 255, 256` | `spin2-v55-text-2026-11-27.txt:3766` |
+| Context (same document) | same | Table 77 *FFT Instantiation*, SIZE row | `… \| 256, 256` | `:3887` |
+
+**OUR FINDING.** The default width is 256: `EF-030` (`CONFIRMED`, `EF-INDEX.md:71`; ledger `:155`, Grounds
+`:160`). It measured the width only.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** the document, plus `EF-030` (host: the note above). · **Reached our KB?** **Diverges:**
+`scope.yaml:31`. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+## E-067 — v55 PLOT TEXTSTYLE: vertical justification `%10 = bottom, %11 = top` is reversed · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Spin2 Documentation** v55 | Table 83 (PLOT), TEXTSTYLE | *"%YY is vertical justification: %00 = middle, %10 = bottom, %11 = top."* | `spin2-v55-text-2026-11-27.txt:4083` |
+| Context (agrees) | same | same | *"%XX is horizontal justification: %00 = middle, %10 = right, %11 = left."* | `:4084` |
+
+**OUR FINDING.** On the vertical axis `%10` places text at the top and `%11` at the bottom; the horizontal
+line agrees with the bench. `EF-031` (`CONFIRMED`, `EF-INDEX.md:72`; ledger `:163`, Grounds `:171`, re-verified
+`:176-187`).
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: swap two words. Erratum.
+
+**Evidence tier:** the document, plus `EF-031` (host: the note above). · **Reached our KB?** **Diverges:**
+`plot.yaml:67`. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+## E-068 — v55 BITMAP Feeding table offers `RATE -1` at run time; there it freezes the display · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Spin2 Documentation** v55 | Table 89, *BITMAP Feeding*, RATE row | *"Set the number of pixels before each display update. 'RATE -1' sets the rate to the bitmap size."* | `spin2-v55-text-2026-11-27.txt:4289` |
+| Context (same document, create message) | same | *BITMAP Instantiation*, RATE row | the same sentence | `:4280` |
+
+**OUR FINDING.** Sent at run time, `RATE -1` does not set the rate to the bitmap size; auto-refresh stops.
+`EF-052` (`CONFIRMED (PNut)`, `EF-INDEX.md:93`; ledger `:571`, `:580-581`). The create-message row is not in
+question.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: limit the −1 to the create message.
+Erratum.
+
+**Evidence tier:** the document, plus `EF-052` (PNut v55). · **Reached our KB?** **Diverges:**
+`bitmap.yaml:47`, `:86`. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
 
 ---
 
