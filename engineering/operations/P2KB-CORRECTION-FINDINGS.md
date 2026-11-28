@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-724`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-726`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -77,6 +77,41 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the designer-provenance audit (2026-11-27) — F-724, F-725
+
+Source: `engineering/ingestion/central-analysis/DESIGNER-PROVENANCE-AUDIT.md` (§6), which traced the
+designer's clarifications and forum posts into served YAML; Chip Gracey's input is a hint, not a source
+(ruling 2026-11-25). Every other served landing had a Parallax document or an accepted bench result
+behind it.
+
+### F-724 — the motor-PWM pattern serves "a complementary pair is ALWAYS two Smart Pins … coordinated carefully; the dead-band is produced in software" with no Parallax line behind the "always" — `CONFIRMED` (found 2026-11-27)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`architecture/smart_pin_patterns.yaml:61-67` (`motor_pwm_with_deadtime.description`).
+(`language/pasm2/concepts/streamer_smartpin_control.yaml:197-198` states only the mode-list fact, with its
+source, and is right as it stands.) The Silicon Doc's PWM
+mode list (`silicon-doc-text.txt:3818-3820`, `:4034-4070`) has no complementary or dead-band mode, which
+supports "the P2 has no single-pin complementary-output or dead-band PWM mode" by absence; nothing in a
+Parallax document or an accepted bench result states "ALWAYS two Smart Pins … coordinated carefully" —
+the wording follows the designer's answer. **Proposed correction:** keep the mode-list statement with its
+source; state the two-pin software dead-time as the pattern this entry shows, not as the only way, and
+drop "ALWAYS" and "coordinated carefully" (the served-content boundary: a claim no source states is not
+served). Code-difference test: not met for the example code (unchanged); the correction removes an
+unsourced absolute, which is why it is filed.
+
+### F-725 — P2AN001's companion serves "three pins on one node … ~3x data/time (lower noise)" with no source — `CONFIRMED` (found 2026-11-27)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`application-notes/p2an001-single-pin-instrumentation-adc.yaml:66` (*"Recipe 2 — three pins on one node,
+constant impedance, ~3x data/time (lower noise)"*) cites nothing on that line; the master
+(`P2AN001.md:245`) attributes it to the designer's forum thread. No Parallax document or accepted bench
+result states the three-pin technique or its "~3x". **Proposed correction:** label the line as the
+designer's forum technique, not measured here, and drop "~3x data/time (lower noise)" unless a source
+states it. Code-difference test: not met (`adc-three-pin.spin2` is unchanged); filed because the figure is
+served without a source.
 
 ---
 
