@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-041`**
+> **Next erratum ID: `E-045`**
 
 ## What this register is for
 
@@ -123,6 +123,10 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-038 | Propeller 2 Documentation v35 **against** P2 Hardware Manual | the `%TT` table's DAC-mode rows (`%00001`…`%00011`): *"OUT enables ADC in DAC_MODE"* against *"OUT enables DAC in DAC_MODE"* | follows the Silicon Doc's ADC wording; the served erratum E6 covers the DAC-noise mode only (F-696) | `CONFIRMED` |
 | E-039 | Propeller 2 Documentation v35 **and** PASM2 Manual | GETXACC is described as capturing into holding registers and **clearing** | diverges: `getxacc.yaml` serves the measured behaviour; `cog_state.yaml:397` still says "clears X and Y" | `CONFIRMED` |
 | E-040 | Propeller 2 Documentation v35 **and** P2 Hardware Manual **against** ROM Booter v33_01j | the boot-pattern tables mark P60 *ignored* on the flash rows; after a failed flash boot the ROM tests P60 and a pull-up starts the microSD boot | follows the tables in `boot-pattern-selection.yaml`'s rows, diverges in its own prose (F-721) | `CONFIRMED` |
+| E-041 | PASM2 Manual **against** Propeller 2 Documentation v35 and the instruction CSV | JNCT3's opcode row repeats JNCT1's Dest `000010001`; the others give `000010011` | diverges: `jnct3.yaml` serves `000010011`, notes the variant | `CONFIRMED` |
+| E-042 | PASM2 Manual **against** Propeller 2 Documentation v35 and the instruction CSV | DIRZ / DIRNZ printed with FX `CZI`; every other source and DIRx row gives `CZL` | diverges: `dirz.yaml` / `dirnz.yaml` serve `CZL`, note the variant | `CONFIRMED` |
+| E-043 | PASM2 Manual (IN BRIEF) **against** its own ALTx pattern, the CSV and the Silicon Doc | ALTB's two-operand syntax printed twice, the one-operand `ALTB D` missing | never carried | `CONFIRMED` |
+| E-044 | PASM2 Manual Conditions table **against** its own encodings and the CSV | `IF_NOT_00` (`%1110`) described as "C clear and Z clear"; `IF_NC_OR_NZ`'s parenthesis reads "C = 1" | never carried | `CONFIRMED` |
 
 ---
 
@@ -1193,6 +1197,91 @@ our KB?** **Follows the documents in the table and diverges in the prose of the 
 the microSD card boot."* The served conflict is F-721 (`P2KB-CORRECTION-FINDINGS.md`). Grepped
 2026-11-27. Found by the ROM booter audit of record
 (`sources/rom-booter/rom-booter-complete-extraction-audit.md`, claim B14); filed 2026-11-27.
+
+---
+
+## E-041 — the PASM2 Manual's JNCT3 opcode row repeats JNCT1's Dest field, `000010001`; the Silicon Doc and the instruction CSV give `000010011` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **PASM2 Manual**, 2022-11-01 | JCT1/2/3 · JNCT1/2/3, opcode table (Table 92), the sixth row (syntax 6, `JNCT3 {#}Src`) | `EEEE \| 1011110 \| 01I \| 000010001 \| SSSSSSSSS \| PC^{1} \| — \| — \| 2 or 4 / 2 or 13–20` | `sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt:2670` |
+| Against (same table) | same | the fourth row (JNCT1) | the same `000010001` | `:2668` |
+| Against | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | the instruction encoding list | `EEEE 1011110 01I 000010011 SSSSSSSSS JNCT3 S/#rel9` | `sources/silicon-doc/silicon-doc-text.txt:5187` |
+| Against | **P2 Instructions v35 - Rev B/C Silicon** (the instruction CSV) | the JNCT3 row | `EEEE 1011110 01I 000010011 SSSSSSSSS` | `sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv:224` |
+
+**OUR FINDING.** JNCT3's Dest field is `000010011`: the Silicon Doc and the CSV agree, and the
+table's own sequence (`…001`, `…010`, `…011` for JCT1-3; `…10001`, `…10010` for JNCT1-2) runs on to
+`…10011`. The sixth row prints JNCT1's value.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** three Parallax documents, two against one; no bench run. · **Reached our KB?**
+**Diverges** — `language/pasm2/jnct3.yaml:35` serves `000010011` and records the manual's variant as a
+note (`:42`, `:60`). No KB change owed. Found by the instruction-CSV reconciliation
+(`sources/p2-instructions-csv/p2-instructions-csv-complete-extraction-audit.md`); filed 2026-11-27.
+
+---
+
+## E-042 — the PASM2 Manual prints DIRZ and DIRNZ with FX `CZI`; every other DIRx row, the Silicon Doc and the CSV give `CZL` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **PASM2 Manual**, 2022-11-01 | DIRZ / DIRNZ, opcode table | `EEEE \| 1101011 \| CZI \| DDDDDDDDD \| 001000100 \| DIRx \| …` and `… \| CZI \| DDDDDDDDD \| 001000101 \| …` | `sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt:2168-2169` |
+| Against (same manual) | same | the DIRC / DIRNC, DIRH / DIRL and DIRRND opcode rows (the same Dest-immediate operand) | `CZL` | `:2088`, `:2089`, `:2109`, `:2110`, `:2148` |
+| Against | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | the instruction encoding list | `EEEE 1101011 CZL DDDDDDDDD 001000100 DIRZ D/# {WCZ}`; `… 001000101 DIRNZ D/# {WCZ}` | `sources/silicon-doc/silicon-doc-text.txt:5366-5367` |
+| Against | **P2 Instructions v35** (the CSV) | the DIRZ and DIRNZ rows | `EEEE 1101011 CZL DDDDDDDDD 001000100` / `001000101` | `…Sheet1.csv:377-378` |
+
+**OUR FINDING.** The third FX bit is L (the Dest operand may be immediate), as in every other DIRx row;
+`CZI` would mark a Src immediate, and these instructions' Src field is fixed.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** three Parallax documents; no bench run. · **Reached our KB?** **Diverges** —
+`language/pasm2/dirz.yaml:4` and `dirnz.yaml` serve `CZL` and record the manual's `CZI` in
+`encoding_notes` (`dirz.yaml:43`, `:50`; `dirnz.yaml:42`, `:57`). No KB change owed. Found by the
+instruction-CSV reconciliation; filed 2026-11-27.
+
+---
+
+## E-043 — the PASM2 Manual's IN BRIEF lists ALTB's two-operand form twice and its one-operand form not at all · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **PASM2 Manual**, 2022-11-01 | IN BRIEF, Register Indirection, the first ALTB row | syntax `ALTB D,{#}S`, description *"Alter D field of next instruction to D[13:5]."* | `sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt:5574-5575` |
+| Against (same table) | same | the second ALTB row; the other ALTx pairs | `ALTB D,{#}S` with *"… to (D[13:5] + S) & $1FF …"*; `ALTD D` then `ALTD D,{#}S` | `:5577-5578`, `:5580`, `:5583` |
+| Against | **P2 Instructions v35** (the CSV) | the two ALTB rows (the second marked alias) | `ALTB D,{#}S` and `ALTB D` | `…Sheet1.csv:144-145` |
+| Against | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | the alias list | `ALTB register = ALTB register,#0` | `sources/silicon-doc/silicon-doc-text.txt:5469` |
+
+**OUR FINDING.** The first row's description is the one-operand form's, so its syntax cell should read
+`ALTB D`; as printed, the table gives the two-operand syntax twice.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** three Parallax documents; no bench run. · **Reached our KB?** **Never carried** —
+`language/pasm2/altb.yaml:14-15` lists both forms. Found by the instruction-CSV reconciliation;
+filed 2026-11-27.
+
+---
+
+## E-044 — the PASM2 Manual's Conditions table describes `IF_NOT_00` (`%1110`) as "C clear and Z clear" and `IF_NC_OR_NZ` (`%0111`) as "(C = 1 or Z = 0)" · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **PASM2 Manual**, 2022-11-01 | Conditions table; the same two wordings in the opening list | `IF_NOT_00 \| %1110 \| if C clear and Z clear (C = 0 and Z = 0)`; `IF_NC_OR_NZ \| %0111 \| if C clear or Z clear (C = 1 or Z = 0)` | `sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt:2026`, `:2007`; `:224`, `:205` |
+| Against (same table) | same | the rows sharing each encoding | `IF_C_OR_Z \| %1110 \| if C set or Z set`; `IF_NZ_OR_NC \| %0111 \| … (Z = 0 or C = 0)` | `:2004`, `:2017` |
+| Against | **P2 Instructions v35** (the CSV) | the prefix rows | `IF_NOT_00 … 1110 … alias, Execute <inst> if C = 1 or Z = 1.`; `IF_NC_OR_NZ … 0111 … Execute <inst> if C = 0 or Z = 0.` | `…Sheet1.csv:482`, `:456` |
+
+**OUR FINDING.** Each encoding is right and its words are not. `IF_NOT_00` is the negation of `IF_00`,
+"C set or Z set", as its own encoding, the row that shares it and the CSV say; the manual repeats
+`IF_00`'s words. `IF_NC_OR_NZ`'s words are right and its parenthesis is not: `C = 0 or Z = 0`. One
+conflict class (the wording against the encoding), two rows.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** the manual's own encodings and rows, and the CSV; no bench run. · **Reached our KB?**
+**Never carried** — `concepts/instruction_encoding_key.yaml:107` and
+`concepts/conditional_execution.yaml:120` file `IF_NOT_00` under `1110` with `IF_C_OR_Z`. Found in
+passing by the instruction-CSV reconciliation; filed 2026-11-27.
 
 ---
 
