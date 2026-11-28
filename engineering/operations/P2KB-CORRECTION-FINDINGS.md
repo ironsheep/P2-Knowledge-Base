@@ -1105,7 +1105,7 @@ because the register lags reality and a stale `CONFIRMED` is indistinguishable f
   of the eight have since resolved themselves via the HUB75 official-specs ingestion.
 - **F-400** — a definition call on citation shorthand, Stephen's ruling. Worth knowing: expanding
   every shorthand is now **15 sites in 2 files**, not the 55 the entry was written against.
-- **F-336, F-337, F-202, F-208** — bench or Chip Gracey. These are the hardware periphery.
+- **F-336, F-337, F-202, F-208** — bench, or a Parallax revision. These are the hardware periphery.
 
 ⚠️ **Three things this pass proved about the register itself, which matter more than any single row:**
 1. **Eight findings were already fixed and still read `CONFIRMED`.** A register whose statuses lag

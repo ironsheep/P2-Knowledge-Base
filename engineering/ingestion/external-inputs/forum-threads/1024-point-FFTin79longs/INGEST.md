@@ -26,7 +26,7 @@ published OBEX FFT/IFFT library.
 
 | User | Trust | Basis |
 |------|-------|-------|
-| cgracey | 🏆 | Chip Gracey — P2 chip designer; authoritative/trusted (ground truth). Authored the FFT + all CORDIC-usage claims. |
+| cgracey | 🟡 hint | Chip Gracey — P2 chip designer; his posts are hints that need proving (bench, or a Parallax document revision), never cited as a source of a fact. Authored the FFT + all CORDIC-usage claims. |
 | SaucySoliton | 🟢 | Deep, correct DSP/FFT expertise; radix-4 digit reversal, real-FFT, MOPS derivations vs FFTW, published OBEX FFT/IFFT library. Clearly knows the domain. |
 | TonyB_ | 🟢 | Precise P2-microarch reasoning (CORDIC 8-cycle issue cadence, SUBR, skip/`_ret_` tricks, LUT/FIFO timing). Consistently correct. |
 | bob_g4bby | 🟢 | Working SDR/DSP engineer (LabView receiver, FFT fast-convolution filter design); credible inline-PASM CORDIC pipelining. Some open questions, but domain-expert. |
@@ -45,7 +45,7 @@ published OBEX FFT/IFFT library.
 
 ---
 
-## Chip Gracey findings (trusted gold)
+## Chip Gracey hint findings
 
 ### CG-1 · A single CORDIC SETQ+QROTATE performs the entire FFT butterfly rotation
 > "So, I substituted a single CORDIC operation for that whole sequence:
@@ -140,18 +140,18 @@ rotated X,Y. This is the standard way to rotate an (X,Y) pair by an angle on the
 
 | # | Finding | Target doc/section | Suggested action | Trust |
 |---|---------|--------------------|------------------|-------|
-| 1 | SETQ+QROTATE = one-instruction complex vector rotation (FFT butterfly) | P2AN002 CORDIC for Real Work — worked FFT example | Add as canonical CORDIC-rotate/FFT-butterfly example with CG-1/CG-2 code | 🏆 |
-| 2 | CORDIC pipelining: 8-cycle issue cadence, unroll to keep pipeline full; hide latency by interleaving hub I/O | P2AN002 CORDIC throughput section; Streamer/CORDIC overlap | Document pipelining pattern + per-result clock budget (~9 clk/result achievable) | 🏆 (+🟢 TonyB_/evanh/bob) |
-| 3 | CORDIC command spacing = 8 clk (8-cog) / 16 clk (16-cog); auto-inserted waitstates make inter-op NOPs unnecessary | CORDIC instruction YAMLs / Silicon-Doc CORDIC timing | Verify + state auto-waitstate spacing rule explicitly | 🏆-adjacent (🟢 evanh/Wuerfel_21) — cross-check |
-| 4 | FFT pass structure (10 passes) + skip rotation when angle=0 (SKIPF) | P2AN002 FFT structure/optimization | Document pass table + zero-angle skip optimization | 🏆 |
-| 5 | Smart-pin ADC self-biases to ~VIO/2 → AC-coupled mic needs no bias divider | Smart Pins / IOSP ADC chapter | Cross-check against existing ADC self-bias text; add if absent | 🏆 |
-| 6 | `REP` blocks interrupts (loop caveat) | REP instruction YAML | Verify caveat present; add if missing | 🏆 |
+| 1 | SETQ+QROTATE = one-instruction complex vector rotation (FFT butterfly) | P2AN002 CORDIC for Real Work — worked FFT example | Add as canonical CORDIC-rotate/FFT-butterfly example with CG-1/CG-2 code | 🟡 hint |
+| 2 | CORDIC pipelining: 8-cycle issue cadence, unroll to keep pipeline full; hide latency by interleaving hub I/O | P2AN002 CORDIC throughput section; Streamer/CORDIC overlap | Document pipelining pattern + per-result clock budget (~9 clk/result achievable) | 🟡 hint (+🟢 TonyB_/evanh/bob) |
+| 3 | CORDIC command spacing = 8 clk (8-cog) / 16 clk (16-cog); auto-inserted waitstates make inter-op NOPs unnecessary | CORDIC instruction YAMLs / Silicon-Doc CORDIC timing | Verify + state auto-waitstate spacing rule explicitly | 🟡 hint-adjacent (🟢 evanh/Wuerfel_21) — cross-check |
+| 4 | FFT pass structure (10 passes) + skip rotation when angle=0 (SKIPF) | P2AN002 FFT structure/optimization | Document pass table + zero-angle skip optimization | 🟡 hint |
+| 5 | Smart-pin ADC self-biases to ~VIO/2 → AC-coupled mic needs no bias divider | Smart Pins / IOSP ADC chapter | Cross-check against existing ADC self-bias text; add if absent | 🟡 hint |
+| 6 | `REP` blocks interrupts (loop caveat) | REP instruction YAML | Verify caveat present; add if missing | 🟡 hint |
 | 7 | Real-input FFT (pack reals as half-size complex + post-process) ≈ halves runtime | P2AN002 advanced/real-FFT note | Add as technique reference (cite SaucySoliton OBEX lib) | 🟢 |
 | 8 | Radix-4 digit reversal via SPLITW/REV/ROL/MERGEW; bit/digit-reversal cost | P2AN002 / DSP appendix | Reference technique; point to OBEX fft-ifft | 🟢 |
-| 9 | SETQ block RDLONG/WRLONG = 1 clock/long burst transfer | Streamer/FIFO/hub block-transfer guide | Confirm block-transfer timing doc covers SETQ+RDLONG bursts | 🏆 (CG-2) +🟢 bob |
+| 9 | SETQ block RDLONG/WRLONG = 1 clock/long burst transfer | Streamer/FIFO/hub block-transfer guide | Confirm block-transfer timing doc covers SETQ+RDLONG bursts | 🟡 hint (CG-2) +🟢 bob |
 | 10 | Streamer scope-mode capture to megasamples/s feeding FFT (SaucySoliton 3.676 MSPS) | Streamer Programming Guide — capture-to-hub example | Note streamer→FFT pipeline + cogatn sync as use case | 🟢 |
 | 11 | QMUL/QDIV do not handle signed words | CORDIC QMUL/QDIV YAML | Verify signed-operand behavior; document constraint | 🟢 — cross-check |
-| 12 | Windowing (cosine/Hann, Blackman-Harris) for FFT input / applied to filter coeffs | P2AN002 / DSP appendix windowing note | Add windowing guidance (leakage reduction) | 🏆 (cosine) +🟢 |
+| 12 | Windowing (cosine/Hann, Blackman-Harris) for FFT input / applied to filter coeffs | P2AN002 / DSP appendix windowing note | Add windowing guidance (leakage reduction) | 🟡 hint (cosine) +🟢 |
 
 ---
 

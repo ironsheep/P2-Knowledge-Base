@@ -7,7 +7,7 @@
 - **OP author + date:** cgracey — 2024-02-14
 - **cgracey post count:** 13
 - **Fetched:** 2026-07-01
-- **Topic class:** Graphics / video output — HDMI(DVI) streamer output, PSRAM framebuffer, anti-aliased pixel-blend drawing, TTF/Bezier font rendering. Application/demo thread with authoritative timing + pixel-op detail from the chip designer.
+- **Topic class:** Graphics / video output — HDMI(DVI) streamer output, PSRAM framebuffer, anti-aliased pixel-blend drawing, TTF/Bezier font rendering. Application/demo thread with timing + pixel-op detail from the chip designer (hints that need proving).
 
 ## Thread purpose
 
@@ -24,7 +24,7 @@ usage (SETPIV/BLNPIX, RGBSQZ/RGBEXP) for anti-aliasing.
 
 | User | Trust | Basis |
 |------|-------|-------|
-| cgracey | 🏆 | Chip Gracey — P2 chip designer; authoritative ground truth |
+| cgracey | 🟡 hint | Chip Gracey — P2 chip designer; his posts are hints that need proving (bench, or a Parallax document revision) |
 | rogloh | 🟢 | Roger Loh — author of the P2 PSRAM + video drivers used here; deep, correct hardware/bandwidth analysis, CORDIC/PASM detail |
 | evanh | 🟢 | Long-standing P2 expert; systematic DVI/HDMI timing testing across many displays, understands TMDS/FRL/VRR |
 | Wuerfel_21 | 🟢 | "Ada" — author of MegaYume/MegaVGA drivers; expert 3D-rasterization/blending/audio-packet knowledge; cgracey defers to her (34-pixel audio-packet figure) |
@@ -36,7 +36,7 @@ usage (SETPIV/BLNPIX, RGBSQZ/RGBEXP) for anti-aliasing.
 | Tubular | 🟡 | Community; laser/gcode application idea |
 | refaQtor | 🟡 | Community; bench-setup comment |
 
-## Chip Gracey findings (trusted gold)
+## Chip Gracey hint findings
 
 ### CG-1 · qHD 960x540 24bpp over HDMI from PSRAM
 > "The PSRAM buffers 960x540 screens at 24bpp for a really nice picture over HDMI... I took the anti-aliased line-draw routine I made for the PC that the DEBUG displays use and got it running on the P2... To try this code, you'll need a P2-EC32MB module and the DIGITAL VIDEO OUT board which connects 8 pins to an HDMI connector... With the 'qHD' mode, or quarter-HD, we'll be able to show really nice anti-aliased fonts and graphics at the same time."
@@ -48,7 +48,7 @@ usage (SETPIV/BLNPIX, RGBSQZ/RGBEXP) for anti-aliasing.
 > "The anti-aliased line draw has 8 sub-bits for each X, Y, and diameter. So, lines can be placed in X and Y at offsets of 256ths of a pixel. Line diameter is similar, but gets halved to make a radius in 256ths of a pixel. The minimum diameter is $100, or 1 whole pixel."
 
 **Means:** Coordinates and line diameter carry an 8-bit fractional part (1/256 pixel). Diameter is a Q?.8 value; `$100` = 1.0 pixel minimum. `smoothline(x0,y0,x1,y1,diameter,RGBA)` — the community demos confirm diameter `$100`=1px, `$480`=dots, and an RGBA color long. This is the sub-pixel model behind the DEBUG-display renderer.
-**Affects:** Any documentation of the DEBUG display anti-aliasing model; not a silicon fact but designer-authoritative algorithm detail.
+**Affects:** Any documentation of the DEBUG display anti-aliasing model; not a silicon fact but designer-described algorithm detail (a hint).
 
 ### CG-3 · HDMI/DVI blanking can be pushed far below analog-era values
 > "Yeah, I found that on my TV it could be set minimally, in order to get to 60Hz refresh. All this timing was carry-in from the analog era. It seems that most of it can be squeezed out in HDMI... I don't know what the minimum really is."
@@ -94,13 +94,13 @@ His demo used **16 horizontal blank pixels** and **8 total vertical blank lines*
 
 | # | Finding | Target doc/section | Suggested action | Trust |
 |---|---------|--------------------|------------------|-------|
-| 1 | 960x540 24bpp (~2MB) framebuffer in PSRAM, streamer→HDMI via 8-pin DIGITAL VIDEO OUT board | Streamer Programming Guide — HDMI/DVI output example | Add qHD PSRAM-sourced HDMI example / sizing note | 🏆 CG-1 |
-| 2 | DVI/HDMI blanking is display-limited, not analog-era-mandated; practical hblank floor 16→~68 px, multiple-of-8 rule | Streamer Programming Guide — HDMI timing / blanking | Document that porches can be minimized; give observed range + per-display caveat | 🏆 CG-3 / 🟢 evanh |
-| 3 | HDMI audio (data-island packets) needs ~34 horizontal blank pixel periods; video-only can go to ~16 | Streamer Programming Guide — HDMI audio section | State minimum hblank budget for audio-carrying HDMI vs video-only | 🏆 CG-4 |
-| 4 | Vertical blanking floor observed = 8 lines (fp=0, 1 sync, 7 blank) | Streamer Programming Guide — vertical timing | Note minimal-vblank feasibility + display variance | 🏆 CG-4 / 🟢 evanh/pik33 |
+| 1 | 960x540 24bpp (~2MB) framebuffer in PSRAM, streamer→HDMI via 8-pin DIGITAL VIDEO OUT board | Streamer Programming Guide — HDMI/DVI output example | Add qHD PSRAM-sourced HDMI example / sizing note | 🟡 hint CG-1 |
+| 2 | DVI/HDMI blanking is display-limited, not analog-era-mandated; practical hblank floor 16→~68 px, multiple-of-8 rule | Streamer Programming Guide — HDMI timing / blanking | Document that porches can be minimized; give observed range + per-display caveat | 🟡 hint CG-3 / 🟢 evanh |
+| 3 | HDMI audio (data-island packets) needs ~34 horizontal blank pixel periods; video-only can go to ~16 | Streamer Programming Guide — HDMI audio section | State minimum hblank budget for audio-carrying HDMI vs video-only | 🟡 hint CG-4 |
+| 4 | Vertical blanking floor observed = 8 lines (fp=0, 1 sync, 7 blank) | Streamer Programming Guide — vertical timing | Note minimal-vblank feasibility + display variance | 🟡 hint CG-4 / 🟢 evanh/pik33 |
 | 5 | SETPIV (alpha from low 8 bits) + BLNPIX blend usage for per-pixel alpha; 32bpp/LUMA only; RGBEXP/RGBSQZ for 16bpp | I/O & Smart Pins guide? No — PASM2 instruction YAML: setpiv/blnpix/rgbsqz/rgbexp | Verify/enrich instruction docs with this canonical anti-alias usage pattern + mode restriction | 🟢/🟡 (verify vs YAML) |
 | 6 | Concrete tested DVI timing sets (1024x600@50 76x12; assorted evanh examples; HUBSET PLL constants) | Streamer Programming Guide — timing examples appendix | Optionally cite as community-tested example modes (cross-check) | 🟢 pik33/evanh |
-| 7 | 8-bit sub-pixel (1/256 px) coordinate + diameter model of DEBUG anti-aliased line draw | DEBUG display docs (line/plot rendering model) | Note sub-pixel precision model if documented | 🏆 CG-2 |
+| 7 | 8-bit sub-pixel (1/256 px) coordinate + diameter model of DEBUG anti-aliased line draw | DEBUG display docs (line/plot rendering model) | Note sub-pixel precision model if documented | 🟡 hint CG-2 |
 
 ## Open questions / unresolved
 

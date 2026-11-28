@@ -2,7 +2,7 @@
 
 **Source**: Chip Gracey Flash File System v2.0.0  
 **Extract Date**: August 18, 2025  
-**Authority Level**: Maximum (P2 Designer)  
+**Authority Level**: none by authorship (ruling 2026-11-25); pattern to be proved  
 **License**: P2 Community Standard  
 **Original File**: flash_fs.spin2, lines ~450-480 (lock acquisition pattern)  
 **Analysis**: Enhanced Source Code Ingestion v2.0  
@@ -109,7 +109,7 @@ PUB safeAccessWithTimeout(timeoutMS) : result
 ## Source Context
 
 **Original Implementation**: Production filesystem coordination in flash file system  
-**Author Authority**: Chip Gracey (P2 creator) - highest possible authority  
+**Authorship**: Chip Gracey (P2 creator); authorship adds no documentary trust  
 **Validation**: Extensively tested in P2 Edge Module applications  
 **Community Status**: Accepted production pattern in P2 community  
 **Real-World Usage**: Currently used in production P2 applications  
@@ -129,5 +129,5 @@ PUB safeAccessWithTimeout(timeoutMS) : result
 
 ---
 **Pattern Status**: ✅ Production Validated  
-**Authority**: 🟢 Maximum (P2 Designer)  
+**Authority**: none by authorship (ruling 2026-11-25)  
 **Integration Ready**: ✅ Yes

@@ -142,7 +142,7 @@ The per-board source docs are `sources/p2-eval-add-on-boards/boards/addon-*-6400
    ├── INSTRUCTION-TIMING-AND-ENCODING.md    # Timing details
    └── COG-RAM-REGISTER-MAP.md              # Register context
 
-4. CLARIFICATION LAYER (Edge Cases):
+4. CLARIFICATION LAYER (Edge Cases; hints that need proving, never a source of a fact):
    chip-gracey-clarifications/
    ├── chip-instruction-clarifications...md  # Edge cases, corrections
    └── chip-gracey-programming-patterns...md # Best practices

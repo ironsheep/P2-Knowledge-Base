@@ -9,16 +9,16 @@
 ## 🔴 Source Authority Hierarchy
 
 1. **PRIMARY (Authoritative)**
-   - Chip Gracey clarifications (P2 designer)
    - Silicon Doc v35 (hardware implementation)
    - P2 Instructions CSV (official Parallax release)
    
 2. **SECONDARY (Cross-reference)**
+   - Chip Gracey clarifications (P2 designer): hints that need proving by a bench run or a Parallax document revision (ruling 2026-11-25); never cited as a source
    - PASM2 Manual (partial, unaudited - use for gap identification only)
    - Community documentation (verify against primary)
 
 3. **CONFLICT RESOLUTION**
-   - Chip Gracey's word is final
+   - An accepted bench result outranks a document on what the chip does; a designer's word is a hint, not a tiebreaker
    - Silicon Doc trumps documentation
    - CSV provides structure/inventory
 
@@ -63,7 +63,7 @@
 | HUB Exec | 2* | +1 if crosses hub long boundary |
 
 #### Source Authority
-- **Definition**: Chip Gracey clarifications 2025-09-02
+- **Definition**: hint only (Chip Gracey clarifications 2025-09-02; unproved, not a source)
 - **Encoding**: P2 Instructions CSV
 - **Timing**: Silicon Doc v35 (general rule: math/logic = 2 cycles)
 
@@ -102,7 +102,7 @@
 | HUB Exec | 2* | +1 if crosses hub long boundary |
 
 #### Source Authority
-- **Definition**: Chip Gracey clarifications 2025-09-02
+- **Definition**: hint only (Chip Gracey clarifications 2025-09-02; unproved, not a source)
 - **Encoding**: P2 Instructions CSV
 - **Timing**: Silicon Doc v35
 
@@ -140,7 +140,7 @@
 | HUB Exec | 2* | +1 if crosses hub long boundary |
 
 #### Source Authority
-- **Definition**: Chip Gracey clarifications 2025-09-02
+- **Definition**: hint only (Chip Gracey clarifications 2025-09-02; unproved, not a source)
 - **Encoding**: P2 Instructions CSV
 - **Timing**: Silicon Doc v35
 
@@ -178,7 +178,7 @@
 | HUB Exec | 2* | +1 if crosses hub long boundary |
 
 #### Source Authority
-- **Definition**: Chip Gracey clarifications 2025-09-02
+- **Definition**: hint only (Chip Gracey clarifications 2025-09-02; unproved, not a source)
 - **Encoding**: P2 Instructions CSV
 - **Timing**: Silicon Doc v35
 
@@ -224,7 +224,7 @@ ADDSX a_high, b_high  WCZ ' Add high words with carry, get true sign
 | HUB Exec | 2* | +1 if crosses hub long boundary |
 
 #### Source Authority
-- **Definition**: Chip Gracey clarifications 2025-09-02
+- **Definition**: hint only (Chip Gracey clarifications 2025-09-02; unproved, not a source)
 - **Timing**: Silicon Doc v35 (assumed standard math timing)
 
 #### Use Cases
@@ -270,7 +270,7 @@ if_c  ' Handle wrap event if needed
 | HUB Exec | 2* | +1 if crosses hub long |
 
 #### Source Authority
-- **Definition**: Chip Gracey clarifications 2025-09-02
+- **Definition**: hint only (Chip Gracey clarifications 2025-09-02; unproved, not a source)
 - **Encoding**: P2 Instructions CSV (confirmed)
 - **Timing**: P2 Instructions CSV Column H/I
 
@@ -304,7 +304,7 @@ if_c  ' Handle wrap event if needed
 | HUB Exec | 2* | +1 if crosses hub long |
 
 #### Source Authority
-- **Definition**: Chip Gracey clarifications 2025-09-02
+- **Definition**: hint only (Chip Gracey clarifications 2025-09-02; unproved, not a source)
 - **Encoding**: P2 Instructions CSV (confirmed)
 - **Timing**: P2 Instructions CSV Column H/I
 
@@ -338,7 +338,7 @@ if_c  ' Handle wrap event if needed
 | HUB Exec | 2* | +1 if crosses hub long |
 
 #### Source Authority
-- **Definition**: Chip Gracey clarifications 2025-09-02
+- **Definition**: hint only (Chip Gracey clarifications 2025-09-02; unproved, not a source)
 - **Encoding**: P2 Instructions CSV (confirmed)
 - **Timing**: P2 Instructions CSV Column H/I
 

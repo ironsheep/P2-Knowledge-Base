@@ -4,10 +4,16 @@
 **Scope:** Ingesting Parallax P2 forum discussion threads into the KB as a
 distinct, lighter-weight ingestion sub-class alongside document ingestion.
 
-Forum threads are **community sources with one authoritative exception** — when
-the P2 chip designer posts, that is ground truth. This policy says how we capture
+Forum threads are **community sources**. When the P2 chip designer posts, that is a
+**hint** that needs proving (a bench run, or a Parallax document revision); it is never
+cited as the source of a fact (ruling 2026-11-25). This policy says how we capture
 a thread, how we tier its participants, where the result files go, and how their
 findings flow into our manuals and YAML.
+
+> **Revision 2026-11-27.** §1, §3 and §5 were re-labelled to the 2026-11-25 trust
+> ruling: only a revision of a Parallax official document carries documentary trust.
+> Chip Gracey's forum posts are hints. The dated record of this change is in
+> `README.md` (section *Re-label record 2026-11-27*).
 
 ---
 
@@ -15,12 +21,12 @@ findings flow into our manuals and YAML.
 
 | Poster | Tier | Handling |
 |--------|------|----------|
-| **`cgracey` (Chip Gracey)** — the P2 silicon designer | 🏆 **AUTHORITATIVE / TRUSTED** | His reasoning and solutions are trustable ground truth, comparable to the Silicon Doc. Capture **verbatim**. Findings flow into docs/YAML directly (still empirically overridable — silicon behavior on real hardware wins if it ever contradicts an informal forum post). |
+| **`cgracey` (Chip Gracey)** — the P2 silicon designer | 🟡 **HINT** (needs proving) | His reasoning and solutions are leads, not sources. Capture **verbatim**. A finding is routed to a bench run or a Parallax document revision to be proved; until then it is never cited as the source of a fact and does not flow into docs/YAML. |
 | Any other poster | 🟢 domain-expert **or** 🟡 general community | **Individually qualified** per thread from the technical quality/correctness of *their* posts. Claims are **cross-check tier** — never authoritative; **verify against the KB / compiler / hardware before use.** A 🟢 rating means "worth taking seriously and testing," not "trusted." |
 
 This mirrors the repo trust chain: empirical/hardware 🏆 ≥ Parallax documentary 🏆
-> community/derived 🟡. The designer's own forum posts sit at the documentary-🏆
-tier (he *is* the source of the silicon); everything else in a thread is community.
+> community/derived 🟡. Only a Parallax document revision is documentary 🏆; the
+designer's own forum posts are hints, and so is everything else in a thread.
 
 **Primary goal of every forum ingestion:** glean everything from Chip Gracey's
 posts that could affect our documentation. Other posters matter mainly for (a)
@@ -68,8 +74,8 @@ unreliable as threads/accounts change). No binaries.
 ### `INGEST.md` fixed section set
 - **Header** — Source URL, thread ID, pages, post count, OP author+date, fetch date, topic class.
 - **Thread purpose** — one paragraph.
-- **Participant trust classification** — table (User | Trust | Basis); `cgracey` = 🏆.
-- **Chip Gracey findings (trusted gold)** — `### CG-N · <title>` each with the
+- **Participant trust classification** — table (User | Trust | Basis); `cgracey` = 🟡 hint.
+- **Chip Gracey hint findings** — `### CG-N · <title>` each with the
   **verbatim** quote (+ code), a `**Means:**` interpretation, and `**Affects:**`
   (target doc/section/YAML/app-note, or "reference only").
 - **Other credible technical contributions** — qualified posters' notable, verifiable
@@ -94,11 +100,12 @@ reconciliation queue. (First batch: 4 threads, 2026-07-01.)
 Forum ingestion **finds and understands**; it does not itself edit manuals or YAML.
 Each `INGEST.md` doc-impact target is dispositioned downstream:
 
-- **Chip Gracey 🏆 findings that contradict or extend a manual/YAML** → route to the
-  **corrections register** (`engineering/operations/P2KB-CORRECTION-FINDINGS.md`) and
-  fix through the owning skill (`document-audit` / `document-finalize` for manuals,
-  `yaml-knowledge-base-maintenance` for YAML). A confirmed **silicon problem/erratum**
-  is high-value — flag it explicitly.
+- **Chip Gracey hint findings that contradict or extend a manual/YAML** → route to the
+  **corrections register** (`engineering/operations/P2KB-CORRECTION-FINDINGS.md`) as a
+  hint with its proof route (a bench run, or a Parallax document revision); fix only
+  after it is proved, through the owning skill (`document-audit` / `document-finalize`
+  for manuals, `yaml-knowledge-base-maintenance` for YAML). A suspected **silicon
+  problem/erratum** is high-value — flag it explicitly and send it to the bench.
 - **🟢/🟡 community techniques** → verify first (KB / `pnut_ts` / hardware). Only
   promote what survives verification; log the rest as a gap or discard.
 - **App-note fodder** → hand to the relevant `P2ANxxx` region (mine-and-delineate)

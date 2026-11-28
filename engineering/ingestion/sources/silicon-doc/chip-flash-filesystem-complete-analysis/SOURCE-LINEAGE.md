@@ -58,13 +58,18 @@ Used with attribution under P2 community sharing practices
 
 ## Source Authority & Trust
 
-**Authority Level**: Maximum
-- **Author**: Chip Gracey is the P2 designer and creator
+**Authority Level**: none by authorship (ruling 2026-11-25)
+- **Author**: Chip Gracey is the P2 designer and creator; authorship adds no documentary trust
 - **Quality**: Production-grade code used in real P2 applications
 - **Validation**: Extensively tested and community-validated
 - **Relevance**: Directly applicable to P2 development
 
-**Trust Assessment**: 🟢 **Green** - Highest possible authority and quality
+**Trust Assessment**: 🟢 **Green** - quality of the code; the patterns drawn from it are leads that need proving, not authority
+
+**Re-label record 2026-11-27**: the "Authority Level: Maximum / Highest possible authority" lines here, in
+`../chip-flash-filesystem-complete-analysis.md`, `analysis.md` and the four `patterns/` files rested on the
+author being the P2 designer. Under the ruling of 2026-11-25 (only a revision of a Parallax official document
+carries documentary trust) they are re-written as above. The analyses' content is unchanged.
 
 ## Change History & Monitoring
 

@@ -8,10 +8,10 @@
 ## 📊 Current Documentation Status
 
 ### Source Authority Established
-1. **PRIMARY**: Chip Gracey clarifications (designer authority)
-2. **PRIMARY**: P2 Instructions CSV (official Parallax, 491 variants)  
-3. **PRIMARY**: Silicon Doc v35 (hardware implementation)
-4. **SECONDARY**: PASM2 Manual (partial, unaudited - reference only)
+1. **PRIMARY**: P2 Instructions CSV (official Parallax, 491 variants)  
+2. **PRIMARY**: Silicon Doc v35 (hardware implementation)
+3. **SECONDARY**: PASM2 Manual (partial, unaudited - reference only)
+4. **HINT**: Chip Gracey clarifications (needs proving by a bench run or a Parallax document revision; ruling 2026-11-25; never cited as a source)
 
 ### Master Repository Statistics
 | Metric | Count | Percentage | Notes |

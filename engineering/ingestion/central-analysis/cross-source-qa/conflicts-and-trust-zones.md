@@ -21,7 +21,7 @@ All sources are **complementary** rather than contradictory.
 ## 🔷 TRUST ZONES ESTABLISHED
 
 ### Zone 1: AUTHORITATIVE (Highest Trust)
-**Documents created by Chip Gracey (P2 Designer)**
+**Parallax document revisions written by Chip Gracey (P2 Designer). The trust is the published revision, not the author; his own clarifications, posts and comments are hints that need proving (ruling 2026-11-25).**
 
 #### Silicon Documentation v35
 - **Trust Level**: ABSOLUTE for architecture
@@ -153,7 +153,7 @@ All sources are **complementary** rather than contradictory.
 
 ### If Conflicts Arise:
 1. **Check versions** - Newest documentation wins
-2. **Check authors** - Chip Gracey is authoritative
+2. **Check the document revision** - only a Parallax document revision is authoritative; an author's word is a hint
 3. **Check context** - May be different use cases
 4. **Document conflict** - Add to this file
 5. **Seek clarification** - Parallax forums
@@ -211,7 +211,7 @@ All sources are **complementary** rather than contradictory.
 ## 📝 TRUST ZONE SUMMARY
 
 ```
-ABSOLUTE TRUST: Chip Gracey documents
+ABSOLUTE TRUST: Parallax document revisions (Silicon Doc, Spin2, instruction CSV); a person's clarifications are hints
 HIGH TRUST: Parallax official docs
 MODERATE TRUST: Community tutorials
 LOW TRUST: Incomplete sections

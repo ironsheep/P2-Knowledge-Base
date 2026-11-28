@@ -270,7 +270,7 @@
 - Specific numeric values (not just descriptions)
 - Binary patterns shown explicitly
 - Code examples that compile
-- Written/reviewed by Chip Gracey or Parallax
+- Published in a Parallax document revision (a person's word alone, Chip Gracey's included, is a hint)
 
 ### ⚠️ BE CAUTIOUS Of:
 - Community interpretations without examples

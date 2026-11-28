@@ -2,7 +2,7 @@
 
 **Source**: Chip Gracey Flash File System v2.0.0  
 **Extract Date**: August 18, 2025  
-**Authority Level**: Maximum (P2 Designer)  
+**Authority Level**: none by authorship (ruling 2026-11-25); pattern to be proved  
 **License**: P2 Community Standard  
 **Original File**: flash_fs.spin2, block update routines (~lines 800-900)  
 **Analysis**: Enhanced Source Code Ingestion v2.0  
@@ -145,7 +145,7 @@ PRI safeAtomicUpdate(blockID, newData) : result
 ## Source Context
 
 **Original Implementation**: Block update system in flash filesystem wear-leveling  
-**Author Authority**: Chip Gracey (P2 creator) - highest possible authority  
+**Authorship**: Chip Gracey (P2 creator); authorship adds no documentary trust  
 **Validation**: Tested with power-failure scenarios in production  
 **Community Status**: Proven production pattern for embedded reliability  
 **Real-World Usage**: Critical for filesystem data integrity  
@@ -178,6 +178,6 @@ PRI safeAtomicUpdate(blockID, newData) : result
 
 ---
 **Pattern Status**: ✅ Production Validated  
-**Authority**: 🟢 Maximum (P2 Designer)  
+**Authority**: none by authorship (ruling 2026-11-25)  
 **Reliability**: 🟢 Power-Failure Tested  
 **Integration Ready**: ✅ Yes

@@ -98,7 +98,7 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-012 | P2 Documentation v35 (Rev B/C) | the hub-address operand list omits **RDLUT/WRLUT**, which its own encoding table gives `S/#/PTRx` | never carried | `CONFIRMED` |
 | E-013 | P2 Documentation v35 (Rev B/C) | *"in every mode, the three %ppp bits"* — its own four-pin input block uses **%pppp in D[22:19]** | see entry | `CONFIRMED` |
 | E-014 | P2 Documentation v35 (Rev B/C) | the booter description omits **microSD boot**, which the Hardware Manual documents with a pin table | follows the better sources | `CONFIRMED` |
-| E-015 | P2 Documentation v35 (Rev B/C) | **KNOWN SILICON BUGS** omits the RDFAST corruption bug the designer confirms in the document's own comments | the hazard is carried (the no-wait RDFAST errata); the thread itself is not cited (corrected 2026-11-13) | `CONFIRMED` |
+| E-015 | P2 Documentation v35 (Rev B/C) | **KNOWN SILICON BUGS** omits the RDFAST readiness hazards that EF-073 and EF-074 measure; the document's own review thread raises it, and the designer's reply there is a hint | the hazard is carried (the no-wait RDFAST errata); the thread itself is not cited (corrected 2026-11-13) | `CONFIRMED` |
 | E-016 | PASM2 Manual 2022-11-01 | **ADDS** prose says C is *signed overflow*; its own table on the same page says *sign of (D + S)* — **sibling sweep done 2026-08-27**: same defect in `SUBS`, `ADDSX`, `SUBSX`; `SUM*` (4) and `CMPS`/`CMPSX` clean | diverges deliberately on ADDS/SUBS · **ADDSX + SUBSX copied the wrong sentence** → corrections register | `CONFIRMED` |
 | E-018 | Spin2 Documentation v55 | the operator table's `//` row gives the term as **`x // 7`**; every other binary row uses `x <op> y` | never carried | `CONFIRMED` |
 | E-019 | Spin2 Documentation v55 | NEXT/QUIT levels: the REPEAT section says **1..16, default 1 = the current level**; the version history says **1..15, `NEXT 1` = the 1st-outer level** | follows the history (and the compiler) | `CONFIRMED` |
@@ -545,28 +545,30 @@ propagate. Worth stating because the reverse would have been easy.
 
 ---
 
-## E-015 — **KNOWN SILICON BUGS** omits the RDFAST corruption bug, which the designer confirms in the document's own comment thread · `CONFIRMED`
+## E-015 — **KNOWN SILICON BUGS** omits the RDFAST readiness hazards that bench results EF-073 and EF-074 measure; the document's own comment thread raises it (the designer's reply is a hint) · `CONFIRMED`
 
 | Side | Document @ edition | Where | Verbatim | Our locator |
 |---|---|---|---|---|
 | The claim | **Propeller 2 Documentation**, v35 (Rev B/C) | section **KNOWN SILICON BUGS** | the section does not list any RDFAST/FIFO corruption entry | `sources/silicon-doc/silicon-doc-text.txt`, KNOWN SILICON BUGS section |
-| Against (designer) | same document, comment thread anchored to that heading | comment **[1]**, **Chip Gracey**, 2024-12-11, replying to *"Should add the RDFAST corruption bug here"* | *"**Yes**, but I can't explain it well. Would you mind writing something here and I'll approve it when you're done?"* | `word/comments.xml` ids 0–4 |
-| Against (designer, mitigation) | same thread | comment **[3]**, **Chip Gracey**, 2025-01-02 | *"Or just allow enough clock cycles before using the FIFO, like the instruction mode requires."* | `word/comments.xml` id 3 |
+| Lead (hint) | same document, comment thread anchored to that heading | comment **[1]**, **Chip Gracey**, 2024-12-11, replying to *"Should add the RDFAST corruption bug here"* | *"**Yes**, but I can't explain it well. Would you mind writing something here and I'll approve it when you're done?"* | `word/comments.xml` ids 0–4 |
+| Lead (hint, mitigation) | same thread | comment **[3]**, **Chip Gracey**, 2025-01-02 | *"Or just allow enough clock cycles before using the FIFO, like the instruction mode requires."* | `word/comments.xml` id 3 |
 
-**OUR FINDING.** **The bug is real on the designer's own word, and the section that exists to list
-such bugs does not list it.** The thread is unusual evidence and worth weighing carefully: the
-*reporter* (Wuerfel21, comment [0]/[2]/[4]) is a community contributor and would normally be an
-upstream lead only — but **Chip Gracey answers "Yes"**, which is designer confirmation, and then
-supplies a mitigation. Chip is the domain authority for P2 silicon; a community claim he affirms is
-no longer a community claim.
+**OUR FINDING.** **The section that exists to list known silicon bugs does not list the RDFAST
+readiness hazards.** The omission is argued from the document's own text. The review thread (Wuerfel21
+[0]/[2]/[4]; Chip Gracey [1], [3]) raises the bug; Chip's "Yes" and his mitigation are hints, not
+sources (ruling 2026-11-25). What makes the omission an erratum is the accepted bench result **EF-074**
+(`CONFIRMED`, `EF-INDEX.md:115`): a blocking `RDFAST`, which the document promises will wait, can skip
+its wait and the next read returns zero. **EF-073** (`CONFIRMED`, `EF-INDEX.md:114`) measures the no-wait
+boundary the document leaves without a number. (Re-grounded 2026-11-27; the entry was first filed on the
+designer's reply.)
 
-**What is NOT established:** the mechanism. Chip says outright he *"can't explain it well"* and the
-reporter says the same. So this erratum records **that the section is incomplete** and **that a
-mitigation exists**, and does not attempt to state the failure mode. The residual question — under
-what conditions RDFAST corrupts, and how many clock cycles suffice — is routed to
-`KNOWLEDGE-GAPS` **Q-009** (expert: Chip Gracey), where it belongs.
+**What is NOT established:** the mechanism. Neither document nor bench result states it, and the
+thread's participants say they cannot explain it. So this erratum records **that the section is
+incomplete**; the conditions and the clock count are the bench's (EF-073, EF-074), and the residual
+mechanism question is routed to `KNOWLEDGE-GAPS` **Q-009** (who to ask: Chip Gracey — a reply is a hint).
 
-**Evidence tier:** designer confirmation in the source document's own review thread. ·
+**Evidence tier:** the source document's own text, plus the accepted bench results EF-073 and EF-074;
+the review-thread reply is a hint. ·
 **Reached our KB?** *(as filed 2026-08-25, superseded below:)* **Never carried** —
 `deliverables/ai/P2/` has no RDFAST hazard note, which is itself the gap, not a divergence.
 

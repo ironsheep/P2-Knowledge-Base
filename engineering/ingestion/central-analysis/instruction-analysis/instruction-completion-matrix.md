@@ -111,7 +111,7 @@ Questions about fundamental instruction operations from Q&A analysis.
 |---------------|------------------------|-----------------|----------|--------|--------|---------------|
 | What exactly do C (carry) and Z (zero) flags represent? | All flag-setting instructions | csv-pasm2-instructions-v2.md | 138 | Unanswered | MISSING | - |
 | What does "C = parity of result" mean for logic operations? | AND, OR, XOR, etc. | csv-pasm2-instructions-v2.md | 139 | Unanswered | MISSING | - |
-| How do extended operations (ADDX, SUBX) use flags? | ADDX, SUBX | csv-pasm2-instructions-v2.md | 140 | Answered | Chain C flag, cumulative Z | Chip Gracey patterns 2025-09-02 |
+| How do extended operations (ADDX, SUBX) use flags? | ADDX, SUBX | csv-pasm2-instructions-v2.md | 140 | Hint only | Chain C flag, cumulative Z | hint: Chip Gracey patterns 2025-09-02 (unproved) |
 | What is the difference between WC/WZ and ANDC/ANDZ modifiers? | All conditional instructions | csv-pasm2-instructions-v2.md | 141 | Unanswered | MISSING | - |
 | How do conditional operations use flag states? | All conditional instructions | csv-pasm2-instructions-v2.md | 142 | Unanswered | MISSING | - |
 
@@ -213,7 +213,7 @@ Questions about fundamental instruction operations from Q&A analysis.
 
 ## Recent Updates (2025-09-02)
 
-### Major Improvements from Chip Gracey Clarifications:
+### Major Improvements from Chip Gracey Clarifications (hints that need proving by a bench run or a Parallax document revision; ruling 2026-11-25):
 1. **Extended Precision Math**: Complete patterns for 64-bit and 128-bit arithmetic
    - ADDX/SUBX flag chaining mechanism clarified
    - ADDSX/SUBSX for signed operations documented

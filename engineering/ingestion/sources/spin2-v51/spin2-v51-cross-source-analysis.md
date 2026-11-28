@@ -19,7 +19,7 @@
 
 ### Coverage Assessment
 - **70% Complete** - Core language documented, some sections incomplete
-- **Trust Level**: 🟢 GREEN (ABSOLUTE) - Direct from language designer
+- **Trust Level**: 🟢 GREEN (ABSOLUTE) - a Parallax document revision (the trust is the published revision, not its author)
 
 ---
 
@@ -103,7 +103,7 @@
 ### Trust Level: 🟢 GREEN (ABSOLUTE)
 - **Author**: Chip Gracey (Spin2 creator)
 - **Version**: v51 (2025-04-25) - Most recent
-- **Authority**: Maximum - language designer
+- **Authority**: Maximum documentary tier - Parallax Spin2 Documentation v51, as a published revision (not the author's person). *Re-labelled 2026-11-27 under the ruling of 2026-11-25: this section and the Trust Level line above had read "Direct from language designer / Maximum - language designer".*
 - **Validation**: Community tested
 
 ### No Conflicts Found

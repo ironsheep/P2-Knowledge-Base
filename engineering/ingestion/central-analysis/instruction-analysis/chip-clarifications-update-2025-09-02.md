@@ -124,7 +124,7 @@
 ### Knowledge Categories
 | Category | Status | Notes |
 |----------|--------|-------|
-| Individual Instructions | 13 clarified | Direct semantics from designer |
+| Individual Instructions | 13 clarified | Hint semantics from designer (unproved) |
 | Programming Patterns | NEW | Extended precision arithmetic |
 | Instruction Relationships | Enhanced | ADD/SUB/CMP family complete |
 
@@ -141,4 +141,4 @@ Based on Chip's clarifications, these related instructions should be prioritized
 
 ---
 
-*This update integrates Chip Gracey's authoritative clarifications into our instruction tracking system*
+*This update records Chip Gracey's clarifications in our instruction tracking system as hints that need proving by a bench run or a Parallax document revision (ruling 2026-11-25); it is a dated snapshot, and the counts above treat them as leads, not proved facts.*

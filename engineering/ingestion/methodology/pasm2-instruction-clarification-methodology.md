@@ -2,9 +2,11 @@
 
 **For processing instruction details from P2 chip designer (Chip Gracey)**
 
+> **Trust ruling (2026-11-25).** A designer's clarification is a **hint** that needs proving (a bench run, or a Parallax document revision). Only a revision of a Parallax official document carries documentary trust. Wherever this methodology says "highest confidence", "highest authority" or "verified - direct from designer", read it as: recorded as a hint, with its proof route, never cited as the source of a fact.
+
 ## 🎯 Overview
 
-This methodology handles processing of instruction clarifications provided directly by the P2 chip designer. These represent the highest-confidence knowledge additions to our instruction database, filling semantic gaps that cannot be derived from existing documentation.
+This methodology handles processing of instruction clarifications provided directly by the P2 chip designer. They are hints: leads that fill semantic gaps we cannot derive from existing documentation, and that must be proved before any fact rests on them.
 
 ## 📊 Context: Instruction Coverage Gap
 
@@ -12,7 +14,7 @@ This methodology handles processing of instruction clarifications provided direc
 - **Total P2 Instructions**: 491
 - **Have Complete Descriptions**: ~165 (36% coverage)  
 - **Missing Semantic Details**: ~290 instructions (64% gap)
-- **Source Quality**: Designer clarifications = **GREEN TRUSTED** (highest confidence)
+- **Source Quality**: Designer clarifications = **hints** (🟡; need proving by bench or a Parallax document revision)
 
 ## 📁 File Structure & Conventions
 
@@ -59,14 +61,14 @@ This methodology handles processing of instruction clarifications provided direc
 
 ### Trust Level Impact Assessment
 
-#### ✅ Trust INCREASES (Best Outcome)
-- **Scenario**: Designer confirms what we already believed from other sources
-- **Action**: Mark instruction as "Verified - Multiple Sources Confirm"
+#### ✅ Hint agrees (Best Outcome; the hint adds no trust to what it agrees with)
+- **Scenario**: Designer's hint agrees with what we already believed from documentary sources
+- **Action**: Keep the documentary source as the citation; note the hint beside it ("hint agrees")
 - **Value**: Increases confidence in our existing knowledge base
 
-#### ✅ Trust MAINTAINS (Good Outcome)
+#### ✅ Hint adds (Good Outcome; stays a hint until proved)
 - **Scenario**: Designer adds new semantic details without contradicting existing
-- **Action**: Mark instruction as "Enhanced - Designer Clarification"
+- **Action**: Mark instruction as "Hint - designer clarification, unproved"; do not cite it as a source
 - **Value**: Fills knowledge gaps while preserving existing trust
 
 #### ⚠️ Trust DECREASES (Human Decision Gate Required)
@@ -91,8 +93,8 @@ This methodology handles processing of instruction clarifications provided direc
 
 ### Phase 2: Complete Trust Level Assessment 
 1. **Evaluate trust level impact** for ALL instructions in file:
-   - ✅ **Trust INCREASES**: Designer clarification confirms existing knowledge
-   - ✅ **Trust MAINTAINS**: Designer adds new info without contradicting existing
+   - ✅ **Hint agrees**: Designer clarification agrees with existing knowledge (no trust is added by it)
+   - ✅ **Hint adds**: Designer adds new info without contradicting existing (a hint until proved)
    - ⚠️ **Trust DECREASES**: Designer contradicts something we thought we knew
 2. **Document trust level changes** - Complete before/after confidence tracking
 3. **Separate processing groups**:
@@ -106,7 +108,7 @@ This methodology handles processing of instruction clarifications provided direc
 ### Phase 3: Knowledge Integration (Post-Approval)
 1. **Update primary instruction reference** - `/ai-reference/v1.0/instructions/pasm2-instruction-reference.json`
 2. **Merge with existing data** - Combine with spreadsheet encoding/timing data
-3. **Apply source attribution** - Mark as "Designer Clarifications (Chip Gracey)"
+3. **Apply source attribution** - Mark as "Hint: designer clarification (Chip Gracey)", with its proof route
 4. **Set final confidence level** - Based on validation results and human decisions
 
 ### Phase 4: Coverage & Metrics Update
@@ -203,15 +205,15 @@ This methodology handles processing of instruction clarifications provided direc
 
 ### Documentation Format
 ```
-[PRIMARY SOURCE: Designer Clarifications (Chip Gracey), 2025-08-17]
+[HINT: Designer Clarifications (Chip Gracey), 2025-08-17 - not a source]
 [FILE SOURCE: /import/pasm2-details/pasm2-details.txt]
-[CONFIDENCE: Verified - Direct from Designer]
+[CONFIDENCE: Hint - proof route: bench run or Parallax document revision]
 [CROSS-REFERENCE: P2 Instructions V35 spreadsheet]
 ```
 
 ### Integration Priority
-1. **Designer Clarifications** - Highest authority (overrides conflicting sources)
-2. **P2 Instructions Spreadsheet** - Encoding, timing, flags (complement designer details)
+1. **Designer Clarifications** - Hints only: lead the question, never override a source (proved by bench or a Parallax document revision first)
+2. **P2 Instructions Spreadsheet** - Encoding, timing, flags (a trusted source in its own right)
 3. **Silicon Documentation** - Architecture context (background information)
 4. **Community Sources** - Secondary validation only
 
@@ -242,9 +244,9 @@ This methodology handles processing of instruction clarifications provided direc
   "flags": "[COMBINED: spreadsheet + designer details]",
   "examples": "[GENERATED FROM SEMANTICS]",
   "source_lineage": {
-    "primary": "Designer Clarifications (Chip Gracey), 2025-08-17",
+    "primary": "P2 Instructions V35 spreadsheet (hint: designer clarification, Chip Gracey, 2025-08-17)",
     "encoding": "P2 Instructions V35 spreadsheet",
-    "confidence": "Verified - Direct from Designer"
+    "confidence": "Hint - needs proving by bench or a Parallax document revision"
   }
 }
 ```

@@ -13,11 +13,12 @@ anchor via `commentRangeStart`/`End`.
 | **0** | Anonymous | 2023-03-30 | *"This did not work for me. I got `??? .D ???` instead of `--- 1234...`"* | context for [1] — a reader hitting the documented ROM limit in practice |
 | **1** | **Peter Jakacki** | 2023-04-06 | *"The ROM version is not only a cut-down version but also **an early version**. Use ROM version for debugging hardware etc especially when you can't seem to load the RELOADED version which can then be backed up to Flash or SD."* | **F-370** |
 
-## Why [1] carries weight
+## Why [1] is worth routing
 
-**Peter Jakacki is the author of TAQOZ.** For TAQOZ specifically he stands where Chip Gracey stands
-for P2 silicon — this is designer testimony inside the document's own review thread, not a forum
-lead. Two things in it are new to our tree:
+**Peter Jakacki is the author of TAQOZ.** His comment sits inside the document's own review thread,
+so it is a lead from the person best placed to know. It is a hint all the same: a reviewer comment is
+not a revision of the guide, and the 2026-11-25 ruling treats the comments of a chip's or a product's
+designer as hints that need proving. Two things in it are new to our tree:
 
 1. **ROM TAQOZ is an *early* build, not merely a subset.** Our `taqoz-forth.yaml` says *"the finite,
    fixed version"*, which invites the assumption that a word present in both ROM and RELOADED
@@ -35,3 +36,11 @@ flagged in exactly one place — which is how comment [0]'s author found it, by 
 claims to be a RELOADED reference; marking every ROM/RELOADED difference is beyond what it sets out
 to do. It is recorded here as a **known reading hazard** of the source, and it is already tracked
 from the KB side by `taqoz-forth.yaml`'s own `rom_vs_reloaded_word_diff` gap.
+
+## Re-label record 2026-11-27
+
+The section "Why [1] carries weight" had said the author "stands where Chip Gracey stands for P2
+silicon — this is designer testimony ... not a forum lead". Under the ruling of 2026-11-25 (only a
+revision of a Parallax official document carries documentary trust; a designer's comments are hints
+that need proving) it is re-written as "Why [1] is worth routing". The comment, the routing to F-370
+and everything else in this file are unchanged.

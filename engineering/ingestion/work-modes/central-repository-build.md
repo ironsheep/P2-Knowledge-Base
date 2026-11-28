@@ -20,7 +20,7 @@ Build unified P2 knowledge repository from current 76% coverage for demo in 1 we
 /engineering/ingestion/sources/p2-instructions-csv/
   └── P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
   
-# Authority sources  
+# Hint sources (designer clarifications; need proving by bench or a Parallax document revision)
 /engineering/ingestion/sources/chip-gracey-clarifications/
   ├── chip-instruction-clarifications-2025-09-02.md
   └── chip-gracey-programming-patterns-2025-09-02.md

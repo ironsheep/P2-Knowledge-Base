@@ -4,7 +4,7 @@
 Systematic process to ensure all central analysis documents are updated after new information is ingested.
 
 ## When to Execute
-- After receiving new clarifications from Chip Gracey
+- After receiving new clarifications from Chip Gracey (recorded as hints, to be proved by a bench run or a Parallax document revision)
 - After extracting new source documents
 - After completing cross-source analysis
 - After any significant new findings
@@ -14,7 +14,7 @@ Systematic process to ensure all central analysis documents are updated after ne
 ### 1. Initial Assessment
 - [ ] Identify what new information was obtained
 - [ ] List affected knowledge areas
-- [ ] Note source authority level (Chip > Silicon Doc > CSV > Others)
+- [ ] Note source authority level (accepted bench result > Silicon Doc > CSV > Others; a designer's clarification is a hint and ranks nowhere until proved)
 
 ### 2. Update Central Analysis Documents
 

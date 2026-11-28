@@ -7,14 +7,14 @@
 ## 🎯 Why These Are Special
 
 ### Unique Value
-1. **ABSOLUTE AUTHORITY** - Direct from the P2 designer
-2. **FILLS CRITICAL GAPS** - Clarifies ambiguous/undocumented instructions
-3. **TRUST LEVEL: GREEN (HIGHEST)** - Cannot be disputed
+1. **HINT, NOT AUTHORITY** - Direct from the P2 designer, and needs proving (a bench run, or a Parallax document revision; ruling 2026-11-25)
+2. **POINTS AT CRITICAL GAPS** - Leads on ambiguous/undocumented instructions
+3. **TRUST LEVEL: YELLOW (HINT)** - Never cited as the source of a fact
 4. **INCREMENTAL** - Arrives in small batches over time
 
 ### Impact
 - Each clarification reduces our instruction documentation gap
-- Provides authoritative answers to ambiguities
+- Provides leads on ambiguities, each to be proved
 - Often clarifies related instructions too
 - Essential for accurate code generation
 
@@ -83,7 +83,7 @@ Location: `/engineering/ingestion/central-analysis/knowledge-gaps/gaps-consolida
 #### Create Cross-Source Connection
 Create: `chip-gracey-clarifications-cross-source-analysis.md`
 - Link to instruction matrix
-- Note trust level (GREEN/ABSOLUTE)
+- Note trust level (YELLOW/hint) and the proof route
 - Document impact on knowledge base
 
 ---
@@ -164,9 +164,9 @@ Before marking a Chip clarification as integrated:
 ## 🔴 Special Considerations
 
 ### Authority Level
-- **These override all other sources**
-- If conflict exists, Chip's word is final
-- Update conflicting documentation
+- **These override no other source**
+- If conflict exists, the conflict is recorded and sent to a bench run or a Parallax document revision; Chip's word is a hint, not a tiebreaker
+- Update conflicting documentation only once the hint is proved
 - Note resolution in conflict log
 
 ### Preservation
@@ -199,9 +199,9 @@ Impact:
 - Resolves ambiguities in [area]
 
 Source: [forum post/direct communication/etc.]
-Trust Level: GREEN (ABSOLUTE - from designer)
+Trust Level: YELLOW (hint - from designer; needs proving)
 ```
 
 ---
 
-*This process ensures Chip's valuable clarifications are properly preserved, tracked, and integrated into our knowledge base with the respect and authority they deserve.*
+*This process ensures Chip's valuable clarifications are properly preserved, tracked, and integrated into our knowledge base as hints, with the respect they deserve and the proof they need.*

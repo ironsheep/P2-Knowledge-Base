@@ -2,7 +2,7 @@
 
 **Source**: Chip Gracey Flash File System v2.0.0 (Enhancement Analysis)  
 **Extract Date**: August 18, 2025  
-**Authority Level**: Maximum (P2 Designer) - Pattern derived from SPI optimization  
+**Authority Level**: none by authorship (ruling 2026-11-25); pattern derived from SPI optimization, to be proved  
 **License**: P2 Community Standard  
 **Original File**: flash_fs.spin2, SPI interface sections (~lines 1200-1400)  
 **Analysis**: Enhanced Source Code Ingestion v2.0  
@@ -240,7 +240,7 @@ PRI atomicSmartPinUpdate(addr, data) : success
 ## Source Context
 
 **Original Implementation**: SPI flash interface optimization in filesystem  
-**Author Authority**: Chip Gracey (P2 creator) - designed Smart Pin system  
+**Authorship**: Chip Gracey (P2 creator) - designed Smart Pin system (authorship adds no documentary trust)  
 **Validation**: Proven in production flash memory applications  
 **Community Status**: Advanced P2 programming technique  
 
@@ -273,6 +273,6 @@ PRI atomicSmartPinUpdate(addr, data) : success
 
 ---
 **Pattern Status**: ✅ Production Validated  
-**Authority**: 🟢 Maximum (P2 Designer Hardware Knowledge)  
+**Authority**: none by authorship (designer's hardware knowledge is a hint; ruling 2026-11-25)  
 **Performance Impact**: 🟢 High - Significant CPU savings  
 **Integration Ready**: ✅ Yes

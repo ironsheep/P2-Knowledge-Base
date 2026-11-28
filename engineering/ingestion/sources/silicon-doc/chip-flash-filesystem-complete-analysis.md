@@ -344,7 +344,7 @@ flash_program_bit(block_address, bit_pattern)                ' Atomic bit progra
 ### **Why This Code Is Perfect for AI Analysis Demo**
 
 #### **1. Authoritative Source**
-- **Chip Gracey Implementation**: P2 designer's own sophisticated code
+- **Chip Gracey Implementation**: sophisticated code written by the P2 designer
 - **Production Quality**: Real-world filesystem, not academic example
 - **Community Validation**: Extensively tested and used
 
@@ -720,7 +720,7 @@ lockrel(fsLock)                      ' Clean release
 #### **Perfect Demonstration Characteristics**
 1. **Complexity**: Sophisticated algorithms requiring deep understanding
 2. **Quality**: Production-grade code with comprehensive testing
-3. **Authorship**: Chip Gracey's own implementation (authoritative)
+3. **Authorship**: Chip Gracey's own implementation (authorship adds no documentary trust; see SOURCE-LINEAGE.md re-label record 2026-11-27)
 4. **Mixed paradigms**: Spin2 + PASM integration
 5. **Real-world application**: Actual embedded filesystem, not toy example
 
@@ -757,7 +757,7 @@ lockrel(fsLock)                      ' Clean release
 2. **Power-Failure Safe Algorithms**: Advanced embedded reliability patterns not documented elsewhere
 3. **P2-Specific Optimizations**: Hardware-aligned operations optimized for P2 architecture
 4. **Real-World Complexity**: 3,000+ line production codebase vs. simple examples
-5. **Designer Authority**: Patterns directly from P2 creator - highest possible authority
+5. **Designer authorship**: Patterns taken from code written by the P2 creator (authorship adds no documentary trust; the patterns are leads to prove)
 
 **Knowledge Base Enhancement**:
 - **Multi-COG Programming**: Upgrades from basic concepts to production patterns
@@ -770,7 +770,7 @@ lockrel(fsLock)                      ' Clean release
 **🔥 Critical Foundational Patterns**
 - **AI Code Generation**: These patterns will significantly improve AI's ability to generate robust P2 code
 - **Developer Education**: Production examples teach advanced embedded programming
-- **Community Standards**: Establishes best practices from authoritative source
+- **Community Standards**: Establishes candidate best practices from a production source (to be proved)
 - **Documentation Enhancement**: Provides concrete examples for abstract concepts
 
 ## Integration Recommendations
@@ -1135,7 +1135,7 @@ Each pattern file includes:
 
 ### **Strategic Value Assessment**
 - [x] **Value Contribution Analysis**: 🟢 Critical foundational patterns for P2 development
-- [x] **Trust Zone Assignment**: 🟢 Green - Production quality from P2 designer and Stephen M. Moraco
+- [x] **Trust Zone Assignment**: 🟢 Green - Production quality code by the P2 designer and Stephen M. Moraco (authorship adds no documentary trust)
 - [x] **Integration Recommendations**: 🟢 Clear path to knowledge base enhancement
 - [x] **Consumer Impact Assessment**: 🟢 Benefits AI, documentation, and community
 - [x] **Actionable Findings Generation**: 🟢 Technical debt entries and enhancement opportunities
@@ -1158,7 +1158,7 @@ Each pattern file includes:
 ### **Strategic Impact Assessment**
 **Knowledge Base Enhancement**: **Critical** - Fills major gaps in multi-COG programming
 **AI Capability Improvement**: **High** - Significantly improves code generation quality
-**Community Value**: **High** - Provides authoritative patterns from P2 designer and Stephen M. Moraco
+**Community Value**: **High** - Provides production patterns from code by the P2 designer and Stephen M. Moraco (leads to prove, not authority)
 **Documentation Enhancement**: **Critical** - Transforms theoretical concepts into practical patterns
 
 ### **Methodology Validation**

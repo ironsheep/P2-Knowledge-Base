@@ -22,7 +22,7 @@ P1 is a mature product; its documentary sources are golden:
 | Parallax App Notes (AN001–011…) | 🏆 | applied/narrower — official Parallax |
 | PE Labs Fundamentals, XBee Tutorial (+errata) | 🏆 | official Parallax tutorials |
 | deSilva P1 Tutorial | 🟢 | community cross-check / pedagogical color |
-| Chip Gracey (designer) | 🏆 | tiebreaker for unresolved facts (P1 designer) |
+| Chip Gracey (designer) | 🟡 hint | P1 designer — his answers are hints that need proving (bench, or a Parallax document revision); not a tiebreaker |
 
 ## 2. Authority order (conflict resolution)
 ```
@@ -33,7 +33,7 @@ empirical P1 hardware test (reserved; none yet)
   → Parallax app notes / tutorials                    [golden, narrower]
   → flexspin compile-check  (community compiler — see §3)
   → deSilva / community
-  → (designer Chip Gracey settles the residue)
+  → (the residue stays open until a bench run or a Parallax document revision settles it; a designer's answer is only a hint)
 ```
 Note the **errata outranks the base Manual** on any point it corrects.
 

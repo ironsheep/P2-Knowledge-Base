@@ -2,9 +2,11 @@
 
 ## Question Authority Hierarchy
 
-### 1. Chip Gracey (P2 Designer) - ULTIMATE AUTHORITY
+> **Trust ruling (2026-11-25).** Who to ask is routing, not authority. An answer from anyone, the chip's designer included, is a hint that needs proving (a bench run, or a Parallax document revision) and is never cited as the source of a fact.
+
+### 1. Chip Gracey (P2 Designer) - first person to ask
 **Contact**: Via Parallax Forums (@cgracey)
-**Authoritative For**:
+**Can speak to** (his answers are hints until proved):
 - Architecture decisions and rationale
 - Silicon implementation details  
 - Bytecode interpreter internals
@@ -215,6 +217,6 @@ Thank you for helping improve P2 AI assistance!
 
 ## Conclusion
 
-Most remaining questions require **official Parallax response** (Chip/Jeff) for authoritative answers. Community can fill practical knowledge gaps. Eric Smith best for alternative implementation insights.
+Most remaining questions require an **official Parallax response** (Chip/Jeff); a spoken or forum answer is a hint until a Parallax document revision or a bench run proves it. Community can fill practical knowledge gaps. Eric Smith best for alternative implementation insights.
 
 **Key Insight**: Many "unknowns" may already be answered in forum threads - systematic forum mining recommended before asking.

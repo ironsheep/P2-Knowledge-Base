@@ -24,7 +24,7 @@ and single-vs-dual-pin measurement without an external loopback wire.
 
 | User | Trust | Basis |
 |------|-------|-------|
-| cgracey (Chip Gracey) | 🏆 authoritative | P2 chip designer; demo author; ground truth on smart-pin modes & math |
+| cgracey (Chip Gracey) | 🟡 hint | P2 chip designer; demo author; his posts on smart-pin modes & math are hints that need proving (bench, or a Parallax document revision) |
 | evanh | 🟢 knows the domain | Deep, consistently-correct smart-pin/PLL/scope/pin-routing analysis across the thread |
 | jmg | 🟢 knows the domain | Rigorous reciprocal-counter/ppm/NCO/timebase analysis; correct crystal-cap tradeoff reasoning |
 | ersmith (Eric Smith) | 🟢 knows the domain | Author of flexspin/fastspin/loadp2; authoritative on tooling & PASM local labels |
@@ -40,7 +40,7 @@ and single-vs-dual-pin measurement without an external loopback wire.
 | pilot0315 (Martin) | 🟡 general community | Learner; troubleshooting the demo |
 | Ramon | 🟡 general community | Learner; port/troubleshooting questions |
 
-## Chip Gracey findings (trusted gold)
+## Chip Gracey hint findings
 
 ### CG-1 · Reciprocal counter = three smart-pin cells (ticks / highs / periods)
 > "This demo shows the reciprocal counter modes working together to form a pretty
@@ -168,11 +168,11 @@ debug, `.spin2` extension, no cross-block JMP). Provenance/tooling note, not a s
 
 | # | Finding | Target doc/section | Suggested action | Trust |
 |---|---------|--------------------|--------------------|-------|
-| 1 | Three-cell reciprocal counter: ticks/highs/periods modes `%10101/%10110/%10111` = `P_COUNTER_TICKS/HIGHS/PERIODS` | IOSP Ch.14 (counting) & Ch.15 (period/freq); P2AN004 | Add/verify worked example + confirm mode↔constant mapping in smart-pin YAML | 🏆 |
-| 2 | 64-bit intermediate math (QMUL→SETQ→QDIV / `muldiv64`) prevents overflow in freq & duty | P2AN004 computation; IOSP Ch.15 | Teach the 64-bit multiply-before-divide idiom as canonical | 🏆 |
-| 3 | "states/highs/density" counter → duty = highs ÷ ticks; terminology guidance | IOSP/P2AN004 terminology | Document counters as ticks/highs(density)/periods; note constant names are fixed | 🏆 |
-| 4 | Measured pins not consumed; two-cell wireless measure via `P_MINUS2/3_A/B` routing (±3 pins, no jumper) | IOSP Ch.14 pin-cell vs pin; P2AN004 wiring | Add caveat + neighbor-pin routing example; verify P_MINUS constants | 🏆/🟢 |
-| 5 | Crystal `%CC` loading-cap modes shift sysclock ppm → duty aperture walk; **%10/%11 pF value discrepancy** (Chip 7.5/15pF vs jmg 15/30pF) | Clock-config/hardware docs; P2AN004 accuracy caveat | Reconcile pF-per-mode against authoritative source BEFORE citing values | 🏆 (values ⚠️unverified) |
+| 1 | Three-cell reciprocal counter: ticks/highs/periods modes `%10101/%10110/%10111` = `P_COUNTER_TICKS/HIGHS/PERIODS` | IOSP Ch.14 (counting) & Ch.15 (period/freq); P2AN004 | Add/verify worked example + confirm mode↔constant mapping in smart-pin YAML | 🟡 hint |
+| 2 | 64-bit intermediate math (QMUL→SETQ→QDIV / `muldiv64`) prevents overflow in freq & duty | P2AN004 computation; IOSP Ch.15 | Teach the 64-bit multiply-before-divide idiom as canonical | 🟡 hint |
+| 3 | "states/highs/density" counter → duty = highs ÷ ticks; terminology guidance | IOSP/P2AN004 terminology | Document counters as ticks/highs(density)/periods; note constant names are fixed | 🟡 hint |
+| 4 | Measured pins not consumed; two-cell wireless measure via `P_MINUS2/3_A/B` routing (±3 pins, no jumper) | IOSP Ch.14 pin-cell vs pin; P2AN004 wiring | Add caveat + neighbor-pin routing example; verify P_MINUS constants | 🟡 hint/🟢 |
+| 5 | Crystal `%CC` loading-cap modes shift sysclock ppm → duty aperture walk; **%10/%11 pF value discrepancy** (Chip 7.5/15pF vs jmg 15/30pF) | Clock-config/hardware docs; P2AN004 accuracy caveat | Reconcile pF-per-mode against authoritative source BEFORE citing values | 🟡 hint (values ⚠️unverified) |
 | 6 | Measurement range/headroom: ~½ sysclk input ceiling (≤100 MHz @250 MHz) | P2AN004 range note | State range with headroom; verify exact ceiling | 🟢 |
 | 7 | Reciprocal vs fixed-time-gate tradeoff; gapless summing for precision; this method does NOT measure jitter | P2AN004 "method selection" + accuracy caveats | Add guidance paragraph | 🟢 |
 | 8 | Canonical Spin2 port (Ariba) with `muldiv64(clkfreq,periods,ticks-1)`; Rayman VSync reuse | P2AN004 / IOSP example | Adopt as Spin2 example; verify/explain `ticks-1` correction; compile-cert with pnut_ts | 🟢 |

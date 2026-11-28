@@ -13,7 +13,7 @@
 | Parallax App Notes (AN001–019) | 🏆 | Parallax — applied, narrower scope. **5 ingested 2026-06-27** (wave p1-appnotes-2026-06): AN001 Counters · AN004 GUI-StartVGA · AN008 Σ∆-ADC · AN013 WMF-Menus · AN014 Coroutines; companion Spin1/PASM1 code captured into each note's `assets/code-*/` (`code_validated:false`, no P1 compiler). 12 remaining await PDFs. | per-note (2011) |
 | PE Labs Fundamentals · XBee Tutorial (+errata) | 🏆 | Parallax — official tutorials. **PE Labs Fundamentals ingested 2026-06-27** (#122-32305, Andy Lindsay; 233pp + 89 `.spin` captured `code_validated:false`); 🏆 for P1 pedagogy / PE-Kit hardware / Spin1 teaching idioms, but **tutorial-tier (secondary) for hard silicon facts** — defer to P1 Datasheet / Propeller Manual. | v1.2 / v1.0.1 |
 | deSilva P1 Tutorial | 🟢 | community (deSilva) — pedagogical cross-check / color | — |
-| Chip Gracey (designer) | 🏆 | P1 designer — tiebreaker for the unresolvable residue | — |
+| Chip Gracey (designer) | 🟡 hint | P1 designer — his answers are hints that need proving (bench, or a Parallax document revision); never a tiebreaker and never cited as a source of a fact (ruling 2026-11-25) | — |
 | flexspin | community-tier | community compiler (Eric Smith) — **compile-check only**, NOT a semantic authority; below the golden docs | 7.6.11 (pending install) |
 
 ## Authority order (conflict resolution)
@@ -25,7 +25,7 @@ empirical P1 hardware test (reserved; none yet)
   → Parallax app notes / tutorials                    [golden, narrower]
   → flexspin compile-check  (community — confirms code BUILDS; never overrides a golden doc on semantics)
   → deSilva / community
-  → (designer Chip Gracey settles the residue)
+  → (the residue stays open until a bench run or a Parallax document revision settles it; a designer's answer is only a hint)
 ```
 **Inverted vs P2:** in P2 the ratified `pnut_ts` tops the docs; in P1 the validator (`flexspin`) is community-tier
 and sits *below* the golden docs — a flexspin-vs-doc disagreement resolves **doc-wins**.

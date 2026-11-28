@@ -19,7 +19,7 @@
 
 ### Coverage Assessment
 - **70% Complete** - Core architecture solid, some sections marked incomplete
-- **Trust Level**: 🟢 GREEN (ABSOLUTE) - Direct from chip designer
+- **Trust Level**: 🟢 GREEN (ABSOLUTE) - a Parallax document revision (the trust is the published revision, not its author)
 
 ---
 
@@ -103,7 +103,7 @@
 
 ### Trust Level: 🟢 GREEN (ABSOLUTE)
 - **Author**: Chip Gracey (P2 designer)
-- **Authority**: Maximum - original source
+- **Authority**: Maximum documentary tier - Parallax Propeller 2 Documentation v35, as a published revision (not the author's person). *Re-labelled 2026-11-27 under the ruling of 2026-11-25: this section and the Trust Level line above had read "Direct from chip designer / original source".*
 - **Validation**: Hardware implementation matches
 - **Limitations**: Some sections incomplete by author
 

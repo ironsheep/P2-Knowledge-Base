@@ -1,8 +1,8 @@
 # Chip Gracey Clarifications
 
-**Purpose**: Authoritative instruction clarifications direct from P2 designer  
-**Authority**: ABSOLUTE - Overrides all other sources  
-**Trust Level**: 🟢 GREEN (Highest)
+**Purpose**: Instruction clarifications direct from the P2 designer, held as hints  
+**Authority**: none by itself - a hint that needs proving (a bench run, or a Parallax document revision); never cited as the source of a fact  
+**Trust Level**: 🟡 hint (re-labelled 2026-11-27, see the record at the end of this file)
 
 ---
 
@@ -84,4 +84,25 @@
 
 ---
 
-*These clarifications are the highest authority for P2 instruction semantics*
+*These clarifications are hints on P2 instruction semantics: leads to prove, not authority.*
+
+---
+
+## Re-label record 2026-11-27
+
+The trust ruling of 2026-11-25 says only a revision of a Parallax official document
+carries documentary trust; Chip Gracey's clarifications are hints that would need
+proving (a bench run, or a Parallax document revision). This folder carried them as
+"ABSOLUTE - overrides all other sources / GREEN (Highest)". Re-labelled, content
+unchanged:
+
+- `README.md` header (Purpose, Authority, Trust Level) and its closing line.
+- `INGESTION-PROCESS.md`: "Why These Are Special", the cross-source trust-level note,
+  "Authority Level" (no longer overrides other sources, no tiebreaker), the commit
+  message template and the closing line.
+- `chip-gracey-programming-patterns-2025-09-02.md`: the Authority / Trust lines and the
+  "authoritative patterns" sentence.
+- Not changed: the clarification text itself in
+  `chip-instruction-clarifications-2025-08-18.md`,
+  `chip-instruction-clarifications-2025-09-02.md` and
+  `chip-clarifications-2026-05-02.md` (verbatim record of what was received).

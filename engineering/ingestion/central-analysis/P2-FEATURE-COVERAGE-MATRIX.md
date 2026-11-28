@@ -56,7 +56,7 @@
 |---------|----------|---------------|----------|
 | CORDIC Solver | 🟦 70% | Silicon Doc, 8 operations | Usage examples |
 | Multiply/Divide | 🟥 20% | Mentioned only | Instruction details |
-| Extended Precision Math | 🟩 95% | Chip Gracey patterns 2025-09-02 | Edge cases only |
+| Extended Precision Math | 🟩 95% | Chip Gracey patterns 2025-09-02 (hint; unproved) | Edge cases only |
 | Pixel Operations | 🟡 45% | P2docs detailed (UNVERIFIED) | Hardware verification needed |
 | Streamer | 🟨 30% | Silicon Doc sections | Programming model |
 | Colorspace Converter | 🟡 45% | P2docs HDMI claim (UNVERIFIED) | Hardware verification needed |
@@ -127,7 +127,7 @@
 ## Major Discoveries (2025-09-02 Update)
 
 ### Chip Gracey Extended Precision Patterns
-- **AUTHORITATIVE patterns** for 64-bit and 128-bit arithmetic
+- **Hint-tier patterns** (designer clarifications, ruling 2026-11-25: unproved until a bench run or a Parallax document revision) for 64-bit and 128-bit arithmetic
 - **Critical discovery**: ADDSX/SUBSX usage for signed multi-word operations
 - **Complete patterns** for unsigned and signed extended precision
 - **INCMOD/DECMOD** circular buffer instructions documented

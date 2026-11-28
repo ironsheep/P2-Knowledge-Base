@@ -107,7 +107,7 @@ contexts = {
     "extended_math": {
         "instructions": ["ADD", "ADDX", "ADDSX", "SUB", "SUBX", "SUBSX"],
         "patterns": load_from_chip_gracey(),
-        "confidence": 1.0  # From Chip himself
+        "confidence": "hint"  # designer clarification: needs proving by bench or a Parallax document revision
     }
 }
 ```

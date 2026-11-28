@@ -25,6 +25,8 @@ Each instruction is evaluated for these 8 key documentation elements:
 | **Integration** | How it works with other instructions | Designer clarifications |
 | **Pitfalls** | Common mistakes, gotchas | Designer clarifications |
 
+> **Trust ruling (2026-11-25).** "Designer clarifications" in this table are hints that need proving (a bench run, or a Parallax document revision). They are a lead for an element, never the source that completes it.
+
 ## 📈 Completion Status Legend
 
 - ✅ **Complete** - Element fully documented to benchmark standard

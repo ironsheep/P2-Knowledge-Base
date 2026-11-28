@@ -610,8 +610,8 @@ mcp__todo-mcp__context_delete key:"ingestion_active_[document-name]"
 ## 🚨 CRITICAL RULES
 
 ### Source Validation Hierarchy
-1. **Fully Trusted** (GREEN): P2 official docs, Chip Gracey posts, verified code
-2. **Conditionally Trusted** (YELLOW): Community content, unverified examples
+1. **Fully Trusted** (GREEN): P2 official document revisions, accepted bench results, verified code
+2. **Conditionally Trusted** (YELLOW): Community content, unverified examples, and Chip Gracey's posts and clarifications (hints that need proving by bench or a Parallax document revision; ruling 2026-11-25)
 3. **Never Use** (RED): P1 specifications, contradicted information
 
 ### P1→P2 Error Prevention

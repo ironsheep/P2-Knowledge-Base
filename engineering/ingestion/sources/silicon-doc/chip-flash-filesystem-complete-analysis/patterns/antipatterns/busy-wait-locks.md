@@ -2,7 +2,7 @@
 
 **Source**: Chip Gracey Flash File System v2.0.0 (Pattern Analysis)  
 **Extract Date**: August 18, 2025  
-**Authority Level**: Maximum (P2 Designer) - Antipattern identified through analysis  
+**Authority Level**: none by authorship (ruling 2026-11-25); antipattern identified through our analysis, to be proved  
 **License**: P2 Community Standard  
 **Original File**: flash_fs.spin2 (pattern avoided in implementation)  
 **Analysis**: Enhanced Source Code Ingestion v2.0  
@@ -169,7 +169,7 @@ PUB templateLockOperation() : success
 ## Source Context
 
 **Pattern Analysis**: Identified through analysis of flash filesystem implementation  
-**Author Authority**: Chip Gracey's implementation avoids this antipattern  
+**Authorship**: Chip Gracey's implementation avoids this antipattern  
 **Validation**: Flash filesystem uses smart lock acquisition, not busy-wait  
 **Community Relevance**: Common mistake in P2 multi-COG programming  
 
@@ -200,6 +200,6 @@ PUB templateLockOperation() : success
 
 ---
 **Pattern Status**: ❌ Antipattern - Avoid  
-**Authority**: 🟢 Maximum (Analysis of P2 Designer code)  
+**Authority**: none by authorship (analysis of code written by the P2 designer; ruling 2026-11-25)  
 **Educational Value**: 🟢 High - Common P2 Programming Mistake  
 **Integration Ready**: ✅ Yes

@@ -7,9 +7,11 @@
 ## Why this document's comments are unusual
 
 Most harvested review threads are community feedback. **This one contains the designer.**
-Chip Gracey answers in the `KNOWN SILICON BUGS` thread, which changes the tier of what is said
-there: a community claim Chip affirms stops being a community claim. Everything *else* here stays
-an upstream lead — credible, never citable, and never promoted to a published number.
+Chip Gracey answers in the `KNOWN SILICON BUGS` thread. His reply is a hint (ruling 2026-11-25:
+only a revision of a Parallax document carries documentary trust), so it does not change the
+tier of what is said there. Everything here stays an upstream lead — credible, never citable, and
+never promoted to a published number. *(Re-labelled 2026-11-27; the original text said his reply
+"changes the tier"; see the record at the end.)*
 
 **Two forum URLs appear in the comments (ids 8 and 12). Neither was fetched** — this project does
 not probe `forums.parallax.com`. Those leads are recorded by description only.
@@ -18,7 +20,7 @@ not probe `forums.parallax.com`. Those leads are recorded by description only.
 
 | Comment | Author | Anchor | Routed to |
 |---|---|---|---|
-| **[0]–[4]** | Wuerfel21 + **Chip Gracey** | `KNOWN SILICON BUGS` | **E-015** (section omits the RDFAST corruption bug, designer-confirmed) + **Q-009** (mechanism — only Chip can close) |
+| **[0]–[4]** | Wuerfel21 + **Chip Gracey** | `KNOWN SILICON BUGS` | **E-015** (section omits the RDFAST corruption bug; the omission is argued from the document's text, the designer's reply is a hint) + **Q-009** (mechanism — no document or bench result yet closes it; Chip is who to ask, his answer a hint) |
 | **[21]**, [22] | Bart Grantham | the `S/#/PTRx` operand list | **E-012** — list omits RDLUT/WRLUT, contradicted by the document's own encoding table |
 | **[15]**, [16] | Christof Eberspaecher | *"In every mode… three %ppp bits"* | **E-013** — false by the document's own four-pin-block text |
 | **[25]** | Nicolas Benezan | the boot *"steps"* | **E-014** (microSD boot omitted) + **G-026** (the selecting pin condition is NOT established) |
@@ -48,9 +50,20 @@ visible rather than silent.
 
 ## Discipline applied
 
-- **Designer vs community.** Chip Gracey's *"Yes"* is what makes E-015 an erratum rather than a
-  gap. Wuerfel21's original report, alone, would have been an upstream lead.
+- **Designer vs community.** Chip Gracey's *"Yes"* is a hint. What makes E-015 an erratum is the
+  document's own text (the section lists known silicon bugs and omits this one), with the accepted bench
+  results EF-073 (EF-INDEX.md:114) and EF-074 (EF-INDEX.md:115) measuring the RDFAST readiness hazard. Wuerfel21's original report, alone, was an
+  upstream lead, and so is the reply.
 - **No negative asserted without reading for it.** [13] claims something is described *nowhere*;
   that is a whole-document negative and was not verified, so it is not filed.
 - **No forum figure promoted.** Two threads referenced, neither fetched, nothing quantitative taken.
 - **Every comment accounted for.** 7 routed, 20 recorded-not-routed, 27 total.
+
+## Re-label record 2026-11-27
+
+The trust ruling of 2026-11-25 says only a revision of a Parallax official document carries
+documentary trust; Chip Gracey's clarifications, forum posts and comments are hints that would need
+proving (a bench run, or a Parallax document revision). Three statements above had treated his reply
+(comments [0]-[4]) as changing a tier or making an erratum: the opening paragraph, the E-015/Q-009
+routing row, and the *Designer vs community* discipline note. They are re-written. The comments
+themselves, their anchors, authors and the routing are unchanged.

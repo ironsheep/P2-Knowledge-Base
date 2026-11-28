@@ -22,7 +22,7 @@ the judgement behind them, the bench README and registers keep their own mechani
 
 | | **Parallax documentation** | **Bench runs** | **Silicon errata investigations** |
 |---|---|---|---|
-| **What it is** | What Parallax (or the chip's designer) published: the Silicon Doc, datasheet, Hardware Manual, Spin2 document, PASM2 Manual (draft), board guides; Parallax's source listings at their edition; a chip maker's datasheet for its own chip; Stephen's documents for his own boards (Part 2, admission routes 1–3) | A test we designed, ran on Rev C silicon and accepted (`EF-NNN`); a partner project's run, at its grade (`XF-NNN`) | A bench investigation of a case where the silicon breaks what its design states (E1–E7). Parallax's published KNOWN SILICON BUGS list is its documentary half |
+| **What it is** | What Parallax published: the Silicon Doc, datasheet, Hardware Manual, Spin2 document, PASM2 Manual (draft), board guides; Parallax's source listings at their edition; a chip maker's datasheet for its own chip; Stephen's documents for his own boards (Part 2, admission routes 1–3) | A test we designed, ran on Rev C silicon and accepted (`EF-NNN`); a partner project's run, at its grade (`XF-NNN`) | A bench investigation of a case where the silicon breaks what its design states (E1–E7). Parallax's published KNOWN SILICON BUGS list is its documentary half |
 | **The question it answers** | What is **specified**: encodings, documented behaviour, intent, published limits and guarantees | What **this silicon does**, under the conditions the run recorded | **Under exactly what conditions** a deviation occurs, **what it affects**, and **what avoids it** |
 | **What it cannot tell us** | What the chip did where the document is silent or wrong. 🏆 means the highest authority available, not inerrant | Anything Parallax promises (min/max, guarantees across parts, temperature or voltage); anything outside the tested scope | The specification itself. An erratum bounds an exception to a rule; it does not rewrite the rule |
 | **Where it is recorded** | Ingested captures under `sources/` (frozen); tiers in Part 2; documents' own mistakes in `SOURCE-ERRATA.md` (`E-NNN`) | `hardware-verification/P2-EMPIRICAL-FINDINGS.md` (EF), `EXTERNAL-HARDWARE-FINDINGS.md` (XF); questions not yet run in `VERIFICATION-OPPORTUNITIES.md` | The served `architecture/silicon_errata.yaml` and the per-instruction `silicon_errata:` blocks, backed by EF entries; the rigs in `manuals/p2-errata/examples-library/` and the errata campaign |
@@ -88,7 +88,7 @@ It is not more parts.
     served-content boundary (§1.7.1).
   - Documentation does not suppress a reproducible observation, and an observation does not
     silently rewrite a vendor promise.
-- **A weaker figure that a bench run supersedes is dropped.** A designer's forum estimate, a
+- **A weaker figure that a bench run supersedes is dropped.** A forum estimate (a hint, whoever posts it), a
   community figure or a derived nominal that a measurement replaces is not mentioned at all
   (ruling 2026-10-01). This is a different case from a contradicted official document, which agents
   meet elsewhere as an authority.
@@ -489,24 +489,24 @@ so lookups resolve. Genuine gaps (a source with no ID/tier) are surfaced, never 
 ## Trust tiers (existing mechanism — adopted as-is)
 | Tier | Meaning | How to use |
 |------|---------|-----------|
-| 🏆 Authoritative | Official Parallax / chip designer | cite without verification; wins conflicts |
+| 🏆 Authoritative | A revision of an official Parallax document. A person's clarifications, forum posts and comments, the chip designer's included, are hints that need proving (bench, or a Parallax document revision) and are never cited as a source of a fact (ruling 2026-11-25) | cite without verification; wins conflicts |
 | 🟢 Green | Community-validated, cross-verified, tested | trusted; light verification |
 | 🟡 Yellow | Community / unverified | corroborate before use (cross-check role) |
 | 🔴 Red | Contradicted / P1-applied-to-P2 / untrusted | do not use |
 | ⚠️ Draft/Partial | Official but incomplete / not fully vetted | trusted on what it covers; flag the gaps |
 
 ## Conflict-resolution precedence (authority order)
-**hardware-verification** (a clean run on real P2 silicon — empirical ground truth; see `external-sources/hardware-verification/`) → `pnut_ts` compiler (matched edition) → Silicon Doc → P2 datasheet / spec-sheet → instructions-CSV → community / cross-check,
-with `chip-gracey-clarifications` the tiebreaker on flag & semantics. _(from `ingest-source` §4 corroboration matrix)_
+**hardware-verification** (a clean run on real P2 silicon — empirical ground truth; see `external-sources/hardware-verification/`) → `pnut_ts` compiler (matched edition) → Silicon Doc → P2 datasheet / spec-sheet → instructions-CSV → community / cross-check.
+A designer's clarification is a hint and has no place in this order: it is proved by a bench run or a Parallax document revision, and only then does the proof carry weight. _(from `ingest-source` §4 corroboration matrix)_
 
 ## Per-source trust assignments  ‹seeded — re-ground in the research pass›
 | Source | Tier | Origin / rationale | Edition |
 |--------|------|--------------------|---------|
-| silicon-doc | 🏆 | Chip Gracey — P2 architecture reference | **v35 (Rev B/C silicon), CONFIRMED 2026-08-26** — re-extracted DOCX-primary from `Parallax Propeller 2 Documentation v35 - Rev B_C Silicon.docx`; edition read off the document itself (`v35 (Rev B/C silicon)`, `P2X8C4M64PES`, `LPD1941 (Rev B) or LHU2019 (Rev C)`, dated 2021-05-18). Tier unchanged at 🏆 and now better earned: 48/48 tables recovered where the prior capture had none. **One qualification worth carrying:** the document is not self-consistent everywhere — E-012, E-013 and E-014 are self-contradictions or omissions found in this edition, and E-015 is a section the designer himself says is incomplete. 🏆 means highest available authority, not inerrant. |
+| silicon-doc | 🏆 | Parallax — Propeller 2 Documentation, the P2 architecture reference (written by Chip Gracey; the standing is the Parallax document revision, not the person) | **v35 (Rev B/C silicon), CONFIRMED 2026-08-26** — re-extracted DOCX-primary from `Parallax Propeller 2 Documentation v35 - Rev B_C Silicon.docx`; edition read off the document itself (`v35 (Rev B/C silicon)`, `P2X8C4M64PES`, `LPD1941 (Rev B) or LHU2019 (Rev C)`, dated 2021-05-18). Tier unchanged at 🏆 and now better earned: 48/48 tables recovered where the prior capture had none. **One qualification worth carrying:** the document is not self-consistent everywhere — E-012, E-013 and E-014 are self-contradictions or omissions found in this edition, and E-015 is a section that omits a bug the document's own review thread raises (the reply there is a hint; the omission is argued from the document's text). 🏆 means highest available authority, not inerrant. |
 | hardware-verification | 🏆 | **empirical** — the chip's own behavior, proven by test (`external-sources/hardware-verification/`) | running ledger |
-| Spin2 Language Reference | 🏆 | Parallax/Chip — language spec; matched-compiler edition | v55 |
+| Spin2 Language Reference | 🏆 | Parallax — language spec; matched-compiler edition | v55 |
 | pnut-ts-pasm-ref | 🏆 | matched compiler — ratified authority for PASM | _(verify)_ |
-| chip-gracey-clarifications | 🏆 | direct from the chip designer | — |
+| chip-gracey-clarifications | 🟡 hint | Chip Gracey's clarifications are hints that need proving (bench, or a Parallax document revision) and are never cited as a source of a fact (ruling 2026-11-25) | — |
 | p2-datasheet · p2-spec-sheet | 🏆 | official Parallax hardware specs | _(verify)_ |
 | p2-hardware-manual | 🏆 | official Parallax — **P2X8C4M64P Hardware Manual** (release, not draft). Core hardware reference. **Re-ingested DOCX-primary 2026-08-24** (7 passes; tier re-confirmed 🏆 — release document, matching edition, no conflicts against it). Carries clean table structure for four tables the **p2-datasheet** PDF lost, so it is the datasheet's **cross-check partner** for electrical/pin-mode facts. **Aliases:** Hardware Manual, P2X8C4M64P, P2 hardware reference. | Nov-2022 |
 | Edge modules · eval board · add-on boards | 🏆 | official Parallax product guides | _(verify)_ |

@@ -85,7 +85,7 @@
 - ✅ Educational progression complementary
 
 ### Source Material Quality
-- ✅ **Authoritative Source**: SPIN2 v51 by Chip Gracey (P2 architect)
+- ✅ **Authoritative Source**: Parallax Spin2 Documentation v51 (a Parallax document revision, written by Chip Gracey)
 - ✅ **Current Version**: Latest available documentation (February 2025)
 - ✅ **Complete Sections**: Both extractions from dedicated documentation sections
 - ✅ **Technical Accuracy**: All specifications verifiable against hardware

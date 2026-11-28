@@ -17,7 +17,7 @@ This document tracks the systematic resolution of P2 instruction documentation g
 - **Total P2 Instructions**: 491
 - **Instructions Needing Clarification**: 165
 - **Completion Rate**: 66.4% (326/491)  
-- **Status**: Systematic progress via designer clarifications
+- **Status**: Systematic progress via designer clarifications (recorded as hints; the completion rate counts them as leads, not proved facts)
 
 ---
 
@@ -89,9 +89,9 @@ Based on frequency of usage and programming impact:
 ## Resolution Methodology
 
 ### Systematic Approach
-1. **Designer Clarifications** (Highest Quality)
+1. **Designer Clarifications** (hints; ruling 2026-11-25)
    - Direct expert input from Chip Gracey
-   - Authoritative source for intended behavior
+   - A lead on intended behavior, to be proved by a bench run or a Parallax document revision; never cited as the source of a fact
    - Example: 2025-08-18 session (7 instructions resolved)
 
 2. **Matrix Analysis** (Systematic Understanding)

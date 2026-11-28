@@ -251,7 +251,7 @@ The analysis found **zero conflicting information** between sources, which is ex
 
 ### Highest Quality Sources
 1. **P2 Datasheet Tables** - Timing and descriptions
-2. **Designer Clarifications** - Authoritative semantics
+2. **Designer Clarifications** - Hint-tier semantics (need proving by a bench run or a Parallax document revision; ruling 2026-11-25)
 3. **Silicon Doc** - Architecture context
 4. **CSV Spreadsheet** - Complete enumeration
 
@@ -259,7 +259,7 @@ The analysis found **zero conflicting information** between sources, which is ex
 - **CSV**: Structure and inventory (WHAT exists)
 - **Datasheet**: Operations and timing (HOW it works)
 - **Silicon Doc**: Architecture and context (WHY it works)
-- **Designer Notes**: Precise semantics (EXACTLY what happens)
+- **Designer Notes**: Leads on semantics (hints; unproved)
 
 ## 🎯 Conclusions
 

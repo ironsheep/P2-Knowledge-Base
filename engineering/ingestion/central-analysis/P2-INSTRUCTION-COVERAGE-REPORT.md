@@ -21,7 +21,7 @@ Combining all known sources to assess instruction documentation completeness
    - Performance characteristics
    - Note: "Most instructions missing detailed description" but still valuable
 
-4. **Chip Gracey Clarifications**
+4. **Chip Gracey Clarifications** (hints that need proving; not a source)
    - Specific instruction behaviors
    - Edge cases and special considerations
 

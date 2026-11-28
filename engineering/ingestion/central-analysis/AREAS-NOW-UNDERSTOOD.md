@@ -106,14 +106,14 @@ After P2 Datasheet PASM2 tables (2025-09-05): **80%+**
 
 ### 9. 🎯 EXTENDED PRECISION MATH: From 0% → 95% Coverage
 **BEFORE**: No documentation on multi-word arithmetic
-**NOW** (Chip Gracey 2025-09-02):
+**NOW** (hint from Chip Gracey 2025-09-02; needs proving by a bench run or a Parallax document revision, ruling 2026-11-25):
 - ✅ Complete 64-bit and 128-bit patterns
 - ✅ ADDX/SUBX flag chaining explained
 - ✅ ADDSX/SUBSX for signed operations
 - ✅ INCMOD/DECMOD for circular buffers
 - ✅ FRAC fractional multiply documented
 
-**What this means**: Extended precision arithmetic now fully documented by the designer himself!
+**What this means**: Extended precision arithmetic now described by a hint from the designer, still to be proved.
 
 ## Areas Still Needing Work (But Much Less Critical)
 

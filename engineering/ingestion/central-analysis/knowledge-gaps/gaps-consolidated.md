@@ -100,7 +100,7 @@
 
 ### Extended Precision Arithmetic (NOW 95% COMPLETE)
 **Previously**: No documentation on multi-word operations
-**Now Available** (from Chip Gracey):
+**Now Available** (hint from Chip Gracey; needs proving by bench or a Parallax document revision, ruling 2026-11-25):
 - Complete 64-bit and 128-bit arithmetic patterns
 - ADDX/SUBX/ADDSX/SUBSX flag chaining explained
 - INCMOD/DECMOD circular buffer instructions

@@ -5,13 +5,13 @@
 - **Date**: 2025-09-02
 - **Type**: Programming Patterns and Techniques
 - **Source File**: `/engineering/ingestion/external-inputs/from-Chip/math-pasm.txt`
-- **Authority**: ABSOLUTE - Direct from designer
+- **Trust**: hint - direct from the designer; needs proving by a bench run or a Parallax document revision (ruling 2026-11-25)
 
 ---
 
 ## 🎯 CRITICAL NEW KNOWLEDGE
 
-This document contains **authoritative patterns** for extended precision arithmetic on P2. These patterns show the EXACT instruction sequences needed for 64-bit and 128-bit operations - knowledge that is often missing or incorrectly documented.
+This document contains **hint-tier patterns** (unproved; each needs a bench run or a Parallax document revision before a fact rests on it) for extended precision arithmetic on P2. These patterns show the EXACT instruction sequences needed for 64-bit and 128-bit operations - knowledge that is often missing or incorrectly documented.
 
 ---
 
@@ -205,8 +205,8 @@ Last word:   ADDSX/SUBSX/CMPSX - Converts to true sign!
 
 ### This Document's Role
 - **Type**: Programming Patterns (not instruction definitions)
-- **Authority**: ABSOLUTE - from P2 designer
-- **Usage**: Reference for code generation
+- **Trust**: hint - from the P2 designer, unproved
+- **Usage**: Lead for code generation; validate each pattern before it is relied on
 - **Testing**: All patterns should be validated
 
 ### Cross-References
@@ -217,5 +217,5 @@ Last word:   ADDSX/SUBSX/CMPSX - Converts to true sign!
 ---
 
 **Document Status**: Complete - Patterns extracted and documented
-**Authority Level**: ABSOLUTE - Direct from Chip Gracey
-**Usage**: Essential reference for extended precision arithmetic
+**Trust Level**: hint - direct from Chip Gracey; needs proving (ruling 2026-11-25)
+**Usage**: Lead for extended precision arithmetic, to be proved before it is relied on

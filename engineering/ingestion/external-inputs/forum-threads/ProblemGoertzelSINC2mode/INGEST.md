@@ -6,7 +6,7 @@
 - **Post count:** 3
 - **OP author + date:** cgracey — 2024-12-16 10:48 (edited 10:50)
 - **Fetched:** 2026-07-01
-- **Topic class:** Silicon behavior / streamer Goertzel SINC2 mode defect (designer-reported hardware limitation + workaround)
+- **Topic class:** Silicon behavior / streamer Goertzel SINC2 mode defect (hint from the chip designer: hardware limitation + workaround; proof route: the Silicon Doc note of 2024.12.16, `silicon-doc-text.txt:1704-1705`, and the bench result EF-072)
 
 ## Thread purpose
 
@@ -16,10 +16,10 @@ Chip Gracey (the P2 chip designer), while experimenting with software-defined-ra
 
 | User | Trust | Basis |
 |------|-------|-------|
-| cgracey (Chip Gracey) | 🏆 Authoritative / trusted | P2 chip designer; ground truth comparable to Silicon Doc. He discovered, root-caused, and documented the defect. |
+| cgracey (Chip Gracey) | 🟡 Hint (needs proving) | P2 chip designer. He reported, and describes the cause of, the defect; his post is a hint, never cited as a source of a fact. The Silicon Doc note of 2024.12.16 is the document that carries it. |
 | ozpropdev | 🟢 Clearly knows what they're doing | Long-standing, highly regarded P2/P1 community expert (deep hardware/PASM contributor). Contributed only an acknowledgement here, no technical claim. |
 
-## Chip Gracey findings (trusted gold)
+## Chip Gracey hint findings
 
 ### CG-1 · SINC2 mode corrupts GETXACC when iteration count varies (non-power-of-two)
 
@@ -60,7 +60,7 @@ Chip Gracey (the P2 chip designer), while experimenting with software-defined-ra
 ## The problem / resolution
 
 - **What the bug is:** In the streamer's Goertzel **SINC2** (double-integration) mode, GETXACC returns corrupted X/Y accumulations whenever the number of streamer iterations per Goertzel cycle is not constant. A varying iteration count arises when `SETXFREQ`'s `D` is a **non-power-of-two** value, causing the NCO cycle to complete in a varying number of clocks. An off-by-one-iteration cycle corrupts the current sample **and** the next one before the accumulator self-corrects.
-- **Confirmed?** YES — **confirmed and root-caused by the P2 chip designer, Chip Gracey (cgracey, 🏆)**, who discovered it firsthand and reproduced the mechanism (via deliberate 1-clock jitter with `WAITX #1 WC`).
+- **Confirmed?** Reported and root-caused by the P2 chip designer, Chip Gracey (cgracey), as a **hint**: he describes reproducing the mechanism (via deliberate 1-clock jitter with `WAITX #1 WC`). It is proved by the Silicon Doc note of 2024.12.16 (`silicon-doc-text.txt:1704-1705`) and by the accepted bench result EF-072, not by the post.
 - **Root cause:** Non-constant iteration count per Goertzel cycle in SINC2's double-integrating accumulators; the two cascaded integrators are sensitive to the exact iteration count captured at GETXACC time. Single-integration (SINC1) is not affected.
 - **Fix / workaround / erratum status:** No silicon change (this is a documented **behavioral limitation / erratum-class note**, recorded in the Silicon Doc dated 2024.12.16). Mitigations: (1) run at a power-of-two sysclock above the analyzed frequency so iterations/cycle is a power of two and constant (e.g. 256 MHz instead of 250 MHz for a 1 MHz target → 256 clocks/cycle); (2) use SINC1 mode; (3) if using SINC2, start with XZERO and keep measurement period under ~20 ms. Symptom cadence when unmitigated: an error roughly every 30–60 ms.
 
@@ -73,10 +73,10 @@ Chip Gracey (the P2 chip designer), while experimenting with software-defined-ra
 
 | # | Finding | Target doc/section | Suggested action | Trust |
 |---|---------|--------------------|------------------|-------|
-| 1 | SINC2 Goertzel mode requires a constant (power-of-two) iteration count per cycle; non-power-of-two `SETXFREQ` D corrupts GETXACC samples | Streamer Programming Guide — Goertzel / SINC2 section | Add a prominent caveat/warning documenting the constraint and mechanism (off-by-one integration corrupts current + next sample) | 🏆 |
-| 2 | Recommended mitigations (power-of-two sysclock above target; or SINC1; or XZERO + <20 ms period) | Streamer Programming Guide — Goertzel usage/examples | Document the three workarounds; update any example that uses ~250 MHz to a power-of-two frequency (e.g. 256 MHz) | 🏆 |
-| 3 | ADC/Goertzel measurement guidance should note SINC2 sensitivity (analog-video/SDR use cases; ~30–60 ms error cadence) | I/O & Smart Pins User Guide — ADC / Goertzel chapter | Cross-reference the SINC2 constraint where Goertzel filtering / ADC measurement is described | 🏆 |
-| 4 | GETXACC / SETXFREQ / streamer Goertzel-mode semantics | Streamer & Goertzel YAML (GETXACC, SETXFREQ, XZERO/XCONT streamer commands, streamer Goertzel SINC1/SINC2 modes) | Add a note field: SINC2 double-integration requires constant iterations/cycle; link to Silicon-Doc 2024.12.16 note | 🏆 |
+| 1 | SINC2 Goertzel mode requires a constant (power-of-two) iteration count per cycle; non-power-of-two `SETXFREQ` D corrupts GETXACC samples | Streamer Programming Guide — Goertzel / SINC2 section | Add a prominent caveat/warning documenting the constraint and mechanism (off-by-one integration corrupts current + next sample) | 🟡 hint (proof: Silicon Doc note; EF-072) |
+| 2 | Recommended mitigations (power-of-two sysclock above target; or SINC1; or XZERO + <20 ms period) | Streamer Programming Guide — Goertzel usage/examples | Document the three workarounds; update any example that uses ~250 MHz to a power-of-two frequency (e.g. 256 MHz) | 🟡 hint (proof: EF-072 for the power-of-two and XZERO workarounds) |
+| 3 | ADC/Goertzel measurement guidance should note SINC2 sensitivity (analog-video/SDR use cases; ~30–60 ms error cadence) | I/O & Smart Pins User Guide — ADC / Goertzel chapter | Cross-reference the SINC2 constraint where Goertzel filtering / ADC measurement is described | 🟡 hint (proof: Silicon Doc note) |
+| 4 | GETXACC / SETXFREQ / streamer Goertzel-mode semantics | Streamer & Goertzel YAML (GETXACC, SETXFREQ, XZERO/XCONT streamer commands, streamer Goertzel SINC1/SINC2 modes) | Add a note field: SINC2 double-integration requires constant iterations/cycle; link to Silicon-Doc 2024.12.16 note | 🟡 hint (proof: Silicon Doc note; EF-072) |
 | 5 | Silicon Doc note (2024.12.16) exists and is authoritative source text | Ingestion / silicon-doc reconciliation | Verify the exact note is present in our Silicon Doc copy; treat as source of truth for the YAML/manual edits above | 🏆 |
 
 ## Open questions / unresolved

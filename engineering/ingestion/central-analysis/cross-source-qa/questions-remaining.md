@@ -7,7 +7,7 @@
 This document consolidates questions from ALL audit sources and tracks resolution status with authority levels:
 
 **AUTHORITY HIERARCHY:**
-- ✅ **AUTHORITATIVE** (RESOLVED) - Official Parallax/Chip Gracey sources
+- ✅ **AUTHORITATIVE** (RESOLVED) - Official Parallax document revisions (a person's clarification, Chip Gracey's included, is a hint that needs proving)
 - ⚠️ **COMMUNITY** (NEEDS VALIDATION) - Q&A spreadsheet, forum posts, user contributions  
 - ❌ **UNRESOLVED** - No answer found in any source
 
@@ -120,7 +120,7 @@ Each question shows ALL sources that mentioned it, not just the first resolver.
 - Configuration examples for each mode
 
 ### Operator Precedence (COMPLETE SUCCESS!)
-**Resolved by**: Spin2 v51 ✅ (Chip Gracey)
+**Resolved by**: Spin2 v51 ✅ (Parallax document, written by Chip Gracey)
 **Previously Missing In**: All other sources ❌
 **What We Now Know**:
 - Complete 16-level precedence table

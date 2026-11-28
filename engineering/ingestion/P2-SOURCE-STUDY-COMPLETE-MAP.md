@@ -23,7 +23,7 @@
 
 ### 📁 Primary Sources (Google Docs → DOCX Export)
 
-#### **Tier 1: Chip Gracey Authored (Highest Trust)**
+#### **Tier 1: Parallax Documents Written by Chip Gracey (Highest Trust, by the document revision, not the author)**
 
 | Document | File | Trust Level | Quality | Completeness | Impact |
 |----------|------|-------------|---------|--------------|--------|
@@ -102,7 +102,7 @@
 
 ### **Authority Hierarchy**
 
-#### **Level 1: Designer Authority (Chip Gracey)**
+#### **Level 1: Parallax Documents Written by the Chip's Designer (trust rests on the document revision; his own clarifications, posts and comments are hints that need proving)**
 - **Silicon Documentation**: Absolute trust for hardware architecture
 - **Spin2 Documentation**: Absolute trust for language specification  
 - **Instruction Set**: Absolute trust for instruction inventory
@@ -124,7 +124,7 @@
 **No Conflicts Found**: All sources are complementary rather than contradictory
 
 **Precedence Rules**:
-1. Chip Gracey authored docs override all others
+1. A Parallax document revision (the Level 1 documents) outranks other documents; an accepted bench result outranks a document on what the chip does
 2. Newer official Parallax docs override older ones
 3. Hardware manual supersedes software docs for hardware topics
 4. Version history sections supersede main document text
@@ -248,7 +248,7 @@
 ## 📋 Usage Guidelines
 
 ### **For AI Code Generation**
-- **Primary Sources**: Use Chip Gracey authored docs first
+- **Primary Sources**: Use the Level 1 Parallax documents first
 - **Confidence Levels**: Only generate code for 80% coverage areas
 - **Validation Required**: Test generated code empirically
 - **Gap Handling**: Flag unknown areas, don't invent
@@ -283,4 +283,4 @@
 
 ---
 
-**Summary**: The P2 Knowledge Base has achieved 80% coverage through systematic study of 8 core documents using high-quality DOCX extraction. Trust levels are well-established with Chip Gracey's authored documents serving as the highest authority. The remaining 20% gap is primarily in instruction descriptions and performance metrics, which can be addressed through community engagement and empirical testing.
+**Summary**: The P2 Knowledge Base has achieved 80% coverage through systematic study of 8 core documents using high-quality DOCX extraction. Trust levels are well-established with the Parallax documents Chip Gracey wrote, as published revisions, serving as the highest documentary authority. The remaining 20% gap is primarily in instruction descriptions and performance metrics, which can be addressed through community engagement and empirical testing.
