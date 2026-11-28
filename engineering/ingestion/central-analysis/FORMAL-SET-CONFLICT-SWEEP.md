@@ -180,3 +180,58 @@ witnesses.
 ---
 
 *(The sweep's results are recorded below this head, topic by topic.)*
+
+## Results, topics 1-5 (2026-11-27)
+
+One executor per topic compared every pair of its documents; each pair table, with the passages cited by
+capture and line, is kept beside this file as `conflict-sweep/topic-0N-results.md`. Those files are the
+executors' records as returned: their `NEW-n` and `F-NEW-n` are placeholders, mapped below to what the
+arbiter filed; scratchpad paths in them name throwaway files that were not kept.
+
+| Topic | k | Pairs (matrix) | Pairs recorded | AGREE | CONFLICT | SILENT | UNDECIDED |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 Instruction encodings and flags | 7 | 21 | 21 | 10 | 11 | 0 | 0 |
+| 2 Instruction timing | 7 | 21 | 21 | 8 | 12 | 1 | 0 |
+| 3 Clock, HUBSET and PLL | 11 | 55 | 55 | 24 | 20 | 11 | 0 |
+| 4 Assembler directives | 4 | 6 | 6 | 3 | 3 | 0 | 0 |
+| 5 Spin2 methods, operators, constants | 5 | 10 | 10 | 3 | 2 | 5 | 0 |
+| **1-5** | | **113** | **113** | **48** | **48** | **17** | **0** |
+
+Counted from each file's pair table (`grep -cE` on its verdict column), equal to the matrix's pairs. Two
+verdicts were changed at the merge: topic 3 pair 4 (Silicon Doc × Spec Sheet), CONFLICT on NEW-1 alone, is
+**AGREE** with a note (the ruling below); topic 4's V–P pair, recorded on NEW-2, is CONFLICT on E-077 (the
+reserved-word tables), the fact topic 4's V–H pair carries.
+
+**Negative control (this range).** Every kind-(ii) entry the head maps to topics 1-5 was found again: T1
+E-034, E-041, E-042, E-043; T2 E-035, E-036, E-058; T3 E-007; T4 E-028; T5 E-063 (also linked from T1).
+
+### Placeholders → what was filed
+
+| Topic · placeholder | Filed as | Note |
+|---|---|---|
+| T1 NEW-1 | **E-069** | TESTB/TESTBN opcode-table C/Z |
+| T1 SCA/SCAS Z (undecided fact) | **G-043** | not decidable from the documents; bench route in the gap |
+| T1 amendments | E-034, E-047 further sides | CSV `:258` and PASM2 `:1904` (E-034, with T5's observation); the Hardware Manual's eight CORDIC lines (E-047) |
+| T2 NEW-1 (Q1) | **E-070** | the tables' execution-location key (PASM2 `:810`) against the prose's target rule; EF-152's own relation line read only the CSV |
+| T2 additions | E-035, E-036, E-052 further sides | witness rows and current-capture locators |
+| T3 NEW-1 | **not filed** | 320 MHz (AC Characteristics Max) against 350 MHz (an overclock remark) is framing, as E-007; noted in E-003 |
+| T3 NEW-2 · NEW-3 · NEW-4 · NEW-5 · NEW-6 | **E-071 · E-072 · E-073 · E-074 · E-075** | NEW-5's compile proof run by the arbiter: `hubset #$1000_0000` refused (m130), `##` assembles |
+| T3 NEW-7 = T5 NEW-1 | **E-076** | one passage (HM `:317`), found by two topics |
+| T3 observation, HDMI 5 ms | **E-078** | the Silicon Doc against its own 10 ms row |
+| T3 observation, the loader's 5 ms | not filed | a description of what the ROM does (`rom_booter…lst:592`), not an instruction |
+| T3 additions | E-003, E-007, E-025 further sides | |
+| T3 F-NEW-1 | not filed | follows the framing ruling; `guides/spin2-getting-started.yaml:64` "absolute maximum" mislabels the AC Max but the value is right — no code difference |
+| T3 F-NEW-2 | **F-727** | the 9 pF board lines (E-071, E-072) |
+| T3 F-NEW-3 | not filed | both recipes are already served and named; a pointer only, no code difference |
+| T4 NEW-1 | **not filed — edition gap** | ORGH's limit operand: no formal document dates it before the Silicon Doc's 2021-05-18 edition |
+| T4 NEW-2 | **not filed** | a list's incompleteness with no wrong value (the PASM2 Manual's "all elements" lacks FILE, BYTEFIT, WORDFIT), the draft property `«#514»` recorded |
+| T4 NEW-3 | **E-077** | dated v35s, before both tables' 2022-11-01 edition |
+| T5 F-NEW-1 | **F-726** | the CLKFREQ page against itself, v55 and the interpreter |
+
+**Edition gaps (recorded, not errata).** A form or keyword the formal set dates after a document's edition, or
+does not date at all, is not an error in that edition: DITTO and in-line ORGH (v50, 2025) against the 2022
+manuals; ORGH's second operand against the Silicon Doc. A later edition of the document would be compared
+afresh.
+
+**Routed to later topics.** The `%TT = 00` DAC_MODE row (Silicon Doc `:3790` "OUT enables ADC" against
+Hardware Manual `:898` "DIR enables DAC"), which E-038 does not cover, goes to topic 6a («#503»).

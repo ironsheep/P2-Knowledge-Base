@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-069`**
+> **Next erratum ID: `E-079`**
 
 ## Errata by kind  ‹summary; points at the entries, restates nothing›
 
@@ -20,96 +20,106 @@ the list of document-against-document conflicts (Stephen, 2026-11-25).
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-003 | `RESOLVED` | 298 | Hardware Manual Table 10's 350 MHz VCO note against its own PLL Example | (ii) Datasheet, Silicon Doc |
-| E-008 | `RESOLVED` | 434 | Motor-driver guide's p.10 pin table against its own p.5 pinout | — |
-| E-009 | `RESOLVED` | 459 | Eval Board guide's "90 x 90 cm" against its own drawing's units | — |
-| E-011 | `RESOLVED` | 749 | Spin2 v55 LOGIC prose RFBYTE against its own example's WFBYTE | (ii) Silicon Doc |
-| E-012 | `CONFIRMED` | 604 | Hub-address operand list omits RDLUT/WRLUT; own encoding table includes them | — |
-| E-013 | `CONFIRMED` | 627 | "In every mode, %ppp" against its own four-pin %pppp block | — |
-| E-016 | `CONFIRMED` | 526 | PASM2 ADDS prose "signed overflow" against the same page's table | — |
-| E-017 | `CONFIRMED` | 718 | Datasheet COGATN prose 8 bits against its own table D[15:0] | (ii) Silicon Doc |
-| E-018 | `CONFIRMED` | 775 | Spin2 v55 `//` row's `x // 7` against its own sibling rows | — |
-| E-019 | `CONFIRMED` | 792 | NEXT/QUIT levels: REPEAT section against Spin2 v55 version history | (iii) compiler |
-| E-024 | `CONFIRMED` | 895 | Silicon Doc lists and denies WAITQMT; PASM2 Manual names the wrong flag | — |
-| E-026 | `CONFIRMED` | 936 | Silicon Doc's R-bit legend against its own branch text | (ii) CSV; (iii) assembler |
-| E-027 | `CONFIRMED` | 964 | Silicon Doc LOCKREL `00L` against its own syntax and LOCKTRY row | (ii) CSV |
-| E-032 | `CONFIRMED` | 1105 | XZERO paragraph's `%5555_5555` against its own SETXFRQ table | — |
-| E-033 | `CONFIRMED` | 1125 | 5V shunt note under Serial Host; revision history says Serial Device | — |
-| E-044 | `CONFIRMED` | 1405 | PASM2 Conditions-table wording for two rows against their own encodings | (ii) CSV |
-| E-046 | `CONFIRMED` | 1454 | Silicon Doc's ZCONT, SETXFREQ against its own XCONT, SETXFRQ | — |
-| E-047 | `CONFIRMED` | 1475 | Eight CORDIC lines `D/#,S,#` against its own QMUL line and table | — |
-| E-048 | `CONFIRMED` | 1493 | Edge Mini Breakout §6 "64 pins" against its own 40-pin overview | — |
-| E-052 | `CONFIRMED` | 1589 | "Interrupts ignored during REP" against its own interrupt-branch conditions | (iv) EF-157 |
-| E-054 | `CONFIRMED` | 1635 | Silicon Doc USB example WXPN against its own WXPIN paragraph | (ii) Hardware Manual |
-| E-061 | `CONFIRMED` | 1799 | XZERO/XCONT "wait for last clock" against its own command-buffer paragraph | (iv) EF-197 |
+| E-003 | `RESOLVED` | 318 | Hardware Manual Table 10's 350 MHz VCO note against its own PLL Example | (ii) Datasheet, Silicon Doc |
+| E-008 | `RESOLVED` | 467 | Motor-driver guide's p.10 pin table against its own p.5 pinout | — |
+| E-009 | `RESOLVED` | 492 | Eval Board guide's "90 x 90 cm" against its own drawing's units | — |
+| E-011 | `RESOLVED` | 782 | Spin2 v55 LOGIC prose RFBYTE against its own example's WFBYTE | (ii) Silicon Doc |
+| E-012 | `CONFIRMED` | 637 | Hub-address operand list omits RDLUT/WRLUT; own encoding table includes them | — |
+| E-013 | `CONFIRMED` | 660 | "In every mode, %ppp" against its own four-pin %pppp block | — |
+| E-016 | `CONFIRMED` | 559 | PASM2 ADDS prose "signed overflow" against the same page's table | — |
+| E-017 | `CONFIRMED` | 751 | Datasheet COGATN prose 8 bits against its own table D[15:0] | (ii) Silicon Doc |
+| E-018 | `CONFIRMED` | 808 | Spin2 v55 `//` row's `x // 7` against its own sibling rows | — |
+| E-019 | `CONFIRMED` | 825 | NEXT/QUIT levels: REPEAT section against Spin2 v55 version history | (iii) compiler |
+| E-024 | `CONFIRMED` | 928 | Silicon Doc lists and denies WAITQMT; PASM2 Manual names the wrong flag | — |
+| E-026 | `CONFIRMED` | 973 | Silicon Doc's R-bit legend against its own branch text | (ii) CSV; (iii) assembler |
+| E-027 | `CONFIRMED` | 1001 | Silicon Doc LOCKREL `00L` against its own syntax and LOCKTRY row | (ii) CSV |
+| E-032 | `CONFIRMED` | 1142 | XZERO paragraph's `%5555_5555` against its own SETXFRQ table | — |
+| E-033 | `CONFIRMED` | 1162 | 5V shunt note under Serial Host; revision history says Serial Device | — |
+| E-044 | `CONFIRMED` | 1461 | PASM2 Conditions-table wording for two rows against their own encodings | (ii) CSV |
+| E-046 | `CONFIRMED` | 1510 | Silicon Doc's ZCONT, SETXFREQ against its own XCONT, SETXFRQ | — |
+| E-047 | `CONFIRMED` | 1531 | Eight CORDIC lines `D/#,S,#` against its own QMUL line and table | (ii) the Hardware Manual repeats them |
+| E-048 | `CONFIRMED` | 1555 | Edge Mini Breakout §6 "64 pins" against its own 40-pin overview | — |
+| E-052 | `CONFIRMED` | 1651 | "Interrupts ignored during REP" against its own interrupt-branch conditions | (iv) EF-157 |
+| E-054 | `CONFIRMED` | 1702 | Silicon Doc USB example WXPN against its own WXPIN paragraph | (ii) Hardware Manual |
+| E-061 | `CONFIRMED` | 1866 | XZERO/XCONT "wait for last clock" against its own command-buffer paragraph | (iv) EF-197 |
+| E-072 | `CONFIRMED` | 2100 | Edge Module guides' "drives the 20 MHz crystal" against their own TCXO | (ii) Hardware Manual |
+| E-078 | `CONFIRMED` | 2228 | Silicon Doc HDMI example's 5 ms crystal+PLL wait against its own 10 ms table | (iii) the interpreter waits 10 ms, context |
 
 ### (ii) One document against another
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-004 | `RESOLVED` | 320 | RTC guide's "pull-up" tips against Spin2 v55 and Datasheet drive modes | (iv) EF-063/064, incidental |
-| E-007 | `RESOLVED` | 419 | Hardware Manual against Datasheet clock limits; resolved as framing, not an error | — |
-| E-010 | `RESOLVED` | 473 | Edge Module guides' "pull-ups" against Datasheet and Spin2 v55 | — |
-| E-014 | `CONFIRMED` | 649 | Silicon Doc boot steps omit microSD; Hardware Manual table has it | (iii) ROM booter listing |
-| E-028 | `CONFIRMED` | 990 | Silicon Doc bare ORG limit `$200` against Spin2 v55 `$1F8` | (iii) assembler |
-| E-034 | `CONFIRMED` | 1146 | COGINIT S to PTRB: Silicon Doc 32 bits; Datasheet, PASM2 `S[19:0]` | (iv) EF-126 |
-| E-035 | `CONFIRMED` | 1172 | Post-branch instruction: Silicon Doc "four" clocks; Hardware Manual, Datasheet "five" | (iv) EF-128 |
-| E-036 | `CONFIRMED` | 1196 | CALLA/CALLB extra clock: target not long-aligned against "crosses hub long" | (i) PASM2 page against its own table; (iv) EF-130, EF-198 |
-| E-037 | `CONFIRMED` | 1224 | USB status bits [6], [3]–[0]: Silicon Doc against Hardware Manual | (iv) EF-236, EF-237 |
-| E-038 | `CONFIRMED` | 1249 | `%TT` DAC-mode rows: Silicon Doc "enables ADC" against Hardware Manual "DAC" | (iv) EF-071, EF-219, EF-220, EF-221 |
-| E-041 | `CONFIRMED` | 1340 | JNCT3 Dest field: PASM2 Manual against Silicon Doc and CSV | (i) the table's own sequence |
-| E-042 | `CONFIRMED` | 1362 | DIRZ/DIRNZ FX `CZI`: PASM2 Manual against Silicon Doc and CSV | (i) its own DIRx rows |
-| E-043 | `CONFIRMED` | 1383 | ALTB one-operand form missing: PASM2 Manual and Datasheet against CSV, Silicon Doc | (i) its own ALTx pairs |
-| E-045 | `CONFIRMED` | 1427 | DAC 3 ns impedance: Spec Sheet 75 ohm against Datasheet 120 ohm | — |
-| E-053 | `CONFIRMED` | 1611 | USB first write after DIRH: Silicon Doc waits, Hardware Manual writes first | (iv) EF-249, EF-250 |
-| E-055 | `CONFIRMED` | 1656 | Live USB WRPIN: Hardware Manual no reset against Silicon Doc DIR-low rule | (iv) EF-093 |
-| E-056 | `CONFIRMED` | 1680 | TRGINT "regardless of STALLI" (CSV, Datasheet, PASM2) against Silicon Doc STALLI hold | (iv) EF-112, EF-167 |
-| E-058 | `CONFIRMED` | 1728 | SKIPF in hub exec: tables ILLEGAL against Silicon Doc "reverts to SKIP" | (iv) EF-122, EF-166 |
-| E-062 | `CONFIRMED` | 1820 | Starting USB: one WRPIN (Silicon Doc) against one per pin (Hardware Manual) | (iv) EF-238 |
-| E-063 | `CONFIRMED` | 1842 | DEBUG BRK condition: Spin2 v55 "no effect" against Silicon Doc "gates code" | (iv) EF-085 |
+| E-004 | `RESOLVED` | 347 | RTC guide's "pull-up" tips against Spin2 v55 and Datasheet drive modes | (iv) EF-063/064, incidental |
+| E-007 | `RESOLVED` | 446 | Hardware Manual against Datasheet clock limits; resolved as framing, not an error | — |
+| E-010 | `RESOLVED` | 506 | Edge Module guides' "pull-ups" against Datasheet and Spin2 v55 | — |
+| E-014 | `CONFIRMED` | 682 | Silicon Doc boot steps omit microSD; Hardware Manual table has it | (iii) ROM booter listing |
+| E-028 | `CONFIRMED` | 1027 | Silicon Doc bare ORG limit `$200` against Spin2 v55 `$1F8` | (iii) assembler |
+| E-034 | `CONFIRMED` | 1183 | COGINIT S to PTRB: Silicon Doc 32 bits; Datasheet, PASM2 `S[19:0]` | (iv) EF-126; (i) the PASM2 COGINIT page sides with the Silicon Doc |
+| E-035 | `CONFIRMED` | 1216 | Post-branch instruction: Silicon Doc "four" clocks; Hardware Manual, Datasheet "five" | (iv) EF-128 |
+| E-036 | `CONFIRMED` | 1248 | CALLA/CALLB extra clock: target not long-aligned against "crosses hub long" | (i) PASM2 page against its own table; (iv) EF-130, EF-198 |
+| E-037 | `CONFIRMED` | 1280 | USB status bits [6], [3]–[0]: Silicon Doc against Hardware Manual | (iv) EF-236, EF-237 |
+| E-038 | `CONFIRMED` | 1305 | `%TT` DAC-mode rows: Silicon Doc "enables ADC" against Hardware Manual "DAC" | (iv) EF-071, EF-219, EF-220, EF-221 |
+| E-041 | `CONFIRMED` | 1396 | JNCT3 Dest field: PASM2 Manual against Silicon Doc and CSV | (i) the table's own sequence |
+| E-042 | `CONFIRMED` | 1418 | DIRZ/DIRNZ FX `CZI`: PASM2 Manual against Silicon Doc and CSV | (i) its own DIRx rows |
+| E-043 | `CONFIRMED` | 1439 | ALTB one-operand form missing: PASM2 Manual and Datasheet against CSV, Silicon Doc | (i) its own ALTx pairs |
+| E-045 | `CONFIRMED` | 1483 | DAC 3 ns impedance: Spec Sheet 75 ohm against Datasheet 120 ohm | — |
+| E-053 | `CONFIRMED` | 1678 | USB first write after DIRH: Silicon Doc waits, Hardware Manual writes first | (iv) EF-249, EF-250 |
+| E-055 | `CONFIRMED` | 1723 | Live USB WRPIN: Hardware Manual no reset against Silicon Doc DIR-low rule | (iv) EF-093 |
+| E-056 | `CONFIRMED` | 1747 | TRGINT "regardless of STALLI" (CSV, Datasheet, PASM2) against Silicon Doc STALLI hold | (iv) EF-112, EF-167 |
+| E-058 | `CONFIRMED` | 1795 | SKIPF in hub exec: tables ILLEGAL against Silicon Doc "reverts to SKIP" | (iv) EF-122, EF-166 |
+| E-062 | `CONFIRMED` | 1887 | Starting USB: one WRPIN (Silicon Doc) against one per pin (Hardware Manual) | (iv) EF-238 |
+| E-063 | `CONFIRMED` | 1909 | DEBUG BRK condition: Spin2 v55 "no effect" against Silicon Doc "gates code" | (iv) EF-085 |
+| E-069 | `CONFIRMED` | 2027 | TESTB/TESTBN C/Z `IN[D[4:0]]`: PASM2 opcode table against CSV, Datasheet | (i) its own Result line and IN BRIEF |
+| E-070 | `CONFIRMED` | 2050 | Branch clocks: tables key to where it executes; prose to where it lands | (iv) EF-152, EF-153 |
+| E-071 | `CONFIRMED` | 2077 | Board guides' 9 pF internal load against the chip documents' 15/30 pF per pin | — |
+| E-073 | `CONFIRMED` | 2121 | Leaving the PLL: keep `%PPPP`/`%CC` (Silicon Doc) against `HUBSET #$F0/#$F1` | — |
+| E-075 | `CONFIRMED` | 2162 | ROM listing's HUBSET comment layouts and "Xoroshiro128+" against the Silicon Doc | (iii) the TAQOZ words built on it |
+| E-076 | `CONFIRMED` | 2184 | Run-time CLKFREQ after HUBSET/ASMCLK: Hardware Manual against Spin2 v55 | (iii) the v55 interpreter |
+| E-077 | `CONFIRMED` | 2207 | 2022 reserved-word tables omit BYTEFIT, WORDFIT, dated v35s by Spin2 v55 | (iii) compiler |
 
 ### (iii) A document against the compiler or a tool
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-001 | `RESOLVED` | 263 | Hardware Manual `COGATN #00001100` refused by pnut-ts | (ii) PASM2 Manual prints the `%` |
-| E-002 | `RESOLVED` | 284 | Hardware Manual `ROLBYTE y,x` refused by pnut-ts | (ii) instruction table |
-| E-005 | `RESOLVED` | 350 | Eval Board guide §18 P58/P59 directions against the ROM booter listing | (ii) Silicon Doc |
-| E-020 | `CONFIRMED` | 807 | Spin2 v55 32-character names; compiler refuses 31 (CP-001) | — |
-| E-021 | `CONFIRMED` | 831 | Spin2 v55 `var\x` as assign form; compiler accepts the term only (CP-002) | — |
-| E-022 | `CONFIRMED` | 851 | Spin2 v55 unknown escapes passed verbatim; compiler refuses (CP-003) | — |
-| E-023 | `CONFIRMED` | 871 | Spin2 v55 `C_Z` in PASM DEBUG; compiler refuses (CP-004) | — |
-| E-025 | `CONFIRMED` | 918 | Silicon Doc PRNG example SETB; assembler refuses (CP-039) | (ii) CSV has no SETB |
-| E-029 | `CONFIRMED` | 1014 | Silicon Doc booter prose P60 fast boot against the ROM booter listing | (i) own Table 36; (ii) Hardware Manual |
-| E-030 | `CONFIRMED` | 1053 | Hardware Manual "inverted" serial signal against the ROM booter's plain 8-N-1 | (ii) Silicon Doc |
-| E-031 | `CONFIRMED` | 1081 | Spin2 v55 `ORG $100` limit `$1F8`; assembler gives `$200` (CP-045) | — |
-| E-040 | `CONFIRMED` | 1308 | Boot tables' P60 "ignored" on flash rows against the ROM booter's microSD fallback | — |
-| E-057 | `CONFIRMED` | 1707 | Spin2 v55 COGINIT "-1 no cog free" against the interpreter's `$8000_000F` | (iv) EF-120 |
+| E-001 | `RESOLVED` | 283 | Hardware Manual `COGATN #00001100` refused by pnut-ts | (ii) PASM2 Manual prints the `%` |
+| E-002 | `RESOLVED` | 304 | Hardware Manual `ROLBYTE y,x` refused by pnut-ts | (ii) instruction table |
+| E-005 | `RESOLVED` | 377 | Eval Board guide §18 P58/P59 directions against the ROM booter listing | (ii) Silicon Doc |
+| E-020 | `CONFIRMED` | 840 | Spin2 v55 32-character names; compiler refuses 31 (CP-001) | — |
+| E-021 | `CONFIRMED` | 864 | Spin2 v55 `var\x` as assign form; compiler accepts the term only (CP-002) | — |
+| E-022 | `CONFIRMED` | 884 | Spin2 v55 unknown escapes passed verbatim; compiler refuses (CP-003) | — |
+| E-023 | `CONFIRMED` | 904 | Spin2 v55 `C_Z` in PASM DEBUG; compiler refuses (CP-004) | — |
+| E-025 | `CONFIRMED` | 951 | Silicon Doc PRNG example SETB; assembler refuses (CP-039) | (ii) CSV has no SETB; the Hardware Manual repeats it |
+| E-029 | `CONFIRMED` | 1051 | Silicon Doc booter prose P60 fast boot against the ROM booter listing | (i) own Table 36; (ii) Hardware Manual |
+| E-030 | `CONFIRMED` | 1090 | Hardware Manual "inverted" serial signal against the ROM booter's plain 8-N-1 | (ii) Silicon Doc |
+| E-031 | `CONFIRMED` | 1118 | Spin2 v55 `ORG $100` limit `$1F8`; assembler gives `$200` (CP-045) | — |
+| E-040 | `CONFIRMED` | 1364 | Boot tables' P60 "ignored" on flash rows against the ROM booter's microSD fallback | — |
+| E-057 | `CONFIRMED` | 1774 | Spin2 v55 COGINIT "-1 no cog free" against the interpreter's `$8000_000F` | (iv) EF-120 |
+| E-074 | `CONFIRMED` | 2142 | Hardware Manual reboot `HUBSET #$1000_0000` refused by pnut-ts | (ii) Datasheet, Silicon Doc, ROM write `##` |
 
 ### (iv) A document against our bench
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-015 | `CONFIRMED` | 674 | KNOWN SILICON BUGS omits the RDFAST hazards EF-073/EF-074 measure | — |
-| E-039 | `CONFIRMED` | 1279 | GETXACC "capture and clear" (four documents) against EF-069 and others | — |
-| E-049 | `CONFIRMED` | 1517 | PAT flag "set whenever" (Silicon Doc, PASM2) against EF-193/194 | — |
-| E-050 | `CONFIRMED` | 1543 | XMT flag "set whenever ready" (Silicon Doc, PASM2) against EF-195/196 | — |
-| E-051 | `CONFIRMED` | 1566 | Silicon Doc `$1F8..$1FF` "cannot be transferred" against EF-202 | — |
-| E-059 | `CONFIRMED` | 1751 | PASM2 `##Label` offset "added as-is" in cog exec against EF-136 | (iii) the assembler's encoding |
-| E-060 | `CONFIRMED` | 1776 | XORO32 "xoroshiro32+" (three documents) against EF-168's "++" | — |
-| E-064 | `CONFIRMED` | 1869 | Spin2 v55 TERM default GREEN against EF-025 | (iii) PNut renders the display |
-| E-065 | `CONFIRMED` | 1886 | Spin2 v55 LOGIC ranges and LINESIZE default against EF-027 | (iii) PNut renders the display |
-| E-066 | `CONFIRMED` | 1903 | Spin2 v55 SCOPE SIZE default `255, 256` against EF-030 | (iii) PNut renders the display |
-| E-067 | `CONFIRMED` | 1920 | Spin2 v55 PLOT TEXTSTYLE vertical justification against EF-031 | (iii) PNut renders the display |
-| E-068 | `CONFIRMED` | 1938 | Spin2 v55 BITMAP run-time `RATE -1` against EF-052 | (iii) PNut renders the display |
+| E-015 | `CONFIRMED` | 707 | KNOWN SILICON BUGS omits the RDFAST hazards EF-073/EF-074 measure | — |
+| E-039 | `CONFIRMED` | 1335 | GETXACC "capture and clear" (four documents) against EF-069 and others | — |
+| E-049 | `CONFIRMED` | 1579 | PAT flag "set whenever" (Silicon Doc, PASM2) against EF-193/194 | — |
+| E-050 | `CONFIRMED` | 1605 | XMT flag "set whenever ready" (Silicon Doc, PASM2) against EF-195/196 | — |
+| E-051 | `CONFIRMED` | 1628 | Silicon Doc `$1F8..$1FF` "cannot be transferred" against EF-202 | — |
+| E-059 | `CONFIRMED` | 1818 | PASM2 `##Label` offset "added as-is" in cog exec against EF-136 | (iii) the assembler's encoding |
+| E-060 | `CONFIRMED` | 1843 | XORO32 "xoroshiro32+" (three documents) against EF-168's "++" | — |
+| E-064 | `CONFIRMED` | 1936 | Spin2 v55 TERM default GREEN against EF-025 | (iii) PNut renders the display |
+| E-065 | `CONFIRMED` | 1953 | Spin2 v55 LOGIC ranges and LINESIZE default against EF-027 | (iii) PNut renders the display |
+| E-066 | `CONFIRMED` | 1970 | Spin2 v55 SCOPE SIZE default `255, 256` against EF-030 | (iii) PNut renders the display |
+| E-067 | `CONFIRMED` | 1987 | Spin2 v55 PLOT TEXTSTYLE vertical justification against EF-031 | (iii) PNut renders the display |
+| E-068 | `CONFIRMED` | 2005 | Spin2 v55 BITMAP run-time `RATE -1` against EF-052 | (iii) PNut renders the display |
 
 ### (v) Other
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-006 | `RESOLVED` | 378 | No conflict: our paraphrase of the Add-on guide, withdrawn 2026-11-13 | (i) as filed |
+| E-006 | `RESOLVED` | 405 | No conflict: our paraphrase of the Add-on guide, withdrawn 2026-11-13 | (i) as filed |
 
-**Count:** (i) 22 · (ii) 20 · (iii) 13 · (iv) 12 · (v) 1 = **68**, equal to the Index and to `grep -c '^## E-'`.
+**Count:** (i) 24 · (ii) 27 · (iii) 14 · (iv) 12 · (v) 1 = **78**, equal to the Index and to `grep -c '^## E-'`.
 
 ## What this register is for
 
@@ -257,6 +267,16 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-066 | Spin2 v55, with EF-030 (PNut) | SCOPE SIZE default printed `255, 256` | diverges | `CONFIRMED` |
 | E-067 | Spin2 v55, with EF-031 (PNut) | PLOT TEXTSTYLE vertical justification reversed | diverges | `CONFIRMED` |
 | E-068 | Spin2 v55, with EF-052 (PNut) | BITMAP Feeding `RATE -1` at run time freezes the display | diverges | `CONFIRMED` |
+| E-069 | PASM2 Manual **against** its own page, the CSV and the Datasheet | TESTB/TESTBN opcode table gives C/Z as `IN[D[4:0]]`; the instruction tests `D[S[4:0]]` | never carried | `CONFIRMED` |
+| E-070 | instruction CSV, PASM2 Manual, Datasheet tables **against** Silicon Doc, Hardware Manual, Datasheet prose, with EF-152/153 | branch clocks keyed to where the branch executes against where it lands | follows the tables (F-658) | `CONFIRMED` |
+| E-071 | Eval Board and both Edge Module guides **against** five chip documents | the on-chip oscillator's "internal 9 pF load capacitance"; `%CC` gives off / 15 / 30 pF per pin | follows the guides (F-727) | `CONFIRMED` |
+| E-072 | both Edge Module guides **against themselves** and the Hardware Manual | the on-chip oscillator "drives the 20 MHz crystal"; the module's TCXO drives XI | partly (F-727) | `CONFIRMED` |
+| E-073 | Propeller 2 Documentation v35 **against** P2 Hardware Manual and Datasheet | leaving the PLL: keep `%PPPP` and `%CC`, against `HUBSET #$F0/#$F1` (`%CC = %00`) | serves both, names the difference | `CONFIRMED` |
+| E-074 | P2 Hardware Manual **against** the assembler, the Datasheet, Silicon Doc and ROM | reboot written `HUBSET #$1000_0000`; needs `##` | never carried | `CONFIRMED` |
+| E-075 | ROM Booter v33_01j comment **against** Propeller 2 Documentation v35 and P2 Hardware Manual | HUBSET write-protect and filter layouts; "Xoroshiro128+" for "**" | never carried | `CONFIRMED` |
+| E-076 | P2 Hardware Manual **against** Spin2 v55 and the v55 interpreter | HUBSET or ASMCLK leaves run-time CLKFREQ/CLKMODE reflecting the clock; only CLKSET updates them | never carried; the CLKFREQ page contradicts itself (F-726) | `CONFIRMED` |
+| E-077 | PASM2 Manual and P2 Hardware Manual **against** Spin2 v55 and the compiler | reserved-word tables omit BYTEFIT and WORDFIT (v35s) | never carried | `CONFIRMED` |
+| E-078 | Propeller 2 Documentation v35 **against itself** | HDMI example waits 5 ms for crystal+PLL; its table asks 10 ms | not as a PLL wait | `CONFIRMED` |
 
 ---
 
@@ -316,6 +336,13 @@ is a third context in which the number is legitimate.)
 
 **Evidence tier:** self-contradiction — needs no external authority — corroborated by two other
 Parallax documents, each stating it twice. · **Reached our KB?** Follows the 100–200 MHz majority.
+
+**Further sides (conflict sweep topic 3, 2026-11-27).** In the current capture the Hardware Manual lines are
+`p2-hardware-manual-text-2026-11-27.txt:575` and `:604`; the Silicon Doc's push-to-350 line is
+`silicon-doc/silicon-doc-text.txt:2730` (Table 26 note `:2643`). The P2 Spec Sheet gives *"320 MHz
+extended"* (`p2-spec-sheet/p2-spec-sheet-text.txt:39`, and *"up to 320 MHz"* `:12`), the Datasheet's AC
+Characteristics Max. The sweep reads 320 (an AC Characteristics maximum) against 350 (an overclock remark)
+as framing, as E-007 does — not a further erratum; this entry's 350 rests on the Silicon Doc alone.
 
 ## E-004 — the pull-up mislabel, in a Parallax guide, prescribed where it cannot work · `RESOLVED`
 
@@ -430,6 +457,12 @@ only the *input* limits need the label.
 
 **Evidence tier:** both documents read directly; no contradiction once the framings are named. ·
 **Reached our KB?** Follows — but unlabelled today.
+
+**Further sides (conflict sweep topic 3, 2026-11-27).** The Silicon Doc's *"XO being a crystal-feedback
+output for 10MHz-20MHz crystals"* (`silicon-doc/silicon-doc-text.txt:2615`) is a further Framing-A side; the
+Hardware Manual lines are now `p2-hardware-manual-text-2026-11-27.txt:203-206`. The Datasheet keeps its AC
+Characteristics apart from its Absolute Maximum Ratings (`p2-datasheet-text.txt:2113-2136`), so "absolute
+limits" here means the AC table.
 
 ## E-008 — the motor-driver pin table duplicates channel X and loses channel U · `RESOLVED`
 
@@ -931,6 +964,10 @@ the MSB of D set writes {1'b1, D[30:0]} into 32 of the 128 state bits) stands.
 no SETB. · **Reached our KB?** **Diverges**: `language/pasm2/hubset.yaml` `examples.seed_prng`
 uses `BITH seedval,#31`, with the document's SETB recorded in its source field. Filed 2026-11-08 («#452»).
 
+**Further sides (conflict sweep topic 3, 2026-11-27).** The P2 Hardware Manual prints the same
+`SETB x,#31` (`p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt:523`); the ROM's own seeding writes
+`bith y,#31 'seed via hubset` (`rom-booter/rom_booter_v33_01j.lst:178`).
+
 ---
 
 ## E-026 — the Silicon Doc's encoding-key table gives the **R** bit as **0 = relative, 1 = absolute**; the same document, the instruction CSV and the assembler have it the other way · `CONFIRMED`
@@ -1169,6 +1206,13 @@ differ; grepped 2026-11-13. The wording is settled in the evidence-trust sprint'
 the evidence-trust study (`engineering/analysis/2026-11-09-evidence-trust-audit-study.md` row 35);
 filed 2026-11-13 («#479»).
 
+**Further sides (conflict sweep topics 1 and 5, 2026-11-27).** The instruction CSV carries the `S[19:0]`
+sentence, the source the other two copy: *"Start cog selected by D. S[19:0] sets hub startup address and
+PTRB of cog. Prior SETQ sets PTRA of cog."* (`p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon -
+Sheet1.csv:258`). The PASM2 Manual's own COGINIT page takes the Silicon Doc's side — *"The entire 32-bit Src
+value will be written into the target cog's PTRB register"* (`pasm2-manual-text-2026-11-27.txt:1904`) — so
+the PASM2 Manual also disagrees with itself.
+
 ## E-035 — the first instruction after a branch takes "at least four" clocks (Silicon Doc) or "at least five" (Hardware Manual, Datasheet) · `CONFIRMED`
 
 | Side | Document @ edition | Where in that document | Verbatim | Our locator |
@@ -1192,6 +1236,14 @@ sentences. Erratum.
 `language/pasm2/concepts/cog_hub_execution.yaml:62`, `language/pasm2/concepts/skipf_branching.yaml:92,114`,
 `language/spin2/integration/spin2-pasm2-integration.yaml:414`; grepped 2026-11-13, Phase 2 settles
 the wording. Found by the evidence-trust study (row 35); filed 2026-11-13 («#479»).
+
+**Further sides (conflict sweep topic 2, 2026-11-27).** The clock tables price a taken branch at 4, on the
+Silicon Doc's side when read by their own key: the instruction CSV (`…Sheet1.csv:426` `JMP #{\}A` `4`;
+`:193` DJNZ `2 or 4`), the PASM2 Manual's opcode tables (key `:810`; `:2188`), and the Datasheet's own table
+(`p2-datasheet-text.txt:1743`, `:1748`) — so the Datasheet also disagrees with itself. The ROM listing's
+comment agrees: *"+2 gets 4 clocks/djnz"* (`rom_booter_v33_01j.lst:774`). The Hardware Manual lines are now
+`p2-hardware-manual-text-2026-11-27.txt:395` and `:439`; its `:396` repeats the five for a cancelled
+instruction after a branch.
 
 ## E-036 — CALLA and CALLB: the extra clock is for a target that "isn't long-aligned" (the PASM2 page) or "if crosses hub long" (the tables) · `CONFIRMED`
 
@@ -1220,6 +1272,10 @@ page and in the tables. Erratum.
 more if it crosses a hub long" and name the target-alignment sentence ("Parallax's documents also give
 +1 clock if the target address isn't long-aligned in Hub RAM"); grepped 2026-11-13. Found by the
 evidence-trust study (row 35); filed 2026-11-13 («#479»).
+
+**Further sides (conflict sweep topic 2, 2026-11-27).** The instruction CSV is on the tables' side: its
+footnote *"+1 if crosses hub long"* (`…Sheet1.csv:14`) on the CALLA / CALLB rows (`:344`, `:346`, `:428`,
+`:429`). The PASM2 lines are now `pasm2-manual-text-2026-11-27.txt:1672` and `:5175`.
 
 ## E-037 — the USB receiver status word: bit [6]'s SE0 length and bits [3]–[0] are defined differently by the Silicon Doc and the Hardware Manual · `CONFIRMED`
 
@@ -1488,6 +1544,12 @@ bit and the section's own QMUL line show; `S,#` is a slip repeated on the eight 
 'D/#,S,#'` over `deliverables/ai/P2/`, 2026-11-27). Found while reconciling the Silicon Doc's legacy
 analysis files; filed 2026-11-27.
 
+**Further sides (conflict sweep topic 1, 2026-11-27).** The P2 Hardware Manual's CORDIC section carries the
+same eight lines, with its own QMUL line at `D/#,S/#`
+(`p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt:671`, `:676`, `:679`, `:684`, `:694`, `:703`,
+`:712`, `:721`; QMUL `:661`). Against: the CSV (`{#}D,{#}S`, `…Sheet1.csv:259-264`), the Datasheet
+(`p2-datasheet-text.txt:2013-2028`) and the PASM2 IN BRIEF (`pasm2-manual-text-2026-11-27.txt:5658-5679`).
+
 ---
 
 ## E-048 — the P2 Edge Mini Breakout guide says each of the 64 I/O pins connects to an accessory header; its own overview, features and drawings give 40 pins on five headers · `CONFIRMED`
@@ -1605,6 +1667,11 @@ of "ignored". Erratum.
 `language/pasm2/rep.yaml:19` and `concepts/rep_instruction.yaml` carry "ignored during REP looping";
 `rep.yaml:20` and `rep_instruction.yaml:67` carry the pending-branch rule. Served conflict F-661. Grepped
 2026-11-27. Found by the class search; filed 2026-11-27.
+
+**Further sides (conflict sweep topic 2, 2026-11-27).** Spin2 v55's clock-change code stands on the
+"ignored" side: `clock_change rep #99,#1 'use REP to stall all interrupts (including debug)`
+(`spin2-v55/spin2-v55-text-2026-11-27.txt:3511`), as does the v55 interpreter's CLKSET (`rep #99,#1 'use REP
+to stall interrupts until _ret_`, `Spin2_interpreter.spin2:1953`) — context, not a decider.
 
 ---
 
@@ -1951,6 +2018,231 @@ Erratum.
 
 **Evidence tier:** the document, plus `EF-052` (PNut v55). · **Reached our KB?** **Diverges:**
 `bitmap.yaml:47`, `:86`. Grepped 2026-11-27. Found by the class search; filed 2026-11-27.
+
+---
+
+The entries below (E-069 …) were found by the formal-set conflict sweep
+(`engineering/ingestion/central-analysis/FORMAL-SET-CONFLICT-SWEEP.md`, the topic named in each).
+
+## E-069 — the PASM2 Manual's TESTB / TESTBN opcode table gives C and Z as `IN[D[4:0]]`, a pin input; the instruction tests bit `S[4:0]` of D · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **PASM2 Manual**, 2022-11-01 | TESTB / TESTBN, opcode table, C Flag and Z Flag columns, all eight rows | `EEEE \| 0100000 \| CZI \| DDDDDDDDD \| SSSSSSSSS \| — \| IN[D[4:0]] \| IN[D[4:0]] \| 2` … `C XOR !IN[D[4:0]] \| Z XOR !IN[D[4:0]]` | `sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt:4084-4091` |
+| Against (same page) | same | TESTB / TESTBN, *Result* line and *Explanation* | *"Result: The state of Dest's bit Src is read, possibly inverted, and either stored as-is, or bitwise ANDed, ORed, or XORed into C or Z."*; *"Src[4:0] indicates the bit number (0–31) to test."* | `:4077`, `:4094-4095` |
+| Against (same manual) | same | IN BRIEF, TESTB and TESTBN | *"Test bit S[4:0] of D, write to C/Z. C/Z = D[S[4:0]]."*; *"… C/Z = !D[S[4:0]]."* | `:4834`, `:4846` |
+| Against | **P2 Instructions v35 – Rev B/C Silicon** (the instruction CSV) | the eight TESTB / TESTBN rows | *"Test bit S[4:0] of D, write to C/Z. C/Z = D[S[4:0]]."* … | `sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv:58-65` |
+| Against | **P2X8C4M64P Datasheet**, 2022/11/01 | p.38, the TESTB / TESTBN rows | *"Test bit S[4:0] of D, write to C/Z. C/Z = D[S[4:0]]."* (and the AND/OR/XOR rows) | `sources/p2-datasheet/p2-datasheet-text.txt:1543-1550` |
+| Context (same manual) | PASM2 Manual | TESTP / TESTPN opcode table | `IN[D[5:0]]` … the pin-test form | `:4134-4141` |
+
+**OUR FINDING.** TESTB writes (or ANDs, ORs, XORs into) C or Z the state of bit `S[4:0]` of D, TESTBN its
+inverse. The table's `IN[D[4:0]]` names the pin input indexed by D — the TESTP form; it is not what TESTB reads.
+The page's own Result line and Explanation, the manual's IN BRIEF, the CSV and the Datasheet say so.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — `D[S[4:0]]` in the eight cells. Erratum.
+
+**Evidence tier:** three Parallax documents, and the manual against its own page; no bench run. · **Reached our
+KB?** **Never carried** — `language/pasm2/testb.yaml:6-22`, `:42-43` serve `D[S[4:0]]`. Grepped 2026-11-27.
+Sweep topic 1; filed 2026-11-27.
+
+---
+
+## E-070 — the instruction tables key a branch's clocks to where it executes; the Silicon Doc, Hardware Manual and Datasheet key the 13-clock cost to a hub target · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **PASM2 Manual**, 2022-11-01 | *Opcode Tables*, the Clocks column key; the example table | *"Two values or ranges separated by a slash "/" … is the number of clock cycles if the instruction is executing from Reg or LUT RAM (left of the slash) and the number of clock cycles if executing from Hub RAM (right of the slash)."*; `4 / 13–20` | `sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt:810`, `:796-797` |
+| Same | **P2 Instructions v35 – Rev B/C Silicon** | the clock-column headers; `JMP #{\}A` | `… - Cog Exec Mode - LUT Exec Mode -` / `… - Hub Exec Mode -`; `4,13...20` | `…Sheet1.csv:10-16`, `:426` |
+| Same | **P2 Datasheet**, 2022/11/01 | p.40, Branch Instructions, `Clocks Cog & LUT / Hub` | `JMP #{\}A … 4 / 13...20` | `sources/p2-datasheet/p2-datasheet-text.txt:1722-1724`, `:1748` |
+| Against | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | §REGISTER EXECUTION, §LOOKUP EXECUTION, §HUB EXECUTION | *"There is no special consideration when taking branches to a cog register address."* · *"Branching to a hub address takes a minimum of 13 clock cycles."* | `sources/silicon-doc/silicon-doc-text.txt:344`, `:346`, `:351` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | §Execution | *"There are no special considerations when branching to a cog register address."* · *"Branching to a hub address takes a minimum of 13 clock cycles."* | `sources/p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt:451`, `:454`, `:459` |
+| Against | **P2 Datasheet**, 2022/11/01 | p.15, Register / Lookup / Hub Execution | as the Hardware Manual (the Datasheet is on both sides) | `p2-datasheet-text.txt:644`, `:648`, `:656` |
+
+**OUR FINDING.** The tables price a branch by where it executes; the prose prices it by where it lands. For a branch
+whose source and target are in different memories the two give different figures. **What the chip does is a bench
+result:** `EF-152` (`CONFIRMED`, `EF-INDEX.md:193`; ledger `:2467`, relation `:2470`) found hub→cog and hub→LUT
+`JMP #\` 4 and hub→hub 13..20, and `EF-153` (`:2480`) the same for `CALLD` — the target decides. A cog→hub
+branch is not measured. `EF-152`'s own relation line calls its result "a refinement of the table's reading, not a
+contradiction"; it read the CSV, whose headers carry no explicit key, while the PASM2 Manual's `:810` states the
+execution-location key outright, which is what this row records.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: key the hub column to the target in the
+tables' legend. Erratum.
+
+**Evidence tier:** the documents read directly, plus `EF-152`, `EF-153`. · **Reached our KB?** **Follows the
+tables:** the served conflict is F-658. Sweep topic 2; filed 2026-11-27.
+
+---
+
+## E-071 — the Eval Board and Edge Module guides give the P2's on-chip crystal oscillator a 9 pF internal load capacitance; the chip documents give 15 pF or 30 pF per pin · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **#64000 Propeller 2 Eval Board Rev C guide**, v2.0 | §8 *Crystal* | *"The Propeller 2's on-chip crystal oscillator with internal 9 pF load capacitance drives the 20 MHz crystal to provide a base clock frequency for the Propeller."* | `sources/p2-eval-board/p2-eval-board-text.txt:389-390` |
+| The claim | **P2 Edge Module (#P2-EC)**, v3.0; **(#P2-EC32MB)**, v2.0 | §4 *TXCO Oscillator* | the same sentence | `sources/edge-standard-module/edge-standard-module-text.txt:163-164`; `sources/edge-32mb-module/edge-32mb-module-narrative.txt:193-194` |
+| Against | **Propeller 2 Documentation**, v35 | Features; HUB, Table 27 `%CC` | *"Crystal oscillator with internal loading caps for 7.5 pF/15 pF crystals"* · `%10 … 15pF per pin`, `%11 … 30pF per pin` | `silicon-doc-text.txt:218`, `:2706-2715` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | System Clock Configuration, Table 11 | `15pF per pin` · `30pF per pin` | `p2-hardware-manual-text-2026-11-27.txt:585-586` |
+| Against | **P2 Datasheet**, 2022/11/01 | p.3 Features; p.18 `%CC`; p.48 AC Characteristics, Cin | *"…internal loading caps for 7.5 pF/15 pF crystals"* · `15pF per pin` / `30pF per pin` · `Mode 2 … 15 pF`, `Mode 3 … 30 pF` | `p2-datasheet-text.txt:134`, `:820-822`, `:2204-2205` |
+| Against | **Spin2 Documentation** v55 | Clock Setup, Table 109 footnote | *"… x=0 for 15pF per XI/XO, else x=1 for 30pF per XI/XO."* | `spin2-v55-text-2026-11-27.txt:5629` |
+
+**OUR FINDING.** The on-chip loading caps are set by `%CC`: off, 15 pF per pin, or 30 pF per pin (a 7.5 pF or
+15 pF load on the crystal). 9 pF is none of them, and the guides state it as the chip's own capacitance. Not
+established: whether the guides mean an effective load with board strays; no source says so.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** five chip documents against three board guides, read directly. · **Reached our KB?** **Follows
+the guides:** `hardware/p2-eval-board.yaml:55`, `hardware/edge-standard-module.yaml:53`,
+`hardware/edge-32mb-module.yaml:68` — F-727. Sweep topic 3; filed 2026-11-27.
+
+---
+
+## E-072 — both Edge Module guides say the on-chip oscillator "drives the 20 MHz crystal"; the same guides, and the Hardware Manual, give the module a TCXO driving XI · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **P2 Edge Module (#P2-EC)**, v3.0 | §4 *TXCO Oscillator*; overview | *"…on-chip crystal oscillator with internal 9 pF load capacitance drives the 20 MHz crystal…"*; *"…power filtering capacitors, crystal, flash memory…"* | `edge-standard-module-text.txt:163-164`, `:26` |
+| The claim | **P2 Edge Module (#P2-EC32MB)**, v2.0 | §4; overview | the same | `edge-32mb-module-narrative.txt:193-194`, `:29` |
+| Against (same guides) | #P2-EC v3.0; #P2-EC32MB v2.0 | Features; Key Specifications; §4; revision history | *"High precision 20 MHz TCXO oscillator (+/-0.5PPM)"* · *"…a high-precision 20 MHz temperature-compensated crystal oscillator"* · *"On-board clock source changed from low precision crystal to high precision oscillator"* | `edge-standard-module-text.txt:52`, `:78`, `:159-160`, `:447`; `edge-32mb-module-narrative.txt:77`, `:119`, `:190`, `:206` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | General Purpose I/O Pin Exceptions | *"…drive a crisp clock signal into XI (with an external clock oscillator). The P2 Edge Module Rev C employs the latter solution."* | `p2-hardware-manual-text-2026-11-27.txt:1883` |
+
+**OUR FINDING.** The Edge modules carry a 20 MHz TCXO whose output drives XI; the P2's crystal oscillator drives
+no crystal on these boards. The §4 sentence, shared word for word with the Eval Board guide (which does carry a
+crystal), and the overview's "crystal" are carried over. Primary kind (i); the Hardware Manual is the (ii)
+secondary.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** each guide against itself, and the Hardware Manual. · **Reached our KB?** The Edge pages serve
+the TCXO beside the 9 pF line and an overview "crystal oscillator" — F-727. Sweep topic 3; filed 2026-11-27.
+
+---
+
+## E-073 — leaving the PLL: the Silicon Doc says switch to an RC source while keeping `%PPPP = %1111` and `%CC`; the Hardware Manual and Datasheet say `HUBSET #$F0` or `#$F1`, which write `%CC = %00` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 | HUB, *Configuring the Clock Generator*, WARNING | *"…In order to safely switch away, always start by switching to an internal RC oscillator (%SS = %00 or %01), while maintaining the %PPPP = %1111 and %CC settings."* | `silicon-doc-text.txt:2726` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | System Clock Configuration, WARNING | *"…To safely switch, always start by switching to an internal oscillator using either HUBSET #$F0 (for RCFAST) or HUBSET #$F1 (for RCSLOW)."* | `p2-hardware-manual-text-2026-11-27.txt:600` |
+| Against | **P2 Datasheet**, 2022/11/01 | p.18, System Clock, WARNING | the same as the Hardware Manual | `p2-datasheet-text.txt:837-839` |
+| Context | Silicon Doc; Hardware Manual | serial loader, *Prop_Clk* note | *"…the uploaded image may need to issue a "HUBSET #$F0" before switching to the desired clock mode."* | `silicon-doc-text.txt:4879`; `p2-hardware-manual-text-2026-11-27.txt:1647` |
+
+**OUR FINDING.** `#$F0` and `#$F1` keep `%PPPP = %1111` but write `%CC = %00` and the other fields 0, so they are not
+the Silicon Doc's "maintaining the %PPPP = %1111 and %CC settings". The scope differs too: the Silicon Doc limits
+the hazard to `%PPPP = %1111`, the Hardware Manual and Datasheet state it for any PLL setting. Not established:
+which recipe is required where they differ; the hang is a glitch, so a clean bench run proves little.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** the documents read directly. · **Reached our KB?** **Serves both, naming the difference:**
+`architecture/clock_system.yaml:149-159`, `language/pasm2/hubset.yaml:138`. Sweep topic 3; filed 2026-11-27.
+
+---
+
+## E-074 — the Hardware Manual writes the reboot as `HUBSET #$1000_0000`, which does not assemble; the Datasheet, Silicon Doc and ROM write `##$1000_0000` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **P2 Hardware Manual**, 2022-11-01 | Operation, Boot Up, *Rebooting* | *"…the Propeller 2 reboots if it receives a low pulse on the RESn pin or executes a HUBSET #$1000_0000 instruction."* (the DOCX itself has the single `#`) | `p2-hardware-manual-text-2026-11-27.txt:310` |
+| Against | **P2 Datasheet**, 2022/11/01 | *Rebooting* | *"…executes a HUBSET ##$1000_0000 instruction."* | `p2-datasheet-text.txt:1378-1379` |
+| Against | **Propeller 2 Documentation**, v35 | HUB, *Rebooting the Chip* | `HUBSET  ##$1000_0000    'generate an internal reset pulse to reboot` | `silicon-doc-text.txt:2864` |
+| Against (the code that runs) | **ROM Booter** v33_01j | Monitor `_Cmd_G` | `if_z hubset ##$1000_0000`, two longs (AUGD + HUBSET) | `rom_booter_v33_01j.lst:2154-2155` |
+| Against (compiler) | **pnut-ts** v1.55.12 | a one-line `DAT` probe | `hubset #$1000_0000` → *"Constant must be from 0 to 511 (m130)"*; `hubset ##$1000_0000` assembles (8 bytes) | run 2026-11-27 in a scratch directory |
+
+**OUR FINDING.** A single-`#` immediate fills the 9-bit D field; `$1000_0000` needs the `##` form, as the ROM
+assembles it. The manual's instruction does not assemble (the E-001 kind).
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** three Parallax documents, the ROM listing, and the compiler's legality. · **Reached our KB?**
+**Never carried:** `language/pasm2/hubset.yaml` serves `##$1000_0000`. Sweep topic 3; filed 2026-11-27.
+
+---
+
+## E-075 — the ROM listing's HUBSET comment block gives the write-protect word as `%001P_…`, the filter word as `%01RR_…_0LLT_TTTT` and the PRNG as "Xoroshiro128+"; the Silicon Doc gives `%0010_…_LW_D16`, `%0100_…_xxxR_RLLT_TTTT` and Xoroshiro128** · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **ROM Booter** v33_01j | the TAQOZ section, a `{ … }` comment block before `REBOOT` / `WE` / `WP` | `%001P_0000_…  Set write-protect of last 16KB RAM to P` · `%01RR_0000_…_0LLT_TTTT  Set filter R to length L and tap T` · `%1DDD_…  Seed Xoroshiro128+ PRNG with D` | `rom_booter_v33_01j.lst:2758-2764` |
+| Against | **Propeller 2 Documentation**, v35 | HUB, *Configuration*; write-protect and filter sections; revision table | `%0010_xxxx_xxxx_xxLW_DDDD_DDDD_DDDD_DDDD  Set write-protect and debug enables` · `%0100_…_xxxR_RLLT_TTTT  Set filter R…` · `%1DDD_…  Seed Xoroshiro128** PRNG with D`; *"Main PRNG upgraded to "Xoroshiro128**"."* | `silicon-doc-text.txt:2604-2606`, `:2747-2772`, `:2784-2787`, `:70` |
+| Against | **P2 Hardware Manual**, 2022-11-01 | Pseudo-Random Number Generator | *"…based on the Xoroshiro128** algorithm."* | `p2-hardware-manual-text-2026-11-27.txt:519` |
+| Context (code built on the comment) | ROM Booter v33_01j | TAQOZ `REBOOT`, `WE`, `WP` | `$1000_0000`, `$2000_0000`, `$3000_0000` passed to HUBSET | `rom_booter_v33_01j.lst:2766-2770` |
+
+**OUR FINDING.** The comment block's write-protect and filter layouts and its PRNG name are not the Rev B/C ones
+the Silicon Doc gives (whose "upgraded to Xoroshiro128**" line dates the "+" name to earlier silicon); its clock and
+reset words agree. Not established: what Rev B/C silicon does with TAQOZ's `WP` value `$3000_0000`, whose
+selector the Silicon Doc does not list; a bench run would settle it.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes (the listing's comment). Erratum; primary
+kind (ii), the TAQOZ words the (iii) secondary.
+
+**Evidence tier:** the listing and two documents read directly; no bench. · **Reached our KB?** **Never carried:**
+`language/pasm2/hubset.yaml` serves the Silicon Doc's layouts. Sweep topic 3; filed 2026-11-27.
+
+---
+
+## E-076 — the Hardware Manual says that after HUBSET or ASMCLK the run-time CLKFREQ and CLKMODE reflect the current clock; Spin2 v55 has CLKSET update them and HUBSET only execute the instruction · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **P2 Hardware Manual**, 2022-11-01 | Operation, *System Clock* | *"…When set via the HUBSET or ASMCLK instructions, the run time CLKFREQ and CLKMODE values reflect the current System Clock speed."* | `p2-hardware-manual-text-2026-11-27.txt:317` |
+| Against | **Spin2 Documentation** v55 | built-in methods | *"HUBSET(Value) \| Execute HUBSET instruction using Value."* · *"CLKSET(NewCLKMODE, NewCLKFREQ) \| Safely establish new clock settings and update CLKMODE and CLKFREQ."* | `spin2-v55-text-2026-11-27.txt:2429-2430` |
+| Against | same | Clock Setup, Tables 110-111 | the two hub variables are *"Initialized with the 'clkmode_' value"*; *"Rather than write these variables directly, it's much safer to use: CLKSET(…)"*; *"For pure PASM programs, 'clkfreq_' may be referenced only as a constant."* | `:5656`, `:5660-5677` |
+| Context (the code that runs) | **Spin2 interpreter** v55 | the HUBSET and CLKSET handlers | CLKSET writes the variables; HUBSET does not | `external-inputs/source-code/spin-interpreter/v55/Spin2_interpreter.spin2:1940-1973` |
+
+**OUR FINDING.** In v55 the run-time `clkmode`/`clkfreq` are Spin2 hub variables, set at start and updated by
+CLKSET or by writing them; HUBSET(Value) only executes the instruction, and ASMCLK is for PASM-only programs, where
+the variables are not maintained. The manual's sentence would have a program that changes the clock with HUBSET
+read a CLKFREQ that follows it. Not established by a bench run.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** two documents and the interpreter listing. · **Reached our KB?** **Never carried:**
+`language/spin2/methods/hubset.yaml:33` serves "HUBSET does not update the clkmode / clkfreq variables (use
+CLKSET for that)"; the CLKFREQ page's own lines disagree with each other — F-726. Sweep topics 3 and 5; filed
+2026-11-27.
+
+---
+
+## E-077 — the 2022-11-01 reserved-word tables omit BYTEFIT and WORDFIT, which Spin2 dates to v35s and the compiler reserves · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **PASM2 Manual**, 2022-11-01 | *Propeller 2 Reserved Words (Spin2 + PASM2)* | *"Predefined symbols recognized by the compiler to have special meaning."*; the B rows run BYTE, BYTEFILL, BYTEMOVE, BYTES_1BIT…; no BYTEFIT or WORDFIT anywhere in the manual | `pasm2-manual-text-2026-11-27.txt:5805-5806`, `:5917-5923` |
+| The claim | **P2 Hardware Manual**, 2022-11-01 | the same table (Table 40 and the W table) | the same heading; no BYTEFIT or WORDFIT anywhere in the manual | `p2-hardware-manual-text-2026-11-27.txt:1784-1785`, `:1797` |
+| Against | **Spin2 Documentation** v55 | version history, v35s (2022-02-05) | *"Added BYTEFIT, which is like BYTE for use in DAT sections, but verifies byte data are -$80 to $FF."*; *"Added WORDFIT …"* | `spin2-v55-text-2026-11-27.txt:72-79` |
+| Against (compiler) | **pnut-ts** v1.55.12 | `CON BYTEFIT = 1`; `CON WORDFIT = 1`; control `CON BYTEFOO = 1` | both refused (*"Expected a unique constant name…"*, m211); the control compiles | run 2026-11-27 in a scratch directory |
+
+**OUR FINDING.** BYTEFIT and WORDFIT are reserved words and existed from v35s, nine months before both tables'
+edition; both tables omit them. (Words added after the tables' edition, such as DITTO in v50, are edition gaps,
+not this row.)
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** two documents against a third, with the compiler's legality. · **Reached our KB?** **Never
+carried:** the KB serves both as keywords (`language/spin2/keywords/BYTEFIT.yaml`, `WORDFIT.yaml`). Sweep
+topic 4; filed 2026-11-27.
+
+---
+
+## E-078 — the Silicon Doc's HDMI example waits 5 ms for crystal and PLL; its own clock table asks 10 ms · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 | the HDMI example's clock setup | `waitx ##20_000_000 / 200 'allow crystal+PLL 5ms to stabilize` | `silicon-doc/silicon-doc-text.txt:1772` |
+| Against (same document) | same | HUB, Table 28 `%SS` | `%11 \| PLL \| CC != %00 and E=1, allow 10ms for crystal+PLL to stabilize before switching to PLL` | `:2721` |
+| Context (the code that runs) | **Spin2 interpreter** v55 | CLKSET | `if_nz waitx ##20_000_000/100` — 10 ms at 20 MHz | `Spin2_interpreter.spin2:1964` |
+
+**OUR FINDING.** The example's `20_000_000 / 200` is 5 ms at 20 MHz, and its comment says 5 ms; the table it
+follows asks 10 ms, which the Spin2 interpreter waits. Not established: whether 5 ms suffices on real parts
+(no bench run); an example copied as written waits half the documented time.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes — `/ 100` and "10ms". Erratum.
+
+**Evidence tier:** the document against itself, with the interpreter as context. · **Reached our KB?**
+**Not as a PLL wait:** `language/pasm2/hubset.yaml:130-131` cites the example's `/200` only for the
+crystal-only wait (the `%SS` table's 5 ms row). Sweep topic 3 (an in-document observation); filed
+2026-11-27.
 
 ---
 

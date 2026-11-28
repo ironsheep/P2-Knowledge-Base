@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-726`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-728`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -79,6 +79,43 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > deferral's condition is discharged.
 
 ---
+
+## Found by the formal-set conflict sweep, topics 1-5 (2026-11-27) — F-726, F-727
+
+Source: `engineering/ingestion/central-analysis/FORMAL-SET-CONFLICT-SWEEP.md` (topics 1-5 results), which
+compared every pair of formal documents per topic and read the served YAML only to compare.
+
+### F-726 — the CLKFREQ page tells the reader to update CLKFREQ after CLKSET, which updates it, and says CLKFREQ "always reflects" the clock, which a raw HUBSET does not change — `CONFIRMED` (found 2026-11-27, E-076)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`language/spin2/system-variables/clkfreq.yaml:14-15` (*"When changing clock configuration at runtime via
+HUBSET or CLKSET, update CLKFREQ to match the new frequency."*) and `:68` (*"Always reflects current
+operating frequency in Hz"*) contradict the same page's `:71-72` (*"Must be updated manually if clock changed
+via raw HUBSET"*, *"CLKSET method updates CLKFREQ automatically"*), Spin2 v55 (`spin2-v55-text-2026-11-27.txt:2430`,
+`:5660-5677`) and the v55 interpreter's CLKSET (`Spin2_interpreter.spin2:1946-1973`, which writes both
+variables; its HUBSET handler `:1940-1943` does not). `language/spin2/methods/clkset.yaml:35` and
+`methods/hubset.yaml:33` already agree with v55. Same class: `clkmode.yaml:13` (*"Reading CLKMODE shows the
+current clock configuration"*) has the same gap after a raw HUBSET. **Proposed correction:** `:14-15` → after a
+raw HUBSET, write CLKFREQ and CLKMODE to match, or use CLKSET, which updates both; `:68` → holds the frequency
+set at start, by CLKSET or by a direct write; `clkmode.yaml:13` the same qualifier. Code-difference test: met —
+an agent following `:14-15` after CLKSET writes the variable twice harmlessly, but following `:68` after a raw
+HUBSET it trusts a stale CLKFREQ for timing. The Hardware Manual's opposite sentence (E-076) never reached the
+KB. Class search: `grep -rn -i -E "always reflects|update CLKFREQ" deliverables/ai/P2` (2026-11-27).
+
+### F-727 — three board pages serve the guides' "9 pF, internal to the P2's on-chip crystal oscillator"; the chip's loading caps are off, 15 pF or 30 pF per pin, and the Edge modules drive XI from a TCXO — `CONFIRMED` (found 2026-11-27, E-071, E-072)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`hardware/p2-eval-board.yaml:55` (`crystal`), `hardware/edge-standard-module.yaml:53` and
+`hardware/edge-32mb-module.yaml:68` (`crystal_load_capacitance`). The guides say it (E-071); the chip documents
+give `%CC` = off / 15 pF / 30 pF per pin (`silicon-doc-text.txt:2706-2715`, `p2-hardware-manual-text-2026-11-27.txt:585-586`,
+`p2-datasheet-text.txt:820-822`, `spin2-v55-text-2026-11-27.txt:5629`). On the Edge pages the line sits beside
+the TCXO (`edge-standard-module.yaml:52`, `edge-32mb-module.yaml:67`), whose output drives XI
+(`p2-hardware-manual-text-2026-11-27.txt:1883`; E-072), so no crystal load applies there. Class search:
+`grep -rn -E "9 ?pF" deliverables/ai/P2 --include=*.yaml` — these three hits only (2026-11-27).
+**Proposed correction:** the Eval Board page keeps the guide's sentence as a quotation, states the `%CC`
+settings and cites E-071; the Edge pages replace the load-capacitance key with the TCXO-drives-XI statement
+and cite E-071 and E-072. Code-difference test: met — an agent clocking an Edge module picks the external-clock
+XI mode, not a crystal mode with loading caps.
 
 ## Found by the designer-provenance audit (2026-11-27) — F-724, F-725
 
