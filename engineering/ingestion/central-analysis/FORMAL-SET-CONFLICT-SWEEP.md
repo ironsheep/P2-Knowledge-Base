@@ -235,3 +235,74 @@ afresh.
 
 **Routed to later topics.** The `%TT = 00` DAC_MODE row (Silicon Doc `:3790` "OUT enables ADC" against
 Hardware Manual `:898` "DIR enables DAC"), which E-038 does not cover, goes to topic 6a («#503»).
+
+## Results, topics 6-10 (2026-11-27)
+
+One executor per topic or sub-topic group (6a+6b, 7, 8a, 8b+8c, 9, 10) compared every pair of its documents from
+one fact table per sub-topic; the records are kept beside this file as `conflict-sweep/topic-06-results.md`,
+`topic-07-…`, `topic-08a-…`, `topic-08bc-…`, `topic-09-…` and `topic-10-…`, as returned, with their placeholders
+mapped below. The split topics are counted per sub-topic, as the Splits table sizes them.
+
+| Topic | k | Pairs (matrix) | Pairs recorded | AGREE | CONFLICT | SILENT | UNDECIDED |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 6a Mode encodings, registers and configuration | 7 | 21 | 21 | 15 | 6 | 0 | 0 |
+| 6b Capabilities in overviews and feature lists | 16 | 120 | 120 | 83 | 9 | 28 | 0 |
+| 7 ADC, DAC and analog figures | 12 | 66 | 66 | 55 | 4 | 7 | 0 |
+| 8a Boot sequence and boot-pin selection | 15 | 105 | 105 | 47 | 42 | 16 | 0 |
+| 8b Serial loader protocol | 9 | 36 | 36 | 32 | 4 | 0 | 0 |
+| 8c Reset and download hardware | 12 | 66 | 66 | 33 | 20 | 13 | 0 |
+| 9 CORDIC | 9 | 36 | 36 | 21 | 12 | 3 | 0 |
+| 10 Counters, events and interrupts | 8 | 28 | 28 | 12 | 15 | 1 | 0 |
+| **6-10** | | **478** | **478** | **298** | **112** | **68** | **0** |
+
+Counted from each file's pair table (`grep -cE` on its verdict column, split by the sub-topic headings), equal to
+the matrix's split pairs. The companion pair (the AK5704 datasheet against the HD-Audio guide, topic 7) is recorded
+in its file and not counted. One verdict was changed at the merge: topic 9 pair 2 (Silicon Doc × Hardware Manual),
+CONFLICT on E-024 alone, is **AGREE** — a reserved-word list or instruction table with no WAITQMT row is silence,
+not a side of E-024 (the incompleteness ruling, as topic 1 applied it); the same links come off topic 9 pairs 3, 18
+and topic 10 pairs 3, 6, 20, 26, whose verdicts stand on their other conflicts.
+
+**Negative control (this range).** Every kind-(ii) entry the head maps to topics 6-10 was found again: 6 E-037,
+E-038, E-053, E-055, E-062; 7 E-045 (and E-038); 8 E-014; 10 E-056, E-063. **E-029** (the task's named
+attention entry) is linked from 8a pairs 2, 5, 6, 7, 8 and 8b pairs 2, 4.
+
+**Rulings at the merge** (in addition to those of topics 1-5):
+- A list's absence of an item is silence, not a side (above).
+- An existing entry is linked wherever its passages fall, also on a topic that is not its home (E-045, E-004 on 6b).
+- A board's own interface fact is not a chip fact: the Eval Board's "up to 3 Mbps" USB rate (`p2-eval-board-text.txt:96`)
+  against the loader's 2,000,000 baud is AGREE.
+- "Vpp 2 V or 3 V" (the HD-Audio guide) against the 3.3 V / 2.0 V DAC peaks is rounding, AGREE with a note.
+- Two documents describing the same field at the width an 8-cog part needs against its full width are filed, as
+  E-017 already is (E-089); no gap is opened for what the unused bit does, which no code needs.
+- The `%TT = 00` row handed in from topics 1-5 is not an erratum: each document's row states one half of what both
+  pin-mode tables give (recorded in E-038 as "not this entry").
+
+### Placeholders → what was filed
+
+| Topic · placeholder | Filed as | Note |
+|---|---|---|
+| T6 NEW-1 | **E-079** | USB send procedure; separate from E-053 (a different fact on the same pages, as E-062 beside E-037) |
+| T6 NEW-2 | **E-080** | the ROM's TAQOZ `PWM`/`SAW` literals, decoded against the listing's own layout line |
+| T6 NEW-3 = T7 NEW-1 | **E-081** | one passage, two topics |
+| T6 NEW-4 | **E-082** | |
+| T6 F-NEW-1 | **F-729** | |
+| T6 GAP-NEW-1 · GAP-NEW-2 = T7 GAP-NEW-1 · GAP-NEW-3 | **G-044 · G-045 · G-047** | |
+| T7 NEW-2 | **E-083** | |
+| T7 GAP-NEW-2 | **G-046** | |
+| T8a NEW-1 = T8bc NEW-1 | **E-085** | one passage, two sub-topics |
+| T8a F-721 addition | F-721 further sites | plus `spi-flash-boot.yaml:27-30`, found by the arbiter's widened class search |
+| T8bc NEW-2 | **E-086** | the autobaud limit and the `Prop_Clk` restart read by the arbiter at `lst:381-388`, `:426`, `:525`, `:595-597` |
+| T8bc F-NEW-1 | **F-728** | |
+| T8bc GAP-NEW-1 | **G-048** | |
+| T8bc G-040 addition | G-040 | the windows count the current clock after `Prop_Clk` |
+| T9 NEW-1 | **E-084** | |
+| T10 NEW-1 · NEW-2 · NEW-3 | **E-087 · E-088 · E-089** | NEW-2 kept apart from NEW-1: its fix is a figure, not a condition |
+| T10 GAP-NEW-1 · GAP-NEW-2 · GAP-NEW-3 | not filed | the Silicon Doc states the GETBRK layout and the MSB rule (EF-155 confirms the level reading); D[3] on the 8-cog part has no code need |
+| Additions | E-001, E-004, E-005, E-014, E-017, E-024, E-029, E-030, E-037, E-038, E-040, E-045, E-055 | further sides and current-capture locators |
+
+**Observed, not filed** (each recorded in its topic file): the "5 ranges, 2 sources" ADC feature line against Rev C's
+floating `%100010` (T7); the Hardware Manual's `$FF00` Y clip (T7); the PASM2 Manual's "54 clock cycles" (T9 O-1, AGREE
+with a note); the Silicon Doc's CORDIC demo "ready at 54" (T9 O-3, undecided whether a slip); the Spec Sheet's
+"SINC1" and "Counter Modes: 28 per cog" (T6, T10); the ROM's relative-pin wrap (T6). **For topics 13-14 («#504»):**
+the Edge Breadboard's `#34020S` against its own `#32420S` and the programming-header arrow order (14d); the Edge
+guides' RESn 3.6 V rating (13a); Spin2 v55's "early P2 Edge modules which don't have serial pull-ups" (14d or 13c).

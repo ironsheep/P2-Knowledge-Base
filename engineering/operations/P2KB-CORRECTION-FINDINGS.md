@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-728`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-730`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -77,6 +77,44 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the formal-set conflict sweep, topics 6-10 (2026-11-27) — F-728, F-729
+
+Source: `engineering/ingestion/central-analysis/FORMAL-SET-CONFLICT-SWEEP.md` (topics 6-10 results), which
+compared every pair of formal documents per topic and read the served YAML only to compare. A further served site
+for E-040 is added to F-721 below.
+
+### F-728 — the serial-loader page serves a 9,600-baud floor with no clock condition and tells the sender to re-autobaud after `Prop_Clk`; at a PLL clock the ROM's autobaud limit puts the floor near 45,700 baud — `CONFIRMED` (found 2026-11-27, E-086)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`architecture/serial_loader.yaml:7-8` (*"auto-baud detection supporting 9600 to 2 Mbaud"*), `:27` (`line_format`,
+*"9,600 to 2,000,000 baud"*), `:43-45` (`supported_rates`, minimum *"9600 baud"*) and `:64` (`prop_clk.response`,
+*"…then send '> ' to adjust the baud rate to the new clock configuration"*) follow the Silicon Doc and the Hardware
+Manual. The ROM's autobaud ISR rejects a `>` whose seven-bit fall-to-fall time exceeds `$58E4` = 22,756 clocks
+(`sources/rom-booter/rom_booter_v33_01j.lst:381-388`, `:426`), and `Prop_Clk` restarts the loader on that ISR at the
+new clock (`:595-597`, `:525`): the floor is 7 × f / 22,756 baud, 9,228 at the RC clock's `rc_max` but about 45,680
+at 148.5 MHz. Class search: `grep -rn -i -E "9,?600" deliverables/ai/P2 --include=*.yaml` (every hit opened; the
+loader's lines are the four above, `boot-rom/p2-monitor.yaml:22` is at the RC clock and stands, the rest are
+application baud constants). **Proposed correction:** `supported_rates` states 9,600 as the floor at the RC clock;
+`prop_clk` adds that the next "> " must be sent at no less than about 7 × f / 22,756 baud at the new clock f, citing
+E-086. Code-difference test: met — a host loader that sends `Prop_Clk` and stays at 9,600-38,400 baud gets no answer
+at a PLL clock; it must raise its rate first, or skip `Prop_Clk`.
+
+### F-729 — the async serial top rate is served as "up to clock/3" on three pages and as a sysclock/1 transmit example on another, with nothing joining them — `CONFIRMED` (found 2026-11-27, E-082)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`architecture/smart_pins.yaml:52` (`serial_max_baud_rate`), `architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml:215`
+and `smart-pin-11111-async-serial-receive.yaml:237` serve *"…up to clock/3 baud rate"* (the Silicon Doc and the
+Datasheet); `architecture/streamer/pin-capture.yaml:118-125` (`serial_333mbaud_capture`, *"…sets baud = sysclock/1"*)
+serves Spin2 v55's LOGIC example, and `language/spin2/debug-displays/logic.yaml:26` points to it. Class search:
+`grep -rn -i -E "clock/3|sysclock/1|333 ?Mbaud" deliverables/ai/P2 --include=*.yaml` (every hit opened; the sync
+"clock/2" lines are not in the conflict). **Proposed correction:** each clock/3 line adds that Spin2 v55's LOGIC
+example transmits at one clock per bit and that which of transmit and receive the clock/3 bounds is not documented
+(E-082, G-047); the 333 Mbaud page names the clock/3 statement and cites E-082. Code-difference test: met — an agent
+sizing an async transmitter's bit period below 3 clocks is told on one page it is outside the limit and shown it
+working on another.
 
 ---
 
@@ -228,6 +266,15 @@ the guide's text and gain a note, citing `lst:286-291`, that after a failed flas
 P60 starts the microSD boot first (whether that board pulls P60 up is the guide's to state, not ours).
 Code-difference test: met. An agent writing a fast-boot product with a microSD socket on P58-P61 expects
 a failed flash to shut the chip down; with the correction it knows the ROM will try the card first.
+**Further sites (formal-set conflict sweep, topic 8a, 2026-11-27).** Two lines the class search above could not
+reach, because they write `P60=any` and "If fails": `architecture/serial_loader.yaml:21` (*"As the 60 s fallback
+window after a failed flash boot (P61=pull-up, P59=float)…"*) and `architecture/boot-rom/_index.yaml:166`
+(`triggered_when`, *"P61=up P60=any P59=f -- … If fails, program from serial within 60 s window. And P61=up P60=any
+P59=down -- … If it fails, shutdown."*); and `architecture/boot-rom/spi-flash-boot.yaml:27-30`
+(`flash_priority_patterns`, the Hardware Manual's two flash rows quoted, *"If fails, program from serial within 60 s
+window."* / *"If it fails, shutdown."*), whose own `:50` and `:112` already state the P60 path — it keeps the quotation
+and gains the note, as the Edge pages do. The same correction applies. Widened class search:
+`grep -rn -i "flash fails\|if spi flash\|If flash fails\|further serial window\|If fails" deliverables/ai/P2 --include=*.yaml`.
 
 ---
 
