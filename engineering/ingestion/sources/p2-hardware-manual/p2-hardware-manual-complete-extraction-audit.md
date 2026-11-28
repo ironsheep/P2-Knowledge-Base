@@ -461,3 +461,193 @@ ov`, `1 ENOB = Effect`, `1 The equal sig`, `1 Development b`, `2 Built into mi`,
 **What this section does not certify.** That nothing else in the old captures is wrong. The
 fusion audit and the heuristics cover superscript runs and values that look like fused
 footnotes; the form check covers the form, not each value.
+
+---
+
+## 8. 2026-11-27 — the three residual figure groups, read by eye and by tool (first pass)
+
+The §6 residual named three groups: `fig-01` (rotated pin labels), `fig-21`..`fig-33` (mode-bit
+prefixes) and `fig-03`, `fig-05`..`fig-08` (flow art). The folder listing holds `fig-01`..`fig-37`
+(`fig-08` is a GIF); the groups are 1 + 13 + 5 = **19 figures**. Each figure was viewed with the
+image reader at the DOCX-native size, and run through whole-image `tesseract --psm 11`
+(outputs kept in the session scratchpad, not versioned). **Status of this section: closed in a
+second pass.** The crop, rotate, upscale and GIF-split operations of the second pass, with their
+results, are in 8.4; the final status of every figure is in 8.2 and the count in 8.4.
+
+### 8.1 What the whole-image OCR returned
+
+- `fig-21`..`fig-33`: the title word strings read cleanly (*Schmitt with Adjacent-Pin Feedback,
+  Clocked*, *Level Comparator with Separate Feedback* …). **The binary prefix is wrong in 7 of 13**
+  (`fig-22` `%0110@`, `fig-24` `%0111@`, `fig-26` `%10@`, `fig-28` `%41100@`, `fig-30` `%1101@`,
+  `fig-31` `%411011`, `fig-32` `%111M@`; the other six came out right); the previously catalogued
+  failure (leading `0`→`8`/`4`, trailing `0`→`@`) reproduces. **OCR output is therefore never the
+  reading of a prefix**; every prefix below is read off the image and set against Table 18.
+- `fig-01`: noise on both rotated sides (`ite}`, `Qo)`, `isp)` …); on the two upright sides the
+  tesseract text carries `TEST`, `VDD`, `P47`, `V4447`, `V4043`, `V3639`, `V3235`, `V0003`, `V0407`,
+  `V0811` and misses most of the rest.
+- `fig-03`: partial (`$1F0`..`$1FD`, `Register RAM`, `Lookup RAM`, `(512 x 32 bit)`, `$000`,
+  `$200`, `$3FF`); `fig-05`, `fig-06`, `fig-07`: fragments only; `fig-08`: the title, subtitle,
+  `System Clock: 0`, `Address LSBs`, `Hub RAMs`, `16K x 32 each`.
+
+### 8.2 The figure lines (19)
+
+Witness lines are `file:line` in `sources/p2-hardware-manual/` unless a path is given: **T** =
+`complete-tables-reference-2026-11-27.md`, **X** = `p2-hardware-manual-text-2026-11-27.txt`.
+The 13 mode figures: each title's 13-bit prefix is the Table 18 mode field (4 bits, T:194-197) plus
+the `C` bit (T:211: `0` live, `1` clocked), and the figure's `M6`/`M7` XOR inputs and `M5..M0`
+drive inputs agree with `CIOHHHLLL` (`C`=M8, `I`=M7, `O`=M6, `HHH`=M5..M3, `LLL`=M2..M0; T:193,
+T:213-217).
+
+| Figure | Reading (from the image) | Status | Second witness |
+|---|---|---|---|
+| `fig-21` | `%01011MMMMMMMM` Schmitt with Adjacent-Pin Feedback, Clocked | READ | T:194 mode `0101` (Adj Schmitt, Input) + `C`=1 (T:211) |
+| `fig-22` | `%01100MMMMMMMM` Comparator | READ | T:194 mode `0110` (Pin > Adj, OUT) + `C`=0 |
+| `fig-23` | `%01101MMMMMMMM` Comparator, Clocked | READ | T:194 mode `0110` + `C`=1 |
+| `fig-24` | `%01110MMMMMMMM` Comparator with Feedback | READ | T:194 mode `0111` (Pin > Adj, Input) + `C`=0 |
+| `fig-25` | `%01111MMMMMMMM` Comparator with Feedback, Clocked | READ | T:194 mode `0111` + `C`=1 |
+| `fig-26` | `%100MMMMMMMMMM` ADC with Optional Drive; `SSS` = M9..M7 legend `000 GND, 001 VIO, 010 Float, 011 1x, 100 3.2x, 101 10x, 110 32x, 111 100x` | READ for the prefix and bit roles; **legend wording differs from Table 18** (see 8.3) | T:195 `100SSS_OHHHLLL`, ADC mode `000`..`111` |
+| `fig-27` | `%101MMMMMMMMMM` DAC with Optional ADC; `ZZ` = M9..M8: `00` 990 ohm 3.3V, `01` 600 ohm 2.0V, `10` 124 ohm 3.3V, `11` 75 ohm 2.0V; D7..D0 = M7..M0 | READ | T:196 `101ZZ_DDDDDDDD`: 990 Ω 3.3 V, 600 Ω 2.0 V, 123.75 Ω 3.3 V, 75 Ω 2.0 V (the figure rounds 123.75 to 124) |
+| `fig-28` | `%11000MMMMMMMM` Level Comparator with 1.5k Output | READ | T:197 mode `1100` (Pin > D, OUT, 1.5 kΩ) + `C`=0 |
+| `fig-29` | `%11001MMMMMMMM` Level Comparator with 1.5k Output, Clocked | READ | T:197 mode `1100` + `C`=1 |
+| `fig-30` | `%11010MMMMMMMM` Level Comparator with Local Feedback | READ | T:197 mode `1101` (Pin > D, !Input, 1.5 kΩ) + `C`=0 |
+| `fig-31` | `%11011MMMMMMMM` Level Comparator with Local Feedback, Clocked | READ | T:197 mode `1101` + `C`=1 |
+| `fig-32` | `%111M0MMMMMMMM` Level Comparator with Separate Feedback (`M9` XOR, shown as a free bit) | READ | T:197 modes `1110` (Input) / `1111` (!Input) differ in M9 = the figure's XOR input; `C`=0 |
+| `fig-33` | `%111M1MMMMMMMM` Level Comparator with Separate Feedback, Clocked | READ | as `fig-32`, `C`=1 |
+| `fig-03` | Cog RAM map: `$000` Register RAM (512 x 32 bit); `$1F0`..`$1F7` dual-purpose `RAM / IJMP3, IRET3, IJMP2, IRET2, IJMP1, IRET1, PA, PB`; `$1F8`..`$1FF` special-purpose `PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB`; `$200`..`$3FF` Lookup RAM (512 x 32 bit) | READ | X:326-327 (Register `$000..$1FF`, Lookup `$200..$3FF`, 512 x 32), X:351-358 (`$1F0`..`$1F7` names), X:365-369 (`$1F8`..`$1FF` names) |
+| `fig-05` | Pipeline flow, clocks 0..6: instructions y, z, a, b, c, d; stage text `Read RAM I`, `Read RAM D / S`, `Latch D / S / I`, `ALU`, `MUX`, `Write RAM R`; effective stage row `Wait / Execute y, Fetch z, Wait / Execute z, Fetch a, Wait / Execute a, Fetch b, Wait / Execute b` | READ | X:407 (stage actions), X:415 (seven-cycle slice, six contiguous instructions, Fetch and Execute / Wait), X:420 (a is read in the first cycle as y and z write and latch) |
+| `fig-06` | Pipeline stall, clocks 2..8: `a` waits two cycles (`+1`, `+2`, shaded, clocks 4 and 5), `Execute a` at 6, b, c, d shifted by hollow arrows | READ | X:425 (a waits 2 extra cycles, stretch from cycle 4), X:430-431 (two Wait cycles, delayed Write, b, c, d delayed; hollow arrows = 2-clock shift) |
+| `fig-07` | Pipeline flush, clocks 2..8: `Execute a` at 4, red crosses on b, c, d, e; `Refill` at 5, 6, 7; `Fetch b'` at 8; refill instructions `b'` and `c'` | READ | X:440 (four following instructions flushed, red X), X:445 (PC changes at the end of cycle 4; b through e cancelled, replaced by b' and c') |
+| `fig-08` | *P2 Hub RAM Interface — Every cog can read/write 32 bits per clock*, `System Clock: N`, Cog 0..7 around a hub labelled *Address LSBs, 8 Hub RAMs, 16K x 32 each*, slice numbers 0..7. Frame 0: `System Clock: 0`, slice `n` facing Cog `n`. Across the 71 frames the counter runs 0..7 and the eight slice discs rotate one position per counter step, so that at `System Clock: c` Cog `n` faces slice `(n + c) mod 8`; the animation loops (frame 70 is the end of the 7 to 0 step). Detail in 8.4 | READ (frame 0 and the whole animation; the rotation sense, counter-clockwise on screen, is read from the frames only — no document states it) | X:540 (eight RAM slices, every 8th long; upon every clock each cog can access the *next* RAM slice; the slices rotate, each facing a new cog every clock), X:541 (slice ID = the lower 3 bits of the address, the figure's *Address LSBs*). `16K x 32` = 512 KB / 8 slices, from X:326 (524,288 bytes). *Every cog can read/write 32 bits per clock*: X:539 (long elements, 32 bits) with X:540 (every cog has access to some slice every clock) |
+| `fig-01` | TQFP-100 pinout, below | READ (by eye in pass 1; reproduced on the crops in pass 2, 8.4) | see 8.3 and 8.4 |
+
+### 8.3 `fig-01` and the two disagreements the readings surfaced
+
+Pin order read off the image, counter-clockwise from the pin-1 corner:
+
+- **Left, 1..25 (top to bottom):** TEST, VDD, P0, P1, V0003, P2, P3, VDD, P4, P5, V0407, P6, P7, VDD,
+  P8, P9, V0811, P10, P11, VDD, P12, P13, V1215, P14, P15.
+- **Bottom, 26..50 (left to right, labels rotated):** VDD, P16, P17, V1619, P18, P19, VDD, P20, P21,
+  V2023, P22, P23, VDD, P24, P25, V2427, P26, P27, VDD, P28, P29, V2831, P30, P31, XO.
+- **Right, 51..75 (bottom to top):** 51 XI, 52 VDD, 53 P32, 54 P33, 55 V3235, 56 P34, 57 P35, 58 VDD, 59 P36, 60 P37,
+  61 V3639, 62 P38, 63 P39, 64 VDD, 65 P40, 66 P41, 67 V4043, 68 P42, 69 P43, 70 VDD, 71 P44, 72 P45,
+  73 V4447, 74 P46, 75 P47.
+- **Top, 76..100 (right to left, labels rotated):** 76 VDD, 77 P48, 78 P49, 79 V4851, 80 P50, 81 P51,
+  82 VDD, 83 P52, 84 P53, 85 V5255, 86 P54, 87 P55, 88 VDD, 89 P56, 90 P57, 91 V5659, 92 P58, 93 P59,
+  94 VDD, 95 P60, 96 P61, 97 V6063, 98 P62, 99 P63, 100 RESN. Part marking `P2X8C4M64P`.
+
+Structure check: P0..P63 each appear once, in order; 16 VDD pins at 2, 8, 14, 20, 26, 32, 38, 44, 52,
+58, 64, 70, 76, 82, 88, 94; 16 `Vxxyy` names V0003 .. V6063, each preceding its four I/O pins.
+
+Second witnesses:
+
+- **The Eval Board Rev C guide, p.14, "Propeller 2 Physical Pins"** (`sources/p2-eval-board/assets/images-20250829/64000 Propeller 2 Eval Board Rev C Guide_page14_img01.png`):
+  the same drawing, viewed side by side; all 100 labels agree edge by edge, including the
+  rotated top and bottom. Its text layer (`sources/p2-eval-board/p2-eval-board-text.txt:770-814`)
+  independently carries the left and right edges as text (1..25 and 51..75 with `V0003`, `V0407`,
+  `V0811`, `V1215`, `V3235`, `V3639`, `V4043`, `V4447`); that layer is itself OCR-grade (it reads
+  `PO`, `voD`, `Ps`, `vos811`, `Xl`), so it witnesses the names and their order, and a character
+  there is never taken over alone. It is the same artwork, in another Parallax
+  document, so it witnesses the content of the labels, not an independent measurement of the chip.
+- **Datasheet** (`sources/p2-datasheet/p2-datasheet-text.txt:296`): `Vxxyy` powers smart pins "in
+  groups of 4: Pxx through Pyy"; the 16 names follow from it (the name list is in our own
+  `sources/p2-datasheet/table-reconstruction-notes.md:22-37`, not a Parallax text).
+- **Silicon Doc package drawing** (`sources/silicon-doc/assets/images-silicon-doc-2026-08-26/silicon-034.png`,
+  the sheet `KNOWLEDGE-GAPS.md:49` (G-021, ANSWERED) records): the top-view corner numbers `1`,
+  `25`, `26`, `50`, `51`, `75`, `76`, `100` and the pin-1 indicator. They give the same
+  counter-clockwise numbering (the drawing is rotated a quarter turn from `fig-01`: pins 1..25 on its
+  bottom edge, 26..50 right, 51..75 top, 76..100 left). **It carries no pin names**, so it
+  witnesses the order and the corner numbers only.
+
+Disagreements between a tool-read figure and a document, for the conflict sweep; neither is a
+reading:
+
+1. `fig-26`'s ADC legend names `001` as `VIO`, `100` as `3.2x`, `110` as `32x`; Table 18 (T:195)
+   names them `Vxxyy`, `3.16x`, `31.6x`. The binary codes agree; the labels differ in name and
+   rounding.
+2. `fig-27` writes `124 ohm`; Table 18 (T:196) writes `123.75 Ω`. Rounding only.
+
+### 8.4 The second-pass operations, their results, and what stays open
+
+**Method.** The operations were made with PIL (from `/opt/pdf-tools/venv`: crop, rotate, upscale,
+GIF frame split — the image tool has no rotate or frame operation) and read with `tesseract --psm 6`
+beside each crop as a `.txt` (`--psm 11` for the frames). Outputs, in
+`engineering/ingestion/_staging/image-ops/495/` (a staging folder, not a source): for `fig-01`,
+`fig-01-rot90cw-x325y40w1000h120-top-labels`, `fig-01-rot90cw-x330y160w990h85-top-numbers`,
+`fig-01-rot270cw-x325y1485w1000h110-bottom-labels`, `fig-01-rot270cw-x330y1395w990h80-bottom-numbers`,
+`fig-01-up2-x40y315w125h1000-left`, `fig-01-up2-x1490y315w160h1000-right` (each `.png` + `.txt`);
+for `fig-08`, `fig-08-frame00-full` .. `fig-08-frame70-full` (`.png` + `.txt`). **OCR is not the
+witness.** Each crop was viewed with the image reader and every label compared with 8.3; OCR text
+is the reproducible by-tool record.
+
+**`fig-01`, per side** (25 labels each; 25 pin numbers on the top and bottom crops). *Agree* = OCR
+string identical to the 8.3 label; *crop-confirmed* = OCR string is not a pin name on this chip
+(`PS`, `vbDD`, `895`, …) or is absent, and the crop shows the 8.3 label; *disagree* = OCR is a
+well-formed different label (checked on the crop). Agree + crop-confirmed + disagree = 25 on every row.
+
+| Side (pins) | Agree | Crop-confirmed | Disagree | The OCR strings that were not the label |
+|---|---|---|---|---|
+| Left labels (1..25) | 17 | 8 | 0 | `PO` (P0), `vooo3` (V0003), `v0407` (V0407), `VoD` (VDD, pin 14), `PS` (P9), `vos811` (V0811), `vbDD` (VDD, pin 20), `v1215` (V1215) |
+| Right labels (51..75) | 24 | 1 | 0 | `Xl` (XI, pin 51; lower-case L for I) |
+| Top labels (100..76) | 23 | 2 | 0 | `P6O` (P60), `P4g` (P49) |
+| Top numbers (100..76) | 21 | 4 | 0 | `=F` (97), `895` (85), `B11` (81), `7/` (77) |
+| Bottom labels (50..26) | 0 | 25 | 0 | the OCR text is noise throughout |
+| Bottom numbers (50..26) | 0 | 25 | 0 | the OCR text is noise throughout |
+
+The left and right crops carry labels only (the number boxes lie outside them), so the numbers of
+those two sides stay with the witnesses in 8.3 and are not re-read by tool. **The bottom OCR failed
+on orientation, not on resolution:** the `rot270cw` crops come out upside down (text rotated 180°; it
+reads upright after a further half turn, and the strips run 50 at the top to 26 at the bottom). Read
+on the crop in that orientation, the 25 labels run `XO, P31, P30, V2831, P29, P28, VDD, P27, P26,
+V2427, P25, P24, VDD, P23, P22, V2023, P21, P20, VDD, P19, P18, V1619, P17, P16, VDD` and the numbers
+`50`..`26`, which is 8.3's bottom edge reversed. **No disagreement: 8.3 stands unchanged.**
+The OCR's `P6O`, `PO`, `Xl`, `vooo3` and similar are the letter-for-digit and case confusions of the
+figure's typeface. **The bottom edge re-cut the right way up** (`fig-01-rot90cw-x325y1485w1000h110-bottom-labels`,
+`fig-01-rot90cw-x330y1395w990h80-bottom-numbers`, rotated 90° clockwise, ×3, tesseract `--psm 6`):
+the labels OCR as `VDD P16 P17 V1619 P18 P19 VDD P20 P21 V2023 P22 P23 VDD P24 P25 V2427 P26 P27 VDD
+P28 P29 V2831 P30 P31 XO`, 25 of 25 identical to 8.3's bottom edge in order; the number boxes OCR
+`26` … `50` with the typeface's digit confusions (`3e`, `3O`, `3/`), in the same order. The bottom edge
+is now reproduced by tool like the other three.
+
+**`fig-08`, from the 71 frames.** The OCR of `System Clock:` was legible in all 71 (it reads `0` as `@`
+in frames 0..7): counter 0 in frames 0..7, then 1 in 8..16, 2 in 17..25, 3 in 26..34, 4 in 35..43,
+5 in 44..52, 6 in 53..61, 7 in 62..70 — eight steps, the first 8 frames and the rest 9, 71 in all.
+Frames viewed: 0, 5, 7, 8, 13, 17, 26, 35, 40, 53, 62, 70. The arrangement is settled (discs on the
+cog spokes) at 0, 8, 17, 26, 35, 62 (and 53); in between (5, 7, 13, 40, 70) the discs are caught
+between spokes. Settled readings: counter 0 — slice `n` at Cog `n`; counter 1 (frame 8) — Cog 0 faces
+slice 1, slice 0 sits at Cog 7; counter 2 (17) — Cog 0 faces 2; 3 (26) — Cog 0 faces 3; 4 (35) —
+Cog 0 faces 4; 6 (53) — Cog 0 faces 6; 7 (62) — Cog 0 faces 7, Cog 1 faces 0, Cog 7 faces 6. So at
+counter `c`, Cog `n` faces slice `(n + c) mod 8`: **the slices step one position per clock and each
+cog faces the next slice each clock.** The label changes when a step completes (frame 7, still
+`0`, shows the discs almost on the counter-1 spokes; frame 8 shows `1`, settled). The step is a
+rotation of the whole ring of slices, counter-clockwise on screen (slice 0 goes from Cog 0 to Cog 7);
+frame 70 shows the ring nearly back at the counter-0 position, so the 71 frames loop. Frames 9..16,
+18..25, 27..34, 36..52 (other than 40), 54..61 and 63..69 were not viewed: their counter labels come
+from the OCR, their arrangement is taken to lie between the settled frames given above.
+Second witness: X:540 (each cog can access the *next* RAM slice on every clock; the slices rotate,
+each facing a new cog every clock) and X:541 (slice ID from the lower 3 address bits). They agree
+with the mapping and the one-step-per-clock rotation; **no document states the rotation sense**, so
+that one point rests on the frames alone.
+
+**Final status.** `fig-01` READ; `fig-08` READ; the other 17 READ as in 8.2.
+
+**The §6 residuals, re-stated.**
+
+- *`fig-01`'s pin map is not machine-readable* — **closes as to "only as pixels"**: 8.3 is the
+  transcribed text of all 100 labels, compared label by label with crops of every side, all four reproduced by OCR (the bottom
+  edge from the re-cut crops, above).
+- *Mode-bit prefixes on `fig-21`..`fig-33`* — **closes**: all 13 read off the images and set against
+  Table 18 (8.2); the two label differences are routed in 8.3.
+- *Five figures not OCR'd* (`fig-03`, `fig-05`..`fig-08`) — **closes**: all five READ with the body
+  text as witness; `fig-08` read frame by frame.
+
+**Gap ledger for this pass.** Rows moved: none. Rows opened: none. `KNOWLEDGE-GAPS.md` G-021
+(ANSWERED) was used as a witness for the corner numbers (`silicon-034.png`) and its status is
+unchanged.
+
+**Count of the 19 figures:** READ 19 · unconfirmed 0 · NOT READ 0.
+
+### 8.5 NOT READ
+
+**None.** No figure of the three groups is NOT READ, so nothing from this section goes to Stephen
+for a reading. One thing is left, not a figure reading: `fig-08` frames not viewed (listed in 8.4)
+and the rotation sense, which only the frames show.
