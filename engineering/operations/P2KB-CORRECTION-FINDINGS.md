@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-722`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-723`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -77,6 +77,31 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the Datasheet residual pass (2026-11-27) — F-722
+
+### F-722 — the Datasheet's derived instruction tables carry three wrong clocks cells (CALLD ×2, EXECF) and drop the per-row "+1 if crosses hub long" footnote — `CONFIRMED` (found 2026-11-27)
+> **KB decision:** not KB: the derived table artifact in the ingestion tree; the served pages are right
+**Location:** `engineering/ingestion/sources/p2-datasheet/pasm2-complete-instruction-tables.md:237`
+(`CALLD D,{#}S` — `4 / 4`), `:238` (`CALLD PA/PB/PTRA/PTRB,#{\}A` — `4 / 4`), `:245` (`EXECF {#}D` —
+`4 / ILLEGAL`).
+**What the page prints:** Datasheet p.40 (rendered at 110 dpi and read): `4 / 13...20` for both CALLD
+rows and `4 / 4` for EXECF. `camelot lattice -p 36-46` reads the same, and the instruction CSV agrees
+(`…Sheet1.csv:181`, `:430`: `4` / `13...20`; `:351`: `4` / `same`). The artifact is the outlier, so this
+is our capture, not the document. The same reconciliation (407 camelot rows = 407 artifact rows,
+387 matched, 17 resolved by the render, these 3) found that the artifact drops the page's per-row footnote
+marker "+1 if crosses hub long": none on the Branch table, and on Hub RAM a table-wide note that would
+cover RDBYTE and WRBYTE, which the page does not mark. Recorded in the Datasheet audit of record, §11.2.
+**KB impact: none.** `language/pasm2/calld.yaml:81`, `:87` serve `4 / 13-20`; `execf.yaml:8`, `:14`
+serve `4` and `4/4` (grepped 2026-11-27).
+**Proposed correction (ingestion head, not a YAML edit):** re-derive the table artifact through an
+ingest-source pass from the page (camelot plus the render), beside the old file with a SUPERSEDED-BY
+note; or mark the three rows and the footnote loss "do not read" in the folder's audit. The old file is
+not edited by hand. Unexplained, not investigated: the artifact's description column omits trailing
+clauses that camelot reads whole (MUXNIBS, MUXNITS, RGBEXP, RGBSQZ, ROL, ROR, SAL, SAR, CRCNIB); the
+description column was not compared row by row.
 
 ---
 

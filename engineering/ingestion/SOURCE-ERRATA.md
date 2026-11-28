@@ -1254,9 +1254,11 @@ instruction-CSV reconciliation; filed 2026-11-27.
 | Against (same table) | same | the second ALTB row; the other ALTx pairs | `ALTB D,{#}S` with *"… to (D[13:5] + S) & $1FF …"*; `ALTD D` then `ALTD D,{#}S` | `:5577-5578`, `:5580`, `:5583` |
 | Against | **P2 Instructions v35** (the CSV) | the two ALTB rows (the second marked alias) | `ALTB D,{#}S` and `ALTB D` | `…Sheet1.csv:144-145` |
 | Against | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | the alias list | `ALTB register = ALTB register,#0` | `sources/silicon-doc/silicon-doc-text.txt:5469` |
+| The same slip (another document) | **P2X8C4M64P Datasheet**, 2022/11/01 | p.44, Register Indirection instruction table, the first ALTB row; its own ALTD…ALTSW pairs give the one-operand form first | `ALTB D,{#}S   Alter D field of next instruction to D[13:5].` then `ALTB D,{#}S   … (D[13:5] + S) & $1FF …` | `sources/p2-datasheet/p2-datasheet-text.txt:1969-1970` (added 2026-11-27, the Datasheet residual pass) |
 
 **OUR FINDING.** The first row's description is the one-operand form's, so its syntax cell should read
-`ALTB D`; as printed, the table gives the two-operand syntax twice.
+`ALTB D`; as printed, the table gives the two-operand syntax twice. The Datasheet's instruction table
+carries the same row.
 
 **Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
 

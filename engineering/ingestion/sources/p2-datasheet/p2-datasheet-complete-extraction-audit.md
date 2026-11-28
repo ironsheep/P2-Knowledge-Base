@@ -328,3 +328,173 @@ The 2025 folder is a dated capture and was **not** modified.
 **What "98%" means here, stated so it cannot be misread as the prior 94% was:** every page is
 captured, every named table is closed, and every number in this audit was measured with a command
 that can be re-run. The 2% is the two recorded gaps in §9 — not rounding, and not optimism.
+
+---
+
+## 11. The three §9 residuals, re-measured (2026-11-27)
+
+Source PDF: `Propeller2-P2X8C4M64P-Datasheet-20221101.pdf` (2,822,684 B). Each residual below is closed,
+or re-stated with the measured reason it stays open.
+
+### 11.1 Code pass — CLOSED
+
+Code items in the datasheet text (`p2-datasheet-text.txt`), classed:
+
+| Item | Where | Class |
+|---|---|---|
+| `HUBSET ##%0000_000E_DDDD_DDMM_MMMM_MMMM_PPPP_CCSS` | p.18, `:775` | **non-compilable** — a field-layout template (letters stand for bit fields) |
+| Four-line clock-switch sequence (`HUBSET #$F0` … `HUBSET ##…_11`) | p.19, `:865-868` | **compilable inside the wrapper** — wrapper result below |
+| `LOCKNEW`/`LOCKRET`/`LOCKTRY`/`LOCKREL` operand list | p.20, `:886-889` | **non-compilable** — a syntax list with `{ }` optional markers |
+| P2 Monitor terminal transcripts (`*000-010L`, `*0000-0010L`) | p.11, `:470-479` | **non-compilable** — terminal sessions, not source |
+| TAQOZ one-liners (`56 blink`, `begin 56 high 250 ms 56 low 250 ms key until`) | p.12, `:499`, `:503` | **non-compilable** — Forth typed at a terminal, not Spin2/PASM2 |
+
+§9 counted "a 4-line sequence, monitor transcripts, two TAQOZ one-liners"; the p.18 template and the p.20
+syntax list are two further code-formatted blocks found on re-reading, classed here so none is unclassed.
+
+**Wrapper result.** The clock-switch wrapper is a single-use scratchpad file, not committed; it adds only
+`DAT` and `org` around the four lines as printed. Full text:
+
+```
+DAT
+          org
+
+          HUBSET    #$F0                                         'set 20 MHz+ (RCFAST) mode
+          HUBSET    ##%1_100111_0100101000_1111_10_00            'enable crystal+PLL, stay in RCFAST mode
+          WAITX     ##20_000_000/100                             'wait ~10ms for crystal+PLL to stabilize
+          HUBSET    ##%1_100111_0100101000_1111_10_11            'now switch to PLL running at 148.5 MHz
+```
+
+Command: `pnut-ts -l <scratchpad>/493/clockswitch.spin2`. Output: `Version 1.55.12, Build date: 11/12/2026`,
+`Wrote … clockswitch.lst`, `Wrote … clockswitch.bin (28 bytes)`, `Done`; no error line; exit status 0 (arbiter re-run,
+2026-11-27). Listing: 28 bytes (seven longs: `HUBSET #imm` one long, each `##` form an `AUGS`
+plus its instruction). pnut-ts proves legality only; the wrapper is ours, not the source's.
+
+### 11.2 pp.36-46 against `pasm2-complete-instruction-tables.md` — CLOSED, with capture defects named
+
+Method: `camelot lattice -p 36-46 -f csv -o <scratchpad>/493/clocks.csv <the PDF>` (20 tables); each
+camelot row compared with the artifact's row for the same instruction, in order, on mnemonic and clocks
+cell. Cells camelot fused were resolved on page renders (`pdftoppm -r 110`, pp.40-42 and 44). No second
+instruction reference is produced.
+
+| Count | Rows |
+|---|---|
+| Camelot rows read (15 groups) | 407 |
+| Instruction-table rows (artifact) | 407 |
+| Matched on mnemonic and clocks | 387 |
+| Resolved by the page render (footnote marker fused into the clocks cell, or into the description cell) | 17 |
+| Disagreements | 3 |
+| Total | 407 (387 + 17 + 3) |
+
+Groups (camelot = artifact): Math and Logic 137 · Pin and Smart Pin 49 · Branch 41 · Hub Control 8 ·
+Hub FIFO 12 · Hub RAM 11 · Event 72 · Interrupt 14 · Register Indirection 22 · CORDIC 10 · Color Space
+Converter 5 · Pixel Mixer 6 · Lookup Table 3 · Streamer 6 · Miscellaneous 11. Order is identical in
+every group.
+
+**Resolved by render (17).** The datasheet marks footnote 1, "+1 if crosses hub long" (printed under the
+Branch table on p.41 and under Hub RAM on p.42), as a superscript in the clocks cell; camelot reads it as
+a trailing `1`. Branch: CALLA ×2, CALLB ×2, RETA, RETB (6). Hub RAM: POPA, POPB, RDLONG, RDWORD, PUSHA,
+PUSHB, WMLONG, WRLONG, WRWORD (9). `RDBYTE` and `WRBYTE` carry no marker on the page. CORDIC: the same
+superscript sits in the description cell of GETQX and GETQY (p.44) (2). In all 17 the clock numbers agree
+with the artifact; the artifact drops the per-row marker (see *Capture defects*).
+
+**Disagreements (3).** Settled by the page render (p.40) and the instruction CSV
+(`P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv`, `:181`, `:351`, `:430`):
+
+| Instruction | Artifact (`pasm2-complete-instruction-tables.md`) | Page 40 render | CSV (cog / hub) |
+|---|---|---|---|
+| `CALLD D,{#}S {WC/WZ/WCZ}` | `4 / 4` (`:237`) | `4 / 13...20` | `4` / `13...20` |
+| `CALLD PA/PB/PTRA/PTRB,#{\}A` | `4 / 4` (`:238`) | `4 / 13...20` | `4` / `13...20` |
+| `EXECF {#}D` | `4 / ILLEGAL` (`:245`) | `4 / 4` | `4` / `same` |
+
+Page, camelot and CSV agree with each other in all three; the artifact is the outlier. By the register
+test these are **not source errata** (a corrected Parallax document would not change them): they are
+defects in our capture, owed an `ingest-source` repair of the artifact.
+
+**Capture defects (not source errata), owed a repair pass** — filed 2026-11-27 as F-722 (`CONFIRMED`,
+not KB: the served pages carry the right clocks).
+1. The three clocks cells above.
+2. Footnote 1 is not carried on the Branch table, and on Hub RAM it is stated once for the whole table
+   (*"Additional +1 clock if instruction crosses hub long boundary"*), which implies it covers `RDBYTE` and
+   `WRBYTE`; on the page it does not. The CORDIC footnote (Z = result == 0) is likewise a table-level note.
+3. Observed, not measured: the artifact's description column omits trailing clauses that camelot reads
+   whole (for example MUXNIBS, MUXNITS, RGBEXP, RGBSQZ, ROL, ROR, SAL, SAR, CRCNIB). Descriptions were
+   outside this clocks reconciliation and were not compared row by row.
+
+**Source defect seen on the way (page 44).** The first `ALTB` row prints the syntax `ALTB D,{#}S` with the
+one-operand description (*"… to D[13:5]."*); the second row prints the same syntax with the two-operand
+description. This is the same defect the register holds for the PASM2 Manual (E-043, CONFIRMED,
+SOURCE-ERRATA.md:1249), in a different document; the datasheet's own ALTD, ALTGB … ALTSW pairs show the
+expected `D` then `D,{#}S` pattern. Not filed separately (one erratum per conflict): added to E-043 as
+a row for this document, 2026-11-27.
+
+### 11.3 Page 49 (PACKAGING) — CLOSED
+
+**Method.** The page was rendered at 300 dpi (`engineering/ingestion/_staging/image-ops/493/p49-49.png`,
+2550×3300). Crops were cut and upscaled with PIL from `/opt/pdf-tools/venv` (image-tools-mcp has no batch
+operation), written under the same directory with the crop box and scale in each file name, and
+`tesseract --psm 6` was run beside each as a `.txt` check. Each crop was then viewed and read cell by cell;
+the OCR text is noisy and was used only as a check. The same was done to the Silicon Doc's own copy of the
+TQFP100 sheet (`sources/silicon-doc/assets/images-silicon-doc-2026-08-26/silicon-034.png`, 1350×2048),
+read from the image itself and not from any prose describing it. A value is READ when the two images agree.
+Crops: p.49 dimension table (`x1790 y715 w310 h440 ×3`), notes (`x1145 y695 w645 h460 ×3`), footprint
+(`x1200 y1550 w800 h660 ×2`), Detail A (`x1225 y1160 w730 h390 ×2`); silicon-034 dimension table
+(`x990 y515 w190 h290 ×4`), notes (`x600 y508 w395 h295 ×4`), footprint (`x640 y1075 w465 h420 ×3`).
+
+**Dimension table** (millimetres; `---` = no value printed). Both images read the same in every cell.
+
+| DIM | MIN | NOM | MAX | p.49 = silicon-034 |
+|---|---|---|---|---|
+| A | --- | --- | 1.20 | READ |
+| A1 | 0.05 | --- | 0.15 | READ |
+| A2 | 0.95 | 1.00 | 1.05 | READ |
+| b | 0.17 | 0.22 | 0.27 | READ |
+| c | 0.20 REF (spans the three columns) | | | READ |
+| D | 15.80 | 16.00 | 16.20 | READ |
+| D1 | 13.80 | 14.00 | 14.20 | READ |
+| D2 | 9.50 REF (spans) | | | READ |
+| E | 15.80 | 16.00 | 16.20 | READ |
+| E1 | 13.80 | 14.00 | 14.20 | READ |
+| E2 | 9.50 REF (spans) | | | READ |
+| e | 0.50 BSC (spans) | | | READ |
+| L | 0.45 | 0.60 | 0.75 | READ |
+| L1 | 1.00 REF (spans) | | | READ |
+| M | 0° | --- | 7° | READ |
+
+The heading reads MILLIMETERS over MIN. / NOM. / MAX. on both. 35 cells.
+
+**Recommended mounting footprint.** Both images read: overall 16.83 (horizontal, and again vertical);
+inner pad-field 9.60 (horizontal, and again vertical); `100X 1.49` (pad length); `100X 0.28` (pad width);
+`0.50 PITCH`; pin-1 marker `1` at the lower left of the bottom row; caption `RECOMMENDED MOUNTING
+FOOTPRINT`. 5 values READ.
+
+**Notes** (both images read the same text; wording as printed, capitals folded). 11 notes READ:
+1. Dimensioning and tolerancing per ASME Y14.5M, 1994.
+2. Controlling dimension: millimeters.
+3. Dimension b does not include dambar protrusion. Dambar protrusion shall be 0.08 max. at MMC. Dambar
+   cannot be located on the lower radius of the foot.
+4. Dimensions D1 and E1 do not include mold flash, protrusions, or gate burrs. Mold flash, protrusions, or
+   gate burrs shall not exceed 0.25 per side. Dimensions D1 and E1 are maximum plastic body size including
+   mold mismatch.
+5. The top package body size is smaller than the bottom package size and top package will not overhang the
+   bottom.
+6. Datum plane H is located at the bottom mold parting line coincident with where the lead exits the body.
+7. Dimensions D1 and E1 to be determined at datum plane H.
+8. Datums A-B and D are determined at datum plane H.
+9. A1 is defined as the vertical distance from the seating plane to the lowest point on the package body.
+10. Dimensions D and E to be determined at datum plane C.
+11. Exposed pad size is affected by mold flash and mold flash is controlled by FVI (final visual inspection)
+    spec.
+
+**Detail A and the title block** (p.49 crops; silicon-034.png viewed whole at its native 1350×2048, where
+both are legible without a crop):
+- Detail A labels: `0.25 GAGE PLANE`, datum `H`, angle `M°`, `L`, `L1` (left view); `A2`, `A1`, `C`
+  (right view); both views titled `DETAIL A`. The same on both images.
+- Title block: TQFP100 14x14, 0.5P · CASE 932BR · ISSUE O · DATE 03 JUL 2018 · DOCUMENT NUMBER
+  98AON94348G · PAGE 1 OF 1. The same on both images.
+
+**Counts.** READ (the two images agree): 51 (35 table cells, 5 footprint values, 11 notes) plus the
+Detail A labels (8) and the title block (6 fields) = 65. Differing between the images: 0 (nothing for the
+conflict sweep). NOT READ: none.
+
+**Closing line.** Residual (3) is closed: every value on the drawing is read on the Datasheet's p.49 and
+on the Silicon Doc's copy of the same sheet, and none differs.
