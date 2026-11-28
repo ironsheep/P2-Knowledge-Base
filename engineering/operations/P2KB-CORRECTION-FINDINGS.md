@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-723`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-724`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -77,6 +77,32 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the #64014 schematic reading (2026-11-27) — F-723
+
+### F-723 — the HD-Audio page serves the ADC board's CAD strap and I2C pull-ups as unknown; the Rev A schematic shows CAD tied low (address $10) and 2.2 kΩ pull-ups on SCL and SDA — `CONFIRMED` (found 2026-11-27)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`hardware/addon-hd-audio.yaml:60-63` (`unknown_on_this_board`: *"UNKNOWN today: which level the #64014
+ADC board ties the codec's CAD pin to … and whether the board carries I2C pull-ups. The board guide
+states neither."*) and `:159` (*"Which I2C address the board answers at ($10 or $11) is unknown - the
+board guide does not state the CAD strap level"*).
+**What the schematic shows** (#64014 Rev A, 22 Aug 2022, sheet 2 *64014A ADC*; recorded with its method
+and witnesses in `sources/P2-HD-Audio-Add-on/P2-HD-Audio-Add-on-complete-extraction-audit.md`, the
+2026-11-27 schematic section): U101 (AK5704EN) CAD is wired to its VSS2 pin and the VSS2 ground node —
+tied low — so by the chip's rule (`sources/P2-HD-Audio-Add-on/ak5704-datasheet-reading.md:24`, datasheet
+pp.75-76) the codec answers at **$10**; the *Pullups/Downs* block carries **R111 and R113, 2.2K**, from
+TVDD to SCL (IO+6) and SDA (IO+7), with the sheet-1 BOM agreeing; R105 100K pulls PDN (IO+0) low. Each
+reading was made on two crops of the same zone and, for values, the BOM.
+**Proposed correction:** `unknown_on_this_board` and `:159` are replaced by the readings, cited to the
+schematic by sheet and block: the codec answers at $10 (CAD tied to VSS2); the ADC board carries 2.2 kΩ
+pull-ups from TVDD on SCL and SDA; PDN is pulled low by 100 kΩ, so the codec stays powered down until the
+P2 drives IO+0 high. Keep "Not documented" for the TVDD source and anything else the schematic does not
+show. The open gap rows G-014 and G-039 take the same evidence (they are moved in their own register).
+Code-difference test: met. An agent writing the codec driver can address $10 without probing both
+addresses, need not add external I2C pull-ups, and knows to drive PDN high before talking to the codec.
 
 ---
 
