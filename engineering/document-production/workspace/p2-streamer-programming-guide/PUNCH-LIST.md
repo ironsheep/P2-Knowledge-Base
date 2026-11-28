@@ -47,6 +47,16 @@ technical correctness):
 
 ## Other open items (carried from the content audit)
 
+- [ ] **Designer-sourced statements with no Parallax line (provenance audit, 2026-11-27).** Found by
+  `engineering/ingestion/central-analysis/DESIGNER-PROVENANCE-AUDIT.md` §7 (rows PL-8 … PL-10); Chip
+  Gracey's forum posts and clarifications are hints, not sources (ruling 2026-11-25). (a)
+  `streamer-body.md:1653` — the 16, 68 and 8-line blanking figures are forum observations with no
+  Parallax line or bench result; (b) `:1657` — the audio-blanking sentence rests on the HDMI
+  specification, which is not a captured source; (c) `:806` — the Goertzel SINC2 note is the Silicon
+  Doc's own dated note (`silicon-doc-text.txt:1704-1705`), so attribute it there; `CHANGELOG.md:92`
+  disagrees with the body and `:188` carries the retired "Designer-authoritative" label. For the next
+  documentation pass (documentation work suspended 2026-10-15).
+
 - [ ] **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10).** The contract-gaps release changed
   what this guide teaches on: NCO video-rate values and the HDMI 720p row, pin-base alignment (body and
   the constants appendix), the `pin<<17` split and `X_ALT_ON` in 8-bit modes, the `%a` order wording,
