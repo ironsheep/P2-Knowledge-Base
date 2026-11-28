@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-046`**
+> **Next erratum ID: `E-048`**
 
 ## What this register is for
 
@@ -128,6 +128,8 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-043 | PASM2 Manual (IN BRIEF) **against** its own ALTx pattern, the CSV and the Silicon Doc | ALTB's two-operand syntax printed twice, the one-operand `ALTB D` missing | never carried | `CONFIRMED` |
 | E-044 | PASM2 Manual Conditions table **against** its own encodings and the CSV | `IF_NOT_00` (`%1110`) described as "C clear and Z clear"; `IF_NC_OR_NZ`'s parenthesis reads "C = 1" | never carried | `CONFIRMED` |
 | E-045 | P2 Spec Sheet (10/13/2021) **against** P2 Datasheet (2022/11/01) | the DAC's 3 ns paired with 75 ohm against the Datasheet's 120-ohm (3ns); 75 Ω is the Datasheet's separate 2.0 V mode | never carried (KB serves the Datasheet's pairing) | `CONFIRMED` |
+| E-046 | Propeller 2 Documentation v35 **against itself** | `ZCONT` for `XCONT` (events 10, 11) and `SETXFREQ` for `SETXFRQ` (the Goertzel note) | never carried | `CONFIRMED` |
+| E-047 | Propeller 2 Documentation v35 **against itself** | eight CORDIC prose lines print `D/#,S,#`; its QMUL line and encoding table give `D/#,S/#` | never carried | `CONFIRMED` |
 
 ---
 
@@ -1310,6 +1312,45 @@ carried** (the Spec Sheet's pairing): `architecture/smart_pins.yaml:51` serves t
 `application-notes/p2an003-dac-analog-signal-generation.yaml:146` list 123.75 Ω and 75 Ω as modes with
 no time. Grepped 2026-11-27. Found by the Spec Sheet ingestion's Datasheet check
 (`sources/p2-spec-sheet/p2-spec-sheet-complete-extraction-audit.md`, claim row 32); filed 2026-11-27.
+
+---
+
+## E-046 — the Silicon Doc misspells two instruction names: `ZCONT` for `XCONT` and `SETXFREQ` for `SETXFRQ` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | EVENTS, the event list, events 10 and 11 | *"Streamer is ready for another command, established by XINIT/XZERO/ZCONT"*; *"Streamer ran out of commands, established by XINIT/XZERO/ZCONT"* | `sources/silicon-doc/silicon-doc-text.txt:2286-2287` |
+| The claim | same | STREAMER, the dated Goertzel note | *"… due to SETXFREQ's D being a non-power …"* | `:1705` |
+| Against (same document) | same | event 12, the next line; the instruction list | *"… established by XINIT/XZERO/XCONT"*; `SETXFRQ D/# - Set NCO frequency` | `:2288`; `:1281` |
+
+**OUR FINDING.** Neither `ZCONT` nor `SETXFREQ` is an instruction; the document's own neighbouring lines
+spell the real ones, `XCONT` and `SETXFRQ`. Both slips are in the DOCX itself (an unmarked render of
+`word/document.xml`), so they are the document's, not the capture's.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** the document against itself. · **Reached our KB?** **Never carried** (`grep -rl
+'XZERO/ZCONT\|SETXFREQ'` over `deliverables/ai/P2/`, 2026-11-27). Found while reconciling the
+Silicon Doc's legacy analysis files (`sources/silicon-doc/silicon-doc-complete-extraction-audit.md`, the
+2026-11-27 section); filed 2026-11-27.
+
+---
+
+## E-047 — the Silicon Doc's CORDIC prose prints the operand form as `D/#,S,#` on eight lines; its own QMUL line and encoding table give `D/#,S/#` · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | CORDIC SOLVER, the instruction lines for QDIV (×2), QFRAC (×2), QSQRT, QROTATE (×2) and QVECTOR | e.g. `QDIV    D/#,S,#		- Divide {$00000000:D} by S` | `sources/silicon-doc/silicon-doc-text.txt:3333-3381` |
+| Against (same document) | same | the same section's QMUL line; the instruction encoding table | `QMUL    D/#,S/#		- Multiply D by S`; `EEEE 1101000 1LI DDDDDDDDD SSSSSSSSS QDIV D/#,S/#` and the other rows | `:3321`; `:5226-5231` |
+
+**OUR FINDING.** The S operand takes a register or an immediate (`S/#`), as the encoding table's `I`
+bit and the section's own QMUL line show; `S,#` is a slip repeated on the eight lines.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes. Erratum.
+
+**Evidence tier:** the document against itself. · **Reached our KB?** **Never carried** (`grep -rl
+'D/#,S,#'` over `deliverables/ai/P2/`, 2026-11-27). Found while reconciling the Silicon Doc's legacy
+analysis files; filed 2026-11-27.
 
 ---
 

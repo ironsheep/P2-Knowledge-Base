@@ -54,10 +54,18 @@ rather than on shipped KB citations.
 
 ## Prior derived artifacts in this folder
 
-`COG-RAM-REGISTER-MAP.md`, `INSTRUCTION-TIMING-AND-ENCODING.md`, `WW-FIELD-ENCODING.md`,
-`KNOWN-BUGS-CRITICAL.md`, `instruction-encodings-for-verification.md`,
-`silicon-doc-v35-facts-only.md`, the `silicon-doc-v35-*` analyses, and the two legacy audit files
-(`silicon-extraction-audit.md` 2025-08-14, and the 2025-08-15 audit of record now preserved at
-`archive/silicon-doc-complete-extraction-audit-2025-08-15.md`) were all built from the superseded
-capture. They were reconciled against the new extraction in «#310»; the one
-substantive disagreement found is F-363. They remain in place for lineage.
+Eleven files in this folder were built from the superseded capture. Each has been read against
+`silicon-doc-text.txt`; the results are the reconciliation table and the dated section
+*Reconciliation of the five remaining legacy files* in `silicon-doc-complete-extraction-audit.md`.
+
+Six agree with the new extraction, apart from the one disagreement F-363: `COG-RAM-REGISTER-MAP.md`,
+`INSTRUCTION-TIMING-AND-ENCODING.md`, `WW-FIELD-ENCODING.md`, `KNOWN-BUGS-CRITICAL.md`,
+`instruction-encodings-for-verification.md` and `silicon-doc-v35-facts-only.md`.
+
+Five do not, and none is a safe source to read: `silicon-doc-v35-walkthrough-audit.md` (27 refuted
+claims), `silicon-doc-v35-comparative-analysis.md` (2), `silicon-doc-v35-critical-findings.md` (5),
+`SILICON-DOC-V35-INTEGRATION-SUMMARY.md` (7) and `silicon-extraction-audit.md` (2025-08-14; 23).
+None of the five holds a passage the current capture lacks. The 2025-08-15 audit of record is
+preserved at `archive/silicon-doc-complete-extraction-audit-2025-08-15.md`.
+
+All of them remain in place for lineage until each is retired.
