@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-730`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-731`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -79,6 +79,24 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > deferral's condition is discharged.
 
 ---
+
+## Found by the formal-set conflict sweep, topics 11-14 (2026-11-30) — F-730
+
+Source: `engineering/ingestion/central-analysis/FORMAL-SET-CONFLICT-SWEEP.md` (topics 11-14 results); served YAML
+read only to compare.
+
+### F-730 — the RTC and HD Audio add-on pages serve the guides' "dual 2x6-pin" headers for boards that plug into one accessory socket — `CONFIRMED` (found 2026-11-30, E-094)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`hardware/addon-rtc.yaml:170` (`headers: "dual 2x6-pin female passthrough …"`) and `hardware/addon-hd-audio.yaml:145`
+(`form_factor: "dual 2x6-pin female pass-through headers …"`), `:153` (`connector: "dual 2x6-pin female passthrough
+headers … (each board)"`) follow the guides' key-specification line (E-094). The same pages serve the single socket:
+`addon-rtc.yaml:25` (*"It fits any standard single …"*); `addon-hd-audio.yaml:28-29`, `:39` and `:104` (*"single 8-pin
+accessory-header group"*). Each board plugs into one 2x6 socket and uses offsets +0..+7 (the guides' pin tables; the
+#64014 schematic's J101 and J201). Class search: `grep -rn -i "dual 2x6" deliverables/ai/P2 --include=*.yaml` (every
+hit opened; `addon-hyperram-hyperflash.yaml`, `addon-motor-driver.yaml` and `hub75_adapter.yaml` span two headers and
+stand). **Proposed correction:** each board has one 2x6-pin female pass-through header; the HD Audio set's two boards
+fit side by side at a dual port; the guides' "dual" line is recorded as E-094.
 
 ## Found by the formal-set conflict sweep, topics 6-10 (2026-11-27) — F-728, F-729
 

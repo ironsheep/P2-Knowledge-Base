@@ -306,3 +306,122 @@ with a note); the Silicon Doc's CORDIC demo "ready at 54" (T9 O-3, undecided whe
 "SINC1" and "Counter Modes: 28 per cog" (T6, T10); the ROM's relative-pin wrap (T6). **For topics 13-14 («#504»):**
 the Edge Breadboard's `#34020S` against its own `#32420S` and the programming-header arrow order (14d); the Edge
 guides' RESn 3.6 V rating (13a); Spin2 v55's "early P2 Edge modules which don't have serial pull-ups" (14d or 13c).
+
+## Results, topics 11-14 (2026-11-30)
+
+One executor per topic or sub-topic (11, 12, 13a, 13b, 13c, 14a, 14b+14e, 14c, 14d) compared every pair of its
+documents from one fact table per sub-topic; the records are kept beside this file as `conflict-sweep/topic-11-results.md`,
+`topic-12-…`, `topic-13a-…`, `topic-13b-…`, `topic-13c-…`, `topic-14a-…`, `topic-14be-…`, `topic-14c-…` and
+`topic-14d-…`, as returned, with their placeholders mapped below.
+
+**Keywords widened before the comparison (2026-11-30).** The tool's new `--self-test` checks that each hand-off
+passage is reached by its sub-topic's listing. It showed that 13a did not reach the Edge guides' ratings-table rows (the
+narrative captures print one cell per line, so the "Absolute Maximum Ratings" title sits 20+ lines from the RESn row),
+and that 14d did not reach the WX part-number and wireless-programming lines. 13a gained the ratings tables' row labels
+(`any I/O pin`, `reset input`, `per I/O pin`) and 14d gained `WX`, `wireless`, `Wi-Fi`. Both sub-topics' documents were
+already members, so every k, every pair count and the 1379 total above are unchanged; the self-test's control (the
+keywords before the change) fails on exactly those four passages.
+
+| Topic | k | Pairs (matrix) | Pairs recorded | AGREE | CONFLICT | SILENT | UNDECIDED |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 11 Hub, cog RAM, LUT and FIFO | 11 | 55 | 55 | 37 | 11 | 7 | 0 |
+| 12 Streamer | 7 | 21 | 21 | 16 | 4 | 1 | 0 |
+| 13a DC/AC characteristics and limits | 14 | 91 | 91 | 66 | 0 | 25 | 0 |
+| 13b Drive modes and strengths | 18 | 153 | 153 | 59 | 22 | 72 | 0 |
+| 13c Pull-ups and pull-downs | 14 | 91 | 91 | 13 | 22 | 56 | 0 |
+| 14a Chip power pins and I/O pin groups | 23 | 253 | 253 | 226 | 6 | 21 | 0 |
+| 14b Edge connector and pinout | 5 | 10 | 10 | 9 | 1 | 0 | 0 |
+| 14c Accessory headers and add-on pin maps | 13 | 78 | 78 | 69 | 0 | 9 | 0 |
+| 14d Prop Plug / programming header and WX | 7 | 21 | 21 | 14 | 5 | 2 | 0 |
+| 14e Board power, regulators and LEDs | 6 | 15 | 15 | 6 | 9 | 0 | 0 |
+| **11-14** | | **788** | **788** | **515** | **80** | **193** | **0** |
+
+Counted from each file's pair table (`grep -cE` on its verdict column; 14b and 14e from their own tables in one file),
+equal to the matrix's split pairs. Many 14a AGREE rows share only "3.3 V on the I/O side"; each is marked thin in its
+record. The companion pairs (AK5704 against the HD Audio guide, PCF8523 against the RTC guide, topic 14) are recorded in
+`topic-14c-results.md`, both AGREE, and not counted.
+
+### The whole sweep
+
+| Range | Pairs | AGREE | CONFLICT | SILENT | UNDECIDED |
+|---|---:|---:|---:|---:|---:|
+| Topics 1-5 | 113 | 48 | 48 | 17 | 0 |
+| Topics 6-10 | 478 | 298 | 112 | 68 | 0 |
+| Topics 11-14 | 788 | 515 | 80 | 193 | 0 |
+| **All 14 topics** | **1379** | **861** | **240** | **278** | **0** |
+
+Every one of the 25 formal documents appears in the results of at least one topic (the matrix's "Documents that speak
+to no topic: none", and each document is a member of a recorded pair table). A CONFLICT pair links one or more entries
+of `engineering/ingestion/SOURCE-ERRATA.md`; many pairs share one entry, so the CONFLICT count is not an entry count.
+
+### Placeholders → what was filed
+
+| Topic · placeholder | Filed as | Note |
+|---|---|---|
+| T11 NEW-1 | **E-090** | the Hardware Manual's slice sentence; the served page already resolves it |
+| T11 GAP-NEW-1 | not filed | what a read at `$80000..$FBFFF` returns on the 512 KB part: no code needs it (the topics 6-10 need ruling) |
+| T14a NEW-2 | **E-091** | the Datasheet's Vol/Voh "VDD=3.3V" |
+| T14a observation O-3 | **E-092** | the Datasheet's Iq "P0..P64", filed by the arbiter as its own entry (one erratum per conflict) |
+| T14a NEW-1 | not filed | the HD Audio DAC board's "Supply voltage: +3.3 VDC": the board takes no supply from the header and is driven by the P2's own pin DACs, so the line reads as signal level; an observation |
+| T14a F-NEW-1 | not filed | the served "VDD = 3.3 V" condition: the values are served right, the label is the Datasheet's (E-091 records it); a label, not a value |
+| T14a GAP-NEW-1 | **G-049** | whether the HyperRAM/HyperFlash add-on joins its two headers' 3.3 V pins; the Click adapter's same question is Q-010 |
+| T14b NEW-1 | **E-093** | the Edge Mini's "all four" GND pads |
+| T14e GAP-NEW-1 | not filed | which carrier header pins are live with the EC32MB: the EC32 guide's pad table and each carrier's header table state both halves; joining them is a derivation, not an unknown fact |
+| T14c NEW-1 | **E-094** | RTC and HD Audio "dual 2x6-pin", one entry, two guides |
+| T14c F-NEW-1 | **F-730** | filed by the arbiter (the executor leaned against): the served header count itself is wrong, which is a value, not a label |
+| T14d NEW-1 | **E-095** | `#34020S` |
+| Additions | E-004, E-010 (a third claim side: the Eval Board guide), E-011, E-033, E-034, E-039, E-048, E-058, E-061 | further sides, witnesses and current-capture locators |
+| Register text | E-004, E-010; G-019 | E-004/E-010's "no pull-up resistors" scoped to the pin-mode field (USB pair mode has built-in resistors, Silicon Doc `:4579`, `:4583`, `:4599`); G-019 records Spin2 v55's "Drive high fast (30mA)" label, which settles nothing |
+
+### Rulings at the merge (in addition to those of topics 1-10)
+
+- **A carrier states the limit of every module it accepts.** The Edge carrier guides' *"Power input pins for the Edge
+  Module … MUST NOT exceed 5.5V"* against the Rev D module guide's 5-16 VDC is AGREE: the module guide's own revision
+  history says Rev C raised *"VIN voltage maximum … from 5.5V to 16V"* (`edge-standard-module-text.txt:446`), so 5.5 V is
+  the Rev A/B module's limit and the lowest a carrier can promise.
+- **A label wrong, the values right, is recorded in the erratum and not filed as a correction** (E-091, E-092, as topic
+  3's F-NEW-1); **a served value wrong is filed** (F-730).
+- **A slip on the same fact in several documents of one kind is one entry** (E-094: the RTC and HD Audio guides).
+- **Two boards fitting a dual port side by side are not a dual header** (E-094).
+- **The Hardware Manual's figure 26/27 legends against its own Table 18** (handed on from the Hardware Manual's audit
+  §8.3): the binary codes agree; `VIO` against `Vxxyy` names the same supply and `3.2x`, `124 ohm` round `3.16x`,
+  `123.75 Ω`. Not filed (naming and rounding, topic 7's ground).
+- **The 13a hand-off:** the Edge guides' "P0 - P63 … 3.3 / 3.6 V" and "RESn … 3.3 / 3.6 V" equal the Datasheet's
+  "all other pins … -0.3 V to (Vxxyy + 0.3 V)" at Vxxyy = 3.3 V (`p2-datasheet-text.txt:2130`): AGREE.
+- **The 13c/14d hand-off:** Spin2 v55:92's "early P2 Edge modules which don't have serial pull-ups" is a remark about
+  older hardware that no board guide states or contradicts (the Eval Board guide says P56-P63 carry no external pull-ups
+  by default, `p2-eval-board-text.txt:737-747`): silence, not a conflict.
+- **The 14d arrow-order hand-off:** the Breadboard's `△ ▽ RES VSS` and the Breakout's and Mini's `▽ △ RES VSS` are the
+  same pin order (the plug's RX, TX, RES, VSS) drawn on boards oriented differently: AGREE. The Breakout's header silk
+  was not viewed; its reading rests on the Mini's identical text.
+
+**Observed, not filed** (each recorded in its topic file): the Silicon Doc's execute-only debug ROM at `$1F8..$1FF` and
+its XBYTE, stated by no other document (T11); the Hardware Manual's hub-exec range `$7FFFF` against the Silicon Doc's
+`$FFFFF`, which both hold under the "don't care" PC bit (T11, T12); the spec sheet's HDMI 60 fps and 720p@24 fps, stated by
+no other formal document and needed by no code (T12); the EC32 guide's "46 free I/O's" against "46 accessible, 40 fully
+free" (14e); the EC32's PSRAM burst figure 308 MB/s beside 133 MHz × 16 bits (14e); the Add-on boards guide's
+"P2-USB socket" naming (14c); the Breakout and Mini's "up to 2 MBaud" wireless rate, against a firmware guide outside the
+formal set (14d, G-010).
+
+### Negative control (all 14 topics)
+
+The kind-(ii) entries mapped to topics at the head of this file, written before the sweep, were each found again on their
+topic. 0 misses, so no topic was re-run.
+
+| Topic | Entries | Found in |
+|---|---|---|
+| 1 | E-034, E-041, E-042, E-043 | topics 1-5 results |
+| 2 | E-035, E-036, E-058 | topics 1-5 results |
+| 3 | E-007 | topics 1-5 results |
+| 4 | E-028 | topics 1-5 results |
+| 6 | E-037, E-038, E-053, E-055, E-062 | topics 6-10 results |
+| 7 | E-045 (and E-038) | topics 6-10 results |
+| 8 | E-014 | topics 6-10 results |
+| 10 | E-056, E-063 | topics 6-10 results |
+| 13 | E-004, E-010 | 13c: E-004 on pairs 12, 24, 35, 45 (the RTC guide against the Silicon Doc, Spin2 v55, the Hardware Manual and the Datasheet); E-010 on pairs 18, 19, 39, 40 (the Edge guides against Spin2 v55 and the Datasheet); 13b links both again |
+
+**The 2025 cross-source documents are superseded by this sweep** and carry a banner saying so:
+`central-analysis/cross-source-qa/conflicts-and-trust-zones.md` (its "NO CONFLICTS FOUND") and
+`engineering/ingestion/CROSS-SOURCE-CONNECTION-SUMMARY.md`. Whether each is kept, merged or archived is decided with
+the other superseded analysis documents. The errata summary at the head of `SOURCE-ERRATA.md` carries every entry filed by
+the sweep (`audit-errata-summary-lines.py`: CLEAN, 95 entries).

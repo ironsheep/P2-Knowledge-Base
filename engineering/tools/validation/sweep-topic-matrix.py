@@ -29,7 +29,17 @@ INPUTS
                     companions and reach checks) instead of, or as well as,
                     the CAPTURE arguments.
     --show TOPIC[:LABEL]   also print every hit line for that topic (for one
-                    document, or all), with the keyword that matched.
+                    document, or all), with the keyword that matched. TOPIC
+                    is a topic number (`13`) or a sub-topic (`13a`); a
+                    sub-topic prints exactly the lines its row of the splits
+                    table counts (topic members only, within its `documents`
+                    list if it has one). An unknown topic, sub-topic or
+                    document label is a usage error, never an empty listing.
+    --self-test     run the tool's own checks on the formal set and exit:
+                    the --show parser (good and bad forms), every sub-topic's
+                    --show listing against its splits count, a known passage
+                    each listing must reach and a document each must not
+                    list (the `self_test` block of the topic file).
     --marginal N    also print every hit line of every cell with 1 to N hit
                     lines: the cells where one stray line decides whether a
                     document is counted on a topic, for review.
@@ -181,6 +191,42 @@ def pairs(k):
     return k * (k - 1) // 2
 
 
+SHOW_SPEC = re.compile(r"^(\d+)([a-z]?)(?::(.+))?$")
+
+
+def parse_show(spec):
+    """'13' -> (13, None, None); '13a:edge-mini-breakout' -> (13, 'a', 'edge-mini-breakout').
+    Raises ValueError on any other form."""
+    m = SHOW_SPEC.match(spec.strip())
+    if not m:
+        raise ValueError(f"--show {spec!r}: expected TOPIC, TOPIC:LABEL, SUBTOPIC or SUBTOPIC:LABEL "
+                         f"(e.g. 13, 13a, 13a:edge-mini-breakout)")
+    return int(m.group(1)), (m.group(2) or None), m.group(3)
+
+
+def sub_hit_lines(content, hits, tid, st, min_hits):
+    """label -> hit lines (lineno, path, pattern, text) of one sub-topic.
+
+    A document is listed only if it is a member of the parent topic (a
+    sub-topic lies inside its topic) and, when the sub-topic names a
+    `documents` list, is in it. The splits table, the groups sum and --show
+    all count through this one function, so they cannot disagree."""
+    out = {}
+    for label, lines in content.items():
+        if st.documents and label not in st.documents:
+            continue
+        if hits[label][tid] < min_hits:
+            continue
+        hl = []
+        for n, t, p in lines:
+            pat = st.match(t)
+            if pat:
+                hl.append((n, p, pat, t))
+        if len(hl) >= min_hits:
+            out[label] = hl
+    return out
+
+
 class Sections:
     """stdout filter: prints only the report sections asked for."""
 
@@ -208,7 +254,11 @@ def main():
     ap.add_argument("--groups", default="")
     ap.add_argument("--sections", default="")
     ap.add_argument("--root", default=str(here.parents[2]))
+    ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
+    if args.self_test:
+        args.formal_set = True
+        args.sections = "selftest,controls"
 
     out = Sections(sys.stdout, set(args.sections.split(",")) if args.sections else None)
     sys.stdout = out
@@ -289,6 +339,25 @@ def run(args, here, out):
         del content[label]
     if unread:
         out.stream.write(f"\nDocuments NOT READ (no capture found; not in the matrix): {', '.join(unread)}\n")
+    show_specs = []
+    for spec in args.show:
+        try:
+            tid, sid, lab = parse_show(spec)
+        except ValueError as exc:
+            sys.stderr.write(f"{exc}\n")
+            return 1
+        if tid not in topics:
+            sys.stderr.write(f"--show {spec}: no topic {tid} (topics: {', '.join(map(str, sorted(topics)))})\n")
+            return 1
+        if sid and sid not in subtopics.get(tid, {}):
+            have = ", ".join(f"{tid}{s}" for s in subtopics.get(tid, {})) or "none"
+            sys.stderr.write(f"--show {spec}: topic {tid} has no sub-topic {sid} (sub-topics: {have})\n")
+            return 1
+        if lab and lab not in docs:
+            sys.stderr.write(f"--show {spec}: no document labelled {lab!r} in this run\n")
+            return 1
+        show_specs.append((tid, sid, lab))
+
     print(f"\nDocuments read: {len(docs)}", end="")
     exp = cfg.get("expected_document_count")
     if args.formal_set and exp is not None:
@@ -370,15 +439,9 @@ def run(args, here, out):
             placed[tid] = set()
             for sid, st in subs.items():
                 speak = []
-                for label, lines in content.items():
-                    if st.documents and label not in st.documents:
-                        continue
-                    if hits[label][tid] < min_hits:
-                        continue  # a sub-topic lies inside its topic
-                    n = sum(1 for _, t, _ in lines if st.match(t))
-                    if n >= min_hits:
-                        speak.append(f"{label} ({n})")
-                        placed[tid].add(label)
+                for label, hl in sub_hit_lines(content, hits, tid, st, min_hits).items():
+                    speak.append(f"{label} ({len(hl)})")
+                    placed[tid].add(label)
                 k = len(speak)
                 split_total[tid] += pairs(k)
                 print(f"| {tid} | {sid} | {st.name} | {k} | {', '.join(speak) or '—'} | {pairs(k)} |")
@@ -401,15 +464,7 @@ def run(args, here, out):
         for tid, subs in subtopics.items():
             s = 0
             for st in subs.values():
-                k = 0
-                for label, lines in content.items():
-                    if st.documents and label not in st.documents:
-                        continue
-                    if hits[label][tid] < min_hits:
-                        continue
-                    if sum(1 for _, t, _ in lines if st.match(t)) >= min_hits:
-                        k += 1
-                s += pairs(k)
+                s += pairs(len(sub_hit_lines(content, hits, tid, st, min_hits)))
             split_pairs[tid] = s
         print("\n## Topic groups: cells, passages and pairs summed\n")
         print("| Topics | Cells (documents x topics that speak) | Passages | Pairs, unsplit | Pairs, splits applied |")
@@ -471,14 +526,18 @@ def run(args, here, out):
 
     # --- show -------------------------------------------------------------------
     out.current = "show"
-    for spec in args.show:
-        tid_s, _, lab = spec.partition(":")
-        tid = int(tid_s)
-        print(f"\n## Hit lines, topic {tid}{' / ' + lab if lab else ''}\n")
-        for label in docs:
+    for tid, sid, lab in show_specs:
+        if sid:
+            listing = sub_hit_lines(content, hits, tid, subtopics[tid][sid], min_hits)
+        else:
+            listing = {l: hit_lines.get((l, tid), []) for l in docs}
+        print(f"\n## Hit lines, topic {tid}{sid or ''}{' / ' + lab if lab else ''}\n")
+        if lab and lab not in listing:
+            print(f"({lab} does not speak to {tid}{sid or ''})")
+        for label, hl in listing.items():
             if lab and label != lab:
                 continue
-            for n, p, pat, t in hit_lines.get((label, tid), []):
+            for n, p, pat, t in hl:
                 print(f"{label}:{n}: [{pat}] {t.strip()[:160]}")
 
     status = status_box[0]
@@ -534,9 +593,82 @@ def run(args, here, out):
         if not ok:
             status = 2
 
+    if args.self_test:
+        out.current = "selftest"
+        st_status = self_test(cfg, content, hits, topics, subtopics, min_hits, kvals)
+        status = max(status, st_status)
+
     if missing and status == 0:
         status = 3
     return status
+
+
+def self_test(cfg, content, hits, topics, subtopics, min_hits, kvals):
+    """The tool's own checks; prints PASS/FAIL lines and returns 0 or 2."""
+    print("\n## Self-test\n")
+    fails = 0
+
+    def report(ok, what):
+        nonlocal fails
+        print(f"- {'PASS' if ok else 'FAIL'} {what}")
+        if not ok:
+            fails += 1
+
+    # 1. the --show parser: forms it must accept, forms it must refuse
+    for spec, want in (("13", (13, None, None)), ("13a", (13, "a", None)),
+                       ("13a:edge-mini-breakout", (13, "a", "edge-mini-breakout")),
+                       ("8:silicon-doc", (8, None, "silicon-doc"))):
+        try:
+            got = parse_show(spec)
+        except ValueError:
+            got = "refused"
+        report(got == want, f"parse_show({spec!r}) = {got} (want {want})")
+    for spec in ("13A", "a13", "13ab", "", "13:", "8 a"):
+        try:
+            parse_show(spec)
+            report(False, f"parse_show({spec!r}) accepted (want refused)")
+        except ValueError:
+            report(True, f"parse_show({spec!r}) refused")
+
+    block = cfg.get("self_test") or {}
+    if not block:
+        report(False, "the topic file has no `self_test` block")
+        return 2
+
+    # 2. the split total, recomputed through sub_hit_lines, equals the recorded one
+    total = sum(pairs(k) for k in kvals.values())
+    for tid, subs in subtopics.items():
+        total -= pairs(kvals[tid])
+        total += sum(pairs(len(sub_hit_lines(content, hits, tid, st, min_hits))) for st in subs.values())
+    want = block.get("split_total")
+    report(total == want, f"split total through sub_hit_lines = {total} (recorded {want})")
+
+    # 3. known passages each sub-topic listing must reach (positive), and
+    #    documents it must not list (negative); a reach is a listed line within
+    #    `window` lines of the line holding the text
+    window = int(block.get("window", 0))
+    for case in block.get("must_reach") or []:
+        tid, sid, _ = parse_show(str(case["show"]))
+        st = subtopics[tid][sid] if sid else topics[tid]
+        if sid:
+            listing = sub_hit_lines(content, hits, tid, st, min_hits).get(case["doc"], [])
+        else:
+            listing = [(n, p, None, t) for n, t, p in content.get(case["doc"], []) if topics[tid].match(t)]
+        where = [n for n, t, _ in content.get(case["doc"], []) if case["text"] in t]
+        if not where:
+            report(False, f"{case['show']} {case['doc']}: text not found: {case['text']!r}")
+            continue
+        listed = [n for n, _, _, _ in listing]
+        near = [m for m in listed if abs(m - where[0]) <= window]
+        report(bool(near), f"{case['show']} reaches {case['doc']}:{where[0]} ({case['text']!r})"
+                           f"{' at :' + str(near[0]) if near else ''}")
+    for case in block.get("must_not_list") or []:
+        tid, sid, _ = parse_show(str(case["show"]))
+        listing = sub_hit_lines(content, hits, tid, subtopics[tid][sid], min_hits)
+        report(case["doc"] not in listing, f"{case['show']} does not list {case['doc']}")
+
+    print(f"\nSelf-test: {'CLEAN' if not fails else f'{fails} FAIL'}")
+    return 2 if fails else 0
 
 
 if __name__ == "__main__":

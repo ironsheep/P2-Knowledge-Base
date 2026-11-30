@@ -1,5 +1,12 @@
 # Cross-Source Connection Summary
 
+> **SUPERSEDED (2026-11-30) — do not cite.** The cross-source pass of record for the formal Parallax
+> documents is the formal-set conflict sweep, `engineering/ingestion/central-analysis/FORMAL-SET-CONFLICT-SWEEP.md`
+> (every pair of the 25 formal documents compared on 14 topics; conflicts filed in
+> `engineering/ingestion/SOURCE-ERRATA.md`). The 2025 ticks and coverage figures below were never backed
+> by a pairwise comparison. This file is kept as written until its retirement (keep, merge, archive) is
+> decided.
+
 **Created**: 2025-09-02  
 **Purpose**: Track all cross-source analysis connections completed
 

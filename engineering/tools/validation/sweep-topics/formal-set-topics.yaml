@@ -360,6 +360,13 @@ topics:
           - '\bslew\b'
           - '\b(rise|fall) times?\b'
           - '\b(DC|AC) characteristics\b'
+          # the row labels of the board guides' "Recommend and Absolute
+          # Maximum Ratings" tables, counted in this sub-topic only (the
+          # narrative captures print one cell per line, so the table title is
+          # 20+ lines from the RESn and I/O-pin rows)
+          - '\bany I/O pin\b'
+          - '\breset input\b'
+          - '\bper I/O pin\b'
       b:
         name: drive modes and strengths (HHH/LLL, the drive ladder)
         exact_case:
@@ -448,9 +455,13 @@ topics:
         exact_case:
           - '\b(DTR|RES|RESn|TX|RX|DI|DO)\b'
           - '\bP6[23]\b'
+          - '\bWX\b'
         any_case:
           - '\bprop ?plug\b'
           - '\bprogramming (header|port)\b'
+          # programming over the WX module: the P56-P63 header's purpose
+          - '\bwireless(ly)?\b'
+          - '\bwi-?fi\b'
       e:
         name: board power inputs, regulators and indicator LEDs
         documents: [p2-eval-board, edge-standard-module, edge-32mb-module, edge-module-breadboard, edge-breakout-board, edge-mini-breakout]
@@ -573,6 +584,27 @@ controls:
     capture: engineering/ingestion/sources/propplug-rev-e/propplug-rev-e-text.txt
     topic: 12
     expect: zero
+
+# The tool's --self-test: the split total it must recompute, and passages a
+# topic or sub-topic listing (--show) must reach within `window` lines (a
+# known instance each listing has to find), and documents a sub-topic must
+# not list (its `documents` restriction). The must_reach passages are the
+# board facts handed to topics 13 and 14 by the topics 6-10 sweep.
+self_test:
+  split_total: 1379
+  window: 2
+  must_reach:
+    - {show: 13a, doc: edge-standard-module, text: 'Reset input, active low'}
+    - {show: 13a, doc: edge-breakout-board, text: 'Reset input, active low'}
+    - {show: 13a, doc: edge-mini-breakout, text: 'Reset input, active low'}
+    - {show: 13c, doc: spin2-v55, text: "early P2 Edge modules which don't have serial pull-ups"}
+    - {show: 14d, doc: edge-module-breadboard, text: '#34020S'}
+    - {show: 14d, doc: edge-module-breadboard, text: '#32420S'}
+    - {show: 14d, doc: edge-module-breadboard, text: 'Programming Header Pin Assignments'}
+  must_not_list:
+    - {show: 14b, doc: silicon-doc}
+    - {show: 14e, doc: propplug-rev-e}
+    - {show: 14c, doc: p2-datasheet}
 
 # Reach checks: for each document-against-document erratum, the passage in
 # each of its documents (found by a string the capture prints) must have a

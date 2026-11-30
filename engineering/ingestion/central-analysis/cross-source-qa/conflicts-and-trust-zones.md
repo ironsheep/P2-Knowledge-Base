@@ -1,5 +1,12 @@
 # Source Conflicts and Trust Zones Analysis
 
+> **SUPERSEDED (2026-11-30) — do not cite.** Its "NO CONFLICTS FOUND" is wrong. The formal-set conflict
+> sweep, `engineering/ingestion/central-analysis/FORMAL-SET-CONFLICT-SWEEP.md`, compared every pair of the
+> 25 formal Parallax documents on 14 topics, and the conflicts it found are filed in
+> `engineering/ingestion/SOURCE-ERRATA.md`. Trust between sources is governed by
+> `engineering/ingestion/AUTHORITATIVE-SOURCES.md`. This file is kept as written until its retirement
+> (keep, merge, archive) is decided.
+
 *Identifying discrepancies and establishing trust hierarchies*
 *Date: 2025-08-14*
 
