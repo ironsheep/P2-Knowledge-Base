@@ -299,7 +299,7 @@ attention entry) is linked from 8a pairs 2, 5, 6, 7, 8 and 8b pairs 2, 4.
 | T8bc G-040 addition | G-040 | the windows count the current clock after `Prop_Clk` |
 | T9 NEW-1 | **E-084** | |
 | T10 NEW-1 · NEW-2 · NEW-3 | **E-087 · E-088 · E-089** | NEW-2 kept apart from NEW-1: its fix is a figure, not a condition |
-| T10 GAP-NEW-1 · GAP-NEW-2 · GAP-NEW-3 | not filed | the Silicon Doc states the GETBRK layout and the MSB rule (EF-155 confirms the level reading); D[3] on the 8-cog part has no code need |
+| T10 GAP-NEW-1 · GAP-NEW-2 · GAP-NEW-3 | not filed | the Silicon Doc states the GETBRK layout and the MSB rule (EF-155 confirms the level reading); D[3] on the 8-cog part has no code need · *2026-12-01:* the layout's CT1/CT3 flag bits against the document's own event numbers is filed as **E-096** (with G-050, F-736), from the from-Chip register sprint |
 | Additions | E-001, E-004, E-005, E-014, E-017, E-024, E-029, E-030, E-037, E-038, E-040, E-045, E-055 | further sides and current-capture locators |
 
 **Observed, not filed** (each recorded in its topic file): the "5 ranges, 2 sources" ADC feature line against Rev C's

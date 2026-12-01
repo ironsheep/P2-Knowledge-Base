@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-736`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-742`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -77,6 +77,116 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the from-Chip study (2026-12-01) — F-736 … F-741
+
+Source: the from-Chip study (`engineering/analysis/2026-12-01-from-chip-study/STUDY.md`, S4, S6, S7) and its
+Silicon Doc self-check (`…/sd-self-check.md`, NEW-1, NEW-2, NEW-4), filed under the register sprint plan
+`engineering/planning/FROM-CHIP-FINDINGS-REGISTER-SPRINT-PLAN.md` §1, §2, §6. The from-Chip inputs are hints and
+ground nothing here; each finding rests on the Parallax document, the assembler, or a bench entry it names. Every
+served line below was opened by the register's writer. The YAML is held (header), so each is decided into the
+held batch.
+
+### F-736 — the GETBRK page serves the Silicon Doc's CT-flag bits, one half of the document's own self-contradiction (E-096) — `CONFIRMED` (found 2026-12-01, E-096)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`language/pasm2/getbrk.yaml:46-47` serves "D[03] CT passed CT1, D[02] CT passed CT2, D[01] CT passed CT3". That is
+the Silicon Doc's GETBRK layout (`silicon-doc-text.txt:2581`-`:2583`). The same document numbers CT1 as event 1 and
+CT3 as event 3 (`:2040`, `:2042`), and no source settles which order the register follows (G-050).
+Code-difference test: met. A program testing D[01] for CT1 reads CT3 if the served half is wrong.
+Class search `grep -rnE "event-trap|D\[0?[13]\][^,;]{0,25}CT|bit ?[13][^,;]{0,15}CT.?passed" deliverables/ai/P2
+--include=*.yaml`: `getbrk.yaml:40`, `:46-47`, `:94`, `debug_interrupt.yaml:218`; only `getbrk.yaml:46-47` state a CT
+flag's bit. Not counted: the event-number lines (`event_system.yaml:30`, `:32`; `interrupts.yaml:89`;
+`event_interrupt_config.yaml:89`, `:91`; and the other "CT-passed-CT1/CT3" names), which serve the event list both
+halves share.
+**Proposed correction:** mark the D[03]/D[01] assignment unknown, citing both halves (SD:2581-2583 and SD:2040,
+:2042), until VO-J-089 runs; the other fourteen flags stand. This follows the KB-YAML carve-out
+(`.claude/doctrine-overlay.md`) and replaces the study's "the served page follows the document".
+
+### F-737 — the pulse-mode page serves the Silicon Doc's "0-0-1" example, one half of the document's own self-contradiction (E-097) — `CONFIRMED` (found 2026-12-01, E-097)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml:27` serves "X=$0002_0003: 3-clock period, high for 1
+clock (pattern: 0-0-1)", and the example code's comments `:84` ("Generate 0-0-1 pattern") and `:90` ("0-0-1
+repeating") repeat it. The Silicon Doc's rule (`:3972`, `:3974`) gives 1-0-0 for the same X; its example gives
+0-0-1 (`:3980`); the Hardware Manual carries both (`:1103`, `:1106`). Which the pin does is G-051.
+Code-difference test: met. A program that aligns work to the pulse's high clock aligns to the wrong clock if the
+served half is wrong.
+Class search `grep -rnE "0-0-1|1-0-0|high first|starts high" deliverables/ai/P2 --include=*.yaml`: the three lines
+above only. Adjacent, not counted: `:46` ("Starts at next base period after Y written") states the start, not the
+order.
+**Proposed correction:** `:27` states the period and the high time (one clock) and marks the order within the
+period unknown, citing both halves, until VO-J-091 runs; `:84` and `:90` drop the order from the comments.
+
+### F-738 — the LOC pages serve the relative field's unit in cog as silicon behaviour; it is the assembler's encoding (CP-031), and no bench has run it — `CONFIRMED` (found 2026-12-01, from-Chip study S6)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`language/pasm2/loc.yaml:14-15` ("address = PC + A, where A counts longs in cog and bytes in hub") and
+`language/pasm2/concepts/branch_addressing.yaml:82-86` (`loc_relative`, `unit_in_cog: "longs"`, `unit_in_hub:
+"bytes"`) state what the silicon does with the field. The only ground is CP-031 (`COMPILE-PROOFS.md:1278`), a
+layout proof: it shows what the assembler writes, and says itself that it does not show what silicon does. `loc.yaml:19`
+names it as the unit's source. The Silicon Doc groups LOC with JMP's 20-bit form (`silicon-doc-text.txt:5559-5568`)
+and states no unit for LOC. No EF measures LOC (`EF-INDEX.md` has LOC only in lock rows).
+Code-difference test: met. A cog program that computes an address from a relative LOC relies on the unit.
+Class search `grep -rn 'LOC' deliverables/ai/P2 --include=*.yaml | grep -i 'long\|byte'`, lock/block/local/clock
+hits set aside, plus `grep -rn 'unit_in_cog\|longs in cog'`: `loc.yaml:14`, `branch_addressing.yaml:85` (with `:86`).
+Not counted: `concepts/instruction_encoding_key.yaml:163` (the CSV's "If R = 1 then PC += A", no unit),
+`branch_addressing.yaml:114` (the JMP and S-branch source), `architecture/cog_state.yaml:306` (no unit).
+**Proposed correction:** keep the encoding as the assembler's (CP-031) and say so; mark the silicon's use of the field
+unproven until VO-J-090 runs. If the bench disagrees with CP-031, add a PNut-TS punch-list item.
+
+### F-739 — the block-move page serves WMLONG with an immediate D; WMLONG has no immediate-D form (E-098) — `CONFIRMED` (found 2026-12-01, E-098)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`language/pasm2/concepts/setq_block_ops.yaml:188` ("SETQ + WRLONG/WMLONG with an immediate D") and `:198`
+("WRLONG/WMLONG, which write register longs, lookup RAM longs or an immediate value into hub RAM") follow the
+Silicon Doc's fast-block-move prose (`:3269`). WMLONG's encoding has no L bit (`:3145`, `:5136`), and pnut-ts
+v1.55.12 refuses `wmlong #5, ptra` (E-098). `wmlong.yaml:2` already serves the register-D form.
+Code-difference test: met. A generator following `:188` emits a WMLONG fill that does not assemble.
+Class search `grep -rn -i 'wmlong' deliverables/ai/P2 --include=*.yaml | grep -i 'immediate\|#D\|D/#\|filler\|fill'`:
+`setq_block_ops.yaml:188`, `:198`, and `:199` (the source line, which quotes the prose).
+**Proposed correction:** `:188` and `:198` name WRLONG alone for the immediate fill; `:199` keeps the quote and adds
+that WMLONG's encoding (SD:3145) has no immediate D (E-098).
+
+### F-740 — "results 55 clocks later" is served on 72 lines as the CORDIC latency; the Silicon Doc's own overlap demo counts 52 (E-099) — `CONFIRMED` (found 2026-12-01, E-099)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+The served figure follows the prose (SD:184, :3315). The same document's demo, on its own legend, has command 00
+handed off at clock 2 and its result ready at 54 (SD:3441-3442, :3445, :3466). No bench measures the latency
+(G-052).
+Code-difference test: met. Overlapped code reads results with no wait at a count fixed by this figure.
+Class search `grep -rnE -i '55 clocks|55-clock|fifty-five|latency_clocks: 55|55 cycles|55-cycle'
+deliverables/ai/P2 --include=*.yaml`: 72 lines in 17 files: `architecture/cordic.yaml:22`, `:27`, `:208`, `:210`;
+`architecture/cog.yaml:162`, `:224`; `architecture/p2-architecture-mental-model.yaml:98`;
+`application-notes/p2an002-cordic-for-real-work.yaml:36`, `:44`, `:82`, `:103`, `:114`;
+`guides/pasm2-getting-started.yaml:591`; `language/pasm2/concepts/cordic_solver.yaml:15`, `:74`, `:122`, `:161`;
+`language/pasm2/qdiv.yaml:14`, `:25`, `:64`, `:80`, `:90`, `:112`; `qexp.yaml:14`, `:21`, `:31`, `:41`, `:56`;
+`qfrac.yaml:14`, `:27`, `:58`, `:68`, `:91`; `qlog.yaml:15`, `:22`, `:30`, `:36`, `:42`, `:55`; `qmul.yaml:13`,
+`:18`, `:32`, `:44`, `:60`, `:102`; `qrotate.yaml:15`, `:31`, `:47`, `:61`, `:75`, `:98`; `qsqrt.yaml:13`, `:19`,
+`:35`, `:47`, `:61`, `:69`, `:85`, `:95`, `:116`; `qvector.yaml:14`, `:20`, `:30`, `:42`, `:62`;
+`language/spin2/concepts/cordic_solver.yaml:113`, `:125`; `language/spin2/concepts/floating_point.yaml:115`, `:116`,
+`:117`, `:210`; `language/spin2/constructs/inline_pasm.yaml:145`. The `54-stage`/`54 clocks long` lines state the
+pipeline, which E-099 does not dispute.
+**Proposed correction:** the canonical `architecture/cordic.yaml:22` (`result_latency`) keeps the attributed 55 and
+adds that the same document's overlap demo counts 52 (E-099), the figure unproven until VO-J-097 runs; the other 70
+lines keep the attributed Parallax figure and, where they state it as a fact of their own, point at
+`cordic.yaml` for the open question. When the bench speaks, every line follows it.
+
+### F-741 — five instruction pages serve the PTR index as "5-bit"; a non-updating PTR offset is six bits, -32..+31 (E-101) — `CONFIRMED` (found 2026-12-01, E-101)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`language/pasm2/rdlong.yaml:39`, `wrlong.yaml:40`, `wrword.yaml:32`, `wrbyte.yaml:30`, `wmlong.yaml:39` ("a PTR
+expression with a 5-bit scaled index (PTRx {[index5]})") and `concepts/addressing_modes.yaml:110` follow the Silicon
+Doc's summary (SD:3158, :3164). The same section gives non-updating offsets INDEX6, -32..+31 (SD:3171, :3178), and
+pnut-ts v1.55.12 accepts `ptra[-32]` and `ptra[31]` and refuses `[-33]` and `[32]` ("must range from -32 to 31");
+the 5-bit field is the `++`/`--` step, 1..16 (SD:3172, :3179). `addressing_modes.yaml:46` and `:119` already serve
+-32..+31.
+Code-difference test: met. A generator holding to five bits refuses offsets -32..-17 and 16..31 that assemble.
+Class search `grep -rn -i '5-bit scaled\|index5\|5-bit.*index\|index.*5-bit\|five-bit' deliverables/ai/P2
+--include=*.yaml`: the six lines above.
+**Proposed correction:** the six lines read "a PTR expression with a scaled index (-32..+31, or 1..16 with `++`/`--`)".
 
 ---
 
@@ -439,8 +549,17 @@ Not filed, and why. (1) Citation-only candidates where no served wording changes
 > **KB decision:** in batch v1.26.1
 The batch is held (header); rewrite the version here when Stephen picks it. **Stephen's ruling is needed on the wording of the erratum** (`engineering/ingestion/AUTHORITATIVE-SOURCES.md` §1.6): whether E6 widens to the three DAC smart-pin modes under one title, or is split. The second reader's note, a fit and not a ruling: across the three modes the data show one trigger (TT bit 0 clear, OUT high, a DAC smart mode) and one workaround (TT bit 0 set), which is the test for one erratum, not three.
 EF-219: `%00010` and `%00011`, TT = `%00`, OUT high, on P4 (P4..P7 group) and P2 (P0..P3 group), 4 of 4 runs: the pin's read state read 0 in 20 of 20 samples and `RQPIN` 0 for each of 20 completed periods, exactly as with OUT low, while the same pin left undriven under a running ADC read about half scale (2,051..2,219 of 4,096); TT = `%01` OUT high read 2,062..2,216 and `RQPIN` 129..133 of 256. EF-220: the same for `%00001` on P2/P3 (EF-071's result on a second pair, read state and `RQPIN`). EF-221: in the ADC-off conditions (OUT low at TT `%00` or `%01`, OUT high at TT `%00`) IN still rose (two rises after an `AKPIN`, each within the 200,000-clock wait, 90 of 90 accumulations) and `RQPIN` returned 0; the observation is "reads as OUT low", not "the ADC is not running" (the pin's own voltage was not measured, and U covers a floating pin only). Tested region: TT `%00` against `%01` only (`%1x` not tested), `P_DAC_990R_3V` only, X = 256 and Y = `$8080` for the dither modes, X = 0 and Y = 0 for noise, one board, 200 MHz, no load on the pin. The EF-071 workaround's ADC half (TT bit 0 set, OUT high runs the ADC) is shown in all three modes on both observables; its second half, "the DAC then drives the pin while the ADC runs", is **not shown by any run** (F-699).
-Class search `grep -rnE "OUT Needs TT|out_needs_tt|dac_smart_pin_mode_out|\bE6\b" deliverables/ai/P2 --include=*.yaml`: 7 hit lines in 3 files, all opened: `architecture/silicon_errata.yaml:21`, `:28` (alias lists), `:103-104` (the key and the title "In the DAC-Noise Smart-Pin Mode, OUT Needs TT Bit 0 to Run the ADC"); `architecture/smart_pins.yaml:26` (the title mirrored) and `:415` (the key `out_needs_tt_bit0_to_run_adc`); `language/spin2/methods/wrpin.yaml:147` (the key). Served text: `silicon_errata.yaml:105` "The other DAC smart-pin modes (%00010 and %00011) were not tested: Parallax's documents give them the same OUT-enables-ADC rule, and whether they behave as %00001 does is not documented." (stale: tested); `:106` "Raising OUT does not start the ADC; the pin reads exactly as with OUT low. Of the TT settings, only %00 and %01 were tested; %1x was not." (the `%1x` half stands); `:107` "The DAC then drives the pin while the ADC runs." (F-699); `:115-116` sources EF-071 and the SD `%TT` table. The Parallax documents also conflict with each other here: SD:3800 "0x = OUT enables ADC in DAC_MODE" against HM:905 "0x | OUT enables DAC in DAC_MODE"; the runs read the ADC half only.
-**Proposed correction (for Stephen's ruling):** `:105` loses "were not tested" and "is not documented" and states the measured modes, pins and region above (EF-219, EF-220); `:106` can add that `RQPIN` (PASM2 `RQPIN`/`RDPIN`) returns 0 for each completed period while IN still rises (EF-221), and keeps "%1x was not [tested]"; the title at `:104` and `smart_pins.yaml:26` and the key names follow his ruling on scope; sources add EF-219 .. EF-221. Nothing here states the DAC drives the pin (F-699).
+Class search `grep -rnE "OUT Needs TT|out_needs_tt|dac_smart_pin_mode_out|\bE6\b" deliverables/ai/P2 --include=*.yaml`: 7 hit lines in 3 files, all opened: `architecture/silicon_errata.yaml:21`, `:28` (alias lists), `:103-104` (the key and the title "In the DAC-Noise Smart-Pin Mode, OUT Needs TT Bit 0 to Run the ADC"); `architecture/smart_pins.yaml:26` (the title mirrored) and `:415` (the key `out_needs_tt_bit0_to_run_adc`); `language/spin2/methods/wrpin.yaml:147` (the key). The search was keyed on the title's words, so it missed a second
+alias in other words: `architecture/smart_pins.yaml:27` ("DAC mode OUT does not start ADC", found 2026-12-01 by the
+from-Chip study S5). It states the erratum as a general rule of "DAC mode", but the rule was measured only in the
+three DAC smart-pin modes (EF-071, EF-219, EF-220); the DAC with the smart pin off (`smart_pins.yaml:400-401`) was not
+tested (F-697). Alias search for E6's rule in other words, `grep -nE -i "OUT.*ADC|ADC.*OUT|does not start"` on
+`architecture/smart_pins.yaml` and `architecture/silicon_errata.yaml` (2026-12-01): `smart_pins.yaml:26`, `:27`, and
+`silicon_errata.yaml:104`-`:106` are E6's title, alias and text; `smart_pins.yaml:400`, `:401`, `:413`, `:415`,
+`:416` and `silicon_errata.yaml:116` state the documents' `%TT` rule or its key and source, not an alias; no third
+alias. Served text: `silicon_errata.yaml:105` "The other DAC smart-pin modes (%00010 and %00011) were not tested: Parallax's documents give them the same OUT-enables-ADC rule, and whether they behave as %00001 does is not documented." (stale: tested); `:106` "Raising OUT does not start the ADC; the pin reads exactly as with OUT low. Of the TT settings, only %00 and %01 were tested; %1x was not." (the `%1x` half stands); `:107` "The DAC then drives the pin while the ADC runs." (F-699); `:115-116` sources EF-071 and the SD `%TT` table. The Parallax documents also conflict with each other here: SD:3800 "0x = OUT enables ADC in DAC_MODE" against HM:905 "0x | OUT enables DAC in DAC_MODE"; the runs read the ADC half only.
+**Proposed correction (for Stephen's ruling):** `:105` loses "were not tested" and "is not documented" and states the measured modes, pins and region above (EF-219, EF-220); `:106` can add that `RQPIN` (PASM2 `RQPIN`/`RDPIN`) returns 0 for each completed period while IN still rises (EF-221), and keeps "%1x was not [tested]"; the title at `:104` and `smart_pins.yaml:26` and the key names follow his ruling on scope; the alias
+`smart_pins.yaml:27` follows the same retitle and names the DAC smart-pin modes, not "DAC mode"; sources add EF-219 .. EF-221. Nothing here states the DAC drives the pin (F-699).
 **Stephen's ruling (2026-11-13): one erratum across all three DAC smart-pin modes, retitled** (option A of: one widened erratum / a separate entry per mode / delete the stale line only). E6 keeps its number; its title at `:104` and the mirror at `smart_pins.yaml:26` name the DAC smart-pin modes `%00001`–`%00011`, not DAC-noise only; the key names follow the title; `:105` states the measured modes, pins and region; "the DAC then drives the pin" is grounded on the `%TT` table (SD:3797), not on EF-071, in the same edit (F-699).
 
 ### F-697 — the DAC-mode pages and `smart_pins.yaml` say the behaviour of `%00010` and `%00011` at TT = `%00` is "not documented" or "not tested"; EF-219 measures it, and `wrpin.yaml` already serves the three-mode claim on a one-mode source — `CONFIRMED` (found 2026-11-13, EF-219, EF-220)

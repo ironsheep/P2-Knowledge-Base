@@ -3,7 +3,7 @@
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
 > `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
 >
-> **Next erratum ID: `E-096`**
+> **Next erratum ID: `E-102`**
 
 ## Errata by kind  ‹summary; points at the entries, restates nothing›
 
@@ -20,123 +20,129 @@ the list of document-against-document conflicts (Stephen, 2026-11-25).
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-003 | `RESOLVED` | 356 | Hardware Manual Table 10's 350 MHz VCO note against its own PLL Example | (ii) Datasheet, Silicon Doc |
-| E-008 | `RESOLVED` | 523 | Motor-driver guide's p.10 pin table against its own p.5 pinout | — |
-| E-009 | `RESOLVED` | 548 | Eval Board guide's "90 x 90 cm" against its own drawing's units | — |
-| E-011 | `RESOLVED` | 865 | Spin2 v55 LOGIC prose RFBYTE against its own example's WFBYTE | (ii) Silicon Doc |
-| E-012 | `CONFIRMED` | 706 | Hub-address operand list omits RDLUT/WRLUT; own encoding table includes them | — |
-| E-013 | `CONFIRMED` | 729 | "In every mode, %ppp" against its own four-pin %pppp block | — |
-| E-016 | `CONFIRMED` | 628 | PASM2 ADDS prose "signed overflow" against the same page's table | — |
-| E-017 | `CONFIRMED` | 826 | Datasheet COGATN prose 8 bits against its own table D[15:0] | (ii) Silicon Doc |
-| E-018 | `CONFIRMED` | 895 | Spin2 v55 `//` row's `x // 7` against its own sibling rows | — |
-| E-019 | `CONFIRMED` | 912 | NEXT/QUIT levels: REPEAT section against Spin2 v55 version history | (iii) compiler |
-| E-024 | `CONFIRMED` | 1015 | Silicon Doc lists and denies WAITQMT; PASM2 Manual names the wrong flag | — |
-| E-026 | `CONFIRMED` | 1064 | Silicon Doc's R-bit legend against its own branch text | (ii) CSV; (iii) assembler |
-| E-027 | `CONFIRMED` | 1092 | Silicon Doc LOCKREL `00L` against its own syntax and LOCKTRY row | (ii) CSV |
-| E-032 | `CONFIRMED` | 1244 | XZERO paragraph's `%5555_5555` against its own SETXFRQ table | — |
-| E-033 | `CONFIRMED` | 1264 | 5V shunt note under Serial Host; revision history says Serial Device | — |
-| E-044 | `CONFIRMED` | 1595 | PASM2 Conditions-table wording for two rows against their own encodings | (ii) CSV |
-| E-046 | `CONFIRMED` | 1648 | Silicon Doc's ZCONT, SETXFREQ against its own XCONT, SETXFRQ | — |
-| E-047 | `CONFIRMED` | 1669 | Eight CORDIC lines `D/#,S,#` against its own QMUL line and table | (ii) the Hardware Manual repeats them |
-| E-048 | `CONFIRMED` | 1693 | Edge Mini Breakout §6 "64 pins" against its own 40-pin overview | — |
-| E-052 | `CONFIRMED` | 1793 | "Interrupts ignored during REP" against its own interrupt-branch conditions | (iv) EF-157 |
-| E-054 | `CONFIRMED` | 1844 | Silicon Doc USB example WXPN against its own WXPIN paragraph | (ii) Hardware Manual |
-| E-061 | `CONFIRMED` | 2015 | XZERO/XCONT "wait for last clock" against its own command-buffer paragraph | (iv) EF-197 |
-| E-072 | `CONFIRMED` | 2254 | Edge Module guides' "drives the 20 MHz crystal" against their own TCXO | (ii) Hardware Manual |
-| E-078 | `CONFIRMED` | 2382 | Silicon Doc HDMI example's 5 ms crystal+PLL wait against its own 10 ms table | (iii) the interpreter waits 10 ms, context |
-| E-080 | `CONFIRMED` | 2426 | ROM TAQOZ `PWM`/`SAW` mode literals against its own mode table | (ii) four chip documents |
-| E-083 | `CONFIRMED` | 2490 | Hardware Manual PWM-dither "MP[7:0]" against its own sibling modes | (ii) Silicon Doc |
-| E-089 | `CONFIRMED` | 2624 | PASM2 COGBRK page "lower 3-bits" against its own IN BRIEF D[3:0] | (ii) CSV, Datasheet, Silicon Doc |
-| E-090 | `CONFIRMED` | 2643 | Hardware Manual hub slice "lower 3 bits of its address" against its own every-8th-long | (ii) Silicon Doc, Datasheet; (iv) EF-144 consistent |
-| E-091 | `CONFIRMED` | 2665 | Datasheet Vol/Voh conditions "VDD=3.3V" against its own VDD 1.8 V | (ii) Silicon Doc, Hardware Manual, board guides |
-| E-092 | `CONFIRMED` | 2687 | Datasheet Iq conditions "P0..P64" against its own P0-63 | — |
-| E-093 | `CONFIRMED` | 2702 | Edge Mini guide's "all four" GND pads against its own pinout's three | (ii) Edge Breakout guide |
-| E-094 | `CONFIRMED` | 2721 | RTC and HD Audio guides' "dual 2x6-pin" headers against their own single socket | — |
-| E-095 | `CONFIRMED` | 2741 | Edge Breadboard guide's "#34020S" against its own #32420S | (ii) WX module guide and five guides |
+| E-003 | `RESOLVED` | 368 | Hardware Manual Table 10's 350 MHz VCO note against its own PLL Example | (ii) Datasheet, Silicon Doc |
+| E-008 | `RESOLVED` | 535 | Motor-driver guide's p.10 pin table against its own p.5 pinout | — |
+| E-009 | `RESOLVED` | 560 | Eval Board guide's "90 x 90 cm" against its own drawing's units | — |
+| E-011 | `RESOLVED` | 877 | Spin2 v55 LOGIC prose RFBYTE against its own example's WFBYTE | (ii) Silicon Doc |
+| E-012 | `CONFIRMED` | 718 | Hub-address operand list omits RDLUT/WRLUT; own encoding table includes them | — |
+| E-013 | `CONFIRMED` | 741 | "In every mode, %ppp" against its own four-pin %pppp block | — |
+| E-016 | `CONFIRMED` | 640 | PASM2 ADDS prose "signed overflow" against the same page's table | — |
+| E-017 | `CONFIRMED` | 838 | Datasheet COGATN prose 8 bits against its own table D[15:0] | (ii) Silicon Doc |
+| E-018 | `CONFIRMED` | 907 | Spin2 v55 `//` row's `x // 7` against its own sibling rows | — |
+| E-019 | `CONFIRMED` | 924 | NEXT/QUIT levels: REPEAT section against Spin2 v55 version history | (iii) compiler |
+| E-024 | `CONFIRMED` | 1027 | Silicon Doc lists and denies WAITQMT; PASM2 Manual names the wrong flag | — |
+| E-026 | `CONFIRMED` | 1076 | Silicon Doc's R-bit legend against its own branch text | (ii) CSV; (iii) assembler |
+| E-027 | `CONFIRMED` | 1104 | Silicon Doc LOCKREL `00L` against its own syntax and LOCKTRY row | (ii) CSV |
+| E-032 | `CONFIRMED` | 1256 | XZERO paragraph's `%5555_5555` against its own SETXFRQ table | — |
+| E-033 | `CONFIRMED` | 1276 | 5V shunt note under Serial Host; revision history says Serial Device | — |
+| E-044 | `CONFIRMED` | 1607 | PASM2 Conditions-table wording for two rows against their own encodings | (ii) CSV |
+| E-046 | `CONFIRMED` | 1660 | Silicon Doc's ZCONT, SETXFREQ against its own XCONT, SETXFRQ | — |
+| E-047 | `CONFIRMED` | 1681 | Eight CORDIC lines `D/#,S,#` against its own QMUL line and table | (ii) the Hardware Manual repeats them |
+| E-048 | `CONFIRMED` | 1705 | Edge Mini Breakout §6 "64 pins" against its own 40-pin overview | — |
+| E-052 | `CONFIRMED` | 1805 | "Interrupts ignored during REP" against its own interrupt-branch conditions | (iv) EF-157 |
+| E-054 | `CONFIRMED` | 1856 | Silicon Doc USB example WXPN against its own WXPIN paragraph | (ii) Hardware Manual |
+| E-061 | `CONFIRMED` | 2027 | XZERO/XCONT "wait for last clock" against its own command-buffer paragraph | (iv) EF-197 |
+| E-072 | `CONFIRMED` | 2266 | Edge Module guides' "drives the 20 MHz crystal" against their own TCXO | (ii) Hardware Manual |
+| E-078 | `CONFIRMED` | 2394 | Silicon Doc HDMI example's 5 ms crystal+PLL wait against its own 10 ms table | (iii) the interpreter waits 10 ms, context |
+| E-080 | `CONFIRMED` | 2438 | ROM TAQOZ `PWM`/`SAW` mode literals against its own mode table | (ii) four chip documents |
+| E-083 | `CONFIRMED` | 2502 | Hardware Manual PWM-dither "MP[7:0]" against its own sibling modes | (ii) Silicon Doc |
+| E-089 | `CONFIRMED` | 2636 | PASM2 COGBRK page "lower 3-bits" against its own IN BRIEF D[3:0] | (ii) CSV, Datasheet, Silicon Doc |
+| E-090 | `CONFIRMED` | 2655 | Hardware Manual hub slice "lower 3 bits of its address" against its own every-8th-long | (ii) Silicon Doc, Datasheet; (iv) EF-144 consistent |
+| E-091 | `CONFIRMED` | 2677 | Datasheet Vol/Voh conditions "VDD=3.3V" against its own VDD 1.8 V | (ii) Silicon Doc, Hardware Manual, board guides |
+| E-092 | `CONFIRMED` | 2699 | Datasheet Iq conditions "P0..P64" against its own P0-63 | — |
+| E-093 | `CONFIRMED` | 2714 | Edge Mini guide's "all four" GND pads against its own pinout's three | (ii) Edge Breakout guide |
+| E-094 | `CONFIRMED` | 2733 | RTC and HD Audio guides' "dual 2x6-pin" headers against their own single socket | — |
+| E-095 | `CONFIRMED` | 2753 | Edge Breadboard guide's "#34020S" against its own #32420S | (ii) WX module guide and five guides |
+| E-096 | `CONFIRMED` | 2772 | Silicon Doc GETBRK flags CT1 at D[03], CT3 at D[01] against its own event numbers | — |
+| E-097 | `CONFIRMED` | 2797 | Silicon Doc pulse-mode example "0-0-1" against its own counting rule | (ii) the Hardware Manual repeats both halves |
+| E-098 | `CONFIRMED` | 2823 | Silicon Doc fast-block-move prose gives WMLONG an immediate D; its own encoding has no L bit | (iii) assembler |
+| E-099 | `CONFIRMED` | 2849 | Silicon Doc CORDIC "55 clocks later" against its own demo's result ready 52 clocks after the tick | — |
+| E-100 | `CONFIRMED` | 2875 | Silicon Doc CORDIC demo's ALTS comment "inc i" against its own ALTS rule | (iv) EF-066 |
+| E-101 | `CONFIRMED` | 2896 | Silicon Doc "5-bit scaled index" against its own INDEX6 -32..+31 | (iii) assembler |
 
 ### (ii) One document against another
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-004 | `RESOLVED` | 385 | RTC guide's "pull-up" tips against Spin2 v55 and Datasheet drive modes | (iv) EF-063/064, incidental |
-| E-007 | `RESOLVED` | 502 | Hardware Manual against Datasheet clock limits; resolved as framing, not an error | — |
-| E-010 | `RESOLVED` | 562 | Edge Module and Eval Board guides' "pull-ups" against Datasheet and Spin2 v55 | — |
-| E-014 | `CONFIRMED` | 751 | Silicon Doc boot steps omit microSD; Hardware Manual table has it | (iii) ROM booter listing |
-| E-028 | `CONFIRMED` | 1118 | Silicon Doc bare ORG limit `$200` against Spin2 v55 `$1F8` | (iii) assembler |
-| E-034 | `CONFIRMED` | 1290 | COGINIT S to PTRB: Silicon Doc 32 bits; Datasheet, PASM2 `S[19:0]` | (iv) EF-126; (i) the PASM2 COGINIT page sides with the Silicon Doc |
-| E-035 | `CONFIRMED` | 1324 | Post-branch instruction: Silicon Doc "four" clocks; Hardware Manual, Datasheet "five" | (iv) EF-128 |
-| E-036 | `CONFIRMED` | 1356 | CALLA/CALLB extra clock: target not long-aligned against "crosses hub long" | (i) PASM2 page against its own table; (iv) EF-130, EF-198 |
-| E-037 | `CONFIRMED` | 1388 | USB status bits [6], [3]–[0]: Silicon Doc against Hardware Manual | (iv) EF-236, EF-237 |
-| E-038 | `CONFIRMED` | 1417 | `%TT` DAC-mode rows: Silicon Doc "enables ADC" against Hardware Manual "DAC" | (iv) EF-071, EF-219, EF-220, EF-221 |
-| E-041 | `CONFIRMED` | 1530 | JNCT3 Dest field: PASM2 Manual against Silicon Doc and CSV | (i) the table's own sequence |
-| E-042 | `CONFIRMED` | 1552 | DIRZ/DIRNZ FX `CZI`: PASM2 Manual against Silicon Doc and CSV | (i) its own DIRx rows |
-| E-043 | `CONFIRMED` | 1573 | ALTB one-operand form missing: PASM2 Manual and Datasheet against CSV, Silicon Doc | (i) its own ALTx pairs |
-| E-045 | `CONFIRMED` | 1617 | DAC 3 ns impedance: Spec Sheet 75 ohm against Datasheet 120 ohm | — |
-| E-053 | `CONFIRMED` | 1820 | USB first write after DIRH: Silicon Doc waits, Hardware Manual writes first | (iv) EF-249, EF-250 |
-| E-055 | `CONFIRMED` | 1865 | Live USB WRPIN: Hardware Manual no reset against Silicon Doc DIR-low rule | (iv) EF-093 |
-| E-056 | `CONFIRMED` | 1894 | TRGINT "regardless of STALLI" (CSV, Datasheet, PASM2) against Silicon Doc STALLI hold | (iv) EF-112, EF-167 |
-| E-058 | `CONFIRMED` | 1942 | SKIPF in hub exec: tables ILLEGAL against Silicon Doc "reverts to SKIP" | (iv) EF-122, EF-166 |
-| E-062 | `CONFIRMED` | 2041 | Starting USB: one WRPIN (Silicon Doc) against one per pin (Hardware Manual) | (iv) EF-238 |
-| E-063 | `CONFIRMED` | 2063 | DEBUG BRK condition: Spin2 v55 "no effect" against Silicon Doc "gates code" | (iv) EF-085 |
-| E-069 | `CONFIRMED` | 2181 | TESTB/TESTBN C/Z `IN[D[4:0]]`: PASM2 opcode table against CSV, Datasheet | (i) its own Result line and IN BRIEF |
-| E-070 | `CONFIRMED` | 2204 | Branch clocks: tables key to where it executes; prose to where it lands | (iv) EF-152, EF-153 |
-| E-071 | `CONFIRMED` | 2231 | Board guides' 9 pF internal load against the chip documents' 15/30 pF per pin | — |
-| E-073 | `CONFIRMED` | 2275 | Leaving the PLL: keep `%PPPP`/`%CC` (Silicon Doc) against `HUBSET #$F0/#$F1` | — |
-| E-075 | `CONFIRMED` | 2316 | ROM listing's HUBSET comment layouts and "Xoroshiro128+" against the Silicon Doc | (iii) the TAQOZ words built on it |
-| E-076 | `CONFIRMED` | 2338 | Run-time CLKFREQ after HUBSET/ASMCLK: Hardware Manual against Spin2 v55 | (iii) the v55 interpreter |
-| E-077 | `CONFIRMED` | 2361 | 2022 reserved-word tables omit BYTEFIT, WORDFIT, dated v35s by Spin2 v55 | (iii) compiler |
-| E-079 | `CONFIRMED` | 2403 | USB send: Hardware Manual lower pin only against Silicon Doc `bothpins` | (i) the manual's own acknowledge rule |
-| E-081 | `CONFIRMED` | 2450 | SINC2/SINC3 settling: Silicon Doc third/fifth sample against Hardware Manual second/third period | — |
-| E-082 | `CONFIRMED` | 2470 | Async serial "up to clock/3" (Silicon Doc, Datasheet) against Spin2 v55's sysclock/1 example | — |
-| E-084 | `CONFIRMED` | 2508 | Edge Module guides' "64-bit CORDIC" against Silicon Doc, Datasheet "32-bit" | — |
-| E-085 | `CONFIRMED` | 2528 | Edge carrier guides' reset runs "the program in EEPROM" against the boot documents | (i) their own flash pin tables; (iii) ROM booter |
-| E-087 | `CONFIRMED` | 2577 | CT event "on CT = D + S" (tables) against "whenever CT passes" (Silicon Doc, Spin2 v55) | (i) PASM2 against its own POLLCT page; (iv) EF-155 |
-| E-088 | `CONFIRMED` | 2603 | Hardware Manual CT-target span 23.9 s against the $8000_0000-clock rule | — |
+| E-004 | `RESOLVED` | 397 | RTC guide's "pull-up" tips against Spin2 v55 and Datasheet drive modes | (iv) EF-063/064, incidental |
+| E-007 | `RESOLVED` | 514 | Hardware Manual against Datasheet clock limits; resolved as framing, not an error | — |
+| E-010 | `RESOLVED` | 574 | Edge Module and Eval Board guides' "pull-ups" against Datasheet and Spin2 v55 | — |
+| E-014 | `CONFIRMED` | 763 | Silicon Doc boot steps omit microSD; Hardware Manual table has it | (iii) ROM booter listing |
+| E-028 | `CONFIRMED` | 1130 | Silicon Doc bare ORG limit `$200` against Spin2 v55 `$1F8` | (iii) assembler |
+| E-034 | `CONFIRMED` | 1302 | COGINIT S to PTRB: Silicon Doc 32 bits; Datasheet, PASM2 `S[19:0]` | (iv) EF-126; (i) the PASM2 COGINIT page sides with the Silicon Doc |
+| E-035 | `CONFIRMED` | 1336 | Post-branch instruction: Silicon Doc "four" clocks; Hardware Manual, Datasheet "five" | (iv) EF-128 |
+| E-036 | `CONFIRMED` | 1368 | CALLA/CALLB extra clock: target not long-aligned against "crosses hub long" | (i) PASM2 page against its own table; (iv) EF-130, EF-198 |
+| E-037 | `CONFIRMED` | 1400 | USB status bits [6], [3]–[0]: Silicon Doc against Hardware Manual | (iv) EF-236, EF-237 |
+| E-038 | `CONFIRMED` | 1429 | `%TT` DAC-mode rows: Silicon Doc "enables ADC" against Hardware Manual "DAC" | (iv) EF-071, EF-219, EF-220, EF-221 |
+| E-041 | `CONFIRMED` | 1542 | JNCT3 Dest field: PASM2 Manual against Silicon Doc and CSV | (i) the table's own sequence |
+| E-042 | `CONFIRMED` | 1564 | DIRZ/DIRNZ FX `CZI`: PASM2 Manual against Silicon Doc and CSV | (i) its own DIRx rows |
+| E-043 | `CONFIRMED` | 1585 | ALTB one-operand form missing: PASM2 Manual and Datasheet against CSV, Silicon Doc | (i) its own ALTx pairs |
+| E-045 | `CONFIRMED` | 1629 | DAC 3 ns impedance: Spec Sheet 75 ohm against Datasheet 120 ohm | — |
+| E-053 | `CONFIRMED` | 1832 | USB first write after DIRH: Silicon Doc waits, Hardware Manual writes first | (iv) EF-249, EF-250 |
+| E-055 | `CONFIRMED` | 1877 | Live USB WRPIN: Hardware Manual no reset against Silicon Doc DIR-low rule | (iv) EF-093 |
+| E-056 | `CONFIRMED` | 1906 | TRGINT "regardless of STALLI" (CSV, Datasheet, PASM2) against Silicon Doc STALLI hold | (iv) EF-112, EF-167 |
+| E-058 | `CONFIRMED` | 1954 | SKIPF in hub exec: tables ILLEGAL against Silicon Doc "reverts to SKIP" | (iv) EF-122, EF-166 |
+| E-062 | `CONFIRMED` | 2053 | Starting USB: one WRPIN (Silicon Doc) against one per pin (Hardware Manual) | (iv) EF-238 |
+| E-063 | `CONFIRMED` | 2075 | DEBUG BRK condition: Spin2 v55 "no effect" against Silicon Doc "gates code" | (iv) EF-085 |
+| E-069 | `CONFIRMED` | 2193 | TESTB/TESTBN C/Z `IN[D[4:0]]`: PASM2 opcode table against CSV, Datasheet | (i) its own Result line and IN BRIEF |
+| E-070 | `CONFIRMED` | 2216 | Branch clocks: tables key to where it executes; prose to where it lands | (iv) EF-152, EF-153 |
+| E-071 | `CONFIRMED` | 2243 | Board guides' 9 pF internal load against the chip documents' 15/30 pF per pin | — |
+| E-073 | `CONFIRMED` | 2287 | Leaving the PLL: keep `%PPPP`/`%CC` (Silicon Doc) against `HUBSET #$F0/#$F1` | — |
+| E-075 | `CONFIRMED` | 2328 | ROM listing's HUBSET comment layouts and "Xoroshiro128+" against the Silicon Doc | (iii) the TAQOZ words built on it |
+| E-076 | `CONFIRMED` | 2350 | Run-time CLKFREQ after HUBSET/ASMCLK: Hardware Manual against Spin2 v55 | (iii) the v55 interpreter |
+| E-077 | `CONFIRMED` | 2373 | 2022 reserved-word tables omit BYTEFIT, WORDFIT, dated v35s by Spin2 v55 | (iii) compiler |
+| E-079 | `CONFIRMED` | 2415 | USB send: Hardware Manual lower pin only against Silicon Doc `bothpins` | (i) the manual's own acknowledge rule |
+| E-081 | `CONFIRMED` | 2462 | SINC2/SINC3 settling: Silicon Doc third/fifth sample against Hardware Manual second/third period | — |
+| E-082 | `CONFIRMED` | 2482 | Async serial "up to clock/3" (Silicon Doc, Datasheet) against Spin2 v55's sysclock/1 example | — |
+| E-084 | `CONFIRMED` | 2520 | Edge Module guides' "64-bit CORDIC" against Silicon Doc, Datasheet "32-bit" | — |
+| E-085 | `CONFIRMED` | 2540 | Edge carrier guides' reset runs "the program in EEPROM" against the boot documents | (i) their own flash pin tables; (iii) ROM booter |
+| E-087 | `CONFIRMED` | 2589 | CT event "on CT = D + S" (tables) against "whenever CT passes" (Silicon Doc, Spin2 v55) | (i) PASM2 against its own POLLCT page; (iv) EF-155 |
+| E-088 | `CONFIRMED` | 2615 | Hardware Manual CT-target span 23.9 s against the $8000_0000-clock rule | — |
 
 ### (iii) A document against the compiler or a tool
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-001 | `RESOLVED` | 317 | Hardware Manual `COGATN #00001100` refused by pnut-ts | (ii) PASM2 Manual prints the `%` |
-| E-002 | `RESOLVED` | 342 | Hardware Manual `ROLBYTE y,x` refused by pnut-ts | (ii) instruction table |
-| E-005 | `RESOLVED` | 427 | Eval Board guide §18 P58/P59 directions against the ROM booter listing | (ii) Silicon Doc |
-| E-020 | `CONFIRMED` | 927 | Spin2 v55 32-character names; compiler refuses 31 (CP-001) | — |
-| E-021 | `CONFIRMED` | 951 | Spin2 v55 `var\x` as assign form; compiler accepts the term only (CP-002) | — |
-| E-022 | `CONFIRMED` | 971 | Spin2 v55 unknown escapes passed verbatim; compiler refuses (CP-003) | — |
-| E-023 | `CONFIRMED` | 991 | Spin2 v55 `C_Z` in PASM DEBUG; compiler refuses (CP-004) | — |
-| E-025 | `CONFIRMED` | 1042 | Silicon Doc PRNG example SETB; assembler refuses (CP-039) | (ii) CSV has no SETB; the Hardware Manual repeats it |
-| E-029 | `CONFIRMED` | 1142 | Silicon Doc booter prose P60 fast boot against the ROM booter listing | (i) own Table 36; (ii) Hardware Manual |
-| E-030 | `CONFIRMED` | 1186 | Hardware Manual "inverted" serial signal against the ROM booter's plain 8-N-1 | (ii) Silicon Doc |
-| E-031 | `CONFIRMED` | 1220 | Spin2 v55 `ORG $100` limit `$1F8`; assembler gives `$200` (CP-045) | — |
-| E-040 | `CONFIRMED` | 1490 | Boot tables' P60 "ignored" on flash rows against the ROM booter's microSD fallback | — |
-| E-057 | `CONFIRMED` | 1921 | Spin2 v55 COGINIT "-1 no cog free" against the interpreter's `$8000_000F` | (iv) EF-120 |
-| E-074 | `CONFIRMED` | 2296 | Hardware Manual reboot `HUBSET #$1000_0000` refused by pnut-ts | (ii) Datasheet, Silicon Doc, ROM write `##` |
-| E-086 | `CONFIRMED` | 2552 | Loader's unconditional 9,600-baud floor against the ROM autobaud limit after `Prop_Clk` | — |
+| E-001 | `RESOLVED` | 329 | Hardware Manual `COGATN #00001100` refused by pnut-ts | (ii) PASM2 Manual prints the `%` |
+| E-002 | `RESOLVED` | 354 | Hardware Manual `ROLBYTE y,x` refused by pnut-ts | (ii) instruction table |
+| E-005 | `RESOLVED` | 439 | Eval Board guide §18 P58/P59 directions against the ROM booter listing | (ii) Silicon Doc |
+| E-020 | `CONFIRMED` | 939 | Spin2 v55 32-character names; compiler refuses 31 (CP-001) | — |
+| E-021 | `CONFIRMED` | 963 | Spin2 v55 `var\x` as assign form; compiler accepts the term only (CP-002) | — |
+| E-022 | `CONFIRMED` | 983 | Spin2 v55 unknown escapes passed verbatim; compiler refuses (CP-003) | — |
+| E-023 | `CONFIRMED` | 1003 | Spin2 v55 `C_Z` in PASM DEBUG; compiler refuses (CP-004) | — |
+| E-025 | `CONFIRMED` | 1054 | Silicon Doc PRNG example SETB; assembler refuses (CP-039) | (ii) CSV has no SETB; the Hardware Manual repeats it |
+| E-029 | `CONFIRMED` | 1154 | Silicon Doc booter prose P60 fast boot against the ROM booter listing | (i) own Table 36; (ii) Hardware Manual |
+| E-030 | `CONFIRMED` | 1198 | Hardware Manual "inverted" serial signal against the ROM booter's plain 8-N-1 | (ii) Silicon Doc |
+| E-031 | `CONFIRMED` | 1232 | Spin2 v55 `ORG $100` limit `$1F8`; assembler gives `$200` (CP-045) | — |
+| E-040 | `CONFIRMED` | 1502 | Boot tables' P60 "ignored" on flash rows against the ROM booter's microSD fallback | — |
+| E-057 | `CONFIRMED` | 1933 | Spin2 v55 COGINIT "-1 no cog free" against the interpreter's `$8000_000F` | (iv) EF-120 |
+| E-074 | `CONFIRMED` | 2308 | Hardware Manual reboot `HUBSET #$1000_0000` refused by pnut-ts | (ii) Datasheet, Silicon Doc, ROM write `##` |
+| E-086 | `CONFIRMED` | 2564 | Loader's unconditional 9,600-baud floor against the ROM autobaud limit after `Prop_Clk` | — |
 
 ### (iv) A document against our bench
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-015 | `CONFIRMED` | 782 | KNOWN SILICON BUGS omits the RDFAST hazards EF-073/EF-074 measure | — |
-| E-039 | `CONFIRMED` | 1456 | GETXACC "capture and clear" (four documents) against EF-069 and others | — |
-| E-049 | `CONFIRMED` | 1721 | PAT flag "set whenever" (Silicon Doc, PASM2) against EF-193/194 | — |
-| E-050 | `CONFIRMED` | 1747 | XMT flag "set whenever ready" (Silicon Doc, PASM2) against EF-195/196 | — |
-| E-051 | `CONFIRMED` | 1770 | Silicon Doc `$1F8..$1FF` "cannot be transferred" against EF-202 | — |
-| E-059 | `CONFIRMED` | 1967 | PASM2 `##Label` offset "added as-is" in cog exec against EF-136 | (iii) the assembler's encoding |
-| E-060 | `CONFIRMED` | 1992 | XORO32 "xoroshiro32+" (three documents) against EF-168's "++" | — |
-| E-064 | `CONFIRMED` | 2090 | Spin2 v55 TERM default GREEN against EF-025 | (iii) PNut renders the display |
-| E-065 | `CONFIRMED` | 2107 | Spin2 v55 LOGIC ranges and LINESIZE default against EF-027 | (iii) PNut renders the display |
-| E-066 | `CONFIRMED` | 2124 | Spin2 v55 SCOPE SIZE default `255, 256` against EF-030 | (iii) PNut renders the display |
-| E-067 | `CONFIRMED` | 2141 | Spin2 v55 PLOT TEXTSTYLE vertical justification against EF-031 | (iii) PNut renders the display |
-| E-068 | `CONFIRMED` | 2159 | Spin2 v55 BITMAP run-time `RATE -1` against EF-052 | (iii) PNut renders the display |
+| E-015 | `CONFIRMED` | 794 | KNOWN SILICON BUGS omits the RDFAST hazards EF-073/EF-074 measure | — |
+| E-039 | `CONFIRMED` | 1468 | GETXACC "capture and clear" (four documents) against EF-069 and others | — |
+| E-049 | `CONFIRMED` | 1733 | PAT flag "set whenever" (Silicon Doc, PASM2) against EF-193/194 | — |
+| E-050 | `CONFIRMED` | 1759 | XMT flag "set whenever ready" (Silicon Doc, PASM2) against EF-195/196 | — |
+| E-051 | `CONFIRMED` | 1782 | Silicon Doc `$1F8..$1FF` "cannot be transferred" against EF-202 | — |
+| E-059 | `CONFIRMED` | 1979 | PASM2 `##Label` offset "added as-is" in cog exec against EF-136 | (iii) the assembler's encoding |
+| E-060 | `CONFIRMED` | 2004 | XORO32 "xoroshiro32+" (three documents) against EF-168's "++" | — |
+| E-064 | `CONFIRMED` | 2102 | Spin2 v55 TERM default GREEN against EF-025 | (iii) PNut renders the display |
+| E-065 | `CONFIRMED` | 2119 | Spin2 v55 LOGIC ranges and LINESIZE default against EF-027 | (iii) PNut renders the display |
+| E-066 | `CONFIRMED` | 2136 | Spin2 v55 SCOPE SIZE default `255, 256` against EF-030 | (iii) PNut renders the display |
+| E-067 | `CONFIRMED` | 2153 | Spin2 v55 PLOT TEXTSTYLE vertical justification against EF-031 | (iii) PNut renders the display |
+| E-068 | `CONFIRMED` | 2171 | Spin2 v55 BITMAP run-time `RATE -1` against EF-052 | (iii) PNut renders the display |
 
 ### (v) Other
 
 | Entry | Status | Line | What conflicts | Secondary kind |
 |---|---|---|---|---|
-| E-006 | `RESOLVED` | 461 | No conflict: our paraphrase of the Add-on guide, withdrawn 2026-11-13 | (i) as filed |
+| E-006 | `RESOLVED` | 473 | No conflict: our paraphrase of the Add-on guide, withdrawn 2026-11-13 | (i) as filed |
 
-**Count:** (i) 33 · (ii) 34 · (iii) 15 · (iv) 12 · (v) 1 = **95**, equal to the Index and to `grep -c '^## E-'`.
+**Count:** (i) 39 · (ii) 34 · (iii) 15 · (iv) 12 · (v) 1 = **101**, equal to the Index and to `grep -c '^## E-'`.
 
 ## What this register is for
 
@@ -311,6 +317,12 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-093 | P2 Edge Mini Breakout guide **against itself** and the Edge Breakout guide | "all four" edge GND pads against the pinout's three | never carried | `CONFIRMED` |
 | E-094 | #64013 RTC and #64014 HD Audio guides, **each against itself** | form factor "dual 2x6-pin" headers against a single 2x6 socket | follows (F-730) | `CONFIRMED` |
 | E-095 | Edge Module Breadboard guide **against itself** and six documents | WX SIP part "#34020S" against #32420S | never carried | `CONFIRMED` |
+| E-096 | Propeller 2 Documentation v35 **against itself** | GETBRK flags CT1 at D[03], CT3 at D[01] against event 1 and event 3 | follows the flags (F-736) | `CONFIRMED` |
+| E-097 | Propeller 2 Documentation v35 **against itself**; the Hardware Manual repeats both | pulse-mode example "0-0-1" against the rule's high-first count | follows the example (F-737) | `CONFIRMED` |
+| E-098 | Propeller 2 Documentation v35 **against itself** | WMLONG with an immediate D in the prose; no L bit in its encoding | serves both (F-739) | `CONFIRMED` |
+| E-099 | Propeller 2 Documentation v35 **against itself** | CORDIC results 55 clocks after hand-off; the demo counts 52 | follows the prose (F-740) | `CONFIRMED` |
+| E-100 | Propeller 2 Documentation v35 **against itself** | demo comment "alts i,#y … inc i" against the ALTS rule | never carried | `CONFIRMED` |
+| E-101 | Propeller 2 Documentation v35 **against itself** | "5-bit scaled index" against INDEX6 -32..+31 | follows the summary; one page serves both (F-741) | `CONFIRMED` |
 
 ---
 
@@ -2754,6 +2766,154 @@ document names.
 
 **Evidence tier:** seven Parallax documents read directly. · **Reached our KB?** **Never carried:** served pages give
 #32420S (`hardware/edge-breadboard-carrier.yaml:51`, `:148`). Sweep topic 14d; filed 2026-11-30.
+
+---
+
+## E-096 — GETBRK's event-trap flags: the Silicon Doc puts CT-passed-CT1 at D[03] and CT-passed-CT3 at D[01]; its own event list numbers CT1 as event 1 and CT3 as event 3 · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | GETBRK, *"D[15:00] = 16 event-trap flags"* | *"D[03] = CT-passed-CT1"* · *"D[02] = CT-passed-CT2"* · *"D[01] = CT-passed-CT3"* | `silicon-doc/silicon-doc-text.txt:2568`, `:2581`-`:2583` |
+| Against (same document) | same | EVENTS, the numbered list | *"Cogs monitor and track 16 different background events, numbered 0..15:"* · *"Event 1 = CT passed CT1 …"* · *"Event 3 = CT passed CT3"* | `:2037`, `:2040`, `:2042` |
+
+**OUR FINDING.** The 16 event-trap flags D[15:00] follow the event numbers for fourteen of the sixteen events (D[00]
+event 0, D[02] event 2, D[04]..D[15] events 4..15). The two CT-passed flags are numbered the other way round: CT1 at
+D[03] and CT3 at D[01], against event 1 and event 3. The document does not state "flag n is event n" anywhere, and
+nothing else in it tells which order the register follows. Not established: which half the silicon follows (G-050).
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes, either way round. Erratum.
+
+**Evidence tier:** one document against itself, read directly; no bench. The bench arm that would settle it is
+VO-J-089. The hint `getbrk_ct_event_bits` (`external-inputs/from-Chip/p2kb-findings-2026-11/p2kb-findings-2026-11.yaml:17`)
+says the bits follow the event numbers. It is a hint, not a side (`AUTHORITATIVE-SOURCES.md:492`, `:500`). ·
+**Reached our KB?** **Follows the flags:** `language/pasm2/getbrk.yaml:46-47` serves D[03] CT1 and D[01] CT3;
+correction F-736. *Searched before filing (2026-12-01):* `getbrk` in this register hits `:691`, `:696` (F-368, another
+subject) only; `0-0-1` and `getbrk` in `P2KB-CORRECTION-FINDINGS.md` hit nothing about the CT bits. Found by the
+2026-11-13 triage, routed then to no register (from-Chip study S1, S4); the conflict sweep's T10 row records it
+(`central-analysis/FORMAL-SET-CONFLICT-SWEEP.md:302`). Filed 2026-12-01.
+
+---
+
+## E-097 — pulse/cycle output: the counting rule gives high first; the worked example says "0-0-1" · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | SMART PIN MODES, `%00100` pulse/cycle output, *Some examples* | *"If X.[15..0] is set to 3 and X.[31..16] is set to 2, the output will be 0-0-1 (repeat)  for the duration of Y > 0."* | `silicon-doc/silicon-doc-text.txt:3980` |
+| Against (same document) | same | the mode's counting rule, two paragraphs above | *"X.[31..16] establishes a value to which the base period counter will be compared to on each clock cycle, as it counts from X.[15..0] down to 1, before starting over at X.[15..0] … On each clock, if the base period counter > X.[31..16] and Y > 0, the output will be high (else low)."* · *"… the pin will begin outputting a high pulse or cycles, starting at the next base period."* | `:3972`, `:3974` |
+| Repeats both | **P2 Hardware Manual**, 2022-11-01 | Pulse/Cycle Output (`%00100`) | the same rule and the same *"… the output will be 0-0-1 (repeat) for duration of Y > 0."* | `p2-hardware-manual-text-2026-11-27.txt:1103`, `:1106` |
+
+**OUR FINDING.** With X.[15..0] = 3 and X.[31..16] = 2 the rule counts 3, 2, 1 and is above 2 on the count of 3
+only, which the rule places first in the period: high, low, low (1-0-0). The example gives low, low, high. The two
+cannot both describe the same output. The Hardware Manual carries both halves word for word, so it adds no side.
+Not established: which half the silicon follows (G-051).
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes, either the example or the rule. Erratum.
+
+**Evidence tier:** one document against itself, read directly, and repeated by a second; no bench. The bench arm
+that would settle it is VO-J-091. The hint `pulse_mode_is_high_first`
+(`external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml:754`) reports a bench result for high first. It is
+a hint, not a side. · **Reached our KB?** **Follows the example:**
+`architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml:27` ("pattern: 0-0-1"), `:84`, `:90` (the code
+comments); correction F-737. *Searched before filing (2026-12-01):* `0-0-1` in this register and in
+`P2KB-CORRECTION-FINDINGS.md`, none; `pulse` in this register, `:2300`, `:2302` (reboot, not this mode). From-Chip
+study S7. Filed 2026-12-01.
+
+---
+
+## E-098 — WMLONG's operand: its syntax and encoding take a register D only; the fast-block-move prose has WMLONG write an immediate D · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | FAST BLOCK MOVES | *"Similarly, WRLONG and WMLONG can be preceded by either SETQ or SETQ2 … When WRLONG/WMLONG‘s D field is an immediate, it instead writes that immediate value to RAM, functioning as a memory filler."* | `silicon-doc/silicon-doc-text.txt:3269` |
+| The claim (same document) | same | HUB, the random-access write rows | under four rows that include WMLONG: *"For these instructions, the D/# operand supplies the data to be written to the hub."* | `:3147` |
+| Against (same document) | same | the same rows; the instruction listing | `EEEE 1010011 11I DDDDDDDDD SSSSSSSSS        WMLONG  D,S/#/PTRx` (WRBYTE, WRWORD, WRLONG above it are `0LI`/`1LI` with `D/#`) · `EEEE 1010011 11I DDDDDDDDD SSSSSSSSS WMLONG D,S/#/PTRx` | `:3145` (rows `:3142`-`:3145`); `:5136` |
+| Secondary (iii) | **pnut-ts** v1.55.12 | assembling `DAT` / `org` / one line | `wmlong #5, ptra` → *"error:Expected a constant, unary operator, or "(""*; `wmlong x, ptra` and `wrlong #5, ptra` assemble | run 2026-12-01 |
+
+**OUR FINDING.** WMLONG's encoding has no L bit: the bit the other write rows give to `L` (`0LI`, `1LI`) is a
+fixed `1` in WMLONG's `11I`, so no WMLONG word can mark D as an immediate, and the assembler refuses one. The prose's immediate fill holds for
+WRLONG; for WMLONG it describes a form the instruction set does not have.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: "WRLONG's D field". Erratum.
+
+**Evidence tier:** one document against itself, read directly; the assembler as the secondary. No bench is needed:
+no WMLONG word with an immediate D exists to run. · **Reached our KB?** **Serves both halves on two pages:**
+`language/pasm2/wmlong.yaml:2` (`WMLONG  D,{#}S/P`, a register D) against
+`language/pasm2/concepts/setq_block_ops.yaml:188` ("SETQ + WRLONG/WMLONG with an immediate D") and `:198`
+("WRLONG/WMLONG, which write … or an immediate value"); correction F-739. *Searched before filing (2026-12-01):*
+`wmlong` and `memory filler` in this register hit only E-012's operand-list quote (`:710`) and E-051 (`$1F8..$1FF`),
+neither this question. Found by the Silicon Doc self-check (`analysis/2026-12-01-from-chip-study/sd-self-check.md`
+NEW-1). Filed 2026-12-01.
+
+---
+
+## E-099 — CORDIC result latency: the prose says 55 clocks after the hand-off; the overlap demo's own clock count has result 00 ready 52 clocks after its tick · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | OVERVIEW; CORDIC SOLVER | *"Cogs can start CORDIC operations every 1/2/4/8/16 (#cogs) clocks and get results 55 clocks later"* · *"… it must wait for its hub slot … in order to hand off the command to the CORDIC solver. Fifty-five clocks later, results will be available via the GETQX and GETQY instructions"* | `silicon-doc/silicon-doc-text.txt:184`, `:3315` |
+| Against (same document) | same | OVERLAPPING CORDIC COMMANDS, the demo listing | legend *"'clk sum"*, *"'w=wait !=cordic tick"*; command 00 *"qrotate x+00,a+00 '?w+2 2!"*; *"qrotate x+07,a+07 '4w+2 58! result 00 is ready at 54!!!"* | `:3441`, `:3442`, `:3445`, `:3466` |
+| Context (same document) | same | the paragraph before the demo | *"… the pipeline is 54 clocks long …"* | `:3413` |
+
+**OUR FINDING.** On the listing's own legend, command 00 is handed to the solver at clock 2 and its result is ready
+at clock 54: 52 clocks. The prose gives 55 clocks from the hand-off, which would put it at 57. The sum column is
+consistent throughout (each line adds the clocks it states; the ticks fall at 2, 10, 18 … 58, then every 8), so the
+52 is read from the listing, not computed outside it. Not established: the clock at which a result is available
+after the hand-off (G-052).
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: the comment or the prose. Erratum.
+
+**Evidence tier:** one document against itself, read directly; no bench measures it. EF-053's control stalled a
+`GETQX` 58 clocks after one `QMUL`, *"exactly the documented `GETQX` maximum"* (`P2-EMPIRICAL-FINDINGS.md:710`):
+an instruction's stall, not a hand-off-to-result count; context only. The bench arm that would settle it is
+VO-J-097. · **Reached our KB?** **Follows the prose:** 72 lines in 17 files serve 55 clocks, the canonical ones
+`architecture/cordic.yaml:22` (`result_latency`) and `:27`; correction F-740 lists them all. *Searched before filing
+(2026-12-01):* `cordic` with `clock`, `latency`, `55`, `54`, and `ready at 54`, `55 clocks`, `fifty-five` in this
+register and `KNOWLEDGE-GAPS.md`, none. Silicon Doc self-check NEW-2. Filed 2026-12-01.
+
+---
+
+## E-100 — the CORDIC demo's ALTS comment says it increments the index; the ALTS rule says a nine-bit immediate S leaves D unaffected · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | OVERLAPPING CORDIC COMMANDS, the demo's output loop | ` alts i,#y 'get y[00..31] into next s and inc i` | `silicon-doc/silicon-doc-text.txt:3646` |
+| Against (same document) | same | ALTx, the auto-index rule and its example | *"Additionally, S[17:9] is always sign-extended … and added to the D register for index updating. Normally, a nine-bit #address will be used for S, causing S[17:9] to be zero, so that D is unaffected:"* · `ALTS    index,#table	'set next S field to table+index` | `:518`-`:520`, `:522` |
+| Secondary (iv) | **EF-066**, `CONFIRMED` | the `AUGD` half | *"`AUGD` / `ALTS idxs,#0` / `WRLONG #$13C` wrote `$1357_9B3C` with `idxs` unchanged (`$61`→`$61`)"* | `P2-EMPIRICAL-FINDINGS.md:982-984` |
+
+**OUR FINDING.** `#y` is a nine-bit immediate, so by the rule `i` is unaffected; the comment says the instruction
+increments it. The listing's own loop increments `i` with `incmod i,#31 'inc index, wrap to 0` (`:3650`). On the
+bench an `ALTS` with a nine-bit immediate S left its D unchanged (EF-066). The comment is wrong.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: the comment. Erratum.
+
+**Evidence tier:** one document against itself, read directly; EF-066 as the secondary (one `ALTS`, `#0`, one
+board). · **Reached our KB?** **Never carried:** no served page carries the demo or its comment (`alts i,#y`,
+`and inc i`: 0 hits); `language/pasm2/alts.yaml:40`, `:42` serve the rule. *Searched before filing (2026-12-01):*
+`alts i`, `inc i`, `S[17:9]` in this register, none. Silicon Doc self-check NEW-3. Filed 2026-12-01.
+
+---
+
+## E-101 — hub PTR expressions: the operand summary gives a "5-bit scaled index"; the same section gives non-updating offsets six bits, -32..+31 · `CONFIRMED`
+
+| Side | Document @ edition | Where in that document | Verbatim | Our locator |
+|---|---|---|---|---|
+| The claim | **Propeller 2 Documentation**, v35 (Rev B/C silicon) | HUB, the five ways to express a hub address; the #S interpretations | *"PTRx {[index5]}		- PTR expression with a 5-bit scaled index"* · *"#%1SUPNNNNN					- No AUGS, PTR expression with a 5-bit scaled index"* | `silicon-doc/silicon-doc-text.txt:3158`, `:3164` |
+| Against (same document) | same | *PTRx expressions without AUGS* | *"INDEX6 = -32..+31 for non-updating offsets"* · *"IIIIII = INDEX6, uses %100000..%111111 for -32..-1 and %000000..%011111 for 0..31"* | `:3171`, `:3178` |
+| Context (same document) | same | the same list | *"INDEX = 1..16 for ++'s and --'s"* · *"NNNNN = INDEX, uses %00001..%01111 for 1..15 and %00000 for 16"* | `:3172`, `:3179` |
+| Secondary (iii) | **pnut-ts** v1.55.12 | assembling `rdlong x, ptra[n]` and `ptra++[n]` | `[-32]` and `[31]` assemble; `[-33]` and `[32]` → *"error:PTRA/PTRB index constant must range from -32 to 31"*; `ptra++[16]` assembles, `ptra++[17]` → *"…must range from 1 to 16"* | run 2026-12-01 |
+
+**OUR FINDING.** A non-updating PTR offset is six bits, -32..+31, in the section's own detail and in the
+assembler. The five-bit field is the `++`/`--` step only. The summary's "5-bit scaled index" states the wrong
+width for the non-updating form.
+
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: the two summary lines. Erratum.
+
+**Evidence tier:** one document against itself, read directly; the assembler as the secondary. No bench is needed:
+the question is the field the assembler fills. · **Reached our KB?** **Follows the summary:**
+`language/pasm2/rdlong.yaml:39`, `wrlong.yaml:40`, `wrword.yaml:32`, `wrbyte.yaml:30`, `wmlong.yaml:39`;
+**serves both on one page:** `language/pasm2/concepts/addressing_modes.yaml:110` ("5-bit") against `:46`, `:119`
+(-32..+31); correction F-741. *Searched before filing (2026-12-01):* `index5`, `INDEX6`, `5-bit scaled`,
+`scaled index` in this register, none. Silicon Doc self-check NEW-4. Filed 2026-12-01.
 
 ---
 
