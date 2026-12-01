@@ -100,11 +100,16 @@ read text off, because 30 of 31 PNGs are RGBA/colormap. The control that works i
 | Prior artifact | Verdict |
 |---|---|
 | `COG-RAM-REGISTER-MAP.md` | **DISAGREES** on `$1F6`/`$1F7` → **F-363** (triple-corroborated against the new extraction, the Hardware Manual and the Datasheet) |
-| `WW-FIELD-ENCODING.md` | agrees; its `Line 667-669` citation is into the superseded artifact (new location `:185`) |
-| `INSTRUCTION-TIMING-AND-ENCODING.md` | agrees |
-| `KNOWN-BUGS-CRITICAL.md` | agrees |
-| `instruction-encodings-for-verification.md` | agrees |
-| `silicon-doc-v35-facts-only.md` | agrees |
+| `WW-FIELD-ENCODING.md` | ~~agrees~~ **DISAGREES (amended 2026-12-01)**: its WW table agrees (`:316-317`; the `:185` given here was the first emission's line, moved by the cell-collapse re-emit `a981c492`), but `:57-62` says CALLPA/CALLPB "always saves return to PA/PB" and gives CALLPB's encoding `1LI` for both. The documents make PA/PB the call's *parameter* (`:452-453`) and encode CALLPA `0LI` (`:692-693`) |
+| `INSTRUCTION-TIMING-AND-ENCODING.md` | agrees with the PDF rendering. Its "5+ clocks" after a branch is that rendering's "at least five" (`p2-documentation.txt:632`); the DOCX says four (`:286`). The two renderings differ: E-035's further side (2026-12-01) |
+| `KNOWN-BUGS-CRITICAL.md` | agrees (`:121-133`); its "Verification Test Cases" and "Impact" sections are agent-written and were never run |
+| `instruction-encodings-for-verification.md` | ~~agrees~~ **DISAGREES (amended 2026-12-01)**: 16 rows (`:169-184`) give SCA, SCAS, ADDPIX, MULPIX, BLNPIX, MIXPIX, ADDCT1-3 and WMLONG the wrong opcode fields (`:5123-5136`; the instruction CSV agrees with the capture); "169 unique instruction encodings" (`:379`) is false; RDLONG, RDBYTE, RDPIN and CALLD rows are missing |
+| `silicon-doc-v35-facts-only.md` | ~~agrees~~ **DISAGREES (amended 2026-12-01)**: the boot order is inverted (`:741-745` makes a P61 pull-up mean serial boot; `:4800-4807`, `:4827` make it SPI, with serial the fallback); "FAT32 boot files" (`:750`), Prop_Chk answering "Prop_Ver Au" (`:771`; the document says "G", `:4863-4868`) and "169 unique instruction encodings" (`:804`) are in neither rendering. Its "Egg Beater" and "5+ clock" follow the PDF rendering (`p2-documentation.txt:298`, `:632`) |
+
+*Amendment 2026-12-01.* The 2026-08-26 "agrees" verdicts on these six recorded no method; re-read against the capture
+on 2026-12-01, three disagree. None of the wrong statements reached the served KB: greps over `deliverables/ai/P2` for
+the wrong opcode fields, a CALLPA/CALLPB return in PA/PB, a P61-serial boot, "FAT32 boot", "Prop_Ver Au" and
+"5+ clocks" find nothing. All six were retired the same day (`RETIRED-2026-12-01-LEGACY-ANALYSES.md`, second table).
 | `silicon-doc-v35-walkthrough-audit.md` (this folder, tracked, 128,125 B, 4,145 lines) | **DISAGREES in 27 claims; 0 re-extraction findings.** 302 heading units checked: 161 found, 23 carry a refuted claim (27 claims, ledger W1–W27), 88 commentary, 13 question lists, 16 process, 1 provenance. See *Reconciliation of the five remaining legacy files* |
 | `silicon-doc-v35-comparative-analysis.md` (this folder, tracked, 15,804 B) | **DISAGREES in 2 claims; 0 re-extraction findings.** 66 units: 62 vendor and market commentary, 2 carry a refuted claim (C1–C2), 2 process |
 | `silicon-doc-v35-critical-findings.md` (this folder, tracked, 5,991 B) | **DISAGREES in 5 claims; 0 re-extraction findings.** 96 units: 31 found, 5 refuted (K1–K5), 13 commentary, 8 questions, 3 other-source, 36 process |

@@ -11,7 +11,6 @@ captures; what a comparison finds is filed in the registers. Nothing here is a s
 | `conflict-sweep/topic-*-results.md` | The sweep's per-topic pair tables, kept as the executors returned them; their placeholders are mapped to filed entries in the sweep. | frozen with the sweep |
 | `DESIGNER-PROVENANCE-AUDIT.md` | Where designer (Chip Gracey) hints reached the served KB and the manuals, under the ruling that they are hints that need proving. | maintained |
 | `p1-p2-comparison/P1-P2-FEATURE-COMPARISON.md` | A derived P1↔P2 synthesis. **Not a source**: check each figure against the capture it footnotes. Named by `../DOCUMENT-LINEAGE.md`, `../P1-DOCUMENT-LINEAGE.md` and two manuals' planning documents. | kept, marked DERIVED |
-| `INSTRUCTION-COVERAGE-FINAL-UPDATE.md` | A 2025-09-14 status report. **Do not cite.** It was never committed (`.gitignore:152` ignores `*-FINAL-*.md`), so it has no restore path and stays here until Stephen decides otherwise. | kept in place, unmodified (no banner: its bytes are not changed) |
 
 ## Where the current records are
 
@@ -47,6 +46,9 @@ table, with the reason for each file and where each candidate fact already lives
   `PNUT-TS-INSTRUCTIONS-VERIFICATION.md`, `questions-for-chip-language-focused.md`,
   `screenshot-requirements-comprehensive.md`, `SMART-PINS-SOURCE-COMPARISON.md`, `V2-MASTER-SUMMARY-REPORT.md`,
   `who-to-ask-remaining-questions.md`
+- also `INSTRUCTION-COVERAGE-FINAL-UPDATE.md`, a 2025-09-14 status report. **Do not cite.** It was never in git
+  (`.gitignore:152` ignores `*-FINAL-*.md`), so it has **no git restore path**: the copy here, bannered ARCHIVED, and
+  its backup under `.backups/` are the only copies. It was moved here on Stephen's word, 2026-12-01.
 - `cross-source-qa/`: `questions-by-source.md`, `questions-master.md`, `questions-remaining.md`
 - `instruction-analysis/`: `chip-clarifications-update-2025-09-02.md`, `instruction-completion-matrix.md`,
   `instruction-completion-tracking-2025-09-02.md`, `instruction-completion-tracking.md`,

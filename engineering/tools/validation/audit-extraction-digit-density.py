@@ -108,7 +108,7 @@ MIN_LINE_CHARS = 12
 #
 # Each of these is a hand-written *description of a source folder* produced by the
 # 2025-09-02 narrative-generation pass ("Created descriptive narrative" in
-# `engineering/ingestion/NARRATIVE-GENERATION-COMPLETE.md`). They describe what a
+# `engineering/ingestion/archived/NARRATIVE-GENERATION-COMPLETE.md`). They describe what a
 # source contains; they never carried the source's numbers, so a low score says
 # nothing about extraction health. Exempting them is what keeps this check from
 # becoming four permanent false alarms that a reader learns to scroll past.

@@ -66,7 +66,7 @@ CA = `engineering/ingestion/central-analysis/`; ING = `engineering/ingestion/`; 
 | 23 | CA/instruction-analysis/pasm2-documentation-capability-assessment.md | yes | archive-ignored | CA/archive/instruction-analysis/ | 2025 capability estimate | 1 | none |
 | 24 | CA/instruction-analysis/PASM2-INSTRUCTION-COMPLETENESS-ASSESSMENT.md | yes | archive-ignored | CA/archive/instruction-analysis/ | 2025 assessment; "zero conflicting information" false | 0 | none |
 | 25 | CA/instruction-analysis/PTRA-PTRB-FINDINGS.md | yes | delete | — (git history) | corrupt: gives `PTRA--` as `101011111` (the `--PTRA` code; Silicon Doc `silicon-doc-text.txt:3191` gives `101111111`) and contradicts its own bit layout; everything else is in the Silicon Doc | 1 | none |
-| 26 | CA/INSTRUCTION-COVERAGE-FINAL-UPDATE.md | **no** | keep-live, unmodified | in place | never in git, ignored by `.gitignore:152`: no restore path, so it is neither moved nor edited (sha256 `f977955c…8802` before and after); holds unmeasured percentages and a false claim (a `DIVU` instruction; 0 CSV rows) → marked do-not-cite in `central-analysis/README.md`, not in the file; nothing unique to carry; removal is Stephen's word only | 0 | none |
+| 26 | CA/INSTRUCTION-COVERAGE-FINAL-UPDATE.md | **no** | keep-live, unmodified | in place | never in git, ignored by `.gitignore:152`: no restore path, so it is neither moved nor edited (sha256 `f977955c…8802` before and after); holds unmeasured percentages and a false claim (a `DIVU` instruction; 0 CSV rows) → marked do-not-cite in `central-analysis/README.md`, not in the file; nothing unique to carry; removal is Stephen's word only. **Amended 2026-12-01, on Stephen's word:** backed up (`.backups/…/INSTRUCTION-COVERAGE-FINAL-UPDATE.md.20261201-025454`, sha256 `f977955c…8802`), moved with `mv` to CA/archive/ and bannered ARCHIVED; the banner and backup are its only restore path | 0 | none |
 | 27 | CA/instruction-description-status.md | yes | archive-ignored | CA/archive/ | 2025 status | 0 | none |
 | 28 | CA/knowledge-gaps/gaps-by-category.md | yes | archive-ignored | CA/archive/knowledge-gaps/ | 2025 question list for Chip; superseded by KNOWLEDGE-GAPS | 3 | none |
 | 29 | CA/knowledge-gaps/gaps-consolidated.md | yes | archive-ignored | CA/archive/knowledge-gaps/ | 2025 gap ledger superseded by KNOWLEDGE-GAPS (whose :130-131 already plans the fold) | 8 | none |
@@ -95,7 +95,7 @@ CA = `engineering/ingestion/central-analysis/`; ING = `engineering/ingestion/`; 
 | 52 | CA/SMART-PINS-SOURCE-COMPARISON.md | yes | archive-ignored | CA/archive/ | "NO CONFLICTS FOUND" false (Titus WRPIN swap, G-001); mode labels wrong (%01111 "comparator") | 3 | none |
 | 53 | CA/V2-MASTER-SUMMARY-REPORT.md | yes | archive-ignored | CA/archive/ | 2025 status ("390 MHz", "100% extraction") | 0 | none |
 | 54 | CA/who-to-ask-remaining-questions.md | yes | archive-ignored | CA/archive/ | 2025 routing list | 0 | none |
-| 55 | ING/COMPLETE-PATTERN-AUDIT-730-FILES.md | yes | keep-live | in place | hub of a live 2025-09-15 pattern-analysis family (OBJECT-PATTERN-ANALYSIS-INDEX.md :5, object-patterns-supplemental-analysis.md :6, P2-Object-Architectural-Patterns-Analysis.md :9, p2-complete-pattern-catalog.yaml :362) this pass does not own; its flash-loader mention (`:14` "spin-flash-loader: 1 file", `:201`) counts a `.spin2` folder of `external-inputs/source-code/`, not the `flash-loader` registry row → no edit | 0 | none |
+| 55 | ING/COMPLETE-PATTERN-AUDIT-730-FILES.md | yes | keep-live | in place | hub of a live 2025-09-15 pattern-analysis family (OBJECT-PATTERN-ANALYSIS-INDEX.md :5, object-patterns-supplemental-analysis.md :6, P2-Object-Architectural-Patterns-Analysis.md :9, p2-complete-pattern-catalog.yaml :362) this pass does not own; its flash-loader mention (`:14` "spin-flash-loader: 1 file", `:201`) counts a `.spin2` folder of `external-inputs/source-code/`, not the `flash-loader` registry row → no edit. **Amended 2026-12-01 (second pass):** the family had no live reader, so it moved with its siblings to `archived/pattern-analysis-2025/` | 0 | none |
 | 56 | ING/CROSS-SOURCE-CONNECTION-SUMMARY.md | yes | archive-tracked | ING/archived/ | the 2025 ticks the sweep superseded (bannered; sweep :425; plan §10); look-back value | 2 | none |
 | 57 | ING/SOURCE-CODE-COVERAGE-AUDIT.md | yes | archive-ignored | ING/archive/ | superseded by #55 ("supersedes all previous partial analyses"); its flash-loader mentions (`:34-35`, `:47`, `:57-60`, `:78`, `:88`) leave with it | 0 | none |
 | 58 | SRC/edge-32mb-module/edge-32mb-cross-source-analysis.md | yes | archive-ignored | SRC/edge-32mb-module/archive/ | "32MB flash", "64x more flash" false (P40-P57 "routed to on-module 32 MB RAM", `edge-32mb-module-narrative.txt:417`); gives the part as "#64000-ES" (AUTHORITATIVE-SOURCES :536-537: that is the standard module; this one is #64000-32MB); formal X = sweep | 0 | none |
@@ -141,3 +141,39 @@ column are the pre-move paths, restorable from `48b6def9`):
 | `P2DOCS-TRUST-ASSESSMENT.md:3-4` | the p2docs site may mix compiler features with hardware | moot: the source is ignored by ruling (dashboard) |
 | `questions-for-chip-language-focused.md`, `gaps-by-category.md`, `who-to-ask-remaining-questions.md`, the walkthrough's question blocks | open questions | each read against KNOWLEDGE-GAPS Parts A and B; those with a code need are already rows (G-002..G-008, G-028, G-032, G-033, G-040, G-045, G-047, G-048); the rest are design-rationale, roadmap or tool questions outside the need test |
 | `FINAL-REMAINING-QUESTIONS-V2.md:45`; `questions-remaining.md:62-68`; `gaps-by-category.md:76-79` | clocks from an interrupt event to the first ISR instruction | measured on the bench: EF-153 (the branch costs 4 clocks to a cog ISR, 13..20 to a hub ISR) and EF-154 (a `CT1` event reaches a cog ISR 8 or 9 clocks after its target), via VO-J-061 (`external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md:114`) |
+
+## Second pass (carried out 2026-12-01)
+
+These are the 2025 groups the first pass left undecided, on Stephen's word of 2026-12-01. The method is the same. The
+last commit before these moves is `a1494af7`, so every tracked path here restores with `git show a1494af7:<path>`.
+References were redirected in the same commit, and a live-reference grep was run for each file beforehand. All files
+were read whole except two. `idiom-extraction-report.md` and `P2-Object-Architectural-Patterns-Analysis.md` were read
+in part, and each keeps one format throughout.
+
+Counts: **keep-live 0 · merge 0 · archive-tracked 14 · archive-ignored 16 · delete 1** (= 31), plus the amended row 26.
+One file is left in place because it has no git restore path.
+
+| # | Path | Decision | Destination | Reason | Live refs redirected |
+|---|---|---|---|---|---|
+| S1–S13 | ING/`COMPLETE-PATTERN-AUDIT-730-FILES.md`, `p2-complete-pattern-catalog.yaml`, `idiom-extraction-report.md`, `IDIOM-EXTRACTION-SUMMARY.md`, `P2-Object-Architectural-Patterns-Analysis.md`, `OBJECT-PATTERN-ANALYSIS-INDEX.md`, `object-patterns-supplemental-analysis.md`, `PATTERN-INTEGRATION-PLAN.md`, `source-code-study-domains.md`, `p2-object-pattern-catalog.yaml`, `object-pattern-template.yaml`, `patterns-meta-context.yaml`, `example-pattern-single-object.yaml` | archive-tracked, as one folder | ING/`archived/pattern-analysis-2025/` (with a README) | the 2025 pattern-analysis family. Every referrer is inside the family or dated history. It is kept tracked because served pages carry its unmeasured corpus statistics, filed as **F-735**. Moved together so its relative links still resolve | none (no live referrer) |
+| S14 | ING/`NARRATIVE-GENERATION-COMPLETE.md` | archive-tracked | ING/`archived/` | already bannered HISTORICAL; kept as provenance for the digit-density gate's exemptions | `.claude/skills/ingest-source/SKILL.md:201`; `engineering/tools/validation/audit-extraction-digit-density.py:111` (a comment) |
+| S15 | ING/`ABOUT.md` | archive-ignored | ING/`archive/` | not the folder's live context. It calls the PDF the "PRIMARY AUTHORITY" over the DOCX (`:11-16`), the reverse of the audit of record. Its counts ("119 unique mnemonics", "114 pages") are refuted or unmeasured | none |
+| S16 | ING/`CLEANUP-NEEDED.md` | archive-ignored | ING/`archive/` | 2025-09-02 to-do; "10,771 paragraphs" refuted (`sources/pasm2-manual/pasm2-manual-complete-extraction-audit.md:37`: 10,867) | none (mentions in `sources/silicon-doc/` records are dated text) |
+| S17 | ING/`debt.md` | archive-ignored | ING/`archive/` | dated 2025-08-31; unmeasured metrics and wishes, no P2 fact | `engineering/knowledge-base-debt.md:93` |
+| S18 | ING/`IMAGE-ENHANCEMENT-PLAN.md` | archive-ignored | ING/`archive/` | 2025 plan; the Spin2 half is done (`sources/spin2-v51/assets/SPIN2-ENHANCEMENT-COMPLETE.md`), the Silicon half overtaken (34/34 media) | none |
+| S19 | ING/`NARRATIVE-TEXT-STATUS.md` | archive-ignored | ING/`archive/` | 2025 status of the deprecated narrative form | none |
+| S20–S25 | ING/`ingestion-metadata/` (`README.md`, `extraction-health-status.md`, `EXTRACTION-INDEX.md`, `EXTRACTION-INDEX-V2.md`, `V1-TO-V2-MIGRATION-AUDIT.md`, `V2-MIGRATION-COMPLETE.md`) | archive-ignored; folder removed | ING/`archive/ingestion-metadata/` | 2025-08 scaffolding. Unmeasured percentages; per-document counts superseded by the audits of record; the V1 folder it migrates is gone | none live. `.claude/project-structure.md:59` names `EXTRACTION-INDEX-V2.md`, but nothing reads that file and none of its paths resolve (a discovery) |
+| S26–S31 | SRC/`silicon-doc/` six PDF-era derived files | five archive-ignored, one deleted | SRC/`silicon-doc/archive/` | `sources/silicon-doc/RETIRED-2026-12-01-LEGACY-ANALYSES.md`, second table. The audit of record's "agrees" was wrong for three; amended there | `work-modes/central-repository-build.md`, `methodology/central-repository-build-methodology.md`, `work-modes/download-on-demand-api.md:168` |
+| — | CA/`INSTRUCTION-COVERAGE-FINAL-UPDATE.md` | archive (amended row 26) | CA/`archive/` | Stephen's word, 2026-12-01: backed up, moved with `mv`, bannered ARCHIVED | `central-analysis/README.md` |
+| — | ING/`enriched-instructions.zip` | **left in place** | — | 120 PASM2 narrative YAMLs of 2025-09-22. Never in git (`.gitignore:230` `*.zip`), so no restore path; Stephen's word only | — |
+
+**Nothing carried across.** Each candidate in these files is already in a current record, or is a count nobody
+measured:
+- Silicon Doc facts: the capture, the instruction CSV and the bench ledger.
+- Style guides: `engineering/standards/documentation-standards/*-style-guide.md`.
+- Image IDs: `sources/spin2-v51/assets/SPIN2-ENHANCEMENT-COMPLETE.md`.
+- Corpus statistics: not facts, so not carried; the served copies are F-735.
+- Wishes in `debt.md`: not P2 facts.
+
+**Errata found on the way.** The PDF rendering of v35 says a branch costs "at least five" clocks
+(`p2-documentation.txt:632`); the DOCX rendering says four. This is added to E-035 as a further side.

@@ -1351,7 +1351,7 @@ Silicon Doc's side when read by their own key: the instruction CSV (`…Sheet1.c
 (`p2-datasheet-text.txt:1743`, `:1748`) — so the Datasheet also disagrees with itself. The ROM listing's
 comment agrees: *"+2 gets 4 clocks/djnz"* (`rom_booter_v33_01j.lst:774`). The Hardware Manual lines are now
 `p2-hardware-manual-text-2026-11-27.txt:395` and `:439`; its `:396` repeats the five for a cancelled
-instruction after a branch.
+instruction after a branch. **Further side (2026-12-01): the two renderings of v35 differ.** The PDF rendering of the same Propeller 2 Documentation v35 reads *"…the first instruction following the branch will take at least five clock cycles."* (`sources/silicon-doc/p2-documentation.txt:632`, the superseded PDF-era capture); only the DOCX rendering says four. So the Silicon Doc disagrees with itself across its two published forms, as with F-372's WRPIN sentence (`sources/silicon-doc/SUPERSEDED-BY-2026-08-26-DOCX.md`). Found while retiring the 2025 derived files, whose "5+" came from that rendering.
 
 ## E-036 — CALLA and CALLB: the extra clock is for a target that "isn't long-aligned" (the PASM2 page) or "if crosses hub long" (the tables) · `CONFIRMED`
 

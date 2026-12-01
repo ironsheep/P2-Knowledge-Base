@@ -165,7 +165,7 @@ Response: {
     "known_bug": true,
     "issue": "SETQ/PTRx silicon bug",
     "workaround": "Don't use ALTx/AUGS/AUGD between SETQ and transfer",
-    "source": "KNOWN-BUGS-CRITICAL.md"
+    "source": "silicon-doc-text.txt:121-133"
 }
 ```
 

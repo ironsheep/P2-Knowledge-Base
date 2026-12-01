@@ -90,7 +90,8 @@ This document tracks technical debt related to the P2 Knowledge Base content (YA
 ## Notes
 
 - This debt document focuses on knowledge base content and tooling
-- Ingestion/extraction debt is tracked in `/engineering/ingestion/debt.md`
+- Ingestion/extraction work is tracked on the ingestion dashboard (`engineering/ingestion/README.md`), with open
+  questions in `engineering/ingestion/KNOWLEDGE-GAPS.md` (the 2025 `engineering/ingestion/debt.md` was retired 2026-12-01)
 - Document production debt is tracked in `/engineering/document-production/PUNCH-LIST.md` (the former `debt.md` is now a redirect to it)
 - Operations debt is tracked in `/engineering/operations/technical-debt/debt.md`
 

@@ -27,9 +27,8 @@ Build unified P2 knowledge repository from current 76% coverage for demo in 1 we
 
 # Technical details
 /engineering/ingestion/sources/silicon-doc/
-  ├── KNOWN-BUGS-CRITICAL.md
-  ├── COG-RAM-REGISTER-MAP.md
-  └── INSTRUCTION-TIMING-AND-ENCODING.md
+  ├── silicon-doc-text.txt            # DOCX-primary capture: known bugs :121-133, cog RAM map :436-468, pipeline :286
+  └── complete-silicon-doc-reference.md
 
 # Smart Pins
 /engineering/ingestion/sources/smart-pins/
@@ -66,7 +65,7 @@ Build unified P2 knowledge repository from current 76% coverage for demo in 1 we
 sources = {
     'csv': '/engineering/ingestion/sources/p2-instructions-csv/*.csv',
     'chip': '/engineering/ingestion/sources/chip-gracey-clarifications/*.md',
-    'silicon': '/engineering/ingestion/sources/silicon-doc/*.md',
+    'silicon': '/engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt',
 }
 ```
 

@@ -136,10 +136,8 @@ The per-board source docs are `sources/p2-eval-add-on-boards/boards/addon-*-6400
    ├── P2 Documentation v35 - Part3of5.pdf   # Pages 49-72
    ├── P2 Documentation v35 - Part4of5.pdf   # Pages 73-96
    ├── P2 Documentation v35 - Part5of5.pdf   # Pages 97-121
-   ├── silicon-doc-v35-facts-only.md         # Pure facts extraction
-   ├── silicon-doc-text.txt                  # DOCX-primary capture (audit of record: silicon-doc-complete-extraction-audit.md)
-   ├── INSTRUCTION-TIMING-AND-ENCODING.md    # Timing details
-   └── COG-RAM-REGISTER-MAP.md              # Register context
+   └── silicon-doc-text.txt                  # DOCX-primary capture (audit of record: silicon-doc-complete-extraction-audit.md);
+                                             # timing, register map and known bugs are in it (the 2025 derived files were retired 2026-12-01)
 
 4. CLARIFICATION LAYER (Edge Cases; hints that need proving, never a source of a fact):
    chip-gracey-clarifications/

@@ -58,9 +58,11 @@ Eleven files in this folder were built from the superseded capture. Each has bee
 `silicon-doc-text.txt`; the results are the reconciliation table and the dated section
 *Reconciliation of the five remaining legacy files* in `silicon-doc-complete-extraction-audit.md`.
 
-Six agree with the new extraction, apart from the one disagreement F-363: `COG-RAM-REGISTER-MAP.md`,
+Six were rated as agreeing with the new extraction, apart from the one disagreement F-363: `COG-RAM-REGISTER-MAP.md`,
 `INSTRUCTION-TIMING-AND-ENCODING.md`, `WW-FIELD-ENCODING.md`, `KNOWN-BUGS-CRITICAL.md`,
-`instruction-encodings-for-verification.md` and `silicon-doc-v35-facts-only.md`.
+`instruction-encodings-for-verification.md` and `silicon-doc-v35-facts-only.md`. *(Amended 2026-12-01: re-read, three
+of them disagree. See the audit of record's amended reconciliation rows. All six were retired the same day,
+`RETIRED-2026-12-01-LEGACY-ANALYSES.md`.)*
 
 Five do not, and none is a safe source to read: `silicon-doc-v35-walkthrough-audit.md` (27 refuted
 claims), `silicon-doc-v35-comparative-analysis.md` (2), `silicon-doc-v35-critical-findings.md` (5),
@@ -70,4 +72,5 @@ None of the five holds a passage the current capture lacks. They were retired on
 and the extraction audit to `archive/`, the comparative analysis deleted. The 2025-08-15 audit of record is
 preserved at `archive/silicon-doc-complete-extraction-audit-2025-08-15.md`.
 
-The six that agree remain in place for lineage until each is retired.
+The six were retired on 2026-12-01: five to the git-ignored `archive/`, and `instruction-encodings-for-verification.md`
+deleted (restore with `git show a1494af7:engineering/ingestion/sources/silicon-doc/<file>`).
