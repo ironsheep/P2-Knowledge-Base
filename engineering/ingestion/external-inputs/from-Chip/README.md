@@ -58,4 +58,6 @@ pointed at it only as a hint.
 The complete file's other 136 items (the 2026-11-13 triage already rowed 17 of the 153) were chased in the
 study's Part 4: 35 are already settled by what we hold, 19 fail the need test, and 82 need a bench run, or for a
 document conflict a Parallax revision (`engineering/analysis/2026-12-01-from-chip-study/STUDY.md:48`, `:125`).
-Those 82 are the input to a bench-visit plan, written after this sprint.
+A cross-check of those 82 against the accepted bench ledger (2026-12-01,
+`engineering/analysis/2026-12-01-from-chip-study/bench-crosscheck.md`) found one already answered (EF-123) and 17
+partly answered, so **81** owe a bench run. They are the input to a bench-visit plan, written after this sprint.
