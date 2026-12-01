@@ -1,7 +1,8 @@
 # From-Chip study findings — register sprint plan
 
 **Opened:** 2026-12-01 · **Head:** ingestion (`active_element` `ingestion:from-chip-fixes`) · **Status:** Planning
-Gate met 2026-12-01 (three audit rounds); not yet started (`sprint-start`), not yet tasked (`plan-to-tasks`).
+Gate met 2026-12-01 (three audit rounds); STARTED 2026-12-01 (§ Sprint start); tasked 2026-12-01 («#522»–«#526»,
+§ Tasks).
 **Source:** `engineering/analysis/2026-12-01-from-chip-study/STUDY.md` (findings S1–S9; S1 and S2 done 2026-12-01).
 **Companion:** a separate bench-visit plan for the 82 hints that owe a bench run (count: STUDY.md Part 4 tally,
 PARTLY 54 + NEW 25 + disagreeing 3; Stephen, 2026-12-01: "yes #1 two plans"). This plan files the bench arms tied to its own findings and designs none.
@@ -49,6 +50,35 @@ PARTLY 54 + NEW 25 + disagreeing 3; Stephen, 2026-12-01: "yes #1 two plans"). Th
   - errata summary CLEAN, block lines 8–139 (`audit-errata-summary-lines.py`);
   - gate arming CLEAN (`audit-gate-arming.py`);
   - kb-pending: v1.26.0, 0 uncommitted, 94 open (`audit-kb-pending.py --session`).
+
+## Sprint start — 2026-12-01
+
+Stephen's go, 2026-12-01: *"yes as recommended"*, answering "start the register sprint now; write the bench plan
+when it's done".
+- **Build number:** none. `BUILD_VERSION_LOCATION` is N/A for the ingestion head (`.claude/skill-conventions.md:112`).
+  This sprint tags nothing.
+- **Working tree** at `ea8202f6`: no tracked edits. Untracked:
+  - the by-design inputs (`external-inputs/fmAgent-NO-COMMIT/` and the three `from-Chip/` inputs; Stephen's
+    standing instruction is that they stay uncommitted);
+  - two working records (`engineering/analysis/2026-11-13-agent-findings-triage/`,
+    `engineering/analysis/2026-12-01-from-chip-study/`).
+
+  Nothing needs committing before the sprint.
+- **Tracking:** 0 completed tasks on the board (archived at the last closeout); 74 context keys. 5 pending tasks,
+  none of this sprint's, each already dispositioned by Stephen: «#432» and «#431» suspended 2026-10-15; «#435»,
+  «#436» and «#437» held under the YAML hold. None folds in.
+- **Entry baseline** (ingestion head: the gate sweep, per the sprint-start overlay), re-taken at `ea8202f6`:
+  - digit-density CLEAN 76;
+  - row-artifacts CRIT 0 · WARN 10 · INFO 1;
+  - register hygiene CLEAN on all four registers (`SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`,
+    `P2KB-CORRECTION-FINDINGS.md`, `VERIFICATION-OPPORTUNITIES.md`);
+  - errata summary CLEAN, block lines 8–139;
+  - gate arming CLEAN;
+  - kb-pending v1.26.0 · 0 uncommitted · 94 open;
+  - guide conformance PASS, 49 files.
+
+  Clean, so no baseline task.
+- **Punch list re-read:** nothing new since the Planning Gate's pass; no item added.
 
 ## 1. The two Silicon Doc self-contradictions as errata (S4, S7)
 
@@ -237,8 +267,8 @@ It is the folder's ingest record (rules: `external-inputs/` changes only through
 
 ## 6. The Silicon Doc checked against itself: worked examples, layouts and enumerations
 
-*Added 2026-12-01 at the final scope adjustment. Stephen took the retrospective's new item: "let's take this: New
-from the retrospective..." (his words exactly, his ellipsis).*
+*Revision 2026-12-01 (cause 6, not knowable at plan time: an owner-initiated addition, Stephen's reply at the final
+scope adjustment, 2026-12-01: "let's take this: New from the retrospective..." — his words exactly, his ellipsis).*
 
 **Why.** The ingestion sprint's conflict sweep compared documents with each other. It never compared a document's
 worked examples, bit layouts and enumerations with its own rules. Two kind-(i) conflicts got through that way and
@@ -482,3 +512,43 @@ These are line-level, so the brief's re-run condition is not met.
 text. The questions pass is empty on both sides.
 
 *No questions remain.*
+
+## Tasks (`plan-to-tasks`, 2026-12-01)
+
+Sprint tag `from-chip-register`. Five tasks, one per working unit.
+- **§1, §2 and §6's filing are one task.** The errata summary block is regenerated once for every new entry, and
+  F-736..F-738 come from one counter run.
+- **§6's reading is its own task, ahead of all filing.** It is read-only, and it produces the input the filing
+  consumes (discovery before utilization).
+- **§3 needs no task.** S9 was withdrawn at planning, and its study update rides §7's task.
+
+**Order and rework pass.**
+- The reading comes before every filing.
+- The VO rows follow the gap rows that name their reserved ids. The IDs are allocated once, in the filing task,
+  before anything is written.
+- The README follows the filing, so it can name the filed IDs.
+- The records task comes last, so it cites the commits it records.
+- No task leaves a gate red, so there is no atomic pair.
+
+**Dispatch.**
+- The project default `arbiter-serial` holds, with one departure inside the first task: its four read-only
+  readers run in parallel. Each reader writes nothing, and the arbiter alone writes the report and allocates every
+  ID. That is `conductor-parallel` within the one task, because the readers share no writable resource.
+- Every other task runs inline; the arbiter is the single writer to the four registers.
+- No task is two-phase: no task's shape is what a later task builds on.
+
+| Plan § | Deliverable | Task | seq |
+| ------ | ----------- | ---- | --- |
+| §6 (reading) | The Silicon Doc read against itself; NEW conflicts arbiter-verified; `sd-self-check.md` | «#522» | 1 |
+| §1, §2, §6 (filing) | E-096, E-097 and §6's errata; G-050, G-051 and §6's gaps; F-736..F-738 and §6's served copies; F-696 rewritten; summary regenerated; sweep T10 line | «#523» | 2 |
+| §3 | S9 withdrawn: no task; the study update rides «#526» | — | — |
+| §4 (and §6's bench arms) | VO-J-089..VO-J-096 and §6's rows, jumper-only | «#524» | 3 |
+| §5 | `from-Chip/README.md` | «#525» | 4 |
+| §7 + Blast Radius | Records current (the documentation task) | «#526» | 5 |
+
+**Set audit.**
+- **Round 1** (fresh read-only agent, 2026-12-01): SET NOT READY. Checks 1–5 passed; 8 findings were narrowed
+  verify items in «#522», «#523» and «#524», and 1 was this plan's §6 line lacking a cause code. All fixed in place:
+  the full plan items were restored to the three bodies, and the §6 line is now a cause-6 revision.
+- **Round 2**, on the stored result: **SET READY.** 9 of 9 resolved, 0 new findings, 18 of 18 spot-checked
+  anchors correct.
