@@ -1,7 +1,7 @@
 # Trust re-label (2026-12-01)
 
 Applies the trust ruling of 2026-11-25: a person's intent or style is not a source of facts, and an answer from Chip
-Gracey is a hint that needs proving (`engineering/planning/INGESTION-COMPLETION-SPRINT-RULES.md` §2). This folder is the
+Gracey is a hint that needs proving (`engineering/ingestion/AUTHORITATIVE-SOURCES.md:492`). This folder is the
 v51 lineage edition.
 
 | File:line | Was | Now |

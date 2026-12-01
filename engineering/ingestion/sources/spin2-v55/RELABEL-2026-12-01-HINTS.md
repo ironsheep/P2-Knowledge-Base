@@ -1,7 +1,7 @@
 # Trust re-label (2026-12-01)
 
 Applies the trust ruling of 2026-11-25: only a revision of a Parallax official document carries documentary trust, and
-a person's authorship adds none (`engineering/planning/INGESTION-COMPLETION-SPRINT-RULES.md` §2).
+a person's authorship adds none (`engineering/ingestion/AUTHORITATIVE-SOURCES.md:492`).
 
 | File:line | Was | Now |
 |---|---|---|

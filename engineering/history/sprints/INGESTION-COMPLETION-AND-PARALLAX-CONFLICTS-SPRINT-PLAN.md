@@ -1,4 +1,5 @@
 # Ingestion completion and Parallax-document conflicts — sprint plan
+Closed: 2026-12-01 - audit: engineering/history/sprints/2026-12-01-INGESTION-COMPLETION-AND-PARALLAX-CONFLICTS-CLOSEOUT.md
 
 **Opened:** 2026-11-25 · **Head:** ingestion (`active_element` at start: `yaml:p2kb`, held) ·
 **Status:** STARTED 2026-11-25 (`sprint-start` record in § Sprint start, below §2); Planning Gate met

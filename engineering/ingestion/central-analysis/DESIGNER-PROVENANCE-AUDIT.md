@@ -6,7 +6,7 @@
 (`deliverables/ai/P2/`) or in a manual or app-note master, and for each one, is it also stated by a
 Parallax document or measured by an accepted bench result?
 **Trust basis:** ruling of 2026-11-25 — Chip's clarifications, comments and forum posts are hints; a fact
-the KB serves needs a Parallax document or an accepted bench result (`engineering/planning/INGESTION-COMPLETION-SPRINT-RULES.md` §2).
+the KB serves needs a Parallax document or an accepted bench result (`engineering/ingestion/AUTHORITATIVE-SOURCES.md:492`).
 **Clean-room position (rules §2a):** served YAML and the masters are read here only to compare against the
 ingestion tree. Nothing in them is cited as evidence for a fact; every "twin" below is a line in a Parallax
 capture or an EF entry.

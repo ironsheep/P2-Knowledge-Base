@@ -1,7 +1,7 @@
 # Trust re-label (2026-12-01)
 
 Applies the trust ruling of 2026-11-25: Chip Gracey's input is a hint that needs proving (a bench result or a Parallax
-document revision), never the source of a fact (`engineering/planning/INGESTION-COMPLETION-SPRINT-RULES.md` §2).
+document revision), never the source of a fact (`engineering/ingestion/AUTHORITATIVE-SOURCES.md:492`).
 
 | File:line | Was | Now |
 |---|---|---|

@@ -1,7 +1,7 @@
 # Trust re-label (2026-12-01)
 
 Applies the trust ruling of 2026-11-25: an expert's answer (Chip Gracey, garryj, the forum) is a hint that needs
-proving, by a bench result or a Parallax document revision (`engineering/planning/INGESTION-COMPLETION-SPRINT-RULES.md` §2).
+proving, by a bench result or a Parallax document revision (`engineering/ingestion/AUTHORITATIVE-SOURCES.md:492`).
 
 | File:line | Change |
 |---|---|

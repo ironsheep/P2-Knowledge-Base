@@ -2,7 +2,7 @@
 
 The PNut-TS update requests in this folder are received documents, and their text is not edited. Two of them frame
 Chip Gracey's review comments as confirmation. Under the trust ruling of 2026-11-25, such comments are hints
-(`engineering/planning/INGESTION-COMPLETION-SPRINT-RULES.md` §2). Read the requests this way:
+(`engineering/ingestion/AUTHORITATIVE-SOURCES.md:492`). Read the requests this way:
 
 | Request | Its framing | What actually carries the fact |
 |---|---|---|
