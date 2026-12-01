@@ -108,3 +108,8 @@ the hints touch. Changed (our text only; every quoted clarification is unchanged
 - `INGESTION-PROCESS.md`: the Impact list, the batch template, the tracking metrics, the integration steps, the quality
   checklist and the commit template no longer count gap reduction or update instruction matrices. That makes them
   agree with its own step 5.
+- `chip-gracey-programming-patterns-2025-09-02.md` (added the same day; the from-Chip study, finding S2, found it had
+  been missed): the "CRITICAL NEW KNOWLEDGE" heading and its "often missing or incorrectly documented" claim are
+  replaced by where Parallax documents the same chains, the PASM2 Manual's *Multi-Long ADD/SUB/CMP Operations*
+  (`sources/pasm2-manual/complete-pasm2-manual-reference.md:97`), and Cross-References names that section. The
+  patterns themselves are unchanged.

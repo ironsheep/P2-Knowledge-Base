@@ -9,9 +9,9 @@
 
 ---
 
-## 🎯 CRITICAL NEW KNOWLEDGE
+## What this record holds, and where Parallax documents it
 
-This document contains **hint-tier patterns** (unproved; each needs a bench run or a Parallax document revision before a fact rests on it) for extended precision arithmetic on P2. These patterns show the EXACT instruction sequences needed for 64-bit and 128-bit operations - knowledge that is often missing or incorrectly documented.
+This document contains **hint-tier patterns** (a hint is never cited as a source; ruling 2026-11-25) for extended precision arithmetic on P2: the instruction chains for 64-bit and 128-bit add, subtract and compare. The Parallax PASM2 Manual documents the same chains in its *Multi-Long ADD/SUB/CMP Operations* section (`sources/pasm2-manual/complete-pasm2-manual-reference.md:97`; add at `:101`, subtract at `:202`, compare at `:303`). It gives ADD, then one ADDX per extra long, then ADDX for unsigned or ADDSX for signed (`:104`), and likewise for SUB and CMP. Cite the manual, not this record.
 
 ---
 
@@ -210,6 +210,7 @@ Last word:   ADDSX/SUBSX/CMPSX - Converts to true sign!
 - **Testing**: All patterns should be validated
 
 ### Cross-References
+- The Parallax source for these chains: PASM2 Manual, *Multi-Long ADD/SUB/CMP Operations* (`sources/pasm2-manual/complete-pasm2-manual-reference.md:97`)
 - Instruction definitions in `chip-instruction-clarifications-*.md`
 - Related to ADD/SUB/CMP instruction families
 - Critical for extended precision library development
