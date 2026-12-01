@@ -1,5 +1,7 @@
 # Closeout — Ingestion completion and Parallax-document conflicts
 
+Retrospective: `engineering/history/sprints/2026-12-01-INGESTION-COMPLETION-AND-PARALLAX-CONFLICTS-Retrospective.md`
+
 **Plan:** `engineering/history/sprints/INGESTION-COMPLETION-AND-PARALLAX-CONFLICTS-SPRINT-PLAN.md` (archived with
 this closeout; opened 2026-11-25, Planning Gate met 2026-11-25, set re-cut and SET READY 2026-11-27).
 **Sprint range:** `042e86e0..332296b8` (42 commits), plus the follow-up «#521» (`a1494af7`, `93668282`,
