@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-731`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-735`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -77,6 +77,70 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the gap research against the formal set (2026-11-30) — F-731 … F-734
+
+Source: `engineering/ingestion/KNOWLEDGE-GAPS.md`, the 2026-11-30 outcome lines of G-032, G-034, G-035 and G-043,
+which searched every formal capture for each open gap; served YAML read only to compare. Each served line below
+says a fact is undocumented, or names it differently, where a formal document states it.
+
+### F-731 — SCAS serves its Z rule as `Result == 0`; its cited PASM2 Manual row and its twin SCA page say `Product == 0` — `CONFIRMED` (found 2026-11-30, G-043)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`language/pasm2/scas.yaml:7` (`z: Result == 0`) against its own `documentation_source`, the PASM2 Manual's SCAS row
+`Product = 0` and *"the Z flag is set (1) if the product (before scaling down) is zero"*
+(`engineering/ingestion/sources/pasm2-manual/pasm2-manual-text-2026-11-27.txt:3718`, `:3722`); the same page's
+`flags_affected` (*"Set if the product (before scaling down) is zero"*) and `sca.yaml:31` (`z: Product == 0`) already
+serve the product. Code-difference test: met — with D = S = 1 the product is 1 and the scaled value 0, so a reader
+taking "Result" as the scaled value expects Z = 1 where the manual says Z = 0. Class search: `grep -rln 'z: Result == 0'
+deliverables/ai/P2/language/pasm2` filtered to pages that also say "product": `scas.yaml` only. **Proposed
+correction:** `scas.yaml:7` reads `z: Product == 0`, as `sca.yaml:31` does. Silicon untested (G-043's bench arm).
+
+### F-732 — the DIR registers are served as undocumented after reset, though the Hardware Manual states they are low while RESn is held low — `CONFIRMED` (found 2026-11-30, G-032)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`architecture/system-registers/dira-dirb-registers.yaml:107` (*"While RESn is low, all cogs are disabled and the I/O
+pins are floating. Not documented: the state of the DIR bits after reset"*), `complete-system-registers-index.yaml:136`
+and `:149` (*"Not documented: the value after reset …"*). The Hardware Manual's Shutdown section lists "the RESn pin
+goes low" as the first powered-shutdown case, in which "no cogs are running and all I/O pins become high-impedance
+inputs", and says "with all the cogs terminated, all I/O pin DIR bits are naturally low (i.e. set to input)"
+(`engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt:299-301`, `:307`); the
+served page carries that last sentence at `:108` without joining it to RESn. Not stated by any document: the DIR
+value during the restart and at cog 0's first instruction. Class search: `grep -rn -i 'not documented[^"]*after
+reset' deliverables/ai/P2 --include=*.yaml` (the three lines above only). **Proposed correction:** while RESn is held
+low the DIR bits are low (Hardware Manual, Shutdown); not documented: their value as RESn releases and when cog 0
+starts.
+
+### F-733 — 5 V on an I/O pin is served as "Not documented" though the documents state the limit and that the pins are not 5 V tolerant — `CONFIRMED` (found 2026-11-30, G-034)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`architecture/io_pin_timing.yaml:258` (`five_volt_inputs: "Not documented: 5 V signals on an I/O pin."`) and
+`architecture/smart_pins.yaml:667` (*"… Not documented: 5 V signals on an I/O pin."*). Stated: *"DO NOT CONNECT 5V
+DIRECTLY TO ANY OF THE P2 SMART I/O PINS! ALL I/O PINS OPERATE AT 3.3V LOGIC LEVEL AND ARE NOT 5V TOLERANT !"*
+(`engineering/ingestion/sources/edge-breakout-board/edge-breakout-board-narrative.txt:227-229`), and the Datasheet's
+absolute maximum of Vxxyy + 0.3 V with the ±10 mA protection-diode allowance (`p2-datasheet-text.txt:2130`, `:2140`,
+`:2147-2149`), which `io_pin_timing.yaml` already serves elsewhere. Not stated: what the pin does at 5 V. Class search:
+`grep -rn -i -E 'not documented: 5 ?V|5 ?V tolerant|5V signals' deliverables/ai/P2 --include=*.yaml` (the two lines
+above; `programming-prop-plug.yaml:56` is the plug's own input and stands). **Proposed correction:** the I/O pins are
+not 5 V tolerant and must not be connected to 5 V directly (Edge Breakout guide; Datasheet absolute maximum); not
+documented: the pin's behaviour at 5 V.
+
+### F-734 — the pin-drive page serves "Not documented: an open-drain composition" though both manuals state P62's open-drain mode and the ROM gives its mode word — `CONFIRMED` (found 2026-11-30, G-035)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`architecture/pin-drive-configuration.yaml:266` (`open_drain: "Not documented: an open-drain composition of the
+pin-mode field"`), on a page whose aliases include "open drain" (`:24`). The Silicon Doc and the Hardware Manual say
+P62 "will go into open-drain mode when either the INA or INB mask of a command is non-0"
+(`engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt:4825`; `p2-hardware-manual-text-2026-11-27.txt:1595`),
+and the ROM sets it with the async-transmit word `%111<<11+%01_11110_0`, *"asynchronous serial transmit, float on
+high"* (`sources/rom-booter/rom_booter_v33_01j.lst:437`, `:679`): high drive %111 (float) with the fast low drive.
+`architecture/serial_loader.yaml:25` already serves the P62 sentence. Class search: `grep -rn -i 'open-drain\|open drain'
+deliverables/ai/P2 --include=*.yaml` (every hit opened: the add-on and Spin2-convention hits describe other parts or
+comment text and stand). **Proposed correction:** one open-drain composition is documented — the ROM loader's P62
+word, HHH = %111 (float) with LLL = %000 — cited to the ROM listing and the two manuals; not documented: open-source,
+keeper or bus hold.
 
 ---
 
