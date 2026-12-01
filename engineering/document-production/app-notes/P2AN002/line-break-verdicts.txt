@@ -1,0 +1,9 @@
+# Line-break verdicts — P2AN002
+#
+# Read by audit-pdf-caps-line-breaks.py --verdicts (validate-manual-release.py, release phase).
+# One site per line: "<TOKEN-> <first word of the next line>: <verdict> — <why>".
+# Only REAL HYPHEN and TABLE CELL pass a site; every line here was read in the PDF.
+#
+# Judged 2026-12-01 on the published PDF (deliverables/documents/DOCs/).
+
+CORDIC- butterfly: REAL HYPHEN — "CORDIC-butterfly FFT" is a compound, broken at its own hyphen (p14, references)
