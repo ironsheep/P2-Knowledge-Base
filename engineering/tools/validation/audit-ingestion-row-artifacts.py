@@ -36,6 +36,12 @@ Tier-2 registry has an artifact it is supposed to leave behind:
                 outputs are the CENTRAL registers KNOWLEDGE-GAPS.md and
                 P2KB-CORRECTION-FINDINGS.md, so a per-source file is conventional
                 rather than required)
+                OR a central artifact the X cell itself links to, e.g.
+                `[sweep](central-analysis/FORMAL-SET-CONFLICT-SWEEP.md)`. The link
+                counts only when the file exists AND names the row's source folder as
+                a capture path (`<folder>/...`) or a table cell (`| <folder> |`).
+                A link to a missing file, or to a file that never names the source,
+                is no artifact: the cell is then a mark with nothing behind it.
 
 A cell reading ✅ is a claim that the pass ran. This tool asks the artifact whether
 it did.
@@ -208,6 +214,28 @@ def artifacts(folder: Path):
     return {"C": text, "K": code, "I": imgs, "A": audit, "X": xsrc, "_thin": thin}
 
 
+LINK = re.compile(r"\]\(([^)\s]+\.md)\)")
+
+
+def pointed_artifact(cell: str, folder_names):
+    """The central artifact an X cell links to, if it exists and names this source.
+
+    Paths resolve against the dashboard's own folder, as a reader clicking the link
+    would. Matching is case-insensitive on the on-disk folder name, since the registry
+    and the disk spell some slugs differently (p2-microSD-addon)."""
+    base = (ROOT / DASHBOARD).parent
+    for m in LINK.finditer(cell):
+        p = (base / m.group(1)).resolve()
+        if not p.is_file():
+            continue
+        txt = p.read_text(encoding="utf-8", errors="replace").lower()
+        for fn in folder_names:
+            f = fn.lower()
+            if f"`{f}/" in txt or f"| {f} |" in txt:
+                return p
+    return None
+
+
 PASS_NAME = {"C": "content", "K": "code", "I": "images", "A": "audit", "X": "cross-source"}
 # Absence of these two is what produced every incident this tool exists for.
 CRITICAL_PASSES = {"C", "A"}
@@ -245,6 +273,18 @@ def main():
             missing = [k for k in "CKIAX" if not found[k]]
         ok = missing == list("CKIAX")
         print(f"negative control: an empty folder reports missing {missing}")
+        # The X pointer must fail too: a link to a file that does not exist, and a
+        # link to a real file that never names the source, are both no artifact.
+        ghost = pointed_artifact("✅ [x](central-analysis/NO-SUCH-FILE.md)", ["silicon-doc"])
+        stranger = pointed_artifact("✅ [x](central-analysis/FORMAL-SET-CONFLICT-SWEEP.md)",
+                                    ["no-such-source-folder"])
+        known = pointed_artifact("✅ [x](central-analysis/FORMAL-SET-CONFLICT-SWEEP.md)",
+                                 ["silicon-doc"])
+        print(f"negative control: X link to a missing file -> {ghost}; "
+              f"to a file not naming the source -> {stranger}")
+        print(f"positive control: X link to the sweep for silicon-doc -> "
+              f"{known.name if known else None}")
+        ok = ok and ghost is None and stranger is None and known is not None
         print("PASS -- the check can fail" if ok else
               "FAIL -- the check found artifacts where there are none; it is inert")
         return 0 if ok else 1
@@ -282,6 +322,8 @@ def main():
         for col, cell in zip("CKIAX", cells):
             claimed = cell.startswith(DONE) or cell.startswith(PARTIAL)
             if not claimed or found[col]:
+                continue
+            if col == "X" and pointed_artifact(cell, real):
                 continue
             item = (clean(name), folder_name, col, PASS_NAME[col], auth, cell)
             (critical if col in CRITICAL_PASSES and cell.startswith(DONE) else warn).append(item)

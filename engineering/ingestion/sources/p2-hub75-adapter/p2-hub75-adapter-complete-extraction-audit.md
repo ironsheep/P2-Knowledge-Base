@@ -123,3 +123,14 @@ annotated on the sheet itself ("GND here is Really E").
 **🏆 — golden.** The designer's own schematic, read directly from the rendered sheet, with the
 reading archived as committed images and the header mapping held by two independent signals. The
 three figures the sheet lacks are the designer's own, recorded verbatim and dated.
+
+## 2026-12-01 — Pass 3 record: image catalog file
+
+**What changed.** `assets/images-p2-hub75-adapter-2026-10-10/image-catalog.md` written: one row per file for the nine
+images of Passes row 3, with pixel sizes measured (`file`) and each row's content and status cited to this audit's
+coverage table (`:51-62`). No image was added, moved or re-read, and no reading changed; the catalog indexes the
+2026-10-10 readings.
+**Why.** The images were catalogued only inside this audit, so the dashboard's images ✅ had no catalog file beside
+the visuals for `audit-ingestion-row-artifacts.py` to find. The catalog is the artifact that check asks for.
+**Gates.** No extraction artifact changed, so the digit-density count is unchanged. The row-artifact check was run by
+the arbiter after the write.

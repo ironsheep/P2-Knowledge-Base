@@ -19,7 +19,7 @@ table before opening anything here.
 | File in this folder | Canonical source folder | Relationship |
 |---|---|---|
 | `Parallax Propeller 2 Documentation v35 - Rev B_C Silicon.docx` | `sources/silicon-doc/` (same filename) | **DIFFERENT DOCUMENT — the copy here is NOT authoritative.** See below. |
-| `Propeller 2 Hardware Manual - 20221101.docx` | `sources/p2-hardware-manual/` (same filename) | Same edition exported twice. Extracted text is identical (3,026 paragraphs / 145,487 characters both). The two files differ only in the container format of two embedded images (`word/media/image23` and `image31`, PNG↔GIF). Recorded in `DOCUMENT-LINEAGE.md`; canonical = the `sources/` copy. |
+| `Propeller 2 Hardware Manual - 20221101.docx` | `sources/p2-hardware-manual/` (same filename) | Same edition exported twice. Measured by the audit of record (`sources/p2-hardware-manual/p2-hardware-manual-complete-extraction-audit.md:51-56`): full text byte-identical (148,053 characters, 0 diff lines, 5,209 digits in both); 3,198 paragraphs / 53 tables / 280 rows / 907 cells / 37 drawings in both; 39 media files with identical md5 sets, only the `imageNN` numbering differs; the same tracked changes. Recorded in `DOCUMENT-LINEAGE.md`; canonical = the `sources/` copy. _(Corrected 2026-12-01; see the record at the end of this file.)_ |
 | `Propeller 2 Assembly Language (PASM2) Manual - 20221101.docx` | `sources/pasm2-manual/` (same filename) | Byte-identical (md5 `44b7b464df645a490bfd6f8e27fe7557`). Staged there 2026-08-26 for the DOCX-primary re-ingestion. |
 | `P2-Assembly-Language-PASM2-Manual-Draft-221117.pdf` | `sources/pasm2-manual/` (same filename) | Byte-identical (md5 `914077a57dcd2d3b8c5ff9696f93f472`). |
 | `Parallax Spin2 Documentation v51.docx` | `sources/spin2-v51/` | **Un-staged primary.** That folder holds the v51 *PDF* (`P2 Spin2 Documentation v51-250425.pdf`) and its derived text; the DOCX exists only here. (The current Spin2 edition is `sources/spin2-v55/`, which has its own DOCX.) |
@@ -64,3 +64,14 @@ Dropping a document in this folder does not ingest it. Run `ingest-source`, whic
 primary into `sources/<slug>/`, assigns a tier in `AUTHORITATIVE-SOURCES.md`, records lineage in
 `DOCUMENT-LINEAGE.md`, and adds the dashboard row. Add a row above when a file lands here so the
 mapping stays complete.
+
+## Record — 2026-12-01: the Hardware Manual row corrected
+
+**What changed.** The `Propeller 2 Hardware Manual - 20221101.docx` row said the two copies' text was
+"3,026 paragraphs / 145,487 characters" and that they differed "only in the container format of two
+embedded images (PNG↔GIF)". The audit of record measured both copies on 2026-08-24: 3,198 paragraphs,
+148,053 characters byte-identical, and identical media md5 sets (`p2-hardware-manual-complete-extraction-audit.md:51-56`).
+The 3,026 figure came from a 2025 extraction whose output was never committed (the same audit, `:21-23`).
+The row now carries the measured figures. No file in this folder changed.
+**Why.** A stale count in the folder's own mapping table, found when the ingestion records were brought
+up to date; a figure here is read before anyone opens the copies.

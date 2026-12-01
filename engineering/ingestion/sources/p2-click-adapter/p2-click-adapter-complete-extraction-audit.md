@@ -94,3 +94,15 @@ directly from the rendered sheet with the extraction path's blind spot proven by
 and the reading archived as committed images. Every offset independently corroborated by a driver
 implementation that predates this ingestion. No fabrications. The two things the sheet does not
 establish are recorded as gaps rather than inferred.
+
+## 2026-12-01 — Pass 3 record: image catalog file
+
+**What changed.** `assets/render-2026-08-26/image-catalog.md` written: one row per render (4 files), pixel sizes
+measured (`file`), each render viewed with the Read tool for the catalog and its content compared with
+`p2-click-adapter-netlist.md`. All four agree with the netlist. One limit is recorded there: the J101 crop stops at
+pin 10, so J101 pins 11 and 12 (`5V_B`, `VIO_3V3_B`) are read on the 200 dpi whole-sheet render only. No render was
+added or changed, and no netlist value changed.
+**Why.** The renders were named here only as "three crops under the same folder", so the dashboard's images ✅ had no
+catalog beside the visuals for `audit-ingestion-row-artifacts.py` to find. The catalog is that artifact.
+**Gates.** No extraction artifact changed, so the digit-density count is unchanged. The row-artifact check was run by
+the arbiter after the write.
