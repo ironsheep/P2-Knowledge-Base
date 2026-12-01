@@ -58,7 +58,7 @@ the list of document-against-document conflicts (Stephen, 2026-11-25).
 | E-098 | `CONFIRMED` | 2823 | Silicon Doc fast-block-move prose gives WMLONG an immediate D; its own encoding has no L bit | (iii) assembler |
 | E-099 | `CONFIRMED` | 2849 | Silicon Doc CORDIC "55 clocks later" against its own demo's result ready 52 clocks after the tick | — |
 | E-100 | `CONFIRMED` | 2875 | Silicon Doc CORDIC demo's ALTS comment "inc i" against its own ALTS rule | (iv) EF-066 |
-| E-101 | `CONFIRMED` | 2896 | Silicon Doc "5-bit scaled index" against its own INDEX6 -32..+31 | (iii) assembler |
+| E-101 | `CONFIRMED` | 2896 | Silicon Doc "5-bit scaled index" against its own INDEX6 -32..+31 | (iii) assembler; (iv) EF-174 |
 
 ### (ii) One document against another
 
@@ -2862,10 +2862,10 @@ after the hand-off (G-052).
 
 **Would it disappear if Parallax fixed the document tomorrow?** Yes: the comment or the prose. Erratum.
 
-**Evidence tier:** one document against itself, read directly; no bench measures it. EF-053's control stalled a
-`GETQX` 58 clocks after one `QMUL`, *"exactly the documented `GETQX` maximum"* (`P2-EMPIRICAL-FINDINGS.md:710`):
-an instruction's stall, not a hand-off-to-result count; context only. The bench arm that would settle it is
-VO-J-097. · **Reached our KB?** **Follows the prose:** 72 lines in 17 files serve 55 clocks, the canonical ones
+**Evidence tier:** one document against itself; three bench runs time a `GETQX` after one `QMUL`, none from the hand-off: EF-053 (`GETQX` right after, a 58-clock stall, *"exactly the documented `GETQX` maximum"*, `P2-EMPIRICAL-FINDINGS.md:710`),
+EF-117 (`QMUL`, `CALL`, `GETCT`, then `GETQX` in 52 clocks, `:2048`), EF-178 (a first read that waited 50 clocks, `:2811`). Whether
+they settle the count is the open part of G-052; VO-J-097 is the run that would, if they do not. Added 2026-12-01 after the filing missed them.
+· **Reached our KB?** **Follows the prose:** 72 lines in 17 files serve 55 clocks, the canonical ones
 `architecture/cordic.yaml:22` (`result_latency`) and `:27`; correction F-740 lists them all. *Searched before filing
 (2026-12-01):* `cordic` with `clock`, `latency`, `55`, `54`, and `ready at 54`, `55 clocks`, `fifty-five` in this
 register and `KNOWLEDGE-GAPS.md`, none. Silicon Doc self-check NEW-2. Filed 2026-12-01.
@@ -2908,8 +2908,8 @@ width for the non-updating form.
 
 **Would it disappear if Parallax fixed the document tomorrow?** Yes: the two summary lines. Erratum.
 
-**Evidence tier:** one document against itself, read directly; the assembler as the secondary. No bench is needed:
-the question is the field the assembler fills. · **Reached our KB?** **Follows the summary:**
+**Evidence tier:** one document against itself, read directly; the assembler, and EF-174 on silicon (`RDLUT` with `PTRA[31]`, `PTRA[-32]`, `PTRA++[16]`,
+`P2-EMPIRICAL-FINDINGS.md:2758`; LUT scale 1, the same index field), as the secondaries. · **Reached our KB?** **Follows the summary:**
 `language/pasm2/rdlong.yaml:39`, `wrlong.yaml:40`, `wrword.yaml:32`, `wrbyte.yaml:30`, `wmlong.yaml:39`;
 **serves both on one page:** `language/pasm2/concepts/addressing_modes.yaml:110` ("5-bit") against `:46`, `:119`
 (-32..+31); correction F-741. *Searched before filing (2026-12-01):* `index5`, `INDEX6`, `5-bit scaled`,

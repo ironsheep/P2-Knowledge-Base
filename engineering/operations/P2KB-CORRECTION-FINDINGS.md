@@ -154,8 +154,9 @@ that WMLONG's encoding (SD:3145) has no immediate D (E-098).
 > **KB decision:** in batch v1.26.1
 The batch is held (header); rewrite the version here when Stephen picks it.
 The served figure follows the prose (SD:184, :3315). The same document's demo, on its own legend, has command 00
-handed off at clock 2 and its result ready at 54 (SD:3441-3442, :3445, :3466). No bench measures the latency
-(G-052).
+handed off at clock 2 and its result ready at 54 (SD:3441-3442, :3445, :3466). Three bench runs time a `GETQX`
+after one `QMUL`, none from the hand-off: EF-053 (58-clock stall, the documented `GETQX` maximum), EF-117 (52 clocks
+after a `CALL` and a `GETCT`), EF-178 (50 clocks). Whether they settle the count is G-052's first step.
 Code-difference test: met. Overlapped code reads results with no wait at a count fixed by this figure.
 Class search `grep -rnE -i '55 clocks|55-clock|fifty-five|latency_clocks: 55|55 cycles|55-cycle'
 deliverables/ai/P2 --include=*.yaml`: 72 lines in 17 files: `architecture/cordic.yaml:22`, `:27`, `:208`, `:210`;
@@ -181,7 +182,8 @@ The batch is held (header); rewrite the version here when Stephen picks it.
 expression with a 5-bit scaled index (PTRx {[index5]})") and `concepts/addressing_modes.yaml:110` follow the Silicon
 Doc's summary (SD:3158, :3164). The same section gives non-updating offsets INDEX6, -32..+31 (SD:3171, :3178), and
 pnut-ts v1.55.12 accepts `ptra[-32]` and `ptra[31]` and refuses `[-33]` and `[32]` ("must range from -32 to 31");
-the 5-bit field is the `++`/`--` step, 1..16 (SD:3172, :3179). `addressing_modes.yaml:46` and `:119` already serve
+the 5-bit field is the `++`/`--` step, 1..16 (SD:3172, :3179). On silicon, EF-174 read `RDLUT` with `PTRA[31]`,
+`PTRA[-32]` and `PTRA++[16]` (the same index field, LUT scale 1). `addressing_modes.yaml:46` and `:119` already serve
 -32..+31.
 Code-difference test: met. A generator holding to five bits refuses offsets -32..-17 and 16..31 that assemble.
 Class search `grep -rn -i '5-bit scaled\|index5\|5-bit.*index\|index.*5-bit\|five-bit' deliverables/ai/P2
