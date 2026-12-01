@@ -7,6 +7,13 @@ each closeout; the list above carries only **outstanding** work.
 
 ## Outstanding
 
+- [ ] **P1 sidebars name a derived synthesis as their source.** `creation-guide.md:201` and
+  `PLANNING.md:218`, `:272` list `engineering/ingestion/central-analysis/p1-p2-comparison/P1-P2-FEATURE-COMPARISON.md`
+  beside `P1-DOCUMENT-LINEAGE.md`. That file is our own synthesis, now marked DERIVED (found 2026-12-01, when the
+  2025 central-analysis files were retired); it is not a source (`AUTHORITATIVE-SOURCES.md` §1.1). Each P1 or P2
+  figure a sidebar uses comes from the P1 corpus (`P1-DOCUMENT-LINEAGE.md` edges) or a P2 formal capture, and the
+  two planning lines name those instead. This waits for documentation work to resume (suspended 2026-10-15).
+
 - [ ] **RE-AUDIT AGAINST HEAD — KB v1.26.0 (pushed 2026-11-10).** The contract-gaps release changed
   three things this guide states: cog OUT is gated by the cog's own DIR (EF-114,
   `architect-guide-body.md:358-362`), the GALS and Transputer glosses (`:522,1610,1648,1664,1732`), and
