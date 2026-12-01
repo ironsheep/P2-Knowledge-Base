@@ -1,0 +1,13 @@
+# Line-break verdicts — P2 Streamer Programming Guide
+#
+# Read by audit-pdf-caps-line-breaks.py --verdicts (validate-manual-release.py, release phase).
+# One site per line: "<TOKEN-> <first word of the next line>: <verdict> — <why>".
+# Only REAL HYPHEN and TABLE CELL pass a site; every line here was read in the PDF.
+#
+# Judged 2026-12-01 on the published PDF (deliverables/documents/DOCs/).
+
+DAC- configuration: REAL HYPHEN — "DAC-configuration bits" is a compound, broken at its own hyphen (p52)
+CLK- +6: TABLE CELL — the HDMI pin table's last column names the negative leg of a differential pair (p69, row +7)
+BLU- +4: TABLE CELL — the HDMI pin table, negative leg of a differential pair (p69, row +5)
+GRN- +2: TABLE CELL — the HDMI pin table, negative leg of a differential pair (p69, row +3)
+RED- +0: TABLE CELL — the HDMI pin table, negative leg of a differential pair (p69, row +1)
