@@ -344,6 +344,17 @@ def build_gates(slug: str, phase: str, pdfs: list[str] | None):
                       ([pdf] + (["--source", md] if md else [])) if pdf else None, True,
                       "every silicon-note index entry names the page its note is on"
                       if pdf else "no --pdf given"))
+            # An upper-case name broken at a line end prints as "WR-" + "LONG", which
+            # reads as a name with a hyphen in it (F-634). This was a manual VERIFY
+            # step in the release overlay until 2026-12-01. The gate reads the PDF in
+            # layout mode, because plain pdftotext rejoins the break and sees nothing,
+            # and it checks that against a control release on every run.
+            G.append((per_doc("pdf-caps-line-breaks", stem),
+                      f"{V}/audit-pdf-caps-line-breaks.py" if pdf else None,
+                      [pdf, "--verdicts", str(doc / "line-break-verdicts.txt")] if pdf else None,
+                      True,
+                      "an upper-case name broken at a line end reads as a hyphenated name"
+                      if pdf else "no --pdf given"))
 
     # The meta-gate runs in BOTH phases and is the reason this manifest stays
     # honest: it turns red when a gate script exists that nothing invokes.
