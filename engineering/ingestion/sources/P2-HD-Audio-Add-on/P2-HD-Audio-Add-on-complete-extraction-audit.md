@@ -227,6 +227,10 @@ answers; filed as F-723 (`CONFIRMED`, held batch v1.26.1, `P2KB-CORRECTION-FINDI
 
 #### Evidence for G-014 / G-039 / Q-006 (handed over; the ledger is not edited here)
 
+*Note 2026-12-01: the statuses and line numbers below are as they stood on 2026-11-27. The gap and question research
+then worked all three rows; read each one's current status in `KNOWLEDGE-GAPS.md` by its ID. This reading added no
+capture artifact (the renders stay uncommitted), so no digit-density run applies to it.*
+
 - **G-014** (`engineering/ingestion/KNOWLEDGE-GAPS.md:42`, PARTIAL, board strap re-opened 2026-10-10): the board half
   (CAD level, pull-ups) is answered by the READ rows: CAD = VSS2 low, address $10; R111/R113 2.2K to TVDD on SCL/SDA.
   Its other half ("only 4 of 16 DAC drive-impedance steps") is answered by the `impedance` crop: the sheet prints
@@ -245,3 +249,6 @@ answers; filed as F-723 (`CONFIRMED`, held batch v1.26.1, `P2KB-CORRECTION-FINDI
 
 ## Notes for pass 6/7 (NOT performed here — proposals only, see HANDBACK.md)
 - Candidate dashboard row, AUTHORITATIVE-SOURCES tiers (🏆 board / 🟡 AK5704), DOCUMENT-LINEAGE entry, and any gap/expert-Q proposals are in `HANDBACK.md`. No F-/G-/Q- IDs allocated.
+- *Note 2026-12-01: `HANDBACK.md` was never committed and is not in this folder. The proposals it carried were applied:
+  the dashboard row (`engineering/ingestion/README.md`, P2-HD-Audio-Add-on), the tiers in `AUTHORITATIVE-SOURCES.md`
+  and the lineage edge in `DOCUMENT-LINEAGE.md`.*

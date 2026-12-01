@@ -126,7 +126,7 @@ The audit's own extraction defect was found, fixed, and recorded rather than shi
 ## Reconciliation of the five remaining legacy files (2026-11-27)
 
 The table above covered six legacy files. Five more were built from the PDF-era capture and had
-never been read against `silicon-doc-text.txt`. All five sit in this folder and are tracked
+never been read against `silicon-doc-text.txt`. All five sat in this folder until their retirement on 2026-12-01 (below) and are tracked
 (`git ls-files`); each has history in commits `6092627c2` and/or `3709c5189`, so each has a restore
 path. None was edited.
 
@@ -282,6 +282,11 @@ and the encoding table at `:5226-5231` have it right). They have not been carrie
 | The 39 PASM2 fragments that do not compile, the 33-of-34 OCR yield, the 21 references pointed at the archived 2025 audit | not re-run in this pass |
 
 ### Retirement proposed for the five (to be decided and carried out with the other legacy files)
+
+*Carried out 2026-12-01, as proposed below: the walkthrough and its critical findings to `archived/` (tracked), the
+integration summary and `silicon-extraction-audit.md` to `archive/` (git-ignored), the comparative analysis deleted.
+The move record is `RETIRED-2026-12-01-LEGACY-ANALYSES.md` in this folder; every pre-move line this audit cites in the
+five files resolves with `git show 48b6def9:<path>`.*
 
 All five are tracked, so each has a restore path in git; none holds content the capture lacks, so
 nothing needs merging first.

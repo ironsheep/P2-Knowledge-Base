@@ -186,7 +186,9 @@ witnesses.
 One executor per topic compared every pair of its documents; each pair table, with the passages cited by
 capture and line, is kept beside this file as `conflict-sweep/topic-0N-results.md`. Those files are the
 executors' records as returned: their `NEW-n` and `F-NEW-n` are placeholders, mapped below to what the
-arbiter filed; scratchpad paths in them name throwaway files that were not kept.
+arbiter filed; scratchpad paths in them name throwaway files that were not kept. The register line numbers and
+statuses they cite are as of the executor's return (later filings move lines, and the gap research changed G-014
+and Q-006); read the current entry by its ID.
 
 | Topic | k | Pairs (matrix) | Pairs recorded | AGREE | CONFLICT | SILENT | UNDECIDED |
 |---|---:|---:|---:|---:|---:|---:|---:|
