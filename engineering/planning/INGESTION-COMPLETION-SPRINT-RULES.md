@@ -4,6 +4,10 @@ Read this file whole before starting any task tagged `ingestion-completion`. The
 `engineering/planning/INGESTION-COMPLETION-AND-PARALLAX-CONFLICTS-SPRINT-PLAN.md`; each task body names
 its section there for the *why*. This file is the *how* that every task shares.
 
+> **Closed 2026-12-01.** The IDs and line numbers below are the sprint's entry values (2026-11-25). At close the
+> next IDs are `G-050`, `Q-013`, `E-096` and `F-735`, and Stephen's route-2 block in `AUTHORITATIVE-SOURCES.md` is at
+> `:552-558`. Read a register's next ID from the register itself.
+
 ## 1. What may be edited, and how
 
 - **Never edit under `deliverables/ai/P2/`.** Stephen's YAML hold (2026-11-10). Anything found wrong
