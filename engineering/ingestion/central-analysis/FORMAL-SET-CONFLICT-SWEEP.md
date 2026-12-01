@@ -420,8 +420,9 @@ topic. 0 misses, so no topic was re-run.
 | 10 | E-056, E-063 | topics 6-10 results |
 | 13 | E-004, E-010 | 13c: E-004 on pairs 12, 24, 35, 45 (the RTC guide against the Silicon Doc, Spin2 v55, the Hardware Manual and the Datasheet); E-010 on pairs 18, 19, 39, 40 (the Edge guides against Spin2 v55 and the Datasheet); 13b links both again |
 
-**The 2025 cross-source documents are superseded by this sweep** and carry a banner saying so:
-`central-analysis/cross-source-qa/conflicts-and-trust-zones.md` (its "NO CONFLICTS FOUND") and
-`engineering/ingestion/CROSS-SOURCE-CONNECTION-SUMMARY.md`. Whether each is kept, merged or archived is decided with
-the other superseded analysis documents. The errata summary at the head of `SOURCE-ERRATA.md` carries every entry filed by
+**The 2025 cross-source documents are superseded by this sweep** and were retired on 2026-12-01, each with its banner:
+`central-analysis/archived/cross-source-qa/conflicts-and-trust-zones.md` (its "NO CONFLICTS FOUND") and
+`engineering/ingestion/archived/CROSS-SOURCE-CONNECTION-SUMMARY.md`. Twelve of the thirteen 2025 per-source
+cross-source files left with them (each source folder's `RETIRED-2026-12-01-LEGACY-ANALYSES.md` records its move);
+`sources/smart-pins-titus/cross-source-qa.md` stays as that non-formal source's pass-6 record. The errata summary at the head of `SOURCE-ERRATA.md` carries every entry filed by
 the sweep (`audit-errata-summary-lines.py`: CLEAN, 95 entries).

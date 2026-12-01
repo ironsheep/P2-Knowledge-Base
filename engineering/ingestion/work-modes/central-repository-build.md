@@ -35,10 +35,9 @@ Build unified P2 knowledge repository from current 76% coverage for demo in 1 we
 /engineering/ingestion/sources/smart-pins/
   └── [Titus documentation]
 
-# Processed data
+# Cross-source record (the 2025 matrix JSON and smart-pins comparison were retired 2026-12-01)
 /engineering/ingestion/central-analysis/
-  ├── P2-COMPLETE-INSTRUCTION-MATRIX.json
-  └── SMART-PINS-SOURCE-COMPARISON.md
+  └── FORMAL-SET-CONFLICT-SWEEP.md
 ```
 
 ## Output Location (TARGET)
@@ -68,7 +67,6 @@ sources = {
     'csv': '/engineering/ingestion/sources/p2-instructions-csv/*.csv',
     'chip': '/engineering/ingestion/sources/chip-gracey-clarifications/*.md',
     'silicon': '/engineering/ingestion/sources/silicon-doc/*.md',
-    'analysis': '/engineering/ingestion/central-analysis/*.json'
 }
 ```
 

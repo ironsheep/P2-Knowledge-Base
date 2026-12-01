@@ -65,7 +65,9 @@ Six agree with the new extraction, apart from the one disagreement F-363: `COG-R
 Five do not, and none is a safe source to read: `silicon-doc-v35-walkthrough-audit.md` (27 refuted
 claims), `silicon-doc-v35-comparative-analysis.md` (2), `silicon-doc-v35-critical-findings.md` (5),
 `SILICON-DOC-V35-INTEGRATION-SUMMARY.md` (7) and `silicon-extraction-audit.md` (2025-08-14; 23).
-None of the five holds a passage the current capture lacks. The 2025-08-15 audit of record is
+None of the five holds a passage the current capture lacks. They were retired on 2026-12-01
+(`RETIRED-2026-12-01-LEGACY-ANALYSES.md`): the walkthrough and critical findings to `archived/`, the integration summary
+and the extraction audit to `archive/`, the comparative analysis deleted. The 2025-08-15 audit of record is
 preserved at `archive/silicon-doc-complete-extraction-audit-2025-08-15.md`.
 
-All of them remain in place for lineage until each is retired.
+The six that agree remain in place for lineage until each is retired.

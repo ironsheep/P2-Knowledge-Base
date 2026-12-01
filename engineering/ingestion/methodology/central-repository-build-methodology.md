@@ -127,7 +127,7 @@ The per-board source docs are `sources/p2-eval-add-on-boards/boards/addon-*-6400
    p2-datasheet/
    ├── p2-datasheet-narrative.txt            # Raw extraction
    ├── p2-datasheet-walkthrough-analysis.md  # Human+Claude deep analysis
-   └── p2-datasheet-critical-insights.md     # Key findings
+   └── p2-datasheet-text.txt                 # page-delimited capture (audit of record: p2-datasheet-complete-extraction-audit.md)
 
 3. NARRATIVE LAYER (Behavior & Context):
    silicon-doc/                              # NOTE: Split into 5 PDFs due to size
@@ -137,8 +137,7 @@ The per-board source docs are `sources/p2-eval-add-on-boards/boards/addon-*-6400
    ├── P2 Documentation v35 - Part4of5.pdf   # Pages 73-96
    ├── P2 Documentation v35 - Part5of5.pdf   # Pages 97-121
    ├── silicon-doc-v35-facts-only.md         # Pure facts extraction
-   ├── silicon-doc-v35-walkthrough-audit.md  # Human+Claude deep analysis
-   ├── silicon-doc-v35-critical-findings.md  # Key discoveries
+   ├── silicon-doc-text.txt                  # DOCX-primary capture (audit of record: silicon-doc-complete-extraction-audit.md)
    ├── INSTRUCTION-TIMING-AND-ENCODING.md    # Timing details
    └── COG-RAM-REGISTER-MAP.md              # Register context
 
@@ -216,10 +215,10 @@ spin2-v51/                                     # 🏆 100% trust - COMPLETE
 ### Analysis & Synthesis Documents
 ```
 /engineering/ingestion/central-analysis/
-├── P2-COMPLETE-INSTRUCTION-MATRIX.json       # Pre-aggregated instructions
-├── P2-UNIFIED-AUTHORITATIVE-DESCRIPTION.md   # Architecture overview
-└── SMART-PINS-SOURCE-COMPARISON.md          # Smart pin modes validated
+└── FORMAL-SET-CONFLICT-SWEEP.md              # conflicts among the 25 formal documents
 ```
+
+(The three 2025 files that stood here were retired 2026-12-01; the instruction CSV itself replaces the matrix JSON.)
 
 ## Repository Structure
 

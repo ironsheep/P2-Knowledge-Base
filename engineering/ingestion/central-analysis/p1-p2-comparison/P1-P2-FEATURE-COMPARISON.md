@@ -2,7 +2,7 @@
 
 **Created**: 2025-01-06  
 **Purpose**: Comprehensive comparison of Propeller 1 (P8X32A) and Propeller 2 (P2X8C4M64P) specifications  
-**Status**: AUTHORITATIVE - Derived from official Parallax documentation  
+**Status**: DERIVED — our synthesis, never a source (`AUTHORITATIVE-SOURCES.md` §1.1). Check each figure against the formal capture it footnotes before use. Known stale: footnote [^4] dates the Silicon Doc 2020-10-15; the edition is dated 2021-05-18 (`AUTHORITATIVE-SOURCES.md` :505).  
 **Use Case**: Reference for PASM2 manual "What's New in P2" section and P1→P2 migration guides
 
 ---

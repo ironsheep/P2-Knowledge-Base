@@ -68,23 +68,11 @@ For each clarified instruction, document:
 - **Related Instructions**: If mentioned
 - **Special Notes**: Any caveats or details
 
-### 5. Update Central Tracking
-
-#### Update Instruction Matrix
-Location: `/engineering/ingestion/central-analysis/instruction-analysis/instruction-completion-tracking.md`
-- Mark instructions as documented
-- Note source as "Chip Clarification [date]"
-
-#### Update Gap Analysis
-Location: `/engineering/ingestion/central-analysis/knowledge-gaps/gaps-consolidated.md`
-- Reduce instruction gap count
-- Note which gaps were filled
-
-#### Create Cross-Source Connection
-Create: `chip-gracey-clarifications-cross-source-analysis.md`
-- Link to instruction matrix
-- Note trust level (YELLOW/hint) and the proof route
-- Document impact on knowledge base
+### 5. Record the hint
+- Add or update the gap or expert question it bears on in `engineering/ingestion/KNOWLEDGE-GAPS.md`, recorded as a
+  hint with its proof route (a bench run, or a Parallax document revision). IDs come from the register's owner.
+- No instruction tracker or gap list is updated: the 2025 central-analysis trackers were retired on 2026-12-01.
+- No cross-source file is created: this folder is outside the formal set (ruled 2026-11-25).
 
 ---
 

@@ -18,7 +18,7 @@ Current capture files, all dated by this run:
 ## Files not changed and not superseded here
 
 - `edge-mini-breakout-narrative.txt` (2025): a text capture of the same PDF. It is not edited here. Read the raw text above in its place.
-- `edge-mini-breakout-cross-source-analysis.md` (2025): left in place, unchanged. Its 32MB pin-access table marks P32-P39 as used by PSRAM, which the 32 MB module guide contradicts (audit of record, section 6). Its disposition is decided in its own retirement.
+- `edge-mini-breakout-cross-source-analysis.md` (2025): retired to `archive/` on 2026-12-01 (`RETIRED-2026-12-01-LEGACY-ANALYSES.md`). *(Corrected 2026-12-01: the P32-P39 "Used by PSRAM" table this line once attributed to it is the 2025 audit's, `edge-mini-breakout-complete-extraction-audit.md:122`.)*
 
 ## Why the old audit is not edited
 

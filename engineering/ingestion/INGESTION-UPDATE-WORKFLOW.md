@@ -16,51 +16,18 @@ Systematic process to ensure all central analysis documents are updated after ne
 - [ ] List affected knowledge areas
 - [ ] Note source authority level (accepted bench result > Silicon Doc > CSV > Others; a designer's clarification is a hint and ranks nowhere until proved)
 
-### 2. Update Central Analysis Documents
+### 2. Update the maintained records
+- [ ] `KNOWLEDGE-GAPS.md` — move answered rows to ANSWERED (source @ edition, `file:line`); add new gaps and
+  expert questions (IDs are allocated by the register's owner)
+- [ ] `SOURCE-ERRATA.md` — a document's own error, or one document against another (if Parallax fixed the
+  document tomorrow, the entry would disappear)
+- [ ] `engineering/operations/P2KB-CORRECTION-FINDINGS.md` — anything the served KB has wrong
+- [ ] `central-analysis/FORMAL-SET-CONFLICT-SWEEP.md` — for a formal Parallax document, re-run the pairs of every
+  topic it speaks to (the sweep's head names the tool and the keyword lists)
+- [ ] `AUTHORITATIVE-SOURCES.md` (tier) · `DOCUMENT-LINEAGE.md` (edition, supersession) · `README.md` (dashboard row)
 
-#### Primary Coverage Matrices
-- [ ] `/central-analysis/P2-FEATURE-COVERAGE-MATRIX.md`
-  - Update coverage percentages
-  - Add new discoveries section
-  - Update priority gaps
-  
-- [ ] `/central-analysis/instruction-analysis/instruction-completion-matrix.md`
-  - Mark answered questions
-  - Update coverage statistics
-  - Add new findings section
-
-#### Knowledge Status Documents
-- [ ] `/central-analysis/AREAS-NOW-UNDERSTOOD.md`
-  - Add newly understood areas
-  - Update coverage percentages
-  - Document breakthroughs
-
-- [ ] `/central-analysis/knowledge-gaps/gaps-consolidated.md`
-  - Strike through resolved gaps
-  - Update percentages
-  - Add "Recently Resolved" section
-
-#### Instruction Documentation
-- [ ] `/central-analysis/P2-COMPLETE-INSTRUCTION-MATRIX.md`
-  - Add new instruction details
-  - Update group summaries
-  - Note timing discoveries
-
-- [ ] `/central-analysis/P2-INSTRUCTION-COVERAGE-REPORT.md`
-  - Update instruction counts
-  - Revise coverage percentages
-
-#### Specialized Documents
-- [ ] `/central-analysis/instruction-analysis/PTRA-PTRB-FINDINGS.md`
-  - Add pointer-related discoveries
-  
-- [ ] `/central-analysis/SMART-PINS-SOURCE-COMPARISON.md`
-  - Update mode coverage
-  - Note conflicts/confirmations
-
-- [ ] `/central-analysis/instruction-analysis/KNOWN-BUGS-CRITICAL.md`
-  - Add newly discovered bugs
-  - Update workarounds
+The 2025 central-analysis coverage matrices, gap lists and question lists this step once named were retired on
+2026-12-01; `central-analysis/README.md` lists where each went.
 
 ### 3. Update Source Documents
 
@@ -110,16 +77,8 @@ Systematic process to ensure all central analysis documents are updated after ne
 - [ ] Note in sprint documentation
 - [ ] Update roadmap if applicable
 
-## Example Execution
-
-### Chip Gracey Clarification Example (2025-09-02)
-1. **New Info**: Extended precision patterns, 6 instructions
-2. **Updated**:
-   - P2-FEATURE-COVERAGE-MATRIX: Added Extended Precision Math at 95%
-   - instruction-completion-matrix: Marked 14 questions answered
-   - AREAS-NOW-UNDERSTOOD: Added section 9 for extended precision
-   - gaps-consolidated: Added "Recently Resolved" section
-3. **Result**: Coverage improved from 75% to 76%+
+### Example
+(The 2025-09-02 example that stood here updated files since retired; git history holds it.)
 
 ## Automation Opportunities
 
@@ -131,7 +90,7 @@ Systematic process to ensure all central analysis documents are updated after ne
 
 ## Best Practices
 
-1. **Always update coverage matrices first** - They're the primary reference
+1. **Update the registers first** - every other document points at them
 2. **Keep historical context** - Use strikethrough, don't delete
 3. **Date everything** - Include update dates in documents
 4. **Source attribution** - Always note where information came from

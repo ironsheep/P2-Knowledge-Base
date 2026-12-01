@@ -77,7 +77,7 @@
 
 ## 🔗 Related Documents
 
-- `/central-analysis/instruction-analysis/` - Instruction tracking
+- `engineering/ingestion/KNOWLEDGE-GAPS.md` - where each hint's open question is tracked (the 2025 instruction trackers were retired 2026-12-01)
 - `/sources/silicon-doc/` - Silicon documentation
 - `/sources/p2-instructions-csv/` - Timing data
 - `/sources/pasm2-manual/` - DOCX with 219 tables

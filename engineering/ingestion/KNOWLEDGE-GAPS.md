@@ -91,7 +91,7 @@ later supersession can re-open it if it overturns the answer.
 
 > **Format heritage (from the study):** three prior representations worth carrying — resolution-status tags +
 > per-question source-check list (`questions-remaining.md`), strikethrough before/after (`gaps-consolidated.md`),
-> and dated "what changed since" batches (`chip-clarifications-update`). This table unifies them.
+> and dated "what changed since" batches (`chip-clarifications-update`). This table unifies them. The three 2025 files were retired from `central-analysis/` on 2026-12-01 (git history).
 
 ## Part B — Questions for experts (the residue no source can close)  ‹perspective #9›
 
@@ -128,4 +128,6 @@ the question can actually be sent.
 ## Maintenance
 Updated by `ingest-source` on every pass-6 and on each new edition (a supersession may ANSWER or RE-OPEN rows).
 The dashboard's Tier-1 Q&A line reads its counts from here. Stale 2025 gap instances (`gaps-consolidated`,
-`questions-remaining`, `AREAS-NOW-UNDERSTOOD`, …) fold into this ledger, then archive.
+`questions-remaining`, `AREAS-NOW-UNDERSTOOD`, …) are superseded by this ledger and were retired from
+`central-analysis/` on 2026-12-01; the retirement pass found no fact in them that this ledger or a formal capture lacks
+(`central-analysis/README.md` lists where each went).

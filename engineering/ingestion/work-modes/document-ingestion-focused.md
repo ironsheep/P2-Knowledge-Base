@@ -323,25 +323,17 @@ OR
 - Update trust level distribution
 - Increment knowledge coverage percentage
 
-#### Step 10.5: Update Central Analysis Hub
-**LOCATION**: `/engineering/ingestion/central-analysis/`
-**CRITICAL UPDATES REQUIRED**:
+#### Step 10.5: Record the cross-source results
+**LOCATION**: `/engineering/ingestion/`
+**UPDATES REQUIRED**:
+- Questions and gaps → `KNOWLEDGE-GAPS.md` (Part A gaps, Part B expert questions; IDs from the register's owner)
+- A document's own error, or one document against another → `SOURCE-ERRATA.md`; anything wrong in the served KB →
+  `engineering/operations/P2KB-CORRECTION-FINDINGS.md`
+- A formal Parallax document → re-run its topics in `central-analysis/FORMAL-SET-CONFLICT-SWEEP.md`
+- Trust → the source's row in `AUTHORITATIVE-SOURCES.md` Part 2
 
-**Cross-Source Q&A**:
-- Add new questions to `cross-source-qa/questions-master.md`
-- Move answered questions from `cross-source-qa/questions-remaining.md` to answered section
-- Document conflicts in `cross-source-qa/conflicts-and-trust-zones.md`
-
-**Knowledge Gaps**:
-- Update `knowledge-gaps/gaps-consolidated.md` with filled/new gaps
-- Reorganize `knowledge-gaps/gaps-by-category.md` as needed
-
-**Instruction Analysis** (if applicable):
-- Update `instruction-analysis/instruction-completion-tracking.md`
-- Remove documented instructions from `instruction-analysis/missing-instructions.md`
-
-**Matrices**:
-- Add source to `matrices/source-quality-matrix.md` with trust assessment
+(The 2025 hub files this step named — `cross-source-qa/`, `knowledge-gaps/`, `instruction-analysis/`, `matrices/` —
+were retired on 2026-12-01.)
 
 #### Step 11: Update Operations Dashboard
 **LOCATION**: `/engineering/README.md` (was OPERATIONS-DASHBOARD.md)
