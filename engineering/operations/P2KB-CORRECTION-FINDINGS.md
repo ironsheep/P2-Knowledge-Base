@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-735`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-736`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -77,6 +77,45 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 > file. The previous sweep was deferred on 2026-06-20 pending G-004 and G-005; G-005 closed
 > 2026-07-04, and G-004's remainder was found to be out of KB scope entirely (see its entry), so the
 > deferral's condition is discharged.
+
+---
+
+## Found by the second retirement pass (2026-12-01) — F-735
+
+Source: the 2026-12-01 retirement of the 2025 pattern-analysis family
+(`engineering/ingestion/archived/RETIREMENT-PASS-2026-12-01.md`, *Second pass*). Served YAML was read only to find
+where that family's numbers landed.
+
+### F-735 — corpus statistics are served whose only record is a 2025 agent-produced pattern analysis that nobody measured — `CONFIRMED` (found 2026-12-01)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+Sixteen pattern pages serve a `usage_frequency` percentage. Two of them also serve a `prevalence` count:
+- `language/spin2/patterns/structural/no_objects.yaml:4`, `:78-79` (`"372 of 730 files"`, `51.0%`);
+- `architecture/patterns-analysis/asm_integration_analysis.yaml:3`, `:80-81` (`"210 of 730 files"`, `28.8%`);
+- the fourteen `language/spin2/patterns/applications/*.yaml` pages, e.g. `robotics.yaml:3` (`"12.3%"`).
+
+Nine idiom pages also serve `usage_count` figures. One is `language/spin2/idioms/memory-access.yaml:10` (`16845`); the
+others are `timing-delays`, `loop-patterns`, `pin-operations` and `bit-manipulation` under `spin2/idioms/`, and
+`conditional-execution`, `hub-memory`, `timing-control` and `register-operations` under `pasm2/idioms/`.
+
+The only record behind these numbers:
+- `engineering/ingestion/archived/pattern-analysis-2025/` (`COMPLETE-PATTERN-AUDIT-730-FILES.md`,
+  `p2-complete-pattern-catalog.yaml`, `idiom-extraction-report.md`). Its own index says the work is Claude (Opus 4.1)
+  output. The family disagrees with itself on the corpus size: 688 files in `OBJECT-PATTERN-ANALYSIS-INDEX.md`, 730
+  elsewhere.
+- The idiom counts came from `engineering/tools/extract-idioms.py`. It has hard-coded paths to a 2025 workstation, no
+  caller, and no record of the corpus it ran over.
+- No accepted tool reproduces any of these figures. A percentage nobody measured is not a fact (trust ruling
+  2026-11-25; agent output is an indicator only, 2026-11-13).
+
+Code-difference test: met. A generator weighing patterns by "usage frequency" ranks them on numbers nobody can check.
+
+Class search: `grep -rlE 'of 730 files|usage_frequency:|sample_size: 730|730 files' deliverables/ai/P2` returns the 16
+pattern pages. `grep -rl 'usage_count:' deliverables/ai/P2` returns the 9 idiom pages.
+
+**Proposed correction:** remove the corpus statistics (`usage_frequency`, `prevalence`, `percentage`, `usage_count`).
+Alternatively, re-measure them with a committed tool over a named corpus and cite that tool's output. The pattern and
+idiom content itself is not in question here.
 
 ---
 
