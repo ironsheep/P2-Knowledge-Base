@@ -25,7 +25,8 @@ Titus's prose + its 27 reviewer comments surface a substantial first batch of ga
 - **NCO Y=0 validity** (#8) and **NCO quantization jitter** (#17).
 
 Expert-only residue (Part B): #5 (sync-serial framing — forum/Chip), #3 (dither-frame extensibility — Chip),
-#24 (USB — garryj/Chip).
+#24 (USB — garryj/Chip). An expert's answer is a hint; it closes a row only once a bench result or a Parallax
+document revision proves it.
 
 ## Leg 6 — Trust scoring
 | Source | Fact-type touched | Outcome |

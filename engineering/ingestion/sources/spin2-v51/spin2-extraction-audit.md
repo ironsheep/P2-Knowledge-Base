@@ -36,7 +36,7 @@
 ### Version Evolution (✅ Complete)
 - v34t → v51 progression documented
 - Feature additions tracked by version
-- Chip Gracey's development philosophy captured
+- Version-history notes captured (context, not a source of facts)
 
 ---
 
@@ -140,7 +140,7 @@
 
 ### Internal Consistency
 - **Version Tracking**: Clear feature evolution ✅
-- **Philosophy**: Chip's design intent captured ✅
+- **Philosophy**: the document's stated design notes captured ✅
 - **Examples**: Work where provided ✅
 
 ---
@@ -234,7 +234,7 @@ The following can be used immediately:
 - Limited code examples
 
 **Style Guide Status**: 🔴 NOT EXTRACTED
-- Need to extract Chip Gracey's documentation style
+- Need to extract the document's writing style (style notes only, not a source of facts)
 - Tutorial vs reference style mixing
 
 **Recommendation**:

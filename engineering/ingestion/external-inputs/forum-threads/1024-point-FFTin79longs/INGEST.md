@@ -85,7 +85,7 @@ rotated X,Y. This is the standard way to rotate an (X,Y) pair by an angle on the
 > 		wrlong	bx,ptrb++
 > 		djnz	c2,#.loop3
 > ```
-- **Means:** A complete decimation-in-frequency butterfly: rotate B by twiddle angle, then A±B. Uses `SETQ`+`RDLONG`/`WRLONG` burst pairs (2-long block transfers), and `SHL #1`+`SUBR` to form (A−B) since A already had B added. Placing a `SETQ`+`RDLONG` between `QROTATE` and `GETQX` overlaps hub I/O with CORDIC latency and speeds it up (Rayman's suggestion, confirmed by Chip).
+- **Means:** A complete decimation-in-frequency butterfly: rotate B by twiddle angle, then A±B. Uses `SETQ`+`RDLONG`/`WRLONG` burst pairs (2-long block transfers), and `SHL #1`+`SUBR` to form (A−B) since A already had B added. Placing a `SETQ`+`RDLONG` between `QROTATE` and `GETQX` overlaps hub I/O with CORDIC latency and speeds it up (Rayman's suggestion; Chip agreed in-thread, a hint).
 - **Affects:** P2AN002 worked example; Streamer/FIFO guide (burst `SETQ`+`RDLONG`/`WRLONG` idiom); CORDIC-latency-hiding pattern.
 
 ### CG-3 · CORDIC pipelining sets the achievable FFT speed
@@ -158,7 +158,7 @@ rotated X,Y. This is the standard way to rotate an (X,Y) pair by an angle on the
 ## Open questions / unresolved
 
 - **Zero-angle skip vs SKIPF interaction:** Chip notes rotation can be skipped when angle=0; SaucySoliton uses `SKIPF`. Exact skip-pattern encoding for the mixed pass sizes not fully spelled out here (see attached code, not captured verbatim).
-- **QMUL/QDIV signed-word limitation (bob_g4bby):** Stated as fact but not confirmed by Chip — needs YAML/silicon verification (may be a scaling/interpretation issue rather than a hardware limit).
+- **QMUL/QDIV signed-word limitation (bob_g4bby):** Stated as fact, unproved — needs a bench result or a Parallax document passage (may be a scaling/interpretation issue rather than a hardware limit).
 - **CORDIC 16-cog spacing (evanh):** "16 clocks for a 16-cog prop2" — the shipped P2 is 8-cog; confirm the general rule (spacing tied to hub rotation) and drop the hypothetical 16-cog framing.
 - **ES1 ADC bit-depth (jmg):** 10–12 bit figures are ES1-era; reconcile with current smart-pin ADC characterization / hardware-verification ledger.
 - **Large attachment code not captured verbatim:** Chip's full spectrograph programs (P2 posts ~500–600 lines) and SaucySoliton's OBEX library source are attachments/large code blocks elided by the fetcher — retrieve from Google Drive link / OBEX (fft-ifft) if the full listings are needed for P2AN002.

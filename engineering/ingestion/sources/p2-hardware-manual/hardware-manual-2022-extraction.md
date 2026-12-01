@@ -197,14 +197,14 @@ This triad gives us:
 
 ## Questions This Resolves
 
-### No Longer Need to Ask Chip:
+### Now answered by this Parallax document:
 - ✅ Boot process details
 - ✅ USB implementation
 - ✅ Power specifications
 - ✅ Package information
 - ✅ Timing specifications
 
-### Still Need from Chip:
+### Still open (an answer from Chip would be a hint; closing needs a bench result or a Parallax document revision):
 - ❌ ~290 instruction semantic descriptions
 - ❌ Operator precedence (unless in Spin Manual)
 - ❌ Best practices / intended patterns

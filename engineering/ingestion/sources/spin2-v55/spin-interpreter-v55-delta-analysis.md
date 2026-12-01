@@ -22,7 +22,7 @@ Line citations are `v55:N` / `v51:N` into the files named in §1.
 - Provenance: copied byte-identical from the PNut-TS distribution parts
   (`engineering/document-production/manuals/p2-xbyte-programming-guide/REF-NO-COMMIT/pnut-ts-parts/Spin2_interpreter.spin2`).
   PNut-TS v1.55.8 embeds the compiled image of this exact file (and not the v51 interpreter's); it embeds the v51 debugger source's image. (Arbiter-verified 2026-10-09; not re-run here.)
-- Trust tier: Parallax official source (Chip Gracey's interpreter source), same tier as v51.
+- Trust tier: the Parallax-distributed interpreter source (as shipped in the PNut-TS parts), same tier as v51. Its trust comes from being the distributed source; who wrote it adds none.
 - The v55 history table used below is `engineering/ingestion/sources/spin2-v55/spin2-v55-text.txt` lines 86-142 (v52 :86, v53 :117, v54 :122, v55 :135).
 
 **Limit on attribution.** Only v51 and v55 of the interpreter are held; v52, v53 and v54 are not. A diff change is assigned to a history entry below by matching its content to the entry's text. Where the content matches none, it is listed in §2.5. The diff cannot say which of v52-v55 introduced a change.

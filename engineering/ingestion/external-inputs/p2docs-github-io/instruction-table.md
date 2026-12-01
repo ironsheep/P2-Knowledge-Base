@@ -8,9 +8,9 @@
 ## ⚠️ Verification Requirements
 
 This community documentation requires verification against:
-- Official Parallax P2 documentation
+- Official Parallax P2 documentation (the Silicon Doc)
 - P2 assembly manual
-- Chip's official instruction specifications
+- The P2 Instructions v35 spreadsheet (Parallax)
 
 Ada's work is generally very accurate, but verification is mandatory for instruction-level content.
 

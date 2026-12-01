@@ -3,14 +3,15 @@
 ## Source Information
 - **Provider**: Chip Gracey (P2 Designer)
 - **Date**: 2025-08-18
-- **Context**: Designer-provided clarifications for previously ambiguous instructions
-- **Method**: Direct expert clarification
-- **Total Instructions Clarified**: 7
+- **Context**: hints on instructions we had found ambiguous
+- **Method**: a hint from Chip Gracey; unproved until a bench run or a Parallax document revision proves it
+- **Instructions the hints concern**: 7
 
-## Status Impact
-- **Previous Instruction Gap**: 176 instructions needing clarification
-- **Post-Clarification Gap**: 165 instructions needing clarification  
-- **Gap Reduction**: 11 instructions (7 direct + 4 related clarifications)
+## Where each instruction is documented
+All seven have their own row in the trusted instruction CSV
+(`sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv`), which is the source for what each
+does; the text below is the hint as received. (The 2025 gap counts this header carried came from trackers that were
+never measured and were retired 2026-12-01; they are removed.)
 
 ---
 

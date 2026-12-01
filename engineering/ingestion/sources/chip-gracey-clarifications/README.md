@@ -45,33 +45,19 @@
 
 ---
 
-## 🎯 Impact
+## 🎯 What the hints concern
 
-### Gap Reduction
-- Started with 283 missing instruction semantics
-- Batch 1: Reduced by 7
-- Batch 2: Reduced by 6
-- Current gap: 270 instructions
-
-### Critical Knowledge
-- Extended precision patterns (game changer!)
-- Flag behavior understanding
-- Instruction family relationships (ADD/SUB/CMP)
+- 12 instructions, each with its own row in the trusted instruction CSV, and one Spin2 operator (FRAC), documented in
+  Spin2 v55. Those documents are the sources; the hints are leads. No gap count is kept: a hint fills no gap.
+- Extended precision patterns (multi-word ADD/SUB/CMP chains, SX suffix on the final word)
+- Flag behaviour and instruction family relationships (ADD/SUB/CMP)
 
 ---
 
 ## 📝 Integration Status
 
-### Completed
-- ✅ Both batches documented
-- ✅ Programming patterns extracted
-- ✅ Ingestion process defined
-
-### Pending
-- ⬜ Update central instruction repository
-- ⬜ Cross-reference with other sources
-- ⬜ Generate code examples
-- ⬜ Test all patterns
+- Both batches and the pattern set are recorded here, verbatim.
+- Proof of the patterns: none yet. Each would need a bench run (EF) or a Parallax document passage.
 
 ---
 
@@ -106,3 +92,19 @@ unchanged:
   `chip-instruction-clarifications-2025-08-18.md`,
   `chip-instruction-clarifications-2025-09-02.md` and
   `chip-clarifications-2026-05-02.md` (verbatim record of what was received).
+
+## Re-label record 2026-12-01
+
+A second pass removed the counting that treated a hint as closing a gap, and named the Parallax document for each fact
+the hints touch. Changed (our text only; every quoted clarification is unchanged):
+
+- `README.md`: the "Gap Reduction" arithmetic (283 → 270) and the integration checklist are replaced by what the hints
+  concern and where each is documented.
+- `chip-instruction-clarifications-2025-08-18.md` and `…-2025-09-02.md`: the Context/Method lines and the "Status
+  Impact" gap counts (176/165/159, from never-measured 2025 trackers) are replaced by where each item is documented:
+  the twelve instructions' rows in the instruction CSV, and FRAC (a Spin2 operator) in Spin2 v55 `:2188-2191`.
+- `chip-clarifications-2026-05-02.md`: each "Implication" line now names its Parallax passage. All five hold in the
+  documents: Silicon Doc `:773`, `:353-358` and `:856`; Spin2 v55 `:273`, `:376-380`, `:2827-2862`.
+- `INGESTION-PROCESS.md`: the Impact list, the batch template, the tracking metrics, the integration steps, the quality
+  checklist and the commit template no longer count gap reduction or update instruction matrices. That makes them
+  agree with its own step 5.

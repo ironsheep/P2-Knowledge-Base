@@ -31,6 +31,9 @@ Legend — **Route:** `KG`=KNOWLEDGE-GAPS Part A (gap) · `KG-B`=Part B (expert-
 
 ### Content gaps & technical questions (→ KNOWLEDGE-GAPS Part A)
 
+A route naming an expert ("KG-B (Chip)", "garryj / Chip") names who might give a hint. An expert's answer closes
+nothing by itself: it needs a bench result or a Parallax document revision (trust ruling 2026-11-25).
+
 | # | Author | Topic | Note (essence) | Route |
 |---|--------|-------|----------------|-------|
 | 0 | Granville | %00010 pseudo-random dither | "A formula is needed — exactly how does the random use the extended data." | KG |

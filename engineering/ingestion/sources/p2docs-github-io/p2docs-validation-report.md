@@ -85,7 +85,7 @@
 1. **"What hardware bugs exist in P2 silicon?"**
    - **Previous Status**: ❌ UNRESOLVED (no official errata found)
    - **New Status**: ⚠️ COMMUNITY DOCUMENTED (6 specific bugs identified)
-   - **Action Required**: Validate with Chip Gracey/Parallax
+   - **Action Required**: Validate each by a bench result (EF) or a Parallax document passage; a statement from Chip Gracey would be a hint
 
 2. **"What are common P2 optimization patterns?"**
    - **Previous Status**: ❌ UNRESOLVED 

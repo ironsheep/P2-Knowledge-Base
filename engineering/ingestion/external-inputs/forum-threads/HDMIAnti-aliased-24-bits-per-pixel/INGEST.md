@@ -57,11 +57,11 @@ His demo used **16 horizontal blank pixels** and **8 total vertical blank lines*
 **Means:** Unlike VGA, DVI/HDMI (TMDS) tolerates minimal front/back porch; the traditional large blanking intervals are not electrically required — the practical floor is set by each display's tolerance, not the P2. (evanh's cross-testing: floor ranges from 16 up to 60–68 hblank depending on monitor age; older/VGA-mode displays are fussiest.)
 **Affects:** Streamer Programming Guide HDMI timing section — document that blanking is display-limited, give the observed practical range rather than a single mandated porch.
 
-### CG-4 · Vertical blanking = 1 vsync line + 7 blanks (8 total); audio needs ~34 hblank
+### CG-4 · Vertical blanking = 1 vsync line + 7 blanks (8 total)
 > "Yeah, it's one vsync line and seven blanks. I need to know how tight this can be safely pushed. Ada said today that we need something like 34 total horizontal blank pixel periods to accommodate data packets for sound."
 
-**Means:** Demo vertical blanking is 8 lines total (front porch 0, 1 sync line, 7 blank). Crucially: **HDMI audio (data-island packets) requires ~34 horizontal blank pixel periods** — so an HDMI-with-sound design cannot use the ultra-tight 16-pixel hblank; the horizontal blanking floor rises to ~34 to carry audio packets. (Figure sourced from Wuerfel_21/"Ada".)
-**Affects:** Streamer Programming Guide — HDMI audio section: minimum horizontal blanking budget (~34 px) for data-island/audio packets. Distinguishes video-only vs audio-carrying HDMI timing.
+**Means:** Demo vertical blanking is 8 lines total (front porch 0, 1 sync line, 7 blank). The thread also relays a figure of about 34 horizontal blank pixel periods for HDMI audio (data-island packets), attributed to Wuerfel_21/"Ada". **That figure is retracted:** it was later called about 40% low (`../README.md`, the reconciliation status), and no specification was ever cited for it. HDMI audio blanking needs the HDMI data-island specification; no figure is held.
+**Affects:** Streamer Programming Guide — HDMI audio section: says only that audio-carrying HDMI needs more horizontal blanking than video-only, with no number.
 
 ### CG-5 · Z-buffer + edge-only anti-alias blending for polygons (design intent)
 > "A section identical to the screen memory can be maintained in the PSRAM to act as a per-pixel Z buffer. Only nearer pixels get written to the screen memory..."
@@ -96,7 +96,7 @@ His demo used **16 horizontal blank pixels** and **8 total vertical blank lines*
 |---|---------|--------------------|------------------|-------|
 | 1 | 960x540 24bpp (~2MB) framebuffer in PSRAM, streamer→HDMI via 8-pin DIGITAL VIDEO OUT board | Streamer Programming Guide — HDMI/DVI output example | Add qHD PSRAM-sourced HDMI example / sizing note | 🟡 hint CG-1 |
 | 2 | DVI/HDMI blanking is display-limited, not analog-era-mandated; practical hblank floor 16→~68 px, multiple-of-8 rule | Streamer Programming Guide — HDMI timing / blanking | Document that porches can be minimized; give observed range + per-display caveat | 🟡 hint CG-3 / 🟢 evanh |
-| 3 | HDMI audio (data-island packets) needs ~34 horizontal blank pixel periods; video-only can go to ~16 | Streamer Programming Guide — HDMI audio section | State minimum hblank budget for audio-carrying HDMI vs video-only | 🟡 hint CG-4 |
+| 3 | HDMI audio (data-island packets) needs more horizontal blanking than video-only (~16); the relayed ~34 px figure is retracted | Streamer Programming Guide — HDMI audio section | State the qualitative difference only; no number until the HDMI data-island specification is read | ⛔ retracted (CG-4) |
 | 4 | Vertical blanking floor observed = 8 lines (fp=0, 1 sync, 7 blank) | Streamer Programming Guide — vertical timing | Note minimal-vblank feasibility + display variance | 🟡 hint CG-4 / 🟢 evanh/pik33 |
 | 5 | SETPIV (alpha from low 8 bits) + BLNPIX blend usage for per-pixel alpha; 32bpp/LUMA only; RGBEXP/RGBSQZ for 16bpp | I/O & Smart Pins guide? No — PASM2 instruction YAML: setpiv/blnpix/rgbsqz/rgbexp | Verify/enrich instruction docs with this canonical anti-alias usage pattern + mode restriction | 🟢/🟡 (verify vs YAML) |
 | 6 | Concrete tested DVI timing sets (1024x600@50 76x12; assorted evanh examples; HUBSET PLL constants) | Streamer Programming Guide — timing examples appendix | Optionally cite as community-tested example modes (cross-check) | 🟢 pik33/evanh |
@@ -105,6 +105,6 @@ His demo used **16 horizontal blank pixels** and **8 total vertical blank lines*
 ## Open questions / unresolved
 
 - **Exact safe minimum blanking** the P2 HDMI output can drive is never pinned down — cgracey explicitly asks for exact numbers ("I need to know how tight this can be safely pushed... It would be good to know exact numbers"). Answer is display-dependent, not a P2 limit; no authoritative floor established in-thread.
-- **Audio packet hblank figure (~34 px)** is attributed to Wuerfel_21/"Ada," relayed by cgracey — credible but not independently spec-cited here; verify against HDMI data-island spec before publishing as a hard number.
-- **SETPIV/BLNPIX exact semantics** (which operand supplies alpha, effect on C/Z, per-byte M behavior) are community-reverse-engineered (Rayman/rogloh) — must be reconciled against the authoritative PASM2 instruction YAML before use; Rayman's 16bpp `modcz _clr,_clr wcz` requirement suggests flag side-effects worth documenting.
+- **Audio packet hblank figure (~34 px)** was attributed to Wuerfel_21/"Ada" and relayed by cgracey; it is retracted (later called about 40% low) and was never spec-cited. Only the HDMI data-island specification can supply a figure.
+- **SETPIV/BLNPIX exact semantics** (which operand supplies alpha, effect on C/Z, per-byte M behavior) are community-reverse-engineered (Rayman/rogloh) — must be reconciled against the Silicon Doc and the instruction CSV (the served YAML is what gets checked, never the authority) before use; Rayman's 16bpp `modcz _clr,_clr wcz` requirement suggests flag side-effects worth documenting.
 - No cgracey source-code listings were posted inline in this thread (code is in linked Google Drive / attached .spin2 files); the SETPIV/BLNPIX snippet comes from community readers of the attachment, not a cgracey post.

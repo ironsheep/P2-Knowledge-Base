@@ -5,14 +5,16 @@
 - **Date**: 2025-09-02
 - **Context**: Advanced arithmetic instructions and extended precision patterns
 - **Source File**: `/engineering/ingestion/external-inputs/from-Chip/math-pasm.txt`
-- **Method**: Direct expert clarification
-- **Total Instructions Clarified**: 6 new + comprehensive ADD/SUB/CMP overview
+- **Method**: a hint from Chip Gracey; unproved until a bench run or a Parallax document revision proves it
+- **Items the hints concern**: 6 (five instructions and one Spin2 operator) + an ADD/SUB/CMP overview
+- **Also**: programming patterns for extended precision arithmetic (`chip-gracey-programming-patterns-2025-09-02.md`)
 
-## Status Impact
-- **Previous Instruction Gap**: 165 instructions (after first clarification)
-- **Post-Clarification Gap**: 159 instructions
-- **Gap Reduction**: 6 instructions directly
-- **BONUS**: Programming patterns for extended precision arithmetic
+## Where each item is documented
+INCMOD, DECMOD, ADDSX, SUBSX and CMPSX each have their own row in the trusted instruction CSV
+(`sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv`). FRAC is a Spin2 operator, not an
+instruction: Spin2 v55 documents it (`sources/spin2-v55/spin2-v55-text-2026-11-27.txt:2188-2191`). Those are the sources
+for what each does; the text below is the hint as received. (The 2025 gap counts this header carried came from trackers
+that were never measured and were retired 2026-12-01; they are removed.)
 
 ---
 

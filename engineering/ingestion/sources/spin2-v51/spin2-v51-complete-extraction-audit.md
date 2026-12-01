@@ -214,7 +214,7 @@
 
 ## Remaining Questions for This Document
 
-### For Chip Gracey
+### Open, no Parallax document yet (an answer from Chip Gracey would be a hint; open questions are tracked in `engineering/ingestion/KNOWLEDGE-GAPS.md`)
 1. What is the exact bytecode encoding format?
 2. What are the cycle counts for each Spin2 operation?
 3. How does the garbage collector work internally?

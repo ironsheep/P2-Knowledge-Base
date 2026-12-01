@@ -121,12 +121,14 @@ P2AN004 practical wiring note (measure a neighbor within ±3 pins with no jumper
 
 **Means:** The P2 XI/XO on-chip crystal loading caps (`%CC` field) trade frequency offset; a
 few-ppm sysclock offset beats against the input and slowly walks the aperture, wobbling the
-measured duty. Note a **discrepancy to verify**: Chip labels `%10 = 7.5pF`, `%11 = 15pF`;
-jmg's own table labels `%10 = 15pF/pin`, `%11 = 30pF/pin`. Resolve against the P2 clock-config
-/ hardware YAML before citing exact pF values.
+measured duty. Chip labels `%10 = 7.5pF`, `%11 = 15pF` (a hint); jmg's table labels
+`%10 = 15pF/pin`, `%11 = 30pF/pin`. **The Silicon Doc settles it for jmg's figures:** "15pF per
+pin" for `%10` and "30pF per pin" for `%11` (`sources/silicon-doc/silicon-doc-text.txt:2710`,
+`:2715`). The 7.5 pF / 15 pF figures are the crystal ratings the documents name elsewhere, not the
+mode's loading.
 **Affects:** Reference/cross-check → clock-setup docs (crystal cap `%CC` semantics) and any
-measurement-accuracy caveat in P2AN004. **Do not** cite pF values until the %10/%11 pF
-discrepancy is reconciled with an authoritative source.
+measurement-accuracy caveat in P2AN004. Cite the pF values from the Silicon Doc
+(`silicon-doc-text.txt:2710`, `:2715`: 15 pF and 30 pF per pin), never from the thread.
 
 ### CG-6 · Written under PNut; tool differences can bite
 > "Are you using PNut or FlexGUI? It was written under PNut. There could be some difference
@@ -181,9 +183,9 @@ debug, `.spin2` extension, no cross-block JMP). Provenance/tooling note, not a s
 
 ## Open questions / unresolved
 
-- **%10/%11 crystal-cap pF values conflict** (CG-5): Chip says %10=7.5pF/%11=15pF; jmg's table
-  says %10=15pF/pin, %11=30pF/pin. Must reconcile with the P2 clock-config authority (Silicon
-  Doc / hardware YAML) before any pF value is published.
+- **%10/%11 crystal-cap pF values** (CG-5): Chip says %10=7.5pF/%11=15pF; jmg's table
+  says %10=15pF/pin, %11=30pF/pin. Settled by the Silicon Doc for jmg's figures
+  (`silicon-doc-text.txt:2710`, `:2715`); the served KB was never the authority for it.
 - **`ticks-1` correction** in the Spin2 `muldiv64(clkfreq, periods, ticks-1)`: origin/justification
   not fully explained in-thread — verify whether it's an off-by-one gate correction before
   documenting.

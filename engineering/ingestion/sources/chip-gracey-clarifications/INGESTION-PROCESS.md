@@ -13,10 +13,9 @@
 4. **INCREMENTAL** - Arrives in small batches over time
 
 ### Impact
-- Each clarification reduces our instruction documentation gap
-- Provides leads on ambiguities, each to be proved
-- Often clarifies related instructions too
-- Essential for accurate code generation
+- Each clarification is a lead to be proved; it closes no documentation gap until a bench run or a Parallax
+  document revision proves it
+- Often points at related instructions too
 
 ---
 
@@ -48,13 +47,11 @@ chip-instruction-clarifications-YYYY-MM-DD.md
 - **Provider**: Chip Gracey (P2 Designer)
 - **Date**: [YYYY-MM-DD]
 - **Context**: [How received - forum, direct, etc.]
-- **Method**: Direct expert clarification
-- **Total Instructions Clarified**: [N]
+- **Method**: a hint from Chip Gracey; unproved until a bench run or a Parallax document revision proves it
+- **Instructions the hints concern**: [N]
 
-## Status Impact
-- **Previous Instruction Gap**: [X] instructions
-- **Post-Clarification Gap**: [Y] instructions
-- **Gap Reduction**: [N] instructions
+## Where each instruction is documented
+- [INST]: its row in the instruction CSV, or the Parallax document passage (file:line); or "no Parallax document"
 
 ## Instruction Documentation
 [Detailed documentation for each instruction]
@@ -105,15 +102,11 @@ chip-gracey-clarifications-narrative.txt
 ## 📊 Tracking Metrics
 
 ### Per Batch
-- Instructions clarified: [count]
-- Gap reduction: [count]
+- Instructions the hints concern: [count]
 - Date received: [date]
-- Integration status: [pending/complete]
+- Hints recorded in `KNOWLEDGE-GAPS.md`: [IDs]
 
-### Cumulative
-- Total instructions from Chip: [running total]
-- Percentage of gaps filled by Chip: [X%]
-- Remaining ambiguous instructions: [count]
+A hint fills no gap, so no gap-reduction count is kept.
 
 ---
 
@@ -121,9 +114,10 @@ chip-gracey-clarifications-narrative.txt
 
 ### Immediate Actions
 1. **Document** - Create formatted clarification file
-2. **Track** - Update instruction matrices
+2. **Record** - Record the hint in `KNOWLEDGE-GAPS.md` with its proof route (step 5 above)
 3. **Cross-Reference** - Link to related instructions
-4. **Validate** - Check against existing documentation
+4. **Check** - Read it against the Parallax documents and the bench ledger; a disagreement is recorded, never
+   resolved in the hint's favour
 
 ### Follow-up Actions
 1. **Test** - Create code examples using clarified instructions
@@ -138,13 +132,10 @@ chip-gracey-clarifications-narrative.txt
 Before marking a Chip clarification as integrated:
 
 - [ ] Documented in dated file
-- [ ] Added to instruction matrix
-- [ ] Gap analysis updated
-- [ ] Cross-source connection created
-- [ ] Narrative text generated
+- [ ] Hint recorded in `KNOWLEDGE-GAPS.md` with its proof route
 - [ ] Related instructions noted
 - [ ] Use cases documented
-- [ ] No conflicts with existing docs
+- [ ] Read against the Parallax documents; any disagreement recorded
 - [ ] Committed to git with clear message
 
 ---
@@ -176,15 +167,13 @@ Before marking a Chip clarification as integrated:
 ```
 Add Chip Gracey instruction clarifications [date]
 
-Received [N] instruction clarifications from P2 designer:
+Received [N] instruction hints from Chip Gracey:
 - [INST1]: [brief description]
 - [INST2]: [brief description]
 ...
 
-Impact:
-- Reduces instruction gap from [X] to [Y]
-- Clarifies [category] instructions
-- Resolves ambiguities in [area]
+Hints recorded in KNOWLEDGE-GAPS.md: [IDs]; each awaits a bench run or a
+Parallax document revision.
 
 Source: [forum post/direct communication/etc.]
 Trust Level: YELLOW (hint - from designer; needs proving)

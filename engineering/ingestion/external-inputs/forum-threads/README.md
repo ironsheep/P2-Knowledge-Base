@@ -12,7 +12,7 @@ community = cross-check (verify before use).**
 | Thread | ID | Pg | Posts | CG hint posts | Topic | Primary doc targets |
 |--------|----|----|-------|------|-------|---------------------|
 | [Reciprocal Counter Demo](ReciprocalCounterDemo/INGEST.md) | 170882 | 5 | ~118 | 8 | smart-pin reciprocal counting + clock/PLL accuracy | **IOSP Ch.14/15 · P2AN004** |
-| [Problem: streamer Goertzel SINC2](ProblemGoertzelSINC2mode/INGEST.md) | 176065 | 1 | 3 | 2 | **confirmed silicon erratum** (SINC2 GETXACC) | **Streamer Guide · IOSP ADC** |
+| [Problem: streamer Goertzel SINC2](ProblemGoertzelSINC2mode/INGEST.md) | 176065 | 1 | 3 | 2 | **silicon erratum** (SINC2 GETXACC), proved by the Silicon Doc note (`silicon-doc-text.txt:1704-1705`) and EF-072 | **Streamer Guide · IOSP ADC** |
 | [1024-point FFT in 79 longs](1024-point-FFTin79longs/INGEST.md) | 170948 | 4 | 110 | 22 | CORDIC FFT butterfly, pipelining | **P2AN002 · Streamer** |
 | [Anti-aliased 24-bpp HDMI](HDMIAnti-aliased-24-bits-per-pixel/INGEST.md) | 175725 | 3 | 85 | 13 | HDMI/DVI streamer output, blanking, pixel-blend | **Streamer Guide · PASM2 YAML** |
 
@@ -119,3 +119,17 @@ hint is never cited as a source of a fact. This folder was re-labelled to it:
 - Not re-opened here: the 2026-07-01 to 2026-07-04 reconciliation statuses record what
   was done at the time. Any served YAML field that cites a forum post as its source is
   for the served-content audit, not edited in this record.
+
+## Re-label record 2026-12-01
+
+A second pass over `sources/` and `external-inputs/` found authority language the first one left. Changed:
+
+- `HDMIAnti-aliased-24-bits-per-pixel/INGEST.md`: CG-4's title, Means and Affects lines, findings row 3 and the open
+  question no longer state the ~34 px HDMI-audio figure as a requirement; they say it is retracted (S3 above). The
+  SETPIV/BLNPIX question reconciles against the Silicon Doc and the instruction CSV, not the served YAML.
+- `ReciprocalCounterDemo/INGEST.md`: the `%10`/`%11` crystal-cap discrepancy (CG-5) is settled by the Silicon Doc
+  (`silicon-doc-text.txt:2710`, `:2715`: 15 pF and 30 pF per pin), not by the served YAML.
+- `1024-point-FFTin79longs/INGEST.md`: "confirmed by Chip" reads as a hint; the QMUL/QDIV open point needs a bench result
+  or a Parallax passage, not Chip's confirmation.
+- This index: the SINC2 row names its proof (the Silicon Doc note and EF-072).
+- `raw-capture.md` files: not touched.
