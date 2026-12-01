@@ -7,7 +7,12 @@ each closeout; the list above carries only **outstanding** work.
 
 ## Outstanding
 
-- _(none — v1.0.0 released 2026-06-24, initial Community Review Edition)_
+- [ ] **P1 sidebars name a derived synthesis as their source.** `creation-guide.md:142` and
+  `PLANNING.md:117`, `:135` list `engineering/ingestion/central-analysis/p1-p2-comparison/P1-P2-FEATURE-COMPARISON.md`
+  beside `P1-DOCUMENT-LINEAGE.md`. That file is our own synthesis, now marked DERIVED (found 2026-12-01, when the
+  2025 central-analysis files were retired); it is not a source (`AUTHORITATIVE-SOURCES.md` §1.1). Each P1 or P2
+  figure a sidebar uses comes from the P1 corpus (`P1-DOCUMENT-LINEAGE.md` edges) or a P2 formal capture, and the
+  two planning lines name those instead. This waits for documentation work to resume (suspended 2026-10-15).
 
 ---
 
