@@ -35,7 +35,7 @@ load.
 
 **Reading it.** `RIG FAIL` and `NO VERDICT` mean a control failed: the rig, not the chip, is in question.
 `INCONCLUSIVE` means the runs disagreed; the raw values are printed. A `FAIL` line in `run-summary.md` for BV-00
-means the runner cannot yet be trusted with a full group. Either way, send everything as it is.
+means the runner cannot yet be trusted with a full group. Either way, leave everything as it is.
 
 **The one command** (in a Terminal, inside the campaign's `bench/` folder):
 
@@ -44,5 +44,5 @@ bash run-bench.sh manifest-pilot.txt
 ```
 
 **Hand-off.** Connect the board by USB only, no wires; run the command above from
-`engineering/ingestion/external-sources/hardware-verification/campaigns/2026-12-from-chip-bench/bench/`; then send
-back `bench/run-summary.md` and the `bench/logs/` folder.
+`engineering/ingestion/external-sources/hardware-verification/campaigns/2026-12-from-chip-bench/bench/`. The
+folder is shared, so `bench/run-summary.md` and `bench/logs/` are read where they land; nothing is sent back.
