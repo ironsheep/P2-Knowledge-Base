@@ -158,7 +158,7 @@ edit.
 | BV-00 control | pilot | none | never prints its end marker; must return 124 |
 | BV-01 getbrk-ct | A, pilot | none | VO-J-089 |
 | BV-02 cog-core | A | none | VO-J-090; g4 2 altr; g3 12 waitxxx-setq; g3 13 waitint; g2 11 interrupt-xbyte; g3 11 cog-0 residue; g4 21 setse-restart; g4 9 lut-end; g4 12 ptr-wrap; g4 13 setq2-rdbyte; g4 8 ct-beyond-2^31 |
-| BV-03 cogs-locks-cordic | A | none | g5 1 locktry-race; g5 13 coginit-picks; g5 14 coginit-D-WC; g5 15 cogid-n/locknew-full; g5 16 lockrel-WC; g2 5 cordic-in-flight-restart; g2 6 hubexec-start; VO-J-097 (only if §1 DOES NOT SETTLE) |
+| BV-03 cogs-locks-cordic | A | none | g5 1 locktry-race; g5 13 coginit-picks; g5 14 coginit-D-WC; g5 15 cogid-n/locknew-full; g5 16 lockrel-WC; g2 5 cordic-in-flight-restart; g2 6 hubexec-start; VO-J-097 — **carried**: §1 DOES NOT SETTLE (2026-12-01, `CF/cordic-step0-reading.md` + `-second-read.md`); the arm sweeps the `GETQX` start N clocks after the `QMUL`'s end, N covering at least 50..60, and finds the smallest N at which `GETQX` takes 2 (the reading's open range is 56..58 in that frame) |
 | BV-04 hub-fifo | A | none | VO-J-094 (= g4 3); g4 4 rdfast-unaligned; g4 15 getptr-hub-code; g2 10 rfxxxx-hub; g2 18 wfxxxx-hub; g5 18 rfbyte-after-wrfast; g3 24 hubset-timing; g1 hub_fifo single-RDLONG; g2 2 unaligned-block-read; g2 1 ret-slow-into-hub; g4 23 self-modifying-hub; g4 25 setq2-wrlong-lut-events |
 | BV-05 multi-cog-hub | A | none | VO-J-063; g4 17 block-write-visibility; g4 18 two-cogs-one-long; g4 19 block-read-mid-write |
 | BV-06 streamer-events | A | none | g1 streamer_idle_xzero_xcont_start; g1 setxfrq_mid_command; g1 pollxmt_next_clock; g3 21 xstop |
