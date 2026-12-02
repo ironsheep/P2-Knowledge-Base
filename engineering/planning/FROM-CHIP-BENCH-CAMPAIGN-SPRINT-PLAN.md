@@ -1,7 +1,7 @@
 # From-Chip bench campaign — sprint plan
 
 **Opened:** 2026-12-01 · **Head:** ingestion (`active_element` `ingestion:from-chip-fixes`) · **Status:** Planning
-Gate met 2026-12-01 (two audit rounds); ready for `sprint-start`.
+Gate met 2026-12-01 (two audit rounds); started 2026-12-01 (§ Sprint start).
 **Companion of:** `engineering/history/sprints/FROM-CHIP-FINDINGS-REGISTER-SPRINT-PLAN.md` (closed 2026-12-01;
 Stephen, 2026-12-01: "yes #1 two plans").
 **Inputs:** `engineering/analysis/2026-12-01-from-chip-study/bench-crosscheck.md` (which items still owe a run),
@@ -78,6 +78,46 @@ Stephen, 2026-12-01: "yes #1 two plans").
 - Duplicates: VO-J-091 = `pulse_mode_is_high_first`; -092 = `sinc_raw_mode_counter_9_bits`; -093 = the sawtooth
   row (g5 5); -094 = `getptr_with_a_block_wrap…`; -095 = `async_tx_busy_ends_three_clocks_early`; -096 =
   `pulse_transition_wypin_timing`.
+
+## Sprint start — 2026-12-01
+
+Stephen's go, 2026-12-01: *"Do a resume, and then go ahead and do the sprint start."*
+- **Build number:** none. `BUILD_VERSION_LOCATION` is N/A for the ingestion head (`.claude/skill-conventions.md`,
+  *Build version — PER-HEAD*; `HEAD-DISPATCH-DRAFT.md`, *INGESTION is the odd head*). This sprint tags nothing; its
+  F-entries go to the held YAML batch v1.26.1 (§7), which is released under its own number.
+- **Working tree** at `8559de89`: no tracked edits. Untracked:
+  - the by-design inputs (`external-inputs/fmAgent-NO-COMMIT/` and the four `from-Chip/` items; Stephen's standing
+    instruction is that they stay uncommitted, `external-inputs/from-Chip/README.md:28-29`);
+  - two working records (`engineering/analysis/2026-11-13-agent-findings-triage/`,
+    `engineering/analysis/2026-12-01-from-chip-study/`). The second holds this plan's inputs
+    (`bench-crosscheck.md`, `part4-group1.md` … `part4-group5.md`); it is untracked by design as a working
+    record (the from-Chip README, *How it was read*), not source the sprint builds on.
+
+  Nothing needs committing before the sprint.
+- **Tracking** (`tracking-readiness` entry check): **ready**. 0 completed tasks on the board, so nothing to archive;
+  0 in progress, 0 paused. 5 pending tasks, none of this sprint's, each already dispositioned by Stephen: «#432» and
+  «#431» suspended 2026-10-15; «#435», «#436» and «#437» held under the YAML hold. None folds in. Task shape over the
+  5 (all created before the creation-time checks): gist ≤ 60 0/5, single tag 0/5, `attention:` 3/5, non-medium
+  priority without a `priority:` line 5/5, dependencies 0, a backlog observation unchanged since the companion's
+  start. Context 74 keys (quick-scan band, below the 75 audit line; no key obsolete by a §2 supersession rule, so
+  nothing pruned). `MEMORY.md` 94 lines. Nothing swept, so no snapshot was owed.
+- **Entry baseline** (ingestion head: the gate sweep, per the sprint-start overlay), taken at `8559de89`:
+  - digit-density CLEAN 76 (catches total numeral loss only, not partial);
+  - row-artifacts CRIT 0 · WARN 10 · INFO 1;
+  - register hygiene CLEAN on all four registers (`SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`,
+    `P2KB-CORRECTION-FINDINGS.md`, `VERIFICATION-OPPORTUNITIES.md`);
+  - errata summary CLEAN, block lines 8–145;
+  - gate arming CLEAN;
+  - kb-pending · 0 uncommitted under `deliverables/ai/P2/` · 100 open naming the KB (the companion's 94 plus its
+    F-736 … F-741);
+  - guide conformance PASS, 49 files (re-run: the blast-radius artifacts' last commit, `811ea7bc`, is the same
+    date as the recorded run; no new findings).
+
+  Clean, so no baseline task. These gates prove the registers parse and agree with themselves; no result about
+  the chip is asserted by any of them. That is the bench's job (§4), on Stephen's macOS host.
+- **Punch list re-read:** nothing committed to the corrections register, the document-production punch list or
+  the PNut-TS punch list since the Planning Gate's pass (aspect 3), and the candidates buffer is unchanged since
+  then; no item added.
 
 ## 1. VO-J-097 step 0 — read the CORDIC runs we hold
 
