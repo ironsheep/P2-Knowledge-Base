@@ -1,0 +1,2533 @@
+'' =============================================================================
+''
+''   File....... test-bv-02-cog-core.spin2
+''   Purpose.... Cog-core behaviours on SILICON, ten arms, no pins: VO-J-090 (the unit of a relative LOC field
+''               in cog) and nine from-Chip hints on ALTR, WAITxxx with a SETQ timeout, WAITINT, XBYTE and
+''               interrupts, cog 0's start state, SETSE across a restart, PTRA/PTRB wrap, SETQ2 with
+''               RDBYTE/RDWORD and the GETCT WC high long at a low-long wrap.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Each arm asks one cog-core question that no formal document answers and no accepted bench entry has measured
+  (the remainder of a partly-answered item only, where an entry already covers part).  The instructions and modes
+  under test, by arm:
+    A  LOC PA,#label (relative, 20-bit field) in cog execution; LOC PB,#\label (absolute) as its reference.
+    B  ALTR before LOC, CALLD and CALLPA; ALTR before a SKIPF-skipped instruction in cog.
+    C  WAITCT2 with a SETQ timeout and WCZ: the Z flag, and the clock the wait ends on.
+    D  WAITINT with INT1 on CT-passed-CT1: does the instruction after WAITINT run before the ISR is entered?
+    E  XBYTE (RET to $1FF) with TRGINT1: can an INT1 branch fall between a RET and the bytecode fetch it starts?
+    F  cog 0's event flags and CT1 target at the program's first instruction (plan section 5 item, class below).
+    G  SETSE1 across a cog stop and restart.
+    I  RDLONG with PTRA++ / PTRB-- across a 20-bit address boundary.
+    J  SETQ2 before RDBYTE / RDWORD.
+    K  GETCT WC (the high CT long) against GETCT (the low long) at a low-long wrap.
+  There is no arm H here: execution running past LUT $3FF moved to BV-02-b, test-bv-02b-lut-end.spin2, because a
+  cog running on into hub code at $400 could disturb hub RAM or cog 0 and so lose the end-of-report line, which
+  would void every arm of this run.  The other arms keep their letters.
+  The concern common to all: code written from the served knowledge base relies on each behaviour, and the served
+  text either states the assembler's or a hint's account as silicon fact (A) or says nothing.  Each arm measures;
+  none predicts.  Hints from outside the documents are leads only (AUTHORITATIVE-SOURCES.md:492, :500); no arm's
+  outcome is a hint's number.
+
+  REGISTERS  (each versioned in this repository unless marked)
+    VO-J-090  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              arm A answers it
+    F-738     engineering/operations/P2KB-CORRECTION-FINDINGS.md   the LOC unit served as silicon behaviour (arm A)
+    CP-031    engineering/ingestion/external-sources/compiler-verification/COMPILE-PROOFS.md
+              the assembler's LOC field: longs in cog (arm A's encoding control)
+    EF-020, EF-057, EF-068, EF-108, EF-110, EF-146, EF-149, EF-153, EF-155, EF-158, EF-159, EF-174
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+              accepted entries a leg or control relies on, or whose remainder an arm measures (named per arm below)
+    Hint rows (arms B..K): the from-Chip study's part4-group2.md row 11, part4-group3.md rows 11..13,
+              part4-group4.md rows 2, 8, 12, 13, 21, and bench-crosscheck.md (engineering/analysis/
+              2026-12-01-from-chip-study/, a working record, untracked by design: plan, Sprint start).  The hint
+              texts are in engineering/ingestion/external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml
+              (untracked by design).  No E- or G- id names these items.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT line; arms are independent)
+    a named reading    the arm's outcome, as pre-registered in its block below; it settles that arm's question for
+                       this board and this program.
+    INCONCLUSIVE       the arm's runs disagree, or read none of its named outcomes, or the condition it needs never
+                       arose (D2: a zero can mean the condition never arose): its question stays open; the printed
+                       raw values are the evidence for a redesigned arm.
+    NO VERDICT         one of the arm's legs or controls failed, or its engine cog did not report: the rig, not the
+                       chip, is in question for that arm; nothing is concluded from it.  Other arms stand.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or
+                       N differs from the report lines logged above it (counted from the "=== BV-02" title line
+                       on; the loader's own "Cog0  INIT" lines come before it): the terminal lost text, so no
+                       line of this run's report is trusted; run it again.
+  Fault combinations no leg excludes are named in the arm they affect (A, C, D, E, F, K).
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Every arm runs a POSITIVE leg (a case where the effect is known present, by a document line or an accepted EF,
+    and the rig must see it) and a NEGATIVE leg (a case where the effect is known absent, and the rig must report it
+    absent).  Either leg failing makes that arm's verdict NO VERDICT, never a reading.
+
+  ARMS, OUTCOMES AND LEGS  (row = the hint or VO row; outcomes pre-registered; + = positive leg; - = negative leg)
+
+  A  VO-J-090 (F-738, CP-031): LOC PA,#label, relative, in cog.  Engine eloc.  RUNS fresh cogs.
+       Labels 3 before, 1 after and 5 after a LOC.  CP-031: the assembler writes the field as longs.  The program
+       also runs, for the -3 and +5 cases, a copy of the same LOC word with the field written as BYTES
+       (4 x the long distance), patched into a later register (two instructions before it runs, silicon-doc-text
+       .txt:669).  Under either unit exactly one of the pair lands on the label.
+       outcomes  LONGS-UNIT   the assembled LOC lands on the label, the byte copy at its longs landing, every run:
+                              the served unit (the assembler's, CP-031) is the chip's.
+                 BYTES-UNIT   the byte copy lands and the assembled LOC misses, both cases, every run: the chip
+                              reads the field as bytes; CP-031's encoding is wrong for silicon (PNut-TS punch list).
+                 INCONCLUSIVE anything else (both, neither, or mixed runs).
+       + leg     LOC PB,#\label (absolute) lands on the label for -3 and +5, and the +1 relative LOC (field 0, the
+                 same under either unit) lands on its label.
+       - leg     LOC PB,#\label+1 does not land on the label (it gives label+1).
+       control   each assembled field equals label - (LOC address + 1) (CP-031's longs encoding in this build).
+       control   PA is preset to LOC_SENT ($A5A5_A5A5) just before each patched copy, and the copy's PA must differ
+                 from it in both cases, every run: the patched word ran and wrote PA.  No LOC can write LOC_SENT:
+                 LOC writes {12'b0, address[19:0]} (P2 Instructions v35 CSV:431), so bits 31..20 are 0, and its low
+                 20 bits $5_A5A5 are none of 0, the labels (1, 13) or what either unit gives for the copies (at 40
+                 and 52; field -160 each): longs $F_FF89 and $F_FF95, bytes 1 and 13.
+       not excluded: a chip that reads the field in some third unit gives NEITHER (INCONCLUSIVE), never a reading.
+                 LONGS-UNIT needs both landings predicted: the assembled LOC on the label and the byte copy on its
+                 longs-unit value, copy + 1 + 4 x (label - (copy + 1)) (20 bits); a copy that wrote PA anywhere else
+                 reads NEITHER (INCONCLUSIVE), so the sentinel control and this test together prove the copy ran.
+
+  B  g4 2 altr (remainder after EF-108, EF-110): does ALTR redirect LOC's, CALLD's and CALLPA's result, and does an
+     ALTR before a SKIPF-skipped instruction in cog carry on to the next executed one?  Engine ealt.  RUNS.
+       outcomes  per LOC, CALLD, CALLPA: REDIRECTED (the ALTR's register written, the normal one untouched),
+                 NOT-REDIRECTED (the normal one written, the ALTR's untouched), OTHER.
+                 SKIPF: CARRIES-ON (the instruction after the skipped one writes the ALTR's register) /
+                 USED-UP (it writes its own register) / OTHER.  Each sub-arm: one class in every run, else
+                 INCONCLUSIVE.
+       + leg     ALTR before MOV redirects MOV's result (ALTR redirects the next instruction's result,
+                 silicon-doc-text.txt:529-530, shown there with XOR).
+       - leg     the same LOC, CALLD and CALLPA with no ALTR write their own register and leave the ALTR's alone.
+       control   the SKIP (not SKIPF) form reads USED-UP (EF-110).
+
+  C  g3 12 waitxxx-setq (remainder after EF-020: Z, and the end clock): WAITCT2 with SETQ, WCZ.  Engine ewt.  RUNS.
+       Six cases: timeout with Z preset 0 and 1; CT2 event with Z preset 1 and 0; event one clock later; and
+       (case 5) the CT2 event with NO SETQ before the wait (no timeout armed), C and Z preset 1.
+       The documented Z write: WAITCT1..3 read "Prior SETQ sets optional CT timeout value. C/Z = timeout." (P2
+       Instructions v35 CSV:312-314, rows 288-290), so WCZ writes Z = the timeout, as it writes C.  The arm measures
+       whether silicon matches that line, with a timeout armed (cases 0-4) and with none (case 5).
+       outcomes  Z (cases 0-4): Z-FOLLOWS-C (Z = 1 on the timeout, 0 on the event, whatever the preset: confirms the
+                 CSV) / Z-UNWRITTEN (Z keeps its preset: contradicts the CSV) / OTHER.
+                 Z with no SETQ (case 5): NO-SETQ-Z0 (Z written 0, as the CSV's C/Z = timeout implies with no timeout
+                 armed; EF-020 measured the same on WAITSEx) / NO-SETQ-Z1 (Z kept its preset 1) / OTHER.
+                 End clock: e - target for the timeout (kTo) and the event (kEv), each the same in every case and
+                 run: SAME-END (kTo = kEv), TIMEOUT-LATER by kTo - kEv, TIMEOUT-EARLIER.
+                 Each reading: one class in every run, else INCONCLUSIVE.
+       together  Z-FOLLOWS-C, NO-SETQ-Z0: WCZ writes Z = the timeout in both forms, as the CSV.  Z-FOLLOWS-C,
+                 NO-SETQ-Z1: Z is written only when a timeout is armed.  Z-UNWRITTEN, NO-SETQ-Z1: WAITCT2 WCZ never
+                 writes Z.  Z-UNWRITTEN, NO-SETQ-Z0: Z is written only when no timeout is armed.
+       + leg     C = 1 on both timeouts (silicon-doc-text.txt:2084, EF-020); a target one clock later ends one clock
+                 later (kEv the same for both event targets: the rig resolves one clock); case 5: C read back 1 after
+                 its preset, then C = 0 after the wait (CSV:312-314 with no timeout armed; EF-020's no-SETQ C = 0).
+       - leg     C = 0 on every event (:2084, EF-020); the two equal-target events read the same kEv.
+       + leg     (Z capture) case 5's Z read back by WRZ after its preset 1 reads 1.
+       - leg     (Z capture) Z read back by WRZ after MODZ _clr (just before case 5's preset) reads 0.
+                 The two Z-capture legs show WRZ reports Z both ways; neither is the Z write under measurement, so
+                 no Z reading of the arm is gated on what the wait does to Z.
+       The five-case Z pattern (cases 0-4) separates both presets (each named class needs Z 0 after a 0 preset and 1
+       after a 1 preset somewhere), so a broken MODZ preset reads OTHER, never a named class.  Case 5 is not part
+       of that pattern or of the end-clock reading.
+       not excluded: the readings are for WAITCT2 only; WAITCT1, WAITCT3 and the rest of the wait family are not
+                 run.  NO-SETQ-Z0 cannot tell a Z write of 0 from a Z write of "C" (both 0 here).
+
+  D  g3 13 waitint (no EF; EF-158 covers WAITX): INT1 on CT1 while a SETQ-bounded WAITINT waits.  Engine ewi.
+       The ISR records the marker register (written by the instruction after WAITINT) and IRET1.  In the arm's mode
+       a GETCT sits directly after the marker: the marker must stay the instruction right after WAITINT (that is
+       what is measured), so the second instruction after WAITINT is the closest the clock can be read.  The engine
+       stores that clock, the CT1 target and the SETQ timeout target.
+       outcomes  AFTER-RUNS-FIRST (marker 1, IRET1 past it, up to the wait loop) / ENTERED-BEFORE-IT (marker 0,
+                 IRET1 = the marker instruction) / ENTERED-AT-WAITINT (IRET1 = the WAITINT) / TIMED-OUT (WAITINT
+                 ended on its SETQ timeout: C = 1 and the clock at or past the timeout target) / RETURNED-EARLY
+                 (the clock after the marker before the CT1 target: INCONCLUSIVE, see "waited") / OTHER.  One
+                 class in every run, else INCONCLUSIVE.
+       EF-155    in an ISR entered on a CT1 event the INT flag reads 1: the branch does not clear it.  That is what
+                 lets ENTERED-AT-WAITINT complete: a WAITINT re-executed on the return (IRET1 = the WAITINT) can find
+                 the INT flag still set and return at once, so the marker still runs.  EF-155 does not test whether
+                 anything later in the ISR (here SETINT1 #0, RETI1) clears the flag.
+       waited    every named class but TIMED-OUT needs the clock after the marker at or past the CT1 target (D2:
+                 proof that WAITINT waited for the interrupt).  A run whose clock is before the CT1 target is
+                 RETURNED-EARLY, read as INCONCLUSIVE, not NO VERDICT: the + and - legs show the timer, the
+                 interrupt and the ISR working, so an early return is the chip's WAITINT doing something not
+                 pre-registered, not the rig failing.  The check cannot see a return earlier than the target by
+                 less than the marker's own execution (about 2 clocks).
+       + leg     marker written well before the interrupt: the ISR reads marker 1, IRET1 = the wait loop.
+       - leg     marker written only after the interrupt: the ISR reads marker 0, IRET1 = the wait loop before it.
+
+  E  g2 11 interrupt-xbyte (no EF; EF-153 gives the TRGINT1 hold of one instruction): XBYTE running, TRGINT1 in
+     bytecode routines.  Engine exb.  P1 = TRGINT1, RET.  P2 = TRGINT1, NOP, RET.  The ISR records IRET1.
+       order     every run executes the bytecodes: next, + leg, next, - leg, next, mark, P1, next, P2, next, end.
+                 The legs' routines run, and the + leg's ISR entry is recorded, BEFORE P1 and P2, so both legs are
+                 judged in every run whatever P1 and P2 later do.  ISR entry 0 is the + leg's, entry 1 P1's, entry
+                 2 P2's.  The mark routine stores the entry count after the - leg and the routine after it have run.
+       outcomes  per placement: AT-1FF (IRET1 = $1FF: the branch fell between the RET and the fetch) /
+                 NEXT-ROUTINE (IRET1 = the next bytecode routine's first instruction) / AT-RET (IRET1 = the RET) /
+                 OTHER.  An entry at $1FF makes the ISR stop the cog rather than return there (an ABORTED run: the
+                 later entries never happen, so after a P1 stop P2 reads OTHER).  With both legs and the control
+                 holding in every run: AT-1FF-SEEN: any run ABORTED or any placement read AT-1FF (a chip that
+                 branches to $1FF in every run reads this).  NEVER-AT-1FF: no run ABORTED and P1 read NEXT-ROUTINE
+                 in every run (the branch was pending at the RET's end, so the condition arose).  NOT-EXERCISED
+                 (INCONCLUSIVE): no run ABORTED but P1 did not read NEXT-ROUTINE in every run.
+       + leg     TRGINT1 followed by four NOPs: entry 0's IRET1 = the second NOP (EF-153: one instruction runs first).
+       - leg     a bytecode routine with no TRGINT1 raises no ISR: the mark reads exactly one entry (the + leg's).
+       control   P1 and P2 each raise one entry and nothing else does: three entries in all, or two when P1's entry
+                 was at $1FF and stopped the cog (a stop at P2's entry leaves three).
+       order's effect: P1 and P2 run in steady XBYTE operation, after an ISR return and six earlier bytecodes, with
+                 the FIFO already reading the list; neither is now among XBYTE's first fetches after its start, so a
+                 branch window that exists only at XBYTE's start is not looked for.  The + leg is the second bytecode
+                 (one plain routine first), so it too runs past XBYTE's start.
+
+  F  g3 11 cog-0 residue (remainder after EF-146, EF-149: cog 0 itself) -- plan section 5.  Inline PASM in
+     main, before any other statement, reads POLLCT1..3, POLLSE1..4, then a WAITCT1 bounded by a 0.5 s SETQ
+     timeout, timed by GETCT.  Compared with a never-used cog's first instructions (engine ec0, the program's
+     first COGINIT).  One reading per load (cog 0 starts once).
+       CLASS (plan sec. 5): C0, no pins, answerable on this rig FOR THIS LOAD PATH ONLY: a serial RAM load by the
+       terminal of a pnut-ts -d image, read at main's first instruction, after the boot ROM, the Spin2 interpreter's
+       start-up and the debugger's start-up have all run in cog 0.  The reading cannot say which of the three left a
+       residue, and does not speak for a flash boot or a non-DEBUG image (held open as their own VO row, plan sec. 5).
+       outcomes  SAME-AS-FRESH-COG (cog 0's seven flags equal the never-used cog's) / DIFFERS (the bits printed),
+                 with the CT1 wait read as EVENT after n clocks or TIMEOUT (no pass within 0.5 s).
+       + leg     the never-used cog reads CT1..3 set at its first instructions (EF-146's control); and SE1..4 set
+                 after SETSEn on a LUT $1FD read and an RDLUT $1FD (silicon-doc-text.txt:2246).
+       - leg     the same cog after ADDCT1..3 far ahead and SETSE1..4 (each clears its flag, :2136, :2242) reads all
+                 seven flags 0; and SE1..4 read 0 on a second poll with no new read.
+       not gated: the never-used cog's SE1..4 at its start are printed and compared, not gated by a leg: no document
+                 line gives a never-used cog's SE flags, so there is no known value to gate on.  Safe on this load
+                 path: a serial load is taken by the boot ROM, which runs after a chip reset (silicon-doc-text.txt
+                 :2854; reset disables all cogs, :240), so no earlier program is running in that cog; and its CT
+                 + leg (EF-146's control: CT1..3 set at a never-used cog's start) fails the arm, NO VERDICT, when the
+                 cogs were not reset and a leftover CT target is still ahead.  A leftover cog whose CT flags happen
+                 to be set would pass that leg.
+
+  G  g4 21 setse-restart (remainder after EF-149, which covers the flags, not the settings).  Engine esa sets
+     SETSE1, stops itself; cog 0 restarts the same cog with esb, which never executes SETSE1 before its reads.
+       Run 1: SETSE1 = %0_0001 (this cog reads LUT $1FD).  Run 2: SETSE1 = %0_0110 (this cog writes LUT $1FE).
+       A setting cleared to 0 would mean "this cog reads LUT $1FC" (:2246), so esb reads $1FD, $1FC, writes $1FE.
+       outcomes  SURVIVES (run 1 fires on $1FD only, run 2 on $1FE only) / RESET-TO-ZERO (both fire on $1FC
+                 only) / CLEARED-OFF (nothing fires) / OTHER.  One class in every repeat, else INCONCLUSIVE.
+       + leg     esa: its setting fires on its own event; esb: its own SETSE1 #%0_0001 then RDLUT $1FD fires.
+       - leg     esa: a second poll with no new event reads 0; esb after run 2: RDLUT $1FD fires nothing (both
+                 readings agree: write-$1FE and read-$1FC settings both ignore it).
+
+  I  g4 12 ptr-wrap (no EF; EF-174 is the index range).  Engine eptr.  RUNS.
+       outcomes  PTRA $123F_FFFC after RDLONG ptra++: WRAP-20 ($1230_0000) / CARRY-32 ($1240_0000) / OTHER;
+                 PTRB $ABC0_0000 after RDLONG ptrb--: WRAP-20 ($ABCF_FFFC) / BORROW-32 ($ABBF_FFFC) / OTHER.
+                 Both directions one class every run, else INCONCLUSIVE.  (Arithmetic of the two readings.)
+       + leg     PTRA $1230_0100 after RDLONG ptra++ reads $1230_0104 (PTRA += SCALE, silicon-doc-text.txt:3189).
+       - leg     PTRA $1230_0100 after RDLONG ptra (no update, :3184) reads $1230_0100.
+
+  J  g4 13 setq2-rdbyte (no EF).  Engine esq.  RUNS.
+       outcomes  per RDBYTE and RDWORD after SETQ2 #1: NO-WRITE (D, D+1 and LUT[D], LUT[D+1] keep their
+                 sentinels) / WRITES-D (D gets the byte or word) / WRITES-LUT (a LUT sentinel changed) / OTHER.
+       + leg     RDBYTE with no SETQ2 writes D ($F0); SETQ2 #1 + RDLONG writes LUT[D], LUT[D+1] (:3264-3267).
+       - leg     with no read at all, D and both LUT sentinels read back unchanged.
+
+  K  g4 8 ct-beyond-2^31 (remainder only: the GETCT WC skew; the 2^31 half is documented by derivation).
+     Engine ect, two cogs at once on the same wrap, CT1 targets $FFFF_FFF0 and $FFFF_FFF1 (opposite sampling
+     parity), each then GETCT (low), 16 x GETCT WC (high), GETCT (low), 2 clocks apart.  Two wraps (up to 43 s).
+       s = the smallest low-long value, at a high read's clock, at which the high long reads H + 1, the clock of a
+       high read taken as low_first + 2 x (index + 1) (premise: GETCT and GETCT WC sample at the same point of
+       their own execution).
+       outcomes  IN-STEP (s = 0) / LEADS by -s clocks (s < 0) / LAGS by s (s > 0).  s is exact only when the two
+                 cogs' grids are of opposite parity; a 2-clock bracket only, or a different s on the two wraps,
+                 is INCONCLUSIVE (the bracket is printed).
+       + leg     the high long steps exactly once, by +1, inside each window that spans the wrap.
+       - leg     a burst taken at once (no wrap in it) reads one high value throughout.
+       controls  each burst spans exactly 34 clocks (17 GETCTs at 2 clocks); the window brackets the wrap.
+       not excluded: GETCT WC sampling at a different point of its execution than GETCT reads as a lead or lag.
+                 A constant sampling offset between GETCT and GETCT WC cannot be told from a skew, so IN-STEP, LEADS
+                 and LAGS describe the (GETCT, GETCT WC) pair as read here, not the upper register alone.
+       scope     cog group 0-3 only: both engines start as the lowest free cogs, and each group of four cogs reads
+                 its own copy of the counter (EF-068), so group 4-7 is not measured.
+       EF-068: a group with no running cog at a wrap reads a stale high long; both engine cogs run across the wrap.
+
+  ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
+    arm  row                  outcomes                                  + leg line   - leg line   controls line
+    A    VO-J-090             LONGS-UNIT | BYTES-UNIT | INCONCLUSIVE    785          786          783 field, 787 PA,
+                                                                                                  732 LONGS landing
+    B    g4-2 altr            REDIRECTED | NOT-REDIRECTED; CARRIES-ON   903          904          906 (SKIP, EF-110)
+                              | USED-UP | OTHER
+    C    g3-12 waitxxx-setq   Z-FOLLOWS-C | Z-UNWRITTEN;                1002, 1003,  1006, 1007   --
+                              NO-SETQ-Z0 | NO-SETQ-Z1; SAME-END |       1004, 1008   1009
+                              TIMEOUT-LATER | TIMEOUT-EARLIER
+    D    g3-13 waitint        AFTER-RUNS-FIRST | ENTERED-BEFORE-IT |    1092         1094         waited 1103
+                              ENTERED-AT-WAITINT | TIMED-OUT |
+                              RETURNED-EARLY | OTHER
+    E    g2-11 int-xbyte      NEVER-AT-1FF | AT-1FF-SEEN |              1195         1196         count 1197,
+                              NOT-EXERCISED                                                       P1 NEXT-ROUTINE 1205
+    F    g3-11 cog-0 (C0)     SAME-AS-FRESH-COG | DIFFERS; CT1 EVENT    1264, 1265   1266, 1267   --
+                              | TIMEOUT
+    G    g4-21 setse-restart  SURVIVES | RESET-TO-ZERO | CLEARED-OFF    1369, 1370   1376, 1377   esb, esa's cog 1316
+    I    g4-12 ptr-wrap       WRAP-20 | CARRY-32 / BORROW-32 | OTHER    1434         1435         --
+    J    g4-13 setq2-rdbyte   NO-WRITE | WRITES-D | WRITES-LUT | OTHER  1523, 1524   1525         --
+    K    g4-8 getct-wc skew   IN-STEP | LEADS n | LAGS n                1593         1594         1592 (span, bracket)
+    (G's esa legs at its first leg lines are + and - together: the configured event fires, the other does not.)
+    (E's legs run before P1 and P2, so they are judged in every run; D's "waited" is the clock check.)
+    (C's 1008 and 1009 are the Z capture's legs; case 5's Z after the wait is a measured reading, not a leg.)
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere.  Locks: none.  Every PASM engine runs in a cog started by COGINIT, writes its
+    results with one SETQ block WRLONG and its done flag last, then stops itself; cog 0 stops any engine that does
+    not report within its limit.  No engine contains a debug() and DEBUG_COGS keeps every cog but cog 0 silent.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-02-cog-core.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: up to about 45 s (arm K waits for two low-CT wraps, 21.5 s each at 200 MHz); about 190
+       report lines (an estimate).  The program ends by printing arm K's "VERDICT g4-8 ..." line, then
+       "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its last line; it then idles.
+       No "=== END ===" within the runner's hang limit (set it to 120 s) = a hang.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  RUNS              = 3                 ' fresh-cog repeats per arm (VO-J-090's row asks 3)
+  WRAPS             = 2                 ' arm K: low-CT wraps observed
+  ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
+  CT_WAIT_MS        = 25_000            ' arm K: one wrap is 21.5 s at 200 MHz
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+
+CON ' ---- Engine Block ----
+  ' hub block an engine reads and writes (PTRA = the block); BK_DONE is its last write
+  #0, BK_DONE, BK_MODE, BK_P1, BK_P2
+  BK_R0             = 4                 ' first result long
+  BK_RN             = 28                ' result longs (PTRA[index] reaches 31)
+  BK_LONGS          = BK_R0 + BK_RN
+
+CON ' ---- Arm Result Layouts (the engine's result registers, in order) ----
+  ' A: LOC
+  #0, LA_R1, LA_R3, LA_R5, LA_E1, LA_E3, LA_E5, LA_A3, LA_A5, LA_N5, LA_B3, LA_B5, LA_W1, LA_W3, LA_W5
+  #14, LA_L1, LA_L3, LA_L5, LA_S3, LA_S5, LA_N
+  LOC_SENT          = $A5A5_A5A5        ' PA before each patched copy; no LOC writes bits 31..20 (CSV:431)
+  ' B: ALTR
+  #0, LB_PTG, LB_PDM, LB_LTG, LB_LPA, LB_NTG, LB_NPA, LB_CTG, LB_CCD, LB_DTG, LB_DCD, LB_PTG2, LB_PPA
+  #12, LB_QTG, LB_QPA, LB_FTG, LB_FSA, LB_FSB, LB_STG, LB_SSA, LB_SSB, LB_ELOC, LB_ECD1, LB_ECD2, LB_N
+  ALT_S1            = $5A5A_0001        ' sentinel in the ALTR's register
+  ALT_S2            = $5A5A_0002        ' sentinel in the normal result register
+  ALT_MOV           = $77
+  ALT_PA            = $5A
+  ALT_SB            = $22
+  ' C: WAITCT2 with SETQ; per case k: C at 3k, Z at 3k + 1, end offset at 3k + 2; case 5 has no SETQ
+  LC_CASES          = 6
+  #LC_CASES * 3, LC_PZ5, LC_NZ5, LC_PC5, LC_N
+  ' LC_PZ5: Z read back after case 5's preset 1; LC_NZ5: Z read back after MODZ _clr; LC_PC5: C after its preset 1
+  WT_NEAR           = 400               ' a near target, clocks after GETCT
+  WT_FAR            = 100_000           ' a far target
+  ' D: WAITINT
+  #0, LD_CNT, LD_SMARK, LD_SRET, LD_C, LD_W0, LD_W1, LD_MK, LD_W2, LD_WA, LD_TM, LD_TG, LD_TQ, LD_N
+  ' LD_TM: CT read after the marker (arm mode); LD_TG: the CT1 target; LD_TQ: WAITINT's SETQ timeout target
+  ' E: XBYTE
+  #0, LE_CNT, LE_ABORT, LE_R0           ' LE_R0..LE_R0+5: IRET1 per ISR entry (0 + leg, 1 P1, 2 P2)
+  LE_PA0            = LE_R0 + 6         ' LE_PA0..LE_PA0+5: PA per ISR entry
+  #LE_PA0 + 6, LE_EP1R, LE_EN, LE_EP2R, LE_EPOS2, LE_CM, LE_N
+  ' LE_CM: the ISR entry count stored by the mark routine, after the + and - legs' routines
+  ' F: cog 0 / never-used cog
+  #0, LF_F, LF_NEG, LF_SP, LF_SN, LF_N
+  ' G: SETSE restart
+  #0, LGA_P1, LGA_P2, LGA_NEG, LGA_ID, LGA_N
+  #0, LGB_PRE, LGB_1FD, LGB_1FC, LGB_1FE, LGB_POS, LGB_ID, LGB_N
+  SE_RD1FD          = %0_0001           ' this cog reads LUT %1111111_01 (silicon-doc-text.txt:2246)
+  SE_WR1FE          = %0_0110           ' this cog writes LUT %1111111_10 (:2247)
+  ' I: PTR wrap
+  #0, LI_POS, LI_NEG, LI_INC, LI_DEC, LI_N
+  ' J: SETQ2 + RDBYTE / RDWORD
+  #0, LJ_POS, LJ_NEG, LJ_NL0, LJ_NL1, LJ_LUTD, LJ_LUT0, LJ_LUT1, LJ_BD, LJ_BD1, LJ_BL0, LJ_BL1
+  #11, LJ_WD, LJ_WD1, LJ_WL0, LJ_WL1, LJ_N
+  SQ_SENT           = $5A5A_D00D
+  SQ_SENT2          = $5A5A_D11D
+  SQ_SENTL          = $3C3C_C3C3
+  SQ_SRC0           = $C3B2_A1F0
+  SQ_SRC1           = $1122_3344
+  ' K: GETCT WC at a wrap
+  #0, LK_NLA, LK_NLB, LK_NND, LK_LA, LK_LB, LK_H0
+  K_HIGHS           = 16
+  LK_N              = LK_H0 + K_HIGHS   ' LK_H0..LK_H0+15: the high reads
+  K_SPAN            = (K_HIGHS + 1) * 2 ' clocks from the first low read to the last
+  K_T_EVEN          = $FFFF_FFF0        ' CT1 targets, 16 clocks before the low long rolls over
+  K_T_ODD           = $FFFF_FFF1
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+  M20               = $000F_FFFF
+
+VAR ' ---- Engine Blocks, Records & Report State ----
+  long blk[BK_LONGS]
+  long blk2[BK_LONGS]
+  long srcl[2]                          ' arm J's hub source longs
+  long z0Flags, z0T, z0E                ' arm F: cog 0's own reading at main's first instruction
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long lineCount                ' report lines sent so far (the closing line states it)
+
+
+PUB main() | tFirst, fBits, tLimit, tEnd
+'' Read cog 0's start state first, then run the ten arms, each reporting its own verdict.
+''
+
+' Local Variables:
+' @local tFirst - CT at the first instruction
+' @local fBits - cog 0's flags: bits 0..2 CT1..3, 3..6 SE1..4, 8 WAITCT1 timed out, 9..10 two POLLCT1 after the wait
+' @local tLimit - the WAITCT1 timeout target
+' @local tEnd - CT when the WAITCT1 ended
+
+  org
+                getct   tFirst                  ' cog 0's first instruction of the program (arm F)
+                mov     fBits, #0
+                pollct1                 wc
+                bitc    fBits, #0
+                pollct2                 wc
+                bitc    fBits, #1
+                pollct3                 wc
+                bitc    fBits, #2
+                pollse1                 wc
+                bitc    fBits, #3
+                pollse2                 wc
+                bitc    fBits, #4
+                pollse3                 wc
+                bitc    fBits, #5
+                pollse4                 wc
+                bitc    fBits, #6
+                getct   tLimit
+                add     tLimit, ##100_000_000   ' 0.5 s
+                setq    tLimit
+                waitct1                 wc      ' no ADDCT1 first: the target cog 0 already holds
+                getct   tEnd
+                bitc    fBits, #8
+                pollct1                 wc
+                bitc    fBits, #9
+                pollct1                 wc
+                bitc    fBits, #10
+  end
+  z0Flags := fBits
+  z0T := tFirst
+  z0E := tEnd
+  linePos := 0
+  lineCount := 0
+  say(string("=== BV-02 cog-core: VO-J-090 and nine cog-core hints, ten arms, each with a positive and a negative leg ==="))
+  say(string("no pins; NOTHING attached; arms are independent; arm K waits for two low-CT wraps (up to 45 s)"))
+  print_predictions()
+  arm_f()                               ' first: its never-used-cog leg must be the program's first COGINIT
+  arm_a()
+  arm_b()
+  arm_c()
+  arm_d()
+  arm_e()
+  arm_g()
+  arm_i()
+  arm_j()
+  arm_k()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.  pnut-term-ts v1.1.2 can lose
+' the text it received just before the marker when it stops on it, so the
+' report closes with a fixed line, then a pause, then the marker: the fixed
+' line logged whole shows the tail was logged whole, and the count it carries
+' (the report lines sent before it) shows no line above it was lost.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' engine cogs
+' ---------------------------------------------------------------------------
+PRI run_eng(pImg, modeVal, p1, p2) : bOk
+' Start one engine cog on blk, wait for its done flag.
+'
+' @param pImg - hub address of the engine image
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+' @returns bOk - TRUE when the engine reported done
+
+  set_blk(@blk, modeVal, p1, p2)
+  bOk := start_wait(pImg, @blk, ENG_WAIT_MS)
+
+PRI set_blk(pBlk, modeVal, p1, p2)
+' Clear a block and set its parameters.
+'
+' @param pBlk - the block
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+
+  longfill(pBlk, 0, BK_LONGS)
+  long[pBlk][BK_MODE] := modeVal
+  long[pBlk][BK_P1] := p1
+  long[pBlk][BK_P2] := p2
+
+PRI start_wait(pImg, pBlk, limitMs) : bOk | engCog
+' Start a fresh engine cog and wait for its done flag; stop it if it does not report.
+'
+' @param pImg - hub address of the engine image
+' @param pBlk - its block (its PTRA)
+' @param limitMs - the limit
+' @returns bOk - TRUE when the engine reported done
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned (negative = none free)
+
+  engCog := coginit(COGEXEC_NEW, pImg, pBlk)
+  if engCog < 0
+    say(string("  (no free cog for an engine cog)"))
+    return FALSE
+  bOk := wait_done(pBlk, limitMs)
+  if bOk == FALSE
+    cogstop(engCog)
+    say(string("  (an engine cog did not report done within its limit; cog 0 stopped it)"))
+
+PRI wait_done(pBlk, limitMs) : bOk | stepIdx
+' Wait for a block's done flag.
+'
+' @param pBlk - the block
+' @param limitMs - the limit in ms
+' @returns bOk - TRUE when the flag was seen
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to limitMs * (1000 / POLL_US)
+    if long[pBlk][BK_DONE] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI rv(idx) : val
+' One result long of blk.
+'
+' @param idx - result index
+' @returns val - the long
+
+  val := blk[BK_R0 + idx]
+
+PRI rb(pBlk, idx) : val
+' One result long of a given block.
+'
+' @param pBlk - the block
+' @param idx - result index
+' @returns val - the long
+
+  val := long[pBlk][BK_R0 + idx]
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_bin(numVal, digits) | idx
+' Append "%" and the low digits bits of a number.
+'
+' @param numVal - the number
+' @param digits - how many bits
+
+' Local Variables:
+' @local idx - bit index
+
+  ln_c("%")
+  repeat idx from digits - 1 to 0
+    ln_c("0" + ((numVal >> idx) & 1))
+
+PRI ln_kh(pKey, numVal)
+' Append " key" and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append " key" and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the arm's row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI no_verdict(pId)
+' Print a NO VERDICT line for an arm.
+'
+' @param pId - the arm's row id
+
+  verdict_of(pId)
+  say(string("NO VERDICT - a leg or control failed, or an engine cog did not report (lines above)"))
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; each arm has a + and a - leg):"))
+  say(string("  A VO-J-090 LOC rel in cog: LONGS-UNIT | BYTES-UNIT | INCONCLUSIVE (each patched copy must write PA)"))
+  say(string("  B g4-2 ALTR: LOC, CALLD, CALLPA each REDIRECTED | NOT-REDIRECTED | OTHER; SKIPF CARRIES-ON | USED-UP | OTHER"))
+  say(string("  C g3-12 SETQ+WAITCT2 WCZ: Z-FOLLOWS-C (as the CSV) | Z-UNWRITTEN | OTHER; no SETQ: NO-SETQ-Z0 (as the CSV) | NO-SETQ-Z1 | OTHER; end SAME-END | TIMEOUT-LATER | TIMEOUT-EARLIER"))
+  say(string("  D g3-13 WAITINT: AFTER-RUNS-FIRST | ENTERED-BEFORE-IT | ENTERED-AT-WAITINT | TIMED-OUT | OTHER; returned before the CT1 target = INCONCLUSIVE"))
+  say(string("  E g2-11 XBYTE + INT1: NEVER-AT-1FF | AT-1FF-SEEN | NOT-EXERCISED (per placement AT-1FF | NEXT-ROUTINE | AT-RET | OTHER); legs run before P1 and P2, judged every run"))
+  say(string("  F g3-11 cog 0 at main's first instruction (serial RAM load, -d image): SAME-AS-FRESH-COG | DIFFERS; CT1 EVENT n | TIMEOUT"))
+  say(string("  G g4-21 SETSE1 across a restart: SURVIVES | RESET-TO-ZERO | CLEARED-OFF | OTHER"))
+  say(string("  I g4-12 PTRA++ / PTRB-- at a 20-bit edge: WRAP-20 | CARRY-32 / BORROW-32 | OTHER"))
+  say(string("  J g4-13 SETQ2 + RDBYTE / RDWORD: NO-WRITE | WRITES-D | WRITES-LUT | OTHER"))
+  say(string("  K g4-8 GETCT WC high long at a low wrap: IN-STEP | LEADS by n | LAGS by n (the GETCT / GETCT WC pair, cog group 0-3)"))
+  say(string("  each arm: one class in every run, else INCONCLUSIVE; any leg or control failed = NO VERDICT for that arm"))
+
+' ---------------------------------------------------------------------------
+' arm A: VO-J-090, LOC relative in cog
+' ---------------------------------------------------------------------------
+PRI fld20(wordVal) : val
+' The signed 20-bit field of a LOC word.
+'
+' @param wordVal - the instruction long
+' @returns val - the field, sign-extended
+
+  val := (wordVal << 12) sar 12
+
+PRI loc_cls(relVal, byteVal, labelVal, copyAddr) : clsVal
+' Class of one LOC case: 0 LONGS, 1 BYTES, 2 NEITHER/BOTH.
+'
+' @param relVal - PA from the assembled relative LOC
+' @param byteVal - PA from the byte-unit copy; LONGS needs it at the longs-unit landing of that copy
+' @param labelVal - the label's cog address; copyAddr - the byte-unit copy's cog address
+' @returns clsVal - the class
+
+  if relVal == labelVal and byteVal == (copyAddr + 1 + 4 * (labelVal - (copyAddr + 1))) & $F_FFFF
+    clsVal := 0
+  elseif byteVal == labelVal and relVal <> labelVal
+    clsVal := 1
+  else
+    clsVal := 2
+
+PRI arm_a() | runIdx, bOk, nLongs, nBytes, c3, c5
+' VO-J-090: run the LOC engine RUNS times; legs, control, classes, verdict.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bOk - every leg and control held, every engine reported
+' @local nLongs - cases classed LONGS
+' @local nBytes - cases classed BYTES
+' @local c3 - class of the -3 case
+' @local c5 - class of the +5 case
+
+  say(string("--- ARM A / VO-J-090: relative LOC PA,#label in cog -- which unit does the chip give the field? ---"))
+  bOk := TRUE
+  nLongs := nBytes := 0
+  repeat runIdx from 0 to RUNS - 1
+    if run_eng(@eloc, 0, 0, 0) == FALSE
+      bOk := FALSE
+      quit
+    c3 := loc_cls(rv(LA_R3), rv(LA_B3), rv(LA_E3), rv(LA_S3))
+    c5 := loc_cls(rv(LA_R5), rv(LA_B5), rv(LA_E5), rv(LA_S5))
+    nLongs += (c3 == 0) & 1 + (c5 == 0) & 1
+    nBytes += (c3 == 1) & 1 + (c5 == 1) & 1
+    ln_s(string("  run "))
+    ln_u(runIdx + 1)
+    ln_kh(string(": -3 label "), rv(LA_E3))
+    ln_kh(string(" rel PA "), rv(LA_R3))
+    ln_kd(string(" field "), fld20(rv(LA_W3)))
+    ln_kh(string(" byte-copy PA "), rv(LA_B3))
+    ln_kh(string(" ; +5 label "), rv(LA_E5))
+    ln_kh(string(" rel PA "), rv(LA_R5))
+    ln_kd(string(" field "), fld20(rv(LA_W5)))
+    ln_kh(string(" byte-copy PA "), rv(LA_B5))
+    ln_kh(string(" ; +1 label "), rv(LA_E1))
+    ln_kh(string(" rel PA "), rv(LA_R1))
+    ln_kd(string(" field "), fld20(rv(LA_W1)))
+    ln_out()
+    ln_kh(string("         abs -3 "), rv(LA_A3))
+    ln_kh(string(" abs +5 "), rv(LA_A5))
+    ln_kh(string(" abs +5+1 "), rv(LA_N5))
+    ln_s(string(" ; classes -3 "))
+    ln_s(lookupz(c3: string("LONGS"), string("BYTES"), string("NEITHER")))
+    ln_s(string(", +5 "))
+    say(lookupz(c5: string("LONGS"), string("BYTES"), string("NEITHER")))
+    bOk &= leg(fld20(rv(LA_W1)) == rv(LA_E1) - (rv(LA_L1) + 1) and fld20(rv(LA_W3)) == rv(LA_E3) - (rv(LA_L3) + 1) and fld20(rv(LA_W5)) == rv(LA_E5) - (rv(LA_L5) + 1), {
+}     string("control: each assembled field = label - (LOC + 1), CP-031's longs"))
+    bOk &= leg(rv(LA_A3) == rv(LA_E3) and rv(LA_A5) == rv(LA_E5) and rv(LA_R1) == rv(LA_E1), string("+ leg: absolute LOC on the label; field-0 relative LOC on its label"))
+    bOk &= leg(rv(LA_N5) == rv(LA_E5) + 1, string("- leg: absolute LOC to label+1 is not the label"))
+    bOk &= leg(rv(LA_B3) <> LOC_SENT and rv(LA_B5) <> LOC_SENT, string("control: each patched copy ran and wrote PA (not left at $A5A5_A5A5)"))
+  if bOk == FALSE
+    no_verdict(string("VO-J-090"))
+    return
+  verdict_of(string("VO-J-090"))
+  if nLongs == 2 * RUNS
+    say(string("LONGS-UNIT - the chip adds the relative LOC field as longs in cog, as the assembler writes it (CP-031); F-738's served unit holds on silicon"))
+  elseif nBytes == 2 * RUNS
+    say(string("BYTES-UNIT - the chip reads the relative LOC field as bytes in cog; the assembler's longs encoding (CP-031) misses on silicon"))
+  else
+    say(string("INCONCLUSIVE - the cases are not all one unit (classes above)"))
+
+' ---------------------------------------------------------------------------
+' arm B: ALTR before LOC, CALLD, CALLPA; ALTR before a SKIPF-skipped instruction
+' ---------------------------------------------------------------------------
+PRI alt_cls(tgVal, normVal, tgWant, normWant) : clsVal
+' 0 REDIRECTED, 1 NOT-REDIRECTED, 2 OTHER.
+'
+' @param tgVal - the ALTR register after
+' @param normVal - the normal result register after
+' @param tgWant - the value the instruction writes
+' @param normWant - the same value, read through the normal register
+' @returns clsVal - the class
+
+  if tgVal == tgWant and normVal == ALT_S2
+    clsVal := 0
+  elseif tgVal == ALT_S1 and normVal == normWant
+    clsVal := 1
+  else
+    clsVal := 2
+
+PRI wr20(regVal, sentVal) : val
+' A register CALLD may have written: its sentinel unmasked when untouched, else its
+' address bits 19..0 (CALLD writes C and Z into the high bits of the register it writes).
+'
+' @param regVal - the register after
+' @param sentVal - the sentinel it held before
+' @returns val - sentVal, or regVal's low 20 bits
+
+  if regVal == sentVal
+    val := sentVal
+  else
+    val := regVal & M20
+
+PRI skf_cls(tgVal, saVal, sbVal) : clsVal
+' 0 CARRIES-ON, 1 USED-UP, 2 OTHER.
+'
+' @param tgVal - the ALTR register after
+' @param saVal - the skipped instruction's register after
+' @param sbVal - the next executed instruction's register after
+' @returns clsVal - the class
+
+  if tgVal == ALT_SB and saVal == ALT_S2 and sbVal == ALT_S2
+    clsVal := 0
+  elseif tgVal == ALT_S1 and saVal == ALT_S2 and sbVal == ALT_SB
+    clsVal := 1
+  else
+    clsVal := 2
+
+PRI same_cls(firstCls, clsVal, runIdx) : outCls
+' Track one sub-arm's class across runs: 9 = mixed.
+'
+' @param firstCls - the class so far
+' @param clsVal - this run's class
+' @param runIdx - run
+' @returns outCls - the class so far after this run
+
+  if runIdx == 0
+    outCls := clsVal
+  elseif firstCls == clsVal
+    outCls := firstCls
+  else
+    outCls := 9
+
+PRI arm_b() | runIdx, bOk, cL, cC, cP, cF, kL, kC, kP, kF
+' g4 2 ALTR: legs, control, four sub-arm verdicts.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bOk - every leg and control held, every engine reported
+' @local cL - LOC class this run
+' @local cC - CALLD class this run
+' @local cP - CALLPA class this run
+' @local cF - SKIPF class this run
+' @local kL - LOC class over runs (9 mixed)
+' @local kC - CALLD class over runs
+' @local kP - CALLPA class over runs
+' @local kF - SKIPF class over runs
+
+  say(string("--- ARM B / g4-2: does ALTR redirect LOC, CALLD and CALLPA; does it carry over a SKIPF-skipped instruction in cog? ---"))
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    if run_eng(@ealt, 0, 0, 0) == FALSE
+      bOk := FALSE
+      quit
+    cL := alt_cls(rv(LB_LTG), rv(LB_LPA), rv(LB_ELOC), rv(LB_ELOC))
+    cC := alt_cls(wr20(rv(LB_CTG), ALT_S1), wr20(rv(LB_CCD), ALT_S2), rv(LB_ECD1), rv(LB_ECD1))
+    cP := alt_cls(rv(LB_PTG2), rv(LB_PPA), ALT_PA, ALT_PA)
+    cF := skf_cls(rv(LB_FTG), rv(LB_FSA), rv(LB_FSB))
+    kL := same_cls(kL, cL, runIdx)
+    kC := same_cls(kC, cC, runIdx)
+    kP := same_cls(kP, cP, runIdx)
+    kF := same_cls(kF, cF, runIdx)
+    ln_s(string("  run "))
+    ln_u(runIdx + 1)
+    ln_kh(string(": LOC tg "), rv(LB_LTG))
+    ln_kh(string(" pa "), rv(LB_LPA))
+    ln_kh(string(" ; CALLD tg "), rv(LB_CTG))
+    ln_kh(string(" d "), rv(LB_CCD))
+    ln_kh(string(" ; CALLPA tg "), rv(LB_PTG2))
+    ln_kh(string(" pa "), rv(LB_PPA))
+    ln_kh(string(" ; SKIPF tg "), rv(LB_FTG))
+    ln_kh(string(" sa "), rv(LB_FSA))
+    ln_kh(string(" sb "), rv(LB_FSB))
+    ln_out()
+    bOk &= leg(rv(LB_PTG) == ALT_MOV and rv(LB_PDM) == ALT_S2, string("+ leg: ALTR before MOV redirects its result (ALTR redirects the next instruction's result, silicon-doc-text.txt:529-530, shown with XOR)"))
+    bOk &= leg(rv(LB_NTG) == ALT_S1 and rv(LB_NPA) == rv(LB_ELOC) and rv(LB_DTG) == ALT_S1 and (rv(LB_DCD) & M20) == rv(LB_ECD2) and rv(LB_QTG) == ALT_S1 and rv(LB_QPA) == ALT_PA, {
+}     string("- leg: LOC, CALLD, CALLPA with no ALTR write their own register only"))
+    bOk &= leg(skf_cls(rv(LB_STG), rv(LB_SSA), rv(LB_SSB)) == 1, string("control: the SKIP form reads USED-UP (EF-110)"))
+  if bOk == FALSE
+    no_verdict(string("g4-2 altr"))
+    return
+  b_verdict(string("g4-2 altr, LOC: "), kL, FALSE)
+  b_verdict(string("g4-2 altr, CALLD: "), kC, FALSE)
+  b_verdict(string("g4-2 altr, CALLPA: "), kP, FALSE)
+  b_verdict(string("g4-2 altr, SKIPF in cog: "), kF, TRUE)
+
+PRI b_verdict(pId, clsVal, bSkip)
+' One sub-arm verdict of arm B.
+'
+' @param pId - the sub-arm's id text
+' @param clsVal - its class over runs (9 = mixed)
+' @param bSkip - TRUE for the SKIPF sub-arm
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  if clsVal == 9
+    say(string("INCONCLUSIVE - the runs differ (raw above)"))
+  elseif bSkip
+    say(lookupz(clsVal: string("CARRIES-ON - the ALTR applies to the next executed instruction"), string("USED-UP - the skipped instruction takes the ALTR"), string("OTHER - INCONCLUSIVE (raw above)")))
+  else
+    say(lookupz(clsVal: string("REDIRECTED - the ALTR's register takes the result"), string("NOT-REDIRECTED - the result goes to its own register"), string("OTHER - INCONCLUSIVE (raw above)")))
+
+' ---------------------------------------------------------------------------
+' arm C: WAITCT2 with a SETQ timeout, WCZ
+' ---------------------------------------------------------------------------
+PRI cv(caseIdx, fieldIdx) : val
+' One arm-C result: field 0 C, 1 Z, 2 end offset.
+'
+' @param caseIdx - case 0..5
+' @param fieldIdx - field
+' @returns val - the long
+
+  val := rv(caseIdx * 3 + fieldIdx)
+
+PRI arm_c() | runIdx, bOk, zCls, kTo, kEv, bSteady, thisZ, z5Cls, thisZ5
+' g3 12: legs, Z class, no-SETQ Z class, end-clock class.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bOk - every leg held, every engine reported
+' @local zCls - Z class over runs (0 FOLLOWS-C, 1 UNWRITTEN, 2 OTHER, 9 mixed)
+' @local kTo - the timeout's end offset (run 1)
+' @local kEv - the event's end offset (run 1)
+' @local bSteady - offsets equal in every case and run
+' @local thisZ - this run's Z class
+' @local z5Cls - no-SETQ Z class over runs (0 NO-SETQ-Z0, 1 NO-SETQ-Z1, 2 OTHER, 9 mixed)
+' @local thisZ5 - this run's no-SETQ Z class
+
+  say(string("--- ARM C / g3-12: WAITCT2 with a SETQ timeout and WCZ -- the Z flag, and the clock the wait ends ---"))
+  bOk := bSteady := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    if run_eng(@ewt, 0, 0, 0) == FALSE
+      bOk := FALSE
+      quit
+    ln_s(string("  run "))
+    ln_u(runIdx + 1)
+    ln_s(string(": (C Z end-target) timeout Z0 "))
+    c_case(0)
+    ln_s(string(" ; timeout Z1 "))
+    c_case(1)
+    ln_s(string(" ; event Z1 "))
+    c_case(2)
+    ln_s(string(" ; event Z0 "))
+    c_case(3)
+    ln_s(string(" ; event+1 Z0 "))
+    c_case(4)
+    ln_s(string(" ; no-SETQ event C1 Z1 "))
+    c_case(5)
+    ln_kd(string(" (read back: C "), rv(LC_PC5))
+    ln_kd(string(" Z "), rv(LC_PZ5))
+    ln_kd(string(" after the preset, Z "), rv(LC_NZ5))
+    ln_s(string(" after MODZ _clr)"))
+    ln_out()
+    if cv(0, 1) == 1 and cv(1, 1) == 1 and cv(2, 1) == 0 and cv(3, 1) == 0 and cv(4, 1) == 0
+      thisZ := 0
+    elseif cv(0, 1) == 0 and cv(1, 1) == 1 and cv(2, 1) == 1 and cv(3, 1) == 0 and cv(4, 1) == 0
+      thisZ := 1
+    else
+      thisZ := 2
+    zCls := same_cls(zCls, thisZ, runIdx)
+    if cv(5, 1) == 0
+      thisZ5 := 0
+    elseif cv(5, 1) == 1
+      thisZ5 := 1
+    else
+      thisZ5 := 2
+    z5Cls := same_cls(z5Cls, thisZ5, runIdx)
+    if runIdx == 0
+      kTo := cv(0, 2)
+      kEv := cv(3, 2)
+    if cv(0, 2) <> kTo or cv(1, 2) <> kTo or cv(2, 2) <> kEv or cv(3, 2) <> kEv
+      bSteady := FALSE
+    bOk &= leg(cv(0, 0) == 1 and cv(1, 0) == 1, string("+ leg: C = 1 on both timeouts (silicon-doc-text.txt:2084, EF-020)"))
+    bOk &= leg(cv(4, 2) == cv(3, 2), string("+ leg: a target one clock later ends one clock later (same end - target)"))
+    bOk &= leg(rv(LC_PC5) == 1 and cv(5, 0) == 0, {
+}     string("+ leg: no SETQ, C read 1 after its preset, then C = 0 after the wait (CSV:312-314, no timeout armed; EF-020)"))
+    bOk &= leg(cv(2, 0) == 0 and cv(3, 0) == 0 and cv(4, 0) == 0, string("- leg: C = 0 on every event (:2084, EF-020)"))
+    bOk &= leg(cv(2, 2) == cv(3, 2), string("- leg: two equal-target events read the same end - target"))
+    bOk &= leg(rv(LC_PZ5) == 1, string("+ leg (Z capture): WRZ reads 1 after case 5's Z preset 1"))
+    bOk &= leg(rv(LC_NZ5) == 0, string("- leg (Z capture): WRZ reads 0 after MODZ _clr"))
+  if bOk == FALSE
+    no_verdict(string("g3-12 waitxxx-setq"))
+    return
+  verdict_of(string("g3-12 waitxxx-setq, Z"))
+  if zCls == 9
+    say(string("INCONCLUSIVE - the runs differ"))
+  else
+    say(lookupz(zCls: string("Z-FOLLOWS-C - WCZ writes Z = 1 on the timeout and 0 on the event, as the CSV's C/Z = timeout"), {
+}     string("Z-UNWRITTEN - Z keeps its value after SETQ + WAITCT2 WCZ, against the CSV's C/Z = timeout"), string("OTHER - INCONCLUSIVE (raw above)")))
+  verdict_of(string("g3-12 waitxxx-setq, Z with no SETQ"))
+  if z5Cls == 9
+    say(string("INCONCLUSIVE - the runs differ"))
+  else
+    say(lookupz(z5Cls: string("NO-SETQ-Z0 - WAITCT2 WCZ with no timeout armed writes Z = 0, as the CSV's C/Z = timeout"), {
+}     string("NO-SETQ-Z1 - WAITCT2 WCZ with no timeout armed keeps Z at its preset 1"), string("OTHER - INCONCLUSIVE (raw above)")))
+  verdict_of(string("g3-12 waitxxx-setq, end clock"))
+  if bSteady == FALSE
+    say(string("INCONCLUSIVE - the end offsets vary across cases or runs (raw above)"))
+  else
+    ln_kd(string("timeout ends at target + "), kTo)
+    ln_kd(string(", event at target + "), kEv)
+    ln_s(string(" (GETCT after the wait) -> "))
+    if kTo == kEv
+      say(string("SAME-END"))
+    elseif kTo > kEv
+      ln_kd(string("TIMEOUT-LATER by "), kTo - kEv)
+      ln_out()
+    else
+      ln_kd(string("TIMEOUT-EARLIER by "), kEv - kTo)
+      ln_out()
+
+PRI c_case(caseIdx)
+' Append one arm-C case: C Z offset.
+'
+' @param caseIdx - case
+
+  ln_u(cv(caseIdx, 0))
+  ln_c(" ")
+  ln_u(cv(caseIdx, 1))
+  ln_c(" ")
+  ln_d(cv(caseIdx, 2))
+
+' ---------------------------------------------------------------------------
+' arm D: WAITINT
+' ---------------------------------------------------------------------------
+PRI arm_d() | runIdx, modeIdx, bOk, clsVal, kCls, retVal
+' g3 13: positive and negative legs, then the WAITINT arm.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local modeIdx - 0 + leg, 1 - leg, 2 arm
+' @local bOk - every leg held, every engine reported
+' @local clsVal - this run's class
+' @local kCls - class over runs (9 mixed)
+' @local retVal - IRET1's address
+
+  say(string("--- ARM D / g3-13: WAITINT -- does the instruction after it run before the ISR is entered? ---"))
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat modeIdx from 0 to 2
+      if run_eng(@ewi, modeIdx, 0, 0) == FALSE
+        bOk := FALSE
+        quit
+      retVal := rv(LD_SRET) & M20
+      ln_s(string("  run "))
+      ln_u(runIdx + 1)
+      ln_s(lookupz(modeIdx: string(" + leg"), string(" - leg"), string(" arm  ")))
+      ln_kd(string(": ISRs "), rv(LD_CNT))
+      ln_kd(string(" marker at entry "), rv(LD_SMARK))
+      ln_kh(string(" IRET1 "), rv(LD_SRET))
+      ln_kh(string(" ; loop+ "), rv(LD_W0))
+      ln_kh(string(" loop- "), rv(LD_W1))
+      ln_kh(string(" WAITINT "), rv(LD_WA))
+      ln_kh(string(" marker "), rv(LD_MK))
+      ln_kd(string(" C "), rv(LD_C))
+      if modeIdx == 2
+        ln_kd(string(" ; clock after marker - CT1 target "), rv(LD_TM) - rv(LD_TG))
+        ln_kd(string(", - timeout target "), rv(LD_TM) - rv(LD_TQ))
+      ln_out()
+      case modeIdx
+        0:
+          bOk &= leg(rv(LD_CNT) == 1 and rv(LD_SMARK) == 1 and retVal == rv(LD_W0), string("+ leg: marker written first; ISR reads it 1 with IRET1 at the wait loop"))
+        1:
+          bOk &= leg(rv(LD_CNT) == 1 and rv(LD_SMARK) == 0 and retVal == rv(LD_W1), string("- leg: marker written after; ISR reads it 0 with IRET1 at the loop before it"))
+        2:
+          if rv(LD_CNT) <> 1
+            clsVal := 4
+          elseif rv(LD_C) == 1
+            if rv(LD_TM) - rv(LD_TQ) >= 0
+              clsVal := 3                       ' C = 1 and the clock at or past the timeout target
+            else
+              clsVal := 4                       ' C = 1 before the timeout target: not a timeout
+          elseif rv(LD_TM) - rv(LD_TG) < 0
+            clsVal := 5                         ' WAITINT returned before the CT1 target
+          elseif rv(LD_SMARK) == 1 and retVal > rv(LD_MK) and retVal <= rv(LD_W2)
+            clsVal := 0
+          elseif rv(LD_SMARK) == 0 and retVal == rv(LD_MK)
+            clsVal := 1
+          elseif rv(LD_SMARK) == 0 and retVal == rv(LD_WA)
+            clsVal := 2
+          else
+            clsVal := 4
+          kCls := same_cls(kCls, clsVal, runIdx)
+    if bOk == FALSE
+      quit
+  if bOk == FALSE
+    no_verdict(string("g3-13 waitint"))
+    return
+  verdict_of(string("g3-13 waitint"))
+  if kCls == 9
+    say(string("INCONCLUSIVE - the runs differ (raw above)"))
+  else
+    say(lookupz(kCls: string("AFTER-RUNS-FIRST - the instruction after WAITINT runs before the ISR is entered"), {
+}     string("ENTERED-BEFORE-IT - the ISR is entered before the instruction after WAITINT"), {
+}     string("ENTERED-AT-WAITINT - IRET1 names the WAITINT itself"), {
+}     string("TIMED-OUT - WAITINT ended on its SETQ timeout, not on the interrupt"), {
+}     string("OTHER - INCONCLUSIVE (raw above)"), {
+}     string("RETURNED-EARLY - INCONCLUSIVE: WAITINT returned before the CT1 target (clock above), not a pre-registered reading")))
+
+' ---------------------------------------------------------------------------
+' arm E: XBYTE and INT1
+' ---------------------------------------------------------------------------
+PRI xb_cls(retVal, retAddr) : clsVal
+' 0 AT-1FF, 1 NEXT-ROUTINE, 2 AT-RET, 3 OTHER.
+'
+' @param retVal - IRET1's address
+' @param retAddr - the placement's RET address
+' @returns clsVal - the class
+
+  if retVal == $1FF
+    clsVal := 0
+  elseif retVal == rv(LE_EN)
+    clsVal := 1
+  elseif retVal == retAddr
+    clsVal := 2
+  else
+    clsVal := 3
+
+PRI arm_e() | runIdx, bOk, c1, c2, k1, k2, bAt1ff
+' g2 11: XBYTE with TRGINT1 at two placements, after the legs' routines in every run; legs; verdict.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bOk - every leg and control held, every engine reported
+' @local c1 - P1's class this run
+' @local c2 - P2's class this run
+' @local k1 - P1's class over runs (9 mixed)
+' @local k2 - P2's class over runs
+' @local bAt1ff - an entry read $1FF, or the ISR stopped at $1FF, in some run
+
+  say(string("--- ARM E / g2-11: XBYTE running -- can an INT1 branch fall between a RET and the bytecode fetch it starts? ---"))
+  bOk := TRUE
+  bAt1ff := FALSE
+  repeat runIdx from 0 to RUNS - 1
+    if run_eng(@exb, 0, @bc_list, 0) == FALSE
+      bOk := FALSE
+      quit
+    c1 := xb_cls(rv(LE_R0 + 1) & M20, rv(LE_EP1R))
+    c2 := xb_cls(rv(LE_R0 + 2) & M20, rv(LE_EP2R))
+    if rv(LE_ABORT) <> 0 or c1 == 0 or c2 == 0
+      bAt1ff := TRUE
+    k1 := same_cls(k1, c1, runIdx)
+    k2 := same_cls(k2, c2, runIdx)
+    ln_s(string("  run "))
+    ln_u(runIdx + 1)
+    ln_kd(string(": ISR entries "), rv(LE_CNT))
+    ln_kd(string(" (at the mark "), rv(LE_CM))
+    ln_kd(string(") abort "), rv(LE_ABORT))
+    ln_kh(string(" ; IRET1 + "), rv(LE_R0))
+    ln_kh(string(" P1 "), rv(LE_R0 + 1))
+    ln_kh(string(" P2 "), rv(LE_R0 + 2))
+    ln_kh(string(" ; PA "), rv(LE_PA0))
+    ln_kh(string(" "), rv(LE_PA0 + 1))
+    ln_kh(string(" "), rv(LE_PA0 + 2))
+    ln_kh(string(" ; next routine "), rv(LE_EN))
+    ln_kh(string(" P1 RET "), rv(LE_EP1R))
+    ln_kh(string(" P2 RET "), rv(LE_EP2R))
+    ln_s(string(" ; P1 "))
+    ln_s(xb_name(c1))
+    ln_s(string(" P2 "))
+    say(xb_name(c2))
+    if rv(LE_ABORT) <> 0
+      say(string("  (this run's ISR stopped at $1FF rather than return there; the legs' routines ran before P1 and P2)"))
+    bOk &= leg(rv(LE_CNT) >= 1 and (rv(LE_R0) & M20) == rv(LE_EPOS2), string("+ leg: TRGINT1 then NOPs: entry 0's IRET1 = the second NOP (EF-153)"))
+    bOk &= leg(rv(LE_CM) == 1, string("- leg: the routine with no TRGINT1 raised no ISR (one entry, the + leg's, at the mark)"))
+    bOk &= leg(rv(LE_CNT) == 3 or (rv(LE_ABORT) <> 0 and rv(LE_CNT) == 2), {
+}     string("control: P1 and P2 one entry each, no other (three entries; two when P1's stopped the cog at $1FF)"))
+  if bOk == FALSE
+    no_verdict(string("g2-11 interrupt-xbyte"))
+    return
+  verdict_of(string("g2-11 interrupt-xbyte"))
+  if bAt1ff
+    say(string("AT-1FF-SEEN - an INT1 branch fell between a RET and its bytecode fetch"))
+  elseif k1 == 1
+    say(string("NEVER-AT-1FF - with the branch pending at the RET's end (P1 NEXT-ROUTINE every run), no branch fell before the fetch"))
+  else
+    say(string("NOT-EXERCISED - INCONCLUSIVE: P1 did not read NEXT-ROUTINE in every run, so the condition did not arise each time"))
+  ln_s(string("  placement classes over the runs: P1 "))
+  ln_s(xb_name(k1))
+  ln_s(string(", P2 "))
+  say(xb_name(k2))
+
+PRI xb_name(clsVal) : pText
+' Printable arm-E class.
+'
+' @param clsVal - class (9 mixed)
+' @returns pText - its name
+
+  if clsVal == 9
+    pText := string("MIXED")
+  else
+    pText := lookupz(clsVal: string("AT-1FF"), string("NEXT-ROUTINE"), string("AT-RET"), string("OTHER"))
+
+' ---------------------------------------------------------------------------
+' arm F: cog 0's start state (the plan's section 5 item)
+' ---------------------------------------------------------------------------
+PRI arm_f() | bOk, freshF
+' g3 11: compare cog 0's first-instruction flags with a never-used cog's; legs.
+'
+
+' Local Variables:
+' @local bOk - every leg held, the engine reported
+' @local freshF - the never-used cog's seven flags
+
+  say(string("--- ARM F / g3-11: cog 0 at the program's first instruction (serial RAM load, -d image) against a never-used cog ---"))
+  bOk := run_eng(@ec0, 0, 0, 0)
+  ln_s(string("  cog 0: CT1..3 SE1..4 "))
+  ln_bin(z0Flags, 7)
+  ln_s(string(" (bit 0 = CT1, right) ; WAITCT1 (0.5 s SETQ timeout) "))
+  if (z0Flags >> 8) & 1
+    ln_s(string("TIMEOUT"))
+  else
+    ln_kd(string("EVENT after "), z0E - z0T)
+    ln_s(string(" clocks from the first GETCT"))
+  ln_s(string(" ; POLLCT1 twice after it "))
+  ln_u((z0Flags >> 9) & 1)
+  ln_c(" ")
+  ln_u((z0Flags >> 10) & 1)
+  ln_out()
+  if bOk == FALSE
+    no_verdict(string("g3-11 cog-0 residue"))
+    return
+  freshF := rv(LF_F) & %111_1111
+  ln_s(string("  never-used cog: CT1..3 SE1..4 "))
+  ln_bin(freshF, 7)
+  ln_s(string(" ; after the clears "))
+  ln_bin(rv(LF_NEG), 7)
+  ln_s(string(" ; SE1..4 after RDLUT $1FD "))
+  ln_bin(rv(LF_SP), 4)
+  ln_s(string(", polled again "))
+  ln_bin(rv(LF_SN), 4)
+  ln_out()
+  bOk &= leg((freshF & %111) == %111, string("+ leg: the never-used cog reads CT1..3 set at its start (EF-146's control)"))
+  bOk &= leg(rv(LF_SP) == %1111, string("+ leg: SETSE1..4 on a LUT $1FD read, then RDLUT $1FD, sets SE1..4 (silicon-doc-text.txt:2246)"))
+  bOk &= leg(rv(LF_NEG) == 0, string("- leg: after ADDCT1..3 far and SETSE1..4 all seven flags read 0 (:2136, :2242)"))
+  bOk &= leg(rv(LF_SN) == 0, string("- leg: SE1..4 read 0 on a second poll with no new read (:2241)"))
+  if bOk == FALSE
+    no_verdict(string("g3-11 cog-0 residue"))
+    return
+  verdict_of(string("g3-11 cog-0 residue (this load path only)"))
+  if (z0Flags & %111_1111) == freshF
+    ln_s(string("SAME-AS-FRESH-COG"))
+  else
+    ln_s(string("DIFFERS - cog 0 "))
+    ln_bin(z0Flags, 7)
+    ln_s(string(" against the never-used cog "))
+    ln_bin(freshF, 7)
+  if (z0Flags >> 8) & 1
+    say(string(" ; CT1 TIMEOUT (no pass within 0.5 s)"))
+  else
+    ln_kd(string(" ; CT1 EVENT after "), z0E - z0T)
+    say(string(" clocks"))
+
+' ---------------------------------------------------------------------------
+' arm G: SETSE1 across a stop and restart of the same cog
+' ---------------------------------------------------------------------------
+PRI g_cycle(cfgVal) : bOk | cogA, waitIdx
+' One esa / esb cycle: esa sets SETSE1 and stops; esb starts in the same cog.
+'
+' @param cfgVal - the SETSE1 value esa writes
+' @returns bOk - both engines reported, and esb ran in esa's cog
+
+' Local Variables:
+' @local cogA - esa's cog
+' @local waitIdx - wait step for esa's cog to stop
+
+  if run_eng(@esa, 0, cfgVal, 0) == FALSE
+    return FALSE
+  longmove(@blk2, @blk, BK_LONGS)
+  cogA := rv(LGA_ID)
+  repeat waitIdx from 0 to 100
+    if cogchk(cogA) == FALSE
+      quit
+    waitus(POLL_US)
+  if cogchk(cogA)
+    cogstop(cogA)
+    say(string("  (esa's cog did not stop; cog 0 stopped it)"))
+    return FALSE
+  set_blk(@blk, 0, 0, 0)
+  coginit(cogA, @esb, @blk)
+  bOk := wait_done(@blk, ENG_WAIT_MS)
+  if bOk == FALSE
+    cogstop(cogA)
+    say(string("  (esb did not report done; cog 0 stopped it)"))
+  elseif rv(LGB_ID) <> cogA
+    say(string("  (esb ran in another cog)"))
+    bOk := FALSE
+
+PRI g_print(runIdx, cfgVal)
+' Print one arm-G cycle.
+'
+' @param runIdx - run
+' @param cfgVal - the SETSE1 value esa wrote
+
+  ln_s(string("  run "))
+  ln_u(runIdx + 1)
+  ln_kh(string(" SETSE1 "), cfgVal)
+  ln_s(string(": esa fires on RDLUT $1FD "))
+  ln_u(rb(@blk2, LGA_P1))
+  ln_s(string(", WRLUT $1FE "))
+  ln_u(rb(@blk2, LGA_P2))
+  ln_s(string(", polled again "))
+  ln_u(rb(@blk2, LGA_NEG))
+  ln_s(string(" ; restarted (cog "))
+  ln_u(rv(LGB_ID))
+  ln_s(string(") flag left "))
+  ln_u(rv(LGB_PRE))
+  ln_s(string(", fires on RDLUT $1FD "))
+  ln_u(rv(LGB_1FD))
+  ln_s(string(", RDLUT $1FC "))
+  ln_u(rv(LGB_1FC))
+  ln_s(string(", WRLUT $1FE "))
+  ln_u(rv(LGB_1FE))
+  ln_s(string(", own SETSE1 then $1FD "))
+  ln_u(rv(LGB_POS))
+  ln_out()
+
+PRI arm_g() | runIdx, bOk, r1, r2, clsVal, kCls
+' g4 21: two configurations per run; legs; class.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bOk - every leg held, every engine reported
+' @local r1 - run-1 pattern ($1FD, $1FC, $1FE as bits 2..0)
+' @local r2 - run-2 pattern
+' @local clsVal - this run's class
+' @local kCls - class over runs (9 mixed)
+
+  say(string("--- ARM G / g4-21: are a cog's SETSE settings kept across a stop and restart of the same cog? ---"))
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    if g_cycle(SE_RD1FD) == FALSE
+      bOk := FALSE
+      quit
+    g_print(runIdx, SE_RD1FD)
+    r1 := rv(LGB_1FD) << 2 | rv(LGB_1FC) << 1 | rv(LGB_1FE)
+    bOk &= leg(rb(@blk2, LGA_P1) == 1 and rb(@blk2, LGA_P2) == 0 and rb(@blk2, LGA_NEG) == 0, string("+/- leg: esa's $1FD read fires, its $1FE write and a second poll do not"))
+    bOk &= leg(rv(LGB_POS) == 1, string("+ leg: the restarted cog's own SETSE1 then RDLUT $1FD fires"))
+    if g_cycle(SE_WR1FE) == FALSE
+      bOk := FALSE
+      quit
+    g_print(runIdx, SE_WR1FE)
+    r2 := rv(LGB_1FD) << 2 | rv(LGB_1FC) << 1 | rv(LGB_1FE)
+    bOk &= leg(rb(@blk2, LGA_P1) == 0 and rb(@blk2, LGA_P2) == 1 and rb(@blk2, LGA_NEG) == 0, string("+/- leg: esa's $1FE write fires, its $1FD read and a second poll do not"))
+    bOk &= leg(rv(LGB_1FD) == 0, string("- leg: after a $1FE-write setting the restarted cog's RDLUT $1FD fires nothing"))
+    if r1 == %100 and r2 == %001
+      clsVal := 0
+    elseif r1 == %010 and r2 == %010
+      clsVal := 1
+    elseif r1 == 0 and r2 == 0
+      clsVal := 2
+    else
+      clsVal := 3
+    kCls := same_cls(kCls, clsVal, runIdx)
+  if bOk == FALSE
+    no_verdict(string("g4-21 setse-restart"))
+    return
+  verdict_of(string("g4-21 setse-restart"))
+  if kCls == 9
+    say(string("INCONCLUSIVE - the runs differ (raw above)"))
+  else
+    say(lookupz(kCls: string("SURVIVES - the SETSE1 setting is kept across a stop and restart"), {
+}     string("RESET-TO-ZERO - the setting becomes 0 (this cog reads LUT $1FC)"), {
+}     string("CLEARED-OFF - no event fires after the restart"), string("OTHER - INCONCLUSIVE (raw above)")))
+
+' ---------------------------------------------------------------------------
+' arm I: PTRA++ / PTRB-- at a 20-bit edge
+' ---------------------------------------------------------------------------
+PRI arm_i() | runIdx, bOk, cInc, cDec, kInc, kDec
+' g4 12: legs, two classes.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bOk - every leg held, every engine reported
+' @local cInc - this run's ++ class (0 WRAP-20, 1 CARRY-32, 2 OTHER)
+' @local cDec - this run's -- class (0 WRAP-20, 1 BORROW-32, 2 OTHER)
+' @local kInc - ++ class over runs (9 mixed)
+' @local kDec - -- class over runs
+
+  say(string("--- ARM I / g4-12: do PTRA++ and PTRB-- wrap inside 20 bits and leave bits 31..20 alone? ---"))
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    if run_eng(@eptr, 0, 0, 0) == FALSE
+      bOk := FALSE
+      quit
+    cInc := lookdownz(rv(LI_INC): $1230_0000, $1240_0000)
+    if cInc == 0 and rv(LI_INC) <> $1230_0000
+      cInc := 2
+    cDec := lookdownz(rv(LI_DEC): $ABCF_FFFC, $ABBF_FFFC)
+    if cDec == 0 and rv(LI_DEC) <> $ABCF_FFFC
+      cDec := 2
+    kInc := same_cls(kInc, cInc, runIdx)
+    kDec := same_cls(kDec, cDec, runIdx)
+    ln_s(string("  run "))
+    ln_u(runIdx + 1)
+    ln_kh(string(": $123F_FFFC ++ -> "), rv(LI_INC))
+    ln_kh(string(" ; $ABC0_0000 -- -> "), rv(LI_DEC))
+    ln_kh(string(" ; $1230_0100 ++ -> "), rv(LI_POS))
+    ln_kh(string(" ; no update -> "), rv(LI_NEG))
+    ln_out()
+    bOk &= leg(rv(LI_POS) == $1230_0104, string("+ leg: PTRA++ inside a block steps by 4 (silicon-doc-text.txt:3189)"))
+    bOk &= leg(rv(LI_NEG) == $1230_0100, string("- leg: PTRA with no update is unchanged (:3184)"))
+  if bOk == FALSE
+    no_verdict(string("g4-12 ptr-wrap"))
+    return
+  verdict_of(string("g4-12 ptr-wrap, PTRA++"))
+  i_say(kInc, string("CARRY-32 - the carry reaches bit 20"))
+  verdict_of(string("g4-12 ptr-wrap, PTRB--"))
+  i_say(kDec, string("BORROW-32 - the borrow reaches bit 20"))
+
+PRI i_say(clsVal, pCarry)
+' One arm-I verdict text.
+'
+' @param clsVal - class (9 mixed)
+' @param pCarry - the CARRY/BORROW text
+
+  if clsVal == 9
+    say(string("INCONCLUSIVE - the runs differ"))
+  elseif clsVal == 0
+    say(string("WRAP-20 - the update wraps inside bits 19..0; bits 31..20 are kept"))
+  elseif clsVal == 1
+    say(pCarry)
+  else
+    say(string("OTHER - INCONCLUSIVE (raw above)"))
+
+' ---------------------------------------------------------------------------
+' arm J: SETQ2 + RDBYTE / RDWORD
+' ---------------------------------------------------------------------------
+PRI j_cls(dVal, d1Val, l0Val, l1Val, readVal) : clsVal
+' 0 NO-WRITE, 1 WRITES-D, 2 WRITES-LUT, 3 OTHER.
+'
+' @param dVal - D after
+' @param d1Val - D+1 after
+' @param l0Val - LUT[D] after
+' @param l1Val - LUT[D+1] after
+' @param readVal - what a plain read would put in D
+' @returns clsVal - the class
+
+  if l0Val <> SQ_SENTL or l1Val <> SQ_SENTL
+    clsVal := 2
+  elseif dVal == SQ_SENT and d1Val == SQ_SENT2
+    clsVal := 0
+  elseif dVal == readVal and d1Val == SQ_SENT2
+    clsVal := 1
+  else
+    clsVal := 3
+
+PRI arm_j() | runIdx, bOk, cB, cW, kB, kW
+' g4 13: legs, two classes.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bOk - every leg held, every engine reported
+' @local cB - RDBYTE class this run
+' @local cW - RDWORD class this run
+' @local kB - RDBYTE class over runs (9 mixed)
+' @local kW - RDWORD class over runs
+
+  say(string("--- ARM J / g4-13: does SETQ2 + RDBYTE / RDWORD write D (or LUT)? ---"))
+  srcl[0] := SQ_SRC0
+  srcl[1] := SQ_SRC1
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    if run_eng(@esq, 0, @srcl, 0) == FALSE
+      bOk := FALSE
+      quit
+    cB := j_cls(rv(LJ_BD), rv(LJ_BD1), rv(LJ_BL0), rv(LJ_BL1), SQ_SRC0 & $FF)
+    cW := j_cls(rv(LJ_WD), rv(LJ_WD1), rv(LJ_WL0), rv(LJ_WL1), SQ_SRC0 & $FFFF)
+    kB := same_cls(kB, cB, runIdx)
+    kW := same_cls(kW, cW, runIdx)
+    ln_s(string("  run "))
+    ln_u(runIdx + 1)
+    ln_kh(string(": RDBYTE D "), rv(LJ_BD))
+    ln_kh(string(" D+1 "), rv(LJ_BD1))
+    ln_kh(string(" LUT "), rv(LJ_BL0))
+    ln_kh(string(" "), rv(LJ_BL1))
+    ln_kh(string(" ; RDWORD D "), rv(LJ_WD))
+    ln_kh(string(" D+1 "), rv(LJ_WD1))
+    ln_kh(string(" LUT "), rv(LJ_WL0))
+    ln_kh(string(" "), rv(LJ_WL1))
+    ln_out()
+    ln_kh(string("         plain RDBYTE D "), rv(LJ_POS))
+    ln_kh(string(" ; SETQ2 RDLONG LUT "), rv(LJ_LUT0))
+    ln_kh(string(" "), rv(LJ_LUT1))
+    ln_kh(string(" ; untouched D "), rv(LJ_NEG))
+    ln_kh(string(" LUT "), rv(LJ_NL0))
+    ln_kh(string(" "), rv(LJ_NL1))
+    ln_out()
+    bOk &= leg(rv(LJ_POS) == SQ_SRC0 & $FF, string("+ leg: RDBYTE with no SETQ2 writes the byte into D"))
+    bOk &= leg(rv(LJ_LUT0) == SQ_SRC0 and rv(LJ_LUT1) == SQ_SRC1, string("+ leg: SETQ2 #1 + RDLONG writes LUT[D] and LUT[D+1] (silicon-doc-text.txt:3264-3267)"))
+    bOk &= leg(rv(LJ_NEG) == SQ_SENT and rv(LJ_NL0) == SQ_SENTL and rv(LJ_NL1) == SQ_SENTL, string("- leg: with no read, D and the LUT sentinels read back unchanged"))
+  if bOk == FALSE
+    no_verdict(string("g4-13 setq2-rdbyte"))
+    return
+  verdict_of(string("g4-13 setq2-rdbyte, RDBYTE"))
+  j_say(kB)
+  verdict_of(string("g4-13 setq2-rdbyte, RDWORD"))
+  j_say(kW)
+
+PRI j_say(clsVal)
+' One arm-J verdict text.
+'
+' @param clsVal - class (9 mixed)
+
+  if clsVal == 9
+    say(string("INCONCLUSIVE - the runs differ"))
+  else
+    say(lookupz(clsVal: string("NO-WRITE - D and LUT keep their values"), string("WRITES-D - D takes the value; SETQ2 has no effect"), {
+}     string("WRITES-LUT - the LUT changed"), string("OTHER - INCONCLUSIVE (raw above)")))
+
+' ---------------------------------------------------------------------------
+' arm K: GETCT WC's high long at a low-long wrap
+' ---------------------------------------------------------------------------
+PRI k_step(pBlk) : stepIdx | idx, h0, hVal
+' The index of the one +1 step in the 16 high reads, or -1.
+'
+' @param pBlk - the block
+' @returns stepIdx - 1..15, or -1 when there is not exactly one +1 step
+
+' Local Variables:
+' @local idx - high read index
+' @local h0 - the first high read
+' @local hVal - a high read
+
+  h0 := rb(pBlk, LK_H0)
+  stepIdx := -1
+  repeat idx from 1 to K_HIGHS - 1
+    hVal := rb(pBlk, LK_H0 + idx)
+    if stepIdx < 0
+      if hVal == h0 + 1
+        stepIdx := idx
+      elseif hVal <> h0
+        return -1
+    elseif hVal <> h0 + 1
+      return -1
+
+PRI k_engine_ok(pBlk, pName) : bOk | stepIdx
+' Print one arm-K engine's burst and check its legs and controls.
+'
+' @param pBlk - the block
+' @param pName - "even" or "odd"
+' @returns bOk - every leg and control held
+
+' Local Variables:
+' @local stepIdx - the step index
+
+  stepIdx := k_step(pBlk)
+  ln_s(string("    "))
+  ln_s(pName)
+  ln_kh(string(": first low "), rb(pBlk, LK_LA))
+  ln_kh(string(" last low "), rb(pBlk, LK_LB))
+  ln_kh(string(" high "), rb(pBlk, LK_H0))
+  ln_kd(string(" step at read "), stepIdx)
+  ln_kd(string(" (low there "), rb(pBlk, LK_LA) + 2 * (stepIdx + 1))
+  ln_kd(string(") ; burst at once: highs differing "), rb(pBlk, LK_NND))
+  ln_kd(string(" span "), rb(pBlk, LK_NLB) - rb(pBlk, LK_NLA))
+  ln_out()
+  bOk := leg(rb(pBlk, LK_LB) - rb(pBlk, LK_LA) == K_SPAN and rb(pBlk, LK_LA) +>= $FFFF_FF00 and rb(pBlk, LK_LB) +<= $100, string("control: the wrap burst spans 34 clocks and brackets the wrap"))
+  bOk &= leg(stepIdx > 0, string("+ leg: the high long steps once, by +1, inside the wrap burst"))
+  bOk &= leg(rb(pBlk, LK_NND) == 0 and rb(pBlk, LK_NLB) - rb(pBlk, LK_NLA) == K_SPAN, string("- leg: a burst with no wrap reads one high value"))
+
+PRI arm_k() | wrapIdx, bOk, sE, sO, bE, bO, sLo, sHi, sVal, kVal, bExact, cogE, cogO
+' g4 8: two cogs per wrap, two wraps; legs; the step value s.
+'
+
+' Local Variables:
+' @local cogE - the even-target engine's cog (negative = not started)
+' @local cogO - the odd-target engine's cog
+' @local wrapIdx - wrap
+' @local bOk - every leg held, every engine reported
+' @local sE - the even engine's first stepped low value
+' @local sO - the odd engine's
+' @local bE - the even engine's last unstepped low value
+' @local bO - the odd engine's
+' @local sLo - the largest low value still reading the old high
+' @local sHi - the smallest low value reading the new high
+' @local sVal - this wrap's s
+' @local kVal - wrap 1's s (or $8000_0000 for a bracket/mismatch)
+' @local bExact - every wrap pinned s exactly
+
+  say(string("--- ARM K / g4-8: GETCT WC's high long against the low long at a wrap (two cogs, opposite parity, two wraps) ---"))
+  bOk := bExact := TRUE
+  repeat wrapIdx from 0 to WRAPS - 1
+    set_blk(@blk, 0, K_T_EVEN, 0)
+    set_blk(@blk2, 0, K_T_ODD, 0)
+    cogE := coginit(COGEXEC_NEW, @ect, @blk)
+    cogO := coginit(COGEXEC_NEW, @ect, @blk2)
+    if cogE < 0 or cogO < 0
+      if cogE >= 0
+        cogstop(cogE)
+      if cogO >= 0
+        cogstop(cogO)
+      say(string("  (no free cog for an engine cog)"))
+      bOk := FALSE
+      quit
+    if wait_done(@blk, CT_WAIT_MS) == FALSE or wait_done(@blk2, CT_WAIT_MS) == FALSE
+      cogstop(cogE)                     ' neither engine may write a block later
+      cogstop(cogO)
+      say(string("  (an engine cog did not report within 25 s; cog 0 stopped both)"))
+      bOk := FALSE
+      quit
+    ln_s(string("  wrap "))
+    say(string_u(wrapIdx + 1))
+    bOk &= k_engine_ok(@blk, string("even target"))
+    bOk &= k_engine_ok(@blk2, string("odd target "))
+    if bOk == FALSE
+      quit
+    sE := rb(@blk, LK_LA) + 2 * (k_step(@blk) + 1)
+    sO := rb(@blk2, LK_LA) + 2 * (k_step(@blk2) + 1)
+    bE := sE - 2
+    bO := sO - 2
+    sLo := bE #> bO
+    sHi := sE <# sO
+    ln_kd(string("    largest low still old high "), sLo)
+    ln_kd(string(", smallest low with new high "), sHi)
+    if sHi - sLo == 1
+      sVal := sHi
+      ln_kd(string(" -> s = "), sVal)
+    else
+      sVal := $8000_0000
+      bExact := FALSE
+      ln_s(string(" -> bracket only (an exact value needs the two grids of opposite parity; not shown in this run)"))
+    ln_out()
+    if wrapIdx == 0
+      kVal := sVal
+    elseif sVal <> kVal
+      kVal := $8000_0000
+  if bOk == FALSE
+    no_verdict(string("g4-8 ct-beyond-2^31"))
+    return
+  verdict_of(string("g4-8 GETCT WC skew"))
+  if bExact == FALSE or kVal == $8000_0000
+    say(string("INCONCLUSIVE - s not pinned exactly, or the wraps differ (raw above)"))
+  elseif kVal == 0
+    say(string("IN-STEP - the high long reads H+1 from the clock the low long reads 0"))
+  elseif kVal < 0
+    ln_kd(string("LEADS by "), -kVal)
+    say(string(" clocks - the high long reads H+1 before the low long rolls over"))
+  else
+    ln_kd(string("LAGS by "), kVal)
+    say(string(" clocks - the high long reads H+1 after the low long rolled over"))
+
+PRI string_u(numVal) : pText
+' A decimal in a small static buffer (one use per line).
+'
+' @param numVal - 0..9
+' @returns pText - its text
+
+  numBuf[0] := "0" + numVal
+  numBuf[1] := 0
+  pText := @numBuf
+
+DAT ' ---- small text buffer and arm E's bytecode list ----
+numBuf          byte    0[4]
+bc_list         byte    1, 3, 1, 4, 1, 6, 0, 1, 2, 1, 5      ' next, + leg, next, - leg, next, mark, P1, next, P2, next, end
+
+{ ENGINE A -- VO-J-090.  Relative and absolute LOC; byte-unit copies patched in place, PA set to LOC_SENT before
+  each copy runs.  No pin is touched; no debug().  Results are DAT longs of 0 (each COGINIT loads them as 0),
+  written by one block WRLONG; BK_DONE last; then the cog stops itself.
+}
+DAT             org     0               ' ---- Engine A: LOC relative in cog ----
+eloc            nop                             ' $000: runs as a NOP
+va_m3           nop                             ' the label three longs before va_c3
+                nop
+                nop
+va_c3           loc     pa, #va_m3              ' relative form; label = this LOC - 3
+                mov     va_r3, pa
+va_c1           loc     pa, #va_p1              ' relative form; label = this LOC + 1 (field 0)
+va_p1           mov     va_r1, pa
+va_c5           loc     pa, #va_p5              ' relative form; label = this LOC + 5
+                mov     va_r5, pa
+                nop
+                nop
+                nop
+va_p5           loc     pb, #\va_m3             ' absolute form (+ leg)
+                mov     va_a3, pb
+                loc     pb, #\va_p5
+                mov     va_a5, pb
+                loc     pb, #\va_p5 + 1         ' absolute form, one long past the label (- leg)
+                mov     va_n5, pb
+                mov     va_e1, #va_p1
+                mov     va_e3, #va_m3
+                mov     va_e5, #va_p5
+                mov     va_w1, va_c1            ' the assembled LOC words, read as data
+                mov     va_w3, va_c3
+                mov     va_w5, va_c5
+                mov     va_l1, #va_c1
+                mov     va_l3, #va_c3
+                mov     va_l5, #va_c5
+                mov     va_s3, #va_x3
+                mov     va_s5, #va_x5
+                ' byte-unit copy of va_c3: field = 4 x (va_m3 - (va_x3 + 1))
+                mov     va_t, va_c3
+                andn    va_t, va_fm
+                mov     va_f, #va_m3
+                sub     va_f, #va_x3 + 1
+                shl     va_f, #2
+                and     va_f, va_fm
+                or      va_t, va_f
+                mov     va_x3, va_t
+                mov     pa, va_sn               ' two instructions before the patched one (silicon-doc-text.txt:669)
+                nop
+va_x3           nop                             ' replaced by the byte-unit LOC
+                mov     va_b3, pa
+                ' byte-unit copy of va_c5: field = 4 x (va_p5 - (va_x5 + 1))
+                mov     va_t, va_c5
+                andn    va_t, va_fm
+                mov     va_f, #va_p5
+                sub     va_f, #va_x5 + 1
+                shl     va_f, #2
+                and     va_f, va_fm
+                or      va_t, va_f
+                mov     va_x5, va_t
+                mov     pa, va_sn               ' the sentinel, then the second spacer
+                nop
+va_x5           nop                             ' replaced by the byte-unit LOC
+                mov     va_b5, pa
+                mov     va_a, ptra
+                add     va_a, #BK_R0 * 4
+                setq    #LA_N - 1
+                wrlong  va_r1, va_a
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   va_a
+                cogstop va_a
+
+va_fm           long    $000F_FFFF
+va_sn           long    LOC_SENT                ' PA's value before each patched copy runs
+va_r1          long    0                       ' results, in LA_* order
+va_r3           long    0
+va_r5           long    0
+va_e1           long    0
+va_e3           long    0
+va_e5           long    0
+va_a3           long    0
+va_a5           long    0
+va_n5           long    0
+va_b3           long    0
+va_b5           long    0
+va_w1           long    0
+va_w3           long    0
+va_w5           long    0
+va_l1           long    0
+va_l3           long    0
+va_l5           long    0
+va_s3           long    0
+va_s5           long    0
+va_t            res     1
+va_f            res     1
+va_a            res     1
+
+{ ENGINE B -- g4 2.  ALTR before MOV (+ leg), LOC, CALLD, CALLPA, each also without ALTR (- leg); ALTR before a
+  SKIPF-skipped and a SKIP-cancelled instruction.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine B: ALTR ----
+ealt            mov     ba_tg, ba_s1            ' + leg: ALTR before MOV
+                mov     ba_dm, ba_s2
+                altr    ba_zero, #ba_tg
+                mov     ba_dm, #ALT_MOV
+                mov     vb_ptg, ba_tg
+                mov     vb_pdm, ba_dm
+                mov     ba_tg, ba_s1            ' LOC with ALTR
+                mov     pa, ba_s2
+                altr    ba_zero, #ba_tg
+                loc     pa, #\bl_mark
+                mov     vb_ltg, ba_tg
+                mov     vb_lpa, pa
+                mov     ba_tg, ba_s1            ' LOC without (- leg)
+                mov     pa, ba_s2
+                loc     pa, #\bl_mark
+                mov     vb_ntg, ba_tg
+                mov     vb_npa, pa
+                mov     ba_tg, ba_s1            ' CALLD with ALTR
+                mov     ba_cd, ba_s2
+                altr    ba_zero, #ba_tg
+                calld   ba_cd, #bl_cd1
+bl_cd1          mov     vb_ctg, ba_tg
+                mov     vb_ccd, ba_cd
+                mov     ba_tg, ba_s1            ' CALLD without (- leg)
+                mov     ba_cd, ba_s2
+                calld   ba_cd, #bl_cd2
+bl_cd2          mov     vb_dtg, ba_tg
+                mov     vb_dcd, ba_cd
+                mov     ba_tg, ba_s1            ' CALLPA with ALTR
+                mov     pa, ba_s2
+                altr    ba_zero, #ba_tg
+                callpa  #ALT_PA, #bl_cp1
+bl_cp1          pop     ba_junk                 ' drop CALLPA's return address
+                mov     vb_ptg2, ba_tg
+                mov     vb_ppa, pa
+                mov     ba_tg, ba_s1            ' CALLPA without (- leg)
+                mov     pa, ba_s2
+                callpa  #ALT_PA, #bl_cp2
+bl_cp2          pop     ba_junk
+                mov     vb_qtg, ba_tg
+                mov     vb_qpa, pa
+                mov     ba_tg, ba_s1            ' SKIPF in cog: ALTR runs, the next is skipped, the one after runs
+                mov     ba_sa, ba_s2
+                mov     ba_sb, ba_s2
+                skipf   #%010
+                altr    ba_zero, #ba_tg
+                mov     ba_sa, #$11
+                mov     ba_sb, #ALT_SB
+                mov     vb_ftg, ba_tg
+                mov     vb_fsa, ba_sa
+                mov     vb_fsb, ba_sb
+                mov     ba_tg, ba_s1            ' SKIP (control, EF-110)
+                mov     ba_sa, ba_s2
+                mov     ba_sb, ba_s2
+                skip    #%010
+                altr    ba_zero, #ba_tg
+                mov     ba_sa, #$11
+                mov     ba_sb, #ALT_SB
+                mov     vb_stg, ba_tg
+                mov     vb_ssa, ba_sa
+                mov     vb_ssb, ba_sb
+                mov     vb_eloc, #bl_mark
+                mov     vb_ecd1, #bl_cd1
+                mov     vb_ecd2, #bl_cd2
+                mov     ba_a, ptra
+                add     ba_a, #BK_R0 * 4
+                setq    #LB_N - 1
+                wrlong  vb_ptg, ba_a
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   ba_a
+                cogstop ba_a
+bl_mark         nop                             ' LOC's target; never executed
+
+ba_s1           long    ALT_S1
+ba_s2           long    ALT_S2
+ba_zero         long    0
+vb_ptg          long    0                       ' results, in LB_* order
+vb_pdm          long    0
+vb_ltg          long    0
+vb_lpa          long    0
+vb_ntg          long    0
+vb_npa          long    0
+vb_ctg          long    0
+vb_ccd          long    0
+vb_dtg          long    0
+vb_dcd          long    0
+vb_ptg2         long    0
+vb_ppa          long    0
+vb_qtg          long    0
+vb_qpa          long    0
+vb_ftg          long    0
+vb_fsa          long    0
+vb_fsb          long    0
+vb_stg          long    0
+vb_ssa          long    0
+vb_ssb          long    0
+vb_eloc         long    0
+vb_ecd1         long    0
+vb_ecd2         long    0
+ba_tg           res     1
+ba_dm           res     1
+ba_cd           res     1
+ba_sa           res     1
+ba_sb           res     1
+ba_junk         res     1
+ba_a            res     1
+
+{ ENGINE C -- g3 12.  Five SETQ + WAITCT2 WCZ cases.  Each case: Z preset by MODZ, CT2 and the SETQ target set from
+  one GETCT, the wait, GETCT, then C, Z and (GETCT - the case's target).  A sixth case runs WAITCT2 WCZ with no SETQ
+  (CT2 near; Z read back after MODZ _clr, then C and Z preset 1 and read back before the wait).  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine C: WAITCT2 with SETQ ----
+ewt             modz    _clr            wz      ' case 0: timeout, Z preset 0
+                getct   wt_t
+                mov     wt_a, wt_t
+                addct2  wt_a, wt_fv            ' CT2 far (ADDCT2 clears the CT2 flag, silicon-doc-text.txt:2143)
+                mov     wt_q, wt_t
+                add     wt_q, #WT_NEAR          ' the timeout target
+                setq    wt_q
+                waitct2                 wcz
+                getct   wt_e
+                wrc     vc_c0
+                wrz     vc_z0
+                mov     vc_o0, wt_e
+                sub     vc_o0, wt_q
+                modz    _set            wz      ' case 1: timeout, Z preset 1
+                getct   wt_t
+                mov     wt_a, wt_t
+                addct2  wt_a, wt_fv
+                mov     wt_q, wt_t
+                add     wt_q, #WT_NEAR
+                setq    wt_q
+                waitct2                 wcz
+                getct   wt_e
+                wrc     vc_c1
+                wrz     vc_z1
+                mov     vc_o1, wt_e
+                sub     vc_o1, wt_q
+                modz    _set            wz      ' case 2: event, Z preset 1
+                getct   wt_t
+                mov     wt_a, wt_t
+                addct2  wt_a, #WT_NEAR          ' the event target (wt_a holds it)
+                mov     wt_q, wt_t
+                add     wt_q, wt_fv            ' timeout far
+                setq    wt_q
+                waitct2                 wcz
+                getct   wt_e
+                wrc     vc_c2
+                wrz     vc_z2
+                mov     vc_o2, wt_e
+                sub     vc_o2, wt_a
+                modz    _clr            wz      ' case 3: event, Z preset 0
+                getct   wt_t
+                mov     wt_a, wt_t
+                addct2  wt_a, #WT_NEAR
+                mov     wt_q, wt_t
+                add     wt_q, wt_fv
+                setq    wt_q
+                waitct2                 wcz
+                getct   wt_e
+                wrc     vc_c3
+                wrz     vc_z3
+                mov     vc_o3, wt_e
+                sub     vc_o3, wt_a
+                modz    _clr            wz      ' case 4: event one clock later, Z preset 0
+                getct   wt_t
+                mov     wt_a, wt_t
+                addct2  wt_a, #WT_NEAR + 1
+                mov     wt_q, wt_t
+                add     wt_q, wt_fv
+                setq    wt_q
+                waitct2                 wcz
+                getct   wt_e
+                wrc     vc_c4
+                wrz     vc_z4
+                mov     vc_o4, wt_e
+                sub     vc_o4, wt_a
+                modz    _clr            wz      ' the Z capture with Z known 0 (WRZ writes no flag)
+                wrz     vc_n5
+                modcz   _set, _set      wcz     ' case 5: event with NO SETQ (no timeout armed), C and Z preset 1
+                wrc     vc_pc5                  ' the presets, read back before the wait
+                wrz     vc_p5
+                getct   wt_t
+                mov     wt_a, wt_t
+                addct2  wt_a, #WT_NEAR          ' the event target; the instruction before the wait is not SETQ
+                waitct2                 wcz
+                getct   wt_e
+                wrc     vc_c5
+                wrz     vc_z5
+                mov     vc_o5, wt_e
+                sub     vc_o5, wt_a
+                mov     wt_a, ptra
+                add     wt_a, #BK_R0 * 4
+                setq    #LC_N - 1
+                wrlong  vc_c0, wt_a
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   wt_a
+                cogstop wt_a
+
+wt_fv          long    WT_FAR
+vc_c0           long    0                       ' results: C, Z, offset per case
+vc_z0           long    0
+vc_o0           long    0
+vc_c1           long    0
+vc_z1           long    0
+vc_o1           long    0
+vc_c2           long    0
+vc_z2           long    0
+vc_o2           long    0
+vc_c3           long    0
+vc_z3           long    0
+vc_o3           long    0
+vc_c4           long    0
+vc_z4           long    0
+vc_o4           long    0
+vc_c5           long    0
+vc_z5           long    0
+vc_o5           long    0
+vc_p5           long    0                       ' case 5's Z after its preset (LC_PZ5)
+vc_n5           long    0                       ' Z after MODZ _clr (LC_NZ5)
+vc_pc5          long    0                       ' case 5's C after its preset (LC_PC5)
+wt_t            res     1
+wt_a            res     1
+wt_q            res     1
+wt_e            res     1
+
+{ ENGINE D -- g3 13.  INT1 on CT-passed-CT1 (SETINT1 #1, silicon-doc-text.txt:2277), the target 2000 clocks out.
+  Mode 0 (+ leg): marker written, then a wait loop.  Mode 1 (- leg): wait loop, then the marker.  Mode 2 (arm):
+  SETQ-bounded WAITINT, then the marker, then GETCT; the CT1 target (ADDCT1 leaves it in D, :2228) and the SETQ
+  timeout target are stored with the results.  The ISR records the marker and IRET1, counts, turns INT1 off and
+  returns (RETI1 restores C and Z, EF-159).  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine D: WAITINT ----
+ewi             rdlong  wi_mode, ptra[BK_MODE]
+                mov     ijmp1, #wi_isr
+                getct   wi_t
+                mov     wi_q, wi_t
+                add     wi_q, wi_tmo            ' WAITINT's SETQ timeout
+                addct1  wi_t, wi_dly            ' the CT1 target
+                setint1 #1                      ' INT1 on CT-passed-CT1
+                cmp     wi_mode, #1     wcz
+        if_c    jmp     #wi_pos
+        if_z    jmp     #wi_neg
+                setq    wi_q                    ' mode 2: the arm
+vd_wa_          waitint                 wc
+vd_mk_          mov     wi_mark, #1             ' the instruction after WAITINT
+                getct   vd_tm                   ' the clock as close after it as the marker allows (no flags)
+                wrc     vd_c
+vd_w2_          tjz     vd_cnt, #vd_w2_
+                jmp     #wi_out
+wi_pos          mov     wi_mark, #1             ' mode 0: marker first
+vd_w0_          tjz     vd_cnt, #vd_w0_
+                jmp     #wi_out
+wi_neg
+vd_w1_          tjz     vd_cnt, #vd_w1_         ' mode 1: the loop first
+                mov     wi_mark, #1
+                jmp     #wi_out
+wi_isr          mov     vd_smark, wi_mark
+                mov     vd_sret, iret1
+                add     vd_cnt, #1
+                setint1 #0
+                reti1
+wi_out          mov     vd_w0, #vd_w0_
+                mov     vd_w1, #vd_w1_
+                mov     vd_mk, #vd_mk_
+                mov     vd_w2, #vd_w2_
+                mov     vd_wa, #vd_wa_
+                mov     vd_tg, wi_t             ' ADDCT1 left the CT1 target in wi_t
+                mov     vd_tq, wi_q
+                mov     wi_a, ptra
+                add     wi_a, #BK_R0 * 4
+                setq    #LD_N - 1
+                wrlong  vd_cnt, wi_a
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   wi_a
+                cogstop wi_a
+
+wi_dly          long    2_000
+wi_tmo          long    40_000
+wi_mark         long    0
+vd_cnt          long    0                       ' results, in LD_* order
+vd_smark        long    0
+vd_sret         long    0
+vd_c            long    0
+vd_w0           long    0
+vd_w1           long    0
+vd_mk           long    0
+vd_w2           long    0
+vd_wa           long    0
+vd_tm           long    0
+vd_tg           long    0
+vd_tq           long    0
+wi_mode         res     1
+wi_t            res     1
+wi_q            res     1
+wi_a            res     1
+
+{ ENGINE E -- g2 11.  XBYTE: LUT $000..$006 hold the routine addresses (EXECF longs with no skip pattern,
+  silicon-doc-text.txt:963); RDFAST to the bytecode list; $1FF pushed; '_RET_ SETQ #0' starts XBYTE with an 8-bit
+  table at LUT $000 (:965, Table 9).  The list runs the + and - leg routines and the mark routine (it stores the
+  entry count) before P1 and P2.  The ISR records IRET1 and PA per entry; on IRET1 = $1FF it does not return
+  there but writes its results and stops.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine E: XBYTE and INT1 ----
+exb             mov     ijmp1, #xb_isr
+                wrlut   #xb_p1, #0
+                wrlut   #xb_n, #1
+                wrlut   #xb_p2, #2
+                wrlut   #xb_pos, #3
+                wrlut   #xb_neg, #4
+                wrlut   #xb_end, #5
+                wrlut   #xb_mk, #6
+                rdlong  xb_bc, ptra[BK_P1]      ' hub address of the bytecode list
+                rdfast  #0, xb_bc
+                push    #$1FF
+        _ret_   setq    #0                      ' start XBYTE
+xb_p1           trgint1                         ' bytecode 0 (P1): TRGINT1, RET
+xb_p1r          ret
+xb_n            nop                             ' bytecode 1: the plain next routine
+                ret
+xb_p2           trgint1                         ' bytecode 2 (P2): TRGINT1, NOP, RET
+                nop
+xb_p2r          ret
+xb_pos          trgint1                         ' bytecode 3 (+ leg): TRGINT1, then NOPs
+                nop
+xb_pos2         nop
+                nop
+                nop
+                ret
+xb_neg          nop                             ' bytecode 4 (- leg): no trigger
+                nop
+                ret
+xb_end          pop     xb_junk                 ' bytecode 5: leave XBYTE
+                jmp     #xb_out
+xb_mk           mov     ve_cm, ve_cnt           ' bytecode 6: the entry count after the legs' routines
+                ret
+xb_isr          mov     xb_t, iret1
+                and     xb_t, xb_m20
+                cmp     ve_cnt, #6      wc
+        if_c    altd    ve_cnt, #ve_r0
+        if_c    mov     0-0, xb_t
+        if_c    altd    ve_cnt, #ve_pa0
+        if_c    mov     0-0, pa
+                add     ve_cnt, #1
+                cmp     xb_t, #$1FF     wz
+        if_z    mov     ve_abort, #1
+        if_z    jmp     #xb_out                 ' do not return to $1FF
+                reti1
+xb_out          mov     ve_ep1r, #xb_p1r
+                mov     ve_en, #xb_n
+                mov     ve_ep2r, #xb_p2r
+                mov     ve_epos2, #xb_pos2
+                mov     xb_a, ptra
+                add     xb_a, #BK_R0 * 4
+                setq    #LE_N - 1
+                wrlong  ve_cnt, xb_a
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   xb_a
+                cogstop xb_a
+
+xb_m20          long    $000F_FFFF
+ve_cnt          long    0                       ' results, in LE_* order
+ve_abort        long    0
+ve_r0           long    0[6]
+ve_pa0          long    0[6]
+ve_ep1r         long    0
+ve_en           long    0
+ve_ep2r         long    0
+ve_epos2        long    0
+ve_cm           long    0
+xb_bc           res     1
+xb_junk         res     1
+xb_t            res     1
+xb_a            res     1
+
+{ ENGINE F -- g3 11 legs.  The program's first COGINIT, so its cog has never run: it reads CT1..3 and SE1..4 at
+  its first instructions (+ leg on CT, EF-146's control); then ADDCT1..3 far and SETSE1..4 (each clears its flag,
+  silicon-doc-text.txt:2136, :2242) and reads them again (- leg); then RDLUT $1FD fires SE1..4 (+ leg) and a second
+  poll reads them 0 (- leg).  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine F: a never-used cog's start state ----
+ec0             pollct1                 wc
+                bitc    vf_f, #0
+                pollct2                 wc
+                bitc    vf_f, #1
+                pollct3                 wc
+                bitc    vf_f, #2
+                pollse1                 wc
+                bitc    vf_f, #3
+                pollse2                 wc
+                bitc    vf_f, #4
+                pollse3                 wc
+                bitc    vf_f, #5
+                pollse4                 wc
+                bitc    vf_f, #6
+                getct   c0_t
+                mov     c0_a, c0_t
+                addct1  c0_a, c0_far
+                mov     c0_a, c0_t
+                addct2  c0_a, c0_far
+                mov     c0_a, c0_t
+                addct3  c0_a, c0_far
+                setse1  #SE_RD1FD
+                setse2  #SE_RD1FD
+                setse3  #SE_RD1FD
+                setse4  #SE_RD1FD
+                pollct1                 wc
+                bitc    vf_neg, #0
+                pollct2                 wc
+                bitc    vf_neg, #1
+                pollct3                 wc
+                bitc    vf_neg, #2
+                pollse1                 wc
+                bitc    vf_neg, #3
+                pollse2                 wc
+                bitc    vf_neg, #4
+                pollse3                 wc
+                bitc    vf_neg, #5
+                pollse4                 wc
+                bitc    vf_neg, #6
+                rdlut   c0_x, c0_lut
+                pollse1                 wc
+                bitc    vf_sp, #0
+                pollse2                 wc
+                bitc    vf_sp, #1
+                pollse3                 wc
+                bitc    vf_sp, #2
+                pollse4                 wc
+                bitc    vf_sp, #3
+                pollse1                 wc
+                bitc    vf_sn, #0
+                pollse2                 wc
+                bitc    vf_sn, #1
+                pollse3                 wc
+                bitc    vf_sn, #2
+                pollse4                 wc
+                bitc    vf_sn, #3
+                mov     c0_a, ptra
+                add     c0_a, #BK_R0 * 4
+                setq    #LF_N - 1
+                wrlong  vf_f, c0_a
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   c0_a
+                cogstop c0_a
+
+c0_far          long    $4000_0000
+c0_lut          long    $1FD
+vf_f            long    0                       ' results, in LF_* order
+vf_neg          long    0
+vf_sp           long    0
+vf_sn           long    0
+c0_t            res     1
+c0_a            res     1
+c0_x            res     1
+
+{ ENGINE G (two images) -- g4 21.  esa: SETSE1 from BK_P1, then its own legs, then stops itself.  esb (started
+  by cog 0 in esa's cog): never executes SETSE1 before reading what RDLUT $1FD, RDLUT $1FC and WRLUT $1FE fire;
+  then its own SETSE1 #%0_0001 and RDLUT $1FD (+ leg).  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine G-a: set SETSE1 ----
+esa             rdlong  sa_cfg, ptra[BK_P1]
+                setse1  sa_cfg                  ' clears SE1 (silicon-doc-text.txt:2242)
+                rdlut   sa_x, sa_1fd
+                pollse1                 wc
+                wrc     vga_p1
+                wrlut   sa_x, sa_1fe
+                pollse1                 wc
+                wrc     vga_p2
+                pollse1                 wc
+                wrc     vga_neg
+                cogid   vga_id
+                mov     sa_a, ptra
+                add     sa_a, #BK_R0 * 4
+                setq    #LGA_N - 1
+                wrlong  vga_p1, sa_a
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogstop vga_id
+
+sa_1fd          long    $1FD
+sa_1fe          long    $1FE
+vga_p1          long    0                       ' results, in LGA_* order
+vga_p2          long    0
+vga_neg         long    0
+vga_id          long    0
+sa_cfg          res     1
+sa_x            res     1
+sa_a            res     1
+
+DAT             org     0               ' ---- Engine G-b: the restarted cog ----
+esb             pollse1                 wc
+                wrc     vgb_pre
+                rdlut   sb_x, sb_1fd
+                pollse1                 wc
+                wrc     vgb_1fd
+                rdlut   sb_x, sb_1fc
+                pollse1                 wc
+                wrc     vgb_1fc
+                wrlut   sb_x, sb_1fe
+                pollse1                 wc
+                wrc     vgb_1fe
+                setse1  #SE_RD1FD
+                rdlut   sb_x, sb_1fd
+                pollse1                 wc
+                wrc     vgb_pos
+                cogid   vgb_id
+                mov     sb_a, ptra
+                add     sb_a, #BK_R0 * 4
+                setq    #LGB_N - 1
+                wrlong  vgb_pre, sb_a
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogstop vgb_id
+
+sb_1fd          long    $1FD
+sb_1fc          long    $1FC
+sb_1fe          long    $1FE
+vgb_pre         long    0                       ' results, in LGB_* order
+vgb_1fd         long    0
+vgb_1fc         long    0
+vgb_1fe         long    0
+vgb_pos         long    0
+vgb_id          long    0
+sb_x            res     1
+sb_a            res     1
+
+{ ENGINE I -- g4 12.  RDLONG with PTRA++ / PTRB-- from set values; PTRA restored before the result write.
+  The reads land at hub $00100, $FFFFC and $00000 (low 20 bits): reads only.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine I: PTR wrap ----
+eptr            mov     pi_base, ptra
+                mov     ptra, ##$1230_0100      ' + leg
+                rdlong  pi_x, ptra++
+                mov     vi_pos, ptra
+                mov     ptra, ##$1230_0100      ' - leg
+                rdlong  pi_x, ptra
+                mov     vi_neg, ptra
+                mov     ptra, ##$123F_FFFC      ' the arm, ++
+                rdlong  pi_x, ptra++
+                mov     vi_inc, ptra
+                mov     ptrb, ##$ABC0_0000      ' the arm, --
+                rdlong  pi_x, ptrb--
+                mov     vi_dec, ptrb
+                mov     ptra, pi_base
+                mov     pi_x, ptra
+                add     pi_x, #BK_R0 * 4
+                setq    #LI_N - 1
+                wrlong  vi_pos, pi_x
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   pi_x
+                cogstop pi_x
+
+vi_pos          long    0                       ' results, in LI_* order
+vi_neg          long    0
+vi_inc          long    0
+vi_dec          long    0
+pi_base         res     1
+pi_x            res     1
+
+{ ENGINE J -- g4 13.  D = sq_d (sq_d1 next), LUT[D] = LUT at sq_d's address.  Plain RDBYTE (+ leg), no read (- leg),
+  SETQ2 #1 + RDLONG (+ leg, LUT), then SETQ2 #1 + RDBYTE and SETQ2 #1 + RDWORD.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine J: SETQ2 + RDBYTE / RDWORD ----
+esq             rdlong  sq_src, ptra[BK_P1]
+                mov     sq_d, sq_vs           ' + leg: plain RDBYTE
+                rdbyte  sq_d, sq_src
+                mov     vj_pos, sq_d
+                mov     sq_i, #sq_d             ' - leg: sentinels only, no read
+                mov     sq_d, sq_vs
+                wrlut   sq_vsl, sq_i
+                add     sq_i, #1
+                wrlut   sq_vsl, sq_i
+                mov     vj_neg, sq_d
+                mov     sq_i, #sq_d
+                rdlut   vj_nl0, sq_i
+                add     sq_i, #1
+                rdlut   vj_nl1, sq_i
+                mov     sq_d, sq_vs           ' + leg: SETQ2 + RDLONG into LUT
+                setq2   #1
+                rdlong  sq_d, sq_src
+                mov     vj_lutd, sq_d
+                mov     sq_i, #sq_d
+                rdlut   vj_lut0, sq_i
+                add     sq_i, #1
+                rdlut   vj_lut1, sq_i
+                call    #sq_arm                 ' the arm: SETQ2 + RDBYTE
+                setq2   #1
+                rdbyte  sq_d, sq_src
+                call    #sq_get
+                mov     vj_bd, sq_g0
+                mov     vj_bd1, sq_g1
+                mov     vj_bl0, sq_g2
+                mov     vj_bl1, sq_g3
+                call    #sq_arm                 ' the arm: SETQ2 + RDWORD
+                setq2   #1
+                rdword  sq_d, sq_src
+                call    #sq_get
+                mov     vj_wd, sq_g0
+                mov     vj_wd1, sq_g1
+                mov     vj_wl0, sq_g2
+                mov     vj_wl1, sq_g3
+                mov     sq_i, ptra
+                add     sq_i, #BK_R0 * 4
+                setq    #LJ_N - 1
+                wrlong  vj_pos, sq_i
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   sq_i
+                cogstop sq_i
+sq_arm          mov     sq_d, sq_vs           ' sentinels in D, D+1, LUT[D], LUT[D+1]
+                mov     sq_d1, sq_vs2
+                mov     sq_i, #sq_d
+                wrlut   sq_vsl, sq_i
+                add     sq_i, #1
+        _ret_   wrlut   sq_vsl, sq_i
+sq_get          mov     sq_g0, sq_d             ' read D, D+1, LUT[D], LUT[D+1]
+                mov     sq_g1, sq_d1
+                mov     sq_i, #sq_d
+                rdlut   sq_g2, sq_i
+                add     sq_i, #1
+        _ret_   rdlut   sq_g3, sq_i
+
+sq_vs         long    SQ_SENT
+sq_vs2        long    SQ_SENT2
+sq_vsl        long    SQ_SENTL
+sq_d            long    0                       ' D of the arm (sq_d1 must follow it)
+sq_d1           long    0
+vj_pos          long    0                       ' results, in LJ_* order
+vj_neg          long    0
+vj_nl0          long    0
+vj_nl1          long    0
+vj_lutd         long    0
+vj_lut0         long    0
+vj_lut1         long    0
+vj_bd           long    0
+vj_bd1          long    0
+vj_bl0          long    0
+vj_bl1          long    0
+vj_wd           long    0
+vj_wd1          long    0
+vj_wl0          long    0
+vj_wl1          long    0
+sq_src          res     1
+sq_i            res     1
+sq_g0           res     1
+sq_g1           res     1
+sq_g2           res     1
+sq_g3           res     1
+
+{ ENGINE K -- g4 8.  A burst at once (- leg), the count of its high reads that differ from the first; then wait
+  until the CT1 target (BK_P1) is under 2^29 clocks ahead, ADDCT1 to it, WAITCT1, and the burst at the wrap.
+  The burst: GETCT (low), 16 x GETCT WC (high), GETCT (low), back to back, 2 clocks each (CSV:284).
+  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine K: GETCT WC at a wrap ----
+ect             rdlong  ck_tgt, ptra[BK_P1]
+                call    #ck_burst               ' - leg: a burst at once
+                mov     vk_nla, vk_la
+                mov     vk_nlb, vk_lb
+                mov     ck_k, #0
+.cnt            alts    ck_k, #vk_h0
+                mov     ck_t, 0-0
+                cmp     ck_t, vk_h0     wz
+        if_nz   add     vk_nnd, #1
+                incmod  ck_k, #K_HIGHS - 1 wc
+        if_nc   jmp     #.cnt
+.wt             getct   ck_t                    ' wait until the target is under 2^29 clocks ahead
+                mov     ck_d, ck_tgt
+                sub     ck_d, ck_t
+                cmp     ck_d, ck_lim    wc
+        if_nc   waitx   ck_step
+        if_nc   jmp     #.wt
+                mov     ck_d, ck_tgt
+                addct1  ck_d, #0                ' CT1 target = the wrap target
+                waitct1
+                call    #ck_burst               ' the burst at the wrap
+                mov     ck_d, ptra
+                add     ck_d, #BK_R0 * 4
+                setq    #LK_N - 1
+                wrlong  vk_nla, ck_d
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   ck_d
+                cogstop ck_d
+ck_burst        getct   vk_la
+                getct   vk_h0           wc
+                getct   vk_h1           wc
+                getct   vk_h2           wc
+                getct   vk_h3           wc
+                getct   vk_h4           wc
+                getct   vk_h5           wc
+                getct   vk_h6           wc
+                getct   vk_h7           wc
+                getct   vk_h8           wc
+                getct   vk_h9           wc
+                getct   vk_h10          wc
+                getct   vk_h11          wc
+                getct   vk_h12          wc
+                getct   vk_h13          wc
+                getct   vk_h14          wc
+                getct   vk_h15          wc
+        _ret_   getct   vk_lb
+
+ck_lim          long    $2000_0000
+ck_step         long    20_000_000              ' 0.1 s
+vk_nla          long    0                       ' results, in LK_* order
+vk_nlb          long    0
+vk_nnd          long    0
+vk_la           long    0
+vk_lb           long    0
+vk_h0           long    0
+vk_h1           long    0
+vk_h2           long    0
+vk_h3           long    0
+vk_h4           long    0
+vk_h5           long    0
+vk_h6           long    0
+vk_h7           long    0
+vk_h8           long    0
+vk_h9           long    0
+vk_h10          long    0
+vk_h11          long    0
+vk_h12          long    0
+vk_h13          long    0
+vk_h14          long    0
+vk_h15          long    0
+ck_tgt          res     1
+ck_k            res     1
+ck_t            res     1
+ck_d            res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

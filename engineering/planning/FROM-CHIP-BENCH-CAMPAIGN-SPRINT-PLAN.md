@@ -115,6 +115,12 @@ the «#544» design agent was told while working.
   you false results." The positive leg is a case where the effect is known present and the rig must see it; the
   negative leg, a case where it is known absent and the rig must report it absent. Either leg failing makes the arm
   `RIG FAIL` or `NO VERDICT`, never a reading (`AUTHORITATIVE-SOURCES.md:171-173`). Governs §2 and every program.
+- **One bench sitting, after the whole set is certified**, Stephen 2026-12-02: "Once all the tests are written, then
+  we can run on the bench, but I'm not going to run small batches. We're going to get them all written first and
+  certified and audited, and then I'll run them on the hardware." No program goes to the bench before every
+  program (BV-01 … BV-15) has its READY rig review and «#549»'s whole-set audit has passed; Groups A and B are
+  one hand-off. The only later bench work is §4's re-run group, and only if §6 voids an arm. Governs §4 and
+  «#544»–«#549».
 
 ## Entry state (measured 2026-12-01 at `811ea7bc`)
 
@@ -213,8 +219,9 @@ edit.
 |---|---|---|---|
 | BV-00 control | pilot | none | never prints its end marker; must return 124 |
 | BV-01 getbrk-ct | A, pilot | none | VO-J-089 |
-| BV-02 cog-core | A | none | VO-J-090; g4 2 altr; g3 12 waitxxx-setq; g3 13 waitint; g2 11 interrupt-xbyte; g3 11 cog-0 residue; g4 21 setse-restart; g4 9 lut-end; g4 12 ptr-wrap; g4 13 setq2-rdbyte; g4 8 ct-beyond-2^31 |
-| BV-03 cogs-locks-cordic | A | none | g5 1 locktry-race; g5 13 coginit-picks; g5 14 coginit-D-WC; g5 15 cogid-n/locknew-full; g5 16 lockrel-WC; g2 5 cordic-in-flight-restart; g2 6 hubexec-start; VO-J-097 — **carried**: §1 DOES NOT SETTLE (2026-12-01, `CF/cordic-step0-reading.md` + `-second-read.md`); the arm sweeps the `GETQX` start N clocks after the `QMUL`'s end, N covering at least 50..60, and finds the smallest N at which `GETQX` takes 2 (the reading's open range is 56..58 in that frame) |
+| BV-02 cog-core | A | none | VO-J-090; g4 2 altr; g3 12 waitxxx-setq; g3 13 waitint; g2 11 interrupt-xbyte; g3 11 cog-0 residue (C0, serial `-d` RAM load only, §5); g4 21 setse-restart; g4 12 ptr-wrap; g4 13 setq2-rdbyte; g4 8 ct-beyond-2^31. Hang limit 120 s (arm K waits two low-CT wraps; an engine fault in the second wrap runs to about 90 s, rig review round 1) |
+| BV-02-b lut-end | A | none (hang limit 10 s) | g4 9 lut-end — **split from BV-02** (2026-12-02): running past LUT $3FF may enter hub execution and disturb hub RAM or cog 0; a lost end-of-report line voids every line of its run (LOG TAIL LOST), so alone it can cost only this arm |
+| BV-03 cogs-locks-cordic | A | none (hang limit 30 s) | g5 1 locktry-race; g5 13 coginit-picks; g5 14 coginit-D-WC; g5 15 cogid-n/locknew-full; g5 16 lockrel-WC; g2 5 cordic-in-flight-restart; g2 6 hubexec-start; VO-J-097 — **carried**: §1 DOES NOT SETTLE (2026-12-01, `CF/cordic-step0-reading.md` + `-second-read.md`); the arm sweeps the `GETQX` start N clocks after the `QMUL`'s end, N covering at least 50..60, and finds the smallest N at which `GETQX` takes 2 (the reading's open range is 56..58 in that frame) |
 | BV-04 hub-fifo | A | none | VO-J-094 (= g4 3); g4 4 rdfast-unaligned; g4 15 getptr-hub-code; g2 10 rfxxxx-hub; g2 18 wfxxxx-hub; g5 18 rfbyte-after-wrfast; g3 24 hubset-timing; g1 hub_fifo single-RDLONG; g2 2 unaligned-block-read; g2 1 ret-slow-into-hub; g4 23 self-modifying-hub; g4 25 setq2-wrlong-lut-events |
 | BV-05 multi-cog-hub | A | none | VO-J-063; g4 17 block-write-visibility; g4 18 two-cogs-one-long; g4 19 block-read-mid-write |
 | BV-06 streamer-events | A | none | g1 streamer_idle_xzero_xcont_start; g1 setxfrq_mid_command; g1 pollxmt_next_clock; g3 21 xstop |
@@ -240,7 +247,14 @@ convention, `RUN-SHEET-VISIT-2.md:9`): pins inside the free set, outcomes pre-re
 end path, no shared state with another program, DEBUG data within budget; two-cog arms (BV-03 g5 1, BV-05)
 structural, with a negative control that makes the arm INCONCLUSIVE when it does not fire; analog arms (BV-12,
 BV-13, BV-15) bracketed by internal references at both rails (Standing rulings); the header contract above
-present, each part with its line.
+present, each part with its line. Added from the BV-02 and BV-03 rounds (2026-12-02), and written into every
+design and review brief for «#545»–«#548»: **no leg or control may be the effect its arm measures** or make a
+pre-registered outcome unreachable (a disputed behaviour is a measured sub-reading, never a gate; BV-02 case 5,
+BV-03 C mode 4); **no outcome class may carry a hint's value, even as its name** (BV-03 D `WRITTEN-15`);
+**failure-path cleanup touches only what the rig recorded** (no blanket LOCKRET or COGSTOP: no document says
+LOCKRET of an unallocated lock is harmless, and a `-d` build holds lock 15 for the debugger, EF-218); **every
+claim in a brief or header about what a document does not say is checked against the silicon doc and the CSV
+before it is written**; sources are **ASCII-only** with header lines of at most 118 columns.
 **Verify.** *Normal:* every hint and VO row above maps to an arm of exactly one program (except VO-J-097 when §1
 SETTLES: it then closes on existing EFs and is in no program); each program compiles
 clean and its `.bin` size and `DEBUG data` size are recorded. *Edge:* an unsure item (§5) whose design needs a wire moves to BV-15 and is
@@ -319,6 +333,12 @@ residue may depend on the load path). adc_input_resistance was settled at planni
 nominal). Each is
 designed in its program; one that turns out to need a wire moves to BV-15, and one that cannot be answered on this
 rig is reported to Stephen with the reason before staging.
+*Settled 2026-12-02 («#544»):* **cog_0_does_not_start_clean — C0, in BV-02 arm F, for one load path only:** a
+serial RAM load of a `pnut-ts -d` image, read at main's first instruction (BV-02 header, arm F). The reading
+cannot separate the boot ROM's, the interpreter's and the debugger's start-up, and does not speak for a flash
+boot or a non-DEBUG image; the runner loads `-d` images to RAM only, so those paths are not answerable in this
+campaign. «#549» files them as one VO row (with the others, from VO-J-098, ledger check by body) so the gap is
+held in the register, not in a hand-off note.
 **Verify.** *Normal:* each of the six has a final class written into its program's header comment and the rig
 review. *Edge:* a move to BV-15 updates §2's table in the same edit. *Error:* an unsure item staged with its class
 still unsure.
