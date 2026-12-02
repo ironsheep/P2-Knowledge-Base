@@ -19,8 +19,8 @@ header.
 | # | Program (`tests/`) | `.bin` bytes (pnut-ts 1.55.12) | Pins in use (keep clear) | Runs | Hang limit | Ends with |
 |---|---|---|---|---|---|---|
 | 1 | `test-bv-00-control-hang.spin2` | 9,539 | none | never ends (by design) | 30 s | **no** `=== END ===` (expect no-END) |
-| 2 | `test-bv-01-getbrk-ct.spin2` | 13,267 | none | under 1 s | 30 s | `=== END ===` |
-| 3 | `test-bv-07-pulse-order.spin2` | 16,751 | **P4, P5** (P4 driven) | under 1 s | 30 s | `=== END ===` |
+| 2 | `test-bv-01-getbrk-ct.spin2` | 13,335 | none | under 1 s | 30 s | `--- end of report: N lines above ---`, then `=== END ===` |
+| 3 | `test-bv-07-pulse-order.spin2` | 16,819 | **P4, P5** (P4 driven) | under 1 s | 30 s | `--- end of report: N lines above ---`, then `=== END ===` |
 
 Each program's compile-time DEBUG data is 3 bytes (one record; text is built in hub), against the 5.8 KB proven to
 load.

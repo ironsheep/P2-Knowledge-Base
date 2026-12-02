@@ -541,6 +541,7 @@ superseded (first line `SUPERSEDED 2026-12-01 — …`, bodies kept) and regener
 contract and source-only staging written in; bodies otherwise unchanged; order restored by resequence (no `seq`
 collision, no dependency). Set audit of the re-tasked set (fresh read-only agent, 2026-12-01): **SET READY**, 0
 blocking, 4 minor, all fixed in the task text: «#544» carries the VO-J-097 arm as settled (step-0 DOES NOT SETTLE),
-its wording held for the open framing question; «#538» drops the stale "if BV-03 carried a CORDIC arm"; «#544»–«#548»
+its wording held for the open framing question (withdrawn 2026-12-02: both frames are timestamped with GETCT
+and recorded, an engineering choice that was never his; overlay "What a test measures is ours"); «#538» drops the stale "if BV-03 carried a CORDIC arm"; «#544»–«#548»
 gain a "`.bin` committed or staged" error case; «#551» creates `CF/RUN-SHEET-RERUN.md` if «#550» did not. An empty
 re-run manifest was checked on the stub runner: it loads nothing and exits 0.

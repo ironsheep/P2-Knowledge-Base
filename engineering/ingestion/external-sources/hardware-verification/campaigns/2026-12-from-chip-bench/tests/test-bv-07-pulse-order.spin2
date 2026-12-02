@@ -36,6 +36,10 @@
                      period, or a high after the train's end): neither half is settled; the printed D values, period
                      patterns and raw captures are the evidence for a redesigned run.
     NO VERDICT       a control failed: the rig, not the chip, is in question; nothing is concluded.
+    LOG TAIL LOST    the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                     differs from the report lines logged above it (counted from the "=== BV-07" title line on;
+                     the loader's own "Cog0  INIT" lines come before it): the terminal lost text, so no line of
+                     this run's report is trusted; run it again.
   One combination is not excluded by any control: the flag marking the last pad fall rather than the counter's end
   AND the test train starting exactly two clocks later than the reference train, both at once.  Each alone fails K8.
   It needs two independent departures from the document and from the engine's fixed CT timeline, neither evidenced.
@@ -169,7 +173,8 @@
        pnut-ts -d test-bv-07-pulse-order.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
     3. Expected run time: well under 1 s for the captures, about 150 report lines.  The program ends by printing the
-       "VERDICT VO-J-091 ..." line, then "=== END ===" as its last line; it then idles.  No "=== END ===" within the
+       "VERDICT VO-J-091 ..." line, then "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its last line; it
+       then idles.  No "=== END ===" within the
        runner's hang limit = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
     5. Pins: P4 (driven, then smart), P5 (input only).  Both released at the end.
@@ -281,6 +286,7 @@ VAR ' ---- Engine Block, Records, Captures & Report State ----
   long fail_count
   byte lineBuf[LINE_MAX + 1]
   long linePos
+  long lineCount                ' report lines sent so far (the closing line states it)
 
 
 PUB main() | runIdx, capIdx, bRan
@@ -296,6 +302,7 @@ PUB main() | runIdx, capIdx, bRan
   longfill(@recs, 0, REC_LONGS)
   fail_count := 0
   linePos := 0
+  lineCount := 0
   say(string("=== BV-07 / VO-J-091: pulse/cycle output %00100, X = $0002_0003 -- is each base period 1-0-0 or 0-0-1? ==="))
   ln_s(string("P4 under test (lane 0 = its IN), P5 reads P4's pad by relative -1 (lane 1); "))
   ln_u(RUNS)
@@ -323,9 +330,17 @@ PUB main() | runIdx, capIdx, bRan
 
 PRI finish()
 ' Every terminal path ends here.  The runner keys on the "=== END ===" line,
-' which is the last line the program prints.
+' which is the last line the program prints.  pnut-term-ts v1.1.2 can lose
+' the text it received just before the marker when it stops on it, so the
+' report closes with a fixed line, then a pause, then the marker: the fixed
+' line logged whole shows the tail was logged whole, and the count it carries
+' (the report lines sent before it) shows no line above it was lost.
 '
 
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
   say(string("=== END ==="))
   repeat
 
@@ -497,6 +512,7 @@ PRI ln_out()
   lineBuf[linePos] := 0
   debug(zstr_(@lineBuf))
   linePos := 0
+  lineCount++
 
 PRI say(pStr)
 ' Append a string and send the line.
