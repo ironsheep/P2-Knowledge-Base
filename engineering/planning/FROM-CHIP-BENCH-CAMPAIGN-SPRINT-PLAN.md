@@ -481,8 +481,8 @@ until its results are read (§3, §4).
 
 **Dispatch shape** (`plan-to-tasks` §3c): `arbiter-serial`, the project default. The P2 board is a physical
 exclusive resource, and the EF, VO and F counters are single-writer. Two-phase: «#530» (the pilot programs set the
-program shape every later program copies) and «#537» (the first EF analysis sets the shape of every later
-analysis). Second readers are separate read-only agents inside the task they serve, run one at a time.
+program shape every later program copies) and «#537», now «#550» (the first EF analysis sets the shape of every
+later analysis). Second readers are separate read-only agents inside the task they serve, run one at a time.
 
 **Set audit** (`plan-to-tasks` §8, fresh read-only agents, 2026-12-01): five rounds. Rounds 1–4 NOT READY, each on
 cross-task gaps (a verify case not carried, a file a later task produced, two requirements the plan did not
@@ -498,16 +498,25 @@ VO-J-063 edge instantiates D1 (understand why Visit 1 gave no reading before red
 | §8 | EF→VO hygiene check (11-pair triage, then armed) | «#528» | 2 |
 | §3 | Headless runner + stub proof | «#529» | 3 |
 | §2, §4 | Pilot programs BV-00, BV-01, BV-07 + pilot bundle | «#530» | 4 |
-| §2, §5 | BV-02, BV-03 (+ cog_0_does_not_start_clean) | «#531» | 5 |
-| §2 | BV-04, BV-05, BV-06 | «#532» | 6 |
-| §2 | BV-08 … BV-11 | «#533» | 7 |
-| §2, §5 | BV-12 … BV-14 (+ three unsure items) | «#534» | 8 |
-| §2, §5 | BV-15 Group B (+ two unsure items) | «#535» | 9 |
-| §4, §7 | Pilot read; Groups A and B staged; VO rows filed | «#536» | 10 |
-| §6, §4 | Group B analysis (BV-15); stages any Group B re-run so the wires come off early | «#537» | 11 |
-| §6 | Analysis BV-01 … BV-06 | «#538» | 12 |
-| §6 | Analysis BV-07 … BV-11 | «#539» | 13 |
-| §6 | Analysis BV-12 … BV-14 | «#540» | 14 |
-| §4, §6 | Re-runs (wired, then unwired), if any arm was voided | «#541» | 15 |
-| §7 | Registers landed (G, E, F, cross-check, README) | «#542» | 16 |
-| Blast Radius | Documentation | «#543» | 17 |
+| §2, §5 | BV-02, BV-03 (+ cog_0_does_not_start_clean) | «#544» (was «#531») | 12 |
+| §2 | BV-04, BV-05, BV-06 | «#545» (was «#532») | 13 |
+| §2 | BV-08 … BV-11 | «#546» (was «#533») | 14 |
+| §2, §5 | BV-12 … BV-14 (+ three unsure items) | «#547» (was «#534») | 15 |
+| §2, §5 | BV-15 Group B (+ two unsure items) | «#548» (was «#535») | 16 |
+| §4, §7 | Pilot read; Groups A and B staged; VO rows filed | «#549» (was «#536») | 17 |
+| §6, §4 | Group B analysis (BV-15); stages any Group B re-run so the wires come off early | «#550» (was «#537») | 18 |
+| §6 | Analysis BV-01 … BV-06 | «#538» | 19 |
+| §6 | Analysis BV-07 … BV-11 | «#539» | 20 |
+| §6 | Analysis BV-12 … BV-14 | «#540» | 21 |
+| §4, §6 | Re-runs (wired, then unwired), if any arm was voided | «#551» (was «#541») | 22 |
+| §7 | Registers landed (G, E, F, cross-check, README) | «#542» | 23 |
+| Blast Radius | Documentation | «#543» | 24 |
+
+**Re-tasked 2026-12-01** (`plan-to-tasks` §6, after the two revision lines at the top): «#531»–«#537» and «#541»
+superseded (first line `SUPERSEDED 2026-12-01 — …`, bodies kept) and regenerated as «#544»–«#551» with the header
+contract and source-only staging written in; bodies otherwise unchanged; order restored by resequence (no `seq`
+collision, no dependency). Set audit of the re-tasked set (fresh read-only agent, 2026-12-01): **SET READY**, 0
+blocking, 4 minor, all fixed in the task text: «#544» carries the VO-J-097 arm as settled (step-0 DOES NOT SETTLE),
+its wording held for the open framing question; «#538» drops the stale "if BV-03 carried a CORDIC arm"; «#544»–«#548»
+gain a "`.bin` committed or staged" error case; «#551» creates `CF/RUN-SHEET-RERUN.md` if «#550» did not. An empty
+re-run manifest was checked on the stub runner: it loads nothing and exits 0.
