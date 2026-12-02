@@ -1,27 +1,26 @@
 # From-Chip bench campaign — sprint plan
 
-**Opened:** 2026-12-01 · **Head:** ingestion (`active_element` `ingestion:from-chip-fixes`) · **Status:** DRAFT —
-Open Question 2 waits on Stephen; audit round 1 resolved, round 2 to run.
+**Opened:** 2026-12-01 · **Head:** ingestion (`active_element` `ingestion:from-chip-fixes`) · **Status:** Planning
+Gate met 2026-12-01 (two audit rounds); ready for `sprint-start`.
 **Companion of:** `engineering/history/sprints/FROM-CHIP-FINDINGS-REGISTER-SPRINT-PLAN.md` (closed 2026-12-01;
 Stephen, 2026-12-01: "yes #1 two plans").
 **Inputs:** `engineering/analysis/2026-12-01-from-chip-study/bench-crosscheck.md` (which items still owe a run),
 `part4-group1.md` … `part4-group5.md` (each hint's claim and proof route), the VO rows named below.
 
-## Open Questions
-
-2. **The bench host's OS** (asked 2026-12-01, after round-1 audit finding 1). The doctrine overlay forbids assuming
-   his execution context (`.claude/doctrine-overlay.md:572-580`: "Windows, macOS, the bench … state the host
-   requirements … and run it here the way he will run it"). **Recommended:** bash on macOS or Linux, PowerShell on
-   Windows; either shipped as one self-contained campaign folder with a README, prototyped here against a stub
-   `pnut-term-ts` first (§3).
-
 ## Resolved questions
+
+2. **The bench host's OS** — resolved 2026-12-01. Stephen: "macOS". Decision: the runner is a `bash` script
+   written for **bash 3.2 and BSD userland** (what macOS ships): no associative arrays, `mapfile` or other bash-4
+   features; no GNU-only flags (`stat -c`, `date -d`, GNU `timeout`); the newest log found with `ls -t`; run as
+   `bash run-bench.sh …` so the login shell (zsh) does not matter. The stub prototype (§3) runs it under
+   `bash --posix` here as well as plain `bash`. The README states: macOS, bash 3.2 or later, `pnut-term-ts` on
+   `PATH`, no network.
 
 1. **The runner's form** — resolved 2026-12-01. Stephen: "Just pick whatever you think is easiest so we can run
    it." Decision: a script run from inside one self-contained campaign folder on his machine (the P2 and
    `pnut-term-ts` are not in the container, memory `reference_no_gui_in_container`), needing nothing beyond
    `pnut-term-ts`, which auto-selects the device when exactly one is connected; an optional argument passes
-   `-p <device>`. Its language follows Open Question 2. The rig facts the container cannot measure are recorded by
+   `-p <device>`. Its language follows question 2 (bash 3.2, macOS). The rig facts the container cannot measure are recorded by
    the runner at the start of every run (the OS, and the terminal's version if it reports one) into
    `run-summary.md`. The exit codes it branches on are those `~/.claude/skills/p2-dev-cycle/SKILL.md` §4 documents
    (0, 124, 125, 3, 1, 2) and the `-n` liveness check. Its branch logic is proven here against a stub terminal (§3);
@@ -159,7 +158,8 @@ the log is the newest-mtime file in the log directory, :128-131). No runner exis
 **Target.** One self-contained folder, `campaigns/2026-12-from-chip-bench/bench/` (under
 `engineering/ingestion/external-sources/hardware-verification/`), holding the `.bin` files, the manifests
 (`manifest-pilot.txt`, `manifest-group-a.txt`, `manifest-group-b.txt`, `manifest-rerun-b.txt`,
-`manifest-rerun-a.txt`: one line per program, `<bin> <timeout-s> <expect>`), the runner (language per Open Question 2), and a `README` stating
+`manifest-rerun-a.txt`: one line per program, `<bin> <timeout-s> <expect>`), the runner (`run-bench.sh`, bash 3.2 and BSD tools, resolved question
+2), and a `README` stating
 where to run it (inside that folder), what it needs (`pnut-term-ts` only, no network), and the one command per
 group. For each line the runner calls the terminal with `--end-marker "=== END ==="` and the line's timeout, then
 **reads the log itself** for `=== END ===` (so a terminal that does not honour the marker costs time, not
@@ -331,14 +331,14 @@ whatever you think is easiest so we can run it").
 | `pnut-term-ts` flags, exit codes, log location | `~/.claude/skills/p2-dev-cycle/SKILL.md` :128-131, :251, :278-285; the branch logic is proven against a stub here (§3); the real terminal and board on his machine are measured by the pilot (§4) |
 | Visit sizes run before | `grep -oE 'test-evidence-trust-[a-z0-9-]+\.spin2' RUN-SHEET-VISIT-*.md \| sort -u \| wc -l` per sheet: 10, 9, 5, 1, 4 |
 | §8's design | three `awk` passes over both ledgers, each listing the VO ids an entry names and comparing the row's Status: How-proven only, 21 pairs, 0 fail; any mention with "DONE or names it", 40 rows, 1 fail; any mention with "names it", 61 pairs, 11 fail (listed in §8) |
-| Rig facts | free pins and bare wires confirmed by Stephen (2026-12-01); the host OS is Open Question 2; the terminal version is recorded by the runner at each run |
+| Rig facts | free pins and bare wires confirmed by Stephen (2026-12-01); the host is macOS (Stephen, 2026-12-01); the terminal version is recorded by the runner at each run |
 
 **5. Research.**
 - Class searched: every bench need was checked against the EF/XF bodies (`bench-crosscheck.md`), not only the
   ones the hint pointed at.
 - Prototyped: §8's check, three rule variants, against the live ledgers (aspect 4). The runner's branch logic is
-  prototyped against a stub terminal as §3's first step, before anything reaches his bench; its language waits on
-  Open Question 2, which is why the gate stays open until he answers.
+  prototyped against a stub terminal as §3's first step, before anything reaches his bench, in bash 3.2-compatible
+  form (his host is macOS).
 - `sprint-start` preview (read-only): working tree has no tracked edits (`git status`); the board holds 5 pending
   tasks, none of this sprint's (`todo_list`); baseline gates as the companion's exit (closeout §3, same day).
 
@@ -390,4 +390,7 @@ Resolved:
    (`MEMORY.md:91`, "P0-15, P32-47").
 These are line-level fixes; no round 3.
 
-*Open:* Open Question 2.
+**Verdict: GATE MET**, 2026-12-01. Open Question 2 answered by Stephen ("macOS"), recorded as resolved question 2;
+round 2's verdict set it aside and nothing in it depends on the language beyond §3's bash-3.2 rule.
+
+*No questions remain.*
