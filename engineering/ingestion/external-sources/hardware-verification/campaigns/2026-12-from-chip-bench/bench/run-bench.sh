@@ -1,0 +1,385 @@
+#!/bin/bash
+# run-bench.sh - run a manifest of P2 test programs unattended through
+# pnut-term-ts, check each log for the end marker, and record every
+# result in run-summary.md.
+#
+# Usage (from inside this folder):
+#   bash run-bench.sh <manifest> [-p <device>] [--from <n>]
+#
+# Written for bash 3.2 and BSD userland (macOS): only bash 3.2 features
+# and options that BSD tools accept.
+#
+# Manifest: one program per line, "<bin> <timeout-s> <expect>".
+#   <expect> is END (the program must print the end marker) or
+#   no-END (a control that must not).
+#   Lines starting with # are comments. Header lines of the form
+#   "# wire: P<a> - P<b>" are the wire list.
+#
+# Exit codes of this script: 0 manifest finished, 1 stopped (resume with
+# --from), 2 bad invocation or bad manifest (nothing ran).
+
+# ---- the places that depend on pnut-term-ts behaviour ----------------
+LOG_DIR="logs"                  # where pnut-term-ts writes its logs
+END_MARKER="=== END ==="        # printed by a finished program
+SUMMARY="run-summary.md"
+# -----------------------------------------------------------------------
+
+MANIFEST=""
+DEVICE=""
+FROM=1
+FAILS=0
+RC=0
+
+say() { printf '%s\n' "$*"; }
+note() { printf '%s\n' "$*" >> "$SUMMARY"; }
+
+usage() {
+    say "usage: bash run-bench.sh <manifest> [-p <device>] [--from <n>]"
+    exit 2
+}
+
+# newest_log: print the newest file in LOG_DIR (by mtime), or nothing.
+newest_log() {
+    _nl=$(ls -t "$LOG_DIR" 2>/dev/null | head -n 1)
+    if [ -n "$_nl" ]; then
+        printf '%s/%s\n' "$LOG_DIR" "$_nl"
+    fi
+}
+
+# device_answers: run the device check, copy its raw output into the
+# summary; succeed when it exits 0 and lists at least one line of output.
+device_answers() {
+    say "+ pnut-term-ts -n"
+    _out=$(pnut-term-ts -n 2>&1 < /dev/null)
+    _rc=$?
+    note ""
+    note "Device check, pnut-term-ts -n, exit $_rc, raw output:"
+    note '```'
+    note "$_out"
+    note '```'
+    if [ "$_rc" -ne 0 ]; then
+        return 1
+    fi
+    if [ -z "$(printf '%s' "$_out" | tr -d ' \t\r\n')" ]; then
+        return 1
+    fi
+    return 0
+}
+
+# show_cmd: print the command line exactly as it is about to run.
+show_cmd() {
+    _line="+"
+    for _a in "$@"; do
+        case "$_a" in
+            '' | *[!A-Za-z0-9._/:=+,@%-]*) _line="$_line '$_a'" ;;
+            *) _line="$_line $_a" ;;
+        esac
+    done
+    say "$_line"
+}
+
+# run_once <bin> <timeout>: run one program, leave the exit code in RC.
+run_once() {
+    set -- pnut-term-ts --headless -r "$1" --end-marker "$END_MARKER" --timeout "$2"
+    if [ -n "$DEVICE" ]; then
+        set -- "$@" -p "$DEVICE"
+    fi
+    show_cmd "$@"
+    "$@" < /dev/null
+    RC=$?
+}
+
+# row <line> <bin> <expect> <exit> <end> <log> <result>
+# (one list item per program run, in run order)
+row() {
+    note "- line $1: $2, expect $3, exit $4, END found $5, log $6 => $7"
+}
+
+resume_hint() {
+    _h="bash run-bench.sh $MANIFEST"
+    if [ -n "$DEVICE" ]; then
+        _h="$_h -p $DEVICE"
+    fi
+    printf '%s --from %s' "$_h" "$1"
+}
+
+# stop_run <line> <message...>: record, tell Stephen, leave.
+stop_run() {
+    _n=$1
+    shift
+    note ""
+    note "STOPPED at line $_n: $*"
+    note "Resume with: $(resume_hint "$_n")"
+    say "$*"
+    say "Stopped at line $_n. After fixing it, run: $(resume_hint "$_n")"
+    exit 1
+}
+
+wedge() {
+    note ""
+    note "replug needed, stopped at line $1"
+    say "No answer from the device check: the P2 or its USB link is wedged."
+    say "replug needed, stopped at line $1"
+    say "Unplug and replug the P2, then run: $(resume_hint "$1")"
+    exit 1
+}
+
+# ---- arguments -------------------------------------------------------
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -p)
+            [ $# -ge 2 ] || usage
+            DEVICE=$2
+            shift 2
+            ;;
+        --from)
+            [ $# -ge 2 ] || usage
+            FROM=$2
+            shift 2
+            ;;
+        -*)
+            usage
+            ;;
+        *)
+            [ -z "$MANIFEST" ] || usage
+            MANIFEST=$1
+            shift
+            ;;
+    esac
+done
+[ -n "$MANIFEST" ] || usage
+case "$FROM" in
+    '' | *[!0-9]*) usage ;;
+esac
+if [ ! -f "$MANIFEST" ]; then
+    say "manifest not found: $MANIFEST"
+    say "Run this from inside the bench folder with a manifest that exists."
+    exit 2
+fi
+if ! command -v pnut-term-ts > /dev/null 2>&1; then
+    say "pnut-term-ts is not on PATH."
+    say "Put pnut-term-ts on PATH, then run the same command again."
+    exit 2
+fi
+
+# ---- check the whole manifest before anything runs ---------------------
+BAD=0
+N=0
+while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
+    N=$((N + 1))
+    LINE=${LINE%$'\r'}
+    [ "$N" -ge "$FROM" ] || continue
+    case "$LINE" in
+        '' | '#'*) continue ;;
+    esac
+    set -- $LINE
+    if [ $# -ne 3 ]; then
+        say "manifest line $N: need '<bin> <timeout-s> <expect>', got: $LINE"
+        BAD=1
+        continue
+    fi
+    case "$2" in
+        '' | *[!0-9]*)
+            say "manifest line $N: timeout must be whole seconds, got: $2"
+            BAD=1
+            ;;
+    esac
+    case "$3" in
+        END | no-END) ;;
+        *)
+            say "manifest line $N: expect must be END or no-END, got: $3"
+            BAD=1
+            ;;
+    esac
+    if [ ! -f "$1" ]; then
+        say "manifest line $N: binary not found: $1"
+        BAD=1
+    fi
+done 3< "$MANIFEST"
+if [ "$BAD" -ne 0 ]; then
+    say "Nothing ran. Fix the manifest or the binaries, then run the same command again."
+    exit 2
+fi
+
+# ---- run header --------------------------------------------------------
+_ver=$(pnut-term-ts --version 2>&1 < /dev/null)
+if [ $? -ne 0 ] || [ -z "$_ver" ]; then
+    _ver="not reported"
+else
+    _ver=$(printf '%s\n' "$_ver" | head -n 1)
+fi
+note ""
+note "## Run $(date '+%Y-%m-%d %H:%M:%S')"
+note ""
+note "- manifest: $MANIFEST (from line $FROM)"
+note "- OS: $(uname -a)"
+note "- terminal version: $_ver"
+if [ -n "$DEVICE" ]; then
+    note "- device: $DEVICE"
+else
+    note "- device: auto-selected"
+fi
+note "- wire list:"
+WIRES=$(grep '^# wire:' "$MANIFEST")
+if [ -n "$WIRES" ]; then
+    note '```'
+    note "$WIRES"
+    note '```'
+else
+    note "  (none in this manifest)"
+fi
+note ""
+note "Results (line = line number in the manifest file):"
+note ""
+
+say "Manifest $MANIFEST, starting at line $FROM. Wires required for this run:"
+if [ -n "$WIRES" ]; then
+    say "$WIRES"
+else
+    say "(no wire list in this manifest)"
+fi
+
+# ---- the run -----------------------------------------------------------
+N=0
+while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
+    N=$((N + 1))
+    LINE=${LINE%$'\r'}
+    [ "$N" -ge "$FROM" ] || continue
+    case "$LINE" in
+        '' | '#'*) continue ;;
+    esac
+    set -- $LINE
+    BIN=$1
+    TMO=$2
+    EXPECT=$3
+
+    ATTEMPT=0
+    while :; do
+        BEFORE=$(newest_log)
+        run_once "$BIN" "$TMO"
+        if [ "$RC" -eq 3 ] && [ "$ATTEMPT" -eq 0 ]; then
+            ATTEMPT=1
+            note ""
+            note "line $N: exit 3 (download failed), retrying once"
+            say "Line $N: download failed, retrying once."
+            continue
+        fi
+        break
+    done
+
+    case "$RC" in
+        1)
+            row "$N" "$BIN" "$EXPECT" 1 - - "STOP: port/device error"
+            stop_run "$N" "Exit 1: port or device error. Not a chip result."
+            ;;
+        2)
+            row "$N" "$BIN" "$EXPECT" 2 - - "STOP: bad command line"
+            stop_run "$N" "Exit 2: bad command line, nothing ran. Not a chip result."
+            ;;
+        3)
+            if device_answers; then
+                row "$N" "$BIN" "$EXPECT" 3 - - "FAIL: download failed"
+                say "Line $N $BIN: FAIL download failed."
+                FAILS=$((FAILS + 1))
+                continue
+            fi
+            row "$N" "$BIN" "$EXPECT" 3 - - "STOP: download failed, device does not answer"
+            wedge "$N"
+            ;;
+        0 | 124 | 125) ;;
+        *)
+            row "$N" "$BIN" "$EXPECT" "$RC" - - "STOP: unexpected exit code"
+            stop_run "$N" "Exit $RC is not a code this runner knows. Not a chip result."
+            ;;
+    esac
+
+    # exit 0, 124 or 125: the program ran; read the newest log.
+    LOG=$(newest_log)
+    if [ -z "$LOG" ] || [ "$LOG" = "$BEFORE" ] || [ ! -f "$LOG" ]; then
+        row "$N" "$BIN" "$EXPECT" "$RC" - - "FAIL: log file missing"
+        say "Line $N $BIN: FAIL log file missing."
+        FAILS=$((FAILS + 1))
+        continue
+    fi
+    if grep -F -q "$END_MARKER" "$LOG"; then
+        FOUND=yes
+    else
+        FOUND=no
+    fi
+
+    if [ "$RC" -eq 125 ]; then
+        row "$N" "$BIN" "$EXPECT" 125 "$FOUND" "$LOG" "WARN: log may be truncated"
+        say "Line $N $BIN: log may be truncated (END found: $FOUND)."
+        continue
+    fi
+
+    if [ "$EXPECT" = "no-END" ]; then
+        if [ "$FOUND" = "yes" ]; then
+            row "$N" "$BIN" "$EXPECT" "$RC" yes "$LOG" "FAIL: control did not hold (END found)"
+            say "Line $N $BIN: FAIL control did not hold (END found)."
+            FAILS=$((FAILS + 1))
+        else
+            row "$N" "$BIN" "$EXPECT" "$RC" no "$LOG" "PASS: control held (no END)"
+            say "Line $N $BIN: control held (no END)."
+        fi
+        continue
+    fi
+
+    if [ "$FOUND" = "yes" ]; then
+        if [ "$RC" -eq 0 ]; then
+            row "$N" "$BIN" "$EXPECT" 0 yes "$LOG" "PASS: END found (exit 0)"
+            say "Line $N $BIN: END found (exit 0)."
+        else
+            row "$N" "$BIN" "$EXPECT" 124 yes "$LOG" "PASS: END found (timeout elapsed, exit 124)"
+            say "Line $N $BIN: END found (timeout elapsed, exit 124)."
+        fi
+        continue
+    fi
+
+    if [ "$RC" -eq 0 ]; then
+        row "$N" "$BIN" "$EXPECT" 0 no "$LOG" "FAIL: terminal ended without END"
+        say "Line $N $BIN: FAIL terminal ended without END."
+        FAILS=$((FAILS + 1))
+        continue
+    fi
+
+    # exit 124, no END: hung program, or a wedged device.
+    if device_answers || device_answers; then
+        row "$N" "$BIN" "$EXPECT" 124 no "$LOG" "FAIL: hung"
+        say "Line $N $BIN: FAIL hung (timeout, no END)."
+        FAILS=$((FAILS + 1))
+        continue
+    fi
+    row "$N" "$BIN" "$EXPECT" 124 no "$LOG" "STOP: timeout, device does not answer"
+    wedge "$N"
+done 3< "$MANIFEST"
+
+# ---- end of manifest ---------------------------------------------------
+note ""
+note "Finished $MANIFEST: $FAILS line(s) failed."
+say "Finished $MANIFEST: $FAILS line(s) failed. Details are in $SUMMARY."
+
+case "$(basename "$MANIFEST")" in
+    manifest-group-a.txt)
+        GB="$(dirname "$MANIFEST")/manifest-group-b.txt"
+        if [ ! -f "$GB" ]; then
+            say "manifest-group-b.txt not found beside $MANIFEST."
+            exit 1
+        fi
+        GBW=$(grep '^# wire:' "$GB")
+        note "Group B wire list:"
+        note '```'
+        note "$GBW"
+        note '```'
+        say "Group A is done. Group B wire list:"
+        say "$GBW"
+        say "Fit the Group B wires, then run: bash run-bench.sh manifest-group-b.txt"
+        ;;
+    manifest-group-b.txt)
+        say "leave the wires fitted until the Group B results are read"
+        ;;
+    *)
+        say "Read $SUMMARY."
+        ;;
+esac
+exit 0
