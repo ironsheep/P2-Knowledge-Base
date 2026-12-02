@@ -27,6 +27,13 @@ pilot programs (one `debug()` record in `ln_out()`, `DEBUG_COGS = %0000_0001`, e
 `finish()`, which idles in an empty `repeat`): they already comply. Reaches «#544»–«#551» except the analyses
 (written into each task and its rig-review list, and into «#549»'s staging check).
 
+**Revision 2026-12-02 (cause 6 — an owner-initiated addition: both positive and negative legs in every arm,
+Standing rulings).** "A control per arm" is replaced by a positive and a negative leg per arm
+(`AUTHORITATIVE-SOURCES.md:171-173` already required both; the plan's wording did not). Checked in the pilot
+programs: BV-01 (K4, K5 positive; K2, K3 negative) and BV-07 (K1, K3, K7 positive; K6 negative) comply, noted in
+their rig reviews. Reaches «#544»–«#551» except the analyses (task text, rig-review lists, «#549»'s staging check);
+the «#544» design agent was told while working.
+
 ## Resolved questions
 
 3. **How the programs reach the bench** — resolved 2026-12-01. Stephen: "Tracking anything, we track the source.
@@ -103,6 +110,11 @@ pilot programs (one `debug()` record in `ln_out()`, `DEBUG_COGS = %0000_0001`, e
   anything put out in debug()". `=== END ===` is sent by the one reporting cog after every other cog has stopped or
   is kept silent by `DEBUG_COGS`, and nothing follows it from any cog (`finish()` idles in an empty `repeat`).
   Governs §2 and every program; the rig review checks it.
+- **Every arm has a positive and a negative leg**, Stephen 2026-12-02: "you have to have both positive and negative
+  legs in your tests (anytime we do a bench run test) so that you know the test is actually working and not giving
+  you false results." The positive leg is a case where the effect is known present and the rig must see it; the
+  negative leg, a case where it is known absent and the rig must report it absent. Either leg failing makes the arm
+  `RIG FAIL` or `NO VERDICT`, never a reading (`AUTHORITATIVE-SOURCES.md:171-173`). Governs §2 and every program.
 
 ## Entry state (measured 2026-12-01 at `811ea7bc`)
 
@@ -184,7 +196,8 @@ any cog (Standing rulings, 2026-12-02). This reuses the `finish()` shape
 of `campaigns/2026-10-p2kb-close-out/tests/test-vo-s304-pwm-x-zero-fields.spin2:265-272` **without its
 `debug("DEBUG_END_SESSION")` line and comment**: the runner keys on the `=== END ===` text, since no
 `DEBUG_END_SESSION` form ended a session on terminal v1.1.1 (Standing rulings);
-pre-registered outcomes and a control per arm written into the source before the run; compiled clean with
+pre-registered outcomes and a positive and a negative leg per arm (Standing rulings, 2026-12-02) written into the
+source before the run; compiled clean with
 `pnut-ts -d`. **The source explains itself** (Standing rulings, 2026-12-01): the project's MIT licence block, and a
 header with a WHY THIS TEST EXISTS block (the instructions and modes under test, and the concern that needed the
 test), a REGISTERS block (each VO, E, G and F id it answers or bears on, with its versioned file), the elements it
@@ -223,7 +236,7 @@ captured by the streamer where clock timing matters (the EF-095, EF-225 method).
 for a pin in no smart mode.
 **Partly-answered items** (17, `bench-crosscheck.md`) test only their unmeasured remainder.
 **Rig review.** Each program is read by a fresh read-only reader to READY before staging (the campaign
-convention, `RUN-SHEET-VISIT-2.md:9`): pins inside the free set, outcomes pre-registered, a control per arm, one
+convention, `RUN-SHEET-VISIT-2.md:9`): pins inside the free set, outcomes pre-registered, a positive and a negative leg per arm, one
 end path, no shared state with another program, DEBUG data within budget; two-cog arms (BV-03 g5 1, BV-05)
 structural, with a negative control that makes the arm INCONCLUSIVE when it does not fire; analog arms (BV-12,
 BV-13, BV-15) bracketed by internal references at both rails (Standing rulings); the header contract above
