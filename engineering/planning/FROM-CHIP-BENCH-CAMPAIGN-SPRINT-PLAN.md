@@ -101,7 +101,8 @@ Stephen's go, 2026-12-01: *"Do a resume, and then go ahead and do the sprint sta
   priority without a `priority:` line 5/5, dependencies 0, a backlog observation unchanged since the companion's
   start. Context 74 keys (quick-scan band, below the 75 audit line; no key obsolete by a §2 supersession rule, so
   nothing pruned). `MEMORY.md` 94 lines. Nothing swept, so no snapshot was owed.
-- **Entry baseline** (ingestion head: the gate sweep, per the sprint-start overlay), taken at `8559de89`:
+- **Entry baseline** (ingestion head: the gate sweep, per the sprint-start overlay), taken at `8559de89` and
+  re-taken at `7071bafa` (sprint-start's commit, `baseline-health` §5) with identical values:
   - digit-density CLEAN 76 (catches total numeral loss only, not partial);
   - row-artifacts CRIT 0 · WARN 10 · INFO 1;
   - register hygiene CLEAN on all four registers (`SOURCE-ERRATA.md`, `KNOWLEDGE-GAPS.md`,
@@ -122,7 +123,7 @@ Stephen's go, 2026-12-01: *"Do a resume, and then go ahead and do the sprint sta
 ## 1. VO-J-097 step 0 — read the CORDIC runs we hold
 
 **Why.** VO-J-097 asks how many clocks after a CORDIC hand-off the result is available (E-099, G-052, F-740). EF-053
-(`P2-EMPIRICAL-FINDINGS.md:710`), EF-117 (`:2048`) and EF-178 (`:2811`) time a `GETQX` after one `QMUL`.
+(`P2-EMPIRICAL-FINDINGS.md:704`), EF-117 (`:2045`) and EF-178 (`:2805`) (entry headings) time a `GETQX` after one `QMUL`.
 **Target.** A written reading, in the campaign folder, of each run's instruction sequence (the test sources) and
 the clocks the documents give for each instruction between the `QMUL` and the `GETQX` (instruction table
 timings, cited). The two figures in question (E-099, `SOURCE-ERRATA.md:2849`): the prose's 55 clocks after the
@@ -434,3 +435,43 @@ These are line-level fixes; no round 3.
 round 2's verdict set it aside and nothing in it depends on the language beyond §3's bash-3.2 rule.
 
 *No questions remain.*
+
+## Tasks (plan-to-tasks, 2026-12-01)
+
+Sprint tag `fromchip-bench`. Order: foundational first: the §1 reading before BV-03, which it decides; the §8 check
+before any EF is accepted; the runner before the pilot. Program writing (limited environment) runs in the wait for
+the pilot (`plan-to-tasks` §3a-ii). Group B is analysed first among the analyses, because the wires stay fitted
+until its results are read (§3, §4).
+
+**Dispatch shape** (`plan-to-tasks` §3c): `arbiter-serial`, the project default. The P2 board is a physical
+exclusive resource, and the EF, VO and F counters are single-writer. Two-phase: «#530» (the pilot programs set the
+program shape every later program copies) and «#537» (the first EF analysis sets the shape of every later
+analysis). Second readers are separate read-only agents inside the task they serve, run one at a time.
+
+**Set audit** (`plan-to-tasks` §8, fresh read-only agents, 2026-12-01): five rounds. Rounds 1–4 NOT READY, each on
+cross-task gaps (a verify case not carried, a file a later task produced, two requirements the plan did not
+authorise, removed); all fixed in the task text. Round 5: **SET READY**, 0 blocking, 9 minor. Six fixed (the `<expect>`
+tokens, the runner named, partly-answered edge in «#537», re-run staging and EF-shape fallback in «#538»–«#540», the
+§1 EF anchors). Three answered, not changed: `CF/runner-proof/RESULT.md` and `CF/PILOT-RESULT.md` are the records §3's
+and §4's verify cases need; the wires stay fitted through the Group B re-run because §4 orders it so; «#532»'s
+VO-J-063 edge instantiates D1 (understand why Visit 1 gave no reading before redesigning).
+
+| Plan § | Deliverable | Task | seq |
+| ------ | ----------- | ---- | --- |
+| §1 | CORDIC step-0 reading + second read | «#527» | 1 |
+| §8 | EF→VO hygiene check (11-pair triage, then armed) | «#528» | 2 |
+| §3 | Headless runner + stub proof | «#529» | 3 |
+| §2, §4 | Pilot programs BV-00, BV-01, BV-07 + pilot bundle | «#530» | 4 |
+| §2, §5 | BV-02, BV-03 (+ cog_0_does_not_start_clean) | «#531» | 5 |
+| §2 | BV-04, BV-05, BV-06 | «#532» | 6 |
+| §2 | BV-08 … BV-11 | «#533» | 7 |
+| §2, §5 | BV-12 … BV-14 (+ three unsure items) | «#534» | 8 |
+| §2, §5 | BV-15 Group B (+ two unsure items) | «#535» | 9 |
+| §4, §7 | Pilot read; Groups A and B staged; VO rows filed | «#536» | 10 |
+| §6, §4 | Group B analysis (BV-15); stages any Group B re-run so the wires come off early | «#537» | 11 |
+| §6 | Analysis BV-01 … BV-06 | «#538» | 12 |
+| §6 | Analysis BV-07 … BV-11 | «#539» | 13 |
+| §6 | Analysis BV-12 … BV-14 | «#540» | 14 |
+| §4, §6 | Re-runs (wired, then unwired), if any arm was voided | «#541» | 15 |
+| §7 | Registers landed (G, E, F, cross-check, README) | «#542» | 16 |
+| Blast Radius | Documentation | «#543» | 17 |
