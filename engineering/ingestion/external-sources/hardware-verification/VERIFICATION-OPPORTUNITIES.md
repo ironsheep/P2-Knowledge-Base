@@ -282,3 +282,9 @@ identified (here)  ──jumper-only? do it──▶  EF-NNN (ledger)   ──�
 
 A verification never just evaporates: it is either **done** (→ ledger) or **cataloged
 with its benefit** (here). That is the whole point — no could-verify is lost.
+
+**The flip ships with the acceptance.** The commit that accepts an EF (or XF) citing a VO id
+also changes that row's Status to `DONE → EF-NNN`. A row left reading PLANNED after its
+entries landed looks like open work and gets planned again. VO-J-080, -081, -082, -084 and
+-085 read "PLANNED — Visit 2" for 18 days after EF-219 … EF-235 answered them (corrected
+2026-12-01).
