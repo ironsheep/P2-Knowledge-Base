@@ -1,76 +1,112 @@
-# Runner proof: run-bench.sh against a stub pnut-term-ts
+# Runner proof: run-bench.sh against stub pnut-term-ts and pnut-ts
 
-The stub is a shell script that stands in for `pnut-term-ts`. Per program it
-returns a chosen exit code and writes a log with or without `=== END ===` (or
-no log at all); per `-n` call it answers or refuses. It lives outside the
-repo (scratchpad `runner-stub/`), with its suite `run-suite.sh`. The suite
-copies `bench/run-bench.sh` into a fresh folder per scenario, puts the stub
-first on `PATH`, and runs `bash run-bench.sh ...`. Whole suite run twice,
-under `bash` and under `bash --posix`; the outputs differ only in the
-echoed command line and timestamps.
+Two shell scripts stand in for the real tools. The stub `pnut-term-ts`
+returns, per program, a chosen exit code and writes a log with or without
+`=== END ===`, an empty log, or no log at all; per `-n` call it answers or
+refuses. The stub `pnut-ts` prints a version line for `-V`, writes the file
+named by `-o` (a fixed size), or fails on demand with a compiler error line.
+They live outside the repo (scratchpad `runner-stub/`), with the suite
+`run-suite.sh`. The suite copies `bench/run-bench.sh` into a fresh folder per
+scenario, puts the stubs first on `PATH`, and runs `bash run-bench.sh ...`.
+The suite asserts: each expected line is searched for in the terminal output
+and `run-summary.md`, a missing line is reported `MISSING`, and the suite exits
+1 if any is missing. Whole suite run under `bash` and under `bash --posix`:
+107 assertions pass under each (`assertions: 107 passed, 0 failed`).
 
-Not run against the real `pnut-term-ts` or on macOS: the container has
-neither. Tool facts (flags, exit codes, log directory, `-n`) are as
-documented, not measured.
+Not run against the real `pnut-term-ts` or on macOS: the container has neither
+the terminal nor a Mac. Terminal facts (flags, exit codes, log directory, `-n`)
+are as documented, not measured. The real `pnut-ts` (1.55.12, Linux) was run
+by hand to learn its version flag (`-V` prints `PNut-TS: v1.55.12`, exit 0) and
+what it writes (`pnut-ts -d -o build/x.bin x.spin2` writes only `build/x.bin`;
+without `-o` it writes `x.bin` beside the source); the suite itself uses the stub.
 
 ## Branch table
 
 Line numbers are manifest file line numbers. Scenario S1 has two header
-`# wire:` lines, so its first program is line 3.
+`# wire:` lines, so its first program is line 3. Sources are `.spin2`, and the
+runner loads `build/<name>.bin`; the run rows name the built bin.
 
 | Branch | Scenario / line | Expected line in run-summary.md | Observed line in run-summary.md |
 |---|---|---|---|
-| exit 0, END found | S1 line 3 | PASS: END found (exit 0) | `- line 3: a_end.bin, expect END, exit 0, END found yes, log logs/run-1.log => PASS: END found (exit 0)` |
-| exit 124, END in log | S1 line 4 | PASS, noted as timeout elapsed | `- line 4: b_t124.bin, expect END, exit 124, END found yes, log logs/run-2.log => PASS: END found (timeout elapsed, exit 124)` |
-| exit 0, no END | S1 line 5 | FAIL: terminal ended without END | `- line 5: c_noend0.bin, expect END, exit 0, END found no, log logs/run-3.log => FAIL: terminal ended without END` |
-| no-END control, no END | S1 line 6 | PASS: control held | `- line 6: d_ctrl.bin, expect no-END, exit 0, END found no, log logs/run-4.log => PASS: control held (no END)` |
-| no-END control, END found | S1 line 7 | FAIL: control did not hold | `- line 7: e_ctrlbad.bin, expect no-END, exit 0, END found yes, log logs/run-5.log => FAIL: control did not hold (END found)` |
-| exit 125 | S1 line 8 | WARN: log may be truncated | `- line 8: f_trunc.bin, expect END, exit 125, END found yes, log logs/run-6.log => WARN: log may be truncated` |
-| missing log (exit 0, no new file; older logs exist) | S1 line 9 | FAIL: log file missing | `- line 9: g_missing.bin, expect END, exit 0, END found -, log - => FAIL: log file missing` |
-| exit 3 once, retry succeeds | S1 line 10 | retry note, then PASS | `line 10: exit 3 (download failed), retrying once` then `- line 10: h_retry.bin, ... exit 0, END found yes, log logs/run-9.log => PASS: END found (exit 0)` |
-| exit 3 twice, `-n` answers | S1 line 11 | raw `-n` output, FAIL: download failed, next | `Device check ... exit 0, raw output: Found 1 device: /dev/cu.usbserial-STUB` then `- line 11: i_dlfail.bin, ... exit 3 ... => FAIL: download failed`; line 12 ran next |
-| exit 124 no END, `-n` answers | S1 line 12 | FAIL: hung, next | `- line 12: j_hung.bin, ... exit 124, END found no, ... => FAIL: hung` |
-| exit 124 no END, `-n` refuses once then answers | S1 line 13 | two `-n` outputs, FAIL: hung, next | `Device check ... exit 1 ... No devices found`, `Device check ... exit 0 ...`, `- line 13: k_hung2.bin ... => FAIL: hung`; line 14 ran next |
-| last line runs after all branches | S1 line 14 | PASS | `- line 14: m_last.bin ... => PASS: END found (exit 0)`; summary `Finished manifest-pilot.txt: 6 line(s) failed.` |
-| exit 1 | S2 line 2 | STOP: port/device error, stops | `- line 2: q.bin, expect END, exit 1, END found -, log - => STOP: port/device error`; `STOPPED at line 2`; runner exit 1; line 3 not run |
-| exit 2 | S3 line 1 | STOP: bad command line, stops | `- line 1: p.bin, ... exit 2 ... => STOP: bad command line`; runner exit 1; line 2 not run |
-| exit 3 twice, `-n` refuses (wedge) | S4 line 4 | replug needed, stopped at line 4 | `- line 4: r.bin, ... exit 3 ... => STOP: download failed, device does not answer` then `replug needed, stopped at line 4`; runner exit 1; line 5 not run |
-| exit 124 no END, `-n` refuses twice (wedge) | S5 line 1 | replug needed, stopped at line 1 | two `Device check ... exit 1` blocks, `- line 1: p.bin, ... exit 124, END found no, ... => STOP: timeout, device does not answer`, `replug needed, stopped at line 1`; runner exit 1; line 2 not run |
-| unknown exit code (7) | S6 line 1 | STOP | `- line 1: p.bin, ... exit 7 ... => STOP: unexpected exit code`; runner exit 1 |
+| exit 0, END found | S1 line 3 | PASS: END found (exit 0) | `- line 3: build/a_end.bin, expect END, exit 0, END found yes, log logs/run-1.log => PASS: END found (exit 0)` |
+| exit 124, END in log | S1 line 4 | PASS, noted as timeout elapsed | `- line 4: build/b_t124.bin, expect END, exit 124, END found yes, log logs/run-2.log => PASS: END found (timeout elapsed, exit 124)` |
+| exit 0, no END | S1 line 5 | FAIL: terminal ended without END | `- line 5: build/c_noend0.bin, expect END, exit 0, END found no, log logs/run-3.log => FAIL: terminal ended without END` |
+| no-END control, output but no END | S1 line 6 | PASS: control held | `- line 6: build/d_ctrl.bin, expect no-END, exit 0, END found no, log logs/run-4.log => PASS: control held (no END)` |
+| no-END control, END found | S1 line 7 | FAIL: control did not hold | `- line 7: build/e_ctrlbad.bin, expect no-END, exit 0, END found yes, log logs/run-5.log => FAIL: control did not hold (END found)` |
+| exit 125 | S1 line 8 | WARN: log may be truncated | `- line 8: build/f_trunc.bin, expect END, exit 125, END found yes, log logs/run-6.log => WARN: log may be truncated` |
+| missing log (exit 0, no new file; older logs exist) | S1 line 9 | FAIL: log file missing | `- line 9: build/g_missing.bin, expect END, exit 0, END found -, log - => FAIL: log file missing` |
+| exit 3 once, retry succeeds | S1 line 10 | retry note, then PASS | `line 10: exit 3 (download failed), retrying once` then `- line 10: build/h_retry.bin, ... exit 0, END found yes, log logs/run-9.log => PASS: END found (exit 0)` |
+| exit 3 twice, `-n` answers | S1 line 11 | raw `-n` output, FAIL: download failed, next | `Device check ... exit 0, raw output: Found 1 device: /dev/cu.usbserial-STUB` then `- line 11: build/i_dlfail.bin, expect END, exit 3, END found -, log - => FAIL: download failed`; line 12 ran next |
+| exit 124 no END, `-n` answers | S1 line 12 | FAIL: hung, next | `- line 12: build/j_hung.bin, ... exit 124, END found no, ... => FAIL: hung` |
+| exit 124 no END, `-n` refuses once then answers | S1 line 13 | two `-n` outputs, FAIL: hung, next | `Device check ... exit 1 ... No devices found`, `Device check ... exit 0 ...`, `- line 13: build/k_hung2.bin ... => FAIL: hung`; line 14 ran next |
+| last line runs after all branches | S1 line 14 | PASS | `- line 14: build/m_last.bin, expect END, exit 0, END found yes, log logs/run-14.log => PASS: END found (exit 0)`; summary `Finished manifest-pilot.txt: 6 line(s) failed.` |
+| exit 1 | S2 line 2 | STOP: port/device error, stops | `- line 2: build/q.bin, expect END, exit 1, END found -, log - => STOP: port/device error`; `STOPPED at line 2`; runner exit 1; line 3 not run |
+| exit 2 | S3 line 1 | STOP: bad command line, stops | `- line 1: build/p.bin, expect END, exit 2, END found -, log - => STOP: bad command line`; runner exit 1; line 2 not run |
+| exit 3 twice, `-n` refuses (wedge) | S4 line 4 | replug needed, stopped at line 4 | `=> STOP: download failed, device does not answer` then `replug needed, stopped at line 4`; runner exit 1; line 5 not run |
+| exit 124 no END, `-n` refuses twice (wedge) | S5 line 1 | replug needed, stopped at line 1 | two `Device check ... exit 1` blocks, `- line 1: build/p.bin, expect END, exit 124, END found no, log logs/run-1.log => STOP: timeout, device does not answer`, `replug needed, stopped at line 1`; runner exit 1; line 2 not run |
+| unknown exit code (7) | S6 line 1 | STOP | `- line 1: build/p.bin, expect END, exit 7, END found -, log - => STOP: unexpected exit code`; runner exit 1 |
+| **no-END control, empty log** | S13 line 1 (stub exit 124, empty log) | FAIL: no output (dead link, control not shown) | `- line 1: build/ctl_empty.bin, expect no-END, exit 124, END found no, log logs/run-1.log => FAIL: no output (dead link, control not shown)` |
+| **no-END control with output** | S13 line 2 (stub exit 124, one header line) | PASS: control held | `- line 2: build/ctl_out.bin, expect no-END, exit 124, END found no, log logs/run-2.log => PASS: control held (no END)` |
+| **expect END, empty log** | S13 line 3 (stub exit 0, empty log) | no new rule: FAIL, no END | `- line 3: build/end_empty.bin, expect END, exit 0, END found no, log logs/run-3.log => FAIL: terminal ended without END`; `Finished ...: 2 line(s) failed.` |
+| **compile failure, second of three** | S11 line 2 | nothing loaded, exit 2, compiler output in summary | `- line 2: q.spin2 => BUILD FAILED (pnut-ts exit 1), compiler output:` then ``` `q.spin2:2:error:stub syntax error` ```; line 1 and 3 `=> build/p.bin, 1234 bytes` / `build/r.bin, 1234 bytes`; `Nothing was loaded: 1 program(s) did not compile.`; runner exit 2; no `-r` in the terminal stub's call log; no `Results` section |
+| **missing source** | S9 line 2 | named, nothing ran, exit 2 | `manifest line 2: source not found: nope.spin2`; runner exit 2; terminal stub call count unchanged |
+| **source not `.spin2`** | S9 line 4 | named, exit 2 | `manifest line 4: source must be a .spin2 file, got: notes.txt` |
+| **two sources, one file name** | S15 | named, exit 2 | `manifest line 2: another source is already named t.spin2; build file names must be unique: two/t.spin2`; the same source twice is accepted and runs |
+| **`pnut-ts` absent** | S12 | message, exit 2, nothing loaded | `pnut-ts is not on PATH.`; runner exit 2 |
+| **compiler version recorded** | S1, S8 | version line | `- compiler version (pnut-ts -V): PNut-TS: v9.9.9-stub`; with the stub refusing `-V`: `- compiler version (pnut-ts -V): not reported` (S8b) |
+| **build size recorded** | S1 line 3 | size per program | `- line 3: a_end.spin2 => build/a_end.bin, 1234 bytes` |
+| **resume rebuilds** | S14 | lines from `--from` rebuilt | stub compile log after run + `--from 2`: `p` once, `q` twice, `r` twice; `build/q.bin`, `build/r.bin` deleted between runs and present after |
+| **pilot manifest** | S16 (real `manifest-pilot.txt`, repo layout `bench/` + `tests/`) | all three lines pass | `- line 22: build/test-bv-00-control-hang.bin, expect no-END, exit 124, END found no, ... => PASS: control held (no END)`; line 23 BV-01 `exit 0, END found yes ... PASS: END found (exit 0)`; line 24 BV-07 the same; `Finished manifest-pilot.txt: 0 line(s) failed.`; compile commands read `pnut-ts -d -o build/test-bv-01-getbrk-ct.bin ../tests/test-bv-01-getbrk-ct.spin2`; `tests/` still holds only its 3 sources |
 
-Printed to the terminal for each command: `+ pnut-term-ts --headless -r <bin> --end-marker '=== END ===' --timeout <s>` (plus `-p <device>` when given), and `+ pnut-term-ts -n` for each device check.
+Printed to the terminal for each build: `+ pnut-ts -d -o build/<name>.bin <source>`; for each load: `+ pnut-term-ts --headless -r build/<name>.bin --end-marker '=== END ===' --timeout <s>` (plus `-p <device>` when given), and `+ pnut-term-ts -n` for each device check.
 
-## Edge: stop and resume (S2, S4)
+## Edge: stop and resume (S2, S4, S14)
 
 - S2: manifest p, q, r. q exits 1 and stops at line 2. `--from 2` runs q then r.
-  Stub call log: `p`, `q`, `q`, `r`. p ran once, q twice (the stopped attempt and the resume), r once.
+  Terminal stub load count: `p` 1, `q` 2 (the stopped attempt and the resume), `r` 1.
 - S4: header line, then p, q, r, s. r wedges at line 4. `--from 4` runs r then s.
-  Stub call log: `p`, `q`, `r`, `r` (the retry), then after the resume `r`, `s`.
-  p and q (completed) ran once each; nothing ran twice except the stopped line and its retry.
+  Load count: `p` 1, `q` 1, `r` 3 (two attempts before the wedge and the resumed one), `s` 1.
 - The resumed run appends a second section to `run-summary.md`; the first
-  section is kept.
+  section is kept (two `## Run` headings in S2).
+- A resume builds only the lines it is about to run (S14: `p` built once, `q`
+  and `r` twice), so a `.bin` always matches the source on disk.
 
 ## Edge: end of Group A (S7)
 
-`manifest-group-a.txt` (2 programs) ran both, then printed the stub
+`manifest-group-a.txt` (2 programs) built and ran both, then printed the stub
 `manifest-group-b.txt` header lines `# wire: P4 - P5` and `# wire: P6 - P7`, and
-exited 0. Stub call log after Group A: `--version`, `a1`, `a2` only; no `b1`
-or `b2`. Last line printed: `Fit the Group B wires, then run: bash run-bench.sh manifest-group-b.txt`.
+exited 0. No `b1` or `b2` was built or loaded. Last line printed: `Fit the Group B wires, then run: bash run-bench.sh manifest-group-b.txt`.
 Started separately, `manifest-group-b.txt` ran `b1`, `b2` and printed
 `leave the wires fitted until the Group B results are read`.
 
 ## Error cases
 
-- Missing log recorded as failure: S1 line 9 (above). Older logs were in
-  `logs/`, so the runner compared against the newest log before the run, not
-  just "any log exists".
-- A stub `-n` that refuses twice stops the run: S5 (above), runner exit 1.
-- Bad manifest (S9): timeout `10s`, missing `nope.bin`, expect `MAYBE` all
-  reported; nothing ran; runner exit 2; stub call log unchanged.
+- Missing log recorded as failure: S1 line 9. Older logs were in `logs/`, so
+  the runner compared against the newest log before the run, not just "any log
+  exists".
+- A stub `-n` that refuses twice stops the run: S5, runner exit 1.
+- Bad manifest (S9): timeout `10s`, missing `nope.spin2`, expect `MAYBE`, and a
+  `.txt` source all reported; nothing ran; runner exit 2.
 - Usage (S10): no manifest, `--from x`, manifest not found: each prints a
   message, exit 2.
 - Terminal version (S8): stub answering `--version` is recorded
   (`pnut-term-ts 9.9.9-stub`); a stub refusing it records `not reported`.
+- Compile failure (S11): all three programs were tried, the failure and its
+  compiler output are in the summary, nothing was loaded.
+
+## The suite can fail (mutation)
+
+A copy of the runner with the empty-log rule disabled (`elif [ -z "$(tr -d ...` changed to
+`elif false && [ -z "$(tr -d ...`), run through the same suite:
+
+```
+MISSING: S13 no-END empty log fails  [- line 1: build/ctl_empty.bin, expect no-END, exit 124, ... => FAIL: no output (dead link, control not shown)]
+MISSING: S13 two failures  [Finished manifest-pilot.txt: 2 line(s) failed.]
+assertions: 105 passed, 2 failed        (suite exit 1)
+```
+
+The unmutated runner passes all 107. The mutation was made on a copy in the
+scratchpad; `bench/run-bench.sh` was never altered by it.
 
 ## Portability checks
 
@@ -80,4 +116,14 @@ Started separately, `manifest-group-b.txt` ran `b1`, `b2` and printed
   `date -d`, `${x,,}`, `${x^^}`, `|&`, `&>>`, `coproc`, `declare -n`,
   `readlink -f`, `sed -i`, `grep -P`, `%N`, `-printf`, `printf -v`, `[[ =~ ]]`
   finds nothing in `run-bench.sh`. The container runs bash 5, so the grep, not the
-  run, is the check for bash-4 constructs.
+  run, is the check for bash-4 constructs. The new code uses `awk -F`, `wc -c`,
+  `tr -d`, `basename`, `rm -f` and `mkdir -p`, all in BSD userland.
+
+## Still not measured
+
+- The real `pnut-term-ts`: its exit codes, the log directory and file naming,
+  `-n`, whether `--end-marker` is honoured, and a hung BV-00 replaced by the next load.
+- The real `pnut-ts` on macOS: that `-V` and `-o build/<name>.bin` behave as they did
+  on Linux 1.55.12, and that the `.bin` it builds there is the size the run sheets expect.
+- The `wc -c`, `awk` and `tr` output formats on BSD (the code strips `wc`'s padding
+  and does not rely on a particular awk beyond `-F` and `-v`).

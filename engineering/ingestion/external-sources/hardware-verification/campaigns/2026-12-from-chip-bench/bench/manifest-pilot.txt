@@ -1,0 +1,25 @@
+# Pilot: three programs through the runner, on the bare board (no wires, nothing on P4 or P5).
+#
+# What the pilot proves:
+#   1. BV-00 hangs on purpose: it prints two header lines and then nothing. The runner must
+#      stop it at the timeout, find no END, and move on (expect no-END).
+#   2. BV-01 is loaded straight after the hung BV-00. If it prints END, a RAM load replaces a
+#      running program and one hang does not stop an unattended run; if it does not load, every
+#      timeout without END must stop the run for a replug (plan §3).
+#   3. BV-07 prints END: the runner works for a second ordinary program.
+#   run-summary.md also shows whether the terminal honoured --end-marker (exit 0) or the runner
+#   found END only after the timeout (exit 124).
+#
+# Each line is: <source> <timeout-s> <expect>. The source is built with pnut-ts -d first.
+#
+# Timeouts: each is a hang limit that also covers the download. 30 s is the shortest hang limit
+# of the evidence-trust Visit 2 run sheet (programs that run about 1 s), and a RAM download of
+# these programs, 13-30 KB, takes a few seconds at most.
+#   BV-00: waits the whole timeout by design (never ends), so the limit is the time it costs;
+#          the two header lines print at once, so 30 s is plenty to show them.
+#   BV-01: HOW TO RUN says well under 1 s and about 90 report lines; 30 s leaves the download
+#          plus the whole report a wide margin.
+#   BV-07: HOW TO RUN says well under 1 s and about 150 report lines; 30 s likewise.
+../tests/test-bv-00-control-hang.spin2 30 no-END
+../tests/test-bv-01-getbrk-ct.spin2 30 END
+../tests/test-bv-07-pulse-order.spin2 30 END

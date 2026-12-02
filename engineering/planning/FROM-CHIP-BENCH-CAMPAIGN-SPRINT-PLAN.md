@@ -7,7 +7,29 @@ Stephen, 2026-12-01: "yes #1 two plans").
 **Inputs:** `engineering/analysis/2026-12-01-from-chip-study/bench-crosscheck.md` (which items still owe a run),
 `part4-group1.md` … `part4-group5.md` (each hint's claim and proof route), the VO rows named below.
 
+**Revision 2026-12-01 (cause 3 — a premise unmeasured: the bench folder was planned to hold `.bin` files, but
+`hardware-verification/.gitignore:3` ignores `*.bin`, which the plan did not measure).** The bench folder holds no
+`.bin`. The repository tracks the program sources only (resolved question 3), and the runner builds every
+program named in a manifest from its source with `pnut-ts -d` on the bench Mac before it runs anything, recording
+the compiler's version and each `.bin` size in `run-summary.md` (§3). Staging a program means its manifest line,
+not a copied `.bin` (§3, §4). Reaches «#530», «#536», «#537» and «#541».
+
+**Revision 2026-12-01 (cause 6 — an owner-initiated addition: the source header contract, Standing rulings).**
+Every bench program's source carries the project's MIT licence block and a header an external reviewer can verify
+from: its purpose with the internal register ids it answers or bears on (VO, E, G and F ids, each with its
+versioned file), the instructions and modes under test, why the test was needed, what it looks for, and every
+possible outcome with what each would mean. The rig review checks it (§2). Reaches every task that writes or
+fixes a program: «#530» (applied to BV-00, BV-01 and BV-07 the same day), «#531» … «#535», «#537», «#541».
+
 ## Resolved questions
+
+3. **How the programs reach the bench** — resolved 2026-12-01. Stephen: "Tracking anything, we track the source.
+   It's the source that explains to reviewers who want to understand what we checked. The bins don't do anything,
+   and the bins could produce different code with later releases of the compilers, so I'd say only the source."
+   Decision: no `.bin` is tracked or staged. The runner compiles each manifest program from `tests/` with
+   `pnut-ts -d` on the bench Mac (where the evidence-trust visits already compiled, `RUN-SHEET-VISIT-2.md:15`),
+   all programs before the first run so a compile error costs no board time, and records `pnut-ts`'s version
+   beside the terminal's, since a later compiler can produce different code from the same source.
 
 2. **The bench host's OS** — resolved 2026-12-01. Stephen: "macOS". Decision: the runner is a `bash` script
    written for **bash 3.2 and BSD userland** (what macOS ships): no associative arrays, `mapfile` or other bash-4
@@ -63,6 +85,12 @@ Stephen, 2026-12-01: "yes #1 two plans").
 - **Bracket every test with controls at both rails** (memory `feedback_hardware_verification_jumper_vs_external_policy`,
   facet 2): read known internal references and verify the rig at both rails before the real reading. Governs
   BV-12, BV-13 and BV-15.
+- **Sources are tracked, and each explains itself**, Stephen 2026-12-01: "we carefully mark the source as carrying
+  the same license we do for a Spin2 source, and we mark the purpose of the test it's certifying, including the
+  internal numbers if the internal tracking document is versioned … which instructions we're testing, why, what
+  elements we're looking for in the tests … What was our concern that we needed the test? What is it trying to
+  show us? What are the possible outcomes? I think all of that needs to be kept with the source code so we
+  understand what we're doing and that it can be verified by an external reviewer." Governs §2 and every program.
 - **End-of-run marker**, Stephen 2026-11-09 (memory `reference_debug_session_end_mechanisms`): on terminal v1.1.1
   neither `debug("DEBUG_END_SESSION")` nor `debug(DEBUG_END_SESSION)` ended the session. Governs §3.
 
@@ -146,7 +174,11 @@ of `campaigns/2026-10-p2kb-close-out/tests/test-vo-s304-pwm-x-zero-fields.spin2:
 `debug("DEBUG_END_SESSION")` line and comment**: the runner keys on the `=== END ===` text, since no
 `DEBUG_END_SESSION` form ended a session on terminal v1.1.1 (Standing rulings);
 pre-registered outcomes and a control per arm written into the source before the run; compiled clean with
-`pnut-ts -d`.
+`pnut-ts -d`. **The source explains itself** (Standing rulings, 2026-12-01): the project's MIT licence block, and a
+header with a WHY THIS TEST EXISTS block (the instructions and modes under test, and the concern that needed the
+test), a REGISTERS block (each VO, E, G and F id it answers or bears on, with its versioned file), the elements it
+looks for, and a POSSIBLE OUTCOMES block (every verdict, INCONCLUSIVE and NO VERDICT included, with what each would
+mean, and any fault combination no control excludes). BV-01 and BV-07 are the reference form.
 **DEBUG budget.** Each program's compile-time `DEBUG data` stays at or under the size proven to load
 (memory `reference_debug_data_size_silent_load`, ≤ 5.8 KB), with text held in hub and printed through one
 `debug()` record (that memory's method, as `test-vo-s304`'s `ln_*` helpers do). A program over budget splits into
@@ -183,7 +215,8 @@ for a pin in no smart mode.
 convention, `RUN-SHEET-VISIT-2.md:9`): pins inside the free set, outcomes pre-registered, a control per arm, one
 end path, no shared state with another program, DEBUG data within budget; two-cog arms (BV-03 g5 1, BV-05)
 structural, with a negative control that makes the arm INCONCLUSIVE when it does not fire; analog arms (BV-12,
-BV-13, BV-15) bracketed by internal references at both rails (Standing rulings).
+BV-13, BV-15) bracketed by internal references at both rails (Standing rulings); the header contract above
+present, each part with its line.
 **Verify.** *Normal:* every hint and VO row above maps to an arm of exactly one program (except VO-J-097 when §1
 SETTLES: it then closes on existing EFs and is in no program); each program compiles
 clean and its `.bin` size and `DEBUG data` size are recorded. *Edge:* an unsure item (§5) whose design needs a wire moves to BV-15 and is
@@ -197,11 +230,14 @@ used as a prediction.
 3 download failed, 1 port or device error, 2 bad command line, the table at :278-285; `-n` the liveness check;
 the log is the newest-mtime file in the log directory, :128-131). No runner exists; the evidence-trust visits were run by hand from run sheets.
 **Target.** One self-contained folder, `campaigns/2026-12-from-chip-bench/bench/` (under
-`engineering/ingestion/external-sources/hardware-verification/`), holding the `.bin` files, the manifests
+`engineering/ingestion/external-sources/hardware-verification/`), holding the manifests
 (`manifest-pilot.txt`, `manifest-group-a.txt`, `manifest-group-b.txt`, `manifest-rerun-b.txt`,
-`manifest-rerun-a.txt`: one line per program, `<bin> <timeout-s> <expect>`), the runner (`run-bench.sh`, bash 3.2 and BSD tools, resolved question
+`manifest-rerun-a.txt`: one line per program, `<source> <timeout-s> <expect>`, the source a `.spin2` in the
+campaign's `tests/`), no `.bin` (resolved question 3: the runner builds each with `pnut-ts -d` into a git-ignored
+build folder before the first run, stops before any load if one fails to compile, and records the compiler's
+version and each `.bin` size in `run-summary.md`), the runner (`run-bench.sh`, bash 3.2 and BSD tools, resolved question
 2), and a `README` stating
-where to run it (inside that folder), what it needs (`pnut-term-ts` only, no network), and the one command per
+where to run it (inside that folder), what it needs (`pnut-term-ts` and `pnut-ts` on `PATH`, no network), and the one command per
 group. For each line the runner calls the terminal with `--end-marker "=== END ==="` and the line's timeout, then
 **reads the log itself** for `=== END ===` (so a terminal that does not honour the marker costs time, not
 results), records exit code, log path and END-found in `run-summary.md`, and:
@@ -242,7 +278,7 @@ recorded as a failure, never a pass; a stub `-n` that refuses twice stops the ru
 - **Re-runs** (only if §6 voids an arm): with the wires still fitted, `manifest-rerun-b.txt` re-runs any fixed
   Group B program. Then Stephen removes the wires (the analysis hand-back says so), and `manifest-rerun-a.txt`
   re-runs any fixed Group A program.
-Run sheet per group in the campaign folder, in `RUN-SHEET-VISIT-2.md`'s form (pins in use, `.bin` sizes, hang
+Run sheet per group in the campaign folder, in `RUN-SHEET-VISIT-2.md`'s form (pins in use, `.bin` sizes as compiled here with the same `pnut-ts` version, hang
 limits, end marker).
 **Verify.** *Normal:* each group's `run-summary.md` lists every manifest line with its exit code, log path, END
 found, and the run's OS and terminal-version lines. *Edge:* a stop-and-resume run lists each line once. *Error:* a group

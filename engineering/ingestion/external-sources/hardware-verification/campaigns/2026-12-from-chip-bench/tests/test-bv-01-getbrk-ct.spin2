@@ -1,0 +1,690 @@
+'' =============================================================================
+''
+''   File....... test-bv-01-getbrk-ct.spin2
+''   Purpose.... VO-J-089 on SILICON: in the 16 event-trap flags GETBRK D WC returns in D[15:00], which bit is
+''               CT-passed-CT1 and which is CT-passed-CT3?
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  The instruction under test is GETBRK D WC, read for its three CT-passed event-trap flags; the stimulus uses
+  ADDCT1..ADDCT3 and the independent check uses POLLCT1..POLLCT3.  The Silicon Doc gives two incompatible answers for
+  which GETBRK bit is CT1 and which is CT3 (below), and no other formal document states the layout.  A program that
+  tests a CT flag by bit number reads the wrong timer if it takes the wrong half, so the knowledge base cannot state
+  the layout as fact until the chip has been asked.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-089  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              the question this program answers
+    E-096     engineering/ingestion/SOURCE-ERRATA.md          the Silicon Doc against itself (the two halves)
+    G-050     engineering/ingestion/KNOWLEDGE-GAPS.md         the open gap this closes
+    F-736     engineering/operations/P2KB-CORRECTION-FINDINGS.md
+              the knowledge-base entry that carries one half today
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS
+    READING-LAYOUT         the GETBRK table is right (CT1 at D[03], CT3 at D[01]); the event list's numbers are not
+                           bit positions for these flags.  E-096 is settled for the table's half.
+    READING-EVENT-NUMBERS  bit n is event n (CT1 at D[01], CT3 at D[03]); the GETBRK table is the half in error.
+                           E-096 is settled for the event list's half.
+    INCONCLUSIVE           the runs disagree: neither half is settled, and the printed raw words are the evidence
+                           for a redesigned run.
+    NO VERDICT             a control failed: the rig, not the chip, is in question; nothing is concluded.
+  Hints from outside the documents (for example a claim that flag n is event n) are leads only; neither reading
+  above is the program's prediction.
+
+  WHAT IS DECIDED  (register VO-J-089; the two documentary halves are E-096)
+
+  The Silicon Doc says two things.  Its GETBRK D WC table gives "D[03] = CT-passed-CT1", "D[02] = CT-passed-CT2",
+  "D[01] = CT-passed-CT3" (silicon-doc-text.txt:2568, :2581-:2583).  Its event list numbers "Event 1 = CT passed CT1",
+  "Event 2 = CT passed CT2", "Event 3 = CT passed CT3" (:2037, :2040-:2042), and every other GETBRK trap row puts event n at
+  bit n (SE1..SE4 at D[04]..D[07] :2577-:2580, events 4..7 :2043-:2046).  The document never states "flag n is event n".
+  So the chip follows one of two readings, and this program MEASURES which.  It predicts neither.
+    READING-LAYOUT        : CT1 at D[03], CT3 at D[01]   (the GETBRK table, :2581, :2583)
+    READING-EVENT-NUMBERS : CT1 at D[01], CT3 at D[03]   (bit n = event n, :2040, :2042)
+  Both readings put CT2 at D[02] (:2582; event 2 :2041), which is what makes CT2 the control.
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin is touched by any cog.  The stimulus is the cog's own CT targets: ADDCTn sets the CTn target and clears the
+    CT-passed-CTn flag (:2136, :2143, :2150, :2228); the flag sets when CT passes the target (:2137, :2144, :2151).
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001: the debug interrupt lives in cog 0 only.  Every CT target and every GETBRK / POLLCTn is
+    executed in a PASM engine cog started fresh by COGINIT for each phase of each run; cog 0 only starts it, reads the
+    hub block and reports.  Every printed line is built in a hub buffer and sent by the ONE debug() record in ln_out().
+    Compile with pnut-ts -d; nothing on P62.
+
+  ONE PHASE, IN ITS OWN FRESH COG (the engine below)
+    1. CLEAR: GETCT, then ADDCT1, ADDCT2, ADDCT3 each to CT + FAR_CLKS (2^30 clocks, about 5.4 s; none can pass in the
+       cog's life of a few microseconds), which clears all three CT flags (:2136, :2143, :2150); then POLLCT1, POLLCT2,
+       POLLCT3, results discarded (each clears its flag, :2138, :2145, :2152).
+       GETBRK pass only: one GETBRK D WC discarded, then GETBRK D WC into PRE (the before-stimulus read, gated below).
+    2. STIMULUS: GETCT, then for each timer in the phase's stimulus set only, ADDCTn to CT + NEAR_CLKS (1,000 clocks).
+       The timers not in the set keep their FAR targets.  WAITX WAIT_CLKS (3,000): every NEAR target is passed.
+    3. READ, by pass:
+         GETBRK pass : GETBRK D WC into D1 (the measurement), then GETBRK D WC into D2 (a second read, printed only).
+         POLL pass   : POLLCT1, POLLCT2, POLLCT3, each C into one bit of PM.  POLLCTn names its timer (:2065-:2067),
+                       so PM says which CT targets the stimulus actually passed, independently of the GETBRK layout.
+       The two passes are separate cog starts so that no read in one can clear a flag the other reads.
+    Phases, in run order (stimulus set = the timers armed NEAR):
+         BASE : none           CT1 : CT1 only        CT3 : CT3 only        CT2 : CT2 only        ALL : CT1, CT2, CT3
+    RUNS = 10 runs of the five phases, each phase twice (GETBRK pass, POLL pass): 100 fresh cog starts.
+    The CT field printed is D[03..01] as three bits, left to right D[03] D[02] D[01].
+
+  ARMS, OUTCOMES AND CONTROLS
+  +-----+---------+--------------------------------------------------------+-----------------------------------------+
+  | Arm | VO row  | Pre-registered outcomes (D[03..01] after the stimulus) | Controls (every one gates; RIG FAIL =   |
+  |     |         |                                                        | NO VERDICT, raw records still printed)  |
+  +-----+---------+--------------------------------------------------------+-----------------------------------------+
+  | A   | VO-J-089| per run, from the CT1 and CT3 phases:                  | K1 POLL: each phase's PM equals its     |
+  |     |         |  LAYOUT  = CT1 %100 and CT3 %001                       |    stimulus set exactly (BASE none ...  |
+  |     |         |  EVENT   = CT1 %001 and CT3 %100                       |    ALL all three)                       |
+  |     |         |  NEITHER = anything else                               | K2 PRE: D[03..01] = %000 before the     |
+  |     |         | VERDICT over the 10 runs:                              |    stimulus, every GETBRK phase         |
+  |     |         |  READING-LAYOUT        all 10 runs LAYOUT              | K3 BASE: D[03..01] = %000 after no      |
+  |     |         |  READING-EVENT-NUMBERS all 10 runs EVENT               |    target passed                        |
+  |     |         |  INCONCLUSIVE          otherwise (the class count and  | K4 CT2: D[03..01] = %010 (both readings)|
+  |     |         |                        every raw D are printed)        | K5 ALL: D[03..01] = %111                |
+  +-----+---------+--------------------------------------------------------+-----------------------------------------+
+  How each control can fail, and what that rules out:
+    K1 fails when the stimulus did not pass exactly the named timers (a NEAR target not passed in WAIT_CLKS, a FAR target
+       passed, an ADDCTn that did not set its own timer).  Without K1 the CT1 and CT3 phases might not be what they say.
+    K2 fails when the CT trap bits read 1 after the clear step: a bit that cannot be cleared cannot be attributed.  The
+       clear step is the documented clears (ADDCTn, POLLCTn) plus one discarded GETBRK, which is not a documented clear;
+       a pass of K2 therefore shows the bits were 0 before the stimulus, not which of those reads cleared them.
+    K3 fails when a CT trap bit reads 1 with no target passed (a bit stuck high, or a set from the cog's start).
+    K4 fails when CT2 alone sets anything but D[02], the bit both readings agree on: a shifted, swapped or stuck readout
+       shows here, so the CT1 and CT3 phases are read by a readout proven to move one agreed bit for one agreed event.
+    K5 fails when any of D[03..01] stays 0 with all three targets passed (a bit stuck low).
+    K3 and K5 together show each of the three bits reading both 0 and 1; LAYOUT and EVENT differ in two bits, so either
+    outcome is visible to a readout that passes K1..K5.
+  On a control failure the raw records are still printed; on an engine-cog failure (no free cog, or no done flag) only
+  the RIG FAIL line and NO VERDICT print, since the records are incomplete.
+  D2 is the second read of the same GETBRK pass; it is printed and gates nothing (whether a GETBRK read clears a trap bit
+  is not asked here).
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-01-getbrk-ct.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: well under 1 s for the measurement, about 90 report lines.  The program ends by printing the
+       "VERDICT VO-J-089 ..." line, then "=== END ===" as its last line; it then idles.  No "=== END ===" within the
+       runner's hang limit = a hang.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Only the ratio NEAR_CLKS < WAIT_CLKS matters here.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  RUNS              = 10                ' runs of the five phases
+  NEAR_CLKS         = 1_000             ' a stimulus target: CT + this
+  WAIT_CLKS         = 3_000             ' WAITX after the stimulus targets: every NEAR target is passed
+  FAR_CLKS          = $4000_0000        ' a cleared target: CT + 2^30, not passed in the cog's life
+  COG_WAIT_DIV      = 10                ' cog 0 waits clkfreq / this (0.1 s) for an engine cog's done flag
+  ENGINE_DONE       = 1
+
+CON ' ---- Phases and Records ----
+  ' phases in run order
+  #0, PH_BASE, PH_CT1, PH_CT3, PH_CT2, PH_ALL
+  PHASES            = 5
+
+  ' stimulus set: bit n-1 = timer CTn armed NEAR.  This is the program's own convention, not GETBRK's layout.
+  ' The POLL pass records PM in the same convention (bit n-1 = POLLCTn returned C = 1).
+  STIM_NONE         = %000
+  STIM_CT1          = %001
+  STIM_CT2          = %010
+  STIM_CT3          = %100
+  STIM_ALL          = %111
+
+  ' passes
+  PASS_GETBRK       = 0
+  PASS_POLL         = 1
+
+  ' the CT trap field of a GETBRK D: (D >> 1) & %111 = D[03] D[02] D[01], printed left to right
+  CT_SHIFT          = 1
+  CT_MASK           = %111
+  CT_NONE           = %000
+  CT_D03            = %100
+  CT_D02            = %010
+  CT_D01            = %001
+  CT_ALL            = %111
+
+  ' hub block one engine cog reads and writes (PTRA = @blk); BK_DONE is its last write
+  #0, BK_DONE, BK_MASK, BK_PASS, BK_PRE, BK_D1, BK_D2, BK_PM
+  BK_LONGS          = 7
+
+  ' records kept by cog 0 per (run, phase)
+  #0, R_PRE, R_D1, R_D2, R_PM
+  R_LONGS           = 4
+  REC_LONGS         = RUNS * PHASES * R_LONGS
+
+  ' per-run classes
+  #0, CL_LAYOUT, CL_EVENT, CL_NEITHER
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Block, Records & Report State ----
+  long blk[BK_LONGS]
+  long recs[REC_LONGS]
+  long fail_count
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+
+
+PUB main() | runIdx, phIdx, bRan
+'' Run the VO-J-089 rig: every phase of every run in a fresh engine cog, then report.
+''
+
+' Local Variables:
+' @local runIdx - run being measured
+' @local phIdx - phase being measured
+' @local bRan - every engine cog so far reported done
+
+  longfill(@recs, 0, REC_LONGS)
+  fail_count := 0
+  linePos := 0
+  say(string("=== BV-01 / VO-J-089: GETBRK D WC event-trap flags -- which bit is CT-passed-CT1, which CT-passed-CT3 ==="))
+  ln_s(string("no pins; "))
+  ln_u(RUNS)
+  ln_s(string(" runs x "))
+  ln_u(PHASES)
+  say(string(" phases x 2 passes, each in a fresh cog; NOTHING attached"))
+  print_predictions()
+  say(string(" "))
+  bRan := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat phIdx from 0 to PHASES - 1
+      if bRan
+        bRan := run_phase(runIdx, phIdx, PASS_GETBRK)
+      if bRan
+        bRan := run_phase(runIdx, phIdx, PASS_POLL)
+  if bRan == FALSE
+    say(string("NO VERDICT: an engine cog did not run to its done flag (RIG FAIL line above)"))
+  else
+    report()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.
+'
+
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' engine cogs
+' ---------------------------------------------------------------------------
+PRI run_phase(runIdx, phIdx, passVal) : bOk | engineCog, startTick, pRec
+' Start one fresh engine cog for one phase and one pass, wait for its done flag, keep its record.
+'
+' @param runIdx - run
+' @param phIdx - phase
+' @param passVal - PASS_GETBRK or PASS_POLL
+' @returns bOk - TRUE when the engine cog reported done
+
+' Local Variables:
+' @local engineCog - cog id COGINIT returned (negative = no free cog)
+' @local startTick - CT when the wait for the done flag began
+' @local pRec - hub address of this (run, phase) record
+
+  longfill(@blk, 0, BK_LONGS)
+  blk[BK_MASK] := phase_mask(phIdx)
+  blk[BK_PASS] := passVal
+  bOk := FALSE
+  engineCog := coginit(COGEXEC_NEW, @engine, @blk)
+  if engineCog < 0
+    say(string("RIG FAIL: no free cog for an engine cog"))
+  else
+    startTick := getct()
+    repeat until blk[BK_DONE] == ENGINE_DONE or (getct() - startTick) > clkfreq / COG_WAIT_DIV
+    if blk[BK_DONE] <> ENGINE_DONE
+      cogstop(engineCog)
+      ln_s(string("RIG FAIL: the engine cog did not report done in run "))
+      ln_u(runIdx + 1)
+      ln_s(string(", phase "))
+      ln_s(phase_name(phIdx))
+      ln_s(string(", "))
+      say(pass_name(passVal))
+    else
+      bOk := TRUE
+      pRec := rec_ptr(runIdx, phIdx)
+      if passVal == PASS_GETBRK
+        long[pRec][R_PRE] := blk[BK_PRE]
+        long[pRec][R_D1] := blk[BK_D1]
+        long[pRec][R_D2] := blk[BK_D2]
+      else
+        long[pRec][R_PM] := blk[BK_PM]
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_bin(numVal, digits) | idx
+' Append "%" and the low digits bits of a number.
+'
+' @param numVal - the number
+' @param digits - how many bits
+
+' Local Variables:
+' @local idx - bit index
+
+  ln_c("%")
+  repeat idx from digits - 1 to 0
+    ln_c("0" + ((numVal >> idx) & 1))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' names, masks and pre-registered outcomes
+' ---------------------------------------------------------------------------
+PRI phase_name(phIdx) : pText
+' Printable name of a phase.
+'
+' @param phIdx - PH_*
+' @returns pText - address of the name
+
+  pText := lookupz(phIdx: string("BASE (no target)"), string("CT1 alone       "), string("CT3 alone       "), string("CT2 alone       "), string("ALL three       "))
+
+PRI pass_name(passVal) : pText
+' Printable name of a pass.
+'
+' @param passVal - PASS_*
+' @returns pText - address of the name
+
+  if passVal == PASS_GETBRK
+    pText := string("GETBRK pass")
+  else
+    pText := string("POLL pass")
+
+PRI phase_mask(phIdx) : maskVal
+' The stimulus set of a phase.
+'
+' @param phIdx - PH_*
+' @returns maskVal - STIM_* (bit n-1 = CTn armed NEAR)
+
+  maskVal := lookupz(phIdx: STIM_NONE, STIM_CT1, STIM_CT3, STIM_CT2, STIM_ALL)
+
+PRI class_name(clsVal) : pText
+' Printable per-run class.
+'
+' @param clsVal - CL_*
+' @returns pText - address of the name
+
+  pText := lookupz(clsVal: string("LAYOUT"), string("EVENT"), string("NEITHER"))
+
+PRI print_predictions()
+' Print the outcomes and controls fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; neither reading is predicted):"))
+  say(string("  CT field = D[03] D[02] D[01] of GETBRK D WC, read after the phase's CT targets are passed"))
+  say(string("  READING-LAYOUT        : CT1 alone %100, CT3 alone %001 (GETBRK table, silicon-doc-text.txt:2581, :2583)"))
+  say(string("  READING-EVENT-NUMBERS : CT1 alone %001, CT3 alone %100 (event n at bit n, :2040, :2042)"))
+  say(string("  per run: LAYOUT | EVENT | NEITHER ; VERDICT: READING-LAYOUT (10 of 10 LAYOUT) | READING-EVENT-NUMBERS (10 of 10 EVENT) | INCONCLUSIVE"))
+  say(string("CONTROLS (any failure = RIG FAIL and NO VERDICT; records printed):"))
+  say(string("  K1 POLL : POLLCT1/2/3 after the stimulus = exactly the armed timers (BASE none, CT1, CT3, CT2, ALL all three)"))
+  say(string("  K2 PRE  : CT field %000 before the stimulus, every GETBRK phase"))
+  say(string("  K3 BASE : CT field %000 with no target passed"))
+  say(string("  K4 CT2  : CT field %010 with CT2 alone passed (D[02] in both readings, :2582, :2041)"))
+  say(string("  K5 ALL  : CT field %111 with all three passed"))
+
+' ---------------------------------------------------------------------------
+' records, controls, verdict
+' ---------------------------------------------------------------------------
+PRI rec_ptr(runIdx, phIdx) : pRec
+' @param runIdx - run
+' @param phIdx - phase
+' @returns pRec - hub address of the (run, phase) record
+
+  pRec := @recs + ((runIdx * PHASES + phIdx) * R_LONGS) * 4
+
+PRI rec(runIdx, phIdx, fieldIdx) : recVal
+' One recorded long.
+'
+' @param runIdx - run
+' @param phIdx - phase
+' @param fieldIdx - R_*
+' @returns recVal - the recorded long
+
+  recVal := long[rec_ptr(runIdx, phIdx)][fieldIdx]
+
+PRI ct_bits(dVal) : bitsVal
+' The CT trap field of a GETBRK D.
+'
+' @param dVal - D as GETBRK D WC returned it
+' @returns bitsVal - D[03] D[02] D[01] as a 3-bit number
+
+  bitsVal := (dVal >> CT_SHIFT) & CT_MASK
+
+PRI print_records() | runIdx, phIdx, pmVal
+' Print every record: the full D before and after, the CT field, the second read, and the POLL bits.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local phIdx - phase
+' @local pmVal - the POLL pass bits
+
+  say(string("--- RECORDS (CT field = D[03] D[02] D[01]; second read printed only) ---"))
+  repeat runIdx from 0 to RUNS - 1
+    repeat phIdx from 0 to PHASES - 1
+      pmVal := rec(runIdx, phIdx, R_PM)
+      ln_s(string("  run "))
+      ln_u(runIdx + 1)
+      ln_c(" ")
+      ln_s(phase_name(phIdx))
+      ln_s(string(": pre D="))
+      ln_h(rec(runIdx, phIdx, R_PRE))
+      ln_c(" ")
+      ln_bin(ct_bits(rec(runIdx, phIdx, R_PRE)), 3)
+      ln_s(string(" ; after D="))
+      ln_h(rec(runIdx, phIdx, R_D1))
+      ln_c(" ")
+      ln_bin(ct_bits(rec(runIdx, phIdx, R_D1)), 3)
+      ln_s(string(" ; second read "))
+      ln_bin(ct_bits(rec(runIdx, phIdx, R_D2)), 3)
+      ln_s(string(" ; POLLCT1="))
+      ln_u(pmVal & STIM_CT1)
+      ln_s(string(" POLLCT2="))
+      ln_u((pmVal & STIM_CT2) >> 1)
+      ln_s(string(" POLLCT3="))
+      ln_u((pmVal & STIM_CT3) >> 2)
+      ln_out()
+
+PRI gate(bOk, pKey, runIdx, phIdx)
+' Count and print one failed control.
+'
+' @param bOk - the control held
+' @param pKey - the control's printable key
+' @param runIdx - run
+' @param phIdx - phase
+
+  if bOk == FALSE
+    fail_count++
+    ln_s(string("RIG FAIL: "))
+    ln_s(pKey)
+    ln_s(string(" in run "))
+    ln_u(runIdx + 1)
+    ln_s(string(", phase "))
+    say(phase_name(phIdx))
+
+PRI check_controls() | runIdx, phIdx
+' Apply K1..K5 to every run.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local phIdx - phase
+
+  say(string("--- CONTROLS ---"))
+  repeat runIdx from 0 to RUNS - 1
+    repeat phIdx from 0 to PHASES - 1
+      gate(rec(runIdx, phIdx, R_PM) == phase_mask(phIdx), string("K1 POLL (POLLCTn flags differ from the armed timers)"), runIdx, phIdx)
+      gate(ct_bits(rec(runIdx, phIdx, R_PRE)) == CT_NONE, string("K2 PRE (CT field not %000 before the stimulus)"), runIdx, phIdx)
+    gate(ct_bits(rec(runIdx, PH_BASE, R_D1)) == CT_NONE, string("K3 BASE (CT field not %000 with no target passed)"), runIdx, PH_BASE)
+    gate(ct_bits(rec(runIdx, PH_CT2, R_D1)) == CT_D02, string("K4 CT2 (CT field not %010 with CT2 alone passed)"), runIdx, PH_CT2)
+    gate(ct_bits(rec(runIdx, PH_ALL, R_D1)) == CT_ALL, string("K5 ALL (CT field not %111 with all three passed)"), runIdx, PH_ALL)
+  ln_s(string("  failed controls: "))
+  ln_u(fail_count)
+  ln_out()
+
+PRI classify(runIdx) : clsVal | bitsCt1, bitsCt3
+' The class of one run, from its CT1 and CT3 phases.
+'
+' @param runIdx - run
+' @returns clsVal - CL_*
+
+' Local Variables:
+' @local bitsCt1 - CT field after CT1 alone
+' @local bitsCt3 - CT field after CT3 alone
+
+  bitsCt1 := ct_bits(rec(runIdx, PH_CT1, R_D1))
+  bitsCt3 := ct_bits(rec(runIdx, PH_CT3, R_D1))
+  if bitsCt1 == CT_D03 and bitsCt3 == CT_D01
+    clsVal := CL_LAYOUT
+  elseif bitsCt1 == CT_D01 and bitsCt3 == CT_D03
+    clsVal := CL_EVENT
+  else
+    clsVal := CL_NEITHER
+
+PRI verdict() | runIdx, clsVal, nLayout, nEvent, nNeither
+' Print each run's class and the one VERDICT line.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local clsVal - the run's class
+' @local nLayout - runs classed LAYOUT
+' @local nEvent - runs classed EVENT
+' @local nNeither - runs classed NEITHER
+
+  say(string("--- CLASSES (CT field after CT1 alone ; after CT3 alone) ---"))
+  nLayout := nEvent := nNeither := 0
+  repeat runIdx from 0 to RUNS - 1
+    clsVal := classify(runIdx)
+    case clsVal
+      CL_LAYOUT:
+        nLayout++
+      CL_EVENT:
+        nEvent++
+      other:
+        nNeither++
+    ln_s(string("  run "))
+    ln_u(runIdx + 1)
+    ln_s(string(": CT1 "))
+    ln_bin(ct_bits(rec(runIdx, PH_CT1, R_D1)), 3)
+    ln_s(string(" ; CT3 "))
+    ln_bin(ct_bits(rec(runIdx, PH_CT3, R_D1)), 3)
+    ln_s(string(" ; "))
+    say(class_name(clsVal))
+  ln_s(string("  LAYOUT "))
+  ln_u(nLayout)
+  ln_s(string(" ; EVENT "))
+  ln_u(nEvent)
+  ln_s(string(" ; NEITHER "))
+  ln_u(nNeither)
+  ln_s(string(" ; of "))
+  ln_u(RUNS)
+  ln_out()
+  ln_s(string("VERDICT VO-J-089: "))
+  if nLayout == RUNS
+    ln_s(string("READING-LAYOUT - CT-passed-CT1 is D[03], CT-passed-CT3 is D[01] (the GETBRK table, silicon-doc-text.txt:2581, :2583)"))
+  elseif nEvent == RUNS
+    ln_s(string("READING-EVENT-NUMBERS - CT-passed-CT1 is D[01], CT-passed-CT3 is D[03] (event n at bit n, silicon-doc-text.txt:2040, :2042)"))
+  else
+    ln_s(string("INCONCLUSIVE - the runs are not all one reading (class counts and raw records above)"))
+  ln_out()
+
+PRI report()
+' Print the records, gate on the controls, decide.  Single exit.
+'
+
+  print_records()
+  say(string(" "))
+  check_controls()
+  say(string(" "))
+  if fail_count <> 0
+    say(string("NO VERDICT: a control failed (see RIG FAIL lines above); the records are printed for diagnosis only"))
+  else
+    verdict()
+
+{ ENGINE -- one phase, one pass, in a fresh cog; PTRA = @blk on entry.
+  No pin is touched.  No debug() here (DEBUG_COGS excludes this cog anyway).
+  Reads BK_MASK (the stimulus set) and BK_PASS; writes BK_PRE, BK_D1, BK_D2, BK_PM, then BK_DONE last, then stops itself.
+  The record registers are DAT longs of 0, so every COGINIT loads them as 0.
+}
+DAT             org     0        ' ---- Engine ----
+engine          rdlong  mask_, ptra[BK_MASK]
+                rdlong  pass_, ptra[BK_PASS]
+
+                ' CLEAR: every CT target FAR (each ADDCTn clears its flag), then each flag polled away
+                getct   t_
+                mov     a_, t_
+                addct1  a_, far_
+                mov     a_, t_
+                addct2  a_, far_
+                mov     a_, t_
+                addct3  a_, far_
+                pollct1                         wc
+                pollct2                         wc
+                pollct3                         wc
+                tjnz    pass_, #.stim           ' the POLL pass executes no GETBRK
+                getbrk  junk_                   wc
+                getbrk  pre_                    wc
+
+                ' STIMULUS: only the timers in the set get a NEAR target; the others keep FAR
+.stim           getct   t_
+                test    mask_, #STIM_CT1        wz
+        if_nz   mov     a_, t_
+        if_nz   addct1  a_, near_
+                test    mask_, #STIM_CT2        wz
+        if_nz   mov     a_, t_
+        if_nz   addct2  a_, near_
+                test    mask_, #STIM_CT3        wz
+        if_nz   mov     a_, t_
+        if_nz   addct3  a_, near_
+                waitx   wait_                   ' every NEAR target is passed
+
+                ' READ
+                tjnz    pass_, #.poll
+                getbrk  d1_                     wc
+                getbrk  d2_                     wc
+                jmp     #.out
+.poll           pollct1                         wc
+        if_c    or      pm_, #STIM_CT1
+                pollct2                         wc
+        if_c    or      pm_, #STIM_CT2
+                pollct3                         wc
+        if_c    or      pm_, #STIM_CT3
+
+.out            wrlong  pre_, ptra[BK_PRE]
+                wrlong  d1_, ptra[BK_D1]
+                wrlong  d2_, ptra[BK_D2]
+                wrlong  pm_, ptra[BK_PM]
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   id_
+                cogstop id_
+
+far_            long    FAR_CLKS
+near_           long    NEAR_CLKS
+wait_           long    WAIT_CLKS
+pre_            long    0
+d1_             long    0
+d2_             long    0
+pm_             long    0
+
+mask_           res     1
+pass_           res     1
+t_              res     1
+a_              res     1
+junk_           res     1
+id_             res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

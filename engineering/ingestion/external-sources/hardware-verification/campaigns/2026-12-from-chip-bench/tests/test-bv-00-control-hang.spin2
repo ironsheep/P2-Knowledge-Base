@@ -1,0 +1,143 @@
+'' =============================================================================
+''
+''   File....... test-bv-00-control-hang.spin2
+''   Purpose.... Control for the bench runner: a program that never ends.  It prints its header, then runs
+''               forever in cog 0 and never prints the end marker.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHAT THIS CONTROLS
+
+  It has no arms and measures nothing on the chip.  It is the control for two things:
+    1. The runner's hang path.  The runner loads each program to RAM and waits for its end marker up to the
+       manifest's timeout.  This program never prints that marker and never stops, so the runner must time out.
+       Expected runner record for this line (manifest expect no-END):
+         exit code 124 (the timeout elapsed) ; end marker found: no ; result "PASS: control held (no END)".
+       Any other record fails the control: the marker found (a log mixed with another program's, or the wrong
+       program loaded), exit 0 (the terminal ended on its own), or a missing log.  Its two header lines prove the
+       terminal connection: an empty log with exit 124 is a dead link, not a held control, and the runner records
+       it as a failure ("no output") for an expect no-END line.
+    2. Whether a RAM load recovers a running program.  This program is still running in cog 0 when the runner
+       loads the next program in the manifest.  If that next program prints its own header and reaches its end
+       marker, a RAM load reset the chip out of a running program; if it does not, the next line's record shows it.
+
+  WHY THIS CONTROL EXISTS
+    The campaign's programs run unattended, one after another, from a manifest.  A runner that cannot tell a hung
+    program from a finished one would record a hang as a result, and a hung program that survives the next load
+    would make every later record belong to the wrong program.  The campaign plan (versioned in this repository:
+    engineering/planning/FROM-CHIP-BENCH-CAMPAIGN-SPRINT-PLAN.md, sections 3 and 4) makes this the first line of
+    the three-program pilot for that reason.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS
+    Control held (exit 124, no end marker, two header lines in the log): the runner's hang path works.
+    Control did not hold (end marker found, exit 0, an empty log, or no log): the runner or the terminal cannot be
+      trusted to separate a hang from an end; no full group runs until that is fixed.
+    Exit 125 (the log may be truncated): the record is a warning; the log is read by hand for the two header lines.
+    Exit 3 (download failed), 1 (port or device) or 2 (bad command line): the program never ran, so the control
+      says nothing; the runner's own branch for that code applies, and the pilot is run again.
+    The next program loads and ends normally: a RAM load recovers a running program, and an intentional hang may
+      stay in a manifest.
+    The next program does not load: every timeout without an end marker stops the run for a replug (the plan's
+      wedge path), and no full-run manifest carries an intentional hang.
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin is touched.  No other cog is started.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001: the debug interrupt lives in cog 0 only.  Each printed line is built in a hub buffer and
+    sent by the ONE debug() record in ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-00-control-hang.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner).
+    3. Expected output: two header lines, then nothing, for as long as it is left running.  There is deliberately no
+       end path: main() never returns and nothing after the header prints.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal; nothing here depends on it.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 200
+
+VAR ' ---- Report State ----
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+
+
+PUB main()
+'' Print the header, then run forever.  There is no end path.
+''
+
+  linePos := 0
+  say(string("BV-00 control: runner hang path; this program never ends and never prints the end marker"))
+  say(string("expected runner record: exit 124, end marker not found, PASS control held (no END); no pins; running forever in cog 0"))
+  repeat
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

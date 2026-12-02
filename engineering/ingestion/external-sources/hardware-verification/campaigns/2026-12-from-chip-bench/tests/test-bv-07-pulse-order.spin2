@@ -1,0 +1,1209 @@
+'' =============================================================================
+''
+''   File....... test-bv-07-pulse-order.spin2
+''   Purpose.... VO-J-091 on SILICON: in pulse/cycle output (%00100) with X = $0002_0003, does each 3-clock base
+''               period read 1-0-0 (high on its first clock) or 0-0-1 (high on its last clock)?
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  The mode under test is smart-pin pulse/cycle output (%00100), set up by WRPIN, WXPIN and WYPIN and acknowledged by
+  AKPIN; the capture uses NCO frequency mode (%00110) as a timing control, a non-smart neighbour pin reading P4
+  through its A-input selection, and the streamer's 2-pin input mode.  The Silicon Doc's counting rule and its own
+  worked example disagree about where the high clock sits in each base period (below), and the Hardware Manual
+  repeats both.  A program that times work against the pulse edge is a period off if it takes the wrong half, so
+  the knowledge base cannot state the pattern as fact until the chip has been asked.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-091  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              the question this program answers
+    E-097     engineering/ingestion/SOURCE-ERRATA.md          the Silicon Doc against itself (rule against example)
+    G-051     engineering/ingestion/KNOWLEDGE-GAPS.md         the open gap this closes
+    F-737     engineering/operations/P2KB-CORRECTION-FINDINGS.md
+              the knowledge-base entry that carries one half today
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS
+    READING-RULE     each base period is high on its first clock (1-0-0); the counting rule is right and the worked
+                     example is the half in error.  E-097 is settled for the rule.
+    READING-EXAMPLE  each base period is high on its last clock (0-0-1); the example is right and the rule as written
+                     is the half in error.  E-097 is settled for the example.
+    INCONCLUSIVE     the runs disagree, or a run read NEITHER (a pattern that is neither 1-0-0 nor 0-0-1 in every
+                     period, or a high after the train's end): neither half is settled; the printed D values, period
+                     patterns and raw captures are the evidence for a redesigned run.
+    NO VERDICT       a control failed: the rig, not the chip, is in question; nothing is concluded.
+  One combination is not excluded by any control: the flag marking the last pad fall rather than the counter's end
+  AND the test train starting exactly two clocks later than the reference train, both at once.  Each alone fails K8.
+  It needs two independent departures from the document and from the engine's fixed CT timeline, neither evidenced.
+  Hints from outside the documents (for example a report that the output is high first) are leads only; neither
+  reading above is the program's prediction.
+
+  WHAT IS DECIDED  (register VO-J-091; the two documentary halves are E-097)
+
+  The Silicon Doc says two things about %00100 (silicon-doc-text.txt:3966-3984).  X.[15..0] is the base period and
+  X.[31..16] a compare value: the base period counter "counts from X.[15..0] down to 1, before starting over at
+  X.[15..0] if decremented Y > 0", and "On each clock, if the base period counter > X.[31..16] and Y > 0, the output
+  will be high (else low)" (:3972).  With X.[15..0] = 3 and X.[31..16] = 2 the counter reads 3, 2, 1 in each base
+  period and only 3 is above 2.  But the example on the same page says "If X.[15..0] is set to 3 and X.[31..16] is
+  set to 2, the output will be 0-0-1 (repeat)" (:3980).  So the chip follows one of two readings, and this program
+  MEASURES which.  It predicts neither.
+    READING-RULE    : each base period reads 1-0-0, high on its first clock   (the rule, :3972, :3974)
+    READING-EXAMPLE : each base period reads 0-0-1, high on its last clock    (the example, :3980)
+  Both give one high clock per 3-clock base period, so on the pin alone they are one waveform shifted by two clocks.
+  They differ only against the base periods' own boundaries, which the pin does not show.
+
+  THE TRAIN'S OWN END MARKER, AND D
+    The counter "starts over ... if decremented Y > 0" (:3972): Y is decremented as a base period finishes.  When Y
+    reaches zero the output stays low (:3974) and "IN will be raised and the pin will revert to low output when the
+    pulse or cycles complete, meaning Y has been decremented to zero" (:3982).  In a smart mode the pin's IN is that
+    flag, not the pad (:3706).  So the flag rises a fixed delay after the end of the last base period, whatever
+    X.[31..16] is, and it is captured in the same capture as the pad.
+    Let the last base period be clocks E-3, E-2, E-1 (counts 3, 2, 1) and E the clock after it.  The pad lane shows a
+    clock c at sample c + p, the flag lane at sample c + q (p, q: fixed path delays).
+      REF train, X = $0000_0003 (high on every clock while Y > 0, :3978): pad high through E-1, so the pad falls at
+        sample E + p; the flag rises at E + q.  L = flag rise - pad fall = q - p, measured.
+      ARM train, X = $0002_0003: its own end in pad samples is flag rise - L = E + p.
+        D = flag rise - (last pad 1) - L.
+        RULE    : the last 1 is the last period's first clock, E-3: D = (E+q) - (E-3+p) - (q-p) = 3
+        EXAMPLE : the last 1 is the last period's last clock,  E-1: D = (E+q) - (E-1+p) - (q-p) = 1
+    The frame of the ARM train = pad samples (E+p)-24 .. (E+p)-1, eight base periods of 3, anchored on ARM's own flag.
+
+  RIG  (BARE BOARD -- P4 AND P5 ONLY, NOTHING ATTACHED, NO WIRES)
+    P4 = PIN_SRC: the pin under test.  Plain pin in the STEP captures (its IN is then its own pad, :3736, :3767);
+         smart pin with P_OE (TT = %01, output enabled regardless of DIR, :3797) in NCO, REF, REF9, ARM, where its IN
+         is the mode's flag (:3706).  Configured in reset (DIR low), enabled by DIR high, started by WYPIN (EF-011).
+    P5 = PIN_MON: no smart mode, DIR low, A input = relative -1 pin's read state = P4's pad (%AAAA = %0111, :3743);
+         "The resultant 'A' will drive the IN signal in non-smart-pin modes" (:3767), so P5's IN is P4's pad level.
+    Capture: the streamer's 2-pin input mode (%1101 dddd wppp pp0a, :1373) at base P4, one sample per clock (NCO
+         $8000_0000, :1296), 256 samples written as 64 bytes.  The pair is set by D[22:18] and D[17] = 0 is part of
+         the mode (pp1a is another mode, :1374), so the base must be even (:1443-1454; an odd base carries into the
+         mode bits, EF-065; even 2-pin bases read their own pair, EF-105).  P4 is even: word $D088_0100.
+         Each byte holds 4 samples, bottom-first (:1456): sample s is in byte s >> 2 at bits 2*(s & 3) (lane 0, P4,
+         the flag) and 2*(s & 3) + 1 (lane 1, P5, the pad).  The lane order is the document's {INB, INA} pin order
+         (:1535); a swap fails K3 and K4 (the flag lane cannot alternate or carry a 24-sample run).
+         The streamer, not a polling loop, because the question is one clock wide.  The streamer sustains one sample
+         per clock (EF-095); the rate, the byte order and the start are proven again here by K2.
+    Release: each engine cog ends with DIR low on P4 and WRPIN #0 on P4 and P5; cog 0 then PINCLEARs both.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001: the debug interrupt lives in cog 0 only.  Every pin instruction, the streamer and every
+    timed step run in a PASM engine cog started fresh by COGINIT for each capture; cog 0 only starts it, reads the hub
+    block and the capture, and reports.  Every printed line is built in a hub buffer and sent by the ONE debug() record
+    in ln_out().  Compile with pnut-ts -d.
+
+  ONE CAPTURE, IN ITS OWN FRESH COG (the engine below)
+    1. SET UP (untimed): DIR low on P4 and P5; WRPIN P5 (A = relative -1); WRPIN P4; smart kinds WXPIN X and WYPIN 0
+       in reset; plain kind DRVL P4 (driven low before the capture).  WRFAST to the capture's hub buffer: the last hub
+       instruction before the stimulus.
+    2. TIMED, every step at a CT1 target from T0 = the first target, cog-RAM instructions only:
+         T0       XINIT: the capture starts (sample 0)
+         T0 + 16  DRVL P4: DIR high, the smart pin leaves reset with Y = 0 (a no-op for the plain kind)
+         T0 + 48  AKPIN P4 (smart kinds; lowers IN, :3845), WAITX 8, TESTP P5 and TESTP P4 = the direct reads before
+         T0 + 96 + k  the stimulus: DRVH P4 (plain) or WYPIN Y to P4 (smart); k = STEP offset, 0 in every smart capture
+       So reset release, acknowledge and WYPIN stand at fixed clocks from the capture's first sample in every capture.
+    3. WAITX, POLLXFI into XFI (the capture ran out), WAITX for the FIFO, XSTOP, TESTP P5 and P4 = the direct reads
+       after, release the pins, write the block with DONE last, stop.
+    Captures in run order (12 per run, RUNS = 10, 120 fresh cog starts):
+         STEP k (k = 0..7): plain P4, DRVH at offset k       NCO : %00110, X = 1, Y = $8000_0000 (toggles each clock)
+         REF : %00100, X = $0000_0003, Y = 8                 REF9: %00100, X = $0000_0003, Y = 9
+         ARM : %00100, X = $0002_0003, Y = 8
+    NCO frequency mode adds Y into Z every base period and outputs Z[31] (:4004-4010): with X = 1 and Y = $8000_0000
+    the pad toggles every clock, a one-clock feature documented apart from %00100.
+
+  ARMS, OUTCOMES AND CONTROLS
+  +-----+---------+--------------------------------------------------------+-----------------------------------------+
+  | Arm | VO row  | Pre-registered outcomes (ARM capture, its own anchor)  | Controls (every one gates; RIG FAIL =   |
+  |     |         |                                                        | NO VERDICT, raw records still printed)  |
+  +-----+---------+--------------------------------------------------------+-----------------------------------------+
+  | A   | VO-J-091| L = REF flag rise - REF pad fall (same run)            | K0 CAP   XFI every capture; every word  |
+  |     |         | end = ARM flag rise - L ; frame = end-24 .. end-1      |          its decoded value              |
+  |     |         | D = ARM flag rise - last pad 1 - L                     | K1 PATH  STEP: both lanes one edge;     |
+  |     |         |  RULE    = D 3, all 8 periods 100, no pad 1 from end on|          P4, P5 direct 0 before, 1 after|
+  |     |         |  EXAMPLE = D 1, all 8 periods 001, no pad 1 from end on| K2 STEP  edge(k) = edge(0)+k, both lanes|
+  |     |         |  NEITHER = anything else                               |          edge(0) the same every run     |
+  |     |         | VERDICT over the 10 runs:                              | K3 NCO   pad lane alternates 64 samples |
+  |     |         |  READING-RULE     all 10 runs RULE                     | K4 REF   pad one run 24..27, flag one   |
+  |     |         |  READING-EXAMPLE  all 10 runs EXAMPLE                  |          rise; directs pad 0, flag 1    |
+  |     |         |  INCONCLUSIVE     otherwise (D, period patterns, both  | K5 REPEAT L and REF pad fall the same   |
+  |     |         |                   lanes' windows and the raw ARM       |          in every run                   |
+  |     |         |                   capture are printed)                 | K6 IDLE  both lanes 0 before stimulus   |
+  |     |         |                                                        | K7 FLAG  REF9: L as REF, fall REF + 3   |
+  |     |         |                                                        | K8 ANCHOR ARM end (own flag) = REF fall |
+  |     |         |                                                        | K9 ONES  ARM: 8 pad 1s from frame on    |
+  +-----+---------+--------------------------------------------------------+-----------------------------------------+
+  How each control can fail, and what that rules out:
+    K0 fails when the streamer did not finish its 256 samples before the poll, or a WRPIN or streamer word is not the
+       value its fields decode to (checked before any capture runs).  The buffer is filled with $A5 first: a byte the
+       FIFO never wrote puts 1s on both lanes, which fails K1, K4, K6 or K9, or reads NEITHER; it shows in the raw.
+    K1 fails when either lane does not follow P4 driven low then high in plain mode (no edge, two edges, a direct read
+       of P5 or P4 not 0 before and 1 after).  Without K1 the pad lane might not be P4's pad.
+    K2 fails when a 1-clock later DRVH does not land exactly one sample later on both lanes (a rate other than one
+       sample per clock, a byte order other than bottom-first), or edge(0) moves between runs (a capture start not
+       fixed to CT).  K2 is what makes RULE's D = 3 and EXAMPLE's D = 1 two different sample counts.
+    K3 fails when a one-clock high or low does not reach the pad lane through P4's pad and P5's routed input.  Both
+       readings put a one-clock high in every base period; without K3 a lost pulse could pass for a reading.
+    K4 fails when the REF train is not one contiguous pad run of 24 to 27 samples (24 = eight base periods; up to one
+       more for a partial period before the first full one, :3974 against :3972; the length is printed), when the
+       flag lane does not rise exactly once after the stimulus, or the direct reads after are not pad 0 and flag 1.
+    K5 fails when L or the REF pad fall moves between runs: the flag-to-pad delay or the base periods are not fixed.
+    K6 fails when the pad lane reads 1 before the stimulus (samples 0..87), the flag lane reads 1 after the
+       acknowledge and before the stimulus (samples 64..87), or a direct read before is not 0.
+    K7 fails when one more base period (Y = 9) does not move the pad fall exactly 3 samples later with the same L:
+       a flag that marks the WYPIN, not the end of the train, fails here.
+    K8 fails when ARM's end from its own flag is not REF's pad fall.  This ties the two anchors: the CT-fixed frame of
+       the REF train and the ARM train's own flag.  A flag that marked the last pad fall rather than the counter's end
+       would put a RULE train's end two samples early and fail here; an ARM train shifted against REF fails here.
+    K9 fails when the ARM pad lane does not hold exactly 8 ones from the frame start on (both readings: one high clock
+       in each of the 8 base periods).
+    The samples between the stimulus and the frame (where a partial base period could fall) are counted and printed,
+    not classified: when output starts after a WYPIN is VO-J-096's question, not this one.
+  On a control failure the raw records are still printed; on an engine-cog failure (no free cog, or no done flag) only
+  the RIG FAIL line and NO VERDICT print, since the records are incomplete.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  P4 and P5 free, nothing attached.  Compile:
+       pnut-ts -d test-bv-07-pulse-order.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: well under 1 s for the captures, about 150 report lines.  The program ends by printing the
+       "VERDICT VO-J-091 ..." line, then "=== END ===" as its last line; it then idles.  No "=== END ===" within the
+       runner's hang limit = a hang.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
+    5. Pins: P4 (driven, then smart), P5 (input only).  Both released at the end.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  PIN_SRC           = 4                 ' the pin under test; the 2-pin capture base (even)
+  PIN_MON           = 5                 ' no smart mode; A = relative -1 = P4's read state, which drives its IN
+
+  RUNS              = 10                ' runs of the twelve captures
+  STEPS             = 8                 ' STEP captures per run: DRVH at offsets k = 0..7 clocks
+  CAP_SAMPLES       = 256               ' samples per capture, one per clock, two lanes each
+  CAP_LONGS         = CAP_SAMPLES / 16  ' 2-pin mode: 4 samples a byte
+  LANE_FLAG         = 0                 ' lane 0: P4's IN (its pad when plain, its flag when smart)
+  LANE_PAD          = 1                 ' lane 1: P5's IN = P4's pad
+
+  ' the timed section: CT1 targets from T0 (XINIT)
+  LEAD0_CLKS        = 64                ' GETCT to T0
+  EN_CLKS           = 16                ' T0 to the enable (DRVL P4)
+  ACK_CLKS          = 32                ' enable to the acknowledge (AKPIN) and the direct reads before
+  STIM_CLKS         = 48                ' acknowledge to the stimulus: T0 + 96 + k
+  ACK_WAIT          = 8                 ' clocks after AKPIN before the direct reads (IN drops in two, :3847)
+  IDLE_HI           = 88                ' samples 0..87 come before every stimulus
+  FLAG_LO           = 64                ' flag lane checked from here: after the acknowledge
+  TAIL_CLKS         = 2_000             ' after the stimulus: the 256-sample capture has run out
+  DRAIN_CLKS        = 10_000            ' FIFO drain before XSTOP
+  COG_WAIT_DIV      = 10                ' cog 0 waits clkfreq / this (0.1 s) for an engine cog's done flag
+  ENGINE_DONE       = 1
+
+  ' the pulse trains
+  BASE_CLKS         = 3                 ' X.[15..0]: the base period
+  ARM_CMP           = 2                 ' X.[31..16] in the arm
+  REF_CMP           = 0                 ' X.[31..16] in the references: high on every clock while Y > 0
+  TRAIN_Y           = 8                 ' Y: base periods in the REF and ARM trains
+  TRAIN_Y9          = TRAIN_Y + 1       ' Y in REF9: one base period more
+  X_ARM             = (ARM_CMP << 16) | BASE_CLKS
+  X_REF             = (REF_CMP << 16) | BASE_CLKS
+  FRAME_CLKS        = TRAIN_Y * BASE_CLKS
+  FRAME9_CLKS       = TRAIN_Y9 * BASE_CLKS
+  D_RULE            = 3                 ' D when the high is the period's first clock
+  D_EXAMPLE         = 1                 ' D when the high is the period's last clock
+
+  ' the NCO control
+  NCO_X             = 1                 ' base period 1 clock
+  NCO_Y             = $8000_0000        ' added into Z each clock: Z[31] toggles every clock
+  NCO_ALT           = 64                ' pad samples that must alternate
+
+  ' WRPIN and streamer words, and their decoded values
+  ' %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0 (silicon-doc-text.txt:3731); streamer 2-pin input %1101 dddd wppp pp0a (:1373)
+  MON_WORD          = P_MINUS1_A                                ' %AAAA = %0111, mode off
+  PULSE_WORD        = P_PULSE | P_OE                            ' SSSSS %00100, TT %01
+  NCOF_WORD         = P_NCO_FREQ | P_OE                         ' SSSSS %00110, TT %01
+  CAP_WORD          = X_2P_2DAC1_WFBYTE | X_WRITE_ON | (PIN_SRC << 17) | CAP_SAMPLES
+  MON_WORD_X        = $7000_0000
+  PULSE_WORD_X      = $0000_0048
+  NCOF_WORD_X       = $0000_004C
+  CAP_WORD_X        = $D088_0100        ' %1101, dddd 0, w 1, pair 2 (P4, P5) in D[22:18], D[17] 0, a 0, count 256
+
+CON ' ---- Captures and Records ----
+  ' captures in run order: STEP 0..7, then these
+  C_NCO             = STEPS
+  C_REF             = STEPS + 1
+  C_REF9            = STEPS + 2
+  C_ARM             = STEPS + 3
+  NCAP              = STEPS + 4
+
+  ' engine kinds
+  KIND_PLAIN        = 0                 ' P4 a plain pin; the stimulus is DRVH
+  KIND_SMART        = 1                 ' P4 a smart pin; the stimulus is WYPIN
+
+  ' hub block one engine cog reads and writes (PTRA = @blk); BK_DONE is its last write
+  #0, BK_DONE, BK_KIND, BK_WR, BK_WX, BK_WY, BK_K, BK_ADDR, BK_PRE, BK_PREF, BK_POST, BK_POSTF, BK_XFI
+  BK_LONGS          = 12
+
+  ' records kept by cog 0 per (run, capture); the capture itself is in caps
+  ' PRE / POST = direct TESTP of P5 (the pad); PREF / POSTF = direct TESTP of P4 (its IN)
+  #0, R_PRE, R_PREF, R_POST, R_POSTF, R_XFI
+  R_LONGS           = 5
+  REC_LONGS         = RUNS * NCAP * R_LONGS
+  CAPS_LONGS        = RUNS * NCAP * CAP_LONGS
+  FILL_BYTE         = $A5               ' a byte the FIFO never wrote shows as this
+
+  ' a base period's three pad samples, first sample leftmost
+  PAT_RULE          = %100
+  PAT_EXAMPLE       = %001
+
+  ' per-run classes
+  #0, CL_RULE, CL_EXAMPLE, CL_NEITHER
+
+CON ' ---- Report Parameters ----
+  WIN_LO            = 72                ' printed window of each lane: samples WIN_LO ..
+  WIN_N             = 96                ' .. WIN_LO + WIN_N - 1
+  LINE_MAX          = 400
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Block, Records, Captures & Report State ----
+  long blk[BK_LONGS]
+  long recs[REC_LONGS]
+  long caps[CAPS_LONGS]
+  long fail_count
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+
+
+PUB main() | runIdx, capIdx, bRan
+'' Run the VO-J-091 rig: every capture of every run in a fresh engine cog, then report.
+''
+
+' Local Variables:
+' @local runIdx - run being measured
+' @local capIdx - capture being measured
+' @local bRan - every engine cog so far reported done
+
+  bytefill(@caps, FILL_BYTE, CAPS_LONGS * 4)
+  longfill(@recs, 0, REC_LONGS)
+  fail_count := 0
+  linePos := 0
+  say(string("=== BV-07 / VO-J-091: pulse/cycle output %00100, X = $0002_0003 -- is each base period 1-0-0 or 0-0-1? ==="))
+  ln_s(string("P4 under test (lane 0 = its IN), P5 reads P4's pad by relative -1 (lane 1); "))
+  ln_u(RUNS)
+  ln_s(string(" runs x "))
+  ln_u(NCAP)
+  say(string(" captures, each in a fresh cog, 1 sample per clock; NOTHING attached"))
+  print_predictions()
+  say(string(" "))
+  if words_ok() == FALSE
+    say(string("NO VERDICT: a composed word differs from its decoded value (RIG FAIL line above); nothing was run"))
+  else
+    bRan := TRUE
+    repeat runIdx from 0 to RUNS - 1
+      repeat capIdx from 0 to NCAP - 1
+        if bRan
+          bRan := run_capture(runIdx, capIdx)
+    pinclear(PIN_SRC)
+    pinclear(PIN_MON)
+    if bRan == FALSE
+      say(string("NO VERDICT: an engine cog did not run to its done flag (RIG FAIL line above)"))
+    else
+      report()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.
+'
+
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' engine cogs
+' ---------------------------------------------------------------------------
+PRI run_capture(runIdx, capIdx) : bOk | engineCog, startTick, pRec
+' Start one fresh engine cog for one capture, wait for its done flag, keep its record.
+'
+' @param runIdx - run
+' @param capIdx - capture (STEP 0..7, C_NCO, C_REF, C_REF9, C_ARM)
+' @returns bOk - TRUE when the engine cog reported done
+
+' Local Variables:
+' @local engineCog - cog id COGINIT returned (negative = no free cog)
+' @local startTick - CT when the wait for the done flag began
+' @local pRec - hub address of this (run, capture) record
+
+  longfill(@blk, 0, BK_LONGS)
+  blk[BK_ADDR] := cap_ptr(runIdx, capIdx)
+  if capIdx < STEPS
+    blk[BK_KIND] := KIND_PLAIN
+    blk[BK_K] := capIdx
+  else
+    blk[BK_KIND] := KIND_SMART
+    case capIdx
+      C_NCO:
+        blk[BK_WR] := NCOF_WORD
+        blk[BK_WX] := NCO_X
+        blk[BK_WY] := NCO_Y
+      C_REF:
+        blk[BK_WR] := PULSE_WORD
+        blk[BK_WX] := X_REF
+        blk[BK_WY] := TRAIN_Y
+      C_REF9:
+        blk[BK_WR] := PULSE_WORD
+        blk[BK_WX] := X_REF
+        blk[BK_WY] := TRAIN_Y9
+      other:
+        blk[BK_WR] := PULSE_WORD
+        blk[BK_WX] := X_ARM
+        blk[BK_WY] := TRAIN_Y
+  bOk := FALSE
+  engineCog := coginit(COGEXEC_NEW, @engine, @blk)
+  if engineCog < 0
+    say(string("RIG FAIL: no free cog for an engine cog"))
+  else
+    startTick := getct()
+    repeat until blk[BK_DONE] == ENGINE_DONE or (getct() - startTick) > clkfreq / COG_WAIT_DIV
+    if blk[BK_DONE] <> ENGINE_DONE
+      cogstop(engineCog)
+      ln_s(string("RIG FAIL: the engine cog did not report done in run "))
+      ln_u(runIdx + 1)
+      ln_s(string(", capture "))
+      say(cap_name(capIdx))
+    else
+      bOk := TRUE
+      pRec := rec_ptr(runIdx, capIdx)
+      long[pRec][R_PRE] := blk[BK_PRE]
+      long[pRec][R_PREF] := blk[BK_PREF]
+      long[pRec][R_POST] := blk[BK_POST]
+      long[pRec][R_POSTF] := blk[BK_POSTF]
+      long[pRec][R_XFI] := blk[BK_XFI]
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    ln_u(-numVal)
+  else
+    ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_bin(numVal, digits) | idx
+' Append the low digits bits of a number, top bit first, no prefix.
+'
+' @param numVal - the number
+' @param digits - how many bits
+
+' Local Variables:
+' @local idx - bit index
+
+  repeat idx from digits - 1 to 0
+    ln_c("0" + ((numVal >> idx) & 1))
+
+PRI ln_win(pCap, laneIdx) | sIdx
+' Append the printed window of one lane of a capture, one character per sample, earliest first.
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - LANE_FLAG or LANE_PAD
+
+' Local Variables:
+' @local sIdx - sample index
+
+  repeat sIdx from WIN_LO to WIN_LO + WIN_N - 1
+    ln_c("0" + smp(pCap, laneIdx, sIdx))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI ln_run(runIdx, pLabel)
+' Start a record line: "  run N <label>".
+'
+' @param runIdx - run
+' @param pLabel - hub address of the label
+
+  ln_s(string("  run "))
+  ln_u(runIdx + 1)
+  ln_c(" ")
+  ln_s(pLabel)
+
+' ---------------------------------------------------------------------------
+' names, words and pre-registered outcomes
+' ---------------------------------------------------------------------------
+PRI cap_name(capIdx) : pText
+' Printable name of a capture.
+'
+' @param capIdx - STEP 0..7, C_NCO, C_REF, C_REF9, C_ARM
+' @returns pText - address of the name
+
+  if capIdx < STEPS
+    pText := string("STEP")
+  else
+    pText := lookupz(capIdx - STEPS: string("NCO"), string("REF"), string("REF9"), string("ARM"))
+
+PRI class_name(clsVal) : pText
+' Printable per-run class.
+'
+' @param clsVal - CL_*
+' @returns pText - address of the name
+
+  pText := lookupz(clsVal: string("RULE"), string("EXAMPLE"), string("NEITHER"))
+
+PRI words_ok() : bOk
+' Print the composed words and check each against its hand-decoded value (part of K0).
+'
+' @returns bOk - every word equals its decoded value
+
+  ln_s(string("WORDS: P5 "))
+  ln_h(MON_WORD)
+  ln_s(string(" ; P4 pulse "))
+  ln_h(PULSE_WORD)
+  ln_s(string(" ; P4 NCO "))
+  ln_h(NCOF_WORD)
+  ln_s(string(" ; capture "))
+  ln_h(CAP_WORD)
+  ln_s(string(" ; X arm "))
+  ln_h(X_ARM)
+  ln_s(string(" ; X ref "))
+  ln_h(X_REF)
+  ln_out()
+  bOk := MON_WORD == MON_WORD_X and PULSE_WORD == PULSE_WORD_X and NCOF_WORD == NCOF_WORD_X and CAP_WORD == CAP_WORD_X
+  if bOk == FALSE
+    fail_count++
+    say(string("RIG FAIL: K0 CAP (a WRPIN or streamer word differs from its decoded value)"))
+
+PRI print_predictions()
+' Print the outcomes and controls fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; neither reading is predicted):"))
+  say(string("  lane 1 = pad (P5 <- P4), lane 0 = P4's IN = the %00100 flag, raised when Y reaches 0 at the end of the last base period (:3972, :3982)"))
+  say(string("  L = REF flag rise - REF pad fall (X = $0000_0003, high while Y > 0, :3978) ; ARM end = ARM flag rise - L ; frame = end-24 .. end-1"))
+  say(string("  D = ARM flag rise - ARM last pad 1 - L"))
+  say(string("  READING-RULE    : D = 3 and every base period of the frame reads 100 (counter 3,2,1 > 2 on the first clock, silicon-doc-text.txt:3972, :3974)"))
+  say(string("  READING-EXAMPLE : D = 1 and every base period of the frame reads 001 (the example, :3980)"))
+  say(string("  per run: RULE | EXAMPLE | NEITHER (both need no pad 1 from end on) ; VERDICT: READING-RULE (10 of 10 RULE) | READING-EXAMPLE (10 of 10 EXAMPLE) | INCONCLUSIVE"))
+  say(string("CONTROLS (any failure = RIG FAIL and NO VERDICT; records printed):"))
+  say(string("  K0 CAP    : every capture ran out (XFI); every WRPIN and streamer word equals its decoded value"))
+  say(string("  K1 PATH   : STEP (P4 plain): both lanes one edge; direct reads of P5 and P4 0 before, 1 after"))
+  say(string("  K2 STEP   : DRVH k clocks later moves both lanes' edge exactly k samples, k = 1..7; edge(0) the same every run"))
+  say(string("  K3 NCO    : %00110 X = 1, Y = $8000_0000 (:4004-4010): 64 pad samples from the first 1 alternate 1,0,1,0"))
+  say(string("  K4 REF    : one pad run of 24..27 samples; flag one rise after the stimulus; direct reads after pad 0, flag 1"))
+  say(string("  K5 REPEAT : L and the REF pad fall the same in every run"))
+  say(string("  K6 IDLE   : pad samples 0..87 and flag samples 64..87 all 0; direct reads before 0; every capture"))
+  say(string("  K7 FLAG   : REF9 (Y = 9): as K4 with 27..30 samples, its L = REF's L, its pad fall = REF's + 3"))
+  say(string("  K8 ANCHOR : ARM: flag one rise, direct reads after pad 0 and flag 1, ARM end = REF pad fall"))
+  say(string("  K9 ONES   : ARM: exactly 8 pad 1s from the frame start on"))
+
+' ---------------------------------------------------------------------------
+' captures and samples
+' ---------------------------------------------------------------------------
+PRI rec_ptr(runIdx, capIdx) : pRec
+' @param runIdx - run
+' @param capIdx - capture
+' @returns pRec - hub address of the (run, capture) record
+
+  pRec := @recs + ((runIdx * NCAP + capIdx) * R_LONGS) * 4
+
+PRI rec(runIdx, capIdx, fieldIdx) : recVal
+' One recorded long.
+'
+' @param runIdx - run
+' @param capIdx - capture
+' @param fieldIdx - R_*
+' @returns recVal - the recorded long
+
+  recVal := long[rec_ptr(runIdx, capIdx)][fieldIdx]
+
+PRI cap_ptr(runIdx, capIdx) : pCap
+' @param runIdx - run
+' @param capIdx - capture
+' @returns pCap - hub address of the (run, capture) capture buffer
+
+  pCap := @caps + ((runIdx * NCAP + capIdx) * CAP_LONGS) * 4
+
+PRI smp(pCap, laneIdx, sIdx) : bitVal
+' One sample of one lane: byte s >> 2, bit 2*(s & 3) + lane, bits bottom-first.
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - LANE_FLAG or LANE_PAD
+' @param sIdx - sample index 0..CAP_SAMPLES-1
+' @returns bitVal - 0 or 1
+
+  bitVal := (byte[pCap][sIdx >> 2] >> (((sIdx & 3) << 1) + laneIdx)) & 1
+
+PRI all_zero(pCap, laneIdx, loIdx, hiIdx) : bOk
+' Every sample of a lane in loIdx .. hiIdx-1 is 0 (TRUE for an empty range).
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - lane
+' @param loIdx - first sample
+' @param hiIdx - one past the last sample
+' @returns bOk - all 0
+
+  bOk := ones_in(pCap, laneIdx, loIdx, hiIdx) == 0
+
+PRI ones_in(pCap, laneIdx, loIdx, hiIdx) : nOnes | sIdx
+' Count the 1 samples of a lane in loIdx .. hiIdx-1 (0 for an empty range).
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - lane
+' @param loIdx - first sample
+' @param hiIdx - one past the last sample
+' @returns nOnes - the count
+
+' Local Variables:
+' @local sIdx - sample index
+
+  nOnes := 0
+  sIdx := loIdx #> 0
+  repeat while sIdx < hiIdx and sIdx < CAP_SAMPLES
+    nOnes += smp(pCap, laneIdx, sIdx)
+    sIdx++
+
+PRI find_level(pCap, laneIdx, loIdx, levelVal) : sIdx
+' The first sample of a lane at or after loIdx at levelVal, or CAP_SAMPLES when none.
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - lane
+' @param loIdx - first sample to look at
+' @param levelVal - 0 or 1
+' @returns sIdx - the sample index
+
+  sIdx := loIdx
+  repeat while sIdx < CAP_SAMPLES
+    if smp(pCap, laneIdx, sIdx) == levelVal
+      quit
+    sIdx++
+
+PRI last_one(pCap, laneIdx) : sIdx
+' The last 1 sample of a lane, or -1 when none.
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - lane
+' @returns sIdx - the sample index
+
+  sIdx := CAP_SAMPLES - 1
+  repeat while sIdx >= 0
+    if smp(pCap, laneIdx, sIdx) == 1
+      quit
+    sIdx--
+
+PRI edge_count(pCap, laneIdx, loIdx) : nEdges | sIdx
+' Level changes of a lane over loIdx .. CAP_SAMPLES-1.
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - lane
+' @param loIdx - first sample
+' @returns nEdges - the count
+
+' Local Variables:
+' @local sIdx - sample index
+
+  nEdges := 0
+  repeat sIdx from loIdx + 1 to CAP_SAMPLES - 1
+    if smp(pCap, laneIdx, sIdx) <> smp(pCap, laneIdx, sIdx - 1)
+      nEdges++
+
+PRI step_edge(runIdx, stepIdx, laneIdx) : sIdx
+' The rising edge of one lane of a STEP capture: its first 1.
+'
+' @param runIdx - run
+' @param stepIdx - k
+' @param laneIdx - lane
+' @returns sIdx - the sample index
+
+  sIdx := find_level(cap_ptr(runIdx, stepIdx), laneIdx, 0, 1)
+
+PRI pad_rise(runIdx, capIdx) : sIdx
+' The first pad 1 of a capture.
+'
+' @param runIdx - run
+' @param capIdx - capture
+' @returns sIdx - the sample index
+
+  sIdx := find_level(cap_ptr(runIdx, capIdx), LANE_PAD, 0, 1)
+
+PRI pad_fall(runIdx, capIdx) : sIdx
+' The first pad 0 after the first pad 1 of a capture.
+'
+' @param runIdx - run
+' @param capIdx - capture
+' @returns sIdx - the sample index
+
+  sIdx := find_level(cap_ptr(runIdx, capIdx), LANE_PAD, pad_rise(runIdx, capIdx), 0)
+
+PRI flag_rise(runIdx, capIdx) : sIdx
+' The first flag 1 of a capture at or after FLAG_LO (after the acknowledge).
+'
+' @param runIdx - run
+' @param capIdx - capture
+' @returns sIdx - the sample index
+
+  sIdx := find_level(cap_ptr(runIdx, capIdx), LANE_FLAG, FLAG_LO, 1)
+
+PRI lat(runIdx, capIdx) : latVal
+' L of a reference train: flag rise - pad fall (signed).
+'
+' @param runIdx - run
+' @param capIdx - C_REF or C_REF9
+' @returns latVal - samples
+
+  latVal := flag_rise(runIdx, capIdx) - pad_fall(runIdx, capIdx)
+
+PRI arm_end(runIdx) : sIdx
+' The ARM train's end in pad samples, from its own flag: ARM flag rise - L.
+'
+' @param runIdx - run
+' @returns sIdx - the sample index
+
+  sIdx := flag_rise(runIdx, C_ARM) - lat(runIdx, C_REF)
+
+PRI arm_d(runIdx) : dVal
+' D = ARM flag rise - ARM last pad 1 - L.
+'
+' @param runIdx - run
+' @returns dVal - samples
+
+  dVal := flag_rise(runIdx, C_ARM) - last_one(cap_ptr(runIdx, C_ARM), LANE_PAD) - lat(runIdx, C_REF)
+
+PRI train_ok(runIdx, capIdx, minLen) : bOk | pCap, runLen
+' K4 / K7 shape of a reference train: one pad run of minLen .. minLen + BASE_CLKS samples, the flag one rise after
+' the acknowledge, direct reads after pad 0 and flag 1.
+'
+' @param runIdx - run
+' @param capIdx - C_REF or C_REF9
+' @param minLen - the train's base periods x BASE_CLKS
+' @returns bOk - the shape held
+
+' Local Variables:
+' @local pCap - the capture
+' @local runLen - pad run length
+
+  pCap := cap_ptr(runIdx, capIdx)
+  runLen := pad_fall(runIdx, capIdx) - pad_rise(runIdx, capIdx)
+  bOk := edge_count(pCap, LANE_PAD, 0) == 2 and runLen >= minLen and runLen <= minLen + BASE_CLKS
+  bOk := bOk and edge_count(pCap, LANE_FLAG, FLAG_LO) == 1 and rec(runIdx, capIdx, R_POST) == 0 and rec(runIdx, capIdx, R_POSTF) == 1
+
+PRI nco_ok(runIdx) : bOk | pCap, firstOne, iIdx
+' K3: from the NCO capture's first pad 1, NCO_ALT pad samples alternate 1, 0, 1, 0 ...
+'
+' @param runIdx - run
+' @returns bOk - the alternation held
+
+' Local Variables:
+' @local pCap - the NCO capture
+' @local firstOne - its first pad 1
+' @local iIdx - offset from the first 1
+
+  pCap := cap_ptr(runIdx, C_NCO)
+  firstOne := find_level(pCap, LANE_PAD, 0, 1)
+  bOk := firstOne + NCO_ALT <= CAP_SAMPLES
+  if bOk
+    repeat iIdx from 0 to NCO_ALT - 1
+      if smp(pCap, LANE_PAD, firstOne + iIdx) <> ((iIdx & 1) ^ 1)
+        bOk := FALSE
+
+PRI period_pat(pCap, startIdx) : patVal | iIdx
+' The three pad samples of one base period as a number, first sample in the top bit.
+'
+' @param pCap - hub address of the capture
+' @param startIdx - the period's first sample
+' @returns patVal - the pattern
+
+' Local Variables:
+' @local iIdx - sample within the period
+
+  patVal := 0
+  repeat iIdx from 0 to BASE_CLKS - 1
+    patVal := (patVal << 1) | smp(pCap, LANE_PAD, startIdx + iIdx)
+
+' ---------------------------------------------------------------------------
+' records, controls, verdict
+' ---------------------------------------------------------------------------
+PRI print_train(runIdx, capIdx) | pCap
+' Print one train capture: pad and flag edges, L, direct reads, then both lanes' windows.
+'
+' @param runIdx - run
+' @param capIdx - C_REF, C_REF9 or C_ARM
+
+' Local Variables:
+' @local pCap - the capture
+
+  pCap := cap_ptr(runIdx, capIdx)
+  ln_run(runIdx, cap_name(capIdx))
+  ln_s(string(": pad rise "))
+  ln_u(pad_rise(runIdx, capIdx))
+  ln_s(string(" fall "))
+  ln_u(pad_fall(runIdx, capIdx))
+  ln_s(string(" last 1 "))
+  ln_d(last_one(pCap, LANE_PAD))
+  ln_s(string(" ones "))
+  ln_u(ones_in(pCap, LANE_PAD, 0, CAP_SAMPLES))
+  ln_s(string(" pad edges "))
+  ln_u(edge_count(pCap, LANE_PAD, 0))
+  ln_s(string(" ; flag rise "))
+  ln_u(flag_rise(runIdx, capIdx))
+  ln_s(string(" flag edges from 64 "))
+  ln_u(edge_count(pCap, LANE_FLAG, FLAG_LO))
+  ln_s(string(" ; flag - pad fall "))
+  ln_d(lat(runIdx, capIdx))
+  ln_s(string(" ; direct before pad/flag "))
+  ln_u(rec(runIdx, capIdx, R_PRE))
+  ln_u(rec(runIdx, capIdx, R_PREF))
+  ln_s(string(" after "))
+  ln_u(rec(runIdx, capIdx, R_POST))
+  ln_u(rec(runIdx, capIdx, R_POSTF))
+  ln_out()
+  ln_s(string("      pad  "))
+  ln_win(pCap, LANE_PAD)
+  ln_out()
+  ln_s(string("      flag "))
+  ln_win(pCap, LANE_FLAG)
+  ln_out()
+
+PRI print_records() | runIdx, stepIdx, pCap, longIdx
+' Print every record: STEP edges and direct reads, the NCO window, the three trains, the raw ARM capture.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local stepIdx - k
+' @local pCap - a capture
+' @local longIdx - long of a raw capture
+
+  say(string("--- RECORDS (windows: samples 72..167, earliest first; direct = TESTP of P5 (pad) and P4 (IN); XFI = capture ran out) ---"))
+  repeat runIdx from 0 to RUNS - 1
+    ln_run(runIdx, string("STEP pad edge k=0..7:"))
+    repeat stepIdx from 0 to STEPS - 1
+      ln_c(" ")
+      ln_u(step_edge(runIdx, stepIdx, LANE_PAD))
+    ln_s(string(" ; flag-lane edge:"))
+    repeat stepIdx from 0 to STEPS - 1
+      ln_c(" ")
+      ln_u(step_edge(runIdx, stepIdx, LANE_FLAG))
+    ln_s(string(" ; edges pad/flag"))
+    repeat stepIdx from 0 to STEPS - 1
+      ln_c(" ")
+      ln_u(edge_count(cap_ptr(runIdx, stepIdx), LANE_PAD, 0))
+      ln_c("/")
+      ln_u(edge_count(cap_ptr(runIdx, stepIdx), LANE_FLAG, 0))
+    ln_s(string(" ; direct before pad/flag"))
+    repeat stepIdx from 0 to STEPS - 1
+      ln_c(" ")
+      ln_u(rec(runIdx, stepIdx, R_PRE))
+      ln_u(rec(runIdx, stepIdx, R_PREF))
+    ln_s(string(" after"))
+    repeat stepIdx from 0 to STEPS - 1
+      ln_c(" ")
+      ln_u(rec(runIdx, stepIdx, R_POST))
+      ln_u(rec(runIdx, stepIdx, R_POSTF))
+    ln_s(string(" ; XFI "))
+    repeat stepIdx from 0 to NCAP - 1
+      ln_u(rec(runIdx, stepIdx, R_XFI))
+    ln_out()
+    pCap := cap_ptr(runIdx, C_NCO)
+    ln_run(runIdx, string("NCO: pad first 1 at "))
+    ln_u(find_level(pCap, LANE_PAD, 0, 1))
+    ln_s(string(" ; direct before pad/flag "))
+    ln_u(rec(runIdx, C_NCO, R_PRE))
+    ln_u(rec(runIdx, C_NCO, R_PREF))
+    ln_s(string(" ; pad "))
+    ln_win(pCap, LANE_PAD)
+    ln_out()
+    print_train(runIdx, C_REF)
+    print_train(runIdx, C_REF9)
+    print_train(runIdx, C_ARM)
+    ln_run(runIdx, string("ARM raw"))
+    pCap := cap_ptr(runIdx, C_ARM)
+    repeat longIdx from 0 to CAP_LONGS - 1
+      ln_c(" ")
+      ln_h(long[pCap][longIdx])
+    ln_out()
+
+PRI gate(bOk, pKey, runIdx, capIdx)
+' Count and print one failed control.
+'
+' @param bOk - the control held
+' @param pKey - the control's printable key
+' @param runIdx - run
+' @param capIdx - capture
+
+  if bOk == FALSE
+    fail_count++
+    ln_s(string("RIG FAIL: "))
+    ln_s(pKey)
+    ln_s(string(" in run "))
+    ln_u(runIdx + 1)
+    ln_s(string(", capture "))
+    ln_s(cap_name(capIdx))
+    if capIdx < STEPS
+      ln_s(string(" k="))
+      ln_u(capIdx)
+    ln_out()
+
+PRI check_controls() | runIdx, capIdx, pCap, edgePad0, edgeFlag0, fall0, lat0, bIdle
+' Apply K0..K9 to every run.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local capIdx - capture
+' @local pCap - a capture
+' @local edgePad0 - STEP edge(0), pad lane, run 1
+' @local edgeFlag0 - STEP edge(0), flag lane, run 1
+' @local fall0 - REF pad fall, run 1
+' @local lat0 - REF L, run 1
+' @local bIdle - the idle checks of one capture
+
+  say(string("--- CONTROLS ---"))
+  edgePad0 := step_edge(0, 0, LANE_PAD)
+  edgeFlag0 := step_edge(0, 0, LANE_FLAG)
+  fall0 := pad_fall(0, C_REF)
+  lat0 := lat(0, C_REF)
+  repeat runIdx from 0 to RUNS - 1
+    repeat capIdx from 0 to NCAP - 1
+      pCap := cap_ptr(runIdx, capIdx)
+      gate(rec(runIdx, capIdx, R_XFI) == 1, string("K0 CAP (the streamer had not run out its 256 samples)"), runIdx, capIdx)
+      bIdle := all_zero(pCap, LANE_PAD, 0, IDLE_HI) and all_zero(pCap, LANE_FLAG, FLAG_LO, IDLE_HI)
+      bIdle := bIdle and rec(runIdx, capIdx, R_PRE) == 0 and rec(runIdx, capIdx, R_PREF) == 0
+      gate(bIdle, string("K6 IDLE (a lane or a direct read was 1 before the stimulus)"), runIdx, capIdx)
+      if capIdx < STEPS
+        gate(rec(runIdx, capIdx, R_POST) == 1 and rec(runIdx, capIdx, R_POSTF) == 1 and edge_count(pCap, LANE_PAD, 0) == 1 and edge_count(pCap, LANE_FLAG, 0) == 1, string("K1 PATH (a lane did not follow P4 driven low then high)"), runIdx, capIdx)
+        gate(step_edge(runIdx, capIdx, LANE_PAD) == edgePad0 + capIdx and step_edge(runIdx, capIdx, LANE_FLAG) == edgeFlag0 + capIdx, string("K2 STEP (an edge not k samples after run 1's edge(0))"), runIdx, capIdx)
+    gate(nco_ok(runIdx), string("K3 NCO (64 pad samples from the first 1 do not alternate)"), runIdx, C_NCO)
+    gate(train_ok(runIdx, C_REF, FRAME_CLKS), string("K4 REF (not one pad run of 24..27, one flag rise, pad 0 and flag 1 after)"), runIdx, C_REF)
+    gate(pad_fall(runIdx, C_REF) == fall0 and lat(runIdx, C_REF) == lat0, string("K5 REPEAT (REF L or pad fall not run 1's)"), runIdx, C_REF)
+    gate(train_ok(runIdx, C_REF9, FRAME9_CLKS) and lat(runIdx, C_REF9) == lat(runIdx, C_REF) and pad_fall(runIdx, C_REF9) == pad_fall(runIdx, C_REF) + BASE_CLKS, string("K7 FLAG (REF9 not as REF with its fall 3 later and the same L)"), runIdx, C_REF9)
+    pCap := cap_ptr(runIdx, C_ARM)
+    gate(edge_count(pCap, LANE_FLAG, FLAG_LO) == 1 and rec(runIdx, C_ARM, R_POST) == 0 and rec(runIdx, C_ARM, R_POSTF) == 1 and arm_end(runIdx) == pad_fall(runIdx, C_REF), string("K8 ANCHOR (ARM end from its own flag is not REF's pad fall)"), runIdx, C_ARM)
+    gate(ones_in(pCap, LANE_PAD, arm_end(runIdx) - FRAME_CLKS, CAP_SAMPLES) == TRAIN_Y, string("K9 ONES (ARM pad ones from the frame start on not 8)"), runIdx, C_ARM)
+  ln_s(string("  failed controls: "))
+  ln_u(fail_count)
+  ln_out()
+
+PRI classify(runIdx) : clsVal | pCap, endIdx, frameLo, periodIdx, patVal, dVal, bRule, bExample
+' The class of one run, from its ARM capture in the frame its own flag fixes.
+'
+' @param runIdx - run
+' @returns clsVal - CL_*
+
+' Local Variables:
+' @local pCap - the ARM capture
+' @local endIdx - the ARM train's end, ARM flag rise - L
+' @local frameLo - the frame's first sample, end - 24
+' @local periodIdx - base period 0..7
+' @local patVal - that period's pattern
+' @local dVal - D
+' @local bRule - RULE so far
+' @local bExample - EXAMPLE so far
+
+  pCap := cap_ptr(runIdx, C_ARM)
+  endIdx := arm_end(runIdx)
+  frameLo := endIdx - FRAME_CLKS
+  dVal := arm_d(runIdx)
+  bRule := bExample := all_zero(pCap, LANE_PAD, endIdx, CAP_SAMPLES)
+  bRule := bRule and dVal == D_RULE
+  bExample := bExample and dVal == D_EXAMPLE
+  repeat periodIdx from 0 to TRAIN_Y - 1
+    patVal := period_pat(pCap, frameLo + periodIdx * BASE_CLKS)
+    if patVal <> PAT_RULE
+      bRule := FALSE
+    if patVal <> PAT_EXAMPLE
+      bExample := FALSE
+  if bRule
+    clsVal := CL_RULE
+  elseif bExample
+    clsVal := CL_EXAMPLE
+  else
+    clsVal := CL_NEITHER
+
+PRI verdict() | runIdx, clsVal, pCap, endIdx, frameLo, periodIdx, nRule, nExample, nNeither
+' Print each run's D, periods and class, and the one VERDICT line.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local clsVal - the run's class
+' @local pCap - the ARM capture
+' @local endIdx - the ARM train's end
+' @local frameLo - the frame's first sample
+' @local periodIdx - base period
+' @local nRule - runs classed RULE
+' @local nExample - runs classed EXAMPLE
+' @local nNeither - runs classed NEITHER
+
+  say(string("--- CLASSES (L ; ARM end and frame ; D ; base periods earliest first ; pad 1s from end on ; pad 1s before the frame, not classified) ---"))
+  nRule := nExample := nNeither := 0
+  repeat runIdx from 0 to RUNS - 1
+    clsVal := classify(runIdx)
+    case clsVal
+      CL_RULE:
+        nRule++
+      CL_EXAMPLE:
+        nExample++
+      other:
+        nNeither++
+    pCap := cap_ptr(runIdx, C_ARM)
+    endIdx := arm_end(runIdx)
+    frameLo := endIdx - FRAME_CLKS
+    ln_run(runIdx, string(": L "))
+    ln_d(lat(runIdx, C_REF))
+    ln_s(string(" ; end "))
+    ln_d(endIdx)
+    ln_s(string(" frame "))
+    ln_d(frameLo)
+    ln_s(string(".."))
+    ln_d(endIdx - 1)
+    ln_s(string(" ; D "))
+    ln_d(arm_d(runIdx))
+    ln_s(string(" ;"))
+    repeat periodIdx from 0 to TRAIN_Y - 1
+      ln_c(" ")
+      ln_bin(period_pat(pCap, frameLo + periodIdx * BASE_CLKS), BASE_CLKS)
+    ln_s(string(" ; after "))
+    ln_u(ones_in(pCap, LANE_PAD, endIdx, CAP_SAMPLES))
+    ln_s(string(" ; before "))
+    ln_u(ones_in(pCap, LANE_PAD, IDLE_HI, frameLo))
+    ln_s(string(" ; "))
+    say(class_name(clsVal))
+  ln_s(string("  RULE "))
+  ln_u(nRule)
+  ln_s(string(" ; EXAMPLE "))
+  ln_u(nExample)
+  ln_s(string(" ; NEITHER "))
+  ln_u(nNeither)
+  ln_s(string(" ; of "))
+  ln_u(RUNS)
+  ln_out()
+  ln_s(string("VERDICT VO-J-091: "))
+  if nRule == RUNS
+    ln_s(string("READING-RULE - with X = $0002_0003 each base period reads 1-0-0, high on its first clock (the rule, silicon-doc-text.txt:3972, :3974)"))
+  elseif nExample == RUNS
+    ln_s(string("READING-EXAMPLE - with X = $0002_0003 each base period reads 0-0-1, high on its last clock (the example, silicon-doc-text.txt:3980)"))
+  else
+    ln_s(string("INCONCLUSIVE - the runs are not all one reading (class counts, D, period patterns and raw captures above)"))
+  ln_out()
+
+PRI report()
+' Print the records, gate on the controls, decide.  Single exit.
+'
+
+  print_records()
+  say(string(" "))
+  check_controls()
+  say(string(" "))
+  if fail_count <> 0
+    say(string("NO VERDICT: a control failed (see RIG FAIL lines above); the records are printed for diagnosis only"))
+  else
+    verdict()
+
+{ ENGINE -- one capture in a fresh cog; PTRA = @blk on entry.
+  Pins P4 and P5 only.  No debug() here (DEBUG_COGS excludes this cog anyway).
+  Reads BK_KIND, BK_WR, BK_WX, BK_WY, BK_K, BK_ADDR; writes BK_PRE, BK_PREF, BK_POST, BK_POSTF, BK_XFI, then BK_DONE
+  last, then stops itself.  WRFAST is the last hub instruction before the stimulus; from the first WAITCT1 (T0) every
+  step is a cog-RAM instruction at a CT1 target, so XINIT, the enable, the acknowledge and the stimulus stand at fixed
+  clocks from one another in every capture.  Conditional instructions take their clocks whether or not they execute,
+  so the plain and smart kinds share the timed section's timing up to the stimulus branch.
+  The record registers are DAT longs of 0, so every COGINIT loads them as 0.
+}
+DAT             org     0        ' ---- Engine ----
+engine          rdlong  kind_, ptra[BK_KIND]
+                rdlong  wr_, ptra[BK_WR]
+                rdlong  wx_, ptra[BK_WX]
+                rdlong  wy_, ptra[BK_WY]
+                rdlong  k_, ptra[BK_K]
+                rdlong  addr_, ptra[BK_ADDR]
+
+                ' SET UP: P4 held in reset while configured; P5 a plain input whose A is P4's read state
+                dirl    #PIN_SRC
+                dirl    #PIN_MON
+                wrpin   mon_, #PIN_MON
+                wrpin   wr_, #PIN_SRC
+                test    kind_                   wz      ' Z = 1: plain kind ; Z = 0: smart kind
+        if_nz   wxpin   wx_, #PIN_SRC
+        if_nz   wypin   #0, #PIN_SRC            ' Y = 0: the smart pin outputs low until the stimulus
+        if_z    drvl    #PIN_SRC                ' plain kind: P4 driven low before the capture
+                wrfast  #0, addr_
+
+                ' TIMED: T0 = XINIT ; T0 + EN = enable ; + ACK = acknowledge and direct reads ; + STIM + k = stimulus
+                getct   t_
+                add     t_, lead0_
+                addct1  t_, #0
+                waitct1
+                xinit   cap_, #0                ' T0: 256 samples of P4's and P5's IN, one per clock
+                add     t_, #EN_CLKS
+                addct1  t_, #0
+                waitct1
+                drvl    #PIN_SRC                ' T0 + 16: DIR high (the smart pin leaves reset); OUT low
+                add     t_, #ACK_CLKS
+                addct1  t_, #0
+                waitct1
+        if_nz   akpin   #PIN_SRC                ' T0 + 48: lower the smart pin's IN
+                waitx   #ACK_WAIT
+                testp   #PIN_MON                wc
+        if_c    mov     pre_, #1                ' direct read of P4's pad through P5, before the stimulus
+                testp   #PIN_SRC                wc
+        if_c    mov     pref_, #1               ' direct read of P4's IN, before the stimulus
+                add     t_, #STIM_CLKS
+                add     t_, k_
+                addct1  t_, #0                  ' CT1 = the stimulus, T0 + 96 + k
+        if_nz   jmp     #.smart
+                waitct1
+                drvh    #PIN_SRC                ' plain stimulus: P4 high
+                jmp     #.after
+.smart          waitct1
+                wypin   wy_, #PIN_SRC           ' smart stimulus: Y written
+
+.after          waitx   tail_
+                pollxfi                         wc
+        if_c    mov     xfi_, #1                ' the capture ran out of samples
+                waitx   drain_
+                xstop
+                testp   #PIN_MON                wc
+        if_c    mov     post_, #1               ' direct read of the pad after the capture
+                testp   #PIN_SRC                wc
+        if_c    mov     postf_, #1              ' direct read of P4's IN after the capture
+
+                ' RELEASE: P4 into reset and both pins back to normal mode
+                dirl    #PIN_SRC
+                wrpin   #0, #PIN_SRC
+                wrpin   #0, #PIN_MON
+
+                wrlong  pre_, ptra[BK_PRE]
+                wrlong  pref_, ptra[BK_PREF]
+                wrlong  post_, ptra[BK_POST]
+                wrlong  postf_, ptra[BK_POSTF]
+                wrlong  xfi_, ptra[BK_XFI]
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   id_
+                cogstop id_
+
+mon_            long    MON_WORD
+cap_            long    CAP_WORD
+lead0_          long    LEAD0_CLKS
+tail_           long    TAIL_CLKS
+drain_          long    DRAIN_CLKS
+pre_            long    0
+pref_           long    0
+post_           long    0
+postf_          long    0
+xfi_            long    0
+
+kind_           res     1
+wr_             res     1
+wx_             res     1
+wy_             res     1
+k_              res     1
+addr_           res     1
+t_              res     1
+id_             res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
