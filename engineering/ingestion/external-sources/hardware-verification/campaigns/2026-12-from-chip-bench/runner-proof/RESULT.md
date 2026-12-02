@@ -179,6 +179,17 @@ loaded). Control: the runner before this fix fails 20 assertions, among them S16
 The new END and program-output tests applied to the seven real logs give BV-00 END no /
 output yes, BV-01 and BV-07 END yes, the two no-device logs END no / output no.
 
+## Pilot attempt 4 (bench Mac, 2026-12-02 00:13): runner proven on hardware
+
+`run-summary.md`, run 2026-12-02 00:13:26 (runner at 775c84fd): builds 9,539 / 13,267 / 16,751
+bytes; BV-00 exit 124, END found no, **PASS: control held (no END)**, its two header lines in
+`logs/headless_261202-001327.log`; BV-01 (loaded straight after the hung BV-00) and BV-07 exit 0,
+END found yes, PASS. `Finished manifest-pilot.txt: 0 line(s) failed.`
+
+The log-tail loss repeated exactly: BV-01's verdict line cut at the same character
+(`… silicon-doc-text.txt:20`), its marker line absent; BV-07's marker line logged as `Cog0  === `.
+Deterministic, so a terminal behaviour, not chance. Open with Stephen.
+
 ## Still not measured
 
 - The real `pnut-term-ts`: its exit codes, the log directory and file naming,
