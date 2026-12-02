@@ -65,6 +65,25 @@ CHECKS
     8  no `##` section header outlives every finding it names   (dead scaffolding)
     9  no live finding sits under a header that does not name it (mis-filed entry)
    10  a finding's HEADLINE status agrees with its body `**Status:**` line
+   11 every EF / XF ledger entry that names a VO row is named by that row's Status
+      (VO register only)
+
+CHECK 11 — THE LEDGER NAMES A ROW, THE ROW MUST NAME THE LEDGER
+    The verification-opportunities register says that the change which accepts an
+    EF citing a VO id flips that row to `DONE → EF-NNN`. Nothing forced it: rows
+    drifted for weeks behind the entries that answered them. When the register
+    audited carries a VO series, the tool also reads `P2-EMPIRICAL-FINDINGS.md` and
+    `EXTERNAL-HARDWARE-FINDINGS.md` from the register's own folder, takes every
+    `### EF-NNN` / `### XF-NNN` entry, and for each `VO-J-` / `VO-X-` / `VO-P-` id
+    its body names, requires the Status cell of that row to name the entry (as
+    `DONE → EF-NNN`, or as context, e.g. `context: XF-002`). A `DONE` anywhere in
+    the cell is NOT enough: a row with one arm done would mask a later entry that
+    was never flipped. The entry is matched by number as a whole token, so `EF-23`
+    never satisfies `EF-235`. A VO id an entry names that has no row in the register
+    is a violation, not a skip -- a check that skips what it cannot parse cannot
+    fail. For the real register (`VERIFICATION-OPPORTUNITIES.md`) an unreadable
+    ledger is itself a violation. A mention counts exactly as an answer does: the
+    row must say which.
 
 CHECK 10 — THE UNDERSTATING DIRECTION  (learned 2026-08-21, from F-271)
     4b catches a headline claiming MORE than the status token supports. Nothing
@@ -639,6 +658,76 @@ def guardrail_ids(lines):
 
 
 
+# THE LEDGERS A QUEUE ROW MUST ANSWER TO (check 11), read from the register's folder.
+LEDGER_FILES = (("EF", "P2-EMPIRICAL-FINDINGS.md"), ("XF", "EXTERNAL-HARDWARE-FINDINGS.md"))
+QUEUE_REGISTER_NAME = "VERIFICATION-OPPORTUNITIES.md"
+VO_ID = re.compile(r"\bVO-[JXP]-\d+\b")
+LEDGER_ENTRY = re.compile(r"^#{2,4}\s+((?:EF|XF)-(?:\d+|H\d+))\b")
+
+
+def ledger_entries(path):
+    """{entry id: set of VO ids its body names} for one EF / XF ledger.
+
+    An entry runs from its `###` heading to the next heading of any level, so a
+    VO id quoted in an unrelated section is not charged to the entry above it."""
+    out, cur = {}, None
+    for ln in open(path, encoding="utf-8").read().splitlines():
+        if re.match(r"^#{1,6}\s", ln):
+            m = LEDGER_ENTRY.match(ln)
+            cur = m.group(1) if m else None
+            if cur:
+                out.setdefault(cur, set())
+        if cur:
+            out[cur].update(VO_ID.findall(ln))
+    return out
+
+
+def names_entry(cell, entry):
+    """True when a Status cell names the ledger entry, matched by number as a whole
+    token (`EF-23` does not name `EF-235`; `EF-065` and `EF-65` are one entry)."""
+    pre, num = entry.rsplit("-", 1)
+    if num.isdigit():
+        num = "0*" + str(int(num))
+    else:
+        num = re.escape(num)
+    return re.search(r"(?<![\w-])" + re.escape(pre) + "-" + num + r"(?!\w)",
+                     cell or "") is not None
+
+
+def ledger_flip_violations(reg, blocks, say):
+    """Check 11: [(kind, message)] for every EF / XF entry naming a VO row whose
+    Status cell does not name that entry, or naming a VO id that has no row."""
+    folder = os.path.dirname(os.path.abspath(reg))
+    required = os.path.basename(reg) == QUEUE_REGISTER_NAME
+    rows = {b["id"]: b for b in blocks}
+    viol, pairs, read = [], 0, 0
+    for _fam, name in LEDGER_FILES:
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path):
+            if required:
+                viol.append(("ledger-unreadable",
+                             f"{name} is not in the register's folder — the check that the "
+                             f"rows name their ledger entries could not run"))
+            continue
+        read += 1
+        for entry, vos in sorted(ledger_entries(path).items()):
+            for vo in sorted(vos):
+                pairs += 1
+                row = rows.get(vo)
+                if row is None:
+                    viol.append(("ledger-names-unparsed-row",
+                                 f"{entry} ({name}) names {vo}, which is not a row this gate "
+                                 f"parsed — an unparsed row cannot be verified"))
+                elif not names_entry(row.get("status_cell"), entry):
+                    viol.append(("ledger-entry-not-in-row",
+                                 f"{entry} ({name}) names {vo}, but {vo}'s Status "
+                                 f"(:{row['line']}) does not name {entry} — flip the row to "
+                                 f"`DONE → {entry}` if the entry answers it, or name it as "
+                                 f"context (`context: {entry}`) if it only mentions it"))
+    say(f"ledger -> VO rows : {read} ledger(s) read, {pairs} entry/row pair(s) checked")
+    return viol
+
+
 def negative_control():
     """A check that cannot fail has not been verified, it has been RUN.
 
@@ -979,6 +1068,70 @@ def negative_control():
         ok &= good
         print(f"  [{'PASS' if good else 'FAIL'}] {label}: exit={rc}")
 
+    # CHECK 11: a queue register read beside its EF / XF ledgers. Each case builds a
+    # folder, so the register has siblings to read.
+    vo_head = ("**Next VO-J ID: `VO-J-003`** · **Next VO-X ID: `VO-X-001`** · "
+               "**Next VO-P ID: `VO-P-003`**\n\n"
+               "| ID | Verifies | Status |\n|----|----|----|\n")
+    flip_cases = [
+        ("check 11, row flipped `DONE → EF-005` for the entry naming it — MUST BE CLEAN",
+         vo_head + "| **VO-J-001** | a | **DONE → EF-005** (2026-01-01) |\n"
+                   "| **VO-J-002** | b | **PLANNED** |\n| **VO-P-001** | c | **SPECIFIED** |\n"
+                   "| **VO-P-002** | d | **SPECIFIED** |\n",
+         "**Next EF ID: `EF-006`**\n\n### EF-005 · a fact — `CONFIRMED`\n\nanswers VO-J-001.\n",
+         False),
+        ("check 11, row still PLANNED while an entry names it — MUST FAIL",
+         vo_head + "| **VO-J-001** | a | **PLANNED** |\n| **VO-J-002** | b | **PLANNED** |\n"
+                   "| **VO-P-001** | c | **SPECIFIED** |\n| **VO-P-002** | d | **SPECIFIED** |\n",
+         "**Next EF ID: `EF-006`**\n\n### EF-005 · a fact — `CONFIRMED`\n\nanswers VO-J-001.\n",
+         True),
+        ("check 11, a DONE for an EARLIER entry does not cover a later one — MUST FAIL",
+         vo_head + "| **VO-J-001** | a | **DONE → EF-004** |\n| **VO-J-002** | b | **PLANNED** |\n"
+                   "| **VO-P-001** | c | **SPECIFIED** |\n| **VO-P-002** | d | **SPECIFIED** |\n",
+         "**Next EF ID: `EF-006`**\n\n### EF-004 · a fact — `CONFIRMED`\n\nanswers VO-J-001.\n"
+         "### EF-005 · a fact — `CONFIRMED`\n\nalso VO-J-001.\n", True),
+        ("check 11, `EF-50` in the row does not name `EF-5` — MUST FAIL",
+         vo_head + "| **VO-J-001** | a | **DONE → EF-50** |\n| **VO-J-002** | b | **PLANNED** |\n"
+                   "| **VO-P-001** | c | **SPECIFIED** |\n| **VO-P-002** | d | **SPECIFIED** |\n",
+         "**Next EF ID: `EF-51`**\n\n### EF-5 · a fact — `CONFIRMED`\n\nanswers VO-J-001.\n"
+         "### EF-50 · a fact — `CONFIRMED`\n\nanswers VO-J-001.\n", True),
+        ("check 11, an open row that names the entry as context — MUST BE CLEAN",
+         vo_head + "| **VO-J-001** | a | **PLANNED**; context: XF-001 |\n"
+                   "| **VO-J-002** | b | **PLANNED** |\n| **VO-P-001** | c | **SPECIFIED** |\n"
+                   "| **VO-P-002** | d | **SPECIFIED** |\n",
+         "**Next XF ID: `XF-002`**\n\n### XF-001 · a fact — `SCOPED`\n\nbears on VO-J-001.\n",
+         False),
+        ("check 11, an entry naming a VO id that has NO row — MUST FAIL",
+         vo_head + "| **VO-J-001** | a | **PLANNED** |\n| **VO-J-002** | b | **PLANNED** |\n"
+                   "| **VO-P-001** | c | **SPECIFIED** |\n| **VO-P-002** | d | **SPECIFIED** |\n",
+         "**Next EF ID: `EF-002`**\n\n### EF-001 · a fact — `CONFIRMED`\n\nnames VO-J-099.\n",
+         True),
+        ("check 11, the next section's intro is not charged to the entry above — MUST BE CLEAN",
+         vo_head + "| **VO-J-001** | a | **PLANNED** |\n| **VO-J-002** | b | **PLANNED** |\n"
+                   "| **VO-P-001** | c | **SPECIFIED** |\n| **VO-P-002** | d | **SPECIFIED** |\n",
+         "**Next EF ID: `EF-002`**\n\n### EF-001 · a fact — `CONFIRMED`\n\nbody\n\n"
+         "## A later campaign (VO-J-001)\n\nintro naming VO-J-001.\n", False),
+    ]
+    for label, vo_text, ledger_text, want_fail in flip_cases:
+        with tempfile.TemporaryDirectory() as folder:
+            reg_path = os.path.join(folder, QUEUE_REGISTER_NAME)
+            with open(reg_path, "w", encoding="utf-8") as fh:
+                fh.write(vo_text)
+            fam = "XF" if "XF-001" in ledger_text else "EF"
+            with open(os.path.join(folder, dict(LEDGER_FILES)[fam]), "w",
+                      encoding="utf-8") as fh:
+                fh.write(ledger_text)
+            other = dict(LEDGER_FILES)["XF" if fam == "EF" else "EF"]
+            with open(os.path.join(folder, other), "w", encoding="utf-8") as fh:
+                fh.write("**Next " + ("EF" if fam == "XF" else "XF") + " ID: `X-001`**\n")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = _audit_register(reg_path, [], quiet=True, sweep_rev=None,
+                                     extra_series=[])
+        good = (rc != 0) == want_fail
+        ok &= good
+        print(f"  [{'PASS' if good else 'FAIL'}] {label}: exit={rc}")
+
     # "The file was not examined at all" must be a DISTINCT non-zero exit, not a
     # pass and not an ordinary violation -- the standing lesson from the
     # digit-density gate, which shipped able to exit 0 having measured nothing.
@@ -1239,6 +1392,10 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
                      f"{fid} (:{ln}) is closed but still in a register that declares "
                      f"it carries OPEN work only — sweep it to an archive"))
 
+    # --- 11: every ledger entry naming a VO row is named by that row ------------
+    if set(counters) & set(SUBSERIES_ROOTS):
+        viol.extend(ledger_flip_violations(reg, blocks, say))
+
     # --- 6: no allocated ID went silent -----------------------------------------
     # Per series, so an F gap is never masked by a G that happens to share a number.
     live_ids = {canon(f) for f in seen}
@@ -1339,6 +1496,7 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
     print(f"\nVIOLATIONS ({len(viol)}) — {reg}")
     order = ["sweep-lost-content", "duplicate-id", "counter-behind", "no-counter",
              "no-entries", "unknown-class", "unknown-outcome", "declared-unallocated-but-live", "id-went-silent", "dangling-archive", "no-status", "closed-but-live",
+             "ledger-unreadable", "ledger-names-unparsed-row", "ledger-entry-not-in-row",
              "status-disagrees-with-body", "orphaned-section", "section-scope-drift",
              "status-hygiene"]
     for kind in order:
