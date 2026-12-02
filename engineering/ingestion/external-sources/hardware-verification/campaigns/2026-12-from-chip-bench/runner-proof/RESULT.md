@@ -144,6 +144,41 @@ open '../tests/build/<name>.bin'`; the runner stopped before any load, as design
   three build (9,539 / 13,267 / 16,751 bytes, equal to `RUN-SHEET-PILOT.md`), exit 0,
   sources folder unchanged.
 
+## Pilot attempts 2 and 3 (bench Mac, 2026-12-01 23:41): builds good, END detection wrong
+
+Builds: 9,539 / 13,267 / 16,751 bytes, equal to `RUN-SHEET-PILOT.md`. Attempt 2 ran with the
+board unpowered: exit 3 "No Propeller v2 device found", the retry was stopped with Ctrl+C,
+and the runner went on to lines 24 and 25. Attempt 3: BV-00 exit 124 after 30 s with its two
+header lines logged and nothing after them, recorded **FAIL: control did not hold (END
+found)**; BV-01 and BV-07 exit 0, PASS.
+
+Measured on pnut-term-ts v1.1.2 (logs `bench/logs/headless_261201-2341*.log`):
+
+- **Every log's header names the marker:** line 4 is `End Markers: "=== END ==="`. The
+  runner's `grep -F "=== END ==="` over the whole log therefore found END in every log,
+  including BV-00's and the two with no device. BV-00's control itself held.
+- **`--end-marker` is honoured:** on the marker the terminal logs `[SYSTEM] End marker
+  "=== END ===" detected - initiating shutdown` and exits 0.
+- **The log loses its tail on end-marker shutdown:** BV-07's marker line is logged as
+  `Cog0  === `; BV-01's verdict line is cut mid-sentence and its marker line is absent.
+  Open with Stephen (fix the terminal, or work around in the programs).
+- **A hung program is replaced by the next RAM load:** BV-01 loaded straight after BV-00's
+  timeout and ran to its end (the pilot's RAM-load question).
+- **Ctrl+C reaches the terminal, which exits 0;** bash then went on to the next line.
+- Program output lines are `[<timestamp>] Cog<n>  <text>` (two spaces after the cog).
+
+Fixes in `run-bench.sh`: END is found only from the terminal's `[SYSTEM] End marker "…"
+detected` line or a program line that is exactly the marker; the no-END control's
+"no output" test asks for a program line, not a non-empty file (the header makes every
+log non-empty); a trapped Ctrl+C stops the run with a `STOP: interrupted (Ctrl+C)` row and
+a resume hint. The stub terminal now writes the measured log shape (header, `[SYSTEM]`
+lines, `Cog0` lines, a cut-short marker line plus the detection line) and models Ctrl+C by
+signalling its parent. Suite: 114/114 under bash and `bash --posix` (S17: a whole marker
+line is END, the header alone is not; S18: Ctrl+C stops at line 1 and line 2 is never
+loaded). Control: the runner before this fix fails 20 assertions, among them S16's BV-00.
+The new END and program-output tests applied to the seven real logs give BV-00 END no /
+output yes, BV-01 and BV-07 END yes, the two no-device logs END no / output no.
+
 ## Still not measured
 
 - The real `pnut-term-ts`: its exit codes, the log directory and file naming,

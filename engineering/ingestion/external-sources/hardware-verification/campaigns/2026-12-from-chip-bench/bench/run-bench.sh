@@ -36,6 +36,10 @@ DEVICE=""
 FROM=1
 FAILS=0
 RC=0
+INTERRUPTED=0
+# A trap (not the default) lets bash finish waiting for the terminal, then
+# record the interrupt and stop with a resume hint.
+trap 'INTERRUPTED=1' INT
 
 say() { printf '%s\n' "$*"; }
 note() { printf '%s\n' "$*" >> "$SUMMARY"; }
@@ -335,10 +339,19 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
     TMO=$2
     EXPECT=$3
 
+    if [ "$INTERRUPTED" -eq 1 ]; then
+        stop_run "$N" "Interrupted with Ctrl+C before this line ran."
+    fi
     ATTEMPT=0
     while :; do
         BEFORE=$(newest_log)
         run_once "$BIN" "$TMO"
+        if [ "$INTERRUPTED" -eq 1 ]; then
+            # Ctrl+C reaches the terminal too, which then exits 0: stop here
+            # rather than read its log as a result.
+            row "$N" "$BIN" "$EXPECT" "$RC" - "$(newest_log)" "STOP: interrupted (Ctrl+C)"
+            stop_run "$N" "Interrupted with Ctrl+C. Not a chip result."
+        fi
         if [ "$RC" -eq 3 ] && [ "$ATTEMPT" -eq 0 ]; then
             ATTEMPT=1
             note ""
@@ -383,7 +396,13 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
         FAILS=$((FAILS + 1))
         continue
     fi
-    if grep -F -q "$END_MARKER" "$LOG"; then
+    # Every log's header names the marker ('End Markers: "=== END ==="'), so
+    # a plain search finds it in every log. END is found only from the
+    # terminal's own detection line, or from a program line that is exactly
+    # the marker. (pnut-term-ts v1.1.2 cuts the marker line short when it
+    # stops on it, so the detection line is the one that is always there.)
+    if grep -F -q "[SYSTEM] End marker \"$END_MARKER\" detected" "$LOG" ||
+        awk -v m="$END_MARKER" '{ sub(/\r$/, "") } $0 ~ /\] Cog[0-7]  / { t = $0; sub(/^.*\] Cog[0-7]  /, "", t); if (t == m) f = 1 } END { exit !f }' "$LOG"; then
         FOUND=yes
     else
         FOUND=no
@@ -400,8 +419,9 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
             row "$N" "$BIN" "$EXPECT" "$RC" yes "$LOG" "FAIL: control did not hold (END found)"
             say "Line $N $BIN: FAIL control did not hold (END found)."
             FAILS=$((FAILS + 1))
-        elif [ -z "$(tr -d ' \t\r\n' < "$LOG")" ]; then
-            # an empty log shows nothing: a dead link looks the same as a hang
+        elif ! grep -E -q '\] Cog[0-7]  ' "$LOG"; then
+            # no program line (only the terminal's own header and [SYSTEM]
+            # lines): a dead link looks the same as a hang
             row "$N" "$BIN" "$EXPECT" "$RC" no "$LOG" "FAIL: no output (dead link, control not shown)"
             say "Line $N $BIN: FAIL no output (dead link, control not shown)."
             FAILS=$((FAILS + 1))
