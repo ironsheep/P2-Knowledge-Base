@@ -21,6 +21,12 @@ versioned file), the instructions and modes under test, why the test was needed,
 possible outcome with what each would mean. The rig review checks it (§2). Reaches every task that writes or
 fixes a program: «#530» (applied to BV-00, BV-01 and BV-07 the same day), «#531» … «#535», «#537», «#541».
 
+**Revision 2026-12-02 (cause 6 — an owner-initiated addition: the end sentinel is the very last output, Standing
+rulings).** `=== END ===` is the very last thing any `debug()` in a program puts out, from any cog. Checked in the
+pilot programs (one `debug()` record in `ln_out()`, `DEBUG_COGS = %0000_0001`, every engine cog stops itself before
+`finish()`, which idles in an empty `repeat`): they already comply. Reaches «#544»–«#551» except the analyses
+(written into each task and its rig-review list, and into «#549»'s staging check).
+
 ## Resolved questions
 
 3. **How the programs reach the bench** — resolved 2026-12-01. Stephen: "Tracking anything, we track the source.
@@ -93,6 +99,10 @@ fixes a program: «#530» (applied to BV-00, BV-01 and BV-07 the same day), «#5
   understand what we're doing and that it can be verified by an external reviewer." Governs §2 and every program.
 - **End-of-run marker**, Stephen 2026-11-09 (memory `reference_debug_session_end_mechanisms`): on terminal v1.1.1
   neither `debug("DEBUG_END_SESSION")` nor `debug(DEBUG_END_SESSION)` ended the session. Governs §3.
+- **The end sentinel is the very last output**, Stephen 2026-12-02: "make sure the end sentinel is the very last
+  anything put out in debug()". `=== END ===` is sent by the one reporting cog after every other cog has stopped or
+  is kept silent by `DEBUG_COGS`, and nothing follows it from any cog (`finish()` idles in an empty `repeat`).
+  Governs §2 and every program; the rig review checks it.
 
 ## Entry state (measured 2026-12-01 at `811ea7bc`)
 
@@ -169,7 +179,8 @@ remaining range. *Error:* a timing assumed rather than cited is an inference and
 **Why.** One program per rig family, each with lettered arms, as the evidence-trust campaign ran (Visit 1: ten
 programs). Every program: pins only from P0–P15 and P32–P47, named in a CON; a known-good clock line (the
 campaign's `_clkfreq`); every program except the BV-00 control sends every terminal path through one `finish()`
-that prints the program's verdict lines and then `=== END ===` as its last line. This reuses the `finish()` shape
+that prints the program's verdict lines and then `=== END ===` as its last line, the very last debug output from
+any cog (Standing rulings, 2026-12-02). This reuses the `finish()` shape
 of `campaigns/2026-10-p2kb-close-out/tests/test-vo-s304-pwm-x-zero-fields.spin2:265-272` **without its
 `debug("DEBUG_END_SESSION")` line and comment**: the runner keys on the `=== END ===` text, since no
 `DEBUG_END_SESSION` form ended a session on terminal v1.1.1 (Standing rulings);
