@@ -292,8 +292,10 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
     _src=$1
     _bin="$BUILD_DIR/$(basename "$_src" .spin2).bin"
     rm -f "$_bin"
-    say "+ pnut-ts -d -o $_bin $_src"
-    _cout=$(pnut-ts -d -o "$_bin" "$_src" 2>&1 < /dev/null)
+    # pnut-ts resolves a relative -o path against the source file's folder,
+    # not the current one, so the output path is given absolute.
+    say "+ pnut-ts -d -o $PWD/$_bin $_src"
+    _cout=$(pnut-ts -d -o "$PWD/$_bin" "$_src" 2>&1 < /dev/null)
     _crc=$?
     if [ "$_crc" -ne 0 ] || [ ! -s "$_bin" ]; then
         BUILD_FAILS=$((BUILD_FAILS + 1))

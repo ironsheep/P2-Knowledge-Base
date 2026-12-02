@@ -119,11 +119,36 @@ scratchpad; `bench/run-bench.sh` was never altered by it.
   run, is the check for bash-4 constructs. The new code uses `awk -F`, `wc -c`,
   `tr -d`, `basename`, `rm -f` and `mkdir -p`, all in BSD userland.
 
+## Pilot attempt 1 (bench Mac, 2026-12-01 23:37): every build failed, nothing loaded
+
+`run-summary.md` (Darwin 25.6.0 arm64, pnut-term-ts v1.1.2, PNut-TS v1.55.12): all three
+lines `BUILD FAILED (pnut-ts exit 1)`, each with `error:ENOENT: no such file or directory,
+open '../tests/build/<name>.bin'`; the runner stopped before any load, as designed.
+
+- **Cause, measured.** pnut-ts 1.55.12 resolves a relative `-o` path against the
+  *source file's* folder, not the current one. Reproduced in the container: from a
+  `bench/` folder, `pnut-ts -d -o build/a.bin ../tests/test-bv-01-getbrk-ct.spin2` exits 1;
+  the same with `-o "$PWD/build/a.bin"` exits 0 and writes 13,267 bytes into `bench/build/`.
+- **Why the stub proof missed it.** The stub `pnut-ts` wrote `-o` relative to the
+  current folder, an assumption about the real compiler that was never measured. The
+  real compiler was never run on the `bench/` + `../tests/` layout before the pilot.
+- **Fix.** `run-bench.sh` passes `-o "$PWD/$_bin"` (the build loop; `$_bin` stays
+  relative for the load step, which runs in `bench/`). The stub now resolves a relative
+  `-o` against the source's folder and fails with ENOENT when that folder is missing, as
+  the real compiler does.
+- **Re-proof.** Suite against the fixed runner: 108/108 under bash and `bash --posix`
+  (one assertion added: the `.bin` lands in `bench/build/`, and no `tests/build/` is
+  created). Control: the unfixed runner against the corrected stub fails 10 assertions,
+  exit 1, among them S16, the pilot manifest. The fixed runner with the **real** pnut-ts
+  1.55.12 and only the terminal stubbed, on a copy of the `bench/` + `tests/` layout: all
+  three build (9,539 / 13,267 / 16,751 bytes, equal to `RUN-SHEET-PILOT.md`), exit 0,
+  sources folder unchanged.
+
 ## Still not measured
 
 - The real `pnut-term-ts`: its exit codes, the log directory and file naming,
   `-n`, whether `--end-marker` is honoured, and a hung BV-00 replaced by the next load.
-- The real `pnut-ts` on macOS: that `-V` and `-o build/<name>.bin` behave as they did
-  on Linux 1.55.12, and that the `.bin` it builds there is the size the run sheets expect.
+- That the `.bin` pnut-ts builds on macOS is the size the run sheets expect (pilot
+  attempt 2 records it). `-V` measured on the Mac: `PNut-TS: v1.55.12`.
 - The `wc -c`, `awk` and `tr` output formats on BSD (the code strips `wc`'s padding
   and does not rely on a particular awk beyond `-F` and `-v`).
