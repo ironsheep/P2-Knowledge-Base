@@ -188,7 +188,26 @@ END found yes, PASS. `Finished manifest-pilot.txt: 0 line(s) failed.`
 
 The log-tail loss repeated exactly: BV-01's verdict line cut at the same character
 (`… silicon-doc-text.txt:20`), its marker line absent; BV-07's marker line logged as `Cog0  === `.
-Deterministic, so a terminal behaviour, not chance. Open with Stephen.
+Deterministic, so a terminal behaviour, not chance. Filed as `DRAFTS/PNUT-TS-PUNCH-LIST.md` item 19;
+worked around in the programs (next section).
+
+## Pilot attempt 5 (bench Mac, 2026-12-02 00:28): the end-of-report line keeps the log whole
+
+Programs at 73385f37: `finish()` prints `--- end of report: N lines above ---`, waits 100 ms, then
+`=== END ===`. `run-summary.md`, run 2026-12-02 00:28:31: builds 9,539 / 13,335 / 16,819 bytes (equal to
+`RUN-SHEET-PILOT.md`); BV-00 PASS control held (exit 124, no END); BV-01 and BV-07 exit 0, END found, PASS;
+0 lines failed.
+
+- BV-01 (`logs/headless_261202-002902.log`): the verdict line is logged whole for the first time
+  (`… silicon-doc-text.txt:2040, :2042)`), then `--- end of report: 82 lines above ---`; the log holds 82
+  report lines from the title line up to it. Readings unchanged: READING-EVENT-NUMBERS, 10 of 10.
+- BV-07 (`logs/headless_261202-002903.log`): `--- end of report: 160 lines above ---`, 160 report lines
+  logged. Reading unchanged: READING-RULE, 10 of 10.
+- The marker line itself is still not logged; the terminal's `[SYSTEM] End marker … detected` line follows
+  the fixed line by 97 ms in both logs, which is what the runner reads.
+
+Before (attempts 3 and 4, old ending) the last verdict line was cut and the count could not be checked;
+after, every report line is present and the counts match. The workaround holds on this terminal.
 
 ## Still not measured
 
