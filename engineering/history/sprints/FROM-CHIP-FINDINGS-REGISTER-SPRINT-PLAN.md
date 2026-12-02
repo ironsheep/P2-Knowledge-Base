@@ -1,4 +1,5 @@
 # From-Chip study findings — register sprint plan
+Closed: 2026-12-01 - audit: engineering/history/sprints/2026-12-01-FROM-CHIP-FINDINGS-REGISTER-CLOSEOUT.md
 
 **Opened:** 2026-12-01 · **Head:** ingestion (`active_element` `ingestion:from-chip-fixes`) · **Status:** Planning
 Gate met 2026-12-01 (three audit rounds); STARTED 2026-12-01 (§ Sprint start); tasked 2026-12-01 («#522»–«#526»,
