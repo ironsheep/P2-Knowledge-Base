@@ -1,0 +1,2493 @@
+'' =============================================================================
+''
+''   File....... test-bv-06-streamer-events.spin2
+''   Purpose.... The streamer's start, NCO phase and rate, and its XMT, XFI and XRO event flags, on SILICON, five
+''               arms, no pins: four from-Chip hints (XZERO / XCONT given to an idle streamer, SETXFRQ during a
+''               command, a poll near its event, and XSTOP, an XINIT over a buffered command and a rate above
+''               $8000_0000).
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Each arm asks one question about the streamer that no formal document answers and no accepted bench entry has
+  measured (for a partly-answered hint, only its remainder).  Every streamer command here is D = $4000_0000 +
+  count: an immediate mode (SD:1327) with no DAC channel (D[27:24] = %0000, SD:1421) and no pin output (D[23] =
+  0, SD:1439), the form EF-195..EF-197 ran.  No pin or DAC is driven and the streamer moves no hub data.  Every
+  time is a GETCT stamp in the engine cog, around the command and the WAITXFI or POLLxxx that follows it.
+  The instructions under test, by arm:
+    S  XZERO and XCONT given to an idle streamer (its last command run out): do they start on the clock XINIT
+       does?  SD:1407 says only that with the count run down to 0 "there is no waiting"; EF-197 measured that
+       they return in 2 clocks.  Neither says when the command itself starts.
+    P  XCONT given to an idle streamer: does it go on from the NCO phase the last command left, and is that
+       phase held while idle?  SD:1411 says XCONT "does not affect the phase accumulator", SD:1409 that XZERO
+       clears it, SD:1288 that the NCO adds its frequency "on every clock while the streamer is active".  None
+       says what phase an idle XCONT starts from.
+    F  SETXFRQ while a counted command runs: does that command's rate change?  SD:1281 gives SETXFRQ as "Set
+       NCO frequency"; SD:1307 says a rate given by SETQ just before XINIT/XZERO/XCONT is set during the first
+       clock of that command.  Neither says whether SETXFRQ reaches a running command.  EF-196 (its arm XE) saw
+       a SETXFRQ from 0 to $8000_0000 start a perpetual command's stopped NCO; this arm changes one running
+       rate to another inside a counted command.
+    X  POLLXMT, JXMT and POLLXRO when the event arrives near the poll.  SD:2061 and SD:2104 say the flag is
+       cleared "unless it's being set again by the event sensor" (the same clock); none says what becomes of an
+       event that arrives on the clock after.  The arm sweeps the poll across the event one clock at a time.
+    Z  three remainders of one hint.  Z1: does XSTOP of a running command raise XFI?  (SD:1405: XSTOP is
+       XINIT #0,#0; SD:2181-2182: XFI is cleared on XINIT and set whenever the streamer runs out of commands.)
+       Z2: does an XINIT given while a command is buffered raise XMT?  (SD:2174-2175: cleared on XINIT, set
+       whenever the streamer is ready for a new command; EF-195: not a level.)  Z3: what rate does a SETXFRQ
+       value above $8000_0000 give?  (SD:1294: the value is a 0-to-1 multiplier of the clock times $8000_0000;
+       SD:1296-1303 list values up to $8000_0000 only.)
+  Parts of the hints not run, each named again in its arm's "not excluded": that XINIT / XZERO / XCONT do not
+  clear XRL (SD:2193-2197 give cog start and the XRL poll, wait and jump as its clears, and the study row takes
+  that part as stated, so only the remainder is run); the hint's long keep-full XCONT loop (arm X tests
+  the clearing it rests on); a buffered command's start moved by a SETXFRQ.  The concern common to all: code
+  written from the served knowledge base relies on each behaviour.  Each arm measures; none predicts.  Hints
+  from outside the documents are leads only (AUTHORITATIVE-SOURCES.md:492, :500); no outcome class is a hint's
+  number or carries one.
+
+  REGISTERS  (each versioned in this repository unless marked)
+    No VO row, and no E-, G- or F- id, names these four hint items.  Related, about the XMT flag and the
+    XZERO / XCONT wait: E-050, E-061 (engineering/ingestion/SOURCE-ERRATA.md) and F-686
+    (engineering/operations/P2KB-CORRECTION-FINDINGS.md), each resting on EF-195 .. EF-197.
+    EF-020, EF-057, EF-149, EF-195, EF-196, EF-197, EF-216, EF-217, EF-218, EF-225, EF-244
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+              accepted entries a leg or the rig relies on, named per arm below: X EF-149, EF-195, EF-196,
+              EF-197; Z2 EF-195, EF-196, EF-197; S EF-244 and EF-225 (their control NIB, extended, said in
+              S's block); S, P, F EF-196, EF-197 (context, not legs); every engine EF-149, EF-216 (flags kept
+              over a restart) and EF-217; the wait limit EF-020 (extended); DEBUG EF-057; RIG EF-218
+    CSV:n     the instruction table, file line n: engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+    SD:n      engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt, line n
+    Hint rows: the from-Chip study's part4-group1.md rows streamer_idle_xzero_xcont_start (arms S, P),
+              setxfrq_takes_effect_mid_command (arm F; its POLLXRO clause in arm X) and
+              pollxmt_keeps_next_clock_event (arm X), and part4-group3.md row 21 (arm Z)
+              (engineering/analysis/2026-12-01-from-chip-study/, a working record, untracked by design).  The
+              hint texts are in engineering/ingestion/external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml
+              (untracked by design).
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT lines; arms are independent)
+    a named reading    the arm's outcome, as pre-registered in its block below; it settles that arm's question for
+                       this board, this program and the rates, counts and offsets it ran.
+    sub-reading        a measured value printed beside a verdict (named in each arm's block); outside every leg
+                       and control, so it never makes an arm NO VERDICT (except its engine failing to report,
+                       which any engine does).
+    INCONCLUSIVE      the arm's runs disagree, or read none of its named outcomes, or the condition it needs never
+                       arose (D2: a reading of absence counts only where the arm's printed proof shows the condition
+                       arose; where it did not, the arm is INCONCLUSIVE): its question stays open; the printed raw
+                       values are the evidence for a redesigned arm.
+    NO VERDICT         one of the arm's legs or controls failed, or its engine cog did not report: the rig, not the
+                       chip, is in question for that arm; nothing is concluded from it.  Other arms stand.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or
+                       N differs from the report lines logged above it (counted from the "=== BV-06" title line
+                       on; the loader's own "Cog0  INIT" lines come before it): the terminal lost text, so no
+                       line of this run's report is trusted; run it again.
+  Fault combinations no leg excludes are named in the arm they affect ("not excluded").
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Every arm runs a POSITIVE leg (a case where the effect is known present, by construction, a document line
+    or an accepted EF, and the rig must see it) and a NEGATIVE leg (a case where the effect is known absent, and
+    the rig must report it absent), and a CONTROL that checks its rig ran as constructed.  Any of them failing
+    makes that arm's verdict NO VERDICT, never a reading.
+    In arms S, P, F and Z3 no leg rests on a clock count: where a document gives a rate, a leg uses only its
+    direction or an equality made by construction, and the exact clocks are printed as sub-readings.  In arms
+    X, Z1 and Z2 the legs and controls rest on measured windows (a poll or read placed so many clocks before or
+    after an event); each window, its derivation and its margin are given in that arm's block, and a chip
+    outside a window fails the leg or control: NO VERDICT, the values printed.
+
+  ROWS AND RUNS  (every arm)
+    A row is one engine sequence with fixed parameters, run RUNS (3) times, each time in a fresh cog.  A row's
+    values are taken from run 1 only where every run read the same values in every result long (marked * in the
+    report where they differ), and every use of a run-1 value is paired with that check.  Where a control needs
+    one result long only (arm X's stamps), it checks that long's own every-run agreement, so a row whose other
+    longs differ stays INCONCLUSIVE, not NO VERDICT.  Two things are kept over every run, not run 1: whether
+    any wait in the row reached its limit (marked !), and arm X's LOST and TWICE readings.  dt = clocks from the
+    GETCT before the command to the GETCT after the WAITXFI that ends on its XFI.  Every printed difference of
+    two rows carries * or ! when either row's runs differ or a wait in either reached its limit.
+
+  TWINS AND STEPS  (every reading of a zero or an equality)
+    Every row whose dt, against another row's, decides a zero or an equality in a verdict or a named
+    sub-reading has two twins on the same command, rate, prior, gap, count and path.  Every such row runs
+    WAITX k just before the measured command and WAITX l between the command and its WAITXFI's SETQ (in arm F,
+    after the stamp ts); a row has k = l = 0 (2 clocks each, CSV:290), the twin k = 1, the release twin l = 1.
+    Twin step = the twin's dt less the row's; it must be exactly 1.  It tests a grid tied to absolute clock:
+    the command, its XFI and the WAITXFI's entry all move one clock later, and a 1-clock later start must
+    read 1 clock later (a start or a release rounded to every G >= 2 clocks reads 0 or G, never 1).
+    Release step = the release twin's dt less the row's; it must be exactly 0.  It tests a release tied to
+    the wait's own entry, and an XFI already set when the wait starts: only the WAITXFI's entry moves, and a
+    release on the event reads 0 (a release rounded to G >= 2 clocks from the entry reads 1 or 1 - G, never
+    0; an XFI already set at the entry releases with the entry and reads 1).
+    A zero or equality reading needs, for every row it compares, the steps 1 and 0 (printed twin/release,
+    "1/0"), all three rows good() and no prior wait at its limit, in every run; otherwise it reads
+    INCONCLUSIVE with the steps printed.  A difference that is present (a LATER, an EARLIER, a below 0)
+    needs no step.  Twinned (twin and release twin): S's SAME-START cells (XINIT, XZERO, XCONT at every
+    rate); P's dS at every gap, dN, the start-clock controls dT and dTN at every gap, and HELD; F's
+    NOT-MID-COMMAND (arm and reference at every w); Z3's SAME-RATE (all four rows of each D compared).
+    A printed value that compares differences with no twin says "no step shown" on its line.
+    Blind spots (named in each arm's "not excluded"): the twins test one offset of one clock at the row's
+    own clocks, not offsets of 2 or more; the twin's extra clock is also one more clock of idle before the
+    command (a phase that moves while idle can move a twin's step); the release twin moves only the
+    WAITXFI's entry, not the GETCT after it; a delay common to both rows compared cancels in the difference
+    and in each step; a row and its twins are separate rows in separate cogs, tied only by every run
+    agreeing.
+    Exempt, an equality known by construction, so it is a leg or control and not a reading: S's and Z3's
+    - legs (data $FFFF_FFFF for 0: SD:1468, SD:1421, SD:1439; SD:1288-1292, SD:1401); P's - leg (XZERO
+    clears the phase, SD:1409); F's - leg (SETXFRQ of the rate in force before the GETCT: CSV:288, SD:1282);
+    F's control (the reference's end at every w: the cog's WAITX after the XINIT does not set the command's
+    end, SD:1288-1292, SD:1401); X's control (the stamp steps 1 per k: WAITX is 2 + D, CSV:290).  Arms X,
+    Z1 and Z2 read event flags, not a dt equality.
+
+  ARMS, OUTCOMES AND LEGS  (run order S, P, F, X, Z; + = positive leg; - = negative leg)
+
+  S  g1 streamer_idle_xzero_xcont_start (the start).  Engine: XINIT of one rollover, WAITXFI (the streamer is
+     now idle), then GETCT, WAITX k, the command (XINIT, XZERO or XCONT; count n), WAITX l, WAITXFI, GETCT.
+     Rates $8000_0000 (n 16), $4000_0000, $2000_0000 and $1000_0000 (n 8): SD:1296, :1297, :1299, :1303.
+     k = l = 0; k = 1 for each row's twin, l = 1 for its release twin (every rate and command).
+       outcomes  per rate, XZERO's dt less XINIT's: SAME-START (0) / LATER-START (> 0) / EARLIER-START (< 0),
+                 the difference printed; XCONT likewise at $8000_0000 only, where every clock is a rollover
+                 whatever the phase (SD:1290: (phase & $7FFF_FFFF) + $8000_0000 always has bit 31 set).  A cell
+                 whose rows' runs differ, or whose wait timed out, is INCONCLUSIVE.  D2 (SAME-START is an
+                 absence): a cell counts only where its XINIT row took more clocks than XINIT of count 1 at
+                 $8000_0000 (so its wait ended on the XFI, not at once), and SAME-START also needs the steps
+                 of both rows it compares, the XINIT row and the XZERO (or XCONT) row at that rate, to be
+                 1/0 (TWINS above: a start 1 clock later must read 1 clock later on each command's own path,
+                 an idle XZERO's and XCONT's as well as XINIT's, and the end must be the XFI's, not the
+                 wait's entry's); equal dt with any other steps is INCONCLUSIVE for that cell, the steps
+                 printed.  One VERDICT line per rate.  LATER-START and EARLIER-START read a difference that
+                 is present, so they do not need the steps.
+                 SD and CSV do not say on what clock grid a streamer command starts or its XFI releases a WAITXFI.
+                 EF-244's control NIB (4 of 4, as EF-225's) saw one clock more of XINIT lead move every captured
+                 edge exactly one sample at one sample per clock; that supports a 1-clock grid for an XINIT seen
+                 through captured pins, an extension here to an idle XZERO or XCONT ending on XFI, so it is
+                 checked by each row's printed step, not assumed.
+       sub-reading XCONT's dt less XINIT's at the three slower rates (start and NCO phase together, arm P's
+                 question; in SD:1290's model the one-rollover XINIT before leaves phase 0 at these rates).
+       + leg     at one rate at least, the XINIT row's twin (WAITX #1 for #0) ends later, both rows good
+                 (WAITX is 2 + D clocks, CSV:290; the command's run does not depend on when it starts, XINIT
+                 zeroing the phase, SD:1282): a start one clock later is seen somewhere.  The leg is "later"
+                 (> 0) at any rate, so one row's step of 0 does not stop the arm; it makes that cell's
+                 SAME-START INCONCLUSIVE (above).  Each row's exact step is the resolution printed for D2.
+                 The leg reads the same twin step (the XINIT twin less its row) that SAME-START's gate tests,
+                 so it is not independent of that gate: it shows only that some rate's step is above 0.
+       - leg     XINIT 16 at $8000_0000 with data $FFFF_FFFF in place of 0 ends on that rate's XINIT row's
+                 clock (exempt from twins: an equality by construction; the data is only
+                 output, SD:1468, and nothing is output here, SD:1421, SD:1439; the NCO and the count set the
+                 time, SD:1288-1292, SD:1401).
+       control   every row's one-rollover XINIT ran out (its WAITXFI ended on XFI), in every run.
+       not excluded: the absolute clock at which any command starts (only differences against XINIT are
+                 measured); XCONT's start at rates other than $8000_0000; a streamer stopped by XSTOP rather
+                 than run out; modes other than $4000_xxxx; counts and pre-waits other than those run; the
+                 twins' blind spots (TWINS AND STEPS), here: one offset of one clock only (k, l = 0 against
+                 1); for XCONT at the slower rates the twin's extra clock is also a clock more of idle.
+
+  P  g1 streamer_idle_xzero_xcont_start (the NCO phase).  Engine, idle rows: SETXFRQ F1, XINIT of 61 rollovers
+     (the prior), WAITXFI, WAITX g (the idle gap), then SETXFRQ $0800_0000 (the SETXFRQ rows) or WAITX #0 in
+     its place (the no-SETXFRQ rows: the prior's rate stays), GETCT, WAITX k, XZERO or XCONT of n rollovers,
+     WAITX l, WAITXFI, GETCT (k = l = 0; k = 1 in a twin, l = 1 in a release twin).  n = 4 after A and B with
+     SETXFRQ $0800_0000 (dS) and in the buffered + leg pair; n = 16 in the start-clock pairs (dT, dTN), the
+     no-SETXFRQ pair (dN), the same-rate pair and the D2 pair.  Prior A at F1 = $6000_0000, prior B at
+     $4000_0000.  SD:1290's model leaves $4000_0000 in the phase after A (bit 31 masked) and 0 after B, if the
+     NCO stops adding at the last rollover; no source says whether it stops, so these are model values, and no
+     leg rests on them.  g = 0, 1, 2, 3, 100 for the SETXFRQ rows and both start-clock pairs; g = 0 for dN.
+     Margins: the WAITXFI starts about 10 clocks after the command's first clock (the command 2, WAITX l 2,
+     JMP 4, SETQ 2), 11 in a release twin.  16 rollovers at $8000_0000 need at least 16 clocks (at most one a
+     clock, SD:1290-1292, SD:1296): at least 5 clocks after the latest entry on that bound alone (no
+     measurement needed), and at most 13 if the XFI follows the count by at most 8, EF-195 arm XA's figure
+     being an upper bound.  16 at $6000_0000 need at least 21 (3 rollovers in 4 clocks from any phase,
+     SD:1290), 4 at $0800_0000 at least 49.  So no measured XFI is due before its wait starts; on a chip
+     where it is already set at the entry, the release step reads 1, so INCONCLUSIVE, never a zero.
+       outcomes  dS(g) = XCONT after A less XZERO after A, with the SETXFRQ while idle; dN = the same with no
+                 SETXFRQ while idle, at gap 0; dT(g) = the same with SETXFRQ $8000_0000 while idle (the
+                 start-clock control: at $8000_0000 every clock is a rollover whatever the phase, SD:1290
+                 "phase = (phase & $7FFF_FFFF) + frequency", so dT is a difference of start clocks only);
+                 dTN(g) = the same on dN's own path, after a prior XINIT 61 at $8000_0000 with no SETXFRQ
+                 while idle (WAITX #0 in its place; at $8000_0000 any phase gives a rollover every clock,
+                 SD:1290, so dTN too is a difference of start clocks only).  dT and dTN are read at every g.
+                 KEEPS-PHASE (dS < 0 at every g and dN < 0) / ZEROES-PHASE (dS = 0 at every g and dN = 0) /
+                 ZEROED-AFTER-SETXFRQ (dS = 0 at every g and dN < 0: an idle XCONT went on from the prior's
+                 phase, but not after a SETXFRQ while idle) / OTHER (any other pattern, printed); every g =
+                 0, 1, 2, 3, 100, named so in the verdict lines.  Each named reading also needs dT = 0 and
+                 dTN = 0 at every g, all 20 start-clock rows good and each one's steps 1/0, in every run; a
+                 sign pattern that would be named with any of them not 0 prints OTHER "not separated from a
+                 start difference"; all 0 with a step not 1/0 is INCONCLUSIVE, the steps printed.
+                 A row whose runs differ, or whose wait timed out: INCONCLUSIVE.
+                 D2 (TWINS above): a 0 of dS at any g needs the steps of that g's XZERO and XCONT after A to
+                 be 1/0 (a 1-clock difference is seen at $0800_0000 on that path), else INCONCLUSIVE;
+                 ZEROES-PHASE's 0 of dN also needs the steps of the no-SETXFRQ XZERO and XCONT to be 1/0 (at
+                 $6000_0000, on dN's own path) and the D2 pair (buffered behind A, no SETQ, n 16) to differ
+                 in every run (a carried phase is seen at the prior's rate); if either fails, INCONCLUSIVE,
+                 the values printed.  KEEPS-PHASE reads differences that are present: no step needed.
+                 SD:1290's model, a $4000_0000 leftover kept: dS = -8 (n 4 at $0800_0000: XCONT's first
+                 rollover after 8 clocks, XZERO's after 16, then one each 16); dN = -1 (n 16 at $6000_0000:
+                 from phase 0 the rollovers fall 3 in each 4 clocks, the 16th at clock 22; from $4000_0000
+                 the first two come at clocks 1 and 2, leaving phase 0, so the 16th at 2 + 19 = 21).  A kept
+                 leftover below $2000_0000 gives dN = 0 (its first rollover still needs two clocks, and the
+                 pattern is then phase 0's), so a chip that keeps a small leftover reads dS < 0 with dN = 0:
+                 OTHER, not KEEPS-PHASE.
+                 Each outcome is reachable: the legs and the control read rows no outcome reads (XZERO after B,
+                 buffered rows), the twins and the D2 pair only move a reading of 0 to INCONCLUSIVE, the
+                 start-clock rows only move a named pattern to OTHER or INCONCLUSIVE, and dS, dN, dT and dTN
+                 are read freely in sign.  KEEPS-PHASE needs dS < 0, dN < 0, dT = dTN = 0 with their steps
+                 1/0; ZEROES-PHASE dS = 0, dN = 0, dT = dTN = 0, every step 1/0 and the D2 pair different;
+                 ZEROED-AFTER-SETXFRQ dS = 0 with its steps 1/0, dN < 0, dT = dTN = 0 with their steps 1/0;
+                 OTHER anything else.  The twins and start-clock rows are read by no outcome's sign test, and
+                 a release twin of a row whose XFI is not set early reads 0 on a chip that releases on the
+                 event, so no outcome needs a behaviour beyond that.
+       sub-readings XCONT after A the same at every g (HELD, every step after A 1/0) or not (VARIES: the
+                 phase moved while idle), "not read" when equal with a step not 1/0 or the runs differ;
+                 XCONT less XZERO after B per g (no step shown); at g 0 after A, n 16, a SETXFRQ of the
+                 prior's own rate while idle against none (no step shown; whether the SETXFRQ instruction
+                 itself, not a change of rate, matters).
+       + leg     buffered, not idle: SETXFRQ $6000_0000, XINIT 61, SETQ $0800_0000 + XCONT 4, against the same
+                 with XZERO: they end on different clocks (SD:1409: XZERO clears the phase when it executes;
+                 SD:1411: XCONT does not affect it; SD:1307: the SETQ rate is set on the command's first clock;
+                 SD:1290's model puts $4000_0000 in the phase at the hand-over).  The leg shows that the two
+                 differ, not why (see "not excluded").
+       - leg     XZERO after A and XZERO after B (SETXFRQ rows) end on the same clock, at every g (exempt from
+                 twins, an equality by construction: SD:1409, XZERO clears the phase, so the prior's phase
+                 cannot matter).
+       control   every prior ran out (its WAITXFI ended on XFI), in every run of every row, twins included.
+                 The start-clock controls (dT, dTN, above) gate the named readings; they are not NO VERDICT
+                 controls.
+       not excluded: a start difference that depends on the rate or the prior's rate (dT and dTN are read
+                 at $8000_0000 only, dTN after a prior at $8000_0000, not $6000_0000); a kept leftover too
+                 small to move a 4-rollover command at $6000_0000; a SETXFRQ while idle that changes the phase
+                 only after a change of rate (the same-rate rows read the instruction alone, printed, not
+                 classified); priors leaving other phases; gaps other than those run, and dN at gaps other
+                 than 0; an idle streamer stopped by XSTOP; a SETQ rate given to an idle XCONT; a buffered
+                 XZERO that clears the phase when it executes rather than at its hand-over (the + leg and the
+                 D2 pair show that buffered XCONT and XZERO end on different clocks, not why: such a chip
+                 passes both); the twins' blind spots (TWINS AND STEPS), here: one offset of one clock only;
+                 a twin's extra clock is also one more clock of idle before the command, so a phase that
+                 moves while idle could move a step (HELD and VARIES read that motion; a step not 1/0 reads
+                 INCONCLUSIVE, never a named zero); dS is read at n 4 and dN at n 16, so a leftover that
+                 moves one count and not the other is read only at the count it moves.
+
+  F  g1 setxfrq_takes_effect_mid_command.  Engine: SETXFRQ $0400_0000 (1/32 by SD:1294), GETCT, XINIT of 8
+     rollovers, WAITX w, then by row, GETCT (ts), WAITX l, WAITXFI, GETCT.  w = 16..48, one clock apart.
+     Every F row has WAITX k between its first GETCT and its XINIT and WAITX l after ts (k = l = 0; k = 1 in
+     a twin, l = 1 in a release twin), so its offsets match.
+       arm       SETXFRQ $8000_0000 at w.  Reference: WAITX #0 at w (the same 2 clocks, CSV:288, CSV:290).
+       outcomes  dA(w) = arm's dt less the reference's: MID-COMMAND (dA < 0 at every w: the rest of the count
+                 came faster) / NOT-MID-COMMAND (dA = 0 at every w) / OTHER (printed).  A row whose runs differ
+                 or whose wait timed out: INCONCLUSIVE.  D2 (NOT-MID-COMMAND is an absence): every arm row's
+                 ts lies before the reference's XFI (the command was still running), printed; and the steps
+                 of the arm and reference rows at every w are 1/0 (TWINS above: a 1-clock change of the end
+                 is seen on both paths, and the end is the XFI's, not the wait's entry's), else
+                 INCONCLUSIVE, the steps printed.  MID-COMMAND reads a difference that is present: no step
+                 needed; it is printed with a qualification, never a gate: the same-rate SETXFRQ's dA per w
+                 (a value not 0 there is a change the SETXFRQ instruction itself made, not the new rate).
+       sub-readings per w, ts and dt less ts (where the change took hold, and the rest of the count after it;
+                 a dt less ts of 11 or less is marked "(floor)": the WAITXFI's own floor, 10 or 11 clocks after
+                 the stamp, so not the rest of the count; printed only, it gates nothing);
+                 SETQ $8000_0000 + XCONT of 8 at w = 16, 32, 48, its dt per w (SD:1307 says a SETQ rate is set
+                 on the command's first clock; it does not say which clock that is for a buffered command, so
+                 this is read, not gated); SETXFRQ $0400_0000, the rate already in force, at each w = 16..48,
+                 its dt and its dt less the reference's per w (whether a same-rate SETXFRQ mid-command moves
+                 the NCO phase, which no source states: printed, never a gate; no step shown).
+       + leg     SETXFRQ $8000_0000 before the XINIT (w 16) ends earlier than the reference (SD:1294-1303: the
+                 rate $8000_0000 is 32 times $0400_0000).
+       - leg     SETXFRQ $0400_0000, the rate already in force, just before the XINIT (w 16), on the + leg's
+                 path, ends on the reference's clock at w 16 (exempt from twins, absent by construction:
+                 SETXFRQ only sets the NCO frequency, CSV:288 "Set streamer NCO frequency to D", here to the
+                 value already in force; its 2 clocks lie before the GETCT that starts dt, so the
+                 GETCT-to-XINIT offset is the reference's;
+                 and the XINIT that follows zeroes the phase, SD:1282, CSV:253, whatever the SETXFRQ did to it).
+       control   the reference ends on the same clock at every w (exempt from twins, by construction: only ts
+                 moves; the cog's WAITX after the XINIT does not set the command's end, SD:1288-1292, SD:1401).
+       not excluded: changes between other rates; a SETXFRQ given after a command was buffered (the hint's
+                 buffered-start part); XZERO and XCONT commands; whether the phase is kept across the change
+                 (at the new rate $8000_0000 every clock is a rollover whatever the phase); whether a SETXFRQ
+                 of the unchanged rate mid-command moves the phase (read, not classified); the twins' blind
+                 spots (TWINS AND STEPS), here: one offset of one clock only, at each w.
+
+  X  g1 pollxmt_keeps_next_clock_event (POLLXMT, JXMT) and the POLLXRO clause of g1
+     setxfrq_takes_effect_mid_command.  Engine: GETCT (t0), XINIT, (XMT variants: XCONT, buffered; XRO: WAITX #0
+     in its place), WAITX k, GETCT (the stamp), the first poll (c1: POLLXMT WC, JXMT taken, or POLLXRO WC),
+     WAITX, the second poll (c2: POLLXMT WC or POLLXRO WC), WAITXFI (the commands run out), GETCT.
+     XMT variants: XINIT of 32 at $8000_0000 and XCONT of 1024 buffered behind it; k = 14..45.  XRO variant:
+     XINIT of 4 at $0100_0000 (1/128, SD:1294); k = 106..137.
+     Window, in clocks from t0 (each instruction 2 clocks, WAITX 2 + D: CSV:284, :253, :290; XCONT into an
+     empty buffer 2, EF-197, measured behind a 256-rollover XINIT and taken here for 32): the stamp reads
+     8 + k and the first poll starts at 10 + k, so the sweep's first polls start at 24..55 (XMT) and 116..147
+     (XRO).  XMT: the XINIT starts no earlier than clock 2 and runs 32 rollovers at one a clock (SD:1296,
+     SD:1401), so the hand-over and its XMT (EF-196) come no earlier than 34; EF-196 saw the set within about
+     14 clocks of a 256-rollover command's end, taken here for 32, so about 34..48.  The second poll starts 28
+     clocks after the first (POLLXMT; JXMT 28 not taken, 30 taken), 64 in the + leg.  XRO: the first rollover
+     comes no earlier than 2 + 128 = 130 and the second no earlier than 258 (SD:1294, SD:1401); the second
+     poll starts 64 after the first.  The sweep's straddle is not assumed: D2 checks it.
+       outcomes  per k, (c1, c2): KEPT (0, 1) / CONSUMED (1, 0) / LOST (0, 0: the event read by neither poll)
+                 / TWICE (1, 1).  Per variant: NONE-LOST (no LOST and no TWICE at any k in any run, every row's
+                 runs agree, and the sweep is one run of KEPT then one run of CONSUMED: exactly one change
+                 between neighbouring offsets, KEPT to CONSUMED, at 1-clock steps; D2) / LOST (every sweep
+                 row's runs agree, some k reads LOST, and the sweep straddles it: some k reads KEPT, some k
+                 reads CONSUMED, and every LOST or TWICE k lies after the first KEPT k and before the last
+                 CONSUMED k; the count printed, each such k marked L) / TWICE (likewise, marked T) /
+                 INCONCLUSIVE (a LOST or TWICE read in some run while some row's runs differ; or a LOST or
+                 TWICE read with no straddle, "no straddle", its k listed; or some row's runs differ; or not
+                 one KEPT-to-CONSUMED change, D2).  D2 for LOST and TWICE: the straddle shows the event came
+                 inside the sweep, so a (0, 0) is not an event later than the sweep's window.
+       + leg     the first poll well before the event: (0, 1) (the event comes after the poll and stays set
+                 until polled: EF-196, "once set it stayed set until a POLLXMT, JXMT or WAITXMT consumed it";
+                 XRO SD:2186-2190 and EF-149, read set long after).  XMT: k 0, first poll at 10, 24 before the
+                 earliest set (34); second at 74, 26 after the latest (48).  XRO: k 80, first poll at 90, 40
+                 before 130; second at 154, 24 after 130 and 104 before 258.
+       - leg     the first poll well after the event: (1, 0) (the poll reads and clears it, SD:2176, SD:2190;
+                 nothing sets it again before the second poll: XMT EF-195, no set in the 32 clocks after a
+                 POLLXMT with the next command running; XRO the next rollover is 128 clocks after the first,
+                 SD:1294).  XMT: k 70, first poll at 80, 32 after 48; second at 108 or 110, within EF-195's 32
+                 clocks and far before the 1024-rollover command ends.  XRO: k 155, first poll at 165, 35 after
+                 130; second at 229, 29 before 258.
+       control   the stamp before the first poll steps exactly 1 clock per k across the sweep (CSV:290: WAITX
+                 is 2 + D), that long agreeing in every run, and every row's commands ran out on XFI within
+                 the limit in every run: the polls fell where constructed and the streamer ran its commands.
+       not excluded: the hint's keep-full XCONT loop itself; WAITXMT and WAITXRO; JNXMT, JXRO and JNXRO; other
+                 rates and counts; which clock of the poll samples the flag.
+
+  Z  g3 21 streamer_xstop_of_a_running_command_raises, three parts.  Their rows run in one sequence: an engine
+     that does not report stops the remaining Z rows, and every Z part's legs then print "not run" (fails
+     closed: each part's verdict is NO VERDICT).
+     Z1  XSTOP of a running command.  Engine: GETCT, XINIT of n at $8000_0000, WAITX #50, POLLXFI WC (a0),
+         POLLXRO WC (x0), XSTOP or not, WAITX #20, GETCT (the a1 stamp), POLLXFI WC (a1), POLLXRO WC (x1),
+         WAITX #20, POLLXRO WC (x2: 26 clocks after x1 starts, POLLXRO 2 + WRC 2 + WAITX 22); the - leg's
+         row then waits for its XFI; a control row runs XINIT of 64 alone to its XFI.
+       arm       n 1000, XSTOP.  Outcomes RAISES-XFI (a1 = 1) / NO-XFI (a1 = 0); every run the same, else
+                 INCONCLUSIVE.  D2 (NO-XFI is an absence): a0 = 0 and x0 = 1 in every run (the command was
+                 running, and rolling over, just before the XSTOP).
+       sub-readings x2 after the XSTOP: XRO-AFTER (1) / NO-XRO-AFTER (0, and only where the - leg's x2 at
+                 the same read, a running command, is 1 in every run: its D2) / "not read" (0 with that D2 not
+                 shown); XSTOP given to an idle streamer: its a1.
+       + leg     n 64, no XSTOP: a1 = 1 (it ran out before the read, SD:2182, SD:1296, SD:1401).
+       - leg     n 1000, no XSTOP: a1 = 0 (still running at the read, SD:2182).
+       control   XINIT 64 alone reached its XFI before the + leg's a1 stamp, and the - leg's XFI came after its
+                 a1 stamp and within the limit, every run: the read fell between the two commands' ends, as
+                 constructed (measured on rows with no XSTOP, so not the effect measured).  Margin: the a1
+                 stamp reads 88 clocks after the GETCT before the XINIT (2 + 2 + 52 + 4 x 2 + 2 + 22, CSV);
+                 XINIT-to-XFI was about count + 8 in EF-195 arm XA (XFI at 12 for 4 rollovers) and EF-197 arm
+                 XD (a 5-clock issue offset on 256), so 64 rollovers give XFI by about 2 + 72 = 74, 14 clocks
+                 before the stamp, and 1000 rollovers no earlier than 1002.  EF-195 arm XB bounds it only to
+                 count + 24 (2 + 88 = 90, after the stamp), so this margin is not shown by every source.  It
+                 fails closed: an XFI of 64 rollovers later than about count + 22 leaves the + leg's a1 = 0, so the
+                 + leg and this control fail: NO VERDICT, the values printed, never a reading.
+     Z2  An XINIT while a command is buffered.  Engine: XINIT of n at $8000_0000, XCONT of 64 (buffered), WAITX
+         #20, POLLXMT WC (m0), GETCT, XINIT of 64 or not, WAITX #40, POLLXMT WC (m1), WAITXFI, GETCT.
+         Window, in clocks from the first XINIT's start (each instruction 2, WAITX 2 + D, CSV:253, :290; XCONT
+         into an empty buffer 2, EF-197): m0 starts at 26, its WRC at 28, the GETCT at 30, the second XINIT
+         (or the instruction in its place) at 32, m1 at 76.  The + leg's 40 rollovers at one a clock
+         (SD:1296, SD:1401) hand over no earlier than 40, 14 after m0; EF-196 saw XMT within about 14 clocks
+         of a command's end, so by about 54, 22 before m1.  1000 rollovers hand over no earlier than 1000,
+         far after m1.
+       arm       n 1000, the second XINIT.  Outcomes RAISES-XMT (m1 = 1) / NO-XMT (m1 = 0); every run the same,
+                 else INCONCLUSIVE.  D2 (NO-XMT is an absence): m0 = 0 in every run (the XCONT had not taken
+                 over when the XINIT came: its hand-over sets XMT, EF-196).
+       sub-reading the arm's dt less that of a lone XINIT of 64 from idle, printed as a value only (no D2
+                 shows that a run of the buffered command after the XINIT would be seen, so a 0 is not read as
+                 its absence).
+       + leg     n 40, no second XINIT: m1 = 1 (the XCONT took over and set XMT, EF-196).
+       - leg     n 1000, no second XINIT: m0 = 0 and m1 = 0 (still buffered; EF-196: queueing sets nothing).
+       control   every Z2 row's final WAITXFI ended on XFI within the limit, in every run, and the - leg's
+                 1000 + 64 rollovers outlast the + leg's 40 + 64 (SD:1296, SD:1401): the commands ran as
+                 constructed (the XFI is not the XMT reading the part measures).
+     Z3  SETXFRQ above $8000_0000.  Engine: SETXFRQ f, GETCT, WAITX k, XINIT of n, WAITX l, WAITXFI, GETCT
+         (k = l = 0; k = 1 in a twin, l = 1 in a release twin); n 16 and 32; D(f) = dt(32) - dt(16), the
+         clocks of 16 rollovers.  f = $8000_0001, $A000_0000, $C000_0000, $FFFF_FFFF.
+       outcomes  per f, against D($8000_0000): SAME-RATE (equal) / SLOWER (greater; D printed) / FASTER (less) /
+                 NO-XFI-IN-WINDOW (a wait reached its limit, LIM clocks, in every run) / INCONCLUSIVE (the runs
+                 differ).  D2 (SAME-RATE is an absence): the + leg shows a slower rate is seen, and the steps
+                 of all four rows compared (n 16 and 32 at f and at $8000_0000) are 1/0 (TWINS above), else
+                 INCONCLUSIVE, the steps printed.  Each outcome is reachable: the twins only move an equal D
+                 to INCONCLUSIVE, and D is read freely in sign.  FASTER cannot
+                 arise under SD:1290-1292 (the NCO adds once a clock and its MSB marks at most one rollover a
+                 clock, which $8000_0000 already gives); it stays named so a reading below D($8000_0000) is
+                 printed as itself, not folded into another class.
+       + leg     D($4000_0000) > D($8000_0000) (SD:1296, SD:1297: half the rate).
+       - leg     D($8000_0000) with data $FFFF_FFFF equals D($8000_0000) with data 0 (as arm S's - leg;
+                 exempt from twins, an equality by construction).
+       control   the rows at $8000_0000 and $4000_0000 and the - leg's rows ended on XFI within the limit in
+                 every run, and D($8000_0000) > 0 (32 rollovers outlast 16, SD:1401): the documented rates ran
+                 as constructed (no row at a value above $8000_0000 is read).
+     not excluded (Z): an XFI raised by the XSTOP later than the a1 read (which starts about 26 clocks after
+       the XSTOP starts: WAITX #20 is 22, the GETCT 2); an XMT raised by the second XINIT later than the m1
+       read (which starts about 44 clocks after that XINIT starts: WAITX #40 is 42); counts, offsets and read
+       times other than those run; XSTOP of a buffered pair; XSTOP (XINIT #0,#0) over a buffered command
+       (only XINIT of 64 is run there); values above $8000_0000 other than those run; rates measured over
+       more than 32 rollovers; the XRL part of the hint (see WHY); in Z3, the twins' blind spots (TWINS AND
+       STEPS): one offset of one clock only.
+
+  ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it; steps 1/0 judged at 790)
+    arm  row                       outcomes                                  + leg  - leg  control / D2
+    S    g1 idle start             SAME-START | LATER-START | EARLIER-START  1165   1167   1168 / 1074, 1077
+                                                                             (twin gate 1077)
+    P    g1 idle phase             KEEPS-PHASE | ZEROES-PHASE |              1356   1357   1358 / 1362, 1412
+                                   ZEROED-AFTER-SETXFRQ | OTHER              (start-clock 1366-1368, gates 1401-1403)
+                                                                             (twins 1367, 1369-1370, gates 1405-1412)
+    F    g1 setxfrq mid-command    MID-COMMAND | NOT-MID-COMMAND | OTHER     1568   1569   1570 / 1591, 1597
+                                                                             (twins 1566, gate 1597)
+    X    g1 pollxmt next clock     NONE-LOST | LOST | TWICE, per variant     1710   1712   1713 / 1784
+                                                                             (LOST, TWICE: 1756-1760, gate 1765)
+    Z1   g3-21 XSTOP               RAISES-XFI | NO-XFI                       1951   1952   1955 / 1965, 1974
+    Z2   g3-21 XINIT over buffer   RAISES-XMT | NO-XMT                       1990   1992   1996 / 2008
+    Z3   g3-21 rate > $8000_0000   SAME-RATE | SLOWER | FASTER |             2038   2039   2042 / 1863
+                                   NO-XFI-IN-WINDOW, per value               (D2 also the + leg; twin gate 1863)
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere; every streamer command is mode $4000 with no DAC channel and no pin output
+    (SD:1421, SD:1439), so the streamer drives nothing and moves no hub data.  No lock is taken (a -d build holds
+    lock 15 for the debugger: EF-218's census reads locks 0..14 free).  No HUBSET.  Nothing executes from hub
+    RAM: the one engine runs in cog RAM, loaded by COGINIT, and every register it declares with RES is written
+    before it is read (COGINIT loads 504 longs, EF-217).  Each run starts the engine in a fresh cog; it writes
+    hub RAM only in its own block (its results in one SETQ block, then its done flag last) and stops itself.
+    Cog 0 stops an engine that does not report within 100 ms (the only cog it ever stops: the one COGINIT just
+    returned).  Runaway bound: the engine waits in two ways.  WAITX waits a fixed 2 + D clocks (CSV:290), D a
+    constant or a row parameter, at most 155 here.  WAITXFI waits on an event, each with a SETQ CT limit LIM
+    (20,000) clocks after the engine's start (SD:2084; CSV:322 gives WAITXFI's own "C/Z = timeout"; EF-020
+    measured that timeout on WAITSE1, an extension here, rig only).  The polls do not wait.
+    Streamer state across programs: XFI and XRO survive a COGINIT (EF-149), and so does XMT (EF-216).  Every
+    engine starts and ends with XSTOP (XINIT #0,#0, SD:1405), WAITX, SETXFRQ $8000_0000 (the cog-start value,
+    SD:1296), POLLXMT, POLLXFI, POLLXRO and POLLXRL.  A program run after this one must do the same before it
+    relies on the streamer, its NCO rate or these four flags; the NCO phase it meets is not otherwise known.
+    No engine contains a debug() and DEBUG_COGS keeps every cog but cog 0 silent (EF-057: the debug interrupt
+    corrupts streamer measurements).
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-06-streamer-events.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: under 4 s (536 rows, 1,608 engine runs); about 145 report lines (an estimate).  The
+       program ends by printing arm Z3's last "VERDICT g3-21 Z3 ..." line, then "--- end of report: N lines
+       above ---", then after 100 ms "=== END ===" as its last line; it then idles.  Worst case, every wait
+       running to its limit: each arm stops at its first engine that does not report (5 x 100 ms), so
+       failures add under 1 s; hang limit 30 s: no "=== END ===" within 30 s = a hang.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  RUNS              = 3                 ' fresh-cog repeats per row
+  ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+  LIM               = 20_000            ' clocks: every engine wait ends by the engine's start plus this
+
+CON ' ---- Engine Block and Results ----
+  ' hub block an engine reads and writes (PTRA = the block); BK_DONE is its last write
+  #0, BK_DONE, BK_MODE, BK_P1, BK_P2, BK_P3, BK_P4, BK_P5, BK_P6
+  BK_R0             = 8                 ' first result long
+  RN                = 8                 ' result longs
+  BK_LONGS          = BK_R0 + RN
+  ' result longs: dt, the stamp, five per-mode values, and the bits kept over every run
+  #0, RF_DT, RF_ST, RF_2, RF_3, RF_4, RF_5, RF_OR, RF_7
+  OR_TO             = %0001             ' the measured WAITXFI reached its limit
+  OR_PRE            = %0010             ' the prior's (or the idle-making) WAITXFI reached its limit
+  OR_LOST           = %0100             ' arm X: both polls read clear
+  OR_TWICE          = %1000             ' arm X: both polls read set
+  ' engine modes; M_TW added to a mode makes the row a twin: its WAITX just before the measured command is
+  ' one clock longer (WAITX #1 for WAITX #0); M_RL makes it a release twin: its WAITX between the measured
+  ' command and the WAITXFI's entry is one clock longer; nothing else differs
+  #0, M_S, M_P, M_F, M_X, M_Z1, M_Z2, M_Z3
+  M_TW              = $100
+  M_RL              = $200
+  M_MASK            = $FF
+
+CON ' ---- Streamer Words ----
+  X_MODE            = $4000_0000        ' imm 32 x 1 -> 1-pin + 1-DAC1 (SD:1327), dddd = 0 (no DAC), e = 0 (no pin)
+  F80               = $8000_0000        ' rates (SD:1294-1303): 1
+  F40               = $4000_0000        '   1/2
+  F20               = $2000_0000        '   1/4
+  F10               = $1000_0000        '   1/8
+  F60               = $6000_0000        '   3/4
+  F08               = $0800_0000        '   1/16
+  F04               = $0400_0000        '   1/32
+  F01               = $0100_0000        '   1/128
+  DATA_ONES         = $FFFF_FFFF        ' a data long in place of 0 (the - legs of S and Z3)
+
+CON ' ---- Arm Rows ----
+  ROW_MAX           = 236               ' the largest arm's rows (F)
+  ' S: idle start
+  #0, S_FLOOR, S_DATA, S_N8, S_C0
+  #0, FM_XINIT, FM_XZERO, FM_XCONT, FM_N
+  S_FRQS            = 4
+  S_TW              = S_C0 + S_FRQS * FM_N  ' each rate row's twin: S_TW + rate * FM_N + form
+  S_RL              = S_TW + S_FRQS * FM_N  ' its release twin: S_RL + rate * FM_N + form
+  S_ROWS            = S_RL + S_FRQS * FM_N
+  #0, SC_SAME, SC_LATER, SC_EARLIER, SC_RUNS, SC_D2, SC_RES
+  ' P: idle NCO phase; per gap: XZERO and XCONT after A (SETXFRQ $0800_0000 while idle), the start-clock
+  ' pairs (SETXFRQ $8000_0000 after A; no SETXFRQ after a prior at $8000_0000), XZERO and XCONT after B
+  #0, PK_ZA, PK_CA, PK_TZ, PK_TC, PK_UZ, PK_UC, PK_ZB, PK_CB, PK_N
+  PK_NT             = PK_ZB             ' kinds below this one have a twin
+  P_GAPS            = 5
+  P_TW0             = P_GAPS * PK_N     ' twins: P_TW0 + gap * PK_NT + kind
+  P_RL0             = P_TW0 + P_GAPS * PK_NT    ' release twins: P_RL0 + gap * PK_NT + kind
+  P_BZ              = P_RL0 + P_GAPS * PK_NT    ' + leg rows, buffered behind prior A, SETQ $0800_0000
+  P_BC              = P_BZ + 1
+  P_SZ              = P_BZ + 2          ' sub-reading rows: SETXFRQ of the prior's own rate while idle
+  P_SC              = P_BZ + 3
+  P_NZ              = P_BZ + 4          ' rows with no SETXFRQ while idle (the prior's rate stays), gap 0
+  P_NC              = P_BZ + 5
+  P_NZT             = P_BZ + 6          ' their twins
+  P_NCT             = P_BZ + 7
+  P_NZL             = P_BZ + 8          ' their release twins
+  P_NCL             = P_BZ + 9
+  P_KZ              = P_BZ + 10         ' D2 rows: buffered behind prior A, no SETQ (the prior's rate stays)
+  P_KC              = P_BZ + 11
+  P_ROWS            = P_BZ + 12
+  P_N1              = 61                ' the prior's count
+  P_N2              = 4                 ' the measured command's count: after A and B at $0800_0000, buffered
+  P_N3              = 16                ' the measured command's count: start-clock, no-SETXFRQ and same-rate rows
+  #0, PV_IZ, PV_IC, PV_BZ, PV_BC, PV_NZ, PV_NC, PV_KZ, PV_KC
+  ' F: SETXFRQ mid-command
+  F_W0              = 16                ' w = F_W0 .. F_W0 + F_WN - 1
+  F_WN              = 33
+  ' row FK_N * w index + kind (FK_SAME: the unchanged rate, a sub-reading; FK_REFT, FK_ARMT: the twins;
+  ' FK_REFL, FK_ARML: the release twins)
+  #0, FK_REF, FK_ARM, FK_SAME, FK_REFT, FK_ARMT, FK_REFL, FK_ARML, FK_N
+  F_POS             = FK_N * F_WN       ' + leg row: SETXFRQ $8000_0000 before the XINIT, w 16
+  F_NEGR            = F_POS + 1         ' - leg row: SETXFRQ $0400_0000 before the XINIT, w 16
+  F_SQ0             = F_NEGR + 1        ' sub-reading rows, SETQ + XCONT at w = 16, 32, 48
+  F_ROWS            = F_SQ0 + 3
+  F_N               = 8
+  #0, FV_REF, FV_ARM, FV_POS, FV_SQ
+  ' X: a poll near its event
+  X_SW              = 32                ' sweep offsets per variant
+  X_PER             = X_SW + 2          ' rows per variant: the sweep, the + leg, the - leg
+  X_VARS            = 3
+  X_ROWS            = X_VARS * X_PER
+  X_POS_GAP         = 58                ' the + legs' WAITX before the second poll
+  #0, XV_POLL, XV_JXMT, XV_XRO
+  ' Z: XSTOP, XINIT over a buffered command, rates above $8000_0000
+  #0, Z1_STOP, Z1_POS, Z1_NEG, Z1_IDLE, Z1_CTL
+  Z2_ROW0           = 5
+  #0, Z2_DISC, Z2_POS, Z2_NEG, Z2_REF
+  Z3_ROW0           = 9                 ' row Z3_ROW0 + 2 * value + (0: n 16, 1: n 32)
+  Z3_VALS           = 6                 ' $8000_0000, $4000_0000 and the four above $8000_0000
+  Z3_NEG            = Z3_ROW0 + 2 * Z3_VALS   ' two rows: $8000_0000 with data $FFFF_FFFF
+  Z3_TW             = Z3_NEG + 2        ' twins: Z3_TW + 2 * value + (0: n 16, 1: n 32)
+  Z3_RL             = Z3_TW + 2 * Z3_VALS     ' release twins: Z3_RL + 2 * value + (0: n 16, 1: n 32)
+  Z_ROWS            = Z3_RL + 2 * Z3_VALS
+  Z3_NA             = 16
+  Z3_NB             = 32
+  #0, ZC_SAME, ZC_SLOWER, ZC_FASTER, ZC_NOXFI, ZC_RUNS, ZC_RES
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  CUT_LEN           = 5                 ' "[CUT]" ends a line that reached LINE_MAX with text left over
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Block, Row Tables & Report State ----
+  long blk[BK_LONGS]
+  long rowRes[ROW_MAX * RN]             ' run 1's result longs per row
+  long rowRep[ROW_MAX]                  ' TRUE: every run of the row read run 1's result longs
+  long rowAgr[ROW_MAX]                  ' bit f set: every run of the row read run 1's result long f
+  long rowOr[ROW_MAX]                   ' the RF_OR bits of every run, OR'd
+  long bArmOk                           ' every row of the current arm so far reported in every run
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long bCut                     ' the line being built reached LINE_MAX with text left over
+  long lineCount                ' report lines sent so far (the closing line states it)
+  long bLost                    ' an engine of the current arm did not report (its legs print "not run")
+
+
+PUB main()
+'' Run the five arms, each reporting its own verdicts.
+''
+
+  linePos := 0
+  bCut := FALSE
+  lineCount := 0
+  say(string("=== BV-06 streamer-events: four hints, five arms, the streamer's start, phase, rate and events, each arm with a + and a - leg ==="))
+  say(string("no pins; NOTHING attached; arms are independent; nothing executes from hub RAM; no streamer command drives a pin or DAC"))
+  print_predictions()
+  arm_s()
+  arm_p()
+  arm_f()
+  arm_x()
+  arm_z()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.  pnut-term-ts v1.1.2 can lose
+' the text it received just before the marker when it stops on it, so the
+' report closes with a fixed line, then a pause, then the marker: the fixed
+' line logged whole shows the tail was logged whole, and the count it carries
+' (the report lines sent before it) shows no line above it was lost.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' the engine cog and the row tables
+' ---------------------------------------------------------------------------
+PRI set_blk(modeVal, p1, p2, p3, p4, p5, p6)
+' Clear the block and set its parameters.
+'
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1
+' @param p2 - BK_P2 (the NCO rate set before the row's sequence)
+' @param p3 - BK_P3
+' @param p4 - BK_P4
+' @param p5 - BK_P5
+' @param p6 - BK_P6
+
+  longfill(@blk, 0, BK_LONGS)
+  blk[BK_MODE] := modeVal
+  blk[BK_P1] := p1
+  blk[BK_P2] := p2
+  blk[BK_P3] := p3
+  blk[BK_P4] := p4
+  blk[BK_P5] := p5
+  blk[BK_P6] := p6
+
+PRI start_wait(pImg, pBlk, limitMs) : bOk | engCog
+' Start a fresh engine cog and wait for its done flag; stop it if it does not report.
+'
+' @param pImg - hub address of the engine image
+' @param pBlk - its block (its PTRA)
+' @param limitMs - the limit
+' @returns bOk - TRUE when the engine reported done
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned (negative = none free)
+
+  engCog := coginit(COGEXEC_NEW, pImg, pBlk)
+  if engCog < 0
+    say(string("  (no free cog for an engine cog)"))
+    bLost := TRUE
+    return FALSE
+  bOk := wait_done(pBlk, limitMs)
+  if bOk == FALSE
+    cogstop(engCog)
+    bLost := TRUE
+    say(string("  (an engine cog did not report done within its limit; cog 0 stopped it)"))
+
+PRI wait_done(pBlk, limitMs) : bOk | stepIdx
+' Wait for a block's done flag.
+'
+' @param pBlk - the block
+' @param limitMs - the limit in ms
+' @returns bOk - TRUE when the flag was seen
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to limitMs * (1000 / POLL_US)
+    if long[pBlk][BK_DONE] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI row(rIdx, modeVal, p1, p2, p3, p4, p5, p6) : bOk | runIdx, fIdx, base
+' Run one row RUNS times, each in a fresh cog: keep run 1's result longs, whether every
+' run read the same (the whole row, and each result long), and the RF_OR bits of every run.
+'
+' @param rIdx - the row
+' @param modeVal - the engine mode
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+' @param p3 - BK_P3
+' @param p4 - BK_P4
+' @param p5 - BK_P5
+' @param p6 - BK_P6
+' @returns bOk - every run reported
+
+' Local Variables:
+' @local runIdx - run
+' @local fIdx - result long
+' @local base - the row's first long in rowRes
+
+  base := rIdx * RN
+  rowRep[rIdx] := TRUE
+  rowAgr[rIdx] := (1 << RN) - 1
+  rowOr[rIdx] := 0
+  repeat runIdx from 0 to RUNS - 1
+    set_blk(modeVal, p1, p2, p3, p4, p5, p6)
+    if start_wait(@esx, @blk, ENG_WAIT_MS) == FALSE
+      return FALSE
+    rowOr[rIdx] |= blk[BK_R0 + RF_OR]
+    repeat fIdx from 0 to RN - 1
+      if runIdx == 0
+        rowRes[base + fIdx] := blk[BK_R0 + fIdx]
+      elseif rowRes[base + fIdx] <> blk[BK_R0 + fIdx]
+        rowRep[rIdx] := FALSE
+        rowAgr[rIdx] &= !(1 << fIdx)
+  bOk := TRUE
+
+PRI rr(rIdx, modeVal, p1, p2, p3, p4, p5, p6)
+' Run one row while every earlier row of the arm reported.
+'
+' @param rIdx - the row
+' @param modeVal - the engine mode
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+' @param p3 - BK_P3
+' @param p4 - BK_P4
+' @param p5 - BK_P5
+' @param p6 - BK_P6
+
+  if bArmOk
+    bArmOk := row(rIdx, modeVal, p1, p2, p3, p4, p5, p6)
+
+PRI rv(rIdx, fIdx) : val
+' Run 1's value of one result long of a row (use it only with rowRep, or through good()).
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+' @returns val - the value
+
+  val := rowRes[rIdx * RN + fIdx]
+
+PRI good(rIdx) : bOk
+' TRUE when every run of a row read the same values and no run's measured wait reached its limit.
+'
+' @param rIdx - the row
+' @returns bOk - run 1's values stand for every run
+
+  bOk := rowRep[rIdx] <> 0 and (rowOr[rIdx] & OR_TO) == 0
+
+PRI agree(rIdx, fIdx) : bOk
+' TRUE when every run of a row read the same value in one result long.
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+' @returns bOk - run 1's value of that long stands for every run
+
+  bOk := (rowAgr[rIdx] & (1 << fIdx)) <> 0
+
+PRI tw_ok(rIdx, tIdx, lIdx) : bOk
+' TRUE when a row's twin ended exactly 1 clock after it and its release twin on the same clock: all three
+' rows good, no prior wait at its limit in any run, the twin's dt less the row's 1 (a start 1 clock later is
+' read 1 clock later on this row's path) and the release twin's dt less the row's 0 (a WAITXFI entered
+' 1 clock later releases on the same clock: the end is the event's, not the wait's entry's).
+'
+' @param rIdx - the row
+' @param tIdx - its twin
+' @param lIdx - its release twin
+' @returns bOk - the row resolves one clock, every run
+
+  bOk := good(rIdx) and good(tIdx) and good(lIdx)
+  bOk &= ((rowOr[rIdx] | rowOr[tIdx] | rowOr[lIdx]) & OR_PRE) == 0
+  bOk &= rv(tIdx, RF_DT) - rv(rIdx, RF_DT) == 1 and rv(lIdx, RF_DT) == rv(rIdx, RF_DT)
+
+PRI ln_step(pKey, rIdx, tIdx, lIdx)
+' Append a key and a row's steps as twin/release (the twin's dt less the row's, then the release twin's
+' dt less the row's; 1/0 is the resolved case), each marked as ln_dif marks.
+'
+' @param pKey - the key text
+' @param rIdx - the row
+' @param tIdx - its twin
+' @param lIdx - its release twin
+
+  ln_dif(pKey, tIdx, rIdx)
+  ln_dif(string("/"), lIdx, rIdx)
+
+PRI ln_dif(pKey, rA, rB)
+' Append a key and run 1's dt of row rA less row rB, * when either row's runs differ, ! when a wait
+' in either reached its limit.
+'
+' @param pKey - the key text
+' @param rA - the row whose dt is taken first
+' @param rB - the row whose dt is taken from it
+
+  ln_s(pKey)
+  ln_d(rv(rA, RF_DT) - rv(rB, RF_DT))
+  if rowRep[rA] == 0 or rowRep[rB] == 0
+    ln_c("*")
+  if (rowOr[rA] | rowOr[rB]) & (OR_TO | OR_PRE)
+    ln_c("!")
+
+PRI ln_cell(rIdx, fIdx)
+' Append a space and one row's value (run 1), * when the runs differ, ! when a wait reached its limit.
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+
+  ln_c(" ")
+  ln_d(rv(rIdx, fIdx))
+  if rowRep[rIdx] == 0
+    ln_c("*")
+  if rowOr[rIdx] & (OR_TO | OR_PRE)
+    ln_c("!")
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX; a cut line ends in "[CUT]" when sent).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+  else
+    bCut := TRUE
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append "yes" or "no".
+'
+' @param bVal - the flag
+
+  if bVal
+    ln_s(string("yes"))
+  else
+    ln_s(string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  if bCut
+    bytemove(@lineBuf + LINE_MAX - CUT_LEN, string("[CUT]"), CUT_LEN)
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  bCut := FALSE
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk, or FALSE when an engine of the arm did not report
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bLost
+    say(string(" -- not run (an engine of this arm did not report, so this arm's later rows did not run)"))
+    return FALSE
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the arm's row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI no_verdict(pId)
+' Print a NO VERDICT line for an arm.
+'
+' @param pId - the arm's row id
+
+  verdict_of(pId)
+  say(string("NO VERDICT - a leg or control failed, or an engine cog did not report (lines above)"))
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; each arm has a + and a - leg):"))
+  say(string("  S g1 idle start, XZERO (four rates) and XCONT ($8000_0000) less XINIT: SAME-START | LATER-START | EARLIER-START; D2: the XINIT row outlasts XINIT of count 1"))
+  say(string("    and SAME-START also needs the steps of both rows compared (XINIT's and the form's, at that rate) to be 1/0 (else INCONCLUSIVE, the steps printed); one VERDICT line per rate"))
+  say(string("  P g1 idle phase, XCONT less XZERO after A, with a SETXFRQ while idle (every gap) and with none (gap 0): KEEPS-PHASE | ZEROES-PHASE | ZEROED-AFTER-SETXFRQ | OTHER"))
+  say(string("    KEEPS-PHASE both below 0; ZEROES-PHASE both 0 (D2: both buffered pairs differ, every step 1/0); ZEROED-AFTER-SETXFRQ 0 (every step 1/0) with, below 0 without"))
+  say(string("    every named reading needs both start-clock controls 0 at every gap (XCONT less XZERO of 16 at $8000_0000, with and without SETXFRQ), every step 1/0, else OTHER or INCONCLUSIVE"))
+  say(string("    gaps 0, 1, 2, 3, 100; count 4 with SETXFRQ, 16 with none; sub-reading XCONT after A at every gap: HELD (the same dt, every step 1/0) | VARIES | not read"))
+  say(string("  F g1 SETXFRQ $8000_0000 during a 1/32 command, w = 16..48: MID-COMMAND (with the same-rate dA per w, a qualification) | NOT-MID-COMMAND | OTHER; D2: every SETXFRQ before the reference's XFI, every step 1/0"))
+  say(string("  X g1 poll swept across its event one clock at a time, per variant (POLLXMT, JXMT, POLLXRO): NONE-LOST | LOST | TWICE; D2: one KEPT-to-CONSUMED change; LOST, TWICE only between a KEPT and a CONSUMED k"))
+  say(string("  Z1 g3-21 XSTOP of a running command: RAISES-XFI | NO-XFI (sub-readings XRO-AFTER | NO-XRO-AFTER, D2 the - leg's x2 = 1 | not read; XSTOP when idle)"))
+  say(string("  Z2 g3-21 XINIT while a command is buffered: RAISES-XMT | NO-XMT (sub-reading: dt against a lone XINIT, a printed value only)"))
+  say(string("  Z3 g3-21 SETXFRQ above $8000_0000, clocks of 16 rollovers against $8000_0000's: SAME-RATE (every step 1/0) | SLOWER | FASTER | NO-XFI-IN-WINDOW"))
+  say(string("  a zero or equality reading needs, for every row it compares, twin step 1 (WAITX #1 for #0 just before the command) and release step 0 (WAITX #1 for #0 before the WAITXFI), else INCONCLUSIVE"))
+  say(string("  every arm and Z part has a control checking its rig ran as constructed; a failed control = NO VERDICT, as a failed leg"))
+  say(string("  every reading needs every run of its rows to agree, else INCONCLUSIVE; any leg or control failed = NO VERDICT for that arm"))
+
+' ---------------------------------------------------------------------------
+' arm S: g1 streamer_idle_xzero_xcont_start, the start
+' ---------------------------------------------------------------------------
+PRI s_row(fIdx, form) : rIdx
+' The row of one form at one rate.
+'
+' @param fIdx - the rate index
+' @param form - FM_XINIT, FM_XZERO or FM_XCONT
+' @returns rIdx - the row
+
+  rIdx := S_C0 + fIdx * FM_N + form
+
+PRI s_twin(fIdx, form) : rIdx
+' The twin of one form's row at one rate.
+'
+' @param fIdx - the rate index
+' @param form - FM_XINIT, FM_XZERO or FM_XCONT
+' @returns rIdx - the twin row
+
+  rIdx := S_TW + fIdx * FM_N + form
+
+PRI s_rel(fIdx, form) : rIdx
+' The release twin of one form's row at one rate.
+'
+' @param fIdx - the rate index
+' @param form - FM_XINIT, FM_XZERO or FM_XCONT
+' @returns rIdx - the release twin row
+
+  rIdx := S_RL + fIdx * FM_N + form
+
+PRI s_res(fIdx, form) : bOk
+' TRUE when one form's row at one rate resolves one clock (steps 1 and 0, every run).
+'
+' @param fIdx - the rate index
+' @param form - FM_XINIT, FM_XZERO or FM_XCONT
+' @returns bOk - the twin step is 1 and the release step 0, all three rows good, no prior wait at its limit
+
+  bOk := tw_ok(s_row(fIdx, form), s_twin(fIdx, form), s_rel(fIdx, form))
+
+PRI s_steps(fIdx, form)
+' Append one form's steps at one rate (twin/release).
+'
+' @param fIdx - the rate index
+' @param form - FM_XINIT, FM_XZERO or FM_XCONT
+
+  ln_step(string(" "), s_row(fIdx, form), s_twin(fIdx, form), s_rel(fIdx, form))
+
+PRI s_cls(fIdx, form) : cls | rI, rC
+' One cell's class: a form against XINIT at the same rate.
+'
+' @param fIdx - the rate index
+' @param form - FM_XZERO or FM_XCONT
+' @returns cls - SC_*
+
+' Local Variables:
+' @local rI - the XINIT row
+' @local rC - the form's row
+
+  rI := s_row(fIdx, FM_XINIT)
+  rC := s_row(fIdx, form)
+  if good(rI) == FALSE or good(rC) == FALSE
+    cls := SC_RUNS
+  elseif good(S_FLOOR) == FALSE or rv(rI, RF_DT) <= rv(S_FLOOR, RF_DT)
+    cls := SC_D2
+  elseif rv(rC, RF_DT) == rv(rI, RF_DT)
+    if s_res(fIdx, FM_XINIT) and s_res(fIdx, form)
+      cls := SC_SAME
+    else
+      cls := SC_RES
+  elseif rv(rC, RF_DT) > rv(rI, RF_DT)
+    cls := SC_LATER
+  else
+    cls := SC_EARLIER
+
+PRI s_name(fIdx, form) | cls
+' Append one cell's class name, with the difference.
+'
+' @param fIdx - the rate index
+' @param form - FM_XZERO or FM_XCONT
+
+' Local Variables:
+' @local cls - the class
+
+  cls := s_cls(fIdx, form)
+  if cls == SC_SAME
+    ln_s(string("SAME-START"))
+  elseif cls == SC_LATER
+    ln_kd(string("LATER-START by "), rv(s_row(fIdx, form), RF_DT) - rv(s_row(fIdx, FM_XINIT), RF_DT))
+  elseif cls == SC_EARLIER
+    ln_kd(string("EARLIER-START by "), rv(s_row(fIdx, FM_XINIT), RF_DT) - rv(s_row(fIdx, form), RF_DT))
+  elseif cls == SC_RUNS
+    ln_s(string("INCONCLUSIVE (the runs differ or a wait timed out)"))
+  elseif cls == SC_RES
+    ln_s(string("INCONCLUSIVE (equal dt, but the steps, twin/release, read XINIT"))
+    s_steps(fIdx, FM_XINIT)
+    ln_s(string(" and this form"))
+    s_steps(fIdx, form)
+    ln_s(string(", not both 1/0 with every row good: a 1-clock difference is not shown to be seen)"))
+  else
+    ln_s(string("INCONCLUSIVE (D2: the XINIT row did not outlast XINIT of count 1)"))
+
+PRI arm_s() | fIdx, form, rIdx, bOk, bCtl, bPos
+' g1 streamer_idle (the start): rows, legs, verdicts.
+'
+
+' Local Variables:
+' @local fIdx - the rate index
+' @local form - the command
+' @local rIdx - row
+' @local bOk - every engine reported and every leg and control held
+' @local bCtl - every idle-making XINIT ran out, in every run of every row
+' @local bPos - at one rate at least, the XINIT row's twin ended later than the row, both rows good
+
+  say(string("--- ARM S / g1 streamer_idle_xzero_xcont_start (the start): XINIT, XZERO, XCONT given to an idle streamer ---"))
+  say(string("  idle = a one-rollover XINIT has run out (WAITXFI); dt = clocks from a GETCT before the command to the GETCT after its WAITXFI"))
+  say(string("  * = the runs differ; ! = a wait reached its limit"))
+  bLost := FALSE
+  bArmOk := TRUE
+  rr(S_FLOOR, M_S, FM_XINIT, F80, X_MODE | 1, 0, 0, 0)
+  rr(S_DATA, M_S, FM_XINIT, F80, X_MODE | 16, 0, DATA_ONES, 0)
+  rr(S_N8, M_S, FM_XINIT, F80, X_MODE | 8, 0, 0, 0)
+  repeat fIdx from 0 to S_FRQS - 1
+    repeat form from FM_XINIT to FM_XCONT
+      rr(s_row(fIdx, form), M_S, form, long[@sFrq][fIdx], X_MODE | long[@sCnt][fIdx], 0, 0, 0)
+      rr(s_twin(fIdx, form), M_S | M_TW, form, long[@sFrq][fIdx], X_MODE | long[@sCnt][fIdx], 0, 0, 0)
+      rr(s_rel(fIdx, form), M_S | M_RL, form, long[@sFrq][fIdx], X_MODE | long[@sCnt][fIdx], 0, 0, 0)
+  if bArmOk
+    ln_s(string("  XINIT at $8000_0000, dt for count 1, 16 with data $FFFF_FFFF, 8:"))
+    ln_cell(S_FLOOR, RF_DT)
+    ln_cell(S_DATA, RF_DT)
+    ln_cell(S_N8, RF_DT)
+    ln_out()
+    repeat fIdx from 0 to S_FRQS - 1
+      ln_kh(string("  rate "), long[@sFrq][fIdx])
+      ln_kd(string(", count "), long[@sCnt][fIdx])
+      ln_s(string(": dt XINIT, XZERO, XCONT"))
+      repeat form from FM_XINIT to FM_XCONT
+        ln_cell(s_row(fIdx, form), RF_DT)
+      ln_dif(string("; XZERO - XINIT "), s_row(fIdx, FM_XZERO), s_row(fIdx, FM_XINIT))
+      ln_dif(string(", XCONT - XINIT "), s_row(fIdx, FM_XCONT), s_row(fIdx, FM_XINIT))
+      ln_s(string("; steps twin/release (less row; 1/0 resolves) XINIT, XZERO, XCONT"))
+      repeat form from FM_XINIT to FM_XCONT
+        s_steps(fIdx, form)
+      ln_out()
+    ln_dif(string("  exact clocks (sub-reading, a value, no step shown; SD:1296 gives 8): count 16 less count 8 at $8000_0000 "), s_row(0, FM_XINIT), S_N8)
+    ln_out()
+  bCtl := TRUE
+  repeat rIdx from 0 to S_ROWS - 1
+    bCtl &= (rowOr[rIdx] & OR_PRE) == 0
+  bPos := FALSE
+  repeat fIdx from 0 to S_FRQS - 1
+    rIdx := s_row(fIdx, FM_XINIT)
+    bPos |= good(rIdx) and good(s_twin(fIdx, FM_XINIT)) and rv(s_twin(fIdx, FM_XINIT), RF_DT) > rv(rIdx, RF_DT)
+  bOk := leg(bPos, string("+ leg: an XINIT's twin (WAITX #1 for #0) ends later at one rate at least (steps above): a start one clock later is seen (CSV:290; SD:1282; EF-244's control NIB), every run"))
+  rIdx := s_row(0, FM_XINIT)
+  bOk &= leg(good(S_DATA) and good(rIdx) and rv(S_DATA, RF_DT) == rv(rIdx, RF_DT), string("- leg: XINIT 16 at $8000_0000 with data $FFFF_FFFF for 0 ends on the same clock (SD:1468, SD:1421, SD:1439; SD:1288-1292, SD:1401), every run"))
+  bOk &= leg(bCtl, string("control: every row's one-rollover XINIT ran out (its WAITXFI ended on XFI), in every run of every row"))
+  if bOk == FALSE
+    no_verdict(string("g1-idle-start"))
+    return
+  ln_kd(string("  D2: XINIT of count 1 took "), rv(S_FLOOR, RF_DT))
+  say(string(" clocks; a cell counts only where its XINIT row took more (its wait ended on the XFI, not at once)"))
+  ln_s(string("  D2: resolution, steps 1/0 with every row good and every prior run out, every run, XINIT XZERO XCONT per rate:"))
+  repeat fIdx from 0 to S_FRQS - 1
+    ln_kh(string(" "), long[@sFrq][fIdx])
+    repeat form from FM_XINIT to FM_XCONT
+      ln_c(" ")
+      ln_yn(s_res(fIdx, form))
+    ln_c(";")
+  say(string(" (SAME-START needs yes for XINIT and the form at that rate; else equal dt is INCONCLUSIVE)"))
+  repeat fIdx from 0 to S_FRQS - 1
+    verdict_of(string("g1-idle-start XZERO less XINIT"))
+    ln_kh(string("rate "), long[@sFrq][fIdx])
+    ln_c(" ")
+    s_name(fIdx, FM_XZERO)
+    ln_out()
+  verdict_of(string("g1-idle-start XCONT less XINIT at $8000_0000"))
+  s_name(0, FM_XCONT)
+  ln_out()
+  ln_s(string("  sub-reading: XCONT less XINIT at the slower rates (start and NCO phase together, not told apart; a value, its rows' steps above):"))
+  repeat fIdx from 1 to S_FRQS - 1
+    ln_kh(string(" "), long[@sFrq][fIdx])
+    ln_cell(s_row(fIdx, FM_XCONT), RF_DT)
+    ln_kd(string(" less "), rv(s_row(fIdx, FM_XINIT), RF_DT))
+    ln_dif(string(" = "), s_row(fIdx, FM_XCONT), s_row(fIdx, FM_XINIT))
+    if good(s_row(fIdx, FM_XCONT)) == FALSE or good(s_row(fIdx, FM_XINIT)) == FALSE
+      ln_s(string(" (runs differ: not a reading)"))
+    ln_c(";")
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm P: g1 streamer_idle_xzero_xcont_start, the NCO phase
+' ---------------------------------------------------------------------------
+PRI p_row(gIdx, kind) : rIdx
+' The row of one kind at one idle gap.
+'
+' @param gIdx - the gap index
+' @param kind - PK_*
+' @returns rIdx - the row
+
+  rIdx := gIdx * PK_N + kind
+
+PRI p_tw(gIdx, kind) : rIdx
+' The twin of one kind's row at one idle gap (kinds below PK_NT).
+'
+' @param gIdx - the gap index
+' @param kind - PK_*
+' @returns rIdx - the twin row
+
+  rIdx := P_TW0 + gIdx * PK_NT + kind
+
+PRI p_rl(gIdx, kind) : rIdx
+' The release twin of one kind's row at one idle gap (kinds below PK_NT).
+'
+' @param gIdx - the gap index
+' @param kind - PK_*
+' @returns rIdx - the release twin row
+
+  rIdx := P_RL0 + gIdx * PK_NT + kind
+
+PRI p_res(gIdx, kind) : bOk
+' TRUE when one kind's row at one gap resolves one clock (steps 1 and 0, every run).
+'
+' @param gIdx - the gap index
+' @param kind - PK_* below PK_NT
+' @returns bOk - the twin step is 1 and the release step 0, all three rows good, no prior wait at its limit
+
+  bOk := tw_ok(p_row(gIdx, kind), p_tw(gIdx, kind), p_rl(gIdx, kind))
+
+PRI p_run(rIdx, modeVal, kind, gIdx)
+' Run one idle row of one kind at one gap (its twin or release twin by modeVal).
+'
+' @param rIdx - the row
+' @param modeVal - M_P, with M_TW or M_RL for a twin
+' @param kind - PK_*
+' @param gIdx - the gap index
+
+  rr(rIdx, modeVal, long[@pPv][kind], long[@pPri][kind], X_MODE | P_N1, long[@pGap][gIdx], long[@pIdl][kind], X_MODE | long[@pCnt][kind])
+
+PRI p_dif(gIdx, kA, kB) : dVal
+' Run 1's dt of one kind less another's at one gap.
+'
+' @param gIdx - the gap index
+' @param kA - the kind taken first
+' @param kB - the kind taken from it
+' @returns dVal - the difference
+
+  dVal := rv(p_row(gIdx, kA), RF_DT) - rv(p_row(gIdx, kB), RF_DT)
+
+PRI arm_p() | gIdx, kind, rIdx, bOk, bPos, bNeg, bCtl, bRows, bD2, bCand, bStRows, bStZero, bStRes, bSRes, bNRes, nNeg, nZero, dN, bHeld
+' g1 streamer_idle (the NCO phase): rows, legs, verdict.
+'
+
+' Local Variables:
+' @local gIdx - the gap index
+' @local kind - the row kind
+' @local rIdx - row
+' @local bOk - every engine reported and every leg and control held
+' @local bPos - the + leg held
+' @local bNeg - the - leg held at every gap
+' @local bCtl - every prior ran out, in every run of every row
+' @local bRows - every row the verdict reads read the same in every run, no wait at its limit
+' @local bD2 - buffered behind prior A with no SETQ, XCONT and XZERO ended on different clocks, every run
+' @local bCand - the sign pattern of dS and dN is one a named reading has
+' @local bStRows - every start-clock row (both paths, every gap) read the same in every run, no wait at its limit
+' @local bStZero - at every gap, on both paths, the start-clock XCONT ended on its XZERO's clock (run 1;
+'         read only under bStRows)
+' @local bStRes - every start-clock row's steps (twin, release twin, less it) are 1 and 0, every run
+' @local bSRes - every XZERO and XCONT after A (SETXFRQ rows) has steps 1 and 0, every run
+' @local bNRes - XZERO and XCONT with no SETXFRQ (gap 0) have steps 1 and 0, every run
+' @local nNeg - gaps where XCONT after A (SETXFRQ while idle) came sooner than XZERO after A
+' @local nZero - gaps where they were equal
+' @local dN - XCONT less XZERO after A with no SETXFRQ while idle
+' @local bHeld - XCONT after A the same at every gap, every step 1
+
+  say(string("--- ARM P / g1 streamer_idle_xzero_xcont_start (the NCO phase): XZERO or XCONT given to an idle streamer after a prior ---"))
+  say(string("  prior A: XINIT 61 at $6000_0000; prior B: XINIT 61 at $4000_0000 (SD:1290's model leaves $4000_0000 and 0, if the NCO stops adding at the last rollover)"))
+  say(string("  idle gap WAITX g, then SETXFRQ $0800_0000 (the SETXFRQ rows), or WAITX #0 in its place (the no-SETXFRQ pair: the prior's $6000_0000 stays)"))
+  say(string("  counts: 4 after A and B at $0800_0000 and buffered with SETQ; 16 for the start-clock pairs, the no-SETXFRQ pair, the same-rate pair and the D2 pair"))
+  bLost := FALSE
+  bArmOk := TRUE
+  repeat gIdx from 0 to P_GAPS - 1
+    repeat kind from 0 to PK_N - 1
+      p_run(p_row(gIdx, kind), M_P, kind, gIdx)
+      if kind < PK_NT
+        p_run(p_tw(gIdx, kind), M_P | M_TW, kind, gIdx)
+        p_run(p_rl(gIdx, kind), M_P | M_RL, kind, gIdx)
+  rr(P_BZ, M_P, PV_BZ, F60, X_MODE | P_N1, 0, F08, X_MODE | P_N2)
+  rr(P_BC, M_P, PV_BC, F60, X_MODE | P_N1, 0, F08, X_MODE | P_N2)
+  rr(P_SZ, M_P, PV_IZ, F60, X_MODE | P_N1, 0, F60, X_MODE | P_N3)
+  rr(P_SC, M_P, PV_IC, F60, X_MODE | P_N1, 0, F60, X_MODE | P_N3)
+  rr(P_NZ, M_P, PV_NZ, F60, X_MODE | P_N1, 0, 0, X_MODE | P_N3)
+  rr(P_NC, M_P, PV_NC, F60, X_MODE | P_N1, 0, 0, X_MODE | P_N3)
+  rr(P_NZT, M_P | M_TW, PV_NZ, F60, X_MODE | P_N1, 0, 0, X_MODE | P_N3)
+  rr(P_NCT, M_P | M_TW, PV_NC, F60, X_MODE | P_N1, 0, 0, X_MODE | P_N3)
+  rr(P_NZL, M_P | M_RL, PV_NZ, F60, X_MODE | P_N1, 0, 0, X_MODE | P_N3)
+  rr(P_NCL, M_P | M_RL, PV_NC, F60, X_MODE | P_N1, 0, 0, X_MODE | P_N3)
+  rr(P_KZ, M_P, PV_KZ, F60, X_MODE | P_N1, 0, 0, X_MODE | P_N3)
+  rr(P_KC, M_P, PV_KC, F60, X_MODE | P_N1, 0, 0, X_MODE | P_N3)
+  if bArmOk
+    repeat gIdx from 0 to P_GAPS - 1
+      ln_kd(string("  gap WAITX "), long[@pGap][gIdx])
+      ln_s(string(", dt XZERO XCONT: after A, SETXFRQ $0800_0000"))
+      ln_cell(p_row(gIdx, PK_ZA), RF_DT)
+      ln_cell(p_row(gIdx, PK_CA), RF_DT)
+      ln_s(string("; after B"))
+      ln_cell(p_row(gIdx, PK_ZB), RF_DT)
+      ln_cell(p_row(gIdx, PK_CB), RF_DT)
+      ln_s(string("; after A, SETXFRQ $8000_0000"))
+      ln_cell(p_row(gIdx, PK_TZ), RF_DT)
+      ln_cell(p_row(gIdx, PK_TC), RF_DT)
+      ln_s(string("; prior at $8000_0000, no SETXFRQ"))
+      ln_cell(p_row(gIdx, PK_UZ), RF_DT)
+      ln_cell(p_row(gIdx, PK_UC), RF_DT)
+      ln_out()
+      ln_kd(string("    gap WAITX "), long[@pGap][gIdx])
+      ln_s(string(", steps twin/release (less row; 1/0 resolves), in that order, B's none:"))
+      repeat kind from 0 to PK_NT - 1
+        ln_step(string(" "), p_row(gIdx, kind), p_tw(gIdx, kind), p_rl(gIdx, kind))
+      ln_out()
+    ln_s(string("  buffered behind prior A, dt XZERO, XCONT: with SETQ $0800_0000, count 4 (+ leg)"))
+    ln_cell(P_BZ, RF_DT)
+    ln_cell(P_BC, RF_DT)
+    ln_s(string("; with no SETQ, count 16 (D2)"))
+    ln_cell(P_KZ, RF_DT)
+    ln_cell(P_KC, RF_DT)
+    ln_out()
+    ln_s(string("  idle after A, gap 0, count 16, dt XZERO, XCONT: no SETXFRQ"))
+    ln_cell(P_NZ, RF_DT)
+    ln_cell(P_NC, RF_DT)
+    ln_step(string(" (steps twin/release"), P_NZ, P_NZT, P_NZL)
+    ln_step(string(" "), P_NC, P_NCT, P_NCL)
+    ln_s(string("); SETXFRQ $6000_0000, the prior's own rate"))
+    ln_cell(P_SZ, RF_DT)
+    ln_cell(P_SC, RF_DT)
+    ln_out()
+  bCtl := bNeg := TRUE
+  repeat rIdx from 0 to P_ROWS - 1
+    bCtl &= (rowOr[rIdx] & OR_PRE) == 0
+  bRows := good(P_NZ) and good(P_NC)
+  repeat gIdx from 0 to P_GAPS - 1
+    bNeg &= good(p_row(gIdx, PK_ZA)) and good(p_row(gIdx, PK_ZB)) and rv(p_row(gIdx, PK_ZA), RF_DT) == rv(p_row(gIdx, PK_ZB), RF_DT)
+    bRows &= good(p_row(gIdx, PK_ZA)) and good(p_row(gIdx, PK_CA))
+  bPos := good(P_BZ) and good(P_BC) and rv(P_BZ, RF_DT) <> rv(P_BC, RF_DT)
+  bOk := leg(bPos, string("+ leg: buffered behind prior A with SETQ $0800_0000, XCONT and XZERO end on different clocks (SD:1409, SD:1411, SD:1307, SD:1290), every run"))
+  bOk &= leg(bNeg, string("- leg: XZERO after A and XZERO after B end on the same clock at every gap (SD:1409: XZERO clears the phase), every run"))
+  bOk &= leg(bCtl, string("control: every prior ran out (its WAITXFI ended on XFI), in every run of every row"))
+  if bOk == FALSE
+    no_verdict(string("g1-idle-phase"))
+    return
+  bD2 := good(P_KZ) and good(P_KC) and rv(P_KZ, RF_DT) <> rv(P_KC, RF_DT)
+  bStRows := bStZero := bStRes := bSRes := TRUE
+  repeat gIdx from 0 to P_GAPS - 1
+    repeat kind from PK_TZ to PK_UC
+      bStRows &= good(p_row(gIdx, kind))
+      bStRes &= p_res(gIdx, kind)
+    bStZero &= p_dif(gIdx, PK_TC, PK_TZ) == 0 and p_dif(gIdx, PK_UC, PK_UZ) == 0
+    bSRes &= p_res(gIdx, PK_ZA) and p_res(gIdx, PK_CA)
+  bNRes := tw_ok(P_NZ, P_NZT, P_NZL) and tw_ok(P_NC, P_NCT, P_NCL)
+  ln_dif(string("  D2: buffered behind prior A, XCONT less XZERO: with SETQ $0800_0000 (the + leg) "), P_BC, P_BZ)
+  ln_dif(string("; with no SETQ, the prior's rate "), P_KC, P_KZ)
+  say(string(" (a 0 with no SETXFRQ needs this to differ: a carried phase is then seen at the prior's rate)"))
+  ln_s(string("  start-clock controls (every clock a rollover at $8000_0000, SD:1290), XCONT less XZERO per gap, dT (SETXFRQ path) / dTN (no-SETXFRQ path):"))
+  repeat gIdx from 0 to P_GAPS - 1
+    ln_dif(string(" "), p_row(gIdx, PK_TC), p_row(gIdx, PK_TZ))
+    ln_dif(string(" /"), p_row(gIdx, PK_UC), p_row(gIdx, PK_UZ))
+  say(string(" (every named reading needs all 0, every step 1/0, every run)"))
+  ln_s(string("  resolution (every step twin/release 1/0, every row good, every prior run out, every run): start-clock rows "))
+  ln_yn(bStRes)
+  ln_s(string(", XZERO and XCONT after A with SETXFRQ "))
+  ln_yn(bSRes)
+  ln_s(string(", with none "))
+  ln_yn(bNRes)
+  ln_out()
+  nNeg := nZero := 0
+  ln_s(string("  XCONT less XZERO after A, SETXFRQ while idle, per gap:"))
+  repeat gIdx from 0 to P_GAPS - 1
+    ln_dif(string(" "), p_row(gIdx, PK_CA), p_row(gIdx, PK_ZA))
+    if p_dif(gIdx, PK_CA, PK_ZA) < 0
+      nNeg++
+    elseif p_dif(gIdx, PK_CA, PK_ZA) == 0
+      nZero++
+  dN := rv(P_NC, RF_DT) - rv(P_NZ, RF_DT)
+  ln_dif(string("; with no SETXFRQ while idle, at gap 0: "), P_NC, P_NZ)
+  ln_out()
+  bCand := (nNeg == P_GAPS and dN < 0) or (nZero == P_GAPS and dN <= 0)
+  verdict_of(string("g1-idle-phase"))
+  if bRows == FALSE
+    say(string("INCONCLUSIVE - a row's runs differ or a wait reached its limit (rows above, * or !)"))
+  elseif bCand and bStRows == FALSE
+    say(string("INCONCLUSIVE - a start-clock row's runs differ or a wait reached its limit (rows above, * or !)"))
+  elseif bCand and bStZero == FALSE
+    say(string("OTHER - not separated from a start difference: a start-clock control read other than 0 at some gap, every run (dT / dTN above)"))
+  elseif bCand and bStRes == FALSE
+    say(string("INCONCLUSIVE - the start-clock controls read 0, but not every start-clock row's steps are 1/0: a 1-clock start difference is not shown to be seen (steps above)"))
+  elseif nNeg == P_GAPS and dN < 0
+    say(string("KEEPS-PHASE - an idle XCONT after A came sooner than XZERO, after a SETXFRQ while idle at every gap (0, 1, 2, 3, 100) and with none at gap 0, every run; its start clock is XZERO's at $8000_0000"))
+  elseif bCand and bSRes == FALSE
+    say(string("INCONCLUSIVE - XCONT after A ended on XZERO's clock at every gap with a SETXFRQ, but not every step there is 1/0: a 1-clock difference is not shown to be seen (steps above)"))
+  elseif nZero == P_GAPS and dN == 0
+    if bD2 and bNRes
+      say(string("ZEROES-PHASE - an idle XCONT after A ended on XZERO's clock, after a SETXFRQ while idle at every gap (0, 1, 2, 3, 100) and with none at gap 0, every run: prior A's phase did not move its end at these rates"))
+    else
+      say(string("INCONCLUSIVE - XCONT ended on XZERO's clock with and without a SETXFRQ, but D2 is not shown: the no-SETQ buffered pair did not differ, or a step with no SETXFRQ is not 1/0 (values above)"))
+  elseif nZero == P_GAPS and dN < 0
+    say(string("ZEROED-AFTER-SETXFRQ - with no SETXFRQ while idle (gap 0) XCONT after A came sooner than XZERO; after a SETXFRQ while idle it ended on XZERO's clock at every gap (0, 1, 2, 3, 100), every run"))
+  else
+    say(string("OTHER - XCONT less XZERO after A fits none of the three readings (values above), the same in every run"))
+  ln_s(string("  sub-reading: XCONT after A at gaps 0, 1, 2, 3, 100 "))
+  bHeld := TRUE
+  repeat gIdx from 0 to P_GAPS - 1
+    bHeld &= rv(p_row(gIdx, PK_CA), RF_DT) == rv(p_row(0, PK_CA), RF_DT)
+  if bRows == FALSE
+    say(string("not read (the runs differ: rows above)"))
+  elseif bHeld == FALSE
+    say(string("VARIES (dt differs with the gap, every run)"))
+  elseif bSRes
+    say(string("HELD (the same dt at every gap, every run, every step after A with SETXFRQ 1/0)"))
+  else
+    say(string("not read (the same dt at every gap, but not every step after A with SETXFRQ is 1/0)"))
+  ln_s(string("  sub-reading: XCONT less XZERO after B (phase 0 in SD:1290's model), SETXFRQ rows, per gap (values, no step shown):"))
+  repeat gIdx from 0 to P_GAPS - 1
+    ln_dif(string(" "), p_row(gIdx, PK_CB), p_row(gIdx, PK_ZB))
+  ln_dif(string("; after A, gap 0, count 16, SETXFRQ of the prior's own rate while idle: "), P_SC, P_SZ)
+  ln_dif(string(" (no step shown), against none: "), P_NC, P_NZ)
+  say(string(" (* = runs differ, ! = a wait at its limit: not a reading)"))
+
+' ---------------------------------------------------------------------------
+' arm F: g1 setxfrq_takes_effect_mid_command
+' ---------------------------------------------------------------------------
+PRI f_list(pName, kind, fIdx) | wIdx
+' Print one field of the reference, arm or - leg rows over w = 16..48.
+'
+' @param pName - the line's opening text
+' @param kind - FK_REF, FK_ARM or FK_SAME
+' @param fIdx - the result long
+
+' Local Variables:
+' @local wIdx - the w index
+
+  ln_s(pName)
+  repeat wIdx from 0 to F_WN - 1
+    ln_cell(FK_N * wIdx + kind, fIdx)
+  ln_out()
+
+PRI f_steps(pName, kind, sKind) | wIdx
+' Print one kind of step (a twin's or release twin's dt less the row's) of the reference or arm rows over
+' w = 16..48.
+'
+' @param pName - the line's opening text
+' @param kind - FK_REF or FK_ARM
+' @param sKind - its twin (FK_REFT, FK_ARMT) or release twin (FK_REFL, FK_ARML)
+
+' Local Variables:
+' @local wIdx - the w index
+
+  ln_s(pName)
+  repeat wIdx from 0 to F_WN - 1
+    ln_dif(string(" "), FK_N * wIdx + sKind, FK_N * wIdx + kind)
+  ln_out()
+
+PRI f_same(pName) | wIdx, rIdx
+' Print the same-rate SETXFRQ's dt less the reference's over w = 16..48.
+'
+' @param pName - the line's opening text
+
+' Local Variables:
+' @local wIdx - the w index
+' @local rIdx - the w's first row
+
+  ln_s(pName)
+  repeat wIdx from 0 to F_WN - 1
+    rIdx := FK_N * wIdx
+    ln_dif(string(" "), rIdx + FK_SAME, rIdx + FK_REF)
+  ln_out()
+
+PRI arm_f() | wIdx, rIdx, bOk, bPos, bNeg, bCtl, bRows, bRes, nNeg, nZero, nPos, dVal, tsMax
+' g1 setxfrq_takes_effect_mid_command: rows, legs, verdict.
+'
+
+' Local Variables:
+' @local wIdx - the w index
+' @local rIdx - row
+' @local bOk - every engine reported and every leg and control held
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+' @local bCtl - the reference ended on the same clock at every w
+' @local bRows - every arm row read the same in every run, no wait at its limit
+' @local bRes - every reference and arm row's steps (twin, release twin, less it) are 1 and 0, every run
+' @local nNeg - w where the arm ended sooner than the reference
+' @local nZero - w where equal
+' @local nPos - w where later
+' @local dVal - one difference
+' @local tsMax - the latest SETXFRQ stamp over the arm rows
+
+  say(string("--- ARM F / g1 setxfrq_takes_effect_mid_command: XINIT 8 at $0400_0000 (1/32), then at w = 16..48 SETXFRQ $8000_0000 (arm) or WAITX #0 (reference) ---"))
+  say(string("  dt as in arm S; ts = the GETCT after the SETXFRQ (or WAITX #0), from the GETCT before the XINIT; same rate: SETXFRQ $0400_0000 (unchanged) at w"))
+  bLost := FALSE
+  bArmOk := TRUE
+  repeat wIdx from 0 to F_WN - 1
+    rr(FK_N * wIdx + FK_REF, M_F, FV_REF, F04, X_MODE | F_N, F_W0 + wIdx, F80, 0)
+    rr(FK_N * wIdx + FK_ARM, M_F, FV_ARM, F04, X_MODE | F_N, F_W0 + wIdx, F80, 0)
+    rr(FK_N * wIdx + FK_SAME, M_F, FV_ARM, F04, X_MODE | F_N, F_W0 + wIdx, F04, 0)
+    rr(FK_N * wIdx + FK_REFT, M_F | M_TW, FV_REF, F04, X_MODE | F_N, F_W0 + wIdx, F80, 0)
+    rr(FK_N * wIdx + FK_ARMT, M_F | M_TW, FV_ARM, F04, X_MODE | F_N, F_W0 + wIdx, F80, 0)
+    rr(FK_N * wIdx + FK_REFL, M_F | M_RL, FV_REF, F04, X_MODE | F_N, F_W0 + wIdx, F80, 0)
+    rr(FK_N * wIdx + FK_ARML, M_F | M_RL, FV_ARM, F04, X_MODE | F_N, F_W0 + wIdx, F80, 0)
+  rr(F_POS, M_F, FV_POS, F04, X_MODE | F_N, F_W0, F80, 0)
+  rr(F_NEGR, M_F, FV_POS, F04, X_MODE | F_N, F_W0, F04, 0)
+  repeat wIdx from 0 to 2
+    rr(F_SQ0 + wIdx, M_F, FV_SQ, F04, X_MODE | F_N, long[@fSqW][wIdx], F80, X_MODE | F_N)
+  if bArmOk
+    f_list(string("  reference dt, w = 16..48:"), FK_REF, RF_DT)
+    f_list(string("  arm dt, w = 16..48:"), FK_ARM, RF_DT)
+    f_list(string("  arm ts, w = 16..48:"), FK_ARM, RF_ST)
+    say(string("  steps per w = 16..48: twin (WAITX #1 for #0 before the XINIT) less row, CSV:290 gives 1; release twin (WAITX #1 for #0 before the WAITXFI) less row, 0 resolves"))
+    f_steps(string("  reference twin steps:"), FK_REF, FK_REFT)
+    f_steps(string("  reference release steps:"), FK_REF, FK_REFL)
+    f_steps(string("  arm twin steps:"), FK_ARM, FK_ARMT)
+    f_steps(string("  arm release steps:"), FK_ARM, FK_ARML)
+    say(string("  sub-reading, SETXFRQ of the unchanged rate $0400_0000 at w (not a gate: no source says whether it moves the NCO phase; values, no step shown):"))
+    f_list(string("    dt, w = 16..48:"), FK_SAME, RF_DT)
+    f_same(string("    the same less the reference, w = 16..48:"))
+    say(string("  sub-reading: arm dt less ts, w = 16..48 (values, no step shown; (floor) = 11 or less: the WAITXFI's floor, 10 or 11 clocks after the stamp, not the rest of the count):"))
+    ln_s(string("   "))
+    repeat wIdx from 0 to F_WN - 1
+      rIdx := FK_N * wIdx + FK_ARM
+      dVal := rv(rIdx, RF_DT) - rv(rIdx, RF_ST)
+      ln_kd(string(" "), dVal)
+      if rowRep[rIdx] == 0
+        ln_c("*")
+      if dVal <= 11                    ' the WAITXFI's floor after the stamp: printed only
+        ln_s(string("(floor)"))
+    ln_out()
+    ln_s(string("  + leg dt (SETXFRQ $8000_0000 before the XINIT):"))
+    ln_cell(F_POS, RF_DT)
+    ln_dif(string("; reference (w 16) less + leg (sub-reading): "), FK_REF, F_POS)
+    ln_out()
+    ln_s(string("  - leg dt (SETXFRQ $0400_0000 before the XINIT):"))
+    ln_cell(F_NEGR, RF_DT)
+    ln_dif(string("; less the reference (w 16): "), F_NEGR, FK_REF)
+    ln_out()
+    ln_s(string("  sub-reading, SETQ $8000_0000 + XCONT 8 at w = 16, 32, 48 (SD:1307 does not say on which clock a buffered command's SETQ rate is set): dt"))
+    repeat wIdx from 0 to 2
+      ln_cell(F_SQ0 + wIdx, RF_DT)
+    ln_out()
+  bPos := good(F_POS) and good(FK_REF) and rv(F_POS, RF_DT) < rv(FK_REF, RF_DT)
+  bNeg := good(F_NEGR) and good(FK_REF) and rv(F_NEGR, RF_DT) == rv(FK_REF, RF_DT)
+  bCtl := bRows := bRes := TRUE
+  tsMax := NEGX
+  repeat wIdx from 0 to F_WN - 1
+    rIdx := FK_N * wIdx
+    bCtl &= good(rIdx + FK_REF) and rv(rIdx + FK_REF, RF_DT) == rv(FK_REF, RF_DT)
+    bRows &= good(rIdx + FK_ARM)
+    bRes &= tw_ok(rIdx + FK_REF, rIdx + FK_REFT, rIdx + FK_REFL) and tw_ok(rIdx + FK_ARM, rIdx + FK_ARMT, rIdx + FK_ARML)
+    tsMax #>= rv(rIdx + FK_ARM, RF_ST)
+  bOk := leg(bPos, string("+ leg: SETXFRQ $8000_0000 before the XINIT ends sooner than the reference (SD:1294-1303), every run"))
+  bOk &= leg(bNeg, string("- leg: SETXFRQ $0400_0000, the rate in force, before the GETCT and XINIT ends on the reference's clock at w 16 (CSV:288: it only sets the rate, here unchanged; XINIT zeroes the phase, SD:1282), every run"))
+  bOk &= leg(bCtl, string("control: the reference ends on the same clock at every w (only its stamp moves), every run"))
+  if bOk == FALSE
+    no_verdict(string("g1-setxfrq-mid"))
+    return
+  ln_kd(string("  D2: the latest arm SETXFRQ stamp was "), tsMax)
+  ln_kd(string(" clocks after the GETCT before the XINIT; the reference's XFI came at "), rv(FK_REF, RF_DT))
+  ln_s(string(" (each SETXFRQ ran while the command ran only if the first is less); every step twin/release 1/0: "))
+  ln_yn(bRes)
+  ln_out()
+  nNeg := nZero := nPos := 0
+  repeat wIdx from 0 to F_WN - 1
+    dVal := rv(FK_N * wIdx + FK_ARM, RF_DT) - rv(FK_N * wIdx + FK_REF, RF_DT)
+    if dVal < 0
+      nNeg++
+    elseif dVal == 0
+      nZero++
+    else
+      nPos++
+  verdict_of(string("g1-setxfrq-mid"))
+  if bRows == FALSE
+    say(string("INCONCLUSIVE - an arm row's runs differ or its wait reached its limit (rows above, * or !)"))
+  elseif tsMax >= rv(FK_REF, RF_DT)
+    say(string("INCONCLUSIVE - a SETXFRQ came no earlier than the reference's XFI: the command may have ended first (D2)"))
+  elseif nNeg == F_WN
+    say(string("MID-COMMAND - a SETXFRQ $8000_0000 at every w = 16..48 ended the running 1/32 command sooner than the reference, every run: the rate changed in the command"))
+    say(string("  qualification of MID-COMMAND (printed, never a gate; no step shown): a SETXFRQ of the unchanged rate at w, less the reference (a value not 0 is a change the instruction itself made):"))
+    f_same(string("    w = 16..48:"))
+  elseif nZero == F_WN and bRes == FALSE
+    say(string("INCONCLUSIVE - the arm ended on the reference's clock at every w, but not every step is 1/0: a 1-clock change is not shown to be seen (steps above)"))
+  elseif nZero == F_WN
+    say(string("NOT-MID-COMMAND - a SETXFRQ at every w = 16..48 left the running command's end where the reference's was, every run, every step 1/0"))
+  else
+    ln_kd(string("OTHER - the arm ended sooner at "), nNeg)
+    ln_kd(string(", the same at "), nZero)
+    ln_kd(string(" and later at "), nPos)
+    say(string(" of the 33 w (values above), every run"))
+
+' ---------------------------------------------------------------------------
+' arm X: g1 pollxmt_keeps_next_clock_event, and the POLLXRO clause
+' ---------------------------------------------------------------------------
+PRI x_row(vIdx, kIdx) : rIdx
+' The row of one variant at one sweep index (X_SW: the + leg, X_SW + 1: the - leg).
+'
+' @param vIdx - the variant
+' @param kIdx - the sweep index
+' @returns rIdx - the row
+
+  rIdx := vIdx * X_PER + kIdx
+
+PRI x_pair(rIdx) : pair
+' Run 1's (c1, c2) of a row as 2 x c1 + c2: 1 KEPT, 2 CONSUMED, 0 LOST, 3 TWICE.
+'
+' @param rIdx - the row
+' @returns pair - the pair
+
+  pair := 2 * (rv(rIdx, RF_4) & 1) + (rv(rIdx, RF_5) & 1)
+
+PRI x_name(vIdx)
+' Append a variant's name.
+'
+' @param vIdx - the variant
+
+  if vIdx == XV_POLL
+    ln_s(string("POLLXMT"))
+  elseif vIdx == XV_JXMT
+    ln_s(string("JXMT"))
+  else
+    ln_s(string("POLLXRO"))
+
+PRI x_k(vIdx, kIdx)
+' Append the k of one sweep index, or "none" when the index is negative.
+'
+' @param vIdx - the variant
+' @param kIdx - the sweep index
+
+  if kIdx < 0
+    ln_s(string("none"))
+  else
+    ln_d(long[@xK0][vIdx] + kIdx)
+
+PRI x_variant(vIdx) | kIdx, rIdx, bOk, bCtl, bIn, nRep, nK, nC, nL, nT, nAnyL, nAnyT, nKC, nChg, kFirstK, kLastC, pair
+' One variant's lines, legs, control and verdict.
+'
+' @param vIdx - the variant
+
+' Local Variables:
+' @local kIdx - sweep index
+' @local rIdx - row
+' @local bOk - both legs and the control held
+' @local bCtl - the stamps step one clock per k and every row's commands ran out, every run
+' @local nRep - sweep rows whose runs agree
+' @local nK - rows reading KEPT in every run
+' @local nC - CONSUMED in every run
+' @local nL - LOST in every run
+' @local nT - TWICE in every run
+' @local nAnyL - rows with LOST in some run
+' @local nAnyT - rows with TWICE in some run
+' @local nKC - neighbouring offsets reading KEPT then CONSUMED (run 1; read only when every row's runs agree)
+' @local nChg - neighbouring offsets whose readings differ (run 1; likewise)
+' @local bIn - KEPT and CONSUMED were both read and every L or T offset lies between the first KEPT and
+'         the last CONSUMED (run 1; read only when every row's runs agree)
+' @local kFirstK - the sweep index of the first KEPT (run 1; -1 when none)
+' @local kLastC - the sweep index of the last CONSUMED (run 1; -1 when none)
+' @local pair - one row's pair
+
+  ln_s(string("  variant "))
+  x_name(vIdx)
+  ln_kd(string(": k = "), long[@xK0][vIdx])
+  ln_kd(string(".."), long[@xK0][vIdx] + X_SW - 1)
+  ln_s(string(", (c1, c2) per k: K (0,1) kept, C (1,0) consumed, L (0,0) lost, T (1,1) twice, * runs differ:"))
+  if bArmOk
+    repeat kIdx from 0 to X_SW - 1
+      rIdx := x_row(vIdx, kIdx)
+      pair := x_pair(rIdx)
+      ln_c(" ")
+      if pair == 1
+        ln_c("K")
+      elseif pair == 2
+        ln_c("C")
+      elseif pair == 0
+        ln_c("L")
+      else
+        ln_c("T")
+      if rowRep[rIdx] == 0
+        ln_c("*")
+  ln_out()
+  if bArmOk
+    ln_s(string("    stamp just before the first poll, per k (clocks from the GETCT before the XINIT):"))
+    repeat kIdx from 0 to X_SW - 1
+      ln_cell(x_row(vIdx, kIdx), RF_ST)
+    ln_out()
+  bCtl := TRUE
+  repeat kIdx from 0 to X_SW + 1
+    rIdx := x_row(vIdx, kIdx)
+    bCtl &= (rowOr[rIdx] & OR_TO) == 0
+    if kIdx < X_SW
+      bCtl &= agree(rIdx, RF_ST)
+      if kIdx > 0
+        bCtl &= rv(rIdx, RF_ST) - rv(rIdx - 1, RF_ST) == 1
+  rIdx := x_row(vIdx, X_SW)
+  bOk := leg(rowRep[rIdx] <> 0 and x_pair(rIdx) == 1, string("+ leg: the first poll well before the event reads (0, 1): it stays set for the second poll (XMT EF-196; XRO SD:2186-2190, EF-149), every run"))
+  rIdx := x_row(vIdx, X_SW + 1)
+  bOk &= leg(rowRep[rIdx] <> 0 and x_pair(rIdx) == 2, string("- leg: the first poll well after the event reads (1, 0): it is cleared and not set again (SD:2176, SD:2190; XMT EF-195; XRO the next rollover 128 clocks on, SD:1294), every run"))
+  bOk &= leg(bCtl, string("control: the stamp before the first poll steps 1 clock per k over the sweep (CSV:290), and every row's commands ran out on XFI within the limit, every run"))
+  if bOk == FALSE
+    verdict_of(string("g1-pollxmt-next-clock"))
+    x_name(vIdx)
+    say(string(": NO VERDICT - a leg or the control failed, or an engine cog did not report (lines above)"))
+    return
+  nRep := nK := nC := nL := nT := nAnyL := nAnyT := nKC := nChg := 0
+  kFirstK := kLastC := -1
+  repeat kIdx from 0 to X_SW - 1
+    rIdx := x_row(vIdx, kIdx)
+    if rowOr[rIdx] & OR_LOST
+      nAnyL++
+    if rowOr[rIdx] & OR_TWICE
+      nAnyT++
+    if rowRep[rIdx]
+      nRep++
+      pair := x_pair(rIdx)
+      if pair == 1
+        nK++
+        if kFirstK < 0
+          kFirstK := kIdx
+      elseif pair == 2
+        nC++
+        kLastC := kIdx
+      elseif pair == 0
+        nL++
+      else
+        nT++
+    if kIdx > 0
+      if x_pair(rIdx) <> x_pair(rIdx - 1)
+        nChg++
+        if x_pair(rIdx - 1) == 1 and x_pair(rIdx) == 2
+          nKC++
+  ln_kd(string("  D2: offsets reading KEPT in every run "), nK)
+  ln_kd(string(", CONSUMED in every run "), nC)
+  ln_kd(string(", of "), X_SW)
+  ln_kd(string(" one clock apart; changes between neighbouring offsets "), nChg)
+  ln_kd(string(", of them KEPT to CONSUMED "), nKC)
+  ln_s(string("; first KEPT at k "))
+  x_k(vIdx, kFirstK)
+  ln_s(string(", last CONSUMED at k "))
+  x_k(vIdx, kLastC)
+  say(string(" (NONE-LOST: exactly one change, KEPT to CONSUMED; LOST, TWICE: every L, T offset between those two)"))
+  bIn := nK > 0 and nC > 0
+  repeat kIdx from 0 to X_SW - 1
+    pair := x_pair(x_row(vIdx, kIdx))
+    if pair == 0 or pair == 3
+      bIn &= kIdx > kFirstK and kIdx < kLastC
+  verdict_of(string("g1-pollxmt-next-clock"))
+  x_name(vIdx)
+  ln_s(string(": "))
+  if nAnyL > 0 or nAnyT > 0
+    if nRep == X_SW and (nL > 0 or nT > 0) and bIn == FALSE
+      ln_s(string("INCONCLUSIVE - no straddle: not every L or T offset lies after a KEPT offset and before a CONSUMED one (D2); L, T at k"))
+      repeat kIdx from 0 to X_SW - 1
+        pair := x_pair(x_row(vIdx, kIdx))
+        if pair == 0 or pair == 3
+          ln_kd(string(" "), long[@xK0][vIdx] + kIdx)
+      ln_out()
+    elseif nRep == X_SW and (nL > 0 or nT > 0)
+      if nL > 0
+        ln_kd(string("LOST at "), nL)
+        ln_s(string(" offsets (L above), between a KEPT and a CONSUMED offset: both polls read clear, every run"))
+      if nT > 0
+        ln_kd(string(" TWICE at "), nT)
+        ln_s(string(" offsets (T above), between a KEPT and a CONSUMED offset, every run"))
+      ln_out()
+    else
+      say(string("INCONCLUSIVE - a poll pair read (0, 0) or (1, 1) in some run, but the runs differ (rows marked *): no absence is claimed"))
+  elseif nRep < X_SW
+    say(string("INCONCLUSIVE - some offsets' runs differ (rows marked *)"))
+  elseif nKC <> 1 or nChg <> 1
+    say(string("INCONCLUSIVE - the sweep is not one run of KEPT then one run of CONSUMED: no single straddle of the event (D2)"))
+  else
+    say(string("NONE-LOST - at every offset, one clock apart across the event, exactly one of the two polls read it, in every run"))
+
+PRI arm_x() | vIdx, kIdx
+' g1 pollxmt_keeps_next_clock_event (POLLXMT, JXMT) and the POLLXRO clause: rows, then each variant.
+'
+
+' Local Variables:
+' @local vIdx - the variant
+' @local kIdx - the sweep index
+
+  say(string("--- ARM X / g1 pollxmt_keeps_next_clock_event and the POLLXRO clause: the first poll swept across its event, then a second poll ---"))
+  say(string("  XMT: XINIT 32 at $8000_0000 + XCONT 1024 buffered, second poll 28 clocks after the first (30 after a taken JXMT); XRO: XINIT 4 at $0100_0000, 64 after"))
+  bLost := FALSE
+  bArmOk := TRUE
+  repeat vIdx from 0 to X_VARS - 1
+    repeat kIdx from 0 to X_SW - 1
+      rr(x_row(vIdx, kIdx), M_X, vIdx, long[@xF][vIdx], long[@xD1][vIdx], long[@xK0][vIdx] + kIdx, long[@xD2][vIdx], long[@xGap][vIdx])
+    rr(x_row(vIdx, X_SW), M_X, vIdx, long[@xF][vIdx], long[@xD1][vIdx], long[@xPosK][vIdx], long[@xD2][vIdx], X_POS_GAP)
+    rr(x_row(vIdx, X_SW + 1), M_X, vIdx, long[@xF][vIdx], long[@xD1][vIdx], long[@xNegK][vIdx], long[@xD2][vIdx], long[@xGap][vIdx])
+  repeat vIdx from 0 to X_VARS - 1
+    x_variant(vIdx)
+
+' ---------------------------------------------------------------------------
+' arm Z: g3 21, XSTOP, an XINIT over a buffered command, rates above $8000_0000
+' ---------------------------------------------------------------------------
+PRI z_bit(rIdx, fIdx) : val
+' Run 1's flag of a row (0 or 1).
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+' @returns val - the flag
+
+  val := rv(rIdx, fIdx) & 1
+
+PRI z_rate(vIdx) : dVal
+' D for value vIdx: clocks of the 32-rollover row less the 16-rollover row.
+'
+' @param vIdx - the value index
+' @returns dVal - D
+
+  dVal := rv(Z3_ROW0 + 2 * vIdx + 1, RF_DT) - rv(Z3_ROW0 + 2 * vIdx, RF_DT)
+
+PRI z_good(vIdx) : bOk
+' TRUE when both rows of a value read the same in every run and no wait reached its limit.
+'
+' @param vIdx - the value index
+' @returns bOk - D stands for every run
+
+  bOk := good(Z3_ROW0 + 2 * vIdx) and good(Z3_ROW0 + 2 * vIdx + 1)
+
+PRI z_res(vIdx) : bOk
+' TRUE when both rows of a value resolve one clock (each row's steps 1 and 0, every run).
+'
+' @param vIdx - the value index
+' @returns bOk - both rows' twin steps 1 and release steps 0, all six rows good
+
+  bOk := tw_ok(Z3_ROW0 + 2 * vIdx, Z3_TW + 2 * vIdx, Z3_RL + 2 * vIdx)
+  bOk &= tw_ok(Z3_ROW0 + 2 * vIdx + 1, Z3_TW + 2 * vIdx + 1, Z3_RL + 2 * vIdx + 1)
+
+PRI z3_cls(vIdx) : cls | rA, rB
+' The class of one value above $8000_0000.
+'
+' @param vIdx - the value index
+' @returns cls - ZC_*
+
+' Local Variables:
+' @local rA - its 16-rollover row
+' @local rB - its 32-rollover row
+
+  rA := Z3_ROW0 + 2 * vIdx
+  rB := rA + 1
+  if rowRep[rA] == 0 or rowRep[rB] == 0
+    cls := ZC_RUNS
+  elseif (rowOr[rA] | rowOr[rB]) & OR_TO
+    cls := ZC_NOXFI
+  elseif z_rate(vIdx) == z_rate(0)
+    if z_res(vIdx) and z_res(0)
+      cls := ZC_SAME
+    else
+      cls := ZC_RES
+  elseif z_rate(vIdx) > z_rate(0)
+    cls := ZC_SLOWER
+  else
+    cls := ZC_FASTER
+
+PRI z1_line(pName, rIdx)
+' Print one Z1 row: a0, x0, a1, x1, x2.
+'
+' @param pName - the row's name
+' @param rIdx - the row
+
+  ln_s(pName)
+  ln_s(string(": a0 x0 a1 x1 x2"))
+  ln_cell(rIdx, RF_2)
+  ln_cell(rIdx, RF_3)
+  ln_cell(rIdx, RF_4)
+  ln_cell(rIdx, RF_5)
+  ln_cell(rIdx, RF_7)
+  ln_out()
+
+PRI z2_line(pName, rIdx)
+' Print one Z2 row: m0, m1, dt.
+'
+' @param pName - the row's name
+' @param rIdx - the row
+
+  ln_s(pName)
+  ln_s(string(": m0 m1 dt"))
+  ln_cell(rIdx, RF_2)
+  ln_cell(rIdx, RF_3)
+  ln_cell(rIdx, RF_DT)
+  ln_out()
+
+PRI arm_z() | vIdx, bOk, bCtl, cls, rA, rB
+' g3 21: rows, then Z1, Z2 and Z3, each with its own legs, control and verdict.
+'
+
+' Local Variables:
+' @local vIdx - the Z3 value index
+' @local bOk - an engine reported and a part's legs and control held
+' @local bCtl - a part's control held
+' @local cls - a Z3 class
+' @local rA - a row
+' @local rB - a row
+
+  say(string("--- ARM Z / g3-21 streamer_xstop_of_a_running_command_raises: Z1 XSTOP, Z2 an XINIT over a buffered command, Z3 rates above $8000_0000 ---"))
+  say(string("  Z1, Z2 and Z3 rows run in one sequence: an engine that does not report stops the rest, and every Z part's legs then print not run"))
+  bLost := FALSE
+  bArmOk := TRUE
+  ' Z1_STOP, Z1_POS and Z1_IDLE take no final WAITXFI: their RF_DT is a fixed negative number, never read
+  rr(Z1_STOP, M_Z1, Z1_STOP, F80, X_MODE | 1000, 0, 0, 0)
+  rr(Z1_POS, M_Z1, Z1_POS, F80, X_MODE | 64, 0, 0, 0)
+  rr(Z1_NEG, M_Z1, Z1_NEG, F80, X_MODE | 1000, 0, 0, 0)
+  rr(Z1_IDLE, M_Z1, Z1_IDLE, F80, 0, 0, 0, 0)
+  rr(Z1_CTL, M_Z1, Z1_CTL, F80, X_MODE | 64, 0, 0, 0)
+  rr(Z2_ROW0 + Z2_DISC, M_Z2, Z2_DISC, F80, X_MODE | 1000, 0, X_MODE | 64, X_MODE | 64)
+  rr(Z2_ROW0 + Z2_POS, M_Z2, Z2_POS, F80, X_MODE | 40, 0, X_MODE | 64, X_MODE | 64)
+  rr(Z2_ROW0 + Z2_NEG, M_Z2, Z2_NEG, F80, X_MODE | 1000, 0, X_MODE | 64, X_MODE | 64)
+  rr(Z2_ROW0 + Z2_REF, M_Z2, Z2_REF, F80, 0, 0, 0, X_MODE | 64)
+  repeat vIdx from 0 to Z3_VALS - 1
+    rr(Z3_ROW0 + 2 * vIdx, M_Z3, 0, long[@zFrq][vIdx], X_MODE | Z3_NA, 0, 0, 0)
+    rr(Z3_ROW0 + 2 * vIdx + 1, M_Z3, 0, long[@zFrq][vIdx], X_MODE | Z3_NB, 0, 0, 0)
+  rr(Z3_NEG, M_Z3, 0, F80, X_MODE | Z3_NA, 0, DATA_ONES, 0)
+  rr(Z3_NEG + 1, M_Z3, 0, F80, X_MODE | Z3_NB, 0, DATA_ONES, 0)
+  repeat vIdx from 0 to Z3_VALS - 1
+    rr(Z3_TW + 2 * vIdx, M_Z3 | M_TW, 0, long[@zFrq][vIdx], X_MODE | Z3_NA, 0, 0, 0)
+    rr(Z3_TW + 2 * vIdx + 1, M_Z3 | M_TW, 0, long[@zFrq][vIdx], X_MODE | Z3_NB, 0, 0, 0)
+    rr(Z3_RL + 2 * vIdx, M_Z3 | M_RL, 0, long[@zFrq][vIdx], X_MODE | Z3_NA, 0, 0, 0)
+    rr(Z3_RL + 2 * vIdx + 1, M_Z3 | M_RL, 0, long[@zFrq][vIdx], X_MODE | Z3_NB, 0, 0, 0)
+  ' Z1
+  if bArmOk
+    z1_line(string("  Z1 arm, XINIT 1000 then XSTOP"), Z1_STOP)
+    z1_line(string("  Z1 + leg, XINIT 64, no XSTOP"), Z1_POS)
+    z1_line(string("  Z1 - leg, XINIT 1000, no XSTOP"), Z1_NEG)
+    z1_line(string("  Z1 sub-reading, XSTOP on the idle streamer (a1 x1 x2 only)"), Z1_IDLE)
+    ln_s(string("  Z1 control: stamp before the a1 read, + leg"))
+    ln_cell(Z1_POS, RF_ST)
+    ln_s(string(", - leg"))
+    ln_cell(Z1_NEG, RF_ST)
+    ln_s(string("; XFI at: XINIT 64 alone"))
+    ln_cell(Z1_CTL, RF_DT)
+    ln_s(string(", the - leg's XINIT 1000"))
+    ln_cell(Z1_NEG, RF_DT)
+    say(string(" (clocks from the GETCT before the XINIT)"))
+  bOk := leg(rowRep[Z1_POS] <> 0 and z_bit(Z1_POS, RF_4) == 1, string("+ leg Z1: XINIT 64 run out before the read: a1 = 1 (SD:2182, SD:1296, SD:1401), every run"))
+  bOk &= leg(rowRep[Z1_NEG] <> 0 and z_bit(Z1_NEG, RF_4) == 0, string("- leg Z1: XINIT 1000 still running at the read: a1 = 0 (SD:2182), every run"))
+  bCtl := good(Z1_CTL) and rowRep[Z1_POS] <> 0 and rv(Z1_CTL, RF_DT) < rv(Z1_POS, RF_ST)
+  bCtl &= good(Z1_NEG) and rv(Z1_NEG, RF_ST) < rv(Z1_NEG, RF_DT)
+  bOk &= leg(bCtl, string("control Z1: XINIT 64 alone reached its XFI before the + leg's a1 read; the - leg's XFI came after its a1 read and within the limit, every run"))
+  if bOk == FALSE
+    no_verdict(string("g3-21 Z1"))
+  else
+    say(string("  D2 Z1: the arm's a0 = 0 and x0 = 1 in every run is needed for NO-XFI (the command running and rolling over just before the XSTOP)"))
+    verdict_of(string("g3-21 Z1 XSTOP of a running command"))
+    if rowRep[Z1_STOP] == 0
+      say(string("INCONCLUSIVE - the runs differ (row above, *)"))
+    elseif z_bit(Z1_STOP, RF_4) == 1
+      say(string("RAISES-XFI - XFI read set after the XSTOP, which clears it as an XINIT, every run"))
+    elseif z_bit(Z1_STOP, RF_2) == 0 and z_bit(Z1_STOP, RF_3) == 1
+      say(string("NO-XFI - XFI read clear after the XSTOP of a command that was running, every run"))
+    else
+      say(string("INCONCLUSIVE - XFI clear after the XSTOP, but a0 or x0 does not show the command running before it (D2)"))
+    ln_s(string("  sub-reading Z1: XRO 26 clocks after the first XRO read after the XSTOP (x2): "))
+    if rowRep[Z1_STOP] == 0
+      ln_s(string("runs differ"))
+    elseif z_bit(Z1_STOP, RF_7)
+      ln_s(string("XRO-AFTER"))
+    elseif rowRep[Z1_NEG] <> 0 and z_bit(Z1_NEG, RF_7) == 1
+      ln_s(string("NO-XRO-AFTER (D2: the - leg's x2 at the same read is 1, every run)"))
+    else
+      ln_s(string("not read (x2 is 0, but the - leg's x2 at the same read is not 1 in every run: an XRO there is not shown, D2)"))
+    ln_kd(string("; the - leg's x2 at the same read (a running command): "), z_bit(Z1_NEG, RF_7))
+    ln_kd(string("; XSTOP on the idle streamer, a1: "), z_bit(Z1_IDLE, RF_4))
+    if rowRep[Z1_NEG] == 0 or rowRep[Z1_IDLE] == 0
+      ln_s(string(" (some runs differ: rows above)"))
+    ln_out()
+  ' Z2
+  if bArmOk
+    z2_line(string("  Z2 arm, XINIT 1000, XCONT 64 buffered, then XINIT 64"), Z2_ROW0 + Z2_DISC)
+    z2_line(string("  Z2 + leg, XINIT 40, XCONT 64 buffered, no XINIT"), Z2_ROW0 + Z2_POS)
+    z2_line(string("  Z2 - leg, XINIT 1000, XCONT 64 buffered, no XINIT"), Z2_ROW0 + Z2_NEG)
+    z2_line(string("  Z2 reference, a lone XINIT 64 from idle (m0 not read)"), Z2_ROW0 + Z2_REF)
+  rA := Z2_ROW0 + Z2_POS
+  bOk := leg(rowRep[rA] <> 0 and z_bit(rA, RF_3) == 1, string("+ leg Z2: XINIT 40 with XCONT 64 buffered, no second XINIT: m1 = 1 (the hand-over sets XMT, EF-196), every run"))
+  rA := Z2_ROW0 + Z2_NEG
+  bOk &= leg(rowRep[rA] <> 0 and z_bit(rA, RF_2) == 0 and z_bit(rA, RF_3) == 0, string("- leg Z2: XINIT 1000 with XCONT 64 still buffered: m0 = 0 and m1 = 0 (EF-196: queueing sets nothing), every run"))
+  rB := Z2_ROW0 + Z2_POS
+  bCtl := ((rowOr[Z2_ROW0 + Z2_DISC] | rowOr[rB] | rowOr[rA] | rowOr[Z2_ROW0 + Z2_REF]) & OR_TO) == 0
+  bCtl &= good(rA) and good(rB) and rv(rA, RF_DT) > rv(rB, RF_DT)
+  bOk &= leg(bCtl, string("control Z2: every Z2 row's commands ran out on XFI within the limit, and 1000 + 64 rollovers outlast 40 + 64 (SD:1296, SD:1401), every run"))
+  if bOk == FALSE
+    no_verdict(string("g3-21 Z2"))
+  else
+    rA := Z2_ROW0 + Z2_DISC
+    ln_kd(string("  D2 Z2: the arm's m0 (the XCONT still buffered when the XINIT came) "), z_bit(rA, RF_2))
+    say(string(", needed 0 in every run for NO-XMT"))
+    verdict_of(string("g3-21 Z2 XINIT while a command is buffered"))
+    if rowRep[rA] == 0
+      say(string("INCONCLUSIVE - the runs differ (row above, *)"))
+    elseif z_bit(rA, RF_3) == 1
+      say(string("RAISES-XMT - XMT read set after an XINIT given while a command was buffered, every run"))
+    elseif z_bit(rA, RF_2) == 0
+      say(string("NO-XMT - XMT read clear after an XINIT given while a command was buffered, every run"))
+    else
+      say(string("INCONCLUSIVE - XMT clear after the XINIT, but m0 shows the buffered command had already taken over (D2)"))
+    ln_dif(string("  sub-reading Z2: the arm's dt less the lone XINIT 64's: "), rA, Z2_ROW0 + Z2_REF)
+    say(string(" (a printed value, no step shown, not a reading of absence: no D2 shows a run of the buffered command would be seen here; * or !: runs differ or a wait at its limit)"))
+  ' Z3
+  if bArmOk
+    ln_s(string("  Z3 dt for 16 and 32 rollovers, and D = their difference:"))
+    repeat vIdx from 0 to Z3_VALS - 1
+      ln_kh(string(" "), long[@zFrq][vIdx])
+      ln_cell(Z3_ROW0 + 2 * vIdx, RF_DT)
+      ln_cell(Z3_ROW0 + 2 * vIdx + 1, RF_DT)
+      ln_dif(string(" D "), Z3_ROW0 + 2 * vIdx + 1, Z3_ROW0 + 2 * vIdx)
+      ln_c(";")
+    ln_out()
+    ln_s(string("  Z3 - leg rows, $8000_0000 with data $FFFF_FFFF:"))
+    ln_cell(Z3_NEG, RF_DT)
+    ln_cell(Z3_NEG + 1, RF_DT)
+    ln_dif(string(" D "), Z3_NEG + 1, Z3_NEG)
+    ln_dif(string("; sub-reading, D at $8000_0000 and $4000_0000 (SD:1296, SD:1297 give 16 and 32; no step shown): "), Z3_ROW0 + 1, Z3_ROW0)
+    ln_dif(string(" "), Z3_ROW0 + 3, Z3_ROW0 + 2)
+    ln_out()
+    ln_s(string("  Z3 steps twin/release (less row; 1/0 resolves), n 16 and 32 per value:"))
+    repeat vIdx from 0 to Z3_VALS - 1
+      ln_kh(string(" "), long[@zFrq][vIdx])
+      ln_step(string(" "), Z3_ROW0 + 2 * vIdx, Z3_TW + 2 * vIdx, Z3_RL + 2 * vIdx)
+      ln_step(string(" "), Z3_ROW0 + 2 * vIdx + 1, Z3_TW + 2 * vIdx + 1, Z3_RL + 2 * vIdx + 1)
+      ln_c(";")
+    ln_out()
+  bOk := leg(z_good(0) and z_good(1) and z_rate(1) > z_rate(0), string("+ leg Z3: 16 rollovers at $4000_0000 take more clocks than at $8000_0000 (SD:1296, SD:1297), every run"))
+  bOk &= leg(z_good(0) and good(Z3_NEG) and good(Z3_NEG + 1) and rv(Z3_NEG + 1, RF_DT) - rv(Z3_NEG, RF_DT) == z_rate(0), string("- leg Z3: at $8000_0000, data $FFFF_FFFF for 0 gives the same D (the NCO and count set the time, SD:1288-1292, SD:1401), every run"))
+  bCtl := ((rowOr[Z3_ROW0] | rowOr[Z3_ROW0 + 1] | rowOr[Z3_ROW0 + 2] | rowOr[Z3_ROW0 + 3] | rowOr[Z3_NEG] | rowOr[Z3_NEG + 1]) & OR_TO) == 0
+  bCtl &= z_good(0) and z_rate(0) > 0
+  bOk &= leg(bCtl, string("control Z3: the rows at $8000_0000 and $4000_0000 ran out on XFI within the limit, and 32 rollovers outlast 16 at $8000_0000 (SD:1401), every run"))
+  if bOk == FALSE
+    no_verdict(string("g3-21 Z3"))
+    return
+  repeat vIdx from 2 to Z3_VALS - 1
+    verdict_of(string("g3-21 Z3"))
+    ln_kh(string("SETXFRQ "), long[@zFrq][vIdx])
+    ln_s(string(": "))
+    cls := z3_cls(vIdx)
+    if cls == ZC_SAME
+      ln_s(string("SAME-RATE (16 rollovers in the clocks $8000_0000 takes)"))
+    elseif cls == ZC_SLOWER
+      ln_kd(string("SLOWER (16 rollovers in "), z_rate(vIdx))
+      ln_kd(string(" clocks against "), z_rate(0))
+      ln_s(string(")"))
+    elseif cls == ZC_FASTER
+      ln_kd(string("FASTER (16 rollovers in "), z_rate(vIdx))
+      ln_kd(string(" clocks against "), z_rate(0))
+      ln_s(string(")"))
+    elseif cls == ZC_NOXFI
+      ln_s(string("NO-XFI-IN-WINDOW (a wait reached its limit, LIM clocks, in every run)"))
+      if (rowOr[Z3_ROW0 + 2 * vIdx] & OR_TO) == 0
+        ln_s(string("; the 16-rollover row ended"))
+    elseif cls == ZC_RES
+      ln_s(string("INCONCLUSIVE (D equal to $8000_0000's, but not every step of these four rows is 1/0: a 1-clock difference is not shown to be seen; steps above)"))
+    else
+      ln_s(string("INCONCLUSIVE (the runs differ: rows above)"))
+    ln_out()
+
+DAT ' ---- row parameters ----
+sFrq            long    F80, F40, F20, F10              ' arm S rates
+sCnt            long    16, 8, 8, 8                     ' arm S counts
+pGap            long    0, 1, 2, 3, 100                 ' arm P idle gaps (WAITX)
+' arm P per kind (PK_ZA, PK_CA, PK_TZ, PK_TC, PK_UZ, PK_UC, PK_ZB, PK_CB): the engine kind, the prior's rate,
+' the rate given while idle (0: none, a WAITX #0 in its place), and the measured command's count
+pPv             long    PV_IZ, PV_IC, PV_IZ, PV_IC, PV_NZ, PV_NC, PV_IZ, PV_IC
+pPri            long    F60, F60, F60, F60, F80, F80, F40, F40
+pIdl            long    F08, F08, F80, F80, 0, 0, F08, F08
+pCnt            long    P_N2, P_N2, P_N3, P_N3, P_N3, P_N3, P_N2, P_N2
+fSqW            long    16, 32, 48                      ' arm F SETQ + XCONT sub-reading offsets
+xF              long    F80, F80, F01                   ' arm X per variant: rate
+xD1             long    X_MODE | 32, X_MODE | 32, X_MODE | 4    ' the XINIT
+xD2             long    X_MODE | 1024, X_MODE | 1024, 0         ' the buffered XCONT (XMT variants)
+xK0             long    14, 14, 106                     ' first sweep k
+xGap            long    22, 22, 58                      ' WAITX before the second poll (sweep and - leg)
+xPosK           long    0, 0, 80                        ' + leg k
+xNegK           long    70, 70, 155                     ' - leg k
+zFrq            long    F80, F40, $8000_0001, $A000_0000, $C000_0000, $FFFF_FFFF
+
+{ ENGINE -- the streamer and its events.  Reads its mode (with the twin flag M_TW: k = 1, else 0, the WAITX k
+  just before the measured command; and the release flag M_RL: l = 1, else 0, the WAITX l between the measured
+  command and its WAITXFI, after the stamp in arm F; both in arms S, P idle, F and Z3 only) and six
+  parameters, clears the streamer (XSTOP), sets
+  the rate $8000_0000 and clears XMT, XFI, XRO and XRL, sets the row's rate, then runs the row's sequence
+  (arms S, P, F, X, Z1, Z2, Z3); at the end it clears the streamer and the flags again, writes its result
+  longs with one SETQ block and its done flag last, and stops itself.  Every streamer command is
+  D = $4000_0000 + count: no pin, no DAC.  Every WAITXFI has a SETQ CT limit; every WAITX a fixed count.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine: the streamer and its events ----
+esx             rdlong  sx_m, ptra[BK_MODE]
+                mov     sx_k, sx_m
+                shr     sx_k, #8                ' bit 0 the twin flag, bit 1 the release flag
+                mov     sx_l, sx_k
+                shr     sx_l, #1                ' 1 for a release twin (M_RL), else 0: the WAITX before the wait
+                and     sx_k, #1                ' 1 for a twin (M_TW), else 0: the WAITX just before the command
+                and     sx_m, #M_MASK
+                rdlong  sx_p1, ptra[BK_P1]
+                rdlong  sx_p2, ptra[BK_P2]
+                rdlong  sx_p3, ptra[BK_P3]
+                rdlong  sx_p4, ptra[BK_P4]
+                rdlong  sx_p5, ptra[BK_P5]
+                rdlong  sx_p6, ptra[BK_P6]
+                call    #sx_clean               ' stopped, rate $8000_0000, XMT XFI XRO XRL clear
+                setxfrq sx_p2                   ' the row's rate
+                getct   sx_tmo
+                add     sx_tmo, sx_lim          ' every wait ends by this CT target
+                getct   sx_t0
+                mov     sx_t1, sx_t0
+                mov     sx_t2, sx_t0
+                cmp     sx_m, #M_P      wz
+        if_z    jmp     #p_go
+                cmp     sx_m, #M_F      wz
+        if_z    jmp     #f_go
+                cmp     sx_m, #M_X      wz
+        if_z    jmp     #x_go
+                cmp     sx_m, #M_Z1     wz
+        if_z    jmp     #z1_go
+                cmp     sx_m, #M_Z2     wz
+        if_z    jmp     #z2_go
+                cmp     sx_m, #M_Z3     wz
+        if_z    jmp     #z3_go
+
+' arm S: an idle streamer, then XINIT, XZERO or XCONT (p1), count in p3, data p5, WAITX k first
+s_go            xinit   sx_one, #0              ' one rollover, run out: the streamer is then idle
+                setq    sx_tmo
+                waitxfi                 wc
+                wrc     sx_x
+                shl     sx_x, #1
+                or      sx_r6, sx_x             ' OR_PRE: that wait reached its limit
+                waitx   #20
+                pollxro
+                pollxmt
+                cmp     sx_p1, #FM_XZERO wz
+        if_z    jmp     #s_z
+                cmp     sx_p1, #FM_XCONT wz
+        if_z    jmp     #s_c
+                getct   sx_t0
+                waitx   sx_k
+                xinit   sx_p3, sx_p5
+                waitx   sx_l                    ' 2 clocks, 3 in a release twin
+                jmp     #s_w
+s_z             getct   sx_t0
+                waitx   sx_k
+                xzero   sx_p3, sx_p5
+                waitx   sx_l
+                jmp     #s_w
+s_c             getct   sx_t0
+                waitx   sx_k
+                xcont   sx_p3, sx_p5
+                waitx   sx_l
+                jmp     #s_w
+
+' the measured wait: WAITXFI with the CT limit, then the stamp
+s_w             setq    sx_tmo
+                waitxfi                 wc
+                getct   sx_t1
+                wrc     sx_x
+                or      sx_r6, sx_x             ' OR_TO: the wait reached its limit
+                jmp     #sx_tail
+
+' arm P: p1 the kind; prior p3 at rate p2; idle rows: gap p4, rate p5, command p6; buffered rows: SETQ p5
+' (the kinds PV_NZ, PV_NC, PV_KZ and PV_KC give no rate: the prior's p2 stays in force)
+p_go            cmp     sx_p1, #PV_IC   wz
+        if_z    jmp     #p_ic
+                cmp     sx_p1, #PV_NZ   wz
+        if_z    jmp     #p_idlnz
+                cmp     sx_p1, #PV_NC   wz
+        if_z    jmp     #p_idlnc
+                cmp     sx_p1, #PV_BZ   wz
+        if_z    jmp     #p_bufz
+                cmp     sx_p1, #PV_BC   wz
+        if_z    jmp     #p_bufc
+                cmp     sx_p1, #PV_KZ   wz
+        if_z    jmp     #p_bufkz
+                cmp     sx_p1, #PV_KC   wz
+        if_z    jmp     #p_bufkc
+                xinit   sx_p3, #0               ' PV_IZ: the prior, run out
+                setq    sx_tmo
+                waitxfi                 wc
+                wrc     sx_x
+                shl     sx_x, #1
+                or      sx_r6, sx_x             ' OR_PRE
+                waitx   sx_p4                   ' the idle gap
+                setxfrq sx_p5
+                getct   sx_t0
+                waitx   sx_k                    ' 2 clocks, 3 in a twin
+                xzero   sx_p6, #0
+                waitx   sx_l                    ' 2 clocks, 3 in a release twin
+                jmp     #s_w
+p_ic            xinit   sx_p3, #0               ' PV_IC: the prior, run out
+                setq    sx_tmo
+                waitxfi                 wc
+                wrc     sx_x
+                shl     sx_x, #1
+                or      sx_r6, sx_x             ' OR_PRE
+                waitx   sx_p4                   ' the idle gap
+                setxfrq sx_p5
+                getct   sx_t0
+                waitx   sx_k
+                xcont   sx_p6, #0
+                waitx   sx_l
+                jmp     #s_w
+p_bufz          getct   sx_t0                   ' PV_BZ: XZERO buffered behind the prior
+                xinit   sx_p3, #0
+                setq    sx_p5                   ' its rate, set on its first clock (silicon-doc-text.txt:1307)
+                xzero   sx_p6, #0
+                jmp     #s_w
+p_bufc          getct   sx_t0                   ' PV_BC: XCONT buffered behind the prior
+                xinit   sx_p3, #0
+                setq    sx_p5
+                xcont   sx_p6, #0
+                jmp     #s_w
+p_idlnz         xinit   sx_p3, #0               ' PV_NZ: the prior, run out
+                setq    sx_tmo
+                waitxfi                 wc
+                wrc     sx_x
+                shl     sx_x, #1
+                or      sx_r6, sx_x             ' OR_PRE
+                waitx   sx_p4                   ' the idle gap
+                waitx   #0                      ' in the place of the SETXFRQ: no rate given while idle
+                getct   sx_t0
+                waitx   sx_k
+                xzero   sx_p6, #0
+                waitx   sx_l
+                jmp     #s_w
+p_idlnc         xinit   sx_p3, #0               ' PV_NC: the prior, run out
+                setq    sx_tmo
+                waitxfi                 wc
+                wrc     sx_x
+                shl     sx_x, #1
+                or      sx_r6, sx_x             ' OR_PRE
+                waitx   sx_p4                   ' the idle gap
+                waitx   #0                      ' in the place of the SETXFRQ: no rate given while idle
+                getct   sx_t0
+                waitx   sx_k
+                xcont   sx_p6, #0
+                waitx   sx_l
+                jmp     #s_w
+p_bufkz         getct   sx_t0                   ' PV_KZ: XZERO buffered behind the prior, no SETQ
+                xinit   sx_p3, #0
+                xzero   sx_p6, #0
+                jmp     #s_w
+p_bufkc         getct   sx_t0                   ' PV_KC: XCONT buffered behind the prior, no SETQ
+                xinit   sx_p3, #0
+                xcont   sx_p6, #0
+                jmp     #s_w
+
+' arm F: p1 the kind; XINIT p3 at rate p2, WAITX p4, then the change; p5 the rate, p6 the SETQ rows' XCONT
+f_go            mov     sx_st, #1               ' this row reports the stamp after the change
+                cmp     sx_p1, #FV_ARM  wz
+        if_z    jmp     #f_arm
+                cmp     sx_p1, #FV_POS  wz
+        if_z    jmp     #f_before
+                cmp     sx_p1, #FV_SQ   wz
+        if_z    jmp     #f_setq
+                getct   sx_t0                   ' FV_REF: no change of rate
+                waitx   sx_k                    ' 2 clocks, 3 in a twin (every F path has it)
+                xinit   sx_p3, #0
+                waitx   sx_p4
+                waitx   #0                      ' in the place of the SETXFRQ: the same 2 clocks
+                getct   sx_t2
+                waitx   sx_l                    ' 2 clocks, 3 in a release twin (after the stamp)
+                jmp     #s_w
+f_arm           getct   sx_t0
+                waitx   sx_k
+                xinit   sx_p3, #0
+                waitx   sx_p4
+                setxfrq sx_p5                   ' the rate given while the command runs (p5)
+                getct   sx_t2
+                waitx   sx_l                    ' 2 clocks, 3 in a release twin (after the stamp)
+                jmp     #s_w
+f_before        setxfrq sx_p5                   ' FV_POS: the rate p5 given just before the command
+                getct   sx_t0
+                waitx   sx_k
+                xinit   sx_p3, #0
+                waitx   sx_p4
+                waitx   #0
+                getct   sx_t2
+                waitx   sx_l                    ' 2 clocks, 3 in a release twin (after the stamp)
+                jmp     #s_w
+f_setq          getct   sx_t0                   ' FV_SQ: SETQ p5 + XCONT p6 at w
+                waitx   sx_k
+                xinit   sx_p3, #0
+                waitx   sx_p4
+                setq    sx_p5                   ' the rate for the buffered command (silicon-doc-text.txt:1307)
+                xcont   sx_p6, #0
+                getct   sx_t2
+                waitx   sx_l                    ' 2 clocks, 3 in a release twin (after the stamp)
+                jmp     #s_w
+
+' arm X: p1 the variant; XINIT p3 at rate p2, (XCONT p5), WAITX p4, the stamp, the first poll, WAITX p6, the
+' second poll, then the commands' XFI
+x_go            mov     sx_st, #1               ' this row reports the stamp taken just before the first poll
+                cmp     sx_p1, #XV_JXMT wz
+        if_z    jmp     #x_j
+                cmp     sx_p1, #XV_XRO  wz
+        if_z    jmp     #x_r
+                getct   sx_t0                   ' XV_POLL
+                xinit   sx_p3, #0
+                xcont   sx_p5, #0               ' buffered: it takes over when the first command ends
+                waitx   sx_p4
+                getct   sx_t2                   ' the first poll starts 2 clocks after this stamp
+                pollxmt                 wc
+                wrc     sx_r4                   ' c1
+                waitx   sx_p6
+                pollxmt                 wc
+                wrc     sx_r5                   ' c2
+                jmp     #x_fin
+x_j             getct   sx_t0                   ' XV_JXMT
+                xinit   sx_p3, #0
+                xcont   sx_p5, #0
+                waitx   sx_p4
+                getct   sx_t2
+                jxmt    #x_jt
+                mov     sx_r4, #0               ' c1: not taken
+                waitx   sx_p6
+                pollxmt                 wc
+                wrc     sx_r5                   ' c2
+                jmp     #x_fin
+x_jt            mov     sx_r4, #1               ' c1: taken
+                waitx   sx_p6
+                pollxmt                 wc
+                wrc     sx_r5                   ' c2
+                jmp     #x_fin
+x_r             getct   sx_t0                   ' XV_XRO
+                xinit   sx_p3, #0
+                waitx   #0                      ' in the place of the XCONT
+                waitx   sx_p4
+                getct   sx_t2
+                pollxro                 wc
+                wrc     sx_r4                   ' c1
+                waitx   sx_p6
+                pollxro                 wc
+                wrc     sx_r5                   ' c2
+x_fin           mov     sx_x, sx_r4
+                or      sx_x, sx_r5
+                xor     sx_x, #1                ' 1: both polls read clear
+                shl     sx_x, #2
+                or      sx_r6, sx_x             ' OR_LOST
+                mov     sx_x, sx_r4
+                and     sx_x, sx_r5             ' 1: both polls read set
+                shl     sx_x, #3
+                or      sx_r6, sx_x             ' OR_TWICE
+                jmp     #s_w                    ' the commands' XFI: they ran out within the limit
+
+' arm Z1: p1 the kind; XINIT p3 at $8000_0000, polls before and after an XSTOP or none
+z1_go           mov     sx_st, #1               ' this row reports the stamp taken just before the a1 read
+                cmp     sx_p1, #Z1_IDLE wz
+        if_z    jmp     #z1_i
+                cmp     sx_p1, #Z1_CTL  wz
+        if_z    jmp     #z1_c
+                cmp     sx_p1, #Z1_STOP wz      ' Z = 1: this row stops the command (the polls write C only)
+                getct   sx_t0
+                xinit   sx_p3, #0
+                waitx   #50
+                pollxfi                 wc
+                wrc     sx_r2                   ' a0
+                pollxro                 wc
+                wrc     sx_r3                   ' x0
+        if_z    xstop
+                waitx   #20
+z1_r            getct   sx_t2                   ' the a1 read starts 2 clocks after this stamp
+                pollxfi                 wc
+                wrc     sx_r4                   ' a1
+                pollxro                 wc
+                wrc     sx_r5                   ' x1
+                waitx   #20
+                pollxro                 wc
+                wrc     sx_r7                   ' x2
+                cmp     sx_p1, #Z1_NEG  wz
+        if_z    jmp     #s_w                    ' the - leg's row: its command's XFI after the reads
+                jmp     #sx_tail                ' no s_w: t1 is still the engine-start stamp, before this
+                                                ' row's t0, so its RF_DT is negative (fixed); no reading uses it
+z1_i            getct   sx_t0                   ' Z1_IDLE: nothing running (cleared at the start)
+                xstop
+                waitx   #20
+                jmp     #z1_r
+z1_c            getct   sx_t0                   ' Z1_CTL: the + leg's command alone, to its XFI
+                xinit   sx_p3, #0
+                jmp     #s_w
+
+' arm Z2: p1 the kind; XINIT p3 at $8000_0000, XCONT p5 buffered, then XINIT p6 or not
+z2_go           cmp     sx_p1, #Z2_REF  wz
+        if_z    jmp     #z2_r
+                cmp     sx_p1, #Z2_DISC wz      ' Z = 1: this row gives the second XINIT
+                xinit   sx_p3, #0
+                xcont   sx_p5, #0               ' buffered behind the first command
+                waitx   #20
+                pollxmt                 wc
+                wrc     sx_r2                   ' m0
+                getct   sx_t0
+        if_z    xinit   sx_p6, #0               ' given while the XCONT is buffered
+                waitx   #40
+                pollxmt                 wc
+                wrc     sx_r3                   ' m1
+                jmp     #s_w
+z2_r            getct   sx_t0                   ' Z2_REF: a lone XINIT from idle
+                xinit   sx_p6, #0
+                waitx   #40
+                pollxmt                 wc
+                wrc     sx_r3
+                jmp     #s_w
+
+' arm Z3: XINIT p3 (data p5) at rate p2
+z3_go           getct   sx_t0
+                waitx   sx_k                    ' 2 clocks, 3 in a twin
+                xinit   sx_p3, sx_p5
+                waitx   sx_l                    ' 2 clocks, 3 in a release twin
+                jmp     #s_w
+
+' every row ends here: differences, the streamer and flags cleared, results, done flag, stop
+sx_tail         cmp     sx_st, #0       wz
+        if_z    mov     sx_t2, sx_t0            ' a row that takes no stamp reports 0
+                sub     sx_t1, sx_t0
+                mov     sx_r0, sx_t1            ' RF_DT
+                sub     sx_t2, sx_t0
+                mov     sx_r1, sx_t2            ' RF_ST
+                call    #sx_clean
+                mov     sx_p, ptra
+                add     sx_p, #BK_R0 * 4
+                setq    #RN - 1
+                wrlong  sx_r0, sx_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   sx_p
+                cogstop sx_p
+
+' the streamer stopped, its rate the cog-start value, XMT XFI XRO XRL clear
+sx_clean        xstop                           ' XINIT #0,#0 (silicon-doc-text.txt:1405)
+                waitx   #20
+                setxfrq sx_f80                  ' $8000_0000, the cog-start value (:1296)
+                pollxmt
+                pollxfi
+                pollxro
+                pollxrl
+                ret
+
+sx_r0           long    0                       ' results, in RF_* order
+sx_r1           long    0
+sx_r2           long    0
+sx_r3           long    0
+sx_r4           long    0
+sx_r5           long    0
+sx_r6           long    0
+sx_r7           long    0
+sx_one          long    X_MODE | 1              ' one rollover, no pin, no DAC
+sx_lim          long    LIM
+sx_f80          long    F80
+sx_st           long    0                       ' 1: the row took a stamp in sx_t2
+sx_m            res     1
+sx_k            res     1
+sx_l            res     1
+sx_p1           res     1
+sx_p2           res     1
+sx_p3           res     1
+sx_p4           res     1
+sx_p5           res     1
+sx_p6           res     1
+sx_tmo          res     1
+sx_t0           res     1
+sx_t1           res     1
+sx_t2           res     1
+sx_p            res     1
+sx_x            res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
