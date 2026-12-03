@@ -1,0 +1,1441 @@
+'' =============================================================================
+''
+''   File....... test-bv-04b-hub-exec.spin2
+''   Purpose.... The hub FIFO under hub execution, on SILICON, three arms, no pins: GETPTR executed as hub code and
+''               RFLONG in a cog routine called from hub code; _RET_ on a slow instruction returning into hub code;
+''               a hub-code WRLONG that patches an instruction N longs ahead of itself.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  BV-04 (hub-fifo) is split along arm boundaries: test-bv-04a-hub-fifo.spin2 drives the FIFO from cog
+  execution; this program (-b) runs code from hub RAM, where the cog fetches its instructions through the
+  FIFO (silicon-doc-text.txt:348).  No instruction the Silicon Doc bars in hub execution (RDFAST, WRFAST,
+  FBLOCK, RFxxxx, WFxxxx, and XINIT, XZERO, XCONT when the streamer mode engages the FIFO, :353-358) is
+  executed from hub RAM: every RDFAST and RFLONG arm G runs is in cog RAM, and no streamer instruction runs at
+  all.  G2's RFLONG runs in a cog routine called from hub code, while the FIFO serves that hub code; whether
+  that counts as "during hub execution" is what G2 asks, and SD:353-358 do not settle it.  The barred
+  instructions executed from hub RAM (g2 10, g2 18 and g4 15's RDFAST part) are not built here: a fault there
+  could run on through hub RAM and cost every arm, so they are proposed for a program of their own.
+  Each arm asks one question that no formal document answers and no accepted bench entry has measured (for a
+  partly-answered item, only its remainder).  By arm:
+    G  GETPTR executed from hub RAM: what it returns, against its own address (G1); RFLONG in a cog routine
+       called from hub code: what the FIFO holds there (G2).
+    Q  _RET_ on RDLONG or WRLONG in a cog routine called from hub code: does the return into hub overlap the
+       slow instruction?
+    S  a WRLONG in hub code that patches the instruction N longs ahead: from which N does the new one run?
+  The concern common to all: code written from the served knowledge base relies on each behaviour, and the
+  formal documents say nothing about it.  Each arm measures; none predicts.  Hints from outside the documents
+  are leads only (AUTHORITATIVE-SOURCES.md:492, :500); no arm's outcome is a hint's number.
+  A document note checked for arm G: CSV:352 gives GETPTR's two hub-execution clock columns as "FIFO IN USE",
+  the entry RDFAST, WRFAST, FBLOCK and the RF/WF rows carry (CSV:250-252, :274-281); the Silicon Doc's list of
+  instructions barred in hub execution (:353-358) does not name GETPTR.  Neither says what GETPTR returns there.
+  The Silicon Doc names GETPTR only for XBYTE (SD:940, :1128, :1174) and in its encoding list (SD:5336, no
+  description); the one line that says what its value is
+  (SD:1174, an example comment: after an RFBYTE, "get next bytecode address") is in cog execution, after a read.
+
+  REGISTERS  (each versioned in this repository unless marked)
+    EF-035, EF-057, EF-073, EF-152, EF-153, EF-186, EF-217
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+              accepted entries a leg or the rig relies on, named per arm below: G EF-073; Q EF-035, EF-152,
+              EF-153, EF-186; every engine EF-217; DEBUG EF-057
+    XF-019    engineering/ingestion/external-sources/hardware-verification/EXTERNAL-HARDWARE-FINDINGS.md
+              the GETPTR advance after RFVAR reads, measured on RFVAR and RFVARS (arm G's + leg extends it
+              to RFLONG)
+    CSV:n     the instruction table, file line n: engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+    SD:n      engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt, line n
+    Hint rows: the from-Chip study's part4-group4.md rows 15 and 23 and part4-group2.md row 1, with
+              bench-crosscheck.md (engineering/analysis/2026-12-01-from-chip-study/, a working record, untracked
+              by design: plan, Sprint start).  The hint texts are in engineering/ingestion/external-inputs/
+              from-Chip/p2kb-findings-2026-11-complete.yaml (untracked by design).  No VO-, E-, G- or F- id
+              names these items.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT lines; arms are independent)
+    a named reading    the arm's outcome, as pre-registered in its block below; it settles that arm's question for
+                       this board and this program.
+    sub-reading        a reading an arm prints beside its legs (arm G's GETPTR with no FIFO read, arm Q's X_sep
+                       spread): measured and printed, outside every leg and control, so it never makes an arm NO
+                       VERDICT (except its engine failing to report, which any engine does).
+    INCONCLUSIVE       the arm's runs disagree, or read none of its named outcomes, or the condition it needs never
+                       arose (D2: a reading of absence counts only where the arm's printed proof shows the condition
+                       arose; where it did not, the arm is INCONCLUSIVE): its question stays open; the printed raw
+                       values are the evidence for a redesigned arm.
+    NO VERDICT         one of the arm's legs or controls failed, or its engine cog did not report: the rig, not the
+                       chip, is in question for that arm; nothing is concluded from it.  Other arms stand.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or
+                       N differs from the report lines logged above it (counted from the "=== BV-04b" title line
+                       on; the loader's own "Cog0  INIT" lines come before it): the terminal lost text, so no
+                       line of this run's report is trusted; run it again.
+  Fault combinations no leg excludes are named in the arm they affect.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Every arm runs a POSITIVE leg (a case where the effect is known present, by a document line, an accepted EF or
+    the rig's construction, and the rig must see it) and a NEGATIVE leg (a case where the effect is known absent,
+    and the rig must report it absent).  Either leg failing makes that arm's verdict NO VERDICT, never a reading.
+
+  ARMS, OUTCOMES AND LEGS  (run order G, Q, S; + = positive leg; - = negative leg)
+  Every engine starts in a fresh cog for each run and enters hub code with CALL D (a register holding a hub
+  address), and the hub code returns with RET.  Every hub address used for code is checked to be $400 or above
+  (SD:341: hub execution starts there) before the arm runs; GETPTR is compared in its low 20 bits (SD:341) and
+  its raw value printed where it is the reading.  B is a hub buffer whose long i holds $3C00_0000 + i.
+
+  G  g4 15 getptr-hub-code (remainder: GETPTR's value in hub code, and what the FIFO holds for a cog routine
+     called from hub code).  Engine eg.  G1: a 6-long template (NOP, NOP, NOP, GETPTR, MOV reach, RET) is copied
+     to a 32-byte-aligned buffer at byte offsets 28 x j, j = 0..7 (a different hub slice each), and entered at its
+     1st..4th long (e = 3..0 NOPs before the GETPTR at address A); d = GETPTR - A.  The cog's own GETPTR just after
+     the return is printed.  G2: a 7-long template (CALL #\cog routine at C, RET, four ORs into a marker, RET) is
+     copied to the same offsets and entered at C; the cog routine runs GETPTR, RFLONG v0, RFLONG v1, GETPTR, RET.
+     Before each copy every long j of the buffer is set to a tag no other long holds (CMP j,#j with no flag
+     written: never B's fill, and harmless if executed), so a pair read from past the template names one i.
+     RUNS per cell.
+       outcomes  G1: FIXED-OFFSET (one d in every cell; d printed) / BY-ENTRY (one d per entry e over the eight
+                 offsets, not all equal; printed) / OTHER (printed).  G2: HUB-LONGS-AT-C (v0, v1 are the hub
+                 longs at C + 4i, C + 4i + 4, i = 0..9, the same i at every placement; i printed) /
+                 AT-C-BY-PLACEMENT (found at C + 4i at every placement, i not the same; printed) / OTHER (not
+                 found within C..C + 40 at some placement; printed).  Every cell the same in every run, else
+                 INCONCLUSIVE for that reading.
+       + leg     cog execution: RDFAST #0,B, RFLONG x 3, GETPTR: longs 0, 1, 2 (SD:3041: a blocking RDFAST lets
+                 the next instruction read; EF-073: 3,072 of 3,072 such next reads correct) and GETPTR = B + 12
+                 (the FIFO's hub pointer, CSV:352; the address of the next unread data, SD:1174's example after
+                 an RFBYTE; XF-019 measured that advance for RFVAR and RFVARS, and this leg extends it to RFLONG).
+       - leg     cog execution: RDFAST #0,B, RFLONG x 2 (after the sub-reading below): v0, v1 = longs 0 and 1 of B
+                 (SD:3041, EF-073), and matched as G2 matches against every placement of the G2 template they are
+                 found at none (construction: B's longs hold $3C00_0000 + i, which no template long and no tag
+                 equals).  Longs known to come from B, not from the code, must read as absent from the code.
+       sub-reading  in the - leg's engine, before its RFLONGs: RDFAST #0,B, GETPTR p, eight NOPs, GETPTR c, then
+                 RDFAST #0,B again; p - B and c - B printed, EQUAL (p = c) | DIFFERENT, the same in every run else
+                 INCONCLUSIVE.  No document says what GETPTR returns before any read or whether it moves while the
+                 FIFO loads, so it is measured, never a gate.
+       controls  the buffer at $400 or above, checked before any run; G1 every run reached the MOV after the
+                 GETPTR; G2 every run ran the cog routine and returned through the RET at C + 4 (the marker stayed 0).
+       not excluded: a GETPTR in hub code that reads a value unrelated to the fetch (d is then printed as OTHER).
+                 The + leg's GETPTR advance after RFLONG extends XF-019 and is unmeasured: if it fails, the arm is
+                 NO VERDICT, and that failure is not an answer about hub code.  G1 has no reading of absence, so
+                 the - leg covers G2's.  Not varied: the cog's start phase in the hub rotation (each run enters hub
+                 code at a fresh cog's phase; the placements vary the slice instead); the buffer's tags (one
+                 pattern); B (one buffer, one alignment); G2's reads (one RFLONG pair, two longs).  G2 runs
+                 RFLONG in a cog routine during a hub-execution session, which SD:353-358 do not address: a
+                 cog that hangs there is stopped by cog 0 at 100 ms (the arm is then NO VERDICT).
+
+  Q  g2 1 ret-slow-into-hub (remainder: overlap with a slow instruction; the cost by phase of a JMP and of a
+     CALLD into hub is measured, EF-152, EF-153; of _RET_ it is not).  Engine eq calls the hub routine hq_e,
+     copied by cog 0 to a 32-byte-aligned start in qbuf (no relative branch in it, so it runs the same there): a
+     hub RDLONG (sets the hub phase), WAITX k (k = 0..7), CALL D to a cog routine, GETCT t1, RET.  Each cog routine
+     begins with GETCT a.  Routines:
+       arm   _RET_ RDLONG (or _RET_ WRLONG) of one hub long;
+       sep   RDLONG (or WRLONG), GETCT b, RET;
+       pos   _RET_ WAITX w, w = 0..7 (k = 0).
+     R'(k) = b - a from sep (GETCT, the access, GETCT); X_sep(k) = t1 - b; add(k) = (t1 - a) of arm, less R'(k)
+     at the same k: the clocks the return into hub adds to the access.  P(w) = (t1 - a) of pos, less 4 + w (GETCT
+     2 clocks, CSV:284; WAITX 2 + w, CSV:290): what a return adds after the WAITX.  RUNS per cell, RDLONG and
+     WRLONG each; P's range (lowest..highest) is taken over every run.
+       outcomes  per access: NO-OVERLAP (add(k) one value at every k, within P's range) / OVERLAP (add(k) below P's
+                 lowest at some k: part of the return was hidden in the access) / OTHER (neither; printed).  Every
+                 add(k) the same in every run, else INCONCLUSIVE.  D2 (NO-OVERLAP is an absence): R'(k) took two
+                 values or more over k (the access's length varied, so the return began at different points of
+                 it; EF-186: a single RDLONG or WRLONG costs by its start phase); printed; else INCONCLUSIVE.
+                 Resolution: NO-OVERLAP means no overlap that shortens the return.  A return begun inside the
+                 access still waits for its first fetch's hub slice (up to cogs - 1 = 7 clocks, SD:3001), so an
+                 overlap hidden in that wait leaves add(k) unchanged and is not resolved.
+       + leg     P(w) takes two values or more over w, every run.  CSV:434 gives _RET_ into hub as "+11...18", a
+                 range; that such a range follows the start phase is measured for a JMP (EF-152) and a CALLD
+                 (EF-153) into hub, each value once over the eight phases, not for _RET_: this leg extends them to
+                 _RET_ and is unmeasured.
+       - leg     for RDLONG and WRLONG, at every k = 0..7, every run: X_sep(k) - 2 lies in 13..20.  X_sep(k) - 2 is
+                 the separate RET's cost into hub (a GETCT pair adds 2, EF-035), and that RET cannot overlap the
+                 access (construction: GETCT b runs between them, after the access's own clocks, CSV:178, :247;
+                 EF-186 timed both accesses between two GETCTs this way).  13..20 is a branch into hub:
+                 SD:351 at least 13 to a long-aligned target; CSV:343 RET, hub column 13...20; EF-153 measured a
+                 CALLD from cog code to a hub target at 13..20 (this leg extends it to RET).  The band comes from
+                 those sources, not from P, which is itself a _RET_ measurement.
+       sub-reading  the number of values X_sep(k) took over k, per access, run 1: one value means the access
+                 ended at one point of the hub rotation whatever k (EF-186's profile for a single access); printed,
+                 not a gate.
+       controls  the copy of hq_e at $400 or above and long-aligned (SD:341, SD:351), checked before any run
+                 (the object's own DAT need not be long-aligned: a -d image carries a debugger prefix of $B83
+                 bytes, so the routine is never run in place); D2 as above
+                 (R'(k) printed).
+       premise  a and b are stamped in cog execution, where each instruction's clocks are fixed by the table
+                 (CSV:284); t1 is the first hub instruction after the return, so its fetch is part of what add(k)
+                 and P(w) measure, the same in both.
+       not excluded: a return whose cost depends on the access type itself rather than on overlap (it would read
+                 as OTHER or OVERLAP; the values are printed).  FIFO traffic after the hub-to-cog CALL: the FIFO may
+                 still be loading hub code while the access runs (SD:3005: a random access yields to it); that
+                 would show in R'(k), and in the - leg if it moved the return's cost.  One scratch long (one hub
+                 address; k varies the phase instead).  P's range is measured at k = 0 only (w = 0..7 moves the
+                 return's start over eight consecutive clocks).  If the + leg fails, the arm is NO VERDICT, and
+                 that failure is not an answer about overlap.
+
+  S  g4 23 self-modifying-hub (remainder: the exact boundary).  Engine es: a hub read, WAITX k (k = 0..7), CALL
+     into a hub buffer that cog 0 builds before every trial: long 0 WRLONG NEW,addr(long N); longs 1..N-1 NOP; long
+     N OR marker,#1 (OLD); long N+1 RET.  NEW is OR marker,#2.  N = 1..40 (SD:3015: the FIFO holds up to cogs + 11
+     longs, so 40 is past its reach).  The buffer starts 32-byte aligned (as arm G's), so every instruction and
+     the patch are long-aligned (SD:351: a branch to an instruction not long-aligned takes one clock more; CSV
+     line 14: an access that crosses a hub long, +1); its address, mod 4 and mod 32, is printed.
+     RUNS per (N, k).
+       outcomes  per N over k: O (OLD ran at every k), N (NEW at every k), M (mixed by k), X (neither or both).
+                 S1 = the first N not O; S2 = the last N not N.  STEP (O for N < S1, N from S1, no M; S1 printed)
+                 / BAND (O below S1, N above S2, every N from S1 to S2 an M; the cells printed) / OTHER (any X, or
+                 an O or N row between S1 and S2) / ABOVE-RANGE (no NEW up to 40) or BELOW-RANGE (no OLD cell at
+                 any N = 1..40: NEW at every N and k): INCONCLUSIVE, the boundary lies outside the sweep.  Every
+                 cell the same in every run, else INCONCLUSIVE.  D2 (an OLD cell is the absence of the new
+                 instruction): the control below shows the patch landed in every trial.
+       + leg     N = 64, every k: NEW runs (64 longs ahead is past the FIFO's cogs + 11, SD:3015).
+       - leg     cog execution: MOV patching the very next instruction: OLD runs (SD:669-673: two instructions
+                 must pass before a modified register executes).
+       controls  the buffer at $400 or above, checked before any run; after every trial (+ leg and arm) the hub
+                 long N holds NEW (the patch landed: D2); every trial reported.
+       not excluded: a fetch boundary that depends on the code's hub address (one buffer address, one alignment,
+                 32 bytes, is used; it is printed).  The boundary is resolved to one long: N steps by one long (one
+                 more NOP), so where within that step the FIFO's fetch passes long N is not seen.  Only NOPs fill
+                 the gap, and the WRLONG is the only write; other gap instructions are not tried.
+
+  ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
+    arm  row                       outcomes                                  + leg line   - leg line   controls line
+    G    g4-15 getptr-hub-code     G1 FIXED-OFFSET | BY-ENTRY | OTHER;       869          870          762, 871, 872
+                                   G2 HUB-LONGS-AT-C | AT-C-BY-PLACEMENT |
+                                   OTHER; sub-reading EQUAL | DIFFERENT
+    Q    g2-1 ret-slow-into-hub    NO-OVERLAP | OVERLAP | OTHER per access;  1054         976          1031; 1001 (D2)
+                                   sub-reading X_sep's values over k
+    S    g4-23 self-modifying-hub  STEP | BAND | OTHER | ABOVE-RANGE |       1191         1192         1145; 1193 (D2)
+                                   BELOW-RANGE
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere.  No lock is taken.  No HUBSET is executed.  Each engine runs in a fresh cog
+    started by COGINIT, reads its parameters from its block, writes its results with one SETQ block WRLONG and
+    its done flag last, then stops itself.  Cog 0 stops an engine that does not report within 100 ms (the only
+    cog it ever stops: the one COGINIT just returned).  Every engine register declared with RES is written before
+    it is read (COGINIT loads 504 longs, EF-217).  Hub code runs only from the buffers G, Q and S that cog 0
+    fills from templates (Q once, G and S before each run).  The only hub write executed from hub RAM is
+    arm S's WRLONG, into its own buffer; arm Q's WRLONG runs in a cog routine (cog RAM) called from hub code, into
+    the block's scratch long.  No hardware bounds a hub-execution runaway; construction does: every hub routine
+    ends in RET and every CALL is answered by one RET (the stack balances); every entry lies inside its template
+    (G1 at long 0..3 of 6, G2 at C, Q at long 0 of qbuf's aligned start, S at long 0); arm G's buffer outside
+    a template holds CMP instructions with no flag written (a run past a template only compares); arm S writes
+    its aligned start + 4N, N <= 64, inside the 69 or more longs of sbuf past that start; every engine writes
+    its results inside its block.  No engine contains a debug() and DEBUG_COGS keeps every cog but cog 0 silent.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-04b-hub-exec.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: about 1 s; about 62 report lines, up to about 102 if arm S prints a row per N (an
+       estimate).  The program ends by printing arm S's "VERDICT g4-23 ..." line, then "--- end of report: N
+       lines above ---", then after 100 ms "=== END ===" as its last line; it then idles.  Worst case, every
+       wait running to its limit: each loop stops at its first engine that does not report, at most two such
+       waits per arm and access (100 ms each), about 1.7 s in all; hang limit 30 s: no "=== END ===" within
+       30 s = a hang.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  RUNS              = 3                 ' fresh-cog repeats per cell
+  ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+  PHASES            = 8                 ' the hub rotation: eight slices, one per cog (silicon-doc-text.txt:2999)
+  HUB_EXEC_MIN      = $400              ' hub execution starts at $00400 (silicon-doc-text.txt:341)
+  M20               = $000F_FFFF        ' the hub address range
+
+CON ' ---- Engine Block ----
+  ' hub block an engine reads and writes (PTRA = the block); BK_DONE is its last write; BK_SCR arm Q's hub long
+  #0, BK_DONE, BK_MODE, BK_P1, BK_P2, BK_P3, BK_P4, BK_SCR
+  BK_R0             = 7                 ' first result long
+  BK_RN             = 12
+  BK_LONGS          = BK_R0 + BK_RN
+
+CON ' ---- Arm Layouts ----
+  FILL_TAG          = $3C00_0000        ' long i of B holds FILL_TAG | i
+  B_LONGS           = 16
+  ' G: GETPTR in hub code; RFLONG in a cog routine called from hub code
+  #0, MG_HUB, MG_POS, MG_NEG
+  #0, RG_P, RG_C, RG_R, RG_V0, RG_V1, RG_V2, RG_P0, RG_P1, RG_M, RG_R2, RG_N
+  G_SPACE           = 28                ' bytes between placements: 7 longs, a different hub slice each
+  G_ADDRS           = 8
+  G_ENTRIES         = 4                 ' entry e: e NOPs before the GETPTR
+  GX_LONGS          = 6                 ' the G1 template
+  GX_GET            = 3                 ' its GETPTR's long index
+  GY_LONGS          = 7                 ' the G2 template
+  GY_SCAN           = 10                ' longs from C matched against v0, v1
+  GB_LONGS          = 80                ' gbuf: from its first 32-byte-aligned address, at least 73 longs remain
+  G_ALIGN           = 32
+  G_REACH           = $1C3              ' the reach marks
+  G_REACH2          = $1C7
+  G1_CELLS          = G_ADDRS * G_ENTRIES
+  G_TAG_D           = 1 << 9            ' the tag of long j is gt_tag + j * G_TAG_D + j (CMP j,#j)
+  #1, GC_FIXED, GC_ENTRY, GC_OTHER
+  ' Q: _RET_ on a slow instruction into hub code
+  #0, MQ_POS, MQ_SEPR, MQ_ARMR, MQ_SEPW, MQ_ARMW
+  #0, RQ_A, RQ_B, RQ_T1, RQ_N
+  #1, QC_NOOVER, QC_OVER, QC_OTHER
+  Q_GETCT           = 2                 ' a GETCT pair adds 2 clocks (EF-035)
+  Q_BR_MIN          = 13                ' a branch into hub: at least 13 (silicon-doc-text.txt:351)
+  Q_BR_MAX          = 20                ' RET's hub column 13...20 (CSV:343); EF-153 measured 13..20 for CALLD
+  ' S: self-modifying hub code
+  #0, MS_HUB, MS_COG
+  #0, RS_M, RS_N
+  S_OLD             = 1                 ' the marker the OLD instruction sets
+  S_NEW             = 2                 ' the marker the NEW instruction sets
+  S_NMAX            = 40
+  S_FAR             = 64                ' + leg
+  SB_LONGS          = S_FAR + 4
+  SB_ALLOC          = SB_LONGS + G_ALIGN / 4  ' sbuf: from its first 32-byte-aligned address, SB_LONGS + 1 remain
+  Q_LONGS           = 5                 ' hq_e's routine, copied to qbuf
+  QB_ALLOC          = Q_LONGS + G_ALIGN / 4   ' qbuf: from its first 32-byte-aligned address, Q_LONGS + 1 remain
+  S_CELLS           = S_NMAX * PHASES
+  #1, SC_STEP, SC_BAND, SC_OTHER, SC_ABOVE, SC_BELOW
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Block, Buffers, Records & Report State ----
+  long blk[BK_LONGS]
+  long bbuf[B_LONGS]                    ' B
+  long gbuf[GB_LONGS]                   ' arm G's hub code
+  long sbuf[SB_ALLOC]                   ' arm S's hub code
+  long gBase                            ' gbuf's first 32-byte-aligned address
+  long sBase                            ' sbuf's first 32-byte-aligned address
+  long qbuf[QB_ALLOC]                   ' arm Q's hub routine
+  long qBase                            ' qbuf's first 32-byte-aligned address
+  long bLost                            ' an engine of the current arm did not report (its legs print "not run")
+  long gCur[G1_CELLS], gRef[G1_CELLS]   ' arm G1: d per (placement, entry), this run and run 1
+  long gCog[G1_CELLS]                   ' arm G1: run 1's cog-side GETPTR - A
+  long g2Cur[G_ADDRS], g2Ref[G_ADDRS]   ' arm G2: i per placement
+  long g2V0[G_ADDRS], g2V1[G_ADDRS], g2P0[G_ADDRS], g2P1[G_ADDRS]
+  long qP[PHASES], qR[PHASES], qX[PHASES], qAdd[PHASES]
+  long qRRef[PHASES], qXRef[PHASES], qAddRef[PHASES]
+  long qPMin, qPMax                     ' arm Q: the + leg's range over every run
+  byte sCur[S_CELLS], sRef[S_CELLS]     ' arm S: marker per (N, k)
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long lineCount                ' report lines sent so far (the closing line states it)
+
+
+PUB main()
+'' Run the three arms, each reporting its own verdict.
+''
+
+  linePos := 0
+  lineCount := 0
+  say(string("=== BV-04b hub-exec: three hints on the FIFO under hub execution, each arm with a positive and a negative leg ==="))
+  say(string("no pins; NOTHING attached; arms are independent; no FIFO instruction barred in hub execution runs from hub RAM"))
+  gBase := (@gbuf + G_ALIGN - 1) & !(G_ALIGN - 1)
+  sBase := (@sbuf + G_ALIGN - 1) & !(G_ALIGN - 1)
+  qBase := (@qbuf + G_ALIGN - 1) & !(G_ALIGN - 1)
+  longmove(qBase, @hq_e, Q_LONGS)
+  longfill(@bbuf, 0, B_LONGS)
+  fill_longs(@bbuf, B_LONGS)
+  print_predictions()
+  arm_g()
+  arm_q()
+  arm_s()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.  pnut-term-ts v1.1.2 can lose
+' the text it received just before the marker when it stops on it, so the
+' report closes with a fixed line, then a pause, then the marker: the fixed
+' line logged whole shows the tail was logged whole, and the count it carries
+' (the report lines sent before it) shows no line above it was lost.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' engine cogs
+' ---------------------------------------------------------------------------
+PRI set_blk(pBlk, modeVal, p1, p2, p3, p4)
+' Clear a block and set its parameters.
+'
+' @param pBlk - the block
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+' @param p3 - BK_P3
+' @param p4 - BK_P4
+
+  longfill(pBlk, 0, BK_LONGS)
+  long[pBlk][BK_MODE] := modeVal
+  long[pBlk][BK_P1] := p1
+  long[pBlk][BK_P2] := p2
+  long[pBlk][BK_P3] := p3
+  long[pBlk][BK_P4] := p4
+
+PRI run_eng(pImg, modeVal, p1, p2, p3, p4) : bOk
+' Start one engine cog on blk, wait for its done flag.
+'
+' @param pImg - hub address of the engine image
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+' @param p3 - BK_P3
+' @param p4 - BK_P4
+' @returns bOk - TRUE when the engine reported done
+
+  set_blk(@blk, modeVal, p1, p2, p3, p4)
+  bOk := start_wait(pImg, @blk, ENG_WAIT_MS)
+
+PRI start_wait(pImg, pBlk, limitMs) : bOk | engCog
+' Start a fresh engine cog and wait for its done flag; stop it if it does not report.
+'
+' @param pImg - hub address of the engine image
+' @param pBlk - its block (its PTRA)
+' @param limitMs - the limit
+' @returns bOk - TRUE when the engine reported done
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned (negative = none free)
+
+  engCog := coginit(COGEXEC_NEW, pImg, pBlk)
+  if engCog < 0
+    say(string("  (no free cog for an engine cog)"))
+    bLost := TRUE
+    return FALSE
+  bOk := wait_done(pBlk, limitMs)
+  if bOk == FALSE
+    cogstop(engCog)
+    bLost := TRUE
+    say(string("  (an engine cog did not report done within its limit; cog 0 stopped it)"))
+
+PRI wait_done(pBlk, limitMs) : bOk | stepIdx
+' Wait for a block's done flag.
+'
+' @param pBlk - the block
+' @param limitMs - the limit in ms
+' @returns bOk - TRUE when the flag was seen
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to limitMs * (1000 / POLL_US)
+    if long[pBlk][BK_DONE] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI rv(idx) : val
+' One result long of blk.
+'
+' @param idx - result index
+' @returns val - the long
+
+  val := blk[BK_R0 + idx]
+
+PRI fv(idx) : val
+' Long idx of B as filled.
+'
+' @param idx - long index
+' @returns val - FILL_TAG | idx
+
+  val := FILL_TAG | idx
+
+PRI fill_longs(base, count) | idx
+' Fill longs base[0..count-1] with FILL_TAG | i.
+'
+' @param base - hub address
+' @param count - longs
+
+' Local Variables:
+' @local idx - long index
+
+  repeat idx from 0 to count - 1
+    long[base][idx] := FILL_TAG | idx
+
+PRI n_distinct(pList, count) : nVal | idx, jdx, bSeen
+' The number of different values in a list of longs.
+'
+' @param pList - the list
+' @param count - longs
+' @returns nVal - different values
+
+' Local Variables:
+' @local idx - list index
+' @local jdx - earlier index
+' @local bSeen - the value occurred earlier
+
+  nVal := 0
+  repeat idx from 0 to count - 1
+    bSeen := FALSE
+    if idx > 0
+      repeat jdx from 0 to idx - 1
+        if long[pList][jdx] == long[pList][idx]
+          bSeen := TRUE
+    if bSeen == FALSE
+      nVal++
+
+PRI ln_list(pList, count) | idx
+' Append count signed decimals from a list, each after a space.
+'
+' @param pList - the list of longs
+' @param count - how many
+
+' Local Variables:
+' @local idx - list index
+
+  repeat idx from 0 to count - 1
+    ln_c(" ")
+    ln_d(long[pList][idx])
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk, or FALSE when not run
+
+  ln_s(string("  "))
+  ln_s(pText)
+  bRet := leg_end(bOk)
+
+PRI leg_end(bOk) : bRet
+' Close a leg or control line already begun with its result; "not run" when an engine of the arm did not report.
+'
+' @param bOk - it held
+' @returns bRet - bOk, or FALSE when not run
+
+  if bLost
+    say(string(" -- not run (an engine of this arm did not report)"))
+    return FALSE
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the arm's row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI no_verdict(pId)
+' Print a NO VERDICT line for an arm.
+'
+' @param pId - the arm's row id
+
+  verdict_of(pId)
+  say(string("NO VERDICT - a leg or control failed, or an engine cog did not report (lines above)"))
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; each arm has a + and a - leg):"))
+  say(string("  G g4-15 G1 GETPTR as hub code, d = GETPTR - its own address: FIXED-OFFSET | BY-ENTRY | OTHER"))
+  say(string("    G2 RFLONG in a cog routine called from hub code: HUB-LONGS-AT-C (i printed) | AT-C-BY-PLACEMENT | OTHER"))
+  say(string("    sub-reading, not a gate: cog GETPTR after RDFAST with no FIFO read, then eight NOPs later: EQUAL | DIFFERENT"))
+  say(string("  Q g2-1 _RET_ RDLONG / _RET_ WRLONG returning into hub code, per access: NO-OVERLAP | OVERLAP | OTHER"))
+  say(string("    sub-reading, not a gate: the number of values X_sep(k) takes over k = 0..7, per access (printed)"))
+  say(string("  S g4-23 hub WRLONG patching the instruction N = 1..40 longs ahead: STEP | BAND | OTHER; ABOVE-RANGE | BELOW-RANGE = INCONCLUSIVE"))
+  say(string("  each reading: the same in every run, else INCONCLUSIVE; any leg or control failed = NO VERDICT for that arm"))
+
+' ---------------------------------------------------------------------------
+' arm G: g4 15, GETPTR in hub code and RFLONG after a call from hub code
+' ---------------------------------------------------------------------------
+PRI g_place(pSrc, count, offIdx) : addr | jdx
+' Set every long j of the hub-code buffer to its own tag (CMP j,#j, no flag written), copy a template to
+' placement offIdx, return its address.
+'
+' @param pSrc - the template's hub address
+' @param count - its longs
+' @param offIdx - placement 0..7
+' @returns addr - the copy's hub address
+
+' Local Variables:
+' @local jdx - long index in the buffer
+
+  repeat jdx from 0 to GB_LONGS - (G_ALIGN / 4) - 1
+    long[gBase][jdx] := long[@gt_tag] + jdx * G_TAG_D + jdx
+  addr := gBase + offIdx * G_SPACE
+  longmove(addr, pSrc, count)
+
+PRI g2_index(cAddr, v0, v1) : idx
+' The first i with the hub longs at C + 4i, C + 4i + 4 equal to v0, v1, or -1.
+'
+' @param cAddr - C, the copy's address
+' @param v0 - the first long read
+' @param v1 - the second
+' @returns idx - i, or -1
+
+  repeat idx from 0 to GY_SCAN - 1
+    if long[cAddr][idx] == v0 and long[cAddr][idx + 1] == v1
+      return idx
+  idx := -1
+
+PRI g1_class() : cls | offIdx, eIdx, bFixed, bEntry
+' Classify run 1's G1 cells.
+'
+' @returns cls - GC_FIXED, GC_ENTRY or GC_OTHER
+
+' Local Variables:
+' @local offIdx - placement
+' @local eIdx - entry
+' @local bFixed - every cell equals cell 0
+' @local bEntry - every cell equals its entry's cell at placement 0
+
+  bFixed := bEntry := TRUE
+  repeat offIdx from 0 to G_ADDRS - 1
+    repeat eIdx from 0 to G_ENTRIES - 1
+      bFixed &= gRef[offIdx * G_ENTRIES + eIdx] == gRef[0]
+      bEntry &= gRef[offIdx * G_ENTRIES + eIdx] == gRef[eIdx]
+  if bFixed
+    cls := GC_FIXED
+  elseif bEntry
+    cls := GC_ENTRY
+  else
+    cls := GC_OTHER
+
+PRI arm_g() | runIdx, offIdx, eIdx, cIdx, bOk, bPos, bNeg, bHub, bReach1, bReach2, bRep1, bRep2, aAddr, cAddr, iVal, bFound, bSubEq, bSubRef, bSubRep
+' g4 15: legs, the sub-reading, G1 and G2, verdicts.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local offIdx - placement
+' @local eIdx - entry
+' @local cIdx - cell
+' @local bOk - every engine reported and every leg and control held
+' @local bPos - the + leg held in every run
+' @local bNeg - the - leg held in every run
+' @local bHub - the hub code buffer is in hub execution range
+' @local bReach1 - every G1 run reached the MOV after its GETPTR
+' @local bReach2 - every G2 run ran the cog routine and returned through C + 4
+' @local bRep1 - every G1 cell read run 1's value
+' @local bRep2 - every G2 placement read run 1's longs and i
+' @local aAddr - the GETPTR's hub address A
+' @local cAddr - the G2 copy's address C
+' @local iVal - G2's i for one run
+' @local bFound - every G2 placement read i >= 0
+' @local bSubEq - the sub-reading's two GETPTRs are equal, this run
+' @local bSubRef - run 1's bSubEq
+' @local bSubRep - every run read run 1's bSubEq
+
+  say(string("--- ARM G / g4-15 getptr-hub-code: G1 GETPTR executed as hub code; G2 RFLONG in a cog routine called from hub code ---"))
+  bLost := FALSE
+  ln_kh(string("  hub code buffer "), gBase)
+  ln_kd(string(", placements at byte offsets 28 x j, j = 0..7; B at "), @bbuf)
+  say(string(", long i of B = $3C00_0000 + i; buffer long j outside a template = CMP j,#j"))
+  bOk := bPos := bNeg := TRUE
+  bReach1 := bReach2 := bRep1 := bRep2 := bFound := bSubRep := TRUE
+  bSubRef := FALSE
+  bHub := gBase >= HUB_EXEC_MIN
+  if leg(bHub, string("control: the hub code buffer is at $400 or above (SD:341), checked before any run")) == FALSE
+    no_verdict(string("g4-15"))
+    return
+  repeat runIdx from 0 to RUNS - 1
+    if run_eng(@eg, MG_POS, 0, @bbuf, 0, 0) == FALSE
+      bOk := FALSE
+      quit
+    bPos &= rv(RG_V0) == fv(0) and rv(RG_V1) == fv(1) and rv(RG_V2) == fv(2)
+    bPos &= (rv(RG_P) & M20) == @bbuf + 12
+  if bOk
+    ln_kd(string("  + leg cog RDFAST B, RFLONG x 3, GETPTR - B: "), (rv(RG_P) & M20) - @bbuf)
+    ln_kh(string(" (raw "), rv(RG_P))
+    say(string("), last run"))
+  repeat runIdx from 0 to RUNS - 1
+    if bOk == FALSE
+      quit
+    if run_eng(@eg, MG_NEG, 0, @bbuf, 0, 0) == FALSE
+      bOk := FALSE
+      quit
+    bNeg &= rv(RG_V0) == fv(0) and rv(RG_V1) == fv(1)
+    bSubEq := rv(RG_P) == rv(RG_C)
+    if runIdx == 0
+      bSubRef := bSubEq
+    elseif bSubEq <> bSubRef
+      bSubRep := FALSE
+  if bOk
+    repeat offIdx from 0 to G_ADDRS - 1
+      cAddr := g_place(@gy_t, GY_LONGS, offIdx)
+      if g2_index(cAddr, rv(RG_V0), rv(RG_V1)) <> -1
+        bNeg := FALSE
+    ln_kh(string("  - leg cog RDFAST B, two RFLONGs: "), rv(RG_V0))
+    ln_kh(string(", "), rv(RG_V1))
+    say(string(", last run; each matched against the G2 template at placements 0..7"))
+    ln_kd(string("  sub-reading, not a gate: cog GETPTR - B after RDFAST B, before any FIFO read "), (rv(RG_P) & M20) - @bbuf)
+    ln_kd(string(", eight NOPs later "), (rv(RG_C) & M20) - @bbuf)
+    ln_kh(string(" (raw "), rv(RG_P))
+    ln_kh(string(", "), rv(RG_C))
+    ln_s(string("), last run: "))
+    if bSubRep == FALSE
+      say(string("INCONCLUSIVE - EQUAL in some runs, DIFFERENT in others"))
+    elseif bSubRef
+      say(string("EQUAL in every run"))
+    else
+      say(string("DIFFERENT in every run"))
+  repeat runIdx from 0 to RUNS - 1
+    repeat offIdx from 0 to G_ADDRS - 1
+      cAddr := g_place(@gx_t, GX_LONGS, offIdx)
+      aAddr := cAddr + GX_GET * 4
+      repeat eIdx from 0 to G_ENTRIES - 1
+        if bOk == FALSE
+          quit
+        if run_eng(@eg, MG_HUB, aAddr - eIdx * 4, @bbuf, 0, 0) == FALSE
+          bOk := FALSE
+          quit
+        bReach1 &= rv(RG_R) == G_REACH
+        cIdx := offIdx * G_ENTRIES + eIdx
+        gCur[cIdx] := (rv(RG_P) & M20) - aAddr
+        if runIdx == 0
+          gCog[cIdx] := (rv(RG_C) & M20) - aAddr
+    if bOk == FALSE
+      quit
+    if runIdx == 0
+      longmove(@gRef, @gCur, G1_CELLS)
+    else
+      repeat cIdx from 0 to G1_CELLS - 1
+        bRep1 &= gRef[cIdx] == gCur[cIdx]
+  if bOk
+    repeat eIdx from 0 to G_ENTRIES - 1
+      ln_kd(string("  G1 run 1, entry with "), eIdx)
+      ln_s(string(" NOPs before the GETPTR, d = GETPTR - A at placements 0..7:"))
+      repeat offIdx from 0 to G_ADDRS - 1
+        ln_c(" ")
+        ln_d(gRef[offIdx * G_ENTRIES + eIdx])
+      ln_s(string("; cog GETPTR after the return - A:"))
+      repeat offIdx from 0 to G_ADDRS - 1
+        ln_c(" ")
+        ln_d(gCog[offIdx * G_ENTRIES + eIdx])
+      ln_out()
+  repeat runIdx from 0 to RUNS - 1
+    repeat offIdx from 0 to G_ADDRS - 1
+      if bOk == FALSE
+        quit
+      cAddr := g_place(@gy_t, GY_LONGS, offIdx)
+      if run_eng(@eg, MG_HUB, cAddr, @bbuf, 0, 0) == FALSE
+        bOk := FALSE
+        quit
+      bReach2 &= rv(RG_M) == 0 and rv(RG_R2) == G_REACH2
+      iVal := g2_index(cAddr, rv(RG_V0), rv(RG_V1))
+      if iVal < 0
+        bFound := FALSE
+      if runIdx == 0
+        g2Ref[offIdx] := iVal
+        g2V0[offIdx] := rv(RG_V0)
+        g2V1[offIdx] := rv(RG_V1)
+        g2P0[offIdx] := (rv(RG_P0) & M20) - cAddr
+        g2P1[offIdx] := (rv(RG_P1) & M20) - cAddr
+      else
+        bRep2 &= g2Ref[offIdx] == iVal and g2V0[offIdx] == rv(RG_V0) and g2V1[offIdx] == rv(RG_V1)
+  if bOk
+    repeat offIdx from 0 to G_ADDRS - 1
+      ln_kd(string("  G2 run 1, placement "), offIdx)
+      ln_kh(string(": v0 "), g2V0[offIdx])
+      ln_kh(string(", v1 "), g2V1[offIdx])
+      ln_kd(string(", i "), g2Ref[offIdx])
+      ln_kd(string("; GETPTR - C before "), g2P0[offIdx])
+      ln_kd(string(", after "), g2P1[offIdx])
+      ln_out()
+  bOk &= leg(bPos, string("+ leg: cog RDFAST B, three RFLONGs: longs 0, 1, 2 (SD:3041, EF-073) and GETPTR = B + 12 (CSV:352, SD:1174; XF-019 extended to RFLONG), every run"))
+  bOk &= leg(bNeg, string("- leg: cog RDFAST B, two RFLONGs: longs 0, 1 (SD:3041, EF-073), found at no placement of the G2 template (construction), every run"))
+  bOk &= leg(bReach1, string("control: G1 every run reached the MOV after its GETPTR"))
+  bOk &= leg(bReach2, string("control: G2 every run ran the cog routine and returned through the RET at C + 4 (marker 0)"))
+  if bOk == FALSE
+    no_verdict(string("g4-15"))
+    return
+  verdict_of(string("g4-15 G1"))
+  if bRep1 == FALSE
+    say(string("INCONCLUSIVE - a cell read different values in different runs (run 1 above)"))
+  else
+    cIdx := g1_class()
+    if cIdx == GC_FIXED
+      ln_kd(string("FIXED-OFFSET - GETPTR executed as hub code returns its own address + "), gRef[0])
+      say(string(" at every placement and entry, in every run"))
+    elseif cIdx == GC_ENTRY
+      ln_s(string("BY-ENTRY - GETPTR - its own address depends on the NOPs before it, the same at every placement: 0..3 NOPs"))
+      repeat eIdx from 0 to G_ENTRIES - 1
+        ln_c(" ")
+        ln_d(gRef[eIdx])
+      say(string(", in every run"))
+    else
+      say(string("OTHER - GETPTR - its own address follows neither pattern (the values above), the same in every run"))
+  verdict_of(string("g4-15 G2"))
+  if bRep2 == FALSE
+    say(string("INCONCLUSIVE - a placement read different longs in different runs (run 1 above)"))
+  elseif bFound and n_distinct(@g2Ref, G_ADDRS) == 1
+    ln_kd(string("HUB-LONGS-AT-C - RFLONG in a cog routine called from hub code reads the hub longs at C + 4i, C + 4i + 4, i = "), g2Ref[0])
+    say(string(", at every placement, in every run"))
+  elseif bFound
+    say(string("AT-C-BY-PLACEMENT - the longs read are hub longs at C + 4i at every placement, i not the same at every placement (the values above), in every run"))
+  else
+    say(string("OTHER - at some placement the longs read are not two consecutive longs within C..C + 40 (the values above), the same in every run"))
+
+' ---------------------------------------------------------------------------
+' arm Q: g2 1, _RET_ on a slow instruction returning into hub code
+' ---------------------------------------------------------------------------
+PRI q_run(modeVal, kVal, wVal) : bOk
+' One fresh-cog run of engine Q.
+'
+' @param modeVal - the cog routine
+' @param kVal - the WAITX before the call (hub phase)
+' @param wVal - the + leg's WAITX
+' @returns bOk - the engine reported
+
+  bOk := run_eng(@eq, modeVal, kVal, wVal, qBase, 0)
+
+PRI q_access(sepMode, armMode, pName) : bOk | runIdx, kVal, bNeg, bRep, nR, aMin, cls, pMin, pMax
+' One access (RDLONG or WRLONG): - leg and arm, all runs, the verdict.  Uses qPMin, qPMax (the + leg's range).
+'
+' @param sepMode - the sep routine
+' @param armMode - the arm routine
+' @param pName - the access's name
+' @returns bOk - every engine reported and the - leg held
+
+' Local Variables:
+' @local runIdx - run
+' @local kVal - hub phase
+' @local bNeg - X_sep(k) - 2 in 13..20 at every k, in every run
+' @local bRep - every add(k) read run 1's value
+' @local nR - different R' values over k (run 1)
+' @local aMin - the lowest add(k)
+' @local cls - the class
+' @local pMin - P's lowest
+' @local pMax - P's highest
+
+  bLost := FALSE
+  bOk := bNeg := bRep := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat kVal from 0 to PHASES - 1
+      if q_run(sepMode, kVal, 0) == FALSE
+        bOk := FALSE
+        quit
+      qR[kVal] := rv(RQ_B) - rv(RQ_A)
+      qX[kVal] := rv(RQ_T1) - rv(RQ_B)
+      bNeg &= qX[kVal] - Q_GETCT >= Q_BR_MIN and qX[kVal] - Q_GETCT <= Q_BR_MAX
+      if q_run(armMode, kVal, 0) == FALSE
+        bOk := FALSE
+        quit
+      qAdd[kVal] := (rv(RQ_T1) - rv(RQ_A)) - qR[kVal]
+    if bOk == FALSE
+      quit
+    if runIdx == 0
+      longmove(@qRRef, @qR, PHASES)
+      longmove(@qXRef, @qX, PHASES)
+      longmove(@qAddRef, @qAdd, PHASES)
+    else
+      repeat kVal from 0 to PHASES - 1
+        bRep &= qAddRef[kVal] == qAdd[kVal]
+  if bOk
+    ln_s(string("  "))
+    ln_s(pName)
+    ln_s(string(" run 1, k = 0..7: R' = b - a"))
+    ln_list(@qRRef, PHASES)
+    ln_s(string("; X_sep = t1 - b"))
+    ln_list(@qXRef, PHASES)
+    ln_s(string("; add(k)"))
+    ln_list(@qAddRef, PHASES)
+    ln_out()
+    ln_s(string("  sub-reading, not a gate: X_sep took "))
+    ln_d(n_distinct(@qXRef, PHASES))
+    ln_s(string(" values over k = 0..7 for "))
+    ln_s(pName)
+    say(string(", run 1 (one value: the access ended at one point of the hub rotation whatever k)"))
+  ln_s(string("  - leg: "))
+  ln_s(pName)
+  ln_s(string(", GETCT b, RET: X_sep - 2 in 13..20 at every k = 0..7, every run (a separate RET into hub after the access; SD:351, CSV:343, EF-153 extended to RET)"))
+  bOk &= leg_end(bNeg)
+  if bOk == FALSE
+    return
+  nR := n_distinct(@qRRef, PHASES)
+  ln_s(string("  D2: R' took "))
+  ln_d(nR)
+  ln_s(string(" values over k for "))
+  ln_s(pName)
+  say(string(" (two or more: the return began at different points of the access)"))
+  pMin := qPMin
+  pMax := qPMax
+  aMin := POSX
+  repeat kVal from 0 to PHASES - 1
+    aMin <#= qAddRef[kVal]
+  if aMin < pMin
+    cls := QC_OVER
+  elseif n_distinct(@qAddRef, PHASES) == 1 and qAddRef[0] <= pMax
+    cls := QC_NOOVER
+  else
+    cls := QC_OTHER
+  verdict_of(string("g2-1"))
+  ln_s(pName)
+  ln_s(string(": "))
+  if bRep == FALSE
+    say(string("INCONCLUSIVE - add(k) differed between runs (run 1 above)"))
+  elseif nR < 2
+    say(string("INCONCLUSIVE - the access took one length at every k: the condition (a return at different points of a slow access) did not arise"))
+  elseif cls == QC_OVER
+    ln_kd(string("OVERLAP - the return added "), aMin)
+    ln_kd(string(" clocks at its lowest, below the lowest a return adds after a WAITX ("), pMin)
+    say(string("): part of the return lay inside the access, in every run"))
+  elseif cls == QC_NOOVER
+    ln_kd(string("NO-OVERLAP - the return added "), qAddRef[0])
+    ln_kd(string(" clocks at every k, within what a return adds after a WAITX ("), pMin)
+    ln_kd(string(".."), pMax)
+    say(string("): no overlap that shortens the return; one hidden in the wait for a hub slice (up to 7 clocks) is not resolved, in every run"))
+  else
+    say(string("OTHER - add(k) is neither one value within the WAITX range nor below it (the values above), in every run"))
+
+PRI arm_q() | runIdx, wVal, bOk, bPos
+' g2 1: the + leg, then each access.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local wVal - the + leg's WAITX
+' @local bOk - every engine reported and the + leg held
+' @local bPos - P(w) took two values or more in every run
+
+  say(string("--- ARM Q / g2-1 ret-slow-into-hub: _RET_ RDLONG / _RET_ WRLONG in a cog routine called from hub code, hub phase k = 0..7 ---"))
+  bLost := FALSE
+  say(string("  a = GETCT at the cog routine's start; b = GETCT after a separate access; t1 = GETCT in hub after the return; all in clocks"))
+  ln_kh(string("  hub routine hq_e copied to "), qBase)
+  ln_kd(string(", mod 32 = "), qBase & (G_ALIGN - 1))
+  ln_out()
+  if leg(qBase >= HUB_EXEC_MIN and (qBase & 3) == 0, string("control: the copy of hq_e is at $400 or above and long-aligned (SD:341, SD:351), checked before any run")) == FALSE
+    no_verdict(string("g2-1"))
+    return
+  bOk := bPos := TRUE
+  qPMin := POSX
+  qPMax := NEGX
+  repeat runIdx from 0 to RUNS - 1
+    repeat wVal from 0 to PHASES - 1
+      if q_run(MQ_POS, 0, wVal) == FALSE
+        bOk := FALSE
+        quit
+      qP[wVal] := (rv(RQ_T1) - rv(RQ_A)) - 4 - wVal       ' GETCT 2 (CSV:284), WAITX 2 + w (CSV:290)
+      qPMin <#= qP[wVal]
+      qPMax #>= qP[wVal]
+    if bOk == FALSE
+      quit
+    bPos &= n_distinct(@qP, PHASES) >= 2
+  if bOk
+    ln_s(string("  + leg _RET_ WAITX w, w = 0..7, last run, P(w) = t1 - a - 4 - w:"))
+    ln_list(@qP, PHASES)
+    ln_kd(string("; range over every run "), qPMin)
+    ln_kd(string(".."), qPMax)
+    ln_out()
+  bOk &= leg(bPos, string("+ leg: P(w) takes two values or more over w, every run (CSV:434 _RET_ hub +11...18, a range; EF-152, EF-153 measured JMP and CALLD into hub by phase, extended to _RET_)"))
+  if bOk == FALSE
+    no_verdict(string("g2-1"))
+    return
+  if q_access(MQ_SEPR, MQ_ARMR, string("RDLONG")) == FALSE
+    no_verdict(string("g2-1 RDLONG"))
+  if q_access(MQ_SEPW, MQ_ARMW, string("WRLONG")) == FALSE
+    no_verdict(string("g2-1 WRLONG"))
+
+' ---------------------------------------------------------------------------
+' arm S: g4 23, self-modifying hub code
+' ---------------------------------------------------------------------------
+PRI s_run(nVal, kVal) : bOk
+' Build the hub code for N = nVal at sBase (sbuf's first 32-byte-aligned address), run one trial; TRUE when it
+' reported and the patch landed.
+'
+' @param nVal - N
+' @param kVal - hub phase
+' @returns bOk - reported, and the hub long N holds NEW
+
+  longfill(sBase, 0, nVal + 2)
+  long[sBase][0] := long[@st_wr]
+  long[sBase][nVal] := long[@st_old]
+  long[sBase][nVal + 1] := long[@st_ret]
+  bOk := run_eng(@es, MS_HUB, nVal, kVal, sBase, long[@st_new])
+  bOk &= long[sBase][nVal] == long[@st_new]
+
+PRI s_code(mVal) : ch
+' The letter for one trial's marker.
+'
+' @param mVal - the marker
+' @returns ch - "o" OLD, "n" NEW, "x" other
+
+  if mVal == S_OLD
+    ch := "o"
+  elseif mVal == S_NEW
+    ch := "n"
+  else
+    ch := "x"
+
+PRI s_row(nVal) : ch | kVal, nO, nN
+' The letter for N over k in run 1: O all OLD, N all NEW, M mixed, X any other.
+'
+' @param nVal - N
+' @returns ch - the letter
+
+' Local Variables:
+' @local kVal - hub phase
+' @local nO - OLD cells
+' @local nN - NEW cells
+
+  nO := nN := 0
+  repeat kVal from 0 to PHASES - 1
+    if sRef[(nVal - 1) * PHASES + kVal] == "o"
+      nO++
+    elseif sRef[(nVal - 1) * PHASES + kVal] == "n"
+      nN++
+  if nO == PHASES
+    ch := "O"
+  elseif nN == PHASES
+    ch := "N"
+  elseif nO + nN == PHASES
+    ch := "M"
+  else
+    ch := "X"
+
+PRI arm_s() | runIdx, nVal, kVal, bOk, bPos, bNeg, bLand, bRep, lowNew, highOld, nX, ch, cls
+' g4 23: legs, sweep, verdict.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local nVal - N
+' @local kVal - hub phase
+' @local bOk - every engine reported and every leg and control held
+' @local bPos - the + leg held in every run
+' @local bNeg - the - leg held in every run
+' @local bLand - every trial reported and its patch landed
+' @local bRep - every cell read run 1's letter
+' @local lowNew - the smallest N with a NEW cell
+' @local highOld - the largest N with an OLD cell
+' @local nX - rows with an X
+' @local ch - a row letter
+' @local cls - the class
+
+  say(string("--- ARM S / g4-23 self-modifying-hub: a hub WRLONG patches the instruction N longs ahead; N = 1..40, hub phase k = 0..7 ---"))
+  bLost := FALSE
+  ln_kh(string("  hub code at "), sBase)
+  ln_kd(string(" (address mod 4 = "), sBase & 3)
+  ln_kd(string(", mod 32 = "), sBase & (G_ALIGN - 1))
+  say(string("); OLD = OR marker,#1, NEW = OR marker,#2; NOPs between"))
+  if leg(sBase >= HUB_EXEC_MIN, string("control: the hub code buffer is at $400 or above (SD:341), checked before any run")) == FALSE
+    no_verdict(string("g4-23"))
+    return
+  bOk := bPos := bNeg := bLand := bRep := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat kVal from 0 to PHASES - 1
+      if bLand == FALSE
+        quit
+      bLand &= s_run(S_FAR, kVal)
+      bPos &= rv(RS_M) == S_NEW
+  ln_kd(string("  + leg N 64, last trial's marker: "), rv(RS_M))
+  say(string(" (1 OLD, 2 NEW)"))
+  repeat runIdx from 0 to RUNS - 1
+    if run_eng(@es, MS_COG, 0, 0, 0, long[@st_new]) == FALSE
+      bNeg := FALSE
+      quit
+    bNeg &= rv(RS_M) == S_OLD
+  ln_kd(string("  - leg cog MOV patching the next instruction, last run's marker: "), rv(RS_M))
+  say(string(" (1 OLD, 2 NEW)"))
+  repeat runIdx from 0 to RUNS - 1
+    repeat nVal from 1 to S_NMAX
+      repeat kVal from 0 to PHASES - 1
+        if bLand == FALSE
+          quit
+        bLand &= s_run(nVal, kVal)
+        sCur[(nVal - 1) * PHASES + kVal] := s_code(rv(RS_M))
+    if bLand == FALSE
+      quit
+    if runIdx == 0
+      bytemove(@sRef, @sCur, S_CELLS)
+    else
+      repeat nVal from 0 to S_CELLS - 1
+        if sRef[nVal] <> sCur[nVal]
+          bRep := FALSE
+  if bLand
+    ln_s(string("  run 1, N = 1..40 over k (O all OLD, N all NEW, M mixed, X other): "))
+    repeat nVal from 1 to S_NMAX
+      ln_c(s_row(nVal))
+    ln_out()
+    repeat nVal from 1 to S_NMAX
+      if s_row(nVal) == "M" or s_row(nVal) == "X"
+        ln_kd(string("  run 1, N "), nVal)
+        ln_s(string(", k = 0..7: "))
+        repeat kVal from 0 to PHASES - 1
+          ln_c(sRef[(nVal - 1) * PHASES + kVal])
+        ln_out()
+  bOk &= leg(bPos, string("+ leg: N = 64 runs NEW at every k, every run (past the FIFO's cogs + 11 longs, SD:3015)"))
+  bOk &= leg(bNeg, string("- leg: in cog RAM, a MOV patching the very next instruction: OLD runs, every run (SD:669-673)"))
+  bOk &= leg(bLand, string("control: every trial reported and the hub long N then held NEW (the patch landed: D2)"))
+  if bOk == FALSE
+    no_verdict(string("g4-23"))
+    return
+  lowNew := highOld := 0
+  nX := 0
+  repeat nVal from 1 to S_NMAX
+    ch := s_row(nVal)
+    if ch == "X"
+      nX++
+    if (ch == "N" or ch == "M") and lowNew == 0
+      lowNew := nVal
+    if ch == "O" or ch == "M"
+      highOld := nVal
+  if nX > 0
+    cls := SC_OTHER
+  elseif lowNew == 0
+    cls := SC_ABOVE
+  elseif highOld == 0
+    cls := SC_BELOW
+  elseif highOld < lowNew
+    cls := SC_STEP
+  else
+    cls := SC_BAND
+    repeat nVal from lowNew to highOld
+      if s_row(nVal) <> "M"
+        cls := SC_OTHER
+  verdict_of(string("g4-23"))
+  if bRep == FALSE
+    say(string("INCONCLUSIVE - a cell read differently in different runs (run 1 above)"))
+  elseif cls == SC_STEP
+    ln_kd(string("STEP - the old instruction runs for N <= "), lowNew - 1)
+    ln_kd(string(" and the new one from N = "), lowNew)
+    say(string(", at every hub phase, in every run"))
+  elseif cls == SC_BAND
+    ln_kd(string("BAND - old for N < "), lowNew)
+    ln_kd(string(", new for N > "), highOld)
+    say(string(", by hub phase between (the cells above), in every run"))
+  elseif cls == SC_ABOVE
+    say(string("ABOVE-RANGE - INCONCLUSIVE: the old instruction ran up to N = 40"))
+  elseif cls == SC_BELOW
+    say(string("BELOW-RANGE - INCONCLUSIVE: the new instruction ran at every N"))
+  else
+    say(string("OTHER - a trial ran neither or both, or a whole-OLD or whole-NEW row lies between the first row not OLD and the last row not NEW (the cells above), in every run"))
+
+DAT ' ---- hub code: arm G's templates (copied to gbuf before each run) and arm Q's routine (copied to qbuf) ----
+                orgh
+gx_t            nop                             ' G1: entered here with 3 NOPs before the GETPTR
+                nop
+                nop
+                getptr  vg_p                    ' long GX_GET: A
+                mov     vg_r, #G_REACH          ' reach
+                ret
+gy_t            call    #\gc_rd                 ' G2: C; the cog routine reads the FIFO
+                ret                             ' C + 4: back to the engine
+                or      vr_m, #1                ' C + 8 .. C + 20: run only if the RET at C + 4 is passed
+                or      vr_m, #2
+                or      vr_m, #4
+                or      vr_m, #8
+                ret
+hq_e            rdlong  vq_x, ptra              ' arm Q: a hub read sets this cog's place in the hub rotation
+                waitx   vq_k
+                call    vq_c                    ' to the cog routine of the mode
+                getct   vq_t1
+                ret
+st_wr           wrlong  vs_new, vs_a            ' arm S templates: long 0 of the built code
+st_old          or      vs_m, #S_OLD            ' long N as built
+st_new          or      vs_m, #S_NEW            ' what long 0 writes into long N
+st_ret          ret                             ' long N + 1
+gt_tag          cmp     0, #0                   ' arm G's buffer tag, never run here: long j = this + j << 9 + j
+
+{ ENGINE G -- g4 15.  MG_HUB: CALL D into the hub code at the given entry, then GETPTR in cog.  MG_POS: RDFAST
+  #0,B, RFLONG x 3, GETPTR.  MG_NEG: RDFAST #0,B, GETPTR, eight NOPs, GETPTR (the sub-reading), then RDFAST #0,B
+  again and RFLONG x 2.  gc_rd is the cog routine G2's hub code calls: GETPTR, RFLONG, RFLONG, GETPTR, reach,
+  RET.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine G: GETPTR in hub code ----
+eg              rdlong  vg_md, ptra[BK_MODE]
+                rdlong  vg_e, ptra[BK_P1]
+                rdlong  vg_b, ptra[BK_P2]
+                cmp     vg_md, #MG_POS  wz
+        if_z    jmp     #g_pos
+                cmp     vg_md, #MG_NEG  wz
+        if_z    jmp     #g_neg
+                call    vg_e                    ' into hub code (silicon-doc-text.txt:348)
+                getptr  vg_c                    ' cog side, after the return
+                jmp     #g_out
+g_pos           rdfast  #0, vg_b                ' + leg, cog execution
+                rflong  vr_v0
+                rflong  vr_v1
+                rflong  vr_v2
+                getptr  vg_p
+                jmp     #g_out
+g_neg           rdfast  #0, vg_b                ' sub-reading, cog execution: no FIFO read between the GETPTRs
+                getptr  vg_p
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                nop
+                getptr  vg_c
+                rdfast  #0, vg_b                ' - leg: the reads start again at B
+                rflong  vr_v0
+                rflong  vr_v1
+g_out           mov     vg_q, ptra
+                add     vg_q, #BK_R0 * 4
+                setq    #RG_N - 1
+                wrlong  vg_p, vg_q
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   vg_q
+                cogstop vg_q
+gc_rd           getptr  vr_p0                   ' G2's cog routine, called from hub code
+                rflong  vr_v0
+                rflong  vr_v1
+                getptr  vr_p1
+                mov     vr_r2, #G_REACH2
+                ret                             ' back into hub code at C + 4
+
+vg_p            long    0                       ' results, in RG_* order
+vg_c            long    0
+vg_r            long    0
+vr_v0           long    0
+vr_v1           long    0
+vr_v2           long    0
+vr_p0           long    0
+vr_p1           long    0
+vr_m            long    0
+vr_r2           long    0
+vg_md           res     1
+vg_e            res     1
+vg_b            res     1
+vg_q            res     1
+
+{ ENGINE Q -- g2 1.  Points PTRB at the block's scratch long, picks the cog routine for the mode into vq_c, and
+  calls the hub routine hq_e (a hub read, WAITX k, CALL vq_c, GETCT t1, RET).  Each cog routine starts with GETCT
+  a.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine Q: _RET_ on a slow instruction into hub code ----
+eq              rdlong  vq_md, ptra[BK_MODE]
+                rdlong  vq_k, ptra[BK_P1]
+                rdlong  vq_w, ptra[BK_P2]
+                rdlong  vq_h, ptra[BK_P3]
+                mov     ptrb, ptra
+                add     ptrb, #BK_SCR * 4       ' the scratch long the accesses use
+                mov     vq_y, #0
+                mov     vq_c, #qc_pos
+                cmp     vq_md, #MQ_SEPR wz
+        if_z    mov     vq_c, #qc_sepr
+                cmp     vq_md, #MQ_ARMR wz
+        if_z    mov     vq_c, #qc_armr
+                cmp     vq_md, #MQ_SEPW wz
+        if_z    mov     vq_c, #qc_sepw
+                cmp     vq_md, #MQ_ARMW wz
+        if_z    mov     vq_c, #qc_armw
+                call    vq_h                    ' the hub routine hq_e
+                mov     vq_p, ptra
+                add     vq_p, #BK_R0 * 4
+                setq    #RQ_N - 1
+                wrlong  vq_a, vq_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   vq_p
+                cogstop vq_p
+qc_pos          getct   vq_a                    ' + leg: a 2 + w clock instruction, then the return
+        _ret_   waitx   vq_w
+qc_armr         getct   vq_a                    ' arm: the return on the slow access itself
+        _ret_   rdlong  vq_y, ptrb
+qc_armw         getct   vq_a
+        _ret_   wrlong  vq_y, ptrb
+qc_sepr         getct   vq_a                    ' - leg: the access, GETCT, then a separate RET
+                rdlong  vq_y, ptrb
+                getct   vq_b
+                ret
+qc_sepw         getct   vq_a
+                wrlong  vq_y, ptrb
+                getct   vq_b
+                ret
+
+vq_a            long    0                       ' results, in RQ_* order
+vq_b            long    0
+vq_t1           long    0
+vq_md           res     1
+vq_k            res     1
+vq_w            res     1
+vq_h            res     1
+vq_c            res     1
+vq_x            res     1
+vq_y            res     1
+vq_p            res     1
+
+{ ENGINE S -- g4 23.  MS_HUB: vs_a = the hub long N's address; a hub read, WAITX k, CALL into the built code
+  (WRLONG NEW to long N, NOPs, long N, RET).  MS_COG (- leg): MOV patches the very next instruction in cog RAM.
+  The marker vs_m is the result.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine S: self-modifying hub code ----
+es              rdlong  vs_md, ptra[BK_MODE]
+                rdlong  vs_n, ptra[BK_P1]
+                rdlong  vs_k, ptra[BK_P2]
+                rdlong  vs_b, ptra[BK_P3]
+                rdlong  vs_new, ptra[BK_P4]     ' the NEW instruction (OR marker,#2)
+                mov     vs_m, #0
+                tjnz    vs_md, #vs_cog
+                mov     vs_a, vs_n
+                shl     vs_a, #2
+                add     vs_a, vs_b              ' the hub long N
+                rdlong  vs_x, ptra              ' a hub read: sets this cog's place in the hub rotation
+                waitx   vs_k
+                call    vs_b                    ' the built hub code
+                jmp     #vs_out
+vs_cog          mov     vs_i, vs_new            ' - leg: patch the very next instruction
+vs_i            or      vs_m, #S_OLD            ' runs as written (silicon-doc-text.txt:669-673)
+vs_out          mov     vs_p, ptra
+                add     vs_p, #BK_R0 * 4
+                setq    #RS_N - 1
+                wrlong  vs_m, vs_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   vs_p
+                cogstop vs_p
+
+vs_m            long    0                       ' results, in RS_* order
+vs_md           res     1
+vs_n            res     1
+vs_k            res     1
+vs_b            res     1
+vs_new          res     1
+vs_a            res     1
+vs_x            res     1
+vs_p            res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

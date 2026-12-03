@@ -1,0 +1,2323 @@
+'' =============================================================================
+''
+''   File....... test-bv-04a-hub-fifo.spin2
+''   Purpose.... The hub FIFO driven from cog execution, on SILICON, seven arms, no pins: VO-J-094 (GETPTR after
+''               a block wrap) and six from-Chip hints: RDFAST at an unaligned start, an early read after a no-wait
+''               RDFAST, a single RDLONG while the FIFO fills, a SETQ block RDLONG at an unaligned start, SETQ2
+''               block LUT access against the LUT events, and RFLONG after WRFAST / WFLONG after RDFAST.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  BV-04 (hub-fifo) is split along arm boundaries into three programs: this one (-a) drives the FIFO from cog
+  execution only and executes nothing from hub RAM; test-bv-04b-hub-exec.spin2 runs code from hub RAM;
+  test-bv-04c-hub-fifo-ops.spin2 runs, from hub RAM, the FIFO instructions the Silicon Doc bars in hub execution
+  (silicon-doc-text.txt:353-358), where a fault could run on through hub RAM and cost every other arm.
+  Each arm asks one question about the hub FIFO that no formal document answers and no accepted bench entry has
+  measured (for a partly-answered item, only its remainder).  The instructions under test, by arm:
+    P  RDFAST with a block count of 1, then RFLONG and GETPTR 21 times: GETPTR once the block has wrapped.
+    U  RDFAST with a block count of 1 at a start 1..3 bytes past a long: what the reads return past 64 bytes.
+    T  an RFLONG issued at once after a no-wait RDFAST (such a read returns zero, EF-073): does it take a long?
+    R  a single RDLONG issued while the FIFO fills after a blocking RDFAST: does it wait for the FIFO?
+    K  a SETQ block RDLONG at a start 1..3 bytes past a long: does it cost more than at the long?
+    L  a SETQ2 block WRLONG out of, or RDLONG into, LUT $1FA..$1FF: does it raise a SETSE1 LUT event?
+    M  RFLONG after WRFAST and WFLONG after RDFAST: what is read, what is written, where later writes land.
+  The concern common to all: code written from the served knowledge base relies on each behaviour, and the
+  formal documents leave each question open.  Two documents speak near two arms: SD:3020 says a wrapping block
+  count needs a long-aligned start address (it does not say what the reads return at an unaligned start: arm U
+  measures that), and SD:3005 says random accesses yield to the FIFO and have full opportunity once it is not
+  busy (it gives no clock count for one RDLONG issued while the FIFO fills: arm R measures that).  Each arm measures;
+  none predicts.  Hints from outside the documents are leads only (AUTHORITATIVE-SOURCES.md:492, :500); no
+  arm's outcome is a hint's number.
+
+  REGISTERS  (each versioned in this repository unless marked)
+    VO-J-094  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              arm P answers it: GETPTR after a block wrap.  No E-, G- or F- id names it or any hint item below.
+    EF-057, EF-073, EF-084, EF-086, EF-141, EF-143, EF-144, EF-149, EF-186, EF-208, EF-217
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+              accepted entries a leg or the rig relies on, named per arm below: P EF-149; T EF-073, EF-084,
+              EF-086, EF-208; R EF-143; K EF-144, EF-186; L EF-141, EF-149; every engine EF-217; DEBUG EF-057
+    XF-019    engineering/ingestion/external-sources/hardware-verification/EXTERNAL-HARDWARE-FINDINGS.md
+              the GETPTR advance after RFVAR reads, measured on RFVAR and RFVARS (arm P's - leg extends it to RFLONG)
+    CSV:n     the instruction table, file line n: engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+    SD:n      engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt, line n
+    Hint rows (arms U..M): the from-Chip study's part4-group4.md rows 4 and 25, part4-group3.md row 24,
+              part4-group1.md hub_fifo_has_priority_over_rdlong, part4-group2.md row 2 and part4-group5.md
+              row 18, with bench-crosscheck.md (engineering/analysis/2026-12-01-from-chip-study/, a working
+              record, untracked by design: plan, Sprint start).  The hint texts are in engineering/ingestion/
+              external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml (untracked by design).
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT line; arms are independent)
+    a named reading    the arm's outcome, as pre-registered in its block below; it settles that arm's question for
+                       this board and this program.
+    sub-reading        a reading an arm prints beside its verdict (arm L's block at $100, EVENT | NO-EVENT | the
+                       two other classes of its block): measured, the same in every run else INCONCLUSIVE, and
+                       outside every leg and control, so it never makes an arm NO VERDICT (except its engine
+                       failing to report, which any engine does).
+    INCONCLUSIVE      the arm's runs disagree, or read none of its named outcomes, or the condition it needs never
+                       arose (D2: a reading of absence counts only where the arm's printed proof shows the condition
+                       arose; where it did not, the arm is INCONCLUSIVE): its question stays open; the printed raw
+                       values are the evidence for a redesigned arm.
+    NO VERDICT         one of the arm's legs or controls failed, or its engine cog did not report: the rig, not the
+                       chip, is in question for that arm; nothing is concluded from it.  Other arms stand.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or
+                       N differs from the report lines logged above it (counted from the "=== BV-04a" title line
+                       on; the loader's own "Cog0  INIT" lines come before it): the terminal lost text, so no
+                       line of this run's report is trusted; run it again.
+  Fault combinations no leg excludes are named in the arm they affect.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Every arm runs a POSITIVE leg (a case where the effect is known present, by a document line or an accepted EF,
+    and the rig must see it) and a NEGATIVE leg (a case where the effect is known absent, and the rig must report it
+    absent).  Either leg failing makes that arm's verdict NO VERDICT, never a reading.
+
+  ARMS, OUTCOMES AND LEGS  (run order P, U, T, R, K, L, M; + = positive leg; - = negative leg)
+  Every engine starts in a fresh cog for each run; B is a 64-byte-aligned hub buffer whose long i holds
+  $3C00_0000 + i (arm U: whose byte i holds $80 + i); GETPTR is compared in its low 20 bits (the hub address
+  range, SD:341) and its raw value is printed.
+
+  P  VO-J-094.  Engine epw: RDFAST D,B blocking (D[31] = 0, SD:3041), GETPTR, then 21 times RFLONG and GETPTR;
+     POLLFBW last.  Arm: D = 1 (one 64-byte block, wrapping to B, SD:3020).  5 runs (the row asks 5).
+       outcomes  for k = 16..21 reads (k = 16 is the first k where the two readings differ): WRAPPED (GETPTR =
+                 B + 4 x (k mod 16), the address of the next long read, as served at getptr.yaml:20) / LINEAR
+                 (GETPTR = B + 4k, the start plus the bytes read) / OTHER (neither; the values printed).  The same
+                 values in every run, else INCONCLUSIVE.
+       + leg     D = 1: read k returns long (k - 1) mod 16 for k = 1..21 (reads 17..21 return longs 0..4: the
+                 wrap, SD:3020) and FBW is set (it sets when the block count is exhausted and reloads, SD:2168;
+                 RDFAST clears it, SD:2167, so a flag left by an earlier engine (EF-149) cannot pass it).
+       - leg     D = 0 (no wrap, SD:3020): read k returns long k - 1, GETPTR = B + 4k for k = 1..21 (the FIFO
+                 hub pointer, CSV:352, advancing with each read; XF-019 measured that advance for RFVAR and
+                 RFVARS, and this leg extends it to RFLONG), FBW clear.
+       control   D = 1, k = 1..15: GETPTR = B + 4k (before the wrap both readings give this).
+       not excluded: a GETPTR that reads 4k past B for another reason than counting (no leg tells the two apart).
+                 The - leg's GETPTR advance after RFLONG extends XF-019 and is unmeasured: if it fails, the arm
+                 is NO VERDICT, and that failure is not an answer about the wrap.
+
+  U  g4 4 rdfast-unaligned (remainder: the unaligned start).  Engine eua: RDFAST D,S blocking, 80 RFBYTEs each
+     written to a hub record, POLLFBW, GETPTR.  Arm: D = 1, S = B + u, u = 1, 2, 3.  RUNS per case.
+       outcomes  per u, the 80 bytes read (j = 0..79, offsets from B): END-OF-BLOCK-TO-BASE (u..63, then 0, 1, ..)
+                 / 64-BYTES-TO-START (u..u+63, then u, u+1, ..) / 64-BYTES-TO-BASE (u..u+63, then 0, 1, ..) /
+                 NO-WRAP (u..u+79) / OTHER (none; printed).  The same bytes in every run, else INCONCLUSIVE.
+                 The four named patterns differ from one another within the 80 reads for each u = 1..3.
+                 D2 (NO-WRAP is the absence of a wrap): every arm run reported after its 80th RFBYTE, 80 bytes
+                 past B + u, beyond the 64-byte block; printed.  FBW and GETPTR are printed, not classified.
+       + leg     D = 1, S = B: bytes 0..63, then 0..15 again (the wrap to the start, SD:3020).
+       - leg     D = 0, S = B + u: bytes u..u+79 in order (SD:3020: "use 0 for the block count").
+       not excluded: a block count other than 1 (a longer block, or a count above 1); a base B not 64-byte
+                 aligned; any start phase in the hub rotation other than the one a fresh cog's RDFAST falls on
+                 (the phase is not varied); an unaligned start (B + 1..3) of anything but RDFAST.
+
+  T  g3 24 hubset-timing (remainder only: an early read "takes nothing").  The study row finds HUBSET's clocks
+     and the no-wait forms' 2 clocks agreed by CSV:265, CSV:250-251 and SD:3043, and the zero read by EF-073; only
+     whether that early read advances the FIFO is open.  So no HUBSET is executed: no clock, debug, protect,
+     filter, reboot or seed form runs.  Engine etn: a hub read (fixes the cog's place in the hub rotation), WAITX
+     k (k = 0..7, every phase), then by mode.  Arm: RDFAST $8000_0000,B (no-wait), RFLONG v0 at once, WAITX #40
+     (42 clocks), RFLONG v1, RFLONG v2.  No hub instruction runs within 16 clocks of a no-wait RDFAST (EF-084,
+     EF-086, EF-208).  RUNS x 8 phases per mode.
+       outcomes  TAKES-NOTHING (v1, v2 = longs 0, 1) / CONSUMED-ONE (longs 1, 2) / OTHER (printed); one class and
+                 the same values in every run and phase, else INCONCLUSIVE.  D2 (TAKES-NOTHING is an absence):
+                 v0 = 0 in every arm run shows the read came before the first long (EF-073: such reads return
+                 zero; B holds no zero); the count is printed, and a run with v0 not zero makes the arm
+                 INCONCLUSIVE (the condition did not arise there).
+       + leg     RDFAST #0,B (blocking), RFLONG x 3: longs 0, 1, 2 (SD:3041; EF-073: 3,072 of 3,072 next reads).
+       - leg     no-wait RDFAST, WAITX #40, RFLONG x 2: longs 0, 1 (EF-073: no-wait reads correct from 15 clocks).
+       not excluded: an early read at any delay but the one tried (the RFLONG at once after the RDFAST, no
+                 instruction between); an early RFBYTE or RFWORD (only RFLONG is read); a block count other than 0.
+
+  R  g1 hub_fifo single-RDLONG (remainder: a single RDLONG; block moves are SD:3257).  Engine erd: a hub read,
+     RDFAST #0,B (blocking), WAITX w, then GETCT / RDLONG of a long outside B / GETCT, or GETCT / SETQ #11 /
+     RDLONG (a 12-long block, also outside B) / GETCT.  Clocks = GETCT to GETCT.  Late = w + 200 (200 is a
+     multiple of 8, so the same hub phase) when the FIFO, never read, has filled and stopped (SD:3015).
+     Arm: single RDLONG at w = k, k = 0..25.  RUNS.
+       outcomes  d(k) = arm(k) - late single(k mod 8): DELAYED (d > 0 at some k, never < 0) / NOT-DELAYED (d = 0
+                 at every k) / OTHER (d < 0 at some k).  Every cell the same in every run, else INCONCLUSIVE.
+                 D2 (NOT-DELAYED is an absence): the + leg's block, at the same k = 0..7, waited; the k where it
+                 did are printed (the FIFO was taking the cog's hub access there).
+       + leg     the block right after the RDFAST takes longer than the late block at the same phase at one k in
+                 0..7 at least, every run (SD:3257: the block move waits while the FIFO takes the slice; EF-143).
+       - leg     the late single RDLONGs over k = 0..7 take the same set of clocks as single RDLONGs with no
+                 RDFAST at all (SD:3005, :3015: a FIFO not loading leaves random access its full opportunity).
+       not excluded: a FIFO still loading at the late point (the - leg would then show it, and fail).
+
+  K  g2 2 unaligned-block-read (remainder: the block read; the single read is CSV:178's note and EF-186).
+     Engine ebk: a hub read, WAITX k (k = 0..7), GETCT, SETQ #11 + RDLONG (12 longs) or one RDLONG, GETCT.
+     K is a 32-byte-aligned buffer.  Blocks at K + u, u = 0..4; single reads at K and K + 1.  RUNS.
+       outcomes  per u = 1..3 against u = 0 at the same k: SAME (equal at every k) / LONGER-EVERY-PHASE (longer
+                 at every k; the differences printed) / LONGER-SOME-PHASES (longer at some k, equal at the rest)
+                 / OTHER (shorter at some k).  Every cell the same in every run, else INCONCLUSIVE for that u.
+                 The longs read, against the hub longs at K + u + 4j read by cog 0, are checked in every run
+                 and at every phase k and printed per u (AS-ADDRESSED when every one matched, else OTHER).
+                 D2 (SAME is an absence): SAME counts only with AS-ADDRESSED (the block read the unaligned
+                 longs, each across a long boundary, at every run and phase), else INCONCLUSIVE for that u.
+       + leg     one RDLONG at K + 1 takes more clocks than at K at every k (CSV:178 "* +1 if crosses hub long",
+                 CSV line 14; EF-186: one more in all eight phases).
+       - leg     the block at K + 4 (aligned, the next slice) takes over k = 0..7 the same set of clocks as at K
+                 (EF-144: the cost depends only on (first-long slice - CT phase) mod 8).
+       not excluded: a block size other than 12 longs; a K alignment other than 32 bytes (K is 32-byte aligned;
+                 the same blocks at another alignment are not run).
+
+  L  g4 25 setq2-wrlong-lut-events.  Engine ele: WRLUT fills LUT $100..$107 and $1F8..$1FF, then SETSE1 cfg
+     (this clears SE1, SD:2242), POLLSE1 WC (c0), the action, POLLSE1 WC (c1), POLLSE1 WC (c2), then a SETQ2
+     WRLONG read-back of LUT $1FC..$1FF and $100..$103.  cfg: %0_0000 this cog reads LUT $1FC, %0_0011 reads
+     $1FF, %0_0100 writes $1FC, %0_0111 writes $1FF (SD:2246-2247).  RUNS per case.  c0, c1, c2 are each one
+     POLLSE1 carry.  Arm cases:
+       L0 read $1FC, SETQ2 #3 WRLONG $1FC (LUT $1FC..$1FF to hub)      L1 read $1FF, the same block
+       L2 read $1FC, SETQ2 #5 WRLONG $1FA (LUT $1FA..$1FF; $1FC inside) L3 write $1FC, SETQ2 #3 RDLONG $1FC (hub
+       to LUT $1FC..$1FF)                                               L4 write $1FF, the same block
+       No block reaches LUT $1FF + 1 (EF-141: a block past $1FF wraps to $000).  Legs and sub-readings: cases
+       5..10 below.
+       outcomes  per case, from (c1, c2): EVENT (1, 0) / NO-EVENT (0, 0) / LATE-EVENT (0, 1: the flag was not set
+                 at the first poll after the action and was at the second) / EVENT-TWICE (1, 1); the same in every
+                 run, else INCONCLUSIVE for that case.  D2 (NO-EVENT is an absence): the control below shows
+                 every block of L0..L4 moved its longs.  c2 is a measurement, not a control: a late event is
+                 the arm's own domain.
+       where     two sub-readings, beside L0..L4 and outside every leg and control: S1 SE1 on a read of $1FC,
+                 SETQ2 #3 WRLONG $100 (LUT $100..$103 to hub); S2 SE1 on a write of $1FC, SETQ2 #3 RDLONG $100
+                 (hub to LUT $100..$103).  Classes as above, the same in every run else INCONCLUSIVE, and a
+                 reading counts only if both blocks moved their longs, with c0 = 0, in every run.  The verdict
+                 text says,
+                 for the read side (L0..L2 against S1) and the write side (L3, L4 against S2), whether an
+                 EVENT at the named-address blocks came with NO-EVENT at the $100 block (the event, at the
+                 addresses tried, follows the address), or with EVENT there too (it does not), or neither shows.
+       + legs    read $1FC with one RDLUT of $1FC; write $1FC with one WRLUT of $1FC: the flag read set exactly
+                 once, (c1, c2) = (1, 0) or (0, 1), the same every run (SD:2246-2247 name the address; EF-149 set
+                 SE1..SE4 by a read of $1FC..$1FF with RDLUT, read back long after; no document or EF says on
+                 which poll a single access shows, so a single that shows late is not a leg failure).  The
+                 singles' (c1, c2) is printed beside the blocks' and read with them: a block's LATE-EVENT means
+                 the same as the singles' only when the singles also read late.
+       - legs    read $1FC with one RDLUT of $100: (c1, c2) = (0, 0); write $1FC with one WRLUT of $100: (0, 0)
+                 (a single access at a LUT address the configuration does not name: SD:2246-2247 give SE1 the
+                 address %1111111AA, here $1FC; EF-149 raised SE1 by a single RDLUT at its named address).
+       controls  c0 = 0 in L0..L4 and the leg cases, every run (a sub-reading's own c0 = 1 withholds only that
+                 sub-reading; SETSE1 and POLLSE1 clear the flag, SD:2241-2242; a flag
+                 surviving from an earlier engine, EF-149, is cleared before the action); every block of L0..L4
+                 moved its longs (the hub copy or the LUT read-back holds them), every run.
+       not excluded: events other than SE1 (SE2..SE4 and the other flags are not read); a LUT not this cog's own
+                 (no companion cog runs); a block that ends below $1FF (every named-address block ends at $1FF;
+                 a block past $1FF wraps, EF-141, and is not run); a block count other than 3 and 5.
+
+  M  g5 18 rfbyte-after-wrfast (remainder: the misuse reads and writes; FBLOCK #0 is inferable from SD:3020 and
+     not run).  Engine emu writes a hub mark, then by mode; W and R are 64-byte-aligned hub buffers (W long i
+     holds $7E00_0000 + i before each run).  RUNS per mode.
+     M1  arm: WRFAST #0,W, RFLONG v WZ, GETPTR, WFLONG A1, WFLONG A2, then RDFAST #0,R (it waits for the WRFAST
+         to finish, SD:3041).
+       outcomes  where A1 lands: TAKES-NOTHING (W[0] = A1, W[1] = A2) / TAKES-ONE (W[1] = A1, W[2] = A2; W[0]
+                 printed) / OTHER (printed) / STALLS (the engine did not report and its mark landed: it stopped
+                 in the sequence; cog 0 stopped it).  One class every run, else INCONCLUSIVE.  The value and Z the
+                 RFLONG returned, and GETPTR, are printed and said to agree or differ across runs; not classified.
+                 D2 (TAKES-NOTHING is an absence): a run counts only if it reported, so after its RFLONG ran.
+       + leg     WRFAST, WFLONG X, WFLONG A1, WFLONG A2: W[0..2] = X, A1, A2 (a write takes a long, SD:3112-3118).
+       - leg     WRFAST, NOP, WFLONG A1, WFLONG A2: W[0..1] = A1, A2.
+     M2  arm: RDFAST #0,R, WFLONG A3, RFLONG v1, RFLONG v2, GETPTR, WAITX #40 (any write let land, SD:3120).
+       outcomes  the write: WRITE-AT-n (A3 found at R[n]; n printed, the same every run) / ELSEWHERE-IN-W (found
+                 in W) / NO-WRITE-SEEN (found in neither) / STALLS; the reads: TAKES-NOTHING (v1, v2 = R[0], R[1])
+                 / TAKES-ONE (R[1], R[2]) / OTHER.  One class each, every run, else INCONCLUSIVE.  D2
+                 (NO-WRITE-SEEN is an absence): every such run reported after its WFLONG, and the + leg's write
+                 was found by the same scan; printed.
+       + leg     WRFAST #0,R, WFLONG A3: A3 at R[0] (SD:3112-3118).
+       - leg     RDFAST #0,R, NOP, RFLONG x 2: R[0], R[1], and A3 found nowhere.
+       control   every arm run (M1, M2) reported, or its hub mark landed (it reached the sequence).
+       not excluded: a write by the WFLONG outside R's 96 longs and W's 16 (NO-WRITE-SEEN reads only those).
+
+  ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
+    arm  row                       outcomes                                  + leg line   - leg line   controls line
+    P    VO-J-094                  WRAPPED | LINEAR | OTHER                  902          903          904
+    U    g4-4 rdfast-unaligned     END-OF-BLOCK-TO-BASE | 64-BYTES-TO-START  1080         1081         1085 (D2)
+                                   | 64-BYTES-TO-BASE | NO-WRAP | OTHER
+    T    g3-24 hubset-timing       TAKES-NOTHING | CONSUMED-ONE | OTHER      1193         1194         1198 (D2)
+    R    g1 hub_fifo single        DELAYED | NOT-DELAYED | OTHER             1312         1313         1317 (D2)
+    K    g2-2 unaligned-block      SAME | LONGER-EVERY-PHASE | LONGER-SOME-  1478         1479         1489 (D2)
+                                   PHASES | OTHER
+    L    g4-25 setq2-lut-events    EVENT | NO-EVENT | LATE-EVENT |           1677         1678         1679, 1680 (D2)
+                                   EVENT-TWICE per case; S1, S2 sub-readings
+    M    g5-18 rf-after-wrfast     M1 TAKES-NOTHING | TAKES-ONE | OTHER |    1887 (M1),   1888 (M1),   1891; 1907 (D2)
+                                   STALLS; M2 WRITE-AT-n | ELSEWHERE-IN-W |  1889 (M2)    1890 (M2)
+                                   NO-WRITE-SEEN | STALLS, reads as M1
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere.  No lock is taken.  No HUBSET is executed.  Nothing executes from hub RAM: every
+    engine runs in cog RAM.  Each engine runs in a fresh cog started by COGINIT, reads its parameters from its
+    block, writes its results with one SETQ block WRLONG and its done flag last, then stops itself.  Cog 0 stops
+    an engine that does not report within 100 ms (the only cog it ever stops: the one COGINIT just returned).
+    Every engine register declared with RES is written before it is read (COGINIT loads 504 longs, EF-217).  The
+    engines write hub RAM only in their own block and in the buffers B, W, K, the arm U record and arm L's buffer,
+    except arm M's misuse, whose WFLONG lands where the chip puts it.  That write is bounded: the FIFO pointer
+    only climbs from R or W (block count 0), and the WFLONG lands inside fbuf (R + about 21 longs, 97 or more
+    available) or wbuf (W + 2 or 3 longs, 33 or more available), so it cannot reach blk, lineBuf, lineCount or
+    the debugger image.  FBW and SE1 survive a cog restart (EF-149): an engine here that reads either clears it
+    first (RDFAST clears FBW, SETSE1 clears SE1), and a program run after this one must clear them too.  No
+    engine contains a debug() and DEBUG_COGS keeps every cog but cog 0 silent.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-04a-hub-fifo.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: about 1 s; about 122 report lines (an estimate).  The program ends by printing arm M's
+       "VERDICT g5-18 M2 ..." line, then "--- end of report: N lines above ---", then after 100 ms "=== END ==="
+       as its last line; it then idles.  Worst case, every wait running to its limit: each arm but M stops at
+       its first engine that does not report (6 x 100 ms), arm M can wait on all 18 of its runs (1.8 s), about
+       3 s in all; hang limit 30 s: no "=== END ===" within 30 s = a hang.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  RUNS              = 3                 ' fresh-cog repeats per case
+  P_RUNS            = 5                 ' VO-J-094's row asks 5 runs
+  ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+  PHASES            = 8                 ' the hub rotation: eight slices, one per cog (silicon-doc-text.txt:2999)
+
+CON ' ---- Engine Block ----
+  ' hub block an engine reads and writes (PTRA = the block); BK_DONE is its last write; BK_MARK arm M's mark
+  #0, BK_DONE, BK_MODE, BK_P1, BK_P2, BK_P3, BK_P4, BK_MARK
+  BK_R0             = 7                 ' first result long
+  BK_RN             = 44
+  BK_LONGS          = BK_R0 + BK_RN
+
+CON ' ---- Hub Buffers ----
+  BLK_BYTES         = 64                ' one FIFO block (silicon-doc-text.txt:3020)
+  BLK_LONGS         = 16
+  FB_LONGS          = 112               ' fbuf: from its first 64-byte-aligned address, at least 97 longs remain
+  FB_USE            = 96                ' longs of B filled and scanned
+  FILL_TAG          = $3C00_0000        ' long i of B holds FILL_TAG | i (no zero long)
+  BYTE_TAG          = $80               ' arm U: byte i of B holds BYTE_TAG + i, i = 0..127
+  U_FILL            = 128
+  WB_LONGS          = 48                ' wbuf: from its first 64-byte-aligned address, at least 33 longs remain
+  WB_USE            = 16
+  W_TAG             = $7E00_0000        ' long i of W holds W_TAG | i before each arm M run
+  KB_LONGS          = 32                ' kbuf: from its first 32-byte-aligned address, at least 25 longs remain
+  KB_USE            = 20
+  K_ALIGN           = 32
+  M20               = $000F_FFFF        ' the hub address range (silicon-doc-text.txt:341)
+
+CON ' ---- Arm Result Layouts (the engine's result registers, in order) ----
+  ' P: GETPTR after a block wrap
+  #0, MP_ARM, MP_NEG
+  P_READS           = 21
+  P_SHOW            = 14                ' first read count printed
+  #0, RW_G0, RW_FBW, RW_V0
+  RW_G1             = RW_V0 + P_READS
+  RW_N              = RW_G1 + P_READS
+  #1, PC_WRAP, PC_LIN, PC_OTHER
+  ' U: unaligned RDFAST
+  U_READS           = 80
+  U_OFFS            = 3
+  #0, RU_F, RU_G, RU_N
+  #1, UC_EOB, UC_TOSTART, UC_TOBASE, UC_NOWRAP, UC_OTHER
+  ' T: an early read after a no-wait RDFAST
+  #0, MT_ARM, MT_POS, MT_NEG
+  #0, RT_V0, RT_V1, RT_V2, RT_G, RT_N
+  T_LATE            = 40                ' WAITX #40 = 42 clocks
+  #1, TC_NOTHING, TC_ONE, TC_OTHER
+  ' R: a single RDLONG while the FIFO fills
+  MR_BLK            = %001              ' mode bits: a SETQ block, not one RDLONG
+  MR_LATE           = %010              '   WAITX R_LATE more after the RDFAST
+  MR_NOF            = %100              '   no RDFAST
+  #0, RR_T0, RR_T1, RR_N
+  R_LATE            = 200               ' a multiple of PHASES: the same hub phase, the FIFO full
+  R_BLK             = 12
+  R_SPAN            = 26                ' arm k = 0..25
+  R_NOF0            = 0                 ' cell layout: no-RDFAST single, k = 0..7
+  R_LS0             = 8                 '   late single
+  R_LB0             = 16                '   late block
+  R_B0              = 24                '   block right after the RDFAST
+  R_S0              = 32                '   single right after the RDFAST, k = 0..25
+  R_CELLS           = R_S0 + R_SPAN
+  #1, RC_DELAY, RC_NONE, RC_OTHER
+  ' K: unaligned block read
+  #0, MK_BLOCK, MK_ONE
+  K_N               = 12
+  #0, RK_T0, RK_T1, RK_D0
+  RK_N              = RK_D0 + K_N
+  K_OFFS            = 5                 ' blocks at K + 0..4
+  K_ONE0            = 40                ' cell layout: blocks u * 8 + k; single reads at K, K + 1 from here
+  K_CELLS           = K_ONE0 + 16
+  #1, KC_SAME, KC_EVERY, KC_SOME, KC_OTHER
+  ' L: SETQ2 blocks against LUT events
+  #0, RL_C0, RL_C1, RL_C2, RL_N
+  #0, LA_RDLUT, LA_WRLUT, LA_RD1FC, LA_RD1FA, LA_RD100, LA_WR1FC, LA_WR100, LA_RDLUT100, LA_WRLUT100
+  SE_RD1FC          = %000_00_00_00     ' this cog reads LUT $1FC (silicon-doc-text.txt:2246)
+  SE_RD1FF          = %000_00_00_11     ' this cog reads LUT $1FF
+  SE_WR1FC          = %000_00_01_00     ' this cog writes LUT $1FC (silicon-doc-text.txt:2247)
+  SE_WR1FF          = %000_00_01_11     ' this cog writes LUT $1FF
+  L_CASES           = 11                ' arm cases 0..4, + legs 5, 6, - legs 7, 8, sub-readings 9, 10
+  L_ARMS            = 5
+  L_SUB0            = 9                 ' first sub-reading (a block at $100, the read side then the write side)
+  L_TAG             = $4C00_0000        ' LUT address a holds L_TAG | a
+  H_TAG             = $4800_0000        ' arm L hub long i holds H_TAG | i before each run
+  #1, LC_NONE, LC_EVENT, LC_LATE, LC_TWICE      ' by (c1, c2): (0, 0), (1, 0), (0, 1), (1, 1)
+  ' M: RFLONG after WRFAST, WFLONG after RDFAST
+  #0, MM_M1, MM_M1POS, MM_M1NEG, MM_M2, MM_M2POS, MM_M2NEG
+  #0, RM_V, RM_Z, RM_G, RM_V1, RM_V2, RM_N
+  M_REACH           = $5EAC_0001        ' the hub mark
+  M_X               = $1357_2460
+  M_A1              = $1357_2461
+  M_A2              = $1357_2462
+  M_A3              = $1357_2463
+  M_SETTLE          = 40
+  #1, MC_NOTHING, MC_ONE, MC_OTHER, MC_STALL
+  #1, MW_AT, MW_INW, MW_NONE, MW_STALL
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Block, Buffers, Records & Report State ----
+  long blk[BK_LONGS]
+  long fbuf[FB_LONGS]                   ' B lives here
+  long wbuf[WB_LONGS]                   ' W lives here
+  long kbuf[KB_LONGS]                   ' K lives here
+  long lbuf[16]                         ' arm L: [0..7] the block's hub side, [8..15] the LUT read-back
+  long fBase, wBase, kBase              ' B, W, K
+  long rTgt                             ' arm R: the single RDLONG's long, outside B
+  long pRef[P_READS]                    ' arm P: run 1's GETPTR values
+  long uCls[U_OFFS + 1]                 ' arm U: class per u
+  long rCur[R_CELLS], rRef[R_CELLS]     ' arm R: this run's cells, run 1's cells
+  long rDt
+  long kCur[K_CELLS], kRef[K_CELLS]     ' arm K: this run's cells, run 1's cells
+  long kRep[K_OFFS], kData[K_OFFS]      ' arm K: a u's cells repeated; its data as addressed in every run and phase
+  long kDt
+  long lCls[L_CASES]                    ' arm L: class per case
+  byte ubuf[U_READS], uRef[U_READS]     ' arm U: the bytes read; run 1's
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long lineCount                ' report lines sent so far (the closing line states it)
+  long bLost                    ' an engine of the current arm did not report (its legs print "not run")
+
+
+PUB main()
+'' Run the seven arms, each reporting its own verdict.
+''
+
+  linePos := 0
+  lineCount := 0
+  say(string("=== BV-04a hub-fifo: VO-J-094 and six hints, seven arms from cog execution, each with a positive and a negative leg ==="))
+  say(string("no pins; NOTHING attached; arms are independent; nothing executes from hub RAM; no HUBSET"))
+  fBase := (@fbuf + BLK_BYTES - 1) & !(BLK_BYTES - 1)
+  wBase := (@wbuf + BLK_BYTES - 1) & !(BLK_BYTES - 1)
+  kBase := (@kbuf + K_ALIGN - 1) & !(K_ALIGN - 1)
+  print_predictions()
+  arm_p()
+  arm_u()
+  arm_t()
+  arm_r()
+  arm_k()
+  arm_l()
+  arm_m()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.  pnut-term-ts v1.1.2 can lose
+' the text it received just before the marker when it stops on it, so the
+' report closes with a fixed line, then a pause, then the marker: the fixed
+' line logged whole shows the tail was logged whole, and the count it carries
+' (the report lines sent before it) shows no line above it was lost.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' engine cogs
+' ---------------------------------------------------------------------------
+PRI set_blk(pBlk, modeVal, p1, p2, p3, p4)
+' Clear a block and set its parameters.
+'
+' @param pBlk - the block
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+' @param p3 - BK_P3
+' @param p4 - BK_P4
+
+  longfill(pBlk, 0, BK_LONGS)
+  long[pBlk][BK_MODE] := modeVal
+  long[pBlk][BK_P1] := p1
+  long[pBlk][BK_P2] := p2
+  long[pBlk][BK_P3] := p3
+  long[pBlk][BK_P4] := p4
+
+PRI run_eng(pImg, modeVal, p1, p2, p3, p4) : bOk
+' Start one engine cog on blk, wait for its done flag.
+'
+' @param pImg - hub address of the engine image
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+' @param p3 - BK_P3
+' @param p4 - BK_P4
+' @returns bOk - TRUE when the engine reported done
+
+  set_blk(@blk, modeVal, p1, p2, p3, p4)
+  bOk := start_wait(pImg, @blk, ENG_WAIT_MS)
+
+PRI start_wait(pImg, pBlk, limitMs) : bOk | engCog
+' Start a fresh engine cog and wait for its done flag; stop it if it does not report.
+'
+' @param pImg - hub address of the engine image
+' @param pBlk - its block (its PTRA)
+' @param limitMs - the limit
+' @returns bOk - TRUE when the engine reported done
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned (negative = none free)
+
+  engCog := coginit(COGEXEC_NEW, pImg, pBlk)
+  if engCog < 0
+    say(string("  (no free cog for an engine cog)"))
+    bLost := TRUE
+    return FALSE
+  bOk := wait_done(pBlk, limitMs)
+  if bOk == FALSE
+    cogstop(engCog)
+    bLost := TRUE
+    say(string("  (an engine cog did not report done within its limit; cog 0 stopped it)"))
+
+PRI wait_done(pBlk, limitMs) : bOk | stepIdx
+' Wait for a block's done flag.
+'
+' @param pBlk - the block
+' @param limitMs - the limit in ms
+' @returns bOk - TRUE when the flag was seen
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to limitMs * (1000 / POLL_US)
+    if long[pBlk][BK_DONE] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI rv(idx) : val
+' One result long of blk.
+'
+' @param idx - result index
+' @returns val - the long
+
+  val := blk[BK_R0 + idx]
+
+PRI fv(idx) : val
+' Long idx of B as filled.
+'
+' @param idx - long index
+' @returns val - FILL_TAG | idx
+
+  val := FILL_TAG | idx
+
+PRI fill_longs(base, count) | idx
+' Fill longs base[0..count-1] with FILL_TAG | i.
+'
+' @param base - hub address
+' @param count - longs
+
+' Local Variables:
+' @local idx - long index
+
+  repeat idx from 0 to count - 1
+    long[base][idx] := FILL_TAG | idx
+
+PRI fill_bytes(base, count) | idx
+' Fill bytes base[0..count-1] with BYTE_TAG + i.
+'
+' @param base - hub address
+' @param count - bytes (at most 128)
+
+' Local Variables:
+' @local idx - byte index
+
+  repeat idx from 0 to count - 1
+    byte[base][idx] := BYTE_TAG + idx
+
+PRI ms_equal(pListA, pListB, count) : bOk | idx, jdx, nA, nB
+' TRUE when two lists of longs hold the same values the same number of times.
+'
+' @param pListA - first list
+' @param pListB - second list
+' @param count - longs in each
+' @returns bOk - the same multiset
+
+' Local Variables:
+' @local idx - value index in A
+' @local jdx - scan index
+' @local nA - times the value occurs in A
+' @local nB - times it occurs in B
+
+  repeat idx from 0 to count - 1
+    nA := nB := 0
+    repeat jdx from 0 to count - 1
+      if long[pListA][jdx] == long[pListA][idx]
+        nA++
+      if long[pListB][jdx] == long[pListA][idx]
+        nB++
+    if nA <> nB
+      return FALSE
+  bOk := TRUE
+
+PRI ln_list(pList, count) | idx
+' Append count signed decimals from a list, each after a space.
+'
+' @param pList - the list of longs
+' @param count - how many
+
+' Local Variables:
+' @local idx - list index
+
+  repeat idx from 0 to count - 1
+    ln_c(" ")
+    ln_d(long[pList][idx])
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bLost
+    say(string(" -- not run (an engine of this arm did not report)"))
+    return FALSE
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the arm's row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI no_verdict(pId)
+' Print a NO VERDICT line for an arm.
+'
+' @param pId - the arm's row id
+
+  verdict_of(pId)
+  say(string("NO VERDICT - a leg or control failed, or an engine cog did not report (lines above)"))
+
+PRI same_cls(firstCls, clsVal, runIdx) : outCls
+' Track one class across runs: 9 = mixed.
+'
+' @param firstCls - the class so far
+' @param clsVal - this run's class
+' @param runIdx - run
+' @returns outCls - the class so far after this run
+
+  if runIdx == 0
+    outCls := clsVal
+  elseif firstCls == clsVal
+    outCls := firstCls
+  else
+    outCls := 9
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; each arm has a + and a - leg):"))
+  say(string("  P VO-J-094 GETPTR after an RDFAST block wrap, reads 16..21: WRAPPED | LINEAR | OTHER"))
+  say(string("  U g4-4 RDFAST block 1 at B + u, per u = 1..3: END-OF-BLOCK-TO-BASE | 64-BYTES-TO-START | 64-BYTES-TO-BASE | NO-WRAP | OTHER"))
+  say(string("  T g3-24 an RFLONG at once after a no-wait RDFAST: TAKES-NOTHING | CONSUMED-ONE | OTHER; a run whose early read is not zero = INCONCLUSIVE"))
+  say(string("  R g1 hub_fifo one RDLONG while the FIFO fills: DELAYED | NOT-DELAYED | OTHER"))
+  say(string("  K g2-2 SETQ block RDLONG at K + u vs K, per u = 1..3: SAME | LONGER-EVERY-PHASE | LONGER-SOME-PHASES | OTHER; data AS-ADDRESSED | OTHER"))
+  say(string("  L g4-25 SETQ2 block LUT access vs SETSE1 LUT event, per case L0..L4, from (c1, c2): EVENT (1,0) | NO-EVENT (0,0) | LATE-EVENT (0,1) | EVENT-TWICE (1,1)"))
+  say(string("    sub-readings (outside the legs): the same classes for a block at LUT $100, read side and write side; the verdict says if the event follows the address"))
+  say(string("  M g5-18 M1 RFLONG after WRFAST, next writes: TAKES-NOTHING | TAKES-ONE | OTHER | STALLS (value printed)"))
+  say(string("    M2 WFLONG after RDFAST: WRITE-AT-n | ELSEWHERE-IN-W | NO-WRITE-SEEN | STALLS; reads TAKES-NOTHING | TAKES-ONE | OTHER"))
+  say(string("  each arm: one class in every run, else INCONCLUSIVE; any leg or control failed = NO VERDICT for that arm"))
+
+' ---------------------------------------------------------------------------
+' arm P: VO-J-094, GETPTR after a block wrap
+' ---------------------------------------------------------------------------
+PRI p_neg_ok() : bOk | kIdx
+' The - leg's run: read k returns long k - 1, GETPTR = B + 4k, FBW clear.
+'
+' @returns bOk - it held
+
+' Local Variables:
+' @local kIdx - read count k
+
+  repeat kIdx from 1 to P_READS
+    if rv(RW_V0 + kIdx - 1) <> fv(kIdx - 1)
+      return FALSE
+    if (rv(RW_G1 + kIdx - 1) & M20) <> fBase + 4 * kIdx
+      return FALSE
+  bOk := rv(RW_FBW) == 0
+
+PRI p_pos_ok() : bOk | kIdx
+' The + leg in an arm run: read k returns long (k - 1) mod 16; FBW set.
+'
+' @returns bOk - it held
+
+' Local Variables:
+' @local kIdx - read count k
+
+  repeat kIdx from 1 to P_READS
+    if rv(RW_V0 + kIdx - 1) <> fv((kIdx - 1) // BLK_LONGS)
+      return FALSE
+  bOk := rv(RW_FBW) == 1
+
+PRI p_pre_ok() : bOk | kIdx
+' The control in an arm run: GETPTR = B + 4k for k = 1..15.
+'
+' @returns bOk - it held
+
+' Local Variables:
+' @local kIdx - read count k
+
+  repeat kIdx from 1 to BLK_LONGS - 1
+    if (rv(RW_G1 + kIdx - 1) & M20) <> fBase + 4 * kIdx
+      return FALSE
+  bOk := TRUE
+
+PRI p_class() : cls | kIdx, gVal, bWrap, bLin
+' Classify an arm run's GETPTR for k = 16..21.
+'
+' @returns cls - PC_WRAP, PC_LIN or PC_OTHER
+
+' Local Variables:
+' @local kIdx - read count k
+' @local gVal - GETPTR after k reads, low 20 bits
+' @local bWrap - every k matched B + 4 x (k mod 16)
+' @local bLin - every k matched B + 4k
+
+  bWrap := bLin := TRUE
+  repeat kIdx from BLK_LONGS to P_READS
+    gVal := rv(RW_G1 + kIdx - 1) & M20
+    bWrap &= gVal == fBase + 4 * (kIdx // BLK_LONGS)
+    bLin &= gVal == fBase + 4 * kIdx
+  if bWrap
+    cls := PC_WRAP
+  elseif bLin
+    cls := PC_LIN
+  else
+    cls := PC_OTHER
+
+PRI p_line(pName) | kIdx
+' Print one run's GETPTR - B for k = 14..21, the 17th read, FBW and the first GETPTR.
+'
+' @param pName - the line's opening text
+
+' Local Variables:
+' @local kIdx - read count k
+
+  ln_s(pName)
+  ln_s(string(" GETPTR - B after k = 14..21 reads:"))
+  repeat kIdx from P_SHOW to P_READS
+    ln_c(" ")
+    ln_d((rv(RW_G1 + kIdx - 1) & M20) - fBase)
+  ln_kh(string("; read 17 returned "), rv(RW_V0 + 16))
+  ln_kd(string("; FBW "), rv(RW_FBW))
+  ln_kd(string("; before any read "), (rv(RW_G0) & M20) - fBase)
+  ln_kh(string("; raw after read 17 "), rv(RW_G1 + 16))
+  ln_out()
+
+PRI arm_p() | runIdx, bOk, bNeg, bPos, bCtl, bSame, kCls, kIdx
+' VO-J-094: legs, runs, verdict.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bOk - every engine reported and every leg held
+' @local bNeg - the - leg held in every run
+' @local bPos - the + leg held in every arm run
+' @local bCtl - the control held in every arm run
+' @local bSame - every arm run read run 1's GETPTR values
+' @local kCls - the class across runs
+' @local kIdx - read index
+
+  say(string("--- ARM P / VO-J-094: GETPTR after an RDFAST block wrap (block count 1 = 64 bytes = 16 longs; RFLONG then GETPTR, 21 times) ---"))
+  bLost := FALSE
+  fill_longs(fBase, FB_USE)
+  ln_kh(string("  B = "), fBase)
+  say(string(", 64-byte aligned; long i of B holds $3C00_0000 + i; the values below are GETPTR - B"))
+  bOk := bNeg := bPos := bCtl := bSame := TRUE
+  repeat runIdx from 0 to P_RUNS - 1
+    if run_eng(@epw, MP_NEG, fBase, 0, 0, 0) == FALSE
+      bOk := FALSE
+      quit
+    bNeg &= p_neg_ok()
+  if bOk
+    p_line(string("  - leg block count 0, last run:"))
+  kCls := 0
+  repeat runIdx from 0 to P_RUNS - 1
+    if bOk == FALSE
+      quit
+    if run_eng(@epw, MP_ARM, fBase, 0, 0, 0) == FALSE
+      bOk := FALSE
+      quit
+    bPos &= p_pos_ok()
+    bCtl &= p_pre_ok()
+    kCls := same_cls(kCls, p_class(), runIdx)
+    repeat kIdx from 0 to P_READS - 1
+      if runIdx == 0
+        pRef[kIdx] := rv(RW_G1 + kIdx)
+      elseif pRef[kIdx] <> rv(RW_G1 + kIdx)
+        bSame := FALSE
+    ln_kd(string("  arm block count 1, run "), runIdx + 1)
+    p_line(string(":"))
+  bOk &= leg(bPos, string("+ leg: block count 1: read k returns long (k - 1) mod 16, so reads 17..21 return longs 0..4 (the wrap, SD:3020), and FBW is set (SD:2168), every run"))
+  bOk &= leg(bNeg, string("- leg: block count 0: read k returns long k - 1 and GETPTR = B + 4k, k = 1..21 (no wrap, SD:3020; CSV:352, XF-019), FBW clear, every run"))
+  bOk &= leg(bCtl, string("control: block count 1: GETPTR = B + 4k for k = 1..15, before the wrap (both readings give this there), every run"))
+  if bOk == FALSE
+    no_verdict(string("VO-J-094"))
+    return
+  verdict_of(string("VO-J-094"))
+  if bSame == FALSE or kCls == 9
+    say(string("INCONCLUSIVE - the runs read different GETPTR values (the values above)"))
+  elseif kCls == PC_WRAP
+    say(string("WRAPPED - after k = 16..21 reads GETPTR = B + 4 x (k mod 16), the address of the next long read, in every run"))
+  elseif kCls == PC_LIN
+    say(string("LINEAR - after k = 16..21 reads GETPTR = B + 4k, the start plus the bytes read, not the next long's address, in every run"))
+  else
+    say(string("OTHER - after the wrap GETPTR is neither B + 4 x (k mod 16) nor B + 4k (the values above), the same in every run"))
+
+' ---------------------------------------------------------------------------
+' arm U: g4 4, RDFAST at an unaligned start
+' ---------------------------------------------------------------------------
+PRI u_run(sAddr, dBlk) : bOk
+' One fresh-cog run: RDFAST dBlk,sAddr and 80 RFBYTEs into ubuf.
+'
+' @param sAddr - the start address S
+' @param dBlk - the block count D
+' @returns bOk - the engine reported
+
+  bytefill(@ubuf, 0, U_READS)
+  bOk := run_eng(@eua, 0, sAddr, dBlk, @ubuf, 0)
+
+PRI u_exp(uOff, kind, jdx) : val
+' The byte a named pattern reads at read jdx for a start B + uOff.
+'
+' @param uOff - the start offset u
+' @param kind - UC_EOB, UC_TOSTART, UC_TOBASE or UC_NOWRAP
+' @param jdx - read index 0..79
+' @returns val - the byte
+
+  if kind == UC_EOB
+    val := BYTE_TAG + ((uOff + jdx) // BLK_BYTES)
+  elseif kind == UC_TOSTART
+    val := BYTE_TAG + uOff + (jdx // BLK_BYTES)
+  elseif kind == UC_TOBASE
+    if jdx < BLK_BYTES
+      val := BYTE_TAG + uOff + jdx
+    else
+      val := BYTE_TAG + jdx - BLK_BYTES
+  else
+    val := BYTE_TAG + uOff + jdx
+
+PRI u_match(uOff, kind) : bOk | jdx
+' TRUE when ubuf holds a named pattern.
+'
+' @param uOff - the start offset u
+' @param kind - the pattern
+' @returns bOk - every byte matched
+
+' Local Variables:
+' @local jdx - read index
+
+  repeat jdx from 0 to U_READS - 1
+    if ubuf[jdx] <> u_exp(uOff, kind, jdx)
+      return FALSE
+  bOk := TRUE
+
+PRI u_class(uOff) : cls | kind
+' Classify ubuf for a start B + uOff.
+'
+' @param uOff - the start offset u
+' @returns cls - the pattern matched, or UC_OTHER
+
+' Local Variables:
+' @local kind - pattern tried
+
+  repeat kind from UC_EOB to UC_NOWRAP
+    if u_match(uOff, kind)
+      return kind
+  cls := UC_OTHER
+
+PRI u_part(jLo, jHi) | jdx
+' Append the byte offsets read at reads jLo..jHi.
+'
+' @param jLo - first read
+' @param jHi - last read
+
+' Local Variables:
+' @local jdx - read index
+
+  repeat jdx from jLo to jHi
+    ln_c(" ")
+    ln_d(ubuf[jdx] - BYTE_TAG)
+
+PRI u_line(pName, uOff)
+' Print one run's reads 0..3, 60..67 and 76..79 (byte - $80), FBW and GETPTR - B.
+'
+' @param pName - the line's opening text
+' @param uOff - the start offset u
+
+  ln_s(pName)
+  ln_kd(string(" u "), uOff)
+  ln_s(string(": byte offsets at reads 0..3:"))
+  u_part(0, 3)
+  ln_s(string("; 60..67:"))
+  u_part(60, 67)
+  ln_s(string("; 76..79:"))
+  u_part(76, 79)
+  ln_kd(string("; FBW "), rv(RU_F))
+  ln_kd(string("; GETPTR - B "), (rv(RU_G) & M20) - fBase)
+  ln_out()
+
+PRI u_name(cls)
+' Append a class name of arm U.
+'
+' @param cls - the class
+
+  if cls == UC_EOB
+    ln_s(string("END-OF-BLOCK-TO-BASE"))
+  elseif cls == UC_TOSTART
+    ln_s(string("64-BYTES-TO-START"))
+  elseif cls == UC_TOBASE
+    ln_s(string("64-BYTES-TO-BASE"))
+  elseif cls == UC_NOWRAP
+    ln_s(string("NO-WRAP"))
+  elseif cls == UC_OTHER
+    ln_s(string("OTHER"))
+  else
+    ln_s(string("INCONCLUSIVE (the runs read different bytes)"))
+
+PRI arm_u() | uIdx, runIdx, bOk, bPos, bNeg, jdx
+' g4 4: legs, runs, verdict.
+'
+
+' Local Variables:
+' @local uIdx - the start offset u
+' @local runIdx - run
+' @local bOk - every engine reported and every leg held
+' @local bPos - the + leg held in every run
+' @local bNeg - the - leg held in every run and u
+' @local jdx - read index
+
+  say(string("--- ARM U / g4-4 rdfast-unaligned: RDFAST block count 1 at B + u, u = 1..3; 80 RFBYTEs; byte i of B holds $80 + i ---"))
+  bLost := FALSE
+  say(string("  the values below are byte offsets from B (byte - $80); a block is 64 bytes (SD:3020)"))
+  fill_bytes(fBase, U_FILL)
+  bOk := bPos := bNeg := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    if u_run(fBase, 1) == FALSE
+      bOk := FALSE
+      quit
+    bPos &= u_match(0, UC_EOB)
+  if bOk
+    u_line(string("  + leg block count 1 at B, last run,"), 0)
+  repeat uIdx from 1 to U_OFFS
+    repeat runIdx from 0 to RUNS - 1
+      if bOk == FALSE
+        quit
+      if u_run(fBase + uIdx, 0) == FALSE
+        bOk := FALSE
+        quit
+      bNeg &= u_match(uIdx, UC_NOWRAP)
+    if bOk
+      u_line(string("  - leg block count 0, last run,"), uIdx)
+  repeat uIdx from 1 to U_OFFS
+    uCls[uIdx] := 0
+    repeat runIdx from 0 to RUNS - 1
+      if bOk == FALSE
+        quit
+      if u_run(fBase + uIdx, 1) == FALSE
+        bOk := FALSE
+        quit
+      uCls[uIdx] := same_cls(uCls[uIdx], u_class(uIdx), runIdx)
+      if runIdx == 0
+        bytemove(@uRef, @ubuf, U_READS)
+      else
+        repeat jdx from 0 to U_READS - 1
+          if uRef[jdx] <> ubuf[jdx]
+            uCls[uIdx] := 9
+      ln_kd(string("  arm block count 1, run "), runIdx + 1)
+      u_line(string(","), uIdx)
+  bOk &= leg(bPos, string("+ leg: block count 1 at B: bytes 0..63, then 0..15 again (the wrap to the start, SD:3020), every run"))
+  bOk &= leg(bNeg, string("- leg: block count 0 at B + u, u = 1..3: bytes u..u+79 in order, no wrap (SD:3020: use 0 for the block count), every run"))
+  if bOk == FALSE
+    no_verdict(string("g4-4"))
+    return
+  say(string("  D2: every arm run reported after its 80th RFBYTE, 80 bytes from B + u, past the end of the 64-byte block"))
+  verdict_of(string("g4-4"))
+  repeat uIdx from 1 to U_OFFS
+    ln_kd(string("u "), uIdx)
+    ln_c(" ")
+    u_name(uCls[uIdx])
+    if uIdx < U_OFFS
+      ln_s(string("; "))
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm T: g3 24 (remainder), an early read after a no-wait RDFAST
+' ---------------------------------------------------------------------------
+PRI t_run(modeVal, kVal) : bOk
+' One fresh-cog run of engine T.
+'
+' @param modeVal - MT_ARM, MT_POS or MT_NEG
+' @param kVal - the WAITX before the RDFAST (hub phase)
+' @returns bOk - the engine reported
+
+  bOk := run_eng(@etn, modeVal, fBase, kVal, 0, 0)
+
+PRI t_line(pName)
+' Print one run's reads and GETPTR - B.
+'
+' @param pName - the line's opening text
+
+  ln_s(pName)
+  ln_kh(string(": v0 "), rv(RT_V0))
+  ln_kh(string(", v1 "), rv(RT_V1))
+  ln_kh(string(", v2 "), rv(RT_V2))
+  ln_kd(string(", GETPTR - B "), (rv(RT_G) & M20) - fBase)
+  ln_out()
+
+PRI t_class() : cls
+' Classify an arm run by the two reads after the wait.
+'
+' @returns cls - TC_NOTHING, TC_ONE or TC_OTHER
+
+  if rv(RT_V1) == fv(0) and rv(RT_V2) == fv(1)
+    cls := TC_NOTHING
+  elseif rv(RT_V1) == fv(1) and rv(RT_V2) == fv(2)
+    cls := TC_ONE
+  else
+    cls := TC_OTHER
+
+PRI arm_t() | runIdx, kVal, bOk, bPos, bNeg, nEarly, nArm, kCls, v1First, v2First, bSame
+' g3 24 remainder: legs, runs, verdict.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local kVal - hub phase k
+' @local bOk - every engine reported and every leg held
+' @local bPos - the + leg held in every run and phase
+' @local bNeg - the - leg held in every run and phase
+' @local nEarly - arm runs whose early read returned zero
+' @local nArm - arm runs
+' @local kCls - the class across the arm runs
+' @local v1First - the first arm run's v1
+' @local v2First - the first arm run's v2
+' @local bSame - every arm run read the first run's v1 and v2
+
+  say(string("--- ARM T / g3-24 (remainder): an RFLONG at once after a no-wait RDFAST reads zero (EF-073); does it take a long? ---"))
+  bLost := FALSE
+  say(string("  RDFAST block count 0 at B; long i of B holds $3C00_0000 + i; each mode at hub phases k = 0..7 (a hub read, then WAITX k)"))
+  fill_longs(fBase, FB_USE)
+  bOk := bPos := bNeg := bSame := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat kVal from 0 to PHASES - 1
+      if t_run(MT_POS, kVal) == FALSE
+        bOk := FALSE
+        quit
+      bPos &= rv(RT_V0) == fv(0) and rv(RT_V1) == fv(1) and rv(RT_V2) == fv(2)
+    if bOk == FALSE
+      quit
+  if bOk
+    t_line(string("  + leg blocking RDFAST, three RFLONGs, last run"))
+  repeat runIdx from 0 to RUNS - 1
+    repeat kVal from 0 to PHASES - 1
+      if bOk == FALSE
+        quit
+      if t_run(MT_NEG, kVal) == FALSE
+        bOk := FALSE
+        quit
+      bNeg &= rv(RT_V1) == fv(0) and rv(RT_V2) == fv(1)
+  if bOk
+    t_line(string("  - leg no-wait RDFAST, WAITX #40, two RFLONGs, last run (v0 not read)"))
+  kCls := 0
+  nEarly := nArm := 0
+  repeat runIdx from 0 to RUNS - 1
+    repeat kVal from 0 to PHASES - 1
+      if bOk == FALSE
+        quit
+      if t_run(MT_ARM, kVal) == FALSE
+        bOk := FALSE
+        quit
+      if rv(RT_V0) == 0
+        nEarly++
+      kCls := same_cls(kCls, t_class(), nArm)
+      if nArm == 0
+        v1First := rv(RT_V1)
+        v2First := rv(RT_V2)
+      elseif rv(RT_V1) <> v1First or rv(RT_V2) <> v2First
+        bSame := FALSE
+      nArm++
+  if bOk
+    t_line(string("  arm no-wait RDFAST, RFLONG v0 at once, WAITX #40, RFLONG v1, v2, last run"))
+  bOk &= leg(bPos, string("+ leg: blocking RDFAST: the three reads return longs 0, 1, 2, each read taking a long (SD:3041; EF-073), every run and phase"))
+  bOk &= leg(bNeg, string("- leg: no-wait RDFAST, 42 clocks, no early read: the two reads return longs 0, 1 (EF-073: correct from 15 clocks), every run and phase"))
+  if bOk == FALSE
+    no_verdict(string("g3-24"))
+    return
+  ln_kd(string("  D2: the early read returned zero in "), nEarly)
+  ln_kd(string(" of "), nArm)
+  say(string(" arm runs (zero: it came before the first long, EF-073; B holds no zero long)"))
+  verdict_of(string("g3-24"))
+  if nEarly <> nArm
+    say(string("INCONCLUSIVE - in some runs the early read returned data: it was not early there (the condition did not arise)"))
+  elseif kCls == 9 or bSame == FALSE
+    say(string("INCONCLUSIVE - the arm runs read different longs after the wait (the values above)"))
+  elseif kCls == TC_NOTHING
+    say(string("TAKES-NOTHING - after the early zero read the next two reads return longs 0 and 1: the early read took no long, every run and phase"))
+  elseif kCls == TC_ONE
+    say(string("CONSUMED-ONE - after the early zero read the next two reads return longs 1 and 2: the early read took long 0, every run and phase"))
+  else
+    say(string("OTHER - the next two reads return neither longs 0, 1 nor longs 1, 2 (the values above), the same in every run and phase"))
+
+' ---------------------------------------------------------------------------
+' arm R: g1 hub_fifo (remainder), a single RDLONG while the FIFO fills
+' ---------------------------------------------------------------------------
+PRI r_run(modeVal, kVal) : bOk
+' One fresh-cog run of engine R; sets rDt.
+'
+' @param modeVal - mode bits MR_BLK, MR_LATE, MR_NOF
+' @param kVal - the WAITX after the RDFAST
+' @returns bOk - the engine reported
+
+  bOk := run_eng(@erd, modeVal, kVal, fBase, @rTgt, 0)
+  rDt := rv(RR_T1) - rv(RR_T0)
+
+PRI r_sweep(modeVal, cell0, count) : bOk | kVal
+' Run one mode at k = 0..count-1 into rCur[cell0..].
+'
+' @param modeVal - mode bits
+' @param cell0 - first cell
+' @param count - k values
+' @returns bOk - every engine reported
+
+' Local Variables:
+' @local kVal - the WAITX
+
+  repeat kVal from 0 to count - 1
+    if r_run(modeVal, kVal) == FALSE
+      return FALSE
+    rCur[cell0 + kVal] := rDt
+  bOk := TRUE
+
+PRI r_print(pName, cell0, count)
+' Print one row of run 1's cells.
+'
+' @param pName - the row's opening text
+' @param cell0 - first cell
+' @param count - cells
+
+  ln_s(pName)
+  ln_list(@rRef[cell0], count)
+  ln_out()
+
+PRI arm_r() | runIdx, kVal, cIdx, bOk, bPos, bNeg, bRep, nUp, nDown, dVal
+' g1 hub_fifo remainder: legs, runs, verdict.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local kVal - the WAITX k
+' @local cIdx - cell
+' @local bOk - every engine reported and every leg held
+' @local bPos - the + leg held in every run
+' @local bNeg - the - leg held in every run
+' @local bRep - every compared cell read run 1's value in every run
+' @local nUp - k where the single read took longer than late
+' @local nDown - k where it took less
+' @local dVal - one difference
+
+  say(string("--- ARM R / g1 hub_fifo (remainder: one RDLONG): RDLONG at WAITX k after a blocking RDFAST, against the same with the FIFO idle ---"))
+  bLost := FALSE
+  say(string("  clocks are GETCT to GETCT around the RDLONG (or SETQ + a 12-long block); late = WAITX 200 + k: the FIFO, never read, full and idle"))
+  fill_longs(fBase, FB_USE)
+  rTgt := FILL_TAG
+  bOk := bPos := bNeg := bRep := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= r_sweep(MR_NOF, R_NOF0, PHASES)
+    if bOk
+      bOk &= r_sweep(MR_LATE, R_LS0, PHASES)
+    if bOk
+      bOk &= r_sweep(MR_LATE | MR_BLK, R_LB0, PHASES)
+    if bOk
+      bOk &= r_sweep(MR_BLK, R_B0, PHASES)
+    if bOk
+      bOk &= r_sweep(0, R_S0, R_SPAN)
+    if bOk == FALSE
+      quit
+    nUp := 0
+    repeat kVal from 0 to PHASES - 1
+      if rCur[R_B0 + kVal] > rCur[R_LB0 + kVal]
+        nUp++
+    bPos &= nUp > 0
+    bNeg &= ms_equal(@rCur[R_LS0], @rCur[R_NOF0], PHASES)
+    if runIdx == 0
+      longmove(@rRef, @rCur, R_CELLS)
+    else
+      repeat cIdx from R_LS0 to R_LS0 + PHASES - 1
+        bRep &= rRef[cIdx] == rCur[cIdx]
+      repeat cIdx from R_S0 to R_CELLS - 1
+        bRep &= rRef[cIdx] == rCur[cIdx]
+  if bOk
+    r_print(string("  run 1, no RDFAST, single, k = 0..7:"), R_NOF0, PHASES)
+    r_print(string("  run 1, late single, k = 0..7:"), R_LS0, PHASES)
+    r_print(string("  run 1, late block, k = 0..7:"), R_LB0, PHASES)
+    r_print(string("  run 1, block right after the RDFAST, k = 0..7:"), R_B0, PHASES)
+    r_print(string("  run 1, single right after the RDFAST, k = 0..25:"), R_S0, R_SPAN)
+    ln_s(string("  run 1, single right after less late single at k mod 8, k = 0..25:"))
+    repeat kVal from 0 to R_SPAN - 1
+      ln_c(" ")
+      ln_d(rRef[R_S0 + kVal] - rRef[R_LS0 + (kVal // PHASES)])
+    ln_out()
+  bOk &= leg(bPos, string("+ leg: the block right after the RDFAST takes longer than the late block at the same k, at one k in 0..7 at least, every run (SD:3257; EF-143)"))
+  bOk &= leg(bNeg, string("- leg: the late single RDLONGs over k = 0..7 take the same set of clocks as with no RDFAST, every run (SD:3005, SD:3015)"))
+  if bOk == FALSE
+    no_verdict(string("g1-hub_fifo"))
+    return
+  ln_s(string("  D2: run 1's block waited (longer than late) at k ="))
+  repeat kVal from 0 to PHASES - 1
+    if rRef[R_B0 + kVal] > rRef[R_LB0 + kVal]
+      ln_c(" ")
+      ln_d(kVal)
+  say(string(" (the FIFO was taking the cog's hub access there)"))
+  nUp := nDown := 0
+  repeat kVal from 0 to R_SPAN - 1
+    dVal := rRef[R_S0 + kVal] - rRef[R_LS0 + (kVal // PHASES)]
+    if dVal > 0
+      nUp++
+    elseif dVal < 0
+      nDown++
+  verdict_of(string("g1-hub_fifo"))
+  if bRep == FALSE
+    say(string("INCONCLUSIVE - a single-read cell differed between runs (run 1's values above)"))
+  elseif nDown > 0
+    say(string("OTHER - the single RDLONG right after the RDFAST took fewer clocks than late at some k (the differences above)"))
+  elseif nUp > 0
+    ln_kd(string("DELAYED - a single RDLONG issued while the FIFO fills takes longer than with the FIFO idle at the same phase, at "), nUp)
+    say(string(" of the 26 k (the differences above), in every run"))
+  else
+    say(string("NOT-DELAYED - the single RDLONG right after the RDFAST took the late clocks at every k = 0..25, in every run"))
+
+' ---------------------------------------------------------------------------
+' arm K: g2 2, a SETQ block RDLONG at an unaligned start
+' ---------------------------------------------------------------------------
+PRI k_run(modeVal, kVal, addr) : bOk
+' One fresh-cog run of engine K; sets kDt.
+'
+' @param modeVal - MK_BLOCK or MK_ONE
+' @param kVal - the WAITX (hub phase)
+' @param addr - the hub address read
+' @returns bOk - the engine reported
+
+  bOk := run_eng(@ebk, modeVal, kVal, addr, 0, 0)
+  kDt := rv(RK_T1) - rv(RK_T0)
+
+PRI k_data(uOff) : bOk | jdx
+' TRUE when the 12 longs read are the hub longs at K + uOff + 4j, as cog 0 reads them.
+'
+' @param uOff - the start offset u
+' @returns bOk - every long matched (called after every run, so every run and phase is checked)
+
+' Local Variables:
+' @local jdx - long index
+
+  repeat jdx from 0 to K_N - 1
+    if rv(RK_D0 + jdx) <> long[kBase + uOff + jdx * 4]
+      return FALSE
+  bOk := TRUE
+
+PRI k_class(uOff) : cls | kVal, nGt, nEq, nLt, dVal
+' Classify run 1's blocks at K + uOff against K, k = 0..7.
+'
+' @param uOff - the start offset u
+' @returns cls - KC_SAME, KC_EVERY, KC_SOME or KC_OTHER
+
+' Local Variables:
+' @local kVal - hub phase
+' @local nGt - k where K + u was longer
+' @local nEq - k where equal
+' @local nLt - k where shorter
+' @local dVal - one difference
+
+  nGt := nEq := nLt := 0
+  repeat kVal from 0 to PHASES - 1
+    dVal := kRef[uOff * PHASES + kVal] - kRef[kVal]
+    if dVal > 0
+      nGt++
+    elseif dVal == 0
+      nEq++
+    else
+      nLt++
+  if nLt > 0
+    cls := KC_OTHER
+  elseif nGt == PHASES
+    cls := KC_EVERY
+  elseif nGt > 0
+    cls := KC_SOME
+  else
+    cls := KC_SAME
+
+PRI k_name(cls)
+' Append a class name of arm K.
+'
+' @param cls - the class
+
+  if cls == KC_SAME
+    ln_s(string("SAME"))
+  elseif cls == KC_EVERY
+    ln_s(string("LONGER-EVERY-PHASE"))
+  elseif cls == KC_SOME
+    ln_s(string("LONGER-SOME-PHASES"))
+  else
+    ln_s(string("OTHER"))
+
+PRI arm_k() | runIdx, uIdx, kVal, cIdx, bOk, bPos, bNeg
+' g2 2: legs, runs, verdict.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local uIdx - the start offset u
+' @local kVal - hub phase
+' @local cIdx - cell
+' @local bOk - every engine reported and every leg held
+' @local bPos - the + leg held in every run
+' @local bNeg - the - leg held in every run
+
+  say(string("--- ARM K / g2-2 unaligned-block-read: a 12-long SETQ block RDLONG at K + u, u = 1..3, against K, at hub phases k = 0..7 ---"))
+  bLost := FALSE
+  say(string("  clocks are GETCT to GETCT around SETQ + RDLONG (or one RDLONG); K is 32-byte aligned; each phase is a hub read, then WAITX k"))
+  fill_longs(kBase, KB_USE)
+  bOk := bPos := bNeg := TRUE
+  repeat uIdx from 0 to K_OFFS - 1
+    kRep[uIdx] := TRUE
+    kData[uIdx] := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat uIdx from 0 to K_OFFS - 1
+      repeat kVal from 0 to PHASES - 1
+        if bOk == FALSE
+          quit
+        if k_run(MK_BLOCK, kVal, kBase + uIdx) == FALSE
+          bOk := FALSE
+          quit
+        kCur[uIdx * PHASES + kVal] := kDt
+        kData[uIdx] &= k_data(uIdx)
+    repeat uIdx from 0 to 1
+      repeat kVal from 0 to PHASES - 1
+        if bOk == FALSE
+          quit
+        if k_run(MK_ONE, kVal, kBase + uIdx) == FALSE
+          bOk := FALSE
+          quit
+        kCur[K_ONE0 + uIdx * PHASES + kVal] := kDt
+    if bOk == FALSE
+      quit
+    repeat kVal from 0 to PHASES - 1
+      bPos &= kCur[K_ONE0 + PHASES + kVal] > kCur[K_ONE0 + kVal]
+    bNeg &= ms_equal(@kCur[4 * PHASES], @kCur[0], PHASES)
+    if runIdx == 0
+      longmove(@kRef, @kCur, K_CELLS)
+    else
+      repeat uIdx from 0 to 3
+        repeat kVal from 0 to PHASES - 1
+          cIdx := uIdx * PHASES + kVal
+          if kRef[cIdx] <> kCur[cIdx]
+            kRep[uIdx] := FALSE
+  if bOk
+    repeat uIdx from 0 to K_OFFS - 1
+      ln_kd(string("  run 1, block at K + "), uIdx)
+      ln_s(string(", k = 0..7:"))
+      ln_list(@kRef[uIdx * PHASES], PHASES)
+      ln_kd(string("; data as addressed in every run and phase (1 = yes) "), kData[uIdx] & 1)
+      ln_out()
+    repeat uIdx from 0 to 1
+      ln_kd(string("  run 1, one RDLONG at K + "), uIdx)
+      ln_s(string(", k = 0..7:"))
+      ln_list(@kRef[K_ONE0 + uIdx * PHASES], PHASES)
+      ln_out()
+  bOk &= leg(bPos, string("+ leg: one RDLONG at K + 1 takes more clocks than at K at every k (CSV:178 note, CSV line 14; EF-186), every run"))
+  bOk &= leg(bNeg, string("- leg: the block at K + 4 (aligned) takes over k = 0..7 the same set of clocks as at K (EF-144), every run"))
+  if bOk == FALSE
+    no_verdict(string("g2-2"))
+    return
+  verdict_of(string("g2-2"))
+  repeat uIdx from 1 to 3
+    ln_kd(string("u "), uIdx)
+    ln_c(" ")
+    if kRep[uIdx] == FALSE or kRep[0] == FALSE
+      ln_s(string("INCONCLUSIVE (a cell differed between runs)"))
+    elseif k_class(uIdx) == KC_SAME and kData[uIdx] == 0
+      ln_s(string("INCONCLUSIVE (SAME, but the longs read were not the unaligned longs: D2)"))
+    else
+      k_name(k_class(uIdx))
+      ln_s(string(" (K + u less K at k = 0..7:"))
+      repeat kVal from 0 to PHASES - 1
+        ln_c(" ")
+        ln_d(kRef[uIdx * PHASES + kVal] - kRef[kVal])
+      ln_s(string(")"))
+    if kData[uIdx]
+      ln_s(string(", data AS-ADDRESSED"))
+    else
+      ln_s(string(", data OTHER"))
+    if uIdx < 3
+      ln_s(string("; "))
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm L: g4 25, SETQ2 block LUT access against the LUT events
+' ---------------------------------------------------------------------------
+PRI l_run(caseIdx) : bOk | idx
+' One fresh-cog run of engine L for a case.
+'
+' @param caseIdx - the case 0..10
+' @returns bOk - the engine reported
+
+' Local Variables:
+' @local idx - long index
+
+  repeat idx from 0 to 7
+    lbuf[idx] := H_TAG | idx
+  longfill(@lbuf[8], 0, 8)
+  bOk := run_eng(@ele, 0, long[@lCfg][caseIdx], long[@lAct][caseIdx], @lbuf, @lbuf[8])
+
+PRI l_moved(act) : bOk | idx
+' TRUE when the case's block moved its longs (a single access needs no check).
+'
+' @param act - the action
+' @returns bOk - the longs are where the block puts them
+
+' Local Variables:
+' @local idx - long index
+
+  bOk := TRUE
+  if act == LA_RD1FC
+    repeat idx from 0 to 3
+      bOk &= lbuf[idx] == L_TAG | ($1FC + idx)
+  elseif act == LA_RD1FA
+    repeat idx from 0 to 5
+      bOk &= lbuf[idx] == L_TAG | ($1FA + idx)
+  elseif act == LA_RD100
+    repeat idx from 0 to 3
+      bOk &= lbuf[idx] == L_TAG | ($100 + idx)
+  elseif act == LA_WR1FC
+    repeat idx from 0 to 3
+      bOk &= lbuf[8 + idx] == H_TAG | idx
+  elseif act == LA_WR100
+    repeat idx from 0 to 3
+      bOk &= lbuf[12 + idx] == H_TAG | idx
+
+PRI l_name(caseIdx)
+' Append a case's description.
+'
+' @param caseIdx - the case 0..10
+
+  if caseIdx == 0
+    ln_s(string("L0 SE1 on a read of $1FC, SETQ2 #3 WRLONG $1FC (LUT $1FC..$1FF to hub)"))
+  elseif caseIdx == 1
+    ln_s(string("L1 SE1 on a read of $1FF, SETQ2 #3 WRLONG $1FC"))
+  elseif caseIdx == 2
+    ln_s(string("L2 SE1 on a read of $1FC, SETQ2 #5 WRLONG $1FA (LUT $1FA..$1FF)"))
+  elseif caseIdx == 3
+    ln_s(string("L3 SE1 on a write of $1FC, SETQ2 #3 RDLONG $1FC (hub to LUT $1FC..$1FF)"))
+  elseif caseIdx == 4
+    ln_s(string("L4 SE1 on a write of $1FF, SETQ2 #3 RDLONG $1FC"))
+  elseif caseIdx == 5
+    ln_s(string("+ leg: SE1 on a read of $1FC, one RDLUT of $1FC"))
+  elseif caseIdx == 6
+    ln_s(string("+ leg: SE1 on a write of $1FC, one WRLUT of $1FC"))
+  elseif caseIdx == 7
+    ln_s(string("- leg: SE1 on a read of $1FC, one RDLUT of $100"))
+  elseif caseIdx == 8
+    ln_s(string("- leg: SE1 on a write of $1FC, one WRLUT of $100"))
+  elseif caseIdx == 9
+    ln_s(string("S1 sub-reading: SE1 on a read of $1FC, SETQ2 #3 WRLONG $100 (LUT $100..$103 to hub)"))
+  else
+    ln_s(string("S2 sub-reading: SE1 on a write of $1FC, SETQ2 #3 RDLONG $100 (hub to LUT $100..$103)"))
+
+PRI l_cls_name(cls)
+' Append a class name of arm L.
+'
+' @param cls - the class
+
+  if cls == LC_EVENT
+    ln_s(string("EVENT"))
+  elseif cls == LC_NONE
+    ln_s(string("NO-EVENT"))
+  elseif cls == LC_LATE
+    ln_s(string("LATE-EVENT (not set at the first poll after the action, set at the second)"))
+  elseif cls == LC_TWICE
+    ln_s(string("EVENT-TWICE (set at both polls after the action)"))
+  else
+    ln_s(string("INCONCLUSIVE (the runs differ)"))
+
+PRI l_side(pSide, firstCase, lastCase, subCase, bSubMoved) | caseIdx, nEvent, nNone, subCls
+' Print whether an event at a side's named-address blocks came with one at the block at $100.
+'
+' @param pSide - the side's name
+' @param firstCase - first arm case of the side
+' @param lastCase - last arm case of the side
+' @param subCase - the side's sub-reading case
+' @param bSubMoved - the sub-reading's block moved its longs in every run
+
+' Local Variables:
+' @local caseIdx - arm case
+' @local nEvent - arm cases of the side that read EVENT
+' @local nNone - arm cases of the side that read NO-EVENT
+' @local subCls - the sub-reading's class
+
+  nEvent := nNone := 0
+  repeat caseIdx from firstCase to lastCase
+    if lCls[caseIdx] == LC_EVENT
+      nEvent++
+    elseif lCls[caseIdx] == LC_NONE
+      nNone++
+  subCls := lCls[subCase]
+  ln_s(string("  "))
+  ln_s(pSide)
+  ln_kd(string(": named-address blocks EVENT "), nEvent)
+  ln_kd(string(", NO-EVENT "), nNone)
+  ln_s(string("; block at $100: "))
+  if bSubMoved == FALSE
+    ln_s(string("its block did not move its longs, or its flag was not clear before it, in some run, so no reading"))
+  else
+    l_cls_name(subCls)
+    if subCls == LC_NONE and nEvent > 0
+      ln_s(string(" -- an event at a block reaching a named address and none at the $100 block: at these addresses the event follows the address"))
+    elseif subCls == LC_EVENT and nEvent > 0
+      ln_s(string(" -- the $100 block raised it too: at these addresses the event does not follow the address"))
+    elseif subCls == LC_EVENT
+      ln_s(string(" -- an event at the $100 block with none at a named-address block (the cases above)"))
+    elseif subCls == LC_NONE
+      ln_s(string(" -- no event at either kind of block on this side: nothing to compare"))
+    else
+      ln_s(string(" -- no comparison drawn"))
+  ln_out()
+
+PRI arm_l() | caseIdx, runIdx, bOk, bCtl, bMoved, bSubMoved, bPos, bNeg
+' g4 25: legs, runs, verdict.
+'
+
+' Local Variables:
+' @local caseIdx - case
+' @local runIdx - run
+' @local bOk - every engine reported and every leg held
+' @local bCtl - c0 read clear in every case and run
+' @local bMoved - every block of cases L0..L4 moved its longs
+' @local bSubMoved - both sub-readings' blocks moved their longs in every run
+' @local bPos - both + legs read (1, 0) in every run
+' @local bNeg - both - legs read (0, 0) in every run
+
+  say(string("--- ARM L / g4-25 setq2-wrlong-lut-events: SETSE1 on a LUT read or write, POLLSE1, a SETQ2 block or one access, POLLSE1 x 2 ---"))
+  bLost := FALSE
+  bOk := bCtl := bMoved := bSubMoved := TRUE
+  repeat caseIdx from 0 to L_CASES - 1
+    lCls[caseIdx] := 0
+    repeat runIdx from 0 to RUNS - 1
+      if l_run(caseIdx) == FALSE
+        bOk := FALSE
+        quit
+      if caseIdx >= L_SUB0
+        bSubMoved &= l_moved(long[@lAct][caseIdx]) and rv(RL_C0) == 0
+      else
+        bCtl &= rv(RL_C0) == 0
+        bMoved &= l_moved(long[@lAct][caseIdx])
+      lCls[caseIdx] := same_cls(lCls[caseIdx], LC_NONE + (rv(RL_C1) & 1) + 2 * (rv(RL_C2) & 1), runIdx)
+    if bOk == FALSE
+      quit
+    ln_s(string("  "))
+    l_name(caseIdx)
+    ln_kd(string(": last run c0 "), rv(RL_C0))
+    ln_kd(string(", c1 "), rv(RL_C1))
+    ln_kd(string(", c2 "), rv(RL_C2))
+    ln_s(string("; "))
+    l_cls_name(lCls[caseIdx])
+    ln_out()
+  bPos := (lCls[5] == LC_EVENT or lCls[5] == LC_LATE) and (lCls[6] == LC_EVENT or lCls[6] == LC_LATE)
+  bNeg := lCls[7] == LC_NONE and lCls[8] == LC_NONE
+  bOk &= leg(bPos, string("+ legs: one RDLUT of $1FC and one WRLUT of $1FC each raise SE1 exactly once, (c1, c2) = (1, 0) or (0, 1), the same every run (SD:2246-2247; EF-149)"))
+  bOk &= leg(bNeg, string("- legs: one RDLUT of $100 and one WRLUT of $100 raise no SE1 set on $1FC, (c1, c2) = (0, 0), every run (SD:2246-2247)"))
+  bOk &= leg(bCtl, string("control: SE1 read clear before the action (c0 = 0), every case L0..L4 and every leg case, every run (SD:2241-2242)"))
+  bOk &= leg(bMoved, string("control: every block of L0..L4 moved its longs (the hub copy or the LUT read-back), every run (D2: the access happened)"))
+  if bOk == FALSE
+    no_verdict(string("g4-25"))
+    return
+  repeat caseIdx from 0 to L_ARMS - 1
+    verdict_of(string("g4-25"))
+    l_name(caseIdx)
+    ln_s(string(": "))
+    l_cls_name(lCls[caseIdx])
+    ln_out()
+  repeat caseIdx from L_SUB0 to L_CASES - 1
+    verdict_of(string("g4-25"))
+    l_name(caseIdx)
+    ln_s(string(": "))
+    if bSubMoved
+      l_cls_name(lCls[caseIdx])
+    else
+      ln_s(string("INCONCLUSIVE (its block did not move its longs in every run)"))
+    ln_out()
+  l_side(string("read side (L0..L2 against S1)"), 0, 2, L_SUB0, bSubMoved)
+  l_side(string("write side (L3, L4 against S2)"), 3, 4, L_SUB0 + 1, bSubMoved)
+
+' ---------------------------------------------------------------------------
+' arm M: g5 18, RFLONG after WRFAST and WFLONG after RDFAST
+' ---------------------------------------------------------------------------
+PRI m_run(modeVal) : bRan | idx
+' Refill W and B (as R), then one fresh-cog run of engine M.
+'
+' @param modeVal - the mode
+' @returns bRan - the engine reported
+
+' Local Variables:
+' @local idx - long index
+
+  repeat idx from 0 to WB_USE - 1
+    long[wBase][idx] := W_TAG | idx
+  fill_longs(fBase, FB_USE)
+  bRan := run_eng(@emu, modeVal, wBase, fBase, 0, 0)
+
+PRI m_find(base, count, val) : idx
+' The index of the first long equal to val, or -1.
+'
+' @param base - hub address
+' @param count - longs scanned
+' @param val - the value
+' @returns idx - its index, or -1
+
+  repeat idx from 0 to count - 1
+    if long[base][idx] == val
+      return idx
+  idx := -1
+
+PRI m_w(pName)
+' Print W[0..3] and the engine's v, Z and GETPTR - W.
+'
+' @param pName - the line's opening text
+
+  ln_s(pName)
+  ln_kh(string(" W[0..3] "), long[wBase][0])
+  ln_kh(string(" "), long[wBase][1])
+  ln_kh(string(" "), long[wBase][2])
+  ln_kh(string(" "), long[wBase][3])
+  ln_kh(string("; RFLONG value "), rv(RM_V))
+  ln_kd(string(" Z "), rv(RM_Z))
+  ln_kd(string("; GETPTR - W "), (rv(RM_G) & M20) - wBase)
+  ln_out()
+
+PRI m_r(pName)
+' Print R[0..2] (B), where A3 was found, and the engine's v1, v2, GETPTR - R.
+'
+' @param pName - the line's opening text
+
+  ln_s(pName)
+  ln_kh(string(" R[0..2] "), long[fBase][0])
+  ln_kh(string(" "), long[fBase][1])
+  ln_kh(string(" "), long[fBase][2])
+  ln_kd(string("; A3 at R["), m_find(fBase, FB_USE, M_A3))
+  ln_kd(string("] W["), m_find(wBase, WB_USE, M_A3))
+  ln_kh(string("] (-1 none); v1 "), rv(RM_V1))
+  ln_kh(string(", v2 "), rv(RM_V2))
+  ln_kd(string("; GETPTR - R "), (rv(RM_G) & M20) - fBase)
+  ln_out()
+
+PRI m_cls_name(cls)
+' Append a class name of arm M's reads or landing.
+'
+' @param cls - the class
+
+  if cls == MC_NOTHING
+    ln_s(string("TAKES-NOTHING"))
+  elseif cls == MC_ONE
+    ln_s(string("TAKES-ONE"))
+  elseif cls == MC_OTHER
+    ln_s(string("OTHER"))
+  elseif cls == MC_STALL
+    ln_s(string("STALLS"))
+  else
+    ln_s(string("INCONCLUSIVE (the runs differ)"))
+
+PRI arm_m() | runIdx, bOk, bRan, bP1, bN1, bP2, bN2, bReach, k1, kw, kr, cls, idx, at1, vFirst, zFirst, gFirst, bV, nM1, nRep
+' g5 18: legs, runs, verdicts.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bOk - every leg engine reported and every leg and control held
+' @local bRan - this run's engine reported
+' @local bP1 - M1's + leg held in every run
+' @local bN1 - M1's - leg held in every run
+' @local bP2 - M2's + leg held in every run
+' @local bN2 - M2's - leg held in every run
+' @local bReach - every arm run reported, or its hub mark landed
+' @local k1 - M1's class across runs
+' @local kw - M2's write class across runs
+' @local kr - M2's read class across runs
+' @local cls - one run's class
+' @local idx - where a value was found
+' @local at1 - the first M2 run's A3 index (WRITE-AT-n's n)
+' @local vFirst - the first M1 run's RFLONG value
+' @local zFirst - its Z
+' @local gFirst - its GETPTR
+' @local bV - every reporting M1 run read the first one's value, Z and GETPTR
+' @local nM1 - reporting M1 runs
+' @local nRep - reporting M2 runs
+
+  say(string("--- ARM M / g5-18 rfbyte-after-wrfast (from cog execution): M1 RFLONG after WRFAST; M2 WFLONG after RDFAST ---"))
+  say(string("  W and R (= B) 64-byte aligned; W long i holds $7E00_0000 + i, R long i $3C00_0000 + i before each run; writes X, A1..A3 = $1357_2460..63"))
+  bOk := bP1 := bN1 := bP2 := bN2 := bReach := bV := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bRan := m_run(MM_M1POS)
+    bP1 &= bRan and long[wBase][0] == M_X and long[wBase][1] == M_A1 and long[wBase][2] == M_A2
+  m_w(string("  M1 + leg WRFAST, WFLONG X, A1, A2, last run:"))
+  repeat runIdx from 0 to RUNS - 1
+    bRan := m_run(MM_M1NEG)
+    bN1 &= bRan and long[wBase][0] == M_A1 and long[wBase][1] == M_A2
+  m_w(string("  M1 - leg WRFAST, NOP, WFLONG A1, A2, last run:"))
+  k1 := 0
+  idx := 0
+  nM1 := 0
+  vFirst := zFirst := gFirst := 0
+  repeat runIdx from 0 to RUNS - 1
+    bRan := m_run(MM_M1)
+    if bRan == FALSE
+      bReach &= blk[BK_MARK] == M_REACH
+      cls := MC_STALL
+    else
+      idx := m_find(wBase, WB_USE, M_A1)
+      if idx == 0 and long[wBase][1] == M_A2
+        cls := MC_NOTHING
+      elseif idx == 1 and long[wBase][2] == M_A2
+        cls := MC_ONE
+      else
+        cls := MC_OTHER
+      if nM1 == 0
+        vFirst := rv(RM_V)
+        zFirst := rv(RM_Z)
+        gFirst := rv(RM_G)
+      elseif rv(RM_V) <> vFirst or rv(RM_Z) <> zFirst or rv(RM_G) <> gFirst
+        bV := FALSE
+      nM1++
+    k1 := same_cls(k1, cls, runIdx)
+    ln_kd(string("  M1 arm run "), runIdx + 1)
+    ln_kd(string(" reported "), bRan & 1)
+    m_w(string(":"))
+  repeat runIdx from 0 to RUNS - 1
+    bRan := m_run(MM_M2POS)
+    bP2 &= bRan and long[fBase][0] == M_A3
+  m_r(string("  M2 + leg WRFAST R, WFLONG A3, last run:"))
+  repeat runIdx from 0 to RUNS - 1
+    bRan := m_run(MM_M2NEG)
+    bN2 &= bRan and rv(RM_V1) == fv(0) and rv(RM_V2) == fv(1)
+    bN2 &= m_find(fBase, FB_USE, M_A3) == -1 and m_find(wBase, WB_USE, M_A3) == -1
+  m_r(string("  M2 - leg RDFAST R, NOP, RFLONG v1, v2, last run:"))
+  kw := kr := 0
+  at1 := -1
+  nRep := 0
+  repeat runIdx from 0 to RUNS - 1
+    bRan := m_run(MM_M2)
+    if bRan == FALSE
+      bReach &= blk[BK_MARK] == M_REACH
+      kw := same_cls(kw, MW_STALL, runIdx)
+      kr := same_cls(kr, MC_STALL, runIdx)
+    else
+      nRep++
+      idx := m_find(fBase, FB_USE, M_A3)
+      if idx >= 0
+        cls := MW_AT
+        if at1 == -1
+          at1 := idx
+        elseif at1 <> idx
+          cls := 9
+      elseif m_find(wBase, WB_USE, M_A3) >= 0
+        cls := MW_INW
+      else
+        cls := MW_NONE
+      kw := same_cls(kw, cls, runIdx)
+      if rv(RM_V1) == fv(0) and rv(RM_V2) == fv(1)
+        cls := MC_NOTHING
+      elseif rv(RM_V1) == fv(1) and rv(RM_V2) == fv(2)
+        cls := MC_ONE
+      else
+        cls := MC_OTHER
+      kr := same_cls(kr, cls, runIdx)
+    ln_kd(string("  M2 arm run "), runIdx + 1)
+    ln_kd(string(" reported "), bRan & 1)
+    m_r(string(":"))
+  bLost := FALSE                        ' a run that stalled is arm M's reading; each leg holds only if its own runs reported
+  bOk &= leg(bP1, string("+ leg M1: WRFAST, WFLONG X, A1, A2: W[0..2] = X, A1, A2, a write taking a long (SD:3112-3118), every run"))
+  bOk &= leg(bN1, string("- leg M1: WRFAST, NOP, WFLONG A1, A2: W[0..1] = A1, A2, every run"))
+  bOk &= leg(bP2, string("+ leg M2: WRFAST R, WFLONG A3: A3 at R[0] (SD:3112-3118), every run"))
+  bOk &= leg(bN2, string("- leg M2: RDFAST R, NOP, two RFLONGs: R[0], R[1], and A3 found in neither R nor W, every run"))
+  bOk &= leg(bReach, string("control: every arm run reported, or its hub mark landed (it reached the FIFO sequence)"))
+  if bOk == FALSE
+    no_verdict(string("g5-18"))
+    return
+  verdict_of(string("g5-18 M1"))
+  ln_s(string("the next writes after RFLONG: "))
+  m_cls_name(k1)
+  if nM1 > 0
+    ln_kh(string("; the RFLONG returned "), vFirst)
+    ln_kd(string(" with Z "), zFirst)
+    ln_kd(string(" and GETPTR - W "), (gFirst & M20) - wBase)
+    if bV
+      ln_s(string(", the same in every run that reported"))
+    else
+      ln_s(string(" in the first run that reported; other runs differ (lines above)"))
+  ln_out()
+  ln_kd(string("  D2: M2 runs that reported after their WFLONG: "), nRep)
+  say(string("; the scan covered R's 96 longs and W's 16 and found the + leg's write"))
+  verdict_of(string("g5-18 M2"))
+  ln_s(string("the write: "))
+  if kw == MW_AT
+    ln_kd(string("WRITE-AT-"), at1)
+  elseif kw == MW_INW
+    ln_s(string("ELSEWHERE-IN-W"))
+  elseif kw == MW_NONE
+    ln_s(string("NO-WRITE-SEEN (not excluded: a write outside R and W)"))
+  elseif kw == MW_STALL
+    ln_s(string("STALLS"))
+  else
+    ln_s(string("INCONCLUSIVE (the runs differ)"))
+  ln_s(string("; the reads after it: "))
+  m_cls_name(kr)
+  ln_out()
+
+DAT ' ---- arm L's cases: the SE1 configuration and the action of case 0..10 ----
+lCfg            long    SE_RD1FC, SE_RD1FF, SE_RD1FC, SE_WR1FC, SE_WR1FF, SE_RD1FC, SE_WR1FC, SE_RD1FC, SE_WR1FC, SE_RD1FC, SE_WR1FC
+lAct            long    LA_RD1FC, LA_RD1FC, LA_RD1FA, LA_WR1FC, LA_WR1FC, LA_RDLUT, LA_WRLUT, LA_RDLUT100, LA_WRLUT100, LA_RD100, LA_WR100
+
+{ ENGINE P -- VO-J-094.  RDFAST D,B with D = 1 (arm) or 0 (- leg), blocking; GETPTR before any read; then 21 x
+  (RFLONG, GETPTR) into two tables by ALTD; POLLFBW last.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine P: GETPTR across a block wrap ----
+epw             rdlong  pw_m, ptra[BK_MODE]
+                rdlong  pw_b, ptra[BK_P1]
+                mov     pw_d, #1                ' arm: one 64-byte block (silicon-doc-text.txt:3020)
+                cmp     pw_m, #MP_NEG   wz
+        if_z    mov     pw_d, #0                ' - leg: no wrap
+                rdfast  pw_d, pw_b              ' D[31] = 0: waits until the FIFO receives data (:3041)
+                getptr  pw_g0
+                mov     pw_k, #0
+pw_lp           rflong  pw_v
+                getptr  pw_g
+                altd    pw_k, #pw_tv
+                mov     0-0, pw_v
+                altd    pw_k, #pw_tg
+                mov     0-0, pw_g
+                add     pw_k, #1
+                cmp     pw_k, #P_READS  wz
+        if_nz   jmp     #pw_lp
+                pollfbw                 wc      ' FBW: set when the block count is exhausted and reloads (:2168)
+                wrc     pw_fbw
+                mov     pw_p, ptra
+                add     pw_p, #BK_R0 * 4
+                setq    #RW_N - 1
+                wrlong  pw_g0, pw_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   pw_p
+                cogstop pw_p
+
+pw_g0           long    0                       ' results, in RW_* order
+pw_fbw          long    0
+pw_tv           long    0[P_READS]
+pw_tg           long    0[P_READS]
+pw_m            res     1
+pw_b            res     1
+pw_d            res     1
+pw_k            res     1
+pw_v            res     1
+pw_g            res     1
+pw_p            res     1
+
+{ ENGINE U -- g4 4.  RDFAST D,S (blocking), then 80 x (RFBYTE, WRBYTE to the record at PTRB); POLLFBW, GETPTR.
+  The record is outside B.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine U: RDFAST at an unaligned start ----
+eua             rdlong  ua_s, ptra[BK_P1]
+                rdlong  ua_d, ptra[BK_P2]
+                rdlong  ptrb, ptra[BK_P3]
+                mov     ua_k, #U_READS
+                rdfast  ua_d, ua_s              ' D[31] = 0: waits until the FIFO receives data
+ua_lp           rfbyte  ua_v
+                wrbyte  ua_v, ptrb++
+                djnz    ua_k, #ua_lp
+                pollfbw                 wc
+                wrc     ua_f
+                getptr  ua_g
+                mov     ua_p, ptra
+                add     ua_p, #BK_R0 * 4
+                setq    #RU_N - 1
+                wrlong  ua_f, ua_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   ua_p
+                cogstop ua_p
+
+ua_f            long    0                       ' results, in RU_* order
+ua_g            long    0
+ua_s            res     1
+ua_d            res     1
+ua_k            res     1
+ua_v            res     1
+ua_p            res     1
+
+{ ENGINE T -- g3 24 remainder.  A hub read and WAITX k set the hub phase.  Arm: a no-wait RDFAST, an RFLONG at
+  once, WAITX #40, two RFLONGs.  + leg: a blocking RDFAST and three RFLONGs.  - leg: a no-wait RDFAST, WAITX #40,
+  two RFLONGs.  The first hub instruction after a no-wait RDFAST is the result write, at least 42 clocks later
+  (EF-084, EF-086, EF-208: none within 16 clocks).  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine T: an early read after a no-wait RDFAST ----
+etn             rdlong  tn_m, ptra[BK_MODE]
+                rdlong  tn_b, ptra[BK_P1]
+                rdlong  tn_k, ptra[BK_P2]
+                rdlong  tn_x, ptra              ' a hub read: sets this cog's place in the hub rotation
+                waitx   tn_k
+                cmp     tn_m, #MT_POS   wz
+        if_z    jmp     #tn_pos
+                cmp     tn_m, #MT_NEG   wz
+        if_z    jmp     #tn_neg
+                rdfast  tn_nw, tn_b             ' arm: D[31] = 1, no wait (silicon-doc-text.txt:3043)
+                rflong  tn_v0                   ' at once, before the first long (EF-073)
+                waitx   #T_LATE
+                jmp     #tn_two
+tn_neg          rdfast  tn_nw, tn_b             ' - leg: no wait, no early read
+                waitx   #T_LATE
+                jmp     #tn_two
+tn_pos          rdfast  #0, tn_b                ' + leg: waits until the FIFO receives data (:3041)
+                rflong  tn_v0
+tn_two          rflong  tn_v1
+                rflong  tn_v2
+                getptr  tn_g
+                mov     tn_p, ptra
+                add     tn_p, #BK_R0 * 4
+                setq    #RT_N - 1
+                wrlong  tn_v0, tn_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   tn_p
+                cogstop tn_p
+
+tn_v0           long    0                       ' results, in RT_* order (v0 stays 0 in the - leg)
+tn_v1           long    0
+tn_v2           long    0
+tn_g            long    0
+tn_nw           long    $8000_0000              ' D for the no-wait RDFAST: D[31] = 1, block count 0
+tn_m            res     1
+tn_b            res     1
+tn_k            res     1
+tn_x            res     1
+tn_p            res     1
+
+{ ENGINE R -- g1 hub_fifo remainder.  A hub read, RDFAST #0,B (blocking; skipped with MR_NOF), WAITX k (+ 200
+  with MR_LATE), then GETCT / RDLONG / GETCT, or GETCT / SETQ #11 / RDLONG (12 longs) / GETCT (MR_BLK).  The
+  RDLONG's long and the block's destination are outside B.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine R: a single RDLONG while the FIFO fills ----
+erd             rdlong  rd_m, ptra[BK_MODE]
+                rdlong  rd_k, ptra[BK_P1]
+                rdlong  rd_b, ptra[BK_P2]
+                rdlong  rd_a, ptra[BK_P3]
+                mov     rd_w, rd_k
+                test    rd_m, #MR_LATE  wz
+        if_nz   add     rd_w, rd_late
+                test    rd_m, #MR_NOF   wz
+                rdlong  rd_x, ptra              ' a hub read: sets this cog's place in the hub rotation
+        if_z    rdfast  #0, rd_b                ' waits until the FIFO receives data (silicon-doc-text.txt:3041)
+                waitx   rd_w
+                test    rd_m, #MR_BLK   wz
+        if_nz   jmp     #rd_blk
+                getct   rd_t0
+                rdlong  rd_y, rd_a
+                getct   rd_t1
+                jmp     #rd_out
+rd_blk          getct   rd_t0
+                setq    #R_BLK - 1
+                rdlong  rd_buf, rd_a
+                getct   rd_t1
+rd_out          mov     rd_p, ptra
+                add     rd_p, #BK_R0 * 4
+                setq    #RR_N - 1
+                wrlong  rd_t0, rd_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   rd_p
+                cogstop rd_p
+
+rd_t0           long    0                       ' results, in RR_* order
+rd_t1           long    0
+rd_late         long    R_LATE
+rd_m            res     1
+rd_k            res     1
+rd_b            res     1
+rd_a            res     1
+rd_w            res     1
+rd_x            res     1
+rd_y            res     1
+rd_p            res     1
+rd_buf          res     R_BLK
+
+{ ENGINE K -- g2 2.  A hub read and WAITX k set the hub phase; GETCT, SETQ #11 + RDLONG (MK_BLOCK) or one RDLONG
+  (MK_ONE) from the address given, GETCT.  The longs read are results.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine K: a block read at an unaligned start ----
+ebk             rdlong  bk_m, ptra[BK_MODE]
+                rdlong  bk_k, ptra[BK_P1]
+                rdlong  bk_a, ptra[BK_P2]
+                rdlong  bk_x, ptra              ' a hub read: sets this cog's place in the hub rotation
+                waitx   bk_k
+                tjnz    bk_m, #bk_one
+                getct   bk_t0
+                setq    #K_N - 1
+                rdlong  bk_d, bk_a
+                getct   bk_t1
+                jmp     #bk_out
+bk_one          getct   bk_t0
+                rdlong  bk_d, bk_a
+                getct   bk_t1
+bk_out          mov     bk_p, ptra
+                add     bk_p, #BK_R0 * 4
+                setq    #RK_N - 1
+                wrlong  bk_t0, bk_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   bk_p
+                cogstop bk_p
+
+bk_t0           long    0                       ' results, in RK_* order
+bk_t1           long    0
+bk_d            long    0[K_N]
+bk_m            res     1
+bk_k            res     1
+bk_a            res     1
+bk_x            res     1
+bk_p            res     1
+
+{ ENGINE L -- g4 25.  WRLUT fills LUT $1F8..$1FF and $100..$107 (address a holds L_TAG | a); SETSE1 cfg (clears
+  SE1, silicon-doc-text.txt:2242); POLLSE1 WC -> c0; the action (a SETQ2 block, or one RDLUT or WRLUT of $1FC or
+  $100); POLLSE1 WC -> c1; POLLSE1 WC -> c2; then SETQ2 WRLONG read-backs of LUT $1FC..$1FF and $100..$103 to the
+  second hub buffer.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine L: SETQ2 blocks against LUT events ----
+ele             rdlong  le_cfg, ptra[BK_P1]
+                rdlong  le_act, ptra[BK_P2]
+                rdlong  le_hub, ptra[BK_P3]
+                rdlong  le_hb2, ptra[BK_P4]
+                mov     le_a, #$1F8
+                mov     le_i, #8
+le_f1           mov     le_v, le_a
+                or      le_v, le_tag
+                wrlut   le_v, le_a
+                add     le_a, #1
+                djnz    le_i, #le_f1
+                mov     le_a, #$100
+                mov     le_i, #8
+le_f2           mov     le_v, le_a
+                or      le_v, le_tag
+                wrlut   le_v, le_a
+                add     le_a, #1
+                djnz    le_i, #le_f2
+                setse1  le_cfg
+                pollse1                 wc      ' SE1 before the action
+                wrc     le_c0
+                cmp     le_act, #LA_RDLUT wz
+        if_z    jmp     #le_a0
+                cmp     le_act, #LA_WRLUT wz
+        if_z    jmp     #le_a1
+                cmp     le_act, #LA_RD1FC wz
+        if_z    jmp     #le_a2
+                cmp     le_act, #LA_RD1FA wz
+        if_z    jmp     #le_a3
+                cmp     le_act, #LA_RD100 wz
+        if_z    jmp     #le_a4
+                cmp     le_act, #LA_WR1FC wz
+        if_z    jmp     #le_a5
+                cmp     le_act, #LA_RDLUT100 wz
+        if_z    jmp     #le_a6
+                cmp     le_act, #LA_WRLUT100 wz
+        if_z    jmp     #le_a7
+                setq2   #3                      ' LA_WR100: hub to LUT $100..$103
+                rdlong  $100, le_hub
+                jmp     #le_post
+le_a0           rdlut   le_v, le_r1fc           ' one read of LUT $1FC
+                jmp     #le_post
+le_a1           wrlut   le_v, le_r1fc           ' one write of LUT $1FC
+                jmp     #le_post
+le_a6           rdlut   le_v, le_r100           ' one read of LUT $100
+                jmp     #le_post
+le_a7           wrlut   le_v, le_r100           ' one write of LUT $100
+                jmp     #le_post
+le_a2           setq2   #3                      ' LUT $1FC..$1FF to hub
+                wrlong  $1FC, le_hub
+                jmp     #le_post
+le_a3           setq2   #5                      ' LUT $1FA..$1FF to hub
+                wrlong  $1FA, le_hub
+                jmp     #le_post
+le_a4           setq2   #3                      ' LUT $100..$103 to hub
+                wrlong  $100, le_hub
+                jmp     #le_post
+le_a5           setq2   #3                      ' hub to LUT $1FC..$1FF
+                rdlong  $1FC, le_hub
+le_post         pollse1                 wc      ' SE1 after the action
+                wrc     le_c1
+                pollse1                 wc      ' cleared by that poll (:2241)
+                wrc     le_c2
+                setq2   #3                      ' read-back, after the polls
+                wrlong  $1FC, le_hb2
+                add     le_hb2, #16
+                setq2   #3
+                wrlong  $100, le_hb2
+                mov     le_p, ptra
+                add     le_p, #BK_R0 * 4
+                setq    #RL_N - 1
+                wrlong  le_c0, le_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   le_p
+                cogstop le_p
+
+le_c0           long    0                       ' results, in RL_* order
+le_c1           long    0
+le_c2           long    0
+le_tag          long    L_TAG
+le_r1fc         long    $1FC
+le_r100         long    $100
+le_cfg          res     1
+le_act          res     1
+le_hub          res     1
+le_hb2          res     1
+le_a            res     1
+le_i            res     1
+le_v            res     1
+le_p            res     1
+
+{ ENGINE M -- g5 18.  Writes the hub mark, then by mode: M1 arm WRFAST #0,W, RFLONG WZ, GETPTR, WFLONG A1, A2;
+  M1 + leg WRFAST, WFLONG X, A1, A2; M1 - leg WRFAST, NOP, WFLONG A1, A2; each M1 mode then RDFAST #0,R, which
+  waits for the WRFAST to finish (silicon-doc-text.txt:3041).  M2 arm RDFAST #0,R, WFLONG A3, RFLONG v1, v2,
+  GETPTR; M2 + leg WRFAST #0,R, WFLONG A3, RDFAST #0,W; M2 - leg RDFAST #0,R, NOP, RFLONG v1, v2, GETPTR.  WAITX
+  #40 before the result write lets any FIFO write land (:3120).  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine M: RFLONG after WRFAST, WFLONG after RDFAST ----
+emu             rdlong  mu_m, ptra[BK_MODE]
+                rdlong  mu_w, ptra[BK_P1]
+                rdlong  mu_r, ptra[BK_P2]
+                wrlong  mu_mk, ptra[BK_MARK]    ' reach: the FIFO sequence follows
+                cmp     mu_m, #MM_M1    wz
+        if_z    jmp     #mu_m1a
+                cmp     mu_m, #MM_M1POS wz
+        if_z    jmp     #mu_m1p
+                cmp     mu_m, #MM_M1NEG wz
+        if_z    jmp     #mu_m1n
+                cmp     mu_m, #MM_M2    wz
+        if_z    jmp     #mu_m2a
+                cmp     mu_m, #MM_M2POS wz
+        if_z    jmp     #mu_m2p
+                rdfast  #0, mu_r                ' M2 - leg: RDFAST, no write, two reads
+                nop
+                rflong  mu_v1
+                rflong  mu_v2
+                getptr  mu_g
+                jmp     #mu_out
+mu_m1a          wrfast  #0, mu_w                ' M1 arm: a read after WRFAST, then two writes
+                rflong  mu_v            wz
+                wrz     mu_z
+                getptr  mu_g
+                wflong  mu_a1
+                wflong  mu_a2
+                jmp     #mu_fl
+mu_m1p          wrfast  #0, mu_w                ' M1 + leg: a write before A1
+                wflong  mu_x
+                wflong  mu_a1
+                wflong  mu_a2
+                jmp     #mu_fl
+mu_m1n          wrfast  #0, mu_w                ' M1 - leg: no FIFO instruction before A1
+                nop
+                wflong  mu_a1
+                wflong  mu_a2
+mu_fl           rdfast  #0, mu_r                ' waits for the WRFAST to finish
+                jmp     #mu_out
+mu_m2a          rdfast  #0, mu_r                ' M2 arm: a write after RDFAST, then two reads
+                wflong  mu_a3
+                rflong  mu_v1
+                rflong  mu_v2
+                getptr  mu_g
+                jmp     #mu_out
+mu_m2p          wrfast  #0, mu_r                ' M2 + leg: a write lands at R
+                wflong  mu_a3
+                rdfast  #0, mu_w                ' waits for the WRFAST to finish
+mu_out          waitx   #M_SETTLE
+                mov     mu_p, ptra
+                add     mu_p, #BK_R0 * 4
+                setq    #RM_N - 1
+                wrlong  mu_v, mu_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   mu_p
+                cogstop mu_p
+
+mu_v            long    0                       ' results, in RM_* order
+mu_z            long    0
+mu_g            long    0
+mu_v1           long    0
+mu_v2           long    0
+mu_mk           long    M_REACH
+mu_x            long    M_X
+mu_a1           long    M_A1
+mu_a2           long    M_A2
+mu_a3           long    M_A3
+mu_m            res     1
+mu_w            res     1
+mu_r            res     1
+mu_p            res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

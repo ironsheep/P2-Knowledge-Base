@@ -1,0 +1,1648 @@
+'' =============================================================================
+''
+''   File....... test-bv-04c-hub-fifo-ops.spin2
+''   Purpose.... FIFO instructions executed FROM HUB RAM, on SILICON, three contained arms, no pins: RFBYTE,
+''               RFWORD, RFLONG, RFVAR (what each returns, where execution goes on); RDFAST (where the
+''               instruction stream goes); WFBYTE, WFWORD, WFLONG (whether hub RAM is written).
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  BV-04 (hub-fifo) is split into three programs: test-bv-04a-hub-fifo.spin2 drives the FIFO from cog execution,
+  test-bv-04b-hub-exec.spin2 runs code from hub RAM but executes no FIFO instruction there, and this program (-c)
+  executes FIFO instructions FROM HUB RAM: RFBYTE, RFWORD, RFLONG, RFVAR (arm R), RDFAST (arm D) and WFBYTE,
+  WFWORD, WFLONG (arm W).  The Silicon Doc bars each of them there: "While in hub execution mode, the FIFO cannot
+  be used for anything else. So, during hub execution these instructions cannot be used" (SD:353-358); the hub
+  fetch itself spools instructions through the FIFO (SD:348); FIFO use "must be established by a RDFAST or WRFAST
+  instruction executed from cog RAM" (SD:3013); the instruction table gives each of them a hub-execution clock
+  column of "FIFO IN USE" (CSV:250, :274-277, :279-281).  None of these says what the cog does if one runs from
+  hub RAM anyway: what an RFxxxx returns and where execution goes on after it, where RDFAST sends the instruction
+  stream, or whether a WFxxxx writes hub RAM; no ledger entry measures it.  Code written from the served
+  knowledge base that slips one of them into hub code meets that behaviour, and the served pages can only call
+  it barred.  Each arm measures;
+  none predicts.  Hints from outside the documents are leads only (AUTHORITATIVE-SOURCES.md:492, :500); no
+  outcome below carries a hint's value.
+
+  WHY THIS IS A PROGRAM OF ITS OWN
+  An op run from hub RAM may send the instruction stream where the rig did not choose, or write hub RAM at an
+  address it did not choose.  So every op runs inside a contained buffer (THE HUB-CODE BUFFER and RIG, below),
+  the arms run in rising order of risk (R only reads, D redirects the fetch, W may write), and a checkpoint line
+  before arms D and W limits what a lost tail costs (LOG TAIL LOST, below).
+
+  REGISTERS  (each versioned in this repository unless marked)
+    SD:n      engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt, line n
+    CSV:n     the instruction table, file line n: engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+    EF-057, EF-073, EF-150, EF-153, EF-154, EF-159, EF-198, EF-217
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+              accepted entries a leg or the rig relies on: EF-073 (a blocking RDFAST, then RFBYTE, RFWORD or
+              RFLONG, correct: arm R's value + leg; extended to RFVAR); EF-198 (hub code entered by JMP D at
+              byte +1..+3 past a long runs the instruction at that byte: the NOT-LONG-ALIGNED + leg); EF-159
+              (IRET1 holds {C, Z, PC}, a hub PC when the main code runs from hub: every hub-run reading);
+              EF-150 (hub straight-line code, 2 clocks an instruction), EF-153 (a TRGINT1 interrupt branch from
+              hub code to a cog ISR costs 4 clocks) and EF-154 (INT1 on CT-passed-CT1 reaches
+              a cog ISR 8 or 9 clocks after its target, main code in cog or hub, for targets 16..23 clocks
+              after the GETCT): the runaway bound; EF-217 (COGINIT loads 504 longs): every engine; EF-057: DEBUG
+    Hint rows: the from-Chip study's part4-group2.md rows 10 and 18 and part4-group4.md row 15 (its RDFAST part;
+              GETPTR in hub code is BV-04b arm G), engineering/analysis/2026-12-01-from-chip-study/, a working
+              record, untracked by design.  The hint texts are the items rfxxxx_in_hub_code,
+              wfxxxx_in_hub_code_does_nothing and hub_code_is_fetched_through_the_fifo of engineering/ingestion/
+              external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml (untracked by design).  No row of
+              VERIFICATION-OPPORTUNITIES.md names these items.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each op prints its own VERDICT lines; arms are independent)
+    a named reading    the op's outcome, as pre-registered in its arm below; it settles that reading for this
+                       board and this program.
+    sub-reading        per op, the runs in which a canary long past the buffer changed; arm W, the bytes changed
+                       and the first of them: printed, never a gate.
+    INCONCLUSIVE       the runs disagree, or read none of the named outcomes, or the condition a reading of absence
+                       needs never arose (D2: a run whose cog was caught before it could pass the traces after the
+                       op reads EARLY; an UNCHANGED or NO-CHANGE needs every run to have left the hub mark that
+                       shows the op was reached and to have reported from past the traces): that reading stays
+                       open; the printed raw values are the evidence for a redesign.
+    NO VERDICT         a control of the arm failed, or one of its legs failed or did not run: the rig, not the chip,
+                       is in question for that arm, and its op runs are not made.  One exception: the
+                       NOT-LONG-ALIGNED + leg failing on its class or IRET1 mod 4 (its runs all made, and its
+                       control that no trace ran from the unaligned target held: a trace there means the
+                       containment failed, and the arm is NO VERDICT) makes only the stream readings of arms R
+                       and W NO VERDICT; their op runs are made and their other readings stand (arm D reads the
+                       stream only, so it is NO VERDICT).  Per op: a run that neither reported nor left its hub
+                       mark (the op was never reached).  Other arms stand.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-04c" title line on;
+                       the loader's own "Cog0  INIT" lines come before it): the terminal lost text, or an op
+                       disturbed hub RAM or cog 0 (RIG).  The lines above the last "--- checkpoint before arm X: N
+                       lines above ---" line that is whole and whose N equals the report lines above it stand; no
+                       line after it is trusted.  With no such checkpoint, no line of the run is trusted; run again.
+  Fault combinations no leg excludes are named in the arm they affect.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Every arm runs POSITIVE legs (a case where the effect is known present, by a document line, an accepted EF or
+    the rig's construction, and the rig must see it) and NEGATIVE legs (a case where the effect is known absent,
+    and the rig must report it absent).  No leg executes a FIFO instruction from hub RAM.  A leg failing, or not
+    run, makes that arm's verdict NO VERDICT (the NOT-LONG-ALIGNED + leg: the stream readings only, above), never a
+    reading.  Each leg's line is printed before the next leg's engines run, so a later engine that does not report
+    cannot turn a leg that held into "not run".
+
+  THE HUB-CODE BUFFER  (built by cog 0 from template longs before every run, at E, the first 32-byte-aligned
+  address in xbuf, $400 or above (SD:341), both checked before any run; never run in place)
+    E+0          WRLONG of the hub mark into the block (it ran: the op is next)
+    E+4          the op: the instruction under test, or a leg's NOP or JMP D
+    E+8..E+39    zone A traces: OR $110+k,#$C0+k, k = 0..7 (each sets its own register; no flag written)
+    E+40..E+83   44 data bytes, each value once: $80..$8F, $E0..$EF, $A0..$A4, $A6..$A9, $AB..$AD
+    E+84         zone A pad: 300 longs of $AAAA_AAAA
+    S = E+1284   zone L traces: OR $120+k,#$C8+k, k = 0..7; then zone L pad, 300 longs; then a 24-long tail
+    then         the canary, 16 longs; every cog-0 variable lies below E, cog 0's stack past the canary (checked)
+  The engine sets C = 0 and Z = 0 (MODCZ) before its jump to E.  From E+8 on, every byte that can be the top
+  byte of a long decoded at a non-long-aligned address (byte 0, 1 or 2 of a long) has a high nibble of 2, 4, 8,
+  A, C or E, and so has every byte of the pad and data longs.  With C = Z = 0 each of those conditions is false
+  (CSV:440, :447, :459, :465, :471, :478), so such a long is cancelled: it does not execute and takes 2 clocks
+  (SD:286).  A trace runs only when decoded at its own long address.  So after the op, whatever the alignment,
+  the cog runs only traces and cancelled longs: it writes no hub RAM, takes no branch and changes no flag, and the
+  traces that ran say which long addresses it passed.  INT1 on CT-passed-CT1 (SD:2277), X_DLY = 400 clocks after
+  a stamp taken just before the jump, enters a cog-RAM ISR that records IRET1 (C, Z and the PC: SD:2294-2301,
+  SD:2359, EF-159), the trace registers and the RF destination, then takes the end path (RIG): a blocking RDFAST
+  that commits any pending FIFO write (SD:3041), then the report, then it stops the cog.
+  The template longs at E+0 and E+4 name cog registers at fixed addresses ($003..$008), so their bytes are fixed:
+  $FC64_0705 (mark), $0000_0000 (NOP), $FD60_0E2C (JMP D), $FD60_0C10..13 (RFBYTE..RFVAR), $FC78_0007 (RDFAST),
+  $FD60_1015..17 (WFBYTE..WFLONG); no byte of them is a data, trace or pad byte, V, $5A or a byte of B.
+
+  ARMS, OUTCOMES AND LEGS  (run order R, D, W; + = positive leg; - = negative leg; RUNS = 3 fresh cogs each)
+  Every op runs from E+4 with RUNS fresh-cog runs; every leg's case runs RUNS times.  For each run the raw line
+  prints: reported, hub mark, kind, IRET1 and IRET1 - E (mod 4), the zone A and zone L trace masks (bit k =
+  trace k ran), and the arm's reading.
+
+  R  g2 10 rfxxxx-hub.  Ops RFBYTE, RFWORD, RFLONG, RFVAR, each into a register preset to $5A5A_5A5A.
+       outcomes  stream: IN-ORDER (every zone A trace ran; caught long-aligned in zone A's pad) / GAP (caught
+                 long-aligned in zone A's pad; some zone A traces did not run, the mask printed) /
+                 NOT-LONG-ALIGNED (caught in zone A's pad at a non-long-aligned address; mod 4 and the mask
+                 printed) / ELSEWHERE (caught outside the buffer, or landed at cog $000) / NO-REPORT (never
+                 reported; its hub mark landed; cog 0 stopped it) / FLUSH-STALL (it recorded where it was caught,
+                 then the end path's blocking RDFAST did not return and cog 0 stopped it; IRET1 and the masks
+                 printed) / OTHER (zone L traces ran, C or Z changed, a trace register held a foreign value, or a
+                 return hit the stack trap; printed).  value: AT-j (the value equals the buffer's bytes, read at
+                 the op's width, at exactly one byte offset j past the op's own address; j printed) / IN-PAD
+                 (several offsets, all in a pad) / AMBIGUOUS (several, not all in a pad) / UNCHANGED (the register
+                 still holds $5A5A_5A5A) / NOT-IN-REGION (no offset).  Each the same in every run, else
+                 INCONCLUSIVE.  D2: GAP and NOT-LONG-ALIGNED read traces that did
+                 not run, UNCHANGED a write that did not happen: each counts only where every run's cog was
+                 caught past zone A's traces (IRET1 at E+40 or later: the time to run them passed) with its hub
+                 mark, and reported; a run caught before reads EARLY, and its op's stream reading is INCONCLUSIVE.
+       + legs    stream: JMP D to zone A trace 3 in the op's place: GAP, traces 3..7 only, long-aligned (CSV:341
+                 PC = D[19:0]; SD:341 PC + 4 an instruction); JMP D to trace 3 + 1 byte: NOT-LONG-ALIGNED, mod 4 =
+                 1, no trace (SD:351 a branch to a hub address not long-aligned; EF-198 the instruction at that
+                 byte runs, and the ones after it ran at unaligned addresses, so the PC keeps the byte offset;
+                 SD:2359 the interrupt is a CALLD, CSV:181 CALLD writes PC[19:0].  EF-159's coverage names no
+                 unaligned hub PC: reading IRET1 at a byte offset extends EF-159.  Every long decoded from there
+                 on is cancelled by the buffer's construction; this leg gates the stream readings only).  value:
+                 in cog execution, RDFAST #0 at E+40, then the op: AT-j, j = 36, the data's first bytes, for each
+                 op (SD:3041 a blocking RDFAST lets the next instruction read; SD:3055 and CSV:274-277 the widths;
+                 SD:3061-3109 RFVAR's bytes; EF-073 RFBYTE, RFWORD and RFLONG read the first datum right after
+                 a blocking RDFAST; for RFVAR that is an extension of EF-073).
+       - legs    stream: a NOP in the op's place: IN-ORDER, every zone A trace, no zone L trace, no byte of the
+                 buffer changed, the canary intact, and the RF destination still $5A5A_5A5A, UNCHANGED's
+                 known-absent case (CSV:25; SD:341; construction: that run writes nothing and reads no FIFO).
+                 value: in cog execution, RDFAST #0 at B (bytes $30..$3F, outside the buffer), then the op:
+                 NOT-IN-REGION for each op (construction: no byte of B is in any template long, checked).
+       controls  the buffer at $400 or above and 32-byte aligned; every cog-0 variable below it, the canary
+                 right after it, cog 0's stack past the canary; no byte of V, of $5A5A_5A5A or of B in any
+                 template long or the built buffer; per op, every run reported or left its hub mark (the op was
+                 reached).
+       not excluded: a value that equals the buffer at an offset other than the one read (a single match is
+                 read as AT-j); trace bytes 2 and 3 repeat in every trace, so a byte or word read there reads
+                 AMBIGUOUS.  An effect that depends on the hub phase or on how full the FIFO is when the op runs
+                 (one entry address, the phase of a fresh cog, not varied).  RFVARS, and any op with WC or WZ,
+                 are not run.  A stream that leaves the buffer runs whatever is there (ELSEWHERE; RIG).
+                 If a leg fails the arm is NO VERDICT (the NOT-LONG-ALIGNED leg: its stream readings), and that
+                 failure is not an answer about hub code.
+
+  D  g4 15 getptr-hub-code, its RDFAST part.  Op RDFAST #0,S (blocking, block count 0), S = zone L's first long.
+       outcomes  stream: arm R's classes, and MOVED-TO-S (every zone L trace ran; caught long-aligned in zone L's
+                 pad; the zone A mask printed: what ran after the op before the move) and FETCHED-FROM-S (every
+                 zone L trace ran, and the cog was caught long-aligned in zone A's pad; the zone A mask printed
+                 beside it).  FETCHED-FROM-S names the two readings only, not a mechanism, and each half is read
+                 by a leg: every zone L trace ran by the JMP D to S leg, a catch long-aligned in zone A's pad by
+                 the NOP and JMP D to trace 3 legs.  Zone L traces with any other pattern read OTHER.  The same in
+                 every run, else INCONCLUSIVE.  D2 as arm R (in zone L: caught at S+32 or later).
+       + legs    arm R's two stream + legs, and JMP D to S in the op's place: MOVED-TO-S, zone A mask 0 (CSV:341).
+                 Arm D reads the stream only, so the NOT-LONG-ALIGNED + leg gates the whole arm.
+       - leg     arm R's stream - leg: a NOP in the op's place reads IN-ORDER, no zone L trace.
+       controls  as arm R.
+       not excluded: the no-wait form (D[31] = 1), a block count other than 0, and an S outside the buffer are
+                 not run; a stream that goes elsewhere than S runs whatever is there (ELSEWHERE; RIG).  If a leg
+                 fails the arm is NO VERDICT, and that failure is not an answer about RDFAST.
+
+  W  g2 18 wfxxxx-hub.  Ops WFBYTE, WFWORD, WFLONG of V = $2725_2321.  After every run cog 0 compares every byte
+     of the buffer with the copy it built and reads the canary.
+       outcomes  write: NO-CHANGE (no byte of the buffer changed) / WRITTEN-AT-j (V's low bytes, the op's
+                 width, lie in order at exactly one byte offset j past the op's own address; j printed) /
+                 OTHER-CHANGE (bytes changed, and V's low bytes do not lie in order at exactly one offset; the
+                 first changed offset printed).  stream: arm R's classes.  Each the same in every run, else
+                 INCONCLUSIVE.  The class rests on V's bytes only: what a write of part of a long does to the rest
+                 of that long is stated by none of SD:3020, SD:3112-3120 and CSV:279-281 (the widths: D[7:0],
+                 D[15:0], D[31:0]) and measured by no ledger entry, so how many bytes changed, and the first of
+                 them, is a sub-reading.  D2 (NO-CHANGE is an
+                 absence): every run's hub mark landed (the op was reached) and every run reported from past
+                 zone A's traces, so it ran the end path: a blocking RDFAST, which waits for any previous WRFAST
+                 to finish (SD:3041), then X_SETTLE clocks (SD:3120), before the report; and the + leg's write,
+                 which runs the same end path, was found by the same comparison.
+       + legs    write: in cog execution, WRFAST #0 at E+44, the op, then the end path every hub run takes (its
+                 blocking RDFAST): V's low bytes, the op's width, in order at E+44, for each op, and the canary
+                 intact (SD:3112-3118, CSV:279-281; SD:3041); the bytes changed printed, not judged.  For WFBYTE
+                 and WFWORD this also rests on the blocking RDFAST committing a part-filled long: SD:3041 says
+                 it waits for any previous WRFAST to finish and SD:3120 speaks of lingering FIFO data, neither of
+                 a partial long; if that fails, the leg fails and arm W is NO VERDICT for all three ops, WFLONG
+                 included.  stream: as arm R.
+       - leg     arm R's stream - leg (a NOP in the op's place): NO-CHANGE and IN-ORDER.
+       controls  as arm R.
+       sub-reading  per op, the runs in which a canary long changed (a write past the buffer), and per run the
+                 bytes changed and the first of them: printed, not a gate.
+       not excluded: a write outside the buffer and the canary (NO-CHANGE reads only them); a write that lands
+                 later than the report (after the end path's RDFAST and X_SETTLE); a write into the code ahead of
+                 the PC that changes a trace (its bytes are inert, so the trace reads as not run: GAP, printed
+                 beside the write reading).  If a leg fails the arm is NO VERDICT (the NOT-LONG-ALIGNED leg: its
+                 stream readings), and that failure is not an answer about hub code.
+
+  ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
+    arm  row                       outcomes                                 + leg lines        - leg lines  controls
+    R    g2-10 rfxxxx-hub          stream IN-ORDER | GAP | NOT-LONG-        1139, 1141,        1147,        1081-1083,
+                                   ALIGNED | ELSEWHERE | NO-REPORT |        1198               1201         1142, 1327
+                                   FLUSH-STALL | OTHER; value AT-j |
+                                   IN-PAD | AMBIGUOUS | UNCHANGED | NOT-IN-REGION
+    D    g4-15 RDFAST part         stream as R, and MOVED-TO-S |            1139, 1141,        1147         1081-1083,
+                                   FETCHED-FROM-S                           1145                            1142, 1327
+    W    g2-18 wfxxxx-hub          write NO-CHANGE | WRITTEN-AT-j |         1139, 1141,        1147         1081-1083,
+                                   OTHER-CHANGE; stream as R                1237                            1142, 1327
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere.  No lock is taken.  No HUBSET is executed.  Each run starts the engine in a fresh
+    cog by COGINIT; it reads its parameters, presets its RF destination, clears its trace registers (COGINIT loads
+    504 longs, EF-217: every RES register is written before it is read), fills its 8-level stack with a trap
+    address (REP #1,#8 with PUSH, SD:866-867), points IJMP1 at its ISR, then either runs one FIFO leg in cog RAM
+    or arms INT1 and jumps to E.
+    The end path, the same for every run (a cog leg, the ISR, a landing at cog $000, the stack trap): it writes
+    its results with SETQ block WRLONGs into the block, its kind marked pending; runs a blocking RDFAST #0 at its
+    entry address (E for a hub run, the FIFO start for a cog leg), which waits for any previous WRFAST to finish
+    (SD:3041; CSV:250 "2 or WRFAST finish + 10...17" clocks from cog RAM), so any FIFO write the op left pending
+    is committed before the report, as in arm W's + leg; waits X_SETTLE (SD:3120); writes its results again,
+    unmarked, and its done flag last; then stops itself.  It runs after the experiment and cannot change it:
+    IRET1, the trace registers and the RF destination are fixed when the ISR is entered (the hub code no longer
+    runs; the ISR is in cog RAM and never returns), a RDFAST reads hub RAM and writes none, and every write the end
+    path makes is into the block; the buffer can change only by a write the op itself left pending, committed as
+    the + leg's write is.  If the RDFAST never returns (a WRFAST that never finishes), the run does not report;
+    cog 0 stops it at 100 ms, and the pending record makes it read FLUSH-STALL, with where it was caught.
+    Cog 0 stops an engine that does not report within 100 ms (the only cog cog 0 ever stops: the one COGINIT
+    just returned).  A landing at cog $000 after the jump reads ELSEWHERE (the first long tests the register
+    vx_arm, set to 1 just before the jump).  A landing at $001 restarts the engine (JMP #x_start), which re-arms
+    INT1 and loops until cog 0 stops it: NO-REPORT with its mark landed.  A landing at $002..$008 runs the
+    engine's data registers as code, under "cog RAM runs whatever is there" below.  Runaway bound, by
+    construction: after the op the PC moves on 4 bytes an instruction (SD:341), each instruction 2 clocks or
+    more (SD:286; EF-150), so at most 2 bytes a clock from the last branch target; INT1 is due 400 clocks after
+    the stamp, nothing in the buffer can hold it off (SD:2349-2354 name instructions executing; a cancelled one
+    does not execute, SD:286); a CT1 event reached a cog ISR 8 or 9 clocks
+    after its target with the main code in hub (EF-154, for targets 16..23 clocks after the GETCT: 400 lies
+    beyond its coverage) and the branch costs 4 clocks (EF-153).  Counting from the stamp as if the PC were
+    already at E: zone A runs 1,284 bytes from E (642 clocks) and zone L with its tail 1,328 bytes from S (664
+    clocks), so the cog is caught inside the zone it is in for any interrupt latency up to 242 clocks, against
+    EF-154's 8 or 9; the - leg prints where it was caught.  Hub writes: only arm W's ops can write through the
+    FIFO; the FIFO's addresses climb from its start (SD:3020) and run at most cogs + 11 longs ahead of what has
+    been read (SD:3015); the hub fetch is spooled through the FIFO from E (SD:348), so a write at the FIFO's own
+    address lands inside the buffer, above every cog-0 variable and below cog 0's stack.  Not bounded: an op
+    that sends the PC outside the buffer (cog or LUT RAM, or hub RAM elsewhere) runs whatever is there, and
+    hub-exec garbage can write any hub address (cog 0's blk, lineBuf and lineCount, the cog-0 stack, the
+    program image, the debugger image), start or stop any cog (cog 0 included), and drive pins through its own
+    DIR and OUT bits, until cog 0 stops it at 100 ms; and a WFxxxx write at an address other than the FIFO's own.
+    So arm R (reads only) runs first, arm D (redirects the fetch) second, arm W (may write) last, and the
+    checkpoint lines bound what a lost tail costs.  No engine contains a debug() and DEBUG_COGS keeps every cog but
+    cog 0 silent.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-04c-hub-fifo-ops.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: about 3 s; about 132 report lines (an estimate; one more per engine cog 0 stops).  The
+       program ends by printing arm W's last "VERDICT g2-18 ..." line, then "--- end of report: N lines above
+       ---", then after 100 ms "=== END ===" as its last line; it then idles.  Worst case, every wait running to
+       its limit: each arm stops its legs at their first engine that does not report (3 x 100 ms), and every op
+       run can wait its 100 ms (24 runs, 2.4 s), about 6 s in all; hang limit 30 s: no "=== END ===" within 30 s
+       = a hang (an op took cog 0 or the hub with it: LOG TAIL LOST, the checkpoints say what stands).
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  RUNS              = 3                 ' fresh-cog repeats per case
+  ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+  HUB_EXEC_MIN      = $400              ' hub execution starts at $00400 (silicon-doc-text.txt:341)
+  M20               = $000F_FFFF        ' the hub address range
+
+CON ' ---- Engine Block ----
+  ' hub block the engine reads and writes (PTRA = the block); BK_DONE is its last write; BK_MARK is written by
+  ' the hub code's first long, just before the op
+  #0, BK_DONE, BK_MODE, BK_P1, BK_P2, BK_P3, BK_MARK
+  BK_R0             = 6                 ' first result long
+  #0, RX_KIND, RX_IRET, RX_X, RX_TR     ' results: kind, IRET1, the RF destination, then the trace registers
+  TR_N              = 24                ' trace registers $110..$127, written as one block
+  BK_RN             = RX_TR + TR_N
+  BK_LONGS          = BK_R0 + BK_RN
+
+CON ' ---- Engine Modes, Kinds and Values ----
+  #0, MX_HUB, MX_RB, MX_RW, MX_RL, MX_RV, MX_WB, MX_WW, MX_WL
+  #1, KX_ISR, KX_COG, KX_LAND0, KX_TRAP
+  KX_PEND           = $10               ' added to the kind written before the end path's RDFAST returns
+  X_DLY             = 400               ' INT1: CT1 this many clocks after the stamp
+  X_SETTLE          = 40                ' WAITX after the end path's RDFAST (silicon-doc-text.txt:3120)
+  X_SENT            = $5A5A_5A5A        ' the RF destination before the run
+  X_V               = $2725_2321        ' V, the WF data: every byte odd with a high nibble of 2
+  X_MARK            = $5EAC_0C01        ' the hub mark
+
+CON ' ---- Hub-Code Buffer (long indices from E, its 32-byte-aligned start) ----
+  TR_A              = $110              ' zone A trace k writes register TR_A + k (D[8:7] = %10, D[6:3] = %0010)
+  TR_L              = $120              ' zone L trace k writes register TR_L + k (D[6:3] = %0100)
+  TL_IDX            = TR_L - TR_A       ' zone L trace k's result index, past RX_TR
+  XA_S0             = $C0               ' zone A trace k ORs #XA_S0 + k
+  XL_S0             = $C8               ' zone L trace k ORs #XL_S0 + k
+  XW                = 8                 ' traces per zone
+  TR_ALL            = $FF
+  XD                = 11                ' data longs: 44 distinct bytes
+  XP                = 300               ' pad longs per zone
+  XT                = 24                ' tail longs past zone L's pad
+  XI_MARK           = 0
+  XI_OP             = 1
+  XI_TA             = 2                 ' zone A traces
+  XI_DATA           = XI_TA + XW
+  XI_PADA           = XI_DATA + XD
+  XI_TL             = XI_PADA + XP      ' zone L traces: S
+  XI_PADL           = XI_TL + XW
+  XI_TAIL           = XI_PADL + XP
+  XB_LONGS          = XI_TAIL + XT
+  X_ALIGN           = 32
+  XB_ALLOC          = XB_LONGS + X_ALIGN / 4  ' xbuf: from its first 32-byte-aligned address, XB_LONGS remain
+  X_PAD             = $AAAA_AAAA        ' a pad long: every byte $AA
+  XC_LONGS          = 16
+  X_CAN             = $E8E8_E8E0        ' canary long i holds X_CAN + i
+  B_LONGS           = 16
+  B_TAG             = $30               ' byte n of B holds B_TAG + (n & 15)
+  T_LONGS           = 11                ' the template longs xt_mark..xt_wl
+  LEG_T             = 3                 ' + legs: the JMP target is zone A trace 3
+  LEG_MASK          = %1111_1000        ' zone A traces 3..7
+  R_POS             = XI_DATA * 4       ' arm R + legs: the cog RDFAST start, bytes from E
+  W_POS             = (XI_DATA + 1) * 4 ' arm W + legs: the cog WRFAST start, bytes from E
+  #0, OP_RB, OP_RW, OP_RL, OP_RV, OP_RD, OP_WB, OP_WW, OP_WL
+  #1, SC_INORDER, SC_GAP, SC_UNAL, SC_MOVED, SC_ELSE, SC_NOREP, SC_OTHER, SC_EARLY, SC_RIG, SC_FETCHS, SC_FSTALL
+  #1, VC_AT, VC_PAD, VC_AMBIG, VC_UNCH, VC_NONE
+  #1, WC_NONE, WC_AT, WC_OTHER
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  LINE_LONGS        = LINE_MAX / 4 + 1
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Block, Records & Report State (all below the hub-code buffer, checked) ----
+  long blk[BK_LONGS]
+  long bbuf[B_LONGS]                    ' B: the value - leg's read source, outside the buffer
+  long xref[XB_LONGS]                   ' the buffer as built, for the comparisons
+  long xBase                            ' E: xbuf's first 32-byte-aligned address
+  long bAddr, bVar, bForb               ' the rig checks
+  long xRan                             ' this run's engine reported
+  long xMaskA, xMaskL, xTrOk            ' this run's traces
+  long sCls, sOff, sKey                 ' this run's stream reading
+  long vCls, vJ                         ' this run's value reading
+  long wCls, wJ, wN, wF                 ' this run's write reading; wN, wF: bytes changed, the first (sub-reading)
+  long bLost                            ' an engine of the current arm or op did not report, or a control failed
+  long bUnalOk                          ' the NOT-LONG-ALIGNED + leg held (it gates the stream readings only)
+  long bMaskOk                          ' the last stream leg read its expected zone A and zone L masks every run
+  long lineBuf[LINE_LONGS]
+  long linePos
+  long lineCount                        ' report lines sent so far (the closing line states it)
+  long xbuf[XB_ALLOC]                   ' the hub-code buffer, the last variable but the canary
+  long xcan[XC_LONGS]                   ' the canary, right after the buffer
+
+
+PUB main()
+'' Run the three arms, riskiest last, each reporting its own verdicts.
+''
+
+  linePos := 0
+  lineCount := 0
+  say(string("=== BV-04c hub-fifo-ops: FIFO instructions executed from hub RAM, contained, each arm with a positive and a negative leg ==="))
+  say(string("no pins; NOTHING attached; arms are independent; order R (reads), D (redirects), W (may write hub RAM) last"))
+  xBase := (@xbuf + X_ALIGN - 1) & !(X_ALIGN - 1)
+  b_fill()
+  x_checks()
+  print_predictions()
+  arm_r()
+  checkpoint(string("D"))
+  arm_d()
+  checkpoint(string("W"))
+  arm_w()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.  pnut-term-ts v1.1.2 can lose
+' the text it received just before the marker when it stops on it, so the
+' report closes with a fixed line, then a pause, then the marker: the fixed
+' line logged whole shows the tail was logged whole, and the count it carries
+' (the report lines sent before it) shows no line above it was lost.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+PRI checkpoint(pArm)
+' Print a counted checkpoint line before a riskier arm, then pause so the terminal has it before that arm runs.
+'
+' @param pArm - the next arm's letter
+
+  ln_s(string("--- checkpoint before arm "))
+  ln_s(pArm)
+  ln_s(string(": "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+
+' ---------------------------------------------------------------------------
+' engine cogs
+' ---------------------------------------------------------------------------
+PRI set_blk(pBlk, modeVal, p1, p2, p3)
+' Clear a block and set its parameters.
+'
+' @param pBlk - the block
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+' @param p3 - BK_P3
+
+  longfill(pBlk, 0, BK_LONGS)
+  long[pBlk][BK_MODE] := modeVal
+  long[pBlk][BK_P1] := p1
+  long[pBlk][BK_P2] := p2
+  long[pBlk][BK_P3] := p3
+
+PRI run_eng(pImg, modeVal, p1, p2, p3) : bOk
+' Start one engine cog on blk, wait for its done flag.
+'
+' @param pImg - hub address of the engine image
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1
+' @param p2 - BK_P2
+' @param p3 - BK_P3
+' @returns bOk - TRUE when the engine reported done
+
+  set_blk(@blk, modeVal, p1, p2, p3)
+  bOk := start_wait(pImg, @blk, ENG_WAIT_MS)
+
+PRI start_wait(pImg, pBlk, limitMs) : bOk | engCog
+' Start a fresh engine cog and wait for its done flag; stop it if it does not report.
+'
+' @param pImg - hub address of the engine image
+' @param pBlk - its block (its PTRA)
+' @param limitMs - the limit
+' @returns bOk - TRUE when the engine reported done
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned (negative = none free)
+
+  engCog := coginit(COGEXEC_NEW, pImg, pBlk)
+  if engCog < 0
+    say(string("  (no free cog for an engine cog)"))
+    bLost := TRUE
+    return FALSE
+  bOk := wait_done(pBlk, limitMs)
+  if bOk == FALSE
+    cogstop(engCog)
+    bLost := TRUE
+    say(string("  (an engine cog did not report done within its limit; cog 0 stopped it)"))
+
+PRI wait_done(pBlk, limitMs) : bOk | stepIdx
+' Wait for a block's done flag.
+'
+' @param pBlk - the block
+' @param limitMs - the limit in ms
+' @returns bOk - TRUE when the flag was seen
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to limitMs * (1000 / POLL_US)
+    if long[pBlk][BK_DONE] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI rv(idx) : val
+' One result long of blk.
+'
+' @param idx - result index
+' @returns val - the long
+
+  val := blk[BK_R0 + idx]
+
+' ---------------------------------------------------------------------------
+' the hub-code buffer
+' ---------------------------------------------------------------------------
+PRI b_fill() | idx
+' Fill B: byte n holds B_TAG + (n & 15).
+'
+
+' Local Variables:
+' @local idx - byte index
+
+  repeat idx from 0 to B_LONGS * 4 - 1
+    byte[@bbuf][idx] := B_TAG + (idx & 15)
+
+PRI forbidden(bVal) : bYes
+' A byte of V, of the RF sentinel, or of B.
+'
+' @param bVal - the byte
+' @returns bYes - TRUE when it is one of them
+
+  bYes := bVal == (X_V & $FF) or bVal == ((X_V >> 8) & $FF) or bVal == ((X_V >> 16) & $FF) or bVal == (X_V >> 24)
+  bYes |= bVal == (X_SENT & $FF) or (bVal & $F0) == B_TAG
+
+PRI x_build(opLong) | idx
+' Build the hub code at E with opLong at E+4, keep a copy in xref, refill the canary.
+'
+' @param opLong - the op's long
+
+' Local Variables:
+' @local idx - trace or canary index
+
+  long[xBase][XI_MARK] := long[@xt_mark]
+  long[xBase][XI_OP] := opLong
+  repeat idx from 0 to XW - 1
+    long[xBase][XI_TA + idx] := long[@xt_tra] + (idx << 9) + idx
+    long[xBase][XI_TL + idx] := long[@xt_trl] + (idx << 9) + idx
+  bytemove(xBase + XI_DATA * 4, @xdata, XD * 4)
+  longfill(xBase + XI_PADA * 4, X_PAD, XP)
+  longfill(xBase + XI_PADL * 4, X_PAD, XP + XT)
+  longmove(@xref, xBase, XB_LONGS)
+  repeat idx from 0 to XC_LONGS - 1
+    xcan[idx] := X_CAN + idx
+
+PRI x_checks() | idx, oIdx
+' The rig checks every arm's controls read: the buffer's address and alignment, the variable layout, and no
+' forbidden byte in any template long.  Prints the addresses they rest on.
+'
+
+' Local Variables:
+' @local idx - template long index
+' @local oIdx - byte offset
+
+  bAddr := xBase >= HUB_EXEC_MIN and (xBase & (X_ALIGN - 1)) == 0
+  bVar := @blk < @xbuf and @bbuf < @xbuf and @xref < @xbuf and @lineBuf < @xbuf and @lineCount < @xbuf
+  bVar &= @linePos < @xbuf and @bLost < @xbuf and @bUnalOk < @xbuf and @wF < @xbuf and @xcan >= xBase + XB_LONGS * 4
+  bVar &= @idx >= @xcan + XC_LONGS * 4  ' cog 0's stack (this local) lies past the canary
+  bForb := TRUE
+  x_build(long[@xt_nop])
+  repeat oIdx from 0 to XB_LONGS * 4 - 1
+    if forbidden(byte[xBase][oIdx])
+      bForb := FALSE
+  repeat idx from 0 to T_LONGS * 4 - 1
+    if forbidden(byte[@xt_mark][idx])
+      bForb := FALSE
+  ln_kh(string("rig: hub-code buffer E "), xBase)
+  ln_kd(string(" (mod 32 = "), xBase & (X_ALIGN - 1))
+  ln_kd(string("), "), XB_LONGS * 4)
+  ln_kh(string(" bytes; S (zone L) "), xBase + XI_TL * 4)
+  ln_kh(string("; canary "), @xcan)
+  ln_kh(string("; blk "), @blk)
+  ln_kh(string(", lineBuf "), @lineBuf)
+  ln_kh(string(", lineCount "), @lineCount)
+  ln_kh(string("; B "), @bbuf)
+  ln_kh(string("; cog-0 stack near "), @idx)
+  ln_out()
+
+PRI x_run(opLong, modeVal, p1, p2) : bRan
+' Build the hub code with opLong in the op's place, run one fresh engine cog, read its traces.
+'
+' @param opLong - the op's long
+' @param modeVal - BK_MODE
+' @param p1 - BK_P1: E, or a cog leg's FIFO start
+' @param p2 - BK_P2: the JMP D target or RDFAST's S
+' @returns bRan - the engine reported
+
+  x_build(opLong)
+  bRan := run_eng(@ex, modeVal, p1, p2, X_V)
+  xRan := bRan
+  x_masks()
+
+PRI x_reached() : bMark
+' The hub mark written by the hub code's first long is in the block.
+'
+' @returns bMark - TRUE when it is
+
+  bMark := blk[BK_MARK] == X_MARK
+
+PRI x_masks() | kIdx, val
+' Read the trace registers: xMaskA, xMaskL (bit k = trace k ran); xTrOk FALSE if any register holds a value no
+' trace writes.
+'
+
+' Local Variables:
+' @local kIdx - trace index
+' @local val - a trace register
+
+  xMaskA := xMaskL := 0
+  xTrOk := TRUE
+  repeat kIdx from 0 to XW - 1
+    val := rv(RX_TR + kIdx)
+    if val == XA_S0 + kIdx
+      xMaskA |= 1 << kIdx
+    elseif val <> 0
+      xTrOk := FALSE
+    val := rv(RX_TR + TL_IDX + kIdx)
+    if val == XL_S0 + kIdx
+      xMaskL |= 1 << kIdx
+    elseif val <> 0
+      xTrOk := FALSE
+    if rv(RX_TR + XW + kIdx) <> 0
+      xTrOk := FALSE
+
+PRI can_ok() : bOk | idx
+' The canary after the buffer is intact.
+'
+' @returns bOk - TRUE when every canary long holds its value
+
+' Local Variables:
+' @local idx - canary index
+
+  bOk := TRUE
+  repeat idx from 0 to XC_LONGS - 1
+    if xcan[idx] <> X_CAN + idx
+      bOk := FALSE
+
+PRI s_read(bRan, bMoveOk) : cls | kind, rawRet
+' Classify this run's stream: sCls, sOff (IRET1 - E), sKey (class, masks, alignment).
+'
+' @param bRan - the engine reported
+' @param bMoveOk - MOVED-TO-S is a class here
+' @returns cls - the class
+
+' Local Variables:
+' @local kind - the engine's report kind
+' @local rawRet - IRET1 as stored
+
+  kind := rv(RX_KIND)
+  rawRet := rv(RX_IRET)
+  sOff := (rawRet & M20) - xBase
+  if bRan == FALSE
+    if x_reached() and (kind & KX_PEND) <> 0
+      cls := SC_FSTALL
+    elseif x_reached()
+      cls := SC_NOREP
+    else
+      cls := SC_RIG
+  elseif x_reached() == FALSE
+    cls := SC_OTHER
+  elseif kind == KX_LAND0
+    cls := SC_ELSE
+  elseif kind <> KX_ISR
+    cls := SC_OTHER
+  elseif (rawRet & M20) < HUB_EXEC_MIN or sOff < 0 or sOff >= XB_LONGS * 4
+    cls := SC_ELSE
+  elseif (rawRet >> 30) <> 0 or xTrOk == FALSE
+    cls := SC_OTHER
+  elseif sOff < XI_TL * 4
+    if sOff < XI_DATA * 4
+      cls := SC_EARLY
+    elseif xMaskL <> 0
+      if bMoveOk and xMaskL == TR_ALL and (sOff & 3) == 0
+        cls := SC_FETCHS
+      else
+        cls := SC_OTHER
+    elseif (sOff & 3) <> 0
+      cls := SC_UNAL
+    elseif xMaskA == TR_ALL
+      cls := SC_INORDER
+    else
+      cls := SC_GAP
+  elseif sOff < XI_PADL * 4
+    cls := SC_EARLY
+  elseif bMoveOk and xMaskL == TR_ALL and (sOff & 3) == 0
+    cls := SC_MOVED
+  else
+    cls := SC_OTHER
+  sCls := cls
+  sKey := (cls << 24) | (xMaskL << 16) | (xMaskA << 8) | (sOff & 3)
+
+PRI v_var(pAddr) : val | idx, bVal
+' Decode RFVAR's bytes at an address (silicon-doc-text.txt:3061-3109).
+'
+' @param pAddr - the first byte
+' @returns val - the value
+
+' Local Variables:
+' @local idx - byte index
+' @local bVal - the byte
+
+  val := 0
+  repeat idx from 0 to 3
+    bVal := byte[pAddr][idx]
+    if idx == 3
+      val |= bVal << 21
+      quit
+    val |= (bVal & $7F) << (7 * idx)
+    if bVal < $80
+      quit
+
+PRI v_at(oIdx, opIdx) : val | pAddr
+' The value the op's width reads from the built copy at byte offset oIdx from E.
+'
+' @param oIdx - byte offset from E
+' @param opIdx - OP_RB..OP_RV
+' @returns val - the value
+
+' Local Variables:
+' @local pAddr - the byte's address in xref
+
+  pAddr := @xref + oIdx
+  if opIdx == OP_RB
+    val := byte[pAddr]
+  elseif opIdx == OP_RW
+    val := byte[pAddr] | (byte[pAddr][1] << 8)
+  elseif opIdx == OP_RL
+    val := byte[pAddr] | (byte[pAddr][1] << 8) | (byte[pAddr][2] << 16) | (byte[pAddr][3] << 24)
+  else
+    val := v_var(pAddr)
+
+PRI v_read(opIdx) | xVal, oIdx, nHit, firstHit, bOut
+' Classify this run's RF value: vCls, vJ (bytes past the op's own address, E+4).
+'
+' @param opIdx - OP_RB..OP_RV
+
+' Local Variables:
+' @local xVal - the value the engine reported
+' @local oIdx - byte offset from E
+' @local nHit - offsets whose bytes give the value
+' @local firstHit - the first of them
+' @local bOut - a match lies outside the pads
+
+  xVal := rv(RX_X)
+  vJ := 0
+  if xVal == X_SENT
+    vCls := VC_UNCH
+    return
+  nHit := 0
+  firstHit := 0
+  bOut := FALSE
+  repeat oIdx from 0 to XB_LONGS * 4 - 4
+    if v_at(oIdx, opIdx) == xVal
+      if nHit == 0
+        firstHit := oIdx
+      nHit++
+      if oIdx < XI_PADA * 4 or (oIdx >= XI_TL * 4 and oIdx < XI_PADL * 4)
+        bOut := TRUE
+  vJ := firstHit - 4
+  if nHit == 0
+    vCls := VC_NONE
+  elseif nHit == 1
+    vCls := VC_AT
+  elseif bOut == FALSE
+    vCls := VC_PAD
+  else
+    vCls := VC_AMBIG
+
+PRI w_vat(oIdx, width) : bYes | idx
+' V's low bytes, the op's width, in order in the buffer at byte offset oIdx from E.
+'
+' @param oIdx - byte offset from E
+' @param width - the op's width in bytes
+' @returns bYes - TRUE when they are there
+
+' Local Variables:
+' @local idx - byte of V
+
+  bYes := TRUE
+  repeat idx from 0 to width - 1
+    bYes &= byte[xBase][oIdx + idx] == (X_V >> (idx * 8)) & $FF
+
+PRI w_read(width) | oIdx, nV
+' Classify this run's hub write: wCls, wJ (where V's low bytes lie, bytes past the op's own address); and wN, wF
+' (bytes changed and the first of them past the op's own address: a sub-reading, never part of the class).
+'
+' @param width - the op's width in bytes
+
+' Local Variables:
+' @local oIdx - byte offset from E
+' @local nV - offsets at which V's low bytes lie in order
+
+  wN := wF := wJ := nV := 0
+  repeat oIdx from 0 to XB_LONGS * 4 - 1
+    if byte[xBase][oIdx] <> byte[@xref][oIdx]
+      if wN == 0
+        wF := oIdx - 4
+      wN++
+  if wN > 0
+    repeat oIdx from 0 to XB_LONGS * 4 - width
+      if w_vat(oIdx, width)
+        if nV == 0
+          wJ := oIdx - 4
+        nV++
+  if wN == 0
+    wCls := WC_NONE
+  elseif nV == 1
+    wCls := WC_AT
+  else
+    wCls := WC_OTHER
+    wJ := wF
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    byte[@lineBuf][linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_b8(numVal) | idx
+' Append the low 8 bits as %bbbbbbbb, bit 7 first.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - bit index
+
+  ln_c("%")
+  repeat idx from 7 to 0
+    ln_c("0" + ((numVal >> idx) & 1))
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  byte[@lineBuf][linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk, or FALSE when not run
+
+  ln_s(string("  "))
+  ln_s(pText)
+  bRet := leg_end(bOk)
+
+PRI leg_end(bOk) : bRet
+' Close a leg or control line already begun with its result; "not run" when an engine of the arm did not report
+' or a control failed first.
+'
+' @param bOk - it held
+' @returns bRet - bOk, or FALSE when not run
+
+  if bLost
+    say(string(" -- not run (an engine of this arm did not report, or a control failed first)"))
+    return FALSE
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the arm's row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+
+PRI no_verdict(pId)
+' Print a NO VERDICT line for an arm or an op.
+'
+' @param pId - the row id
+
+  verdict_of(pId)
+  say(string(": NO VERDICT - a leg or control failed or did not run, or an engine cog did not report (lines above)"))
+
+PRI op_name(opIdx)
+' Append an op's name.
+'
+' @param opIdx - OP_*
+
+  ln_s(lookupz(opIdx: string("RFBYTE"), string("RFWORD"), string("RFLONG"), string("RFVAR"), string("RDFAST"), {
+}   string("WFBYTE"), string("WFWORD"), string("WFLONG")))
+
+PRI s_name(cls)
+' Append a stream class name.
+'
+' @param cls - SC_*
+
+  ln_s(lookup(cls: string("IN-ORDER"), string("GAP"), string("NOT-LONG-ALIGNED"), string("MOVED-TO-S"), {
+}   string("ELSEWHERE"), string("NO-REPORT"), string("OTHER"), string("EARLY"), string("NEITHER-REPORT-NOR-MARK"), {
+}   string("FETCHED-FROM-S"), string("FLUSH-STALL")))
+
+PRI v_name(cls)
+' Append a value class name.
+'
+' @param cls - VC_*, 0 = none
+
+  if cls == 0
+    ln_s(string("none (no report)"))
+  else
+    ln_s(lookup(cls: string("AT-j"), string("IN-PAD"), string("AMBIGUOUS"), string("UNCHANGED"), string("NOT-IN-REGION")))
+
+PRI w_name(cls)
+' Append a write class name.
+'
+' @param cls - WC_*
+
+  ln_s(lookup(cls: string("NO-CHANGE"), string("WRITTEN-AT-j"), string("OTHER-CHANGE")))
+
+PRI x_fields()
+' Append this run's raw fields and its stream class.
+'
+
+  ln_kd(string(": reported "), xRan & 1)
+  ln_kd(string(" mark "), x_reached() & 1)
+  ln_kd(string(" kind "), rv(RX_KIND))
+  ln_kh(string(" IRET1 "), rv(RX_IRET))
+  ln_kd(string(" (IRET1 - E "), sOff)
+  ln_kd(string(", mod 4 "), sOff & 3)
+  ln_s(string(") A "))
+  ln_b8(xMaskA)
+  ln_s(string(" L "))
+  ln_b8(xMaskL)
+  ln_kd(string(" traces-clean "), xTrOk & 1)
+  ln_s(string(" -> "))
+  s_name(sCls)
+
+PRI v_fields()
+' Append this run's RF value and its class.
+'
+
+  ln_kh(string("; value "), rv(RX_X))
+  ln_s(string(" -> "))
+  v_name(vCls)
+  if vCls == VC_AT or vCls == VC_AMBIG
+    ln_kd(string(" j "), vJ)
+
+PRI w_fields()
+' Append this run's hub-write reading and the canary.
+'
+
+  ln_s(string("; write -> "))
+  w_name(wCls)
+  if wCls == WC_AT
+    ln_kd(string(" j "), wJ)
+  ln_kd(string("; bytes changed "), wN)
+  if wN > 0
+    ln_kd(string(", the first at op+"), wF)
+  ln_s(string(" (sub-reading)"))
+  ln_kd(string("; canary intact "), can_ok() & 1)
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; each arm has + and - legs):"))
+  say(string("  stream after the op (R, D, W): IN-ORDER | GAP | NOT-LONG-ALIGNED | MOVED-TO-S, FETCHED-FROM-S (arm D only) | ELSEWHERE | NO-REPORT | FLUSH-STALL | OTHER"))
+  say(string("    read from the traces that ran (A after the op, L at S), where INT1 caught the cog (IRET1, mod 4) and C, Z there"))
+  say(string("    every run ends with a blocking RDFAST, which waits for any previous WRFAST to finish (SD:3041), then reports"))
+  say(string("  R g2-10 RFBYTE, RFWORD, RFLONG, RFVAR from hub RAM, the value: AT-j (j printed) | IN-PAD | AMBIGUOUS | UNCHANGED | NOT-IN-REGION"))
+  say(string("  D g4-15 RDFAST #0,S from hub RAM, S inside the buffer: the stream classes"))
+  say(string("  W g2-18 WFBYTE, WFWORD, WFLONG from hub RAM, the buffer: NO-CHANGE | WRITTEN-AT-j (V's low bytes in order, j printed) | OTHER-CHANGE"))
+  say(string("    sub-readings, never a gate: bytes changed and the first of them; the canary"))
+  say(string("  each reading the same in every run, else INCONCLUSIVE; a run caught inside the trace window (EARLY) = INCONCLUSIVE (D2)"))
+  say(string("  any leg or control failed or not run = NO VERDICT for that arm, and its op runs are not made;"))
+  say(string("    except the NOT-LONG-ALIGNED + leg failed (not lost) with its no-trace control held: arms R and W run, their stream readings NO VERDICT"))
+  say(string("  a checkpoint line precedes arms D and W: a lost tail voids only the lines after the last whole checkpoint"))
+
+' ---------------------------------------------------------------------------
+' legs and controls shared by the arms
+' ---------------------------------------------------------------------------
+PRI x_ctl() : bOk
+' Print the arm's controls from the rig checks; a failed one stops every run of the arm (bLost).
+'
+' @returns bOk - every control held
+
+  bOk := leg(bAddr, string("control: the hub-code buffer E is at $400 or above (SD:341) and 32-byte aligned (rig line above)"))
+  bOk &= leg(bVar, string("control: every cog-0 variable lies below E, the canary right after the buffer, cog 0's stack past it (rig line above)"))
+  bOk &= leg(bForb, string("control: no byte of V, of $5A5A_5A5A or of B is in any template long or the built buffer"))
+  if bOk == FALSE
+    bLost := TRUE
+
+PRI s_leg(opLong, tgtAddr, expCls, expA, expL, expMod, bNoWrite, pName) : bHeld | runIdx, nRun
+' One stream leg: RUNS hub runs with opLong in the op's place; print the last.
+'
+' @param opLong - the long in the op's place
+' @param tgtAddr - the JMP D target
+' @param expCls - the class it must read
+' @param expA - the zone A mask it must read
+' @param expL - the zone L mask it must read
+' @param expMod - IRET1 - E, mod 4, it must read
+' @param bNoWrite - it must also leave the buffer, the canary and the RF destination unchanged
+' @param pName - the raw line's opening text
+' @returns bHeld - every run held
+
+' Local Variables:
+' @local runIdx - run
+' @local nRun - runs made
+
+  bHeld := bMaskOk := TRUE
+  nRun := 0
+  repeat runIdx from 0 to RUNS - 1
+    if bLost
+      quit
+    s_read(x_run(opLong, MX_HUB, xBase, tgtAddr), TRUE)
+    nRun++
+    bHeld &= sCls == expCls and xMaskA == expA and xMaskL == expL and (sOff & 3) == expMod
+    bMaskOk &= xMaskA == expA and xMaskL == expL
+    if bNoWrite
+      w_read(1)
+      bHeld &= wCls == WC_NONE and can_ok() and rv(RX_X) == X_SENT
+  if nRun > 0
+    ln_s(pName)
+    x_fields()
+    if bNoWrite
+      ln_kh(string("; RF destination "), rv(RX_X))
+      w_fields()
+    ln_out()
+  bHeld &= nRun == RUNS
+
+PRI s_legs(bArmD) : bOk | tgtAddr, bHeld
+' The stream legs: + JMP D to zone A trace 3, + to its next byte, + to S (arm D), - a NOP in the op's place; each
+' leg's line is printed before the next leg's engines run.  The NOT-LONG-ALIGNED + leg sets bUnalOk and is not
+' part of bOk: it gates the stream readings only.
+'
+' @param bArmD - arm D: also the JMP D to S leg
+' @returns bOk - every other leg held
+
+' Local Variables:
+' @local tgtAddr - zone A trace 3's address
+' @local bHeld - the leg just run held in every run
+
+  tgtAddr := xBase + (XI_TA + LEG_T) * 4
+  bHeld := s_leg(long[@xt_jmp], tgtAddr, SC_GAP, LEG_MASK, 0, 0, FALSE, string("  + leg JMP D to zone A trace 3, last run"))
+  bOk := leg(bHeld, string("+ leg: JMP D to zone A trace 3 in the op's place reads GAP, traces 3..7 only, long-aligned (CSV:341, SD:341), every run"))
+  bHeld := s_leg(long[@xt_jmp], tgtAddr + 1, SC_UNAL, 0, 0, 1, FALSE, string("  + leg JMP D to zone A trace 3 + 1 byte, last run"))
+  bUnalOk := leg(bHeld, string("+ leg: JMP D to trace 3 + 1 byte reads NOT-LONG-ALIGNED, mod 4 = 1, no trace (SD:351, EF-198, SD:2359, CSV:181, construction; IRET1 at a byte offset extends EF-159), every run; it gates the stream readings only"))
+  bOk &= leg(bMaskOk, string("control: in the same runs no zone A or zone L trace ran from the unaligned target (the cancelled windows held, the containment's construction), every run"))
+  if bArmD
+    bHeld := s_leg(long[@xt_jmp], xBase + XI_TL * 4, SC_MOVED, 0, TR_ALL, 0, FALSE, string("  + leg JMP D to S, last run"))
+    bOk &= leg(bHeld, string("+ leg: JMP D to S in the op's place reads MOVED-TO-S, every zone L trace, zone A mask 0 (CSV:341), every run"))
+  bHeld := s_leg(long[@xt_nop], tgtAddr, SC_INORDER, TR_ALL, 0, 0, TRUE, string("  - leg NOP in the op's place, last run"))
+  bOk &= leg(bHeld, string("- leg: a NOP in the op's place reads IN-ORDER, no zone L trace, no buffer byte changed, canary intact, RF destination still $5A5A_5A5A (CSV:25, SD:341), every run"))
+
+PRI c_leg(modeVal, srcAddr, opIdx, expCls, pName) : bHeld | runIdx, nRun, bRan
+' One cog-execution RF leg: RUNS engine runs of RDFAST #0 at srcAddr then the op; print the last.
+'
+' @param modeVal - MX_RB..MX_RV
+' @param srcAddr - the RDFAST start
+' @param opIdx - OP_RB..OP_RV
+' @param expCls - the value class it must read (VC_AT: at R_POS)
+' @param pName - the raw line's opening text
+' @returns bHeld - every run held
+
+' Local Variables:
+' @local runIdx - run
+' @local nRun - runs made
+' @local bRan - the engine reported
+
+  bHeld := TRUE
+  nRun := 0
+  repeat runIdx from 0 to RUNS - 1
+    if bLost
+      quit
+    x_build(long[@xt_nop])
+    bRan := run_eng(@ex, modeVal, srcAddr, 0, X_V)
+    nRun++
+    v_read(opIdx)
+    bHeld &= bRan and rv(RX_KIND) == KX_COG and vCls == expCls
+    if expCls == VC_AT
+      bHeld &= vJ == R_POS - 4
+  if nRun > 0
+    ln_s(pName)
+    op_name(opIdx)
+    ln_s(string(", last run"))
+    v_fields()
+    ln_out()
+  bHeld &= nRun == RUNS
+
+PRI r_legs() : bOk | opIdx, bPos, bNeg
+' Arm R's value legs: + cog RDFAST at the zone A data, each op; then - cog RDFAST at B, each op.  The + leg's line
+' is printed before the - leg's engines run.
+'
+' @returns bOk - both legs held
+
+' Local Variables:
+' @local opIdx - OP_RB..OP_RV
+' @local bPos - the + leg held for every op
+' @local bNeg - the - leg held for every op
+
+  bPos := bNeg := TRUE
+  repeat opIdx from OP_RB to OP_RV
+    bPos &= c_leg(MX_RB + opIdx, xBase + R_POS, opIdx, VC_AT, string("  + leg cog RDFAST #0 at E+40, "))
+  bOk := leg(bPos, string("+ leg: cog RDFAST #0 at E+40, then each op: AT-j, j = 36 (SD:3041, SD:3055, CSV:274-277, SD:3061-3109, EF-073), every run"))
+  repeat opIdx from OP_RB to OP_RV
+    bNeg &= c_leg(MX_RB + opIdx, @bbuf, opIdx, VC_NONE, string("  - leg cog RDFAST #0 at B, "))
+  bOk &= leg(bNeg, string("- leg: cog RDFAST #0 at B, then each op: NOT-IN-REGION (construction: no byte of B in the buffer), every run"))
+
+PRI w_legs() : bOk | wIdx, runIdx, nRun, bRan, width, bPos
+' Arm W's write + leg: cog WRFAST at E+44, each op, then the end path every hub run takes (its blocking RDFAST).
+' It is judged on V's low bytes at E+44 and the canary; the bytes changed are printed, not judged.
+'
+' @returns bOk - the leg held
+
+' Local Variables:
+' @local wIdx - 0..2: WFBYTE, WFWORD, WFLONG
+' @local runIdx - run
+' @local nRun - runs made
+' @local bRan - the engine reported
+' @local width - the op's width in bytes
+' @local bPos - the + leg held
+
+  bPos := TRUE
+  repeat wIdx from 0 to 2
+    width := lookupz(wIdx: 1, 2, 4)
+    nRun := 0
+    repeat runIdx from 0 to RUNS - 1
+      if bLost
+        quit
+      x_build(long[@xt_nop])
+      bRan := run_eng(@ex, MX_WB + wIdx, xBase + W_POS, 0, X_V)
+      nRun++
+      w_read(width)
+      bPos &= bRan and rv(RX_KIND) == KX_COG and w_vat(W_POS, width) and can_ok()
+    bPos &= nRun == RUNS
+    if nRun > 0
+      ln_s(string("  + leg cog WRFAST #0 at E+44, "))
+      op_name(OP_WB + wIdx)
+      ln_s(string(" V, the end path's RDFAST, last run"))
+      ln_kd(string(": V's low bytes at E+44 "), w_vat(W_POS, width) & 1)
+      w_fields()
+      ln_out()
+  bOk := leg(bPos, string("+ leg: cog WRFAST #0 at E+44, then each op of V, then the end path's blocking RDFAST: V's low bytes, the op's width, in order at E+44 (SD:3112-3118, CSV:279-281, SD:3041), canary intact, every run; bytes changed printed, not judged"))
+  say(string("  (for WFBYTE and WFWORD this + leg assumes the RDFAST commits a part-filled long, which no source states)"))
+
+' ---------------------------------------------------------------------------
+' one op's runs and verdicts
+' ---------------------------------------------------------------------------
+PRI x_op(pId, opIdx, bArmD) | runIdx, width, bCtl, bS, bV, bW, k0, v0, j0, w0, wj0, wn0, wf0, nMark, nPast, nCan
+' RUNS hub runs of one op from E+4: a raw line per run, D2, the canary, the control, then the verdicts.
+'
+' @param pId - the arm's row id
+' @param opIdx - OP_*
+' @param bArmD - arm D: MOVED-TO-S is a class
+
+' Local Variables:
+' @local runIdx - run
+' @local width - a WF op's width in bytes
+' @local bCtl - every run reported or left its hub mark
+' @local bS - every run read run 1's stream key
+' @local bV - every run read run 1's value class and j
+' @local bW - every run read run 1's write class and j
+' @local k0 - run 1's stream key
+' @local v0 - run 1's value class
+' @local j0 - run 1's value j
+' @local w0 - run 1's write class
+' @local wj0 - run 1's write j
+' @local wn0 - run 1's bytes changed (sub-reading)
+' @local wf0 - run 1's first changed byte past the op's own address (sub-reading)
+' @local nMark - runs whose hub mark landed
+' @local nPast - runs that reported, caught past the trace window
+' @local nCan - runs after which the canary had changed
+
+  bLost := FALSE
+  width := 1
+  if opIdx == OP_WW
+    width := 2
+  elseif opIdx == OP_WL
+    width := 4
+  bCtl := bS := bV := bW := TRUE
+  k0 := v0 := j0 := w0 := wj0 := wn0 := wf0 := 0
+  nMark := nPast := nCan := 0
+  repeat runIdx from 0 to RUNS - 1
+    s_read(x_run(long[@xt_rb][opIdx], MX_HUB, xBase, xBase + XI_TL * 4), bArmD)
+    if sCls == SC_RIG
+      bCtl := FALSE
+    if x_reached()
+      nMark++
+      if xRan and sCls <> SC_EARLY and sCls <> SC_NOREP
+        nPast++
+    vCls := vJ := 0
+    if opIdx <= OP_RV and xRan
+      v_read(opIdx)
+    if opIdx >= OP_WB
+      w_read(width)
+    if can_ok() == FALSE
+      nCan++
+    ln_s(string("  "))
+    op_name(opIdx)
+    ln_kd(string(" run "), runIdx + 1)
+    x_fields()
+    if opIdx <= OP_RV
+      v_fields()
+    if opIdx >= OP_WB
+      w_fields()
+    ln_out()
+    if runIdx == 0
+      k0 := sKey
+      v0 := vCls
+      j0 := vJ
+      w0 := wCls
+      wj0 := wJ
+      wn0 := wN
+      wf0 := wF
+    else
+      bS &= sKey == k0
+      bV &= vCls == v0 and vJ == j0
+      bW &= wCls == w0 and wJ == wj0
+  bLost := FALSE                        ' a run that did not report is a reading here; the control judges the runs
+  ln_s(string("  D2: "))
+  op_name(opIdx)
+  ln_kd(string(" reached (hub mark) in "), nMark)
+  ln_kd(string(" of "), RUNS)
+  ln_kd(string(" runs; reported, caught past its trace window in "), nPast)
+  ln_kd(string(" of "), RUNS)
+  say(string(" (EARLY, NO-REPORT, FLUSH-STALL and NEITHER-REPORT-NOR-MARK runs are not)"))
+  ln_kd(string("  sub-reading, not a gate: the canary past the buffer had changed after "), nCan)
+  ln_kd(string(" of "), RUNS)
+  say(string(" runs"))
+  ln_s(string("  control: every "))
+  op_name(opIdx)
+  ln_s(string(" run reported or left its hub mark (the op was reached)"))
+  if leg_end(bCtl) == FALSE
+    verdict_of(pId)
+    op_name(opIdx)
+    say(string(": NO VERDICT - a run neither reported nor left its hub mark (raw lines above)"))
+    return
+  s_verdict(pId, opIdx, bS, k0)
+  if opIdx <= OP_RV
+    v_verdict(pId, opIdx, bV, v0, j0, nPast)
+  if opIdx >= OP_WB
+    w_verdict(pId, opIdx, bW, w0, wj0, wn0, wf0, nMark, nPast)
+
+PRI s_verdict(pId, opIdx, bS, k0) | cls
+' Print one op's stream verdict.
+'
+' @param pId - the arm's row id
+' @param opIdx - OP_*
+' @param bS - every run read run 1's key
+' @param k0 - run 1's key
+
+' Local Variables:
+' @local cls - run 1's class
+
+  cls := k0 >> 24
+  verdict_of(pId)
+  op_name(opIdx)
+  ln_s(string(" stream: "))
+  if bUnalOk == FALSE
+    say(string("NO VERDICT - the NOT-LONG-ALIGNED + leg failed (lines above); this op's other readings stand"))
+    return
+  if bS == FALSE
+    say(string("INCONCLUSIVE - the runs differ (raw lines above)"))
+    return
+  if cls == SC_EARLY
+    say(string("INCONCLUSIVE - caught inside the trace window: the time to pass it did not arise (D2; raw lines above)"))
+    return
+  s_name(cls)
+  if cls == SC_INORDER
+    ln_s(string(" - every trace after the op ran, caught long-aligned in zone A's pad"))
+  elseif cls == SC_GAP
+    ln_s(string(" - caught long-aligned in zone A's pad; the zone A traces marked 0 did not run"))
+  elseif cls == SC_UNAL
+    ln_s(string(" - caught in zone A's pad at a non-long-aligned address"))
+  elseif cls == SC_MOVED
+    ln_s(string(" - every zone L trace at S ran, caught long-aligned in zone L's pad; zone A shows what ran first"))
+  elseif cls == SC_FETCHS
+    ln_s(string(" - every zone L trace at S ran, and the cog was caught long-aligned in zone A's pad (each half read by a leg)"))
+  elseif cls == SC_ELSE
+    ln_s(string(" - caught outside the buffer, or landed at cog $000"))
+  elseif cls == SC_NOREP
+    ln_s(string(" - never reported, its hub mark landed; cog 0 stopped it"))
+  elseif cls == SC_FSTALL
+    ln_s(string(" - recorded where it was caught, then the end path's blocking RDFAST did not return; cog 0 stopped it"))
+  else
+    ln_s(string(" - none of the named readings (raw lines above)"))
+  ln_s(string(" (A "))
+  ln_b8(k0 >> 8)
+  ln_s(string(", L "))
+  ln_b8(k0 >> 16)
+  ln_kd(string(", IRET1 - E mod 4 = "), k0 & 3)
+  say(string("), in every run"))
+
+PRI v_verdict(pId, opIdx, bV, v0, j0, nPast)
+' Print one RF op's value verdict.
+'
+' @param pId - the arm's row id
+' @param opIdx - OP_RB..OP_RV
+' @param bV - every run read run 1's class and j
+' @param v0 - run 1's class
+' @param j0 - run 1's j
+' @param nPast - runs caught past the trace window
+
+  verdict_of(pId)
+  op_name(opIdx)
+  ln_s(string(" value: "))
+  if bV == FALSE
+    say(string("INCONCLUSIVE - the runs differ (raw lines above)"))
+  elseif v0 == 0
+    say(string("no value - the cog never reported, in every run"))
+  elseif v0 == VC_UNCH and nPast < RUNS
+    say(string("INCONCLUSIVE - UNCHANGED, but not every run was caught past its trace window (D2)"))
+  elseif v0 == VC_AT
+    ln_kd(string("AT-j - the value equals the buffer's bytes at the op's own address + j, j = "), j0)
+    say(string(", in every run"))
+  else
+    v_name(v0)
+    say(string(" - in every run (raw lines above)"))
+
+PRI w_verdict(pId, opIdx, bW, w0, wj0, wn0, wf0, nMark, nPast)
+' Print one WF op's write verdict.
+'
+' @param pId - the arm's row id
+' @param opIdx - OP_WB..OP_WL
+' @param bW - every run read run 1's class and j
+' @param w0 - run 1's class
+' @param wj0 - run 1's j
+' @param wn0 - run 1's bytes changed (sub-reading)
+' @param wf0 - run 1's first changed byte past the op's own address (sub-reading)
+' @param nMark - runs whose hub mark landed
+' @param nPast - runs that reported, caught past the trace window
+
+  verdict_of(pId)
+  op_name(opIdx)
+  ln_s(string(" write: "))
+  if bW == FALSE
+    say(string("INCONCLUSIVE - the runs differ (raw lines above)"))
+    return
+  if w0 == WC_NONE and (nMark < RUNS or nPast < RUNS)
+    say(string("INCONCLUSIVE - NO-CHANGE, but not every run reached the op and reported from past its trace window (D2)"))
+    return
+  if w0 == WC_NONE
+    say(string("NO-CHANGE - no byte of the buffer changed, in every run (not excluded: a write outside the buffer and canary, a write that lands later than the report)"))
+    return
+  if w0 == WC_AT
+    ln_kd(string("WRITTEN-AT-j - V's low bytes, the op's width, in order at the op's own address + j, j = "), wj0)
+  else
+    ln_kd(string("OTHER-CHANGE - V's low bytes not in order at exactly one offset; the first changed byte at op+"), wj0)
+  ln_s(string(", in every run (raw lines above); sub-reading, not a gate: run 1 changed "))
+  ln_d(wn0)
+  ln_kd(string(" bytes, the first at op+"), wf0)
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' the arms
+' ---------------------------------------------------------------------------
+PRI arm_r() | bOk, opIdx
+' g2 10: controls, legs, then RFBYTE, RFWORD, RFLONG, RFVAR from hub RAM.
+'
+
+' Local Variables:
+' @local bOk - every control and leg held
+' @local opIdx - OP_RB..OP_RV
+
+  say(string("--- ARM R / g2-10 rfxxxx-hub: RFBYTE, RFWORD, RFLONG, RFVAR executed from hub RAM at E+4 ---"))
+  bLost := FALSE
+  bOk := x_ctl()
+  bOk &= s_legs(FALSE)
+  bOk &= r_legs()
+  if bOk == FALSE
+    no_verdict(string("g2-10"))
+    say(string("  the arm's op runs are not made: a control or leg did not hold"))
+    return
+  repeat opIdx from OP_RB to OP_RV
+    x_op(string("g2-10 "), opIdx, FALSE)
+
+PRI arm_d() | bOk
+' g4 15, the RDFAST part: controls, legs, then RDFAST #0,S from hub RAM.
+'
+
+' Local Variables:
+' @local bOk - every control and leg held
+
+  say(string("--- ARM D / g4-15 getptr-hub-code, RDFAST part: RDFAST #0,S executed from hub RAM at E+4, S = zone L ---"))
+  bLost := FALSE
+  bOk := x_ctl()
+  bOk &= s_legs(TRUE)
+  bOk &= bUnalOk                        ' arm D reads the stream only
+  if bOk == FALSE
+    no_verdict(string("g4-15"))
+    say(string("  the arm's op runs are not made: a control or leg did not hold"))
+    return
+  x_op(string("g4-15 "), OP_RD, TRUE)
+
+PRI arm_w() | bOk, opIdx
+' g2 18: controls, legs, then WFBYTE, WFWORD, WFLONG from hub RAM.
+'
+
+' Local Variables:
+' @local bOk - every control and leg held
+' @local opIdx - OP_WB..OP_WL
+
+  say(string("--- ARM W / g2-18 wfxxxx-hub: WFBYTE, WFWORD, WFLONG of V = $2725_2321 executed from hub RAM at E+4 ---"))
+  bLost := FALSE
+  bOk := x_ctl()
+  bOk &= s_legs(FALSE)
+  bOk &= w_legs()
+  if bOk == FALSE
+    no_verdict(string("g2-18"))
+    say(string("  the arm's op runs are not made: a control or leg did not hold"))
+    return
+  repeat opIdx from OP_WB to OP_WL
+    x_op(string("g2-18 "), opIdx, FALSE)
+
+DAT ' ---- hub-code templates: cog 0 copies these longs into the buffer at E; none runs in place ----
+                orgh
+xt_mark         wrlong  vx_mk, ptra[BK_MARK]    ' E+0: the hub mark
+xt_nop          nop                             ' E+4, - leg
+xt_jmp          jmp     vx_jt                   ' E+4, + legs: PC = vx_jt[19:0]
+xt_rb           rfbyte  vx_x                    ' E+4, arm R, in OP_* order from here
+xt_rw           rfword  vx_x
+xt_rl           rflong  vx_x
+xt_rv           rfvar   vx_x
+xt_rd           rdfast  #0, vx_jt               ' E+4, arm D: S = vx_jt
+xt_wb           wfbyte  vx_v                    ' E+4, arm W
+xt_ww           wfword  vx_v
+xt_wl           wflong  vx_v
+xt_tra          or      TR_A, #XA_S0            ' zone A trace k = this + k << 9 + k
+xt_trl          or      TR_L, #XL_S0            ' zone L trace k = this + k << 9 + k
+xdata           byte    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F
+                byte    $E0, $E1, $E2, $E3, $E4, $E5, $E6, $E7, $E8, $E9, $EA, $EB, $EC, $ED, $EE, $EF
+                byte    $A0, $A1, $A2, $A3, $A4, $A6, $A7, $A8, $A9, $AB, $AC, $AD
+
+{ ENGINE X -- arms R, D, W.  MX_HUB: arm INT1 on CT1 X_DLY clocks after a stamp, clear C and Z, JMP D to E; the
+  ISR records IRET1, the RF destination and the trace registers.  MX_RB..MX_RV: RDFAST #0 at BK_P1, then one RF
+  op (arm R's value legs).  MX_WB..MX_WL: WRFAST #0 at BK_P1, then one WF op of V (arm W's + leg).  Every run
+  ends at x_end: it writes its results with kind + KX_PEND, runs a blocking RDFAST #0 at BK_P1, waits X_SETTLE,
+  writes them again with the plain kind and its done flag last.  The first long sends a landing at cog $000 after
+  the jump to x_land0; the stack holds x_trap.  The registers the template longs name (vx_mk, vx_x, vx_jt, vx_v)
+  sit at $003..$008, ahead of the code, so the templates' bytes do not move when the code does.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine X: FIFO instructions from hub RAM ----
+ex              tjnz    vx_arm, #x_land0        ' $000: set only after the jump to hub, so this is a landing
+                jmp     #x_start
+vx_arm          long    0                       ' $002..$008: fixed, so the template longs' bytes are fixed
+vx_mk           long    X_MARK                  ' the hub mark's value
+vx_kind         long    0                       ' results, in RX_* order
+vx_iret         long    0
+vx_x            long    0
+vx_jt           long    0
+vx_v            long    0
+x_start         mov     vx_blk, ptra            ' the block, kept for the report
+                rdlong  vx_md, ptra[BK_MODE]
+                rdlong  vx_ent, ptra[BK_P1]     ' E, or a cog leg's FIFO start
+                rdlong  vx_jt, ptra[BK_P2]      ' the JMP D target, or RDFAST's S
+                rdlong  vx_v, ptra[BK_P3]       ' V
+                mov     vx_x, ##X_SENT          ' the RF destination before any read
+                mov     vx_t, #TR_A
+                mov     vx_i, #TR_N
+x_clr           altd    vx_t                    ' clear the trace registers $110..$127
+                mov     0-0, #0
+                add     vx_t, #1
+                djnz    vx_i, #x_clr
+                rep     #1, #8                  ' every RET or _RET_ without a CALL goes to x_trap
+                push    #x_trap
+                mov     ijmp1, #x_isr
+                tjnz    vx_md, #x_cog
+                mov     vx_arm, #1
+                getct   vx_ct
+                addct1  vx_ct, #X_DLY
+                setint1 #1                      ' INT1 on CT-passed-CT1 (silicon-doc-text.txt:2277)
+                modcz   _clr, _clr      wcz     ' C = 0, Z = 0: every inert long in the buffer is cancelled
+                jmp     vx_ent                  ' into hub code at E
+x_cog           cmp     vx_md, #MX_WB   wc
+        if_nc   jmp     #x_wf
+                rdfast  #0, vx_ent              ' value legs: a blocking RDFAST, then one read
+                cmp     vx_md, #MX_RB   wz
+        if_z    jmp     #x_rb
+                cmp     vx_md, #MX_RW   wz
+        if_z    jmp     #x_rw
+                cmp     vx_md, #MX_RL   wz
+        if_z    jmp     #x_rl
+                rfvar   vx_x
+                jmp     #x_cdone
+x_rb            rfbyte  vx_x
+                jmp     #x_cdone
+x_rw            rfword  vx_x
+                jmp     #x_cdone
+x_rl            rflong  vx_x
+                jmp     #x_cdone
+x_wf            wrfast  #0, vx_ent              ' write leg: WRFAST, one write, then the end path
+                cmp     vx_md, #MX_WB   wz
+        if_z    jmp     #x_wb
+                cmp     vx_md, #MX_WW   wz
+        if_z    jmp     #x_ww
+                wflong  vx_v
+                jmp     #x_cdone
+x_wb            wfbyte  vx_v
+                jmp     #x_cdone
+x_ww            wfword  vx_v
+x_cdone         mov     vx_kind, #KX_COG
+                jmp     #x_end
+x_isr           mov     vx_iret, iret1          ' INT1: where the cog was, with C and Z
+                mov     vx_kind, #KX_ISR
+x_end           setint1 #0                      ' the end path of every run, cog leg or hub run
+                or      vx_kind, #KX_PEND       ' recorded first, marked: the RDFAST below has not returned
+                call    #x_rec
+                andn    vx_kind, #KX_PEND
+                rdfast  #0, vx_ent              ' waits for any previous WRFAST to finish (silicon-doc-text.txt:3041)
+                waitx   #X_SETTLE
+                call    #x_rec
+                wrlong  #ENGINE_DONE, vx_blk    ' done -- always the last write
+                cogid   vx_t
+                cogstop vx_t
+x_land0         stalli                          ' a landing at cog $000 after the jump
+                mov     vx_kind, #KX_LAND0
+                jmp     #x_end
+x_trap          stalli                          ' a RET or _RET_ with no CALL
+                mov     vx_kind, #KX_TRAP
+                jmp     #x_end
+x_rec           mov     vx_t, vx_blk            ' the results to the block
+                add     vx_t, #BK_R0 * 4
+                setq    #2
+                wrlong  vx_kind, vx_t           ' kind, IRET1, the RF destination
+                add     vx_t, #RX_TR * 4
+                setq    #TR_N - 1
+                wrlong  TR_A, vx_t              ' the trace registers
+                ret
+
+vx_blk          res     1
+vx_md           res     1
+vx_ent          res     1
+vx_t            res     1
+vx_i            res     1
+vx_ct           res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
