@@ -31,6 +31,8 @@
   its run.  Alone, a disturbance can cost only this arm; beside other arms it would lose them too.
 
   REGISTERS  (each versioned in this repository unless marked)
+    VO-J-107  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              arm H answers it
     Hint row  g4 9 (running off the end of the LUT): the from-Chip study's part4-group4.md row 9 (engineering/
               analysis/2026-12-01-from-chip-study/, a working record, untracked by design: plan, Sprint
               start).  The hint text is in
@@ -120,8 +122,8 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the block above)
     arm  row            outcomes                                 + leg lines            - leg line   controls
-    H    g4-9 lut-end   WRAP-TO-000 | TO-LUT-200 | IN-LUT |      542, 545, 548,         557          560
-                        IN-COG | PAST-3FF | NO-REPORT            551, 554
+    H    g4-9 lut-end   WRAP-TO-000 | TO-LUT-200 | IN-LUT |      544, 547, 550,         559          562
+                        IN-COG | PAST-3FF | NO-REPORT            553, 556
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
     No pin instruction anywhere.  Locks: none.  The PASM engine runs in a cog started by COGINIT, writes one hub

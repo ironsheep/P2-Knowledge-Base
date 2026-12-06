@@ -1,0 +1,7 @@
+# Group B re-runs: empty on purpose. A line is added here only when the analysis voids an arm of a Group B
+# program and the program's source has been fixed. Add one line per fixed program, in the form
+#   <source> <timeout-s> <expect>
+# with the program's hang limit from manifest-group-b.txt. Run it with the Group B wires still fitted, as:
+#   bash run-bench.sh manifest-rerun-b.txt
+# When a line is added, copy the "# wire: P<a> - P<b>" lines from manifest-group-b.txt's header into this file's
+# header, so the runner prints and records the wire list for this run too.

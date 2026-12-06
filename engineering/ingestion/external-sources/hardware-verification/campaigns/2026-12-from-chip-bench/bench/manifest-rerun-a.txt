@@ -1,0 +1,6 @@
+# Group A re-runs: empty on purpose. A line is added here only when the analysis voids an arm of a Group A
+# program and the program's source has been fixed. Add one line per fixed program, in the form
+#   <source> <timeout-s> <expect>
+# for example "../tests/test-bv-05-multi-cog-hub.spin2 180 END", with the program's hang limit from manifest-group-a.txt.
+# Run it, with the Group B wires removed, as: bash run-bench.sh manifest-rerun-a.txt
+# No "# wire:" lines: Group A is USB only.

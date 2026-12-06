@@ -48,12 +48,14 @@
               hub code to a cog ISR costs 4 clocks) and EF-154 (INT1 on CT-passed-CT1 reaches
               a cog ISR 8 or 9 clocks after its target, main code in cog or hub, for targets 16..23 clocks
               after the GETCT): the runaway bound; EF-217 (COGINIT loads 504 longs): every engine; EF-057: DEBUG
+    VO-J-116 to VO-J-118  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              arm D 116 (BV-04b arm G also answers 116), R 117 and W 118 answer the hint rows below
     Hint rows: the from-Chip study's part4-group2.md rows 10 and 18 and part4-group4.md row 15 (its RDFAST part;
               GETPTR in hub code is BV-04b arm G), engineering/analysis/2026-12-01-from-chip-study/, a working
               record, untracked by design.  The hint texts are the items rfxxxx_in_hub_code,
               wfxxxx_in_hub_code_does_nothing and hub_code_is_fetched_through_the_fifo of engineering/ingestion/
-              external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml (untracked by design).  No row of
-              VERIFICATION-OPPORTUNITIES.md names these items.
+              external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml (untracked by design).  The VO rows above
+              name these items.
 
   POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each op prints its own VERDICT lines; arms are independent)
     a named reading    the op's outcome, as pre-registered in its arm below; it settles that reading for this
@@ -210,14 +212,14 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                       outcomes                                 + leg lines        - leg lines  controls
-    R    g2-10 rfxxxx-hub          stream IN-ORDER | GAP | NOT-LONG-        1139, 1141,        1147,        1081-1083,
-                                   ALIGNED | ELSEWHERE | NO-REPORT |        1198               1201         1142, 1327
+    R    g2-10 rfxxxx-hub          stream IN-ORDER | GAP | NOT-LONG-        1141, 1143,        1149,        1083-1085,
+                                   ALIGNED | ELSEWHERE | NO-REPORT |        1200               1203         1144, 1329
                                    FLUSH-STALL | OTHER; value AT-j |
                                    IN-PAD | AMBIGUOUS | UNCHANGED | NOT-IN-REGION
-    D    g4-15 RDFAST part         stream as R, and MOVED-TO-S |            1139, 1141,        1147         1081-1083,
-                                   FETCHED-FROM-S                           1145                            1142, 1327
-    W    g2-18 wfxxxx-hub          write NO-CHANGE | WRITTEN-AT-j |         1139, 1141,        1147         1081-1083,
-                                   OTHER-CHANGE; stream as R                1237                            1142, 1327
+    D    g4-15 RDFAST part         stream as R, and MOVED-TO-S |            1141, 1143,        1149         1083-1085,
+                                   FETCHED-FROM-S                           1147                            1144, 1329
+    W    g2-18 wfxxxx-hub          write NO-CHANGE | WRITTEN-AT-j |         1141, 1143,        1149         1083-1085,
+                                   OTHER-CHANGE; stream as R                1239                            1144, 1329
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
     No pin instruction anywhere.  No lock is taken.  No HUBSET is executed.  Each run starts the engine in a fresh

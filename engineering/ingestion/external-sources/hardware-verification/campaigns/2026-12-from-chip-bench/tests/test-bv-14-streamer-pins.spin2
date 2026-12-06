@@ -57,9 +57,11 @@
     Neither needs a wire, so neither moves to BV-15.
 
   REGISTERS  (each versioned in this repository unless marked)
-    No E-, G- or F- id names these five hint items, and no VO row names four of them.  For arm G, VO-J-079
-              (done as EF-191 and EF-192) carries SINC2's carried first stage; no VO row or entry names G's
-              question, the first clock of a SINC2 command after a SINC1 command.
+    VO-J-164 to VO-J-168  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              arms F-IN and F-OUT 164, L 165, S-L and S-H 166, W-Z, W1 and W2 167, G 168 answer the hint rows below
+    The VO rows above name these five hint items; no E-, G- or F- id does.  For arm G, VO-J-079
+              (done as EF-191 and EF-192) carries SINC2's carried first stage; VO-J-168 names G's question,
+              the first clock of a SINC2 command after a SINC1 command; no accepted entry does.
     EF-012, EF-057, EF-062, EF-069, EF-070, EF-095, EF-105, EF-149, EF-191, EF-195, EF-217, EF-218
               engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
               accepted entries a leg or the rig relies on, named per arm below: F-OUT EF-062 (DIRH for streamer
@@ -375,22 +377,22 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm    row                      outcomes                                   + leg  - leg  control / D2
-    K      capture control          held | FAILED; gates F-IN, L, W1           -      -      1509 / edge 1504-1507
-    F-IN   g2-25 first sample       ON-GRID | FIRST-LATE | FIRST-EARLY |       1618   1619   1617 / 1624-1636
+    K      capture control          held | FAILED; gates F-IN, L, W1           -      -      1511 / edge 1506-1509
+    F-IN   g2-25 first sample       ON-GRID | FIRST-LATE | FIRST-EARLY |       1620   1621   1619 / 1626-1638
                                     OTHER                                      (twin gate 1570)
-    F-OUT  g2-25 first output       HIGH-AT-FIRST-READ | KNEE |                1660   1661   1659 / 1671, 1681
+    F-OUT  g2-25 first output       HIGH-AT-FIRST-READ | KNEE |                1662   1663   1661 / 1673, 1683
                                     NOT-HIGH-BY-G12 | OTHER                    (twin gate bin_scan 1654-1655)
-    L      g3-22 data in hub        LANDS-EACH-SAMPLE | LANDS-PER-LONG |       1778   1779   1777 / 1785, 1792
+    L      g3-22 data in hub        LANDS-EACH-SAMPLE | LANDS-PER-LONG |       1780   1781   1779 / 1787, 1794
                                     NONE-BY-MIDPERIOD | OTHER                  (twins 1770-1771)
-    W-Z    g4-22 count-0 XFI        RAISES | NO-XFI (2,000 clk) | INCONCLUSIVE 1868   1866   1865 / 1873-1880
-    W1     g4-22 capture after      NOTHING-WRITTEN | WRITTEN | OTHER          1903   1904   1902 / 1909-1910
+    W-Z    g4-22 count-0 XFI        RAISES | NO-XFI (2,000 clk) | INCONCLUSIVE 1870   1868   1867 / 1875-1882
+    W1     g4-22 capture after      NOTHING-WRITTEN | WRITTEN | OTHER          1905   1906   1904 / 1911-1912
            RDFAST
-    W2     g4-22 RFBYTE after       NO-DATA-ON-PINS | DATA-ON-PINS | OTHER     1944   1945   1941 / 1952-1954
+    W2     g4-22 RFBYTE after       NO-DATA-ON-PINS | DATA-ON-PINS | OTHER     1946   1947   1943 / 1954-1956
            WRFAST
-    S-L    g1 SETSCP latency        NEW-AT-FIRST-READ | KNEE |                 2092   2095   2087 / 2100, 2112
+    S-L    g1 SETSCP latency        NEW-AT-FIRST-READ | KNEE |                 2094   2097   2089 / 2102, 2114
                                     OLD-THROUGH-F160 | OTHER                   (twin gate bin_scan 2082)
-    S-H    g1 SETSCP D[6] = 0       HOLDS | CLEARS | OTHER, per V              2143   2146   2140 / 2157-2158
-    G      g2-16 SINC2 first term   FIRST-TERM | OLD-MODE-CLOCK | OTHER        2221   2222   2215 / 2246-2249
+    S-H    g1 SETSCP D[6] = 0       HOLDS | CLEARS | OTHER, per V              2145   2148   2142 / 2159-2160
+    G      g2-16 SINC2 first term   FIRST-TERM | OLD-MODE-CLOCK | OTHER        2223   2224   2217 / 2248-2251
 
   RIG  (BARE BOARD -- NOTHING ATTACHED; P0..P7)
     P0..P7 are plain pins the engine drives (K, F, L, W, G), the streamer's output pin (P0 in F-OUT, P0..P7 in

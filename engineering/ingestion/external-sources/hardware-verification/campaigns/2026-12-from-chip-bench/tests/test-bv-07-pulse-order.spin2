@@ -96,8 +96,8 @@
   DEBUGGER (EF-057)
     DEBUG_COGS = %0000_0001: the debug interrupt lives in cog 0 only.  Every pin instruction, the streamer and every
     timed step run in a PASM engine cog started fresh by COGINIT for each capture; cog 0 only starts it, reads the hub
-    block and the capture, and reports.  Every printed line is built in a hub buffer and sent by the ONE debug() record
-    in ln_out().  Compile with pnut-ts -d.
+    block and the capture, and reports.  Every printed line is built in a hub buffer and sent by the ONE debug()
+    record in ln_out().  Compile with pnut-ts -d.
 
   ONE CAPTURE, IN ITS OWN FRESH COG (the engine below)
     1. SET UP (untimed): DIR low on P4 and P5; WRPIN P5 (A = relative -1); WRPIN P4; smart kinds WXPIN X and WYPIN 0
@@ -107,7 +107,8 @@
          T0       XINIT: the capture starts (sample 0)
          T0 + 16  DRVL P4: DIR high, the smart pin leaves reset with Y = 0 (a no-op for the plain kind)
          T0 + 48  AKPIN P4 (smart kinds; lowers IN, :3845), WAITX 8, TESTP P5 and TESTP P4 = the direct reads before
-         T0 + 96 + k  the stimulus: DRVH P4 (plain) or WYPIN Y to P4 (smart); k = STEP offset, 0 in every smart capture
+         T0 + 96 + k  the stimulus: DRVH P4 (plain) or WYPIN Y to P4 (smart); k = STEP offset, 0 in every
+                      smart capture
        So reset release, acknowledge and WYPIN stand at fixed clocks from the capture's first sample in every capture.
     3. WAITX, POLLXFI into XFI (the capture ran out), WAITX for the FIFO, XSTOP, TESTP P5 and P4 = the direct reads
        after, release the pins, write the block with DONE last, stop.
@@ -173,8 +174,8 @@
        pnut-ts -d test-bv-07-pulse-order.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
     3. Expected run time: well under 1 s for the captures, about 150 report lines.  The program ends by printing the
-       "VERDICT VO-J-091 ..." line, then "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its last line; it
-       then idles.  No "=== END ===" within the
+       "VERDICT VO-J-091 ..." line, then "--- end of report: N lines above ---", then after 100 ms "=== END ==="
+       as its last line; it then idles.  No "=== END ===" within the
        runner's hang limit = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
     5. Pins: P4 (driven, then smart), P5 (input only).  Both released at the end.

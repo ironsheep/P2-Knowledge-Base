@@ -61,7 +61,10 @@
     not assumed; every threshold here is P41's ADJ input's.
 
   REGISTERS  (each versioned in this repository unless marked)
-    No VO row, and no E- or F- id, names these seven hint items.
+    VO-J-157 to VO-J-163  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              arm T 157 (TS and TD), Y 158, S 159, R 160, O1 and O2 161, D1 and D2 162, H1 to H3 163
+              answer the hint rows below
+    The VO rows above name these seven hint items; no E- or F- id does.
     G-035     engineering/ingestion/KNOWLEDGE-GAPS.md:63, sub-figure 3 (separate VIL / VIH, Schmitt thresholds and
               hysteresis not stated): arm T bears on it for one board, N = 1, in DAC codes.  G-019 (:47, I/O AC
               timing, in ns) is related; this program measures clocks only and gives no ns figure.
@@ -327,24 +330,24 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                      outcomes                                   + leg  - leg  control / D2
-    CAP  capture routes           held | FAILED per route                    -      -      1570-1574 / -
-    TS   g1 thresholds Schmitt    HYSTERESIS | NO-HYSTERESIS | OTHER         1644   1645   1638, 1651 / 1669-1679
-    TD   g1 thresholds level      TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     1646   1647   1638, 1682 / 1712-1724
+    CAP  capture routes           held | FAILED per route                    -      -      1573-1577 / -
+    TS   g1 thresholds Schmitt    HYSTERESIS | NO-HYSTERESIS | OTHER         1647   1648   1641, 1654 / 1672-1682
+    TD   g1 thresholds level      TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     1649   1650   1641, 1685 / 1715-1727
                                   OFFSET-VARIES                              (and the finder legs 1644, 1645)
-    Y    g1 delays, P_SYNC_IO IN  SAME-KNEE | LATER-KNEE | EARLIER-KNEE |    1908   1909   1913 / 1921-1923
+    Y    g1 delays, P_SYNC_IO IN  SAME-KNEE | LATER-KNEE | EARLIER-KNEE |    1911   1912   1916 / 1924-1926
                                   NO-KNEE-IN-SWEEP | OTHER                   (twin gate: bin_scan 1017)
-    R    g2 23 read-back          KNEE | NO-KNEE-IN-SWEEP | OTHER, per read  2000   2001   2004 / 2019-2025
-    S    g5 8 P_SYNC_IO read-back SAME-KNEE | LATER-KNEE | EARLIER-KNEE |    2006   2007   2011 / 2032-2034
+    R    g2 23 read-back          KNEE | NO-KNEE-IN-SWEEP | OTHER, per read  2003   2004   2007 / 2022-2028
+    S    g5 8 P_SYNC_IO read-back SAME-KNEE | LATER-KNEE | EARLIER-KNEE |    2009   2010   2014 / 2035-2037
                                   NO-KNEE-IN-SWEEP | OTHER                   (twin gate: bin_scan 1017)
-    O1   g1 OTHER, invert         FROM-OUT | FROM-PAD | OTHER                2111   2112   2115 / 2119-2130
-    O2   g1 OTHER, smart          FROM-SMART-OUTPUT | FROM-OUT-BIT | OTHER   2133   2134   2137 / 2141-2152
-    D1   g3 20 IN timing          TRACKS-PERIOD | OFFSET-VARIES |            2233   2234   2224 / 2238-2262
+    O1   g1 OTHER, invert         FROM-OUT | FROM-PAD | OTHER                2114   2115   2118 / 2122-2133
+    O2   g1 OTHER, smart          FROM-SMART-OUTPUT | FROM-OUT-BIT | OTHER   2136   2137   2140 / 2144-2155
+    D1   g3 20 IN timing          TRACKS-PERIOD | OFFSET-VARIES |            2236   2237   2227 / 2241-2265
                                   NO-KNEE-IN-SWEEP | OTHER, per mode         (NO-KNEE 2261; twin gate 1017)
-    D2   g3 20 Z after DIRL       KEPT | CLEARED | OTHER                     2310   2311   2313 / 2317-2338
-    H1   g3 23 hand-over          CLEARED-AT-HANDOVER | HELD                 2477   2478   2483 / 2487-2493
-    H2   g3 23 XSTOP              RESTORES-SETDACS | HOLDS-STREAMER-VALUE |  2509   2510   2513 / 2517-2528
+    D2   g3 20 Z after DIRL       KEPT | CLEARED | OTHER                     2313   2314   2316 / 2320-2341
+    H1   g3 23 hand-over          CLEARED-AT-HANDOVER | HELD                 2480   2481   2486 / 2490-2496
+    H2   g3 23 XSTOP              RESTORES-SETDACS | HOLDS-STREAMER-VALUE |  2512   2513   2516 / 2520-2531
                                   OTHER
-    H3   g3 23 stopped cog        R2-LOW | R2-HIGH                           2564   2565   2566 / 2570-2576
+    H3   g3 23 stopped cog        R2-LOW | R2-HIGH                           2567   2568   2569 / 2573-2579
 
   RIG  (BARE BOARD -- NOTHING ATTACHED; P40 .. P47)
     P40 DAC (T, D); P41 its ADJ reader (T); P42 driver and P43 its ADJ reader (Y); P44 own pin (R, S) and cog-DAC

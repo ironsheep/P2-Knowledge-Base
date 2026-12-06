@@ -45,9 +45,10 @@
 
   The Silicon Doc says two things.  Its GETBRK D WC table gives "D[03] = CT-passed-CT1", "D[02] = CT-passed-CT2",
   "D[01] = CT-passed-CT3" (silicon-doc-text.txt:2568, :2581-:2583).  Its event list numbers "Event 1 = CT passed CT1",
-  "Event 2 = CT passed CT2", "Event 3 = CT passed CT3" (:2037, :2040-:2042), and every other GETBRK trap row puts event n at
-  bit n (SE1..SE4 at D[04]..D[07] :2577-:2580, events 4..7 :2043-:2046).  The document never states "flag n is event n".
-  So the chip follows one of two readings, and this program MEASURES which.  It predicts neither.
+  "Event 2 = CT passed CT2", "Event 3 = CT passed CT3" (:2037, :2040-:2042), and every other GETBRK trap row
+  puts event n at bit n (SE1..SE4 at D[04]..D[07] :2577-:2580, events 4..7 :2043-:2046).  The document never
+  states "flag n is event n".  So the chip follows one of two readings, and this program MEASURES which.
+  It predicts neither.
     READING-LAYOUT        : CT1 at D[03], CT3 at D[01]   (the GETBRK table, :2581, :2583)
     READING-EVENT-NUMBERS : CT1 at D[01], CT3 at D[03]   (bit n = event n, :2040, :2042)
   Both readings put CT2 at D[02] (:2582; event 2 :2041), which is what makes CT2 the control.
@@ -59,13 +60,13 @@
   DEBUGGER (EF-057)
     DEBUG_COGS = %0000_0001: the debug interrupt lives in cog 0 only.  Every CT target and every GETBRK / POLLCTn is
     executed in a PASM engine cog started fresh by COGINIT for each phase of each run; cog 0 only starts it, reads the
-    hub block and reports.  Every printed line is built in a hub buffer and sent by the ONE debug() record in ln_out().
-    Compile with pnut-ts -d; nothing on P62.
+    hub block and reports.  Every printed line is built in a hub buffer and sent by the ONE debug() record
+    in ln_out().  Compile with pnut-ts -d; nothing on P62.
 
   ONE PHASE, IN ITS OWN FRESH COG (the engine below)
     1. CLEAR: GETCT, then ADDCT1, ADDCT2, ADDCT3 each to CT + FAR_CLKS (2^30 clocks, about 5.4 s; none can pass in the
-       cog's life of a few microseconds), which clears all three CT flags (:2136, :2143, :2150); then POLLCT1, POLLCT2,
-       POLLCT3, results discarded (each clears its flag, :2138, :2145, :2152).
+       cog's life of a few microseconds), which clears all three CT flags (:2136, :2143, :2150); then POLLCT1,
+       POLLCT2, POLLCT3, results discarded (each clears its flag, :2138, :2145, :2152).
        GETBRK pass only: one GETBRK D WC discarded, then GETBRK D WC into PRE (the before-stimulus read, gated below).
     2. STIMULUS: GETCT, then for each timer in the phase's stimulus set only, ADDCTn to CT + NEAR_CLKS (1,000 clocks).
        The timers not in the set keep their FAR targets.  WAITX WAIT_CLKS (3,000): every NEAR target is passed.
@@ -95,30 +96,33 @@
   |     |         |                        every raw D are printed)        | K5 ALL: D[03..01] = %111                |
   +-----+---------+--------------------------------------------------------+-----------------------------------------+
   How each control can fail, and what that rules out:
-    K1 fails when the stimulus did not pass exactly the named timers (a NEAR target not passed in WAIT_CLKS, a FAR target
-       passed, an ADDCTn that did not set its own timer).  Without K1 the CT1 and CT3 phases might not be what they say.
-    K2 fails when the CT trap bits read 1 after the clear step: a bit that cannot be cleared cannot be attributed.  The
-       clear step is the documented clears (ADDCTn, POLLCTn) plus one discarded GETBRK, which is not a documented clear;
-       a pass of K2 therefore shows the bits were 0 before the stimulus, not which of those reads cleared them.
+    K1 fails when the stimulus did not pass exactly the named timers (a NEAR target not passed
+       in WAIT_CLKS, a FAR target passed, an ADDCTn that did not set its own timer).  Without K1 the CT1 and
+       CT3 phases might not be what they say.
+    K2 fails when the CT trap bits read 1 after the clear step: a bit that cannot be cleared cannot be attributed.
+       The clear step is the documented clears (ADDCTn, POLLCTn) plus one discarded GETBRK, which is not a
+       documented clear; a pass of K2 therefore shows the bits were 0 before the stimulus, not which of those reads
+       cleared them.
     K3 fails when a CT trap bit reads 1 with no target passed (a bit stuck high, or a set from the cog's start).
-    K4 fails when CT2 alone sets anything but D[02], the bit both readings agree on: a shifted, swapped or stuck readout
-       shows here, so the CT1 and CT3 phases are read by a readout proven to move one agreed bit for one agreed event.
+    K4 fails when CT2 alone sets anything but D[02], the bit both readings agree on: a shifted, swapped or stuck
+       readout shows here, so the CT1 and CT3 phases are read by a readout proven to move one agreed bit for one
+       agreed event.
     K5 fails when any of D[03..01] stays 0 with all three targets passed (a bit stuck low).
-    K3 and K5 together show each of the three bits reading both 0 and 1; LAYOUT and EVENT differ in two bits, so either
-    outcome is visible to a readout that passes K1..K5.
+    K3 and K5 together show each of the three bits reading both 0 and 1; LAYOUT and EVENT differ in two bits, so
+    either outcome is visible to a readout that passes K1..K5.
   On a control failure the raw records are still printed; on an engine-cog failure (no free cog, or no done flag) only
   the RIG FAIL line and NO VERDICT print, since the records are incomplete.
-  D2 is the second read of the same GETBRK pass; it is printed and gates nothing (whether a GETBRK read clears a trap bit
-  is not asked here).
+  D2 is the second read of the same GETBRK pass; it is printed and gates nothing (whether a GETBRK read clears a
+  trap bit is not asked here).
 
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-01-getbrk-ct.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
     3. Expected run time: well under 1 s for the measurement, about 90 report lines.  The program ends by printing the
-       "VERDICT VO-J-089 ..." line, then "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its last line; it
-       then idles.  No "=== END ===" within the
-       runner's hang limit = a hang.
-    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Only the ratio NEAR_CLKS < WAIT_CLKS matters here.
+       "VERDICT VO-J-089 ..." line, then "--- end of report: N lines above ---", then after 100 ms "=== END ==="
+       as its last line; it then idles.  No "=== END ===" within the runner's hang limit = a hang.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Only the ratio NEAR_CLKS < WAIT_CLKS
+       matters here.
     5. Pins: NONE.
 }
 

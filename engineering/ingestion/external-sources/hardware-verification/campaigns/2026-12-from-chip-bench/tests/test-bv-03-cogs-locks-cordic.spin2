@@ -38,7 +38,9 @@
   REGISTERS  (each versioned in this repository unless marked)
     VO-J-097  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
               arm H answers it: the smallest N with a 2-clock GETQX, in both frames (N_end and N_issue)
-    G-052     engineering/ingestion/KNOWLEDGE-GAPS.md               the same question, the gap
+    VO-J-108 to VO-J-114  (rows in that same file, one per arm)
+              arm A 108, B 109, C 110, D 111, E 112, F 113 and G 114 answer the hint rows below
+    G-052    engineering/ingestion/KNOWLEDGE-GAPS.md               the same question, the gap
     E-099     engineering/ingestion/SOURCE-ERRATA.md                55 in the prose against 52 in the demo
     F-740     engineering/operations/P2KB-CORRECTION-FINDINGS.md   55 served on 72 lines
     EF-053, EF-117, EF-120, EF-149, EF-178, EF-181, EF-217, EF-218
@@ -101,7 +103,8 @@
        would shift N_end and N_issue by different constants.  The step's sharpness stands either way; the
        absolute figures carry P1.
 
-  F  g2 5 cordic-restart (remainder after EF-181: a command in flight).  Engine ecr: QMUL 3,5 and GETQX (15);
+  F  VO-J-113  g2 5 cordic-restart (remainder after EF-181: a command in flight).  Engine ecr: QMUL 3,5 and
+     GETQX (15);
      then QMUL 6,7, GETCT tb, and a COGINIT of its own cog at a cog address with no load (D = id | %10_0000,
      silicon-doc-text.txt:379, :429), SETQ keeping PTRA (:404); the restarted code reads GETCT tc / GETQX / GETCT td
      / POLLQMT.  RUNS per mode.  The no-load self-restart: EF-149's SELF rows restarted a cog by itself with
@@ -119,7 +122,7 @@
        control   every restarted program (- leg and arm) kept its registers: the first read, 15, taken before the
                  restart, is written after it.  A rig premise, not the effect measured (the delivery of X).
 
-  G  g2 6 hubexec-start (remainder after EF-217: the start address).  Engine ehl launches a new cog at a hub
+  G  VO-J-114  g2 6 hubexec-start (remainder after EF-217: the start address).  Engine ehl launches a new cog at a hub
      address (D = %11_0000) after RDLONG (fixes its hub phase), WAITX k, GETCT t0; the target's first
      instruction is GETCT, which it writes to the launcher's block.  Lead = t1 - t0.  The target code is copied to
      a 32-byte-aligned buffer at byte offsets 28 x j (j = 0..7: hub slices 0, 7, 6, .. 1), and at +1..+3 bytes
@@ -134,7 +137,8 @@
        controls  every aligned launch reported; every aligned case's target stopped itself.  After every case,
                  cog 0 stops any cog 1..7 still running, so later arms find their cogs free.
 
-  B  g5 13 coginit-picks (remainder after the contiguous case).  Parker cogs at explicit ids make each busy set
+  B  VO-J-109  g5 13 coginit-picks (remainder after the contiguous case).  Parker cogs at explicit ids
+     make each busy set
      (cog 0 always runs): {0} {0,1} {0,1,4} {0,2} {0,1,6} {0,4} {0,1,2,4} {0,1,4,6}; a probe started with
      COGINIT new reports its id.  RUNS per set.
        outcomes  LOWEST-FREE (every pick the lowest free cog) / PAIR-FILL (every pick: the free cog of the lowest
@@ -144,7 +148,7 @@
        + leg     cogs 0..6 busy: the probe starts in cog 7, the only free cog.
        - leg     all eight busy: COGINIT new starts nothing and returns a negative value (EF-120: $8000_000F).
 
-  C  g5 14 coginit-d-wc (remainder: no-WC D, explicit-cog D and C).  Launcher ecl runs in cog 1 (explicit);
+  C  VO-J-110  g5 14 coginit-d-wc (remainder: no-WC D, explicit-cog D and C).  Launcher ecl runs in cog 1 (explicit);
      parkers make the busy sets.  Modes: 0 new WC; 1 new WC, all busy; 2 new, no WC; 3 explicit cog 4, WC,
      D = $A5A5_5A04; 4 explicit cog 3, WC, D = $A5A5_5A03, cogs 2, 4, 6 busy (no free pair); 5 the same, no
      parkers (pairs free).
@@ -159,7 +163,8 @@
        controls  modes 2, 3 and 5 start the probe where asked (2: some cog; 3: cog 4; 5: cog 3); no control on
                  mode 4, whose start is measured.
 
-  D  g5 15 cogid-locknew (remainder: n = 8..15, D on failure).  Engine eid: COGID n WC for n = 0..15 (WC: D not
+  D  VO-J-111  g5 15 cogid-locknew (remainder: n = 8..15, D on failure).  Engine eid: COGID n WC for n = 0..15
+     (WC: D not
      written, C = cog n busy, silicon-doc-text.txt:431); LOCKNEW until it fails, then LOCKRET of every lock taken.
        outcomes  COGID 8..15: ZERO (C = 0 for all) / ALIAS (C(n) = C(n - 8)) / OTHER.  LOCKNEW's D when C = 1:
                  UNCHANGED (the preset) / WRITTEN (any other value: printed per run, and in the VERDICT when every
@@ -176,7 +181,8 @@
                  no LOCKNEW run, reads UNCHANGED.  Not excluded: tests capture only; no LOCKNEW is known to keep D.
        control   the last LOCKNEW reported C = 1 (the pool ran out, :3684).
 
-  E  g5 16 lockrel-c (remainder: C on the holder's own release).  Cog 0 allocates the lock.  Engine elk modes:
+  E  VO-J-112  g5 16 lockrel-c (remainder: C on the holder's own release).  Cog 0 allocates the lock.
+     Engine elk modes:
      0 take, LOCKREL D WC (own release), LOCKREL D WC again; 1 hold until released by cog 0; 2 LOCKREL D WC as a
      query; 3 LOCKTRY.  RUNS.
        outcomes  STATE-AFTER (own release C = 0) / STATE-BEFORE (C = 1) / OTHER, every run, else INCONCLUSIVE.
@@ -184,7 +190,7 @@
        - leg     a query after the own release, nothing holding: C = 0 (both readings of C give 0 here).
        controls  the own release's D = own id (:3700); after the holder releases, another cog's LOCKTRY takes it.
 
-  A  g5 1 locktry-race (remainder: the order).  Two engines wait for one CT1 target T, WAITX off, GETCT s,
+  A  VO-J-108  g5 1 locktry-race (remainder: the order).  Two engines wait for one CT1 target T, WAITX off, GETCT s,
      LOCKTRY, GETCT e; the winner holds 4000 clocks (longer than the other's whole attempt, two-cog-race rule),
      then releases.  offA = 4, offB = 0..8, T mod 8 = 0..7, two passes: 144 trials.  A trial discriminates when
      s and e order the two cogs oppositely.  Premise, not excluded by any leg: e's order is the hub-access order.
@@ -202,19 +208,19 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                  outcomes                                  + leg line   - leg line   controls line
-    H    VO-J-097             CLEAN-STEP | OVERLAP per frame; ABOVE-    799          800          836, 837
+    H    VO-J-097             CLEAN-STEP | OVERLAP per frame; ABOVE-    805          806          842, 843
                               RANGE | BELOW-RANGE
-    F    g2-5 cordic-restart  DELIVERED | EMPTY-OLD | OTHER |           897          902          920 (registers kept)
-                              NOT-REACHED                                                         918, 928 (in flight)
-    G    g2-6 hubexec-start   ADDRESS-DEPENDENT | -INDEPENDENT;         1061         1062         1063, 1064
+    F    g2-5 cordic-restart  DELIVERED | EMPTY-OLD | OTHER |           903          908          926 (registers kept)
+                              NOT-REACHED                                                         924, 934 (in flight)
+    G    g2-6 hubexec-start   ADDRESS-DEPENDENT | -INDEPENDENT;         1067         1068         1069, 1070
                               SAME-AS-LONG | DIFFERS (judged apart)
-    B    g5-13 coginit-picks  LOWEST-FREE | PAIR-FILL | NEITHER-RULE    1174         1175         1200 (probe id)
-    C    g5-14 coginit-d-wc   UNCHANGED | WRITTEN; COG-ID; STARTED      1286         1289         1292, 1302, 1323,
-                              | NOT-STARTED (mode 4, measured);                                   1333
+    B    g5-13 coginit-picks  LOWEST-FREE | PAIR-FILL | NEITHER-RULE    1180         1181         1206 (probe id)
+    C    g5-14 coginit-d-wc   UNCHANGED | WRITTEN; COG-ID; STARTED      1292         1295         1298, 1308, 1329,
+                              | NOT-STARTED (mode 4, measured);                                   1339
                               PAIR-SEARCH-C | C-ZERO | C-ONE
-    D    g5-15 cogid-locknew  ZERO | ALIAS; UNCHANGED | WRITTEN         1459, 1461   1460, 1462   1463
-    E    g5-16 lockrel-c      STATE-AFTER | STATE-BEFORE | OTHER        1557         1567         1561, 1566
-    A    g5-1 locktry-race    SLOT-ORDER | START-ORDER | INCONCLUSIVE   1680, 1685   1754         1770, 1771
+    D    g5-15 cogid-locknew  ZERO | ALIAS; UNCHANGED | WRITTEN         1465, 1467   1466, 1468   1469
+    E    g5-16 lockrel-c      STATE-AFTER | STATE-BEFORE | OTHER        1563         1573         1567, 1572
+    A    g5-1 locktry-race    SLOT-ORDER | START-ORDER | INCONCLUSIVE   1686, 1691   1760         1776, 1777
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
     No pin instruction anywhere.  Locks: arm D takes every free lock and returns each; arms E and A allocate one

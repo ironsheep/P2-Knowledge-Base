@@ -46,10 +46,12 @@
   hint's number or carries one.
 
   REGISTERS  (each versioned in this repository unless marked)
-    No VO row, and no E-, G- or F- id, names these five hint items.  Related: VO-J-028 in
+    The VO rows below name these five hint items; no E-, G- or F- id does.  Related: VO-J-028 in
               engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md,
               closed by EF-097, which covers the first part of arm K's hint (a Y written in reset is in force
               after DIRH); arm K runs only the remainder.
+    VO-J-144 to VO-J-148  (rows in the same file as VO-J-028)
+              arm L 144, T 145, C1 to C3 146, K 147 and R 148 answer the hint rows below
     EF-012, EF-015, EF-057, EF-097, EF-105, EF-138, EF-217, EF-218
               engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
               accepted entries a leg or the rig relies on, named per arm below: K EF-097 (its + leg); R EF-138
@@ -169,8 +171,8 @@
       + leg       X = 900, AKPIN: i1 high (SD:4193: no A high within 900 clocks; the read is 450 clocks past the
                   first time-out and 450 before the second), i2 low at g 4 .. 11 (SD:3845, SD:3847).
       - leg       X = 900, A high: i1 low (SD:4195: an A high within X clocks starts a new period).  T-RD has no
-                  - leg of its own: T_NEG runs on PT_TA1 (p_ta1, lines 2011-2014).  Its i1 read sits in an
-                  instruction sequence identical to p_tr1 (lines 2034-2037) up to the read (call sync, DIRH,
+                  - leg of its own: T_NEG runs on PT_TA1 (p_ta1, lines 2013-2016).  Its i1 read sits in an
+                  instruction sequence identical to p_tr1 (lines 2036-2039) up to the read (call sync, DIRH,
                   WAITX e_a, TESTP wc); the paths part follows the read in both.  So the - leg's i1 is on
                   T-RD's path too.
       control     words; stamps; P13 as set before and after; P12's IN low in reset (SD:4205).  T reads no pad
@@ -236,22 +238,22 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                      outcomes                                   + leg  - leg  control / D2
-    CAP  capture control          held | FAILED; gates L and C               -      -      1121 / knee scan 1110
-    L    g2-4 level first clock   COUNTS-FROM-FIRST-READ | COUNTS-AFTER-     1173   1174   1178 / 1173 (NO-COUNT 1192)
-                                  HOLD | NO-COUNT-IN-SWEEP | OTHER           (twin gate 1185)
-    C1   g2-24 edge start         KNEE | COUNTED-THROUGHOUT |                1359   1360   1355 / 1359
-                                  NOT-COUNTED-IN-SWEEP | OTHER               (twin gate 1364, release 1365)
-    C2   g2-24 level start        LEVEL-KNEE | FLAT-IN-SWEEP | OTHER         1384   1385   1355 / 1384 (twins 1394)
-    C3   g2-24 FLAG report        FLAG-WITH-PAD | FLAG-AFTER-PAD |           1437   1438   1355, 1439 / 1437
-                                  FLAG-BEFORE-PAD | NOT-RAISED-IN-SWEEP      (twin gate 1443)
-    C3   g2-24 Z report           Z-WITH-PAD | Z-AFTER-PAD | Z-BEFORE-PAD |  1447   1448   1355 / 1447
-                                  NOT-COUNTED-IN-SWEEP | OTHER               (twin gate 1452)
-    T    g2-14 timeout X 0        TIMES-OUT | NO-TIMEOUT-BY-W; then HIGH-AT- 1675   1676   1681 / 1675, 1572-1574,
-                                  EVERY-POLL | LOW-AT-EVERY-POLL |           1592-1595, 1601-1605
-                                  DROP-THEN-RISE | OTHER, per acknowledge    (twin gates 1565-1570, 1587)
-    K    g5-4 keep Y option       KEPT | CLEARED | OTHER, per construction   1739   1740   1749 / 1748 (twins 1756)
-    R    g4-14 RDPIN span         SPAN-ACKED | NOT-SPAN-ACKED | ACK-OTHER;   1802   1803   1810 / 1808, 1802
-                                  D: FIRST-PIN|SECOND-PIN|OR-OF-PINS|AND-OF-PINS|OTHER (twin gate 1815-1816)
+    CAP  capture control          held | FAILED; gates L and C               -      -      1123 / knee scan 1112
+    L    g2-4 level first clock   COUNTS-FROM-FIRST-READ | COUNTS-AFTER-     1175   1176   1180 / 1175 (NO-COUNT 1194)
+                                  HOLD | NO-COUNT-IN-SWEEP | OTHER           (twin gate 1187)
+    C1   g2-24 edge start         KNEE | COUNTED-THROUGHOUT |                1361   1362   1357 / 1361
+                                  NOT-COUNTED-IN-SWEEP | OTHER               (twin gate 1366, release 1367)
+    C2   g2-24 level start        LEVEL-KNEE | FLAT-IN-SWEEP | OTHER         1386   1387   1357 / 1386 (twins 1396)
+    C3   g2-24 FLAG report        FLAG-WITH-PAD | FLAG-AFTER-PAD |           1439   1440   1357, 1441 / 1439
+                                  FLAG-BEFORE-PAD | NOT-RAISED-IN-SWEEP      (twin gate 1445)
+    C3   g2-24 Z report           Z-WITH-PAD | Z-AFTER-PAD | Z-BEFORE-PAD |  1449   1450   1357 / 1449
+                                  NOT-COUNTED-IN-SWEEP | OTHER               (twin gate 1454)
+    T    g2-14 timeout X 0        TIMES-OUT | NO-TIMEOUT-BY-W; then HIGH-AT- 1677   1678   1683 / 1677, 1574-1576,
+                                  EVERY-POLL | LOW-AT-EVERY-POLL |           1594-1597, 1603-1607
+                                  DROP-THEN-RISE | OTHER, per acknowledge    (twin gates 1567-1572, 1589)
+    K    g5-4 keep Y option       KEPT | CLEARED | OTHER, per construction   1741   1742   1751 / 1750 (twins 1758)
+    R    g4-14 RDPIN span         SPAN-ACKED | NOT-SPAN-ACKED | ACK-OTHER;   1804   1805   1812 / 1810, 1804
+                                  D: FIRST-PIN|SECOND-PIN|OR-OF-PINS|AND-OF-PINS|OTHER (twin gate 1817-1818)
 
   RIG  (BARE BOARD -- NOTHING ATTACHED; P12, P13, P15, P32, P33)
     P12 the smart pin under test, TT = %00 (output disabled in every smart mode, SD:3796); P13 and P15 plain

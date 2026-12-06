@@ -46,7 +46,9 @@
   REGISTERS  (each versioned in this repository unless marked)
     VO-J-095  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md:148
               (OPEN; the same item as hint g3 3): arm B.
-    g3 6      (hint row, no register id): arm Z, printed, not decided.
+    VO-J-149 to VO-J-151  (rows in the same file as VO-J-095)
+              arm Z 149 (printed, not decided), U 150 and V 151 answer the hint rows below
+    g3 6      (hint row; its VO row is VO-J-149): arm Z, printed, not decided.
     No E-, G- or F- id names these four items.  Related, not answered here: E-082 and G-047
               (engineering/ingestion/SOURCE-ERRATA.md:2482, :2492) and F-729
               (engineering/operations/P2KB-CORRECTION-FINDINGS.md:338), the asynchronous top rate; F-718
@@ -203,7 +205,7 @@
                  periods and word sizes; busy after a buffered word; the twins' blind spots (one offset of one
                  clock; common delays cancel).
 
-  Z  g3 6: RDPIN's Z on the transmitter, a PRINTED SUB-READING with no verdict.  Rows: arm B's BASE and NEG
+  Z  VO-J-149  g3 6: RDPIN's Z on the transmitter, a PRINTED SUB-READING with no verdict.  Rows: arm B's BASE and NEG
      sweeps (Z at every k, every run).  Why no verdict: no source states the transmitter's Z (SD:4707 names only
      C; SD:4684-4714 never names Z), so there is no known-present or known-absent case, and no leg can be built
      on its path; a leg on the receiver would stand in for a reading on the transmitter.  Arm V's receiver rows
@@ -216,7 +218,8 @@
        not excluded: Z before k 20 or after k 147; RQPIN; other words and sizes; whether the transmitter's Z is
                  a shifter, a constant or something else: the values are printed, not interpreted.
 
-  U  g3 16: a WYPIN into a full transmit buffer.  Word engine (P5 the plain monitor): WAITCT1 to T_W, WAITX #0,
+  U  VO-J-150  g3 16: a WYPIN into a full transmit buffer.  Word engine (P5 the plain monitor): WAITCT1
+     to T_W, WAITX #0,
      WYPIN w1 (its issue clock X), then straight-line code (2 clocks each, CSV:42, :173, :243, :284, :365,
      :417; WAITX 2 + D, CSV:290; a cancelled instruction 2, SD:286): GETCT at X+2; TESTP P4 (its IN) at X+22;
      WYPIN w2 at X+28 when 2 or 3 words; RQPIN WC of P4 (busy) at X+48; TESTP P4 at X+52; WYPIN w3 at X+58
@@ -250,7 +253,7 @@
                  one level is taken to hold no frame); an idle that reproduces a whole w2 or w3 frame, gapless,
                  after the located sequence; other sizes and periods.
 
-  V  g3 17: a received word that arrives before the last was read.  Word engine with P5 the receiver (X =
+  V  VO-J-151  g3 17: a received word that arrives before the last was read.  Word engine with P5 the receiver (X =
      $0008_0007, DIRH at T0 + 36); after U's reads: TESTP P4 at X+112 (w2 advanced: IN raised, SD:4696,
      after w2's WYPIN lowered it, SD:3845, :3847); the mid read of P5 at X+118 (RQPIN, no acknowledge) or
      X+122 (RDPIN); RQPIN WC of P4 (busy) at X+316; RDPIN of P5 at X+322 (the end read).  The receiver
@@ -273,14 +276,14 @@
                  V_ARM and V_POS) and U_NEG (one word, for V_NEG) each hold their sequence at one offset, and each
                  row's level before the first start bit (RW_PRE, from sample 32) and after its last stop (RW_AFT,
                  to sample 511) is H (u_idle_h, called from arm_v). Those rows and V's are KIND_WORDS with the same
-                 TX_WORD and X_8 (row setup, lines 654-656), and P4 runs the same instructions to its first WYPIN
-                 (engine set-up, lines 1892-1898; DIRH at 1917). Else V prints INCONCLUSIVE, its legs "not read"
+                 TX_WORD and X_8 (row setup, lines 657-659), and P4 runs the same instructions to its first WYPIN
+                 (engine set-up, lines 1895-1901; DIRH at 1920). Else V prints INCONCLUSIVE, its legs "not read"
                  (the idle line in arm V).
        not excluded: an overrun keyed to an acknowledge (V_ARM reads quietly; the hint's "read" may mean the
                  acknowledge); other gaps between the words; other sizes and periods; a stop-bit check (the
                  receiver's sequence, SD:4729-4736, has none); the idle gate's span. Its before-the-start part begins
                  at sample 32, 16 clocks after P4's DIRH, so the first 16 clocks of P4's pad are not in it, and need
-                 not be: the receiver leaves reset at T0 + 36 (RX_CLKS, line 360), so it frames on no level before
+                 not be: the receiver leaves reset at T0 + 36 (RX_CLKS, line 363), so it frames on no level before
                  then, and P4's pad before that gates nothing V reads. The after-stop part is the dependence no
                  source states: V's rows do not measure it; U_POS and U_NEG do, on the same P4 path (KIND_WORDS),
                  but with P5 a plain monitor there and the receiver in V's rows; no source says P5's role leaves
@@ -298,18 +301,18 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                      outcomes                                  + leg  - leg  control / D2
-    B    VO-J-095 busy clear      BUSY-CLEAR-BEFORE-STOP-END-ISSUE |        1533   1535   1522 / 1408-1414, 1523, 1530
-         against the stop end,    BUSY-CLEAR-AT-STOP-END-ISSUE |                   (not read 1538)
-         cog issue frame          BUSY-CLEAR-AFTER-STOP-END-ISSUE           (f located: gate 1542, loc_b 1454;
-                                  (E in issue clocks; no pad time)          steps 1498, gate 1546)
-    Z    g3 6 transmitter Z       sub-reading, no verdict                   none   none   none / prints 1658-1663
-                                  (printed, not decided)                    (values printed by 1560-1637)
-    U    g3 16 full buffer        REPLACED | KEPT | BOTH-SENT | OTHER       1756   1766   1767 / 1740-1741, 1778
-                                                                            (not read 1754, 1761, 1764;
-                                                                            classes 1772-1790)
-    V    g3 17 receive overrun    OVERWRITES | HOLDS-UNREAD | OTHER         1851   1852   1841, 1853-1856 / 1837, 1870
-                                                                            (capture control 1841, then idle gate
-                                                                            1842-1849; legs "not read" 1858-1860)
+    B    VO-J-095 busy clear      BUSY-CLEAR-BEFORE-STOP-END-ISSUE |        1536   1538   1525 / 1411-1417, 1526, 1533
+         against the stop end,    BUSY-CLEAR-AT-STOP-END-ISSUE |                   (not read 1541)
+         cog issue frame          BUSY-CLEAR-AFTER-STOP-END-ISSUE           (f located: gate 1545, loc_b 1457;
+                                  (E in issue clocks; no pad time)          steps 1501, gate 1549)
+    Z    g3 6 transmitter Z       sub-reading, no verdict                   none   none   none / prints 1661-1666
+                                  (printed, not decided)                    (values printed by 1563-1640)
+    U    g3 16 full buffer        REPLACED | KEPT | BOTH-SENT | OTHER       1759   1769   1770 / 1743-1744, 1781
+                                                                            (not read 1757, 1764, 1767;
+                                                                            classes 1775-1793)
+    V    g3 17 receive overrun    OVERWRITES | HOLDS-UNREAD | OTHER         1854   1855   1844, 1856-1859 / 1840, 1873
+                                                                            (capture control 1844, then idle gate
+                                                                            1845-1852; legs "not read" 1861-1863)
 
   RIG  (P4 AND P5 ON THE BARE BOARD -- NO WIRE, NOTHING ATTACHED)
     P4 and P5 only.  P4: the transmitter, or a plain output in STEP rows.  P5: a plain input with A = relative

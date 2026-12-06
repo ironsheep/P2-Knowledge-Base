@@ -38,6 +38,8 @@
   REGISTERS  (each versioned in this repository unless marked)
     VO-J-094  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
               arm P answers it: GETPTR after a block wrap.  No E-, G- or F- id names it or any hint item below.
+    VO-J-115 to VO-J-125  (rows in that same file, one per arm)
+              arm U 115, M 119, T 120, R 121, K 122 and L 125 answer the hint rows below
     EF-057, EF-073, EF-084, EF-086, EF-141, EF-143, EF-144, EF-149, EF-186, EF-208, EF-217
               engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
               accepted entries a leg or the rig relies on, named per arm below: P EF-149; T EF-073, EF-084,
@@ -99,7 +101,8 @@
                  The - leg's GETPTR advance after RFLONG extends XF-019 and is unmeasured: if it fails, the arm
                  is NO VERDICT, and that failure is not an answer about the wrap.
 
-  U  g4 4 rdfast-unaligned (remainder: the unaligned start).  Engine eua: RDFAST D,S blocking, 80 RFBYTEs each
+  U  VO-J-115  g4 4 rdfast-unaligned (remainder: the unaligned start).  Engine eua: RDFAST D,S blocking,
+     80 RFBYTEs each
      written to a hub record, POLLFBW, GETPTR.  Arm: D = 1, S = B + u, u = 1, 2, 3.  RUNS per case.
        outcomes  per u, the 80 bytes read (j = 0..79, offsets from B): END-OF-BLOCK-TO-BASE (u..63, then 0, 1, ..)
                  / 64-BYTES-TO-START (u..u+63, then u, u+1, ..) / 64-BYTES-TO-BASE (u..u+63, then 0, 1, ..) /
@@ -113,7 +116,8 @@
                  aligned; any start phase in the hub rotation other than the one a fresh cog's RDFAST falls on
                  (the phase is not varied); an unaligned start (B + 1..3) of anything but RDFAST.
 
-  T  g3 24 hubset-timing (remainder only: an early read "takes nothing").  The study row finds HUBSET's clocks
+  T  VO-J-120  g3 24 hubset-timing (remainder only: an early read "takes nothing").  The study row finds
+     HUBSET's clocks
      and the no-wait forms' 2 clocks agreed by CSV:265, CSV:250-251 and SD:3043, and the zero read by EF-073; only
      whether that early read advances the FIFO is open.  So no HUBSET is executed: no clock, debug, protect,
      filter, reboot or seed form runs.  Engine etn: a hub read (fixes the cog's place in the hub rotation), WAITX
@@ -130,7 +134,8 @@
        not excluded: an early read at any delay but the one tried (the RFLONG at once after the RDFAST, no
                  instruction between); an early RFBYTE or RFWORD (only RFLONG is read); a block count other than 0.
 
-  R  g1 hub_fifo single-RDLONG (remainder: a single RDLONG; block moves are SD:3257).  Engine erd: a hub read,
+  R  VO-J-121  g1 hub_fifo single-RDLONG (remainder: a single RDLONG; block moves are SD:3257).  Engine
+     erd: a hub read,
      RDFAST #0,B (blocking), WAITX w, then GETCT / RDLONG of a long outside B / GETCT, or GETCT / SETQ #11 /
      RDLONG (a 12-long block, also outside B) / GETCT.  Clocks = GETCT to GETCT.  Late = w + 200 (200 is a
      multiple of 8, so the same hub phase) when the FIFO, never read, has filled and stopped (SD:3015).
@@ -145,7 +150,7 @@
                  RDFAST at all (SD:3005, :3015: a FIFO not loading leaves random access its full opportunity).
        not excluded: a FIFO still loading at the late point (the - leg would then show it, and fail).
 
-  K  g2 2 unaligned-block-read (remainder: the block read; the single read is CSV:178's note and EF-186).
+  K  VO-J-122  g2 2 unaligned-block-read (remainder: the block read; the single read is CSV:178's note and EF-186).
      Engine ebk: a hub read, WAITX k (k = 0..7), GETCT, SETQ #11 + RDLONG (12 longs) or one RDLONG, GETCT.
      K is a 32-byte-aligned buffer.  Blocks at K + u, u = 0..4; single reads at K and K + 1.  RUNS.
        outcomes  per u = 1..3 against u = 0 at the same k: SAME (equal at every k) / LONGER-EVERY-PHASE (longer
@@ -162,7 +167,7 @@
        not excluded: a block size other than 12 longs; a K alignment other than 32 bytes (K is 32-byte aligned;
                  the same blocks at another alignment are not run).
 
-  L  g4 25 setq2-wrlong-lut-events.  Engine ele: WRLUT fills LUT $100..$107 and $1F8..$1FF, then SETSE1 cfg
+  L  VO-J-125  g4 25 setq2-wrlong-lut-events.  Engine ele: WRLUT fills LUT $100..$107 and $1F8..$1FF, then SETSE1 cfg
      (this clears SE1, SD:2242), POLLSE1 WC (c0), the action, POLLSE1 WC (c1), POLLSE1 WC (c2), then a SETQ2
      WRLONG read-back of LUT $1FC..$1FF and $100..$103.  cfg: %0_0000 this cog reads LUT $1FC, %0_0011 reads
      $1FF, %0_0100 writes $1FC, %0_0111 writes $1FF (SD:2246-2247).  RUNS per case.  c0, c1, c2 are each one
@@ -202,7 +207,8 @@
                  (no companion cog runs); a block that ends below $1FF (every named-address block ends at $1FF;
                  a block past $1FF wraps, EF-141, and is not run); a block count other than 3 and 5.
 
-  M  g5 18 rfbyte-after-wrfast (remainder: the misuse reads and writes; FBLOCK #0 is inferable from SD:3020 and
+  M  VO-J-119  g5 18 rfbyte-after-wrfast (remainder: the misuse reads and writes; FBLOCK #0 is inferable from
+     SD:3020 and
      not run).  Engine emu writes a hub mark, then by mode; W and R are 64-byte-aligned hub buffers (W long i
      holds $7E00_0000 + i before each run).  RUNS per mode.
      M1  arm: WRFAST #0,W, RFLONG v WZ, GETPTR, WFLONG A1, WFLONG A2, then RDFAST #0,R (it waits for the WRFAST
@@ -227,17 +233,17 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                       outcomes                                  + leg line   - leg line   controls line
-    P    VO-J-094                  WRAPPED | LINEAR | OTHER                  902          903          904
-    U    g4-4 rdfast-unaligned     END-OF-BLOCK-TO-BASE | 64-BYTES-TO-START  1080         1081         1085 (D2)
+    P    VO-J-094                  WRAPPED | LINEAR | OTHER                  908          909          910
+    U    g4-4 rdfast-unaligned     END-OF-BLOCK-TO-BASE | 64-BYTES-TO-START  1086         1087         1091 (D2)
                                    | 64-BYTES-TO-BASE | NO-WRAP | OTHER
-    T    g3-24 hubset-timing       TAKES-NOTHING | CONSUMED-ONE | OTHER      1193         1194         1198 (D2)
-    R    g1 hub_fifo single        DELAYED | NOT-DELAYED | OTHER             1312         1313         1317 (D2)
-    K    g2-2 unaligned-block      SAME | LONGER-EVERY-PHASE | LONGER-SOME-  1478         1479         1489 (D2)
+    T    g3-24 hubset-timing       TAKES-NOTHING | CONSUMED-ONE | OTHER      1199         1200         1204 (D2)
+    R    g1 hub_fifo single        DELAYED | NOT-DELAYED | OTHER             1318         1319         1323 (D2)
+    K    g2-2 unaligned-block      SAME | LONGER-EVERY-PHASE | LONGER-SOME-  1484         1485         1495 (D2)
                                    PHASES | OTHER
-    L    g4-25 setq2-lut-events    EVENT | NO-EVENT | LATE-EVENT |           1677         1678         1679, 1680 (D2)
+    L    g4-25 setq2-lut-events    EVENT | NO-EVENT | LATE-EVENT |           1683         1684         1685, 1686 (D2)
                                    EVENT-TWICE per case; S1, S2 sub-readings
-    M    g5-18 rf-after-wrfast     M1 TAKES-NOTHING | TAKES-ONE | OTHER |    1887 (M1),   1888 (M1),   1891; 1907 (D2)
-                                   STALLS; M2 WRITE-AT-n | ELSEWHERE-IN-W |  1889 (M2)    1890 (M2)
+    M    g5-18 rf-after-wrfast     M1 TAKES-NOTHING | TAKES-ONE | OTHER |    1893 (M1),   1894 (M1),   1897; 1913 (D2)
+                                   STALLS; M2 WRITE-AT-n | ELSEWHERE-IN-W |  1895 (M2)    1896 (M2)
                                    NO-WRITE-SEEN | STALLS, reads as M1
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)

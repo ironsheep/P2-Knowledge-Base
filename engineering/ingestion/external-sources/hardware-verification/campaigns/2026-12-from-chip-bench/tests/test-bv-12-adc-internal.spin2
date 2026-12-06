@@ -44,6 +44,8 @@
               (OPEN): arm Y.  It names P4; this program uses P32 (the campaign's pin plan).
     VO-X-002  the same file, :208 (CATALOGED): the pin-to-pin spread against a group-independent external
               reference.  Arm SP measures each pin's own GIO and VIO readings only; VO-X-002 stays open.
+    VO-J-152 to VO-J-156  (rows in the same file as VO-J-092)
+              arm SP 152, D 153, S 154, F and L 155, C 156 (printed only) answer the hint rows below
     No E-, G- or F- id names the other five items.
     EF-012, EF-024, EF-057, EF-095, EF-097, EF-105, EF-217, EF-218, EF-230, EF-231, EF-241
               engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
@@ -138,7 +140,8 @@
     before and high after (SD:3706: IN returns the pin's read state), the sweep is monotone (0 .. 0 then 1 .. 1,
     or all 1, or all 0), every twin equal and the stamps hold.  Its knee is printed; nothing is gated on it.
 
-  ARM F  g5-9 sinc_raw_bitstream_pins_the_first_window (first part).  P32, W_ADC_G, raw X %11_0101; WRPIN and
+  ARM F  VO-J-155  g5-9 sinc_raw_bitstream_pins_the_first_window (first part).  P32, W_ADC_G, raw X %11_0101;
+    WRPIN and
     WXPIN at frames -16 and -14, TESTP of IN in reset at -2 (printed), DIRH at frame 0, TESTP at f = 2, 4 .. 75,
     each with a twin.
       looks for   the first f at which IN reads high.
@@ -155,7 +158,8 @@
       control     CAP-T; stamps; words.
       not excluded  periods other than 32; TESTP's instant in its 2 clocks; a Y left on P32 (WXPIN reloads, SD:4264).
 
-  ARM L  g5-9 (second part).  The F rows' path with an acknowledge: DIRH at 0, AKPIN at frame A = F - 16 .. F + 8
+  ARM L  VO-J-155  g5-9 (second part).  The F rows' path with an acknowledge: DIRH at 0, AKPIN at frame
+    A = F - 16 .. F + 8
     (F from arm F, exact, at least 20), TESTP at frame F + 14 (before the next window ends near F + 32, SD:4264),
     each A with a twin and a release twin (TESTP at F + 15).  Rows run in this order: the sweep, the legs, then
     the sub-readings, so an engine lost in a sub-reading row cannot void a leg.
@@ -188,7 +192,8 @@
     after its edge in C2 (the same pin, the same instruction, 13 clocks apart: BV-11's K2 method), every twin
     moves each edge exactly +1, the capture ran out (XFI, SD:2182) and the stamps hold.
 
-  ARM D  g1 counter_starts_at_dir.  P32 and P33, W_ADC_G, SINC2 filtering X %01_0110 (64 clocks, SD:4264; one
+  ARM D  VO-J-153  g1 counter_starts_at_dir.  P32 and P33, W_ADC_G, SINC2 filtering X %01_0110 (64 clocks,
+    SD:4264; one
     of the hint's three sub-modes, chosen so that a window running from the setup could not end before the
     AKPIN after DIRH), read by the capture above (lane 0 P32's IN, lane 1 P33's IN, SD:3706).  Frame 0 is sample
     64 (T0 + 64) plus the capture's fixed start offset.  Every row acknowledges each pin just after its DIRH, so
@@ -218,7 +223,8 @@
       not excluded  raw and SINC3 sub-modes; DIRH with SETQ spans; periods other than 64; an IN path delay that
                   differs between pins (it is part of B, the same in every row).
 
-  ARM S  g1 sinc3_integrators (PARTLY).  P36, W_OUTA (A = this pin's OUT bit, SD:3740; a constant digital input;
+  ARM S  VO-J-154  g1 sinc3_integrators (PARTLY).  P36, W_OUTA (A = this pin's OUT bit, SD:3740; a constant
+    digital input;
     SD:4262 samples A every clock), X %10_0101 (S3, SINC3) or %01_0101 (S2, SINC2 filtering), 32 clocks.  One
     engine run: OUT high, DIRH, AKPIN, SETSE1, 9 reports (WAITSE1, RDPIN, GETCT); OUT low, DIRL, 200 clocks; start
     2 the same; DIRL, 1000 clocks, start 3 (sub-reading).
@@ -236,7 +242,7 @@
       not excluded  the cause of a difference (integrator state carried, or a window phase moved by the start);
                   a pin input from its ADC; holds other than 200 and 1000 clocks; SINC2 sampling (%00).
 
-  ARM SP  g1 adc_per_pin_spread (PARTLY: EF-024 covers one pin's error; the pin-to-pin part is open).  Spans
+  ARM SP  VO-J-152  g1 adc_per_pin_spread (PARTLY: EF-024 covers one pin's error; the pin-to-pin part is open).  Spans
     P0-P15 and P32-P47 (base | 15 << 6 in a register, CSV:240-243, :373-374), SINC2 sampling X %00_1100 (4096
     clocks, 13 bits, SD:4361-4364).  Not the hint's 8192 clocks (14 bits, SD:4367-4370), as an unsourced
     precaution: no line states whether a full-scale (Z1) sum at 8192 clocks fits its sample (the next row,
@@ -262,7 +268,7 @@
                   periods; temperature; other chips; the spread hint's nulls at 1/gain, which need a DAC jumper
                   no program here covers.
 
-  ARM C  g5-26 rdpin_rqpin_wc (PARTLY: EF-230 covers %11010).  P32, W_ADC_G and W_ADC_V, each sub-mode at 32
+  ARM C  VO-J-156  g5-26 rdpin_rqpin_wc (PARTLY: EF-230 covers %11010).  P32, W_ADC_G and W_ADC_V, each sub-mode at 32
     clocks; 20 reads, each a WAITSE1 (an IN rise seen) then RQPIN WC then RDPIN WC; the first 4 are skipped and
     16 counted.  The loop takes about 42 clocks against a 32-clock window, so the 16 reads are not 16 windows.
     Printed: per sub-mode and reference, the counts of C = 1 and of C = Z[31] for each read, and of Z[31] = 1.
@@ -285,20 +291,20 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm    row                       outcomes                                  + leg  - leg  control / D2
-    Y      VO-J-092 raw WYPIN Y      AS-SD | X-PERIOD | OTHER |                1337   1336   1335 / 1245, 1249
-                                     NO-WINDOW-IN-LIMIT, per Y; summary        (- leg = control rows; twin gate 1243)
-    CAP-T  capture control F, L      held | FAILED; gates F and L              -      -      1418
-    F      g5-9 first IN rise        KNEE-AT-F | HIGH-FROM-FIRST-READ |        1477   1478   1476 / 1499
-                                     NOT-RAISED-IN-SWEEP | OTHER               (twin gate 1472)
-    L      g5-9 early acknowledge    CLEARS-BEFORE-KNEE | CLEARS-FROM-KNEE |   1566   1567   1565 / 1601
-                                     CLEARS-AFTER-KNEE | CLEARED-THROUGHOUT |  (twin gate 1561)
+    Y      VO-J-092 raw WYPIN Y      AS-SD | X-PERIOD | OTHER |                1343   1342   1341 / 1251, 1255
+                                     NO-WINDOW-IN-LIMIT, per Y; summary        (- leg = control rows; twin gate 1249)
+    CAP-T  capture control F, L      held | FAILED; gates F and L              -      -      1424
+    F      g5-9 first IN rise        KNEE-AT-F | HIGH-FROM-FIRST-READ |        1483   1484   1482 / 1505
+                                     NOT-RAISED-IN-SWEEP | OTHER               (twin gate 1478)
+    L      g5-9 early acknowledge    CLEARS-BEFORE-KNEE | CLEARS-FROM-KNEE |   1572   1573   1571 / 1607
+                                     CLEARS-AFTER-KNEE | CLEARED-THROUGHOUT |  (twin gate 1567)
                                      NOT-CLEARED-IN-SWEEP | OTHER
-    D      g1 counter starts at DIR  STARTS-AT-DIRH | FOLLOWS-SETUP | OTHER,   1843   1844   1842 / 1869
-           (SINC2 filtering, 64)     each against B (TOGETHER's KD)            (CAP-S 1834; twin gate 1864)
-    S3/S2  g1 sinc3 integrators      FIRST-REPORT-REPEATS |                    2011   2012   2010 / 2018
+    D      g1 counter starts at DIR  STARTS-AT-DIRH | FOLLOWS-SETUP | OTHER,   1849   1850   1848 / 1875
+           (SINC2 filtering, 64)     each against B (TOGETHER's KD)            (CAP-S 1840; twin gate 1870)
+    S3/S2  g1 sinc3 integrators      FIRST-REPORT-REPEATS |                    2017   2018   2016 / 2024
                                      FIRST-REPORT-DIFFERS
-    SP     g1 per-pin spread         PINS-DIFFER | PINS-OVERLAP, per           2281   2282   2280 / 2194
-                                     reference                                 (bracket 2278)
+    SP     g1 per-pin spread         PINS-DIFFER | PINS-OVERLAP, per           2287   2288   2286 / 2200
+                                     reference                                 (bracket 2284)
     C      g5-26 RDPIN / RQPIN WC    printed only                              -      -      -
 
   RIG  (BARE BOARD -- NOTHING ATTACHED; P0-P15 and P32-P47; the single-pin arms use P32, P33, P36, P38)

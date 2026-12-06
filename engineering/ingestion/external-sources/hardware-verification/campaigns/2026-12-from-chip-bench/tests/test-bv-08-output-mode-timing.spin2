@@ -54,6 +54,8 @@
     VO-J-096, VO-J-093
               engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
               (:149, :146): the questions arms W and S answer
+    VO-J-133 to VO-J-138  (rows in that same file)
+              arm N 133, I 134, G 135 and 136, Z 137 and P 138 answer the hint rows below
     No E-, G- or F- id names these VO rows or hint items.  Related: F-707 and F-710
               (engineering/operations/P2KB-CORRECTION-FINDINGS.md: an NCO phase written in reset, EF-232; the
               NCO period, EF-235); G-006 (engineering/ingestion/KNOWLEDGE-GAPS.md: an NCO with Y = 0, answered by
@@ -186,7 +188,8 @@
                  the WYPIN together, so whether the grid follows the DIRH or the WYPIN is read from the sweep
                  (SYNCED against FROM-WYPIN), not from the twin; a fixed WYPIN frame offset stays in the lead.
 
-  N  g2 20 nco_frequency_output_is_registered: does an NCO frequency pin show a set Z[31] before its first add?
+  N  VO-J-133 / g2 20 nco_frequency_output_is_registered: does an NCO frequency pin show a set Z[31] before
+     its first add?
      Per base period X[15..0] = 1, 2, 4, 16, with Y written in reset (EF-011: the NCO is order-safe) and DIRH
      (DRVL) at rel 64:
        N7  phase $7FFF (X[31..16], written to Z[31..16] by WXPIN "even during reset", SD:4006), Y = $0001_0000:
@@ -212,7 +215,7 @@
        not excluded: other phases and Y; NCO duty; when the pad follows later adds; the twins' blind spots, here:
                  one offset of one clock of the DIRH, the only action.
 
-  I  g2 21 output_modes_in_leads_the_pin: does IN rise before, with or after the pad edge another pin sees?
+  I  VO-J-134 / g2 21 output_modes_in_leads_the_pin: does IN rise before, with or after the pad edge another pin sees?
      Row sets, DIRH (DRVL) at rel 64, WYPIN at rel 128 (sawtooth: 132 and 140), base period 4; each set a triple
      with P5 unfiltered, then a FILTERED row, the same with P5's A through filt0 (SD:3762); in every row P7 is a
      second unfiltered reader of P4's pad (A = relative -3, SD:3741: lane 3, so the marker control reads lane 2):
@@ -257,7 +260,8 @@
                  other base periods and counts; PWM triangle and NCO duty; the twins' blind spots, here: a delay
                  common to F and P cancels in the lag.
 
-  G  g5 6 nco_wxpin_while_running and g5 11 wxpin_with_a_new_period_on_running: when does a new base period,
+  G  VO-J-135, VO-J-136 / g5 6 nco_wxpin_while_running and g5 11 wxpin_with_a_new_period_on_running:
+     when does a new base period,
      written by WXPIN to a running pin, take effect?
      Rows, DIRH (DRVL) at rel 64, WYPIN at rel 128, WXPIN at rel 192 + w, each a triple:
        T  transition, X 8 -> 2, Y = 24 transitions, w = 0..8.  E(w) = rel of the last pad edge (the train's end).
@@ -310,7 +314,7 @@
                  the DIRH, the WYPIN and the WXPIN together, so the WXPIN's place in the old period is moved by
                  the sweep only.
 
-  Z  g3 19 nco_frequency_and_nco_duty_keep_z: does a running NCO pin's Z[31:16] survive DIRL?
+  Z  VO-J-137 / g3 19 nco_frequency_and_nco_duty_keep_z: does a running NCO pin's Z[31:16] survive DIRL?
      Per mode (frequency, duty), X = 16, Y = $8000_0000 written in reset, so Z alternates $0000_0000 and
      $8000_0000 at each add (Z[15:0] stays 0): a Z cycle of 32 clocks (EF-235: X x 2^32 / Y):
        M       DIRH at rel 64, DIRL at rel 192 + dl, DIRH again at rel 288; dl = 0..31, one clock apart, so the
@@ -354,7 +358,8 @@
                  no Y reset; a Y lost there reads as no IN, OTHER); the twins' blind spots, here: the twin moves
                  both DIRHs and the DIRL together.
 
-  P  g5 20 p_transition_rdpin_reads_1_after_any: what do RQPIN and RDPIN read from a transition pin after a train?
+  P  VO-J-138 / g5 20 p_transition_rdpin_reads_1_after_any: what do RQPIN and RDPIN read from a transition
+     pin after a train?
      Rows: transition, X = 4, DIRH (DRVL) at rel 64, WYPIN at rel 128 of Y = 3 (ends high) and Y = 4 (ends low);
      a third row with no WYPIN; a fourth, the GAP row, as Y = 3 with RDPIN where the others have their first
      RQPIN.  After the capture: RQPIN (Z1, C), TESTP P4 (IN1), TESTP P5 (the pad), RDPIN (Z2, C), WAITX 8, TESTP
@@ -425,16 +430,16 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it; twin steps at tw())
     arm  row                       outcomes                                  + leg  - leg  control / D2
-    K    capture control           held | FAILED                             -      -      1530, 1531
-    W    VO-J-096 / g1             SYNCED | FROM-WYPIN | OTHER, per mode, X  1757   1758   1759 / 1708
-    N    g2 20                     WAITS-FOR-ADD | BEFORE-ADD | OTHER, per X 1898   1899   1900 / 1893
-    I    g2 21                     AHEAD | TOGETHER | BEHIND, per mode       2197   2198   2199 / 2006
-    G T  g5 11 transition          FINISHES-PERIOD | RESTARTS-AT-WXPIN |     2654   2655   2656 / 2609
-    G P  g5 11 pulse/cycle         OTHER, per T, P and N, each gated by its  2657   2658   2659 / 2609
-    G N  g5 6 NCO frequency        own legs and control                      2660   2661   2662 / 2609
-    Z    g3 19                     KEPT | ZEROED | OTHER, per mode           2930   2931   2932 / 2792, 2865
-    P    g5 20                     FIXED-VALUE | FOLLOWS-LEVEL | OTHER       3030   3031   3032 / 3028
-    S    VO-J-093 / g5 5           STAYS-LOW | GOES-HIGH                     3106   3107   3108 / 3066
+    K    capture control           held | FAILED                             -      -      1535, 1536
+    W    VO-J-096 / g1             SYNCED | FROM-WYPIN | OTHER, per mode, X  1762   1763   1764 / 1713
+    N    g2 20                     WAITS-FOR-ADD | BEFORE-ADD | OTHER, per X 1903   1904   1905 / 1898
+    I    g2 21                     AHEAD | TOGETHER | BEHIND, per mode       2202   2203   2204 / 2011
+    G T  g5 11 transition          FINISHES-PERIOD | RESTARTS-AT-WXPIN |     2659   2660   2661 / 2614
+    G P  g5 11 pulse/cycle         OTHER, per T, P and N, each gated by its  2662   2663   2664 / 2614
+    G N  g5 6 NCO frequency        own legs and control                      2665   2666   2667 / 2614
+    Z    g3 19                     KEPT | ZEROED | OTHER, per mode           2935   2936   2937 / 2797, 2870
+    P    g5 20                     FIXED-VALUE | FOLLOWS-LEVEL | OTHER       3035   3036   3037 / 3033
+    S    VO-J-093 / g5 5           STAYS-LOW | GOES-HIGH                     3111   3112   3113 / 3071
 
   RIG  (BARE BOARD -- P4, P5, P6 AND P7 ONLY, NOTHING ATTACHED, NO WIRES)
     P4 = PIN_SUT: the pin under test.  Plain in arm K (driven low, then high); otherwise a smart output mode with

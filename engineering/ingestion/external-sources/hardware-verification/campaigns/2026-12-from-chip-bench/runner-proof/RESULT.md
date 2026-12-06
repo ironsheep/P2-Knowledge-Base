@@ -217,3 +217,30 @@ after, every report line is present and the counts match. The workaround holds o
   attempt 2 records it). `-V` measured on the Mac: `PNut-TS: v1.55.12`.
 - The `wc -c`, `awk` and `tr` output formats on BSD (the code strips `wc`'s padding
   and does not rely on a particular awk beyond `-F` and `-v`).
+
+## Staged manifests through the stubs (2026-12-06)
+
+The earlier stub suite lived in a scratchpad that has since been cleared. Two minimal stubs were rebuilt for this
+check, in the scratchpad `stubB/bin/`:
+- `pnut-ts` prints a version for `-V` and otherwise writes a 100-byte file to `-o`.
+- `pnut-term-ts` answers `--version` and `-n`. On a headless run it writes a log holding the terminal's END
+  detection line, then exits 0.
+
+Setup: a copy of `bench/run-bench.sh`, the staged `manifest-group-a.txt` and `manifest-group-b.txt`, and every
+`tests/*.spin2` went into a fresh folder. The stubs were put first on `PATH`.
+
+`bash run-bench.sh manifest-group-a.txt` (exit 0):
+- built all 17 sources, and ran lines 24-40 in order, ending with BV-02-b;
+- recorded 17 `PASS: END found` rows;
+- printed `Group A is done. Group B wire list:`, then `# wire: P0 - P2`, then `Fit the Group B wires, then run:
+  bash run-bench.sh manifest-group-b.txt`.
+
+It never built or loaded BV-15; `run-summary.md` has no BV-15 line.
+
+`bash run-bench.sh manifest-group-b.txt` (exit 0):
+- printed the wire list;
+- built and ran only line 20 (BV-15), with a PASS row;
+- printed `leave the wires fitted until the Group B results are read`.
+
+So Group B can start only on its own restart, after Group A has printed the wire list. This exercises the runner's
+branching on the staged files only. The terminal and the compiler were stubs.

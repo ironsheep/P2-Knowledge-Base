@@ -57,12 +57,14 @@
   hint's value or carries one, and no outcome is predicted from a hint.
 
   REGISTERS  (each versioned in this repository unless marked)
-    No VO row, and no E-, G- or F- id, names these five hint items.  Related, each about a WRPIN to a running pin
-    or about WRPIN #0:
+    The VO rows below name these five hint items; no E-, G- or F- id does.  Related, each about a WRPIN
+    to a running pin or about WRPIN #0:
     E-055     engineering/ingestion/SOURCE-ERRATA.md (a live WRPIN on a USB pair; decided by EF-093)
     G-027     engineering/ingestion/KNOWLEDGE-GAPS.md (whether a new WRPIN reconfigures a running USB pin)
     F-701     engineering/operations/P2KB-CORRECTION-FINDINGS.md ("WRPIN #0 resets", sourced to EF-012)
     VO-J-032  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (EF-093)
+    VO-J-139 to VO-J-143  (rows in the same file as VO-J-032)
+              arm E 139, D 140, A 141, B 142 and C 143 answer the five hint rows
     EF-011, EF-012, EF-057, EF-093, EF-095, EF-105, EF-149, EF-216, EF-217, EF-218, EF-221, EF-232, EF-247
               engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
               accepted entries a leg or the rig relies on, named where used: A EF-221, EF-232 (corroboration of
@@ -408,22 +410,22 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                         outcomes                                  + leg  - leg  control / D2
-    K    capture first               (a gate, no reading)                      1550   1554   1558
-         K single (C's marker)       (a gate for arm C)                                      1571
-    A    g5 25 WRPIN D[0] = 1        MODE-NOT-WRITTEN | MODE-WRITTEN | OTHER   1634   1635   1630 / 1636
-    B    g3 18 off pin, Y and X      WRITE-IN-FORCE | WRITE-NOT-IN-FORCE |     1848   1849   1845 / 1833
-                                     OTHER, per variant                        1853   1854   (X variant)
-                                     (conditions 1856, 1857, read at 1866; their capture controls in 1845)
-    C    g3 25 acknowledge to IN     lag: UNIFORM-LAG | LAG-DIFFERS;           2107   2109   2104 / 1993
-                                     poll: LOW-AT-DOCUMENTED-POLL |            (steps 1981, read at 2125)
+    K    capture first               (a gate, no reading)                      1552   1556   1560
+         K single (C's marker)       (a gate for arm C)                                      1573
+    A    g5 25 WRPIN D[0] = 1        MODE-NOT-WRITTEN | MODE-WRITTEN | OTHER   1636   1637   1632 / 1638
+    B    g3 18 off pin, Y and X      WRITE-IN-FORCE | WRITE-NOT-IN-FORCE |     1850   1851   1847 / 1835
+                                     OTHER, per variant                        1855   1856   (X variant)
+                                     (conditions 1858, 1859, read at 1868; their capture controls in 1847)
+    C    g3 25 acknowledge to IN     lag: UNIFORM-LAG | LAG-DIFFERS;           2109   2111   2106 / 1995
+                                     poll: LOW-AT-DOCUMENTED-POLL |            (steps 1983, read at 2127)
                                      LOW-ONLY-AFTER-DOCUMENTED-POLL | MIXED
-    D    g5 3 same-mode WRPIN        SAME-MODE-WRPIN-NO-RESTART |              2341   2344   2334 / 2277
-                                     SAME-MODE-WRPIN-RESTARTS |                (fall steps 2287;
-                                     SAME-MODE-WRPIN-STOPS | OTHER | MIXED     pad-compare step 2347)
-    E    g2 22 NCO frequency         MOVES-BETWEEN-RISES | HELD-BETWEEN-RISES  2636   2640   2642 / 2648
+    D    g5 3 same-mode WRPIN        SAME-MODE-WRPIN-NO-RESTART |              2343   2346   2336 / 2279
+                                     SAME-MODE-WRPIN-RESTARTS |                (fall steps 2289;
+                                     SAME-MODE-WRPIN-STOPS | OTHER | MIXED     pad-compare step 2349)
+    E    g2 22 NCO frequency         MOVES-BETWEEN-RISES | HELD-BETWEEN-RISES  2638   2642   2644 / 2650
                                      | CONSTANT                                (+ leg: instrument, repository)
-         g2 22 PWM saw, pulse        printed sub-reading, no verdict           none   none   none / prints 2591, 2593
-         g2 22 NCO phase write       printed sub-reading, no verdict           none   none   none / prints 2668
+         g2 22 PWM saw, pulse        printed sub-reading, no verdict           none   none   none / prints 2593, 2595
+         g2 22 NCO phase write       printed sub-reading, no verdict           none   none   none / prints 2670
 
   RIG  (BARE BOARD -- P8..P11, NOTHING ATTACHED)
     P8 the smart pin under test; P9 its reference or a plain marker; P10 and P11 in no smart mode with A = relative

@@ -50,7 +50,9 @@
   number or carries one.
 
   REGISTERS  (each versioned in this repository unless marked)
-    No VO row, and no E-, G- or F- id, names these four hint items.  Related, about the XMT flag and the
+    VO-J-129 to VO-J-132  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              arms S and P 129 (the S/P row), F 130, X 131 and Z 132 answer the hint rows below
+    The VO rows above name these four hint items; no E-, G- or F- id does.  Related, about the XMT flag and the
     XZERO / XCONT wait: E-050, E-061 (engineering/ingestion/SOURCE-ERRATA.md) and F-686
     (engineering/operations/P2KB-CORRECTION-FINDINGS.md), each resting on EF-195 .. EF-197.
     EF-020, EF-057, EF-149, EF-195, EF-196, EF-197, EF-216, EF-217, EF-218, EF-225, EF-244
@@ -417,21 +419,21 @@
        more than 32 rollovers; the XRL part of the hint (see WHY); in Z3, the twins' blind spots (TWINS AND
        STEPS): one offset of one clock only.
 
-  ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it; steps 1/0 judged at 790)
+  ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it; steps 1/0 judged at 792)
     arm  row                       outcomes                                  + leg  - leg  control / D2
-    S    g1 idle start             SAME-START | LATER-START | EARLIER-START  1165   1167   1168 / 1074, 1077
-                                                                             (twin gate 1077)
-    P    g1 idle phase             KEEPS-PHASE | ZEROES-PHASE |              1356   1357   1358 / 1362, 1412
-                                   ZEROED-AFTER-SETXFRQ | OTHER              (start-clock 1366-1368, gates 1401-1403)
-                                                                             (twins 1367, 1369-1370, gates 1405-1412)
-    F    g1 setxfrq mid-command    MID-COMMAND | NOT-MID-COMMAND | OTHER     1568   1569   1570 / 1591, 1597
-                                                                             (twins 1566, gate 1597)
-    X    g1 pollxmt next clock     NONE-LOST | LOST | TWICE, per variant     1710   1712   1713 / 1784
-                                                                             (LOST, TWICE: 1756-1760, gate 1765)
-    Z1   g3-21 XSTOP               RAISES-XFI | NO-XFI                       1951   1952   1955 / 1965, 1974
-    Z2   g3-21 XINIT over buffer   RAISES-XMT | NO-XMT                       1990   1992   1996 / 2008
-    Z3   g3-21 rate > $8000_0000   SAME-RATE | SLOWER | FASTER |             2038   2039   2042 / 1863
-                                   NO-XFI-IN-WINDOW, per value               (D2 also the + leg; twin gate 1863)
+    S    g1 idle start             SAME-START | LATER-START | EARLIER-START  1167   1169   1170 / 1076, 1079
+                                                                             (twin gate 1079)
+    P    g1 idle phase             KEEPS-PHASE | ZEROES-PHASE |              1358   1359   1360 / 1364, 1414
+                                   ZEROED-AFTER-SETXFRQ | OTHER              (start-clock 1368-1370, gates 1403-1405)
+                                                                             (twins 1369, 1371-1372, gates 1407-1414)
+    F    g1 setxfrq mid-command    MID-COMMAND | NOT-MID-COMMAND | OTHER     1570   1571   1572 / 1593, 1599
+                                                                             (twins 1568, gate 1599)
+    X    g1 pollxmt next clock     NONE-LOST | LOST | TWICE, per variant     1712   1714   1715 / 1786
+                                                                             (LOST, TWICE: 1758-1762, gate 1767)
+    Z1   g3-21 XSTOP               RAISES-XFI | NO-XFI                       1953   1954   1957 / 1967, 1976
+    Z2   g3-21 XINIT over buffer   RAISES-XMT | NO-XMT                       1992   1994   1998 / 2010
+    Z3   g3-21 rate > $8000_0000   SAME-RATE | SLOWER | FASTER |             2040   2041   2044 / 1865
+                                   NO-XFI-IN-WINDOW, per value               (D2 also the + leg; twin gate 1865)
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
     No pin instruction anywhere; every streamer command is mode $4000 with no DAC channel and no pin output

@@ -1,0 +1,40 @@
+# Group A: seventeen programs through the runner, one unattended run, on the bare board (USB only, no wires fitted).
+#
+# What the run is: every Group A program, BV-01 to BV-14 (BV-02-b and the three BV-04 programs are lines of their own).
+# BV-01 and BV-07 ran in the pilot; they run again here so the pilot's results are confirmed inside the full run.
+# Group A needs no wires. When the last line has run, the runner prints the Group B wire list (from
+# manifest-group-b.txt) and exits; it does not run any Group B line.
+#
+# Each line is: <source> <timeout-s> <expect>. The source is built with pnut-ts -d first.
+#
+# Timeouts: each is that program's hang limit (plan section 2 row, which also covers the RAM download of about 1 s).
+# Where a program's header (HOW TO RUN) states a limit it equals the plan row's; no pair disagrees.
+#   BV-01, BV-07: the headers state no number; the plan rows state none; 30 s is the pilot's limit, and both ended
+#                 in about 1 s there.
+#   BV-02:   120 s (plan row and header). An engine fault in arm K's second low-CT wrap runs to about 90 s.
+#   BV-02-b: 10 s (plan row and header: about 1 s, under 8 s with every engine run stopped by cog 0).
+#   BV-03, BV-04a, BV-04b, BV-04c, BV-06, BV-10, BV-11, BV-12, BV-13, BV-14: 30 s (plan rows and headers).
+#   BV-05:   180 s (plan row and header).
+#   BV-08, BV-09: 60 s (plan rows and headers).
+#
+# Order: numeric, except BV-02-b, which is last. Its engine may run on past LUT $3FF into hub execution and
+# write hub RAM, start or stop cogs, or take cog 0 with it (its header, WHY THIS IS A PROGRAM OF ITS OWN); a hang there
+# is bounded only by the 10 s limit. The pilot showed that a RAM load replaces a program hung in a clean loop, not
+# one that ran wild. Last, a bad outcome costs only its own line: no other program loads after it.
+../tests/test-bv-01-getbrk-ct.spin2 30 END
+../tests/test-bv-02-cog-core.spin2 120 END
+../tests/test-bv-03-cogs-locks-cordic.spin2 30 END
+../tests/test-bv-04a-hub-fifo.spin2 30 END
+../tests/test-bv-04b-hub-exec.spin2 30 END
+../tests/test-bv-04c-hub-fifo-ops.spin2 30 END
+../tests/test-bv-05-multi-cog-hub.spin2 180 END
+../tests/test-bv-06-streamer-events.spin2 30 END
+../tests/test-bv-07-pulse-order.spin2 30 END
+../tests/test-bv-08-output-mode-timing.spin2 60 END
+../tests/test-bv-09-smart-pin-writes.spin2 60 END
+../tests/test-bv-10-counters.spin2 30 END
+../tests/test-bv-11-async-serial.spin2 30 END
+../tests/test-bv-12-adc-internal.spin2 30 END
+../tests/test-bv-13-pad-and-dac-no-wire.spin2 30 END
+../tests/test-bv-14-streamer-pins.spin2 30 END
+../tests/test-bv-02b-lut-end.spin2 10 END

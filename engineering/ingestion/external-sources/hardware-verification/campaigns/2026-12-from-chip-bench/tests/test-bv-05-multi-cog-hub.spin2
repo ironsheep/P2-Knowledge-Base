@@ -73,6 +73,8 @@
   REGISTERS  (each versioned in this repository unless marked)
     VO-J-063  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
               arms A and A2 answer it.  No E-, G- or F- id names it or the hint items below.
+    VO-J-126 to VO-J-128  (rows in that same file)
+              arm W 126, T 127 and R 128 answer the hint rows below
     EF-057, EF-143, EF-144, EF-186, EF-217, EF-218, EF-247
               engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
               accepted entries a leg, a class or the rig relies on, named per arm below: A EF-186, EF-144;
@@ -242,7 +244,8 @@
                  MIXED caused by the unloaded reader, and for RF by the block write, when the same pair read
                  MIXED with no load too (the verdict says so).
 
-  W  g4 17 block-write-visibility.  G is a 32-byte-aligned 64-long buffer, zero before every trial; long k of
+  W  VO-J-126  g4 17 block-write-visibility.  G is a 32-byte-aligned 64-long buffer, zero before every trial;
+     long k of
      G holds $6700_0000 + k when written.  Longs k = 3 + 8m, m = 0..7, all in one slice (SD:2999).  W writes
      at off 24; R reads at off 8..128 (dcmd -16..+104), 121 x 8 = 968 trials per run, 2 runs, one run per m.
      Edge E(m, ph) = dmeas of the first NEW read at CT phase ph (the reads before it OLD, after it NEW; else no
@@ -264,7 +267,8 @@
                  a leg is judged on run 1's edges, so a leg failing only in run 2 shows as edges that differ
                  between runs and reads INCONCLUSIVE, not NO VERDICT.
 
-  R  g4 19 block-read-mid-write.  G and the longs k as in W.  W writes long k alone with WRLONG at off 112; R at
+  R  VO-J-128  g4 19 block-read-mid-write.  G and the longs k as in W.  W writes long k alone with WRLONG
+     at off 112; R at
      off 8..128 (dcmd -104..+16), 968 trials per run, 2 runs, one run per m.  E and D as in W.
      Arm: R reads all 64 longs with SETQ #63 + RDLONG and reports long k.
        outcomes  STAGGERED (D = -8m everywhere: long k + 8 sampled 8 clocks after long k, the rate SD:3257 gives
@@ -276,7 +280,8 @@
        control   the time lock.
        not excluded: as in W; a write landing during a block whose start is stalled by a FIFO (no FIFO runs).
 
-  T  g4 18 two-cogs-one-long.  Y is a 32-byte-aligned long, zero before every trial.  A writes $A0A0_0A0A at off
+  T  VO-J-127  g4 18 two-cogs-one-long.  Y is a 32-byte-aligned long, zero before every trial.  A writes
+     $A0A0_0A0A at off
      24; B writes $B0B0_0B0B at off 16..32 (B - A = -8..+8), 17 x 8 = 136 trials per run, every pair, 2 runs;
      at T_i + 500 A reads Y back.  A trial discriminates when s and e order the two cogs oppositely.  Premise,
      not excluded by any leg: e's order is the order the writes reached the hub.
@@ -297,13 +302,13 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                       outcomes                                  + leg line   - leg line   controls line
-    A    VO-J-063                  SEEN-SPLIT | NOT-SEEN-GAP-<G>+ |          1165         1166         1259
+    A    VO-J-063                  SEEN-SPLIT | NOT-SEEN-GAP-<G>+ |          1170         1171         1264
                                    INCONCLUSIVE, per form and case
-    A2   VO-J-063 (FIFO load)      SEEN-SPLIT | NOT-SEEN-STRETCHED |         1472, 1474   1477         1545
+    A2   VO-J-063 (FIFO load)      SEEN-SPLIT | NOT-SEEN-STRETCHED |         1477, 1479   1482         1550
                                    INCONCLUSIVE, per variant and case
-    W    g4-17 block-write-vis.    STAGGERED | TOGETHER | OTHER              1807         1810         1811
-    R    g4-19 block-read-mid-wr.  STAGGERED | TOGETHER | OTHER              1809         1810         1811
-    T    g4-18 two-cogs-one-long   SLOT-ORDER | START-ORDER | INCONCLUSIVE   2000         2001         2002
+    W    g4-17 block-write-vis.    STAGGERED | TOGETHER | OTHER              1812         1815         1816
+    R    g4-19 block-read-mid-wr.  STAGGERED | TOGETHER | OTHER              1814         1815         1816
+    T    g4-18 two-cogs-one-long   SLOT-ORDER | START-ORDER | INCONCLUSIVE   2005         2006         2007
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
     No pin instruction anywhere.  No lock is taken (a -d build holds lock 15 for the debugger, EF-218).  No

@@ -40,6 +40,8 @@
   (SD:1174, an example comment: after an RFBYTE, "get next bytecode address") is in cog execution, after a read.
 
   REGISTERS  (each versioned in this repository unless marked)
+    VO-J-116 to VO-J-124  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              arm G 116 (BV-04c arm D also answers 116), Q 123 and S 124 answer the hint rows below
     EF-035, EF-057, EF-073, EF-152, EF-153, EF-186, EF-217
               engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
               accepted entries a leg or the rig relies on, named per arm below: G EF-073; Q EF-035, EF-152,
@@ -53,8 +55,8 @@
     Hint rows: the from-Chip study's part4-group4.md rows 15 and 23 and part4-group2.md row 1, with
               bench-crosscheck.md (engineering/analysis/2026-12-01-from-chip-study/, a working record, untracked
               by design: plan, Sprint start).  The hint texts are in engineering/ingestion/external-inputs/
-              from-Chip/p2kb-findings-2026-11-complete.yaml (untracked by design).  No VO-, E-, G- or F- id
-              names these items.
+              from-Chip/p2kb-findings-2026-11-complete.yaml (untracked by design).  No E-, G- or F- id
+              names these items; the VO rows above do.
 
   POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT lines; arms are independent)
     a named reading    the arm's outcome, as pre-registered in its block below; it settles that arm's question for
@@ -198,12 +200,12 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                       outcomes                                  + leg line   - leg line   controls line
-    G    g4-15 getptr-hub-code     G1 FIXED-OFFSET | BY-ENTRY | OTHER;       869          870          762, 871, 872
+    G    g4-15 getptr-hub-code     G1 FIXED-OFFSET | BY-ENTRY | OTHER;       871          872          764, 873, 874
                                    G2 HUB-LONGS-AT-C | AT-C-BY-PLACEMENT |
                                    OTHER; sub-reading EQUAL | DIFFERENT
-    Q    g2-1 ret-slow-into-hub    NO-OVERLAP | OVERLAP | OTHER per access;  1054         976          1031; 1001 (D2)
+    Q    g2-1 ret-slow-into-hub    NO-OVERLAP | OVERLAP | OTHER per access;  1056         978          1033; 1003 (D2)
                                    sub-reading X_sep's values over k
-    S    g4-23 self-modifying-hub  STEP | BAND | OTHER | ABOVE-RANGE |       1191         1192         1145; 1193 (D2)
+    S    g4-23 self-modifying-hub  STEP | BAND | OTHER | ABOVE-RANGE |       1193         1194         1147; 1195 (D2)
                                    BELOW-RANGE
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
