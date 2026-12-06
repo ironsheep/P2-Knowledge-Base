@@ -1,0 +1,3829 @@
+'' =============================================================================
+''
+''   File....... test-bv-15-pad-analog-jumpered.spin2
+''   Purpose.... Pad and analog behaviour on SILICON that needs one bare wire, from six from-Chip hints (four partly
+''               answered): ADC offset nulls against gain, DAC source resistance and full scale, what a DAC pin's
+''               own ADC samples, the load an ADC input adds, the Pin-input thresholds and pin-to-pin comparator,
+''               and how an ADC at high gain returns from overdrive.  One bare wire, P0 to P2; nothing else.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Each arm asks the part of one hint that no formal document answers and no accepted bench entry has measured.
+  Code written from the served knowledge base relies on each behaviour; each arm measures, none predicts.  Hints
+  from outside the documents are leads only (AUTHORITATIVE-SOURCES.md:492, :500); no outcome class is a hint's
+  number or carries one.  Every question here needs a second pin's drive on a pad, so one bare wire joins P0 and
+  P2 (Group B).  Every load is an on-chip drive mode at the far end of the wire, stated at its nominal value: the
+  DAC source resistances 990 / 600 / 123.75 / 75 ohm (DS:1116-1119) and the 1.5 k / 15 k / 150 kohm drives
+  (DS:1140-1142).  Every resistance result is in nominal units and printed against its nominal value.
+  The instructions and modes under test, by arm:
+    SN g1 adc_per_pin_spread (offset-versus-gain nulls only; the GIO / VIO readings are BV-12 arm SP's).  A
+       124 ohm DAC (DS:1118) on one wire end, scanned over codes 96 .. 159; the other end's ADC at 1x, 3.16x,
+       10x, 31.6x and 100x (DS:1111-1115).  The null code (reading at half of the pin's own all-ones reading) at
+       each gain: does it stay fixed, fit the stated hypothesis c + a / gain, or move otherwise?  No source says.
+    DR g1 dac_modes_resistance_and_full_scale (PARTLY: DS:1116-1119 name each mode's resistance and peak).  P0 in
+       each smart-off DAC mode (SD:3790), P2's ADC at 1x reading the node, P2 loading it through its own
+       1.5 kohm drive up and down (ADC modes drive OUT with HHH / LLL, DS:1111, DS:1140).  Source resistance from
+       the loaded and unloaded readings; full scale at code $FF against the band DS:2161 and DS:1116-1119 give.
+    DO g1 dac_pin_own_adc (PARTLY: DS:1116 gives the DAC pin's input as "ADC, Pin 1x (if OUT=1)"; EF-071 the
+       smart DAC modes' TT rule).  P0 990 ohm DAC with OUT high (its ADC on, SD:3790); P2 loads the node through
+       1.5 kohm.  Does P0's own ADC follow the pad (moved by the load) or the DAC's internal level?
+    AR g1 adc_input_resistance (NEW).  P0 is the reader: ADC 1x driving its own pad through its 150 kohm (or
+       15 kohm) drive, up then down; P2 in each ADC gain mode, then in Pin Logic input.  The extra load P2's ADC
+       adds, in nominal ohms of P0's drive.  This replaces the hint's two series resistors (excluded: no parts).
+    TH g1 pad_input_thresholds (remainder: the Pin-input family; the Adj family is BV-13 arm T's).
+       P0 990 ohm DAC swept 0 .. 255 .. 0 through the wire; P2 reads its own pad in Pin Schmitt (PS,
+       DS:1103), Pin > D (PD, DS:1120) and Pin > Adj against P3's DAC (PC, the pin-to-pin comparator, DS:1106).
+    ST g1 adc_step_response_and_overdrive (NEW).  P2's ADC bitstream (its IN in a non-smart mode, SD:3767)
+       captured one sample per clock by the streamer (SD:1372, SD:1296; arm ST's block names the basis) while
+       P0's 124 ohm DAC steps from a rail to P2's null code (from SN) at 10x and 100x.  Does the bitstream leave
+       its rail within a named window W after the input returns?
+  Parts of the hints not run, each named again in its arm's "not excluded": 20 and 80 MHz (the campaign runs at
+  200 MHz); every ns, pF and volt figure (codes, nominal ohms and clocks only); gains and pins other than those run;
+  thresholds of P0; the Adj family (BV-13).
+
+  CLASS DECISIONS  (both items stay in this program)
+    adc_step_response_and_overdrive is class C2 -- it needs the wire.  Basis: the overdrive question is how fast
+      the ADC returns to an in-range input after a long out-of-range one, so the pad must be driven far past the
+      gain window and then to a level inside it.  A pin's own drive gives only the rails, and its own DAC mode
+      takes its ADC to 1x (DS:1116-1119: "ADC, Pin 1x"), so a 10x or 100x ADC pin cannot hold an in-range level on
+      its own pad; another pin's DAC through a wire can.  The GIO / VIO reference switch (sub-reading rows STG,
+      STV) would be C1, but it runs here on the same capture.  Answered here for 10x and 100x, one board.
+    dac_modes_resistance_and_full_scale is class C2 -- it needs the wire.  Basis: a source resistance is read
+      from the change a known load makes, and the load must be on the DAC's pad.  The DAC pin's own drive is its
+      DAC (DS:1116-1119); reading the full scale with its own ADC would rest on dac_pin_own_adc (arm DO), which no
+      source settles.  P2's drive and ADC through the wire give the load and an independent reading.
+    Not answerable on this rig, reported to Stephen with the reason before staging: absolute volts and ohms.
+      Every value is a fraction of the pin group's own GIO .. VIO span, or a ratio to an on-chip drive stated at
+      its nominal value; no calibrated reference or resistor is on the bench (the reason VO-X-002 stays open).
+
+  REGISTERS  (each versioned in this repository unless marked)
+    VO-J-169 (arm SN), -170 (DR/DF), -171 (DO), -172 (AR), -173 (TH), -174 (ST): VERIFICATION-OPPORTUNITIES.md,
+              OPEN; no E-, G- or F- id names these items.  VO-X-002 (:208, CATALOGED) relates to SN and stays open.
+    EF-012, EF-024, EF-057, EF-071, EF-095, EF-105, EF-217, EF-218, EF-219
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+              accepted entries a gate or the rig relies on: EF-024 (:4291, the ADC window centred near VIO / 2,
+              GIO and VIO readings below and above half scale: every bracket); EF-071 (:1084) and EF-219 (:3350)
+              (OUT does not enable the ADC at TT %00 in the smart DAC modes: this program uses smart-off DAC
+              modes only, and arm DO's control measures its own ADC-on condition); EF-095 (:1730, one streamer
+              sample per clock, for the 4-, 8- and 16-pin modes; arm ST's 1-pin mode rests on SD:1372, SD:1456
+              and the CAP13 / CAPJ exactness controls); EF-057 (:774, the debug interrupt and the streamer);
+              EF-217 (COGINIT loads the image); EF-218 (a -d build holds lock 15; no lock is used); EF-012,
+              EF-105 (cleanup).
+    CSV:n     the instruction table, file line n: engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+    SD:n      engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt, line n
+    DS:n      engineering/ingestion/sources/p2-datasheet/p2-datasheet-text.txt, line n (:1100-1123 the pin modes,
+              :1139-1147 the drive legend, :2161 VIO, :2163 the logic threshold band; :143, :296 smart pins are
+              powered in groups of four)
+    HM:n      engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text.txt, line n (:745 each pin
+              circuit also sees its odd / even partner, "P2 and P3, etc."; :897 DIR enables the DAC)
+    SP2:n     engineering/ingestion/sources/spin2-v55/spin2-v55-text.txt, line n (:1432 P_MINUS1_A, :1456-1515
+              the low-level mode and drive names, :1554 P_ADC, :1608 X_1P_1DAC1_WFBYTE, :1635 X_WRITE_ON)
+    Hint rows: the from-Chip study's part4-group1.md rows pad_input_thresholds (:14, arm TH, PARTLY),
+              adc_per_pin_spread (:17, arm SN, PARTLY), adc_step_response_and_overdrive (:18, arm ST, NEW),
+              dac_modes_resistance_and_full_scale (:24, arm DR, PARTLY), dac_pin_own_adc (:26, arm DO, PARTLY) and
+              adc_input_resistance (:34, arm AR, NEW) (engineering/analysis/2026-12-01-from-chip-study/, a working
+              record, untracked by design).  The hint texts are in
+              engineering/ingestion/external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml (untracked).
+
+  WIRE LIST  (identical to the "# wire:" lines of bench/manifest-group-b.txt)
+    # wire: P0 - P2
+  One bare wire from P0 to P2, nothing else on P0 .. P15.  P1 and P3 have no wire.
+
+  THE METER, FRACTIONS, ROWS AND RUNS  (arms SN, DR, DO, AR)
+    A pin under test is in a smart-off ADC or DAC mode, so its IN and read state are its ADC bitstream (SD:3767;
+    DS:1108-1119, Input column).  Its odd neighbour, the meter, is in smart mode %11000 SINC2 sampling at 4096
+    clocks (SD:4257, :4264, X = %00_1100, Table 34 "13 bits") with A = relative -1 (SD:3743: "relative -1 pin's
+    read state"; SD:4262: A "should be a pin configured for ADC operation"): P1 meters P0 and P3 meters P2, each
+    with TT = %00 so its own output is off (SD:3796).  Each meter's IN rises at each period end (SD:4389); RDPIN
+    reads Z and acknowledges (CSV:174).  One step: set P0's and P2's words, OUT and DIR; acknowledge both meters;
+    discard 3 windows (SINC2 sampling is accurate from the third, SD:4394); sum N windows of each meter (N = 8, or 4
+    in a scan, scaled to 8).  A wait for a window is a counted poll of the meter's IN (4,000 polls, more than 5
+    windows); a poll that runs out is a timeout, counted, and any timeout fails the row's control.
+    Bracket (the capture control, first in every row and every run): Z0 (P0 driven low, fast, P2 undriven: both
+    pads low through the wire), Z1 (P2 driven high, fast, P0 undriven: both pads high), G (both in ADC GND,
+    DS:1108), V (both in ADC Vxxyy, DS:1109); G and V again at the row's end.  The engine writes P0 before P2 in
+    each step, so P0 is released before P2 drives: two fast drivers never oppose on the wire.  Held when, for each
+    pin, Z0 < G < (Z0 + Z1) / 2 < V < Z1 at the start and at the end (EF-024; Z0 and Z1 are the meter's reading of
+    a constant 0 and 1 bitstream).  P0 and P2 share one VIO group (P0-P3, DS:143), so each pin is bracketed by its
+    own group's GIO and VIO.  A fraction is f = (R - G) / (V - G) in ppm of the pin's own GIO .. VIO span, from the
+    row's own run.  A row runs RUNS (3) times, each in a fresh cog; every run's values are kept, and every leg,
+    control and verdict covers every run.  Fixed design tolerances (RES = 500 ppm of the span and the multiples
+    named in each arm; no source gives the ADC's noise): a class boundary closer than RES would decide on noise,
+    and runs that split on it read INCONCLUSIVE; a fixed tolerance fails closed.  Sub-reading, every meter arm:
+    each row's |G end - G start| and |V end - V start| per pin and run, in ppm of the span (the noise the fixed
+    tolerances face).  It gates nothing.
+
+  TWINS
+    The only dt readings that decide an equality are arm ST's capture controls: CAP13 must sit exactly 13 samples
+    after CAP0's edge; CAPJ, the twin (the action one clock later), exactly 1; CAPR, the release twin (WAITX #1
+    after the action), exactly 0; each row's action stamp less its XINIT stamp steps the same.  ST's classes read
+    ones counts in windows placed W after F, not a dt tested for equality or zero (S is printed only).  Every meter
+    and sweep reading is a settled level, read at least 3 windows (12,288 clocks) or 2,000 clocks after its last
+    change: settled levels are exempt from the twin rule, which governs a dt from a command.
+
+  WIRE CHECK  (the wiring control; run at the start and at the end of every arm)
+    P0 and P2 in Pin Logic (DS:1100), read on their own pads by TESTP (no smart mode, SD:3736, :3767).  Through
+    rows: W1 P0 fast high, P2 15 kohm low -> P2 reads 1; W2 P0 fast low, P2 15 k high -> 0; W3 P2 fast high, P0
+    15 k low -> P0 reads 1; W4 P2 fast low, P0 15 k high -> 0.  Pull-only rows (the negative): N1, N2 P0 undriven,
+    P2 15 k high / low -> P2 reads 1 / 0; N3, N4 P2 undriven, P0 15 k high / low -> 1 / 0.  Read 2,000 clocks
+    after setup and again 2,000 clocks after that, every run.  The 2,000-clock settle (10 us) is a design margin,
+    not a sourced figure: in it a 15 kohm pull carries a node of up to roughly 450 pF nominal past the DS:2163
+    band (1.5 time constants; no source states the pad and wire capacitance).  Basis: DS:1139 (Fast), :1141
+    (15 kohm), :2163 (Vih band); that a fast drive holds a node against a nominal 15 kohm pull is stated as
+    nominal (a divider well beyond the band).  FOUND: the through rows read the through level and the pull-only
+    rows their pull, every run.  NOT FOUND: the pull-only rows hold and every through row reads its own pull
+    instead (no wire): every verdict of the arm is INCONCLUSIVE.  CHECK FAILED (a pull-only row wrong, rows
+    split, or an engine silent): every verdict of the arm is NO VERDICT.
+
+  ARM SN  g1 adc_per_pin_spread (offset-versus-gain nulls).
+    Rows: P2 under test (P0's 124 ohm DAC drives, DIR high, OUT low: the DAC on, its ADC off, DS:1118, HM:897;
+    P3 meters P2) at each of the five gains; P0 under test (P2's DAC drives; P1 meters P0) at each gain; one
+    ADC GND row per pin (the - legs); and four shift rows: each pin's scan at 1x and at 100x repeated with that
+    pin pulling its own pad up through its 1.5 kohm drive (DS:1140; ADC modes drive OUT, DS:1111, :1115).  Each
+    scan: the bracket, codes 96 .. 159 (N = 4), the end bracket.  The null: the one code step where the reading
+    crosses mid = (Z0 + Z1) / 2 of the same run, interpolated to 1/16 code.  No crossing, or more than one, leaves
+    that gain's null unfound.
+      looks for   n(g) at the five gains, per run; spread = max - min; and a stated hypothesis test: the
+                  residuals of a least-squares fit of n(g) = c + a / g (the form is a hypothesis, not a finding).
+      outcomes    per pin: NULL-FIXED (spread <= 1 code, every run) / NULL-FITS-RECIPROCAL-GAIN (spread > 1 code
+                  and every residual <= 1/2 code, every run) / NULL-MOVES-OTHERWISE (spread > 1 code, a residual
+                  > 1/2 code, every run) / INCONCLUSIVE (a null outside codes 96..159 or crossed more than once,
+                  at any gain, or runs split).  Nulls printed per run.  Decided in this order: the control, the
+                  - leg and both route legs (a failure is NO VERDICT); then a null missing at 1x or 100x in any
+                  run (INCONCLUSIVE, the 1x / 100x nulls printed; the + leg and the shift leg need both, so they
+                  print "NOT RUN (null missing)"); then the + leg and the shift leg (a failure is NO VERDICT); then
+                  the classes.
+      + leg       the reading's step per code at the null is larger at 100x than at 1x, every run (DS:1111,
+                  DS:1115): the finder sees the gain on the same scan path.
+      - leg       the pin in ADC GND (DS:1108), scanned the same way, finds no null, every run.
+      route leg   the D2 of a missing null: the pin's 1x reading at code 159 exceeds its reading at code 96 by
+                  more than (Z1 - Z0) / ROUTE_DIV (20, a design value) of the same run, every run.  A higher code
+                  is a higher pad voltage (DS:1118) and the bitstream density rises with it (EF-024), so the rise
+                  is positive; nominal: 63 codes are about 25 % of VIO through the 124 ohm DAC, and the 1x window
+                  is the widest, so the reading moves even when a null lies outside the scan.  It shows the other
+                  pin's DAC reaches this pin's ADC on the same path and run; the bracket (Pin Logic, ADC GND /
+                  Vxxyy), the digital wire check and the - leg (a flat scan) never exercise the DAC.  Rises and
+                  Z1 - Z0 printed per gain and run.
+      missing-null route leg  the same rise test at every gain whose null is missing in some run: each missing
+                  null has its D2 on its own gain's path (held when no null is missing; a failure is NO VERDICT for
+                  the pin).  At 100x a scan across the window rises by nearly the full span; a 100x null lying
+                  outside codes 96..159 would leave that scan on one rail, fail this leg, and read NO VERDICT.
+      shift leg   the D2 of NULL-FIXED: the pull-up moves the null toward lower codes by at least 1 code, at 1x
+                  and at 100x, every run.  Nominal: the 124 ohm DAC against 1.5 kohm lifts the node by 124 / 1624
+                  of (VIO - node), about 3.8 % of VIO near mid, about 10 codes; the direction is stated (lower
+                  codes reach the same node).  A failed shift leg is NO VERDICT for that pin, as any failed leg
+                  is: a scan that cannot resolve a known 1-code move puts the scan path in question for every
+                  class, not only NULL-FIXED.
+      lends ST    P2's null at 10x and 100x, only when the control, P2's legs (both route legs included) and P2's
+                  shift leg held and every run found that null within 1 code; a P2 null missing at 1x or 100x lends
+                  none.
+      control     the wire check; every row's bracket for both pins, every run; no meter timeout; the words.
+      D2          NULL-FIXED is an absence of movement: its D2 is the shift leg (a known move of >= 1 code is
+                  resolved on the same scan path, pin and gains 1x and 100x).  A missing null is an absence of a
+                  crossing: its D2 are the route legs (the scan moved the reading on the same gain's path and run).
+      sub-reading per gain, P0's null less P2's, per run (each read through the other pin's ladder, so a
+                  ladder difference is inside it).  Gates nothing.
+      not excluded  ladder non-linearity between adjacent codes (the same codes serve every gain); offsets that
+                  depend on VIO or temperature; pins other than P0 and P2.
+
+  ARM DR  g1 dac_modes_resistance_and_full_scale.
+    Rows: one per mode (990R, 600R, 124R, 75R; P0 DIR high, OUT low), and a leg row with P0 in Pin Logic driving
+    high through its 15 kohm drive.  Steps: FS (code $FF, P2 not driving), MID ($80), DN (P2 pulls down through
+    1.5 kohm), UP (pulls up), FL (P2 DIR high, float drive), ZERO (code 0), with the brackets; P3 meters P2.
+    Ro / Rl from the down pull: (fMID - fDN) / fDN; from the up pull: (fUP - fMID) / (1 - fUP) (a Thevenin source
+    loaded by Rl to GIO or VIO).  Ro is printed in ohms taking Rl = 1.5 kohm nominal (DS:1140); it includes P2's
+    own ADC input in parallel, which the source sees in every step.
+      looks for   Ro (up and down) and fFS, per mode, per run.
+      outcomes Ro per mode: AT-NOMINAL (Ro up and down both within +/- 25 % of the mode's nominal, every run) /
+                  LOWER-THAN-NOMINAL (both below -25 %) / HIGHER-THAN-NOMINAL (both above +25 %) / INCONCLUSIVE
+                  (a loaded difference under 5,000 ppm, up and down in different classes, or runs split).  The
+                  25 % band is a design value: the load is itself nominal, so a closer class would rest on it.
+      outcomes FS per mode: IN-DS-BAND (fFS inside the band, every run) / BELOW-DS-BAND / ABOVE-DS-BAND /
+                  INCONCLUSIVE.  Band: the mode's peak (DS:1116-1119) over VIO 3.45 .. 3.15 V (DS:2161):
+                  956,522 .. 1,047,619 ppm for the 3.3 V modes, 579,710 .. 634,921 ppm for the 2.0 V modes.
+                  Both verdicts, Ro and FS, say "with P2's 1x ADC input on the node": that input loads every step.
+      + leg       the leg row: a source of nominal 15 kohm reads Ro / Rl above 3, resolved, every run (DS:1141,
+                  DS:1140): the finder sees a source ten times the load's nominal as more than three times it.
+      - leg       FL against MID within 500 ppm, every mode and the leg row, every run: no load reads no loading.
+      control     the wire check; brackets; no timeout; the words; the DAC route: fFS > fMID > fZERO, each step
+                  by at least 5,000 ppm, every mode, every run (SD:3790, DS:1116-1119).
+      sub-reading each mode's Ro against the 990R mode's (the load cancels), per run, beside the nominal ratio.
+      not excluded  DAC codes other than $80 and $FF; the DAC's linearity; P2's ADC input as part of Ro and fFS.
+
+  ARM DO  g1 dac_pin_own_adc.
+    Row DO: P0 990 ohm DAC at $80 with OUT high (its ADC on, SD:3790, DS:1116; P1 meters P0), P2's ADC 1x reading
+    the node (P3); steps U0 (P2 not driving), DN, UP (P2's 1.5 kohm pull), FLL, FLH (P2's float drive, OUT low /
+    high), OFF (P0's OUT low, printed only).  d0 = f0(UP) - f0(DN) (P0's own ADC), d2 = the same for P2's ADC.
+      outcomes    SAMPLES-PIN (|d0 - d2| <= |d2| / 10 + 1,000 ppm, every run) / SAMPLES-INTERNAL-LEVEL (|d0| <=
+                  1,000 ppm, every run) / OTHER (neither, every run) / INCONCLUSIVE (d2 under 10,000 ppm in a run,
+                  or runs split).  The 1/10 tolerance is a design value.
+      + leg       row DOP: P0's ADC 1x (DIR low) and P2's own ADC (P2 a 990 ohm DAC with OUT high, codes $40 then
+                  $C0) read the same change of an unloaded node: d2 >= 10,000 ppm and |d0 - d2| within the same
+                  tolerance, every run.  With no load the pad and the DAC level are one, so both models agree here.
+      - leg       FLH against FLL: both pins' readings move by at most 1,000 ppm, every run.
+      control     the wire check; brackets; no timeout; words; P0's own ADC on: f0(U0) inside 50,000 .. 950,000
+                  ppm, every run (measured on this row: the smart-off TT %00 ADC enable rests on SD:3790 and is
+                  checked, since EF-071 found the smart DAC modes' equivalent wrong); P2's f2(U0) inside the same.
+      D2          SAMPLES-INTERNAL-LEVEL is an absence: its D2 is d2 >= 10,000 ppm on the same run (the load moved
+                  the pad P0's ADC would have seen).
+      sub-reading f0(U0) - f2(U0), the two ADCs on one node; f0(OFF).  Gate nothing.
+      not excluded  other DAC modes and codes; TT %01 (cog DAC channel); the smart DAC modes (EF-071, EF-219).
+
+  ARM AR  g1 adc_input_resistance.
+    Rows: P2 in each ADC gain mode, DIR low (5 rows); AR+ (P2 Pin Logic driving low through 150 kohm, a known
+    load); AR- (P2 DIR high, float drive).  Steps: A (P2 Pin Logic input, DIR low) and B (P2 in the row's state),
+    each with P0's 150 kohm drive up then down, then both again with P0's 15 kohm drive, then A again (drift).
+    P0 is ADC 1x with its own drive (DS:1111, :1140-1142; P1 meters P0).  d = f(up) - f(down) = Rload / (Rload +
+    Rd) whatever voltage the loads return to, so Rd / Rx = 1/dB - 1/dA: the extra load P2 adds over Pin Logic
+    input, in ohms taking Rd at nominal (150 kohm; 15 kohm when dB150 is under 50,000 ppm).
+      outcomes    per gain: LOADS (dA - dB > 1,000 ppm, every run; Rx printed) / NO-EXTRA-LOAD-RESOLVED (|dA -
+                  dB| <= 1,000 ppm, every run; the bound Rx above which it hides printed) / LOADS-BEYOND-RANGE
+                  (dB under 50,000 ppm at both drives, every run) / OTHER (dB > dA + 1,000 ppm, every run) /
+                  INCONCLUSIVE (A and its repeat differ by more than 1,000 ppm, dA15 under 50,000 ppm where the
+                  15 k drive is used, or runs split).
+      + leg       AR+ reads LOADS, every run (the known 150 kohm load is seen; its value printed against nominal).
+      - leg       AR- reads NO-EXTRA-LOAD-RESOLVED, every run.
+      control     the wire check; brackets; no timeout; words; the reader sees its own drive: dA150 or dA15 >=
+                  50,000 ppm on every row and run (holds while P0's own load exceeds about 790 ohm nominal).
+      D2          NO-EXTRA-LOAD-RESOLVED is an absence: its D2 is the + leg (a 150 kohm load seen on the same
+                  path, rows and runs).
+      not excluded  the ADC input's own voltage (cancelled, not measured); a load that depends on the pad
+                  voltage; pins other than P2; P0's own ADC input (constant in every step).
+
+  ARM TH  g1 pad_input_thresholds (Pin-input family and pin-to-pin comparator).
+    P0 990 ohm DAC (DIR high, OUT low) swept by WRPIN, code 0 .. 255 then 255 .. 0 (512 steps); each step waits
+    2,000 clocks, then reads P2's IN 16 times, 22 clocks apart (CSV:193, CSV:290), and stores the count.  P2 is in
+    no smart mode, DIR low: its IN is its own pad's comparator (SD:3767).  Per run, per half: U = 256 - (rising
+    sum) / 16 and Dn = 256 - (falling sum) / 16, in 1/16 code; H = U - Dn; a half is "inside" when it reads 0 at
+    code 0 and 16 at code 255; the band (steps with a count strictly between 0 and 16) is printed.  All read
+    on P2's own pad.  Rows (each RUNS times): PL bracket (Pin Logic, DS:1100); TF0 and TF1 (P0 held at $00 /
+    $FF, P2 Pin > $80); TN and TNP (P2's A = its own OUT bit, SD:3740, set to code >= K at each step: K = $80, and
+    $A0 rising / $60 falling); PS (Pin Schmitt, DS:1103); PD at D = $40, $80, $C0 (Pin > D, DS:1120); PC at R =
+    $40, $80, $C0 (Pin > Adj, DS:1106: P2's pad against P3's, P3 a 990 ohm DAC at R, HM:745); CF0 and CF1 (P0 held
+    at $00 / $FF, PC at R = $80).  Class boundaries 2 codes; values in DAC codes (VIO / 255 nominal per code).
+    BRACKET (control of PS, PD and PC, run first): PL reads 0 at code 0 and 16 at code 255 in both halves of every
+      run (DS:2163, DS:1100, DS:1116, HM:897).
+    BAND RULE: a run whose bands sum to more than 2 steps (PS both halves; PD / PC the three rising
+      halves) is unresolved, and makes the reading INCONCLUSIVE.
+    PS  outcomes  HYSTERESIS (H >= 2 codes, every run) / NO-HYSTERESIS (-2 < H < 2, every run) / OTHER (H <= -2,
+                  every run) / INCONCLUSIVE.
+        + leg     TNP reads U = $A0, Dn = $60 exactly, inside, every run (SD:3740, SD:3767, CSV:384): the finder
+                  reads a known hysteresis (a digital stand-in on the same sweep and reader).
+        - leg     TN reads U = Dn = $80 exactly, inside, every run.
+        control   the wire check; the bracket; PS's own route inside in every run (DS:2163, DS:1103).
+        D2        NO-HYSTERESIS is an absence; the finder was checked only on the digital stand-in (+ leg).
+    PD  outcomes  TRIP-OUTSIDE-SWEEP (the same D and half miss a rail end in every run) / INCONCLUSIVE (runs split
+                  on it, or bands over 2 steps) / OFFSET-CONSTANT (max - min of U(D) - D <= 2 codes, every run) /
+                  OFFSET-VARIES (> 2, every run) / INCONCLUSIVE (runs split).
+        + leg     TF1: P0 at $FF, Pin > $80 reads 16 at all 512 steps, every run (DS:1120, DS:1147, DS:1116); and
+                  the finder's + leg (TNP).
+        - leg     TF0: P0 at $00 reads 0 at all 512 steps, every run; and the finder's - leg (TN).
+        control   the wire check; the bracket; every PD row ran in every run.
+    PC  outcomes  as PD, with U(R) - R: the offset of P2's pad against P3's, in codes of two ladders (P0's and
+                  P3's), so a ladder mismatch is inside it.
+        + leg     CF1 reads 16 at all 512 steps, every run (DS:1106; P0 at $FF above P3 at $80); and TNP.
+        - leg     CF0 reads 0 at all 512 steps, every run; and TN.
+        control   the wire check; the bracket; every PC row ran in every run.
+    sub-reading PL's U and Dn per run, in per-mille of VIO nominal, and whether each lies inside the DS:2163 band
+                  (codes 77 .. 178); PS's and PD's H per row.  Gate nothing.
+      not excluded  thresholds of P0 or other pins; P_SYNC_IO or inversion on the thresholds; sweep rate; the
+                  600 / 124 / 75 ohm DACs; the Adj family (BV-13).
+
+  ARM ST  g1 adc_step_response_and_overdrive.
+    P2's IN captured by the streamer, 1 pin to hub bytes, 8,192 samples, one per clock (SETXFRQ $8000_0000,
+    SD:1296; 1-pin mode SD:1372, bits bottom-first SD:1456, {INB, INA} SD:1441; WRFAST first; EF-095 for the
+    4-, 8- and 16-pin modes; the 1-pin mode's rate and bit order rest on SD:1372, SD:1456 and the CAP13 / CAPJ
+    exactness controls).  XINIT at a CT1 target T0; one action at T0 + 1,536 (+ k, + j): DRVL P0, WRPIN of P0's
+    word, or WRPIN of P2's word.  XFI is polled twice: at T0 + 8,704 (512 clocks after the 8,192 samples) and
+    again after a 10,000-clock drain of the hub FIFO; both margins are design values, the two polls are OR'd,
+    and each is printed (xfi: bit 0 the first poll, bit 1 the second; a poll clears the flag, SD:2183).  The
+    pre-step level is held 20,000 clocks (100 us) before T0.  F, the capture index of the action, is read from CAP0's
+    first run (accepted from 1,008 to 3,000, so every window F reads lies inside the buffer); CAP0 then runs again
+    (three more runs, the ones judged) so its pre window is read at F.  Before every capture the 1,024-byte buffer
+    is pre-filled with byte i = (i x 109 + 37) mod 256, a sequence no constant, alternating or periodic bitstream
+    matches at more than a few bytes.
+    Capture rows: CAP0 (P2 Pin Logic, P0 driven high fast, DRVL P0 at T0 + 1,536), CAP13 (k = 13), CAPJ (twin, j =
+    1), CAPR (release twin: WAITX #1 after the action).  STG / STV (P2 ADC GND to Vxxyy and back, by WRPIN);
+    STN (GND to GND: the WRPIN alone); STD (1x, P0 124 ohm from $40 to $C0).  Rows at 10x and at 100x, P0 124 ohm
+    (DS:1118) with P2 in the gain mode: ODH ($FF held, then the null code), ODL ($00, then the null), ODN (the
+    null, then the null again), ODT (ODH with the action ST_LATE = 2,000 clocks later), ODTL (ODL likewise), ODS
+    (the in-range step: null - 4 codes, then null + 4 codes, by the same WRPIN of P0's word), ODX (the null held,
+    in range and not overdriven, then code 0 by the same WRPIN: the downward visibility row), ODXU (likewise, then
+    code $FF: the upward visibility row).  The null code is P2's
+    SN null at that gain, rounded, used only when every SN run found it within 1 code and SN's controls, P2 legs
+    and P2 shift leg held; otherwise the gain's OD rows do not run, their legs print "NOT RUN" with the reason,
+    and its verdicts read INCONCLUSIVE.
+    Per run: pre = the bits F - 512 .. F - 17 all equal (saturated, value kept) or not, and their ones count (a
+    sub-reading, printed for every row); wd = the ones in the class window [F + W, F + W + 256); we = the ones in
+    its first 32 samples, the early window [F + W, F + W + 32); wl and el = the same two counts in the late window
+    [F + 2,000 + W, + 256) and its first 32 samples (read on the finders); tail density = ones in samples
+    4096 .. 8191; S = the first bit at or after F that differs from the saturated value, less F (printed only: a
+    single stray bit moves it, so no class reads it).  Bands, design values: a window is RETURNED when wd is
+    inside 26 .. 230 (10 .. 90 % of 256: the null is the mid-crossing, so a returned bitstream sits near 128) and
+    HELD when wd is within 13 of its rail (at most 5 % opposite bits); the gap between the bands is wider than a
+    few stray bits can cross.  An early window is RETURNED when we is inside 4 .. 28 (near 16 when returned).  A
+    256-sample count cannot tell where in the window a return began (one beginning k samples in still reads wd
+    inside 26 .. 230 up to k of about 204); the early window can: a return beginning more than 28 samples into the
+    window leaves we within 4 of its rail.
+    W, THE NAMED WINDOW: W = 512 clocks (2.56 us), a design value, with a slack of 28 clocks (the early window's
+    bound): RETURN-WITHIN-W means returned within W + 28 clocks.  F is CAP0's DRVL edge, but the OD rows act by
+    WRPIN of P0's DAC word, so a window placed W after F also holds the action chain's lag: the frame at which the
+    WRPIN takes effect against DRVL, the DAC's settling, the pad, and the ADC's pipeline to its bitstream.  No
+    source states any of the four.  W is set to cover that chain with margin (a 124 ohm source charges tens of pF
+    in nanoseconds nominal, and the instructions differ by a few clocks), while the class window ends (F + 768)
+    well before ST_LATE so the finder's class window reads a hold.  ODX and ODXU measure the chain on the same
+    pins, gain and WRPIN from an in-range level, one per direction: their class windows must already read the low
+    (ODX) or high (ODXU) rail, so a WRPIN of P0's DAC in that direction reaches P2's bitstream within W.  ODH's
+    return is a downward step and is paired with ODX; ODL's is upward and is paired with ODXU.  The classes still
+    assume the same holds when the step starts from a rail, which is the question itself; the verdict claims
+    nothing finer than W + 28.
+      outcomes    per OD row, decided in this order: NOT-SATURATED (pre window not exactly constant, in this row
+                  and its finder, every run) / INCONCLUSIVE (the pre window exactly constant in some run of the row
+                  or its finder but not in every run of both: the two disagree on saturation) / INCONCLUSIVE
+                  (pre constant on the wrong rail: ODH saturates at 1 and ODL at 0, EF-024; the value printed) /
+                  INCONCLUSIVE (the tail density outside 10 .. 90 %: not back in range by sample 4096) /
+                  RETURN-WITHIN-W (pre constant on the right rail, wd and we RETURNED, tail in range, every run:
+                  returned within W + 28 clocks) / NO-RETURN-WITHIN-W (pre constant on the right rail, wd HELD,
+                  tail in range, every run) / INCONCLUSIVE (wd between the bands, or wd RETURNED with we not:
+                  neither held nor returned within W + 28; or runs split).  W is printed in the verdict text; so
+                  are each run's S, pre-window ones, wd and we, and the finder's pre-window ones, wl and el
+                  ("fin a/b/c").
+      + leg       saturation finder: CAP0's pre window reads constant every run (a digital stand-in on the capture
+                  path).  Finder hold, per kind (ODT for ODH, ODTL for ODL, at the same gain): pre constant on the
+                  kind's rail (1 for ODT, 0 for ODTL) and its wd HELD, every run (its action is at F + 2,000, after
+                  its class window): a held rail reads as held on the same path.  Finder late, per kind: its wl and
+                  el RETURNED, every run: the late action is seen within W + 28.  Visibility, paired by direction
+                  at the same gain: ODX for ODH (pre not constant and wd <= 13, every run) and ODXU for ODL (pre not
+                  constant and wd >= 243, every run): a WRPIN of P0's DAC word in the kind's direction, from an
+                  in-range level, is seen within W.  The finder hold and the kind's visibility row are the legs of
+                  the return classes (NO-RETURN-WITHIN-W, RETURN-WITHIN-W, the tail and band INCONCLUSIVEs, and
+                  their split): required where the row and its finder both read their pre window constant in every
+                  run and the row is not uniformly on the wrong rail.  The finder late part is required only where
+                  the reading is RETURN-WITHIN-W: a chip that stays on the rail after overdrive would also hold on
+                  ODT and ODTL, so requiring it for NO-RETURN-WITHIN-W would make that class unreachable on the very
+                  chip that has the effect (the reason ODX and ODXU start in range).  Elsewhere the two pre windows
+                  decide the reading, as the outcomes say.
+      - leg       ODN at the same gain: pre not constant and the tail density inside 10 .. 90 %, every run.
+      control     the wire check; CAP: CAP0 one edge (1 .. 1 then 0 .. 0) at F in every run, F taken from that edge,
+                  CAP13 at exactly +13, CAPJ exactly +1 (the twin, stepping 1), CAPR exactly +0 (the release twin,
+                  stepping 0), and each row's action stamp less its XINIT stamp stepping the same; after every
+                  capture of every row, XFI set at either poll (SD:2182) and at least 512 of the 1,024 bytes changed
+                  from the pre-fill (the capture was written); a failure here makes the arm NO VERDICT, whose text
+                  names a capture not written or the XFI margin too short; STG reads more ones after the switch to
+                  Vxxyy than before, by at least 1/16 of the window, and STV fewer, every run (DS:1108-1109); the
+                  borrowed control: SN's controls, P2 legs and P2 shift leg held (the null lent), or P2's null
+                  missing at 1x or 100x with SN's controls, P2 - leg, P2 route legs and wire checks held (no null
+                  lent).
+      D2          RETURN-WITHIN-W is an absence of a hold of W + 28: its D2 is pre constant on the same row and run
+                  (the saturation arose), the finder hold of the same kind (a held rail reads HELD on this path),
+                  the kind's visibility row, and the CAP edge control.  NO-RETURN-WITHIN-W is not an absence (the
+                  rail is read HELD); the kind's visibility row shows the action it waits on is visible within W.
+      sub-reading S of every row, STG, STV, STN and STD per run; the densities; B, the longest run in each row's
+                  tail; ODX's and ODXU's pre, S and wd per run; ODS's S per run printed beside W (the lag of an
+                  in-range step on the same WRPIN path; S is defined only where ODS's pre window is constant, which
+                  needs null - 4 codes outside the gain's window).  Gate nothing.
+      not excluded  20 and 80 MHz; overdrive lengths other than 100 us; gains other than 10x and 100x; the
+                  modulator's internal state (the bitstream is read, not the integrator); a lag in the action
+                  chain under W cannot be told from a prompt return (windows are placed from CAP0's DRVL edge
+                  index, not from the pad's settling); any return time finer than W + 28; a return that begins
+                  more than 28 samples into the class window (we within 4 of its rail, or wd between the bands:
+                  INCONCLUSIVE); a returned bitstream whose first 32 samples after W are still far from the null's
+                  density (INCONCLUSIVE, not a reading); stray opposite bits: up to 13 in a held
+                  window are allowed, more read between the bands (INCONCLUSIVE) or fail a finder (NO VERDICT,
+                  which fails closed); S, printed only, is moved by a single stray bit.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT lines; arms are independent but for the
+  null SN lends ST)
+    a named reading    the arm's outcome, pre-registered in its block above; it settles that arm's question for
+                       this board, this wire, this program and the codes, gains and drives it ran, at nominal
+                       confidence for every value stated against a nominal resistance.
+    sub-reading        a measured value printed beside a verdict; outside every leg and control, so it never makes
+                       an arm NO VERDICT.
+    INCONCLUSIVE       the arm's runs disagree, a value is below the resolution its class needs, or the wire was not
+                       found: its question stays open; the printed raw values are the evidence.
+    NO VERDICT         one of the arm's legs or controls failed (the wire check, a bracket, a meter timeout, a
+                       capture control), or an engine cog did not report: the rig, not the chip, is in question.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-15" title line on;
+                       the loader's own "Cog0  INIT" lines come before it): no line of this run's report is
+                       trusted; run it again.
+  No RIG FAIL line is printed; a failed control reads NO VERDICT.  Fault combinations no leg excludes are named in
+  each arm's "not excluded".
+
+  ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
+    arm  row                       outcomes                                   + leg  - leg  control / D2
+    WIRE wire check P0 - P2        FOUND | NOT FOUND | CHECK FAILED           -      -      985-994 / 1025-1032
+    SN   g1 spread nulls, per pin  NULL-FIXED | NULL-FITS-RECIPROCAL-GAIN |   1838   1840   1826 / 1874-1908
+                                   NULL-MOVES-OTHERWISE                       (P0: 1839, 1841)
+                                   shift leg, the D2 of NULL-FIXED: P2 1863, P0 1864; null missing 1877-1888
+                                   route leg, the D2 of a missing null: P2 1852, P0 1853; gated at 1874
+                                   missing-null route leg (every gain): P2 1854, P0 1855; gated at 1874
+    DR   g1 dac Ro, per mode       AT-NOMINAL | LOWER-THAN-NOMINAL |          2151   2152   2150 / -
+                                   HIGHER-THAN-NOMINAL
+    DF   g1 dac full scale, mode   IN-DS-BAND | BELOW-DS-BAND | ABOVE-DS-BAND 2151   2152   2150 / -
+    DO   g1 dac pin own adc        SAMPLES-PIN | SAMPLES-INTERNAL-LEVEL |     2321   2322   2320 / 2331-2336
+                                   OTHER
+    AR   g1 adc input resistance   LOADS | NO-EXTRA-LOAD-RESOLVED |           2524   2525   2523 / 2524, 2544
+                                   LOADS-BEYOND-RANGE | OTHER, per gain
+    PS   g1 thresholds Pin Schmitt HYSTERESIS | NO-HYSTERESIS | OTHER         2907   2908   2901, 2916 / 2936-2945
+    PD   g1 thresholds Pin > D     TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     2909   2910   2901, 2950 / -
+                                   OFFSET-VARIES                              (finder legs 2907, 2908)
+    PC   g1 pin-to-pin comparator  TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     2911   2912   2901, 2956 / -
+                                   OFFSET-VARIES                              (finder legs 2907, 2908)
+    ST   g1 overdrive, per OD row  NOT-SATURATED | NO-RETURN-WITHIN-W |       3458   3483   3455, 3456 / 3254-3268
+                                   RETURN-WITHIN-W                            (sat), finder hold ODH 3462, ODL 3465
+                                   finder late ODH 3463, ODL 3466; visibility ODX (for ODH) 3478, ODXU (ODL) 3479
+                                   bands: wd 3216, 3228, early we 3236; the early test of RETURN-WITHIN-W 3261
+                                   written / XFI 3451 (in control 3455); legs needed 3509-3511; verdicts 3489-3534
+
+  RIG  (ONE BARE WIRE P0 - P2; nothing else on P0 .. P15)
+    P0 wire end A: DAC source (SN, DR, TH, ST), ADC under test (SN, DO), reader with its own drive (AR); P1 meters
+    P0's read state (A = -1); P2 wire end B: ADC under test (SN, DR, DO, AR, ST), load (DR, DO, AR), threshold pin
+    (TH); P3 meters P2's read state and, in arm TH's PC rows, is P2's ADJ reference DAC (HM:745).  P0 .. P3 share one
+    VIO group.  Each run starts the engine in a fresh cog; it sets P0 .. P3 to DIR low then WRPIN #0 (one span,
+    SD:61, SD:3862, EF-012) before configuring its pins (smart pins in reset: WRPIN, WXPIN, then DIRH, SD:3854),
+    writes hub RAM only in its own block, the step results and the 1,024-byte capture buffer (results in one SETQ
+    block, then its done flag last), and stops itself after XSTOP, DIRL and WRPIN #0 on the span.  A stopped cog's
+    DIR and OUT no longer reach a pin (EF-105).  Cog 0 stops an engine that does not report within 100 ms (only the
+    cog COGINIT just returned), and at the end clears P0 .. P3 (PINCLEAR).  No lock is taken (a -d build holds lock
+    15, EF-218).  Nothing executes from hub RAM; the engine runs in cog RAM, loaded by COGINIT (EF-217).  Every
+    engine wait is a WAITX of a fixed 2 + D clocks (CSV:290), a WAITCT1 on a CT1 target, or a counted poll.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. Fit the one bare wire: P0 to P2.  USB serial connected (DEBUG on P62/P63).
+       Compile: pnut-ts -d test-bv-15-pad-analog-jumpered.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner with manifest-group-b.txt, or pnut-term-ts).
+    3. Expected run time: about 4 s (an estimate: 90 meter engine runs of 1.8 to 10.5 ms, 42 sweep runs of about
+       6.1 ms, 75 capture runs of about 0.2 ms each with cog 0's pre-fill and reduction of about 30 ms, 288
+       wire-check runs with 20 us of settle each); about 206 report lines (an estimate).  The program ends by
+       printing arm ST's VERDICT lines, then "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.  Worst case: each arm stops at its first engine that does
+       not report (100 ms each, and each wire check likewise), so failures add under 3 s; hang limit 30 s: no
+       "=== END ===" within 30 s = a hang.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Analog values are fractions of the pin
+       group's GIO .. VIO span, DAC codes, or nominal ohms; timing in clocks.
+    5. Pins: P0 .. P3, with the one wire P0 - P2.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  RUNS              = 3                 ' fresh-cog repeats per row
+  ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+
+CON ' ---- Pins ----
+  PIN_A             = 0                 ' wire end A
+  PIN_MA            = 1                 ' meter of P0's read state (A = relative -1, SD:3743)
+  PIN_B             = 2                 ' wire end B
+  PIN_MB            = 3                 ' meter of P2's read state; arm TH's PC rows: P2's ADJ reference DAC
+  PSPAN             = PIN_A | (3 << 6)  ' P0 ADDPINS 3 as a 9-bit immediate (SD:61)
+
+CON ' ---- Engine Timing ----
+  SETTLE            = 2000              ' WAITX in setup and before the final reads (10 us, a design margin)
+  LEAD              = 32                ' CT1 target lead
+  AN_SKIP           = 3                 ' meter windows discarded after each step (SD:4394)
+  N_BR              = 8                 ' windows summed per bracket or static step
+  N_SC              = 4                 ' windows summed per scan step (scaled to N_BR when stored)
+  MPOLL_N           = 4000              ' polls of a meter's IN before a timeout (over 5 windows of 4096 clocks)
+  SW_SETTLE         = 2000              ' arm TH: WAITX after each DAC step
+  RD_N              = 16                ' arm TH: reads per step
+  RD_GAP            = 12                ' arm TH: WAITX between reads (22 clocks per read with DJNZ taken, CSV:193)
+  SW_CODES          = 256
+  SW_STEPS          = 2 * SW_CODES
+  ST_SETTLE         = 20_000            ' arm ST: the pre-step level held before T0 (100 us)
+  ST_F              = 1536              ' arm ST: the action's frame from T0
+  ST_LATE           = 2000              ' arm ST: ODT's and ODTL's action this many clocks later
+  ST_W              = 512               ' arm ST: the named return window W, clocks (a design value)
+  F_MIN             = 1008              ' arm ST: least accepted F (the density window reads F - 1,008 .. F)
+  F_MAX             = 3000              ' arm ST: greatest accepted F
+  SH_STEP           = 4                 ' arm ST: the in-range step row, null - 4 to null + 4 codes
+  WR_MIN            = 512               ' arm ST: capture bytes that must differ from the pre-fill
+  PF_MUL            = 109               ' arm ST: pre-fill byte i = i * PF_MUL + PF_ADD (low 8 bits)
+  PF_ADD            = 37
+  CAP_N             = 8192              ' arm ST: samples per capture
+  CAP_BYTES         = CAP_N / 8
+  ST_END            = CAP_N + 512       ' arm ST: frame from T0 of the first XFI poll (a 512-clock margin)
+  DRAIN_CLKS        = 10_000            ' arm ST: the hub FIFO's drain before XSTOP, then the second XFI poll
+
+CON ' ---- Pin Words (SD:3731: %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0) ----
+  W_PL              = P_LOGIC_A                             ' M %0000 Pin Logic, fast drive (DS:1100, DS:1139)
+  W_15K             = P_HIGH_15K | P_LOW_15K                ' Pin Logic, 15 kohm drive (DS:1141)
+  W_FLT             = P_HIGH_FLOAT | P_LOW_FLOAT            ' Pin Logic, float drive (DS:1147)
+  W_L150            = P_LOW_150K                            ' Pin Logic, low through 150 kohm (DS:1142)
+  W_G               = P_ADC_GIO                             ' ADC GND (DS:1108)
+  W_V               = P_ADC_VIO                             ' ADC Vxxyy (DS:1109)
+  W_1X              = P_ADC_1X                              ' ADC Pin 1x .. 100x (DS:1111-1115)
+  W_3X              = P_ADC_3X
+  W_10X             = P_ADC_10X
+  W_30X             = P_ADC_30X
+  W_100X            = P_ADC_100X
+  W_1K5R            = P_ADC_1X | P_HIGH_1K5 | P_LOW_1K5     ' ADC 1x, OUT drives through 1.5 kohm (DS:1111, :1140)
+  W_1K5H            = P_ADC_100X | P_HIGH_1K5 | P_LOW_1K5   ' ADC 100x, OUT drives through 1.5 kohm (DS:1115, :1140)
+  W_150R            = P_ADC_1X | P_HIGH_150K | P_LOW_150K   ' ADC 1x, 150 kohm drive
+  W_15R             = P_ADC_1X | P_HIGH_15K | P_LOW_15K     ' ADC 1x, 15 kohm drive
+  W_FLR             = P_ADC_1X | P_HIGH_FLOAT | P_LOW_FLOAT ' ADC 1x, float drive
+  W_D990            = P_DAC_990R_3V                         ' DAC modes, level in M[7:0] (DS:1116-1119, SD:3790)
+  W_D600            = P_DAC_600R_2V
+  W_D124            = P_DAC_124R_3V
+  W_D75             = P_DAC_75R_2V
+  W_SCH             = P_SCHMITT_A                           ' M %0011 Pin Schmitt (DS:1103)
+  W_CMP             = P_COMPARE_AB                          ' M %0110 Pin > Adj (DS:1106)
+  W_LVL             = P_LEVEL_A                             ' M %1100 Pin > D, D in M[7:0] (DS:1120)
+  W_OB              = P_OUTBIT_A                            ' A = this pin's OUT bit (SD:3740)
+  W_MTR             = P_MINUS1_A | P_ADC                    ' A = pin - 1, %11000 (SD:3743, SD:4257)
+  X_CAP             = X_1P_1DAC1_WFBYTE | X_WRITE_ON | (PIN_B << 17) | CAP_N ' 1 pin -> hub bytes (SD:1372)
+  ' the same words decoded by hand, checked against the composed ones before any arm
+  H_PL              = $0000_0000
+  H_15K             = $0000_1200
+  H_FLT             = $0000_3F00
+  H_L150            = $0000_0300
+  H_G               = $0010_0000
+  H_V               = $0010_8000
+  H_1X              = $0011_8000
+  H_3X              = $0012_0000
+  H_10X             = $0012_8000
+  H_30X             = $0013_0000
+  H_100X            = $0013_8000
+  H_1K5R            = $0011_8900
+  H_1K5H            = $0013_8900
+  H_150R            = $0011_9B00
+  H_15R             = $0011_9200
+  H_FLR             = $0011_BF00
+  H_D990            = $0014_0000
+  H_D600            = $0015_0000
+  H_D124            = $0016_0000
+  H_D75             = $0017_0000
+  H_SCH             = $0006_0000
+  H_CMP             = $000C_0000
+  H_LVL             = $0018_0000
+  H_OB              = $4000_0000
+  H_MTR             = $7000_0030
+  H_CAP             = $C084_2000
+  XW_4K             = %00_1100          ' SINC2 sampling, 4096 clocks (SD:4264, Table 34)
+  NCO_ONE           = $8000_0000        ' SETXFRQ: one sample per clock (SD:1296)
+
+CON ' ---- Engine Block and Results ----
+  #0, BK_DONE, BK_PATH, BK_J, BK_K, BK_PA, BK_PB, BK_PC, BK_WA, BK_WB, BK_WC, BK_WD, BK_X, BK_Y, BK_V, BK_OPT
+  BK_BUF            = 15
+  BK_NS             = 16                ' arm meter rows: steps in the table
+  BK_TBL            = 17                ' the step table
+  BK_RES            = 18                ' the step results
+  BK_R0             = 19                ' first result long
+  NPAR              = 18                ' BK_PATH .. BK_RES, read in one SETQ block
+  RN                = 9                 ' result longs
+  BK_LONGS          = BK_R0 + RN
+  #0, RF_A, RF_B, RF_C, RF_D, RF_ST, RF_T0, RF_PRE, RF_POST, RF_F
+  ' BK_OPT bit numbers, and their masks
+  #0, OB_AOUT, OB_ADIR, OB_BOUT, OB_BDIR, OB_COUT, OB_CDIR, OB_FRZ, OB_REL
+  O_AOUT            = 1 << OB_AOUT      ' pin a's OUT in setup
+  O_ADIR            = 1 << OB_ADIR      ' pin a's DIR in setup
+  O_BOUT            = 1 << OB_BOUT
+  O_BDIR            = 1 << OB_BDIR
+  O_COUT            = 1 << OB_COUT
+  O_CDIR            = 1 << OB_CDIR
+  O_FRZ             = 1 << OB_FRZ       ' arm TH: the DAC held at BK_V
+  O_REL             = 1 << OB_REL       ' arm ST: WAITX #1 after the action (release twin)
+  ' engine paths and arm ST's actions
+  #0, PT_ST, PT_AN, PT_SW, PT_CAP
+  #0, AT_DRVL, AT_WA, AT_WB
+  ' a step's flags: pin a's OUT and DIR in bits 0, 1; pin b's in bits 2, 3; windows summed in bits 15 .. 8
+  F_AO              = 1
+  F_AD              = 2
+  D_OFF             = 0                 ' DIR low
+  D_LO              = F_AD              ' DIR high, OUT low
+  D_HI              = F_AD | F_AO       ' DIR high, OUT high
+
+CON ' ---- Arm Rows and Steps ----
+  STEP_MAX          = 70                ' the longest step table (a scan)
+  AN_ROWS           = 16                ' the most meter rows in one arm (SN)
+  #0, S_Z0, S_Z1, S_G, S_V, S_M0        ' every table: the bracket, then the arm's steps
+  #4, DS_FS, DS_MID, DS_DN, DS_UP, DS_FL, DS_ZERO
+  #4, OS_U0, OS_DN, OS_UP, OS_FLL, OS_FLH, OS_OFF
+  #4, OP_LO, OP_HI
+  #4, AS_AU, AS_AD, AS_BU, AS_BD, AS_AU15, AS_AD15, AS_BU15, AS_BD15, AS_AU2, AS_AD2
+  SN_C0             = 96                ' arm SN: the scan's first code
+  SN_N              = 64                ' arm SN: codes scanned
+  SN_LEG            = 10                ' arm SN: P2 in ADC GND
+  SN_LEG0           = 11                ' arm SN: P0 in ADC GND
+  SN_SH             = 12                ' arm SN: the shift rows, P2 at 1x and 100x, then P0 at 1x and 100x
+  DR_LEG            = 4                 ' arm DR: the 15 kohm source row
+  #0, DO_MAIN, DO_POS
+  AR_POS            = 5                 ' arm AR: P2 low through 150 kohm
+  AR_NEG            = 6                 ' arm AR: P2 float drive
+  ' arm TH sweep rows
+  #0, S_PL, S_TF0, S_TF1, S_TN, S_TNP, S_PS, S_PD
+  S_PC              = S_PD + 3
+  S_CF0             = S_PC + 3
+  S_CF1             = S_CF0 + 1
+  S_ROWS            = S_CF1 + 1
+  #0, SV_U, SV_D, SV_E0U, SV_EHU, SV_EHD, SV_E0D, SV_NU, SV_ND, SV_TU, SV_TD, SV_TOT
+  SN_SV             = 11
+  K_OFF             = 256               ' arm TH: K that no code reaches, so P2's OUT stays low
+  ' arm ST capture rows; each gain has eight overdrive, step and visibility rows
+  #0, C_E0, C_E13, C_EJ, C_ER, C_G, C_V, C_N, C_D, C_O
+  #0, OK_H, OK_L, OK_N, OK_T, OK_TL, OK_S, OK_X, OK_XU, OK_ROWS
+  C_ROWS            = C_O + 2 * OK_ROWS
+  #0, CV_E, CV_ST, CV_XFI, CV_PRE, CV_S, CV_B, CV_TD, CV_PD, CV_QD, CV_WR, CV_PO, CV_WD, CV_WL, CV_WE, CV_WEL
+  CV_N              = 15
+  ' wire check states and classes
+  #0, WS_OK, WS_MISSING, WS_FAIL
+  #0, NC_BAD, NC_FIX, NC_RCP, NC_OTH
+  #0, RC_UNR, RC_AT, RC_LO, RC_HI, RC_MIX
+  #0, FC_IN, FC_LO, FC_HI
+  #0, DC_NOD2, DC_PIN, DC_INT, DC_OTH
+  #0, AC_DRIFT, AC_LOADS, AC_NONE, AC_BEYOND, AC_OTH, AC_R15
+  #0, OC_NOSAT, OC_NORET, OC_RET, OC_RANGE, OC_RAIL, OC_MID
+
+CON ' ---- Thresholds (design values unless a source is named) ----
+  PPM               = 1_000_000
+  RES_PPM           = 500               ' design resolution of a fraction (ppm of the GIO .. VIO span)
+  RO_RES            = 5_000             ' a loaded difference resolved (10 x RES)
+  RO_BAND           = 250               ' arm DR: AT-NOMINAL band, per-mille of the nominal
+  RL_COHM           = 150_000           ' the 1.5 kohm drive, nominal, in centi-ohm (DS:1140)
+  LEG_SRC           = 3                 ' arm DR + leg: Ro / Rl above this for a 15 kohm source
+  DR_LVL            = $80               ' arm DR, DO: the DAC code of the loaded steps
+  FS3_LO            = 956_522           ' 3.3 V / 3.45 V (DS:1116, DS:2161), ppm
+  FS3_HI            = 1_047_619         ' 3.3 V / 3.15 V
+  FS2_LO            = 579_710           ' 2.0 V / 3.45 V (DS:1117)
+  FS2_HI            = 634_921           ' 2.0 V / 3.15 V
+  D_MIN             = 50_000            ' a reader in range: 50,000 .. 950,000 ppm
+  RES_AR            = 1_000             ' arm AR: a load difference resolved (2 x RES)
+  RD150             = 150_000           ' the 150 kohm drive, nominal, ohm (DS:1142)
+  RD15              = 15_000            ' the 15 kohm drive (DS:1141)
+  DO_MIN            = 10_000            ' arm DO: d2 needed for a reading (20 x RES)
+  NULL_FIX          = 16                ' arm SN: 1 code, in 1/16 code
+  NULL_RES          = 8                 ' arm SN: 1/2 code
+  ROUTE_DIV         = 20                ' arm SN: the 1x scan must rise by more than (Z1 - Z0) / ROUTE_DIV
+  TH_CODES          = 2                 ' arm TH: class boundaries, in DAC codes
+  DEN_N             = 1008              ' arm ST: the density windows, in samples
+  DEN_STEP          = DEN_N / 16        ' arm ST: STG / STV need this many more ones
+  TD_LO             = (CAP_N / 2) / 10          ' arm ST: tail density 10 % ..
+  TD_HI             = (CAP_N / 2) * 9 / 10      ' .. 90 %
+  WD_N              = 256               ' arm ST: the class window [F + W, F + W + 256), in samples
+  WD_LO             = 26                ' arm ST: a returned window holds 26 .. 230 ones (10 .. 90 %)
+  WD_HI             = 230
+  WD_RAIL           = 13                ' arm ST: a held window is within 13 of its rail (5 % opposite bits)
+  WE_N              = 32                ' arm ST: the early window [F + W, F + W + 32), in samples
+  WE_LO             = 4                 ' arm ST: a returned early window holds 4 .. 28 ones
+  WE_HI             = 28
+  BAND_LO           = 77                ' DS:2163 band in DAC codes: 0.3 x 255 rounded up
+  BAND_HI           = 178               ' 0.7 x 255 rounded down
+  PERMILLE          = 1000
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  CUT_LEN           = 5                 ' "[CUT]" ends a line that reached LINE_MAX with text left over
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Block, Row Tables & Report State ----
+  long blk[BK_LONGS]
+  long tbl[STEP_MAX * 3]                ' the step table: P0 word, P2 word, flags
+  long tblN                             ' steps in it
+  long stepRes[STEP_MAX * 2]            ' one run's step results: P1's sum, P3's sum
+  long anSt[AN_ROWS * RUNS * STEP_MAX * 2] ' every run's step results per meter row (scaled to N_BR windows)
+  long anTo[AN_ROWS * RUNS]             ' every run's meter timeouts
+  long anNs[AN_ROWS]                    ' each row's steps
+  long anRan[AN_ROWS]                   ' TRUE: every run of the row reported
+  long swRes[S_ROWS * RUNS * SN_SV]     ' arm TH: each run's sweep summary
+  long swRun[S_ROWS]
+  long cv[C_ROWS * RUNS * CV_N]         ' arm ST: each run's capture summary
+  long cvRan[C_ROWS]
+  long wRd[8 * RUNS]                    ' the last wire check's reads
+  long snNull[5]                        ' P2's null code per gain for arm ST, or -1
+  long snOk                             ' arm SN's controls and P2 legs held
+  long snNoNull                         ' P2's null missing at 1x or 100x, with SN's controls and P2 - leg held
+  long capF                             ' arm ST: the action's capture index, from CAP0
+  long gPa, gPb, gPc, gWa, gWb, gWc, gWd ' the current rows' pins and words
+  long gX, gY, gV
+  long gWordsOk                         ' the composed words equal the hand-decoded ones
+  long wS, wE                           ' the current arm's wire checks, at its start and end
+  long bArmOk                           ' every row of the current arm so far reported in every run
+  long bLost                            ' an engine of the current arm did not report
+  byte capBuf[CAP_BYTES]                ' arm ST capture; arm TH: one run's counts
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long bCut                             ' the line being built reached LINE_MAX with text left over
+  long lineCount                        ' report lines sent so far (the closing line states it)
+
+
+PUB main()
+'' Run the six arms, each with its wire check at both ends, each reporting its own verdicts.
+''
+
+  linePos := 0
+  bCut := FALSE
+  lineCount := 0
+  say(string("=== BV-15 pad-analog-jumpered: six hints, arms SN DR DO AR TH ST, nulls, DAC source and full scale, DAC pin ADC, ADC load, Pin thresholds, overdrive; each arm with a + and a - leg ==="))
+  say(string("pins P0 .. P3; ONE bare wire P0 - P2 (wire: P0 - P2); nothing executes from hub RAM; values are fractions of the group's GIO .. VIO span, DAC codes, nominal ohms or clocks; N = 1 board"))
+  print_predictions()
+  gWordsOk := words_ok()
+  arm_sn()
+  arm_dr()
+  arm_do()
+  arm_ar()
+  arm_th()
+  arm_st()
+  release_pins()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.  The report closes with a fixed
+' line, then a pause, then the marker: the fixed line logged whole shows the
+' tail was logged whole, and the count it carries (the report lines sent
+' before it) shows no line above it was lost.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+PRI release_pins()
+' Return P0-P3 to normal mode with DIR low (every engine already did; this covers an engine cog 0 had to stop).
+'
+
+  pinclear(PIN_A addpins 3)
+
+PRI words_ok() : bOk
+' Check the composed WRPIN words and the streamer command against the hand-decoded ones and print them.
+'
+' @returns bOk - every word matches
+
+  bOk := W_PL == H_PL and W_15K == H_15K and W_FLT == H_FLT and W_L150 == H_L150 and W_G == H_G and W_V == H_V
+  bOk &= W_1X == H_1X and W_3X == H_3X and W_10X == H_10X and W_30X == H_30X and W_100X == H_100X
+  bOk &= W_1K5R == H_1K5R and W_1K5H == H_1K5H and W_150R == H_150R and W_15R == H_15R and W_FLR == H_FLR
+  bOk &= W_D990 == H_D990 and W_D600 == H_D600 and W_D124 == H_D124 and W_D75 == H_D75
+  bOk &= W_SCH == H_SCH and W_CMP == H_CMP and W_LVL == H_LVL and W_OB == H_OB and W_MTR == H_MTR
+  bOk &= X_CAP == H_CAP
+  ln_kh(string("WORDS (SD:3731) Pin Logic "), W_PL)
+  ln_kh(string(", 15k "), W_15K)
+  ln_kh(string(", float "), W_FLT)
+  ln_kh(string(", low 150k "), W_L150)
+  ln_kh(string(", ADC GND "), W_G)
+  ln_kh(string(", ADC Vxxyy "), W_V)
+  ln_kh(string(", ADC 1x "), W_1X)
+  ln_kh(string(", 3.16x "), W_3X)
+  ln_kh(string(", 10x "), W_10X)
+  ln_kh(string(", 31.6x "), W_30X)
+  ln_kh(string(", 100x "), W_100X)
+  ln_kh(string(", 1x 1.5k "), W_1K5R)
+  ln_kh(string(", 100x 1.5k "), W_1K5H)
+  ln_kh(string(", 1x 150k "), W_150R)
+  ln_kh(string(", 1x 15k "), W_15R)
+  ln_kh(string(", 1x float "), W_FLR)
+  ln_out()
+  ln_kh(string("  DAC 990R "), W_D990)
+  ln_kh(string(", 600R "), W_D600)
+  ln_kh(string(", 124R "), W_D124)
+  ln_kh(string(", 75R "), W_D75)
+  ln_kh(string(", Pin Schmitt "), W_SCH)
+  ln_kh(string(", Pin > Adj "), W_CMP)
+  ln_kh(string(", Pin > D "), W_LVL)
+  ln_kh(string(", A OUT "), W_OB)
+  ln_kh(string(", meter "), W_MTR)
+  ln_kh(string("; streamer (SD:1372) "), X_CAP)
+  ln_s(string("; equal to the hand-decoded words: "))
+  ln_yn(bOk)
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' the engine cog and the row tables
+' ---------------------------------------------------------------------------
+PRI start_wait() : bOk | engCog
+' Start a fresh engine cog on blk and wait for its done flag; stop it if it does not report.
+'
+' @returns bOk - TRUE when the engine reported done
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned (negative = none free)
+
+  engCog := coginit(COGEXEC_NEW, @eng, @blk)
+  if engCog < 0
+    say(string("  (no free cog for an engine cog)"))
+    bLost := TRUE
+    return FALSE
+  bOk := wait_done()
+  if bOk == FALSE
+    cogstop(engCog)
+    bLost := TRUE
+    say(string("  (an engine cog did not report done within its limit; cog 0 stopped it)"))
+
+PRI wait_done() : bOk | stepIdx
+' Wait for the block's done flag.
+'
+' @returns bOk - TRUE when the flag was seen
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to ENG_WAIT_MS * (1000 / POLL_US)
+    if blk[BK_DONE] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI arm_begin()
+' Clear the row tables for a new arm.
+'
+
+  bArmOk := TRUE
+  bLost := FALSE
+  longfill(@anSt, 0, AN_ROWS * RUNS * STEP_MAX * 2)
+  longfill(@anTo, 0, AN_ROWS * RUNS)
+  longfill(@anNs, 0, AN_ROWS)
+  longfill(@anRan, 0, AN_ROWS)
+
+PRI cfg(pinA, wordA, pinB, wordB, pinC, wordC)
+' Set the pins and words of the next rows (pin b or c equal to pin a, or c equal to b, is not configured again).
+'
+' @param pinA - pin a
+' @param wordA - its WRPIN word
+' @param pinB - pin b, the read pin
+' @param wordB - its WRPIN word
+' @param pinC - pin c
+' @param wordC - its WRPIN word
+
+  gPa := pinA
+  gWa := wordA
+  gPb := pinB
+  gWb := wordB
+  gPc := pinC
+  gWc := wordC
+  gWd := wordB
+  gX := 0
+  gY := 0
+  gV := 0
+
+PRI fill_blk(path, j, k, opt)
+' Fill the engine block for one run.
+'
+' @param path - the engine path
+' @param j - 0, or 1 for the capture twin (the action one clock later)
+' @param k - the capture action's extra clocks
+' @param opt - O_* bits
+
+  longfill(@blk, 0, BK_LONGS)
+  blk[BK_PATH] := path
+  blk[BK_J] := j
+  blk[BK_K] := k
+  blk[BK_PA] := gPa
+  blk[BK_PB] := gPb
+  blk[BK_PC] := gPc
+  blk[BK_WA] := gWa
+  blk[BK_WB] := gWb
+  blk[BK_WC] := gWc
+  blk[BK_WD] := gWd
+  blk[BK_X] := gX
+  blk[BK_Y] := gY
+  blk[BK_V] := gV
+  blk[BK_OPT] := opt
+  blk[BK_BUF] := @capBuf
+  blk[BK_NS] := tblN
+  blk[BK_TBL] := @tbl
+  blk[BK_RES] := @stepRes
+
+PRI smd(a, b, c) : r | bNeg
+' a * b / c with a 64-bit product, signed (0 when c is 0).
+'
+' @param a - a factor
+' @param b - a factor
+' @param c - the divisor
+' @returns r - the quotient
+
+' Local Variables:
+' @local bNeg - the quotient is negative
+
+  if c == 0
+    return 0
+  bNeg := (a < 0) ^^ (b < 0) ^^ (c < 0)
+  r := muldiv64(abs a, abs b, abs c)
+  if bNeg
+    r := -r
+
+' ---------------------------------------------------------------------------
+' the wire check: through rows and pull-only rows, read on each pin's own pad
+' ---------------------------------------------------------------------------
+PRI wire_check(pWhen) : st | i, runIdx, pre, post, want, bit, bT, bP, nT, nP, bNeg, bEng
+' Run the wire rows, print what they read and return FOUND, NOT FOUND or CHECK FAILED.
+'
+' @param pWhen - where in the program (printed)
+' @returns st - WS_OK, WS_MISSING or WS_FAIL
+
+' Local Variables:
+' @local i - the row: 0 .. 3 through rows W1 .. W4, 4 .. 7 pull-only rows N1 .. N4
+' @local runIdx - run
+' @local pre - the setup read bits
+' @local post - the final read bits
+' @local want - the row's expected level (1 on even rows)
+' @local bit - the bit of the pin the row reads (bit 0 P2, bit 1 P0)
+' @local bT - every run of the row read the expected level
+' @local bP - every run of the row read the opposite level (the pull alone)
+' @local nT - through rows reading the through level
+' @local nP - through rows reading their own pull
+' @local bNeg - every pull-only row read its pull
+' @local bEng - every engine reported
+
+  nT := 0
+  nP := 0
+  bNeg := TRUE
+  bEng := TRUE
+  repeat i from 0 to 7
+    if (i & 2) == 0
+      cfg(PIN_A, W_PL, PIN_B, W_15K, PIN_B, 0)
+      bit := 1
+    else
+      cfg(PIN_A, W_15K, PIN_B, W_PL, PIN_B, 0)
+      bit := 2
+    want := (i & 1) == 0
+    bT := TRUE
+    bP := TRUE
+    repeat runIdx from 0 to RUNS - 1
+      fill_blk(PT_ST, 0, 0, wire_opt(i))
+      if start_wait() == FALSE
+        bEng := FALSE
+        quit
+      pre := blk[BK_R0 + RF_PRE]
+      post := blk[BK_R0 + RF_POST]
+      wRd[i * RUNS + runIdx] := ((pre & bit) <> 0) & 1 | (((post & bit) <> 0) & 2)
+      if ((pre & bit) <> 0) <> want or ((post & bit) <> 0) <> want
+        bT := FALSE
+      if ((pre & bit) <> 0) == want or ((post & bit) <> 0) == want
+        bP := FALSE
+    if not bEng
+      quit
+    if i < 4
+      if bT
+        nT++
+      if bP
+        nP++
+    else
+      bNeg &= bT
+  if not bEng
+    st := WS_FAIL
+  elseif not bNeg
+    st := WS_FAIL
+  elseif nT == 4
+    st := WS_OK
+  elseif nP == 4
+    st := WS_MISSING
+  else
+    st := WS_FAIL
+  ln_s(string("  WIRE P0 - P2 ("))
+  ln_s(pWhen)
+  ln_s(string("): reads (pre + 2 x post) W1 W2 W3 W4 | N1 N2 N3 N4, per run:"))
+  repeat i from 0 to 7
+    if i == 4
+      ln_s(string(" |"))
+    ln_c(" ")
+    repeat runIdx from 0 to RUNS - 1
+      if runIdx > 0
+        ln_c("/")
+      ln_d(wRd[i * RUNS + runIdx])
+  case st
+    WS_OK: say(string(" -> FOUND (want 3 0 3 0 | 3 0 3 0)"))
+    WS_MISSING: say(string(" -> NOT FOUND: every through row reads its own pull, the pull-only rows hold"))
+    other: say(string(" -> CHECK FAILED (a pull-only row wrong, rows split, or an engine silent)"))
+
+PRI wire_opt(i) : opt
+' The wire row's OUT and DIR bits.
+'
+' @param i - the row
+' @returns opt - O_* bits
+
+  opt := lookupz(i: O_ADIR | O_AOUT | O_BDIR, O_ADIR | O_BDIR | O_BOUT, O_ADIR | O_BDIR | O_BOUT, O_ADIR | O_AOUT | O_BDIR, O_BDIR | O_BOUT, O_BDIR, O_ADIR | O_AOUT, O_ADIR)
+
+PRI wire_gate(pId) : bGo
+' Print the verdict line a missing or failed wire forces; TRUE when the wire was found at both ends of the arm.
+'
+' @param pId - the verdict id
+' @returns bGo - the verdict may be read
+
+  if wS == WS_OK and wE == WS_OK
+    return TRUE
+  verdict_of(pId)
+  if wS == WS_FAIL or wE == WS_FAIL
+    say(string("NO VERDICT - the wire check failed at this arm's start or end (its pull-only rows, a split, or an engine; lines above)"))
+  else
+    say(string("INCONCLUSIVE - wire P0 - P2 NOT FOUND at this arm's start or end; refit the wire and run again"))
+  bGo := FALSE
+
+' ---------------------------------------------------------------------------
+' meter rows: a step table run by the engine, two meters summed per step
+' ---------------------------------------------------------------------------
+PRI tb_new()
+' Start a step table with the bracket: Z0, Z1, GIO, VIO on both pins.  Z0 is P0 driving low with P2 undriven,
+' Z1 is P2 driving high with P0 undriven: both pads read the one driver through the wire, and since the engine
+' writes P0 before P2 in each step, P0 is released before P2 drives, so two fast drivers never oppose.
+'
+
+  tblN := 0
+  tb(W_PL, D_LO, W_PL, D_OFF, N_BR)
+  tb(W_PL, D_OFF, W_PL, D_HI, N_BR)
+  tb(W_G, D_OFF, W_G, D_OFF, N_BR)
+  tb(W_V, D_OFF, W_V, D_OFF, N_BR)
+
+PRI tb_end()
+' End a step table with GIO and VIO again.
+'
+
+  tb(W_G, D_OFF, W_G, D_OFF, N_BR)
+  tb(W_V, D_OFF, W_V, D_OFF, N_BR)
+
+PRI tb(w0, fa, w2, fb, n)
+' Append one step.
+'
+' @param w0 - P0's word
+' @param fa - P0's OUT and DIR (D_*)
+' @param w2 - P2's word
+' @param fb - P2's OUT and DIR (D_*)
+' @param n - windows summed
+
+  tbl[tblN * 3] := w0
+  tbl[tblN * 3 + 1] := w2
+  tbl[tblN * 3 + 2] := fa | (fb << 2) | (n << 8)
+  tblN++
+
+PRI an_row(rIdx) | runIdx, i, n, base
+' Run the step table RUNS times, each in a fresh cog, keeping every run's sums scaled to N_BR windows.
+'
+' @param rIdx - the row
+
+' Local Variables:
+' @local runIdx - run
+' @local i - step
+' @local n - the step's windows
+' @local base - this run's first long
+
+  if not bArmOk
+    return
+  anNs[rIdx] := tblN
+  cfg(PIN_A, 0, PIN_B, 0, PIN_MB, 0)
+  repeat runIdx from 0 to RUNS - 1
+    longfill(@stepRes, 0, STEP_MAX * 2)
+    fill_blk(PT_AN, 0, 0, 0)
+    if start_wait() == FALSE
+      bArmOk := FALSE
+      return
+    anTo[rIdx * RUNS + runIdx] := blk[BK_R0 + RF_A]
+    base := (rIdx * RUNS + runIdx) * STEP_MAX * 2
+    repeat i from 0 to tblN - 1
+      n := (tbl[i * 3 + 2] >> 8) & $FF
+      anSt[base + i * 2] := stepRes[i * 2] * N_BR / n
+      anSt[base + i * 2 + 1] := stepRes[i * 2 + 1] * N_BR / n
+  anRan[rIdx] := TRUE
+
+PRI av(rIdx, runIdx, s, m) : v
+' One run's scaled sum of one step and meter.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param s - the step
+' @param m - 0 P1 (P0's reading), 1 P3 (P2's reading)
+' @returns v - the sum
+
+  v := anSt[((rIdx * RUNS + runIdx) * STEP_MAX + s) * 2 + m]
+
+PRI fr(rIdx, runIdx, s, m) : f | g
+' One run's reading of one step as a fraction of the pin's own GIO .. VIO span, in ppm.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param s - the step
+' @param m - the meter
+' @returns f - ppm
+
+' Local Variables:
+' @local g - the run's GIO reading
+
+  g := av(rIdx, runIdx, S_G, m)
+  f := smd(av(rIdx, runIdx, s, m) - g, PPM, av(rIdx, runIdx, S_V, m) - g)
+
+PRI br_ok(rIdx, runIdx) : bOk | m, z0, z1, mid, ns
+' TRUE when the run reported with no meter timeout and both pins' brackets held at the start and the end.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @returns bOk - Z0 < G < mid < V < Z1 at both ends, for both pins
+
+' Local Variables:
+' @local m - the meter
+' @local z0 - Z0
+' @local z1 - Z1
+' @local mid - (Z0 + Z1) / 2
+' @local ns - the row's steps
+
+  bOk := anRan[rIdx] <> 0 and anTo[rIdx * RUNS + runIdx] == 0
+  ns := anNs[rIdx]
+  repeat m from 0 to 1
+    z0 := av(rIdx, runIdx, S_Z0, m)
+    z1 := av(rIdx, runIdx, S_Z1, m)
+    mid := (z0 + z1) / 2
+    bOk &= z0 < av(rIdx, runIdx, S_G, m) and av(rIdx, runIdx, S_G, m) < mid
+    bOk &= mid < av(rIdx, runIdx, S_V, m) and av(rIdx, runIdx, S_V, m) < z1
+    bOk &= z0 < av(rIdx, runIdx, ns - 2, m) and av(rIdx, runIdx, ns - 2, m) < mid
+    bOk &= mid < av(rIdx, runIdx, ns - 1, m) and av(rIdx, runIdx, ns - 1, m) < z1
+
+PRI an_ctl(r0, n) : bOk | rIdx, runIdx
+' TRUE when every run of rows r0 .. r0 + n - 1 held its bracket with no timeout.
+'
+' @param r0 - the first row
+' @param n - the rows
+' @returns bOk - every row, every run
+
+' Local Variables:
+' @local rIdx - row
+' @local runIdx - run
+
+  bOk := TRUE
+  repeat rIdx from r0 to r0 + n - 1
+    repeat runIdx from 0 to RUNS - 1
+      bOk &= br_ok(rIdx, runIdx)
+
+PRI br_line(pName, rIdx) | runIdx, m
+' Print one row's bracket sums, every run, both pins.
+'
+' @param pName - the line's name
+' @param rIdx - the row
+
+' Local Variables:
+' @local runIdx - run
+' @local m - meter
+
+  ln_s(pName)
+  ln_s(string(" (Z0 G V Z1 at the start, G V at the end; P0 then P2):"))
+  repeat runIdx from 0 to RUNS - 1
+    ln_kd(string(" | run "), runIdx + 1)
+    repeat m from 0 to 1
+      ln_s(m == 0 ? string(" P0") : string("; P2"))
+      ln_kd(string(" "), av(rIdx, runIdx, S_Z0, m))
+      ln_kd(string(" "), av(rIdx, runIdx, S_G, m))
+      ln_kd(string(" "), av(rIdx, runIdx, S_V, m))
+      ln_kd(string(" "), av(rIdx, runIdx, S_Z1, m))
+      ln_kd(string(" "), av(rIdx, runIdx, anNs[rIdx] - 2, m))
+      ln_kd(string(" "), av(rIdx, runIdx, anNs[rIdx] - 1, m))
+    ln_kd(string(" timeouts "), anTo[rIdx * RUNS + runIdx])
+  ln_out()
+
+PRI br_rep(pName, r0, n) | rIdx, runIdx, m, k, span
+' Print, per row and run, how far each pin's GIO and VIO readings moved from the row's start to its end, in ppm
+' of the span (a sub-reading: it gates nothing; it shows the noise the fixed tolerances face).
+'
+' @param pName - the arm's name
+' @param r0 - the first row
+' @param n - the rows
+
+' Local Variables:
+' @local rIdx - row
+' @local runIdx - run
+' @local m - meter
+' @local k - rows on this line
+' @local span - the run's V - G at the start
+
+  k := 0
+  repeat rIdx from r0 to r0 + n - 1
+    if k == 0
+      ln_s(pName)
+      ln_s(string(" bracket repeat, |G end - G start| / |V end - V start| ppm, P0 ; P2, per run (sub-reading):"))
+    ln_kd(string(" | row "), rIdx)
+    repeat runIdx from 0 to RUNS - 1
+      repeat m from 0 to 1
+        span := av(rIdx, runIdx, S_V, m) - av(rIdx, runIdx, S_G, m)
+        ln_s(m == 0 ? string(" ") : string(";"))
+        ln_d(smd(abs (av(rIdx, runIdx, anNs[rIdx] - 2, m) - av(rIdx, runIdx, S_G, m)), PPM, span))
+        ln_c("/")
+        ln_d(smd(abs (av(rIdx, runIdx, anNs[rIdx] - 1, m) - av(rIdx, runIdx, S_V, m)), PPM, span))
+    if ++k == 3 or rIdx == r0 + n - 1
+      ln_out()
+      k := 0
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX; a cut line ends in "[CUT]" when sent).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+  else
+    bCut := TRUE
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_q(q16) | hund
+' Append a value held in 1/16 DAC code as a decimal code with two places (1/16 = .06).
+'
+' @param q16 - the value in 1/16 code, signed
+
+' Local Variables:
+' @local hund - hundredths of a code
+
+  if q16 < 0
+    ln_c("-")
+    q16 := -q16
+  ln_u(q16 / RD_N)
+  ln_c(".")
+  hund := (q16 // RD_N) * 100 / RD_N
+  ln_c("0" + hund / 10)
+  ln_c("0" + hund // 10)
+
+PRI ln_cent(numVal)
+' Append a value held in hundredths as a decimal with two places.
+'
+' @param numVal - the value in hundredths, signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal / 100)
+  ln_c(".")
+  ln_c("0" + (numVal // 100) / 10)
+  ln_c("0" + numVal // 10)
+
+PRI ln_pm(pm)
+' Append a per-mille value as a signed percentage with one place.
+'
+' @param pm - per-mille, signed
+
+  if pm < 0
+    ln_c("-")
+    pm := -pm
+  else
+    ln_c("+")
+  ln_u(pm / 10)
+  ln_c(".")
+  ln_c("0" + pm // 10)
+  ln_c("%")
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append "yes" or "no".
+'
+' @param bVal - the flag
+
+  if bVal
+    ln_s(string("yes"))
+  else
+    ln_s(string("no"))
+
+PRI ln_null(n16)
+' Append a null code in 1/16 code, or why it is missing.
+'
+' @param n16 - the null, or -1 (no crossing) / -2 (several)
+
+  case n16
+    -1: ln_s(string("none"))
+    -2: ln_s(string("several"))
+    other: ln_q(n16)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  if bCut
+    bytemove(@lineBuf + LINE_MAX - CUT_LEN, string("[CUT]"), CUT_LEN)
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  bCut := FALSE
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk, or FALSE when an engine of the arm did not report
+
+  bRet := leg_r(TRUE, bOk, pText, 0)
+
+PRI leg_r(bRan, bOk, pText, pWhy) : bRet
+' Print one leg or control with its result, or NOT RUN with the reason when its rows did not run.
+'
+' @param bRan - its rows ran (or its inputs exist)
+' @param bOk - it held
+' @param pText - its description
+' @param pWhy - the reason printed when bRan is FALSE
+' @returns bRet - bOk, or FALSE when it did not run
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bLost
+    say(string(" -- NOT RUN (an engine of this arm did not report, so this arm's later rows did not run)"))
+    return FALSE
+  if not bRan
+    ln_s(string(" -- NOT RUN ("))
+    ln_s(pWhy)
+    say(string(")"))
+    return FALSE
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the arm's row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI no_verdict(pId)
+' Print a NO VERDICT line.
+'
+' @param pId - the arm's row id
+
+  verdict_of(pId)
+  say(string("NO VERDICT - a leg or control failed, or an engine cog did not report (lines above)"))
+
+PRI st_nv(pId)
+' Print arm ST's NO VERDICT line, which names its capture controls.
+'
+' @param pId - the row id
+
+  verdict_of(pId)
+  say(string("NO VERDICT - a leg or control failed (a capture not written, or the XFI margin too short), or an engine cog did not report (lines above)"))
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; each arm has a + and a - leg and a control):"))
+  say(string("  WIRE P0 - P2, checked at each arm's start and end: FOUND | NOT FOUND (the arm's verdicts INCONCLUSIVE) | CHECK FAILED (NO VERDICT)"))
+  say(string("  class decisions: adc_step_response_and_overdrive and dac_modes_resistance_and_full_scale are C2 (each needs another pin's drive on the pad, so the wire)"))
+  say(string("  SN g1 spread nulls, per pin: NULL-FIXED (spread <= 1 code; D2: a known shift resolved) | NULL-FITS-RECIPROCAL-GAIN (fit residual <= 1/2 code) | NULL-MOVES-OTHERWISE | INCONCLUSIVE"))
+  say(string("  DR g1 DAC Ro, per mode (Rl 1.5 kohm nominal): AT-NOMINAL (+/- 25 %) | LOWER-THAN-NOMINAL | HIGHER-THAN-NOMINAL | INCONCLUSIVE"))
+  say(string("  DF g1 DAC full scale, per mode: IN-DS-BAND (peak over VIO 3.45 .. 3.15 V) | BELOW-DS-BAND | ABOVE-DS-BAND | INCONCLUSIVE"))
+  say(string("  DO g1 DAC pin's own ADC under P2's 1.5 kohm load: SAMPLES-PIN | SAMPLES-INTERNAL-LEVEL (D2: d2 >= 10,000 ppm) | OTHER | INCONCLUSIVE"))
+  say(string("  AR g1 ADC input load per gain (Rd nominal): LOADS (Rx printed) | NO-EXTRA-LOAD-RESOLVED (bound printed; D2: + leg) | LOADS-BEYOND-RANGE | OTHER | INCONCLUSIVE"))
+  say(string("  PS g1 Pin Schmitt on a swept pad: HYSTERESIS (H >= 2 codes) | NO-HYSTERESIS (-2 < H < 2) | OTHER (H <= -2) | INCONCLUSIVE"))
+  say(string("  PD g1 Pin > D at $40 $80 $C0, PC g1 Pin > Adj (P3 DAC) at $40 $80 $C0: TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT (spread <= 2 codes) | OFFSET-VARIES | INCONCLUSIVE"))
+  ln_s(string("  ST g1 overdrive at 10x / 100x, per row ODH ODL, W = "))
+  ln_d(ST_W)
+  say(string(" clocks (a design window): NOT-SATURATED | NO-RETURN-WITHIN-W ([F + W, + 256) held; ODX / ODXU) | RETURN-WITHIN-W (within W + 28: 26 .. 230 there, 4 .. 28 in its first 32) | INCONCLUSIVE"))
+  say(string("  every analog reading is bracketed by its pin's own GIO and VIO at both ends of every run; every leg, control and verdict covers every run; runs that split are INCONCLUSIVE"))
+
+' ---------------------------------------------------------------------------
+' arm SN: g1 adc_per_pin_spread, offset-versus-gain nulls
+' ---------------------------------------------------------------------------
+PRI gain_w(g) : w
+' The ADC word of gain index g.
+'
+' @param g - 0 .. 4: 1x, 3.16x, 10x, 31.6x, 100x
+' @returns w - the word
+
+  w := lookupz(g: W_1X, W_3X, W_10X, W_30X, W_100X)
+
+PRI gain_name(g) : p
+' The gain's name.
+'
+' @param g - 0 .. 4
+' @returns p - the text
+
+  p := lookupz(g: string("1x"), string("3.16x"), string("10x"), string("31.6x"), string("100x"))
+
+PRI sn_x(g) : x
+' 1 / gain in thousandths (1/31.6 rounded).
+'
+' @param g - 0 .. 4
+' @returns x - 1000 / gain
+
+  x := lookupz(g: 1000, 316, 100, 32, 10)
+
+PRI sh_w(g) : w
+' The ADC word with a 1.5 kohm drive at gain index g (0 or 4), for the shift rows.
+'
+' @param g - 0 1x, 4 100x
+' @returns w - the word
+
+  w := g == 0 ? W_1K5R : W_1K5H
+
+PRI sn_table(side, g) | c
+' Build one scan: 0 P2 under test, 1 P0 under test, 2 P2 in ADC GND, 3 P0 in ADC GND, 4 P2 under test pulling its
+' own pad up through 1.5 kohm, 5 P0 likewise.
+'
+' @param side - the scan
+' @param g - the gain index
+
+' Local Variables:
+' @local c - the DAC code
+
+  tb_new()
+  repeat c from SN_C0 to SN_C0 + SN_N - 1
+    case side
+      0: tb(W_D124 | (c << 8), D_LO, gain_w(g), D_OFF, N_SC)
+      1: tb(gain_w(g), D_OFF, W_D124 | (c << 8), D_LO, N_SC)
+      2: tb(W_D124 | (c << 8), D_LO, W_G, D_OFF, N_SC)
+      3: tb(W_G, D_OFF, W_D124 | (c << 8), D_LO, N_SC)
+      4: tb(W_D124 | (c << 8), D_LO, sh_w(g), D_HI, N_SC)
+      5: tb(sh_w(g), D_HI, W_D124 | (c << 8), D_LO, N_SC)
+  tb_end()
+
+PRI sn_shift(side, runIdx) : bOk, d1, d100 | n0, n1, sl
+' One run's known shift: the null with the pin's own 1.5 kohm pull-up, below the plain null by at least 1 code,
+' at 1x and at 100x.
+'
+' @param side - 0 P2, 1 P0
+' @param runIdx - the run
+' @returns bOk - both shifts found and >= 1 code toward lower codes
+' @returns d1 - the 1x shift, plain less pulled, 1/16 code (0 when a null is missing)
+' @returns d100 - the 100x shift
+
+' Local Variables:
+' @local n0 - the plain null
+' @local n1 - the pulled null
+' @local sl - a slope (unused)
+
+  n0, sl := sn_null(side * 5, runIdx, 1 - side)
+  n1, sl := sn_null(SN_SH + side * 2, runIdx, 1 - side)
+  bOk := n0 >= 0 and n1 >= 0
+  d1 := bOk ? n0 - n1 : 0
+  n0, sl := sn_null(side * 5 + 4, runIdx, 1 - side)
+  n1, sl := sn_null(SN_SH + side * 2 + 1, runIdx, 1 - side)
+  bOk &= n0 >= 0 and n1 >= 0
+  d100 := n0 >= 0 and n1 >= 0 ? n0 - n1 : 0
+  bOk &= d1 >= NULL_FIX and d100 >= NULL_FIX
+
+PRI sn_null(rIdx, runIdx, m) : n16, slope | i, a, b, mid, nc, ic
+' The scan's null: where the reading crosses (Z0 + Z1) / 2, interpolated to 1/16 code.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param m - the meter
+' @returns n16 - the null in 1/16 code, -1 no crossing, -2 several
+' @returns slope - the reading's step across the crossing
+
+' Local Variables:
+' @local i - code index
+' @local a - the reading below the crossing
+' @local b - the reading above it
+' @local mid - half of the pin's own all-ones reading above its all-zeros reading
+' @local nc - crossings
+' @local ic - the crossing's index
+
+  mid := (av(rIdx, runIdx, S_Z0, m) + av(rIdx, runIdx, S_Z1, m)) / 2
+  nc := 0
+  ic := 0
+  repeat i from 1 to SN_N - 1
+    a := av(rIdx, runIdx, S_M0 + i - 1, m)
+    b := av(rIdx, runIdx, S_M0 + i, m)
+    if (a < mid) <> (b < mid)
+      nc++
+      ic := i
+  if nc == 0
+    return -1, 0
+  if nc > 1
+    return -2, 0
+  a := av(rIdx, runIdx, S_M0 + ic - 1, m)
+  b := av(rIdx, runIdx, S_M0 + ic, m)
+  n16 := (SN_C0 + ic - 1) * 16 + smd(mid - a, 16, b - a)
+  slope := b - a
+
+PRI sn_none(rIdx, m) : bOk | runIdx, n16, sl
+' TRUE when the row ran and no run found a null.
+'
+' @param rIdx - the row
+' @param m - the meter
+' @returns bOk - none, every run
+
+' Local Variables:
+' @local runIdx - run
+' @local n16 - the null
+' @local sl - its slope
+
+  bOk := anRan[rIdx] <> 0
+  repeat runIdx from 0 to RUNS - 1
+    n16, sl := sn_null(rIdx, runIdx, m)
+    bOk &= n16 == -1
+
+PRI sn_miss(side) : bMiss | runIdx, n1, n100, sl
+' TRUE when a run of the pin's plain scans found no single null at 1x or at 100x (the + leg and the shift leg
+' need both).
+'
+' @param side - 0 P2, 1 P0
+' @returns bMiss - a null missing at 1x or 100x in some run
+
+' Local Variables:
+' @local runIdx - run
+' @local n1 - the 1x null
+' @local n100 - the 100x null
+' @local sl - a slope (unused)
+
+  bMiss := FALSE
+  repeat runIdx from 0 to RUNS - 1
+    n1, sl := sn_null(side * 5, runIdx, 1 - side)
+    n100, sl := sn_null(side * 5 + 4, runIdx, 1 - side)
+    bMiss |= n1 < 0 or n100 < 0
+
+PRI sn_route(side, g) : bOk | runIdx, d, z
+' TRUE when the pin's scan at gain g ran and, in every run, its reading at code 159 exceeds its reading at code 96
+' by more than (Z1 - Z0) / ROUTE_DIV of the same run: the other pin's DAC reaches this pin's ADC on that gain's
+' path (a higher code is a higher pad voltage, and the bitstream density rises with it, EF-024).
+'
+' @param side - 0 P2 under test (P0's DAC), 1 P0 under test (P2's DAC)
+' @param g - the gain index
+' @returns bOk - the route moved the reading, every run
+
+' Local Variables:
+' @local runIdx - run
+' @local d - the run's rise
+' @local z - the run's Z1 - Z0
+
+  bOk := anRan[side * 5 + g] <> 0
+  repeat runIdx from 0 to RUNS - 1
+    d, z := sn_rise(side, g, runIdx)
+    bOk &= d > z / ROUTE_DIV
+
+PRI sn_mroute(side) : bOk | g, runIdx, n16, sl, bMissG
+' TRUE when every gain at which some run found no single null shows the route there (sn_route): the D2 of each
+' missing null on its own gain's path.  TRUE when no null is missing.
+'
+' @param side - 0 P2, 1 P0
+' @returns bOk - every gain with a missing null rose
+
+' Local Variables:
+' @local g - gain index
+' @local runIdx - run
+' @local n16 - a null
+' @local sl - its slope (unused)
+' @local bMissG - the gain's null is missing in some run
+
+  bOk := TRUE
+  repeat g from 0 to 4
+    bMissG := FALSE
+    repeat runIdx from 0 to RUNS - 1
+      n16, sl := sn_null(side * 5 + g, runIdx, 1 - side)
+      bMissG |= n16 < 0
+    if bMissG
+      bOk &= sn_route(side, g)
+
+PRI sn_rise(side, g, runIdx) : d, z | r, m
+' One run's scan rise at gain g (code 159 less code 96) and its Z1 - Z0, both in the meter's scaled sums.
+'
+' @param side - 0 P2, 1 P0
+' @param g - the gain index
+' @param runIdx - the run
+' @returns d - the rise
+' @returns z - Z1 - Z0
+
+' Local Variables:
+' @local r - the scan row
+' @local m - the meter
+
+  r := side * 5 + g
+  m := 1 - side
+  d := av(r, runIdx, S_M0 + SN_N - 1, m) - av(r, runIdx, S_M0, m)
+  z := av(r, runIdx, S_Z1, m) - av(r, runIdx, S_Z0, m)
+
+PRI sn_fit(side, runIdx) : cls, spr, rmax | g, n16, sl, sx, sn, sxn, sxx, xg, ng, nMin, nMax, nv[5]
+' Classify one run's five nulls of one pin: spread and the residual of n(g) = c + a / g.
+'
+' @param side - 0 P2, 1 P0
+' @param runIdx - the run
+' @returns cls - NC_*
+' @returns spr - max - min, 1/16 code
+' @returns rmax - the largest fit residual, 1/16 code
+
+' Local Variables:
+' @local g - gain index
+' @local n16 - a null
+' @local sl - its slope
+' @local sx - sum of 1 / gain
+' @local sn - sum of nulls
+' @local sxn - sum of (5x - sx)(5n - sn)
+' @local sxx - sum of (5x - sx) squared
+' @local xg - 5x - sx
+' @local ng - 5n - sn
+' @local nMin - least null
+' @local nMax - greatest null
+' @local nv - the nulls
+
+  sx := 0
+  sn := 0
+  nMin := posx
+  nMax := negx
+  repeat g from 0 to 4
+    n16, sl := sn_null(side * 5 + g, runIdx, 1 - side)
+    if n16 < 0
+      return NC_BAD, 0, 0
+    nv[g] := n16
+    sx += sn_x(g)
+    sn += n16
+    nMin <#= n16
+    nMax #>= n16
+  spr := nMax - nMin
+  sxn := 0
+  sxx := 0
+  repeat g from 0 to 4
+    xg := 5 * sn_x(g) - sx
+    ng := 5 * nv[g] - sn
+    sxn += xg * ng
+    sxx += xg * xg
+  rmax := 0
+  repeat g from 0 to 4
+    xg := 5 * sn_x(g) - sx
+    ng := 5 * nv[g] - sn
+    rmax #>= abs (ng - smd(xg, sxn, sxx)) / 5
+  if spr <= NULL_FIX
+    cls := NC_FIX
+  elseif rmax <= NULL_RES
+    cls := NC_RCP
+  else
+    cls := NC_OTH
+
+PRI arm_sn() | side, g, r, runIdx, bCtl, bPos, bNeg, bSh, bMiss, bRoute, bP0, bP1, bN0, bN1, bS0, bS1, bM0, bM1, bR0, bR1, bQ0, bQ1, n1, s1, n100, s100, cls, c0, bSplit, spr, rmax, nSum, nMin, nMax, bOk, pId, nA, sA
+' Scans of a 124 ohm DAC through the wire, read by the other pin's ADC at five gains: the nulls of P2 and P0.
+'
+
+' Local Variables:
+' @local side - 0 P2 under test, 1 P0
+' @local g - gain index
+' @local r - row
+' @local runIdx - run
+' @local bCtl - the control held
+' @local bPos, bNeg, bSh - this side's legs and its shift leg
+' @local bMiss - this side's null missing at 1x or 100x
+' @local bRoute - this side's DAC-route legs held (1x, and every gain with a missing null)
+' @local bP0, bP1, bN0, bN1 - the legs of each side
+' @local bS0, bS1 - the shift leg of each side (the D2 of NULL-FIXED)
+' @local bM0, bM1 - each side's null missing at 1x or 100x (its + leg and shift leg not run)
+' @local bR0, bR1 - each side's 1x DAC-route leg
+' @local bQ0, bQ1 - each side's missing-null route leg (every gain with a missing null rose; the D2 of each)
+' @local n1, s1 - a run's null and slope at 1x
+' @local n100, s100 - at 100x
+' @local cls, c0, bSplit - a run's class, run 1's, the runs split
+' @local spr, rmax - a run's spread and residual
+' @local nSum, nMin, nMax, bOk - the runs' nulls for arm ST
+' @local pId - the verdict id
+' @local nA, sA - P0's null and slope at a gain (sub-reading)
+
+  arm_begin()
+  say(string("--- arm SN g1 adc_per_pin_spread (offset-versus-gain nulls): 124 ohm DAC through the wire, codes 96 .. 159, the other pin's ADC at 1x 3.16x 10x 31.6x 100x ---"))
+  wS := wire_check(string("start of arm SN"))
+  repeat side from 0 to 1
+    repeat g from 0 to 4
+      sn_table(side, g)
+      an_row(side * 5 + g)
+  sn_table(2, 0)
+  an_row(SN_LEG)
+  sn_table(3, 0)
+  an_row(SN_LEG0)
+  repeat side from 0 to 1
+    sn_table(4 + side, 0)
+    an_row(SN_SH + side * 2)
+    sn_table(4 + side, 4)
+    an_row(SN_SH + side * 2 + 1)
+  wE := wire_check(string("end of arm SN"))
+  if not bArmOk
+    bLost := TRUE
+  br_line(string("  SN bracket, row P2 1x"), 0)
+  repeat side from 0 to 1
+    repeat g from 0 to 4
+      r := side * 5 + g
+      ln_s(side == 0 ? string("  SN P2 (P0's DAC drives) ") : string("  SN P0 (P2's DAC drives) "))
+      ln_s(gain_name(g))
+      ln_s(string(": null code (slope) per run"))
+      repeat runIdx from 0 to RUNS - 1
+        n1, s1 := sn_null(r, runIdx, 1 - side)
+        ln_c(" ")
+        ln_null(n1)
+        ln_kd(string(" ("), s1)
+        ln_c(")")
+      ln_s(string("; brackets "))
+      ln_yn(an_ctl(r, 1))
+      ln_out()
+  repeat side from 0 to 1
+    ln_s(side == 0 ? string("  SN P2 shift rows (P2 pulls its pad up through 1.5 kohm): null at 1x / 100x, then plain less pulled, per run:") : string("  SN P0 shift rows (P0 pulls its pad up through 1.5 kohm): null at 1x / 100x, then plain less pulled, per run:"))
+    repeat runIdx from 0 to RUNS - 1
+      n1, s1 := sn_null(SN_SH + side * 2, runIdx, 1 - side)
+      n100, s100 := sn_null(SN_SH + side * 2 + 1, runIdx, 1 - side)
+      ln_s(string(" | "))
+      ln_null(n1)
+      ln_c("/")
+      ln_null(n100)
+      bOk, n1, n100 := sn_shift(side, runIdx)
+      ln_c(" ")
+      ln_q(n1)
+      ln_c("/")
+      ln_q(n100)
+    ln_out()
+  br_rep(string("  SN"), 0, AN_ROWS)
+  bCtl := leg(gWordsOk and an_ctl(0, AN_ROWS), string("SN control: every row's bracket Z0 < GIO < mid < VIO < Z1 for both pins at its start and end, every run, no meter timeout (EF-024, DS:1108-1109, SD:4389); words"))
+  bP0 := TRUE
+  bP1 := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    n1, s1 := sn_null(0, runIdx, 1)
+    n100, s100 := sn_null(4, runIdx, 1)
+    bP0 &= n1 >= 0 and n100 >= 0 and abs s100 > abs s1
+    n1, s1 := sn_null(5, runIdx, 0)
+    n100, s100 := sn_null(9, runIdx, 0)
+    bP1 &= n1 >= 0 and n100 >= 0 and abs s100 > abs s1
+  bM0 := sn_miss(0)
+  bM1 := sn_miss(1)
+  bP0 := leg_r(not bM0, bP0, string("SN P2 + leg: the reading's step per code at the null is larger at 100x than at 1x, every run (DS:1111, DS:1115): the finder sees the gain"), string("null missing"))
+  bP1 := leg_r(not bM1, bP1, string("SN P0 + leg: the same on P0's ADC, every run (DS:1111, DS:1115)"), string("null missing"))
+  bN0 := leg(sn_none(SN_LEG, 1), string("SN P2 - leg: P2 in ADC GND (DS:1108), scanned the same way, finds no null, every run"))
+  bN1 := leg(sn_none(SN_LEG0, 0), string("SN P0 - leg: P0 in ADC GND finds no null, every run"))
+  repeat side from 0 to 1
+    ln_s(side == 0 ? string("  SN P2 scan rise (code 159 less code 96) / Z1 - Z0, per gain, per run:") : string("  SN P0 scan rise (code 159 less code 96) / Z1 - Z0, per gain, per run:"))
+    repeat g from 0 to 4
+      ln_s(string("; "))
+      ln_s(gain_name(g))
+      repeat runIdx from 0 to RUNS - 1
+        n1, s1 := sn_rise(side, g, runIdx)
+        ln_kd(string(" "), n1)
+        ln_kd(string("/"), s1)
+    ln_out()
+  bR0 := leg(sn_route(0, 0), string("SN P2 DAC-route leg (D2 of a missing null): P2's 1x reading rises from code 96 to code 159 by more than (Z1 - Z0) / 20, every run (DS:1118, EF-024)"))
+  bR1 := leg(sn_route(1, 0), string("SN P0 DAC-route leg (D2 of a missing null): P0's 1x reading rises from code 96 to code 159 by more than (Z1 - Z0) / 20, every run"))
+  bQ0 := leg(sn_mroute(0), string("SN P2 missing-null route leg (D2 of each missing null): every gain whose null is missing in some run rises from code 96 to code 159 by more than (Z1 - Z0) / 20, every run"))
+  bQ1 := leg(sn_mroute(1), string("SN P0 missing-null route leg (D2 of each missing null): the same on P0's scans"))
+  bS0 := anRan[SN_SH] and anRan[SN_SH + 1]
+  bS1 := anRan[SN_SH + 2] and anRan[SN_SH + 3]
+  repeat runIdx from 0 to RUNS - 1
+    bOk, n1, n100 := sn_shift(0, runIdx)
+    bS0 &= bOk
+    bOk, n1, n100 := sn_shift(1, runIdx)
+    bS1 &= bOk
+  bS0 := leg_r(not bM0, bS0, string("SN P2 shift leg (D2 of NULL-FIXED): P2's own 1.5 kohm pull-up (DS:1140) moves its null toward lower codes by >= 1 code at 1x and at 100x, every run (nominal: about 10 codes)"), string("null missing"))
+  bS1 := leg_r(not bM1, bS1, string("SN P0 shift leg (D2 of NULL-FIXED): the same with P0's own 1.5 kohm pull-up, every run"), string("null missing"))
+  repeat side from 0 to 1
+    pId := side == 0 ? string("g1-spread SN P2") : string("g1-spread SN P0")
+    bPos := side == 0 ? bP0 : bP1
+    bNeg := side == 0 ? bN0 : bN1
+    bSh := side == 0 ? bS0 : bS1
+    bMiss := side == 0 ? bM0 : bM1
+    bRoute := side == 0 ? bR0 and bQ0 : bR1 and bQ1
+    if not wire_gate(pId)
+      next
+    if not (bCtl and bNeg and bRoute)
+      no_verdict(pId)
+      next
+    if bMiss
+      verdict_of(pId)
+      ln_s(string("INCONCLUSIVE (a null outside codes 96..159 or crossed more than once, at 1x or 100x in some run, so the + leg and the shift leg did not run; D2: both route legs held); nulls 1x / 100x per run:"))
+      repeat runIdx from 0 to RUNS - 1
+        n1, s1 := sn_null(side * 5, runIdx, 1 - side)
+        n100, s100 := sn_null(side * 5 + 4, runIdx, 1 - side)
+        ln_c(" ")
+        ln_null(n1)
+        ln_c("/")
+        ln_null(n100)
+      ln_out()
+      next
+    if not (bPos and bSh)
+      no_verdict(pId)
+      next
+    bSplit := FALSE
+    repeat runIdx from 0 to RUNS - 1
+      cls, spr, rmax := sn_fit(side, runIdx)
+      if runIdx == 0
+        c0 := cls
+      bSplit |= cls <> c0
+    verdict_of(pId)
+    if c0 == NC_BAD
+      ln_s(string("INCONCLUSIVE (a null outside codes 96..159 or crossed more than once, at some gain; values above)"))
+    elseif bSplit
+      ln_s(string("INCONCLUSIVE (runs split between classes)"))
+    elseif c0 == NC_FIX
+      ln_s(string("NULL-FIXED (spread <= 1 code at the five gains, every run; D2: the shift leg, a known move of >= 1 code is resolved on this scan path)"))
+    elseif c0 == NC_RCP
+      ln_s(string("NULL-FITS-RECIPROCAL-GAIN (spread > 1 code, every residual of the hypothesis c + a / g <= 1/2 code, every run)"))
+    else
+      ln_s(string("NULL-MOVES-OTHERWISE (spread > 1 code, a fit residual > 1/2 code, every run)"))
+    repeat runIdx from 0 to RUNS - 1
+      cls, spr, rmax := sn_fit(side, runIdx)
+      ln_kd(string("; run "), runIdx + 1)
+      ln_s(string(" spread "))
+      ln_q(spr)
+      ln_s(string(" residual "))
+      ln_q(rmax)
+    ln_out()
+  ln_s(string("  sub-reading SN P0 null less P2 null per gain, per run (each through the other pin's ladder):"))
+  repeat g from 0 to 4
+    ln_s(string(" "))
+    ln_s(gain_name(g))
+    repeat runIdx from 0 to RUNS - 1
+      n1, s1 := sn_null(g, runIdx, 1)
+      nA, sA := sn_null(5 + g, runIdx, 0)
+      ln_c(runIdx == 0 ? " " : "/")
+      if n1 >= 0 and nA >= 0
+        ln_q(nA - n1)
+      else
+        ln_c("-")
+  ln_out()
+  ' a missing P2 null leaves bP0 and bS0 FALSE (not run), so snOk stays FALSE and arm ST borrows no null
+  snOk := bCtl and bP0 and bN0 and bS0 and bR0 and bQ0 and wS == WS_OK and wE == WS_OK
+  snNoNull := bM0 and bR0 and bQ0 and bCtl and bN0 and wS == WS_OK and wE == WS_OK
+  repeat g from 0 to 4
+    snNull[g] := -1
+    nSum := 0
+    nMin := posx
+    nMax := negx
+    bOk := TRUE
+    repeat runIdx from 0 to RUNS - 1
+      n1, s1 := sn_null(g, runIdx, 1)
+      bOk &= n1 >= 0
+      nSum += n1
+      nMin <#= n1
+      nMax #>= n1
+    if bOk and nMax - nMin <= NULL_FIX
+      snNull[g] := (nSum / RUNS + 8) / 16
+  ln_kd(string("  SN lends arm ST P2's null code at 10x "), snNull[2])
+  ln_kd(string(" and 100x "), snNull[4])
+  ln_s(string(" (-1 = not found within 1 code in every run); lent only when SN's controls, P2 legs and P2 shift leg held: "))
+  ln_yn(snOk)
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm DR: g1 dac_modes_resistance_and_full_scale
+' ---------------------------------------------------------------------------
+PRI dac_w(m) : w
+' The DAC word of mode m.
+'
+' @param m - 0 990R, 1 600R, 2 124R, 3 75R
+' @returns w - the word
+
+  w := lookupz(m: W_D990, W_D600, W_D124, W_D75)
+
+PRI ro_nom(m) : c
+' The mode's nominal source resistance in centi-ohm (DS:1116-1119).
+'
+' @param m - the mode
+' @returns c - centi-ohm
+
+  c := lookupz(m: 99_000, 60_000, 12_375, 7_500)
+
+PRI dac_name(m) : p
+' The mode's name.
+'
+' @param m - the mode
+' @returns p - the text
+
+  p := lookupz(m: string("990R"), string("600R"), string("124R"), string("75R"))
+
+PRI dr_table(m) | w, fa, wZero, fZero
+' Build one DR row: a DAC mode (0 .. 3), or the 15 kohm source (DR_LEG).
+'
+' @param m - the row
+
+' Local Variables:
+' @local w - P0's word for the loaded steps
+' @local fa - P0's OUT and DIR for them
+' @local wZero - P0's word for ZERO
+' @local fZero - P0's OUT and DIR for ZERO
+
+  tb_new()
+  if m == DR_LEG
+    w := W_15K
+    fa := D_HI
+    tb(w, fa, W_1X, D_OFF, N_BR)
+    wZero := w
+    fZero := D_OFF
+  else
+    w := dac_w(m) | (DR_LVL << 8)
+    fa := D_LO
+    tb(dac_w(m) | ($FF << 8), fa, W_1X, D_OFF, N_BR)
+    wZero := dac_w(m)
+    fZero := D_LO
+  tb(w, fa, W_1X, D_OFF, N_BR)
+  tb(w, fa, W_1K5R, D_LO, N_BR)
+  tb(w, fa, W_1K5R, D_HI, N_BR)
+  tb(w, fa, W_FLR, D_HI, N_BR)
+  tb(wZero, fZero, W_1X, D_OFF, N_BR)
+  tb_end()
+
+PRI dr_r(m, runIdx) : rdn, rup | fm, fd, fu
+' One run's Ro / Rl, x 10^6, from the down and the up pull.
+'
+' @param m - the row
+' @param runIdx - the run
+' @returns rdn - (fMID - fDN) / fDN
+' @returns rup - (fUP - fMID) / (1 - fUP)
+
+' Local Variables:
+' @local fm - fMID
+' @local fd - fDN
+' @local fu - fUP
+
+  fm := fr(m, runIdx, DS_MID, 1)
+  fd := fr(m, runIdx, DS_DN, 1)
+  fu := fr(m, runIdx, DS_UP, 1)
+  rdn := smd(fm - fd, PPM, fd)
+  rup := smd(fu - fm, PPM, PPM - fu)
+
+PRI dr_res(m, runIdx) : bOk
+' TRUE when both loaded differences are resolved (RO_RES or more).
+'
+' @param m - the row
+' @param runIdx - the run
+' @returns bOk - resolved
+
+  bOk := fr(m, runIdx, DS_MID, 1) - fr(m, runIdx, DS_DN, 1) >= RO_RES
+  bOk &= fr(m, runIdx, DS_UP, 1) - fr(m, runIdx, DS_MID, 1) >= RO_RES
+
+PRI dr_dev(m, r) : dev
+' Ro from one ratio, in per-mille from the mode's nominal (Rl = 1.5 kohm nominal).
+'
+' @param m - the mode
+' @param r - Ro / Rl x 10^6
+' @returns dev - per-mille
+
+  dev := smd(smd(r, RL_COHM, PPM) - ro_nom(m), PERMILLE, ro_nom(m))
+
+PRI dr_cls(m, runIdx) : cls | rdn, rup, ddn, dup
+' One run's Ro class.
+'
+' @param m - the mode
+' @param runIdx - the run
+' @returns cls - RC_*
+
+' Local Variables:
+' @local rdn, rup - the ratios
+' @local ddn, dup - their per-mille deviations
+
+  if not dr_res(m, runIdx)
+    return RC_UNR
+  rdn, rup := dr_r(m, runIdx)
+  ddn := dr_dev(m, rdn)
+  dup := dr_dev(m, rup)
+  if abs ddn <= RO_BAND and abs dup <= RO_BAND
+    cls := RC_AT
+  elseif ddn < -RO_BAND and dup < -RO_BAND
+    cls := RC_LO
+  elseif ddn > RO_BAND and dup > RO_BAND
+    cls := RC_HI
+  else
+    cls := RC_MIX
+
+PRI fs_cls(m, runIdx) : cls | f
+' One run's full-scale class.
+'
+' @param m - the mode
+' @param runIdx - the run
+' @returns cls - FC_*
+
+' Local Variables:
+' @local f - fFS
+
+  f := fr(m, runIdx, DS_FS, 1)
+  if m == 0 or m == 2
+    cls := f < FS3_LO ? FC_LO : (f > FS3_HI ? FC_HI : FC_IN)
+  else
+    cls := f < FS2_LO ? FC_LO : (f > FS2_HI ? FC_HI : FC_IN)
+
+PRI arm_dr() | m, runIdx, bCtl, bPos, bNeg, bDac, c, c0, bSplit, rdn, rup, r0dn, r0up
+' Each DAC mode on P0, loaded by P2's 1.5 kohm drive and read by P2's ADC: source resistance and full scale.
+'
+
+' Local Variables:
+' @local m - the mode
+' @local runIdx - run
+' @local bCtl - the control held
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+' @local bDac - the DAC route ordered FS > MID > ZERO
+' @local c, c0, bSplit - a run's class, run 1's, the runs split
+' @local rdn, rup - a run's ratios
+' @local r0dn, r0up - the 990R mode's ratios in the same run
+
+  arm_begin()
+  say(string("--- arm DR g1 dac_modes_resistance_and_full_scale: P0 in each DAC mode, P2 loads through 1.5 kohm (nominal) and reads at 1x; fractions in ppm of the GIO .. VIO span ---"))
+  wS := wire_check(string("start of arm DR"))
+  repeat m from 0 to DR_LEG
+    dr_table(m)
+    an_row(m)
+  wE := wire_check(string("end of arm DR"))
+  if not bArmOk
+    bLost := TRUE
+  br_line(string("  DR bracket, row 990R"), 0)
+  repeat m from 0 to DR_LEG
+    ln_s(string("  DR "))
+    ln_s(m == DR_LEG ? string("15k source") : dac_name(m))
+    ln_s(string(": FS MID DN UP FL ZERO, Ro dn / up ohm (Rl 1.5 kohm nominal), per run"))
+    repeat runIdx from 0 to RUNS - 1
+      ln_kd(string(" | "), fr(m, runIdx, DS_FS, 1))
+      ln_kd(string(" "), fr(m, runIdx, DS_MID, 1))
+      ln_kd(string(" "), fr(m, runIdx, DS_DN, 1))
+      ln_kd(string(" "), fr(m, runIdx, DS_UP, 1))
+      ln_kd(string(" "), fr(m, runIdx, DS_FL, 1))
+      ln_kd(string(" "), fr(m, runIdx, DS_ZERO, 1))
+      rdn, rup := dr_r(m, runIdx)
+      ln_s(string(", Ro "))
+      ln_cent(smd(rdn, RL_COHM, PPM))
+      ln_c("/")
+      ln_cent(smd(rup, RL_COHM, PPM))
+      if m <> DR_LEG
+        ln_c(" ")
+        ln_pm(dr_dev(m, rdn))
+        ln_c("/")
+        ln_pm(dr_dev(m, rup))
+    ln_out()
+  br_rep(string("  DR"), 0, DR_LEG + 1)
+  bDac := TRUE
+  bNeg := TRUE
+  repeat m from 0 to DR_LEG
+    repeat runIdx from 0 to RUNS - 1
+      if m <> DR_LEG
+        bDac &= fr(m, runIdx, DS_FS, 1) - fr(m, runIdx, DS_MID, 1) >= RO_RES
+        bDac &= fr(m, runIdx, DS_MID, 1) - fr(m, runIdx, DS_ZERO, 1) >= RO_RES
+      bNeg &= abs (fr(m, runIdx, DS_FL, 1) - fr(m, runIdx, DS_MID, 1)) <= RES_PPM
+  bPos := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    rdn, rup := dr_r(DR_LEG, runIdx)
+    bPos &= fr(DR_LEG, runIdx, DS_MID, 1) - fr(DR_LEG, runIdx, DS_DN, 1) >= RO_RES and rdn > LEG_SRC * PPM
+  bCtl := leg(gWordsOk and an_ctl(0, DR_LEG + 1) and bDac, string("DR control: brackets for both pins at both ends of every row and run, no meter timeout, words; the DAC route FS > MID > ZERO by >= 5,000 ppm per step, every mode and run (SD:3790, DS:1116-1119)"))
+  bPos := leg(bPos and anRan[DR_LEG], string("DR + leg: a nominal 15 kohm source (P0's 15 kohm drive high, DS:1141) reads Ro / Rl above 3 against P2's 1.5 kohm pull-down (DS:1140), resolved, every run"))
+  bNeg := leg(bNeg, string("DR - leg: P2's float drive (DS:1147) reads within 500 ppm of the unloaded MID, every mode and the 15 kohm row, every run: no load reads no loading"))
+  repeat m from 0 to 3
+    if not wire_gate(lookupz(m: string("g1-dac Ro 990R"), string("g1-dac Ro 600R"), string("g1-dac Ro 124R"), string("g1-dac Ro 75R")))
+      next
+    if not (bCtl and bPos and bNeg)
+      no_verdict(lookupz(m: string("g1-dac Ro 990R"), string("g1-dac Ro 600R"), string("g1-dac Ro 124R"), string("g1-dac Ro 75R")))
+      next
+    bSplit := FALSE
+    repeat runIdx from 0 to RUNS - 1
+      c := dr_cls(m, runIdx)
+      if runIdx == 0
+        c0 := c
+      bSplit |= c <> c0
+    verdict_of(lookupz(m: string("g1-dac Ro 990R"), string("g1-dac Ro 600R"), string("g1-dac Ro 124R"), string("g1-dac Ro 75R")))
+    if bSplit
+      say(string("INCONCLUSIVE (runs split between classes; values above)"))
+    else
+      case c0
+        RC_UNR: say(string("INCONCLUSIVE (a loaded difference under 5,000 ppm: Ro not resolved by a 1.5 kohm load)"))
+        RC_AT: say(string("AT-NOMINAL (Ro from the up and the down pull within +/- 25 % of nominal, every run; Rl taken at 1.5 kohm nominal; with P2's 1x ADC input on the node)"))
+        RC_LO: say(string("LOWER-THAN-NOMINAL (both pulls more than 25 % below nominal, every run; Rl taken at 1.5 kohm nominal; with P2's 1x ADC input on the node)"))
+        RC_HI: say(string("HIGHER-THAN-NOMINAL (both pulls more than 25 % above nominal, every run; Rl taken at 1.5 kohm nominal; with P2's 1x ADC input on the node)"))
+        other: say(string("INCONCLUSIVE (the up and the down pull fall in different classes)"))
+  repeat m from 0 to 3
+    if not wire_gate(lookupz(m: string("g1-dac FS 990R"), string("g1-dac FS 600R"), string("g1-dac FS 124R"), string("g1-dac FS 75R")))
+      next
+    if not (bCtl and bPos and bNeg)
+      no_verdict(lookupz(m: string("g1-dac FS 990R"), string("g1-dac FS 600R"), string("g1-dac FS 124R"), string("g1-dac FS 75R")))
+      next
+    bSplit := FALSE
+    repeat runIdx from 0 to RUNS - 1
+      c := fs_cls(m, runIdx)
+      if runIdx == 0
+        c0 := c
+      bSplit |= c <> c0
+    verdict_of(lookupz(m: string("g1-dac FS 990R"), string("g1-dac FS 600R"), string("g1-dac FS 124R"), string("g1-dac FS 75R")))
+    if bSplit
+      ln_s(string("INCONCLUSIVE (runs split; values above)"))
+    else
+      case c0
+        FC_IN: ln_s(string("IN-DS-BAND"))
+        FC_LO: ln_s(string("BELOW-DS-BAND"))
+        other: ln_s(string("ABOVE-DS-BAND"))
+    if m == 0 or m == 2
+      ln_s(string(" (band 956,522 .. 1,047,619 ppm: 3.3 V over VIO 3.45 .. 3.15 V, DS:1116 / :1118, DS:2161; with P2's 1x ADC input on the node)"))
+    else
+      ln_s(string(" (band 579,710 .. 634,921 ppm: 2.0 V over VIO 3.45 .. 3.15 V, DS:1117 / :1119, DS:2161; with P2's 1x ADC input on the node)"))
+    ln_out()
+  ln_s(string("  sub-reading DR Ro against the 990R mode's (the load cancels), dn / up per run, beside the nominal ratio:"))
+  repeat m from 1 to 3
+    ln_s(string(" "))
+    ln_s(dac_name(m))
+    ln_s(lookupz(m - 1: string(" (nominal 0.606)"), string(" (nominal 0.125)"), string(" (nominal 0.076)")))
+    repeat runIdx from 0 to RUNS - 1
+      rdn, rup := dr_r(m, runIdx)
+      r0dn, r0up := dr_r(0, runIdx)
+      ln_c(" ")
+      ln_cent(smd(rdn, 100, r0dn))
+      ln_c("/")
+      ln_cent(smd(rup, 100, r0up))
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm DO: g1 dac_pin_own_adc
+' ---------------------------------------------------------------------------
+PRI do_table(r)
+' Build a DO row: DO_MAIN (P0 a DAC with its ADC on, P2 loading) or DO_POS (P0 an ADC, P2 a DAC with its ADC on).
+'
+' @param r - the row
+
+  tb_new()
+  if r == DO_MAIN
+    tb(W_D990 | (DR_LVL << 8), D_HI, W_1X, D_OFF, N_BR)
+    tb(W_D990 | (DR_LVL << 8), D_HI, W_1K5R, D_LO, N_BR)
+    tb(W_D990 | (DR_LVL << 8), D_HI, W_1K5R, D_HI, N_BR)
+    tb(W_D990 | (DR_LVL << 8), D_HI, W_FLR, D_LO, N_BR)
+    tb(W_D990 | (DR_LVL << 8), D_HI, W_FLR, D_HI, N_BR)
+    tb(W_D990 | (DR_LVL << 8), D_LO, W_1X, D_OFF, N_BR)
+  else
+    tb(W_1X, D_OFF, W_D990 | ($40 << 8), D_HI, N_BR)
+    tb(W_1X, D_OFF, W_D990 | ($C0 << 8), D_HI, N_BR)
+  tb_end()
+
+PRI do_d(r, runIdx, s0, s1, m) : d
+' One run's change of one meter's reading from step s0 to step s1, ppm.
+'
+' @param r - the row
+' @param runIdx - the run
+' @param s0 - the first step
+' @param s1 - the second step
+' @param m - the meter
+' @returns d - ppm
+
+  d := fr(r, runIdx, s1, m) - fr(r, runIdx, s0, m)
+
+PRI do_tol(d) : t
+' The agreement tolerance for a change d: |d| / 10 + 2 x RES.
+'
+' @param d - the reference change
+' @returns t - ppm
+
+  t := abs d / 10 + 2 * RES_PPM
+
+PRI in_rng(f) : bOk
+' TRUE when a fraction lies inside D_MIN .. PPM - D_MIN.
+'
+' @param f - ppm
+' @returns bOk - in range
+
+  bOk := f >= D_MIN and f <= PPM - D_MIN
+
+PRI arm_do() | runIdx, bCtl, bPos, bNeg, bOn, d0, d2, c, c0, bSplit
+' Does a DAC pin's own ADC follow its pad under load, or its DAC level?
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bCtl - the control held
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+' @local bOn - both ADCs read in range at U0
+' @local d0 - P0's own ADC change, DN to UP
+' @local d2 - P2's ADC change
+' @local c, c0, bSplit - a run's class, run 1's, the runs split
+
+  arm_begin()
+  say(string("--- arm DO g1 dac_pin_own_adc: P0 990 ohm DAC at $80 with OUT high (its ADC on), P2 pulls the node through 1.5 kohm; P0's own ADC (P1) against P2's ADC (P3) ---"))
+  wS := wire_check(string("start of arm DO"))
+  do_table(DO_MAIN)
+  an_row(DO_MAIN)
+  do_table(DO_POS)
+  an_row(DO_POS)
+  wE := wire_check(string("end of arm DO"))
+  if not bArmOk
+    bLost := TRUE
+  br_line(string("  DO bracket, row DO"), DO_MAIN)
+  ln_s(string("  DO P0 own / P2 at U0 DN UP FLL FLH, then P0 at OFF, per run:"))
+  repeat runIdx from 0 to RUNS - 1
+    ln_kd(string(" | "), fr(DO_MAIN, runIdx, OS_U0, 0))
+    ln_kd(string("/"), fr(DO_MAIN, runIdx, OS_U0, 1))
+    ln_kd(string(" "), fr(DO_MAIN, runIdx, OS_DN, 0))
+    ln_kd(string("/"), fr(DO_MAIN, runIdx, OS_DN, 1))
+    ln_kd(string(" "), fr(DO_MAIN, runIdx, OS_UP, 0))
+    ln_kd(string("/"), fr(DO_MAIN, runIdx, OS_UP, 1))
+    ln_kd(string(" "), fr(DO_MAIN, runIdx, OS_FLL, 0))
+    ln_kd(string("/"), fr(DO_MAIN, runIdx, OS_FLL, 1))
+    ln_kd(string(" "), fr(DO_MAIN, runIdx, OS_FLH, 0))
+    ln_kd(string("/"), fr(DO_MAIN, runIdx, OS_FLH, 1))
+    ln_kd(string(" OFF "), fr(DO_MAIN, runIdx, OS_OFF, 0))
+  ln_out()
+  ln_s(string("  DOP P0 ADC / P2 own ADC at $40 and $C0, per run:"))
+  repeat runIdx from 0 to RUNS - 1
+    ln_kd(string(" | "), fr(DO_POS, runIdx, OP_LO, 0))
+    ln_kd(string("/"), fr(DO_POS, runIdx, OP_LO, 1))
+    ln_kd(string(" "), fr(DO_POS, runIdx, OP_HI, 0))
+    ln_kd(string("/"), fr(DO_POS, runIdx, OP_HI, 1))
+  ln_out()
+  br_rep(string("  DO"), 0, 2)
+  bOn := TRUE
+  bPos := TRUE
+  bNeg := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bOn &= in_rng(fr(DO_MAIN, runIdx, OS_U0, 0)) and in_rng(fr(DO_MAIN, runIdx, OS_U0, 1))
+    d2 := do_d(DO_POS, runIdx, OP_LO, OP_HI, 1)
+    d0 := do_d(DO_POS, runIdx, OP_LO, OP_HI, 0)
+    bPos &= d2 >= DO_MIN and abs (d0 - d2) <= do_tol(d2)
+    bNeg &= abs do_d(DO_MAIN, runIdx, OS_FLL, OS_FLH, 0) <= 2 * RES_PPM
+    bNeg &= abs do_d(DO_MAIN, runIdx, OS_FLL, OS_FLH, 1) <= 2 * RES_PPM
+  bCtl := leg(gWordsOk and an_ctl(0, 2) and bOn, string("DO control: brackets, no meter timeout, words; P0's own ADC on (U0 inside 50,000 .. 950,000 ppm, SD:3790, DS:1116) and P2's reading in range, every run"))
+  bPos := leg(bPos and anRan[DO_POS], string("DO + leg: P0's ADC (DIR low) and P2's own ADC read the same change of an unloaded node, $40 to $C0: d2 >= 10,000 ppm, |d0 - d2| <= |d2| / 10 + 1,000 ppm, every run"))
+  bNeg := leg(bNeg, string("DO - leg: P2's float drive, OUT low against high, moves neither reading by more than 1,000 ppm, every run"))
+  if wire_gate(string("g1-dac-own-adc DO"))
+    if not (bCtl and bPos and bNeg)
+      no_verdict(string("g1-dac-own-adc DO"))
+    else
+      bSplit := FALSE
+      repeat runIdx from 0 to RUNS - 1
+        d0 := do_d(DO_MAIN, runIdx, OS_DN, OS_UP, 0)
+        d2 := do_d(DO_MAIN, runIdx, OS_DN, OS_UP, 1)
+        if d2 < DO_MIN
+          c := DC_NOD2
+        elseif abs (d0 - d2) <= do_tol(d2)
+          c := DC_PIN
+        elseif abs d0 <= 2 * RES_PPM
+          c := DC_INT
+        else
+          c := DC_OTH
+        if runIdx == 0
+          c0 := c
+        bSplit |= c <> c0
+      verdict_of(string("g1-dac-own-adc DO"))
+      if bSplit
+        ln_s(string("INCONCLUSIVE (runs split)"))
+      else
+        case c0
+          DC_NOD2: ln_s(string("INCONCLUSIVE (the load moved P2's reading by under 10,000 ppm)"))
+          DC_PIN: ln_s(string("SAMPLES-PIN (P0's own ADC follows the loaded pad, every run)"))
+          DC_INT: ln_s(string("SAMPLES-INTERNAL-LEVEL (P0's own ADC does not move while the pad does, every run; D2: d2 >= 10,000 ppm on the same run)"))
+          other: ln_s(string("OTHER (neither model, every run)"))
+      repeat runIdx from 0 to RUNS - 1
+        ln_kd(string("; run "), runIdx + 1)
+        ln_kd(string(" d0 "), do_d(DO_MAIN, runIdx, OS_DN, OS_UP, 0))
+        ln_kd(string(" d2 "), do_d(DO_MAIN, runIdx, OS_DN, OS_UP, 1))
+      ln_out()
+  ln_s(string("  sub-reading DO f0(U0) - f2(U0), the two ADCs on one node, ppm, per run:"))
+  repeat runIdx from 0 to RUNS - 1
+    ln_kd(string(" "), fr(DO_MAIN, runIdx, OS_U0, 0) - fr(DO_MAIN, runIdx, OS_U0, 1))
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm AR: g1 adc_input_resistance
+' ---------------------------------------------------------------------------
+PRI ar_table(r) | wl, fl
+' Build one AR row: P2 in gain r (0 .. 4), the 150 kohm load (AR_POS) or the float drive (AR_NEG).
+'
+' @param r - the row
+
+' Local Variables:
+' @local wl - P2's word in the B steps
+' @local fl - its OUT and DIR
+
+  case r
+    0..4:
+      wl := gain_w(r)
+      fl := D_OFF
+    AR_POS:
+      wl := W_L150
+      fl := D_LO
+    other:
+      wl := W_FLT
+      fl := D_LO
+  tb_new()
+  tb(W_150R, D_HI, W_PL, D_OFF, N_BR)
+  tb(W_150R, D_LO, W_PL, D_OFF, N_BR)
+  tb(W_150R, D_HI, wl, fl, N_BR)
+  tb(W_150R, D_LO, wl, fl, N_BR)
+  tb(W_15R, D_HI, W_PL, D_OFF, N_BR)
+  tb(W_15R, D_LO, W_PL, D_OFF, N_BR)
+  tb(W_15R, D_HI, wl, fl, N_BR)
+  tb(W_15R, D_LO, wl, fl, N_BR)
+  tb(W_150R, D_HI, W_PL, D_OFF, N_BR)
+  tb(W_150R, D_LO, W_PL, D_OFF, N_BR)
+  tb_end()
+
+PRI ar_dd(r, runIdx, su, sd) : d
+' One run's up-minus-down reading of P0, ppm.
+'
+' @param r - the row
+' @param runIdx - the run
+' @param su - the up step
+' @param sd - the down step
+' @returns d - ppm
+
+  d := fr(r, runIdx, su, 0) - fr(r, runIdx, sd, 0)
+
+PRI ar_rx(rd, dA, dB) : rx | q
+' The extra load: Rd / (1/dB - 1/dA), ohm (0 when not positive).
+'
+' @param rd - the drive's nominal ohms
+' @param dA - d in state A, ppm
+' @param dB - d in state B, ppm
+' @returns rx - ohm
+
+' Local Variables:
+' @local q - Rd / Rx, ppm
+
+  if dA <= 0 or dB <= 0
+    return 0
+  q := muldiv64(PPM, PPM, dB) - muldiv64(PPM, PPM, dA)
+  if q <= 0
+    return 0
+  rx := smd(rd, PPM, q)
+
+PRI ar_cls(r, runIdx) : cls, rx | dA, dB, dA2, dA15, dB15, dl
+' One run's class and extra load (or, for NO-EXTRA-LOAD-RESOLVED, the bound it hides under).
+'
+' @param r - the row
+' @param runIdx - the run
+' @returns cls - AC_*
+' @returns rx - ohm
+
+' Local Variables:
+' @local dA, dB, dA2 - d at 150 kohm in A, B and A again
+' @local dA15, dB15 - d at 15 kohm
+' @local dl - dA - dB on the drive used
+
+  dA := ar_dd(r, runIdx, AS_AU, AS_AD)
+  dB := ar_dd(r, runIdx, AS_BU, AS_BD)
+  dA2 := ar_dd(r, runIdx, AS_AU2, AS_AD2)
+  dA15 := ar_dd(r, runIdx, AS_AU15, AS_AD15)
+  dB15 := ar_dd(r, runIdx, AS_BU15, AS_BD15)
+  if abs (dA - dA2) > RES_AR
+    return AC_DRIFT, 0
+  if dB >= D_MIN
+    dl := dA - dB
+    if dl > RES_AR
+      return AC_LOADS, ar_rx(RD150, dA, dB)
+    if dl < -RES_AR
+      return AC_OTH, 0
+    return AC_NONE, ar_rx(RD150, dA, dA - RES_AR)
+  if dB15 >= D_MIN
+    if dA15 < D_MIN
+      return AC_R15, 0
+    dl := dA15 - dB15
+    if dl > RES_AR
+      return AC_LOADS, ar_rx(RD15, dA15, dB15)
+    if dl < -RES_AR
+      return AC_OTH, 0
+    return AC_NONE, ar_rx(RD15, dA15, dA15 - RES_AR)
+  cls := AC_BEYOND
+  rx := 0
+
+PRI ar_all(r, want) : bOk | runIdx, c, rx
+' TRUE when the row ran and every run's class is want.
+'
+' @param r - the row
+' @param want - AC_*
+' @returns bOk - every run
+
+' Local Variables:
+' @local runIdx - run
+' @local c - the class
+' @local rx - the load
+
+  bOk := anRan[r] <> 0
+  repeat runIdx from 0 to RUNS - 1
+    c, rx := ar_cls(r, runIdx)
+    bOk &= c == want
+
+PRI arm_ar() | r, runIdx, bCtl, bPos, bNeg, bRd, c, c0, bSplit, rx
+' The extra load P2's ADC adds at each gain, read by P0's ADC through P0's own 150 or 15 kohm drive.
+'
+
+' Local Variables:
+' @local r - row
+' @local runIdx - run
+' @local bCtl - the control held
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+' @local bRd - the reader in range on every row and run
+' @local c, c0, bSplit - a run's class, run 1's, the runs split
+' @local rx - a run's load
+
+  arm_begin()
+  say(string("--- arm AR g1 adc_input_resistance: P0 ADC 1x drives its own pad up / down through 150 kohm (and 15 kohm), P2 in Pin Logic input (A) or the row's state (B) ---"))
+  wS := wire_check(string("start of arm AR"))
+  repeat r from 0 to AR_NEG
+    ar_table(r)
+    an_row(r)
+  wE := wire_check(string("end of arm AR"))
+  if not bArmOk
+    bLost := TRUE
+  br_line(string("  AR bracket, row 1x"), 0)
+  bRd := TRUE
+  repeat r from 0 to AR_NEG
+    ln_s(string("  AR "))
+    ln_s(r <= 4 ? gain_name(r) : (r == AR_POS ? string("+ 150k low") : string("- float")))
+    ln_s(string(": dA dB dA2 (150k) dA15 dB15, extra load ohm (nominal Rd), per run"))
+    repeat runIdx from 0 to RUNS - 1
+      ln_kd(string(" | "), ar_dd(r, runIdx, AS_AU, AS_AD))
+      ln_kd(string(" "), ar_dd(r, runIdx, AS_BU, AS_BD))
+      ln_kd(string(" "), ar_dd(r, runIdx, AS_AU2, AS_AD2))
+      ln_kd(string(" "), ar_dd(r, runIdx, AS_AU15, AS_AD15))
+      ln_kd(string(" "), ar_dd(r, runIdx, AS_BU15, AS_BD15))
+      c, rx := ar_cls(r, runIdx)
+      ln_s(lookupz(c: string(" drift"), string(" Rx "), string(" Rx above "), string(" beyond"), string(" other"), string(" 15k reader out")))
+      if c == AC_LOADS or c == AC_NONE
+        ln_d(rx)
+      bRd &= ar_dd(r, runIdx, AS_AU, AS_AD) >= D_MIN or ar_dd(r, runIdx, AS_AU15, AS_AD15) >= D_MIN
+    ln_out()
+  br_rep(string("  AR"), 0, AR_NEG + 1)
+  bCtl := leg(gWordsOk and an_ctl(0, AR_NEG + 1) and bRd, string("AR control: brackets, no meter timeout, words; the reader sees its own drive, dA at 150 kohm or at 15 kohm >= 50,000 ppm on every row, every run (DS:1111, DS:1141, DS:1142)"))
+  bPos := leg(ar_all(AR_POS, AC_LOADS), string("AR + leg: P2 driving low through 150 kohm (DS:1142) reads LOADS, every run (its value above, against 150,000 ohm nominal)"))
+  bNeg := leg(ar_all(AR_NEG, AC_NONE), string("AR - leg: P2's float drive (DS:1147) reads NO-EXTRA-LOAD-RESOLVED, every run"))
+  repeat r from 0 to 4
+    if not wire_gate(lookupz(r: string("g1-adc-load AR 1x"), string("g1-adc-load AR 3.16x"), string("g1-adc-load AR 10x"), string("g1-adc-load AR 31.6x"), string("g1-adc-load AR 100x")))
+      next
+    if not (bCtl and bPos and bNeg)
+      no_verdict(lookupz(r: string("g1-adc-load AR 1x"), string("g1-adc-load AR 3.16x"), string("g1-adc-load AR 10x"), string("g1-adc-load AR 31.6x"), string("g1-adc-load AR 100x")))
+      next
+    bSplit := FALSE
+    repeat runIdx from 0 to RUNS - 1
+      c, rx := ar_cls(r, runIdx)
+      if runIdx == 0
+        c0 := c
+      bSplit |= c <> c0
+    verdict_of(lookupz(r: string("g1-adc-load AR 1x"), string("g1-adc-load AR 3.16x"), string("g1-adc-load AR 10x"), string("g1-adc-load AR 31.6x"), string("g1-adc-load AR 100x")))
+    if bSplit
+      ln_s(string("INCONCLUSIVE (runs split; values above)"))
+    else
+      case c0
+        AC_LOADS: ln_s(string("LOADS (Rx per run above, in ohms of P0's drive taken at nominal)"))
+        AC_NONE: ln_s(string("NO-EXTRA-LOAD-RESOLVED (an extra load above the printed bound would hide; D2: the + leg on the same path)"))
+        AC_BEYOND: ln_s(string("LOADS-BEYOND-RANGE (dB under 50,000 ppm at both drives: the load is below what 15 kohm resolves)"))
+        AC_OTH: ln_s(string("OTHER (the B state reads less load than Pin Logic input, every run)"))
+        AC_DRIFT: ln_s(string("INCONCLUSIVE (A and its repeat differ by more than 1,000 ppm)"))
+        other: ln_s(string("INCONCLUSIVE (the 15 kohm reader did not see its own drive: dA15 under 50,000 ppm)"))
+    ln_out()
+
+' ---------------------------------------------------------------------------
+' arm TH: g1 pad_input_thresholds, Pin-input family and the pin-to-pin comparator
+' ---------------------------------------------------------------------------
+PRI srow(sIdx, wbU, wbD, kU, kD, opt, lvl, wRef) | runIdx
+' Run one DAC sweep row RUNS times and keep each run's summary.
+'
+' @param sIdx - the sweep row
+' @param wbU - P2's word for the rising half
+' @param wbD - P2's word for the falling half
+' @param kU - the rising half's K (P2's OUT = code >= K)
+' @param kD - the falling half's K
+' @param opt - O_FRZ or 0
+' @param lvl - the held DAC level (O_FRZ)
+' @param wRef - P3's DAC word (PC rows), or 0
+
+' Local Variables:
+' @local runIdx - run
+
+  if not bArmOk
+    return
+  if wRef
+    cfg(PIN_A, W_D990, PIN_B, wbU, PIN_MB, wRef)
+    opt |= O_CDIR
+  else
+    cfg(PIN_A, W_D990, PIN_B, wbU, PIN_B, 0)
+  gWd := wbD
+  gX := kU
+  gY := kD
+  gV := lvl
+  repeat runIdx from 0 to RUNS - 1
+    fill_blk(PT_SW, 0, 0, O_ADIR | opt)
+    bytefill(@capBuf, $FF, SW_STEPS)
+    if start_wait() == FALSE
+      bArmOk := FALSE
+      return
+    sw_an(sIdx, runIdx)
+  swRun[sIdx] := TRUE
+
+PRI sw_an(sIdx, runIdx) | base, i, v, b, bPrev, u, d, nu, nd, tu, td, tot
+' Reduce one run's counts: the trip code of each half by area, endpoints, noise band, crossings and total.
+'
+' @param sIdx - the sweep row
+' @param runIdx - the run
+
+' Local Variables:
+' @local base - the run's first summary long
+' @local i - step in the half
+' @local v - the count
+' @local b - the count reads high (more than half the reads)
+' @local bPrev - the step before read high
+' @local u - the rising half's summed counts
+' @local d - the falling half's summed counts
+' @local nu - rising steps with a count strictly between 0 and RD_N
+' @local nd - the same, falling
+' @local tu - rising majority changes (printed only)
+' @local td - falling majority changes (printed only)
+' @local tot - the sum of every count
+
+  u := 0
+  d := 0
+  nu := 0
+  nd := 0
+  tu := 0
+  td := 0
+  bPrev := FALSE
+  repeat i from 0 to SW_CODES - 1
+    v := capBuf[i]
+    u += v
+    if v > 0 and v < RD_N
+      nu++
+    b := v > RD_N / 2
+    if i > 0 and b <> bPrev
+      tu++
+    bPrev := b
+  repeat i from 0 to SW_CODES - 1
+    v := capBuf[SW_CODES + i]
+    d += v
+    if v > 0 and v < RD_N
+      nd++
+    b := v > RD_N / 2
+    if i > 0 and b <> bPrev
+      td++
+    bPrev := b
+  tot := u + d
+  base := (sIdx * RUNS + runIdx) * SN_SV
+  swRes[base + SV_U] := SW_CODES * RD_N - u   ' a step read high from code c up sums (256 - c) x 16
+  swRes[base + SV_D] := SW_CODES * RD_N - d
+  swRes[base + SV_E0U] := capBuf[0]
+  swRes[base + SV_EHU] := capBuf[SW_CODES - 1]
+  swRes[base + SV_EHD] := capBuf[SW_CODES]
+  swRes[base + SV_E0D] := capBuf[SW_STEPS - 1]
+  swRes[base + SV_NU] := nu
+  swRes[base + SV_ND] := nd
+  swRes[base + SV_TU] := tu
+  swRes[base + SV_TD] := td
+  swRes[base + SV_TOT] := tot
+
+PRI sv(sIdx, runIdx, fIdx) : val
+' One run's summary value of a sweep row.
+'
+' @param sIdx - the sweep row
+' @param runIdx - the run
+' @param fIdx - SV_*
+' @returns val - the value
+
+  val := swRes[(sIdx * RUNS + runIdx) * SN_SV + fIdx]
+
+PRI inside(sIdx, runIdx) : bOk
+' TRUE when both halves of the run read 0 at code 0 and RD_N at code 255, so each trip lies inside the sweep.
+'
+' @param sIdx - the sweep row
+' @param runIdx - the run
+' @returns bOk - both halves inside
+
+  bOk := sv(sIdx, runIdx, SV_E0U) == 0 and sv(sIdx, runIdx, SV_E0D) == 0
+  bOk &= sv(sIdx, runIdx, SV_EHU) == RD_N and sv(sIdx, runIdx, SV_EHD) == RD_N
+
+PRI band_ok(sIdx, runIdx) : bOk
+' TRUE when the run's two halves together have no more than TH_CODES steps with a count strictly between 0 and
+' RD_N.  For a monotone count each band step moves its half's area estimate by at most 15/16 code, so H = U - Dn
+' is then off by at most 2 x 15/16 = 1 7/8 codes, under the 2-code class boundary.
+'
+' @param sIdx - the sweep row
+' @param runIdx - the run
+' @returns bOk - the bands sum to TH_CODES steps or fewer
+
+  bOk := sv(sIdx, runIdx, SV_NU) + sv(sIdx, runIdx, SV_ND) <= TH_CODES
+
+PRI td_out(sIdx, runIdx) : bits
+' Which halves of a sweep row lie outside the sweep in the run (not 0 at code 0 and 16 at code 255).
+'
+' @param sIdx - the sweep row
+' @param runIdx - the run
+' @returns bits - 1 the rising half, 2 the falling half
+
+  if sv(sIdx, runIdx, SV_E0U) <> 0 or sv(sIdx, runIdx, SV_EHU) <> RD_N
+    bits |= 1
+  if sv(sIdx, runIdx, SV_E0D) <> 0 or sv(sIdx, runIdx, SV_EHD) <> RD_N
+    bits |= 2
+
+PRI sw_all(sIdx, fIdx, val) : bOk | runIdx
+' TRUE when the row ran and every run's summary value fIdx is val.
+'
+' @param sIdx - the sweep row
+' @param fIdx - SV_*
+' @param val - the value
+' @returns bOk - every run
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := swRun[sIdx] <> 0
+  repeat runIdx from 0 to RUNS - 1
+    if sv(sIdx, runIdx, fIdx) <> val
+      bOk := FALSE
+
+PRI sw_line(pName, sIdx) | runIdx
+' Print one sweep row's summary, run by run.
+'
+' @param pName - the row's name
+' @param sIdx - the sweep row
+
+' Local Variables:
+' @local runIdx - run
+
+  ln_s(pName)
+  if not swRun[sIdx]
+    say(string(" not run"))
+    return
+  repeat runIdx from 0 to RUNS - 1
+    ln_kd(string(" | run "), runIdx + 1)
+    ln_s(string(" U "))
+    ln_q(sv(sIdx, runIdx, SV_U))
+    ln_s(string(" Dn "))
+    ln_q(sv(sIdx, runIdx, SV_D))
+    ln_kd(string(" ends "), sv(sIdx, runIdx, SV_E0U))
+    ln_kd(string("/"), sv(sIdx, runIdx, SV_EHU))
+    ln_kd(string("/"), sv(sIdx, runIdx, SV_EHD))
+    ln_kd(string("/"), sv(sIdx, runIdx, SV_E0D))
+    ln_kd(string(" band "), sv(sIdx, runIdx, SV_NU))
+    ln_kd(string("/"), sv(sIdx, runIdx, SV_ND))
+    ln_kd(string(" cross "), sv(sIdx, runIdx, SV_TU))
+    ln_kd(string("/"), sv(sIdx, runIdx, SV_TD))
+    ln_kd(string(" sum "), sv(sIdx, runIdx, SV_TOT))
+  ln_out()
+
+PRI th_lvl(i) : d
+' The level D (PD) or reference R (PC) at index i.
+'
+' @param i - 0 .. 2
+' @returns d - $40, $80 or $C0
+
+  d := lookupz(i: $40, $80, $C0)
+
+PRI th_offset(pId, s0) | i, runIdx, bX, mk, mk0, nb, nX, nW, nC, nV, dOff, oMin, oMax
+' The PD / PC reading over three rows from s0: TRIP-OUTSIDE-SWEEP, OFFSET-CONSTANT or OFFSET-VARIES.
+'
+' @param pId - the verdict id
+' @param s0 - the first of the three rows
+
+' Local Variables:
+' @local i - row index
+' @local runIdx - run
+' @local bX, mk, mk0 - the runs' masks differ; this run's mask of halves missing a rail end; run 1's
+' @local nb - this run's rising band steps summed over the three rows
+' @local nX - runs with a half outside the sweep
+' @local nW - runs whose bands sum to more than the class boundary in steps
+' @local nC - runs with spread <= 2
+' @local nV - runs with spread > 2
+' @local dOff - U - level, in 1/16 code
+' @local oMin - the run's least offset
+' @local oMax - the run's greatest offset
+
+  nX := 0
+  nC := 0
+  nV := 0
+  nW := 0
+  bX := FALSE
+  mk0 := 0
+  repeat runIdx from 0 to RUNS - 1
+    oMin := posx
+    oMax := negx
+    mk := 0
+    nb := 0
+    repeat i from 0 to 2
+      mk |= td_out(s0 + i, runIdx) << (i * 2)
+      nb += sv(s0 + i, runIdx, SV_NU)
+      dOff := sv(s0 + i, runIdx, SV_U) - th_lvl(i) * RD_N
+      oMin <#= dOff
+      oMax #>= dOff
+    if runIdx == 0
+      mk0 := mk
+    bX |= mk <> mk0
+    if mk
+      nX++
+    elseif nb > TH_CODES
+      nW++
+    elseif oMax - oMin <= TH_CODES * RD_N
+      nC++
+    else
+      nV++
+  verdict_of(pId)
+  if nX == RUNS and not bX
+    ln_s(string("TRIP-OUTSIDE-SWEEP (the same level and half, marked below, miss a rail end in every run)"))
+  elseif nX > 0
+    ln_s(string("INCONCLUSIVE (runs split on whether, or where, a half misses a rail end; marked below)"))
+  elseif nW > 0
+    ln_s(string("INCONCLUSIVE (the rising bands over the three levels sum to more than 2 steps)"))
+  elseif nC == RUNS
+    ln_s(string("OFFSET-CONSTANT (U - level spread <= 2 codes in every run)"))
+  elseif nV == RUNS
+    ln_s(string("OFFSET-VARIES (U - level spread > 2 codes in every run)"))
+  else
+    ln_s(string("INCONCLUSIVE (runs split between spreads <= 2 and > 2 codes)"))
+  repeat i from 0 to 2
+    ln_kh(string("; level "), th_lvl(i))
+    ln_s(string(" U - level per run"))
+    repeat runIdx from 0 to RUNS - 1
+      ln_c(" ")
+      ln_q(sv(s0 + i, runIdx, SV_U) - th_lvl(i) * RD_N)
+      case td_out(s0 + i, runIdx)
+        1: ln_s(string(" (rising half outside)"))
+        2: ln_s(string(" (falling half outside)"))
+        3: ln_s(string(" (both halves outside)"))
+  ln_out()
+
+PRI t_hs(sIdx, bBand) | runIdx, u, d
+' Append each run's U, Dn and H of a sweep row (bBand: per-mille and DS:2163 band instead of H).
+'
+' @param sIdx - the sweep row
+' @param bBand - print per-mille of VIO and the band test
+
+' Local Variables:
+' @local runIdx - run
+' @local u - U
+' @local d - Dn
+
+  repeat runIdx from 0 to RUNS - 1
+    u := sv(sIdx, runIdx, SV_U)
+    d := sv(sIdx, runIdx, SV_D)
+    ln_kd(string("; run "), runIdx + 1)
+    ln_s(string(" U "))
+    ln_q(u)
+    ln_s(string(" Dn "))
+    ln_q(d)
+    if bBand
+      ln_kd(string(" (U "), u * PERMILLE / ((SW_CODES - 1) * RD_N))
+      ln_kd(string(", Dn "), d * PERMILLE / ((SW_CODES - 1) * RD_N))
+      ln_s(string(" per-mille) in band "))
+      ln_yn(u >= BAND_LO * RD_N and u <= BAND_HI * RD_N and d >= BAND_LO * RD_N and d <= BAND_HI * RD_N)
+    else
+      ln_s(string(" H "))
+      ln_q(u - d)
+    if not inside(sIdx, runIdx)
+      ln_s(string(" (a half not inside)"))
+
+PRI arm_th() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bPosC, bNegC, bInS, bRanD, bRanC, nH, nN, nO, nW, h
+' P0's DAC swept through the wire, P2 reading its own pad: the bracket, the finder's legs, Schmitt, Pin > D, Pin > Adj.
+'
+
+' Local Variables:
+' @local i - level index
+' @local runIdx - run
+' @local bBr - the bracket held
+' @local bPosS - the finder's + leg held
+' @local bNegS - the finder's - leg held
+' @local bPosD, bNegD - PD's legs
+' @local bPosC, bNegC - PC's legs
+' @local bInS - PS's own route read both rails in every run
+' @local bRanD, bRanC - every PD / PC row ran in every run
+' @local nH - PS runs with H >= 2 codes
+' @local nN - PS runs with -2 < H < 2 codes
+' @local nO - PS runs with H <= -2 codes
+' @local nW - runs whose bands sum to more than the class boundary
+' @local h - one run's H, in 1/16 code
+
+  arm_begin()
+  longfill(@swRun, 0, S_ROWS)
+  say(string("--- arm TH g1 pad_input_thresholds (Pin inputs): P0 DAC swept 0..255..0 through the wire (2,000 clocks per step), P2 reads its own pad, 16 reads per step ---"))
+  wS := wire_check(string("start of arm TH"))
+  srow(S_PL, W_PL, W_PL, K_OFF, K_OFF, 0, 0, 0)
+  srow(S_TF0, W_LVL | ($80 << 8), W_LVL | ($80 << 8), K_OFF, K_OFF, O_FRZ, $00, 0)
+  srow(S_TF1, W_LVL | ($80 << 8), W_LVL | ($80 << 8), K_OFF, K_OFF, O_FRZ, $FF, 0)
+  srow(S_TN, W_OB, W_OB, $80, $80, 0, 0, 0)
+  srow(S_TNP, W_OB, W_OB, $A0, $60, 0, 0, 0)
+  srow(S_PS, W_SCH, W_SCH, K_OFF, K_OFF, 0, 0, 0)
+  repeat i from 0 to 2
+    srow(S_PD + i, W_LVL | (th_lvl(i) << 8), W_LVL | (th_lvl(i) << 8), K_OFF, K_OFF, 0, 0, 0)
+  repeat i from 0 to 2
+    srow(S_PC + i, W_CMP, W_CMP, K_OFF, K_OFF, 0, 0, W_D990 | (th_lvl(i) << 8))
+  srow(S_CF0, W_CMP, W_CMP, K_OFF, K_OFF, O_FRZ, $00, W_D990 | ($80 << 8))
+  srow(S_CF1, W_CMP, W_CMP, K_OFF, K_OFF, O_FRZ, $FF, W_D990 | ($80 << 8))
+  wE := wire_check(string("end of arm TH"))
+  if not bArmOk
+    bLost := TRUE
+  sw_line(string("  PL Pin Logic:"), S_PL)
+  sw_line(string("  TF0 DAC $00, Pin > $80:"), S_TF0)
+  sw_line(string("  TF1 DAC $FF, Pin > $80:"), S_TF1)
+  sw_line(string("  TN A = OUT, K $80:"), S_TN)
+  sw_line(string("  TNP A = OUT, K $A0 up / $60 down:"), S_TNP)
+  sw_line(string("  PS Pin Schmitt:"), S_PS)
+  sw_line(string("  PD Pin > $40:"), S_PD)
+  sw_line(string("  PD Pin > $80:"), S_PD + 1)
+  sw_line(string("  PD Pin > $C0:"), S_PD + 2)
+  sw_line(string("  PC Pin > Adj, P3 at $40:"), S_PC)
+  sw_line(string("  PC Pin > Adj, P3 at $80:"), S_PC + 1)
+  sw_line(string("  PC Pin > Adj, P3 at $C0:"), S_PC + 2)
+  sw_line(string("  CF0 DAC $00, Pin > Adj at $80:"), S_CF0)
+  sw_line(string("  CF1 DAC $FF, Pin > Adj at $80:"), S_CF1)
+  bBr := sw_all(S_PL, SV_E0U, 0) and sw_all(S_PL, SV_E0D, 0) and sw_all(S_PL, SV_EHU, RD_N) and sw_all(S_PL, SV_EHD, RD_N)
+  bBr := leg(bBr and gWordsOk, string("BRACKET PL: Pin Logic reads 0 at code 0 and 16 at code 255 in both halves, every run (DS:2163, DS:1100, DS:1116, HM:897); words"))
+  bPosS := TRUE
+  bNegS := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bPosS &= inside(S_TNP, runIdx) and sv(S_TNP, runIdx, SV_U) == $A0 * RD_N and sv(S_TNP, runIdx, SV_D) == $60 * RD_N
+    bNegS &= inside(S_TN, runIdx) and sv(S_TN, runIdx, SV_U) == $80 * RD_N and sv(S_TN, runIdx, SV_D) == $80 * RD_N
+  bPosS := leg(bPosS and swRun[S_TNP], string("PS, PD and PC finder + leg (digital stand-in): TNP reads U $A0, Dn $60 exactly (H 64), inside, every run (SD:3740, SD:3767, CSV:384)"))
+  bNegS := leg(bNegS and swRun[S_TN], string("PS, PD and PC finder - leg (digital stand-in): TN reads U = Dn = $80 exactly (H 0), inside, every run (SD:3740, SD:3767, CSV:384)"))
+  bPosD := leg(sw_all(S_TF1, SV_TOT, SW_STEPS * RD_N), string("PD + leg: TF1, DAC $FF, Pin > $80 reads 16 of 16 at all 512 steps, every run (DS:1120, DS:1147, DS:1116)"))
+  bNegD := leg(sw_all(S_TF0, SV_TOT, 0), string("PD - leg: TF0, DAC $00, Pin > $80 reads 0 at all 512 steps, every run (DS:1120, DS:1147, DS:1116)"))
+  bPosC := leg(sw_all(S_CF1, SV_TOT, SW_STEPS * RD_N), string("PC + leg: CF1, P0 at $FF above P3 at $80, Pin > Adj reads 16 of 16 at all 512 steps, every run (DS:1106, HM:745, DS:1116)"))
+  bNegC := leg(sw_all(S_CF0, SV_TOT, 0), string("PC - leg: CF0, P0 at $00 below P3 at $80, Pin > Adj reads 0 at all 512 steps, every run (DS:1106, HM:745, DS:1116)"))
+  bInS := swRun[S_PS] <> 0
+  repeat runIdx from 0 to RUNS - 1
+    bInS &= inside(S_PS, runIdx)
+  bInS := leg(bInS, string("PS control: Pin Schmitt reads 0 at code 0 and 16 at code 255 in both halves, every run (DS:2163, DS:1103)"))
+  if wire_gate(string("g1-thr PS"))
+    if not (bBr and bPosS and bNegS and bInS)
+      no_verdict(string("g1-thr PS"))
+    else
+      nH := 0
+      nN := 0
+      nO := 0
+      nW := 0
+      repeat runIdx from 0 to RUNS - 1
+        h := sv(S_PS, runIdx, SV_U) - sv(S_PS, runIdx, SV_D)
+        if not band_ok(S_PS, runIdx)
+          nW++
+        elseif h >= TH_CODES * RD_N
+          nH++
+        elseif h > -TH_CODES * RD_N
+          nN++
+        else
+          nO++
+      verdict_of(string("g1-thr PS"))
+      if nW > 0
+        ln_s(string("INCONCLUSIVE (the two halves' bands sum to more than 2 steps, so H is not resolved; values above)"))
+      elseif nO == RUNS
+        ln_s(string("OTHER (H <= -2 codes in every run; values above)"))
+      elseif nH == RUNS
+        ln_s(string("HYSTERESIS (H >= 2 codes in every run)"))
+      elseif nN == RUNS
+        ln_s(string("NO-HYSTERESIS (-2 < H < 2 codes in every run; the finder was checked only on the digital stand-in TNP / TN)"))
+      else
+        ln_s(string("INCONCLUSIVE (runs split between classes; values above)"))
+      t_hs(S_PS, 0)
+      ln_out()
+  bRanD := swRun[S_PD] <> 0 and swRun[S_PD + 1] <> 0 and swRun[S_PD + 2] <> 0
+  if wire_gate(string("g1-thr PD"))
+    if not (bBr and bPosS and bNegS and bPosD and bNegD and bRanD)
+      no_verdict(string("g1-thr PD"))
+    else
+      th_offset(string("g1-thr PD"), S_PD)
+  bRanC := swRun[S_PC] <> 0 and swRun[S_PC + 1] <> 0 and swRun[S_PC + 2] <> 0
+  if wire_gate(string("g1-thr PC pin-to-pin"))
+    if not (bBr and bPosS and bNegS and bPosC and bNegC and bRanC)
+      no_verdict(string("g1-thr PC pin-to-pin"))
+    else
+      th_offset(string("g1-thr PC pin-to-pin"), S_PC)
+  repeat i from 0 to 2
+    ln_kh(string("  sub-reading PD H(D), D "), th_lvl(i))
+    t_hs(S_PD + i, 0)
+    ln_out()
+  ln_s(string("  sub-reading PL Pin Logic, U and Dn in per-mille of VIO (nominal), inside the DS:2163 band (codes 77 .. 178):"))
+  t_hs(S_PL, 1)
+  ln_out()
+  say(string("  TH values: N = 1 board, Rev C; P2's pad only; 1 DAC code = VIO / 255 nominal; DAC linearity and offset unstated, so codes, not volts"))
+
+' ---------------------------------------------------------------------------
+' arm ST: g1 adc_step_response_and_overdrive
+' ---------------------------------------------------------------------------
+PRI cbit(i) : b
+' One capture sample (bits bottom-first, SD:1456).
+'
+' @param i - the sample index
+' @returns b - 0 or 1
+
+  b := (capBuf[i >> 3] >> (i & 7)) & 1
+
+PRI ones_in(a, b) : n | i
+' Ones among samples a .. b - 1.
+'
+' @param a - the first sample
+' @param b - one past the last
+' @returns n - ones
+
+' Local Variables:
+' @local i - sample
+
+  i := a
+  repeat while i < b
+    if (i & 7) == 0 and i + 8 <= b
+      n += ones capBuf[i >> 3]
+      i += 8
+    else
+      n += cbit(i)
+      i++
+
+PRI first_diff(a, val) : i
+' The first sample at or after a that is not val (CAP_N when none).
+'
+' @param a - the first sample
+' @param val - the level
+' @returns i - the index
+
+  i := a
+  repeat while i < CAP_N
+    if (i & 7) == 0 and i + 8 <= CAP_N and capBuf[i >> 3] == (val ? $FF : $00)
+      i += 8
+    elseif cbit(i) <> val
+      return i
+    else
+      i++
+
+PRI max_run(a, b) : m | i, n, v
+' The longest run of equal samples among a .. b - 1.
+'
+' @param a - the first sample
+' @param b - one past the last
+' @returns m - the run length
+
+' Local Variables:
+' @local i - sample
+' @local n - the current run
+' @local v - its level
+
+  m := 0
+  n := 0
+  v := -1
+  repeat i from a to b - 1
+    if cbit(i) == v
+      n++
+    else
+      v := cbit(i)
+      n := 1
+    m #>= n
+
+PRI cap_edge() : e | n
+' The single 1-to-0 edge of a capture: the first 0, with every sample before it 1 and every one after it 0.
+'
+' @returns e - its index, or -1
+
+' Local Variables:
+' @local n - ones from the edge on
+
+  e := first_diff(0, 1)
+  if e == 0 or e >= CAP_N
+    return -1
+  n := ones_in(e, CAP_N)
+  if n <> 0
+    e := -1
+
+PRI pf(i) : b
+' The pre-fill byte at capture byte i: a sequence no constant, alternating or periodic bitstream can match at
+' more than a few bytes in 1,024 (each value appears 4 times).
+'
+' @param i - the byte index
+' @returns b - the byte
+
+  b := (i * PF_MUL + PF_ADD) & $FF
+
+PRI cp_an(rIdx, runIdx) | base, pre, f, i, n
+' Reduce one run's capture: edge, stamp, the two XFI polls (bit 0 at T0 + ST_END, bit 1 after the drain), bytes
+' written, the pre window's ones count and level, S, B, the densities, and the ones in the class window
+' [F + W, F + W + 256), the early window [F + W, F + W + 32), the late window [F + ST_LATE + W, + 256) and the
+' late early window [F + ST_LATE + W, + 32).
+'
+' @param rIdx - the capture row
+' @param runIdx - the run
+
+' Local Variables:
+' @local base - the run's first summary long
+' @local pre - the pre window's level, or -1
+' @local f - F, the action's capture index
+' @local i - byte index
+' @local n - bytes that differ from the pre-fill
+
+  base := (rIdx * RUNS + runIdx) * CV_N
+  f := capF
+  n := 0
+  repeat i from 0 to CAP_BYTES - 1
+    if capBuf[i] <> pf(i)
+      n++
+  cv[base + CV_WR] := n
+  cv[base + CV_E] := cap_edge()
+  cv[base + CV_ST] := blk[BK_R0 + RF_ST]
+  cv[base + CV_XFI] := blk[BK_R0 + RF_F] & 3
+  pre := ones_in(f - 512, f - 16)
+  cv[base + CV_PO] := pre
+  if pre == 0
+    pre := 0
+  elseif pre == 512 - 16
+    pre := 1
+  else
+    pre := -1
+  cv[base + CV_PRE] := pre
+  if pre >= 0
+    cv[base + CV_S] := first_diff(f, pre) - f
+  else
+    cv[base + CV_S] := 0
+  cv[base + CV_B] := max_run(CAP_N / 2, CAP_N)
+  cv[base + CV_TD] := ones_in(CAP_N / 2, CAP_N)
+  cv[base + CV_PD] := ones_in(f - DEN_N, f)
+  cv[base + CV_QD] := ones_in(CAP_N - DEN_N, CAP_N)
+  cv[base + CV_WD] := ones_in(f + ST_W, f + ST_W + WD_N)
+  cv[base + CV_WL] := ones_in(f + ST_LATE + ST_W, f + ST_LATE + ST_W + WD_N)
+  cv[base + CV_WE] := ones_in(f + ST_W, f + ST_W + WE_N)
+  cv[base + CV_WEL] := ones_in(f + ST_LATE + ST_W, f + ST_LATE + ST_W + WE_N)
+
+PRI cvv(rIdx, runIdx, fIdx) : val
+' One run's capture summary value.
+'
+' @param rIdx - the capture row
+' @param runIdx - the run
+' @param fIdx - CV_*
+' @returns val - the value
+
+  val := cv[(rIdx * RUNS + runIdx) * CV_N + fIdx]
+
+PRI cap_row(rIdx, wa, wb, opt, act, actW, k, j) | runIdx, i
+' Run one capture row RUNS times, each in a fresh cog, and reduce each run.
+'
+' @param rIdx - the capture row
+' @param wa - P0's word in setup
+' @param wb - P2's word in setup
+' @param opt - O_* bits (P0's and P2's OUT and DIR, O_REL)
+' @param act - AT_*
+' @param actW - the word the action writes
+' @param k - extra clocks before the action
+' @param j - 1 for the twin
+
+' Local Variables:
+' @local runIdx - run
+' @local i - byte index
+
+  if not bArmOk
+    return
+  cfg(PIN_A, wa, PIN_B, wb, PIN_B, 0)
+  gX := X_CAP
+  gY := act
+  gV := actW
+  repeat runIdx from 0 to RUNS - 1
+    repeat i from 0 to CAP_BYTES - 1
+      capBuf[i] := pf(i)
+    fill_blk(PT_CAP, j, k, opt)
+    if start_wait() == FALSE
+      bArmOk := FALSE
+      return
+    cp_an(rIdx, runIdx)
+  cvRan[rIdx] := TRUE
+
+PRI cap_all(rIdx, fIdx, val) : bOk | runIdx
+' TRUE when the row ran and every run's value fIdx is val.
+'
+' @param rIdx - the capture row
+' @param fIdx - CV_*
+' @param val - the value
+' @returns bOk - every run
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := cvRan[rIdx] <> 0
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= cvv(rIdx, runIdx, fIdx) == val
+
+PRI cap_wr(rIdx) : bOk | runIdx
+' TRUE when the row did not run, or every run's capture changed at least WR_MIN bytes of the pre-fill.
+'
+' @param rIdx - the capture row
+' @returns bOk - every run written
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := TRUE
+  if cvRan[rIdx]
+    repeat runIdx from 0 to RUNS - 1
+      bOk &= cvv(rIdx, runIdx, CV_WR) >= WR_MIN
+
+PRI cap_xfi(rIdx) : bOk | runIdx
+' TRUE when the row did not run, or in every run either XFI poll found the streamer's commands run out.
+'
+' @param rIdx - the capture row
+' @returns bOk - every run
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := TRUE
+  if cvRan[rIdx]
+    repeat runIdx from 0 to RUNS - 1
+      bOk &= cvv(rIdx, runIdx, CV_XFI) <> 0
+
+PRI od_pc(rIdx) : pc | runIdx, nC
+' Whether the row's pre window was exactly constant: 1 in every run, 0 in no run, -1 in some runs.
+'
+' @param rIdx - the row
+' @returns pc - 1, 0 or -1
+
+' Local Variables:
+' @local runIdx - run
+' @local nC - runs whose pre window was constant
+
+  nC := 0
+  repeat runIdx from 0 to RUNS - 1
+    if cvv(rIdx, runIdx, CV_PRE) >= 0
+      nC++
+  if nC == RUNS
+    pc := 1
+  elseif nC == 0
+    pc := 0
+  else
+    pc := -1
+
+PRI wd_held(n, want) : bOk
+' TRUE when a 256-sample window's ones count n is within WD_RAIL of the rail want.
+'
+' @param n - the ones count
+' @param want - the rail: 1 or 0
+' @returns bOk - held
+
+  if want
+    bOk := n >= WD_N - WD_RAIL
+  else
+    bOk := n <= WD_RAIL
+
+PRI wd_back(n) : bOk
+' TRUE when a 256-sample window's ones count n is inside WD_LO .. WD_HI (a returned, in-range bitstream).
+'
+' @param n - the ones count
+' @returns bOk - returned
+
+  bOk := n >= WD_LO and n <= WD_HI
+
+PRI we_back(n) : bOk
+' TRUE when a 32-sample early window's ones count n is inside WE_LO .. WE_HI: the window's first samples are
+' already returned, so a return began no more than WE_HI samples into it.
+'
+' @param n - the ones count
+' @returns bOk - returned at the window's start
+
+  bOk := n >= WE_LO and n <= WE_HI
+
+PRI od_cls(rIdx, runIdx, want) : cls
+' One run's overdrive class against the named window W, read from the class window [F + W, F + W + 256) and,
+' for RETURN-WITHIN-W, its early window [F + W, F + W + 32).
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param want - the rail the overdrive saturates at: 1 for $FF held, 0 for $00 (EF-024)
+' @returns cls - OC_*
+
+  if cvv(rIdx, runIdx, CV_PRE) < 0
+    cls := OC_NOSAT
+  elseif cvv(rIdx, runIdx, CV_PRE) <> want
+    cls := OC_RAIL
+  elseif cvv(rIdx, runIdx, CV_TD) < TD_LO or cvv(rIdx, runIdx, CV_TD) > TD_HI
+    cls := OC_RANGE
+  elseif wd_back(cvv(rIdx, runIdx, CV_WD))
+    if we_back(cvv(rIdx, runIdx, CV_WE))
+      cls := OC_RET
+    else
+      cls := OC_MID
+  elseif wd_held(cvv(rIdx, runIdx, CV_WD), want)
+    cls := OC_NORET
+  else
+    cls := OC_MID
+
+PRI cap_line(pName, rIdx) | runIdx
+' Print one capture row's summary, run by run.  The densities before F and at the buffer's end are printed for
+' the fixed rows (STG and STV are judged on them); the early windows, for the overdrive rows.
+'
+' @param pName - the row's name
+' @param rIdx - the row
+
+' Local Variables:
+' @local runIdx - run
+
+  ln_s(pName)
+  if not cvRan[rIdx]
+    say(string(" not run"))
+    return
+  repeat runIdx from 0 to RUNS - 1
+    ln_kd(string(" | edge "), cvv(rIdx, runIdx, CV_E))
+    ln_kd(string(" st "), cvv(rIdx, runIdx, CV_ST))
+    ln_kd(string(" xfi "), cvv(rIdx, runIdx, CV_XFI))
+    ln_kd(string(" wr "), cvv(rIdx, runIdx, CV_WR))
+    ln_kd(string(" pre "), cvv(rIdx, runIdx, CV_PRE))
+    ln_kd(string(" ones "), cvv(rIdx, runIdx, CV_PO))
+    ln_kd(string(" S "), cvv(rIdx, runIdx, CV_S))
+    ln_kd(string(" B "), cvv(rIdx, runIdx, CV_B))
+    ln_kd(string(" tail "), cvv(rIdx, runIdx, CV_TD))
+    if rIdx < C_O
+      ln_kd(string(" before "), cvv(rIdx, runIdx, CV_PD))
+      ln_kd(string(" end "), cvv(rIdx, runIdx, CV_QD))
+    ln_kd(string(" wd "), cvv(rIdx, runIdx, CV_WD))
+    ln_kd(string(" wl "), cvv(rIdx, runIdx, CV_WL))
+    if rIdx >= C_O
+      ln_kd(string(" we "), cvv(rIdx, runIdx, CV_WE))
+      ln_kd(string(" el "), cvv(rIdx, runIdx, CV_WEL))
+  ln_out()
+
+PRI od_id(i) : p
+' The verdict id of overdrive row i (gain index * 2 + kind).
+'
+' @param i - 0 10x ODH, 1 10x ODL, 2 100x ODH, 3 100x ODL
+' @returns p - the text
+
+  p := lookupz(i: string("g1-overdrive ST 10x ODH"), string("g1-overdrive ST 10x ODL"), string("g1-overdrive ST 100x ODH"), string("g1-overdrive ST 100x ODL"))
+
+PRI od_name(r) : p
+' The printed name of a gain's overdrive or step row.
+'
+' @param r - OK_*
+' @returns p - the text
+
+  p := lookupz(r: string(" ODH:"), string(" ODL:"), string(" ODN:"), string(" ODT:"), string(" ODTL:"), string(" ODS in-range step:"), string(" ODX null to $00:"), string(" ODXU null to $FF:"))
+
+PRI st_fin(r, want) : bHold, bLate | runIdx
+' The finder, the late-action row r (its action at F + ST_LATE).  Hold: the row ran and in every run its pre
+' window was constant at the rail want and its class window [F + W, F + W + 256), which ends before the action,
+' was within WD_RAIL of that rail: a held rail reads as held on this path.  Late: in every run the late window
+' [F + ST_LATE + W, F + ST_LATE + W + 256) was inside WD_LO .. WD_HI and its early window [F + ST_LATE + W, + 32)
+' inside WE_LO .. WE_HI: the late action was seen within W plus WE_HI clocks.
+'
+' @param r - the row
+' @param want - the rail: 1 for ODT, 0 for ODTL
+' @returns bHold - the hold part, every run
+' @returns bLate - the late part, every run
+
+' Local Variables:
+' @local runIdx - run
+
+  bHold := cvRan[r] <> 0 and ST_W + WD_N <= ST_LATE
+  bLate := cvRan[r] <> 0
+  repeat runIdx from 0 to RUNS - 1
+    bHold &= cvv(r, runIdx, CV_PRE) == want and wd_held(cvv(r, runIdx, CV_WD), want)
+    bLate &= wd_back(cvv(r, runIdx, CV_WL)) and we_back(cvv(r, runIdx, CV_WEL))
+
+PRI st_vis(r, want) : bOk | runIdx
+' A visibility leg, row ODX (P0 at the null, then a WRPIN to code 0; want 0) or ODXU (then code $FF; want 1): the
+' row ran and in every run its pre window was not constant (in range, as ODN) and its class window
+' [F + W, F + W + 256) was within WD_RAIL of the rail want: a WRPIN of P0's DAC word in that direction reaches
+' P2's bitstream within W.
+'
+' @param r - the row
+' @param want - the rail the action drives to: 0 for ODX, 1 for ODXU
+' @returns bOk - every run
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := cvRan[r] <> 0
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= cvv(r, runIdx, CV_PRE) < 0 and wd_held(cvv(r, runIdx, CV_WD), want)
+
+PRI arm_st() | gi, g, nul, r, runIdx, bCap, bCtl, bSat, bStkH, bStkL, bStk, bLatH, bLatL, bLat, bVisD, bVisU, bVis, bNeg, e0, st0, bOk, c, c0, bSplit, kind, want, pcR, pcF, bNeed, bNeedL, lo, hi
+' P2's ADC bitstream captured while P0's 124 ohm DAC steps from a rail to P2's null at 10x and 100x.
+'
+
+' Local Variables:
+' @local gi - 0 10x, 1 100x
+' @local g - the gain index
+' @local nul - the null code
+' @local r - row
+' @local runIdx - run
+' @local bCap - the CAP edges, twins and stamps held
+' @local bCtl - the control held
+' @local bSat - the saturation finder's + leg held
+' @local bStkH, bStkL - the finder's hold + leg held at this gain for ODH (ODT) and ODL (ODTL)
+' @local bStk - the finder hold that matches the verdict's kind
+' @local bLatH, bLatL, bLat - the finder's late + leg, for ODH, ODL, and the verdict's kind
+' @local bVisD, bVisU - the visibility + legs held at this gain: ODX (downward, for ODH) and ODXU (upward, for ODL)
+' @local bVis - the visibility leg that matches the verdict's kind
+' @local bNeg - the - leg held at this gain
+' @local e0 - CAP0's edge, run 1
+' @local st0 - CAP0's stamp, run 1
+' @local bOk - scratch
+' @local c, c0, bSplit - a run's class, run 1's, the runs split
+' @local kind - 0 ODH, 1 ODL
+' @local want - the rail the row saturates at: 1 for ODH, 0 for ODL (EF-024)
+' @local pcR, pcF - the row's and its finder's pre window constant: 1 every run, 0 no run, -1 some runs
+' @local bNeed - the finder hold and the kind's visibility row are legs of this verdict (the row and its finder
+'   both constant, not on the wrong rail)
+' @local bNeedL - the finder's late part is a leg of this verdict (RETURN-WITHIN-W)
+' @local lo, hi - the in-range step row's codes
+
+  arm_begin()
+  longfill(@cvRan, 0, C_ROWS)
+  say(string("--- arm ST g1 adc_step_response_and_overdrive: P2's IN captured 8,192 samples, one per clock; P0's 124 ohm DAC steps from a rail to P2's null at 10x and 100x ---"))
+  wS := wire_check(string("start of arm ST"))
+  capF := ST_F
+  cap_row(C_E0, W_PL, W_PL, O_ADIR | O_AOUT, AT_DRVL, 0, 0, 0)
+  cap_row(C_E13, W_PL, W_PL, O_ADIR | O_AOUT, AT_DRVL, 0, 13, 0)
+  cap_row(C_EJ, W_PL, W_PL, O_ADIR | O_AOUT, AT_DRVL, 0, 0, 1)
+  cap_row(C_ER, W_PL, W_PL, O_ADIR | O_AOUT | O_REL, AT_DRVL, 0, 0, 0)
+  e0 := cvv(C_E0, 0, CV_E)
+  if e0 >= F_MIN and e0 <= F_MAX
+    capF := e0
+  ' CAP0 again, now that F is known, so its pre window (the saturation finder's + leg) is read at F; these runs are judged
+  cap_row(C_E0, W_PL, W_PL, O_ADIR | O_AOUT, AT_DRVL, 0, 0, 0)
+  cap_row(C_G, W_PL, W_G, 0, AT_WB, W_V, 0, 0)
+  cap_row(C_V, W_PL, W_V, 0, AT_WB, W_G, 0, 0)
+  cap_row(C_N, W_PL, W_G, 0, AT_WB, W_G, 0, 0)
+  cap_row(C_D, W_D124 | ($40 << 8), W_1X, O_ADIR, AT_WA, W_D124 | ($C0 << 8), 0, 0)
+  repeat gi from 0 to 1
+    g := gi == 0 ? 2 : 4
+    nul := snNull[g]
+    if nul >= 0 and snOk
+      r := C_O + gi * OK_ROWS
+      lo := 0 #> (nul - SH_STEP) <# 255
+      hi := 0 #> (nul + SH_STEP) <# 255
+      cap_row(r + OK_H, W_D124 | ($FF << 8), gain_w(g), O_ADIR, AT_WA, W_D124 | (nul << 8), 0, 0)
+      cap_row(r + OK_L, W_D124, gain_w(g), O_ADIR, AT_WA, W_D124 | (nul << 8), 0, 0)
+      cap_row(r + OK_N, W_D124 | (nul << 8), gain_w(g), O_ADIR, AT_WA, W_D124 | (nul << 8), 0, 0)
+      cap_row(r + OK_T, W_D124 | ($FF << 8), gain_w(g), O_ADIR, AT_WA, W_D124 | (nul << 8), ST_LATE, 0)
+      cap_row(r + OK_TL, W_D124, gain_w(g), O_ADIR, AT_WA, W_D124 | (nul << 8), ST_LATE, 0)
+      cap_row(r + OK_S, W_D124 | (lo << 8), gain_w(g), O_ADIR, AT_WA, W_D124 | (hi << 8), 0, 0)
+      cap_row(r + OK_X, W_D124 | (nul << 8), gain_w(g), O_ADIR, AT_WA, W_D124, 0, 0)
+      cap_row(r + OK_XU, W_D124 | (nul << 8), gain_w(g), O_ADIR, AT_WA, W_D124 | ($FF << 8), 0, 0)
+  wE := wire_check(string("end of arm ST"))
+  if not bArmOk
+    bLost := TRUE
+  ln_kd(string("  ST F (the action's capture index, from CAP0's first run) "), capF)
+  ln_kd(string("; null codes from SN: 10x "), snNull[2])
+  ln_kd(string(", 100x "), snNull[4])
+  ln_kd(string("; W (a design window) "), ST_W)
+  ln_kd(string(" clocks; late action "), ST_LATE)
+  ln_out()
+  cap_line(string("  CAP0 DRVL:"), C_E0)
+  cap_line(string("  CAP13 +13:"), C_E13)
+  cap_line(string("  CAPJ twin:"), C_EJ)
+  cap_line(string("  CAPR release twin:"), C_ER)
+  cap_line(string("  STG GND to Vxxyy:"), C_G)
+  cap_line(string("  STV Vxxyy to GND:"), C_V)
+  cap_line(string("  STN GND to GND:"), C_N)
+  cap_line(string("  STD 1x $40 to $C0:"), C_D)
+  repeat gi from 0 to 1
+    repeat r from 0 to OK_ROWS - 1
+      ln_s(gi == 0 ? string("  OD 10x") : string("  OD 100x"))
+      cap_line(od_name(r), C_O + gi * OK_ROWS + r)
+  e0 := cvv(C_E0, 0, CV_E)
+  st0 := cvv(C_E0, 0, CV_ST)
+  bCap := e0 >= 0 and capF == e0 and cap_all(C_E0, CV_E, e0) and cap_all(C_E13, CV_E, e0 + 13) and cap_all(C_EJ, CV_E, e0 + 1)
+  bCap &= cap_all(C_ER, CV_E, e0) and cap_all(C_E0, CV_ST, st0) and cap_all(C_E13, CV_ST, st0 + 13)
+  bCap &= cap_all(C_EJ, CV_ST, st0 + 1) and cap_all(C_ER, CV_ST, st0)
+  bOk := TRUE
+  repeat r from 0 to C_ROWS - 1
+    if cvRan[r]
+      bOk &= cap_xfi(r) and cap_wr(r)
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= cvv(C_G, runIdx, CV_QD) > cvv(C_G, runIdx, CV_PD) + DEN_STEP
+    bOk &= cvv(C_V, runIdx, CV_PD) > cvv(C_V, runIdx, CV_QD) + DEN_STEP
+  bCtl := leg(bCap and bOk and cvRan[C_G] and cvRan[C_V] and gWordsOk, string("ST control, every run: CAP0 one edge at F (1,008 .. 3,000); CAP13 +13, CAPJ +1, CAPR +0, stamps alike; every capture: XFI at T0 + 8,704 or after the drain (SD:2182), >= 512 of 1,024 bytes changed; STG / STV order; words"))
+  bOk := leg(snOk or snNoNull, string("ST borrowed control: arm SN's controls, P2 legs and P2 shift leg held (the null it lends), or P2's null missing at 1x or 100x with SN's controls, P2 - leg and P2 route legs held (no null lent)"))
+  bCtl &= bOk
+  bSat := leg(cap_all(C_E0, CV_PRE, 1), string("ST saturation finder + leg (digital stand-in on the capture path): CAP0's pre window reads constant 1, every run"))
+  repeat gi from 0 to 1
+    r := C_O + gi * OK_ROWS
+    bOk, bLatH := st_fin(r + OK_T, 1)
+    bStkH := leg_r(cvRan[r + OK_T], bOk, gi == 0 ? string("ST 10x finder hold + leg for ODH: ODT (ODH with the action 2,000 clocks later) reads pre constant 1 and wd >= 243 (within 13 of 256), every run: a held high rail reads as held") : string("ST 100x finder hold + leg for ODH: ODT reads pre constant 1 and wd >= 243, every run"), string("arm SN lent no null at this gain, so its OD rows did not run"))
+    bLatH := leg_r(cvRan[r + OK_T], bLatH, gi == 0 ? string("ST 10x finder late + leg for ODH (needed for RETURN-WITHIN-W): ODT's late window [F + 2,000 + W, + 256) reads 26 .. 230 ones and its first 32 samples 4 .. 28, every run") : string("ST 100x finder late + leg for ODH (needed for RETURN-WITHIN-W): ODT's late window reads 26 .. 230 ones, its first 32 samples 4 .. 28, every run"), string("arm SN lent no null at this gain, so its OD rows did not run"))
+    bOk, bLatL := st_fin(r + OK_TL, 0)
+    bStkL := leg_r(cvRan[r + OK_TL], bOk, gi == 0 ? string("ST 10x finder hold + leg for ODL: ODTL (ODL with the action 2,000 clocks later) reads pre constant 0 and wd <= 13, every run: a held low rail reads as held") : string("ST 100x finder hold + leg for ODL: ODTL reads pre constant 0 and wd <= 13, every run"), string("arm SN lent no null at this gain, so its OD rows did not run"))
+    bLatL := leg_r(cvRan[r + OK_TL], bLatL, gi == 0 ? string("ST 10x finder late + leg for ODL (needed for RETURN-WITHIN-W): ODTL's late window [F + 2,000 + W, + 256) reads 26 .. 230 ones and its first 32 samples 4 .. 28, every run") : string("ST 100x finder late + leg for ODL (needed for RETURN-WITHIN-W): ODTL's late window reads 26 .. 230 ones, its first 32 samples 4 .. 28, every run"), string("arm SN lent no null at this gain, so its OD rows did not run"))
+    repeat kind from 0 to 1
+      ln_s(gi == 0 ? string("  ST 10x ") : string("  ST 100x "))
+      ln_s(kind == 0 ? string("ODX (P0 at the null for the pre-hold, then a WRPIN to code 0): pre, S and wd per run") : string("ODXU (P0 at the null for the pre-hold, then a WRPIN to code $FF): pre, S and wd per run"))
+      if cvRan[r + OK_X + kind]
+        repeat runIdx from 0 to RUNS - 1
+          ln_kd(string(" | pre "), cvv(r + OK_X + kind, runIdx, CV_PRE))
+          ln_kd(string(" S "), cvv(r + OK_X + kind, runIdx, CV_S))
+          ln_kd(string(" wd "), cvv(r + OK_X + kind, runIdx, CV_WD))
+        ln_out()
+      else
+        say(string(" -- NOT RUN (arm SN lent no null at this gain)"))
+    bVisD := leg_r(cvRan[r + OK_X], st_vis(r + OK_X, 0), gi == 0 ? string("ST 10x visibility + leg for ODH (a downward step): ODX's pre not constant and wd <= 13, every run: a downward WRPIN of P0's DAC word reaches P2's bitstream within W, from an in-range level") : string("ST 100x visibility + leg for ODH: ODX's pre not constant and wd <= 13, every run"), string("arm SN lent no null at this gain, so its OD rows did not run"))
+    bVisU := leg_r(cvRan[r + OK_XU], st_vis(r + OK_XU, 1), gi == 0 ? string("ST 10x visibility + leg for ODL (an upward step): ODXU's pre not constant and wd >= 243, every run: an upward WRPIN of P0's DAC word reaches P2's bitstream within W, from an in-range level") : string("ST 100x visibility + leg for ODL: ODXU's pre not constant and wd >= 243, every run"), string("arm SN lent no null at this gain, so its OD rows did not run"))
+    bNeg := cvRan[r + OK_N] <> 0
+    repeat runIdx from 0 to RUNS - 1
+      bNeg &= cvv(r + OK_N, runIdx, CV_PRE) < 0 and cvv(r + OK_N, runIdx, CV_TD) >= TD_LO and cvv(r + OK_N, runIdx, CV_TD) <= TD_HI
+    bNeg := leg_r(cvRan[r + OK_N], bNeg, gi == 0 ? string("ST 10x - leg: ODN (null to null) reads pre not constant and the tail density inside 10 .. 90 %, every run") : string("ST 100x - leg: ODN reads pre not constant and the tail density inside 10 .. 90 %, every run"), string("arm SN lent no null at this gain, so its OD rows did not run"))
+    repeat kind from 0 to 1
+      bStk := kind == 0 ? bStkH : bStkL
+      bLat := kind == 0 ? bLatH : bLatL
+      bVis := kind == 0 ? bVisD : bVisU
+      want := 1 - kind
+      if not wire_gate(od_id(gi * 2 + kind))
+        next
+      if not (bCtl and bSat)
+        st_nv(od_id(gi * 2 + kind))
+        next
+      if snNull[gi == 0 ? 2 : 4] < 0 or not snOk
+        verdict_of(od_id(gi * 2 + kind))
+        say(string("INCONCLUSIVE (arm SN lent no null at this gain: none within 1 code in every run, or P2's null missing at 1x or 100x; the OD rows did not run)"))
+        next
+      bSplit := FALSE
+      repeat runIdx from 0 to RUNS - 1
+        c := od_cls(r + kind, runIdx, want)
+        if runIdx == 0
+          c0 := c
+        bSplit |= c <> c0
+      ' the finder's hold and the kind's visibility row (ODX for ODH, ODXU for ODL) are the legs of the return
+      ' classes: needed where the row and its finder both read
+      ' constant in every run; the finder's late part only where the reading is RETURN-WITHIN-W
+      pcR := od_pc(r + kind)
+      pcF := od_pc(r + OK_T + kind)
+      bNeed := pcR == 1 and pcF == 1 and not (c0 == OC_RAIL and not bSplit)
+      bNeedL := bNeed and c0 == OC_RET and not bSplit
+      if not (bNeg and ((bStk and bVis) or not bNeed) and (bLat or not bNeedL))
+        st_nv(od_id(gi * 2 + kind))
+        next
+      verdict_of(od_id(gi * 2 + kind))
+      if bSplit
+        ln_s(string("INCONCLUSIVE (runs split; values above)"))
+      elseif pcR == 0 and pcF == 0
+        ln_s(string("NOT-SATURATED (pre window not exactly constant, in this row and its finder, every run: the overdrive did not hold the bitstream)"))
+      elseif pcR <> pcF
+        ln_s(string("INCONCLUSIVE (the pre window was exactly constant in some run of this row or its finder but not in every run of both: the two disagree on saturation)"))
+      else
+        case c0
+          OC_RAIL:
+            ln_kd(string("INCONCLUSIVE (the pre window was constant on the wrong rail, value "), cvv(r + kind, 0, CV_PRE))
+            ln_kd(string("; this row saturates at "), want)
+            ln_s(string(", EF-024)"))
+          OC_NORET:
+            ln_kd(string("NO-RETURN-WITHIN-W (W = "), ST_W)
+            ln_s(string(" clocks, a design window: wd within 13 of the rail, tail in range, every run; a same-direction WRPIN seen within W; the finder saw a held rail as held)"))
+          OC_RET:
+            ln_kd(string("RETURN-WITHIN-W (returned within W + 28 clocks; W = "), ST_W)
+            ln_s(string(", a design window: wd 26 .. 230, we 4 .. 28, tail in range, every run; a lag under W not told apart; D2: pre, finder hold, visibility, CAP)"))
+          OC_RANGE: ln_s(string("INCONCLUSIVE (the tail density outside 10 .. 90 %: the bitstream was not back in range by sample 4,096)"))
+          other: ln_s(string("INCONCLUSIVE (wd between the bands, or wd returned with we outside 4 .. 28: neither held nor returned within W + 28)"))
+      repeat runIdx from 0 to RUNS - 1
+        ln_kd(string("; run "), runIdx + 1)
+        ln_kd(string(" S "), cvv(r + kind, runIdx, CV_S))
+        ln_kd(string(" ones "), cvv(r + kind, runIdx, CV_PO))
+        ln_kd(string(" wd "), cvv(r + kind, runIdx, CV_WD))
+        ln_kd(string(" we "), cvv(r + kind, runIdx, CV_WE))
+        ln_kd(string(" fin "), cvv(r + OK_T + kind, runIdx, CV_PO))
+        ln_kd(string("/"), cvv(r + OK_T + kind, runIdx, CV_WL))
+        ln_kd(string("/"), cvv(r + OK_T + kind, runIdx, CV_WEL))
+      ln_out()
+    ln_s(gi == 0 ? string("  sub-reading ST 10x in-range step ODS (null - 4 to null + 4 codes, the same WRPIN path): S per run") : string("  sub-reading ST 100x in-range step ODS (null - 4 to null + 4 codes, the same WRPIN path): S per run"))
+    if not cvRan[r + OK_S]
+      say(string(" -- NOT RUN (arm SN lent no null at this gain); it gates nothing"))
+      next
+    repeat runIdx from 0 to RUNS - 1
+      ln_kd(string(" "), cvv(r + OK_S, runIdx, CV_S))
+    ln_kd(string(", pre "), cvv(r + OK_S, 0, CV_PRE))
+    ln_kd(string(" (run 1), beside W = "), ST_W)
+    say(string(" clocks; S is defined only where the pre window is constant (pre 0 or 1); it gates nothing"))
+  say(string("  sub-readings ST: STG, STV, STN, STD and ODS lines above (S and densities); they gate nothing.  S is counted from CAP0's DRVL edge index, not from the pad"))
+
+' ---------------------------------------------------------------------------
+' the engine: one image, four paths (static reads, meter steps, DAC sweep, capture)
+' ---------------------------------------------------------------------------
+DAT             org     0               ' ---- Engine ----
+eng             mov     e_p, ptra
+                add     e_p, #BK_PATH * 4
+                setq    #NPAR - 1               ' BK_PATH .. BK_RES in one block
+                rdlong  e_path, e_p
+                mov     e_t, #0
+                mov     e_s0, #0
+                mov     e_s1, #0
+                dirl    #PSPAN                  ' P0 .. P3 DIR low, then normal mode (SD:61, SD:3862)
+                wrpin   #0, #PSPAN
+                cmp     e_path, #PT_AN  wz
+        if_z    jmp     #p_an
+cfg_a           wrpin   e_wa, e_pa              ' pin a (smart-off modes only on this path)
+                testb   e_opt, #OB_AOUT wc
+                outc    e_pa
+                testb   e_opt, #OB_ADIR wc
+                dirc    e_pa
+                cmp     e_pb, e_pa      wz      ' pin b, unless it is pin a
+        if_z    jmp     #cfg_c
+                wrpin   e_wb, e_pb
+                testb   e_opt, #OB_BOUT wc
+                outc    e_pb
+                testb   e_opt, #OB_BDIR wc
+                dirc    e_pb
+cfg_c           cmp     e_pc, e_pa      wz      ' pin c, unless it is pin a or pin b
+        if_nz   cmp     e_pc, e_pb      wz
+        if_z    jmp     #cfg_r
+                wrpin   e_wc, e_pc
+                testb   e_opt, #OB_COUT wc
+                outc    e_pc
+                testb   e_opt, #OB_CDIR wc
+                dirc    e_pc
+cfg_r           waitx   ##SETTLE
+                testp   e_pb            wc      ' the setup reads (static rows: the result)
+                bitc    e_pre, #0
+                testp   e_pa            wc
+                bitc    e_pre, #1
+                testp   e_pc            wc
+                bitc    e_pre, #2
+                cmp     e_path, #PT_SW  wz
+        if_z    jmp     #p_sw
+                cmp     e_path, #PT_CAP wz
+        if_z    jmp     #p_cap
+                jmp     #fin                    ' PT_ST: the setup reads are the result
+
+' meter steps: P1 and P3 in SINC2 sampling with A = the pin below, then each step of the table
+p_an            wrpin   ##W_MTR, #PIN_MA        ' in reset (SD:3854)
+                wxpin   #XW_4K, #PIN_MA
+                wrpin   ##W_MTR, #PIN_MB
+                wxpin   #XW_4K, #PIN_MB
+                dirh    #PIN_MA
+                dirh    #PIN_MB
+                mov     e_ptr, e_tbl
+                mov     e_rp, e_res
+                mov     e_n2, e_ns
+.step           setq    #2
+                rdlong  e_w0, e_ptr             ' P0's word, P2's word, the flags
+                add     e_ptr, #12
+                wrpin   e_w0, #PIN_A            ' smart-off modes: written with DIR as it stands
+                testb   e_fl, #0        wc
+                outc    #PIN_A
+                testb   e_fl, #1        wc
+                dirc    #PIN_A
+                wrpin   e_w2, #PIN_B
+                testb   e_fl, #2        wc
+                outc    #PIN_B
+                testb   e_fl, #3        wc
+                dirc    #PIN_B
+                akpin   #PIN_MA
+                akpin   #PIN_MB
+                mov     e_cnt, #AN_SKIP
+.sk             call    #mwait                  ' windows discarded (SD:4394)
+                djnz    e_cnt, #.sk
+                mov     e_sa, #0
+                mov     e_sb, #0
+                getbyte e_cnt, e_fl, #1         ' windows summed
+.rd             call    #mwait
+                add     e_sa, e_va
+                add     e_sb, e_vb
+                djnz    e_cnt, #.rd
+                wrlong  e_sa, e_rp
+                add     e_rp, #4
+                wrlong  e_sb, e_rp
+                add     e_rp, #4
+                djnz    e_n2, #.step
+                jmp     #fin
+
+' one window of each meter: a counted poll of its IN (SD:4389), then RDPIN reads Z and acknowledges (CSV:174)
+mwait           mov     e_pl, ##MPOLL_N
+.w1             testp   #PIN_MA         wc
+        if_nc   djnz    e_pl, #.w1
+        if_nc   add     e_ra, #1                ' a timeout
+                rdpin   e_va, #PIN_MA
+                mov     e_pl, ##MPOLL_N
+.w2             testp   #PIN_MB         wc
+        if_nc   djnz    e_pl, #.w2
+        if_nc   add     e_ra, #1
+                rdpin   e_vb, #PIN_MB
+                ret
+
+' arm TH: the DAC on pin a stepped 0 .. 255 .. 0; pin b's IN counted at each step into the hub buffer
+p_sw            mov     e_ptr, e_buf
+                mov     e_code, #0
+                mov     e_kk, e_x
+.up             call    #sw_step
+                add     e_code, #1
+                cmp     e_code, #SW_CODES wz
+        if_nz   jmp     #.up
+                wrpin   e_wd, e_pb              ' the reader's word for the falling half
+                mov     e_kk, e_y
+                mov     e_code, #SW_CODES - 1
+.dn             call    #sw_step
+                sub     e_code, #1      wc
+        if_nc   jmp     #.dn
+                jmp     #fin
+
+sw_step         mov     e_lvl, e_code
+                testb   e_opt, #OB_FRZ  wc
+        if_c    mov     e_lvl, e_v              ' TF0 / TF1, CF0 / CF1: the level held
+                shl     e_lvl, #8
+                or      e_lvl, e_wa
+                wrpin   e_lvl, e_pa             ' the DAC level in M[7:0] (SD:3790)
+                cmp     e_code, e_kk    wc      ' C = code < K
+                outnc   e_pb                    ' pin b's OUT = code >= K (TN, TNP; elsewhere K 256: OUT stays low)
+                waitx   ##SW_SETTLE
+                mov     e_n, #0
+                mov     e_cnt, #RD_N
+.rd             testp   e_pb            wc
+        if_c    add     e_n, #1
+                waitx   #RD_GAP
+                djnz    e_cnt, #.rd
+                wrbyte  e_n, e_ptr
+                add     e_ptr, #1
+                ret
+
+' arm ST: the pre-step level held, XINIT at T0, one action at T0 + ST_F + k + j, the capture run out and drained
+p_cap           waitx   ##ST_SETTLE
+                setxfrq ##NCO_ONE               ' one sample per clock (SD:1296)
+                wrfast  #0, e_buf               ' the capture bytes (SD:1460)
+                getct   e_t
+                add     e_t, #LEAD
+                andn    e_t, #7
+                addct1  e_t, #0
+                waitct1
+                getct   e_s0
+                xinit   e_x, #0                 ' CAP_N samples of P2's IN, 1 pin to hub bytes (SD:1372, SD:1441)
+                mov     e_tx, e_t
+                add     e_tx, ##ST_F
+                add     e_tx, e_k               ' CAP13: 13 clocks more; ODT, ODTL: ST_LATE more
+                add     e_tx, e_j               ' the twin: the action one clock later
+                addct1  e_tx, #0
+                cmp     e_y, #AT_WA     wz
+        if_z    jmp     #.wa
+                cmp     e_y, #AT_WB     wz
+        if_z    jmp     #.wb
+                waitct1
+                drvl    e_pa                    ' AT_DRVL (CSV:397)
+                jmp     #.act
+.wa             waitct1
+                wrpin   e_v, e_pa               ' AT_WA: P0's word (a smart-off mode, CSV:241)
+                jmp     #.act
+.wb             waitct1
+                wrpin   e_v, e_pb               ' AT_WB: P2's word
+.act            getct   e_s1
+                testb   e_opt, #OB_REL  wc
+        if_c    waitx   #1                      ' the release twin: one clock more after the action
+                mov     e_tx, e_t
+                add     e_tx, ##ST_END
+                addct1  e_tx, #0
+                waitct1                         ' T0 + ST_END: the capture is over (a 512-clock margin)
+                pollxfi                 wc      ' set when the streamer ran out of commands (SD:2182)
+                bitc    e_rf, #0
+                waitx   ##DRAIN_CLKS
+                pollxfi                 wc      ' again after the drain: the two polls are OR'd in the control
+                bitc    e_rf, #1
+                xstop
+                jmp     #fin
+
+' the final reads, then the streamer stopped and P0 .. P3 released
+fin             waitx   ##SETTLE
+                testp   e_pb            wc
+                bitc    e_post, #0
+                testp   e_pa            wc
+                bitc    e_post, #1
+                testp   e_pc            wc
+                bitc    e_post, #2
+                xstop                           ' XINIT #0,#0 stops the streamer (SD:1405)
+                dirl    #PSPAN
+                wrpin   #0, #PSPAN
+                jmp     #done
+
+' results in one block, the done flag last, then stop
+done            mov     e_st, e_s1
+                sub     e_st, e_s0
+                mov     e_t0, e_s0
+                sub     e_t0, e_t
+                mov     e_p, ptra
+                add     e_p, #BK_R0 * 4
+                setq    #RN - 1
+                wrlong  e_ra, e_p
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   e_p
+                cogstop e_p
+
+e_ra            long    0                       ' results, in RF_* order (meter rows: timeouts)
+e_rb            long    0
+e_rc            long    0
+e_rd            long    0
+e_st            long    0
+e_t0            long    0
+e_pre           long    0
+e_post          long    0
+e_rf            long    0
+e_path          res     1                       ' parameters, in BK_* order (one SETQ block)
+e_j             res     1
+e_k             res     1
+e_pa            res     1
+e_pb            res     1
+e_pc            res     1
+e_wa            res     1
+e_wb            res     1
+e_wc            res     1
+e_wd            res     1
+e_x             res     1
+e_y             res     1
+e_v             res     1
+e_opt           res     1
+e_buf           res     1
+e_ns            res     1
+e_tbl           res     1
+e_res           res     1
+e_w0            res     1                       ' one step: P0's word, P2's word, the flags (one SETQ block)
+e_w2            res     1
+e_fl            res     1
+e_t             res     1
+e_s0            res     1
+e_s1            res     1
+e_p             res     1
+e_tx            res     1
+e_n             res     1
+e_cnt           res     1
+e_code          res     1
+e_kk            res     1
+e_lvl           res     1
+e_ptr           res     1
+e_rp            res     1
+e_n2            res     1
+e_sa            res     1
+e_sb            res     1
+e_va            res     1
+e_vb            res     1
+e_pl            res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
