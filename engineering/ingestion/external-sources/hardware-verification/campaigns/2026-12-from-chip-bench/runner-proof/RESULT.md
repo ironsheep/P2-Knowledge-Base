@@ -261,3 +261,79 @@ folder:
 
 So a manifest without a wire list is unaffected. A wired manifest goes past a program only when that program prints
 the passed gate.
+
+*Line number, corrected 2026-12-07:* the table's "line 20" is BV-15's line in `manifest-group-b.txt` before
+`9b8c24a1` lengthened its header. In the manifest as committed in `9b8c24a1`, BV-15 is line 22. The stop was
+re-proven there in the PropPlug suite below (P10b: `STOP: wire gate not passed`, resume
+`bash run-bench.sh manifest-group-b.txt -p P9cektn7 --from 22`).
+
+## PropPlug selection (2026-12-07)
+
+Stephen, 2026-12-07: the bench now has several PropPlugs, and a load sent to the wrong one corrupts other testing.
+The runner now requires `-p <serial>`. Before the build, and again before every load (a retry included), it lists
+the plugs with `pnut-term-ts -n`. It goes on only when exactly one listed plug has that serial (case ignored), no
+other listed plug's path or serial contains it, and every listed plug shows its serial.
+
+**What the rule rests on.**
+- **How `-p` selects.** The PNut-Term-TS source (`UsbSerial.getDeviceInfoList` and the `options.plug` lookup, read
+  from the PNut-Term-TS project's session records) picks the **first** plug whose path or serial number contains the
+  text, case ignored. It searches the same VID 0403 / PID 6015 list that `-n` prints.
+- **What `-n` prints.** v1.1.2's real `-n` output on the Mac, in earlier sessions (116 occurrences, as well as
+  v1.0.x, v1.1.1 and v1.1.4), is `pnut-term-ts:  USB #1 [/dev/tty.usbserial-P9whu7bn]`: the path alone, with no
+  separate serial.
+- **Where the serial comes from.** macOS ends an FTDI device's path with its serial number, so the runner reads the
+  serial from the `usbserial-` tail. It also reads `<path>,<serial>`, the form the newer source pushes.
+- **No-serial plugs.** A plug whose serial shows in neither form might match `-p` unseen, so any such plug in the
+  list refuses the load.
+- **First draft corrected before any run.** The first draft read only the comma form. Against the measured form it
+  would have refused every plug (M4 below).
+
+**Stub.** In the repository, `runner-proof/plug-stub/`: `bin/pnut-term-ts`, `bin/pnut-ts` and `run-suite.sh`.
+- The stub terminal's listing files hold each plug's true `<path>,<serial>`. It prints the v1.1.2 path-only form, or
+  `<path>,<serial>` with `STUB_FMT=comma`, with the real `pnut-term-ts:  ` prefix and CRLF line ends.
+- On a load it picks a plug the way the real `-p` does (first path-or-serial match on the true data) and logs
+  `LOAD <bin> -p <text> => <path picked>`.
+- A listing can change between `-n` calls (`plugs.<k>` for the k-th call).
+- Run: `bash run-suite.sh` from that folder. Work folders go under `$TMPDIR`.
+
+**Result.** 81 of 81 assertions pass under `bash` and under `bash --posix` (`assertions: 81 passed, 0 failed`, run
+from the repository folder).
+
+| Case | Listing | Command | Observed |
+|---|---|---|---|
+| P1 | two plugs | no `-p` | exit 2, `-p <serial> is required`, both plugs printed with serials; no compile, no load |
+| P2 | one | `-p 'P9 cek'` | exit 2, `-p must be a PropPlug serial number`; no compile |
+| P3 | two | `-p Z0000000` | exit 2, `PropPlug Z0000000 is not connected`, summary `NOT SELECTABLE`, `Nothing was built or loaded` |
+| P4 | `…P9cektn7`, `…Q1zzzz99` | `-p P9ce` (partial) | exit 2, not connected; no load (the terminal alone would have taken it) |
+| P5 | `XAB12Y` listed before `AB12` | `-p AB12` | exit 2, `Another listed plug's path or serial contains AB12`; no load |
+| P6 | two plugs, one serial (comma form) | `-p SAME1234` | exit 2, `2 listed plugs have the serial SAME1234`; no load |
+| P7 | `-n` exits 1 | `-p P9cektn7` | exit 2, `pnut-term-ts -n failed (exit 1)`; no load |
+| P8 | `no PropPlug Serial Devices Found!` | `-p P9cektn7` | exit 2, not connected; no load |
+| P9 | staged `manifest-group-a.txt`, our plug listed **second** | `-p q1ZZZZ99` (case differs) | exit 0; `- device: PropPlug serial q1ZZZZ99, at /dev/tty.usbserial-Q1zzzz99`; **17 loads, all 17 to `…Q1zzzz99`**, none to the other plug; 17 PASS rows; `Fit the Group B wires, then run: bash run-bench.sh manifest-group-b.txt -p q1ZZZZ99` |
+| P10 / P10b | staged `manifest-group-b.txt` | `-p P9cektn7`, gate PASSED / FAILED | exit 0, `leave the wires fitted`, load to `…P9cektn7` / exit 1, `STOP: wire gate not passed`, resume `… -p P9cektn7 --from 22` |
+| P11 | our plug gone from the 3rd listing | `-p Q1zzzz99` | exit 1, line 2 loaded; at line 3 `STOP: PropPlug Q1zzzz99 not selectable`, `Nothing was loaded for this line`, raw listing `PropPlug check before line 3` in the summary, resume `bash run-bench.sh m.txt -p Q1zzzz99 --from 3`; lines 3 and 4 never loaded |
+| P12 | `XP9cektn7` appears before line 4 | `-p P9cektn7` | exit 1, stopped at line 4, no load of line 4, nothing sent to `…XP9cektn7` |
+| P13 | two plugs, line 3 hangs | `-p P9cektn7` | `FAIL: hung`, run goes on, line 4 loaded to `…P9cektn7` |
+| P14 | line 3 hangs, then our plug gone while the **other** plug stays | `-p P9cektn7` | exit 1, `STOP: timeout, device does not answer`, `replug needed, stopped at line 3`, `Unplug and replug the P2 on PropPlug P9cektn7 (only that one), then run: … -p P9cektn7 --from 3`: the other plug answering is not taken as ours |
+| P15 | one | `-p P9cektn7` | printed load `+ pnut-term-ts --headless -r build/p.bin --end-marker '=== END ===' --timeout 30 -p P9cektn7` |
+| P16 | comma form | `-p Q1zzzz99` | exit 0, device line with path, 3 loads to `…Q1zzzz99` |
+| P17 | `/dev/ttyUSB0` (serial `XP9cektn7` hidden) listed first | `-p P9cektn7` | exit 2, `A listed plug shows no serial`, printed `/dev/ttyUSB0 serial (not shown)`; no load |
+| P18 | the measured serials `P9whu7bn`, `P6yh4spg`, v1.1.2 form | `-p P6yh4spg` | exit 0, `- device: PropPlug serial P6yh4spg, at /dev/tty.usbserial-P6yh4spg`, raw `USB #2 [/dev/tty.usbserial-P6yh4spg]` in the summary; nothing to `…P9whu7bn` |
+
+**The suite can fail.** Each mutation is a copy in the scratchpad; `bench/run-bench.sh` was not altered by any.
+
+| Mutation | Result | What it shows |
+|---|---|---|
+| M1: the check before each load removed | 63 passed, 18 failed (P11, P12, P14 among them) | a plug removed or added mid-run is caught only by the per-load check |
+| M2: the device check accepts any listed plug | 78 passed, 3 failed (P14) | another plug answering would have hidden a wedge |
+| M3: the no-serial rule removed | 77 passed, 4 failed (P17); the stub log shows `LOAD build/p.bin -p P9cektn7 => /dev/ttyUSB0` | without it, every load would have gone to the other board |
+| M4: serial read only from the comma form | 44 passed, 37 failed | the first draft would have refused every plug on v1.1.2 |
+| The runner at `9b8c24a1` (before this change) | 23 passed, 58 failed | |
+
+**Portability.** `bash -n` is clean. The bash-4/GNU construct grep (the list in § Portability checks) finds nothing.
+The new code uses `awk` with `tolower`, `index`, `match`/`RSTART`, `substr` and user functions, `sed -n` with a BRE
+group, `tr -d` and `${x%% *}` / `${x#* }`: all POSIX and in BSD userland.
+
+**Not measured.** The real `pnut-term-ts -n` and `-p` on this bench with two plugs connected. The first real run
+records the raw listing in `run-summary.md` (`PropPlug check before the run`). If the listing is in a form the runner
+does not read, it finds no plug and nothing is built or loaded.

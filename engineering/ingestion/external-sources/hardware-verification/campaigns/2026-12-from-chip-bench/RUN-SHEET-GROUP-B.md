@@ -22,6 +22,8 @@ Leave the wire fitted until the results have been read.
    the `.bin` size in `run-summary.md`. Built here with pnut-ts 1.55.13, the `.bin` is **45,615 bytes**.
 3. No power-cycle is needed after Group A.
 4. The end marker is `=== END ===`, preceded by `--- end of report: N lines above ---`.
+5. **The same PropPlug as Group A**, named by its full serial number with `-p <serial>`. The runner checks the plug
+   listing before the build and before the load, as in Group A (`RUN-SHEET-GROUP-A.md`, For the run, item 6).
 
 | Program (`tests/`) | `.bin` bytes (pnut-ts 1.55.13) | Pins in use | Wire | Hang limit | Ends with |
 |---|---|---|---|---|---|
@@ -57,10 +59,11 @@ No absolute volts or ohms are reported, because there is no calibrated reference
 - **`INCONCLUSIVE`:** the runs disagreed, a value was below the resolution its class needs, or the wire was not found.
 - **`LOG TAIL LOST`:** do not trust the report. Run the program again.
 
-**The one command**, in a Terminal inside the campaign's `bench/` folder, after the wire is fitted:
+**The one command**, in a Terminal inside the campaign's `bench/` folder, after the wire is fitted (`<serial>` is
+the PropPlug Group A ran on; the end of Group A prints this command with it filled in):
 
 ```
-bash run-bench.sh manifest-group-b.txt
+bash run-bench.sh manifest-group-b.txt -p <serial>
 ```
 
 **Hand-off.** Run it from

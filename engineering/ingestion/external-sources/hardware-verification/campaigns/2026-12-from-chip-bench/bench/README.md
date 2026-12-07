@@ -15,22 +15,51 @@ committed.
   explicitly, as below, so it does not matter that your shell is zsh.
 - `pnut-term-ts` and `pnut-ts` must both be on `PATH`. Nothing else is
   needed, and no network.
-- One command per group:
+- One command per group, each naming the PropPlug by its full serial number:
 
 ```
-bash run-bench.sh manifest-pilot.txt
-bash run-bench.sh manifest-group-a.txt
-bash run-bench.sh manifest-group-b.txt
+bash run-bench.sh manifest-pilot.txt -p <serial>
+bash run-bench.sh manifest-group-a.txt -p <serial>
+bash run-bench.sh manifest-group-b.txt -p <serial>
 ```
 
 The reruns use `manifest-rerun-b.txt` and `manifest-rerun-a.txt` the same way.
 
 Options:
 
-- `-p <device>`: use this device. Leave it off when exactly one board is
-  connected; `pnut-term-ts` picks it.
+- `-p <serial>` (required): the PropPlug to run against, by its full serial
+  number. `pnut-term-ts -n` lists the plugs, one line each,
+  `USB #<i> [/dev/tty.usbserial-<serial>]`: the serial is the end of the path
+  (for example `P9whu7bn`). Run without `-p` and the runner prints each plug's
+  path and serial, and stops.
 - `--from <n>`: start at line `<n>` of the manifest file (comment and wire
   lines count). Used to resume after a stop.
+
+## Which PropPlug
+
+Several PropPlugs may be connected, and a program loaded through the wrong one
+overwrites whatever that board is running. `pnut-term-ts -p` takes the first
+listed plug whose path or serial *contains* the text given, case ignored, and
+with no `-p` it may use a saved default plug. So the runner does not leave the
+choice to the terminal:
+
+- `-p` is required, and must be letters, digits, `.`, `_` or `-`.
+- Before anything is built, the runner lists the plugs (`pnut-term-ts -n`) and
+  goes on only when **exactly one** listed plug has this serial (case ignored),
+  **no other** listed plug's path or serial contains it, and every listed plug
+  shows its serial. Only then can the
+  terminal's `-p` select this plug and no other. Otherwise it says why (not
+  connected; two plugs with this serial; another plug's name contains it; a
+  listed plug shows no serial, so it cannot be ruled out; or the listing
+  failed), prints the plugs it saw, builds and loads nothing, and exits 2. A partial serial is refused even when the terminal would accept it.
+- The same check runs again before **every** load, a download retry included,
+  because plugs can be connected or removed during a run. A failed check stops
+  the run at that line (`STOP: PropPlug <serial> not selectable`), with
+  nothing loaded for it, and prints the resume command.
+- `run-summary.md` records the plug found (`- device: PropPlug serial
+  <serial>, at <path>`) and the raw listing, and every command the runner
+  prints (resume, the Group B command at the end of Group A, replug) carries
+  the same `-p`.
 
 ## What it does with each manifest line
 
@@ -59,8 +88,8 @@ resume rebuilds the lines it is about to run, so the `.bin` files always match
 the sources on disk; the compile costs seconds.
 `run-summary.md` lists the compiler version and each program's `.bin` size.
 
-Each line then runs `pnut-term-ts --headless -r build/<name>.bin --end-marker "=== END ===" --timeout <s>`
-(plus `-p <device>` if given). The runner prints each command as it runs it.
+Each line then runs `pnut-term-ts --headless -r build/<name>.bin --end-marker "=== END ===" --timeout <s> -p <serial>`,
+after the PropPlug check above. The runner prints each command as it runs it.
 It then reads the newest file in `logs/` itself.
 
 | exit | log | result | then |
@@ -79,15 +108,19 @@ It then reads the newest file in `logs/` itself.
 | 124 | no END, expect END | device check: answers means FAIL "hung" and next line; no answer, one more check; still none means wedge | next line or stops |
 | anything else | not read | STOP: unknown exit code | stops |
 
-A wedge writes `replug needed, stopped at line <n>` and stops. Replug the
-board and run the same command with `--from <n>`; lines before `<n>` are
-not run again.
+"The device answers" means the plug with this serial is still listed by
+`pnut-term-ts -n`; another plug in the list does not count.
+
+A wedge writes `replug needed, stopped at line <n>` and stops. Replug that
+board's PropPlug (only that one) and run the same command with `--from <n>`;
+lines before `<n>` are not run again.
 
 When a manifest runs to the end:
 
 - `manifest-group-a.txt` prints the Group B wire list (the `# wire:` lines of
   `manifest-group-b.txt`) and exits. It does not run any Group B line. Fit
-  those wires, then start Group B with its own command.
+  those wires, then start Group B with its own command, which it prints with
+  the same `-p <serial>`.
 - `manifest-group-b.txt` prints `leave the wires fitted until the Group B results are read`.
 
 The last line the runner prints is what you do next.
@@ -96,13 +129,15 @@ The last line the runner prints is what you do next.
 
 Written in this folder, appended to on every run (nothing is overwritten, so a
 resume adds a second section). Each run records the OS (`uname -a`), the
-terminal version, the compiler version, the device, the wire list, one line
+terminal version, the compiler version, the PropPlug (serial and path), the
+wire list, the plug listing taken before the run, one line
 per build (manifest line number, source, `.bin` path and size in bytes, or the
 compiler's output on failure), one line per program run (manifest line number,
 `.bin`, expect, exit code, END found, log path, result), and the raw output of
-every device check. The runner exits 0 when the manifest finished (failures
-included; read the summary), 1 when it stopped, 2 when it could not start
-(bad invocation, bad manifest, or a compile failure).
+every device check and of any failed PropPlug check. The runner exits 0 when
+the manifest finished (failures included; read the summary), 1 when it
+stopped, 2 when it could not start (bad invocation, no `-p`, a PropPlug that
+is not selectable, bad manifest, or a compile failure).
 
 ## Assumptions to check on the first run
 
@@ -113,9 +148,18 @@ top of `run-bench.sh`:
 - The log directory is `logs/` beside the runner (`LOG_DIR`), and the newest
   file there is the log of the run just finished. A run that produces no new
   file is recorded as "log file missing".
-- "The device answers" means `pnut-term-ts -n` exits 0 and prints at least one
-  line (`device_answers`). The raw output is copied into `run-summary.md` so
-  this can be checked against what the Mac really prints.
+- `pnut-term-ts -n` prints one line per plug, `pnut-term-ts:  USB #<i>
+  [<path>]`. That form is taken from v1.1.2's real output on the Mac in
+  earlier sessions; `plug_list` has not yet read it on this bench. macOS ends
+  an FTDI plug's path with its serial number (`/dev/tty.usbserial-P9whu7bn`),
+  so the serial is read from there. The `<path>,<serial>` form that newer
+  PNut-Term-TS source prints is read too. A plug whose serial shows in
+  neither form cannot be ruled out as a `-p` match, so its presence stops the
+  run before anything loads. "The device answers" means `-n` exits 0 and
+  lists the plug with this serial (`device_answers`). The raw output is
+  copied into `run-summary.md`. If the Mac prints the list in some other
+  form, the check before the run finds no plug, so nothing is built or
+  loaded, and the printed raw output shows the form to adapt `plug_list` to.
 - `pnut-term-ts --version` is tried for the terminal version; that flag is not
   documented. If it fails the summary says "not reported".
 - The compiler version comes from `pnut-ts -V` (`COMPILER_VERSION_FLAG`), run

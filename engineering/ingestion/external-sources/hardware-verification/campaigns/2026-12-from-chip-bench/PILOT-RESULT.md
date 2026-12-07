@@ -38,8 +38,8 @@ grew by the same 68 bytes. The RUN-SHEET-PILOT sizes were updated in the same co
 | 2026-12-02 00:13:26 (`RS:91-113`) | All three PASS (`RS:109-111`). | With both fixes in. | none needed; this run predates `73385f37`, hence the old sizes (`RS:104-105`). |
 | 2026-12-02 00:28:31 (`RS:115-137`) | All three PASS (`RS:133-135`). | With `73385f37`'s sources. | The result above. |
 
-Both fixes are in the runner as it stands (`bench/run-bench.sh:299-302` absolute `-o`; `:399-409` END detection). A
-stub-proof of each is in `runner-proof/RESULT.md`.
+Both fixes are in the runner (at `19258cef`, `bench/run-bench.sh:299-302` absolute `-o`; `:399-409` END detection;
+later changes moved those lines, not the code). A stub-proof of each is in `runner-proof/RESULT.md`.
 
 Note on criterion 2: BV-01 also loaded and finished after a hung BV-00 in the 23:41:25 run
 (`headless_261201-234156.log:103`) and the 00:13 run (`headless_261202-001357.log:103`), so the observation was made

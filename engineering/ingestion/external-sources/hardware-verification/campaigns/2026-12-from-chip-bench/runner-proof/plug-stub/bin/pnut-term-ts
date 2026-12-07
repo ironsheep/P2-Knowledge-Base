@@ -1,0 +1,60 @@
+#!/bin/bash
+# Stub pnut-term-ts for the PropPlug-selection proof.
+# Listing: $STUB_DIR/plugs.<k> for the k-th -n call if present, else plugs.default
+#   (one "<path>,<serial>" per line). STUB_N_RC sets -n's exit code.
+# Load: picks the plug the way pnut-term-ts -p does (first listed plug whose path
+#   or serial contains the text, case ignored), logs the argv and the pick to
+#   $STUB_DIR/calls.log, writes a log in logs/, exits $STUB_EXIT (default 0).
+#   STUB_HANG=<name> makes that program exit 124 with no END.
+#   STUB_GATE=<word> writes "WIRE GATE: <word>".
+S=$STUB_DIR
+listing() {
+    _k=$(cat "$S/ncount" 2>/dev/null || echo 0)
+    _k=$((_k + 1)); echo "$_k" > "$S/ncount"
+    if [ -f "$S/plugs.$_k" ]; then cat "$S/plugs.$_k"; else cat "$S/plugs.default"; fi
+}
+case "$1" in
+    --version) echo "pnut-term-ts v9.9.9-stub"; exit 0 ;;
+    -n)
+        _l=$(listing)
+        echo "pnut-term-ts: * PNut-Term-TS stub"
+        if [ -z "$_l" ]; then
+            echo "pnut-term-ts:  USB  - no PropPlug Serial Devices Found!"
+        else
+            # Listing files hold the true "<path>,<serial>". v1.1.2 (measured) prints the path
+            # alone; STUB_FMT=comma prints "<path>,<serial>" as the newer source does.
+            i=0
+            printf '%s\n' "$_l" | while IFS= read -r p; do
+                i=$((i + 1))
+                if [ "$STUB_FMT" = comma ]; then e=$p; else e=${p%,*}; fi
+                printf 'pnut-term-ts:  USB #%s [%s]\r\n' "$i" "$e"
+            done
+        fi
+        exit "${STUB_N_RC:-0}"
+        ;;
+esac
+plug=""; bin=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -p) plug=$2; shift 2 ;;
+        -r) bin=$2; shift 2 ;;
+        *) shift ;;
+    esac
+done
+# the load's own enumeration does not advance the -n call counter
+_k=$(cat "$S/ncount" 2>/dev/null || echo 0)
+if [ -f "$S/plugs.$_k" ]; then cur="$S/plugs.$_k"; else cur="$S/plugs.default"; fi
+pick=$(awk -v d="$plug" 'BEGIN{d=tolower(d)} NF{s=$0; sub(/^.*,/,"",s); p=$0; sub(/,[^,]*$/,"",p); if (index(tolower(p),d)||index(tolower(s),d)) {print p; exit}}' "$cur")
+echo "LOAD $bin -p $plug => ${pick:-NONE}" >> "$S/calls.log"
+mkdir -p logs
+n=$(ls logs 2>/dev/null | wc -l | tr -d ' '); n=$((n + 1))
+log="logs/run-$(printf '%03d' $n).log"
+name=$(basename "$bin" .bin)
+{
+    echo 'End Markers: "=== END ==="'
+    echo "[00:00:00.000] Cog0  hello from $name"
+    if [ -n "$STUB_GATE" ]; then echo "[00:00:00.001] Cog0  WIRE GATE: $STUB_GATE"; fi
+} > "$log"
+if [ "$STUB_HANG" = "$name" ]; then exit 124; fi
+echo '[SYSTEM] End marker "=== END ===" detected - initiating shutdown' >> "$log"
+exit "${STUB_EXIT:-0}"

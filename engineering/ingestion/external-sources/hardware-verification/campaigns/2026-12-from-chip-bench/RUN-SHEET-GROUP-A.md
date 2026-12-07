@@ -2,7 +2,8 @@
 
 Seventeen programs, one command, one unattended run. **Bare board, nothing attached, no wires fitted.** Every
 program keeps to P0–P15 and P32–P47 for anything it drives or configures (nothing is attached to P0–P15). The
-pilot passed (`PILOT-RESULT.md`), so the runner is used as it stands.
+pilot passed (`PILOT-RESULT.md`). Since then the runner has gained the wire gate (Group B only) and the PropPlug
+check (item 6 below), both proven on stubs here (`runner-proof/RESULT.md`), not yet on the bench.
 
 Every program was read by a fresh reviewer to READY before this sheet was written (`rig-review/BV-NN.md`). Each
 source states its own purpose, register ids, controls and possible outcomes in its header.
@@ -19,6 +20,13 @@ source states its own purpose, register ids, controls and possible outcomes in i
    program is loaded straight after it (measured in the pilot, `PILOT-RESULT.md`).
 4. **No wires are fitted.** Fitting a Group B wire before this run would change what the pad-reading programs read.
 5. End marker: `=== END ===`, the last line each program prints, preceded by `--- end of report: N lines above ---`.
+6. **Name the PropPlug.** Several plugs may be connected, so every command names this board's plug by its full
+   serial number: `-p <serial>`. `pnut-term-ts -n` lists the plugs as `USB #<i> [/dev/tty.usbserial-<serial>]`; the serial is the end of the
+   path (for example `P9whu7bn`), or run the command without `-p` and the runner prints each plug's serial. Before the
+   build, and again before every load, the runner lists the plugs and loads only if exactly one has that serial, no
+   other plug's path or serial contains it, and every listed plug shows its serial. Otherwise it loads nothing and
+   says why. The plug it found is
+   recorded in `run-summary.md` as `- device: PropPlug serial <serial>, at <path>`.
 
 | # | Program (`tests/`) | `.bin` bytes (pnut-ts 1.55.13) | Pins in use (keep clear) | Hang limit | Ends with |
 |---|---|---|---|---|---|
@@ -71,13 +79,13 @@ means the end-of-report line is missing, cut or miscounted: that program's repor
 again. A `FAIL` or `STOP` line in `run-summary.md` is read there; either way, leave everything as it is.
 
 **If the run stops** (`replug needed, stopped at line <n>`, or any STOP): the runner says what to do. Replug if told
-to, then resume with `bash run-bench.sh manifest-group-a.txt --from <n>`; the manifest's program lines are numbered
+to, then resume with `bash run-bench.sh manifest-group-a.txt -p <serial> --from <n>`; the manifest's program lines are numbered
 24 (BV-01) to 40 (BV-02-b). A run that stops does not print the Group B wire list; it is below.
 
-**The one command** (in a Terminal, inside the campaign's `bench/` folder):
+**The one command** (in a Terminal, inside the campaign's `bench/` folder; `<serial>` is this board's PropPlug):
 
 ```
-bash run-bench.sh manifest-group-a.txt
+bash run-bench.sh manifest-group-a.txt -p <serial>
 ```
 
 **The run ends by printing the Group B wire list** (the `# wire:` lines of `manifest-group-b.txt`) and exits; it
@@ -99,4 +107,4 @@ The full Group B sheet is `RUN-SHEET-GROUP-B.md`. In short:
   - .bin: 45,615 bytes (pnut-ts 1.55.13);
   - pins in use: P0–P3;
   - hang limit: 30 s.
-- **Group B command:** `bash run-bench.sh manifest-group-b.txt`. Worst case is 30 s; the expected run is about 4 s plus the download.
+- **Group B command:** `bash run-bench.sh manifest-group-b.txt -p <serial>`, the same plug (the end of Group A prints it with the serial filled in). Worst case is 30 s; the expected run is about 4 s plus the download.

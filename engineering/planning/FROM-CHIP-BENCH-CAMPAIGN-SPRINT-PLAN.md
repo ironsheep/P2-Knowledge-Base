@@ -34,6 +34,16 @@ programs: BV-01 (K4, K5 positive; K2, K3 negative) and BV-07 (K1, K3, K7 positiv
 their rig reviews. Reaches «#544»–«#551» except the analyses (task text, rig-review lists, «#549»'s staging check);
 the «#544» design agent was told while working.
 
+**Revision 2026-12-07 (cause 6 — an owner-initiated addition: the bench now has several PropPlugs, Standing
+rulings).** The runner no longer lets `pnut-term-ts` choose the device. `-p <serial>` is required. Before anything
+is built, and again before every load, the runner lists the plugs with `pnut-term-ts -n`. It goes on only when
+exactly one listed plug has that serial, no other plug's path or serial contains it, and every listed plug shows
+its serial. Otherwise nothing is loaded. The terminal's own `-p` takes the first listed plug whose path or serial contains the text, case ignored
+(PNut-Term-TS source, `UsbSerial.getDeviceInfoList` and the `options.plug` lookup), so a short or shared serial
+could otherwise reach another board. Proven on a stub that lists several plugs (`runner-proof/RESULT.md`
+§ PropPlug selection). Reaches «#549»'s hand-off (both groups' commands now carry `-p <serial>`), and «#550» and
+«#551» (the re-run commands they hand back).
+
 ## Resolved questions
 
 3. **How the programs reach the bench** — resolved 2026-12-01. Stephen: "Tracking anything, we track the source.
@@ -54,8 +64,9 @@ the «#544» design agent was told while working.
 1. **The runner's form** — resolved 2026-12-01. Stephen: "Just pick whatever you think is easiest so we can run
    it." Decision: a script run from inside one self-contained campaign folder on his machine (the P2 and
    `pnut-term-ts` are not in the container, memory `reference_no_gui_in_container`), needing nothing beyond
-   `pnut-term-ts`, which auto-selects the device when exactly one is connected; an optional argument passes
-   `-p <device>`. Its language follows question 2 (bash 3.2, macOS). The rig facts the container cannot measure are recorded by
+   `pnut-term-ts`. The PropPlug is named on every run with `-p <serial>`, which the runner checks against the
+   plug listing before the run and before every load (revised 2026-12-07; it first let the terminal auto-select
+   the one connected device). Its language follows question 2 (bash 3.2, macOS). The rig facts the container cannot measure are recorded by
    the runner at the start of every run (the OS, and the terminal's version if it reports one) into
    `run-summary.md`. The exit codes it branches on are those `~/.claude/skills/p2-dev-cycle/SKILL.md` §4 documents
    (0, 124, 125, 3, 1, 2) and the `-n` liveness check. Its branch logic is proven here against a stub terminal (§3);
@@ -88,6 +99,10 @@ the «#544» design agent was told while working.
   2026-12-01); **accepting an EF flips its VO row in the same commit** (`VERIFICATION-OPPORTUNITIES.md` §
   Lifecycle, 2026-12-01).
 - **YAML hold**, 2026-11-10.
+- **Every run names its PropPlug**, Stephen 2026-12-07: "please ensure the scripts can accept a specific prop plug
+  serial to run against. we are now in a multi-propplug environment and running against the wrong device will
+  corrupt other testing in progress." The runner requires `-p <serial>` and loads only when the listing shows the
+  serial selects that one plug. Governs §3, §4 and every hand-off command.
 - **His execution context is not assumed** (`.claude/doctrine-overlay.md:572-580`, widened 2026-10-07): "package
   everything it needs into one self-contained folder; state where it runs … state the host requirements … and run
   it here the way he will run it, so the first error is mine and not his." Governs §3.
@@ -319,6 +334,17 @@ B it prints "leave the wires fitted until the Group B results are read" and exit
 should be gated on whether or not the wire continuity checks out"):* in a manifest with a wire list, an END program
 whose log has no "WIRE GATE: PASSED" line stops the run there ("STOP: wire gate not passed", resume with `--from`),
 so nothing more runs on a missing or open wire.
+*PropPlug (Stephen, 2026-12-07, Standing rulings):* every run names its plug, `-p <serial>`, and the runner refuses
+to start without it. Before the build and again before every load (a retry included) it lists the plugs with
+`pnut-term-ts -n` and goes on only when exactly one listed plug has that serial (case ignored), no other listed
+plug's path or serial contains it, and every listed plug shows its serial. That is the condition under which the
+terminal's first-match `-p` can select only this plug. Terminal v1.1.2 lists each plug as its path alone
+(`USB #1 [/dev/tty.usbserial-P9whu7bn]`, its real output in earlier sessions), and macOS ends an FTDI plug's path
+with its serial, so the serial is read from there; the `<path>,<serial>` form of newer PNut-Term-TS source is read
+too. A failed check before the build loads nothing (exit 2); a failed check before a load stops the run
+at that line with a resume hint. The `-n` liveness check after a failed or hung load asks whether *this* plug is
+still listed: another plug answering does not count. Every printed command (resume, the Group B command at the
+end of Group A, replug) carries the same `-p`.
 **If the pilot shows a hung program is not replaced by the next load** (BV-01 fails to load after BV-00): the
 "hung, next line" branch is replaced by the wedge path for every timeout without END (the run stops for a replug
 and resumes from the next line), and the full-run manifests carry no intentional-hang line.

@@ -4,7 +4,19 @@
 # record the compiler version, each build and every result in run-summary.md.
 #
 # Usage (from inside this folder):
-#   bash run-bench.sh <manifest> [-p <device>] [--from <n>]
+#   bash run-bench.sh <manifest> -p <serial> [--from <n>]
+#
+# PropPlug: -p is required. <serial> is the full serial number of the
+# PropPlug to run against: the end of its path in the "pnut-term-ts -n"
+# list (/dev/tty.usbserial-<serial>). Several plugs may
+# be connected, and a load sent to the wrong one corrupts whatever that board
+# is doing. pnut-term-ts -p takes the FIRST listed plug whose path or serial
+# contains the text given, case ignored, and with no -p it may fall back to a
+# saved default plug. So before anything is built, and again before every
+# load, the runner lists the plugs and goes on only when exactly one listed
+# plug has this serial, no other plug's path or serial contains it, and
+# every listed plug shows its serial: the plug -p selects is then this one
+# and no other. Otherwise nothing is loaded.
 #
 # Written for bash 3.2 and BSD userland (macOS): only bash 3.2 features
 # and options that BSD tools accept.
@@ -26,7 +38,8 @@
 # file named by -o, so nothing else lands beside the source.
 #
 # Exit codes of this script: 0 manifest finished, 1 stopped (resume with
-# --from), 2 bad invocation, bad manifest or compile failure (nothing ran).
+# --from), 2 bad invocation, bad manifest, the -p PropPlug not selectable at
+# the start, or compile failure (nothing ran).
 
 # ---- the places that depend on pnut-term-ts and pnut-ts behaviour ----
 LOG_DIR="logs"                  # where pnut-term-ts writes its logs
@@ -50,7 +63,8 @@ say() { printf '%s\n' "$*"; }
 note() { printf '%s\n' "$*" >> "$SUMMARY"; }
 
 usage() {
-    say "usage: bash run-bench.sh <manifest> [-p <device>] [--from <n>]"
+    say "usage: bash run-bench.sh <manifest> -p <serial> [--from <n>]"
+    say "  <serial> is the full serial number of the PropPlug to use; list them with: pnut-term-ts -n"
     exit 2
 }
 
@@ -62,21 +76,114 @@ newest_log() {
     fi
 }
 
-# device_answers: run the device check, copy its raw output into the
-# summary; succeed when it exits 0 and lists at least one line of output.
-device_answers() {
+# PLUG_AWK: awk functions that split one listed plug into its path and
+# serial. pnut-term-ts -n prints one line per plug containing
+# "USB #<i> [<entry>]". pnut-term-ts v1.1.2 prints the entry as the device
+# path alone, "/dev/tty.usbserial-P9whu7bn", where macOS ends an FTDI
+# device's path with its serial number; a build that prints
+# "<path>,<serial>" is read too. A plug whose serial shows in neither form
+# has serial "".
+PLUG_AWK='
+function pth(x) { if (index(x, ",")) sub(/,[^,]*$/, "", x); return x }
+function ser(x) {
+    if (index(x, ",")) { sub(/^.*,/, "", x); return x }
+    if (match(x, /usbserial-[^\/]*$/)) return substr(x, RSTART + 10)
+    return ""
+}'
+
+# plug_list: run "pnut-term-ts -n" and count which listed plugs the -p
+# serial selects. Sets PLUG_RC (the listing's exit code), PLUG_OUT (its raw
+# output), PLUG_EXACT (plugs whose serial is DEVICE, case ignored),
+# PLUG_HITS (plugs whose path or serial contains DEVICE, case ignored: what
+# pnut-term-ts -p matches), PLUG_UNKNOWN (plugs whose serial does not show,
+# which -p might match unseen), PLUG_PATH (the path of the plug with this
+# serial) and PLUG_ALL (every listed plug, one per line, "<path> serial
+# <serial>").
+plug_list() {
     say "+ pnut-term-ts -n"
-    _out=$(pnut-term-ts -n 2>&1 < /dev/null)
-    _rc=$?
+    PLUG_OUT=$(pnut-term-ts -n 2>&1 < /dev/null)
+    PLUG_RC=$?
+    _plugs=$(printf '%s\n' "$PLUG_OUT" | tr -d '\r' | sed -n 's/^.*USB #[0-9][0-9]* \[\(.*\)\].*$/\1/p')
+    PLUG_ALL=$(printf '%s\n' "$_plugs" | awk "$PLUG_AWK"'
+        NF { s = ser($0); if (s == "") s = "(not shown)"; print pth($0) " serial " s }')
+    _counts=$(printf '%s\n' "$_plugs" | awk -v d="$DEVICE" "$PLUG_AWK"'
+        BEGIN { d = tolower(d); e = 0; h = 0; u = 0; ep = "" }
+        NF {
+            p = pth($0); s = ser($0)
+            if (s == "") u++
+            if (tolower(s) == d) { e++; ep = p }
+            if (index(tolower(p), d) || index(tolower(s), d)) h++
+        }
+        END { print e " " h " " u " " ep }')
+    PLUG_EXACT=${_counts%% *}
+    _counts=${_counts#* }
+    PLUG_HITS=${_counts%% *}
+    _counts=${_counts#* }
+    PLUG_UNKNOWN=${_counts%% *}
+    PLUG_PATH=${_counts#* }
+}
+
+# note_plugs <heading>: copy the last listing's raw output into the summary.
+note_plugs() {
     note ""
-    note "Device check, pnut-term-ts -n, exit $_rc, raw output:"
+    note "$1, pnut-term-ts -n, exit $PLUG_RC, raw output:"
     note '```'
-    note "$_out"
+    note "$PLUG_OUT"
     note '```'
-    if [ "$_rc" -ne 0 ]; then
+}
+
+# plug_problem: after plug_list, print why a load may not go to DEVICE, or
+# nothing when exactly one listed plug has this serial and -p can match no
+# other plug.
+plug_problem() {
+    if [ "$PLUG_RC" -ne 0 ]; then
+        printf 'pnut-term-ts -n failed (exit %s), so the PropPlugs could not be listed.' "$PLUG_RC"
+    elif [ "$PLUG_EXACT" -eq 0 ]; then
+        printf 'PropPlug %s is not connected: no listed plug has that serial.' "$DEVICE"
+    elif [ "$PLUG_EXACT" -gt 1 ]; then
+        printf '%s listed plugs have the serial %s, so -p cannot tell them apart.' "$PLUG_EXACT" "$DEVICE"
+    elif [ "$PLUG_HITS" -ne 1 ]; then
+        printf 'Another listed plug'"'"'s path or serial contains %s, and pnut-term-ts -p takes the first match, so the load could go to that plug.' "$DEVICE"
+    elif [ "$PLUG_UNKNOWN" -ne 0 ]; then
+        printf 'A listed plug shows no serial, so it cannot be ruled out that pnut-term-ts -p %s matches it instead.' "$DEVICE"
+    fi
+}
+
+# say_plugs: print the plugs the last listing found.
+say_plugs() {
+    say "PropPlugs listed by pnut-term-ts -n:"
+    if [ -n "$PLUG_ALL" ]; then
+        say "$PLUG_ALL"
+    else
+        say "(none)"
+    fi
+}
+
+# plug_gate <line>: before a load, list the plugs and stop the run unless
+# the load can go only to DEVICE.
+plug_gate() {
+    plug_list
+    _why=$(plug_problem)
+    if [ -n "$_why" ]; then
+        note_plugs "PropPlug check before line $1"
+        row "$1" "$BIN" "$EXPECT" - - - "STOP: PropPlug $DEVICE not selectable"
+        say "$_why"
+        say_plugs
+        stop_run "$1" "$_why Nothing was loaded for this line. Not a chip result."
+    fi
+}
+
+# device_answers: after a failed or hung load, list the plugs, copy the raw
+# output into the summary, and succeed when the plug with this serial is
+# still listed. (Whether -p can still select only it is checked again before
+# the next load.)
+device_answers() {
+    plug_list
+    note_plugs "Device check"
+    if [ "$PLUG_RC" -ne 0 ]; then
         return 1
     fi
-    if [ -z "$(printf '%s' "$_out" | tr -d ' \t\r\n')" ]; then
+    if [ "$PLUG_EXACT" -lt 1 ]; then
         return 1
     fi
     return 0
@@ -96,10 +203,7 @@ show_cmd() {
 
 # run_once <bin> <timeout>: run one program, leave the exit code in RC.
 run_once() {
-    set -- pnut-term-ts --headless -r "$1" --end-marker "$END_MARKER" --timeout "$2"
-    if [ -n "$DEVICE" ]; then
-        set -- "$@" -p "$DEVICE"
-    fi
+    set -- pnut-term-ts --headless -r "$1" --end-marker "$END_MARKER" --timeout "$2" -p "$DEVICE"
     show_cmd "$@"
     "$@" < /dev/null
     RC=$?
@@ -112,11 +216,7 @@ row() {
 }
 
 resume_hint() {
-    _h="bash run-bench.sh $MANIFEST"
-    if [ -n "$DEVICE" ]; then
-        _h="$_h -p $DEVICE"
-    fi
-    printf '%s --from %s' "$_h" "$1"
+    printf 'bash run-bench.sh %s -p %s --from %s' "$MANIFEST" "$DEVICE" "$1"
 }
 
 # stop_run <line> <message...>: record, tell Stephen, leave.
@@ -134,9 +234,9 @@ stop_run() {
 wedge() {
     note ""
     note "replug needed, stopped at line $1"
-    say "No answer from the device check: the P2 or its USB link is wedged."
+    say "No answer from the device check: PropPlug $DEVICE is not listed, so the P2 or its USB link is wedged."
     say "replug needed, stopped at line $1"
-    say "Unplug and replug the P2, then run: $(resume_hint "$1")"
+    say "Unplug and replug the P2 on PropPlug $DEVICE (only that one), then run: $(resume_hint "$1")"
     exit 1
 }
 
@@ -182,6 +282,20 @@ if ! command -v pnut-ts > /dev/null 2>&1; then
     say "Put pnut-ts on PATH, then run the same command again."
     exit 2
 fi
+if [ -z "$DEVICE" ]; then
+    say "-p <serial> is required: name the PropPlug to run against by its full serial number."
+    say "Without it pnut-term-ts may choose a plug on its own, and a load sent to another board corrupts its work."
+    plug_list
+    say_plugs
+    say "Run again with: bash run-bench.sh $MANIFEST -p <serial>"
+    exit 2
+fi
+case "$DEVICE" in
+    *[!A-Za-z0-9._-]*)
+        say "-p must be a PropPlug serial number (letters, digits, '.', '_' or '-'), got: $DEVICE"
+        exit 2
+        ;;
+esac
 
 # ---- check the whole manifest before anything runs ---------------------
 BAD=0
@@ -259,10 +373,12 @@ else
     _cver=$(printf '%s\n' "$_cver" | head -n 1)
 fi
 note "- compiler version (pnut-ts $COMPILER_VERSION_FLAG): $_cver"
-if [ -n "$DEVICE" ]; then
-    note "- device: $DEVICE"
+plug_list
+_why=$(plug_problem)
+if [ -z "$_why" ]; then
+    note "- device: PropPlug serial $DEVICE, at $PLUG_PATH"
 else
-    note "- device: auto-selected"
+    note "- device: PropPlug serial $DEVICE, NOT SELECTABLE"
 fi
 note "- wire list:"
 WIRES=$(grep '^# wire:' "$MANIFEST")
@@ -273,6 +389,16 @@ if [ -n "$WIRES" ]; then
 else
     note "  (none in this manifest)"
 fi
+note_plugs "PropPlug check before the run"
+if [ -n "$_why" ]; then
+    note ""
+    note "Nothing was built or loaded: $_why"
+    say "$_why"
+    say_plugs
+    say "Nothing was built or loaded. Check the serial, then run: bash run-bench.sh $MANIFEST -p <serial>"
+    exit 2
+fi
+say "PropPlug $DEVICE at $PLUG_PATH; every load goes to this plug only."
 
 say "Manifest $MANIFEST, starting at line $FROM. Wires required for this run:"
 if [ -n "$WIRES" ]; then
@@ -349,6 +475,9 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
     fi
     ATTEMPT=0
     while :; do
+        # Plugs can be connected or removed between loads, so every load,
+        # a retry included, is checked against the listing just before it.
+        plug_gate "$N"
         BEFORE=$(newest_log)
         run_once "$BIN" "$TMO"
         if [ "$INTERRUPTED" -eq 1 ]; then
@@ -497,7 +626,7 @@ case "$(basename "$MANIFEST")" in
         note '```'
         say "Group A is done. Group B wire list:"
         say "$GBW"
-        say "Fit the Group B wires, then run: bash run-bench.sh manifest-group-b.txt"
+        say "Fit the Group B wires, then run: bash run-bench.sh manifest-group-b.txt -p $DEVICE"
         ;;
     manifest-group-b.txt)
         say "leave the wires fitted until the Group B results are read"
