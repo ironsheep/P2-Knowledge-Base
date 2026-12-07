@@ -244,3 +244,20 @@ It never built or loaded BV-15; `run-summary.md` has no BV-15 line.
 
 So Group B can start only on its own restart, after Group A has printed the wire list. This exercises the runner's
 branching on the staged files only. The terminal and the compiler were stubs.
+
+## The wire gate through the stubs (2026-12-06)
+
+The runner now gates a manifest that has a wire list. Any END program whose log has no `WIRE GATE: PASSED` program
+line stops the run. For this check, the stub terminal writes that line as `WIRE GATE: $STUB_GATE` when the
+`STUB_GATE` variable is set, and writes no gate line when it is unset. Each case ran in a fresh copy of the
+folder:
+
+| Case | Exit | Result |
+|---|---|---|
+| Group A, no gate line (no wire list) | 0 | 17 `PASS: END found`; prints the Group B wire list, as before |
+| Group B, `STUB_GATE=PASSED` | 0 | line 20 `PASS: END found (exit 0)`; prints `leave the wires fitted ...` |
+| Group B, `STUB_GATE=FAILED` | 1 | line 20 `STOP: wire gate not passed`; prints `bash run-bench.sh manifest-group-b.txt --from 20` |
+| Group B, no gate line | 1 | the same stop as `FAILED` |
+
+So a manifest without a wire list is unaffected. A wired manifest goes past a program only when that program prints
+the passed gate.

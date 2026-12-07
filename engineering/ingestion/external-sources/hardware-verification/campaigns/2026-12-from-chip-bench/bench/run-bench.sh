@@ -16,6 +16,11 @@
 #   Lines starting with # are comments. Header lines of the form
 #   "# wire: P<a> - P<b>" are the wire list.
 #
+# Wire gate: in a manifest with a wire list, every END program must print a
+# line "WIRE GATE: PASSED" (its own check that the wires are in place). A
+# program that ends without it stops the run there, so no later program
+# runs on a missing or broken wire.
+#
 # Every program is compiled with "pnut-ts -d" into BUILD_DIR before the
 # first load; a compile failure loads nothing. The compiler writes only the
 # file named by -o, so nothing else lands beside the source.
@@ -406,6 +411,18 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
         FOUND=yes
     else
         FOUND=no
+    fi
+
+    # The wire gate: a wired manifest goes on only if the program printed
+    # "WIRE GATE: PASSED".
+    if [ -n "$WIRES" ] && [ "$EXPECT" = "END" ] && { [ "$FOUND" = "yes" ] || [ "$RC" -eq 125 ]; } &&
+        ! awk '{ sub(/\r$/, "") } $0 ~ /\] Cog[0-7]  WIRE GATE: PASSED/ { f = 1 } END { exit !f }' "$LOG"; then
+        _why="The program's wire check did not pass (no WIRE GATE: PASSED line)."
+        if [ "$RC" -eq 125 ]; then
+            _why="No WIRE GATE: PASSED line: the wire check failed, or the log was cut short (exit 125)."
+        fi
+        row "$N" "$BIN" "$EXPECT" "$RC" "$FOUND" "$LOG" "STOP: wire gate not passed"
+        stop_run "$N" "$_why Not a chip result. Check the wires against the list above and refit them."
     fi
 
     if [ "$RC" -eq 125 ]; then

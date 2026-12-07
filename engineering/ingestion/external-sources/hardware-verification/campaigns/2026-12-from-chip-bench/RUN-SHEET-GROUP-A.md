@@ -96,7 +96,7 @@ The full Group B sheet is `RUN-SHEET-GROUP-B.md`. In short:
 
 - **Wire list:** one bare wire, **P0 to P2**, and nothing else on P0–P15. It comes from BV-15's header, and the runner prints it at the end of Group A as `# wire: P0 - P2`.
 - **BV-15** (`test-bv-15-pad-analog-jumpered.spin2`):
-  - .bin: 44,715 bytes (pnut-ts 1.55.13);
+  - .bin: 45,615 bytes (pnut-ts 1.55.13);
   - pins in use: P0–P3;
   - hang limit: 30 s.
 - **Group B command:** `bash run-bench.sh manifest-group-b.txt`. Worst case is 30 s; the expected run is about 4 s plus the download.

@@ -5,16 +5,18 @@
 # One bare wire, P0 to P2; nothing else on P0 .. P15; P1 and P3 have no wire.
 # wire: P0 - P2
 #
-# What BV-15 checks about the wire itself: at the start and the end of every arm it reads P0 and P2 through the
-# wire (one pin driven fast, the other pulled through 15 kohm) and with the other end undriven. A missing wire reads
-# NOT FOUND and makes that arm INCONCLUSIVE; refit the wire and run this manifest again.
+# What BV-15 checks about the wire itself: before any arm, and at the start and the end of every arm, it reads P0
+# and P2 through the wire (one pin driven fast, the other pulled through 15 kohm), and again with the other end
+# undriven. This is the suite gate. No arm runs after a check that does not read FOUND, and the program prints
+# WIRE GATE: FAILED. The runner then stops at this line with "STOP: wire gate not passed". Refit the wire and run
+# this manifest again. A complete run prints WIRE GATE: PASSED.
 #
 # Each line is: <source> <timeout-s> <expect>. The source is built with pnut-ts -d first.
 #
 # Timeouts: each is a hang limit that also covers the download. 30 s is the shortest hang limit of the
 # evidence-trust Visit 2 run sheet (programs that run about 1 s), and a RAM download of a 45 KB program takes a few
 # seconds at most.
-#   BV-15: HOW TO RUN says about 4 s and about 206 report lines (estimates), and that failures add under 3 s
+#   BV-15: HOW TO RUN says about 4 s and about 209 report lines (estimates), and that failures add under 3 s
 #          (each arm stops at its first engine that does not report, 100 ms each); its stated hang limit is 30 s,
 #          which leaves the download plus the whole report a wide margin.
 ../tests/test-bv-15-pad-analog-jumpered.spin2 30 END

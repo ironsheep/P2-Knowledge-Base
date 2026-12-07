@@ -128,7 +128,7 @@
     and sweep reading is a settled level, read at least 3 windows (12,288 clocks) or 2,000 clocks after its last
     change: settled levels are exempt from the twin rule, which governs a dt from a command.
 
-  WIRE CHECK  (the wiring control; run at the start and at the end of every arm)
+  WIRE CHECK  (the wiring control and the suite gate; run before any arm, then at the start and end of every arm)
     P0 and P2 in Pin Logic (DS:1100), read on their own pads by TESTP (no smart mode, SD:3736, :3767).  Through
     rows: W1 P0 fast high, P2 15 kohm low -> P2 reads 1; W2 P0 fast low, P2 15 k high -> 0; W3 P2 fast high, P0
     15 k low -> P0 reads 1; W4 P2 fast low, P0 15 k high -> 0.  Pull-only rows (the negative): N1, N2 P0 undriven,
@@ -141,6 +141,12 @@
     rows their pull, every run.  NOT FOUND: the pull-only rows hold and every through row reads its own pull
     instead (no wire): every verdict of the arm is INCONCLUSIVE.  CHECK FAILED (a pull-only row wrong, rows
     split, or an engine silent): every verdict of the arm is NO VERDICT.
+    THE SUITE GATE.  The first check runs before any arm, and arm SN runs only if it reads FOUND.  Each later arm
+    runs only if the arm before it read FOUND at its start and at its end.  On any other result no further arm
+    runs, and the report prints "WIRE GATE: FAILED", naming the check that failed and the arms that did not run.
+    An arm that ran keeps its own verdicts, because the checks at both its ends read FOUND.  FOUND at all 13
+    checks prints "WIRE GATE: PASSED".  The bench runner stops a manifest that has a wire list at any program
+    that does not print "WIRE GATE: PASSED".
 
   ARM SN  g1 adc_per_pin_spread (offset-versus-gain nulls).
     Rows: P2 under test (P0's 124 ohm DAC drives, DIR high, OUT low: the DAC on, its ADC off, DS:1118, HM:897;
@@ -414,34 +420,37 @@
                        differs from the report lines logged above it (counted from the "=== BV-15" title line on;
                        the loader's own "Cog0  INIT" lines come before it): no line of this run's report is
                        trusted; run it again.
+    WIRE GATE: FAILED  the wire read NOT FOUND or CHECK FAILED before any arm, or at an arm's start or end; no
+                       arm after that check ran.  Refit the wire and run the manifest again.
   No RIG FAIL line is printed; a failed control reads NO VERDICT.  Fault combinations no leg excludes are named in
   each arm's "not excluded".
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                       outcomes                                   + leg  - leg  control / D2
-    WIRE wire check P0 - P2        FOUND | NOT FOUND | CHECK FAILED           -      -      985-994 / 1025-1032
-    SN   g1 spread nulls, per pin  NULL-FIXED | NULL-FITS-RECIPROCAL-GAIN |   1838   1840   1826 / 1874-1908
-                                   NULL-MOVES-OTHERWISE                       (P0: 1839, 1841)
-                                   shift leg, the D2 of NULL-FIXED: P2 1863, P0 1864; null missing 1877-1888
-                                   route leg, the D2 of a missing null: P2 1852, P0 1853; gated at 1874
-                                   missing-null route leg (every gain): P2 1854, P0 1855; gated at 1874
-    DR   g1 dac Ro, per mode       AT-NOMINAL | LOWER-THAN-NOMINAL |          2151   2152   2150 / -
+    WIRE wire check P0 - P2        FOUND | NOT FOUND | CHECK FAILED           -      -      998-1007 / 1038-1045
+    WIRE suite gate, every arm     PASSED | FAILED                            -      -      753 / 756, 3595-3613
+    SN   g1 spread nulls, per pin  NULL-FIXED | NULL-FITS-RECIPROCAL-GAIN |   1852   1854   1840 / 1888-1922
+                                   NULL-MOVES-OTHERWISE                       (P0: 1853, 1855)
+                                   shift leg, the D2 of NULL-FIXED: P2 1877, P0 1878; null missing 1891-1902
+                                   route leg, the D2 of a missing null: P2 1866, P0 1867; gated at 1888
+                                   missing-null route leg (every gain): P2 1868, P0 1869; gated at 1888
+    DR   g1 dac Ro, per mode       AT-NOMINAL | LOWER-THAN-NOMINAL |          2165   2166   2164 / -
                                    HIGHER-THAN-NOMINAL
-    DF   g1 dac full scale, mode   IN-DS-BAND | BELOW-DS-BAND | ABOVE-DS-BAND 2151   2152   2150 / -
-    DO   g1 dac pin own adc        SAMPLES-PIN | SAMPLES-INTERNAL-LEVEL |     2321   2322   2320 / 2331-2336
+    DF   g1 dac full scale, mode   IN-DS-BAND | BELOW-DS-BAND | ABOVE-DS-BAND 2165   2166   2164 / -
+    DO   g1 dac pin own adc        SAMPLES-PIN | SAMPLES-INTERNAL-LEVEL |     2335   2336   2334 / 2345-2350
                                    OTHER
-    AR   g1 adc input resistance   LOADS | NO-EXTRA-LOAD-RESOLVED |           2524   2525   2523 / 2524, 2544
+    AR   g1 adc input resistance   LOADS | NO-EXTRA-LOAD-RESOLVED |           2538   2539   2537 / 2538, 2558
                                    LOADS-BEYOND-RANGE | OTHER, per gain
-    PS   g1 thresholds Pin Schmitt HYSTERESIS | NO-HYSTERESIS | OTHER         2907   2908   2901, 2916 / 2936-2945
-    PD   g1 thresholds Pin > D     TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     2909   2910   2901, 2950 / -
-                                   OFFSET-VARIES                              (finder legs 2907, 2908)
-    PC   g1 pin-to-pin comparator  TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     2911   2912   2901, 2956 / -
-                                   OFFSET-VARIES                              (finder legs 2907, 2908)
-    ST   g1 overdrive, per OD row  NOT-SATURATED | NO-RETURN-WITHIN-W |       3458   3483   3455, 3456 / 3254-3268
-                                   RETURN-WITHIN-W                            (sat), finder hold ODH 3462, ODL 3465
-                                   finder late ODH 3463, ODL 3466; visibility ODX (for ODH) 3478, ODXU (ODL) 3479
-                                   bands: wd 3216, 3228, early we 3236; the early test of RETURN-WITHIN-W 3261
-                                   written / XFI 3451 (in control 3455); legs needed 3509-3511; verdicts 3489-3534
+    PS   g1 thresholds Pin Schmitt HYSTERESIS | NO-HYSTERESIS | OTHER         2921   2922   2915, 2930 / 2950-2959
+    PD   g1 thresholds Pin > D     TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     2923   2924   2915, 2964 / -
+                                   OFFSET-VARIES                              (finder legs 2921, 2922)
+    PC   g1 pin-to-pin comparator  TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     2925   2926   2915, 2970 / -
+                                   OFFSET-VARIES                              (finder legs 2921, 2922)
+    ST   g1 overdrive, per OD row  NOT-SATURATED | NO-RETURN-WITHIN-W |       3472   3497   3469, 3470 / 3268-3282
+                                   RETURN-WITHIN-W                            (sat), finder hold ODH 3476, ODL 3479
+                                   finder late ODH 3477, ODL 3480; visibility ODX (for ODH) 3492, ODXU (ODL) 3493
+                                   bands: wd 3230, 3242, early we 3250; the early test of RETURN-WITHIN-W 3275
+                                   written / XFI 3465 (in control 3469); legs needed 3523-3525; verdicts 3503-3548
 
   RIG  (ONE BARE WIRE P0 - P2; nothing else on P0 .. P15)
     P0 wire end A: DAC source (SN, DR, TH, ST), ADC under test (SN, DO), reader with its own drive (AR); P1 meters
@@ -461,16 +470,16 @@
     ln_out().  Compile with pnut-ts -d.
 
   HOW TO RUN
-    1. Fit the one bare wire: P0 to P2.  USB serial connected (DEBUG on P62/P63).
+    1. Fit the one bare wire: P0 to P2.  USB serial connected (DEBUG on P62/P63).  No arm runs without the wire.
        Compile: pnut-ts -d test-bv-15-pad-analog-jumpered.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner with manifest-group-b.txt, or pnut-term-ts).
     3. Expected run time: about 4 s (an estimate: 90 meter engine runs of 1.8 to 10.5 ms, 42 sweep runs of about
-       6.1 ms, 75 capture runs of about 0.2 ms each with cog 0's pre-fill and reduction of about 30 ms, 288
-       wire-check runs with 20 us of settle each); about 206 report lines (an estimate).  The program ends by
-       printing arm ST's VERDICT lines, then "--- end of report: N lines above ---", then after 100 ms
-       "=== END ===" as its last line; it then idles.  Worst case: each arm stops at its first engine that does
-       not report (100 ms each, and each wire check likewise), so failures add under 3 s; hang limit 30 s: no
-       "=== END ===" within 30 s = a hang.
+       6.1 ms, 75 capture runs of about 0.2 ms each with cog 0's pre-fill and reduction of about 30 ms, 312
+       wire-check runs with 20 us of settle each); about 209 report lines (an estimate).  The program ends by
+       printing arm ST's VERDICT lines and the WIRE GATE line, then "--- end of report: N lines above ---", then
+       after 100 ms "=== END ===" as its last line; it then idles.  Worst case: each arm stops at its first
+       engine that does not report (100 ms each, and each wire check likewise), so failures add under 3 s; hang
+       limit 30 s: no "=== END ===" within 30 s = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Analog values are fractions of the pin
        group's GIO .. VIO span, DAC codes, or nominal ohms; timing in clocks.
     5. Pins: P0 .. P3, with the one wire P0 - P2.
@@ -726,9 +735,13 @@ VAR ' ---- Engine Block, Row Tables & Report State ----
   long lineCount                        ' report lines sent so far (the closing line states it)
 
 
-PUB main()
-'' Run the six arms, each with its wire check at both ends, each reporting its own verdicts.
+PUB main() | armIdx
+'' Run the suite gate's wire check, then the six arms in order while the wire stays FOUND, each arm with its wire
+'' check at both ends and its own verdicts.
 ''
+
+' Local Variables:
+' @local armIdx - the next arm to run, 0 .. 5; at the end, the arms that ran
 
   linePos := 0
   bCut := FALSE
@@ -737,12 +750,12 @@ PUB main()
   say(string("pins P0 .. P3; ONE bare wire P0 - P2 (wire: P0 - P2); nothing executes from hub RAM; values are fractions of the group's GIO .. VIO span, DAC codes, nominal ohms or clocks; N = 1 board"))
   print_predictions()
   gWordsOk := words_ok()
-  arm_sn()
-  arm_dr()
-  arm_do()
-  arm_ar()
-  arm_th()
-  arm_st()
+  wS := wire_check(string("before any arm: the suite gate"))
+  wE := wS
+  armIdx := 0
+  repeat while armIdx < 6 and wS == WS_OK and wE == WS_OK
+    run_arm(armIdx++)
+  suite_gate(armIdx)
   release_pins()
   finish()
 
@@ -1464,7 +1477,8 @@ PRI print_predictions()
 '
 
   say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; each arm has a + and a - leg and a control):"))
-  say(string("  WIRE P0 - P2, checked at each arm's start and end: FOUND | NOT FOUND (the arm's verdicts INCONCLUSIVE) | CHECK FAILED (NO VERDICT)"))
+  say(string("  WIRE P0 - P2, checked before any arm (the suite gate) and at each arm's start and end: FOUND | NOT FOUND (the arm's verdicts INCONCLUSIVE) | CHECK FAILED (NO VERDICT)"))
+  say(string("  WIRE GATE: PASSED (FOUND at all 13 checks) | FAILED (NOT FOUND or CHECK FAILED at a check; no arm after it runs)"))
   say(string("  class decisions: adc_step_response_and_overdrive and dac_modes_resistance_and_full_scale are C2 (each needs another pin's drive on the pad, so the wire)"))
   say(string("  SN g1 spread nulls, per pin: NULL-FIXED (spread <= 1 code; D2: a known shift resolved) | NULL-FITS-RECIPROCAL-GAIN (fit residual <= 1/2 code) | NULL-MOVES-OTHERWISE | INCONCLUSIVE"))
   say(string("  DR g1 DAC Ro, per mode (Rl 1.5 kohm nominal): AT-NOMINAL (+/- 25 %) | LOWER-THAN-NOMINAL | HIGHER-THAN-NOMINAL | INCONCLUSIVE"))
@@ -3552,6 +3566,59 @@ PRI arm_st() | gi, g, nul, r, runIdx, bCap, bCtl, bSat, bStkH, bStkL, bStk, bLat
     ln_kd(string(" (run 1), beside W = "), ST_W)
     say(string(" clocks; S is defined only where the pre window is constant (pre 0 or 1); it gates nothing"))
   say(string("  sub-readings ST: STG, STV, STN, STD and ODS lines above (S and densities); they gate nothing.  S is counted from CAP0's DRVL edge index, not from the pad"))
+
+' ---------------------------------------------------------------------------
+' the suite gate: the arms in order, each run only while the wire is FOUND
+' ---------------------------------------------------------------------------
+PRI run_arm(i)
+' Run one arm.
+'
+' @param i - the arm: 0 SN, 1 DR, 2 DO, 3 AR, 4 TH, 5 ST
+
+  case i
+    0: arm_sn()
+    1: arm_dr()
+    2: arm_do()
+    3: arm_ar()
+    4: arm_th()
+    5: arm_st()
+
+PRI suite_gate(nRan) | i
+' Print the suite gate's line: PASSED when the wire was FOUND before any arm and at every arm's start and end;
+' FAILED otherwise, naming the check that failed and the arms that did not run.
+'
+' @param nRan - the arms that ran, 0 .. 6
+
+' Local Variables:
+' @local i - an arm that did not run
+
+  if wS == WS_OK and wE == WS_OK
+    say(string("WIRE GATE: PASSED - wire P0 - P2 FOUND before any arm and at the start and end of all six arms"))
+    return
+  ln_s(string("WIRE GATE: FAILED - wire P0 - P2 "))
+  ln_s(wS == WS_FAIL or wE == WS_FAIL ? string("CHECK FAILED") : string("NOT FOUND"))
+  if nRan == 0
+    ln_s(string(" at the check before any arm"))
+  else
+    ln_s(string(" at the start or end of arm "))
+    ln_s(arm_name(nRan - 1))
+    ln_s(string(" (its verdicts above read INCONCLUSIVE or NO VERDICT; every arm before it read FOUND at both ends)"))
+  if nRan == 6
+    say(string("; it was the last arm; refit the wire and run the manifest again"))
+    return
+  ln_s(string("; arms that did not run:"))
+  repeat i from nRan to 5
+    ln_c(" ")
+    ln_s(arm_name(i))
+  say(string("; refit the wire and run the manifest again"))
+
+PRI arm_name(i) : pName
+' The arm's name.
+'
+' @param i - the arm, 0 .. 5
+' @returns pName - its name
+
+  pName := lookupz(i: string("SN"), string("DR"), string("DO"), string("AR"), string("TH"), string("ST"))
 
 ' ---------------------------------------------------------------------------
 ' the engine: one image, four paths (static reads, meter steps, DAC sweep, capture)
