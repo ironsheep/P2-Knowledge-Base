@@ -103,7 +103,7 @@ could otherwise reach another board. Proven on a stub that lists several plugs (
   serial to run against. we are now in a multi-propplug environment and running against the wrong device will
   corrupt other testing in progress." The runner requires `-p <serial>` and loads only when the listing shows the
   serial selects that one plug. Governs §3, §4 and every hand-off command.
-- **His execution context is not assumed** (`.claude/doctrine-overlay.md:572-580`, widened 2026-10-07): "package
+- **His execution context is not assumed** (`.claude/doctrine-overlay.md`, *At the bench, the run is his and everything around it is mine*; widened 2026-10-07): "package
   everything it needs into one self-contained folder; state where it runs … state the host requirements … and run
   it here the way he will run it, so the first error is mine and not his." Governs §3.
 - **Two-cog race rigs must be structural**, 2026-07-13 (memory `reference_two_cog_race_rigs_structural`;
@@ -426,6 +426,11 @@ become EF entries from `EF-252`, in the ledger's form, each citing its VO row an
 **Verify.** *Normal:* every arm has a verdict against its pre-registered outcomes and a second-read file. *Edge:*
 a result matching no pre-registered outcome is recorded as such, not fitted. *Error:* an EF written from a first
 read alone; a hint's number cited as agreement.
+
+**Disposition rules** (the arbiter's, learned in the BV-15 review rounds, «#548», `d697748f`). Every number a
+disposition prescribes carries its derivation. A sentinel or pre-fill is never a legitimate value of the signal it
+guards. A disposition that moves an outcome from NO VERDICT to INCONCLUSIVE names the same-path leg that keeps rig
+faults out. A disposition that adds a leg checks it against every class it gates: would a chip with the effect pass it?
 
 ## 7. Registers landed
 
