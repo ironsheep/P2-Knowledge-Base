@@ -123,13 +123,15 @@ SECTION STRUCTURE — WHY 8 AND 9 EXIST  (learned 2026-08-21)
     one.
 
 ARCHIVING WITHOUT LOSING CONTENT  (learned 2026-08-15, the expensive way)
-    Do the sweep as RENAME-THEN-TRIM, never build-the-output:
+    Do the sweep as COPY-THEN-TRIM, never build-the-output:
       1. `engineering/tools/backup-file.sh <register>`
-      2. `git mv` the register to the dated archive path — the archive is now
-         complete BY CONSTRUCTION, a tracked rename of the original.
-      3. Recreate the register and remove from the archive only what stays open.
-         Everything afterwards is SUBTRACTION from a preserved copy.
-      4. `--sweep-check <pre-sweep-rev>` to prove nothing vanished.
+      2. `cp -p` the register to the dated archive path — the archive is now
+         complete BY CONSTRUCTION. Archives are local and git-ignored; the
+         register's own history holds their content.
+      3. Remove from the register what is done and from the archive what stays
+         open. Everything afterwards is SUBTRACTION from a preserved copy.
+      4. `--sweep-check <pre-sweep-rev>` to prove nothing vanished; archives are
+         read from disk.
     The first attempt at that sweep built the new files instead of subtracting,
     silently lost 223 lines and an entire section, AND PASSED ITS OWN VERIFICATION
     — because the check was computed from the same block model that had dropped

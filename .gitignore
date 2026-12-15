@@ -108,6 +108,11 @@ import/
 # only to resolve slots the skills carry.
 .claude/
 CLAUDE.md
+# Codex's files are agent configuration too; Codex reads CLAUDE.md through
+# central's codex/AGENTS.md, so a project AGENTS.md is never kept.
+AGENTS.md
+.agents/
+.codex/
 .ai-manifest.json
 engineering/document-production/repo-voice-profile.md
 
@@ -312,17 +317,14 @@ REF-NO-COMMIT/
 engineering/ingestion/extracted-documentation/extraction_update_report.yaml
 engineering/planning/yaml-audit-report.yaml
 /engineering/ingestion/external-inputs/appNote-fodder-NO-COMMIT
-# Correction-sweep working scratch is ignored, but the ARCHIVES are not: the
-# rename-then-trim discipline proves losslessness with `git show <rev>:<register>`,
-# which only works while the archive is versioned. The bare directory rule (added
-# 2026-07-07, cc13b11a) grandfathered the three archives that already existed and
-# would have silently dropped every future one -- git cannot re-include a file whose
-# parent DIRECTORY is excluded, so the rule matches the contents instead.
+# Done work is not versioned: a record is tracked while its work is open and kept
+# locally once it is archived (Stephen, 2026-12-15). Its content is already in git
+# history from when it was live. The one exception is a release's change-set audit
+# record, the evidence behind a published tag (release-yamls §1.5); the contents
+# rule below lets it be re-included, which a bare directory rule would not.
 /engineering/operations/correction-sweeps/*
-!/engineering/operations/correction-sweeps/*-archive.md
-# release-yamls §1.5: the change-set audit record ships in the release's content commit.
-# Until 2026-10-11 the rule above ignored it, so v1.24.0's record never reached git.
 !/engineering/operations/correction-sweeps/*-change-set-audit.md
+/engineering/history/
 /engineering/document-production/manuals/p2-debug-window-manual/figure-generators/screenshots-OLD-PNut-windows
 /engineering/document-production/manuals/p2-debug-window-manual/figure-generators/screenshots-OLD
 /engineering/document-production/manuals/p2-debug-window-manual/REF/robot-dog
