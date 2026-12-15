@@ -203,43 +203,6 @@ The screenshot-capture pipeline (`screenshot-capture/`, run on a P2 with `pnut-t
 compile + `pnut-term-ts -r` run; each example `SAVE`s its own window; `CLOSE` makes it
 hands-off) works end-to-end.
 
-### Capture queue — dw-examples sprint (2026-06-15) — ✅ DONE (captured 2026-07-11)
-
-**CLOSED 2026-08-17.** Every figure below was captured on **2026-07-11** via `pnut-term-ts`
-(the capture host, per `figure-generators/README.md`) and converted into `assets/`. The
-queue text beneath is the original sprint list, kept for provenance; nothing in it is
-outstanding. Verified by file date, not by reading this list — it had sat here as
-"awaiting capture" for a month after the captures landed, and was quoted as current in a
-2026-08-17 status answer before the dates were checked.
-
-Note also that a figure does NOT have to match its example byte-for-byte: byte-identity is
-between the example FILE and the printed CODE BLOCK. A cosmetic change to an example
-(e.g. ch03's title moving to the header colour pair) does not oblige a re-capture.
-
-**All generators below are final and compile `pnut-ts -d` clean (verified 2026-06-15).
-Stephen captures in PNut (ground truth) → drops `*_WDW.bmp` in `figure-generators/screenshots/`
-→ I reconvert BMP→PNG into `workspace/.../assets/` and reassemble.** Existing BMPs in
-`screenshots/` are dated Jun 13–14 and are STALE for the changed/new figures below.
-
-Changed / new this sprint (generator final, awaiting first canonical capture):
-- `fig-04-bitmap` — **CHANGED** plasma → 32×24 thermal heatmap (fixed centre spot, deterministic).
-- `fig-05-plot-pid` — **NEW** PI control-loop strip chart (setpoint / PV / controller traces).
-- `fig-07-scope-glitch` — **NEW** rare-glitch capture (separate-feed channel, TRIGGER + HOLDOFF).
-
-Generator-fixed earlier (#56), still awaiting re-capture:
-- `fig-03-term-dashboard` — fixed (formatters now in quoted strings).
-- `fig-06-logic` — fixed (channels on creation line).
-- `fig-09-fft` — fixed (`SAMPLES 1024 0 320`).
-- `fig-11-midi` — PNut correct; was a `pnut-term-ts` host bug (term-ts under repair) — capture once term-ts matches PNut.
-
-No recapture needed (unchanged or visually identical):
-- `fig-10-spectro` — prose reframed chirp → motor run-up, but the image is the same rising
-  diagonal streak; existing capture stays valid (window name Chirp→RunUp only changes the
-  in-window title, not the figure we ship).
-- `fig-05-plot-gauge`, `fig-05-plot-sprite`, `fig-07-scope`, `fig-08-scope-xy` — untouched this sprint.
-
----
-
 **Historical root-cause notes (early-June capture attempts — kept for context; the
 generator fixes above address the channel-def and text-render issues seen here):**
 
@@ -274,33 +237,6 @@ generator fixes above address the channel-def and text-render issues seen here):
 
 ## Other
 
-- **SCOPE channel-def idiom — FLAG (raised 2026-06-15, dw-examples #61).** The golden
-  source (`REF/theory-of-operations/SCOPE_Theory_of_Operations.md`, Example 3, from
-  `DebugDisplayUnit.pas` `SCOPE_Configure`) documents channel defs **on the creation
-  line**, but the empirical PNut capture for `fig-07-scope` only rendered correctly with
-  the channel def as a **separate feed** to the window name (creation-line def drew an
-  empty "Channel 0" plot). PNut is ground truth for what we ship, so the **new** ch07
-  acquisition examples (recast one-shot `Capture` + new `Glitch`) and the new generator
-  `fig-07-scope-glitch.spin2` use the **separate-feed** form. **ch09 FFT already uses
-  the separate-feed form throughout** (config-only creation line, then a `'label' ...`
-  feed to the window; its `Dual` example shows the multi-channel feed with `...`
-  continuation — the house pattern), so FFT needed no change and confirms multi-channel
-  separate-feed is the intended idiom. **ch10 SPECTRO has no quoted channel-def** (single
-  channel) so it is unaffected. Left UNCHANGED in ch07 (still creation-line, matching the
-  REF source): the top single-channel `Sig 'Wave' AUTO` example, the three-channel
-  `Waves` example, and the "Channels are declared as elements" teaching section — an
-  in-chapter inconsistency (new acquisition examples are separate-feed; these three are
-  creation-line). **RESOLVED 2026-08-17 (F-292): the `...` was the culprit, not the creation line.** A `debug()`
-  directive cannot be continued — the `...` embeds literally and everything after it is dropped
-  (F-290, proved by byte-comparing the binary). That is exactly the reported fig-07 symptom, an
-  empty "Channel 0" plot. The REF source was right: creation-line channel defs are valid. No
-  confirming capture needed. Original text follows for provenance.
+Completed items (the dw-examples capture queue, the SCOPE channel-def idiom flag) are in
+`engineering/history/sprints/2026-12-15-p2-debug-window-manual-PUNCH-LIST-archive.md`.
 
-  ~~TO RECONCILE once a round-trip confirms SCOPE's creation-line
-  behavior**: if creation-line truly fails for SCOPE (as the figure work observed and as
-  FFT's pattern implies), rewrite those three ch07 spots to separate-feed to match ch09;
-  if it actually works (REF source says it does), the new examples can stay separate-feed
-  as the taught idiom but the inconsistency should be called out, not left silent.
-  Source/PNut conflict is worth a deliberate confirming capture: does SCOPE's creation-
-  line channel-def truly fail, or did the original fig-07 failure come from a `...`
-  line-continuation artifact?
