@@ -1,7 +1,7 @@
 # Source Errata — where our sources are wrong, and what we established instead
 
 > Backing doc **#5** of the ingestion set (README dashboard · `AUTHORITATIVE-SOURCES` ·
-> `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25.
+> `DOCUMENT-LINEAGE` · `KNOWLEDGE-GAPS` · **this**). Standing register, created 2026-08-25. A reference ledger, not a worklist: an entry stays true until a corrected edition of its document is ingested, and only then is archived; `RESOLVED` means we settled which side is right, not that the document changed (Stephen, 2026-12-15).
 >
 > **Next erratum ID: `E-102`**
 
