@@ -62,6 +62,49 @@
       Every value is a fraction of the pin group's own GIO .. VIO span, or a ratio to an on-chip drive stated at
       its nominal value; no calibrated reference or resistor is on the bench (the reason VO-X-002 stays open).
 
+  RE-RUN FIX  (arm TH's finder legs only; every other arm, row and leg is as it ran)
+    VOIDED      bench/logs/headless_261215-160516.log, the run of 2026-12-15: lines 141-142 (TN and TNP read 0 of
+                16 at all 512 steps in all 3 runs) and 153-154 (both finder legs FAILED), so PS, PD and PC read NO
+                VERDICT (lines 160-162).  Every other arm of that run held its legs and controls (the two readers,
+                analysis/BV-15.md and analysis/BV-15-second-read.md).
+    WHY         TN and TNP set P2's A to its own OUT bit (W_OB = $4000_0000, AAAA %0100, "this pin's OUT bit from
+                cogs", SD:3740) with P2's DIR low.  The as-run code was traced end to end and no fault was found:
+                the block fills the engine in BK_* order (BK_PATH .. BK_RES = e_path .. e_res, one SETQ block; arm
+                ST's rows and TF0 / TF1 read e_x, e_y and e_v from it correctly on silicon); e_kk = e_x = K; its
+                listing encodes OUTNC with D = e_pb, after a CMP that sets C = code < K; P2's word is written at
+                setup and again, unchanged, for the falling half; pin c equals pin b there and is skipped; no other
+                cog or instruction writes P2's OUT or DIR (one engine at a time; cog 0 clears the span at the end).
+                BV-13's TN / TNP on P41, no wire, read the same zeros (bench/logs/headless_261215-160422.log:55-56).
+                Why the selector read 0 is unexplained: SD:3740 states no condition on DIR and no accepted entry
+                covers it.  This program claims nothing about it; its finder stops resting on that path.
+    FIX         The finder's legs read SN / SNP, a stand-in on paths the documents state: P1 (no wire, unused by
+                arm TH otherwise) in Pin Logic, DIR high, fast drive, its OUT set to code >= K at each step by the
+                same OUTNC, addressed through e_po (pin c under O_OPC; SD:3784-3787, DS:1100, DS:1139); P2 in Pin
+                Logic, DIR low, A = the relative -1 pin's read state (SD:3743, the selector every meter row uses),
+                so P2's IN (SD:3767) is P1's pad, read on the same sweep by the same TESTPs and reduction.  P2
+                drives nothing; P0's DAC still sweeps the wire.  Pass: U, Dn exactly K (SN $80 / $80, SNP $A0 /
+                $60), inside, every run; anything else fails the leg and PS, PD and PC read NO VERDICT.
+    DIAGNOSTIC  printed, gates nothing.  TN and TNP run again as they ran; three rows read P1's own IN with A =
+                its own OUT bit at K $80: D1L DIR low; D1H DIR high, fast drive (P1's pad follows OUT, so a read of
+                the pad and of OUT agree); D1F DIR high, float drive (DS:1147: the pad is not driven, so only a read
+                of OUT follows K).  No row drives P2 against P0's DAC.  Each of TN, D1L, D1H, D1F reads FOLLOWS-OUT
+                (U = Dn = $80 exactly, inside), READS-0 (0 at all 512 steps), READS-1 (16 at all) or OTHER, the same
+                in every run, else SPLIT.  The reading, decided in this order:
+                  R4  TN FOLLOWS-OUT: the zeros did not repeat (intermittent, or a state of the first run).
+                  R6  TN neither FOLLOWS-OUT nor READS-0: no reading.
+                  R5  TN READS-0, D1L FOLLOWS-OUT: the zero is P2's (its wire, P0's DAC on its pad, or the pin),
+                      not DIR low's in general.
+                  R6  TN READS-0, D1L neither: no reading.
+                  R1  TN, D1L READS-0; D1H, D1F FOLLOWS-OUT: the selector read 0 at DIR low and OUT at DIR high,
+                      with or without the pad driven, on P1 and P2 of one board: a lead, not a cause.
+                  R2  TN, D1L READS-0; D1H FOLLOWS-OUT, D1F not: the selector followed OUT only with the pad
+                      driven; not told apart here from a read of the driven output or the pad.
+                  R3  TN, D1L, D1H, D1F READS-0: the selector read 0 in every state tried; SN / SNP show whether the
+                      same OUTNC set P1's OUT (its pad followed it).
+                  R6  any other combination: no reading.
+                No reading is a finding: R1 .. R5 are leads for a program that asks the question, N = 1 board, P1
+                and P2 only, Pin Logic only.  TNP is printed beside TN and read by no reading.
+
   REGISTERS  (each versioned in this repository unless marked)
     VO-J-169 (arm SN), -170 (DR/DF), -171 (DO), -172 (AR), -173 (TH), -174 (ST): VERIFICATION-OPPORTUNITIES.md,
               OPEN; no E-, G- or F- id names these items.  VO-X-002 (:208, CATALOGED) relates to SN and stays open.
@@ -83,14 +126,21 @@
               powered in groups of four)
     HM:n      engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text.txt, line n (:745 each pin
               circuit also sees its odd / even partner, "P2 and P3, etc."; :897 DIR enables the DAC)
-    SP2:n     engineering/ingestion/sources/spin2-v55/spin2-v55-text.txt, line n (:1432 P_MINUS1_A, :1456-1515
-              the low-level mode and drive names, :1554 P_ADC, :1608 X_1P_1DAC1_WFBYTE, :1635 X_WRITE_ON)
+    SP2:n     engineering/ingestion/sources/spin2-v55/spin2-v55-text.txt, line n (:1429 P_OUTBIT_A, :1432 P_MINUS1_A,
+              :1456-1515 the low-level mode and drive names, :1554 P_ADC, :1608 X_1P_1DAC1_WFBYTE, :1635 X_WRITE_ON)
     Hint rows: the from-Chip study's part4-group1.md rows pad_input_thresholds (:14, arm TH, PARTLY),
               adc_per_pin_spread (:17, arm SN, PARTLY), adc_step_response_and_overdrive (:18, arm ST, NEW),
               dac_modes_resistance_and_full_scale (:24, arm DR, PARTLY), dac_pin_own_adc (:26, arm DO, PARTLY) and
               adc_input_resistance (:34, arm AR, NEW) (engineering/analysis/2026-12-01-from-chip-study/, a working
               record, untracked by design).  The hint texts are in
               engineering/ingestion/external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml (untracked).
+              part4-group3.md:33 (smart_pins_an_acknowledge_reaches_in_3, same folder) carries a hint that the
+              %0100 selector reads DIR AND OUT: a lead only (AUTHORITATIVE-SOURCES.md:492, :500), and no reading
+              R1 .. R6 of the RE-RUN FIX is that hint's claim.
+    Run records (this campaign's folder; not versioned: bench logs are git-ignored, analysis/ is a working
+              record)  bench/logs/headless_261215-160516.log (the run the RE-RUN FIX answers);
+              bench/logs/headless_261215-160422.log (BV-13, the same zeros on P41); analysis/BV-15.md and
+              analysis/BV-15-second-read.md (the two readings that voided TH's finder).
 
   WIRE LIST  (identical to the "# wire:" lines of bench/manifest-group-b.txt)
     # wire: P0 - P2
@@ -270,37 +320,46 @@
     sum) / 16 and Dn = 256 - (falling sum) / 16, in 1/16 code; H = U - Dn; a half is "inside" when it reads 0 at
     code 0 and 16 at code 255; the band (steps with a count strictly between 0 and 16) is printed.  All read
     on P2's own pad.  Rows (each RUNS times): PL bracket (Pin Logic, DS:1100); TF0 and TF1 (P0 held at $00 /
-    $FF, P2 Pin > $80); TN and TNP (P2's A = its own OUT bit, SD:3740, set to code >= K at each step: K = $80, and
-    $A0 rising / $60 falling); PS (Pin Schmitt, DS:1103); PD at D = $40, $80, $C0 (Pin > D, DS:1120); PC at R =
-    $40, $80, $C0 (Pin > Adj, DS:1106: P2's pad against P3's, P3 a 990 ohm DAC at R, HM:745); CF0 and CF1 (P0 held
-    at $00 / $FF, PC at R = $80).  Class boundaries 2 codes; values in DAC codes (VIO / 255 nominal per code).
+    $FF, P2 Pin > $80); TN and TNP, now diagnostics (P2's A = its own OUT bit, SD:3740, DIR low, set to code >= K
+    at each step: K = $80, and $A0 rising / $60 falling); PS (Pin Schmitt, DS:1103); PD at D = $40, $80, $C0 (Pin >
+    D, DS:1120); PC at R = $40, $80, $C0 (Pin > Adj, DS:1106: P2's pad against P3's, P3 a 990 ohm DAC at R,
+    HM:745); CF0 and CF1 (P0 held at $00 / $FF, PC at R = $80); then SN and SNP, the finder's stand-in (P1, no
+    wire, in Pin Logic with DIR high and fast drive, its OUT set to code >= K at each step, SD:3784-3787,
+    DS:1100, DS:1139; P2 in Pin Logic, DIR low, A = the relative -1 pin's read state, SD:3743, so P2's IN is
+    P1's pad, SD:3767; the same K as TN and TNP); then the diagnostic rows D1L, D1H, D1F (RE-RUN FIX above).
+    Class boundaries 2 codes; values in DAC codes (VIO / 255 nominal per code).
     BRACKET (control of PS, PD and PC, run first): PL reads 0 at code 0 and 16 at code 255 in both halves of every
       run (DS:2163, DS:1100, DS:1116, HM:897).
     BAND RULE: a run whose bands sum to more than 2 steps (PS both halves; PD / PC the three rising
       halves) is unresolved, and makes the reading INCONCLUSIVE.
     PS  outcomes  HYSTERESIS (H >= 2 codes, every run) / NO-HYSTERESIS (-2 < H < 2, every run) / OTHER (H <= -2,
                   every run) / INCONCLUSIVE.
-        + leg     TNP reads U = $A0, Dn = $60 exactly, inside, every run (SD:3740, SD:3767, CSV:384): the finder
-                  reads a known hysteresis (a digital stand-in on the same sweep and reader).
-        - leg     TN reads U = Dn = $80 exactly, inside, every run.
+        + leg     SNP reads U = $A0, Dn = $60 exactly, inside, every run (SD:3743, SD:3767, SD:3784-3787, DS:1100,
+                  CSV:384): the finder reads a known hysteresis (a digital stand-in on the same sweep, P2's IN, the
+                  same TESTP reads and reduction).
+        - leg     SN reads U = Dn = $80 exactly, inside, every run.
         control   the wire check; the bracket; PS's own route inside in every run (DS:2163, DS:1103).
         D2        NO-HYSTERESIS is an absence; the finder was checked only on the digital stand-in (+ leg).
     PD  outcomes  TRIP-OUTSIDE-SWEEP (the same D and half miss a rail end in every run) / INCONCLUSIVE (runs split
                   on it, or bands over 2 steps) / OFFSET-CONSTANT (max - min of U(D) - D <= 2 codes, every run) /
                   OFFSET-VARIES (> 2, every run) / INCONCLUSIVE (runs split).
         + leg     TF1: P0 at $FF, Pin > $80 reads 16 at all 512 steps, every run (DS:1120, DS:1147, DS:1116); and
-                  the finder's + leg (TNP).
-        - leg     TF0: P0 at $00 reads 0 at all 512 steps, every run; and the finder's - leg (TN).
+                  the finder's + leg (SNP).
+        - leg     TF0: P0 at $00 reads 0 at all 512 steps, every run; and the finder's - leg (SN).
         control   the wire check; the bracket; every PD row ran in every run.
     PC  outcomes  as PD, with U(R) - R: the offset of P2's pad against P3's, in codes of two ladders (P0's and
                   P3's), so a ladder mismatch is inside it.
-        + leg     CF1 reads 16 at all 512 steps, every run (DS:1106; P0 at $FF above P3 at $80); and TNP.
-        - leg     CF0 reads 0 at all 512 steps, every run; and TN.
+        + leg     CF1 reads 16 at all 512 steps, every run (DS:1106; P0 at $FF above P3 at $80); and SNP.
+        - leg     CF0 reads 0 at all 512 steps, every run; and SN.
         control   the wire check; the bracket; every PC row ran in every run.
     sub-reading PL's U and Dn per run, in per-mille of VIO nominal, and whether each lies inside the DS:2163 band
                   (codes 77 .. 178); PS's and PD's H per row.  Gate nothing.
+    diagnostic  the own-OUT rows TN, TNP, D1L, D1H, D1F and their reading R1 .. R6 (RE-RUN FIX above).  Gate
+                  nothing; no verdict reads them.
       not excluded  thresholds of P0 or other pins; P_SYNC_IO or inversion on the thresholds; sweep rate; the
-                  600 / 124 / 75 ohm DACs; the Adj family (BV-13).
+                  600 / 124 / 75 ohm DACs; the Adj family (BV-13); the stand-in reaches P2's IN through P1's pad
+                  and P2's A = pin - 1 selector, not through P2's own pad, so the finder checks the sweep, reads
+                  and reduction, not P2's input circuit.
 
   ARM ST  g1 adc_step_response_and_overdrive.
     P2's IN captured by the streamer, 1 pin to hub bytes, 8,192 samples, one per clock (SETXFRQ $8000_0000,
@@ -427,43 +486,46 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                       outcomes                                   + leg  - leg  control / D2
-    WIRE wire check P0 - P2        FOUND | NOT FOUND | CHECK FAILED           -      -      998-1007 / 1038-1045
-    WIRE suite gate, every arm     PASSED | FAILED                            -      -      753 / 756, 3595-3613
-    SN   g1 spread nulls, per pin  NULL-FIXED | NULL-FITS-RECIPROCAL-GAIN |   1852   1854   1840 / 1888-1922
-                                   NULL-MOVES-OTHERWISE                       (P0: 1853, 1855)
-                                   shift leg, the D2 of NULL-FIXED: P2 1877, P0 1878; null missing 1891-1902
-                                   route leg, the D2 of a missing null: P2 1866, P0 1867; gated at 1888
-                                   missing-null route leg (every gain): P2 1868, P0 1869; gated at 1888
-    DR   g1 dac Ro, per mode       AT-NOMINAL | LOWER-THAN-NOMINAL |          2165   2166   2164 / -
+    WIRE wire check P0 - P2        FOUND | NOT FOUND | CHECK FAILED           -      -      1075-1084 / 1115-1122
+    WIRE suite gate, every arm     PASSED | FAILED                            -      -      828 / 831, 3791-3809
+    SN   g1 spread nulls, per pin  NULL-FIXED | NULL-FITS-RECIPROCAL-GAIN |   1930   1932   1918 / 1966-2000
+                                   NULL-MOVES-OTHERWISE                       (P0: 1931, 1933)
+                                   shift leg, the D2 of NULL-FIXED: P2 1955, P0 1956; null missing 1969-1980
+                                   route leg, the D2 of a missing null: P2 1944, P0 1945; gated at 1966
+                                   missing-null route leg (every gain): P2 1946, P0 1947; gated at 1966
+    DR   g1 dac Ro, per mode       AT-NOMINAL | LOWER-THAN-NOMINAL |          2243   2244   2242 / -
                                    HIGHER-THAN-NOMINAL
-    DF   g1 dac full scale, mode   IN-DS-BAND | BELOW-DS-BAND | ABOVE-DS-BAND 2165   2166   2164 / -
-    DO   g1 dac pin own adc        SAMPLES-PIN | SAMPLES-INTERNAL-LEVEL |     2335   2336   2334 / 2345-2350
+    DF   g1 dac full scale, mode   IN-DS-BAND | BELOW-DS-BAND | ABOVE-DS-BAND 2243   2244   2242 / -
+    DO   g1 dac pin own adc        SAMPLES-PIN | SAMPLES-INTERNAL-LEVEL |     2413   2414   2412 / 2423-2428
                                    OTHER
-    AR   g1 adc input resistance   LOADS | NO-EXTRA-LOAD-RESOLVED |           2538   2539   2537 / 2538, 2558
+    AR   g1 adc input resistance   LOADS | NO-EXTRA-LOAD-RESOLVED |           2616   2617   2615 / 2616, 2636
                                    LOADS-BEYOND-RANGE | OTHER, per gain
-    PS   g1 thresholds Pin Schmitt HYSTERESIS | NO-HYSTERESIS | OTHER         2921   2922   2915, 2930 / 2950-2959
-    PD   g1 thresholds Pin > D     TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     2923   2924   2915, 2964 / -
-                                   OFFSET-VARIES                              (finder legs 2921, 2922)
-    PC   g1 pin-to-pin comparator  TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     2925   2926   2915, 2970 / -
-                                   OFFSET-VARIES                              (finder legs 2921, 2922)
-    ST   g1 overdrive, per OD row  NOT-SATURATED | NO-RETURN-WITHIN-W |       3472   3497   3469, 3470 / 3268-3282
-                                   RETURN-WITHIN-W                            (sat), finder hold ODH 3476, ODL 3479
-                                   finder late ODH 3477, ODL 3480; visibility ODX (for ODH) 3492, ODXU (ODL) 3493
-                                   bands: wd 3230, 3242, early we 3250; the early test of RETURN-WITHIN-W 3275
-                                   written / XFI 3465 (in control 3469); legs needed 3523-3525; verdicts 3503-3548
+    PS   g1 thresholds Pin Schmitt HYSTERESIS | NO-HYSTERESIS | OTHER         3116   3117   3110, 3125 / 3145-3154
+    PD   g1 thresholds Pin > D     TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     3118   3119   3110, 3159 / -
+                                   OFFSET-VARIES                              (finder legs 3116, 3117)
+    PC   g1 pin-to-pin comparator  TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     3120   3121   3110, 3165 / -
+                                   OFFSET-VARIES                              (finder legs 3116, 3117)
+    TH   own-OUT diagnostic        R1 .. R6, printed, gating nothing          -      -      - / class 2711, 2771-2786
+    ST   g1 overdrive, per OD row  NOT-SATURATED | NO-RETURN-WITHIN-W |       3668   3693   3665, 3666 / 3464-3478
+                                   RETURN-WITHIN-W                            (sat), finder hold ODH 3672, ODL 3675
+                                   finder late ODH 3673, ODL 3676; visibility ODX (for ODH) 3688, ODXU (ODL) 3689
+                                   bands: wd 3426, 3438, early we 3446; the early test of RETURN-WITHIN-W 3471
+                                   written / XFI 3661 (in control 3665); legs needed 3719-3721; verdicts 3699-3744
 
   RIG  (ONE BARE WIRE P0 - P2; nothing else on P0 .. P15)
     P0 wire end A: DAC source (SN, DR, TH, ST), ADC under test (SN, DO), reader with its own drive (AR); P1 meters
-    P0's read state (A = -1); P2 wire end B: ADC under test (SN, DR, DO, AR, ST), load (DR, DO, AR), threshold pin
-    (TH); P3 meters P2's read state and, in arm TH's PC rows, is P2's ADJ reference DAC (HM:745).  P0 .. P3 share one
-    VIO group.  Each run starts the engine in a fresh cog; it sets P0 .. P3 to DIR low then WRPIN #0 (one span,
-    SD:61, SD:3862, EF-012) before configuring its pins (smart pins in reset: WRPIN, WXPIN, then DIRH, SD:3854),
-    writes hub RAM only in its own block, the step results and the 1,024-byte capture buffer (results in one SETQ
-    block, then its done flag last), and stops itself after XSTOP, DIRL and WRPIN #0 on the span.  A stopped cog's
-    DIR and OUT no longer reach a pin (EF-105).  Cog 0 stops an engine that does not report within 100 ms (only the
-    cog COGINIT just returned), and at the end clears P0 .. P3 (PINCLEAR).  No lock is taken (a -d build holds lock
-    15, EF-218).  Nothing executes from hub RAM; the engine runs in cog RAM, loaded by COGINIT (EF-217).  Every
-    engine wait is a WAITX of a fixed 2 + D clocks (CSV:290), a WAITCT1 on a CT1 target, or a counted poll.
+    P0's read state (A = -1) and, in arm TH, drives the finder's stand-in (SN, SNP) and is the diagnostic's pin
+    (D1L, D1H, D1F) on its own unwired pad; P2 wire end B: ADC under test (SN, DR, DO, AR, ST), load (DR, DO,
+    AR), threshold pin and the stand-in's reader (TH); P3 meters P2's read state and, in arm TH's PC rows, is P2's
+    ADJ reference DAC (HM:745).  P0 .. P3 share one VIO group.  Each run starts the engine in a fresh cog; it sets
+    P0 .. P3 to DIR low then WRPIN #0 (one span, SD:61, SD:3862, EF-012) before configuring its pins (smart pins in
+    reset: WRPIN, WXPIN, then DIRH, SD:3854), writes hub RAM only in its own block, the step results and the
+    1,024-byte capture buffer (results in one SETQ block, then its done flag last), and stops itself after XSTOP,
+    DIRL and WRPIN #0 on the span.  A stopped cog's DIR and OUT no longer reach a pin (EF-105).  Cog 0 stops an
+    engine that does not report within 100 ms (only the cog COGINIT just returned), and at the end clears P0 .. P3
+    (PINCLEAR).  No lock is taken (a -d build holds lock 15, EF-218).  Nothing executes from hub RAM; the engine
+    runs in cog RAM, loaded by COGINIT (EF-217).  Every engine wait is a WAITX of a fixed 2 + D clocks (CSV:290), a
+    WAITCT1 on a CT1 target, or a counted poll.
 
   DEBUGGER (EF-057)
     DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
@@ -472,10 +534,12 @@
   HOW TO RUN
     1. Fit the one bare wire: P0 to P2.  USB serial connected (DEBUG on P62/P63).  No arm runs without the wire.
        Compile: pnut-ts -d test-bv-15-pad-analog-jumpered.spin2
-    2. Load to RAM with DEBUG enabled (the campaign's bench runner with manifest-group-b.txt, or pnut-term-ts).
-    3. Expected run time: about 4 s (an estimate: 90 meter engine runs of 1.8 to 10.5 ms, 42 sweep runs of about
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner with manifest-group-b.txt, or for the RE-RUN FIX
+       manifest-rerun-b.txt, or pnut-term-ts).
+    3. Expected run time: about 5 s (an estimate: 90 meter engine runs of 1.8 to 10.5 ms, 57 sweep runs of about
        6.1 ms, 75 capture runs of about 0.2 ms each with cog 0's pre-fill and reduction of about 30 ms, 312
-       wire-check runs with 20 us of settle each); about 209 report lines (an estimate).  The program ends by
+       wire-check runs with 20 us of settle each; the run of 2026-12-15 took 4.8 s); about 212 report lines (an
+       estimate: that run's 204 and the 8 lines the RE-RUN FIX adds).  The program ends by
        printing arm ST's VERDICT lines and the WIRE GATE line, then "--- end of report: N lines above ---", then
        after 100 ms "=== END ===" as its last line; it then idles.  Worst case: each arm stops at its first
        engine that does not report (100 ms each, and each wire check likewise), so failures add under 3 s; hang
@@ -553,7 +617,9 @@ CON ' ---- Pin Words (SD:3731: %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0) ----
   W_CMP             = P_COMPARE_AB                          ' M %0110 Pin > Adj (DS:1106)
   W_LVL             = P_LEVEL_A                             ' M %1100 Pin > D, D in M[7:0] (DS:1120)
   W_OB              = P_OUTBIT_A                            ' A = this pin's OUT bit (SD:3740)
-  W_MTR             = P_MINUS1_A | P_ADC                    ' A = pin - 1, %11000 (SD:3743, SD:4257)
+  W_OBF             = P_OUTBIT_A | P_HIGH_FLOAT | P_LOW_FLOAT ' A = this pin's OUT bit, float drive (DS:1147)
+  W_M1              = P_MINUS1_A                            ' Pin Logic, A = pin - 1's read state (SD:3743)
+  W_MTR             = P_MINUS1_A | P_ADC                   ' A = pin - 1, %11000 (SD:3743, SD:4257)
   X_CAP             = X_1P_1DAC1_WFBYTE | X_WRITE_ON | (PIN_B << 17) | CAP_N ' 1 pin -> hub bytes (SD:1372)
   ' the same words decoded by hand, checked against the composed ones before any arm
   H_PL              = $0000_0000
@@ -580,6 +646,8 @@ CON ' ---- Pin Words (SD:3731: %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0) ----
   H_CMP             = $000C_0000
   H_LVL             = $0018_0000
   H_OB              = $4000_0000
+  H_OBF             = $4000_3F00
+  H_M1              = $7000_0000
   H_MTR             = $7000_0030
   H_CAP             = $C084_2000
   XW_4K             = %00_1100          ' SINC2 sampling, 4096 clocks (SD:4264, Table 34)
@@ -597,7 +665,7 @@ CON ' ---- Engine Block and Results ----
   BK_LONGS          = BK_R0 + RN
   #0, RF_A, RF_B, RF_C, RF_D, RF_ST, RF_T0, RF_PRE, RF_POST, RF_F
   ' BK_OPT bit numbers, and their masks
-  #0, OB_AOUT, OB_ADIR, OB_BOUT, OB_BDIR, OB_COUT, OB_CDIR, OB_FRZ, OB_REL
+  #0, OB_AOUT, OB_ADIR, OB_BOUT, OB_BDIR, OB_COUT, OB_CDIR, OB_FRZ, OB_REL, OB_OPC
   O_AOUT            = 1 << OB_AOUT      ' pin a's OUT in setup
   O_ADIR            = 1 << OB_ADIR      ' pin a's DIR in setup
   O_BOUT            = 1 << OB_BOUT
@@ -606,6 +674,7 @@ CON ' ---- Engine Block and Results ----
   O_CDIR            = 1 << OB_CDIR
   O_FRZ             = 1 << OB_FRZ       ' arm TH: the DAC held at BK_V
   O_REL             = 1 << OB_REL       ' arm ST: WAITX #1 after the action (release twin)
+  O_OPC             = 1 << OB_OPC       ' arm TH: each step's OUT goes to pin c, not pin b (the stand-in's driver)
   ' engine paths and arm ST's actions
   #0, PT_ST, PT_AN, PT_SW, PT_CAP
   #0, AT_DRVL, AT_WA, AT_WB
@@ -638,10 +707,16 @@ CON ' ---- Arm Rows and Steps ----
   S_PC              = S_PD + 3
   S_CF0             = S_PC + 3
   S_CF1             = S_CF0 + 1
-  S_ROWS            = S_CF1 + 1
+  S_SN              = S_CF1 + 1         ' the finder's stand-in: P1 drives OUT, P2's A = pin - 1, K $80
+  S_SNP             = S_SN + 1          ' the same, K $A0 rising / $60 falling
+  S_D1L             = S_SNP + 1         ' diagnostic: P1's A = its own OUT bit, DIR low, P1 read
+  S_D1H             = S_D1L + 1         ' diagnostic: the same, DIR high, fast drive
+  S_D1F             = S_D1H + 1         ' diagnostic: the same, DIR high, float drive
+  S_ROWS            = S_D1F + 1
   #0, SV_U, SV_D, SV_E0U, SV_EHU, SV_EHD, SV_E0D, SV_NU, SV_ND, SV_TU, SV_TD, SV_TOT
   SN_SV             = 11
-  K_OFF             = 256               ' arm TH: K that no code reaches, so P2's OUT stays low
+  K_OFF             = 256               ' arm TH: K that no code reaches, so the stepped OUT stays low
+  #0, DG_FOL, DG_ZERO, DG_ONE, DG_OTH, DG_SPLIT, DG_NRUN  ' arm TH: the own-OUT diagnostic's classes
   ' arm ST capture rows; each gain has eight overdrive, step and visibility rows
   #0, C_E0, C_E13, C_EJ, C_ER, C_G, C_V, C_N, C_D, C_O
   #0, OK_H, OK_L, OK_N, OK_T, OK_TL, OK_S, OK_X, OK_XU, OK_ROWS
@@ -791,7 +866,7 @@ PRI words_ok() : bOk
   bOk &= W_1K5R == H_1K5R and W_1K5H == H_1K5H and W_150R == H_150R and W_15R == H_15R and W_FLR == H_FLR
   bOk &= W_D990 == H_D990 and W_D600 == H_D600 and W_D124 == H_D124 and W_D75 == H_D75
   bOk &= W_SCH == H_SCH and W_CMP == H_CMP and W_LVL == H_LVL and W_OB == H_OB and W_MTR == H_MTR
-  bOk &= X_CAP == H_CAP
+  bOk &= W_OBF == H_OBF and W_M1 == H_M1 and X_CAP == H_CAP
   ln_kh(string("WORDS (SD:3731) Pin Logic "), W_PL)
   ln_kh(string(", 15k "), W_15K)
   ln_kh(string(", float "), W_FLT)
@@ -817,6 +892,8 @@ PRI words_ok() : bOk
   ln_kh(string(", Pin > Adj "), W_CMP)
   ln_kh(string(", Pin > D "), W_LVL)
   ln_kh(string(", A OUT "), W_OB)
+  ln_kh(string(", A OUT float "), W_OBF)
+  ln_kh(string(", A -1 "), W_M1)
   ln_kh(string(", meter "), W_MTR)
   ln_kh(string("; streamer (SD:1372) "), X_CAP)
   ln_s(string("; equal to the hand-decoded words: "))
@@ -1487,6 +1564,7 @@ PRI print_predictions()
   say(string("  AR g1 ADC input load per gain (Rd nominal): LOADS (Rx printed) | NO-EXTRA-LOAD-RESOLVED (bound printed; D2: + leg) | LOADS-BEYOND-RANGE | OTHER | INCONCLUSIVE"))
   say(string("  PS g1 Pin Schmitt on a swept pad: HYSTERESIS (H >= 2 codes) | NO-HYSTERESIS (-2 < H < 2) | OTHER (H <= -2) | INCONCLUSIVE"))
   say(string("  PD g1 Pin > D at $40 $80 $C0, PC g1 Pin > Adj (P3 DAC) at $40 $80 $C0: TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT (spread <= 2 codes) | OFFSET-VARIES | INCONCLUSIVE"))
+  say(string("  PS / PD / PC finder legs: stand-in SN / SNP (P1 drives code >= K, P2 reads P1's pad by A = pin - 1); DIAGNOSTIC, gates nothing: own-OUT rows TN (P2), D1L / D1H / D1F (P1: DIR low / high fast / high float) read as R1 | R2 | R3 | R4 | R5 | R6"))
   ln_s(string("  ST g1 overdrive at 10x / 100x, per row ODH ODL, W = "))
   ln_d(ST_W)
   say(string(" clocks (a design window): NOT-SATURATED | NO-RETURN-WITHIN-W ([F + W, + 256) held; ODX / ODXU) | RETURN-WITHIN-W (within W + 28: 26 .. 230 there, 4 .. 28 in its first 32) | INCONCLUSIVE"))
@@ -2600,6 +2678,113 @@ PRI srow(sIdx, wbU, wbD, kU, kD, opt, lvl, wRef) | runIdx
     sw_an(sIdx, runIdx)
   swRun[sIdx] := TRUE
 
+PRI srow_x(sIdx, pinB, wordB, pinC, wordC, kU, kD, opt) | runIdx
+' Run one DAC sweep row RUNS times with the reader and pin c given, and keep each run's summary: the finder's
+' stand-in (P2 reads P1's read state, P1's OUT stepped by O_OPC) and the own-OUT diagnostics (P1 reads itself).
+'
+' @param sIdx - the sweep row
+' @param pinB - the reader pin (its IN counted at each step)
+' @param wordB - its WRPIN word, both halves
+' @param pinC - pin c (configured only when it is neither pin a nor pin b)
+' @param wordC - its WRPIN word
+' @param kU - the rising half's K (the stepped OUT = code >= K)
+' @param kD - the falling half's K
+' @param opt - O_* bits beyond pin a's DIR: O_BDIR, O_CDIR, O_OPC
+
+' Local Variables:
+' @local runIdx - run
+
+  if not bArmOk
+    return
+  cfg(PIN_A, W_D990, pinB, wordB, pinC, wordC)
+  gX := kU
+  gY := kD
+  repeat runIdx from 0 to RUNS - 1
+    fill_blk(PT_SW, 0, 0, O_ADIR | opt)
+    bytefill(@capBuf, $FF, SW_STEPS)
+    if start_wait() == FALSE
+      bArmOk := FALSE
+      return
+    sw_an(sIdx, runIdx)
+  swRun[sIdx] := TRUE
+
+PRI dg_class(sIdx) : cls | runIdx, c
+' The own-OUT diagnostic class of a sweep row read at K $80: FOLLOWS (U = Dn = $80 exactly, inside), READS-0 (0 at
+' all 512 steps), READS-1 (16 at all 512 steps), OTHER, each in every run; SPLIT when runs differ; NOT RUN.
+'
+' @param sIdx - the sweep row
+' @returns cls - DG_*
+
+' Local Variables:
+' @local runIdx - run
+' @local c - this run's class
+
+  if not swRun[sIdx]
+    return DG_NRUN
+  repeat runIdx from 0 to RUNS - 1
+    if inside(sIdx, runIdx) and sv(sIdx, runIdx, SV_U) == $80 * RD_N and sv(sIdx, runIdx, SV_D) == $80 * RD_N
+      c := DG_FOL
+    elseif sv(sIdx, runIdx, SV_TOT) == 0
+      c := DG_ZERO
+    elseif sv(sIdx, runIdx, SV_TOT) == SW_STEPS * RD_N
+      c := DG_ONE
+    else
+      c := DG_OTH
+    if runIdx == 0
+      cls := c
+    elseif c <> cls
+      return DG_SPLIT
+
+PRI dg_name(cls) : pName
+' The diagnostic class's printed name.
+'
+' @param cls - DG_*
+' @returns pName - its name
+
+  pName := lookupz(cls: string("FOLLOWS-OUT"), string("READS-0"), string("READS-1"), string("OTHER"), string("SPLIT"), string("NOT RUN"))
+
+PRI dg_report() | cT, cL, cH, cF
+' Print arm TH's own-OUT diagnostic: each row's class, then the pre-registered reading of the four together.  It
+' gates nothing.
+'
+
+' Local Variables:
+' @local cT - TN's class (P2, A = own OUT, DIR low: the first run's stand-in, repeated)
+' @local cL - D1L's (P1, DIR low)
+' @local cH - D1H's (P1, DIR high, fast drive)
+' @local cF - D1F's (P1, DIR high, float drive)
+
+  cT := dg_class(S_TN)
+  cL := dg_class(S_D1L)
+  cH := dg_class(S_D1H)
+  cF := dg_class(S_D1F)
+  ln_s(string("  DIAGNOSTIC own-OUT selector (SD:3740), K $80, each row FOLLOWS-OUT | READS-0 | READS-1 | OTHER (every run) | SPLIT, gates nothing: TN P2 DIR low "))
+  ln_s(dg_name(cT))
+  ln_s(string("; D1L P1 DIR low "))
+  ln_s(dg_name(cL))
+  ln_s(string("; D1H P1 DIR high fast "))
+  ln_s(dg_name(cH))
+  ln_s(string("; D1F P1 DIR high float "))
+  ln_s(dg_name(cF))
+  ln_out()
+  ln_s(string("  DIAGNOSTIC reading: "))
+  if cT == DG_FOL
+    say(string("R4 TN followed OUT: the first run's zeros did not repeat (intermittent, or a state of that run); TH's verdicts still rest on SN / SNP"))
+  elseif cT <> DG_ZERO
+    say(string("R6 TN neither repeated the zeros nor followed OUT: no reading; values above"))
+  elseif cL == DG_FOL
+    say(string("R5 the zeros repeat on P2 but P1 at DIR low followed OUT: the zero is P2's (its wire, P0's DAC on its pad, or the pin), not DIR low's in general"))
+  elseif cL <> DG_ZERO
+    say(string("R6 the zeros repeat on P2 but P1 at DIR low read otherwise: no reading; values above"))
+  elseif cH == DG_FOL and cF == DG_FOL
+    say(string("R1 the selector read 0 at DIR low (P2, P1) and followed OUT at DIR high (P1), fast or float drive, the same OUTNC writing OUT on every row; one board, a lead, not a cause"))
+  elseif cH == DG_FOL
+    say(string("R2 the selector followed OUT only with DIR high and the pad driven (D1F not FOLLOWS-OUT): not told apart here from a read of the driven output or pad"))
+  elseif cH == DG_ZERO and cF == DG_ZERO
+    say(string("R3 the selector read 0 in every state, DIR high included; the stand-in (SN, SNP) shows whether the same OUTNC sets OUT"))
+  else
+    say(string("R6 the zeros repeat at DIR low, the DIR-high rows read otherwise: no reading; values above"))
+
 PRI sw_an(sIdx, runIdx) | base, i, v, b, bPrev, u, d, nu, nd, tu, td, tot
 ' Reduce one run's counts: the trip code of each half by area, endpoints, noise band, crossings and total.
 '
@@ -2894,14 +3079,19 @@ PRI arm_th() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bPosC, bNegC, bInS, b
     srow(S_PC + i, W_CMP, W_CMP, K_OFF, K_OFF, 0, 0, W_D990 | (th_lvl(i) << 8))
   srow(S_CF0, W_CMP, W_CMP, K_OFF, K_OFF, O_FRZ, $00, W_D990 | ($80 << 8))
   srow(S_CF1, W_CMP, W_CMP, K_OFF, K_OFF, O_FRZ, $FF, W_D990 | ($80 << 8))
+  srow_x(S_SN, PIN_B, W_M1, PIN_MA, W_PL, $80, $80, O_CDIR | O_OPC)
+  srow_x(S_SNP, PIN_B, W_M1, PIN_MA, W_PL, $A0, $60, O_CDIR | O_OPC)
+  srow_x(S_D1L, PIN_MA, W_OB, PIN_MA, 0, $80, $80, 0)
+  srow_x(S_D1H, PIN_MA, W_OB, PIN_MA, 0, $80, $80, O_BDIR)
+  srow_x(S_D1F, PIN_MA, W_OBF, PIN_MA, 0, $80, $80, O_BDIR)
   wE := wire_check(string("end of arm TH"))
   if not bArmOk
     bLost := TRUE
   sw_line(string("  PL Pin Logic:"), S_PL)
   sw_line(string("  TF0 DAC $00, Pin > $80:"), S_TF0)
   sw_line(string("  TF1 DAC $FF, Pin > $80:"), S_TF1)
-  sw_line(string("  TN A = OUT, K $80:"), S_TN)
-  sw_line(string("  TNP A = OUT, K $A0 up / $60 down:"), S_TNP)
+  sw_line(string("  TN A = OUT, K $80 (diagnostic):"), S_TN)
+  sw_line(string("  TNP A = OUT, K $A0 up / $60 down (diagnostic):"), S_TNP)
   sw_line(string("  PS Pin Schmitt:"), S_PS)
   sw_line(string("  PD Pin > $40:"), S_PD)
   sw_line(string("  PD Pin > $80:"), S_PD + 1)
@@ -2911,15 +3101,20 @@ PRI arm_th() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bPosC, bNegC, bInS, b
   sw_line(string("  PC Pin > Adj, P3 at $C0:"), S_PC + 2)
   sw_line(string("  CF0 DAC $00, Pin > Adj at $80:"), S_CF0)
   sw_line(string("  CF1 DAC $FF, Pin > Adj at $80:"), S_CF1)
+  sw_line(string("  SN P2 A = P1, P1 OUT, K $80:"), S_SN)
+  sw_line(string("  SNP P2 A = P1, P1 OUT, K $A0 up / $60 down:"), S_SNP)
+  sw_line(string("  D1L P1 A = OUT, DIR low, K $80 (diagnostic):"), S_D1L)
+  sw_line(string("  D1H P1 A = OUT, DIR high fast, K $80 (diagnostic):"), S_D1H)
+  sw_line(string("  D1F P1 A = OUT, DIR high float, K $80 (diagnostic):"), S_D1F)
   bBr := sw_all(S_PL, SV_E0U, 0) and sw_all(S_PL, SV_E0D, 0) and sw_all(S_PL, SV_EHU, RD_N) and sw_all(S_PL, SV_EHD, RD_N)
   bBr := leg(bBr and gWordsOk, string("BRACKET PL: Pin Logic reads 0 at code 0 and 16 at code 255 in both halves, every run (DS:2163, DS:1100, DS:1116, HM:897); words"))
   bPosS := TRUE
   bNegS := TRUE
   repeat runIdx from 0 to RUNS - 1
-    bPosS &= inside(S_TNP, runIdx) and sv(S_TNP, runIdx, SV_U) == $A0 * RD_N and sv(S_TNP, runIdx, SV_D) == $60 * RD_N
-    bNegS &= inside(S_TN, runIdx) and sv(S_TN, runIdx, SV_U) == $80 * RD_N and sv(S_TN, runIdx, SV_D) == $80 * RD_N
-  bPosS := leg(bPosS and swRun[S_TNP], string("PS, PD and PC finder + leg (digital stand-in): TNP reads U $A0, Dn $60 exactly (H 64), inside, every run (SD:3740, SD:3767, CSV:384)"))
-  bNegS := leg(bNegS and swRun[S_TN], string("PS, PD and PC finder - leg (digital stand-in): TN reads U = Dn = $80 exactly (H 0), inside, every run (SD:3740, SD:3767, CSV:384)"))
+    bPosS &= inside(S_SNP, runIdx) and sv(S_SNP, runIdx, SV_U) == $A0 * RD_N and sv(S_SNP, runIdx, SV_D) == $60 * RD_N
+    bNegS &= inside(S_SN, runIdx) and sv(S_SN, runIdx, SV_U) == $80 * RD_N and sv(S_SN, runIdx, SV_D) == $80 * RD_N
+  bPosS := leg(bPosS and swRun[S_SNP], string("PS, PD and PC finder + leg (digital stand-in): SNP, P2 reading P1's pad (A = pin - 1) as P1 drives code >= K, reads U $A0, Dn $60 exactly (H 64), inside, every run (SD:3743, SD:3767, SD:3784-3787, DS:1100, CSV:384)"))
+  bNegS := leg(bNegS and swRun[S_SN], string("PS, PD and PC finder - leg (digital stand-in): SN reads U = Dn = $80 exactly (H 0), inside, every run (SD:3743, SD:3767, SD:3784-3787, DS:1100, CSV:384)"))
   bPosD := leg(sw_all(S_TF1, SV_TOT, SW_STEPS * RD_N), string("PD + leg: TF1, DAC $FF, Pin > $80 reads 16 of 16 at all 512 steps, every run (DS:1120, DS:1147, DS:1116)"))
   bNegD := leg(sw_all(S_TF0, SV_TOT, 0), string("PD - leg: TF0, DAC $00, Pin > $80 reads 0 at all 512 steps, every run (DS:1120, DS:1147, DS:1116)"))
   bPosC := leg(sw_all(S_CF1, SV_TOT, SW_STEPS * RD_N), string("PC + leg: CF1, P0 at $FF above P3 at $80, Pin > Adj reads 16 of 16 at all 512 steps, every run (DS:1106, HM:745, DS:1116)"))
@@ -2954,7 +3149,7 @@ PRI arm_th() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bPosC, bNegC, bInS, b
       elseif nH == RUNS
         ln_s(string("HYSTERESIS (H >= 2 codes in every run)"))
       elseif nN == RUNS
-        ln_s(string("NO-HYSTERESIS (-2 < H < 2 codes in every run; the finder was checked only on the digital stand-in TNP / TN)"))
+        ln_s(string("NO-HYSTERESIS (-2 < H < 2 codes in every run; the finder was checked only on the digital stand-in SNP / SN)"))
       else
         ln_s(string("INCONCLUSIVE (runs split between classes; values above)"))
       t_hs(S_PS, 0)
@@ -2978,6 +3173,7 @@ PRI arm_th() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bPosC, bNegC, bInS, b
   ln_s(string("  sub-reading PL Pin Logic, U and Dn in per-mille of VIO (nominal), inside the DS:2163 band (codes 77 .. 178):"))
   t_hs(S_PL, 1)
   ln_out()
+  dg_report()
   say(string("  TH values: N = 1 board, Rev C; P2's pad only; 1 DAC code = VIO / 255 nominal; DAC linearity and offset unstated, so codes, not volts"))
 
 ' ---------------------------------------------------------------------------
@@ -3725,6 +3921,9 @@ mwait           mov     e_pl, ##MPOLL_N
 
 ' arm TH: the DAC on pin a stepped 0 .. 255 .. 0; pin b's IN counted at each step into the hub buffer
 p_sw            mov     e_ptr, e_buf
+                mov     e_po, e_pb              ' the pin whose OUT each step sets: pin b, or with
+                testb   e_opt, #OB_OPC  wc      ' O_OPC pin c (the stand-in's driver)
+        if_c    mov     e_po, e_pc
                 mov     e_code, #0
                 mov     e_kk, e_x
 .up             call    #sw_step
@@ -3746,7 +3945,7 @@ sw_step         mov     e_lvl, e_code
                 or      e_lvl, e_wa
                 wrpin   e_lvl, e_pa             ' the DAC level in M[7:0] (SD:3790)
                 cmp     e_code, e_kk    wc      ' C = code < K
-                outnc   e_pb                    ' pin b's OUT = code >= K (TN, TNP; elsewhere K 256: OUT stays low)
+                outnc   e_po                    ' that pin's OUT = code >= K (K 256: OUT stays low)
                 waitx   ##SW_SETTLE
                 mov     e_n, #0
                 mov     e_cnt, #RD_N
@@ -3875,6 +4074,7 @@ e_sb            res     1
 e_va            res     1
 e_vb            res     1
 e_pl            res     1
+e_po            res     1
 
 {{
  -----------------------------------------------------------------------------------------------

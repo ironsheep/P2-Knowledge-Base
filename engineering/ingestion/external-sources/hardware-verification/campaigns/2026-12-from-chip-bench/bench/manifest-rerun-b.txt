@@ -1,8 +1,16 @@
-# Group B re-runs: empty on purpose. A line is added here only when the analysis voids an arm of a Group B
-# program and the program's source has been fixed. Add one line per fixed program, in the form
+# Group B re-runs. A line is added here only when the analysis voids an arm of a Group B program and the
+# program's source has been fixed, in the form
 #   <source> <timeout-s> <expect>
-# with the program's hang limit from manifest-group-b.txt. Run it with the Group B wires still fitted, as:
+# with the program's hang limit from manifest-group-b.txt. Run it with the Group B wire still fitted, as:
 #   bash run-bench.sh manifest-rerun-b.txt -p <serial>
 # (<serial>: the PropPlug the groups ran on.)
-# When a line is added, copy the "# wire: P<a> - P<b>" lines from manifest-group-b.txt's header into this file's
-# header, so the runner prints and records the wire list for this run too.
+#
+# Wire list, copied from manifest-group-b.txt (identical to BV-15's WIRE LIST block). The runner prints and records
+# it for this run. One bare wire, P0 to P2; nothing else on P0 .. P15; P1 and P3 have no wire.
+# wire: P0 - P2
+#
+# BV-15, fixed (analysis/BV-15.md voided arm TH's PS, PD and PC: its finder legs TN / TNP read 0 at every step,
+# logs/headless_261215-160516.log lines 141-142, 153-154). The finder legs now use P1, which has no wire, driven
+# as a plain output and read by P2 through its relative -1 pin; TN / TNP and three P1 rows are printed as a
+# diagnostic. Every other arm is unchanged and runs again. The hang limit is Group B's, 30 s.
+../tests/test-bv-15-pad-analog-jumpered.spin2 30 END
