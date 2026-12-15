@@ -5,7 +5,7 @@ archive section at closeout.
 
 > **2026-06-19 — v1.0.1 content-fix cycle in progress** (grounding audit
 > `audit/streamer-grounding-audit-2026-06-19.md`; plan
-> `engineering/planning/streamer-grounding-audit-fix-plan-2026-06-19.md`). That cycle
+> `engineering/history/sprints/streamer-grounding-audit-fix-plan-2026-06-19.md`). That cycle
 > covers **content only** (code-compile sweep, pin/DAC table transposition, semantics,
 > LOW polish) and a single Forge render to verify those fixes landed.
 > **The visual review below — diagram render-audit, Tier-3 candidates, emoji
@@ -66,11 +66,4 @@ technical correctness):
   re-rendered or re-audited here. This is the drift signal `document-audit` drains on this guide's
   next pass, after documentation work resumes (suspended 2026-10-15).
 
-- [x] **§15.1 VGA sync/blank technique — FIXED 2026-06-03.** Rewritten against the reference driver (Eric R. Smith / Total Spectrum Software, OBEX 2847, `vga_tile_driver.spin2`). Now: sync/porch/blank use **`$7F01_0000` = `X_IMM_1X32_4DAC8 | X_DACS_3_2_1_0`** (immediate DAC-level output; S = `#0` blank / `#1` hsync-active), **VSYNC is a separate `DRVNOT` pin toggle**, and the §15.1 prose/hardware were corrected from "composite sync" to separate H/V sync. The old `$F080_0000` (a capture mode) and the streamer-folded-sync model are gone. Driver source is local-only at `NO-COMMIT/OB2847/` (gitignored; Total Spectrum © 2019-2020).
 - [x] **Emoji markers (⚠️ 💡 🔧)** — POLICY RESOLVED 2026-06-03: `voice-guide.md` §3 ("Enhancement Markers") explicitly prescribes these; they are by-design and family-consistent with the live PASM2 manual. Build-render watch remains: confirm they render on the Forge build; fallback = symbol mapping (`\warningmarker = \blacktriangle`) if they box.
-- [x] **Upstream KB defects** — DONE: applied in **KB v1.6.2** (F-016…F-022; F-019 split, F-022 new). Manual synced to the corrected KB on 2026-06-03: DDS/Goertzel frequency → `$8000_0000` (2³¹) at §10.6/§17.1/§17.2, SINC2 amplitude → ±10, Goertzel bitstream sum → −3..+3, Appendix A + B completed to all 56 mode symbols.
-- [x] **RE-AUDIT AGAINST HEAD — KB v1.20.0 (2026-09-20) — DONE 2026-09-21.** The deep re-audit ran against KB HEAD, not just the two flagged sites: 43 manual findings (9 CRITICAL) resolved in v1.1.2, plus TWO findings that inverted — the manual was right and the KB was wrong, filed as F-445 (clkfreq at hub $44, nine KB files said $14) and F-446 (colorspace converter wrongly placed in the streamer's RGB path). Report: `audit/periodic-audit-2026-09-21.md`. Original text follows.
-  **RE-AUDIT AGAINST HEAD — KB v1.20.0 (2026-09-20).** Two claims this manual teaches were corrected in the KB this release, and the drift is real, not theoretical:
-  - **§ `X_ALT_ON` SPI advice (`streamer-body.md:1027`)** — *"Use MSB-first (`X_ALT_ON`) for SPI protocols that transmit MSB first"*, with no scope. `X_ALT_ON` is the `%a` bit and reorders bits WITHIN a sub-byte group, so it reaches only the 1/2/4-bit modes. An 8-bit-per-transfer SPI capture has no sub-byte grouping for it to reorder, so the advice does not do what a reader building one would expect. Corrected on `architecture/streamer/pin-selection.yaml` (`alt_bit_order.scope_warning`).
-  - **The `+` composition idiom (`streamer-body.md:1128`)** — `mode := X_IMM_32X1_1DAC1 | X_PINS_ON | X_ALT_ON + spi_pin<<17 + 8` mixes `|` and `+` in the line a reader copies. For *this* mode the pin field is free so it likely assembles the same (the shape VO-J-004's test D found vacuous), but the IDIOM is the one EF-065/F-309 proved fires in the 8-pin family: an unaligned base CARRIES into the mode field when added, silently selecting a different mode at a different pin group. The KB's own symbols example was rewritten to `|` throughout this release.
-  Flagged by `release-yamls` §8 at the v1.20.0 publish. Not re-rendered or re-audited here — this is the drift signal `document-audit` drains on this manual's next pass.
