@@ -1446,7 +1446,7 @@ gives "ISP Hub75 Matrix Driver" and `.../isp-hub75-matrix-driver/`. Which is cur
 
 The v1.26.0 delta (504 YAMLs, `git diff --name-only v1.25.5 v1.26.0 -- deliverables/ai/P2`) reaches the
 declared sources of every live document with KB sources. The sites were recorded as the YAML changes were
-made, in `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (one row per master file:line). The seven
+made, in `engineering/history/sprints/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (one row per master file:line). The seven
 documents that file did not name were surveyed on 2026-11-10 by a read-only agent: descriptor sources
 intersected with the delta, then the masters grepped. Every hit below was hand-checked at its lines. Each
 row is a **re-audit-against-HEAD** signal for that document's next pass. Documentation work is suspended

@@ -20,6 +20,24 @@ about it are housekeeping and **never** gate a publication or hold a correction 
 
 ---
 
+## 33 tracked files match an ignore rule — OPEN
+
+Carried from the 2026-12-15 skills reconcile; recorded here 2026-12-16 by «#552».
+`git ls-files -ci --exclude-standard` lists 33. Most look deliberately force-added, but none is
+documented as an exception:
+- 12 released source ZIPs in `deliverables/documents/DOCs/` and the IOSP `examples-library.zip`
+  (`*.zip`, `.gitignore:235`);
+- 10 app-note `audit/` release-gate and fan-out records (`.gitignore:220`);
+- the developer-docs privacy-guide PDF (`*.pdf`);
+- 2 `*-v2.md` ingestion files, 1 `*-SOURCE.md` workspace draft, the forge interactive-testing
+  README, and 2 YAMLs under `engineering/operations/archive/`;
+- 3 under the Debug Window and deSilva manuals' `drafts/` folders.
+
+For each class, decide whether it is a deliberate tracked exception (re-include it in
+`.gitignore` with a `!` rule, as the change-set audits are) or done work that leaves version
+control (`git rm --cached`; the 2026-12-15 rule). Cross-cutting, because it sits in the shared
+`.gitignore`.
+
 ## Each example's Purpose is hand-copied into the examples README and Appendix A — OPEN
 
 Raised 2026-10-01 by the «#368» altitude review. A Purpose sentence lives in `PURPOSES.md` (now the
