@@ -1352,10 +1352,10 @@ not restate it.
 sentences. Erratum.
 
 **Evidence tier:** the three documents read directly, plus the accepted bench entry `EF-128`. ·
-**Reached our KB?** Serves "at least four" and names the five: `architecture/cog.yaml:15,18,167`,
-`language/pasm2/concepts/cog_hub_execution.yaml:62`, `language/pasm2/concepts/skipf_branching.yaml:92,114`,
-`language/spin2/integration/spin2-pasm2-integration.yaml:414`; grepped 2026-11-13, Phase 2 settles
-the wording. Found by the evidence-trust study (row 35); filed 2026-11-13 («#479»).
+**Reached our KB?** Yes: serves "at least four" and names the five at 15 locations in 6 files,
+listed in F-657 (`engineering/operations/P2KB-CORRECTION-FINDINGS.md`, class search re-run
+2026-12-16), which carries the fix in the held batch. A reader of the packed KB took the five as a
+second valid figure (2026-12-07; F-657). Found by the evidence-trust study (row 35); filed 2026-11-13 («#479»).
 
 **Further sides (conflict sweep topic 2, 2026-11-27).** The clock tables price a taken branch at 4, on the
 Silicon Doc's side when read by their own key: the instruction CSV (`…Sheet1.csv:426` `JMP #{\}A` `4`;

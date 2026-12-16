@@ -14,7 +14,7 @@ measured.
 
 ## What is here
 
-`ls -A` lists seven entries; `.DS_Store` is a Finder artifact and not an input. The other six:
+`ls -A` lists ten entries; `.DS_Store` is a Finder artifact and `README.md` is this file. The other eight:
 
 | Item | Tracked? | What it is |
 |---|---|---|
@@ -24,8 +24,13 @@ measured.
 | `p2kb-findings-2026-11.yaml` | **untracked** | The first draft of the November findings, 14 items. The package below carries all of them. |
 | `p2kb-findings-2026-11/` | **untracked** | The November findings package: `p2kb-findings-2026-11.yaml` (2 corrections and 25 findings, checked against KB v1.26.0), `bench/` (the bench programs each item names), `silicon/` (what the P2 Edge printed), `README.md`. |
 | `p2kb-findings-2026-11-complete.yaml` | **untracked** | The complete findings file, 153 items (24 Nov 2026). |
+| `p2kb-correction-2026-12-07-branch.yaml` | **untracked** | One correction (7 Dec 2026): the first instruction after a branch takes at least four clocks, not five. A forum reader quoted the KB's line (v1.26.0, as packed in Propeller Bench); the file carries Chip Gracey's reply and the 13 places it found. |
+| `p2kb-findings-2026-12-11-psram.yaml` | **untracked** | Three findings (11 Dec 2026) from a PSRAM driver that ran on a P2 Edge but stalled in Propeller Bench's simulator: `_RET_` on `PUSH`/`POP`, `P_SYNC_IO` and a smart pin's output, and a `WRPIN` with DIR high in transition mode. Two carry Chip's own measurements (20 and 200 MHz); one rests on the Verilog and the driver. |
 
-The four untracked items stay untracked by Stephen's standing instruction: they are someone else's working
+Both December files say Propeller Bench packs this Knowledge Base and keeps its own corrections to its copy
+(`tools/kb-corrections.js`), so a fix we serve reaches its users only when it repacks.
+
+The six untracked items stay untracked by Stephen's standing instruction: they are someone else's working
 material, read here, not republished. Do not stage them.
 
 **Not saved here.** The cover note names two more attachments that were never saved to this folder
@@ -61,3 +66,12 @@ document conflict a Parallax revision (`engineering/analysis/2026-12-01-from-chi
 A cross-check of those 82 against the accepted bench ledger (2026-12-01,
 `engineering/analysis/2026-12-01-from-chip-study/bench-crosscheck.md`) found one already answered (EF-123) and 17
 partly answered, so **81** owe a bench run. They are the input to a bench-visit plan, written after this sprint.
+
+**The December files** («#557», 2026-12-16), each item chased to the documents, the ledger and every served line:
+
+| Item | Where it went |
+|---|---|
+| branch: four, not five (`p2kb-correction-2026-12-07-branch.yaml:19`) | Already held: erratum E-035 (the documents disagree), bench EF-128 (a taken branch plus a NOP: 6 clocks, which a first instruction of at least five cannot give) and F-657 (15 served locations, the file's 13 among them; the reader's report added). No new entry. |
+| `_RET_` on `PUSH`/`POP` (`p2kb-findings-2026-12-11-psram.yaml:16`) | G-053 and VO-J-180: no document states it, and the served `_RET_` rule read as written predicts the opposite. |
+| `P_SYNC_IO` and a smart pin's output (`:34`) | G-054 and VO-J-181: the Datasheet names the bit "IN/OUT", Live or Clocked, and says no more; EF-364's one clock is not yet placed on either side. The file's "input too" differs from EF-362 (no shift on an Adj input); reported, not reconciled. |
+| `WRPIN` with DIR high, transition mode (`:55`) | VO-J-182: the Silicon Doc calls it unpredictable (`silicon-doc-text.txt:3856`); whether it is repeatable is a bench question, and serving the answer is a separate decision. |
