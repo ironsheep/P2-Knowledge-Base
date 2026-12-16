@@ -6,7 +6,7 @@ Outstanding work items. Sweep completed items into a dated archive at closeout.
   the LOGIC window's plot-area width and no-POS overlap (`opus-master/ch06-logic.md:88-90`, and the
   ch14 multi-window PASM example), and removed the "no protocol decoding" statement the KB had carried
   (`ch06-logic.md:9-11,413-416,452-453`). The rows are in
-  `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (Manual = Debug Window manual). Flagged by
+  `engineering/history/sprints/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (Manual = Debug Window manual). Flagged by
   `release-yamls` §8 at the v1.26.0 publish: not re-rendered or re-audited here. This is the drift
   signal `document-audit` drains on this manual's next pass, after documentation work resumes
   (suspended 2026-10-15).
@@ -44,6 +44,10 @@ into the Forge inbox/assets/.
 ---
 
 ## PDF Review Cycle — opened 2026-06-08 (GATHERING; do not fix until list complete)
+
+**Closed (noted 2026-12-16):** this is the gathering record of the same R1–R5 the section above
+marks DONE and render-verified; the resolutions below are what that section implemented. Kept
+for history until the next sweep moves both to the archive.
 
 Stephen is reviewing the first production PDF, feeding findings one at a time. Gather
 all → discuss → resolve as a batch → re-render once (document-finalize discipline).
@@ -104,6 +108,13 @@ block *design* (relabel only).
 
 
 ## Platform migration + content-conversion proof batch (opened 2026-06-07, IN PROGRESS)
+
+**Unexplained (noted 2026-12-16):** the heading says IN PROGRESS with "3 remain", yet items 5, 6
+and 7 below each read DONE and the manual has released since (roster: 1.1.5). Item 5's TERM
+sub-item still reads "Awaiting Stephen's nod", and the re-stage and Git notes at the end
+describe a June working state. Nothing records whether the nod was given or the batch closed.
+Item 7's forge DECISION NEEDED sits inside its own "superseded — kept for history" block, so it
+is not open. To be assessed at this manual's next pass, not closed on a guess.
 
 Debug Window migrated to the shared platform stack (twin) and put through Stephen's PDF
 proof. The migration revealed that a platform migration is ALSO a content-convention

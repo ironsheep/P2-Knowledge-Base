@@ -2,7 +2,7 @@
 
 **Prepared for:** one batched PNut / `pnut-term-ts` session (Stephen-gated, task #194).
 **Prepared by:** Claire (task #193 PREP).
-**Sprint:** fleet-release · plan `engineering/planning/FLEET-RELEASE-EXECUTION-SPRINT-PLAN-2026-07-10.md`.
+**Sprint:** fleet-release · plan `engineering/history/sprints/FLEET-RELEASE-EXECUTION-SPRINT-PLAN-2026-07-10.md`.
 
 > **UPDATE 2026-07-11 evening (Claire) — batch essentially DONE:** two hardware passes today
 > captured everything on this list. Morning run (03:55–04:42) captured **A1–A4, A8–A14, B2**;
