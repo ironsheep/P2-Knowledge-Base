@@ -1,0 +1,19 @@
+# Re-run 4: the clauses re-run 3 and re-run C could not settle. A line is added here only when both readers named
+# the gap, the program was changed, and the change was reviewed to READY (rig-review/RERUN-C.md, rig-review/<BV>.md).
+#   <source> <timeout-s> <expect>
+# Run it as the FIRST command after a power-cycle of the board (the pn rig's as-found filter cells read the state
+# the previous program left, and are valid only on a fresh power-up):
+#   bash run-bench.sh manifest-rerun-4.txt -p <serial>
+# No "# wire:" lines. The P0-P2 wire may stay fitted: none of these touches P0-P3 or P32 and above.
+# A runner PASS means the program reached its end line, not that it measured; the verdict is read from the log.
+#
+# EF-225 (N=3, 5 at taps 5..7), EF-226 (tap 0 four lengths; tap 3 filt1..3), EF-227 (as-found = Table 30): arms
+# restored from the 2026-11 Visit-2 program onto P4-P15. MUST run first after the power-cycle.
+../../2026-11-evidence-trust/tests/test-evidence-trust-pn-filter-lag-wrap-order.spin2 300 END
+# EF-095 4-pin ceiling and filter skew: gate O shifted the WYPIN against a free-running 64-clock grid (SD:3991), so
+# it never changed edge parity; the shift now moves the sampler, and each try prints its first edge.
+../../2026-10-p2kb-close-out/tests/test-vo-j-005r-streamer-capture-ceiling-and-skew.spin2 60 END
+# BV-11: every engine read its block one long early (SETQ ignores the PTRA index, SD:3283); register-pointer read.
+../tests/test-bv-11-async-serial.spin2 120 END
+# BV-12: the same defect in all five engines; pin probe now really tests P4/P10/P6/P12.
+../tests/test-bv-12-adc-internal.spin2 30 END

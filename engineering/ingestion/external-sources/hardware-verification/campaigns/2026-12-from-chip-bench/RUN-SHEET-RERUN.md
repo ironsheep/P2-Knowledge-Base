@@ -143,3 +143,32 @@ bash run-bench.sh manifest-rerun-c.txt -p P6yh4spg
 **Time.** Command 1 about 2–4 minutes (BV-05 about 45 s, BV-11 up to 120 s). Command 2 about 4–8 minutes (pn about
 150 s; test50 about 1 s on its expected path, up to 300 s if it times out). A runner PASS means only that a program
 reached its end line: several rigs also end on their abort paths. The verdict is read from the log.
+
+## Re-run 4: four programs, one command, after a power-cycle (2026-12-15)
+
+Both readers read every re-run 3 and re-run C log. Four gaps remain, each fixed and reviewed to READY:
+
+- **BV-11 and BV-12.** Every engine read its parameter block with `SETQ` + `RDLONG reg, PTRA[index]`; under SETQ the
+  index is ignored (Silicon Doc :3283; KB `setq_block_ops.yaml`), so every register took the long one place early.
+  That wrote the capture to hub $00 (BV-11) or $04 (BV-12) and gave BV-12 pin 0 for every arm. BV-08 had the same
+  defect and was cured in re-run 3. The P0-P2 wire never saw P0 and P2 driven to opposite levels (BV-12 round 8).
+- **The P-N filter-lag rig.** EF-225 (N=3, 5 at taps 5..7), EF-226 (tap 0, four lengths; tap 3 for filt1..3) and
+  EF-227 (as-found = Table 30) came from the 2026-11 Visit-2 version on P32-P35; those arms are restored on P4-P15.
+- **vo-j-005r.** Gate O shifted the WYPIN against the smart pin's free-running 64-clock grid (SD:3991), which never
+  changes edge parity; the shift now moves the sampler, and each try prints its first edge.
+
+**Power-cycle the board first.** The P-N rig's as-found cells (EF-227) read the filter state the previous program
+left; they are valid only as the first program after power-up. The rig prints that it cannot check this itself.
+
+| Program | `.bin` bytes | Pins | Hang limit | Entries / why |
+|---|---|---|---|---|
+| `test-evidence-trust-pn-filter-lag-wrap-order` (2026-11) | 32,118 | P4–P15 | 300 s | EF-225, 226, 227; runs first |
+| `test-vo-j-005r-streamer-capture-ceiling-and-skew` (2026-10) | 23,666 | P16–P31 | 60 s | EF-095 4-pin and skew |
+| `test-bv-11-async-serial.spin2` (`tests/`) | 30,819 | P4, P5 | 120 s | block-read fix |
+| `test-bv-12-adc-internal.spin2` (`tests/`) | 37,415 | P4–P15 | 30 s | block-read fix in five engines |
+
+```
+bash run-bench.sh manifest-rerun-4.txt -p P6yh4spg
+```
+
+**Time.** About 4–6 minutes (the P-N rig about 175 s). The P0–P2 wire may stay fitted.

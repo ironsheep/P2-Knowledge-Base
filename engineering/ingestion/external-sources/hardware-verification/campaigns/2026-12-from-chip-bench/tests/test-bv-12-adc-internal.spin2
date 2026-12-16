@@ -291,20 +291,20 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm    row                       outcomes                                  + leg  - leg  control / D2
-    Y      VO-J-092 raw WYPIN Y      AS-SD | X-PERIOD | OTHER |                1601   1600   1599 / 1506, 1510
-                                     NO-WINDOW-IN-LIMIT, per Y; summary        (- leg = control rows; twin gate 1504)
-    CAP-T  capture control F, L      held | FAILED; gates F and L              -      -      1686
-    F      g5-9 first IN rise        KNEE-AT-F | HIGH-FROM-FIRST-READ |        1748   1749   1747 / 1770
-                                     NOT-RAISED-IN-SWEEP | OTHER               (twin gate 1743)
-    L      g5-9 early acknowledge    CLEARS-BEFORE-KNEE | CLEARS-FROM-KNEE |   1837   1838   1836 / 1872
-                                     CLEARS-AFTER-KNEE | CLEARED-THROUGHOUT |  (twin gate 1832)
+    Y      VO-J-092 raw WYPIN Y      AS-SD | X-PERIOD | OTHER |                1588   1587   1586 / 1493, 1497
+                                     NO-WINDOW-IN-LIMIT, per Y; summary        (- leg = control rows; twin gate 1491)
+    CAP-T  capture control F, L      held | FAILED; gates F and L              -      -      1673
+    F      g5-9 first IN rise        KNEE-AT-F | HIGH-FROM-FIRST-READ |        1735   1736   1734 / 1757
+                                     NOT-RAISED-IN-SWEEP | OTHER               (twin gate 1730)
+    L      g5-9 early acknowledge    CLEARS-BEFORE-KNEE | CLEARS-FROM-KNEE |   1824   1825   1823 / 1859
+                                     CLEARS-AFTER-KNEE | CLEARED-THROUGHOUT |  (twin gate 1819)
                                      NOT-CLEARED-IN-SWEEP | OTHER
-    D      g1 counter starts at DIR  STARTS-AT-DIRH | FOLLOWS-SETUP | OTHER,   2114   2115   2113 / 2140
-           (SINC2 filtering, 64)     each against B (TOGETHER's KD)            (CAP-S 2105; twin gate 2135)
-    S3/S2  g1 sinc3 integrators      FIRST-REPORT-REPEATS |                    2282   2283   2281 / 2289
+    D      g1 counter starts at DIR  STARTS-AT-DIRH | FOLLOWS-SETUP | OTHER,   2101   2102   2100 / 2127
+           (SINC2 filtering, 64)     each against B (TOGETHER's KD)            (CAP-S 2092; twin gate 2122)
+    S3/S2  g1 sinc3 integrators      FIRST-REPORT-REPEATS |                    2269   2270   2268 / 2276
                                      FIRST-REPORT-DIFFERS
-    SP     g1 per-pin spread         PINS-DIFFER | PINS-OVERLAP, per           2549   2550   2548 / 2462
-                                     reference                                 (bracket 2546)
+    SP     g1 per-pin spread         PINS-DIFFER | PINS-OVERLAP, per           2536   2537   2535 / 2449
+                                     reference                                 (bracket 2533)
     C      g5-26 RDPIN / RQPIN WC    printed only                              -      -      -
 
   RIG  (BARE BOARD -- NOTHING ATTACHED; P4-P15; the single-pin arms use P4, P5, P8, P10)
@@ -330,11 +330,12 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-12-adc-internal.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: under 5 s (at most 360 rows, 1,080 engine runs, the longest run under 2 ms); about 230
-       report lines (an estimate).  The program ends by printing arm C's lines, then "--- end of report: N lines
-       above ---", then after 100 ms "=== END ===" as its last line; it then idles.  Worst case: each arm stops
-       at its first engine that does not report (10 x 100 ms with the probe), failures add ~1 s; hang limit 30 s: no
-       "=== END ===" within 30 s = a hang.
+    3. Expected run time: not measured with correct parameters (at most 360 rows, 1,080 engine runs; every wait is
+       bounded: a WAITSE1 times out at 40,000 clocks, arm S about 5.4 ms and arm C about 4 ms a run on a dead pin);
+       about 230 report lines (an estimate).  The program ends by printing arm C's lines, then "--- end of report:
+       N lines above ---", then after 100 ms "=== END ===" as its last line; it then idles.  Worst case: each arm
+       stops at its first engine that does not report (10 x 100 ms with the probe), failures add ~1 s; hang limit
+       30 s: no "=== END ===" within 30 s = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks
        or ADC counts.
     5. Pins: P4-P15 with nothing attached (the board breaks out P0-P31; the wire is on P0-P2).
@@ -342,22 +343,27 @@
        - a PROBE block first: a plain DRVH then DRVL on P4, P10, P6 and P12, read by TESTP and INA, in cog 0 and in
          a fresh engine cog; arms Y, CAP-T and F print NOT RUN (no verdict) when their pin fails it in the engine,
          judged on the driven reads of all three runs only;
-       - DIAG lines: clkfreq, clkmode, hub $00..$7C (clkmode is LONG[$40], clkfreq LONG[$44]), CT clocks across
-         waitms(1) and waitus(1000), a fixed 100 ms wait counted on CT, after the first engine, after the first
-         capture engine and after arm D; before the dump after the first capture engine, the capture buffer's
-         address, the address sent, the WRFAST pointer register the engine saw and the buffer's first eight longs;
-       - a PINS line, a FLUSH line, a "progress" line before each arm SP engine, and an "ENGINE HANG" line (row,
-         run, engine, the engine's last stage 2 to 4 in the done long, clkfreq).
+       - DIAG lines: clkfreq, clkmode, hub $00..$7C (clkmode is LONG[$40], clkfreq LONG[$44]), before the first
+         engine, after it, after the first capture engine, after arm D and at the end of the run; before the dump
+         after the first capture engine, the capture buffer's address, the address sent, the WRFAST pointer
+         register the engine saw and the buffer's first eight longs;
+       - a PINS line, a "progress" line before each arm SP engine, and an "ENGINE HANG" line (row, run, engine,
+         the engine's last stage 2 to 4 in the done long, clkfreq);
+       - after every engine cog 0 compares clkfreq with _clkfreq: a difference prints RIG FAIL (hub low
+         overwritten), a hub dump, and ends the report at once.
        Cog 0's wait for an engine and the closing pause count CT clocks, never clkfreq.  Only the capture engine
        (arm D, CAP-S) uses WRFAST, and only it executes RDFAST after XSTOP.
-    7. The capture engine's ONE change this round: XSTOP, SETXFRQ and the three polls as its first instructions,
-       BV-09's form, so it starts with fresh streamer state (BV-08 changes the block-read form, BV-11 removes the
-       write before WRFAST: one variable each).  Reading it: a clean hub and a written buffer prove "this edit",
-       which also moves the engine's hub-slot alignment, not the streamer state alone; an overwritten hub with the
-       pointer correct says fresh streamer state is not the cause; a pointer that is not the buffer's says the
-       engine saw a wrong address (read it with BV-08's result, whose block-read form differs).  The arm S and C
-       change (a fresh target before every wait) removes the reused target as the hang; it does not show what a
-       past target does (no row waits on one).
+    7. The block read.  Every engine reads its parameters through a register pointer (MOV x_p, PTRA; ADD x_p,
+       #BK_PATH * 4; SETQ; RDLONG x_path, x_p), as BV-08, BV-09 and BV-15 do.  The earlier form, SETQ with RDLONG
+       x_path, PTRA[BK_PATH], reads from PTRA + 0: with a SETQ the PTRA index is overridden with zero (SD:3283),
+       so every register held the long before the one meant.  Each engine then ran its first path on pin OPT (0,
+       1, 2 or 4: the rows' OPT values) and the capture engine wrote its capture at hub address = the pin number
+       (4), over clkmode and clkfreq.  The earlier runs are void, including the probe (it probed P0) and the claim
+       that the bare wire on P0-P2 was not touched.  Pins now: P4-P15 only, every one from a CON constant or gPin.
+       The capture engine's XSTOP / SETXFRQ / polls preamble stays (BV-09's form).  The arm S and C change (a fresh
+       target before every wait) removes the reused target as the hang; it does not show what a past target does
+       (no row waits on one).  The pointer line after the first capture engine must show cp_addr equal to the
+       buffer's address, and hub $00..$7C must not change.
 }
 
 CON ' ---- Rig Parameters ----
@@ -416,7 +422,7 @@ CON ' ---- Smart Pin and Streamer Words (SD:3731: %AAAA_BBBB_FFF_M13_TT_SSSSS_0;
 
 CON ' ---- Engine Block and Results ----
   #0, BK_DONE, BK_PATH, BK_J, BK_K, BK_K2, BK_A, BK_WR, BK_WX, BK_WY, BK_OPT, BK_PIN, BK_ADDR
-  PAR_N             = 11                ' parameter longs, BK_PATH .. BK_ADDR
+  PAR_N             = 11                ' longs the SETQ block read fetches: BK_PATH .. BK_ADDR (= BK_ADDR; keep equal)
   BK_R0             = 12                ' first result long
   RN                = 73                ' result longs
   BK_LONGS          = BK_R0 + RN
@@ -599,8 +605,7 @@ PUB main()
   longfill(@gPrOk, 0, PROBE_N)
   say(string("=== BV-12 adc-internal: six hints, ADC smart-pin mode %11000 on SILICON, seven arms and two capture controls ==="))
   say(string("pins P4, P5, P8, P10 and the span P4-P15 (the board breaks out only P0-P31; the bare wire on P0-P2 is not touched, so no row is disturbed and none is excluded; P16-P31 not used); NOTHING else attached; nothing executes from hub RAM"))
-  say(string("FLUSH: the capture engine (arm D, CAP-S) executes RDFAST #0 after XSTOP, BV-09's form (SD:3120); BV-08 and BV-11 do not"))
-  diag(string("before the first engine"), TRUE)
+  diag(string("before the first engine"))
   print_predictions()
   gWordsOk := words_ok()
   probe()
@@ -609,11 +614,11 @@ PUB main()
   arm_f()
   arm_l()
   arm_d()
-  diag(string("after arm D, before arm S"), FALSE)
+  diag(string("after arm D, before arm S"))
   arm_s()
   arm_sp()
   arm_c()
-  diag(string("end of run"), FALSE)
+  diag(string("end of run"))
   release_pins()
   finish()
 
@@ -673,12 +678,6 @@ PRI start_wait() : bOk | engCog
     bLost := TRUE
     return FALSE
   engCount++
-  if engCount == 1
-    ln_s(string("DIAG first engine started: cog "))
-    ln_u(engCog)
-    ln_s(string(", done long "))
-    ln_u(blk[BK_DONE])
-    say(string(" (read as soon as COGINIT returned; building this line takes about as long as a short engine's whole run, so the engine may already be done)"))
   bOk := wait_done()
   if engCount == 1
     ln_s(string("DIAG first engine after its wait: done long "))
@@ -686,11 +685,20 @@ PRI start_wait() : bOk | engCog
     ln_s(string(" ("))
     ln_s(stage_name(blk[BK_DONE]))
     say(string(")"))
-    diag(string("after the first engine"), FALSE)
+    diag(string("after the first engine"))
   if gEng == @eng_cp and bCpSeen == FALSE
     bCpSeen := TRUE
     diag_cap()                          ' first: the pointer evidence must print before anything that could stall
-    diag(string("after the first capture engine"), FALSE)
+    diag(string("after the first capture engine"))
+  if clkfreq <> _clkfreq
+    ln_s(string("RIG FAIL: clkfreq is "))
+    ln_h(clkfreq)
+    ln_s(string(" after engine "))
+    ln_u(engCount)
+    say(string(", not _clkfreq: hub low was overwritten; the report ends here, no arm is read"))
+    diag(string("clkfreq changed"))
+    cogstop(engCog)
+    finish()
   if bOk == FALSE
     cogstop(engCog)
     bLost := TRUE
@@ -721,18 +729,14 @@ PRI stage_name(stgVal) : pText
 '
   pText := lookupz(stgVal <# 4: string("0 - none: the engine never wrote stage 2 (COGINIT, or the block read, did not complete)"), string("1 - done"), string("2 - block read; in its set-up, timed section or tail (WRPIN, WXPIN, WAITCT1, WAITX, WAITSE1, the capture, the drain, XSTOP, RDFAST)"), string("3 - capture engine only: streamer stopped (XSTOP), FIFO flushed (RDFAST); in the pin release or the stage 4 write"), string("4 - pins released; in the result block write or the done write (the engine's last two hub writes)"))
 
-PRI diag(pTag, bLong) | idx, t0, t1, t2
-' Print the hub low longs, clkfreq and clkmode; then CT clocks across two known waits; the long form adds a fixed
-' 100 ms wait on CT, so the host's stamps between this line and the next show the real time of 20,000,000 clocks.
+PRI diag(pTag) | idx, t0
+' Print clkfreq, clkmode and the hub low longs $00..$7C.
 '
 ' @param pTag - which moment
-' @param bLong - TRUE: also the 100 ms CT wait
 
 ' Local Variables:
 ' @local idx - long index
-' @local t0 - CT at the start
-' @local t1 - CT after waitms(1)
-' @local t2 - CT after waitus(1000)
+' @local t0 - long index within the line
 
   ln_s(string("DIAG "))
   ln_s(pTag)
@@ -751,23 +755,6 @@ PRI diag(pTag, bLong) | idx, t0, t1, t2
       ln_c(" ")
       ln_h(long[(idx * 8 + t0) * 4])
     ln_out()
-  if bLong
-    t0 := getct()
-    waitct(t0 + WAIT_CLKS)
-    ln_s(string("DIAG a fixed wait of "))
-    ln_u(WAIT_CLKS)
-    ln_s(string(" CT clocks has passed (100 ms at 200 MHz; the host's stamp on this line less the one above should be about 100 ms)"))
-    ln_out()
-  t0 := getct()
-  waitms(1)
-  t1 := getct()
-  waitus(1000)
-  t2 := getct()
-  ln_s(string("DIAG CT clocks across waitms(1): "))
-  ln_u(t1 - t0)
-  ln_s(string(", across waitus(1000): "))
-  ln_u(t2 - t1)
-  say(string(" (200000 each at 200 MHz)"))
 
 PRI diag_cap() | idx, nDiff, pCap
 ' Print where the capture engine's buffer is, the WRFAST pointer register as the engine saw it, and what the
@@ -2621,8 +2608,10 @@ PRI arm_c() | i
 ' so every COGINIT loads them as 0.
 ' ---------------------------------------------------------------------------
 DAT             org     0               ' ---- Engine EV ----
-eng_ev          setq    #PAR_N - 1
-                rdlong  ev_path, ptra[BK_PATH]  ' the row's parameters, BK_PATH .. BK_ADDR
+eng_ev          mov     ev_p, ptra              ' the block pointer in a register: SETQ drops a PTRA[index] (SD:3283)
+                add     ev_p, #BK_PATH * 4
+                setq    #PAR_N - 1
+                rdlong  ev_path, ev_p           ' the row's parameters, BK_PATH .. BK_ADDR
                 wrlong  #2, ptra                ' stage 2 (in the done long): the block read; no hub write in the timed section
                 mov     ev_se, ev_pin
                 or      ev_se, #%001 << 6       ' SE1: this pin's IN rises (SD:2255)
@@ -2805,8 +2794,10 @@ ev_p            res     1
 ' engine TM: an IN read at a frame (CAP-T, arms F and L)
 ' ---------------------------------------------------------------------------
 DAT             org     0               ' ---- Engine TM ----
-eng_tm          setq    #PAR_N - 1
-                rdlong  tm_path, ptra[BK_PATH]
+eng_tm          mov     tm_p, ptra              ' the block pointer in a register: SETQ drops a PTRA[index] (SD:3283)
+                add     tm_p, #BK_PATH * 4
+                setq    #PAR_N - 1
+                rdlong  tm_path, tm_p           ' BK_PATH .. BK_ADDR
                 wrlong  #2, ptra                ' stage 2 (in the done long): the block read
                 dirl    tm_pin                  ' reset, normal mode (SD:3860, SD:3862)
                 wrpin   #0, tm_pin
@@ -2954,8 +2945,10 @@ tm_p            res     1
 ' TESTP and by INA; then released.  The reads are 200 clocks after each drive.
 ' ---------------------------------------------------------------------------
 DAT             org     0               ' ---- Engine PR ----
-eng_pr          setq    #PAR_N - 1
-                rdlong  pr_path, ptra[BK_PATH]
+eng_pr          mov     pr_p, ptra              ' the block pointer in a register: SETQ drops a PTRA[index] (SD:3283)
+                add     pr_p, #BK_PATH * 4
+                setq    #PAR_N - 1
+                rdlong  pr_path, pr_p           ' BK_PATH .. BK_ADDR
                 wrlong  #2, ptra                ' stage 2 (in the done long): the block read
                 dirl    pr_pin                  ' reset, normal mode (SD:3860, SD:3862): the pin is a plain input
                 wrpin   #0, pr_pin
@@ -3017,8 +3010,10 @@ eng_cp          xstop                           ' the streamer and its flags as 
                 pollxfi
                 pollxmt
                 pollxro
+                mov     cp_p, ptra              ' the block pointer in a register: SETQ drops a PTRA[index] (SD:3283)
+                add     cp_p, #BK_PATH * 4
                 setq    #PAR_N - 1
-                rdlong  cp_path, ptra[BK_PATH]
+                rdlong  cp_path, cp_p           ' BK_PATH .. BK_ADDR
                 wrlong  #2, ptra                ' stage 2 (in the done long): the block read
                 dirl    #DSPAN                  ' reset, normal mode (SD:3860, SD:3862)
                 wrpin   #0, #DSPAN
@@ -3172,8 +3167,10 @@ cp_p            res     1
 ' engine SP: a span of 12 ADC pins read in one window (arm SP)
 ' ---------------------------------------------------------------------------
 DAT             org     0               ' ---- Engine SP ----
-eng_sp          setq    #PAR_N - 1
-                rdlong  sp_path, ptra[BK_PATH]
+eng_sp          mov     sp_p, ptra              ' the block pointer in a register: SETQ drops a PTRA[index] (SD:3283)
+                add     sp_p, #BK_PATH * 4
+                setq    #PAR_N - 1
+                rdlong  sp_path, sp_p           ' BK_PATH .. BK_ADDR
                 wrlong  #2, ptra                ' stage 2 (in the done long): the block read
                 mov     sp_span, #SPR_N - 1
                 shl     sp_span, #6

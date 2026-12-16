@@ -133,8 +133,17 @@ GATES  (a failure prints RIG FAIL and the dependent result is withheld)
         The order is decided ONLY when exactly one of the two analyses is
         exact: if both are exact the capture cannot tell the orders apart
         (the edges sit on the byte boundary), so the capture is repeated up
-        to 8 times, delaying the burst start by one 1:16 sample (16 clocks)
-        per try so the edge parity against the byte changes.  If no try
+        to 8 times, delaying the SAMPLER (the WAITX sits before XINIT; WYPIN
+        follows XINIT at once) by one 1:16 sample (16 clocks) per try so the
+        edge parity against the byte changes.  Delaying the WYPIN instead
+        cannot work: the TRANSITION pin's base-period counter runs freely
+        from reset release (SD:3991; KB p2kbArchSmartPin00101TransitionOutput),
+        so its edges sit on a 64-clock (4-sample) grid and a later WYPIN only
+        picks a later grid point, never a different phase.  Each try's first
+        MON_R edge sample index is printed (O try lines).  NOTE: with the
+        shift at 0 the TJZ now precedes XINIT, so the sampler starts 4 clocks
+        later against the grid than in re-run C: the "first edge at" values
+        of arms D and E (EF_FIRST) are not comparable with that log's.  If no try
         disagrees: "nibble order undetermined" and the gate FAILS (the 4-pin
         mode is VOID: no ladder, no skew verdict); neither exact in every
         try -> also VOID
@@ -198,7 +207,7 @@ DEBUGGER
   record is debug("DEBUG_END_SESSION").  The listing reports the record count
   and the DEBUG data size (recorded below).
 
-OPCODES, WORDS AND ADDRESSES  (pnut-ts -d -l, v1.55.8, read from the .lst)
+OPCODES, WORDS AND ADDRESSES  (pnut-ts -d -l, v1.55.13, re-read from the .lst after the gate-O change)
   Symbol values read from the .lst symbol table (the program also compares
   each symbol composition with the decoded value below at run time, gate CFG):
     CFG_BUS      $0000_004A   P_TRANSITION | P_OE: TT = %01 (bits 7:6, P_OE),
@@ -225,10 +234,11 @@ OPCODES, WORDS AND ADDRESSES  (pnut-ts -d -l, v1.55.8, read from the .lst)
   The inline PASM of method capture (hub-image bytes read from the .lst, as
   little-endian longs; the local registers are method locals, so they move
   with the parameter list): SETXFRQ xfrq $FD63_C21D (opcode ...000011101) ;
-  WRFAST #0,addr $FC88_01E7 ; GETCT t0 $FD63_D21A ; XINIT cmd,#0 $FCA7_CC00 ;
+  WRFAST #0,addr $FC88_01E7 ;
   TJZ shiftClk,#.noshiftClk $FB97_C601 (EEEE 1011100 10I, SD:5159; I = 1, S =
   +1 instruction: skips the WAITX when shiftClk = 0) ; WAITX shiftClk
-  $FD63_C61F (EEEE 1101011 CZL DDDDDDDDD 000011111, SD:5262) ; WYPIN
+  $FD63_C61F (EEEE 1101011 CZL DDDDDDDDD 000011111, SD:5262; before XINIT:
+  it delays the sampler) ; GETCT t0 $FD63_D21A ; XINIT cmd,#0 $FCA7_CC00 ; WYPIN
   ycnt,#16 $FC27_C410 (S = #BUS = 16) ; POLLXFI WC $FD70_1624 (EEEE 1101011
   CZ0 000001011 000100100, silicon-doc-text.txt:5280) ; XSTOP = XINIT #0,#0
   $FCAC_0000 (SD:1405).  The 4-pin base: D[22:20] = %010, D[19] = 0, i.e.
@@ -359,8 +369,8 @@ CON ' ---- Identifiers ----
   ' phases of the worker (progress, for a STALLED line)
   #0, PH_NONE, PH_CERT, PH_A, PH_O, PH_C, PH_D, PH_E, PH_S, PH_END
   ' arm A record longs
-  #0, AF_WROTE, AF_BAD, AF_FIRST
-  AW              = 3
+  #0, AF_WROTE, AF_BAD, AF_FIRST, AF_LATE
+  AW              = 4
   ' ladder record longs
   #0, EF_WROTE, EF_LATE, EF_EDGES, EF_FIRST, EF_LAST, EF_MIN, EF_MAX, EF_BAD, EF_NULL, EF_EXACT
   EW              = 10
@@ -381,6 +391,8 @@ VAR ' ---- Rig State ----
   long nibHi                            ' 4-pin: 1 = high nibble first
   long nibState                         ' 0 low first exact, 1 high first exact, 2 neither exact, 3 undetermined
   long nibTries, nibBoth, nibNeither    ' gate O: captures made, tries where both / neither order was exact
+  long nibFirst[NIB_TRIES]              ' gate O: per try, sample index of the first MON_R edge read low nibble first (-1: none)
+  long nibFirstHi[NIB_TRIES]            ' the same read high nibble first
   long padHits, capCount                ' captures whose pad changed, captures made
   long aRec[NMODE * NPAT * AW]
   long cBus, cMon
@@ -603,7 +615,7 @@ PRI print_header()
 ' Print the rig identity and the pre-registered readings, before any run.
 '
 
-  say(string("=== VO-J-005r: streamer pin-capture - sustained ceiling (NCO ladder) and %FFF filter skew (pnut-ts v1.55.8 -d, clk 200 MHz, nothing attached) ==="))
+  say(string("=== VO-J-005r: streamer pin-capture - sustained ceiling (NCO ladder) and %FFF filter skew (pnut-ts v1.55.13 -d, clk 200 MHz, nothing attached) ==="))
   say(string("Pins P16..P31 only: BUS P16 (TRANSITION, 64 clocks/transition) | MON_R P17 (A = rel -1, unfiltered) | MON_F P18 (A = rel -2, filt0 in the skew legs) | NULL P19 (low) | P20..P31 held at 15k low. Base P16 = pin group %010."))
   say(string("Measured, not predicted: no source states a sustained capture rate or a filter lane delay (pin-capture.yaml 'NOT STATED'). Gates CERT, CFG, A, O, C, D, E0, S0 withhold dependent results, never the raw values."))
   say(string("E: 4-, 8-, 16-pin captures of an exact 64-clock stimulus at NCO 1:16 .. 1:1, 1024 samples, 4 reps each. Rung EXACT = every edge interval = 64/N samples, all bytes written, no LATE, NULL lane silent."))
@@ -828,17 +840,19 @@ PRI setup_stimulus(period, monfCfg)
   waitms(1)
 
 PRI capture(modeIdx, xfrq, ycnt, shiftClk) : written, late | cmd, addr, budget, t0, t1
-' One streamer capture into bufl: WRFAST, XINIT, the burst started right
-' after (shiftClk clocks later when shiftClk is non-zero: gate O shifts the burst by
-' whole samples to change the edge parity against the byte), a BOUNDED wait
+' One streamer capture into bufl: WRFAST, (shiftClk clocks of wait), XINIT, the
+' burst started right after it, a BOUNDED wait
 ' for the streamer to finish (a stalled streamer must not hang the cog), the
 ' FIFO drain, XSTOP.  The guard pad after bufl is refilled before and checked
-' after every capture.
+' after every capture.  Gate O delays XINIT, not the WYPIN: the TRANSITION pin's
+' edges sit on its free-running base-period grid (SD:3991), so a delayed WYPIN
+' only picks a later grid point, 64 clocks apart; a delayed sampler moves every
+' edge by whole samples against the byte.
 '
 ' @param modeIdx - capture mode
 ' @param xfrq - SETXFRQ value
 ' @param ycnt - transitions to start on BUS (0: none)
-' @param shiftClk - clocks to wait between XINIT and the burst start (0: none)
+' @param shiftClk - clocks to wait before XINIT (0: none)
 ' @returns written - bytes of bufl that are no longer the sentinel
 ' @returns late - 1 when the streamer did not signal XFI within the budget
 
@@ -857,11 +871,11 @@ PRI capture(modeIdx, xfrq, ycnt, shiftClk) : written, late | cmd, addr, budget, 
   org
     setxfrq xfrq
     wrfast  #0, addr
+    tjz     shiftClk, #.noshiftClk        ' shiftClk = 0: no shift
+    waitx   shiftClk                      ' delays the sampler (XINIT) against the smart pin's fixed grid
+.noshiftClk
     getct   t0
     xinit   cmd, #0
-    tjz     shiftClk, #.noshiftClk        ' shiftClk = 0: no shift
-    waitx   shiftClk
-.noshiftClk
     wypin   ycnt, #BUS          ' starts the burst; harmless when ycnt = 0
 .wait
     getct   t1
@@ -1072,6 +1086,7 @@ PRI arm_a(modeIdx) | k, nibVal, wrote, late, bad, baseIdx
     aRec[baseIdx + AF_WROTE] := wrote
     aRec[baseIdx + AF_BAD] := bad
     aRec[baseIdx + AF_FIRST] := sample_val(modeIdx, 0)
+    aRec[baseIdx + AF_LATE] := late
     if wrote <> cap_bytes(modeIdx) or late <> 0 or bad <> 0
       modeOk[modeIdx] := FALSE
   release_all()
@@ -1083,8 +1098,9 @@ PRI calibrate_order() | tryIdx, wrote, late, exLo, exHi
 ' Capture the stimulus at 1:16 and analyse it BOTH low nibble first and high
 ' nibble first.  The order is decided only when exactly one analysis is exact.
 ' If both are exact the capture cannot tell the orders apart (every edge sits on
-' a byte boundary), so the capture is repeated, the burst starting one 1:16
-' sample (NIB_SHIFT clocks) later each try, up to NIB_TRIES times.  No try
+' a byte boundary), so the capture is repeated, the sampler (XINIT, not the
+' burst) starting one 1:16 sample (NIB_SHIFT clocks) later each try, up to
+' NIB_TRIES times.  No try
 ' disagrees: nibState 3 (undetermined) and the 4-pin mode is VOID; neither
 ' analysis exact in any try that is not undetermined: nibState 2.
 '
@@ -1101,6 +1117,8 @@ PRI calibrate_order() | tryIdx, wrote, late, exLo, exHi
   nibTries := 0
   nibBoth := 0
   nibNeither := 0
+  longfill(@nibFirst, -1, NIB_TRIES)
+  longfill(@nibFirstHi, -1, NIB_TRIES)
   if not modeOk[MD_4P]
     return
   repeat tryIdx from 0 to NIB_TRIES - 1
@@ -1111,9 +1129,11 @@ PRI calibrate_order() | tryIdx, wrote, late, exLo, exHi
     nibHi := 0
     analyze(MD_4P, rate_want(RG_1_16))
     exLo := is_exact(MD_4P, wrote, late, rate_want(RG_1_16))
+    nibFirst[tryIdx] := anFirst
     nibHi := 1
     analyze(MD_4P, rate_want(RG_1_16))
     exHi := is_exact(MD_4P, wrote, late, rate_want(RG_1_16))
+    nibFirstHi[tryIdx] := anFirst
     if exLo and exHi
       nibBoth++
     elseif not exLo and not exHi
@@ -1380,7 +1400,7 @@ PRI report_all() | modeIdx, filtIdx
     ln_d(failCnt)
     say(string(" RIG FAIL line(s) above - the results they cover are withheld, the raw values stand ==="))
 
-PRI report_a(modeIdx) | k, baseIdx
+PRI report_a(modeIdx) | k, baseIdx, bStatic
 ' Gate A for one mode.
 '
 ' @param modeIdx - capture mode
@@ -1388,9 +1408,14 @@ PRI report_a(modeIdx) | k, baseIdx
 ' Local Variables:
 ' @local k - A1..A6
 ' @local baseIdx - index of the record
+' @local bStatic - all six static captures were exact
+'
+  bStatic := TRUE
 
   repeat k from 0 to NPAT - 1
     baseIdx := (modeIdx * NPAT + k) * AW
+    if aRec[baseIdx + AF_WROTE] <> cap_bytes(modeIdx) or aRec[baseIdx + AF_BAD] <> 0 or aRec[baseIdx + AF_LATE] <> 0
+      bStatic := FALSE
     ln_s(string("A"))
     ln_d(k + 1)
     ln_c(" ")
@@ -1410,23 +1435,43 @@ PRI report_a(modeIdx) | k, baseIdx
     ln_s(string("A PASSED "))
     ln_s(mode_text(modeIdx))
     say(string(": the path writes, discriminates, and lane N = pin P(16+N)"))
+  elseif bStatic and modeIdx == MD_4P
+    ln_s(string("A "))
+    ln_s(mode_text(modeIdx))
+    say(string(" static captures: all six exact; this mode is VOID because gate O failed (see the O lines below), no ladder is run for it"))
   else
     rig_fail(string("A "))
     ln_s(mode_text(modeIdx))
-    ln_s(string(" - a static capture was not exact (or the order gate O failed): this mode is VOID, no ladder is run for it"))
+    ln_s(string(" - a static capture was not exact: this mode is VOID, no ladder is run for it"))
     ln_out()
 
-PRI report_o()
+PRI report_o() | k
 ' Gate O.
 '
 
+' Local Variables:
+' @local k - try
+
   ln_s(string("O: "))
   ln_d(nibTries)
-  ln_s(string(" capture(s) at 1:16 (burst start shifted 16 clocks per try); tries where both orders were exact "))
+  ln_s(string(" capture(s) at 1:16 (sampler start delayed 16 clocks per try, the burst follows XINIT at once; the TRANSITION edges sit on the pin's free-running 64-clock base period, SD:3991); tries where both orders were exact "))
   ln_d(nibBoth)
   ln_s(string(", neither "))
   ln_d(nibNeither)
   ln_out()
+  if nibTries > 0
+    repeat k from 0 to nibTries - 1
+      ln_s(string("O try "))
+      ln_d(k)
+      ln_s(string(" delay "))
+      ln_d(k * NIB_SHIFT)
+      ln_s(string(" clocks: first MON_R edge at sample "))
+      ln_d(nibFirst[k])
+      ln_s(string(" low-first, "))
+      ln_d(nibFirstHi[k])
+      ln_s(string(" high-first"))
+      ln_out()
+    say(string("O reading the try lines: an odd first-edge index splits a byte, so only one order is then exact; an index that never changes parity across tries means the delay did not move the edge against the sampler"))
   case nibState
     0:
       say(string("O PASSED: 4-pin samples are packed LOW nibble first (SD:1456 'bits bottom-first'); in the deciding capture low-first was exact and high-first was NOT"))

@@ -88,7 +88,8 @@
     RIG FAIL           an engine cog did not report done (run_all names its row; cog 0 stops it and no later row
                        runs), or K0 WORDS failed (a WRPIN, WXPIN or streamer word differs from its decoded value;
                        no row runs at all): B, U and V then read NO VERDICT, and arm Z prints that its
-                       sub-reading was not printed.
+                       sub-reading was not printed.  Or clkfreq differs from _clkfreq after an engine (hub
+                       low overwritten): RIG FAIL, a hub dump, then the report ends at once, no arm printed.
     LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
                        differs from the report lines logged above it (counted from the "=== BV-11" title line
                        on; the loader's own "Cog0  INIT" lines come before it): the terminal lost text, so no
@@ -276,14 +277,14 @@
                  V_ARM and V_POS) and U_NEG (one word, for V_NEG) each hold their sequence at one offset, and each
                  row's level before the first start bit (RW_PRE, from sample 32) and after its last stop (RW_AFT,
                  to sample 511) is H (u_idle_h, called from arm_v). Those rows and V's are KIND_WORDS with the same
-                 TX_WORD and X_8 (row setup, lines 657-659), and P4 runs the same instructions to its first WYPIN
-                 (engine set-up, lines 1895-1901; DIRH at 1920). Else V prints INCONCLUSIVE, its legs "not read"
+                 TX_WORD and X_8 (row setup, lines 837-839), and P4 runs the same instructions to its first WYPIN
+                 (engine set-up, lines 2090-2096; DIRH at 2114). Else V prints INCONCLUSIVE, its legs "not read"
                  (the idle line in arm V).
        not excluded: an overrun keyed to an acknowledge (V_ARM reads quietly; the hint's "read" may mean the
                  acknowledge); other gaps between the words; other sizes and periods; a stop-bit check (the
                  receiver's sequence, SD:4729-4736, has none); the idle gate's span. Its before-the-start part begins
                  at sample 32, 16 clocks after P4's DIRH, so the first 16 clocks of P4's pad are not in it, and need
-                 not be: the receiver leaves reset at T0 + 36 (RX_CLKS, line 363), so it frames on no level before
+                 not be: the receiver leaves reset at T0 + 36 (RX_CLKS, line 391), so it frames on no level before
                  then, and P4's pad before that gates nothing V reads. The after-stop part is the dependence no
                  source states: V's rows do not measure it; U_POS and U_NEG do, on the same P4 path (KIND_WORDS),
                  but with P5 a plain monitor there and the receiver in V's rows; no source says P5's role leaves
@@ -301,18 +302,18 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                      outcomes                                  + leg  - leg  control / D2
-    B    VO-J-095 busy clear      BUSY-CLEAR-BEFORE-STOP-END-ISSUE |        1735   1737   1724 / 1610-1616, 1725, 1732
-         against the stop end,    BUSY-CLEAR-AT-STOP-END-ISSUE |                   (not read 1740)
-         cog issue frame          BUSY-CLEAR-AFTER-STOP-END-ISSUE           (f located: gate 1744, loc_b 1656;
-                                  (E in issue clocks; no pad time)          steps 1700, gate 1748)
-    Z    g3 6 transmitter Z       sub-reading, no verdict                   none   none   none / prints 1860-1865
-                                  (printed, not decided)                    (values printed by 1762-1839)
-    U    g3 16 full buffer        REPLACED | KEPT | BOTH-SENT | OTHER       1958   1968   1969 / 1942-1943, 1980
-                                                                            (not read 1956, 1963, 1966;
-                                                                            classes 1974-1992)
-    V    g3 17 receive overrun    OVERWRITES | HOLDS-UNREAD | OTHER         2053   2054   2043, 2055-2058 / 2039, 2072
-                                                                            (capture control 2043, then idle gate
-                                                                            2044-2051; legs "not read" 2060-2062)
+    B    VO-J-095 busy clear      BUSY-CLEAR-BEFORE-STOP-END-ISSUE |        1725   1727   1714 / 1600-1606, 1715, 1722
+         against the stop end,    BUSY-CLEAR-AT-STOP-END-ISSUE |                   (not read 1730)
+         cog issue frame          BUSY-CLEAR-AFTER-STOP-END-ISSUE           (f located: gate 1734, loc_b 1646;
+                                  (E in issue clocks; no pad time)          steps 1690, gate 1738)
+    Z    g3 6 transmitter Z       sub-reading, no verdict                   none   none   none / prints 1850-1855
+                                  (printed, not decided)                    (values printed by 1752-1829)
+    U    g3 16 full buffer        REPLACED | KEPT | BOTH-SENT | OTHER       1948   1958   1959 / 1932-1933, 1970
+                                                                            (not read 1946, 1953, 1956;
+                                                                            classes 1964-1982)
+    V    g3 17 receive overrun    OVERWRITES | HOLDS-UNREAD | OTHER         2043   2044   2033, 2045-2048 / 2029, 2062
+                                                                            (capture control 2033, then idle gate
+                                                                            2034-2041; legs "not read" 2050-2052)
 
   RIG  (P4 AND P5 ON THE BARE BOARD -- NO WIRE, NOTHING ATTACHED)
     P4 and P5 only.  P4: the transmitter, or a plain output in STEP rows.  P5: a plain input with A = relative
@@ -335,8 +336,8 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-11-async-serial.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: 30 to 90 s (655 rows, 1,965 engine runs: the last run's log showed at least 28.9 s; not
-       measured otherwise; the run budget is 90 s of CT); about 100 report lines (an estimate).  The program ends
+    3. Expected run time: not measured (655 rows, 1,965 engine runs; no run with correct parameters yet; the run
+       budget is 90 s of CT, so 120 s holds); about 100 report lines (an estimate).  The program ends
        with arm V's
        "VERDICT g3 17 V: ..." line, then "--- end of report: N lines above ---", then after 100 ms
        "=== END ===" as its last line; it then idles.  Worst case: the first engine that does not report stops
@@ -345,21 +346,26 @@
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
     5. Pins: P4 and P5, nothing attached to either.
     6. Diagnostic lines, outside every arm, leg, control and class: DIAG lines (clkfreq, clkmode, hub $00..$7C;
-       clkmode is LONG[$40], clkfreq LONG[$44]; CT clocks across waitms(1) and waitus(1000), a fixed 100 ms wait
-       counted on CT), a PINS line, progress lines with CT ms, and on a failure a RIG FAIL line naming the wait
-       that expired and an "ENGINE HANG" line (row, run, the engine's last stage 3 or 4 in the done long, clkfreq;
-       the engine writes stage 3 after XSTOP and stage 4 after the release, none before the capture).  After the
-       first engine, before its hub dump: cap's address, the address sent, the WRFAST pointer register the
-       engine saw (written after XSTOP), the count of cap bytes that differ from FILL and cap's first eight
-       longs.  Every wait counts CT clocks, never clkfreq: an engine's 100 ms, a row's 2 s, the run's 90 s, and
-       the closing pause.
-    7. This round's ONE engine change: the stage-2 write before WRFAST is removed, so the engine writes no hub
-       word before the capture.  BV-08 changes the block-read form and BV-12's capture engine starts with fresh
-       streamer state: one variable each.  Reading it: a clean hub and a written cap prove "this edit", which
-       also moves the hub-slot alignment WRFAST runs in, not the write alone.  A pointer of 0 here is a
-       block-read effect only if BV-08 (register-pointer read) comes back clean; read the two together.  A
-       still-overwritten hub with the pointer correct leaves the read form, the restarted cog's state and
-       anything else that differs from BV-09 and BV-15.
+       clkmode is LONG[$40], clkfreq LONG[$44]), a PINS line, progress lines with CT ms, and on a failure a RIG
+       FAIL line naming the wait that expired and an "ENGINE HANG" line (row, run, the engine's last stage 3 or
+       4 in the done long, clkfreq; the engine writes stage 3 after XSTOP and stage 4 after the release, none
+       before the capture).  After the first engine, before its hub dump: cap's address, the address sent, the
+       WRFAST pointer register the engine saw (written after XSTOP), the count of cap bytes that differ from
+       FILL and cap's first eight longs.  Every wait counts CT clocks, never clkfreq: an engine's 100 ms, a
+       row's 2 s, the run's 90 s, and the closing pause.  After every engine cog 0 compares clkfreq with
+       _clkfreq: a difference prints RIG FAIL (hub low overwritten), a hub dump, and ends the report at once.
+    7. The block read.  The engine reads its parameters through a register pointer (MOV p_, PTRA; ADD p_,
+       #BK_KIND * 4; SETQ; RDLONG kind_, p_), as BV-08, BV-09 and BV-15 do.  The earlier form, SETQ with RDLONG
+       kind_, PTRA[BK_KIND], reads from PTRA + 0: with a SETQ the PTRA index is overridden with zero (SD:3283),
+       so every register held the long before the one meant, WRFAST got blk[BK_MID] = 0 and the capture was
+       streamed over hub $00..$7F (clkmode, clkfreq).  The defect is in the program's first commit, so EVERY
+       earlier run is void (run 1 hung and measured nothing).  The stage-2 write before WRFAST stays removed (no
+       cost, no known effect).  The pointer line after the first engine must show addr_ equal to cap's address,
+       and hub $00..$7C must not change.
+    8. Q after the block read.  SETQ #PAR_N - 1 leaves Q = 14 for the rest of the engine (SD:1181).  The ledger
+       says a SETQ is used by the next instruction only (EF-138: an override separated from its SETQ by
+       instructions is not applied; EF-139 and EF-212 say the same of a block read), and BV-08's clean run has
+       the same shape.  If the first fixed run shows a short capture or a pin span wider than P4-P5, look here.
 }
 
 CON ' ---- Rig Parameters ----
@@ -558,7 +564,7 @@ PUB main() | bRan
   say(string("=== BV-11 async-serial: busy clear against the stop end (cog issue frame), the transmitter's Z (printed, no verdict), a WYPIN into a full buffer, a receive overrun; four arms ==="))
   say(string("P4 the transmitter (plain in STEP rows); P5 reads P4's pad by relative -1, as a plain monitor (lane 1 = the pad) or as the receiver; NOTHING attached; 8 clocks a bit"))
   say(string("PINS: P4 and P5 only (the board breaks out P0-P31); the bare wire on P0-P2 is not touched, so no row is disturbed and none is excluded"))
-  diag(string("before the first engine"), TRUE)
+  diag(string("before the first engine"))
   bWordsOk := words_ok()
   print_predictions()
   bRan := FALSE
@@ -566,7 +572,7 @@ PUB main() | bRan
     bRan := run_all()
     pinclear(PIN_TX)
     pinclear(PIN_RX)
-  diag(string("end of run_all"), FALSE)
+  diag(string("end of run_all"))
   if bRan
     check_controls()
     scan_sweeps()
@@ -665,12 +671,6 @@ PRI start_wait(pImg, pBlk, limitMs) : bOk | engCog
     gWait := WH_COG
     return FALSE
   engCount++
-  if engCount == 1
-    ln_s(string("DIAG first engine started: cog "))
-    ln_u(engCog)
-    ln_s(string(", done long "))
-    ln_u(long[pBlk][BK_DONE])
-    say(string(" (read as soon as COGINIT returned; building this line takes about as long as the engine's whole run, so the engine may already be done)"))
   bOk := wait_done(pBlk)
   if engCount == 1
     ln_s(string("DIAG first engine after its wait: done long "))
@@ -679,7 +679,18 @@ PRI start_wait(pImg, pBlk, limitMs) : bOk | engCog
     ln_s(stage_name(long[pBlk][BK_DONE]))
     say(string(")"))
     diag_cap()                          ' first: the pointer evidence must print before anything that could stall
-    diag(string("after the first engine"), FALSE)
+    diag(string("after the first engine"))
+  if clkfreq <> _clkfreq
+    ln_s(string("RIG FAIL: clkfreq is "))
+    ln_h(clkfreq)
+    ln_s(string(" after engine "))
+    ln_u(engCount)
+    say(string(", not _clkfreq: hub low was overwritten; the report ends here, no arm is read"))
+    diag(string("clkfreq changed"))
+    cogstop(engCog)
+    pinclear(PIN_TX)
+    pinclear(PIN_RX)
+    finish()
   if bOk == FALSE
     cogstop(engCog)
     gWait := WH_DONE
@@ -710,18 +721,14 @@ PRI stage_name(stgVal) : pText
 '
   pText := lookupz(stgVal <# 4: string("0 - none: no stage written yet; this version writes none before the capture (COGINIT, the block read, the set-up, the timed section, the tail, the drain or XSTOP)"), string("1 - done"), string("2 - not written by this version"), string("3 - streamer stopped (XSTOP); in the pin release or the stage 4 write"), string("4 - pins released; in the result block write or the done write (the engine's last two hub writes)"))
 
-PRI diag(pTag, bLong) | idx, t0, t1, t2
-' Print the hub low longs, clkfreq and clkmode; then CT clocks across two known waits; the long form adds a fixed
-' 100 ms wait on CT, so the host's stamps between this line and the next show the real time of 20,000,000 clocks.
+PRI diag(pTag) | idx, t0
+' Print clkfreq, clkmode and the hub low longs $00..$7C.
 '
 ' @param pTag - which moment
-' @param bLong - TRUE: also the 100 ms CT wait
 
 ' Local Variables:
 ' @local idx - long index
-' @local t0 - CT at the start
-' @local t1 - CT after waitms(1)
-' @local t2 - CT after waitus(1000)
+' @local t0 - long index within the line
 
   ln_s(string("DIAG "))
   ln_s(pTag)
@@ -740,23 +747,6 @@ PRI diag(pTag, bLong) | idx, t0, t1, t2
       ln_c(" ")
       ln_h(long[(idx * 8 + t0) * 4])
     ln_out()
-  if bLong
-    t0 := getct()
-    waitct(t0 + WAIT_CLKS)
-    ln_s(string("DIAG a fixed wait of "))
-    ln_u(WAIT_CLKS)
-    ln_s(string(" CT clocks has passed (100 ms at 200 MHz; the host's stamp on this line less the one above should be about 100 ms)"))
-    ln_out()
-  t0 := getct()
-  waitms(1)
-  t1 := getct()
-  waitus(1000)
-  t2 := getct()
-  ln_s(string("DIAG CT clocks across waitms(1): "))
-  ln_u(t1 - t0)
-  ln_s(string(", across waitus(1000): "))
-  ln_u(t2 - t1)
-  say(string(" (200000 each at 200 MHz)"))
 
 PRI diag_cap() | idx, nDiff
 ' Print where the capture buffer is, the WRFAST pointer register as the engine saw it, and what the buffer holds.
@@ -2079,7 +2069,8 @@ PRI arm_v() | zEnd, bD2, bCap, bIdle, bPos, bNeg, bCtl
 
 { ENGINE -- one row's run in a fresh cog; PTRA = @blk on entry.
   Pins P4 and P5 only.  No debug() here (DEBUG_COGS excludes this cog anyway).
-  Reads BK_KIND .. BK_ADDR in one block; writes BK_C .. BK_TE in one block, then BK_DONE last, then stops itself.
+  Reads BK_KIND .. BK_ADDR in one block through a register pointer; writes BK_C .. BK_TE in one block, then
+  BK_DONE last, then stops itself.
   The engine writes no hub word before the capture (the stage-2 write is removed, and the WRFAST pointer
   register is stored after XSTOP).  WRFAST is the last hub instruction before the timed section; from the first
   WAITCT1 (T0) every step is a
@@ -2090,8 +2081,10 @@ PRI arm_v() | zEnd, bD2, bCap, bIdle, bPos, bNeg, bCtl
   The result registers are DAT longs of 0, so every COGINIT loads them as 0.
 }
 DAT             org     0               ' ---- Engine ----
-engine          setq    #PAR_N - 1
-                rdlong  kind_, ptra[BK_KIND]    ' the row's parameters, BK_KIND .. BK_ADDR
+engine          mov     p_, ptra                ' the block pointer in a register: SETQ drops a PTRA[index] (SD:3283)
+                add     p_, #BK_KIND * 4
+                setq    #PAR_N - 1
+                rdlong  kind_, p_               ' the row's parameters, BK_KIND .. BK_ADDR
 
                 ' SET UP: both pins in reset while configured; P4's DIR raised before any WYPIN
                 dirl    #PIN_TX
