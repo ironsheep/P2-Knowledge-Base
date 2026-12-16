@@ -61,7 +61,7 @@ technical correctness):
   what this guide teaches on: NCO video-rate values and the HDMI 720p row, pin-base alignment (body and
   the constants appendix), the `pin<<17` split and `X_ALT_ON` in 8-bit modes, the `%a` order wording,
   the terminating count `$FFFE`, GETXACC's DTMF context and "magnitude", and Goertzel input pins set
-  raw with DIR low. Every site is a row in `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md`
+  raw with DIR low. Every site is a row in `engineering/history/sprints/P2KB-CONTRACT-GAPS-MANUAL-REACH.md`
   (Manual = Streamer Programming Guide). Flagged by `release-yamls` §8 at the v1.26.0 publish: not
   re-rendered or re-audited here. This is the drift signal `document-audit` drains on this guide's
   next pass, after documentation work resumes (suspended 2026-10-15).
