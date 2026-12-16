@@ -147,7 +147,17 @@ It is not more parts.
     question is catalogued with its rig need, and the KB serves both statements until it is settled.
 - **The answer must be a specific P2 fact:** a mode's behaviour, an instruction's result, a
   documented limit. A tool's limits (compiler caps, debugger layouts) are not P2 facts and are never
-  benched for the KB (ruling 2026-10-07).
+  benched for the KB (ruling 2026-10-07). **A tool's limits are not KB facts at all**, even read
+  exactly from its source. The KB teaches techniques that stay well inside them, never a soft residue
+  ("keep well under").
+- **A lead's "bench" or "XF" label is not a bench need**; nothing waits on silicon until the
+  exhaustive search has run for that claim.
+- **A "gated on Chip" item is triaged, never waited on**: silicon behaviour is benched,
+  discriminator stated up front, result to the EF ledger;
+  characterization (ENOB, drift, envelopes) is out of scope, written qualitatively or omitted; tool
+  behaviour is a source study by whoever holds the source; only intent may reach Chip
+  (`DRAFTS/QUESTIONS-FOR-CHIP-GRACEY.md`), after re-grepping the primary. "I think I saw that
+  already" is a re-check trigger.
 - **Classify the rig first:**
   - **jumper-only:** we run it;
   - **external hardware:** catalogued with its benefit;
@@ -179,6 +189,24 @@ designed to these rules, and they are the checklist the run audit (§1.8 A) read
    test cannot interpret produces an observation nobody can use.
 7. **The analysis code is proven, not only the rig.** It is hand-traced on a constructed record for
    every reading, including a repeated-identical record and a varying one.
+8. **Every arm has a positive and a negative leg**: the
+   positive leg is a case where the effect is known present and the rig must see it; the negative leg,
+   a case where it is known absent and the rig must report it absent. One
+   control showing one side does not count, and either leg failing makes the arm a rig failure, never a
+   reading.
+9. **A rig precondition gates the whole suite**: a failed wiring continuity check stops the
+   run before any dependent arm, and the runner does not go on; per-arm INCONCLUSIVE is not enough.
+10. **A result taken on a pin whose attachment is not known is void, automatically**: no reading, no
+    question to Stephen about whether it counts; it is re-run on a cleared pin (Stephen, 2026-12-15).
+11. **A test's evidence is its source, and the source explains itself to an outside reviewer.**
+    A bench run's artifact of record is its source plus the compiler version, never a `.bin`, which
+    explains nothing and can differ under a later compiler. The source carries, for an outside
+    reviewer: our licence block; its purpose with the internal ids it answers (VO, E, G, F rows), each
+    with its versioned file; the instructions and modes under test; the concern behind it; what it
+    looks for; and every outcome with its meaning, inconclusive ends and faults the controls do not
+    exclude included. It must not depend on a review record or run sheet.
+
+A verdict must be impossible to reach for any reason but the one it names.
 
 ### 1.5.3 Running and reading the result
 
@@ -186,8 +214,14 @@ designed to these rules, and they are the checklist the run audit (§1.8 A) read
 - **A second reader re-derives the verdict** from the raw lines. An EF entry is written only when the
   program's pre-registered verdict and that re-derivation agree. A withheld verdict is never
   overridden from the raw lines: the test is fixed and re-run.
-- **The run is Stephen's; everything around it is ours.** He loads, runs and saves the log. Which log
-  came from which run, the analysis and the verdict are ours (doctrine overlay, *At the bench*).
+- **At the bench, the run is Stephen's and everything around it is ours.** His part: load each
+  program, let it finish, save the log. Ours: which log came from which run (its
+  `DOWNLOAD TO RAM` line names the `.bin`), the analysis, the verdict; a run sheet never asks him to
+  run an analysis, name a log or look anything up. A command for a machine of his (Windows, macOS, the
+  bench) ships in one self-contained folder, says it runs inside that folder and its host needs
+  (shell, runtime, no network), and is run here first as he will run it. A re-run is first hardened
+  against the defect that forced it and widened to collect every observable the load can cheaply
+  produce, each with a pre-registered reading.
 
 ### 1.5.4 What every accepted result records
 
