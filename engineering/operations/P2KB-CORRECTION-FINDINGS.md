@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-772`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-774`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -379,6 +379,45 @@ EF-289: POLLSE1 first saw the SE1 flag of a RDLUT on the next instruction and of
 The batch is held (header); rewrite the version here when Stephen picks it.
 EF-368: in `%00010` with TT `%01`, OUT high, X 256 and Y `$8080` (P4), RQPIN and RDPIN read about 206 clocks after DIRL, with IN low, equalled the value read before DIRL (127, 126, 128 of 256 in 3 runs); with OUT low the counts read 0. Other X, the other DAC modes and Z in the first clocks after DIRL not tested. The Silicon Doc says DIRL resets the pin (SD:3946). Served lines: `architecture/smart_pins.yaml:471` ("IN low. Y[15:0] is captured."), `architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml:56` (`reset_state: "IN=0, Y[15:0] captured during reset"`). Class search: `grep -n '"%0001\|"%0000' architecture/smart_pins.yaml` and `grep -n "reset_state" architecture/smart-pins/smart-pin-0001*.yaml`. F-697 (OUT and TT) is a different question.
 **Proposed correction:** add at both: "the ADC count read by RDPIN was kept after DIRL (EF-368; TT %01, X 256)".
+
+---
+
+## Found by reviewing the parked streamer-capture lead (2026-12-16) — F-772, F-773
+
+Source: five internal-consistency observations about our own files, made 2026-08-26 while reading
+two update-request docs from the uSD driver work (`external-inputs/p2kb-update-requests/P2KB-GAPS-RUNNING-LOG.md`,
+`P2KB-FINDINGS-STREAMER-PIN-SELECTION.md`). Stephen parked them that day because the docs' own
+instrument was not yet trusted, and on 2026-12-16 asked for all five to be researched, sourced and
+filed. Each was re-checked against the served tree, not taken from the 2026-08 note:
+- `X_PINS_ON` / `X_WRITE_ON` listed as two controls at one value: **fixed** 2026-09-19 (`26a6c5bc7`);
+  `language/spin2/symbols/streamer-symbols.yaml:417,429` now say "SAME BIT". Not filed.
+- `X_ALT_ON` given as general bit order: **open**, F-772.
+- `||` without its P1 difference on the page agents get for it: **open**, F-773.
+- One universal smart-pin init order against `%01110`'s example: **fixed** 2026-10-07 (`5d9f8a3d7`, F-386);
+  `architecture/smart_pins.yaml:112-128` now gives the order per mode on bench evidence. Class search over the
+  trigger and async-transmit pages (`smart-pin-00100`, `-00101`, `-11110`): every example writes Y after
+  DIRH or passes Y = 0 to `pinstart`. Not filed.
+- TESTP's smart-pin flag stated only per mode: **fixed**; `architecture/smart_pins.yaml:238-286`
+  (`in_signal_semantics`) states it once and names TESTP among the readers, and
+  `language/pasm2/testp.yaml:78` points there. Not filed.
+
+The docs' main claim, that the streamer reads the pad and not IN (their GAP-1), is not borne out:
+EF-095 arms C/D (the smart pin's own lane carries one edge while a routed neighbour carries the
+waveform) and EF-335 (a transition pin's IN flag rises 5 clocks before the pad edge P5 reads). The
+instruction-to-pin latency table they rely on is intact (`architecture/io_pin_timing.yaml:73-134`).
+Neither open finding needs a bench run.
+
+### F-772 — `X_ALT_ON` is served as "MSB first", for every mode; it reorders bits within each byte, only in modes that have the `%a` bit, and in the others it changes the mode — `CONFIRMED` (found 2026-12-16)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+Served: `language/spin2/symbols/streamer-symbols.yaml:438-441` (`X_ALT_ON`, `$0001_0000`, "MSB first") and `:433-436` (`X_ALT_OFF`, "LSB first (default)"), with no scope. The Silicon Doc: "Modes which shift data use bits bottom-first, by default. Some of these modes have the %a bit in D[16] to reorder the data sequence within the individual bytes to top-first when %a = 1" (`sources/silicon-doc/p2-documentation.txt:3654-3655`). The Spin2 v55 symbol table gives `X_ALT_ON` as bit 16 with no scope (`sources/spin2-v55/spin2-v55-text-2026-11-27.txt:5336-5342`), and its mode templates put a fixed bit at D[16] in the 8-pin and wider modes: `X_RFBYTE_8P_4DAC2` `%…_0110`, `X_RFBYTE_8P_2DAC4` `%…_0111`, `X_RFBYTE_8P_1DAC8` `%…_1110`, `X_RFWORD_16P_4DAC4` `%…_1111`, all `%1010` in D[31:28] (`:5158-5172`). So `X_RFBYTE_8P_1DAC8 | X_ALT_ON` is `X_RFWORD_16P_4DAC4` and `X_RFBYTE_8P_4DAC2 | X_ALT_ON` is `X_RFBYTE_8P_2DAC4`. `architecture/streamer/pin-selection.yaml:184-203` (`alt_bit_order`) already scopes it correctly; `architecture/streamer/modes-reference.yaml:34-37` states the rule; the symbols page, which is what a symbol lookup returns, does not. Class search: `grep -rn -i "X_ALT_ON\|X_ALT_OFF" deliverables/ai/P2` (5 lines, all `streamer-symbols.yaml`) and `grep -rn -i "msb.first\|top-first\|bottom-first\|bit.order"` filtered to the streamer (the `xinit.yaml:33,52,68` comments are the flash loader's 1-pin "bytes-msb-first" modes, which carry `%a`, and are correct).
+**Proposed correction:** at `streamer-symbols.yaml:441`: "Top-first bit order within each byte (D[16], the %a bit), in the modes whose D[19:16] template ends in a (architecture/streamer/modes-reference.yaml d_19_16). In the other modes D[16] is a fixed template bit: OR-ing X_ALT_ON there selects a different mode (X_RFBYTE_8P_1DAC8 becomes X_RFWORD_16P_4DAC4)."; at `:436`: "Bottom-first bit order within each byte (default)"; add `related: architecture/streamer/pin-selection.yaml`.
+
+### F-773 — the `||` page does not say that P1's `||` was absolute value; the P1 note lives only on the concepts page — `CONFIRMED` (an omission; found 2026-12-16)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+Served: `language/spin2/operators/op_oror.yaml` gives `||` as binary logical OR with no P1 note, and `language/spin2/operators/op_ABS.yaml` gives `ABS` with no mention of P1's `||`. The difference is served only at `language/spin2/concepts/operators.yaml:118` ("In P1 '||' was the Absolute Value operator. For absolute value on P2 use ABS.") and `:398` (the P1 migration table), which a lookup of `||` or of absolute value does not return. Spin2 v55: `||, OR` "Logical OR (x <> 0 OR y <> 0, returns 0 or -1)", priority 15 (`sources/spin2-v55/spin2-v55-text-2026-11-27.txt:2337-2342`); `ABS x` "Absolute value", priority 2 (`:1991-1996`). P1 Manual v1.2: "Absolute Value '||'" (`sources/p1-propeller-manual-v1.2/p1-propeller-manual-v1.2-layout-text.txt:5417`). Compiled 2026-12-16 with pnut-ts 1.55.13: `a := ||b` fails with `error:Expected an expression term (m172)`; the control `a := ABS b` compiles. So P1 habit fails at compile time, not silently; the cost is a code generator that does not know why. Class search: `grep -rn -F '"||"' deliverables/ai/P2` (`op_oror.yaml`, `precedence.yaml:62`, `concepts/operators.yaml:116`; `taqoz-forth.yaml:395,534` are Forth words, not Spin2).
+**Proposed correction:** `op_oror.yaml`: add "In P1 Spin, `||x` was unary absolute value; in Spin2 `||` is binary logical OR and absolute value is `ABS x`. A P1-style `||x` does not compile." and `related: language/spin2/operators/op_ABS.yaml`. `op_ABS.yaml`: add "P1 Spin wrote absolute value as `||x`; in Spin2 that is a compile error" and the alias "P1 ||".
 
 ---
 
