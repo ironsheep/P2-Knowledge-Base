@@ -20,13 +20,46 @@
 '' ===========================================================================
 
 { RIG
-  Bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING attached.  Build
+  RE-RUN FOR THE VOID ARMS ONLY (see the 2026-11 evidence-trust README).  The
+  bench board breaks out P0..P31 only; nothing is attached except one bare
+  wire P0-P2.  This copy touches P8..P23 and nothing else: no case drives
+  P0..P3 and nothing touches P32 and up (no DIRB, no OUTB, no INB, no
+  WRPIN on P32+).  The arms that needed P32+ print "NOT RUN: P32+ not
+  available on this bench" and are disabled, not deleted: the EF-202/EF-203
+  register block (DIRB $FF00, OUTB $5A00, INB) is not run.  Every other arm
+  (F02 DIRx/OUTx/FLTx/DRVx/BITx/RDLONG, F14 limits, wrap, FIFO, sweep) is as
+  it was; the F02 smart-pin arms (WRPIN, WXPIN, WYPIN, AKPIN) moved from
+  P32..P39 to P16..P23 and the DIRx/OUTx/FLTx/DRVx arms from P0..P7 to
+  P8..P15.
+
+  **THIS RUN: pins P8..P15 (DIRx/OUTx/FLTx/DRVx) and P16..P23 (WRPIN, WXPIN,
+  WYPIN, AKPIN) only; nothing is attached except the P0-P2 wire, which stays
+  fitted and untouched; the register block (EF-202/EF-203) is NOT RUN.**
+  The sections PINS, WHAT IS READ (its pin names), the F02 set-ups, REGISTER
+  BLOCK below were written for the earlier run (P0..P7,
+  P32..P47) and are kept as its record; the constants in CON are the pins
+  now used.
+
+  MASKS PRINT AS FOLLOWS.  DIRx/OUTx/FLTx/DRVx print absolute DIRA/OUTA bits
+  (TAKEN $0000_0F00 = P8..P11, NOT TAKEN $0000_0100, STALE $0000_0700); BITx
+  absolute register bits (TAKEN $0000_00F0); WRPIN/WXPIN/WYPIN/AKPIN bits
+  relative to P16 (TAKEN $0000_000F).  The READINGS masks below (%1111,
+  %0001, %0111) are relative to the base.  Read the class, not the mask.
+
+  ERRATA.  E1 (SETQ block transfer with an ALTx between) is run on purpose in
+  the F14 arms k_e67 and k_oor, as the EF-067 and EF-142 controls; the F02
+  spans are not block transfers.  E7 (no-wait RDFAST) does not apply: the FIFO
+  arm uses RDFAST #0, the waiting form (EF-087).
+
+  Earlier run: bare P2 board, 200 MHz from its 20 MHz crystal, NOTHING
+  attached.  This run: nothing attached but the P0-P2 wire.  Build
   pnut-ts -d.  Cog 0 supervises and prints; no other cog has the debugger.
   Every run is one fresh worker cog that writes its record to hub and DONE
   last; the supervisor stops a worker that has not finished in STEP_MS and
   reports that run as hung.  Raw values print before every verdict.
 
-  PINS  P0..P7 and P32..P47 only, each named in CON.  pins_ok() is a check
+  PINS (EARLIER RUN: P0..P7 and P32..P47 only; this run P8..P23, see above)
+    each named in CON.  pins_ok() is a check
     of the constants against each other (the free set, the bases, the
     window, the widest span): it fails only if a constant is edited out of
     the free set, and then nothing runs.  The run-time guards are: the F02
@@ -92,13 +125,14 @@
     only, so a span that changes Q is seen, not failed.  Each run is 32
     trials; RND variants are read from the union of the 32.
 
-  WHAT IS READ  the bits the span changed, as a mask from its base:
+  WHAT IS READ  (pin names are the earlier run's: P0..P7 are now P8..P15 and
+    P32..P39 are now P16..P23; INB is now INA)  the bits the span changed, as a mask from its base:
       DIRx DIRA; OUTx OUTA; FLTx DRVx DIRA, OUTA must agree; BITx the D
       register (base bit 4); RDLONG which of f_r0..f_r7 left SENT (values
       must be the hub pattern); WRPIN WYPIN AKPIN the IN bits of P32..P39;
       WXPIN the Z of P32..P39 by RQPIN (no acknowledge, SD:3721).  Mode, X
       and Y are write-only and Z is read by RDPIN/RQPIN (SD:3710-3713).
-    Set-ups: L variants start all ones, the rest all zeros; C = 1 for C,
+    Set-ups (same, on the pins named above for this run): L variants start all ones, the rest all zeros; C = 1 for C,
       Z = 1 for Z, otherwise C = Z = 0.  FLTx starts with DIR high on P0..P7,
       DRVx with DIR low.
       WRPIN: each of P32..P39 gets WRPIN $C000_0000 (mode 0, A = this pin's
@@ -143,7 +177,8 @@
     inside it.  The cog write's control also shows hub[$1F8..$1FF]: SD:3276
     says those registers cannot be transferred.  A cog RDLONG count is not
     run: a count reaching $1F8 would write DIRA..OUTB.
-  REGISTER BLOCK  the cog-write worker (SETQ + WRLONG from cog $000, x = 511,
+  REGISTER BLOCK  (EARLIER RUN ONLY; NOT RUN in this run, no pin, no DIRB, no
+    INB.)  In the earlier run the cog-write worker (SETQ + WRLONG from cog $000, x = 511,
     512, 600) first sets PTRA, PTRB, DIRA, DIRB, OUTA, OUTB to known values,
     waits 64 clocks, reads all eight registers PTRA PTRB DIRA DIRB OUTA OUTB
     INA INB (INA, INB last) before the GETCT that opens the timed pair, does
@@ -210,28 +245,33 @@
 
   HOW TO RUN
     Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG").  Runs
-    once; run time not measured; nothing attached (it drives P0-P7 and
-    P40-P47 and configures P32-P47); no power-cycle needed; output is on the DEBUG
+    once; run time not measured; nothing attached except the P0-P2 wire,
+    which this run does not touch (it drives P8-P15 and configures P8-P23; it
+    never touches P0-P3 or P32 and up); no power-cycle needed; output is on the DEBUG
     terminal; nothing is written to flash.
     Output: legend; F02 CASE lines (one per instruction and layout, raw
     lines after), VERDICT lines per instruction, MAP and SUMMARY lines; F14
-    raw and VERDICT lines per arm, SWEEP lines; END.
+    raw and VERDICT lines per arm, SWEEP lines; a NOT RUN line per register-block
+    count; "--- end of report: N lines above ---", then "=== END ===" (the
+    last line before DEBUG_END_SESSION; N counted at run time).
 }
 
 CON ' ---- Rig Parameters ----
   _clkfreq        = 200_000_000         ' the 20 MHz crystal and the PLL, the house setting
   DEBUG_COGS      = %0000_0001
 
-  ' the only pins any case may touch
-  FREE_A_LO       = 0
-  FREE_A_HI       = 7
-  FREE_B_LO       = 32
-  FREE_B_HI       = 47
-  PA_BASE         = 0                   ' span base of the DIRx/OUTx/FLTx/DRVx cases
-  PA_WIN          = $FF                 ' P0..P7: the DIRA/OUTA bits the set-up writes
-  PS_BASE         = 32                  ' span base of the WRPIN/WXPIN/WYPIN/AKPIN cases (DIRB/INB bit 0)
-  PS_N            = 8                   ' P32..P39: the smart window
-  PS_MASKB        = $FF                 ' its DIRB/INB bits
+  ' the only pins any case may touch: P8..P23.  Nothing drives P0..P3 (the P0-P2 wire)
+  ' and nothing touches P32 and up (unknown attachment on this bench)
+  FREE_A_LO       = 8
+  FREE_A_HI       = 15
+  FREE_B_LO       = 16
+  FREE_B_HI       = 23
+  PA_BASE         = 8                   ' span base of the DIRx/OUTx/FLTx/DRVx cases
+  PA_WIN          = $0000_FF00          ' P8..P15: the DIRA/OUTA bits the set-up writes
+  PS_BASE         = 16                  ' span base of the WRPIN/WXPIN/WYPIN/AKPIN cases (DIRA/INA bit 16)
+  PS_N            = 8                   ' P16..P23: the smart window
+  PS_MASKB        = $FF                 ' $FF, relative: the window as a mask after INA >> PS_BASE
+  PS_MASKA        = $00FF_0000          ' its DIRA/INA bits, P16..P23
   SPAN_MAX        = 4                   ' the widest any reading can be: Q <= 3, field count 3
   BB_BASE         = 4                   ' first bit of the BITx cases
 
@@ -268,7 +308,7 @@ CON ' ---- Rig Parameters ----
   ' F02 worker
   F_SLOT          = $1D0
   SLOT_N          = 12
-  SN_N            = 16                  ' snapshot: DIRA OUTA DIRB OUTB reg INA INB, Z of P32..P39, spare
+  SN_N            = 16                  ' snapshot: DIRA OUTA 0 0 reg INA 0, Z of P16..P23, spare (DIRB OUTB INB not read)
 
   ' run record
   R_DONE          = 0
@@ -281,14 +321,14 @@ CON ' ---- Rig Parameters ----
   R_SLOTP         = 7
   R_HP            = 8
   R_OUT           = 10
-  O_QF            = 0                   ' first trial's change masks: DIRA OUTA DIRB OUTB reg INB(window) Z(window)
+  O_QF            = 0                   ' first trial's change masks: DIRA OUTA DIRB(0) OUTB(0) reg INA(window P16..P23 as bits 0..7) Z(window)
   O_QO            = 7                   ' their union over the trials
   O_QA            = 14                  ' their intersection
   O_NO            = 21                  ' c_n union, intersection
   O_NA            = 22
   O_QVO           = 23                  ' Q after the span, union, intersection
   O_QVA           = 24
-  O_IBA           = 25                  ' INB before the span, intersection
+  O_IBA           = 25                  ' INA before the span, intersection
   O_FB            = 26                  ' first trial's snapshot before
   O_FA            = 42                  ' and after
   O_FR            = 58                  ' first trial's f_r0..f_r7
@@ -329,13 +369,18 @@ CON ' ---- Rig Parameters ----
   ' the register block: values set in the cog-write worker before SETQ + WRLONG
   RG_PTRA         = $0001_2345
   RG_PTRB         = $0006_789A
-  RG_DIRA         = $0000_00FF          ' P0..P7
-  RG_OUTA         = $0000_00A5
-  RG_DIRB         = $0000_FF00          ' P40..P47
-  RG_OUTB         = $0000_5A00
-  RG_WINB         = $0000_FF00
-  RG_INA_M        = $0000_00FF          ' INA bits compared: the driven pins P0..P7 only
-  RG_INB_M        = $0000_FF00          ' INB bits compared: the driven pins P40..P47 only
+  ' THE REGISTER BLOCK IS NOT RUN on this bench: it drives P40..P47 through DIRB/OUTB
+  ' and reads INB (P32+ not available).  These constants are kept for the disabled
+  ' code only; no running worker references them.  RG_DIRA/RG_OUTA are already
+  ' moved to P8..P15 (never P0..P3) for the day the block is re-enabled.
+  ' UNUSED IN THIS RUN: every RG_* below is read only by kreg (never called), the
+  ' commented-out lines of k_cwr, or the pins_ok() DIRA/OUTA check.
+  RG_DIRA         = $0000_FF00          ' P8..P15 (unused in this run)
+  RG_OUTA         = $0000_A500          ' (unused in this run)
+  RG_DIRB         = $0000_FF00          ' P40..P47: NOT RUN, unused in this run
+  RG_OUTB         = $0000_5A00          ' NOT RUN, unused in this run
+  RG_INA_M        = $0000_FF00          ' INA bits compared: P8..P15 only (unused in this run)
+  RG_INB_M        = $0000_FF00          ' INB bits compared: P40..P47 (NOT RUN, unused in this run)
   #30, W_LIVE, W_SENT, W_OTHER, W_NOREAD, W_RIGF
 
 VAR ' ---- Rig State ----
@@ -353,6 +398,7 @@ VAR ' ---- Rig State ----
   long  cqv[NI * NL]
   long  crd[NTL * NI]                   ' per layout read and instruction: the reading
   long  ef108
+  long  nLines                          ' report lines printed, counted for the end-of-report line
   long  hp                              ' 32-byte aligned hub pattern
   long  hd                              ' 32-byte aligned hub destination
   long  rok                             ' every F14 ruler held
@@ -370,14 +416,16 @@ PUB main()
 '' Check the pins and the layout, run F02 and F14, clean the pins up.
 ''
 
+  nLines := 0
   p0(string("=== test-evidence-trust-pj-setq-spans ==="))
+  p0(string("BENCH: pins P8..P23 only (DIRx..DRVx on P8..P15, smart-pin cases on P16..P23); nothing touches P0..P3 or P32 and up"))
   p0(string("legend: class 1 TAKEN, 2 NOT TAKEN, 3 STALE (Q from RDLUT), 4 OTHER, 5 HUNG, 6 trials or repeats disagree, 7 premise failed, 8 stray register, 9 none, 10 RIG FAIL, 11 EF-108 gate, 12 TAKEN with Q used without SETQ"))
-  p0(string("legend: layouts 0 NOSQ, 1 FIELD, 2 S0, 3 S1, 4 S2, 5 S4, 6 CANC, 7 SKIP; mask bit k = base + k"))
+  p0(string("legend: layouts 0 NOSQ, 1 FIELD, 2 S0, 3 S1, 4 S2, 5 S4, 6 CANC, 7 SKIP; mask bit k = pin or bit number base + k (DIRx..DRVx and BITx absolute, the smart-pin four relative to P16; read the class, not the mask)"))
   p0(string("legend: F14 class 20 FULL, 21 WRAP, 22 STOP, 23 MASK9, 24 TRUNC9, 25 OTHER, 26 DELAYED, 27 NOT DELAYED"))
   hp := (@hpraw + 31) & !31
   hd := (@hdraw + 31) & !31
   if not pins_ok()
-    p0(string("RIG FAIL: a pin constant, or a pin a case can reach, is outside P0..P7, P32..P47; nothing runs"))
+    p0(string("RIG FAIL: a pin constant, or a pin a case can reach, is outside P8..P23; nothing runs"))
   elseif not tables()
     p0(string("RIG FAIL: a worker image or the slot is not laid out as the rig computes it; nothing runs"))
   else
@@ -385,6 +433,8 @@ PUB main()
     f02_all()
     f14_all()
     cleanup()
+  debug("--- end of report: ", udec_(nLines), " lines above ---")
+  waitms(100)
   p0(string("=== END ==="))
   debug(DEBUG_END_SESSION)
   repeat
@@ -407,21 +457,22 @@ PRI pins_ok() : ok | p
 '
 ' @returns ok - TRUE when they are
 
-  ok := FREE_A_LO == 0 and FREE_A_HI == 7 and FREE_B_LO == 32 and FREE_B_HI == 47
-  ok := ok and PS_BASE == 32 and PS_MASKB == $FF and PA_WIN == $FF
+  ok := FREE_A_LO == 8 and FREE_A_HI == 15 and FREE_B_LO == 16 and FREE_B_HI == 23
+  ok := ok and PS_BASE == 16 and PS_MASKB == $FF and PS_MASKA == PS_MASKB << PS_BASE and PA_WIN == $0000_FF00
   repeat p from PA_BASE to PA_BASE + SPAN_MAX - 1
     ok := ok and freepin(p)
-  repeat p from 0 to 7
+  repeat p from 0 to 31
     if PA_WIN & (1 << p)
+      ok := ok and freepin(p)
+    if PS_MASKA & (1 << p)
       ok := ok and freepin(p)
   repeat p from PS_BASE to PS_BASE + PS_N - 1
     ok := ok and freepin(p)
   ok := ok and Q_SPAN + 1 <= SPAN_MAX and Q_LUT + 1 <= SPAN_MAX and F_CNT + 1 <= SPAN_MAX
   ok := ok and PA_BASE + SPAN_MAX - 1 <= 31  ' no wrap within DIRA
-  repeat p from 8 to 15
-    if RG_WINB & (1 << p)
-      ok := ok and freepin(32 + p)
-  ok := ok and ((RG_DIRA | RG_OUTA) & !PA_WIN) == 0 and ((RG_DIRB | RG_OUTB) & !RG_WINB) == 0
+  ok := ok and (PA_WIN & PS_MASKA) == 0       ' the two windows do not overlap
+  ok := ok and ((PA_WIN | PS_MASKA) & $0000_00FF) == 0 and ((PA_WIN | PS_MASKA) & $FF00_0000) == 0  ' nothing near P0..P7 or P24..P31
+  ok := ok and ((RG_DIRA | RG_OUTA) & !PA_WIN) == 0   ' disabled register block, DIRA/OUTA part only
 
 PRI go(img) : ok | cog, t0
 ' Run one worker in a fresh cog and wait for its DONE.
@@ -678,7 +729,7 @@ PRI q(o, k) : v
 ' One change mask from the record.
 '
 ' @param o - O_QF, O_QO or O_QA
-' @param k - 0 DIRA, 1 OUTA, 2 DIRB, 3 OUTB, 4 register, 5 INB window, 6 Z window
+' @param k - 0 DIRA, 1 OUTA, 2 DIRB (not read: 0), 3 OUTB (not read: 0), 4 register, 5 INA window (P16..P23 as bits 0..7), 6 Z window
 ' @returns v - the mask
 
   v := rec[R_OUT + o + k]
@@ -695,7 +746,7 @@ PRI fcls(i, l) : cls, m | f, rnd, st, k, bb
   if rec[R_OUT + O_NO] <> rec[R_OUT + O_NA] or rec[R_OUT + O_NO] <> expn(l)
     return C_PREM, rec[R_OUT + O_NO]
   if f >= FAM_SPWR and f <= FAM_SPAK
-    if (rec[R_OUT + O_IBA] & PS_MASKB) <> PS_MASKB
+    if ((rec[R_OUT + O_IBA] >> PS_BASE) & PS_MASKB) <> PS_MASKB
       return C_PREM, rec[R_OUT + O_IBA]
     if f == FAM_SPWX
       repeat k from 0 to PS_N - 1
@@ -803,11 +854,14 @@ PRI run_case(i, l) | r, ok, cls, m, ix
     rw[r * 4 + 1] := rmk[r]
     rw[r * 4 + 2] := rno[r]
     rw[r * 4 + 3] := rqo[r]
+  nLines += 2
   debug("CASE ", zstr_(iname(i)), " ", zstr_(lname(l)), " class ", udec_(cls), " mask ", uhex_long_(m), " [class mask c_n Q-after] per repeat ", uhex_long_array_(@rw, 12))
-  debug("  first trial [DIRA OUTA DIRB OUTB reg INA INB] before ", uhex_long_array_(@raw, 7), " after ", uhex_long_array_(@raw[16], 7))
+  debug("  first trial [DIRA OUTA DIRB OUTB reg INA INB] (DIRB OUTB INB are not read on this bench: 0) before ", uhex_long_array_(@raw, 7), " after ", uhex_long_array_(@raw[16], 7))
   if fam(i) >= FAM_SPWR and fam(i) <= FAM_SPAK
-    debug("  Z of P32..P39 before ", uhex_long_array_(@raw[7], 8), " after ", uhex_long_array_(@raw[23], 8))
+    nLines++
+    debug("  Z of P16..P23 before ", uhex_long_array_(@raw[7], 8), " after ", uhex_long_array_(@raw[23], 8))
   elseif fam(i) == FAM_RDL
+    nLines++
     debug("  f_r0..f_r7 after ", uhex_long_array_(@raw[32], 8))
 
 PRI run_probe(i) : ok | r
@@ -832,6 +886,7 @@ PRI run_probe(i) : ok | r
       rw[r * 2 + 1] := 0
       ok := FALSE
       cleanup()
+  nLines++
   debug("PROBE ", zstr_(iname(i)), " Q after RDLUT with no span [union intersection] per repeat ", uhex_long_array_(@rw, 6), " premise held (1 yes) ", udec_(ok ? 1 : 0))
 
 PRI run_instr(i) | l, t, wok, pok, mode, c0, cn, cf, ix, rd
@@ -944,6 +999,7 @@ PRI f02_summaries() | t
 '
 
   repeat t from 0 to NTL - 1
+    nLines++
     debug("MAP ", zstr_(lname(tlay(t))), " reading per instruction (DIRL..AKPIN, RDLONG) ", udec_long_array_(@crd[t * NI], NI))
     summ(t, 0, NSPAN - 1, string("all 44 spans"))
     summ(t, 0, 7, string("DIRx"))
@@ -997,6 +1053,7 @@ PRI summ(t, lo, hi, pN) | i, c, n, kTk, kNt, kQa, kOt, kNr, fo, sm, kinds, rk
   n := hi - lo + 1
   kinds := (kTk > 0 ? 1 : 0) + (kNt > 0 ? 1 : 0) + (kQa > 0 ? 1 : 0)
   rk := kTk ? C_TAKEN : (kNt ? C_NOT : V_QALW)
+  nLines++
   debug("SUMMARY ", zstr_(lname(tlay(t))), " ", zstr_(pN), " [TAKEN NOTTAKEN TAKEN-QALWAYS OTHER NOREADING] of ", udec_(n), ": ", udec_(kTk), " ", udec_(kNt), " ", udec_(kQa), " ", udec_(kOt), " ", udec_(kNr))
   if kNr == n
     psum(t, pN, string("NO READING, no case gave a reading"), 0)
@@ -1179,11 +1236,11 @@ PRI k_count() | op, xi, x, r, c, ctl
           rcs[r] := C_HUNG
         if r == 0
           kraw(op, x)
-        if op == 2
-          rvd[r] := kreg(x, r, rcs[r])
+        ' DISABLED (P32+ not available on this bench): rvd[r] := kreg(x, r, rcs[r])
       c := agree3()
       if op == 2
-        kregsay(x)
+        p1(string("NOT RUN: P32+ not available on this bench: the register block (EF-202, EF-203: DIRB, OUTB, INB; hub[$1F8..$1FF] against the registers) for x"), x)
+        ' DISABLED (P32+ not available on this bench): kregsay(x)
       if xi == 0
         ctl := c == K_FULL
         if ctl
@@ -1209,6 +1266,7 @@ PRI kraw(op, x) | b
     rw[3] := lutd[89]
     rw[4] := lutd[511]
     rw[5] := nsent(@lutd, 512)
+    nLines++
     debug("  RAW op ", udec_(op), " x ", udec_(x), " clocks ", udec_(rec[KR_OUT + 2]), " LUT[0 1 88 89 511] and not-SENT count ", uhex_long_array_(@rw, 6))
   else
     rw[0] := long[b][0]
@@ -1221,8 +1279,10 @@ PRI kraw(op, x) | b
     rw[7] := long[b][x]
     rw[8] := long[b][x + 1]
     rw[9] := nsent(b, HD_N)
+    nLines++
     debug("  RAW op ", udec_(op), " x ", udec_(x), " clocks ", udec_(rec[KR_OUT + 2]), " hub[0 1 88 89 511 512 513 x x+1] and not-SENT count ", uhex_long_array_(@rw, 10))
     if op == 2 and x == 511
+      nLines++
       debug("  image longs 0 1 88 89 ", uhex_long_(long[@k_ent][0]), " ", uhex_long_(long[@k_ent][1]), " ", uhex_long_(long[@k_ent][CW_A]), " ", uhex_long_(long[@k_ent][CW_A + 1]))
 
 PRI wname(w) : p
@@ -1293,6 +1353,7 @@ PRI kreg(x, r, cls) : w | j, hubp, vb, va, hv, m, sm, bad
     w := W_LIVE
   else
     w := W_OTHER
+  nLines++
   debug("  REG x ", udec_(x), " repeat ", udec_(r), " [PTRA PTRB DIRA DIRB OUTA OUTB INA INB] before ", uhex_long_array_(vb, 8), " after ", uhex_long_array_(va, 8), " hub[$1F8..$1FF] ", uhex_long_array_(hubp, 8), " match mask ", uhex_(m), " SENT mask ", uhex_(sm), " class ", udec_(w))
 
 PRI kregsay(x) | r, w
@@ -1338,6 +1399,7 @@ PRI k_end() | op, a, r, c, ctl
         else
           rcs[r] := C_HUNG
         if r == 0
+          nLines++
           if op == 3
             debug("  RAW op 3 first ", uhex_(a ? $1FC : $100), " LUT[$1FC..$1FF] ", uhex_long_array_(@lutd[$1FC], 4), " LUT[0..3] ", uhex_long_array_(@lutd, 4), " LUT[$100..$107] ", uhex_long_array_(@lutd[$100], 8), " not-SENT ", udec_(nsent(@lutd, 512)))
           else
@@ -1365,6 +1427,7 @@ PRI k_e67oor() | a, r, c, ok
       else
         rcs[r] := C_HUNG
       if r == 0
+        nLines++
         debug("  RAW op ", udec_(5 + a), " PTRA delta ", sdec_(rec[KR_OUT + 3]), " LUT[$040..$043] ", uhex_long_array_(@lutd[$040], 4), " not-SENT ", udec_(nsent(@lutd, 512)))
     c := agree3()
     ok := ok and c == K_FULL
@@ -1375,6 +1438,7 @@ PRI k_e67oor() | a, r, c, ok
     else
       rcs[r] := C_HUNG
     if r == 0
+      nLines++
       debug("  RAW op 7 PTRA delta ", sdec_(rec[KR_OUT + 3]), " LUT[0..7] ", uhex_long_array_(@lutd, 8), " LUT[$1FC..$1FF] ", uhex_long_array_(@lutd[$1FC], 4), " not-SENT ", udec_(nsent(@lutd, 512)))
   c := agree3()
   if ok
@@ -1419,6 +1483,7 @@ PRI k_fifo() | oi, op, r, c, ctl
         rcs[r] := fcls14()
       else
         rcs[r] := C_HUNG
+      nLines++
       debug("  RAW FIFO op ", udec_(op), " repeat ", udec_(r), " ", udec_long_array_(@ffr, 32))
     c := rcs[0]
     if rcs[0] == C_HUNG or rcs[1] == C_HUNG
@@ -1497,6 +1562,7 @@ PRI k_sweep() | op, nx, k, filled, same, unst, ncap, d, r, ok, lin, cmin, cmax, 
       if swa[k] == SW_CAP
         ncap++
     repeat nx from 0 to NN - 1
+      nLines++
       debug("SWEEP op ", udec_(op), " N ", udec_(lookupz(nx: 1, 3, 4, 5, 6, 7, 8, 9, 10, 16, 64)), " min ", udec_word_array_(@swa[nx * 64], 64))
     p3(string("  premises: every cell filled (1), the two runs equal (1), cells with max <> min"), filled ? 1 : 0, same ? 1 : 0, unst)
     p1(string("  cells clamped at 65534 (a time that does not fit a word)"), ncap)
@@ -1537,6 +1603,7 @@ PRI k_sweep() | op, nx, k, filled, same, unst, ncap, d, r, ok, lin, cmin, cmax, 
       c := dep(nx)
       repeat k from 0 to 7
         rw[k] := c == D_CT ? swt(nx, 0, k) : swt(nx, k, 0)
+      nLines++
       debug("  PHASE op ", udec_(op), " N ", udec_(lookupz(nx: 1, 3, 4, 5, 6, 7, 8, 9, 10, 16, 64)), " dependence (0 none, 1 a-p, 2 a+p, 3 a only, 4 p only, 5 OTHER) ", udec_(c), " profile ", udec_long_array_(@rw, 8))
     if op == 0                                   ' EF-034, not gating: its "2" is (t - base)/8, so t is 16..23
       e34 := 0
@@ -1572,6 +1639,7 @@ PRI p0(pS)
 '
 ' @param pS - the string
 
+  nLines++
   debug(zstr_(pS))
 
 PRI p1(pS, a)
@@ -1580,6 +1648,7 @@ PRI p1(pS, a)
 ' @param pS - the string
 ' @param a - the value
 
+  nLines++
   debug(zstr_(pS), " ", sdec_(a))
 
 PRI p2(pS, a, b)
@@ -1589,6 +1658,7 @@ PRI p2(pS, a, b)
 ' @param a - first value
 ' @param b - second value
 
+  nLines++
   debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b))
 
 PRI p3(pS, a, b, c)
@@ -1599,6 +1669,7 @@ PRI p3(pS, a, b, c)
 ' @param b - second value
 ' @param c - third value
 
+  nLines++
   debug(zstr_(pS), " ", sdec_(a), " ", sdec_(b), " ", sdec_(c))
 
 PRI pvi(i, pT)
@@ -1607,6 +1678,7 @@ PRI pvi(i, pT)
 ' @param i - the instruction
 ' @param pT - the text
 
+  nLines++
   debug("VERDICT ", zstr_(iname(i)), ": ", zstr_(pT))
 
 PRI pvh(i, pT, a, b)
@@ -1617,6 +1689,7 @@ PRI pvh(i, pT, a, b)
 ' @param a - first value
 ' @param b - second value
 
+  nLines++
   debug("VERDICT ", zstr_(iname(i)), ": ", zstr_(pT), " ", uhex_long_(a), " ", uhex_long_(b))
 
 PRI pvl(i, l, pT, v)
@@ -1627,6 +1700,7 @@ PRI pvl(i, l, pT, v)
 ' @param pT - the text
 ' @param v - a value
 
+  nLines++
   debug("VERDICT ", zstr_(iname(i)), " ", zstr_(lname(l)), ": ", zstr_(pT), " ", uhex_long_(v))
 
 PRI psum(t, pN, pT, v)
@@ -1637,6 +1711,7 @@ PRI psum(t, pN, pT, v)
 ' @param pT - the text
 ' @param v - a value
 
+  nLines++
   debug("SUMMARY ", zstr_(lname(tlay(t))), " ", zstr_(pN), ": ", zstr_(pT), " ", uhex_long_(v))
 
 PRI pk(op, x, pT, pC)
@@ -1647,6 +1722,7 @@ PRI pk(op, x, pT, pC)
 ' @param pT - the verdict text
 ' @param pC - the class text
 
+  nLines++
   debug("VERDICT F14 op ", udec_(op), " x ", udec_(x), ": ", zstr_(pT), ": ", zstr_(pC))
 
 PRI pkv(op, pT, v)
@@ -1656,6 +1732,7 @@ PRI pkv(op, pT, v)
 ' @param pT - the text
 ' @param v - a value
 
+  nLines++
   debug("VERDICT F14 SWEEP op ", udec_(op), ": ", zstr_(pT), " ", sdec_(v))
 
 DAT ' ---- F02 worker image: loaded to cog $000..$1F7 (SD:376) ----
@@ -1665,9 +1742,9 @@ f_ent           mov     f_rp, ptra
                 rdlong  f_fam, ptra[R_FAM]
                 rdlong  f_nt, ptra[R_NT]
                 rdlong  f_da0, ptra[R_DA0]
-                and     f_da0, #PA_WIN          ' the guard: the DIRA set-up reaches P0..P7 only
+                and     f_da0, ##PA_WIN         ' the guard: the DIRA set-up reaches P8..P15 only
                 rdlong  f_oa0, ptra[R_OA0]
-                and     f_oa0, #PA_WIN          ' and the OUTA set-up
+                and     f_oa0, ##PA_WIN         ' and the OUTA set-up
                 rdlong  f_b0, ptra[R_B0]
                 rdlong  f_spk, ptra[R_SPK]
                 rdlong  f_hp, ptra[R_HP]
@@ -1716,9 +1793,7 @@ f_back          waitx   #16                     ' IN settles after an acknowledg
 
 ' The set-up: DIR and OUT by MOV, the BITx register, f_r0..f_r7 SENT, and
 ' for the smart cases each window pin configured alone, after SETQ #0.
-f_setup         mov     dirb, #0
-                mov     outb, #0
-                mov     dira, #0
+f_setup         mov     dira, #0                ' DIRB, OUTB: never written (P32+ not available)
                 mov     outa, f_oa0
                 mov     dira, f_da0
                 mov     f_b, f_b0
@@ -1739,7 +1814,7 @@ f_u1            mov     f_n, #0
                 add     f_p, #1
 f_u2            cmp     f_spk, #SPK_REPO wz
         if_nz   jmp     #f_u3
-                or      dirb, #PS_MASKB         ' repository, TT = 00: output disabled whatever DIR (SD:3796)
+                or      dira, ##PS_MASKA        ' repository, TT = 00: output disabled whatever DIR (SD:3796)
                 mov     f_p, #PS_BASE
                 mov     f_x, f_x0
                 rep     @f_u3, #PS_N
@@ -1750,17 +1825,18 @@ f_u2            cmp     f_spk, #SPK_REPO wz
 f_u3            waitx   #32
 f_u9            ret
 
-' A snapshot into f_cur: DIRA OUTA DIRB OUTB, the register (BITx) or the
-' mask of f_r0..f_r7 not SENT (RDLONG), INA, INB, Z of P32..P39 by RQPIN.
+' A snapshot into f_cur: DIRA OUTA, 0 (DIRB not read), 0 (OUTB not read), the
+' register (BITx) or the mask of f_r0..f_r7 not SENT (RDLONG), INA, 0 (INB not
+' read), Z of P16..P23 by RQPIN.  The smart window's IN bits are INA[23:16].
 f_snap          mov     f_cur + 0, dira
                 mov     f_cur + 1, outa
-                mov     f_cur + 2, dirb
-                mov     f_cur + 3, outb
+                mov     f_cur + 2, #0
+                mov     f_cur + 3, #0
                 mov     f_cur + 4, f_b
                 cmp     f_fam, #FAM_RDL wz
         if_z    call    #f_rmask
                 mov     f_cur + 5, ina
-                mov     f_cur + 6, inb
+                mov     f_cur + 6, #0
                 mov     f_p, #PS_BASE
                 mov     f_k, #0
                 rep     @f_s1, #PS_N
@@ -1790,8 +1866,9 @@ f_acc           mov     f_k, #0
                 altd    f_k, #f_q
                 mov     0-0, f_u
                 add     f_k, #1
-f_a1            mov     f_q + 5, f_bef + 6
-                xor     f_q + 5, f_cur + 6
+f_a1            mov     f_q + 5, f_bef + 5      ' INA change, the window P16..P23 as bits 0..7
+                xor     f_q + 5, f_cur + 5
+                shr     f_q + 5, #PS_BASE
                 and     f_q + 5, #PS_MASKB
                 mov     f_q + 6, #0
                 mov     f_k, #0
@@ -1819,7 +1896,7 @@ f_a3            or      f_no, f_n
                 and     f_na, f_n
                 or      f_qvo, f_qv
                 and     f_qva, f_qv
-                and     f_iba, f_bef + 6
+                and     f_iba, f_bef + 5
         if_z    ret
                 mov     f_k, #0
                 rep     @f_a4, #SN_N
@@ -1843,15 +1920,14 @@ f_a5            ret
 
 ' Restore: the smart window to DIR low and mode 0, one pin at a time after
 ' SETQ #0, then DIR and OUT 0.
-f_rest          mov     dirb, #0
+f_rest          mov     dira, #0                ' DIR low first, so mode 0 below drives nothing
+                mov     outa, #0
                 mov     f_p, #PS_BASE
                 rep     @f_e1, #PS_N
                 setq    #0
                 wrpin   #0, f_p
                 add     f_p, #1
-f_e1            mov     dira, #0
-                mov     outa, #0
-                mov     outb, #0
+f_e1            nop
         _ret_   mov     f_first, #0
 
 f_m0a           long    M0A_V
@@ -2034,37 +2110,24 @@ k_lwr           call    #k_lutpat               ' count limit, LUT to hub
                 call    #k_dtc
                 jmp     #k_fin
 
-k_cwr           mov     ptra, ##RG_PTRA         ' count limit, cog to hub: the eight registers
-                mov     ptrb, ##RG_PTRB         ' $1F8..$1FF get known values (pins P0..P7, P40..P47)
-                mov     outa, ##RG_OUTA
-                mov     outb, ##RG_OUTB
-                mov     dira, ##RG_DIRA
-                mov     dirb, ##RG_DIRB
-                waitx   #64                     ' the driven pins settle
-                mov     k_rgb + 0, ptra         ' the registers before the block write
-                mov     k_rgb + 1, ptrb
-                mov     k_rgb + 2, dira
-                mov     k_rgb + 3, dirb
-                mov     k_rgb + 4, outa
-                mov     k_rgb + 5, outb
-                mov     k_rgb + 6, ina
-                mov     k_rgb + 7, inb
+k_cwr           ' count limit, cog to hub.  The register block (the eight registers
+                ' $1F8..$1FF given known values, pins P8..P15 and P40..P47 driven) is
+                ' DISABLED, NOT RUN: P32+ not available on this bench.  Its lines are
+                ' kept below as comments; nothing here drives a pin.
+                '   mov     ptra, ##RG_PTRA
+                '   mov     ptrb, ##RG_PTRB
+                '   mov     outa, ##RG_OUTA
+                '   mov     outb, ##RG_OUTB
+                '   mov     dira, ##RG_DIRA
+                '   mov     dirb, ##RG_DIRB
+                '   waitx   #64                 ' the driven pins settle
+                '   mov     k_rgb + 0..7, ptra ptrb dira dirb outa outb ina inb (before)
                 getct   k_t0
                 setq    k_x
                 wrlong  0, k_hd
                 getct   k_t1
-                mov     k_rga + 6, ina          ' the registers after it
-                mov     k_rga + 7, inb
-                mov     k_rga + 0, ptra
-                mov     k_rga + 1, ptrb
-                mov     k_rga + 2, dira
-                mov     k_rga + 3, dirb
-                mov     k_rga + 4, outa
-                mov     k_rga + 5, outb
-                mov     dira, #0
-                mov     dirb, #0
-                mov     outa, #0
-                mov     outb, #0
+                '   mov     k_rga + 0..7, ptra ptrb dira dirb outa outb ina inb (after)
+                '   mov     dira, #0 / dirb, #0 / outa, #0 / outb, #0
                 call    #k_dtc
                 jmp     #k_fin
 

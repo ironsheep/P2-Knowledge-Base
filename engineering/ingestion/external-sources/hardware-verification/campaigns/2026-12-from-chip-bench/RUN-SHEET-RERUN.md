@@ -94,3 +94,52 @@ they stop.
 
 **Afterwards.** Results land in `bench/run-summary.md` and `bench/logs/`. The wire can come off once both readers
 have read B2.
+
+## Re-run 3: six From-Chip programs and twelve older rigs, two commands (2026-12-15)
+
+Both readers read every re-run 2 log. BV-15, BV-02, BV-09, BV-10 and BV-13 are accepted and not re-run. The six
+programs below were void, inconclusive by design, or diagnostic, and each change was reviewed to READY in
+`rig-review/<BV>.md`. The twelve older rigs are the ledger entries whose result was read on P32 or above, which this
+board does not break out: their pins are moved to P4–P31 (P16–P31 cleared by the operator 2026-12-15), and the moves
+were reviewed to READY in `rig-review/RERUN-C.md`. **No program touches P32 or above, and none drives P0–P3**: the
+P0–P2 wire may stay fitted or come off.
+
+**For the run.** USB serial, the same PropPlug `-p P6yh4spg`, no power-cycle; the runner builds each program with
+`pnut-ts -d` (1.55.13) and records each `.bin` size; a different size means a different source or compiler.
+
+**Command 1 — re-run 3, six From-Chip programs.**
+
+| Program (`tests/`) | `.bin` bytes | Pins | Hang limit | Why |
+|---|---|---|---|---|
+| `test-bv-03-cogs-locks-cordic.spin2` | 31,851 | none | 30 s | arm A: five named cog pairs |
+| `test-bv-04a-hub-fifo.spin2` | 31,871 | none (streamer pins off) | 30 s | arm R: k to 127; control streamer |
+| `test-bv-05-multi-cog-hub.spin2` | 34,491 | none | 180 s | arm A2: variants outside the RDFAST erratum window |
+| `test-bv-08-output-mode-timing.spin2` | 38,379 | P4–P7 | 60 s | diagnostic: the block read form |
+| `test-bv-11-async-serial.spin2` | 31,139 | P4, P5 | 120 s | diagnostic: no hub write before WRFAST |
+| `test-bv-12-adc-internal.spin2` | 37,839 | P4–P15 | 30 s | diagnostic: pin probe, fresh streamer, fresh targets |
+
+```
+bash run-bench.sh manifest-rerun-3.txt -p P6yh4spg
+```
+
+**Command 2 — re-run C, twelve older rigs.** Paths are relative to `bench/`; the rigs live in their own campaigns.
+
+| Rig | `.bin` bytes | Pins | Hang limit | Entries |
+|---|---|---|---|---|
+| `test60`–`test63` (2026-06) | 9,815 / 9,812 / 9,824 / 9,828 | P4 | 20 s each | EF-011 |
+| `iosp-titus-verification-batch1` (2026-06) | 10,382 | P4 | 30 s | EF-012–014 |
+| `test50-eventtiming-rdpin-restart` (2026-06) | 9,830 | P4, P5 | 300 s | EF-015 |
+| `test72-nco-phaselock` (`tests/`) | 10,083 | P4–P7 | 30 s | EF-019 |
+| `test73-syncserial-gapless` (`tests/`) | 10,238 | P4, P5 | 30 s | EF-019 |
+| `test-vo-j-005r-streamer-capture-ceiling-and-skew` (2026-10) | 22,982 | P16–P31 | 60 s | EF-095 |
+| `test-f361-f564-subpin-cogstop` (2026-11-kb-findings) | 13,415 | P4–P6, P16–P31 | 60 s | EF-105 |
+| `test-evidence-trust-pn-filter-lag-wrap-order` (2026-11) | 28,438 | P4–P15 | 240 s | EF-225–227, 244–247 |
+| `test-evidence-trust-pj-setq-spans` (2026-11) | 28,623 | P8–P23 | 60 s | EF-138 |
+
+```
+bash run-bench.sh manifest-rerun-c.txt -p P6yh4spg
+```
+
+**Time.** Command 1 about 2–4 minutes (BV-05 about 45 s, BV-11 up to 120 s). Command 2 about 4–8 minutes (pn about
+150 s; test50 about 1 s on its expected path, up to 300 s if it times out). A runner PASS means only that a program
+reached its end line: several rigs also end on their abort paths. The verdict is read from the log.

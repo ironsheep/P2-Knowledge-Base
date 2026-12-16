@@ -77,3 +77,24 @@ Run sheet: `RUN-SHEET-VISIT-4.md` (four loads).
 Visit 4 ran on 2026-11-13 (15:47–15:58). Its accepted results are EF-241 … EF-251; `RESULTS.md` lists them by program, with
 the items not run and the unexplained observations. The held Visit-2/3 items are settled: the P-M M4-out arms (re-run after
 the S571 fix), the P-G bit time, and the P-N readings at taps 10, 14, 19 and 22.
+
+## Rig review: P-N pins moved for the re-run (2026-12-15) — pending independent review
+EF-225, EF-226, EF-227 and EF-244 … EF-247 were taken with P32–P35 driven and CERT over P0–P7, P32–P47. The bench board breaks out
+P0–P31 only, so those entries are void until re-run on cleared pins. `test-evidence-trust-pn-filter-lag-wrap-order.spin2` now uses:
+- SRC/REF/FXP/NUL = P4/P5/P6/P7 (was P32–P35); the REF and FX relative selectors (-1, -2) are unchanged and still reach SRC;
+- the 4-pin streamer word `CAP4`: `$E0C0_0000` → `$E088_0000` (base P4: D[19] = 1, group %000); `CAP4_X`, the CFG check `SRC <> 4` and the header's decoded words follow;
+- inline PASM `DRVH #SRC` `$FD64_4059` → `$FD64_0859`, `DRVL #SRC` `$FD64_4058` → `$FD64_0858`, `WYPIN ycnt,#SRC` `$FC27_C420` → `$FC27_C404` (read back from the `.lst`);
+- CERT and `PINCLEAR`: P0–P7 + P32–P47 (24 pins) → P4–P15 (12 pins); `PB_LO`/`PB_N` removed; the STOP mask is now bit 0 = P4; P0–P3 are never touched.
+The claims (filter lag against the cross-tap model) name no pin group; the model, gates and readings are unchanged. The streamer reads P4–P7 at 4-pin base 4 instead of P32–P35: the lane map is checked by the run's own gates (CAR, NIB, CTLP).
+No 32-pin wrap arm exists in this program (EF-228's capture belonged to the earlier N4 program), so none was removed; EF-228 is not re-run here.
+End lines: a line counter was added to `lo()`; `main` now prints `--- end of report: N lines above ---`, waits 100 ms, then `=== END ===`.
+Built `pnut-ts -d` 28,438 bytes, 2 DEBUG records, 8 bytes DEBUG data; text only. Run time about 150 s. See `2026-12-from-chip-bench/rig-review/RERUN-C.md`. Status: pending independent review.
+
+## Rig review: P-J SETQ spans moved for the re-run of the void arms (2026-12-15) — pending independent review
+EF-138's F02 arm read WRPIN (IN through INB), WYPIN, AKPIN (IN) and WXPIN (Z) on P32..P39, pins of unknown attachment on this bench (P0–P31 only, a bare P0–P2 wire); those 4 of 44 instructions are void. The other 40 and EF-139 … EF-144, EF-202, EF-203 stand from the earlier run and need no re-run. `test-evidence-trust-pj-setq-spans.spin2` now:
+- **Moved:** the WRPIN/WXPIN/WYPIN/AKPIN window P32..P39 → P16..P23 (`PS_BASE` 32 → 16; its set-up DIR is DIRA bits 16..23, `PS_MASKA` `$00FF_0000`; IN is read from INA and shifted down by `PS_BASE`; `RQPIN` reads Z of P16..P23). The DIRx/OUTx/FLTx/DRVx span arm (base `#0`, set-up window P0..P7) → P8..P15 (`PA_BASE` 0 → 8, `PA_WIN` `$FF` → `$0000_FF00`; the worker's `AND` with it became `AND ##PA_WIN`). The BITx and RDLONG arms use no pin and are unchanged.
+- **Encodings:** the span words are re-derived by `wcheck()` at run time (D field = 8 for DIRx..DRVx, with the FIELD form 8 + 3·64; S field = 16 for the four smart-pin spans, FIELD form 16 + 3·64); the compiler-assembled templates take `PA_BASE`/`PS_BASE` from CON. `SETQ #3` `$FD64_0628` and `SKIP #%10` `$FD64_0431` do not name a pin and are unchanged.
+- **Disabled, not deleted ("NOT RUN: P32+ not available on this bench"):** the EF-202/EF-203 register block — the DIRB `$FF00` / OUTB `$5A00` drive, the `INB` read, and with them the whole eight-register comparison (`kreg`, `kregsay` kept, not called; the cog-write worker's lines kept as comments; a NOT RUN line is printed for x = 511, 512, 600). The count-limit arms (EF-140) stay: the cog-write count control now runs without driving a pin. The clean-up worker no longer writes WRPIN #0 on P32..P47; it covers P8..P23. The snapshot no longer reads DIRB, OUTB or INB (they print as 0) and the set-up/restore no longer write DIRB or OUTB.
+- **Nothing drives P0–P3 or P32 and up.** `pins_ok()` now checks the windows against P8..P23, that they do not overlap, and that nothing is near P0..P7 or P24..P31.
+- **End lines:** a line counter (`nLines`) counts every printed line; `main` prints `--- end of report: N lines above ---`, waits 100 ms, then `=== END ===`.
+- Built `pnut-ts -d` 28,511 bytes (cog image checked from the listing: `f_cid` at long 322 < `F_SLOT` 464). Run time not measured. See `2026-12-from-chip-bench/rig-review/RERUN-C.md`. Status: pending independent review.

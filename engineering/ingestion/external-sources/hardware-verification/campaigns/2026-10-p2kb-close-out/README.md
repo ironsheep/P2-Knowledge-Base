@@ -90,3 +90,14 @@ and its result are frozen.
 program's header (*WHAT IS DECIDED*). The study rows waiting on these results are S-037, S-059,
 S-304, S-324 (F-372), S-394, the gaps G-006, G-027 and G-028, and F-386's ten mode pages (VO-J-028).
 VO-J-006 also feeds the LUT app-note punch-list item and P2AN007.
+
+## Rig review: VO-J-005r pins moved for the re-run (2026-12-15) — pending independent review
+EF-095 was taken on P32–P47 (pin group %100). The bench board breaks out P0–P31 only, so the entry is void until re-run on cleared pins.
+`test-vo-j-005r-streamer-capture-ceiling-and-skew.spin2` now uses P16–P31 (group %010, "select pins 47..16", whose lower 16 pins are P16–P31):
+BUS/MON_R/MON_F/NULL = P16/P17/P18/P19 (`BUS` 32 → 16), `GUARD_LO` 32 → 16, `WEAK_LO` 36 → 20. EF-095's claim (one sample per clock in the 4-, 8- and 16-pin
+modes; an N-flip-flop filter at tap 0 delays its lane by N + 1 clocks) does not name a pin group, so the move keeps it; the lane map P(16+N) is checked by gate A.
+Encodings: `CAP_4P_X` `$E0C0_0400` → `$E0A0_0400`, `CAP_8P_X` `$E0CE_0400` → `$E0AE_0400`, `CAP_16P_X` `$F0C0_0400` → `$F0A0_0400`
+(base << 17 = `$0020_0000`); inline `WYPIN ycnt,#BUS` `$FC27_C420` → `$FC27_C410`. Header text, printed lines and comments follow.
+End lines: `ln_out()` counts lines; `finish()` (every terminal path) prints `--- end of report: N lines above ---`, waits 100 ms, prints `=== END ===`,
+then `DEBUG_END_SESSION`; the earlier `=== END ===` in the report was removed so it is printed once, last.
+Built `pnut-ts -d` 22,982 bytes, 2 DEBUG records, 24 bytes DEBUG data; text only. Status: pending independent review.

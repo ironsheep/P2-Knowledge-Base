@@ -26,7 +26,7 @@ CON
   _xtlfreq = 20_000_000          ' P2 Eval/Edge default crystal -- adjust to your board
   _clkfreq = 200_000_000         ' exact value not critical (see header)
 
-  TEST_PIN  = 32                 ' any free smart pin; no wiring required
+  TEST_PIN  = 4                  ' any free smart pin; no wiring required
   WINDOW    = _clkfreq / 10      ' ~100 ms event-counting window
 
   ' Slow NCO so IN events are easy to count.
@@ -39,6 +39,9 @@ PUB main()
   test_ra12_nco_y_zero()
   test_ra17_dacnoise_x_zero()
   debug("=== Batch 1 complete ===")
+  debug("--- end of report: 5 lines above ---")
+  waitms(100)
+  debug("=== END ===")
   repeat
 
 ' Count smart-pin IN events on `pin` over `clocks` system clocks (AKPIN re-arms

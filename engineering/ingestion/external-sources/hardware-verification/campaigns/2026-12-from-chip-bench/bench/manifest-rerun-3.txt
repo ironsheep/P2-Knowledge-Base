@@ -1,0 +1,26 @@
+# Re-run 3: the From-Chip programs whose re-run 2 result was void, inconclusive by design, or diagnostic.
+# A line is added here only when both readers' analysis of re-run 2 named the defect or the missing case, the
+# program was changed, and the change was reviewed to READY in rig-review/<BV>.md. Form:
+#   <source> <timeout-s> <expect>
+# Run it as:
+#   bash run-bench.sh manifest-rerun-3.txt -p <serial>
+# (<serial>: the PropPlug the groups ran on.)
+# No "# wire:" lines: these programs need no wire. The P0-P2 wire may stay fitted: none of them touches P0-P3,
+# and none touches P32 or above (the board breaks out P0-P31 only). Pins in use are P4-P15.
+#
+# Each line's reason: analysis/<BV>-rerun2.md and <BV>-rerun2-second-read.md; the change: rig-review/<BV>.md.
+# BV-03 arm A: cogs 1 and 2 could not separate slot order from lower-id preference; five named cog pairs now.
+../tests/test-bv-03-cogs-locks-cordic.spin2 30 END
+# BV-04a arm R: the delay window ran past k = 25; k now 0..127, and a control streamer that takes no FIFO data.
+../tests/test-bv-04a-hub-fifo.spin2 30 END
+# BV-05 arm A2: RF and WF ran inside the documented no-wait RDFAST erratum window (EF-084/086/088/208); they stay as
+# its control, and the blocking and 28-clock variants (RFB, RFG, RFP, WFB, WFG) decide VO-J-063.
+../tests/test-bv-05-multi-cog-hub.spin2 180 END
+# BV-08: the first engine's capture overwrote hub $00 onward. Diagnostic run, one change: the block read form.
+../tests/test-bv-08-output-mode-timing.spin2 60 END
+# BV-11: the same overwrite. Diagnostic run, one change: no hub write before WRFAST.
+../tests/test-bv-11-async-serial.spin2 120 END
+# BV-12: hung in arm SP; arms Y, CAP-T and F failed with the hub intact. Diagnostic run: a plain-pin probe first,
+# fresh timeout targets in arms S and C, per-row progress in arm SP, one change in the capture engine (fresh
+# streamer state at start).
+../tests/test-bv-12-adc-internal.spin2 30 END

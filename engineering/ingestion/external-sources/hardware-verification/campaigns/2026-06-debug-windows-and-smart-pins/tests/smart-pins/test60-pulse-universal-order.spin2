@@ -17,7 +17,7 @@
 CON
   _xtlfreq = 20_000_000
   _clkfreq = 200_000_000
-  TEST_PIN = 32
+  TEST_PIN = 4
   WINDOW   = _clkfreq / 10            ' ~100 ms event window
   PERIOD   = 50_000                   ' slow base period so the burst spans the window
   NPULSE   = 8
@@ -32,6 +32,9 @@ PUB main() | cOld, cNew
     debug("test60 pulse: PASS-SAFE  both orders work; universal order is safe.  old=", udec(cOld), " new=", udec(cNew))
   else
     debug("test60 pulse: FAIL  universal order produced NO output.  old=", udec(cOld), " new=", udec(cNew))
+  debug("--- end of report: 2 lines above ---")
+  waitms(100)
+  debug("=== END ===")
   repeat
 
 PRI run(enable_first) : c

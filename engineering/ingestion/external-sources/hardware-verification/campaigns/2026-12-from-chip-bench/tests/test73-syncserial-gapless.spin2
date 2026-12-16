@@ -1,0 +1,112 @@
+'' =============================================================================
+''  test73  --  F-139  sync-serial %11100 continuous double-buffer stays GAPLESS
+''                     under the reordered (enable-before-WYPIN) init
+'' =============================================================================
+''  CLAIM UNDER TEST (F-139 residual): the universal-order reorder was applied to
+''  `smart-pin-11100-sync-serial-transmit.yaml`'s `stream_continuous` example --
+''  ENABLE first, THEN WYPIN(first) to prime the shifter, THEN WYPIN(second) to
+''  load the double-buffer. This example "rests on the ratified principle + compile"
+''  (it was NOT in the test60-63 hardware sweep). Question: with the reordered init,
+''  does the double-buffer still accept the next word and stream it GAPLESSLY
+''  (no idle clocks between words) in continuous mode (X[5]=0)?
+''
+''  METHOD (no analog, no wiring): a free-running TRANSITION clock on P5 feeds the
+''  TX (%11100) on P4 via internal B-input routing (P_PLUS1_B). In continuous mode
+''  the shifter consumes one bit per clock rising edge; the buffer MUST hand the
+''  next word to the shifter exactly when the current one ends. TX IN = "buffer
+''  empty / ready". We time (GETCT) the interval between successive IN-ready events
+''  while feeding a word stream: each interval is exactly ONE WORD-TIME if streaming
+''  is gapless; a stall (buffer not ready in time) shows up as a longer/erratic gap.
+''
+''  Clock: transition period 100 clks -> rising edge every 200 clks -> 8-bit word =
+''  8 edges = ~1600 clks/word. PASS = the 7 inter-ready gaps are all ~1600 clks with
+''  a tight spread (steady, gapless cadence). WIRING: none (P5 clock routed to P4
+''  internally). Build: pnut-ts -d test73-syncserial-gapless.spin2
+'' =============================================================================
+
+CON
+  _xtlfreq   = 20_000_000
+  _clkfreq   = 200_000_000
+
+  TX_PIN     = 4                          ' sync-serial TX data out; clock from P5 (P_PLUS1_B)
+  CLK_PIN    = 5                          ' transition-mode clock companion
+  CLK_HALF   = 100                        ' transition period (clks between edges)
+  WORDBITS   = 8
+  WORD_CLKS  = WORDBITS * (2 * CLK_HALF)  ' expected clks per word (~1600)
+
+VAR
+  long data_[8]
+
+PUB main() | i, ct, prev, ready0, inprime, gaps[8], spread, lo, hi
+  repeat i from 0 to 7
+    data_[i] := $A5 + i                   ' distinct words so a drop/stall would show
+
+  ' --- reordered init: enable, THEN prime shifter, THEN load buffer (NO clock yet,
+  '     so streaming begins cleanly from the first edge once the clock starts) ---
+  PINCLEAR(TX_PIN)
+  WRPIN(TX_PIN, P_SYNC_TX | P_OE | P_PLUS1_B)   ' clock (B) from P5
+  WXPIN(TX_PIN, %0_00111)                 ' continuous (X[5]=0), 8-bit
+  PINHIGH(TX_PIN)                         ' ENABLE first (universal init order)
+  WYPIN(TX_PIN, data_[0])                 ' prime shifter (after enable)
+  inprime := PINREAD(TX_PIN)              ' buffer empty, no clock -> expect 1 (ready)
+  WYPIN(TX_PIN, data_[1])                 ' load double-buffer -> IN should drop to 0
+  start_clock()                           ' NOW start the clock -> clean streaming start
+
+  debug("=== test73  F-139 sync-serial %11100 continuous double-buffer (gapless) ===")
+  debug("  after prime word0, no clock yet: IN=", udec_(inprime), " (0 = word held in buffer at rest; informational)")
+  debug("  buffer loaded word1; streaming ", udec_(WORDBITS), "-bit words, expect ~", udec_(WORD_CLKS), " clks/word")
+
+  ' feed words 2..7, timing the gap between successive IN-ready (buffer-empty) events
+  prev := 0
+  repeat i from 2 to 7
+    if not wait_ready(TX_PIN)
+      debug("  STALL: TX IN never went ready at word ", udec_(i), " -- double-buffer did NOT hand off.")
+      debug("--- end of report: 4 lines above ---")
+      waitms(100)
+      debug("=== END ===")
+      repeat
+    ct := getct()
+    WYPIN(TX_PIN, data_[i])               ' hand the next word to the buffer
+    if prev
+      gaps[i] := ct - prev
+    prev := ct
+
+  ' gaps[3] is the first interval (includes clock-start alignment = warm-up);
+  ' gaps[4..7] are the steady-state per-word intervals we judge for gaplessness.
+  debug("  warm-up gap: ", udec_(gaps[3]), " clks (clock-start alignment, informational)")
+  debug("  steady gaps (clks): ", udec_(gaps[4]), " ", udec_(gaps[5]), " ", udec_(gaps[6]), " ", udec_(gaps[7]))
+
+  lo := gaps[4]
+  hi := gaps[4]
+  repeat i from 5 to 7
+    if gaps[i] < lo
+      lo := gaps[i]
+    if gaps[i] > hi
+      hi := gaps[i]
+  spread := hi - lo
+
+  if lo > (WORD_CLKS - 200) and hi < (WORD_CLKS + 200) and spread < 100
+    debug("=== PASS: steady ~one-word cadence, tight spread (", udec_(spread), ") -> gapless double-buffer. ===")
+  else
+    debug("=== CHECK: steady gaps not a one-word cadence (spread ", udec_(spread), ") -- inspect for a stall. ===")
+  debug("--- end of report: 6 lines above ---")
+  waitms(100)
+  debug("=== END ===")
+  repeat
+
+PRI start_clock()
+  ' Free-running square-wave clock: transition mode, many edges.
+  PINCLEAR(CLK_PIN)
+  WRPIN(CLK_PIN, P_TRANSITION | P_OE)
+  WXPIN(CLK_PIN, CLK_HALF)                ' edge every CLK_HALF clks
+  PINHIGH(CLK_PIN)                        ' enable FIRST (universal init order)
+  WYPIN(CLK_PIN, 100_000)                 ' plenty of transitions for the whole run
+
+PRI wait_ready(pin) : ok | deadline
+  ' bounded poll of the smart-pin IN (buffer-empty) flag
+  deadline := getct() + (WORD_CLKS * 8)   ' generous: 8 word-times
+  repeat
+    if PINREAD(pin)
+      return TRUE
+    if (getct() - deadline) >= 0
+      return FALSE

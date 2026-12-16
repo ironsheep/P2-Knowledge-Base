@@ -15,7 +15,7 @@
 CON
   _xtlfreq = 20_000_000
   _clkfreq = 200_000_000
-  TEST_PIN = 32
+  TEST_PIN = 4
   WINDOW   = _clkfreq / 10
   NCO_Y    = 42_950                   ' ~2 kHz at 200 MHz with X=1 (exact rate moot)
 
@@ -29,6 +29,9 @@ PUB main() | cOld, cNew
     debug("test61 NCO: PASS-SAFE  both orders work; universal order is safe.  old=", udec(cOld), " new=", udec(cNew))
   else
     debug("test61 NCO: FAIL  universal order produced NO output.  old=", udec(cOld), " new=", udec(cNew))
+  debug("--- end of report: 2 lines above ---")
+  waitms(100)
+  debug("=== END ===")
   repeat
 
 PRI run(enable_first) : c

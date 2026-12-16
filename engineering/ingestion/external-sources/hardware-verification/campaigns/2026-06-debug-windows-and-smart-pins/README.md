@@ -67,3 +67,16 @@ Stephen's screen; see the ledger entries for the per-window detail.)
 ## Not built (routed elsewhere)
 - **RA-33** (scope `SCP_ADDR D[7:6]` group-size encoding) — a streamer/`SETSCP` feature,
   not a clean smart-pin observable → routed to Chip Gracie, not a test.
+
+## Rig review: pins moved for the re-run (2026-12-15) — pending independent review
+EF-011, EF-012, EF-013, EF-014 and EF-015 were taken on P32 and P33. The bench board breaks out P0–P31 only, and
+a result taken on a pin of unknown attachment is void by the operator's rule, so those entries are void until
+re-run on cleared pins. The rigs now use P4 and P5 (P0–P3 carry a bare P0–P2 wire and are not touched):
+- `test60`…`test63` (EF-011): `TEST_PIN` 32 → 4. Nothing else is pin-dependent (`PINCLEAR`/`WRPIN`/`WXPIN`/`WYPIN`/`TESTP`/`AKPIN` all take the symbol).
+- `iosp-titus-verification-batch1` (EF-012…EF-014, arms RA-06, RA-12, RA-17): `TEST_PIN` 32 → 4.
+- `test50-eventtiming-rdpin-restart` (EF-015): `TMR_PIN` 32 → 4, `SRC_PIN` 33 → 5. The A-input is the relative `P_PLUS1_A`, so TMR still reads its +1 neighbour.
+Each claim is about a smart-pin mode on one pin, not about P32; the move keeps the claim. No INA/INB or streamer encodings are involved.
+End lines added to every program (the headless runner keys on them): `--- end of report: N lines above ---`, a 100 ms wait, `=== END ===`,
+with N fixed by the program's structure (test60–63: 2; batch1: 5; test50: 3). Nothing else in any rig's logic changed.
+All six are DEBUG text only (no display window). Built `pnut-ts -d`: see `2026-12-from-chip-bench/rig-review/RERUN-C.md`.
+Manifest line: `2026-12-from-chip-bench/bench/manifest-rerun-c.txt`. Status: pending independent review.

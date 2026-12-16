@@ -1,0 +1,127 @@
+'' =============================================================================
+''  test72  --  F-139  two NCOs stay 90-deg PHASE-LOCKED under the reordered init
+'' =============================================================================
+''  CLAIM UNDER TEST (F-139 residual): the universal-order reorder (enable BEFORE
+''  WYPIN) was applied to `smart-pin-00110-nco-frequency.yaml`'s phase-locked pair.
+''  The 90-deg offset is loaded by WXPIN (X[31:16] -> Z[31:16]) during SETUP, then
+''  both pins are enabled together, then WYPIN sets the frequency on both. F-139
+''  asked for a hardware check that the reordered init still starts the pair
+''  phase-locked (the pair was ratified as order-insensitive by test61, but the
+''  phase relationship itself was never measured).
+''
+''  METHOD (no analog, no wiring): NCO_A (phase 0) on P4, NCO_B (phase 90) on P5,
+''  same frequency (~100 kHz => period ~2000 clocks). Two MEASUREMENT cells read the
+''  NCO outputs via relative input routing (which reads the neighbours' real pin
+''  levels -- the same machinery proven in test70/F-192), using mode %10011
+''  (P_PERIODS_TICKS: accumulate A-rise -> B-rise time over X periods, Y=%00):
+''    - PHASE cell (P6): A<-P4, B<-P5  -> accumulates A-rise -> next B-rise
+''    - PERIOD cell (P7): A<-P4, B<-P4  -> accumulates A-rise -> next A-rise = T
+''  Averaging over X=64 periods removes edge jitter. B leads A by 90deg, so the A->B
+''  interval is ~3/4 T; offset/T should sit tightly near 0.75 (or 0.25) and NOT
+''  drift across repeats. Random/drifting offset => the pair did NOT start locked.
+''
+''  PASS = T ~2000 clks AND all repeats' offset/T within a common quarter (0.25 or
+''  0.75) with a tight spread. WIRING: none.
+''  Build: pnut-ts -d test72-nco-phaselock.spin2
+'' =============================================================================
+
+CON
+  _xtlfreq  = 20_000_000
+  _clkfreq  = 200_000_000
+
+  NCO_A     = 4                           ' phase 0
+  NCO_B     = 5                           ' phase 90 deg (X[31:16] = $4000)
+  PH_CELL   = 6                           ' phase measure: A<-P4 (-2), B<-P5 (-1)
+  PD_CELL   = 7                           ' period measure: A<-P4 (-3), B<-P4 (-3)
+  TEST_FREQ = 100_000                     ' ~2000-clock period
+  NPER      = 64                          ' periods to accumulate per measurement
+
+PUB main() | yval, t, o0, o1, o2, o3
+  yval := TEST_FREQ frac _clkfreq         ' Y = 2^32 * f / clkfreq  (X=1)
+  setup_ncos(yval)
+  waitms(2)                               ' let the pair free-run
+
+  t  := measure(PD_CELL, P_MINUS3_A | P_MINUS3_B)   ' period T (A-rise -> A-rise)
+  o0 := measure(PH_CELL, P_MINUS2_A | P_MINUS1_B)   ' A-rise -> next B-rise (phase)
+  o1 := measure(PH_CELL, P_MINUS2_A | P_MINUS1_B)
+  o2 := measure(PH_CELL, P_MINUS2_A | P_MINUS1_B)
+  o3 := measure(PH_CELL, P_MINUS2_A | P_MINUS1_B)
+
+  debug("=== test72  F-139 NCO 90-deg phase-lock under reordered init ===")
+  debug("  period T (A->A)      : ", udec_(t), " clks (expect ~2000)")
+  debug("  offset (A->next B) x4: ", udec_(o0), " ", udec_(o1), " ", udec_(o2), " ", udec_(o3), " clks")
+  debug("  offset/T x1000       : ", udec_(r1000(o0, t)), " ", udec_(r1000(o1, t)), " ", udec_(r1000(o2, t)), " ", udec_(r1000(o3, t)))
+
+  if locked(t, o0, o1, o2, o3)
+    debug("=== PASS: quarter-period offset, stable across repeats. Pair starts phase-locked. ===")
+  else
+    debug("=== CHECK: offset not a stable quarter of T -- inspect values (possible phase-lock issue). ===")
+  debug("--- end of report: 5 lines above ---")
+  waitms(100)
+  debug("=== END ===")
+  repeat
+
+PRI setup_ncos(yval)
+  ' Reordered universal init: setup (WRPIN/WXPIN, phase in X[31:16]) -> ENABLE both
+  ' -> WYPIN frequency to both. Exactly the reordered phase_locked_outputs pattern.
+  PINCLEAR(NCO_A)
+  PINCLEAR(NCO_B)
+  WRPIN(NCO_A, P_NCO_FREQ | P_OE)
+  WXPIN(NCO_A, $0000_0001)                ' phase 0, base period 1
+  WRPIN(NCO_B, P_NCO_FREQ | P_OE)
+  WXPIN(NCO_B, $4000_0001)                ' phase 90 deg ($4000 = 1/4 of 2^16), base period 1
+  PINHIGH(NCO_A)                          ' enable BOTH first...
+  PINHIGH(NCO_B)
+  WYPIN(NCO_A, yval)                      ' ...THEN frequency to both (locked start)
+  WYPIN(NCO_B, yval)
+
+PRI measure(cell, routing) : avg | z
+  ' Mode %10011: accumulate A-rise -> B-rise time over NPER periods (Y=%00).
+  ' Routing taps the NCO output pins (real levels) into this cell's A/B inputs.
+  PINCLEAR(cell)
+  pinstart(cell, P_PERIODS_TICKS | routing, NPER, %00)
+  if not wait_done(cell)
+    return 0                             ' 0 flags a stuck measurement
+  z   := rdpin(cell)
+  avg := z / NPER
+
+PRI wait_done(cell) : ok | deadline
+  deadline := getct() + (NPER * 8000)     ' generous: NPER * ~4 periods
+  repeat
+    if pinread(cell)
+      return TRUE
+    if (getct() - deadline) >= 0
+      return FALSE
+
+PRI r1000(o, t) : r
+  if t == 0
+    return 0
+  r := (o * 1000) / t
+
+PRI locked(t, a, b, c, d) : ok | ra, rb, rc, rd, lo, hi
+  ok := FALSE
+  if t < 1900 or t > 2100                 ' period sanity
+    return FALSE
+  ra := r1000(a, t)
+  rb := r1000(b, t)
+  rc := r1000(c, t)
+  rd := r1000(d, t)
+  lo := ra
+  if rb < lo
+    lo := rb
+  if rc < lo
+    lo := rc
+  if rd < lo
+    lo := rd
+  hi := ra
+  if rb > hi
+    hi := rb
+  if rc > hi
+    hi := rc
+  if rd > hi
+    hi := rd
+  if (hi - lo) > 50                       ' spread < 5% of T => stable/locked
+    return FALSE
+  ' cluster near a quarter (250) or three-quarter (750)?
+  if (lo >= 200 and hi <= 300) or (lo >= 700 and hi <= 800)
+    ok := TRUE

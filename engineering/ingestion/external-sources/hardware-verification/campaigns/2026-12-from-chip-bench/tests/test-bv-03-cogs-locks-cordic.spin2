@@ -192,54 +192,85 @@
 
   A  VO-J-108  g5 1 locktry-race (remainder: the order).  Two engines wait for one CT1 target T, WAITX off, GETCT s,
      LOCKTRY, GETCT e; the winner holds 4000 clocks (longer than the other's whole attempt, two-cog-race rule),
-     then releases.  offA = 4, offB = 0..8, T mod 8 = 0..7, two passes: 144 trials.  A trial discriminates when
-     s and e order the two cogs oppositely.  Premise, not excluded by any leg: e's order is the hub-access order.
-     Equal s (offB = offA aims both starts at one clock) is counted apart from the discriminating trials and from
-     "earlier-in-both lost": START-ORDER has no order to test there, so any tie-break fits it; SLOT-ORDER
-     still needs the earlier e to win each such trial.
-     Re-run change (the first run: engine A won all 36 discriminating trials, and the cog ids were not printed, so a
-     fixed preference for one cog was not excluded).  The race now runs in two cog assignments, 144 trials each, the
-     same offsets, phases and passes: assignment 0 starts engine A (offset 4) first, so it takes the lower cog;
-     assignment 1 starts engine B first, so the cog that was A runs as B and engine A takes the higher cog.  Both
-     engines' cog ids are printed in every leg line and every offB line.  Pre-registered, before any run:
-       outcomes  SLOT-ORDER (in BOTH assignments the earlier e wins every discriminating and every equal-s trial
-                 and no earlier-in-both cog lost) / COG-PREFERENCE (the same cog id wins every discriminating
-                 trial in both assignments, whichever engine role it ran: the lower-id cog in both, or the
-                 higher-id cog in both) / START-ORDER (in both, the earlier s wins every discriminating trial) /
-                 INCONCLUSIVE (mixed or the assignments disagree; an earlier-in-both cog lost; the earlier e or the
-                 earlier s and one cog id win together everywhere, so COG-PREFERENCE is not separated from
-                 SLOT-ORDER or START-ORDER; BOTH or NEITHER taken in a race trial; or NEGATIVE CONTROL DID NOT
-                 FIRE: an assignment with no discriminating trial, printed in capitals).
-       + leg     2000 clocks apart, each order, in each assignment: the earlier cog takes the lock and the later
-                 one does not.
+     then releases.  offA = 4, offB = 0..8, T mod 8 = 0..7, two passes: 144 trials per pair and assignment.  A
+     trial discriminates when s and e order the two cogs oppositely.  Premise, not excluded by any leg: e's order
+     is the hub-access order.  Equal s (offB = offA aims both starts at one clock) is counted apart from the
+     discriminating trials and from "earlier-in-both lost": START-ORDER has no order to test there, so any
+     tie-break fits it; SLOT-ORDER still needs the earlier e to win each such trial.
+     History.  Run 1 (cogs 1 and 2, one assignment): the lower cog won all 36 discriminating trials.  Run 2 (cogs 1
+     and 2, both assignments): 36 and 36 again, the lower cog the earlier e and the winner in all 72, so SLOT-ORDER
+     and COG-PREFERENCE were not separated (INCONCLUSIVE).  On adjacent cogs the higher cog's slot always follows
+     the lower cog's, so it completes earlier only when it also started earlier: no pair of adjacent cogs can
+     separate them.  The race now runs on five cog pairs, each in two cog assignments.  Engines start by COGINIT in
+     named cogs (an explicit cog number: no pick rule is involved and no filler cog is needed; cogs 1..7 must all be
+     free, which is checked before every trial), engine A first.  Assignment 0: engine A (offset 4) in the pair's
+     lower cog, B in the higher; assignment 1: A in the higher, B in the lower.  Cog ids print in every leg and
+     offB line.  Pairs (lower, higher), "ids apart" = the higher less the lower id:
+       pair 0 (1,2) 1 apart, the baseline: it repeats run 2 and is expected NOT to separate;
+       pairs 1 (1,5) and 2 (3,7), 4 apart; pairs 3 (1,6) and 4 (2,7), 5 apart: built to separate the readings.
+     Pre-registered, before any run.  Working model, an account and not an outcome: a LOCKTRY completes at its cog's
+     hub slot, cog n's slot recurs every 8 clocks at phase n + c, so the higher cog's slot follows the lower's by
+     "ids apart" clocks.  It reproduces all nine offB counts of run 2 (A won 6, 8, 10, 12, 14, 16, 16, 16, 16 with A
+     on cog 1; 0, 0, 0, 0, 2, 4, 6, 8, 10 with A on cog 2).  Counts it gives per pair, per assignment (144 trials):
+       pair           discriminating   higher cog's e earlier   lower cog's e earlier   equal s (16): higher e earlier
+       0 (1,2)             36                   0                       36                       2
+       1 (1,5), 2 (3,7)    24                  12                       12                       8
+       3 (1,6), 4 (2,7)    26                  20                        6                      10
+     What each reading predicts on the trials where the higher cog's e is earlier (it started later, reached the hub
+     first): SLOT-ORDER the higher cog wins them; COG-PREFERENCE (lower id) the lower cog wins them, so earlier e
+     won only 12 of 24 (pairs 1, 2) or 6 of 26 (pairs 3, 4); COG-PREFERENCE (higher id) the higher cog wins every
+     discriminating trial; START-ORDER the cog that started first wins every one.  On pair 0 SLOT-ORDER and
+     COG-PREFERENCE (lower id) pick the same winner in every discriminating trial; only START-ORDER differs, as in
+     run 2.  Pairs 1..4 separate them; pairs 3 and 4 have the most trials where only SLOT-ORDER lets the higher
+     cog win, and two id sets at one distance test a rule tied to particular cog ids.
+       outcomes  per pair: SLOT-ORDER (in BOTH assignments the earlier e wins every discriminating and every equal-s
+                 trial, no earlier-in-both cog lost, no later-e win on equal s) / COG-PREFERENCE (the same cog id
+                 wins every discriminating trial in both: the lower id, or the higher id) / START-ORDER (the earlier
+                 s wins every discriminating trial in both) / NOT SEPARATED (an assignment has fewer than 4
+                 discriminating trials where the higher cog's e was earlier, or fewer than 4 where the lower
+                 cog's was) / MIXED (none of these) / NEGATIVE CONTROL DID NOT FIRE (an assignment with no
+                 discriminating trial).  On a separated pair the first three exclude one another.  The arm: when at
+                 least 2 of pairs 1..4 separated and every separated pair (pair 0 too, if it did) reads the same
+                 reading, that reading.  A pair built to separate that did not prints a MODEL MISS line and gates
+                 the arm only through that count of 2.  Else INCONCLUSIVE, printed loudly: a negative control did
+                 not fire on any pair; fewer than 2 of pairs 1..4 separated (THE SEPARATION DID NOT OCCUR); the
+                 separated pairs disagree (a rule tied to the pair of cog ids) or all read MIXED; BOTH or NEITHER
+                 took the lock in a race trial; or a control failed.
+       + leg     2000 clocks apart, each order, in each assignment of each pair: the earlier cog takes the lock and
+                 the later one does not.
        - leg     the lock returned to the pool (LOCKRET) first: neither cog takes it (silicon-doc-text.txt:3688).
        controls  each cog's second, separate LOCKTRY succeeds (the lock was released); s_B - s_A = offB - offA
-                 within 8 clocks in every trial (both met T); engine A's cog is the lower one in every trial of
-                 assignment 0 and the higher in every trial of assignment 1.  A failed control makes the arm
-                 INCONCLUSIVE (the VERDICT line says so; VO-J-108), a failed + or - leg NO VERDICT.
-       not excluded  one cog pair (the pair the assignments use, printed); a preference that depends on the pair of
-                 cog ids rather than on the lower or higher one; the premise above.
+                 within 8 clocks in every trial (both met T); engine A's cog is the pair's lower one in every trial
+                 of assignment 0 and its higher one in every trial of assignment 1; both engines started in the cogs
+                 asked for, with cogs 1..7 free (cog 0 stops any straggler; else the arm is NO VERDICT).  A failed
+                 control makes the arm INCONCLUSIVE (the VERDICT line says so; VO-J-108), a failed + or - leg NO
+                 VERDICT.  Equal e (AN_TIE) is counted and printed in the totals line and gates nothing: the model
+                 says it cannot occur between two distinct cogs, and a trial with equal e joins no other count.
+       not excluded  five cog pairs only (cog 0, the debugger's, is not raced; cog 4 is in no pair); a rule that
+                 depends on both cog ids at once and still gives one reading on every pair raced; the premise
+                 above; the working model, which only predicts and is not tested by any leg.
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                  outcomes                                  + leg line   - leg line   controls line
-    H    VO-J-097             CLEAN-STEP | OVERLAP per frame; ABOVE-    827          828          864, 865
+    H    VO-J-097             CLEAN-STEP | OVERLAP per frame; ABOVE-    869          870          906, 907
                               RANGE | BELOW-RANGE
-    F    g2-5 cordic-restart  DELIVERED | EMPTY-OLD | OTHER |           925          930          948 (registers kept)
-                              NOT-REACHED                                                         946, 956 (in flight)
-    G    g2-6 hubexec-start   ADDRESS-DEPENDENT | -INDEPENDENT;         1089         1090         1091, 1092
+    F    g2-5 cordic-restart  DELIVERED | EMPTY-OLD | OTHER |           967          972          990 (registers kept)
+                              NOT-REACHED                                                         988, 998 (in flight)
+    G    g2-6 hubexec-start   ADDRESS-DEPENDENT | -INDEPENDENT;         1131         1132         1133, 1134
                               SAME-AS-LONG | DIFFERS (judged apart)
-    B    g5-13 coginit-picks  LOWEST-FREE | PAIR-FILL | NEITHER-RULE    1202         1203         1228 (probe id)
-    C    g5-14 coginit-d-wc   UNCHANGED | WRITTEN; COG-ID; STARTED      1314         1317         1320, 1330, 1351,
-                              | NOT-STARTED (mode 4, measured);                                   1361
+    B    g5-13 coginit-picks  LOWEST-FREE | PAIR-FILL | NEITHER-RULE    1244         1245         1270 (probe id)
+    C    g5-14 coginit-d-wc   UNCHANGED | WRITTEN; COG-ID; STARTED      1356         1359         1362, 1372, 1393,
+                              | NOT-STARTED (mode 4, measured);                                   1403
                               PAIR-SEARCH-C | C-ZERO | C-ONE
-    D    g5-15 cogid-locknew  ZERO | ALIAS; UNCHANGED | WRITTEN         1487, 1489   1488, 1490   1491
-    E    g5-16 lockrel-c      STATE-AFTER | STATE-BEFORE | OTHER        1585         1595         1589, 1594
-    A    g5-1 locktry-race    SLOT-ORDER | COG-PREF | START | INCONCL.   1731, 1736   1825         1832-1834
+    D    g5-15 cogid-locknew  ZERO | ALIAS; UNCHANGED | WRITTEN         1529, 1531   1530, 1532   1533
+    E    g5-16 lockrel-c      STATE-AFTER | STATE-BEFORE | OTHER        1627         1637         1631, 1636
+    A    g5-1 locktry-race    SLOT-ORDER | COG-PREF | START | INCONCL.   1774, 1779   1973         1982-1984
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
     No pin instruction anywhere.  Locks: arm D takes every free lock and returns each; arms E and A allocate one
-    lock each and return it.  Each PASM engine runs in a cog started by COGINIT, writes results (a SETQ block
-    WRLONG; the probe, two WRLONGs) and its done flag last, then stops itself; parkers write none, stop when freed.
+    lock each and return it.  Each PASM engine runs in a cog started by COGINIT (arm A's race engines in the cogs
+    named, cogs 1..7 free before each trial), writes results (a SETQ block WRLONG; the probe, two WRLONGs) and its
+    done flag last, then stops itself; parkers write none, stop when freed.
     Cog 0 stops an engine, a race engine or arm C's launcher that does not report within its limit, and arm E's
     holder that does not finish.  After every case of arms G, B and C and before every arm-D run, cog 0 waits
     10 ms for cogs 1..7 to stop and stops each one still running (a G target, a parker, a probe); the case's
@@ -253,11 +284,12 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-03-cogs-locks-cordic.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: a few seconds (arm A now runs 288 race trials, about 0.6 s more); about 235 report lines
-       (an estimate).  The program ends by printing
-       arm A's "VERDICT g5-1 ..." line, then "--- end of report: N lines above ---", then after 100 ms
+    3. Expected run time: about 5 s (arm A runs 1,440 race trials and 60 leg trials of about 2.5 ms each, 3.8 s of
+       it; run 2 took 1.4 s in all, arm A 0.75 s); about 431 report lines (an estimate).  The program ends by
+       printing arm A's "VERDICT g5-1 ..." line, then "--- end of report: N lines above ---", then after 100 ms
        "=== END ===" as its last line; it then idles.  Worst case, with every wait running to its limit, is
-       about 10-12 s; hang limit 30 s: no "=== END ===" within 30 s = a hang.
+       about 14 s (arm A stops at its first trial that fails); hang limit 30 s: no "=== END ===" within 30 s =
+       a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
     5. Pins: NONE.
 }
@@ -332,9 +364,15 @@ CON ' ---- Arm Result Layouts (the engine's result registers, in order) ----
   A_OFF_B_HI        = 8
   A_APART           = 2_000             ' + leg separation
   A_SYNC            = 8                 ' control: s_B - s_A within this of offB - offA
-  A_SETS            = 2                 ' cog assignments: 0 engine A started first (lower cog), 1 engine B first
-  ' per assignment, counts of the race trials
-  #0, AN_DISC, AN_SLOT, AN_START, AN_TIE, AN_EQS, AN_EQLATE, AN_BOTH, AN_NONE, AN_LOST, AN_LOWD, AN_BAD, AN_N
+  A_SETS            = 2                 ' cog assignments: 0 engine A in the pair's lower cog, 1 in its higher cog
+  A_PAIRS           = 5                 ' cog pairs raced (aPairs); pair 0 is the adjacent baseline
+  A_SEP0            = 1                 ' the first pair built to separate the two readings
+  A_MIN_SEP         = 4                 ' a pair separates: this many discriminating trials of each kind per assignment
+  A_MIN_PAIRS       = 2                 ' the arm reads a reading when this many of the designed pairs separated
+  ' per pair and assignment, counts of the race trials
+  #0, AN_DISC, AN_SLOT, AN_START, AN_TIE, AN_EQS, AN_EQLATE, AN_BOTH, AN_NONE, AN_LOST, AN_LOWD, AN_BAD, AN_HID, AN_EQHI, AN_N
+  ' a pair's reading
+  #1, AC_NOFIRE, AC_NOSEP, AC_SLOT, AC_PLOW, AC_PHIGH, AC_START, AC_MIXED
 
 CON ' ---- Report Parameters ----
   LINE_MAX          = 400
@@ -362,7 +400,9 @@ VAR ' ---- Engine Blocks, Records & Report State ----
   long cC, cD, cProbe                   ' arm C: one mode's C, D after, probe cog (-1 none)
   long aLock                            ' arms E and A: the allocated lock
   long gCogA, gCogB                     ' arm A: the cogs engines A and B ran in, in the last trial
-  long aCnt[A_SETS * AN_N]              ' arm A: race counts per cog assignment
+  long aCnt[A_PAIRS * A_SETS * AN_N]    ' arm A: race counts per cog pair and cog assignment
+  long aCls[A_PAIRS]                    ' arm A: each pair's reading (AC_*)
+  long aSync, aC2                       ' arm A: trials that missed the start-sync / second-try controls, all pairs
   byte lineBuf[LINE_MAX + 1]
   long linePos
   long lineCount                ' report lines sent so far (the closing line states it)
@@ -742,9 +782,11 @@ PRI print_predictions()
   say(string("    explicit cog 3 with no free pair STARTED | NOT-STARTED | OTHER; odd C PAIR-SEARCH-C | C-ZERO | C-ONE"))
   say(string("  D g5-15 COGID 8..15: ZERO | ALIAS; LOCKNEW D on failure: UNCHANGED | WRITTEN (the value printed)"))
   say(string("  E g5-16 LOCKREL own release C: STATE-AFTER | STATE-BEFORE | OTHER"))
-  say(string("  A g5-1 LOCKTRY race, in two cog assignments (engine A on the lower cog, then on the higher), cog ids printed: SLOT-ORDER (the earlier"))
-  say(string("    completion wins in both) | COG-PREFERENCE (the same cog id wins in both) | START-ORDER | INCONCLUSIVE (also when COG-PREFERENCE coincides with either); equal starts counted apart"))
-  say(string("  A: a failed control (both met T, second tries, cog assignment) or a negative control that did not fire = INCONCLUSIVE, printed loudly (VO-J-108)"))
+  say(string("  A g5-1 LOCKTRY race on five cog pairs (1,2) (1,5) (3,7) (1,6) (2,7), each in two cog assignments (A on the pair's lower cog, then its higher), ids printed."))
+  say(string("    A pair reads SLOT-ORDER (the earlier completion wins every discriminating and equal-s trial) | COG-PREFERENCE (one cog id wins every discriminating trial)"))
+  say(string("    | START-ORDER | NOT SEPARATED (fewer than 4 discriminating trials per assignment where the higher cog completes earlier, or where the lower does)"))
+  say(string("  A: the arm = the common reading of the pairs that separated, when at least 2 of the last 4 pairs did and all agree; a pair built to separate that did not prints as MODEL MISS"))
+  say(string("  A: INCONCLUSIVE, loud: a failed control, a negative control that did not fire, BOTH or NEITHER taken, fewer than 2 of the last 4 pairs separated, or the separated pairs disagree (VO-J-108)"))
   say(string("  each other arm: one class in every run, else INCONCLUSIVE; any leg or control failed = NO VERDICT for that arm"))
 
 ' ---------------------------------------------------------------------------
@@ -1614,33 +1656,35 @@ PRI arm_e() | runIdx, bOk, clsVal, kCls, holdCog, stepIdx
 ' ---------------------------------------------------------------------------
 ' arm A: which of two near-simultaneous LOCKTRYs wins
 ' ---------------------------------------------------------------------------
-PRI a_trial(offA, offB, mVal, bSwap) : bOk | tgt, cogA, cogB
-' One race trial: two engines on one CT1 target.  Engine A is the one with offset offA; the cog it runs in is the
-' lower one (started first) unless bSwap, when engine B is started first and engine A takes the higher cog.
+PRI a_trial(offA, offB, mVal, reqA, reqB) : bOk | tgt, cogA, cogB
+' One race trial: two engines on one CT1 target.  Engine A is the one with offset offA.  Each engine is started in
+' the cog asked for (COGINIT with an explicit cog number: no pick rule is involved, and no filler cog is needed to
+' hold the cogs between a pair), engine A first.  Cogs 1..7 must all be free, or the trial does not start.
 '
 ' @param offA - engine A's WAITX after the target
 ' @param offB - engine B's
 ' @param mVal - the target mod 8
-' @param bSwap - TRUE: engine B is started first
-' @returns bOk - both engines reported
+' @param reqA - the cog engine A runs in
+' @param reqB - the cog engine B runs in
+' @returns bOk - both engines started in the cogs asked for and reported
 
 ' Local Variables:
 ' @local tgt - the CT1 target
 ' @local cogA - engine A's cog
 ' @local cogB - engine B's cog
 
+  gCogA := gCogB := -1
+  if clear_cogs() == FALSE
+    say(string("  (cogs 1..7 were not all free before a race trial; cog 0 stopped the stragglers; no engine started)"))
+    return FALSE
   tgt := ((getct() + A_LEAD) & !7) | mVal
   set_blk(@blk, 0, tgt, offA, aLock, A_SECOND_A)
   set_blk(@blk2, 0, tgt, offB, aLock, A_SECOND_B)
-  if bSwap
-    cogB := coginit(COGEXEC_NEW, @erc, @blk2)
-    cogA := coginit(COGEXEC_NEW, @erc, @blk)
-  else
-    cogA := coginit(COGEXEC_NEW, @erc, @blk)
-    cogB := coginit(COGEXEC_NEW, @erc, @blk2)
+  cogA := coginit(reqA, @erc, @blk)
+  cogB := coginit(reqB, @erc, @blk2)
   gCogA := cogA
   gCogB := cogB
-  bOk := cogA >= 0 and cogB >= 0
+  bOk := cogA == reqA and cogB == reqB
   if bOk
     bOk := wait_done(@blk, ENG_WAIT_MS) and wait_done(@blk2, ENG_WAIT_MS)
   if bOk == FALSE
@@ -1669,12 +1713,18 @@ PRI a_line(pName)
   ln_kd(string(", engine B cog "), gCogB)
   say(string(")"))
 
-PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSync, nC2, nBad, dA, dB, dD, dS, dT, dQ, dL, bLow, bSlotAll, bStartAll, bFire, bPrefLow, bPrefHigh, bPref, nBothAll, nNoneAll
-' g5 1: + legs, the race trials in two cog assignments, - leg, verdict.
+PRI a_pair(pairIdx) : bOk | loCog, hiCog, reqA, reqB, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, dA, dB, dD, dS, dT, dQ, dL, bLow, bHiE
+' g5 1, one cog pair: in each of the two cog assignments the + legs and the 144 race trials, a totals line per
+' assignment, then the pair's reading.
 '
+' @param pairIdx - the pair (aPairs)
+' @returns bOk - every leg held and every engine started and reported
 
 ' Local Variables:
-' @local bOk - every leg and control held, every engine reported
+' @local loCog - the pair's lower cog
+' @local hiCog - the pair's higher cog
+' @local reqA - the cog engine A runs in, in this assignment
+' @local reqB - the cog engine B runs in
 ' @local passIdx - pass
 ' @local offB - engine B's offset
 ' @local mVal - the target mod 8
@@ -1684,20 +1734,10 @@ PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSyn
 ' @local eB - B's GETCT after
 ' @local wA - A took the lock (C)
 ' @local wB - B took the lock (C)
-' @local setIdx - the cog assignment: 0 engine A on the lower cog, 1 on the higher (counts in aCnt, AN_*)
-' @local ci - the assignment's first count in aCnt
-' @local nBad - trials in which the cogs were not assigned as the assignment says
+' @local setIdx - the cog assignment: 0 engine A on the pair's lower cog, 1 on the higher (counts in aCnt, AN_*)
+' @local ci - the pair's and assignment's first count in aCnt
 ' @local bLow - the lower-id cog won this trial
-' @local bSlotAll - every assignment: the earlier e won every discriminating and every equal-s trial
-' @local bStartAll - every assignment: the earlier s won every discriminating trial
-' @local bFire - every assignment had a discriminating trial (the negative control fired)
-' @local bPrefLow - every assignment: the lower-id cog won every discriminating trial
-' @local bPrefHigh - every assignment: the higher-id cog won every discriminating trial
-' @local bPref - bPrefLow or bPrefHigh (the same cog id won whichever role it ran)
-' @local nBothAll - trials, all assignments, where both took the lock
-' @local nNoneAll - trials, all assignments, where neither did
-' @local nSync - trials where s_B - s_A missed offB - offA by more than A_SYNC
-' @local nC2 - trials where a second LOCKTRY failed
+' @local bHiE - the higher-id cog's e was the earlier in this trial
 ' @local dA - per offB: A wins
 ' @local dB - per offB: B wins
 ' @local dD - per offB: discriminating
@@ -1706,30 +1746,33 @@ PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSyn
 ' @local dQ - per offB: equal s, different e
 ' @local dL - per offB: anomalies (both, none, lost, tie)
 
-  say(string("--- ARM A / g5-1: two LOCKTRYs a few clocks apart -- does the earlier instruction or the earlier hub access win? ---"))
-  aLock := locknew()
-  if aLock < 0
-    say(string("  (no free lock)"))
-    no_verdict(string("g5-1 locktry-race"))
-    return
+  loCog := aPairs[pairIdx * 2]
+  hiCog := aPairs[pairIdx * 2 + 1]
   bOk := TRUE
-  longfill(@aCnt, 0, A_SETS * AN_N)
-  nSync := nC2 := 0
+  ln_kd(string("  pair "), pairIdx)
+  ln_kd(string(": cogs "), loCog)
+  ln_kd(string(" and "), hiCog)
+  ln_kd(string(", "), hiCog - loCog)
+  say(string(" ids apart"))
   repeat setIdx from 0 to A_SETS - 1
     if bOk == FALSE
       quit
-    ci := setIdx * AN_N
+    ci := (pairIdx * A_SETS + setIdx) * AN_N
     if setIdx == 0
-      say(string("  assignment 0: engine A is started first and takes the lower cog, engine B the higher"))
+      reqA := loCog
+      reqB := hiCog
+      say(string("  assignment 0: engine A (offset 4) runs in the lower cog of the pair, engine B in the higher"))
     else
-      say(string("  assignment 1 (roles swapped): engine B is started first and takes the lower cog, engine A (offset 4) the higher"))
+      reqA := hiCog
+      reqB := loCog
+      say(string("  assignment 1 (roles swapped): engine A (offset 4) runs in the higher cog of the pair, engine B in the lower"))
     repeat passIdx from 0 to RUNS - 1
-      if a_trial(0, A_APART, passIdx, setIdx == 1) == FALSE
+      if a_trial(0, A_APART, passIdx, reqA, reqB) == FALSE
         bOk := FALSE
         quit
       a_line(string("+ leg, B 2000 later"))
       bOk &= leg(rb(@blk, RA_C) == 1 and rb(@blk2, RA_C) == 0 and rb(@blk, RA_C2) == 1 and rb(@blk2, RA_C2) == 1, string("+ leg: A first takes the lock, B does not; both second tries take it"))
-      if a_trial(A_APART, 0, passIdx, setIdx == 1) == FALSE
+      if a_trial(A_APART, 0, passIdx, reqA, reqB) == FALSE
         bOk := FALSE
         quit
       a_line(string("+ leg, A 2000 later"))
@@ -1740,7 +1783,7 @@ PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSyn
       dA := dB := dD := dS := dT := dQ := dL := 0
       repeat passIdx from 0 to A_PASSES - 1
         repeat mVal from 0 to 7
-          if a_trial(A_OFF_A, offB, mVal, setIdx == 1) == FALSE
+          if a_trial(A_OFF_A, offB, mVal, reqA, reqB) == FALSE
             bOk := FALSE
             quit
           sA := rb(@blk, RA_S)
@@ -1750,12 +1793,13 @@ PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSyn
           wA := rb(@blk, RA_C)
           wB := rb(@blk2, RA_C)
           if abs ((sB - sA) - (offB - A_OFF_A)) > A_SYNC
-            nSync++
+            aSync++
           if rb(@blk, RA_C2) <> 1 or rb(@blk2, RA_C2) <> 1
-            nC2++
+            aC2++
           if (setIdx == 0) <> (gCogA < gCogB)
             aCnt[ci + AN_BAD]++
           bLow := (wA == 1) == (gCogA < gCogB)
+          bHiE := ((eA - eB) < 0) == (gCogA > gCogB)
           if wA == 1 and wB == 1
             aCnt[ci + AN_BOTH]++
             dL++
@@ -1773,11 +1817,15 @@ PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSyn
             elseif sA == sB
               aCnt[ci + AN_EQS]++
               dQ++
+              if bHiE
+                aCnt[ci + AN_EQHI]++
               if (wA == 1) <> ((eA - eB) < 0)
                 aCnt[ci + AN_EQLATE]++
             elseif ((sA - sB) < 0) <> ((eA - eB) < 0)
               aCnt[ci + AN_DISC]++
               dD++
+              if bHiE
+                aCnt[ci + AN_HID]++
               if bLow
                 aCnt[ci + AN_LOWD]++
               if (wA == 1) == ((eA - eB) < 0)
@@ -1791,6 +1839,8 @@ PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSyn
               dL++
         if bOk == FALSE
           quit
+      if bOk == FALSE
+        quit
       ln_kd(string("  offB "), offB)
       ln_kd(string(" (offA 4), 16 trials: A won "), dA)
       ln_kd(string(", B won "), dB)
@@ -1803,13 +1853,16 @@ PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSyn
       ln_kd(string(" B "), gCogB)
       ln_out()
     if bOk
-      ln_kd(string("  totals, assignment "), setIdx)
+      ln_kd(string("  totals, pair "), pairIdx)
+      ln_kd(string(" assignment "), setIdx)
       ln_kd(string(": discriminating "), aCnt[ci + AN_DISC])
-      ln_kd(string(", earlier e won "), aCnt[ci + AN_SLOT])
+      ln_kd(string(" (the higher cog's e earlier in "), aCnt[ci + AN_HID])
+      ln_kd(string("), earlier e won "), aCnt[ci + AN_SLOT])
       ln_kd(string(", earlier s won "), aCnt[ci + AN_START])
       ln_kd(string(", the lower cog won "), aCnt[ci + AN_LOWD])
       ln_kd(string("; equal s "), aCnt[ci + AN_EQS])
-      ln_kd(string(" (later e won "), aCnt[ci + AN_EQLATE])
+      ln_kd(string(" (the higher cog's e earlier in "), aCnt[ci + AN_EQHI])
+      ln_kd(string(", later e won "), aCnt[ci + AN_EQLATE])
       ln_kd(string("); equal e "), aCnt[ci + AN_TIE])
       ln_kd(string("; BOTH TAKEN "), aCnt[ci + AN_BOTH])
       ln_kd(string("; NEITHER TAKEN "), aCnt[ci + AN_NONE])
@@ -1817,8 +1870,103 @@ PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSyn
       ln_kd(string("; cogs not assigned as the assignment says "), aCnt[ci + AN_BAD])
       ln_out()
   if bOk
+    aCls[pairIdx] := a_class(pairIdx)
+    ln_kd(string("  pair "), pairIdx)
+    ln_s(string(" reads: "))
+    say(lookupz(aCls[pairIdx] - 1: string("NEGATIVE CONTROL DID NOT FIRE (an assignment had no discriminating trial)"), {
+}     string("NOT SEPARATED (an assignment lacks discriminating trials where the higher cog completed earlier, or where the lower did)"), {
+}     string("SLOT-ORDER (the earlier completion won every discriminating and equal-s trial, the higher cog completing earlier in some)"), {
+}     string("COG-PREFERENCE, the lower id (it won every discriminating trial, the higher cog completing earlier in some)"), {
+}     string("COG-PREFERENCE, the higher id (it won every discriminating trial)"), {
+}     string("START-ORDER (the earlier start won every discriminating trial)"), {
+}     string("MIXED (none of the readings holds in both assignments)")))
+
+PRI a_class(pairIdx) : cls | setIdx, ci, bFire, bSep, bSlot, bStart, bLow, bHigh
+' One pair's reading, from its counts in both assignments.  A pair separates the two readings only when each
+' assignment has A_MIN_SEP discriminating trials in which the higher cog's e was the earlier and as many in which
+' the lower cog's was; then SLOT-ORDER, COG-PREFERENCE and START-ORDER cannot hold together.
+'
+' @param pairIdx - the pair
+' @returns cls - AC_NOFIRE, AC_NOSEP, AC_SLOT, AC_PLOW, AC_PHIGH, AC_START or AC_MIXED
+
+' Local Variables:
+' @local setIdx - the cog assignment
+' @local ci - the pair's and assignment's first count in aCnt
+' @local bFire - every assignment had a discriminating trial (the negative control fired)
+' @local bSep - every assignment has A_MIN_SEP discriminating trials of each kind
+' @local bSlot - every assignment: the earlier e won every discriminating and every equal-s trial
+' @local bStart - every assignment: the earlier s won every discriminating trial
+' @local bLow - every assignment: the lower-id cog won every discriminating trial
+' @local bHigh - every assignment: the higher-id cog won every discriminating trial
+
+  bFire := bSep := bSlot := bStart := bLow := bHigh := TRUE
+  repeat setIdx from 0 to A_SETS - 1
+    ci := (pairIdx * A_SETS + setIdx) * AN_N
+    if aCnt[ci + AN_DISC] == 0
+      bFire := FALSE
+    if aCnt[ci + AN_HID] < A_MIN_SEP or aCnt[ci + AN_DISC] - aCnt[ci + AN_HID] < A_MIN_SEP
+      bSep := FALSE
+    if aCnt[ci + AN_SLOT] <> aCnt[ci + AN_DISC] or aCnt[ci + AN_LOST] <> 0 or aCnt[ci + AN_EQLATE] <> 0
+      bSlot := FALSE
+    if aCnt[ci + AN_START] <> aCnt[ci + AN_DISC] or aCnt[ci + AN_LOST] <> 0
+      bStart := FALSE
+    if aCnt[ci + AN_LOWD] <> aCnt[ci + AN_DISC]
+      bLow := FALSE
+    if aCnt[ci + AN_LOWD] <> 0
+      bHigh := FALSE
+  if bFire == FALSE
+    cls := AC_NOFIRE
+  elseif bSep == FALSE
+    cls := AC_NOSEP
+  elseif bSlot
+    cls := AC_SLOT
+  elseif bLow
+    cls := AC_PLOW
+  elseif bHigh
+    cls := AC_PHIGH
+  elseif bStart
+    cls := AC_START
+  else
+    cls := AC_MIXED
+
+PRI arm_a() | bOk, pairIdx, setIdx, ci, nBad, nBothAll, nNoneAll, nFireBad, nSepBad, nGood, nSlot, nPlow, nPhigh, nStart, nMixed, nSepd
+' g5 1: the race on each cog pair, the - leg, the controls, the verdict.
+'
+
+' Local Variables:
+' @local bOk - every leg and control held, every engine reported
+' @local pairIdx - the cog pair
+' @local setIdx - the cog assignment
+' @local ci - a pair's and assignment's first count in aCnt
+' @local nBad - trials in which the cogs were not assigned as the assignment says
+' @local nBothAll - trials, all pairs and assignments, where both took the lock
+' @local nNoneAll - trials, all pairs and assignments, where neither did
+' @local nFireBad - pairs whose negative control did not fire
+' @local nSepBad - pairs built to separate the readings (A_SEP0 on) that did not
+' @local nGood - pairs built to separate (A_SEP0 on) that separated and read one of the readings below
+' @local nSlot - pairs reading SLOT-ORDER
+' @local nPlow - pairs reading COG-PREFERENCE, the lower id
+' @local nPhigh - pairs reading COG-PREFERENCE, the higher id
+' @local nStart - pairs reading START-ORDER
+' @local nMixed - pairs reading MIXED
+' @local nSepd - pairs that separated the readings and read one of the above
+
+  say(string("--- ARM A / g5-1: two LOCKTRYs a few clocks apart -- does the earlier instruction or the earlier hub access win? ---"))
+  aLock := locknew()
+  if aLock < 0
+    say(string("  (no free lock)"))
+    no_verdict(string("g5-1 locktry-race"))
+    return
+  bOk := TRUE
+  longfill(@aCnt, 0, A_PAIRS * A_SETS * AN_N)
+  aSync := aC2 := 0
+  repeat pairIdx from 0 to A_PAIRS - 1
+    if a_pair(pairIdx) == FALSE
+      bOk := FALSE
+      quit
+  if bOk
     lockret(aLock)
-    if a_trial(A_OFF_A, A_OFF_A, 0, FALSE) == FALSE
+    if a_trial(A_OFF_A, A_OFF_A, 0, aPairs[0], aPairs[1]) == FALSE
       bOk := FALSE
     else
       a_line(string("- leg, lock returned"))
@@ -1828,52 +1976,87 @@ PRI arm_a() | bOk, passIdx, setIdx, ci, offB, mVal, sA, eA, sB, eB, wA, wB, nSyn
   if bOk == FALSE
     no_verdict(string("g5-1 locktry-race"))
     return
-  nBad := aCnt[AN_BAD] + aCnt[AN_N + AN_BAD]
-  bOk := leg(nSync == 0, string("control: in every trial s_B - s_A = offB - offA within 8 clocks (both met T)"))
-  bOk &= leg(nC2 == 0, string("control: every second, separate LOCKTRY took the lock (it was released)"))
-  bOk &= leg(nBad == 0, string("control: engine A's cog was the lower one in every trial of assignment 0 and the higher one in every trial of assignment 1 (the roles were swapped as intended)"))
+  nBad := 0
+  repeat ci from 0 to A_PAIRS * A_SETS - 1
+    nBad += aCnt[ci * AN_N + AN_BAD]
+  bOk := leg(aSync == 0, string("control: in every trial s_B - s_A = offB - offA within 8 clocks (both met T)"))
+  bOk &= leg(aC2 == 0, string("control: every second, separate LOCKTRY took the lock (it was released)"))
+  bOk &= leg(nBad == 0, string("control: engine A's cog was the pair's lower one in every trial of assignment 0 and its higher one in every trial of assignment 1 (the roles were swapped as intended)"))
   if bOk == FALSE
     verdict_of(string("g5-1 locktry-race"))
     say(string("INCONCLUSIVE - a control failed (lines above); VO-J-108: a failed control makes the arm INCONCLUSIVE"))
     return
-  bSlotAll := bStartAll := bFire := bPrefLow := bPrefHigh := TRUE
-  nBothAll := nNoneAll := 0
-  repeat setIdx from 0 to A_SETS - 1
-    ci := setIdx * AN_N
-    nBothAll += aCnt[ci + AN_BOTH]
-    nNoneAll += aCnt[ci + AN_NONE]
-    if aCnt[ci + AN_DISC] == 0
-      bFire := FALSE
-    if aCnt[ci + AN_SLOT] <> aCnt[ci + AN_DISC] or aCnt[ci + AN_LOST] <> 0 or aCnt[ci + AN_EQLATE] <> 0
-      bSlotAll := FALSE
-    if aCnt[ci + AN_START] <> aCnt[ci + AN_DISC] or aCnt[ci + AN_LOST] <> 0
-      bStartAll := FALSE
-    if aCnt[ci + AN_LOWD] <> aCnt[ci + AN_DISC]
-      bPrefLow := FALSE
-    if aCnt[ci + AN_LOWD] <> 0
-      bPrefHigh := FALSE
-  bPref := bPrefLow or bPrefHigh
+  nBothAll := nNoneAll := nFireBad := nSepBad := nGood := nSlot := nPlow := nPhigh := nStart := nMixed := 0
+  repeat pairIdx from 0 to A_PAIRS - 1
+    repeat setIdx from 0 to A_SETS - 1
+      ci := (pairIdx * A_SETS + setIdx) * AN_N
+      nBothAll += aCnt[ci + AN_BOTH]
+      nNoneAll += aCnt[ci + AN_NONE]
+    if aCls[pairIdx] == AC_NOFIRE
+      nFireBad++
+    elseif aCls[pairIdx] == AC_NOSEP
+      if pairIdx >= A_SEP0
+        nSepBad++
+    else
+      if pairIdx >= A_SEP0
+        nGood++
+      if aCls[pairIdx] == AC_SLOT
+        nSlot++
+      elseif aCls[pairIdx] == AC_PLOW
+        nPlow++
+      elseif aCls[pairIdx] == AC_PHIGH
+        nPhigh++
+      elseif aCls[pairIdx] == AC_START
+        nStart++
+      else
+        nMixed++
+  nSepd := nSlot + nPlow + nPhigh + nStart + nMixed
+  if nSepBad <> 0 and nFireBad == 0
+    ln_kd(string("  MODEL MISS: "), nSepBad)
+    ln_kd(string(" of the pairs built to separate the readings did not (pairs 1..4: "), nGood)
+    say(string(" did); the working model predicted separation there (readings above)"))
   verdict_of(string("g5-1 locktry-race"))
   if nBothAll <> 0 or nNoneAll <> 0
     say(string("INCONCLUSIVE - BOTH or NEITHER cog took the lock in a race trial (counts above)"))
-  elseif bFire == FALSE
-    say(string("INCONCLUSIVE - THE NEGATIVE CONTROL DID NOT FIRE: in at least one cog assignment no trial ordered s and e oppositely, so neither hypothesis was tested there (counts above)"))
-  elseif bSlotAll and bPref
-    say(string("INCONCLUSIVE - the earlier completion and one cog id win together in every discriminating trial of both assignments: SLOT-ORDER and COG-PREFERENCE are not separated (counts above)"))
-  elseif bPref and bStartAll
-    say(string("INCONCLUSIVE - the earlier start and one cog id win together in every discriminating trial of both assignments: START-ORDER and COG-PREFERENCE are not separated (counts above)"))
-  elseif bSlotAll
-    say(string("SLOT-ORDER - in both cog assignments the cog whose LOCKTRY reaches the hub first wins every discriminating and equal-s trial, even when its instruction started later and whichever cog id it ran in"))
-  elseif bPref
-    say(string("COG-PREFERENCE - the same cog id won every discriminating trial in both cog assignments, whichever engine role it ran; not the earlier completion (counts above)"))
-  elseif bStartAll
-    say(string("START-ORDER - in both cog assignments the cog whose LOCKTRY started first wins (equal starts: either cog, counts above)"))
+  elseif nFireBad <> 0
+    ln_kd(string("INCONCLUSIVE - THE NEGATIVE CONTROL DID NOT FIRE on "), nFireBad)
+    say(string(" cog pair(s): in at least one cog assignment no trial ordered s and e oppositely (counts above)"))
+  elseif nGood < A_MIN_PAIRS
+    ln_kd(string("INCONCLUSIVE - THE SEPARATION DID NOT OCCUR: only "), nGood)
+    ln_kd(string(" of pairs 1..4 separated SLOT-ORDER from COG-PREFERENCE, "), A_MIN_PAIRS)
+    say(string(" are needed (counts above)"))
+  elseif nMixed == nSepd
+    say(string("INCONCLUSIVE - every pair that separated the readings reads MIXED: none of the three readings holds in both assignments (counts above)"))
+  elseif nSlot == nSepd
+    ln_kd(string("SLOT-ORDER - on each of the "), nSepd)
+    say(string(" cog pairs that separated the readings, in both assignments, the cog whose LOCKTRY reaches the hub first wins every discriminating and equal-s trial, even when it started later, whichever cog id it ran in"))
+  elseif nPlow == nSepd
+    ln_kd(string("COG-PREFERENCE - on each of the "), nSepd)
+    say(string(" cog pairs that separated the readings, the lower cog id won every discriminating trial in both assignments, also where the higher cog completed earlier (counts above)"))
+  elseif nPhigh == nSepd
+    ln_kd(string("COG-PREFERENCE - on each of the "), nSepd)
+    say(string(" cog pairs that separated the readings, the higher cog id won every discriminating trial in both assignments (counts above)"))
+  elseif nStart == nSepd
+    ln_kd(string("START-ORDER - on each of the "), nSepd)
+    say(string(" cog pairs that separated the readings, the cog whose LOCKTRY started first won every discriminating trial in both assignments (counts above)"))
   else
-    say(string("INCONCLUSIVE - the discriminating trials are mixed, an earlier-in-both cog lost, a later e won an equal start, or the assignments disagree (counts above)"))
+    ln_kd(string("INCONCLUSIVE - the pairs that separated the readings disagree: SLOT-ORDER "), nSlot)
+    ln_kd(string(", COG-PREFERENCE lower "), nPlow)
+    ln_kd(string(", higher "), nPhigh)
+    ln_kd(string(", START-ORDER "), nStart)
+    ln_kd(string(", mixed "), nMixed)
+    say(string(" (a rule that depends on the pair of cog ids, or none of the three; readings above)"))
 
 DAT ' ---- arm B's busy sets ----
 busyMasks       long    %0000_0001, %0000_0011, %0001_0011, %0000_0101
                 long    %0100_0011, %0001_0001, %0001_0111, %0101_0011
+
+DAT ' ---- arm A's cog pairs: lower cog, higher cog (pair 0 is the adjacent baseline, pairs 1.. are built to separate) ----
+aPairs          long    1, 2
+                long    1, 5
+                long    3, 7
+                long    1, 6
+                long    2, 7
 
 { ENGINE H -- VO-J-097.  Mode 0: GETCT, QMUL, GETCT, WAITX n, GETCT, GETQX, GETCT.  Mode 1 (- leg): no WAITX.
   The QMUL operands come from the block (BK_P2, BK_P3).  Cog execution, nothing between the stamps but the

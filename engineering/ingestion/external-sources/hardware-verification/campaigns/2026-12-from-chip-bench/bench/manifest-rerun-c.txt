@@ -1,0 +1,35 @@
+# Re-run C: older rigs whose accepted ledger entries were taken on pins of unknown attachment (P32 and up) and are void.
+# A line is added here only when the rig's pins have been moved to cleared pins and its source reviewed, in the form
+#   <source> <timeout-s> <expect>
+# Run it as:
+#   bash run-bench.sh manifest-rerun-c.txt -p <serial>
+# (<serial>: the PropPlug the groups ran on.)
+# No "# wire:" lines: these programs need no wire. The P0-P2 wire may stay fitted: none of them touches P0-P3.
+# Pins in use are P4-P15 and, where an aligned group needs it, P16-P31 (cleared by the operator); none touches P32 or above.
+# A runner PASS means the program reached its end line, not that it measured: vo-j-005r and pn also end on their
+# abort paths (pins busy, no cog, RIG FAIL, CERT STOP), and so does the P-J SETQ-spans rig (RIG FAIL). The verdict is read from the log, never from the runner row.
+#
+# Each line's reason: rig-review/RERUN-C.md (the pin move and its review note); the ledger entries are H/P2-EMPIRICAL-FINDINGS.md.
+# EF-011 (voided): test60-test63, one pin P32 -> P4. Each prints two lines, then the end lines.
+../../2026-06-debug-windows-and-smart-pins/tests/smart-pins/test60-pulse-universal-order.spin2 20 END
+../../2026-06-debug-windows-and-smart-pins/tests/smart-pins/test61-nco-universal-order.spin2 20 END
+../../2026-06-debug-windows-and-smart-pins/tests/smart-pins/test62-asynctx-universal-order.spin2 20 END
+../../2026-06-debug-windows-and-smart-pins/tests/smart-pins/test63-dacnoise-universal-order.spin2 20 END
+# EF-012, EF-013, EF-014 (voided): arms RA-06, RA-12, RA-17 of the Titus batch 1, P32 -> P4.
+../../2026-06-debug-windows-and-smart-pins/tests/smart-pins/iosp-titus-verification-batch1.spin2 30 END
+# EF-015 (voided): event-timing RDPIN restart, P32/P33 -> P4/P5. Hang limit covers the bounded INCONCLUSIVE path
+# (each timed-out wait_in is 200M Spin2 iterations, estimated 100-200 s, not timed on silicon).
+../../2026-06-debug-windows-and-smart-pins/tests/smart-pins/test50-eventtiming-rdpin-restart.spin2 300 END
+# EF-019 (voided): test72 NCO phase-lock, P40-P43 -> P4-P7; copied here from the git-ignored IOSP audit folder.
+../tests/test72-nco-phaselock.spin2 30 END
+# EF-019 (voided): test73 sync-serial gapless, P40/P41 -> P4/P5; copied here from the git-ignored IOSP audit folder.
+../tests/test73-syncserial-gapless.spin2 30 END
+# EF-095 (voided): streamer capture ceiling and filter skew, P32-P47 (group %100) -> P16-P31 (group %010). Own hang limit: 45 s.
+../../2026-10-p2kb-close-out/tests/test-vo-j-005r-streamer-capture-ceiling-and-skew.spin2 60 END
+# EF-105 (voided): sub-pin streamer bases and COGSTOP, P32-P47 -> P16-P31 and P0-P2 -> P4-P6.
+../../2026-11-kb-findings/tests/test-f361-f564-subpin-cogstop.spin2 60 END
+# EF-225, EF-226, EF-227, EF-244, EF-245, EF-246, EF-247 (voided): P-N filter lag, P32-P35 -> P4-P7; CERT now P4-P15. Header: about 150 s.
+../../2026-11-evidence-trust/tests/test-evidence-trust-pn-filter-lag-wrap-order.spin2 240 END
+# EF-138 (partly voided): the WRPIN, WXPIN, WYPIN, AKPIN spans, P32-P39 -> P16-P23; DIRx..DRVx spans P0-P7 -> P8-P15;
+# the EF-202/203 register block prints NOT RUN (it needs P32+). Earlier runs took about 2 s.
+../../2026-11-evidence-trust/tests/test-evidence-trust-pj-setq-spans.spin2 60 END

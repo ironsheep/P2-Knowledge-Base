@@ -22,7 +22,10 @@
        aligned longs the write touches: is a value ever read half-written?
     A2 the same, with RDFAST (no wait) just before the crossing access in the writer (WF) or the reader (RF), so
        that cog's own FIFO may push the access's two parts apart: is a crossing write, or read, then seen in two
-       parts by the other cog?
+       parts by the other cog?  Three RF variants (RFB blocking RDFAST, RFG a gap, RFP a patterned FIFO buffer)
+       separate a rig defect from the documented no-wait RDFAST erratum as the cause of RF's F reads; RF, RFP and WF
+       run inside the erratum window, so RFB and RFG are the valid forms of VO-J-063's read side; WF likewise,
+       so WFB and WFG (blocking RDFAST, a gap) are the valid forms of its write side.
     W  SETQ #63 + WRLONG (a 64-long block) read by another cog's single RDLONG of one long of the block: does a
        later long of the block become visible later?
     R  SETQ #63 + RDLONG (a 64-long block) while another cog writes one long of it: is a later long of the
@@ -198,7 +201,8 @@
      FIFO's wait for its first slice, SD:3001) + 19 (its cogs+11 stages at a long per clock, SD:3015, SD:3003) + 7
      (the access's own slice wait) + 8 (its second part one turn later) + 2 = 45 clocks of its s, an unloaded one
      within 11 (CSV:247 and :178 with the +1 of CSV:14; SETQ +1): at -56 every read is over before any write
-     lands, at +56 every write is over before any read starts, 11 clocks to spare, counted on commanded offsets:
+     lands, at +56 every write is over before any read starts, 11 clocks to spare (9 for the G variants, whose
+     access follows the 2-clock JMP and the 26-clock gap: 47 clocks), counted on commanded offsets:
      if one cog's lateness exceeds the other's by more than 11 (the lock allows LOCK_TOL), the straddle fails and
      the case reads INCONCLUSIVE, never a verdict.
      WF: W writes crossing (WRLONG at X + 1, 2, 3; WRWORD at X + 3) after its RDFAST; R reads L0, L1 with SETQ #1
@@ -250,6 +254,81 @@
                  MIXED read, a case and the + leg the first beyond trial 0.  A re-run can then show whether the
                  RF - leg's MIXED reads are only at trial 0, only on pairs (1,2) and (2,1), only after RDFAST, and
                  whether trials beyond 0 carry F in the cases.
+                 The re-run 2 log (headless_261215-181048.log) showed all of it: the RF - leg's MIXED reads are at
+                 trial 0 only, on pairs (1,2) and (2,1) only, each F ($E7A4; $E424 in run 1, so the value follows
+                 F); after the write lands, a loaded crossing read decodes only as "L0 read twice", never as an
+                 (L0, L1) state.  The source was read again for a plain defect: F (r_faddr) is the last of the 16
+                 parameter longs and is used only as RDFAST's S operand; X..X+7 are written only by the writer's
+                 own write and its clear and by the zeroing before each run; r_v0 starts at 0 and the RDLONG
+                 writes it.  No defect found, none fixed.  The cause is a documented silicon erratum, found by
+                 review after the above: see the next paragraph.
+  ERRATUM WINDOW  A hub instruction started fewer than 16 clocks after a no-wait RDFAST (D[31] = 1) is released
+                 early and returns the previous hub read's long (RDLONG, RDWORD, RDBYTE); none at 16 clocks or
+                 more; the waiting form releases nothing (ledger EF-084, EF-086, EF-208, all CONFIRMED; KB
+                 language/pasm2/rdfast.yaml, silicon_errata.no_wait_rdfast_releases_next_hub_op; at the 2-clock gap
+                 43 of 64 hub alignments).  At trial 0 the previous hub read is the engine's parameter read
+                 (SETQ / RDLONG r_mode), whose last long is r_faddr = F: that is the F the RF - leg returned.
+                 So the original RF form (RDFAST, then the read 2 clocks later) runs INSIDE the documented
+                 erratum window, and so do RFP and the writer form WF (a write 2 clocks after the RDFAST).  Their
+                 reads and writes are therefore NOT a test of VO-J-063's split: a MIXED read there may be the
+                 erratum.  They stay in the run as the erratum control.  RFB (blocking RDFAST) and RFG (the read
+                 28 clocks after a no-wait RDFAST) are outside the window and are the valid forms of the RF
+                 half of VO-J-063: their SEEN-SPLIT, or their absence of one (INCONCLUSIVE or NOT-SEEN-STRETCHED
+                 by the rules above, never "atomic"), answer it.  The write side is the same: WF (the write 2
+                 clocks after the RDFAST) is inside the window (EF-084: a write there is released before it
+                 lands and is lost if a hub read follows), so a SEEN-SPLIT at WF may be the erratum; WFB and
+                 WFG, outside it, are the valid forms of the write half of VO-J-063.
+  A2 WF variants  (added for the next sitting, the write-side counterparts of RFB and RFG; WF's rows stay as the
+                 erratum control; same row structure: four cases, + leg, two - legs; verdict rules, legs and the
+                 stretch line are WF's, the unloaded comparator is arm A's RB rows).
+                 WFB  the RDFAST is blocking, D = $0000_0001, then the same WRLONG / WRWORD / WRBYTEs.
+                 WFG  the RDFAST is no-wait as in WF, then WAITX #24 (26 clocks), then the same write, issued
+                      about 28 clocks after the RDFAST began (16 or more: outside the window).  Its + leg writes
+                      its last byte about 78 clocks after the stamp, past the +56 end of the sweep; the + leg gates
+                      only on MIXED in every pair (aEvery), not on NEW at +56.
+                 Predictions.  H_doc: WF's SEEN-SPLIT (144 MIXED reads per pair in re-run 2) is the erratum
+                 (EF-084): WFB absent (the waiting form releases nothing), WFG absent (a write at 16 clocks is
+                 protected, EF-088; 28 clocks is beyond the gaps tested, monotone, not measured), so both read
+                 as arm A's unloaded RB rows did, no MIXED read: INCONCLUSIVE or NOT-SEEN-STRETCHED by the
+                 stretch rule.  H_rig: WFB and WFG read MIXED as WF did, the rig acting at any timing.  Both
+                 absent: H_doc, and no write-side split under the FIFO load is seen at these forms.  Either
+                 MIXED: a raw result, no reading.  The erratum does not explain a split at WFB or WFG, which sit
+                 outside its window; it may be a real FIFO-priority split, a rig defect or a release beyond the
+                 ledger, not separated, and WF's SEEN-SPLIT may still be the erratum.  A release at WFG would
+                 be a new finding against EF-088.  WFB and WFG, not WF, decide the write half of VO-J-063.
+  A2 RF variants  (added for the next sitting; three further read forms, each the RF rows with ONE change, run after
+                 RF with RF's own rows unchanged as the control; verdict rules, legs and the stretch line are RF's,
+                 the unloaded counterpart is RF's RO_REF rows; 7 rows each: four cases, + leg, two - legs).
+                 RFB  the RDFAST is blocking, D = $0000_0001 (D[31] = 0: it waits until the FIFO has begun
+                      receiving, SD:3041), then the same RDLONG / RDWORD.
+                 RFG  the RDFAST is no-wait as in RF, then WAITX #24 (26 clocks), then the same read: the read is
+                      about 28 clocks after the RDFAST began, past the (cogs+7)-long fill (about 7 + 15 clocks).
+                 RFP  as RF, but the FIFO is started at F2, another address in the same slice (mod 32 4), over a
+                      buffer whose long k holds $C0DE_0000 + k, so neither F2 nor its contents is the old F.
+                 Pre-registered readings of the RF signature.  H_doc: the documented erratum above.  H_rig: a rig
+                 defect (a register or address of the reader engine returns F as read data whatever the RDFAST's
+                 timing); the source read found none.  (A third reading, "silicon returns the RDFAST's address",
+                 is dropped: the ledger gives the datum as the previous hub read's long.)  Signature: the RF
+                 - leg's trial-0 MIXED reads (value F, some pairs, the - leg FAILED) and the cases' "L0 read
+                 twice"; unloaded counterpart clean.  Predictions:
+                   RFB  H_doc: absent (the waiting form releases nothing).  H_rig: signature as RF (the read
+                        instruction and its registers are unchanged).
+                   RFG  H_doc: absent (28 clocks, past 16: none released at 16 or 18, EF-208; 28 is beyond the
+                        gaps tested); a release here would be a NEW finding against EF-208, not a reading.
+                        H_rig: signature as RF.
+                   RFP  H_doc: trial-0 value = F2 (the previous read's last long, r_faddr, is now F2), on the
+                        pairs where RF is released.  H_rig: F2 too.  RFP does NOT separate H_doc from H_rig; it
+                        shows the datum is not tied to F's address or to a zero buffer ($C0DE_0000 + k would be
+                        FIFO data, which neither predicts).
+                 Which separates.  RFB and RFG, as a pair.  Both absent: H_doc, and a rig defect that acts at any
+                 timing is excluded.  Both as RF: H_rig (or an effect of any RDFAST that EF-208 missed; the
+                 unloaded counterpart, with no RDFAST, is clean).  One absent, one as RF: printed raw, no
+                 reading.  A variant whose - leg fails differently (another value, other pairs, later trials)
+                 is a new observation, not a reading.  Detail prints and the "RF discriminator table" give the
+                 trial-0 and per-case MIXED counts per variant.  The stamp's offsets (dcmd -56..+56) are the
+                 stamp's.  Counted from the stamp, with the 2-clock JMP into the op: RFB and WFB access 12..19
+                 clocks after it (2 + the blocking RDFAST's 10..17, EF-073), RFG and WFG 30 (2 + 2 + 26), RF, RFP
+                 and WF 4; so "OLD at -56" is on the stamp, and the sweep still straddles the write.
        not excluded: where the stretch lies: a delay before the first part (the access waiting to land whole)
                  is not told from a gap between the parts that no read caught; the stretch is timing only; a FIFO
                  drawn continuously (by the streamer or hub execution; none runs: no pins); FIFO starts in slices
@@ -315,13 +394,13 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                       outcomes                                  + leg line   - leg line   controls line
-    A    VO-J-063                  SEEN-SPLIT | NOT-SEEN-GAP-<G>+ |          1206         1207         1300
+    A    VO-J-063                  SEEN-SPLIT | NOT-SEEN-GAP-<G>+ |          1336         1337         1430
                                    INCONCLUSIVE, per form and case
-    A2   VO-J-063 (FIFO load)      SEEN-SPLIT | NOT-SEEN-STRETCHED |         1574, 1576   1579         1648
-                                   INCONCLUSIVE, per variant and case        (detail print: a2_dump)
-    W    g4-17 block-write-vis.    STAGGERED | TOGETHER | OTHER              1910         1913         1914
-    R    g4-19 block-read-mid-wr.  STAGGERED | TOGETHER | OTHER              1912         1913         1914
-    T    g4-18 two-cogs-one-long   SLOT-ORDER | START-ORDER | INCONCLUSIVE   2103         2104         2105
+    A2   VO-J-063 (FIFO load)      SEEN-SPLIT | NOT-SEEN-STRETCHED |         1712, 1714   1717         1789
+                                   INCONCLUSIVE, per variant and case        (a2_dump, a2_disc; WFB/G RFB/G/P same)
+    W    g4-17 block-write-vis.    STAGGERED | TOGETHER | OTHER              2087         2090         2091
+    R    g4-19 block-read-mid-wr.  STAGGERED | TOGETHER | OTHER              2089         2090         2091
+    T    g4-18 two-cogs-one-long   SLOT-ORDER | START-ORDER | INCONCLUSIVE   2280         2281         2282
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
     No pin instruction anywhere.  No lock is taken (a -d build holds lock 15 for the debugger, EF-218).  No
@@ -343,8 +422,11 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-05-multi-cog-hub.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: about 20-75 s (cog 0 classifies about 430,000 trials in Spin2; an estimate); about
-       160-380 report lines (an estimate; the A2 detail adds up to about 100).  The program ends by printing
+    3. Expected run time: about 35-120 s (cog 0 classifies about 900,000 trials in Spin2; an estimate; re-run 2
+       took 21 s for about 430,000 trials, before the five variants, which take arm A2 from 18 to 53
+       combinations: about 45 s);
+       about 350-750 report lines (an estimate; the A2 detail adds up to about 100 per variant, seven variants).
+       The program ends by printing
        arm T's "VERDICT g4-18 ..." line, then "--- end of report: N lines above ---", then after 100 ms
        "=== END ===" as its last line; it then idles.  Worst case, every wait running to its limit: each arm
        stops at its first run that does not report (2 x 100 ms), so failures add under 2 s;
@@ -380,8 +462,23 @@ CON ' ---- Engine Block ----
 
 CON ' ---- Engine Modes and Records ----
   #0, WM_LONG, WM_WORD, WM_BLK2, WM_BYTES4, WM_BYTES2, WM_BLK64, WM_LATE, WM_FLONG, WM_FWORD, WM_FBYTES4, WM_DUAL
+  WM_BFLONG         = WM_DUAL + 1       ' arm A2 WF variants: B blocking RDFAST, G gap; each a long, a word and
+  WM_BFWORD         = WM_DUAL + 2       ' four bytes, in this order (a_expect relies on it)
+  WM_BFBYTES4       = WM_DUAL + 3
+  WM_GFLONG         = WM_DUAL + 4
+  WM_GFWORD         = WM_DUAL + 5
+  WM_GFBYTES4       = WM_DUAL + 6
   #0, RM_LONG, RM_WORD, RM_BLK2, RM_BLK64, RM_LATE, RM_FLONG, RM_FWORD
+  RM_BFLONG         = RM_FWORD + 1      ' arm A2 RF variants: B blocking RDFAST, G gap, P patterned buffer;
+  RM_BFWORD         = RM_FWORD + 2      ' each a long and a word read, in this order (a_expect relies on it)
+  RM_GFLONG         = RM_FWORD + 3
+  RM_GFWORD         = RM_FWORD + 4
+  RM_PFLONG         = RM_FWORD + 5
+  RM_PFWORD         = RM_FWORD + 6
   FIFO_D            = $8000_0001        ' RDFAST D: no wait (D[31]), one 64-byte block, wrapping (CSV:250)
+  FIFO_DB           = $0000_0001        ' RDFAST D: waits for the FIFO to begin receiving (D[31] = 0, SD:3041)
+  GAP_W             = 24                ' variant G: WAITX #24 (26 clocks) between the RDFAST and the read
+  F2_TAG            = $C0DE_0000        ' variant P: long k of the second FIFO buffer holds F2_TAG | k
   F_LONGS           = 16                ' the FIFO reads only these longs from its start (64 bytes)
   #0, WT_S, WT_E, WT_RB, WT_N           ' a writer's record
   #0, RT_V0, RT_V1, RT_S, RT_E, RT_N    ' a reader's record
@@ -397,10 +494,10 @@ CON ' ---- Arm A: VO-J-063 ----
   A_NEW0            = $A5C3_96E1
   A_NEW1            = $5A3C_691E
   A_COMBOS          = 19
-  A_CMAX            = 19                ' the larger of arm A's and arm A2's combination counts
+  A_CMAX            = 53               ' the larger of arm A's and arm A2's combination counts
   A_COLS            = 7
   #0, AC_WMODE, AC_WOFF, AC_RMODE, AC_ROFF, AC_FORM, AC_ROLE, AC_CASE
-  #0, F_XL, F_XW, F_RB, F_WF, F_RF, A_ALLFORMS
+  #0, F_XL, F_XW, F_RB, F_WF, F_WFB, F_WFG, F_RF, F_RFB, F_RFG, F_RFP, A_ALLFORMS
   A_FORMS           = 3                 ' arm A's forms: F_XL, F_XW, F_RB
   #0, RO_CASE, RO_POS, RO_NEG, RO_REF
   A_CASES           = 4
@@ -415,7 +512,7 @@ CON ' ---- Arm A2: VO-J-063 under a FIFO load ----
   A2_R_OFF          = 8
   A2_ND             = 113               ' reader offsets 8..120: dcmd = -56..+56
   A2_NT             = A2_ND * PHASES
-  A2_COMBOS         = 18
+  A2_COMBOS         = 53                ' WF, WFB, WFG 7 each, RF 11 (7 + 4 unloaded counterparts), RFB, RFG, RFP 7 each
   A_TURN            = 9                 ' arm A: a reference spacing of one rotation or more is seen by every pair
   A2_TURN           = 9                 ' stretched by one slice rotation or more: every pair's sweep sees the gap
   A2_SOME           = 2                 ' stretched past the one-clock crossing cost
@@ -469,7 +566,8 @@ VAR ' ---- Engine Blocks, Tables, Buffers & Report State ----
   long ybuf[T_REST + 8]                 ' Y lives here
   long srcbuf[G_N]                      ' arm W: the block's source longs
   long fbuf[F_LONGS + 16]               ' arm A2: the FIFO reads 16 longs here (read only)
-  long xBase, gBase, yBase, fBase
+  long fbuf2[F_LONGS + 16]              ' arm A2 variant P: a second FIFO buffer, patterned (read only)
+  long xBase, gBase, yBase, fBase, f2Base
   long tZero                            ' this run's T0
   long lkMin[2], lkMax[2], lkBad        ' lateness per engine, trials outside 0..LOCK_TOL
   long dmMin, dmMax                     ' dmeas less the offset commanded
@@ -518,8 +616,11 @@ PUB main() | idx
   gBase := (@gbuf + 31) & !31
   yBase := (@ybuf + 31) & !31
   fBase := ((@fbuf + 31) & !31) + 4
+  f2Base := ((@fbuf2 + 31) & !31) + 4   ' the same slice as fBase (mod 32 4), another address and another content
   repeat idx from 0 to G_N - 1
     srcbuf[idx] := G_TAG | idx
+  repeat idx from 0 to F_LONGS + 15
+    fbuf2[idx] := F2_TAG | idx
   print_layout()
   print_predictions()
   arm_a()
@@ -879,6 +980,11 @@ PRI print_layout() | idx
   ln_kd(string(" (mod 32 "), fBase // 32)
   ln_kh(string("), reads to "), fBase + 4 * F_LONGS - 1)
   ln_out()
+  ln_kh(string("  variant P FIFO F2 = "), f2Base)
+  ln_kd(string(" (mod 32 "), f2Base // 32)
+  ln_kh(string("), reads to "), f2Base + 4 * F_LONGS - 1)
+  ln_kh(string("; long k there holds "), F2_TAG)
+  say(string(" + k"))
   ln_s(string("  cog pairs (writer, reader):"))
   repeat idx from 0 to PAIRS - 1
     ln_kd(string(" ("), pairW[idx])
@@ -898,6 +1004,16 @@ PRI print_predictions()
   say(string("    SEEN-SPLIT | NOT-SEEN-STRETCHED (no MIXED read although the loaded crossing access took one slice turn, 9 clocks, or more longer than the aligned one)"))
   say(string("    | INCONCLUSIVE: stretched 2..8 clocks (below one turn) or never stretched = INCONCLUSIVE, never 'atomic' (D2)"))
   say(string("    a SEEN-SPLIT is attributed to the load only when the same write and read unloaded never read MIXED, in either run, and straddled the write"))
+  say(string("    RF reads 2 clocks after a no-wait RDFAST: inside the documented erratum window (EF-084, EF-086, EF-208; rdfast.yaml no_wait_rdfast_releases_next_hub_op)"))
+  say(string("    so RF, RFP and WF are NOT tests of VO-J-063's split; RF stays as the erratum control. RFB (blocking RDFAST) and RFG (28 clocks after the RDFAST) decide the RF half"))
+  say(string("    H_doc (the erratum: a hub read < 16 clocks after a no-wait RDFAST returns the previous hub read's long; at trial 0 that is r_faddr = F, RFP: F2):"))
+  say(string("      RF trial-0 F reads on some pairs, - leg FAILS; RFB absent (no release); RFG absent (none at 16 or more: EF-208); RFP value F2; a release at RFG = a NEW finding"))
+  say(string("    H_rig (a rig defect returns F whatever the RDFAST timing): RFB, RFG, RFP show RF's signature (RFP: F2); RFB and RFG both absent excludes it"))
+  say(string("    RFB and RFG both absent = H_doc, and their MIXED/split results answer the RF half; either present = raw, no reading; RFP does not separate H_doc from H_rig"))
+  say(string("    WF writes 2 clocks after the RDFAST: inside the window (EF-084), a control, not VO-J-063; WFB (blocking RDFAST) and WFG (write 28 clocks after the RDFAST) decide the write half"))
+  say(string("    H_doc: WF's SEEN-SPLIT is the erratum; WFB and WFG absent (no MIXED read, as arm A's unloaded RB rows). H_rig: WFB and WFG read MIXED as WF does"))
+  say(string("    WFB and WFG both absent = H_doc; either MIXED = a raw result, no reading (a real FIFO split, a rig defect or a release beyond the ledger; WF may still be the erratum)"))
+  say(string("    a write at 16 clocks is protected (EF-088), 28 is beyond the tested gaps; a release at WFG = a new finding vs EF-088; WFG's + leg writes past the sweep end, gated only by MIXED in every pair"))
   say(string("  W g4-17 a SETQ #63 WRLONG block read by single RDLONGs of same-slice longs: STAGGERED (D = 8m) | TOGETHER (D = 0) | OTHER"))
   say(string("  R g4-19 a SETQ #63 RDLONG block while one long is written: STAGGERED (D = -8m) | TOGETHER (D = 0) | OTHER"))
   say(string("  T g4-18 two cogs WRLONG one long: SLOT-ORDER | START-ORDER | INCONCLUSIVE (no discriminating trial = INCONCLUSIVE, D2)"))
@@ -971,10 +1087,10 @@ PRI a_expect(cIdx) | wMode, wOff, rMode, rOff, idx
   rMode := a_col(cIdx, AC_RMODE)
   rOff := a_col(cIdx, AC_ROFF)
   bytefill(@img, 0, 8)
-  if wMode == WM_LONG or wMode == WM_BYTES4 or wMode == WM_FLONG or wMode == WM_FBYTES4
+  if wMode == WM_LONG or wMode == WM_BYTES4 or wMode == WM_FLONG or wMode == WM_FBYTES4 or (wMode >= WM_BFLONG and (wMode - WM_BFLONG) // 3 <> 1)
     repeat idx from 0 to 3
       img[wOff + idx] := A_NEW0 >> (8 * idx)
-  elseif wMode == WM_WORD or wMode == WM_BYTES2 or wMode == WM_FWORD
+  elseif wMode == WM_WORD or wMode == WM_BYTES2 or wMode == WM_FWORD or (wMode >= WM_BFLONG and (wMode - WM_BFLONG) // 3 == 1)
     repeat idx from 0 to 1
       img[wOff + idx] := A_NEW0 >> (8 * idx)
   else
@@ -982,9 +1098,9 @@ PRI a_expect(cIdx) | wMode, wOff, rMode, rOff, idx
       img[idx] := A_NEW0 >> (8 * idx)
       img[4 + idx] := A_NEW1 >> (8 * idx)
   expN1 := 0
-  if rMode == RM_LONG or rMode == RM_FLONG
+  if rMode == RM_LONG or rMode == RM_FLONG or (rMode >= RM_BFLONG and (rMode - RM_BFLONG) // 2 == 0)
     expN0 := a_img_long(rOff)
-  elseif rMode == RM_WORD or rMode == RM_FWORD
+  elseif rMode == RM_WORD or rMode == RM_FWORD or (rMode >= RM_BFLONG and (rMode - RM_BFLONG) // 2 == 1)
     expN0 := img[rOff] | img[rOff + 1] << 8
   else
     expN0 := a_img_long(0)
@@ -1006,6 +1122,8 @@ PRI a_run(cIdx, pIdx) : bOk
   blkW[BK_FADDR] := fBase
   blk_init(@blkR, a_col(cIdx, AC_RMODE), xBase + a_col(cIdx, AC_ROFF), curROff, 1, @tabB)
   blkR[BK_FADDR] := fBase
+  if a_col(cIdx, AC_RMODE) >= RM_PFLONG
+    blkR[BK_FADDR] := f2Base            ' variant P: the patterned buffer, the same slice
   bOk := go(pairW[pIdx], @eww, pairR[pIdx], @err, curNT, curND)
 
 PRI a_scan(cIdx, pIdx) : nMix, bCross | trialIdx, dIdx, phIdx, tI, sW, sR, v0, v1, cls, pF, ld, sL, dur, kIdx, pL
@@ -1114,9 +1232,21 @@ PRI a_form_name(form)
   elseif form == F_RB
     ln_s(string("RB SETQ #1 RDLONG of L0, L1"))
   elseif form == F_WF
-    ln_s(string("WF FIFO-loaded writer, RB read"))
+    ln_s(string("WF FIFO-loaded writer, RB read [erratum window: control, not VO-J-063]"))
+  elseif form == F_WFB
+    ln_s(string("WFB as WF, but a blocking RDFAST (D[31] = 0) [decides VO-J-063's write side]"))
+  elseif form == F_WFG
+    ln_kd(string("WFG as WF, but WAITX #"), GAP_W)
+    ln_s(string(" between the RDFAST and the write [decides VO-J-063's write side]"))
+  elseif form == F_RFB
+    ln_s(string("RFB as RF, but a blocking RDFAST (D[31] = 0) [decides VO-J-063's read side]"))
+  elseif form == F_RFG
+    ln_kd(string("RFG as RF, but WAITX #"), GAP_W)
+    ln_s(string(" between the RDFAST and the read [decides VO-J-063's read side]"))
+  elseif form == F_RFP
+    ln_s(string("RFP as RF, but the FIFO reads a patterned buffer at F2 [erratum window: control, not VO-J-063]"))
   else
-    ln_s(string("RF FIFO-loaded crossing read, SETQ #1 WRLONG write"))
+    ln_s(string("RF FIFO-loaded crossing read, SETQ #1 WRLONG write [erratum window: control, not VO-J-063]"))
 
 PRI a_case_name(form, caseIdx)
 ' Append a case's name: the crossing write (arm A, A2 WF) or the crossing read (A2 RF).
@@ -1124,7 +1254,7 @@ PRI a_case_name(form, caseIdx)
 ' @param form - F_*
 ' @param caseIdx - 0..3
 
-  if form == F_RF
+  if form >= F_RF
     if caseIdx == 3
       ln_s(string("RDWORD at X + 3"))
     else
@@ -1472,10 +1602,18 @@ PRI a2_str_line(cIdx, rIdx) : lvl | pIdx, kIdx, lo, nKeys, loMax
     ln_d(loMax)
   ln_out()
 
+PRI a_is_wf(form) : bIs
+' Whether a form is one of the FIFO-loaded writer variants.
+'
+' @param form - F_*
+' @returns bIs - TRUE for F_WF, F_WFB, F_WFG
+
+  bIs := form >= F_WF and form <= F_WFG
+
 PRI a2_unl(form, caseIdx) : nBase, bHave | cIdx
 ' MIXED reads of the same write and read with no FIFO load.
 '
-' @param form - F_WF (arm A's RB case, kept in aBase) or F_RF (A2's own unloaded counterpart row)
+' @param form - a WF form F_WF, F_WFB, F_WFG (arm A's RB case, kept in aBase), or an RF form F_RF, F_RFB, F_RFG, F_RFP (RF's own unloaded counterpart row)
 ' @param caseIdx - 0..3
 ' @returns nBase - the MIXED reads, all pairs, when both runs agree; -1 when they differ (MIXED in some run)
 ' @returns bHave - every run behind it reported and its reads straddled the write
@@ -1483,7 +1621,7 @@ PRI a2_unl(form, caseIdx) : nBase, bHave | cIdx
 ' Local Variables:
 ' @local cIdx - the row
 
-  if form == F_WF
+  if a_is_wf(form)
     nBase := aBase[A2_BASE_RB + caseIdx]
     bHave := aBaseOk and aBaseCr[A2_BASE_RB + caseIdx]
   else
@@ -1499,7 +1637,7 @@ PRI a2_dump(form) | k, cIdx, idx, pL, role, phIdx
 ' pairs), and the logged reads, each with its pair, run, trial index, CT phase, dcmd and value.  A - leg logs every
 ' MIXED read (cap XL_CAP); a case or the + leg logs the first reads beyond trial 0 (cap XL_CAP).
 '
-' @param form - F_WF or F_RF
+' @param form - F_WF, F_WFB, F_WFG, F_RF, F_RFB, F_RFG or F_RFP
 
 ' Local Variables:
 ' @local k - the combination's position in the dump
@@ -1553,7 +1691,7 @@ PRI a2_dump(form) | k, cIdx, idx, pL, role, phIdx
 PRI a2_form(form, bLock) | posIdx, caseIdx, cIdx, rIdx, bF, lvl, nBase, bHave
 ' One FIFO-loaded variant's legs and its verdict per case.
 '
-' @param form - F_WF or F_RF
+' @param form - F_WF, F_WFB, F_WFG, F_RF, F_RFB, F_RFG or F_RFP
 ' @param bLock - the time lock held
 
 ' Local Variables:
@@ -1570,7 +1708,7 @@ PRI a2_form(form, bLock) | posIdx, caseIdx, cIdx, rIdx, bF, lvl, nBase, bHave
   ln_s(string("  variant "))
   a_form_name(form)
   say(string(":"))
-  if form == F_WF
+  if a_is_wf(form)
     bF := leg(aEvery[posIdx], string("+ leg: after the same RDFAST, X + 1 written one byte at a time, at least 16 clocks apart, read MIXED in every pair and run (construction; SD:2999, SD:3001)"))
   else
     bF := leg(aEvery[posIdx], string("+ leg: bytes written one by one, at least 16 clocks apart, read MIXED in every pair and run by the crossing RDLONG after the same RDFAST (construction; SD:2999, SD:3001)"))
@@ -1588,10 +1726,10 @@ PRI a2_form(form, bLock) | posIdx, caseIdx, cIdx, rIdx, bF, lvl, nBase, bHave
     say(string(":"))
     lvl := a2_str_line(cIdx, rIdx)
     nBase, bHave := a2_unl(form, caseIdx)
-    if form == F_WF
+    if a_is_wf(form)
       ln_s(string("    unloaded (arm A, same write and read, offsets -24..+24): MIXED reads "))
     else
-      ln_s(string("    unloaded (the counterpart row above, same write and read, no RDFAST): MIXED reads "))
+      ln_s(string("    unloaded (variant RF's counterpart row, same write and read, no RDFAST): MIXED reads "))
     if bHave and nBase < 0
       ln_s(string("some, in one run only (the two runs' counts differ)"))
     elseif bHave
@@ -1608,7 +1746,7 @@ PRI a2_form(form, bLock) | posIdx, caseIdx, cIdx, rIdx, bF, lvl, nBase, bHave
       say(string("NO VERDICT - a leg or control failed, or an engine pair did not report (lines above)"))
     elseif a_sum(cIdx) > 0 and aRep[cIdx]
       if bHave and nBase == 0
-        if form == F_WF
+        if a_is_wf(form)
           say(string("SEEN-SPLIT - under its own FIFO load the crossing write was read half-written by another cog; unloaded it never was, in either run"))
         else
           say(string("SEEN-SPLIT - under its own FIFO load the crossing read returned one part before and one after another cog's write; unloaded it never did, in either run"))
@@ -1627,14 +1765,17 @@ PRI a2_form(form, bLock) | posIdx, caseIdx, cIdx, rIdx, bF, lvl, nBase, bHave
   a2_dump(form)
 
 PRI arm_a2() | bOk, bLock
-' VO-J-063 under a FIFO load: the writer's (WF) or the reader's (RF) own FIFO started 2 clocks before its access.
+' VO-J-063 under a FIFO load: the writer's (WF, WFB, WFG) or the reader's (RF, RFB, RFG, RFP) own FIFO started by
+' RDFAST before its access: 2 clocks before it (WF, RF, RFP), blocking (WFB, RFB) or 26 clocks before it (WFG, RFG).
 '
 
 ' Local Variables:
 ' @local bOk - every run reported
 ' @local bLock - the time lock held in every trial
 
-  say(string("--- ARM A2 / VO-J-063 under a FIFO load: RDFAST (no wait) 2 clocks before the crossing access, in the writer (WF) or the reader (RF), offsets -56..+56 ---"))
+  say(string("--- ARM A2 / VO-J-063 under a FIFO load: RDFAST before the crossing access, in the writer (WF, WFB, WFG) or the reader (RF, RFB, RFG, RFP), offsets -56..+56 ---"))
+  say(string("  WF, RF, RFP: no-wait RDFAST 2 clocks before the access = inside the documented erratum window (EF-084, EF-086, EF-208); RFB, WFB: blocking RDFAST; RFG, WFG: no-wait, access 28 clocks after the RDFAST"))
+  say(string("  offsets are the stamp's (dcmd); from the stamp, with the 2-clock JMP, the access is at +4 (WF, RF, RFP), +12..19 (WFB, RFB), +30 (WFG, RFG); the sweep still straddles the write"))
   bLost := FALSE
   ln_kh(string("  the FIFO reads only the 16 longs from "), fBase)
   ln_kh(string(" to "), fBase + 4 * F_LONGS - 1)
@@ -1647,7 +1788,43 @@ PRI arm_a2() | bOk, bLock
     lk_line(string("writer"), string("reader"))
   bLock := lock_leg()
   a2_form(F_WF, bLock)
+  say(string("  WF variants B, G (the discriminators of the WF cause; WF above stays as the erratum control; verdict rules as WF's):"))
+  a2_form(F_WFB, bLock)
+  a2_form(F_WFG, bLock)
   a2_form(F_RF, bLock)
+  say(string("  RF variants B, G, P (the discriminators of the RF cause; the rows above stay as the control; verdict rules as RF's):"))
+  a2_form(F_RFB, bLock)
+  a2_form(F_RFG, bLock)
+  a2_form(F_RFP, bLock)
+  a2_disc()
+
+PRI a2_disc() | form, idx, rIdx
+' Print the WF and RF variants side by side (printed only, no leg, no outcome): the MIXED reads of each - leg at
+' trial 0 of a run and the MIXED reads of its cases and + leg, from the counts the variants' own lines carry.
+'
+
+' Local Variables:
+' @local form - F_WF, F_WFB, F_WFG, F_RF, F_RFB, F_RFG or F_RFP
+' @local idx - 0 the aligned long, 1 the aligned word, 2 the + leg, 3..6 the four cases
+' @local rIdx - the combination
+
+  say(string("  WF and RF discriminator table (printed only): MIXED at trial 0 of a run (all pairs, both runs) / MIXED per case, run 1 all pairs"))
+  repeat form from F_WF to F_RFP
+    ln_s(string("    "))
+    a_form_name(form)
+    ln_s(string(": - leg aligned long, word / + leg / cases:"))
+    repeat idx from 0 to 6
+      if idx == 0
+        rIdx := a_find(form, RO_NEG, 0)
+      elseif idx == 1
+        rIdx := a_find(form, RO_NEG, 3)
+      elseif idx == 2
+        rIdx := a_find(form, RO_POS, 0)
+      else
+        rIdx := a_find(form, RO_CASE, idx - 3)
+      ln_kd(string(" "), xT0[rIdx])
+      ln_kd(string("/"), a_sum(rIdx))
+    ln_out()
 
 ' ---------------------------------------------------------------------------
 ' arms W and R: g4 17 and g4 19, a 64-long block and one long, seen by another cog
@@ -2173,6 +2350,45 @@ a2Tab           byte    WM_FLONG,   1, RM_BLK2,  0, F_WF, RO_CASE, 0
                 byte    WM_BLK2,    0, RM_LONG,  2, F_RF, RO_REF,  1
                 byte    WM_BLK2,    0, RM_LONG,  3, F_RF, RO_REF,  2
                 byte    WM_BLK2,    0, RM_WORD,  3, F_RF, RO_REF,  3
+' RF variants, each the RF rows with one change: RFB a blocking RDFAST, RFG a 26-clock gap before the read,
+' RFP the FIFO on a patterned buffer at F2.  Their unloaded counterparts are RF's own RO_REF rows above.
+                byte    WM_BLK2,    0, RM_BFLONG, 1, F_RFB, RO_CASE, 0
+                byte    WM_BLK2,    0, RM_BFLONG, 2, F_RFB, RO_CASE, 1
+                byte    WM_BLK2,    0, RM_BFLONG, 3, F_RFB, RO_CASE, 2
+                byte    WM_BLK2,    0, RM_BFWORD, 3, F_RFB, RO_CASE, 3
+                byte    WM_BYTES4,  1, RM_BFLONG, 1, F_RFB, RO_POS,  0
+                byte    WM_BLK2,    0, RM_BFLONG, 0, F_RFB, RO_NEG,  0
+                byte    WM_BLK2,    0, RM_BFWORD, 0, F_RFB, RO_NEG,  3
+                byte    WM_BLK2,    0, RM_GFLONG, 1, F_RFG, RO_CASE, 0
+                byte    WM_BLK2,    0, RM_GFLONG, 2, F_RFG, RO_CASE, 1
+                byte    WM_BLK2,    0, RM_GFLONG, 3, F_RFG, RO_CASE, 2
+                byte    WM_BLK2,    0, RM_GFWORD, 3, F_RFG, RO_CASE, 3
+                byte    WM_BYTES4,  1, RM_GFLONG, 1, F_RFG, RO_POS,  0
+                byte    WM_BLK2,    0, RM_GFLONG, 0, F_RFG, RO_NEG,  0
+                byte    WM_BLK2,    0, RM_GFWORD, 0, F_RFG, RO_NEG,  3
+                byte    WM_BLK2,    0, RM_PFLONG, 1, F_RFP, RO_CASE, 0
+                byte    WM_BLK2,    0, RM_PFLONG, 2, F_RFP, RO_CASE, 1
+                byte    WM_BLK2,    0, RM_PFLONG, 3, F_RFP, RO_CASE, 2
+                byte    WM_BLK2,    0, RM_PFWORD, 3, F_RFP, RO_CASE, 3
+                byte    WM_BYTES4,  1, RM_PFLONG, 1, F_RFP, RO_POS,  0
+                byte    WM_BLK2,    0, RM_PFLONG, 0, F_RFP, RO_NEG,  0
+                byte    WM_BLK2,    0, RM_PFWORD, 0, F_RFP, RO_NEG,  3
+' WF variants, each the WF rows with one change: WFB a blocking RDFAST, WFG a 26-clock gap before the write.
+' Their unloaded comparator is arm A's RB rows, as WF's.
+                byte    WM_BFLONG,   1, RM_BLK2,  0, F_WFB, RO_CASE, 0
+                byte    WM_BFLONG,   2, RM_BLK2,  0, F_WFB, RO_CASE, 1
+                byte    WM_BFLONG,   3, RM_BLK2,  0, F_WFB, RO_CASE, 2
+                byte    WM_BFWORD,   3, RM_BLK2,  0, F_WFB, RO_CASE, 3
+                byte    WM_BFBYTES4, 1, RM_BLK2,  0, F_WFB, RO_POS,  0
+                byte    WM_BFLONG,   0, RM_BLK2,  0, F_WFB, RO_NEG,  0
+                byte    WM_BFWORD,   0, RM_BLK2,  0, F_WFB, RO_NEG,  3
+                byte    WM_GFLONG,   1, RM_BLK2,  0, F_WFG, RO_CASE, 0
+                byte    WM_GFLONG,   2, RM_BLK2,  0, F_WFG, RO_CASE, 1
+                byte    WM_GFLONG,   3, RM_BLK2,  0, F_WFG, RO_CASE, 2
+                byte    WM_GFWORD,   3, RM_BLK2,  0, F_WFG, RO_CASE, 3
+                byte    WM_GFBYTES4, 1, RM_BLK2,  0, F_WFG, RO_POS,  0
+                byte    WM_GFLONG,   0, RM_BLK2,  0, F_WFG, RO_NEG,  0
+                byte    WM_GFWORD,   0, RM_BLK2,  0, F_WFG, RO_NEG,  3
 
 { ENGINE W -- the writer.  Reads its 16 parameters, then NT trials: CT1 := T_i, WAITCT1, WAITX off, GETCT s, the
   write of its mode, GETCT e; at T_i + HALF: read back BK_ADDR (when BK_RBF), clear BK_RN longs at BK_RBASE to
@@ -2223,6 +2439,18 @@ eww             mov     w_p, ptra
         if_z    mov     w_opv, #w_op9
                 cmp     w_mode, #WM_DUAL wz
         if_z    mov     w_opv, #w_op10
+                cmp     w_mode, #WM_BFLONG wz
+        if_z    mov     w_opv, #w_op11
+                cmp     w_mode, #WM_BFWORD wz
+        if_z    mov     w_opv, #w_op12
+                cmp     w_mode, #WM_BFBYTES4 wz
+        if_z    mov     w_opv, #w_op13
+                cmp     w_mode, #WM_GFLONG wz
+        if_z    mov     w_opv, #w_op14
+                cmp     w_mode, #WM_GFWORD wz
+        if_z    mov     w_opv, #w_op15
+                cmp     w_mode, #WM_GFBYTES4 wz
+        if_z    mov     w_opv, #w_op16
                 mov     w_a4, w_addr
                 add     w_a4, #4
                 mov     w_j, #0
@@ -2300,9 +2528,45 @@ w_aft          getct   w_e
                 cogid   w_p
                 cogstop w_p
 
+' variants WFB and WFG (placed after the loop's code, apart from the existing ops)
+w_op11          rdfast  w_fdb, w_faddr          ' blocking: waits until the FIFO has begun receiving (SD:3041)
+                wrlong  w_v0, w_addr
+                jmp     #w_aft
+w_op12          rdfast  w_fdb, w_faddr
+                wrword  w_v0, w_addr
+                jmp     #w_aft
+w_op13          rdfast  w_fdb, w_faddr
+                wrbyte  w_v0, w_addr            ' byte 0, then bytes 1..3, 16 clocks apart
+                waitx   #W_SP
+                wrbyte  w_b1, w_a1
+                waitx   #W_SP
+                wrbyte  w_b2, w_a2
+                waitx   #W_SP
+                wrbyte  w_b3, w_a3
+                jmp     #w_aft
+w_op14          rdfast  w_fd, w_faddr           ' no wait, as WM_FLONG, then a gap of GAP_W + 2 clocks
+                waitx   #GAP_W
+                wrlong  w_v0, w_addr
+                jmp     #w_aft
+w_op15          rdfast  w_fd, w_faddr
+                waitx   #GAP_W
+                wrword  w_v0, w_addr
+                jmp     #w_aft
+w_op16          rdfast  w_fd, w_faddr
+                waitx   #GAP_W
+                wrbyte  w_v0, w_addr            ' byte 0, then bytes 1..3, 16 clocks apart
+                waitx   #W_SP
+                wrbyte  w_b1, w_a1
+                waitx   #W_SP
+                wrbyte  w_b2, w_a2
+                waitx   #W_SP
+                wrbyte  w_b3, w_a3
+                jmp     #w_aft
+
 w_per           long    PER
 w_half          long    HALF
 w_fd            long    FIFO_D
+w_fdb           long    FIFO_DB
 w_s             long    0                       ' the record, in WT_* order
 w_e             long    0
 w_rbv           long    0
@@ -2343,7 +2607,8 @@ w_buf           res     G_N
 { ENGINE R -- the reader.  Reads its 16 parameters, then NT trials: CT1 := T_i, WAITCT1, WAITX off (BK_OFF +
   (i mod ND)), GETCT s, the read of its mode, GETCT e; writes v0, v1, s, e to its table.  Modes: RDLONG, RDWORD,
   SETQ #1 RDLONG (v0, v1), SETQ #63 RDLONG (reports long BK_X), WAITX X then RDLONG; and RDLONG or RDWORD each
-  just after RDFAST (no wait, one 64-byte block at BK_FADDR, read only).  No pin; no debug().
+  just after RDFAST (no wait, one 64-byte block at BK_FADDR, read only); the same after a blocking RDFAST (B), after
+  a no-wait RDFAST and WAITX #GAP_W (G); variant P is the no-wait mode with BK_FADDR = F2.  No pin; no debug().
 }
 DAT             org     0               ' ---- Engine R: the reader ----
 err             mov     r_p, ptra
@@ -2364,6 +2629,18 @@ err             mov     r_p, ptra
                 cmp     r_mode, #RM_FLONG wz
         if_z    mov     r_opv, #r_op5
                 cmp     r_mode, #RM_FWORD wz
+        if_z    mov     r_opv, #r_op6
+                cmp     r_mode, #RM_BFLONG wz
+        if_z    mov     r_opv, #r_op7
+                cmp     r_mode, #RM_BFWORD wz
+        if_z    mov     r_opv, #r_op8
+                cmp     r_mode, #RM_GFLONG wz
+        if_z    mov     r_opv, #r_op9
+                cmp     r_mode, #RM_GFWORD wz
+        if_z    mov     r_opv, #r_op10
+                cmp     r_mode, #RM_PFLONG wz
+        if_z    mov     r_opv, #r_op5           ' variant P: the same read as RM_FLONG, from F2
+                cmp     r_mode, #RM_PFWORD wz
         if_z    mov     r_opv, #r_op6
                 mov     r_j, #0
                 mov     r_tc, r_t0
@@ -2409,8 +2686,25 @@ r_aft           getct   r_e
                 cogid   r_p
                 cogstop r_p
 
+' variants B and G (placed after the loop's code, apart from the existing ops; cog-RAM timing does not depend on address)
+r_op7           rdfast  r_fdb, r_faddr          ' blocking: waits until the FIFO has begun receiving (SD:3041)
+                rdlong  r_v0, r_addr
+                jmp     #r_aft
+r_op8           rdfast  r_fdb, r_faddr
+                rdword  r_v0, r_addr
+                jmp     #r_aft
+r_op9           rdfast  r_fd, r_faddr           ' no wait, as RM_FLONG, then a gap of GAP_W + 2 clocks
+                waitx   #GAP_W
+                rdlong  r_v0, r_addr
+                jmp     #r_aft
+r_op10          rdfast  r_fd, r_faddr
+                waitx   #GAP_W
+                rdword  r_v0, r_addr
+                jmp     #r_aft
+
 r_per           long    PER
 r_fd            long    FIFO_D
+r_fdb           long    FIFO_DB
 r_v0            long    0                       ' the record, in RT_* order
 r_v1            long    0
 r_s             long    0

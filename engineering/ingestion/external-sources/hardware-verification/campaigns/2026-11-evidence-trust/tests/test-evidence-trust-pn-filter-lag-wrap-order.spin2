@@ -7,7 +7,7 @@
 ''                cross-tap model at every timing tap 1..22 for filt0 and at
 ''                taps 1, 2, 4..7, 10, 14, 19, 22 for filt1..filt3.  The
 ''                model's one constant c is fixed in this load by filt0 at
-''                taps 1..7.  Pins P32..P35 driven; nothing attached.
+''                taps 1..7.  Pins P4..P7 driven; nothing attached.
 ''   Manual.....  P2 Knowledge Base
 ''   Authors....  Iron Sheep Productions, LLC
 ''   E-mail.....  stephen@ironsheep.biz
@@ -54,19 +54,22 @@
     The debugger's pins carry no filter: Spin2_debugger.spin2 (v51) :58, :63,
       :353, :358, :394 write P62/P63 modes with %FFF = 000.
 
-  PINS  P32 SRC, P33 REF, P34 FX, P35 NUL (the 4-pin base P32, group %100).
-    REF takes A from relative -1 (P32) and FX from relative -2 (P32): the
-    relative routing reaches P32 only.  CERT holds the 24 free pins P0..P7,
-    P32..P47 at a 15 kOhm low and reads them back before anything is driven
+  PINS  P4 SRC, P5 REF, P6 FX, P7 NUL (the 4-pin base P4: octet 0, D[19] = 1).
+    (Moved from P32..P35 for a board that breaks out P0..P31 only; the model
+    and every reading are as before.)
+    REF takes A from relative -1 (P4) and FX from relative -2 (P4): the
+    relative routing reaches P4 only.  CERT holds the 12 free pins P4..P15
+    at a 15 kOhm low and reads them back before anything is driven
     hard: a pin that reads 1 has something attached and the run STOPS naming
-    it.  Cog 0 runs PINCLEAR on the 24 pins before and after every run.  No
-    pin outside P0..P7, P32..P47 is driven, configured or read.
+    it.  Cog 0 runs PINCLEAR on the 12 pins before and after every run.  No
+    pin outside P4..P15 is driven, configured or read (P0..P3 carry the
+    P0-P2 wire).
 
   HUBSET  Only %0100 words are issued (the filter command, SD:2605); the clock
     (%0000), reset (%0001), write-protect/debug (%0010) and PRNG (%1xxx)
     commands are never issued: every HUBSET goes through hub_filt, which
     issues a word only when its D[31:28] = %0100.  A filter word changes that filter for EVERY
-    pin whose %FFF selects it; in this program only FX (P34) selects one.
+    pin whose %FFF selects it; in this program only FX (P6) selects one.
     Every run sets all four filters itself before it captures, so no run reads
     a setting another run left behind.  At the end cog 0 restores the four
     Table 30 words DEF0..DEF3.
@@ -125,7 +128,7 @@ RUN ORDER AND CELLS (1586 runs, each one capture in a fresh worker)
     a rise target R = a multiple of P plus phi, starts the capture with XINIT
     at R - xlead (WAITCT1), then DRVH at R, GETCT, DRVL at R + H, GETCT, and
     at taps 0..7 a second pulse at R + 2H, R + 3H.  H = max((N + 2) * P, 64).
-    xlead = 64 samples.  Capture X_4P_4DAC1_WFBYTE at base P32: lane 0 SRC
+    xlead = 64 samples.  Capture X_4P_4DAC1_WFBYTE at base P4: lane 0 SRC
     (its own IN), lane 1 REF, lane 2 FX, lane 3 NUL.  Taps 0..7 one sample
     per clock; taps 8..22 one sample per K = 2^(T-7) clocks (P/K = 128).
     The filter input is held low 2 * (N + 2) * P clocks before the capture.
@@ -155,7 +158,7 @@ RUN ORDER AND CELLS (1586 runs, each one capture in a fresh worker)
   GATES (a failed gate prints RIG FAIL; its dependants print WITHHELD)
     CFG   every composed word equals the value decoded below (else nothing
           runs)
-    CERT  the 24 free pins read 0 under the 15 kOhm low (else STOP)
+    CERT  the 12 free pins P4..P15 read 0 under the 15 kOhm low (else STOP)
     PLAN  every cell fits the buffer and the run table (RIG FAIL PLAN;
           unreachable with these constants: 1586 <= 1600 runs, 5,184 <=
           8,192 samples)
@@ -265,11 +268,11 @@ NOT MEASURED  taps 23..31 (tap 23: about 0.5 s per 2-flip-flop cell; tap 31:
 
 HOW TO RUN
   Load to RAM with DEBUG (pnut-term-ts, or PNut "Run with DEBUG"); nothing is
-  written to flash.  P0..P7 and P32..P47 must be completely free.  About 130 s
+  written to flash.  P4..P15 must be completely free.  About 130 s
   of runs (filt0..filt3 at tap 22 take about 95 s of it), each followed by its
   RAW line, plus two reports of about 10 s each (interim, before tap 22, and
   final); the expected end is about 150 s after the load.  The last line
-  before DEBUG_END_SESSION is "=== END ===".  The only stop rule: no new line
+  before DEBUG_END_SESSION is "=== END ===", after "--- end of report: N lines above ---" and 100 ms.  The only stop rule: no new line
   for 10 s is a hang or a lost session (the longest silence is about 1 s;
   a run longer than its own limit, at most 2.1 s, prints HUNG and the run
   continues).
@@ -281,24 +284,24 @@ OPCODES, WORDS AND ADDRESSES (pnut-ts -d -l, v1.55.12, read from the .lst)
   Symbol values, also compared at run time (gate CFG):
     CFG_TRANS $0000_004A  CFG_REF $7000_0000  CFG_FXN $6000_0000
     CFG_FX0 $6080_0000  CFG_FX1 $60A0_0000  CFG_FX2 $60C0_0000
-    CFG_FX3 $60E0_0000  CAP4 $E0C0_0000
+    CFG_FX3 $60E0_0000  CAP4 $E088_0000
     DEF0 $4000_0000  DEF1 $4000_00A5  DEF2 $4000_0153  DEF3 $4000_01F6
   CLKMODE $010009FB (XINFREQ 20_000_000).  2 DEBUG records, 8 bytes of DEBUG
-  data.  OBJ 19,228 bytes, VAR 397,468 bytes.  Inline PASM of cap_timed
+  data.  OBJ 19,212 bytes, VAR 397,472 bytes.  Inline PASM of cap_timed
   (hub-image longs, little-endian): registers $1E0..$1EF = cmd xfrq xlead
   per phi hh np budget | late tx tr gr | addr t n t1 (phi is last read by
   ADD t,phi and then takes the GETCT after the DRVL).  SETXFRQ $FD63_C21D;
   WRFAST #0,addr $FC88_01EC; MOV t1,per $F603_DFE3; SUB t1,#1 $F187_DE01;
   GETCT t $FD63_DA1A; ANDN t,t1 $F523_DBEF; ADDCT1 t,#0 $FA67_DA00; WAITCT1
   $FD60_2224 (SD:5287); XINIT cmd,#0 $FCA7_C000; GETCT tx $FD63_D21A; DRVH
-  #32 $FD64_4059, then GETCT gr $FD63_D61A (the next instruction), ADDCT1
-  t,hh $FA63_DBE5, DRVL #32 $FD64_4058 (SD:5389-5390), then GETCT phi
+  #4 $FD64_0859, then GETCT gr $FD63_D61A (the next instruction), ADDCT1
+  t,hh $FA63_DBE5, DRVL #4 $FD64_0858 (SD:5389-5390), then GETCT phi
   $FD63_C81A (the next instruction); DJNZ n,#.pulse
   $FB6F_DDF6 (9-bit field -10 instructions: back to the ADDCT1 t,#0; the
   20-bit JMPs of the block are encoded in bytes, +8 and -28); POLLXFI WC
   $FD70_1624 (SD:5280); XSTOP $FCAC_0000.  The timed section (first WAITCT1
   to the last DRVL) holds GETCT, MOV, ADDCT1, WAITCT1, DRVH, DRVL, ADD, DJNZ
-  only: no hub instruction.  cap_trans adds WYPIN ycnt,#32 $FC27_C420 after
+  only: no hub instruction.  cap_trans adds WYPIN ycnt,#4 $FC27_C404 after
   XINIT.
   If you edit this file, recompile with -l and re-read every row above.
 }
@@ -308,16 +311,14 @@ CON ' ---- Rig Parameters ----
   DEBUG_COGS      = %0000_0001          ' debugger in cog 0 only
   CLK_MS          = _clkfreq / 1000
 
-  ' pins: the 4-pin base P32 (group %100), EF-095's construction
-  SRC             = 32                  ' stimulus: plain pin (P) or TRANSITION smart pin (T)
-  REF             = 33                  ' A = relative -1 (P32), unfiltered
-  FXP             = 34                  ' A = relative -2 (P32), %FFF = the filter under test
-  NUL             = 35                  ' plain pin held low: lane 3 must never read 1
-  ' the free pins: P0..P7 and P32..P47 (CERT and PINCLEAR only)
-  PA_LO           = 0
-  PA_N            = 8
-  PB_LO           = 32
-  PB_N            = 16
+  ' pins: the 4-pin base P4 (octet 0, upper half), EF-095's construction
+  SRC             = 4                   ' stimulus: plain pin (P) or TRANSITION smart pin (T)
+  REF             = 5                   ' A = relative -1 (P4), unfiltered
+  FXP             = 6                   ' A = relative -2 (P4), %FFF = the filter under test
+  NUL             = 7                   ' plain pin held low: lane 3 must never read 1
+  ' the free pins: P4..P15 (CERT and PINCLEAR only); P0..P3 carry the P0-P2 wire and are never touched
+  PA_LO           = 4
+  PA_N            = 12
 
   ' filter words: HUBSET %0100_..._RRLL_TTTTT (SD:2605, :2784-2792)
   FILT_BASE       = $4000_0000
@@ -332,8 +333,8 @@ CON ' ---- Rig Parameters ----
 
   ' WRPIN words  %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0  (SD:3731, :3757-3765)
   CFG_TRANS       = P_TRANSITION | P_OE                     ' TT %01, SSSSS %00101
-  CFG_REF         = P_MINUS1_A                              ' A = P32, mode off, no filter
-  CFG_FXN         = P_MINUS2_A                              ' A = P32, mode off, no filter
+  CFG_REF         = P_MINUS1_A                              ' A = P4, mode off, no filter
+  CFG_FXN         = P_MINUS2_A                              ' A = P4, mode off, no filter
   CFG_FX0         = P_MINUS2_A | P_FILT0_AB                 ' %FFF = 100
   CFG_FX1         = P_MINUS2_A | P_FILT1_AB                 ' %FFF = 101
   CFG_FX2         = P_MINUS2_A | P_FILT2_AB                 ' %FFF = 110
@@ -349,8 +350,8 @@ CON ' ---- Rig Parameters ----
   FX_OTHER_MASK   = $0F1F_FFFF          ' BBBB and the mode bits: all 0 in an FX word
 
   ' streamer word (SD:1375); the count is ORed in at run time
-  CAP4            = X_4P_4DAC1_WFBYTE | X_WRITE_ON | (SRC << 17)   ' group %100, D[19] = 0: base P32
-  CAP4_X          = $E0C0_0000
+  CAP4            = X_4P_4DAC1_WFBYTE | X_WRITE_ON | (SRC << 17)   ' group %000, D[19] = 1: base P4
+  CAP4_X          = $E088_0000
   NCO_1           = $8000_0000          ' one sample per clock (SD:1296); 1:K = NCO_1 >> log2 K
 
   ' capture buffer
@@ -406,7 +407,8 @@ VAR ' ---- Rig State ----
   long  cwTr, cwSrc                     ' the wrap pair's x (target frame) and whether it came from the ladder
   long  sSet[4]                         ' CTLT3: S_fall (longs 0, 1) and S_rise (2, 3), bits = lags 0..63
   long  lp
-  long  bInterim                        ' TRUE while the interim report prints: every line starts "INTERIM "
+  long  nLines                          ' report lines sent by lo(), counted for the end-of-report line
+  long  bInterim                       ' TRUE while the interim report prints: every line starts "INTERIM "
   byte  lbuf[LB_N]
 
 PUB main() | bRan
@@ -434,12 +436,12 @@ PUB main() | bRan
     if not certDone
       p0(string("RIG FAIL CERT: the CERT worker did not finish - nothing else ran"))
     elseif certMask <> 0
-      ls(string("STOP: free pins not free - read 1 under the 15k low, mask (bit 0 = P0, bit 8 = P32) "))
+      ls(string("STOP: free pins not free - read 1 under the 15k low, mask (bit 0 = P4) "))
       lh(certMask)
       lo()
       p0(string("   Nothing was driven hard. Detach whatever is on those pins and run again."))
     else
-      p0(string("CERT passed: P0..P7, P32..P47 all read 0 under the 15k low"))
+      p0(string("CERT passed: P4..P15 all read 0 under the 15k low"))
       p0(string("--- RAW (one line per run as it ends; edges = sample << 1 | new level; lag = (FX - REF) samples * K clocks) ---"))
       bRan := TRUE
       run_n1()
@@ -447,6 +449,11 @@ PUB main() | bRan
   pins_off()
   if bRan
     report(TRUE)
+  ls(string("--- end of report: "))
+  ld(nLines)
+  la(string(" lines above ---"))
+  lo()
+  waitms(100)
   p0(string("=== END ==="))
   debug(DEBUG_END_SESSION)
   repeat
@@ -625,7 +632,7 @@ PRI leg(g, kind, fm, r, l, t, phi, pix, xs, rp) | nf, per, klog, np, hh, cnt, li
   nrun++
 
 PRI run_cert()
-' The CERT run: the 24 free pins at a 15 kOhm low, read back.
+' The CERT run: the 12 free pins P4..P15 at a 15 kOhm low, read back.
 '
 
   longfill(@rec, 0, REC_W)
@@ -670,7 +677,6 @@ PRI pins_off()
 '
 
   pinclear(PA_LO addpins PA_N - 1)
-  pinclear(PB_LO addpins PB_N - 1)
 
 PRI restore_filters()
 ' The four Table 30 words (SD:2797-2847).
@@ -705,20 +711,16 @@ PRI worker()
   rec[R_DONE] := DONE_V
 
 PRI cert_pins() : busy
-' Hold the 24 free pins at a 15 kOhm low and read them back.
+' Hold the 12 free pins P4..P15 at a 15 kOhm low and read them back.
 '
-' @returns busy - bit i set when free pin i read 1 (bit 0 = P0, bit 8 = P32)
+' @returns busy - bit i set when free pin P(4 + i) read 1 (bit 0 = P4)
 
   pinclear(PA_LO addpins PA_N - 1)
-  pinclear(PB_LO addpins PB_N - 1)
   wrpin(PA_LO addpins PA_N - 1, P_LOW_15K)
-  wrpin(PB_LO addpins PB_N - 1, P_LOW_15K)
   pinlow(PA_LO addpins PA_N - 1)
-  pinlow(PB_LO addpins PB_N - 1)
   waitms(1)
-  busy := pinread(PA_LO addpins PA_N - 1) | (pinread(PB_LO addpins PB_N - 1) << PA_N)
+  busy := pinread(PA_LO addpins PA_N - 1)
   pinclear(PA_LO addpins PA_N - 1)
-  pinclear(PB_LO addpins PB_N - 1)
 
 PRI set_filters() | fm, r, q
 ' The run's filter settings: the cell's word for its filter (rec[R_HW]); the
@@ -1064,7 +1066,7 @@ PRI check_words() : ok
     ok := FALSE
   if DEF0 <> DEF0_X or DEF1 <> DEF1_X or DEF2 <> DEF2_X or DEF3 <> DEF3_X
     ok := FALSE
-  if SRC <> 32 or REF <> SRC + 1 or FXP <> SRC + 2 or NUL <> SRC + 3
+  if SRC <> 4 or REF <> SRC + 1 or FXP <> SRC + 2 or NUL <> SRC + 3
     ok := FALSE
   if (CFG_FXN >> 28) <> FX_A_REL2 or (CFG_FXN & FX_OTHER_MASK) <> 0
     ok := FALSE
@@ -1101,7 +1103,7 @@ PRI print_header()
 '
 
   p0(string("=== test-evidence-trust-pn-filter-lag-wrap-order (P-N, VO-J-086 N1: filter lag at taps 1..22; pnut-ts v1.55.12 -d; 200 MHz; nothing attached) ==="))
-  p0(string("PINS: P32 SRC (plain pin; TRANSITION for CTLT), P33 REF (A = rel -1, unfiltered), P34 FX (A = rel -2, %FFF under test), P35 NUL low; CERT holds P0..P7, P32..P47 at 15k low"))
+  p0(string("PINS: P4 SRC (plain pin; TRANSITION for CTLT), P5 REF (A = rel -1, unfiltered), P6 FX (A = rel -2, %FFF under test), P7 NUL low; CERT holds P4..P15 at 15k low"))
   p0(string("MODEL (tap T >= 1, P = 2^T, N flip-flops): lag = (N-1)*P + ((P/2 - c - psi) mod P) + 2; psi = g mod P, g = the GETCT right after the DRVH/DRVL that moves the source"))
   p0(string("  c one integer, fixed in this load by filt0 taps 1..7 (gate CFIX). Lag = (FX - REF) samples * K clocks, K = 1 at taps 0..7, 2^(T-7) above. Tap 0: N + 1 (EF-095)."))
   p0(string("  Applies to a clock-aligned source (an edge the cog makes at a CT it can read); for any other edge only the band (N-1)*P+2 .. N*P+1."))
@@ -1179,7 +1181,7 @@ PRI report(bFinal) | r, ti, t
         if r > 0
           v_vs0(r, t)
   if bFinal
-    p0(string("RESTORE: the four Table 30 filter words re-issued by cog 0; P0..P7, P32..P47 cleared (DIR 0, WRPIN 0)"))
+    p0(string("RESTORE: the four Table 30 filter words re-issued by cog 0; P4..P15 cleared (DIR 0, WRPIN 0)"))
     ls(string("=== GATES: CFG 1 CERT 1 CW "))
   else
     ls(string("=== INTERIM GATES: CFG 1 CERT 1 CW "))
@@ -2628,6 +2630,7 @@ PRI lo()
 ' Print the line buffer.
 '
 
+  nLines++
   debug(zstr_(@lbuf))
 
 {{

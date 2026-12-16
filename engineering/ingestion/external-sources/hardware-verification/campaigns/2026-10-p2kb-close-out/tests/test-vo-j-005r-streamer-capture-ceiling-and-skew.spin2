@@ -67,42 +67,45 @@
      this leg decides it.
 
   32-pin capture is NOT run: it reads 32 pins, more than the free set
-  (P0-P7, P32-P47) holds.  So the hub-limited rung (one long per clock) is
+  (P4-P31 on this board) holds in one group.  So the hub-limited rung (one long per clock) is
   reachable here only through the 16-pin WFWORD mode (half a long per clock).
   If no rung of any mode fails, the finding is "no ceiling at or below 16 bits
   per clock"; the 32-bit rate stays open.
 
-RE-PIN  (the full rig used P8..P15, which are NOT free pins)
-  Base P32.  The 4-pin, 8-pin and 16-pin modes at pin group %ppp = %100
-  ("select pins 63..32", SD:1449) are expected to read P32..P35, P32..P39
-  and P32..P47: all inside the free set.  That the narrower modes take the
-  LOWEST pins of the group is an inference (SD:1549 says it for the ADC
+RE-PIN  (the full rig used P8..P15, not cleared when it was written)
+  Base P16 (moved from P32 for a board that breaks out P0..P31 only; the
+  claim, one sample per clock in the 4-, 8- and 16-pin modes and the filter
+  lane delay, does not name the pin group).  The 4-pin, 8-pin and 16-pin
+  modes at pin group %ppp = %010 ("select pins 47..16", SD:1449 pattern) are
+  expected to read P16..P19, P16..P23 and P16..P31: all inside the cleared
+  set.  That the narrower modes take the LOWEST pins of the group is an
+  inference (SD:1549 says it for the ADC
   modes: "the lower 8 or 16 pins of the 32 pins selected by the %ppp bits";
   SD:1454 resolves sub-8-pin bases with D[19:17]); gate A is the check - it
-  drives P32 and P35 and requires lane N = pin P(32+N) in every mode, so a
+  drives P16 and P19 and requires lane N = pin P(16+N) in every mode, so a
   group that read other pins would fail A, not pass silently.
-  4-pin: D[22:20] = %100 selects the group, D[19] = pin bit 2 = 0 -> base P32
-  (base << 17 = $0040_0000).  Re-derived from the layout table (SD:1370-1384):
+  4-pin: D[22:20] = %010 selects the group, D[19] = pin bit 2 = 0 -> base P16
+  (base << 17 = $0020_0000).  Re-derived from the layout table (SD:1370-1384):
     4 pins   1110 dddd wppp p00a   X_4P_4DAC1_WFBYTE   %1110_DDDD_WPPP_P00A
     8 pins   1110 dddd wppp 1110   X_8P_1DAC8_WFBYTE   %1110_DDDD_WPPP_1110
     16 pins  1111 dddd wppp 0000   X_16P_2DAC8_WFWORD  %1111_DDDD_WPPP_0000
   (spin2-v55-text.txt:1608-1613 gives the symbol names and templates).  Words
-  composed with | (never +): symbol | X_WRITE_ON | (32 << 17) | SAMPLES.
+  composed with | (never +): symbol | X_WRITE_ON | (16 << 17) | SAMPLES.
 
 RIG
-  Bare P2 board, 200 MHz.  NOTHING attached.  Pins touched: P32..P47 only.
-    P32 BUS    smart pin TRANSITION | P_OE, X = 64 clocks per transition; its
+  Bare P2 board, 200 MHz.  NOTHING attached.  Pins touched: P16..P31 only.
+    P16 BUS    smart pin TRANSITION | P_OE, X = 64 clocks per transition; its
                own IN is the completion flag
-    P33 MON_R  smart pin mode off, A = relative -1 (P32): the UNFILTERED
+    P17 MON_R  smart pin mode off, A = relative -1 (P16): the UNFILTERED
                monitor of the BUS pin's level
-    P34 MON_F  smart pin mode off, A = relative -2 (P32), with %FFF = 100
+    P18 MON_F  smart pin mode off, A = relative -2 (P16), with %FFF = 100
                (filt0): the FILTERED monitor (the skew legs; in the ladder it
                is just a second lane); in the skew control leg it is
                UNFILTERED
-    P35 NULL   plain pin driven low; rides in every capture and MUST read 0
-    P36..P47   held at a 15 k-ohm LOW (smart pin mode off, DIR high) so the
+    P19 NULL   plain pin driven low; rides in every capture and MUST read 0
+    P20..P31   held at a 15 k-ohm LOW (smart pin mode off, DIR high) so the
                wider modes read a defined 0 on every lane they do not use
-  Before anything is driven hard P32..P47 are held at the 15 k-ohm LOW and
+  Before anything is driven hard P16..P31 are held at the 15 k-ohm LOW and
   read back: a pin that reads 1 has something attached, and the run STOPS
   naming it.
   Cog 0 (Spin2, the only cog with the debugger, DEBUG_COGS = %0000_0001)
@@ -113,14 +116,14 @@ RIG
   debugger's; DEBUG_COGS keeps it out of the streamer's cog).
 
 GATES  (a failure prints RIG FAIL and the dependent result is withheld)
-  CERT  P32..P47 read 0 under the weak low  (else STOP: pins busy)
+  CERT  P16..P31 read 0 under the weak low  (else STOP: pins busy)
   CFG   the configuration and streamer command words equal the values decoded
         below (compile-time symbols against typed constants)
-  A     per mode: six static captures (patterns, bit 0 = P32: %0000, %0001,
+  A     per mode: six static captures (patterns, bit 0 = P16: %0000, %0001,
         %1000, %0010, %0100, %0110) return EVERY sample equal to the driven
         pattern, EXACTLY the expected number of bytes written (an over-run is
         a failure too) and no sentinel byte left: the path writes,
-        discriminates, and lane N = pin P(32+N) for every lane 0..3
+        discriminates, and lane N = pin P(16+N) for every lane 0..3
   PAD   16 longs after the capture buffer are filled with $A5A5_A5A5 before
         every capture and checked after it: any other value is an over-run of
         the buffer by the streamer (RIG FAIL).  (The fill is not zero because
@@ -135,10 +138,10 @@ GATES  (a failure prints RIG FAIL and the dependent result is withheld)
         disagrees: "nibble order undetermined" and the gate FAILS (the 4-pin
         mode is VOID: no ladder, no skew verdict); neither exact in every
         try -> also VOID
-  C     (no streamer) over 20 ms the cog sees P33 CHANGE at least 20 times
-        (the stimulus runs); P32's own IN changes are counted and printed
-  D     one 4-pin 1:1 capture: the NULL lane (P35) is all zero and the MON_R
-        lane carries the waveform (>= 8 edges).  The BUS lane (P32) edge
+  C     (no streamer) over 20 ms the cog sees P17 CHANGE at least 20 times
+        (the stimulus runs); P16's own IN changes are counted and printed
+  D     one 4-pin 1:1 capture: the NULL lane (P19) is all zero and the MON_R
+        lane carries the waveform (>= 8 edges).  The BUS lane (P16) edge
         count is printed: <= 1 is the documented IN rule (a lane with one
         edge is a LIVE lane carrying the flag), >= 8 would refute it
   E0    the 1:16 rung of each mode is EXACT in all repetitions (else that
@@ -183,8 +186,8 @@ DEVIATION FROM THE BRIEF
   are added (a ceiling
   that only the 4-pin mode could show at 0.5 byte per clock would answer
   little).  Arm B (base 12 vs 8) is dropped (killed by sources, F-361 closes
-  on them; the new base needs no alternate-base check because arm A's P32-high
-  and P35-high captures discriminate the lane mapping of the new base).  The
+  on them; the new base needs no alternate-base check because arm A's P16-high
+  and P19-high captures discriminate the lane mapping of the new base).  The
   measuring cog is a launched Spin2 cog rather than cog 0 (reporting from a
   non-measuring cog, EF-057).  The IN-contrast arms C and D print their
   documented-rule outcome but gate only on "the stimulus runs".
@@ -205,10 +208,10 @@ OPCODES, WORDS AND ADDRESSES  (pnut-ts -d -l, v1.55.8, read from the .lst)
     CFG_MONF     $6080_0000   AAAA = %0110 = relative -2 for A; FFF = %100
                               (bits 23:21) = A, B filtered with filt0
     CFG_MONF_NF  $6000_0000   the control: relative -2, FFF = %000
-    CAP_4P       $E0C0_0400   X_4P_4DAC1_WFBYTE $E000_0000 | X_WRITE_ON
-                              $0080_0000 | (32 << 17) $0040_0000 | 1024
-    CAP_8P       $E0CE_0400   X_8P_1DAC8_WFBYTE $E00E_0000 | ...
-    CAP_16P      $F0C0_0400   X_16P_2DAC8_WFWORD $F000_0000 | ...
+    CAP_4P       $E0A0_0400   X_4P_4DAC1_WFBYTE $E000_0000 | X_WRITE_ON
+                              $0080_0000 | (16 << 17) $0020_0000 | 1024
+    CAP_8P       $E0AE_0400   X_8P_1DAC8_WFBYTE $E00E_0000 | ...
+    CAP_16P      $F0A0_0400   X_16P_2DAC8_WFWORD $F000_0000 | ...
     FILT0_BASE   $4000_0000   HUBSET: + length << 5 + tap (SD:2784); length
                               0..3 = 2, 3, 5, 8 flip-flops (SD:2790)
     FILT0_ENG    $4000_0043   the engagement leg: FILT0_BASE + (2 << 5) + 3
@@ -226,17 +229,17 @@ OPCODES, WORDS AND ADDRESSES  (pnut-ts -d -l, v1.55.8, read from the .lst)
   TJZ shiftClk,#.noshiftClk $FB97_C601 (EEEE 1011100 10I, SD:5159; I = 1, S =
   +1 instruction: skips the WAITX when shiftClk = 0) ; WAITX shiftClk
   $FD63_C61F (EEEE 1101011 CZL DDDDDDDDD 000011111, SD:5262) ; WYPIN
-  ycnt,#32 $FC27_C420 (S = #BUS = 32) ; POLLXFI WC $FD70_1624 (EEEE 1101011
+  ycnt,#16 $FC27_C410 (S = #BUS = 16) ; POLLXFI WC $FD70_1624 (EEEE 1101011
   CZ0 000001011 000100100, silicon-doc-text.txt:5280) ; XSTOP = XINIT #0,#0
-  $FCAC_0000 (SD:1405).  The 4-pin base: D[22:20] = %100, D[19] = 0, i.e.
-  base << 17 = $0040_0000, the only change from the full rig's (8 << 17).
+  $FCAC_0000 (SD:1405).  The 4-pin base: D[22:20] = %010, D[19] = 0, i.e.
+  base << 17 = $0020_0000, the only change from the full rig's (8 << 17).
   The listing reports 2 DEBUG records, 24 bytes of DEBUG data.
   If you edit this file, recompile with -l and re-read every row above.
 
 HOW TO RUN
-  USB serial must be connected (DEBUG rides P62/P63).  P32..P47 must be
-  COMPLETELY FREE: nothing attached to any of them (the program drives P32
-  hard and holds P36..P47 low through 15 kOhm; CERT reads P32..P47 under the
+  USB serial must be connected (DEBUG rides P62/P63).  P16..P31 must be
+  COMPLETELY FREE: nothing attached to any of them (the program drives P16
+  hard and holds P20..P31 low through 15 kOhm; CERT reads P16..P31 under the
   weak low first and STOPS the run, naming the pins, if any reads 1).
   Compile with pnut-ts -d, load to RAM with DEBUG on (pnut-term-ts, or PNut
   Ctrl-F10); nothing is written to flash.
@@ -260,7 +263,7 @@ CON ' ---- Rig Parameters ----
   _clkfreq        = 200_000_000         ' system clock: 200 MHz
   DEBUG_COGS      = %0000_0001          ' debug interrupt in cog 0 ONLY
 
-  BUS             = 32                  ' smart pin: TRANSITION output
+  BUS             = 16                  ' smart pin: TRANSITION output
   MON_R           = BUS + 1             ' A from relative -1: unfiltered monitor
   MON_F           = BUS + 2             ' A from relative -2: filtered monitor
   NULLPIN         = BUS + 3             ' plain pin, low: rides in the capture
@@ -268,9 +271,9 @@ CON ' ---- Rig Parameters ----
   LANE_MONR       = 1
   LANE_MONF       = 2
   LANE_NULL       = 3
-  GUARD_LO        = 32                  ' pins this program touches: P32..P47
+  GUARD_LO        = 16                  ' pins this program touches: P16..P31
   GUARD_N         = 16
-  WEAK_LO         = 36                  ' held at 15k low so unused lanes read 0
+  WEAK_LO         = 20                  ' held at 15k low so unused lanes read 0
   WEAK_N          = 12
 
   SAMPLES         = 1024                ' NCO rollovers per capture
@@ -327,13 +330,13 @@ CON ' ---- Configuration Words (decoded field by field) ----
   FILT0_ENG       = FILT0_BASE + (2 << 5) + 3             ' engagement leg: length %10 = 5 flip-flops, tap 3 = every 8th clock
   FILT0_ENG_X     = $4000_0043                            ' $4000_0000 + $40 + 3
 
-  ' Streamer command words:  symbol | X_WRITE_ON | (32 << 17) | SAMPLES
+  ' Streamer command words:  symbol | X_WRITE_ON | (16 << 17) | SAMPLES
   CAP_4P          = X_4P_4DAC1_WFBYTE | X_WRITE_ON | (BUS << 17) | SAMPLES
   CAP_8P          = X_8P_1DAC8_WFBYTE | X_WRITE_ON | (BUS << 17) | SAMPLES
   CAP_16P         = X_16P_2DAC8_WFWORD | X_WRITE_ON | (BUS << 17) | SAMPLES
-  CAP_4P_X        = $E0C0_0400                            ' %1110_0000_1100_0000_0000_0100_0000_0000
-  CAP_8P_X        = $E0CE_0400                            ' %1110_0000_1100_1110_...
-  CAP_16P_X       = $F0C0_0400                            ' %1111_0000_1100_0000_...
+  CAP_4P_X        = $E0A0_0400                            ' %1110_0000_1010_0000_0000_0100_0000_0000
+  CAP_8P_X        = $E0AE_0400                            ' %1110_0000_1010_1110_...
+  CAP_16P_X       = $F0A0_0400                            ' %1111_0000_1010_0000_...
 
   ' NCO frequencies: frequency = $8000_0000 * (sample_rate / clkfreq)   (SD:1294-1303)
   NCO_1_16        = $0800_0000
@@ -373,7 +376,7 @@ VAR ' ---- Rig State ----
   ' ---- worker -> reporter ----
   long wPhase, wDetail, wDone
   long wStack[WORKER_STACK]
-  long certMask                         ' bit n = P(32+n) read 1 under the weak low
+  long certMask                         ' bit n = P(16+n) read 1 under the weak low
   long modeOk[NMODE]
   long nibHi                            ' 4-pin: 1 = high nibble first
   long nibState                         ' 0 low first exact, 1 high first exact, 2 neither exact, 3 undetermined
@@ -393,6 +396,7 @@ VAR ' ---- Rig State ----
   long failCnt
   byte lineBuf[LINE_MAX + 1]
   long linePos
+  long lineCount                        ' lines sent by ln_out(), for the end-of-report line
 
 PUB main() | workCog, startCt, secCnt
 '' Start the measuring cog, wait for it, print its records.
@@ -404,6 +408,7 @@ PUB main() | workCog, startCt, secCnt
 ' @local secCnt - whole seconds waited so far
 
   linePos := 0
+  lineCount := 0
   failCnt := 0
   print_header()
   check_words()
@@ -464,10 +469,17 @@ PUB main() | workCog, startCt, secCnt
   finish()
 
 PRI finish()
-' Every terminal path ends here. pnut-term-ts ends the run when
-' DEBUG_END_SESSION appears in the output.
+' Every terminal path ends here.  The report closes with a fixed line carrying
+' the count of report lines sent before it, then after 100 ms the "=== END ==="
+' line the bench runner keys on, then DEBUG_END_SESSION, which pnut-term-ts
+' ends the run on.
 '
 
+  ln_s(string("--- end of report: "))
+  ln_d(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
   debug("DEBUG_END_SESSION")
   repeat
 
@@ -562,6 +574,7 @@ PRI ln_out()
 '
 
   lineBuf[linePos] := 0
+  lineCount++
   debug(zstr_(@lineBuf))
   linePos := 0
 
@@ -591,14 +604,14 @@ PRI print_header()
 '
 
   say(string("=== VO-J-005r: streamer pin-capture - sustained ceiling (NCO ladder) and %FFF filter skew (pnut-ts v1.55.8 -d, clk 200 MHz, nothing attached) ==="))
-  say(string("Pins P32..P47 only: BUS P32 (TRANSITION, 64 clocks/transition) | MON_R P33 (A = rel -1, unfiltered) | MON_F P34 (A = rel -2, filt0 in the skew legs) | NULL P35 (low) | P36..P47 held at 15k low. Base P32 = pin group %100."))
+  say(string("Pins P16..P31 only: BUS P16 (TRANSITION, 64 clocks/transition) | MON_R P17 (A = rel -1, unfiltered) | MON_F P18 (A = rel -2, filt0 in the skew legs) | NULL P19 (low) | P20..P31 held at 15k low. Base P16 = pin group %010."))
   say(string("Measured, not predicted: no source states a sustained capture rate or a filter lane delay (pin-capture.yaml 'NOT STATED'). Gates CERT, CFG, A, O, C, D, E0, S0 withhold dependent results, never the raw values."))
   say(string("E: 4-, 8-, 16-pin captures of an exact 64-clock stimulus at NCO 1:16 .. 1:1, 1024 samples, 4 reps each. Rung EXACT = every edge interval = 64/N samples, all bytes written, no LATE, NULL lane silent."))
   say(string("E readings per mode: NO CEILING REACHED | CEILING 1:N (fastest exact rung, all slower exact) | NON-MONOTONE. 32-pin capture is not run (reads more than the free pins)."))
   say(string("S: edge position of MON_F minus MON_R at 1 sample/clock; control = both unfiltered (MUST be 0); ENGAGEMENT leg filt0 = 5 flip-flops tap 3 (about 40 clocks); then filt0 = 2, 3, 5, 8 flip-flops at tap 0."))
   say(string("S readings: NO DELAY | EQUALS N-FF | EQUALS N-FF - 1 | OTHER. ENGAGEMENT: ENGAGED = every compared edge lags 16..63 clocks, else 'filter not observed to engage' and NO DELAY is void for every leg."))
   say(string("Gate A: six patterns per mode (%0000 %0001 %1000 %0010 %0100 %0110). Gate PAD: 16 guard longs after the buffer. Gate O: low-first and high-first must DISAGREE in one of up to 8 captures, else 'nibble order undetermined'."))
-  say(string("Run needs USB serial (DEBUG on P62/P63); save the whole console output; P32..P47 must be completely free; no '=== END' within 45 s = hang / lost session. The 32-pin rung is not run (open)."))
+  say(string("Run needs USB serial (DEBUG on P62/P63); save the whole console output; P16..P31 must be completely free; no '=== END' within 45 s = hang / lost session. The 32-pin rung is not run (open)."))
 
 PRI check_words()
 ' Compare each symbol-composed word with the value decoded in the header;
@@ -673,12 +686,12 @@ PRI cap_bytes(modeIdx) : byteCnt
 
 PRI pat_val(patIdx) : patVal
 ' @param patIdx - gate A pattern 0..NPAT-1
-' @returns patVal - the pattern driven on P32..P35 (bit 0 = P32)
+' @returns patVal - the pattern driven on P16..P19 (bit 0 = P16)
 
   patVal := lookupz(patIdx: %0000, %0001, %1000, %0010, %0100, %0110)
 
 PRI ln_pat(patVal)
-' Append a pattern as %dddd (bit 3 = P35 first).
+' Append a pattern as %dddd (bit 3 = P19 first).
 '
 ' @param patVal - the pattern
 
@@ -745,10 +758,10 @@ PRI worker() | modeIdx, filtIdx
   wDone := DONE_V
 
 PRI certify_pins_free() : busyMask
-' Hold P32..P47 at a 15 kOhm LOW and read them back: anything attached
+' Hold P16..P31 at a 15 kOhm LOW and read them back: anything attached
 ' overpowers 15 kOhm and reads 1.  Nothing is driven hard before this.
 '
-' @returns busyMask - bit n set when P(32+n) read 1 (0 = all free)
+' @returns busyMask - bit n set when P(16+n) read 1 (0 = all free)
 
   pinclear(GUARD_LO addpins GUARD_N - 1)
   wrpin(GUARD_LO addpins GUARD_N - 1, P_LOW_15K)
@@ -758,7 +771,7 @@ PRI certify_pins_free() : busyMask
   pinclear(GUARD_LO addpins GUARD_N - 1)
 
 PRI release_all()
-' Stop the streamer and return P32..P47 to reset.
+' Stop the streamer and return P16..P31 to reset.
 '
 
   org
@@ -767,15 +780,15 @@ PRI release_all()
   pinclear(GUARD_LO addpins GUARD_N - 1)
 
 PRI hold_weak()
-' P36..P47 at a 15 kOhm low, so a wider capture reads 0 on lanes it does not use.
+' P20..P31 at a 15 kOhm low, so a wider capture reads 0 on lanes it does not use.
 '
 
   wrpin(WEAK_LO addpins WEAK_N - 1, P_LOW_15K)
   pinlow(WEAK_LO addpins WEAK_N - 1)
 
 PRI drive_pattern(nibVal) | i
-' Drive P32..P35 hard to the levels in the low four bits of nibVal
-' (bit 0 -> P32), plain pins, no smart mode, no routing.
+' Drive P16..P19 hard to the levels in the low four bits of nibVal
+' (bit 0 -> P16), plain pins, no smart mode, no routing.
 '
 ' @param nibVal - the pattern
 
@@ -894,7 +907,7 @@ PRI bytes_written() : n | i
       n++
 
 PRI sample_val(modeIdx, n) : v
-' Sample n of the capture: 4, 8 or 16 bits, bit 0 = the base pin P32.
+' Sample n of the capture: 4, 8 or 16 bits, bit 0 = the base pin P16.
 ' The 4-pin mode packs two samples per byte, the earlier one in the low
 ' nibble unless nibHi says otherwise (gate O).
 '
@@ -984,7 +997,7 @@ PRI lane_stats(modeIdx, lane) : edges, highs, first | n, b, prevB
 ' Edge count, samples high, and the index of the first edge of one lane.
 '
 ' @param modeIdx - capture mode
-' @param lane - lane (pin - P32)
+' @param lane - lane (pin - P16)
 ' @returns edges - changes
 ' @returns highs - samples reading 1
 ' @returns first - index of the first change, or SAMPLES
@@ -1031,11 +1044,11 @@ PRI collect_edges(modeIdx, lane, pArr) : cnt | n, b, prevB
 ' arm A - the capture-path control, per mode
 ' ---------------------------------------------------------------------------
 PRI arm_a(modeIdx) | k, nibVal, wrote, late, bad, baseIdx
-' NPAT static captures per mode (patterns, bit 0 = P32: %0000, %0001, %1000,
+' NPAT static captures per mode (patterns, bit 0 = P16: %0000, %0001, %1000,
 ' %0010, %0100, %0110).  A mode whose captures are not every-sample exact,
 ' write a different number of bytes than expected, or leave sentinel bytes,
 ' is VOID.  A2 and A3 drive opposite ends of the base group, A4 and A5 the two
-' middle lanes (P33, P34) one at a time and A6 both together, so a lane
+' middle lanes (P17, P18) one at a time and A6 both together, so a lane
 ' mapping that swaps or merges any of the four lanes fails one of them by
 ' construction.
 '
@@ -1123,17 +1136,17 @@ PRI calibrate_order() | tryIdx, wrote, late, exLo, exHi
 ' ---------------------------------------------------------------------------
 PRI arm_c() | i, busCh, monCh, busPrev, monPrev, v
 ' While the BUS smart pin toggles, count the changes a plain cog read sees on
-' P32 (its own IN = the completion flag) and on P33 (the routed neighbour =
+' P16 (its own IN = the completion flag) and on P17 (the routed neighbour =
 ' the pin level).  Count CHANGES, not levels: both signals sit high for about
 ' half the window.  The simplest layer answers first.
 '
 
 ' Local Variables:
 ' @local i - read index
-' @local busCh - changes seen on P32
-' @local monCh - changes seen on P33
-' @local busPrev - previous read of P32
-' @local monPrev - previous read of P33
+' @local busCh - changes seen on P16
+' @local monCh - changes seen on P17
+' @local busPrev - previous read of P16
+' @local monPrev - previous read of P17
 ' @local v - one read
 
   setup_stimulus(SLOW_PER, CFG_MONF)
@@ -1331,14 +1344,14 @@ PRI report_all() | modeIdx, filtIdx
     say(string("RIG FAIL: the measuring cog never started a phase - NO VERDICT"))
     failCnt++
   if certMask <> 0
-    ln_s(string("STOP: P32..P47 are not free - pins reading 1 under the weak low, mask (bit 0 = P32) "))
+    ln_s(string("STOP: P16..P31 are not free - pins reading 1 under the weak low, mask (bit 0 = P16) "))
     ln_h(certMask)
     ln_out()
     say(string("   Nothing was driven hard. Detach whatever is on those pins and run again."))
     say(string("=== END: PINS BUSY - NO VERDICT ==="))
     return
-  say(string("CERT passed: P32..P47 all read 0 under the 15k low"))
-  say(string("--- GATE A: static captures per mode (A1 %0000, A2 %0001, A3 %1000, A4 %0010, A5 %0100, A6 %0110; bit 0 = P32); bad = samples differing from the pattern ---"))
+  say(string("CERT passed: P16..P31 all read 0 under the 15k low"))
+  say(string("--- GATE A: static captures per mode (A1 %0000, A2 %0001, A3 %1000, A4 %0010, A5 %0100, A6 %0110; bit 0 = P16); bad = samples differing from the pattern ---"))
   repeat modeIdx from MD_4P to MD_16P
     report_a(modeIdx)
   report_o()
@@ -1366,7 +1379,6 @@ PRI report_all() | modeIdx, filtIdx
   else
     ln_d(failCnt)
     say(string(" RIG FAIL line(s) above - the results they cover are withheld, the raw values stand ==="))
-  say(string("=== END ==="))
 
 PRI report_a(modeIdx) | k, baseIdx
 ' Gate A for one mode.
@@ -1397,7 +1409,7 @@ PRI report_a(modeIdx) | k, baseIdx
   if modeOk[modeIdx]
     ln_s(string("A PASSED "))
     ln_s(mode_text(modeIdx))
-    say(string(": the path writes, discriminates, and lane N = pin P(32+N)"))
+    say(string(": the path writes, discriminates, and lane N = pin P(16+N)"))
   else
     rig_fail(string("A "))
     ln_s(mode_text(modeIdx))
@@ -1432,23 +1444,23 @@ PRI report_c()
 ' Arm C: the IN contrast with no streamer.
 '
 
-  ln_s(string("C (no streamer, 20 ms, 300 us half-cycles, 50 us reads): P32 (BUS, its own IN) changes "))
+  ln_s(string("C (no streamer, 20 ms, 300 us half-cycles, 50 us reads): P16 (BUS, its own IN) changes "))
   ln_d(cBus)
-  ln_s(string(" | P33 (MON_R, the routed neighbour) changes "))
+  ln_s(string(" | P17 (MON_R, the routed neighbour) changes "))
   ln_d(cMon)
   ln_out()
   if cMon == UNWRITTEN
     rig_fail(string("C was not run"))
     ln_out()
   elseif cMon < 20
-    rig_fail(string("C the stimulus did not run - P33 never tracked the wire; arm D and the ladder are not interpretable"))
+    rig_fail(string("C the stimulus did not run - P17 never tracked the wire; arm D and the ladder are not interpretable"))
     ln_out()
   elseif cBus <= 2
     say(string("C as the documented IN rule says: the routed neighbour tracked the wire; the smart pin's own IN changed once (the completion flag)"))
   elseif cBus >= 20
-    say(string("C FINDING: P32's own IN tracked the waveform too - the IN rule does not hold for this mode (the stimulus is alive)"))
+    say(string("C FINDING: P16's own IN tracked the waveform too - the IN rule does not hold for this mode (the stimulus is alive)"))
   else
-    say(string("C FINDING: P32's change count falls between the flag (<= 2) and the waveform (>= 20); the two counts above are the record"))
+    say(string("C FINDING: P16's change count falls between the flag (<= 2) and the waveform (>= 20); the two counts above are the record"))
 
 PRI report_d() | lane
 ' Arm D: the headline contrast in one capture, and the NULL-lane gate.
@@ -1470,7 +1482,7 @@ PRI report_d() | lane
     ln_s(string("   lane "))
     ln_d(lane)
     ln_c(" ")
-    ln_s(lookupz(lane: string("P32 BUS  smart pin "), string("P33 MON_R routed   "), string("P34 MON_F routed   "), string("P35 NULL  control  ")))
+    ln_s(lookupz(lane: string("P16 BUS  smart pin "), string("P17 MON_R routed   "), string("P18 MON_F routed   "), string("P19 NULL  control  ")))
     ln_s(string(": edges "))
     ln_d(dRec[2 + lane * 3])
     ln_s(string(" highs "))
@@ -1479,7 +1491,7 @@ PRI report_d() | lane
     ln_d(dRec[4 + lane * 3])
     ln_out()
   if dRec[2 + LANE_NULL * 3] <> 0 or dRec[3 + LANE_NULL * 3] <> 0
-    rig_fail(string("D the NULL lane (P35, driven low) carries data - the lane mapping is wrong for this capture"))
+    rig_fail(string("D the NULL lane (P19, driven low) carries data - the lane mapping is wrong for this capture"))
     ln_out()
   elseif dRec[2 + LANE_MONR * 3] < MIN_EDGES
     rig_fail(string("D the MON_R lane is flat - the stimulus did not run in this capture"))
