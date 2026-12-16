@@ -5,7 +5,7 @@
 **Topic:** Sizing Cog & Task Stacks (roster item **C3**, Concurrency & New Language Features family)
 **Owning manual (enrichment fork):** Spin2 Reference Manual — **PARKED**, so this note is the guided home (no foundational fork)
 **Companion note:** P2AN005 (Cooperative Multitasking) — authored in the same sprint; bidirectional cross-refs
-**Sprint plan:** `engineering/planning/FAMILY-C-APP-NOTES-SPRINT-PLAN.md`
+**Sprint plan:** `engineering/history/sprints/FAMILY-C-APP-NOTES-SPRINT-PLAN.md`
 
 ## Purpose
 
