@@ -123,7 +123,7 @@ Mnemonics in narrative prose render two ways: ~44 in Part I are backtick-wrapped
   status, CALLD relative form, FLTxx, the DJNF/DJNZ/IJNZ wording, the S-branch `##` offset, JNxxx event
   branches, branch-timing order, ONES, SAR, REP, the FIFO, CORDIC and interrupt windows, and the
   hardware chapter's event and cog-state text. Every site is a row in
-  `engineering/planning/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (Manual = Assembly Language Reference),
+  `engineering/history/sprints/P2KB-CONTRACT-GAPS-MANUAL-REACH.md` (Manual = Assembly Language Reference),
   with the master file:line and what it says. Flagged by `release-yamls` §8 at the v1.26.0 publish:
   not re-rendered or re-audited here. This is the drift signal `document-audit` drains on this
   manual's next pass. Documentation work is suspended (Stephen, 2026-10-15), so this waits for its
