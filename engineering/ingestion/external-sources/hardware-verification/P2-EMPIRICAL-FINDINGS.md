@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-261`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-383`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -4407,6 +4407,1679 @@ Source references in this section: `S:n` is the line n of `campaigns/2026-12-fro
 *Status:* accepted
 *How proven:* the same arms DO, DR, DF, AR and ST of the test program at commit `8986c5e37`; log `headless_261215-163856`, DO L103-L113, DR and DF L80-L101, AR L115-L135, ST L177-L230, wire checks L39 and as listed, suite gate L232.
 *Result:* `VERDICT g1-dac-own-adc DO: SAMPLES-PIN (...)`; `VERDICT g1-dac Ro 990R: AT-NOMINAL (...)` and the three other modes; `VERDICT g1-dac FS 990R: IN-DS-BAND (...)` and the three other modes; `VERDICT g1-adc-load AR 1x: LOADS (...)` to 100x; `VERDICT g1-overdrive ST 10x ODH: RETURN-WITHIN-W (...)` and the other three rows (DO verdict L112; DR L93-L96; DF L97-L100; AR L131-L135; ST L216-L217 and L228-L229).
+
+## 2026-12 from-Chip bench — re-runs C and 4: replacements for entries whose pins this board does not break out (silicon, 2026-12-15 to 2026-12-16, VO-J-005, VO-J-086)
+
+Source references in this section: `L<n>` is the line n of the log named in the entry (`campaigns/2026-12-from-chip-bench/bench/logs/headless_<stamp>.log`); the analysis files are under `campaigns/2026-12-from-chip-bench/analysis/` (`RERUN-C.md`, `RERUN-C-second-read.md`, `RERUN-4.md`, `RERUN-4-second-read.md`). Each entry here replaces a result of an earlier entry that was taken on pins P32 and above, which the bench board does not break out (the board breaks out P0 to P31 only); the replaced entry stays, with its status in `EF-INDEX.md` (`superseded` or `partly superseded`), and is not edited. Common to every entry here: Rev C P2 Edge, one board (N = 1), 200 MHz from the 20 MHz crystal, VIO not measured, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load, no wire on any pin used. Sources are the repository state at the run's HEAD (re-run C `61058d90`, re-run 4 `1bc2715d`). Re-run C binaries equal `bench/build/*.bin` except `pn` and `vo-j-005r`, which were rebuilt at `61058d90` and match the run summary's sizes; re-run 4 binaries are the files in `bench/build/`. The KB-line search of each entry (a served-line class search over `deliverables/ai/P2`) was not repeated at filing; the served lines are named where the register already names them (`P2KB-CORRECTION-FINDINGS.md`).
+
+### EF-261 · With the universal init order on one plain pin P4, the old-versus-new counts were: pulse `%00100` 0 → 1 (PASS-REQUIRED), NCO `%00110` 200 / 200 (PASS-SAFE), async TX `%11110` 0 → 1 (PASS-REQUIRED), DAC-noise `%00001` 305 / 305 (PASS-SAFE), one run per rig — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00101-transition-output.yaml`; `language/pasm2/wrpin.yaml`; `language/spin2/methods/pinstart.yaml` (the set-wide reorder named by EF-011).
+*Kind:* characterization · regression
+*Relation to the documents:* not recorded in the replaced entry; no document statement is tested. Replaces the test60..test63 part of EF-011 only. **The `test4` (transition) clause of EF-011 stands** (arbiter ruling, 2026-12-16): it is a historic run with the P0→P2 and P1→P3 jumpers documented as fitted, so its pins' attachment is known; "stays void" in the readers' files means only that it was not re-run here.
+*Supersedes:* EF-011, test60..test63 only (partly superseded in `EF-INDEX.md`).
+*Applicability:* as the section note; `test60-pulse-universal-order` `.bin` 9,815 bytes SHA-256 `87f4c6d26422af20bdfaec5e5ee50b6bcdee343cbc3cab4c4d7a4afaad389c3a` (log `headless_261215-214424`); `test61-nco-universal-order` 9,812 bytes `a411714adc81b8c67760594c439b82330ff77f7a97b0fc52b0e06979f1671ebf` (`-214425`); `test62-asynctx-universal-order` 9,824 bytes `aa9a643af91223ed603296e3fb6b22dd1f2524ca0cdf7af1aa2a0a1a197f29f1` (`-214427`); `test63-dacnoise-universal-order` 9,828 bytes `690c57b771e66cba87ed407726be1ec3f98abf56c63c99b04475208d98f1b142` (`-214428`); the container files; pin P4, 2026-12-15 21:44.
+*Coverage:* pulse, NCO, async TX and DAC-noise on P4, one run each; each rig counts its own pin's IN flag. **not tested:** the transition arm (`test4`, not in the manifest); other pins; other modes.
+*Controls:* the two counts decide the verdict (`new > 0 and old = 0` PASS-REQUIRED; both > 0 PASS-SAFE); test61's 200 and test63's 305 equal the rig constants (a 2 kHz NCO over 100 ms; 20,000,000 / 65,536 = 305.2); all logs whole (N counted = N declared, `END` once, no `[CUT]`).
+*Support:* single-run per rig; re-derived by a first and an independent second reader, verdicts agree.
+*Verdicts:* execution completed · observation PASS-REQUIRED, PASS-SAFE, PASS-REQUIRED, PASS-SAFE as stated · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-C.md` §1; `RERUN-C-second-read.md` (test60 .. test63); logs as above.
+*Result:* old 0, new 1 (test60); old 200, new 200 (test61); old 0, new 1 (test62); old 305, new 305 (test63).
+
+### EF-262 · A running NCO pin counted 200 IN events in 100 ms; after `WRPIN #0` with no DIR cycle it counted 0 — `CONFIRMED`
+*KB:* `language/pasm2/wrpin.yaml`; `language/pasm2/pinclear.yaml` (`pinclear.yaml:18`, `:31`, `smart_pins.yaml:37-38` are the lines register F-701 names).
+*Kind:* conformance
+*Relation to the documents:* agrees with Titus cross-audit RA-06 as the replaced entry states; no other document statement is tested.
+*Supersedes:* EF-012 (void: its rig ran on P32).
+*Applicability:* as the section note; `iosp-titus-verification-batch1` `.bin` 10,382 bytes SHA-256 `2f8634fbd300cf7008c90d2144581ebf81208e58b580b61ca65e105c0e4f57c8` (container file), log `headless_261215-214430`, arm RA-06, pin P4, one run, 2026-12-15 21:44.
+*Coverage:* one NCO pin, one run. **not tested:** other modes, other pins.
+*Controls:* the running count c1 > 0 is the positive control for c2 = 0; log whole (5 of 5 lines).
+*Support:* single-run; re-derived by two readers, agree.
+*Verdicts:* execution completed · observation c1 = 200, c2 = 0 · conformance agrees with the replaced entry
+*Status:* accepted
+*How proven:* `RERUN-C.md` §2; `RERUN-C-second-read.md` (batch1).
+*Result:* running 200, after 0.
+
+### EF-263 · NCO with Y = 0 gave 0 IN events in 100 ms; the same pin with Y > 0 gave 200 — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`.
+*Kind:* conformance
+*Relation to the documents:* not recorded in the replaced entry; Titus cross-audit RA-12.
+*Supersedes:* EF-013 (void: its rig ran on P32).
+*Applicability:* as EF-262, arm RA-12, log `headless_261215-214430`.
+*Coverage:* one NCO pin, Y = 0 and Y > 0, one run. **not tested:** other X, other modes.
+*Controls:* the Y > 0 pin counted 200 (control).
+*Support:* single-run; re-derived by two readers, agree.
+*Verdicts:* execution completed · observation 0 against 200 · conformance as the replaced entry
+*Status:* accepted
+*How proven:* `RERUN-C.md` §2; `RERUN-C-second-read.md` (batch1).
+*Result:* Y = 0 events 0, control (Y > 0) 200.
+
+### EF-264 · DAC-noise `%00001` with X = 0: the IN-flag period was 65,542 clocks; the poll loop resolves 8 clocks and the earlier reading was 65,534, so the value is about 65,536, as claimed — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml` (IOSP ch18 §18.3; Titus RA-17).
+*Kind:* conformance
+*Relation to the documents:* agrees with the "about 65,536" statement of the replaced entry; the "reduces switching power" half stays with Chip. The rig measures the IN-flag period, not the ADC (EF-221).
+*Supersedes:* EF-014 (void: its rig ran on P32).
+*Applicability:* as EF-262, arm RA-17, log `headless_261215-214430`, band 65,000 .. 66,072.
+*Coverage:* one run. The poll loop is `TESTP` (2) + not-taken `JMP` (2) + taken `DJNZ` (4) = 8 clocks a pass. The +8 against 65,534 is consistent with one poll pass; **that it is one poll pass is not proven** (second reader). **not tested:** other X.
+*Controls:* the rig's own band; log whole.
+*Support:* single-run; re-derived by two readers; the constant differs from the replaced entry by +8.
+*Verdicts:* execution completed · observation 65,542 clocks · conformance agrees at the quantum of 8 clocks
+*Status:* accepted
+*How proven:* `RERUN-C.md` §2; `RERUN-C-second-read.md` (RA-17 note).
+*Result:* period 65,542 clocks.
+
+### EF-265 · A timer on P4 reading its neighbour P5 (NCO, X = 1, Y = 42,950) took two successive 1,000-rise measurements without reconfiguration: Z1 = 99,949,008 and Z2 = 99,999,239; the RDPIN acknowledge restarts the measurement — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-10010-time-x-a-events.yaml` (IOSP ch13).
+*Kind:* conformance
+*Relation to the documents:* not recorded in the replaced entry (Titus cross-audit RA-24).
+*Supersedes:* EF-015 (void: its rig ran on P32/P33).
+*Applicability:* as the section note; `test50-eventtiming-rdpin-restart` `.bin` 9,830 bytes SHA-256 `562c89aa06e3aa3305c925b9d6f444fdd58d11427b68c2fc7b68be84cfc684b4` (container file), log `headless_261215-214431`, timer P4, source P5, one run.
+*Coverage:* two measurements in one run. **Narrower wording:** Z1 is 2 below the replaced entry's 99,949,010; Z2 is identical. The first reader classes that REPRODUCED, the second reader REPRODUCED-WITH-DIFFERENT-CONSTANT for Z1 (the start phase is set by Spin2 statement timing, not measured); the narrower reading is filed. 1,000 NCO cycles at Y = 42,950 are 99,999,238.6 clocks, Z2 99,999,239.
+*Controls:* both measurements arrived (ok1 = ok2 = 1); log whole.
+*Support:* single-run; re-derived by two readers.
+*Verdicts:* execution completed · observation ok1 = ok2 = 1, Z1, Z2 as stated · conformance as the replaced entry
+*Status:* accepted
+*How proven:* `RERUN-C.md` §3; `RERUN-C-second-read.md` (test50).
+*Result:* `ok1 = 1 Z1 = 99_949_008`, `ok2 = 1 Z2 = 99_999_239`.
+
+### EF-266 · (a) Two NCOs on P4–P7, 90° apart by WXPIN: period T = 2,000 clocks, A-to-B offset 1,580 clocks in each of 4 repeats (0.79 T, spread 0). (b) `%11100` continuous TX on P4/P5: steady inter-word gaps 1,600 / 1,600 / 1,608 / 1,616 clocks (spread 16; the earlier reading was 1,584 .. 1,600), gapless — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`; `architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml`.
+*Kind:* regression · characterization
+*Relation to the documents:* not recorded in the replaced entry. The F-554 scope note on EF-019 (b) is carried unchanged: (b) is the cadence only, never the word content.
+*Supersedes:* EF-019 (void: its rigs ran on P40–P43 / P40–P41).
+*Applicability:* as the section note; `test72-nco-phaselock` `.bin` 10,083 bytes SHA-256 `afa7b583837b4b29a2202db0422277fb0f45f921823df0389969592aac57dd84` (log `headless_261215-214434`); `test73-syncserial-gapless` 10,238 bytes `dbe1114a5210764e428c70ba9b01dc25f2563bdc06ef78d71e2972d4e9381fce` (log `headless_261215-214435`); container files; one run each.
+*Coverage:* (a) 4 repeats, (b) 4 steady gaps plus a warm-up gap of 1,768. Every gap in (b) is exactly +16 against the replaced entry (not explained: the Spin2 poll loop's constant sizes changed with the pin literals; not measured). The offset 1,580 against the ideal 1,500 is unexplained too; a Spin2 call gap of about 80 clocks between the two `WYPIN` calls is a hypothesis, not tested. **not tested:** word content in (b).
+*Controls:* (a) the rig's own check (T in 1,900 .. 2,100, spread ≤ 50, cluster in 700 .. 800 per mille) passed; (b) all gaps within 1,600 ± 200 and spread < 100 passed; the informational IN after the prime word read 0.
+*Support:* single-run per rig; re-derived by two readers.
+*Verdicts:* execution completed · observation as stated · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-C.md` §4; `RERUN-C-second-read.md` (test72, test73).
+*Result:* T = 2,000, offsets 1,580 ×4; gaps 1,600 1,600 1,608 1,616.
+
+### EF-267 · Streamer pin capture on the INA side, base P16, pin group `%010`: 4-, 8- and 16-pin captures of 1,024 samples at NCO 1:16 to 1:1 were EXACT in 4 of 4 repetitions at every rung (one sample per clock, no ceiling reached); 4-pin samples are packed low nibble first; filt0 at tap 0 with 2, 3, 5 and 8 flip-flops delays its lane 3, 4, 6 and 9 clocks (N + 1), rise equal to fall, and the engagement leg (5 flip-flops, tap 3) read 41 clocks — `CONFIRMED`
+*KB:* `architecture/streamer/pin-capture.yaml` (`:172` scope, `:186-187`); `architecture/smart_pins.yaml` (`:235`).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent on the ceiling and the skew (as EF-095). Restates EF-095 for INA, base P16, group `%010` (a new measurement, not a reproduction: rig review NIT 4). The served "lags by 37 clocks" is one phase's value of a 34 .. 41 set (this entry: 41; EF-225 maps the set).
+*Supersedes:* EF-095 (void: its rig ran on P32–P47, group `%100`).
+*Applicability:* as the section note; `test-vo-j-005r-streamer-capture-ceiling-and-skew` `.bin` 23,666 bytes SHA-256 `613d918dbcf8fbaa66ba48b15e8addd38344d92d035e67739bc5ff7b74d07aa9` (container file), log `headless_261216-000120`, pins P16–P31 only, one run, 2026-12-16 00:01 (run after the `pn` rig of the same session; filters at Table 30 as its restore left them). Support run: re-run C, the same program at `61058d90` rebuilt, `.bin` 22,982 bytes SHA-256 `f11c7d3f9aee83bc7f411d6092789a9b72e2d62fd980e586b2c5c0286f760382` (matches the run summary's size), log `headless_261215-214436`.
+*Coverage:*
+- Stimulus P16 TRANSITION, one transition per 64 clocks; MON_R P17 (A = rel −1), MON_F P18 (A = rel −2), NULL P19, P20–P31 held low. Ladder: 15 of 15 rungs EXACT 4 of 4 (intervals 4, 8, 16, 32, 64 samples; bytes 512 / 1,024 / 2,048; late 0; NULL silent); 8P and 16P rungs identical field for field to re-run C's.
+- Gate O decided at the second capture (sampler delayed one 1:16 sample; first MON_R edge at sample 4 then 3): low nibble first; 60 odd-sample edges in the skew captures read at exact 64 spacing.
+- Skew: control (both unfiltered) 0 / 0; filt0 tap 0 at 2 / 3 / 5 / 8 flip-flops 3 / 4 / 6 / 9 clocks, rising and falling, 3 of 3 repetitions, 0 direction mismatches; the rig prints class OTHER only because its pre-registered classes were N, N − 1 and 0.
+- Re-run C gave the 8P and 16P rungs only (gate O undetermined there in 8 of 8 tries; 4-pin ladder and skew arm VOID). **not tested:** the 32-pin rate (stays open); other bases; other bit periods; the filter at other taps in this rig.
+*Controls:* gate A, six static patterns exact in 4P, 8P and 16P (18 of 18), sample 0 = pattern, lane N = P(16 + N); gate C 1 / 40 (documented IN rule); gate D 1 / 10 / 10 / 0; PAD guard 0 of 99 captures changed; CERT passed; `=== GATES: all passed ===`; no RIG FAIL.
+*Support:* single-run (one load; 4 repetitions per rung inside); corroborated for 8P and 16P by re-run C; the skew values are also read by the `pn` rig on P4–P7 in 25 runs; re-derived by two readers.
+*Verdicts:* execution completed · observation EXACT at every rung, N + 1 skew, low nibble first · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §2, §2.2, §2.3; `RERUN-4-second-read.md` (vo-j-005r); `RERUN-C.md` §5; log L-lines of `headless_261216-000120`.
+*Result:* all 15 rungs EXACT 4 of 4; skew 3 / 4 / 6 / 9; engagement 41 / 41.
+
+### EF-268 · At every 4-pin capture base (P16, P20, P24, P28) and every 2-pin base (P16 to P30) the capture read the group or pair the base names (groups 0 .. 3, pairs 0 .. 7); with the first groups' levels swapped, base P20 decoded group 0 and base P18 pair 0 — `CONFIRMED`
+*KB:* `architecture/streamer/pin-selection.yaml`; `architecture/streamer/pin-capture.yaml` (`:101`, `:176`).
+*Kind:* conformance · boundary-map
+*Relation to the documents:* as EF-105 (capture clause only); the limit "Bases P32..P47 only" becomes **bases P16..P31 only**. The plain-pin and smart-pin clauses of EF-105 stand; their re-run on P4–P6 (same numbers: plain 0, 1, 1, 0; smart 0, 200, 200, 0, 200, 0, 200, 200, 0) is corroboration and is not re-filed here.
+*Supersedes:* EF-105, capture clause only (partly superseded in `EF-INDEX.md`).
+*Applicability:* as the section note; `test-f361-f564-subpin-cogstop` `.bin` 13,415 bytes SHA-256 `b979440f74491ac3d918ac9c53420d01ee4ae507d19f3531425a08b947247a33` (container file), log `headless_261215-214438`, P16–P31 (INA side; pin codes `%010` and `%011`), one run. The arm names in the log ("P0 no worker", "P1 alive", "P2 stopped") are arm names, not pins.
+*Coverage:* static levels at 1:16; 4-pin bases 16, 20, 24, 28 read groups 0 .. 3 under pattern S1 and its complement S2; 2-pin bases 16, 18, ..., 30 read pairs 0 .. 7; rails 0 / 255. **not tested:** the 1-pin and 8-pin families (EF-064, EF-065); bases above P31.
+*Controls:* the swapped-level tail decodes a wrong base when there is one (base 20 → group 0; base 18 → pair 0); S1 xor S2 = $FF each; no gate failed.
+*Support:* single-run; re-derived by two readers.
+*Verdicts:* execution completed · observation 4P and 2P RULE HOLDS · conformance as EF-105's capture clause on the new bases
+*Status:* accepted
+*How proven:* `RERUN-C.md` §6; `RERUN-C-second-read.md` (f361-f564).
+*Result:* `VERDICT 4P RULE HOLDS`; `VERDICT 2P RULE HOLDS`.
+
+### EF-269 · A `SETQ #3` separated from `WRPIN`, `WXPIN`, `WYPIN` or `AKPIN` (immediate operand) by one, two or four executed `ADD`s, a cancelled `ADD` or a skipped `ADD` is not applied: the span covers one pin and Q still reads 3 afterwards, in 20 of 20 cases — `CONFIRMED`
+*KB:* `language/pasm2/wrpin.yaml`; `language/pasm2/wxpin.yaml`; `language/pasm2/wypin.yaml`; `language/pasm2/akpin.yaml` (register F-664 names the 44 span pages).
+*Kind:* characterization
+*Relation to the documents:* as EF-138 (the four smart-pin arms); the served AKPIN text calls a SETQ separated from the instruction "not documented".
+*Supersedes:* EF-138, the WRPIN / WXPIN / WYPIN / AKPIN arms only (originally on P32–P39); the `DIRx` .. `BITx` arms of EF-138 stand (their re-run on P8..P15 gave the same result).
+*Applicability:* as the section note; `test-evidence-trust-pj-setq-spans` `.bin` 28,623 bytes SHA-256 `d427df12fd05a8f4a140b4cccc073c66176dabe407ba81688127031b7e6d11e8` (container file), log `headless_261215-214717`, pins P16–P23, nothing attached, one run, 359 CASE lines, 3 fresh-cog repeats × 32 trials per case.
+*Coverage:* layouts NOSQ, FIELD, S0, S1, S2, S4, CANC, SKIP for each of the four instructions: S1, S2, S4, CANC and SKIP are NOT TAKEN (mask one pin, Q after 3). **Read the class, not the mask:** the program's header says masks are relative, the DIRx..DRVx family prints absolute bits (TAKEN `$0000_0F00`). **not tested:** the EF-202 / EF-203 register block (`NOT RUN` ×3 by design); non-immediate operands.
+*Controls:* adjacent SETQ (S0) TAKEN with 4 pins; NOSQ NOT TAKEN; count in the instruction's own field (FIELD) TAKEN; probe Q = 2 in all 45 PROBE lines; EF-108 control (RDLONG) reproduced; 0 deviations from the pre-registered layout expectations.
+*Support:* single-run; re-derived by two readers.
+*Verdicts:* execution completed · observation 20 of 20 NOT TAKEN, Q after 3 · conformance as EF-138
+*Status:* accepted
+*How proven:* `RERUN-C.md` §8; `RERUN-C-second-read.md` (pj).
+*Result:* S1 .. SKIP: one pin, Q after 3, identical for the four instructions.
+
+### EF-270 · filt0 at timing taps 1 to 7 delays a captured lane by the cross-tap model lag with c = 4 on every edge: this includes N = 3 and 5 flip-flops at taps 5 to 7 at eleven phases (66 of 66 cells exact, e_T = 6 / 22 / 54), and the delay fills the band at taps 1 to 4 — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:235`); `architecture/streamer/pin-capture.yaml` (`:186-187`).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent (no delay or phase figure); as EF-225.
+*Supersedes:* EF-225 (void: its rig ran on P32–P35).
+*Applicability:* as the section note; pins P4 SRC, P5 REF (A = rel −1), P6 FX (A = rel −2), P7 low, CERT P4–P15, 4-pin capture base P4 (INA side). `test-evidence-trust-pn-filter-lag-wrap-order`: re-run 4 `.bin` 32,118 bytes SHA-256 `5168d0331653eff14f78b122844334803714ffda5675d04e26059e44e66cddbd` (container file), log `headless_261215-235830` (1,810 runs, 0 hung); re-run C `.bin` 28,438 bytes SHA-256 `b0a089e5f65c9b6cc5a130857535e1c13793ce2fde5267b4500c95972987b969` (rebuilt at `61058d90`, size matches the run summary), log `headless_261215-214440` (1,586 runs, 0 hung).
+*Coverage:*
+- Model lag = (N − 1)·2^T + ((2^(T−1) − c − ψ) mod 2^T) + 2 with c = 4 (ψ = g mod 2^T, g the `GETCT` after the `DRVH`; g − target = 6): exactly equal at taps 1 to 7 (980 runs in re-run 4, 0 clocks off), e_T = 1, 0, 2, 14, 6, 22, 54 for T = 1 .. 7 (unchanged from EF-225 and EF-244).
+- LADX, re-run 4 only: taps 5, 6, 7 × N = 3 and 5 × the eleven phases 0, 1, 2, 3, P/4, P/2, 3P/4, P−4 .. P−1: 66 of 66 cells equal the model at c = 4, e_T = 6, 22, 54 as for N = 2 and 8; rise lag = fall lag; the eleven phases do not fill the band. Judged at the ladder's c = 4 (held in 796 of 796 runs of taps 1 to 7), not at a c of its own.
+- Band: the lag range is (N − 1)·2^T + 2 .. N·2^T + 1 exactly at taps 1 to 4 for all four lengths (every phase); at taps 5 to 7 N = 2 and 8 every phase also filled the band in both runs.
+- **Control datum:** the CTLT3 control (construction T, tap 3, 5 flip-flops, phase not controlled) read 41, 35, 37 and 35 in EF-225, EF-244, re-run C and re-run 4. All four lie in 34 .. 41, so the value is not a constant.
+- **not tested:** other lengths at taps 5 to 7; filt0 above tap 22 (see EF-274); the board's power-up state.
+*Controls:* gates CFG, CERT, CW, CTLT (15 of 15), NIB (4 of 4), CTLP (10 of 10), SEL (2 of 2 each filter, lag 3), CTLT3, GPH, CFIX: all 1; CAR ok and CW ok in 1,810 of 1,810; the printed lag equals (FX − REF) × K recomputed from the edge words in all runs.
+*Support:* repeated (2 loads, same board, different binary); re-derived by two readers.
+*Verdicts:* execution completed · observation FITS THE MODEL EXACTLY at taps 1 to 7 · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §1.1, §1.4, §1.5; `RERUN-4-second-read.md` (pn); `RERUN-C.md` §7.
+*Result:* LADX 66 of 66; LAD 568 of 568; c = 4.
+
+### EF-271 · filt1, filt2 and filt3 at tap 0 delay N + 1 clocks at 2, 3, 5 and 8 flip-flops (24 of 24 runs); at tap 3 each equals filt0 cell for cell over four lengths and eight phases (96 of 96) and the model — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:235`); `architecture/streamer/pin-capture.yaml`.
+*Kind:* characterization · conformance
+*Relation to the documents:* agrees (SD:3757-3765, SD:2784-2787: the selector and HUBSET words); silent on the delay (as EF-226).
+*Supersedes:* EF-226 (void: its rig ran on P32–P35).
+*Applicability:* as EF-270, re-run 4 (`.bin` 32,118 bytes SHA-256 `5168d0331653eff14f78b122844334803714ffda5675d04e26059e44e66cddbd`, log `headless_261215-235830`); the selector and the filt1..3 = filt0 cells at taps 1, 2, 4..7 were also read in re-run C (`.bin` 28,438 bytes SHA-256 `b0a089e5f65c9b6cc5a130857535e1c13793ce2fde5267b4500c95972987b969`, log `headless_261215-214440`).
+*Coverage:* ID: filt1, filt2, filt3 × 2, 3, 5, 8 flip-flops, 2 runs each: every edge N + 1 (3, 4, 6, 9) in 24 of 24 runs (96 of 96 edges), as filt0. T3: 96 of 96 cells (32 per filter) equal the filt0 tap-3 cell of the same length and phase edge for edge and equal the model exactly; lag ranges 10 .. 17, 18 .. 25, 34 .. 41, 58 .. 65. **not tested:** other taps in the T3 construction.
+*Controls:* SEL: `%FFF = %1rr` selects filter r (lag 3, 2 of 2 each); every HUBSET word equals `$4000_0000 | f << 7 | L << 5 | T` (CW 1,810 of 1,810).
+*Support:* single-run (one load) for ID and T3; re-derived by two readers.
+*Verdicts:* execution completed · observation IDENTICAL TO FILT0 at tap 0 and at tap 3 · conformance agrees at the tested scope
+*Status:* accepted
+*How proven:* `RERUN-4.md` §1.1, §1.5; `RERUN-4-second-read.md` (pn, ID, T3).
+*Result:* ID 24 of 24; T3 96 of 96.
+
+### EF-272 · The cross-tap model (c = 4) reproduced a second and third time on the INA side: 1,583 of 1,586 lag lists are identical between re-run C and re-run 4, and the 3 that differ are the phase-uncontrolled CTLT3 control — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:235`).
+*Kind:* regression
+*Relation to the documents:* silent (as EF-244).
+*Supersedes:* EF-244 (void: its rig ran on P32–P35).
+*Applicability:* as EF-270 (both loads); pins P4–P7, INA side.
+*Coverage:* c = 4 and δ = 6 unchanged on the INA side; the phase ψ identical in 1,586 of 1,586 runs; 568 LAD cells; rise = fall in 796 of 796 runs; CAR and CW in all. **not tested:** as EF-270.
+*Controls:* as EF-270.
+*Support:* repeated (2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation 1,583 of 1,586 identical · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §1.2, §1.4; `RERUN-C.md` §7.
+*Result:* the three differing lists are CTLT3: 35, 35, 35 on rise and fall in re-run 4 against 37 in re-run C.
+
+### EF-273 · The same model fits filt0 at taps 8 to 22 to within one sample (750 of 750 cells, c = 4 the only residue that fits at each of the 15 taps), and the largest deviation at each tap equals EF-245's list number for number — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml`; `architecture/streamer/pin-capture.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent (as EF-244).
+*Supersedes:* EF-245 (void: its rig ran on P32–P35).
+*Applicability:* as EF-270 (both loads).
+*Coverage:* taps 8, 9, 11, 12, 13, 15 to 18, 20, 21 (2 flip-flops, 10 cells each) and 10, 14, 19, 22 (2 / 3 / 5 / 8 flip-flops, 10 phases each, wrap pair included). Largest |lag − model| at taps 8 .. 22: 1, 2, 6, 8, 24, 56, 120, 248, 504, 1,016, 2,040, 4,088, 8,184, 16,376, 32,760 clocks. The wrap pair separates by about P at every tap (tap 8: lags 258 and 512; tap 22: 4,194,304 and 8,388,608). The within-one-sample criterion is loose at the top taps (worst ratio 0.9999 K at tap 22). **not tested:** a finer phase map at taps above 7.
+*Controls:* as EF-270.
+*Support:* repeated (2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation FITS THE MODEL · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §1.2; `RERUN-C.md` §7.
+*Result:* as Coverage.
+
+### EF-274 · filt1, filt2 and filt3 equal filt0 at taps 1, 2, 4, 5, 6, 7 (228 of 228 cells, edge for edge) and at taps 10, 14, 19, 22 (480 of 480 cells equal to filt0's lag exactly, each within one sample of the model) — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml`; `architecture/streamer/pin-capture.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on the delay; agrees on the selector (SD:3757-3765, SD:2784-2787).
+*Supersedes:* EF-246 (void: its rig ran on P32–P35).
+*Applicability:* as EF-270 (both loads).
+*Coverage:* FT 76 cells per filter at lengths 2 and 8; LONG 160 cells per filter (4 lengths × 4 taps × 10 phases); the largest difference from filt0 is 0 samples. **not tested:** other taps.
+*Controls:* as EF-270; SEL 4 of 4.
+*Support:* repeated (2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation EQUAL · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §1.2, §1.3; `RERUN-C.md` §7.
+*Result:* FT 228 of 228; LONG 480 of 480.
+
+### EF-275 · Rig frames: a `GETCT` directly after `DRVH` or `DRVL` returned the `WAITCT1` target + 6 (δ = 6) in 1,792 of 1,792 construction-P runs, the fall frame equals the rise frame, and the pin read through relative-A routing (P5 for P4) was sampled on the same sample as the pin's own IN on 4,120 of 4,120 edges — `CONFIRMED`
+*KB:* `architecture/streamer/pin-capture.yaml`; `architecture/smart_pins.yaml`.
+*Kind:* characterization (a rig frame; low weight)
+*Relation to the documents:* silent.
+*Supersedes:* EF-247, clause 2 only (the relative-A REF pin sampled on the same sample as the pin's own IN: its rig ran on P32–P35); clause 1 (the `GETCT` frame, δ = 6) stands, and its reproduction here is corroboration (partly superseded in `EF-INDEX.md`).
+*Applicability:* as EF-270 (both loads).
+*Coverage:* δ = 6 in 1,792 of 1,792 (re-run 4; 1,568 of 1,568 in re-run C), fall frame 6, XINIT frame −6; SRC (own IN) against REF on the same sample on 4,120 of 4,120 edges (3,272 of 3,272 in re-run C), direction differs on 0. **not tested:** other pins and taps.
+*Controls:* as EF-270.
+*Support:* repeated (2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation δ = 6 · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §1.2; `RERUN-C.md` §7.
+*Result:* δ = 6; SRC = REF on 4,120 of 4,120 edges.
+
+## 2026-12 from-Chip bench — BV-15 second re-run (Group B, one bare wire P0 to P2; silicon, 2026-12-15, VO-J-169, VO-J-170 .. VO-J-174, VO-J-176)
+
+Source references in this section: `S:n` is the line n of `campaigns/2026-12-from-chip-bench/tests/test-bv-15-pad-analog-jumpered.spin2` at commit `f47e9e69` (the run's version; the ARM TABLE line numbers in the program header are stale and are cited by function name); `L<n>` is the line n of `campaigns/2026-12-from-chip-bench/bench/logs/headless_261215-180925.log`; `R1:` and `R2:` are the first and second loads (`headless_261215-160516`, `-163856`). Common to every entry here: Rev C P2 Edge (N = 1), one bare wire P0 to P2 and nothing else on P0 to P15, 200 MHz, VIO not measured, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless, `.bin` 55,603 bytes SHA-256 `8346204d2f43751de8a45e4b22350fe4821450021483568895776d77ba5c4905` (the container file; mtime equals the run's build), 2026-12-15 18:09, 15 of 15 wire checks FOUND (WIRE GATE PASSED, L284), log whole (264 report lines claimed and counted, no `[CUT]`). The KB-line search of each entry was not repeated at filing.
+
+### EF-276 · Each pin's ADC reading the other pin's 124 ohm DAC has a null near mid-code, where the null is the DAC code at which the reading equals that pin's calibrated midspan (the mean of its GIO and VIO readings): P2 127.50 to 127.56 code at all five gains (spread 0.0625 code, one interpolation step) and P0 127.56 to 127.69 at 1x rising to 128.38 at 31.6x and 100x (spread 0.69 to 0.81 code), in 3 of 3 runs; the 1.4 to 2 code rise recorded by EF-255 came from crossing 32,768, which is 218 to 250 counts below the calibrated midspan — `CONFIRMED`
+*KB:* `application-notes/p2an001-single-pin-instrumentation-adc.yaml` (`gotchas`, line 100); `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`gain_mode_window`).
+*Kind:* characterization
+*Relation to the documents:* silent, as EF-255 (`DS:1111` to `DS:1115` give the five gains).
+*Supersedes:* EF-255's definition of the null (half of the pin's all-ones reading, 32,768) and its finding that the null rises with gain by 1.44 to 1.50 code (P2) and 1.88 to 2.00 code (P0). EF-255's measured raw nulls are reproduced in this load (raw spread P2 1.43, P0 2.06 to 2.12) and are printed beside the calibrated ones.
+*Applicability:* as the section note; source commit `f47e9e69`; log `headless_261215-180925`, L42-L99. Nulls are in codes of the other pin's 124 ohm ladder, interpolated to 1/16 code.
+*Coverage:*
+- Nulls over the 3 runs: P2 1x 127.5625, 3.16x 127.5000 to 127.5625, 10x, 31.6x, 100x 127.5000; P0 1x 127.5625 to 127.6875, 3.16x 128.1250, 10x 128.3125, 31.6x and 100x 128.3750; spread per run P2 0.0625 ×3, P0 0.7500, 0.8125, 0.6875; largest residual of n = c + a / g 0.009 to 0.036 code. P0 less P2 per gain 0.00 to 0.12 (1x), 0.56 to 0.62 (3.16x), 0.81, 0.87, 0.87.
+- The calibrated midspan lies above 32,768 by +237 to +250 counts on P2 (the second reader recomputed all 48 midspan lines: +237 .. +251) and +218 to +238 on P0; they vary 6 to 11 counts across the five gain rows of a run.
+- **Narrower wording (second reader):** NULL-FIXED relative to the calibrated midspan; P0 moves 0.7 to 0.8 code, monotonic (1x 127.62, 3.16x 128.12, 10x 128.31, 31.6x and 100x 128.37), and NULL-FIXED is the pre-registered class, not an absence of gain dependence. **Against the raw 32,768 reference both pins would read NULL-FITS-RECIPROCAL-GAIN**: the class depends on the reference.
+- Cross-check, same log: DR's 124R row read by the same ADC puts the fraction 0.5 of the pin's span at code 127.59 to 127.61.
+- **not tested:** that the calibrated midspan is the pivot of the gain-g transfer (the definition; P2's flat nulls support it, P0's leave 0.7 to 0.8 code); ladder differential non-linearity at codes 127 .. 129 (P0's 1x to 3.16x step crosses a code boundary of P2's ladder); the cause of P0's rise (its ADC at gain, its load on P2's ladder, an unequal pivot); the ADC input load as a shift; VIO and temperature; other pins and DAC modes.
+*Controls:* L81 and L82-L93: every row's bracket Z0 < GIO < mid < VIO < Z1 at start and end; + leg slope at the null 160 to 180 at 1x against 13,924 to 14,656 at 100x; route legs (1x rise 10,460 to 10,656 of 65,536 against 3,277); shift leg (a known 1.5 kohm pull moved the null 10.43 to 10.68 code, nominal about 10); the - leg's scans are not printed (`held` taken from the program); wire checks at start and end of the arm (L44, L45); words equal the hand-decoded ones (L40); the 30 printed calibrated nulls agree with raw null + offset / slope within −0.051 to +0.079 code.
+*Support:* single-run (one load of this definition), 3 repeats in fresh cogs; the raw nulls repeat EF-255's in a third load; re-derived by a first reader (`campaigns/2026-12-from-chip-bench/analysis/BV-15-rerun2.md` §2) and an independent second reader (`BV-15-rerun2-second-read.md` §1), verdicts agree; the post-hoc recompute of the first two loads (`analysis/scripts/sn_cal.py`) agrees to 0.06 code per gain.
+*Verdicts:* execution completed · observation P2 NULL-FIXED (0.0625 code); P0 NULL-FIXED by the pre-registered order (0.69 to 0.81 code against the 1-code bound; the reciprocal-fit condition also holds) · conformance not applicable (documents silent)
+*Status:* accepted
+*How proven:* arm SN of the program (`sn_mid`, `sn_null`, `sn_fit`; fix S:116-133); log L42-L99 (nulls L47-L56, shift rows L57-L58, midspans L65-L80, control and legs L81-L93, verdicts L94-L95, sub-readings L96-L98, lend L99).
+*Result:* `VERDICT g1-spread SN P2: NULL-FIXED (...); run 1 spread 0.06 residual 0.00; run 2 spread 0.06 ...; run 3 spread 0.06 ...` (L94); P0 `spread 0.75 / 0.81 / 0.68` (L95).
+
+### EF-277 · On P1 and P3, the own-OUT A selector (`%0100`) read DIR AND OUT through an 11-step DIR / OUT sequence, in Pin Logic (float and fast drive), in Pin Schmitt and through the B selector: it read 1 only at (DIR, OUT) = (1, 1), within 10 µs of each change, and 0 at (0, 1); with P2 on float drive and P0 driving the pad opposite to OUT, P2's selector followed OUT, not the pad (the control, A = own pad, read the pad in 8 of 8 states), in 3 of 3 runs — `CONFIRMED`
+*KB:* `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`P_OUTBIT_A` `:200-211`, `P_OUTBIT_B` `:920-931`); `language/pasm2/wrpin.yaml` (`:58-60`, `:68`); `architecture/smart_pins.yaml` (`:197`, `:277`, `:329`); `architecture/io_pin_timing.yaml` (`:118-119`, `:126`); `architecture/streamer/pin-capture.yaml` (`:82`); `application-notes/p2an004…yaml` (`:108`). The lines `:277`, `pin-capture:82` and `p2an004:108` come from VO-J-176's list and were not reopened (register F-746).
+*Kind:* characterization
+*Relation to the documents:* silent: the served pages state no DIR condition for the selector (VO-J-176's search; ledger check, no entry reads the selector). Scope: **on this board**, for the pins and modes read.
+*Applicability:* as the section note; log `headless_261215-180925`, L253-L283; pins P1, P2, P3 (one VIO group); source `f47e9e69`.
+*Coverage:*
+- Sequence (DIR, OUT): 00 11 01 11 01 00 01 11 10 00 01; five rows (OBL1, OBL3, OBF1, OBS1, OBB1) read `01010001000` ×3 each (15 of 15 strings identical), equal to the LIVE (DIR AND OUT) mask; the REGISTER (loaded while DIR is high: 1 at steps 2, 4, 5, 6) and UNGATED (OUT alone: 1 at steps 2, 4, 6, 10) models are each excluded. The reading is taken once, 2,000 clocks (10 µs) after both writes. The program's − leg omits step 5; it read 0 in 15 of 15.
+- Wired pad (c): OBCS (P2, A = OUT, float drive, P0 driving the pad with the fast drive) read `00000011` ×3 (OUT gated by DIR, pad ignored); control OBCP (A = own pad) read `01010101` ×3. State 5 (DIR 1, OUT 0, pad 1) read 0, state 6 (DIR 1, OUT 1, pad 0) read 1.
+- The sequence and the pad may be read together: one entry (arbiter and readers allow it).
+- **not tested:** OUT rising while DIR is already high in this arm (TH's D1H and D1F cover it on P1 only); P0; other VIO groups; the inverted selector (`%1100`); `OUTH`/`OUTL`/`DRVH`/`DRVL`; smart modes; a register that clears at DIR low and loads from OUT while DIR is high (not told from the AND by this timing); a pad read through P2's own driven pad.
+*Controls:* every step written 0 or 1 (an unwritten step would fail the control); + leg (steps 1, 3, 7 = 1) and − leg (steps 0, 8, 9 = 0) held on every row; OBCP + leg 12 of 12 and − leg 12 of 12; no unstable flag.
+*Support:* single-run, 3 repeats (identical to the character: one condition repeated); re-derived by a first reader (`BV-15-rerun2.md` §3.1, §3.2, §3.4) and an independent second reader (`BV-15-rerun2-second-read.md` §7.1, §7.2, §7.4), verdicts agree.
+*Verdicts:* execution completed · observation LIVE-DIR-GATED ×5 rows; READS-OUT-NOT-PAD, GATED-BY-DIR · conformance not applicable (documents silent on the DIR condition)
+*Status:* accepted
+*How proven:* arm OB of the program (engine `p_ob`; masks `OM_LIVE`, `OM_REG`, `OM_UNG`, `OM_CAND`); log L253-L283 (sequence rows L257-L261, (c) rows L263-L264, verdicts L277-L282).
+*Result:* `01010001000` ×3 on OBL1, OBL3, OBF1, OBS1, OBB1; OBCS `00000011` ×3; OBCP `01010101` ×3.
+
+### EF-278 · On P1, with cog 0 and one engine cog each setting their own DIR and OUT, the own-OUT selector read 1 in states {3, 7, 11, 12, 13, 14, 15} of 16, in 3 of 3 runs; none of the four pre-registered models gives this, and it equals "each cog's DIR AND OUT, ORed over the cogs", a model formed after the reading (lower confidence) — `CONFIRMED`
+*KB:* as EF-277 (register F-746 names the pages).
+*Kind:* characterization
+*Relation to the documents:* silent (as EF-277).
+*Applicability:* as EF-277 (log L265-L267, L283); P1, float drive, Pin Logic, writes by `DIRA`/`OUTA` (cog 0) and `DIRC`/`OUTC` (engine); the engine's cog number is not logged.
+*Coverage:* 16 states (cog 0 DIR × 8 + cog 0 OUT × 4 + engine DIR × 2 + engine OUT) read `0001000100011111` ×3. The four pre-registered models (own + own; own DIR + OR OUT; OR DIR + own OUT; OR + OR) each differ at 2 or 3 states. States 6 (cog 0 OUT, engine DIR) and 9 (cog 0 DIR, engine OUT) read 0. **The model is post hoc**: a fit to one 16-bit string, N = 1 pin, 2 cogs, no mechanism offered. **not tested:** other cogs, other pins, other write instructions, Pin Schmitt in this arrangement, a second board.
+*Controls:* OBDC (P1 in Pin Logic, fast drive, cog 0 alone): `01` ×3, so cog 0's `DIRA`/`OUTA` writes reach the pin; + leg (state 3 reads 1) and − leg (state 0 reads 0) held 3 of 3; engine alone reads 1, nothing driven reads 0.
+*Support:* single-run, 3 repeats identical; re-derived by two readers, who agree on the pattern and that the class is OTHER.
+*Verdicts:* execution completed · observation OTHER (the printed class); the post-hoc description fits all 16 states · conformance not applicable
+*Status:* accepted
+*How proven:* arm OB (d); log L265-L267 (control L275, L276), verdict L283; `BV-15-rerun2.md` §3.3; `BV-15-rerun2-second-read.md` §7.3.
+*Result:* `0001000100011111` ×3 (OBD); `01` ×3 (OBDC).
+
+### EF-279 · BV-15 third load: every arm that has an entry repeated its class — DO, DR, DF, AR, PS, PD, PC and ST — with the TH rows identical to the sixteenth across three loads; ranges widen (DR to −1.79 … +2.27 %, DF 990R maximum 999,249 ppm and 600R maximum 609,764, AR at 1x, 3.16x and 31.6x); the R1 to R2 shifts in DO d0, 600R full scale and AR 100x persisted; ST 10x ran at lent code 128, not 127, a different condition — `CONFIRMED`
+*KB:* as EF-252 .. EF-259 (none states these).
+*Kind:* characterization (a third load of the same arms)
+*Relation to the documents:* as the extended entries.
+*Extends:* EF-252, EF-253, EF-254, EF-256, EF-257, EF-258 and EF-259. They are extended, not superseded, and are not edited; where a range below is wider than one an entry states, the wider range is this entry's pooled reading. EF-260 already widened DR's low end to −1.8 %. EF-255 is superseded by EF-276, not extended here.
+*Applicability:* the third load only, 2 hours after the first (16:05, 16:38, 18:09); the same board and wire; whether the wire was reseated is not recorded; three binaries (45,615, 48,103 and 55,603 bytes). Log `headless_261215-180925`.
+*Coverage:* nothing new: the same pins, gains, codes, loads and conditions.
+- DR (EF-253): down / up pulls, nominal ohm: 990R 976.05 to 977.15 / 972.88 to 974.22, 600R 596.73 to 597.31 / 594.68 to 595.29, 124R 124.82 to 125.05 / 124.02 to 124.19, 75R 76.21 to 76.70 / 75.94 to 76.08; pooled over three loads −1.79 % to +2.27 %: **the high end widens to +2.3 %**, from 75R's down pull in run 1 (76.70 ohm).
+- DF (EF-254): 990R 999,108 to 999,249 (new maximum, +47 ppm above EF-260's), 600R 609,526 to 609,764, 124R 999,906 to 1,000,046, 75R 606,373 to 606,508; the 600R full-scale shift between R1 and R2 (about +0.1 %) persists.
+- DO (EF-252): d0 393,106 / 393,368 / 393,096, d2 393,560 / 393,534 / 393,477, |d0 − d2| 454 / 166 / 381 against tolerances of about 40,350; pooled d0 393,086 to 393,700, d2 393,290 to 394,224; the load-to-load shift of the first load persists. The OFF step reads −262,710 / −262,885 / −262,842, equal to −G / (V − G) of the run's own bracket, a third time.
+- AR (EF-256): dA − dB 1x 143,670 to 143,772; 3.16x 324,092 to 324,270; 10x 533,293 to 533,401; 31.6x 673,819 to 674,082; 100x (15 kohm drive) 733,302 to 733,518; printed Rx 502,707 to 503,382; 158,706 to 158,867; 51,181 to 51,218; 16,407 to 16,429; 23,932 to 23,940; the 10x-and-above cross-drive disagreement reproduces (ratios 0.840, 0.524, 0.240).
+- TH (EF-258, EF-259): PS U 163.00, Dn 88.00, H 75.00; PD and PC U − level 0 at $40, $80, $C0; every one of 19 rows prints identical raw summaries to R2's in every run.
+- ST (EF-257): 10x wd 131 to 132, we 16 to 17, S 321 / 329 (the lent code is 128, so the pre-window density at the lent code is 0.5134 against 0.4906 at 127, a step of 0.023 per code against 0.024 predicted); 100x wd 152 to 156, we 18 to 20, inside EF-257's ranges.
+- **not tested:** as the extended entries; replication on another board, wire, VIO or temperature.
+*Controls:* the program's own controls and legs for each arm held; the shift of the 10x ST condition is shown by the density step above.
+*Support:* repeated (3 loads, same board and wire, over about 2 hours, three binaries): adds support, not coverage; re-derived by a first reader (`BV-15-rerun2.md` §4 to §6, §8) and a second reader (`BV-15-rerun2-second-read.md` §2 to §6), verdicts agree on every arm.
+*Verdicts:* execution completed · observation every verdict of the extended entries reproduced; no row changed class · conformance as the extended entries
+*Status:* accepted
+*How proven:* arms DO, DR, DF, AR, TH, ST of the program; log DO, DR/DF, AR, TH and ST rows L103-L250 (verdicts: DR/DF L114-L121, DO L133, AR L152-L156, TH L187-L195, ST L237-L250).
+*Result:* the printed VERDICT lines of the extended entries, class unchanged in every row.
+
+## 2026-12 from-Chip bench — Group A and re-runs 2 and 3: cog, hub and multi-cog programs, no pins (silicon, 2026-12-15, VO-J-089 .. VO-J-128)
+
+Source references in this section: `L<n>` is the line n of the log named in the entry (`campaigns/2026-12-from-chip-bench/bench/logs/headless_<stamp>.log`); `S:n` is the line n of the program under `campaigns/2026-12-from-chip-bench/tests/`; `SD:` is the Silicon Doc text under `engineering/ingestion/sources/`; the analysis files are under `campaigns/2026-12-from-chip-bench/analysis/` (`BV-NN.md` the first reader, `BV-NN-second-read.md` the second; `-rerun2`, `-rerun3` for the re-runs). Common to every entry here: Rev C P2 Edge (N = 1), bare board (no wire; the manifests list none), no pin instruction in the programs, 200 MHz from the 20 MHz crystal, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load. The Group A load (2026-12-15 16:02 to 16:04), re-run 2 (18:09) and re-run 3 (21:37) each use the binary named in the entry; a `.bin` marked "rebuilt" is not the file now in `bench/build/` (that file belongs to a later load): it was rebuilt from the source at the commit the run used (Group A `9b8c24a1`, re-run 2 `f47e9e69`) and its size equals the run summary's. Every log is whole (report lines counted = claimed, `END` once, no `[CUT]`). The KB-line search of each entry (a served-line class search over `deliverables/ai/P2`) was not repeated at filing; the register names the served lines where it has them.
+
+### EF-280 · `GETBRK D WC` puts the CT-passed-CT1 flag in D[01], CT-passed-CT2 in D[02] and CT-passed-CT3 in D[03] (the event-number order), in 10 of 10 fresh-cog runs — `CONFIRMED`
+*KB:* `language/pasm2/getbrk.yaml` (`:46-47` serves D[03] = CT1 and D[01] = CT3; register F-736).
+*Kind:* characterization · conformance
+*Relation to the documents:* documents-conflict, and the silicon follows one side: the Silicon Doc's event numbers (SD:2040-2042, bit n = event n) against its GETBRK table (SD:2581 "D[03] = CT-passed-CT1", SD:2583 "D[01] = CT-passed-CT3"). The measurement agrees with the event numbers and contradicts the table, for these two flags.
+*Applicability:* as the section note; `test-bv-01-getbrk-ct` `.bin` 13,335 bytes SHA-256 `527ba43715c80267ffc420df7f84af7c6d4ae69ad5282d16bb40cf754a63a8ed` (the container file, Group A; the same size as the pilot's 2026-12-02 build), log `headless_261215-160218`, 2026-12-15 16:02. The pilot log `headless_261202-002902` has identical report text (82 lines); its board is not identified as the same.
+*Coverage:* each flag armed alone (CT1, CT2, CT3) and all three, plus a base phase, 10 runs × 5 phases, 1,000 clocks ahead, read 3,000 clocks later: after-D `$2` (CT1), `$8` (CT3), `$4` (CT2), `$E` (all), `$0` (base), no other bit set in 100 prints. **not tested:** the WZ and WCZ forms; the 13 other trap flags; other target distances; a cog that has already run; other boards.
+*Controls:* K1 POLL (each phase's POLLCT bits equal the armed set, 50 of 50); K2 PRE (pre D = 0, 50 of 50); K3 BASE %000; K4 CT2 %010 (D[02] under both readings); K5 ALL %111; `failed controls: 0` (L88). Residual: the GETBRK pass is not itself polled (the POLL pass is a separate cog start with the same code).
+*Support:* repeated (10 runs, one condition; stability, no added coverage); re-derived by a first reader (`BV-01.md` §2, §3, §8) and an independent second reader (`BV-01-second-read.md` §1), who agree.
+*Verdicts:* execution completed · observation READING-EVENT-NUMBERS (EVENT 10 of 10, LAYOUT 0) · conformance agrees with SD:2040-2042, contradicts SD:2581-2583 for CT1 and CT3
+*Status:* accepted
+*How proven:* the program's arm A (S:553-558, S:600-605); log L36-L102 (records L36-L85, controls L87-L88, classes L90-L101, verdict L102).
+*Result:* `VERDICT … READING-EVENT-NUMBERS` (L102).
+
+### EF-281 · In cog execution, `LOC PA,#label` applies its relative 20-bit field as longs (PC + 1 + field); 6 of 6 cases (3 fresh-cog runs × 2 cases), and a byte-unit patched copy landed at the longs address — `CONFIRMED`
+*KB:* `language/pasm2/loc.yaml` (`:14-15`, "A counts longs in cog"); `language/pasm2/concepts/branch_addressing.yaml` (`:82-86`); register F-738.
+*Kind:* conformance
+*Relation to the documents:* agrees with the served unit and with CP-031; silent in the Silicon Doc (no unit for LOC). No PNut-TS punch-list item arises.
+*Applicability:* as the section note; `test-bv-02-cog-core`: Group A `.bin` 29,323 bytes SHA-256 `091c49ebe902ba5ac7a997dcc7064bc94235a5eeeb847ed20a57ee749543b6ae` (rebuilt at `9b8c24a1`), log `headless_261215-160219`; re-run 2 `.bin` 30,951 bytes SHA-256 `41ff5e58ec2408a3699e82de93a6bd55cc0b2e1ae309e75b3887cea022c5afc2` (container file), log `headless_261215-180959`.
+*Coverage:* −3, +5 and +1 cases; patched copies at cog 40 and 52 whose byte-unit field is −160 land at `$F_FF89` and `$F_FF95` as the longs reading predicts (a bytes reading would land on the labels `$1`, `$D`); the raw values are identical in both loads. **not tested:** PB, PTRA, PTRB destinations; hub execution (where the unit is bytes); LOC to a register; the copy addresses 40 and 52 are the reader's count from the source (the printed PAs confirm them).
+*Controls:* field = label − (LOC + 1) in all three cases; + absolute LOC on the label; − absolute to label + 1 reads `$E`, not `$D`; the patched copies ran and wrote PA.
+*Support:* repeated (3 runs × 2 loads, identical); re-derived by two readers (`BV-02.md` §3, §13.1; `BV-02-rerun2.md` §4), who agree.
+*Verdicts:* execution completed · observation LONGS-UNIT · conformance agrees with the served unit
+*Status:* accepted
+*How proven:* arm A of the program; log `headless_261215-160219` L43-L62 (verdict L62); `headless_261215-180959` L43-L62.
+*Result:* `VERDICT … LONGS-UNIT` (L62).
+
+### EF-282 · `ALTR` before `LOC`, `CALLD` or `CALLPA` redirects the instruction's result to the ALTR register, and the instruction's own register is untouched (3 runs × 2 loads) — `CONFIRMED`
+*KB:* `language/pasm2/altr.yaml`; `language/pasm2/loc.yaml`; `language/pasm2/calld.yaml`; `language/pasm2/callpa.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. Only the result register was read.
+*Applicability:* as EF-281 (Group A `.bin` 29,323 bytes SHA-256 `091c49ebe902ba5ac7a997dcc7064bc94235a5eeeb847ed20a57ee749543b6ae`, log `headless_261215-160219`; re-run 2 `.bin` 30,951 bytes SHA-256 `41ff5e58ec2408a3699e82de93a6bd55cc0b2e1ae309e75b3887cea022c5afc2`, log `headless_261215-180959`).
+*Coverage:* LOC (ALTR register `$47`), CALLD (`$15`), CALLPA (`$5A`); each instruction's own register keeps the sentinel `$5A5A_0002`. **not tested:** CALLD's and CALLPA's flag, stack and jump effects (the branch is to the next instruction, so a CALLD that did not branch would look the same); one ALTR form; ALTD/ALTS/ALTI.
+*Controls:* + ALTR before `MOV` redirects its result; − the three instructions with no ALTR write their own register only; engine addresses (`bl_mark` 71, `bl_cd1` 21) are the reader's count, confirmed by the printed values.
+*Support:* repeated (3 runs × 2 loads, identical); re-derived by two readers.
+*Verdicts:* execution completed · observation REDIRECTED ×3 · conformance not applicable
+*Status:* accepted
+*How proven:* arm B; log `headless_261215-160219` L63-L79 (verdicts L76-L78); `headless_261215-180959` L63-L79; `BV-02.md` §4, §13.2; `BV-02-rerun2.md` §5.
+*Result:* `VERDICT … REDIRECTED` for LOC, CALLD, CALLPA.
+
+### EF-283 · An `ALTR` before a `SKIPF`-skipped instruction in cog applies to the next executed instruction (CARRIES-ON), while the `SKIP` form uses it up (3 runs × 2 loads, pattern `%010`) — `CONFIRMED`
+*KB:* `language/pasm2/skipf.yaml`; `language/pasm2/altr.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent; related to EF-110 (the control: the SKIP form reads USED-UP).
+*Applicability:* as EF-282.
+*Coverage:* one SKIPF pattern (`%010`) and one ALTR form; the ALTR register `$22` holds the next executed instruction's value, neither the skipped nor the executed instruction's own register changed. **not tested:** other patterns; ALTD/ALTS/ALTI. The contrast SKIPF CARRIES-ON against SKIP USED-UP is recorded with no mechanism.
+*Controls:* the SKIP form reads USED-UP (EF-110); + and − legs of EF-282's arm.
+*Support:* repeated (3 runs × 2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation CARRIES-ON · conformance not applicable
+*Status:* accepted
+*How proven:* arm B; log `headless_261215-160219` L63-L79 (verdict L79); `BV-02.md` §4, §13.2.
+*Result:* `VERDICT … CARRIES-ON` (L79).
+
+### EF-284 · `WAITCT2 WCZ` with a `SETQ` timeout writes Z = C (1 on timeout, 0 on event); with no `SETQ`, an event gave Z = 0; the timeout ends 1 clock earlier than the event (target + 3 against target + 4) — `CONFIRMED`
+*KB:* `language/pasm2/waitct2.yaml` (the WAITCTn family).
+*Kind:* characterization
+*Relation to the documents:* silent. "Z = timeout flag" and "Z = C" are not separated (Z equals C in every SETQ case).
+*Applicability:* as EF-281 (BV-02 loads and hashes).
+*Coverage:* five SETQ cases (two timeouts at Z preset 0 and 1, three events) and one no-SETQ event, "C Z end-target" `1 1 3` (timeouts) and `0 0 4` (events), identical in every case and run. **not tested:** WAITCT1, WAITCT3 and the rest of the wait family. The 1-clock difference is as seen at the GETCT after the wait.
+*Controls:* seven legs held: C = 1 on both timeouts; a target one clock later ends one clock later; no-SETQ C reads 1 after its preset and 0 after the wait; C = 0 on every event; Z capture reads 1 after Z preset 1 and 0 after `MODZ _clr`.
+*Support:* repeated (3 runs × 2 loads, identical); re-derived by two readers.
+*Verdicts:* execution completed · observation Z-FOLLOWS-C; NO-SETQ-Z0; TIMEOUT-EARLIER by 1 · conformance not applicable
+*Status:* accepted
+*How proven:* arm C; log `headless_261215-160219` L80-L107 (verdicts L105-L107); `BV-02.md` §5, §13.3.
+*Result:* `VERDICT … Z-FOLLOWS-C`; `NO-SETQ-Z0`; `TIMEOUT-EARLIER` by 1.
+
+### EF-285 · With INT1 on CT1 and a `SETQ`-bounded `WAITINT`, the instruction after `WAITINT` runs once before the ISR is entered (IRET1 is the second instruction after `WAITINT`) in 3 runs × 2 loads — `CONFIRMED`
+*KB:* `language/pasm2/waitint.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent.
+*Applicability:* as EF-281.
+*Coverage:* one WAITINT placement, one CT1 delay (2,000 clocks), INT1 only; ISR entries 1, marker 1 at entry, IRET1 `$D`, WAITINT at `$B`, marker at `$C`, C 0. **Narrower wording (second reader):** the "+22 waited" figure is read after the ISR returned (the GETCT at `$D` ran after the ISR), so it includes the ISR's own length (estimated of the order of 20 clocks, not measured); the waited check's slack is about the ISR's length, wider than the header states. The marker-before-entry reading does not depend on that check.
+*Controls:* + leg (marker 1, IRET1 `$8000_0012`) and − leg (marker 0, IRET1 `$4000_0014`) held.
+*Support:* repeated (3 runs × 2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation AFTER-RUNS-FIRST · conformance not applicable
+*Status:* accepted
+*How proven:* arm D; log `headless_261215-160219` L108-L124 (verdict L124); `BV-02.md` §6, §13.4; `BV-02-second-read.md` §11.2.
+*Result:* `VERDICT … AFTER-RUNS-FIRST` (L124).
+
+### EF-286 · In two XBYTE placements (`TRGINT1` directly before `RET`; `TRGINT1`, `NOP`, `RET`) no INT1 branch fell between `RET` and its XBYTE fetch: the entries were at the next routine's first instruction and at the `RET`, never IRET1 = `$1FF` (3 runs × 2 loads) — `CONFIRMED`
+*KB:* `architecture/xbyte_engine.yaml`.
+*Kind:* characterization (an observation in these placements, not a safety property)
+*Relation to the documents:* silent.
+*Applicability:* as EF-281.
+*Coverage:* ISR entries 3, abort 0; IRET1 + leg `$15`, P1 `$E` (the next routine's first instruction), P2 `$12` (its `RET`); the placements run after six bytecodes with the FIFO already reading. **not tested:** a branch window at XBYTE's start or at other RET-relative offsets; other XBYTE table sizes. "Never" means not observed in these configurations (§1.5.5).
+*Controls:* + the TRGINT1-then-NOPs routine's IRET1 = its second NOP (`$15`, EF-153); − the plain routine raised no ISR; control: three entries, no other.
+*Support:* repeated (3 runs × 2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation NEVER-AT-1FF · conformance not applicable
+*Status:* accepted
+*How proven:* arm E; log `headless_261215-160219` L125-L139 (verdict L138); `BV-02.md` §7, §13.5.
+*Result:* `VERDICT … NEVER-AT-1FF` (L138).
+
+### EF-287 · At the first instruction of a `-d` image after a serial RAM load, cog 0 reads CT2, CT3 and SE1 set and CT1 and SE2..4 clear (a never-used cog: CT1 to CT3 set, SE clear); a `WAITCT1` with no `ADDCT1` ended on the EVENT after 872,819 clocks (load 1) or 806,112 clocks (load 2) — `CONFIRMED`
+*KB:* `architecture/event_system.yaml`; `architecture/cog_state.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent; related to EF-146. This load path only (VO-J-175 holds the other load paths).
+*Applicability:* as EF-281 (BV-02 Group A, log `headless_261215-160219` L35-L42; re-run 2, log `headless_261215-180959` L35-L42).
+*Coverage:* one reading of cog 0 per load (`%0001110`, bit 0 = CT1), two loads; the two POLLCT1 after the wait read 1, 1 (not cleared; unexplained, §5). The count differs by 66,707 clocks (7.6 %) between loads (not gated, not explained). The reading cannot say whether the boot ROM, the Spin2 start-up or the debugger left the residue; a flag set by the program's own first instructions cannot be told from a residue. **not tested:** other load paths; a repeat on cog 0 within one load.
+*Controls:* + CT1..3 set in the never-used cog (EF-146's control); + SE1..4 set by `RDLUT $1FD`; − all seven 0 after `ADDCT1..3` far and `SETSE1..4`; − SE1..4 0 on a second poll.
+*Support:* repeated (2 loads, one reading each); re-derived by two readers.
+*Verdicts:* execution completed · observation DIFFERS (`%0001110` against `%0000111`); EVENT after 872,819 / 806,112 clocks · conformance not applicable
+*Status:* accepted
+*How proven:* arm F; `BV-02.md` §2, §13.6; `BV-02-rerun2.md` §3.
+*Result:* `VERDICT … DIFFERS` (L42 of each log).
+
+### EF-288 · A cog's `SETSE1` setting survives that cog stopping itself and cog 0 restarting it with an explicit `COGINIT`: the restarted program, with no `SETSE1`, sees SE1 fire on `RDLUT $1FD` after `$01` and on `WRLUT $1FE` after `$06`, never on `$1FC`, and the flag is clear on entry (3 of 3 runs, one cog) — `CONFIRMED`
+*KB:* `architecture/event_system.yaml`; `architecture/cog_state.yaml` (related EF-149, EF-216).
+*Kind:* characterization
+*Relation to the documents:* silent. Restart here is the cog stopping itself and cog 0 starting that same cog with an explicit COGINIT of its id (cog 1); it does not speak for COGINIT new, a stop by another cog, a chip reset, or other cogs. Group A's arm G was VOID (the + leg failed in all 3 runs); this entry is re-run 2 only.
+*Applicability:* as the section note; `test-bv-02-cog-core` re-run 2 `.bin` 30,951 bytes SHA-256 `41ff5e58ec2408a3699e82de93a6bd55cc0b2e1ae309e75b3887cea022c5afc2` (container file), log `headless_261215-180959`, L140-L172, source `f47e9e69`.
+*Coverage:* two settings (`SETSE1 $01` read `$1FD`; `$06` write `$1FE`); esb (restarted, cog 1) pattern (RDLUT `$1FD`, RDLUT `$1FC`, WRLUT `$1FE`) = `%100` and `%001`: SURVIVES (not RESET-TO-ZERO `%010`/`%010`, not CLEARED-OFF). Only SETSE1; SETSE2..4 not run. A flag later than 42 clocks would read SILENT. The default is not printed separately; "not the default" rests on the `$1FC` rows.
+*Controls:* all six cycles held: + esa's read (cycle `$01`) and write (cycle `$06`) FIRE; − the other event SILENT; esb's first POLLSE1 reads 0 in all six cycles (no leftover flag); esb's own SETSE1 appears only in the last positive leg; the first run's failing leg is now measured, not assumed.
+*Support:* repeated (3 runs identical); re-derived by two readers (`BV-02-rerun2.md` §2, §12.1; `BV-02-rerun2-second-read.md`, SURVIVES, VOID no).
+*Verdicts:* execution completed · observation SURVIVES · conformance not applicable
+*Status:* accepted
+*How proven:* arm G (S:1351-1375, S:1464-1535, S:2391-2550); log L140-L172 (verdict L172).
+*Result:* `VERDICT … SURVIVES` (L172).
+
+### EF-289 · `POLLSE1` first sees the SE1 flag of a `RDLUT` on the next instruction and of a `WRLUT` one instruction later (lag +1 against +2), in both the first and the restarted program (3 runs) — `CONFIRMED`
+*KB:* `architecture/event_system.yaml`; `language/pasm2/pollse1.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. Corroborated by BV-04a arm L4 LATE-EVENT (`BV-04a-rerun3.md` §12.6), folded in as support.
+*Applicability:* as EF-288.
+*Coverage:* lag read from the printed masks for all 36 printed actions; read +1 (V `%1111`, R `%0000`), write +2 (V `%1110`, R `%0001`). The lag is measured, gated by no leg. **not tested:** SETSE2..4; other event sources.
+*Controls:* as EF-288.
+*Support:* repeated (3 runs); corroborated by a second arm; re-derived by two readers.
+*Verdicts:* execution completed · observation read +1, write +2 · conformance not applicable
+*Status:* accepted
+*How proven:* arm G sub-reading, log L171; `BV-02-rerun2.md` §2, §12.2.
+*Result:* `LUT read +1, LUT write +2` (L171).
+
+### EF-290 · `RDLONG … ptra++` and `ptrb--` wrap within bits 19..0 and leave bits 31..20 unchanged (`$123F_FFFC` → `$1230_0000`; `$ABC0_0000` → `$ABCF_FFFC`), 3 runs × 2 loads — `CONFIRMED`
+*KB:* `language/pasm2/rdlong.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent.
+*Applicability:* as EF-281.
+*Coverage:* RDLONG with `++` and `--` only (scale 4); the reads land at hub `$FFFFC` and `$00000`; a carry would give `$1240_0000`, a borrow `$ABBF_FFFC`. **not tested:** byte and word forms; `ptra++[n]` indexes; other upper bits.
+*Controls:* + `ptra++` inside a block steps by 4; − no update leaves the pointer unchanged.
+*Support:* repeated (3 runs × 2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation WRAP-20 · conformance not applicable
+*Status:* accepted
+*How proven:* arm I; log `headless_261215-160219` L160-L171 (verdicts L170, L171); `BV-02.md` §9, §13.7.
+*Result:* `VERDICT … WRAP-20` ×2.
+
+### EF-291 · After `SETQ2 #1`, `RDBYTE` and `RDWORD` left D, D+1, LUT[D] and LUT[D+1] at their sentinels (without `SETQ2`, `RDBYTE` writes D); where the data went is not measured (3 runs × 2 loads) — `CONFIRMED`
+*KB:* `language/pasm2/setq2.yaml`; `language/pasm2/rdbyte.yaml`; `language/pasm2/rdword.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent.
+*Applicability:* as EF-281.
+*Coverage:* D `$5A5A_D00D`, D+1 `$5A5A_D11D`, LUT sentinels `$3C3C_C3C3` unchanged for both; plain `RDBYTE` D `$F0`. **not tested:** where the byte went (no other LUT entry or cog register was read).
+*Controls:* + `SETQ2 #1` + `RDLONG` writes the LUT (`$C3B2_A1F0`, `$1122_3344`); − plain `RDBYTE` writes D; three legs held.
+*Support:* repeated (3 runs × 2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation NO-WRITE ×2 · conformance not applicable
+*Status:* accepted
+*How proven:* arm J; log `headless_261215-160219` L172-L189 (verdicts L188, L189); `BV-02.md` §10, §13.8.
+*Result:* `VERDICT … NO-WRITE` (RDBYTE, RDWORD).
+
+### EF-292 · In cog group 0 to 3, `GETCT WC`'s high long reads H + 1 from when `GETCT`'s low long reads −2 (the pair as read); shown on two cogs of opposite sampling parity at two consecutive wraps, in 2 loads — `CONFIRMED`
+*KB:* `language/pasm2/getct.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent; related to EF-068 (its stale window is avoided: both engines run across the wrap). A constant offset is not separated from a skew; "leads by 2" describes the (GETCT, GETCT WC) pair as read.
+*Applicability:* as EF-281.
+*Coverage:* even-target cog first low `$FFFF_FFF8`, odd `$FFFF_FFF9`, step at read 2, burst span 34 clocks; the largest low still reading the old high is −3, the smallest reading the new high −2, so s = −2 exactly, both wraps; the wraps are 21.2 and 21.5 s apart (the 32-bit low long at 200 MHz). **not tested:** cog groups other than 0..3 (engine cog numbers are not printed); other burst shapes.
+*Controls:* span 34 and brackets the wrap; + the high steps once by +1 inside the burst; − a burst with no wrap reads one high value.
+*Support:* repeated (2 wraps × 2 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation LEADS by 2 clocks · conformance not applicable
+*Status:* accepted
+*How proven:* arm K; log `headless_261215-160219` L190-L211 (verdict L211); `BV-02.md` §11, §13.9; `BV-02-rerun2.md` §11.
+*Result:* `VERDICT … LEADS by 2 clocks` (L211).
+
+### EF-293 · After a register-operand `QMUL`, a `GETQX` started 56 or more clocks after the `QMUL`'s end takes 2 clocks; one started 55 or fewer clocks after stalls and ends 58 clocks after the `QMUL`'s end (10 of 10 runs at each of 31 points); from the `QMUL`'s issue the step is at 62, 63 or 64 clocks, varying with the load's hub phase — `CONFIRMED`
+*KB:* `architecture/cordic.yaml` (`:22`, `:27`; register F-740).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent on the observable frame; the documents' 52 and 55 are counted from the hand-off to the solver, which no instruction reports (E-099 stays a documents-conflict; 52 against 55 is not separated). **Extends EF-053** (the 58-clock stall); related to EF-117.
+*Extends:* EF-053 (not edited).
+*Applicability:* as the section note; `test-bv-03-cogs-locks-cordic`: Group A `.bin` 27,407 bytes SHA-256 `65f88defd2678264f2533011c8cebeb0bb4ca788b293cf3142644db2131e515d` (rebuilt at `9b8c24a1`), log `headless_261215-160304`; re-run 2 `.bin` 29,619 bytes SHA-256 `865dcb4e48b87bb2d792910e4bc72484528eb20825a5e5a8e9e131594aa5f654` (rebuilt at `f47e9e69`), log `headless_261215-181043`; re-run 3 `.bin` 31,851 bytes SHA-256 `765a1227fd40e435db1a0eb7b15c3b6b55851a6cbfdb51f7078e476e09498ff9` (container file), log `headless_261215-213755`.
+*Coverage:* 31 points N_end 40..70, 10 runs each; stalled 10 of 10 at 40..55 (N_end + GETQX = 58 at all 16 stalled points), 0 of 10 at 56..70; no point partly stalled. The QMUL's own length was 7, 6 and 8 clocks in the three loads (not explained), so N_issue 62, 63 and 64 carry the load's hub phase; N_end 56 replicates across three loads. QMUL with register operands, X only, cog execution, one hub phase per load. **not tested:** other CORDIC commands; GETQY; the hand-off clock.
+*Controls:* + leg N_end 86 (2-clock GETQX in 10 of 10); − leg no `WAITX` (stalled 10 of 10, GETQX 54); X is the run's own product; N_end = n + 6 and GETQX ≥ 2 every run.
+*Support:* repeated (3 loads, 10 runs per point); re-derived by two readers.
+*Verdicts:* execution completed · observation CLEAN-STEP at N_end 56 · conformance not applicable
+*Status:* accepted
+*How proven:* arm H; `BV-03.md` §2, §10; `BV-03-rerun3.md` §2, §14.3; log `headless_261215-213755` L38-L77 (verdict L77).
+*Result:* N_end 56 (largest stalled 55); N_issue 64 (largest stalled 63).
+
+### EF-294 · A `QMUL` in flight when the cog restarts itself with `COGINIT` at a cog address: the first `GETQX` 21 clocks after the `QMUL`'s end returned the old result with QMT 1 in 2 clocks; the `JMP` leg stalled 48 clocks and returned the new product (3 runs × 3 loads) — `CONFIRMED`
+*KB:* `architecture/cordic.yaml`; `language/pasm2/coginit.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. One restart mechanism, one command (`QMUL #6,#7` over a held 15), one restart point; no later `GETQX` was made, so whether the dropped command's result still reaches the held-result register after clock 56 is not observed.
+*Applicability:* as EF-293 (the three loads, logs `headless_261215-160304`, `-181043`, `-213755`, with the hashes above).
+*Coverage:* arm read at E = 21 (the + leg's result was ready at E = 56, so the command was in flight); (X, QMT) = (15, 1) EMPTY-OLD.
+*Controls:* + leg `JMP` (E 10, 48 clocks, X 42, QMT 0); − leg empty restart (E 37, 2 clocks, X 15, QMT 1); every restarted program kept its registers.
+*Support:* repeated (3 runs × 3 loads, line for line the same); re-derived by two readers.
+*Verdicts:* execution completed · observation EMPTY-OLD ·  conformance not applicable
+*Status:* accepted
+*How proven:* arm F; `BV-03.md` §3, §10.3; `BV-03-rerun3.md` §3, §14.4; log `headless_261215-213755` L78-L97 (verdict L97).
+*Result:* `VERDICT … EMPTY-OLD` (L97).
+
+### EF-295 · A hub-exec cog's first-instruction `GETCT` lead depends on its start address: eight aligned starts 28 bytes apart give leads falling by 1 per step; a start at A+1..A+3 gives the lead of the long at A (3 loads) — `CONFIRMED`
+*KB:* `language/pasm2/coginit.yaml`; related EF-217 (a different ruler, not compared).
+*Kind:* characterization
+*Relation to the documents:* silent.
+*Applicability:* as EF-293 (hash per load); arm G of `test-bv-03-cogs-locks-cordic`; log `headless_261215-213755` L98-L107.
+*Coverage:* re-run 3 base `$0000_7280`: leads 41 48 47 46 45 44 43 42 at offset 0, k = 0..7; offsets 0, 28 .. 196 at k = 0: 41 40 39 38 37 36 35 34; unaligned 1, 2, 3 and 85, 86, 87: 41 41 41 38 38 38. The numbers move with the load address (re-run 2 base `$0000_69C0`, leads 47 .. 40; Group A base `$0000_6120`, leads 48 .. 41). **not tested:** other bases; the start phase in the rotation.
+*Controls:* + leg (eight different leads at one address) and − leg (each k repeats) held; every aligned launch reported and stopped itself.
+*Support:* repeated (3 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation ADDRESS-DEPENDENT; SAME-AS-LONG · conformance not applicable
+*Status:* accepted
+*How proven:* arm G; `BV-03.md` §4; `BV-03-rerun3.md` §4, §14.5 (verdicts L106, L107).
+*Result:* `VERDICT … ADDRESS-DEPENDENT`; `SAME-AS-LONG`.
+
+### EF-296 · `COGINIT` new over eight busy sets picks cogs 1, 2, 5, 1, 7, 1, 3, 5: a free cog whose pair partner is busy is chosen first (PAIR-FILL), 3 runs × 3 loads — `CONFIRMED`
+*KB:* `language/pasm2/coginit.yaml`; `architecture/cog_state.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. Only {0,1} has no half-used pair, so the clause "else the even cog of the lowest empty pair" is not separated from lowest-free.
+*Applicability:* as EF-293; arm B; log `headless_261215-213755` L108-L117.
+*Coverage:* eight busy sets (`%00000001` pick 1; `%00000011` 2; `%00010011` 5; `%00000101` 1; `%01000011` 7; `%00010001` 1; `%00010111` 3; `%01010011` 5); lowest-free fits 15 of 24 picks, pair-fill 24 of 24. **not tested:** other sets.
+*Controls:* + leg (cogs 0..6 busy: probe in cog 7); − leg (all busy: `$8000_000F`); every parker ran and stopped.
+*Support:* repeated (3 runs × 3 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation PAIR-FILL · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-03.md` §5; `BV-03-rerun3.md` §5.
+*Result:* `VERDICT … PAIR-FILL` (L117).
+
+### EF-297 · `COGINIT` new without `WC` leaves D unchanged; an explicit cog 4 with `WC` gives C 0 and D = 4; an explicit odd cog 3 starts the probe in cog 3, with C = 1 when cogs 2, 4 and 6 run and C = 0 when none run — `CONFIRMED`
+*KB:* `language/pasm2/coginit.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent; the Silicon Doc reads C = 1 as "not started" for the new-cog forms (SD:383-392) and states nothing for the explicit form. Which condition sets C (no free pair, own partner busy, any other cog busy) is not separated.
+*Applicability:* as EF-293; arm C; log `headless_261215-213755` L118-L159.
+*Coverage:* modes 0..5 identical in 3 runs × 3 loads: mode 0 C 0 D 2; mode 1 (all busy) C 1 D `$F`; mode 2 no WC D = the preset; mode 3 (explicit cog 4) C 0 D 4; mode 4 (cog 3, cogs 2, 4, 6 busy) C 1 D 3, probe in cog 3; mode 5 C 0 D 3. **not tested:** the explicit even cog with parkers.
+*Controls:* + leg (mode 0) and − leg (mode 1); modes 2, 3 and 5 start where asked.
+*Support:* repeated (3 runs × 3 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation UNCHANGED; COG-ID; STARTED; PAIR-SEARCH-C · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-03.md` §6; `BV-03-rerun3.md` §6 (verdicts L155-L158).
+*Result:* four `VERDICT` lines L155-L158.
+
+### EF-298 · `COGID n WC` for n = 8..15 gives C = 0 (no alias to n − 8); a `LOCKNEW` that fails with 15 of 16 locks taken sets C = 1 and writes D = `$0000_000F` — `CONFIRMED`
+*KB:* `language/pasm2/cogid.yaml`; `language/pasm2/locknew.yaml`; `architecture/locks.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. `$F` is also the number of the held lock 15 (the debugger's) and COGINIT's failure value; these are not separated.
+*Applicability:* as EF-293; arm D; log `headless_261215-213755` L160-L180.
+*Coverage:* locks free before the arm `%0111111111111111` (lock 15 held); COGID n WC mask for n = 15..0 `%0000000000000011`; the last `LOCKNEW` C 1 D `$F`, the first D 0; the failure-path preset `$5A5A_0B0B` was overwritten. **not tested:** a pool without the debugger's lock.
+*Controls:* + COGID 0 and own id read C = 1; − stopped cogs 2..7 read C = 0; + a successful LOCKNEW writes 0..15 over the preset; − the failure-path register keeps its preset.
+*Support:* repeated (3 runs × 3 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation ZERO; WRITTEN (`$F`) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-03.md` §7; `BV-03-rerun3.md` §7 (verdicts L179-L180).
+*Result:* `VERDICT … ZERO`; `VERDICT … WRITTEN`.
+
+### EF-299 · The holder's own `LOCKREL D WC` reads C = 0 and D = its own id; another cog's `LOCKREL` while the lock is held reads C = 1 and D = the holder's id — `CONFIRMED`
+*KB:* `language/pasm2/lockrel.yaml`; `architecture/locks.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. The class name STATE-AFTER claims a mechanism the rig does not isolate ("C = 1 only when held by another cog" reads the same). The `holder` and `query` rows print never-written zeros of the freshly loaded image; they are not readings.
+*Applicability:* as EF-293; arm E; log `headless_261215-213755` L181-L204.
+*Coverage:* own release (cog 1) C 0 D 1, again C 0 D 1; query by cog 2 while cog 1 holds: C 1 D 1; the holder released by cog 0: C 0 D 0. **not tested:** other cogs as holder.
+*Controls:* + leg; − leg (a query after the own release reads C 0); the control "another cog's LOCKTRY takes the lock after the release" prints held only.
+*Support:* repeated (3 runs × 3 loads); re-derived by two readers.
+*Verdicts:* execution completed · observation STATE-AFTER · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-03.md` §8; `BV-03-rerun3.md` §8 (verdict L204).
+*Result:* `VERDICT … STATE-AFTER` (L204).
+
+### EF-300 · Two cogs race `LOCKTRY` on one lock over pairs (1,2), (1,5), (3,7), (1,6) and (2,7), both role assignments, 1,440 trials: the cog whose `LOCKTRY` completed first took the lock in 1,440 of 1,440 trials; the earlier starter lost all 272 trials where the orders disagree; neither a lower-id nor a higher-id preference holds (20 of 26 against 6 of 26 on (1,6) and (2,7)) — `CONFIRMED`
+*KB:* `language/pasm2/locktry.yaml`; `architecture/locks.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. The single-assignment SLOT-ORDER of Group A and re-run 2's INCONCLUSIVE are superseded by this design.
+*Applicability:* as the section note; `test-bv-03-cogs-locks-cordic` re-run 3 `.bin` 31,851 bytes SHA-256 `765a1227fd40e435db1a0eb7b15c3b6b55851a6cbfdb51f7078e476e09498ff9` (container file), log `headless_261215-213755` L205-L451, 2026-12-15 21:37.
+*Coverage:* 144 trials per pair and assignment (offB 0..8, T mod 8 = 0..7, two passes); discriminating 272, equal start 160; BOTH TAKEN 0, NEITHER TAKEN 0. A slot model (a LOCKTRY completes at its own cog's hub slot, phase cog id + constant mod 8) equals all 90 offB lines; counts depend on the id distance only ((1,5) equals (3,7); (1,6) equals (2,7)). **Premise (e-order = hub order) not excluded by any leg.** Cog 0 and cog 4 were not raced; a rule using both ids at once is not excluded. **not tested:** other pairs.
+*Controls:* − leg (lock returned): neither cog takes it (L446-L447); synchrony control s_B − s_A = offB − offA within 8 clocks (L448-L450); every second LOCKTRY took the lock; 60 + legs held; cogs as asked in all 90 lines.
+*Support:* single-run (one load, 1,440 trials); re-derived by two readers (`BV-03-rerun3.md` §9, §14.1; `BV-03-rerun3-second-read.md`).
+*Verdicts:* execution completed · observation SLOT-ORDER (4 of 4 separated pairs) · conformance not applicable
+*Status:* accepted
+*How proven:* arm A; log L205-L451 (verdict L451).
+*Result:* `VERDICT … SLOT-ORDER` (L451).
+
+### EF-301 · A `LOCKTRY`'s duration (end stamp less start stamp) depends on the cog id and the CT phase, not on whether it won: 30 of 30 winner and loser pairs are equal, and duration less id is constant mod 8 at one phase — `CONFIRMED`
+*KB:* `language/pasm2/locktry.yaml`.
+*Kind:* characterization (support for EF-300)
+*Relation to the documents:* silent.
+*Applicability:* as EF-300; the 60 + leg rows.
+*Coverage:* cogs 1, 2, 3, 5, 6, 7 at three phases: leg index 0 durations 7, 8, 9, 11, 12, 13 clocks; index 1 6, 7, 8, 10, 11, 12; index 2 13, 6, 7, 9, 10, 11. **not tested:** cogs 0 and 4.
+*Controls:* as EF-300 (+ legs).
+*Support:* single-run; re-derived by two readers.
+*Verdicts:* execution completed · observation duration independent of the result · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-03-rerun3.md` §9, §14.2; leg rows of log `headless_261215-213755`.
+*Result:* 30 of 30 equal winner and loser durations.
+
+### EF-302 · With a pins-off streamer pulling the FIFO (blocking `RDFAST #0`, `SETXFRQ $4000_0000`, `XINIT $B001_FFFF`), one `RDLONG` issued k clocks after the `XINIT` took 16 clocks longer than with the FIFO idle at k mod 32 = 8..15, 8 clocks longer at 16..23 and no longer at 0..7 and 24..31, the same in each of four 32-k periods over k = 0..127 (64 of 128 k delayed, none shorter); a 64-long `SETQ` block started 32 + k clocks after the `XINIT` took 64 more at k = 0..3 and 80 more at k = 4..7 — `CONFIRMED`
+*KB:* `language/pasm2/concepts/setq_block_ops.yaml` (`:65`, `:202`); `architecture/hub.yaml` (`:129`); `architecture/fifo.yaml`; `language/pasm2/xinit.yaml`; `language/pasm2/setxfrq.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent. The served pages say a block `RDLONG` yields to the FIFO when both want the same slice and do not say a single `RDLONG` is delayed by a streamer pulling the FIFO. Related to EF-143 (a pulling streamer made a 64-long block 48..72 clocks longer); this entry's block excess is 64 and 80, the 80 above EF-143's range, from a different configuration (a block started 32 + k clocks after the `XINIT`), so it is not called a disagreement. Group A's arm R had a failed + leg and no verdict (its raw rows are not filed); re-run 2's arm R, a different design, read DELAYED at 10 of 26 k, with the 16-clock window at k mod 32 = 16..23, against 8..15 here (the 8-k move between loads is not explained).
+*Applicability:* as the section note; `test-bv-04a-hub-fifo` re-run 3 `.bin` 31,871 bytes SHA-256 `836272acb8e85692f4ba04ae06c3b008e85978ca38b9f995750c0cd5b5d8af19` (container file; source at `61058d90`), log `headless_261215-213800`, 2026-12-15 21:38. No pin driven: both streamer commands have D[23] = 0 and D[27:24] = 0.
+*Coverage:* run 1 printed. Single `RDLONG` right after the `RDFAST`, k = 0..127 in four lines of 32, pulling streamer, every line `18 17 16 15 14 13 12 11 | 34 33 32 31 30 29 28 27 | 26 25 24 23 22 21 20 19 | 18 17 16 15 14 13 12 11`; the FIFO-idle reference at k mod 8 is `18 17 16 15 14 13 12 11`. Delay d(k) 0 for k mod 32 in 0..7, +16 in 8..15, +8 in 16..23, 0 in 24..31 (delayed k 8..23, 40..55, 72..87, 104..119; largest delay 16). 64-long block 32 + k after the `XINIT`, k = 0..7: pulling `143 142 141 140 163 162 161 160`, FIFO idle `79 78 77 76 83 82 81 80`. A delayed k (119) lies in the last 32 of the sweep, so the program's extent class is NOT-ENDED; the raw rows recur with period 32 four times, which the second reader reads as RECURRING; whether the delay goes on past k = 127 is not shown. **not tested:** k beyond 127; other streamer rates; other pulling commands; a controlled FIFO phase (the streamer starts at the phase `WAITX k` sets); runs 2 and 3 (gated by the program, not printed); the cause of the 32-k period, of the zero delay at k mod 32 = 0..7 and 24..31 while the FIFO is filling, or of the 80 at block phases 4..7.
+*Controls:* + leg: the pulling block takes longer than the late block at 8 of 8 phases; − leg: the late singles over k = 0..7 take the clock set {11..18}, the same set as the no-`RDFAST` singles; the immediate-command streamer (EF-303) is 0 at all 128 k; `POLLXRO` control printed held (L102), the flag values not printed. Errata: the blocking `RDFAST` is not in E7's window (arm R never issues a no-wait `RDFAST`); `SETQ` directly before its `RDLONG` (E1 not engaged); `GETCT` without WC (E3 not engaged).
+*Support:* single-run (run 1 printed, three gated by the program); re-derived by two readers (`BV-04a-rerun3.md` §2, §12.1; `BV-04a-rerun3-second-read.md` §3, §5), who agree on DELAYED and FIFO-PULL and differ in naming the extent (see Coverage).
+*Verdicts:* execution completed · observation DELAYED (64 of 128 k); extent NOT-ENDED by the pre-registered order, rows recurring with period 32; source FIFO-PULL · conformance not applicable
+*Status:* accepted
+*How proven:* arm R (g1 hub_fifo); log `headless_261215-213800` L75-L106 (verdicts L104-L106); `BV-04a-rerun3.md` §2, §12.1.
+*Result:* `VERDICT g1-hub_fifo: DELAYED` (L104); `… extent: NOT-ENDED` (L105); `… source: FIFO-PULL` (L106).
+
+### EF-303 · With the streamer running on an immediate command (`XINIT $7001_FFFF`, same rate, no FIFO data), no single `RDLONG` at any k = 0..127 and no 64-long block at any of 8 phases was delayed against the FIFO-idle cells: the delays of EF-302 need the FIFO pulled — `CONFIRMED`
+*KB:* as EF-302.
+*Kind:* characterization (support for EF-302, the control that names its source)
+*Relation to the documents:* silent. One immediate command (D[31:28] = %0111), one streamer rate, no FIFO data; a different non-FIFO command could differ and the arm runs none.
+*Applicability:* as EF-302.
+*Coverage:* imm-streamer singles, every line of 32 k: `18 17 16 15 14 13 12 11` four times, so the difference to the FIFO-idle single is 0 at all 128 k; imm block 32 + k clocks after the `XINIT`, k = 0..7: `79 78 77 76 83 82 81 80`, equal to the FIFO-idle block at all 8 phases (difference 0). Run 1 printed. **not tested:** other immediate commands, other rates; runs 2 and 3.
+*Controls:* the imm run uses the same `RDFAST`, `SETXFRQ` and an `XINIT`, so the streamer starting, the NCO running and the instructions added in the engine are not the cause; the + leg of EF-302 (pulling block longer at 8 of 8 phases) held in the same run.
+*Support:* single-run (run 1 printed); re-derived by two readers.
+*Verdicts:* execution completed · observation FIFO-PULL · conformance not applicable
+*Status:* accepted
+*How proven:* arm R; log `headless_261215-213800` L75-L106 (verdict L106); `BV-04a-rerun3.md` §2, §12.2.
+*Result:* `VERDICT g1-hub_fifo source: FIFO-PULL` (L106).
+
+### EF-304 · After an `RDFAST` block-count-1 wrap, `GETPTR` keeps B + 4k (68 at k = 17) while the data wraps to long 0: the pointer counts the bytes read, not the next long's address, in 5 of 5 runs in each of 3 loads — `CONFIRMED`
+*KB:* `language/pasm2/getptr.yaml` (`:20`); `language/pasm2/rfvar.yaml` (`:37`); `language/pasm2/rfvars.yaml` (`:35`); `language/pasm2/rdfast.yaml`; `architecture/fifo.yaml`; register F-745.
+*Kind:* characterization · conformance
+*Relation to the documents:* contradicts the served `getptr.yaml:20` ("GETPTR returns the hub address of the next unread byte of the FIFO read stream"), `rfvar.yaml:37` and `rfvars.yaml:35` ("GETPTR returns the hub address of the next unread byte") for a block that has wrapped: the data had wrapped to long 0 at B while `GETPTR` read B + 68 (register F-745). The Silicon Doc is silent. Related to EF-160 (the FIFO read position in cog main) and XF-019 (RFVAR and RFVARS `GETPTR` advance, without a wrap); with the block count 0 leg here it carries XF-019's reading to `RFLONG`.
+*Applicability:* as the section note; `test-bv-04a-hub-fifo`: Group A `.bin` 28,471 bytes SHA-256 `235cd464fa122559dc4f7b36f10935d412b21ae1f260012b1535fdff5924a6e0` (rebuilt at `9b8c24a1`), log `headless_261215-160306`; re-run 2 `.bin` 28,695 bytes SHA-256 `4c42350ba7fef79269aa3e541d5ceea874d5c514dd143f292b4a607538fb0f58` (rebuilt at `f47e9e69`), log `headless_261215-181046`; re-run 3 `.bin` 31,871 bytes SHA-256 `836272acb8e85692f4ba04ae06c3b008e85978ca38b9f995750c0cd5b5d8af19` (container file), log `headless_261215-213800`.
+*Coverage:* B 64-byte aligned (`$0000_64C0`, `$0000_6580`, `$0000_7200` in the three loads), long i holds `$3C00_0000 + i`, block count 1; `GETPTR − B` after reads 14..21 is `56 60 64 68 72 76 80 84` (= 4k) in every run; a wrapping pointer would read `56 60 0 4 8 12 16 20`. Read 17 returned `$3C00_0000` (long 0), FBW 1, raw `GETPTR` after read 17 = B + 68. **not tested:** block counts above 1; a start other than B; `RFBYTE`/`RFWORD` for the wrap itself (EF-305 gives the byte-read count past a wrap); reads 1..13 and the + and − leg reads other than 17 are not printed (the program checks all 21 reads; the second reader re-derived k = 14, 15).
+*Controls:* + leg (read k returns long (k − 1) mod 16, FBW set); − leg (block count 0: read 17 returned `$3C00_0010`, FBW 0, same `GETPTR` series); control `GETPTR` = B + 4k for k = 1..15; no leg separates "counts the bytes read" from "reads 4k past B for another reason".
+*Support:* repeated (5 runs × 3 loads, identical but for the addresses); re-derived by two readers (`BV-04a.md` §2, §10.1; `BV-04a-second-read.md` §1; `BV-04a-rerun3.md` §3, §12.3).
+*Verdicts:* execution completed · observation LINEAR · conformance contradicts `getptr.yaml:20`, `rfvar.yaml:37`, `rfvars.yaml:35` after a block wrap
+*Status:* accepted
+*How proven:* arm P; logs `headless_261215-160306` L35-L45, `headless_261215-181046` (verdict L45), `headless_261215-213800` L35-L48 (verdict L46).
+*Result:* `VERDICT VO-J-094: LINEAR` (L45, L45, L46).
+
+### EF-305 · `RDFAST` block count 1 at B + u (u = 1..3), then 80 `RFBYTE`: the block read runs to the end of the 64-byte block B..B+63 and wraps to B, so read i returns byte (u + i) mod 64 from B, and `GETPTR − B` = 80 + u afterwards — `CONFIRMED`
+*KB:* `language/pasm2/rdfast.yaml` (`:58-60`); `architecture/fifo.yaml` (`:62-63`); `language/pasm2/rfbyte.yaml`; `language/pasm2/getptr.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. The served pages say a wrapping start must be long-aligned (`rdfast.yaml:59`, `fifo.yaml:63`) and do not say where a byte-offset start wraps; this entry is for offsets 1..3 from a 64-byte-aligned B. `GETPTR − B` = u + 80 is the same byte counting past the wrap as EF-304 (register F-745).
+*Applicability:* as EF-304 (the three loads, logs `headless_261215-160306`, `-181046`, `-213800`, with the hashes above).
+*Coverage:* per u, reads 0..3, 60..67 and 76..79 (three runs each, identical in every load): u 1 `1 2 3 4`, `61 62 63 0 1 2 3 4`, `13 14 15 16`; u 2 `2 3 4 5`, `62 63 0 1 2 3 4 5`, `14 15 16 17`; u 3 `3 4 5 6`, `63 0 1 2 3 4 5 6`, `15 16 17 18`; FBW 1; `GETPTR − B` 81, 82, 83. The four candidate patterns (end of block to base, 64 bytes from the start to start or to base, no wrap) are pairwise different on the printed windows; only end-of-block-to-base fits. Only 16 of the 80 reads per run are printed (the program classifies all 80). **not tested:** block counts other than 1; a base not 64-byte aligned; the start phase in the hub rotation; `WRFAST`; `RFWORD`/`RFLONG`.
+*Controls:* + leg (u = 0: bytes 0..63 then 0..15, `GETPTR − B` 80); − leg (block count 0 at B + u: bytes u..u+79 in order, FBW 0).
+*Support:* repeated (3 runs per u × 3 loads, identical); re-derived by two readers.
+*Verdicts:* execution completed · observation END-OF-BLOCK-TO-BASE ×3 · conformance not applicable
+*Status:* accepted
+*How proven:* arm U (g4-4); logs `headless_261215-160306` (verdict L64), `-181046` (L64), `-213800` L49-L65 (L65); `BV-04a.md` §3, §10.2; `BV-04a-rerun3.md` §4.
+*Result:* `VERDICT g4-4: u 1 END-OF-BLOCK-TO-BASE; u 2 END-OF-BLOCK-TO-BASE; u 3 END-OF-BLOCK-TO-BASE`.
+
+### EF-306 · A no-wait `RDFAST` followed at once by an `RFLONG` returns zero (24 of 24 runs) and takes no long: the next two `RFLONG`s, 42 clocks later, return longs 0 and 1 and `GETPTR − B` is 8 — `CONFIRMED`
+*KB:* `language/pasm2/rdfast.yaml` (`:66`, `:95`); `language/pasm2/rflong.yaml`.
+*Kind:* characterization
+*Relation to the documents:* agrees with the served "the next RFLONG returns $0000_0000" after a no-wait `RDFAST` (`rdfast.yaml:66`, `:95`); the served pages do not say whether that read takes a long. Related to EF-073 (a read before 8-15 clocks returns zero). The arm reads inside EF-073's no-wait window by design, and `v0` = 0 does not separate EF-073's early-read zero from E7's "previous hub read's long" (the engine's done flag, also 0); the verdict rests on the two reads at 42 clocks, outside the window.
+*Applicability:* as EF-304.
+*Coverage:* arm v0 `$0000_0000` in 24 of 24 arm runs (3 runs × 8 hub phases; Group A and re-run 3 state the count, re-run 2 is line for line the same), v1 `$3C00_0000`, v2 `$3C00_0001`, `GETPTR − B` 8 (last run printed). **not tested:** `RFBYTE`/`RFWORD`; block counts other than 0; delays other than an `RFLONG` with no instruction between; one buffer.
+*Controls:* + leg (blocking `RDFAST`, three reads: `$3C00_0000`, `$3C00_0001`, `$3C00_0002`, `GETPTR − B` 12); − leg (no-wait, `WAITX #40`, two reads: `$3C00_0000`, `$3C00_0001`, `GETPTR − B` 8, no early read).
+*Support:* repeated (3 loads; the last run printed); re-derived by two readers.
+*Verdicts:* execution completed · observation TAKES-NOTHING · conformance not applicable
+*Status:* accepted
+*How proven:* arm T (g3-24); logs `headless_261215-160306` (verdict L73), `-181046` (L73), `-213800` (L74); `BV-04a.md` §4, §10.3; `BV-04a-rerun3.md` §5; `BV-04a-rerun3-second-read.md` §2, §3.
+*Result:* `VERDICT g3-24: TAKES-NOTHING`.
+
+### EF-307 · A 12-long `SETQ` block `RDLONG` at K + u (u = 1..3, K 32-byte aligned) takes exactly 1 clock more than at K at all 8 hub phases and returns the longs as addressed (3 runs × 3 loads) — `CONFIRMED`
+*KB:* `language/pasm2/rdlong.yaml` (`:13`); `language/pasm2/setq.yaml`; `language/pasm2/concepts/setq_block_ops.yaml`; `architecture/hub.yaml`.
+*Kind:* characterization
+*Relation to the documents:* agrees with the served "+1 clock if the long crosses a hub long" (`rdlong.yaml:13`) for the first long, and shows the block takes it once, not once per long; related to EF-186 (+1 for a crossing single access) and EF-144 (one clock per long).
+*Applicability:* as EF-304.
+*Coverage:* run 1, clocks at k = 0..7. Group A: block at K `31 30 29 28 27 26 25 24`, at K + 1..3 `32 31 30 29 28 27 26 25`, at K + 4 `24 31 30 29 28 27 26 25`; single at K `18 17 16 15 14 13 12 11`, at K + 1 `19 18 17 16 15 14 13 12`. Re-run 3: K `29 28 27 26 25 24 31 30`, K + 1..3 `30 29 28 27 26 25 32 31`, K + 4 `30 29 28 27 26 25 24 31`; single at K `16 15 14 13 12 11 18 17`, at K + 1 `17 16 15 14 13 12 19 18`. K + u less K is 1 at all eight k for u = 1, 2, 3 in every load; the absolute clocks rotate with the load's hub phase, the +1 does not. Data AS-ADDRESSED printed 1 in every row. **not tested:** block sizes other than 12 longs; K not 32-byte aligned; the per-long cost; runs 2 and 3 of each cell (the program checks them).
+*Controls:* + leg (a single `RDLONG` at K + 1 takes +1 at all eight k); − leg (the block at K + 4 takes the same clock set as at K).
+*Support:* repeated (3 loads, identical but for the rotation); re-derived by two readers.
+*Verdicts:* execution completed · observation LONGER-EVERY-PHASE (+1) ×3, data AS-ADDRESSED · conformance not applicable
+*Status:* accepted
+*How proven:* arm K (g2-2); logs `headless_261215-160306` L86-L96 (verdict L96), `-181046` (L98), `-213800` L108-L119 (L118); `BV-04a.md` §5, §10.4; `BV-04a-rerun3.md` §6.
+*Result:* `VERDICT g2-2: u 1 LONGER-EVERY-PHASE (K + u less K at k = 0..7: 1 1 1 1 1 1 1 1), data AS-ADDRESSED` and the same for u 2 and u 3.
+
+### EF-308 · A `SETQ2` block over LUT `$1FC..$1FF` raises SE1 at the first poll for a read of `$1FC` or `$1FF` and a write of `$1FC`, and at the second poll for a write of `$1FF`; a block at `$100` raises none: the event follows the address — `CONFIRMED`
+*KB:* `language/pasm2/setse1.yaml` (`:19-27`, `:50`); `language/pasm2/setq2.yaml`; `language/pasm2/pollse1.yaml`; `architecture/lookup_ram.yaml` (`:93-98`); `architecture/event_system.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent for block transfers: `setse1.yaml` names the LUT read and write events at `%1111111AA` (`$1FC..$1FF`) for an access by the cog and does not say a `SETQ2` block raises them or when. Related to EF-289 (`POLLSE1` first sees a `WRLUT`'s flag one instruction later than a `RDLUT`'s): L4's late event is the same direction.
+*Applicability:* as EF-304.
+*Coverage:* (c0, c1, c2) of the last run, c0 = SE1 before the action: L0 (read `$1FC`, `SETQ2 #3` `WRLONG` LUT `$1FC..$1FF` to hub) `0 1 0` EVENT; L1 (read `$1FF`, same block) EVENT; L2 (read `$1FC`, `SETQ2 #5`, `$1FA..$1FF`) EVENT; L3 (write `$1FC`, `SETQ2 #3` `RDLONG`, hub to LUT `$1FC..$1FF`) EVENT; L4 (write `$1FF`, same block) `0 0 1` LATE-EVENT (not set at the first poll, set at the second); S1 and S2 (blocks at `$100..$103`, read and write side) `0 0 0` NO-EVENT. Read side: L0, L1, L2 EVENT against S1 NO-EVENT; write side: L3 EVENT against S2 NO-EVENT, so the write-side "follows the address" rests on L3 and S2 (L4 counts in neither). L4 is a write of `$1FF`, the last long of its block; no single access at `$1FF` was run, so the late event may belong to the address, to the last long of a block write, or to a write at `$1FF` in general. **not tested:** SE2..SE4; block counts other than 3 and 5; a companion cog; only the last run is printed.
+*Controls:* + legs (a single `RDLUT` and a single `WRLUT` of `$1FC` give `1 0`); − legs (singles at `$100` give `0 0`); c0 = 0 in every row; every block moved its longs (printed held).
+*Support:* repeated (the last run printed in each of 3 loads, identical rows); re-derived by two readers.
+*Verdicts:* execution completed · observation EVENT ×4, LATE-EVENT ×1, NO-EVENT ×2 · conformance not applicable
+*Status:* accepted
+*How proven:* arm L (g4-25); logs `headless_261215-160306` (verdicts L113-L119), `-181046` (L115-L121), `-213800` (L135-L141); `BV-04a.md` §7, §10.5; `BV-04a-rerun3.md` §7.
+*Result:* `VERDICT g4-25: L0 … EVENT`, `L1 … EVENT`, `L2 … EVENT`, `L3 … EVENT`, `L4 … LATE-EVENT (not set at the first poll after the action, set at the second)`, `S1 … NO-EVENT`, `S2 … NO-EVENT`.
+
+### EF-309 · (M1) After `WRFAST`, an `RFLONG` returns 0 (Z 1), takes nothing, and the next `WFLONG`s land at W[0], W[1]; (M2) after `RDFAST`, a `WFLONG` writes nothing found in R (96 longs) or W (16), and the next `RFLONG`s return R[0], R[1] — `CONFIRMED`
+*KB:* `language/pasm2/wrfast.yaml`; `language/pasm2/rdfast.yaml`; `language/pasm2/rflong.yaml`; `language/pasm2/wflong.yaml`; `architecture/fifo.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. M1's zero is not separated from EF-073's early-read zero (the `RFLONG` comes straight after a write FIFO is started, so "no read data in write mode" and the early-read zero read alike). M2's absence is of a write in R and W only.
+*Applicability:* as EF-304.
+*Coverage:* M1, three runs per load: W[0..3] = A1 `$1357_2461`, A2 `$1357_2462`, `$7E00_0002`, `$7E00_0003`; the `RFLONG` returned `$0000_0000`, Z 1, `GETPTR − W` 0. M2, three runs per load: R[0..2] unchanged (`$3C00_0000..2`), A3 found in neither R's 96 longs nor W's 16; v1 `$3C00_0000`, v2 `$3C00_0001`, `GETPTR − R` 8. The leg lines print engine registers that never ran (`Z 0`, `GETPTR − W −26240`, `v1 $0000_0000`, `GETPTR − R −25792`): unwritten zeros, not readings. **not tested:** a write outside R and W; a write still pending in the FIFO when the cog stops (the M2 + leg ends with an `RDFAST` that waits for the `WRFAST` to finish; the arm has only `WAITX #40`); a plain write with only the 40-clock settle.
+*Controls:* M1 + leg (`WRFAST`, `WFLONG` X, A1, A2: W[0..2] = X, A1, A2), − leg (`WRFAST`, `NOP`, A1, A2: W[0..1] = A1, A2); M2 + leg (`WRFAST` R, `WFLONG` A3: A3 at R[0], found by the same scan), − leg (`RDFAST`, `NOP`, two `RFLONG`s: R[0], R[1], A3 nowhere); every arm run reported.
+*Support:* repeated (3 runs × 3 loads, line for line the same); re-derived by two readers.
+*Verdicts:* execution completed · observation M1 TAKES-NOTHING; M2 write NO-WRITE-SEEN (not excluded: a write outside R and W, or one not yet landed), reads TAKES-NOTHING · conformance not applicable
+*Status:* accepted
+*How proven:* arm M (g5-18); logs `headless_261215-160306` (verdicts L139, L141), `-181046` (L141, L143), `-213800` (L161, L163); `BV-04a.md` §8, §10.6; `BV-04a-rerun3.md` §7; `BV-04a-rerun3-second-read.md` §3.
+*Result:* `VERDICT g5-18 M1: … TAKES-NOTHING`; `VERDICT g5-18 M2: the write: NO-WRITE-SEEN (not excluded: a write outside R and W); the reads after it: TAKES-NOTHING`.
+
+### EF-310 · `GETPTR` executed from hub RAM returns its own address + 4 (32 of 32 cells); after returning to cog code, the cog's `GETPTR` reads the leaving `RET`'s address + 8 — `CONFIRMED`
+*KB:* `language/pasm2/getptr.yaml`; `language/pasm2/concepts/cog_hub_execution.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent: the served pages say nothing of `GETPTR` in hub execution. The second clause (the cog `GETPTR` after leaving hub code) is not a pre-registered class; it is read from the printed values.
+*Applicability:* as the section note; `test-bv-04b-hub-exec` `.bin` 20,631 bytes SHA-256 `fd4d1ab48a850d9df4238a9ea6937bc5e76f9e5aad2bf6d8cbfe28b805c03aee` (container file; the source is unchanged since `19258cef`), log `headless_261215-160307`, 2026-12-15 16:03.
+*Coverage:* hub code buffer `$0000_45C0`, a 6-long template at eight placements 28 bytes apart, entered with 0, 1, 2 and 3 `NOP`s before the `GETPTR`: `GETPTR − A` = 4 in all 32 cells; the cog `GETPTR` after the return, less A, = 16 in all 32 cells (A + 8 is the `RET`). Run 1 printed; the program requires runs 2 and 3 to agree, else INCONCLUSIVE. A value that tracks the FIFO fill state is excluded by the constant over the four entries and eight placements. **not tested:** other hub addresses or alignments.
+*Controls:* the buffer is at `$400` or above (held, L33); + leg (cog `RDFAST` B, three `RFLONG`s: `GETPTR − B` 12, raw `$0000_4578`); every run reached the `MOV` after its `GETPTR`.
+*Support:* single-run (one load; run 1 printed, three gated by the program); re-derived by two readers (`BV-04b.md` §2, §6.1; `BV-04b-second-read.md` §1).
+*Verdicts:* execution completed · observation FIXED-OFFSET (d = 4) · conformance not applicable
+*Status:* accepted
+*How proven:* arm G, G1 (g4-15); log L32-L54 (G1 rows L37-L40, verdict L53).
+*Result:* `VERDICT g4-15 G1: FIXED-OFFSET` (L53).
+
+### EF-311 · Two `RFLONG`s in a cog routine called from hub code (the `CALL` at C) return the hub longs at C + 8 and C + 12, the instruction stream; `GETPTR` in the routine reads C + 8 before them and C + 16 after — `CONFIRMED`
+*KB:* `language/pasm2/getptr.yaml`; `language/pasm2/rflong.yaml`; `language/pasm2/concepts/cog_hub_execution.yaml` (`:167-170`, `:305`).
+*Kind:* characterization
+*Relation to the documents:* silent. The served pages list the FIFO instructions as not usable in hub execution (`cog_hub_execution.yaml:305`, `rflong.yaml:13`); this `RFLONG` ran in cog RAM, called from hub code, and the entry records that it read the hub instruction stream (C + 8, C + 12), not the buffer B that a cog `RDFAST` had set. Whether that counts as "during hub execution" is what the arm asks; the barred list (SD:353-358) does not settle it.
+*Applicability:* as EF-310.
+*Coverage:* at each of the 8 placements: v0 `$F544_6601`, v1 `$F544_6602` (the template's two `OR` longs at C + 8 and C + 12), i = 2, `GETPTR − C` 8 before and 16 after; run 1 printed (the program requires runs 2 and 3 to agree). **not tested:** one `RFLONG` pair; one tag pattern; the cog's start phase (the placements vary the slice).
+*Controls:* − leg (cog `RDFAST` B, two `RFLONG`s: `$3C00_0000`, `$3C00_0001`, found at no placement of the template by construction); every run ran the cog routine and returned through the `RET` at C + 4.
+*Support:* single-run (one load; run 1 printed, three gated); re-derived by two readers.
+*Verdicts:* execution completed · observation HUB-LONGS-AT-C (i = 2) · conformance not applicable
+*Status:* accepted
+*How proven:* arm G, G2; log `headless_261215-160307` L41-L54 (verdict L54); `BV-04b.md` §2, §6.2.
+*Result:* `VERDICT g4-15 G2: HUB-LONGS-AT-C` (L54).
+
+### EF-312 · `GETPTR` after a blocking `RDFAST`, before any read, equals the start address, and is unchanged 8 `NOP`s later (cog execution) — `CONFIRMED`
+*KB:* `language/pasm2/getptr.yaml`; `language/pasm2/rdfast.yaml`.
+*Kind:* characterization (a sub-reading the program prints and does not gate)
+*Relation to the documents:* silent; consistent with arm P of BV-04a, which printed "before any read 0" in Group A (EF-304).
+*Applicability:* as EF-310.
+*Coverage:* `GETPTR − B` 0 after `RDFAST B` before any FIFO read and 0 eight `NOP`s later (raw `$0000_456C`, `$0000_456C`), "EQUAL in every run" (last run printed). No pre-registered class: the program prints it as "sub-reading, not a gate". **not tested:** other start addresses; a longer wait.
+*Controls:* as EF-310 (the + leg's `GETPTR − B` 12 after three reads).
+*Support:* single-run (one load); re-derived by two readers.
+*Verdicts:* execution completed · observation EQUAL (printed sub-reading, no pre-registered class) · conformance not applicable
+*Status:* accepted
+*How proven:* arm G sub-reading; log `headless_261215-160307` L36; `BV-04b.md` §2, §6.3.
+*Result:* `sub-reading, not a gate: cog GETPTR - B after RDFAST B, before any FIFO read 0, eight NOPs later 0 (raw $0000_456C, $0000_456C), last run: EQUAL in every run` (L36).
+
+### EF-313 · A `_RET_ RDLONG` or `_RET_ WRLONG` in a cog routine called from hub code adds 14 or 12 clocks for the return into hub, one value at all 8 hub phases, inside the 11..18 range of a `_RET_ WAITX` return; no addition below 11 was seen, and an overlap hidden in the hub-slice wait is not resolved — `CONFIRMED`
+*KB:* `language/pasm2/ret.yaml`; `language/pasm2/concepts/conditional_execution.yaml` (`:196-216`); `language/pasm2/concepts/cog_hub_execution.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent. The program quotes the instruction table's "+11...18" (CSV:434) as what a return adds after a `WAITX`; the pre-registered rule reads any addition from 11 to 18 as NO-OVERLAP, so an overlap hidden in the wait for the first fetch's hub slice (up to 7 clocks) is not resolved. The second reader notes the return inside the access (`_RET_`) completes exactly 8 clocks (X_sep − add = 8 for both accesses) sooner than a separate `GETCT` + `RET`; whether that is overlap or only the two-clock shift of the start phase is not decided.
+*Applicability:* as EF-310.
+*Coverage:* the routine copied to `$0000_4840` (mod 32 = 0). + leg `_RET_ WAITX w`, w = 0..7: P(w) `18 17 16 15 14 13 12 11`. `RDLONG`, run 1, k = 0..7: R' `16 15 14 13 12 11 18 17` (8 values), X_sep 22 at every k, add 14 at every k. `WRLONG`: R' `10 9 8 7 6 5 12 11`, X_sep 20, add 12 at every k. P's range is measured at k = 0 only. **not tested:** more than one scratch address and one hub-code address; a start phase of the separate return other than the one run; runs 2 and 3 (the program requires each cell's add(k) to agree).
+*Controls:* + leg (P(w) takes eight values, range 11..18 over every run); − leg (X_sep − 2 in 13..20 at every k, every run): 20 for `RDLONG`, on the upper edge of the band (21 would have been NO VERDICT), 18 for `WRLONG`; D2: R' took 8 values over k in both, so the return began at different points of the access.
+*Support:* single-run (one load; run 1 printed, three gated); re-derived by two readers.
+*Verdicts:* execution completed · observation NO-OVERLAP (RDLONG add 14, WRLONG add 12) · conformance not applicable
+*Status:* accepted
+*How proven:* arm Q (g2-1); log `headless_261215-160307` L56-L70 (verdicts L65, L70); `BV-04b.md` §3, §6.4; `BV-04b-second-read.md` §2.
+*Result:* `VERDICT g2-1: RDLONG: NO-OVERLAP - the return added 14 clocks at every k …` (L65); `WRLONG: NO-OVERLAP - the return added 12 clocks at every k …` (L70).
+
+### EF-314 · Hub code patching a long N ahead by `WRLONG` ran the old instruction for N ≤ 20 and the new one from N = 21, at every hub phase — `CONFIRMED`
+*KB:* `language/pasm2/concepts/cog_hub_execution.yaml` (`:282-286`); `language/pasm2/idioms/self-modifying-code.yaml`; `language/pasm2/wrlong.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent. Not a FIFO-depth claim: the Silicon Doc gives the FIFO's depth as cogs + 11 = 19 stages (SD:3015; `cog_hub_execution.yaml:282-286`), and the boundary here is a distance in longs between a patching `WRLONG` and the patched instruction, with the old instruction still run at N = 20; the document gives the FIFO's depth, not the cog's pipeline, so it is not called a contradiction.
+*Applicability:* as EF-310.
+*Coverage:* buffer `$0000_4700` (mod 32 = 0), row N = 1..40 `OOOOOOOOOOOOOOOOOOOONNNNNNNNNNNNNNNNNNNN` (20 old, 20 new, no mixed row, no per-N detail line), hub phases k = 0..7; the program requires all three runs to agree. **not tested:** another buffer address or alignment; a filler other than `NOP`; a write other than `WRLONG`; a hub-execution fault elsewhere is neither observed nor excluded.
+*Controls:* + leg (N = 64: NEW at every k, last trial's marker 2); − leg (a cog `MOV` patching the next instruction: OLD, marker 1); every trial reported and the hub long N held NEW (the patch landed).
+*Support:* single-run (one load; run 1 printed, three gated); re-derived by two readers.
+*Verdicts:* execution completed · observation STEP (S1 = 21) · conformance not applicable
+*Status:* accepted
+*How proven:* arm S (g4-23); log `headless_261215-160307` L71-L80 (row L76, verdict L80); `BV-04b.md` §4, §6.5.
+*Result:* `VERDICT g4-23: STEP - the old instruction runs for N <= 20 and the new one from N = 21, at every hub phase, in every run` (L80).
+
+### EF-315 · `RFBYTE`, `RFWORD`, `RFLONG` and `RFVAR` executed from hub RAM returned the buffer's bytes starting 8 bytes past the op's own address, at the op's width, in 3 of 3 fresh-cog runs — `CONFIRMED`
+*KB:* `language/pasm2/rfbyte.yaml`; `language/pasm2/rfword.yaml`; `language/pasm2/rflong.yaml` (`:13`); `language/pasm2/rfvar.yaml`; `language/pasm2/concepts/cog_hub_execution.yaml` (`:305`, `:353-354`); `architecture/fifo.yaml` (`:259`).
+*Kind:* characterization
+*Relation to the documents:* the served pages list these ops as not usable in hub execution; they ran, and this entry records what they returned. It neither tests nor contradicts "not usable".
+*Applicability:* as the section note; `test-bv-04c-hub-fifo-ops` `.bin` 21,599 bytes SHA-256 `0275a5669fbe7d85901a6770bdb92d5023c569a96c1cf5d606a78d7532ad0320` (container file; the source is unchanged since `19258cef`), log `headless_261215-160309`, 2026-12-15 16:03.
+*Coverage:* buffer E = `$0000_55E0` (2,612 bytes), op at E + 4, entered by `JMP` 400 clocks before a CT interrupt; the value equals the buffer's bytes at the op's address + j, j = 8 (E + 12), one match only (searched over all 2,609 start offsets): `RFBYTE` `$0000_00C1`, `RFWORD` `$0000_22C1`, `RFLONG` `$F546_22C1`, `RFVAR` `$0000_1141` (bytes `$C1 $22`, `$41 + ($22 << 7)`), identical in 3 of 3 runs; the destination's `$5A5A_5A5A` sentinel was overwritten. One entry address, one hub phase, one fresh-cog start. **not tested:** `RFVARS`; the WC/WZ forms; other entry addresses, phases or FIFO fill states.
+*Controls:* value + leg (a cog `RDFAST #0` at E + 40, then the op): `$80`, `$8180`, `$8382_8180`, `$1060_8080`, each one match at E + 40; − leg (`RDFAST` at B): `$30`, `$3130`, `$3332_3130`, `$30`, none in the buffer; no byte of V, `$5A` or B in the buffer or templates; every run reached its hub mark and reported past the trace window.
+*Support:* repeated (3 runs, one condition: stability, no added coverage); re-derived by two readers (`BV-04c.md` §3, §7.1; `BV-04c-second-read.md` §3).
+*Verdicts:* execution completed · observation AT-j, j = 8 ×4 · conformance not applicable
+*Status:* accepted
+*How proven:* arm R (g2-10); log `headless_261215-160309` L57-L59, L65-L67, L73-L75, L81-L83 (verdicts L64, L72, L80, L88).
+*Result:* `VERDICT g2-10 RFBYTE value: AT-j - the value equals the buffer's bytes at the op's own address + j, j = 8, in every run`, and the same for `RFWORD`, `RFLONG`, `RFVAR`.
+
+### EF-316 · In the runs of EF-315 the instructions after the op did not all run: zone A trace 0 only (`RFBYTE`, `RFWORD`, `RFVAR`), or all traces but trace 1 (`RFLONG`) — `CONFIRMED`
+*KB:* as EF-315.
+*Kind:* characterization (support for EF-315)
+*Relation to the documents:* as EF-315. The mechanism is not measured: the masks fit "the op took bytes from the instruction stream" (`RFLONG`'s missing trace is exactly trace 1, whose bytes it returned), and the program does not rank that against another cause that also removes the traces. "Long-aligned" in the verdict text is the program counter (IRET1 mod 4), not the stream's alignment.
+*Applicability:* as EF-315.
+*Coverage:* zone A mask A, zone L mask L, IRET1 − E, in 3 of 3 runs: `RFBYTE` A `%00000001`, L 0, 740; `RFWORD` A `%00000001`, 740; `RFLONG` A `%11111101`, 740; `RFVAR` A `%00000001`, 740; all caught long-aligned in zone A's pad (mod 4 = 0), C = Z = 0; the NOP leg's own catch is E + 740. **not tested:** as EF-315.
+*Controls:* + leg (`JMP D` to zone A trace 3: GAP, A `%11111000`, E + 728); unaligned + leg (trace 3 + 1 byte: NOT-LONG-ALIGNED, no trace ran); − leg (`NOP`: IN-ORDER, A `%11111111`, E + 740, no byte changed, canary intact, RF destination `$5A5A_5A5A`).
+*Support:* repeated (3 runs, one condition); re-derived by two readers.
+*Verdicts:* execution completed · observation GAP ×4 · conformance not applicable
+*Status:* accepted
+*How proven:* arm R; log `headless_261215-160309` (verdicts L63, L71, L79, L87); `BV-04c.md` §3, §7.2.
+*Result:* `VERDICT g2-10 RFBYTE stream: GAP - caught long-aligned in zone A's pad; the zone A traces marked 0 did not run (A %00000001, L %00000000, IRET1 - E mod 4 = 0), in every run`; `RFLONG stream: GAP … (A %11111101 …)`.
+
+### EF-317 · A blocking `RDFAST #0,S` executed from hub RAM, with S a second code zone in the buffer: the eight longs at S ran after the op while the program counter kept its linear course (the interrupt's PC read inside zone A's pad, E + 712) — `CONFIRMED`
+*KB:* `language/pasm2/rdfast.yaml` (`:65`); `language/pasm2/concepts/cog_hub_execution.yaml` (`:305`, `:353-354`); `architecture/fifo.yaml` (`:259`).
+*Kind:* characterization
+*Relation to the documents:* the served pages list `RDFAST` as not usable in hub execution (`rdfast.yaml:65`: "hub execution cannot use RDFAST"); it ran, and this entry records what followed. It neither tests nor contradicts "not usable". FETCHED-FROM-S names two readings only; it does not say the FIFO was re-aimed, only that the executed longs came from S while the PC kept counting through zone A.
+*Applicability:* as EF-315.
+*Coverage:* S = E + 1284 (`$0000_5AE4`), in 3 of 3 runs: IRET1 `$0000_58A8` (E + 712, mod 4 = 0), A `%00000001` (zone A trace 0 only ran after the op), L `%11111111` (every zone L trace ran), traces clean. The catch is at E + 712 against E + 740 for the `NOP` leg: 28 bytes (7 longs) earlier for the same 400 clocks, consistent with the blocking `RDFAST` taking about 14 clocks more than a `NOP` (noted, not gated). **not tested:** a no-wait `RDFAST` (D[31] = 1); block counts other than 0; an S outside the buffer.
+*Controls:* + leg (`JMP D` to S: MOVED-TO-S, A 0, L `%11111111`, E + 1984); − leg (`NOP`: IN-ORDER, E + 740); the unaligned-target leg held, so the stream reading is not gated off; every run reached its hub mark and reported.
+*Support:* repeated (3 runs, one condition); re-derived by two readers.
+*Verdicts:* execution completed · observation FETCHED-FROM-S · conformance not applicable
+*Status:* accepted
+*How proven:* arm D (g4-15); log `headless_261215-160309` L103-L109 (verdict L109); `BV-04c.md` §4, §7.3.
+*Result:* `VERDICT g4-15 RDFAST stream: FETCHED-FROM-S - every zone L trace at S ran, and the cog was caught long-aligned in zone A's pad (each half read by a leg) (A %00000001, L %11111111, IRET1 - E mod 4 = 0), in every run` (L109).
+
+### EF-318 · `WFBYTE`, `WFWORD` and `WFLONG` executed from hub RAM with no `WRFAST` in force changed no byte of the buffer or the canary by the time of the report, and the instructions after them ran in order — `CONFIRMED`
+*KB:* `language/pasm2/wfbyte.yaml`; `language/pasm2/wfword.yaml`; `language/pasm2/wflong.yaml` (`:13`); `language/pasm2/concepts/cog_hub_execution.yaml` (`:305`).
+*Kind:* characterization
+*Relation to the documents:* the served pages list these ops as not usable in hub execution; they ran, and the entry records the absence of a write. Not separated from "a `WFxxxx` writes nothing unless a `WRFAST` is active": no hub run executed a `WRFAST`, and the rig has no leg that runs them from cog code after a read-mode `RDFAST`. Not excluded: a write outside the buffer and canary, or one that lands later than the report.
+*Applicability:* as EF-315.
+*Coverage:* V = `$2725_2321` (no byte of V in the 2,612-byte buffer, so a write of V anywhere in it would show); in 3 of 3 runs per op: A `%11111111`, L 0, IRET1 − E 740, bytes changed 0, canary (64 bytes) intact; the end path ran a blocking `RDFAST` and 40 clocks of settle before the comparison. **not tested:** `WFxxxx` from cog code with a read-mode FIFO; a write after the report.
+*Controls:* + leg: from cog code after a `WRFAST #0` at E + 44, the three ops wrote V's low 1, 2 and 4 bytes at E + 44 (first at op + 40), found by the same comparison and end path (for `WFBYTE` and `WFWORD` the leg rests on the `RDFAST` committing a part-filled long, which no document states); every run reported past the traces.
+*Support:* repeated (3 runs, one condition); re-derived by two readers.
+*Verdicts:* execution completed · observation IN-ORDER; NO-CHANGE ×3 · conformance not applicable
+*Status:* accepted
+*How proven:* arm W (g2-18); log `headless_261215-160309` L110-L150 (verdicts L133, L134, L141, L142, L149, L150); `BV-04c.md` §5, §7.4.
+*Result:* `VERDICT g2-18 WFBYTE write: NO-CHANGE - no byte of the buffer changed, in every run (not excluded: a write outside the buffer and canary, a write that lands later than the report)`, and the same for `WFWORD` and `WFLONG`.
+
+### EF-319 · Crossing writes (`WRLONG` at X + 1, + 2, + 3; `WRWORD` at X + 3) by an unloaded writer were never read MIXED by a crossing `RDLONG`, a crossing `RDWORD` or a `SETQ #1` `RDLONG` of both longs, on 7 cog pairs, 2 runs, offsets −24..+24 and all CT phases, in 3 loads, while the same reads of two `WRLONG`s 9 clocks apart read MIXED in every pair: a split whose parts land 9 or more clocks apart is excluded — `CONFIRMED`
+*KB:* `language/pasm2/wrlong.yaml`; `language/pasm2/wrword.yaml`; `language/pasm2/rdlong.yaml`; `language/pasm2/rdword.yaml`; `language/pasm2/concepts/setq_block_ops.yaml`; `architecture/hub.yaml` (`:102`).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent on a crossing write seen by another cog; `hub.yaml:102` says the hub's one-cog-at-a-time grant makes a single operation on one resource atomic, and this entry does not establish atomicity: a split whose parts land 1 to 8 clocks apart is not excluded (the reads take the two longs on consecutive clocks), as the verdict text says of adjacent-clock parts. Related to EF-186 (a crossing access costs one more clock). The loaded half of VO-J-063 (a FIFO pulled during the access) has no claim: the loaded variants were INCONCLUSIVE, inside the E7 window, or void, and are not filed.
+*Applicability:* as the section note; `test-bv-05-multi-cog-hub`: Group A `.bin` 29,539 bytes SHA-256 `321c186f4874d4ac6fab5b558d6079a61707eaf8da407e98b384ead46fe8bab0` (rebuilt at `9b8c24a1`), log `headless_261215-160312`; re-run 2 `.bin` 30,439 bytes SHA-256 `5f0ad85fab507d7ad62a5359e46644de7b01197720cb29142c99810c6a43b9cd` (rebuilt at `f47e9e69`), log `headless_261215-181048`; re-run 3 `.bin` 34,491 bytes SHA-256 `8c5b93710e00558dd2b463a1f8cb0a290393e67c340c40778b3b0196c280a367` (container file), log `headless_261215-213802`.
+*Coverage:* forms XL (crossing `RDLONG`), XW (crossing `RDWORD`), RB (`SETQ #1` `RDLONG` of L0 and L1); cases `WRLONG` at X + 1, + 2, + 3 and `WRWORD` at X + 3; X mod 32 = 0; offsets −24..+24 (the write at one place, the read swept), CT phases 0..7; MIXED reads per pair `0 0 0 0 0 0 0` in every form and case, OLD at −24 and NEW at +24 in every pair, phase and run. Reference (two `WRLONG`s, L0 then L1): L1 lands 9 clocks after L0 (printed `9..9`), MIXED 64 per pair (8 CT phases × 8 offsets) in every pair. Re-run 3 rows are identical to re-run 2's and to Group A's. **not tested:** splits with parts 1..8 clocks apart; X at another alignment; a loaded writer; more than one write instruction at a time.
+*Controls:* + leg (bytes one by one, 16 clocks apart): MIXED in every pair (XL 172..220, XW 171..192, RB 188..236); − leg (aligned long and word): 0 MIXED, straddled; time lock: lateness 6..6, 0 trials outside 0..16 (the program's own).
+*Support:* repeated (2 runs in each of 3 loads, identical rows); re-derived by two readers (`BV-05-rerun3.md` §2, §11.1; `BV-05-rerun3-second-read.md` §3, §5).
+*Verdicts:* execution completed · observation NOT-SEEN-GAP-9+ (each of the 4 cases, all 3 forms) · conformance not applicable
+*Status:* accepted
+*How proven:* arm A; logs `headless_261215-160312` (verdicts L88-L91), `-181048` (L88-L91), `-213802` L50-L102 (L99-L102).
+*Result:* `VERDICT VO-J-063 WRLONG at X + 1, all forms: NOT-SEEN-GAP-9+ - … adjacent-clock parts are unobservable here`, and the same for X + 2, X + 3 and `WRWORD` at X + 3.
+
+### EF-320 · A `SETQ #63` `WRLONG` block is seen by another cog's single `RDLONG`s 8 clocks apart for longs 8 apart (D = 8m, m = 0..7) in 3 loads — `CONFIRMED`
+*KB:* `language/pasm2/wrlong.yaml`; `language/pasm2/rdlong.yaml`; `language/pasm2/concepts/setq_block_ops.yaml` (`:202`); `architecture/hub.yaml` (`:129`).
+*Kind:* characterization
+*Relation to the documents:* agrees with "one long per clock" for a block write (`hub.yaml:129`, `setq_block_ops.yaml:202`) as seen from another cog, and with EF-144. "One clock per long" is the inference from D = 8 per 8 longs; the longs between were not measured.
+*Applicability:* as EF-319.
+*Coverage:* one cog pair (1,2); the measured longs are k = 3 + 8m, one slice; edges at CT phase 0 for m = 0..7: `10 18 26 34 42 50 58 66`, D = edge(m) − edge(0) = `0 8 16 24 32 40 48 56` (= 8m); no edge missing; "the same at every phase" is the program's gate, only phase 0 is printed. The m = 0 edge is 10 against 2 for a single write of the same long, not explained. **not tested:** block sizes other than 64; longs other than k = 3 + 8m; other cog pairs.
+*Controls:* + leg (`WAITX 8m` after the stamp): edges `2 10 … 58`, D = 8m; − leg: edges `2` ×8, D = 0; time lock held.
+*Support:* repeated (3 loads, line for line the same); re-derived by two readers.
+*Verdicts:* execution completed · observation STAGGERED (D = 8m) · conformance not applicable
+*Status:* accepted
+*How proven:* arm W (g4-17); logs `headless_261215-160312` (verdict L173), `-181048` (L261), `-213802` L566-L575 (L575); `BV-05-rerun3.md` §5, §11.5.
+*Result:* `VERDICT g4-17 block-write-visibility: STAGGERED - long k + 8 of the block became visible to the other cog 8 clocks after long k, at every m and phase (one clock per long)`.
+
+### EF-321 · A `SETQ #63` `RDLONG` block takes another cog's single-long write 8 clocks apart for longs 8 apart (D = −8m, m = 0..7) in 3 loads — `CONFIRMED`
+*KB:* `language/pasm2/rdlong.yaml`; `language/pasm2/wrlong.yaml`; `language/pasm2/concepts/setq_block_ops.yaml` (`:202`); `architecture/hub.yaml` (`:129`).
+*Kind:* characterization
+*Relation to the documents:* as EF-320 (consistent with one long per clock for a block read, with EF-144).
+*Applicability:* as EF-319.
+*Coverage:* edges at CT phase 0, m = 0..7: `−1 −9 −17 −25 −33 −41 −49 −57`, D = `0 −8 … −56` (= −8m); no edge missing; only phase 0 printed. The m = 0 edge is −1 against 2 for a single read, not explained. **not tested:** as EF-320.
+*Controls:* + leg: edges `2 −6 … −54`, D = −8m; − leg: edges `2` ×8, D = 0.
+*Support:* repeated (3 loads, line for line the same); re-derived by two readers.
+*Verdicts:* execution completed · observation STAGGERED (D = −8m) · conformance not applicable
+*Status:* accepted
+*How proven:* arm R (g4-19); logs `headless_261215-160312` (verdict L183), `-181048` (L271), `-213802` L576-L585 (L585); `BV-05-rerun3.md` §6, §11.6.
+*Result:* `VERDICT g4-19 block-read-mid-write: STAGGERED - long k + 8 of the block took the other cog's write 8 clocks after long k would, at every m and phase (one clock per long)`.
+
+### EF-322 · Two cogs writing one long, on 7 cog pairs, 2 runs: the value of the write that ended later stays in 224 of 224 discriminating and 112 of 112 equal-start trials, and the later start wins none (3 loads) — `CONFIRMED`
+*KB:* `language/pasm2/wrlong.yaml`; `architecture/hub.yaml` (`:102`).
+*Kind:* characterization
+*Relation to the documents:* silent. The premise that the order of the end stamps (a `GETCT` after the `WRLONG`) is the hub order is not excluded by any leg: EF-301's finding that a `LOCKTRY`'s end stamp follows the cog's hub slot supports it for `LOCKTRY`, and it is not shown for `WRLONG` here.
+*Applicability:* as EF-319.
+*Coverage:* per pair, both runs (136 trials × 2): discriminating `42 32 26 24 26 32 42` = 224, the later e stayed in all 224 and the later s in none; equal s 16 per pair = 112, the earlier e stayed 0; equal e 0; later in both did not stay 0; neither value whole 0; A + B stayed 272 in every pair. Cog 1 stays `184 168 152 136 120 104` of 272 against partners 2..7 and 88 of 272 as cog 2's partner in pair (2,1): not a fixed lower-id or higher-id priority. **not tested:** the premise above; writes other than one `WRLONG` per cog; cogs outside the 7 pairs.
+*Controls:* + leg (writes 200 clocks apart); − leg (B writes Y + 32); time lock held.
+*Support:* repeated (2 runs × 3 loads, identical); re-derived by two readers.
+*Verdicts:* execution completed · observation SLOT-ORDER (later e stays) · conformance not applicable
+*Status:* accepted
+*How proven:* arm T (g4-18); logs `headless_261215-160312` (verdict L198), `-181048` (L286), `-213802` L586-L600 (L600); `BV-05-rerun3.md` §7, §11.7.
+*Result:* `VERDICT g4-18 two-cogs-one-long: SLOT-ORDER - the value of the cog whose WRLONG ended later (e) stays, even when it started earlier; e's order as the hub order is a premise` (L600).
+
+## 2026-12 from-Chip bench — streamer, smart-pin, counter, ADC, pad and capture programs (silicon, 2026-12-15 to 2026-12-16, VO-J-091 .. VO-J-168)
+
+The common clause of the previous section (no pin instruction in the programs) does not apply from here: each entry in this section carries its own applicability line, naming its binary, log, pins and wire state. Source references: `L<n>` is the line n of the log the entry names (`campaigns/2026-12-from-chip-bench/bench/logs/headless_<stamp>.log`); the analysis files are under `campaigns/2026-12-from-chip-bench/analysis/` (`BV-NN.md` and `RERUN-4.md` the first reader, `-second-read.md` the second). Rev C P2 Edge (N = 1), 200 MHz, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless, RAM load, are common to all; the pins and wiring are not.
+
+### EF-323 · An idle streamer (a one-rollover `XINIT` run out) started by `XZERO` at `$8000_0000`, `$4000_0000`, `$2000_0000` and `$1000_0000`, or by `XCONT` at `$8000_0000`, ran a command of the same count in the same number of clocks as an `XINIT` did (26 / 26 / 26, 26 / 26 / 26, 42 / 42 / 42 and 74 / 74 / 74 clocks, `XINIT` / `XZERO` / `XCONT`): the start is on the same clock to one clock, in 3 of 3 runs — `CONFIRMED`
+*KB:* `language/pasm2/xinit.yaml`; `language/pasm2/xzero.yaml`; `language/pasm2/xcont.yaml`; `architecture/streamer/nco-timing.yaml`.
+*Kind:* characterization
+*Relation to the documents:* the served pages say `XZERO` and `XCONT` buffer a command to start on the final rollover of the current command, and `xcont.yaml` notes that a command whose predecessor has already run down to 0 proceeds at once. This result agrees for an idle streamer: neither form waited, at the four rates. No other document statement is tested. No served-line class search has been made for this entry.
+*Applicability:* `test-bv-06-streamer-events` Group A `.bin` 36,959 bytes SHA-256 `f36f650d3c3dfc55c1ec947c85ae2487fbb74e091c4d87bef7ca1ae91072e35d` (the container file `campaigns/2026-12-from-chip-bench/bench/build/test-bv-06-streamer-events.bin`; its size equals `bench/run-summary.md` for the 16:02 build and it is byte-identical to a rebuild of source commit `19258cef2` with `pnut-ts` v1.55.13 `-d`), log `headless_261215-160333`, 2026-12-15 16:03. No pin driven (no streamer command here drives a pin or the DAC), no wire. Rev C P2 Edge, one board (N = 1), 200 MHz, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load. Rev C and N = 1 are operator facts; the log prints only `Prop_Ver G`.
+*Coverage:* arm S, rows L41-L45: `dt` is the clocks from a `GETCT` before the command to the `GETCT` after its `WAITXFI`. `XZERO` less `XINIT` is 0 at all four rates (counts 16, 8, 8, 8); `XCONT` less `XINIT` is 0 at `$8000_0000`, and 0, 0, 0 at the three slower rates, which the program prints as a sub-reading (start and phase not told apart; the next entry separates them). Count 16 less count 8 at `$8000_0000` reads 8 (sub-reading, a value). **not tested:** `XCONT` at the slower rates as a verdict, an idle streamer reached by `XSTOP`, other modes and counts, the absolute start clock (only differences from `XINIT`'s are read), starts that differ by 2 or more clocks and cancel, a delay common to all three forms.
+*Controls:* each form read with a twin (`WAITX #1` for `WAITX #0` before the command) and a release twin (`WAITX #1` before the `WAITXFI`): steps 1 / 0 on all twelve cells (L42-L45, L51); + leg (the `XINIT` twin ends later: a start one clock later is seen) held; − leg (`XINIT` 16 with data `$FFFF_FFFF` ends on `XINIT`'s clock: 26 = 26) held; control (every one-rollover `XINIT` ran out on XFI) held; D2: `XINIT` of count 1 took 16 clocks and every row's `XINIT` took more. Log whole: `--- end of report: 144 lines above ---` (L165), 144 counted, no `[CUT]`, no `*` in any row, `=== END ===` L166.
+*Support:* single load, 3 fresh-cog runs per row, which share one condition (stability under one condition, §1.5.5); re-derived by a first and an independent second reader, verdicts agree.
+*Verdicts:* execution completed · observation SAME-START for `XZERO` at four rates and for `XCONT` at `$8000_0000` · conformance not applicable
+*Status:* accepted
+*How proven:* arm S of the test program (answers VO-J-129); `BV-06.md` §2, §9.1; `BV-06-second-read.md` §1; log `headless_261215-160333`, L38-L57 (verdicts L52-L56).
+*Result:* `VERDICT g1-idle-start XZERO less XINIT: rate $8000_0000 SAME-START` (L52) and the same at `$4000_0000`, `$2000_0000`, `$1000_0000` (L53-L55); `VERDICT g1-idle-start XCONT less XINIT at $8000_0000: SAME-START` (L56); `rate $1000_0000, count 8: dt XINIT, XZERO, XCONT 74 74 74` (L45).
+
+### EF-324 · After a 61-rollover `XINIT` at `$6000_0000`, an idle `XCONT` ended 8 clocks sooner than an idle `XZERO` when a `SETXFRQ $0800_0000` was given while idle (4 rollovers, idle gaps 0, 1, 2, 3 and 100) and 1 clock sooner with no `SETXFRQ` (16 rollovers, gap 0); after a prior at `$4000_0000` the two ended together — `CONFIRMED`
+*KB:* `language/pasm2/xcont.yaml`; `language/pasm2/xzero.yaml`; `language/pasm2/setxfrq.yaml`; `architecture/streamer/nco-timing.yaml`.
+*Kind:* characterization
+*Relation to the documents:* consistent with `xcont.yaml` ("continues the NCO phase accumulator"). The served pages do not say whether the leftover phase survives an idle gap or a `SETXFRQ` given while idle; this result shows it survived a gap of up to 100 `WAITX` clocks and a `SETXFRQ`. No served-line class search has been made for this entry.
+*Applicability:* as EF-323, arm P (log `headless_261215-160333`, L58-L83).
+*Coverage:* prior A is `XINIT` 61 at `$6000_0000`, prior B is `XINIT` 61 at `$4000_0000`. After A, with `SETXFRQ $0800_0000` while idle: `XZERO` 74, `XCONT` 66 at each of the five gaps (−8); with no `SETXFRQ`, gap 0, count 16: 32 and 31 (−1); with a `SETXFRQ` of the prior's own rate, gap 0: 32 and 31. After B: 74 and 74 at every gap (0, a sub-reading). `XZERO` after A equals `XZERO` after B (74 = 74) at all five gaps. The start-clock controls (`SETXFRQ $8000_0000` after A, and a prior at `$8000_0000` with no `SETXFRQ`) read 26 and 26 at every gap. The readings carry the sign and the clock difference, **not the leftover's value**: −8 and −1 equal the values the program's own header model gives for a kept `$4000_0000`, which is the program's derivation and not a source, and no weight is put on it. **not tested:** other priors and rates, a `SETQ` rate given to an idle `XCONT`, an idle streamer reached by `XSTOP`, a leftover too small to move a 4-rollover command, the start-clock controls at rates other than `$8000_0000`.
+*Controls:* + leg (buffered behind A with `SETQ $0800_0000`: `XCONT` and `XZERO` end on different clocks, 154 and 146) held; − leg (`XZERO` after A and after B end on the same clock at every gap) held; control (every prior ran out on XFI) held; start-clock controls dT and dTN 0 at every gap, every step 1 / 0 (L78-L79); log whole (as EF-323).
+*Support:* single load, 3 fresh-cog runs per row, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation KEEPS-PHASE · conformance not applicable
+*Status:* accepted
+*How proven:* arm P (answers VO-J-129); `BV-06.md` §3, §9.2; `BV-06-second-read.md` §2; log L58-L83 (verdict L81).
+*Result:* `VERDICT g1-idle-phase: KEEPS-PHASE - an idle XCONT after A came sooner than XZERO, after a SETXFRQ while idle at every gap (0, 1, 2, 3, 100) and with none at gap 0, every run; its start clock is XZERO's at $8000_0000` (L81); `XCONT less XZERO after A, SETXFRQ while idle, per gap: -8 -8 -8 -8 -8; with no SETXFRQ while idle, at gap 0: -1` (L80).
+
+### EF-325 · `SETXFRQ $8000_0000` given 16 to 48 clocks into an 8-rollover command at `$0400_0000` ended the command sooner than the same command left alone at every one of 33 offsets (dt 38 to 70 clocks against 266, a difference of −228 to −196); a `SETXFRQ` of the unchanged rate `$0400_0000` at the same offsets gave a difference of 0 at all 33 — `CONFIRMED`
+*KB:* `language/pasm2/setxfrq.yaml`; `language/pasm2/xinit.yaml`; `architecture/streamer/nco-timing.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement about a `SETXFRQ` given while a command runs is tested; `setxfrq.yaml` says the instruction sets the NCO frequency. No served-line class search has been made for this entry.
+*Applicability:* as EF-323, arm F (log `headless_261215-160333`, L84-L108).
+*Coverage:* `XINIT` 8 at `$0400_0000` (1/32), then at w = 16..48 either `SETXFRQ $8000_0000` (arm) or `WAITX #0` (reference). Reference dt 266 at every w; arm dt 38, 39, … 70, one more per w; the latest `SETXFRQ` stamp was 58 clocks after the `GETCT`, before the reference's XFI at 266. **When the XFI came is bounded, not measured:** arm dt less its stamp is 12 at all 33 w (the program marks 11 or less as the `WAITXFI` floor), and the arm's release step is 1 at all 33 w (an XFI already set when the `WAITXFI` was entered), so the XFI was set no later than about ten clocks after the stamp. **Narrower (second read):** the values do not separate "the remaining rollovers ran at the new rate" from "the command was ended by the `SETXFRQ`"; the early end is attributable to the new rate, the mechanism is not. The command's end did not step by a rollover of the old rate over w = 16..48, which is printed and not explained. **not tested:** a change to an intermediate rate, other counts, rates and offsets.
+*Controls:* + leg (`SETXFRQ $8000_0000` before the `XINIT`: dt 38 against 266) held; − leg (`SETXFRQ $0400_0000`, the rate in force, before the `XINIT`: 266, difference 0) held; control (the reference ends on 266 at every w; twin step 1 and release step 0 at all 33 w) held; the unchanged-rate row reads 0 at all 33 w (a qualification, printed and not a gate); log whole (as EF-323).
+*Support:* single load, 3 fresh-cog runs per row, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation MID-COMMAND (class; mechanism not separated) · conformance not applicable
+*Status:* accepted
+*How proven:* arm F (answers VO-J-130); `BV-06.md` §4, §8.1, §9.3; `BV-06-second-read.md` §3; log L84-L108 (verdict L106, qualification L107-L108).
+*Result:* `reference dt, w = 16..48: 266 …` (L86); `arm dt, w = 16..48: 38 39 40 … 70` (L87); `VERDICT g1-setxfrq-mid: MID-COMMAND - a SETXFRQ $8000_0000 at every w = 16..48 ended the running 1/32 command sooner than the reference, every run: the rate changed in the command` (L106); `w = 16..48: 0 0 0 … 0` (L108).
+
+### EF-326 · `POLLXMT`, `JXMT` and `POLLXRO` swept one clock at a time across the event they poll (32 offsets: k = 14..45 for the two XMT polls, k = 106..137 for `POLLXRO`): at every offset exactly one of the two polls read the event, with a single change from "kept for the second poll" to "consumed by the first" (14 and 18 offsets, 14 and 18, 17 and 15), in 3 of 3 runs — `CONFIRMED`
+*KB:* `language/pasm2/pollxmt.yaml`; `language/pasm2/jxmt.yaml`; `language/pasm2/pollxro.yaml`.
+*Kind:* characterization
+*Relation to the documents:* the program's legs rest on EF-195 and EF-196 (XMT) and EF-149 (XRO) and on the Silicon Doc's poll-and-clear text (`silicon-doc-text.txt:2176`, `:2186-2190`); the sweep itself is not a document statement. No served-line class search has been made for this entry.
+*Applicability:* as EF-323, arm X (log `headless_261215-160333`, L109-L131).
+*Coverage:* XMT: `XINIT` 32 at `$8000_0000` with `XCONT` 1024 buffered, second poll 28 clocks after the first (30 after a taken `JXMT`); XRO: `XINIT` 4 at `$0100_0000`, second poll 64 clocks after. Sweep strings: `POLLXMT` and `JXMT` K × 14 then C × 18 (k = 14..45; the change is between k = 27 and 28); `POLLXRO` K × 17 then C × 15 (k = 106..137; between 122 and 123); no L, no T, no `*`. The first poll's start ran 37 or 38 clocks (XMT) and 132 or 133 clocks (XRO) after the first `GETCT` at the change. **not tested:** the event's own clock, whether the poll's sampling clock is its clearing clock, other counts, rates and spacings of the two polls, `WAITXMT`, `JNXMT`, the keep-full `XCONT` loop.
+*Controls:* + leg (the first poll well before the event reads (0, 1), the flag stays set for the second) and − leg ((1, 0)) held in all three variants; control (the stamp before the first poll steps exactly 1 per k, 22..53 and 114..145, and every row's commands ran out on XFI) held; D2 (both a KEPT and a CONSUMED offset, one change, KEPT to CONSUMED) held; log whole (as EF-323).
+*Support:* single load, 3 fresh-cog runs per row, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation NONE-LOST for `POLLXMT`, `JXMT`, `POLLXRO` · conformance not applicable
+*Status:* accepted
+*How proven:* arm X (answers VO-J-131); `BV-06.md` §5, §9.4; `BV-06-second-read.md` §4; log L109-L131 (verdicts L117, L124, L131).
+*Result:* `VERDICT g1-pollxmt-next-clock: POLLXMT: NONE-LOST - at every offset, one clock apart across the event, exactly one of the two polls read it, in every run` (L117); the same for `JXMT` (L124) and `POLLXRO` (L131).
+
+### EF-327 · `XSTOP` of a running 1000-rollover command left XFI set at a read 26 clocks later (the command's own XFI was due at clock 1008) and no further XRO at the read after it (x2 = 0, where the same command without `XSTOP` read x2 = 1); `XSTOP` of an idle streamer read XFI clear — `CONFIRMED`
+*KB:* `language/pasm2/xstop.yaml`; `language/pasm2/pollxfi.yaml`; `language/pasm2/xinit.yaml`.
+*Kind:* characterization
+*Relation to the documents:* `xstop.yaml` gives `XSTOP` as an alias for `XINIT #0,#0`; this result shows the stop sets XFI for a running command and not for an idle streamer. No other document statement is tested. No served-line class search has been made for this entry.
+*Applicability:* as EF-323, arm Z part Z1 (log `headless_261215-160333`, L132-L144).
+*Coverage:* rows `a0 x0 a1 x1 x2`: arm (`XINIT` 1000 then `XSTOP`) `0 1 1 1 0`; + leg (`XINIT` 64, no `XSTOP`) `0 1 1 1 0`; − leg (`XINIT` 1000, no `XSTOP`) `0 1 0 1 1`; `XSTOP` on the idle streamer `0 0 0 0 0` (a printed value; no D2 shows an XFI would have been visible there). **not tested:** an XFI raised later than the a1 read (26 clocks after the `XSTOP`), `XSTOP` over a buffered pair, other counts.
+*Controls:* + leg (a1 = 1) and − leg (a1 = 0) held; control: `XINIT` 64 alone reached its XFI at 72, before the + leg's a1 stamp at 88, and the − leg's XFI at 1008, after its stamp at 88; D2: a0 = 0 and x0 = 1 in every run (the command was running and had rolled over just before the `XSTOP`); log whole (as EF-323).
+*Support:* single load, 3 fresh-cog runs, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation RAISES-XFI (and NO-XRO-AFTER as a sub-reading) · conformance not applicable
+*Status:* accepted
+*How proven:* arm Z part Z1 (answers VO-J-132); `BV-06.md` §6, §9.5; `BV-06-second-read.md` §5; log L134-L144 (verdict L143, sub-reading L144).
+*Result:* `Z1 arm, XINIT 1000 then XSTOP: a0 x0 a1 x1 x2 0 1 1 1 0` (L134); `Z1 - leg, XINIT 1000, no XSTOP: a0 x0 a1 x1 x2 0 1 0 1 1` (L136); `VERDICT g3-21 Z1 XSTOP of a running command: RAISES-XFI - XFI read set after the XSTOP, which clears it as an XINIT, every run` (L143).
+
+### EF-328 · An `XINIT` 64 given while an `XCONT` 64 was buffered behind a running 1000-rollover `XINIT` left XMT set at a read 44 clocks later (m0 = 0 before it); a lone `XINIT` 64 from idle left it clear — `CONFIRMED`
+*KB:* `language/pasm2/xinit.yaml`; `language/pasm2/xcont.yaml`; `language/pasm2/pollxmt.yaml`.
+*Kind:* characterization
+*Relation to the documents:* related to EF-196 (XMT set when a queued `XCONT` takes over) and EF-195 (queueing alone sets nothing); this entry adds the `XINIT` given over a buffered command. No document statement is tested. No served-line class search has been made for this entry.
+*Applicability:* as EF-323, arm Z part Z2 (log `headless_261215-160333`, L145-L154).
+*Coverage:* rows `m0 m1 dt`: arm (`XINIT` 1000, `XCONT` 64 buffered, then `XINIT` 64) `0 1 72`; + leg (`XINIT` 40, `XCONT` 64 buffered, no second `XINIT`) `0 1 80`; − leg (`XINIT` 1000, `XCONT` buffered, no second `XINIT`) `0 0 1040`; reference (a lone `XINIT` 64 from idle) `0 0 72`. **The buffered `XCONT`'s fate was not read:** the arm's dt less the lone `XINIT` 64's is 0 (a printed value; no D2 shows a run of the buffered command would be seen there), so it is not read as an absence. **not tested:** an XMT raised later than the read (about 44 clocks after the second `XINIT`), other counts and times.
+*Controls:* + leg (m1 = 1) and − leg (m0 = m1 = 0, dt 1040 above the 80 control) held; control (every Z2 row ran out on XFI within the limit, 1000 + 64 rollovers outlast 40 + 64) held; D2: the arm's m0 = 0 in every run; log whole (as EF-323).
+*Support:* single load, 3 fresh-cog runs, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation RAISES-XMT · conformance not applicable
+*Status:* accepted
+*How proven:* arm Z part Z2 (answers VO-J-132); `BV-06.md` §6, §9.6; `BV-06-second-read.md` §5; log L145-L154 (verdict L153).
+*Result:* `Z2 arm, XINIT 1000, XCONT 64 buffered, then XINIT 64: m0 m1 dt 0 1 72` (L145); `Z2 reference, a lone XINIT 64 from idle (m0 not read): m0 m1 dt 0 0 72` (L148); `VERDICT g3-21 Z2 XINIT while a command is buffered: RAISES-XMT - XMT read set after an XINIT given while a command was buffered, every run` (L153).
+
+### EF-329 · The 16 rollovers between a 16-rollover and a 32-rollover command took 16 clocks at `SETXFRQ $8000_0001` (as at `$8000_0000`), 21 clocks at `$A000_0000` and 32 clocks at `$C000_0000`; at `$FFFF_FFFF` no XFI came within the 20,000-clock limit — `CONFIRMED`
+*KB:* `language/pasm2/setxfrq.yaml`; `architecture/streamer/nco-timing.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent for these values. The Silicon Doc's multiplier text (`silicon-doc-text.txt:1294-1303`) lists values up to `$8000_0000` only, and the served `setxfrq.yaml` gives a multiplier of D / `$8000_0000`; no document names the behaviour above `$8000_0000`, and the program names no expected class for these four values. No served-line class search has been made for this entry.
+*Applicability:* as EF-323, arm Z part Z3 (log `headless_261215-160333`, L155-L164).
+*Coverage:* D = dt(32 rollovers) − dt(16): `$8000_0000` 26 and 42, D 16; `$4000_0000` 42 and 74, D 32 (the + leg); `$8000_0001` 26 and 42, D 16; `$A000_0000` 31 and 52, D 21; `$C000_0000` 41 and 73, D 32; `$FFFF_FFFF` `19967!` and `19967!` (a wait at its limit in every run; D printed `0!`, not a reading). Steps 1 / 0 on every row that did not time out. `$C000_0000` giving the same D as `$4000_0000` is printed and not explained. **not tested:** other values above `$8000_0000`, more than 32 rollovers.
+*Controls:* + leg (D at `$4000_0000` 32 > 16) held; − leg (`$8000_0000` with data `$FFFF_FFFF`, D 16) held; control (the `$8000_0000` and `$4000_0000` rows ran out on XFI within the limit, 32 rollovers outlast 16) held; log whole (as EF-323).
+*Support:* single load, 3 fresh-cog runs, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation SAME-RATE (`$8000_0001`), SLOWER (`$A000_0000`, `$C000_0000`), NO-XFI-IN-WINDOW (`$FFFF_FFFF`) · conformance not applicable
+*Status:* accepted
+*How proven:* arm Z part Z3 (answers VO-J-132); `BV-06.md` §6, §9.7; `BV-06-second-read.md` §5; log L155-L164 (verdicts L161-L164).
+*Result:* `Z3 dt for 16 and 32 rollovers, and D = their difference: $8000_0000 26 42 D 16; $4000_0000 42 74 D 32; $8000_0001 26 42 D 16; $A000_0000 31 52 D 21; $C000_0000 41 73 D 32; $FFFF_FFFF 19967! 19967! D 0!;` (L155); `VERDICT g3-21 Z3: SETXFRQ $A000_0000: SLOWER (16 rollovers in 21 clocks against 16)` (L162); `VERDICT g3-21 Z3: SETXFRQ $FFFF_FFFF: NO-XFI-IN-WINDOW (a wait reached its limit, LIM clocks, in every run)` (L164).
+
+### EF-330 · In pulse/cycle output (`%00100`) with X = `$0002_0003` (base period 3, compare 2) and Y = 8 on P4, each three-clock base period is high on its first clock and low on the other two (1-0-0), eight periods, in 10 of 10 fresh-cog runs — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml` (`:27`, `:84`, `:90`).
+*Kind:* conformance · characterization
+*Relation to the documents:* **contradicts** the served page at `smart-pin-00100-pulse-cycle-output.yaml:27`, `:84` and `:90`, which give the pattern "0-0-1" for X = `$0002_0003` (F-737). It agrees with the Silicon Doc's counting rule (`silicon-doc-text.txt:3972`, `:3974`) and contradicts its worked example "0-0-1 (repeat)" (`silicon-doc-text.txt:3980`). It answers E-097 and G-051 for this X only.
+*Applicability:* `test-bv-07-pulse-order` Group A `.bin` 16,819 bytes SHA-256 `2099fd515e9111ab0924949edd8c7441334476487e963646cf8aaef61e2fec9d` (the container file `bench/build/test-bv-07-pulse-order.bin`; its size equals `run-summary.md` for the 16:02 build and it is byte-identical to a rebuild of source commit `19258cef2` with `pnut-ts` v1.55.13 `-d`), log `headless_261215-160335`, 2026-12-15 16:03. Pins P4 (the pulse pin) and P5 (reads P4 through its relative −1 A input), nothing attached, no wire on any pin used. Rev C P2 Edge, one board (N = 1), 200 MHz, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load.
+*Coverage:* 10 fresh-cog runs, each a 256-sample streamer capture (lane 0 = P4's IN, lane 1 = P5 = P4's pad); the ARM pad ones are at samples 105, 108, 111, 114, 117, 120, 123 and 126 in every run, the frame is samples 105..128, the eight periods read `100` each, no pad 1 from sample 129 on or before 105. D (flag rise less last pad 1, less the flag-to-pad lag) is 3, which RULE needs and EXAMPLE (1) would not give. Two routes reach the same reading: through the flag lane and the run's own reference train, and pad lane against pad lane (the ARM train's first 1 is at sample 105, the same sample as the always-high reference train's first 1). **One combination is not excluded by any control and has no evidence:** an EXAMPLE chip whose ARM train started 2 clocks earlier than the reference's, together with a flag marking the last pad fall instead of the counter's end; the re-run that would exclude it (X = `$0001_0003`) was not made. **Scope:** one X, one Y (not VO-J-091's Y = 1,000, which the design replaced), one WYPIN phase against the base counter; nothing about other compare values or base periods. **not tested:** X with compare 1 or more, other base periods, a WYPIN at other phases.
+*Controls:* K0 to K9 held (`failed controls: 0`, L166): every capture ran out; plain-pin edges 1 / 1 and equal samples; a DRVH k clocks later moves both lanes' edge by exactly k (103..110); a 1:1 NCO alternates one sample; the reference train holds 24 ones; the reference's flag-to-pad lag is −5 in every run and the ARM end equals the reference's fall (129); the words equal their hand-decoded constants (L42). Log whole: `--- end of report: 160 lines above ---` (L181), 160 counted, no `[CUT]`, `=== END ===` L182.
+*Support:* 10 runs of one condition, all identical (stability, not coverage, §1.5.5); the report of the pilot run of 2026-12-02 (same source) equals this run's first 161 lines byte for byte, which adds no independence; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation READING-RULE, RULE in 10 of 10 runs (EXAMPLE 0, NEITHER 0) · conformance agrees with the rule (`:3972`, `:3974`), disagrees with the example (`:3980`)
+*Status:* accepted
+*How proven:* arm A of the test program (answers VO-J-091; the design ran Y = 8 and 10 fresh-cog runs with a flag anchor); `BV-07.md` §1 to §3, §7.1; `BV-07-second-read.md` §2, §3; log `headless_261215-160335`, report L21-L180 (per-run lines L169-L178, count L179, verdict L180).
+*Result:* `VERDICT VO-J-091: READING-RULE - with X = $0002_0003 each base period reads 1-0-0, high on its first clock (the rule, silicon-doc-text.txt:3972, :3974)` (L180); `RULE 10 ; EXAMPLE 0 ; NEITHER 0` (L179).
+
+### EF-331 · In pulse/cycle output with X = `$0000_0003` (compare 0) on P4, Y = 8 held the pad high for 24 clocks and Y = 9 for 27, from the same start sample (105): whole base periods from a period boundary, at this WYPIN phase — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml`.
+*Kind:* characterization (a by-product of the controls of EF-330)
+*Relation to the documents:* no document statement is tested. No served-line class search has been made for this entry.
+*Applicability:* as EF-330 (controls K4 and K7, REF and REF9 trains).
+*Coverage:* REF (Y = 8): pad rise 105, fall 129, 24 ones, 2 pad edges; REF9 (Y = 9): pad rise 105, fall 132, 27 ones; in all 10 runs, windows printed over samples 72..167. The train starts at a period boundary at this one WYPIN phase. Low weight: the arm was built as a control for EF-330 and not as a question of its own. **not tested:** other WYPIN phases, other Y, other compare values.
+*Controls:* as EF-330 (K4 allows 24 to 27 ones and 24 was read; K7 reads 27); log whole.
+*Support:* 10 runs of one condition, identical; re-derived by two readers.
+*Verdicts:* execution completed · observation 24 and 27 high clocks · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-07.md` §2 (K4, K7), §7.2; `BV-07-second-read.md` §1; log `headless_261215-160335`, REF and REF9 lines of the report.
+*Result:* K4: one pad run 105..128, 24 ones; K7: 27 ones, fall 132 = 129 + 3 (printed in the K4 and K7 control lines of the report; `failed controls: 0`, L166).
+
+### EF-332 · In pulse/cycle output the IN flag of P4 rose 5 samples before the pad fell at the end of the train (the flag at sample 124 and the pad's fall at 129 for 8 periods; 127 and 132 for 9 periods), in 10 of 10 runs; a plain pin's own IN and its pad edged on the same sample — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested. No served-line class search has been made for this entry.
+*Applicability:* as EF-330 (controls K1, K2, K5, K7, K8).
+*Coverage:* the lag L = flag rise − pad fall is −5 in the reference train (8 periods) and in the 9-period train, and the ARM train's flag rise (124) equals the reference's (K8: the flag does not move with X[31..16]). **Low weight, and narrower (second read):** this is the flag lane's and the pad lane's path delay on this rig, measured against the reference train's end; it is not an absolute statement about the flag and not a property of the mode until the pad path's own share is separated. Whether the 5-sample lead belongs to the reference train alone was not checked. **not tested:** other modes (EF-335 reads other modes), other X.
+*Controls:* K1 and K2 (plain pin: pad and flag edge at the same sample, 103..110) held; K5 (L = −5 identical in all 10 runs) held; K7 (9 periods give L = −5 again, flag moving +3 with Y + 1) held; K8 held; log whole.
+*Support:* 10 runs of one condition, identical; re-derived by two readers.
+*Verdicts:* execution completed · observation L = −5 · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-07.md` §2 (K5, K7), §3, §7.3; `BV-07-second-read.md` §1, §4.3; log `headless_261215-160335`, report L21-L180.
+*Result:* L = flag rise − pad fall = 124 − 129 = −5 (8 periods) and 127 − 132 = −5 (9 periods) in every run (K5 and K7 control lines; `failed controls: 0`, L166).
+
+### EF-333 · A pulse/cycle (`%00100`) or transition (`%00101`) pin (X = 3, 4, 5, 7, 12; Y = 1) started by `DIRH` at rel 64 begins its train on the grid rel = 65 + nX, in both modes alike; a `WYPIN` at rel 128 + o (o = 0 .. 2X − 1) starts it at the first grid point after the `WYPIN`, 1 to X clocks later: SYNCED in 10 of 10 rows, 3 of 3 runs each — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml`; `architecture/smart-pins/smart-pin-00101-transition-output.yaml`.
+*Kind:* characterization
+*Relation to the documents:* transition: agrees with the Silicon Doc's free-running base-period grid (`silicon-doc-text.txt:3991`, `:3993`, as the program's verdict text states). Pulse/cycle: `:3972` is silent on a counter that runs from the end of reset; this result shows the same grid. No served-line class search has been made for this entry.
+*Applicability:* `test-bv-08-output-mode-timing` re-run 3 `.bin` 38,379 bytes SHA-256 `47b9762fb3a5c2227296d08a758c7ea13ab8c2b93af86417f375730c125dddeb` (the container file `bench/build/test-bv-08-output-mode-timing.bin`; its size equals `run-summary.md` for the 21:37 build and it is byte-identical to a rebuild of source commit `61058d90` with `pnut-ts` v1.55.13 `-d`), log `headless_261215-213844`, 2026-12-15 21:38. Pins P4 to P7 only (the printed PINS line, L23), nothing attached, the P0 to P2 wire reaches no pin used. Rev C P2 Edge, one board (N = 1), 200 MHz, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load.
+*Coverage:* arm W, rows L67-L103. `DIRH` (a `DRVL`) at rel 64, `WYPIN` Y = 1 at rel 128 + o; R(o) is the rel of the pad's first rise. Pulse and transition give the same R lists: X 3 `131 131 131 134 134 134`; X 4 `129 133 133 133 133 137 137 137`; X 5 `130 130 135 135 135 135 135 140 140 140`; X 7 `135` × 7 then `142` × 7; X 12 `137` × 9, `149` × 12, `161` × 3. R(o + X) = R(o) + X, R never falls, every R is on one residue mod X, and (R(0) − 64) mod X is 1 at every X. The Y = 0 rows (X = 12, o = 0) have no pad or IN edge; the D2 rows (Y = 1) rose at 137. The lead (1 to X) carries the `WYPIN`'s frame against `DRVH`'s, which is not measured. **not tested:** the base period 100 of VO-J-096's own text, a `WYPIN` during a running train, pulse with X[31..16] > 0, Y above 1.
+*Controls:* arm K held (a `DRVH` at marker + 64 + d reads rel 64 + d on lanes 0 and 1 for d = 0..3, marker at sample 39, the release row one sample later, direct reads after the capture `111`); twin and release-twin steps 1 / 0 on every row; + leg and − leg held (L90, L91). The hub overwrite that stopped the re-run 2 run (`headless_261215-181109`) did not recur: the pointer, capBuf and hub dumps (L25-L28, L45-L53, L215-L218) are clean; this run does not say which co-change of the engine edit cured it, and no claim is made about it. Log whole: `--- end of report: 199 lines above ---` (L220), 199 counted, no `[CUT]`, `ENGINE HANG` or `RIG FAIL`, `=== END ===` L221; coverage 798 of 798 rows, 2,394 engine runs.
+*Support:* single load, 3 fresh-cog runs per row, all agreeing, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation SYNCED for pulse and transition at every X · conformance agrees with `:3991` for transition
+*Status:* accepted
+*How proven:* arm W (answers VO-J-096, with the base period 100 not run); `BV-08-rerun3.md` §4, §16.1; `BV-08-rerun3-second-read.md` §3 (W), §5; log `headless_261215-213844`, L67-L103 (verdicts L94-L103).
+*Result:* `VERDICT VO-J-096 / g1 W pulse X=3: SYNCED - the train starts on a grid of the base period that the WYPIN does not move` (L94) through `X=12` (L98); `VERDICT VO-J-096 / g1 W transition X=3: SYNCED - the train starts on the free-running base-period grid (agrees with SD:3991, :3993)` (L99) through `X=12` (L103).
+
+### EF-334 · In NCO frequency (`%00110`) at base periods 1, 2, 4 and 16, the pad's first rise is at rel 65, one clock after `DIRH`, whether the pin was set up with phase `$7FFF` (one add sets Z[31]) or with phase `$8000` written in reset (Z[31] already set) — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested. No served-line class search has been made for this entry.
+*Applicability:* as EF-333, arm N (log `headless_261215-213844`, L105-L118).
+*Coverage:* for X = 1, 2, 4, 16: N7 (phase `$7FFF`, Y `$0001_0000`) R = 65; N8 (phase `$8000`, Y 1) R = 65, its pad low at sample 0; N0 (phase 0) no pad edge; no IN in any row. a(X) = R(N7) − 64 = 1 at every X. **Narrower (second read):** the program's class WAITS-FOR-ADD is filed, but the first add is also the earliest clock any pad edge appears in the whole program (arm W's smallest lead is also 1), so the arm could not have printed BEFORE-ADD at these X. It excludes "the pad shows Z[31] at `DIRH`'s own clock" and does not separate "the pad waits for the first add" from "the pad is a register one clock behind `DIRH`". **not tested:** a first add later than the end of reset.
+*Controls:* + leg (N7 rises at every X) and − leg (N0 has no edge; D2: N7 rose) held; steps 1 / 0 on both triples; arm K held; log whole (as EF-333).
+*Support:* single load, 3 fresh-cog runs per row, all agreeing, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation WAITS-FOR-ADD (class), narrowed as above · conformance not applicable
+*Status:* accepted
+*How proven:* arm N (answers VO-J-133); `BV-08-rerun3.md` §5, §16.2; `BV-08-rerun3-second-read.md` §3 (N), §5; log L105-L118 (verdicts L115-L118).
+*Result:* `VERDICT g2 20 N X=1: WAITS-FOR-ADD - the pad shows Z[31] only from the first add` (L115) and the same for X = 2, 4, 16 (L116-L118).
+
+### EF-335 · The IN flag of a pulse/cycle, transition or sawtooth pin first rises 5 clocks before the pad edge that P5 reads (pulse/cycle 132 and 137, transition 128 and 133, sawtooth 140 and 145 for `WYPIN` at 132 and at 140), and that of an NCO frequency pin 1 clock before (136 and 137); a filtered reader adds 3 clocks in every set — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml`; `architecture/smart-pins/smart-pin-00101-transition-output.yaml`; `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`; `architecture/smart-pins/smart-pin-01001-pwm-sawtooth.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested. Related to EF-267 (a filt0 lane delayed N + 1 clocks, here 3; EF-095's value). No served-line class search has been made for this entry.
+*Applicability:* as EF-333, arm I (log `headless_261215-213844`, L120-L136).
+*Coverage:* F is the rel of IN's first rise (the capture's lane 0), P the paired pad edge on P5; lag = P − F: pulse/cycle 5, transition 5, NCO frequency 1, sawtooth 5 and 5. The filtered row's lag less the row's is 3 in all five sets (lags 8, 8, 4, 8, 8). P7's P equals P5's in the row, the twin and the release twin (0 / 0 / 0). Cross-check from arm P: a transition train at X 4 started by a `WYPIN` at rel 128 has IN's first rise at 132 (Y = 3) and 136 (Y = 4), 5 before the last pad edge; the pad edges at 137 and 141 are derived from the 4-clock spacing and not printed (second read). **The flag path is not calibrated against the read path:** F is a smart pin's flag as the capture samples it, P a read state through relative-A routing; the lags differ by mode (5, 5, 1, 5) and a single constant offset does not explain that, but an offset of up to the smallest lag (1 clock) is not excluded for any mode, and for the NCO row the whole reading could be that offset. **not tested:** other X, Y and modes; the flag path against the read path.
+*Controls:* + leg and − leg held (L128, L129); arm K's filtered row (lane 1 three samples after lane 0, lane 3 on lane 0's sample) held; steps 1 / 0 on every F and P; log whole (as EF-333).
+*Support:* single load, 3 fresh-cog runs per row, all agreeing, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation AHEAD in every mode, lags 5, 5, 1, 5 · conformance not applicable
+*Status:* accepted
+*How proven:* arm I (answers VO-J-134); `BV-08-rerun3.md` §6, §16.3; `BV-08-rerun3-second-read.md` §3 (I), §4.4; log L120-L136 (verdicts L132-L135).
+*Result:* `VERDICT g2 21 I pulse/cycle: AHEAD - IN rises before the pad edge P5 reads` (L132), `I transition` (L133), `I NCO frequency` (L134), `I sawtooth (both sets)` (L135).
+
+### EF-336 · A `WXPIN` to a running transition or pulse/cycle pin (X 8 → 2) let the base period under way finish on the old grid (nine consecutive `WXPIN` clocks gave one step of 6 and eight of 0); a running NCO frequency pin (X 16 → 8) showed the same pad-edge clock, 321, over 32 consecutive `WXPIN` clocks, with the new period in force at that edge (E2 − E = 8) — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml`; `architecture/smart-pins/smart-pin-00101-transition-output.yaml`; `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`; `language/pasm2/wxpin.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested. No served-line class search has been made for this entry.
+*Applicability:* as EF-333, arm G (log `headless_261215-213844`, L138-L163).
+*Coverage:* transition (X 8 → 2, Y = 24) E(w), w = 0..8: `223 229 229 229 229 229 229 229 229`, steps `6 0 0 0 0 0 0 0` (6 = 8 − 2); pulse/cycle (X 8 → 2, Y = 12): `201 207 207 …`, the same steps; 27 rows each (9 w × 3 runs). NCO frequency (X 16 → 8, phase 0, Y `$8000_0000`), w = 0..31: E = 321 at every w, E2 − E = 8 at every w, phase (E(0) − 64) mod 8 = 1 (the grid origin of EF-333); 96 rows. **Narrower (second read), reduced strength for the NCO:** the old period was not shown in force before the `WXPIN` in any NCO row (0 of 96, against 27 of 27 for transition and for pulse/cycle), so for the NCO this entry says the edge clock did not move with the `WXPIN`'s clock and the new period was in force at the first edge read; it does not say the NCO finished its period on the old grid. The raw NCO pad edges before the `WXPIN` are not printed. **not tested:** other X pairs, a `WXPIN` frame offset against `DRVH`'s.
+*Controls:* + legs (the no-`WXPIN` transition row has exactly 24 pad edges, 8 apart; the no-`WXPIN` pulse row has 2 pad edges, high for 96; the NCO with Y = 0 and a `WXPIN` of phase `$8000` rises) and − legs (Y = 0 with a `WXPIN`: no pad edge in transition or pulse; NCO phase 0: none) held; steps 1 / 0 on every row of T and P and on E and E2 of the NCO; log whole (as EF-333).
+*Support:* single load, 3 fresh-cog runs per row, all agreeing, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation FINISHES-PERIOD (transition, pulse/cycle, NCO frequency; for the NCO the second half, "the new grid is set by the old one", is not shown) · conformance not applicable
+*Status:* accepted
+*How proven:* arm G (answers VO-J-135 and VO-J-136); `BV-08-rerun3.md` §7, §13.1, §16.4; `BV-08-rerun3-second-read.md` §3 (G), §4.1, §5; log L138-L163 (verdicts L160-L162).
+*Result:* `VERDICT g5 11 G transition: FINISHES-PERIOD - the base period under way runs out on the old period` (L160); `g5 11 G pulse/cycle` (L161); `VERDICT g5 6 G NCO frequency: FINISHES-PERIOD - the new grid is set by the old one` (L162; narrowed as above).
+
+### EF-337 · `DIRL` on a running NCO frequency or NCO duty pin (X 16, Y `$8000_0000`, phase 0) keeps Z[31:16]: the first IN rise after `DIRH` read E = 316 for `DIRL` clocks 0..15 and E = 300 for 16..31 in both modes (a fresh pin reads 316, a preset phase `$8000` reads 300) — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00111-nco-duty.yaml` (`:26`); `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`; `architecture/smart_pins.yaml` (`:475`, `:476`).
+*Kind:* conformance · characterization
+*Relation to the documents:* for NCO duty **contradicts** `smart-pin-00111-nco-duty.yaml:26` ("During reset (DIR=0), Z is set to zero") and `smart_pins.yaml:476` ("Z set to zero"), as the Silicon Doc's `:4031` does (F-743; also a SOURCE-ERRATA candidate for `:4031`). For NCO frequency `silicon-doc-text.txt:4014` ("Z[15:0] set to zero") is silent on Z[31:16]; `smart_pins.yaml:475` also states that Parallax's documents give Z, all of it, as set to zero during reset, and this result reads against that clause for Z[31:16]. Related to EF-232 (a phase written in reset is in force after `DIRH`; a different sequence).
+*Applicability:* as EF-333, arm Z (log `headless_261215-213844`, L165-L178).
+*Coverage:* E(dl) for dl = 0..31, the IN's first rise at or after rel 288: `316` for dl = 0..15, `300` for dl = 16..31, identical for frequency and duty; FRESH E = 316, PRESET E = 300, NEG (Y = 0) no IN edge; E changes exactly twice around the sweep, E(dl + 16) differs from E(dl) for every dl < 16, and the 16-clock difference is one add of X = 16. KEPT would give the two-block shape; ZEROED would read 316 for all 32 rows. The first three pad edges are spaced 16 in 96 of 96 rows. ZEROED would not separate a Z cleared by `DIRL` from a Z[31:16] reloaded from X[31..16] (0 in every row); that does not arise here. **not tested:** other X, Y and phases, a reset shorter or longer than 65..96 clocks, a base-period counter kept over `DIRL` (other E values, none seen).
+*Controls:* + leg (E(PRESET) 300 < E(FRESH) 316) held; − leg (NEG has no IN) held; steps twin / release 1 / 0 on all 32 rows and the references; PRESET's pad low at sample 0; D2 (three or more first-run pad edges in every row) arose; log whole (as EF-333).
+*Support:* single load, 3 fresh-cog runs per row, all agreeing, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation KEPT in both modes · conformance contradicts `silicon-doc-text.txt:4031` and the served duty line; NCO frequency: `:4014` silent on Z[31:16]
+*Status:* accepted
+*How proven:* arm Z (answers VO-J-137); `BV-08-rerun3.md` §8, §16.5; `BV-08-rerun3-second-read.md` §3 (Z); log L165-L178 (verdicts L176, L177).
+*Result:* `VERDICT g3 19 Z NCO frequency: KEPT - Z[31:16] survives the DIRL (SD:4014 is silent on Z[31:16])` (L176); `VERDICT g3 19 Z NCO duty: KEPT - Z[31:16] survives the DIRL (against SD:4031: Z set to zero in reset)` (L177).
+
+### EF-338 · `RQPIN` and `RDPIN` of a transition pin (X = 4) returned `$0000_0001` with C = 0 after a Y = 3 train (pad ending high), after a Y = 4 train (pad ending low) and with no train at all; `RQPIN` left IN set and `RDPIN` cleared it — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00101-transition-output.yaml`; `language/pasm2/rdpin.yaml`; `language/pasm2/rqpin.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested. No served-line class search has been made for this entry.
+*Applicability:* as EF-333, arm P (log `headless_261215-213844`, L180-L190).
+*Coverage:* transition X 4, `DIRH` at 64, `WYPIN` at 128. Y = 3: Z1 = Z2 = Z3 = `$0000_0001`, C 000, IN1 1, pad 1, IN2 0, 3 pad edges from 129, IN rose once at 132. Y = 4: the same Z values and C, pad 0, 4 pad edges from 129, IN at 136. No `WYPIN`: Z1 = Z2 = Z3 = `$0000_0001`, IN1 0, no edges. The gap row (Y = 3, `RDPIN` first at the same 4-clock gap): the same Z values, IN1 0. The value is not tied to a train at all. **not tested:** Z during a train, other counts, pulse/cycle's Z, what C means (C = 0 in all three reads).
+*Controls:* + leg (`RDPIN` acknowledges: IN2 = 0 in Y = 3 and Y = 4) and − leg (`RQPIN` does not: IN1 = 1 in both) held; D2: the gap row's IN1 = 0; controls (3 and 4 pad edges, pad high and low, one IN rise) held; log whole (as EF-333).
+*Support:* single load, 3 fresh-cog runs per row, all agreeing, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation FIXED-VALUE (`$0000_0001`) · conformance not applicable
+*Status:* accepted
+*How proven:* arm P (answers VO-J-138); `BV-08-rerun3.md` §9, §16.6; `BV-08-rerun3-second-read.md` §3 (P); log L180-L190 (verdict L189).
+*Result:* `VERDICT g5 20 P transition RQPIN after a train: FIXED-VALUE - Z1 is the same after a train ending high and one ending low (printed above)` (L189).
+
+### EF-339 · A sawtooth pin (`%01001`) with frame count 0, Y = 0 and base period 1 produced 3 highs, counted by a neighbouring totalizer on P7 from rel 64 to a read at rel 204,800 (the train started at rel 128, 3 frame ends of 65,536 clocks); with frame 8 and Y = 0 it produced none — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-01001-pwm-sawtooth.yaml` (`:77`).
+*Kind:* conformance · characterization
+*Relation to the documents:* **contradicts** the served page at `smart-pin-01001-pwm-sawtooth.yaml:77` ("Y=0 produces constant low output") and the Silicon Doc's `:4065` ("a zero will always output a low"), at frame count 0 (F-744); at frame 8 the line held (0 highs). The triangle line `:78` was not tested.
+*Extends:* EF-100 (a zero frame count X[31:16] acts as 65,536 in PWM sawtooth: EF-100 measured the frame time between IN rises). This entry adds the output at Y = 0 with that frame count. EF-100 is not edited.
+*Applicability:* as EF-333, arm S (log `headless_261215-213844`, L192-L203).
+*Coverage:* P7 counts P4's pad highs from rel 64 to its read at rel 204,800; P4 started at rel 128. S81 (frame 8, Y 1): 25,584 highs and 12,790 frame ends (204,672 / 8 = 25,584); S80 (frame 8, Y 0): 0 highs; S00 (frame 0, Y 0): 3 highs, 3 frame ends; S01 (frame 0, Y 1): 7 highs, 3 frame ends (printed only, not explained). **The count holds no time:** where in the frame a high falls is not measured, so 3 highs in 3 frames cannot be told from a start-up burst of 3; the highs are the pad's only if P7's count reads the pad as the pin drives it. **not tested:** Y above 1, PWM triangle, a `WXPIN` with a new frame mid-frame, the time of the highs.
+*Controls:* + leg (S81 in 25,576..25,600) held; − leg (S80 = 0) held; control (S00 and S01 saw 3 frame ends, as EF-100's 65,536 gives 204,672 / 65,536 = 3.1; D2: S00 saw at least 2 frame ends) held; log whole (as EF-333).
+*Support:* single load, 3 fresh-cog runs per row, all agreeing, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation GOES-HIGH (3 highs) · conformance contradicts `silicon-doc-text.txt:4065` at frame 0
+*Status:* accepted
+*How proven:* arm S (answers VO-J-093); `BV-08-rerun3.md` §10, §13.2, §16.7; `BV-08-rerun3-second-read.md` §3 (S), §4.2; log L192-L203 (verdict L201).
+*Result:* `VERDICT VO-J-093 / g5 5 S frame 0, Y = 0: GOES-HIGH - highs counted (the count and frame ends above)` (L201).
+
+### EF-340 · On P8 in NCO frequency (`WRPIN` `$004C`) set in reset (X 1, Y `$4000_0000`), a second `WRPIN` of `$004F` or `$0041` (D[0] = 1) left NCO frequency in force (64 ones and 63 edges in 128 samples), where `$004E` (D[0] = 0) switched to NCO duty (32 ones) and an `AKPIN` left it; the same `$004F` to a running pin left it too, in 3 of 3 runs — `CONFIRMED`
+*KB:* `language/pasm2/wrpin.yaml`; `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`; `architecture/smart-pins/smart-pin-00111-nco-duty.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested. Compared with EF-011, EF-012, EF-097 and EF-232: none tests a second `WRPIN` with D[0] = 1 (EF-012 is `WRPIN #0` on a running pin); no overlap, no conflict. No served-line class search has been made for this entry.
+*Applicability:* `test-bv-09-smart-pin-writes` re-run 2 `.bin` 35,303 bytes SHA-256 `16967d079d4b02c283fc69cadff895d83063be677f2506e156de982e89198a22` (the container file `bench/build/test-bv-09-smart-pin-writes.bin`; its size equals `run-summary.md` for the 18:09 build and it is byte-identical to a rebuild of source commit `f47e9e69` with `pnut-ts` v1.55.13 `-d`), log `headless_261215-181210`, 2026-12-15 18:12. Pins P8 to P11, nothing attached, no wire on any pin used. Rev C P2 Edge, one board (N = 1), 200 MHz, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load.
+*Coverage:* arm A, rows L54-L66, P8's class from ones and edges over 128 samples against P9's pad in the same capture: control (second write `$004C`) PERIOD-4 (64, 63); + leg (`$004E`) QUARTER-DUTY (32, 63); − leg (`AKPIN`) PERIOD-4; both arm words (`$004F`, `$0041`) PERIOD-4; the live `$004F` to a running pin PERIOD-4 (sub-reading). The class says only that the mode did not change to duty, not that nothing was latched. D2: P8's pad is 0 before the enable in every row (it would also read 0 for a floating-low pad; the + leg is what shows a second write on this path takes effect). **not tested:** other D[0] = 1 words (other mode, A, B, F or M bits), a held-back write that takes effect after a later `WRPIN` (none follows in these rows).
+*Controls:* arm K held (all four lanes of every k rise once at p0 + k = 431..434, c0 = 7 in −8..16; the single `DRVH` of P9 puts lanes 1 and 3 at 431 and lanes 0 and 2 never); + leg and − leg held; D2 shown (L64); log whole: `--- end of report: 146 lines above ---` (L167), 146 counted, no `[CUT]` or `RIG FAIL`, `=== END ===` L168; the words equal their hand-decoded values (L41-L42).
+*Support:* single load, 3 fresh-cog runs per row, one condition (the first run of 2026-12-15 16:03 read the same A rows identically: repeatability of one board, not an independent replication); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation MODE-NOT-WRITTEN · conformance not applicable
+*Status:* accepted
+*How proven:* arm A (answers VO-J-141); `BV-09-rerun2.md` §3 (A), §7.1; `BV-09-rerun2-second-read.md` §2; log L54-L66 (verdict L65).
+*Result:* `VERDICT g5-25 A: MODE-NOT-WRITTEN - both D[0] = 1 words left A in force` (L65).
+
+### EF-341 · On P8 after `WRPIN` of NCO frequency with X and Y written in reset, then `WRPIN #0`, a `WYPIN` `$4000_0000` (Y variant) or a `WXPIN` 1 (X variant) given with DIR low was not in force after the next `WRPIN` of NCO frequency and the other parameter's rewrite (the pad read the prelude's period, PERIOD-16 or PERIOD-8, not PERIOD-4); the same sequence without the `WRPIN #0` kept the write (PERIOD-4) — `CONFIRMED`
+*KB:* `language/pasm2/wrpin.yaml`; `language/pasm2/wypin.yaml`; `language/pasm2/wxpin.yaml`; `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested. Compared with EF-011, EF-012, EF-097 and EF-232: where the pin is in its mode at the write (the trailing-write row, no `WRPIN #0`) the write is kept, which agrees with EF-232 (a phase written with `WXPIN` while DIR is low is in force after `DIRH`) and EF-097 (a Y written while DIR is low in the counter modes is in force); the write that is lost needs the pin in mode 0 at the write, which neither entry covers, and EF-012 (`WRPIN #0` resets a running pin) is consistent with it. No conflict. No served-line class search has been made for this entry.
+*Applicability:* as EF-340, arm B (log `headless_261215-181210`, L68-L96).
+*Coverage:* prelude values: Y variant X 1, Y `$1000_0000` (PERIOD-16); X variant X 2, Y `$4000_0000` (PERIOD-8); the written value gives PERIOD-4 in both (X 1, Y `$4000_0000`). P8's class per row (Y variant, X variant): arm (prelude, `WRPIN #0`, write, `WRPIN` A, other write) PERIOD-16 (64, 15) and PERIOD-8 (64, 32); + leg (prelude, write) PERIOD-4 in both; − leg (arm sequence, then the prelude's value written last) PERIOD-16 and PERIOD-8; condition `WRPIN` A (prelude, write, `WRPIN` A) PERIOD-4 in both; condition off step (no write) PERIOD-16 and PERIOD-8; **trailing write (prelude, write, `WRPIN` A, other write, no `WRPIN #0`) PERIOD-4 in both**. The arm row and the trailing row differ only by the `WRPIN #0`. **Not separated:** a write dropped when given to a mode-0 pin, against a write accepted and then overwritten when `WRPIN` A re-establishes the saved X and Y (no row reads the pad between them). The trailing write carries the prelude's own value, so a re-latch of a *different* value from a shadow is not tested. **Scope:** NCO frequency only (VO-J-142 is answered for NCO frequency only), one X and Y pair per variant, `WRPIN #0` as the off step. **not tested:** other modes, other TT and DIR combinations.
+*Controls:* control (P9 equals the prelude's period and P8's pad is 0 before the enable in all six rows of each variant) held; + leg PERIOD-4 held; − leg equals the prelude's period held; D2 (off pin, OUT high, `DIRH`: FLAT-1, P8's IN 128 of 128) shown (L75, L82); arm K as EF-340; log whole.
+*Support:* single load, 3 fresh-cog runs per row, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation WRITE-NOT-IN-FORCE, Y variant and X variant (all four conditions) · conformance not applicable
+*Status:* accepted
+*How proven:* arm B (answers VO-J-142, NCO frequency only); `BV-09-rerun2.md` §3 (B), §7.2; `BV-09-rerun2-second-read.md` §3; log L68-L96 (verdicts L92, L96).
+*Result:* `VERDICT g3-18 B-Y: WRITE-NOT-IN-FORCE - the write did not survive WRPIN #0, the write and WRPIN A: P8 read PERIOD-16 …` (L92); `VERDICT g3-18 B-X: WRITE-NOT-IN-FORCE - … P8 read PERIOD-8 …` (L96).
+
+### EF-342 · After an `AKPIN`, `RDPIN`, `WYPIN` or `WXPIN` to a smart pin whose IN is high (long repository, pulse/cycle and NCO frequency), a `TESTP` started 2 clocks after the acknowledge read IN high, and one started 4, 5 or 6 clocks after read it low, in all 7 sets, 3 runs each — `CONFIRMED`
+*KB:* `language/pasm2/akpin.yaml`; `language/pasm2/rdpin.yaml`; `language/pasm2/wypin.yaml`; `language/pasm2/wxpin.yaml`; `language/pasm2/testp.yaml`; `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml`; `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml`; `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`.
+*Kind:* characterization
+*Relation to the documents:* the program's label LOW-AT-DOCUMENTED-POLL rests on the Silicon Doc's acknowledge text (`silicon-doc-text.txt:3845`, `:3847-3851` for the + leg); no document statement is separately tested. Compared with EF-097 and EF-015 (a `RDPIN` acknowledge restarts a `%10010` measurement): different mode and observable; no overlap. No served-line class search has been made for this entry.
+*Applicability:* as EF-340, arm C (log `headless_261215-181210`, L98-L115).
+*Coverage:* the seven sets are repository `AKPIN` and `RDPIN`, pulse `AKPIN`, `WYPIN` 0 and `WXPIN` 4, NCO `AKPIN` and `RDPIN`; probes at gaps 2, 4, 5, 6 read 1, 0, 0, 0 in every set (the gap is the clocks from the acknowledge to the `TESTP`'s start). Set 7 (`WRPIN $0000_0003` to the repository pin) behaves as an `AKPIN` (sub-reading ACKS-AS-AKPIN). The poll is the cog's own `TESTP`, with no capture frame. **not tested:** a `WRPIN` with D[0] = 0 in the poll (arm D of this program shows it acknowledging a running NCO pin), other gaps, other modes.
+*Controls:* + leg (repository `AKPIN`, probe at gap 24 reads 0, IN falls after the marker) and − leg (`RQPIN`, probe at gap 4 reads 1, IN never falls) held; control (K single held; the marker once at p0s, P9's IN and pad one edge each, the pre-`TESTP` 1, IN risen before the marker) held; arm K as EF-340; log whole.
+*Support:* single load, 3 fresh-cog runs per row, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation LOW-AT-DOCUMENTED-POLL in sets 0..6; HIGH-RIGHT-AFTER at gap 2 in all seven · conformance not applicable
+*Status:* accepted
+*How proven:* arm C (answers VO-J-143); `BV-09-rerun2.md` §3 (C), §7.3; `BV-09-rerun2-second-read.md` §4; log L98-L115 (verdict L113, sub-readings L114, L115). The program's header comment at `:289-291` ("every row writes X and Y before its mode reads them") is stale for this arm's NCO sets (the Y is written after `DIRH`); read the rows, not the comment.
+*Result:* `set 0 repository AKPIN: D = f - m in G2 G4 G5 G6 TW 19 19 19 19 20; steps 1/0; probes at gaps 2 4 5 6 1 0 0 0; …` (L99), the same probe string in sets 1..6 (L100-L105); `VERDICT g3-25 C poll: LOW-AT-DOCUMENTED-POLL - in sets 0..6 a TESTP after the acknowledge and one 2-clock instruction reads 0, and so do later ones` (L113).
+
+### EF-343 · The streamer's first low sample of P8's IN follows the acknowledge's target by a constant (D = f − m = 19 clocks in sets 0..6; the fall at sample 450 for a target of 448) for `AKPIN`, `RDPIN`, `WYPIN` and `WXPIN` in long repository, pulse/cycle and NCO frequency modes, with twin step 1 and release step 0 in every set — `CONFIRMED`
+*KB:* `language/pasm2/akpin.yaml`; `language/pasm2/rdpin.yaml`; `language/pasm2/wypin.yaml`; `language/pasm2/wxpin.yaml`; `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml`; `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml`; `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested. Compared with EF-097 and EF-015: no overlap. No served-line class search has been made for this entry.
+*Applicability:* as EF-340, arm C (log `headless_261215-181210`, L98-L115).
+*Coverage:* D = f − m is 19 in each of the G2, G4, G5 and G6 rows and 20 in the twin row, in all 8 sets (f 450, m 431 in each G4 row; the IN rise r is 99, 103 or 355 by mode); steps 1 / 0 in all 8; set 7 (`WRPIN $0000_0003`) reads D 19 as set 0. **The absolute offset is printed in the capture frame and not claimed:** f is a flag lane's fall and m a pad lane's rise from a `DRVH` of P9, so D mixes two lane types (the printed −5 against K single's frame); only the uniformity across sets is claimed. The m values of the G2, G5, G6 and twin rows are not printed (only D). **not tested:** a `WRPIN` with D[0] = 0, other modes and acknowledges.
+*Controls:* as EF-342 (+ leg: f 450 above m 431 and below 1024; − leg: f 1024, never falls); every G4 row good, no `*`; log whole.
+*Support:* single load, 3 fresh-cog runs per row, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation UNIFORM-LAG (D 19, sets 0..6) · conformance not applicable
+*Status:* accepted
+*How proven:* arm C (answers VO-J-143); `BV-09-rerun2.md` §3 (C), §7.4; `BV-09-rerun2-second-read.md` §4; log L98-L115 (verdict L112).
+*Result:* `VERDICT g3-25 C lag: UNIFORM-LAG - D = 19 in sets 0..6 (the fall against a DRVH of P9 alone issued at the acknowledge's target, K's p0s frame: -5 samples)` (L112).
+
+### EF-344 · A `WRPIN` of the pin's own word (the same mode, with A relative +1, or with filt0) to a running NCO frequency pin (X 1, Y `$0400_0000`) left P8's pad identical to an untouched P9's (0 of about 450 samples differ), acknowledged the pin (IN fell) and did not stop it (14 pad edges); a phase write in the same slot (`WXPIN $C000_0001`) moved the pad by 16 to 17 clocks (247 and 233 samples differed) — `CONFIRMED`
+*KB:* `language/pasm2/wrpin.yaml`; `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested; related to EF-012 (`WRPIN #0` resets a running pin; here the written word keeps the mode) and EF-232 (a phase write is in force). No served-line class search has been made for this entry.
+*Applicability:* as EF-340, arm D (log `headless_261215-181210`, L117-L141).
+*Coverage:* the three words `$004C` (own), `$1000_004C` (A relative +1) and `$0080_004C` (filt0): each row, twin and release twin fall −5 / −4 / −5 (steps 1 / 0), pads differ after 0, 14 edges, probe 0. + leg (`WXPIN $C000_0001`): pads differ after 247, shift −17, IN falls at −5; its twin 233, shift −16 (pad-compare resolution 1). The decision is differential, P8's pad against P9's untouched pad in one capture. **Scope:** X 1 and Y `$0400_0000` (a base period of one clock), so a restart of the base counter has nothing to show and the reading is about Z, the accumulator's phase; a restart that leaves Z and the base counter as they were is invisible. Three words, one mode. **not tested:** other X, Y and modes.
+*Controls:* every row's IN high 32 of 32 and lanes and pads equal before the command; control (NOP) and − leg (`RQPIN`): pads equal after, no fall (537 is the printed sentinel for no fall); + leg held; resolution shown (twin shift less + leg's shift = 1); arm K as EF-340; log whole.
+*Support:* single load, 3 fresh-cog runs per row, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation SAME-MODE-WRPIN-NO-RESTART (NO-PHASE-CHANGE in 3 of 3 words) · conformance not applicable
+*Status:* accepted
+*How proven:* arm D (answers VO-J-140); `BV-09-rerun2.md` §3 (D), §7.5; `BV-09-rerun2-second-read.md` §5; log L117-L141 (verdict L141).
+*Result:* `VERDICT g5-3 D: SAME-MODE-WRPIN-NO-RESTART - all three same-mode words left P8 in step with P9` (L141).
+
+### EF-345 · On NCO frequency with X 1 and Y `$0100_1234`, `RQPIN` returned `$0012_3400` (256 · Y mod 2^32) twice, 16 clocks apart and 31..37 and 47..53 clocks after the IN rise, then `$0024_6800` (512 · Y) after the next rise, and the same value again after `DIRL`: not the running accumulator — `CONFIRMED`
+*KB:* `language/pasm2/rqpin.yaml`; `language/pasm2/rdpin.yaml`; `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested; the program's sub-reading notes that `silicon-doc-text.txt:4008` with X 1 adds Y each clock, so a live accumulator would have moved by 16 · Y = 268,510,016 between the two reads. No served-line class search has been made for this entry.
+*Applicability:* as EF-340, arm E (log `headless_261215-181210`, L143-L166).
+*Coverage:* r1..r5 = `$0012_3400 $0012_3400 $0024_6800 $0024_6800 $0024_6800` (L145): r1 and r2 are about 31..37 and 47..53 clocks after the IN rise, where a live accumulator would have moved by about 34 · Y = `$2202_6AE8` (mod 2^32); r2 − r1 = 0; r3 after the next rise; r4 after `DIRL` equals r3 (KEPT-THROUGH-RESET) and r5 (`RDPIN` in reset) equals r4. 256 · Y mod 2^32 = `$0012_3400` and 512 · Y mod 2^32 = `$0024_6800` exactly; the C flags equal bit 31 of each value. The mechanism ("a result register loaded at the overflow") is an interpretation; the class says only r1 = r2 and r3 differs after a rise. **Not filed here:** the survival of the result register across rows (printed only, outside every class) goes to a new verification-opportunity row, VO-J-177. **not tested:** other X and Y; PWM sawtooth and pulse, which the program prints without a verdict.
+*Controls:* the preset `$C0DE_0001` was written with DIR high and read back (taken, every run), and r1 differs from it (the row overwrote it); + leg (the same read sequence on a long repository: r1 = r2 = `$1234_5678`, r3 = `$9ABC_DEF0` after a `WXPIN`) held; − leg (Y 0: r1 = r2 = the row's preset) held; control (the poll saw the IN rise, i3 = 1, at least 2 pad edges to r3) held; D2 (i2 = 0 in every run: IN lowered by the acknowledge, still low after r2) shown; arm K as EF-340; log whole.
+*Support:* single load, 3 fresh-cog runs per row, one condition (the first run of 16:03 read a stale register in the NCO − leg and pulse rows, which the re-run's preset removed; this entry rests on the re-run only); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation HELD-BETWEEN-RISES · conformance not applicable
+*Status:* accepted
+*How proven:* arm E NCO row (answers VO-J-139); `BV-09-rerun2.md` §3 (E), §7.6; `BV-09-rerun2-second-read.md` §6; log L143-L161 (verdict L155, sub-readings L156-L161). The header comment at `:289-291` is stale for this arm (the Y is written after `DIRH`).
+*Result:* `NCO freq X 1 Y $0100_1234 (polled): r1..r5 $0012_3400 $0012_3400 $0024_6800 $0024_6800 $0024_6800; …` (L145); `VERDICT g2-22 E NCO: HELD-BETWEEN-RISES - r1 = r2 with no rise between, r3 differs after a rise, every run` (L155); `SUB-READING g2-22 E NCO reset (not a gate): r4 against r3 KEPT-THROUGH-RESET; r5 (RDPIN) against r4 SAME` (L156).
+
+### EF-346 · In `%01111` (count highs) with X 0 and Y 0 and P12's A input high from before `DIRH`, `RDPIN` f clocks after `DIRH`'s start read 1 (the value read in reset) at f = 2, 4 and 5, then f − 4 from f = 5 on (2 at f 6, 15 at f 19, 404 at f 408, 900 at f 904); with A low it read 0 — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-01111-count-highs-optional-dec.yaml`; `language/pasm2/rdpin.yaml`; `language/pasm2/dirh.yaml`.
+*Kind:* characterization
+*Relation to the documents:* no document statement is tested. Compared with EF-097, EF-017, EF-138 and EF-015: EF-097 reads the effect of a Y written while DIR is low in the counter modes (`%01111` included) and not the count's start; EF-017, EF-138 and EF-015 are other cells and mechanisms; no overlap, no conflict. No served-line class search has been made for this entry.
+*Applicability:* `test-bv-10-counters` re-run 2 `.bin` 28,443 bytes SHA-256 `fe486faeafcc855dd97c733818a0675edbedd7655cac763efcf712ef27afb8cd` (the container file `bench/build/test-bv-10-counters.bin`; its size equals `run-summary.md` for the 18:09 build and it is byte-identical to a rebuild of source commit `f47e9e69` with `pnut-ts` v1.55.13 `-d`), log `headless_261215-181217`, 2026-12-15 18:12. P12 under test, P13 and P15 as stimuli (P8 and P9 repositories in arm R), nothing attached, no wire on any pin used. Rev C P2 Edge, one board (N = 1), 200 MHz, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load.
+*Coverage:* arm L, rows L46-L55: D(f) at f = 2, 4, 5, 6, 7 … 19 = 1 1 1 2 3 4 … 15; f 408 reads 404 (twin 404), f 409 reads 405; f 904 reads 900 (+ leg: no count lost or added over 899 clocks); A low reads 0 at f 2, 4, 904. The first f above the hold is 6 and the row before it is flat, so the first extra count is exact at f 6; at f 5 the hold and the law coincide (D(5) = 1 = 5 − 4), so the data do not tell a hold ending at f 4 from one ending at f 5. Z in reset with A high reads 1, equal to the hold (sub-reading RESET-Z-AS-SD). **not tested:** X > 0, Y[0] = 1, the other level modes, a read instant other than RDPIN's.
+*Controls:* CAP held (P13's pad reads 0 at f 2..8 and 1 at f 9..19, one change; a counted rise reads 1; stamps 4 at every good row; L40-L45); − leg (A low reads 0) and + leg (f 904) held; control (CAP, stamps paths 2, P13 as set before and after every row, P12's IN low in reset) held; twin equal on every row; log whole: `--- end of report: 102 lines above ---` (L123), 102 counted, no `[CUT]`, no `*` or `~` in the report range, `=== END ===` L124; the composed WRPIN words equal the hand-decoded ones (L39).
+*Support:* single load, 3 fresh-cog runs per row, one condition (the first run of 16:03 read the CAP, L and C3 lines identically: repeatability of one board, not an independent replication); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation COUNTS-AFTER-HOLD, exact, first counted f 6 · conformance not applicable
+*Status:* accepted
+*How proven:* arm L (answers VO-J-144); `BV-10-rerun2.md` §3 (L), §7.1; `BV-10-rerun2-second-read.md` §2; log L46-L55 (verdicts L54, L55).
+*Result:* `VERDICT g2-4 L: COUNTS-AFTER-HOLD, exact: first counted f 6; D(19) less 19: -4` (L54).
+
+### EF-347 · In `%01110` (count A edges; A = P13, driven by `DRVC`), a P13 rise started r clocks after `DIRH`'s start was not counted for r = −30 .. −7 (24 rows) and counted once for r = −6, −5, −4, −2, 2, 4 .. 15 and at r = 200; the first counted r is −6, exact (the row before it, −7, is one clock away) — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-01110-count-a-edges-optional-b-dec.yaml`; `language/pasm2/drvc.yaml`; `language/pasm2/dirh.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* no document statement is tested. No served-line class search has been made for this entry.
+*Applicability:* as EF-346, arm C part C1 (log `headless_261215-181217`, L56-L80).
+*Coverage:* r is the clocks from `DIRH`'s instruction start to `DRVC`'s instruction start (negative r puts the rise before `DIRH`). The sweep is r = −30 .. −4 every clock, then −2, 2, 4 .. 15: 41 rows; r = −3, −1, 0, 1 and 3 are not buildable. Counts: 0 for r = −30 .. −7 (24 consecutive rows), 1 for r = −6 .. 15 as built and at r = 200; release twins equal the rows. **Frame:** the pad reaches P12 about 7 to 10 clocks after `DRVC` starts (CAP's first `TESTP` that reads P13 high starts 9 clocks after), so the knee r = −6 is a rise arriving about 1 to 4 clocks after `DIRH`'s start; that is an inference from instruction-start frames that are not separately calibrated, and no class rests on it. **Not separated:** "the rise was not seen" from "the rise was counted and then cleared when `DIRH` took effect"; both read 0. **not tested:** other counter modes, X > 0, A and B routes other than P13, a falling-edge mode.
+*Controls:* + leg (a rise at r = 200 reads 1) and − leg (no rise reads 0) held (L63); control (stamps paths 8, CAP, pads) held (L65); the two-flat-rows requirement holds (24 uncounted rows before the knee); log whole (as EF-346).
+*Support:* single load, 3 fresh-cog runs per row, one condition; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation KNEE, first counted r −6 (exact) · conformance not applicable
+*Status:* accepted
+*How proven:* arm C part C1 (answers VO-J-146); `BV-10-rerun2.md` §3 (C), §7.2; `BV-10-rerun2-second-read.md` §3 (C1); log L56-L80 (rows L57-L58, verdict L68).
+*Result:* `VERDICT g2-24 C1: KNEE: first counted r -6, the r before it not counted -7, uncounted rows before it 24 (exact)` (L68).
+
+### EF-348 · In `%01111` (level count, X 0, Y 0, A = P13) a P13 rise started r clocks after DIRH's instruction start left the count read at frame 408 at 404 for every r from −30 to −6 (25 rows) and at 398 − r for every r from −5 to 15 and at r 200 (one count fewer per clock of r, no second step); the plateau equals the count of an A input already high at DIRH — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-01111-count-highs-optional-dec.yaml` (`:10-18` operation and timing, `:91-92` the Y order and the reset adder value); `architecture/smart-pins/smart-pin-01110-count-a-edges-optional-b-dec.yaml` (the edge mode this arm is read against; its arm C1 is EF-347 of the same run).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent. SD:3854 says only that once DIR is raised "the smart pin will begin operating"; SD:4142 gives the level count and SD:4151 the adder value Z holds in reset; no document gives the clock the count starts on, or what a level that rose shortly before or after DIRH counts (the program header's own search of the cited lines). Related to EF-097 (a Y written in reset is in force after DIRH; not this question). Group A's C2 knee was void (the arm then read the sweep's first row as the plateau) and was never filed; this entry rests on re-run 2 alone.
+*Applicability:* `test-bv-10-counters` re-run 2 `.bin` 28,443 bytes SHA-256 `fe486faeafcc855dd97c733818a0675edbedd7655cac763efcf712ef27afb8cd` (container file `bench/build/test-bv-10-counters.bin`, mtime 18:09:58 = the run's build; the size equals `run-summary.md` line 333; source `tests/test-bv-10-counters.spin2` at `f47e9e69`, `tests/` clean), log `headless_261215-181217`, 2026-12-15 18:12; Rev C P2 Edge (N = 1), 200 MHz, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load; P12 the pin under test (`%01111`, TT %00, output disabled), A = P13 (relative +1) driven by `DRVC` from the engine cog, P15 and P8/P9 unused in this arm; nothing attached, no wire (the manifest lists none); log whole (102 report lines claimed and counted, no `[CUT]`).
+*Coverage:*
+- r is the clocks from DIRH's instruction start to `DRVC`'s instruction start. Rows r = −30 .. −4 (every clock), −2, 2, 4 .. 15 (41 rows; r = −3, −1, 0, 1, 3 are not buildable, S:1343). Count 404 on r = −30 .. −6; 403 at −5, 402 at −4, 400 at −2, 396 at 2, 394 at 4, then 393 .. 383 at 5 .. 15; count + r = 398 on all 16 rows from −5 and at r 200 (198 + 200). The last row on the plateau (−6) and the first row off it (−5) are one clock apart, so the knee is exact; every release twin is the row + 1 (405 on the plateau).
+- The plateau equals arm L's D(408) = 404 measured in the same run at the same frame (arm L is EF-346). That is, a rise that arrives before the counting start gives the same count as an A that is already high.
+- The printed sub-reading "C2 LEVEL-KNEE less C1 KNEE: LATER-THAN-EDGE (1)" compares this arm's first costed r (−5) with the edge mode's first counted r (−6); this arm's last uncosted r is −6, the same r. Both readers read it as a bookkeeping offset, not a finding about the chip, and it is not claimed here.
+- The numbers are instruction-start offsets. The pad does not rise at `DRVC`'s start (the capture control shows the first TESTP that reads P13 high starts 9 clocks after it), so "the knee is a rise arriving a few clocks after DIRH" is an inference from frames not separately calibrated (both readers) and is not claimed.
+- **not tested:** other counter modes; X > 0; Y[0] = 1; A routes other than P13; a rise on a falling edge; the read instruction's own sample instant.
+*Controls:* CAP held: P13 reads 0 at f 2 .. 8 and 1 at f 9 .. 19 (knee 9, f 8 reads 0), a counted rise reads 1, stamps `4`, paths 3 (L41-L45); + leg a rise at r 200 reads 198, fewer than the r −30 row's 404 (L63, L69); − leg no rise reads 0 (L63, L70); control: CAP, words, stamps, P13 low before and as driven after every row, P12's IN low in reset (L65); every row's twin and release twin printed and equal, no `*` or `~` mark.
+*Support:* repeated (3 runs in one load; stability under one condition, no added coverage); re-derived by two readers who agree on every number.
+*Verdicts:* execution completed · observation LEVEL-KNEE r −5, exact; plateau 404 = arm L's D(408) · conformance not applicable (documents silent)
+*Status:* accepted
+*How proven:* `campaigns/2026-12-from-chip-bench/analysis/BV-10-rerun2.md` §3 (C), §7.3; `BV-10-rerun2-second-read.md` §3; arm C of the test program; log `headless_261215-181217`, L56-L73 (rows L59-L60, legs L63, control L65, legs L69-L70, verdict L71, sub-readings L72-L73).
+*Result:* `VERDICT g2-24 C2: LEVEL-KNEE: first r that costs a counted clock -5 (exact)` (L71); raw `C2 r:count -30:404 … -6:404 -5:403 -4:402 -2:400 2:396 4:394 … 15:383` (L59); `legs: … C2 r 200 198, no rise 0` (L63); `sub-reading C2 plateau against arm L's D(408), same frame: PLATEAU-AS-L (C2 plateau 404, L D(408) 404)` (L73).
+
+### EF-349 · After a P13 rise started by `DRVC` at frame 0, a `TESTP` of P12 in `%10000` first read IN high at f = 10 and an `RQPIN` of P12 in `%01110` first read a count of 1 at f = 11, against f = 9 for a `TESTP` of P13's pad (all exact; 1 and 2 clocks after the pad read, in this instruction frame only) — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-10000-time-a-states.yaml` (`:16`, `:31`, IN raised on every state transition); `architecture/smart-pins/smart-pin-01110-count-a-edges-optional-b-dec.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on a report latency (program header: SD:4158 says IN is raised on each state change, SD:3854 is the only start text; no document gives how soon). Related to EF-348 (same run, same route). The two differences are for these instructions at this frame: `TESTP` and `RQPIN` sample at different instants inside their own clocks (SD:2005, `architecture/io_pin_timing.yaml:98-106`), so they are not flag latencies on their own.
+*Applicability:* as EF-348: `test-bv-10-counters` re-run 2 `.bin` 28,443 bytes SHA-256 `fe486faeafcc855dd97c733818a0675edbedd7655cac763efcf712ef27afb8cd` (container file), log `headless_261215-181217`; P12 under test (FLAG: `%10000` with A = P13, `P_STATE_TICKS`; Z: `%01110`), P13 stimulus; nothing attached, no wire.
+*Coverage:* P12 started untimed (DIRH, wait, AKPIN), then P13 rises at frame 0 and is read at f = 2, 4 .. 19 (each with a twin). FLAG: IN 0 at f 2 .. 9, 1 at f 10 .. 19 (row before the knee is f 9, exact). Z: count 0 at f 2 .. 10, 1 at f 11 .. 19 (exact). The capture control's pad knee is f 9 (exact). FLAG less pad = 1; Z less pad = 2. + legs f 204 after a rise reads IN high and one count; − legs no rise reads 0. **not tested:** other modes, other routes, a read instruction other than these two.
+*Controls:* CAP held (L41-L45); C3 FLAG legs and control (L74-L76: P12's IN low after the setup start and AKPIN, every row); C3 Z legs (L78-L79); words, stamps (paths 8), P13 0 before and as driven after every row (L64-L65).
+*Support:* repeated (3 runs in one load); re-derived by two readers; the first run's lines for this arm read identically (first reader §1), which is repeatability on one board, not added support.
+*Verdicts:* execution completed · observation FLAG-AFTER-PAD (1), Z-AFTER-PAD (2) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-10-rerun2.md` §3 (C3), §7.4; `BV-10-rerun2-second-read.md` §3 (C3); log `headless_261215-181217`, L61-L62 (raw), L74-L80.
+*Result:* `VERDICT g2-24 C3 FLAG: FLAG-AFTER-PAD (knee f 10 less pad knee f 9 = 1)` (L77); `VERDICT g2-24 C3 Z: Z-AFTER-PAD (knee f 11 less pad knee f 9 = 2)` (L80).
+
+### EF-350 · In `%10010` with Y[2] = 1 (timeout), X 0 and A low on P12, IN was high at frame 1350 after DIRH and read high at every poll 4 to 11 clocks after an `AKPIN` and after an `RDPIN`, where the same acknowledges at X 900 left IN low at all eight polls and at X 5 left it low at 4, 5 and 6 and high from 7 — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-10010-time-x-a-events.yaml` (`:34`, the timeout restarts when it elapses; `:10-16`); `language/pasm2/akpin.yaml`; `language/pasm2/rdpin.yaml` (`:10-20`, the two-clock IN-drop note).
+*Kind:* characterization
+*Relation to the documents:* silent on X = 0: SD:4193 says IN is raised when no A high occurs "within X clocks" and SD:4197 that X sets how many clocks before a timeout; no line speaks of X = 0 (program header). The served page's `:34` says a new timeout period begins when one elapses; this entry shows IN re-raised within the first buildable poll after an acknowledge at X 0. Related to EF-015 and EF-265 (an `RDPIN` acknowledge restarts an event-timing measurement, Y[2] = 0), which this is not.
+*Applicability:* as EF-348: `test-bv-10-counters` re-run 2 `.bin` 28,443 bytes SHA-256 `fe486faeafcc855dd97c733818a0675edbedd7655cac763efcf712ef27afb8cd` (container file), log `headless_261215-181217`; P12 `%10010`, Y %100, A low (P13 low), nothing attached, no wire.
+*Coverage:*
+- i1 is IN read at frame 1350 after DIRH; i2 is IN read g clocks after the acknowledge, g = 2, 4 .. 11. X 0: i1 = 1 and i2 = 1 at every g (AKPIN and RDPIN; i1 release twin at frame 1351 also 1). X 900: i1 = 1, i2 = 1 at g 2, 0 at g 4 .. 11. X 5: i1 = 1, i2 = 1 at g 2, 0 at g 4, 5, 6, 1 at g 7 .. 11. X 0 with A high: i1 = 1, i2 (g 4) = 1, so the timeout at X 0 does not depend on A. i2 at g 2 reads 1 on every row (printed only; below the first buildable poll).
+- **Not separated:** "IN was never lowered" from "IN was lowered and re-raised within 4 clocks". The X 5 rows show the instrument sees a three-clock low, so the X 0 reading is not a blind poll.
+- Sub-reading X 32 (printed only; gates nothing): IN first high at f 38 (f 37 low); after an `AKPIN` at frame 52 first high at f 71 (f 70 low): 33 after the first knee and 19 after the acknowledge, not a restart at the acknowledge (which would put the rise near frame 84). Cause not separated.
+- **not tested:** other X below 32; Y[1:0] other than %00 with the timeout; a timeout due on the clock an input event arrives; acknowledge by WRPIN or WXPIN.
+*Controls:* + leg X 900 AKPIN: i1 high, i2 low at g 4 .. 11 (L91); − leg X 900 with A high: i1 low (L92); control: words, stamps (paths 6), P13 as set before and after, P12's IN low in reset (L93-L94); the same acknowledge's X 900 row is the D2 comparison for every X 0 row (L95-L96).
+*Support:* repeated (3 runs in one load; twin and release twin agree); re-derived by two readers; the first run's lines for this arm read identically (first reader §1), repeatability only.
+*Verdicts:* execution completed · observation TIMES-OUT; HIGH-AT-EVERY-POLL for `AKPIN` and for `RDPIN` · conformance not applicable (documents silent on X = 0)
+*Status:* accepted
+*How proven:* `BV-10-rerun2.md` §3 (T), §7.5; `BV-10-rerun2-second-read.md` §4; log `headless_261215-181217`, L81-L97 (raw L82-L90, legs and control L91-L94, verdicts L95-L96, sub-reading L97).
+*Result:* `VERDICT g2-14 T-AK (X 0, AKPIN): TIMES-OUT; after the acknowledge: HIGH-AT-EVERY-POLL (D2: X 900 with the same acknowledge reads low at g 4 .. 11)` (L95) and the same for `T-RD` (L96); raw `X 0 AKPIN i1 1 g:i2 2:1 4:1 … 11:1`, `X 900 AKPIN i1 1 g:i2 2:1 4:0 … 11:0`, `X 5 AKPIN i1 1 g:i2 2:1 4:0 5:0 6:0 7:1 … 11:1` (L82, L84, L86).
+
+### EF-351 · In `%01110` with Y[0] = 1 written once in reset (A = P13, B = P15; 3 A rises and 5 B rises) the second train counted −2, the Y 1 count, after DIRL then DIRH and after `WRPIN #0` with the mode and `WXPIN #0` written again, and counted 3, the Y 0 count, after a long-repository mode ran in between; the count restarts from zero at each DIRH — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-01110-count-a-edges-optional-b-dec.yaml` (`:88-102`, the Y order; `:126`, the reset adder value); `language/pasm2/wrpin.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent: SD:3856 says DIRL keeps the WRPIN configuration "although some mode-related state bits will be reset" and SD:3862 that `WRPIN #0` returns the pin to normal mode; none says what becomes of Y (program header). Related to EF-097, which showed a Y written in reset is in force after DIRH; this entry runs the remainder (after DIRL, after `WRPIN #0`, and after another mode ran). The served page's `:100-102` rests on EF-097 alone.
+*Applicability:* as EF-348: `test-bv-10-counters` re-run 2 `.bin` 28,443 bytes SHA-256 `fe486faeafcc855dd97c733818a0675edbedd7655cac763efcf712ef27afb8cd` (container file), log `headless_261215-181217`; P12 `%01110`, A = P13, B = P15 (relative +3), nothing attached, no wire.
+*Coverage:* rows (z1 = first train, z2 = second train alone, each row, its twin and its release twin identical, faults 0): POS (Y 1) z1 −2; NEG (Y 0) z1 3; DIRL then DIRH z1 −2, z2 −2; `WRPIN #0`, mode, `WXPIN #0` z1 −2, z2 −2; long repository then mode, `WXPIN #0` z1 −2, z2 3. "Kept" is not a carried-over count: a count that survived DIRL would have read −4, and z2 = −2 equals a fresh Y 1 count while the other row's +3 shows z2 can show a cleared Y. **Not separated:** which of the three steps of the long-repository row (the repository `WRPIN`, a DIRH and run in it, the DIRL) clears Y. **not tested:** modes other than `%01110`; Y bits other than Y[0]; other intermediate modes.
+*Controls:* + leg POS reads 3 A rises less 5 B rises = −2 (L104); − leg NEG reads 3 (L105); control: words, stamps (paths 4), no pad fault, P13 and P15 low before and after, IN low in reset, every construction's z1 = the Y 1 count (L106-L107).
+*Support:* repeated (3 runs in one load; row, twin and release twin identical); re-derived by two readers; the first run's lines for this arm read identically (first reader §1), repeatability only.
+*Verdicts:* execution completed · observation KEPT (DIRL), KEPT (`WRPIN #0`), CLEARED (other mode in between) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-10-rerun2.md` §3 (K), §7.6; `BV-10-rerun2-second-read.md` §5; log `headless_261215-181217`, L98-L110 (raw L99-L103, legs L104-L105, control L107, verdicts L108-L110).
+*Result:* `VERDICT g5-4 K DIRL: KEPT (z2 the Y 1 count)`, `K WRPIN-0: KEPT`, `K OTHER-MODE: CLEARED (z2 the Y 0 count; D2: z1 was the Y 1 count and every pad read back)` (L108-L110); raw `long repository, then mode, WXPIN #0 | z1 -2 z2 3 faults 0` (L103).
+
+### EF-352 · An `RDPIN` with a pin count of one added (P8 with ADDPINS 1, over two long repositories with IN high) lowered both INs and returned P8's long, with C = 0 (P8's bit 31); an `RDPIN` on P8 alone lowered P8's IN only; an `RQPIN` over the span lowered neither and read P8's long — `CONFIRMED`
+*KB:* `language/pasm2/rdpin.yaml`; `language/pasm2/rqpin.yaml`; `language/pasm2/akpin.yaml` (`:5`, the span is documented for `AKPIN` only); `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml` (`:22-26`, the repository's Z, IN and reset lines).
+*Kind:* characterization
+*Relation to the documents:* silent. SD:62 lists WRPIN, WXPIN, WYPIN and AKPIN as working on a span and not RDPIN; CSV:174 says `RDPIN` reads "smart pin S[5:0]" and gives no span; CSV:240-243 give the span form for the four only (program header). The served `rdpin.yaml` and `rqpin.yaml` say nothing of a span. Related to EF-138 and EF-269 (a SETQ separated from the instruction is not applied; not exercised here).
+*Applicability:* as EF-348: `test-bv-10-counters` re-run 2 `.bin` 28,443 bytes SHA-256 `fe486faeafcc855dd97c733818a0675edbedd7655cac763efcf712ef27afb8cd` (container file), log `headless_261215-181217`; P8 and P9 as long repositories (WXPIN with DIR high; `$1234_0032` in P8, `$8765_0033` in P9), IN high on both before every row; nothing attached, no wire. The Group A run of this arm used P32 and P33, which this board does not break out, and is void; this is the arm's only valid result.
+*Coverage:* rows, each run, its twin and its release twin identical: `RDPIN span` D `$1234_0032` C 0, INs 3 → 0; `RDPIN #8` (P8 alone) D `$1234_0032` C 0, INs 3 → 2 (P8 lowered, P9 high); `AKPIN span` INs 3 → 0; `RQPIN span` D `$1234_0032` C 0, INs 3 → 3; none INs 3 → 3. D is neither P9's long, nor V32 OR V33 (`$9775_0033`), nor V32 AND V33 (`$0224_0032`). C = 0 agrees with P8's bit 31 (SD:3727: C is a flag or the MSB of Z). The C = 1 on the AKPIN and none rows is a stale carry from an earlier `testp` in the engine, not a pin flag, and is not claimed. **Not separated:** "first pin", "lowest-numbered pin" and "the pin D names" (P8 is all three in a two-pin span). **not tested:** spans of more than two pins; SETQ spans; modes other than the long repository.
+*Controls:* + leg AKPIN span lowers both INs (L117); − leg RDPIN #8 lowers P8's IN, leaves P9's high, reads P8's long (L118); control: words, stamps (paths 5), both INs high before, both longs read back after, no instruction leaves both INs high (L119-L120).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation SPAN-ACKED; D FIRST-PIN; C 0 · conformance not applicable (documents silent)
+*Status:* accepted
+*How proven:* `BV-10-rerun2.md` §3 (R), §7.7; `BV-10-rerun2-second-read.md` §6; log `headless_261215-181217`, L111-L122 (raw L112-L116, legs L117-L118, control L120, verdict L121, sub-reading L122).
+*Result:* `VERDICT g4-14 R: SPAN-ACKED; D FIRST-PIN; C 0` (L121); raw `RDPIN span | D $1234_0032 C 0 IN before 3 after 0` (L112), `RDPIN #8 | … IN before 3 after 2` (L113).
+
+### EF-353 · In asynchronous transmit (`%11110`, 8 clocks per bit, an 8-bit word) an `RDPIN` with `WC` first read busy clear 85 clocks after the `WYPIN`'s issue for `$55` and `$AA` (93 for a 9-bit word); in the cog's issue frame that is 4 clocks after the issue offset of a `DRVH` whose edge would end the stop bit: an issue-frame statement, not a pad time — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml` (`:19-20`, `:44`, the busy flag; `:40` IN).
+*Kind:* characterization
+*Relation to the documents:* consistent in sign with SD:4694-4705 and with the served `:44` ("C = 0 means the transmission has completed"): busy clears at or after the stop bit's end in the issue frame; not contradicted. The From-Chip hint behind VO-J-095 (busy clears before the last bit ends) is neither supported nor refuted: the RDPIN-issue-to-sample delay and the smart pin's output delay against a plain `OUT` are unmeasured, and the pad-to-Z delay could be 4 or 12 clocks on the same 8-clock grid (second read R4-U1: with 12, busy would clear one bit period before the stop bit ends in the pin's own frame; with 4, with it). The served "can be polled starting three clocks after the WYPIN" is not tested (k starts at 20). VO-J-095 stays open.
+*Applicability:* `test-bv-11-async-serial` re-run 4 `.bin` 30,819 bytes SHA-256 `03751068a5048ebedb9720ab70986a28d1edf21596c767ca6945eeabcc51b48c` (container file `bench/build/test-bv-11-async-serial.bin`, mtime 23:58:29 = the run's build; the size equals `run-summary.md` line 511; source `tests/test-bv-11-async-serial.spin2` at `1bc2715d`, `tests/` clean), log `headless_261216-000123`, 2026-12-16 00:01; Rev C P2 Edge (N = 1), 200 MHz, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless, RAM load; P4 transmitter (plain output in STEP rows), P5 the plain monitor (A = relative −1); no other pin touched; nothing attached, no wire. The block read of this load works on silicon (pointer register, hub dump and clock lines equal in every dump; 128 of 128 capture bytes written); log whole (104 report lines claimed and counted, no `[CUT]`).
+*Coverage:*
+- k is the `RDPIN`'s issue offset in clocks from the base `WYPIN`'s issue clock; f the start bit's first capture sample (one sample per clock, XINIT at T0); edge0 the capture sample of a plain `DRVH`'s pad edge issued on the `WYPIN`'s clock (113).
+- BASE (`$55`, 8 bits): kClr 85, f 114, stop end sample f + 80 = 194, cEnd = 194 − 113 = 81, E = cEnd − kClr = −4 (issue clocks). TWIN 86 / 115 (steps 1 / 1), REL 85 / 114 (0 / 0), edge0 twin +1, release 0. + leg POS (9 bits) kClr 93 = BASE + 8; − leg NEG (`$AA`) kClr 85, f 114 = BASE's. The pad lane steps 113 .. 120 for k = 0 .. 7 and the P4 lane equals it.
+- **not tested:** other word lengths than 8 and 9 bits; other bit periods; the pad time of the busy clear (Lr, the output stage).
+*Controls:* K0 (words equal their decoded values; every capture ran out), K1, K2, K-STAMP and K-FRAME held (L74-L78, L90); idle H before and after in every row; the sweeps straddle (C changes 1), one frame offset, whole pad alike at every k and run (L79-L83); + and − legs held (L91-L92).
+*Support:* single load; 3 fresh-cog runs agree on every long, twins 1 / 0; re-derived by two readers; no earlier valid measurement (Group A, re-run 2 and re-run 3: no data, the block-read defect).
+*Verdicts:* execution completed · observation BUSY-CLEAR-AFTER-STOP-END-ISSUE, E = −4 issue clocks · conformance not applicable
+*Status:* accepted
+*How proven:* `analysis/RERUN-4.md` §3 (arm B), §3.2; `RERUN-4-second-read.md` (test-bv-11-async-serial, finding R4-U1); log `headless_261216-000123`, L85-L93 (sweeps L79-L83, verdict L93).
+*Result:* `VERDICT VO-J-095 B: BUSY-CLEAR-AFTER-STOP-END-ISSUE (E = -4: in the cog's issue frame, the first RDPIN reading busy clear issues after a DRVH whose edge would end the stop bit; not a pad time)` (L93); `BASE: start f 114 ; the stop end, f + FRAME8, sample 194 ; edge0 113 ; cEnd 81 ; kClr 85 ; E = cEnd - kClr = -4 (issue clocks)` (L86).
+
+### EF-354 · A `WYPIN` into an asynchronous-transmit buffer that already holds a waiting word replaces the waiting word: with `$55`, `$33` and `$0F` written in turn (the third while the second waited), the frames `$55` then `$0F` were sent, one bit period apart, and `$33` never — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml` (`:19`, `:22-26`, the single-stage buffer; `:40`).
+*Kind:* characterization
+*Relation to the documents:* the served page names a single-stage buffer and says IN rises as each word advances from it; it is silent on a `WYPIN` into a full buffer. Newly measured; the Silicon Doc lines the program cites (SD:4696, :4700-4705) describe gapless sending only.
+*Applicability:* as EF-353: `test-bv-11-async-serial` re-run 4 `.bin` 30,819 bytes SHA-256 `03751068a5048ebedb9720ab70986a28d1edf21596c767ca6945eeabcc51b48c` (container file), log `headless_261216-000123`; P4 transmitter, P5 the plain monitor; nothing attached, no wire.
+*Coverage:* U_ARM (w1 `$55`, w2 `$33`, w3 `$0F`): offsets matched w1 2, w1-w2 0, w1-w3 1, w1-w2-w3 0, located start 114, idle before H and after the last stop H, every long alike in every run. w1 alone matches at two offsets in U_ARM and U_POS because `$55`'s frame is a fully alternating pattern (the second read), not a defect. D2 shown: P4 IN at X+22 = 1 (w1 advanced, so w2 entered an empty buffer), busy at X+48 = 1, IN at X+52 = 0 (no word advanced since w2's `WYPIN` acknowledged IN); w1's frame ends at least 22 clocks after w3's `WYPIN`. **not tested:** other word sets; other bit periods; a `WYPIN` into the buffer after the shifter has emptied.
+*Controls:* + leg U_POS (w1, w2) sends both gapless at one offset (L109); − leg U_NEG (w1 alone) one offset, no second frame, the pad after its stop at one level (L110); control K0, K1, K2 and K-STAMP held (L111).
+*Support:* single load, one bit period; re-derived by two readers; D2 shown.
+*Verdicts:* execution completed · observation REPLACED · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §3 (arm U), §3.2; `RERUN-4-second-read.md` (test-bv-11-async-serial, arm U); log `headless_261216-000123`, L104-L112.
+*Result:* `VERDICT g3 16 U: REPLACED (frames w1, w3 at one offset, the pad after w3's stop at one level: the WYPIN into the full buffer replaced the waiting word)` (L112).
+
+### EF-355 · In ADC raw-bitstream mode (X `%11_0101`, P4 on GIO) a `WYPIN` after the `WXPIN` sets the sample period to Y mod 512, with Y = 512 giving 512 and Y = 0 also 512 (printed only): Y = 32, 100, 511, 512 gave 32, 100, 511, 512 and Y = 600, 2000, 16383 gave 88, 464, 511; SINC3 at Y 320 gave 320, and SINC2 sampling with one WYPIN value (100) gave 32 — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`:21-22`, `:62`, "replaces it with the value in Y[13:0]"); `architecture/smart_pins.yaml` (`:561`, `:645`); `language/pasm2/wypin.yaml` (`:44-45`).
+*Kind:* characterization · conformance
+*Relation to the documents:* **contradicts** SD:4387 and the served pages in raw bitstream mode above 512 (register F-742): all say that for X[5:4] > %00 a WYPIN after the WXPIN replaces the period with the arbitrary value in Y[13:0]. It holds at Y = 32, 100, 511, 512 and in SINC3 at 320 (the documents' own example). Not measured, so inference only: SINC2 filtering and SINC3 above 512, and the external-clock mode `%11001` (`smart-pin-11001-adc-external-clock.yaml`). The From-Chip hint behind VO-J-092 ("sinc_raw_mode_counter_9_bits") is supported for the raw mode.
+*Applicability:* `test-bv-12-adc-internal` re-run 4 `.bin` 37,415 bytes SHA-256 `217a68013c521a4028205f307d0cb909803b97f6d9c5696baf68c79623610e50` (container file `bench/build/test-bv-12-adc-internal.bin`, mtime 23:58:29 = the run's build; the size equals `run-summary.md` line 512; source `tests/test-bv-12-adc-internal.spin2` at `1bc2715d`, `tests/` clean), log `headless_261216-000127`, 2026-12-16 00:01; Rev C P2 Edge (N = 1), 200 MHz, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless, RAM load; arm Y on P4 (ADC GIO input, configured in reset), pins P4 to P15 only in the program, none above P31; nothing attached, no wire. The block reads work on silicon (pointer register equals the buffer address, hub dump alike in every dump, 128 of 128 capture bytes written); log whole (186 report lines claimed and counted, no `[CUT]`).
+*Coverage:* periods between IN rises 2 to 7 (five periods per row, all equal, 0 timeouts, twin and release twin equal), measured with `WAITSE1` and `GETCT` stamps: control raw X only 32; Y 0 → 512; 32 → 32; 100 → 100; 511 → 511; 512 → 512; 600 → 88; 2000 → 464; 16383 → 511; first rise from the base target = period + 32 on every row. Every raw value equals ((Y − 1) mod 512) + 1, 8 of 8 values. + leg SINC3 (X `%10_0101`, WYPIN 320): 320. **not tested:** SINC2 filtering or SINC3 above 512 (R4-U3: whether the same wrap holds); the external-clock mode; WYPIN with DIR high; SINC2 sampling with other WYPIN values.
+*Controls:* CONTROL Y (raw X only, periods 32, twins equal, no timeout), − leg the same rows, + leg SINC3 320, stamps `4` at every good row, paths 1, IN 0 in reset (L66-L67, L76-L79).
+*Support:* single load of the program; 5 periods per value; re-derived by two readers; no earlier valid measurement (Group A, re-run 2 and re-run 3: no data).
+*Verdicts:* execution completed · observation NOT-AS-SD-AT Y 600, 2000, 16383 (AS-SD at Y 32, 100, 511, 512) · conformance contradicts SD:4387 and the served pages in raw mode above 512
+*Status:* accepted
+*How proven:* `RERUN-4.md` §4 (arm Y), §4.2, §5.1; `RERUN-4-second-read.md` (test-bv-12-adc-internal, arm Y, "Disagreements with served claims"); log `headless_261216-000127`, L65-L89 (rows L66-L75, controls and legs L76-L79, sub-readings L80-L81, verdicts L82-L89).
+*Result:* `VERDICT VO-J-092 Y 600: OTHER (period 88)`, `Y 2000: OTHER (period 464)`, `Y 16383: OTHER (period 511)`, `summary: NOT-AS-SD-AT Y 600 2000 16383` (L86-L89); `sub-reading Y 0 (no source gives its period): period 512` (L81).
+
+### EF-356 · With X `%11_0101` (32-clock raw bitstream) on P4, IN first read high at f = 37 clocks after DIRH (f 36 low, exact), and an `AKPIN` issued 3 clocks before that f (at 34) already left the first window's IN low when read at F + 14, while one issued 4 clocks before (at 33) and earlier left it high — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`:19-20`, `:69`, IN raised on a completed sample period); `language/pasm2/akpin.yaml`; `language/pasm2/testp.yaml`.
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent on when the first window ends after DIRH and on how close to it an acknowledge still clears IN (SD:4264, SD:3845-3854, SD:4389 are the lines the program cites). The offsets are in the cog's issue frame and the TESTP's start frame; the issue-to-effect offset is not measured, so no clock count is claimed beyond "issue frames" (R4-U7). Related to EF-357 (the first window ends 69 samples after DIRH at 64 clocks, a different frame; both are period + 5, not tested at another period, R4-U6).
+*Applicability:* as EF-355: `test-bv-12-adc-internal` re-run 4 `.bin` 37,415 bytes SHA-256 `217a68013c521a4028205f307d0cb909803b97f6d9c5696baf68c79623610e50` (container file), log `headless_261216-000127`; arm F and arm L on P4 (ADC GIO, raw X 32), CAP-T on P10; nothing attached, no wire.
+*Coverage:* arm F: IN of P4 at f = 2, 4 .. 75 (73 reads): 0 up to f 36 (34 reads), 1 from f 37, monotone, the previous f one clock earlier; the CAP-T pad knee on P10 is f 9. Arm L: F = 37, `AKPIN` at A = F − 16 .. F + 8, IN read at F + 14: `1111111111111000000000000` (A 21 .. 33 read 1; A 34 .. 45 read 0), first low at A = F − 3 = 34; sub-readings: AKPIN at F − 20 reads 1; the WRPIN-with-DIR-high form gives the same string. **not tested:** other X periods; other modes; SINC filtering windows in this frame.
+*Controls:* arm F: + leg f 2000 reads 1, − leg (SINC2 8192, AKPIN at 200, TESTP at 206) reads 0, IN in reset 0 in every run (L96-L102); arm L: + leg (AKPIN at F + 12, read at F + 20) 0; − leg (read at F + 14, then AKPIN at F + 16) 1, twin 1, release twin 1 (L106, L109-L110); CAP-T held (L91-L94); stamps `4` at every good row.
+*Support:* single load; twins and release twins agree; re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation KNEE-AT-F 37 exact; CLEARS-BEFORE-KNEE (F − A* = 3) · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §4 (arms F, L), §4.2; `RERUN-4-second-read.md` (test-bv-12-adc-internal, arms F and L, finding R4-U7); log `headless_261216-000127`, L95-L113.
+*Result:* `VERDICT g5-9 F first IN rise after DIRH: KNEE-AT-F 37 (exact: f 36 reads low, one clock earlier)` (L103); `VERDICT g5-9 L acknowledge near the knee: CLEARS-BEFORE-KNEE (the first AKPIN that leaves IN low is issued at frame F - 3, before the first TESTP that reads IN high at F; cog issue frames)` (L113).
+
+### EF-357 · The ADC period counter starts at DIRH, not at the pin's `WRPIN` or `WXPIN`: two SINC2-filtering pins (64 clocks, P4 and P5) set up 13 clocks apart and started by one DIRH ended their first windows on the same capture sample (157), 69 samples after the sample DIRH falls in (frame 0 = capture sample 64); a P5 whose four instructions came 13 clocks later ended its window 13 samples later — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`:19-20`, `:220`).
+*Kind:* characterization
+*Relation to the documents:* silent on what starts the first period (SD:3854 says only that once DIR is raised the smart pin begins operating). The second read states the same offset as knee less DIRH's frame number, 157 − 24 = 133 (133 = 64 + 69, the 64 being frame 0's capture sample); one fact in two frames. Equal offset to arm F's 37 = 32 + 5 (EF-356): both are period + 5 in different frames, not tested at another period (R4-U6).
+*Applicability:* as EF-355: `test-bv-12-adc-internal` re-run 4 `.bin` 37,415 bytes SHA-256 `217a68013c521a4028205f307d0cb909803b97f6d9c5696baf68c79623610e50` (container file), log `headless_261216-000127`; arm D on P4 and P5 (ADC GIO, SINC2 filtering X `%01_0110`), IN of both read by one streamer capture of {P5, P4}; nothing attached, no wire.
+*Coverage:* CAP-S: C1 (P4 first, P5 13 clocks later) knees P4 73, P5 86 (twin 74, 87); C2 (P5 first) P4 86, P5 73; 13 samples each way, XFI 1, lane skew 0. APART (P4 `WRPIN` and `WXPIN` at frames 0 and 2, P5 at 13 and 15, one DIRH at 24, one `AKPIN` at 26): knees P4 157, P5 157, twins 158 / 158, release twins 157 / 157. − leg TOGETHER (span instructions): 157 / 157, B = 0. + leg SHIFT (P5's four instructions 13 later): 137 / 150 = B + 13. Sub-readings (printed only): IN 0 on both pins in reset in all 3 runs; a `WRPIN` of the reference to P5 with DIR high, with P4 acknowledged at 122, left the next knees at (221, 221, 0) in 3 of 3 runs, i.e. the WRPIN did not move P5's window phase. **not tested:** other periods; SINC3 or raw windows; the filter-accuracy start.
+*Controls:* CAP-S held: each lane rises once, a DRVH 13 clocks later moves its pin's edge exactly 13 samples, twins +1, the capture ran out (L127); stamps paths 6; + leg SHIFT and − leg TOGETHER (L132-L133); words.
+*Support:* single load; twins +1 and release twins 0; re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation STARTS-AT-DIRH (KD = B; + leg KD = B + 13) · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §4 (arm D), §4.2; `RERUN-4-second-read.md` (test-bv-12-adc-internal, arm D); log `headless_261216-000127`, L114-L136 (knees L122-L126, controls L127-L133, sub-readings L134-L135, verdict L136).
+*Result:* `VERDICT g1 counter_starts_at_dir (SINC2 filtering, 64 clocks): STARTS-AT-DIRH (set up 13 clocks apart, started by one DIRH: the first windows end on the same clock, knees B apart; D2: the + leg held)` (L136); `APART: knees P4 157, P5 157; twin 158, 158; release twin 157, 157; XFI 1` (L124); `+ leg SHIFT: knees P4 137, P5 150` (L126).
+
+### EF-358 · With a constant input (A = OUT high, P8, X 32) the first report after `DIRL` then `DIRH`, and after a fresh cog's start, differed from the previous start's in SINC3 and in SINC2 filtering in 3 of 3 runs; the computed samples from the first accurate report on were constant (`$0000_8000` and `$0000_0400`) and the first rise came 42 clocks after DIRH in every start — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`:220`, a filter is accurate from its third (SINC2) or fifth (SINC3) sample; `:66`, the value before the first result is not documented).
+*Kind:* characterization
+*Relation to the documents:* consistent with the served note that a filter is accurate only from its third (SINC2) or fifth (SINC3) sample (SD:4394, :4396), and adds that the first report differs from one start to the next, and that start 1's first report itself differs between three fresh-cog runs. **Cause not separated** (R4-U3, R4-U4): integrator state surviving `DIRL`, `WRPIN #0` and a new cog, against a different window phase. The one small first report (`$0E46`, SINC3 run 1 start 1) is also the first use of P8's ADC since the operator's power-cycle (the operator's statement; the logs cannot show it).
+*Applicability:* as EF-355: `test-bv-12-adc-internal` re-run 4 `.bin` 37,415 bytes SHA-256 `217a68013c521a4028205f307d0cb909803b97f6d9c5696baf68c79623610e50` (container file), log `headless_261216-000127`; arm S on P8 (A = its OUT bit high, a constant input), nothing attached, no wire.
+*Coverage:* OUT high, DIRH, 9 reports; `DIRL` 200 clocks; start 2; `DIRL` 1,000 clocks; start 3. First reports (start 1, start 2, start 3), SINC3: run 1 `$0000_0E46 $0162_1447 $064F_6FC7`, run 2 `$0506_06F7 $0556_5247 $024E_2B87`, run 3 `$0799_A80F $04E5_BC47 $012C_FCC7`; SINC2: run 1 `$0688_E873 $0013_E195 $0057_1D55`, run 2 `$0017_969D $0017_9B95 $0066_7C95`, run 3 `$001B_84C9 $001B_5595 $0075_DBD5`. Start 2's first report differs from start 1's in 3 of 3 runs in both modes; start 3's first report also differs from start 1's (no, no, no). Report stamps 32 apart in every start. + leg: start 2 with A low differs from start 1 in every run. **not tested:** other X; other pins; PINCLEAR, a power cycle, a long pause (VO-J-179 asks).
+*Controls:* CONTROL S: report stamps exactly 32 apart in every start, row and run, no timeout, words, T0 stamps; − leg: the computed samples equal within and between starts 1 and 2 in every run (L146-L151, L156-L161).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation FIRST-REPORT-DIFFERS (SINC3), FIRST-REPORT-DIFFERS (SINC2 filtering) · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §4 (arm S), §4.2, §6 U-3; `RERUN-4-second-read.md` (test-bv-12-adc-internal, arm S, finding R4-U4); log `headless_261216-000127`, L142-L162.
+*Result:* `VERDICT g1 sinc3_integrators S3 (SINC3): FIRST-REPORT-DIFFERS (start 2's first report differs from start 1's in every run; values above)` (L152) and the same for `S2 (SINC2 filtering)` (L162).
+
+### EF-359 · Measured against each pin's own constant-input rails (Z0 = 0 and Z1 = 8,192 on all 12 pins), the on-chip GIO and VIO references of P4 to P15 differed from pin to pin: pin-mean GIO spanned 325 counts and VIO 255.5 counts, 6.0 % and 4.7 % of the 5,394-count mean VIO − GIO span, more inside a four-pin group than between groups — `CONFIRMED`
+*KB:* `application-notes/p2an001-single-pin-instrumentation-adc.yaml` (`:100`, "The pin-to-pin spread is unknown"); `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml`.
+*Kind:* characterization
+*Relation to the documents:* the served `:100` is about an external-voltage spread; this entry measures the on-chip references against themselves, in counts, with no voltage implied, so it narrows that sentence and does not contradict it (register F-747; VO-X-002, the external-voltage spread, stays open). Related to EF-024 (single-pin GIO about 20.5 k and VIO 108 k of 131,072 = 15.6 % and 82.4 %: inside this run's pin-to-pin range of 15.3 % to 19.3 % and 82.1 % to 85.2 %) and to EF-231 (8-bit GIO 45 and VIO 214 of 255 = 17.6 % and 83.9 %; this run's means 17.7 % and 83.6 % of the rails' span).
+*Applicability:* as EF-355: `test-bv-12-adc-internal` re-run 4 `.bin` 37,415 bytes SHA-256 `217a68013c521a4028205f307d0cb909803b97f6d9c5696baf68c79623610e50` (container file), log `headless_261216-000127`; arm SP on P4 to P15 (three groups of four), SINC2 sampling X `%00_1100` (4,096 clocks), A = OUT low and high for Z0 and Z1; nothing attached, no wire; one chip.
+*Coverage:* 4 reads × 3 runs = 12 reads per pin. Z0 0 .. 0 and Z1 8,192 .. 8,192 on all 12 pins. GIO per pin: P4 1381..1382, P5 1399..1401, P6 1485..1486, P7 1523..1525, P8 1568..1569, P9 1576..1577, P10 1497..1499, P11 1383..1384, P12 1250..1253, P13 1503..1504, P14 1396..1398, P15 1459..1460 (pooled 1,250 .. 1,577, 0.153 .. 0.193 of 8,192); VIO per pin P4 6724..6725 up to P9 6979..6981 (pooled 6,724 .. 6,981, 0.821 .. 0.852). Each pin's 12 reads lie within 3 counts of each other. All 66 GIO pin pairs have disjoint read sets, 64 of 66 VIO pairs (P10 and P13, P6 and P15 share a count). Largest gaps: GIO 323 counts (P12 max 1,253 below P9 min 1,576), VIO 254 (P4 max 6,725 below P9 min 6,979). Widest within-group range of pin means: 252 (GIO, group P12–P15) and 196 (VIO, group P8–P11); group means range 104 (GIO) and 59 (VIO). FLOAT mean less (GIO + VIO)/2: −3 to +28 counts (printed only). The bracket Z0 < GIO < (Z0 + Z1)/2 < VIO < Z1 holds at every pin and every read. **not tested:** an external voltage; other chips; temperature; VIO.
+*Controls:* CONTROL SP: the two-rail bracket at every pin, read and run, no timeout, words, T0 stamps; + leg every pin's 12 GIO reads below its 12 VIO reads; − leg every pin's Z1 reads share a value with every other pin's, and every pin's Z0 reads too (L183-L187).
+*Support:* repeated (12 reads per pin in one load); re-derived by two readers. Filed narrower than the first read's "on half the pin pairs" and its GIO maximum of 1,569 (P9's range, printed at L181, reaches 1,577); the second read's pooled GIO maximum of 1,586 is not in the log, which prints 1,577.
+*Verdicts:* execution completed · observation PINS-DIFFER for GIO (gap 323 counts) and for VIO (gap 254 counts), counts of one chip · conformance not applicable
+*Status:* accepted
+*How proven:* `RERUN-4.md` §4 (arm SP), §4.2, §5.3; `RERUN-4-second-read.md` (test-bv-12-adc-internal, arm SP); log `headless_261216-000127`, L163-L192 (ranges L179-L182, controls L183-L187, sub-readings L188-L190, verdicts L191-L192).
+*Result:* `VERDICT g1 adc_per_pin_spread GIO: PINS-DIFFER (P12's 12 reads all below P9's; gap 323 counts of the 13-bit sample; N=1, Rev C)` (L191); `… VIO: PINS-DIFFER (P4's 12 reads all below P9's; gap 254 counts …)` (L192); `sub-reading GIO: widest within-group range of pin means 252 counts; group means range 104 counts` (L189).
+
+### EF-360 · With P5 reading P4's DAC pad (`P_DAC_990R_3V`, swept 0 to 255 to 0) through its Adj input in Adj Schmitt (`P_SCHMITT_B_FB`), IN first read high at DAC code 161 on the rising sweep and last read high at code 86 on the falling sweep, a hysteresis of 75 codes, the same in 3 of 3 runs (codes of the DAC ladder, not volts) — `CONFIRMED`
+*KB:* `architecture/io_pin_timing.yaml` (`:207-212`, "Schmitt-trigger switching thresholds, and hysteresis in millivolts" not documented); `architecture/pin-drive-configuration.yaml` (`:98`, the logic / Schmitt / comparator family); `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`p_schmitt_b_fb` `:582`).
+*Kind:* characterization
+*Relation to the documents:* silent on a Schmitt trip point and a hysteresis (as EF-258: DS:1105 lists the mode, DS:2163 gives one logic threshold band). Compared at filing with EF-221, EF-247, EF-054, EF-055, EF-105 and EF-071: none reads a pad threshold or an Adj route, so none overlaps. It fills the Adj Schmitt gap named in EF-258's not-tested list. Observation, not a claim of equality: EF-258's Pin Schmitt on P2's own pad tripped at 163 and 88 (H 75) and this Adj route at 161 and 86 (H 75), a different pin pair and DAC source. Group A's TS result was void (its finder failed its legs) and was never filed; this is re-run 2 alone.
+*Applicability:* `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file `bench/build/test-bv-13-pad-and-dac-no-wire.bin`, mtime 18:09:59 = the run's build; the size equals `run-summary.md` line 336; source `tests/test-bv-13-pad-and-dac-no-wire.spin2` at `f47e9e69`, `tests/` clean), log `headless_261215-181450`, 2026-12-15 18:14; Rev C P2 Edge (N = 1), 200 MHz, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless, RAM load; pins P4 to P11 (P15 read only through INA); P4 a 990 ohm DAC (DIR high, OUT low, ADC off), P5 the reader; nothing attached, no wire; log whole (145 report lines claimed and counted, no `[CUT]`). 1 code = VIO / 255 nominal; DAC linearity and offset unstated.
+*Coverage:* each step waits 2,000 clocks, then 16 reads; U = the first code that reads high on the way up, Dn = the lowest code that still reads high on the way down. TS: U 161.00, Dn 86.00, H 75.00 in each run; ends 0/16/16/0; band 0/0 (no step read 1 to 15 of 16); one crossing per half; sum 4,240 = 16 × (512 − 161 − 86). Every step read all 0 or all 16, so the resolution is one code. 75 / 255 = 0.294 of VIO nominal. **not tested:** the Adj Schmitt with the reader driving or DIR high; other pins and groups; other DACs; a second board; VIO and temperature; other sweep rates; absolute volts.
+*Controls:* BRACKET TL: Adj Logic reads 0 at code 0 and 16 at code 255 in both halves (L61); TS control: Adj Schmitt does the same (L66); finder legs (digital stand-in, P5 reading P6's pad as P6 drives code ≥ K, which does not test the Adj analog route): SNP reads U 160.00 and Dn 96.00 exactly (H 64) and SN U = Dn = 128.00, every run (L62-L63); TD (EF-361) reads U = Dn at three levels on the same route, so no generic sweep lag; CAP-T held (L49); words (L42-L43). The finder does not exclude a lag specific to the Adj Schmitt analog path.
+*Support:* repeated (3 runs in fresh cogs; stability under one condition, no added coverage); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation HYSTERESIS: H = 75.00 codes in every run · conformance not applicable (documents silent)
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (T), §7.1; `BV-13-rerun2-second-read.md` §2; log `headless_261215-181450`, L51-L73 (rows L52-L60, bracket and finder L61-L66, verdict L67).
+*Result:* `VERDICT g1-thr TS: HYSTERESIS (H >= 2 codes in every run); run 1 U 161.00 Dn 86.00 H 75.00; run 2 U 161.00 Dn 86.00 H 75.00; run 3 U 161.00 Dn 86.00 H 75.00` (L67); raw `TS Adj Schmitt: | run 1 U 161.00 Dn 86.00 ends 0/16/16/0 band 0/0 cross 1/1 sum 4240 | …` (L57).
+
+### EF-361 · The same route (P5 reading P4's DAC pad) in Adj > D (`P_LEVEL_B_FBP`) tripped at the DAC code equal to D, rising and falling, at D = `$40`, `$80` and `$C0` (U = Dn = 64, 128, 192; spread 0, within one code), and Adj Logic tripped at code 121 both ways, in 3 of 3 runs — `CONFIRMED`
+*KB:* `architecture/pin-drive-configuration.yaml` (`:98`); `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`p_level_b_fbp` `:608`, `p_logic_b_fb` `:556`); `architecture/io_pin_timing.yaml` (`:207-212`).
+*Kind:* characterization
+*Relation to the documents:* silent on where a level comparator trips against its reference (DS:1122 lists Adj > D; as EF-259). Compared at filing with EF-221, EF-247, EF-054, EF-055, EF-105 and EF-071: no overlap. Agrees with EF-259 (Pin > D and Pin > Adj tripped at the reference's own code on P2's own pad) on another route. Adj Logic's 121 is the code EF-258's Pin Logic row read (121.00 on P2's own pad); 121 = 474 per mille of 255 lies inside the DS:2163 band (codes 77 .. 178) and 6.5 codes below 127.5; an observation, not a conformance claim. Group A's TD result was void and was never filed.
+*Applicability:* as EF-360: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P4 the 990 ohm DAC, P5 the reader; nothing attached, no wire.
+*Coverage:* TD rows `Adj > $40`, `$80`, `$C0`: U 64.00 / 128.00 / 192.00 and Dn the same in every run; ends 0/16/16/0, band 0/0, sums 6,144 / 4,096 / 2,048; U − D and Dn − D are 0.00 at all three. Every step read 0 or 16 of 16, so the trip lies in (D − 1, D] codes of P4's ladder: an offset in (−1, 0] code, not exactly zero. Ladder errors common to P4's ladder and the comparator's cancel; a comparator offset and a ladder mismatch of opposite sign could cancel at all three levels. TL (Adj Logic): U = Dn = 121.00 in every run. **not tested:** levels other than `$40`, `$80`, `$C0`; trips near the rails; a step finer than one code; other pins; absolute volts.
+*Controls:* TD + leg TF1 (DAC `$FF`, Adj > `$80`) reads 16 of 16 at all 512 steps, sum 8,192; − leg TF0 (DAC `$00`) reads 0 at all 512 steps, sum 0 (L64-L65); finder legs SNP and SN exact (L62-L63); bracket TL (L61); CAP-T held.
+*Support:* repeated (3 runs in fresh cogs); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation OFFSET-CONSTANT: U − D spread 0 at `$40`, `$80`, `$C0` in every run · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (T), §7.2; `BV-13-rerun2-second-read.md` §2; log `headless_261215-181450`, L51-L73 (rows L52, L58-L60, legs L61-L65, verdict L68, sub-readings L69-L72).
+*Result:* `VERDICT g1-thr TD: OFFSET-CONSTANT (U - D spread <= 2 codes in every run); D $0000_0040 U - D per run 0.00 0.00 0.00; D $0000_0080 U - D per run 0.00 0.00 0.00; D $0000_00C0 U - D per run 0.00 0.00 0.00` (L68); raw `TL Adj Logic: | run 1 U 121.00 Dn 121.00 …` (L52).
+
+### EF-362 · With P6 driven by `DRVH` and P7 reading its pad through the Adj input in Adj Logic, `P_SYNC_IO` on P7 did not move the first-high knee (f 9 with and without, exact); Adj Schmitt gave f 9 and Adj > `$80` f 12 — `CONFIRMED`
+*KB:* `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`p_sync_io` `:647`, "Select synchronous I/O"); `architecture/io_pin_timing.yaml` (`:84-106`).
+*Kind:* characterization
+*Relation to the documents:* silent on the clock `P_SYNC_IO` adds on an input (DS:1139 names the Clocked bit). Compared at filing with EF-221, EF-247, EF-054, EF-055, EF-105 and EF-071: no overlap. "Same knee" means no one-clock shift on this pin pair at 200 MHz, not that `P_SYNC_IO` does nothing: a driver-side effect is not excluded, and arm S (EF-364) shows the instrument sees one clock of `P_SYNC_IO` on an own-pin read.
+*Applicability:* as EF-360: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P6 the driven pin (`DRVH`), P7 the reader; nothing attached, no wire.
+*Coverage:* f = clocks from `DRVH`'s start to `TESTP`'s start, f = 2, 4 .. 27. w0 Adj Logic knee f 9 (f 8 reads 0); w1 Adj Logic + `P_SYNC_IO` knee f 9; w2 Adj Schmitt knee f 9; w3 Adj > `$80` knee f 12 (f 11 reads 0); every sweep monotone, no mark. Sub-readings: Adj Schmitt less Adj Logic 0; Adj > `$80` less Adj Logic 3, which is not separated into the comparator's latency and the pad edge reaching a higher threshold (128 against 121 codes). P7's Adj Logic knee equals P8's own-pad `TESTP` knee (EF-363), so the Adj route adds no clock over an own-pad read at this resolution. **not tested:** other pin pairs; `P_SYNC_IO` on the driver.
+*Controls:* + leg f 200 reads 1 and − leg `DRVL` at f 27 reads 0 on w0 to w3, every run (L79-L81); CAP-Y held (L46); stamps `4`, paths 2 (L82); P7 and P6 read 0 before every row (L83).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation SAME-KNEE (f 9 and f 9) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (Y), §7.3; `BV-13-rerun2-second-read.md` §3; log `headless_261215-181450`, L74-L85.
+*Result:* `VERDICT g1-dly Y: P_SYNC_IO on the ADJ input against without: SAME-KNEE (knees f 9 and f 9)` (L84); `sub-reading Y Adj Schmitt knee less Adj Logic knee: 0 (knees f 9 and f 9); Adj > $80 knee less Adj Logic knee: 3 (knees f 9 and f 12)` (L85).
+
+### EF-363 · After `DRVH` on P8 (nothing attached), `TESTP` first read P8 high at f = 9 clocks from `DRVH`'s start and `TESTB INA` at f = 10 (both exact), `INA` one clock after `TESTP` — `CONFIRMED`
+*KB:* `architecture/io_pin_timing.yaml` (`:67-73` output latency three clocks, `:84-91` an INx read three clocks old, `:98-106` a TESTP read two clocks old).
+*Kind:* characterization
+*Relation to the documents:* agrees in the difference: the served three-clock INx age against the two-clock TESTP age gives one clock, as measured (the program's own sub-reading line cites SD:1997 and SD:2005). The absolute f = 9 and f = 10 are in the instruction-start frame and are not compared with a documented figure. Compared at filing with EF-221, EF-247, EF-054, EF-055, EF-105 and EF-071: no overlap (EF-247's frame is `GETCT` after `DRVH`, a different instrument).
+*Applicability:* as EF-360: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P8 only (INA bit 8); nothing attached, no wire. The INA bit read is P8's, not the constant-1 P15 bit (CAP-OWN reads 0 and 10 at the two levels).
+*Coverage:* w0 `TESTP` knee f 9 (f 8 reads 0); w1 `TESTB INA` knee f 10 (f 9 reads 0); monotone, no mark. This is "`DRVH` to first visible high through this read route", not the pad's own propagation; both reads share the same output delay, so the INA less TESTP figure is the read-side constant. **not tested:** other pins; INB; other drive modes.
+*Controls:* R + leg f 200 reads 1 on both; − leg `DRVL` at f 27 reads 0; control CAP-OWN, stamps `4` (paths 4), P8 read 0 before every row by `TESTP` and `INA` (L91-L95).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation KNEE at f 9 (TESTP) and f 10 (TESTB INA), exact · conformance agrees with the served read-latency difference, as far as tested
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (R and S), §7.4; `BV-13-rerun2-second-read.md` §4; log `headless_261215-181450`, L86-L102 (raw L87-L88, verdicts L100-L101, sub-reading L102).
+*Result:* `VERDICT g2-23 R: TESTP P8: KNEE at f 9 (exact: the f before it reads 0, one clock earlier)` and `TESTB INA: KNEE at f 10 (exact: …)` (L100-L101); `sub-reading R INA knee less TESTP knee (SD:1997 three clocks, SD:2005 two): 1 (knees f 9 and f 10)` (L102).
+
+### EF-364 · `P_SYNC_IO` on a pin that drives and reads itself (P8) moved `TESTP`'s first-high knee from f 9 to f 10 and `INA`'s from f 10 to f 11 — `CONFIRMED`
+*KB:* `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`p_sync_io` `:647`); `architecture/io_pin_timing.yaml` (`:84-106`).
+*Kind:* characterization
+*Relation to the documents:* silent on the clock `P_SYNC_IO` adds on a read-back. One pin drives and reads, so the shift is the sum of any output-side and input-side clocking and cannot be placed; arm Y (an input-side change on a neighbour, EF-362) read 0 and this arm read +1, on different pins and routes, so the data do not say which side carries the shift. Compared at filing with EF-221, EF-247, EF-054, EF-055, EF-105 and EF-071: no overlap.
+*Applicability:* as EF-363: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P8; nothing attached, no wire.
+*Coverage:* w0 `TESTP` knee f 9, w1 `INA` f 10, w2 `TESTP` with `P_SYNC_IO` f 10, w3 `INA` with `P_SYNC_IO` f 11, each f before reading 0, monotone. **not tested:** other pins; the sync bit on an input-only pin read by `TESTP`.
+*Controls:* S + leg (w0 and w2 read 1 at f 200), − leg (`DRVL` at f 27 reads 0), control CAP-OWN, stamps paths 2, P8's TESTP reads 0 before every row (L96-L99).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation LATER-KNEE by 1 (TESTP f 9 to f 10; INA f 10 to f 11) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (R and S), §7.5; `BV-13-rerun2-second-read.md` §4; log `headless_261215-181450`, L86-L104 (raw L87-L90, verdict L103, sub-reading L104).
+*Result:* `VERDICT g5-8 S: TESTP read-back with P_SYNC_IO against without (one pin: the shift is the sum of any output and input clocking): LATER-KNEE by 1 (knees f 9 and f 10)` (L103); `sub-reading S INA knee with P_SYNC_IO less without: 1 (knees f 10 and f 11)` (L104).
+
+### EF-365 · With P10 a plain pin (DIR high) and `P_INVERT_OUTPUT` set, the odd pin P11 in TT `%10` (OTHER drives it) read NOT of P10's OUT bit (0 with OUT 1 and 1 with OUT 0), not NOT of P10's inverted pad — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:370`, "OTHER = even pin's NOT output state (differential source)"; `behavior_by_context.smart_pin_off`); `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`p_invert_output` `:1193`).
+*Kind:* characterization
+*Relation to the documents:* the served `:370` says an odd pin's OTHER is the even pin's NOT output state without saying whether that is the OUT bit or the pad after the polarity stage; this entry measures it for a plain even pin: the OUT bit, before `P_INVERT_OUTPUT`. Not a conflict. Compared at filing with EF-221, EF-247, EF-054, EF-055, EF-105 and EF-071: no overlap.
+*Applicability:* as EF-360: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P11 (TT `%10`, read on its own pad), P10 the even pin, P9 (A +1) reading P10's pad, P15 the INA default bit; nothing attached, no wire.
+*Coverage:* static rows, pre = post in every row, 3 runs equal. Bits: 1 P11, 2 P10, 4 P9 (= P10's pad), 8 P15. inv0 OUT0 `9` (P11 1, P10 0, P9 0); inv0 OUT1 `14` (P11 0, P10 1, P9 1); inv1 OUT1 `8` (P11 0, P10 0, P9 0); inv1 OUT0 `15` (P11 1, P10 1, P9 1). If P11 followed the inverted pad it would read the opposite on both inverted rows. Bit 8 is P15's INA bit (never driven or configured): it read 1 in all 24 row-reads of the routes that do not read P8, at both levels; no verdict reads it, and its cause is recorded as unexplained, not chased. O1 and O2 differ in DIR as well as in mode (O1's P10 has DIR high on every row; O2's reset rows have DIR low), so together they are not a clean test of OUT against smart output at one DIR. **not tested:** the even pin's pad driven by something other than OUT; TT `%11`.
+*Controls:* + leg inv 0: OUT 0 gives P11 1 and OUT 1 gives P11 0 (L110); − leg P11 TT `%00` reads 0 (L111); control CAP-O, and P9 reads P10's pad as OUT inverted by `P_INVERT_OUTPUT` on every O1 row (L112); words (L42-L43).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation FROM-OUT · conformance not applicable (the served line does not say which)
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (O), §7.6; `BV-13-rerun2-second-read.md` §5; log `headless_261215-181450`, L105-L119 (rows L106-L107, legs and control L110-L112, verdict L113).
+*Result:* `VERDICT g1-oth O1: FROM-OUT (P11 = NOT P10's OUT, before P_INVERT_OUTPUT)` (L113).
+
+### EF-366 · With P10 in transition mode (smart pin on, TT `%01`) the odd pin P11 in TT `%10` followed P10's smart output (or its pad), not its OUT bit: P11 read 1 with P10 in reset and with OUT 1 or 0, and 0 with P10's output high whether OUT was 0 or 1 — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:370`); `architecture/smart-pins/smart-pin-00101-transition-output.yaml`.
+*Kind:* characterization
+*Relation to the documents:* as EF-365 (the served `:370` says "NOT output state"; for a smart even pin that is the smart output or the pad). The two cannot be separated: with the output enabled they are the same level. Compared at filing with EF-221, EF-247, EF-054, EF-055, EF-105 and EF-071: no overlap.
+*Applicability:* as EF-365: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P10 transition mode TT `%01`, P11 TT `%10`, P9 reading P10's pad; nothing attached, no wire.
+*Coverage:* reset OUT1 `9` and reset OUT0 `9` (P11 1, P10's IN 0, P9 0); smart-high OUT0 `14` and OUT1 `14` (P11 0, P10's IN 1, P9 1); − leg `8`. If P11 followed OUT it would read 0 on reset OUT 1 and 1 on smart-high OUT 0; it read 1 and 0. The reset rows show P10's pad at 0 although P10 is undriven there (an observation, not a test of a floating pad). Sub-reading O3 (printed only): P10 rises at f 9 and P11 falls at f 9, difference 0. **not tested:** other smart modes of the even pin.
+*Controls:* + leg reset OUT 0 gives P11 1 and smart-high OUT 1 gives P11 0 (L114); − leg P11 TT `%00` reads 0 (L115); control CAP-O, P9 reads P10's pad, P10's IN reads 0 on the reset rows and 1 on both smart-high rows, pre and post (L116).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation FROM-SMART-OUTPUT · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (O), §7.7; `BV-13-rerun2-second-read.md` §5; log `headless_261215-181450`, L105-L119 (legs L114-L116, verdict L117, sub-reading L119).
+*Result:* `VERDICT g1-oth O2: FROM-SMART-OUTPUT (P11 = NOT P10's smart output (or P10's pad): 1 with it low and OUT 1, 0 with it high and OUT 0)` (L117).
+
+### EF-367 · In DAC modes `%00001`, `%00010` and `%00011` (990 ohm DAC, TT `%00`, OUT low, ADC off), P4's IN first read high 5 clocks after the period's nominal end after DIRH: at periods 16, 24 and 40 in `%00001` and in `%00010`, and at 256 and 512 in `%00011` (f − P = 5 in all eight configurations, exact) — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml` (`:31`, `:37`); `architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml` (`:49-50`, `:56`); `architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml` (`:26`, `:52`, `:60`).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* agrees with SD:3925, :3940, :3957 (IN is raised at each period completion) and adds the timing: EF-221 showed the rises arrive but did not measure them against the period. Compared at filing with EF-221, EF-247, EF-054, EF-055, EF-105 and EF-071: consistent with EF-071 (OUT does not run the ADC at TT `%00`), which is the condition here; EF-221 is extended by the timing; no overlap with the others. A constant 5 over a factor of 32 in P excludes a delay proportional to P; it does not separate the DIRH-to-counter-start delay from the IN-to-`TESTP` read delay (`TESTP` is a 2-clock read, SD:2005), nor say whether the counter starts at DIRH. The same period + 5 offset appears in EF-356 and EF-357 (different frames).
+*Applicability:* as EF-360: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P4 `P_DAC_990R_3V` with the smart mode, configured in reset, DIRH at frame 0, `TESTP` of P4's IN at f = P − 8 .. P + 16; nothing attached, no wire.
+*Coverage:* first IN high at f 21, 29, 45 for P 16, 24, 40 in `%00001` and in `%00010`, and at f 261 and 517 for P 256 and 512 in `%00011`; each f before reads 0, each sweep monotone. + leg f 2P + 40 reads 1 in all eight configurations, − leg held in reset reads 0. **not tested:** `%00011` at P 16 to 40; `%00001` and `%00010` at 256 and 512; periods not multiples of 256 for `%00011`; TT `%01` or OUT high (EF-368 reads Z there).
+*Controls:* IN 0 in reset before every row, stamps paths 1, words (L130-L131); + and − legs held for each mode (L132-L139).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation TRACKS-PERIOD, knee f − P = 5 for each of the three modes · conformance agrees with SD:3925, :3940, :3957 as far as tested
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (D1), §7.8; `BV-13-rerun2-second-read.md` §6; log `headless_261215-181450`, L120-L140 (raw L121-L128, legs L129, controls L130-L131, verdicts L134, L137, L140).
+*Result:* `VERDICT g3-20 D1 %00001: TRACKS-PERIOD, knee f - P = 5; knee f - P per P: P 16: 5 P 24: 5 P 40: 5` (L134), `%00010` the same (L137), `%00011 … P 256: 5 P 512: 5` (L140).
+
+### EF-368 · At `%00010` with TT `%01`, OUT high, X 256 and Y `$8080` (P4), the `RQPIN` and `RDPIN` values read about 206 clocks after DIRL, with IN low, equalled the value read before DIRL in each of 3 runs (127, 126, 128 of 256); with OUT low (ADC off) the counts read 0 — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml` (`:44-47` z_register, `:56` reset state).
+*Kind:* characterization
+*Relation to the documents:* silent on Z after DIRL (SD:3946 says DIRL resets the pin; the served `:56` gives IN 0 and Y captured in reset). Agrees with EF-071 and EF-221 on the on and off of the ADC (OUT high at TT `%01` runs it; OUT low does not). **Below EF-221's range, unexplained and not chased:** EF-221 read OUT high at TT `%01` as 129 .. 133 of 256 (50.4 % to 52.0 %), another pin and day; the counts here are 126 .. 128 (49.2 % to 50.0 %); the program does not gate on them. Compared at filing with EF-247, EF-054, EF-055 and EF-105: no overlap.
+*Applicability:* as EF-360: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P4 `%00010` TT `%01` (`P_DAC_990R_3V | P_DAC_DITHER_RND | P_TT_01`); nothing attached, no wire.
+*Coverage:* DIRH, IN, `AKPIN`, IN, `RQPIN` z1a, z1b 24 clocks later, IN, DIRL, IN, IN about 206 clocks after DIRL, `RQPIN` z2, `RDPIN` z3. OUT high: flags 15 / 15 / 15 (both rises seen, IN 1 just before DIRL, IN 1 right after DIRL, IN 0 just before z2), z1a = z1b = z2 = z3 per run (127, 126, 128; the runs differ by up to 2, marked `*`, and the verdict compares within a run). OUT low: z1b = z2 = z3 = 0. The read right after DIRL shows IN still 1, so reset does not lower IN at once; the gate reads IN at about 206 clocks, where it is 0. z2 and z3 were read inside X = 256; a longer wait was not run. The counts are not placed against the run's own GIO and VIO and are not claimed as a level. **not tested:** other X; the other DAC modes; the Z value in the first clocks after DIRL.
+*Controls:* + leg both IN rises arrive and z1b in 1 .. 255 in every run (L143); − leg OUT low, both rises arrive, z1b = 0 (L144); control IN 0 in reset before DIRH, 1 just before DIRL and 0 just before z2, words (L145).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation KEPT (z2 = z3 = z1b in every run) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (D2), §7.9; `BV-13-rerun2-second-read.md` §7; log `headless_261215-181450`, L141-L146.
+*Result:* `VERDICT g3-20 D2: KEPT (z2 = z3 = z1b in every run, read with IN low after DIRL: the pin was in reset)` (L146); raw `OUT high 15/15/15*, z1a 127/126/128*, z1b 127/126/128*, z2 127/126/128*, z3 127/126/128*; OUT low: flags 15/15/15, z1b 0/0/0, z2 0/0/0, z3 0/0/0` (L142).
+
+### EF-369 · P10 read high during a pin-enabled streamer command (`XINIT`) and low during the buffered no-pin command (`XCONT`) that followed it, in 3 of 3 runs; with the buffered command also pin-enabled it read high in the same window, and with both commands pin-disabled it read low throughout — `CONFIRMED`
+*KB:* `architecture/streamer/overview.yaml` (`:121-125` a buffered command begins seamlessly; `:126-128` DAC overrides and pin outputs cease at count 0); `language/pasm2/xinit.yaml`; `language/pasm2/xcont.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on the pin level during a buffered command that has pin output disabled (the cited SD:1311, SD:1327, SD:1401, SD:1439 give the command word and the pin-enable bit). Limit: B's window starts where A's ends, so "cleared at the hand-over" and "cleared at A's end" are the same instant; the registered meaning is "pins read low during a no-pin command that follows a pin command". Compared at filing with EF-221, EF-247, EF-054, EF-055, EF-105 and EF-071: no overlap.
+*Applicability:* as EF-360: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P10 the streamer pin read by its own `TESTP`; nothing attached, no wire.
+*Coverage:* mid A / mid B / after B per run: HA (pins on in A, off in B) 1 / 0 / 0; HNA (pins off in both) 0 / 0 / 0; HB (pins on in both) 1 / 1 / 0; the XCONT stamp less the XINIT stamp 10 / 10 / 10. **not tested:** other pins; other command lengths and rates; a no-pin command after a command with a different pin set.
+*Controls:* + leg HA mid A reads 1 (L149); − leg HNA mid A and mid B read 0 (L150); control CAP-O, HB mid B reads 1, every after-B read 0, XCONT back within 100 clocks, P10 low before and after, stamps (L151-L152).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation CLEARED-AT-HANDOVER · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (H1), §7.10; `BV-13-rerun2-second-read.md` §8; log `headless_261215-181450`, L147-L153.
+*Result:* `VERDICT g3-23 H1: CLEARED-AT-HANDOVER (mid B reads 0 in every run; D2: the + leg on the same row)` (L153); raw `H1 mid A / mid B / after B: HA 1/1/1 0/0/0 0/0/0; HNA 0/0/0 0/0/0 0/0/0; HB 1/1/1 1/1/1 0/0/0` (L148).
+
+### EF-370 · `XSTOP` returned the cog DAC channel to the `SETDACS` level whichever level the streamer had driven: P8 (a cog-DAC pin, TT `%01`, read by P9 in Adj Logic) read high mid-stream and low after `XSTOP` with `SETDACS` 0 (HX1), and low mid-stream and high after with `SETDACS $FF` (HX2); a stream that ran out with no `XSTOP` (`SETDACS` 0) also read low after — `CONFIRMED`
+*KB:* `architecture/streamer/overview.yaml` (`:126-128`); `architecture/streamer/dac-routing.yaml` (`:19`); `language/pasm2/xstop.yaml` (`:12`, an alias for `XINIT #0,#0`); `language/pasm2/setdacs.yaml` (`background_state`).
+*Kind:* characterization
+*Relation to the documents:* agrees with the served page that when the streamer stops all its DAC overrides cease (`overview.yaml:126-128`) and that `SETDACS` sets the background level the streamer overrides (`setdacs.yaml`); the measurement shows the pad back at the `SETDACS` level, not the streamer's last value. Related to EF-054 and EF-055 (a cog DAC drives with TT `%01`). Compared at filing with EF-221, EF-247, EF-105 and EF-071: no overlap.
+*Applicability:* as EF-360: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P8 with TT `%01` (the engine cog's DAC channel), P9 reading it in Adj Logic; nothing attached, no wire.
+*Coverage:* bits at sd / mid / post per run: HX1 `8` / `1` / `0` (SETDACS 0, stream high); HX2 `24` / `0` / `1` (SETDACS `$FF`, stream low; bit 16 is the sd level); HXN (`%dddd` 0000, no override) `8` / `0` / `0`; HXE (no `XSTOP`, SETDACS 0) `8` / `1` / `0`. The post levels are the opposite of the streamer's own on both HX rows. **not tested:** other channels than DAC0; other `SETDACS` values than 0 and `$FF`; a stop by running out of count with `SETDACS $FF`.
+*Controls:* + leg HX1 mid 1, HX2 mid 0, HXE post 0 (L155); − leg HXN mid 0 (L156); control BRACKET (HX1 reads 0 and HX2 reads 1 at sd before `XINIT`), HXE mid 1, CAP-H, stamps (L157-L158).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation RESTORES-SETDACS · conformance agrees with `overview.yaml:126-128` as far as tested
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (H2), §7.11; `BV-13-rerun2-second-read.md` §8; log `headless_261215-181450`, L154-L159.
+*Result:* `VERDICT g3-23 H2: RESTORES-SETDACS (D2: the + leg on the same rows)` (L159); raw `H2 at sd / mid / post: HX1 8/8/8 1/1/1 0/0/0; HX2 24/24/24 0/0/0 1/1/1; HXN 8/8/8 0/0/0 0/0/0; HXE 8/8/8 1/1/1 0/0/0 (sd bit is 16)` (L154).
+
+### EF-371 · After the cog that had written `SETDACS $FF` was stopped, the pad of a DAC pin set to that cog's channel (TT `%01`, that cog's id) read low in 3 of 3 runs, and again 50 ms later; the same pin read high while the cog ran. An undriven pad is not excluded: no level is claimed for the channel after the stop — `CONFIRMED`
+*KB:* `language/spin2/methods/cogstop.yaml`; `language/pasm2/setdacs.yaml` (`background_state`); `architecture/streamer/dac-routing.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on a stopped cog's DAC channel. Related to EF-105 (a stopped cog's OUT and DIR no longer reach a pin) and to EF-054 and EF-055 (a cog DAC drives with TT `%01`). A pad that reads 0 after the stop could be a driven 0 or an undriven pad, and nothing in this run separates them (the one undriven-pad datum in the log, P15, is a different pin and mechanism). Compared at filing with EF-221, EF-247 and EF-071: no overlap.
+*Applicability:* as EF-370: `test-bv-13-pad-and-dac-no-wire` re-run 2 `.bin` 35,439 bytes SHA-256 `eea241620bd403fe90add18e465c850fd9870454100bfe8a98c5fccde994e1fb` (container file), log `headless_261215-181450`; P8 TT `%01` on the engine cog's channel, read by P9; nothing attached, no wire.
+*Coverage:* stop row r0 / r1 / r2 / COGCHK: 0 1 0 0 in all 3 runs; no-stop row 0 1 1 −1 in all 3 runs. r3, read 50 ms after r2 on the stop row, 0 0 0 (gates nothing). **not tested:** other channels or values; other cogs; the time before the stop completes.
+*Controls:* + leg r0 0 and r1 1 on both rows, every run (L161); − leg the no-stop row's r2 reads 1 (L162); control COGCHK reads the engine stopped before the stop row's r2 and running at the no-stop row's, every handshake answered, CAP-H (L163).
+*Support:* repeated (3 runs in one load); re-derived by two readers; no earlier valid measurement.
+*Verdicts:* execution completed · observation R2-LOW (r2 reads 0 after the stop in every run) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-13-rerun2.md` §3 (H3), §7.12; `BV-13-rerun2-second-read.md` §8; log `headless_261215-181450`, L160-L165.
+*Result:* `VERDICT g3-23 H3: R2-LOW (r2 reads 0 after the stop in every run; D2: r1 1 on the same run and the stop seen by COGCHK; an undriven pad is not excluded)` (L164); raw `H3 r0 / r1 / r2 / COGCHK: stop row | 0 1 0 0 | 0 1 0 0 | 0 1 0 0; no-stop row | 0 1 1 -1 | 0 1 1 -1 | 0 1 1 -1` (L160); `sub-reading H3 stop row, P9 50 ms after r2 (r3), per run: 0 0 0 (gates nothing)` (L165).
+
+### EF-372 · An 8-pin streamer capture at one sample per clock (`XINIT` at the CT1 release) took sample 0 on the same grid as the later samples: a `DRVH` of P0 issued 7 clocks before `XINIT`'s start read high already in sample 0, one issued 6 clocks before first showed in sample 1, and the first high sample was max(0, d + 7) on all 22 rows tested (d = −40 to +40 clocks), in 3 of 3 fresh-cog runs — `CONFIRMED`
+*KB:* `architecture/streamer/pin-capture.yaml`; `language/pasm2/xinit.yaml`; `language/pasm2/drvh.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on the clock of the first sample. SD:1535 says the pins are read "Initially, and on each subsequent NCO rollover" and SD:1282 that `XINIT` issues immediately, zeroing the phase (as the program header quotes them); no served page gives the clock of sample 0 against `XINIT` (VO-J-164 search, 2026-12-06).
+*Applicability:* Rev C P2 Edge, one board (N = 1), 200 MHz from the 20 MHz crystal, VIO not measured, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load. `test-bv-14-streamer-pins` `.bin` 34,691 bytes, SHA-256 `ce62dccebf350eb49771ab653e75269d8c17ee054862b9b470caa8bb7dab4fe4` (the container file `bench/build/test-bv-14-streamer-pins.bin`; its size equals the run summary's, and a rebuild on 2026-12-16 of the program as committed at `19258cef2`, with the same compiler, gave the same size and hash); log `headless_261215-160425`, 2026-12-15 16:04 (Group A); pins P0..P7 only, nothing attached by design. The program header as run carried no caution that it drives P0 high while P2 is driven low; a header comment added after the run is not part of the run's binary.
+*Coverage:*
+- d is the offset of the `DRVH` issue from `XINIT`'s start (negative = before). F-IN rows: d = −40, −12 to −4 (every clock), −2, 2, 4 to 12 and 40 (22 rows, each with a twin).
+- Rows with e ≥ 2 (14 rows) give c' = e − d = 7, constant; d0 (the largest d whose sample 0 reads high) = −7 and the next d, −6, reads low in sample 0 and high in sample 1: the two are one clock apart, so the boundary is exact. All 22 rows satisfy e = max(0, d + 7).
+- The capture control K (8 edge rows, d = 24 to 31) gives first high sample 31 to 38 = d + 7, so the same offset 7 on a separate row family.
+- **not tested:** d = −3, −1, 0, 1, 3 (cannot be built); other NCO rates and capture widths; `XZERO` and `XCONT` starts. The 7 includes the cog's issue-to-pad lag and is not a pad time.
+*Controls:*
+- K held: static `$A5` and `$5A` exact in 64 of 64 samples, twins 64; an edge moved k clocks moves k samples; first edge sample 31, inside 1 to 47 (L41-L45).
+- F-IN: + leg (d = −40: sample 0 reads high, e = 0) and − leg (d = 40: sample 0 low, a later sample high, e = 47) held; P0 low before and high after every row; XFI 200 clocks after every capture's `XINIT` (EF-195); stamps (L50-L53).
+- Wire check (arbiter ruling Q5, 2026-12-16), from `headless_261215-160425`: L44 (K raw) prints the edge rows' INA[7:0] read after the edge as `$01` / `$01` (OR and AND over the rows), P0 high and P2 low, in 16 of 16 K edge rows; L49 (F-IN raw) prints the same `$01` / `$01` in 44 of 44 F-IN rows. P2 did not follow P0 where the two were driven differently, so the P0–P2 wire was not fitted during Group A.
+*Support:* single-run (one load); 3 fresh-cog repeats per row that had to agree (program `RUNS = 3`; no `*` or `~` mark in the log); re-derived by a first reader (`campaigns/2026-12-from-chip-bench/analysis/BV-14.md` §2, §3, §9, §11 item 1) and an independent second reader (`.../BV-14-second-read.md` §1, §2); verdicts agree; no external agreement.
+*Verdicts:* execution completed · observation ON-GRID (d0 −7, next d −6, c' 7) · conformance not applicable
+*Status:* accepted
+*How proven:* `test-bv-14-streamer-pins.spin2` arms K and F-IN; log `headless_261215-160425` L41-L45 (K), L47-L55 (F-IN rows, controls, legs, verdict); `BV-14.md` §2, §3; `BV-14-second-read.md` §1, §2.
+*Result:* `F-IN d:first high sample -40:0 -12:0 -11:0 -10:0 -9:0 -8:0 -7:0 -6:1 -5:2 -4:3 -2:5 2:9 4:11 5:12 … 12:19 40:47`; `F-IN c' (sample index less d on the rows past sample 1) 7 from 14 rows, constant: yes; d0 (largest d sample 0 reads high) -7, first d it reads low -6; rows late 0, early 0, other 0`; `VERDICT F-IN g2-25: ON-GRID`.
+
+### EF-373 · With the streamer outputting 32 immediate 1-bit values to P0 (`XINIT` D = `$4080_0040`, S all ones, one rollover per clock, 64 rollovers), a `TESTP` of P0 started 11 clocks after `XINIT`'s start first read high (10 clocks after: low), 2 clocks later than a `TESTP` after a plain `DRVH` first read P0 high (9 clocks after `DRVH`'s start; 8: low), in 3 of 3 fresh-cog runs; a `TESTP` difference in the cog's issue frame, not a pad time — `CONFIRMED`
+*KB:* `architecture/streamer/modes-reference.yaml`; `language/pasm2/xinit.yaml`; `language/pasm2/testp.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on the clock of the first output value after `XINIT` (VO-J-164 search, 2026-12-06; SD:1468 says each value is output in turn).
+*Applicability:* as EF-372; arm F-OUT, log lines L56-L65; P0 driven low with DIR high before each row (EF-062).
+*Coverage:* S all ones, `TESTP` g clocks after `XINIT`'s start at g = 2, 4 to 12, 16, 20, 24, 32, 40, 48, 56 (each with a twin): 0 through g = 10, 1 from g = 11 (exact: one clock apart); the pad knee on the `DRVH` path in the same run: 0 through g = 8, 1 from g = 9 (exact). The program also prints F = d0 + g* = 2 (EF-372's d0 = −7) and O = 11 − 9 = 2 as derived values; they assume `TESTP` and the capture see P0's pad at one lag, which nothing here measures, and are not claimed. **not tested:** other output modes and widths; rates other than one per clock; an output later than g = 56.
+*Controls:* P0 low before every row, and low at 310 and at 1,020 clocks or more after `XINIT` (past the 64 rollovers), both reads agreeing; XFI after (EF-195); stamps (L59-L61). + leg (S all ones: the g = 16 to 56 rows read high through g = 56) and − leg (S = 0: P0 reads low at g = 2, 12, 40) held (L58, L62-L63). Wire check: as EF-372 (L44 and L49 of the same log: INA `$01` after the edge in 16 of 16 K edge rows and 44 of 44 F-IN rows; P2 did not follow P0, so no wire was fitted during Group A).
+*Support:* single-run; 3 fresh-cog repeats per row that had to agree; re-derived by two readers (`BV-14.md` §4, §11 item 2; `BV-14-second-read.md` §2); verdicts agree.
+*Verdicts:* execution completed · observation KNEE (first high g 11, the low g before it 10) · conformance not applicable
+*Status:* accepted
+*How proven:* arm F-OUT of the program of EF-372; log L56-L65; `BV-14.md` §4; `BV-14-second-read.md` §2.
+*Result:* `pad g:P0 (DRVH, TESTP of P0 g clocks after its start) 2:0 4:0 5:0 6:0 7:0 8:0 9:1 10:1 11:1 12:1`; `F-OUT g:P0 … 2:0 4:0 5:0 6:0 7:0 8:0 9:0 10:0 11:1 12:1 16:1 … 56:1`; `VERDICT F-OUT g2-25: KNEE - first high g 11, the low g before it 10 (exact: one clock apart)`.
+
+### EF-374 · In an 8-pin capture of 12 samples at one sample per 128 clocks (`WRFAST #0` first), every byte m was in hub RAM when read 64 + 128 m clocks after the release, 64 clocks after its sample, and byte m + 1 was not yet there; `GETPTR` less the buffer address read m + 1 at read m (1, 2, …, 12): in each of 3 rows — `CONFIRMED`
+*KB:* `architecture/streamer/pin-capture.yaml`; `language/pasm2/wrfast.yaml`; `language/pasm2/getptr.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on when a captured byte lands and on whether `GETPTR` moves in write mode: SD:1535 says `WFBYTE` operations record the pin data, SD:3120 that a `WAITX #20` lets "lingering FIFO data" be written, and CSV:352 only names `GETPTR` (as the program header quotes them).
+*Applicability:* as EF-372; arm L (D = `$E08E_000C`, P0..P7 driven to `$A5`), log lines L66-L79.
+*Coverage:* rows 0 to 2 (the capture, its twin, its release twin, every read one clock later): mask `$07FF_0FFF`, so bits 11 to 0 (all 12 bytes landed at their read) and bits 26 to 16 (bytes 0 to 10 also read as byte m − 1 about 250 clocks after their samples); byte m + 1 read at read m was `$0000_0000` (not landed) in every row; least CT1 lead 40, 40, 41 clocks against the 8-clock minimum. The landing bound is about 62 clocks after the sample at this rate (the read is 64 clocks after the sample less the first sample's offset of about 2), and no finer; it says how much earlier a byte lands only as "after its sample", because the reads are at one lag. **not tested:** one sample per clock, 16 or 32 pins, `WRFAST`'s block wrap and FBW; the hub read's own latency inside `RDBYTE`'s clocks.
+*Controls:* K held; no byte lands ahead of its sample; pads `$A5` before and after; XFI after (EF-195); stamps (L72-L74). + leg (1,000 clocks after the capture bytes 0 to 11 read `$A5`, guard `$E7`) and − leg (`NOP` for `XINIT`: no read sees `$A5`, buffer stays `$E7`; row 3 mask `$0000_0000`) held (L75-L76). Wire check: as EF-372 (L44, L49 of the same log).
+*Support:* single-run; 3 fresh-cog repeats per row that had to agree; re-derived by two readers (`BV-14.md` §5, §11 item 3; `BV-14-second-read.md` §3); verdicts agree.
+*Verdicts:* execution completed · observation LANDS-EACH-SAMPLE; GETPTR-PER-SAMPLE (a sub-reading that gates nothing) · conformance not applicable
+*Status:* accepted
+*How proven:* arm L of the program of EF-372; log L66-L79; `BV-14.md` §5; `BV-14-second-read.md` §3.
+*Result:* `row 0: byte m landed at read m (bits 11..0), byte m - 1 (bits 26..16) $07FF_0FFF, byte m + 1 landed at read m $0000_0000, bytes 0..11 $A5 after 12, guard 1, least CT1 lead 40` (rows 1, 2 alike); `GETPTR less the buffer: after WRFAST 0; at read m: 1 2 3 4 5 6 7 8 9 10 11 12`; `VERDICT L g3-22: LANDS-EACH-SAMPLE`.
+
+### EF-375 · On an idle streamer, `XINIT #0,#0` and `XINIT $4000_0000` (count 0) raised no XFI at a read about 200 clocks and a read about 2,000 clocks after the command, in the row, its twin and its release twin, in 3 of 3 runs, while the count-1 forms (`XINIT #1`, `XINIT $4000_0001`) raised it by the first read — `CONFIRMED`
+*KB:* `language/pasm2/xinit.yaml` (`:85`, "A count of 0 stops the streamer"); `language/pasm2/pollxfi.yaml`; `architecture/streamer/overview.yaml` (`count_field.zero`).
+*Kind:* characterization
+*Relation to the documents:* silent. SD:2182 says XFI is "Set whenever the streamer runs out of commands" and does not say whether a count of 0 does; the served `xinit.yaml` says a count of 0 stops the streamer.
+*Applicability:* as EF-372; arm W-Z, log lines L80-L88; each engine starts with `XSTOP` and a `POLLXFI` that clears a flag a previous cog left (EF-149).
+*Coverage:* two commands with count 0 (`#0,#0`, and `$4000_0000` = immediate 1-pin, e = 0), each with row, twin and release twin; XFI read about 200 clocks and about 2,000 clocks after the command. The absence is stated only for that window: a raise later than the second read, or a raise that clears itself before the first read, is not excluded, and a count of 0 read as a long count would also read 0. The count-1 rows read 0 at the second read because the first `POLLXFI` cleared the flag, as designed. **not tested:** a count-0 command behind a running or buffered command; `XZERO` and `XCONT` with count 0; other modes.
+*Controls:* pre-check (XFI reads 0 200 clocks after each engine's clear) 0 in every row; stamps (L82-L83). − leg (`NOP`: no XFI at either read) and + legs (`#1` and `$4000_0001` raise XFI in all three rows) held (L84-L85, L87). Related: EF-195's XN arm read no XFI for about 2,026 clocks after `XINIT #0,#0` on an idle streamer (the case repeated here); `$4000_0000` has no earlier entry. Wire check: as EF-372 (L44, L49 of the same log).
+*Support:* single-run; 3 fresh-cog repeats per row that had to agree; re-derived by two readers (`BV-14.md` §6, §11 item 4; `BV-14-second-read.md` §4); verdicts agree. The second reader's narrower wording is filed: the evidence is "no XFI within about 2,000 clocks", not "never".
+*Verdicts:* execution completed · observation NO-XFI within about 2,000 clocks for both count-0 commands · conformance not applicable
+*Status:* accepted
+*How proven:* arm W-Z of the program of EF-372; log L80-L88; `BV-14.md` §6; `BV-14-second-read.md` §4.
+*Result:* `W-Z XFI (row, twin, release twin at about 200 clocks / the same at about 2,000; pre-check): #0,#0 0 0 0 /0 0 0 (0); $4000_0000 0 0 0 /0 0 0 (0); #1 1 1 1 /0 0 0 (0); $4000_0001 1 1 1 /0 0 0 (0); NOP 0 0 0 /0 0 0 (0)`; `VERDICT W-Z g4-22 XINIT #0,#0: NO-XFI - no XFI within about 2,000 clocks, in any row, at either read` and the same for `XINIT $4000_0000`.
+
+### EF-376 · (W1) An 8-pin capture `XINIT` of 16 samples issued after `RDFAST #0` wrote none of the 16 buffer bytes, where the same capture after `WRFAST #0` wrote all 16; the command ran (XFI set) and `GETPTR` did not move (0 against 16). (W2) An `RFBYTE` output `XINIT` (8 pins, one byte per 128 clocks) issued after `WRFAST #0` left INA[7:0] at `$00` at reads 1 to 7 (192 clocks and more after `XINIT`), where after `RDFAST #0` the same command gave `$A5`; in 3 of 3 runs — `CONFIRMED`
+*KB:* `language/pasm2/wrfast.yaml`; `language/pasm2/rdfast.yaml`; `language/pasm2/rfbyte.yaml`; `architecture/streamer/pin-capture.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on the wrong FIFO mode: SD:1458-1460 name `RDFAST` for read modes and `WRFAST` for write modes and say nothing of what a command does in the other (VO-J-167 search, 2026-12-06).
+*Applicability:* as EF-372; arms W1 (D = `$E08E_0010`) and W2 (D = `$A08E_0008`), log lines L89-L104; W2 starts with P0..P7 driven low (DIR high) and the buffer filled with `$A5`.
+*Coverage:*
+- W1: bytes 0 to 15 reading `$A5` after the capture: RDFAST 0, WRFAST 16, RDFAST then `NOP` 0; guard intact (`$E7`) in all three; XFI 1 1; GETPTR moved 0 / 16 / 0.
+- W2: INA[7:0] reads 1 to 7 `$0000_0000` after WRFAST and `$A5A5_A5A5` after RDFAST (reads 0 to 3 and 4 to 7 printed as two longs); read 0 (64 clocks after the release) `$00` after WRFAST, printed only and not part of the claim; P0..P7 after the command's count `$0000_0000` and 1,000 clocks later `$0000_0000`; GETPTR moved 0 after WRFAST and 8 after RDFAST.
+- "Zeros streamed" and "nothing output" read alike (the streamer's output is ORed with OUT, which is low). **not tested:** other output widths and LUT modes; a FIFO set for one mode and then the other in one cog; other capture widths.
+*Controls:* K held; P0..P7 `$A5` before (W1) and 0 before (W2); XFI after the + leg's command (EF-195); stamps show the `XINIT` ran (L90-L91, L98-L99). + legs (W1: after WRFAST all 16 bytes read `$A5`, guard `$E7`; W2: after RDFAST reads 1 to 7 read `$A5`) and − legs (W1: RDFAST then `NOP` leaves the buffer `$E7`; W2: WRFAST then `NOP`, reads 1 to 7 read 0) held (L92-L93, L100-L101). Wire check: as EF-372 (L44, L49 of the same log).
+*Support:* single-run; 3 fresh-cog repeats per row that had to agree; re-derived by two readers (`BV-14.md` §6, §11 item 5; `BV-14-second-read.md` §4); verdicts agree. The second reader's wording is filed: reads 1 to 7 only, read 0 not claimed.
+*Verdicts:* execution completed · observation NOTHING-WRITTEN (W1); NO-DATA-ON-PINS (W2) · conformance not applicable
+*Status:* accepted
+*How proven:* arms W1 and W2 of the program of EF-372; log L89-L104; `BV-14.md` §6; `BV-14-second-read.md` §4.
+*Result:* `W1 bytes 0..15 $A5: RDFAST 0, WRFAST 16, RDFAST NOP 0; guard 1 1 1; XFI 1 1; GETPTR moved 0 16 0`; `W2 INA[7:0] reads 0..3, 4..7: WRFAST $0000_0000 $0000_0000; RDFAST $A5A5_A5A5 $A5A5_A5A5; WRFAST NOP $0000_0000 $0000_0000; XFI 1 1; GETPTR moved 0 8`; `VERDICT W1 g4-22: NOTHING-WRITTEN`; `VERDICT W2 g4-22: NO-DATA-ON-PINS`.
+
+### EF-377 · After `SETSCP #$44` (block 1) from block 0 (`SETSCP #$40`), a `GETSCP` started 4 clocks after `SETSCP`'s start read block 1 (`$8877_6655`) and one started 2 clocks after read block 0 (`$4433_2211`); every later offset tested (5 to 13, 20, 40, 80, 160 clocks) read block 1 and no read returned neither block; the offset 3 cannot be built, so the switch lies in (2, 4], not exact — `CONFIRMED`
+*KB:* `language/pasm2/setscp.yaml`; `language/pasm2/getscp.yaml`; `architecture/streamer/modes-reference.yaml` (`adc_modes`).
+*Kind:* characterization
+*Relation to the documents:* silent on the latency of `SETSCP`: the served `setscp.yaml` says D[6] enables the SCOPE data pipe and D[5:2] selects the 4-pin block it carries (VO-J-166 search, 2026-12-06).
+*Applicability:* as EF-372; arm S-L, log lines L105-L115. The pipe is fed by P0..P7 as long-repository smart pins written by `WXPIN` (low bytes `$11`, `$22`, … `$88`), so block 0 (P0..P3) reads `$4433_2211` and block 1 (P4..P7) `$8877_6655`; no ADC is involved.
+*Coverage:* 15 offsets f = 2, 4 to 13, 20, 40, 80, 160 (f = 3 cannot be built), each with a twin: f = 2 reads block 0, f = 4 and every later f reads block 1; 200 and 2,000 clocks after each f read, all rows read block 1. **not tested:** block 1 to block 0, other blocks, `SETSCP` from a disabled pipe, the instant within `GETSCP`'s 2 clocks at which it samples.
+*Controls:* the `RQPIN` assemblies read block 0 and block 1 at 200 clocks after the `WXPIN`s and again at the row's end (32 of 32 rows); `GETSCP` read block 0 at 200 and 2,000 clocks after `SETSCP #$40` in every row; stamps (L110-L112). + leg (2,000 clocks after each sweep row's f read, and 200 clocks after it on the f = 160 rows, `GETSCP` reads block 1) and − leg (`NOP` for the second `SETSCP`, f = 2 and 160: block 0 throughout) held (L113-L114). Wire check: as EF-372 (L44, L49 of the same log).
+*Support:* single-run; 3 fresh-cog repeats per row that had to agree; re-derived by two readers (`BV-14.md` §7, §11 item 6; `BV-14-second-read.md` §5); verdicts agree.
+*Verdicts:* execution completed · observation KNEE, first f reading block 1 = 4, the f before it (2) read block 0, not exact · conformance not applicable
+*Status:* accepted
+*How proven:* arm S-L of the program of EF-372; log L105-L115; `BV-14.md` §7; `BV-14-second-read.md` §5.
+*Result:* `S-L f:GETSCP at f (0 B0, 1 B1, 2 neither) 2:0 4:1 5:1 6:1 7:1 8:1 9:1 10:1 11:1 12:1 13:1 20:1 40:1 80:1 160:1`; `VERDICT S-L g1: KNEE - first f reading block 1 4, the f before it read block 0 2 (not exact: f = 3 cannot be built)`.
+
+### EF-378 · `SETSCP` with D[6] = 0 left `GETSCP` returning the previous block's bytes: after `SETSCP #$00` and `SETSCP #$04` (block field 0 and 1) `GETSCP` read block 0's old bytes (`$4433_2211`) 1,000 and 2,000 clocks after the `SETSCP` and again about 200 and about 1,260 clocks after block 0's source longs were changed to `$CCBB_AA99` (while `RQPIN` of block 0 read the new value), where `SETSCP #$40` (D[6] = 1) tracked the change (`$CCBB_AA99`), in 3 of 3 runs — `CONFIRMED`
+*KB:* `language/pasm2/setscp.yaml`; `language/pasm2/getscp.yaml`; `architecture/streamer/modes-reference.yaml` (`adc_modes`).
+*Kind:* characterization
+*Relation to the documents:* silent on what the pipe carries when D[6] = 0 (the served `setscp.yaml` says only that D[6] enables the pipe; VO-J-166 search, 2026-12-06).
+*Applicability:* as EF-377; arm S-H, log lines L116-L125.
+*Coverage:* V = `$00` and `$04` (the arm), `$40` (+ leg), `$44` (− leg); with V = `$04` the block field 1 changed nothing (block 0 held, not block 1). Reads: h0 (200 and 1,200 clocks after `SETSCP #$40`), h1 and h1b (1,000 and 2,000 clocks after `SETSCP V`), h2 and h2b (about 200 and about 1,260 clocks after the `WXPIN`s that change block 0). **not tested:** other values of D[5..2] with D[6] = 0; holding longer than 2,000 clocks; a pipe read by a scope capture mode rather than `GETSCP`.
+*Controls:* h0 = block 0 at both reads; the `RQPIN` assemblies read block 0, block 1 and the new block 0 (`$CCBB_AA99`) at both reads, every row; stamps (L120-L121). + leg (V = `$40`: h1 = h1b = old block 0, h2 = h2b = `$CCBB_AA99`) and − leg (V = `$44`: h1 = h1b = h2 = block 1) held (L122-L123). Wire check: as EF-372 (L44, L49 of the same log).
+*Support:* single-run; 3 fresh-cog repeats per row that had to agree; re-derived by two readers (`BV-14.md` §7, §11 item 7; `BV-14-second-read.md` §5); verdicts agree. It is not a clear: the held bytes are the old block's, not zero.
+*Verdicts:* execution completed · observation HOLDS for V = `$00` and V = `$04` · conformance not applicable
+*Status:* accepted
+*How proven:* arm S-H of the program of EF-372; log L116-L125; `BV-14.md` §7; `BV-14-second-read.md` §5.
+*Result:* `S-H V $00: h0 $4433_2211 $4433_2211, h1 $4433_2211, h1b $4433_2211, h2 $4433_2211 $4433_2211; … block 0 after the change $CCBB_AA99 $CCBB_AA99` (V `$04` identical); `S-H V $40: … h2 $CCBB_AA99 $CCBB_AA99`; `VERDICT S-H g1 SETSCP #$00: HOLDS` and `VERDICT S-H g1 SETSCP #$04: HOLDS`.
+
+### EF-379 · A SINC2 Goertzel command issued after a SINC1 command ran its first clock in SINC2 with its own term: after 8 SINC1 clocks at +c and N2 SINC2 clocks at −c, the deltas were d2 = c − c(N2 − 1)(N2 − 2)/2 and d3 = (1 − N2)c at N2 = 4 and 7 on both channels (4 of 4 cells; the values an old-mode first clock would give were not read), in 3 of 3 runs — `CONFIRMED`
+*KB:* `architecture/streamer/dds-goertzel.yaml`; `language/pasm2/getxacc.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on the mode of the first clock of a new command (VO-J-168 search, 2026-12-06); related: the served `dds-goertzel.yaml` says a burst's last term is added on the first clock of the next burst (EF-070).
+*Applicability:* as EF-372; arm G, log lines L126-L137: P3 driven low, every LUT long `$2513_0000`, one rollover per clock, each burst an `XINIT`, `WAITX 4,000` and `POLLXFI`; every delta is between idle `GETXACC` reads (EF-069).
+*Coverage:* c from the run's own calibration: CAL X −1216 (64c, c = −19) and Y −2368 (c = −37). N2 = 4: X d2 38, d3 57; Y 74, 111. N2 = 7: X 266, 114; Y 518, 222 (each equal to the formula). An old-mode first clock would give d2 = c − cN2(N2 − 1)/2 and d3 = −N2·c: X 95 / 76 (N2 4), 380 / 133 (N2 7); Y 185 / 148 and 740 / 259 — none read. d1 = 7c and d4 = 0 as required. Values are in units of the run's own measured c. **not tested:** `XCONT` into SINC2 with no gap; other terms; P3 high; lengths other than 4 and 7; an old-input first clock (excluded in EF-191 at a SINC1-to-SINC2 change).
+*Controls:* CAL 64c, −64c, 0; LUT 512 of 512; P3 low; XFI after every burst; no missed XFI (L127-L133). + leg (from J = 0, SINC2 at −c for N clocks reads −cN(N − 1)/2: 114 and 38,304 on X for N = 4 and 64; a SINC2 zero burst −4Nc; SINC1 zero bursts −Nc and 0; N = 64 is EF-191's length with the sign inverted) and − leg (SINC1 +c × 8 then SINC1 −c × 4 read 7c, −2c, then −c and 0; EF-070) held (L134-L135). Wire check: as EF-372 (L44, L49 of the same log).
+*Support:* single-run; 3 fresh-cog repeats per row that had to agree; re-derived by two readers (`BV-14.md` §8, §11 item 8; `BV-14-second-read.md` §6), the second reader recomputing every cell by hand; verdicts agree.
+*Verdicts:* execution completed · observation FIRST-TERM at 4 of 4 cells, OLD-MODE-CLOCK 0 · conformance not applicable
+*Status:* accepted
+*How proven:* arm G of the program of EF-372; log L126-L137; `BV-14.md` §8; `BV-14-second-read.md` §6.
+*Result:* `GT4 X -133 38 57 0 Y -259 74 111 0`; `GT7 X -133 266 114 0 Y -259 518 222 0`; `G cells (N2 4 and 7, X and Y): FIRST-TERM 4, OLD-MODE-CLOCK 0, neither 0`; `VERDICT G g2-16: FIRST-TERM`.
+
+### EF-380 · RDPIN's Z on an async-transmit pin (`%11110`, 8-bit word, 8 clocks per bit), read at every issue offset k from the base `WYPIN`: Z read the written word at k = 20, then changed at k = 21, 29, 37, …, 85; the first eight changes were each a rotate right by one place (bit 0 re-entering at bit 31; `$55` gives `$8000_002A`, `$4000_0015`, … `$5500_0000`) and a 1 entered at the ninth (`$AA80_0000`; for `$AA`, `$D500_0000`); the ninth change first read at the k at which busy first read clear (85); shown for `$55` and `$AA`, with every k alike in 3 of 3 runs; a post-hoc reading of printed values, no pre-registered class — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml` (`:36-37`, "Not documented: the Z register in this mode"; `:44`); `language/pasm2/rdpin.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent: the served page says "Not documented: the Z register in this mode" and SD:4684-4715 give the busy flag only (VO-J-149 search, 2026-12-06). This entry fills that gap for one word length and one bit period (register F-748). The served `:44`, "C = 0 means the transmission has completed", is consistent with arm B of the same program (filed as EF-353) in the issue frame; no change.
+*Applicability:* Rev C P2 Edge, one board (N = 1), 200 MHz from the 20 MHz crystal (`clkfreq $0BEB_C200` in the DIAG lines), VIO not measured, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load; `test-bv-11-async-serial` `.bin` 30,819 bytes, SHA-256 `03751068a5048ebedb9720ab70986a28d1edf21596c767ca6945eeabcc51b48c` (the container file `bench/build/test-bv-11-async-serial.bin`; its size equals the run summary's, and a rebuild on 2026-12-16 of the program at `1bc2715d`, with the same compiler, gave the same size and hash), log `headless_261216-000123`, re-run 4, 2026-12-16 00:01; pins P4 (transmitter) and P5 (A = rel −1 monitor) only, no wire on either.
+*Coverage:* one run's printed values for BASE (`$55`) and NEG (`$AA`): each distinct Z with its first k, and Z at every k from 20 to 30 and from 81 to 89; the ten values of each word equal the rotate model (10 of 10 each: `$0000_0055`, `$8000_002A`, `$4000_0015`, `$A000_000A`, `$5000_0005`, `$A800_0002`, `$5400_0001`, `$AA00_0000`, `$5500_0000`, `$AA80_0000`). k is the RDPIN's issue offset in clocks from the base `WYPIN`'s issue clock (the cog issue frame). In that frame the ninth change and the first busy-clear read both fall at k = 85, so the coincidence is an issue-frame statement and not a pad time: the pad-to-Z delay (4 or 12 clocks, on the same 8-clock grid) is not fixed by this log, and with it whether busy clears at the stop bit's start or end in the pin's own frame. That this register is the transmit shifter is read from the values, not shown by another measurement. **not tested:** other word lengths and bit periods (the 9-bit word's Z is not printed; its busy-clear read is 93); RQPIN; the receiver's Z (arm V is void: its low 24 bits vary between runs).
+*Controls:* none of its own: arm Z prints a sub-reading by design and has no leg. The rows are arm B's base and negative-leg rows, whose controls held (K0, K1, K2 with the pad edge at 113 + k for k = 0 to 7 and the release twin 113; K-STAMP: RDPIN stamp less target 6, WYPIN stamp 8; busy-clear kClr 85 in both words, 93 for the 9-bit + leg), and the block read of the same load landed (pointer register equal to the buffer address `$0000_6D60`; the hub dump the same in every DIAG block). "Every k's Z alike in every run: yes" (L97, L100).
+*Support:* single load; 3 fresh-cog runs with every k's Z alike; only run 1's values are printed; re-derived by a first reader (`campaigns/2026-12-from-chip-bench/analysis/RERUN-4.md` §3 arm Z, §3.2) and an independent second reader (`.../RERUN-4-second-read.md` "Z g3 6 (printed)", R4-U1); neither names a class; the second reader's issue-frame limit is carried.
+*Verdicts:* execution completed · observation the values as stated (no verdict printed) · conformance not applicable
+*Status:* accepted
+*How proven:* arm Z of `test-bv-11-async-serial.spin2` (rows of arm B); log L95-L102; `RERUN-4.md` §3; `RERUN-4-second-read.md` (BV-11, Z).
+*Result:* `BASE word $0000_0055: Z values (first k): $0000_0055 (20) $8000_002A (21) $4000_0015 (29) $A000_000A (37) $5000_0005 (45) $A800_0002 (53) $5400_0001 (61) $AA00_0000 (69) $5500_0000 (77) $AA80_0000 (85) ; every k's Z alike in every run yes`; `NEG word $0000_00AA: Z values (first k): $0000_00AA (20) $0000_0055 (21) $8000_002A (29) … $AA00_0000 (77) $D500_0000 (85) ; every k's Z alike in every run yes`.
+
+### EF-381 · The C flag of RDPIN and of RQPIN on the internal-clock ADC mode `%11000` (P4, X 32) read 0 in 16 of 16 reads in each of SINC2 sampling, SINC2 filtering and SINC3, at the pin's GIO reference and at its VIO reference (12 cells, 192 reads); Z[31] was also 0 in all of those reads, so they do not separate C as a mode flag from C as the MSB of Z — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`:212`); `architecture/smart_pins.yaml` (`:463`); `language/pasm2/rdpin.yaml`; `language/pasm2/rqpin.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent: the served pages say "Not documented: the C flag of RDPIN in this mode" (`smart-pin-11000-adc-internal-clock.yaml:212`) and "Not documented: which of the two C is in most other modes" (`smart_pins.yaml:463`); SD:3727 gives C as a mode flag or the MSB of Z. The reads fill that gap for these three sub-modes (register F-749). Related, not extended: EF-230 read the Z bits of `%11010`, a different mode.
+*Applicability:* Rev C P2 Edge, one board (N = 1), 200 MHz from the 20 MHz crystal (`clkfreq $0BEB_C200`), VIO not measured, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load; `test-bv-12-adc-internal` `.bin` 37,415 bytes, SHA-256 `217a68013c521a4028205f307d0cb909803b97f6d9c5696baf68c79623610e50` (the container file `bench/build/test-bv-12-adc-internal.bin`; its size equals the run summary's, and a rebuild on 2026-12-16 of the program at `1bc2715d`, with the same compiler, gave the same size and hash), log `headless_261216-000127`, re-run 4, 2026-12-16 00:01; pin P4 for arm C, no wire on it.
+*Coverage:* `RQPIN WC` then `RDPIN WC`, 16 reads of each sub-mode and reference, each read after an IN rise (the loop is longer than a window, so the reads are not 16 consecutive windows); X[5:4] = %00, %01, %10 at X 32, the pin configured by the program's ADC GIO word `$0010_0030` or ADC VIO word `$0010_8030` (the pin's own reference as a constant input); timeouts 0 in every row; RQPIN and RDPIN counts identical in every cell; the rows carry no `*` (the runs agree). **Not filed:** the raw-bitstream rows (X[5:4] = %11): they are marked `*` (the runs differ), so no claim rests on them (filing plan §5, unexplained). **not tested:** other pins, other X, a changing input, the first read after `DIRH`, other events, external voltages.
+*Controls:* none of its own: arm C prints counts by design, with no leg and no verdict. The load's other arms show the pin and the two references live: the P4 probe read driven high and low in cog 0 and in a fresh engine (L56-L57), and arm SP's + leg held (every pin's 12 GIO reads below its 12 VIO reads; L186). The block read of the load landed (RERUN-4 §4).
+*Support:* single load; unstarred rows, so all runs agree; re-derived by a first reader (`campaigns/2026-12-from-chip-bench/analysis/RERUN-4.md` §4 arm C, §4.2) and an independent second reader (`.../RERUN-4-second-read.md` "C g5-26 (printed)", R4-U8); both read the counts as printed and give no class.
+*Verdicts:* execution completed · observation C = 0 in 192 of 192 reads, Z[31] = 0 in the same reads · conformance not applicable
+*Status:* accepted
+*How proven:* arm C of `test-bv-12-adc-internal.spin2` (`arm_c`); log `headless_261216-000127` L193-L199; `RERUN-4.md` §4; `RERUN-4-second-read.md` (BV-12, C).
+*Result:* `sub-reading X[5:4] %00 SINC2 sampling, GIO: RQPIN C=1 0, C=Z[31] 16, Z[31]=1 0; RDPIN C=1 0, C=Z[31] 16, Z[31]=1 0; timeouts 0` and the same counts for SINC2 sampling VIO, SINC2 filtering GIO and VIO, SINC3 GIO and VIO (L194-L199).
+
+### EF-382 · At the start of the program after a power-cycle (the operator's statement, 2026-12-16), the flash image's run, a loader reset and a RAM load, the four global filters delayed a captured lane exactly as the Table 30 settings (filt0 2 flip-flops tap 0, filt1 3 tap 5, filt2 5 tap 19, filt3 8 tap 22) set explicitly by `HUBSET` do, at every phase tested: 19 of 19 cells equal, and filt0 and filt1 also equal the model independently — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`reset_defaults`, lines 227-233).
+*Kind:* conformance
+*Relation to the documents:* agrees with SD:2794-2847 ("The filters are set to the following defaults on reset", Table 30) for the sequence stated. Which step of the sequence set the filters (the power-cycle, the flash image's run, the loader reset or the RAM load) is not separated, and the flash image's effect on the filters is not shown: its source is not in the repository (RERUN-4 U-2).
+*Supersedes:* EF-227 (void: its rig ran on P32–P35, pins this board does not break out).
+*Applicability:* Rev C P2 Edge, one board (N = 1), 200 MHz from the 20 MHz crystal, VIO not measured, `pnut-ts` v1.55.13 `-d`, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load; `test-evidence-trust-pn-filter-lag-wrap-order` re-run 4 `.bin` 32,118 bytes, SHA-256 `5168d0331653eff14f78b122844334803714ffda5675d04e26059e44e66cddbd` (as EF-270; a rebuild on 2026-12-16 of the program at `1bc2715d` gave the same size and hash), log `headless_261215-235830`, 2026-12-15 23:58; pins P4 SRC, P5 REF (A = rel −1), P6 FX (A = rel −2), P7 low, CERT P4–P15, 4-pin capture base P4 (INA side). Sequence before the AF cells: the operator states the board was power-cycled right before re-run 4 and this program was the first of that run (`bench/manifest-rerun-4.txt` line 12; the PropPlug check before the run lists the device path only); the log then shows `* Hi! from FLASH *` (INIT `$0000_0EC0 $0000_14B0`, L15), `Prop_Ver G` (L17), the download and the program's start (L12-L20). The log cannot show the power-cycle, and the program prints that it cannot (L31).
+*Coverage:*
+- 19 AF cells, run first and after `CERT` only: filt0 L0 T0 ×2 (`RAW #0`, `#1`), filt1 L1 T5 at 11 phases 0, 1, 2, 3, 8, 16, 24, 28, 29, 30, 31 (`#2`-`#12`), filt2 L2 T19 ×3 (`#13`-`#15`), filt3 L3 T22 ×3 (`#16`-`#18`).
+- Each cell compared edge for edge with the DEF cell of the same filter, length, tap and phase, run later after `HUBSET` of the four Table 30 words (`RAW #1041`-`#1059`): lag lists identical in 19 of 19 (filt0 2 of 2, filt1 11 of 11, filt2 3 of 3, filt3 3 of 3), largest difference 0 (the program's tolerance is 0 at K = 1 and 2K − 1 above).
+- Independent of the DEF cells: filt0 reads 3 = N + 1 (2 flip-flops, tap 0); filt1 equals the c = 4 model exactly in 11 of 11 cells (lags 72, 71, 70, 69, 96, 88, 80, 76, 75, 74, 73); filt2 (K = 4,096) and filt3 (K = 32,768) fit the model within one sample in 3 of 3 each (at those taps the resolution fixes length and tap to a factor, not the phase). The DEF words equal Table 30: `$4000_0000 $4000_00A5 $4000_0153 $4000_01F6` (L33).
+- **not tested:** the state after a power-cycle without the flash image's run or without a load; the state at any other time; which step set the filters; other phases at taps 19 and 22.
+*Controls:* the DEF words land: SEL (`%FFF = %1rr` selects filter r, 2 of 2 runs per filter, lag 3) and the HUBSET words equal `$4000_0000 | f<<7 | L<<5 | T` for every cell label (CW 1,810 of 1,810, as EF-270); CAR ok in every AF and DEF row; the AF cells ran before any `HUBSET` of this program (the only `hubset(` calls are in `hub_filt`, reached from `set_filters`, which returns at once for the as-found mode, and from `restore_filters` at the end). The previous pn run (re-run C, 21:44) ended with its `RESTORE` of the four Table 30 words, so an as-found = default result would also have been expected without a power-cycle; the reading therefore rests on the operator's statement for the power-cycle, which neither the log nor the program can confirm.
+*Support:* single-run (one load; each AF cell run once); re-derived by a first reader (`campaigns/2026-12-from-chip-bench/analysis/RERUN-4.md` §1.1 "Validity of as found", §1.5) and an independent second reader (`.../RERUN-4-second-read.md`, pn, AF / DEF: 19 of 19, REPRODUCED against EF-227); verdicts agree; the second reader's qualification on the power-cycle premise is carried.
+*Verdicts:* execution completed · observation AS FOUND = TABLE 30 DEFAULT for filt0 to filt3 (cells equal 2 / 11 / 3 / 3, differ 0) · conformance agrees with SD:2794-2847 for the sequence stated; not shown which step set them
+*Status:* accepted
+*How proven:* arms AF and DEF of the pn program of EF-270; log `headless_261215-235830` L36-L54 (`RAW #0`-`#18`), L1077-L1095 (`RAW #1041`-`#1059`), L2094-L2097 (verdicts), L31 (caveat), L15; `RERUN-4.md` §1.1, §1.5; `RERUN-4-second-read.md` (pn).
+*Result:* `AF filt1 as found at program start vs set to Table 30: cells 11, equal 11, differ 0, no reading 0: AS FOUND = TABLE 30 DEFAULT` (and filt0 2 of 2, filt2 3 of 3, filt3 3 of 3); raw `RAW #6 AF f1 L1 T5 ph8 … lag 96 96 96 96` = `RAW #1047 DEF f1 L1 T5 ph8 … lag 96 96 96 96`; `RAW #16 AF f3 L3 T22 ph1048576 … lag 30375936 30375936` = `RAW #1057 DEF …`.
 
 ## Open / pending empirical questions
 

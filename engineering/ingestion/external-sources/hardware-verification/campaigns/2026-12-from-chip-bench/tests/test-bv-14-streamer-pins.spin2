@@ -11,6 +11,10 @@
 ''   Started.... Dec 2026
 ''   Updated.... Dec 2026
 ''
+''   CAUTION.... Run on a bare board only.  The edge rows (K, F-IN) drive P0 high while P1..P7, P2 included, are
+''               driven low.  With the bench's wire between P0 and P2 fitted, two drivers would fight on that
+''               wire.  Remove the P0-P2 wire before running this program.
+''
 '' =============================================================================
 
 { WHY THIS TEST EXISTS
