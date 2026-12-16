@@ -53,10 +53,10 @@ the list of document-against-document conflicts (Stephen, 2026-11-25).
 | E-093 | `CONFIRMED` | 2714 | Edge Mini guide's "all four" GND pads against its own pinout's three | (ii) Edge Breakout guide |
 | E-094 | `CONFIRMED` | 2733 | RTC and HD Audio guides' "dual 2x6-pin" headers against their own single socket | — |
 | E-095 | `CONFIRMED` | 2753 | Edge Breadboard guide's "#34020S" against its own #32420S | (ii) WX module guide and five guides |
-| E-096 | `CONFIRMED` | 2772 | Silicon Doc GETBRK flags CT1 at D[03], CT3 at D[01] against its own event numbers | — |
-| E-097 | `CONFIRMED` | 2797 | Silicon Doc pulse-mode example "0-0-1" against its own counting rule | (ii) the Hardware Manual repeats both halves |
+| E-096 | `CONFIRMED` | 2772 | Silicon Doc GETBRK flags CT1 at D[03], CT3 at D[01] against its own event numbers | (iv) EF-280 (the event-number order) |
+| E-097 | `CONFIRMED` | 2797 | Silicon Doc pulse-mode example "0-0-1" against its own counting rule | (ii) the Hardware Manual repeats both halves; (iv) EF-330 (1-0-0) |
 | E-098 | `CONFIRMED` | 2823 | Silicon Doc fast-block-move prose gives WMLONG an immediate D; its own encoding has no L bit | (iii) assembler |
-| E-099 | `CONFIRMED` | 2849 | Silicon Doc CORDIC "55 clocks later" against its own demo's result ready 52 clocks after the tick | — |
+| E-099 | `CONFIRMED` | 2849 | Silicon Doc CORDIC "55 clocks later" against its own demo's result ready 52 clocks after the tick | — (EF-293 does not separate the two) |
 | E-100 | `CONFIRMED` | 2875 | Silicon Doc CORDIC demo's ALTS comment "inc i" against its own ALTS rule | (iv) EF-066 |
 | E-101 | `CONFIRMED` | 2896 | Silicon Doc "5-bit scaled index" against its own INDEX6 -32..+31 | (iii) assembler; (iv) EF-174 |
 
@@ -2779,13 +2779,13 @@ document names.
 **OUR FINDING.** The 16 event-trap flags D[15:00] follow the event numbers for fourteen of the sixteen events (D[00]
 event 0, D[02] event 2, D[04]..D[15] events 4..15). The two CT-passed flags are numbered the other way round: CT1 at
 D[03] and CT3 at D[01], against event 1 and event 3. The document does not state "flag n is event n" anywhere, and
-nothing else in it tells which order the register follows. Not established: which half the silicon follows (G-050).
+nothing else in it tells which order the register follows. The silicon follows the event numbers (EF-280; G-050 ANSWERED).
 
-**Would it disappear if Parallax fixed the document tomorrow?** Yes, either way round. Erratum.
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: the GETBRK layout, the half the chip does not follow. Erratum.
 
-**Evidence tier:** one document against itself, read directly; no bench. The bench arm that would settle it is
-VO-J-089. The hint `getbrk_ct_event_bits` (`external-inputs/from-Chip/p2kb-findings-2026-11/p2kb-findings-2026-11.yaml:17`)
-says the bits follow the event numbers. It is a hint, not a side (`AUTHORITATIVE-SOURCES.md:492`, `:500`). ·
+**Evidence tier:** one document against itself, read directly, and a bench secondary: **EF-280** (VO-J-089, 2026-12-15 Group A,
+`hardware-verification/P2-EMPIRICAL-FINDINGS.md:4712`): `GETBRK D WC` puts CT-passed-CT1 in D[01], CT2 in D[02], CT3 in D[03], 10 of
+10 fresh-cog runs; the GETBRK layout is the wrong half. The hint `getbrk_ct_event_bits` (`external-inputs/from-Chip/p2kb-findings-2026-11/p2kb-findings-2026-11.yaml:17`) pointed here; it is a hint, not a side (`AUTHORITATIVE-SOURCES.md:492`, `:500`). ·
 **Reached our KB?** **Follows the flags:** `language/pasm2/getbrk.yaml:46-47` serves D[03] CT1 and D[01] CT3;
 correction F-736. *Searched before filing (2026-12-01):* `getbrk` in this register hits `:691`, `:696` (F-368, another
 subject) only; `0-0-1` and `getbrk` in `P2KB-CORRECTION-FINDINGS.md` hit nothing about the CT bits. Found by the
@@ -2805,13 +2805,13 @@ subject) only; `0-0-1` and `getbrk` in `P2KB-CORRECTION-FINDINGS.md` hit nothing
 **OUR FINDING.** With X.[15..0] = 3 and X.[31..16] = 2 the rule counts 3, 2, 1 and is above 2 on the count of 3
 only, which the rule places first in the period: high, low, low (1-0-0). The example gives low, low, high. The two
 cannot both describe the same output. The Hardware Manual carries both halves word for word, so it adds no side.
-Not established: which half the silicon follows (G-051).
+The silicon follows the rule, high first (EF-330; G-051 ANSWERED).
 
-**Would it disappear if Parallax fixed the document tomorrow?** Yes, either the example or the rule. Erratum.
+**Would it disappear if Parallax fixed the document tomorrow?** Yes: the example, the half the chip does not follow. Erratum.
 
-**Evidence tier:** one document against itself, read directly, and repeated by a second; no bench. The bench arm
-that would settle it is VO-J-091. The hint `pulse_mode_is_high_first`
-(`external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml:754`) reports a bench result for high first. It is
+**Evidence tier:** one document against itself, read directly, and repeated by a second; bench secondary **EF-330**
+(VO-J-091, 2026-12-15 Group A, `hardware-verification/P2-EMPIRICAL-FINDINGS.md:5367`): X = `$0002_0003` gives 1-0-0, eight periods, 10 of 10 fresh-cog runs (this X only). The hint `pulse_mode_is_high_first`
+(`external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml:754`) pointed here. It is
 a hint, not a side. · **Reached our KB?** **Follows the example:**
 `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml:27` ("pattern: 0-0-1"), `:84`, `:90` (the code
 comments); correction F-737. *Searched before filing (2026-12-01):* `0-0-1` in this register and in
@@ -2863,8 +2863,8 @@ after the hand-off (G-052).
 **Would it disappear if Parallax fixed the document tomorrow?** Yes: the comment or the prose. Erratum.
 
 **Evidence tier:** one document against itself; three bench runs time a `GETQX` after one `QMUL`, none from the hand-off: EF-053 (`GETQX` right after, a 58-clock stall, *"exactly the documented `GETQX` maximum"*, `P2-EMPIRICAL-FINDINGS.md:710`),
-EF-117 (`QMUL`, `CALL`, `GETCT`, then `GETQX` in 52 clocks, `:2048`), EF-178 (a first read that waited 50 clocks, `:2811`). Whether
-they settle the count is the open part of G-052; VO-J-097 is the run that would, if they do not. Added 2026-12-01 after the filing missed them.
+EF-117 (`QMUL`, `CALL`, `GETCT`, then `GETQX` in 52 clocks, `:2048`), EF-178 (a first read that waited 50 clocks, `:2811`). Added 2026-12-01 after the filing missed them.
+Bench secondary 2026-12-16: **EF-293** (VO-J-097, `:4881`): no stall from 56 clocks after the `QMUL`'s end, result at 58; the hand-off is not observable from software, so the bench does not say which half is wrong (G-052 STILL-UNKNOWN, Q-013).
 · **Reached our KB?** **Follows the prose:** 72 lines in 17 files serve 55 clocks, the canonical ones
 `architecture/cordic.yaml:22` (`result_latency`) and `:27`; correction F-740 lists them all. *Searched before filing
 (2026-12-01):* `cordic` with `clock`, `latency`, `55`, `54`, and `ready at 54`, `55 clocks`, `fifty-five` in this

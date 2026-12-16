@@ -527,6 +527,41 @@ Rig or host, punch list only:
 - host stamps of 89–97 ms for a 100 ms CT wait (BV-08-rerun3 §13.3; several second reads);
 - the BV-08/11/12 hub overwrite (resolved as the read form: BV-12-rerun3).
 
+### 5.1 Decisions (2026-12-16, «#542»)
+
+Each U is decided here; this list supersedes the ☐ column above. The facts behind each decision (source line, served
+dependency, coverage) were gathered by a read-only survey and checked against the ledger and the VO register. A U goes
+to a VO row when a served line or code depends on it; it is dropped when the ledger already records it with its
+conditions and nothing served rests on it; rig, program-text and operator matters go where those live.
+
+| U | Decision | Reason |
+|---|---|---|
+| U1 | **VO-J-178** (open) | Same question, its GETBRK half. |
+| U2 | **VO-J-178** (open) | Same question; the served `pollct1.yaml:13` says POLLCT1 clears the flag. |
+| U3 | Dropped | Both counts are in EF-287's heading. The CT1 target is a load residue (EF-287 cannot say who set it), so the wait length follows when the load ended; nothing served states a figure. The residue's source is VO-J-175. |
+| U4 | §6 (6.12) | Program-header text. EF-285's Coverage already carries the second reader's narrower wording; the chip reading does not depend on it. |
+| U5 | Dropped | EF-291 records that the block form writes nothing to the LUT and that the destination was not measured; no served line or idiom uses SETQ2 with RDBYTE/RDWORD. |
+| U6 | **VO-J-107** (open) | Same question; the Q7 ruling dropped the narrower claim. |
+| U7 | Dropped | 6, 7 and 8 lie in the documented 2…9 (`qmul.yaml:8`) and move with the load's hub phase, as EF-293 records. |
+| U8 | **VO-J-183**, **VO-J-184**; (c) dropped | (a) and (b) are those rows' questions (F-750, F-751). (c) is a log-reading hazard, recorded in EF-299. |
+| U9 | Dropped | Not a disagreement (the source's own word): EF-143's start is uncontrolled against the FIFO, EF-302's is 32 + k after the XINIT, and each entry states its condition. Neither figure is served; the window move between loads followed an engine change. |
+| U10 | Dropped | EF-310, EF-313 and EF-314 record all three; nothing in the ledger conflicts, and the served FIFO lines are not contradicted. |
+| U11 | **VO-J-063** (open, its loaded half) | All five are readings of the loaded rig the row's status already calls inconclusive; they go with that half's next design. |
+| U12 | Dropped | EF-325 and EF-329 record both as printed, not explained; the served SETXFRQ domain ends at `$8000_0000`. |
+| U13 | (i) dropped; (ii) **VO-J-188**; (iii) dropped; (iv) **VO-J-186** | (i) EF-336 records the NCO case at reduced strength. (iii) The host stamps are a host matter (punch list above); the 200,144-clock `waitms(1)` is the Spin2 call's own overhead and nothing served gives a figure. |
+| U14 | −5 and 537 dropped; pulse Z → **VO-J-194** | −5 is EF-343's printed lane constant; 537 is the rig's no-fall sentinel. The pulse page says its Z is not documented (`smart-pin-00100-pulse-cycle-output.yaml:36`) and only a printed `$0000_0000` exists. |
+| U15 | X 32 period → **VO-J-193**; z1 dropped | The served timeout rule says a new period of X clocks begins (`smart-pin-10010-time-x-a-events.yaml:34`); EF-350's printed sub-reading puts the next rise 33 after the first (cause not separated). The z1 print is undefined in its source. |
+| U16 | **VO-J-151** (open) | Same question; the second reader asks for a redesigned − leg (compare Z >> 24) before any chip reading. |
+| U17 | **Operator precondition for «#558»** | The flash image's source is not in the repository (EF-382 records it). The follow-on bench either erases or replaces the flash image, or records what it does, before any filter or pin reading. |
+| U18 | **VO-J-179** (open) | Same question. |
+| U19 | Dropped | An undriven pad's level is not defined behaviour; pre-charge is recorded (EF-231, EF-241). The two readers describe the engine's condition differently, which is a reason not to file it. |
+| U20 | Dropped | EF-356, EF-357 and EF-367 each record period + 5 in their frames; nothing served states a first-window time. |
+| U21 | R4-U1 → **VO-J-095** (open); R4-U6 dropped; R4-U8 → **VO-J-195** | R4-U1 is that row's question. R4-U6 is EF-357's printed sub-reading. R4-U8 is U25. |
+| U22 | +16 and 1,580 dropped; INA ones dropped; IN-after-prime → §6 (6.13) | EF-266 records the +16 with the source's byte-code hypothesis and the 1,580; both are the rig's Spin2 poll timing, not served. INA all ones is undriven pins (as U19). The prime comment is program text. |
+| U23 | Dropped | D2's counts: EF-368 records them below EF-221's, unexplained; neither count is served. The Adj knee: EF-362 records both knees. P15 and P10 are undriven (as U19). |
+| U24 | Dropped | EF-260 and EF-279 record the R1-to-R2 shifts and their persistence; analog figures in nominal units on one wire, not served. |
+| U25 | **VO-J-195** | The served C line for the ADC (`smart-pin-11000-adc-internal-clock.yaml:212`, `smart_pins.yaml:463`) stays not documented for raw mode (F-749 says nothing for it); the raw rows differ between runs, so a repeatable reading is owed. |
+
 ---
 
 ## 6. Stale program text
@@ -552,6 +587,8 @@ Rig or host, punch list only:
 | ☐ | 6.9 | pn | Header DEBUG-data byte count not re-read | RERUN-4 U-5 (rig-review NIT 2) | No |
 | ☐ | 6.10 | BV-09 | Header :289-291 "every row writes X and Y before its mode reads them" (Y is written after DIRH in C-NCO and E) | rig-review/BV-09.md:135 (n5) | No; check whether n5 was applied |
 | ☐ | 6.11 | f361 | Arm names "P0 no worker", "P1 alive", "P2 stopped" read like pins | RERUN-C §6 (NIT 3) | No; note in EF-268 |
+| ☐ | 6.12 | BV-02 | Header's "about 2 clocks" slack for WAITINT's waited figure: the GETCT ran after the ISR returned (U4) | BV-02 §6, §12.4; second read §11.2 | No; EF-285's Coverage carries it |
+| ☐ | 6.13 | test73 | Source comment expects IN = 1 after the prime; the log reads 0 (U22) | RERUN-C-second-read U2–U5 | No; EF-266's Controls carry the reading |
 
 ---
 

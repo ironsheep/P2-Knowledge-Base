@@ -67,6 +67,17 @@ A cross-check of those 82 against the accepted bench ledger (2026-12-01,
 `engineering/analysis/2026-12-01-from-chip-study/bench-crosscheck.md`) found one already answered (EF-123) and 17
 partly answered, so **81** owe a bench run. They are the input to a bench-visit plan, written after this sprint.
 
+**The bench outcome** (the From-Chip bench, 2026-12-15 .. 16, filed 2026-12-16): each of the 81 hints had one VO
+row. **78 are answered** by accepted entries (EF-261 … EF-382). **3 stay open:**
+- VO-J-095, async-TX busy against the stop bit;
+- VO-J-107, running past LUT `$3FF`;
+- VO-J-151, async receive overrun.
+
+The table per hint is in the study's `bench-crosscheck.md` ("Outcome per hint"). What the results change in the
+served KB is filed as corrections F-742 … F-771 in the held batch v1.26.1
+(`engineering/operations/P2KB-CORRECTION-FINDINGS.md`). New bench needs the campaign raised are VO-J-176 … VO-J-179
+and VO-J-183 … VO-J-195. A hint stays a hint: each correction rests on the EF entry, not on the hint.
+
 **The December files** («#557», 2026-12-16), each item chased to the documents, the ledger and every served line:
 
 | Item | Where it went |
