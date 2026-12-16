@@ -65,4 +65,4 @@ The master filename `P2-Architect-Guide.md` is sacred — never rename or suffix
 | Figures (4 TikZ) | **Complete** |
 | **RELEASED** | **v1.0.0 — 2026-07-08 (maiden, 53pp)** |
 
-History: the first-draft sprint plan is `engineering/planning/P2-ARCHITECT-GUIDE-FIRSTDRAFT-SPRINT-PLAN.md`; the design-book re-cut is in `../../manuals/p2-architect-guide/PLANNING.md` §5.
+History: the first-draft sprint plan is `engineering/history/sprints/P2-ARCHITECT-GUIDE-FIRSTDRAFT-SPRINT-PLAN.md`; the design-book re-cut is in `../../manuals/p2-architect-guide/PLANNING.md` §5.
