@@ -7,7 +7,7 @@ adds R5 (member bitfields, v54) + R6 (OFFSETOF, v53). All five verification rigs
 **Topic:** Data Structures with the New Language Facilities (roster item **C2**, Concurrency & New Language Features family)
 **Owning manual (enrichment fork):** Spin2 Reference Manual — **PARKED**, so this note is the guided home (no foundational fork)
 **Related notes:** P2AN005 (Cooperative Multitasking), P2AN006 (Stack Sizing) — same sprint; the Architect's Guide (contract decisions)
-**Sprint plan:** `engineering/planning/FAMILY-C-APP-NOTES-SPRINT-PLAN.md`
+**Sprint plan:** `engineering/history/sprints/FAMILY-C-APP-NOTES-SPRINT-PLAN.md`
 
 ## Purpose
 
