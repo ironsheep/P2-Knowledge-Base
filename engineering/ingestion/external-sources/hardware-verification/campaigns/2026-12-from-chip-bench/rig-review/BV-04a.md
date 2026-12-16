@@ -74,3 +74,41 @@ A fresh reader read the history and the whole program (2,321 lines), compiled a 
 READY accepted. n14 and n15 taken by hand as written: each is one line and changes no outcome, leg or control. After them: 2,323 lines; `.bin` 28,471 bytes; one `debug()`; ASCII; header within 118 columns; ARM TABLE renumbered (+2) and every cited line printed: P 902/903/904, U 1080/1081/1085, T 1193/1194/1198, R 1312/1313/1317, K 1478/1479/1489, L 1677/1678/1679, 1680, M 1887, 1889/1888, 1890/1891, 1907. Hang limit 30 s (worst case about 3 s).
 
 **Post-READY note (arbiter, 2026-12-02).** Header line 19 named the third program `test-bv-04c-hub-misuse.spin2`; BV-04c was written as `test-bv-04c-hub-fifo-ops.spin2`, so the name was corrected. Comment text only, same line count (no ARM TABLE line moves), line 112 columns, `.bin` unchanged at 28,471 bytes.
+
+## Round 4 (2026-12-15): arm R redesigned after a VOID run -- pending independent review
+
+**Status: pending independent review.** Written by the fix agent; no reader has seen it, and nothing has run on silicon.
+
+**Why.** The Group A run of 2026-12-15 (`bench/logs/headless_261215-160306.log`) voided arm R (VO-J-121): the + leg failed at L82 (the block right after the blocking RDFAST took exactly the late block's clocks at all 8 phases, `25 24 31 30 29 28 27 26` both). Both readers (`analysis/BV-04a.md` section 6, `analysis/BV-04a-second-read.md` section 4) gave the same likely cause: the FIFO is never read after the RDFAST, so it had filled before the access began; EF-143's delay was measured with the streamer pulling the FIFO continuously.
+
+**What changed (arm R only).**
+- New mode bit `MR_STR` (%1000). With it, engine erd runs `TEST rd_m,#MR_STR WZ`, `SETXFRQ rd_xf` and `XINIT rd_xm,#0` right after the RDFAST, with `R_XFRQ = $4000_0000` and `R_XMODE = $B001_FFFF`, EF-143's two values (RFLONG, count $FFFF: it pulls the FIFO until the cog stops). `XSTOP` runs at `rd_out`, before the result write. The three instructions take 2 clocks run or skipped, so every mode keeps the same clocks before its WAITX and the k phase of each cell matches the late cells'.
+- Arm cells: block right after the RDFAST now `MR_STR | MR_BLK` (R_B0); single right after the RDFAST now `MR_STR` (R_S0, k = 0..25). The late cells (no streamer) and the no-RDFAST cells are unchanged, so d(k) = arm(k) - late single(k mod 8), the outcomes DELAYED / NOT-DELAYED / OTHER, the - leg and the D2 line are as before; the + leg reads the streamer-on block against the late block.
+- The block is 64 longs (`R_BLK` 12 -> 64, `SETQ #63`), EF-143's size, where it measured 48..72 clocks more than idle at every phase; a 12-long block might have waited too little to show. The block's hub source is still outside B (it reads the 64 longs from `rTgt` on; reads only).
+- Header: WHY line, arm R block (first-run history, MR_STR, the pin-off command, + leg text, a new "not excluded": EF-143's rate only, no controlled FIFO phase), RIG paragraph (no pin driven, touched pins none), ARM TABLE renumbered (every arm moved with the header; R + leg 1335-1336, - leg 1337, D2 1341), report-line estimate 122 -> 123. Printed texts of arm R and the pre-registered line name the streamer.
+
+**Pins.** None touched. The streamer command `$B001_FFFF` has D[23] = 0 (X_PINS_OFF) and D[27:24] = 0 (no DAC), the same as the command of EF-143; no DIRA, DIRB, OUTA, OUTB, WRPIN, WXPIN or WYPIN appears in the file (grep). Operator rule of 2026-12-15 (P0-P3 wired, P16-P31 not cleared, P32 and up not broken out) is met: nothing is driven or read. The reader should still confirm that a pins-off streamer with all DIR clear leaves the wire P0-P2 alone (EF-143 ran it bare); BV-05's header excluded the streamer under its no-pins rule, which this arm now relaxes to "streamer, pins off".
+
+**Build.** `pnut-ts -d`: clean; `.bin` 28,695 bytes (was 28,471); `DEBUG records: 1 of 255`; `DEBUG data: 3 of 10748 bytes`. Header (1-290) within 118 columns; ASCII only. Hang limit 30 s (manifest-group-a.txt); expected run time about 1 s as before (arm R runs the same 58 engines per run), worst case unchanged at about 3 s.
+
+**For the reader to check.** (1) The + leg may still not fire if the 64-long block ends before the streamer's FIFO refills bite at these phases; EF-143 measured the effect at every phase with the streamer already running, here it starts one RDFAST later at the phase WAITX k sets, so a second NO VERDICT is possible and would then say the FIFO is not contended by this rig, not by the chip. (2) The single RDLONG with the streamer on is a different condition from the first run's "FIFO filling after RDFAST"; the arm's header says so. (3) The RDFAST block count 0 keeps the FIFO pointer climbing; the streamer runs for a few hundred clocks per engine and reads only. (4) `rd_buf res 64` fits the cog (engine about 110 longs).
+
+## Round 4 independent review (2026-12-15)
+
+Independent reader; read the whole diff, engine R, `arm_r`, `r_sweep`, the header, EF-143 and the Silicon Doc streamer table (`silicon-doc-text.txt` lines 1313-1445). Verdict: **BV-04a is READY.** No BLOCKER, no MAJOR.
+
+**Checked and held.**
+- Streamer command: `$B001_FFFF` decodes as D[31:28] = %1011, D[27:24] = %0000 (no DAC override), D[23] = e = 0 (pin output off, "e in D[23] must be 1 to enable pin output", line 1439), D[22:20] = %000, D[19:16] = %0001, which is the table row "1011 dddd eppp 0001 RFLONG -> 32-pin + 4-DAC8", count D[15:0] = $FFFF (runs perpetually, line 1403). No DIR is set anywhere (grep of every DIR, OUT, DRV, WRPIN, WXPIN, WYPIN and PIN form finds only the three streamer instructions and comments). With e = 0 the streamer drives no pin whatever DIR says; P0 to P3 are untouched. S = #0 is ignored in this mode.
+- EF-143: same command `$B001_FFFF`, same `SETXFRQ $4000_0000`, 64-long block, RDFAST #0 then RFLONG at one long per 2 clocks; it measured 48..72 clocks more than idle at every FIFO start phase. Here the streamer starts after the blocking RDFAST at the phase WAITX k sets (not controlled in EF-143 either).
+- + leg: the late block is the same 64-long read with the FIFO full and idle and no streamer; the arm block runs with the streamer draining the FIFO at half a long per clock. The 64-long block lasts well past the FIFO's first refill, so a delay at one or more of the eight phases is what EF-143 measured; nothing in the program makes the leg true by construction (`rCur[R_B0 + k] > rCur[R_LB0 + k]` on measured clocks, every run).
+- Clocks: `TEST ... WZ`, `SETXFRQ` and `XINIT` are each 2 clocks fixed (p2kb `p2kbPasm2Xinit`: 2 clocks), a skipped conditional instruction is 2 clocks, so every mode has the same clocks before `WAITX`. The no-RDFAST cells skip the RDFAST as before. `XSTOP` runs after the second GETCT, outside the timed span, and is harmless when the streamer never ran.
+- Block source and destination: 64 longs read from `rTgt` upward (reads only, same address in the late and arm cells, so the same hub phase); `rd_buf res 64` fits the cog; the streamer's FIFO reads run up from B for a few hundred clocks (reads only). The - leg, the D2 line and the late and no-RDFAST cells are unchanged.
+- ARM TABLE: every cited line checked (P 924 / 925 / 926, U 1102 / 1103 / 1107, T 1215 / 1216 / 1220, R 1335 / 1337 / 1341, K 1502 / 1503 / 1513, L 1701 .. 1704, M 1911 .. 1915 and 1931). Run time about 1 s against the 30 s hang limit. Build: clean, 28,695 bytes; header within 118 columns.
+
+**Fixed in place (NIT, backup in `.backups/`).**
+- n1: the R row of the ARM TABLE had one space too many before the - leg column; aligned.
+- n2: the `r_run` parameter comment omitted MR_STR; added. No line count change, no cited line moves.
+
+After the edits: recompiled clean at 28,695 bytes.
+
+**Residual, not a defect.** If the + leg still does not fire the arm reports NO VERDICT, which says the rig's FIFO was not contended, not that the chip is silent; the header's "not excluded" lines name the rate and the uncontrolled phase. BV-05's header excludes the streamer under its own no-pins rule; this arm relaxes that only to "streamer, pins off".

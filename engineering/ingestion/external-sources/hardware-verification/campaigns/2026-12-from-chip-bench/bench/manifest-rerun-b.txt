@@ -9,8 +9,10 @@
 # it for this run. One bare wire, P0 to P2; nothing else on P0 .. P15; P1 and P3 have no wire.
 # wire: P0 - P2
 #
-# BV-15, fixed (analysis/BV-15.md voided arm TH's PS, PD and PC: its finder legs TN / TNP read 0 at every step,
-# logs/headless_261215-160516.log lines 141-142, 153-154). The finder legs now use P1, which has no wire, driven
-# as a plain output and read by P2 through its relative -1 pin; TN / TNP and three P1 rows are printed as a
-# diagnostic. Every other arm is unchanged and runs again. The hang limit is Group B's, 30 s.
+# Re-run B2 (2026-12-15, second wired re-run). BV-15 again, three changes (rig-review/BV-15.md rounds 9-10):
+# arm SN's null now crosses each row's calibrated midpoint (the mean of its GIO/VIO brackets), not the counter's
+# 32,768 (EF-255's gain-dependence came from that reference); arm TH's finder rows are renamed FN / FNP; new arm OB
+# asks VO-J-176 (does the own-OUT A input depend on DIR), using the wire for its pad-against-OUT rows. Pins P0-P3
+# only. The hang limit is Group B's, 30 s.
+# Re-run B1 (16:38) ran this line for the TH finder fix (analysis/BV-15-rerun.md).
 ../tests/test-bv-15-pad-analog-jumpered.spin2 30 END

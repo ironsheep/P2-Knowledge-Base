@@ -1,7 +1,30 @@
-# Group A re-runs: empty on purpose. A line is added here only when the analysis voids an arm of a Group A
-# program and the program's source has been fixed. Add one line per fixed program, in the form
+# Group A re-runs. A line is added here only when the analysis voids or weakens an arm of a Group A program and
+# the program's source has been fixed, in the form
 #   <source> <timeout-s> <expect>
-# for example "../tests/test-bv-05-multi-cog-hub.spin2 180 END", with the program's hang limit from manifest-group-a.txt.
-# Run it, with the Group B wires removed, as: bash run-bench.sh manifest-rerun-a.txt -p <serial>
+# with the program's hang limit from manifest-group-a.txt unless stated. Run it as:
+#   bash run-bench.sh manifest-rerun-a.txt -p <serial>
 # (<serial>: the PropPlug the groups ran on.)
-# No "# wire:" lines: Group A is USB only.
+# No "# wire:" lines: these programs need no wire. The P0-P2 wire may stay fitted: none of them touches P0-P3,
+# and none touches P32 or above (the board breaks out P0-P31 only). Pins in use are P4-P15.
+#
+# Each line's reason: analysis/<BV>.md and <BV>-second-read.md; the fix and its review: rig-review/<BV>.md.
+# BV-02 arm G: the SE1 flag after a LUT write was polled one instruction too early; now measured over 0-3 NOPs.
+../tests/test-bv-02-cog-core.spin2 120 END
+# BV-03 arm A: the lock race prints the cog ids and runs again with the roles swapped.
+../tests/test-bv-03-cogs-locks-cordic.spin2 30 END
+# BV-04a arm R: the FIFO is kept busy (EF-143's streamer, pins off) so the + leg can fire.
+../tests/test-bv-04a-hub-fifo.spin2 30 END
+# BV-05 arm A2 RF: prints the MIXED reads and per-phase counts that the void needs explained.
+../tests/test-bv-05-multi-cog-hub.spin2 180 END
+# BV-08: every engine failed to report. Diagnostic run, no flush: DIAG lines, CT-bounded waits, engine stages.
+../tests/test-bv-08-output-mode-timing.spin2 60 END
+# BV-09 arms B and E: B's missing condition row; E sets the result register before each row.
+../tests/test-bv-09-smart-pin-writes.spin2 60 END
+# BV-10 arms C1/C2: the sweep starts at r -30 and needs two flat rows; arm R moved from P32/P33 to P8/P9.
+../tests/test-bv-10-counters.spin2 30 END
+# BV-11: hung silently. Diagnostic run, no flush, progress lines and budgets; hang limit raised from 30 s to 120 s.
+../tests/test-bv-11-async-serial.spin2 120 END
+# BV-12: every engine failed. Capture engine now flushes after XSTOP; pins moved from P32-P47 to P4-P15.
+../tests/test-bv-12-adc-internal.spin2 30 END
+# BV-13 arms TS/TD: the finder stand-in no longer uses the own-OUT selector; pins moved from P40-P47 to P4-P11.
+../tests/test-bv-13-pad-and-dac-no-wire.spin2 30 END

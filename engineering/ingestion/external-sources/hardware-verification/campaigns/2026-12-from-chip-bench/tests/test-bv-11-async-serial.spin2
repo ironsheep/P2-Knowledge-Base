@@ -301,18 +301,18 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                      outcomes                                  + leg  - leg  control / D2
-    B    VO-J-095 busy clear      BUSY-CLEAR-BEFORE-STOP-END-ISSUE |        1536   1538   1525 / 1411-1417, 1526, 1533
-         against the stop end,    BUSY-CLEAR-AT-STOP-END-ISSUE |                   (not read 1541)
-         cog issue frame          BUSY-CLEAR-AFTER-STOP-END-ISSUE           (f located: gate 1545, loc_b 1457;
-                                  (E in issue clocks; no pad time)          steps 1501, gate 1549)
-    Z    g3 6 transmitter Z       sub-reading, no verdict                   none   none   none / prints 1661-1666
-                                  (printed, not decided)                    (values printed by 1563-1640)
-    U    g3 16 full buffer        REPLACED | KEPT | BOTH-SENT | OTHER       1759   1769   1770 / 1743-1744, 1781
-                                                                            (not read 1757, 1764, 1767;
-                                                                            classes 1775-1793)
-    V    g3 17 receive overrun    OVERWRITES | HOLDS-UNREAD | OTHER         1854   1855   1844, 1856-1859 / 1840, 1873
-                                                                            (capture control 1844, then idle gate
-                                                                            1845-1852; legs "not read" 1861-1863)
+    B    VO-J-095 busy clear      BUSY-CLEAR-BEFORE-STOP-END-ISSUE |        1691   1693   1680 / 1566-1572, 1681, 1688
+         against the stop end,    BUSY-CLEAR-AT-STOP-END-ISSUE |                   (not read 1696)
+         cog issue frame          BUSY-CLEAR-AFTER-STOP-END-ISSUE           (f located: gate 1700, loc_b 1612;
+                                  (E in issue clocks; no pad time)          steps 1656, gate 1704)
+    Z    g3 6 transmitter Z       sub-reading, no verdict                   none   none   none / prints 1816-1821
+                                  (printed, not decided)                    (values printed by 1718-1795)
+    U    g3 16 full buffer        REPLACED | KEPT | BOTH-SENT | OTHER       1914   1924   1925 / 1898-1899, 1936
+                                                                            (not read 1912, 1919, 1922;
+                                                                            classes 1930-1948)
+    V    g3 17 receive overrun    OVERWRITES | HOLDS-UNREAD | OTHER         2009   2010   1999, 2011-2014 / 1995, 2028
+                                                                            (capture control 1999, then idle gate
+                                                                            2000-2007; legs "not read" 2016-2018)
 
   RIG  (P4 AND P5 ON THE BARE BOARD -- NO WIRE, NOTHING ATTACHED)
     P4 and P5 only.  P4: the transmitter, or a plain output in STEP rows.  P5: a plain input with A = relative
@@ -335,14 +335,20 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-11-async-serial.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: under 10 s (655 rows, 1,965 engine runs, each about 60 us of engine time plus cog 0's
-       start, wait and decoding); about 75 report lines (an estimate).  The program ends with arm V's
+    3. Expected run time: 30 to 90 s (655 rows, 1,965 engine runs: the last run's log showed at least 28.9 s; not
+       measured otherwise; the run budget is 90 s of CT); about 100 report lines (an estimate).  The program ends
+       with arm V's
        "VERDICT g3 17 V: ..." line, then "--- end of report: N lines above ---", then after 100 ms
        "=== END ===" as its last line; it then idles.  Worst case: the first engine that does not report stops
-       the rows (100 ms), arms B, U and V print NO VERDICT and arm Z a "not printed" line.  Hang limit 30 s: no
-       "=== END ===" within 30 s = a hang.
+       the rows (100 ms), arms B, U and V print NO VERDICT and arm Z a "not printed" line.  Hang limit 120 s: no
+       "=== END ===" within 120 s = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
     5. Pins: P4 and P5, nothing attached to either.
+    6. Diagnostic lines, outside every arm, leg, control and class: DIAG lines (clkfreq, clkmode, hub $00..$3C,
+       CT clocks across waitms(1) and waitus(1000), a fixed 100 ms wait counted on CT), a PINS line, progress
+       lines with CT ms, and on a failure a RIG FAIL line naming the wait that expired and an "ENGINE HANG" line
+       (row, run, the engine's last stage 2 to 4 in the done long, clkfreq).  Every wait counts CT clocks, never
+       clkfreq: an engine's 100 ms, a row's 2 s, the run's 90 s, and the closing pause.
 }
 
 CON ' ---- Rig Parameters ----
@@ -354,8 +360,13 @@ CON ' ---- Rig Parameters ----
 
   RUNS              = 3                 ' fresh-cog runs per row
   ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
-  POLL_US           = 10                ' cog 0's poll step while waiting
+  POLL_US           = 10                ' (no longer used: the wait polls on CT)
   ENGINE_DONE       = 1
+  WAIT_CLKS         = 20_000_000        ' an engine's limit in CT clocks (100 ms at 200 MHz), on CT
+  CLK_PER_MS        = 200_000           ' CT clocks a millisecond at 200 MHz (the budgets and printed ms, not clkfreq)
+  RUN_BUDGET_MS     = 90_000            ' the whole of run_all, in CT ms (the runner's limit is 120 s)
+  ROW_BUDGET_MS     = 2_000             ' one row, three runs, in CT ms
+  #0, WH_NONE, WH_COG, WH_DONE, WH_ROW, WH_RUN
 
   ' the timed section: CT1 targets from T0, the XINIT that starts the capture
   LEAD0_CLKS        = 64                ' GETCT to T0
@@ -507,6 +518,14 @@ VAR ' ---- Engine Block, Capture, Row Tables & Report State ----
   long bEdgeTw                          ' STEP rows alike, edge0's steps 1/0
   long stSt0                            ' the sweeps' RDPIN stamp
   long stSw0                            ' the sweeps' WYPIN stamp (BASE)
+  long gWait                            ' the wait that expired (WH_*)
+  long gRowAt                           ' the row being run
+  long gRunAt                           ' its run
+  long engCount                         ' engines started so far
+  long gLastCt                          ' CT at the last tick()
+  long gRemClk                          ' CT clocks not yet counted into gElapsedMs
+  long gElapsedMs                       ' CT ms since run_all began (at 200 MHz)
+  long gRowCt                           ' CT at the row's start
   byte lineBuf[LINE_MAX + 1]
   long linePos
   long bCut                             ' the line being built reached LINE_MAX with text left over
@@ -523,8 +542,11 @@ PUB main() | bRan
   linePos := 0
   bCut := FALSE
   lineCount := 0
+  engCount := 0
   say(string("=== BV-11 async-serial: busy clear against the stop end (cog issue frame), the transmitter's Z (printed, no verdict), a WYPIN into a full buffer, a receive overrun; four arms ==="))
   say(string("P4 the transmitter (plain in STEP rows); P5 reads P4's pad by relative -1, as a plain monitor (lane 1 = the pad) or as the receiver; NOTHING attached; 8 clocks a bit"))
+  say(string("PINS: P4 and P5 only (the board breaks out P0-P31); the bare wire on P0-P2 is not touched, so no row is disturbed and none is excluded"))
+  diag(string("before the first engine"), TRUE)
   bWordsOk := words_ok()
   print_predictions()
   bRan := FALSE
@@ -532,6 +554,7 @@ PUB main() | bRan
     bRan := run_all()
     pinclear(PIN_TX)
     pinclear(PIN_RX)
+  diag(string("end of run_all"), FALSE)
   if bRan
     check_controls()
     scan_sweeps()
@@ -551,7 +574,7 @@ PRI finish()
 ' Every terminal path ends here.  The runner keys on the "=== END ===" line,
 ' which is the last line the program prints.  pnut-term-ts v1.1.2 can lose
 ' the text it received just before the marker when it stops on it, so the
-' report closes with a fixed line, then a pause, then the marker: the fixed
+' report closes with a fixed line, then a CT pause, then the marker: the fixed
 ' line logged whole shows the tail was logged whole, and the count it carries
 ' (the report lines sent before it) shows no line above it was lost.
 '
@@ -559,7 +582,7 @@ PRI finish()
   ln_s(string("--- end of report: "))
   ln_u(lineCount)
   say(string(" lines above ---"))
-  waitms(100)
+  waitct(getct() + WAIT_CLKS)
   say(string("=== END ==="))
   repeat
 
@@ -574,12 +597,44 @@ PRI run_all() : bOk | rIdx
 ' Local Variables:
 ' @local rIdx - the row
 
+  gWait := WH_NONE
+  gElapsedMs := 0
+  gRemClk := 0
+  gLastCt := getct()
   repeat rIdx from 0 to ROW_MAX - 1
+    if rIdx == 0 or rIdx == R_STEPR or rIdx == R_UARM or rIdx == R_VARM or (rIdx >= R_SW0 and rIdx < R_UARM and (rIdx - R_SW0) // K_N == 0)
+      tick()
+      ln_kd(string("  rows: row "), rIdx)
+      ln_kd(string(" of "), ROW_MAX)
+      ln_kd(string(" at CT ms "), gElapsedMs)
+      ln_out()
     if row(rIdx) == FALSE
-      ln_kd(string("RIG FAIL: an engine cog did not report done in row "), rIdx)
-      say(string("; cog 0 stopped it and ran no later row"))
+      tick()
+      ln_kd(string("RIG FAIL: row "), rIdx)
+      ln_kd(string(", run "), gRunAt + 1)
+      ln_s(string(": the wait that expired: "))
+      ln_s(lookupz(gWait: string("none"), string("COGINIT (no free cog)"), string("the engine's done flag (WAIT_CLKS, 100 ms on CT)"), string("the row budget (ROW_BUDGET_MS)"), string("the run budget (RUN_BUDGET_MS)")))
+      ln_kd(string(" ; CT ms since the first row "), gElapsedMs)
+      say(string("; no later row was run"))
       return FALSE
+  tick()
+  ln_kd(string("run_all: all rows done at CT ms "), gElapsedMs)
+  ln_out()
   bOk := TRUE
+
+PRI tick() | now
+' Add the CT clocks since the last call to gElapsedMs (CT ms at 200 MHz; called at least every row, so CT's 21 s
+' wrap never loses time).
+'
+
+' Local Variables:
+' @local now - CT now
+
+  now := getct()
+  gRemClk += now - gLastCt
+  gLastCt := now
+  gElapsedMs += gRemClk +/ CLK_PER_MS
+  gRemClk := gRemClk +// CLK_PER_MS
 
 PRI start_wait(pImg, pBlk, limitMs) : bOk | engCog
 ' Start a fresh engine cog and wait for its done flag; stop it if it does not report.
@@ -595,26 +650,116 @@ PRI start_wait(pImg, pBlk, limitMs) : bOk | engCog
   engCog := coginit(COGEXEC_NEW, pImg, pBlk)
   if engCog < 0
     say(string("  (no free cog for an engine cog)"))
+    gWait := WH_COG
     return FALSE
-  bOk := wait_done(pBlk, limitMs)
+  engCount++
+  if engCount == 1
+    ln_s(string("DIAG first engine started: cog "))
+    ln_u(engCog)
+    ln_s(string(", done long "))
+    ln_u(long[pBlk][BK_DONE])
+    say(string(" (read at once, so the engine has barely begun)"))
+  bOk := wait_done(pBlk)
+  if engCount == 1
+    ln_s(string("DIAG first engine after its wait: done long "))
+    ln_u(long[pBlk][BK_DONE])
+    ln_s(string(" ("))
+    ln_s(stage_name(long[pBlk][BK_DONE]))
+    say(string(")"))
+    diag(string("after the first engine"), FALSE)
   if bOk == FALSE
     cogstop(engCog)
+    gWait := WH_DONE
     say(string("  (an engine cog did not report done within its limit; cog 0 stopped it)"))
+    ln_s(string("  ENGINE HANG: row "))
+    ln_u(gRowAt)
+    ln_s(string(" run "))
+    ln_u(gRunAt + 1)
+    ln_s(string(", engine cog "))
+    ln_u(engCog)
+    ln_s(string(", engine number "))
+    ln_u(engCount)
+    ln_s(string(": wait = cog 0's poll of the done long, bounded at "))
+    ln_u(WAIT_CLKS)
+    ln_s(string(" CT clocks (counted on CT, not clkfreq); the engine's last stage "))
+    ln_u(long[pBlk][BK_DONE])
+    ln_s(string(" = "))
+    ln_s(stage_name(long[pBlk][BK_DONE]))
+    ln_s(string("; clkfreq now "))
+    ln_u(clkfreq)
+    ln_out()
 
-PRI wait_done(pBlk, limitMs) : bOk | stepIdx
-' Wait for a block's done flag.
+PRI stage_name(stgVal) : pText
+' The engine writes its stage into the done long (0 none, 2 .. 4, then ENGINE_DONE = 1 last).
+'
+' @param stgVal - the done long
+' @returns pText - what the engine was doing after writing it
+'
+  pText := lookupz(stgVal <# 4: string("0 - none: the engine never wrote stage 2 (COGINIT, or the block read, did not complete)"), string("1 - done"), string("2 - block read; in its set-up, timed section or tail (WRPIN, WXPIN, SETXFRQ, WRFAST, WAITCT1, WAITX, the capture, the drain, XSTOP)"), string("3 - streamer stopped (XSTOP); in the pin release or the stage 4 write"), string("4 - pins released; in the result block write or the done write (the engine's last two hub writes)"))
+
+PRI diag(pTag, bLong) | idx, t0, t1, t2
+' Print the hub low longs, clkfreq and clkmode; then CT clocks across two known waits; the long form adds a fixed
+' 100 ms wait on CT, so the host's stamps between this line and the next show the real time of 20,000,000 clocks.
+'
+' @param pTag - which moment
+' @param bLong - TRUE: also the 100 ms CT wait
+
+' Local Variables:
+' @local idx - long index
+' @local t0 - CT at the start
+' @local t1 - CT after waitms(1)
+' @local t2 - CT after waitus(1000)
+
+  ln_s(string("DIAG "))
+  ln_s(pTag)
+  ln_s(string(": clkfreq "))
+  ln_h(clkfreq)
+  ln_s(string(", clkmode "))
+  ln_h(clkmode)
+  ln_s(string(", cog 0's id "))
+  ln_u(cogid())
+  say(string(" (hub longs follow, $00..$3C, eight a line)"))
+  repeat idx from 0 to 1
+    ln_s(string("DIAG hub $"))
+    ln_c("0" + idx * 2)
+    ln_s(string("0:"))
+    repeat t0 from 0 to 7
+      ln_c(" ")
+      ln_h(long[(idx * 8 + t0) * 4])
+    ln_out()
+  if bLong
+    t0 := getct()
+    waitct(t0 + WAIT_CLKS)
+    ln_s(string("DIAG a fixed wait of "))
+    ln_u(WAIT_CLKS)
+    ln_s(string(" CT clocks has passed (100 ms at 200 MHz; the host's stamp on this line less the one above should be about 100 ms)"))
+    ln_out()
+  t0 := getct()
+  waitms(1)
+  t1 := getct()
+  waitus(1000)
+  t2 := getct()
+  ln_s(string("DIAG CT clocks across waitms(1): "))
+  ln_u(t1 - t0)
+  ln_s(string(", across waitus(1000): "))
+  ln_u(t2 - t1)
+  say(string(" (200000 each at 200 MHz)"))
+
+PRI wait_done(pBlk) : bOk | tStart
+' Wait for a block's done flag, at most WAIT_CLKS CT clocks (counted on CT, so a wrong clkfreq cannot shorten it).
 '
 ' @param pBlk - the block
-' @param limitMs - the limit in ms
 ' @returns bOk - TRUE when the flag was seen
 
 ' Local Variables:
-' @local stepIdx - poll step
+' @local tStart - CT when the wait began
 
-  repeat stepIdx from 0 to limitMs * (1000 / POLL_US)
+  tStart := getct()
+  repeat
     if long[pBlk][BK_DONE] == ENGINE_DONE
       return TRUE
-    waitus(POLL_US)
+    if (getct() - tStart) +>= WAIT_CLKS
+      quit
   bOk := FALSE
 
 PRI set_row(rIdx) | sIdx, kIdx
@@ -739,7 +884,17 @@ PRI row(rIdx) : bOk | runIdx, fIdx, base
   base := rIdx * RN
   rowRep[rIdx] := TRUE
   rowAgr[rIdx] := (1 << RN) - 1
+  gRowAt := rIdx
+  gRowCt := getct()
   repeat runIdx from 0 to RUNS - 1
+    gRunAt := runIdx
+    tick()
+    if gElapsedMs > RUN_BUDGET_MS
+      gWait := WH_RUN
+      return FALSE
+    if (getct() - gRowCt) +> ROW_BUDGET_MS * CLK_PER_MS
+      gWait := WH_ROW
+      return FALSE
     set_row(rIdx)
     bytefill(@cap, FILL_BYTE, CAP_BYTES)
     if start_wait(@engine, @blk, ENG_WAIT_MS) == FALSE
@@ -1891,6 +2046,7 @@ PRI arm_v() | zEnd, bD2, bCap, bIdle, bPos, bNeg, bCtl
 DAT             org     0               ' ---- Engine ----
 engine          setq    #PAR_N - 1
                 rdlong  kind_, ptra[BK_KIND]    ' the row's parameters, BK_KIND .. BK_ADDR
+                wrlong  #2, ptra                ' stage 2 (in the done long): the block read; no hub write in the timed section
 
                 ' SET UP: both pins in reset while configured; P4's DIR raised before any WYPIN
                 dirl    #PIN_TX
@@ -1996,12 +2152,14 @@ engine          setq    #PAR_N - 1
                 wrc     xfi_                    ' the capture ran out
                 waitx   drain_
                 xstop
+                wrlong  #3, ptra                ' stage 3: the streamer stopped
 
                 ' RELEASE: both pins into reset and back to normal mode
                 dirl    #PIN_TX
                 dirl    #PIN_RX
                 wrpin   #0, #PIN_TX
                 wrpin   #0, #PIN_RX
+                wrlong  #4, ptra                ' stage 4: the pins released
 
                 setq    #RES_N - 1
                 wrlong  c_, p_                  ' the results, BK_C .. BK_TE

@@ -5,7 +5,7 @@
 ''               (five partly answered): Schmitt and level-comparator thresholds on a pad a DAC drives, the clock
 ''               P_SYNC_IO adds on an input and on a read-back, own-pin read-back timing, what an odd pin's OTHER
 ''               follows, when a smart DAC mode raises IN and what Z holds after DIRL, and the streamer's and a
-''               stopped cog's hold on the cog DAC channel.  On-chip stimuli only, P40-P47, no wires.
+''               stopped cog's hold on the cog DAC channel.  On-chip stimuli only, P4-P11, no wires.
 ''   Authors.... Iron Sheep Productions, LLC
 ''   E-mail..... stephen@ironsheep.biz
 ''   Started.... Dec 2026
@@ -18,26 +18,26 @@
   Each arm asks the part of one hint that no formal document answers and no accepted bench entry has measured.
   Code written from the served knowledge base relies on each behaviour; each arm measures, none predicts.  Hints
   from outside the documents are leads only (AUTHORITATIVE-SOURCES.md:492, :500); no outcome class is a hint's
-  number or carries one.  Every pin used is in P40-P47 with nothing attached.  A pad is read only by a pin in no
+  number or carries one.  Every pin used is in P4-P11 with nothing attached.  A pad is read only by a pin in no
   smart mode, whose IN is its A input (SD:3767): its own pad (A = this pin, SD:3736), the pad of pin + 1 (A = +1,
   SD:3737), or, through its ADJ input, the pad of its odd/even partner (HM:745: each pin circuit connects "to its
   own physical pin (PIN), as well as its adjacent odd or even pin (ADJ)"; the Adj modes DS:1102, :1105, :1122).
   The instructions and modes under test, by arm:
-    T  g1 pad_input_thresholds (PARTLY: DS:2163 gives the logic threshold band, Vxxyy x 0.3 / 0.5 / 0.7).  P40
+    T  g1 pad_input_thresholds (PARTLY: DS:2163 gives the logic threshold band, Vxxyy x 0.3 / 0.5 / 0.7).  P4
        is a DAC (DS:1116, 990 ohm 3.3 V; DIR enables it, HM:897; level M[7:0], SD:3790) swept 0 .. 255 .. 0;
-       P41 reads P40's pad through its ADJ input in Adj Schmitt (TS) and Adj > D (TD).  No document gives a
+       P5 reads P4's pad through its ADJ input in Adj Schmitt (TS) and Adj > D (TD).  No document gives a
        Schmitt threshold, a hysteresis, or how the Adj > D trip sits against D (G-035 sub-figure 3).
     Y  g1 pad_input_delays (PARTLY: only the clocked-IN figure is a programming fact; its ns figures are not
-       served).  P42 driven by DRVH, P43 reading it in Adj Logic without and with P_SYNC_IO (DS:1137-1139,
+       served).  P6 driven by DRVH, P7 reading it in Adj Logic without and with P_SYNC_IO (DS:1137-1139,
        HM:848-849: C = Live / Clocked, "signal updates on clock edge only").  No document says how many clocks
        Clocked adds on the IN path.
-    S  g5 8 p_sync_io_adds_2_clocks_to.  P44 driven by DRVH and read back on its own pad by TESTP, without and
+    S  g5 8 p_sync_io_adds_2_clocks_to.  P8 driven by DRVH and read back on its own pad by TESTP, without and
        with P_SYNC_IO.  SD:3769 and spin2-v55-text.txt:1491 name the bit only.
     R  g2 23 own_pin_read_back_delay (PARTLY: SD:1997 and SD:2005 give INx three clocks old and TESTP two; the
-       clock DRVH first shows in a read is not stated).  P44 driven by DRVH, read by TESTP and by TESTB INB.
+       clock DRVH first shows in a read is not stated).  P8 driven by DRVH, read by TESTP and by TESTB INA.
     O  g1 other_output_differential_and_noise (PARTLY: SD:3776 gives an odd pin's OTHER as "even pin's NOT
-       output state").  P47 (odd, TT = %10: OTHER drives output, SD:3788) against P46: is P46's "output state"
-       taken before or after P_INVERT_OUTPUT (O1), and is it P46's smart output or its OUT bit (O2)?
+       output state").  P11 (odd, TT = %10: OTHER drives output, SD:3788) against P10: is P10's "output state"
+       taken before or after P_INVERT_OUTPUT (O1), and is it P10's smart output or its OUT bit (O2)?
     D  g3 20 smart_dac_modes_in_rises_at_each (PARTLY: SD:3925, :3940, :3957 say IN is raised at each period
        completion; EF-221 that it rises).  The clock IN rises on after DIRH, against the period, in %00001,
        %00010 and %00011 (D1); whether Z is kept after DIRL (D2).  No document gives either.
@@ -55,10 +55,16 @@
     OUT=1)"; EF-071: a DAC-mode pin read through relative -1 selection reads 0 with the ADC off), so that route
     cannot see a threshold.  The odd/even partner's ADJ input does see the DAC pin's pad: HM:745 wires every pin
     circuit to its partner's pad, and Adj Logic, Adj Schmitt and Adj > D take their input from it (DS:1102,
-    :1105, :1122).  So P41's own comparators read P40's DAC-driven pad, no wire.  The Pin-input family (a pin's
+    :1105, :1122).  So P5's own comparators read P4's DAC-driven pad, no wire.  The Pin-input family (a pin's
     comparator on its own pad at a swept voltage) needs another pin's DAC on that pad, which is a wire: it belongs
     in BV-15 and is not designed here.  The hint's claim that the Adj modes measure exactly as the Pin modes is
-    not assumed; every threshold here is P41's ADJ input's.
+    not assumed; every threshold here is P5's ADJ input's.
+
+  PINS MOVED  The first run used P40-P47.  The board breaks out only P0-P31, a bare wire joins P0 and P2, and P16-P31
+    are not cleared, so every pin is now in P4-P11: old P40-P43 are P4-P7 and old P44-P47 are P8-P11 (the same
+    odd/even pairs and four-pin groups: P4 even, P5 odd partner, and so on).  Cog DAC channel 0 is on pins %XXXX00,
+    which P8 is.  The INB reads are INA reads of bit 8 (P8), and the unused-bit read is P15.  P0-P3 and P16-P31 are
+    never driven or configured.  The finder stand-in (SN, SNP) is P6 driving and P5 reading it.
 
   REGISTERS  (each versioned in this repository unless marked)
     VO-J-157 to VO-J-163  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
@@ -119,16 +125,25 @@
     acknowledge (SD:3845), and none is issued between the rise and the read.
 
   ARM T  g1 pad_input_thresholds (remainder: Schmitt thresholds and hysteresis; the Adj > D trip against D).
-    P40 DAC (W_DAC, DRVL: DIR high enables the DAC, OUT low leaves its ADC off) swept by WRPIN, code 0 .. 255
-    then 255 .. 0 (512 steps); each step waits 2,000 clocks, then reads P41's IN RD_N (16) times, 22 clocks
+    P4 DAC (W_DAC, DRVL: DIR high enables the DAC, OUT low leaves its ADC off) swept by WRPIN, code 0 .. 255
+    then 255 .. 0 (512 steps); each step waits 2,000 clocks, then reads P5's IN RD_N (16) times, 22 clocks
     apart (CSV:193, CSV:290), and stores the count.  Per run, per half, the trip code by area: U = 256 - (rising
     sum) / 16 and Dn = 256 - (falling sum) / 16, held in 1/16 code.  A clean step read high from code c up gives
     exactly c in either half, so a trip with no hysteresis gives U = Dn and H = U - Dn = 0; a noise band shared
     by both halves moves U and Dn alike.  A half is "inside" when it reads 0 at code 0 and 16 at code 255; the
     steps with a count strictly between 0 and 16 (the band) and the majority crossings are printed.
-    Rows (each RUNS times): TL bracket (P41 Adj Logic); TF0 and TF1 (DAC held at $00 / $FF, P41 Adj > $80); TN
-    and TNP (P41's A = its own OUT bit, SD:3740, which the engine sets to (code >= K) at each step with OUTNC: K =
-    $80 both halves, and $A0 rising / $60 falling); TS (Adj Schmitt); TD at D = $40, $80, $C0 (Adj > D).
+    Rows (each RUNS times): TL bracket (P5 Adj Logic); TF0 and TF1 (DAC held at $00 / $FF, P5 Adj > $80); SN
+    and SNP (the finder's stand-in: P6 a plain output, DIR high, fast drive, its OUT set to (code >= K) at each
+    step with OUTNC, K = $80 both halves, and $A0 rising / $60 falling; P5 in Pin Logic, DIR low, A = +1, so its
+    IN is P6's pad, SD:3737, SD:3767, SD:3784-3787, DS:1100; CAP-O shows A = +1 delivers a neighbour's pad); TS
+    (Adj Schmitt); TD at D = $40, $80, $C0 (Adj > D).
+    RE-RUN FIX  (the finder legs only; every other row and arm is as it ran).  The first run's finder rows TN and
+      TNP (bench/logs/headless_261215-160422.log) set P5's A to its own OUT bit (%0100, SD:3740) at DIR low and
+      read 0 at all 512 steps in all 3 runs, so both finder legs FAILED and TS and TD read NO VERDICT (VOID,
+      analysis/BV-13.md section 2.2).  Why a pin's own-OUT selector read 0 is not known (VO-J-176); this program
+      claims nothing about it and the finder no longer rests on it.  P5 reads P6's pad instead, by a path the
+      documents state.  Pass: U, Dn exactly K, inside, every run.  The own-OUT rows are not run here (BV-15 prints
+      that diagnostic).
     Resolution: classes use 2-code boundaries; values print to 1/16 code (VIO / 255 nominal, ~12.9 mV at 3.3 V,
     per code); the DAC's linearity and offset are stated by no source, so every value is in DAC codes and
     per-mille of VIO nominal.  N = 1 board, Rev C; analog spread between pins and chips is not measured.
@@ -142,17 +157,19 @@
     TS  looks for   H over every run.
       outcomes    HYSTERESIS (H >= 2 codes, every run) / NO-HYSTERESIS (-2 < H < 2, every run) / OTHER (H <= -2,
                   every run) / INCONCLUSIVE (runs split, or bands over 2 steps).  U, Dn and H printed per run.
-      + leg       TNP reads U = $A0, Dn = $60 exactly (H = 64), inside, every run (SD:3740, SD:3767, CSV:384): the
-                  finder reads a known hysteresis.  A digital stand-in on the same sweep and finder, not the Adj
-                  Schmitt route: no known hysteresis exists on that route, so none can be a leg on it.
-      - leg       TN reads U = Dn = $80 exactly (H = 0), inside, every run (the same sources): it reads none when
+      + leg       SNP reads U = $A0, Dn = $60 exactly (H = 64), inside, every run (SD:3737, SD:3767, SD:3784-3787,
+                  CSV:384): the finder reads a known hysteresis.  A digital stand-in on the same sweep and finder,
+                  not the Adj Schmitt route: no known hysteresis exists on that route, so none can be a leg on it.
+      - leg       SN reads U = Dn = $80 exactly (H = 0), inside, every run (the same sources): it reads none when
                   there is none.
       control     the bracket; CAP-T; TS's own route inside (0 at code 0, 16 at code 255, both halves) in every
                   run (DS:2163, DS:1105).  A failed control is NO VERDICT.
       D2          NO-HYSTERESIS is an absence; the finder was checked only on the digital stand-in (+ leg), and
                   its verdict line says so.
       not excluded  the Pin Schmitt input (BV-15); P_SYNC_IO or input inversion on the thresholds; the Schmitt
-                  trip's dependence on sweep rate (one rate run); thresholds of other pins or chips.
+                  trip's dependence on sweep rate (one rate run); thresholds of other pins or chips; the own-OUT
+                  selector (%0100), which no row here reads; a finder that reads a pad driven by P6 reads P6's
+                  digital pad at DIR high, not its OUT latch.
     TD  looks for   off(D) = U(D) - D at D = $40, $80, $C0, per run.
       outcomes    decided in this order: TRIP-OUTSIDE-SWEEP (the same D and half miss a rail end, not 0 at code 0
                   or not 16 at code 255, in every run; each is marked) / INCONCLUSIVE (runs split on whether or
@@ -161,18 +178,18 @@
                   run; H(D) gates nothing.  No source bounds the Adj > D trip against D, so a missed rail end at $40
                   or $C0 is a reading (a trip beyond the sweep, or a noisy rail read), not a rig fault.
       + leg       TF1: DAC at $FF, Adj > $80 reads 16 at all 512 steps, every run (DS:1122, DS:1147, DS:1116); and
-                  the finder's + leg (TNP, above).
+                  the finder's + leg (SNP, above).
       - leg       TF0: DAC at $00 reads 0 at all 512 steps, every run (the same sources); and the finder's - leg
-                  (TN, above).
+                  (SN, above).
       control     the bracket; CAP-T; every TD row ran in every run.  TD's rails rest on TF0 / TF1 and the finder
                   legs; its own route's ends are an outcome (TRIP-OUTSIDE-SWEEP), not a control.
       not excluded  the Pin > D input (BV-15); D values other than three; the 600 / 124 / 75 ohm DACs.
     sub-reading TL's U and Dn per run, and whether each lies inside the DS:2163 band (codes 77 .. 178).  Gates
                   nothing.
 
-  ARM Y  g1 pad_input_delays (remainder: the clocks Clocked adds on the IN path).  P42 plain, driven low in
-    setup; section: DRVH P42, [WAITX k], TESTP P43 at f = 2, 4 .. 27, each with a twin.  P43 in no smart mode,
-    DIR low, reading P42's pad through ADJ: w0 Adj Logic, w1 Adj Logic + P_SYNC_IO, w2 Adj Schmitt, w3 Adj > $80.
+  ARM Y  g1 pad_input_delays (remainder: the clocks Clocked adds on the IN path).  P6 plain, driven low in
+    setup; section: DRVH P6, [WAITX k], TESTP P7 at f = 2, 4 .. 27, each with a twin.  P7 in no smart mode,
+    DIR low, reading P6's pad through ADJ: w0 Adj Logic, w1 Adj Logic + P_SYNC_IO, w2 Adj Schmitt, w3 Adj > $80.
       looks for   dY = knee(w1) - knee(w0).
       outcomes    SAME-KNEE (dY = 0) / LATER-KNEE (dY > 0, printed) / EARLIER-KNEE (dY < 0, printed) /
                   NO-KNEE-IN-SWEEP (D2: the + leg) / OTHER (a sweep not 0 .. 0 then 1 .. 1) / INCONCLUSIVE (runs
@@ -180,77 +197,77 @@
       sub-reading w2 and w3 knees less w0's (Schmitt and Adj > $80 against Adj Logic, in clocks).  Gate nothing.
       + leg       w0 and w1: f = 200 reads 1, every run (SD:1987: the pin moves 3 clocks after DRVH; SD:2005;
                   DS:2163; DS:1102).
-      - leg       w0 and w1: DRVL in the section (P42 stays low), f = 27 reads 0, every run.
+      - leg       w0 and w1: DRVL in the section (P6 stays low), f = 27 reads 0, every run.
       control     CAP-Y; stamps over the w0 / w1 sweeps (the w2 / w3 sub-reading rows are outside every control);
-                  P43 and P42 read 0 before every w0 / w1 row, and the section's level after.
+                  P7 and P6 read 0 before every w0 / w1 row, and the section's level after.
       not excluded  ns figures (not served); the driver-side effect of P_SYNC_IO; 20 and 80 MHz; repeater modes.
 
-  ARM R  g2 23 own_pin_read_back_delay (remainder: the clock DRVH first shows in a read).  P44 plain, low in
-    setup; section: DRVH P44, [WAITX k], then TESTP P44 (w0) or TESTB INB, #12 (w1) at f = 2, 4 .. 27, twins.
+  ARM R  g2 23 own_pin_read_back_delay (remainder: the clock DRVH first shows in a read).  P8 plain, low in
+    setup; section: DRVH P8, [WAITX k], then TESTP P8 (w0) or TESTB INA, #8 (w1) at f = 2, 4 .. 27, twins.
       looks for   each read's knee.
       outcomes    per read: KNEE (first f reading 1; exact or not) / NO-KNEE-IN-SWEEP (D2: the + leg) / OTHER /
                   INCONCLUSIVE.
       sub-reading knee(w1) - knee(w0), printed beside SD:1997 and SD:2005 (three clocks against two).  Gates nothing.
       + leg       f = 200 reads 1 for each read, every run (SD:1987, SD:1997, SD:2005).
       - leg       DRVL in the section, f = 27 reads 0 for each read, every run.
-      control     CAP-OWN; stamps over the w0 / w1 sweeps; P44 read 0 before every w0 / w1 row by both reads, the
+      control     CAP-OWN; stamps over the w0 / w1 sweeps; P8 read 0 before every w0 / w1 row by both reads, the
                   section's level after.
-      not excluded  pads other than P44; the "one clock more at 200 MHz" pad delay (not served); a DRVH from a pin
+      not excluded  pads other than P8; the "one clock more at 200 MHz" pad delay (not served); a DRVH from a pin
                   driven high by another cog.
 
-  ARM S  g5 8 p_sync_io_adds_2_clocks_to.  As R's TESTP sweep, with P44's word P_SYNC_IO (w2); w3 the INB read.
+  ARM S  g5 8 p_sync_io_adds_2_clocks_to.  As R's TESTP sweep, with P8's word P_SYNC_IO (w2); w3 the INA read.
       looks for   dS = knee(w2) - knee(w0) (w0 is R's TESTP sweep).  One pin both drives and reads, so dS is the
                   sum of any clocking P_SYNC_IO adds on the output and on the input; it does not split them.
       outcomes    SAME-KNEE / LATER-KNEE (dS printed) / EARLIER-KNEE / NO-KNEE-IN-SWEEP (D2: the + leg) / OTHER /
                   INCONCLUSIVE.
-      sub-reading knee(w3) - knee(w1), the INB read's shift.  Gates nothing.
+      sub-reading knee(w3) - knee(w1), the INA read's shift.  Gates nothing.
       + leg       w0 and w2: f = 200 reads 1, every run (SD:1987, SD:2005).
       - leg       w0 and w2: DRVL, f = 27 reads 0, every run.
-      control     CAP-OWN; stamps over the w0 / w2 sweeps; P44's TESTP reads 0 before every w0 / w2 row and the
-                  section's level after (TESTP rows only; the INB rows are outside S's control).
+      control     CAP-OWN; stamps over the w0 / w2 sweeps; P8's TESTP reads 0 before every w0 / w2 row and the
+                  section's level after (TESTP rows only; the INA rows are outside S's control).
       not excluded  any other clock frequency ("at two clocks" in the study row; the campaign runs 200 MHz only);
                   which side, output or input, carries the shift.
 
-  ARM O  g1 other_output_differential_and_noise (remainder: what P46's "output state" is for P47's OTHER).
-    P47 TT = %10, DIR high (OTHER drives its output, SD:3784, SD:3788), read on its own pad by TESTP; P45 reads
-    P46's pad (A = +1, SD:3737).  Static rows, read 200 clocks after setup, before and after the 200-clock wait.
-    O1 P46 plain, DIR high: rows inv 0 OUT 0 / OUT 1, and P_INVERT_OUTPUT (DS:1148-1150) OUT 1 / OUT 0.
-      outcomes    FROM-OUT (with inv, P47 = NOT OUT on both rows) / FROM-PAD (P47 = NOT P46's pad on both) /
-                  OTHER (P47 the same on both) / INCONCLUSIVE (runs differ, or P47's pre and post reads differ).
-      + leg       inv 0: OUT 0 gives P47 1, OUT 1 gives P47 0, every run (SD:3776).
-      - leg       P47 TT = %00, OUT 0, P46 OUT 0: P47 reads 0, every run (SD:3787).
-      control     CAP-O; P45 reads P46's pad as OUT, inverted by P_INVERT_OUTPUT, on every O1 row.
-    O2 P46 transition mode (%00101) with TT = %01 (P_OE: output enabled regardless of DIR, SD:3797; SMART
+  ARM O  g1 other_output_differential_and_noise (remainder: what P10's "output state" is for P11's OTHER).
+    P11 TT = %10, DIR high (OTHER drives its output, SD:3784, SD:3788), read on its own pad by TESTP; P9 reads
+    P10's pad (A = +1, SD:3737).  Static rows, read 200 clocks after setup, before and after the 200-clock wait.
+    O1 P10 plain, DIR high: rows inv 0 OUT 0 / OUT 1, and P_INVERT_OUTPUT (DS:1148-1150) OUT 1 / OUT 0.
+      outcomes    FROM-OUT (with inv, P11 = NOT OUT on both rows) / FROM-PAD (P11 = NOT P10's pad on both) /
+                  OTHER (P11 the same on both) / INCONCLUSIVE (runs differ, or P11's pre and post reads differ).
+      + leg       inv 0: OUT 0 gives P11 1, OUT 1 gives P11 0, every run (SD:3776).
+      - leg       P11 TT = %00, OUT 0, P10 OUT 0: P11 reads 0, every run (SD:3787).
+      control     CAP-O; P9 reads P10's pad as OUT, inverted by P_INVERT_OUTPUT, on every O1 row.
+    O2 P10 transition mode (%00101) with TT = %01 (P_OE: output enabled regardless of DIR, SD:3797; SMART
        overrides OUT, SD:3778, SD:3989).  Reset rows: DIR low ("the output is low", SD:3997), OUT 1 (SH) or OUT 0
        (SL).  Smart-high rows: X = 20, DIRH, then WYPIN Y = 1 issued 200 clocks after DIRH, so it reaches a running
        pin (the base counter runs as soon as the pin is out of reset, SD:3991; one transition at the next base
        period, SD:3993; IN raised when it completes, the pin staying in its state, SD:3995), OUT 0 (SY0) or 1 (SY1).
-      outcomes    FROM-SMART-OUTPUT (SH P47 1 and SY0 P47 0: NOT the smart output, or P46's pad) / FROM-OUT-BIT (SH 0
+      outcomes    FROM-SMART-OUTPUT (SH P11 1 and SY0 P11 0: NOT the smart output, or P10's pad) / FROM-OUT-BIT (SH 0
                   and SY0 1: NOT OUT) / OTHER (SH and SY0 the same) / INCONCLUSIVE (runs differ, or pre and post
                   differ).
-      + leg       the rows where both readings agree: SL (output low, OUT 0) gives P47 1 and SY1 (output high, OUT
-                  1) gives P47 0, every run (SD:3776).
-      - leg       P47 TT = %00, OUT 0: reads 0, every run (SD:3787).
-      control     CAP-O; P45 reads P46's pad and P46's IN reads 0 on the three reset rows (SD:3997, SD:3797), and 1
-                  on both smart-high rows (SD:3993, SD:3995), pre and post, every run: P45 reads a smart P46 high.
-      not excluded  the smart output against P46's pad (with P_OE they are the same level here; O1 separates OUT
+      + leg       the rows where both readings agree: SL (output low, OUT 0) gives P11 1 and SY1 (output high, OUT
+                  1) gives P11 0, every run (SD:3776).
+      - leg       P11 TT = %00, OUT 0: reads 0, every run (SD:3787).
+      control     CAP-O; P9 reads P10's pad and P10's IN reads 0 on the three reset rows (SD:3997, SD:3797), and 1
+                  on both smart-high rows (SD:3993, SD:3995), pre and post, every run: P9 reads a smart P10 high.
+      not excluded  the smart output against P10's pad (with P_OE they are the same level here; O1 separates OUT
                   from the pad); an OTHER route gated by DIR.
-    O3 sub-reading: DRVH P46 at frame 0; TESTP P46 (rise) and TESTP P47 (fall) at f = 2, 4 .. 27 with twins; the
+    O3 sub-reading: DRVH P10 at frame 0; TESTP P10 (rise) and TESTP P11 (fall) at f = 2, 4 .. 27 with twins; the
        fall knee less the rise knee printed when both are exact.  Gates nothing.
       not excluded  the noise bit's latency against GETRND (no map from GETRND bits to pins is stated, SD:2859);
-                  BIT_DAC driven by OTHER (TT = %11 in DAC mode); P46 driven by another cog.
+                  BIT_DAC driven by OTHER (TT = %11 in DAC mode); P10 driven by another cog.
 
   ARM D  g3 20 smart_dac_modes_in_rises_at_each (remainder: when IN rises; Z after DIRL).
-    D1 P40 in eight configurations: %00001 at X = 16, 24, 40; %00010 at X = 16, 24, 40; %00011 at X = 256, 512;
+    D1 P4 in eight configurations: %00001 at X = 16, 24, 40; %00010 at X = 16, 24, 40; %00011 at X = 256, 512;
        Y = $8000, TT = %00, OUT low
        (the ADC off; EF-221: IN still rises), configured in reset.  Section: DIRH (DIRC with C set), [WAITX k],
-       TESTP P40 (its own IN flag, not a pad) at f = P - 8 .. P + 16, each with a twin.
+       TESTP P4 (its own IN flag, not a pad) at f = P - 8 .. P + 16, each with a twin.
       outcomes    per mode: TRACKS-PERIOD (knee - P the same at every P of the mode; printed) / OFFSET-VARIES
                   (printed) / NO-KNEE-IN-SWEEP (D2: the + leg) / OTHER / INCONCLUSIVE.
       + leg       f = 2P + 40 reads 1 for each P, every run (SD:3925, :3940, :3957; EF-221).
       - leg       DIRC with C clear (the pin stays in reset), f = 2P + 40 reads 0, every run (SD:3929, :3946, :3963).
       control     stamps; IN read 0 in reset before every row (the same sources).
-    D2 P40 %00010, TT = %01, X = 256, Y = $8080 (EF-221's conditions); DIRH, wait IN, AKPIN, wait IN (each bounded),
+    D2 P4 %00010, TT = %01, X = 256, Y = $8080 (EF-221's conditions); DIRH, wait IN, AKPIN, wait IN (each bounded),
        RQPIN z1a, WAITX 20, RQPIN z1b, TESTP (IN before DIRL), DIRL, TESTP (IN right after, printed only),
        WAITX 200, TESTP (IN before z2, about 206 clocks after DIRL), RQPIN z2, RDPIN z3.
       outcomes    per run: KEPT (z2 = z3 = z1b) / CLEARED (z2 = z3 = 0; D2: z1b > 0) / OTHER; the arm's outcome
@@ -267,17 +284,17 @@
                   it carries no rail bracket.
 
   ARM H  g3 23 a_streamer_command_that_hands_over_to (remainder: hand-over, XSTOP, stopped cog's channel).
-    H1 P46 plain, DRVL.  SETXFRQ $8000_0000 (one rollover per clock, SD:1296).  Section: XINIT A, XCONT B (the
-       single-level buffer takes it without waiting, SD:1311), reads of P46's own pad about 200 (mid A), 600 (mid
-       B) and 1,100 (after B) clocks after XINIT.  A and B: imm 32 x 1 to 1 pin (SD:1327), S = all ones, pin 46,
+    H1 P10 plain, DRVL.  SETXFRQ $8000_0000 (one rollover per clock, SD:1296).  Section: XINIT A, XCONT B (the
+       single-level buffer takes it without waiting, SD:1311), reads of P10's own pad about 200 (mid A), 600 (mid
+       B) and 1,100 (after B) clocks after XINIT.  A and B: imm 32 x 1 to 1 pin (SD:1327), S = all ones, pin 10,
        400 rollovers each.  Rows: HA (A pins on, B pins off), HNA (both off), HB (both on).
       outcomes    CLEARED-AT-HANDOVER (HA mid B 0, every run) / HELD (1, every run) / INCONCLUSIVE.
       + leg       HA mid A reads 1, every run (SD:1327, SD:1439).      - leg  HNA mid A and mid B read 0 (SD:1439).
-      control     CAP-O (P46's own TESTP route); HB mid B reads 1 (B's window is read); every row's after-B read 0
+      control     CAP-O (P10's own TESTP route); HB mid B reads 1 (B's window is read); every row's after-B read 0
                   (SD:1401); every row's XCONT returned within 100 clocks of XINIT (so mid A lies inside A's 400);
-                  P46 low before and after; stamps.
+                  P10 low before and after; stamps.
       D2          CLEARED is an absence: its D2 is the + leg on the same row.
-    H2 P44 DAC 990 ohm with TT = %01 and this cog's id in M[3:0] (SD:1414, SD:3791; EF-054, EF-055), DRVL; P45 Adj
+    H2 P8 DAC 990 ohm with TT = %01 and this cog's id in M[3:0] (SD:1414, SD:3791; EF-054, EF-055), DRVL; P9 Adj
        Logic.  SETDACS sd; section: XINIT (imm 32 x 1 to 1-DAC1, X0 on DAC channel 0: dddd %0100, SD:1425),
        reads about 300 clocks after XINIT (mid), XSTOP at 600, read at 900 (post).  Rows: HX1 (sd 0, S all ones,
        perpetual), HX2 (sd $FF, S 0, perpetual), HXN (dddd %0000), HXE (400 rollovers, no XSTOP).
@@ -291,26 +308,26 @@
                   stamps.
       D2          RESTORES-SETDACS is an absence of the override: its D2 is the + leg on the same rows.
     H3 a fresh cog runs SETDACS #0, then SETDACS #$FF, then stops itself (stop row) or waits (no-stop row); cog 0
-       holds P44's DIR (DAC 990 ohm, TT %01, the engine's id in M[3:0]) and reads P45 (Adj Logic) by PINREAD 1 ms
+       holds P8's DIR (DAC 990 ohm, TT %01, the engine's id in M[3:0]) and reads P9 (Adj Logic) by PINREAD 1 ms
        after each step: r0, r1, and r2 after the stop (or with the cog still running).
       outcomes    named by the reading, not by a channel state: R2-LOW (stop row r2 = 0, every run) / R2-HIGH (1,
                   every run) / INCONCLUSIVE.  An undriven pad is not excluded: it may read either way, so neither
                   class says the channel holds level 0 or $FF.
-      sub-reading r3, the stop row's P45 read 50 ms after r2, per run.  Gates nothing.
+      sub-reading r3, the stop row's P9 read 50 ms after r2, per run.  Gates nothing.
       + leg       r0 = 0 and r1 = 1 on both rows, every run (SD:1270, SD:1272, SD:1414; EF-054).
       - leg       no-stop row r2 = 1, every run (SD:1272: "constantly output").
       control     CAP-H; COGCHK reads the engine stopped before the stop row's r2 and running at the no-stop
                   row's r2; every handshake answered.
       D2          R2-LOW is an absence of a high: its D2 is r1 = 1 on the same run and the stop seen by COGCHK.
-      not excluded  a stopped cog's DAC channel that leaves P44 undriven rather than at level 0 or $FF (a
+      not excluded  a stopped cog's DAC channel that leaves P8 undriven rather than at level 0 or $FF (a
                   floating pad may read either way); colorspace overrides; DAC channels 1 .. 3; the hand-over to
                   an XZERO.
 
   CAP  shared capture controls, run first; each gates the arms that read through its route.  Static rows, both
-    levels, every run, read before and after a 200-clock wait: CAP-Y P42 low / high read by P43 (Adj Logic) and by
-    P42's own TESTP; CAP-OWN P44 low / high by TESTP and TESTB INB; CAP-O P46 and P47 low / high, P47 on its own pad
-    and P46 through P45 (A = +1); CAP-T P40 DAC level $00 / $FF read by P41 (Adj Logic); CAP-H P44 DAC level $00 /
-    $FF read by P45 (Adj Logic).  Bases: SD:3736, :3737, :3767; DS:1102; DS:1116; HM:745, :897; DS:2163; SD:1997.
+    levels, every run, read before and after a 200-clock wait: CAP-Y P6 low / high read by P7 (Adj Logic) and by
+    P6's own TESTP; CAP-OWN P8 low / high by TESTP and TESTB INA; CAP-O P10 and P11 low / high, P11 on its own pad
+    and P10 through P9 (A = +1); CAP-T P4 DAC level $00 / $FF read by P5 (Adj Logic); CAP-H P8 DAC level $00 /
+    $FF read by P9 (Adj Logic).  Bases: SD:3736, :3737, :3767; DS:1102; DS:1116; HM:745, :897; DS:2163; SD:1997.
 
   POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT lines; arms are independent)
     a named reading    the arm's outcome, pre-registered in its block above; it settles that arm's question for
@@ -330,42 +347,43 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                      outcomes                                   + leg  - leg  control / D2
-    CAP  capture routes           held | FAILED per route                    -      -      1573-1577 / -
-    TS   g1 thresholds Schmitt    HYSTERESIS | NO-HYSTERESIS | OTHER         1647   1648   1641, 1654 / 1672-1682
-    TD   g1 thresholds level      TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     1649   1650   1641, 1685 / 1715-1727
-                                  OFFSET-VARIES                              (and the finder legs 1644, 1645)
-    Y    g1 delays, P_SYNC_IO IN  SAME-KNEE | LATER-KNEE | EARLIER-KNEE |    1911   1912   1916 / 1924-1926
-                                  NO-KNEE-IN-SWEEP | OTHER                   (twin gate: bin_scan 1017)
-    R    g2 23 read-back          KNEE | NO-KNEE-IN-SWEEP | OTHER, per read  2003   2004   2007 / 2022-2028
-    S    g5 8 P_SYNC_IO read-back SAME-KNEE | LATER-KNEE | EARLIER-KNEE |    2009   2010   2014 / 2035-2037
-                                  NO-KNEE-IN-SWEEP | OTHER                   (twin gate: bin_scan 1017)
-    O1   g1 OTHER, invert         FROM-OUT | FROM-PAD | OTHER                2114   2115   2118 / 2122-2133
-    O2   g1 OTHER, smart          FROM-SMART-OUTPUT | FROM-OUT-BIT | OTHER   2136   2137   2140 / 2144-2155
-    D1   g3 20 IN timing          TRACKS-PERIOD | OFFSET-VARIES |            2236   2237   2227 / 2241-2265
-                                  NO-KNEE-IN-SWEEP | OTHER, per mode         (NO-KNEE 2261; twin gate 1017)
-    D2   g3 20 Z after DIRL       KEPT | CLEARED | OTHER                     2313   2314   2316 / 2320-2341
-    H1   g3 23 hand-over          CLEARED-AT-HANDOVER | HELD                 2480   2481   2486 / 2490-2496
-    H2   g3 23 XSTOP              RESTORES-SETDACS | HOLDS-STREAMER-VALUE |  2512   2513   2516 / 2520-2531
+    CAP  capture routes           held | FAILED per route                    -      -      1608-1612 / -
+    TS   g1 thresholds Schmitt    HYSTERESIS | NO-HYSTERESIS | OTHER         1682   1683   1676, 1689 / 1707-1717
+    TD   g1 thresholds level      TRIP-OUTSIDE-SWEEP | OFFSET-CONSTANT |     1684   1685   1676, 1722 / 1750-1762
+                                  OFFSET-VARIES                              (and the finder legs 1682, 1683)
+    Y    g1 delays, P_SYNC_IO IN  SAME-KNEE | LATER-KNEE | EARLIER-KNEE |    1946   1947   1951 / 1957-1961
+                                  NO-KNEE-IN-SWEEP | OTHER                   (twin gate: bin_scan 1018)
+    R    g2 23 read-back          KNEE | NO-KNEE-IN-SWEEP | OTHER, per read  2038   2039   2042 / 2055-2062
+    S    g5 8 P_SYNC_IO read-back SAME-KNEE | LATER-KNEE | EARLIER-KNEE |    2044   2045   2049 / 2068-2072
+                                  NO-KNEE-IN-SWEEP | OTHER                   (twin gate: bin_scan 1018)
+    O1   g1 OTHER, invert         FROM-OUT | FROM-PAD | OTHER                2149   2150   2153 / 2155-2168
+    O2   g1 OTHER, smart          FROM-SMART-OUTPUT | FROM-OUT-BIT | OTHER   2171   2172   2175 / 2177-2190
+    D1   g3 20 IN timing          TRACKS-PERIOD | OFFSET-VARIES |            2271   2272   2262 / 2274-2300
+                                  NO-KNEE-IN-SWEEP | OTHER, per mode         (NO-KNEE 2299; twin gate 1018)
+    D2   g3 20 Z after DIRL       KEPT | CLEARED | OTHER                     2348   2349   2351 / 2353-2376
+    H1   g3 23 hand-over          CLEARED-AT-HANDOVER | HELD                 2515   2516   2521 / 2523-2530
+    H2   g3 23 XSTOP              RESTORES-SETDACS | HOLDS-STREAMER-VALUE |  2547   2548   2551 / 2553-2564
                                   OTHER
-    H3   g3 23 stopped cog        R2-LOW | R2-HIGH                           2567   2568   2569 / 2573-2579
+    H3   g3 23 stopped cog        R2-LOW | R2-HIGH                           2602   2603   2604 / 2606-2614
 
-  RIG  (BARE BOARD -- NOTHING ATTACHED; P40 .. P47)
-    P40 DAC (T, D); P41 its ADJ reader (T); P42 driver and P43 its ADJ reader (Y); P44 own pin (R, S) and cog-DAC
-    pin (H2, H3); P45 ADJ reader of P44 (H2, H3) and A = +1 reader of P46 (O); P46 even pin (O) and streamer pin
-    (H1); P47 odd pin (O).  P40-P43 share one VIO group and P44-P47 another (four pins per group).  Each run
-    starts the engine in a fresh cog; it sets P40-P47 to DIR low then WRPIN #0 (one span, SD:61, SD:3862, EF-012)
+  RIG  (BARE BOARD -- NOTHING ATTACHED; P4 .. P11)
+    P4 DAC (T, D); P5 its ADJ reader (T), and the finder's A = +1 reader of P6 (SN, SNP); P6 driver (Y, and
+    the finder's stand-in, T) and P7 its ADJ reader (Y); P8 own pin (R, S) and cog-DAC
+    pin (H2, H3); P9 ADJ reader of P8 (H2, H3) and A = +1 reader of P10 (O); P10 even pin (O) and streamer pin
+    (H1); P11 odd pin (O).  P4-P7 share one VIO group and P8-P11 another (four pins per group).  Each run
+    starts the engine in a fresh cog; it sets P4-P11 to DIR low then WRPIN #0 (one span, SD:61, SD:3862, EF-012)
     before configuring its pins (smart pins in reset: DIRL, WRPIN, WXPIN, WYPIN, SD:3854), writes hub RAM only
     in its own block (results in one SETQ block, then its done flag last) and in the 512-byte sweep buffer, and
     stops itself after XSTOP, DIRL and WRPIN #0 on the span.  The H3 engine leaves the pins to cog 0, which holds
-    P44's DIR and clears P44 and P45 (PINCLEAR) after each H3 run.  A stopped cog's DIR and OUT no longer reach a
+    P8's DIR and clears P8 and P9 (PINCLEAR) after each H3 run.  A stopped cog's DIR and OUT no longer reach a
     pin (EF-105).  Cog 0 stops an engine that does not report within 100 ms (only the cog COGINIT just returned),
-    and at the end clears P40-P47 (PINCLEAR).  No lock is taken (a -d build holds lock 15, EF-218).  Nothing
+    and at the end clears P4-P11 (PINCLEAR).  No lock is taken (a -d build holds lock 15, EF-218).  Nothing
     executes from hub RAM; the engine runs in cog RAM, loaded by COGINIT (EF-217), and writes every RES register
     it reads.  Every engine wait is a WAITX of a fixed 2 + D clocks (CSV:290), a WAITCT1 on a target 32 clocks
     ahead, or a counted poll (IN: 4,000 polls; a command: 2,000 polls of 2,002 clocks, about 20 ms).
-    No engine contains a debug(); DEBUG_COGS keeps every cog but cog 0 silent.  Every engine run reads TESTB INB
-    at bit BK_BIT before and after its section; rows that do not use the INB read leave the bit 0, so they read
-    P32 through INB (read only, never driven, and used by no gate or print).
+    No engine contains a debug(); DEBUG_COGS keeps every cog but cog 0 silent.  Every engine run reads TESTB INA
+    at bit BK_BIT before and after its section; rows that do not use the INA read leave the bit 15, so they read
+    P15 through INA (read only, never driven, and used by no gate or print).
 
   DEBUGGER (EF-057)
     DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
@@ -383,7 +401,7 @@
        30 s = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Timing is measured in clocks; analog
        levels in DAC codes.
-    5. Pins: P40 .. P47 with nothing attached.
+    5. Pins: P4 .. P11 with nothing attached.
 }
 
 CON ' ---- Rig Parameters ----
@@ -394,20 +412,21 @@ CON ' ---- Rig Parameters ----
   ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag or stage
   ENGINE_DONE       = 1
   POLL_US           = 10                ' cog 0's poll step while waiting
-  H3_SETTLE_MS      = 1                 ' arm H3: cog 0 reads P45 this long after each step
+  H3_SETTLE_MS      = 1                 ' arm H3: cog 0 reads P9 this long after each step
   H3_LATE_MS        = 50                ' arm H3: the stop row's later read, this long after r2 (printed only)
 
 CON ' ---- Pins ----
-  PIN_DAC           = 40                ' T, D: the DAC pin
-  PIN_DRD           = 41                ' T: reads P40's pad through its ADJ input (odd/even partner, HM:745)
-  PIN_YDR           = 42                ' Y: the driven pin
-  PIN_YRD           = 43                ' Y: reads P42's pad through its ADJ input
-  PIN_OWN           = 44                ' R, S: own-pin read-back; H2, H3: the cog-DAC pin (DAC0: pins %XXXX00)
-  PIN_HRD           = 45                ' H2, H3: reads P44's pad through ADJ; O: reads P46's pad (A = +1)
-  PIN_EVN           = 46                ' O: the even pin; H1: the streamer's pin
-  PIN_ODD           = 47                ' O: the odd pin (OTHER = NOT P46's output state, SD:3776)
-  PSPAN             = PIN_DAC | (7 << 6) ' P40 ADDPINS 7 as a 9-bit immediate (SD:61)
-  OWN_BIT           = PIN_OWN - 32      ' P44's bit in INB
+  PIN_DAC           = 4                 ' T, D: the DAC pin
+  PIN_DRD           = 5                 ' T: reads P4's pad through its ADJ input (odd/even partner, HM:745)
+  PIN_YDR           = 6                 ' Y: the driven pin
+  PIN_YRD           = 7                 ' Y: reads P6's pad through its ADJ input
+  PIN_OWN           = 8                 ' R, S: own-pin read-back; H2, H3: the cog-DAC pin (DAC0: pins %XXXX00)
+  PIN_HRD           = 9                 ' H2, H3: reads P8's pad through ADJ; O: reads P10's pad (A = +1)
+  PIN_EVN           = 10                ' O: the even pin; H1: the streamer's pin
+  PIN_ODD           = 11                ' O: the odd pin (OTHER = NOT P10's output state, SD:3776)
+  PSPAN             = PIN_DAC | (7 << 6) ' P4 ADDPINS 7 as a 9-bit immediate (SD:61)
+  OWN_BIT           = PIN_OWN           ' P8's bit in INA
+  NO_BIT            = 15                ' the INA bit rows that do not use the INA read leave (P15: read only, never driven)
 
 CON ' ---- Pin Words (SD:3731: %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0) ----
   W_ADJ             = P_LOGIC_B_FB                          ' M %0010 Adj Logic (DS:1102)
@@ -451,8 +470,8 @@ CON ' ---- Pin Words (SD:3731: %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0) ----
   XS_PERP           = X_IMM_32X1_1DAC1 | X_DACS_X_X_X_0 | $FFFF ' X0 on DAC0, perpetual (SD:1403)
   XS_NONE           = X_IMM_32X1_1DAC1 | $FFFF                  ' dddd %0000: no streamer DAC output
   XS_END            = X_IMM_32X1_1DAC1 | X_DACS_X_X_X_0 | H1_N
-  HX_ON             = $40DC_0190        ' hand-decoded XA_ON
-  HX_OFF            = $405C_0190
+  HX_ON             = $4094_0190        ' hand-decoded XA_ON
+  HX_OFF            = $4014_0190
   HX_PERP           = $4400_FFFF
   HX_NONE           = $4000_FFFF
   HX_END            = $4400_0190
@@ -462,7 +481,7 @@ CON ' ---- Pin Words (SD:3731: %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0) ----
   DAC_Y             = $8000             ' D1: Y for %00010 / %00011
   DZ_X              = 256               ' D2: EF-221's period and value
   DZ_Y              = $8080
-  K_OFF             = 256               ' arm T: K that no code reaches, so P41's OUT stays low
+  K_OFF             = 256               ' arm T: K that no code reaches, so P5's OUT stays low
   TH_CODES          = 2                 ' arm T: class boundaries, in DAC codes (values are held in 1/RD_N code)
 
 CON ' ---- Engine Block and Results ----
@@ -476,7 +495,7 @@ CON ' ---- Engine Block and Results ----
   BK_LONGS          = BK_R0 + RN
   #0, RF_A, RF_B, RF_C, RF_D, RF_ST, RF_T0, RF_PRE, RF_POST, RF_F
   ' BK_OPT bit numbers, and their masks
-  #0, OB_AOUT, OB_ADIR, OB_BOUT, OB_BDIR, OB_COUT, OB_CDIR, OB_ASM, OB_ACT, OB_FRZ, OB_STOP, OB_YAFT
+  #0, OB_AOUT, OB_ADIR, OB_BOUT, OB_BDIR, OB_COUT, OB_CDIR, OB_ASM, OB_ACT, OB_FRZ, OB_STOP, OB_YAFT, OB_OPC
   O_AOUT            = 1 << OB_AOUT      ' pin a's OUT in setup
   O_ADIR            = 1 << OB_ADIR      ' pin a's DIR in setup
   O_BOUT            = 1 << OB_BOUT
@@ -488,11 +507,12 @@ CON ' ---- Engine Block and Results ----
   O_FRZ             = 1 << OB_FRZ       ' arm T: the DAC held at BK_V
   O_STOP            = 1 << OB_STOP      ' H2: XSTOP at 600; H3: the engine stops itself
   O_YAFT            = 1 << OB_YAFT      ' O2: WYPIN BK_V to pin a 200 clocks after its DIR is set (SD:3991, SD:3997)
+  O_OPC             = 1 << OB_OPC       ' arm T: each step's OUT goes to pin c, not pin b (the stand-in's driver)
   ' RF_PRE / RF_POST bits
   PB_B              = %0_0001           ' TESTP of pin b
   PB_A              = %0_0010           ' TESTP of pin a
   PB_C              = %0_0100           ' TESTP of pin c
-  PB_I              = %0_1000           ' TESTB INB, BK_BIT
+  PB_I              = %0_1000           ' TESTB INA, BK_BIT
   PB_SD             = %1_0000           ' H2: pin b after SETDACS, before XINIT (pre only)
   ' engine paths
   #0, PT_ST, PT_D0, PT_D1, PT_I0, PT_I1, PT_R0, PT_R1, PT_SW, PT_SZ, PT_H1, PT_HX, PT_DS
@@ -532,8 +552,8 @@ CON ' ---- Arm Rows ----
   Q_ROWS            = Q_POS + 8
   ' O
   #0, O_I0L, O_I0H, O_I1H, O_I1L, O_N1, O_SH, O_SL, O_N2, O_SY0, O_SY1
-  O_RS              = 10                ' O3 rise sweep (P46), then its twins
-  O_FS              = O_RS + 2 * SW_N   ' O3 fall sweep (P47), then its twins
+  O_RS              = 10                ' O3 rise sweep (P10), then its twins
+  O_FS              = O_RS + 2 * SW_N   ' O3 fall sweep (P11), then its twins
   O_ROWS            = O_FS + 2 * SW_N
   ' D
   DN                = 25                ' f = P - 8 .. P + 16
@@ -550,7 +570,7 @@ CON ' ---- Arm Rows ----
   #0, H3_R0, H3_R1, H3_R2, H3_CK, H3_R3
   H3N               = 5
   ' T sweep rows
-  #0, S_TL, S_TF0, S_TF1, S_TN, S_TNP, S_TS, S_TD
+  #0, S_TL, S_TF0, S_TF1, S_SN, S_SNP, S_TS, S_TD
   S_ROWS            = S_TD + 3
   #0, SV_U, SV_D, SV_E0U, SV_EHU, SV_EHD, SV_E0D, SV_NU, SV_ND, SV_TU, SV_TD, SV_TOT
   SN                = 11
@@ -607,7 +627,7 @@ PUB main()
   bCut := FALSE
   lineCount := 0
   say(string("=== BV-13 pad-and-dac-no-wire: seven hints, arms T Y S R O D H and capture controls, pads, read-back, OTHER and DAC modes, each arm with a + and a - leg ==="))
-  say(string("pins P40 .. P47; NOTHING attached; no wires; nothing executes from hub RAM; analog values in DAC codes, N = 1 board"))
+  say(string("pins P4 .. P11; NOTHING attached; no wires; nothing executes from hub RAM; analog values in DAC codes, N = 1 board"))
   print_predictions()
   gWordsOk := words_ok()
   arm_cap()
@@ -638,7 +658,7 @@ PRI finish()
   repeat
 
 PRI release_pins()
-' Return P40-P47 to normal mode with DIR low (every engine already did; this covers an engine cog 0 had to stop).
+' Return P4-P11 to normal mode with DIR low (every engine already did; this covers an engine cog 0 had to stop).
 '
 
   pinclear(PIN_DAC addpins 7)
@@ -760,7 +780,7 @@ PRI cfg(pinA, wordA, pinB, wordB, pinC, wordC)
   gX := 0
   gY := 0
   gV := 0
-  gBit := 0
+  gBit := NO_BIT
 
 PRI fill_blk(path, j, k, opt)
 ' Fill the engine block for one run.
@@ -1105,15 +1125,30 @@ PRI stamps_ok(r0, n, r1, n1) : bOk | seg, rIdx, runIdx, idx, nKeys, t0, len, bFo
 ' ---------------------------------------------------------------------------
 ' arm T's sweep rows: the engine fills swBuf, cog 0 reduces each run
 ' ---------------------------------------------------------------------------
-PRI srow(sIdx, wbU, wbD, kU, kD, opt, lvl) | runIdx
-' Run one DAC sweep row RUNS times and keep each run's summary.
+PRI srow(sIdx, wbU, wbD, kU, kD, opt, lvl)
+' Run one DAC sweep row with P5 as the reader and no driver pin (pin c = pin b: wbD is its falling-half word).
 '
 ' @param sIdx - the sweep row
-' @param wbU - P41's word for the rising half
-' @param wbD - P41's word for the falling half
-' @param kU - the rising half's K (P41's OUT = code >= K)
+' @param wbU - P5's word for the rising half
+' @param wbD - P5's word for the falling half
+' @param kU - the rising half's K
 ' @param kD - the falling half's K
 ' @param opt - O_FRZ or 0
+' @param lvl - the held DAC level (O_FRZ)
+
+  srow_x(sIdx, PIN_DRD, wbU, wbD, kU, kD, opt, lvl)
+
+PRI srow_x(sIdx, pinC, wbU, wbD, kU, kD, opt, lvl) | runIdx
+' Run one DAC sweep row RUNS times and keep each run's summary.  With pinC = PIN_YDR and O_OPC | O_CDIR (the finder's
+' stand-in) P6 is a plain output at DIR high whose OUT each step sets to code >= K, and P5 reads P6's pad (A = +1).
+'
+' @param sIdx - the sweep row
+' @param pinC - pin c: PIN_DRD (none), or the stand-in's driver
+' @param wbU - P5's word for the rising half
+' @param wbD - P5's word for the falling half
+' @param kU - the rising half's K (the stepped OUT = code >= K)
+' @param kD - the falling half's K
+' @param opt - O_FRZ, or O_CDIR | O_OPC, or 0
 ' @param lvl - the held DAC level (O_FRZ)
 
 ' Local Variables:
@@ -1121,7 +1156,7 @@ PRI srow(sIdx, wbU, wbD, kU, kD, opt, lvl) | runIdx
 
   if not bArmOk
     return
-  cfg(PIN_DAC, W_DAC, PIN_DRD, wbU, PIN_DRD, wbD)
+  cfg(PIN_DAC, W_DAC, PIN_DRD, wbU, pinC, wbD)
   gX := kU
   gY := kD
   gV := lvl
@@ -1510,21 +1545,21 @@ PRI print_predictions()
 
   say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; each arm has a + and a - leg and a control):"))
   say(string("  CAP capture routes Y, OWN, O, T, H: both levels read as driven on every run, before and after; a failed route is NO VERDICT for the arms reading through it"))
-  say(string("  section 5: pad_input_thresholds is C1 on the Adj input (P41's ADJ input reads P40's DAC pad, HM:745); the Pin input needs a wire (BV-15)"))
+  say(string("  section 5: pad_input_thresholds is C1 on the Adj input (P5's ADJ input reads P4's DAC pad, HM:745); the Pin input needs a wire (BV-15)"))
   say(string("  TS g1 thresholds, Adj Schmitt on a swept DAC pad: HYSTERESIS (H >= 2 codes, every run) | NO-HYSTERESIS (-2 < H < 2) | OTHER (H <= -2, every run) | INCONCLUSIVE"))
   say(string("  TD g1 thresholds, Adj > D at $40 $80 $C0: TRIP-OUTSIDE-SWEEP (the same D and half in every run; decided first) | OFFSET-CONSTANT (U - D spread <= 2 codes, every run) | OFFSET-VARIES | INCONCLUSIVE"))
-  say(string("    T: bracket TL Adj Logic, and TS's own rails (0 at code 0 and 16 at 255, both halves, every run); TD's rails rest on TF0 / TF1; finder legs TNP / TN (digital stand-in) gate TS and TD"))
+  say(string("    T: bracket TL Adj Logic, and TS's own rails (0 at code 0 and 16 at 255, both halves, every run); TD's rails rest on TF0 / TF1; finder legs SNP / SN (P6 drives, P5 reads it by A = +1) gate TS and TD"))
   say(string("    T: bands summing to more than 2 steps (TS: both halves; TD: the three rising halves) leave the run unresolved (INCONCLUSIVE); TF0 / TF1 the - / + legs of TD"))
   say(string("  Y g1 delays, Adj Logic with P_SYNC_IO against without: SAME-KNEE | LATER-KNEE | EARLIER-KNEE | NO-KNEE-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE"))
-  say(string("  R g2-23 DRVH read back by TESTP and by TESTB INB: KNEE (first f reading 1) | NO-KNEE-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE, per read"))
+  say(string("  R g2-23 DRVH read back by TESTP and by TESTB INA: KNEE (first f reading 1) | NO-KNEE-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE, per read"))
   say(string("  S g5-8 TESTP read-back with P_SYNC_IO against without: SAME-KNEE | LATER-KNEE | EARLIER-KNEE | NO-KNEE-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE"))
-  say(string("  O1 g1 OTHER with P46 inverted: FROM-OUT | FROM-PAD | OTHER | INCONCLUSIVE (runs or pre / post differ)"))
-  say(string("  O2 P46 smart, low in reset with OUT 1 (SH) and high with OUT 0 (SY0): FROM-SMART-OUTPUT (or P46's pad; SH 1, SY0 0) | FROM-OUT-BIT (SH 0, SY0 1) | OTHER | INCONCLUSIVE"))
+  say(string("  O1 g1 OTHER with P10 inverted: FROM-OUT | FROM-PAD | OTHER | INCONCLUSIVE (runs or pre / post differ)"))
+  say(string("  O2 P10 smart, low in reset with OUT 1 (SH) and high with OUT 0 (SY0): FROM-SMART-OUTPUT (or P10's pad; SH 1, SY0 0) | FROM-OUT-BIT (SH 0, SY0 1) | OTHER | INCONCLUSIVE"))
   say(string("  D1 g3-20 IN after DIRH, per mode: TRACKS-PERIOD (knee - P constant) | OFFSET-VARIES | NO-KNEE-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE"))
   say(string("  D2 g3-20 Z after DIRL, reset proved by IN 1 before DIRL and 0 before z2 (control): KEPT | CLEARED (D2: z1b > 0) | OTHER | INCONCLUSIVE"))
   say(string("  H1 g3-23 buffered no-pin command: CLEARED-AT-HANDOVER (D2: + leg) | HELD | INCONCLUSIVE"))
   say(string("  H2 g3-23 XSTOP: RESTORES-SETDACS (D2: + leg) | HOLDS-STREAMER-VALUE | OTHER | INCONCLUSIVE"))
-  say(string("  H3 g3-23 P45 after the cog stops, named by the reading: R2-LOW | R2-HIGH | INCONCLUSIVE (an undriven pad not excluded); r3 50 ms later printed only"))
+  say(string("  H3 g3-23 P9 after the cog stops, named by the reading: R2-LOW | R2-HIGH | INCONCLUSIVE (an undriven pad not excluded); r3 50 ms later printed only"))
   say(string("  a knee or knee difference needs its twin (one clock later, the same) and release twin (the next f) to step as a knee allows, else INCONCLUSIVE"))
   say(string("  every reading covers every run of its rows; runs that split are INCONCLUSIVE; any leg or control failed = NO VERDICT for that arm"))
 
@@ -1558,7 +1593,7 @@ PRI arm_cap() | bOk
   rr(CP_H0, PT_ST, 0, 0, O_ADIR)
   cfg(PIN_OWN, W_DAC | ($FF << 8), PIN_HRD, W_ADJ, PIN_HRD, 0)
   rr(CP_H1, PT_ST, 0, 0, O_ADIR)
-  ln_runs(string("  pre bits (1 pin b, 2 pin a, 4 pin c, 8 INB) Y low "), CP_Y0, RF_PRE)
+  ln_runs(string("  pre bits (1 pin b, 2 pin a, 4 pin c, 8 INA) Y low "), CP_Y0, RF_PRE)
   ln_runs(string(", high "), CP_Y1, RF_PRE)
   ln_runs(string("; OWN "), CP_O0, RF_PRE)
   ln_runs(string(", "), CP_O1, RF_PRE)
@@ -1570,11 +1605,11 @@ PRI arm_cap() | bOk
   ln_runs(string(", "), CP_H1, RF_PRE)
   ln_out()
   bOk := gWordsOk
-  capY := leg(bOk and pp_all(CP_Y0, 1, PB_B | PB_A, 0, 0) and pp_all(CP_Y1, 1, PB_B | PB_A, PB_B | PB_A, PB_B | PB_A), string("CONTROL CAP-Y: P43 (Adj Logic) and P42's own TESTP read P42 low / high (DS:1102, HM:745, SD:3767)"))
-  capOwn := leg(bOk and pp_all(CP_O0, 1, PB_A | PB_I, 0, 0) and pp_all(CP_O1, 1, PB_A | PB_I, PB_A | PB_I, PB_A | PB_I), string("CONTROL CAP-OWN: P44's TESTP and TESTB INB read P44 low / high (SD:3736, SD:1997, SD:2005)"))
-  capO := leg(bOk and pp_all(CP_N0, 1, PB_B | PB_A | PB_C, 0, 0) and pp_all(CP_N1, 1, PB_B | PB_A | PB_C, PB_B | PB_A | PB_C, PB_B | PB_A | PB_C), string("CONTROL CAP-O: P47 and P46 own, and P45 (A +1) on P46, read low / high (SD:3736, SD:3737)"))
-  capT := leg(bOk and pp_all(CP_T0, 1, PB_B, 0, 0) and pp_all(CP_T1, 1, PB_B, PB_B, PB_B), string("CONTROL CAP-T: P41 (Adj Logic) reads P40's DAC at $00 low, $FF high (DS:1116, HM:897, DS:2163)"))
-  capH := leg(bOk and pp_all(CP_H0, 1, PB_B, 0, 0) and pp_all(CP_H1, 1, PB_B, PB_B, PB_B), string("CONTROL CAP-H: P45 (Adj Logic) reads P44's DAC at $00 low, $FF high (DS:1116, HM:897, DS:2163)"))
+  capY := leg(bOk and pp_all(CP_Y0, 1, PB_B | PB_A, 0, 0) and pp_all(CP_Y1, 1, PB_B | PB_A, PB_B | PB_A, PB_B | PB_A), string("CONTROL CAP-Y: P7 (Adj Logic) and P6's own TESTP read P6 low / high (DS:1102, HM:745, SD:3767)"))
+  capOwn := leg(bOk and pp_all(CP_O0, 1, PB_A | PB_I, 0, 0) and pp_all(CP_O1, 1, PB_A | PB_I, PB_A | PB_I, PB_A | PB_I), string("CONTROL CAP-OWN: P8's TESTP and TESTB INA read P8 low / high (SD:3736, SD:1997, SD:2005)"))
+  capO := leg(bOk and pp_all(CP_N0, 1, PB_B | PB_A | PB_C, 0, 0) and pp_all(CP_N1, 1, PB_B | PB_A | PB_C, PB_B | PB_A | PB_C, PB_B | PB_A | PB_C), string("CONTROL CAP-O: P11 and P10 own, and P9 (A +1) on P10, read low / high (SD:3736, SD:3737)"))
+  capT := leg(bOk and pp_all(CP_T0, 1, PB_B, 0, 0) and pp_all(CP_T1, 1, PB_B, PB_B, PB_B), string("CONTROL CAP-T: P5 (Adj Logic) reads P4's DAC at $00 low, $FF high (DS:1116, HM:897, DS:2163)"))
+  capH := leg(bOk and pp_all(CP_H0, 1, PB_B, 0, 0) and pp_all(CP_H1, 1, PB_B, PB_B, PB_B), string("CONTROL CAP-H: P9 (Adj Logic) reads P8's DAC at $00 low, $FF high (DS:1116, HM:897, DS:2163)"))
 
 ' ---------------------------------------------------------------------------
 ' arm T: g1 pad_input_thresholds
@@ -1588,7 +1623,7 @@ PRI td_lvl(i) : d
   d := lookupz(i: $40, $80, $C0)
 
 PRI arm_t() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bInS, bRanD, bX, mk, mk0, nb, nH, nN, nO, nW, nX, h, dOff, oMin, oMax, nC, nV
-' A DAC swept on P40, read through P41's ADJ input: the bracket, the finder's legs, Schmitt and Adj > D.
+' A DAC swept on P4, read through P5's ADJ input: the bracket, the finder's legs, Schmitt and Adj > D.
 '
 
 ' Local Variables:
@@ -1617,12 +1652,12 @@ PRI arm_t() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bInS, bRanD, bX, mk, m
 
   arm_begin()
   bytefill(@swRun, 0, S_ROWS * 4)
-  say(string("--- arm T g1 pad_input_thresholds: P40 DAC swept 0..255..0 (2,000 clocks per step), P41 reads P40's pad through ADJ, 16 reads per step ---"))
+  say(string("--- arm T g1 pad_input_thresholds: P4 DAC swept 0..255..0 (2,000 clocks per step), P5 reads P4's pad through ADJ, 16 reads per step ---"))
   srow(S_TL, W_ADJ, W_ADJ, K_OFF, K_OFF, 0, 0)
   srow(S_TF0, W_LVL, W_LVL, K_OFF, K_OFF, O_FRZ, $00)
   srow(S_TF1, W_LVL, W_LVL, K_OFF, K_OFF, O_FRZ, $FF)
-  srow(S_TN, W_OB, W_OB, $80, $80, 0, 0)
-  srow(S_TNP, W_OB, W_OB, $A0, $60, 0, 0)
+  srow_x(S_SN, PIN_YDR, W_P1, W_P1, $80, $80, O_CDIR | O_OPC, 0)
+  srow_x(S_SNP, PIN_YDR, W_P1, W_P1, $A0, $60, O_CDIR | O_OPC, 0)
   srow(S_TS, W_SCH, W_SCH, K_OFF, K_OFF, 0, 0)
   repeat i from 0 to 2
     srow(S_TD + i, P_LEVEL_B_FBP | (td_lvl(i) << 8), P_LEVEL_B_FBP | (td_lvl(i) << 8), K_OFF, K_OFF, 0, 0)
@@ -1631,8 +1666,8 @@ PRI arm_t() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bInS, bRanD, bX, mk, m
   sw_line(string("  TL Adj Logic:"), S_TL)
   sw_line(string("  TF0 DAC $00, Adj > $80:"), S_TF0)
   sw_line(string("  TF1 DAC $FF, Adj > $80:"), S_TF1)
-  sw_line(string("  TN A = OUT, K $80:"), S_TN)
-  sw_line(string("  TNP A = OUT, K $A0 up / $60 down:"), S_TNP)
+  sw_line(string("  SN P5 A = +1, P6 OUT, K $80:"), S_SN)
+  sw_line(string("  SNP P5 A = +1, P6 OUT, K $A0 up / $60 down:"), S_SNP)
   sw_line(string("  TS Adj Schmitt:"), S_TS)
   sw_line(string("  TD Adj > $40:"), S_TD)
   sw_line(string("  TD Adj > $80:"), S_TD + 1)
@@ -1642,10 +1677,10 @@ PRI arm_t() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bInS, bRanD, bX, mk, m
   bPosS := TRUE
   bNegS := TRUE
   repeat runIdx from 0 to RUNS - 1
-    bPosS &= inside(S_TNP, runIdx) and sv(S_TNP, runIdx, SV_U) == $A0 * RD_N and sv(S_TNP, runIdx, SV_D) == $60 * RD_N
-    bNegS &= inside(S_TN, runIdx) and sv(S_TN, runIdx, SV_U) == $80 * RD_N and sv(S_TN, runIdx, SV_D) == $80 * RD_N
-  bPosS := leg(bPosS and swRun[S_TNP], string("TS and TD finder + leg (digital stand-in, not the Adj route): TNP reads U $A0, Dn $60 exactly (H 64), inside, every run (SD:3740, SD:3767, CSV:384)"))
-  bNegS := leg(bNegS and swRun[S_TN], string("TS and TD finder - leg (digital stand-in, not the Adj route): TN reads U = Dn = $80 exactly (H 0), inside, every run (SD:3740, SD:3767, CSV:384)"))
+    bPosS &= inside(S_SNP, runIdx) and sv(S_SNP, runIdx, SV_U) == $A0 * RD_N and sv(S_SNP, runIdx, SV_D) == $60 * RD_N
+    bNegS &= inside(S_SN, runIdx) and sv(S_SN, runIdx, SV_U) == $80 * RD_N and sv(S_SN, runIdx, SV_D) == $80 * RD_N
+  bPosS := leg(bPosS and swRun[S_SNP], string("TS and TD finder + leg (digital stand-in, not the Adj route): SNP, P5 reading P6's pad (A = +1) as P6 drives code >= K, reads U $A0, Dn $60 exactly (H 64), inside, every run (SD:3737, SD:3767, SD:3784-3787, CSV:384)"))
+  bNegS := leg(bNegS and swRun[S_SN], string("TS and TD finder - leg (digital stand-in, not the Adj route): SN reads U = Dn = $80 exactly (H 0), inside, every run (SD:3737, SD:3767, SD:3784-3787, CSV:384)"))
   bPosD := leg(sw_all(S_TF1, SV_TOT, SW_STEPS * RD_N), string("TD + leg: TF1, DAC $FF, Adj > $80 reads 16 of 16 at all 512 steps, every run (DS:1122, DS:1147, DS:1116)"))
   bNegD := leg(sw_all(S_TF0, SV_TOT, 0), string("TD - leg: TF0, DAC $00, Adj > $80 reads 0 at all 512 steps, every run (DS:1122, DS:1147, DS:1116)"))
   bInS := swRun[S_TS] <> 0
@@ -1677,7 +1712,7 @@ PRI arm_t() | i, runIdx, bBr, bPosS, bNegS, bPosD, bNegD, bInS, bRanD, bX, mk, m
     elseif nH == RUNS
       ln_s(string("HYSTERESIS (H >= 2 codes in every run)"))
     elseif nN == RUNS
-      ln_s(string("NO-HYSTERESIS (-2 < H < 2 codes in every run; no known hysteresis exists on the Adj Schmitt route, so the finder was checked only on the digital stand-in TNP / TN)"))
+      ln_s(string("NO-HYSTERESIS (-2 < H < 2 codes in every run; no known hysteresis exists on the Adj Schmitt route, so the finder was checked only on the digital stand-in SNP / SN)"))
     else
       ln_s(string("INCONCLUSIVE (runs split between classes; values above)"))
     t_hs(S_TS, 0)
@@ -1861,7 +1896,7 @@ PRI knee_diff(pKey, st0, k0, st1, k1)
 ' arm Y: g1 pad_input_delays
 ' ---------------------------------------------------------------------------
 PRI y_word(w) : wd
-' Arm Y's P43 word.
+' Arm Y's P7 word.
 '
 ' @param w - 0 Adj Logic, 1 + P_SYNC_IO, 2 Adj Schmitt, 3 Adj > $80
 ' @returns wd - the word
@@ -1869,11 +1904,11 @@ PRI y_word(w) : wd
   wd := lookupz(w: W_ADJ, W_ADJS, W_SCH, W_LVL)
 
 PRI arm_y() | w, bPos, bNeg, bCtl, st0, k0, st1, k1, st2, k2, st3, k3
-' DRVH P42, P43 reads its pad through ADJ at f: Adj Logic without and with P_SYNC_IO.
+' DRVH P6, P7 reads its pad through ADJ at f: Adj Logic without and with P_SYNC_IO.
 '
 
 ' Local Variables:
-' @local w - P43's word index
+' @local w - P7's word index
 ' @local bPos - the + leg held
 ' @local bNeg - the - leg held
 ' @local bCtl - the control held
@@ -1887,7 +1922,7 @@ PRI arm_y() | w, bPos, bNeg, bCtl, st0, k0, st1, k1, st2, k2, st3, k3
 ' @local k3 - its first high index
 
   arm_begin()
-  say(string("--- arm Y g1 pad_input_delays: DRVH P42 at frame 0; TESTP P43 (ADJ: w0 Adj Logic, w1 + P_SYNC_IO, w2 Adj Schmitt, w3 Adj > $80) at f ---"))
+  say(string("--- arm Y g1 pad_input_delays: DRVH P6 at frame 0; TESTP P7 (ADJ: w0 Adj Logic, w1 + P_SYNC_IO, w2 Adj Schmitt, w3 Adj > $80) at f ---"))
   repeat w from 0 to 3
     cfg(PIN_YDR, 0, PIN_YRD, y_word(w), PIN_YRD, 0)
     rr(Q_POS + w, PT_D1, 0, BIG_K, O_ADIR | O_ACT)
@@ -1895,10 +1930,10 @@ PRI arm_y() | w, bPos, bNeg, bCtl, st0, k0, st1, k1, st2, k2, st3, k3
   repeat w from 0 to 3
     cfg(PIN_YDR, 0, PIN_YRD, y_word(w), PIN_YRD, 0)
     fsweep(w * 2 * SW_N, PT_D0, PT_D1, O_ADIR | O_ACT)
-  ln_sw(string("  w0 f:P43"), 0, SW_N, SW_N, RF_A, XM_F, 0)
-  ln_sw(string("  w1 f:P43"), 2 * SW_N, 3 * SW_N, SW_N, RF_A, XM_F, 0)
-  ln_sw(string("  w2 f:P43"), 4 * SW_N, 5 * SW_N, SW_N, RF_A, XM_F, 0)
-  ln_sw(string("  w3 f:P43"), 6 * SW_N, 7 * SW_N, SW_N, RF_A, XM_F, 0)
+  ln_sw(string("  w0 f:P7"), 0, SW_N, SW_N, RF_A, XM_F, 0)
+  ln_sw(string("  w1 f:P7"), 2 * SW_N, 3 * SW_N, SW_N, RF_A, XM_F, 0)
+  ln_sw(string("  w2 f:P7"), 4 * SW_N, 5 * SW_N, SW_N, RF_A, XM_F, 0)
+  ln_sw(string("  w3 f:P7"), 6 * SW_N, 7 * SW_N, SW_N, RF_A, XM_F, 0)
   ln_runs(string("  legs f 200 w0..w3: "), Q_POS, RF_A)
   ln_runs(string(" "), Q_POS + 1, RF_A)
   ln_runs(string(" "), Q_POS + 2, RF_A)
@@ -1913,7 +1948,7 @@ PRI arm_y() | w, bPos, bNeg, bCtl, st0, k0, st1, k1, st2, k2, st3, k3
   bCtl := stamps_ok(0, 4 * SW_N, 0, 0)
   bCtl &= capY and pp_all(0, 4 * SW_N, PB_B | PB_A, 0, PB_B | PB_A)
   bCtl &= pp_all(Q_POS, 2, PB_B | PB_A, 0, PB_B | PB_A) and pp_all(Q_NEG, 2, PB_B | PB_A, 0, 0)
-  bCtl := leg(bCtl, string("control: CAP-Y; stamps over the w0 / w1 sweeps; P43 and P42 read 0 before every w0 / w1 row and the section's level after, every run"))
+  bCtl := leg(bCtl, string("control: CAP-Y; stamps over the w0 / w1 sweeps; P7 and P6 read 0 before every w0 / w1 row and the section's level after, every run"))
   st0, k0 := bin_scan(0, SW_N, SW_N, RF_A, 0)
   st1, k1 := bin_scan(2 * SW_N, 3 * SW_N, SW_N, RF_A, 0)
   st2, k2 := bin_scan(4 * SW_N, 5 * SW_N, SW_N, RF_A, 0)
@@ -1933,16 +1968,16 @@ PRI arm_y() | w, bPos, bNeg, bCtl, st0, k0, st1, k1, st2, k2, st3, k3
 ' arms R and S: g2 23 own_pin_read_back_delay and g5 8 p_sync_io
 ' ---------------------------------------------------------------------------
 PRI own_word(w) : wd
-' The OWN rows' P44 word: P_SYNC_IO for w2 and w3.
+' The OWN rows' P8 word: P_SYNC_IO for w2 and w3.
 '
-' @param w - 0 TESTP, 1 INB, 2 TESTP + P_SYNC_IO, 3 INB + P_SYNC_IO
+' @param w - 0 TESTP, 1 INA, 2 TESTP + P_SYNC_IO, 3 INA + P_SYNC_IO
 ' @returns wd - the word
 
   if w >= 2
     wd := W_SYNC
 
 PRI own_path(w, b1) : path
-' The OWN rows' path: TESTP for even w, TESTB INB for odd w.
+' The OWN rows' path: TESTP for even w, TESTB INA for odd w.
 '
 ' @param w - the sweep index
 ' @param b1 - 0 for f = 2, 1 for WAITX k
@@ -1954,7 +1989,7 @@ PRI own_path(w, b1) : path
     path := PT_D0 + b1
 
 PRI arm_own() | w, bPosR, bNegR, bCtlR, bPosS, bNegS, bCtlS, bStamp, st0, k0, st1, k1, st2, k2, st3, k3
-' DRVH P44, read back on its own pad by TESTP and TESTB INB, without and with P_SYNC_IO.
+' DRVH P8, read back on its own pad by TESTP and TESTB INA, without and with P_SYNC_IO.
 '
 
 ' Local Variables:
@@ -1976,7 +2011,7 @@ PRI arm_own() | w, bPosR, bNegR, bCtlR, bPosS, bNegS, bCtlS, bStamp, st0, k0, st
 ' @local k3 - its first high index
 
   arm_begin()
-  say(string("--- arms R g2-23 and S g5-8: DRVH P44 at frame 0; w0 TESTP, w1 TESTB INB, w2 TESTP with P_SYNC_IO, w3 INB with P_SYNC_IO, at f ---"))
+  say(string("--- arms R g2-23 and S g5-8: DRVH P8 at frame 0; w0 TESTP, w1 TESTB INA, w2 TESTP with P_SYNC_IO, w3 INA with P_SYNC_IO, at f ---"))
   repeat w from 0 to 3
     cfg(PIN_OWN, own_word(w), PIN_OWN, 0, PIN_OWN, 0)
     gBit := OWN_BIT
@@ -1986,10 +2021,10 @@ PRI arm_own() | w, bPosR, bNegR, bCtlR, bPosS, bNegS, bCtlS, bStamp, st0, k0, st
     cfg(PIN_OWN, own_word(w), PIN_OWN, 0, PIN_OWN, 0)
     gBit := OWN_BIT
     fsweep(w * 2 * SW_N, own_path(w, 0), own_path(w, 1), O_ADIR | O_ACT)
-  ln_sw(string("  w0 TESTP f:P44"), 0, SW_N, SW_N, RF_A, XM_F, 0)
-  ln_sw(string("  w1 INB f:P44"), 2 * SW_N, 3 * SW_N, SW_N, RF_A, XM_F, 0)
-  ln_sw(string("  w2 TESTP SYNC f:P44"), 4 * SW_N, 5 * SW_N, SW_N, RF_A, XM_F, 0)
-  ln_sw(string("  w3 INB SYNC f:P44"), 6 * SW_N, 7 * SW_N, SW_N, RF_A, XM_F, 0)
+  ln_sw(string("  w0 TESTP f:P8"), 0, SW_N, SW_N, RF_A, XM_F, 0)
+  ln_sw(string("  w1 INA f:P8"), 2 * SW_N, 3 * SW_N, SW_N, RF_A, XM_F, 0)
+  ln_sw(string("  w2 TESTP SYNC f:P8"), 4 * SW_N, 5 * SW_N, SW_N, RF_A, XM_F, 0)
+  ln_sw(string("  w3 INA SYNC f:P8"), 6 * SW_N, 7 * SW_N, SW_N, RF_A, XM_F, 0)
   ln_runs(string("  legs f 200 w0..w3: "), Q_POS, RF_A)
   ln_runs(string(" "), Q_POS + 1, RF_A)
   ln_runs(string(" "), Q_POS + 2, RF_A)
@@ -2000,18 +2035,18 @@ PRI arm_own() | w, bPosR, bNegR, bCtlR, bPosS, bNegS, bCtlS, bStamp, st0, k0, st
   ln_runs(string(" "), Q_NEG + 3, RF_A)
   ln_out()
   bStamp := stamps_ok(0, 4 * SW_N, 0, 0)
-  bPosR := leg(all_runs(Q_POS, RF_A, 1) and all_runs(Q_POS + 1, RF_A, 1), string("R + leg: TESTP and INB, f 200 reads 1, every run (SD:1987, SD:1997, SD:2005)"))
-  bNegR := leg(all_runs(Q_NEG, RF_A, 0) and all_runs(Q_NEG + 1, RF_A, 0), string("R - leg: TESTP and INB, DRVL in the section, f 27 reads 0, every run"))
+  bPosR := leg(all_runs(Q_POS, RF_A, 1) and all_runs(Q_POS + 1, RF_A, 1), string("R + leg: TESTP and INA, f 200 reads 1, every run (SD:1987, SD:1997, SD:2005)"))
+  bNegR := leg(all_runs(Q_NEG, RF_A, 0) and all_runs(Q_NEG + 1, RF_A, 0), string("R - leg: TESTP and INA, DRVL in the section, f 27 reads 0, every run"))
   bCtlR := bStamp and capOwn and pp_all(0, 4 * SW_N, PB_A | PB_I, 0, PB_A | PB_I)
   bCtlR &= pp_all(Q_POS, 2, PB_A | PB_I, 0, PB_A | PB_I) and pp_all(Q_NEG, 2, PB_A | PB_I, 0, 0)
-  bCtlR := leg(bCtlR, string("R control: CAP-OWN; stamps over the w0 / w1 sweeps; P44 read 0 before every w0 / w1 row by TESTP and INB, the section's level after, every run"))
+  bCtlR := leg(bCtlR, string("R control: CAP-OWN; stamps over the w0 / w1 sweeps; P8 read 0 before every w0 / w1 row by TESTP and INA, the section's level after, every run"))
   bStamp := stamps_ok(0, 2 * SW_N, 4 * SW_N, 2 * SW_N)
   bPosS := leg(all_runs(Q_POS, RF_A, 1) and all_runs(Q_POS + 2, RF_A, 1), string("S + leg: w0 and w2 (TESTP, without and with P_SYNC_IO), f 200 reads 1, every run (SD:1987, SD:2005)"))
   bNegS := leg(all_runs(Q_NEG, RF_A, 0) and all_runs(Q_NEG + 2, RF_A, 0), string("S - leg: w0 and w2, DRVL in the section, f 27 reads 0, every run"))
   bCtlS := bStamp and capOwn and pp_all(0, 2 * SW_N, PB_A, 0, PB_A) and pp_all(4 * SW_N, 2 * SW_N, PB_A, 0, PB_A)
   bCtlS &= pp_all(Q_POS, 1, PB_A, 0, PB_A) and pp_all(Q_POS + 2, 1, PB_A, 0, PB_A)
   bCtlS &= pp_all(Q_NEG, 1, PB_A, 0, 0) and pp_all(Q_NEG + 2, 1, PB_A, 0, 0)
-  bCtlS := leg(bCtlS, string("S control: CAP-OWN; stamps over the w0 / w2 sweeps; P44's TESTP reads 0 before every w0 / w2 row and the section's level after, every run"))
+  bCtlS := leg(bCtlS, string("S control: CAP-OWN; stamps over the w0 / w2 sweeps; P8's TESTP reads 0 before every w0 / w2 row and the section's level after, every run"))
   st0, k0 := bin_scan(0, SW_N, SW_N, RF_A, 0)
   st1, k1 := bin_scan(2 * SW_N, 3 * SW_N, SW_N, RF_A, 0)
   st2, k2 := bin_scan(4 * SW_N, 5 * SW_N, SW_N, RF_A, 0)
@@ -2020,14 +2055,14 @@ PRI arm_own() | w, bPosR, bNegR, bCtlR, bPosS, bNegS, bCtlS, bStamp, st0, k0, st
     no_verdict(string("g2-23 R"))
   else
     verdict_of(string("g2-23 R"))
-    ln_s(string("TESTP P44: "))
+    ln_s(string("TESTP P8: "))
     knee_say(st0, k0)
     ln_out()
     verdict_of(string("g2-23 R"))
-    ln_s(string("TESTB INB: "))
+    ln_s(string("TESTB INA: "))
     knee_say(st1, k1)
     ln_out()
-  knee_diff(string("  sub-reading R INB knee less TESTP knee (SD:1997 three clocks, SD:2005 two): "), st0, k0, st1, k1)
+  knee_diff(string("  sub-reading R INA knee less TESTP knee (SD:1997 three clocks, SD:2005 two): "), st0, k0, st1, k1)
   ln_out()
   if not (bPosS and bNegS and bCtlS)
     no_verdict(string("g5-8 S"))
@@ -2036,14 +2071,14 @@ PRI arm_own() | w, bPosR, bNegR, bCtlR, bPosS, bNegS, bCtlS, bStamp, st0, k0, st
     ln_s(string("TESTP read-back with P_SYNC_IO against without (one pin: the shift is the sum of any output and input clocking): "))
     knee_pair_say(knee_pair(st0, k0, st2, k2), k0, k2)
     ln_out()
-  knee_diff(string("  sub-reading S INB knee with P_SYNC_IO less without: "), st1, k1, st3, k3)
+  knee_diff(string("  sub-reading S INA knee with P_SYNC_IO less without: "), st1, k1, st3, k3)
   ln_out()
 
 ' ---------------------------------------------------------------------------
 ' arm O: g1 other_output_differential_and_noise
 ' ---------------------------------------------------------------------------
 PRI arm_o() | bPos1, bNeg1, bCtl1, bPos2, bNeg2, bCtl2, a, b, st0, k0, st1, k1
-' P47 with TT %10 (OTHER) against P46 inverted (O1) and P46 a smart pin, low in reset or high (O2); the OTHER
+' P11 with TT %10 (OTHER) against P10 inverted (O1) and P10 a smart pin, low in reset or high (O2); the OTHER
 ' latency (O3).
 '
 
@@ -2054,15 +2089,15 @@ PRI arm_o() | bPos1, bNeg1, bCtl1, bPos2, bNeg2, bCtl2, a, b, st0, k0, st1, k1
 ' @local bPos2 - O2's + leg held
 ' @local bNeg2 - O2's - leg held
 ' @local bCtl2 - O2's control held
-' @local a - P47 on the inv OUT 1 row (O1); on the reset OUT 1 row (O2)
-' @local b - P47 on the inv OUT 0 row (O1); on the smart-high OUT 0 row (O2)
+' @local a - P11 on the inv OUT 1 row (O1); on the reset OUT 1 row (O2)
+' @local b - P11 on the inv OUT 0 row (O1); on the smart-high OUT 0 row (O2)
 ' @local st0 - O3 rise scan
 ' @local k0 - its first high index
 ' @local st1 - O3 fall scan (read inverted)
 ' @local k1 - its first low index
 
   arm_begin()
-  say(string("--- arm O g1 other_output: P47 TT %10 (OTHER drives it) read on its own pad; P45 (A +1) reads P46's pad; static rows ---"))
+  say(string("--- arm O g1 other_output: P11 TT %10 (OTHER drives it) read on its own pad; P9 (A +1) reads P10's pad; static rows ---"))
   cfg(PIN_EVN, 0, PIN_ODD, W_OTH, PIN_HRD, W_P1)
   rr(O_I0L, PT_ST, 0, 0, O_ADIR | O_BDIR)
   rr(O_I0H, PT_ST, 0, 0, O_ADIR | O_AOUT | O_BDIR)
@@ -2087,7 +2122,7 @@ PRI arm_o() | bPos1, bNeg1, bCtl1, bPos2, bNeg2, bCtl2, a, b, st0, k0, st1, k1
   fsweep(O_RS, PT_D0, PT_D1, O_ADIR | O_CDIR | O_ACT)
   cfg(PIN_EVN, 0, PIN_ODD, W_OTH, PIN_ODD, 0)
   fsweep(O_FS, PT_D0, PT_D1, O_ADIR | O_BDIR | O_ACT)
-  ln_runs(string("  pre bits (1 P47; 2 P46, its pad if plain, its IN if smart; 4 P45 = P46's pad) O1 inv0 OUT0 "), O_I0L, RF_PRE)
+  ln_runs(string("  pre bits (1 P11; 2 P10, its pad if plain, its IN if smart; 4 P9 = P10's pad) O1 inv0 OUT0 "), O_I0L, RF_PRE)
   ln_runs(string(", inv0 OUT1 "), O_I0H, RF_PRE)
   ln_runs(string(", inv1 OUT1 "), O_I1H, RF_PRE)
   ln_runs(string(", inv1 OUT0 "), O_I1L, RF_PRE)
@@ -2109,55 +2144,55 @@ PRI arm_o() | bPos1, bNeg1, bCtl1, bPos2, bNeg2, bCtl2, a, b, st0, k0, st1, k1
   ln_runs(string(", smart-high OUT0 "), O_SY0, RF_POST)
   ln_runs(string(", smart-high OUT1 "), O_SY1, RF_POST)
   ln_out()
-  ln_sw(string("  O3 rise f:P46"), O_RS, O_RS + SW_N, SW_N, RF_A, XM_F, 0)
-  ln_sw(string("  O3 fall f:P47"), O_FS, O_FS + SW_N, SW_N, RF_A, XM_F, 0)
-  bPos1 := leg(pp_all(O_I0L, 1, PB_B, PB_B, PB_B) and pp_all(O_I0H, 1, PB_B, 0, 0), string("O1 + leg: inv 0, P46 OUT 0 gives P47 1 and OUT 1 gives P47 0, every run (SD:3776)"))
-  bNeg1 := leg(pp_all(O_N1, 1, PB_B, 0, 0), string("O1 - leg: P47 TT %00, OUT 0 (P46 OUT 0): P47 reads 0, every run (SD:3787)"))
+  ln_sw(string("  O3 rise f:P10"), O_RS, O_RS + SW_N, SW_N, RF_A, XM_F, 0)
+  ln_sw(string("  O3 fall f:P11"), O_FS, O_FS + SW_N, SW_N, RF_A, XM_F, 0)
+  bPos1 := leg(pp_all(O_I0L, 1, PB_B, PB_B, PB_B) and pp_all(O_I0H, 1, PB_B, 0, 0), string("O1 + leg: inv 0, P10 OUT 0 gives P11 1 and OUT 1 gives P11 0, every run (SD:3776)"))
+  bNeg1 := leg(pp_all(O_N1, 1, PB_B, 0, 0), string("O1 - leg: P11 TT %00, OUT 0 (P10 OUT 0): P11 reads 0, every run (SD:3787)"))
   bCtl1 := capO and pp_all(O_I0L, 1, PB_C, 0, 0) and pp_all(O_I0H, 1, PB_C, PB_C, PB_C)
   bCtl1 &= pp_all(O_I1H, 1, PB_C, 0, 0) and pp_all(O_I1L, 1, PB_C, PB_C, PB_C) and pp_all(O_N1, 1, PB_C, 0, 0)
-  bCtl1 := leg(bCtl1, string("O1 control: CAP-O; P45 reads P46's pad as OUT, inverted by P_INVERT_OUTPUT, every O1 row, every run (DS:1148-1150)"))
+  bCtl1 := leg(bCtl1, string("O1 control: CAP-O; P9 reads P10's pad as OUT, inverted by P_INVERT_OUTPUT, every O1 row, every run (DS:1148-1150)"))
   if not (bPos1 and bNeg1 and bCtl1)
     no_verdict(string("g1-oth O1"))
   else
     verdict_of(string("g1-oth O1"))
     if not (good(O_I1H) and good(O_I1L) and steady(O_I1H, PB_B) and steady(O_I1L, PB_B))
-      ln_s(string("INCONCLUSIVE (runs differ, or P47's pre and post reads differ; values above)"))
+      ln_s(string("INCONCLUSIVE (runs differ, or P11's pre and post reads differ; values above)"))
     else
       a := rv(O_I1H, RF_PRE) & PB_B
       b := rv(O_I1L, RF_PRE) & PB_B
       if a == 0 and b == PB_B
-        ln_s(string("FROM-OUT (P47 = NOT P46's OUT, before P_INVERT_OUTPUT)"))
+        ln_s(string("FROM-OUT (P11 = NOT P10's OUT, before P_INVERT_OUTPUT)"))
       elseif a == PB_B and b == 0
-        ln_s(string("FROM-PAD (P47 = NOT P46's inverted output)"))
+        ln_s(string("FROM-PAD (P11 = NOT P10's inverted output)"))
       else
-        ln_s(string("OTHER (P47 the same on both inverted rows)"))
+        ln_s(string("OTHER (P11 the same on both inverted rows)"))
     ln_out()
   bPos2 := pp_all(O_SL, 1, PB_B, PB_B, PB_B) and pp_all(O_SY1, 1, PB_B, 0, 0)
-  bPos2 := leg(bPos2, string("O2 + leg: smart P46, sources agree: reset OUT 0 gives P47 1 and smart-high OUT 1 gives P47 0, every run (SD:3776, SD:3997, SD:3995)"))
-  bNeg2 := leg(pp_all(O_N2, 1, PB_B, 0, 0), string("O2 - leg: P47 TT %00, OUT 0: P47 reads 0, every run (SD:3787)"))
+  bPos2 := leg(bPos2, string("O2 + leg: smart P10, sources agree: reset OUT 0 gives P11 1 and smart-high OUT 1 gives P11 0, every run (SD:3776, SD:3997, SD:3995)"))
+  bNeg2 := leg(pp_all(O_N2, 1, PB_B, 0, 0), string("O2 - leg: P11 TT %00, OUT 0: P11 reads 0, every run (SD:3787)"))
   bCtl2 := capO and pp_all(O_SH, 2, PB_C | PB_A, 0, 0) and pp_all(O_N2, 1, PB_C | PB_A, 0, 0)
   bCtl2 &= pp_all(O_SY0, 2, PB_C | PB_A, PB_C | PB_A, PB_C | PB_A)
-  bCtl2 := leg(bCtl2, string("O2 control: CAP-O; P45 reads P46's pad and P46's IN reads 0 on the reset rows (SD:3997, SD:3797), 1 on both smart-high rows (SD:3993, SD:3995), pre and post, every run"))
+  bCtl2 := leg(bCtl2, string("O2 control: CAP-O; P9 reads P10's pad and P10's IN reads 0 on the reset rows (SD:3997, SD:3797), 1 on both smart-high rows (SD:3993, SD:3995), pre and post, every run"))
   if not (bPos2 and bNeg2 and bCtl2)
     no_verdict(string("g1-oth O2"))
   else
     verdict_of(string("g1-oth O2"))
     if not (good(O_SH) and good(O_SY0) and steady(O_SH, PB_B) and steady(O_SY0, PB_B))
-      ln_s(string("INCONCLUSIVE (runs differ, or P47's pre and post reads differ; values above)"))
+      ln_s(string("INCONCLUSIVE (runs differ, or P11's pre and post reads differ; values above)"))
     else
       a := rv(O_SH, RF_PRE) & PB_B
       b := rv(O_SY0, RF_PRE) & PB_B
       if a == PB_B and b == 0
-        ln_s(string("FROM-SMART-OUTPUT (P47 = NOT P46's smart output (or P46's pad): 1 with it low and OUT 1, 0 with it high and OUT 0)"))
+        ln_s(string("FROM-SMART-OUTPUT (P11 = NOT P10's smart output (or P10's pad): 1 with it low and OUT 1, 0 with it high and OUT 0)"))
       elseif a == 0 and b == PB_B
-        ln_s(string("FROM-OUT-BIT (P47 = NOT P46's OUT bit: 0 with OUT 1 and the output low, 1 with OUT 0 and it high)"))
+        ln_s(string("FROM-OUT-BIT (P11 = NOT P10's OUT bit: 0 with OUT 1 and the output low, 1 with OUT 0 and it high)"))
       else
-        ln_s(string("OTHER (P47 the same on the reset OUT 1 row and the smart-high OUT 0 row; values above)"))
+        ln_s(string("OTHER (P11 the same on the reset OUT 1 row and the smart-high OUT 0 row; values above)"))
     ln_out()
   st0, k0 := bin_scan(O_RS, O_RS + SW_N, SW_N, RF_A, 0)
   st1, k1 := bin_scan(O_FS, O_FS + SW_N, SW_N, RF_A, 1)
   stamps_ok(O_RS, O_ROWS - O_RS, 0, 0)
-  knee_diff(string("  sub-reading O3 P47 fall knee less P46 rise knee (stamps above): "), st0, k0, st1, k1)
+  knee_diff(string("  sub-reading O3 P11 fall knee less P10 rise knee (stamps above): "), st0, k0, st1, k1)
   ln_out()
 
 ' ---------------------------------------------------------------------------
@@ -2180,7 +2215,7 @@ PRI d_word(c) : wd
   wd := lookupz(c: W_DN, W_DN, W_DN, W_DR, W_DR, W_DR, W_DP, W_DP)
 
 PRI arm_d() | c, m, i, p, bPos, bNeg, bCtl, st, kI, dOff, dOff0, cls, c0, c1
-' P40 in a smart DAC mode, DIRH at frame 0, its IN read at f = P - 8 .. P + 16.
+' P4 in a smart DAC mode, DIRH at frame 0, its IN read at f = P - 8 .. P + 16.
 '
 
 ' Local Variables:
@@ -2200,7 +2235,7 @@ PRI arm_d() | c, m, i, p, bPos, bNeg, bCtl, st, kI, dOff, dOff0, cls, c0, c1
 ' @local c1 - its last
 
   arm_begin()
-  say(string("--- arm D1 g3-20: P40 smart DAC (TT %00, OUT low), configured in reset; DIRH at frame 0; TESTP P40 (its IN) at f = P - 8 .. P + 16 ---"))
+  say(string("--- arm D1 g3-20: P4 smart DAC (TT %00, OUT low), configured in reset; DIRH at frame 0; TESTP P4 (its IN) at f = P - 8 .. P + 16 ---"))
   repeat c from 0 to D_CF - 1
     p := d_per(c)
     cfg(PIN_DAC, d_word(c), PIN_DAC, 0, PIN_DAC, 0)
@@ -2275,7 +2310,7 @@ PRI arm_d() | c, m, i, p, bPos, bNeg, bCtl, st, kI, dOff, dOff0, cls, c0, c1
 ' arm D2: Z after DIRL
 ' ---------------------------------------------------------------------------
 PRI arm_d2() | runIdx, bPos, bNeg, bCtl, z1, z2, z3, nK, nC, nO
-' P40 %00010 TT %01: Z read after an IN rise, then DIRL, then Z read again.
+' P4 %00010 TT %01: Z read after an IN rise, then DIRL, then Z read again.
 '
 
 ' Local Variables:
@@ -2291,7 +2326,7 @@ PRI arm_d2() | runIdx, bPos, bNeg, bCtl, z1, z2, z3, nK, nC, nO
 ' @local nO - runs OTHER
 
   arm_begin()
-  say(string("--- arm D2 g3-20: P40 %00010 TT %01, X 256, Y $8080; DIRH, IN, AKPIN, IN, RQPIN z1a, z1b 24 clocks later, IN, DIRL, IN, IN about 206 clocks after DIRL, RQPIN z2, RDPIN z3 ---"))
+  say(string("--- arm D2 g3-20: P4 %00010 TT %01, X 256, Y $8080; DIRH, IN, AKPIN, IN, RQPIN z1a, z1b 24 clocks later, IN, DIRL, IN, IN about 206 clocks after DIRL, RQPIN z2, RDPIN z3 ---"))
   cfg(PIN_DAC, W_DZ, PIN_DAC, 0, PIN_DAC, 0)
   gX := DZ_X
   gY := DZ_Y
@@ -2345,8 +2380,8 @@ PRI arm_d2() | runIdx, bPos, bNeg, bCtl, z1, z2, z3, nK, nC, nO
 ' arm H: g3 23 a_streamer_command_that_hands_over_to
 ' ---------------------------------------------------------------------------
 PRI h3_run(bStop, runIdx) : bOk | engCog, t, base
-' One H3 run: a fresh cog sets its DAC channel 0 then $FF, then stops itself (bStop) or waits; cog 0 holds P44's
-' DIR and reads P45 after each step, and on the stop row once more H3_LATE_MS after r2.
+' One H3 run: a fresh cog sets its DAC channel 0 then $FF, then stops itself (bStop) or waits; cog 0 holds P8's
+' DIR and reads P9 after each step, and on the stop row once more H3_LATE_MS after r2.
 '
 ' @param bStop - the engine stops itself after the second SETDACS
 ' @param runIdx - the run
@@ -2440,7 +2475,7 @@ PRI arm_h() | runIdx, bPos, bNeg, bCtl, bOk, n0, n1, a, b
 ' @local b - HX2 post
 
   arm_begin()
-  say(string("--- arm H g3-23: H1 P46 streamer pin, XINIT A then XCONT B; H2 P44 cog DAC read by P45, XSTOP; H3 a stopped cog's DAC channel ---"))
+  say(string("--- arm H g3-23: H1 P10 streamer pin, XINIT A then XCONT B; H2 P8 cog DAC read by P9, XSTOP; H3 a stopped cog's DAC channel ---"))
   cfg(PIN_EVN, 0, PIN_EVN, 0, PIN_EVN, 0)
   gY := -1
   gX := XA_ON
@@ -2483,7 +2518,7 @@ PRI arm_h() | runIdx, bPos, bNeg, bCtl, bOk, n0, n1, a, b
   bCtl &= all_runs(H_A, RF_C, 0) and all_runs(H_NA, RF_C, 0) and all_runs(H_B, RF_C, 0)
   repeat runIdx from 0 to RUNS - 1
     bCtl &= rvr(H_A, runIdx, RF_D) < XC_MAX and rvr(H_NA, runIdx, RF_D) < XC_MAX and rvr(H_B, runIdx, RF_D) < XC_MAX
-  bCtl := leg(bCtl, string("H1 control: CAP-O (P46's own TESTP); HB mid B reads 1; every after-B read 0 (SD:1401); XCONT back within 100 clocks (SD:1311); P46 low before and after; stamps"))
+  bCtl := leg(bCtl, string("H1 control: CAP-O (P10's own TESTP); HB mid B reads 1; every after-B read 0 (SD:1401); XCONT back within 100 clocks (SD:1311); P10 low before and after; stamps"))
   if not (bPos and bNeg and bCtl)
     no_verdict(string("g3-23 H1"))
   else
@@ -2578,7 +2613,7 @@ PRI arm_h() | runIdx, bPos, bNeg, bCtl, bOk, n0, n1, a, b
     else
       ln_s(string("INCONCLUSIVE (runs split; values above)"))
     ln_out()
-  ln_s(string("  sub-reading H3 stop row, P45 50 ms after r2 (r3), per run:"))
+  ln_s(string("  sub-reading H3 stop row, P9 50 ms after r2 (r3), per run:"))
   repeat runIdx from 0 to RUNS - 1
     ln_kd(string(" "), h3v(TRUE, runIdx, H3_R3))
   ln_s(string(" (gates nothing)"))
@@ -2596,7 +2631,7 @@ eng             mov     e_p, ptra
                 mov     e_t, #0
                 mov     e_s0, #0
                 mov     e_s1, #0
-                dirl    #PSPAN                  ' P40 .. P47 DIR low, then normal mode (SD:61, SD:3862)
+                dirl    #PSPAN                  ' P4 .. P11 DIR low, then normal mode (SD:61, SD:3862)
                 wrpin   #0, #PSPAN
                 cmp     e_path, #PT_DS  wz
         if_z    jmp     #p_ds
@@ -2626,7 +2661,8 @@ cfg_a           wrpin   e_wa, e_pa              ' pin a; a smart pin is configur
 cfg_c           cmp     e_pc, e_pa      wz      ' pin c, unless it is pin a or pin b
         if_nz   cmp     e_pc, e_pb      wz
         if_z    jmp     #cfg_r
-                wrpin   e_wc, e_pc
+                testb   e_opt, #OB_OPC  wc      ' O_OPC: pin c is the stand-in's driver; it keeps the plain word 0
+        if_nc   wrpin   e_wc, e_pc              ' the engine's WRPIN #0 span set (e_wc is then pin b's falling word)
                 testb   e_opt, #OB_COUT wc
                 outc    e_pc
                 testb   e_opt, #OB_CDIR wc
@@ -2638,7 +2674,7 @@ cfg_r           waitx   #SETTLE
                 bitc    e_pre, #1
                 testp   e_pc            wc
                 bitc    e_pre, #2
-                testb   inb, e_bit      wc
+                testb   ina, e_bit      wc
                 bitc    e_pre, #3
                 testb   e_opt, #OB_ACT  wc      ' C: the level the section's DRVC / DIRC sets
                 cmp     e_path, #PT_D0  wz      ' (CMP with WZ only: C is kept)
@@ -2678,17 +2714,17 @@ p_d1            call    #sync
                 wrc     e_ra
                 jmp     #fin
 
-' DRVC pin a at frame 0, TESTB INB at f
+' DRVC pin a at frame 0, TESTB INA at f
 p_i0            call    #sync
                 drvc    e_pa
-                testb   inb, e_bit      wc
+                testb   ina, e_bit      wc
                 getct   e_s1
                 wrc     e_ra
                 jmp     #fin
 p_i1            call    #sync
                 drvc    e_pa
                 waitx   e_k
-                testb   inb, e_bit      wc
+                testb   ina, e_bit      wc
                 getct   e_s1
                 wrc     e_ra
                 jmp     #fin
@@ -2710,6 +2746,9 @@ p_r1            call    #sync
 
 ' arm T: the DAC on pin a stepped 0 .. 255 .. 0; pin b's IN counted at each step into the hub buffer
 p_sw            mov     e_ptr, e_buf
+                mov     e_po, e_pb              ' the pin whose OUT each step sets: pin b, or with
+                testb   e_opt, #OB_OPC  wc      ' O_OPC pin c (the stand-in's driver)
+        if_c    mov     e_po, e_pc
                 mov     e_code, #0
                 mov     e_kk, e_x
 .up             call    #sw_step
@@ -2731,7 +2770,7 @@ sw_step         mov     e_lvl, e_code
                 or      e_lvl, e_wa
                 wrpin   e_lvl, e_pa             ' the DAC level in M[7:0] (SD:3790)
                 cmp     e_code, e_kk    wc      ' C = code < K
-                outnc   e_pb                    ' pin b's OUT = code >= K (TN, TNP; elsewhere K 256: OUT stays low)
+                outnc   e_po                    ' that pin's OUT = code >= K (SN, SNP: P6's; K 256: OUT stays low)
                 waitx   ##SW_SETTLE
                 mov     e_n, #0
                 mov     e_cnt, #RD_N
@@ -2845,7 +2884,7 @@ wcmd            mov     e_cnt, ##WCMD_N
                 djnz    e_cnt, #.w
                 ret
 
-' the final reads, then the streamer stopped and P40 .. P47 released
+' the final reads, then the streamer stopped and P4 .. P11 released
 fin             waitx   #SETTLE
                 testp   e_pb            wc
                 bitc    e_post, #0
@@ -2853,7 +2892,7 @@ fin             waitx   #SETTLE
                 bitc    e_post, #1
                 testp   e_pc            wc
                 bitc    e_post, #2
-                testb   inb, e_bit      wc
+                testb   ina, e_bit      wc
                 bitc    e_post, #3
                 xstop                           ' XINIT #0,#0 stops the streamer (SD:1405)
                 dirl    #PSPAN
@@ -2921,6 +2960,7 @@ e_code          res     1
 e_kk            res     1
 e_lvl           res     1
 e_ptr           res     1
+e_po            res     1
 
 {{
  -----------------------------------------------------------------------------------------------

@@ -32,7 +32,7 @@
     S  SINC3 and SINC2 filtering with a constant input: does the first report after DIRL then DIRH repeat the
        first report of the start before?  SD:3856 says only that "some mode-related state bits will be reset
        while DIR is low".
-    SP SINC2 sampling at 4096 clocks on P0-P15 and P32-P47: do pins' GIO and VIO readings differ, pin to pin?
+    SP SINC2 sampling at 4096 clocks on P4-P15: do pins' GIO and VIO readings differ, pin to pin?
     C  RDPIN / RQPIN WC in the four sub-modes: printed only (no source states C there; CSV:173-174 say "C =
        modal result", SD:3727 "a mode-related flag or the MSB of the Z result").
   The concern common to all: code written from the served knowledge base relies on each behaviour.  Each arm
@@ -41,7 +41,7 @@
 
   REGISTERS  (each versioned in this repository unless marked)
     VO-J-092  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md:145
-              (OPEN): arm Y.  It names P4; this program uses P32 (the campaign's pin plan).
+              (OPEN): arm Y.  It names P4; this program uses P4 (the board breaks out P0-P31 only).
     VO-X-002  the same file, :208 (CATALOGED): the pin-to-pin spread against a group-independent external
               reference.  Arm SP measures each pin's own GIO and VIO readings only; VO-X-002 stays open.
     VO-J-152 to VO-J-156  (rows in the same file as VO-J-092)
@@ -111,9 +111,9 @@
     clock later, bounds its knee (exact only when the row before the knee is one clock earlier).  L's release
     twin is the read one clock later, which must read the same.  "~" marks a twin that differs.
 
-  ARM Y  VO-J-092 = g1 sinc_raw_mode_counter_9_bits.  P32, W_ADC_G (A = this pin's ADC, input GIO), raw bitstream
+  ARM Y  VO-J-092 = g1 sinc_raw_mode_counter_9_bits.  P4, W_ADC_G (A = this pin's ADC, input GIO), raw bitstream
     X %11_0101 (32 clocks, SD:4264), WYPIN Y at frame 6 after WXPIN at frame 2, DIRH at frame 12, AKPIN, SETSE1
-    on P32's IN rising (SD:2255); then 7 rises, each WAITSE1 with a SETQ timeout (SD:2084), GETCT, AKPIN.  The
+    on P4's IN rising (SD:2255); then 7 rises, each WAITSE1 with a SETQ timeout (SD:2084), GETCT, AKPIN.  The
     period P is read from rises 2 to 7 (5 periods, all equal or the row is uneven).  Y = 0, 32, 100, 511, 512,
     600, 2000, 16383, each with a twin and a release twin.
       looks for   P at each Y.
@@ -125,7 +125,7 @@
                   SINC2 sampling X %00_0101 with WYPIN #100, with twins, run after every other Y row: P printed
                   only (SD:4387 names WYPIN for X[5:4] > %00 and says nothing of %00).  Each row's first rise
                   from its base target, with its twin step, printed.
-      + leg       SINC3 X %10_0101 and WYPIN #320: P = 320 (SD:4387, the document's own example).
+      + leg       SINC3 X %10_0101 and WYPIN #320: P = 320 (SD:4387, its own example).
       - leg       the control's rows serve as the - leg: raw X %11_0101 with no WYPIN, so no Y replaces the
                   period: P = 32 (SD:4264: 2^5), the X-PERIOD reading on the arm's own mode and path.
       control     raw X %11_0101 with no WYPIN: P = 32 (SD:4264), run first: it is the capture control (a known
@@ -135,12 +135,12 @@
       not excluded  other X[3:0] with WYPIN; a WYPIN written with DIR high; the period's first window (rises 1
                   and 2 are not used); Y above 16383 (Y.[13..0], SD:4387).
 
-  CAP-T  capture control for F and L, run first of them.  P38 a plain pin driven low in setup (DRVL, CSV:397),
-    DRVH at frame 0, TESTP of P38 at f = 2, 4 .. 19, each with a twin.  It holds when every row reads P38 low
+  CAP-T  capture control for F and L, run first of them.  P10 a plain pin driven low in setup (DRVL, CSV:397),
+    DRVH at frame 0, TESTP of P10 at f = 2, 4 .. 19, each with a twin.  It holds when every row reads P10 low
     before and high after (SD:3706: IN returns the pin's read state), the sweep is monotone (0 .. 0 then 1 .. 1,
     or all 1, or all 0), every twin equal and the stamps hold.  Its knee is printed; nothing is gated on it.
 
-  ARM F  VO-J-155  g5-9 sinc_raw_bitstream_pins_the_first_window (first part).  P32, W_ADC_G, raw X %11_0101;
+  ARM F  VO-J-155  g5-9 sinc_raw_bitstream_pins_the_first_window (first part).  P4, W_ADC_G, raw X %11_0101;
     WRPIN and
     WXPIN at frames -16 and -14, TESTP of IN in reset at -2 (printed), DIRH at frame 0, TESTP at f = 2, 4 .. 75,
     each with a twin.
@@ -156,7 +156,7 @@
                   acknowledge lowers IN within two clocks (SD:3845, SD:3847); no period can end before 8192
                   clocks after the pin begins operating at DIRH (SD:3854, SD:4264).
       control     CAP-T; stamps; words.
-      not excluded  periods other than 32; TESTP's instant in its 2 clocks; a Y left on P32 (WXPIN reloads, SD:4264).
+      not excluded  periods other than 32; TESTP's instant in its 2 clocks; a Y left on P4 (WXPIN reloads, SD:4264).
 
   ARM L  VO-J-155  g5-9 (second part).  The F rows' path with an acknowledge: DIRH at 0, AKPIN at frame
     A = F - 16 .. F + 8
@@ -185,34 +185,34 @@
                   periods other than 32; the hint's WRPIN near a window's end, which is a sub-reading only
                   (SD:3856).
 
-  CAP-S  capture control for D, run first in D.  P32 and P33 plain, driven low in setup; one streamer 2-pin
-    capture of {P33, P32}'s IN (SD:1373, :1441, :1443-1454; one sample per clock, SD:1296, EF-095), 512 samples.
-    C1: DRVH P32 at frame 0, DRVH P33 at frame 13; C2: P33 at 0, P32 at 13; each with a twin.  It holds when each
-    lane rises once, P32's edge in C2 is exactly 13 samples after its edge in C1 and P33's in C1 exactly 13
+  CAP-S  capture control for D, run first in D.  P4 and P5 plain, driven low in setup; one streamer 2-pin
+    capture of {P5, P4}'s IN (SD:1373, :1441, :1443-1454; one sample per clock, SD:1296, EF-095), 512 samples.
+    C1: DRVH P4 at frame 0, DRVH P5 at frame 13; C2: P5 at 0, P4 at 13; each with a twin.  It holds when each
+    lane rises once, P4's edge in C2 is exactly 13 samples after its edge in C1 and P5's in C1 exactly 13
     after its edge in C2 (the same pin, the same instruction, 13 clocks apart: BV-11's K2 method), every twin
     moves each edge exactly +1, the capture ran out (XFI, SD:2182) and the stamps hold.
 
-  ARM D  VO-J-153  g1 counter_starts_at_dir.  P32 and P33, W_ADC_G, SINC2 filtering X %01_0110 (64 clocks,
+  ARM D  VO-J-153  g1 counter_starts_at_dir.  P4 and P5, W_ADC_G, SINC2 filtering X %01_0110 (64 clocks,
     SD:4264; one
     of the hint's three sub-modes, chosen so that a window running from the setup could not end before the
-    AKPIN after DIRH), read by the capture above (lane 0 P32's IN, lane 1 P33's IN, SD:3706).  Frame 0 is sample
+    AKPIN after DIRH), read by the capture above (lane 0 P4's IN, lane 1 P5's IN, SD:3706).  Frame 0 is sample
     64 (T0 + 64) plus the capture's fixed start offset.  Every row acknowledges each pin just after its DIRH, so
     IN is low from there whatever its level in reset (SD:3845, :3847; no source states IN in reset).  Each knee
     is the lane's single 0-to-1 change from sample 112 on (frame 48 less the capture's start offset: 22 clocks
     after the frame-26 AKPIN, and before frame 64, when a 64-clock window begun at the first WRPIN could first
-    end), the same sample in every run; the samples before it are never gated.  KD = P33's knee less P32's.
+    end), the same sample in every run; the samples before it are never gated.  KD = P5's knee less P4's.
     B = TOGETHER's KD (the - leg), the baseline APART and SHIFT are read against.  Each row with a twin and a
     release twin.
-      APART (the arm)  WRPIN, WXPIN P32 at frames 0, 2; WRPIN, WXPIN P33 at 13, 15; one DIRH of both (#32 | 1
+      APART (the arm)  WRPIN, WXPIN P4 at frames 0, 2; WRPIN, WXPIN P5 at 13, 15; one DIRH of both (#4 | 1
                   << 6, CSV:374) at 24; one AKPIN of both (CSV:240) at 26.
       outcomes    in SINC2 filtering at 64 clocks: STARTS-AT-DIRH (KD = B; D2: the + leg) / FOLLOWS-SETUP
                   (KD = B + 13) / OTHER (KD and B printed) / INCONCLUSIVE (a knee not single, runs differ, a twin
                   step wrong).
       sub-readings  each lane's IN in reset at frame 20 (both pins configured, DIR low), per run; W: TOGETHER,
-                  then at frame 120 WRPIN of W_ADC_V to P33 and at 122 AKPIN P32; the next knees and their
+                  then at frame 120 WRPIN of W_ADC_V to P5 and at 122 AKPIN P4; the next knees and their
                   difference, per run (SD:3856 warns against WRPIN with DIR high; it gates nothing).
-      + leg       SHIFT: P32's WRPIN, WXPIN, DIRH, AKPIN at 0, 2, 4, 6 and P33's at 13, 15, 17, 19, each 13
-                  clocks after P32's: KD = B + 13 whichever instruction starts the counter.
+      + leg       SHIFT: P4's WRPIN, WXPIN, DIRH, AKPIN at 0, 2, 4, 6 and P5's at 13, 15, 17, 19, each 13
+                  clocks after P4's: KD = B + 13 whichever instruction starts the counter.
       - leg       TOGETHER: span WRPIN, WXPIN, DIRH and AKPIN (CSV:240-243, :373-374): every instruction is
                   common to both pins, so whichever starts the counter the two windows end on one clock; both
                   lanes are read on one clock ({INB, INA}, SD:1441).  It holds when each lane has one knee, the
@@ -223,7 +223,7 @@
       not excluded  raw and SINC3 sub-modes; DIRH with SETQ spans; periods other than 64; an IN path delay that
                   differs between pins (it is part of B, the same in every row).
 
-  ARM S  VO-J-154  g1 sinc3_integrators (PARTLY).  P36, W_OUTA (A = this pin's OUT bit, SD:3740; a constant
+  ARM S  VO-J-154  g1 sinc3_integrators (PARTLY).  P8, W_OUTA (A = this pin's OUT bit, SD:3740; a constant
     digital input;
     SD:4262 samples A every clock), X %10_0101 (S3, SINC3) or %01_0101 (S2, SINC2 filtering), 32 clocks.  One
     engine run: OUT high, DIRH, AKPIN, SETSE1, 9 reports (WAITSE1, RDPIN, GETCT); OUT low, DIRL, 200 clocks; start
@@ -243,13 +243,13 @@
                   a pin input from its ADC; holds other than 200 and 1000 clocks; SINC2 sampling (%00).
 
   ARM SP  VO-J-152  g1 adc_per_pin_spread (PARTLY: EF-024 covers one pin's error; the pin-to-pin part is open).  Spans
-    P0-P15 and P32-P47 (base | 15 << 6 in a register, CSV:240-243, :373-374), SINC2 sampling X %00_1100 (4096
+    P4-P15 (base | 11 << 6 in a register, CSV:240-243, :373-374), SINC2 sampling X %00_1100 (4096
     clocks, 13 bits, SD:4361-4364).  Not the hint's 8192 clocks (14 bits, SD:4367-4370), as an unsourced
     precaution: no line states whether a full-scale (Z1) sum at 8192 clocks fits its sample (the next row,
     16,384 clocks, is marked "overflow", SD:4373-4375); at 4096 a full-scale sum is one bit inside the 14 bits
     8192 clocks resolve.  Z0 and Z1 are printed per pin.  Conditions: Z0 and Z1 (W_OUTA, OUT low / high: a
     constant digital input), GIO, VIO, FLOAT.  Each run: 3 windows discarded, then 4 windows, each read by RQPIN
-    on all 16 pins 100 clocks after the base pin's IN rises.  A pin's pooled set: its 12 reads (4 x 3 runs).
+    on all 12 pins 100 clocks after the base pin's IN rises.  A pin's pooled set: its 12 reads (4 x 3 runs).
       bracket     both rails, per pin, per read, per run: Z0 < GIO < (Z0 + Z1) / 2 < VIO < Z1 (SD:235-236: GIO
                   and VIO the ground and supply of a pin group; EF-024: GIO and VIO inside the scale, either side
                   of mid; SD:4394: Z0 sums no one bits, Z1 one bit every clock).  Printed per four-pin group
@@ -268,7 +268,7 @@
                   periods; temperature; other chips; the spread hint's nulls at 1/gain, which need a DAC jumper
                   no program here covers.
 
-  ARM C  VO-J-156  g5-26 rdpin_rqpin_wc (PARTLY: EF-230 covers %11010).  P32, W_ADC_G and W_ADC_V, each sub-mode at 32
+  ARM C  VO-J-156  g5-26 rdpin_rqpin_wc (PARTLY: EF-230 covers %11010).  P4, W_ADC_G and W_ADC_V, each sub-mode at 32
     clocks; 20 reads, each a WAITSE1 (an IN rise seen) then RQPIN WC then RDPIN WC; the first 4 are skipped and
     16 counted.  The loop takes about 42 clocks against a 32-clock window, so the 16 reads are not 16 windows.
     Printed: per sub-mode and reference, the counts of C = 1 and of C = Z[31] for each read, and of Z[31] = 1.
@@ -291,32 +291,32 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm    row                       outcomes                                  + leg  - leg  control / D2
-    Y      VO-J-092 raw WYPIN Y      AS-SD | X-PERIOD | OTHER |                1343   1342   1341 / 1251, 1255
-                                     NO-WINDOW-IN-LIMIT, per Y; summary        (- leg = control rows; twin gate 1249)
-    CAP-T  capture control F, L      held | FAILED; gates F and L              -      -      1424
-    F      g5-9 first IN rise        KNEE-AT-F | HIGH-FROM-FIRST-READ |        1483   1484   1482 / 1505
-                                     NOT-RAISED-IN-SWEEP | OTHER               (twin gate 1478)
-    L      g5-9 early acknowledge    CLEARS-BEFORE-KNEE | CLEARS-FROM-KNEE |   1572   1573   1571 / 1607
-                                     CLEARS-AFTER-KNEE | CLEARED-THROUGHOUT |  (twin gate 1567)
+    Y      VO-J-092 raw WYPIN Y      AS-SD | X-PERIOD | OTHER |                1448   1447   1446 / 1356, 1360
+                                     NO-WINDOW-IN-LIMIT, per Y; summary        (- leg = control rows; twin gate 1354)
+    CAP-T  capture control F, L      held | FAILED; gates F and L              -      -      1529
+    F      g5-9 first IN rise        KNEE-AT-F | HIGH-FROM-FIRST-READ |        1588   1589   1587 / 1610
+                                     NOT-RAISED-IN-SWEEP | OTHER               (twin gate 1583)
+    L      g5-9 early acknowledge    CLEARS-BEFORE-KNEE | CLEARS-FROM-KNEE |   1677   1678   1676 / 1712
+                                     CLEARS-AFTER-KNEE | CLEARED-THROUGHOUT |  (twin gate 1672)
                                      NOT-CLEARED-IN-SWEEP | OTHER
-    D      g1 counter starts at DIR  STARTS-AT-DIRH | FOLLOWS-SETUP | OTHER,   1849   1850   1848 / 1875
-           (SINC2 filtering, 64)     each against B (TOGETHER's KD)            (CAP-S 1840; twin gate 1870)
-    S3/S2  g1 sinc3 integrators      FIRST-REPORT-REPEATS |                    2017   2018   2016 / 2024
+    D      g1 counter starts at DIR  STARTS-AT-DIRH | FOLLOWS-SETUP | OTHER,   1954   1955   1953 / 1980
+           (SINC2 filtering, 64)     each against B (TOGETHER's KD)            (CAP-S 1945; twin gate 1975)
+    S3/S2  g1 sinc3 integrators      FIRST-REPORT-REPEATS |                    2122   2123   2121 / 2129
                                      FIRST-REPORT-DIFFERS
-    SP     g1 per-pin spread         PINS-DIFFER | PINS-OVERLAP, per           2287   2288   2286 / 2200
-                                     reference                                 (bracket 2284)
+    SP     g1 per-pin spread         PINS-DIFFER | PINS-OVERLAP, per           2389   2390   2388 / 2302
+                                     reference                                 (bracket 2386)
     C      g5-26 RDPIN / RQPIN WC    printed only                              -      -      -
 
-  RIG  (BARE BOARD -- NOTHING ATTACHED; P0-P15 and P32-P47; the single-pin arms use P32, P33, P36, P38)
-    Every smart pin has TT = %00 (output disabled in the smart mode, SD:3796, SD:3858); P38 (CAP-T) and P32,
-    P33 (CAP-S) are plain pins the engine drives and reads on their own pads.  No smart-mode pin's pad is read:
+  RIG  (BARE BOARD -- NOTHING ATTACHED; P4-P15; the single-pin arms use P4, P5, P8, P10)
+    Every smart pin has TT = %00 (output disabled in the smart mode, SD:3796, SD:3858); P10 (CAP-T) and P4,
+    P5 (CAP-S) are plain pins the engine drives and reads on their own pads.  No smart-mode pin's pad is read:
     every smart-pin read is its IN flag or its Z.  Each run starts an engine in a fresh cog; it puts its pins in
     reset with WRPIN #0 first (no assumption about an earlier program's pin state), configures in reset (SD:3854),
     writes hub RAM only in its own block (its results in one SETQ block, then its done flag last; the capture
     engine's streamer writes only the block's capture longs) and stops itself after DIRL and WRPIN #0 on its
     own pins (SD:3862, EF-012); a stopped cog's DIR and OUT no longer reach a pin (EF-105).  Cog 0 stops an
     engine that does not report within 100 ms (only the cog COGINIT just returned), and at the end clears only
-    P0-P15 and P32-P47 (PINCLEAR), the pins this program used.  No lock is taken (EF-218).  Nothing executes
+    P4-P15 (PINCLEAR), the pins this program used.  No lock is taken (EF-218).  Nothing executes
     from hub RAM; each engine runs in cog RAM, loaded by COGINIT (EF-217), and writes every RES register before
     reading it.  Every wait is a WAITX of a fixed 2 + D clocks (CSV:290), a WAITCT1 on a target at most 600
     clocks ahead, or a WAITSE1 with a SETQ timeout of 40,000 clocks (SD:2084).  The ADC references GIO and VIO
@@ -330,14 +330,19 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-12-adc-internal.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: under 5 s (at most 356 rows, 1,068 engine runs, the longest run under 2 ms); about 160
+    3. Expected run time: under 5 s (at most 356 rows, 1,068 engine runs, the longest run under 2 ms); about 175
        report lines (an estimate).  The program ends by printing arm C's lines, then "--- end of report: N lines
        above ---", then after 100 ms "=== END ===" as its last line; it then idles.  Worst case: each arm stops
        at its first engine that does not report (9 x 100 ms), so failures add under 1 s; hang limit 30 s: no
        "=== END ===" within 30 s = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks
        or ADC counts.
-    5. Pins: P0-P15 and P32-P47 with nothing attached.
+    5. Pins: P4-P15 with nothing attached (the board breaks out P0-P31; the wire is on P0-P2).
+    6. Diagnostic lines, outside every arm, leg, control and class: DIAG lines (clkfreq, clkmode, hub $00..$3C, CT
+       clocks across waitms(1) and waitus(1000), a fixed 100 ms wait counted on CT), a PINS line, a FLUSH line, and
+       an "ENGINE HANG" line (row, run, the engine's last stage 2 to 4 in the done long, clkfreq).  Cog 0's wait
+       for an engine and the closing pause count CT clocks, never clkfreq.  Only the capture engine (arm D, CAP-S)
+       uses WRFAST, and only it executes RDFAST after XSTOP.
 }
 
 CON ' ---- Rig Parameters ----
@@ -347,18 +352,21 @@ CON ' ---- Rig Parameters ----
   RUNS              = 3                 ' fresh-cog repeats per row
   ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
   ENGINE_DONE       = 1
-  POLL_US           = 10                ' cog 0's poll step while waiting
+  POLL_US           = 10                ' (no longer used: the wait polls on CT)
+  WAIT_CLKS         = 20_000_000        ' an engine's limit in CT clocks (100 ms at 200 MHz), on CT
 
 CON ' ---- Pins ----
-  PIN_U             = 32                ' arms Y, F, L and C: the smart pin under test
-  PIN_D0            = 32                ' arm D and CAP-S: lane 0
-  PIN_D1            = 33                ' arm D and CAP-S: lane 1
-  DSPAN             = PIN_D0 | (1 << 6) ' P32 ADDPINS 1 as a 9-bit immediate (CSV:240-243, :373-374)
-  PIN_S             = 36                ' arm S
-  PIN_T             = 38                ' CAP-T: a plain pin read on its own pad
-  SPR_A             = 0                 ' arm SP: span 1 is P0 .. P15
-  SPR_B             = 32                ' arm SP: span 2 is P32 .. P47
-  SPR_N             = 16                ' pins per span
+  ' The board breaks out only P0-P31; the bare wire is on P0-P2.  Every pin is in P4-P15 (nothing attached).
+  PIN_U             = 4                 ' arms Y, F, L and C: the smart pin under test
+  PIN_D0            = 4                 ' arm D and CAP-S: lane 0
+  PIN_D1            = 5                 ' arm D and CAP-S: lane 1
+  DSPAN             = PIN_D0 | (1 << 6) ' P4 ADDPINS 1 as a 9-bit immediate (CSV:240-243, :373-374)
+  PIN_S             = 8                 ' arm S (the second four-pin group)
+  PIN_T             = 10                ' CAP-T: a plain pin read on its own pad (the second group)
+  SPR_A             = 4                 ' arm SP: the one span is P4 .. P15
+  SPR_SPANS         = 1                 ' spans (the earlier plan had two of 16 pins)
+  SPR_N             = 12                ' pins per span
+  SPR_TOT           = SPR_SPANS * SPR_N ' pins in all
   SPR_GRP           = 4                 ' pins per VIO / GIO group (SD:235-236; DS:143, :296)
 
 CON ' ---- Smart Pin and Streamer Words (SD:3731: %AAAA_BBBB_FFF_M13_TT_SSSSS_0; TT = %00) ----
@@ -375,7 +383,7 @@ CON ' ---- Smart Pin and Streamer Words (SD:3731: %AAAA_BBBB_FFF_M13_TT_SSSSS_0;
   H_ADC_V           = $0010_8030        ' D[20] and D[15]
   H_ADC_F           = $0011_0030        ' D[20] and D[16]
   H_OUTA            = $4000_0030        ' AAAA %0100
-  CAP_WORD_X        = $D0C0_0200        ' %1101, dddd 0, w 1, ppp %100 = pins 63..32 (D[22:20]), a 0, count 512
+  CAP_WORD_X        = $D088_0200        ' %1101, dddd 0, w 1, pins 5..4 (D[19:18] = %10), a 0, count 512
   XW_RAW            = %11_0101          ' raw bitstream, 2^5 = 32 clocks (SD:4264)
   XW_S3             = %10_0101          ' SINC3 filtering, 32 clocks
   XW_S2F            = %01_0101          ' SINC2 filtering, 32 clocks
@@ -507,7 +515,7 @@ CON ' ---- Arm Rows ----
   ' SP
   #0, SC_Z0, SC_Z1, SC_GIO, SC_VIO, SC_FLT
   SC_N              = 5
-  SP_ROWS           = 2 * SC_N
+  SP_ROWS           = SPR_SPANS * SC_N
   SP_SET            = SP_R * RUNS       ' a pin's pooled reads
   ' C
   C_ROWS            = 8
@@ -542,7 +550,10 @@ VAR ' ---- Engine Block, Row Tables & Report State ----
   long gFExact                          ' arm F's knee is exact
   long bArmOk                           ' every row of the current arm so far reported in every run
   long bLost                            ' an engine of the current arm did not report
-  long spLo[2 * SPR_N], spHi[2 * SPR_N], spSum[2 * SPR_N]
+  long curRow                           ' the row being run (for a hang line)
+  long curRun                           ' its run
+  long engCount                         ' engines started so far
+  long spLo[SPR_TOT], spHi[SPR_TOT], spSum[SPR_TOT]
   byte lineBuf[LINE_MAX + 1]
   long linePos
   long bCut                             ' the line being built reached LINE_MAX with text left over
@@ -556,8 +567,11 @@ PUB main()
   linePos := 0
   bCut := FALSE
   lineCount := 0
+  engCount := 0
   say(string("=== BV-12 adc-internal: six hints, ADC smart-pin mode %11000 on SILICON, seven arms and two capture controls ==="))
-  say(string("pins P32, P33, P36, P38 and the spans P0-P15, P32-P47; NOTHING attached; no wires; nothing executes from hub RAM"))
+  say(string("pins P4, P5, P8, P10 and the span P4-P15 (the board breaks out only P0-P31; the bare wire on P0-P2 is not touched, so no row is disturbed and none is excluded; P16-P31 not used); NOTHING else attached; nothing executes from hub RAM"))
+  say(string("FLUSH: the capture engine (arm D, CAP-S) executes RDFAST #0 after XSTOP, BV-09's form (SD:3120); BV-08 and BV-11 do not"))
+  diag(string("before the first engine"), TRUE)
   print_predictions()
   gWordsOk := words_ok()
   arm_y()
@@ -568,6 +582,7 @@ PUB main()
   arm_s()
   arm_sp()
   arm_c()
+  diag(string("end of run"), FALSE)
   release_pins()
   finish()
 
@@ -575,7 +590,7 @@ PUB main()
 PRI finish()
 ' Every terminal path ends here.  The runner keys on the "=== END ===" line,
 ' which is the last line the program prints.  The report closes with a fixed
-' line, then a pause, then the marker: the fixed line logged whole shows the
+' line, then a CT pause, then the marker: the fixed line logged whole shows the
 ' tail was logged whole, and the count it carries (the report lines sent
 ' before it) shows no line above it was lost.
 '
@@ -583,7 +598,7 @@ PRI finish()
   ln_s(string("--- end of report: "))
   ln_u(lineCount)
   say(string(" lines above ---"))
-  waitms(100)
+  waitct(getct() + WAIT_CLKS)
   say(string("=== END ==="))
   repeat
 
@@ -593,7 +608,6 @@ PRI release_pins()
 '
 
   pinclear(SPR_A addpins SPR_N - 1)
-  pinclear(SPR_B addpins SPR_N - 1)
 
 PRI words_ok() : bOk
 ' Check the composed WRPIN and streamer words against the hand-decoded ones and print them.
@@ -627,24 +641,113 @@ PRI start_wait() : bOk | engCog
     say(string("  (no free cog for an engine cog)"))
     bLost := TRUE
     return FALSE
+  engCount++
+  if engCount == 1
+    ln_s(string("DIAG first engine started: cog "))
+    ln_u(engCog)
+    ln_s(string(", done long "))
+    ln_u(blk[BK_DONE])
+    say(string(" (read at once, so the engine has barely begun)"))
   bOk := wait_done()
+  if engCount == 1
+    ln_s(string("DIAG first engine after its wait: done long "))
+    ln_u(blk[BK_DONE])
+    ln_s(string(" ("))
+    ln_s(stage_name(blk[BK_DONE]))
+    say(string(")"))
+    diag(string("after the first engine"), FALSE)
   if bOk == FALSE
     cogstop(engCog)
     bLost := TRUE
     say(string("  (an engine cog did not report done within its limit; cog 0 stopped it)"))
+    ln_s(string("  ENGINE HANG: row "))
+    ln_u(curRow)
+    ln_s(string(" run "))
+    ln_u(curRun + 1)
+    ln_s(string(", engine cog "))
+    ln_u(engCog)
+    ln_s(string(", engine number "))
+    ln_u(engCount)
+    ln_s(string(": wait = cog 0's poll of the done long, bounded at "))
+    ln_u(WAIT_CLKS)
+    ln_s(string(" CT clocks (counted on CT, not clkfreq); the engine's last stage "))
+    ln_u(blk[BK_DONE])
+    ln_s(string(" = "))
+    ln_s(stage_name(blk[BK_DONE]))
+    ln_s(string("; clkfreq now "))
+    ln_u(clkfreq)
+    ln_out()
 
-PRI wait_done() : bOk | stepIdx
-' Wait for the block's done flag.
+PRI stage_name(stgVal) : pText
+' The engine writes its stage into the done long (0 none, 2 .. 4, then ENGINE_DONE = 1 last).
+'
+' @param stgVal - the done long
+' @returns pText - what the engine was doing after writing it
+'
+  pText := lookupz(stgVal <# 4: string("0 - none: the engine never wrote stage 2 (COGINIT, or the block read, did not complete)"), string("1 - done"), string("2 - block read; in its set-up, timed section or tail (WRPIN, WXPIN, WAITCT1, WAITX, WAITSE1, the capture, the drain, XSTOP, RDFAST)"), string("3 - capture engine only: streamer stopped (XSTOP), FIFO flushed (RDFAST); in the pin release or the stage 4 write"), string("4 - pins released; in the result block write or the done write (the engine's last two hub writes)"))
+
+PRI diag(pTag, bLong) | idx, t0, t1, t2
+' Print the hub low longs, clkfreq and clkmode; then CT clocks across two known waits; the long form adds a fixed
+' 100 ms wait on CT, so the host's stamps between this line and the next show the real time of 20,000,000 clocks.
+'
+' @param pTag - which moment
+' @param bLong - TRUE: also the 100 ms CT wait
+
+' Local Variables:
+' @local idx - long index
+' @local t0 - CT at the start
+' @local t1 - CT after waitms(1)
+' @local t2 - CT after waitus(1000)
+
+  ln_s(string("DIAG "))
+  ln_s(pTag)
+  ln_s(string(": clkfreq "))
+  ln_h(clkfreq)
+  ln_s(string(", clkmode "))
+  ln_h(clkmode)
+  ln_s(string(", cog 0's id "))
+  ln_u(cogid())
+  say(string(" (hub longs follow, $00..$3C, eight a line)"))
+  repeat idx from 0 to 1
+    ln_s(string("DIAG hub $"))
+    ln_c("0" + idx * 2)
+    ln_s(string("0:"))
+    repeat t0 from 0 to 7
+      ln_c(" ")
+      ln_h(long[(idx * 8 + t0) * 4])
+    ln_out()
+  if bLong
+    t0 := getct()
+    waitct(t0 + WAIT_CLKS)
+    ln_s(string("DIAG a fixed wait of "))
+    ln_u(WAIT_CLKS)
+    ln_s(string(" CT clocks has passed (100 ms at 200 MHz; the host's stamp on this line less the one above should be about 100 ms)"))
+    ln_out()
+  t0 := getct()
+  waitms(1)
+  t1 := getct()
+  waitus(1000)
+  t2 := getct()
+  ln_s(string("DIAG CT clocks across waitms(1): "))
+  ln_u(t1 - t0)
+  ln_s(string(", across waitus(1000): "))
+  ln_u(t2 - t1)
+  say(string(" (200000 each at 200 MHz)"))
+
+PRI wait_done() : bOk | tStart
+' Wait for the block's done flag, at most WAIT_CLKS CT clocks (counted on CT, so a wrong clkfreq cannot shorten it).
 '
 ' @returns bOk - TRUE when the flag was seen
 
 ' Local Variables:
-' @local stepIdx - poll step
+' @local tStart - CT when the wait began
 
-  repeat stepIdx from 0 to ENG_WAIT_MS * (1000 / POLL_US)
+  tStart := getct()
+  repeat
     if blk[BK_DONE] == ENGINE_DONE
       return TRUE
-    waitus(POLL_US)
+    if (getct() - tStart) +>= WAIT_CLKS
+      quit
   bOk := FALSE
 
 PRI arm_begin()
@@ -683,6 +786,8 @@ PRI row(rIdx, path, j, k, k2, a, opt) : bOk | runIdx, fIdx, base, cur
   rowRep[rIdx] := TRUE
   base := rIdx * RUNS * RN
   repeat runIdx from 0 to RUNS - 1
+    curRow := rIdx
+    curRun := runIdx
     longfill(@blk, 0, BK_LONGS)
     blk[BK_PATH] := path
     blk[BK_J] := j
@@ -1153,17 +1258,17 @@ PRI print_predictions()
   say(string("  Y VO-J-092 raw mode, WYPIN Y after WXPIN, per Y in 32 100 511 512 600 2000 16383: AS-SD (period = Y, SD:4387) | X-PERIOD (period 32; D2: + leg) | OTHER (period printed)"))
   say(string("    | NO-WINDOW-IN-LIMIT (D2: control) | INCONCLUSIVE; summary AS-SD-AT-EVERY-Y | NOT-AS-SD-AT (the Y listed) | INCONCLUSIVE; Y 0 printed only (no source gives its period)"))
   say(string("    - leg = the control (raw, no WYPIN: period 32); sub-reading SINC2 sampling with WYPIN 100, printed only (no source states WYPIN at X[5:4] = %00)"))
-  say(string("  CAP-T capture control, gates F and L: P38 low before and high after every row, its sweep monotone, every twin equal, stamps held"))
+  say(string("  CAP-T capture control, gates F and L: P10 low before and high after every row, its sweep monotone, every twin equal, stamps held"))
   say(string("  F g5-9 first IN rise after DIRH, raw X 32: KNEE-AT-F (f printed, exact or not) | HIGH-FROM-FIRST-READ | NOT-RAISED-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE"))
   say(string("  L g5-9 AKPIN at frame A, IN read at F + 14: CLEARS-BEFORE-KNEE (F - A* printed) | CLEARS-FROM-KNEE | CLEARS-AFTER-KNEE | CLEARED-THROUGHOUT"))
   say(string("    | NOT-CLEARED-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE; sub-readings: the same sweep with WRPIN of the same word; AKPIN at F - 20; printed only"))
   say(string("  CAP-S capture control, gates D: a DRVH 13 clocks later moves each lane's edge exactly 13 samples; twins step 1; the capture ran out; stamps"))
-  say(string("  D g1 counter_starts_at_dir, SINC2 filtering 64 clocks, P32 and P33 set up 13 clocks apart, one DIRH; B = TOGETHER's knee difference:"))
+  say(string("  D g1 counter_starts_at_dir, SINC2 filtering 64 clocks, P4 and P5 set up 13 clocks apart, one DIRH; B = TOGETHER's knee difference:"))
   say(string("    STARTS-AT-DIRH (knees B apart; D2: + leg) | FOLLOWS-SETUP (B + 13 apart) | OTHER | INCONCLUSIVE"))
-  say(string("    sub-readings: IN in reset at frame 20; a WRPIN (VIO) to P33 with DIR high, its next knee against P32's"))
+  say(string("    sub-readings: IN in reset at frame 20; a WRPIN (VIO) to P5 with DIR high, its next knee against P4's"))
   say(string("  S g1 sinc3_integrators (S3 SINC3, S2 SINC2 filtering), A = OUT, two starts by DIRL / DIRH: FIRST-REPORT-REPEATS (D2: + leg) | FIRST-REPORT-DIFFERS | INCONCLUSIVE"))
   say(string("    sub-readings: a third start after a longer reset; each start's first IN rise less its DIRH stamp"))
-  say(string("  SP g1 adc_per_pin_spread, SINC2 sampling 4096 clocks, P0-P15 and P32-P47, per reference GIO and VIO: PINS-DIFFER (pair, gap) | PINS-OVERLAP (D2: + leg)"))
+  say(string("  SP g1 adc_per_pin_spread, SINC2 sampling 4096 clocks, P4-P15 (three four-pin groups), per reference GIO and VIO: PINS-DIFFER (pair, gap) | PINS-OVERLAP (D2: + leg)"))
   say(string("    bracket at both rails per pin, read and run, or NO VERDICT; sub-readings FLOAT less (GIO+VIO)/2, group spreads; N=1, Rev C, one count of the 13-bit sample"))
   say(string("  C g5-26 RDPIN / RQPIN WC in the four sub-modes, 16 reads each: printed only (no source states C in these modes)"))
   say(string("  a reading needs every run of its rows to agree (S: its decision in every run; SP: one decision pooled over every run) and its twins as its block says, else INCONCLUSIVE"))
@@ -1322,7 +1427,7 @@ PRI arm_y() | i, yVal, r0, bCtl, bPos, cls, p, nAs, nNot, nRes
 ' @local nRes - Y INCONCLUSIVE
 
   arm_begin()
-  say(string("--- arm Y: VO-J-092 = g1 sinc_raw_mode_counter_9_bits.  P32 raw bitstream X %11_0101, WYPIN Y after WXPIN in reset, the period between IN rises (WAITSE1, GETCT) ---"))
+  say(string("--- arm Y: VO-J-092 = g1 sinc_raw_mode_counter_9_bits.  P4 raw bitstream X %11_0101, WYPIN Y after WXPIN in reset, the period between IN rises (WAITSE1, GETCT) ---"))
   gEng := @eng_ev
   gPin := PIN_U
   gWr := W_ADC_G
@@ -1397,7 +1502,7 @@ PRI arm_y() | i, yVal, r0, bCtl, bPos, cls, p, nAs, nNot, nRes
 ' CAP-T: the capture control of arms F and L
 ' ---------------------------------------------------------------------------
 PRI arm_cap_t() | i, bOk, st, kI
-' P38 driven high at frame 0 and read on its own pad at f, with twins; the stamps.
+' P10 driven high at frame 0 and read on its own pad at f, with twins; the stamps.
 '
 
 ' Local Variables:
@@ -1407,7 +1512,7 @@ PRI arm_cap_t() | i, bOk, st, kI
 ' @local kI - its first high index
 
   arm_begin()
-  say(string("--- CAP-T capture control: P38 plain, driven high at frame 0 (DRVH), TESTP of P38 at f 2, 4 .. 19, each with a twin; gates arms F and L ---"))
+  say(string("--- CAP-T capture control: P10 plain, driven high at frame 0 (DRVH), TESTP of P10 at f 2, 4 .. 19, each with a twin; gates arms F and L ---"))
   gEng := @eng_tm
   gPin := PIN_T
   gWr := 0
@@ -1416,14 +1521,14 @@ PRI arm_cap_t() | i, bOk, st, kI
   repeat i from 0 to SW_N - 1
     rr(CT_SW + i, pick(i, PT_C0, PT_C1), 0, k_of(i), 0, 0, 0)
     rr(CT_TW + i, pick(i, PT_C0, PT_C1), 1, k_of(i), 0, 0, 0)
-  ln_bits(string("  pad P38 at f 2,4..19:"), CT_SW, CT_TW, -1, SW_N, R_A)
+  ln_bits(string("  pad P10 at f 2,4..19:"), CT_SW, CT_TW, -1, SW_N, R_A)
   st, kI := scan(CT_SW, CT_TW, -1, SW_N, R_A, 0)
   bOk := stamps_ok(CT_SW, 2 * SW_N, TRUE) and gWordsOk
   bOk &= st == SW_KNEE or st == SW_ONE or st == SW_ZERO
   bOk &= pads(CT_SW, 2 * SW_N, 0, 1)
-  gCapTOk := leg(bOk, string("CONTROL CAP-T: P38 low before and high after every row (SD:3706), the sweep monotone, every twin equal; words; stamps"))
+  gCapTOk := leg(bOk, string("CONTROL CAP-T: P10 low before and high after every row (SD:3706), the sweep monotone, every twin equal; words; stamps"))
   if st == SW_KNEE
-    ln_kd(string("  CAP-T pad knee (printed only): first f reading P38 high "), f_of(kI))
+    ln_kd(string("  CAP-T pad knee (printed only): first f reading P10 high "), f_of(kI))
     ln_kd(string(", the f before it "), f_of(kI - 1))
     ln_out()
   else
@@ -1433,7 +1538,7 @@ PRI arm_cap_t() | i, bOk, st, kI
 ' arm F: g5-9, when IN first rises after DIRH
 ' ---------------------------------------------------------------------------
 PRI arm_f() | i, st, kI, bCtl, bPos, bNeg, bRst, runIdx
-' DIRH at frame 0, TESTP of P32's IN at f: the first window's flag.
+' DIRH at frame 0, TESTP of P4's IN at f: the first window's flag.
 '
 
 ' Local Variables:
@@ -1450,7 +1555,7 @@ PRI arm_f() | i, st, kI, bCtl, bPos, bNeg, bRst, runIdx
   gFOk := FALSE
   gF := 0
   gFExact := FALSE
-  say(string("--- arm F: g5-9 the first window.  P32 ADC GIO, raw X %11_0101, configured in reset, DIRH at frame 0, TESTP of P32's IN at f 2, 4 .. 75, each with a twin ---"))
+  say(string("--- arm F: g5-9 the first window.  P4 ADC GIO, raw X %11_0101, configured in reset, DIRH at frame 0, TESTP of P4's IN at f 2, 4 .. 75, each with a twin ---"))
   gEng := @eng_tm
   gPin := PIN_U
   gWr := W_ADC_G
@@ -1462,7 +1567,7 @@ PRI arm_f() | i, st, kI, bCtl, bPos, bNeg, bRst, runIdx
   rr(F_POS, PT_F1, 0, F_POS_K, 0, 0, 0)
   gWx := XW_8K
   rr(F_NEG, PT_FA, 0, 0, F_NEG_K2, F_NEG_A, 0)
-  ln_bits(string("  IN of P32 at f 2,4..75:"), F_SW, F_TW, -1, F_N, R_A)
+  ln_bits(string("  IN of P4 at f 2,4..75:"), F_SW, F_TW, -1, F_N, R_A)
   ln_cell(string("  + leg row, f 2000: "), F_POS, R_A)
   ln_cell(string("; - leg row, SINC2 8192, AKPIN at 200, TESTP at 206: "), F_NEG, R_A)
   ln_out()
@@ -1615,11 +1720,11 @@ PRI arm_l() | i, aFr, st, kI, bCtl, bPos, bNeg, aStar
 ' ---------------------------------------------------------------------------
 PRI smp(rIdx, runIdx, lane, s) : b | pCap
 ' One sample of one lane of one run's capture: 2-pin mode packs 4 samples a byte, bottom-first, lane 0 =
-' P32 (SD:1373, SD:1456).
+' P4 (SD:1373, SD:1456).
 '
 ' @param rIdx - the row
 ' @param runIdx - the run
-' @param lane - 0 (P32) or 1 (P33)
+' @param lane - 0 (P4) or 1 (P5)
 ' @param s - sample index 0 .. CAP_SAMPLES - 1
 ' @returns b - 0 or 1
 
@@ -1707,11 +1812,11 @@ PRI fall_after(rIdx, runIdx, lane, lo) : s | t
   s := -1
 
 PRI w_knees(runIdx) : kA, kB | f1
-' Arm D's W row, one run: P32's and P33's knee after the fall that follows their first knee.
+' Arm D's W row, one run: P4's and P5's knee after the fall that follows their first knee.
 '
 ' @param runIdx - the run
-' @returns kA - P32's next knee, or -1
-' @returns kB - P33's next knee, or -1
+' @returns kA - P4's next knee, or -1
+' @returns kB - P5's next knee, or -1
 
 ' Local Variables:
 ' @local f1 - the fall after a lane's first knee
@@ -1761,7 +1866,7 @@ PRI d_tw(r0) : bOk | lane
       bOk := FALSE
 
 PRI d_kd(r0) : kd
-' P33's knee less P32's.
+' P5's knee less P4's.
 '
 ' @param r0 - the row
 ' @returns kd - samples
@@ -1780,8 +1885,8 @@ PRI d_line(pKey, r0, lo)
 '
 '
   ln_s(pKey)
-  ln_kd(string(": knees P32 "), knee(r0, 0, lo))
-  ln_kd(string(", P33 "), knee(r0, 1, lo))
+  ln_kd(string(": knees P4 "), knee(r0, 0, lo))
+  ln_kd(string(", P5 "), knee(r0, 1, lo))
   if not good(r0)
     ln_c("*")
   ln_kd(string("; twin "), knee(r0 + 1, 0, lo))
@@ -1797,7 +1902,7 @@ PRI d_line(pKey, r0, lo)
   ln_out()
 
 PRI arm_d() | bCap, bCtl, bPos, bNeg, kd, k1, k2, runIdx
-' P32 and P33 configured 13 clocks apart and started by one DIRH: their first knees, with CAP-S first.
+' P4 and P5 configured 13 clocks apart and started by one DIRH: their first knees, with CAP-S first.
 '
 
 ' Local Variables:
@@ -1806,12 +1911,12 @@ PRI arm_d() | bCap, bCtl, bPos, bNeg, kd, k1, k2, runIdx
 ' @local bPos - the + leg
 ' @local bNeg - the - leg
 ' @local kd - APART's knee difference less B (TOGETHER's)
-' @local k1 - W: P32's next knee
-' @local k2 - W: P33's next knee
+' @local k1 - W: P4's next knee
+' @local k2 - W: P5's next knee
 ' @local runIdx - run
 
   arm_begin()
-  say(string("--- arm D: g1 counter_starts_at_dir.  P32 and P33 ADC GIO, SINC2 filtering X %01_0110 (64 clocks), their IN read by one streamer capture of {P33, P32}; CAP-S first ---"))
+  say(string("--- arm D: g1 counter_starts_at_dir.  P4 and P5 ADC GIO, SINC2 filtering X %01_0110 (64 clocks), their IN read by one streamer capture of {P5, P4}; CAP-S first ---"))
   gEng := @eng_cp
   gPin := PIN_D0
   gWr := W_ADC_G
@@ -1825,8 +1930,8 @@ PRI arm_d() | bCap, bCtl, bPos, bNeg, kd, k1, k2, runIdx
   d_set(D_T, PT_XT)
   d_set(D_S, PT_XS)
   rr(D_W, PT_XW, 0, 0, 0, 0, 0)
-  d_line(string("  CAP-S C1 (P32 at 0, P33 at 13)"), D_C1, KLO_C)
-  d_line(string("  CAP-S C2 (P33 at 0, P32 at 13)"), D_C2, KLO_C)
+  d_line(string("  CAP-S C1 (P4 at 0, P5 at 13)"), D_C1, KLO_C)
+  d_line(string("  CAP-S C2 (P5 at 0, P4 at 13)"), D_C2, KLO_C)
   d_line(string("  APART"), D_A, KLO_D)
   d_line(string("  - leg TOGETHER"), D_T, KLO_D)
   d_line(string("  + leg SHIFT"), D_S, KLO_D)
@@ -1838,24 +1943,24 @@ PRI arm_d() | bCap, bCtl, bPos, bNeg, kd, k1, k2, runIdx
     bCap &= knee(D_C1T, 0, KLO_C) == knee(D_C1, 0, KLO_C) + 1 and knee(D_C1T, 1, KLO_C) == knee(D_C1, 1, KLO_C) + 1
     bCap &= knee(D_C2T, 0, KLO_C) == knee(D_C2, 0, KLO_C) + 1 and knee(D_C2T, 1, KLO_C) == knee(D_C2, 1, KLO_C) + 1
   bCap := leg(bCap, string("CONTROL CAP-S: each lane rises once; a DRVH 13 clocks later moves its pin's edge exactly 13 samples; twins +1; the capture ran out"))
-  ln_kd(string("  sub-reading CAP-S lane skew (P33's knee less P32's, less 13, in C1): "), knee(D_C1, 1, KLO_C) - knee(D_C1, 0, KLO_C) - D_SHIFT)
+  ln_kd(string("  sub-reading CAP-S lane skew (P5's knee less P4's, less 13, in C1): "), knee(D_C1, 1, KLO_C) - knee(D_C1, 0, KLO_C) - D_SHIFT)
   ln_out()
   bCtl := bCap and stamps_ok(0, D_ROWS, TRUE)
   bNeg := d_tw(D_T)
   bPos := bNeg and d_tw(D_S) and d_kd(D_S) == d_kd(D_T) + D_SHIFT
-  ln_kd(string("  B = TOGETHER's knee difference (P33's knee less P32's; the IN flags' lane skew as captured, no source states it): "), d_kd(D_T))
+  ln_kd(string("  B = TOGETHER's knee difference (P5's knee less P4's; the IN flags' lane skew as captured, no source states it): "), d_kd(D_T))
   ln_out()
   bCtl := leg(bCtl, string("CONTROL D: CAP-S held; words; stamps"))
-  bPos := leg(bPos, string("+ LEG D: SHIFT, P33's WRPIN, WXPIN, DIRH and AKPIN each 13 clocks after P32's: knees B + 13 apart; twins +1, release 0"))
+  bPos := leg(bPos, string("+ LEG D: SHIFT, P5's WRPIN, WXPIN, DIRH and AKPIN each 13 clocks after P4's: knees B + 13 apart; twins +1, release 0"))
   bNeg := leg(bNeg, string("- LEG D: TOGETHER, span WRPIN, WXPIN, DIRH, AKPIN (CSV:240-243, :373-374), both lanes on one read (SD:1441): one knee per lane, same every run; twins +1, release 0; KD is B"))
-  ln_s(string("  sub-reading IN in reset (APART, sample 84: frame 20, both pins configured, DIR low), per run: P32"))
+  ln_s(string("  sub-reading IN in reset (APART, sample 84: frame 20, both pins configured, DIR low), per run: P4"))
   repeat runIdx from 0 to RUNS - 1
     ln_kd(string(" "), smp(D_A, runIdx, 0, IDX_PRE))
-  ln_s(string("; P33"))
+  ln_s(string("; P5"))
   repeat runIdx from 0 to RUNS - 1
     ln_kd(string(" "), smp(D_A, runIdx, 1, IDX_PRE))
   ln_out()
-  ln_s(string("  sub-reading W (TOGETHER, WRPIN VIO to P33 at 120, AKPIN P32 at 122), per run, the next knees P32, P33 and P33 less P32:"))
+  ln_s(string("  sub-reading W (TOGETHER, WRPIN VIO to P5 at 120, AKPIN P4 at 122), per run, the next knees P4, P5 and P5 less P4:"))
   repeat runIdx from 0 to RUNS - 1
     k1, k2 := w_knees(runIdx)
     ln_kd(string(" ("), k1)
@@ -1876,7 +1981,7 @@ PRI arm_d() | bCap, bCtl, bPos, bNeg, kd, k1, k2, runIdx
   elseif kd == D_SHIFT
     say(string("FOLLOWS-SETUP (the first windows end 13 clocks apart, the setup gap, though one DIRH started both: knees B + 13 apart)"))
   else
-    ln_kd(string("OTHER (P33's knee less P32's, less B: "), kd)
+    ln_kd(string("OTHER (P5's knee less P4's, less B: "), kd)
     say(string(")"))
 
 ' ---------------------------------------------------------------------------
@@ -2032,7 +2137,7 @@ PRI arm_s()
 '
 
   arm_begin()
-  say(string("--- arm S: g1 sinc3_integrators.  P36, A = its OUT bit (high), X 32; OUT high, DIRH, 9 reports; DIRL 200 clocks; start 2; DIRL 1000 clocks; start 3 ---"))
+  say(string("--- arm S: g1 sinc3_integrators.  P8, A = its OUT bit (high), X 32; OUT high, DIRH, 9 reports; DIRL 200 clocks; start 2; DIRL 1000 clocks; start 3 ---"))
   gEng := @eng_ev
   gPin := PIN_S
   gWr := W_OUTA
@@ -2052,11 +2157,11 @@ PRI arm_s()
 PRI spr_v(sIdx, cond, runIdx, rd, p) : val
 ' Arm SP: one read.
 '
-' @param sIdx - the span, 0 (P0-P15) or 1 (P32-P47)
+' @param sIdx - the span, 0 (P4-P15)
 ' @param cond - SC_Z0 .. SC_FLT
 ' @param runIdx - the run
 ' @param rd - the read, 0 .. SP_R - 1
-' @param p - the pin in the span, 0 .. 15
+' @param p - the pin in the span, 0 .. 11
 ' @returns val - the SINC2 sample
 
   val := rvr(sIdx * SC_N + cond, runIdx, R_SPV + rd * SPR_N + p)
@@ -2064,13 +2169,10 @@ PRI spr_v(sIdx, cond, runIdx, rd, p) : val
 PRI spr_pin(gp) : pin
 ' The pin number of a global pin index.
 '
-' @param gp - 0 .. 31
-' @returns pin - P0 .. P15 or P32 .. P47
+' @param gp - 0 .. 11
+' @returns pin - P4 .. P15
 
-  if gp < SPR_N
-    pin := SPR_A + gp
-  else
-    pin := SPR_B + gp - SPR_N
+  pin := SPR_A + gp
 
 PRI sp_pool(cond) | gp, runIdx, rd, val
 ' Each pin's pooled reads of one condition: lowest, highest and sum, into spLo, spHi, spSum.
@@ -2083,7 +2185,7 @@ PRI sp_pool(cond) | gp, runIdx, rd, val
 ' @local rd - read
 ' @local val - a read
 
-  repeat gp from 0 to 2 * SPR_N - 1
+  repeat gp from 0 to SPR_TOT - 1
     spLo[gp] := posx
     spHi[gp] := negx
     spSum[gp] := 0
@@ -2107,7 +2209,7 @@ PRI sp_overlap() : bOk | gp, maxLo, minHi
 
   maxLo := negx
   minHi := posx
-  repeat gp from 0 to 2 * SPR_N - 1
+  repeat gp from 0 to SPR_TOT - 1
     maxLo #>= spLo[gp]
     minHi <#= spHi[gp]
   bOk := maxLo <= minHi
@@ -2120,7 +2222,7 @@ PRI sp_ranges(pKey) | gp
 ' Local Variables:
 ' @local gp - global pin index
 
-  repeat gp from 0 to 2 * SPR_N - 1
+  repeat gp from 0 to SPR_TOT - 1
     if gp // SPR_N == 0
       ln_s(pKey)
     ln_kd(string(" P"), spr_pin(gp))
@@ -2147,7 +2249,7 @@ PRI sp_bracket() : bAll | gp, runIdx, rd, z0, z1, g, v, grp, bGrp
 
   bAll := TRUE
   ln_s(string("  bracket Z0 < GIO < (Z0+Z1)/2 < VIO < Z1, every read of every run, per four-pin group (SD:235-236; DS:143, :296):"))
-  repeat grp from 0 to (2 * SPR_N / SPR_GRP) - 1
+  repeat grp from 0 to (SPR_TOT / SPR_GRP) - 1
     bGrp := TRUE
     repeat gp from grp * SPR_GRP to grp * SPR_GRP + SPR_GRP - 1
       repeat runIdx from 0 to RUNS - 1
@@ -2183,7 +2285,7 @@ PRI sp_verdict(pId, cond) | gp, maxLo, minHi, gLo, gHi
   minHi := posx
   gLo := 0
   gHi := 0
-  repeat gp from 0 to 2 * SPR_N - 1
+  repeat gp from 0 to SPR_TOT - 1
     if spLo[gp] > maxLo
       maxLo := spLo[gp]
       gHi := gp
@@ -2220,7 +2322,7 @@ PRI sp_groups(pKey, cond) | grp, gp, lo, hi, mean, wMax, gLo, gHi
   wMax := 0
   gLo := posx
   gHi := negx
-  repeat grp from 0 to (2 * SPR_N / SPR_GRP) - 1
+  repeat grp from 0 to (SPR_TOT / SPR_GRP) - 1
     lo := posx
     hi := negx
     mean := 0
@@ -2238,8 +2340,8 @@ PRI sp_groups(pKey, cond) | grp, gp, lo, hi, mean, wMax, gLo, gHi
   ln_s(string(" counts"))
   ln_out()
 
-PRI arm_sp() | sIdx, cond, bCtl, bPos, bNeg, bBr, gp, gio[2 * SPR_N]
-' SINC2 sampling at 4096 clocks on two 16-pin spans: GIO, VIO, FLOAT and two constant inputs per pin.
+PRI arm_sp() | sIdx, cond, bCtl, bPos, bNeg, bBr, gp, gio[SPR_TOT]
+' SINC2 sampling at 4096 clocks on the one 12-pin span: GIO, VIO, FLOAT and two constant inputs per pin.
 '
 
 ' Local Variables:
@@ -2253,12 +2355,12 @@ PRI arm_sp() | sIdx, cond, bCtl, bPos, bNeg, bBr, gp, gio[2 * SPR_N]
 ' @local gio - each pin's GIO highest (the + leg)
 
   arm_begin()
-  say(string("--- arm SP: g1 adc_per_pin_spread.  P0-P15 and P32-P47, SINC2 sampling X %00_1100 (4096 clocks); Z0, Z1 (A = OUT low, high), GIO, VIO, FLOAT; 4 reads x 3 runs per pin ---"))
+  say(string("--- arm SP: g1 adc_per_pin_spread.  P4-P15 (12 pins, three groups), SINC2 sampling X %00_1100 (4096 clocks); Z0, Z1 (A = OUT low, high), GIO, VIO, FLOAT; 4 reads x 3 runs per pin ---"))
   gEng := @eng_sp
   gWy := 0
   gWx := XW_4K
-  repeat sIdx from 0 to 1
-    gPin := lookupz(sIdx: SPR_A, SPR_B)
+  repeat sIdx from 0 to SPR_SPANS - 1
+    gPin := SPR_A + sIdx * SPR_N
     repeat cond from 0 to SC_N - 1
       gWr := lookupz(cond: W_OUTA, W_OUTA, W_ADC_G, W_ADC_V, W_ADC_F)
       if cond == SC_Z1
@@ -2273,12 +2375,12 @@ PRI arm_sp() | sIdx, cond, bCtl, bPos, bNeg, bBr, gp, gio[2 * SPR_N]
   bNeg &= sp_overlap()
   sp_pool(SC_GIO)
   sp_ranges(string("  GIO:"))
-  repeat gp from 0 to 2 * SPR_N - 1
+  repeat gp from 0 to SPR_TOT - 1
     gio[gp] := spHi[gp]
   sp_pool(SC_VIO)
   sp_ranges(string("  VIO:"))
   bPos := TRUE
-  repeat gp from 0 to 2 * SPR_N - 1
+  repeat gp from 0 to SPR_TOT - 1
     if not (gio[gp] < spLo[gp])
       bPos := FALSE
   bBr := sp_bracket()
@@ -2296,7 +2398,7 @@ PRI arm_sp() | sIdx, cond, bCtl, bPos, bNeg, bBr, gp, gio[2 * SPR_N]
   sp_verdict(string("g1 adc_per_pin_spread GIO"), SC_GIO)
   sp_verdict(string("g1 adc_per_pin_spread VIO"), SC_VIO)
 
-PRI sp_float() | gp, mid[2 * SPR_N]
+PRI sp_float() | gp, mid[SPR_TOT]
 ' Print FLOAT's mean less (GIO + VIO) / 2's, per pin.
 '
 
@@ -2305,13 +2407,13 @@ PRI sp_float() | gp, mid[2 * SPR_N]
 ' @local mid - each pin's (GIO mean + VIO mean) / 2, in sums of SP_SET reads
 
   sp_pool(SC_GIO)
-  repeat gp from 0 to 2 * SPR_N - 1
+  repeat gp from 0 to SPR_TOT - 1
     mid[gp] := spSum[gp]
   sp_pool(SC_VIO)
-  repeat gp from 0 to 2 * SPR_N - 1
+  repeat gp from 0 to SPR_TOT - 1
     mid[gp] := (mid[gp] + spSum[gp]) / 2
   sp_pool(SC_FLT)
-  repeat gp from 0 to 2 * SPR_N - 1
+  repeat gp from 0 to SPR_TOT - 1
     if gp // SPR_N == 0
       ln_s(string("  sub-reading FLOAT mean less (GIO+VIO)/2 mean, counts:"))
     ln_kd(string(" P"), spr_pin(gp))
@@ -2330,7 +2432,7 @@ PRI arm_c() | i
 ' @local i - row: sub-mode i >> 1, reference i & 1
 
   arm_begin()
-  say(string("--- arm C: g5-26 RDPIN / RQPIN WC in %11000's sub-modes (P32, X 32): counts over 16 reads, each after an IN rise (the loop is longer than a window, so not 16 windows); printed only, no verdict (no source states C here) ---"))
+  say(string("--- arm C: g5-26 RDPIN / RQPIN WC in %11000's sub-modes (P4, X 32): counts over 16 reads, each after an IN rise (the loop is longer than a window, so not 16 windows); printed only, no verdict (no source states C here) ---"))
   gEng := @eng_ev
   gPin := PIN_U
   gWy := 0
@@ -2361,6 +2463,7 @@ PRI arm_c() | i
 DAT             org     0               ' ---- Engine EV ----
 eng_ev          setq    #PAR_N - 1
                 rdlong  ev_path, ptra[BK_PATH]  ' the row's parameters, BK_PATH .. BK_ADDR
+                wrlong  #2, ptra                ' stage 2 (in the done long): the block read; no hub write in the timed section
                 mov     ev_se, ev_pin
                 or      ev_se, #%001 << 6       ' SE1: this pin's IN rises (SD:2255)
                 dirl    ev_pin                  ' reset, normal mode (SD:3860, SD:3862)
@@ -2498,6 +2601,7 @@ ev_fin          dirl    ev_pin
                 sub     ev_r + R_ST, ev_s0
                 mov     ev_r + R_T0, ev_s0
                 sub     ev_r + R_T0, ev_t
+                wrlong  #4, ptra                ' stage 4: the pins released
                 mov     ev_p, ptra
                 add     ev_p, #BK_R0 * 4
                 setq    #RN - 1
@@ -2543,6 +2647,7 @@ ev_p            res     1
 DAT             org     0               ' ---- Engine TM ----
 eng_tm          setq    #PAR_N - 1
                 rdlong  tm_path, ptra[BK_PATH]
+                wrlong  #2, ptra                ' stage 2 (in the done long): the block read
                 dirl    tm_pin                  ' reset, normal mode (SD:3860, SD:3862)
                 wrpin   #0, tm_pin
                 cmp     tm_path, #PT_C0 wc
@@ -2648,6 +2753,7 @@ tm_fin          wrc     tm_r + R_A
                 sub     tm_r + R_ST, tm_s0
                 mov     tm_r + R_T0, tm_s0
                 sub     tm_r + R_T0, tm_t
+                wrlong  #4, ptra                ' stage 4: the pins released
                 mov     tm_p, ptra
                 add     tm_p, #BK_R0 * 4
                 setq    #RN - 1
@@ -2684,11 +2790,12 @@ tm_s1           res     1
 tm_p            res     1
 
 ' ---------------------------------------------------------------------------
-' engine CP: one streamer capture of P32's and P33's IN (CAP-S, arm D)
+' engine CP: one streamer capture of P4's and P5's IN (CAP-S, arm D)
 ' ---------------------------------------------------------------------------
 DAT             org     0               ' ---- Engine CP ----
 eng_cp          setq    #PAR_N - 1
                 rdlong  cp_path, ptra[BK_PATH]
+                wrlong  #2, ptra                ' stage 2 (in the done long): the block read
                 dirl    #DSPAN                  ' reset, normal mode (SD:3860, SD:3862)
                 wrpin   #0, #DSPAN
                 cmp     cp_path, #PT_XC1 wc
@@ -2701,7 +2808,7 @@ eng_cp          setq    #PAR_N - 1
                 mov     cp_t, cp_t0
                 addct1  cp_t, #0
                 waitct1
-                xinit   cp_cap, #0              ' T0: 512 samples of {P33, P32} IN (SD:1373, SD:1441)
+                xinit   cp_cap, #0              ' T0: 512 samples of {P5, P4} IN (SD:1373, SD:1441)
                 mov     cp_t, cp_t0
                 add     cp_t, #EN_CLKS
                 add     cp_t, cp_j              ' frame 0 at T0 + 64 + j
@@ -2718,7 +2825,7 @@ eng_cp          setq    #PAR_N - 1
         if_z    jmp     #cp_xc1
                 jmp     #cp_xc2
 
-' APART: P32 configured at frames 0, 2, P33 at 13, 15; one DIRH of both at 24; both acknowledged at 26
+' APART: P4 configured at frames 0, 2, P5 at 13, 15; one DIRH of both at 24; both acknowledged at 26
 cp_xa           waitct1
                 getct   cp_s0
                 wrpin   cp_wr, #PIN_D0          ' frame 0 (in reset, SD:3854)
@@ -2739,7 +2846,7 @@ cp_xt           waitct1
                 dirh    #DSPAN                  ' frame 24
                 akpin   #DSPAN                  ' frame 26
                 jmp     #cp_tail
-' SHIFT: P32 WRPIN 0, WXPIN 2, DIRH 4, AKPIN 6; P33 the same at 13, 15, 17, 19
+' SHIFT: P4 WRPIN 0, WXPIN 2, DIRH 4, AKPIN 6; P5 the same at 13, 15, 17, 19
 cp_xs           waitct1
                 getct   cp_s0
                 wrpin   cp_wr, #PIN_D0          ' frame 0
@@ -2752,7 +2859,7 @@ cp_xs           waitct1
                 dirh    #PIN_D1                 ' frame 17
                 akpin   #PIN_D1                 ' frame 19
                 jmp     #cp_tail
-' W: TOGETHER, then WRPIN of the VIO word to P33 at frame 120 and AKPIN P32 at 122
+' W: TOGETHER, then WRPIN of the VIO word to P5 at frame 120 and AKPIN P4 at 122
 cp_xw           waitct1
                 getct   cp_s0
                 wrpin   cp_wr, #DSPAN           ' frame 0
@@ -2764,14 +2871,14 @@ cp_xw           waitct1
                 wrpin   cp_wv, #PIN_D1          ' frame 120 (DIR high: SD:3856)
                 akpin   #PIN_D0                 ' frame 122
                 jmp     #cp_tail
-' CAP-S C1: DRVH P32 at frame 0, DRVH P33 at 13
+' CAP-S C1: DRVH P4 at frame 0, DRVH P5 at 13
 cp_xc1          waitct1
                 getct   cp_s0
                 drvh    #PIN_D0                 ' frame 0
                 waitx   #9                      ' frame 2
                 drvh    #PIN_D1                 ' frame 13
                 jmp     #cp_tail
-' CAP-S C2: DRVH P33 at frame 0, DRVH P32 at 13
+' CAP-S C2: DRVH P5 at frame 0, DRVH P4 at 13
 cp_xc2          waitct1
                 getct   cp_s0
                 drvh    #PIN_D1                 ' frame 0
@@ -2790,6 +2897,8 @@ cp_tail         waitx   cp_a                    ' release twin: one clock more a
                 wrc     cp_r + R_TO             ' the capture ran out
                 waitx   cp_drain
                 xstop
+                rdfast  #0, cp_addr             ' the FIFO's last writes land (BV-09's form; SD:3120), before the pins and results
+                wrlong  #3, ptra                ' stage 3: the streamer stopped and the FIFO flushed
                 dirl    #DSPAN
                 wrpin   #0, #DSPAN
                 mov     cp_r + R_ST, cp_s1
@@ -2799,6 +2908,7 @@ cp_tail         waitx   cp_a                    ' release twin: one clock more a
                 add     cp_x, #EN_CLKS
                 add     cp_x, cp_j
                 sub     cp_r + R_T0, cp_x
+                wrlong  #4, ptra                ' stage 4: the pins released
                 mov     cp_p, ptra
                 add     cp_p, #BK_R0 * 4
                 setq    #R_CAP - 1              ' the results before the capture longs only
@@ -2832,14 +2942,15 @@ cp_x            res     1
 cp_p            res     1
 
 ' ---------------------------------------------------------------------------
-' engine SP: a span of 16 ADC pins read in one window (arm SP)
+' engine SP: a span of 12 ADC pins read in one window (arm SP)
 ' ---------------------------------------------------------------------------
 DAT             org     0               ' ---- Engine SP ----
 eng_sp          setq    #PAR_N - 1
                 rdlong  sp_path, ptra[BK_PATH]
+                wrlong  #2, ptra                ' stage 2 (in the done long): the block read
                 mov     sp_span, #SPR_N - 1
                 shl     sp_span, #6
-                or      sp_span, sp_pin         ' pins sp_pin .. sp_pin + 15 (CSV:240-243, :373-374)
+                or      sp_span, sp_pin         ' pins sp_pin .. sp_pin + 11 (CSV:240-243, :373-374)
                 mov     sp_se, sp_pin
                 or      sp_se, #%001 << 6       ' SE1: the base pin's IN rises (SD:2255)
                 dirl    sp_span                 ' reset, normal mode (SD:3860, SD:3862)
@@ -2877,6 +2988,7 @@ eng_sp          setq    #PAR_N - 1
                 sub     sp_res +R_ST, sp_s0
                 mov     sp_res +R_T0, sp_s0
                 sub     sp_res +R_T0, sp_t
+                wrlong  #4, ptra                ' stage 4: the pins released
                 mov     sp_p, ptra
                 add     sp_p, #BK_R0 * 4
                 setq    #RN - 1

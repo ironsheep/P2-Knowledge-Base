@@ -34,8 +34,8 @@
        DIRH, after WRPIN #0 and the mode written again, and after another smart mode ran in between, with no
        WYPIN?  SD:3856 says DIRL keeps the WRPIN configuration "although some mode-related state bits will be
        reset"; SD:3862 that WRPIN #0 returns the pin to normal mode.  None says what becomes of Y.
-    R  RDPIN of P32 with ADDPINS 1 (the immediate #32 | 1 << 6) on two long repositories (SD:3914) whose IN
-       is high: is P33 acknowledged too, and which pin's long is read?  SD:62 lists WRPIN / WXPIN / WYPIN /
+    R  RDPIN of P8 with ADDPINS 1 (the immediate #8 | 1 << 6) on two long repositories (SD:3914) whose IN
+       is high: is P9 acknowledged too, and which pin's long is read?  SD:62 lists WRPIN / WXPIN / WYPIN /
        AKPIN as working on a span; RDPIN is not listed.  CSV:174 says RDPIN reads "smart pin S[5:0]" and gives
        no span; CSV:240-243 give the span form for AKPIN, WRPIN, WXPIN and WYPIN only.
   Parts of the hints not run, each named again in its arm's "not excluded": quadrature's report order; the
@@ -114,6 +114,8 @@
       + leg       f = 904 reads more than f = 19 (SD:4142, SD:4147: a running count of A highs).
       - leg       A low, f = 2, 4 and 904 read 0 (SD:4142: no A high to count; SD:4151: reset Z the adder
                   value, 0 with A low).
+      in-run rows f = 408 (with its twin, j = 1) and f = 409: the read frames of arm C2 (frame 409 its release
+                  twin); D(408), D(409) printed and kept for C2's plateau sub-reading.  Gate nothing in L.
       control     CAP held; stamps; P13 read 1 before and after every A-high row, 0 for the A-low rows; P12's IN
                   read low in reset (SD:4151).
       not excluded  counting that starts later than f = 19 and is still seen by f = 904 (NO-COUNT-IN-SWEEP then
@@ -123,20 +125,30 @@
 
   ARM C  g2-24 counter_modes_start_and_report_timing.  P13 rises at r clocks from DIRH's start (DRVC before or
     after DIRH, WAITX k between), read by RDPIN at frame 8 + 400 from DIRH in every row (WAITX k2 makes up the
-    rest); r = -5, -4, -2, 2, 4 .. 15, each with a twin and a release twin (the read at frame 409).
+    rest); r = -30 .. -4 (every clock), -2, 2, 4 .. 15 (r = -3 .. 1 cannot be built from whole instructions), each
+    with a twin and a release twin (the read at frame 409).  r is the clock DRVC starts on; the pad reaches the
+    input later (CAP's knee, about 7 to 9 clocks), so a rise at r = -5 sat after DIRH at the input.  The sweep
+    starts at r = -30 to put rows before DIRH at the input.  A knee is claimed only when at least two consecutive
+    measured rows are flat (equal counts) before it; a first change at the sweep's second row is NO-PLATEAU.
     C1 %01110, A low before:
-      outcomes    KNEE (the first counted r printed, with the uncounted r before it; exact when one clock apart)
-                  / COUNTED-THROUGHOUT / NOT-COUNTED-IN-SWEEP (D2: the + leg) / OTHER / INCONCLUSIVE.
+      outcomes    KNEE (the first counted r printed, with the uncounted r before it; at least two uncounted rows
+                  before it; exact when one clock apart) / NO-PLATEAU (one uncounted row before the first
+                  counted: no knee claimed, rows printed) / COUNTED-THROUGHOUT (r = -30 counted: no knee) /
+                  NOT-COUNTED-IN-SWEEP (D2: the + leg) / OTHER / INCONCLUSIVE.
       + leg       r = 200 reads one count (SD:4130, SD:4135).   - leg  no rise (DRVC low), r = 4: reads 0.
     C2 %01111, the same rises:
       outcomes    LEVEL-KNEE (the first r whose rise costs a counted clock, from the slope of one count per clock
-                  on the rows after it; exact when one clock past the last flat row) / FLAT-IN-SWEEP (D2: the
-                  + leg) / OTHER / INCONCLUSIVE.
+                  on the rows after it; at least two equal rows before the first change; exact when one clock
+                  past the last flat row) / NO-PLATEAU (the first change is at the second row, so one row only:
+                  no knee claimed, rows printed) / FLAT-IN-SWEEP (D2: the + leg) / OTHER / INCONCLUSIVE.
       sub-reading LEVEL-KNEE less C1's KNEE, both exact: SAME-AS-EDGE | LATER-THAN-EDGE | EARLIER-THAN-EDGE |
                   not read.  Gates nothing.
+      sub-reading the plateau (at least two flat rows) against arm L's D(408), read in this run at the same frame
+                  (DIRH to RDPIN 408; L's A is high in reset, C2's low, SD:4151): PLATEAU-AS-L | PLATEAU-BELOW-L |
+                  PLATEAU-ABOVE-L (both values printed) | not read.  Gates nothing.
       release     every r's release twin (the read at frame 409) reads one count more than its row, exactly
                   +1 (SD:4142-4146: %01111 with X = 0 counts every clock A is high); the twin j = 1 row is the same.
-      + leg       r = 200 reads fewer than r = -5 (SD:4142: highs counted; a later rise leaves fewer).
+      + leg       r = 200 reads fewer than r = -30 (SD:4142: highs counted; a later rise leaves fewer).
       - leg       no rise, r = 4: reads 0.
     C3 the pin started untimed (DIRH, wait, AKPIN), then P13 rises at frame 0 and is read at f = 2, 4 .. 19,
        each with a twin (the next f is the release twin): FLAG, %10000, TESTP of P12 (its IN, SD:4158);
@@ -152,7 +164,8 @@
       not excluded  C3 compares an RQPIN or a TESTP of P12 with a TESTP of P13: the instant each instruction
                   samples within its 2 clocks is part of the difference, which holds for this frame only;
                   quadrature and the other counter modes; a timeout due on the clock of an input event; C1 and
-                  C2 rises later than r = 15 or earlier than r = -5; rises sharper or slower than DRVC's.
+                  C2 rises later than r = 15 or earlier than r = -30; rises sharper or slower than DRVC's; a rise
+                  at r = -3 .. 1.
 
   ARM T  g2-14 timeout_timer_x0_in_always_high.  %10010, Y = %100 (timeout on missing A high, SD:4191), A low.
     Section: DIRH, WAITX to frame 1350, TESTP (i1), RQPIN (z1, printed), then AKPIN (T-AK) or RDPIN (T-RD),
@@ -171,8 +184,8 @@
       + leg       X = 900, AKPIN: i1 high (SD:4193: no A high within 900 clocks; the read is 450 clocks past the
                   first time-out and 450 before the second), i2 low at g 4 .. 11 (SD:3845, SD:3847).
       - leg       X = 900, A high: i1 low (SD:4195: an A high within X clocks starts a new period).  T-RD has no
-                  - leg of its own: T_NEG runs on PT_TA1 (p_ta1, lines 2013-2016).  Its i1 read sits in an
-                  instruction sequence identical to p_tr1 (lines 2036-2039) up to the read (call sync, DIRH,
+                  - leg of its own: T_NEG runs on PT_TA1 (p_ta1, lines 2072-2075).  Its i1 read sits in an
+                  instruction sequence identical to p_tr1 (lines 2095-2098) up to the read (call sync, DIRH,
                   WAITX e_a, TESTP wc); the paths part follows the read in both.  So the - leg's i1 is on
                   T-RD's path too.
       control     words; stamps; P13 as set before and after; P12's IN low in reset (SD:4205).  T reads no pad
@@ -197,16 +210,16 @@
                   repository; a WYPIN or WXPIN in the other mode; option bits seen only at a period's end (X > 0).
 
   ARM R  g4-14 rdpin_d_pin_addpins_n_acknowledges_every (PARTLY: EF-138's FIELD control covers the span field
-    of AKPIN; the RDPIN span and its D are uncovered).  P32, P33 long repositories (WRPIN, DIRH over the span
-    #32 | 1 << 6, SD:61, SD:62), WXPIN $1234_0032 to P32 and $8765_0033 to P33 (IN high, SD:3916).  Section: one
-    instruction, then [WAITX k], TESTP P32, TESTP P33.  Variants: RDPIN span (the arm); RDPIN #32 alone; AKPIN
+    of AKPIN; the RDPIN span and its D are uncovered).  P8, P9 long repositories (WRPIN, DIRH over the span
+    #8 | 1 << 6, SD:61, SD:62), WXPIN $1234_0032 to P8 and $8765_0033 to P9 (IN high, SD:3916).  Section: one
+    instruction, then [WAITX k], TESTP P8, TESTP P9.  Variants: RDPIN span (the arm); RDPIN #8 alone; AKPIN
     span; RQPIN span (sub-reading); no instruction (NOP).  Each with a twin and a release twin (k + 1).
-      outcomes    acknowledge: SPAN-ACKED (both low) / NOT-SPAN-ACKED (P32 low, P33 high; D2: P33 high before
+      outcomes    acknowledge: SPAN-ACKED (both low) / NOT-SPAN-ACKED (P8 low, P9 high; D2: P9 high before
                   and the span AKPIN lowers it) / ACK-OTHER; D: FIRST-PIN / SECOND-PIN / OR-OF-PINS / AND-OF-PINS
                   / OTHER (printed); C printed (SD:3727); INCONCLUSIVE when its rows differ.
-      sub-reading RQPIN span: D, C and both INs printed (INs printed as bits: 1 P32, 2 P33).
+      sub-reading RQPIN span: D, C and both INs printed (INs printed as bits: 1 P8, 2 P9).
       + leg       AKPIN span lowers both INs (CSV:240; EF-138); its twin and release row read the same.
-      - leg       RDPIN #32 alone lowers P32's IN and leaves P33's high; D = P32's long (SD:3845, SD:3914); its
+      - leg       RDPIN #8 alone lowers P8's IN and leaves P9's high; D = P8's long (SD:3845, SD:3914); its
                   twin reads the same.
       control     stamps; both INs high before, every row (SD:3916); both longs read back by RQPIN after, every
                   row (SD:3914); no instruction leaves both high, its twin and release row the same: SD:3845
@@ -238,26 +251,26 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                      outcomes                                   + leg  - leg  control / D2
-    CAP  capture control          held | FAILED; gates L and C               -      -      1123 / knee scan 1112
-    L    g2-4 level first clock   COUNTS-FROM-FIRST-READ | COUNTS-AFTER-     1175   1176   1180 / 1175 (NO-COUNT 1194)
-                                  HOLD | NO-COUNT-IN-SWEEP | OTHER           (twin gate 1187)
-    C1   g2-24 edge start         KNEE | COUNTED-THROUGHOUT |                1361   1362   1357 / 1361
-                                  NOT-COUNTED-IN-SWEEP | OTHER               (twin gate 1366, release 1367)
-    C2   g2-24 level start        LEVEL-KNEE | FLAT-IN-SWEEP | OTHER         1386   1387   1357 / 1386 (twins 1396)
-    C3   g2-24 FLAG report        FLAG-WITH-PAD | FLAG-AFTER-PAD |           1439   1440   1357, 1441 / 1439
-                                  FLAG-BEFORE-PAD | NOT-RAISED-IN-SWEEP      (twin gate 1445)
-    C3   g2-24 Z report           Z-WITH-PAD | Z-AFTER-PAD | Z-BEFORE-PAD |  1449   1450   1357 / 1449
-                                  NOT-COUNTED-IN-SWEEP | OTHER               (twin gate 1454)
-    T    g2-14 timeout X 0        TIMES-OUT | NO-TIMEOUT-BY-W; then HIGH-AT- 1677   1678   1683 / 1677, 1574-1576,
-                                  EVERY-POLL | LOW-AT-EVERY-POLL |           1594-1597, 1603-1607
-                                  DROP-THEN-RISE | OTHER, per acknowledge    (twin gates 1567-1572, 1589)
-    K    g5-4 keep Y option       KEPT | CLEARED | OTHER, per construction   1741   1742   1751 / 1750 (twins 1758)
-    R    g4-14 RDPIN span         SPAN-ACKED | NOT-SPAN-ACKED | ACK-OTHER;   1804   1805   1812 / 1810, 1804
-                                  D: FIRST-PIN|SECOND-PIN|OR-OF-PINS|AND-OF-PINS|OTHER (twin gate 1817-1818)
+    CAP  capture control          held | FAILED; gates L and C               -      -      1149 / knee scan 1138
+    L    g2-4 level first clock   COUNTS-FROM-FIRST-READ | COUNTS-AFTER-     1210   1211   1215 / 1210 (NO-COUNT 1229)
+                                  HOLD | NO-COUNT-IN-SWEEP | OTHER           (twin gate 1222)
+    C1   g2-24 edge start         KNEE | NO-PLATEAU | COUNTED-THROUGHOUT |   1395   1396   1391 / 1395
+                                  NOT-COUNTED-IN-SWEEP | OTHER               (twin gate 1400, release 1401)
+    C2   g2-24 level start        LEVEL-KNEE|NO-PLATEAU|FLAT-IN-SWEEP|OTHER 1426   1427   1391 / 1426 (twins 1437)
+    C3   g2-24 FLAG report        FLAG-WITH-PAD | FLAG-AFTER-PAD |           1498   1499   1391, 1500 / 1498
+                                  FLAG-BEFORE-PAD | NOT-RAISED-IN-SWEEP      (twin gate 1504)
+    C3   g2-24 Z report           Z-WITH-PAD | Z-AFTER-PAD | Z-BEFORE-PAD |  1508   1509   1391 / 1508
+                                  NOT-COUNTED-IN-SWEEP | OTHER               (twin gate 1513)
+    T    g2-14 timeout X 0        TIMES-OUT | NO-TIMEOUT-BY-W; then HIGH-AT- 1736   1737   1742 / 1736, 1633-1635,
+                                  EVERY-POLL | LOW-AT-EVERY-POLL |           1653-1656, 1662-1666
+                                  DROP-THEN-RISE | OTHER, per acknowledge    (twin gates 1626-1631, 1648)
+    K    g5-4 keep Y option       KEPT | CLEARED | OTHER, per construction   1800   1801   1810 / 1809 (twins 1817)
+    R    g4-14 RDPIN span         SPAN-ACKED | NOT-SPAN-ACKED | ACK-OTHER;   1863   1864   1871 / 1869, 1863
+                                  D: FIRST-PIN|SECOND-PIN|OR-OF-PINS|AND-OF-PINS|OTHER (twin gate 1876-1877)
 
-  RIG  (BARE BOARD -- NOTHING ATTACHED; P12, P13, P15, P32, P33)
+  RIG  (NOTHING ATTACHED to P12, P13, P15, P8, P9, the only pins touched; P0 and P2 are not)
     P12 the smart pin under test, TT = %00 (output disabled in every smart mode, SD:3796); P13 and P15 plain
-    pins the engine drives (A and B stimuli, read back on their own pads); P32, P33 long repositories, which
+    pins the engine drives (A and B stimuli, read back on their own pads); P8, P9 long repositories, which
     drive nothing.  P14 is not used.  Each run starts the engine in a fresh cog; it configures P12 in reset
     (DIRL, then WRPIN, WXPIN, WYPIN: SD:3854), writes hub RAM only in its own block (its results in one SETQ
     block, then its done flag last) and stops itself after DIRL and WRPIN #0 on P12 and on the R span; P13 and
@@ -276,13 +289,14 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-10-counters.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: under 5 s (483 rows, 1,449 engine runs); about 120 report lines (an estimate).  The
+    3. Expected run time: under 5 s (636 rows, 1,908 engine runs); about 100 report lines (an estimate).  The
        program ends by printing arm R's VERDICT lines, then "--- end of report: N lines above ---", then after
        100 ms "=== END ===" as its last line; it then idles.  Worst case: each arm stops at its first engine
        that does not report (6 x 100 ms), so failures add under 1 s; hang limit 30 s: no "=== END ===" within
        30 s = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
-    5. Pins: P12, P13, P15, P32, P33 with nothing attached.
+    5. Pins: P12, P13, P15, P8, P9 with nothing attached.  P0 and P2 are never driven or read (a bare wire joins
+       them on the bench).
 }
 
 CON ' ---- Rig Parameters ----
@@ -298,9 +312,9 @@ CON ' ---- Pins ----
   PUT               = 12                ' the smart pin under test
   PIN_A             = 13                ' plain pin, the A stimulus (PUT + 1)
   PIN_B             = 15                ' plain pin, the B stimulus (PUT + 3), arm K
-  R32               = 32                ' arm R: the span's first pin
-  R33               = 33                ' arm R: the span's second pin
-  RSPAN             = R32 | (1 << 6)    ' R32 ADDPINS 1 as a 9-bit immediate: S[8:6] = 1 (CSV:240-243)
+  RPA               = 8                 ' arm R: the span's first pin (P4 .. P15 are the free bench pins)
+  RPB               = 9                 ' arm R: the span's second pin
+  RSPAN             = RPA | (1 << 6)    ' RPA ADDPINS 1 as a 9-bit immediate: S[8:6] = 1 (CSV:240-243)
 
 CON ' ---- Smart Pin Words (SD:3731: %AAAA_BBBB_FFF_M13_TT_SSSSS_0; TT = %00) ----
   W_RISE            = P_PLUS1_A | P_COUNT_RISES             ' %01110, A = +1 (SD:3737)
@@ -333,7 +347,7 @@ CON ' ---- Engine Block and Results ----
   OPT_RUN           = %0010             ' P12 started in setup: DIRH, wait, AKPIN
   OPT_B             = %0100             ' P15 high in setup (else low)
   OPT_RISE          = %1000             ' the level the section's DRVC drives P13 to
-  ' RF_PRE / RF_POST bits (arm R: bit 0 P32's IN, bit 1 P33's IN)
+  ' RF_PRE / RF_POST bits (arm R: bit 0 P8's IN, bit 1 P9's IN)
   PB_A              = %0001             ' P13's pad
   PB_B              = %0010             ' P15's pad
   PB_IN             = %0100             ' P12's IN, in reset (pre) or after the section (post)
@@ -359,9 +373,10 @@ CON ' ---- Engine Timing ----
   KOTH              = 90                ' arm K: the other mode runs WAITX KOTH
 
 CON ' ---- Arm Rows ----
-  ROW_MAX           = 208               ' the largest arm's rows (T)
+  ROW_MAX           = 322               ' the largest arm's rows (C)
   SW_N              = 17                ' f = 2, 4 .. 19 (and g = 2, 4 .. 11 in T: G_N)
-  RW_N              = 16                ' r = -5, -4, -2, 2, 4 .. 15
+  RW_LOW            = 27                ' r = -30 .. -4, one clock apart (r = i - 30 for i < RW_LOW)
+  RW_N              = RW_LOW + 14       ' then r = -2, 2, 4 .. 15
   G_N               = 9
   ' CAP
   CA_PAD            = 0
@@ -373,11 +388,15 @@ CON ' ---- Arm Rows ----
   L_SW              = 0
   L_TW              = SW_N
   L_POS             = 2 * SW_N
-  L_N2              = L_POS + 1
-  L_N4              = L_POS + 2
-  L_NB              = L_POS + 3
-  L_ROWS            = L_POS + 4
+  L_408             = L_POS + 1         ' f = 408, arm C's read frame (A high), its twin, and f = 409
+  L_408T            = L_POS + 2
+  L_409             = L_POS + 3
+  L_N2              = L_POS + 4
+  L_N4              = L_POS + 5
+  L_NB              = L_POS + 6
+  L_ROWS            = L_POS + 7
   BIG_K             = 900               ' f = 904
+  C_FRAME           = KTOT + 4          ' k of an f = 408 row: f = 4 + k
   ' C
   C_1               = 0
   C_1T              = C_1 + RW_N
@@ -464,6 +483,8 @@ VAR ' ---- Engine Block, Row Tables & Report State ----
   long gPadExact                        ' CAP: the row before the knee is one clock earlier
   long gC1Knee                          ' C1: the first counted r
   long gC1Exact
+  long gL408                            ' arm L's D(408), A high in reset (C2's read frame)
+  long gL408Ok                          ' that row, its twin and the f = 409 row are good and the twin equal
   long bArmOk                           ' every row of the current arm so far reported in every run
   long bLost                            ' an engine of the current arm did not report
   byte lineBuf[LINE_MAX + 1]
@@ -480,7 +501,7 @@ PUB main()
   bCut := FALSE
   lineCount := 0
   say(string("=== BV-10 counters: five hints, five arms and a capture control, counter and timer smart pins, each arm with a + and a - leg ==="))
-  say(string("pins P12 (under test), P13 and P15 (stimuli), P32 and P33 (repositories); NOTHING attached; no wires; nothing executes from hub RAM"))
+  say(string("pins P12 (under test), P13 and P15 (stimuli), P8 and P9 (repositories); NOTHING attached to these pins; P0 and P2 untouched; nothing executes from hub RAM"))
   print_predictions()
   gWordsOk := words_ok()
   arm_cap()
@@ -516,7 +537,7 @@ PRI release_pins()
   pinclear(PUT)
   pinclear(PIN_A)
   pinclear(PIN_B)
-  pinclear(R32 addpins 1)
+  pinclear(RPA addpins 1)
 
 PRI words_ok() : bOk
 ' Check the composed WRPIN words against the hand-decoded ones and print them.
@@ -707,15 +728,19 @@ PRI f_of(i) : f
     f := i + 3
 
 PRI r_of(i) : r
-' Arm C's rise offset from DIRH's start: -5, -4, -2, 2, then 4 .. 15.
+' Arm C's rise offset from DRVC's start to DIRH's start: -30 .. -4, then -2, 2, then 4 .. 15.
 '
 ' @param i - the sweep index
 ' @returns r - the offset in clocks
 
-  if i < 4
-    r := lookupz(i: -5, -4, -2, 2)
+  if i < RW_LOW
+    r := i - 30
+  elseif i == RW_LOW
+    r := -2
+  elseif i == RW_LOW + 1
+    r := 2
   else
-    r := i
+    r := i - (RW_LOW - 2)
 
 PRI x_of(xm, xb, i) : x
 ' A sweep's x at index i.
@@ -1072,15 +1097,16 @@ PRI print_predictions()
   say(string("  CAP capture control, gates L and C: P13 low before and high after every pad row, the sweep monotone, every twin equal, a counted rise reads one count, stamps held; else L and C are NO VERDICT"))
   say(string("  L g2-4 %01111, A high, RDPIN f clocks after DIRH: COUNTS-FROM-FIRST-READ | COUNTS-AFTER-HOLD (first counted f, exact or not) | NO-COUNT-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE"))
   say(string("    sub-reading: Z in reset against the adder value SD:4151 gives: RESET-Z-AS-SD | RESET-Z-OTHER"))
-  say(string("  C1 g2-24 %01110, a rise r clocks from DIRH: KNEE (first counted r) | COUNTED-THROUGHOUT | NOT-COUNTED-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE"))
-  say(string("  C2 g2-24 %01111, the same rises: LEVEL-KNEE | FLAT-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE; against C1: SAME-AS-EDGE | LATER-THAN-EDGE | EARLIER-THAN-EDGE | not read"))
+  say(string("  C1 g2-24 %01110, a rise r = -30 .. 15 clocks from DIRH: KNEE (first counted r, two flat rows before it) | NO-PLATEAU | COUNTED-THROUGHOUT | NOT-COUNTED-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE"))
+  say(string("  C2 g2-24 %01111, the same rises: LEVEL-KNEE (two flat rows before it) | NO-PLATEAU | FLAT-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE; against C1: SAME-AS-EDGE | LATER-THAN-EDGE | EARLIER-THAN-EDGE | not read"))
+  say(string("    sub-reading: C2 plateau against arm L's D(408) at the same frame: PLATEAU-AS-L | PLATEAU-BELOW-L | PLATEAU-ABOVE-L | not read"))
   say(string("  C3 g2-24 a rise read at f, against CAP's pad knee: FLAG-WITH-PAD | FLAG-AFTER-PAD | FLAG-BEFORE-PAD | NOT-RAISED-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE"))
   say(string("    and Z-WITH-PAD | Z-AFTER-PAD | Z-BEFORE-PAD | NOT-COUNTED-IN-SWEEP (D2: + leg) | OTHER | INCONCLUSIVE"))
   say(string("  T g2-14 %10010 timeout, X 0, A low, per acknowledge (AKPIN, RDPIN): TIMES-OUT | NO-TIMEOUT-BY-W (D2: X 900 rows of the same acknowledge, i1 high); after a time-out:"))
   say(string("    HIGH-AT-EVERY-POLL (D2: X 900 polls low) | LOW-AT-EVERY-POLL (D2: an X 5 poll high) | DROP-THEN-RISE (first high g) | OTHER | INCONCLUSIVE"))
   say(string("    sub-readings: X 32 period: PERIOD-EQUALS-X | PERIOD-OTHER | not read; X 0 with A high printed"))
   say(string("  K g5-4 %01110 Y[0] set, then DIRL / WRPIN #0 / another mode, no WYPIN, per construction: KEPT | CLEARED (D2: z1 the Y set count) | OTHER | INCONCLUSIVE"))
-  say(string("  R g4-14 RDPIN span P32..P33: SPAN-ACKED | NOT-SPAN-ACKED (D2: P33 high before; span AKPIN lowers it) | ACK-OTHER; D FIRST-PIN | SECOND-PIN | OR-OF-PINS | AND-OF-PINS | OTHER"))
+  say(string("  R g4-14 RDPIN span P8..P9: SPAN-ACKED | NOT-SPAN-ACKED (D2: P9 high before; span AKPIN lowers it) | ACK-OTHER; D FIRST-PIN | SECOND-PIN | OR-OF-PINS | AND-OF-PINS | OTHER"))
   say(string("  a zero or equality reading needs its twin (one clock later) and release twin (one clock more before the read) to step as its block says, else INCONCLUSIVE"))
   say(string("  every reading needs every run of its rows to agree, else INCONCLUSIVE; any leg or control failed = NO VERDICT for that arm"))
 
@@ -1162,10 +1188,19 @@ PRI arm_l() | i, bPos, bNeg, bCtl, cls, kI, s, s0, b1, bBad, dLo, dHi
     rr(L_SW + i, pick(i, PT_L0, PT_L1), 0, k_of(i), 0, 0, OPT_A, 0)
     rr(L_TW + i, pick(i, PT_L0, PT_L1), 1, k_of(i), 0, 0, OPT_A, 0)
   rr(L_POS, PT_L1, 0, BIG_K, 0, 0, OPT_A, 0)
+  rr(L_408, PT_L1, 0, C_FRAME, 0, 0, OPT_A, 0)
+  rr(L_408T, PT_L1, 1, C_FRAME, 0, 0, OPT_A, 0)
+  rr(L_409, PT_L1, 0, C_FRAME + 1, 0, 0, OPT_A, 0)
   rr(L_N2, PT_L0, 0, 0, 0, 0, 0, 0)
   rr(L_N4, PT_L1, 0, 0, 0, 0, 0, 0)
   rr(L_NB, PT_L1, 0, BIG_K, 0, 0, 0, 0)
+  gL408Ok := good(L_408) and same(L_408, L_408T, RF_A) and good(L_409)
+  gL408 := rv(L_408, RF_A)
   ln_sw(string("  f:D(f)"), L_SW, L_TW, SW_N, RF_A, XM_F, 0)
+  ln_cell(string("  in-run f 408: "), L_408, RF_A)
+  ln_cell(string(", its twin "), L_408T, RF_A)
+  ln_cell(string(", f 409: "), L_409, RF_A)
+  ln_out()
   ln_cell(string("  + leg f 904: "), L_POS, RF_A)
   ln_cell(string("; - leg A low f 2: "), L_N2, RF_A)
   ln_cell(string(", f 4: "), L_N4, RF_A)
@@ -1176,7 +1211,7 @@ PRI arm_l() | i, bPos, bNeg, bCtl, cls, kI, s, s0, b1, bBad, dLo, dHi
   bNeg := leg(same(L_N2, L_N4, RF_A) and same(L_N2, L_NB, RF_A) and rv(L_N2, RF_A) == 0, string("- leg: A low, f 2, 4 and 904 read 0 (SD:4142, SD:4151)"))
   bCtl := stamps_ok(0, L_ROWS)
   bCtl &= gCapOk and gWordsOk
-  bCtl &= pads_ok(L_SW, 2 * SW_N + 1, PB_A, PB_A, TRUE) and pads_ok(L_N2, 3, 0, 0, TRUE)
+  bCtl &= pads_ok(L_SW, 2 * SW_N + 4, PB_A, PB_A, TRUE) and pads_ok(L_N2, 3, 0, 0, TRUE)
   bCtl := leg(bCtl, string("control: CAP held; stamps; P13 as set before and after every row; P12's IN low in reset (SD:4151)"))
   if not (bPos and bNeg and bCtl)
     no_verdict(string("g2-4 L"))
@@ -1255,16 +1290,14 @@ PRI c_row(rIdx, i, j, extra, opt)
 ' @param extra - 0, or 1 for a release twin (the read one clock later)
 ' @param opt - OPT_* bits
 
-  if i == 0
-    rr(rIdx, PT_CN1, j, 1, KTOT + 4 + extra, 0, opt, 0)
-  elseif i == 1
-    rr(rIdx, PT_CN1, j, 0, KTOT + 4 + extra, 0, opt, 0)
-  elseif i == 2
+  if i < RW_LOW
+    rr(rIdx, PT_CN1, j, RW_LOW - 1 - i, KTOT + 4 + extra, 0, opt, 0)    ' r = -(4 + k)
+  elseif i == RW_LOW
     rr(rIdx, PT_CN0, j, 0, KTOT + 4 + extra, 0, opt, 0)
-  elseif i == 3
+  elseif i == RW_LOW + 1
     rr(rIdx, PT_CP0, j, 0, KTOT + 2 + extra, 0, opt, 0)
   else
-    rr(rIdx, PT_CP1, j, i - 4, KTOT - (i - 4) + extra, 0, opt, 0)
+    rr(rIdx, PT_CP1, j, i - (RW_LOW + 2), KTOT - (i - (RW_LOW + 2)) + extra, 0, opt, 0)
 
 PRI c_rel_ok(r0, rl) : bOk | i
 ' TRUE when every row of an r sweep equals its release twin.
@@ -1281,7 +1314,7 @@ PRI c_rel_ok(r0, rl) : bOk | i
     if not same(r0 + i, rl + i, RF_A)
       bOk := FALSE
 
-PRI arm_c() | i, bStamp, bCtl, bPos, bNeg, st, kI, n0, m, r1, bOk, c2Knee, c2Exact
+PRI arm_c() | i, bStamp, bCtl, bPos, bNeg, st, kI, n0, m, r1, bOk, c2Knee, c2Exact, c2Plat
 ' C1, C2: a rise around DIRH counted by %01110 and %01111; C3: the %10000 flag and the live %01110 count
 ' against the pad.
 '
@@ -1294,12 +1327,13 @@ PRI arm_c() | i, bStamp, bCtl, bPos, bNeg, st, kI, n0, m, r1, bOk, c2Knee, c2Exa
 ' @local bNeg - a part's - leg
 ' @local st - a sweep scan
 ' @local kI - its first high index
-' @local n0 - C2's count at r -5
-' @local m - C2's first index below n0
+' @local n0 - C2's count at the sweep's first row (r -30)
+' @local m - C2's first index whose count differs from n0
 ' @local r1 - C2's last fully counted r
 ' @local bOk - C2's slope holds
 ' @local c2Knee - C2's first r that costs a counted clock
 ' @local c2Exact - C2's knee is one clock past the last flat row
+' @local c2Plat - C2's plateau count (at least two equal rows before the first change), else -1
 
   arm_begin()
   say(string("--- arm C g2-24 counter_modes_start_and_report_timing: a P13 rise at r from DIRH (C1 %01110, C2 %01111), and read at f (C3) ---"))
@@ -1371,19 +1405,25 @@ PRI arm_c() | i, bStamp, bCtl, bPos, bNeg, st, kI, n0, m, r1, bOk, c2Knee, c2Exa
       SW_RES: ln_s(string("INCONCLUSIVE (a row's runs, twin or release twin differ; values above)"))
       SW_OTHER: ln_s(string("OTHER (not 0 then 1 over r; values above)"))
       SW_ZERO: ln_s(string("NOT-COUNTED-IN-SWEEP (D2: the + leg counts a rise at r 200)"))
-      SW_ONE: ln_s(string("COUNTED-THROUGHOUT (a rise at r -5 is counted)"))
+      SW_ONE: ln_s(string("COUNTED-THROUGHOUT (a rise at r -30 is counted; no uncounted row, no knee)"))
       SW_KNEE:
-        gC1Knee := r_of(kI)
-        gC1Exact := r_of(kI) - r_of(kI - 1) == 1
-        ln_kd(string("KNEE: first counted r "), gC1Knee)
-        ln_kd(string(", the r before it not counted "), r_of(kI - 1))
-        if gC1Exact
-          ln_s(string(" (exact)"))
+        if kI < 2
+          ln_kd(string("NO-PLATEAU (one uncounted row, r "), r_of(0))
+          ln_kd(string(", then counted from r "), r_of(kI))
+          ln_s(string("; two flat rows are needed before a knee; values above)"))
         else
-          ln_s(string(" (not exact)"))
+          gC1Knee := r_of(kI)
+          gC1Exact := r_of(kI) - r_of(kI - 1) == 1
+          ln_kd(string("KNEE: first counted r "), gC1Knee)
+          ln_kd(string(", the r before it not counted "), r_of(kI - 1))
+          ln_kd(string(", uncounted rows before it "), kI)
+          if gC1Exact
+            ln_s(string(" (exact)"))
+          else
+            ln_s(string(" (not exact)"))
     ln_out()
   ' C2
-  bPos := leg(good(C_2P) and good(C_2) and rv(C_2P, RF_A) < rv(C_2, RF_A), string("C2 + leg: a rise at r 200 reads fewer than one at r -5 (SD:4142)"))
+  bPos := leg(good(C_2P) and good(C_2) and rv(C_2P, RF_A) < rv(C_2, RF_A), string("C2 + leg: a rise at r 200 reads fewer than one at r -30 (SD:4142)"))
   bNeg := leg(good(C_2N) and rv(C_2N, RF_A) == 0, string("C2 - leg: no rise reads 0 (SD:4142, SD:4151)"))
   if not (bPos and bNeg and bStamp)
     no_verdict(string("g2-24 C2"))
@@ -1391,6 +1431,7 @@ PRI arm_c() | i, bStamp, bCtl, bPos, bNeg, st, kI, n0, m, r1, bOk, c2Knee, c2Exa
     verdict_of(string("g2-24 C2"))
     c2Exact := FALSE
     c2Knee := 0
+    c2Plat := -1
     bOk := all_good(C_2, RW_N)
     repeat i from 0 to RW_N - 1
       if not (same(C_2 + i, C_2T + i, RF_A) and good(C_2 + i) and good(C_2L + i) and rv(C_2L + i, RF_A) - rv(C_2 + i, RF_A) == 1)
@@ -1405,7 +1446,11 @@ PRI arm_c() | i, bStamp, bCtl, bPos, bNeg, st, kI, n0, m, r1, bOk, c2Knee, c2Exa
           m := i
       if m < 0
         ln_s(string("FLAT-IN-SWEEP (D2: the + leg reads fewer for a rise at r 200)"))
+      elseif m < 2
+        ln_kd(string("NO-PLATEAU (the count changes at the second row, r "), r_of(m))
+        ln_s(string("; two flat rows are needed before a knee; values above)"))
       else
+        c2Plat := n0
         r1 := r_of(m) - (n0 - rv(C_2 + m, RF_A))
         bOk := r1 >= r_of(m - 1) and r1 < r_of(m)
         repeat i from m to RW_N - 1
@@ -1434,6 +1479,20 @@ PRI arm_c() | i, bStamp, bCtl, bPos, bNeg, st, kI, n0, m, r1, bOk, c2Knee, c2Exa
       ln_c(")")
     else
       ln_s(string("not read (a knee not exact)"))
+    ln_out()
+    ln_s(string("  sub-reading C2 plateau against arm L's D(408), same frame: "))
+    if c2Plat >= 0 and gL408Ok
+      if c2Plat == gL408
+        ln_s(string("PLATEAU-AS-L"))
+      elseif c2Plat < gL408
+        ln_s(string("PLATEAU-BELOW-L"))
+      else
+        ln_s(string("PLATEAU-ABOVE-L"))
+      ln_kd(string(" (C2 plateau "), c2Plat)
+      ln_kd(string(", L D(408) "), gL408)
+      ln_c(")")
+    else
+      ln_s(string("not read (no plateau, or arm L's f 408 rows differ)"))
     ln_out()
   ' C3 FLAG
   bPos := leg(good(C_FP) and rv(C_FP, RF_A) == 1, string("C3 FLAG + leg: f 204 after a rise reads IN high (SD:4158)"))
@@ -1770,7 +1829,7 @@ PRI arm_k() | c, rIdx, bPos, bNeg, bCtl, z2
 ' arm R: g4-14 rdpin_d_pin_addpins_n_acknowledges_every
 ' ---------------------------------------------------------------------------
 PRI arm_r() | v, rIdx, bPos, bNeg, bCtl, bRes, pst, dVal
-' RDPIN over the span P32..P33 of two long repositories with IN high.
+' RDPIN over the span P8..P9 of two long repositories with IN high.
 '
 
 ' Local Variables:
@@ -1784,7 +1843,7 @@ PRI arm_r() | v, rIdx, bPos, bNeg, bCtl, bRes, pst, dVal
 ' @local dVal - its D
 
   arm_begin()
-  say(string("--- arm R g4-14 rdpin_d_pin_addpins_n_acknowledges_every: P32, P33 long repositories, IN high; one instruction, then TESTP P32, P33 ---"))
+  say(string("--- arm R g4-14 rdpin_d_pin_addpins_n_acknowledges_every: P8, P9 long repositories, IN high; one instruction, then TESTP P8, P9 ---"))
   gWr := W_REP
   gWx := 0
   gWy := 0
@@ -1793,7 +1852,7 @@ PRI arm_r() | v, rIdx, bPos, bNeg, bCtl, bRes, pst, dVal
     rr(R_TW + v, PT_RA + v, 1, 0, 0, 0, 0, 0)
     rr(R_RL + v, PT_RA + v, 0, 1, 0, 0, 0, 0)
   repeat v from 0 to R_N - 1
-    ln_s(lookupz(v: string("  RDPIN span"), string("  RDPIN #32"), string("  AKPIN span"), string("  RQPIN span"), string("  none")))
+    ln_s(lookupz(v: string("  RDPIN span"), string("  RDPIN #8"), string("  AKPIN span"), string("  RQPIN span"), string("  none")))
     repeat rIdx from v to R_RL + v step R_N
       ln_s(string(" |"))
       ln_kh(string(" D "), rv(rIdx, RF_A))
@@ -1802,7 +1861,7 @@ PRI arm_r() | v, rIdx, bPos, bNeg, bCtl, bRes, pst, dVal
       ln_cell(string(" after "), rIdx, RF_POST)
     ln_out()
   bPos := leg(same(RV_AK, R_TW + RV_AK, RF_POST) and same(RV_AK, R_RL + RV_AK, RF_POST) and rv(RV_AK, RF_POST) == 0, string("+ leg: AKPIN span lowers both INs, its twin and release row the same (CSV:240; EF-138)"))
-  bNeg := leg(same(RV_ONE, R_TW + RV_ONE, RF_POST) and same(RV_ONE, R_TW + RV_ONE, RF_A) and rv(RV_ONE, RF_POST) == %10 and rv(RV_ONE, RF_A) == V32, string("- leg: RDPIN #32 lowers P32's IN, leaves P33's high, reads P32's long, its twin the same (SD:3845, SD:3914)"))
+  bNeg := leg(same(RV_ONE, R_TW + RV_ONE, RF_POST) and same(RV_ONE, R_TW + RV_ONE, RF_A) and rv(RV_ONE, RF_POST) == %10 and rv(RV_ONE, RF_A) == V32, string("- leg: RDPIN #8 lowers P8's IN, leaves P9's high, reads P8's long, its twin the same (SD:3845, SD:3914)"))
   bCtl := stamps_ok(0, R_ROWS)
   bCtl &= gWordsOk
   repeat rIdx from 0 to R_ROWS - 1
@@ -1824,7 +1883,7 @@ PRI arm_r() | v, rIdx, bPos, bNeg, bCtl, bRes, pst, dVal
   if pst == %00
     ln_s(string("SPAN-ACKED"))
   elseif pst == %10
-    ln_s(string("NOT-SPAN-ACKED (D2: P33 high before; the span AKPIN lowers it)"))
+    ln_s(string("NOT-SPAN-ACKED (D2: P9 high before; the span AKPIN lowers it)"))
   else
     ln_s(string("ACK-OTHER"))
   ln_s(string("; D "))
@@ -1848,7 +1907,7 @@ PRI arm_r() | v, rIdx, bPos, bNeg, bCtl, bRes, pst, dVal
 { ENGINE -- one row of one arm.  Reads its path, j (the CT1 target's offset), k, k2, a (WAITX counts), P12's WRPIN,
   WXPIN and WYPIN values, its option bits and its value.  Arms CAP .. K: P12 configured in reset, P13 and P15
   plain and driven to their setup levels, P12's reset Z and the pads read, P12 started untimed when OPT_RUN, then
-  the path's section at its CT1 target, the final reads, and P12, P13, P15 released.  Arm R: P32, P33 long
+  the path's section at its CT1 target, the final reads, and P12, P13, P15 released.  Arm R: P8, P9 long
   repositories, their longs written, then its section.  Results in one SETQ block, the done flag last, then it
   stops itself.  No debug(); every wait a fixed WAITX or a WAITCT1 on a target LEAD clocks ahead.
 }
@@ -2131,17 +2190,17 @@ fin             waitx   #SETTLE
                 dirl    #PIN_B
                 jmp     #done
 
-' arm R: P32, P33 long repositories with their longs written (IN high), then one instruction
+' arm R: P8, P9 long repositories with their longs written (IN high), then one instruction
 r_go            dirl    #RSPAN                  ' a span of two (SD:61)
                 wrpin   e_wr, #RSPAN            ' (SD:62)
                 dirh    #RSPAN
                 waitx   #SETTLE
-                wxpin   e_v32, #R32             ' writes the long, raises IN (SD:3916)
-                wxpin   e_v33, #R33
+                wxpin   e_v32, #RPA             ' writes the long, raises IN (SD:3916)
+                wxpin   e_v33, #RPB
                 waitx   #SETTLE
-                testp   #R32            wc
+                testp   #RPA            wc
                 bitc    e_pre, #0
-                testp   #R33            wc
+                testp   #RPB            wc
                 bitc    e_pre, #1
                 cmp     e_path, #PT_RA  wz
         if_z    jmp     #r_a
@@ -2160,7 +2219,7 @@ r_a             call    #sync
                 wrc     e_rb
                 jmp     #r_tail
 r_s             call    #sync
-                rdpin   e_ra, #R32      wc
+                rdpin   e_ra, #RPA      wc
                 wrc     e_rb
                 jmp     #r_tail
 r_k             call    #sync
@@ -2172,13 +2231,13 @@ r_q             call    #sync
                 wrc     e_rb
                 jmp     #r_tail
 r_tail          waitx   e_k
-                testp   #R32            wc
-                testp   #R33            wz
+                testp   #RPA            wc
+                testp   #RPB            wz
                 getct   e_s1
                 bitc    e_post, #0
                 bitz    e_post, #1
-                rqpin   e_rc, #R32
-                rqpin   e_rst, #R33
+                rqpin   e_rc, #RPA
+                rqpin   e_rst, #RPB
                 dirl    #RSPAN
                 wrpin   #0, #RSPAN
                 jmp     #done

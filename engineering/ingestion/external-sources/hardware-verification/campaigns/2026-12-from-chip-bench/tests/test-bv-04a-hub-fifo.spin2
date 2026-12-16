@@ -23,7 +23,7 @@
     P  RDFAST with a block count of 1, then RFLONG and GETPTR 21 times: GETPTR once the block has wrapped.
     U  RDFAST with a block count of 1 at a start 1..3 bytes past a long: what the reads return past 64 bytes.
     T  an RFLONG issued at once after a no-wait RDFAST (such a read returns zero, EF-073): does it take a long?
-    R  a single RDLONG issued while the FIFO fills after a blocking RDFAST: does it wait for the FIFO?
+    R  a single RDLONG issued while the streamer pulls the FIFO after a blocking RDFAST: does it wait for the FIFO?
     K  a SETQ block RDLONG at a start 1..3 bytes past a long: does it cost more than at the long?
     L  a SETQ2 block WRLONG out of, or RDLONG into, LUT $1FA..$1FF: does it raise a SETSE1 LUT event?
     M  RFLONG after WRFAST and WFLONG after RDFAST: what is read, what is written, where later writes land.
@@ -136,19 +136,30 @@
 
   R  VO-J-121  g1 hub_fifo single-RDLONG (remainder: a single RDLONG; block moves are SD:3257).  Engine
      erd: a hub read,
-     RDFAST #0,B (blocking), WAITX w, then GETCT / RDLONG of a long outside B / GETCT, or GETCT / SETQ #11 /
-     RDLONG (a 12-long block, also outside B) / GETCT.  Clocks = GETCT to GETCT.  Late = w + 200 (200 is a
-     multiple of 8, so the same hub phase) when the FIFO, never read, has filled and stopped (SD:3015).
-     Arm: single RDLONG at w = k, k = 0..25.  RUNS.
+     RDFAST #0,B (blocking), then with MR_STR the streamer started on the FIFO (SETXFRQ $4000_0000, XINIT
+     $B001_FFFF: RFLONG to 32 pins with D[23] = 0, count $FFFF, so it pulls the FIFO for as long as the cog runs,
+     the command of EF-143), WAITX w, then GETCT / RDLONG of a long outside B / GETCT, or GETCT / SETQ #63 /
+     RDLONG (a 64-long block, as EF-143's, also outside B) / GETCT.  Clocks = GETCT to GETCT.  Late = w + 200
+     (200 is a multiple of 8, so the same hub phase), with no streamer, when the FIFO, never read, has filled and
+     stopped (SD:3015).  Arm: single RDLONG at w = k, k = 0..25, streamer on.  RUNS.
+     The first run of this arm (2026-12-15) was VOID: the RDFAST's FIFO was never read, so it had filled before
+     the block began and the + leg's block took the late block's clocks at all 8 phases.  The FIFO is now kept
+     busy through the access, as EF-143's was.  The question and the outcomes are unchanged: a single RDLONG
+     issued while the FIFO is being pulled, against the same with the FIFO idle.  The streamer drives no pin: its
+     command has D[23] = 0 (X_PINS_OFF) and D[27:24] = 0 (no DAC), and no DIR or OUT is written.
        outcomes  d(k) = arm(k) - late single(k mod 8): DELAYED (d > 0 at some k, never < 0) / NOT-DELAYED (d = 0
                  at every k) / OTHER (d < 0 at some k).  Every cell the same in every run, else INCONCLUSIVE.
                  D2 (NOT-DELAYED is an absence): the + leg's block, at the same k = 0..7, waited; the k where it
                  did are printed (the FIFO was taking the cog's hub access there).
-       + leg     the block right after the RDFAST takes longer than the late block at the same phase at one k in
-                 0..7 at least, every run (SD:3257: the block move waits while the FIFO takes the slice; EF-143).
+       + leg     the block right after the RDFAST, streamer on, takes longer than the late block at the same
+                 phase at one k in 0..7 at least, every run (SD:3257: the block move waits while the FIFO takes
+                 the slice; EF-143: 48..72 clocks longer for 64 longs at every FIFO start phase).
        - leg     the late single RDLONGs over k = 0..7 take the same set of clocks as single RDLONGs with no
                  RDFAST at all (SD:3005, :3015: a FIFO not loading leaves random access its full opportunity).
-       not excluded: a FIFO still loading at the late point (the - leg would then show it, and fail).
+       not excluded: a FIFO still loading at the late point (the - leg would then show it, and fail); the
+                 streamer's rate (one RFLONG per NCO rollover at $4000_0000) is EF-143's only: other rates are not
+                 run, and the reading is for a single RDLONG with the FIFO pulled at that rate; the streamer
+                 starts before the access at the phase the WAITX k sets, not at a controlled FIFO phase.
 
   K  VO-J-122  g2 2 unaligned-block-read (remainder: the block read; the single read is CSV:178's note and EF-186).
      Engine ebk: a hub read, WAITX k (k = 0..7), GETCT, SETQ #11 + RDLONG (12 longs) or one RDLONG, GETCT.
@@ -233,22 +244,24 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                       outcomes                                  + leg line   - leg line   controls line
-    P    VO-J-094                  WRAPPED | LINEAR | OTHER                  908          909          910
-    U    g4-4 rdfast-unaligned     END-OF-BLOCK-TO-BASE | 64-BYTES-TO-START  1086         1087         1091 (D2)
+    P    VO-J-094                  WRAPPED | LINEAR | OTHER                  924          925          926
+    U    g4-4 rdfast-unaligned     END-OF-BLOCK-TO-BASE | 64-BYTES-TO-START  1102         1103         1107 (D2)
                                    | 64-BYTES-TO-BASE | NO-WRAP | OTHER
-    T    g3-24 hubset-timing       TAKES-NOTHING | CONSUMED-ONE | OTHER      1199         1200         1204 (D2)
-    R    g1 hub_fifo single        DELAYED | NOT-DELAYED | OTHER             1318         1319         1323 (D2)
-    K    g2-2 unaligned-block      SAME | LONGER-EVERY-PHASE | LONGER-SOME-  1484         1485         1495 (D2)
+    T    g3-24 hubset-timing       TAKES-NOTHING | CONSUMED-ONE | OTHER      1215         1216         1220 (D2)
+    R    g1 hub_fifo single        DELAYED | NOT-DELAYED | OTHER             1335         1337         1341 (D2)
+    K    g2-2 unaligned-block      SAME | LONGER-EVERY-PHASE | LONGER-SOME-  1502         1503         1513 (D2)
                                    PHASES | OTHER
-    L    g4-25 setq2-lut-events    EVENT | NO-EVENT | LATE-EVENT |           1683         1684         1685, 1686 (D2)
+    L    g4-25 setq2-lut-events    EVENT | NO-EVENT | LATE-EVENT |           1701         1702         1703, 1704 (D2)
                                    EVENT-TWICE per case; S1, S2 sub-readings
-    M    g5-18 rf-after-wrfast     M1 TAKES-NOTHING | TAKES-ONE | OTHER |    1893 (M1),   1894 (M1),   1897; 1913 (D2)
-                                   STALLS; M2 WRITE-AT-n | ELSEWHERE-IN-W |  1895 (M2)    1896 (M2)
+    M    g5-18 rf-after-wrfast     M1 TAKES-NOTHING | TAKES-ONE | OTHER |    1911 (M1),   1912 (M1),   1915; 1931 (D2)
+                                   STALLS; M2 WRITE-AT-n | ELSEWHERE-IN-W |  1913 (M2)    1914 (M2)
                                    NO-WRITE-SEEN | STALLS, reads as M1
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
-    No pin instruction anywhere.  No lock is taken.  No HUBSET is executed.  Nothing executes from hub RAM: every
-    engine runs in cog RAM.  Each engine runs in a fresh cog started by COGINIT, reads its parameters from its
+    No pin instruction anywhere; no pin is driven (no DIR, OUT, WRPIN or smart-pin write; the one streamer command,
+    in arm R, is EF-143's with D[23] = 0 and no DAC, so it drives no pin).  Touched pins: none (the DEBUG serial
+    on P62/P63 is the loader's and the debugger's).  No lock is taken.  No HUBSET is executed.  Nothing executes
+    from hub RAM: every engine runs in cog RAM, in a fresh cog started by COGINIT, reads its parameters from its
     block, writes its results with one SETQ block WRLONG and its done flag last, then stops itself.  Cog 0 stops
     an engine that does not report within 100 ms (the only cog it ever stops: the one COGINIT just returned).
     Every engine register declared with RES is written before it is read (COGINIT loads 504 longs, EF-217).  The
@@ -267,7 +280,7 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-04a-hub-fifo.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: about 1 s; about 122 report lines (an estimate).  The program ends by printing arm M's
+    3. Expected run time: about 1 s; about 123 report lines (an estimate).  The program ends by printing arm M's
        "VERDICT g5-18 M2 ..." line, then "--- end of report: N lines above ---", then after 100 ms "=== END ==="
        as its last line; it then idles.  Worst case, every wait running to its limit: each arm but M stops at
        its first engine that does not report (6 x 100 ms), arm M can wait on all 18 of its runs (1.8 s), about
@@ -333,9 +346,12 @@ CON ' ---- Arm Result Layouts (the engine's result registers, in order) ----
   MR_BLK            = %001              ' mode bits: a SETQ block, not one RDLONG
   MR_LATE           = %010              '   WAITX R_LATE more after the RDFAST
   MR_NOF            = %100              '   no RDFAST
+  MR_STR            = %1000             '   the streamer pulls the FIFO from after the RDFAST (EF-143)
   #0, RR_T0, RR_T1, RR_N
   R_LATE            = 200               ' a multiple of PHASES: the same hub phase, the FIFO full
-  R_BLK             = 12
+  R_BLK             = 64                ' a 64-long block, as EF-143's
+  R_XMODE           = $B001_FFFF        ' EF-143's streamer command: RFLONG, count $FFFF; D[23] = 0, no pin, no DAC
+  R_XFRQ            = $4000_0000        ' EF-143's SETXFRQ
   R_SPAN            = 26                ' arm k = 0..25
   R_NOF0            = 0                 ' cell layout: no-RDFAST single, k = 0..7
   R_LS0             = 8                 '   late single
@@ -418,7 +434,7 @@ PUB main()
   linePos := 0
   lineCount := 0
   say(string("=== BV-04a hub-fifo: VO-J-094 and six hints, seven arms from cog execution, each with a positive and a negative leg ==="))
-  say(string("no pins; NOTHING attached; arms are independent; nothing executes from hub RAM; no HUBSET"))
+  say(string("no pins driven; NOTHING attached; arms are independent; nothing executes from hub RAM; no HUBSET; arm R runs the streamer, pins off"))
   fBase := (@fbuf + BLK_BYTES - 1) & !(BLK_BYTES - 1)
   wBase := (@wbuf + BLK_BYTES - 1) & !(BLK_BYTES - 1)
   kBase := (@kbuf + K_ALIGN - 1) & !(K_ALIGN - 1)
@@ -767,7 +783,7 @@ PRI print_predictions()
   say(string("  P VO-J-094 GETPTR after an RDFAST block wrap, reads 16..21: WRAPPED | LINEAR | OTHER"))
   say(string("  U g4-4 RDFAST block 1 at B + u, per u = 1..3: END-OF-BLOCK-TO-BASE | 64-BYTES-TO-START | 64-BYTES-TO-BASE | NO-WRAP | OTHER"))
   say(string("  T g3-24 an RFLONG at once after a no-wait RDFAST: TAKES-NOTHING | CONSUMED-ONE | OTHER; a run whose early read is not zero = INCONCLUSIVE"))
-  say(string("  R g1 hub_fifo one RDLONG while the FIFO fills: DELAYED | NOT-DELAYED | OTHER"))
+  say(string("  R g1 hub_fifo one RDLONG while the streamer pulls the FIFO: DELAYED | NOT-DELAYED | OTHER"))
   say(string("  K g2-2 SETQ block RDLONG at K + u vs K, per u = 1..3: SAME | LONGER-EVERY-PHASE | LONGER-SOME-PHASES | OTHER; data AS-ADDRESSED | OTHER"))
   say(string("  L g4-25 SETQ2 block LUT access vs SETSE1 LUT event, per case L0..L4, from (c1, c2): EVENT (1,0) | NO-EVENT (0,0) | LATE-EVENT (0,1) | EVENT-TWICE (1,1)"))
   say(string("    sub-readings (outside the legs): the same classes for a block at LUT $100, read side and write side; the verdict says if the event follows the address"))
@@ -1222,7 +1238,7 @@ PRI arm_t() | runIdx, kVal, bOk, bPos, bNeg, nEarly, nArm, kCls, v1First, v2Firs
 PRI r_run(modeVal, kVal) : bOk
 ' One fresh-cog run of engine R; sets rDt.
 '
-' @param modeVal - mode bits MR_BLK, MR_LATE, MR_NOF
+' @param modeVal - mode bits MR_BLK, MR_LATE, MR_NOF, MR_STR
 ' @param kVal - the WAITX after the RDFAST
 ' @returns bOk - the engine reported
 
@@ -1273,9 +1289,10 @@ PRI arm_r() | runIdx, kVal, cIdx, bOk, bPos, bNeg, bRep, nUp, nDown, dVal
 ' @local nDown - k where it took less
 ' @local dVal - one difference
 
-  say(string("--- ARM R / g1 hub_fifo (remainder: one RDLONG): RDLONG at WAITX k after a blocking RDFAST, against the same with the FIFO idle ---"))
+  say(string("--- ARM R / g1 hub_fifo (remainder: one RDLONG): RDLONG at WAITX k after a blocking RDFAST with the streamer"))
+  say(string("    pulling the FIFO (EF-143, no pin), against the same with the FIFO idle ---"))
   bLost := FALSE
-  say(string("  clocks are GETCT to GETCT around the RDLONG (or SETQ + a 12-long block); late = WAITX 200 + k: the FIFO, never read, full and idle"))
+  say(string("  clocks are GETCT to GETCT around the RDLONG (or SETQ + a 64-long block); late = WAITX 200 + k, no streamer: the FIFO, never read, full and idle"))
   fill_longs(fBase, FB_USE)
   rTgt := FILL_TAG
   bOk := bPos := bNeg := bRep := TRUE
@@ -1286,9 +1303,9 @@ PRI arm_r() | runIdx, kVal, cIdx, bOk, bPos, bNeg, bRep, nUp, nDown, dVal
     if bOk
       bOk &= r_sweep(MR_LATE | MR_BLK, R_LB0, PHASES)
     if bOk
-      bOk &= r_sweep(MR_BLK, R_B0, PHASES)
+      bOk &= r_sweep(MR_STR | MR_BLK, R_B0, PHASES)
     if bOk
-      bOk &= r_sweep(0, R_S0, R_SPAN)
+      bOk &= r_sweep(MR_STR, R_S0, R_SPAN)
     if bOk == FALSE
       quit
     nUp := 0
@@ -1308,14 +1325,15 @@ PRI arm_r() | runIdx, kVal, cIdx, bOk, bPos, bNeg, bRep, nUp, nDown, dVal
     r_print(string("  run 1, no RDFAST, single, k = 0..7:"), R_NOF0, PHASES)
     r_print(string("  run 1, late single, k = 0..7:"), R_LS0, PHASES)
     r_print(string("  run 1, late block, k = 0..7:"), R_LB0, PHASES)
-    r_print(string("  run 1, block right after the RDFAST, k = 0..7:"), R_B0, PHASES)
-    r_print(string("  run 1, single right after the RDFAST, k = 0..25:"), R_S0, R_SPAN)
-    ln_s(string("  run 1, single right after less late single at k mod 8, k = 0..25:"))
+    r_print(string("  run 1, block right after the RDFAST, streamer on, k = 0..7:"), R_B0, PHASES)
+    r_print(string("  run 1, single right after the RDFAST, streamer on, k = 0..25:"), R_S0, R_SPAN)
+    ln_s(string("  run 1, single (streamer on) less late single at k mod 8, k = 0..25:"))
     repeat kVal from 0 to R_SPAN - 1
       ln_c(" ")
       ln_d(rRef[R_S0 + kVal] - rRef[R_LS0 + (kVal // PHASES)])
     ln_out()
-  bOk &= leg(bPos, string("+ leg: the block right after the RDFAST takes longer than the late block at the same k, at one k in 0..7 at least, every run (SD:3257; EF-143)"))
+  bOk &= leg(bPos, {
+}     string("+ leg: the block right after the RDFAST, streamer pulling the FIFO, takes longer than the late block at the same k, at one k in 0..7 at least, every run (SD:3257; EF-143)"))
   bOk &= leg(bNeg, string("- leg: the late single RDLONGs over k = 0..7 take the same set of clocks as with no RDFAST, every run (SD:3005, SD:3015)"))
   if bOk == FALSE
     no_verdict(string("g1-hub_fifo"))
@@ -1339,10 +1357,10 @@ PRI arm_r() | runIdx, kVal, cIdx, bOk, bPos, bNeg, bRep, nUp, nDown, dVal
   elseif nDown > 0
     say(string("OTHER - the single RDLONG right after the RDFAST took fewer clocks than late at some k (the differences above)"))
   elseif nUp > 0
-    ln_kd(string("DELAYED - a single RDLONG issued while the FIFO fills takes longer than with the FIFO idle at the same phase, at "), nUp)
+    ln_kd(string("DELAYED - a single RDLONG issued while the FIFO is pulled takes longer than with the FIFO idle at the same phase, at "), nUp)
     say(string(" of the 26 k (the differences above), in every run"))
   else
-    say(string("NOT-DELAYED - the single RDLONG right after the RDFAST took the late clocks at every k = 0..25, in every run"))
+    say(string("NOT-DELAYED - the single RDLONG issued while the FIFO was pulled took the late clocks at every k = 0..25, in every run"))
 
 ' ---------------------------------------------------------------------------
 ' arm K: g2 2, a SETQ block RDLONG at an unaligned start
@@ -2052,9 +2070,13 @@ tn_k            res     1
 tn_x            res     1
 tn_p            res     1
 
-{ ENGINE R -- g1 hub_fifo remainder.  A hub read, RDFAST #0,B (blocking; skipped with MR_NOF), WAITX k (+ 200
-  with MR_LATE), then GETCT / RDLONG / GETCT, or GETCT / SETQ #11 / RDLONG (12 longs) / GETCT (MR_BLK).  The
-  RDLONG's long and the block's destination are outside B.  No pin; no debug().
+{ ENGINE R -- g1 hub_fifo remainder.  A hub read, RDFAST #0,B (blocking; skipped with MR_NOF), then with MR_STR
+  SETXFRQ and XINIT of the streamer command R_XMODE (as EF-143: RFLONG, count $FFFF, so it pulls the FIFO until the
+  cog stops; D[23] = 0 and D[27:24] = 0, so no pin and no DAC is driven; no DIR or OUT is ever written), WAITX k
+  (+ 200 with MR_LATE), then GETCT / RDLONG / GETCT, or GETCT / SETQ #63 / RDLONG (64 longs) / GETCT (MR_BLK),
+  XSTOP and the result write.  The TEST, SETXFRQ and XINIT run (2 clocks each) or are skipped (2 clocks each), so
+  every mode has the same clocks before the WAITX.  The RDLONG's long and the block's destination are outside B.
+  No debug().
 }
 DAT             org     0               ' ---- Engine R: a single RDLONG while the FIFO fills ----
 erd             rdlong  rd_m, ptra[BK_MODE]
@@ -2067,6 +2089,9 @@ erd             rdlong  rd_m, ptra[BK_MODE]
                 test    rd_m, #MR_NOF   wz
                 rdlong  rd_x, ptra              ' a hub read: sets this cog's place in the hub rotation
         if_z    rdfast  #0, rd_b                ' waits until the FIFO receives data (silicon-doc-text.txt:3041)
+                test    rd_m, #MR_STR   wz
+        if_nz   setxfrq rd_xf                   ' MR_STR: the streamer pulls the FIFO from here on (EF-143)
+        if_nz   xinit   rd_xm, #0
                 waitx   rd_w
                 test    rd_m, #MR_BLK   wz
         if_nz   jmp     #rd_blk
@@ -2078,7 +2103,8 @@ rd_blk          getct   rd_t0
                 setq    #R_BLK - 1
                 rdlong  rd_buf, rd_a
                 getct   rd_t1
-rd_out          mov     rd_p, ptra
+rd_out          xstop                           ' the streamer off before the result write (no effect when it never ran)
+                mov     rd_p, ptra
                 add     rd_p, #BK_R0 * 4
                 setq    #RR_N - 1
                 wrlong  rd_t0, rd_p
@@ -2089,6 +2115,8 @@ rd_out          mov     rd_p, ptra
 rd_t0           long    0                       ' results, in RR_* order
 rd_t1           long    0
 rd_late         long    R_LATE
+rd_xf           long    R_XFRQ
+rd_xm           long    R_XMODE
 rd_m            res     1
 rd_k            res     1
 rd_b            res     1

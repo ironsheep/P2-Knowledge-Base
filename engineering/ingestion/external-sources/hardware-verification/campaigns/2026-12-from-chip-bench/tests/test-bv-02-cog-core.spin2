@@ -216,11 +216,27 @@
      SETSE1, stops itself; cog 0 restarts the same cog with esb, which never executes SETSE1 before its reads.
        Run 1: SETSE1 = %0_0001 (this cog reads LUT $1FD).  Run 2: SETSE1 = %0_0110 (this cog writes LUT $1FE).
        A setting cleared to 0 would mean "this cog reads LUT $1FC" (:2246), so esb reads $1FD, $1FC, writes $1FE.
+       The first run of this arm (2026-12-15) was VOID: a POLLSE1 on the instruction right after a WRLUT read 0
+       and the next POLLSE1 read 1, in 3 of 3 runs, so a LUT write's SE1 flag is seen later than a LUT read's.
+       The arm no longer assumes when a flag is seen.  Every action is run as four trials, n = 0..3: the action,
+       n NOPs, POLLSE1 (V: the flag seen on the (n+1)th instruction after the action), a 42-clock settle, POLLSE1
+       again (R: a flag that came after the first poll; each POLLSE1 clears the flag).  An action FIRES when every
+       trial has V + R = 1 (set once, early or late), is SILENT when V and R are 0 in every trial, and is MIXED
+       otherwise.  The lag (the first n + 1 with V set) is printed for every firing action and summarised in a
+       READING line; it is measured, not gated.  The 42-clock settle is seven times the 6 clocks (three instructions)
+       by which the first run's late flag was seen.
        outcomes  SURVIVES (run 1 fires on $1FD only, run 2 on $1FE only) / RESET-TO-ZERO (both fire on $1FC
-                 only) / CLEARED-OFF (nothing fires) / OTHER.  One class in every repeat, else INCONCLUSIVE.
-       + leg     esa: its setting fires on its own event; esb: its own SETSE1 #%0_0001 then RDLUT $1FD fires.
-       - leg     esa: a second poll with no new event reads 0; esb after run 2: RDLUT $1FD fires nothing (both
+                 only) / CLEARED-OFF (nothing fires) / OTHER (also any esb action MIXED).  One class in every
+                 repeat, else INCONCLUSIVE.  Both cycles are run: a $1FD read after the $01 setting and a $1FE write
+                 after the $06 setting (the first run saw the $1FD read fire after $01 and nothing fire after $06).
+       + leg     esa: its setting's event FIRES (cycle $01: RDLUT $1FD; cycle $06: WRLUT $1FE); esb: its own
+                 SETSE1 #%0_0001 then RDLUT $1FD FIRES (cycle $01).
+       - leg     esa: the other event is SILENT (cycle $01: WRLUT $1FE; cycle $06: RDLUT $1FD), and no trial
+                 reads a flag twice (V + R = 1, not 2); esb after the $06 cycle: RDLUT $1FD is SILENT (both
                  readings agree: write-$1FE and read-$1FC settings both ignore it).
+       not excluded: a flag later than the 42-clock settle reads SILENT; the lag is read at four instruction
+                 counts only (a first poll more than 4 instructions late prints +5); the lag is of this cog's own
+                 LUT access, not of another cog's.
 
   I  VO-J-104  g4 12 ptr-wrap (no EF; EF-174 is the index range).  Engine eptr.  RUNS.
        outcomes  PTRA $123F_FFFC after RDLONG ptra++: WRAP-20 ($1230_0000) / CARRY-32 ($1240_0000) / OTHER;
@@ -256,27 +272,27 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                  outcomes                                  + leg line   - leg line   controls line
-    A    VO-J-090             LONGS-UNIT | BYTES-UNIT | INCONCLUSIVE    792          793          790 field, 794 PA,
-                                                                                                  739 LONGS landing
-    B    g4-2 altr            REDIRECTED | NOT-REDIRECTED; CARRIES-ON   910          911          913 (SKIP, EF-110)
+    A    VO-J-090             LONGS-UNIT | BYTES-UNIT | INCONCLUSIVE    816          817          814 field, 818 PA,
+                                                                                                  763 LONGS landing
+    B    g4-2 altr            REDIRECTED | NOT-REDIRECTED; CARRIES-ON   934          935          937 (SKIP, EF-110)
                               | USED-UP | OTHER
-    C    g3-12 waitxxx-setq   Z-FOLLOWS-C | Z-UNWRITTEN;                1009, 1010,  1013, 1014   --
-                              NO-SETQ-Z0 | NO-SETQ-Z1; SAME-END |       1011, 1015   1016
+    C    g3-12 waitxxx-setq   Z-FOLLOWS-C | Z-UNWRITTEN;                1033, 1034,  1037, 1038   --
+                              NO-SETQ-Z0 | NO-SETQ-Z1; SAME-END |       1035, 1039   1040
                               TIMEOUT-LATER | TIMEOUT-EARLIER
-    D    g3-13 waitint        AFTER-RUNS-FIRST | ENTERED-BEFORE-IT |    1099         1101         waited 1110
+    D    g3-13 waitint        AFTER-RUNS-FIRST | ENTERED-BEFORE-IT |    1123         1125         waited 1134
                               ENTERED-AT-WAITINT | TIMED-OUT |
                               RETURNED-EARLY | OTHER
-    E    g2-11 int-xbyte      NEVER-AT-1FF | AT-1FF-SEEN |              1202         1203         count 1204,
-                              NOT-EXERCISED                                                       P1 NEXT-ROUTINE 1212
-    F    g3-11 cog-0 (C0)     SAME-AS-FRESH-COG | DIFFERS; CT1 EVENT    1271, 1272   1273, 1274   --
+    E    g2-11 int-xbyte      NEVER-AT-1FF | AT-1FF-SEEN |              1226         1227         count 1228,
+                              NOT-EXERCISED                                                       P1 NEXT-ROUTINE 1236
+    F    g3-11 cog-0 (C0)     SAME-AS-FRESH-COG | DIFFERS; CT1 EVENT    1295, 1296   1297, 1298   --
                               | TIMEOUT
-    G    g4-21 setse-restart  SURVIVES | RESET-TO-ZERO | CLEARED-OFF    1376, 1377   1383, 1384   esb, esa's cog 1323
-    I    g4-12 ptr-wrap       WRAP-20 | CARRY-32 / BORROW-32 | OTHER    1441         1442         --
-    J    g4-13 setq2-rdbyte   NO-WRITE | WRITES-D | WRITES-LUT | OTHER  1530, 1531   1532         --
-    K    g4-8 getct-wc skew   IN-STEP | LEADS n | LAGS n                1600         1601         1599 (span, bracket)
-    (G's esa legs at its first leg lines are + and - together: the configured event fires, the other does not.)
+    G    g4-21 setse-restart  SURVIVES | RESET-TO-ZERO | CLEARED-OFF    1490,1494,1504 1492,1506,1508 same cog 1347
+    I    g4-12 ptr-wrap       WRAP-20 | CARRY-32 / BORROW-32 | OTHER    1573         1574         --
+    J    g4-13 setq2-rdbyte   NO-WRITE | WRITES-D | WRITES-LUT | OTHER  1662, 1663   1664         --
+    K    g4-8 getct-wc skew   IN-STEP | LEADS n | LAGS n                1732         1733         1731 (span, bracket)
+    (G: + legs 1490 1494 1504, - legs 1492 1506 1508; the READING line and the lag are measured, not legs.)
     (E's legs run before P1 and P2, so they are judged in every run; D's "waited" is the clock check.)
-    (C's 1015 and 1016 are the Z capture's legs; case 5's Z after the wait is a measured reading, not a leg.)
+    (C's 1039 and 1040 are the Z capture's legs; case 5's Z after the wait is a measured reading, not a leg.)
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
     No pin instruction anywhere.  Locks: none.  Every PASM engine runs in a cog started by COGINIT, writes its
@@ -290,9 +306,10 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-02-cog-core.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: up to about 45 s (arm K waits for two low-CT wraps, 21.5 s each at 200 MHz); about 190
-       report lines (an estimate).  The program ends by printing arm K's "VERDICT g4-8 ..." line, then
-       "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its last line; it then idles.
+    3. Expected run time: up to about 45 s (arm K waits for two low-CT wraps, 21.5 s each at 200 MHz); about 199
+       report lines (an estimate: arm G prints two lines per cycle and a READING line).  The program ends by
+       printing arm K's "VERDICT g4-8 ..." line, then "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.
        No "=== END ===" within the runner's hang limit (set it to 120 s) = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
     5. Pins: NONE.
@@ -346,8 +363,14 @@ CON ' ---- Arm Result Layouts (the engine's result registers, in order) ----
   ' F: cog 0 / never-used cog
   #0, LF_F, LF_NEG, LF_SP, LF_SN, LF_N
   ' G: SETSE restart
-  #0, LGA_P1, LGA_P2, LGA_NEG, LGA_ID, LGA_N
-  #0, LGB_PRE, LGB_1FD, LGB_1FC, LGB_1FE, LGB_POS, LGB_ID, LGB_N
+  ' per action: V = bit n set when the POLLSE1 n NOPs after the action saw the flag, R = bit n set when the POLLSE1
+  ' after a 42-clock settle saw it (trial n = 0..3)
+  #0, LGA_RV, LGA_RR, LGA_WV, LGA_WR, LGA_ID, LGA_N
+  #0, LGB_PRE, LGB_DV, LGB_DR, LGB_CV, LGB_CR, LGB_EV, LGB_ER, LGB_PV, LGB_PR, LGB_ID, LGB_N
+  G_TRIALS          = 4                 ' trials per action, n = 0..3 NOPs between the action and its POLLSE1
+  G_ALL             = %1111
+  G_SETTLE          = 40                ' WAITX before the second poll: 42 clocks, seven times the 6-clock lag seen
+  G_NONE            = G_TRIALS + 1      ' lag value: the flag was not seen by any first poll
   SE_RD1FD          = %0_0001           ' this cog reads LUT %1111111_01 (silicon-doc-text.txt:2246)
   SE_WR1FE          = %0_0110           ' this cog writes LUT %1111111_10 (:2247)
   ' I: PTR wrap
@@ -387,6 +410,7 @@ VAR ' ---- Engine Blocks, Records & Report State ----
   byte lineBuf[LINE_MAX + 1]
   long linePos
   long lineCount                ' report lines sent so far (the closing line states it)
+  long gRdLo, gRdHi, gWrLo, gWrHi       ' arm G: the least and greatest lag seen, for LUT reads and for LUT writes
 
 
 PUB main() | tFirst, fBits, tLimit, tEnd
@@ -1324,8 +1348,93 @@ PRI g_cycle(cfgVal) : bOk | cogA, waitIdx
     say(string("  (esb ran in another cog)"))
     bOk := FALSE
 
+PRI g_cls(vMask, rMask) : clsVal
+' Class of one arm-G action from its four trials: 0 SILENT (no trial saw a flag), 1 FIRES (every trial saw it
+' exactly once, at the first poll or at the settled one), 2 MIXED.
+'
+' @param vMask - bit n: the first poll, n NOPs after the action, saw the flag
+' @param rMask - bit n: the poll after the settle saw it
+' @returns clsVal - the class
+
+  if (vMask | rMask) == 0
+    clsVal := 0
+  elseif (vMask | rMask) == G_ALL and (vMask & rMask) == 0
+    clsVal := 1
+  else
+    clsVal := 2
+
+PRI g_lag(vMask) : lagVal | idx
+' The instruction after the action on which its flag was first visible.
+'
+' @param vMask - bit n: the first poll, n NOPs after the action, saw the flag
+' @returns lagVal - 1..G_TRIALS (the POLLSE1 was that many instructions after the action), or G_NONE
+
+  lagVal := G_NONE
+  repeat idx from G_TRIALS - 1 to 0
+    if (vMask >> idx) & 1
+      lagVal := idx + 1
+
+PRI g_act(vMask, rMask)
+' Append one action's class, lag and masks.
+'
+' @param vMask - first-poll mask
+' @param rMask - settled-poll mask
+
+  ln_s(lookupz(g_cls(vMask, rMask): string("SILENT"), string("FIRES"), string("MIXED")))
+  if g_cls(vMask, rMask) == 1
+    ln_kd(string(" seen at instruction +"), g_lag(vMask))
+  ln_s(string(" (V "))
+  ln_bin(vMask, G_TRIALS)
+  ln_s(string(" R "))
+  ln_bin(rMask, G_TRIALS)
+  ln_c(")")
+
+PRI g_pat() : patVal | c1, c2, c3
+' esb's pattern of fired actions: bit 2 RDLUT $1FD, bit 1 RDLUT $1FC, bit 0 WRLUT $1FE; -1 when one read MIXED.
+'
+' @returns patVal - the pattern
+
+  c1 := g_cls(rv(LGB_DV), rv(LGB_DR))
+  c2 := g_cls(rv(LGB_CV), rv(LGB_CR))
+  c3 := g_cls(rv(LGB_EV), rv(LGB_ER))
+  if c1 == 2 or c2 == 2 or c3 == 2
+    patVal := -1
+  else
+    patVal := c1 << 2 | c2 << 1 | c3
+
+PRI g_note(bWrite, vMask, rMask) | lagVal
+' Fold one firing action's lag into the arm's reading (LUT reads and LUT writes apart).
+'
+' @param bWrite - TRUE for a LUT write
+' @param vMask - first-poll mask
+' @param rMask - settled-poll mask
+
+  if g_cls(vMask, rMask) <> 1
+    return
+  lagVal := g_lag(vMask)
+  if bWrite
+    gWrLo := gWrLo <# lagVal
+    gWrHi := gWrHi #> lagVal
+  else
+    gRdLo := gRdLo <# lagVal
+    gRdHi := gRdHi #> lagVal
+
+PRI g_range(loVal, hiVal)
+' Append a lag range.
+'
+' @param loVal - least lag
+' @param hiVal - greatest lag
+
+  if hiVal == 0
+    ln_s(string("no firing action"))
+  elseif loVal == hiVal
+    ln_kd(string("+"), loVal)
+  else
+    ln_kd(string("+"), loVal)
+    ln_kd(string("..+"), hiVal)
+
 PRI g_print(runIdx, cfgVal)
-' Print one arm-G cycle.
+' Print one arm-G cycle (two lines).
 '
 ' @param runIdx - run
 ' @param cfgVal - the SETSE1 value esa wrote
@@ -1333,55 +1442,71 @@ PRI g_print(runIdx, cfgVal)
   ln_s(string("  run "))
   ln_u(runIdx + 1)
   ln_kh(string(" SETSE1 "), cfgVal)
-  ln_s(string(": esa fires on RDLUT $1FD "))
-  ln_u(rb(@blk2, LGA_P1))
-  ln_s(string(", WRLUT $1FE "))
-  ln_u(rb(@blk2, LGA_P2))
-  ln_s(string(", polled again "))
-  ln_u(rb(@blk2, LGA_NEG))
-  ln_s(string(" ; restarted (cog "))
+  ln_s(string(": esa RDLUT $1FD "))
+  g_act(rb(@blk2, LGA_RV), rb(@blk2, LGA_RR))
+  ln_s(string(" ; WRLUT $1FE "))
+  g_act(rb(@blk2, LGA_WV), rb(@blk2, LGA_WR))
+  ln_out()
+  ln_s(string("         restarted (cog "))
   ln_u(rv(LGB_ID))
   ln_s(string(") flag left "))
   ln_u(rv(LGB_PRE))
-  ln_s(string(", fires on RDLUT $1FD "))
-  ln_u(rv(LGB_1FD))
-  ln_s(string(", RDLUT $1FC "))
-  ln_u(rv(LGB_1FC))
-  ln_s(string(", WRLUT $1FE "))
-  ln_u(rv(LGB_1FE))
-  ln_s(string(", own SETSE1 then $1FD "))
-  ln_u(rv(LGB_POS))
+  ln_s(string(" ; RDLUT $1FD "))
+  g_act(rv(LGB_DV), rv(LGB_DR))
+  ln_s(string(" ; RDLUT $1FC "))
+  g_act(rv(LGB_CV), rv(LGB_CR))
+  ln_s(string(" ; WRLUT $1FE "))
+  g_act(rv(LGB_EV), rv(LGB_ER))
+  ln_s(string(" ; own SETSE1 then $1FD "))
+  g_act(rv(LGB_PV), rv(LGB_PR))
   ln_out()
 
-PRI arm_g() | runIdx, bOk, r1, r2, clsVal, kCls
+PRI arm_g() | runIdx, bOk, bRan, r1, r2, clsVal, kCls
 ' g4 21: two configurations per run; legs; class.
 '
 
 ' Local Variables:
 ' @local runIdx - run
 ' @local bOk - every leg held, every engine reported
-' @local r1 - run-1 pattern ($1FD, $1FC, $1FE as bits 2..0)
+' @local bRan - every engine reported
+' @local r1 - run-1 pattern ($1FD, $1FC, $1FE as bits 2..0; -1 when one action read MIXED)
 ' @local r2 - run-2 pattern
 ' @local clsVal - this run's class
 ' @local kCls - class over runs (9 mixed)
 
   say(string("--- ARM G / g4-21: are a cog's SETSE settings kept across a stop and restart of the same cog? ---"))
-  bOk := TRUE
+  bOk := bRan := TRUE
+  gRdLo := gWrLo := 99
+  gRdHi := gWrHi := 0
   repeat runIdx from 0 to RUNS - 1
     if g_cycle(SE_RD1FD) == FALSE
-      bOk := FALSE
+      bOk := bRan := FALSE
       quit
     g_print(runIdx, SE_RD1FD)
-    r1 := rv(LGB_1FD) << 2 | rv(LGB_1FC) << 1 | rv(LGB_1FE)
-    bOk &= leg(rb(@blk2, LGA_P1) == 1 and rb(@blk2, LGA_P2) == 0 and rb(@blk2, LGA_NEG) == 0, string("+/- leg: esa's $1FD read fires, its $1FE write and a second poll do not"))
-    bOk &= leg(rv(LGB_POS) == 1, string("+ leg: the restarted cog's own SETSE1 then RDLUT $1FD fires"))
+    r1 := g_pat()
+    g_note(FALSE, rb(@blk2, LGA_RV), rb(@blk2, LGA_RR))
+    g_note(FALSE, rv(LGB_DV), rv(LGB_DR))
+    g_note(FALSE, rv(LGB_PV), rv(LGB_PR))
+    bOk &= leg(g_cls(rb(@blk2, LGA_RV), rb(@blk2, LGA_RR)) == 1, {
+}     string("+ leg: esa's $1FD read fires once in each of four trials, at the first poll or after a settle"))
+    bOk &= leg(g_cls(rb(@blk2, LGA_WV), rb(@blk2, LGA_WR)) == 0, {
+}     string("- leg: esa's $1FE write fires nothing in any trial, at either poll"))
+    bOk &= leg(g_cls(rv(LGB_PV), rv(LGB_PR)) == 1, {
+}     string("+ leg: the restarted cog's own SETSE1 then RDLUT $1FD fires once in each trial"))
     if g_cycle(SE_WR1FE) == FALSE
-      bOk := FALSE
+      bOk := bRan := FALSE
       quit
     g_print(runIdx, SE_WR1FE)
-    r2 := rv(LGB_1FD) << 2 | rv(LGB_1FC) << 1 | rv(LGB_1FE)
-    bOk &= leg(rb(@blk2, LGA_P1) == 0 and rb(@blk2, LGA_P2) == 1 and rb(@blk2, LGA_NEG) == 0, string("+/- leg: esa's $1FE write fires, its $1FD read and a second poll do not"))
-    bOk &= leg(rv(LGB_1FD) == 0, string("- leg: after a $1FE-write setting the restarted cog's RDLUT $1FD fires nothing"))
+    r2 := g_pat()
+    g_note(TRUE, rb(@blk2, LGA_WV), rb(@blk2, LGA_WR))
+    g_note(FALSE, rv(LGB_PV), rv(LGB_PR))
+    g_note(TRUE, rv(LGB_EV), rv(LGB_ER))
+    bOk &= leg(g_cls(rb(@blk2, LGA_WV), rb(@blk2, LGA_WR)) == 1, {
+}     string("+ leg: esa's $1FE write fires once in each of four trials, at the first poll or after a settle"))
+    bOk &= leg(g_cls(rb(@blk2, LGA_RV), rb(@blk2, LGA_RR)) == 0, {
+}     string("- leg: esa's $1FD read fires nothing in any trial, at either poll"))
+    bOk &= leg(g_cls(rv(LGB_DV), rv(LGB_DR)) == 0, {
+}     string("- leg: after a $1FE-write setting the restarted cog's RDLUT $1FD fires nothing"))
     if r1 == %100 and r2 == %001
       clsVal := 0
     elseif r1 == %010 and r2 == %010
@@ -1391,6 +1516,13 @@ PRI arm_g() | runIdx, bOk, r1, r2, clsVal, kCls
     else
       clsVal := 3
     kCls := same_cls(kCls, clsVal, runIdx)
+  if bRan
+    ln_s(string("READING g4-21 SETSE1 flag lag (instruction after the LUT access at which POLLSE1 first "))
+    ln_s(string("saw it; +5 = no first poll saw it): LUT read "))
+    g_range(gRdLo, gRdHi)
+    ln_s(string(", LUT write "))
+    g_range(gWrLo, gWrHi)
+    say(string(" -- over every firing action of every run, not gated"))
   if bOk == FALSE
     no_verdict(string("g4-21 setse-restart"))
     return
@@ -2251,31 +2383,89 @@ c0_x            res     1
 { ENGINE G (two images) -- g4 21.  esa: SETSE1 from BK_P1, then its own legs, then stops itself.  esb (started
   by cog 0 in esa's cog): never executes SETSE1 before reading what RDLUT $1FD, RDLUT $1FC and WRLUT $1FE fire;
   then its own SETSE1 #%0_0001 and RDLUT $1FD (+ leg).  No pin; no debug().
+  Each action is run as four trials, n = 0..3.  A trial: the action; n NOPs; POLLSE1 WC (the flag as seen on the
+  (n+1)th instruction after the action, bit n of the V mask); WAITX 40 (42 clocks); POLLSE1 WC again (bit n of the
+  R mask: a flag that came after the first poll, and which this poll clears).  The R poll leaves the flag clear
+  for the next trial.  A flag set once reads V + R = 1 in every trial; none reads 0; a flag seen twice reads 2.
 }
 DAT             org     0               ' ---- Engine G-a: set SETSE1 ----
 esa             rdlong  sa_cfg, ptra[BK_P1]
                 setse1  sa_cfg                  ' clears SE1 (silicon-doc-text.txt:2242)
-                rdlut   sa_x, sa_1fd
+                rdlut   sa_x, sa_1fd            ' RDLUT $1FD, n = 0
                 pollse1                 wc
-                wrc     vga_p1
-                wrlut   sa_x, sa_1fe
+                bitc    vga_rv, #0
+                waitx   sa_settle
                 pollse1                 wc
-                wrc     vga_p2
+                bitc    vga_rr, #0
+                rdlut   sa_x, sa_1fd            ' n = 1
+                nop
                 pollse1                 wc
-                wrc     vga_neg
+                bitc    vga_rv, #1
+                waitx   sa_settle
+                pollse1                 wc
+                bitc    vga_rr, #1
+                rdlut   sa_x, sa_1fd            ' n = 2
+                nop
+                nop
+                pollse1                 wc
+                bitc    vga_rv, #2
+                waitx   sa_settle
+                pollse1                 wc
+                bitc    vga_rr, #2
+                rdlut   sa_x, sa_1fd            ' n = 3
+                nop
+                nop
+                nop
+                pollse1                 wc
+                bitc    vga_rv, #3
+                waitx   sa_settle
+                pollse1                 wc
+                bitc    vga_rr, #3
+                wrlut   sa_x, sa_1fe            ' WRLUT $1FE, n = 0
+                pollse1                 wc
+                bitc    vga_wv, #0
+                waitx   sa_settle
+                pollse1                 wc
+                bitc    vga_wr, #0
+                wrlut   sa_x, sa_1fe            ' n = 1
+                nop
+                pollse1                 wc
+                bitc    vga_wv, #1
+                waitx   sa_settle
+                pollse1                 wc
+                bitc    vga_wr, #1
+                wrlut   sa_x, sa_1fe            ' n = 2
+                nop
+                nop
+                pollse1                 wc
+                bitc    vga_wv, #2
+                waitx   sa_settle
+                pollse1                 wc
+                bitc    vga_wr, #2
+                wrlut   sa_x, sa_1fe            ' n = 3
+                nop
+                nop
+                nop
+                pollse1                 wc
+                bitc    vga_wv, #3
+                waitx   sa_settle
+                pollse1                 wc
+                bitc    vga_wr, #3
                 cogid   vga_id
                 mov     sa_a, ptra
                 add     sa_a, #BK_R0 * 4
                 setq    #LGA_N - 1
-                wrlong  vga_p1, sa_a
+                wrlong  vga_rv, sa_a
                 wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
                 cogstop vga_id
 
 sa_1fd          long    $1FD
 sa_1fe          long    $1FE
-vga_p1          long    0                       ' results, in LGA_* order
-vga_p2          long    0
-vga_neg         long    0
+sa_settle       long    G_SETTLE
+vga_rv          long    0                       ' results, in LGA_* order
+vga_rr          long    0
+vga_wv          long    0
+vga_wr          long    0
 vga_id          long    0
 sa_cfg          res     1
 sa_x            res     1
@@ -2284,19 +2474,127 @@ sa_a            res     1
 DAT             org     0               ' ---- Engine G-b: the restarted cog ----
 esb             pollse1                 wc
                 wrc     vgb_pre
-                rdlut   sb_x, sb_1fd
+                rdlut   sb_x, sb_1fd            ' RDLUT $1FD, n = 0
                 pollse1                 wc
-                wrc     vgb_1fd
-                rdlut   sb_x, sb_1fc
+                bitc    vgb_dv, #0
+                waitx   sb_settle
                 pollse1                 wc
-                wrc     vgb_1fc
-                wrlut   sb_x, sb_1fe
+                bitc    vgb_dr, #0
+                rdlut   sb_x, sb_1fd            ' n = 1
+                nop
                 pollse1                 wc
-                wrc     vgb_1fe
-                setse1  #SE_RD1FD
-                rdlut   sb_x, sb_1fd
+                bitc    vgb_dv, #1
+                waitx   sb_settle
                 pollse1                 wc
-                wrc     vgb_pos
+                bitc    vgb_dr, #1
+                rdlut   sb_x, sb_1fd            ' n = 2
+                nop
+                nop
+                pollse1                 wc
+                bitc    vgb_dv, #2
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_dr, #2
+                rdlut   sb_x, sb_1fd            ' n = 3
+                nop
+                nop
+                nop
+                pollse1                 wc
+                bitc    vgb_dv, #3
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_dr, #3
+                rdlut   sb_x, sb_1fc            ' RDLUT $1FC, n = 0
+                pollse1                 wc
+                bitc    vgb_cv, #0
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_cr, #0
+                rdlut   sb_x, sb_1fc            ' n = 1
+                nop
+                pollse1                 wc
+                bitc    vgb_cv, #1
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_cr, #1
+                rdlut   sb_x, sb_1fc            ' n = 2
+                nop
+                nop
+                pollse1                 wc
+                bitc    vgb_cv, #2
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_cr, #2
+                rdlut   sb_x, sb_1fc            ' n = 3
+                nop
+                nop
+                nop
+                pollse1                 wc
+                bitc    vgb_cv, #3
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_cr, #3
+                wrlut   sb_x, sb_1fe            ' WRLUT $1FE, n = 0
+                pollse1                 wc
+                bitc    vgb_ev, #0
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_er, #0
+                wrlut   sb_x, sb_1fe            ' n = 1
+                nop
+                pollse1                 wc
+                bitc    vgb_ev, #1
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_er, #1
+                wrlut   sb_x, sb_1fe            ' n = 2
+                nop
+                nop
+                pollse1                 wc
+                bitc    vgb_ev, #2
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_er, #2
+                wrlut   sb_x, sb_1fe            ' n = 3
+                nop
+                nop
+                nop
+                pollse1                 wc
+                bitc    vgb_ev, #3
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_er, #3
+                setse1  #SE_RD1FD               ' its own setting: RDLUT $1FD again (+ leg)
+                rdlut   sb_x, sb_1fd            ' n = 0
+                pollse1                 wc
+                bitc    vgb_pv, #0
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_pr, #0
+                rdlut   sb_x, sb_1fd            ' n = 1
+                nop
+                pollse1                 wc
+                bitc    vgb_pv, #1
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_pr, #1
+                rdlut   sb_x, sb_1fd            ' n = 2
+                nop
+                nop
+                pollse1                 wc
+                bitc    vgb_pv, #2
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_pr, #2
+                rdlut   sb_x, sb_1fd            ' n = 3
+                nop
+                nop
+                nop
+                pollse1                 wc
+                bitc    vgb_pv, #3
+                waitx   sb_settle
+                pollse1                 wc
+                bitc    vgb_pr, #3
                 cogid   vgb_id
                 mov     sb_a, ptra
                 add     sb_a, #BK_R0 * 4
@@ -2308,11 +2606,16 @@ esb             pollse1                 wc
 sb_1fd          long    $1FD
 sb_1fc          long    $1FC
 sb_1fe          long    $1FE
+sb_settle       long    G_SETTLE
 vgb_pre         long    0                       ' results, in LGB_* order
-vgb_1fd         long    0
-vgb_1fc         long    0
-vgb_1fe         long    0
-vgb_pos         long    0
+vgb_dv          long    0
+vgb_dr          long    0
+vgb_cv          long    0
+vgb_cr          long    0
+vgb_ev          long    0
+vgb_er          long    0
+vgb_pv          long    0
+vgb_pr          long    0
 vgb_id          long    0
 sb_x            res     1
 sb_a            res     1

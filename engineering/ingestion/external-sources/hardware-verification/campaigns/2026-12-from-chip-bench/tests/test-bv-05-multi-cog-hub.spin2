@@ -237,6 +237,19 @@
        control   the time lock.  The FIFO's priority (SD:3005) is seen only through the stretch; EF-143 (a FIFO
                  drawn by the streamer delays SETQ block moves) is extended here to a RDFAST start burst and
                  single accesses, an extension; neither the stretch nor arm A's count gates.
+       detail    (added at the re-run; printed only, gates nothing, changes no outcome).  The first run's RF - leg
+                 (aligned RDLONG X and RDWORD X after the same RDFAST) read MIXED once on pair (1,2) and once on
+                 (2,1) per row, at trial 0 (CT phase 0, dcmd -56), before any write, returning $0000_E424 = F, the
+                 FIFO's start address (bench/logs/headless_261215-160312.log, analysis/BV-05.md section 3); the
+                 cause is not known and no fix is guessed.  The source shows no plain defect behind it (the block's
+                 16 parameters match the engine's registers; X..X+7 is zeroed before every run; F..F+63 lies in
+                 the program's own FIFO buffer, apart from X; r_v0 is written by the RDLONG before it is stored).
+                 Per variant the program now prints, for each - leg, the + leg and each case: the MIXED reads at
+                 trial 0 of a run (all pairs and runs); the MIXED reads per CT phase (run 1, all pairs); and logged
+                 reads with pair, run, trial index, CT phase, dcmd and value, at most 6 each: a - leg logs every
+                 MIXED read, a case and the + leg the first beyond trial 0.  A re-run can then show whether the
+                 RF - leg's MIXED reads are only at trial 0, only on pairs (1,2) and (2,1), only after RDFAST, and
+                 whether trials beyond 0 carry F in the cases.
        not excluded: where the stretch lies: a delay before the first part (the access waiting to land whole)
                  is not told from a gap between the parts that no read caught; the stretch is timing only; a FIFO
                  drawn continuously (by the streamer or hub execution; none runs: no pins); FIFO starts in slices
@@ -302,13 +315,13 @@
 
   ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
     arm  row                       outcomes                                  + leg line   - leg line   controls line
-    A    VO-J-063                  SEEN-SPLIT | NOT-SEEN-GAP-<G>+ |          1170         1171         1264
+    A    VO-J-063                  SEEN-SPLIT | NOT-SEEN-GAP-<G>+ |          1206         1207         1300
                                    INCONCLUSIVE, per form and case
-    A2   VO-J-063 (FIFO load)      SEEN-SPLIT | NOT-SEEN-STRETCHED |         1477, 1479   1482         1550
-                                   INCONCLUSIVE, per variant and case
-    W    g4-17 block-write-vis.    STAGGERED | TOGETHER | OTHER              1812         1815         1816
-    R    g4-19 block-read-mid-wr.  STAGGERED | TOGETHER | OTHER              1814         1815         1816
-    T    g4-18 two-cogs-one-long   SLOT-ORDER | START-ORDER | INCONCLUSIVE   2005         2006         2007
+    A2   VO-J-063 (FIFO load)      SEEN-SPLIT | NOT-SEEN-STRETCHED |         1574, 1576   1579         1648
+                                   INCONCLUSIVE, per variant and case        (detail print: a2_dump)
+    W    g4-17 block-write-vis.    STAGGERED | TOGETHER | OTHER              1910         1913         1914
+    R    g4-19 block-read-mid-wr.  STAGGERED | TOGETHER | OTHER              1912         1913         1914
+    T    g4-18 two-cogs-one-long   SLOT-ORDER | START-ORDER | INCONCLUSIVE   2103         2104         2105
 
   RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
     No pin instruction anywhere.  No lock is taken (a -d build holds lock 15 for the debugger, EF-218).  No
@@ -331,10 +344,11 @@
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-05-multi-cog-hub.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
     3. Expected run time: about 20-75 s (cog 0 classifies about 430,000 trials in Spin2; an estimate); about
-       160-280 report lines (an estimate).  The program ends by printing arm T's "VERDICT g4-18 ..." line, then
-       "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its last line; it then idles.
-       Worst case, every wait running to its limit: each arm stops at its first run that does not report
-       (2 x 100 ms), so failures add under 2 s; hang limit 180 s: no "=== END ===" within 180 s = a hang.
+       160-380 report lines (an estimate; the A2 detail adds up to about 100).  The program ends by printing
+       arm T's "VERDICT g4-18 ..." line, then "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.  Worst case, every wait running to its limit: each arm
+       stops at its first run that does not report (2 x 100 ms), so failures add under 2 s;
+       hang limit 180 s: no "=== END ===" within 180 s = a hang.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
     5. Pins: NONE.
 }
@@ -392,6 +406,8 @@ CON ' ---- Arm A: VO-J-063 ----
   A_CASES           = 4
   #0, CL_OLD, CL_NEW, CL_MIX
   #0, AF_PAIR, AF_PH, AF_DCMD, AF_DM, AF_V0, AF_V1, AF_N
+  XL_CAP            = 6                 ' arm A2: MIXED reads logged per combination (printed only)
+  #0, XF_PAIR, XF_RUN, XF_TRIAL, XF_PH, XF_DCMD, XF_V0, XF_V1, XF_N
   #0, AV_NA, AV_NONE, AV_INC, AV_GAP, AV_RUNS, AV_SPLIT
 
 CON ' ---- Arm A2: VO-J-063 under a FIFO load ----
@@ -462,6 +478,11 @@ VAR ' ---- Engine Blocks, Tables, Buffers & Report State ----
   long aMix[A_CMAX * PAIRS]             ' arms A, A2: run 1's MIXED reads per combination and pair
   long aCross[A_CMAX], aRep[A_CMAX], aEvery[A_CMAX]
   long aFirst[A_CMAX * AF_N]            ' arms A, A2: the first MIXED read per combination
+  long xLog[A_CMAX * XL_CAP * XF_N]     ' arm A2 detail: logged MIXED reads (a - leg: every one; else beyond trial 0)
+  long xCnt[A_CMAX]                     '   how many are logged per combination
+  long xT0[A_CMAX]                      '   MIXED reads at trial 0 of a run, all pairs and runs
+  long aPh[A_CMAX * PHASES]             '   MIXED reads per CT phase (i mod 8), run 1, all pairs
+  long curRun                           ' arms A, A2: the run in progress (0 or 1)
   long aCls[A_ALLFORMS * A_CASES]       ' arms A, A2: the class per form and case
   long aBase[A_COMBOS]                  ' arm A's MIXED reads per combination, all pairs, when both runs agree; else -1
   long aBaseCr[A_COMBOS]                ' arm A's straddle per combination (kept for A2)
@@ -987,7 +1008,7 @@ PRI a_run(cIdx, pIdx) : bOk
   blkR[BK_FADDR] := fBase
   bOk := go(pairW[pIdx], @eww, pairR[pIdx], @err, curNT, curND)
 
-PRI a_scan(cIdx, pIdx) : nMix, bCross | trialIdx, dIdx, phIdx, tI, sW, sR, v0, v1, cls, pF, ld, sL, dur, kIdx
+PRI a_scan(cIdx, pIdx) : nMix, bCross | trialIdx, dIdx, phIdx, tI, sW, sR, v0, v1, cls, pF, ld, sL, dur, kIdx, pL
 ' Classify one run's trials; tally the lock; keep the first MIXED read; tally the timed cog's e - s.
 '
 ' @param cIdx - the combination
@@ -1010,6 +1031,7 @@ PRI a_scan(cIdx, pIdx) : nMix, bCross | trialIdx, dIdx, phIdx, tI, sW, sR, v0, v
 ' @local sL - the timed cog's s
 ' @local dur - its e - s
 ' @local kIdx - its s mod 8
+' @local pL - the logged MIXED read's record
 
   nMix := 0
   pF := @aFirst[cIdx * AF_N]
@@ -1040,6 +1062,20 @@ PRI a_scan(cIdx, pIdx) : nMix, bCross | trialIdx, dIdx, phIdx, tI, sW, sR, v0, v
     cls := cls_of(v0, v1)
     grid[phIdx * curND + dIdx] := cls
     if cls == CL_MIX
+      if trialIdx == 0
+        xT0[cIdx]++
+      if curRun == 0
+        aPh[cIdx * PHASES + phIdx]++
+      if (a_col(cIdx, AC_ROLE) == RO_NEG or trialIdx > 0) and xCnt[cIdx] < XL_CAP
+        pL := @xLog[(cIdx * XL_CAP + xCnt[cIdx]) * XF_N]
+        long[pL][XF_PAIR] := pIdx
+        long[pL][XF_RUN] := curRun
+        long[pL][XF_TRIAL] := trialIdx
+        long[pL][XF_PH] := phIdx
+        long[pL][XF_DCMD] := curROff + dIdx - curWOff
+        long[pL][XF_V0] := v0
+        long[pL][XF_V1] := v1
+        xCnt[cIdx]++
       if long[pF][AF_PAIR] < 0
         long[pF][AF_PAIR] := pIdx
         long[pF][AF_PH] := phIdx
@@ -1340,6 +1376,9 @@ PRI a_all() : bOk | cIdx, pIdx, runIdx, nMix, bCr
   longfill(@dMin, POSX, A_CMAX * PAIRS * PHASES)
   longfill(@dMax, NEGX, A_CMAX * PAIRS * PHASES)
   longfill(@aMix, 0, A_CMAX * PAIRS)
+  longfill(@xCnt, 0, A_CMAX)
+  longfill(@xT0, 0, A_CMAX)
+  longfill(@aPh, 0, A_CMAX * PHASES)
   bOk := TRUE
   repeat cIdx from 0 to curN - 1
     a_expect(cIdx)
@@ -1349,6 +1388,7 @@ PRI a_all() : bOk | cIdx, pIdx, runIdx, nMix, bCr
     aFirst[cIdx * AF_N + AF_PAIR] := -1
     repeat pIdx from 0 to PAIRS - 1
       repeat runIdx from 0 to A_RUNS - 1
+        curRun := runIdx
         if a_run(cIdx, pIdx) == FALSE
           bOk := FALSE
           quit
@@ -1453,6 +1493,63 @@ PRI a2_unl(form, caseIdx) : nBase, bHave | cIdx
       nBase := -1
     bHave := bLost == FALSE and aCross[cIdx]
 
+PRI a2_dump(form) | k, cIdx, idx, pL, role, phIdx
+' Print arm A2's MIXED-read detail for one variant, printed only (no leg, no outcome): per combination (both
+' - legs, the + leg, the four cases) the MIXED reads at trial 0 of a run, the MIXED reads per CT phase (run 1, all
+' pairs), and the logged reads, each with its pair, run, trial index, CT phase, dcmd and value.  A - leg logs every
+' MIXED read (cap XL_CAP); a case or the + leg logs the first reads beyond trial 0 (cap XL_CAP).
+'
+' @param form - F_WF or F_RF
+
+' Local Variables:
+' @local k - the combination's position in the dump
+' @local cIdx - the combination
+' @local idx - logged read
+' @local pL - its record
+' @local role - the combination's role
+' @local phIdx - CT phase
+
+  ln_s(string("  MIXED-read detail, variant "))
+  a_form_name(form)
+  ln_kd(string(" (printed only, no leg or outcome; a - leg: every MIXED read, a case or the + leg: those beyond trial 0, at most "), XL_CAP)
+  say(string(" each):"))
+  repeat k from 0 to 6
+    if k == 0
+      cIdx := a_find(form, RO_NEG, 0)
+    elseif k == 1
+      cIdx := a_find(form, RO_NEG, 3)
+    elseif k == 2
+      cIdx := a_find(form, RO_POS, 0)
+    else
+      cIdx := a_find(form, RO_CASE, k - 3)
+    role := a_col(cIdx, AC_ROLE)
+    ln_s(string("    "))
+    if role == RO_CASE
+      a_case_name(form, a_col(cIdx, AC_CASE))
+    elseif role == RO_POS
+      ln_s(string("+ leg: bytes one by one"))
+    else
+      ln_kd(string("- leg: aligned access, X + "), a_col(cIdx, AC_ROFF) + a_col(cIdx, AC_WOFF))
+    ln_kd(string(": MIXED at trial 0 of a run (all pairs and runs) "), xT0[cIdx])
+    ln_s(string("; per CT phase 0..7, run 1, all pairs:"))
+    repeat phIdx from 0 to PHASES - 1
+      ln_kd(string(" "), aPh[cIdx * PHASES + phIdx])
+    ln_kd(string("; logged "), xCnt[cIdx])
+    if xCnt[cIdx] == XL_CAP
+      ln_s(string(" (cap reached)"))
+    ln_out()
+    repeat idx from 0 to xCnt[cIdx] - 1
+      pL := @xLog[(cIdx * XL_CAP + idx) * XF_N]
+      ln_kd(string("      read "), idx + 1)
+      ln_kd(string(": pair ("), pairW[long[pL][XF_PAIR]])
+      ln_kd(string(","), pairR[long[pL][XF_PAIR]])
+      ln_kd(string("), run "), long[pL][XF_RUN] + 1)
+      ln_kd(string(", trial "), long[pL][XF_TRIAL])
+      ln_kd(string(", CT phase "), long[pL][XF_PH])
+      ln_kd(string(", dcmd "), long[pL][XF_DCMD])
+      ln_kh(string(", read "), long[pL][XF_V0])
+      ln_out()
+
 PRI a2_form(form, bLock) | posIdx, caseIdx, cIdx, rIdx, bF, lvl, nBase, bHave
 ' One FIFO-loaded variant's legs and its verdict per case.
 '
@@ -1527,6 +1624,7 @@ PRI a2_form(form, bLock) | posIdx, caseIdx, cIdx, rIdx, bF, lvl, nBase, bHave
       say(string("INCONCLUSIVE - no MIXED read; stretched below one turn: a gap of 2..8 clocks is visible to some cog pairs only (D2)"))
     else
       say(string("INCONCLUSIVE - no MIXED read, and the FIFO load never stretched the crossing access past the aligned one: its parts were not pushed apart (D2)"))
+  a2_dump(form)
 
 PRI arm_a2() | bOk, bLock
 ' VO-J-063 under a FIFO load: the writer's (WF) or the reader's (RF) own FIFO started 2 clocks before its access.

@@ -195,12 +195,18 @@
                  pad and P8's own IN at 1 in all 128 samples, every run: at the point of the write the pin was off
                  (SD:3862), a plain pin whose DIR enables OUT (SD:3784-3787).  With the + leg it shows a write kept
                  there would have been seen.  Without D2: INCONCLUSIVE.
-       conditions per variant, two rows, each also printed as a SUB-READING with its class; neither is a leg.
+       conditions per variant, three rows, each also printed as a SUB-READING with its class; none is a leg.
                  WRPIN A row: prelude, the write, WRPIN A (a write in reset with the mode set, then WRPIN A):
                  WRPIN-A-KEPT-X-AND-Y (PERIOD-4) / WRPIN-A-CHANGED-X-OR-Y (the class printed).  Off-step row:
                  prelude, WRPIN #0, no write, WRPIN A, the same off-then-A transition as the arm row (variant Y:
                  X 1, Y $1000_0000, PERIOD-16 if kept; variant X: X 2, Y $4000_0000, PERIOD-8 if kept):
-                 KEPT-PRELUDE-VALUE / NO-OUTPUT (FLAT-0) / OTHER (the class printed).  Both rows run as gating
+                 KEPT-PRELUDE-VALUE / NO-OUTPUT (FLAT-0) / OTHER (the class printed).  Trailing-write row (added at
+                 the re-run, the arm row's matching control): prelude, the write, WRPIN A, then the other
+                 parameter's write (variant Y: WXPIN 1; X: WYPIN $4000_0000), no WRPIN #0: TRAILING-WRITE-KEPT-WRITE
+                 (PERIOD-4) / TRAILING-WRITE-CHANGED-X-OR-Y (the class printed).  It differs from the arm row only by
+                 the missing WRPIN #0, so a chip in which the trailing write re-latched the other parameter shows
+                 there; read as PERIOD-4 it shows the arm row's loss needs the off step.  Not PERIOD-4 makes
+                 WRITE-NOT-IN-FORCE and OTHER INCONCLUSIVE, naming it.  All three rows run as gating
                  rows, and their capture controls join the variant's control (below), so a failed capture there
                  reads NO VERDICT, never INCONCLUSIVE.
        + leg     WRPIN A, WXPIN x0 and WYPIN y0, then the write, all in reset, no WRPIN after (four steps):
@@ -212,8 +218,8 @@
                  last WRPIN sets the period whatever WRPIN #0 or WRPIN A did to either, so FLAT-0 stays reachable
                  in the arm row.
        control   P9 reads the prelude's period, and P8's pad reads 0 before the enable, in the arm, + and - rows
-                 and both condition rows of the variant (each row's last WRPIN is A, TT %01: the low reset output,
-                 SD:3797, :4014; P9 is set WRPIN, then X, then Y, SD:3854).
+                 and the three condition rows of the variant (each row's last WRPIN is A, TT %01: the low reset
+                 output, SD:3797, :4014; P9 is set WRPIN, then X, then Y, SD:3854).
        not excluded: modes other than NCO frequency; a write given to an off pin with DIR high; values other
                  than those run; and a residual the conditions cannot reach: a value written while the pin is off
                  cannot be separated from one WRPIN A clears.  If WRPIN A, from off, cleared only a value written
@@ -322,6 +328,18 @@
      4, Y 40 (160 clocks high, then IN, SD:3978, :3982; Y is zeroed in reset, SD:3984): AKPIN 120, r1 132, r3 300.
      Repository ($0000_0002, SD:3912-3918): WXPIN $1234_5678 at 96, which raises IN (SD:3916), and $9ABC_DEF0 in
      the slot 16 before r3, which raises it again.  NCO - leg row: AKPIN 120, r1 132, r3 200 (fixed clocks).
+     Preset (added at the re-run).  The first run's NCO - leg row read $9ABC_DEF0 in all five reads, the long the
+     repository row had written before it, so its r1 = r2 was vacuous and its phase-write sub-reading read a stale
+     register; the pulse and PWM rows read their predecessors' values too.  Now every E row's engine, before the
+     row's script, reads P8's result register (RQPIN, what the previous row left: found), writes the row's own
+     preset into it (WRPIN repository mode, DIRH, WXPIN, DIRL; SD:3914) and reads it back (taken).  Presets
+     differ per row ($C0DE_0001 NCO, _0002 PWM, _0003 pulse, _0004 repository, _0005 NCO - leg) and no row writes
+     or produces them.  Control: the NCO row's r1 differs from its preset (the row overwrote it).  Printed only,
+     per row, as SUB-READING "result register survival": found, preset, read back, which of r1..r5 equal the
+     preset, whether r1 differs.  A value found at the row's start is carried across the previous row's DIRL and
+     WRPIN #0, its cog stop and this cog's DIRL and WRPIN #0; a preset seen in r1..r5 is carried across the row's
+     own WRPIN of its mode, its X / Y writes and DIRH (and across DIRL in r4, r5).  WXPIN is ignored in reset
+     (SD:3918), so the pin is enabled for the write (TT %00: output off, SD:3796); `taken` is still read.
      What is decided.  NCO frequency only, on its own - leg and control and an instrument + leg (its three rows
      run first, as the arm's gating rows).  PWM sawtooth and pulse are a printed sub-reading, with no verdict and
      no leg: SD:3966-3985 and SD:4053-4068 state only how X and Y are used and what reset does, and no source
@@ -410,28 +428,30 @@
 
   ARM TABLE  (where each leg and control is judged; D2 = the decision lines that read it)
     arm  row                         outcomes                                  + leg  - leg  control / D2
-    K    capture first               (a gate, no reading)                      1552   1556   1560
-         K single (C's marker)       (a gate for arm C)                                      1573
-    A    g5 25 WRPIN D[0] = 1        MODE-NOT-WRITTEN | MODE-WRITTEN | OTHER   1636   1637   1632 / 1638
-    B    g3 18 off pin, Y and X      WRITE-IN-FORCE | WRITE-NOT-IN-FORCE |     1850   1851   1847 / 1835
-                                     OTHER, per variant                        1855   1856   (X variant)
-                                     (conditions 1858, 1859, read at 1868; their capture controls in 1847)
-    C    g3 25 acknowledge to IN     lag: UNIFORM-LAG | LAG-DIFFERS;           2109   2111   2106 / 1995
-                                     poll: LOW-AT-DOCUMENTED-POLL |            (steps 1983, read at 2127)
+    K    capture first               (a gate, no reading)                      1588   1588   1588
+         K single (C's marker)       (a gate for arm C)                                      1603
+    A    g5 25 WRPIN D[0] = 1        MODE-NOT-WRITTEN | MODE-WRITTEN | OTHER   1663   1664   1662 / 1665
+    B    g3 18 off pin, Y and X      WRITE-IN-FORCE | WRITE-NOT-IN-FORCE |     1896   1897   1895 / 1881
+                                     OTHER, per variant                        1901   1902   (X variant 1900)
+                                     (conditions 1904-1906, read at 1915; their capture controls in 1895)
+    C    g3 25 acknowledge to IN     lag: UNIFORM-LAG | LAG-DIFFERS;           2159   2161   2156 / 2035
+                                     poll: LOW-AT-DOCUMENTED-POLL |            (steps c_res 2024)
                                      LOW-ONLY-AFTER-DOCUMENTED-POLL | MIXED
-    D    g5 3 same-mode WRPIN        SAME-MODE-WRPIN-NO-RESTART |              2343   2346   2336 / 2279
-                                     SAME-MODE-WRPIN-RESTARTS |                (fall steps 2289;
-                                     SAME-MODE-WRPIN-STOPS | OTHER | MIXED     pad-compare step 2349)
-    E    g2 22 NCO frequency         MOVES-BETWEEN-RISES | HELD-BETWEEN-RISES  2638   2642   2644 / 2650
+    D    g5 3 same-mode WRPIN        SAME-MODE-WRPIN-NO-RESTART |              2393   2396   2391 / 2328
+                                     SAME-MODE-WRPIN-RESTARTS |                (fall steps d_cls 2310;
+                                     SAME-MODE-WRPIN-STOPS | OTHER | MIXED     pad-compare step 2397)
+    E    g2 22 NCO frequency         MOVES-BETWEEN-RISES | HELD-BETWEEN-RISES  2750   2751   2755 / 2760
                                      | CONSTANT                                (+ leg: instrument, repository)
-         g2 22 PWM saw, pulse        printed sub-reading, no verdict           none   none   none / prints 2593, 2595
-         g2 22 NCO phase write       printed sub-reading, no verdict           none   none   none / prints 2670
+         g2 22 PWM saw, pulse        printed sub-reading, no verdict           none   none   none / prints 2702, 2704
+         g2 22 phase write, survival printed sub-readings, no verdict          none   none   none / 2780, 2790
 
   RIG  (BARE BOARD -- P8..P11, NOTHING ATTACHED)
     P8 the smart pin under test; P9 its reference or a plain marker; P10 and P11 in no smart mode with A = relative
     -2 and DIR low, inputs only.  Every engine starts with DIRL and WRPIN #0 of P8..P11 (CSV:373, :241, D[10:6] and
     S[10:6] ranges) and the monitors' word, so no pin state from an earlier row or program is used except the
-    smart pins' X and Y: every row writes in reset each X and Y its mode reads while running, except where the
+    smart pins' X and Y, and P8's result register (the first run found it survives DIRL, WRPIN #0 and a cog
+    restart; arm E now sets it deliberately, and reads what it found, before each E row): every row writes in
+    reset each X and Y its mode reads while running, except where the
     mode sets it in reset (pulse zeroes Y, SD:3984) or the row writes it at 96 by design (C's and E's raises, the
     repository's long, which is not read before; arm E's NCO and PWM rows write the same Y in reset and at 96).
     So no stale value from an earlier row runs between the enable at 64 and the raise at 96.  Every engine ends
@@ -445,7 +465,7 @@
     the poll), or the poll itself (at most 100 passes of TESTP and DJNZ); the targets rise along the sequence with
     at least 5 clocks to spare after the work between them; a missed target would wait a CT wrap, which cog 0's
     100 ms limit ends.  A sub-reading row (A's live write; C's set 7; E's PWM and pulse rows) runs after its
-    arm's gating rows, and its own loss stops no gate.  B's four condition rows and E's repository and NCO - leg
+    arm's gating rows, and its own loss stops no gate.  B's six condition rows and E's repository and NCO - leg
     rows are gating rows.
     Streamer: every engine starts with XSTOP, SETXFRQ $8000_0000 (SD:1296), POLLXFI, POLLXMT and POLLXRO (the
     flags survive COGINIT, EF-149, EF-216), and ends with XSTOP after a drain, then RDFAST, which waits for the
@@ -459,8 +479,8 @@
   HOW TO RUN
     1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-09-smart-pin-writes.spin2
     2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
-    3. Expected run time: under 15 s, about 5 s estimated (82 rows, 246 engine runs, each a 1,024-sample capture
-       reduced by cog 0); about 141 report lines (an estimate).  The program ends by printing arm E's last
+    3. Expected run time: under 15 s, about 5 s estimated (84 rows, 252 engine runs, each a 1,024-sample capture
+       reduced by cog 0); about 150 report lines (an estimate).  The program ends by printing arm E's last
        sub-reading line, then "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its last
        line; it then idles.  Worst case, every engine failing to report: each arm stops at its first lost gating
        engine (6 x 100 ms) and each sub-reading row may lose one more (8 x 100 ms), about 1.4 s; hang limit 60 s:
@@ -566,20 +586,27 @@ CON ' ---- Words ----
   REPO_VACK         = $1234
   REPO_V1           = $1234_5678
   REPO_V2           = $9ABC_DEF0
+  PSV_NCO           = $C0DE_0001        ' arm E presets, one per row, none a value any E row writes or produces
+  PSV_PWM           = $C0DE_0002
+  PSV_PULSE         = $C0DE_0003
+  PSV_REPO          = $C0DE_0004
+  PSV_NL            = $C0DE_0005
 
 CON ' ---- Engine Block and Results ----
   ' hub block the engine reads and writes (PTRA = the block); BK_DONE is its last write
   #0, BK_DONE, BK_KIND, BK_ADDR, BK_TEN, BK_TRS, BK_TPRE, BK_TMK, BK_MK, BK_TACT, BK_TW, BK_G2, BK_GW
   #12, BK_IE, BK_IR, BK_IM, BK_IA, BK_IB, BK_RVAL, BK_AVAL, BK_W9, BK_X9, BK_Y9, BK_TY, BK_TAK, BK_TR1, BK_TR3
-  #26, BK_SPN, BK_PL, BK_SCN, BK_SC0    ' the script's pin operand (P8, or P8..P9); 1 = an E row placed by its poll
+  #26, BK_SPN, BK_PL, BK_SCN, BK_PSV, BK_SC0    ' the script's pin operand (P8, or P8..P9); 1 = an E row placed by its poll;
+                                                ' BK_PSV: an E row's preset (0 = none), put in P8's result register first
   SC_MAX            = 8                 ' script steps (op, value) for P8, run in reset
   SC_LONGS          = 2 * SC_MAX
   NPAR              = BK_SC0 + SC_LONGS - 1     ' parameter longs, BK_KIND on
   BK_R0             = BK_SC0 + SC_LONGS         ' first result long
-  ' result longs: eight from the engine, seven capture features from cog 0 (R_F6 is used by arm E only)
-  #0, R_PRE, R_PST, R_V1, R_V2, R_V3, R_V4, R_V5, R_FL, R_F0, R_F1, R_F2, R_F3, R_F4, R_F5, R_F6
-  RN                = 15
-  NRES_E            = 8
+  ' result longs: ten from the engine (R_LF, R_PB: arm E's result register as the row found it, and after its
+  ' preset), seven capture features from cog 0 (R_F6 is used by arm E only)
+  #0, R_PRE, R_PST, R_V1, R_V2, R_V3, R_V4, R_V5, R_FL, R_LF, R_PB, R_F0, R_F1, R_F2, R_F3, R_F4, R_F5, R_F6
+  RN                = 17
+  NRES_E            = 10
   BK_LONGS          = BK_R0 + RN
   OR_NOXFI          = %0001             ' R_FL bit 0: the capture did not run out
   OR_MASK           = %0001
@@ -614,7 +641,7 @@ CON ' ---- Rows ----
   R_AARMO           = R_ACTL + 4
   R_ALIVE           = R_ACTL + 5
   R_B0              = R_ACTL + 6        ' variant v: R_B0 + v * BR_N + kind
-  #0, BR_ARM, BR_POS, BR_NEG, BR_WA, BR_OFF, BR_N       ' BR_WA, BR_OFF: the condition rows of the readings
+  #0, BR_ARM, BR_POS, BR_NEG, BR_WA, BR_OFF, BR_TW, BR_N       ' BR_WA, BR_OFF, BR_TW: the condition rows
   #0, BV_Y, BV_X
   R_BD2             = R_B0 + 2 * BR_N
   R_C0              = R_BD2 + 1         ' set s: R_C0 + s * CK_N + kind
@@ -1740,7 +1767,7 @@ PRI b_pre(varIdx) : cls
     cls := CL_F8
 
 PRI b_sub(varIdx) | rIdx
-' Print a variant's two condition rows as sub-readings: what WRPIN A in reset left of a write made before it
+' Print a variant's three condition rows as sub-readings: what WRPIN A in reset left of a write made before it
 ' (BR_WA), and what WRPIN #0 then WRPIN A left of the prelude (BR_OFF).  Each is a condition of the variant's
 ' WRITE-NOT-IN-FORCE and OTHER, never a leg.
 '
@@ -1773,8 +1800,19 @@ PRI b_sub(varIdx) | rIdx
     ln_s(string("OTHER - P8 read "))
     ln_cls(cls8(rIdx))
     ln_out()
+  rIdx := b_idx(varIdx, BR_TW)
+  ln_s(lookupz(varIdx: string("SUB-READING g3-18 Y"), string("SUB-READING g3-18 X")))
+  ln_s(string(" (a condition of WRITE-NOT-IN-FORCE and OTHER, not a leg): prelude, the write, WRPIN A, the other parameter's write, no WRPIN #0: "))
+  if (agree(rIdx, R_F0) and agree(rIdx, R_F1)) == FALSE
+    say(string("not read (runs differ, or the row did not run)"))
+  elseif cls8(rIdx) == CL_F4
+    say(string("TRAILING-WRITE-KEPT-WRITE"))
+  else
+    ln_s(string("TRAILING-WRITE-CHANGED-X-OR-Y - P8 read "))
+    ln_cls(cls8(rIdx))
+    ln_out()
 
-PRI arm_b() | varIdx, kind, rA, bCtl, bPos, bNeg, bD2, bWa, bOff, cA
+PRI arm_b() | varIdx, kind, rA, bCtl, bPos, bNeg, bD2, bWa, bOff, bTw, cA
 ' Run arm B and print its verdicts, one per variant.
 '
 
@@ -1788,6 +1826,7 @@ PRI arm_b() | varIdx, kind, rA, bCtl, bPos, bNeg, bD2, bWa, bOff, cA
 ' @local bD2 - the D2 row read P8 high throughout
 ' @local bWa - the variant's WRPIN A row read PERIOD-4 in every run
 ' @local bOff - the variant's off-step row read the prelude's period in every run
+' @local bTw - the variant's trailing-write row read PERIOD-4 in every run
 ' @local cA - the arm row's class
 
   if arm_start(string("B  g3 18 WYPIN / WXPIN to P8 off: prelude NCO freq, x0, y0 in reset; WRPIN #0; the write; WRPIN NCO freq; the other parameter again; P9 the prelude; one DIRH of both"))
@@ -1821,6 +1860,11 @@ PRI arm_b() | varIdx, kind, rA, bCtl, bPos, bNeg, bD2, bWa, bOff, cA
     p_sc(OP_WRPIN, 0)
     p_sc(OP_WRPIN, NCOF_WORD)
     rr(b_idx(varIdx, BR_OFF))
+    b_set(varIdx)
+    b_write(varIdx)
+    p_sc(OP_WRPIN, NCOF_WORD)
+    b_other(varIdx)
+    rr(b_idx(varIdx, BR_TW))
   sig_line(string("Y arm: prelude, WRPIN #0, WYPIN $4000_0000, WRPIN A, WXPIN 1"), b_idx(BV_Y, BR_ARM))
   sig_line(string("Y + leg: prelude, WYPIN $4000_0000"), b_idx(BV_Y, BR_POS))
   sig_line(string("Y - leg: prelude, WRPIN #0, WYPIN $4000_0000, WRPIN A, WXPIN 1, WYPIN $1000_0000"), b_idx(BV_Y, BR_NEG))
@@ -1832,6 +1876,8 @@ PRI arm_b() | varIdx, kind, rA, bCtl, bPos, bNeg, bD2, bWa, bOff, cA
   sig_line(string("condition Y, off step: prelude, WRPIN #0, no write, WRPIN A"), b_idx(BV_Y, BR_OFF))
   sig_line(string("condition X, WRPIN A: prelude, WXPIN 1, WRPIN A"), b_idx(BV_X, BR_WA))
   sig_line(string("condition X, off step: prelude, WRPIN #0, no write, WRPIN A"), b_idx(BV_X, BR_OFF))
+  sig_line(string("condition Y, trailing write: prelude, WYPIN $4000_0000, WRPIN A, WXPIN 1 (no WRPIN #0)"), b_idx(BV_Y, BR_TW))
+  sig_line(string("condition X, trailing write: prelude, WXPIN 1, WRPIN A, WYPIN $4000_0000 (no WRPIN #0)"), b_idx(BV_X, BR_TW))
   bD2 := agree(R_BD2, R_F0) and agree(R_BD2, R_F5) and rv(R_BD2, R_F0) == SIG_N and rv(R_BD2, R_F5) == SIG_N
   ln_s(string("  D2: the off pin, enabled with OUT high, read 1 on its pad and its own IN in all 128 samples, every run (SD:3862, :3784-3787): "))
   if bD2
@@ -1843,20 +1889,21 @@ PRI arm_b() | varIdx, kind, rA, bCtl, bPos, bNeg, bD2, bWa, bOff, cA
   repeat varIdx from BV_Y to BV_X
     rA := b_idx(varIdx, BR_ARM)
     bCtl := TRUE
-    repeat kind from BR_ARM to BR_OFF
+    repeat kind from BR_ARM to BR_TW
       bCtl &= is9(b_idx(varIdx, kind), b_pre(varIdx)) and low_before(b_idx(varIdx, kind))
     if varIdx == BV_Y
-      bCtl := leg(bCtl, string("control Y: P9 PERIOD-16 and P8's pad 0 before the enable in the arm, + and - rows and both condition rows (their captures join the control)"))
+      bCtl := leg(bCtl, string("control Y: P9 PERIOD-16 and P8's pad 0 before the enable in the arm, + and - rows and the three condition rows (their captures join the control)"))
       bPos := leg(is8(b_idx(varIdx, BR_POS), CL_F4), string("+ leg Y: WYPIN written last in reset, after WRPIN A, x0 and y0, in force: P8 PERIOD-4 (SD:3718-3719, :3854; EF-011 test61)"))
       bNeg := leg(is8(b_idx(varIdx, BR_NEG), CL_F16), string("- leg Y: the prelude's X and Y written last in reset, P8 PERIOD-16 (SD:3718-3719, :3854)"))
       verdict_of(string("g3-18 B-Y"))
     else
-      bCtl := leg(bCtl, string("control X: P9 PERIOD-8 and P8's pad 0 before the enable in the arm, + and - rows and both condition rows (their captures join the control)"))
+      bCtl := leg(bCtl, string("control X: P9 PERIOD-8 and P8's pad 0 before the enable in the arm, + and - rows and the three condition rows (their captures join the control)"))
       bPos := leg(is8(b_idx(varIdx, BR_POS), CL_F4), string("+ leg X: WXPIN written last in reset, after WRPIN A, x0 and y0, in force: P8 PERIOD-4 (SD:3718-3719, :3854)"))
       bNeg := leg(is8(b_idx(varIdx, BR_NEG), CL_F8), string("- leg X: the prelude's X and Y written last in reset, P8 PERIOD-8 (SD:3718-3719, :3854)"))
       verdict_of(string("g3-18 B-X"))
     bWa := is8(b_idx(varIdx, BR_WA), CL_F4)
     bOff := is8(b_idx(varIdx, BR_OFF), b_pre(varIdx))
+    bTw := is8(b_idx(varIdx, BR_TW), CL_F4)
     if (bCtl and bPos and bNeg) == FALSE
       say(string("NO VERDICT - a leg or control failed, or an engine cog did not report (lines above)"))
     elseif (agree(rA, R_F0) and agree(rA, R_F1)) == FALSE
@@ -1865,7 +1912,7 @@ PRI arm_b() | varIdx, kind, rA, bCtl, bPos, bNeg, bD2, bWa, bOff, cA
       cA := cls8(rA)
       if cA == CL_F4
         say(string("WRITE-IN-FORCE - the write given to the off pin was in force after the mode was written back"))
-      elseif (bD2 and bWa and bOff) == FALSE
+      elseif (bD2 and bWa and bOff and bTw) == FALSE
         ln_s(string("INCONCLUSIVE - P8 read "))
         ln_cls(cA)
         ln_s(string(", not PERIOD-4, but not shown in every run:"))
@@ -1875,6 +1922,8 @@ PRI arm_b() | varIdx, kind, rA, bCtl, bPos, bNeg, bD2, bWa, bOff, cA
           ln_s(string(" the WRPIN A condition row read PERIOD-4 (WRPIN A kept a write made before it);"))
         if bOff == FALSE
           ln_s(string(" the off-step condition row read the prelude's period (WRPIN #0 then WRPIN A kept the prelude);"))
+        if bTw == FALSE
+          ln_s(string(" the trailing-write condition row read PERIOD-4 (a write, WRPIN A and the other parameter's write, with no WRPIN #0, kept the write);"))
         say(string(" sub-readings above"))
       elseif cA == b_pre(varIdx) or cA == CL_FLAT0
         ln_s(string("WRITE-NOT-IN-FORCE - the write did not survive WRPIN #0, the write and WRPIN A: P8 read "))
@@ -2407,6 +2456,7 @@ PRI e_row(mode)
 
   p_new(K_RD)
   prm[BK_IR] := I_WYR
+  prm[BK_PSV] := psv_of(mode)
   case mode
     EM_NCO:
       p_sc(OP_WRPIN, NCOF_WORD)
@@ -2444,6 +2494,15 @@ PRI e_row(mode)
       prm[BK_IA] := I_WXA
       prm[BK_AVAL] := X_NL2
       e_times(T_RAISE, 120, 132, 200)
+
+PRI psv_of(mode) : val
+' An E row's preset: a value of its own, put in P8's result register before the row's script (the engine's repository
+' preset), that no row's own events can produce.
+'
+' @param mode - EM_*, or EM_N for the NCO - leg row
+' @returns val - the preset
+
+  val := lookupz(mode: PSV_NCO, PSV_PWM, PSV_PULSE, PSV_REPO, PSV_NL)
 
 PRI e_times(tyVal, takVal, tr1Val, tr3Val)
 ' Set an E row's clocks.
@@ -2574,6 +2633,56 @@ PRI e_reset(mode) | rIdx
   else
     say(string("DIFFERENT"))
 
+PRI e_eq(rIdx, fIdx, val)
+' Append yes or no: run 1's value of a result long equals val (with the long's marks).
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+' @param val - the value compared
+
+  ln_yes(rv(rIdx, fIdx) == val)
+  ln_mark(rIdx, fIdx)
+
+PRI e_surv(mode) | rIdx, pv
+' Print one E row's result-register survival, printed only (no gate, no class): the value the register held when
+' the row's cog started (the previous row's, carried across that row's DIRL and WRPIN #0, its cog stop, and this
+' cog's DIRL and WRPIN #0), the preset put there in repository mode in reset and read back, and which of r1..r5
+' equal the preset (carried across the row's WRPIN of its mode, its X and Y writes, DIRH, the events up to the
+' read, and for r4 and r5 a DIRL).  The row overwrote the preset when r1 differs from it.
+'
+' @param mode - EM_*, or EM_N for the NCO - leg row
+
+' Local Variables:
+' @local rIdx - the row
+' @local pv - the row's preset
+
+  rIdx := R_E0 + mode
+  pv := psv_of(mode)
+  ln_s(string("SUB-READING g2-22 E result register survival, "))
+  ln_s(e_name(mode))
+  ln_s(string(" (printed only, not a gate): found at the row's start"))
+  ln_hcell(rIdx, R_LF)
+  ln_s(string("; preset"))
+  ln_c(" ")
+  ln_h(pv)
+  ln_s(string(" read back"))
+  ln_hcell(rIdx, R_PB)
+  ln_s(string(" taken "))
+  e_eq(rIdx, R_PB, pv)
+  ln_s(string("; r1..r5 equal the preset: "))
+  e_eq(rIdx, R_V1, pv)
+  ln_c(" ")
+  e_eq(rIdx, R_V2, pv)
+  ln_c(" ")
+  e_eq(rIdx, R_V3, pv)
+  ln_c(" ")
+  e_eq(rIdx, R_V4, pv)
+  ln_c(" ")
+  e_eq(rIdx, R_V5, pv)
+  ln_s(string("; the row overwrote the preset (r1 differs) "))
+  ln_yes(rv(rIdx, R_V1) <> pv)
+  ln_out()
+
 PRI e_sub(mode) | rIdx
 ' Print PWM sawtooth's or pulse's printed sub-reading: no verdict and no leg, since no source states Z or what
 ' RDPIN returns in these modes.  The comparisons with their every-run agreement, then D2's and the control's
@@ -2642,7 +2751,8 @@ PRI arm_e() | mode, rIdx, bCtl, bNPos, bNNeg, bD2
   bNNeg := leg(agree(R_ENL, R_PST) and rv(R_ENL, R_PST) == 1, string("- leg NCO: NCO frequency with Y 0, r1 = r2 in every run (SD:4008: nothing is added; true under every outcome)"))
   rIdx := R_E0 + EM_NCO
   bCtl := agree(rIdx, R_F1) and pbit(rIdx, R_F1, PB_I3) == 1 and pbit(rIdx, R_F1, PB_NR) == 0
-  bCtl := leg(bCtl and agree(rIdx, R_F2) and rv(rIdx, R_F2) >= 2, string("control NCO: the poll saw IN rise, i3 = 1, at least 2 pad edges to r3, every run"))
+  bCtl &= agree(rIdx, R_V1) and rv(rIdx, R_V1) <> PSV_NCO
+  bCtl := leg(bCtl and agree(rIdx, R_F2) and rv(rIdx, R_F2) >= 2, string("control NCO: the poll saw IN rise, i3 = 1, at least 2 pad edges to r3, every run; r1 differs from the row's preset (the row overwrote it)"))
   ln_kd(string("  NCO freq: r2 - r1 = "), rv(rIdx, R_F5))
   ln_mark(rIdx, R_F5)
   ln_kd(string(", 16 * Y = "), 16 * Y_RD)
@@ -2676,6 +2786,8 @@ PRI arm_e() | mode, rIdx, bCtl, bNPos, bNNeg, bD2
   repeat mode from EM_PWM to EM_PULSE
     e_sub(mode)
     e_reset(mode)
+  repeat mode from EM_NCO to EM_N
+    e_surv(mode)
 
 { ENGINE -- one capture in a fresh cog; PTRA = the block on entry.
   Pins P8..P11 only.  No debug() here (DEBUG_COGS excludes this cog anyway).  It reads its parameters in one SETQ
@@ -2705,8 +2817,25 @@ engine          mov     pa_, ptra
                 wrpin   #0, #QUAD
                 wrpin   mon_, #MONS
 
+                ' arm E's result register: what the pin held as this cog found it (lft_), then, when the row has a
+                ' preset, the preset put there in repository mode (WXPIN writes the long, SD:3914) and read back
+                ' (prb_).  WXPIN is ignored while DIR is low (SD:3918), so the pin is enabled first (DIRH) and
+                ' reset again after (DIRL); TT %00 leaves its output disabled whatever DIR (SD:3796), so nothing is
+                ' driven.  The row's own script then sets the row's mode.
+                waitx   #SC_WAIT
+                rqpin   lft_, #PIN_SUT
+                tjz     psv_, #scrinit
+                wrpin   ##REPO_WORD_X, #PIN_SUT
+                dirh    #PIN_SUT
+                waitx   #SC_WAIT
+                wxpin   psv_, #PIN_SUT
+                waitx   #SC_WAIT
+                rqpin   prb_, #PIN_SUT
+                dirl    #PIN_SUT
+                waitx   #SC_WAIT
+
                 ' P8's script, run while its DIR is low
-                mov     si_, #0
+scrinit         mov     si_, #0
                 tjz     scn_, #p9set
 scrloop         alts    si_, #sc0_
                 mov     op_, 0-0
@@ -2951,7 +3080,7 @@ lead_           long    LEAD_CLKS
 tailw_          long    TAIL_CLKS
 drain_          long    DRAIN_CLKS
 
-' results, in block order from BK_R0 (R_PRE .. R_FL)
+' results, in block order from BK_R0 (R_PRE .. R_PB)
 pre_            long    0
 post_           long    0
 v1_             long    0
@@ -2960,6 +3089,8 @@ v3_             long    0
 v4_             long    0
 v5_             long    0
 fl_             long    0
+lft_            long    0
+prb_            long    0
 
 ' parameters, in block order from BK_KIND, read in one SETQ block
 kind_           res     1
@@ -2990,6 +3121,7 @@ tr3_            res     1
 spn_            res     1
 pl_             res     1
 scn_            res     1
+psv_            res     1
 sc0_            res     SC_LONGS
 
 ' working registers

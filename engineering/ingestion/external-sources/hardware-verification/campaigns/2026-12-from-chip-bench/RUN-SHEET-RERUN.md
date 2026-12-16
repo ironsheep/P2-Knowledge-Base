@@ -43,3 +43,54 @@ bash run-bench.sh manifest-rerun-b.txt -p P6yh4spg
 
 **Afterwards.** Leave the wire fitted until the results have been read. The results land in `bench/run-summary.md`
 and `bench/logs/`, so nothing needs sending back.
+
+*Ran 2026-12-15 16:38 (`bench/logs/headless_261215-163856.log`); analysed in `analysis/BV-15-rerun.md`.*
+
+## Re-run 2: eleven fixed programs, two commands (2026-12-15)
+
+Every result from Group A, Group B and re-run B was read by two independent readers. The arms they voided, and
+the defects they found, are fixed in these eleven programs, and each fix was reviewed to READY in
+`rig-review/<BV>.md`. **Pins: the board breaks out P0–P31 only.** No program touches P32 or above; BV-12 and BV-13
+moved there from P32–P47, and BV-10's arm R from P32/P33. Keep the **P0–P2 wire fitted** for both commands:
+B2 needs it, and none of the A programs touches P0–P3.
+
+**For the run.** The same as re-run B above: USB serial, the same PropPlug `-p P6yh4spg`, no power-cycle, the
+runner builds each program from `tests/` with `pnut-ts -d` (1.55.13) and records each `.bin` size; a different size
+means a different source or compiler.
+
+**Command 1 — re-run B2, BV-15 (wired).** It must print `WIRE GATE: PASSED`.
+
+| Program (`tests/`) | `.bin` bytes | Pins | Hang limit | Why |
+|---|---|---|---|---|
+| `test-bv-15-pad-analog-jumpered.spin2` | 55,603 | P0–P3 | 30 s | SN null to the calibrated midpoint; new arm OB (VO-J-176) |
+
+```
+bash run-bench.sh manifest-rerun-b.txt -p P6yh4spg
+```
+
+**Command 2 — re-run A, ten programs (no wire list).**
+
+| Program (`tests/`) | `.bin` bytes | Pins | Hang limit | Why |
+|---|---|---|---|---|
+| `test-bv-02-cog-core.spin2` | 30,951 | none | 120 s | arm G: flag lag measured |
+| `test-bv-03-cogs-locks-cordic.spin2` | 29,619 | none | 30 s | arm A: cog ids, roles swapped |
+| `test-bv-04a-hub-fifo.spin2` | 28,695 | none (streamer pins off) | 30 s | arm R: FIFO kept busy |
+| `test-bv-05-multi-cog-hub.spin2` | 30,439 | none | 180 s | arm A2 RF: more printed |
+| `test-bv-08-output-mode-timing.spin2` | 37,835 | P4–P7 | 60 s | diagnostic: engines never reported |
+| `test-bv-09-smart-pin-writes.spin2` | 35,303 | P8–P11 | 60 s | arms B and E |
+| `test-bv-10-counters.spin2` | 28,443 | P8, P9, P12, P13, P15 | 30 s | arms C1/C2 sweep; arm R pins |
+| `test-bv-11-async-serial.spin2` | 30,639 | P4, P5 | 120 s | diagnostic: hung silently |
+| `test-bv-12-adc-internal.spin2` | 34,595 | P4–P15 | 30 s | every engine failed; flush added; pins |
+| `test-bv-13-pad-and-dac-no-wire.spin2` | 35,439 | P4–P11, P15 read | 30 s | arms TS/TD finder; pins |
+
+```
+bash run-bench.sh manifest-rerun-a.txt -p P6yh4spg
+```
+
+**Time.** Command 1 about 6 s. Command 2 about 2–5 minutes: BV-02 about 45 s, BV-05 up to 75 s, BV-11 30–90 s
+(it prints progress lines with elapsed ms, and its own 90 s budget ends it with a printed RIG FAIL before the 120 s
+limit). A program that stops early is a reading, not a reason to re-run: BV-08 and BV-11 are built to print where
+they stop.
+
+**Afterwards.** Results land in `bench/run-summary.md` and `bench/logs/`. The wire can come off once both readers
+have read B2.
