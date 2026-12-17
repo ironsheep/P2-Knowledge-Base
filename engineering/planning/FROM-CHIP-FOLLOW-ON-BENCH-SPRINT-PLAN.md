@@ -184,6 +184,12 @@ comment and the usage message change with the README.
 **Prototype, here, before hand-off:** the stub terminal from SP §3 (CB `runner-proof/`) gains a check that `-b`
 arrives on `nodebug@` lines only; the stub manifest gains one such line; the full branch set is re-run under
 `bash` and `bash --posix`.
+**As built (`c32f3706`, from its adversarial review).** The runner reads a program's own lines by their `Cog<n>`
+prefix (the end-marker line, `WIRE GATE: PASSED`, a `no-END` control's "any output"), and the log form of plain
+serial text is not measured until BV-26-0 runs. So a `nodebug@` line is judged on the terminal's end-marker detection
+only, and the runner refuses (exit 2) a `nodebug@` line that expects `no-END`, a `nodebug@` line in a manifest with a
+`# wire:` list, and one source listed both with and without `nodebug@`. For §4: `manifest-follow-on.txt` carries no
+wire list if it has `nodebug@` lines.
 **Verify.** *Normal:* the stub shows `-b 2000000` on the `nodebug@` line and on no other, and the build call has no
 `-d` there only. *Edge:* a four-field line with any other fourth token is refused before anything is built (exit
 2). *Error:* every earlier stub branch still gives the result it gave (the stub proof re-run in full).
