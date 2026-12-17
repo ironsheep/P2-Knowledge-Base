@@ -27,7 +27,7 @@ None.
   PSRAM … Check this out in P2KB … so yes, it's allowed."* P2KB `p2kbHwEdge32mbModule`: PSRAM on P40–P57; P62 is
   "Prop-Plug RX (P2 TX)", the programming line (`pin_mapping.alternative_functions`, `programming.interface`). The
   free-pin ruling's reason is the PSRAM, which P62 is not; the question should have been settled from the KB
-  (doctrine overlay, *A question the KB answers is looked up, not asked*). VO-J-184 needs an image with no
+  (doctrine overlay, *A question the KB or our tools answer is looked up, not asked*). VO-J-184 needs an image with no
   debugger (a `-d` build holds lock 15, EF-298); it reports on P62 as a `P_ASYNC_TX` smart pin, as SO109 did
   (`test-so109-conditional-brk-breaks.spin2:52-54`, run 2026-10-01).
 - U17, the flash image before every download — **answered by Stephen's account of it**, 2026-12-16: a Spin2
