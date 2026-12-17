@@ -40,7 +40,7 @@ setup() {
         printf '%s\n' "# small manifest" "../tests/p.spin2 30 END" "../tests/q.spin2 30 END" "../tests/r.spin2 30 END" > "$D/bench/m.txt"
     fi
     export STUB_DIR="$D"
-    unset STUB_N_RC STUB_HANG STUB_GATE STUB_EXIT STUB_FMT
+    unset STUB_N_RC STUB_HANG STUB_GATE STUB_EXIT STUB_FMT STUB_BANNER
 }
 run() { (cd "$D/bench" && $SH run-bench.sh "$@" > "$D/out.txt" 2>&1); RC=$?; }
 
@@ -117,6 +117,72 @@ run m.txt -p P9cektn7; rc 2; has "A listed plug shows no serial"; has "/dev/ttyU
 setup P18; printf '%s\n' "/dev/tty.usbserial-P9whu7bn,P9whu7bn" "/dev/tty.usbserial-P6yh4spg,P6yh4spg" > "$D/plugs.default"
 run m.txt -p P6yh4spg; rc 0; has "- device: PropPlug serial P6yh4spg, at /dev/tty.usbserial-P6yh4spg"
 has "pnut-term-ts:  USB #2 [/dev/tty.usbserial-P6yh4spg]"; nocalls "=> /dev/tty.usbserial-P9whu7bn"
+
+# N1 a nodebug@ line: built without -d and loaded with -b on that line only; the
+#    flash banner of every load is copied (manifest line 1 is a comment)
+setup N1; printf '%s\n' "$A" > "$D/plugs.default"; export STUB_BANNER='* Hi! from FLASH *'
+printf '%s\n' "# mixed manifest" "../tests/p.spin2 30 END" "../tests/q.spin2 30 END nodebug@2000000" "../tests/r.spin2 30 END" > "$D/bench/m4.txt"
+run m4.txt -p P9cektn7; rc 0
+calls "ARGS build/q.bin baud=2000000"; calls "ARGS build/p.bin baud=none"; calls "ARGS build/r.bin baud=none"
+nocalls "ARGS build/p.bin baud=2000000"; nocalls "ARGS build/r.bin baud=2000000"
+calls "FLAGS q.bin debug=no"; calls "FLAGS p.bin debug=yes"; calls "FLAGS r.bin debug=yes"
+has "--timeout 30 -p P9cektn7 -b 2000000"
+if [ "$(grep -c '^+ pnut-term-ts --headless.* -b ' "$D/out.txt")" -eq 1 ]; then ok; else bad "-b on one load only"; fi
+if [ "$(grep -c '^+ pnut-ts -d -o ' "$D/out.txt")" -eq 2 ]; then ok; else bad "-d on two builds"; fi
+if [ "$(grep -c '^+ pnut-ts -o ' "$D/out.txt")" -eq 1 ]; then ok; else bad "no -d on one build"; fi
+has "- line 2: flash banner: * Hi! from FLASH *"; has "- line 3: flash banner: * Hi! from FLASH *"; has "- line 4: flash banner: * Hi! from FLASH *"
+hasnt "flash banner: hello from"; hasnt "flash banner: INIT"; hasnt "no flash banner"
+if [ "$(grep -c 'PASS: END found' "$D/bench/run-summary.md")" -eq 3 ]; then ok; else bad "3 PASS rows"; fi
+# N2 any other fourth token, a bad baud, or a fifth field: refused before anything is built
+n=0
+for _t in "debug" "nodebug" "nodebug@" "nodebug@20x0" "nodebug@-1" "NODEBUG@2000000" "nodebug@2000000 extra"; do
+    n=$((n + 1)); setup N2-$n; printf '%s\n' "$A" > "$D/plugs.default"
+    printf '%s\n' "# bad fourth field" "../tests/p.spin2 30 END" "../tests/q.spin2 30 END $_t" > "$D/bench/mb.txt"
+    run mb.txt -p P9cektn7; rc 2; has "Nothing ran."; nocalls COMPILE; nocalls LOAD; nocalls FLAGS
+done
+setup N2b; printf '%s\n' "$A" > "$D/plugs.default"
+printf '%s\n' "../tests/p.spin2 30 END nodebug@2000000 more" > "$D/bench/mb.txt"
+run mb.txt -p P9cektn7; rc 2; has "need '<source> <timeout-s> <expect> [nodebug@<baud>]'"; nocalls COMPILE
+setup N2c; printf '%s\n' "$A" > "$D/plugs.default"
+printf '%s\n' "../tests/q.spin2 30 END debug" > "$D/bench/mb.txt"
+run mb.txt -p P9cektn7; rc 2; has "manifest line 1: fourth field must be nodebug@<baud>, got: debug"; nocalls COMPILE
+setup N2d; printf '%s\n' "$A" > "$D/plugs.default"
+printf '%s\n' "../tests/q.spin2 30 END nodebug@20x0" > "$D/bench/mb.txt"
+run mb.txt -p P9cektn7; rc 2; has "manifest line 1: baud in nodebug@20x0 must be digits"; nocalls COMPILE
+for _t in "nodebug@0" "nodebug@02000000"; do
+    setup "N2e-$_t"; printf '%s\n' "$A" > "$D/plugs.default"
+    printf '%s\n' "../tests/q.spin2 30 END $_t" > "$D/bench/mb.txt"
+    run mb.txt -p P9cektn7; rc 2; has "baud in $_t must be digits with no leading zero"; nocalls COMPILE
+done
+# N5 a nodebug@ line that expects no-END is refused: that verdict reads DEBUG lines
+setup N5; printf '%s\n' "$A" > "$D/plugs.default"
+printf '%s\n' "../tests/q.spin2 30 no-END nodebug@2000000" > "$D/bench/mb.txt"
+run mb.txt -p P9cektn7; rc 2; has "a nodebug@ line must expect END"; nocalls COMPILE; nocalls LOAD
+# N6 a nodebug@ line in a wired manifest is refused: the wire gate reads DEBUG lines
+setup N6; printf '%s\n' "$A" > "$D/plugs.default"
+printf '%s\n' "# wire: P0 - P1" "../tests/p.spin2 30 END" "../tests/q.spin2 30 END nodebug@2000000" > "$D/bench/mb.txt"
+run mb.txt -p P9cektn7; rc 2; has "manifest line 3: a nodebug@ line cannot run in a wired manifest"; nocalls COMPILE; nocalls LOAD
+# N7 one source with and without nodebug@ is refused (one .bin, built two ways);
+#    the same source twice in one mode still runs (control)
+setup N7; printf '%s\n' "$A" > "$D/plugs.default"
+printf '%s\n' "../tests/q.spin2 30 END" "../tests/q.spin2 30 END nodebug@2000000" > "$D/bench/mb.txt"
+run mb.txt -p P9cektn7; rc 2; has "manifest line 2: ../tests/q.spin2 is listed both with and without nodebug@"; nocalls COMPILE
+setup N7b; printf '%s\n' "$A" > "$D/plugs.default"
+printf '%s\n' "../tests/q.spin2 30 END nodebug@2000000" "../tests/q.spin2 30 END nodebug@2000000" > "$D/bench/mb.txt"
+run mb.txt -p P9cektn7; rc 0; hasnt "listed both"
+if [ "$(grep -c 'ARGS build/q.bin baud=2000000' "$D/calls.log")" -eq 2 ]; then ok; else bad "two nodebug@ loads of q"; fi
+# N8 a blank Cog0 line before the banner is not taken as the banner
+setup N8; printf '%s\n' "$A" > "$D/plugs.default"; export STUB_BANNER='   '
+run m.txt -p P9cektn7; rc 0; has "- line 2: no flash banner"; hasnt "flash banner:"
+# N3 a log with no banner records "no flash banner", not an error
+setup N3; printf '%s\n' "$A" > "$D/plugs.default"; export STUB_BANNER=none
+run m.txt -p P9cektn7; rc 0; has "- line 2: no flash banner"; has "- line 4: no flash banner"; hasnt "flash banner:"; hasnt "STOP"; hasnt "FAIL"
+setup N3b; printf '%s\n' "$A" > "$D/plugs.default"
+run m.txt -p P9cektn7; rc 0; has "- line 2: no flash banner"; hasnt "flash banner:"; hasnt "FAIL"
+# N4 three-field lines only: no -b, -d on every build
+setup N4; printf '%s\n' "$A" > "$D/plugs.default"
+run m.txt -p P9cektn7; rc 0; nocalls "baud=2"; nocalls "debug=no"; calls "ARGS build/p.bin baud=none"
+if [ "$(grep -c ' -b ' "$D/out.txt")" -eq 0 ]; then ok; else bad "no -b on a three-field manifest"; fi
 
 echo "assertions: $PASS passed, $FAIL failed"
 [ -n "$KEEP" ] || rm -rf "$W"

@@ -337,3 +337,56 @@ group, `tr -d` and `${x%% *}` / `${x#* }`: all POSIX and in BSD userland.
 **Not measured.** The real `pnut-term-ts -n` and `-p` on this bench with two plugs connected. The first real run
 records the raw listing in `run-summary.md` (`PropPlug check before the run`). If the listing is in a form the runner
 does not read, it finds no plug and nothing is built or loaded.
+
+## Non-DEBUG lines and the flash banner (2026-12-16)
+
+A manifest line may carry a fourth field, `nodebug@<baud>`: that line is built
+without `-d` and loaded with `-b <baud>` added (`-p <serial>` stays). The runner
+also copies each load's flash banner (the first `Cog0` line that is not an
+`INIT` line, before the first `Prop_Ver`) into `run-summary.md`, or records
+`no flash banner`.
+
+**Stub.** The suite is the PropPlug-selection suite above, extended. `bin/pnut-ts`
+logs `FLAGS <bin> debug=yes|no` per build; `bin/pnut-term-ts` logs
+`ARGS <bin> baud=<-b value or none>` per load and, with `STUB_BANNER=<text>`,
+writes the flash image's lines in the captured log form (two `INIT` lines, the
+banner, `Prop_Ver G`) before the program's lines; `STUB_BANNER=none` writes them
+without a banner; unset writes none of them.
+
+| Case | Manifest | Observed |
+|---|---|---|
+| N1 | three lines, the second `nodebug@2000000` | exit 0; `-b 2000000` on that load only; `pnut-ts` without `-d` on that build only (two builds with `-d`); the banner copied for all three loads, the program's own first line never taken as the banner |
+| N2 | a fourth field of `debug`, `nodebug`, `nodebug@`, `nodebug@20x0`, `nodebug@-1`, `NODEBUG@2000000`; a fifth field | exit 2, `Nothing ran.`, nothing built, nothing loaded |
+| N3 | log with the `INIT` lines and `Prop_Ver` but no banner; log with no flash lines | exit 0, `no flash banner`, no FAIL or STOP |
+| N4 | three-field manifest | no `-b` on any load, `-d` on every build |
+| N2e | `nodebug@0`, `nodebug@02000000` | exit 2, "no leading zero", nothing built |
+| N5 | a `nodebug@` line expecting `no-END` | exit 2, nothing built or loaded |
+| N6 | a `nodebug@` line in a manifest with a wire list | exit 2, nothing built or loaded |
+| N7 | one source listed with and without `nodebug@` | exit 2, nothing built; control N7b: the same source twice, both `nodebug@`, runs both loads |
+| N8 | a blank `Cog0` line before `Prop_Ver` | exit 0, `no flash banner` (the blank line is not taken as the banner) |
+
+N5 to N7 follow from how the runner reads a log: the end-marker line, `WIRE GATE: PASSED` and a `no-END`
+control's "any output" are read from `Cog<n>` lines, the form DEBUG output takes. How the terminal logs plain serial
+text is not measured, so a `nodebug@` line is judged on the terminal's own end-marker detection only, and the
+combinations that would need the other checks are refused before anything runs.
+
+Full suite, `bash` and `bash --posix`: 183 assertions pass under each (the 81 earlier ones unchanged, 102 added).
+Control: the runner before N2e and N5 to N8 were handled fails 19 of the 183, every one in those cases.
+
+**The suite can fail.** Each mutation is a copy in the scratchpad.
+
+| Mutation | Result |
+|---|---|
+| `-b` passed on every line | 175 passed, 8 failed (N1, N4) |
+| `-d` kept on the `nodebug@` build | 180 passed, 3 failed (N1) |
+| any fourth token accepted | 166 passed, 17 failed (N2, N2c) |
+| banner never recorded | 180 passed, 3 failed (N1) |
+
+**The banner reader on real logs.** The runner's `flash_banner` run over all 65 logs in `bench/logs/` agrees on
+every one with an independent search (the first `Cog0  * Hi!` line before the first `Prop_Ver`): 52 give
+`* Hi! from FLASH *`, 11 give `* Hi! from FLASH (mac-Win) *`, and 2 (`headless_261201-234103.log`,
+`headless_261201-234107.log`) give none.
+
+**Not measured.** The real `pnut-term-ts -b` on a non-DEBUG program, and the runner under macOS `/bin/bash` 3.2 (the
+container has bash 5; the new code uses no bash-4 construct and passes under `bash --posix`). The first non-DEBUG
+line run on the bench records both.

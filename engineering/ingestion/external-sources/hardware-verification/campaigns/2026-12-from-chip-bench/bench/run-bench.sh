@@ -21,10 +21,19 @@
 # Written for bash 3.2 and BSD userland (macOS): only bash 3.2 features
 # and options that BSD tools accept.
 #
-# Manifest: one program per line, "<source> <timeout-s> <expect>".
+# Manifest: one program per line, "<source> <timeout-s> <expect> [nodebug@<baud>]".
 #   <source> is a .spin2 file, a path relative to this folder.
 #   <expect> is END (the program must print the end marker) or
 #   no-END (a control that must not).
+#   The optional fourth field nodebug@<baud> (baud in digits, for example
+#   nodebug@2000000) is for a program that only writes to the serial port,
+#   with no DEBUG: that line is built without -d and loaded with the terminal's
+#   -b <baud> added. A line with three fields is built with -d and loaded
+#   without -b. Any other fourth field, or a fifth, is refused before anything
+#   is built. A nodebug@ line is judged on the terminal's own end-marker
+#   detection only (the other checks read DEBUG output lines), so it must
+#   expect END, cannot be in a wired manifest, and its source cannot also be
+#   listed without nodebug@ (the two would share one .bin); each is refused.
 #   Lines starting with # are comments. Header lines of the form
 #   "# wire: P<a> - P<b>" are the wire list.
 #
@@ -33,9 +42,16 @@
 # program that ends without it stops the run there, so no later program
 # runs on a missing or broken wire.
 #
-# Every program is compiled with "pnut-ts -d" into BUILD_DIR before the
-# first load; a compile failure loads nothing. The compiler writes only the
-# file named by -o, so nothing else lands beside the source.
+# Every program is compiled with "pnut-ts -d" (without -d on a nodebug@ line)
+# into BUILD_DIR before the first load; a compile failure loads nothing. The
+# compiler writes only the file named by -o, so nothing else lands beside the
+# source.
+#
+# Flash banner: every load first runs the board's flash image, which prints a
+# banner line before the terminal reports Prop_Ver and loads the program. The
+# first Cog0 line that is not an INIT line, before the first Prop_Ver, is
+# copied into run-summary.md for each load; a log with no such line records
+# "no flash banner".
 #
 # Exit codes of this script: 0 manifest finished, 1 stopped (resume with
 # --from), 2 bad invocation, bad manifest, the -p PropPlug not selectable at
@@ -65,6 +81,7 @@ note() { printf '%s\n' "$*" >> "$SUMMARY"; }
 usage() {
     say "usage: bash run-bench.sh <manifest> -p <serial> [--from <n>]"
     say "  <serial> is the full serial number of the PropPlug to use; list them with: pnut-term-ts -n"
+    say "  manifest line: <source> <timeout-s> <expect> [nodebug@<baud>]"
     exit 2
 }
 
@@ -201,9 +218,27 @@ show_cmd() {
     say "$_line"
 }
 
-# run_once <bin> <timeout>: run one program, leave the exit code in RC.
+# flash_banner <log>: print the flash image's banner: the first Cog0 line that
+# is not an INIT line and not blank, before the first Prop_Ver line. Prints
+# nothing when the log has no Prop_Ver line or no such line before it.
+flash_banner() {
+    awk '
+        { sub(/\r$/, "") }
+        $0 ~ /\] Prop_Ver/ { if (found) print b; exit }
+        !found && $0 ~ /\] Cog0  / {
+            t = $0; sub(/^.*\] Cog0  /, "", t)
+            if (t !~ /^INIT / && t ~ /[^ ]/) { found = 1; b = t }
+        }' "$1"
+}
+
+# run_once <bin> <timeout> [baud]: run one program, leave the exit code in RC.
+# With a baud, the terminal is given -b <baud>.
 run_once() {
+    _baud=$3
     set -- pnut-term-ts --headless -r "$1" --end-marker "$END_MARKER" --timeout "$2" -p "$DEVICE"
+    if [ -n "$_baud" ]; then
+        set -- "$@" -b "$_baud"
+    fi
     show_cmd "$@"
     "$@" < /dev/null
     RC=$?
@@ -309,10 +344,40 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
         '' | '#'*) continue ;;
     esac
     set -- $LINE
-    if [ $# -ne 3 ]; then
-        say "manifest line $N: need '<source> <timeout-s> <expect>', got: $LINE"
+    if [ $# -ne 3 ] && [ $# -ne 4 ]; then
+        say "manifest line $N: need '<source> <timeout-s> <expect> [nodebug@<baud>]', got: $LINE"
         BAD=1
         continue
+    fi
+    _mode=debug
+    if [ $# -eq 4 ]; then
+        _mode=nodebug
+        case "$4" in
+            nodebug@*)
+                case "${4#nodebug@}" in
+                    '' | *[!0-9]* | 0*)
+                        say "manifest line $N: baud in $4 must be digits with no leading zero, as nodebug@<baud>"
+                        BAD=1
+                        ;;
+                esac
+                ;;
+            *)
+                say "manifest line $N: fourth field must be nodebug@<baud>, got: $4"
+                BAD=1
+                ;;
+        esac
+        # The program-line checks below (the end-marker line, WIRE GATE: PASSED,
+        # a no-END control's "any output") read Cog<n> lines, the form DEBUG output
+        # takes in the log. A nodebug@ line is therefore judged on the terminal's
+        # own end-marker detection only, which needs expect END and no wire gate.
+        if [ "$3" = "no-END" ]; then
+            say "manifest line $N: a nodebug@ line must expect END: a no-END control is judged on DEBUG output lines"
+            BAD=1
+        fi
+        if grep -q '^# wire:' "$MANIFEST"; then
+            say "manifest line $N: a nodebug@ line cannot run in a wired manifest: the wire gate reads DEBUG output lines"
+            BAD=1
+        fi
     fi
     case "$2" in
         '' | *[!0-9]*)
@@ -343,9 +408,13 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
         if printf '%s\n' "$SEEN" | awk -F'\t' -v n="$_nm" -v p="$1" '$1 == n && $2 != p { f = 1 } END { exit !f }'; then
             say "manifest line $N: another source is already named $_nm.spin2; build file names must be unique: $1"
             BAD=1
+        # one source listed with and without nodebug@ would be built twice into one .bin
+        elif printf '%s\n' "$SEEN" | awk -F'\t' -v n="$_nm" -v m="$_mode" '$1 == n && $3 != m { f = 1 } END { exit !f }'; then
+            say "manifest line $N: $1 is listed both with and without nodebug@; its one .bin can be built only one way"
+            BAD=1
         fi
         SEEN="$SEEN
-$_nm$(printf '\t')$1"
+$_nm$(printf '\t')$1$(printf '\t')$_mode"
     fi
 done 3< "$MANIFEST"
 if [ "$BAD" -ne 0 ]; then
@@ -412,7 +481,7 @@ fi
 # one behind. All programs are tried, so every failure is reported at once.
 mkdir -p "$BUILD_DIR"
 note ""
-note "Builds (pnut-ts -d, into $BUILD_DIR/):"
+note "Builds (pnut-ts -d, or without -d on a nodebug@ line, into $BUILD_DIR/):"
 note ""
 BUILD_FAILS=0
 N=0
@@ -429,8 +498,11 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
     rm -f "$_bin"
     # pnut-ts resolves a relative -o path against the source file's folder,
     # not the current one, so the output path is given absolute.
-    say "+ pnut-ts -d -o $PWD/$_bin $_src"
-    _cout=$(pnut-ts -d -o "$PWD/$_bin" "$_src" 2>&1 < /dev/null)
+    # -d on every line but a nodebug@ one; left unquoted so an empty flag adds no word
+    _dflag=-d
+    [ $# -ge 4 ] && _dflag=""
+    say "+ pnut-ts ${_dflag:+$_dflag }-o $PWD/$_bin $_src"
+    _cout=$(pnut-ts $_dflag -o "$PWD/$_bin" "$_src" 2>&1 < /dev/null)
     _crc=$?
     if [ "$_crc" -ne 0 ] || [ ! -s "$_bin" ]; then
         BUILD_FAILS=$((BUILD_FAILS + 1))
@@ -469,6 +541,10 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
     BIN="$BUILD_DIR/$(basename "$1" .spin2).bin"
     TMO=$2
     EXPECT=$3
+    BAUD=""
+    if [ $# -ge 4 ]; then
+        BAUD=${4#nodebug@}
+    fi
 
     if [ "$INTERRUPTED" -eq 1 ]; then
         stop_run "$N" "Interrupted with Ctrl+C before this line ran."
@@ -479,7 +555,7 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
         # a retry included, is checked against the listing just before it.
         plug_gate "$N"
         BEFORE=$(newest_log)
-        run_once "$BIN" "$TMO"
+        run_once "$BIN" "$TMO" "$BAUD"
         if [ "$INTERRUPTED" -eq 1 ]; then
             # Ctrl+C reaches the terminal too, which then exits 0: stop here
             # rather than read its log as a result.
@@ -529,6 +605,12 @@ while IFS= read -r LINE <&3 || [ -n "$LINE" ]; do
         say "Line $N $BIN: FAIL log file missing."
         FAILS=$((FAILS + 1))
         continue
+    fi
+    _banner=$(flash_banner "$LOG")
+    if [ -n "$_banner" ]; then
+        note "- line $N: flash banner: $_banner"
+    else
+        note "- line $N: no flash banner"
     fi
     # Every log's header names the marker ('End Markers: "=== END ==="'), so
     # a plain search finds it in every log. END is found only from the

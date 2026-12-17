@@ -1,9 +1,11 @@
 #!/bin/bash
 # Stub pnut-ts: -V prints a version; otherwise writes 100 bytes to the -o path.
 if [ "$1" = "-V" ]; then echo "PNut-TS: v9.9.9-stub"; exit 0; fi
-out=""
+out=""; dbg=no
 while [ $# -gt 0 ]; do
-    case "$1" in -o) out=$2; shift 2 ;; *) shift ;; esac
+    case "$1" in -o) out=$2; shift 2 ;; -d) dbg=yes; shift ;; *) shift ;; esac
 done
 head -c 100 /dev/zero > "$out"
 echo "COMPILE $out" >> "$STUB_DIR/calls.log"
+# the -d flag of this build, one line per build: "FLAGS <bin> debug=yes|no"
+echo "FLAGS $(basename "$out") debug=$dbg" >> "$STUB_DIR/calls.log"

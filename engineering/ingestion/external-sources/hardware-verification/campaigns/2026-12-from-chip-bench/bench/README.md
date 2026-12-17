@@ -63,21 +63,33 @@ choice to the terminal:
 
 ## What it does with each manifest line
 
-A manifest line is `<source> <timeout-s> <expect>`. `<source>` is a `.spin2`
-file, as a path relative to this folder (for example
+A manifest line is `<source> <timeout-s> <expect> [nodebug@<baud>]`. `<source>`
+is a `.spin2` file, as a path relative to this folder (for example
 `../tests/test-bv-01-getbrk-ct.spin2`). `<expect>` is `END` (the program must
-print `=== END ===`) or `no-END` (a control that must not). Lines starting
+print `=== END ===`) or `no-END` (a control that must not). The optional
+fourth field `nodebug@<baud>` (digits, for example `nodebug@2000000`) is for a
+program that only writes to the serial port, with no DEBUG: that line is built
+with `pnut-ts` **without** `-d` and loaded with `-b <baud>` added to the
+terminal call (`-p <serial>` stays). A line with three fields is built with `-d`
+and loaded without `-b`. Any other fourth field, a baud that is not all digits
+(or has a leading zero), or a fifth field is refused before anything is built
+(exit 2). The runner reads a program's own lines in the log by their `Cog<n>`
+prefix, the form DEBUG output takes; how the terminal logs plain serial text is
+not yet measured. So a `nodebug@` line is judged on the terminal's own
+end-marker detection only, and is refused (exit 2) if it expects `no-END`, if
+the manifest has a wire list (the wire gate reads DEBUG lines), or if its
+source is also listed without `nodebug@` (the two would share one `.bin`). Lines starting
 with `#` are comments. The wire list is the header lines of the form
 `# wire: P<a> - P<b>`; the runner prints exactly those lines first.
 The whole manifest is checked before anything runs (field count, timeout is
-whole seconds, expect is `END` or `no-END`, the source ends `.spin2` and
+whole seconds, expect is `END` or `no-END`, a fourth field is `nodebug@<baud>` as above, the source ends `.spin2` and
 exists, no two different sources share a file name, `pnut-term-ts` and
 `pnut-ts` are on `PATH`); a mistake there means nothing runs (exit 2).
 
 **Build phase.** Next, before the first load, every program in the manifest
 (from `--from` on, when resuming) is compiled with
-`pnut-ts -d -o build/<name>.bin <source>`, where `<name>` is the source's file
-name without `.spin2`. The `-o` option makes the compiler write that one file
+`pnut-ts -d -o build/<name>.bin <source>` (without `-d` on a `nodebug@` line),
+where `<name>` is the source's file name without `.spin2`. The `-o` option makes the compiler write that one file
 and nothing else, so the source folder stays untouched; `build/` is created
 beside the runner and its `.bin` files are git-ignored (`*.bin`). Each
 build starts by deleting the old `.bin`, so a failed compile cannot leave a
@@ -90,7 +102,15 @@ the sources on disk; the compile costs seconds.
 
 Each line then runs `pnut-term-ts --headless -r build/<name>.bin --end-marker "=== END ===" --timeout <s> -p <serial>`,
 after the PropPlug check above. The runner prints each command as it runs it.
+A `nodebug@<baud>` line adds `-b <baud>` after `-p <serial>`.
 It then reads the newest file in `logs/` itself.
+
+**Flash banner.** Every download runs the board's flash image first, which
+prints a banner line before the terminal reports `Prop_Ver` and loads the
+program. For each load whose log is read, the runner copies the first `Cog0`
+line that is not an `INIT` line and comes before the first `Prop_Ver` line into
+`run-summary.md` as `- line <n>: flash banner: <text>`. A log with no such line
+records `- line <n>: no flash banner`, which is not an error.
 
 | exit | log | result | then |
 |---|---|---|---|
@@ -133,7 +153,8 @@ terminal version, the compiler version, the PropPlug (serial and path), the
 wire list, the plug listing taken before the run, one line
 per build (manifest line number, source, `.bin` path and size in bytes, or the
 compiler's output on failure), one line per program run (manifest line number,
-`.bin`, expect, exit code, END found, log path, result), and the raw output of
+`.bin`, expect, exit code, END found, log path, result), the flash banner of
+each load (or `no flash banner`), and the raw output of
 every device check and of any failed PropPlug check. The runner exits 0 when
 the manifest finished (failures included; read the summary), 1 when it
 stopped, 2 when it could not start (bad invocation, no `-p`, a PropPlug that
