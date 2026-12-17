@@ -95,6 +95,26 @@ rows and §2.
   `arm_a2`, `test-bv-04a-hub-fifo.spin2:1403` `arm_r`, `test-bv-03-cogs-locks-cordic.spin2:1478` `arm_d`,
   `test-bv-12-adc-internal.spin2:2574` `arm_c`).
 
+## Sprint start (2026-12-16, at `79834a9f`)
+
+- **Build number:** none — the ingestion head carries no version (`.claude/skill-conventions.md:112`); nothing
+  releases in this sprint (YAML hold; v1.26.1 held).
+- **Tree:** no tracked edits. One untracked file in the radius, CB `bench/run-summary.md`, untracked by design
+  (CB `bench/README.md:6-8`, "Only the sources are tracked"), as are the git-ignored logs.
+- **Tracking** (`tracking-readiness` entry check): 7 completed tasks archived after `project_dump` and `todo_export`
+  (`tasks/archives/archive_20261216_201848.md`); in progress «#558» only; «#559» this sprint's; the other pending
+  tasks keep Stephen's dispositions and none folds in («#553» and «#555» his rulings of 2026-12-15, separate fronts;
+  «#431», «#432» suspended 2026-10-15; «#435», «#436», «#437» under the YAML hold). Context 27 keys, one breadcrumb
+  («#558»'s own), none stranded.
+- **Entry baseline** (ingestion head, the gate sweep as SP recorded it): digit-density CLEAN 76; row-artifacts
+  CRIT 0 · WARN 10 · INFO 1; register hygiene CLEAN on all four registers; errata summary CLEAN, lines 8–145; gate
+  arming CLEAN; kb-pending 0 uncommitted, **132** open naming the KB (SP's 100 plus «#542»'s and «#560»'s filings);
+  guide conformance PASS, 49 files (re-run today: the radius's artifacts changed today). The runner's stub suite
+  (CB `runner-proof/plug-stub/run-suite.sh`): 81 of 81 under `bash` and `bash --posix`. Clean, so no baseline task.
+- **Punch list re-read:** nothing open beyond what aspect 3 dispositioned; PNut-TS item 20 was filed by that pass.
+- **Dispatch:** `arbiter-serial` (the slot's default off the ingestion head's wave work): one P2 board, and every
+  program task lands in one campaign folder.
+
 ## 1. The programs (goal)
 
 **Why.** One program per rig family, as SP §2. The 24 rows group into twelve programs (a canary included) by pins,
@@ -388,3 +408,28 @@ set is certified).
 **Verdict: GATE MET** (2026-12-16): six aspects answered; audit round 1 and its confirm read resolved.
 
 No questions remain.
+
+## Section ↔ task (plan-to-tasks, 2026-12-16; tag `fromchip-bench`; order by `seq`, medium priority)
+
+| Plan § | Deliverable | Task | seq |
+| ------ | ----------- | ---- | --- |
+| §7 | Hygiene check: VO-J from 089 needs a ledger check | «#561» | 3 |
+| §2, §3 | Runner `nodebug@` field and banner record | «#562» | 4 |
+| §1 | BV-16 … BV-19 (no pins) | «#563» | 5 |
+| §1 | BV-20, BV-22, BV-24 | «#564» | 6 |
+| §1 | BV-21, BV-23 | «#565» | 7 |
+| §1 | BV-25, BV-26, BV-26-0 | «#566» | 8 |
+| §4 | Whole-set audit, manifest, run sheet; hand-off (ends at the sitting) | «#567» | 9 |
+| §5 | Analysis: BV-16 … BV-19, BV-26-0, BV-26 | «#568» | 10 |
+| §5 | Analysis: BV-20 … BV-24 | «#569» | 11 |
+| §5, §3 | Analysis: BV-25 | «#570» | 12 |
+| §4 step 4 | Re-run fixes staged (ends at the re-run sitting) | «#571» | 13 |
+| §5 | Re-run analysis | «#572» | 14 |
+| §6 | Registers landed | «#573» | 15 |
+| Blast radius | Reader documents for both result sets | «#559» | 16 |
+
+Ordering: §7 first (§6 files new VO rows the check must see); §2 before §1's BV-26 task; the §1 tasks end at READY
+reviews, §4's at the hand-off, so every task closes at a protection point and no task waits inside itself for the
+bench. All seven goal sections; no along-the-way section. Dispatch `arbiter-serial` (§ Sprint start); the four §1
+tasks are `task-design`, the rest `task-standard`. «#559» is ordered by `seq` alone (its former dependency on
+«#558» removed).
