@@ -1,0 +1,1901 @@
+'' =============================================================================
+''
+''   File....... test-bv-24-timeout.spin2
+''   Purpose.... The %10010 timeout on SILICON, P16 and P17, nothing attached: with A held low (no events), do
+''               successive timeouts stand X or X + 1 clocks apart at X = 8, 16, 32 and 100, and where does an
+''               AKPIN restart the period (at the acknowledge, at the last timeout, or otherwise)?
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  One question about the event-timing smart pin that no formal document answers and no accepted bench entry has
+  measured.  P16 is the smart pin under test in %10010 with Y[2] = 1 (timeout on missing A-input highs, SD:4191);
+  its A input is P17 by relative selection (A = +1, SD:3737).  P17 is a plain pin driven low, so A is low and no
+  A event occurs.  SD:4193: "If no A-input high/rise/edge occurs within X clocks, IN is raised, a new timeout
+  period of X clocks begins"; SD:4197: X "establishes how many clocks before a timeout".  Neither says whether
+  successive timeouts stand X or X + 1 clocks apart, nor what an acknowledge (AKPIN, SD:3722, :3845) does to the
+  period: restart it, or leave it running from the last timeout.  A timeout used as a watchdog interval is off
+  by a clock a period under one of the readings (VO-J-193).
+  The flag is the subject.  A pin in a smart mode drives its IN with its smart-pin flag, not its pad (SD:3767),
+  and the timeout raises that flag, so P16's IN is read directly: the capture's lane 0 holds the bit TESTP of
+  P16 returns (CSV:365).  Nothing here is a pad reading of P16.
+  The concern: code written from the served knowledge base relies on the period as SD:4193 words it.  Each arm
+  measures; none predicts.  Hints from outside the documents are leads only (AUTHORITATIVE-SOURCES.md:534,
+  :543); no prediction, window or gate carries a hint's number.
+
+  WHAT THE EARLIER READING COULD NOT DO, AND WHAT CHANGED
+    The earlier rig is campaigns/2026-12-from-chip-bench/tests/test-bv-10-counters.spin2, arm T (:1676-1769; its
+    engine paths p_dt1 and p_tk2, :2108-2126), copied from, never edited; its held log is
+    campaigns/2026-12-from-chip-bench/bench/logs/headless_261215-181217.log (L89-L90, L97).  Its X 32
+    sub-reading (EF-350 Coverage, P2-EMPIRICAL-FINDINGS.md:5641; BV-10-rerun2.md:85):
+      1. Knee 1 (the first rise, a TESTP swept in f from DIRH) and knee 2 (the rise after an AKPIN at frame 52)
+         were read on two instruction sequences, one row per f, so its P = 33 is a difference across two row
+         families (BV-10-second-read.md:85-89); and only two timeouts were seen.
+      2. One AKPIN placement: a period of 33 run on from the first timeout and a restart at the acknowledge
+         followed by 19 clocks are one number; the cause was not separated (FILING-PLAN.md:553).
+      3. The period was a printed sub-reading with no twin or release twin, and only X 32 was run.
+    What changed:
+      - P16's flag is captured one sample per clock (lane 0), so three timeouts and each acknowledge's fall are
+        read in ONE run on one instruction sequence; every period is a difference of two rises in one capture.
+      - The AKPIN stands at six placements across the first period of each X.  The restart is decided by
+        whether the second rise keeps its distance from the first timeout (r2 - r1 one value) or from the
+        acknowledge's fall (r2 - f one value), over placements whose falls spread over two clocks or more.
+      - Every row has a twin (every slot one clock later: every edge steps exactly 1) and a release twin (the
+        first slot's wait entered one clock later: every edge steps 0); a capture control (K) runs first.
+      - X = 8, 16, 32 and 100; P16 and P17 (the row's Approach named P12).
+    Copied from arm T: the %10010 word (A = +1, P_EVENTS_TICKS, test-bv-10-counters.spin2:324, :331), Y %100
+    (:333), the A pin as the next pin up driven by the engine with DRVC (:1933-1934), the configuration in reset
+    (:1927-1930), and the - leg's form (A high: no time-out, :1705, :1737).  The capture engine (XINIT at T0,
+    WRFAST, the tail) and the capture control are copied from
+    campaigns/2026-12-from-chip-follow-on/tests/test-bv-22-ack-and-survival.spin2 (:2774-2894, :1352-1372).
+
+  REGISTERS  (each versioned in this repository unless marked)
+    VO-J-193  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md:249
+              (OPEN): every arm X.  Its Approach names P12; the follow-on plan moved the row to P16 and P17
+              (engineering/planning/FROM-CHIP-FOLLOW-ON-BENCH-SPRINT-PLAN.md:158), and this header records the
+              pins as run (that plan, :126-128).  Filed from EF-350's sub-reading by FILING-PLAN section 5, U15
+              (campaigns/2026-12-from-chip-bench/analysis/FILING-PLAN.md:512, :553).
+    No E-, G- or F- id names this item.
+    EF-nnn    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md:
+              EF-350 (:5633) %10010 with Y[2] = 1 on P12, A low, at X 0, 5 and 900: its X 32 sub-reading (:5641)
+              is the lead and gates nothing here; its Controls (:5643) give the - leg's form (X 900 with A high:
+              IN low) and show an AKPIN lowering a raised IN (X 900: low at 4..11 clocks).  EF-265 (:4471;
+              supersedes EF-015, :280, void: its rig ran on P32/P33) an RDPIN restarts the !Y[2] measurement,
+              not a timeout.  EF-097 (:1771) a Y written in reset is in force after DIRH, %10010 included.
+              EF-342 (:5524) a TESTP reads IN low 4..6 clocks after an AKPIN.  EF-343 (:5537) a capture of a
+              smart pin's IN shows an acknowledge's fall at one lag, twin step 1, release step 0.  EF-095 (:1730)
+              pin capture at one sample per clock.  EF-105 (:1924) a stopped cog's DIR and OUT no longer reach a
+              pin.  EF-217 (:3319) COGINIT loads 504 longs.  EF-057 (:774) the debug interrupt and the streamer.
+              EF-298 (:4947) a -d build holds lock 15.  EF-138 (:2285) a SETQ applies to the next instruction.
+    Ledger check by body (headings and bodies with %10010, timeout, acknowledge, restart, AKPIN): EF-015 and
+              EF-265 (the measurement form, Y[2] = 0, no timeout) and EF-350 (X 0; X 32 printed only, cause not
+              separated).  EF-097 (:1781) %10010 with Y = 5 (Y[2] = 1) and an active A source: the clocks to
+              the first IN only (4014 with Y written in reset, 4028 after DIRH), no second timeout, no
+              acknowledge.  EF-017 (:305) a %10010 A-only rig phase showing four cells' A inputs live (a
+              routing proof, no period).  EF-356 (:5718) another mode (%11000, raw X 32): an AKPIN issued 3
+              clocks before the first rise's TESTP frame already left IN low, one issued 4 clocks before left
+              it high; it bears on the earliest placements (ARM X, PL p).  None answers VO-J-193 and none
+              conflicts with it.  The one held log that printed a period (the BV-10 log above) read one
+              placement on two instruction sequences, so it answers neither question (block above).
+    Hints     engineering/ingestion/external-inputs/from-Chip/p2kb-findings-2026-11-complete.yaml (untracked by
+              design), timeout_timer_x0_in_always_high (:700-704) and :1073: leads only.  The VO row's
+              alternative to the documented X is stated as an offset ("or the offset stated",
+              VERIFICATION-OPPORTUNITIES.md:249): PERIOD-OFFSET, X + d with d printed.  No class name, gate,
+              window or prediction carries a value of d.
+    CSV:n     the instruction table, file line n: engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+    SD:n      engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt, line n
+    Errata: no SETQ block transfer with an ALTx between (E1 not engaged: each SETQ directly before its RDLONG or
+              WRLONG); no AUGS before an ALTx (E2); GETCT without WC (E3); no Goertzel, no DAC (E4-E6); WRFAST #0
+              is the waiting form (E7 not engaged).
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm X prints a RESTART and a PERIOD VERDICT line; arms independent)
+    a named reading    the reading pre-registered in ARM X below; it settles that question for this board, this
+                       program, and the X and placements it ran.
+    sub-reading        a value printed beside a verdict with its own classes; outside every leg, control and gate,
+                       so it never changes a verdict.
+    INCONCLUSIVE       runs, twins or release twins disagree, or a condition the reading needs is not shown (too
+                       few placements in the window, IN fell with no acknowledge): the question stays open; the
+                       printed values are the evidence for a redesign.
+    NOT READ           PERIOD only: RESTART is not AT-LAST-TIMEOUT, so rise to rise is not the period.
+    NO VERDICT         a leg or control of the arm failed (K's included), or an engine cog did not report: the
+                       rig, not the chip, is in question for that arm.  The other arms stand; K failing stops them
+                       all (every reading is taken through the capture).
+    RIG FAIL           an engine cog did not report done within 100 ms of CT, or did not read free after it: cog 0
+                       stops only that cog, releases P16 and P17 and runs no later row of that arm.  Or clkfreq
+                       differs from _clkfreq after an engine (hub low overwritten): RIG FAIL, then the report ends.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-24" title line
+                       on): no line of this run is trusted.
+    [CUT]              a report line that reached 400 characters ends in "[CUT]"; no decision reads its text.
+  Fault combinations no leg or control excludes are named under "not excluded" in ARM X.
+
+  LEGS (every bench test has a positive and a negative leg)
+    Every arm runs a POSITIVE leg (the effect known present, by a document line or a measured entry), a NEGATIVE
+    leg (known absent) and a CONTROL that checks its rig ran as constructed.  Any of them failing makes that arm
+    NO VERDICT, never a reading.
+
+  ROWS AND RUNS
+    A row is one engine sequence with fixed parameters, run RUNS (3) times, each in a fresh cog (COGINIT of a
+    free cog).  Cog 0 keeps run 1's result longs and, per long, whether every run read the same (* in the report
+    marks a row whose lane 0 values differ between runs); every reading needs the longs it uses alike in every
+    run.  Rows: K 0..8; then per X (8, 16, 32, 100) 28 rows: NA, NAT, NAR, NEG, AH, AHT, AHR, PR, PRT, PRR and six
+    placements of three rows each (PL p: the row, its twin, its release twin).  121 rows, 363 engine runs.  The
+    AH rows run with the base rows (NA .. NEG) and are read before any A HELD gate.  The PL and PR
+    rows are built from NA's first rise r1 (their AKPIN targets are r1 + q), so they run after NA, and each
+    prediction with r1 in it is printed before they run.
+
+  TWINS AND STEPS  (every dt that decides an equality or a zero)
+    Each run's timed section: XINIT at T0 (a CT1 target: the capture's frame); slot E released by a CT1 target at
+    T0 + te; then straight-line code: GETCT, WAITX w1, slot A1, GETCT, WAITX w2, slot A2, GETCT.  A1 issues
+    6 + w1 clocks after E and A2 6 + w2 after A1 (CSV:25, :374, :398, :240: every slot instruction 2 clocks;
+    :284 GETCT 2; :290 WAITX 2 + D): an equality known by construction, measured on every row and run by the
+    stamps (each slot's GETCT less T0 less its nominal offset is one value, K row 0's).
+    Twin: te + 1, so every slot one clock later while the capture still starts at T0: every lane 0 edge steps
+    exactly 1.  Release twin: WAITX #1 for #0 before slot E's WAITCT1 (the wait entered one clock later, released
+    at the same target): every edge steps 0.  NA, AH, each PL placement and PR have both, read as ARM X names.  K's
+    k = 0..7 rows step k samples (its twin series) and its release twin steps 0.
+    Blind spots: a delay common to the rows compared cancels; a period is a difference of two rises on one lane
+    in one capture, so the flag's own report delay cancels in it.
+
+  K  CAPTURE CONTROL (runs first; the D2 for every reading, each of which is taken through the capture).  P16 and
+     P17 plain (WRPIN #0, SD:3862), driven low; a DRVH of both (one range instruction, D[10:6] = 1, CSV:398) in
+     slot E at T0 + 64 + k, k = 0..7; and a release twin (k 0, WAITX #1 for #0 before the WAITCT1).
+       K1  in every K row and run each lane is low at sample 8 and has one edge; the capture ran out; T0 not
+           passed.
+       K2  k clocks later moves both lanes' edge exactly k samples (k 1..7); the release twin steps 0.
+       KS  the stamps of slots E, A1 and A2 are one value in every K row (K row 0's is the program's reference).
+       A failure prints CAPTURE CONTROL FAILED; no arm X row is run; every arm X is NO VERDICT.
+
+  ARM X  VO-J-193, for each X in 8, 16, 32, 100.  P16: %10010 (W_TMO), X, Y %100, configured with DIR low
+    (SD:3854; EF-097), TT %00 (output disabled, SD:3796); P17 plain (WRPIN #0), driven by DRVC: low (A low), in
+    NEG high.  Slot E: DIRH of P16 at T0 + 64.  Lane 0 = P16's IN, its flag (SD:3767); lane 1 = P17's IN, its
+    pad (SD:3767), which is P16's A (SD:3737).  An edge is the first sample at the new level, read from sample 8.
+    Rows:
+      NA    no acknowledge (slots A1, A2 hold NOP); r1 = its first lane 0 rise.  NAT its twin, NAR its release
+            twin.
+      NEG   as NA with P17 driven high (A high at every clock).
+      AH    as NA, with a DRVH of P17 alone in slot A1 at T0 + 960 (slot A2 NOP); AHT its twin, AHR its release
+            twin.  The same path as every A-low row (P16 %10010, DIRH, P17 driven low by DRVC); lane 1 must show
+            P17's one rise.  Its rise sample s_AH bounds every reading: an edge a reading uses must come before it.
+      PL p  AKPIN in slot A1 at T0 + r1 + q, slot A2 NOP; its twin and its release twin.  q: X 8: -1..4 by 1;
+            X 16: 0..10 by 2; X 32: 0..25 by 5; X 100: 0..90 by 18.  Lane 0, expected: r1 (the first rise), f
+            (the acknowledge's fall), r2 (the next rise).  A target under 6 clocks after slot E's cannot be built
+            and is printed as such.  An acknowledge just before the rise may leave IN low (EF-356, :5718: in
+            %11000 one issued 3 clocks before the first rise's read frame did): such a row reads fewer than three
+            edges or another r1 and is printed, not counted.
+      PR    AKPIN in slot A1 at T0 + r1 + X/4 and in slot A2 X clocks later; its twin and release twin.  Lane 0,
+            expected: r1, f1, r2, f2, r3: three timeouts in one run.
+    + leg     NA: lane 0 low at sample 8 and rises after DIRH within the capture (SD:4193: no A high within X
+              clocks raises IN).
+    - leg     NEG: lane 0 low at sample 8 and no rise to sample 1023 (SD:4195, :4201: an A high within X clocks
+              begins a new period, and A is high at every clock; EF-350 Controls :5643, X 900 with A high: IN
+              low).  D2: the + leg, NA on the same path, rises in the same window.
+    control   K held; the base rows (NA, NAT, NAR, NEG), then the PL and PR rows: the capture ran out (XFI,
+              SD:2182); T0 not passed; the stamps one value (K's); lane 0 low at sample 8 (SD:4205: IN low in
+              reset); lane 1 at P17's level at sample 8 with no edge (A held: low, in NEG high; SD:3737, :3767),
+              read only after AH held.
+    AH held   the same-path D2 for A HELD's "no edge", judged before it: in AH, AHT and AHR every run alike;
+              lane 1 low at sample 8 and exactly one lane 1 edge (P17's rise) in each; AHT's edge one sample
+              after AH's, AHR's equal to AH's; the AH rows' capture ran out, T0 not passed, stamps, lane 0 low at
+              sample 8.  Not compared with K's sample (K raises both pins at once).  Failing: the arm's control
+              failed (NO VERDICT).  In NEG the change would be a fall of P17, which AH does not show: NEG's own
+              "high, no edge" check has no D2.  It can only fail the control (NO VERDICT), never give a reading;
+              NEG is read only as the - leg (a fall of X clocks or more lets P16 time out and fails it).
+    r1 twin   NAT's first rise = NA's + 1 and NAR's = NA's, edge counts equal to NA's; otherwise no PL or PR row
+              is run and both readings are INCONCLUSIVE.
+    NO-ACK    sub-reading, and RESTART's precondition: NA lane 0 has one rise and no fall to sample 1023 (the
+              window r1 .. 1023 spans at least three periods at every X): HELD-HIGH (D2: a PL row's fall seen on
+              this lane) | FALLS-WITHOUT-ACK (edges printed) | NOT READ (no D2).
+    RESTART   counted placements: the row, its twin and its release twin alike in every run; the row's lane 0
+              has three edges, its r1 is NA's, its fall f comes before r1 + X and its r2 before s_AH; the twin's
+              edges each the row's + 1, the release twin's each the row's.  A placement outside that window is
+              printed, not counted.  The window's basis: a period of at least X (SD:4193, :4197, the documented
+              value), taken as the window and not tested by it; with it, a fall before r1 + X comes before the
+              next timeout under either restart.  With NO-ACK one rise, and at least three counted placements
+              whose falls spread over two clocks or more:
+                AT-LAST-TIMEOUT  r2 - r1 one value, X or more, at every counted placement (the period runs on
+                                 from the last timeout; the value is a period read in one run, printed);
+                AT-ACK           r2 - f one value at every counted placement (the next rise keeps its distance
+                                 from the acknowledge);
+                OTHER            neither (every value printed);
+                INCONCLUSIVE     a row's runs differ, a twin not +1 or a release twin not 0, fewer than three
+                                 counted placements or falls spread under two clocks, NA not one rise, or r2 - r1
+                                 one value but under X (the window's basis does not hold; values printed).
+              A period shorter than X is not a class of this program: a placement whose fall lands after the
+              true second timeout reads its third edge from a later one, so r2 - r1 differs and RESTART reads
+              OTHER; where every counted fall lands before it, RESTART reads INCONCLUSIVE (above).  Either way
+              the values are printed and PERIOD is NOT READ (fails closed).
+              Each placement's predicted first-high frame, printed with r1 before the PL rows run:
+              AT-LAST-TIMEOUT r1 + X + d at every placement, d one value (0 or more), printed; AT-ACK the first
+              counted placement's r2 plus this placement's offset from it; OTHER any other.
+    PERIOD    read only when RESTART is AT-LAST-TIMEOUT.  PR, its twin and release twin alike in every run; five
+              edges from NA's r1, r3 before s_AH; f1 before r1 + X and f2 before r2 + X (the window's basis
+              above); the twin's edges each + 1, the release twin's each + 0; P1 = r2 - r1 and P2 = r3 - r2:
+                PERIOD-X         P1 = P2 = X (SD:4193, :4197 as written);
+                PERIOD-OFFSET    P1 = P2 = X + d, d not 0, d printed (the VO row's "offset stated");
+                PERIOD-UNEQUAL   P1 and P2 differ (both printed);
+                INCONCLUSIVE     a condition above not shown, P1 not RESTART's r2 - r1, or P1 under X (a period
+                                 shorter than X: the window's basis does not hold; values printed);
+                NOT READ         RESTART not AT-LAST-TIMEOUT (under AT-ACK rise to rise holds the acknowledge's
+                                 own delay, and the two PR acknowledges stand X apart by construction).
+              Predicted, printed with r1 before the PR rows run: PERIOD-X r2 = r1 + X, r3 = r1 + 2X;
+              PERIOD-OFFSET no value (d is printed, not predicted).
+    sub-readings  (printed only): r1 less 64, the first rise against the DIRH's target (a period plus report
+              delays no source states); each placement's f less its target; under AT-ACK, r2 - f.
+    not excluded  Y[1:0] other than %00 (rise and edge sensitivity); an acknowledge other than AKPIN (RDPIN,
+              WRPIN, WXPIN, WYPIN); an acknowledge on the clock of a timeout; X other than those run; other pins;
+              where the first period starts after DIRH (r1 less 64 holds report delays and is printed only); a
+              period shorter than X (RESTART reads OTHER or INCONCLUSIVE, values printed, PERIOD NOT READ: it
+              fails closed and is not read as a class).
+
+  CONTROLS  (named in each arm's block; any one failing = NO VERDICT for the arm)
+    K0        every WRPIN and streamer word equals its hand-decoded value; every capture ran out (XFI, SD:2182);
+              no engine found T0 already passed (late > 0).
+    K1, K2, KS  arm K's block.
+    STAMPS    every slot of every row: its GETCT less T0 less its nominal offset equals K row 0's slot E value.
+    AH HELD   P17's one rise seen on lane 1 on the A-low path, twin +1, release twin 0 (ARM X); judged first.
+    A HELD    lane 1 low at sample 8 with no edge in every A-low row; D2 AH HELD.  NEG's high, no edge: no
+              D2 (AH shows a rise, not a fall); it can only fail the control, never give a reading.
+    PRE       lane 0 low at sample 8 in every arm X row.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (what each gate rests on; in brackets the value a chip that behaves as its
+  sources say gives)
+    K0 words      hand-decoded: %10010 $1000_0024, capture $D0A0_0400, P16..P17 $0000_0050 [equal]
+    capture ran   XFI (SD:2182) [yes, every row and run]
+    T0 not passed the engine's GETCT before its first wait; SD:2137 [late > 0, every row and run]
+    K1            SD:1373 (2-pin input), SD:1443-1454 (D[22:20] %010 and D[19:18] %00: P16, P17), CSV:398 (DRVH)
+                  [each lane low at sample 8, one edge]
+    K2            SD:1296 ($8000_0000: one sample per clock), SD:2137 (the CT1 release); EF-095 [k samples for k
+                  clocks; release twin 0]
+    STAMPS        CSV:25, :374, :398, :240 (slot instructions 2 clocks), :284 (GETCT 2), :290 (WAITX 2 + D),
+                  SD:2137; measured on K row 0 [every slot equal to K row 0's slot E]
+    AH HELD       SD:3767 (P17's IN is its pad), CSV:398 (DRVH); SD:1296 (one sample per clock) [one lane 1
+                  rise in AH, AHT one sample later, AHR equal; lane 1 0 at sample 8]
+    A HELD        SD:3737 (A = relative +1, P17's read state), SD:3767 (P17's IN is its pad), CSV:399 (DRVC);
+                  D2 AH HELD, same path [lane 1 0 and no edge in every A-low row; 1, no edge in NEG]
+    PRE           SD:4205 (IN low in reset) [lane 0 0 at sample 8]
+    + leg         SD:4193 [lane 0 rises after DIRH]
+    - leg         SD:4195, :4199-4201; EF-350 Controls (:5643) [no rise to sample 1023]; D2 the + leg [a rise]
+    r1 twin       measured on NAT and NAR [+1, 0]
+    NO-ACK        SD:3845 (the acknowledge is what lowers IN), measured on NA; D2 a PL fall [one rise]
+    counting      SD:3845 (the AKPIN's fall, a changed level); SD:4193, :4197 (the window bound X: a period of
+                  at least X, the documented value, taken as the window and not tested; a shorter period fails
+                  closed, ARM X RESTART); NA's r1, measured; AH's s_AH, measured [f seen with r1 < f < r1 + X;
+                  r1 equal to NA's; r2 before s_AH]
+    RESTART       measured on the PL rows and their twins [none: the outcome]
+    PERIOD        measured on the PR rows and their twins; RESTART [none: the outcome]
+    No other value decides anything; every other figure is a printed sub-reading.
+
+  COVERAGE  every edge, count and flag stands only where its every-run agreement bit is set (3 of 3 runs); a
+    reading over placements needs every counted placement with its twin and release twin.  Not tested: other
+    pins; other Y[1:0]; other acknowledges; an acknowledge on a timeout's clock; X 0 (EF-350).
+
+  ARM TABLE  (where each leg and control is judged in this file; D2 = the decision lines that read it)
+    arm  row       outcomes                                      + leg   - leg   control / D2
+    K    capture   CAPTURE CONTROL held | FAILED                 -       -       K1 836-841; K2 842-846;
+                                                                                 KS 848-851
+    X    VO-J-193  RESTART AT-LAST-TIMEOUT | AT-ACK | OTHER      943     945     AH held 940 (1026-1053);
+                   (counting 1218-1226, classes 1370-1403);                      base 947 (ctl_row 711);
+                   PERIOD-X | PERIOD-OFFSET | PERIOD-UNEQUAL                     rows 975; stamps 702; r1 twin
+                   (gate 1421-1457, classes 1448-1465)                           957; D2 945, 1305; NO-ACK 1288
+    rows: main runs K at 463, the arms X at 468
+
+  RIG  (P16 AND P17 ON THE BARE BOARD -- NO WIRE, NOTHING ATTACHED)
+    P16 and P17 only, inside the free set P4-P31 (the board breaks out P0-P31; P0-P3 are not touched).  P16:
+    %10010 with TT %00 (output disabled whatever DIR, SD:3796: it drives nothing) or, in K rows, a plain output.
+    P17: a plain output, low (high in NEG; driven high in slot E in K rows and in slot A1 in AH rows); its IN is
+    its own pad.
+    Why P17 holds A rather than P16's own pad (A selector %000, SD:3736): with TT %00 P16's pad is not driven and
+    nothing is attached, so its level is not held; P17 driven low is held, and read back on lane 1 at every sample.
+    The streamer captures P16's and P17's IN (2-pin input at base P16, SD:1373, :1441-1454; one sample per clock,
+    SD:1296), 1024 samples from T0, into hub.  Each run starts the engine in a fresh cog; it sets P16 and P17 in
+    reset and normal mode, configures P16 with DIR low (SD:3854), and ends with DIRL and WRPIN #0 on both pins
+    (SD:3862); it writes hub RAM only in its block and the capture buffer, its done flag last, and stops itself.
+    Cog 0 waits for done (100 ms of CT at most), then for the cog to read free (100 ms at most).  A failure: cog
+    0 stops only the cog COGINIT returned for that run, then PINCLEAR of P16 and P17.  No lock is taken (a -d
+    build holds lock 15, EF-298).  No HUBSET.  Nothing executes from hub RAM; every register the image declares
+    with RES is written before it is read.  Every wait is WAITX (2 + D, CSV:290) or WAITCT1 on a target the cog
+    set (SD:2137: a target already passed sets the flag at once, so no wait can hang).  The image reads its
+    parameters through a register pointer (MOV, ADD, SETQ, RDLONG); a SETQ is used by the next instruction only
+    (EF-138).
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  No engine contains a debug().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-24-timeout.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: under 10 s (363 engine runs, each under 1 ms of cog time; cog 0 scans the 1024 samples
+       in Spin2 after each, a few ms); about 130-160 report lines.  It ends with the last arm's lines, then
+       "--- end of report: N lines above ---", then after 100 ms of CT "=== END ===" as its last line; it then
+       idles.  Hang limit 30 s.  Worst case without a hang: K and each arm X stop at their first engine that
+       does not report (at most two 100 ms waits each, 1 s in all), so with the download (about 2 s) under 15 s.
+       No "=== END ===" within 30 s = a hang; only this program is lost.  The runner's manifest line for this
+       program needs a 30 s timeout.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
+    5. Pins: P16 and P17, nothing attached to either.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  PIN_T             = 16                ' the smart pin under test; the 2-pin capture base (even)
+  PIN_A             = 17                ' a plain pin: P16's A input (relative +1)
+  PAIR              = PIN_T | (1 << 6)  ' P16..P17 in one pin instruction (D[10:6] = 1, CSV:374, :398)
+
+  RUNS              = 3                 ' fresh-cog runs per row
+  ENGINE_DONE       = 1
+  WAIT_CLKS         = 20_000_000        ' a wait's limit in CT clocks (100 ms at 200 MHz)
+  #0, WH_NONE, WH_COG, WH_DONE, WH_FREE
+
+CON ' ---- Timing (clocks from T0, the CT1 target cog 0 hands each run) ----
+  T0_LEAD           = 40_000            ' T0 stands this far after cog 0's GETCT, before its COGINIT
+  T_EN              = 64                ' slot E: DIRH of P16 (arm X), DRVH of P16..P17 at + k (K)
+  SLOT_MIN          = 6                 ' slot to next slot: the slot 2, GETCT 2, WAITX 2 + w (CSV:290)
+  SLOT_GAP          = 16                ' an unused slot (NOP) stands this far after the slot before it
+  AH_AT             = 960               ' AH rows: the DRVH of P17 in slot A1, late in the 1024-sample capture
+  SC_WAIT           = 8                 ' clocks between configuration writes
+  TAIL_CLKS         = 2_000             ' after slot A2: the capture (1024 samples from T0) has run out
+  DRAIN_CLKS        = 10_000            ' FIFO drain before XSTOP
+
+CON ' ---- Capture ----
+  CAP_SAMPLES       = 1024              ' samples per capture, one per clock, two lanes each
+  CAP_BYTES         = CAP_SAMPLES / 4
+  CAP_LONGS         = CAP_SAMPLES / 16
+  CHECK_LO          = 8                 ' samples are read from here on (56 clocks before slot E's target)
+  FILL_BYTE         = $3C
+  NCO_RATE          = $8000_0000        ' one sample per clock (SD:1296)
+  E_MAX             = 6                 ' lane 0 edges kept per run (every edge is counted)
+
+CON ' ---- Words and Values ----
+  ' %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0 (SD:3731); streamer 2-pin input %1101 dddd wppp pp0a (SD:1373)
+  W_TMO             = P_PLUS1_A | P_EVENTS_TICKS            ' %10010, A = +1 (SD:3737), TT %00
+  CAP_WORD          = X_2P_2DAC1_WFBYTE | X_WRITE_ON | (PIN_T << 17) | CAP_SAMPLES
+  W_TMO_X           = $1000_0024
+  CAP_WORD_X        = $D0A0_0400        ' %1101, dddd 0, w 1, D[22:20] %010 and D[19:18] %00 (P16..P17), 1024
+  PAIR_X            = $0000_0050        ' 16 | 1 << 6
+  Y_TMO             = %100              ' Y[2] = 1 timeout; Y[1:0] = %00 A-input high (SD:4191, :4199-4201)
+  NX                = 4                 ' X = 8, 16, 32, 100 (x_of)
+  PL_N              = 6                 ' AKPIN placements per X (q_of)
+
+CON ' ---- Engine Block, Kinds, Slots and Rows ----
+  #0, KIND_K, KIND_T
+  #0, I_NOP, I_DIRH, I_DRVHP, I_AK, I_DRVHA     ' itab, in order
+
+  ' the engine's block (PTRA): BK_DONE its last write; parameters BK_KIND .. BK_RL; results from BK_R0
+  BK_DONE           = 0
+  #1, BK_KIND, BK_ADDR, BK_T0, BK_X, BK_ALEV, BK_IE, BK_IA1, BK_IA2, BK_TE, BK_W1, BK_W2, BK_RL
+  NPAR              = BK_RL - BK_KIND + 1
+  BK_R0             = 16
+  #0, R_FL, R_LATE, R_SE, R_S1, R_S2
+  NRES              = R_S2 + 1
+  BK_LONGS          = BK_R0 + NRES
+
+  ' rows, in run order
+  R_K0              = 0                 ' K rows: R_K0 + k, k = 0 .. K_N - 1
+  K_N               = 8
+  R_KR              = R_K0 + K_N        ' K release twin (k 0)
+  R_X0              = R_KR + 1          ' arm X rows: R_X0 + xi * XR_N + V_*
+  #0, V_NA, V_NAT, V_NAR, V_NEG, V_AH, V_AHT, V_AHR, V_PR, V_PRT, V_PRR, V_PL
+  XR_N              = V_PL + PL_N * 3   ' V_PL + p * 3 + (0 the row, 1 its twin, 2 its release twin)
+  ROW_MAX           = R_X0 + NX * XR_N
+
+  ' result longs per row and run
+  #0, RF_FL, RF_LATE, RF_SE, RF_S1, RF_S2, RF_L0AT, RF_L0N, RF_E0, RF_E1, RF_E2, RF_E3, RF_E4, RF_E5
+  #13, RF_L1AT, RF_L1N, RF_L1E0
+  RN                = RF_L1E0 + 1
+
+  ' placement states and RESTART classes
+  #0, PS_NB, PS_RUNS, PS_OUT, PS_TW, PS_IN
+  #0, RS_LAST, RS_ACK, RS_OTHER, RS_INC
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  CUT_LEN           = 5                 ' "[CUT]" ends a line that reached LINE_MAX with text left over
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Block, Capture, Row Tables and Report State ----
+  long blk[BK_LONGS]                    ' the engine's block
+  long par[BK_LONGS]                    ' the next row's block: its parameters, set per row kind
+  long cap[CAP_LONGS]                   ' the capture of the run in progress
+  long runRes[RN]                       ' the result longs of the run just ended
+  long rowRes[ROW_MAX * RN]             ' run 1's result longs per row
+  long rowAgr[ROW_MAX]                  ' bit f set: every run of the row read run 1's result long f
+  long rowRan[ROW_MAX]                  ' TRUE: every run of the row completed
+  long gWordsOk
+  long bK1
+  long bK2
+  long bKst
+  long bCapOk                           ' the words, K1, K2 and KS held
+  long gStamp                           ' K row 0's slot E stamp less its offset: every slot must read it
+  long gWait                            ' the wait that expired (WH_*)
+  long engCount                         ' engines started so far
+  long gRsCls                           ' the current arm's RESTART class (RS_*)
+  long gRsN                             ' its counted placements
+  long gRsDl                            ' r2 - r1 of the first counted placement
+  long gRsDa                            ' r2 - f of the first counted placement
+  long gFMin                            ' the counted falls' first and last sample
+  long gFMax
+  long gAhS                             ' s_AH: AH's lane 1 rise; every edge a reading uses must come before it
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long bCut                             ' the line being built reached LINE_MAX with text left over
+  long lineCount                        ' report lines sent so far (the closing line states it)
+
+
+PUB main() | xi
+'' Run arm K (the capture control), then each arm X when K held; each arm X reports its own verdicts.
+''
+
+' Local Variables:
+' @local xi - the X index
+
+  linePos := 0
+  bCut := FALSE
+  lineCount := 0
+  engCount := 0
+  gWait := WH_NONE
+  bCapOk := FALSE
+  longfill(@rowAgr, 0, ROW_MAX)
+  longfill(@rowRan, 0, ROW_MAX)
+  ln_s(string("=== BV-24 timeout: %10010 with Y[2] = 1 and A held low; do timeouts stand X or X + 1 clocks"))
+  say(string(" apart at X = 8, 16, 32, 100, and where does an AKPIN restart the period (VO-J-193) ==="))
+  ln_s(string("P16 the smart pin (lane 0 = its IN, the smart flag); P17 a plain pin, P16's A input, driven low"))
+  say(string(" (lane 1 = its pad); NOTHING attached"))
+  say(string("PINS: P16 and P17 only (the board breaks out P0-P31; P0-P3 are not touched)"))
+  gWordsOk := words_ok()
+  print_predictions()
+  if gWordsOk
+    if run_k()
+      k_check()
+    report_k()
+  repeat xi from 0 to NX - 1
+    if bCapOk
+      arm_x(xi)
+    else
+      nv_x(xi, string("the capture control (arm K) or the words did not hold; no row of this arm was run"))
+  pins_off()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here: a closing line with the count of report lines before it, a CT pause, the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitct(getct() + WAIT_CLKS)
+  say(string("=== END ==="))
+  repeat
+
+PRI pins_off()
+' Return the two pins this program uses to normal mode with DIR low (every engine already did; this covers an
+' engine cog 0 had to stop).
+'
+
+  pinclear(PIN_T)
+  pinclear(PIN_A)
+
+' ---------------------------------------------------------------------------
+' the engine runs and the row tables
+' ---------------------------------------------------------------------------
+PRI row(rIdx) : bOk | runIdx, fIdx, base
+' Run the row set in par RUNS times, each in a fresh cog: keep run 1's result longs and, per long, whether every
+' run read the same.
+'
+' @param rIdx - the row
+' @returns bOk - every run completed
+
+' Local Variables:
+' @local runIdx - run
+' @local fIdx - result long
+' @local base - the row's first long in rowRes
+
+  base := rIdx * RN
+  rowAgr[rIdx] := (1 << RN) - 1
+  rowRan[rIdx] := FALSE
+  repeat runIdx from 0 to RUNS - 1
+    if run_once() == FALSE
+      return FALSE
+    collect()
+    repeat fIdx from 0 to RN - 1
+      if runIdx == 0
+        rowRes[base + fIdx] := runRes[fIdx]
+      elseif rowRes[base + fIdx] <> runRes[fIdx]
+        rowAgr[rIdx] &= !(1 << fIdx)
+  rowRan[rIdx] := TRUE
+  bOk := TRUE
+
+PRI run_once() : bOk | eCog, t0
+' Start one engine run of the row in par, with a fresh T0; wait for it to report and for its cog to read free.
+' On a failure stop only the cog this run started and release P16 and P17.
+'
+' @returns bOk - the run completed
+
+' Local Variables:
+' @local eCog - the engine's cog
+' @local t0 - T0
+
+  longmove(@blk, @par, BK_LONGS)
+  blk[BK_DONE] := 0
+  blk[BK_ADDR] := @cap
+  bytefill(@cap, FILL_BYTE, CAP_BYTES)
+  t0 := getct() + T0_LEAD
+  blk[BK_T0] := t0
+  engCount++
+  eCog := coginit(COGEXEC_NEW, @engine, @blk)
+  if eCog < 0
+    gWait := WH_COG
+    return FALSE
+  if wait_done() == FALSE
+    cogstop(eCog)
+    pins_off()
+    gWait := WH_DONE
+    return FALSE
+  if wait_free(eCog) == FALSE
+    cogstop(eCog)
+    pins_off()
+    gWait := WH_FREE
+    return FALSE
+  if clkfreq <> _clkfreq
+    ln_s(string("RIG FAIL: clkfreq is "))
+    ln_h(clkfreq)
+    ln_kd(string(" after engine "), engCount)
+    say(string(", not _clkfreq: hub low was overwritten; the report ends here, no later arm is read"))
+    pins_off()
+    finish()
+  bOk := TRUE
+
+PRI wait_done() : bOk | tStart
+' Wait for the block's done flag, at most WAIT_CLKS CT clocks.
+'
+' @returns bOk - the flag was seen
+
+' Local Variables:
+' @local tStart - CT when the wait began
+
+  tStart := getct()
+  repeat
+    if blk[BK_DONE] == ENGINE_DONE
+      return TRUE
+    if (getct() - tStart) +>= WAIT_CLKS
+      quit
+  bOk := FALSE
+
+PRI wait_free(cogN) : bOk | tStart
+' Wait until a cog reads free (it stopped itself after its done write), at most WAIT_CLKS CT clocks.
+'
+' @param cogN - the cog
+' @returns bOk - it read free
+
+' Local Variables:
+' @local tStart - CT when the wait began
+
+  tStart := getct()
+  repeat
+    if cogchk(cogN) == FALSE
+      return TRUE
+    if (getct() - tStart) +>= WAIT_CLKS
+      quit
+  bOk := FALSE
+
+PRI collect() | t0, te, ta1, ta2, sIdx, bv, v0, v1, p0, p1, n0, n1
+' Turn the run just ended (its block and capture) into its result longs: the flags, each slot's stamp less T0
+' less its nominal offset, lane 0's level at CHECK_LO, its edge count and first E_MAX edges, lane 1's level at
+' CHECK_LO, its edge count and first edge.  An edge is the first sample at the new level.
+'
+
+' Local Variables:
+' @local t0 - the run's T0
+' @local te - slot E's offset from T0
+' @local ta1 - slot A1's nominal offset (te + 6 + w1)
+' @local ta2 - slot A2's nominal offset (ta1 + 6 + w2)
+' @local sIdx - sample index
+' @local bv - the sample's two lanes
+' @local v0 - lane 0
+' @local v1 - lane 1
+' @local p0 - lane 0's level before
+' @local p1 - lane 1's level before
+' @local n0 - lane 0's edges so far
+' @local n1 - lane 1's edges so far
+
+  longfill(@runRes, 0, RN)
+  t0 := blk[BK_T0]
+  te := blk[BK_TE]
+  ta1 := te + SLOT_MIN + blk[BK_W1]
+  ta2 := ta1 + SLOT_MIN + blk[BK_W2]
+  runRes[RF_FL] := blk[BK_R0 + R_FL]
+  if blk[BK_R0 + R_LATE] > 0
+    runRes[RF_LATE] := 1
+  runRes[RF_SE] := blk[BK_R0 + R_SE] - t0 - te
+  runRes[RF_S1] := blk[BK_R0 + R_S1] - t0 - ta1
+  runRes[RF_S2] := blk[BK_R0 + R_S2] - t0 - ta2
+  repeat sIdx from 0 to E_MAX - 1
+    runRes[RF_E0 + sIdx] := -1
+  runRes[RF_L1E0] := -1
+  bv := byte[@cap][CHECK_LO >> 2] >> ((CHECK_LO & 3) << 1)
+  p0 := bv & 1
+  p1 := (bv >> 1) & 1
+  runRes[RF_L0AT] := p0
+  runRes[RF_L1AT] := p1
+  n0 := 0
+  n1 := 0
+  repeat sIdx from CHECK_LO + 1 to CAP_SAMPLES - 1
+    bv := byte[@cap][sIdx >> 2] >> ((sIdx & 3) << 1)
+    v0 := bv & 1
+    v1 := (bv >> 1) & 1
+    if v0 <> p0
+      if n0 < E_MAX
+        runRes[RF_E0 + n0] := sIdx
+      n0++
+      p0 := v0
+    if v1 <> p1
+      if n1 == 0
+        runRes[RF_L1E0] := sIdx
+      n1++
+      p1 := v1
+  runRes[RF_L0N] := n0
+  runRes[RF_L1N] := n1
+
+PRI rv(rIdx, fIdx) : val
+' Run 1's value of one result long of a row (use it only with agree() or eok()).
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+' @returns val - the value
+
+  val := rowRes[rIdx * RN + fIdx]
+
+PRI agree(rIdx, fIdx) : bOk
+' TRUE when the row ran and every run read the same value in one result long.
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+' @returns bOk - run 1's value stands for every run
+
+  bOk := rowRan[rIdx] and (rowAgr[rIdx] & (1 << fIdx)) <> 0
+
+PRI eok(rIdx) : bOk | idx
+' TRUE when the row ran and lane 0's level, edge count and kept edges read the same in every run.
+'
+' @param rIdx - the row
+' @returns bOk - lane 0's values stand for every run
+
+' Local Variables:
+' @local idx - kept edge
+
+  bOk := agree(rIdx, RF_L0AT) and agree(rIdx, RF_L0N)
+  repeat idx from 0 to E_MAX - 1
+    bOk &= agree(rIdx, RF_E0 + idx)
+
+PRI steps(rA, rB, dVal, nEdges) : bOk | idx
+' TRUE when row rB has row rA's edge count and its first nEdges lane 0 edges each stand dVal after rA's.
+'
+' @param rA - the row
+' @param rB - its twin (dVal 1) or release twin (dVal 0)
+' @param dVal - the step
+' @param nEdges - the edges compared
+' @returns bOk - every edge stepped dVal
+
+' Local Variables:
+' @local idx - edge
+
+  bOk := rv(rB, RF_L0N) == rv(rA, RF_L0N)
+  repeat idx from 0 to nEdges - 1
+    bOk &= rv(rB, RF_E0 + idx) == rv(rA, RF_E0 + idx) + dVal
+
+PRI stamp_ok(rIdx) : bOk
+' STAMPS: every slot's stamp less its offset equals K row 0's slot E value, in every run.
+'
+' @param rIdx - the row
+' @returns bOk - the row's three slots issued on their offsets
+
+  bOk := agree(rIdx, RF_SE) and agree(rIdx, RF_S1) and agree(rIdx, RF_S2)
+  bOk &= rv(rIdx, RF_SE) == gStamp and rv(rIdx, RF_S1) == gStamp and rv(rIdx, RF_S2) == gStamp
+
+PRI ctl_row(rIdx, aLev) : bOk
+' One arm X row's control: the capture ran out, T0 not passed, the stamps, lane 0 low at CHECK_LO (PRE), lane 1
+' at P17's level at CHECK_LO with no edge (A HELD); each in every run.
+'
+' @param rIdx - the row
+' @param aLev - P17's level in this row (0, or 1 in NEG)
+' @returns bOk - the control held on this row
+
+  bOk := agree(rIdx, RF_FL) and (rv(rIdx, RF_FL) & 1) == 0
+  bOk &= agree(rIdx, RF_LATE) and rv(rIdx, RF_LATE) == 1
+  bOk &= stamp_ok(rIdx)
+  bOk &= agree(rIdx, RF_L0AT) and rv(rIdx, RF_L0AT) == 0
+  bOk &= agree(rIdx, RF_L1AT) and rv(rIdx, RF_L1AT) == aLev
+  bOk &= agree(rIdx, RF_L1N) and rv(rIdx, RF_L1N) == 0
+
+' ---------------------------------------------------------------------------
+' rows: indices and parameters (each kind sets only the fields its path reads)
+' ---------------------------------------------------------------------------
+PRI x_of(xi) : xv
+' The X of an arm.
+'
+' @param xi - the X index, 0..NX-1
+' @returns xv - X
+
+  xv := lookupz(xi: 8, 16, 32, 100)
+
+PRI q_of(xi, pIdx) : qv
+' A placement's q: the AKPIN's target is T0 + r1 + q.
+'
+' @param xi - the X index
+' @param pIdx - the placement, 0..PL_N-1
+' @returns qv - q
+
+  qv := lookupz(xi: -1, 0, 0, 0) + pIdx * lookupz(xi: 1, 2, 5, 18)
+
+PRI x_row(xi, vIdx) : rIdx
+' An arm X row.
+'
+' @param xi - the X index
+' @param vIdx - V_*
+' @returns rIdx - the row
+
+  rIdx := R_X0 + xi * XR_N + vIdx
+
+PRI pl_row(xi, pIdx) : rIdx
+' A placement's row (its twin is rIdx + 1, its release twin rIdx + 2).
+'
+' @param xi - the X index
+' @param pIdx - the placement
+' @returns rIdx - the row
+
+  rIdx := x_row(xi, V_PL + pIdx * 3)
+
+PRI set_k(kIdx)
+' Set a K row: both pins plain and low, a DRVH of both in slot E at T0 + T_EN + k; kIdx = K_N is the release
+' twin (k 0, its wait entered one clock later).  No smart-pin field is set: the engine takes its plain path.
+'
+' @param kIdx - k, or K_N
+
+  longfill(@par, 0, BK_LONGS)
+  par[BK_KIND] := KIND_K
+  par[BK_IE] := I_DRVHP
+  par[BK_IA1] := I_NOP
+  par[BK_IA2] := I_NOP
+  par[BK_W1] := SLOT_GAP - SLOT_MIN
+  par[BK_W2] := SLOT_GAP - SLOT_MIN
+  if kIdx < K_N
+    par[BK_TE] := T_EN + kIdx
+  else
+    par[BK_TE] := T_EN
+    par[BK_RL] := 1
+
+PRI set_t(xi, aLev, twVal, rlVal, ia1, ta1, ia2, ta2)
+' Set an arm X row: P16 %10010 with X and Y %100 written in reset, P17 driven to aLev, DIRH in slot E at T0 +
+' T_EN (+ twVal); slot A1 holds ia1 at nominal offset ta1 and slot A2 ia2 at ta2 (offsets of the row before the
+' twin's clock; the twin moves every slot with slot E).
+'
+' @param xi - the X index
+' @param aLev - P17's level: 0 (A low), 1 (A high)
+' @param twVal - 1 in a twin
+' @param rlVal - 1 in a release twin (WAITX #1 before slot E's WAITCT1)
+' @param ia1 - slot A1's instruction (I_*)
+' @param ta1 - its nominal offset from T0
+' @param ia2 - slot A2's instruction
+' @param ta2 - its nominal offset
+
+  longfill(@par, 0, BK_LONGS)
+  par[BK_KIND] := KIND_T
+  par[BK_X] := x_of(xi)
+  par[BK_ALEV] := aLev
+  par[BK_IE] := I_DIRH
+  par[BK_IA1] := ia1
+  par[BK_IA2] := ia2
+  par[BK_TE] := T_EN + twVal
+  par[BK_W1] := ta1 - T_EN - SLOT_MIN
+  par[BK_W2] := ta2 - ta1 - SLOT_MIN
+  par[BK_RL] := rlVal
+
+' ---------------------------------------------------------------------------
+' arm K: the capture control
+' ---------------------------------------------------------------------------
+PRI run_k() : bOk | kIdx
+' Run the K rows (k = 0..7, then the release twin); stop at the first that does not complete.
+'
+' @returns bOk - every K row ran
+
+' Local Variables:
+' @local kIdx - k, or K_N for the release twin
+
+  repeat kIdx from 0 to K_N
+    set_k(kIdx)
+    if row(R_K0 + kIdx) == FALSE
+      rig_fail(string("K"), R_K0 + kIdx)
+      say(string("  arm K's rows did not all run: the capture control is not shown, so no arm X is run"))
+      return FALSE
+  bOk := TRUE
+
+PRI k_check() | kIdx, rIdx
+' K1, K2 and KS over the K rows; the stamp reference; bCapOk.
+'
+
+' Local Variables:
+' @local kIdx - k
+' @local rIdx - row
+
+  bK1 := TRUE
+  repeat rIdx from R_K0 to R_KR
+    bK1 &= agree(rIdx, RF_FL) and (rv(rIdx, RF_FL) & 1) == 0 and agree(rIdx, RF_LATE) and rv(rIdx, RF_LATE) == 1
+    bK1 &= eok(rIdx) and rv(rIdx, RF_L0AT) == 0 and rv(rIdx, RF_L0N) == 1
+    bK1 &= agree(rIdx, RF_L1AT) and agree(rIdx, RF_L1N) and agree(rIdx, RF_L1E0)
+    bK1 &= rv(rIdx, RF_L1AT) == 0 and rv(rIdx, RF_L1N) == 1
+  bK2 := TRUE
+  repeat kIdx from 1 to K_N - 1
+    bK2 &= rv(R_K0 + kIdx, RF_E0) - rv(R_K0, RF_E0) == kIdx
+    bK2 &= rv(R_K0 + kIdx, RF_L1E0) - rv(R_K0, RF_L1E0) == kIdx
+  bK2 &= rv(R_KR, RF_E0) == rv(R_K0, RF_E0) and rv(R_KR, RF_L1E0) == rv(R_K0, RF_L1E0)
+  gStamp := rv(R_K0, RF_SE)
+  bKst := TRUE
+  repeat rIdx from R_K0 to R_KR
+    bKst &= stamp_ok(rIdx)
+  bCapOk := gWordsOk and bK1 and bK2 and bKst
+
+PRI report_k() | kIdx
+' Print arm K's rows and the capture control's result.
+'
+
+' Local Variables:
+' @local kIdx - k
+
+  ln_s(string("K capture control: lane 0 (P16) / lane 1 (P17) first edge at k 0..7:"))
+  if rowRan[R_KR] == FALSE
+    say(string(" not run to the end (RIG FAIL above)"))
+  else
+    repeat kIdx from 0 to K_N - 1
+      ln_kd(string(" "), rv(R_K0 + kIdx, RF_E0))
+      ln_kd(string("/"), rv(R_K0 + kIdx, RF_L1E0))
+    ln_kd(string(" ; release twin "), rv(R_KR, RF_E0))
+    ln_kd(string("/"), rv(R_KR, RF_L1E0))
+    ln_kd(string(" ; edges k 0 "), rv(R_K0, RF_L0N))
+    ln_kd(string("/"), rv(R_K0, RF_L1N))
+    ln_kd(string(" ; slot stamps less offset (E, A1, A2) at k 0 "), rv(R_K0, RF_SE))
+    ln_kd(string(" "), rv(R_K0, RF_S1))
+    ln_kd(string(" "), rv(R_K0, RF_S2))
+    ln_out()
+    ln_s(string("  K1 each lane low at sample 8 and one edge in every K row and run;"))
+    leg(bK1, string(" capture ran out; T0 not passed"))
+    leg(bK2, string("K2 k clocks later moves both lanes k samples, k 1..7; the release twin steps 0"))
+    leg(bKst, string("KS every slot's stamp less its offset one value in every K row (the program's reference)"))
+  ln_s(string("CAPTURE CONTROL"))
+  if bCapOk
+    say(string(" -- HELD"))
+  else
+    say(string(" -- FAILED: no arm X row is run; every arm X is NO VERDICT"))
+
+' ---------------------------------------------------------------------------
+' arm X: VO-J-193, one X
+' ---------------------------------------------------------------------------
+PRI arm_x(xi) | xv, rNA, rNEG, r1, bOk, bPos, bNeg, bCtl, bR1, bHeld, bAh
+' One arm X: the base rows and the AH rows, AH held, the legs and control; then, from NA's first rise, the
+' placement and three-timeout rows, their control, and the readings.
+'
+' @param xi - the X index
+
+' Local Variables:
+' @local xv - X
+' @local rNA - NA's row
+' @local rNEG - NEG's row
+' @local r1 - NA's first lane 0 rise
+' @local bOk - every row ran
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+' @local bCtl - the control held
+' @local bR1 - r1's twin stepped 1 and its release twin 0
+' @local bHeld - NA has one rise (RESTART's precondition)
+' @local bAh - AH held (the same-path D2 for A HELD)
+
+  xv := x_of(xi)
+  rNA := x_row(xi, V_NA)
+  rNEG := x_row(xi, V_NEG)
+  ln_kd(string("--- arm X "), xv)
+  ln_s(string(": %10010 Y %100 on P16, P17 (A) low (NEG: high), DIRH at T0 + 64; no acknowledge, then"))
+  say(string(" AKPIN placements and three timeouts in one run ---"))
+  bOk := base_row(xi, V_NA, 0, 0, 0)
+  if bOk
+    bOk := base_row(xi, V_NAT, 0, 1, 0)
+  if bOk
+    bOk := base_row(xi, V_NAR, 0, 0, 1)
+  if bOk
+    bOk := base_row(xi, V_NEG, 1, 0, 0)
+  if bOk
+    bOk := ah_row(xi, V_AH, 0, 0)
+  if bOk
+    bOk := ah_row(xi, V_AHT, 1, 0)
+  if bOk
+    bOk := ah_row(xi, V_AHR, 0, 1)
+  if bOk == FALSE
+    nv_x(xi, string("an engine of this arm did not report (RIG FAIL above)"))
+    return
+  ln_kd(string("  X "), xv)
+  ln_s(string(" lane 0: NA"))
+  ln_edges(rNA)
+  ln_s(string(" | NAT"))
+  ln_edges(x_row(xi, V_NAT))
+  ln_s(string(" | NAR"))
+  ln_edges(x_row(xi, V_NAR))
+  ln_s(string(" | NEG (A high)"))
+  ln_edges(rNEG)
+  ln_out()
+  print_ah(xi)
+  bAh := ah_ok(xi)
+  ln_s(string("  AH held: P17's one rise on lane 1 on the A-low path, twin +1, release twin 0; capture ran out;"))
+  bAh := leg(bAh, string(" T0 not passed; stamps; lanes 0 and 1 low at sample 8"))
+  bPos := eok(rNA) and rv(rNA, RF_L0N) >= 1
+  bPos := leg(bPos, string("+ leg: NA, A low, no acknowledge: lane 0 rises after DIRH (SD:4193)"))
+  bNeg := eok(rNEG) and rv(rNEG, RF_L0N) == 0 and bPos
+  bNeg := leg(bNeg, string("- leg: NEG, A high: lane 0 no rise to sample 1023 (SD:4195, :4201; D2 the + leg)"))
+  bCtl := bCapOk and bAh
+  bCtl &= ctl_row(rNA, 0) and ctl_row(x_row(xi, V_NAT), 0) and ctl_row(x_row(xi, V_NAR), 0)
+  bCtl &= ctl_row(rNEG, 1)
+  ln_s(string("  control (NA, NAT, NAR, NEG): K held; AH held; capture ran out; T0 not passed; stamps; lane 0"))
+  bCtl := leg(bCtl, string(" low at sample 8; lane 1 at P17's level at sample 8, no edge (D2 AH held)"))
+  if (bPos and bNeg and bCtl) == FALSE
+    ctl_detail(xi)
+    nv_x(xi, string("a leg or control of this arm failed (lines above)"))
+    return
+  r1 := rv(rNA, RF_E0)
+  bR1 := eok(x_row(xi, V_NAT)) and eok(x_row(xi, V_NAR))
+  bR1 &= steps(rNA, x_row(xi, V_NAT), 1, 1) and steps(rNA, x_row(xi, V_NAR), 0, 1)
+  ln_kd(string("  X "), xv)
+  ln_kd(string(" r1 "), r1)
+  ln_s(string(": twin +1 and release twin 0: "))
+  ln_yn(bR1)
+  ln_out()
+  if bR1 == FALSE
+    inc_x(xi, string("r1's twin did not step +1 or its release twin 0; no placement row was run"))
+    return
+  if r1 + 3 * xv + 2 * SLOT_GAP >= gAhS
+    inc_x(xi, string("r1 too late for three timeouts before AH's rise s_AH; no placement row was run"))
+    return
+  pred_x(xi, r1)
+  if run_place(xi, r1) == FALSE
+    nv_x(xi, string("an engine of this arm did not report (RIG FAIL above)"))
+    return
+  print_place(xi, r1)
+  bCtl := ctl_place(xi)
+  ln_s(string("  control (PL and PR rows): capture ran out; T0 not passed; stamps; lane 0 low at sample 8;"))
+  bCtl := leg(bCtl, string(" lane 1 low at sample 8, no edge"))
+  if bCtl == FALSE
+    ctl_detail(xi)
+    nv_x(xi, string("the control of the placement rows failed (lines above)"))
+    return
+  bHeld := held_x(xi)
+  restart_x(xi, r1, bHeld)
+  period_x(xi, r1)
+  ln_kd(string("  sub-readings (printed only): r1 less 64 = "), r1 - T_EN)
+  ln_kd(string(" (X "), xv)
+  say(string(" plus report delays no source states); each placement's f less its target is on its line"))
+
+PRI base_row(xi, vIdx, aLev, twVal, rlVal) : bOk | rIdx
+' Run one base row (no acknowledge: slots A1 and A2 NOP).
+'
+' @param xi - the X index
+' @param vIdx - V_NA, V_NAT, V_NAR or V_NEG
+' @param aLev - P17's level
+' @param twVal - 1 in the twin
+' @param rlVal - 1 in the release twin
+' @returns bOk - the row ran
+
+' Local Variables:
+' @local rIdx - the row
+
+  rIdx := x_row(xi, vIdx)
+  set_t(xi, aLev, twVal, rlVal, I_NOP, T_EN + SLOT_GAP, I_NOP, T_EN + 2 * SLOT_GAP)
+  bOk := row(rIdx)
+  if bOk == FALSE
+    rig_fail(string("X"), rIdx)
+
+PRI ah_row(xi, vIdx, twVal, rlVal) : bOk | rIdx
+' Run one AH row: as NA (A low), with a DRVH of P17 alone in slot A1 at T0 + AH_AT and slot A2 NOP.
+'
+' @param xi - the X index
+' @param vIdx - V_AH, V_AHT or V_AHR
+' @param twVal - 1 in the twin
+' @param rlVal - 1 in the release twin
+' @returns bOk - the row ran
+
+' Local Variables:
+' @local rIdx - the row
+
+  rIdx := x_row(xi, vIdx)
+  set_t(xi, 0, twVal, rlVal, I_DRVHA, AH_AT, I_NOP, AH_AT + SLOT_GAP)
+  bOk := row(rIdx)
+  if bOk == FALSE
+    rig_fail(string("X"), rIdx)
+
+PRI ctl_ah(rIdx) : bOk
+' One AH row: the capture ran out, T0 not passed, the stamps, lane 0 low at CHECK_LO, lane 1 low at CHECK_LO with
+' exactly one edge (P17's rise); each in every run.
+'
+' @param rIdx - the row
+' @returns bOk - the row shows P17's one rise on lane 1
+
+  bOk := agree(rIdx, RF_FL) and (rv(rIdx, RF_FL) & 1) == 0
+  bOk &= agree(rIdx, RF_LATE) and rv(rIdx, RF_LATE) == 1
+  bOk &= stamp_ok(rIdx)
+  bOk &= agree(rIdx, RF_L0AT) and rv(rIdx, RF_L0AT) == 0
+  bOk &= agree(rIdx, RF_L1AT) and rv(rIdx, RF_L1AT) == 0
+  bOk &= agree(rIdx, RF_L1N) and rv(rIdx, RF_L1N) == 1 and agree(rIdx, RF_L1E0)
+
+PRI ah_ok(xi) : bOk | rIdx
+' AH held: each AH row's control, AHT's lane 1 rise one sample after AH's, AHR's equal to AH's; sets gAhS.
+'
+' @param xi - the X index
+' @returns bOk - AH held
+
+' Local Variables:
+' @local rIdx - AH's row (AHT + 1, AHR + 2)
+
+  rIdx := x_row(xi, V_AH)
+  bOk := ctl_ah(rIdx) and ctl_ah(rIdx + 1) and ctl_ah(rIdx + 2)
+  bOk &= rv(rIdx + 1, RF_L1E0) == rv(rIdx, RF_L1E0) + 1
+  bOk &= rv(rIdx + 2, RF_L1E0) == rv(rIdx, RF_L1E0)
+  gAhS := rv(rIdx, RF_L1E0)
+
+PRI print_ah(xi) | rIdx, vIdx
+' Print the AH rows' lane 1: its level at CHECK_LO, its edge count and its first edge, * where runs differ.
+'
+' @param xi - the X index
+
+' Local Variables:
+' @local rIdx - AH's row
+' @local vIdx - 0 AH, 1 AHT, 2 AHR
+
+  rIdx := x_row(xi, V_AH)
+  ln_kd(string("  X "), x_of(xi))
+  ln_kd(string(" AH (DRVH of P17 at T0 + "), AH_AT)
+  ln_s(string(") lane 1 at sample 8, edges, first edge:"))
+  repeat vIdx from 0 to 2
+    ln_s(lookupz(vIdx: string(" AH"), string(" | AHT"), string(" | AHR")))
+    ln_cell(rIdx + vIdx, RF_L1AT)
+    ln_cell(rIdx + vIdx, RF_L1N)
+    ln_cell(rIdx + vIdx, RF_L1E0)
+  ln_out()
+
+PRI run_place(xi, r1) : bOk | xv, pIdx, vIdx, a1, a2, rIdx
+' Run the placement rows (each placement: the row, its twin, its release twin) and the three-timeout rows.
+' A placement whose AKPIN would stand under SLOT_MIN clocks after slot E is not built (rowRan stays FALSE).
+'
+' @param xi - the X index
+' @param r1 - NA's first rise
+' @returns bOk - every built row ran
+
+' Local Variables:
+' @local xv - X
+' @local pIdx - placement
+' @local vIdx - 0 row, 1 twin, 2 release twin
+' @local a1 - slot A1's offset
+' @local a2 - slot A2's offset
+' @local rIdx - the row
+
+  xv := x_of(xi)
+  repeat pIdx from 0 to PL_N - 1
+    a1 := r1 + q_of(xi, pIdx)
+    if a1 - T_EN - SLOT_MIN >= 0
+      repeat vIdx from 0 to 2
+        rIdx := pl_row(xi, pIdx) + vIdx
+        set_t(xi, 0, lookupz(vIdx: 0, 1, 0), lookupz(vIdx: 0, 0, 1), I_AK, a1, I_NOP, a1 + SLOT_GAP)
+        if row(rIdx) == FALSE
+          rig_fail(string("X"), rIdx)
+          return FALSE
+  a1 := r1 + xv / 4
+  a2 := a1 + xv
+  if a1 - T_EN - SLOT_MIN >= 0
+    repeat vIdx from 0 to 2
+      rIdx := x_row(xi, V_PR) + vIdx
+      set_t(xi, 0, lookupz(vIdx: 0, 1, 0), lookupz(vIdx: 0, 0, 1), I_AK, a1, I_AK, a2)
+      if row(rIdx) == FALSE
+        rig_fail(string("X"), rIdx)
+        return FALSE
+  bOk := TRUE
+
+PRI ctl_place(xi) : bOk | pIdx, vIdx
+' The control over every placement and three-timeout row that ran (A low in each).
+'
+' @param xi - the X index
+' @returns bOk - it held on every such row
+
+' Local Variables:
+' @local pIdx - placement
+' @local vIdx - 0 row, 1 twin, 2 release twin
+
+  bOk := TRUE
+  repeat pIdx from 0 to PL_N - 1
+    repeat vIdx from 0 to 2
+      if rowRan[pl_row(xi, pIdx) + vIdx]
+        bOk &= ctl_row(pl_row(xi, pIdx) + vIdx, 0)
+  repeat vIdx from 0 to 2
+    if rowRan[x_row(xi, V_PR) + vIdx]
+      bOk &= ctl_row(x_row(xi, V_PR) + vIdx, 0)
+
+PRI ctl_detail(xi) | vIdx, rIdx, aLev, bShow
+' Print each arm X row whose control failed (an AH row: its own control, ctl_ah), with its control values.
+'
+' @param xi - the X index
+
+' Local Variables:
+' @local vIdx - V_* index
+' @local rIdx - the row
+' @local aLev - P17's level in the row
+' @local bShow - the row's control failed
+
+  ln_kd(string("  control detail X "), x_of(xi))
+  ln_s(string(" (row v: fl late, stamps E A1 A2, lane 0 at 8, lane 1 at 8 and edges; * a long whose runs"))
+  ln_s(string(" differ):"))
+  repeat vIdx from 0 to XR_N - 1
+    rIdx := x_row(xi, vIdx)
+    aLev := 0
+    if vIdx == V_NEG
+      aLev := 1
+    if vIdx >= V_AH and vIdx <= V_AHR
+      bShow := rowRan[rIdx] and ctl_ah(rIdx) == FALSE
+    else
+      bShow := rowRan[rIdx] and ctl_row(rIdx, aLev) == FALSE
+    if bShow
+      ln_kd(string(" v"), vIdx)
+      ln_c(":")
+      ln_cell(rIdx, RF_FL)
+      ln_cell(rIdx, RF_LATE)
+      ln_c(",")
+      ln_cell(rIdx, RF_SE)
+      ln_cell(rIdx, RF_S1)
+      ln_cell(rIdx, RF_S2)
+      ln_c(",")
+      ln_cell(rIdx, RF_L0AT)
+      ln_c(",")
+      ln_cell(rIdx, RF_L1AT)
+      ln_cell(rIdx, RF_L1N)
+      ln_c(";")
+  ln_out()
+
+PRI pred_x(xi, r1) | xv, pIdx, q0
+' Print, before the placement and three-timeout rows run, each placement's predicted first-high frame under each
+' class and the three-timeout rows' predicted rises, from NA's r1.
+'
+' @param xi - the X index
+' @param r1 - NA's first rise
+
+' Local Variables:
+' @local xv - X
+' @local pIdx - placement
+' @local q0 - the first placement's q
+
+  xv := x_of(xi)
+  q0 := q_of(xi, 0)
+  ln_kd(string("  X "), xv)
+  ln_kd(string(" PREDICTED from NA's r1 "), r1)
+  ln_s(string(", before the PL rows run: AKPIN targets"))
+  repeat pIdx from 0 to PL_N - 1
+    ln_kd(string(" "), r1 + q_of(xi, pIdx))
+  ln_kd(string("; r2 at every placement: AT-LAST-TIMEOUT "), r1 + xv)
+  ln_s(string(" + d, d one value (0 or more), printed; AT-ACK the first counted placement's r2 plus"))
+  repeat pIdx from 0 to PL_N - 1
+    ln_kd(string(" +"), q_of(xi, pIdx) - q0)
+  ln_s(string(" (its offset, for falls that keep their targets' spacing); OTHER any other; every r2 before"))
+  ln_kd(string(" s_AH "), gAhS)
+  ln_out()
+  ln_kd(string("  X "), xv)
+  ln_kd(string(" PREDICTED PR, before its rows run: AKPINs at "), r1 + xv / 4)
+  ln_kd(string(" and "), r1 + xv / 4 + xv)
+  ln_kd(string("; PERIOD-X r2 "), r1 + xv)
+  ln_kd(string(" r3 "), r1 + 2 * xv)
+  say(string("; PERIOD-OFFSET X + d, d not 0, no value predicted; PERIOD-UNEQUAL two different periods"))
+
+PRI pl_state(xi, pIdx, r1) : st | xv, rIdx
+' A placement's state for RESTART: not built, runs differ, outside the window, in it with a twin off, counted.
+'
+' @param xi - the X index
+' @param pIdx - the placement
+' @param r1 - NA's first rise
+' @returns st - PS_*
+
+' Local Variables:
+' @local xv - X
+' @local rIdx - the placement's row
+
+  xv := x_of(xi)
+  rIdx := pl_row(xi, pIdx)
+  if rowRan[rIdx] == FALSE
+    return PS_NB
+  if (eok(rIdx) and eok(rIdx + 1) and eok(rIdx + 2)) == FALSE
+    return PS_RUNS
+  if rv(rIdx, RF_L0N) <> 3 or rv(rIdx, RF_E0) <> r1 or rv(rIdx, RF_E1) >= r1 + xv or rv(rIdx, RF_E2) >= gAhS
+    return PS_OUT
+  if (steps(rIdx, rIdx + 1, 1, 3) and steps(rIdx, rIdx + 2, 0, 3)) == FALSE
+    return PS_TW
+  st := PS_IN
+
+PRI print_place(xi, r1) | xv, pIdx, rIdx, qv
+' Print every placement's three rows and its state, then the three-timeout rows.
+'
+' @param xi - the X index
+' @param r1 - NA's first rise
+
+' Local Variables:
+' @local xv - X
+' @local pIdx - placement
+' @local rIdx - its row
+' @local qv - its q
+
+  xv := x_of(xi)
+  repeat pIdx from 0 to PL_N - 1
+    rIdx := pl_row(xi, pIdx)
+    qv := q_of(xi, pIdx)
+    ln_kd(string("  X "), xv)
+    ln_kd(string(" PL q "), qv)
+    ln_kd(string(" target "), r1 + qv)
+    if rowRan[rIdx] == FALSE
+      say(string(": not built (under 6 clocks after slot E's target)"))
+    else
+      ln_s(string(": row"))
+      ln_edges(rIdx)
+      ln_s(string(" | twin"))
+      ln_edges(rIdx + 1)
+      ln_s(string(" | release"))
+      ln_edges(rIdx + 2)
+      if rv(rIdx, RF_L0N) >= 2
+        ln_kd(string(" | f less target "), rv(rIdx, RF_E1) - (r1 + qv))
+      ln_s(string(" | "))
+      say(ps_text(pl_state(xi, pIdx, r1)))
+  rIdx := x_row(xi, V_PR)
+  ln_kd(string("  X "), xv)
+  ln_kd(string(" PR AKPINs at "), r1 + xv / 4)
+  ln_kd(string(" and "), r1 + xv / 4 + xv)
+  if rowRan[rIdx] == FALSE
+    say(string(": not built"))
+  else
+    ln_s(string(": row"))
+    ln_edges(rIdx)
+    ln_s(string(" | twin"))
+    ln_edges(rIdx + 1)
+    ln_s(string(" | release"))
+    ln_edges(rIdx + 2)
+    ln_out()
+
+PRI ps_text(st) : pStr
+' The text of a placement state.
+'
+' @param st - PS_*
+' @returns pStr - hub address of its text
+
+  case st
+    PS_NB:   pStr := string("not built")
+    PS_RUNS: pStr := string("runs differ")
+    PS_OUT:  pStr := string("outside the window (not three edges from NA's r1, f before r1 + X, r2 before s_AH)")
+    PS_TW:   pStr := string("in the window, twin not +1 or release twin not 0")
+    other:   pStr := string("counted")
+
+PRI held_x(xi) : bHeld | rNA, pIdx, rIdx, bD2
+' The NO-ACK sub-reading, and RESTART's precondition (NA has one rise and no fall to sample 1023).
+'
+' @param xi - the X index
+' @returns bHeld - NA has one rise, every run
+
+' Local Variables:
+' @local rNA - NA's row
+' @local pIdx - placement
+' @local rIdx - its row
+' @local bD2 - a PL row shows a fall on lane 0 (a fall can be seen in this window)
+
+  rNA := x_row(xi, V_NA)
+  bD2 := FALSE
+  repeat pIdx from 0 to PL_N - 1
+    rIdx := pl_row(xi, pIdx)
+    if eok(rIdx) and rv(rIdx, RF_L0N) >= 2
+      bD2 := TRUE
+  bHeld := eok(rNA) and rv(rNA, RF_L0N) == 1
+  ln_kd(string("  X "), x_of(xi))
+  ln_s(string(" sub-reading NO-ACK (NA lane 0 from r1 to sample 1023): "))
+  if eok(rNA) == FALSE
+    ln_s(string("INCONCLUSIVE (NA's runs differ)"))
+  elseif rv(rNA, RF_L0N) <> 1
+    ln_s(string("FALLS-WITHOUT-ACK (NA's edges above)"))
+  elseif bD2
+    ln_s(string("HELD-HIGH (D2: a PL row's fall is seen on this lane)"))
+  else
+    ln_s(string("NOT READ (no PL row shows a fall on this lane: no D2)"))
+  ln_out()
+
+PRI restart_x(xi, r1, bHeld) | xv, pIdx, st, rIdx, fv, r2, bRuns, bTw, bLast, bAck
+' RESTART over the counted placements; sets gRsCls, gRsN, gRsDl, gRsDa, gFMin, gFMax.
+'
+' @param xi - the X index
+' @param r1 - NA's first rise
+' @param bHeld - NA has one rise
+
+' Local Variables:
+' @local xv - X
+' @local pIdx - placement
+' @local st - its state
+' @local rIdx - its row
+' @local fv - its fall
+' @local r2 - its next rise
+' @local bRuns - no placement's runs differ
+' @local bTw - no placement in the window has a twin off
+' @local bLast - r2 - r1 one value
+' @local bAck - r2 - f one value
+
+  xv := x_of(xi)
+  gRsCls := RS_INC
+  gRsN := 0
+  gRsDl := 0
+  gRsDa := 0
+  gFMin := 0
+  gFMax := 0
+  bRuns := TRUE
+  bTw := TRUE
+  bLast := TRUE
+  bAck := TRUE
+  repeat pIdx from 0 to PL_N - 1
+    st := pl_state(xi, pIdx, r1)
+    rIdx := pl_row(xi, pIdx)
+    if st == PS_RUNS
+      bRuns := FALSE
+    elseif st == PS_TW
+      bTw := FALSE
+    elseif st == PS_IN
+      fv := rv(rIdx, RF_E1)
+      r2 := rv(rIdx, RF_E2)
+      if gRsN == 0
+        gRsDl := r2 - r1
+        gRsDa := r2 - fv
+        gFMin := fv
+        gFMax := fv
+      else
+        bLast &= (r2 - r1) == gRsDl
+        bAck &= (r2 - fv) == gRsDa
+        gFMin <#= fv
+        gFMax #>= fv
+      gRsN++
+  verdict_of(xi, string(" RESTART: "))
+  if bHeld == FALSE
+    ln_s(string("INCONCLUSIVE (NO-ACK: NA does not read one rise in every run, so a fall may not be the"))
+    ln_s(string(" acknowledge's; values above)"))
+  elseif bRuns == FALSE
+    ln_s(string("INCONCLUSIVE (a placement's runs differ; * above)"))
+  elseif bTw == FALSE
+    ln_s(string("INCONCLUSIVE (a placement in the window has a twin not +1 or a release twin not 0; values above)"))
+  elseif gRsN < 3 or gFMax - gFMin < 2
+    ln_kd(string("INCONCLUSIVE ("), gRsN)
+    ln_kd(string(" placements counted, falls over "), gFMax - gFMin)
+    ln_s(string(" clocks: three over two or more are needed; values above)"))
+  elseif bLast and gRsDl < xv
+    ln_kd(string("INCONCLUSIVE (r2 - r1 = "), gRsDl)
+    ln_s(string(" at every counted placement, under X: the window's basis, a period of at least X, does not"))
+    ln_s(string(" hold; values above)"))
+  elseif bLast
+    gRsCls := RS_LAST
+    ln_kd(string("AT-LAST-TIMEOUT (r2 - r1 = "), gRsDl)
+    ln_kd(string(" at every one of "), gRsN)
+    ln_kd(string(" counted placements, falls "), gFMin)
+    ln_kd(string(" .. "), gFMax)
+    ln_s(string("; the acknowledge did not move the next rise)"))
+  elseif bAck
+    gRsCls := RS_ACK
+    ln_kd(string("AT-ACK (r2 - f = "), gRsDa)
+    ln_kd(string(" at every one of "), gRsN)
+    ln_kd(string(" counted placements, falls "), gFMin)
+    ln_kd(string(" .. "), gFMax)
+    ln_s(string("; the next rise moved with the acknowledge; sub-reading r2 - f printed here)"))
+  else
+    gRsCls := RS_OTHER
+    ln_kd(string("OTHER (r2 - r1 and r2 - f each differ across the "), gRsN)
+    ln_s(string(" counted placements; values above)"))
+  ln_out()
+
+PRI period_x(xi, r1) | xv, rIdx, p1, p2
+' PERIOD from the three-timeout rows, read only when RESTART is AT-LAST-TIMEOUT.
+'
+' @param xi - the X index
+' @param r1 - NA's first rise
+
+' Local Variables:
+' @local xv - X
+' @local rIdx - PR's row (its twin + 1, its release twin + 2)
+' @local p1 - r2 - r1
+' @local p2 - r3 - r2
+
+  xv := x_of(xi)
+  rIdx := x_row(xi, V_PR)
+  verdict_of(xi, string(" PERIOD: "))
+  if gRsCls <> RS_LAST
+    if gRsCls == RS_ACK
+      ln_s(string("NOT READ (RESTART is AT-ACK: rise to rise holds the acknowledge's own delay; PR values above)"))
+    else
+      ln_s(string("NOT READ (RESTART is not AT-LAST-TIMEOUT; PR values above)"))
+    ln_out()
+    return
+  if (rowRan[rIdx] and rowRan[rIdx + 1] and rowRan[rIdx + 2]) == FALSE
+    say(string("INCONCLUSIVE (the PR rows were not built)"))
+    return
+  if (eok(rIdx) and eok(rIdx + 1) and eok(rIdx + 2)) == FALSE
+    say(string("INCONCLUSIVE (PR's runs differ; * above)"))
+    return
+  if rv(rIdx, RF_L0N) <> 5 or rv(rIdx, RF_E0) <> r1
+    say(string("INCONCLUSIVE (PR does not read five edges from NA's r1: three rises and two falls not all seen)"))
+    return
+  if rv(rIdx, RF_E4) >= gAhS
+    say(string("INCONCLUSIVE (PR's r3 is not before s_AH, the last sample A HELD is shown to see)"))
+    return
+  if rv(rIdx, RF_E1) >= r1 + xv or rv(rIdx, RF_E3) >= rv(rIdx, RF_E2) + xv
+    say(string("INCONCLUSIVE (a PR fall is not before the next timeout's earliest frame, X after the last rise)"))
+    return
+  if (steps(rIdx, rIdx + 1, 1, 5) and steps(rIdx, rIdx + 2, 0, 5)) == FALSE
+    say(string("INCONCLUSIVE (PR's twin did not step +1 or its release twin 0; values above)"))
+    return
+  p1 := rv(rIdx, RF_E2) - rv(rIdx, RF_E0)
+  p2 := rv(rIdx, RF_E4) - rv(rIdx, RF_E2)
+  if p1 <> p2
+    ln_kd(string("PERIOD-UNEQUAL (r2 - r1 = "), p1)
+    ln_kd(string(", r3 - r2 = "), p2)
+    say(string(" in one run)"))
+    return
+  if p1 <> gRsDl
+    ln_kd(string("INCONCLUSIVE (PR's period "), p1)
+    ln_kd(string(" is not RESTART's r2 - r1 "), gRsDl)
+    say(string(")"))
+    return
+  if p1 < xv
+    ln_kd(string("INCONCLUSIVE (a period of "), p1)
+    say(string(", under X: the window's basis, a period of at least X, does not hold)"))
+    return
+  if p1 == xv
+    ln_s(string("PERIOD-X"))
+  else
+    ln_s(string("PERIOD-OFFSET"))
+  ln_kd(string(" (r2 - r1 = r3 - r2 = "), p1)
+  ln_kd(string(" in one run, X "), xv)
+  ln_kd(string(", offset "), p1 - xv)
+  ln_kd(string("; twin +1 and release twin 0 at every edge; rises "), rv(rIdx, RF_E0))
+  ln_kd(string(" "), rv(rIdx, RF_E2))
+  ln_kd(string(" "), rv(rIdx, RF_E4))
+  say(string(")"))
+
+PRI verdict_of(xi, pPart)
+' Start a VERDICT line for one arm X.
+'
+' @param xi - the X index
+' @param pPart - " RESTART: " or " PERIOD: "
+
+  ln_kd(string("VERDICT VO-J-193 X "), x_of(xi))
+  ln_s(pPart)
+
+PRI nv_x(xi, pWhy)
+' Print both of an arm's VERDICT lines as NO VERDICT.
+'
+' @param xi - the X index
+' @param pWhy - the reason
+
+  verdict_of(xi, string(" RESTART: NO VERDICT - "))
+  say(pWhy)
+  verdict_of(xi, string(" PERIOD: NO VERDICT - "))
+  say(pWhy)
+
+PRI inc_x(xi, pWhy)
+' Print both of an arm's VERDICT lines as INCONCLUSIVE.
+'
+' @param xi - the X index
+' @param pWhy - the reason
+
+  verdict_of(xi, string(" RESTART: INCONCLUSIVE - "))
+  say(pWhy)
+  verdict_of(xi, string(" PERIOD: INCONCLUSIVE - "))
+  say(pWhy)
+
+PRI rig_fail(pArm, rIdx)
+' Print the RIG FAIL line for a row that did not complete.
+'
+' @param pArm - the arm's letter
+' @param rIdx - the row
+
+  ln_s(string("RIG FAIL: arm "))
+  ln_s(pArm)
+  ln_kd(string(" row "), rIdx)
+  ln_kd(string(", engine "), engCount)
+  ln_s(string(": the wait that expired: "))
+  case gWait
+    WH_COG:  ln_s(string("COGINIT (no free cog)"))
+    WH_DONE: ln_s(string("a done flag"))
+    WH_FREE: ln_s(string("a cog to read free after done"))
+    other:   ln_s(string("none"))
+  say(string("; only a cog this run started was stopped, then P16 and P17 cleared; no later row of this arm ran"))
+
+' ---------------------------------------------------------------------------
+' the report line
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX; a cut line ends in "[CUT]" when sent).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+  else
+    bCut := TRUE
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_cell(rIdx, fIdx)
+' Append a space and one row's value (run 1), * when its runs differ in that long.
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+
+  ln_c(" ")
+  ln_d(rv(rIdx, fIdx))
+  if agree(rIdx, fIdx) == FALSE
+    ln_c("*")
+
+PRI ln_edges(rIdx) | idx, nVal
+' Append a row's lane 0 edge count and its kept edges, * when any of them differs between runs.
+'
+' @param rIdx - the row
+
+' Local Variables:
+' @local idx - edge
+' @local nVal - the edge count
+
+  nVal := rv(rIdx, RF_L0N)
+  ln_kd(string(" n "), nVal)
+  ln_s(string(" at"))
+  repeat idx from 0 to E_MAX - 1
+    if idx < nVal
+      ln_kd(string(" "), rv(rIdx, RF_E0 + idx))
+  if eok(rIdx) == FALSE
+    ln_c("*")
+
+PRI ln_yn(bVal)
+' Append "yes" or "no".
+'
+' @param bVal - the flag
+
+  if bVal
+    ln_s(string("yes"))
+  else
+    ln_s(string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  if bCut
+    bytemove(@lineBuf + LINE_MAX - CUT_LEN, string("[CUT]"), CUT_LEN)
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  bCut := FALSE
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Finish a leg or control line with its result (the caller may have begun the line).
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  if linePos == 0
+    ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+' ---------------------------------------------------------------------------
+' words and pre-registered outcomes
+' ---------------------------------------------------------------------------
+PRI words_ok() : bOk
+' Print the composed words and check each against its hand-decoded value (part of K0).
+'
+' @returns bOk - every word equals its decoded value
+
+  ln_kh(string("WORDS: %10010 "), W_TMO)
+  ln_kh(string(" ; capture "), CAP_WORD)
+  ln_kh(string(" ; P16..P17 range "), PAIR)
+  ln_out()
+  bOk := W_TMO == W_TMO_X and CAP_WORD == CAP_WORD_X and PAIR == PAIR_X
+  if bOk == FALSE
+    say(string("RIG FAIL: K0 WORDS (a WRPIN or streamer word differs from its decoded value); nothing is run"))
+
+PRI print_predictions() | xi, xv, pIdx, q0
+' Print the outcomes fixed before the run, with each placement's predicted first-high frame under each class.
+'
+
+' Local Variables:
+' @local xi - the X index
+' @local xv - X
+' @local pIdx - placement
+' @local q0 - the first placement's q
+
+  ln_s(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; every arm has a"))
+  say(string(" + leg, a - leg and a control; every reading needs every run alike, else INCONCLUSIVE):"))
+  ln_s(string("  K capture control, first: P16 and P17 plain, a DRVH of both at T0 + 64 + k: each lane one edge,"))
+  ln_s(string(" k samples for k clocks (k 0..7), the release twin step 0, the slot stamps one value; a failure:"))
+  say(string(" no arm X runs, every arm X NO VERDICT"))
+  ln_s(string("  X (each of 8, 16, 32, 100) VO-J-193: P16 %10010 Y %100, P17 (A) low, DIRH at T0 + 64; lane 0 ="))
+  ln_s(string(" P16's flag; + leg NA (no acknowledge) rises after DIRH; - leg NEG (A high) no rise to sample"))
+  ln_s(string(" 1023 (D2 the + leg); AH held first (a DRVH of P17 at T0 + 960 on the A-low path: one lane 1"))
+  ln_s(string(" rise, twin +1, release twin 0; its sample s_AH); control K, AH held, capture ran out, T0 not"))
+  ln_s(string(" passed, stamps, lane 0 low at sample 8, lane 1 at P17's level with no edge; r1 = NA's first"))
+  say(string(" rise, its twin +1 and release twin 0"))
+  say(string("    sub-reading NO-ACK: HELD-HIGH (D2 a PL fall) | FALLS-WITHOUT-ACK | NOT READ"))
+  ln_s(string("    RESTART over placements whose fall f is seen with r1 < f < r1 + X (the window rests on a period"))
+  ln_s(string(" of at least X, SD:4193, :4197), r2 before s_AH, twin +1 and release twin 0 at every edge, at"))
+  ln_s(string(" least three, falls over two clocks or more, NA one rise: AT-LAST-TIMEOUT (r2 - r1 one value, X"))
+  ln_s(string(" or more) | AT-ACK (r2 - f one value) | OTHER | INCONCLUSIVE; a period under X reads OTHER or"))
+  say(string(" INCONCLUSIVE, values printed"))
+  ln_s(string("    PERIOD, read only when RESTART is AT-LAST-TIMEOUT, from PR (three timeouts in one run before"))
+  ln_s(string(" s_AH, twin +1, release twin 0): PERIOD-X (P1 = P2 = X) | PERIOD-OFFSET (P1 = P2 = X + d, d not"))
+  say(string(" 0, d printed) | PERIOD-UNEQUAL | INCONCLUSIVE | NOT READ"))
+  say(string("    predicted first-high frames per placement (r1 = NA's first rise, measured; q per X):"))
+  repeat xi from 0 to NX - 1
+    xv := x_of(xi)
+    q0 := q_of(xi, 0)
+    ln_kd(string("    X "), xv)
+    ln_s(string(": AKPIN at T0 + r1 + q, q"))
+    repeat pIdx from 0 to PL_N - 1
+      ln_kd(string(" "), q_of(xi, pIdx))
+    ln_kd(string("; r2 AT-LAST-TIMEOUT r1 + "), xv)
+    ln_s(string(" + d at every q (d one value, 0 or more, printed); AT-ACK the first counted r2 plus"))
+    repeat pIdx from 0 to PL_N - 1
+      ln_kd(string(" +"), q_of(xi, pIdx) - q0)
+    ln_kd(string("; PR AKPINs at r1 + "), xv / 4)
+    ln_kd(string(" and r1 + "), xv / 4 + xv)
+    ln_kd(string(": PERIOD-X r2, r3 = r1 + "), xv)
+    ln_kd(string(", r1 + "), 2 * xv)
+    say(string("; PERIOD-OFFSET no value predicted"))
+  say(string("  any leg or control failed = NO VERDICT for that arm; arms X are independent; K gates them all"))
+
+{ ENGINE -- one run in a fresh cog; PTRA = the block on entry.  Pins P16 and P17 only.  No debug() here.
+  It reads its parameters in one SETQ block, stops the streamer and clears its event flags, sets P16 and P17 in
+  reset and normal mode, then: K rows, both plain and driven low; arm X rows, P17 plain at its level (DRVC) and P16
+  configured with DIR low (WRPIN, WXPIN, WYPIN: SD:3854).  It copies the row's instructions into the three slots,
+  starts the FIFO, then at T0 (a CT1 target) XINIT; slot E at the CT1 target T0 + te (after WAITX rl: the
+  release twin's later entry); then straight-line code: GETCT, WAITX w1, slot A1, GETCT, WAITX w2, slot A2, GETCT.
+  It lets the capture run out, reads XFI, stops the streamer, sets DIR low and WRPIN #0 on both pins, writes its
+  results in one SETQ block and its done flag last, and stops itself.  The result registers are DAT longs of 0, so
+  every COGINIT loads them as 0; every RES register is written before it is read.  Every slot is filled more than
+  ten instructions before it runs.
+}
+DAT             org     0               ' ---- Engine ----
+engine          mov     pa_, ptra               ' the block pointer in a register: SETQ drops a PTRA[index]
+                add     pa_, #BK_KIND * 4
+                setq    #NPAR - 1
+                rdlong  kind_, pa_              ' the parameters, BK_KIND .. BK_RL
+
+                ' the streamer as a fresh cog's; P16, P17 in reset and normal mode
+                xstop
+                setxfrq nco_
+                pollxfi
+                pollxmt
+                pollxro
+                dirl    #PAIR
+                wrpin   #0, #PAIR
+                cmp     kind_, #KIND_K          wz
+        if_z    jmp     #kplain
+                testb   alev_, #0               wc
+                drvc    #PIN_A                  ' P17 plain at A's level (CSV:399)
+                wrpin   tmo_, #PIN_T            ' P16's mode, set while its DIR is low (SD:3854)
+                waitx   #SC_WAIT
+                wxpin   x_, #PIN_T              ' X
+                waitx   #SC_WAIT
+                wypin   #Y_TMO, #PIN_T          ' Y %100 in reset (EF-097)
+                waitx   #SC_WAIT
+                jmp     #sfill
+kplain          drvl    #PAIR                   ' K rows: both plain, driven low
+
+                ' the row's instructions into the three slots
+sfill           alts    ie_, #itab
+                mov     slotE, 0-0
+                alts    ia1_, #itab
+                mov     slotA1, 0-0
+                alts    ia2_, #itab
+                mov     slotA2, 0-0
+                wrfast  #0, addr_               ' the capture's bytes from the block's capture address
+                mov     tgtE_, t0_
+                add     tgtE_, te_
+                getct   tmp_
+                mov     late_, t0_
+                sub     late_, tmp_             ' clocks left before T0: cog 0 needs it above 0
+
+                ' TIMED: T0 XINIT; slot E at its CT1 target; slots A1, A2 by straight-line code from it
+                addct1  t0_, #0
+                waitct1
+                xinit   cap_, #0                ' T0: 1024 samples of P16's and P17's IN, one per clock
+                addct1  tgtE_, #0
+                waitx   rl_                     ' release twin: the wait entered one clock later
+                waitct1
+slotE           nop                             ' issue E
+                getct   se_                     ' E+2
+                waitx   w1_                     ' E+4: 2 + w1 clocks (CSV:290)
+slotA1          nop                             ' E+6+w1
+                getct   s1_
+                waitx   w2_
+slotA2          nop                             ' A1+6+w2
+                getct   s2_
+
+                ' the capture runs out; XFI read; the streamer stopped; DIR low; normal mode
+                waitx   tailw_
+                pollxfi                         wc
+        if_nc   bith    fl_, #0                 ' bit 0: the capture did not run out
+                waitx   drain_
+                xstop
+                rdfast  #0, addr_               ' waits for the WRFAST's last writes to finish
+                dirl    #PAIR
+                wrpin   #0, #PAIR
+
+                mov     pb_, ptra
+                add     pb_, #BK_R0 * 4
+                setq    #NRES - 1
+                wrlong  fl_, pb_                ' the results, in block order
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   id_
+                cogstop id_
+
+' the instructions a row copies into its slots, in I_* order (never executed here)
+itab            nop                             ' I_NOP
+                dirh    #PIN_T                  ' I_DIRH
+                drvh    #PAIR                   ' I_DRVHP
+                akpin   #PIN_T                  ' I_AK
+                drvh    #PIN_A                  ' I_DRVHA
+
+nco_            long    NCO_RATE
+cap_            long    CAP_WORD
+tmo_            long    W_TMO
+tailw_          long    TAIL_CLKS
+drain_          long    DRAIN_CLKS
+
+' results, in block order from BK_R0 (R_FL .. R_S2)
+fl_             long    0
+late_           long    0
+se_             long    0
+s1_             long    0
+s2_             long    0
+
+' parameters, in block order from BK_KIND, read in one SETQ block
+kind_           res     1
+addr_           res     1
+t0_             res     1
+x_              res     1
+alev_           res     1
+ie_             res     1
+ia1_            res     1
+ia2_            res     1
+te_             res     1
+w1_             res     1
+w2_             res     1
+rl_             res     1
+
+' working registers
+pa_             res     1
+pb_             res     1
+tgtE_           res     1
+tmp_            res     1
+id_             res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
