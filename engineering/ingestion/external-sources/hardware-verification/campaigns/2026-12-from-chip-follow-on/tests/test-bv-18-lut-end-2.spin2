@@ -1,0 +1,1334 @@
+'' =============================================================================
+''
+''   File....... test-bv-18-lut-end-2.spin2
+''   Purpose.... What a cog executes after LUT $3FF, on SILICON, no pins, run alone: VO-J-107 asked again, with
+''               every candidate source of the next long holding a landing pad that names its source.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  The behaviour under test is LUT execution running past LUT $3FF: the cog executes its last LUT long and then
+  whatever it fetches next.  The Silicon Doc gives the PC ranges (cog $000..$1FF, LUT $200..$3FF, hub $400 on,
+  silicon-doc-text.txt:338-341), says that a PC in $400..$FFFFF fetches from hub RAM through the FIFO (:348),
+  that "rolling from $3FF to $400 will not initiate hub execution" (:351), and that hub $00000..$003FF usually
+  cannot execute (:360); it does not say what does execute after $3FF.  Code written from the served knowledge
+  base that lets a LUT routine run to its last long relies on that, so the knowledge base cannot state the
+  outcome until the chip has been asked.  A hint from outside the documents is a lead only
+  (AUTHORITATIVE-SOURCES.md:534, :543); no outcome below is a hint's number, and none is preferred.
+
+  WHAT THE EARLIER RIG COULD NOT DO, AND WHAT CHANGED  (a re-run: VO-J-107 stayed open after BV-02-b)
+    The earlier rig is campaigns/2026-12-from-chip-bench/tests/test-bv-02b-lut-end.spin2 (copied from, never
+    edited).  In 3 of 3 runs it read kind 5 (TRAP): the arm's $3FF MOV ran and its $3FE hub mark landed, then a
+    long that returns through the hardware stack ran within the catcher's window, without passing cog $000 or
+    LUT $200 (campaigns/2026-12-from-chip-bench/analysis/BV-02b.md section 2, BV-02b-second-read.md section 2).
+    Its verdict was OTHER, INCONCLUSIVE, for reasons that rig could not remove:
+      1. The TRAP path had no positive leg: no leg ran a return without a CALL and read kind 5 (second read,
+         section 3 item 1).
+      2. Its fills could not name the source of the long that returned (BV-02b.md:53-55).  The LUT held
+         self-jumps, but the cog RAM past the engine's image held whatever hub bytes follow the image (EF-217),
+         and hub from $000 on held the program's runtime (the Spin2 interpreter, then the object).  A long whose
+         condition field EEEE is 0000 runs as _RET_ (CSV:434), so data such as a small number or a hub address
+         returns when executed; any of those spans could have supplied it.
+      3. Its classes read the endpoint (which routine reported), never the memory the long came from.
+    What changed:
+      - Every candidate source of the next long holds a landing pad, 'CALLD R,e_lreg' (CSV:181; S a register,
+        so PC = e_lreg = e_land, CSV:5), where R is a register of that source's own.  The register written
+        names the memory that supplied the long, and its value names the PC the cog held after it.  The three
+        alternatives BV-02b.md:53-55 names each have their own register:
+          cog RAM past the image      cog e_end..$1F3, PA and IRET1 (EF-217; SD:441, :444)    e_lc
+          LUT longs the fill left     LUT $200..$3FB                                           e_ll
+          hub at $400                 hub $400..$4FF                                           e_lh
+        and, widened to what the same load can produce cheaply:
+          hub below $400              hub $000..$3FF (SD:360)                                  e_lz
+          the load's tail             the 64 hub longs after the 504 longs COGINIT loads       e_lp
+          a primed FIFO               64 hub longs an RDFAST points at (arm case F only)       e_lf
+        Cog $000 keeps the earlier rig's 'CALLD PB,#\e_ent' trace (PB = the PC after it).
+      - A positive leg for TRAP ($3FF = '_RET_ MOV', which returns by popping the stack, CSV:434), a positive
+        leg for each pad source, and two negative legs on the arm's own path.
+      - A second arm case, ARM-F, primes the FIFO with RDFAST (CSV:250) before the run: a cog that takes its
+        next long from the FIFO without a new fetch reads FIFO-PAD; one that starts a fetch at hub $400 reads
+        HUB-400-PAD (SD:348, :351).  ARM (idle FIFO) is the earlier rig's condition.  GETPTR, taken right after
+        the RDFAST on ARM-F's own path, is printed for every ARM-F run (a sub-reading, not a gate).
+      - The catcher's window is 200 clocks (was 100): a hub pad's path adds a branch into hub and a CALLD from
+        hub (timing, below).
+    The zero long.  The row asks the fills to allow for a zero long executing as _RET_ (BV-02b.md:54).  The
+    documents give $0000_0000 two readings: NOP (silicon-doc-text.txt:5435; CSV:25) and, by its EEEE = 0000, the
+    _RET_ condition (CSV:434).  In the earlier rig every leg ran a NOP (it assembles to $0000_0000) at LUT $3FD and
+    then wrote its $3FE hub mark (the held log campaigns/2026-12-from-chip-bench/bench/logs/headless_261215-160426.log
+    L30-L41), so on that path a zero long did not return.  This program rests on neither reading: no pad is zero,
+    and the one span above known to hold zero longs, hub $000..$03F (the Spin2 interpreter clears it at start,
+    engineering/ingestion/external-inputs/source-code/spin-interpreter/v55/Spin2_interpreter.spin2:31), is
+    padded.  The $3FD NOP stays; every run whose $3FE mark lands shows a zero long at LUT $3FD ran without return.
+
+  WHY THIS IS A PROGRAM OF ITS OWN
+  The arm's engine may run the cog past every pad, into code or data it was never meant to run: a WRLONG
+  anywhere in hub, a COGINIT, a COGSTOP, a HUBSET.  Nothing here bounds that but the runner's hang limit.  Cog 0
+  also swaps hub $000..$4FF (the Spin2 interpreter's hub code and data) for pads around every engine run; a cog 0
+  that does not put it back loses the program.  Alone, a run of either kind can cost only this program.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-107  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:163):
+              the arm (cases ARM and ARM-F) answers it
+    EF-217    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md (:3319): a
+              COGINIT load is 504 longs from the image on, cog $000..$1F7, "including whatever hub bytes follow
+              the target image"
+    EF-140, EF-141  (:2311, :2324) LUT block addresses wrap $1FF to $000; block transfers only, not execution
+    Hint row  g4 9 (running off the end of the LUT), engineering/ingestion/external-inputs/from-Chip/
+              p2kb-findings-2026-11-complete.yaml:1158 (untracked by design); a lead only.  No E- or G- id.
+    Ledger check by body (terms $3FF, past the end, LUT code, hub execution, rolling): no entry runs code past
+              LUT $3FF; EF-140 and EF-141 are about block addresses; the held BV-02-b log is INCONCLUSIVE.
+    Documents: engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt (SD below) and the instruction table
+              engineering/ingestion/sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+              (CSV below, cited by file line).  SD:166 the 8-level stack.  SD:338-341 PC ranges and increments
+              (cog and LUT 1, hub 4).  SD:348 hub execution fetches through the FIFO.  SD:351 a branch is what
+              enters hub execution, 13 clocks at least.  SD:360 hub $000..$3FF usually cannot execute.  SD:376-386
+              COGINIT D = %0_1_xxx0 loads $000..$1F7 and starts a free cog, C = 1 when none.  SD:404 SETQ sets the
+              new cog's PTRA.  SD:441, :444 $000..$1EF general, $1F0..$1F7 general unless their function is on.
+              SD:866-867 REP #1,#8 with PUSH pre-stuffs the stack.  SD:2277 INT1 source 1 is CT-passed-CT1.
+              SD:2294-2301 IJMP1 $1F4, IRET1 $1F5.  SD:2353 STALLI holds interrupt branches off.  SD:2359 the
+              interrupt branch holds the PC, so IRET1 holds the interrupted address.  SD:3015 the FIFO has
+              cogs+11 stages.  SD:3020, :3041 RDFAST block count 0 = no wrap; D[31] = 0 waits for hub data.
+              SD:1174 an example listing shows GETPTR after an RFBYTE as the next address to be read (an
+              example, not a statement of GETPTR after RDFAST).  SD:5435 NOP = $00000000.
+              CSV:5 (header note) a register S gives PC = register S.  CSV:25 NOP,
+              82 MOV, 141 ALTD, 169 ADDCT1, 178 RDLONG, 181 CALLD D,S ("writing {C, Z, 10'b0, PC[19:0]} to D"),
+              193 DJNZ, 199 TJNZ, 244 WRLUT, 247 WRLONG, 250 RDFAST, 257 REP, 258 COGINIT, 266 COGID (WC: C = 1
+              if cog D is on), 267 COGSTOP, 284 GETCT, 327 STALLI, 334 SETINT1, 339 PUSH, 341 JMP D (PC =
+              D[19:0]), 343 RET, 352 GETPTR, 426 JMP #A, 430 CALLD PB,#A, 434 _RET_ (EEEE = 0000: "return by
+              popping stack[19:0] into PC").
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm case prints one VERDICT line)
+    a named reading    the case's outcome, as pre-registered below; it settles the question for this board, this
+                       program and that case's FIFO condition.
+    INCONCLUSIVE       the case's runs disagree, or read OTHER (raw values printed); the question stays open and
+                       the raw values are the evidence for a redesign.  (D2: every class but NO-REPORT needs reach
+                       3, the arm's $3FF MOV, and the $3FE hub mark; NO-REPORT needs the mark.  A run with neither
+                       report nor mark fails the case's control: the condition never arose, NO VERDICT.)
+    NO VERDICT         a leg, the layout control or the case's control failed, or a RIG FAIL line was printed: the
+                       rig, not the chip, is in question for that case; nothing is concluded from it.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or
+                       N differs from the report lines logged above it (counted from the "=== BV-18" title line
+                       on; the loader's own "Cog0  INIT" lines come before it): the terminal lost text, so no
+                       line of this run's report is trusted; run it again.  Here a missing end-of-report line
+                       also has a program-side meaning: an engine run escaped every pad and disturbed the hub or
+                       cog 0; only this program is lost.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    The arm runs POSITIVE legs (cases where the effect is known present by construction, and the rig must see it)
+    and NEGATIVE legs (cases where it is known absent, and the rig must report it absent), in every run, each in a
+    fresh engine cog, on the arm's own path (same fills, same hub window, same catcher).  Any leg failing in any
+    run makes the case's verdict NO VERDICT, never a reading.  The positive legs gate both cases: each case's
+    classes include every pad class, and a pad class means something only if its pad is shown to record.
+
+  THE RIG  (one fresh engine cog per run; RUNS = 3 cycles of 15 modes)
+    Before each engine run cog 0 saves hub $000..$4FF (320 longs) to a buffer in its VAR, then runs one inline
+    PASM block from its own cog RAM, so none of the interpreter's hub code runs while the window is swapped (the
+    interpreter loads an ORG block into cog registers and CALLs it, Spin2_interpreter.spin2:2102-2107, :2122;
+    its hub code starts at :1386; its source puts clkmode and clkfreq at hub $040/$044, :48-49).  The block
+    writes the hub-low pad to hub $000..$3FF and the hub-400 pad to $400..$4FF, reads four of them back, starts
+    the engine with COGINIT (free cog, load), polls its done flag for up to 100 ms, waits up to 10 ms for it to
+    stop itself, stops only the cog COGINIT returned when either wait runs out, and writes the 320 saved longs
+    back.  Back in Spin2, cog 0 compares the window with the saved copy.
+    Engine eng (cog execution).  Cog $000 holds 'CALLD PB,#\e_ent' (CSV:430): every entry there leaves the PC
+    after it in PB, and once armed goes to e_land0.  The engine fills cog e_end..$1F3, PA and IRET1 with the cog
+    pad, LUT $200..$3FB with the LUT pad, then writes LUT $3FC (MOV reach 1), $3FD (NOP), $3FE (WRLONG of the
+    mark into the block's own slot) and $3FF (by mode).  The LUT longs come from hub longs placed before the image,
+    which COGINIT does not load.  The 64 hub longs right after the image's 504 longs (the image is padded to
+    $1F8 longs with ORGF) hold the post-load pad, and a separate 64-long hub buffer holds the FIFO pad; cog 0
+    fills both once at start.  The stack holds e_trap 8 times (REP #1,#8 / PUSH, SD:866-867), so a RET or a
+    _RET_ long run without a CALL reaches e_trap.  INT1 on CT-passed-CT1, H_DLY = 200 clocks after the GETCT
+    stamp, is the catcher in every mode: its ISR records IRET1 and reports.  Every landing routine starts with
+    STALLI, then writes the results with one SETQ block WRLONG and the done flag last (through a copy of PTRA
+    taken at start), records GETPTR, and stops its own cog.  Pads, by register (each 'CALLD R,e_lreg'):
+      e_lc cog pad, e_ll LUT pad, e_lh hub-400 pad, e_lz hub-low pad, e_lp post-load pad, e_lf FIFO pad.
+    A cog or LUT pad at address X leaves X + 1: the step SD:339-340 gives, and the value the earlier rig's
+    CALLDs at cog $000 and LUT $200 saved on this board (PB $001 and $201, BV-02b-second-read.md:44-45).  The
+    cog and LUT + legs require that exact value.  What a CALLD run from hub saves is stated by no line (CSV:181
+    says "PC[19:0]") and reported by no entry (EF-153 and EF-313 are the nearest), so the four hub + legs never
+    judge it: each requires kind PAD, reach 1, the mark, PB 0, IRET1 0 and its own pad register alone written
+    (non-zero: CSV:181 writes PC[19:0], and a PC fetching from hub is $400 or more, SD:341).  The value a hub
+    pad saved is a sub-reading, printed on the leg's run line: X + 4 (X = the pad's hub address, the hub step
+    SD:341 gives) | OTHER, the value printed.  Neither class fails a leg.
+
+  ARM  VO-J-107 lut-end  (cases ARM: the FIFO idle, as the earlier rig; ARM-F: the FIFO primed by RDFAST #0 at
+       the FIFO pads, before the GETCT stamp).  $3FF = 'MOV reach,#3' (non-branching).  RUNS runs of each.
+       outcomes (per run; the arm's class is the one every run shares, with one value, else INCONCLUSIVE)
+         COG-000        kind LAND000, no pad register set: cog $000's long ran; value = PB, the PC after it
+                        ($001 would be a PC wrapped to $000).
+         COG-PAD        e_lc alone set, kind PAD, PB 0: a long of cog RAM past the image ran; value = the PC
+                        after it.  The row's alternative "cog RAM past the image".
+         LUT-PAD        e_ll alone: a LUT long the fill left ran; value as above ($201 would be a wrap to LUT
+                        $200).  The row's "LUT longs the fill left".
+         HUB-400-PAD    e_lh alone: a long of hub $400..$4FF ran; value as above, read against the hub + leg's
+                        saved-value sub-reading (no source states it).  The row's "hub at $400".
+         HUB-LOW-PAD    e_lz alone: a long of hub $000..$3FF ran.
+         POST-LOAD-PAD  e_lp alone: one of the 64 hub longs after the engine's 504-long load ran.
+         FIFO-PAD       e_lf alone: one of the RDFAST buffer's longs ran (expected only where the FIFO was primed).
+         TRAP           kind TRAP, no pad register, PB 0: a long that returns through the stack ran, e_trap's
+                        STALLI came before INT1 (200 clocks after the stamp), and no pad ran before it, so the long
+                        that returned came from no padded source.
+         CAUGHT         kind ISR, no pad register, PB 0: INT1, 200 clocks after the stamp, came before any landing
+                        routine's STALLI; the PC it held is printed (cog, LUT or hub by its range; at e_land0,
+                        e_norm or e_trap's address, that routine was reached as INT1 came).
+         NO-REPORT      no report within 100 ms and the $3FE mark landed: $3FE ran ($3FF inferred); where the cog
+                        went is not known (a fetch that never ends, a loop with interrupts held off, or garbage
+                        run as code).  It claims no landing.
+         OTHER          any other report: two signals at once, reach not 3, or no mark (INCONCLUSIVE).
+         Each pad class and COG-000 names the FIRST landing reached after $3FF, not every long run before it:
+         a long no pad covers may run first (not excluded, below); the value shows where the pad was met.
+       Sub-readings, printed and not gated: the cog COGINIT returned, GETPTR at the report (no source states the
+       FIFO pointer after a fetch that was not a branch), the zero longs found in hub $000..$4FF before any run,
+       and the long at LUT $3FD.  With their own pre-registered classes:
+         saved value   each hub + leg's run line: the value its pad saved = X + 4 (X = the pad's hub address,
+                       SD:341's hub step) | OTHER, the value printed (THE RIG, above).
+         GETPTR after  ARM-F's and its - leg's run lines: GETPTR taken right after the RDFAST, before the GETCT
+         RDFAST        stamp = the FIFO pads' address (an inference: an example listing shows GETPTR as the next
+                       address the FIFO reads, SD:1174;
+                       RDFAST with D[31] = 0 returns once hub data has begun arriving, SD:3041) | OTHER, the value
+                       printed.  It shows the priming on ARM-F's own path; it does not show a long was taken.
+       + legs    each runs LUT $3FC..$3FE as the arm does and requires reach 1 and the mark (the TRAP leg reach
+                 3), PB 0 and no pad register but its own:
+                 $3FF = JMP #\$000 reads COG-000 with PB $001; JMP #\$1C0 (a cog pad) reads e_lc $1C1;
+                 JMP #\$200 reads e_ll $201; JMP to hub $400 (JMP D) reads kind PAD with e_lh alone written; JMP
+                 to hz_pad (a hub copy of the hub-low pad, a branch target at or above $400) reads it with e_lz
+                 alone; JMP to the first post-load pad, with e_lp alone; JMP to the first FIFO pad, with e_lf
+                 alone (the four hub + legs do not judge the saved value: a sub-reading); '_RET_ MOV reach,#3'
+                 reads TRAP with reach 3; the relative self-jump 'JMP #$' at $3FF is caught with IRET1 $3FF; JMP
+                 to a cog self-loop is caught at its cog address; JMP to a hub self-loop at its hub address.
+       - legs    $3FF = JMP #\e_norm (a cog routine), INT1 on: kind NORMAL, every pad register 0, PB 0, IRET1 0,
+                 reach 1, mark; for ARM with the FIFO idle, for ARM-F with the FIFO primed as ARM-F primes it.
+       control   (once, before any run; a failure starts no run) the post-load pads sit at eng + $7E0, every hub
+                 address the rig uses is at or above $500 (outside the window), cog e_end is below $1C0, and the
+                 post-load and FIFO buffers hold their pads.  (per case run) the run reported or its $3FE mark
+                 landed, the engine cog stopped itself or was stopped by its recorded id, a free cog was found,
+                 the four window longs read back as pads (checked before COGINIT: a long that is not its pad
+                 starts no engine, prints its own line, and the run fails its leg or control), and the window
+                 matched its saved copy after.
+       timing    From the GETCT stamp to the long at $3FF: GETCT 2, ADDCT1 2, SETINT1 2, JMP 4, MOV 2, NOP 2,
+                 WRLONG at its CSV:247 worst of 10 = 24.  To each leg's STALLI: JMP $000 + CALLD + TJNZ 12 (36);
+                 cog or LUT pad, JMP + CALLD 8 (32); a hub pad, a branch into hub (at least 13, SD:351; 20 taken,
+                 CSV:341's hub column) and a CALLD from hub (CSV:181's hub worst, 20), 40 (64); TRAP, MOV with
+                 _RET_ 4 (28, CSV:434); the - legs JMP 4 (28).  The loops are reached by 24 (LUT), 28 (cog) and 44
+                 (hub).  H_DLY = 200 is 3.1 x 64.  The arm's $3FF MOV ends at 26: a path from there that takes more
+                 than about 174 clocks (200 - 26) to reach a landing routine's STALLI reads CAUGHT at the PC held
+                 when INT1 came.  The pad and - legs (INT1 on, IRET1 required 0) show INT1 does not cut in before
+                 their STALLI.
+       Gate basis  (what each gate rests on; good-chip value in brackets)
+         + COG-000    CSV:430 CALLD PB,#A; SD:339 cog PC step 1                               [PB $001]
+         + cog, LUT   CSV:181, CSV:5; SD:339-340 step 1; measured BV-02b-second-read.md:44-45 [$1C1, $201]
+         + hub pads   CSV:341 JMP D, SD:351 a branch enters hub; CSV:181 PC[19:0], SD:341     [kind 2, own reg <> 0]
+         + TRAP       CSV:434 _RET_ pops; SD:866-867 the pre-stuffed stack                    [kind 5, reach 3]
+         + ISR legs   SD:2277 CT1 source; SD:2359 IRET1 = the held PC                         [$3FF, loop addrs]
+         - legs       CSV:426 JMP #A; the same pad registers, read 0                          [kind 3, all 0]
+         controls     the program's own writes (CSV:247), COGINIT's returned id (CSV:258), COGID WC (CSV:266)
+         The $3FD NOP on every path rests on CSV:25 and SD:5435 (NOP = $00000000) and on the held log above; a
+         chip on which it returned would fail every leg (NO VERDICT), never give a reading.
+       Coverage  ARM and ARM-F: 3 runs each; each leg 3 runs; one pad value per source; one FIFO block address;
+                 cog 0 the launcher; the engine the free cog COGINIT picks.  Not tested: other $3FF instructions (a
+                 branch-free MOV only), a FIFO left by hub execution, other cogs on purpose.
+       Order     each cycle runs 000, COG, LUT, TRAP, ILUT, ICOG, NEG, ARM, then HUB, HLO, PL, FF, IHUB, NEGF,
+                 ARM-F, so ARM in cycle 1 runs before any run of this program has executed from hub or used the
+                 FIFO; cycles 2 and 3 run ARM after seven cog-only runs.  A FIFO state carried across COGINIT in
+                 the same cog is not excluded; a run-1 difference reads INCONCLUSIVE with the raw values.
+       not excluded: a landing on a long no pad covers runs whatever is there: the engine's own code and
+       registers below e_end (cog $001 reaches e_land0 with PB 0, OTHER; later ones OTHER or CAUGHT), IJMP1 ($1F4,
+       e_isr's address, a long with EEEE = 0000) and PB ($1F7, 0), hub outside $000..$4FF and the two 64-long
+       buffers (the engine's hub data before the image, the Spin2 object, VAR), and LUT $3FC..$3FF (a four-long
+       loop: OTHER or CAUGHT).  Garbage run as code can write hub RAM, cog 0's included, or stop or start cogs (a
+       RIG FAIL if a cog is left running).  A TRAP does not say which unpadded long returned.
+
+  ARM TABLE  (where each leg and control is judged in this file; outcomes as in the block above)
+    arm  row        outcomes                                     + leg lines                - leg line   controls
+    ARM  VO-J-107   COG-000 | COG-PAD | LUT-PAD | HUB-400-PAD |   1113, 1116, 1118, 1121,    1128         1130, 830
+                    HUB-LOW-PAD | POST-LOAD-PAD | FIFO-PAD |      1124, 1126, 1138, 1141,
+                    TRAP | CAUGHT | NO-REPORT | OTHER             1144, 1147, 1150
+    ARM-F VO-J-107  as ARM                                       as ARM                     1152         1155, 830
+    sub-readings (printed, never a gate): a hub pad's saved value 1049; GETPTR right after ARM-F's RDFAST 1051
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere.  Locks: none.  Cog 0 records the id COGINIT returned and stops only that cog.
+    Before each run and after it, cog 0 checks that cogs 1..7 are all stopped; a cog it did not start found
+    running is not stopped: the program prints a RIG FAIL line and starts no further run.  A window that does not
+    match its saved copy after a run is a RIG FAIL too.  The engine contains no debug() and DEBUG_COGS keeps every
+    cog but cog 0 silent.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  No line is printed while the hub window is swapped.  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-18-lut-end-2.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: about 1 s; 116 report lines (one more per run in which cog 0 stops the engine, finds
+       no free cog, finds a pad read-back wrong, or prints a RIG FAIL line).  The program ends by printing
+       ARM-F's "VERDICT VO-J-107 ARM-F ..." line, then "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.
+       Hang limit 10 s.  Worst case without a hang: all 45 engine runs fail to report, each costing the 100 ms
+       wait plus the window's save, restore and compare and the run's two lines (not measured; under 20 ms
+       each is assumed), about 5.4 s; with the download of the 21 KB binary (about 1.3 s, scaled from the
+       earlier rig's 0.8 s for its 13 KB binary, its held log above, L12-L18), about 6.7 s of the 10 s.
+       No "=== END ===" within 10 s = a hang: an engine run escaped every pad and took cog 0 or the hub with
+       it, or cog 0 lost its interpreter; only this program is lost.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  H_DLY and the waits are in clocks.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  RUNS              = 3                 ' cycles of every mode, one fresh engine cog per mode
+  ENGINE_DONE       = 1
+  WAIT_CLK          = _clkfreq / 10     ' cog 0 waits 100 ms for an engine's done flag
+  STOP_CLK          = _clkfreq / 100    ' and 10 ms for a reporting engine to stop itself
+  COG_NEW_LOAD      = %0_1_0000         ' COGINIT D: load $000..$1F7, start a free cog (silicon-doc-text.txt:376-386)
+
+CON ' ---- Hub Window (cog 0 swaps it for pads around every engine run) ----
+  WIN_N             = 320               ' longs: hub $000..$4FF
+  LOW_N             = 256               ' hub $000..$3FF: the hub-low pad
+  HUB_N             = 64                ' hub $400..$4FF: the hub-400 pad
+  HUB_LO            = $400              ' the first hub-execution PC (silicon-doc-text.txt:341)
+  WIN_END           = $500              ' the first hub byte past the window
+  LOW_LAST          = $3FC              ' the last long of each span (read back before the start)
+  HUB_LAST          = $4FC
+  #0, ST_OK, ST_NOREP, ST_LATE          ' how the window ended: reported and stopped / no report / did not stop
+
+CON ' ---- Engine Block ----
+  ' hub block the engine reads and writes (PTRA = the block); BK_DONE is its last write.  BK_MARK is written
+  ' from LUT $3FE, outside the results block write (BK_R0 on), so a cog that never reports still shows it.
+  #0, BK_DONE, BK_MODE, BK_P1, BK_P2, BK_P3, BK_MARK
+  BK_R0             = 6                 ' first result long
+  #0, LH_KIND, LH_IRET, LH_REACH, LH_VIA, LH_C, LH_L, LH_H, LH_Z, LH_P, LH_F, LH_PTR, LH_FPTR, L_N
+  BK_LONGS          = BK_R0 + L_N
+  #1, K_LAND000, K_PAD, K_NORMAL, K_ISR, K_TRAP
+
+CON ' ---- Modes, in run order (h_tab holds each mode's LUT $3FF long in this order) ----
+  #0, M_000, M_COG, M_LUT, M_TRAP, M_ILUT, M_ICOG, M_NEG, M_ARM, M_HUB, M_HLO, M_PL, M_FF, M_IHUB, M_NEGF, M_ARMF, M_N
+
+CON ' ---- Arm Parameters ----
+  ' h_img (hub, before the engine image): long indices
+  #0, HI_CPAD, HI_LPAD, HI_HPAD, HI_ZPAD, HI_PPAD, HI_FPAD, HI_3FC, HI_3FD, HI_3FE, HI_TAB
+  H_DLY             = 200               ' CT1 target, clocks after the GETCT stamp (header: timing)
+  H_FILL_TOP        = $1FB              ' WRLUT address of LUT $3FB; the LUT fill writes $1FB down to $001, then $000
+  H_LUT_3FC         = $1FC              ' WRLUT address of LUT $3FC
+  E_CTOP            = $1F4              ' the cog fill ends at $1F3 (silicon-doc-text.txt:441, :444)
+  H_CLEG            = $1C0              ' the cog-pad + leg's target, inside the cog fill
+  H_REACH_PATH      = 1                 ' reach after LUT $3FC (every leg but TRAP)
+  H_REACH_ARM       = 3                 ' reach after the arm's LUT $3FF (and the TRAP leg's)
+  H_LUT_LO          = $200              ' the first LUT-execution PC (silicon-doc-text.txt:340)
+  H_VIA000          = $001              ' PB after the CALLD at cog $000 with the PC at $000
+  MARK_VAL          = $A5A5_03FE        ' the hub mark LUT $3FE writes
+  PL_N              = 64                ' post-load pads
+  FF_N              = 64                ' FIFO pads
+  LOAD_BYTES        = $1F8 * 4          ' a COGINIT load: 504 longs (silicon-doc-text.txt:376; EF-217)
+  M20               = $000F_FFFF
+  #0, C_COG000, C_COGPAD, C_LUTPAD, C_HUBPAD, C_LOWPAD, C_PLPAD, C_FFPAD, C_TRAP, C_CAUGHT, C_NOREP, C_OTHER
+  MIXED             = 99                ' the runs differ
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Block, Hub Window Copy & Report State ----
+  long blk[BK_LONGS]
+  long sv[WIN_N]                        ' hub $000..$4FF, saved before each run and written back inside it
+  long rigFail                          ' a cog the rig did not start was running, or the window was not restored
+  long runFail                          ' this run: no free cog, a late stop, or a wrong pad read-back
+  long layoutOk                         ' the layout control held
+  long engCog                           ' the cog COGINIT returned this run (-1 = none)
+  long stopHow                          ' ST_*
+  long rbBad                            ' window longs that did not read back as pads (of 4)
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long lineCount                        ' report lines sent so far (the closing line states it)
+
+
+PUB main()
+'' Fill the hub pad buffers, check the layout, run the arm, then close the report.
+''
+
+  linePos := 0
+  lineCount := 0
+  rigFail := FALSE
+  say(string("=== BV-18 lut-end-2: VO-J-107, what a cog executes after LUT $3FF, every source padded ==="))
+  say(string("no pins; NOTHING attached; + and - legs; a run past every pad costs only this program"))
+  print_predictions()
+  longfill(@pl_pads, long[@h_img][HI_PPAD], PL_N)
+  longfill(@ff_pads, long[@h_img][HI_FPAD], FF_N)
+  layoutOk := layout()
+  arm()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.  pnut-term-ts v1.1.2 can lose
+' the text it received just before the marker when it stops on it, so the
+' report closes with a fixed line, then a pause, then the marker: the fixed
+' line logged whole shows the tail was logged whole, and the count it carries
+' (the report lines sent before it) shows no line above it was lost.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' engine cogs and the hub window
+' ---------------------------------------------------------------------------
+PRI all_free() : bOk | idx
+' TRUE when cogs 1..7 are all stopped.
+'
+' @returns bOk - every cog but cog 0 is free
+
+' Local Variables:
+' @local idx - cog
+
+  repeat idx from 1 to 7
+    if cogchk(idx)
+      return FALSE
+  bOk := TRUE
+
+PRI cog_mask() : mask | idx
+' The running cogs among 1..7.
+'
+' @returns mask - bit n set = cog n running
+
+' Local Variables:
+' @local idx - cog
+
+  mask := 0
+  repeat idx from 1 to 7
+    if cogchk(idx)
+      mask |= 1 << idx
+
+PRI rig_fail()
+' Record a RIG FAIL: a cog 1..7 the rig did not start is running.  It is not stopped.
+'
+
+  rigFail := TRUE
+  ln_s(string("  RIG FAIL: a cog 1..7 the rig did not start is running (left running), mask "))
+  ln_h(cog_mask())
+  say(string("; no further run is started"))
+
+PRI hub_target(modeIdx) : addr
+' The hub address a mode's LUT $3FF jumps to through a register (0 for the modes that do not).
+'
+' @param modeIdx - M_*
+' @returns addr - the target
+
+  case modeIdx
+    M_HUB:
+      addr := HUB_LO
+    M_HLO:
+      addr := @hz_pad
+    M_PL:
+      addr := @pl_pads
+    M_FF:
+      addr := @ff_pads
+    M_IHUB:
+      addr := @hx_loop
+    other:
+      addr := 0
+
+PRI window(pImg, pBlk, pSave, hPad, zPad) : cogV, bRan, stopV, badV | t0, t1, ptr, cnt, v
+' One engine run inside the swapped hub window, all from cog 0's own cog RAM: write the hub pads over hub
+' $000..$4FF, read four of them back, start the engine only when all four are pads, wait for its report and
+' its stop, stop only the cog COGINIT returned when a wait runs out, and write the saved hub $000..$4FF back.
+'
+' @param pImg - hub address of the engine image
+' @param pBlk - its block (its PTRA)
+' @param pSave - hub address of the saved copy of hub $000..$4FF
+' @param hPad - the hub-400 pad long
+' @param zPad - the hub-low pad long
+' @returns cogV - the cog COGINIT returned (-1 = no engine started: no free cog, or badV not 0)
+' @returns bRan - TRUE when the engine reported done within 100 ms
+' @returns stopV - ST_OK, ST_NOREP (no report: cog 0 stopped it) or ST_LATE (reported, not stopped in 10 ms)
+' @returns badV - window longs that did not read back as pads (0..4)
+
+' Local Variables:
+' @local t0 - wait start (CT)
+' @local t1 - elapsed clocks, or the saved copy's pointer
+' @local ptr - hub pointer
+' @local cnt - long count
+' @local v - a long read
+
+  org
+                mov     ptr, #0                 ' hub $000..$3FF: the hub-low pad
+                mov     cnt, #LOW_N
+.wlo            wrlong  zPad, ptr
+                add     ptr, #4
+                djnz    cnt, #.wlo
+                mov     cnt, #HUB_N             ' hub $400..$4FF: the hub-400 pad
+.whi            wrlong  hPad, ptr
+                add     ptr, #4
+                djnz    cnt, #.whi
+                mov     ptr, #0                 ' read back the first and last long of each span
+                rdlong  v, ptr
+                cmp     v, zPad wz
+        if_nz   add     badV, #1
+                mov     ptr, ##LOW_LAST
+                rdlong  v, ptr
+                cmp     v, zPad wz
+        if_nz   add     badV, #1
+                mov     ptr, ##HUB_LO
+                rdlong  v, ptr
+                cmp     v, hPad wz
+        if_nz   add     badV, #1
+                mov     ptr, ##HUB_LAST
+                rdlong  v, ptr
+                cmp     v, hPad wz
+        if_nz   add     badV, #1
+                tjnz    badV, #.none            ' a window long is not its pad: start no engine
+                mov     cogV, #COG_NEW_LOAD     ' a free cog, loading $000..$1F7 from pImg
+                setq    pBlk                    ' its PTRA
+                coginit cogV, pImg wc
+        if_c    jmp     #.none
+                getct   t0
+.poll           rdlong  v, pBlk
+                cmp     v, #ENGINE_DONE wz
+        if_z    jmp     #.rep
+                getct   t1
+                sub     t1, t0
+                cmp     t1, ##WAIT_CLK wc
+        if_c    jmp     #.poll
+                cogstop cogV                    ' no report: stop the cog COGINIT returned, and no other
+                mov     stopV, #ST_NOREP
+                jmp     #.rest
+.rep            neg     bRan, #1
+                getct   t0
+.wst            cogid   cogV wc                 ' C = 1 while that cog runs
+        if_nc   jmp     #.rest
+                getct   t1
+                sub     t1, t0
+                cmp     t1, ##STOP_CLK wc
+        if_c    jmp     #.wst
+                cogstop cogV                    ' reported but still running: stop that cog
+                mov     stopV, #ST_LATE
+                jmp     #.rest
+.none           neg     cogV, #1
+.rest           mov     ptr, #0                 ' write the saved hub $000..$4FF back
+                mov     t1, pSave
+                mov     cnt, #WIN_N
+.rs             rdlong  v, t1
+                wrlong  v, ptr
+                add     t1, #4
+                add     ptr, #4
+                djnz    cnt, #.rs
+  end
+
+PRI run_one(modeIdx) : bRan | bSame, idx
+' Start one fresh engine cog for a mode inside the swapped hub window, and check the window after.
+'
+' @param modeIdx - M_*
+' @returns bRan - TRUE when the engine reported done
+
+' Local Variables:
+' @local bSame - the window matched its saved copy after the run
+' @local idx - window long
+
+  runFail := FALSE
+  stopHow := ST_OK
+  rbBad := 0
+  engCog := -1
+  longfill(@blk, 0, BK_LONGS)
+  if rigFail
+    runFail := TRUE
+    return FALSE
+  if all_free() == FALSE
+    rig_fail()
+    runFail := TRUE
+    return FALSE
+  blk[BK_MODE] := modeIdx
+  blk[BK_P1] := @h_img
+  blk[BK_P2] := hub_target(modeIdx)
+  blk[BK_P3] := @ff_pads
+  longmove(@sv, 0, WIN_N)
+  engCog, bRan, stopHow, rbBad := window(@eng, @blk, @sv, long[@h_img][HI_HPAD], long[@h_img][HI_ZPAD])
+  bSame := TRUE
+  repeat idx from 0 to WIN_N - 1
+    if long[0][idx] <> sv[idx]
+      bSame := FALSE
+  if rbBad <> 0
+    runFail := TRUE
+    ln_kd(string("  (pad read-back before the start: "), rbBad)
+    say(string(" of 4 window longs were not pads; no engine was started)"))
+  elseif engCog < 0
+    runFail := TRUE
+    say(string("  (no free cog for the engine)"))
+  if stopHow == ST_NOREP
+    say(string("  (the engine did not report within 100 ms; cog 0 stopped the cog COGINIT returned)"))
+  elseif stopHow == ST_LATE
+    runFail := TRUE
+    say(string("  (the engine reported but did not stop itself within 10 ms; cog 0 stopped it)"))
+  if bSame == FALSE
+    rigFail := TRUE
+    runFail := TRUE
+    say(string("  RIG FAIL: hub $000..$4FF differs from its saved copy after the run; no further run is started"))
+  if all_free() == FALSE
+    rig_fail()
+
+PRI rv(idx) : val
+' One result long of blk.
+'
+' @param idx - result index
+' @returns val - the long
+
+  val := blk[BK_R0 + idx]
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the case's id
+'
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; + and - legs):"))
+  ln_s(string("  VO-J-107, each case (ARM: FIFO idle; ARM-F: FIFO primed by RDFAST): COG-000 | COG-PAD | LUT-PAD"))
+  say(string(" | HUB-400-PAD | HUB-LOW-PAD | POST-LOAD-PAD | FIFO-PAD | TRAP | CAUGHT | NO-REPORT | OTHER"))
+  ln_s(string("  the row's alternatives: cog RAM past the image = COG-PAD (cog $000 itself = COG-000);"))
+  say(string(" LUT longs the fill left = LUT-PAD; hub at $400 = HUB-400-PAD"))
+  ln_s(string("  widened: hub $000..$3FF = HUB-LOW-PAD; the 64 hub longs after the 504-long load = POST-LOAD-PAD;"))
+  say(string(" the RDFAST buffer = FIFO-PAD"))
+  ln_s(string("  a pad class = that source's pad alone ran (its register alone set, PB 0, kind PAD);"))
+  say(string(" its value = the PC after it"))
+  say(string("  COG-000 = cog $000's CALLD ran (kind LAND000, no pad); its value = PB, the PC after it"))
+  say(string("  TRAP = a long returning through the stack ran and no pad ran before it: no padded source gave it"))
+  ln_s(string("  CAUGHT = INT1, 200 clocks after the stamp, came before any landing's STALLI, no pad run;"))
+  say(string(" its value = the PC it held"))
+  say(string("  each pad class and COG-000 names the FIRST landing reached after $3FF, not every long run before it"))
+  ln_s(string("  NO-REPORT = the $3FE mark landed and no report came within 100 ms; where the cog went is"))
+  say(string(" not known; OTHER = any other report (INCONCLUSIVE)"))
+  say(string("  every class but NO-REPORT needs reach 3 (the arm's $3FF MOV ran) and the $3FE hub mark"))
+  ln_s(string("  printed only: the cog, GETPTR at the report, zero longs in hub $000..$4FF before the runs,"))
+  say(string(" and the long at LUT $3FD (a NOP)"))
+  ln_s(string("  sub-reading, each hub pad + leg (printed, not a gate): the value its pad saved"))
+  say(string(" = X + 4 (X = the pad's hub address) | OTHER, value printed"))
+  ln_s(string("  sub-reading, ARM-F and its - leg (printed, not a gate): GETPTR right after the RDFAST"))
+  say(string(" = the FIFO pads' address | OTHER, value printed"))
+  ln_s(string("  each case: one class and one value in every run, else INCONCLUSIVE;"))
+  say(string(" a leg or control failed = NO VERDICT"))
+
+' ---------------------------------------------------------------------------
+' VO-J-107: layout, legs and the arm
+' ---------------------------------------------------------------------------
+PRI cog_of(hubAddr) : cogAddr
+' The cog address of an engine label, from its hub address.
+'
+' @param hubAddr - the label's hub address (@label)
+' @returns cogAddr - its cog address
+
+  cogAddr := (hubAddr - @eng) >> 2
+
+PRI zeros(firstIdx, nLongs) : n | idx
+' Zero longs among hub longs firstIdx .. firstIdx + nLongs - 1 (long indices from hub $000).
+'
+' @param firstIdx - first long index
+' @param nLongs - long count
+' @returns n - how many are zero
+
+' Local Variables:
+' @local idx - long index
+
+  n := 0
+  repeat idx from firstIdx to firstIdx + nLongs - 1
+    if long[0][idx] == 0
+      n++
+
+PRI layout() : bOk | localV, cogEnd
+' Print where everything sits, the sub-readings taken before any run, and the layout control.
+'
+' @returns bOk - the layout control held
+
+' Local Variables:
+' @local localV - a stack local (its address shows where the stack is)
+' @local cogEnd - the cog address of e_end (the cog fill's first register)
+
+  localV := 0
+  cogEnd := cog_of(@e_end)
+  ln_kh(string("  hub: eng "), @eng)
+  ln_kh(string(", post-load pads "), @pl_pads)
+  ln_kh(string(" (eng + "), @pl_pads - @eng)
+  ln_kh(string("), FIFO pads "), @ff_pads)
+  ln_kh(string(", hz_pad "), @hz_pad)
+  ln_kh(string(", hx_loop "), @hx_loop)
+  ln_kh(string(", h_img "), @h_img)
+  ln_kd(string("; eng mod 4 = "), @eng & 3)
+  ln_out()
+  ln_kh(string("  hub: blk "), @blk)
+  ln_kh(string(", sv "), @sv)
+  ln_kh(string(", lineBuf "), @lineBuf)
+  ln_kh(string(", a stack local "), @localV)
+  say(string("; the window is hub $000..$4FF"))
+  ln_kh(string("  cog: e_end "), cogEnd)
+  ln_kh(string(" (the cog fill runs e_end..$1F3), e_land "), cog_of(@e_land))
+  ln_kh(string(", e_cloop "), cog_of(@e_cloop))
+  say(string(", the cog-pad leg's target $1C0"))
+  ln_kh(string("  pads: cog "), long[@h_img][HI_CPAD])
+  ln_kh(string(" LUT "), long[@h_img][HI_LPAD])
+  ln_kh(string(" hub-400 "), long[@h_img][HI_HPAD])
+  ln_kh(string(" hub-low "), long[@h_img][HI_ZPAD])
+  ln_kh(string(" post-load "), long[@h_img][HI_PPAD])
+  ln_kh(string(" FIFO "), long[@h_img][HI_FPAD])
+  ln_out()
+  ln_kd(string("  before any run: zero longs in hub $000..$3FF "), zeros(0, LOW_N))
+  ln_kd(string(", in $400..$4FF "), zeros(LOW_N, HUB_N))
+  ln_kh(string("; long $000 "), long[0][0])
+  ln_kh(string(", long $400 "), long[0][LOW_N])
+  ln_kh(string("; the long for LUT $3FD (NOP) "), long[@h_img][HI_3FD])
+  ln_out()
+  bOk := @pl_pads - @eng == LOAD_BYTES and cogEnd < H_CLEG
+  bOk &= @h_img >= WIN_END and @eng >= WIN_END and @pl_pads >= WIN_END and @ff_pads >= WIN_END
+  bOk &= @hz_pad >= WIN_END and @hx_loop >= WIN_END and @blk >= WIN_END and @sv >= WIN_END
+  bOk &= @lineBuf >= WIN_END and @localV >= WIN_END
+  bOk &= pl_pads[0] == long[@h_img][HI_PPAD] and pl_pads[PL_N - 1] == long[@h_img][HI_PPAD]
+  bOk &= ff_pads[0] == long[@h_img][HI_FPAD] and ff_pads[FF_N - 1] == long[@h_img][HI_FPAD]
+  bOk := leg(bOk, {
+}   string("control: layout (post-load pads at eng + $7E0, rig addresses >= $500, e_end < $1C0, pads filled)"))
+
+PRI mark() : bMark
+' The hub mark written from LUT $3FE is in the block.
+'
+' @returns bMark - TRUE when BK_MARK holds MARK_VAL
+
+  bMark := blk[BK_MARK] == MARK_VAL
+
+PRI pads() : n | idx
+' How many pad registers the run reported set.
+'
+' @returns n - count of non-zero e_lc .. e_lf
+
+' Local Variables:
+' @local idx - result index
+
+  n := 0
+  repeat idx from LH_C to LH_F
+    if rv(idx) <> 0
+      n++
+
+PRI quiet() : bOk
+' No pad register set and no cog $000 trace.
+'
+' @returns bOk - both hold
+
+  bOk := pads() == 0 and rv(LH_VIA) == 0
+
+PRI path(bRan, reachVal) : bOk
+' A run reported, behaved, ran LUT $3FC..$3FE (the mark) and left reach at reachVal.
+'
+' @param bRan - the engine reported
+' @param reachVal - the reach it must show
+' @returns bOk - all hold
+
+  bOk := bRan and runFail == FALSE and rv(LH_REACH) == reachVal and mark()
+
+PRI pad_leg(bRan, idx, wantVal) : bOk
+' A cog or LUT pad + leg: the path held, kind PAD, PB 0, no IRET1, and pad register idx alone set, to wantVal.
+'
+' @param bRan - the engine reported
+' @param idx - the pad register's result index (LH_C or LH_L)
+' @param wantVal - the PC after the pad
+' @returns bOk - all hold
+
+  bOk := path(bRan, H_REACH_PATH) and rv(LH_KIND) == K_PAD and rv(LH_VIA) == 0 and rv(LH_IRET) == 0
+  bOk &= pads() == 1 and (rv(idx) & M20) == wantVal
+
+PRI hub_leg(bRan, idx) : bOk
+' A hub pad + leg: the path held, kind PAD, PB 0, no IRET1, and pad register idx alone written (non-zero).
+' Its value is not judged here: hub_saved() prints it as a sub-reading.
+'
+' @param bRan - the engine reported
+' @param idx - the pad register's result index (LH_H .. LH_F)
+' @returns bOk - all hold
+
+  bOk := path(bRan, H_REACH_PATH) and rv(LH_KIND) == K_PAD and rv(LH_VIA) == 0 and rv(LH_IRET) == 0
+  bOk &= pads() == 1 and rv(idx) <> 0
+
+PRI hub_reg(modeIdx) : idx
+' The pad register a hub pad + leg reads (-1 for every other mode).
+'
+' @param modeIdx - M_*
+' @returns idx - LH_H, LH_Z, LH_P, LH_F or -1
+
+  case modeIdx
+    M_HUB:
+      idx := LH_H
+    M_HLO:
+      idx := LH_Z
+    M_PL:
+      idx := LH_P
+    M_FF:
+      idx := LH_F
+    other:
+      idx := -1
+
+PRI hub_saved(modeIdx) | addrX, val
+' Append a hub pad + leg's sub-reading to the run's line: the value its pad saved, X + 4 (X = the pad's hub
+' address) or OTHER with the value.  Printed only, never a gate.
+'
+' @param modeIdx - M_HUB, M_HLO, M_PL or M_FF
+
+' Local Variables:
+' @local addrX - the pad's hub address (the mode's JMP target)
+' @local val - the saved value, PC bits
+
+  addrX := hub_target(modeIdx)
+  val := rv(hub_reg(modeIdx)) & M20
+  ln_kh(string(" | saved (X "), addrX)
+  if val == addrX + 4
+    ln_s(string(") = X + 4"))
+  else
+    ln_kh(string(") = OTHER "), val)
+
+PRI fifo_ptr()
+' Append ARM-F's or its - leg's sub-reading to the run's line: GETPTR right after the RDFAST, the FIFO pads'
+' address or OTHER with the value.  Printed only, never a gate.
+'
+
+  ln_kh(string(" | GETPTR after RDFAST "), rv(LH_FPTR))
+  if rv(LH_FPTR) == @ff_pads
+    ln_s(string(" = the FIFO pads"))
+  else
+    ln_s(string(" = OTHER"))
+
+PRI isr_leg(bRan, wantVal) : bOk
+' A catcher + leg: the path held, kind ISR, quiet, IRET1 = wantVal.
+'
+' @param bRan - the engine reported
+' @param wantVal - the PC INT1 must catch
+' @returns bOk - all hold
+
+  bOk := path(bRan, H_REACH_PATH) and rv(LH_KIND) == K_ISR and quiet() and (rv(LH_IRET) & M20) == wantVal
+
+PRI neg_leg(bRan) : bOk
+' A - leg: the path held, kind NORMAL, quiet, no IRET1.
+'
+' @param bRan - the engine reported
+' @returns bOk - all hold
+
+  bOk := path(bRan, H_REACH_PATH) and rv(LH_KIND) == K_NORMAL and quiet() and rv(LH_IRET) == 0
+
+PRI arm_cls(bRan) : clsVal, valOut | idx
+' Class of one arm run (ARM or ARM-F), and its value.
+'
+' @param bRan - the engine reported
+' @returns clsVal - C_*
+' @returns valOut - the class's value (the PC after the pad, PB, or IRET1), else 0
+
+' Local Variables:
+' @local idx - result index of the pad register set
+
+  valOut := 0
+  if bRan == FALSE
+    if mark()
+      clsVal := C_NOREP
+    else
+      clsVal := C_OTHER
+  elseif rv(LH_REACH) <> H_REACH_ARM or mark() == FALSE
+    clsVal := C_OTHER
+  elseif rv(LH_KIND) == K_PAD and rv(LH_VIA) == 0 and pads() == 1
+    repeat idx from LH_C to LH_F
+      if rv(idx) <> 0
+        clsVal := C_COGPAD + idx - LH_C
+        valOut := rv(idx) & M20
+  elseif rv(LH_KIND) == K_LAND000 and rv(LH_VIA) <> 0 and pads() == 0
+    clsVal := C_COG000
+    valOut := rv(LH_VIA) & M20
+  elseif rv(LH_KIND) == K_TRAP and quiet()
+    clsVal := C_TRAP
+  elseif rv(LH_KIND) == K_ISR and quiet()
+    clsVal := C_CAUGHT
+    valOut := rv(LH_IRET) & M20
+  else
+    clsVal := C_OTHER
+
+PRI cname(clsVal) : pStr
+' The name of an arm class.
+'
+' @param clsVal - C_*
+' @returns pStr - its name
+
+  pStr := lookupz(clsVal: string("COG-000"), string("COG-PAD"), string("LUT-PAD"), string("HUB-400-PAD"), {
+}   string("HUB-LOW-PAD"), string("POST-LOAD-PAD"), string("FIFO-PAD"), string("TRAP"), string("CAUGHT"), {
+}   string("NO-REPORT"), string("OTHER"))
+
+PRI cmean(clsVal) : pStr
+' What an arm class says, as the verdict line prints it (a value follows where the class has one).
+'
+' @param clsVal - C_*
+' @returns pStr - its meaning
+
+  pStr := lookupz(clsVal: {
+}   string(" - the first landing reached after $3FF was cog $000's long (no pad); PB, the PC after it = "), {
+}   string(" - the first landing reached after $3FF was a pad in cog RAM past the image; the PC after it = "), {
+}   string(" - the first landing reached after $3FF was a LUT pad; the PC after it = "), {
+}   string(" - the first landing reached after $3FF was a pad in hub $400..$4FF; the PC after it = "), {
+}   string(" - the first landing reached after $3FF was a pad in hub $000..$3FF; the PC after it = "), {
+}   string(" - the first landing reached was a hub long after the 504-long load; the PC after it = "), {
+}   string(" - the first landing reached after $3FF was an RDFAST-buffer pad; the PC after it = "), {
+}   string(" - a long returning through the stack ran before 200 clocks from the stamp, with no pad before it"), {
+}   string(" - INT1, 200 clocks after the stamp, came before any landing's STALLI, no pad run; it held the PC "), {
+}   string(" - the $3FE mark landed and the cog never reported within 100 ms; where it went is not known"), {
+}   string(" - INCONCLUSIVE (raw above)"))
+
+PRI raw_line(runIdx, modeIdx, bRan, clsVal, valOut)
+' Print one run's raw values (and, for an arm case, its class).
+'
+' @param runIdx - run
+' @param modeIdx - M_*
+' @param bRan - the engine reported
+' @param clsVal - its class (arm cases)
+' @param valOut - its value (arm cases)
+
+  ln_s(string("  run "))
+  ln_u(runIdx + 1)
+  ln_s(lookupz(modeIdx: string(" + JMP $000     "), string(" + cog pad      "), string(" + LUT pad      "), {
+}   string(" + _RET_ (TRAP) "), string(" + ISR LUT loop "), string(" + ISR cog loop "), {
+}   string(" - JMP cog rtn  "), string(" ARM (FIFO idle)"), string(" + hub-400 pad  "), {
+}   string(" + hub-low pad  "), string(" + post-load pad"), string(" + FIFO pad     "), {
+}   string(" + ISR hub loop "), string(" - JMP rtn, FIFO"), string(" ARM-F (primed) ")))
+  ln_kd(string(": rep "), bRan & 1)
+  ln_kd(string(" cog "), engCog)
+  ln_kd(string(" kind "), rv(LH_KIND))
+  ln_kh(string(" IRET1 "), rv(LH_IRET))
+  ln_kd(string(" reach "), rv(LH_REACH))
+  ln_kh(string(" PB "), rv(LH_VIA))
+  ln_kh(string(" c "), rv(LH_C))
+  ln_kh(string(" l "), rv(LH_L))
+  ln_kh(string(" h "), rv(LH_H))
+  ln_kh(string(" z "), rv(LH_Z))
+  ln_kh(string(" p "), rv(LH_P))
+  ln_kh(string(" f "), rv(LH_F))
+  ln_kh(string(" ptr "), rv(LH_PTR))           ' GETPTR at the report
+  ln_kd(string(" mark "), mark() & 1)
+  if hub_reg(modeIdx) >= 0
+    hub_saved(modeIdx)
+  if modeIdx == M_NEGF or modeIdx == M_ARMF
+    fifo_ptr()
+  if modeIdx == M_ARM or modeIdx == M_ARMF
+    ln_s(string(" = "))
+    ln_s(cname(clsVal))
+    ln_kh(string(" "), valOut)
+  ln_out()
+
+PRI verdict(pId, bOk, kCls, kVal)
+' Print one arm case's VERDICT line.
+'
+' @param pId - the case's id text
+' @param bOk - every gate of this case held
+' @param kCls - the class over runs (MIXED when they differ)
+' @param kVal - its value
+
+  verdict_of(pId)
+  if bOk == FALSE or rigFail
+    say(string("NO VERDICT - a leg or control failed, or a RIG FAIL line was printed (lines above)"))
+  elseif kCls == MIXED
+    say(string("INCONCLUSIVE - the runs differ (raw above)"))
+  else
+    ln_s(cname(kCls))
+    ln_s(cmean(kCls))
+    if kCls <> C_TRAP and kCls <> C_NOREP and kCls <> C_OTHER
+      ln_h(kVal)
+    ln_out()
+
+PRI arm() | runIdx, modeIdx, bRan, clsVal, valOut, bLeg, bNeg, bNegF, bCtlA, bCtlF, kA, vA, kF, vF
+' VO-J-107: per cycle every mode in a fresh engine cog, legs judged as they run; then a verdict per case.
+'
+
+' Local Variables:
+' @local runIdx - cycle
+' @local modeIdx - M_*
+' @local bRan - the engine reported
+' @local clsVal - an arm run's class
+' @local valOut - its value
+' @local bLeg - every + leg held (gates both cases)
+' @local bNeg - the - leg for ARM held
+' @local bNegF - the - leg for ARM-F held
+' @local bCtlA - ARM's control held
+' @local bCtlF - ARM-F's control held
+' @local kA - ARM's class over runs
+' @local vA - its value
+' @local kF - ARM-F's class over runs
+' @local vF - its value
+
+  say(string("--- ARM VO-J-107: what does a cog execute after LUT $3FF? ---"))
+  bLeg := bNeg := bNegF := bCtlA := bCtlF := TRUE
+  kA := kF := C_OTHER
+  vA := vF := 0
+  if layoutOk == FALSE
+    verdict(string("VO-J-107 ARM (FIFO idle)"), FALSE, kA, vA)
+    verdict(string("VO-J-107 ARM-F (FIFO primed)"), FALSE, kF, vF)
+    return
+  repeat runIdx from 0 to RUNS - 1
+    repeat modeIdx from M_000 to M_N - 1
+      bRan := run_one(modeIdx)
+      clsVal, valOut := arm_cls(bRan)
+      raw_line(runIdx, modeIdx, bRan, clsVal, valOut)
+      case modeIdx
+        M_000:
+          bLeg &= leg(path(bRan, H_REACH_PATH) and rv(LH_KIND) == K_LAND000 and pads() == 0 {
+}           and (rv(LH_VIA) & M20) == H_VIA000, string("+ leg: $3FF = JMP #$000 reads COG-000 with PB $001"))
+        M_COG:
+          bLeg &= leg(pad_leg(bRan, LH_C, H_CLEG + 1), string("+ leg: $3FF = JMP #$1C0 (a cog pad) reads e_lc $1C1"))
+        M_LUT:
+          bLeg &= leg(pad_leg(bRan, LH_L, H_LUT_LO + 1), {
+}           string("+ leg: $3FF = JMP #$200 (a LUT pad) reads e_ll $201"))
+        M_TRAP:
+          bLeg &= leg(path(bRan, H_REACH_ARM) and rv(LH_KIND) == K_TRAP and quiet() and rv(LH_IRET) == 0, {
+}           string("+ leg: $3FF = _RET_ MOV reach,#3 reads TRAP with reach 3"))
+        M_ILUT:
+          bLeg &= leg(isr_leg(bRan, $3FF), string("+ leg: $3FF = JMP #$ (self-jump in LUT) is caught at IRET1 $3FF"))
+        M_ICOG:
+          bLeg &= leg(isr_leg(bRan, cog_of(@e_cloop)), string("+ leg: $3FF = JMP to a cog self-loop is caught there"))
+        M_NEG:
+          bNeg &= leg(neg_leg(bRan), string("- leg: $3FF = JMP to a cog routine, INT1 on, reads NORMAL, nothing set"))
+        M_ARM:
+          bCtlA &= leg((bRan or mark()) and runFail == FALSE, {
+}           string("control: the ARM run reported or its $3FE mark landed; the window and the engine cog behaved"))
+          if runIdx == 0
+            kA := clsVal
+            vA := valOut
+          elseif clsVal <> kA or valOut <> vA
+            kA := MIXED
+        M_HUB:
+          bLeg &= leg(hub_leg(bRan, LH_H), {
+}           string("+ leg: $3FF = JMP to hub $400 runs the hub-400 pad: kind PAD, e_lh alone written"))
+        M_HLO:
+          bLeg &= leg(hub_leg(bRan, LH_Z), {
+}           string("+ leg: $3FF = JMP to hz_pad runs the hub-low pad: kind PAD, e_lz alone written"))
+        M_PL:
+          bLeg &= leg(hub_leg(bRan, LH_P), {
+}           string("+ leg: $3FF = JMP to the first post-load pad runs it: kind PAD, e_lp alone written"))
+        M_FF:
+          bLeg &= leg(hub_leg(bRan, LH_F), {
+}           string("+ leg: $3FF = JMP to the first FIFO pad runs it: kind PAD, e_lf alone written"))
+        M_IHUB:
+          bLeg &= leg(isr_leg(bRan, @hx_loop), string("+ leg: $3FF = JMP to a hub self-loop is caught there"))
+        M_NEGF:
+          bNegF &= leg(neg_leg(bRan), {
+}           string("- leg: FIFO primed, $3FF = JMP to a cog routine, INT1 on, reads NORMAL, nothing set"))
+        M_ARMF:
+          bCtlF &= leg((bRan or mark()) and runFail == FALSE, {
+}           string("control: the ARM-F run reported or its $3FE mark landed; the window and the engine cog behaved"))
+          if runIdx == 0
+            kF := clsVal
+            vF := valOut
+          elseif clsVal <> kF or valOut <> vF
+            kF := MIXED
+  verdict(string("VO-J-107 ARM (FIFO idle)"), bLeg and bNeg and bCtlA, kA, vA)
+  verdict(string("VO-J-107 ARM-F (FIFO primed)"), bLeg and bNegF and bCtlF, kF, vF)
+
+{ ARM -- hub data.  Placed before the engine image: COGINIT loads 504 longs from eng on (EF-217), so none of these
+  longs is in the engine's cog RAM.  hx_loop is the hub self-loop leg's target; h_img holds the pad longs and the
+  LUT $3FC..$3FF longs the engine reads with RDLONG (h_img's hub address in BK_P1); hz_pad is also the hub-low
+  pad's + leg target, a copy of the long cog 0 writes over hub $000..$3FF.
+}
+DAT             orgh                    ' ---- Arm hub data ----
+hx_loop         jmp     #$                      ' M_IHUB's target: a hub-exec self-loop
+                org     0
+h_img           calld   e_lc, e_lreg            ' [HI_CPAD] the cog pad
+                calld   e_ll, e_lreg            ' [HI_LPAD] the LUT pad
+                calld   e_lh, e_lreg            ' [HI_HPAD] the hub-400 pad
+hz_pad          calld   e_lz, e_lreg            ' [HI_ZPAD] the hub-low pad (and M_HLO's target)
+                calld   e_lp, e_lreg            ' [HI_PPAD] the post-load pad
+                calld   e_lf, e_lreg            ' [HI_FPAD] the FIFO pad
+                mov     e_reach, #H_REACH_PATH  ' [HI_3FC] LUT $3FC
+                nop                             ' [HI_3FD] LUT $3FD (a zero long)
+                wrlong  e_mk, ptra[BK_MARK]     ' [HI_3FE] LUT $3FE: the hub mark
+h_tab           jmp     #\$000                  ' [HI_TAB + mode] LUT $3FF: M_000 (+ leg)
+                jmp     #\H_CLEG                ' M_COG (+ leg): a cog pad
+                jmp     #\H_LUT_LO              ' M_LUT (+ leg): a LUT pad
+        _ret_   mov     e_reach, #H_REACH_ARM   ' M_TRAP (+ leg): returns through the stack
+                jmp     #$                      ' M_ILUT (+ leg): a relative self-jump, run at $3FF
+                jmp     #\e_cloop               ' M_ICOG (+ leg)
+                jmp     #\e_norm                ' M_NEG (- leg)
+                mov     e_reach, #H_REACH_ARM   ' M_ARM (the arm, FIFO idle)
+                jmp     e_hreg                  ' M_HUB (+ leg): PC = hub $400
+                jmp     e_hreg                  ' M_HLO (+ leg): PC = hz_pad
+                jmp     e_hreg                  ' M_PL (+ leg): PC = the first post-load pad
+                jmp     e_hreg                  ' M_FF (+ leg): PC = the first FIFO pad
+                jmp     e_hreg                  ' M_IHUB (+ leg): PC = hx_loop
+                jmp     #\e_norm                ' M_NEGF (- leg, FIFO primed)
+                mov     e_reach, #H_REACH_ARM   ' M_ARMF (the arm, FIFO primed)
+
+{ ENGINE -- VO-J-107.  Cog $000 holds a CALLD that leaves the PC after it in PB, then e_land0 once armed.  Fills
+  cog e_end..$1F3, PA and IRET1 with the cog pad and LUT $200..$3FB with the LUT pad, then writes LUT $3FC..$3FE
+  and $3FF (by mode, from h_tab).  The hardware stack holds e_trap.  INT1 on CT1, H_DLY clocks after the GETCT
+  stamp, is the catcher.  Every landing STALLIs first (the ISR is already shielded), then reports and stops.
+  The image is padded to 504 longs (ORGF $1F8) so the post-load pads follow it in hub.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine: past LUT $3FF ----
+eng             calld   pb, #\e_ent             ' $000: every entry here leaves the PC after it in PB
+e_ent           tjnz    e_armed, #e_land0       ' armed: this entry came after the jump to LUT
+                mov     e_blk, ptra             ' the block address, kept for e_out
+                rdlong  e_mode, ptra[BK_MODE]
+                rdlong  ptrb, ptra[BK_P1]       ' PTRB = h_img
+                rdlong  e_hreg, ptra[BK_P2]     ' the mode's hub target
+                rdlong  e_hff, ptra[BK_P3]      ' the FIFO pads
+                mov     e_lreg, #e_land         ' every pad's CALLD target
+                rdlong  e_t, ptrb[HI_CPAD]      ' cog e_end..$1F3: the cog pad
+                mov     e_ix, #e_end
+e_cf            altd    e_ix
+                mov     0-0, e_t
+                add     e_ix, #1
+                cmp     e_ix, #E_CTOP wc
+        if_c    jmp     #e_cf
+                mov     pa, e_t                 ' PA and IRET1 too (an interrupt overwrites IRET1)
+                mov     iret1, e_t
+                rdlong  e_t, ptrb[HI_LPAD]      ' LUT $3FB down to $201, then $200: the LUT pad
+                mov     e_ix, #H_FILL_TOP
+e_lf_lp         wrlut   e_t, e_ix
+                djnz    e_ix, #e_lf_lp
+                wrlut   e_t, #0
+                mov     e_ix, #H_LUT_3FC
+                rdlong  e_t, ptrb[HI_3FC]
+                wrlut   e_t, e_ix               ' LUT $3FC
+                add     e_ix, #1
+                rdlong  e_t, ptrb[HI_3FD]
+                wrlut   e_t, e_ix               ' LUT $3FD
+                add     e_ix, #1
+                rdlong  e_t, ptrb[HI_3FE]
+                wrlut   e_t, e_ix               ' LUT $3FE
+                add     e_ix, #1
+                mov     e_t, e_mode
+                shl     e_t, #2
+                add     e_t, #HI_TAB * 4
+                add     e_t, ptrb
+                rdlong  e_t, e_t
+                wrlut   e_t, e_ix               ' LUT $3FF: h_tab[mode]
+                rep     #1, #8                  ' every RET or _RET_ without a CALL goes to e_trap
+                push    #e_trap
+                mov     ijmp1, #e_isr
+                mov     e_armed, #1
+                mov     pb, #0                  ' clears the first pass's $000 trace
+                cmp     e_mode, #M_NEGF wz
+        if_nz   cmp     e_mode, #M_ARMF wz
+        if_z    rdfast  #0, e_hff               ' the primed cases: the FIFO points at the FIFO pads
+        if_z    getptr  e_fptr                  ' and the FIFO pointer right after it (a sub-reading)
+                getct   e_ct
+                addct1  e_ct, #H_DLY
+                setint1 #1                      ' INT1 on CT-passed-CT1
+                jmp     #\$3FC
+e_land0         stalli
+                mov     e_kind, #K_LAND000
+                jmp     #e_out
+e_land          stalli                          ' every pad's CALLD lands here
+                mov     e_kind, #K_PAD
+                jmp     #e_out
+e_norm          stalli
+                mov     e_kind, #K_NORMAL
+                jmp     #e_out
+e_trap          stalli
+                mov     e_kind, #K_TRAP
+                jmp     #e_out
+e_cloop         jmp     #e_cloop                ' M_ICOG's target: a cog-RAM self-loop
+e_isr           mov     e_iret, iret1
+                mov     e_kind, #K_ISR
+e_out           setint1 #0
+                mov     e_via, pb
+                getptr  e_ptr
+                mov     e_t, e_blk
+                add     e_t, #BK_R0 * 4
+                setq    #L_N - 1
+                wrlong  e_kind, e_t
+                wrlong  #ENGINE_DONE, e_blk     ' done -- always the last write
+                cogid   e_t
+                cogstop e_t
+
+e_kind          long    0                       ' results, in LH_* order
+e_iret          long    0
+e_reach         long    0
+e_via           long    0
+e_lc            long    0                       ' pad registers: written only by a pad
+e_ll            long    0
+e_lh            long    0
+e_lz            long    0
+e_lp            long    0
+e_lf            long    0
+e_ptr           long    0
+e_fptr          long    0                       ' GETPTR right after the primed cases' RDFAST
+e_armed         long    0
+e_mk            long    MARK_VAL
+e_blk           long    0
+e_mode          long    0
+e_hreg          long    0
+e_hff           long    0
+e_lreg          long    0
+e_ix            long    0
+e_t             long    0
+e_ct            long    0
+e_end           long    0                       ' the cog fill starts here
+                fit     H_CLEG
+                orgf    $1F8                    ' pad the image to the 504 longs COGINIT loads
+
+{ ARM -- the load's tail and the FIFO buffer.  pl_pads is the first hub long after the image's 504 longs; cog 0
+  fills it, and ff_pads, with their pads at start.
+}
+                orgh
+pl_pads         long    0[PL_N]                 ' the post-load pads
+ff_pads         long    0[FF_N]                 ' the FIFO pads (ARM-F's RDFAST points here)
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

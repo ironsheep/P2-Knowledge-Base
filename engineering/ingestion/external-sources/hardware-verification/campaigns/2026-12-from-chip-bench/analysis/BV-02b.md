@@ -51,7 +51,7 @@ All six legs and the control held in all three runs (18 leg lines and 3 control 
 ## 4. Alternative paths the legs do not exclude (for any redesign)
 
 1. The TRAP can be reached from cog RAM past the engine's image (EF-217 fills it with hub bytes that follow the image), from LUT longs the fill or the `$200`..`$3FF` writes left, or from hub execution at `$400` and on; the legs excluded only the `$000` and `$200` routes by PB.
-2. A `_RET_` is any long with EEEE = 0000: a zero long, among others, executes as one. A zero-filled area on the path would produce this class by itself.
+2. A `_RET_` is any long with EEEE = 0000 other than the all-zero long, which is `NOP` (`silicon-doc-text.txt:5435`, "NOP = $00000000"; instruction CSV row 25), as this program's own legs show: the `NOP` at LUT `$3FD` ran and the `$3FE` mark still landed. A zero-filled area on the path does not produce this class; any other EEEE = 0000 long there would. *(Corrected 2026-12-16: this item said a zero long executes as `_RET_`.)*
 3. INT1 was armed; an ISR held off by garbage (STALLI, REP, a wait) would also not record, but here the cog reached `vh_trap` and reported, so a blocked ISR is not what prevented the record (the TRAP was reached before the CT1 target, or with the ISR still pending behind `vh_trap`'s STALLI; the log does not say which).
 
 ## 5. Summary table

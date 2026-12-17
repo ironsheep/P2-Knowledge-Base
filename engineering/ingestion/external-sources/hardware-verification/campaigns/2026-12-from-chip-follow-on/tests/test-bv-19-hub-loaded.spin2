@@ -1,0 +1,2019 @@
+'' =============================================================================
+''
+''   File....... test-bv-19-hub-loaded.spin2
+''   Purpose.... VO-J-063, the loaded half, on SILICON, no pins: is a hub access that crosses a long boundary
+''               seen in two parts by another cog while its own cog's FIFO is pulled during the access?
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  VO-J-063 asks whether a word or long that crosses a hub long boundary is one operation as another cog sees
+  it.  Its unloaded half is EF-319: with no FIFO load, a split whose parts land 9 or more clocks apart is
+  excluded.  Its loaded half has no claim (VERIFICATION-OPPORTUNITIES.md:119).  A cog's random hub accesses
+  yield to its own FIFO (silicon-doc-text.txt:3005), so a FIFO drawing hub data during a crossing access may
+  hold the access's second part back by a slice turn; code written from the served knowledge base that streams
+  while it reads or writes a crossing word or long relies on what another cog then sees.  The documents near
+  it: SD:2999 (one slice per cog; each cog reaches the "next" slice each clock), HM:531 and SD:3413 (a cog's
+  hub slot comes around every 8 clocks with 8 cogs), SD:3001 (up to cogs-1 clocks for the first slice),
+  SD:3005 (random accesses yield to the FIFO), SD:3015 (the FIFO's cogs+11 stages, loading
+  continuously below cogs+7), SD:3257 (a block read waits while the FIFO has priority), CSV:14, :20, :177, :178,
+  :246, :247 ("+1 if crosses hub long"; EF-186 measured the +1).  None says whether a crossing access can be
+  seen in two parts.  A hint from outside the documents is a lead only (AUTHORITATIVE-SOURCES.md:534, :543);
+  no outcome below is a hint's number, and none is preferred.
+
+  WHAT THE EARLIER RIG COULD NOT DO, AND WHAT CHANGED  (a re-run: VO-J-063's loaded half stayed open)
+    The earlier rig is campaigns/2026-12-from-chip-bench/tests/test-bv-05-multi-cog-hub.spin2, arm A2 (copied
+    from, never edited); its third load is analysed in campaigns/2026-12-from-chip-bench/analysis/BV-05-rerun3.md.
+      1. WF, RF and RFP issued the crossing access 2 clocks after a no-wait RDFAST, inside the erratum window
+         (EF-084, EF-086, EF-088, EF-208): erratum controls, not VO-J-063 (BV-05-rerun3.md:31, :74, :94).
+      2. WFB, WFG, RFB and RFG (a blocking RDFAST, or the access 28 clocks after a no-wait one) left the FIFO
+         filled and idle: nothing drew from it during the access, the crossing access was never stretched a turn
+         past the aligned one (1 clock longer, "never 9", BV-05-rerun3.md:82), and each read INCONCLUSIVE
+         (BV-05-rerun3.md:88, :155).
+      3. No streamer ran: "a FIFO drawn continuously (by the streamer or hub execution; none runs: no pins)" is
+         in that arm's not-excluded list (test-bv-05-multi-cog-hub.spin2:333-334).
+    What changed:
+      - The loaded cog's FIFO is drawn during the access by a streamer that drives no pin: a blocking RDFAST #0,
+        then SETXFRQ $4000_0000 and XINIT $B001_FFFF (RFLONG, one long per 2 clocks), the command and rate with
+        which EF-302 measured a single RDLONG delayed 8 or 16 clocks and EF-143 a 64-long block 48..72.
+      - The streamer's start is locked to the access: XINIT runs at a CT target PRE_X clocks before the
+        access's own target.  Stage 1, on the loaded cog alone, sweeps PRE_X over 33 values (EF-302's 32-clock
+        period and one more), the FIFO's start slice f = 0..7 and every CT phase, and maps where the pull
+        stretches each crossing access past the aligned one; stage 2 runs the two-cog race at the (f, PRE_X)
+        that a rule fixed here selects from stage 1.
+      - Every pulled case has an unloaded counterpart on the same instruction path: the same RDFAST, SETXFRQ and
+        an XINIT of the immediate command $7001_FFFF (data from S, not the FIFO, SD:1338; EF-303: no delay).
+      - A D2 per case: a cell counts only where the pulled crossing access took 9 or more clocks more than BOTH
+        the same access under the immediate command and the aligned access under the pull: the FIFO was pulled
+        during that crossing access and held it back a turn.
+      - The unloaded reference (two accesses, L0 then L1) is kept as the visibility control, under the
+        immediate command.
+      - No no-wait RDFAST anywhere.  A POLLXRO control shows the streamer ran in every pulled and immediate
+        trial and in no other.  Both sides run: the loaded cog writes (side WS) or reads (side RS).
+    Widened to what the same load produces cheaply, each printed with its pre-registered reading (ARM L):
+    the stage-1 stretch map per f and PRE_X; the aligned single access under the pull against the immediate
+    command (EF-302's single-RDLONG reading on a full FIFO, and for WRLONG); GETPTR before and after the
+    access; s - sx; the lock's lateness and dmeas; MIXED reads per pair; the first MIXED read.
+
+  REGISTERS  (each versioned in this repository unless marked)
+    VO-J-063  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:119):
+              the loaded half; arm L answers it.  No E-, G- or F- id names it.
+    EF-nnn    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md:
+              EF-319 (:5220) the unloaded half; EF-302 (:4999) and EF-303 (:5012) the pulling and immediate
+              commands' effect on a single RDLONG and a block; EF-143 (:2350) a block under the pull; EF-186
+              (:2909) the crossing +1; EF-144 (:2363) one clock per long; EF-073 (:1144) a blocking RDFAST takes
+              10..17; EF-084, EF-086, EF-088, EF-208 the erratum window (never entered); EF-149 (:2428) XRO
+              survives a restart (POLLXRO clears it each trial); EF-327 (:5328) XSTOP stops XRO; EF-062 (:863)
+              and EF-369 (:5887) streamer pin output needs DIR and e = 1; EF-057 (:774) DEBUG_COGS; EF-217
+              COGINIT loads 504 longs; EF-218 a -d build holds lock 15; EF-247 the lock's frame
+    Ledger check by body (headings with cross, straddl, atomic, torn, MIXED, streamer, RFLONG, pull): EF-319 is
+              the unloaded half and says the loaded half has no claim (:5223); EF-302, EF-303 and EF-143 time
+              aligned singles and blocks under the pull, none a crossing access seen by another cog; EF-186 is
+              cost only; EF-037 is Spin2 records.  No held log answers the loaded half: BV-05's three are
+              EF-319's, and its loaded variants are the ones above.
+    SD:n      engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt, line n
+    CSV:n     engineering/ingestion/sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+    HM:n      engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text.txt, line n
+    Errata, for each instruction whose timing a gate uses: RDFAST only in the waiting form (D[31] = 0, SD:3041)
+              and 160 clocks before the access's target, outside the no-wait window of EF-084/086/088/208, and
+              EF-074 cannot arise (no no-wait form); SETQ directly before its RDLONG/WRLONG (E1 not engaged);
+              GETCT without WC (E3 not engaged); SETXFRQ, XINIT, XSTOP, POLLXRO, GETPTR: no erratum entry.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each side and case prints one VERDICT line)
+    a named reading    as pre-registered under ARM L; it settles the case for this board, this program, the
+                       selected (f, PRE_X), offsets -56..+56, CT phases 0..7 and the seven cog pairs.
+    sub-reading        a measured value printed beside a verdict, outside every leg and control.
+    INCONCLUSIVE       the runs disagree, or the condition the case needs never arose (D2): the question stays
+                       open; the printed raw values are the evidence for a redesign.
+    NO VERDICT         a leg or control of that side failed, or an engine did not report: the rig, not the chip,
+                       is in question; nothing is concluded from it.  The other side stands.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or
+                       N differs from the report lines logged above it (counted from the "=== BV-19" title line
+                       on; the loader's own "Cog0  INIT" lines come before it): no line of the run is trusted.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Each stage of each side runs a POSITIVE leg (the effect known present, by construction or a measured entry
+    on the same path) and a NEGATIVE leg (known absent).  A leg or control failing makes that side's verdicts
+    NO VERDICT.  A failed stage-1 leg or control stops that side's stage 2, which depends on it.  The stage-2 +
+    leg is the two-cog race rule's control that must fire (lessons-learned/two-cog-race-rigs-must-be-structural.md):
+    a race whose + leg reads nothing fails loudly, as NO VERDICT.
+
+  THE TIME LOCK  (how the two-cog race is made structural)
+    Each run starts its engines at explicit cog numbers on one T0 (a multiple of 8, about 2 ms ahead).  Trial
+    i has T_i = T0 + 1001 i (1001 = 1 mod 8: trial i starts at CT phase i mod 8) and each cog's access target
+    A_i = T_i + off.  A loaded cog: ADDCT1/WAITCT1 to A_i - 160 (SD:2228, SD:2137), RDFAST #0 (waits for hub
+    data, SD:3041; 10..17 clocks, EF-073), POLLXRO (clears XRO, CSV:307), WAITCT1 to A_i - PRE_X, SETXFRQ
+    $4000_0000, XINIT (or the same slot cancelled, side mode NONE), GETCT sx; then, like an unloaded cog,
+    WAITCT1 to A_i, GETPTR p0, GETCT s, its one access, GETCT e, GETPTR p1, POLLXRO into xro, XSTOP.  At T_i +
+    500 the writer clears X (SETQ + WRLONG #0, SD:3269) and each cog writes its record.  The writer's off is 64;
+    the reader's is 8 + (i mod 113), so 113 x 8 = 904 trials give every (offset, CT phase) pair once: dcmd =
+    -56..+56.  Each run's contended window is the same in every row: only the access and the command differ.
+    Lock control: in every trial, each cog's lateness s - A_i lies in 0..16 (EF-247's frame; a late cog reads
+    larger).  Sub-readings: each cog's lateness min..max and dmeas - dcmd min..max.
+    Cog pairs (writer, reader): (1,2) (1,3) (1,4) (1,5) (1,6) (1,7) (2,1).  Before every run cog 0 waits up to
+    1 ms for the run's cogs to be stopped (COGCHK; each engine stops itself after its done flag); a cog still
+    running then is not started or stopped, and the side reads NO VERDICT.
+
+  ARM L  VO-J-063 loaded half.  X is a 32-byte-aligned hub buffer: L0 = X (slice 0), L1 = X + 4 (slice 1), zero
+    before every trial; the new value is $A5C3_96E1 (and $5A3C_691E for L1 in two-long writes).  A read is OLD
+    (zero), NEW (the bytes the write puts there) or MIXED (anything else).  F = a 32-byte-aligned base + 4f
+    (slice f), a 256-long buffer the FIFO only reads.  G is a 64-long buffer for the block legs.
+    Sides: WS the loaded cog writes (WRLONG at X + 1, + 2, + 3; WRWORD at X + 3), the other reads L0 and L1
+    with SETQ #1 + RDLONG; RS the loaded cog reads (RDLONG at X + 1, + 2, + 3; RDWORD at X + 3), the other
+    writes L0 and L1 with SETQ #1 + WRLONG (one clock per long, EF-144).  Commands: PULL $B001_FFFF, IMM
+    $7001_FFFF, NONE (RDFAST, no XINIT).
+    STAGE 1 (the loaded cog alone: WS cog 1, RS cog 2; 2 runs).  Per f = 0..7, eleven rows: the four crossing
+    cases, the aligned long and word, all PULL; the aligned long under IMM and NONE; a 64-long SETQ block
+    (WRLONG on WS, RDLONG on RS, at G) under PULL, IMM and NONE.  264 trials per row and run: PRE_X = 24 + k,
+    k = i mod 33, and the loaded cog's s mod 8.  Cell = (k, s mod 8).  Per cell, e - s min and max over both
+    runs; stretch lo = min crossing PULL - max aligned PULL of the same width.
+       + leg     at every f, the block under PULL took 9 or more clocks more than under IMM (min less max) at
+                 one cell or more (EF-143: 48..72 more at every FIFO start phase, same command and rate;
+                 SD:3257).
+       - leg     at every f and cell, the block under IMM took under 9 clocks more than under NONE (max less
+                 min) (EF-303: no block delayed under the immediate command; SD:1338).
+       control   the lock (lateness 0..16, every trial); XRO read 1 in every PULL and IMM trial and 0 in every
+                 NONE trial (set on NCO rollover, cleared by POLLXRO: SD:2188-2190, CSV:307).
+       selection (fixed here) per side the (f, k) with the most (case, s mod 8) cells of stretch lo 9 or
+                 more; then the greatest lo at that (f, k); then the smaller f, then the smaller k.  When the
+                 greatest lo anywhere is under 2, stage 2 is not run and every case reads INCONCLUSIVE.
+       sub-readings  per f: the block + and - values, the aligned single access PULL less IMM (cells delayed
+                 1+ and the greatest; EF-302's reading on this path), IMM less NONE, the stretch cells per k;
+                 s - sx - PRE_X (one value expected: no hub instruction between XINIT and the stamp);
+                 GETPTR p1 - p0 (aligned PULL, IMM, NONE; block PULL): ADVANCED (above 0 in every trial) |
+                 STILL (0 in every trial) | MIXED.
+    STAGE 2 (two cogs, 7 pairs, 2 runs, at the selected f and PRE_X), thirteen rows per side: the four cases
+    under PULL; the same four under IMM (the unloaded counterparts); the + leg; the aligned long and word under
+    PULL (- legs); the aligned long under IMM; the reference (two accesses, L0 then L1, under IMM).
+       outcomes  per side and case:
+         SEEN-SPLIT-PULLED  a MIXED read, the two runs' counts equal per pair, and the IMM counterpart read
+                 OLD to NEW across the sweep and no MIXED in either run: under the pull another cog saw the
+                 crossing access in two parts, and without the pull it did not.
+         SEEN-SPLIT  a MIXED read, runs agree, but the counterpart read MIXED too or did not straddle: not
+                 attributed to the pull.
+         NOT-SEEN-STRETCHED  no MIXED read; OLD at -56 and NEW at +56 in every pair, phase and run; one cell
+                 (pair, s mod 8) or more where the pulled crossing access took 9 or more clocks more than both
+                 its IMM counterpart and the pulled aligned access (min less max, both runs); and the reference
+                 read MIXED in every pair and run with its spacing 9 or more everywhere.  The exclusion covers
+                 the counted cells only.  Two limits: where the stretch lies is not known (a wait before the
+                 first part is not told from a gap between the parts), and a split whose parts land 1..8
+                 clocks apart is not excluded (as EF-319's).
+         INCONCLUSIVE  the runs' MIXED counts differ; or the reads did not straddle; or no counted cell, with
+                 the greatest stretch 2..8 (below a turn: visible to some pairs only) or under 2 (never
+                 stretched); or the reference not read MIXED everywhere or its spacing under 9 (D2).
+         NO VERDICT  a stage-1 or stage-2 leg or control failed, or an engine did not report.
+       + leg     X + 1 written one byte at a time, 16 clocks or more apart (WAITX #14, CSV:290; SD:2999, SD:3001):
+                 WS the pulled writer, RS the unloaded writer read by the pulled crossing RDLONG; MIXED in every
+                 pair and run.
+       - leg     the aligned long and word, PULL: never MIXED in either run (one long, one slice, one access:
+                 SD:2999; HM:531-532), OLD at -56 and NEW at +56 in every pair, phase and run.
+       control   the lock; XRO read 1 in every trial of the loaded cog (every stage-2 row is PULL or IMM).
+       D2        the stretch above, from this stage's own rows; the reference's spacing = its e - s less the
+                 aligned IMM access's, per pair and s mod 8 (EF-319 measured 9 for the WS form unloaded).
+       sub-readings  MIXED per pair (run 1), the first MIXED read (pair, phase, dcmd, dmeas, value), the
+                 stretch map of pair (1,2) and the counted cells per pair, the lock and s - sx; and, per long
+                 case, the IMM crossing access less the IMM aligned long (min less max .. max less min over every
+                 pair and s mod 8), read as PLUS-ONE (1..1: EF-186's +1, the IMM path unstretched) | UNDER-A-TURN
+                 (in 0..8, not 1..1) | OTHER | NOT-SEEN (a cell not timed).  The word case has no IMM aligned
+                 word row and prints none.  Never a gate.
+    Gate basis  (what each gate rests on; good-chip value in brackets)
+         S1 + leg     EF-143 (same command, rate; every FIFO start phase), SD:3257       [48..80 at every f]
+         S1 - leg     EF-303 (immediate command, block 0 at 8 phases), SD:1338           [0 everywhere]
+         XRO control  SD:2188-2190, CSV:307, EF-327; NONE never runs XINIT              [1 / 0]
+         lock control SD:2137, SD:2228, CSV:169, :312; EF-247's frame                   [one value in 0..16]
+         S2 + leg     construction: CSV:290 16 clocks, SD:2999, SD:3001                  [MIXED in every pair]
+         S2 - leg     SD:2999, HM:531-532; offsets past a 3..10 / 9..16 access, CSV:178, :247 [0 MIXED, straddled]
+         D2 stretch   this program's own rows, both runs, min less max, against 9, derived (8 + 1): the
+                      8-clock turn of a cog's hub slot (HM:531, SD:3413), the crossing's +1 (CSV:14, :20;
+                      EF-186), and an access that waits for its slice to come round again (SD:3257, SD:3005)
+                                                                                        [measured, not predicted]
+         D2 reference its own rows; a 9-clock spacing read MIXED in every pair (EF-319)  [MIXED every pair, 9+]
+         attribution  the IMM counterpart, same path (EF-303)                           [0 MIXED, straddled]
+       No gate decides that a dt equals a value or is zero: each compares a difference with 9 (8 + 1), counts
+       MIXED reads, or reads a flag or the lock's 0..16 range.  The values that would need a twin (s - sx,
+       PULL less IMM on the aligned single access, GETPTR) are printed sub-readings, never gates.
+    Coverage  each side: stage 1 8 f x 33 k x 8 phases, 11 rows, 2 runs (one cog); stage 2 13 rows x 7 pairs x
+              2 runs x 904 trials at one (f, PRE_X).  Not tested: other (f, PRE_X) in stage 2; other streamer
+              rates or commands; hub execution as the load; a FIFO written (WRFAST); X at other alignments.
+    not excluded: where a stretch lies (a wait before the first part is not told from a gap between the
+              parts no read caught); a split whose parts land 1..8 clocks apart (the reads take L0 and L1 on
+              consecutive clocks, or 9 apart in the reference; EF-319 carries the same limit); a split at a
+              cell the stretch did not count; a cog-dependent FIFO pattern (stage 1 ran on one cog per side;
+              stage 2 measures each pair's own stretch).
+
+  ARM TABLE  (where each leg and control is judged in this file; outcomes as in ARM L)
+    arm  row       outcomes                                     + leg lines    - leg lines    controls
+    L    VO-J-063  SEEN-SPLIT-PULLED | SEEN-SPLIT |              S1 1204        S1 1206        S1 1202 (604, 606)
+         (WS, RS)  NOT-SEEN-STRETCHED | INCONCLUSIVE, per        S2 1772        S2 1776        S2 1770 (604, 606)
+                   side and case                                 D2 1601 (stretch), 1635 (reference), read at 1730
+    sub-readings (printed, never a gate): stage-1 f line 1075; s - sx 589; GETPTR 1187; stage-2 map 1582;
+                  IMM crossing less IMM aligned long 1673
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere: no DIR, OUT, DRV, FLT, WRPIN, WXPIN, WYPIN, RDPIN, AKPIN or TESTP.  The
+    streamer drives no pin: both commands have D[23] = e = 0 ("%e in D[23] must be '1' to enable pin output",
+    SD:1439) and D[27:24] = dddd = 0000 ("no streamer DAC output", SD:1421); a DAC pin needs WRPIN DAC mode and
+    DIR high (SD:1414), and streamer pin output needs DIR (EF-062); no DIR is written.  PULL is mode 1011
+    "RFLONG -> 32-pin + 4-DAC8" (SD:1360), IMM mode 0111 ..0001 "imm 1 x 32 -> 32-pin + 4-DAC8" (SD:1338);
+    XSTOP = XINIT #0,#0 (SD:1405).  No lock is taken (EF-218).  No HUBSET.  Nothing executes from hub RAM.  An
+    engine writes hub RAM only in its block (the done flag), its record table, X..X+7 (written and cleared) and
+    G (the WS block leg).  The FIFO only reads, F onward inside fbuf.  Every engine register declared with RES
+    is written before it is read (EF-217).  Cog 0 waits 100 ms for each engine's done flag and stops only the
+    cogs it started for that run.  No engine contains a debug() and DEBUG_COGS keeps every cog but cog 0
+    silent (EF-057); cog 0 prints nothing while engines run.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-19-hub-loaded.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: about 20-60 s (cog 0 classifies about 422,000 trials in Spin2; an estimate scaled
+       from the earlier rig's 430,000 trials in 21 s, test-bv-05-multi-cog-hub.spin2:425-426); about 125-160
+       report lines (about 57 when neither side runs stage 2; one more per run that does not start or report).
+       It ends with side RS's last VERDICT line, "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.
+       Hang limit 180 s.  Worst case without a hang: each stage of each side stops at its first run that does
+       not report (two 100 ms waits), under 1 s in all, so 60 s plus the download of the 22,783-byte binary
+       (about 1.4 s, scaled from 0.8 s for 13 KB, test-bv-18-lut-end-2.spin2:271-274), under 63 s of 180 s.
+       No "=== END ===" within 180 s = a hang; only this program is lost.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+  FREE_WAIT_US      = 1000              ' cog 0 waits this long for a run's cogs to be stopped
+  PER               = 1001              ' clocks between trial targets; 1001 = 1 mod 8
+  HALF              = 500               ' X is cleared and the records written at T_i + HALF
+  LEAD              = 400_000           ' T0 is 2 ms after cog 0 computes it: every engine is waiting by then
+  LOCK_TOL          = 16                ' control: each cog's s - A_i lies in 0..LOCK_TOL
+  PHASES            = 8                 ' a cog's hub slot every 8 clocks (HM:531; silicon-doc-text.txt:3413)
+  PAIRS             = 7
+  RUNS              = 2
+  NT_MAX            = 968               ' the record tables' size, in trials
+
+CON ' ---- Engine Block ----
+  ' hub block an engine reads (PTRA = the block); BK_DONE is the engine's only write to it
+  #0, BK_DONE, BK_OP, BK_SM, BK_ADDR, BK_T0, BK_NT, BK_OFF, BK_STEP, BK_ND, BK_TAB, BK_W0, BK_W1, BK_RBASE
+  BK_RN             = BK_RBASE + 1
+  BK_FADDR          = BK_RBASE + 2      ' the FIFO's start address F
+  BK_PRA            = BK_RBASE + 3      ' RDFAST at A_i - BK_PRA
+  BK_PX0            = BK_RBASE + 4      ' XINIT at A_i - (BK_PX0 + (i mod BK_NK))
+  BK_NK             = BK_RBASE + 5
+  BK_CMD            = BK_RBASE + 6      ' the streamer command (D of XINIT)
+  BK_LONGS          = BK_CMD + 1
+  BK_PARAMS         = BK_LONGS - 1
+
+CON ' ---- Engine Operations, Streamer Modes, Records ----
+  ' writes, then the reads in the same order (an RS op is its WS op + OP_RL)
+  #0, OP_WL, OP_WW, OP_WBLK, OP_WB2, OP_WBY4, OP_WDUAL, OP_RL, OP_RW, OP_RBLK, OP_RB2, OP_RDUAL
+  #0, SM_OFF, SM_NONE, SM_IMM, SM_PULL  ' OFF: no FIFO, no streamer; NONE: RDFAST, XINIT cancelled
+  X_PULL            = $B001_FFFF        ' RFLONG, e = 0, dddd = 0000, perpetual (SD:1360, :1439, :1421, :1403)
+  X_IMM             = $7001_FFFF        ' imm 1 x 32, e = 0, dddd = 0000, perpetual (SD:1338)
+  X_FRQ             = $4000_0000        ' one NCO rollover per 2 clocks (SD:1297)
+  #0, RT_V0, RT_V1, RT_S, RT_E, RT_SX, RT_XRO, RT_P0, RT_P1, RT_N
+  W_SP              = 14                ' WAITX between spaced byte writes: 16 clocks (CSV:290)
+  G_N               = 64                ' the block legs' 64 longs
+  F_N               = 256               ' the FIFO buffer's longs past F
+  A_NEW0            = $A5C3_96E1
+  A_NEW1            = $5A3C_691E
+
+CON ' ---- Stage 1 ----
+  PRE_A             = 160               ' RDFAST this many clocks before the access target
+  PX0               = 24                ' the least PRE_X
+  S1_NK             = 33                ' PRE_X = PX0 + k, k = 0..32
+  S1_CELLS          = S1_NK * PHASES
+  S1_NT             = S1_CELLS
+  S1_OFF            = 64
+  #0, S1_C0, S1_C1, S1_C2, S1_C3, S1_AL, S1_AW, S1_AI, S1_AN, S1_BP, S1_BI, S1_BN, S1_N
+
+CON ' ---- Stage 2 ----
+  W_OFF             = 64
+  R_OFF             = 8
+  S2_ND             = 113               ' reader offsets 8..120: dcmd = -56..+56
+  S2_NT             = S2_ND * PHASES
+  S2_N              = 13
+  S2_COLS           = 7
+  #0, C2_LOP, C2_LSM, C2_LOFF, C2_POP, C2_POFF, C2_ROLE, C2_CASE
+  #0, RO_CASE, RO_CNT, RO_POS, RO_NEG, RO_AI, RO_REF
+  R2_CNT0           = 4                 ' rows: cases 0..3, counterparts 4..7, then these
+  R2_POS            = 8
+  R2_NEG0           = 9
+  R2_NEG3           = 10
+  R2_AI             = 11
+  R2_REF            = 12
+  A_CASES           = 4
+  A_TURN            = 9                 ' derived, 8 + 1: the 8-clock turn and the crossing's +1 (CSV:14; EF-186)
+  A_SOME            = 2                 ' past the one-clock crossing cost
+  #0, CL_OLD, CL_NEW, CL_MIX
+  #0, AF_PAIR, AF_PH, AF_DCMD, AF_DM, AF_V0, AF_V1, AF_N
+  #0, SD_WS, SD_RS
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Blocks, Tables, Buffers & Report State ----
+  long blkL[BK_LONGS]                   ' the loaded cog's block
+  long blkP[BK_LONGS]                   ' the partner's block
+  long tabL[NT_MAX * RT_N]              ' the loaded cog's records
+  long tabP[NT_MAX * RT_N]              ' the partner's records
+  long xbuf[16]                         ' X lives here
+  long gbuf[G_N + 8]                    ' G lives here
+  long fbuf[F_N + 16]                   ' F lives here (read only, by the FIFO)
+  long xBase, gBase, fBase0
+  long tZero                            ' this run's T0
+  long lkMin[2], lkMax[2], lkBad        ' lateness per engine (0 loaded, 1 partner), trials outside 0..LOCK_TOL
+  long dmMin, dmMax                     ' dmeas less the offset commanded
+  long kmMin, kmMax                     ' the loaded cog's s - sx - PRE_X
+  long xroBad                           ' trials whose XRO flag broke its rule
+  long expN0, expN1                     ' the read a whole new value gives
+  long s1Min[S1_N * S1_CELLS]           ' stage 1: e - s per row and cell, the current f, both runs: min
+  long s1Max[S1_N * S1_CELLS]           '   and max
+  long pMin[S1_N], pMax[S1_N]           ' stage 1: GETPTR p1 - p0 per row, every f and run
+  long bestF, bestK, bestSc, bestGl     ' stage 1's selection
+  long aMix[S2_N * PAIRS]               ' stage 2: run 1's MIXED reads per row and pair
+  long aCross[S2_N], aRep[S2_N], aEvery[S2_N]
+  long aFirst[S2_N * AF_N]              ' stage 2: the first MIXED read per row
+  long dMin[S2_N * PAIRS * PHASES]      ' stage 2: the loaded cog's e - s per row, pair and s mod 8: min
+  long dMax[S2_N * PAIRS * PHASES]      '   and max
+  long refGap                           ' stage 2: the reference's least spacing when 9 or more, else 0
+  byte grid[NT_MAX]                     ' class per (phase, offset)
+  byte img[8]                           ' the two longs after a whole new write
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long lineCount                        ' report lines sent so far (the closing line states it)
+  long bLost                            ' a run of the current stage did not report
+
+
+PUB main()
+'' Run side WS, then side RS, each stage 1 then stage 2, each reporting its own verdicts.
+''
+
+  linePos := 0
+  lineCount := 0
+  say(string("=== BV-19 hub-loaded: VO-J-063 loaded half, a crossing access while its cog's FIFO is pulled ==="))
+  say(string("no pins; NOTHING attached; the streamer's commands have e = 0 and no DAC; no lock; no hub execution"))
+  xBase := (@xbuf + 31) & !31
+  gBase := (@gbuf + 31) & !31
+  fBase0 := (@fbuf + 31) & !31
+  print_layout()
+  print_predictions()
+  side(SD_WS)
+  side(SD_RS)
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.  The report closes with a fixed
+' line carrying the count of report lines sent before it, then a pause, then
+' the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' engines and the time lock
+' ---------------------------------------------------------------------------
+PRI cmd_of(sm) : cmd
+' The streamer command of a streamer mode.
+'
+' @param sm - SM_*
+' @returns cmd - D of the XINIT (0 when none runs)
+
+  cmd := 0
+  if sm == SM_PULL
+    cmd := X_PULL
+  elseif sm == SM_IMM
+    cmd := X_IMM
+
+PRI is_wr(op) : bWr
+' Whether an engine operation writes hub RAM.
+'
+' @param op - OP_*
+' @returns bWr - TRUE for the writes
+
+  bWr := op <= OP_WDUAL
+
+PRI blk_set(pBlk, op, sm, addr, offVal, stepVal, nd, nk, px, fIdx, pTab)
+' Clear a block and set every parameter of one engine run.
+'
+' @param pBlk - the block
+' @param op - BK_OP
+' @param sm - BK_SM
+' @param addr - BK_ADDR
+' @param offVal - BK_OFF
+' @param stepVal - BK_STEP (1: the offset grows with i mod ND)
+' @param nd - BK_ND
+' @param nk - BK_NK
+' @param px - BK_PX0
+' @param fIdx - the FIFO's start slice
+' @param pTab - BK_TAB
+
+  longfill(pBlk, 0, BK_LONGS)
+  long[pBlk][BK_OP] := op
+  long[pBlk][BK_SM] := sm
+  long[pBlk][BK_ADDR] := addr
+  long[pBlk][BK_OFF] := offVal
+  long[pBlk][BK_STEP] := stepVal
+  long[pBlk][BK_ND] := nd
+  long[pBlk][BK_NK] := nk
+  long[pBlk][BK_PX0] := px
+  long[pBlk][BK_PRA] := PRE_A
+  long[pBlk][BK_FADDR] := fBase0 + 4 * fIdx
+  long[pBlk][BK_TAB] := pTab
+  long[pBlk][BK_W0] := A_NEW0
+  long[pBlk][BK_W1] := A_NEW1
+  long[pBlk][BK_CMD] := cmd_of(sm)
+  if is_wr(op) and op <> OP_WBLK
+    long[pBlk][BK_RBASE] := xBase
+    long[pBlk][BK_RN] := 2
+
+PRI busy(cogA, cogB) : bBusy
+' Whether a run's cog is running.
+'
+' @param cogA - the loaded cog
+' @param cogB - the partner, or -1 for none
+' @returns bBusy - TRUE when one of them is running
+
+  bBusy := cogchk(cogA)
+  if cogB >= 0
+    if cogchk(cogB)
+      bBusy := TRUE
+
+PRI go(cogA, cogB, nt) : bOk | stepIdx
+' Set one T0 for both blocks, start blkL's engine at cogA (and blkP's at cogB), wait for the done flags.
+'
+' @param cogA - the cog for blkL
+' @param cogB - the cog for blkP, or -1 for a run of blkL alone
+' @param nt - trials
+' @returns bOk - every engine started reported done
+
+' Local Variables:
+' @local stepIdx - poll step while the previous run's engines stop themselves
+
+  repeat stepIdx from 0 to FREE_WAIT_US / POLL_US
+    if busy(cogA, cogB) == FALSE
+      quit
+    waitus(POLL_US)
+  if busy(cogA, cogB)
+    say(string("  (a cog of the run was already running: no engine started, no cog stopped)"))
+    bLost := TRUE
+    return FALSE
+  tZero := (getct() + LEAD) & !(PHASES - 1)
+  blkL[BK_T0] := tZero
+  blkL[BK_NT] := nt
+  blkP[BK_T0] := tZero
+  blkP[BK_NT] := nt
+  coginit(cogA, @eng, @blkL)
+  if cogB >= 0
+    coginit(cogB, @eng, @blkP)
+  bOk := wait_done(@blkL, ENG_WAIT_MS)
+  if bOk and cogB >= 0
+    bOk := wait_done(@blkP, ENG_WAIT_MS)
+  if bOk == FALSE
+    cogstop(cogA)
+    if cogB >= 0
+      cogstop(cogB)
+    bLost := TRUE
+    say(string("  (an engine did not report done within its limit; cog 0 stopped the cogs it started)"))
+
+PRI wait_done(pBlk, limitMs) : bOk | stepIdx
+' Wait for a block's done flag.
+'
+' @param pBlk - the block
+' @param limitMs - the limit in ms
+' @returns bOk - TRUE when the flag was seen
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to limitMs * (1000 / POLL_US)
+    if long[pBlk][BK_DONE] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI lk_reset()
+' Start the lock, s - sx and XRO tallies of a stage.
+'
+
+  lkMin[0] := lkMin[1] := POSX
+  lkMax[0] := lkMax[1] := NEGX
+  lkBad := 0
+  dmMin := POSX
+  dmMax := NEGX
+  kmMin := POSX
+  kmMax := NEGX
+  xroBad := 0
+
+PRI lk_one(role, late)
+' Tally one cog's lateness s - A_i in one trial.
+'
+' @param role - 0 the loaded cog, 1 the partner
+' @param late - the lateness
+
+  if late < lkMin[role]
+    lkMin[role] := late
+  if late > lkMax[role]
+    lkMax[role] := late
+  if late < 0 or late > LOCK_TOL
+    lkBad++
+
+PRI dm_one(dDiff)
+' Tally dmeas less the offset commanded.
+'
+' @param dDiff - the difference
+
+  dmMin <#= dDiff
+  dmMax #>= dDiff
+
+PRI km_one(kDiff)
+' Tally the loaded cog's s - sx - PRE_X.
+'
+' @param kDiff - the value
+
+  kmMin <#= kDiff
+  kmMax #>= kDiff
+
+PRI xro_one(sm, xro)
+' Tally one trial's XRO flag against its rule: 1 when a streamer command ran, else 0.
+'
+' @param sm - the loaded cog's streamer mode
+' @param xro - the flag read after the access
+
+  if sm == SM_NONE
+    if xro <> 0
+      xroBad++
+  elseif xro <> 1
+    xroBad++
+
+PRI lk_line(bTwo)
+' Print the lock and s - sx sub-readings of a stage.
+'
+' @param bTwo - a partner ran
+
+  ln_kd(string("  time lock (printed): lateness s - A_i, loaded cog "), lkMin[0])
+  ln_kd(string(".."), lkMax[0])
+  if bTwo
+    ln_kd(string(", partner "), lkMin[1])
+    ln_kd(string(".."), lkMax[1])
+    ln_kd(string("; dmeas less dcmd "), dmMin)
+    ln_kd(string(".."), dmMax)
+  ln_kd(string("; trials outside 0.."), LOCK_TOL)
+  ln_kd(string(": "), lkBad)
+  ln_kd(string("; s - sx - PRE_X "), kmMin)
+  ln_kd(string(".."), kmMax)
+  ln_s(string(" (one value expected; printed only)"))
+  ln_out()
+
+PRI ctl_lines(bTwo) : bOk
+' Print the lock and XRO controls of a stage and their results.
+'
+' @param bTwo - a partner ran
+' @returns bOk - both held
+
+  ln_s(string("  control: the time lock -- in every trial of every run the loaded cog's"))
+  if bTwo
+    ln_s(string(" and the partner's"))
+  ln_kd(string(" lateness lay in 0.."), LOCK_TOL)
+  bOk := leg_tail(lkBad == 0, string(" (SD:2137, SD:2228; EF-247)"))
+  ln_s(string("  control: XRO read 1 after the access in every PULL and IMM trial and 0 in every NONE trial"))
+  bOk &= leg_tail(xroBad == 0, string(" (SD:2188-2190, CSV:307)"))
+
+PRI cls_of(v0, v1) : cls
+' Class of one read against old (zero) and whole new (expN0, expN1).
+'
+' @param v0 - the first long read
+' @param v1 - the second (zero for a single read)
+' @returns cls - CL_OLD, CL_NEW or CL_MIX
+
+  if v0 == 0 and v1 == 0
+    cls := CL_OLD
+  elseif v0 == expN0 and v1 == expN1
+    cls := CL_NEW
+  else
+    cls := CL_MIX
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line; NEGX and POSX print as "x" (not seen).
+'
+' @param numVal - the number, read as signed
+
+  if numVal == NEGX or numVal == POSX
+    ln_c("x")
+    return
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append yes or no.
+'
+' @param bVal - the flag
+
+  if bVal
+    ln_s(string("yes"))
+  else
+    ln_s(string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg_tail(bOk, pText) : bRet
+' Finish a leg or control line: the rest of its text, then its result.
+'
+' @param bOk - it held
+' @param pText - the rest of its description
+' @returns bRet - bOk, or FALSE when a run of the stage did not report
+
+  ln_s(pText)
+  if bLost
+    say(string(" -- not run (a run of this stage did not report)"))
+    return FALSE
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI side_name(sdIdx)
+' Append a side's name.
+'
+' @param sdIdx - SD_WS or SD_RS
+
+  if sdIdx == SD_WS
+    ln_s(string("WS"))
+  else
+    ln_s(string("RS"))
+
+PRI case_name(sdIdx, caseIdx)
+' Append a case's name: the loaded cog's crossing access.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param caseIdx - 0..3
+
+  if sdIdx == SD_WS
+    if caseIdx == 3
+      ln_s(string("WRWORD at X + 3"))
+    else
+      ln_kd(string("WRLONG at X + "), caseIdx + 1)
+  elseif caseIdx == 3
+    ln_s(string("RDWORD at X + 3"))
+  else
+    ln_kd(string("RDLONG at X + "), caseIdx + 1)
+
+PRI verdict_of(sdIdx, caseIdx)
+' Start a VERDICT line of one side and case.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param caseIdx - 0..3
+
+  ln_s(string("VERDICT VO-J-063 loaded "))
+  side_name(sdIdx)
+  ln_s(string(" "))
+  case_name(sdIdx, caseIdx)
+  ln_s(string(": "))
+
+PRI print_layout() | idx
+' Print the buffers' addresses and alignments, the cog pairs and the loaded cogs.
+'
+
+' Local Variables:
+' @local idx - offset or pair
+
+  ln_kh(string("  X = "), xBase)
+  ln_kd(string(" (mod 32 "), xBase // 32)
+  ln_s(string("); crossing addresses"))
+  repeat idx from 1 to 3
+    ln_kh(string(" "), xBase + idx)
+    ln_kd(string(" (mod 4 "), (xBase + idx) // 4)
+    ln_s(string(")"))
+  ln_kh(string("; G = "), gBase)
+  ln_kd(string(" (mod 32 "), gBase // 32)
+  say(string(")"))
+  ln_kh(string("  F = "), fBase0)
+  ln_kd(string(" + 4f, f = 0..7 (F mod 32 = 4f: the FIFO's first long in slice f); the FIFO may read to "), fBase0)
+  ln_kd(string(" + 4 x "), F_N + 7)
+  say(string(" + 3, inside fbuf"))
+  ln_s(string("  cog pairs (writer, reader):"))
+  repeat idx from 0 to PAIRS - 1
+    ln_kd(string(" ("), pairW[idx])
+    ln_kd(string(","), pairR[idx])
+    ln_s(string(")"))
+  ln_kd(string("; the loaded cog is the writer on side WS, the reader on side RS; stage 1 runs WS on cog "), pairW[0])
+  ln_kd(string(", RS on cog "), pairR[0])
+  ln_out()
+  ln_kh(string("  commands: PULL XINIT "), X_PULL)
+  ln_kh(string(", IMM XINIT "), X_IMM)
+  ln_kh(string(", SETXFRQ "), X_FRQ)
+  ln_kd(string("; RDFAST #0 (waiting form) at A_i - "), PRE_A)
+  ln_kd(string("; XINIT at A_i - PRE_X, PRE_X = "), PX0)
+  ln_kd(string(" + k, k = 0.."), S1_NK - 1)
+  ln_out()
+
+PRI print_predictions()
+' Print the pre-registered readings before any run.
+'
+
+  say(string("PREDICTIONS (fixed before any run; no outcome is a hint's number):"))
+  ln_s(string("  stage 1, each side: + leg, the 64-long block under PULL takes 9+ clocks more than under IMM at"))
+  ln_s(string(" one cell or more of every f (EF-143: 48..72 more); - leg, under IMM under 9 more than NONE"))
+  say(string(" at every cell"))
+  ln_s(string("  stage 1 controls: lateness 0..16 in every trial; XRO 1 after every PULL and IMM access, 0 after"))
+  say(string(" every NONE access"))
+  ln_s(string("  stage 1 selection: the (f, k) with the most (case, s mod 8) cells stretched 9+; then the greatest"))
+  say(string(" stretch; then the smaller f, then k; greatest stretch under 2 anywhere: stage 2 not run"))
+  ln_s(string("  stage 2, each side and case, at offsets -56..+56, CT phases 0..7, 7 pairs, 2 runs:"))
+  say(string(" SEEN-SPLIT-PULLED | SEEN-SPLIT | NOT-SEEN-STRETCHED | INCONCLUSIVE | NO VERDICT"))
+  ln_s(string("  stage 2 legs: + X + 1 by bytes 16+ clocks apart read MIXED in every pair and run;"))
+  say(string(" - the aligned long and word under PULL never MIXED, OLD at -56 and NEW at +56 throughout"))
+  ln_s(string("  stage 2 D2: a counted cell needs the pulled crossing access 9+ clocks past both its IMM"))
+  say(string(" counterpart and the pulled aligned access; the reference must read MIXED in every pair, spacing 9+"))
+  say(string("  sub-readings (printed only): GETPTR p1 - p0 per row ADVANCED | STILL | MIXED; s - sx; lateness"))
+  ln_s(string("  sub-reading (printed only), each long case: IMM crossing less IMM aligned long PLUS-ONE |"))
+  say(string(" UNDER-A-TURN | OTHER | NOT-SEEN"))
+
+' ---------------------------------------------------------------------------
+' one side: stage 1 on the loaded cog alone, then stage 2 at the cell it selects
+' ---------------------------------------------------------------------------
+PRI side(sdIdx)
+' Run one side and print its verdicts.
+'
+' @param sdIdx - SD_WS or SD_RS
+
+  ln_s(string("--- ARM L / VO-J-063 loaded half, side "))
+  side_name(sdIdx)
+  if sdIdx == SD_WS
+    say(string(": the loaded cog WRITES the crossing access; the partner reads L0, L1 with SETQ #1 RDLONG ---"))
+  else
+    say(string(": the loaded cog READS the crossing access; the partner writes L0, L1 with SETQ #1 WRLONG ---"))
+  bLost := FALSE
+  if stage1(sdIdx) == FALSE
+    s_skip(sdIdx, FALSE)
+    return
+  if bestGl < A_SOME
+    s_skip(sdIdx, TRUE)
+    return
+  stage2(sdIdx)
+
+PRI s_skip(sdIdx, bInc) | caseIdx
+' Print the four verdicts of a side whose stage 2 does not run.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param bInc - TRUE: stage 1 held but found no stretch of 2 or more; FALSE: stage 1 failed
+
+' Local Variables:
+' @local caseIdx - case
+
+  repeat caseIdx from 0 to A_CASES - 1
+    verdict_of(sdIdx, caseIdx)
+    if bInc
+      ln_s(string("INCONCLUSIVE - stage 1 found no cell where the pull stretched a crossing access 2 or more"))
+      say(string(" clocks past the aligned one: the condition never arose (D2); stage 2 not run"))
+    else
+      ln_s(string("NO VERDICT - a stage-1 leg or control failed, or an engine did not report (lines above);"))
+      say(string(" stage 2 not run"))
+
+' ---------------------------------------------------------------------------
+' stage 1
+' ---------------------------------------------------------------------------
+PRI s1_op(sdIdx, cIdx) : op
+' The loaded cog's operation for a stage-1 row.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param cIdx - S1_*
+' @returns op - OP_*
+
+  if cIdx == S1_C3 or cIdx == S1_AW
+    op := OP_WW
+  elseif cIdx >= S1_BP
+    op := OP_WBLK
+  else
+    op := OP_WL
+  if sdIdx == SD_RS
+    op += OP_RL
+
+PRI s1_sm(cIdx) : sm
+' The streamer mode of a stage-1 row.
+'
+' @param cIdx - S1_*
+' @returns sm - SM_*
+
+  if cIdx == S1_AI or cIdx == S1_BI
+    sm := SM_IMM
+  elseif cIdx == S1_AN or cIdx == S1_BN
+    sm := SM_NONE
+  else
+    sm := SM_PULL
+
+PRI s1_addr(cIdx) : addr
+' The hub address of a stage-1 row's access.
+'
+' @param cIdx - S1_*
+' @returns addr - X + 1..3 for the cases, X for the aligned rows, G for the blocks
+
+  if cIdx <= S1_C2
+    addr := xBase + cIdx + 1
+  elseif cIdx == S1_C3
+    addr := xBase + 3
+  elseif cIdx >= S1_BP
+    addr := gBase
+  else
+    addr := xBase
+
+PRI s1_cog(sdIdx) : cogNum
+' The loaded cog of stage 1: the first pair's writer (WS) or reader (RS).
+'
+' @param sdIdx - SD_WS or SD_RS
+' @returns cogNum - the cog
+
+  if sdIdx == SD_WS
+    cogNum := pairW[0]
+  else
+    cogNum := pairR[0]
+
+PRI s1_run(sdIdx, cIdx, fIdx) : bOk
+' One stage-1 run of a row: the loaded cog alone, 33 PRE_X x 8 phases.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param cIdx - S1_*
+' @param fIdx - the FIFO's start slice
+' @returns bOk - the engine reported
+
+  longfill(xBase, 0, 2)
+  blk_set(@blkL, s1_op(sdIdx, cIdx), s1_sm(cIdx), s1_addr(cIdx), S1_OFF, 0, 1, S1_NK, PX0, fIdx, @tabL)
+  bOk := go(s1_cog(sdIdx), -1, S1_NT)
+
+PRI s1_scan(cIdx) | trialIdx, kIdx, tI, sL, sm, pRec, dp, dur, cell
+' Tally one stage-1 run: lock, s - sx, XRO, GETPTR, and e - s per cell (k, s mod 8).
+'
+' @param cIdx - S1_*
+
+' Local Variables:
+' @local trialIdx - trial i
+' @local kIdx - k = i mod 33
+' @local tI - T_i
+' @local sL - the loaded cog's s
+' @local sm - the row's streamer mode
+' @local pRec - the trial's record
+' @local dp - GETPTR p1 - p0
+' @local dur - e - s
+' @local cell - the tally index
+
+  sm := s1_sm(cIdx)
+  repeat trialIdx from 0 to S1_NT - 1
+    kIdx := trialIdx // S1_NK
+    tI := tZero + trialIdx * PER
+    pRec := @tabL[trialIdx * RT_N]
+    sL := long[pRec][RT_S]
+    lk_one(0, sL - tI - S1_OFF)
+    km_one(sL - long[pRec][RT_SX] - PX0 - kIdx)
+    xro_one(sm, long[pRec][RT_XRO])
+    dp := long[pRec][RT_P1] - long[pRec][RT_P0]
+    pMin[cIdx] <#= dp
+    pMax[cIdx] #>= dp
+    dur := long[pRec][RT_E] - sL
+    cell := cIdx * S1_CELLS + kIdx * PHASES + (sL & (PHASES - 1))
+    s1Min[cell] <#= dur
+    s1Max[cell] #>= dur
+
+PRI s1_lo(cA, cB, cell) : lo
+' Row cA's least e - s less row cB's greatest at one cell.
+'
+' @param cA - S1_*
+' @param cB - S1_*
+' @param cell - k * 8 + s mod 8
+' @returns lo - the difference, or NEGX when either was not seen
+
+  if s1Min[cA * S1_CELLS + cell] == POSX or s1Min[cB * S1_CELLS + cell] == POSX
+    return NEGX
+  lo := s1Min[cA * S1_CELLS + cell] - s1Max[cB * S1_CELLS + cell]
+
+PRI s1_hi(cA, cB, cell) : hi
+' Row cA's greatest e - s less row cB's least at one cell.
+'
+' @param cA - S1_*
+' @param cB - S1_*
+' @param cell - k * 8 + s mod 8
+' @returns hi - the difference, or POSX when either was not seen
+
+  if s1Min[cA * S1_CELLS + cell] == POSX or s1Min[cB * S1_CELLS + cell] == POSX
+    return POSX
+  hi := s1Max[cA * S1_CELLS + cell] - s1Min[cB * S1_CELLS + cell]
+
+PRI s1_f(fIdx) : bPos, bNeg | cell, lo, hi, posLo, posN, negHi, dlyN, dlyMax, aiHi
+' Read one f's tallies: the block legs, the aligned single access, then (s1_sel) the stretch per k and the
+' selection; print the f line.
+'
+' @param fIdx - the FIFO's start slice
+' @returns bPos - the + leg held at this f
+' @returns bNeg - the - leg held at this f
+
+' Local Variables:
+' @local cell - k * 8 + s mod 8
+' @local lo - a min less max difference
+' @local hi - a max less min difference
+' @local posLo - the block's greatest PULL less IMM
+' @local posN - cells where it is 9 or more
+' @local negHi - the block's greatest IMM less NONE
+' @local dlyN - cells where the aligned single access under PULL took 1 or more longer than under IMM
+' @local dlyMax - its greatest
+' @local aiHi - the aligned single access's greatest IMM less NONE
+
+  posLo := NEGX
+  posN := 0
+  negHi := NEGX
+  dlyN := 0
+  dlyMax := NEGX
+  aiHi := NEGX
+  bNeg := TRUE
+  repeat cell from 0 to S1_CELLS - 1
+    lo := s1_lo(S1_BP, S1_BI, cell)
+    if lo <> NEGX
+      posLo #>= lo
+      if lo >= A_TURN
+        posN++
+    hi := s1_hi(S1_BI, S1_BN, cell)
+    if hi == POSX
+      bNeg := FALSE
+    else
+      negHi #>= hi
+    lo := s1_lo(S1_AL, S1_AI, cell)
+    if lo <> NEGX
+      dlyMax #>= lo
+      if lo >= 1
+        dlyN++
+    hi := s1_hi(S1_AI, S1_AN, cell)
+    if hi <> POSX
+      aiHi #>= hi
+  bPos := posLo >= A_TURN
+  if negHi >= A_TURN
+    bNeg := FALSE
+  ln_kd(string("  f "), fIdx)
+  ln_kh(string(" F "), fBase0 + 4 * fIdx)
+  ln_kd(string(": block PULL-IMM greatest "), posLo)
+  ln_kd(string(", cells 9+ "), posN)
+  ln_kd(string("/"), S1_CELLS)
+  ln_kd(string("; block IMM-NONE greatest "), negHi)
+  ln_kd(string("; aligned single PULL-IMM cells 1+ "), dlyN)
+  ln_kd(string(", greatest "), dlyMax)
+  ln_kd(string("; IMM-NONE greatest "), aiHi)
+  s1_sel(fIdx)
+
+PRI s1_sel(fIdx) | kIdx, cIdx, refIdx, phIdx, lo, sc, glk, glAll
+' Print one f's stretch cells per k and its greatest stretch, end the f line, and update the selection.
+'
+' @param fIdx - the FIFO's start slice
+
+' Local Variables:
+' @local kIdx - k
+' @local cIdx - case row
+' @local refIdx - the aligned row of the case's width
+' @local phIdx - s mod 8
+' @local lo - crossing PULL less aligned PULL at one cell
+' @local sc - cells of stretch 9 or more at this k
+' @local glk - the greatest stretch at this k
+' @local glAll - the greatest stretch at this f
+
+  ln_s(string("; stretch cells 9+ per k 0..32:"))
+  glAll := NEGX
+  repeat kIdx from 0 to S1_NK - 1
+    sc := 0
+    glk := NEGX
+    repeat cIdx from S1_C0 to S1_C3
+      refIdx := S1_AL
+      if cIdx == S1_C3
+        refIdx := S1_AW
+      repeat phIdx from 0 to PHASES - 1
+        lo := s1_lo(cIdx, refIdx, kIdx * PHASES + phIdx)
+        if lo <> NEGX
+          glk #>= lo
+          if lo >= A_TURN
+            sc++
+    ln_kd(string(" "), sc)
+    glAll #>= glk
+    if sc > bestSc or (sc == bestSc and glk > bestGl)
+      bestSc := sc
+      bestGl := glk
+      bestF := fIdx
+      bestK := kIdx
+  ln_kd(string("; greatest stretch "), glAll)
+  ln_out()
+
+PRI p_class(cIdx)
+' Append a row's GETPTR p1 - p0 range and its class.
+'
+' @param cIdx - S1_*
+
+  ln_d(pMin[cIdx])
+  ln_kd(string(".."), pMax[cIdx])
+  if pMin[cIdx] > 0
+    ln_s(string(" ADVANCED"))
+  elseif pMin[cIdx] == 0 and pMax[cIdx] == 0
+    ln_s(string(" STILL"))
+  else
+    ln_s(string(" MIXED"))
+
+PRI stage1(sdIdx) : bOk | fIdx, runIdx, cIdx, bPos, bNeg, bPosAll, bNegAll
+' Stage 1 of a side: every f, both runs, every row; the legs and controls; the selection.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @returns bOk - every run reported and every leg and control held
+
+' Local Variables:
+' @local fIdx - the FIFO's start slice
+' @local runIdx - run
+' @local cIdx - row
+' @local bPos - this f's + leg
+' @local bNeg - this f's - leg
+' @local bPosAll - the + leg held at every f
+' @local bNegAll - the - leg held at every f
+
+  ln_s(string("  stage 1 (loaded cog alone, cog "))
+  ln_d(s1_cog(sdIdx))
+  ln_s(string("): per f, 11 rows x 264 trials x 2 runs; cell = (k, s mod 8); e - s min less max over both runs;"))
+  say(string(" stretch = crossing PULL less aligned PULL of the same width"))
+  lk_reset()
+  longfill(@pMin, POSX, S1_N)
+  longfill(@pMax, NEGX, S1_N)
+  bestSc := -1
+  bestGl := NEGX
+  bestF := 0
+  bestK := 0
+  bPosAll := TRUE
+  bNegAll := TRUE
+  bOk := TRUE
+  repeat fIdx from 0 to PHASES - 1
+    longfill(@s1Min, POSX, S1_N * S1_CELLS)
+    longfill(@s1Max, NEGX, S1_N * S1_CELLS)
+    repeat runIdx from 0 to RUNS - 1
+      repeat cIdx from 0 to S1_N - 1
+        if s1_run(sdIdx, cIdx, fIdx) == FALSE
+          bOk := FALSE
+          quit
+        s1_scan(cIdx)
+      if bOk == FALSE
+        quit
+    if bOk == FALSE
+      quit
+    bPos, bNeg := s1_f(fIdx)
+    bPosAll &= bPos
+    bNegAll &= bNeg
+  if bOk
+    lk_line(FALSE)
+    ln_s(string("  GETPTR p1 - p0 around the aligned access, bytes (printed only): PULL "))
+    p_class(S1_AL)
+    ln_s(string("; IMM "))
+    p_class(S1_AI)
+    ln_s(string("; NONE "))
+    p_class(S1_AN)
+    ln_s(string("; block PULL "))
+    p_class(S1_BP)
+    ln_out()
+    ln_kd(string("  selection: f "), bestF)
+    ln_kd(string(", k "), bestK)
+    ln_kd(string(" (PRE_X "), PX0 + bestK)
+    ln_kd(string("): cells stretched 9+ "), bestSc)
+    ln_kd(string(" of 32, greatest stretch there "), bestGl)
+    ln_out()
+  bOk &= ctl_lines(FALSE)
+  ln_s(string("  + leg: at every f the 64-long block under PULL took 9 or more clocks more than under IMM"))
+  bOk &= leg_tail(bPosAll, string(" at one cell or more, both runs (EF-143; SD:3257)"))
+  ln_s(string("  - leg: at every f and cell the block under IMM took under 9 clocks more than under NONE,"))
+  bOk &= leg_tail(bNegAll, string(" both runs (EF-303; SD:1338)"))
+
+' ---------------------------------------------------------------------------
+' stage 2
+' ---------------------------------------------------------------------------
+PRI s2_col(sdIdx, cIdx, colIdx) : val
+' One field of a side's stage-2 row.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param cIdx - the row
+' @param colIdx - C2_*
+' @returns val - its value
+
+  if sdIdx == SD_WS
+    val := byte[@wsTab][cIdx * S2_COLS + colIdx]
+  else
+    val := byte[@rsTab][cIdx * S2_COLS + colIdx]
+
+PRI img_long(offIdx) : val
+' The long at byte offset offIdx of img.
+'
+' @param offIdx - byte offset 0..4
+' @returns val - the long
+
+  val := img[offIdx] | img[offIdx + 1] << 8 | img[offIdx + 2] << 16 | img[offIdx + 3] << 24
+
+PRI s2_rop(sdIdx, cIdx) : rOp
+' The read of a stage-2 row (the partner's on WS, the loaded cog's on RS).
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param cIdx - the row
+' @returns rOp - OP_*
+
+  if sdIdx == SD_WS
+    rOp := s2_col(sdIdx, cIdx, C2_POP)
+  else
+    rOp := s2_col(sdIdx, cIdx, C2_LOP)
+
+PRI s2_expect(sdIdx, cIdx) | wOp, wOff, rOp, rOff, idx
+' Set expN0, expN1: what the row's read returns once its write is whole.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param cIdx - the row
+
+' Local Variables:
+' @local wOp - the write
+' @local wOff - its byte offset from X
+' @local rOp - the read
+' @local rOff - its byte offset from X
+' @local idx - byte index
+
+  if sdIdx == SD_WS
+    wOp := s2_col(sdIdx, cIdx, C2_LOP)
+    wOff := s2_col(sdIdx, cIdx, C2_LOFF)
+    rOp := s2_col(sdIdx, cIdx, C2_POP)
+    rOff := s2_col(sdIdx, cIdx, C2_POFF)
+  else
+    wOp := s2_col(sdIdx, cIdx, C2_POP)
+    wOff := s2_col(sdIdx, cIdx, C2_POFF)
+    rOp := s2_col(sdIdx, cIdx, C2_LOP)
+    rOff := s2_col(sdIdx, cIdx, C2_LOFF)
+  bytefill(@img, 0, 8)
+  if wOp == OP_WL or wOp == OP_WBY4
+    repeat idx from 0 to 3
+      img[wOff + idx] := A_NEW0 >> (8 * idx)
+  elseif wOp == OP_WW
+    repeat idx from 0 to 1
+      img[wOff + idx] := A_NEW0 >> (8 * idx)
+  else
+    repeat idx from 0 to 3
+      img[idx] := A_NEW0 >> (8 * idx)
+      img[4 + idx] := A_NEW1 >> (8 * idx)
+  expN1 := 0
+  if rOp == OP_RL
+    expN0 := img_long(rOff)
+  elseif rOp == OP_RW
+    expN0 := img[rOff] | img[rOff + 1] << 8
+  else
+    expN0 := img_long(0)
+    expN1 := img_long(4)
+
+PRI s2_run(sdIdx, cIdx, pIdx) : bOk | cogL, cogP, offL, offP, stepL, opL, smL, adL, opP, adP
+' One stage-2 run of a row on one cog pair, at the selected f and PRE_X.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param cIdx - the row
+' @param pIdx - the pair
+' @returns bOk - both engines reported
+
+' Local Variables:
+' @local cogL - the loaded cog
+' @local cogP - the partner
+' @local offL - the loaded cog's offset base
+' @local offP - the partner's
+' @local stepL - 1 when the loaded cog's offset is swept
+' @local opL - the loaded cog's op
+' @local smL - its streamer mode
+' @local adL - its address
+' @local opP - the partner's op
+' @local adP - its address
+
+  longfill(xBase, 0, 2)
+  if sdIdx == SD_WS
+    cogL := pairW[pIdx]
+    cogP := pairR[pIdx]
+    offL := W_OFF
+    offP := R_OFF
+    stepL := 0
+  else
+    cogL := pairR[pIdx]
+    cogP := pairW[pIdx]
+    offL := R_OFF
+    offP := W_OFF
+    stepL := 1
+  opL := s2_col(sdIdx, cIdx, C2_LOP)
+  smL := s2_col(sdIdx, cIdx, C2_LSM)
+  adL := xBase + s2_col(sdIdx, cIdx, C2_LOFF)
+  opP := s2_col(sdIdx, cIdx, C2_POP)
+  adP := xBase + s2_col(sdIdx, cIdx, C2_POFF)
+  blk_set(@blkL, opL, smL, adL, offL, stepL, S2_ND, 1, PX0 + bestK, bestF, @tabL)
+  blk_set(@blkP, opP, SM_OFF, adP, offP, 1 - stepL, S2_ND, 1, 0, 0, @tabP)
+  bOk := go(cogL, cogP, S2_NT)
+
+PRI s2_scan(sdIdx, cIdx, pIdx) : nMix, bCross | tIdx, dIdx, phIdx, tI, sL, sP, offL, offP, sm, pL, pRd, dmV, kIdx
+' Classify one stage-2 run's reads; tally the lock, s - sx, XRO, the first MIXED read and the loaded cog's e - s.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param cIdx - the row
+' @param pIdx - the pair
+' @returns nMix - MIXED reads in the run
+' @returns bCross - in every phase the read at the first offset was OLD and the one at the last NEW
+
+' Local Variables:
+' @local tIdx - trial i
+' @local dIdx - i mod ND: the reader's offset index
+' @local phIdx - i mod 8: the CT phase of T_i
+' @local tI - T_i
+' @local sL - the loaded cog's s
+' @local sP - the partner's s
+' @local offL - the loaded cog's offset
+' @local offP - the partner's offset
+' @local sm - the loaded cog's streamer mode
+' @local pL - the loaded cog's record
+' @local pRd - the reader's record
+' @local dmV - dmeas = the reader's s less the writer's s
+' @local kIdx - the e - s tally index
+
+  nMix := 0
+  sm := s2_col(sdIdx, cIdx, C2_LSM)
+  repeat tIdx from 0 to S2_NT - 1
+    dIdx := tIdx // S2_ND
+    phIdx := tIdx // PHASES
+    tI := tZero + tIdx * PER
+    pL := @tabL[tIdx * RT_N]
+    sL := long[pL][RT_S]
+    sP := tabP[tIdx * RT_N + RT_S]
+    if sdIdx == SD_WS
+      offL := W_OFF
+      offP := R_OFF + dIdx
+      pRd := @tabP[tIdx * RT_N]
+      dmV := sP - sL
+    else
+      offL := R_OFF + dIdx
+      offP := W_OFF
+      pRd := pL
+      dmV := sL - sP
+    dm_one(dmV - (R_OFF + dIdx - W_OFF))
+    lk_one(0, sL - tI - offL)
+    lk_one(1, sP - tI - offP)
+    km_one(sL - long[pL][RT_SX] - PX0 - bestK)
+    xro_one(sm, long[pL][RT_XRO])
+    kIdx := (cIdx * PAIRS + pIdx) * PHASES + (sL & (PHASES - 1))
+    dMin[kIdx] <#= long[pL][RT_E] - sL
+    dMax[kIdx] #>= long[pL][RT_E] - sL
+    grid[phIdx * S2_ND + dIdx] := cls_of(long[pRd][RT_V0], long[pRd][RT_V1])
+    if grid[phIdx * S2_ND + dIdx] == CL_MIX
+      s2_first(cIdx, pIdx, phIdx, R_OFF + dIdx - W_OFF, dmV, pRd)
+      nMix++
+  bCross := TRUE
+  repeat phIdx from 0 to PHASES - 1
+    if grid[phIdx * S2_ND] <> CL_OLD or grid[phIdx * S2_ND + S2_ND - 1] <> CL_NEW
+      bCross := FALSE
+
+PRI s2_first(cIdx, pIdx, phIdx, dcmd, dmV, pRd) | pF
+' Keep a row's first MIXED read.
+'
+' @param cIdx - the row
+' @param pIdx - the pair
+' @param phIdx - the CT phase of T_i
+' @param dcmd - the offset commanded, reader less writer
+' @param dmV - dmeas
+' @param pRd - the reader's record
+
+' Local Variables:
+' @local pF - the row's first-MIXED record
+
+  pF := @aFirst[cIdx * AF_N]
+  if long[pF][AF_PAIR] >= 0
+    return
+  long[pF][AF_PAIR] := pIdx
+  long[pF][AF_PH] := phIdx
+  long[pF][AF_DCMD] := dcmd
+  long[pF][AF_DM] := dmV
+  long[pF][AF_V0] := long[pRd][RT_V0]
+  long[pF][AF_V1] := long[pRd][RT_V1]
+
+PRI s2_sum(cIdx) : nSum | pIdx
+' MIXED reads of a row over all pairs (run 1).
+'
+' @param cIdx - the row
+' @returns nSum - the sum
+
+' Local Variables:
+' @local pIdx - pair
+
+  nSum := 0
+  repeat pIdx from 0 to PAIRS - 1
+    nSum += aMix[cIdx * PAIRS + pIdx]
+
+PRI s2_name(sdIdx, cIdx) | role
+' Append a stage-2 row's name.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param cIdx - the row
+
+' Local Variables:
+' @local role - RO_*
+
+  role := s2_col(sdIdx, cIdx, C2_ROLE)
+  if role == RO_CASE
+    case_name(sdIdx, s2_col(sdIdx, cIdx, C2_CASE))
+    ln_s(string(", PULL"))
+  elseif role == RO_CNT
+    case_name(sdIdx, s2_col(sdIdx, cIdx, C2_CASE))
+    ln_s(string(", IMM (unloaded counterpart)"))
+  elseif role == RO_POS
+    if sdIdx == SD_WS
+      ln_s(string("+ leg: X + 1 written one byte at a time by the PULL writer"))
+    else
+      ln_s(string("+ leg: X + 1 written one byte at a time, read by the PULL crossing RDLONG"))
+  elseif role == RO_NEG
+    ln_s(string("- leg: aligned "))
+    if sdIdx == SD_WS
+      if s2_col(sdIdx, cIdx, C2_CASE) == 3
+        ln_s(string("WRWORD"))
+      else
+        ln_s(string("WRLONG"))
+    elseif s2_col(sdIdx, cIdx, C2_CASE) == 3
+      ln_s(string("RDWORD"))
+    else
+      ln_s(string("RDLONG"))
+    ln_s(string(" at X, PULL"))
+  elseif role == RO_AI
+    if sdIdx == SD_WS
+      ln_s(string("aligned WRLONG at X, IMM (the reference's base)"))
+    else
+      ln_s(string("aligned RDLONG at X, IMM (the reference's base)"))
+  elseif sdIdx == SD_WS
+    ln_s(string("reference: WRLONG L0 then WRLONG L1, IMM"))
+  else
+    ln_s(string("reference: RDLONG L0 then RDLONG L1, IMM"))
+
+PRI s2_line(sdIdx, cIdx) | pIdx, pF, bTwoL
+' Print a row's MIXED reads per pair, its straddle and runs flags and its first MIXED read.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param cIdx - the row
+
+' Local Variables:
+' @local pIdx - pair
+' @local pF - its first-MIXED record
+' @local bTwoL - the read takes two longs
+
+  bTwoL := s2_rop(sdIdx, cIdx) == OP_RB2 or s2_rop(sdIdx, cIdx) == OP_RDUAL
+  ln_s(string("  "))
+  s2_name(sdIdx, cIdx)
+  ln_kh(string(" (whole new "), expN0)
+  if bTwoL
+    ln_kh(string(" "), expN1)
+  ln_s(string("): MIXED per pair, run 1:"))
+  repeat pIdx from 0 to PAIRS - 1
+    ln_kd(string(" "), aMix[cIdx * PAIRS + pIdx])
+  ln_kd(string("; OLD at "), R_OFF - W_OFF)
+  ln_kd(string(" and NEW at "), R_OFF + S2_ND - 1 - W_OFF)
+  ln_s(string(" in every pair, phase and run: "))
+  ln_yn(aCross[cIdx])
+  ln_s(string("; runs agree: "))
+  ln_yn(aRep[cIdx])
+  ln_out()
+  pF := @aFirst[cIdx * AF_N]
+  if long[pF][AF_PAIR] >= 0
+    ln_kd(string("    first MIXED read: pair ("), pairW[long[pF][AF_PAIR]])
+    ln_kd(string(","), pairR[long[pF][AF_PAIR]])
+    ln_kd(string("), CT phase "), long[pF][AF_PH])
+    ln_kd(string(", dcmd "), long[pF][AF_DCMD])
+    ln_kd(string(", dmeas "), long[pF][AF_DM])
+    ln_kh(string(", read "), long[pF][AF_V0])
+    if bTwoL
+      ln_kh(string(" "), long[pF][AF_V1])
+    ln_out()
+
+PRI s2_all(sdIdx) : bOk | cIdx, pIdx, runIdx, nMix, bCr
+' Run every stage-2 row on every pair, twice, printing a line per row.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @returns bOk - every run reported
+
+' Local Variables:
+' @local cIdx - row
+' @local pIdx - pair
+' @local runIdx - run
+' @local nMix - MIXED reads in one run
+' @local bCr - one run's reads straddled the write in every phase
+
+  longfill(@dMin, POSX, S2_N * PAIRS * PHASES)
+  longfill(@dMax, NEGX, S2_N * PAIRS * PHASES)
+  longfill(@aMix, 0, S2_N * PAIRS)
+  bOk := TRUE
+  repeat cIdx from 0 to S2_N - 1
+    s2_expect(sdIdx, cIdx)
+    aCross[cIdx] := TRUE
+    aRep[cIdx] := TRUE
+    aEvery[cIdx] := TRUE
+    aFirst[cIdx * AF_N + AF_PAIR] := -1
+    repeat pIdx from 0 to PAIRS - 1
+      repeat runIdx from 0 to RUNS - 1
+        if s2_run(sdIdx, cIdx, pIdx) == FALSE
+          bOk := FALSE
+          quit
+        nMix, bCr := s2_scan(sdIdx, cIdx, pIdx)
+        if runIdx == 0
+          aMix[cIdx * PAIRS + pIdx] := nMix
+        elseif nMix <> aMix[cIdx * PAIRS + pIdx]
+          aRep[cIdx] := FALSE
+        if nMix == 0
+          aEvery[cIdx] := FALSE
+        if bCr == FALSE
+          aCross[cIdx] := FALSE
+      if bOk == FALSE
+        quit
+    if bOk == FALSE
+      quit
+    s2_line(sdIdx, cIdx)
+
+PRI s2_lo(cA, cB, pIdx, kIdx) : lo
+' Row cA's least e - s less row cB's greatest, for the loaded cog at one pair and s mod 8.
+'
+' @param cA - the row
+' @param cB - the row compared
+' @param pIdx - the pair
+' @param kIdx - s mod 8
+' @returns lo - the difference, or NEGX when either was not seen
+
+  if dMin[(cA * PAIRS + pIdx) * PHASES + kIdx] == POSX or dMin[(cB * PAIRS + pIdx) * PHASES + kIdx] == POSX
+    return NEGX
+  lo := dMin[(cA * PAIRS + pIdx) * PHASES + kIdx] - dMax[(cB * PAIRS + pIdx) * PHASES + kIdx]
+
+PRI s2_str(cIdx, negIdx, cntIdx) : lvl | pIdx, kIdx, loA, loI, nKeys, loMax
+' Print a case's stretch: against the pulled aligned access (A) and its IMM counterpart (I), and the counted
+' cells per pair.
+'
+' @param cIdx - the case's row
+' @param negIdx - the pulled aligned access of the same width
+' @param cntIdx - the IMM counterpart
+' @returns lvl - 2: a cell with both 9 or more; 1: else a cell with both 2 or more; 0: neither
+
+' Local Variables:
+' @local pIdx - pair
+' @local kIdx - s mod 8
+' @local loA - least difference to the aligned access
+' @local loI - least difference to the counterpart
+' @local nKeys - counted cells of one pair
+' @local loMax - the greatest of min(loA, loI) anywhere
+
+  lvl := 0
+  loMax := NEGX
+  ln_kd(string("    loaded cog's e - s, PULL crossing less PULL aligned / less IMM crossing, pair ("), pairW[0])
+  ln_kd(string(","), pairR[0])
+  ln_s(string("), s mod 8 = 0..7 (x = not seen):"))
+  repeat kIdx from 0 to PHASES - 1
+    ln_kd(string(" "), s2_lo(cIdx, negIdx, 0, kIdx))
+    ln_kd(string("/"), s2_lo(cIdx, cntIdx, 0, kIdx))
+  ln_kd(string("; counted cells (both "), A_TURN)
+  ln_s(string(" or more) per pair:"))
+  repeat pIdx from 0 to PAIRS - 1
+    nKeys := 0
+    repeat kIdx from 0 to PHASES - 1
+      loA := s2_lo(cIdx, negIdx, pIdx, kIdx)
+      loI := s2_lo(cIdx, cntIdx, pIdx, kIdx)
+      if loA <> NEGX and loI <> NEGX
+        loMax #>= loA <# loI
+        if loA >= A_TURN and loI >= A_TURN
+          nKeys++
+    ln_kd(string(" "), nKeys)
+  if loMax >= A_TURN
+    lvl := 2
+  elseif loMax >= A_SOME
+    lvl := 1
+  ln_kd(string("; greatest min(A, I) "), loMax)
+  ln_out()
+
+PRI s2_gap() | pIdx, kIdx, lo, hi, loMin, hiMax, bMiss
+' Measure and print the reference's spacing: its e - s less the aligned IMM access's, per pair and s mod 8;
+' set refGap to the least spacing when every cell was seen and it is 9 or more.
+'
+
+' Local Variables:
+' @local pIdx - pair
+' @local kIdx - s mod 8
+' @local lo - least spacing at that cell
+' @local hi - greatest
+' @local loMin - least over everything
+' @local hiMax - greatest over everything
+' @local bMiss - some cell was not timed
+
+  loMin := POSX
+  hiMax := NEGX
+  bMiss := FALSE
+  repeat pIdx from 0 to PAIRS - 1
+    repeat kIdx from 0 to PHASES - 1
+      lo := s2_lo(R2_REF, R2_AI, pIdx, kIdx)
+      if lo == NEGX
+        bMiss := TRUE
+        next
+      hi := dMax[(R2_REF * PAIRS + pIdx) * PHASES + kIdx] - dMin[(R2_AI * PAIRS + pIdx) * PHASES + kIdx]
+      loMin <#= lo
+      hiMax #>= hi
+  refGap := 0
+  if bMiss == FALSE and loMin >= A_TURN
+    refGap := loMin
+  ln_s(string("  reference spacing (its e - s less the aligned IMM access's), every pair and s mod 8: "))
+  ln_d(loMin)
+  ln_kd(string(".."), hiMax)
+  ln_kd(string("; every cell seen and "), A_TURN)
+  ln_s(string(" or more: "))
+  ln_yn(refGap > 0)
+  ln_s(string("; reference MIXED in every pair and run: "))
+  ln_yn(aEvery[R2_REF])
+  ln_out()
+
+PRI s2_imm(cntIdx) | pIdx, kIdx, lo, hi, loMin, hiMax, bMiss
+' Print a long case's IMM crossing access less the IMM aligned long (EF-186's +1 on the IMM path): min less max
+' .. max less min over every pair and s mod 8, and its class.  A sub-reading: never a gate.
+'
+' @param cntIdx - the case's IMM counterpart row
+
+' Local Variables:
+' @local pIdx - pair
+' @local kIdx - s mod 8
+' @local lo - least difference at that cell
+' @local hi - greatest
+' @local loMin - least over everything
+' @local hiMax - greatest over everything
+' @local bMiss - some cell was not timed
+
+  loMin := POSX
+  hiMax := NEGX
+  bMiss := FALSE
+  repeat pIdx from 0 to PAIRS - 1
+    repeat kIdx from 0 to PHASES - 1
+      lo := s2_lo(cntIdx, R2_AI, pIdx, kIdx)
+      if lo == NEGX
+        bMiss := TRUE
+        next
+      hi := dMax[(cntIdx * PAIRS + pIdx) * PHASES + kIdx] - dMin[(R2_AI * PAIRS + pIdx) * PHASES + kIdx]
+      loMin <#= lo
+      hiMax #>= hi
+  ln_s(string("    IMM crossing less IMM aligned long (printed only), every pair and s mod 8: "))
+  ln_d(loMin)
+  ln_kd(string(".."), hiMax)
+  if bMiss
+    say(string(" NOT-SEEN"))
+  elseif loMin == 1 and hiMax == 1
+    say(string(" PLUS-ONE"))
+  elseif loMin >= 0 and hiMax <= A_TURN - 1
+    say(string(" UNDER-A-TURN"))
+  else
+    say(string(" OTHER"))
+
+PRI s2_case(sdIdx, caseIdx, bGate) | cIdx, cntIdx, negIdx, lvl
+' One case's stretch, counterpart and verdict.
+'
+' @param sdIdx - SD_WS or SD_RS
+' @param caseIdx - 0..3
+' @param bGate - every leg and control of the side held
+
+' Local Variables:
+' @local cIdx - the case's row
+' @local cntIdx - its IMM counterpart
+' @local negIdx - the pulled aligned access of the same width
+' @local lvl - how far the case's access was stretched (s2_str)
+
+  cIdx := caseIdx
+  cntIdx := R2_CNT0 + caseIdx
+  negIdx := R2_NEG0
+  if caseIdx == 3
+    negIdx := R2_NEG3
+  ln_s(string("  "))
+  case_name(sdIdx, caseIdx)
+  say(string(":"))
+  lvl := s2_str(cIdx, negIdx, cntIdx)
+  ln_kd(string("    IMM counterpart: MIXED (run 1, all pairs) "), s2_sum(cntIdx))
+  ln_s(string("; runs agree: "))
+  ln_yn(aRep[cntIdx])
+  ln_s(string("; straddled: "))
+  ln_yn(aCross[cntIdx])
+  ln_out()
+  if caseIdx < 3
+    s2_imm(cntIdx)
+  verdict_of(sdIdx, caseIdx)
+  if bGate == FALSE
+    say(string("NO VERDICT - a leg or control failed, or an engine did not report (lines above)"))
+  elseif s2_sum(cIdx) > 0 and aRep[cIdx]
+    if aCross[cntIdx] and aRep[cntIdx] and s2_sum(cntIdx) == 0
+      ln_s(string("SEEN-SPLIT-PULLED - under the pull another cog saw the crossing access in two parts;"))
+      say(string(" its IMM counterpart straddled and read no MIXED in either run"))
+    else
+      ln_s(string("SEEN-SPLIT - a MIXED read under the pull, but the IMM counterpart read MIXED too or did not"))
+      say(string(" straddle: not attributed to the pull"))
+  elseif aRep[cIdx] == FALSE
+    say(string("INCONCLUSIVE - the two runs' MIXED counts differ (lines above)"))
+  elseif aCross[cIdx] == FALSE
+    ln_s(string("INCONCLUSIVE - no MIXED read, but the reads did not go from OLD to NEW across the sweep in"))
+    say(string(" some pair, phase or run (D2)"))
+  elseif lvl == 2 and refGap > 0 and aEvery[R2_REF]
+    ln_s(string("NOT-SEEN-STRETCHED - no MIXED read; at the counted cells the pull held the crossing access a"))
+    ln_s(string(" turn or more past its IMM counterpart and the pulled aligned access, and the reference read"))
+    ln_s(string(" MIXED in every pair; the exclusion covers those cells only; where the stretch lies (before"))
+    ln_s(string(" the first part or between the parts) is not known, and a split with its parts 1..8 clocks"))
+    say(string(" apart is not excluded"))
+  elseif lvl == 2
+    ln_s(string("INCONCLUSIVE - stretched a turn, but the reference was not read MIXED in every pair and run,"))
+    say(string(" or its spacing was under 9 or not seen everywhere (D2)"))
+  elseif lvl == 1
+    ln_s(string("INCONCLUSIVE - no MIXED read; stretched below a turn: a gap of 2..8 clocks is visible to some"))
+    say(string(" cog pairs only (D2)"))
+  else
+    ln_s(string("INCONCLUSIVE - no MIXED read, and the pull never stretched the crossing access 2 or more past"))
+    say(string(" both its IMM counterpart and the pulled aligned access (D2)"))
+
+PRI stage2(sdIdx) | bOk, bF, bNeg, caseIdx
+' Stage 2 of a side: every row on every pair, twice; legs, controls, the reference, the verdicts.
+'
+' @param sdIdx - SD_WS or SD_RS
+
+' Local Variables:
+' @local bOk - every run reported
+' @local bF - every leg and control held
+' @local bNeg - the - leg's condition
+' @local caseIdx - case
+
+  ln_kd(string("  stage 2 at f "), bestF)
+  ln_kd(string(", PRE_X "), PX0 + bestK)
+  ln_kd(string(": 13 rows x 7 pairs x 2 runs x 904 trials; writer off "), W_OFF)
+  ln_kd(string(", reader off "), R_OFF)
+  ln_kd(string(".."), R_OFF + S2_ND - 1)
+  ln_kd(string(" (dcmd "), R_OFF - W_OFF)
+  ln_kd(string(".."), R_OFF + S2_ND - 1 - W_OFF)
+  say(string(")"))
+  lk_reset()
+  bOk := s2_all(sdIdx)
+  if bOk
+    lk_line(TRUE)
+  s2_gap()
+  bF := ctl_lines(TRUE)
+  ln_s(string("  + leg: X + 1 written one byte at a time, 16+ clocks apart, read MIXED in every pair and run"))
+  bF &= leg_tail(aEvery[R2_POS], string(" (construction; CSV:290, SD:2999, SD:3001)"))
+  bNeg := s2_sum(R2_NEG0) == 0 and s2_sum(R2_NEG3) == 0 and aRep[R2_NEG0] and aRep[R2_NEG3]
+  bNeg := bNeg and aCross[R2_NEG0] and aCross[R2_NEG3]
+  ln_s(string("  - leg: the aligned long and word under PULL never read MIXED in either run, and OLD at -56,"))
+  bF &= leg_tail(bNeg, string(" NEW at +56 in every pair, phase and run (SD:2999; HM:531-532)"))
+  repeat caseIdx from 0 to A_CASES - 1
+    s2_case(sdIdx, caseIdx, bF and bOk)
+
+DAT ' ---- cog pairs, and the stage-2 rows of each side ----
+pairW           byte    1, 1, 1, 1, 1, 1, 2
+pairR           byte    2, 3, 4, 5, 6, 7, 1
+' loaded op, loaded mode, loaded byte offset, partner op, partner byte offset, role, case
+wsTab           byte    OP_WL,    SM_PULL, 1, OP_RB2,  0, RO_CASE, 0
+                byte    OP_WL,    SM_PULL, 2, OP_RB2,  0, RO_CASE, 1
+                byte    OP_WL,    SM_PULL, 3, OP_RB2,  0, RO_CASE, 2
+                byte    OP_WW,    SM_PULL, 3, OP_RB2,  0, RO_CASE, 3
+                byte    OP_WL,    SM_IMM,  1, OP_RB2,  0, RO_CNT,  0
+                byte    OP_WL,    SM_IMM,  2, OP_RB2,  0, RO_CNT,  1
+                byte    OP_WL,    SM_IMM,  3, OP_RB2,  0, RO_CNT,  2
+                byte    OP_WW,    SM_IMM,  3, OP_RB2,  0, RO_CNT,  3
+                byte    OP_WBY4,  SM_PULL, 1, OP_RB2,  0, RO_POS,  0
+                byte    OP_WL,    SM_PULL, 0, OP_RB2,  0, RO_NEG,  0
+                byte    OP_WW,    SM_PULL, 0, OP_RB2,  0, RO_NEG,  3
+                byte    OP_WL,    SM_IMM,  0, OP_RB2,  0, RO_AI,   0
+                byte    OP_WDUAL, SM_IMM,  0, OP_RB2,  0, RO_REF,  0
+rsTab           byte    OP_RL,    SM_PULL, 1, OP_WB2,  0, RO_CASE, 0
+                byte    OP_RL,    SM_PULL, 2, OP_WB2,  0, RO_CASE, 1
+                byte    OP_RL,    SM_PULL, 3, OP_WB2,  0, RO_CASE, 2
+                byte    OP_RW,    SM_PULL, 3, OP_WB2,  0, RO_CASE, 3
+                byte    OP_RL,    SM_IMM,  1, OP_WB2,  0, RO_CNT,  0
+                byte    OP_RL,    SM_IMM,  2, OP_WB2,  0, RO_CNT,  1
+                byte    OP_RL,    SM_IMM,  3, OP_WB2,  0, RO_CNT,  2
+                byte    OP_RW,    SM_IMM,  3, OP_WB2,  0, RO_CNT,  3
+                byte    OP_RL,    SM_PULL, 1, OP_WBY4, 1, RO_POS,  0
+                byte    OP_RL,    SM_PULL, 0, OP_WB2,  0, RO_NEG,  0
+                byte    OP_RW,    SM_PULL, 0, OP_WB2,  0, RO_NEG,  3
+                byte    OP_RL,    SM_IMM,  0, OP_WB2,  0, RO_AI,   0
+                byte    OP_RDUAL, SM_IMM,  0, OP_WB2,  0, RO_REF,  0
+
+{ ENGINE -- one image for every role.  Reads its parameters, then NT trials.  Trial i: A_i = T_i + off (off =
+  BK_OFF + (i mod ND) when BK_STEP).  A loaded cog (BK_SM not SM_OFF): CT1 := A_i - BK_PRA, WAITCT1, RDFAST #0
+  at F (waits for hub data, no wrap), POLLXRO (clears XRO), CT1 := A_i - (BK_PX0 + (i mod NK)), WAITCT1,
+  SETXFRQ, XINIT BK_CMD (cancelled for SM_NONE), GETCT sx.  Every cog: CT1 := A_i, WAITCT1, GETPTR p0, GETCT s,
+  the access of its op, GETCT e, GETPTR p1, POLLXRO into xro, XSTOP; at T_i + HALF it clears BK_RN longs at
+  BK_RBASE (a writer) and writes its record (v0, v1, s, e, sx, xro, p0, p1).  Every op ends in JMP #e_aft.  No
+  pin; no debug().
+}
+DAT             org     0               ' ---- Engine ----
+eng             mov     e_p, ptra
+                add     e_p, #4
+                setq    #BK_PARAMS - 1
+                rdlong  e_op, e_p               ' e_op .. e_cmd, in BK_* order
+                cmp     e_op, #OP_WBLK  wz
+        if_z    setq    #G_N - 1
+        if_z    rdlong  e_buf, e_addr           ' the block write's source longs, read from G
+                getbyte e_b1, e_w0, #1
+                getbyte e_b2, e_w0, #2
+                getbyte e_b3, e_w0, #3
+                mov     e_a1, e_addr
+                add     e_a1, #1
+                mov     e_a2, e_addr
+                add     e_a2, #2
+                mov     e_a3, e_addr
+                add     e_a3, #3
+                mov     e_a4, e_addr
+                add     e_a4, #4
+                mov     e_ndm, e_nd
+                sub     e_ndm, #1
+                mov     e_nkm, e_nk
+                sub     e_nkm, #1
+                mov     e_rnm, e_rn
+                sub     e_rnm, #1
+                mov     e_opv, #e_o0
+                cmp     e_op, #OP_WW    wz
+        if_z    mov     e_opv, #e_o1
+                cmp     e_op, #OP_WBLK  wz
+        if_z    mov     e_opv, #e_o2
+                cmp     e_op, #OP_WB2   wz
+        if_z    mov     e_opv, #e_o3
+                cmp     e_op, #OP_WBY4  wz
+        if_z    mov     e_opv, #e_o4
+                cmp     e_op, #OP_WDUAL wz
+        if_z    mov     e_opv, #e_o5
+                cmp     e_op, #OP_RL    wz
+        if_z    mov     e_opv, #e_o6
+                cmp     e_op, #OP_RW    wz
+        if_z    mov     e_opv, #e_o7
+                cmp     e_op, #OP_RBLK  wz
+        if_z    mov     e_opv, #e_o8
+                cmp     e_op, #OP_RB2   wz
+        if_z    mov     e_opv, #e_o9
+                cmp     e_op, #OP_RDUAL wz
+        if_z    mov     e_opv, #e_o10
+                mov     e_j, #0
+                mov     e_q, #0
+                mov     e_tc, e_t0
+                mov     e_cnt, e_nt
+e_lp            mov     e_ai, e_ofs
+                cmp     e_step, #0      wz
+        if_nz   add     e_ai, e_j               ' off = base + (i mod ND)
+                add     e_ai, e_tc              ' A_i = T_i + off
+                cmp     e_sm, #SM_OFF   wz
+        if_z    jmp     #e_go                   ' a partner: no FIFO, no streamer
+                mov     e_ct, e_ai
+                sub     e_ct, e_pra
+                addct1  e_ct, #0                ' CT1 target = A_i - PRE_A (silicon-doc-text.txt:2228)
+                waitct1                         ' released once CT has passed it (:2137)
+                rdfast  #0, e_fa                ' D[31] = 0: waits for hub data (:3041); block count 0: no wrap
+                pollxro wc                      ' clears the XRO flag (CSV:307)
+                mov     e_ct, e_ai
+                sub     e_ct, e_px0
+                sub     e_ct, e_q               ' PRE_X = PX0 + (i mod NK)
+                addct1  e_ct, #0
+                waitct1
+                setxfrq e_xf
+                cmp     e_sm, #SM_IMM   wc      ' C = 1 for SM_NONE: the XINIT is cancelled
+        if_nc   xinit   e_cmd, #0               ' e = 0 and dddd = 0000 in both commands: no pin, no DAC
+                getct   e_sx
+e_go            mov     e_ct, e_ai
+                addct1  e_ct, #0                ' CT1 target = A_i
+                waitct1
+                getptr  e_p0
+                getct   e_s
+                jmp     e_opv
+e_o0            wrlong  e_w0, e_addr
+                jmp     #e_aft
+e_o1            wrword  e_w0, e_addr
+                jmp     #e_aft
+e_o2            setq    #G_N - 1
+                wrlong  e_buf, e_addr           ' the 64-long block to G
+                jmp     #e_aft
+e_o3            setq    #1
+                wrlong  e_w0, e_addr            ' e_w0 to L0, e_w1 to L1
+                jmp     #e_aft
+e_o4            wrbyte  e_w0, e_addr            ' byte 0, then bytes 1..3, 16 clocks apart
+                waitx   #W_SP
+                wrbyte  e_b1, e_a1
+                waitx   #W_SP
+                wrbyte  e_b2, e_a2
+                waitx   #W_SP
+                wrbyte  e_b3, e_a3
+                jmp     #e_aft
+e_o5            wrlong  e_w0, e_addr            ' two plain writes: L0, then L1
+                wrlong  e_w1, e_a4
+                jmp     #e_aft
+e_o6            rdlong  e_v0, e_addr
+                jmp     #e_aft
+e_o7            rdword  e_v0, e_addr
+                jmp     #e_aft
+e_o8            setq    #G_N - 1
+                rdlong  e_buf, e_addr           ' the 64-long block from G
+                jmp     #e_aft
+e_o9            setq    #1
+                rdlong  e_v0, e_addr            ' L0 to e_v0, L1 to e_v1
+                jmp     #e_aft
+e_o10           rdlong  e_v0, e_addr            ' two plain reads: L0, then L1
+                rdlong  e_v1, e_a4
+                jmp     #e_aft
+e_aft           getct   e_e
+                getptr  e_p1
+                pollxro wc
+                wrc     e_xro                   ' 1: the NCO rolled over since the clearing POLLXRO
+                xstop                           ' XINIT #0,#0 (SD:1405)
+                mov     e_ct, e_tc
+                add     e_ct, e_half
+                addct1  e_ct, #0
+                waitct1
+                cmp     e_rn, #0        wz
+        if_nz   setq    e_rnm
+        if_nz   wrlong  #0, e_rbase             ' clear the region: the filler form (:3269)
+                setq    #RT_N - 1
+                wrlong  e_v0, e_tab             ' e_v0 .. e_p1
+                add     e_tab, #RT_N * 4
+                add     e_tc, e_per
+                incmod  e_j, e_ndm
+                incmod  e_q, e_nkm
+                djnz    e_cnt, #e_lp
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   e_p
+                cogstop e_p
+
+e_per           long    PER
+e_half          long    HALF
+e_xf            long    X_FRQ
+e_v0            long    0                       ' the record, in RT_* order
+e_v1            long    0
+e_s             long    0
+e_e             long    0
+e_sx            long    0
+e_xro           long    0
+e_p0            long    0
+e_p1            long    0
+e_op            res     1                       ' the parameters, in BK_* order from BK_OP
+e_sm            res     1
+e_addr          res     1
+e_t0            res     1
+e_nt            res     1
+e_ofs           res     1
+e_step          res     1
+e_nd            res     1
+e_tab           res     1
+e_w0            res     1
+e_w1            res     1
+e_rbase         res     1
+e_rn            res     1
+e_fa            res     1
+e_pra           res     1
+e_px0           res     1
+e_nk            res     1
+e_cmd           res     1
+e_p             res     1
+e_b1            res     1
+e_b2            res     1
+e_b3            res     1
+e_a1            res     1
+e_a2            res     1
+e_a3            res     1
+e_a4            res     1
+e_ndm           res     1
+e_nkm           res     1
+e_rnm           res     1
+e_opv           res     1
+e_j             res     1
+e_q             res     1
+e_tc            res     1
+e_cnt           res     1
+e_ai            res     1
+e_ct            res     1
+e_buf           res     G_N
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

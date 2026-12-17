@@ -1,0 +1,1263 @@
+'' =============================================================================
+''
+''   File....... test-bv-17-ret-push-pop.spin2
+''   Purpose.... What _RET_ does on PUSH and on POP, on SILICON, no pins: VO-J-180 (where execution lands and
+''               what the 8-level hardware stack holds after '_RET_ PUSH #M' and '_RET_ POP D').
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  The behaviour under test is the _RET_ prefix on the two instructions that move the hardware stack themselves:
+  '_RET_ PUSH #M' and '_RET_ POP D', in cog execution and (PUSH only) in hub execution.  The instruction table
+  gives _RET_ as "Execute <inst> always and return if no branch.  If <inst> is not branching then return by
+  popping stack[19:0] into PC" (CSV:434), PUSH as "Push D onto stack" (CSV:339) and POP as "Pop stack (K).  D = K"
+  (CSV:340); each of the three names a stack move (the table's stack column, CSV:24: Pop, Push, Pop).  No CSV row
+  says how a return's pop and an instruction's own push or pop combine in one instruction: how many times the
+  stack moves, which value the return takes, what POP's D receives.  Every _RET_ the Silicon Doc shows is on an
+  instruction that does not move the stack (SKIPF after a separate PUSH, silicon-doc-text.txt:858-861; SETQ for
+  XBYTE, :965, :1063; DRVNOT, RDFAST, DJNZ, XCONT, :1089-1099, :1812-1816).  Code that
+  ends a routine with _RET_ PUSH or _RET_ POP (a PSRAM driver's start-up does) returns to a different place under
+  each reading, so the knowledge base cannot state the outcome until the chip has been asked.  A hint from outside
+  the documents says one move; it is a lead only, and no outcome below is a hint's number or is preferred
+  (AUTHORITATIVE-SOURCES.md:534, :543).
+
+  WHY THIS IS A PROGRAM OF ITS OWN
+  A wrong landing leaves the cog's control.  Every value this program puts on the stack is the address of a
+  landing pad in cog RAM, and every place a return can plausibly reach (the caller's next instruction and the one
+  after it, the routine's fall-through and the one after it, every pushed value) is a pad, as is all free cog RAM
+  and the whole LUT; a pad records its own address and reports.  A landing nothing here foresees may still run
+  the engine's own code, hub bytes, or (from the hub arm) garbage in hub execution, which can write hub RAM, cog
+  0's included; only the runner's hang limit bounds that.  Alone, such a run can cost only this program.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-180  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:236):
+              arms P, Q and H answer it
+    G-053     engineering/ingestion/KNOWLEDGE-GAPS.md (:59): the same question as a knowledge gap
+    EF-094    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md (:1713): the
+              stack holds 8 full 32-bit entries, a 9th push drops the OLDEST, a pop past the bottom returns the
+              bottom value again; every expected stack below rests on it
+    EF-058    (:790) CALL pushes the address of the instruction after it; _RET_ on a branching CALL does not return
+    EF-113, EF-147  (:2009, :2402) COGINIT does not clear the stack: the engine overwrites all 8 entries first
+    EF-153    (:2480) an explicit CALLD reg,reg from hub to a cog target lands there (the hub pads rely on it)
+    EF-217    (:3319) a COGINIT load is 504 longs from the image on, so cog RAM past the image holds hub bytes
+              until the engine fills it
+    Documents: engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt (SD below) and the instruction table
+              engineering/ingestion/sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+              (CSV below, cited by file line).  SD:166 the 8-level stack.  SD:338-341 PC ranges and increments (cog
+              and LUT 1, hub 4).  SD:351 a branch is what enters hub execution.  SD:353-358 the instructions barred
+              in hub execution (none used there).  SD:376 a COGINIT load fills $000..$1F7.  SD:441 $000..$1EF are
+              general registers.  SD:720 cog code to cog labels is relative by default.  SD:1150 "bottom stack
+              value gets copied each _RET_ / RET".  CSV:5 (header note) a register S gives PC = register S.
+              CSV:34 ADD, 42 CMP, 82 MOV, 141 ALTD, 181 CALLD D,S ("writing {C, Z, 10'b0, PC[19:0]} to D"), 193
+              DJNZ, 244 WRLUT, 247 WRLONG (SETQ block form), 266 COGID, 267 COGSTOP, 339 PUSH, 340 POP, 341 JMP D
+              (PC = D[19:0]), 342 CALL D, 343 RET ("PC = K[19:0]"), 421 MODCZ, 427 CALL #A ("pushing {C, Z,
+              10'b0, PC[19:0]}"), 434 _RET_.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT line; arms are independent)
+    a named reading    the arm's outcome, as pre-registered in its block below; it settles that arm's question for
+                       this board and this program.
+    INCONCLUSIVE       the arm's runs disagree, or read OTHER (no named outcome; the raw values are printed): its
+                       question stays open; the raw values are the evidence for a redesign.  (D2: every named class
+                       needs the routine's hub mark at 1, so the instruction under test was reached; a run in which
+                       the routine never ran fails the arm's control, NO VERDICT.)
+    NO VERDICT         one of the arm's legs or its control failed, or a RIG FAIL line was printed: the rig, not
+                       the chip, is in question for that arm; nothing is concluded from it.  Other arms stand,
+                       except after a RIG FAIL, which stops every later run.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or
+                       N differs from the report lines logged above it (counted from the "=== BV-17" title line
+                       on; the loader's own "Cog0  INIT" lines come before it): the terminal lost text, so no
+                       line of this run's report is trusted; run it again.  Here a missing end-of-report line
+                       also has a program-side meaning: an engine run escaped every pad and disturbed the hub or
+                       cog 0; only this program is lost.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Every arm runs a POSITIVE leg (a case where the effect is known present, by a document line or an accepted EF,
+    and the rig must see it) and a NEGATIVE leg (a case where it is known absent, and the rig must report it
+    absent), each in every run, on the arm's own path (same pads, same prefill, same execution mode).  Either leg
+    failing in any run makes that arm's verdict NO VERDICT, never a reading; the other arms keep theirs.
+
+  THE RIG COMMON TO EVERY RUN  (one fresh engine cog per run; RUNS = 3 runs of each case)
+    Engine eng (cog execution).  Its first instruction counts entries at $000 (pass).  It fills cog RAM from the
+    end of its image to $1EF and LUT $200..$3FF with the pad long, CALLD e_lpc,e_lreg (CSV:181, register S:
+    PC = e_lreg = e_land, CSV:5): a cog or LUT pad at address X leaves X + 1 in e_lpc and enters e_land, which
+    pops the stack 8 times and reports.  The reader takes a cog or LUT landing as e_lpc - 1: CSV:181 gives the
+    written value as {C, Z, 10'b0, PC[19:0]}, the cog and LUT PC increment is 1 (SD:339-340), and the same
+    "PC[19:0]" on CALL (CSV:427) was measured as the next instruction in cog execution (EF-058); a cog
+    CALLD pad's X + 1 was itself measured, PB $001 at $000 and $201 at $200 (2026-12-from-chip-bench campaign,
+    analysis/BV-02b-second-read.md:44-45).  Every cog-arm
+    leg lands on a pad and requires that address, so a pad that recorded anything else fails the legs (NO
+    VERDICT), never a reading.  Arm H's four hub pads each write a register of their own (e_hpr, e_hpr4, e_hpf,
+    e_hpf4): which hub pad caught execution is read from which register alone was written (non-zero: C = 1 at
+    every pad), never from the value saved.  No source states the value a CALLD or a CALL run from hub saves
+    (EF-153 and EF-313 are the nearest: a CALLD from hub to a cog target lands, a hub CALL returns into hub), so
+    no leg, control, class or verdict reads it: each is a printed sub-reading (arm H, below).
+    It then pushes P1..P8 (8 pushes, P8 on top: every one of the 8 entries is the program's, EF-094, EF-147), and
+    goes to its case, which sets C = 1, Z = 0 (MODCZ, CSV:421) so that the CALL pushes Rv = $8000_0000 | R, R
+    being the address of the instruction after the CALL (CSV:427, :342; EF-058).  Every routine first adds 1 to
+    its entry count (nrt) and writes it to the block's hub mark, then runs its last instruction (the one under
+    test, or a leg's).  The caller's next instruction R, R + 1, the routine's fall-through FT (the instruction
+    after its last) and FT + 1 are pads.  Between the prefill and e_land's pops nothing moves the stack but the
+    CALL, the pushes the case names and the routine's last instruction: the table's stack column (CSV:24) is empty
+    for MODCZ, ADD, WRLONG, CMP, JMP #A, JMP D and the pad's CALLD (CSV:421, :34, :247, :42, :426, :341, :181).
+    Values (cog addresses, all pads, 4 apart so an off-by-one landing never names another value):
+      P1..P8 = $144, $148, $14C, $150, $154, $158, $15C, $160   A = $164   B = $168   M = $16C   (E_P1.. below)
+    A run is CLEAN when the engine reported, its kind is PAD, exactly one of the five pad registers (e_lpc and
+    arm H's four) was written, pass = 1, nrt = 1 and the hub mark = 1.  Every named
+    class needs a clean run; a reported run that is not clean reads OTHER.  NO-REPORT (no report within 100 ms,
+    cog 0 stops the engine) is read only with the hub mark = 1: the routine ran once, so its last instruction was
+    reached (inferred from the mark); a run with no report and mark 0 fails the arm's control (the condition never
+    arose); mark 2 or more reads OTHER.
+    The expected stacks below are the 8 pops at e_land, top first, worked from EF-094 (and SD:1150): a pop moves
+    every entry up one and the bottom entry stays (so it repeats), a push past 8 drops the bottom.
+
+  ARMS, OUTCOMES AND LEGS  (outcomes pre-registered; + = positive leg; - = negative leg)
+
+  P  VO-J-180, '_RET_ PUSH #M', cog execution.  Stack before the routine's last instruction (top first):
+     Rv P8 P7 P6 P5 P4 P3 P2 (the CALL dropped P1).  The routine ends in the instruction named per case.
+       outcomes  ONE-MOVE   lands at R; stack M P8 P7 P6 P5 P4 P3 P2: M took the return address's place and the
+                            return went to the value on top before the instruction.  It names no mechanism: one
+                            replace of the top and the return's pop followed by the push leave the same stack.
+                 TWO-MOVES  lands at M; stack Rv P8 P7 P6 P5 P4 P3 P3: M was pushed, then the return popped it.
+                 PUSH-LOST  lands at R; stack P8 P7 P6 P5 P4 P3 P2 P2: returned, nothing pushed.
+                 NO-RETURN  lands at FT; stack M Rv P8 P7 P6 P5 P4 P3: pushed, no return.
+                 OTHER      a clean run matching none of these, or a reported run that is not clean (raw printed).
+                 NO-REPORT  the routine ran once (hub mark 1) and the cog never reported: where it went is not known.
+                 One class in every run, else INCONCLUSIVE.
+       + leg     the routine ends 'PUSH #M' then 'RET' (CSV:339, :343): must read the TWO-MOVES stack and landing,
+                 in every run (EF-094 for the dropped bottom and the repeated bottom entry).
+       - leg     the routine ends 'RET' alone (CSV:343): must read the PUSH-LOST stack and landing (lands at R, no M
+                 anywhere), in every run.
+       control   every arm run reported, or its hub mark is 1 or more, and no run of the arm found the engine still
+                 running 10 ms after it reported, or found no free cog.
+
+  Q  VO-J-180, '_RET_ POP D', cog execution.  The case pushes A, then B, before the CALL, and D starts at the
+     sentinel $5A5A_0D0D.  Stack before the routine's last instruction: Rv B A P8 P7 P6 P5 P4.
+       outcomes  ONE-MOVE      lands at R; D = Rv; stack B A P8 P7 P6 P5 P4 P4: D and the return took the same top
+                               value, one level gone.
+                 TWO-MOVES     lands at B; D = Rv; stack A P8 P7 P6 P5 P4 P4 P4: POP took the top, then the return
+                               popped the next, two levels gone.
+                 RETURN-FIRST  lands at R; D = B; stack A P8 P7 P6 P5 P4 P4 P4: the return took the top, then POP
+                               took the next, two levels gone.
+                 POP-LOST      lands at R; D = the sentinel; stack B A P8 P7 P6 P5 P4 P4: returned, POP did not
+                               write D (the stack moved once, as a plain RET).
+                 NO-RETURN     lands at FT; D = Rv; stack B A P8 P7 P6 P5 P4 P4: popped, no return.
+                 OTHER, NO-REPORT  as arm P.  One class in every run, else INCONCLUSIVE.
+       + leg     the routine ends 'POP D' then 'RET' (CSV:340, :343): must read the TWO-MOVES values, every run.
+       - leg     the routine ends 'RET' alone: must read the POP-LOST values (D still the sentinel), every run.
+       control   as arm P.
+
+  H  VO-J-180, '_RET_ PUSH #M' in hub execution.  The engine sets C and Z, then JMPs through a register to the
+     case's hub code (JMP D, CSV:341; a branch enters hub execution, SD:351), which CALLs the hub routine through a
+     register (CALL D, CSV:342: no relative field to encode).  R, R + 4, FT, FT + 4 are hub pads (the CALLD runs
+     from hub to the cog's e_land, EF-153); M and P1..P8 are the cog pads of arm P.  The routine's ADD and WRLONG
+     run from hub (neither is barred there, SD:353-358).
+     Confinement: arm H confines every landing that comes from a stack value (each one is a pad: the cog pads M,
+     P1..P8, the hub R pad).  A landing in hub code from anything else (a mishandled PC, an unaligned fetch gone
+     wrong) is not confined: it runs hub bytes as code and shows as NO-REPORT or as a hang.
+     Hub alignment: arm H's code is not long-aligned as built.  In the -d build hc_pos sits at .bin offset 9,379
+     (the object's DAT starts at 9,219; hc_neg 9,415, hc_arm 9,447), each 3 mod 4, and so is every hub pad and
+     routine after it; the R and FT hub addresses each run uses are printed on its raw line, and the control line
+     prints hc_pos with its value mod 4.  Sources: SD:338-341 (hub PC byte-wide, increment 4) and SD:351 (a branch
+     to a hub instruction that is not long-aligned costs one more clock, so it executes); EF-198 (:3069) ran hub
+     JMP D, CALLA D and CALLB D to targets at +1, +2 and +3 and the instruction at the target's own byte ran first,
+     with straight-line unaligned instructions after it.  No entry covers three pieces this arm runs: a cog-to-hub
+     branch to an unaligned target (c_hub's JMP D), an unaligned hub CALL and RET (the routine's call and return),
+     and the value a CALLD executed at an unaligned hub address saves (the hub pads; a sub-reading only).  The
+     branch, CALL and RET lie on the legs' own path, so a chip that mishandles one fails the legs (NO VERDICT) or
+     escapes every pad (NO-REPORT or a hang).
+       outcomes  the classes of arm P, each decided from sourced or measured facts only, never from a hub-saved
+                 PC value.  "Caught by R" / "by FT" = that hub pad's own register alone was written; "at M" =
+                 e_lpc alone was written and reads M as in arm P (a cog pad, CSV:181, SD:339-340, EF-058).  The
+                 program's own stack values (M, P1..P8) are compared exactly; the CALL's pushed value (Rv) is
+                 matched by its top bits only, bits 31..20 = $800 ({C, Z, 10'b0} with C = 1, Z = 0: CSV:427, :342,
+                 MODCZ CSV:421), since every program value is below $200.  Per class:
+                   ONE-MOVE   caught by R; stack exactly M P8 P7 P6 P5 P4 P3 P2.
+                   TWO-MOVES  at M; stack Rv (top bits) then exactly P8 P7 P6 P5 P4 P3 P3.
+                   PUSH-LOST  caught by R; stack exactly P8 P7 P6 P5 P4 P3 P2 P2.
+                   NO-RETURN  caught by FT; stack exactly M, then Rv (top bits), then exactly P8 P7 P6 P5 P4 P3.
+                   OTHER      a clean run matching none of these (a catch by R + 4 or FT + 4 included), or a
+                              reported run that is not clean.
+                   NO-REPORT  as arm P (the hub mark only).
+       sub-readings  printed on each arm-H run line; no leg, control, class or verdict reads them.  Pre-registered:
+                 saved: the value the catching hub pad's CALLD saved, against X + 4 (X = that pad's hub address,
+                   SD:338-341): X + 4 | OTHER (value printed) | no hub pad.
+                 pushed: the PC bits of the first pop whose top bits are $800, against X + 4 (X = the CALL's hub
+                   address): X + 4 | OTHER (value printed) | not on the stack.
+       + leg     hub 'PUSH #M' then 'RET': reads TWO-MOVES (at the cog pad M, Rv on top by its top bits), every run.
+       - leg     hub 'RET' alone: reads PUSH-LOST (caught by the hub R pad's register alone), every run.
+       control   as arm P, and the hub code sits at or above $400 (SD:341): an address below would not execute
+                 from hub (SD:360).  When this control fails, arm H's runs are not started (nothing JMPs into the
+                 hub code) and arm H reads NO VERDICT.
+
+  Gate basis  (every gate is a + leg, a - leg or a control; each value is worked above per class)
+    + legs     CSV:339 PUSH, :340 POP, :343 RET pops into PC; EF-094 the dropped bottom and the repeated bottom
+               entry.  P, Q: the CALL's pushed value exactly (CSV:427, EF-058 in cog) and the cog pad's recorded
+               address (CSV:181, SD:339-340, EF-058; tested by the leg itself).  H: the cog pad M as in P; the
+               pushed value by its top bits only (CSV:427, :342, :421).
+    - legs     CSV:343 RET alone; P, Q the same cog pad and stack readings; H which hub pad register alone was
+               written (CSV:181: a CALLD writes its own D; C = 1 makes it non-zero) and the exact stack values.
+    Never a gate: any PC value saved or pushed in hub execution (no source states it): arm H's sub-readings.
+    controls   the done flag and the hub mark are the program's own writes (CSV:247); cog stop and free checks are
+               COGINIT's returned id and cogchk.
+    Nothing a gate needs is the effect under test: no leg runs _RET_ on PUSH or POP.
+
+  Not excluded: a landing at an address no pad covers (the engine's own code and registers, cog $1F0..$1F7, a hub
+  address other than the four hub pads) runs whatever is there.  In cog RAM that re-enters the engine's code, which
+  raises pass or nrt (OTHER) or loops (NO-REPORT); in hub it runs Spin2 bytes or data as code, which may also write
+  hub RAM, start or stop cogs (a RIG FAIL if a cog is left running), or hang cog 0 (no END: the hang limit).  Arm
+  H runs unaligned (Hub alignment, above): a cog-to-hub JMP D to an unaligned target, an unaligned hub CALL and
+  RET, and the value an unaligned hub CALLD saves are untested by any entry; a mishandled branch, CALL or RET is a
+  landing no pad covers or a failed leg, and the saved value is a sub-reading only.  ONE-MOVE cannot tell a single
+  replace of the top from a pop then a push; the H arm runs PUSH only (the row asks for the hub form of PUSH); one
+  value of M, one depth of stack (full, 8 entries), C = 1 and Z = 0 at the CALL only.  Arm H's Rv slot is matched
+  by its top bits, so a pushed value with a wrong PC there still fits its class; the pushed sub-reading shows it.
+
+  ARM TABLE  (where each leg and control is judged in this file; outcomes as in the blocks above)
+    arm  row        outcomes                                          + leg line   - leg line   controls line
+    P    VO-J-180   ONE-MOVE | TWO-MOVES | PUSH-LOST | NO-RETURN |    1017         1020         1023
+                    OTHER | NO-REPORT
+    Q    VO-J-180   ONE-MOVE | TWO-MOVES | RETURN-FIRST | POP-LOST |  1017         1020         1023
+                    NO-RETURN | OTHER | NO-REPORT
+    H    VO-J-180   as P, in hub execution; classes by cls_hub()      1017         1020         1023, 1005
+                    (755); sub-readings hub_saved (930), hub_pushed (955): printed only, never a gate
+    (the three arms run through one routine, arm_run(); its lines judge each arm's legs on that arm's runs only)
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere.  Locks: none.  The PASM engine runs in a fresh cog per run, started by COGINIT
+    (new cog); cog 0 records the id COGINIT returned and stops only that cog: when it does not report within 100 ms,
+    or when it reported and is still running 10 ms later.  Before each run and after it, cog 0 checks that cogs
+    1..7 are all stopped; a cog it did not start found running is not stopped: the program prints a RIG FAIL line
+    and starts no further run (every arm not yet complete reads NO VERDICT).  The engine writes its results with
+    one SETQ block WRLONG and its done flag last, through a copy of PTRA taken at start, then stops itself.  It
+    contains no debug() and DEBUG_COGS keeps every cog but cog 0 silent.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-17-ret-push-pop.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: about 1 s; 83 report lines (one more per run in which cog 0 stops the engine, finds
+       no free cog, or prints a RIG FAIL line).
+       The program ends by printing arm H's "VERDICT VO-J-180 H ..." line, then "--- end of report: N lines
+       above ---", then after 100 ms "=== END ===" as its last line; it then idles.
+       Hang limit 10 s (short: the engine runs for microseconds; only a stopped engine costs time).  Worst case
+       without a hang, about 4 s: all 27 engine runs fail to report, each costing the 100 ms wait plus the poll
+       loop's own overhead (not measured; about 111 ms if 1.1 us per 10 us step), and the report lines.  No
+       "=== END ===" within 10 s = a hang: an engine run escaped every pad into hub execution and took cog 0 or
+       the hub with it; only this program is lost.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Nothing here is timed.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  RUNS              = 3                 ' fresh-cog runs of each case
+  ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+  STOP_STEPS        = 1000              ' 10 ms of poll steps for a reporting engine to stop itself
+
+CON ' ---- Engine Block ----
+  ' hub block the engine reads and writes (PTRA = the block); BK_DONE is its last write.  BK_MARK is written by the
+  ' routine under test, outside the results block, so a run that never reports still shows the routine ran.
+  #0, BK_DONE, BK_MODE, BK_P1, BK_P2, BK_MARK
+  BK_R0             = 5                 ' first result long
+  #0, LE_KIND, LE_LPC, LE_HPR, LE_HPR4, LE_HPF, LE_HPF4, LE_D, LE_NRT, LE_PASS, LE_S0
+  L_N               = LE_S0 + 8         ' result longs: kind, the 5 pad registers, D, nrt, pass, 8 pops
+  BK_LONGS          = BK_R0 + L_N
+  K_PAD             = 1                 ' kind: e_land entered from a pad
+
+CON ' ---- Arms, Cases and Values ----
+  #0, AR_P, AR_Q, AR_H, AR_N
+  #0, MD_POS, MD_NEG, MD_ARM, MD_N
+  ' engine mode = arm * MD_N + case
+  #0, M_PPOS, M_PNEG, M_PARM, M_QPOS, M_QNEG, M_QARM, M_HPOS, M_HNEG, M_HARM
+  E_FILL            = $140              ' the named values sit here, past the engine image (FIT below); the
+                                        ' header and print_predictions() state the values for $140
+  E_CTOP            = $1F0              ' the cog fill ends at $1EF (silicon-doc-text.txt:441)
+  E_P1              = E_FILL + 4        ' the 8 prefill values, P1 pushed first (bottom)
+  E_P2              = E_FILL + 8
+  E_P3              = E_FILL + 12
+  E_P4              = E_FILL + 16
+  E_P5              = E_FILL + 20
+  E_P6              = E_FILL + 24
+  E_P7              = E_FILL + 28
+  E_P8              = E_FILL + 32
+  E_A               = E_FILL + 36       ' arm Q: pushed before the CALL, below B
+  E_B               = E_FILL + 40       ' arm Q: pushed before the CALL, below the return address
+  E_M               = E_FILL + 44       ' arms P and H: the value PUSH #M pushes
+  ED_SENT           = $5A5A_0D0D        ' arm Q: D before the routine
+  C_BIT             = $8000_0000        ' C = 1, Z = 0 at the CALL: the pushed return value's top bits
+  TOP12             = $FFF0_0000        ' a pushed value's {C, Z, 10'b0} bits
+  W_PUSHED          = -2                ' st_is: any value a CALL pushed with C = 1, Z = 0 (top bits only)
+  #0, HP_NONE, HP_R, HP_R4, HP_F, HP_F4 ' arm H: which hub pad's register was written
+  HUB_LO            = $400              ' the first hub-execution PC (silicon-doc-text.txt:341)
+  M20               = $000F_FFFF
+  #0, C_ONE, C_TWO, C_RETFIRST, C_LOST, C_NORET, C_OTHER, C_NOREP
+  MIXED             = 9                 ' the runs differ
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 480
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Block & Report State ----
+  long blk[BK_LONGS]
+  long rigFail                          ' a cog the rig did not start was found running: no further run
+  long runFail                          ' this run: no free cog, or the engine reported and did not stop itself
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long lineCount                        ' report lines sent so far (the closing line states it)
+
+
+PUB main()
+'' Run the three arms, each reporting its own verdict.
+''
+
+  linePos := 0
+  lineCount := 0
+  rigFail := FALSE
+  say(string("=== BV-17 ret-push-pop: VO-J-180, _RET_ PUSH and _RET_ POP, three arms, each with + and - legs ==="))
+  say(string("no pins; NOTHING attached; every stack value is a landing pad; arms are independent"))
+  print_predictions()
+  arm_run(AR_P)
+  arm_run(AR_Q)
+  arm_run(AR_H)
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line,
+' which is the last line the program prints.  pnut-term-ts v1.1.2 can lose
+' the text it received just before the marker when it stops on it, so the
+' report closes with a fixed line, then a pause, then the marker: the fixed
+' line logged whole shows the tail was logged whole, and the count it carries
+' (the report lines sent before it) shows no line above it was lost.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' engine cogs
+' ---------------------------------------------------------------------------
+PRI all_free() : bOk | idx
+' TRUE when cogs 1..7 are all stopped.
+'
+' @returns bOk - every cog but cog 0 is free
+
+' Local Variables:
+' @local idx - cog
+
+  repeat idx from 1 to 7
+    if cogchk(idx)
+      return FALSE
+  bOk := TRUE
+
+PRI cog_mask() : mask | idx
+' The running cogs among 1..7.
+'
+' @returns mask - bit n set = cog n running
+
+' Local Variables:
+' @local idx - cog
+
+  mask := 0
+  repeat idx from 1 to 7
+    if cogchk(idx)
+      mask |= 1 << idx
+
+PRI rig_fail()
+' Record a RIG FAIL: a cog 1..7 the rig did not start is running.  It is not stopped.
+'
+
+  rigFail := TRUE
+  ln_s(string("  RIG FAIL: a cog 1..7 the rig did not start is running (left running), mask "))
+  ln_h(cog_mask())
+  say(string("; no further run is started"))
+
+PRI wait_done() : bOk | stepIdx
+' Wait for blk's done flag.
+'
+' @returns bOk - TRUE when the flag was seen within ENG_WAIT_MS
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to ENG_WAIT_MS * (1000 / POLL_US)
+    if blk[BK_DONE] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI run_one(armId, mdIdx) : bRan | engCog, stepIdx
+' Start one fresh engine cog for a case, wait for its report, and stop only the cog it started.
+'
+' @param armId - AR_*
+' @param mdIdx - MD_*
+' @returns bRan - TRUE when the engine reported done
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned (negative = none free)
+' @local stepIdx - poll step while the engine stops itself
+
+  runFail := FALSE
+  longfill(@blk, 0, BK_LONGS)
+  if rigFail
+    runFail := TRUE
+    return FALSE
+  if all_free() == FALSE
+    rig_fail()
+    runFail := TRUE
+    return FALSE
+  blk[BK_MODE] := armId * MD_N + mdIdx
+  blk[BK_P1] := lookupz(mdIdx: @hc_pos, @hc_neg, @hc_arm)
+  blk[BK_P2] := lookupz(mdIdx: @hr_pos, @hr_neg, @hr_arm)
+  engCog := coginit(COGEXEC_NEW, @eng, @blk)
+  if engCog < 0
+    runFail := TRUE
+    say(string("  (no free cog for the engine)"))
+    return FALSE
+  bRan := wait_done()
+  if bRan == FALSE
+    cogstop(engCog)
+    say(string("  (the engine did not report within 100 ms; cog 0 stopped the cog COGINIT returned)"))
+  else
+    repeat stepIdx from 0 to STOP_STEPS
+      if cogchk(engCog) == FALSE
+        quit
+      waitus(POLL_US)
+    if cogchk(engCog)
+      cogstop(engCog)
+      runFail := TRUE
+      say(string("  (the engine reported but did not stop itself within 10 ms; cog 0 stopped it)"))
+  if all_free() == FALSE
+    rig_fail()
+
+PRI rv(idx) : val
+' One result long of blk.
+'
+' @param idx - result index
+' @returns val - the long
+
+  val := blk[BK_R0 + idx]
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the arm's row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction):"))
+  ln_s(string("  values: P1..P8 $144..$160 step 4 (P8 on top), A $164, B $168, M $16C, all landing pads;"))
+  say(string(" Rv = $8000_0000 | R"))
+  ln_s(string("  P cog _RET_ PUSH #M, stack before Rv P8..P2: ONE-MOVE | TWO-MOVES | PUSH-LOST | NO-RETURN"))
+  say(string(" | OTHER | NO-REPORT"))
+  say(string("    ONE-MOVE  lands at R (the caller's next), stack M P8 P7 P6 P5 P4 P3 P2"))
+  say(string("    TWO-MOVES lands at M, stack Rv P8 P7 P6 P5 P4 P3 P3"))
+  say(string("    PUSH-LOST lands at R, stack P8 P7 P6 P5 P4 P3 P2 P2"))
+  say(string("    NO-RETURN lands at FT (the routine's fall-through), stack M Rv P8 P7 P6 P5 P4 P3"))
+  ln_s(string("  Q cog _RET_ POP D, stack before Rv B A P8..P4, D $5A5A_0D0D: ONE-MOVE | TWO-MOVES | RETURN-FIRST"))
+  say(string(" | POP-LOST | NO-RETURN | OTHER | NO-REPORT"))
+  say(string("    ONE-MOVE     lands at R, D = Rv, stack B A P8 P7 P6 P5 P4 P4"))
+  say(string("    TWO-MOVES    lands at B, D = Rv, stack A P8 P7 P6 P5 P4 P4 P4"))
+  say(string("    RETURN-FIRST lands at R, D = B,  stack A P8 P7 P6 P5 P4 P4 P4"))
+  say(string("    POP-LOST     lands at R, D = $5A5A_0D0D, stack B A P8 P7 P6 P5 P4 P4"))
+  say(string("    NO-RETURN    lands at FT, D = Rv, stack B A P8 P7 P6 P5 P4 P4"))
+  ln_s(string("  H hub _RET_ PUSH #M: the classes of P; R / FT = the hub pad whose own register alone was written"))
+  say(string(" (never its value); Rv = any pop with bits 31..20 $800"))
+  ln_s(string("    H sub-readings, never a gate: saved by the catching hub pad = X + 4 | OTHER (value);"))
+  say(string(" the pushed value's PC bits = X + 4 (X = the CALL) | OTHER (value) | not on the stack"))
+  ln_s(string("  a named class needs a clean run: reported, kind PAD, one pad register, pass 1, nrt 1, mark 1;"))
+  say(string(" else OTHER (raw printed)"))
+  say(string("  NO-REPORT = hub mark 1 (the routine ran once) and no report: where it went is not known"))
+  say(string("  legs: + PUSH;RET (P, H) and POP;RET (Q) read TWO-MOVES; - RET alone reads PUSH-LOST / POP-LOST"))
+  ln_s(string("  each arm: one class in every run, else INCONCLUSIVE;"))
+  say(string(" a leg or control failed = NO VERDICT for that arm"))
+
+' ---------------------------------------------------------------------------
+' VO-J-180: the arms
+' ---------------------------------------------------------------------------
+PRI cog_of(hubAddr) : cogAddr
+' The cog address of an engine label, from its hub address.
+'
+' @param hubAddr - the label's hub address (@label)
+' @returns cogAddr - its cog address
+
+  cogAddr := (hubAddr - @eng) >> 2
+
+PRI r_of(armId, mdIdx) : addr
+' The address of a case's R pad (the instruction after its CALL).
+'
+' @param armId - AR_*
+' @param mdIdx - MD_*
+' @returns addr - cog address (P, Q) or hub address (H)
+
+  case armId
+    AR_P:
+      addr := cog_of(lookupz(mdIdx: @p_ppos_r, @p_pneg_r, @p_parm_r))
+    AR_Q:
+      addr := cog_of(lookupz(mdIdx: @p_qpos_r, @p_qneg_r, @p_qarm_r))
+    other:
+      addr := lookupz(mdIdx: @hp_pos_r, @hp_neg_r, @hp_arm_r)
+
+PRI ft_of(armId, mdIdx) : addr
+' The address of a case's FT pad (the instruction after its routine's last).
+'
+' @param armId - AR_*
+' @param mdIdx - MD_*
+' @returns addr - cog address (P, Q) or hub address (H)
+
+  case armId
+    AR_P:
+      addr := cog_of(lookupz(mdIdx: @p_ppos_ft, @p_pneg_ft, @p_parm_ft))
+    AR_Q:
+      addr := cog_of(lookupz(mdIdx: @p_qpos_ft, @p_qneg_ft, @p_qarm_ft))
+    other:
+      addr := lookupz(mdIdx: @hp_pos_ft, @hp_neg_ft, @hp_arm_ft)
+
+PRI land_of(lpcVal) : addr | lowVal
+' Where a cog or LUT pad caught execution, from the address its CALLD recorded in e_lpc.
+'
+' @param lpcVal - e_lpc (0 = no cog or LUT pad ran)
+' @returns addr - the pad's address, lpc - 1; -1 when no cog or LUT pad ran
+
+' Local Variables:
+' @local lowVal - lpc[19:0]
+
+  lowVal := lpcVal & M20
+  if lowVal == 0
+    addr := -1
+  else
+    addr := lowVal - 1
+
+PRI pads() : nVal
+' How many pad registers were written (e_lpc and arm H's four hub pad registers).
+'
+' @returns nVal - 0..5
+
+  nVal := 0
+  if rv(LE_LPC) <> 0
+    nVal++
+  if rv(LE_HPR) <> 0
+    nVal++
+  if rv(LE_HPR4) <> 0
+    nVal++
+  if rv(LE_HPF) <> 0
+    nVal++
+  if rv(LE_HPF4) <> 0
+    nVal++
+
+PRI hub_pad() : padId
+' Which of arm H's hub pads caught execution, read from which register was written (never from its value).
+'
+' @returns padId - HP_R, HP_R4, HP_F, HP_F4, or HP_NONE
+
+  if rv(LE_HPR) <> 0
+    padId := HP_R
+  elseif rv(LE_HPR4) <> 0
+    padId := HP_R4
+  elseif rv(LE_HPF) <> 0
+    padId := HP_F
+  elseif rv(LE_HPF4) <> 0
+    padId := HP_F4
+  else
+    padId := HP_NONE
+
+PRI clean() : bOk
+' The run reported from a pad, one pad register alone was written, it entered $000 once, ran its routine once,
+' and its hub mark says once.
+'
+' @returns bOk - all hold
+
+  bOk := rv(LE_KIND) == K_PAD and pads() == 1 and rv(LE_PASS) == 1 and rv(LE_NRT) == 1 and blk[BK_MARK] == 1
+
+PRI slot_is(val, want) : bOk
+' One pop against its expected value.  W_PUSHED accepts any value a CALL pushed with C = 1 and Z = 0: bits 31..20
+' $800 ({C, Z, 10'b0}, CSV:427 and :342, flags set by MODCZ); its PC bits are not judged.
+'
+' @param val - the pop
+' @param want - the expected value, or W_PUSHED
+' @returns bOk - it matches
+
+  if want == W_PUSHED
+    bOk := (val & TOP12) == C_BIT
+  else
+    bOk := val == want
+
+PRI st_is(v0, v1, v2, v3, v4, v5, v6, v7) : bOk
+' The 8 pops, top first, match these values (W_PUSHED: see slot_is).
+'
+' @param v0 - first pop (the top)
+' @param v1 - second pop
+' @param v2 - third pop
+' @param v3 - fourth pop
+' @param v4 - fifth pop
+' @param v5 - sixth pop
+' @param v6 - seventh pop
+' @param v7 - eighth pop
+' @returns bOk - every pop matches
+
+  bOk := slot_is(rv(LE_S0), v0) and slot_is(rv(LE_S0 + 1), v1) and slot_is(rv(LE_S0 + 2), v2) {
+}   and slot_is(rv(LE_S0 + 3), v3) and slot_is(rv(LE_S0 + 4), v4) and slot_is(rv(LE_S0 + 5), v5) {
+}   and slot_is(rv(LE_S0 + 6), v6) and slot_is(rv(LE_S0 + 7), v7)
+
+PRI cls_hub() : clsVal
+' Class of a clean arm-H run.  The landing is read from which pad register was written (a hub pad's own register,
+' or e_lpc for a cog pad, whose address is lpc - 1 as in arms P and Q); the stack's program values are exact, and
+' the CALL's pushed value is matched by its top bits only (W_PUSHED).  No hub-saved PC value decides anything.
+'
+' @returns clsVal - C_ONE, C_TWO, C_LOST, C_NORET or C_OTHER
+
+  if hub_pad() == HP_R and st_is(E_M, E_P8, E_P7, E_P6, E_P5, E_P4, E_P3, E_P2)
+    clsVal := C_ONE
+  elseif rv(LE_LPC) <> 0 and land_of(rv(LE_LPC)) == E_M {
+}   and st_is(W_PUSHED, E_P8, E_P7, E_P6, E_P5, E_P4, E_P3, E_P3)
+    clsVal := C_TWO
+  elseif hub_pad() == HP_R and st_is(E_P8, E_P7, E_P6, E_P5, E_P4, E_P3, E_P2, E_P2)
+    clsVal := C_LOST
+  elseif hub_pad() == HP_F and st_is(E_M, W_PUSHED, E_P8, E_P7, E_P6, E_P5, E_P4, E_P3)
+    clsVal := C_NORET
+  else
+    clsVal := C_OTHER
+
+PRI cls_push(landAddr, rAddr, ftAddr) : clsVal | rvVal
+' Class of a clean _RET_ PUSH-arm run in cog execution (P), from its landing and stack.
+'
+' @param landAddr - where it landed
+' @param rAddr - the case's R pad
+' @param ftAddr - the case's FT pad
+' @returns clsVal - C_ONE, C_TWO, C_LOST, C_NORET or C_OTHER
+
+' Local Variables:
+' @local rvVal - the value the CALL pushed
+
+  rvVal := C_BIT | rAddr
+  if landAddr == rAddr and st_is(E_M, E_P8, E_P7, E_P6, E_P5, E_P4, E_P3, E_P2)
+    clsVal := C_ONE
+  elseif landAddr == E_M and st_is(rvVal, E_P8, E_P7, E_P6, E_P5, E_P4, E_P3, E_P3)
+    clsVal := C_TWO
+  elseif landAddr == rAddr and st_is(E_P8, E_P7, E_P6, E_P5, E_P4, E_P3, E_P2, E_P2)
+    clsVal := C_LOST
+  elseif landAddr == ftAddr and st_is(E_M, rvVal, E_P8, E_P7, E_P6, E_P5, E_P4, E_P3)
+    clsVal := C_NORET
+  else
+    clsVal := C_OTHER
+
+PRI cls_pop(landAddr, rAddr, ftAddr) : clsVal | rvVal, dVal
+' Class of a clean _RET_ POP-arm run (Q), from its landing, D and stack.
+'
+' @param landAddr - where it landed
+' @param rAddr - the case's R pad
+' @param ftAddr - the case's FT pad
+' @returns clsVal - C_ONE, C_TWO, C_RETFIRST, C_LOST, C_NORET or C_OTHER
+
+' Local Variables:
+' @local rvVal - the value the CALL pushed
+' @local dVal - D after the routine
+
+  rvVal := C_BIT | rAddr
+  dVal := rv(LE_D)
+  if landAddr == rAddr and dVal == rvVal and st_is(E_B, E_A, E_P8, E_P7, E_P6, E_P5, E_P4, E_P4)
+    clsVal := C_ONE
+  elseif landAddr == E_B and dVal == rvVal and st_is(E_A, E_P8, E_P7, E_P6, E_P5, E_P4, E_P4, E_P4)
+    clsVal := C_TWO
+  elseif landAddr == rAddr and dVal == E_B and st_is(E_A, E_P8, E_P7, E_P6, E_P5, E_P4, E_P4, E_P4)
+    clsVal := C_RETFIRST
+  elseif landAddr == rAddr and dVal == ED_SENT and st_is(E_B, E_A, E_P8, E_P7, E_P6, E_P5, E_P4, E_P4)
+    clsVal := C_LOST
+  elseif landAddr == ftAddr and dVal == rvVal and st_is(E_B, E_A, E_P8, E_P7, E_P6, E_P5, E_P4, E_P4)
+    clsVal := C_NORET
+  else
+    clsVal := C_OTHER
+
+PRI classify(armId, mdIdx, bRan) : clsVal | landAddr
+' Class of one run.
+'
+' @param armId - AR_*
+' @param mdIdx - MD_*
+' @param bRan - the engine reported
+' @returns clsVal - C_*
+
+' Local Variables:
+' @local landAddr - where it landed
+
+  if bRan == FALSE
+    if blk[BK_MARK] == 1
+      clsVal := C_NOREP
+    else
+      clsVal := C_OTHER
+  elseif clean() == FALSE
+    clsVal := C_OTHER
+  elseif armId == AR_H
+    clsVal := cls_hub()
+  else
+    landAddr := land_of(rv(LE_LPC))
+    if armId == AR_Q
+      clsVal := cls_pop(landAddr, r_of(armId, mdIdx), ft_of(armId, mdIdx))
+    else
+      clsVal := cls_push(landAddr, r_of(armId, mdIdx), ft_of(armId, mdIdx))
+
+PRI cname(armId, clsVal) : pStr
+' The name of a class.
+'
+' @param armId - AR_*
+' @param clsVal - C_*
+' @returns pStr - its name
+
+  if clsVal == C_LOST and armId <> AR_Q
+    pStr := string("PUSH-LOST")
+  else
+    pStr := lookupz(clsVal: string("ONE-MOVE"), string("TWO-MOVES"), string("RETURN-FIRST"), string("POP-LOST"), {
+}     string("NO-RETURN"), string("OTHER"), string("NO-REPORT"))
+
+PRI cmean(armId, clsVal) : pStr
+' What a class says, as the verdict line prints it.
+'
+' @param armId - AR_*
+' @param clsVal - C_*
+' @returns pStr - its meaning
+
+  if armId == AR_Q
+    pStr := lookupz(clsVal: {
+}     string(" - lands at the caller's next; D = the return address; one stack level gone"), {
+}     string(" - D = the return address; lands at the value below it (B); two levels gone"), {
+}     string(" - lands at the caller's next; D = the value below the return address (B); two levels gone"), {
+}     string(" - lands at the caller's next; D not written; one level gone"), {
+}     string(" - D = the return address; no return (lands at the fall-through)"), {
+}     string(" - INCONCLUSIVE (raw above)"), {
+}     string(" - the routine ran once and the cog never reported; where it went is not known"))
+  else
+    pStr := lookupz(clsVal: {
+}     string(" - lands at the caller's next; M on top in the return address's place (replace or pop-then-push)"), {
+}     string(" - lands at M; the return address stays on top (pushed, then the return popped M)"), {
+}     string(" - not a class of this arm"), {
+}     string(" - lands at the caller's next; M not on the stack (returned, nothing pushed)"), {
+}     string(" - M then the return address on top; no return (lands at the fall-through)"), {
+}     string(" - INCONCLUSIVE (raw above)"), {
+}     string(" - the routine ran once and the cog never reported; where it went is not known"))
+
+PRI raw_line(armId, mdIdx, runIdx, bRan, clsVal) | idx
+' Print one run's raw values and class.
+'
+' @param armId - AR_*
+' @param mdIdx - MD_*
+' @param runIdx - run
+' @param bRan - the engine reported
+' @param clsVal - its class
+
+' Local Variables:
+' @local idx - pop index
+
+  ln_s(string("  run "))
+  ln_u(runIdx + 1)
+  ln_s(lookupz(mdIdx: string(" + leg "), string(" - leg "), string(" arm   ")))
+  ln_kd(string(": rep "), bRan & 1)
+  ln_kd(string(" kind "), rv(LE_KIND))
+  ln_kh(string(" lpc "), rv(LE_LPC))
+  ln_kh(string(" land "), land_of(rv(LE_LPC)))
+  if armId == AR_H
+    ln_kh(string(" hR "), rv(LE_HPR))
+    ln_kh(string(" hR4 "), rv(LE_HPR4))
+    ln_kh(string(" hFT "), rv(LE_HPF))
+    ln_kh(string(" hFT4 "), rv(LE_HPF4))
+  ln_kh(string(" R "), r_of(armId, mdIdx))
+  ln_kh(string(" FT "), ft_of(armId, mdIdx))
+  ln_kh(string(" D "), rv(LE_D))
+  ln_kd(string(" nrt "), rv(LE_NRT))
+  ln_kd(string(" pass "), rv(LE_PASS))
+  ln_kd(string(" mark "), blk[BK_MARK])
+  ln_s(string(" stack"))
+  repeat idx from 0 to 7
+    ln_kh(string(" "), rv(LE_S0 + idx))
+  ln_s(string(" = "))
+  ln_s(cname(armId, clsVal))
+  if armId == AR_H
+    hub_saved(mdIdx)
+    hub_pushed(mdIdx)
+  ln_out()
+
+PRI hub_saved(mdIdx) | padId, addrX, val
+' Append arm H's first sub-reading: the value the hub pad that caught execution saved, X + 4 (X = that pad's hub
+' address) or OTHER with the value.  Printed only; no leg, control, class or verdict reads it.
+'
+' @param mdIdx - MD_*
+
+' Local Variables:
+' @local padId - the hub pad whose register was written (HP_*)
+' @local addrX - that pad's hub address
+' @local val - the saved value, PC bits
+
+  padId := hub_pad()
+  if padId == HP_NONE
+    ln_s(string(" | saved: no hub pad"))
+    return
+  addrX := lookup(padId: r_of(AR_H, mdIdx), r_of(AR_H, mdIdx) + 4, ft_of(AR_H, mdIdx), ft_of(AR_H, mdIdx) + 4)
+  val := rv(lookup(padId: LE_HPR, LE_HPR4, LE_HPF, LE_HPF4)) & M20
+  ln_s(lookup(padId: string(" | saved by R (X "), string(" | saved by R + 4 (X "), string(" | saved by FT (X "), {
+}   string(" | saved by FT + 4 (X ")))
+  ln_h(addrX)
+  if val == addrX + 4
+    ln_s(string(") = X + 4"))
+  else
+    ln_kh(string(") = OTHER "), val)
+
+PRI hub_pushed(mdIdx) | idx, addrX, val
+' Append arm H's second sub-reading: the PC bits of the first pop whose top bits are a pushed value's (W_PUSHED),
+' against X + 4 (X = the CALL's hub address): X + 4, OTHER with the value, or not on the stack.  Printed only; no
+' leg, control, class or verdict reads it.
+'
+' @param mdIdx - MD_*
+
+' Local Variables:
+' @local idx - pop index
+' @local addrX - the CALL's hub address
+' @local val - that pop's PC bits
+
+  addrX := lookupz(mdIdx: @hc_pos, @hc_neg, @hc_arm)
+  ln_kh(string(" | pushed (X "), addrX)
+  repeat idx from 0 to 7
+    if slot_is(rv(LE_S0 + idx), W_PUSHED)
+      val := rv(LE_S0 + idx) & M20
+      if val == addrX + 4
+        ln_s(string(") = X + 4"))
+      else
+        ln_kh(string(") = OTHER "), val)
+      return
+  ln_s(string(") not on the stack"))
+
+PRI arm_run(armId) | runIdx, mdIdx, bRan, clsVal, kCls, bOk, pId
+' VO-J-180, one arm: per run, the + leg, the - leg and the arm, each in a fresh engine cog; then the verdict.
+' Each arm's legs and control are judged on its own runs only.
+'
+' @param armId - AR_P, AR_Q or AR_H
+
+' Local Variables:
+' @local runIdx - run
+' @local mdIdx - MD_*
+' @local bRan - the engine reported
+' @local clsVal - this run's class
+' @local kCls - the arm's class over runs (MIXED when they differ)
+' @local bOk - every leg and control of this arm held
+' @local pId - the arm's row id text
+
+  pId := lookupz(armId: string("VO-J-180 P (cog, _RET_ PUSH #M)"), string("VO-J-180 Q (cog, _RET_ POP D)"), {
+}   string("VO-J-180 H (hub, _RET_ PUSH #M)"))
+  ln_s(string("--- ARM "))
+  ln_s(pId)
+  say(string(": where does execution land, and what does the stack hold after? ---"))
+  bOk := TRUE
+  kCls := C_OTHER
+  if armId == AR_H
+    ln_kh(string("  hub code: hc_pos at "), @hc_pos)
+    ln_kd(string(", mod 4 = "), @hc_pos & 3)
+    ln_out()
+    bOk &= leg(@hc_pos >= HUB_LO, string("control: the hub code sits at or above $400 (hub execution)"))
+    if bOk == FALSE
+      verdict_of(pId)
+      say(string("NO VERDICT - the hub-code control failed; arm H's runs were not started"))
+      return
+  repeat runIdx from 0 to RUNS - 1
+    repeat mdIdx from MD_POS to MD_ARM
+      bRan := run_one(armId, mdIdx)
+      clsVal := classify(armId, mdIdx, bRan)
+      raw_line(armId, mdIdx, runIdx, bRan, clsVal)
+      case mdIdx
+        MD_POS:
+          bOk &= leg(bRan and runFail == FALSE and clean() and clsVal == C_TWO, {
+}           string("+ leg: PUSH/POP then RET reads the TWO-MOVES landing and stack"))
+        MD_NEG:
+          bOk &= leg(bRan and runFail == FALSE and clean() and clsVal == C_LOST, {
+}           string("- leg: RET alone reads the PUSH-LOST / POP-LOST landing and stack"))
+        MD_ARM:
+          bOk &= leg((bRan or blk[BK_MARK] >= 1) and runFail == FALSE, {
+}           string("control: the arm run reported or its routine's hub mark landed; the engine cog behaved"))
+          if runIdx == 0
+            kCls := clsVal
+          elseif clsVal <> kCls
+            kCls := MIXED
+  verdict_of(pId)
+  if bOk == FALSE or rigFail
+    say(string("NO VERDICT - a leg or control failed, or a RIG FAIL line was printed (lines above)"))
+  elseif kCls == MIXED
+    say(string("INCONCLUSIVE - the runs differ (raw above)"))
+  else
+    ln_s(cname(armId, kCls))
+    ln_s(cmean(armId, kCls))
+    ln_out()
+
+{ ARM H -- hub code.  Placed before the engine image, so COGINIT does not load it into the engine's cog RAM.  The
+  engine JMPs to hc_pos, hc_neg or hc_arm through a register (BK_P1); each CALLs its routine through a register
+  (BK_P2).  R, R + 4, FT and FT + 4 are hub pads, each writing a register of its own (e_hpr, e_hpr4, e_hpf,
+  e_hpf4), so which pad caught a landing is read from which register was written, never from the value saved;
+  CALLD reg,e_lreg enters the engine's e_land in cog RAM.
+}
+DAT             orgh                    ' ---- Arm H hub code ----
+hc_pos          call    e_hr                    ' + leg
+hp_pos_r        calld   e_hpr, e_lreg           ' R pad
+                calld   e_hpr4, e_lreg          ' R + 4 pad
+hr_pos          add     e_nrt, #1
+                wrlong  e_nrt, e_mk             ' the hub mark: the routine ran this many times
+                push    #E_M
+                ret
+hp_pos_ft       calld   e_hpf, e_lreg           ' FT pad
+                calld   e_hpf4, e_lreg          ' FT + 4 pad
+
+hc_neg          call    e_hr                    ' - leg
+hp_neg_r        calld   e_hpr, e_lreg
+                calld   e_hpr4, e_lreg
+hr_neg          add     e_nrt, #1
+                wrlong  e_nrt, e_mk
+                ret
+hp_neg_ft       calld   e_hpf, e_lreg
+                calld   e_hpf4, e_lreg
+
+hc_arm          call    e_hr                    ' the arm
+hp_arm_r        calld   e_hpr, e_lreg
+                calld   e_hpr4, e_lreg
+hr_arm          add     e_nrt, #1
+                wrlong  e_nrt, e_mk
+        _ret_   push    #E_M                    ' under test
+hp_arm_ft       calld   e_hpf, e_lreg
+                calld   e_hpf4, e_lreg
+
+{ ENGINE -- VO-J-180.  Counts entries at $000, fills free cog RAM and the LUT with the pad long, pushes P1..P8,
+  then runs its case.  Every case sets C = 1, Z = 0 before its CALL.  Every pad enters e_land, which pops the stack
+  8 times, writes the results and the done flag, and stops the cog.  No pin; no debug().
+}
+DAT             org     0               ' ---- Engine: _RET_ PUSH / _RET_ POP ----
+eng             add     e_pass, #1              ' $000: counts every entry here
+                mov     e_blk, ptra             ' the block address, kept for the mark and the report
+                mov     e_mk, ptra
+                add     e_mk, #BK_MARK * 4
+                rdlong  e_mode, ptra[BK_MODE]
+                rdlong  e_hx, ptra[BK_P1]       ' arm H: the case's hub entry
+                rdlong  e_hr, ptra[BK_P2]       ' arm H: the case's hub routine
+                mov     e_lreg, #e_land         ' every pad's target
+                mov     e_ix, #e_end            ' cog RAM e_end..$1EF: the pad long
+e_cf            altd    e_ix
+                mov     0-0, e_padw
+                add     e_ix, #1
+                cmp     e_ix, #E_CTOP wc
+        if_c    jmp     #e_cf
+                mov     e_ix, #$1FF             ' LUT $3FF down to $201, then $200: the pad long
+e_lf            wrlut   e_padw, e_ix
+                djnz    e_ix, #e_lf
+                wrlut   e_padw, #0
+                push    #E_P1                   ' the 8-level stack, bottom first: every entry is the program's
+                push    #E_P2
+                push    #E_P3
+                push    #E_P4
+                push    #E_P5
+                push    #E_P6
+                push    #E_P7
+                push    #E_P8
+                cmp     e_mode, #M_PPOS wz
+        if_z    jmp     #c_ppos
+                cmp     e_mode, #M_PNEG wz
+        if_z    jmp     #c_pneg
+                cmp     e_mode, #M_PARM wz
+        if_z    jmp     #c_parm
+                cmp     e_mode, #M_QPOS wz
+        if_z    jmp     #c_qpos
+                cmp     e_mode, #M_QNEG wz
+        if_z    jmp     #c_qneg
+                cmp     e_mode, #M_QARM wz
+        if_z    jmp     #c_qarm
+                cmp     e_mode, #M_HPOS wz
+        if_z    jmp     #c_hub
+                cmp     e_mode, #M_HNEG wz
+        if_z    jmp     #c_hub
+                cmp     e_mode, #M_HARM wz
+        if_z    jmp     #c_hub
+                jmp     #e_land                 ' no such mode: reports with lpc 0 (OTHER)
+
+' ---- arm P: cog _RET_ PUSH #M ----
+c_ppos          modcz   _set, _clr wcz          ' C = 1, Z = 0: the CALL pushes $8000_0000 | p_ppos_r
+                call    #r_ppos
+p_ppos_r        calld   e_lpc, e_lreg           ' R pad
+                calld   e_lpc, e_lreg           ' R + 1 pad
+r_ppos          add     e_nrt, #1               ' + leg routine
+                wrlong  e_nrt, e_mk             ' the hub mark: the routine ran this many times
+                push    #E_M
+                ret
+p_ppos_ft       calld   e_lpc, e_lreg           ' FT pad
+                calld   e_lpc, e_lreg           ' FT + 1 pad
+
+c_pneg          modcz   _set, _clr wcz
+                call    #r_pneg
+p_pneg_r        calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+r_pneg          add     e_nrt, #1               ' - leg routine
+                wrlong  e_nrt, e_mk
+                ret
+p_pneg_ft       calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+
+c_parm          modcz   _set, _clr wcz
+                call    #r_parm
+p_parm_r        calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+r_parm          add     e_nrt, #1               ' the arm's routine
+                wrlong  e_nrt, e_mk
+        _ret_   push    #E_M                    ' under test
+p_parm_ft       calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+
+' ---- arm Q: cog _RET_ POP D ----
+c_qpos          push    #E_A
+                push    #E_B
+                modcz   _set, _clr wcz
+                call    #r_qpos
+p_qpos_r        calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+r_qpos          add     e_nrt, #1               ' + leg routine
+                wrlong  e_nrt, e_mk
+                pop     e_d
+                ret
+p_qpos_ft       calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+
+c_qneg          push    #E_A
+                push    #E_B
+                modcz   _set, _clr wcz
+                call    #r_qneg
+p_qneg_r        calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+r_qneg          add     e_nrt, #1               ' - leg routine
+                wrlong  e_nrt, e_mk
+                ret
+p_qneg_ft       calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+
+c_qarm          push    #E_A
+                push    #E_B
+                modcz   _set, _clr wcz
+                call    #r_qarm
+p_qarm_r        calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+r_qarm          add     e_nrt, #1               ' the arm's routine
+                wrlong  e_nrt, e_mk
+        _ret_   pop     e_d                     ' under test
+p_qarm_ft       calld   e_lpc, e_lreg
+                calld   e_lpc, e_lreg
+
+' ---- arm H: into hub execution ----
+c_hub           modcz   _set, _clr wcz
+                jmp     e_hx                    ' PC = the case's hub entry (JMP D)
+
+' ---- every pad lands here ----
+e_land          mov     e_kind, #K_PAD
+                pop     e_s0                    ' the stack after, top first
+                pop     e_s1
+                pop     e_s2
+                pop     e_s3
+                pop     e_s4
+                pop     e_s5
+                pop     e_s6
+                pop     e_s7
+                mov     e_t, e_blk
+                add     e_t, #BK_R0 * 4
+                setq    #L_N - 1
+                wrlong  e_kind, e_t
+                wrlong  #ENGINE_DONE, e_blk     ' done -- always the last write
+                cogid   e_t
+                cogstop e_t
+
+e_kind          long    0                       ' results, in LE_* order
+e_lpc           long    0                       ' written only by a cog or LUT pad
+e_hpr           long    0                       ' written only by arm H's hub R pad
+e_hpr4          long    0                       ' ... its R + 4 pad
+e_hpf           long    0                       ' ... its FT pad
+e_hpf4          long    0                       ' ... its FT + 4 pad
+e_d             long    ED_SENT
+e_nrt           long    0
+e_pass          long    0
+e_s0            long    0
+e_s1            long    0
+e_s2            long    0
+e_s3            long    0
+e_s4            long    0
+e_s5            long    0
+e_s6            long    0
+e_s7            long    0
+e_padw          calld   e_lpc, e_lreg           ' the pad long (a pad itself if executed here)
+e_blk           long    0
+e_mk            long    0
+e_mode          long    0
+e_hx            long    0
+e_hr            long    0
+e_lreg          long    0
+e_ix            long    0
+e_t             long    0
+e_end           long    0                       ' the cog fill starts here
+                fit     E_FILL
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
