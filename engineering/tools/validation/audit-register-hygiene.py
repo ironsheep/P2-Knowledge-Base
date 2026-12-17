@@ -67,6 +67,24 @@ CHECKS
    10  a finding's HEADLINE status agrees with its body `**Status:**` line
    11 every EF / XF ledger entry that names a VO row is named by that row's Status
       (VO register only)
+   12 every VO-J row from VO-J-089 on carries a "Ledger check" in its Verifies cell
+      (VO register only)
+
+CHECK 12 — A BENCH NEED IS FILED WITH ITS LEDGER CHECK
+    The rule for filing a bench need: search the EF and XF ledger bodies for the
+    question before the row is filed, and record that search in the row as a "Ledger
+    check". The rule lives in a skill overlay that a task landing results does not
+    load, so a row could be filed without it. This check makes the rule fail at
+    filing: on the VO register, every `VO-J` row numbered LEDGER_CHECK_FROM or above
+    whose Verifies cell (the cell after the ID) has no "Ledger check", in any case,
+    is a violation naming the row.
+    LEDGER_CHECK_FROM is 89: VO-J-089 is the first row filed under the rule
+    (2026-12-01). Rows below it predate the rule, carry no such clause, and are
+    exempt. `VO-X` and `VO-P` rows are catalogue and partner rows, not bench needs
+    this project runs, and are not checked.
+    THE CHECK IS LEXICAL. It proves a ledger check was recorded, not that it was
+    right; its content is read by the row's filer and by the second reader of any
+    analysis that cites the row.
 
 CHECK 11 — THE LEDGER NAMES A ROW, THE ROW MUST NAME THE LEDGER
     The verification-opportunities register says that the change which accepts an
@@ -730,6 +748,35 @@ def ledger_flip_violations(reg, blocks, say):
     return viol
 
 
+# Check 12: the first VO-J row filed under the rule that a bench need records a ledger
+# check (2026-12-01); rows below it predate the rule.
+LEDGER_CHECK_FROM = 89
+LEDGER_CHECK_TEXT = re.compile(r"ledger check", re.I)
+
+
+def ledger_check_violations(blocks, say):
+    """Check 12: [(kind, message)] for every VO-J row numbered LEDGER_CHECK_FROM or
+    above whose Verifies cell (the cell after the ID) lacks "Ledger check".
+
+    Lexical only: a recorded check passes whatever it says."""
+    viol, checked = [], 0
+    for b in blocks:
+        # canon() drops padding and a letter suffix, so VO-J-120b is numbered 120.
+        if (series_of(b["id"]) != "VO-J"
+                or int(canon(b["id"]).rsplit("-", 1)[1]) < LEDGER_CHECK_FROM):
+            continue
+        checked += 1
+        row = cells(b["headline"])
+        verifies = row[1] if len(row) > 1 else ""
+        if not LEDGER_CHECK_TEXT.search(verifies):
+            viol.append(("no-ledger-check",
+                         f"{b['id']} (:{b['line']}) is numbered {LEDGER_CHECK_FROM:03d} or "
+                         f"above and its Verifies cell records no \"Ledger check\" — search "
+                         f"the EF and XF ledger bodies for the question and record it"))
+    say(f"ledger check      : {checked} VO-J row(s) from VO-J-{LEDGER_CHECK_FROM:03d} on checked")
+    return viol
+
+
 def negative_control():
     """A check that cannot fail has not been verified, it has been RUN.
 
@@ -1114,6 +1161,38 @@ def negative_control():
          "**Next EF ID: `EF-002`**\n\n### EF-001 · a fact — `CONFIRMED`\n\nbody\n\n"
          "## A later campaign (VO-J-001)\n\nintro naming VO-J-001.\n", False),
     ]
+    # CHECK 12: the ledger-check clause, around the LEDGER_CHECK_FROM boundary.
+    lc_head = ("**Next VO-J ID: `VO-J-090`** · **Next VO-X ID: `VO-X-001`** · "
+               "**Next VO-P ID: `VO-P-002`**\n\n"
+               "| ID | Verifies | Status |\n|----|----|----|\n")
+    lc_tail = "| **VO-P-001** | no clause, a partner row | **SPECIFIED** |\n"
+    # Numbered from 001 with no gap, so the missing-ID scan stays quiet and only
+    # check 12 can decide the verdict; every row below the boundary has no clause.
+    lc_below = "".join(f"| **VO-J-{n:03d}** | no clause, before the boundary | **PLANNED** |\n"
+                       for n in range(1, LEDGER_CHECK_FROM))
+    lc_ledger = "**Next EF ID: `EF-001`**\n"
+
+    def lc_at(verifies, suffix=""):
+        """The boundary row (VO-J-089, or VO-J-089b with a suffix) with that Verifies text."""
+        return f"| **VO-J-{LEDGER_CHECK_FROM:03d}{suffix}** | {verifies} | **PLANNED** |\n"
+
+    lc_ok = lc_at("q. *Ledger check:* none")
+    for label, rows, want_fail in (
+            ("check 12, rows below the boundary have no clause, the boundary row has it "
+             "— MUST BE CLEAN", lc_ok, False),
+            ("check 12, the row AT the boundary has no clause — MUST FAIL",
+             lc_at("q. no clause"), True),
+            ("check 12, the row at the boundary has the clause in lower case — MUST BE CLEAN",
+             lc_at("q. ledger check: none"), False),
+            ("check 12, the clause is worded `ledger: EF-1` — MUST FAIL",
+             lc_at("q. ledger: EF-1"), True),
+            ("check 12, the clause sits in another cell, not Verifies — MUST FAIL",
+             lc_at("q. | ledger check"), True),
+            ("check 12, a suffixed row at the boundary has the clause — MUST BE CLEAN",
+             lc_ok + lc_at("q. *Ledger check:* none", "b"), False),
+            ("check 12, a suffixed row at the boundary has no clause — MUST FAIL",
+             lc_ok + lc_at("q. no clause", "b"), True)):
+        flip_cases.append((label, lc_head + lc_below + rows + lc_tail, lc_ledger, want_fail))
     for label, vo_text, ledger_text, want_fail in flip_cases:
         with tempfile.TemporaryDirectory() as folder:
             reg_path = os.path.join(folder, QUEUE_REGISTER_NAME)
@@ -1397,6 +1476,8 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
     # --- 11: every ledger entry naming a VO row is named by that row ------------
     if set(counters) & set(SUBSERIES_ROOTS):
         viol.extend(ledger_flip_violations(reg, blocks, say))
+        # --- 12: a VO-J row from VO-J-089 on records a ledger check ---------------
+        viol.extend(ledger_check_violations(blocks, say))
 
     # --- 6: no allocated ID went silent -----------------------------------------
     # Per series, so an F gap is never masked by a G that happens to share a number.
@@ -1499,7 +1580,7 @@ def _audit_register(register, archive_paths, quiet=False, sweep_rev=None,
     order = ["sweep-lost-content", "duplicate-id", "counter-behind", "no-counter",
              "no-entries", "unknown-class", "unknown-outcome", "declared-unallocated-but-live", "id-went-silent", "dangling-archive", "no-status", "closed-but-live",
              "ledger-unreadable", "ledger-names-unparsed-row", "ledger-entry-not-in-row",
-             "status-disagrees-with-body", "orphaned-section", "section-scope-drift",
+             "no-ledger-check", "status-disagrees-with-body", "orphaned-section", "section-scope-drift",
              "status-hygiene"]
     for kind in order:
         hits = [v for k, v in viol if k == kind]
