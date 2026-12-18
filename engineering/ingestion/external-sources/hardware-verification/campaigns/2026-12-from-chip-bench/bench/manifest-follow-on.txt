@@ -1,0 +1,46 @@
+# Follow-on: twelve programs, fourteen loads, one unattended run on the bare board (USB only).
+#
+# Run it as the FIRST command after a power-cycle of the board:
+#   bash run-bench.sh manifest-follow-on.txt -p <serial>
+# Sources are in the follow-on campaign's own folder, ../../2026-12-from-chip-follow-on/tests/. Each was reviewed to
+# READY in that campaign's rig-review/<BV>.md, and the twelve together in its rig-review/WHOLE-SET-AUDIT.md.
+#
+# Each line is: <source> <timeout-s> <expect> [nodebug@<baud>]. Three fields: built with pnut-ts -d. A nodebug@
+# line: built without -d, and read as plain serial text at that rate.
+#
+# No "# wire:" lines (the runner refuses nodebug@ lines in a wired manifest, and no program needs a wire). The P0-P2
+# wire may stay fitted: no program touches P0-P3. Pins in use are P4-P17 and P20-P23; no two programs share a pin.
+# BV-26-0 and BV-26 also drive P62, the report line.
+#
+# Timeouts: each is the hang limit in that program's header (HOW TO RUN), which also covers the download.
+#
+# Order:
+#   BV-25 first, three loads in a row: its first load reads pins P20-P23 as the power-up and the loader's resets left
+#         them, the second and third read what the load before left. A stop inside these three lines is not resumed
+#         with --from: power-cycle the board and run the whole manifest again.
+#   BV-20 to BV-24, then BV-16 and BV-19: any order would do.
+#   BV-26-0 before BV-26: it shows that the headless terminal sees plain serial text. If it ends without END, BV-26's
+#         line is judged the same way and is expected to end without END too.
+#   BV-17 and BV-18 last: an engine in each may run on into hub RAM and take cog 0 with it. Last, a bad outcome costs
+#         only its own line.
+# A runner PASS means the program reached its end line, not that it measured; the verdict is read from the log.
+#
+# BV-25, the ADC modes: loads 1, 2 and 3.
+../../2026-12-from-chip-follow-on/tests/test-bv-25-adc-fresh.spin2 60 END
+../../2026-12-from-chip-follow-on/tests/test-bv-25-adc-fresh.spin2 60 END
+../../2026-12-from-chip-follow-on/tests/test-bv-25-adc-fresh.spin2 60 END
+# The smart-pin programs, P4 to P17.
+../../2026-12-from-chip-follow-on/tests/test-bv-20-async-2.spin2 120 END
+../../2026-12-from-chip-follow-on/tests/test-bv-21-output-timing-2.spin2 120 END
+../../2026-12-from-chip-follow-on/tests/test-bv-22-ack-and-survival.spin2 90 END
+../../2026-12-from-chip-follow-on/tests/test-bv-23-sync-io.spin2 60 END
+../../2026-12-from-chip-follow-on/tests/test-bv-24-timeout.spin2 30 END
+# The programs that use no pin.
+../../2026-12-from-chip-follow-on/tests/test-bv-16-cog-core-2.spin2 60 END
+../../2026-12-from-chip-follow-on/tests/test-bv-19-hub-loaded.spin2 180 END
+# The two programs with no DEBUG, the check of the report path first.
+../../2026-12-from-chip-follow-on/tests/test-bv-26-0-nodebug-canary.spin2 10 END nodebug@2000000
+../../2026-12-from-chip-follow-on/tests/test-bv-26-nodebug.spin2 10 END nodebug@2000000
+# The two that may run wild.
+../../2026-12-from-chip-follow-on/tests/test-bv-17-ret-push-pop.spin2 10 END
+../../2026-12-from-chip-follow-on/tests/test-bv-18-lut-end-2.spin2 10 END

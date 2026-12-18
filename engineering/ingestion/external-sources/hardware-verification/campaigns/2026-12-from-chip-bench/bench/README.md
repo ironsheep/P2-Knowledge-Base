@@ -23,7 +23,9 @@ bash run-bench.sh manifest-group-a.txt -p <serial>
 bash run-bench.sh manifest-group-b.txt -p <serial>
 ```
 
-The reruns use `manifest-rerun-b.txt` and `manifest-rerun-a.txt` the same way.
+The reruns use `manifest-rerun-b.txt` and `manifest-rerun-a.txt` the same way. The follow-on campaign's programs
+run from here too, with `manifest-follow-on.txt`, after a power-cycle of the board; its run sheet is
+`../../2026-12-from-chip-follow-on/RUN-SHEET.md`.
 
 Options:
 

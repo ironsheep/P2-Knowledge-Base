@@ -457,7 +457,7 @@
        after 100 ms "=== END ===" as its last line; it then idles.  Hang limit 120 s.  Worst case without a
        hang: the run budget, 90 s of CT (tested before every run; a run in flight adds at most one 100 ms
        engine wait), then a RIG FAIL line and the arms whose rows all ran, the rest NO VERDICT; with the
-       download (36,171 bytes, about 2 s) and the report (under 1 s), about 95 s.  The first engine that does
+       download (36,119 bytes, about 2 s) and the report (under 1 s), about 95 s.  The first engine that does
        not report stops the rows after 100 ms.  No "=== END ===" within 120 s = a hang; only this program is
        lost.  The runner's manifest line for this program needs a 120 s timeout.
     4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
