@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-774`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-775`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -418,6 +418,16 @@ Served: `language/spin2/symbols/streamer-symbols.yaml:438-441` (`X_ALT_ON`, `$00
 The batch is held (header); rewrite the version here when Stephen picks it.
 Served: `language/spin2/operators/op_oror.yaml` gives `||` as binary logical OR with no P1 note, and `language/spin2/operators/op_ABS.yaml` gives `ABS` with no mention of P1's `||`. The difference is served only at `language/spin2/concepts/operators.yaml:118` ("In P1 '||' was the Absolute Value operator. For absolute value on P2 use ABS.") and `:398` (the P1 migration table), which a lookup of `||` or of absolute value does not return. Spin2 v55: `||, OR` "Logical OR (x <> 0 OR y <> 0, returns 0 or -1)", priority 15 (`sources/spin2-v55/spin2-v55-text-2026-11-27.txt:2337-2342`); `ABS x` "Absolute value", priority 2 (`:1991-1996`). P1 Manual v1.2: "Absolute Value '||'" (`sources/p1-propeller-manual-v1.2/p1-propeller-manual-v1.2-layout-text.txt:5417`). Compiled 2026-12-16 with pnut-ts 1.55.13: `a := ||b` fails with `error:Expected an expression term (m172)`; the control `a := ABS b` compiles. So P1 habit fails at compile time, not silently; the cost is a code generator that does not know why. Class search: `grep -rn -F '"||"' deliverables/ai/P2` (`op_oror.yaml`, `precedence.yaml:62`, `concepts/operators.yaml:116`; `taqoz-forth.yaml:395,534` are Forth words, not Spin2).
 **Proposed correction:** `op_oror.yaml`: add "In P1 Spin, `||x` was unary absolute value; in Spin2 `||` is binary logical OR and absolute value is `ABS x`. A P1-style `||x` does not compile." and `related: language/spin2/operators/op_ABS.yaml`. `op_ABS.yaml`: add "P1 Spin wrote absolute value as `||x`; in Spin2 that is a compile error" and the alias "P1 ||".
+
+---
+
+## Found by the BV-23 rig review (2026-12-18) — F-774
+
+### F-774 — the Clocked bit (`P_SYNC_IO`, M[8]) is served without saying that the documents draw a register on the output and on the input — `CONFIRMED` (an omission; found 2026-12-18)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+Served: `architecture/pin-drive-configuration.yaml:116-125` (`in_out_sampling`) gives "Live" and "Clocked" with the Datasheet's footnotes; `language/spin2/symbols/spin2-builtin-symbols-complete.yaml:647-658` gives "Select synchronous I/O". Neither says which paths are registered. Evidence: Silicon Doc v35 p. 78, "Logic, Clocked" (`sources/silicon-doc/assets/images-20260706/P2-Silicon-Doc-v35-Part4_page07_render.png`), and the Hardware Manual's copy (`sources/p2-hardware-manual/assets/images-p2-hardware-manual-20260824/fig-11.png`) draw one D flip-flop on CLK between OUT (after the M6 inverter) and DRIVE, and one between the receiver (after the M7 inverter) and IN; p. 79 draws the same for adjacent-pin input and Schmitt. DIR's path has none. Both figures read 2026-12-18. The published I/O and Smart Pins User Guide names the input side only (`part-1-fundamentals/chapter-02-enhanced-direct-io.md:344-347`).
+**Proposed correction:** both YAML files: "With the bit set, the output is registered on the system clock before the driver and the input is registered before IN; DIR is not registered." The cost in clocks comes from the bench (EF-364, EF-362, VO-J-181), not from the figure. The guide takes the same wording at its next release.
 
 ---
 
