@@ -4046,7 +4046,7 @@ Campaign [2026-11 — evidence trust](campaigns/2026-11-evidence-trust/README.md
 *Result:* `LAD tap 3: cells 32, out of band 0 edges, another c 0 edges, CAR failed 0 cells: MODEL HOLDS, c = 4 mod 8` … `LAD tap 7: cells 256 … MODEL HOLDS, c = 4 mod 128`; `MODEL taps 1..7 … HOLDS FOR TAPS 1..7, c = 4 (c mod 128 = 4, taken in -64..63; frame: the GETCT after the DRVH; target frame c + delta = 10)`; raw `RAW #69 LAD f0 L0 T3 ph5 … psi 3 | lag 15 15 15 15`, `RAW #544 LAD f0 L3 T7 ph64 … psi 70 | lag 1016`.
 
 ### EF-245 · The model of EF-244, with c = 4 fixed at taps 1..7 and not refitted, predicts filt0's capture lag at every tested tap from 8 to 22 to within one sample (K = 2^(T−7) clocks): at taps 8, 9, 11, 12, 13, 15, 16, 17, 18, 20 and 21 for 2 flip-flops and at taps 10, 14, 19 and 22 for 2, 3, 5 and 8 flip-flops; at each tap c is fixed to the clock, since a cell pair one clock apart across the wrap (ψ = P/2 − c and P/2 − c + 1, the least and the greatest lag) was placed in the tap's cells and no other c residue fits — `CONFIRMED`
-*KB:* as EF-244.
+*KB:* as EF-244: `architecture/smart_pins.yaml`; `architecture/streamer/pin-capture.yaml`.
 *Kind:* characterization · boundary-map
 *Relation to the documents:* silent (as EF-244).
 *Extends:* EF-225, whose *not tested* "taps 8-31 with a model verdict" is closed for the taps listed; taps 23..31 stay untested.
@@ -4347,7 +4347,7 @@ Source references in this section: `S:n` is the line n of `campaigns/2026-12-fro
 Source references in this section: `S:n` is the line n of `campaigns/2026-12-from-chip-bench/tests/test-bv-15-pad-analog-jumpered.spin2` as committed in `8986c5e37` (the re-run's version); `L<n>` is the line n of `campaigns/2026-12-from-chip-bench/bench/logs/headless_261215-163856.log`; `R1:L<n>` is the line n of `headless_261215-160516.log` (the first load, EF-252 .. EF-257); `SD:`, `DS:` and `HM:` are the Silicon Doc, the Datasheet and the Hardware Manual text files under `engineering/ingestion/sources/`. The first load's arm TH was VOID (its finder legs failed); this load's program fixed the finder (design S:65-106) and is the first to give arm TH a verdict.
 
 ### EF-258 · With P0's 990 ohm DAC swept 0 to 255 to 0 through one wire and P2 reading its own pad in Pin Schmitt (`P_SCHMITT_A`, DIR low), P2's IN first read high at DAC code 163 on the rising sweep and last read high at code 88 on the falling sweep, a hysteresis of 75 codes (about 0.29 of the pin group's VIO nominal; 74 to 76 codes at the one-code resolution of each trip), the same to the sixteenth of a code in 3 of 3 runs, while Pin Logic, Pin > D and Pin > Adj read the same sweep with no rising-against-falling difference — `CONFIRMED`
-*KB:* `architecture/io_pin_timing.yaml` (`input_logic_threshold_Vih`, `not_stated_by_any_source`, lines 207-212: "Schmitt-trigger switching thresholds, and hysteresis in millivolts ... the hysteresis they produce is not documented"); `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`p_schmitt_a`, line 985, "Schmitt trigger A → IN, output OUT"); `architecture/pin-drive-configuration.yaml` (line 98, the logic / Schmitt / comparator mode family). Search at filing 2026-12-15 over `deliverables/ai/P2`: `hysteresis` matches `io_pin_timing.yaml` only (the statement above); `Schmitt` matches the symbol and pin-drive pages, smart-pin mode lists, two application-note and OBEX mentions of using the mode, and board pages' LED buffers; none states a Schmitt trip point or a hysteresis.
+*KB:* `architecture/io_pin_timing.yaml` (`input_logic_threshold_Vih`, `not_stated_by_any_source`, lines 207-212: "Schmitt-trigger switching thresholds, and hysteresis in millivolts ... the hysteresis they produce is not documented"); `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`p_schmitt_a`, line 985, "Schmitt trigger A → IN, output OUT"); `architecture/pin-drive-configuration.yaml` (line 98, the logic / Schmitt / comparator mode family). Search at filing 2026-12-15 over `deliverables/ai/P2`: `hysteresis` matches `architecture/io_pin_timing.yaml` only (the statement above); `Schmitt` matches the symbol and pin-drive pages, smart-pin mode lists, two application-note and OBEX mentions of using the mode, and board pages' LED buffers; none states a Schmitt trip point or a hysteresis.
 *Kind:* characterization
 *Relation to the documents:* silent. `DS:1103` and `DS:1104` list the Pin Schmitt modes and `DS:2163` gives one input logic threshold band (Vxxyy x 0.3 / 0.5 / 0.7); neither gives a Schmitt trip point or a hysteresis (VO-J-173's search of 2026-12-06, terms threshold, comparator, Schmitt; the filing search above). Ledger check: no EF reads a pad threshold. Both measured trips, 0.345 and 0.639 of VIO nominal (88 and 163 of 255), lie inside the 0.3 to 0.7 band `DS:2163` gives for the logic threshold; that is an observation, not a conformance claim (the band is not a statement about the Schmitt mode). Lead: from-Chip hint g1 `pad_input_thresholds` asked the question; named as the lead, not as agreement.
 *Applicability:* Rev C P2, one board (P2 Edge/Eval, from the operator and the run sheet; N = 1), one bare wire P0 to P2 and nothing else on P0 to P15, 200 MHz from the 20 MHz crystal; VIO not measured (the unit is a DAC code of P0's 990 ohm DAC, 1 code = VIO / 255 nominal, whose linearity and offset are unstated; the DR rows of the same load give 3,908.6 ppm of the group's span per code against the nominal 3,921.6); `pnut-ts` v1.55.13 `-d`; built binary `build/test-bv-15-pad-analog-jumpered.bin`, 48,103 bytes, SHA-256 `525c3dd432f1feefcd827fa40e0480695556aaf01243d148ce1497eb2b3b4b4a` (the container file `bench/build/test-bv-15-pad-analog-jumpered.bin`; the log carries name and size only; not rebuilt); loaded to RAM by `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`); source `campaigns/2026-12-from-chip-bench/tests/test-bv-15-pad-analog-jumpered.spin2` at commit `8986c5e37`; log `campaigns/2026-12-from-chip-bench/bench/logs/headless_261215-163856.log`, 2026-12-15 16:38.
@@ -4388,7 +4388,7 @@ Source references in this section: `S:n` is the line n of `campaigns/2026-12-fro
 *Result:* `VERDICT g1-thr PD: OFFSET-CONSTANT (U - level spread <= 2 codes in every run); level $0000_0040 U - level per run 0.00 0.00 0.00; level $0000_0080 U - level per run 0.00 0.00 0.00; level $0000_00C0 U - level per run 0.00 0.00 0.00` (L167); PC pin-to-pin (L168) the same; raw `PD Pin > $40: | run 1 U 64.00 Dn 64.00 ends 0/16/16/0 band 0/0 cross 1/1 sum 6144 | ...` (L145).
 
 ### EF-260 · BV-15 second load: every arm that has an entry repeated its class. The second load of the same wire and board, 33 minutes later with a different binary, gave the same verdicts as EF-252, EF-253, EF-254, EF-256 and EF-257 in every row (DO SAMPLES-PIN; DR AT-NOMINAL x 4; DF IN-DS-BAND x 4; AR LOADS x 5; ST RETURN-WITHIN-W x 4), with four of those entries' ranges wider when pooled and two full-scale shifts larger than the spread within a load — `CONFIRMED`
-*KB:* as the extended entries (none states these; EF-252 .. EF-254, EF-256 and EF-257 list the pages).
+*KB:* as the extended entries, EF-252 .. EF-254, EF-256 and EF-257, which list the lines (none states these): `language/spin2/symbols/spin2-builtin-symbols-complete.yaml`; `application-notes/p2an003-dac-analog-signal-generation.yaml`; `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml`.
 *Kind:* characterization (a second load of the same arms)
 *Relation to the documents:* as the extended entries: EF-252 agrees with `DS:1116` ("ADC, Pin 1x"); EF-253 and EF-254 agree with `DS:1116` to `DS:1119` over `DS:2161` in nominal ohms and fractions of the span; EF-256 and EF-257 are silent. Nothing changes.
 *Extends:* EF-252, EF-253, EF-254, EF-256 and EF-257, together. Each is a result of the first load (`headless_261215-160516`, `.bin` 45,615 bytes); this entry is the second load's reading of the same arms. They are extended, not superseded, and are not edited; where a range below is wider than the one an entry states, the wider range is this entry's pooled reading. EF-255 (arm SN) is not extended here.
@@ -4427,7 +4427,7 @@ Source references in this section: `L<n>` is the line n of the log named in the 
 *Result:* old 0, new 1 (test60); old 200, new 200 (test61); old 0, new 1 (test62); old 305, new 305 (test63).
 
 ### EF-262 · A running NCO pin counted 200 IN events in 100 ms; after `WRPIN #0` with no DIR cycle it counted 0 — `CONFIRMED`
-*KB:* `language/pasm2/wrpin.yaml`; `language/pasm2/pinclear.yaml` (`pinclear.yaml:18`, `:31`, `smart_pins.yaml:37-38` are the lines register F-701 names).
+*KB:* `language/pasm2/wrpin.yaml`; `language/spin2/methods/pinclear.yaml` (`pinclear.yaml:18`, `:31`, `smart_pins.yaml:37-38` are the lines register F-701 names).
 *Kind:* conformance
 *Relation to the documents:* agrees with Titus cross-audit RA-06 as the replaced entry states; no other document statement is tested.
 *Supersedes:* EF-012 (void: its rig ran on P32).
@@ -4672,7 +4672,7 @@ Source references in this section: `S:n` is the line n of `campaigns/2026-12-fro
 *Result:* `01010001000` ×3 on OBL1, OBL3, OBF1, OBS1, OBB1; OBCS `00000011` ×3; OBCP `01010101` ×3.
 
 ### EF-278 · On P1, with cog 0 and one engine cog each setting their own DIR and OUT, the own-OUT selector read 1 in states {3, 7, 11, 12, 13, 14, 15} of 16, in 3 of 3 runs; none of the four pre-registered models gives this, and it equals "each cog's DIR AND OUT, ORed over the cogs", a model formed after the reading (lower confidence) — `CONFIRMED`
-*KB:* as EF-277 (register F-746 names the pages).
+*KB:* as EF-277 (register F-746): `language/spin2/symbols/spin2-builtin-symbols-complete.yaml`; `language/pasm2/wrpin.yaml`; `architecture/smart_pins.yaml`; `architecture/io_pin_timing.yaml`.
 *Kind:* characterization
 *Relation to the documents:* silent (as EF-277).
 *Applicability:* as EF-277 (log L265-L267, L283); P1, float drive, Pin Logic, writes by `DIRA`/`OUTA` (cog 0) and `DIRC`/`OUTC` (engine); the engine's cog number is not logged.
@@ -4685,7 +4685,7 @@ Source references in this section: `S:n` is the line n of `campaigns/2026-12-fro
 *Result:* `0001000100011111` ×3 (OBD); `01` ×3 (OBDC).
 
 ### EF-279 · BV-15 third load: every arm that has an entry repeated its class — DO, DR, DF, AR, PS, PD, PC and ST — with the TH rows identical to the sixteenth across three loads; ranges widen (DR to −1.79 … +2.27 %, DF 990R maximum 999,249 ppm and 600R maximum 609,764, AR at 1x, 3.16x and 31.6x); the R1 to R2 shifts in DO d0, 600R full scale and AR 100x persisted; ST 10x ran at lent code 128, not 127, a different condition — `CONFIRMED`
-*KB:* as EF-252 .. EF-259 (none states these).
+*KB:* as EF-252 .. EF-259, which list the lines (none states these): `language/spin2/symbols/spin2-builtin-symbols-complete.yaml`; `application-notes/p2an003-dac-analog-signal-generation.yaml`; `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml`; `architecture/io_pin_timing.yaml`.
 *Kind:* characterization (a third load of the same arms)
 *Relation to the documents:* as the extended entries.
 *Extends:* EF-252, EF-253, EF-254, EF-256, EF-257, EF-258 and EF-259. They are extended, not superseded, and are not edited; where a range below is wider than one an entry states, the wider range is this entry's pooled reading. EF-260 already widened DR's low end to −1.8 %. EF-255 is superseded by EF-276, not extended here.
@@ -5010,7 +5010,7 @@ Source references in this section: `L<n>` is the line n of the log named in the 
 *Result:* `VERDICT g1-hub_fifo: DELAYED` (L104); `… extent: NOT-ENDED` (L105); `… source: FIFO-PULL` (L106).
 
 ### EF-303 · With the streamer running on an immediate command (`XINIT $7001_FFFF`, same rate, no FIFO data), no single `RDLONG` at any k = 0..127 and no 64-long block at any of 8 phases was delayed against the FIFO-idle cells: the delays of EF-302 need the FIFO pulled — `CONFIRMED`
-*KB:* as EF-302.
+*KB:* as EF-302: `language/pasm2/concepts/setq_block_ops.yaml`; `architecture/hub.yaml`; `architecture/fifo.yaml`; `language/pasm2/xinit.yaml`.
 *Kind:* characterization (support for EF-302, the control that names its source)
 *Relation to the documents:* silent. One immediate command (D[31:28] = %0111), one streamer rate, no FIFO data; a different non-FIFO command could differ and the arm runs none.
 *Applicability:* as EF-302.
@@ -5179,7 +5179,7 @@ Source references in this section: `L<n>` is the line n of the log named in the 
 *Result:* `VERDICT g2-10 RFBYTE value: AT-j - the value equals the buffer's bytes at the op's own address + j, j = 8, in every run`, and the same for `RFWORD`, `RFLONG`, `RFVAR`.
 
 ### EF-316 · In the runs of EF-315 the instructions after the op did not all run: zone A trace 0 only (`RFBYTE`, `RFWORD`, `RFVAR`), or all traces but trace 1 (`RFLONG`) — `CONFIRMED`
-*KB:* as EF-315.
+*KB:* as EF-315: `language/pasm2/rfbyte.yaml`; `language/pasm2/rfword.yaml`; `language/pasm2/rflong.yaml`; `language/pasm2/rfvar.yaml`; `language/pasm2/concepts/cog_hub_execution.yaml`.
 *Kind:* characterization (support for EF-315)
 *Relation to the documents:* as EF-315. The mechanism is not measured: the masks fit "the op took bytes from the instruction stream" (`RFLONG`'s missing trace is exactly trace 1, whose bytes it returned), and the program does not rank that against another cause that also removes the traces. "Long-aligned" in the verdict text is the program counter (IRET1 mod 4), not the stream's alignment.
 *Applicability:* as EF-315.
