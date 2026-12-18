@@ -1,0 +1,1198 @@
+'' =============================================================================
+''
+''   File....... test-bv-26-nodebug.spin2
+''   Purpose.... What a failing LOCKNEW leaves in D, on SILICON, in a build with no debugger: VO-J-184.  Six states
+''               of the full lock pool, read in two cogs, with lock 15 handed to either cog and held or not.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  The instruction under test is LOCKNEW D {WC} when all 16 locks are already allocated.  The documents tie D's value
+  to a lock being free: "If an unallocated lock is available, that lock's number will be stored in the D register",
+  and C = 1 "indicates that all locks are already allocated" (silicon-doc-text.txt:3684; the Hardware Manual, HM:631,
+  says the same).  The instruction table sets no condition: "D will be written with the LOCK number (0 to 15).  C = 1
+  if no LOCK available." (CSV:268); read literally, a D left unchanged or above 15 after a failure disagrees with it.
+  What D holds when C = 1 is stated in none of them, text or figure (the image catalogs of the Silicon Doc, Hardware
+  Manual and datasheet list no picture of the locks).
+  EF-298 measured it in one state: with locks 0..14 taken by the test and lock 15 allocated by the debugger, D read
+  $0000_000F over a preset.  $F is also lock 15's number, and COGINIT's documented failure value (SD:383-386), so
+  that run cannot say whether $F means "no lock" or names the lock the debugger has.  Code that takes D = $F for "no
+  lock" is right or wrong by this.
+  A DEBUG build always has lock 15 allocated (spin2-v55-text.txt:926; EF-218, EF-298), so this program is built
+  WITHOUT -d and reports as plain serial text on P62.
+  What changed from EF-298's rig: no debugger; who was handed lock 15, which lock was handed out last, and whether
+  lock 15 is held (LOCKTRY) are each set by the program; two presets, each the other's complement, so every bit of D
+  shows whether it was written; the failing LOCKNEW runs in the cog that was handed lock 15 and in one that was not;
+  the form without WC is read as well.
+  A hint from outside the documents gives a value for D; it is a lead only, and no outcome below rests on it or is
+  preferred (AUTHORITATIVE-SOURCES.md:534, :543).  The classes are the register row's own.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-184  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:240):
+              every arm answers it
+    F-751     engineering/operations/P2KB-CORRECTION-FINDINGS.md (:257): the LOCKNEW pages say nothing of D on
+              failure; its wording waits for this run
+    EF-298    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md (:4947): the
+              reading above
+    EF-218    (:3333) a lock's number stays allocated when its cog stops
+    EF-299    (:4960) another cog's LOCKREL D WC while the lock is held reads C = 1 and D = the holder's id
+    EF-113    (:2009) COGINIT resets DIR and OUT
+    EF-085    (:1463) its program reported through P62 in this mode and at this rate
+    Documents: engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt (SD).  SD:3674 the pool of 16; SD:3684
+              LOCKNEW; SD:3686 "Any cog can return an allocated lock, even if it wasn't the cog that allocated it";
+              SD:3688 LOCKTRY; SD:3698 LOCKRET ends a hold; SD:3700 LOCKREL WC as a query; SD:286 a cancelled
+              instruction passes through the pipeline without executing; SD:3797, :4714 P62's output in reset;
+              SD:4707 the busy flag.
+              engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text.txt (HM): :395 a cancelled
+              instruction does not execute; :631 LOCKNEW.
+              engineering/ingestion/sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+              (CSV, by file line): 268 LOCKNEW, 269 LOCKRET, 270 LOCKTRY, 271 LOCKREL, 58 TESTB, 417 WRC, 266 COGID.
+              engineering/ingestion/sources/spin2-v55/spin2-v55-text.txt: :544 RQPIN()'s bit 31 is C; :926 above.
+              engineering/ingestion/external-inputs/source-code/spin-interpreter/v55/Spin2_interpreter.spin2: its
+              only LOCK instructions (:1107, :1108, :1124, :1128, :1132) serve the Spin2 LOCK methods; none runs at
+              start-up.
+
+  THE RIG COMMON TO EVERY ARM
+    Two cogs, A and B, run one small PASM program (eng).  Each waits for a command in its own hub block, does ONE
+    lock instruction, writes back D and C, and waits again.  Cog 0 sends one command at a time and waits for its
+    answer before the next, so no two lock instructions ever overlap, and it keeps the record of which locks the
+    program was handed.  Cog 0 itself executes no lock instruction, except to return recorded locks after a failure.
+    Every LOCKNEW in the program, the succeeding ones, the cancelled ones and the failing ones, is the same long of
+    eng: 'if_z LOCKNEW e_d WC' (or its twin without WC), with D and C preset by the command and Z from the command
+    (1 = run, 0 = condition false).
+    Presets: PA = $5A5A_0B0B and PB = $A5A5_F4F4 = !PA.  Neither is 0..15, and no bit is the same in both.
+    RUNS = 3, with two fresh cogs each.
+
+    THE POOL AT THE START IS READ, NOT ASSUMED.  No source says what a chip reset does to the pool, and the board's
+    flash image, a DEBUG program, ran before the download.  So in each run A first takes locks until LOCKNEW reads
+    C = 1, and reads the failing LOCKNEW once more with C preset 0 (the AS FOUND line: how many, in what order, which
+    were missing, and what D held).  A lock that was not handed out while LOCKNEW reads C = 1 is allocated (SD:3684),
+    and no cog but this program's three is running (checked first), so nobody uses it.  A returns each such lock by
+    name (SD:3686) and takes it again with LOCKNEW, which must hand out that very number, the only free one.  After
+    that all 16 are the program's own, whatever was found, and every arm starts from there.  A lock taken over is the
+    last one handed out before arm F, so on a chip whose D follows that lock F's rows can differ from run to run; its
+    verdict line then says that D was the lock handed out last in every row.
+    If a missing lock cannot be taken over, every arm's pool control fails: NO VERDICT, and the AS FOUND line is
+    still printed.
+
+  ARMS  (one question each: what does a failing LOCKNEW leave in D in this state of the pool?)
+    In every arm all 16 locks are allocated to the program.  No source says in what order LOCKNEW hands locks out, so
+    an arm that needs lock n handed to a certain cog returns n while the other 15 stay taken: n is then the only
+    lock LOCKNEW can give.
+      F    all 16 handed to cog A.  Not held.  (the row's first case)
+      O    lock 15 handed to cog B, last; the other 15 are A's.  Not held.  (the row's second case)
+      L0   as O, then lock 0 returned and handed to A: the last lock handed out is 0, and 15 is B's.  Not held.
+      L6   as L0, then lock 6 returned and handed to B: the last is 6.  Not held.
+      H15  as L6, and B holds lock 15 (LOCKTRY).
+      H6   as L6, and B holds lock 6; lock 15 is allocated and not held.
+    In each state the failing LOCKNEW runs in A and then in B: WC with PA, WC with PB, no WC with PA, no WC with PB,
+    C preset 0 each time.  The states follow one another in that order in each run.  Every arm ends with its + leg,
+    which hands lock 9 to A, so in H15 and H6, which hand no lock out themselves, the last lock handed out is 9; the
+    first line of each arm prints it.
+
+    CLASSES  (pre-registered; judged on the WC form, over both cogs, both presets and all runs)
+      D-F          D = $0000_000F in every row.
+      D-UNCHANGED  D = its preset in every row, PA and PB.
+      D-OTHER      neither; the value is printed.  If it is one value in every row the verdict says so and whether
+                   it equals the number of the lock handed out last in every row.
+      INCONCLUSIVE the rows of the arm fall in different classes (the raw lines show which).
+      NO VERDICT   a leg or a control failed, or a run did not finish.
+    SUB-READING  the same classes for the form without WC, at the end of the verdict line.  It has its own two legs;
+                 if one fails it reads "not read" and the arm's verdict stands.
+    OVER THE ARMS  (one line more, the WC form only)  D-F IN EVERY STATE | D-UNCHANGED IN EVERY STATE |
+                 D-OTHER IN EVERY STATE | DEPENDS ON THE STATE (each arm's class listed) | NOT JUDGED (an arm has
+                 no verdict or is INCONCLUSIVE; the other arms' verdicts stand).
+
+    WHAT THEY MEAN  (for the form with WC; the sub-reading says what the form without WC did)
+      D-F in every state   $F does not follow who was handed lock 15, which lock went out last, or whether 15 is
+                           held: after a failed LOCKNEW WC D = $F, with no debugger.  D alone still cannot tell
+                           a failure from the success that hands out lock 15; C does.
+      D-F in H15 only      D depends on lock 15 being held; with H6 reading 6, D names the held lock.
+      D-F in F or O only   with L0 reading 0 and L6 reading 6 (D-OTHER, "the lock handed out last"), D names the last
+                           lock handed out, and $F in EF-298 was lock 15's number.
+      D-UNCHANGED          in every state: EF-298's $F is not read without a debugger; code must test C, as D is
+                           stale after a failure.
+      D-OTHER              the value printed is what D holds; a value that follows the presets in some of its
+                           bits means that D was written in part.
+      any other pattern    stands as printed, state by state; no meaning is claimed for it beforehand.
+
+  LEGS, in every arm and run, in both cogs and both forms
+    + leg   the effect known present: lock 9 is returned, and the same LOCKNEW with a preset D and C preset 1 must
+            write 9 over the preset and, with WC, C = 0 (SD:3684).  It shows that a written D is seen, and that
+            the pool was full but for the lock returned.
+    - leg   the effect known absent: the same LOCKNEW with a false condition (SD:286, HM:395) must leave D at its
+            preset, PA and PB, and C at its preset, 0 and 1.  It shows that an unwritten D would be seen.
+  CONTROLS, in every arm and run
+    pool    the program's record holds all 16 numbers, each handed out by a LOCKNEW that read C = 0, none twice.
+    failed  every failing LOCKNEW with WC read C = 1 over its preset 0.
+    state   the lock the arm moves was handed to the cog the arm names, with the number the arm names; lock 15 is
+            with A in F and with B in every other arm; for H15 and H6 B's LOCKTRY read C = 1.
+    held    LOCKREL WC from A, which never holds a lock: C = 1 and D = B's id for the lock the arm holds; C = 0 for
+            lock 15 and lock 6 otherwise (SD:3700, EF-299).  The same query reads 1 in H15 and H6 of the same run, so
+            a hold would be seen.
+
+  GATE BASIS
+    + leg     SD:3684, CSV:268.            - leg      SD:286, HM:395.
+    pool      SD:3674, :3684.              failed     SD:3684, CSV:268 "C = 1 if no LOCK available".
+    state     SD:3684 (one lock free, so that one is given), SD:3686 (any cog may return it), SD:3688 (C = 1: taken).
+    held      SD:3688, :3698, :3700, EF-299.
+    Printed, never a gate (no source states it): the pool as found; the order LOCKNEW hands locks out in; D's value
+    on failure, which is the question; C after the form without WC; the last owner's id a query gives for a lock
+    that is not held.
+
+  Not excluded: all 16 locks are allocated whenever a LOCKNEW fails, so "a fixed value $F" and "the highest allocated
+  lock's number" give the same D in every case there is; no program can tell them apart.  Only pools in which this
+  program was handed every lock are read (after a lock found taken was taken over).  Cog A does every LOCKRET and
+  every query.  Each arm starts from the pool the arm before it left; the order of the arms is the same in every run.
+  One clock rate; cog execution only; hub phase is not swept.
+
+  POSSIBLE OUTCOMES OF THE PROGRAM
+    the classes above, one VERDICT line per arm and one over the arms;
+    RIG FAIL        a cog did not answer a command within 10 ms, an engine cog did not start, or a cog was found
+                    running that the program did not start: no further command or run is started.  An arm needs all
+                    3 runs, so each arm not read to the end of run 3 reads NO VERDICT, and its lines already printed
+                    stand as raw readings.  The arm it happened in prints what it has: $EEEE_EEEE and C 9 are
+                    commands not answered, and the FAILED legs and controls after them mean no more than that.
+    LOG TAIL LOST   the line "--- end of report: N lines above ---" is missing or cut short, or N differs from the
+                    report lines logged above it, counted from the "=== BV-26" title line on: text was lost, so no
+                    line of this log is trusted; run it again.
+    NO END          the hang limit passed.  If test-bv-26-0-nodebug-canary.spin2 also showed no END the report path
+                    is at fault, not this program: run it with the terminal's window open.  If the canary did end,
+                    this program stopped before its end or the transmitter's busy flag never cleared: the lines logged
+                    stand as raw readings, no verdict is taken, and it is run again.
+
+  ARM TABLE  (where each leg and control is judged in this file)
+    arm                       question                                  + leg line  - leg line  controls line
+    F, O, L0, L6, H15, H6     D after a failing LOCKNEW in that state   673         677         679, 731
+    (the six arms run through one routine, arm_run(); it judges each arm on that arm's rows only.  The form without
+    WC has its + leg on line 674 and its - leg on line 678.)
+
+  RIG  (BARE BOARD, NOTHING ATTACHED)
+    P62 only, the host's receive line, which every DEBUG program drives as well: an asynchronous transmitter, 8-N-1
+    at 2,000,000 baud, run by cog 0.  P63, P58..P61 and every bench pin are untouched.  No HUBSET.  No DEBUG.
+    What goes out first: P62 high for 1 s (the mode is written with DIR low and the output enabled, so the pin is
+    driven high from then on; no WYPIN comes before DIR goes high, so no character is queued), then CR LF to
+    end any unfinished line the terminal holds, then the title line.  No line starts with "Cog" or holds a backquote,
+    which the terminal would read as DEBUG output.
+    Cleanup: at a run's end A returns the 16 locks the program was handed, and both cogs stop themselves.  After a
+    failure cog 0 stops only the cogs COGINIT gave it and returns only the locks on its record; it names them.  A
+    lock taken by a command that was never answered is not on the record and can stay allocated, and so can a lock
+    found taken and not yet taken over.  A LOCKRET that ran but was never answered leaves its lock on the record, so
+    cog 0 returns that lock a second time; nothing is read after it.
+
+  HOW TO RUN
+    1. Compile WITHOUT -d:  pnut-ts test-bv-26-nodebug.spin2
+       (a -d build would lose lock 15 to the debugger; nothing in the report would then answer the row)
+    2. Load to RAM and listen at 2,000,000 baud:
+         pnut-term-ts --headless -r test-bv-26-nodebug.bin --end-marker "=== END ===" --timeout 10
+                      -p <serial> -b 2000000                               (one line)
+       or the campaign's bench runner with a manifest line ending "10 END nodebug@2000000".
+       Run test-bv-26-0-nodebug-canary.spin2 first: it shows that the headless terminal receives plain text.
+    3. Run time about 2 s after the download; 171 report lines, and one more for each lock found taken (13 before
+       the first run, 50 for each run, 8 for the verdicts).
+       The program ends with the line over the arms, "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.
+       Hang limit 10 s, counted by the terminal from its own start (port, flash image and download took about 1 s in
+       the logs held).  Waits: 1 s before the first character, and 10 ms at most for a command, after which nothing
+       more is started, so a failed run is no longer than a good one.  Only the transmitter's busy flag has no limit.
+    4. Size: .bin 13,460 bytes; the engine is 43 longs.  No DEBUG data.
+    5. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal; the bit time is 100 clocks.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  RUNS              = 3                 ' runs, each with two fresh engine cogs
+  OP_CLOCKS         = _clkfreq / 100    ' 10 ms: the limit for one command's answer, and for a cog to stop
+
+CON ' ---- Report Link ----
+  TX_PIN            = 62                ' the host's receive line; no other pin is used
+  BAUD              = 2_000_000
+  TX_MODE           = P_ASYNC_TX | P_OE
+  TX_X              = ((_clkfreq / BAUD) << 16) | 7     ' X[31:16] clocks per bit, X[4:0] = 8 bits - 1
+  TX_BUSY           = $8000_0000        ' RQPIN() bit 31 = C = the busy flag
+  STARTUP_MS        = 1000              ' idle high before the first character
+  GAP_MS            = 100               ' idle between the last report line and the marker
+  CR                = 13
+  LF                = 10
+
+CON ' ---- Engine Commands ----
+  ' one hub block per engine cog (its PTRA).  Cog 0 writes MB_OP last; the engine clears it last.
+  #0, MB_OP, MB_D, MB_F, MB_RD, MB_RC, MB_LONGS
+  #1, OP_HELLO, OP_NEW, OP_RET, OP_TRY, OP_REL, OP_QRY, OP_STOP
+  F_C               = %001              ' OP_NEW: C preset
+  F_RUN             = %010              ' OP_NEW: the condition is true (0: the LOCKNEW is cancelled)
+  F_NOWC            = %100              ' OP_NEW: the form without WC
+  RC_NONE           = 2                 ' the command gives no C
+  #0, ACT_A, ACT_B, ACTORS
+
+CON ' ---- Arms, Values and Classes ----
+  LOCKS             = 16
+  ALL_LOCKS         = $FFFF
+  PA_VAL            = $5A5A_0B0B        ' the two presets of D: complements, neither a lock number
+  PB_VAL            = $A5A5_F4F4
+  F_VAL             = $0000_000F
+  NOT_READ          = $EEEE_EEEE        ' a D the program did not get
+  C_NOT_READ        = 9
+  #0, ST_F, ST_O, ST_L0, ST_L6, ST_H15, ST_H6, ST_N
+  LK_TOP            = 15                ' the lock the question is about
+  LK_LOW            = 0                 ' arm L0's lock
+  LK_MID            = 6                 ' arms L6 and H6
+  LK_LEG            = 9                 ' the lock the + legs return and take
+  #0, DC_NONE, DC_F, DC_UNCH, DC_OTHER, DC_MIXED
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 480
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Engine Blocks & Pool Record ----
+  long mbox[MB_LONGS * ACTORS]
+  long actCog[ACTORS]                   ' the cog COGINIT gave each actor (negative = none)
+  long resD                             ' the last command's D and C
+  long resC
+  long rigStop                          ' a RIG FAIL happened: nothing more is started
+  long allocMask                        ' locks handed to this program and not returned
+  long topCog                           ' the cog lock 15 was handed to
+  long lastLock                         ' the lock handed out last, and to which cog
+  long lastCog
+  long bTwice                           ' a lock already on the record was handed out again
+
+VAR ' ---- One Arm's Rows (index: actor * 2 + preset) ----
+  long dWc[ACTORS * 2]                  ' failing, WC: D and C
+  long cWc[ACTORS * 2]
+  long dNo[ACTORS * 2]                  ' failing, no WC: D and C
+  long cNo[ACTORS * 2]
+  long nWc[ACTORS * 2]                  ' cancelled, WC: D and C
+  long ncWc[ACTORS * 2]
+  long nNo[ACTORS * 2]                  ' cancelled, no WC: D and C
+  long ncNo[ACTORS * 2]
+  long pWc[ACTORS]                      ' succeeding, WC: D and C
+  long pcWc[ACTORS]
+  long pNo[ACTORS]                      ' succeeding, no WC: D
+
+VAR ' ---- Over the Runs (index: arm) ----
+  long nRun[ST_N]                       ' runs in which the arm was read to its end
+  long nBad[ST_N]                       ' runs in which a leg or control failed
+  long nBadNo[ST_N]                     ' runs in which a leg of the form without WC failed
+  long kWc[ST_N]                        ' class over the rows
+  long kNo[ST_N]
+  long vWc[ST_N]                        ' the first row's D
+  long bSame[ST_N]                      ' every row's D equals it
+  long bLast[ST_N]                      ' every row's D equals the number of the lock handed out last
+
+VAR ' ---- Report State ----
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long lineCount                        ' report lines sent so far (the closing line states it)
+
+
+PUB main() | runIdx, armIdx
+'' Read the six arms in each of three runs, then print the verdicts.
+''
+
+' Local Variables:
+' @local runIdx - run
+' @local armIdx - ST_*
+
+  port_open()
+  waitms(STARTUP_MS)
+  put_nl()
+  linePos := 0
+  lineCount := 0
+  rigStop := FALSE
+  allocMask := 0
+  actCog[ACT_A] := actCog[ACT_B] := -1
+  repeat armIdx from 0 to ST_N - 1
+    nRun[armIdx] := nBad[armIdx] := nBadNo[armIdx] := 0
+    kWc[armIdx] := kNo[armIdx] := DC_NONE
+    bSame[armIdx] := bLast[armIdx] := TRUE
+  say(string("=== BV-26 nodebug: VO-J-184, D after a LOCKNEW that fails, no debugger in the build ==="))
+  say(string("plain serial on P62, 2000000 baud; no other pin; two engine cogs, one lock instruction at a time"))
+  print_predictions()
+  repeat runIdx from 0 to RUNS - 1
+    if rigStop
+      quit
+    ln_kd(string("--- RUN "), runIdx + 1)
+    ln_kd(string(" of "), RUNS)
+    say(string(" ---"))
+    if start_actors()
+      if pool_fill(runIdx)
+        repeat armIdx from 0 to ST_N - 1
+          arm_run(armIdx, runIdx)
+          if rigStop
+            quit
+    end_run()
+  say(string("--- VERDICTS ---"))
+  repeat armIdx from 0 to ST_N - 1
+    arm_verdict(armIdx)
+  all_verdict()
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The terminal stops on the "=== END ===" line, which is the last line the program
+' prints.  It can lose text it received just before the marker, so the report closes with a fixed line, then a
+' pause, then the marker: the fixed line logged whole shows the tail was logged whole, and the count it carries (the
+' report lines sent before it) shows no line above it was lost.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(GAP_MS)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' engine cogs
+' ---------------------------------------------------------------------------
+PRI cog_mask() : mask | idx
+' The running cogs among 1..7.
+'
+' @returns mask - bit n set = cog n running
+
+' Local Variables:
+' @local idx - cog
+
+  mask := 0
+  repeat idx from 1 to 7
+    if cogchk(idx)
+      mask |= 1 << idx
+
+PRI start_actors() : bOk | act
+' Start two fresh engine cogs and have each report its own id.
+'
+' @returns bOk - both run and answer, and no other cog 1..7 was running
+
+' Local Variables:
+' @local act - ACT_*
+
+  if cog_mask() <> 0
+    rigStop := TRUE
+    ln_s(string("  RIG FAIL: a cog 1..7 the program did not start is running (left running), mask "))
+    ln_bin(cog_mask(), 8)
+    ln_out()
+    return FALSE
+  longfill(@mbox, 0, MB_LONGS * ACTORS)
+  repeat act from ACT_A to ACT_B
+    actCog[act] := coginit(COGEXEC_NEW, @eng, @mbox[act * MB_LONGS])
+    if actCog[act] < 0
+      rigStop := TRUE
+      say(string("  RIG FAIL: no free cog for an engine cog"))
+      return FALSE
+  repeat act from ACT_A to ACT_B
+    if op(act, OP_HELLO, NOT_READ, 0) == FALSE
+      return FALSE
+    if resD <> actCog[act]
+      rigStop := TRUE
+      ln_kd(string("  RIG FAIL: an engine cog says it is cog "), resD)
+      ln_kd(string(", COGINIT said "), actCog[act])
+      ln_out()
+      return FALSE
+  bOk := TRUE
+
+PRI op(act, opCode, dVal, flagBits) : bOk | pBlk, startTick
+' Have one engine cog execute one command, and wait for its answer in resD and resC.
+'
+' @param act - ACT_*
+' @param opCode - OP_*
+' @param dVal - the D register's value before the instruction
+' @param flagBits - OP_NEW: F_*
+' @returns bOk - it answered; FALSE also when a RIG FAIL has happened before
+
+' Local Variables:
+' @local pBlk - the engine's block
+' @local startTick - CT when the command was sent
+
+  resD := NOT_READ
+  resC := C_NOT_READ
+  if rigStop
+    return FALSE
+  pBlk := @mbox[act * MB_LONGS]
+  long[pBlk][MB_D] := dVal
+  long[pBlk][MB_F] := flagBits
+  long[pBlk][MB_OP] := opCode
+  startTick := getct()
+  repeat while long[pBlk][MB_OP]
+    if getct() - startTick +> OP_CLOCKS
+      rigStop := TRUE
+      if linePos > 0                    ' a line was being built: send what it has
+        ln_out()
+      ln_kd(string("  RIG FAIL: cog "), actCog[act])
+      ln_kd(string(" did not answer command "), opCode)
+      say(string(" within 10 ms"))
+      return FALSE
+  resD := long[pBlk][MB_RD]
+  resC := long[pBlk][MB_RC]
+  bOk := TRUE
+
+PRI end_run() | act, startTick, lockId
+' End a run.  A returns the locks on the record and both engine cogs stop themselves.  After a RIG FAIL cog 0 stops
+' the cogs COGINIT gave it and returns the locks on the record itself.
+'
+
+' Local Variables:
+' @local act - ACT_*
+' @local startTick - CT when the wait for a cog to stop began
+' @local lockId - lock
+
+  repeat lockId from 0 to LOCKS - 1
+    if (allocMask >> lockId) & 1
+      give(ACT_A, lockId)
+  repeat act from ACT_A to ACT_B
+    op(act, OP_STOP, 0, 0)
+    if actCog[act] >= 0
+      startTick := getct()
+      repeat while cogchk(actCog[act]) and rigStop == FALSE
+        if getct() - startTick +> OP_CLOCKS
+          quit
+      if cogchk(actCog[act])
+        cogstop(actCog[act])
+        ln_kd(string("  (cog 0 stopped engine cog "), actCog[act])
+        say(string(")"))
+        rigStop := TRUE
+    actCog[act] := -1
+  if allocMask <> 0
+    ln_s(string("  (cog 0 returned the locks still on the record, 15..0: "))
+    ln_bin(allocMask, LOCKS)
+    say(string(")"))
+    repeat lockId from 0 to LOCKS - 1
+      if (allocMask >> lockId) & 1
+        lockret(lockId)
+    allocMask := 0
+
+' ---------------------------------------------------------------------------
+' the lock pool
+' ---------------------------------------------------------------------------
+PRI take(act, presetVal, flagBits)
+' One LOCKNEW in an engine cog, its result in resD and resC.  A lock it hands out goes on the record.
+'
+' @param act - ACT_*
+' @param presetVal - D before it
+' @param flagBits - F_C and F_NOWC as wanted (F_RUN is added)
+
+  if op(act, OP_NEW, presetVal, flagBits | F_RUN) == FALSE
+    return
+  if resD +> LK_TOP
+    return
+  if flagBits & F_NOWC                  ' C is only the preset here: a number already on the record is no new lock
+    if (allocMask >> resD) & 1
+      return
+  elseif resC <> 0
+    return
+  if (allocMask >> resD) & 1
+    bTwice := TRUE
+  allocMask |= 1 << resD
+  lastLock := resD
+  lastCog := actCog[act]
+  if resD == LK_TOP
+    topCog := actCog[act]
+
+PRI give(act, lockId)
+' One LOCKRET in an engine cog; the lock leaves the record.
+'
+' @param act - ACT_*
+' @param lockId - a lock on the record, or one shown to be allocated
+
+  if op(act, OP_RET, lockId, 0)
+    allocMask &= !(1 << lockId)
+
+PRI move(act, lockId) : bOk
+' Return one lock of a full pool, then have an engine cog take it again: the only lock LOCKNEW can then give.
+'
+' @param act - the engine cog it must be handed to
+' @param lockId - the lock
+' @returns bOk - LOCKNEW gave that lock, C = 0 over a preset 1
+
+  give(ACT_A, lockId)
+  take(act, PA_VAL, F_C)
+  bOk := resC == 0 and resD == lockId
+
+PRI pool_fill(runIdx) : bOk | idx, missMask
+' Have A take every lock the pool gives, print what was found, and take over any lock found allocated.
+'
+' @param runIdx - run
+' @returns bOk - the engine cogs answered (the pool itself is judged by each arm's control)
+
+' Local Variables:
+' @local idx - LOCKNEW count, then lock
+' @local missMask - locks not handed out
+
+  bTwice := FALSE
+  allocMask := 0
+  topCog := lastLock := lastCog := -1
+  ln_kd(string("  engine cogs: A = cog "), actCog[ACT_A])
+  ln_kd(string(", B = cog "), actCog[ACT_B])
+  if runIdx == 0
+    ln_s(string("; AS FOUND, LOCKNEW in A gave: "))
+  else
+    ln_s(string("; as the last run left it, LOCKNEW in A gave: "))
+  repeat idx from 0 to LOCKS
+    take(ACT_A, PA_VAL, F_C)
+    if resC <> 0
+      quit
+    ln_kd(string(" "), resD)
+  missMask := allocMask ^ ALL_LOCKS
+  take(ACT_A, PA_VAL, 0)
+  ln_kd(string(" ; then C "), resC)
+  ln_kh(string(" D "), resD)
+  ln_s(string(" (preset C 0 D $5A5A_0B0B); not handed out, 15..0: "))
+  ln_bin(missMask, LOCKS)
+  ln_out()
+  if resC <> 1
+    return rigStop == FALSE
+  repeat idx from 0 to LOCKS - 1
+    if (missMask >> idx) & 1
+      move(ACT_A, idx)
+      ln_kd(string("  lock "), idx)
+      ln_kd(string(" was allocated already: A returned it, and LOCKNEW in A then gave C "), resC)
+      ln_kh(string(" D "), resD)
+      ln_out()
+  bOk := rigStop == FALSE
+
+' ---------------------------------------------------------------------------
+' the arms
+' ---------------------------------------------------------------------------
+PRI arrange(armIdx) : bOk
+' Bring the full pool into an arm's state, from the state of the arm before it.
+'
+' @param armIdx - ST_*
+' @returns bOk - each step gave what the arm needs
+
+  case armIdx
+    ST_F:
+      bOk := TRUE
+    ST_O:
+      bOk := move(ACT_B, LK_TOP)
+    ST_L0:
+      bOk := move(ACT_A, LK_LOW)
+    ST_L6:
+      bOk := move(ACT_B, LK_MID)
+    ST_H15:
+      op(ACT_B, OP_TRY, LK_TOP, 0)
+      bOk := resC == 1
+    ST_H6:
+      op(ACT_B, OP_REL, LK_TOP, 0)
+      op(ACT_B, OP_TRY, LK_MID, 0)
+      bOk := resC == 1
+
+PRI holder_ok(qC, qD, bHeld) : bOk
+' A LOCKREL WC query from A against what the arm expects.
+'
+' @param qC - its C
+' @param qD - its D
+' @param bHeld - B holds the lock in this arm
+' @returns bOk - held by B and seen so, or not held and seen so
+
+  if bHeld
+    bOk := qC == 1 and qD == actCog[ACT_B]
+  else
+    bOk := qC == 0
+
+PRI arm_run(armIdx, runIdx) | act, pr, rowIdx, bState, maskVal, rowLast, rowLastCog, q15C, q15D, q6C, q6D, {
+} bPos, bNeg, bPosNo, bNegNo, bCtl, bFail, clsWc, clsNo
+' One arm in one run: its state, the failing LOCKNEWs in A and B, the query, the - leg, the + leg; then its lines.
+'
+' @param armIdx - ST_*
+' @param runIdx - run
+
+' Local Variables:
+' @local act - ACT_*
+' @local pr - 0 = PA, 1 = PB
+' @local rowIdx - act * 2 + pr
+' @local bState - the state's steps gave what the arm needs, and lock 15 is with the cog the arm names
+' @local maskVal - the record of locks, at the failing rows
+' @local rowLast - the lock handed out last before the failing rows
+' @local rowLastCog - the cog it was handed to
+' @local q15C - the query of lock 15: C
+' @local q15D - its D
+' @local q6C - the query of lock 6: C
+' @local q6D - its D
+' @local bPos - + leg, WC form
+' @local bNeg - - leg, WC form
+' @local bPosNo - + leg, form without WC
+' @local bNegNo - - leg, form without WC
+' @local bCtl - every control
+' @local bFail - every failing LOCKNEW with WC read C = 1
+' @local clsWc - a cog's class, WC form
+' @local clsNo - its class, form without WC
+
+  bState := arrange(armIdx)
+  bState &= topCog == actCog[armIdx == ST_F ? ACT_A : ACT_B]
+  rowLast := lastLock
+  rowLastCog := lastCog
+  repeat act from ACT_A to ACT_B
+    repeat pr from 0 to 1
+      take(act, pr ? PB_VAL : PA_VAL, 0)
+      dWc[act * 2 + pr] := resD
+      cWc[act * 2 + pr] := resC
+    repeat pr from 0 to 1
+      op(act, OP_NEW, pr ? PB_VAL : PA_VAL, F_RUN | F_NOWC)
+      dNo[act * 2 + pr] := resD
+      cNo[act * 2 + pr] := resC
+  maskVal := allocMask
+  op(ACT_A, OP_QRY, LK_TOP, 0)
+  q15C := resC
+  q15D := resD
+  op(ACT_A, OP_QRY, LK_MID, 0)
+  q6C := resC
+  q6D := resD
+  repeat act from ACT_A to ACT_B
+    repeat pr from 0 to 1
+      op(act, OP_NEW, pr ? PB_VAL : PA_VAL, pr ? F_C : 0)
+      nWc[act * 2 + pr] := resD
+      ncWc[act * 2 + pr] := resC
+      op(act, OP_NEW, pr ? PB_VAL : PA_VAL, pr ? F_C | F_NOWC : F_NOWC)
+      nNo[act * 2 + pr] := resD
+      ncNo[act * 2 + pr] := resC
+  repeat act from ACT_B to ACT_A
+    give(ACT_A, LK_LEG)
+    take(act, PA_VAL, F_C)
+    pWc[act] := resD
+    pcWc[act] := resC
+    if resC == 0 and resD == LK_LEG
+      give(ACT_A, LK_LEG)
+    take(act, PB_VAL, F_C | F_NOWC)
+    pNo[act] := resD
+    if resD <> LK_LEG                   ' D did not show the lock: take it again with WC, to keep the record whole
+      give(ACT_A, LK_LEG)
+      take(act, PA_VAL, F_C)
+
+  bPos := bNeg := bPosNo := bNegNo := bFail := TRUE
+  repeat act from ACT_A to ACT_B
+    bPos &= pWc[act] == LK_LEG and pcWc[act] == 0
+    bPosNo &= pNo[act] == LK_LEG
+    repeat pr from 0 to 1
+      rowIdx := act * 2 + pr
+      bNeg &= nWc[rowIdx] == (pr ? PB_VAL : PA_VAL) and ncWc[rowIdx] == pr
+      bNegNo &= nNo[rowIdx] == (pr ? PB_VAL : PA_VAL) and ncNo[rowIdx] == pr
+      bFail &= cWc[rowIdx] == 1
+
+  row_head(armIdx, runIdx)
+  ln_kd(string(": lock 15 handed to cog "), topCog)
+  ln_kd(string("; last handed out: lock "), rowLast)
+  ln_kd(string(" to cog "), rowLastCog)
+  ln_s(string("; the program's locks, 15..0: "))
+  ln_bin(maskVal, LOCKS)
+  ln_kd(string("; LOCKREL WC in A: lock 15 C "), q15C)
+  ln_kh(string(" D "), q15D)
+  ln_kd(string(", lock 6 C "), q6C)
+  ln_kh(string(" D "), q6D)
+  ln_out()
+  repeat act from ACT_A to ACT_B
+    clsWc := cls_of(dWc[act * 2], dWc[act * 2 + 1])
+    clsNo := cls_of(dNo[act * 2], dNo[act * 2 + 1])
+    row_head(armIdx, runIdx)
+    ln_kd(string(" failing LOCKNEW in cog "), actCog[act])
+    ln_kd(string(", WC: PA C "), cWc[act * 2])
+    ln_kh(string(" D "), dWc[act * 2])
+    ln_kd(string(", PB C "), cWc[act * 2 + 1])
+    ln_kh(string(" D "), dWc[act * 2 + 1])
+    ln_s(string(" = "))
+    ln_s(cls_name(clsWc))
+    ln_kh(string("; no WC: PA D "), dNo[act * 2])
+    ln_kd(string(" (C "), cNo[act * 2])
+    ln_kh(string("), PB D "), dNo[act * 2 + 1])
+    ln_kd(string(" (C "), cNo[act * 2 + 1])
+    ln_s(string(") = "))
+    ln_s(cls_name(clsNo))
+    ln_out()
+    merge(armIdx, act, rowLast, clsWc, clsNo)
+  row_head(armIdx, runIdx)
+  ln_s(string(" cancelled LOCKNEW, C D"))
+  repeat rowIdx from 0 to ACTORS * 2 - 1
+    if rowIdx & 1 == 0
+      ln_kd(string(" ; cog "), actCog[rowIdx / 2])
+    ln_kd(string(" WC "), ncWc[rowIdx])
+    ln_kh(string(" "), nWc[rowIdx])
+    ln_kd(string(", no WC "), ncNo[rowIdx])
+    ln_kh(string(" "), nNo[rowIdx])
+  ln_out()
+  row_head(armIdx, runIdx)
+  ln_s(string(" lock 9 returned, then LOCKNEW"))
+  repeat act from ACT_A to ACT_B
+    ln_kd(string(" ; cog "), actCog[act])
+    ln_kd(string(" WC C "), pcWc[act])
+    ln_kh(string(" D "), pWc[act])
+    ln_kh(string(", no WC D "), pNo[act])
+  ln_out()
+  bPos := leg2(bPos, bPosNo, string("  + leg: LOCKNEW with lock 9 free writes 9 over its preset, and C 0 with WC"))
+  bNeg := leg2(bNeg, bNegNo, string("  - leg: a cancelled LOCKNEW leaves D and C at their presets"))
+  bCtl := ctl_line(maskVal == ALL_LOCKS and bTwice == FALSE, bFail, bState, {
+} holder_ok(q15C, q15D, armIdx == ST_H15) and holder_ok(q6C, q6D, armIdx == ST_H6))
+  if rigStop == FALSE
+    nRun[armIdx]++
+  if not (bPos and bNeg and bCtl)
+    nBad[armIdx]++
+  if not (bPosNo and bNegNo)
+    nBadNo[armIdx]++
+
+PRI cls_of(dPa, dPb) : clsVal
+' The class of one cog's two failing LOCKNEWs.
+'
+' @param dPa - D after the one preset with PA
+' @param dPb - D after the one preset with PB
+' @returns clsVal - the rows' class, or DC_MIXED when the two differ
+
+  clsVal := row_cls(dPa, PA_VAL)
+  if row_cls(dPb, PB_VAL) <> clsVal
+    clsVal := DC_MIXED
+
+PRI row_cls(dVal, presetVal) : clsVal
+' The class of one failing LOCKNEW.
+'
+' @param dVal - D after it
+' @param presetVal - D before it
+' @returns clsVal - DC_F, DC_UNCH or DC_OTHER; DC_NONE when it was not read
+
+  if dVal == NOT_READ
+    clsVal := DC_NONE
+  elseif dVal == F_VAL
+    clsVal := DC_F
+  elseif dVal == presetVal
+    clsVal := DC_UNCH
+  else
+    clsVal := DC_OTHER
+
+PRI cls_name(clsVal) : pStr
+' The name of a class.
+'
+' @param clsVal - DC_*
+' @returns pStr - its name
+
+  pStr := lookupz(clsVal: string("not read"), string("D-F"), string("D-UNCHANGED"), string("D-OTHER"), {
+} string("INCONCLUSIVE"))
+
+PRI merge(armIdx, act, rowLast, clsWc, clsNo) | pr
+' Add one cog's rows to an arm's class over the runs.
+'
+' @param armIdx - ST_*
+' @param act - ACT_*
+' @param rowLast - the lock handed out last before these rows
+' @param clsWc - the cog's class, WC form
+' @param clsNo - its class, form without WC
+
+' Local Variables:
+' @local pr - 0 = PA, 1 = PB
+
+  if nRun[armIdx] == 0 and act == ACT_A
+    kWc[armIdx] := clsWc
+    kNo[armIdx] := clsNo
+    vWc[armIdx] := dWc[act * 2]
+  if clsWc <> kWc[armIdx]
+    kWc[armIdx] := DC_MIXED
+  if clsNo <> kNo[armIdx]
+    kNo[armIdx] := DC_MIXED
+  repeat pr from 0 to 1
+    if dWc[act * 2 + pr] <> vWc[armIdx]
+      bSame[armIdx] := FALSE
+    if dWc[act * 2 + pr] <> rowLast
+      bLast[armIdx] := FALSE
+
+PRI arm_name(armIdx) : pStr
+' An arm's short name.
+'
+' @param armIdx - ST_*
+' @returns pStr - its name
+
+  pStr := lookupz(armIdx: string("F"), string("O"), string("L0"), string("L6"), string("H15"), string("H6"))
+
+PRI arm_text(armIdx) : pStr
+' An arm's state in words.
+'
+' @param armIdx - ST_*
+' @returns pStr - the state
+
+  pStr := lookupz(armIdx: string("all 16 locks handed to one cog"), {
+} string("lock 15 handed to the other cog, last"), {
+} string("lock 0 handed out last, 15 not held"), {
+} string("lock 6 handed out last, 15 not held"), {
+} string("lock 15 held by LOCKTRY"), {
+} string("lock 6 held by LOCKTRY, 15 not held"))
+
+PRI row_head(armIdx, runIdx)
+' Start a raw line with its run and arm.
+'
+' @param armIdx - ST_*
+' @param runIdx - run
+
+  ln_kd(string("  run "), runIdx + 1)
+  ln_s(string(" "))
+  ln_s(arm_name(armIdx))
+
+PRI leg2(bWc, bNo, pText) : bRet
+' Print one leg with its result for each form of LOCKNEW.
+'
+' @param bWc - it held for the WC form
+' @param bNo - it held for the form without WC
+' @param pText - its description
+' @returns bRet - bWc
+
+  ln_s(pText)
+  ln_s(string(" -- "))
+  ln_s(held(bWc))
+  ln_s(string("; no WC -- "))
+  say(held(bNo))
+  bRet := bWc
+
+PRI ctl_line(bPool, bFailed, bState, bHeld) : bRet
+' Print the four controls with their results.
+'
+' @param bPool - the pool control held
+' @param bFailed - the failed control held
+' @param bState - the state control held
+' @param bHeld - the held control held
+' @returns bRet - all four held
+
+  ln_s(string("  controls: pool (all 16 are the program's) -- "))
+  ln_s(held(bPool))
+  ln_s(string("; failed (C 0 to 1 in all four) -- "))
+  ln_s(held(bFailed))
+  ln_s(string("; state (the arm's lock went where it should) -- "))
+  ln_s(held(bState))
+  ln_s(string("; held (the query as the arm says) -- "))
+  say(held(bHeld))
+  bRet := bPool and bFailed and bState and bHeld
+
+PRI held(bVal) : pStr
+' "held" or "FAILED".
+'
+' @param bVal - it held
+' @returns pStr - the word
+
+  if bVal
+    pStr := string("held")
+  else
+    pStr := string("FAILED")
+
+PRI arm_verdict(armIdx)
+' Print one arm's verdict, and its sub-reading for the form without WC.
+'
+' @param armIdx - ST_*
+
+  ln_s(string("VERDICT VO-J-184 "))
+  ln_s(arm_name(armIdx))
+  ln_s(string(" ("))
+  ln_s(arm_text(armIdx))
+  ln_s(string("): "))
+  if judged(armIdx) == FALSE
+    ln_kd(string("NO VERDICT - "), nRun[armIdx])
+    ln_kd(string(" of 3 runs read to the end, "), nBad[armIdx])
+    say(string(" with a failed leg or control (lines above)"))
+    return
+  ln_s(cls_name(kWc[armIdx]))
+  case kWc[armIdx]
+    DC_F:
+      ln_s(string(" - D = $0000_000F over both presets, in both cogs, every run"))
+    DC_UNCH:
+      ln_s(string(" - D kept both presets, in both cogs, every run"))
+    DC_OTHER:
+      if bSame[armIdx]
+        ln_kh(string(" - D = "), vWc[armIdx])
+        ln_s(string(" in every row"))
+      else
+        ln_s(string(" - the value is not one in every row (raw above)"))
+      if bLast[armIdx]
+        ln_s(string(", the number of the lock handed out last"))
+    other:
+      ln_s(string(" - the rows fall in different classes (raw above)"))
+      if bLast[armIdx]
+        ln_s(string(", but D is the number of the lock handed out last in every row"))
+  ln_s(string("; without WC: "))
+  if nBadNo[armIdx] == 0
+    say(cls_name(kNo[armIdx]))
+  else
+    say(string("not read (its leg failed)"))
+
+PRI judged(armIdx) : bOk
+' An arm has a verdict: every run read it to the end and no leg or control failed.
+'
+' @param armIdx - ST_*
+' @returns bOk - it has
+
+  bOk := nRun[armIdx] == RUNS and nBad[armIdx] == 0
+
+PRI all_verdict() | armIdx, bJudged, bOne, bVal
+' Print the reading over the six arms.
+'
+
+' Local Variables:
+' @local armIdx - ST_*
+' @local bJudged - every arm has one class
+' @local bOne - every arm has the same class
+' @local bVal - every row of every arm has the same D
+
+  bJudged := bOne := bVal := TRUE
+  repeat armIdx from 0 to ST_N - 1
+    if judged(armIdx) == FALSE or kWc[armIdx] == DC_MIXED
+      bJudged := FALSE
+    if kWc[armIdx] <> kWc[ST_F]
+      bOne := FALSE
+    if bSame[armIdx] == FALSE or vWc[armIdx] <> vWc[ST_F]
+      bVal := FALSE
+  ln_s(string("VERDICT VO-J-184 over the arms (WC form): "))
+  if bJudged == FALSE
+    say(string("NOT JUDGED - an arm above has no verdict or is INCONCLUSIVE; the other arms stand"))
+  elseif bOne and kWc[ST_F] == DC_OTHER and bVal == FALSE
+    say(string("D-OTHER IN EVERY STATE, but not with one value: see the arms' verdict lines or raw rows"))
+  elseif bOne
+    ln_s(cls_name(kWc[ST_F]))
+    ln_s(string(" IN EVERY STATE - the same class whichever cog was handed lock 15, whichever lock went out last,"))
+    say(string(" with lock 15 held or not"))
+  else
+    ln_s(string("DEPENDS ON THE STATE -"))
+    repeat armIdx from 0 to ST_N - 1
+      ln_s(string(" "))
+      ln_s(arm_name(armIdx))
+      ln_s(string(" "))
+      ln_s(cls_name(kWc[armIdx]))
+    ln_out()
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's value is a prediction):"))
+  say(string("  presets of D: PA $5A5A_0B0B, PB $A5A5_F4F4 (complements); the failing LOCKNEW starts with C 0"))
+  say(string("  D-F         = D $0000_000F in every row"))
+  say(string("  D-UNCHANGED = D at its preset in every row, PA and PB"))
+  say(string("  D-OTHER     = neither; the value is printed, and whether it is the last lock handed out"))
+  say(string("  arms, the pool full in each: F all 16 to A | O 15 to B, last | L0 0 to A, last | L6 6 to B, last"))
+  say(string("    | H15 as L6, B holds 15 | H6 as L6, B holds 6; each read in A and B, with WC and without"))
+  say(string("  rows in different classes = INCONCLUSIVE; a failed leg or control, or a run missing = NO VERDICT"))
+  say(string("  the form without WC is a sub-reading with its own legs, never a gate"))
+  say(string("  over the arms (WC form): one class IN EVERY STATE | DEPENDS ON THE STATE | NOT JUDGED"))
+  say(string("  the pool as found and the order locks go out in are printed only; $EEEE_EEEE, C 9 = not read"))
+
+' ---------------------------------------------------------------------------
+' line output.  Each line is built in lineBuf and sent on P62 by ln_out().
+' ---------------------------------------------------------------------------
+PRI port_open()
+' P62 to asynchronous transmit.  The mode is written with DIR low, so the pin is driven high from the WRPIN on, and
+' nothing is written with WYPIN before DIR goes high, so no character is queued.
+'
+
+  pinfloat(TX_PIN)
+  wrpin(TX_PIN, TX_MODE)
+  wxpin(TX_PIN, TX_X)
+  pinlow(TX_PIN)                        ' DIR high starts the transmitter (OUT low, as PINSTART leaves it)
+
+PRI put_ch(ch)
+' Send one character and wait until the transmitter is idle.
+'
+' @param ch - the character
+
+  wypin(TX_PIN, ch)
+  repeat while rqpin(TX_PIN) & TX_BUSY
+
+PRI put_nl()
+' End a line.
+'
+
+  put_ch(CR)
+  put_ch(LF)
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_bin(numVal, bitCount) | idx
+' Append the low bits of a long in binary, top bit first.
+'
+' @param numVal - the number
+' @param bitCount - how many bits
+
+' Local Variables:
+' @local idx - bit
+
+  ln_c("%")
+  repeat idx from bitCount - 1 to 0
+    ln_c("0" + (numVal >> idx) & 1)
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out() | idx
+' Send the line built so far, end it, and start a new one.
+'
+
+' Local Variables:
+' @local idx - character
+
+  if linePos > 0
+    repeat idx from 0 to linePos - 1
+      put_ch(lineBuf[idx])
+  put_nl()
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+{ ENGINE -- one lock instruction per command.  PTRA = its block.  MB_OP is the command, 0 when done; it is cleared
+  last, after D and C.  Every LOCKNEW of the program is one of the two longs marked "under test".  No pin.
+}
+DAT             org     0               ' ---- Engine: lock commands ----
+eng             rdlong  e_op, ptra[MB_OP]       ' wait for a command
+                tjz     e_op, #eng
+                rdlong  e_d, ptra[MB_D]         ' D before the instruction
+                rdlong  e_f, ptra[MB_F]
+                mov     e_c, #RC_NONE
+                cmp     e_op, #OP_NEW wz
+        if_z    jmp     #e_new
+                cmp     e_op, #OP_RET wz
+        if_z    lockret e_d
+                cmp     e_op, #OP_REL wz
+        if_z    lockrel e_d                     ' by the holder: releases it
+                cmp     e_op, #OP_HELLO wz
+        if_z    cogid   e_d
+                cmp     e_op, #OP_TRY wz
+        if_z    locktry e_d wc
+        if_z    wrc     e_c
+                cmp     e_op, #OP_QRY wz
+        if_z    lockrel e_d wc                  ' by a cog that does not hold it: C = held, D = the owner
+        if_z    wrc     e_c
+                cmp     e_op, #OP_STOP wz
+        if_nz   jmp     #e_rep
+                wrlong  #0, ptra[MB_OP]
+                cogid   e_d
+                cogstop e_d
+
+e_new           testb   e_f, #2 wc              ' F_NOWC
+        if_c    jmp     #e_nowc
+                testb   e_f, #1 wz              ' F_RUN: Z = 1 runs the LOCKNEW, Z = 0 cancels it
+                testb   e_f, #0 wc              ' F_C: C before it
+        if_z    locknew e_d wc                  ' under test
+                wrc     e_c
+                jmp     #e_rep
+e_nowc          testb   e_f, #1 wz
+                testb   e_f, #0 wc
+        if_z    locknew e_d                     ' under test, the form without WC
+                wrc     e_c
+
+e_rep           wrlong  e_d, ptra[MB_RD]
+                wrlong  e_c, ptra[MB_RC]
+                wrlong  #0, ptra[MB_OP]         ' done -- always the last write
+                jmp     #eng
+
+e_op            long    0
+e_d             long    0
+e_f             long    0
+e_c             long    0
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

@@ -1,0 +1,174 @@
+'' =============================================================================
+''
+''   File....... test-bv-26-0-nodebug-canary.spin2
+''   Purpose.... Does the headless terminal see plain serial text from a program with no DEBUG: this program sends
+''               the end marker on P62 at 2,000,000 baud, and nothing else.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  test-bv-26-nodebug.spin2 asks a question that a DEBUG build cannot ask (the debugger allocates lock 15), so it
+  reports as plain serial text.  The bench runner stops a program, and calls it finished, when the terminal finds
+  "=== END ===" in what the board sends.  Every headless log held so far is of DEBUG text; the one plain-serial
+  report held (EF-085's, below) was logged by the terminal with its window open and no end marker set.  So this
+  program asks the report path alone, before a reading depends on it: does the headless terminal, called with
+  -b 2000000, receive plain text from P62 and act on the marker in it?
+  Under test: the link, not the chip.  On the chip it uses WRPIN, WXPIN, DRVL, WYPIN and RQPIN on P62 in
+  asynchronous serial transmit (%11110).
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-184  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:240):
+              answered by test-bv-26-nodebug.spin2, whose report this program clears the way for; nothing here
+              answers it
+    EF-085    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md (:1463): its
+              program reported through the same pin, mode and rate, with the same 1 s wait before the first byte,
+              and its log holds the report whole
+    Documents: engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt (SD below).  SD:4684-4714 asynchronous
+              serial transmit; SD:3797 in a smart pin mode TT %x1 enables the output regardless of DIR; SD:4811,
+              :4815 the loader starts the program with COGINIT #0,#0.
+              engineering/ingestion/sources/spin2-v55/spin2-v55-text.txt: :544 RQPIN()'s bit 31 is C, the busy flag.
+
+  WHAT GOES OUT ON THE WIRE, IN ORDER
+    1. P62 high, for 1 s.  The program's first act is to put P62 in reset (DIR low), then write the mode with the
+       output enabled (TT %01): from that WRPIN the pin is driven, and in reset it is driven high (SD:3797, :4714).
+       Until then P62 may float, and a host can take a stray low for a start bit and log a wrong character.  No
+       WYPIN comes before DIR goes high (Spin2's PINSTART would write one), so the program queues no character.
+       The second of idle high lets any such character end, and lets the terminal finish its download.
+    2. CR LF: the first characters.  They end whatever the terminal holds as an unfinished line: the loader's "."
+       (seen in front of the first DEBUG line of the headless logs held, ".Cog0  INIT") or a stray character from
+       step 1.  So the marker starts a line of its own.
+    3. 100 ms idle, as before the marker in test-bv-26-nodebug.spin2, so that both programs end the same way.
+    4. "=== END ===", then CR LF, so that a terminal which looks for the marker in finished lines finds it too.
+    Nothing follows.  "Nothing else" means no other text: a log of this program holds no line of text from the
+    program but the marker.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS
+    END FOUND        the terminal prints 'End marker "=== END ===" detected' and ends with exit 0: the headless
+                     terminal receives plain serial text at this rate and acts on the marker.
+                     test-bv-26-nodebug.spin2 can be run and judged the same way.
+    NO END, TEXT     the hang limit passes (exit 124) and the log holds the marker as text: the text arrives but
+                     plain lines are not searched for the marker.  test-bv-26-nodebug.spin2's log can still be
+                     read whole; only its stop is lost.
+    NO END, GARBLED  exit 124 and the log holds other characters: the rate or the clock is wrong.
+    NO END, SILENT   exit 124 and nothing after the download line: the terminal logs no plain text headless, or P62
+                     sent nothing.  This program cannot tell the two apart; the same file loaded with the terminal's
+                     window open can.
+    In the three NO END cases test-bv-26-nodebug.spin2 is run with the terminal's window open, as EF-085's program
+    was.  The bench runner records each of the three as "FAIL: hung", because it judges this program only on the
+    terminal's detection line; the log tells them apart, and "hung" does not mean that the program stopped.
+    Exit 125 ("WARN: log may be truncated") with the marker detected is END FOUND.  Exit 3 is a failed download: it
+    says nothing about the report path.
+
+  LEGS
+    + leg   this program: the marker is sent, once, and must be found.
+    - leg   a program that never sends the marker must not be reported as finished.  It is held already, on the
+            same terminal option and runner: test-bv-00-control-hang.spin2 ended at its limit, no marker found
+            (engineering/ingestion/external-sources/hardware-verification/campaigns/2026-12-from-chip-bench/
+            PILOT-RESULT.md:15).
+
+  GATE BASIS
+    The only gate is the terminal's own marker detection.  The program gates nothing and reads nothing back but the
+    transmitter's busy flag (SD:4707; Spin2 v55:544).
+
+  ARM TABLE
+    arm     question                                            + leg line   - leg line
+    canary  is plain serial text found by the headless terminal 119         test-bv-00-control-hang.spin2
+
+  RIG  (BARE BOARD, NOTHING ATTACHED)
+    P62 only, the host's receive line, which every DEBUG program drives as well.  P63 and P58..P61 are not touched.
+    Cog 0 only.  No lock, no HUBSET, no DEBUG.
+
+  HOW TO RUN
+    1. Compile WITHOUT -d:  pnut-ts test-bv-26-0-nodebug-canary.spin2
+    2. Load to RAM and listen at 2,000,000 baud:
+         pnut-term-ts --headless -r test-bv-26-0-nodebug-canary.bin --end-marker "=== END ===" --timeout 10
+                      -p <serial> -b 2000000                               (one line)
+       or the campaign's bench runner with a manifest line ending "10 END nodebug@2000000".
+    3. Run time about 1.1 s after the download.  Hang limit 10 s, counted by the terminal from its own start:
+       opening the port, the flash image's run and the download took about 1 s in the logs held.
+    4. Size: .bin 6,408 bytes.  No DEBUG data.
+    5. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal; the bit time is 100 clocks.
+}
+
+CON ' ---- Report Link ----
+  _clkfreq          = 200_000_000
+  TX_PIN            = 62                ' the host's receive line; no other pin is used
+  BAUD              = 2_000_000
+  TX_MODE           = P_ASYNC_TX | P_OE
+  TX_X              = ((_clkfreq / BAUD) << 16) | 7     ' X[31:16] clocks per bit, X[4:0] = 8 bits - 1
+  TX_BUSY           = $8000_0000        ' RQPIN() bit 31 = C = the busy flag
+  STARTUP_MS        = 1000              ' idle high before the first character
+  GAP_MS            = 100               ' idle between the last line end and the marker
+  CR                = 13
+  LF                = 10
+
+
+PUB main()
+'' Send one line end and then the end marker, and idle.
+''
+
+  port_open()
+  waitms(STARTUP_MS)
+  put_nl()
+  waitms(GAP_MS)
+  put_str(string("=== END ==="))
+  put_nl()
+  repeat
+
+
+PRI port_open()
+' P62 to asynchronous transmit.  The mode is written with DIR low, so the pin is driven high from the WRPIN on, and
+' nothing is written with WYPIN before DIR goes high, so no character is queued.
+'
+
+  pinfloat(TX_PIN)
+  wrpin(TX_PIN, TX_MODE)
+  wxpin(TX_PIN, TX_X)
+  pinlow(TX_PIN)                        ' DIR high starts the transmitter (OUT low, as PINSTART leaves it)
+
+PRI put_ch(ch)
+' Send one character and wait until the transmitter is idle.
+'
+' @param ch - the character
+
+  wypin(TX_PIN, ch)
+  repeat while rqpin(TX_PIN) & TX_BUSY
+
+PRI put_str(pStr)
+' Send a zero-terminated string.
+'
+' @param pStr - hub address of the string
+
+  repeat while byte[pStr]
+    put_ch(byte[pStr++])
+
+PRI put_nl()
+' End a line.
+'
+
+  put_ch(CR)
+  put_ch(LF)
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

@@ -1,0 +1,3278 @@
+'' =============================================================================
+''
+''   File....... test-bv-25-adc-fresh.spin2
+''   Purpose.... The internal-state questions of the ADC smart modes, on P20 to P23 with nothing attached: what a
+''               never-used pin reads, what DIRL, WRPIN #0 and a fresh cog do to a filter's integrators, what the
+''               three ADC modes hold in reset, whether a WYPIN period wraps in the SINC filters, and what C is in
+''               raw-bitstream mode.  Loaded three times in a row; the first load follows a power-cycle.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Modes under test: %11000 (ADC, internal clock), %11001 (external clock), %11010 (scope).  Instructions: WRPIN,
+  WXPIN, WYPIN, DIRL, DIRH, RDPIN WC, RQPIN WC, AKPIN, TESTP, WAITSE1, COGINIT.  Four rows, five arms and a seed:
+    F, I  VO-J-179  Are the integrators of a filter cleared by DIRL, by WRPIN #0, by a fresh cog?  EF-358 saw first
+                    reports differ between restarts and could not say why.
+    F, R  VO-J-192  What do the three modes hold in reset, fresh and after a run: IN, Z, and the pad?
+    Y     VO-J-190  EF-355: in raw mode a WYPIN period is Y mod 512.  Is it so in SINC2 filtering and in SINC3?
+    C     VO-J-195  In raw mode, is the C of RDPIN and RQPIN the MSB of Z, constant 0, or something else?
+    S               Leaves a known count in P20's first integrator for the next load's arm F to look for.
+  Why it matters: code that differences reports across a restart, reads an ADC pin before its first report, sets a
+  long filter period, or reads raw bits with WC, depends on each answer.
+
+  WHAT THE SOURCES SAY, AND DO NOT
+    SD:4387, :4394, :4396  The accumulators are 27 bits.  SINC2 sums the input bit into an accumulator on each clock,
+                  and that one into another; SINC3 has one level more; a report is the last accumulator.  Nothing
+                  says what clears any of them.
+    SD:3856       "some mode-related state bits will be reset while DIR is low": not which.  %11000, %11001 and
+                  %11010 have no "During reset" sentence, as other modes do, in SD or HM text.
+    SD:3727       C is "either a mode-related flag or the MSB of the Z result"; for raw mode neither is named.
+    Figures looked at for these points: the Silicon Doc's WRPIN table (p. 74), pad panels (pp. 82 and 83) and scope
+                  filters (p. 99), and the catalogs of both documents' figures.  They draw the pad, the ADC and the
+                  filter shapes, not the smart pin's registers; no figure or catalog line shows a reset of any.
+    A chip reset  SD:240, DS:308: cogs stopped, pins floating.  HM:307: DIR low "puts every Smart I/O into its reset
+                  state".  HM:310: an external and an internal reset act the same.  No document says that a chip reset
+                  clears a smart pin's mode, X, Y, Z or accumulators, and no ledger entry measures it.  It is NOT
+                  assumed here; see LOADS.
+
+  LOADS: WHAT A FRESH ROW MEANS
+    The same .bin is loaded three times.  The program cannot know which load it is.  Pre-registered apart:
+      LOAD 1 (the operator power-cycled the board just before, and no program but the flash image has run): arm F is
+        the first use of P20, P21 and P22 since the power-up, but not since a chip reset.  The terminal resets the
+        chip when it opens the port, and again before each download; the flash image runs after the power-up and
+        after the first of these resets.  By the operator's statement (EF-382) it prints a DEBUG line in a loop and
+        drives no other pin.  The log cannot show the power-cycle; that rests on the operator's statement.
+      LOADS 2 and 3 (chip resets, the flash image and a RAM load after this same program): arm F is the first use
+        since a chip RESET, and says what came through it, not what a power-up leaves.
+    Arm S is the last thing the program does to a pin: it sets P20's first integrator to SEED and stops.  So arm F
+    reads P20's first integrator as one of:
+      ZERO    In load 1 it is what a power-up leaves ONLY IF loads 2 and 3 both read SEED (or SEED + n): that shows
+              the loader's resets keep a count, so they did not clear this one.  If loads 2 and 3 read ZERO, load 1
+              says nothing of the power-up.  In loads 2 and 3 a ZERO speaks of the chip reset only if the log before
+              ends with SEED READ BACK and SINC3 FRESH COG: CARRIED.  Arm S reads the seed back before its cog stops;
+              if the fall of DIR at that stop clears a count, the chip reset is not what did.  Arm S's line repeats
+              the class.  If all ten reports of slot A were 0, so are the later integrators, and the verdict says so.
+      SEED    the count came through the chip reset and the load.  This also shows the load is not the first after a
+              power-up, unless a count can outlast a power-cycle.
+      OTHER   the value is printed.
+      + n     ZERO or SEED with n, 1 to 8, above it, when IN as found was 1.  Until the WRPIN the A input is the pad
+              (SD:3734-3738), which nobody drives; when it reads 1, the last bits on their way count too.  With IN
+              0 such a count is OTHER.  The pad is not charged first: that would be another first touch.
+    Each fresh verdict prints both meanings beside its class, and never says which load it is.
+
+  FIRST TOUCH (each pin has one per load)
+    pin  first instruction that writes the pin         what is read before it            spent on
+    P20  arm F row 0, WRPIN (SINC3)                    IN and Z as found                 VO-J-179 fresh reports, and
+                                                                                         VO-J-192 %11000 in reset
+    P21  arm F row 1, WRPIN (%11001)                   IN and Z as found                 VO-J-192 %11001 in reset
+    P22  arm F row 2, WRPIN (%11010)                   IN and Z as found                 VO-J-192 %11010 in reset
+    P23  arm F row 2, WRPIN (P_LOGIC_B_FB, not smart)  nothing                           the reader of P22's pad
+    Order in code: main prints, then calls arm_f before any other pin work.  Nothing before it names P20 to P23: no
+    PINCLEAR, no scrub; COGINIT's new cog has DIR and OUT 0 (EF-113).  Row 0 runs with P21 to P23 untouched.  Row 1
+    reads P21's pad through P20, which row 0 has already spent.  Row 2 reads P22's pad through P23.  A reader takes
+    its partner's pad through its own input (SD:3869) and writes nothing to the partner.
+    What four pins cannot carry: a fresh %11000 row has no reader (its partner P21 would be spent on it), so P20's
+    fresh pad is not read; only SINC3 meets the pin as found (SINC2 follows it after one DIRL); and the fresh pads
+    have no pre-charge (that would drive the pin first), so they are printed and not classed.  Lost least: EF-241 has
+    the pads of all three modes in reset on P4, and arm R has them here with a pre-charge.  Each fresh row runs once:
+    a second run is not fresh.
+
+  ARM I: THE INSTRUMENT
+    A = the pin's own OUT bit, so while a mode is set the input is a constant and no ADC bit is in it (EF-277: the
+    selector reads DIR AND OUT, not the pad).  Period P by WYPIN (SD:4387).
+    THE PAD.  With no mode, after WRPIN #0, A is the pin's own pad (SD:3734-3738), and a pad at 1 would add bits to
+    the count when the mode comes back.  So arms I and S use a word that holds the pad low until that WRPIN: TT %01
+    enables the output whatever DIR is (SD:3797), LLL = 000 drives a low OUT, and HHH = 111 floats a high one
+    (DS:1100, :1137, :1147), so a fill does not drive the pad high.  A fill that reads its 1,000 clocks was therefore
+    read from OUT and not from the pad; EF-277 saw this selector follow OUT against a pad driven the other way.
+    EF-241 saw TT %01 hold a pad low in reset in %11000, at both OUT levels, with the 1x word.  Here the pad is read:
+    IN 24 clocks after the WRPIN #0, and 200 clocks later just before the mode returns, in every run.  Both must be
+    0, or the act has NO VERDICT.  After the row's last report the pad is driven high and the same TESTP must read 1.
+    WHAT Z HOLDS.  The documents' loops take one difference of SINC2 reports and two of SINC3 reports (SD:4446-4448,
+    :4475-4479), so the last accumulator is a sum over one period, not a running one.  EF-358's log reads that way
+    (campaigns/2026-12-from-chip-bench/bench/logs/headless_261216-000127.log:143-155): P = 32, input high, one SINC2
+    difference is a constant $400 and two SINC3 differences a constant $8000, 32 squared and 32 cubed.  So with A low
+    the first integrator a1 does not change, and modulo 2^27, with a2 SINC3's second integrator and k an offset that
+    no source states,
+        SINC2:  Z = P * a1 + k              SINC3:  Z(n+1) - Z(n) = P * P * a1;  where a1 is 0, Z = P * a2 + k
+    Each slot is ten reports: five at period 33, then a WYPIN while the pin runs, and five at 34.  For any k,
+        SINC2:  a1 = Z(34) - Z(33), k = Z(33) - 33 * a1
+        SINC3:  a1 = (Z(n+1) - Z(n)) / (33 * 33) at period 33 (an odd number has an inverse modulo 2^27);
+                a2 = Z(34) - Z(33) where a1 is 0
+    No source says a WYPIN takes hold while the pin runs: the stamps must show 34, or the SINC2 control and SINC3's
+    second integrator fail; SINC3's a1 does not need it.  The first two reports after a start, a fill or a WYPIN may
+    hold a mixed window: they are printed or classed on their own, never read for a1.
+    After a fill IN is already high, and an acknowledge on the clock of the next IN rise can leave it high with no
+    edge to wait for (EF-356 has the clock).  A first wait that times out is therefore taken once more from another
+    place in the period; how often is printed.  A pin that raises no IN fails that wait too: a time-out, NO VERDICT.
+    One run: start with A low (slot A); OUT high for a counted FILL; slot B; the act; slot D.  a1 in slot D against
+    slot B is the reading.
+        acts:  NONE (the pin runs on)  |  DIRL, 1,000 clocks, DIRH  |  the same, then WRPIN #0 for 242 clocks, mode,
+        X, Y, DIRH  |  FRESH COG (the cog stops, which drops DIR, and a fresh cog raises DIR with no WRPIN)
+      + leg  THE FILL: 1,000 clocks of OUT high read as 1,000 in every run, 1,001 as 1,001 (the twin).  A wrong form
+             for Z cannot do this: a running Z, or one difference too many, reads another number.
+             Act NONE: a1 carries over by definition, and the path must show it (CARRIED).
+      control  SINC2: one k in every slot and run, at every a1 the fills give.  SINC3: the step at period 34, when
+             the stamps show it, is 34 * 34 times the a1 read at 33.
+      - leg  raw mode (%11): the same pin, path, fill and acts, and a Z of 32 input bits (SD:4494), no accumulator.
+             Slot D must read 0 in every report; slot B, with OUT left high, must read all ones.
+    SINC3's SECOND INTEGRATOR is hidden while a1 is not 0.  WRAP rows first bring a1 to exactly 0 by a second fill of
+    2^27 - a1 clocks, sized from this run's own slot B (up to 0.67 s) and checked in slot C.  The first fill grows by
+    100 and 200 clocks from run to run, so a2 holds another value before each act.
+    SINC2's LAST ACCUMULATOR starts again each period, so no value of it can be kept to be read.  What can be read is
+    when it starts again around an act: with a1 brought to 101 (LAST rows), the first report after the act, less k,
+    is 101 times the clocks it summed.  Three rows: base; the hold in reset 8 clocks longer; DIR falling 8 clocks
+    later.  DIR falls at clock 17 or 25 of a period of 33 (counted from the held log's stamps), not at its end; a
+    cog's stop between clock 2 and 24 plus the stop's own latency, which no source gives: up to 8 clocks of it keep
+    the fall inside the period.  The rise the fall counts from has no WYPIN after it.
+    The forms below take the first report after the act to end one whole period after DIRH.  So it must come at one
+    time after DIRH in all nine runs, or the class is NOT READ with that reason; the time is printed.  A period
+    counter that stands still or runs on in reset fails this.
+    Classes, first integrator:     CARRIED (the same count after the act)  |  CLEARED (0)  |  OTHER  |  INCONCLUSIVE
+    Classes, second (SINC3):       KEPT  |  SET-TO v (one value v after the act in every run, where the values before
+                                   differ; v = 0 is a clear)  |  OTHER  |  NOT READ (a1 not 0 in slot C or D)
+    Classes, last (SINC2):         with u the clocks between the last report before the act and the first after it
+                                   that the sum lacks, the one form that is alike in all nine runs:
+                                   RUNS ON (u: the hold is summed, the fall of DIR changes nothing)  |  FROM THE FALL
+                                   OF DIR (u less the time to that fall)  |  AFTER THE HOLD (u less the time to DIRH)
+                                   |  SKIPS THE HOLD (u less the hold)  |  OTHER  |  NOT READ (a1 not 101, or no one
+                                   time from DIRH to the first report)
+    The sum in SINC3's third integrator is printed and not classed.
+    ARM F'S FIRST ROW on P20 uses the same slots and prints every report and stamp whatever the gates say: A SINC3 as
+    found; a short reset, B SINC2; a fill, C; a 1,000-clock reset, D SINC3; a fill, E.  Two filters, two periods, two
+    reset lengths and two known fills: if the forms above are wrong, the count as found can be worked out again.
+    THE HELD LOG AS CONTEXT.  All 30 first reports at lines 143-155 fit to the last digit a model in which a1 and a2
+    come through DIRL, WRPIN #0 and a fresh cog, the accumulators sum while DIR is low and stand still with no mode
+    set, and k is 0 (one of the 30 needs the two filters to share the third accumulator).  It was fitted after that
+    run, on P8 at period 32, and cannot say whether the fall of DIR restarts the last accumulator: there it fell at a
+    period's end.  No gate or class here uses the model; the gates use only the form of Z above.
+
+  ARM R: RESET STATE AFTER A RUN
+    Z row: a run on an input that gives a Z that is not 0 and does not move, the mode's IN raised and not
+    acknowledged; Z, C and IN read; DIRL; IN and Z read again about 24 and 1,000 clocks later.  The fresh verdicts of
+    arm F are printed here: a fresh 0 counts only when this row showed the same pin and instruction reading a 1, or
+    a Z that is not 0.  (P20's fresh row is in SINC3, this one in SINC2 sampling; the read path is the same.)
+    Every run starts with OUT low: DIRH, 100 clocks, an acknowledge, and only then OUT high or toggled.  So an IN left
+    up from before cannot pass as this run's, and %11010 sees a low sample first and arms, whatever its taps and its
+    armed state held: no source says that a reset clears them.
+      %11000 P20  A = OUT high, SINC2 sampling, 128 clocks, read just after an IN rise
+      %11001 P21  A = its ADC at VIO, B = its own OUT bit toggled by the cog, SINC2 sampling, 32 clocks; the toggling
+                  ends before the reads, so no report can fall between them
+      %11010 P22  A = OUT, low and then high (a full-scale sample), trigger A = B = 32 of 63: armed, then triggered
+    IN:  IN-LOW | IN-HIGH | OTHER; IN-LOW counts only when IN read 1 just before the DIRL on the same path.
+    Z:   Z-ZERO | Z-KEPT (the value just before the DIRL) | OTHER; Z-ZERO counts only when Z was not 0 just before.
+    Pad: read 256 times by the odd/even partner through its Adj input (P_LOGIC_B_FB), in reset after the run.  ONE
+    READ OF A FLOATING PAD SAYS NOTHING: a pad nobody drives keeps its charge.  So each pad row charges the pad high,
+    or low, first (DRVH or DRVL in normal mode, then DIRL), and both must read 0 for OUTPUT-LOW.
+      + leg  TT %01 (P_OE) in the GIO words: pre-charged high, the pad reads 0.  SD:3797 enables the output whatever
+             DIR is, and the WRPIN table (SD p. 74, DS:1108) gives these words a fast drive of OUT, here 0.  EF-241
+             saw it with the 1x word on P4 and lists GIO and VIO as not tested.
+      - leg  no mode (WRPIN 0), DIR low: pre-charged high reads 256, pre-charged low reads 0: the reader follows the
+             charge of an undriven pad over at least the same time (about 36 us; EF-241, Controls: about 62 us).
+      OUTPUT-LOW  both charges read 0.  OTHER  with the counts: high-charge 256 means nothing held the pad low.
+      It cannot tell a weak pull from a leak, nor a drive that happens to match a charge; the counts are printed.
+    Each pad row runs with the ADC on GIO and on VIO: the Z just before the DIRL must be lower at GIO (the bracket).
+
+  ARM Y: THE PERIOD
+    P20's own ADC on GIO, the mode and X written in reset, then WYPIN Y, DIRH, seven IN rises stamped; the period is
+    the difference of stamps 2 to 7, five alike.  SINC2 filtering Y = 100, 512, 600, 2000, 11585, 16383; SINC3 Y =
+    320, 512, 600; raw Y = 600.  The longest period, 16,383 clocks, is inside the 40,000-clock limit of each wait.
+      control  Y below 512 in each filter on the same path: 100 and 320 read themselves (SD:4387)
+      + leg    raw Y 600 reads a period that is not 600 but Y mod 512 (EF-355): this path shows a wrap
+      - leg    the release twin: entering the first wait a clock later moves no stamp
+      bracket  the same row at VIO: in each mode a conversion at a Y below 512 is higher at VIO than at GIO
+    Classes per Y:  Y  |  Y-MOD-512  |  OTHER (the period printed)  |  INCONCLUSIVE.  At Y = 512 the first two are one
+    number (EF-355 read 512 for 512 in raw mode), and the line says so.
+
+  ARM C: C IN RAW MODE, A RE-RUN
+    Earlier rig: campaigns/2026-12-from-chip-bench/tests/test-bv-12-adc-internal.spin2, arm C (:2574-2603, engine
+    :2700-2732); its log is the one named above.  Why runs 2 and 3 of its raw rows gave nothing: it kept counts per
+    run, not reads, and printed run 1's count with a star when the runs' counts differed.  A live bitstream's counts
+    need not repeat, so every raw row was starred and the other runs' numbers were never printed (analysis/
+    RERUN-4.md:170, :192; FILING-PLAN.md:673).  Its loop also took longer than the 32-clock window.
+    What changed:
+      - C and Z[31] are printed read by read, for every run.
+      - RUNS-AGREE is judged on the class a run gives, never on the bits, which are free to differ.
+      - RDPIN and RQPIN have rows of their own; the loop fits in the window and the stamps show 32 clocks from read
+        to read, so each read stands at one place in its window, just after the IN rise.
+      - A mid-level input: P20 as a DAC at code $80, its own 1x ADC read by P21 through A = relative -1; GIO and VIO
+        come through the same route as well as from P21's own ADC.
+      - Inputs held high and low (OUT), so Z[31] = 1 and = 0 are both certain to occur.
+    P21, X %11_0101, 18 reads after DIRH, the first 2 dropped, 3 runs per input and instruction.
+      + leg  C can read 1 on this path: the same pin, the same RDPIN or RQPIN WC and RCL, in scope mode with A = B =
+             32 and the input low: the sample is below 32, so the pin is armed and nothing triggers it: C = 1 in all
+             16 (SD:4528-4533, :4546; EF-230 measured this form on P4).
+      - leg  the same, input high: an armed pin triggers, which cancels 'armed' (SD:4548), and cannot arm again: C = 0
+             in all 16.  The reads start 200 clocks after DIRH, past all 28 taps, so neither leg rests on what the
+             taps or 'armed' held before.  Each instruction stands on its own rows.
+      controls  OUT high gives Z all ones and OUT low Z 0, every read (SD:4494); reads 32 clocks apart
+      bracket   ones in Z: GIO < VIO on P21's own ADC; GIO < mid < VIO through P20
+    Classes, per run and instruction, over the seven inputs:  C-IS-MSB (C = Z[31] in every read, both values seen)  |
+    C-ZERO (C 0 in every read, some with Z[31] = 1)  |  C-OTHER.  Then RUNS-AGREE | RUNS-DIFFER.  The two verdict
+    lines have one form in every log, so that three loads can be laid side by side.
+
+  WHAT NO GATE RESTS ON (printed only): the size of k; the clocks a first report lacks; SINC3's last sum; Z in reset
+    in arm I; the as-found values; the fresh pads; waits taken again; a conversion at a wrapped period; C in arm R.
+    A failed leg, control or bracket prints the first row, run and value that broke it; rows are numbered as in CON.
+
+  REGISTERS  (each versioned in this repository unless marked)
+    VO-J-179, -190, -192, -195  engineering/ingestion/external-sources/hardware-verification/
+              VERIFICATION-OPPORTUNITIES.md:235, :246, :248, :251 (OPEN).  Their Approach cells name P4, P5, P6, P8;
+              engineering/planning/FROM-CHIP-FOLLOW-ON-BENCH-SPRINT-PLAN.md gives this program P20 to P23.
+    EF-nnn    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md:
+              EF-355 (:5705) the raw period; EF-356 (:5718), EF-357 (:5731) the first window; EF-358 (:5744) first
+              reports after restarts; EF-381 (:6053) C 0 in the modes that are not raw, Z[31] 0 too; EF-241 (:3957)
+              pads in reset, read by Adj; EF-277 (:4657), EF-278 (:4674) the own-OUT selector; EF-230 (:3667),
+              EF-231 (:3680) scope samples; EF-252 (:4222) a DAC pin's own ADC reads its pad; EF-359 (:5757) pins
+              differ in GIO and VIO, so each bracket is taken on the pin it serves; EF-382 (:6066) the flash image;
+              EF-105 (:1924) a stopped cog's DIR no longer reaches a pin; EF-113 (:2009) a new cog has DIR, OUT 0;
+              EF-138 (:2285) a SETQ serves the next instruction; EF-298 (:4947) a -d build holds lock 15; EF-057
+              (:774) the debug interrupt.
+    Ledger check by body (integrator, accumulator, reset state, raw, period, C flag, first report): those above;
+              EF-337 (:5458), EF-345 (:5563) and EF-368 (:5874) keep Z over a DIRL in NCO and DAC modes; EF-341
+              (:5511) WRPIN #0 drops X and Y in NCO.  None answers a row.
+    Hints     engineering/ingestion/external-inputs/from-Chip/ (untracked by design): leads only.  No class name,
+              gate, window or prediction carries one.
+    SD:n      engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt, line n; its figures:
+              engineering/ingestion/sources/silicon-doc/assets/images-20260706/
+    DS:n      engineering/ingestion/sources/p2-datasheet/p2-datasheet-text.txt, line n
+    HM:n      engineering/ingestion/sources/p2-hardware-manual/p2-hardware-manual-text-2026-11-27.txt, line n
+    CSV:n     engineering/ingestion/sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+    Errata: each SETQ stands directly before its RDLONG, WRLONG or WAITSE1 (E1); no AUGS before an ALTx (E2); no
+              GETCT WC (E3); no streamer or FIFO is used.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a number no source states is printed, never gated)
+    gate                         rests on                            what a chip as its sources say reads
+    words                        SD:3731, decoded by hand            equal
+    waits                        40,000 clocks against 33 to 16,383  none timed out
+    F, I windows                 SD:4264, :4387                      stamps 33 apart; SINC2 34 apart after the WYPIN
+    F, I form of Z               SD:4446-4448, :4475-4479, the log   SINC2 reports alike; SINC3 steps alike
+    I offset                     measured in the run                 one k in every slot and run
+    F, I FILL, twin, release     SD:4394 (each clock), CSV:290       a1 up by 1000; 1001; 1000
+    I act NONE                   SD:4394                             CARRIED; SINC3's second integrator KEPT
+    I - leg raw                  SD:4494, :4506                      slot D 0 x 8; slot B $FFFF_FFFF x 8
+    I WRAP, LAST                 measured in the run                 a1 = 0, a1 = 101 in slot C
+    I LAST, DIRH to report 1     measured in the run                 one value in nine runs
+    I pad with no mode           SD:3734-3738, :3797, DS:1147;       IN 0 and 0; driven high, 1
+                                 EF-241 (TT %01 in reset)
+    R Z row                      SD:4389, :4528-4533, :4548          IN 1, Z not 0 and steady, before DIRL
+    R + leg                      SD:3797, the WRPIN table (DS:1108)  0 and 0
+    R - leg                      EF-241 (its Controls)               256 and 0
+    R bracket, Y bracket         EF-359, EF-231 (GIO below VIO)      GIO below VIO
+    Y controls                   SD:4387, EF-355                     100; 320
+    Y + leg                      EF-355                              88
+    C + leg, - leg               SD:4528-4533, :4546, :4548, EF-230  16 of 16; 0 of 16
+    C controls, spacing          SD:4494                             all ones; 0; 32
+    C bracket                    EF-252 (0.501 of the span at code   GIO < mid < VIO
+                                 $80), DS:1116, EF-231
+    The four questions themselves have no expected value; each class above is open.
+
+  COVERAGE  a verdict needs every run alike (the fresh rows: one run).  Arm I: 2 filters x 4 acts x 3 variants x 3
+    runs; WRAP 4 acts x 3 runs; LAST 3 acts x 3 rows x 3 runs; raw 3 acts x 3 runs; the pad in the 21 (SINC2) or 15
+    (SINC3) WRPIN #0 runs a verdict uses.  Not tested: %11001 and %11010 integrators; a COGSTOP from another cog;
+    PINCLEAR; acts at periods other than 33; other pins; a long pause; Y above 600 in raw mode (EF-355 has it); the
+    pad of P20 fresh.  One chip, 200 MHz.  No dt decides a class in arm R (two reads about 1,000 clocks apart, levels)
+    or in arm C (the stamps are its control), so neither has twins.  The LAST rows move the fall of DIR and the hold
+    by 8 clocks, and the sum must follow.  Arm F borrows arm I's - leg.
+
+  ARM TABLE  (where each is judged in this file)
+    arm   run and print                + leg                 - leg          control, bracket   classes
+    F     784-790, print 807-865       870, 876              arm I's, 1653  867, 873           884-920; 1979-2008
+    I     1378-1388, print 1411-1516,  1131-1150, 1632-1639  1518-1535,     1071-1173, 1650;   1196-1358, 1660-1712
+          1572-1611                                          1653           the pad 1537-1570, 1659
+    R     1782, print 1796-1843        1919, 1927, 1931      1935           1914, 1946         1948-2008
+    Y     2145, print 2198-2229        2155                  2156           2157-2167          2174-2196
+    C     2275, 2284, print 2329-2366  2443                  2447           2439, 2462         2368-2397, 2463-2475
+    S     2492, judged 2498-2513
+
+  RIG  (P20, P21, P22 AND P23 ON THE BARE BOARD -- NO WIRE, NOTHING ATTACHED)
+    No other pin is named.  Cog 0 touches a pin only in pins_off(), called after a failed engine, and then only those
+    the failed row was given.  Each run starts an engine in a fresh cog; it reads its block through a register
+    pointer, writes hub RAM only in its result block, its done flag last, and stops itself.  At its end it puts the
+    row's pins in reset and normal mode, except in the first half of a COG row and in arm S, which leaves P20's mode
+    set and so its pad driven low until the next chip reset.  Every wait is WAITX or a WAITSE1 with a SETQ time-out,
+    so none can hang; cog 0's own waits are bounded by CT.  No lock, no HUBSET.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  No engine contains a debug().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. Power-cycle the board.  Nothing attached to P20 to P23.  This program is loaded first, before any other.
+    2. Compile: pnut-ts -d test-bv-25-adc-fresh.spin2 (with the listing from -l; v1.55.13: .bin 36,771 bytes,
+       OBJ 27,552, VAR 187,916, DEBUG data 3 of 10,748)
+    3. Load the same .bin to RAM three times in a row with DEBUG on, and keep the three logs in order.
+    4. Expected run time: about 11 s, nearly all of it 14 fills of up to 0.67 s.  Hang limit 60 s (a timeout of 60
+       in the runner's manifest): a failed arm stops at its first failed run, so it adds at most about 1.6 s.  If an
+       act leaves another count that is not 0, the LAST rows fill again in each run: up to 26 more fills, 18 s.
+    5. The report ends with "--- end of report: N lines above ---", N = 167 when every arm is judged, and
+       100 ms later "=== END ===", its last line; the program then idles.
+    6. Clock: 200 MHz from the board's 20 MHz crystal.  Every quantity measured is in clocks or counts.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  PIN_0             = 20                ' %11000 under test; arm I and Y; arm C's source
+  PIN_1             = 21                ' %11001 under test; arm C's raw pin
+  PIN_2             = 22                ' %11010 under test
+  PIN_3             = 23                ' the reader of P22's pad
+
+  RUNS              = 3                 ' fresh-cog runs per row
+  ENGINE_DONE       = 1
+  LIM_SHORT         = 20_000_000        ' clocks cog 0 waits for a done flag (100 ms)
+  LIM_LONG          = 300_000_000       ' the same for a row with a wrap fill of up to 2^27 clocks (1.5 s)
+  END_WAIT          = 20_000_000        ' CT pause before the last line (100 ms)
+  #0, WH_NONE, WH_COG, WH_DONE, WH_FREE, WH_HUB, WH_REF
+
+CON ' ---- Words ----
+  ' %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0 (SD:3731)
+  W_OUT             = P_OUTBIT_A | P_ADC                                ' %11000, A = the pin's own OUT bit
+  W_OUT_L           = W_OUT | P_OE | P_HIGH_FLOAT                       ' the same, pad held low: TT %01, HHH = float
+  W_GIO             = P_ADC | P_ADC_GIO                                 ' %11000, its own ADC on GIO
+  W_VIO             = P_ADC | P_ADC_VIO
+  W_REL             = P_MINUS1_A | P_ADC                                ' %11000, A = relative -1
+  W_EXT_G           = P_ADC_EXT | P_OUTBIT_B | P_ADC_GIO                ' %11001, B = the pin's own OUT bit
+  W_EXT_V           = P_ADC_EXT | P_OUTBIT_B | P_ADC_VIO
+  W_SC_OUT          = P_ADC_SCOPE | P_OUTBIT_A                          ' %11010, A = the pin's own OUT bit
+  W_SC_G            = P_ADC_SCOPE | P_ADC_GIO
+  W_SC_V            = P_ADC_SCOPE | P_ADC_VIO
+  W_ADJ             = P_LOGIC_B_FB                                      ' the partner's pad, normal mode (DS:1102)
+  W_DAC             = P_DAC_990R_3V | ($80 << 8)                        ' smart-off DAC, code $80 (DS:1116)
+  W_OUT_X           = $4000_0030
+  W_OUT_L_X         = $4000_3870
+  W_GIO_X           = $0010_0030
+  W_VIO_X           = $0010_8030
+  W_REL_X           = $7000_0030
+  W_EXT_G_X         = $0410_0032
+  W_EXT_V_X         = $0410_8032
+  W_SC_OUT_X        = $4000_0034
+  W_SC_G_X          = $0010_0034
+  W_SC_V_X          = $0010_8034
+  W_ADJ_X           = $0004_0000
+  W_DAC_X           = $0014_8000
+
+  X_S2              = %01_0101          ' SINC2 filtering (SD:4264)
+  X_S3              = %10_0101          ' SINC3 filtering
+  X_RAW             = %11_0101          ' raw bitstream, 32 clocks
+  X_SAMP7           = %00_0111          ' SINC2 sampling, 128 clocks
+  X_SAMP5           = %00_0101          ' SINC2 sampling, 32 samples
+  X_SC_TRIG         = $8082             ' scope: B 32, A 32, 28-tap filter: arms below 32, triggers at 32 (SD:4531)
+
+CON ' ---- Arithmetic ----
+  M27               = $07FF_FFFF        ' the accumulators are 27 bits (SD:4387)
+  WRAP27            = $0800_0000
+  SGN27             = 26                ' the top bit of a 27-bit count
+  PER_I             = 33                ' arm I's period, written in reset; reports 1 to 5 of a slot
+  PER_J             = PER_I + 1         ' and the one written while the pin runs; reports 6 to 10
+  INV1089           = $044E_0BC1        ' 33 * 33 * INV1089 = 1 modulo 2^27
+  FILL              = 1000              ' clocks of OUT high in arm I's fill
+  FILL_STEP         = 100               ' WRAP rows: the first fill is 1000, 1100, 1300 clocks in runs 1, 2, 3
+  FILL_OVH          = 4                 ' OUTH, WAITX W, OUTL: OUT is high for W + 4 clocks (CSV:290)
+  SEED              = $0012_3456        ' the count arm S leaves in P20's first integrator
+  ONE_CNT           = 101               ' LAST rows: the first integrator's count before the act
+  ALL_ONES          = $FFFF_FFFF
+  HOLD              = 1000              ' arm I: clocks in reset, and of the NONE act
+  PHASE             = 98                ' arm I: DIRL's CT target after a report's stamp: clock 17 of a period of 33
+  PHASE_COG         = 413               ' the same for a COGSTOP, whose target is rounded up to a multiple of 8
+  MODE0             = 200               ' act WRPIN #0: clocks with no smart-pin mode between its two pad reads
+  RETRY             = 26                ' more clocks before a first wait is taken again
+  FEW               = 8                 ' arm F: an excess over 0 or SEED this small is printed as one
+  SHIFT             = 8                 ' LAST rows: the later DIRL, and the longer hold
+  MOD_Y             = 512               ' the wrap EF-355 measured in raw mode
+
+CON ' ---- Engine Block ----
+  BK_DONE           = 0
+  #1, BK_OP, BK_PIN, BK_AUX, BK_W, BK_W2, BK_X, BK_Y, BK_A, BK_B, BK_C, BK_D, BK_E
+  NPAR              = BK_E - BK_OP + 1
+  BK_R0             = 16
+  RN                = 120               ' result longs per run, every engine
+  BK_LONGS          = BK_R0 + RN
+
+  ' engine IN: options (the bit in brackets), parameters, results
+  OI_FRESH          = 1                 ' [0] arm F's path: five slots in both filters
+  OI_HI             = 2                 ' [1] OUT stays high over slot B
+  OI_WRAP           = 4                 ' [2] a fill that brings a1 to BK_W2; slot C
+  OI_ACT            = 8                 ' [3] an act that drops DIR; slot D after it
+  OI_WRP            = 16                ' [4] ... with WRPIN #0 and the configuration again
+  OI_NONE           = 32                ' [5] no act, the same wait; slot D
+  OI_READ           = 64                ' [6] only DIRH and slot D: the second cog of a COG row
+  OI_LEAVE          = 128               ' [7] stop without touching the pin
+  OI_TWO            = 256               ' [8] the act is this cog's own stop; cog 0 then starts a second cog
+  OI_S3             = 512               ' [9] SINC3 (else SINC2)
+  OI_NOFILL         = 1024              ' [10] no fill before slot B
+  #0, SL_A, SL_B, SL_C, SL_D, SL_E, SLOTS
+  SLOT_N            = 10                ' reports per slot: five at period 33, five at 34; the first two of each five
+                                        ' may hold a mixed window and are read for nothing
+  SLOT_H            = 5
+  #0, XI_TO, XI_I0, XI_Z0, XI_C0, XI_I1, XI_Z1, XI_I3, XI_Z3, XI_I4, XI_Z4, XI_SA, XI_SB, XI_TL, XI_TR, XI_TH
+  #15, XI_FILL, XI_V                    ' SA, SB, TH: stamps of DIRH; TL: DIRL's target; TR: the rise it counts from
+  XI_T              = XI_V + SLOTS * SLOT_N
+  XI_PL             = XI_T + SLOTS * SLOT_N     ' the pad in the act's stretch with no mode: 2 * early + late
+  XI_PH             = XI_PL + 1         ' the same read with the pad driven high
+  XI_RT             = XI_PH + 1         ' waits taken again
+
+  ' engine RS: options, results
+  OR_PRE            = 1                 ' pre-charge the pad
+  OR_PREHI          = 2                 ' ... high
+  OR_OBS            = 4                 ' the partner reads the pad
+  OR_RUN            = 8                 ' run before the reset reads
+  OR_HI             = 16                ' OUT high in the run
+  OR_TOG            = 32                ' toggle OUT in the run
+  OR_RISE           = 64                ' end the run just after an IN rise
+  #0, XR_TO, XR_I0, XR_Z0, XR_C0, XR_I1, XR_Z1, XR_I2, XR_Z2, XR_ZR, XR_CR, XR_IR, XR_ZS, XR_I3, XR_Z3, XR_I4
+  #15, XR_Z4, XR_PC
+  PAD_N             = 256               ' pad reads per run
+  TOGGLES           = 256               ' OUT changes in the %11001 run: 128 B rises, four periods of 32
+  RUN_CLKS          = 1000              ' the length of the other runs, and of the late reads' wait
+  IDLE_CLKS         = 4000              ' the no-mode rows wait this long where the others run and read in reset: the
+                                        ' longest run and its reads take about 3,700
+
+  ' engine YP: results
+  #0, XY_TO, XY_I1, XY_EV
+  NEV               = 7                 ' IN rises stamped
+  XY_V              = XY_EV + NEV
+
+  ' engine CF: options, results
+  OC_RD             = 1                 ' RDPIN (else RQPIN, then AKPIN)
+  OC_SCOPE          = 2                 ' no IN rise to wait for
+  OC_HI             = 4                 ' the raw pin's OUT high
+  OC_SRC            = 8                 ' the source pin is configured
+  OC_DRV            = 16                ' ... and driven (DIR and OUT high: the DAC and its ADC)
+  #0, XC_TO, XC_CB, XC_V
+  C_DROP            = 2                 ' reads dropped
+  C_N               = 16                ' reads kept
+  C_ALL             = C_DROP + C_N
+  XC_T              = XC_V + C_ALL
+  C_MASK            = $FFFF
+
+CON ' ---- Rows ----
+  #0, G_F, G_I, G_R, G_Y, G_C, G_S, G_N
+  R_F0              = 0                 ' arm F: P20, P21, P22
+  F_ROWS            = 3
+  #0, MD_S2, MD_S3, MD_RAW
+  #0, AC_NONE, AC_DIRL, AC_WRP, AC_COG, ACTS
+  #0, IV_BASE, IV_TWIN, IV_REL, IV_WRAP, IV_N
+  R_I2              = R_F0 + F_ROWS     ' arm I, SINC2: R_I2 + act * 3 + variant
+  R_I3              = R_I2 + ACTS * IV_WRAP                             ' SINC3: R_I3 + act * 4 + variant
+  R_IL              = R_I3 + ACTS * IV_N                                ' LAST: R_IL + (act - 1) * 3 + LV_*
+  #0, LV_BASE, LV_HOLD, LV_PHASE, LV_N
+  R_IRAW            = R_IL + (ACTS - 1) * LV_N                          ' raw: DIRL, WRPIN, COG
+  R_R0              = R_IRAW + ACTS - 1 ' arm R: R_R0 + mode * RK_N + kind
+  #0, RK_Z, RK_GH, RK_GL, RK_VH, RK_VL, RK_TH, RK_TL, RK_PH, RK_PL, RK_N
+  MODES             = 3
+  R_Y0              = R_R0 + MODES * RK_N                               ' arm Y: R_Y0 + setting * YV_N + variant
+  Y_SETS            = 10
+  #0, YV_BASE, YV_TWIN, YV_REL, YV_VIO, YV_N
+  YS_RAW            = 0                 ' settings with a part in a gate, in the order of ySet
+  YS_S2CTL          = 1
+  YS_S3CTL          = 7
+  R_C0              = R_Y0 + Y_SETS * YV_N                              ' arm C: R_C0 + input * 2 + instruction
+  #0, CI_G, CI_V, CI_ONE, CI_ZERO, CI_GR, CI_VR, CI_MID, C_INPUTS
+  R_CS              = R_C0 + C_INPUTS * 2                               ' scope legs: armed, not armed, each * 2
+  R_S0              = R_CS + 4
+  ROW_MAX           = R_S0 + 1
+
+  #0, CL_NONE, CL_CARRIED, CL_CLEARED, CL_OTHER, CL_MIXED, CL_KEPT, CL_SET, CL_NOTREAD
+  #0, LS_RUNS, LS_DIRL, LS_AFTER, LS_SKIPS, LS_OTHER, LS_NOTREAD, LS_NOSTART    ' what SINC2's last one summed
+  #0, PW_S2[3], PW_LAST[3], PW_S3[4], PW_RAW                            ' the WRPIN #0 rows, for wrp_row()
+  #0, CC_MSB, CC_ZERO, CC_OTHER
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  CUT_LEN           = 5                 ' "[CUT]" ends a line that reached LINE_MAX with text left over
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_BITS          = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Block, Results and Report State ----
+  long blk[BK_LONGS]                    ' the engine's block
+  long par[BK_R0]                       ' the next row's parameters
+  long half[RN]                         ' a COG row: the first cog's results
+  long tbl[ROW_MAX * RUNS * RN]         ' every run's result longs
+  long ranN[ROW_MAX]                    ' runs of the row that completed
+  long failRow[G_N]                     ' per arm: the row that did not complete, or -1
+  long failRun[G_N]
+  long failWhy[G_N]                     ' WH_*
+  long failEng[G_N]                     ' its engine number
+  long gWait                            ' the wait that expired (WH_*)
+  long bHubBad                          ' clkfreq or clkmode in hub was overwritten: nothing more is run
+  long engCount                         ' engines started so far
+  long gCogCls                          ' SINC3's first integrator over a fresh cog: CL_*, CL_NONE = no verdict
+  long pBad                             ' the first reading that broke the gate being judged: its name, or 0
+  long badRow
+  long badRun
+  long badVal
+  long badWant
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long bCut                             ' the line being built reached LINE_MAX with text left over
+  long lineCount                        ' report lines sent so far (the closing line states it)
+
+PUB main()
+'' Print what is pre-registered, take the fresh readings first, then run and report each arm, the seed last.
+''
+
+  linePos := 0
+  bCut := FALSE
+  lineCount := 0
+  engCount := 0
+  gWait := WH_NONE
+  bHubBad := FALSE
+  gCogCls := CL_NONE
+  pBad := 0
+  longfill(@ranN, 0, ROW_MAX)
+  longfill(@failRow, -1, G_N)
+  ln_s(string("=== BV-25 adc fresh: integrators across DIRL, WRPIN #0 and a fresh cog (VO-J-179); ADC modes"))
+  say(string(" in reset (VO-J-192); WYPIN period above 512 (VO-J-190); C in raw mode (VO-J-195) ==="))
+  say(string("PINS: P20, P21, P22 and P23 only, NOTHING attached; 200 MHz"))
+  say(string("LOADS: this program does not know which load it is; the operator's record of the run says it."))
+  ln_s(string("  LOAD 1 (just after a power-cycle, by the operator's statement, and after the chip resets the"))
+  say(string(" loader makes since then): a FRESH row is the first use of its pin since the power-up"))
+  ln_s(string("  LOADS 2 and 3 (a chip reset after this same program): a FRESH row is what came through the reset"))
+  say(string(" and the load; NOT a power-up state"))
+  if words_ok()
+    print_predictions()
+    arm_f()                             ' the first touch of P20 .. P23
+    report_f()
+    arm_i()
+    arm_r()
+    arm_y()
+    arm_c()
+    arm_s()
+  finish()
+
+PRI finish()
+' Every terminal path ends here: a closing line with the count of report lines before it, a CT pause, the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitct(getct() + END_WAIT)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' running rows
+' ---------------------------------------------------------------------------
+PRI run_row(armIdx, rIdx, pEng, nRuns, lim) : bOk | runIdx, base
+' Run the row in par nRuns times, each in a fresh cog, and keep every run's results; on a failure record which run
+' of which row failed, on what, and stop the arm.
+'
+' @param armIdx - G_*
+' @param rIdx - the row
+' @param pEng - the engine
+' @param nRuns - its runs
+' @param lim - clocks to wait for a done flag
+' @returns bOk - every run completed
+
+' Local Variables:
+' @local runIdx - run
+' @local base - the run's first long in tbl
+
+  repeat runIdx from 0 to nRuns - 1
+    base := (rIdx * RUNS + runIdx) * RN
+    if armIdx == G_I and (par[BK_OP] & (OI_WRAP | OI_NOFILL)) == OI_WRAP
+      par[BK_A] += runIdx * FILL_STEP                   ' so the next integrator holds another value in each run
+    bOk := run_once(pEng, par[BK_OP], lim)
+    if bOk and (par[BK_OP] & OI_TWO) <> 0
+      longmove(@half, @blk[BK_R0], RN)
+      bOk := run_once(pEng, OI_READ, lim)
+      if bOk
+        half[XI_TO] += blk[BK_R0 + XI_TO]
+        half[XI_I3] := blk[BK_R0 + XI_I0]
+        half[XI_Z3] := blk[BK_R0 + XI_Z0]
+        half[XI_TH] := blk[BK_R0 + XI_TH]
+        longmove(@half[XI_V + SL_D * SLOT_N], @blk[BK_R0 + XI_V + SL_D * SLOT_N], SLOT_N)
+        longmove(@half[XI_T + SL_D * SLOT_N], @blk[BK_R0 + XI_T + SL_D * SLOT_N], SLOT_N)
+        longmove(@blk[BK_R0], @half, RN)
+    if bOk == FALSE
+      failRow[armIdx] := rIdx
+      failRun[armIdx] := runIdx
+      failWhy[armIdx] := gWait
+      failEng[armIdx] := engCount
+      return FALSE
+    longmove(@tbl[base], @blk[BK_R0], RN)
+    ranN[rIdx] := runIdx + 1
+
+PRI run_once(pEng, op, lim) : bOk | eCog
+' Start one engine with the parameters in par and the options op; wait for it to report and for its cog to read
+' free.  On a failure stop only that cog and release only the row's pins.
+'
+' @param pEng - the engine
+' @param op - its options
+' @param lim - clocks to wait for the done flag
+' @returns bOk - the run completed
+
+' Local Variables:
+' @local eCog - the engine's cog
+
+  if bHubBad
+    gWait := WH_REF
+    return FALSE
+  longfill(@blk, 0, BK_LONGS)
+  longmove(@blk, @par, BK_R0)
+  blk[BK_DONE] := 0
+  blk[BK_OP] := op
+  engCount++
+  eCog := coginit(COGEXEC_NEW, pEng, @blk)
+  if eCog < 0
+    gWait := WH_COG
+    return FALSE
+  if wait_done(lim) == FALSE
+    cogstop(eCog)
+    pins_off()
+    gWait := WH_DONE
+    return FALSE
+  if wait_free(eCog) == FALSE
+    cogstop(eCog)
+    pins_off()
+    gWait := WH_FREE
+    return FALSE
+  if clkfreq <> _clkfreq or clkmode <> clkmode_
+    clkmode := clkmode_
+    clkfreq := _clkfreq
+    bHubBad := TRUE
+    gWait := WH_HUB
+    return FALSE
+  bOk := TRUE
+
+PRI wait_done(lim) : bOk | tStart
+' Wait for the block's done flag.
+'
+' @param lim - the limit in clocks
+' @returns bOk - the flag was seen
+
+' Local Variables:
+' @local tStart - CT when the wait began
+
+  tStart := getct()
+  repeat
+    if blk[BK_DONE] == ENGINE_DONE
+      return TRUE
+    if (getct() - tStart) +>= lim
+      quit
+  bOk := FALSE
+
+PRI wait_free(cogN) : bOk | tStart
+' Wait until a cog reads free (it stops itself after its done write), at most 100 ms of CT.
+'
+' @param cogN - the cog
+' @returns bOk - it read free
+
+' Local Variables:
+' @local tStart - CT when the wait began
+
+  tStart := getct()
+  repeat
+    if cogchk(cogN) == FALSE
+      return TRUE
+    if (getct() - tStart) +>= LIM_SHORT
+      quit
+  bOk := FALSE
+
+PRI pins_off()
+' After a failed engine: reset and normal mode on the pin the row was given, and on its second pin when it had one.
+'
+
+  pinclear(par[BK_PIN])
+  if par[BK_AUX] <> 0
+    pinclear(par[BK_AUX])
+
+PRI rv(rIdx, runIdx, fIdx) : val
+' One result long.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param fIdx - the result
+' @returns val - its value
+
+  val := tbl[(rIdx * RUNS + runIdx) * RN + fIdx]
+
+PRI rig_fail(armIdx)
+' Print the RIG FAIL line of an arm, when a run of it did not complete.
+'
+' @param armIdx - G_*
+
+  if failRow[armIdx] < 0
+    return
+  ln_s(string("RIG FAIL: arm "))
+  ln_c(lookupz(armIdx: "F", "I", "R", "Y", "C", "S"))
+  ln_kd(string(" row "), failRow[armIdx])
+  ln_kd(string(" run "), failRun[armIdx] + 1)
+  if failWhy[armIdx] == WH_REF
+    ln_s(string(" was not started: an earlier engine, named in the line of its own arm, had overwritten"))
+    ln_s(string(" clkfreq or clkmode in hub"))
+  else
+    ln_kd(string(", engine "), failEng[armIdx])
+    ln_s(string(": what failed: "))
+    case failWhy[armIdx]
+      WH_COG:  ln_s(string("COGINIT (no free cog)"))
+      WH_DONE: ln_s(string("the wait for a done flag"))
+      WH_FREE: ln_s(string("the wait for a cog to read free after done"))
+      WH_HUB:  ln_s(string("this engine overwrote clkfreq or clkmode in hub"))
+      other:   ln_s(string("none"))
+  if armIdx == G_F
+    say(string("; no later row of this arm ran; the rows that completed are judged on their own"))
+  else
+    say(string("; no later row of this arm ran; its other rows are raw readings, NOT JUDGED"))
+
+PRI eq(got, want, rIdx, runIdx, pWhat) : bOk
+' A reading has the value a gate needs; the first that has not is kept for the gate's line.
+'
+' @param got - the reading
+' @param want - the value
+' @param rIdx - its row
+' @param runIdx - its run
+' @param pWhat - its name
+' @returns bOk - they are equal
+
+  bOk := got == want
+  if not bOk
+    note_bad(got, want, rIdx, runIdx, pWhat)
+
+PRI note_bad(got, want, rIdx, runIdx, pWhat)
+' Keep a reading that broke the gate being judged, when it is the first.
+'
+' @param got - the reading
+' @param want - what the gate needs, or compares it with
+' @param rIdx - its row
+' @param runIdx - its run
+' @param pWhat - its name
+
+  if pBad == 0
+    pBad := pWhat
+    badRow := rIdx
+    badRun := runIdx
+    badVal := got
+    badWant := want
+
+PRI ln_bad()
+' Append the reading kept by eq() or note_bad(), when there is one, and forget it.
+'
+
+  if pBad <> 0
+    ln_kd(string(" [first: row "), badRow)
+    ln_kd(string(" run "), badRun + 1)
+    ln_s(string(", "))
+    ln_s(pBad)
+    ln_kd(string(" "), badVal)
+    ln_kd(string(" against "), badWant)
+    ln_c("]")
+  pBad := 0
+
+' ---------------------------------------------------------------------------
+' arm F: the fresh readings
+' ---------------------------------------------------------------------------
+PRI arm_f()
+' The first touch of each pin: P20 in SINC3, P21 in %11001 read by P20, P22 in %11010 read by P23.  One run each.
+'
+
+  i_set(MD_S3, AC_NONE, IV_BASE)
+  par[BK_OP] := OI_FRESH | OI_S3
+  par[BK_W] := W_OUT                                    ' the pad stays undriven
+  par[BK_D] := X_S2
+  if run_row(G_F, R_F0, @eng_in, 1, LIM_SHORT) == FALSE
+    return
+  r_par(PIN_1, OR_OBS, W_EXT_V, X_SAMP5)
+  if run_row(G_F, R_F0 + 1, @eng_rs, 1, LIM_SHORT) == FALSE
+    return
+  r_par(PIN_2, OR_OBS, W_SC_OUT, X_SC_TRIG)
+  run_row(G_F, R_F0 + 2, @eng_rs, 1, LIM_SHORT)
+
+PRI report_f() | m, rIdx, bOk, b2, aNew, n, slot, bZero, t0
+' Arm F: what each pin read before and just after its first configuration, and all of P20's reports.
+'
+
+' Local Variables:
+' @local m - the pin, 0 .. 2
+' @local rIdx - its row
+' @local bOk - P20's SINC3 control and leg held
+' @local b2 - its SINC2 ones held
+' @local aNew - P20's first integrator, as found
+' @local n - report; then a fill's count, whether it is the fill's length, and the count as found less SEED
+' @local slot - slot
+' @local bZero - all ten first reports are 0
+' @local t0 - the stamp of P20's first DIRH
+
+  say(string("--- arm F: FRESH, one run: the first use of P20, P21, P22 in this load (see LOADS) ---"))
+  repeat m from 0 to F_ROWS - 1
+    rIdx := R_F0 + m
+    if ranN[rIdx] == 0
+      next
+    ln_kd(string("  F P"), PIN_0 + m)
+    ln_kd(string(" before any write: IN "), rv(rIdx, 0, m == 0 ? XI_I0 : XR_I0))
+    ln_kh(string(", Z "), rv(rIdx, 0, m == 0 ? XI_Z0 : XR_Z0))
+    ln_kd(string(", C "), rv(rIdx, 0, m == 0 ? XI_C0 : XR_C0))
+    ln_s(string("; configured, in reset: IN "))
+    if m == 0
+      ln_d(rv(rIdx, 0, XI_I1))
+      ln_kh(string(", Z "), rv(rIdx, 0, XI_Z1))
+      say(string(" (mode %11000, SINC3); its pad has no reader in this row"))
+    else
+      ln_d(rv(rIdx, 0, XR_I1))
+      ln_kd(string(" "), rv(rIdx, 0, XR_I2))
+      ln_kh(string(", Z "), rv(rIdx, 0, XR_Z1))
+      ln_kh(string(" "), rv(rIdx, 0, XR_Z2))
+      ln_kd(string("; pad high in "), rv(rIdx, 0, XR_PC))
+      ln_s(string(" of 256 reads (no pre-charge: not classed)"))
+      say(m == 1 ? string(" (mode %11001)") : string(" (mode %11010)"))
+  if ranN[R_F0] == 0
+    rig_fail(G_F)
+    say(string("VERDICT VO-J-179 FRESH P20: NO VERDICT (its row did not complete)"))
+    return
+  t0 := rv(R_F0, 0, XI_SA)
+  repeat slot from SL_A to SL_E
+    ln_s(string("  F P20 raw, "))
+    ln_c("A" + slot)
+    ln_s(slot == SL_B or slot == SL_C ? string(" SINC2") : string(" SINC3"))
+    if slot == SL_A
+      ln_s(string(" as found"))
+    if slot == SL_C or slot == SL_E
+      ln_s(string(" after a fill of 1000"))
+    if slot == SL_B
+      ln_kd(string(", DIRL at "), rv(R_F0, 0, XI_TL) - t0)
+      ln_kd(string(", DIRH at "), rv(R_F0, 0, XI_SB) - t0)
+    if slot == SL_D
+      ln_kd(string(", DIRL at "), rv(R_F0, 0, XI_TR) - t0)
+      ln_kd(string(", DIRH at "), rv(R_F0, 0, XI_TH) - t0)
+    ln_s(string(", clock from the first DIRH and Z:"))
+    repeat n from 0 to SLOT_N - 1
+      ln_kd(string(" "), tt(R_F0, 0, slot, n) - t0)
+      ln_kh(string(" "), vv(R_F0, 0, slot, n))
+      ln_c(",")
+    ln_out()
+  aNew := a1_of(R_F0, 0, SL_A, MD_S3)
+  ln_kd(string("  F P20 first integrator: A "), aNew)
+  repeat slot from SL_B to SL_E
+    ln_c(" ")
+    ln_c("A" + slot)
+    ln_kd(string(" "), a1_of(R_F0, 0, slot, slot <= SL_C ? MD_S2 : MD_S3))
+  ln_kd(string("; SINC2 offset k in B, C: "), k_of(R_F0, 0, SL_B))
+  ln_kd(string(" "), k_of(R_F0, 0, SL_C))
+  ln_kd(string("; second integrator in A, if A is 0: "), next_of(R_F0, 0, SL_A))
+  ln_kd(string("; SEED is "), SEED)
+  ln_kd(string("; waits taken again "), rv(R_F0, 0, XI_RT))
+  ln_out()
+  bOk := slot_ok(R_F0, 0, SL_A, MD_S3) and slot_ok(R_F0, 0, SL_D, MD_S3) and slot_ok(R_F0, 0, SL_E, MD_S3)
+  bOk := leg(bOk, string("CONTROL F SINC3: no time-out; reports 33 clocks apart; their differences constant"))
+  n := (a1_of(R_F0, 0, SL_E, MD_S3) - a1_of(R_F0, 0, SL_D, MD_S3)) & M27
+  n := eq(n, FILL, R_F0, 0, string("the count of the fill"))
+  bOk &= leg(n, string("+ LEG F SINC3: 1000 clocks of input high read as 1000"))
+  b2 := slot_ok(R_F0, 0, SL_B, MD_S2) and slot_ok(R_F0, 0, SL_C, MD_S2)
+  b2 &= eq(k_of(R_F0, 0, SL_B), k_of(R_F0, 0, SL_C), R_F0, 0, string("the offset k"))
+  b2 := leg(b2, string("CONTROL F SINC2: reports 33, then 34 clocks apart; alike in a slot; one offset k"))
+  n := (a1_of(R_F0, 0, SL_C, MD_S2) - a1_of(R_F0, 0, SL_B, MD_S2)) & M27
+  n := eq(n, FILL, R_F0, 0, string("the count of the fill"))
+  b2 &= leg(n, string("+ LEG F SINC2: 1000 clocks of input high read as 1000"))
+  rig_fail(G_F)
+  ln_s(string("  F P20 SINC2, after a DIRL and the change of filter: "))
+  if b2
+    ln_kd(string("reads "), a1_of(R_F0, 0, SL_B, MD_S2))
+    say(a1_of(R_F0, 0, SL_B, MD_S2) == aNew ? string(", the count of slot A") : string(", NOT the count of slot A"))
+  else
+    say(string("not judged (its control or leg failed)"))
+  ln_s(string("VERDICT VO-J-179 FRESH P20: "))
+  if bOk == FALSE
+    say(string("NO VERDICT (the SINC3 control or leg above failed; the raw lines above can be read again)"))
+    return
+  bZero := TRUE
+  repeat n from 0 to SLOT_N - 1
+    if vv(R_F0, 0, SL_A, n) <> 0
+      bZero := FALSE
+  n := (aNew - SEED) & M27
+  if aNew == 0
+    ln_s(string("ZERO (the first integrator)"))
+  elseif n == 0
+    ln_s(string("SEED (the first integrator holds the count arm S leaves)"))
+  elseif aNew <= FEW and rv(R_F0, 0, XI_I0) == 1
+    ln_kd(string("ZERO + "), aNew)
+    ln_s(string(" (the first integrator)"))
+  elseif n <= FEW and rv(R_F0, 0, XI_I0) == 1
+    ln_kd(string("SEED + "), n)
+    ln_s(string(" (the first integrator)"))
+  else
+    ln_kd(string("OTHER (the first integrator holds "), aNew)
+    ln_c(")")
+  if rv(R_F0, 0, XI_I0) == 0
+    ln_s(string("; IN as found was 0: a pad that read low adds nothing to it"))
+  else
+    ln_s(string("; IN as found was 1: the pad was the input until the mode was written, and this count can hold a"))
+    ln_s(string(" few bits of it (so one just below 2^27 reads near 0 too)"))
+  if bZero
+    say(string("; all ten reports of slot A are 0: the later integrators read 0 too"))
+  else
+    say(string("; slot A's reports, above, also carry the later integrators"))
+  ln_s(string("  read as LOAD 1: what a power-up and the loader's chip resets after it leave.  ZERO is the"))
+  ln_s(string(" power-up's ONLY IF loads 2 and 3 both read SEED (+ n), which shows that such a reset keeps a"))
+  say(string(" count; if they read ZERO, a reset may have cleared what the power-up left"))
+  ln_s(string("  read as LOAD 2 or 3: SEED = the count came through the chip reset.  ZERO = the chip reset cleared"))
+  ln_s(string(" it, ONLY IF the log before ends with SEED READ BACK and SINC3 FRESH COG: CARRIED; without the"))
+  say(string(" second, the fall of DIR at the last cog's stop may have cleared it"))
+
+' ---------------------------------------------------------------------------
+' arm I: the integrators
+' ---------------------------------------------------------------------------
+PRI i_set(md, act, variant)
+' The parameters of an arm I row on P20.
+'
+' @param md - MD_*
+' @param act - AC_*
+' @param variant - IV_*
+
+  longfill(@par, 0, BK_R0)
+  par[BK_OP] := lookupz(act: OI_NONE, OI_ACT, OI_ACT | OI_WRP, OI_ACT | OI_TWO)
+  if md == MD_S3
+    par[BK_OP] |= OI_S3
+  if variant == IV_WRAP
+    par[BK_OP] |= OI_WRAP
+  if md == MD_RAW
+    par[BK_OP] |= OI_HI
+  par[BK_PIN] := PIN_0
+  par[BK_W] := W_OUT_L
+  par[BK_X] := lookupz(md: X_S2, X_S3, X_RAW)
+  par[BK_Y] := PER_I
+  par[BK_A] := FILL - FILL_OVH + (variant == IV_TWIN ? 1 : 0)
+  par[BK_B] := HOLD
+  if act == AC_NONE and variant == IV_WRAP
+    par[BK_B] += SHIFT                                  ' else its next acknowledge would stand on an IN rise
+  par[BK_C] := act == AC_COG ? PHASE_COG : PHASE
+  par[BK_E] := variant == IV_REL ? 1 : 0
+
+PRI il_set(act, lv)
+' The parameters of a LAST row: SINC2, the first integrator brought to 101 in slot C, then the act.
+'
+' @param act - AC_DIRL .. AC_COG
+' @param lv - LV_*: base, a hold 8 clocks longer, a DIRL 8 clocks later in its window
+
+  i_set(MD_S2, act, IV_WRAP)
+  par[BK_OP] |= OI_NOFILL
+  par[BK_W2] := ONE_CNT
+  if lv == LV_HOLD
+    par[BK_B] += SHIFT
+  if lv == LV_PHASE
+    par[BK_C] += SHIFT
+
+PRI i_row(md, act, variant) : rIdx
+' An arm I row's number (SINC2 or SINC3).
+'
+' @param md - MD_S2 or MD_S3
+' @param act - AC_*
+' @param variant - IV_*
+' @returns rIdx - the row
+
+  if md == MD_S2
+    rIdx := R_I2 + act * IV_WRAP + variant              ' no WRAP row in SINC2
+  else
+    rIdx := R_I3 + act * IV_N + variant
+
+PRI il_row(act, lv) : rIdx
+' A LAST row's number.
+'
+' @param act - AC_DIRL .. AC_COG
+' @param lv - LV_*
+' @returns rIdx - the row
+
+  rIdx := R_IL + (act - AC_DIRL) * LV_N + lv
+
+PRI vv(rIdx, runIdx, slot, n) : val
+' A report of engine IN.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param slot - SL_*
+' @param n - the report, 0 .. SLOT_N - 1
+' @returns val - its Z
+
+  val := rv(rIdx, runIdx, XI_V + slot * SLOT_N + n)
+
+PRI tt(rIdx, runIdx, slot, n) : val
+' The GETCT stamp of a report of engine IN.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param slot - SL_*
+' @param n - the report
+' @returns val - its stamp
+
+  val := rv(rIdx, runIdx, XI_T + slot * SLOT_N + n)
+
+PRI step_of(rIdx, runIdx, slot, n) : val
+' One report less the one before it, modulo 2^27.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param slot - SL_*
+' @param n - the later report
+' @returns val - the difference
+
+  val := (vv(rIdx, runIdx, slot, n) - vv(rIdx, runIdx, slot, n - 1)) & M27
+
+PRI a1_of(rIdx, runIdx, slot, md) : val
+' The first integrator in a slot whose input was low: SINC2, the report at period 34 less the one at 33; SINC3, one
+' report at period 33 less the one before it, over 33 * 33.  An offset common to the reports cancels in both.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param slot - SL_*
+' @param md - MD_S2 or MD_S3
+' @returns val - a1, 27 bits
+
+  if md == MD_S3
+    val := (step_of(rIdx, runIdx, slot, SLOT_H - 1) * INV1089) & M27
+  else
+    val := (vv(rIdx, runIdx, slot, SLOT_N - 1) - vv(rIdx, runIdx, slot, SLOT_H - 1)) & M27
+
+PRI k_of(rIdx, runIdx, slot) : val
+' SINC2's offset: what a settled report at period 33 holds beyond 33 times the first integrator.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param slot - SL_*
+' @returns val - k, signed
+
+  val := (vv(rIdx, runIdx, slot, SLOT_H - 1) - PER_I * a1_of(rIdx, runIdx, slot, MD_S2)) signx SGN27
+
+PRI next_of(rIdx, runIdx, slot) : val
+' SINC3's second integrator in a slot where the first is 0: the report at period 34 less the one at 33.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param slot - SL_*
+' @returns val - its value, 27 bits
+
+  val := (vv(rIdx, runIdx, slot, SLOT_N - 1) - vv(rIdx, runIdx, slot, SLOT_H - 1)) & M27
+
+PRI steps_j(rIdx, runIdx, slot) : bOk | n
+' The last three reports of a slot stand 34 clocks apart: the period written while the pin ran is in force.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param slot - SL_*
+' @returns bOk - they do
+
+' Local Variables:
+' @local n - report
+
+  bOk := TRUE
+  repeat n from SLOT_N - 3 to SLOT_N - 1
+    if tt(rIdx, runIdx, slot, n) - tt(rIdx, runIdx, slot, n - 1) <> PER_J
+      bOk := FALSE
+
+PRI slot_ok(rIdx, runIdx, slot, md) : bOk | n, d
+' The settled reports of a slot: no time-out; 33 clocks apart; SINC2 alike, and alike again at 34 clocks apart;
+' SINC3 one difference, and at period 34, when that is in force, the difference 34 * 34 times the same integrator.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param slot - SL_*
+' @param md - MD_S2 or MD_S3
+' @returns bOk - all held
+
+' Local Variables:
+' @local n - report
+' @local d - the difference SINC3 needs at period 34
+
+  bOk := eq(rv(rIdx, runIdx, XI_TO), 0, rIdx, runIdx, string("time-outs"))
+  repeat n from 2 to SLOT_H - 1
+    bOk &= eq(tt(rIdx, runIdx, slot, n) - tt(rIdx, runIdx, slot, n - 1), PER_I, rIdx, runIdx, string("stamp step"))
+  if md == MD_S2
+    repeat n from SLOT_N - 3 to SLOT_N - 1
+      d := tt(rIdx, runIdx, slot, n) - tt(rIdx, runIdx, slot, n - 1)
+      bOk &= eq(d, PER_J, rIdx, runIdx, string("stamp step at period 34"))
+      bOk &= eq(vv(rIdx, runIdx, slot, n), vv(rIdx, runIdx, slot, SLOT_N - 1), rIdx, runIdx, string("report"))
+    repeat n from 2 to SLOT_H - 2
+      bOk &= eq(vv(rIdx, runIdx, slot, n), vv(rIdx, runIdx, slot, SLOT_H - 1), rIdx, runIdx, string("report"))
+  else
+    n := step_of(rIdx, runIdx, slot, SLOT_H - 2)
+    bOk &= eq(n, step_of(rIdx, runIdx, slot, SLOT_H - 1), rIdx, runIdx, string("difference"))
+    if steps_j(rIdx, runIdx, slot)
+      d := (a1_of(rIdx, runIdx, slot, MD_S3) * PER_J * PER_J) & M27
+      repeat n from SLOT_N - 2 to SLOT_N - 1
+        bOk &= eq(step_of(rIdx, runIdx, slot, n), d, rIdx, runIdx, string("difference at period 34"))
+
+PRI i_valid(md, act) : bOk | variant, runIdx
+' An act's base, twin and release-twin rows, every run: no time-out, and slots A, B and D in order.
+'
+' @param md - MD_S2 or MD_S3
+' @param act - AC_*
+' @returns bOk - all held
+
+' Local Variables:
+' @local variant - IV_*
+' @local runIdx - run
+
+  bOk := TRUE
+  repeat variant from IV_BASE to IV_REL
+    repeat runIdx from 0 to RUNS - 1
+      bOk &= slot_ok(i_row(md, act, variant), runIdx, SL_A, md)
+      bOk &= slot_ok(i_row(md, act, variant), runIdx, SL_B, md)
+      bOk &= slot_ok(i_row(md, act, variant), runIdx, SL_D, md)
+
+PRI i_gain(rIdx, runIdx, md) : val
+' The counts a fill added to a1.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @param md - MD_*
+' @returns val - slot B's a1 less slot A's
+
+  val := (a1_of(rIdx, runIdx, SL_B, md) - a1_of(rIdx, runIdx, SL_A, md)) & M27
+
+PRI i_fill_ok(md) : bOk | act, variant, runIdx, rIdx, g
+' Every fill reads as its length in clocks: 1000 in the base and the release twin, 1001 in the twin.
+'
+' @param md - MD_*
+' @returns bOk - held
+
+' Local Variables:
+' @local act - act
+' @local variant - IV_*
+' @local runIdx - run
+' @local rIdx - the row
+' @local g - a run's gain
+
+  bOk := TRUE
+  repeat act from 0 to ACTS - 1
+    repeat variant from IV_BASE to IV_REL
+      repeat runIdx from 0 to RUNS - 1
+        rIdx := i_row(md, act, variant)
+        g := i_gain(rIdx, runIdx, md)
+        bOk &= eq(g, variant == IV_TWIN ? FILL + 1 : FILL, rIdx, runIdx, string("the fill's count"))
+
+PRI i_k_ok() : bOk | act, variant, runIdx, rIdx, slot, k0
+' SINC2's offset is one value in slots A, B and D of every plain row and run, whatever the count.
+'
+' @returns bOk - held
+
+' Local Variables:
+' @local act - act
+' @local variant - IV_*
+' @local runIdx - run
+' @local rIdx - the row
+' @local slot - slot
+' @local k0 - the first one
+
+  bOk := TRUE
+  k0 := k_of(i_row(MD_S2, 0, IV_BASE), 0, SL_A)
+  repeat act from 0 to ACTS - 1
+    repeat variant from IV_BASE to IV_REL
+      repeat runIdx from 0 to RUNS - 1
+        rIdx := i_row(MD_S2, act, variant)
+        repeat slot from SL_A to SL_D
+          if slot <> SL_C
+            bOk &= eq(k_of(rIdx, runIdx, slot), k0, rIdx, runIdx, string("the offset k"))
+
+PRI last_sum(rIdx, runIdx) : val
+' A LAST row: the clocks over which SINC2's last accumulator summed 101 for the first report after the act.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @returns val - the clocks, or -1 when the report is not a whole number of 101s beyond the offset
+
+  val := (vv(rIdx, runIdx, SL_D, 0) - k_of(rIdx, runIdx, SL_C)) & M27
+  if val // ONE_CNT <> 0
+    return -1
+  val /= ONE_CNT
+
+PRI last_gap(rIdx, runIdx) : val
+' A LAST row: the clocks between the last report before the act and the first one after it.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @returns val - the clocks
+
+  val := tt(rIdx, runIdx, SL_D, 0) - rv(rIdx, runIdx, XI_TR)
+
+PRI first_rise(rIdx, runIdx) : val
+' A LAST row: the clocks from DIRH to the first report after the act, stamp to stamp.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @returns val - the clocks
+
+  val := tt(rIdx, runIdx, SL_D, 0) - rv(rIdx, runIdx, XI_TH)
+
+PRI i_last(act) : cls, u0 | lv, runIdx, rIdx, u, p, h, p0, h0, n, b1, b2, b3, b4
+' What SINC2's last accumulator summed over an act, from its nine LAST runs.  With u the clocks of the gap that are
+' missing from the sum, p the time from the last report to the fall of DIR and h the time from there to DIRH, exactly
+' one of u, u - p, u - p - h and u - h is the same in every run while p and h move.  The four forms take the report
+' to end one whole period after DIRH, so the first rise must come at one time after DIRH in all nine runs.
+'
+' @param act - AC_DIRL .. AC_COG
+' @returns cls - LS_*
+' @returns u0 - the first run's u
+
+' Local Variables:
+' @local lv - LV_*
+' @local runIdx - run
+' @local rIdx - the row
+' @local u - clocks missing from the sum
+' @local p - from the last report to the fall of DIR
+' @local h - from the fall of DIR to DIRH
+' @local p0 - its p
+' @local h0 - its h
+' @local n - base run 1's first rise; then how many of the four held
+' @local b1 - u is one value
+' @local b2 - u - p is
+' @local b3 - u - p - h is
+' @local b4 - u - h is
+
+  b1 := b2 := b3 := b4 := TRUE
+  repeat lv from 0 to LV_N - 1
+    rIdx := il_row(act, lv)
+    repeat runIdx from 0 to RUNS - 1
+      if slot_ok(rIdx, runIdx, SL_C, MD_S2) == FALSE or slot_ok(rIdx, runIdx, SL_D, MD_S2) == FALSE
+        return LS_NOTREAD, 0
+      if eq(a1_of(rIdx, runIdx, SL_C, MD_S2), ONE_CNT, rIdx, runIdx, string("the count before the act")) == FALSE
+        return LS_NOTREAD, 0
+      if eq(a1_of(rIdx, runIdx, SL_D, MD_S2), ONE_CNT, rIdx, runIdx, string("the count after the act")) == FALSE
+        return LS_NOTREAD, 0
+      n := first_rise(il_row(act, LV_BASE), 0)
+      if eq(first_rise(rIdx, runIdx), n, rIdx, runIdx, string("clocks from DIRH to the first report")) == FALSE
+        return LS_NOSTART, 0
+  repeat lv from 0 to LV_N - 1
+    rIdx := il_row(act, lv)
+    repeat runIdx from 0 to RUNS - 1
+      u := last_sum(rIdx, runIdx)
+      if u < 0
+        note_bad(vv(rIdx, runIdx, SL_D, 0), ONE_CNT, rIdx, runIdx, string("the first report, no whole multiple,"))
+        return LS_OTHER, 0
+      u := last_gap(rIdx, runIdx) - u
+      p := rv(rIdx, runIdx, XI_TL) - rv(rIdx, runIdx, XI_TR)
+      h := rv(rIdx, runIdx, XI_TH) - rv(rIdx, runIdx, XI_TL)
+      if lv == 0 and runIdx == 0
+        u0 := u
+        p0 := p
+        h0 := h
+      b1 &= u == u0
+      b2 &= u - p == u0 - p0
+      b3 &= u - p - h == u0 - p0 - h0
+      b4 &= u - h == u0 - h0
+  n := 0
+  if b1
+    cls := LS_RUNS
+    n++
+  if b2
+    cls := LS_DIRL
+    n++
+  if b3
+    cls := LS_AFTER
+    n++
+  if b4
+    cls := LS_SKIPS
+    n++
+  if n <> 1
+    cls := LS_OTHER
+
+PRI i_first(md, act) : cls | variant, runIdx, before, after, c
+' The first integrator's class for an act: one class over the base, the twin and the release twin, every run.
+'
+' @param md - MD_*
+' @param act - AC_*
+' @returns cls - CL_*
+
+' Local Variables:
+' @local variant - IV_*
+' @local runIdx - run
+' @local before - a1 in slot B
+' @local after - a1 in slot D
+' @local c - this run's class
+
+  cls := CL_NONE
+  repeat variant from IV_BASE to IV_REL
+    repeat runIdx from 0 to RUNS - 1
+      before := a1_of(i_row(md, act, variant), runIdx, SL_B, md)
+      after := a1_of(i_row(md, act, variant), runIdx, SL_D, md)
+      if before == 0
+        c := CL_OTHER
+      elseif after == before
+        c := CL_CARRIED
+      elseif after == 0
+        c := CL_CLEARED
+      else
+        c := CL_OTHER
+      if c <> CL_CARRIED
+        note_bad(after, before, i_row(md, act, variant), runIdx, string("the count after the act"))
+      if cls == CL_NONE
+        cls := c
+      elseif cls <> c
+        cls := CL_MIXED
+
+PRI i_next(act) : cls, val | rIdx, runIdx, before, after, bPrev, bSame, bOne, bDiffer
+' SINC3's second integrator's class for an act, from the WRAP row.
+'
+' @param act - AC_*
+' @returns cls - CL_KEPT, CL_SET, CL_OTHER or CL_NOTREAD
+' @returns val - the value after the act in run 1
+
+' Local Variables:
+' @local rIdx - the row
+' @local runIdx - run
+' @local before - the integrator in slot C
+' @local after - the integrator in slot D
+' @local bPrev - the value before, in the run before this one
+' @local bSame - after = before, not 0, in every run
+' @local bOne - one value after in every run
+' @local bDiffer - the value before changed from each run to the next
+
+  rIdx := i_row(MD_S3, act, IV_WRAP)
+  bSame := TRUE
+  bOne := TRUE
+  bDiffer := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    if slot_ok(rIdx, runIdx, SL_C, MD_S3) == FALSE or slot_ok(rIdx, runIdx, SL_D, MD_S3) == FALSE
+      return CL_NOTREAD, 0
+    if steps_j(rIdx, runIdx, SL_C) == FALSE or steps_j(rIdx, runIdx, SL_D) == FALSE
+      note_bad(0, PER_J, rIdx, runIdx, string("no steady step at period 34:"))
+      return CL_NOTREAD, 0
+    if eq(a1_of(rIdx, runIdx, SL_C, MD_S3), 0, rIdx, runIdx, string("the first integrator in C")) == FALSE
+      return CL_NOTREAD, 0
+    if eq(a1_of(rIdx, runIdx, SL_D, MD_S3), 0, rIdx, runIdx, string("the first integrator in D")) == FALSE
+      return CL_NOTREAD, 0
+    before := next_of(rIdx, runIdx, SL_C)
+    after := next_of(rIdx, runIdx, SL_D)
+    if runIdx == 0
+      val := after
+    else
+      bDiffer &= before <> bPrev
+    bPrev := before
+    bSame &= after == before and before <> 0
+    bOne &= after == val
+    if after <> before
+      note_bad(after, before, rIdx, runIdx, string("the second integrator in D"))
+  if bSame and bDiffer
+    cls := CL_KEPT
+  elseif bOne and bDiffer
+    cls := CL_SET
+  else
+    cls := CL_OTHER
+
+PRI arm_i() | md, act, variant, bRan
+' Run arm I on P20, print every reading, then judge each filter.
+'
+
+' Local Variables:
+' @local md - MD_*
+' @local act - AC_*
+' @local variant - IV_*, or LV_* in the LAST rows
+' @local bRan - the rows so far completed
+
+  ln_s(string("--- arm I: VO-J-179.  P20, A = its OUT bit, periods 33 and 34; a1 = the first integrator, read with"))
+  say(string(" the input low; slots A (start), B (after a 1000-clock fill), C (a1 set), D (after the act) ---"))
+  bRan := TRUE
+  repeat md from MD_S2 to MD_S3
+    repeat act from 0 to ACTS - 1
+      repeat variant from 0 to (md == MD_S2 ? IV_REL : IV_WRAP)
+        if bRan
+          i_set(md, act, variant)
+          bRan := run_row(G_I, i_row(md, act, variant), @eng_in, RUNS, variant == IV_WRAP ? LIM_LONG : LIM_SHORT)
+    if md == MD_S2
+      repeat act from AC_DIRL to AC_COG
+        repeat variant from 0 to LV_N - 1
+          if bRan
+            il_set(act, variant)
+            bRan := run_row(G_I, il_row(act, variant), @eng_in, RUNS, LIM_LONG)
+  repeat act from AC_DIRL to AC_COG
+    if bRan
+      i_set(MD_RAW, act, IV_BASE)
+      bRan := run_row(G_I, R_IRAW + act - AC_DIRL, @eng_in, RUNS, LIM_SHORT)
+  repeat md from MD_S2 to MD_S3
+    i_print(md)
+  i_print_raw()
+  i_print_pad()
+  rig_fail(G_I)
+  repeat md from MD_S2 to MD_S3
+    i_judge(md, bRan)
+
+PRI ln_act(act)
+' Append an act's name.
+'
+' @param act - AC_*
+
+  ln_s(lookupz(act: string("NONE"), string("DIRL"), string("DIRL+WRPIN #0"), string("FRESH COG")))
+
+PRI ln_md(md)
+' Append a filter's name.
+'
+' @param md - MD_*
+
+  ln_s(lookupz(md: string("SINC2"), string("SINC3"), string("raw")))
+
+PRI i_print(md) | act, variant, rIdx, runIdx
+' A filter's readings: a1 before and after each act in the three plain variants, then SINC3's WRAP rows or SINC2's
+' LAST rows.
+'
+' @param md - MD_S2 or MD_S3
+
+' Local Variables:
+' @local act - act
+' @local variant - IV_*, or LV_* in the LAST rows
+' @local rIdx - the row
+' @local runIdx - run
+
+  repeat act from 0 to ACTS - 1
+    ln_s(string("  I "))
+    ln_md(md)
+    ln_c(" ")
+    ln_act(act)
+    ln_s(string(", a1 in A B D per run:"))
+    repeat variant from IV_BASE to IV_REL
+      rIdx := i_row(md, act, variant)
+      ln_s(lookupz(variant: string(" base"), string("; twin"), string("; release twin")))
+      repeat runIdx from 0 to ranN[rIdx] - 1
+        if ranN[rIdx] == 0
+          quit
+        ln_kd(string(" ("), a1_of(rIdx, runIdx, SL_A, md))
+        ln_kd(string(" "), a1_of(rIdx, runIdx, SL_B, md))
+        ln_kd(string(" "), a1_of(rIdx, runIdx, SL_D, md))
+        ln_c(")")
+    ln_out()
+    rIdx := i_row(md, act, IV_BASE)
+    ln_s(string("    base: report 5 of B, reports 1 2 5 10 of D; IN and Z early and late in reset:"))
+    repeat runIdx from 0 to ranN[rIdx] - 1
+      if ranN[rIdx] == 0
+        quit
+      ln_kh(string(" ("), vv(rIdx, runIdx, SL_B, SLOT_H - 1))
+      ln_kh(string(" "), vv(rIdx, runIdx, SL_D, 0))
+      ln_kh(string(" "), vv(rIdx, runIdx, SL_D, 1))
+      ln_kh(string(" "), vv(rIdx, runIdx, SL_D, SLOT_H - 1))
+      ln_kh(string(" "), vv(rIdx, runIdx, SL_D, SLOT_N - 1))
+      if act <> AC_NONE
+        ln_kd(string("; "), rv(rIdx, runIdx, XI_I3))
+        ln_kh(string(" "), rv(rIdx, runIdx, XI_Z3))
+        if act <> AC_COG
+          ln_kd(string(" "), rv(rIdx, runIdx, XI_I4))
+          ln_kh(string(" "), rv(rIdx, runIdx, XI_Z4))
+      ln_c(")")
+    ln_out()
+    if md == MD_S3
+      rIdx := i_row(md, act, IV_WRAP)
+      ln_s(string("    WRAP: fill; a1 in C, D; second integrator in C, D; report 10 of C, 1 of D:"))
+      repeat runIdx from 0 to ranN[rIdx] - 1
+        if ranN[rIdx] == 0
+          quit
+        ln_kd(string(" ("), rv(rIdx, runIdx, XI_FILL))
+        ln_kd(string("; "), a1_of(rIdx, runIdx, SL_C, md))
+        ln_kd(string(" "), a1_of(rIdx, runIdx, SL_D, md))
+        ln_kh(string("; "), next_of(rIdx, runIdx, SL_C))
+        ln_kh(string(" "), next_of(rIdx, runIdx, SL_D))
+        ln_kh(string("; "), vv(rIdx, runIdx, SL_C, SLOT_N - 1))
+        ln_kh(string(" "), vv(rIdx, runIdx, SL_D, 0))
+        ln_c(")")
+      ln_out()
+    elseif act <> AC_NONE
+      repeat variant from 0 to LV_N - 1
+        rIdx := il_row(act, variant)
+        ln_s(string("    LAST "))
+        ln_s(lookupz(variant: string("base"), string("hold + 8"), string("DIR falls 8 later")))
+        ln_s(string(": a1 in C, D; k; report 1 of D; clocks from the last report to it, to the fall of DIR,"))
+        ln_s(string(" from there to DIRH; clocks summed; clocks from DIRH to report 1:"))
+        repeat runIdx from 0 to ranN[rIdx] - 1
+          if ranN[rIdx] == 0
+            quit
+          ln_kd(string(" ("), a1_of(rIdx, runIdx, SL_C, md))
+          ln_kd(string(" "), a1_of(rIdx, runIdx, SL_D, md))
+          ln_kd(string("; "), k_of(rIdx, runIdx, SL_C))
+          ln_kh(string("; "), vv(rIdx, runIdx, SL_D, 0))
+          ln_kd(string("; "), last_gap(rIdx, runIdx))
+          ln_kd(string(" "), rv(rIdx, runIdx, XI_TL) - rv(rIdx, runIdx, XI_TR))
+          ln_kd(string(" "), rv(rIdx, runIdx, XI_TH) - rv(rIdx, runIdx, XI_TL))
+          ln_kd(string("; "), last_sum(rIdx, runIdx))
+          ln_kd(string("; "), first_rise(rIdx, runIdx))
+          ln_c(")")
+        ln_out()
+
+PRI i_print_raw() | act, rIdx, runIdx
+' The raw rows: the last report of slot B (OUT high) and of slot D.
+'
+
+' Local Variables:
+' @local act - act
+' @local rIdx - the row
+' @local runIdx - run
+
+  ln_s(string("  I raw, last report of B (input high) and of D (input low) per run:"))
+  repeat act from AC_DIRL to AC_COG
+    rIdx := R_IRAW + act - AC_DIRL
+    ln_c(" ")
+    ln_act(act)
+    repeat runIdx from 0 to ranN[rIdx] - 1
+      if ranN[rIdx] == 0
+        quit
+      ln_kh(string(" ("), vv(rIdx, runIdx, SL_B, SLOT_N - 1))
+      ln_kh(string(" "), vv(rIdx, runIdx, SL_D, SLOT_N - 1))
+      ln_c(")")
+    ln_c(";")
+  ln_out()
+
+PRI i_raw_ok(act) : bOk | runIdx, n, rIdx
+' The - leg of an act: raw reports carry nothing over: all ones with OUT high, 0 after the act with OUT low.
+'
+' @param act - AC_DIRL .. AC_COG
+' @returns bOk - every settled report of every run
+
+' Local Variables:
+' @local runIdx - run
+' @local n - report
+' @local rIdx - the row
+
+  bOk := TRUE
+  rIdx := R_IRAW + act - AC_DIRL
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= eq(rv(rIdx, runIdx, XI_TO), 0, rIdx, runIdx, string("time-outs"))
+    repeat n from 2 to SLOT_N - 1
+      bOk &= eq(vv(rIdx, runIdx, SL_B, n), ALL_ONES, rIdx, runIdx, string("raw report, input high,"))
+      bOk &= eq(vv(rIdx, runIdx, SL_D, n), 0, rIdx, runIdx, string("raw report after the act"))
+
+PRI wrp_row(idx) : rIdx
+' The rows whose act is WRPIN #0: 0 .. 2 SINC2 plain, 3 .. 5 LAST, 6 .. 9 SINC3 with WRAP, 10 raw.
+'
+' @param idx - 0 .. 10
+' @returns rIdx - the row
+
+  if idx < PW_LAST
+    rIdx := i_row(MD_S2, AC_WRP, idx)
+  elseif idx < PW_S3
+    rIdx := il_row(AC_WRP, idx - PW_LAST)
+  elseif idx < PW_RAW
+    rIdx := i_row(MD_S3, AC_WRP, idx - PW_S3)
+  else
+    rIdx := R_IRAW + AC_WRP - AC_DIRL
+
+PRI i_pad_ok(md) : bOk | idx, runIdx, rIdx
+' With no mode the A input is the pad: it read 0 early and late in that stretch of every WRPIN #0 run that the
+' filter's verdict uses, and the same TESTP read 1 once the pad was driven high.
+'
+' @param md - MD_S2 or MD_S3
+' @returns bOk - held
+
+' Local Variables:
+' @local idx - index for wrp_row()
+' @local runIdx - run
+' @local rIdx - the row
+
+  bOk := TRUE
+  repeat idx from 0 to PW_RAW
+    if idx == PW_RAW or (idx >= PW_S3) == (md == MD_S3)
+      rIdx := wrp_row(idx)
+      repeat runIdx from 0 to RUNS - 1
+        bOk &= eq(rv(rIdx, runIdx, XI_PL), 0, rIdx, runIdx, string("the pad with no mode, 2 * early + late,"))
+        bOk &= eq(rv(rIdx, runIdx, XI_PH), 1, rIdx, runIdx, string("the pad driven high"))
+
+PRI i_print_pad() | idx, runIdx, rIdx, total
+' The pad readings of every WRPIN #0 run, and the first waits that were taken again.
+'
+
+' Local Variables:
+' @local idx - index for wrp_row()
+' @local runIdx - run
+' @local rIdx - the row
+' @local total - waits taken again
+
+  ln_s(string("  I pad with no mode (IN early, late; then driven high), DIRL+WRPIN #0 per run:"))
+  repeat idx from 0 to PW_RAW
+    rIdx := wrp_row(idx)
+    case idx
+      PW_S2:   ln_s(string(" SINC2 base, twins"))
+      PW_LAST: ln_s(string("; LAST"))
+      PW_S3:   ln_s(string("; SINC3 base, twins, WRAP"))
+      PW_RAW:  ln_s(string("; raw"))
+      other:   ln_c(",")
+    repeat runIdx from 0 to ranN[rIdx] - 1
+      if ranN[rIdx] == 0
+        quit
+      ln_kd(string(" "), rv(rIdx, runIdx, XI_PL) >> 1)
+      ln_d(rv(rIdx, runIdx, XI_PL) & 1)
+      ln_d(rv(rIdx, runIdx, XI_PH))
+  ln_out()
+  total := 0
+  repeat rIdx from R_I2 to R_R0 - 1
+    repeat runIdx from 0 to RUNS - 1
+      if runIdx < ranN[rIdx]
+        total += rv(rIdx, runIdx, XI_RT)
+  ln_kd(string("  I waits taken again after an acknowledge that left no edge: "), total)
+  if total > 0
+    ln_s(string(" (row.run)"))
+    repeat rIdx from R_I2 to R_R0 - 1
+      repeat runIdx from 0 to RUNS - 1
+        if runIdx < ranN[rIdx] and rv(rIdx, runIdx, XI_RT) <> 0
+          ln_kd(string(" "), rIdx)
+          ln_kd(string("."), runIdx + 1)
+  ln_out()
+
+PRI i_judge(md, bRan) | act, bPos, bAct, cls, val, cNone, n
+' One filter: the + leg, then per act its control, its - leg and a verdict for each integrator.
+'
+' @param md - MD_S2 or MD_S3
+' @param bRan - every row of the arm completed
+
+' Local Variables:
+' @local act - act
+' @local bPos - the + leg held
+' @local bAct - the act's own control and - leg held
+' @local cls - class
+' @local val - the second integrator's value after the act, or the clocks the last accumulator did not sum
+' @local cNone - SINC3's second integrator's class under act NONE
+' @local n - the pad control held; later, a LAST row
+
+  cNone := CL_NOTREAD
+  if bRan
+    ln_s(string("  "))
+    ln_md(md)
+    bPos := leg(i_fill_ok(md), string(" + LEG I, fill: it counts its own clocks: 1000; twin 1001; release twin 1000"))
+    if md == MD_S2
+      ln_kd(string("  (k is "), k_of(i_row(MD_S2, 0, IV_BASE), 0, SL_A))
+      bPos &= leg(i_k_ok(), string(") SINC2 CONTROL I, offset: one k in slots A, B, D of every run at every count"))
+    ln_s(string("  "))
+    ln_md(md)
+    bAct := i_valid(md, AC_NONE) and i_first(md, AC_NONE) == CL_CARRIED
+    bPos &= leg(bAct, string(" + LEG I, act NONE: the count reads the same 1000 clocks later"))
+    if md == MD_S3
+      cNone, val := i_next(AC_NONE)
+      ln_s(string("  SINC3"))
+      leg(cNone == CL_KEPT, string(" CONTROL I, WRAP: with act NONE the second integrator stays; it differs by run"))
+  repeat act from AC_DIRL to AC_COG
+    if bRan
+      ln_s(string("  "))
+      ln_md(md)
+      ln_c(" ")
+      ln_act(act)
+      bAct := leg(i_valid(md, act), string(" CONTROL I: no time-out; reports 33 clocks apart and steady"))
+      ln_s(string("  raw "))
+      ln_act(act)
+      bAct &= leg(i_raw_ok(act), string(" - LEG I: 0 after the act, all ones with the input high"))
+      if act == AC_WRP
+        ln_s(string("  "))
+        ln_md(md)
+        n := i_pad_ok(md)
+        ln_s(string(" CONTROL I, pad with no mode: IN 0 early and late in every WRPIN #0 run of this filter and of"))
+        bAct &= leg(n, string(" raw, and 1 in the same runs with the pad driven high"))
+    ln_s(string("VERDICT VO-J-179 "))
+    ln_md(md)
+    ln_c(" ")
+    ln_act(act)
+    ln_s(string(": first integrator "))
+    if not bRan
+      say(string("NO VERDICT (the arm did not run to its end; the rows above are raw)"))
+      next
+    if not (bPos and bAct)
+      say(string("NO VERDICT (a leg of this filter or a control of this act failed; the rows above are raw)"))
+      next
+    cls := i_first(md, act)
+    if md == MD_S3 and act == AC_COG
+      gCogCls := cls
+    case cls
+      CL_CARRIED: ln_s(string("CARRIED"))
+      CL_CLEARED: ln_s(string("CLEARED"))
+      CL_MIXED:   ln_s(string("INCONCLUSIVE (the runs or twins differ)"))
+      other:      ln_s(string("OTHER"))
+    if cls == CL_CLEARED
+      pBad := 0
+    ln_bad()
+    if md == MD_S2
+      cls, val := i_last(act)
+      ln_s(string("; last accumulator, up to the first report: "))
+      case cls
+        LS_RUNS:    ln_s(string("RUNS ON (it sums through the hold)"))
+        LS_DIRL:    ln_s(string("FROM THE FALL OF DIR (it starts again there, and sums through the hold)"))
+        LS_AFTER:   ln_s(string("AFTER THE HOLD (nothing before DIRH)"))
+        LS_SKIPS:   ln_s(string("SKIPS THE HOLD (it sums before the fall of DIR, not in the hold)"))
+        LS_NOTREAD: ln_s(string("NOT READ (the first integrator was not 101, or a slot was not steady)"))
+        LS_NOSTART: ln_s(string("NOT READ (the first report does not come at one time after DIRH, so the period"))
+        other:      ln_s(string("OTHER (none of the four forms fits every run)"))
+      if cls == LS_NOSTART
+        ln_s(string(" does not start again there, and the clocks summed cannot be placed)"))
+      elseif cls <> LS_NOTREAD
+        ln_kd(string("; clocks not summed, base run 1: "), val)
+        n := il_row(act, LV_BASE)
+        ln_kd(string("; DIRH to the first report, all nine: "), first_rise(n, 0))
+    else
+      cls, val := i_next(act)
+      ln_s(string("; second integrator "))
+      if cNone <> CL_KEPT
+        pBad := 0
+        say(string("NO VERDICT (act NONE did not read KEPT: the WRAP rows cannot show a kept value)"))
+        next
+      case cls
+        CL_KEPT:    ln_s(string("KEPT"))
+        CL_SET:     ln_kh(string("SET-TO "), val)
+        CL_NOTREAD: ln_s(string("NOT READ"))
+        other:      ln_s(string("OTHER"))
+    ln_bad()
+    ln_out()
+
+' ---------------------------------------------------------------------------
+' arm R: the reset state after a run
+' ---------------------------------------------------------------------------
+PRI r_par(pinN, op, w, x)
+' The parameters of an engine RS row.
+'
+' @param pinN - the pin under test
+' @param op - OR_*
+' @param w - its WRPIN word
+' @param x - its WXPIN value
+
+  longfill(@par, 0, BK_R0)
+  par[BK_OP] := op
+  par[BK_PIN] := pinN
+  if op & OR_OBS
+    par[BK_AUX] := pinN ^ 1
+  par[BK_W] := w
+  par[BK_W2] := W_ADJ
+  par[BK_X] := x
+  par[BK_Y] := TOGGLES
+  par[BK_A] := RUN_CLKS
+
+PRI r_set(m, kind) | op, w
+' The parameters of an arm R row.
+'
+' @param m - the mode, 0 .. 2 (%11000 on P20, %11001 on P21, %11010 on P22)
+' @param kind - RK_*
+
+' Local Variables:
+' @local op - options
+' @local w - the word
+
+  op := OR_RUN | lookupz(m: OR_RISE, OR_TOG, 0)
+  case kind
+    RK_Z:
+      w := lookupz(m: W_OUT, W_EXT_V, W_SC_OUT)
+      if m <> 1
+        op |= OR_HI
+    RK_GH, RK_GL: w := lookupz(m: W_GIO, W_EXT_G, W_SC_G)
+    RK_VH, RK_VL: w := lookupz(m: W_VIO, W_EXT_V, W_SC_V)
+    RK_TH, RK_TL: w := lookupz(m: W_GIO, W_EXT_G, W_SC_G) | P_OE
+    other:
+      w := 0
+      op := 0
+  if kind <> RK_Z
+    op |= OR_PRE | OR_OBS
+    if kind == RK_GH or kind == RK_VH or kind == RK_TH or kind == RK_PH
+      op |= OR_PREHI
+  r_par(PIN_0 + m, op, w, lookupz(m: X_SAMP7, X_SAMP5, X_SC_TRIG))
+  if kind == RK_PH or kind == RK_PL
+    par[BK_B] := IDLE_CLKS
+
+PRI arm_r() | m, kind, bRan
+' Run arm R, print every reading, then judge each mode, and the fresh rows of arm F with it.
+'
+
+' Local Variables:
+' @local m - mode
+' @local kind - RK_*
+' @local bRan - the rows so far completed
+
+  ln_s(string("--- arm R: VO-J-192 after a run.  P20 %11000, P21 %11001, P22 %11010; IN by TESTP, Z by RQPIN,"))
+  say(string(" the pad by the odd/even partner, 256 reads, after a pre-charge high or low ---"))
+  bRan := TRUE
+  repeat m from 0 to MODES - 1
+    repeat kind from 0 to RK_N - 1
+      if bRan
+        r_set(m, kind)
+        bRan := run_row(G_R, R_R0 + m * RK_N + kind, @eng_rs, RUNS, LIM_SHORT)
+  repeat m from 0 to MODES - 1
+    r_print(m)
+  rig_fail(G_R)
+  repeat m from 0 to MODES - 1
+    r_judge(m, bRan)
+
+PRI ln_mode(m)
+' Append an ADC mode's name and pin.
+'
+' @param m - 0 .. 2
+
+  ln_s(lookupz(m: string("%11000 P20"), string("%11001 P21"), string("%11010 P22")))
+
+PRI r_print(m) | rIdx, runIdx, kind
+' A mode's readings.
+'
+' @param m - the mode
+
+' Local Variables:
+' @local rIdx - the row
+' @local runIdx - run
+' @local kind - RK_*
+
+  rIdx := R_R0 + m * RK_N
+  ln_s(string("  R "))
+  ln_mode(m)
+  ln_s(string(" per run: running (Z Z C IN), then in reset early (IN Z) and late (IN Z):"))
+  repeat runIdx from 0 to ranN[rIdx] - 1
+    if ranN[rIdx] == 0
+      quit
+    ln_kh(string(" ("), rv(rIdx, runIdx, XR_ZR))
+    ln_kh(string(" "), rv(rIdx, runIdx, XR_ZS))
+    ln_kd(string(" "), rv(rIdx, runIdx, XR_CR))
+    ln_kd(string(" "), rv(rIdx, runIdx, XR_IR))
+    ln_kd(string("; "), rv(rIdx, runIdx, XR_I3))
+    ln_kh(string(" "), rv(rIdx, runIdx, XR_Z3))
+    ln_kd(string("; "), rv(rIdx, runIdx, XR_I4))
+    ln_kh(string(" "), rv(rIdx, runIdx, XR_Z4))
+    ln_c(")")
+  ln_out()
+  ln_s(string("  R "))
+  ln_mode(m)
+  ln_s(string(" pad high of 256, charged H / L, per run:"))
+  repeat kind from RK_GH to RK_PL
+    if (kind & 1) == 1
+      ln_s(lookupz(kind / 2: string(" GIO"), string("; VIO"), string("; GIO with TT %01"), string("; no mode")))
+    else
+      ln_s(string(" /"))
+    repeat runIdx from 0 to ranN[rIdx + kind] - 1
+      if ranN[rIdx + kind] == 0
+        quit
+      ln_kd(string(" "), rv(rIdx + kind, runIdx, XR_PC))
+  ln_s(string("; Z before DIRL GIO:"))
+  repeat kind from RK_GH to RK_VH step 2
+    repeat runIdx from 0 to ranN[rIdx + kind] - 1
+      if ranN[rIdx + kind] == 0
+        quit
+      ln_kd(string(" "), rv(rIdx + kind, runIdx, XR_ZR))
+    if kind == RK_GH
+      ln_s(string(" VIO:"))
+  ln_out()
+
+PRI pad_all(rIdx, nWant) : bOk | runIdx
+' Every run of a pad row read the pad high nWant times.
+'
+' @param rIdx - the row
+' @param nWant - the count
+' @returns bOk - all did
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= eq(rv(rIdx, runIdx, XR_PC), nWant, rIdx, runIdx, string("pad reads high"))
+
+PRI r_judge(m, bRan) | rIdx, runIdx, kind, rVio, bCtl, bIn, bZ, bPad, bBr, bFree, bLowV, nLow, nHigh, nZero, ...
+    nKept, rF, fIn, fZ
+' One mode: what IN and Z read in reset after a run and fresh, and what the pad did.
+'
+' @param m - the mode
+' @param bRan - every row of the arm completed
+
+' Local Variables:
+' @local rIdx - the mode's first row
+' @local runIdx - run
+' @local kind - RK_*
+' @local rVio - the VIO row of a GIO row
+' @local bCtl - no time-out in the IN and Z row
+' @local bIn - IN read 1 just before the DIRL in every run
+' @local bZ - Z steady and not 0 just before the DIRL in every run
+' @local bPad - the pad legs held
+' @local bBr - the GIO / VIO bracket held, and no pad row timed out
+' @local bFree - the reader followed an undriven pad; later, the fresh Z's two reads agree
+' @local bLowV - the pad read 0 from both charges with the ADC on VIO
+' @local nLow - runs whose two reset reads of IN were 0
+' @local nHigh - runs whose two reads were 1
+' @local nZero - runs whose two reset reads of Z were 0
+' @local nKept - runs whose two reads equalled Z just before the DIRL
+' @local rF - the mode's fresh row
+' @local fIn - the fresh IN, both reads (2: they differ)
+' @local fZ - the fresh Z
+
+  rIdx := R_R0 + m * RK_N
+  if not bRan
+    ln_s(string("VERDICT VO-J-192 "))
+    ln_mode(m)
+    say(string(": NO VERDICT, fresh or after a run (the arm did not run to its end; the rows above are raw)"))
+    return
+  bCtl := TRUE
+  bIn := TRUE
+  bZ := TRUE
+  bBr := TRUE
+  nLow := 0
+  nHigh := 0
+  nZero := 0
+  nKept := 0
+  repeat runIdx from 0 to RUNS - 1
+    if rv(rIdx, runIdx, XR_I3) == 0 and rv(rIdx, runIdx, XR_I4) == 0
+      nLow++
+    if rv(rIdx, runIdx, XR_I3) == 1 and rv(rIdx, runIdx, XR_I4) == 1
+      nHigh++
+    if rv(rIdx, runIdx, XR_Z3) == 0 and rv(rIdx, runIdx, XR_Z4) == 0
+      nZero++
+    elseif rv(rIdx, runIdx, XR_Z3) == rv(rIdx, runIdx, XR_ZR) and rv(rIdx, runIdx, XR_Z4) == rv(rIdx, runIdx, XR_ZR)
+      nKept++
+  pBad := 0
+  repeat runIdx from 0 to RUNS - 1
+    bCtl &= eq(rv(rIdx, runIdx, XR_TO), 0, rIdx, runIdx, string("time-outs"))
+  ln_s(string("  "))
+  ln_mode(m)
+  bCtl := leg(bCtl, string(" CONTROL R: no time-out in the IN and Z row"))
+  repeat runIdx from 0 to RUNS - 1
+    bIn &= eq(rv(rIdx, runIdx, XR_IR), 1, rIdx, runIdx, string("IN"))
+  ln_s(string("  "))
+  ln_mode(m)
+  bIn := leg(bIn, string(" + LEG R, IN: 1 just before the DIRL (a 0 after it is a change this path saw)"))
+  repeat runIdx from 0 to RUNS - 1
+    bZ &= eq(rv(rIdx, runIdx, XR_ZS), rv(rIdx, runIdx, XR_ZR), rIdx, runIdx, string("the second Z"))
+    if rv(rIdx, runIdx, XR_ZR) == 0
+      bZ := FALSE
+      note_bad(0, 0, rIdx, runIdx, string("Z must not be 0:"))
+  ln_s(string("  "))
+  ln_mode(m)
+  bZ := leg(bZ, string(" + LEG R, Z: not 0 and steady just before the DIRL"))
+  ln_s(string("  "))
+  ln_mode(m)
+  bPad := pad_all(rIdx + RK_TH, 0) and pad_all(rIdx + RK_TL, 0)
+  bPad := leg(bPad, string(" + LEG R, pad: TT %01 reads 0 from either charge (SD:3797)"))
+  ln_s(string("  "))
+  ln_mode(m)
+  bFree := pad_all(rIdx + RK_PH, PAD_N) and pad_all(rIdx + RK_PL, 0)
+  bPad &= leg(bFree, string(" - LEG R, pad: with no mode the reader follows the charge, 256 and 0"))
+  repeat kind from RK_GH to RK_PL
+    repeat runIdx from 0 to RUNS - 1
+      bBr &= eq(rv(rIdx + kind, runIdx, XR_TO), 0, rIdx + kind, runIdx, string("time-outs"))
+      if kind == RK_GH or kind == RK_GL
+        rVio := rIdx + kind + RK_VH - RK_GH
+        if rv(rIdx + kind, runIdx, XR_ZR) >= rv(rVio, runIdx, XR_ZR)
+          bBr := FALSE
+          note_bad(rv(rIdx + kind, runIdx, XR_ZR), rv(rVio, runIdx, XR_ZR), rIdx + kind, runIdx, string("Z at GIO"))
+  ln_s(string("  "))
+  ln_mode(m)
+  bPad &= leg(bBr, string(" BRACKET R: Z before the DIRL lower at GIO than at VIO; no time-out in a pad row"))
+
+  ln_s(string("VERDICT VO-J-192 "))
+  ln_mode(m)
+  ln_s(string(" AFTER A RUN: "))
+  if not (bCtl and bIn)
+    ln_s(string("IN NO VERDICT (a time-out, or IN was not 1 before the DIRL)"))
+  elseif nLow == RUNS
+    ln_s(string("IN-LOW"))
+  elseif nHigh == RUNS
+    ln_s(string("IN-HIGH"))
+  else
+    ln_s(string("IN OTHER (it changed in reset, or the runs differ)"))
+  if not (bCtl and bZ)
+    ln_s(string("; Z NO VERDICT (a time-out, or Z was 0 or moving before the DIRL)"))
+  elseif nZero == RUNS
+    ln_s(string("; Z-ZERO"))
+  elseif nKept == RUNS
+    ln_s(string("; Z-KEPT"))
+  else
+    ln_s(string("; Z OTHER (values above)"))
+  bLowV := pad_all(rIdx + RK_VH, 0) and pad_all(rIdx + RK_VL, 0)
+  if not bPad
+    say(string("; pad NO VERDICT (a pad leg or the bracket failed)"))
+  elseif pad_all(rIdx + RK_GH, 0) and pad_all(rIdx + RK_GL, 0) and bLowV
+    say(string("; OUTPUT-LOW"))
+  elseif pad_all(rIdx + RK_GH, PAD_N) and pad_all(rIdx + RK_VH, PAD_N)
+    say(string("; OUTPUT OTHER: a high charge stayed high, so nothing held the pad low"))
+  else
+    say(string("; OUTPUT OTHER (counts above)"))
+  pBad := 0                                             ' the counts just classed are no gate
+
+  rF := R_F0 + m
+  ln_s(string("VERDICT VO-J-192 "))
+  ln_mode(m)
+  ln_s(string(" FRESH (one run; LOAD 1 = after a power-up and the loader's chip resets, LOADS 2, 3 = after chip"))
+  ln_s(string(" resets): "))
+  if ranN[rF] == 0
+    say(string("NO VERDICT (its row did not complete)"))
+    return
+  if m == 0
+    fIn := rv(rF, 0, XI_I1)
+    fZ := rv(rF, 0, XI_Z1)
+    bFree := TRUE
+  else
+    fIn := rv(rF, 0, XR_I1) == rv(rF, 0, XR_I2) ? rv(rF, 0, XR_I1) : 2
+    fZ := rv(rF, 0, XR_Z1)
+    bFree := rv(rF, 0, XR_Z2) == fZ
+  if not (bCtl and bIn)
+    ln_s(string("IN NO VERDICT (this path was not shown to read a 1)"))
+  else
+    ln_s(lookupz(fIn: string("IN-LOW"), string("IN-HIGH"), string("IN OTHER (its two reads differ)")))
+  if not (bCtl and bZ)
+    ln_s(string("; Z NO VERDICT (this path was not shown to read a Z that is not 0)"))
+  elseif not bFree
+    ln_s(string("; Z OTHER (its two reads differ)"))
+  elseif fZ == 0
+    ln_s(string("; Z-ZERO"))
+  elseif fZ == rv(rF, 0, m == 0 ? XI_Z0 : XR_Z0)
+    ln_s(string("; Z-KEPT (what the pin held before its first write)"))
+  else
+    ln_s(string("; Z OTHER (value in arm F)"))
+  say(string("; pad: not classed"))
+
+' ---------------------------------------------------------------------------
+' arm Y: the WYPIN period
+' ---------------------------------------------------------------------------
+PRI y_set(sIdx, variant)
+' The parameters of an arm Y row.
+'
+' @param sIdx - the setting
+' @param variant - YV_*
+
+  longfill(@par, 0, BK_R0)
+  par[BK_PIN] := PIN_0
+  par[BK_W] := variant == YV_VIO ? W_VIO : W_GIO
+  par[BK_X] := long[@ySet][sIdx * 2]
+  par[BK_Y] := long[@ySet][sIdx * 2 + 1]
+  par[BK_A] := variant == YV_TWIN ? 1 : 0
+  par[BK_B] := variant == YV_REL ? 1 : 0
+
+PRI y_row(sIdx, variant) : rIdx
+' An arm Y row's number.
+'
+' @param sIdx - the setting
+' @param variant - YV_*
+' @returns rIdx - the row
+
+  rIdx := R_Y0 + sIdx * YV_N + variant
+
+PRI y_per(rIdx) : val | runIdx, n, p
+' A row's period: the differences of stamps 2 to 7, one value in every run, and no time-out; else 0.
+'
+' @param rIdx - the row
+' @returns val - the period, or 0
+
+' Local Variables:
+' @local runIdx - run
+' @local n - stamp
+' @local p - a difference
+
+  val := 0
+  repeat runIdx from 0 to RUNS - 1
+    if eq(rv(rIdx, runIdx, XY_TO), 0, rIdx, runIdx, string("time-outs")) == FALSE
+      return 0
+    repeat n from 2 to NEV - 1
+      p := rv(rIdx, runIdx, XY_EV + n) - rv(rIdx, runIdx, XY_EV + n - 1)
+      if val == 0
+        val := p
+      elseif val <> p
+        note_bad(p, val, rIdx, runIdx, string("stamp step"))
+        return 0
+
+PRI y_twins(sIdx) : bOk | variant, rIdx, runIdx, n, e
+' Every stamp of a setting: one clock later in the twin, where it was in the release twin, in every run.
+'
+' @param sIdx - the setting
+' @returns bOk - held
+
+' Local Variables:
+' @local variant - YV_*
+' @local rIdx - the row
+' @local runIdx - run
+' @local n - stamp
+' @local e - the base row's stamp in run 1
+
+  bOk := TRUE
+  repeat n from 0 to NEV - 1
+    e := rv(y_row(sIdx, YV_BASE), 0, XY_EV + n)
+    repeat runIdx from 0 to RUNS - 1
+      repeat variant from YV_BASE to YV_REL
+        rIdx := y_row(sIdx, variant)
+        bOk &= eq(rv(rIdx, runIdx, XY_EV + n), variant == YV_TWIN ? e + 1 : e, rIdx, runIdx, string("stamp"))
+
+PRI y_conv(sIdx, variant, runIdx) : val | rIdx, n
+' A conversion from a row's reports: SINC2 one difference, SINC3 two, raw the ones in seven reports.
+'
+' @param sIdx - the setting
+' @param variant - YV_*
+' @param runIdx - the run
+' @returns val - the conversion
+
+' Local Variables:
+' @local rIdx - the row
+' @local n - the report
+
+  rIdx := y_row(sIdx, variant)
+  n := XY_V + NEV - 1
+  val := rv(rIdx, runIdx, n) - rv(rIdx, runIdx, n - 1)
+  case long[@ySet][sIdx * 2]
+    X_S3: val -= rv(rIdx, runIdx, n - 1) - rv(rIdx, runIdx, n - 2)
+    X_RAW:
+      val := 0
+      repeat n from 0 to NEV - 1
+        val += ones rv(rIdx, runIdx, XY_V + n)
+  val &= M27
+
+PRI y_brack(sIdx) : bOk | runIdx, g, v
+' A setting's conversion is lower at GIO than at VIO in every run.
+'
+' @param sIdx - the setting
+' @returns bOk - held
+
+' Local Variables:
+' @local runIdx - run
+' @local g - the conversion at GIO
+' @local v - at VIO
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    g := y_conv(sIdx, YV_BASE, runIdx)
+    v := y_conv(sIdx, YV_VIO, runIdx)
+    if g >= v
+      bOk := FALSE
+      note_bad(g, v, y_row(sIdx, YV_BASE), runIdx, string("conversion at GIO"))
+
+PRI arm_y() | sIdx, variant, bRan, bRaw, bS2, bS3, y, p, bArm, bSame, x
+' Run arm Y on P20, print each setting, then judge it.
+'
+
+' Local Variables:
+' @local sIdx - setting
+' @local variant - YV_*
+' @local bRan - the rows so far completed
+' @local bRaw - the + leg, its twins and bracket held
+' @local bS2 - SINC2 filtering's control, twins and bracket held
+' @local bS3 - SINC3's
+' @local y - the setting's Y
+' @local p - its period
+' @local bArm - the setting's own mode may be judged
+' @local bSame - one period over the runs, inputs and twins
+' @local x - the setting's X
+
+  say(string("--- arm Y: VO-J-190.  P20's own ADC; WXPIN, WYPIN Y, DIRH; the period from seven IN rises ---"))
+  bRan := TRUE
+  repeat sIdx from 0 to Y_SETS - 1
+    repeat variant from 0 to YV_N - 1
+      if bRan
+        y_set(sIdx, variant)
+        bRan := run_row(G_Y, y_row(sIdx, variant), @eng_yp, RUNS, LIM_SHORT)
+  repeat sIdx from 0 to Y_SETS - 1
+    y_print(sIdx)
+  rig_fail(G_Y)
+  if not bRan
+    say(string("VERDICT VO-J-190: NO VERDICT (the arm did not run to its end; the rows above are raw)"))
+    return
+  p := y_per(y_row(YS_RAW, YV_BASE))
+  y := long[@ySet][YS_RAW * 2 + 1]
+  bRaw := eq(p, y // MOD_Y, y_row(YS_RAW, YV_BASE), 0, string("period"))
+  bRaw := leg(bRaw, string("+ LEG Y: raw, Y 600: the period is Y mod 512 (EF-355); this path shows wraps"))
+  bRaw &= leg(y_twins(YS_RAW), string("- LEG Y: raw: the release twin moves no stamp, the twin moves each by one"))
+  bRaw &= leg(y_brack(YS_RAW), string("BRACKET Y raw: fewer ones at GIO than at VIO"))
+  p := y_per(y_row(YS_S2CTL, YV_BASE))
+  y := long[@ySet][YS_S2CTL * 2 + 1]
+  bS2 := eq(p, y, y_row(YS_S2CTL, YV_BASE), 0, string("period"))
+  bS2 := leg(bS2, string("CONTROL Y SINC2 filtering: Y 100 gives 100"))
+  bS2 &= leg(y_brack(YS_S2CTL), string("BRACKET Y SINC2 filtering at Y 100: GIO below VIO"))
+  p := y_per(y_row(YS_S3CTL, YV_BASE))
+  y := long[@ySet][YS_S3CTL * 2 + 1]
+  bS3 := eq(p, y, y_row(YS_S3CTL, YV_BASE), 0, string("period"))
+  bS3 := leg(bS3, string("CONTROL Y SINC3: Y 320 gives 320"))
+  bS3 &= leg(y_brack(YS_S3CTL), string("BRACKET Y SINC3 at Y 320: GIO below VIO"))
+  repeat sIdx from YS_S2CTL to Y_SETS - 1
+    if sIdx == YS_S2CTL or sIdx == YS_S3CTL
+      next
+    x := long[@ySet][sIdx * 2]
+    y := long[@ySet][sIdx * 2 + 1]
+    bArm := bRaw and (x == X_S3 ? bS3 : bS2)
+    ln_s(x == X_S3 ? string("VERDICT VO-J-190 SINC3 Y ") : string("VERDICT VO-J-190 SINC2 filtering Y "))
+    ln_d(y)
+    ln_s(string(": "))
+    pBad := 0
+    p := y_per(y_row(sIdx, YV_BASE))
+    bSame := p <> 0 and y_twins(sIdx)
+    bSame &= eq(y_per(y_row(sIdx, YV_VIO)), p, y_row(sIdx, YV_VIO), 0, string("period"))
+    if not bArm
+      say(string("NO VERDICT (a leg, control or bracket above failed; the row above is raw)"))
+    elseif not bSame
+      ln_s(string("INCONCLUSIVE (the runs, the inputs or the twins differ, or a wait timed out)"))
+      ln_bad()
+      ln_out()
+    elseif p == y and y == MOD_Y
+      say(string("Y (period 512; 512 mod 512 would also give 512, so this Y does not tell a wrap)"))
+    elseif p == y
+      say(string("Y (the period is Y)"))
+    elseif p == y // MOD_Y
+      ln_kd(string("Y-MOD-512 (period "), p)
+      say(string(")"))
+    else
+      ln_kd(string("OTHER (period "), p)
+      say(string(")"))
+
+PRI y_print(sIdx) | variant, rIdx, runIdx, x
+' A setting's stamps, periods and conversions.
+'
+' @param sIdx - the setting
+
+' Local Variables:
+' @local variant - YV_*
+' @local rIdx - the row
+' @local runIdx - run
+' @local x - the setting's X
+
+  x := long[@ySet][sIdx * 2]
+  ln_s(x == X_S2 ? string("  Y SINC2 filtering Y ") : (x == X_S3 ? string("  Y SINC3 Y ") : string("  Y raw Y ")))
+  ln_d(long[@ySet][sIdx * 2 + 1])
+  ln_s(string(": first rise, span of rises 2 to 7 per run:"))
+  repeat variant from 0 to YV_N - 1
+    rIdx := y_row(sIdx, variant)
+    ln_s(lookupz(variant: string(" GIO"), string("; twin"), string("; release twin"), string("; VIO")))
+    repeat runIdx from 0 to ranN[rIdx] - 1
+      if ranN[rIdx] == 0
+        quit
+      ln_kd(string(" "), rv(rIdx, runIdx, XY_EV))
+      ln_kd(string(" "), rv(rIdx, runIdx, XY_EV + NEV - 1) - rv(rIdx, runIdx, XY_EV + 1))
+      if rv(rIdx, runIdx, XY_TO) <> 0
+        ln_s(string(" timeout"))
+      ln_c(",")
+  if ranN[y_row(sIdx, YV_VIO)] > 0
+    ln_kd(string(" period "), y_per(y_row(sIdx, YV_BASE)))
+    ln_kd(string("; conversion, run 1, GIO "), y_conv(sIdx, YV_BASE, 0))
+    ln_kd(string(" VIO "), y_conv(sIdx, YV_VIO, 0))
+  pBad := 0                                             ' a printed period is no gate
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm C: C in raw mode
+' ---------------------------------------------------------------------------
+PRI c_set(inp, typ)
+' The parameters of a raw row of arm C.
+'
+' @param inp - CI_*
+' @param typ - 0 RQPIN, 1 RDPIN
+
+  longfill(@par, 0, BK_R0)
+  par[BK_OP] := typ == 1 ? OC_RD : 0
+  par[BK_PIN] := PIN_1
+  par[BK_X] := X_RAW
+  case inp
+    CI_G: par[BK_W] := W_GIO
+    CI_V: par[BK_W] := W_VIO
+    CI_ONE, CI_ZERO:
+      par[BK_W] := W_OUT
+      if inp == CI_ONE
+        par[BK_OP] |= OC_HI
+    other:
+      par[BK_W] := W_REL
+      par[BK_AUX] := PIN_0
+      par[BK_OP] |= OC_SRC
+      par[BK_W2] := lookupz(inp - CI_GR: P_ADC_GIO, P_ADC_VIO, W_DAC)
+      if inp == CI_MID
+        par[BK_OP] |= OC_DRV
+
+PRI arm_c() | inp, typ, bRan
+' Run arm C on P21, with P20 as a source, print every run's C and Z[31], then judge both instructions.
+'
+
+' Local Variables:
+' @local inp - CI_*
+' @local typ - 0 RQPIN, 1 RDPIN
+' @local bRan - the rows so far completed
+
+  ln_s(string("--- arm C: VO-J-195, a re-run.  P21 raw, X %11_0101, 16 reads per run, each just after an IN rise;"))
+  say(string(" C and Z[31] of the same read, first read in the top bit ---"))
+  bRan := TRUE
+  repeat inp from 0 to C_INPUTS - 1
+    repeat typ from 0 to 1
+      if bRan
+        c_set(inp, typ)
+        bRan := run_row(G_C, R_C0 + inp * 2 + typ, @eng_cf, RUNS, LIM_SHORT)
+  repeat inp from 0 to 1
+    repeat typ from 0 to 1
+      if bRan
+        longfill(@par, 0, BK_R0)
+        par[BK_OP] := OC_SCOPE | (typ == 1 ? OC_RD : 0) | (inp == 1 ? OC_HI : 0)
+        par[BK_PIN] := PIN_1
+        par[BK_W] := W_SC_OUT
+        par[BK_X] := X_SC_TRIG
+        bRan := run_row(G_C, R_CS + inp * 2 + typ, @eng_cf, RUNS, LIM_SHORT)
+  c_print()
+  rig_fail(G_C)
+  if not bRan
+    say(string("VERDICT VO-J-195: NO VERDICT (the arm did not run to its end; the rows above are raw)"))
+    return
+  c_judge()
+
+PRI c_bits(rIdx, runIdx) : val
+' The C of the 16 kept reads, the first in bit 15.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @returns val - the mask
+
+  val := rv(rIdx, runIdx, XC_CB) & C_MASK
+
+PRI z_bits(rIdx, runIdx) : val | n
+' Z[31] of the 16 kept reads, the first in bit 15.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @returns val - the mask
+
+' Local Variables:
+' @local n - read
+
+  val := 0
+  repeat n from C_DROP to C_ALL - 1
+    val := (val << 1) | (rv(rIdx, runIdx, XC_V + n) >> 31)
+
+PRI z_ones(rIdx, runIdx) : val | n
+' The ones in the 16 kept raw words (of 512).
+'
+' @param rIdx - the row
+' @param runIdx - the run
+' @returns val - the count
+
+' Local Variables:
+' @local n - read
+
+  val := 0
+  repeat n from C_DROP to C_ALL - 1
+    val += ones rv(rIdx, runIdx, XC_V + n)
+
+PRI c_print() | rIdx, runIdx, inp, typ
+' Every run's masks and ones.
+'
+
+' Local Variables:
+' @local rIdx - the row
+' @local runIdx - run
+' @local inp - the input, or the scope leg
+' @local typ - 0 RQPIN, 1 RDPIN
+
+  repeat inp from 0 to C_INPUTS + 1
+    ln_s(string("  C "))
+    case inp
+      CI_G:         ln_s(string("GIO"))
+      CI_V:         ln_s(string("VIO"))
+      CI_ONE:       ln_s(string("input high"))
+      CI_ZERO:      ln_s(string("input low"))
+      CI_GR:        ln_s(string("GIO by P20"))
+      CI_VR:        ln_s(string("VIO by P20"))
+      CI_MID:       ln_s(string("DAC $80 on P20"))
+      C_INPUTS:     ln_s(string("scope, input low"))
+      C_INPUTS + 1: ln_s(string("scope, input high"))
+    repeat typ from 0 to 1
+      rIdx := R_C0 + inp * 2 + typ
+      ln_s(typ == 0 ? string(": RQPIN") : string("; RDPIN"))
+      repeat runIdx from 0 to ranN[rIdx] - 1
+        if ranN[rIdx] == 0
+          quit
+        ln_s(string(" (C $"))
+        ln_x(c_bits(rIdx, runIdx), 4)
+        if inp < C_INPUTS
+          ln_s(string(" Z31 $"))
+          ln_x(z_bits(rIdx, runIdx), 4)
+          ln_kd(string(" ones "), z_ones(rIdx, runIdx))
+        else
+          ln_kd(string(" Z "), rv(rIdx, runIdx, XC_V + C_ALL - 1))
+        ln_c(")")
+    ln_out()
+
+PRI c_run_class(typ, runIdx) : cls | inp, rIdx, nC, nZ, nMis
+' One run and instruction, over the seven inputs.
+'
+' @param typ - 0 RQPIN, 1 RDPIN
+' @param runIdx - the run
+' @returns cls - CC_*
+
+' Local Variables:
+' @local inp - input
+' @local rIdx - the row
+' @local nC - reads with C = 1
+' @local nZ - reads with Z[31] = 1
+' @local nMis - reads with C <> Z[31]
+
+  nC := 0
+  nZ := 0
+  nMis := 0
+  repeat inp from 0 to C_INPUTS - 1
+    rIdx := R_C0 + inp * 2 + typ
+    nC += ones c_bits(rIdx, runIdx)
+    nZ += ones z_bits(rIdx, runIdx)
+    nMis += ones (c_bits(rIdx, runIdx) ^ z_bits(rIdx, runIdx))
+  if nZ == 0 or nZ == C_INPUTS * C_N
+    cls := CC_OTHER
+  elseif nMis == 0
+    cls := CC_MSB
+  elseif nC == 0
+    cls := CC_ZERO
+  else
+    cls := CC_OTHER
+
+PRI c_judge() | typ, runIdx, inp, rIdx, n, bCtl, bPos, bNeg, bBr, gO, vO, gR, vR, mR, cls, pName
+' Arm C, each instruction on its own rows: control, legs, bracket, a class per run and whether the runs agree.
+'
+
+' Local Variables:
+' @local typ - 0 RQPIN, 1 RDPIN
+' @local runIdx - run
+' @local inp - input
+' @local rIdx - the row
+' @local n - read
+' @local bCtl - the controls held
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+' @local bBr - the bracket held
+' @local gO - a step between two stamps; then ones at GIO on P21's own ADC
+' @local vO - at VIO
+' @local gR - ones at GIO through P20
+' @local vR - at VIO
+' @local mR - at the DAC's level
+' @local cls - run 1's class
+' @local pName - the instruction's name
+
+  repeat typ from 0 to 1
+    bCtl := TRUE
+    bPos := TRUE
+    bNeg := TRUE
+    bBr := TRUE
+    repeat runIdx from 0 to RUNS - 1
+      repeat inp from 0 to C_INPUTS - 1
+        rIdx := R_C0 + inp * 2 + typ
+        bCtl &= eq(rv(rIdx, runIdx, XC_TO), 0, rIdx, runIdx, string("time-outs"))
+        repeat n from C_DROP + 1 to C_ALL - 1
+          gO := rv(rIdx, runIdx, XC_T + n) - rv(rIdx, runIdx, XC_T + n - 1)
+          bCtl &= eq(gO, 32, rIdx, runIdx, string("stamp step"))
+      rIdx := R_C0 + CI_ONE * 2 + typ
+      bCtl &= eq(z_ones(rIdx, runIdx), C_N * 32, rIdx, runIdx, string("ones"))
+      rIdx := R_C0 + CI_ZERO * 2 + typ
+      bCtl &= eq(z_ones(rIdx, runIdx), 0, rIdx, runIdx, string("ones"))
+    pName := typ == 0 ? string("  RQPIN ") : string("  RDPIN ")
+    ln_s(pName)
+    bCtl := leg(bCtl, string("CONTROL C: no time-out; reads 32 clocks apart; input high all ones, input low 0"))
+    repeat runIdx from 0 to RUNS - 1
+      bPos &= eq(c_bits(R_CS + typ, runIdx), C_MASK, R_CS + typ, runIdx, string("the mask of C"))
+    ln_s(pName)
+    bPos := leg(bPos, string("+ LEG C: scope mode, input low, so armed: this instruction reads C = 1 in 16 of 16"))
+    repeat runIdx from 0 to RUNS - 1
+      bNeg &= eq(c_bits(R_CS + 2 + typ, runIdx), 0, R_CS + 2 + typ, runIdx, string("the mask of C"))
+    ln_s(pName)
+    bNeg := leg(bNeg, string("- LEG C: scope mode, input high, so triggered: C = 0 in 16 of 16"))
+    repeat runIdx from 0 to RUNS - 1
+      gO := z_ones(R_C0 + CI_G * 2 + typ, runIdx)
+      vO := z_ones(R_C0 + CI_V * 2 + typ, runIdx)
+      gR := z_ones(R_C0 + CI_GR * 2 + typ, runIdx)
+      vR := z_ones(R_C0 + CI_VR * 2 + typ, runIdx)
+      mR := z_ones(R_C0 + CI_MID * 2 + typ, runIdx)
+      if gO >= vO
+        note_bad(gO, vO, R_C0 + CI_G * 2 + typ, runIdx, string("ones at GIO"))
+      if gR >= mR
+        note_bad(gR, mR, R_C0 + CI_GR * 2 + typ, runIdx, string("ones at GIO by P20"))
+      if mR >= vR
+        note_bad(mR, vR, R_C0 + CI_MID * 2 + typ, runIdx, string("ones at the DAC's level"))
+      bBr &= gO < vO and gR < mR and mR < vR
+    ln_s(pName)
+    bBr := leg(bBr, string("BRACKET C: ones GIO < VIO on P21's ADC; GIO < DAC $80 < VIO through P20"))
+    ln_s(typ == 0 ? string("VERDICT VO-J-195 RQPIN: ") : string("VERDICT VO-J-195 RDPIN: "))
+    if not (bCtl and bPos and bNeg and bBr)
+      say(string("NO VERDICT (a control, leg or bracket above failed; the rows above are raw)"))
+      next
+    cls := c_run_class(typ, 0)
+    n := 0
+    repeat runIdx from 0 to RUNS - 1
+      if runIdx > 0
+        ln_s(string(", "))
+      ln_s(lookupz(c_run_class(typ, runIdx): string("C-IS-MSB"), string("C-ZERO"), string("C-OTHER")))
+      if c_run_class(typ, runIdx) <> cls
+        n++
+    say(n == 0 ? string(" (runs 1, 2, 3): RUNS-AGREE") : string(" (runs 1, 2, 3): RUNS-DIFFER"))
+
+' ---------------------------------------------------------------------------
+' arm S: the count left for the next load
+' ---------------------------------------------------------------------------
+PRI arm_s() | aNow, bOk
+' Bring P20's first integrator to SEED, read it back, and leave the pin configured with DIR low: nothing touches
+' P20 after this.
+'
+
+' Local Variables:
+' @local aNow - the count read back
+' @local bOk - it is SEED
+
+  i_set(MD_S3, AC_NONE, IV_WRAP)
+  par[BK_OP] := OI_S3 | OI_WRAP | OI_LEAVE
+  par[BK_W2] := SEED
+  bOk := run_row(G_S, R_S0, @eng_in, 1, LIM_LONG)
+  rig_fail(G_S)
+  ln_s(string("--- arm S: the last act on a pin: P20's first integrator (SINC3) "))
+  if bOk == FALSE
+    say(string("NOT SEEDED (its row did not complete): the next load's fresh row cannot tell a clear ---"))
+    return
+  aNow := a1_of(R_S0, 0, SL_C, MD_S3)
+  bOk := slot_ok(R_S0, 0, SL_C, MD_S3)
+  bOk &= eq(aNow, SEED, R_S0, 0, string("the count"))
+  ln_kd(string("now reads "), aNow)
+  ln_kd(string(", wanted "), SEED)
+  ln_kd(string(", waits taken again "), rv(R_S0, 0, XI_RT))
+  if bOk
+    ln_s(string(": SEED READ BACK; SINC3 FRESH COG: "))
+    case gCogCls
+      CL_CARRIED: say(string("CARRIED; a 0 in the next load's arm F is the chip reset's ---"))
+      CL_CLEARED: say(string("CLEARED; a 0 in the next load's arm F is no reading of the chip reset ---"))
+      other:      say(string("no such class; a 0 in the next load's arm F is no reading of the chip reset ---"))
+  else
+    ln_s(string(": NOT SEEDED; the next load's fresh row cannot tell a clear"))
+    ln_bad()
+    say(string(" ---"))
+
+' ---------------------------------------------------------------------------
+' the report line
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX; a cut line ends in "[CUT]" when sent).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+  else
+    bCut := TRUE
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_x(numVal, nDigits) | idx, nibble
+' Append the low digits of a long in hex.
+'
+' @param numVal - the number
+' @param nDigits - digits
+
+' Local Variables:
+' @local idx - nibble index
+' @local nibble - the nibble value
+
+  repeat idx from nDigits - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a long as $XXXX_XXXX.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_c("$")
+  ln_x(numVal >> 16, 4)
+  ln_c("_")
+  ln_x(numVal, 4)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  if bCut
+    bytemove(@lineBuf + LINE_MAX - CUT_LEN, string("[CUT]"), CUT_LEN)
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  bCut := FALSE
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Finish a leg or control line with its result (the caller may have begun the line).
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  if linePos == 0
+    ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    ln_s(string(" -- held"))
+    pBad := 0
+  else
+    ln_s(string(" -- FAILED"))
+    ln_bad()
+  ln_out()
+  bRet := bOk
+
+' ---------------------------------------------------------------------------
+' words and pre-registered outcomes
+' ---------------------------------------------------------------------------
+PRI words_ok() : bOk
+' Print the composed words and check each against its hand-decoded value, and the inverse.
+'
+' @returns bOk - every one is right
+
+  ln_kh(string("WORDS: %11000 A = OUT "), W_OUT)
+  ln_kh(string(" ; the same, pad low "), W_OUT_L)
+  ln_kh(string(" ; GIO "), W_GIO)
+  ln_kh(string(" ; VIO "), W_VIO)
+  ln_kh(string(" ; A = -1 "), W_REL)
+  ln_kh(string(" ; %11001 GIO "), W_EXT_G)
+  ln_kh(string(" ; VIO "), W_EXT_V)
+  ln_kh(string(" ; %11010 A = OUT "), W_SC_OUT)
+  ln_kh(string(" ; GIO "), W_SC_G)
+  ln_kh(string(" ; VIO "), W_SC_V)
+  ln_kh(string(" ; Adj "), W_ADJ)
+  ln_kh(string(" ; DAC "), W_DAC)
+  ln_out()
+  bOk := W_OUT == W_OUT_X and W_GIO == W_GIO_X and W_VIO == W_VIO_X and W_REL == W_REL_X
+  bOk &= W_EXT_G == W_EXT_G_X and W_EXT_V == W_EXT_V_X
+  bOk &= W_SC_OUT == W_SC_OUT_X and W_SC_G == W_SC_G_X and W_SC_V == W_SC_V_X
+  bOk &= W_ADJ == W_ADJ_X and W_DAC == W_DAC_X and W_OUT_L == W_OUT_L_X
+  bOk &= ((PER_I * PER_I * INV1089) & M27) == 1
+  if bOk == FALSE
+    say(string("RIG FAIL: a word or the inverse is not its decoded value; nothing is run, no pin is touched"))
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  ln_s(string("PRE-REGISTERED OUTCOMES (fixed before the run; no document gives an answer, so every class is open;"))
+  say(string(" a failed leg, control or bracket = NO VERDICT, with the raw rows kept):"))
+  ln_s(string("  F fresh P20, first integrator (SINC3, input low): ZERO | SEED (the count arm S leaves) | OTHER."))
+  ln_s(string("  ZERO + n or SEED + n = n up to 8 above it, IN found 1: the pad can have added it.  LOAD 1"))
+  ln_s(string(" reads what a power-up AND the loader's chip resets leave, LOADS 2 and 3 what came through a chip"))
+  say(string(" reset; whether a reset clears a smart pin is not documented"))
+  ln_s(string("  I per filter and act (DIRL; DIRL+WRPIN #0; FRESH COG): first integrator CARRIED | CLEARED |"))
+  ln_s(string(" OTHER | INCONCLUSIVE.  SINC3's second KEPT | SET-TO v (one v in every run; 0 is a clear) | OTHER |"))
+  ln_s(string(" NOT READ.  SINC2's last, by the clocks it summed for the first report after the act: RUNS ON |"))
+  say(string(" FROM THE FALL OF DIR | AFTER THE HOLD | SKIPS THE HOLD | OTHER | NOT READ"))
+  ln_s(string("    + leg: a fill of 1000 clocks reads as 1000 and one of 1001 as 1001, and with no act the count"))
+  say(string(" stays.  - leg: raw mode, which sums nothing, reads 0 after the same acts"))
+  ln_s(string("  R and F per mode, after a run and fresh: IN-LOW | IN-HIGH | OTHER; Z-ZERO | Z-KEPT | OTHER; pad"))
+  ln_s(string(" after a run: OUTPUT-LOW (0 of 256 from a high and from a low charge) | OUTPUT OTHER.  One pad"))
+  say(string(" reading of a floating pin says nothing; the fresh pads are printed only"))
+  ln_s(string("  Y per Y (SINC2 filtering 512, 600, 2000, 11585, 16383; SINC3 512, 600): Y | Y-MOD-512 | OTHER |"))
+  say(string(" INCONCLUSIVE.  + leg: raw 600 reads 88 (EF-355).  Controls: SINC2 100, SINC3 320"))
+  ln_s(string("  C per instruction and run, 112 reads over 7 inputs: C-IS-MSB (C = Z[31] in every read, both"))
+  ln_s(string(" values seen) | C-ZERO (C 0, some Z[31] 1) | C-OTHER; then RUNS-AGREE | RUNS-DIFFER, on the class"))
+  say(string(" and not the bits"))
+
+DAT ' ---- Arm Y's settings: X, Y ----
+ySet            long    X_RAW, 600
+                long    X_S2, 100
+                long    X_S2, 512
+                long    X_S2, 600
+                long    X_S2, 2000
+                long    X_S2, 11585
+                long    X_S2, 16383
+                long    X_S3, 320
+                long    X_S3, 512
+                long    X_S3, 600
+
+{ ENGINES -- one run each in a fresh cog; PTRA = the block on entry.  Pins: the one or two in the block.  No debug()
+  here.  Each reads its twelve parameters in one SETQ block through a register pointer, writes its results in one
+  SETQ block and its done flag last, and stops itself.  The results are DAT longs of 0, loaded as 0 by every
+  COGINIT; every RES register is written before it is read.
+}
+
+' ---------------------------------------------------------------------------
+' engine IN: arms F (P20), I and S.  Slots of ten reports, taken by WAITSE1 on the pin's IN rise.
+' ---------------------------------------------------------------------------
+DAT             org     0               ' ---- Engine IN ----
+eng_in          mov     i_p, ptra
+                add     i_p, #BK_OP * 4
+                setq    #NPAR - 1
+                rdlong  i_op, i_p               ' BK_OP .. BK_E
+                mov     i_se, i_pin
+                or      i_se, #%001 << 6        ' SE1: this pin's IN rises (SD:2255)
+                testp   i_pin           wc      ' the pin before this engine writes it
+                wrc     i_r + XI_I0
+                rqpin   i_r + XI_Z0, i_pin wc
+                wrc     i_r + XI_C0
+                mov     i_i, #SL_D * SLOT_N
+                testb   i_op, #6        wc      ' OI_READ: a fresh cog, the hold, then DIRH only
+        if_c    waitx   i_hold
+        if_c    jmp     #.start_d
+                call    #i_cfg                  ' in reset: DIR is 0 in a new cog
+                waitx   #100
+                testp   i_pin           wc
+                wrc     i_r + XI_I1
+                rqpin   i_r + XI_Z1, i_pin
+                mov     i_i, #SL_A * SLOT_N
+                call    #i_start                ' slot A, OUT low since the cog started
+                mov     i_r + XI_SA, i_st
+                testb   i_op, #0        wc      ' OI_FRESH
+        if_c    jmp     #.fresh
+
+                testb   i_op, #10       wc      ' OI_NOFILL
+        if_nc   call    #i_fill
+                mov     i_i, #SL_B * SLOT_N
+                call    #i_again                ' slot B
+                outl    i_pin
+                testb   i_op, #2        wc      ' OI_WRAP
+        if_c    call    #i_bring                ' slot C
+
+                mov     i_i, #SL_D * SLOT_N
+                testb   i_op, #5        wc      ' OI_NONE
+        if_c    waitx   i_hold
+        if_c    call    #i_again
+                testb   i_op, #3        wc      ' OI_ACT
+        if_nc   jmp     #.fin
+                call    #i_to33                 ' period 33 for slot D
+                call    #i_rise                 ' the rise the fall of DIR counts from: one that no WYPIN follows, in
+                mov     i_r + XI_TR, i_g        ' case a WYPIN starts a new period at once
+                add     i_g, i_ph
+                testb   i_op, #8        wc      ' OI_TWO: COGSTOP waits for its hub slot, one in 8 clocks, so its
+        if_c    add     i_g, #7                 ' target is a multiple of 8
+        if_c    andn    i_g, #7
+                mov     i_r + XI_TL, i_g
+                addct1  i_g, #0
+        if_c    jmp     #.out
+                waitct1
+                dirl    i_pin
+                waitx   #24
+                testp   i_pin           wc
+                wrc     i_r + XI_I3
+                rqpin   i_r + XI_Z3, i_pin
+                waitx   i_hold
+                testp   i_pin           wc
+                wrc     i_r + XI_I4
+                rqpin   i_r + XI_Z4, i_pin
+                testb   i_op, #4        wc      ' OI_WRP
+        if_nc   jmp     #.start_d
+                wrpin   #0, i_pin               ' no mode: the A input is the pad, held low up to here by TT %01
+                waitx   #24
+                testp   i_pin           wc      ' the pad, early ...
+                wrc     i_r + XI_PL
+                waitx   #MODE0
+                testp   i_pin           wc      ' ... and just before the mode comes back
+                rcl     i_r + XI_PL, #1
+                call    #i_cfg
+.start_d        call    #i_start                ' slot D after a start
+                mov     i_r + XI_TH, i_st
+                jmp     #.fin
+
+.fresh          dirl    i_pin
+                getct   i_r + XI_TL
+                mov     i_a, i_x
+                mov     i_x, i_xf
+                call    #i_xy                   ' the other filter, after a short reset
+                mov     i_i, #SL_B * SLOT_N
+                call    #i_start                ' slot B
+                mov     i_r + XI_SB, i_st
+                call    #i_fill
+                mov     i_i, #SL_C * SLOT_N
+                call    #i_again                ' slot C
+                dirl    i_pin
+                getct   i_r + XI_TR
+                waitx   i_hold
+                mov     i_x, i_a
+                call    #i_xy                   ' the first filter again, after a long one
+                mov     i_i, #SL_D * SLOT_N
+                call    #i_start                ' slot D
+                mov     i_r + XI_TH, i_st
+                call    #i_fill
+                mov     i_i, #SL_E * SLOT_N
+                call    #i_again                ' slot E
+
+.fin            testb   i_op, #7        wc      ' OI_LEAVE: the cog's stop drops DIR, and nothing else is written
+        if_nc   dirl    i_pin
+        if_nc   wrpin   #0, i_pin
+                testb   i_op, #4        wc      ' OI_WRP: after the last report, the same TESTP with the pad driven
+        if_nc   jmp     #.out                   ' high, so that a 0 in the act is known to be the pad's
+                outh    i_pin
+                dirh    i_pin
+                waitx   #MODE0
+                testp   i_pin           wc
+                wrc     i_r + XI_PH
+                outl    i_pin
+                waitx   #MODE0                  ' the pad is left low
+                dirl    i_pin
+.out            mov     i_p, ptra
+                add     i_p, #BK_R0 * 4
+                setq    #RN - 1
+                wrlong  i_r, i_p
+                wrlong  #ENGINE_DONE, ptra      ' always the last write
+                cogid   i_p
+                testb   i_op, #8        wc      ' OI_TWO: this stop is the act
+        if_c    waitct1
+                cogstop i_p
+
+i_cfg           wrpin   i_w, i_pin
+i_xy            wxpin   i_x, i_pin
+        _ret_   wypin   i_y, i_pin              ' after the WXPIN (SD:4387)
+
+' the fill: OUT high for W + 4 clocks
+i_fill          testb   i_op, #1        wc      ' OI_HI
+                waitx   i_rl                    ' release twin: a clock more before the fill
+                outh    i_pin
+                waitx   i_fk
+        if_nc   outl    i_pin
+                ret
+
+' bring the first integrator to BK_W2 with OUT high for as many clocks as it still needs, then slot C
+i_bring         call    #i_a1                   ' i_q = a1 in slot B
+                mov     i_a, i_tgt
+                sub     i_a, i_q
+                and     i_a, i_m27      wz
+        if_z    jmp     #.none
+                cmp     i_a, #16        wc
+        if_c    add     i_a, i_wrap
+                mov     i_r + XI_FILL, i_a
+                sub     i_a, #FILL_OVH
+                outh    i_pin
+                waitx   i_a
+                outl    i_pin
+.none           mov     i_i, #SL_C * SLOT_N
+                jmp     #i_again
+
+' start: SE1 before the DIRH, then an acknowledge, so that an IN already high still gives a rise
+i_start         setse1  i_se
+                dirh    i_pin
+                getct   i_st
+                akpin   i_pin
+                jmp     #i_ten
+i_again         call    #i_to33                 ' the pin runs: period 33 from here on
+i_ten           getct   i_dl                    ' ten reports; period 34 from the fifth on
+                add     i_dl, i_tmo
+                mov     i_n, #SLOT_N
+.rp             setq    i_dl
+                waitse1                 wc      ' C: the time-out (SD:2084)
+        if_c    jmp     #i_late
+                rdpin   i_v, i_pin              ' the report; acknowledges
+                getct   i_g
+                cmp     i_n, #SLOT_N - SLOT_H + 1 wz
+        if_z    wypin   #PER_J, i_pin
+                altd    i_i, #i_r + XI_V
+                mov     0-0, i_v
+                altd    i_i, #i_r + XI_T
+                mov     0-0, i_g
+                add     i_i, #1
+                djnz    i_n, #.rp
+                ret
+
+i_to33          call    #i_rise
+        _ret_   wypin   #PER_I, i_pin
+
+i_rise          setse1  i_se                    ' before the acknowledge: no rise can be lost between them
+                akpin   i_pin
+                getct   i_dl
+                add     i_dl, i_tmo
+                setq    i_dl
+                waitse1                 wc
+        if_c    jmp     #i_twice
+i_got           rdpin   i_v, i_pin
+        _ret_   getct   i_g                     ' the stamp, taken as a report's
+
+' With IN already high, an acknowledge on the clock of the next rise may leave it high, and no later report makes an
+' edge.  So one more acknowledge, about 11 (period 33) or 22 (34) clocks further on in the period, and one more wait;
+' counted.  A pin that raises no IN fails this wait too, and that is a time-out.
+i_twice         add     i_r + XI_RT, #1
+                waitx   #RETRY
+                akpin   i_pin
+                getct   i_dl
+                add     i_dl, i_tmo
+                setq    i_dl
+                waitse1                 wc
+        if_nc   jmp     #i_got
+i_late          getct   i_g
+        _ret_   add     i_r + XI_TO, #1
+
+' i_q = a1 in slot B, as a1_of() reads it
+i_a1            mov     i_q, i_r + XI_V + SL_B * SLOT_N + SLOT_H - 1
+                testb   i_op, #9        wc      ' OI_S3
+        if_c    sub     i_q, i_r + XI_V + SL_B * SLOT_N + SLOT_H - 2
+        if_c    qmul    i_q, i_inv
+        if_c    getqx   i_q
+        if_nc   subr    i_q, i_r + XI_V + SL_B * SLOT_N + SLOT_N - 1
+        _ret_   and     i_q, i_m27
+
+i_tmo           long    40_000
+i_m27           long    M27
+i_wrap          long    WRAP27
+i_inv           long    INV1089
+i_r             long    0[RN]
+i_op            res     1                       ' parameters, BK_OP .. BK_E
+i_pin           res     1
+i_aux           res     1
+i_w             res     1
+i_tgt           res     1
+i_x             res     1
+i_y             res     1
+i_fk            res     1
+i_hold          res     1
+i_ph            res     1
+i_xf            res     1
+i_rl            res     1
+i_p             res     1
+i_se            res     1
+i_i             res     1
+i_n             res     1
+i_g             res     1
+i_v             res     1
+i_q             res     1
+i_a             res     1
+i_dl            res     1
+i_st            res     1
+                fit     $1F0
+
+' ---------------------------------------------------------------------------
+' engine RS: arms F (P21, P22) and R.  Reads before and in reset, a run, reads in reset, the pad.
+' ---------------------------------------------------------------------------
+DAT             org     0               ' ---- Engine RS ----
+eng_rs          mov     s_p, ptra
+                add     s_p, #BK_OP * 4
+                setq    #NPAR - 1
+                rdlong  s_op, s_p
+                mov     s_se, s_pin
+                or      s_se, #%001 << 6
+                testp   s_pin           wc      ' the pin before this engine writes it
+                wrc     s_r + XR_I0
+                rqpin   s_r + XR_Z0, s_pin wc
+                wrc     s_r + XR_C0
+
+                testb   s_op, #0        wc      ' OR_PRE: charge the pad in normal mode
+        if_nc   jmp     #.cfg
+                wrpin   #0, s_pin
+                testb   s_op, #1        wc      ' OR_PREHI
+                outc    s_pin
+                dirh    s_pin
+                waitx   #200
+                dirl    s_pin
+                outl    s_pin
+
+.cfg            testb   s_op, #2        wc      ' OR_OBS: the partner, DIR low
+        if_c    wrpin   s_w2, s_obs
+                wrpin   s_w, s_pin              ' in reset
+                wxpin   s_x, s_pin
+                waitx   #100
+                testp   s_pin           wc
+                wrc     s_r + XR_I1
+                rqpin   s_r + XR_Z1, s_pin
+                waitx   s_run
+                testp   s_pin           wc
+                wrc     s_r + XR_I2
+                rqpin   s_r + XR_Z2, s_pin
+                testb   s_op, #3        wc      ' OR_RUN
+        if_nc   waitx   s_idle
+        if_nc   jmp     #.pad
+
+                dirh    s_pin                   ' OUT is low
+                waitx   #100                    ' scope: the taps fill with 0s and it arms, whatever it held before
+                akpin   s_pin                   ' no IN from before the run can pass as the run's own
+                testb   s_op, #4        wc      ' OR_HI
+                outc    s_pin
+                testb   s_op, #5        wc      ' OR_TOG
+        if_nc   jmp     #.wait
+                rep     @.te, s_tog             ' an even count: OUT ends low
+                outnot  s_pin
+                waitx   #2
+.te
+.wait           waitx   s_run
+                testb   s_op, #6        wc      ' OR_RISE
+        if_nc   jmp     #.read
+                setse1  s_se
+                akpin   s_pin
+                getct   s_dl
+                add     s_dl, s_tmo
+                setq    s_dl
+                waitse1                 wc
+        if_c    add     s_r + XR_TO, #1
+.read           rqpin   s_r + XR_ZR, s_pin wc   ' no acknowledge: IN stays up
+                wrc     s_r + XR_CR
+                testp   s_pin           wc
+                wrc     s_r + XR_IR
+                rqpin   s_r + XR_ZS, s_pin
+                dirl    s_pin
+                waitx   #24
+                testp   s_pin           wc
+                wrc     s_r + XR_I3
+                rqpin   s_r + XR_Z3, s_pin
+                waitx   s_run
+                testp   s_pin           wc
+                wrc     s_r + XR_I4
+                rqpin   s_r + XR_Z4, s_pin
+
+.pad            testb   s_op, #2        wc
+        if_nc   jmp     #.fin
+                waitx   #24
+                mov     s_n, s_padn
+.pl             testp   s_obs           wc      ' the partner's IN = this pin's pad
+        if_c    add     s_r + XR_PC, #1
+                djnz    s_n, #.pl
+
+.fin            outl    s_pin
+                dirl    s_pin
+                wrpin   #0, s_pin
+                testb   s_op, #2        wc
+        if_c    wrpin   #0, s_obs
+                mov     s_p, ptra
+                add     s_p, #BK_R0 * 4
+                setq    #RN - 1
+                wrlong  s_r, s_p
+                wrlong  #ENGINE_DONE, ptra
+                cogid   s_p
+                cogstop s_p
+
+s_tmo           long    40_000
+s_padn          long    PAD_N
+s_r             long    0[RN]
+s_op            res     1
+s_pin           res     1
+s_obs           res     1
+s_w             res     1
+s_w2            res     1
+s_x             res     1
+s_tog           res     1
+s_run           res     1
+s_idle          res     1
+s_x1            res     3                       ' BK_C .. BK_E, not used here
+s_p             res     1
+s_se            res     1
+s_n             res     1
+s_dl            res     1
+                fit     $1F0
+
+' ---------------------------------------------------------------------------
+' engine YP: arm Y.  Configured in reset, DIRH at a CT1 target plus j, seven IN rises stamped and read.
+' ---------------------------------------------------------------------------
+DAT             org     0               ' ---- Engine YP ----
+eng_yp          mov     y_p, ptra
+                add     y_p, #BK_OP * 4
+                setq    #NPAR - 1
+                rdlong  y_op, y_p
+                mov     y_se, y_pin
+                or      y_se, #%001 << 6
+                wrpin   y_w, y_pin              ' in reset
+                wxpin   y_x, y_pin
+                wypin   y_y, y_pin              ' after the WXPIN (SD:4387)
+                waitx   #100
+                testp   y_pin           wc
+                wrc     y_r + XY_I1
+                setse1  y_se
+                getct   y_tb
+                add     y_tb, #200              ' stamps count from this target without j
+                mov     y_t, y_tb
+                add     y_t, y_j
+                addct1  y_t, #0
+                waitct1
+                dirh    y_pin
+                akpin   y_pin
+                waitx   y_rl                    ' release twin: the first wait entered a clock later
+                mov     y_i, #0
+                mov     y_n, #NEV
+.ev             getct   y_dl
+                add     y_dl, y_tmo
+                setq    y_dl
+                waitse1                 wc
+                getct   y_g
+        if_c    add     y_r + XY_TO, #1
+                rdpin   y_v, y_pin              ' the report; acknowledges
+                sub     y_g, y_tb
+                altd    y_i, #y_r + XY_EV
+                mov     0-0, y_g
+                altd    y_i, #y_r + XY_V
+                mov     0-0, y_v
+                add     y_i, #1
+                djnz    y_n, #.ev
+                dirl    y_pin
+                wrpin   #0, y_pin
+                mov     y_p, ptra
+                add     y_p, #BK_R0 * 4
+                setq    #RN - 1
+                wrlong  y_r, y_p
+                wrlong  #ENGINE_DONE, ptra
+                cogid   y_p
+                cogstop y_p
+
+y_tmo           long    40_000
+y_r             long    0[RN]
+y_op            res     1
+y_pin           res     1
+y_aux           res     1
+y_w             res     1
+y_w2            res     1
+y_x             res     1
+y_y             res     1
+y_j             res     1
+y_rl            res     1
+y_x1            res     3                       ' BK_C .. BK_E, not used here
+y_p             res     1
+y_se            res     1
+y_tb            res     1
+y_t             res     1
+y_i             res     1
+y_n             res     1
+y_dl            res     1
+y_g             res     1
+y_v             res     1
+                fit     $1F0
+
+' ---------------------------------------------------------------------------
+' engine CF: arm C.  Eighteen reads with WC, each just after an IN rise; the loop is shorter than the 32-clock window.
+' ---------------------------------------------------------------------------
+DAT             org     0               ' ---- Engine CF ----
+eng_cf          mov     c_p, ptra
+                add     c_p, #BK_OP * 4
+                setq    #NPAR - 1
+                rdlong  c_op, c_p
+                mov     c_se, c_pin
+                or      c_se, #%001 << 6
+                testb   c_op, #3        wc      ' OC_SRC
+        if_c    wrpin   c_w2, c_src
+                testb   c_op, #4        wc      ' OC_DRV: the DAC (DIR) and its ADC (OUT) on
+        if_c    drvh    c_src
+                waitx   c_settle
+                wrpin   c_w, c_pin              ' in reset
+                wxpin   c_x, c_pin
+                testb   c_op, #2        wc      ' OC_HI
+                outc    c_pin
+                setse1  c_se
+                dirh    c_pin
+                akpin   c_pin
+                getct   c_dl
+                add     c_dl, c_tmo             ' one limit for the whole row
+                mov     c_i, #0
+                mov     c_left, #C_ALL
+                testb   c_op, #1        wc      ' OC_SCOPE
+        if_c    jmp     #.scope
+                testb   c_op, #0        wc      ' OC_RD
+        if_nc   jmp     #.rq
+
+.rd             setq    c_dl
+                waitse1                 wc
+        if_c    jmp     #.to
+                rdpin   c_v, c_pin      wc      ' C and Z of one read; acknowledges
+                rcl     c_r + XC_CB, #1
+                getct   c_g
+                altd    c_i, #c_r + XC_V
+                mov     0-0, c_v
+                altd    c_i, #c_r + XC_T
+                mov     0-0, c_g
+                add     c_i, #1
+                djnz    c_left, #.rd
+                jmp     #.fin
+
+.rq             setq    c_dl
+                waitse1                 wc
+        if_c    jmp     #.to
+                rqpin   c_v, c_pin      wc      ' C and Z of one read
+                akpin   c_pin
+                rcl     c_r + XC_CB, #1
+                getct   c_g
+                altd    c_i, #c_r + XC_V
+                mov     0-0, c_v
+                altd    c_i, #c_r + XC_T
+                mov     0-0, c_g
+                add     c_i, #1
+                djnz    c_left, #.rq
+                jmp     #.fin
+
+.scope          waitx   #200                    ' the filter's taps are filled (68 at most, SD:4542)
+                testb   c_op, #0        wz      ' Z = OC_RD
+.sc             waitx   #20
+        if_z    rdpin   c_v, c_pin      wc
+        if_nz   rqpin   c_v, c_pin      wc
+                rcl     c_r + XC_CB, #1
+                altd    c_i, #c_r + XC_V
+                mov     0-0, c_v
+                add     c_i, #1
+                djnz    c_left, #.sc
+                jmp     #.fin
+
+.to             add     c_r + XC_TO, #1
+.fin            outl    c_pin
+                dirl    c_pin
+                wrpin   #0, c_pin
+                testb   c_op, #3        wc
+        if_c    outl    c_src
+        if_c    dirl    c_src
+        if_c    wrpin   #0, c_src
+                mov     c_p, ptra
+                add     c_p, #BK_R0 * 4
+                setq    #RN - 1
+                wrlong  c_r, c_p
+                wrlong  #ENGINE_DONE, ptra
+                cogid   c_p
+                cogstop c_p
+
+c_tmo           long    40_000
+c_settle        long    40_000                  ' 200 us for the DAC's pad and the ADC
+c_r             long    0[RN]
+c_op            res     1
+c_pin           res     1
+c_src           res     1
+c_w             res     1
+c_w2            res     1
+c_x             res     1
+c_x1            res     6                       ' BK_Y .. BK_E, not used here
+c_p             res     1
+c_se            res     1
+c_i             res     1
+c_left          res     1
+c_dl            res     1
+c_g             res     1
+c_v             res     1
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
