@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-403`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-408`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -6348,6 +6348,75 @@ Common to this section: as the previous section's note (board, clock, tools, the
 *Status:* accepted
 *How proven:* `BV-24.md` §2, §3; `BV-24-second-read.md` §1 to §3; log L42-L128.
 *Result:* `VERDICT VO-J-193 X 8 PERIOD: PERIOD-OFFSET (r2 - r1 = r3 - r2 = 9 …)`, with 17, 33 and 101 at X 16, 32, 100.
+
+## 2026-12 from-Chip follow-on bench — ADC program, three loads (silicon, 2026-12-19, VO-J-179, -190, -192, -195)
+
+Common to this section: board, clock, tools and the byte-identical rebuild as the two sections above; `test-bv-25-adc-fresh` (commit `08e1c17b`), `.bin` 36,771 bytes SHA-256 `89b997fa82f8d211d8f42f49aed1551a9f6a26e36ae2181d8d01c739e45b3137`; P20 to P22, nothing attached. Three loads: `headless_261219-132549` (load 1), `-132600` (load 2), `-132612` (load 3). Load 1 was the first program after the operator powered the board on (operator's statement, 2026-12-19: the board was off before the batch); loads 2 and 3 followed with no power-cycle. Every load starts with the loader's resets and the flash image (EF-382). Line numbers are the same in all three logs. Analyses: `BV-25.md`, `BV-25-second-read.md`.
+
+### EF-403 · The ADC filter's integrators (`%11000`, SINC2 filtering and SINC3) were not cleared by `DIRL`, by `WRPIN #0`, or by a cog stop and a new cog's `DIRH`: the next start went on from the count the last one left — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`:100`, `:125`); `architecture/smart_pins.yaml` (`:492`).
+*Kind:* characterization
+*Relation to the documents:* silent: SD:3856 says some mode state is reset while DIR is low and does not name the integrators. Gives a mechanism by which the first reports after a restart can differ from the start before (EF-358, whose own rows this entry does not derive).
+*Applicability:* section note; arm I; P20.
+*Coverage:* first integrator: equal before and after in 72 of 72 starts per load, counts 1,000 to 38,012, for `DIRL` of 1,000 clocks, `DIRL` then `WRPIN #0` with 242 clocks in no mode, and a cog stop with a new cog about 5,900 clocks later, in both filters. Second integrator (SINC3): equal in 3 of 3 runs for each act. Last accumulator (SINC2): it went on summing while DIR was low, less a fixed 99, 341 or 429 clocks per act, which are not explained. The input is the pin's own OUT bit, held low in reset, so the count could not change by itself. **not tested:** an input that is high while DIR is low; SINC3's third accumulator; sample periods other than 33 and 34 clocks; `%11001`, `%11010`; `PINCLEAR`; other pins.
+*Controls:* a fill of 1,000 clocks of high input reads 1,000 and of 1,001 reads 1,001, so the count is the input's; raw mode, which has no integrator, carries nothing; the input proved low while the pin had no mode; a cleared count would have read 0.
+*Support:* repeated (3 runs per cell × 3 loads, the numbers identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation CARRIED (first integrator), KEPT (second, SINC3), RUNS ON (last, SINC2; the name says more than the rows: a fixed part is not summed) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-25.md` §7; `BV-25-second-read.md` §2; logs L52-L110.
+*Result:* `SINC3 FRESH COG: CARRIED`; SINC2 chain 2000 to 38012 unbroken from start to start.
+
+### EF-404 · The ADC filter's integrators did not outlast the next program load: after a terminal reset, the flash image and a RAM load, P20's first reports were all 0 although the program before had left 1,193,046 in its first integrator — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml`; `architecture/smart_pins.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent.
+*Applicability:* section note; arm F, with arm S's last reading in the load before it.
+*Coverage:* loads 2 and 3 each began with that count left in P20 and read ten SINC3 reports of 0. Load 1, the first after the power-up, read the same 0; since a load's own resets are enough to give it, load 1 **does not show** the state a power-up leaves. **not told apart:** the chip reset, the flash image's run, the loader and about 1.5 s. **not tested:** P21 and P22; a program started from flash straight after power-up.
+*Controls:* the same pin then read fills of 1,000 and 2,000, so a 0 is a reading; the count left by the program before was read back before its last cog stopped; EF-403 shows that stop does not clear it.
+*Support:* repeated (2 loads that started from a left count; 3 loads alike); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation ZERO · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-25.md` §2, §3, §9; `BV-25-second-read.md` §1, §7; logs L35-L49, L187.
+*Result:* slot A ten reports `$0000_0000` in every load; `SEED … 1193046` read back at L187 of loads 1 and 2.
+
+### EF-405 · In reset (DIR low after a run) an ADC pin reads IN 0 in `%11000`, `%11001` and `%11010`, and with `TT` = `%00` its pad is left undriven — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:492-493`); `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent: no document states the reset state of the ADC modes. Agrees with EF-357 (IN 0 in reset, printed only there) and EF-241.
+*Applicability:* section note; arm R; P20 `%11000`, P21 `%11001`, P22 `%11010`.
+*Coverage:* IN 1 just before `DIRL`, 0 at 24 and at about 1,000 clocks after it, 9 of 9 runs per mode. The pad, charged high or low first, kept its level over 256 reads, as a pin with no mode does. **Z in reset is not claimed:** it read unchanged in `%11000` (`$100`), unchanged in `%11001`, whose sample clock had stopped so it could not change, and 0 in `%11010`, whose input falls with DIR (EF-277), so a reset and a last sample are not told apart. **not tested:** `TT` = `%01` beyond one held-low reading; a weak pull.
+*Controls:* two reads of IN 1 and a non-zero Z before each `DIRL`; the pad with no mode, and held low with `TT` = `%01`; the ADC read GIO below VIO in the pad rows.
+*Support:* repeated (3 runs × 3 loads); re-derived by two readers, verdicts agree on IN and the pad; they differ on how far the Z rows can be read, and the narrower reading is filed.
+*Verdicts:* execution completed · observation IN-LOW (3 modes); pad OUTPUT-OTHER (it kept its charge); Z printed, not claimed · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-25.md` §5; `BV-25-second-read.md` §3; logs L112-L141.
+*Result:* three `VERDICT VO-J-192 … IN-LOW` lines.
+
+### EF-406 · A `WYPIN` period is used in full in SINC2 filtering (600, 2,000, 11,585 and 16,383 clocks) and in SINC3 (600 clocks); the wrap at 512 is raw mode's alone — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`:21-22`, `:62`, `:214`); `application-notes/p2an003-dac-analog-signal-generation.yaml` (`:131`).
+*Kind:* conformance · boundary-map
+*Relation to the documents:* agrees with SD:4387 (`WYPIN` after `WXPIN` sets the period to Y[13:0]; the accumulators are 27 bits). Bounds EF-355 (raw mode: Y mod 512).
+*Applicability:* section note; arm Y; P20, `%11000`.
+*Coverage:* period between IN rises at Y 100, 512, 600, 2,000, 11,585, 16,383 (SINC2 filtering) and 320, 512, 600 (SINC3). The samples grow as Y² and Y³, so the summing window is Y too; above 11,585 and 512 clocks the sample itself wraps modulo 2^27. Y = 512 cannot tell a wrap from none. **not tested:** SINC3 above 600; `%11001`; a `WYPIN` with DIR high.
+*Controls:* raw mode at Y 600 on the same path read 88; a wrap would have read 88, 464, 321 and 511; twin +1, release 0; GIO below VIO.
+*Support:* repeated (3 runs × 3 loads, the periods identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation Y at every Y above 512 · conformance satisfies SD:4387 for the cases run
+*Status:* accepted
+*How proven:* `BV-25.md` §6; `BV-25-second-read.md` §4; logs L142-L166.
+*Result:* SINC2 filtering 16383 → 16383; SINC3 600 → 600; raw 600 → 88.
+
+### EF-407 · In ADC raw-bitstream mode (`%11000`, X `%11_0101`) C of `RDPIN` and `RQPIN` read 0 in every one of 2,016 reads while Z[31] was 1 in 1,008 of them: C is not the MSB of Z — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml` (`:212`); `architecture/smart_pins.yaml` (`:463`).
+*Kind:* characterization
+*Relation to the documents:* silent. Completes EF-381, whose Z[31] was always 0.
+*Applicability:* section note; arm C; P21.
+*Coverage:* 16 reads × 7 inputs × 3 runs × 2 instructions × 3 loads: the pin held high and low, GIO, VIO and a mid-level DAC input. "Read 0" does not tell a flag that can be 1 under other conditions from a constant. **not tested:** other X; `%11001`; other pins.
+*Controls:* the same code in the scope mode `%11010` read C 1 in 16 of 16 with its trigger armed and 0 of 16 with it not; held high all ones, held low all zeros; GIO below the mid level below VIO.
+*Support:* repeated (3 runs × 3 loads); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation C-ZERO, RUNS-AGREE, both instructions · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-25.md` §8; `BV-25-second-read.md` §5; logs L167-L186.
+*Result:* two `VERDICT VO-J-195 … C-ZERO` lines per load.
 
 ## Open / pending empirical questions
 
