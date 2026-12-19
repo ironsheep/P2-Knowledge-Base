@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-383`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-391`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -6080,6 +6080,114 @@ The common clause of the previous section (no pin instruction in the programs) d
 *Status:* accepted
 *How proven:* arms AF and DEF of the pn program of EF-270; log `headless_261215-235830` L36-L54 (`RAW #0`-`#18`), L1077-L1095 (`RAW #1041`-`#1059`), L2094-L2097 (verdicts), L31 (caveat), L15; `RERUN-4.md` §1.1, §1.5; `RERUN-4-second-read.md` (pn).
 *Result:* `AF filt1 as found at program start vs set to Table 30: cells 11, equal 11, differ 0, no reading 0: AS FOUND = TABLE 30 DEFAULT` (and filt0 2 of 2, filt2 3 of 3, filt3 3 of 3); raw `RAW #6 AF f1 L1 T5 ph8 … lag 96 96 96 96` = `RAW #1047 DEF f1 L1 T5 ph8 … lag 96 96 96 96`; `RAW #16 AF f3 L3 T22 ph1048576 … lag 30375936 30375936` = `RAW #1057 DEF …`.
+
+## 2026-12 from-Chip follow-on bench — cog, hub and lock programs (silicon, 2026-12-19, VO-J-063, -107, -178, -180, -183, -184, -185, -187)
+
+Common to this section: Rev C P2 Edge, one board (N = 1; operator facts, the log prints only `Prop_Ver G`), 200 MHz from the 20 MHz crystal, VIO not measured, `pnut-ts` v1.55.13 `-d` unless an entry says otherwise, `pnut-term-ts` v1.1.4 headless (PropPlug `P6yh4spg`), RAM load, no pin driven and nothing attached, the sitting of 2026-12-19 13:25 (`campaigns/2026-12-from-chip-bench/bench/run-summary.md`). Every binary was rebuilt on 2026-12-19 from the committed source and is byte-identical to the one that ran. Every load shows the `* Hi! from FLASH *` banner, its closing line count equals the lines present, and `=== END ===`. Sources are in `campaigns/2026-12-from-chip-follow-on/tests/` (commit `a19b700b`; BV-26 `08e1c17b`), logs in `campaigns/2026-12-from-chip-bench/bench/logs/headless_<stamp>.log` (`L<n>` is the log's line), analyses in `campaigns/2026-12-from-chip-follow-on/analysis/` (`BV-NN.md` the first reader, `BV-NN-second-read.md` the second). Runs inside one load repeat one condition: they show stability, not coverage (§1.5.5).
+
+### EF-383 · `POLLCT1` clears the CT1 flag it reads, shown where nothing sets it again: with CT more than 2^31 clocks past the target and the flag still held, the first read gave 1 and the next 0; while CT is past the target by less than 2^31, repeated reads all gave 1; `GETBRK D WC` does not clear the flag — `CONFIRMED`
+*KB:* `language/pasm2/pollct1.yaml`; `language/pasm2/addct1.yaml`; `language/pasm2/getbrk.yaml`; `architecture/event_system.yaml` (`:74-75`, `:344`).
+*Kind:* conformance · characterization
+*Relation to the documents:* agrees with SD:2138 ("Also cleared on POLLCT1/WAITCT1/JCT1/JNCT1") read with SD:2061 ("unless it's being set again by the event sensor") and SD:2136-2137 (set while the top bit of CT − CT1 is 0). EF-280's and EF-287's two reads of 1 are the second of these states and do not contradict the Silicon Doc. Silent on whether `GETBRK` clears.
+*Applicability:* section note; `test-bv-16-cog-core-2` `.bin` 24,467 bytes SHA-256 `274b24e8be02edc63a362ffcc4c587c76d07519b3a5890b7ec3d2d982f7ce9b5`, log `headless_261219-132715`, arm T.
+*Coverage:* per run, `POLLCT1` reads at CT − target 218 clocks (1, 1) and at 2^31 + 16,777,874 clocks (1, 0); CT1 in a second cog first read at that point (1, 0); `ADDCT3` to a target 2^31 − 40,000 clocks past (1, 1) and then 40,022 clocks beyond 2^31 (1, 0); `GETBRK` D[01] at 210 clocks (1, 1) and at 2^31 + 16,777,436 (1, 1) with the `POLLCT1` after them 1, 0. **not tested:** whether a read clears the flag for an instant while CT is past the target by less than 2^31 (a clear followed by a new set, and no clear, read the same); `WAITCT1`, `JCT1`, `JNCT1`.
+*Controls:* + leg CT2 reads 1, 1 after its event; − leg CT2 with a future target reads 0, 0; `GETBRK` reads 0 before the event; the CT − target stamps show which side of 2^31 each read fell. The two `GETBRK` reads and the `POLLCT1` after them all read 1, so the change to 0 follows the poll and not elapsed time.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation LEVEL-HELD (`POLLCT1`, `ADDCT3` sub-reading), KEEPS (`GETBRK`) · conformance satisfies SD:2136-2138 with SD:2061
+*Status:* accepted
+*How proven:* `BV-16.md` §5; `BV-16-second-read.md` §4; log L155-L181.
+*Result:* `p 1110 u 10 ; CT2 q 1100 ; … s 1110`; `g 1111 ; POLLCT1 after 10`.
+
+### EF-384 · `ALTR`, `ALTD`, `ALTS` and `ALTI` placed directly before a skipped instruction, in cog execution: under `SKIPF` the alteration is applied to the next instruction that executes; under `SKIP` it is used up and the next instruction that executes is unaltered; the same for one and for two skipped instructions — `CONFIRMED`
+*KB:* `architecture/cog_state.yaml` (`:112`); `language/pasm2/concepts/skipf_branching.yaml`; `language/pasm2/concepts/instruction_skipping.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on an ALT before a skipped instruction. Extends EF-283 (`ALTR`, pattern `%010` only), which is reproduced here as the control.
+*Applicability:* as EF-383, arm S.
+*Coverage:* four ALT forms × `SKIPF` and `SKIP` × patterns `%010` and `%0110`, 16 cells, each read from the registers the altered and unaltered `MOV` write. **not tested:** hub execution (where `SKIPF` acts as `SKIP`); ALTs with a register base; `ALTI` fields other than D; skipped instructions other than `MOV`. "Used up" does not tell an ALT consumed by the cancelled instruction from one dropped.
+*Controls:* each form's + leg (the ALT before an executed instruction alters it) and − leg (no ALT) held in every run (printed as labels); every skipped slot's register kept its sentinel in every cell.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation CARRIES-ON (`SKIPF`), USED-UP (`SKIP`), all four forms · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-16.md` §2; `BV-16-second-read.md` §1; log L36-L69.
+*Result:* four `VERDICT VO-J-185` lines L66-L69.
+
+### EF-385 · A `SETSE1` LUT-write event is first seen by the second instruction after the write when the watched long is the last or only long written, and by the first when three more longs of the same block follow it; the address ($1FC, $1FE, $1FF) does not change this — `CONFIRMED`
+*KB:* `language/pasm2/setse1.yaml` (`:20-27`); `language/pasm2/pollse1.yaml`; `architecture/lookup_ram.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent: SD:2246-2247 names the events and gives no lag. Answers the question EF-308 left open (its late event at `$1FF`): it belongs to the watched long's place in the write, not to `$1FF`. EF-289's single `WRLUT` lag of +2 is reproduced.
+*Applicability:* as EF-383, arm L.
+*Coverage:* single `WRLUT` at `$1FC`, `$1FE`, `$1FF`: +2; `SETQ2 #7` `RDLONG` ending at `$1FE` and at `$1FF`: +2; `SETQ2 #0` (one long) at `$1FF`: +2; the 8-long block `$1F8..$1FF` watched at `$1FC`: +1. The lag is counted in 2-clock instructions after the writing instruction. **not tested:** one or two longs after the watched one; blocks of other lengths; `SE2`..`SE4`; a companion cog's LUT.
+*Controls:* + legs (an `RDLUT` event and a settled poll see SE1); − legs (a write and a block elsewhere in the LUT: none within 42 clocks); no SE1 pending before any action.
+*Support:* repeated (3 runs × 4 poll offsets, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation SECOND for rows 5 to 9, FIRST for row 10; address and block length refuted as the cause · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-16.md` §3; `BV-16-second-read.md` §2; log L71-L95.
+*Result:* `VERDICT VO-J-187 reading: BLOCK - the address does not change the lag, single write and block alike`; `position: LAST-LATER`.
+
+### EF-386 · `COGINIT` of a named, stopped cog with `WC` started that cog in 10 of 10 cases and wrote its id to D; C was 0 in nine and 1 in one, cog 3 with every other cog running, so C = 1 does not mean that a named cog failed to start — `CONFIRMED`
+*KB:* `language/pasm2/coginit.yaml` (`:5`, `:14`, `:17`).
+*Kind:* characterization
+*Relation to the documents:* silent: SD:383-392 gives C = 1 as "not started" for the new-cog forms (D[4] = 1) and states nothing for a named cog. The served page gives C as failure for every form, which this contradicts for a named cog. With EF-297 (cog 3 started with C = 1 while cogs 2, 4 and 6 ran and cogs 5 and 7 were free) every condition the two readers framed is refuted but one: C reads as the new-cog search chosen by D[0] would give it, for an even id 1 when no cog is free and for an odd id 1 when no even/odd pair is wholly free, the named cog counted as free. That rule is read from the cases, not stated by any document.
+*Applicability:* as EF-383, arm E.
+*Coverage:* cog 2 with busy sets none, {3}, {4}, {3, 4, 5, 6, 7}, {4, 6}; cog 3 with none, {2}, {4}, {2, 4, 5, 6, 7}, {4, 6}; cogs 0 and 1 running in every case. Only cog 3 with {2, 4, 5, 6, 7} gave C = 1. **not tested:** named cogs other than 2 and 3, so D[0] is not told from "cog 3"; a named cog that is already running; D[5] = 1.
+*Controls:* + leg (new cog, all busy): C 1, D `$F`, nothing started; − leg (new cog, some free): C 0 and the id; each busy cog checked running before the `COGINIT` and released only after it; C copied by the next instruction; the started cog proved by its own hub marker.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation STARTED-C0 in cases 0 to 7 and 9, STARTED-C1 in case 8; C pattern D0-SEARCH · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-16.md` §4; `BV-16-second-read.md` §3; log L97-L153.
+*Result:* `VERDICT VO-J-183: case 8 cog 3, cogs 2, 4-7 busy: STARTED-C1 ; D after COG-ID`; `C pattern: D0-SEARCH (C over cases 9..0 %0100000000)`.
+
+### EF-387 · `_RET_ PUSH #M` and `_RET_ POP D` both returned to the instruction after the CALL, and the stack moved once, by the PUSH or the POP alone: after the PUSH the stack held M, the return address, then the older entries; the POP wrote the return address to D and left the stack one level lower — `CONFIRMED`
+*KB:* `language/pasm2/concepts/conditional_execution.yaml` (`:194-200`); `language/pasm2/ret.yaml`; `language/pasm2/push.yaml`; `language/pasm2/pop.yaml`; `architecture/cog_state.yaml` (`:93`).
+*Kind:* characterization
+*Relation to the documents:* contradicts CSV:434 (`_RET_`: execute the instruction, then return by popping stack[19:0] into PC if it did not branch) as written for these two instructions: that order would land `_RET_ PUSH #M` at M and `_RET_ POP D` at the entry below the return address, and neither happened. The served page repeats the rule. No document treats a stack instruction under `_RET_`.
+*Applicability:* section note; `test-bv-17-ret-push-pop` `.bin` 17,139 bytes SHA-256 `bacc5ddf8db18de90cff907a577ef40de6ef8fcd76c0cb6e8319e713ab8e384a`, log `headless_261219-132816`.
+*Coverage:* `_RET_ PUSH #M` in cog and in long-aligned hub execution, `_RET_ POP D` in cog execution; a full 8-entry stack of known values; C = 1 and Z = 0 at the CALL. **not tested:** `POP` in hub execution; hub code not long-aligned; `PUSH D`; `PUSHA`/`POPA` forms; other values and depths. The return target is the value on top of the stack before the instruction in all three arms; whether the hardware reads it without popping, or merges the two moves, is not shown.
+*Controls:* + leg (`PUSH #M` or `POP D`, then a separate `RET`) lands where two moves put it; − leg (`RET` alone) lands at the caller with one level gone; both held in every run in cog and hub, and an extra or missing pop in the read-out would fail both.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation: `POP` ONE-MOVE; `PUSH`, cog and hub, matched no pre-registered class (printed `OTHER`; the registered ONE-MOVE expected M to replace the return address) and is recorded as the values above · conformance violates CSV:434 read as written, for these two instructions
+*Status:* accepted
+*How proven:* `BV-17.md` §2 to §5; `BV-17-second-read.md` §1 to §5; log L42-L103.
+*Result:* cog PUSH `land $0000_0042 R $0000_0042 … stack $0000_016C $8000_0042 $0000_0160 …`; cog POP `land $0000_0064 R $0000_0064 … D $8000_0064 … stack $0000_0168 $0000_0164 …`.
+
+### EF-388 · A cog that executed a `MOV` at LUT `$3FF` and ran on did not start hub execution and did not run cog `$000`: it ran a marker long that the test had written through cog RAM `$062..$1F3`, whose `CALLD` saved PC `$402`, with the FIFO idle and with it primed — `CONFIRMED`
+*KB:* `language/pasm2/concepts/execution_modes.yaml` (`:9`); `language/pasm2/concepts/cog_hub_execution.yaml` (`:69`); `architecture/lookup_ram.yaml` (`:33`); `architecture/cog.yaml` (`:106`).
+*Kind:* conformance · characterization
+*Relation to the documents:* agrees with SD:351 ("rolling from $3FF to $400 will not initiate hub execution"). Silent on what executes instead.
+*Applicability:* section note; `test-bv-18-lut-end-2` `.bin` 21,011 bytes SHA-256 `940430f631926a9a8de38c1393a691b26494a18522ed616d9aaeab7aa92cee60`, log `headless_261219-132818`.
+*Coverage:* marker longs with a register of their own in cog RAM `$062..$1F3`, in the rest of the LUT, at hub `$000..$3FF` and `$400..$4FF`, after the engine image in hub, and in the FIFO's buffer; only the cog RAM marker's register was written. **not shown:** the marker's address or the memory it was fetched from (one long fills the whole cog window); its own PC (`$401` if a cog-RAM `CALLD` saves PC + 1 there, `$400` if not); whether another long ran before it. **not tested:** a branch or other instruction at `$3FF`; a FIFO left by hub execution; other cogs.
+*Controls:* each marker reached by a `JMP` at `$3FF` writes its own register and saves the expected PC; a `_RET_` at `$3FF`, self-jumps in LUT, cog and hub caught by a timer interrupt, and a `JMP` to a normal return all read as built; in the FIFO-primed case the FIFO pointer did not move.
+*Support:* repeated (3 runs × 2 cases, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation COG-PAD, value `$0402`, both cases · conformance satisfies SD:351 for the case tested
+*Status:* accepted
+*How proven:* `BV-18.md` §3; `BV-18-second-read.md` §2 to §5; log L59, L73, L89, L103, L119, L133, L135-L136.
+*Result:* `run 1 ARM (FIFO idle): … kind 2 … reach 3 PB $0000_0000 c $0000_0402 l $0000_0000 h $0000_0000 z $0000_0000 p $0000_0000 f $0000_0000`.
+
+### EF-389 · While a cog's FIFO was being drawn by the streamer, its `WRLONG` or `WRWORD` across a hub long boundary was seen by another cog half written, and its `RDLONG` or `RDWORD` across one returned one part from before and one from after another cog's write; the same accesses with the FIFO not drawn were never seen split, nor was an aligned access — `CONFIRMED`
+*KB:* `architecture/p2-architecture-mental-model.yaml` (`:111`); `architecture/hub.yaml` (`:102`); `language/pasm2/wrlong.yaml`; `language/pasm2/wrword.yaml`; `language/pasm2/rdlong.yaml`; `language/pasm2/rdword.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent on the atomicity of an access that crosses a long boundary; SD and HM give its cost only (EF-186: one clock more, reproduced here). Fills the loaded half that EF-319 left without a claim. EF-319's own limit stands: for an undrawn FIFO a split of 1 to 8 clocks is not excluded.
+*Applicability:* section note; `test-bv-19-hub-loaded` `.bin` 22,783 bytes SHA-256 `e3c10677d9641e433d0eb77b3ee5f8a5a86e71f8108df19f25d9f7e126b3eb80`, log `headless_261219-132750`.
+*Coverage:* `WRLONG`/`RDLONG` at X + 1, X + 2, X + 3 and `WRWORD`/`RDWORD` at X + 3, X mod 32 = 0; 7 cog pairs; offsets −56..+56 clocks; 8 CT phases; an `RFLONG` streamer command drawing one long per 2 clocks, at one FIFO start phase and one lead time (the setting a first stage found to delay the access, by up to 17 clocks). Split seen in 16 of 904 trials per pair in each of the eight cases. **not tested:** other start phases and lead times, so 16 of 904 is not a rate; hub execution as the load; `WRFAST`; block moves.
+*Controls:* the same crossing access with an immediate streamer command (FIFO not drawn): 0 split, each reading old at −56 and new at +56; aligned long and word with the FIFO drawn: 0 split (this excludes a split inside one long or word only); + leg (bytes written 16 clocks apart) split in every pair; two `WRLONG`s 9 clocks apart: 64 split per pair; time lock 6..6 clocks, commanded and measured offsets equal.
+*Support:* repeated (2 runs; run 1's counts printed, their agreement is the program's own comparison); re-derived by two readers: verdicts agree; the second reader corrected the first on whose read the `RDLONG` side shows.
+*Verdicts:* execution completed · observation SEEN-SPLIT-PULLED in 8 of 8 cases · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-19.md` §3 to §6; `BV-19-second-read.md` §2 to §5; log L38-L159.
+*Result:* eight `VERDICT VO-J-063 loaded … SEEN-SPLIT-PULLED` lines; first split read, writer side `$C396_E100 $0000_0000` where the whole write is `$C396_E100 $0000_00A5`.
+
+### EF-390 · `LOCKNEW` with all 16 locks allocated writes D = `$0000_000F`, with or without `WC`, and with `WC` sets C = 1, whichever cog holds or was given lock 15, in an image with no debugger — `CONFIRMED`
+*KB:* `language/pasm2/locknew.yaml` (`:13-15`); `architecture/locks.yaml` (`:148-152`).
+*Kind:* characterization
+*Relation to the documents:* silent: SD:3684, HM:631 and CSV:268 give C = 1 on failure and no D. Removes the limit on EF-298, whose lock 15 was the debugger's.
+*Applicability:* section note, except that the build is without `-d` (no debugger; the byte-identical rebuild was made the same way); `test-bv-26-nodebug` `.bin` 13,460 bytes SHA-256 `b785a58c0a4f70edb629f35245d1d9429fbfb89627fb748461f36023c7ad8c54`, log `headless_261219-132813`; the report is plain serial on P62 at 2,000,000 baud, a path `test-bv-26-0-nodebug-canary` had just shown to reach the log (`headless_261219-132811`).
+*Coverage:* six lock states (all 16 given to one cog; lock 15 given to the other; lock 0, or lock 6, given out last; lock 15, or lock 6, held), two cogs, two complementary presets of D, with and without `WC`: 36 rows, all `$F`. **not separable:** a fixed failure value `$F` from "the highest lock number", since `LOCKNEW` fails only when all 16 are allocated.
+*Controls:* at the start of each run `LOCKNEW` handed out 0 to 15, so no lock was held elsewhere; + leg (lock 9 returned): D = 9, C = 0; − leg (a cancelled `LOCKNEW`): D and C keep their presets; all held in every state and run.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation D-F in every state · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-26.md` §3; `BV-26-second-read.md` §2; log L35-L191.
+*Result:* `VERDICT VO-J-184 over the arms (WC form): D-F IN EVERY STATE`.
 
 ## Open / pending empirical questions
 
