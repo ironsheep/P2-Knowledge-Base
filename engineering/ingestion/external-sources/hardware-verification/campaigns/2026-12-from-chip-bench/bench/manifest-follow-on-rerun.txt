@@ -1,0 +1,22 @@
+# Follow-on re-run: three programs, three loads, one unattended run on the bare board (USB only).
+#
+#   bash run-bench.sh manifest-follow-on-rerun.txt -p <serial>
+# No power-cycle is needed: no program here reads what a power-up left.
+# Sources are in the follow-on campaign's own folder, ../../2026-12-from-chip-follow-on/tests/. Each was reviewed to
+# READY in that campaign's rig-review/ (BV-20.md, BV-21.md: the re-run copy's round; BV-27.md).
+#
+# Each line is: <source> <timeout-s> <expect>. All three are built with pnut-ts -d.
+#
+# No "# wire:" lines: no program needs a wire. The P0-P2 wire may stay fitted: no program touches P0-P3. Pins in use
+# are P4, P5, P7-P9, P24-P26 and P28-P30; no two programs share a pin.
+#
+# Timeouts: each is the hang limit in that program's header (HOW TO RUN), which also covers the download.
+# Any order would do, so a stop can be resumed with --from.
+# A runner PASS means the program reached its end line, not that it measured; the verdict is read from the log.
+#
+# BV-20 again, for arm B (VO-J-095).
+../../2026-12-from-chip-follow-on/tests/test-bv-20-async-3.spin2 120 END
+# BV-21 again, for arm Z (VO-J-194), with seeded rows.
+../../2026-12-from-chip-follow-on/tests/test-bv-21-output-timing-3.spin2 120 END
+# BV-27, an ADC pin's Z in reset (VO-J-192, what BV-25 left open).
+../../2026-12-from-chip-follow-on/tests/test-bv-27-adc-reset-z.spin2 20 END

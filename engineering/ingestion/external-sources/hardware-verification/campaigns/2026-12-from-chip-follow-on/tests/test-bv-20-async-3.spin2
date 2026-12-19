@@ -1,0 +1,3317 @@
+'' =============================================================================
+''
+''   File....... test-bv-20-async-3.spin2
+''   Purpose.... Asynchronous serial transmit %11110 and receive %11111 on SILICON, P4 and P5, no wire, three
+''               arms: a received word that arrives before the last was read (run first), the transmitter's
+''               busy clear against the stop bit on the pad at three bit periods, and what RDPIN WC reads in
+''               the first 24 clocks after a WYPIN.  A copy of test-bv-20-async-2.spin2 with one preparation
+''               row added before arm B's start-of-word rows (see WHAT THE EARLIER RIG COULD NOT DO).
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Three questions about the asynchronous serial smart-pin modes that no formal document answers and no accepted
+  bench entry has measured.  P4 runs the transmitter %11110 (WRPIN P_ASYNC_TX | P_OE = $0000_007C).  P5 reads
+  P4's pad by relative selection (A = relative -1, SD:3743): in no smart mode, where that A drives its IN
+  (SD:3767), or as the receiver %11111 (P_ASYNC_RX | P_MINUS1_A = $7000_003E; TT %00, its own output disabled,
+  SD:3796).  A pin in a smart mode drives its IN with its smart-pin flag, not its pad (SD:3767), so the
+  transmitter's pad is read only through P5 in no smart mode.  No wire, nothing attached.
+    V  VO-J-151: what does the receiver do with a word that arrives before the last was read?  SD:4735 captures
+       the shifter into Z and raises IN after every word and says nothing of a word not yet read; the overwrite
+       SD:4160 states is for %10000 (SD:4154), not this mode.
+    B  VO-J-095: on which clock does the busy flag that RDPIN WC returns (SD:4707) clear, against the end of the
+       stop bit ON THE PAD?  SD:4705 clears busy after the stop bit; SD:4707 gives only the clocks after the
+       WYPIN from which busy may be polled.  Neither says on which clock busy clears against the pad.
+    K  VO-J-189: what does RDPIN WC read in the first 24 clocks after a WYPIN, on an idle transmitter and on
+       one already shifting a word?  SD:4707 says busy "can be polled starting three clocks after the WYPIN"
+       and shows WYPIN, WAITX #1 ("wait 2+1 clocks"), RDPIN: the RDPIN issues 5 clocks after the WYPIN's issue.
+  The concern: code written from the served knowledge base relies on each behaviour (the served transmit page
+  reads "C = 0 means the transmission has completed" and "can be polled starting three clocks after the WYPIN";
+  the receive page has no overrun statement).  Each arm measures; none predicts.  Hints from outside the
+  documents are leads only (AUTHORITATIVE-SOURCES.md:534, :543); no outcome name or prediction carries a
+  hint's number.
+
+  WHAT THE EARLIER RIG COULD NOT DO, AND WHAT CHANGED  (VO-J-095 and VO-J-151 are re-runs)
+    The earlier rig is campaigns/2026-12-from-chip-bench/tests/test-bv-11-async-serial.spin2, arms B and V
+    (copied from, never edited); its one valid load is analysed in .../analysis/RERUN-4.md section 3 and
+    RERUN-4-second-read.md (test-bv-11-async-serial).
+    VO-J-095 (BV-11 arm B, filed as EF-353 in the cog's issue frame only):
+      1. It ran one bit period, 8 clocks.  Its E = cEnd - kClr held Lr (the RDPIN-issue-to-busy-sample delay)
+         and Ls - Lo (the smart pin's output stage against a plain DRVH's), none measured, so E = -4 named no
+         pad time (BV-11 header :176-181; EF-353 *Coverage*, not tested: "the pad time ... (Lr, the output
+         stage)").
+      2. At 8 clocks a bit the two readings RERUN-4-second-read.md:83 (R4-U1) names fit the same numbers:
+         busy (and Z's ninth shift) read 12 clocks after the stop bit's START, or 4 clocks after its END; they
+         differ by exactly one bit period, so one period cannot tell them apart.
+    What changed for VO-J-095:
+      - The sweeps run at three bit periods, 8, 12 and 16 clocks, each with its own twin and release twin.
+        Under the 4-clock reading busy clear stays a fixed distance from the stop bit's end, so E is the same
+        at every period; under the 12-clock reading it stays a fixed distance from the stop bit's start, so E
+        grows by exactly the period difference (4, then 8).  Each is a pre-registered class (ARM B).
+      - The delays inside E are measured against the bit period, not assumed: the start-of-word rows (K rows
+        at P 8, 12 and 16, each with its twin) read, at each period, the first RDPIN after a WYPIN that sees
+        the word in Z and the first that sees busy, against the capture's view of the same step (the
+        transmitter's IN rise, lane 0, which no RDPIN delays); f - edge0 gives the start edge's launch on the
+        pad; PAIR12 and PAIR16 show the stop bit's end on the pad where a start follows.  The dE classes are
+        read only when these are one value at all three periods (the period gate, ARM B); otherwise
+        INCONCLUSIVE (PERIOD-DEPENDENT DELAY).  No absolute Lr, Ls or Lo is measured (every RDPIN-visible
+        change is inside the smart pin), so the pad-time offset in clocks stays open.
+      - The pad is read by P5 in no smart mode, and the plain-pin STEP rows on the same path are the capture
+        control (D2 capture control): they are judged before any timing reading, and a failure is NO VERDICT.
+      - Widened, each printed with its pre-registered reading: Z's first and ninth change against the pad's
+        bit edges at each period; the transmitter's IN rise (lane 0, its flag) against its start bit on the
+        pad (lane 1); the stop bit's end on the pad where a second word follows, at each period; RDPIN's Z
+        view of SD:4701's step against TESTP's view of the same step (TESTP reads IN as registered 2 clocks
+        before its start, SD:2005), which is the part of the RDPIN sample delay this load can show.
+    VO-J-151 (BV-11 arm V, VOID):
+      1. Its - leg compared the receiver's whole Z long, mid and end, and its D2 needed every long alike; Z's
+         bits 23..0 varied between runs and rows (RERUN-4.md:131, :214 U-1; RERUN-4-second-read.md:85 R4-U2),
+         so the leg failed and D2 was not shown, on bits the arm does not claim.
+      2. Its rows ran last, after 650 rows had used P4 and P5 (RERUN-4.md:214: the low bits carry earlier rows).
+    What changed for VO-J-151:
+      - Every leg, D2 and class reads Z >> 24 (the word, MSB-justified, SD:4738), kept as its own result long
+        whose every-run agreement is tested; the whole long is printed beside it, a sub-reading.
+      - The four V rows are the program's first rows: no earlier row of this program touches P4 or P5.
+      - Widened: an acknowledge-only row (AKPIN between the words, no read); the receiver's IN before the end
+        read; the receiver's IN on lane 1 (its capture rises), each printed with its pre-registered reading.
+
+    THIS FILE REPEATS test-bv-20-async-2.spin2 (copied from, never edited) FOR ARM B'S PERIOD GATE ONLY:
+      The voided log is campaigns/2026-12-from-chip-bench/bench/logs/headless_261219-132623.log, kept as the
+      evidence.  In it the period gate's kZ0 at 8 clocks a bit was -1 (printed "at the floor"; it means not read)
+      and arm B read INCONCLUSIVE (DELAY NOT SHOWN).  Cause: the IDLE group at 8 clocks a bit (KG_I8) reads, in
+      its first row and before its WYPIN, the Z that the row before it left.  That row was the last sweep row,
+      NEG_8, a $AA word (its Z ends $D500_0000); runs 2 and 3 followed run 1's own $55 word (Z ends $AA80_0000).
+      The pre-read Z and the k 2 Z therefore differed between runs ($D500_0000*), and kz_pre returns -1 for a
+      group whose pre-read differs between runs.  A rig defect of the row order, not a chip result; the log's
+      other cells stand as read.
+      Change: one preparation row, R_PREP (a $55 at 8 clocks a bit, 3 runs: BASE_8's engine path at k 20), run
+      immediately before KG_I8, so that every run of KG_I8's first row follows a $55 word.  It has no class and
+      no gate reads its values (K0's capture-ran-out gate counts it as a row); one PREP line prints its RDPIN C,
+      Z and stamps.  No class, gate, tolerance, word, pin or expected value of any arm changes.  Arms V and K,
+      and arm B's other cells, stay in the program and run as before: the load is the same length and the repeat
+      is a second sitting (their accepted entries: EF-391 arm V, EF-392 arm K).
+      Two report-only repairs in the same edit: the K-STAMP line, which reached 400 characters and was cut in the
+      voided log, is two lines; and a first k that was not read prints "not read", not "at the floor".
+      Then the same fault class was searched through the whole program (a row that reads or gates on a Z, IN or
+      busy value an earlier row may have left); no other row needed a preparation row: a leftover that differs
+      from the value a row reads shows as a * (runs differ) and fails the arm safe, never as a reading.  Named,
+      not repaired (a repair would change arm V's row set): V_NEG's and V_ACK's runs 2 and 3 follow their own
+      run, whose end Z8 is the value they read, so only run 1 of each is shown fresh (V_ACK is printed only).
+
+  REGISTERS  (each versioned in this repository unless marked)
+    VO-J-151  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md:207
+              (OPEN; BV-11 arm V VOID): arm V.
+    VO-J-095  the same file, :151 (OPEN; EF-353 the issue frame only): arm B.
+    VO-J-189  the same file, :245 (OPEN; from the class search on EF-353; the row's lead pin P8 moved to the
+              async pins): arm K.
+    No E-, G- or F- id names these three items.
+    EF-nnn    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md:
+              EF-353 (:5676) busy clear at k 85 at 8 clocks a bit, the issue frame only (arm B's P 8 rows
+              repeat it); EF-380 (:6040) the transmitter's Z, a rotating shifter (arm B's Z sub-reading);
+              EF-354 (:5692) a WYPIN into a full buffer replaces the waiting word (no row writes three words);
+              EF-011 (:253) a smart pin enabled before its WYPIN; EF-095 (:1730) and EF-247 (:4097) one sample
+              per clock, and a pin read by relative-A routing sampled on the same sample as the pin's own IN
+              (the capture method); EF-243 (:4005) the receiver at TT %00 floats its own pad in reset (P5's own
+              pad is never read); EF-138 (:2285) a SETQ separated from its instruction is not applied; EF-057
+              (:774) the debug interrupt and the streamer; EF-217 (:3319) COGINIT loads 504 longs; EF-298
+              (:4947) a -d build holds lock 15 (no lock is used).
+    Ledger check by body (headings and bodies with async, busy, %11110, %11111, overrun, receive): EF-353
+              (issue frame, one period, k from 20), EF-380 (Z, one period), EF-354 (full buffer), EF-016 and
+              EF-261 (first byte, init order), EF-243 (receiver in reset), and the shared DOC cells at
+              P2-EMPIRICAL-FINDINGS.md:3996-3999 (cited by EF-242 and EF-243): `%11110 | P_OE` (word $7C, this
+              program's TX_WORD) read high in reset at TT %01 over both pre-charges and both OUT levels (SD:4714
+              "held high").  So P4 holding TX_WORD cannot carry a DRVL or DRVH to its pad: the STEP rows write
+              no WRPIN or WXPIN word to P4 (it stays a plain pin, as in the earlier rig), and every other row
+              enables P4 with DIRH before any frame; the cells do not test the level after DIRH, so the idle
+              rows still measure it.  None times busy against the pad, none reads k under 20, none receives
+              two words with a valid leg.  The one held log of these rows (bench/logs/headless_261216-000123,
+              BV-11 re-run 4) has V void and B in the issue frame only.
+    CSV:n     the instruction table, file line n: engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv
+    SD:n      engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt, line n
+    Hint rows: part4-group3.md rows 3 (VO-J-095) and 17 (VO-J-151) (engineering/analysis/2026-12-01-from-chip-
+              study/, a working record, untracked by design).  VO-J-189 has no hint.
+    Errata: no SETQ block transfer with an ALTx between (E1 not engaged: SETQ directly before its RDLONG and
+              WRLONG); no AUGS before an ALTx (E2); GETCT without WC (E3); no Goertzel, no DAC noise (E4-E6);
+              WRFAST #0 is the waiting form (E7 not engaged).
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (arms V, B and K print VERDICT lines; arms are independent)
+    a named reading    the arm's outcome, as pre-registered in its block below; it settles that arm's question
+                       for this board, this program and the periods, words and offsets it ran.
+    sub-reading        a value printed beside a verdict (named in each block) with its own pre-registered
+                       classes; outside every leg, control and gate, so it never changes a verdict.
+    INCONCLUSIVE       the arm's runs disagree, or the condition its reading needs is not shown (a D2, a
+                       straddle, a frame at exactly one offset, a twin or release step that is not 1/0), or a
+                       leg could be judged only from a level no source states: its question stays open; the
+                       printed values are the evidence for a redesign.
+    NO VERDICT         a leg or control of the arm failed, or an engine cog did not report, or a composed word
+                       differs from its decoded value: the rig, not the chip, is in question for that arm.
+    RIG FAIL           an engine cog did not report done (run_all names its row; cog 0 stops it and no later row
+                       runs): an arm whose rows all ran before it is still read, the others read NO VERDICT
+                       (V uses rows 0..16, B rows 0..2261, K every row; so a failure in arm K's own rows,
+                       2262 on, leaves only K NO VERDICT, and one at row 16 or before leaves every arm NO
+                       VERDICT).  Or K0 WORDS failed (no row runs), or the capture control (K1, K2) failed on
+                       the STEP rows (a CAPTURE CONTROL FAILED line; no later row runs, so a failed control
+                       stops the runs that depend on it): every arm then reads NO VERDICT.  Or clkfreq
+                       differs from _clkfreq after an engine (hub low overwritten): RIG FAIL, a hub dump, then
+                       the report ends at once, no arm printed.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-20" title line
+                       on; the loader's own "Cog0  INIT" lines come before it): no line of this run is trusted.
+    [CUT]              a report line that reached 400 characters ends in "[CUT]"; no decision reads its text.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Every arm runs a POSITIVE leg (the effect known present, by a document line, by construction, or measured
+    by this program on the same path) and a NEGATIVE leg (known absent), and a CONTROL that checks its rig ran
+    as constructed.  Any of them failing makes that arm NO VERDICT, never a reading.  A leg that could be
+    judged only from a level no source states prints "not read" and makes the arm INCONCLUSIVE.
+
+  ROWS AND RUNS  (every arm)
+    A row is one engine sequence with fixed parameters, run RUNS (3) times, each time in a fresh cog.  Cog 0
+    keeps run 1's result longs and, per long, whether every run read the same (* in the report marks a long
+    whose runs differ).  Every reading, leg and control names the longs it uses and needs each to agree in
+    every run, so no value from run 1 stands for a run that differed.  Order: V rows 0..3 (first), the idle
+    and pair rows 4..7, STEP 8..16, the sweeps 17..2128 (11 sweeps x 192 k), the preparation row 2129 (a $55 at
+    8 clocks a bit, no class), the start-of-word rows 2130..2261 (IDLE and its TWIN at P 8, 12 and 16, 22 k
+    each), arm K's own rows 2262..2351 (MID, TP, DRAIN, DRAIN TWIN, 22 k each, then KPOS and KNEG): 2,352 rows,
+    7,056 engine runs.
+
+  TWINS AND STEPS  (every dt that decides an equality or a zero has a twin and a release twin)
+    Arm B decides dE(P) = E(P) - E(8) = 0, or = the period difference, from clock times at each period P.
+    Each term carries, at its own period, a twin and a release twin on its own sweep:
+      kClr   twin TWIN_P (WAITX #1 for #0 just before the WYPIN): must step exactly 1 (the WYPIN moves one
+             clock later, the RDPIN targets do not); release twin REL_P (WAITX #1 for #0 between the WYPIN
+             and the RDPIN's WAITCT1): must step exactly 0 (the RDPIN is released by its CT1 target).
+      f      the TWIN_P and REL_P sweeps' start samples f: exactly 1 and exactly 0.
+    Arm B's period gate decides that offsets are one value at the three periods.  Its terms: f (the BASE_P
+    sweeps, stepped as above); sIN, kZ0 and kB1 on the start-of-word rows, each with its own twin group at its
+    own period (the swept WYPIN one clock later): sIN must step exactly 1 (the step moves with the WYPIN) and
+    kZ0 and kB1 exactly 0 (k is counted from the WYPIN).  No release twin is owed there: no read of those rows
+    is released by a CT1 target (straight-line code after the WYPIN, its clock confirmed by K-STAMP), and sIN
+    is the capture's sample, not a read.
+    edge0 cancels in dE(P) by construction (the same STEP rows in both terms); it enters only E(P) itself,
+    printed with edge0's own steps (STEP k 1: exactly 1; the STEP release twin: exactly 0).  A step that is
+    not 1/0 makes the class INCONCLUSIVE, the steps printed.  Blind spots (in B's not excluded): one offset
+    of one clock; a delay common to the rows compared cancels.  Exempt, by construction: B's - leg (the
+    frame's start and length do not depend on the data, SD:4700-4705); K-STAMP (each WAITCT1 waits for its
+    CT1 target, SD:2137, CSV:312; WAITX is 2 + D, CSV:290).  Arm V decides from data (words read), not
+    clock times.  Arm K decides levels at constructed issue offsets (CSV:243 WYPIN 2 clocks, CSV:290 WAITX
+    2 + D, CSV:174 RDPIN, CSV:365 TESTP 2 clocks), each confirmed by a stamp on every row and run; no class
+    decides from a difference of two measured times; its one boundary value (the first k reading busy) is
+    printed beside the class, and a twin row set (the whole sequence one clock later) must read the same
+    level at every k or the class is INCONCLUSIVE.  The RDPIN-against-TESTP offset (ARM K) is a printed
+    sub-reading, so it owes no twin.
+
+  FRAMES ON THE PAD  (arm B and the idle and pair rows: the sourced facts the frame finder uses)
+    Sourced: a frame is a start bit low for one bit period, the data bits LSB first one bit period each, and a
+    stop bit high for one bit period (SD:4688, :4702-4704); a bit period is X[31..16] clocks (SD:4692); the
+    capture takes one sample per clock (SD:1296, EF-095; K1 and K2 on this program's STEP rows); a buffered
+    word's frame follows the stop bit before it with no gap (SD:4696 "gapless", :4705 loops to (2)).
+    Not sourced: the pad's level after DIRH before the first word, and after the last stop bit (SD:4714 gives
+    only DIR=0).  The finder tries every offset s from sample 32 and counts the offsets at which the whole
+    expected frame, or gapless frame sequence, at the row's bit period equals the pad lane on every one of its
+    samples; it reads no sample outside the frames.  One offset: it is the start bit's first sample, whatever
+    the idle shows.  More than one: only the unstated idle level could say which, so INCONCLUSIVE.  None: the
+    sourced frame is not on the pad: K-FRAME fails.  The idle levels (before the located start, after the
+    last stop: L all low, H all high, M both) are printed with their every-run agreement; only arm V's idle
+    gate reads them.
+
+  V  VO-J-151: a received word that arrives before the last was read.  RUN FIRST (rows 0..3).  Word engine
+     (copied from the earlier rig), P5 the receiver (X = $0008_0007, DIRH at T0 + 36), P4 the transmitter at 8
+     clocks a bit: WYPIN w1 $55 at X (the sweeps' WYPIN clock), w2 $33 at X+28 (gapless behind w1); TESTP P4
+     at X+112 (w2 advanced: IN raised, SD:4696); the mid read of P5 at X+118 (RQPIN, no acknowledge), X+122
+     (RDPIN) or X+126 (AKPIN, no read); TESTP P5 at X+312; RQPIN WC of P4 (busy) at X+316; RDPIN of P5 at
+     X+322 (the end read).  The receiver captures a word about 76 clocks after its start fall (SD:4731-4735 at
+     8 clocks a bit): w1 near X+80, w2 near X+160; the mid read falls between, the end read after both.  Every
+     comparison reads Z >> 24 (Z8), its own result long with its every-run agreement.
+       outcomes  V_ARM (two words, quiet mid read): OVERWRITES (end Z8 is w2: the word SD:4738 reads, the top
+                 byte, is w2; w1's survival below it is printed in the whole long) | HOLDS-UNREAD (end Z8 is
+                 w1) | OTHER | INCONCLUSIVE (idle gate or D2 not shown, or V_ARM's mid or end Z8 differs between
+                 runs).  D2: V_ARM's mid Z8 is w1 (w1 was in Z and w2 not yet), and V_POS's end Z8 is w2 (the
+                 receiver captures w2 at this timing).
+       + leg     V_POS (two words, RDPIN mid): mid Z8 w1, end Z8 w2 (each word captured into Z, SD:4735;
+                 MSB-justified, SD:4738).
+       - leg     V_NEG (one word, RQPIN mid): mid Z8 w1, and end Z8 the same (no capture without a word,
+                 SD:4729-4736).  Bits 23..0 are not compared (the defect that voided the earlier arm).
+       control   first the capture control: K0, K1, K2 and the K-STAMP of the V and idle rows (the idle gate
+                 reads idle-row captures); NO VERDICT if any fails; then P4's IN 1 at X+112 in V_ARM and V_POS,
+                 and P4's busy 0 at X+316 in V_ARM, V_POS and V_NEG (SD:4696, :4705).
+       idle gate the receiver frames w1 only if P4's pad is high before w1's start bit (SD:4729-4730), and it
+                 frames any high-to-low edge after a high, so a fall after the last stop would start a phantom
+                 frame before the end read.  No source states the transmitter's idle level, so V is read only
+                 when the idle rows show it, every run: IDLE2 (two words, P5 the plain monitor, for V_ARM and
+                 V_POS) and IDLE1 (one word, for V_NEG) each hold their sequence at one offset with the pad H
+                 from sample 32 to the first start bit and from the last stop to sample 511.  Those rows run
+                 the same P4 instructions as the V rows (the word engine; only P5's role differs).
+       sub-readings V_ACK (two words, AKPIN mid, no read): OVERWRITES-AFTER-ACK | HOLDS-UNREAD-AFTER-ACK |
+                 OTHER (end Z8; * when its runs differ).  Per V row: the whole mid and end longs with their
+                 every-run agreement, LOW-BITS-ALIKE | LOW-BITS-DIFFER; P5's IN at X+312; lane 1 (P5's IN, the
+                 receiver's flag) first rise and the next rise after a fall, SECOND-RISE-SEEN | NONE.
+       not excluded: an overrun keyed to a read at another point; other gaps between the words; other sizes
+                 and periods; a stop-bit check (the receiver's sequence, SD:4729-4736, has none); the pad's
+                 level in V's own rows (measured on the idle rows, same P4 path, P5 a plain monitor there: no
+                 source says P5's role leaves P4's pad unchanged).
+
+  B  VO-J-095: busy clear against the stop bit ON THE PAD, at three bit periods.  Sweep engine (copied from the
+     earlier rig), P5 the plain monitor: WAITCT1 to T_W, WAITX t, WYPIN w, GETCT, WAITX r, WAITCT1 to T_W + 2
+     + k, RDPIN WC (C = busy, SD:4707; Z kept), GETCT; t = r = 0 (2 clocks each, CSV:290; GETCT 2, CSV:284).
+     k = 20..211: the RDPIN's issue offset, in clocks, from the WYPIN's issue clock.  Per period P = 8, 12, 16
+     (X[31..16] = P, X[4..0] = 7, SD:4692, :4694): BASE_P $55; TWIN_P t = 1; REL_P r = 1.  At P 8 also POS
+     ($055, 9 bits) and NEG ($AA).
+       kClr      the first k whose C reads 0, with C 1 at every smaller k.  A sweep STRADDLES when C is 1 at
+                 k 20, 0 at k 211 and changes once, and every row's C and frame agree in every run.
+       f         the start bit's first sample on lane 1 (the pad, through P5): the one offset at which the
+                 sweep's frame at its period matches its reference pad (FRAMES ON THE PAD).
+       E(P)      f + 10P - edge0 - kClr: the issue offset of a DRVH whose pad edge would fall where the stop
+                 bit ends (f + 10P, SD:4692, :4702-4704, less edge0, the pad edge of a DRVH issued on the
+                 WYPIN's clock, K2) less kClr.  E = (Te - Tc) + Lr + (Ls - Lo), as in the earlier rig.
+       dE(P)     E(P) - E(8) at P 12 and 16; edge0 cancels.  dE = 0 when the first RDPIN reading busy clear
+                 issues a fixed number of clocks from the stop bit's end on the pad (f + 10P); dE = P - 8 when
+                 it issues a fixed number of clocks from the stop bit's start (f + 9P).
+       period gate  the start-of-word offsets, measured at each period on the same pin, word and WYPIN clock:
+                 sIN, P4's IN rise on lane 0 (the capture's view of SD:4701's step, which no RDPIN delays),
+                 in the k 24 row of the period's IDLE group; kZ0, the first k whose RDPIN Z reads the word,
+                 and kB1, the first k whose RDPIN busy reads 1 (each with the read before it, or the pre-read
+                 at k 2, reading otherwise); then kZ0 - (sIN - edge0) and kB1 - (sIN - edge0), RDPIN's view of
+                 the step against the capture's; f - edge0, the start edge's launch on the pad; and PAIR12 and
+                 PAIR16, the stop bit's end on the pad where a start follows.  A first k is BRACKETED when the
+                 read before it is a read of the window (k > 2), AT THE FLOOR when only the pre-read precedes it.
+                 The gate HOLDS when every value is read with every run alike and its twin steps (sIN 1, kZ0 0,
+                 kB1 0), kZ0 or kB1 is bracketed at all three periods, each bracketed one gives one offset at
+                 all three periods, f - edge0 is one value, and PAIR12 and PAIR16 are GAPLESS-AT-ONE-OFFSET.
+                 A first k bracketed at one period and at the floor at another, or an offset not one value:
+                 PERIOD-DEPENDENT DELAY.  A value not read, a twin step not as built, or both first k at the
+                 floor at every period: DELAY NOT SHOWN.  A pair row not gapless: STOP END NOT SHOWN ON THE PAD.
+       outcomes  BUSY-CLEAR-TRACKS-STOP-END (dE(12) = 0 and dE(16) = 0 with the gate held: the first RDPIN
+                 reading busy clear issues one fixed number of clocks from the stop bit's END on the pad at
+                 bit periods 8, 12 and 16, and RDPIN's view of the start-of-word step stands one fixed offset
+                 from the capture's at all three; the second read's 4-clock case) |
+                 BUSY-CLEAR-TRACKS-STOP-START (dE(12) = 4 and dE(16) = 8 with the gate held: the same, from
+                 the stop bit's START; the 12-clock case) | OTHER (E(P) printed) | INCONCLUSIVE (PERIOD-
+                 DEPENDENT DELAY), INCONCLUSIVE (DELAY NOT SHOWN), INCONCLUSIVE (STOP END NOT SHOWN ON THE PAD)
+                 | INCONCLUSIVE (a period's BASE, TWIN or REL does not straddle or its runs differ, a frame not
+                 at exactly one offset, a step not 1/0; the reason printed).  E(8) is printed as an issue-frame
+                 figure; no class names a pad-time offset in clocks.
+       + leg     POS straddles, its runs agree, and its kClr is later than BASE_8's (one more data bit,
+                 SD:4694, :4703; busy clears after the stop bit, SD:4705); and BASE_16's kClr is later than
+                 BASE_8's (a longer bit period lengthens every bit of the frame, SD:4692, :4702-4704; busy
+                 clears after the stop bit, SD:4705).  Not read (INCONCLUSIVE) when BASE_16 does not straddle.
+       - leg     NEG straddles, its runs agree, its kClr equals BASE_8's and its f is BASE_8's (exempt from
+                 twins, an equality by construction: SD:4700-4705, the frame does not depend on the data).
+                 Not read (INCONCLUSIVE) when either frame is not at exactly one offset.
+       control   the D2 capture control first: K1 and K2 (a plain DRVH on P4, captured through P5 on the same
+                 path the pad readings use, moves its edge k samples for k clocks); then K0; K-STAMP on every
+                 sweep row and start-of-word row; K-FRAME: each sweep's reference pad holds its word's frame on
+                 its period's grid at one or more offsets.  A frame that differs from the reference at some k
+                 or run is a reading
+                 gate (INCONCLUSIVE), not a control: no source says whether a read can move the frame.
+       sub-readings (printed only, each with its classes):
+                 E(P) per period in the issue frame, BEFORE (E > 0) | AT (E = 0) | AFTER (E < 0) -STOP-END-ISSUE,
+                 when edge0's and that period's steps are 1/0; at P 8 against EF-353 (kClr 85, E -4): SAME AS
+                 EF-353 | OTHER;
+                 Z (the transmitter's RDPIN Z, EF-380) at each period: its values with their first k; the k of
+                 its first change k1 and ninth change k9; D1(P) = k1 - (f - edge0) - P and D9(P) = k9 - (f -
+                 edge0) - 9P; Z1 and Z9 each WITH-BIT-START (D one value at all three periods: the change is
+                 read a fixed time after the pad edge that starts data bit 0, or the stop bit) | WITH-BIT-END
+                 (D grows by the period: after the edge that ends it) | OTHER | NOT-READ (Z at k 20 not the
+                 word, fewer changes, runs differ, or f not located); NINTH-AT-KCLR | NOT per period;
+                 the transmitter's IN rise (lane 0, its flag, SD:4701 raises it one step before the start bit,
+                 SD:4702) at sample sIN, and f - sIN per period: ONE-VALUE (the same at all three periods) |
+                 OTHER | NOT-READ; f - edge0 per period (printed);
+                 the stop bit's end on the pad where a start follows: IDLE2 (P 8), PAIR12, PAIR16 (w1 $55, w2
+                 $33): GAPLESS-AT-ONE-OFFSET (w2's start bit 10 periods after w1's) | NO-GAPLESS-PAIR |
+                 MORE-THAN-ONE-OFFSET;
+                 kClr(POS) - kClr(BASE_8); kClr - (f - edge0) per period; idle levels; whole pad alike.
+       not excluded: the RDPIN delay at the busy-clear event itself changing with the period (the gate shows
+                 RDPIN's delay against the capture at the start-of-word step: the same instruction, pin and
+                 read path, another change of the pin's state); the capture's own view of P4's IN changing with
+                 the period (the gate's reference); the stop bit's end after a lone word (SD:4704 gives one
+                 period; it is not an edge on the pad, and the pair rows show it only where a start follows);
+                 the pad-time offset of the busy clear in clocks (no absolute Lr, Ls or Lo is measured; E(8)
+                 stays an issue-frame figure); the pad's idle levels (no source; printed only); other word
+                 sizes than 8 and 9 bits; fractional periods; busy after a buffered word; the twins' blind
+                 spots (one offset of one clock).
+
+  K  VO-J-189: RDPIN WC (busy) in the first 24 clocks after a WYPIN.  K engine, P5 the plain monitor, P4 at 8
+     clocks a bit.  Every K row but DRAIN writes its swept word on the sweeps' WYPIN clock (WAITCT1 to T_W,
+     WAITX t, WYPIN), then reads in straight-line code: WYPIN; RDPIN WC (k 2), or WYPIN; WAITX #k-4; RDPIN WC
+     (k 4..24), then GETCT.  k = 1 and k = 3 cannot be issued by this engine: in one cog's code the WYPIN takes
+     2 clocks and every instruction between it and the read at least 2 (CSV:243, :290; SD:286).  A second cog
+     released on the same CT target could read at X+1 or X+3; that form is not built here, so the campaign
+     plan's "RDPIN WC at k = 1..24 after the WYPIN" for this program is met at k 2, 4..24, and k 1 and 3 stay
+     open.  Before T_W each row reads busy and Z (RQPIN WC, quiet) and P4's IN (TESTP): the pre-reads.
+       IDLE      the swept WYPIN of $55 is the first word since P4's DIRH at T0 + 16; k 2, 4..24 (the
+                 start-of-word rows at P 8, shared with arm B's period gate).
+       TWIN      IDLE with t = 1: the whole sequence one clock later against DIRH.
+       MID       WYPIN $55 at X1 (the sweeps' WYPIN clock), then at X1+32 a quiet pre-read (busy and Z, RQPIN)
+                 and at X1+36 P4's IN, then the swept WYPIN of $33 at X1+40 (MID_OFF), while $55 is being
+                 shifted; k 2, 4..24.
+       TP        IDLE with TESTP of P4 (its IN, the smart flag) in place of the RDPIN.
+       DRAIN     a first word $55, then RQPIN WC of P4 polled (6 clocks a poll, at most 64) until busy reads 0,
+                 then the swept WYPIN of $55 and the read at k 2, 4..24, k counted from a GETCT two clocks
+                 before that WYPIN (no CT target).  DRAIN TWIN: WAITX #1 for #0 between the poll and the WYPIN.
+                 A busy that does not read 0 after reset leaves IDLE without D2; DRAIN gives the same reading
+                 on a transmitter whose busy was seen to clear.
+       outcomes  IDLE and DRAIN each: BUSY-FROM-K2 (busy 1 at every k 2, 4..24) | CLEAR-THEN-BUSY (0 at the
+                 smaller k, 1 from a k on; that k printed) | OTHER (any other pattern) | INCONCLUSIVE (a k's
+                 runs differ; D2 not shown; the twin rows read another level at some k).  D2 (IDLE): the
+                 pre-read busy is 0 in every IDLE row and run, so a busy 1 is a changed level, the WYPIN's.
+                 D2 (DRAIN): the last poll read busy 0 in every DRAIN row and run.
+                 MID: NO-CLEAR-READ-IN-K-2..24 (busy 1 at every k: a hold, named with its window) | CLEAR-READ
+                 (the k's reading 0 printed) | INCONCLUSIVE (runs differ; D2 not shown).  D2 (MID): the
+                 pre-read busy is 1 in every MID row and run (a word was shifting when the swept word was
+                 written).
+       + leg     KPOS, an IDLE row at k 40, reads busy 1 in every run, where this program's BASE_8 sweep
+                 reads C 1 at k 40 in every run (the same pin, word, rate, WYPIN clock and issue offset;
+                 borrowed with the sweeps' K0 and K-STAMP).
+       - leg     KNEG, an IDLE row at k 200, reads busy 0 in every run, where BASE_8 reads C 0 at k 200 in
+                 every run (borrowed likewise).
+       control   K0; K-STAMP for every K row: its GETCT after the read, less T_W, is the sweeps' WYPIN stamp
+                 plus k (one more in TWIN, MID_OFF more in MID) in every run, so each read issued k clocks after
+                 its WYPIN (DRAIN and its twin: the GETCT after the read less the GETCT before the WYPIN is
+                 k + 4); and the sweeps' K-STAMP (the legs' basis rows).
+       sub-readings (printed only, each with its classes): k 5, the issue offset of SD:4707's example (the
+                 RDPIN 2 + 3 clocks after the WYPIN's issue): BUSY-AT-5 | CLEAR-AT-5; IDLE at k 20..24
+                 against BASE_8 at the same k (busy and Z): ALIKE | DIFFER; the pre-reads (busy, Z, IN); the TP
+                 string of P4's IN; and the RDPIN-against-TESTP offset: kZ0 (the first k whose IDLE Z reads the
+                 word, the read before it, or the pre-read at k 2, not the word) less kIN (the first k whose TP
+                 IN reads 1, likewise): SAME-K | Z-LATER | Z-EARLIER | NOT-READ.  SD:4701 puts "Move the word
+                 into the shifter ... and raise IN" in one step; that both change on one clock is not stated,
+                 so this is printed only.
+       not excluded: k 1 and 3 (not issuable by this engine; a two-cog form could read them); other words and
+                 periods; a WYPIN at another point of a frame (MID writes at one point); RQPIN in place of
+                 RDPIN.
+
+  CONTROLS  (named in each arm's block; any one failing = NO VERDICT for the arms that use it)
+    K0        every WRPIN, WXPIN and streamer word equals its hand-decoded value, and every capture of every
+              row ran out (XFI, SD:2182) in every run.
+    K1 PATH   STEP rows (P4 plain, P5 the monitor): each lane has exactly one edge from sample 32, every run.
+    K2 STEP   a DRVH k clocks later moves both lanes' edge exactly k samples, k = 1..7 (EF-095's method).
+    K-STAMP   sweeps: every RDPIN's GETCT less its CT1 target one value over every row and run, every WYPIN's
+              GETCT less T_W one value (1 more in TWIN); word rows (V, idle and pair): one WYPIN value, the
+              sweeps' when they ran; K rows: as ARM K (the start-of-word rows count for B and K, arm K's own
+              rows for K).  Exempt by construction: SD:2137, CSV:312, CSV:290.  Every control is judged over
+              the rows that ran; K0 is kept per arm (rows 0..16 for V, 0..2261 for B, all for K).
+    K-FRAME   arm B's block.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (what each gate rests on; the value a chip that behaves as its sources say
+  gives, in brackets)
+    K0                hand-decoded words; XFI (SD:2182), the capture is 512 samples from T0, the tail T0+600 [yes]
+    K1, K2            SD:1987 (a plain DRVH's edge), SD:1296 and EF-095 one sample per clock; EF-247 the
+                      relative-A lane on the pad's own sample [one edge per lane; k samples for k clocks]
+    K-STAMP           SD:2137, CSV:312, CSV:290, CSV:284 [one value per row family; the earlier rig read
+                      RDPIN 6 and WYPIN 8 at P 8, RERUN-4.md:123 and EF-380 *Controls*
+                      (P2-EMPIRICAL-FINDINGS.md:6046)]
+    K-FRAME           SD:4688, :4692, :4702-4704 [one offset per sweep]
+    B + leg           SD:4692, :4694, :4702-4705 [POS later by about one period; BASE_16 later than BASE_8]
+    B - leg           SD:4700-4705, by construction [NEG = BASE_8 in kClr and f]
+    B straddle        measured on its own sweep [C 1 at k 20 and 0 at k 211 at each period: EF-353 read 85 at
+                      P 8, and at P 16 the frame is 160 clocks, so either reading falls near 160..170]
+    B steps           measured on their own sweeps [1/0]
+    B period gate     measured, same pin, word and WYPIN clock: the start-of-word rows at P 8, 12, 16 and their
+                      twins (sIN, kZ0, kB1), the BASE sweeps (f), PAIR12 and PAIR16 [no source gives the
+                      offsets' values: one value at all three periods is the condition the classes need, not a
+                      prediction; twin steps sIN 1, kZ0 0, kB1 0; pairs gapless at one offset, SD:4696, :4705]
+    B classes         dE from kClr and f per period, each twinned; the period gate [none: the outcome]
+    V capture control as K0, K1, K2, K-STAMP [held]
+    V idle gate       measured on the idle rows, same P4 path [H/H; the earlier rig read H/H, RERUN-4-second-
+                      read.md:81]
+    V + leg           SD:4735, :4738 [mid $55, end $33]
+    V - leg           SD:4729-4736 [mid $55, end $55]
+    V control         SD:4696 (IN raised when w2 advances), SD:4705 (busy clears after the stop) [1; 0]
+    V D2              measured on V_ARM and V_POS [mid $55; end $33]
+    K + leg           this program's BASE_8 sweep at k 40, same path [1]
+    K - leg           this program's BASE_8 sweep at k 200, same path [0]
+    K-STAMP (K rows)  CSV:243, :290, :174, :365, :284 [stSw0 + k (+1, +MID_OFF); DRAIN k + 4]
+    K D2              measured pre-reads [IDLE 0 (busy set by a buffered word, SD:4700; reset state not
+                      stated, so a 1 reads INCONCLUSIVE); MID 1; DRAIN 0, the poll's exit read]
+    K twin            measured on its own rows [the same level at every k, IDLE and DRAIN]
+    No other value decides anything; every other figure is a printed sub-reading.
+
+  COVERAGE  every count and flag covers every run it is claimed for: a row's value stands only where its
+    every-run agreement bit is set; sweeps compare every run at every k with the reference over the frame.
+    Not tested: other bit periods and word sizes beyond those named; fractional periods; RQPIN busy; other
+    pins; an overrun at other gaps.
+
+  ARM TABLE  (where each leg and control is judged in this file; D2 = the decision lines that read it)
+    arm  row       outcomes                                      + leg   - leg   control / D2
+    V    VO-J-151  OVERWRITES | HOLDS-UNREAD | OTHER              2203    2206    2189, 2210 / 2185
+                   (idle gate 2191; not read 2213; classes 2216; Z >> 24 kept 1193; rows first 588)
+    B    VO-J-095  BUSY-CLEAR-TRACKS-STOP-END |                   2698    2709    2652, 2654 / straddle 2059
+                   BUSY-CLEAR-TRACKS-STOP-START | OTHER           2701            (period gates 2432;
+                   (dE 2660; period gate 2532, decided 2597;                      steps 2458)
+                   not read 2706, 2714; classes 2716)
+    K    VO-J-189  IDLE, DRAIN: BUSY-FROM-K2 | CLEAR-THEN-BUSY |  2936    2942    2929 / 2943
+                   OTHER; MID: NO-CLEAR-READ-IN-K-2..24 |                         (twin 2859; classes
+                   CLEAR-READ                                                     2954, 2955, 2956)
+    capture control K1, K2: 1884 (judged in run_all at 833: a failure stops every later row), 1948
+    rows each arm needs: main reads V at 751, B at 754, K at 759; run_all records the failing row at 813
+
+  RIG  (P4 AND P5 ON THE BARE BOARD -- NO WIRE, NOTHING ATTACHED)
+    P4 and P5 only.  P4: the transmitter, or a plain output in STEP rows.  P5: a plain input with A = relative
+    -1 (MON_WORD, DIR low), or the receiver (RX_WORD, TT %00: its own output disabled, SD:3796); P5's own pad
+    is never read.  The streamer captures P4's IN and P5's IN (2-pin input at base P4, SD:1373, :1441, :1454;
+    samples bottom-first, SD:1456; one per clock at $8000_0000, SD:1296, EF-095).  Each run starts the engine
+    in a fresh cog; it configures both pins with DIR low (SD:3854), raises P4's DIR before any WYPIN (EF-011),
+    and ends with DIR low and WRPIN #0 on both pins (SD:3862); it writes hub RAM only in its block and the
+    capture buffer, its done flag last, and stops itself.  Cog 0 stops an engine that does not report within
+    100 ms (only the cog COGINIT just returned), runs no later row, and ends with PINCLEAR of P4 and P5 (the
+    rig's two pins).  No lock is taken (a -d build holds lock 15, EF-298).  No HUBSET.  Nothing executes from
+    hub RAM; every register the engine declares with RES is written before it is read (EF-217).  Every wait
+    is WAITX (2 + D, CSV:290) or WAITCT1 on a target the engine set (SD:2137: a target already passed sets the
+    flag, so the wait ends), so no wait can hang.  The engine reads its parameters through a register pointer
+    (MOV p_, PTRA; ADD; SETQ; RDLONG), never SETQ with PTRA[index] (SD:3283: the index is overridden with
+    zero; the earlier rig's first commit had that defect).  Q stays PAR_N - 1 after the block read; a SETQ is
+    used by the next instruction only (EF-138).
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  No engine contains a debug().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-20-async-3.spin2
+    2. Load to RAM with DEBUG enabled (the campaign's bench runner, or pnut-term-ts by hand).
+    3. Expected run time: about 10 s (7,056 engine runs; async-2's same load, 7,053 runs, took 9.9 s from its
+       title line to its closing line, 9,475 ms of CT in run_all); 133 report lines when every arm is read
+       (async-2: 131; the K-STAMP line split in two and the PREP line are the two more).  The closing line's N
+       is that count, and fewer on a RIG FAIL path.  It ends with arm K's last VERDICT line,
+       "--- end of report: N lines above ---", then
+       after 100 ms "=== END ===" as its last line; it then idles.  Hang limit 120 s.  Worst case without a
+       hang: the run budget, 90 s of CT (tested before every run; a run in flight adds at most one 100 ms
+       engine wait), then a RIG FAIL line and the arms whose rows all ran, the rest NO VERDICT; with the
+       download (36,515 bytes, about 2 s) and the report (under 1 s), about 95 s.  The first engine that does
+       not report stops the rows after 100 ms.  No "=== END ===" within 120 s = a hang; only this program is
+       lost.  The runner's manifest line for this program needs a 120 s timeout.
+    4. Clock: _clkfreq = 200_000_000 assumes the board's 20 MHz crystal.  Every quantity measured is in clocks.
+    5. Pins: P4 and P5, nothing attached to either.
+    6. Diagnostic lines, outside every arm, leg, control and class: DIAG lines (clkfreq, clkmode, hub $00..$7C;
+       clkmode is LONG[$40], clkfreq LONG[$44]), a PINS line, progress lines with CT ms, and on a failure a RIG
+       FAIL line naming the wait that expired and an "ENGINE HANG" line.  After the first engine: cap's
+       address, the address sent, the WRFAST pointer register the engine saw, the count of cap bytes that
+       differ from FILL and cap's first eight longs.  Every wait counts CT clocks, never clkfreq.  After every
+       engine cog 0 compares clkfreq with _clkfreq: a difference prints RIG FAIL and ends the report at once.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  PIN_TX            = 4                 ' the transmitter (plain in STEP rows); the 2-pin capture base (even)
+  PIN_RX            = 5                 ' A = relative -1 = P4's read state: a plain monitor, or the receiver
+
+  RUNS              = 3                 ' fresh-cog runs per row
+  ENGINE_DONE       = 1
+  WAIT_CLKS         = 20_000_000        ' an engine's limit in CT clocks (100 ms at 200 MHz), on CT
+  CLK_PER_MS        = 200_000           ' CT clocks a millisecond at 200 MHz (budgets and printed ms)
+  RUN_BUDGET_MS     = 90_000            ' the whole of run_all, in CT ms (the hang limit is 120 s)
+  ROW_BUDGET_MS     = 2_000             ' one row, three runs, in CT ms
+  #0, WH_NONE, WH_COG, WH_DONE, WH_ROW, WH_RUN
+
+  ' the timed section: CT1 targets from T0, the XINIT that starts the capture
+  LEAD0_CLKS        = 64                ' GETCT to T0
+  EN_CLKS           = 16                ' T0 to P4's enable (DIRH; DRVL in a STEP row)
+  RX_CLKS           = 36                ' T0 to P5's enable (receiver rows only)
+  W_CLKS            = 104               ' T0 to T_W, the target of the wait before the command
+  TAIL_CLKS         = 600               ' T0 to the tail: every command, read and frame is over
+  DRAIN_CLKS        = 10_000            ' FIFO drain before XSTOP
+
+CON ' ---- Capture ----
+  CAP_SAMPLES       = 512               ' samples per capture, one per clock, two lanes each
+  CAP_LONGS         = CAP_SAMPLES / 16  ' 2-pin mode: 4 samples a byte
+  CAP_BYTES         = CAP_SAMPLES / 4
+  LANE_P4           = 0                 ' lane 0: P4's IN (its pad when plain, its flag when smart)
+  LANE_P5           = 1                 ' lane 1: P5's IN (P4's pad when P5 is the monitor; its flag if smart)
+  PAD_MASK          = $AAAA_AAAA        ' lane 1's bits in every capture long
+  CHECK_LO          = 32                ' samples are read from here on: after P4's enable at T0 + 16
+  FILL_BYTE         = $3C               ' a byte the FIFO never wrote shows as this
+  NCO_RATE          = $8000_0000        ' one sample per clock (SD:1296)
+
+CON ' ---- Serial Words and Periods ----
+  PER_8             = 8                 ' clocks per bit period, X[31..16] (SD:4692)
+  PER_12            = 12
+  PER_16            = 16
+  X_8               = (PER_8 << 16) | (8 - 1)           ' 8-bit words (X[4..0] = bits - 1, SD:4694)
+  X_12              = (PER_12 << 16) | (8 - 1)
+  X_16              = (PER_16 << 16) | (8 - 1)
+  X_9               = (PER_8 << 16) | (9 - 1)           ' 9-bit words
+  BITS_F            = 10                ' bit periods in an 8-bit frame: start, 8 data bits, stop
+  W_BASE            = $55
+  W_NEG             = $AA
+  W_POS             = $055              ' 9 bits
+  W_1               = $55               ' arm V and the idle and pair rows: the first and second words
+  W_2               = $33
+  EF353_KCLR        = 85                ' EF-353's kClr at 8 clocks a bit (a reproduction comparator only)
+  EF353_E           = -4                ' EF-353's E
+
+CON ' ---- WRPIN, WXPIN and Streamer Words ----
+  ' %AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0 (SD:3731); streamer 2-pin input %1101 dddd wppp pp0a (SD:1373)
+  TX_WORD           = P_ASYNC_TX | P_OE                 ' SSSSS %11110, TT %01
+  RX_WORD           = P_ASYNC_RX | P_MINUS1_A           ' SSSSS %11111, TT %00, A = relative -1
+  MON_WORD          = P_MINUS1_A                        ' mode off, A = relative -1
+  CAP_WORD          = X_2P_2DAC1_WFBYTE | X_WRITE_ON | (PIN_TX << 17) | CAP_SAMPLES
+  TX_WORD_X         = $0000_007C
+  RX_WORD_X         = $7000_003E
+  MON_WORD_X        = $7000_0000
+  CAP_WORD_X        = $D088_0200        ' %1101, dddd 0, w 1, pins 5..4 (D[19:18] = %10), a 0, count 512
+  X_8_X             = $0008_0007
+  X_12_X            = $000C_0007
+  X_16_X            = $0010_0007
+  X_9_X             = $0008_0008
+
+CON ' ---- Engine Block, Kinds and Rows ----
+  #0, KIND_STEP, KIND_SWEEP, KIND_WORDS, KIND_K, KIND_KD
+  #0, MID_NONE, MID_RQ, MID_RD, MID_AK
+  #0, KS_RD2, KS_RDK, KS_TP2, KS_TPK, KS_MD2, KS_MDK
+  ' hub block an engine reads and writes (PTRA = the block); BK_DONE is its last write
+  #0, BK_DONE, BK_KIND, BK_K, BK_TWN, BK_RL, BK_TXW, BK_TXX, BK_W1, BK_W2, BK_NW, BK_P5W, BK_P5X, BK_P5D, BK_MID
+  BK_KSUB           = BK_MID + 1
+  BK_ADDR           = BK_MID + 2
+  PAR_N             = BK_ADDR           ' parameters BK_KIND .. BK_ADDR, read in one block
+  #16, BK_C, BK_Z, BK_ST, BK_SW, BK_XFI, BK_RA, BK_RB, BK_RBZ, BK_RC, BK_ZM, BK_ZE, BK_TE, BK_IN5, BK_PRE
+  BK_PREZ           = BK_PRE + 1
+  BK_PRIN           = BK_PRE + 2
+  RES_N             = BK_PRIN - BK_C + 1 ' results BK_C .. BK_PRIN, written in one block
+  BK_LONGS          = BK_PRIN + 1
+  BK_PTR            = BK_LONGS          ' the WRFAST pointer register (addr_) as the engine saw it
+
+  MID_W             = 28                ' MID rows: the WAITX after the shifting word's WYPIN
+  MID_OFF           = MID_W + 12        ' the swept WYPIN after the shifting word's: WYPIN 2, WAITX 2 + MID_W, 4 x 2
+  DR_POLLS          = 64                ' DRAIN rows: at most this many busy polls (6 clocks each) before the word
+  DR_ST             = 4                 ' DRAIN rows: the GETCT after the read less the GETCT before the WYPIN, - k
+
+  ' rows, in run order
+  R_VARM            = 0                 ' arm V, first: two words, quiet mid read
+  R_VPOS            = 1                 ' + leg: two words, RDPIN mid read
+  R_VNEG            = 2                 ' - leg: one word, quiet mid read
+  R_VACK            = 3                 ' sub-reading: two words, AKPIN mid, no read
+  R_ID2             = 4                 ' idle gate: two words, P5 the plain monitor (P 8)
+  R_ID1             = 5                 ' idle gate: one word
+  R_PR12            = 6                 ' pair sub-reading at P 12
+  R_PR16            = 7                 ' pair sub-reading at P 16
+  R_STEP0           = 8                 ' STEP rows k = 0 .. 7
+  STEPS             = 8
+  R_STEPR           = R_STEP0 + STEPS   ' the STEP release twin (k 0)
+  R_SW0             = R_STEPR + 1       ' sweep rows: R_SW0 + sweep * K_N + (k - K_LO)
+  #0, SW_B8, SW_T8, SW_R8, SW_B12, SW_T12, SW_R12, SW_B16, SW_T16, SW_R16, SW_POS, SW_NEG
+  SW_N              = 11
+  NPER              = 3                 ' periods 8, 12, 16: sweep 3 * pIdx is BASE, + 1 TWIN, + 2 REL
+  K_LO              = 20                ' the sweep RDPIN's issue offset from the WYPIN's: K_LO .. K_LO + K_N - 1
+  K_N               = 192
+  R_PREP            = R_SW0 + SW_N * K_N ' preparation row, no class: a $55 at 8 clocks a bit, run just before KG_I8
+  R_G0              = R_PREP + 1        ' the start-of-word rows: KG_I8 .. KG_T16 (arm B's period gate)
+  ' K groups: IDLE and its TWIN at P 8, 12, 16 (KG_I8, KG_T8 are also arm K's IDLE and TWIN), then arm K's own
+  #0, KG_I8, KG_T8, KG_I12, KG_T12, KG_I16, KG_T16, KG_MID, KG_TP, KG_DR, KG_DT
+  KG_N              = 10
+  KG_GATE           = 6                 ' groups KG_I8 .. KG_T16 run before R_K0
+  KN                = 22                ' K rows per group: k = 2, 4, 5, .. 24
+  R_K0              = R_G0 + KG_GATE * KN ' arm K's own rows: MID, TP, DRAIN, DRAIN twin, then KPOS and KNEG
+  R_KPOS            = R_G0 + KG_N * KN  ' + leg: IDLE at k K_POS
+  R_KNEG            = R_KPOS + 1        ' - leg: IDLE at k K_NEG
+  ROW_MAX           = R_KNEG + 1
+  K_POS             = 40
+  K_NEG             = 200
+
+  ' result longs kept per row and run; long 0 in every row, the rest by row kind
+  RN                = 16
+  RF_XFI            = 0                 ' the capture ran out
+  RT_E4             = 1                 ' STEP: lane 0's first 1 from CHECK_LO
+  RT_E5             = 2                 ' STEP: lane 1's (the pad's) first 1 from CHECK_LO
+  RT_N4             = 3                 ' STEP: lane 0's edges from CHECK_LO
+  RT_N5             = 4                 ' STEP: lane 1's edges from CHECK_LO
+  RS_C              = 1                 ' sweep: the RDPIN's C (busy)
+  RS_Z              = 2                 ' sweep: the RDPIN's Z
+  RS_ST             = 3                 ' sweep: the RDPIN's GETCT less its CT1 target
+  RS_SW             = 4                 ' sweep: the WYPIN's GETCT less T_W
+  RS_PS             = 5                 ' sweep: 1 when the pad lane equals the reference over its frame's samples
+  RS_PA             = 6                 ' sweep: 1 when the pad lane equals the reference on every sample
+  RS_IN             = 7                 ' sweep, first k only: lane 0's (P4's IN) first rise from CHECK_LO
+  RW_SW             = 1                 ' word rows: the first WYPIN's GETCT less T_W
+  RW_RC             = 2                 ' P4's IN at X+112
+  RW_TE             = 3                 ' P4's busy at X+316
+  RW_ZM             = 4                 ' V rows: P5's Z at the mid read
+  RW_ZE             = 5                 ' V rows: P5's Z at the end read
+  RW_ZM8            = 6                 ' V rows: the mid read's Z >> 24
+  RW_ZE8            = 7                 ' V rows: the end read's Z >> 24
+  RW_IN5            = 8                 ' V rows: P5's IN at X+312
+  RW_N1             = 9                 ' monitor rows: offsets at which w1's frame matches the pad
+  RW_N12            = 10                ' monitor rows: offsets at which w1 then w2, gapless, match
+  RW_F              = 11                ' monitor rows: the located start, -1 when not located
+  RW_PRE            = 12                ' monitor rows: the pad's level before the located start (LV_*)
+  RW_AFT            = 13                ' monitor rows: the pad's level after the located last stop (LV_*)
+  RW_L1A            = 14                ' V rows: lane 1's (P5's IN) first rise from CHECK_LO, -1 none
+  RW_L1B            = 15                ' V rows: lane 1's next rise after a fall, -1 none
+  RK_C              = 1                 ' K rows: the read's C (busy, or P4's IN in TP rows)
+  RK_Z              = 2                 ' K rows: the RDPIN's Z (0 in TP rows)
+  RK_ST             = 3                 ' K rows: the GETCT after the read, less T_W (DRAIN: less its own GETCT)
+  RK_PRE            = 4                 ' K rows: the pre-read's busy (DRAIN: the last poll's)
+  RK_PREZ           = 5                 ' K rows: the pre-read's Z
+  RK_PRIN           = 6                 ' K rows: the pre-read's IN of P4
+  RK_SIN            = 7                 ' K rows: lane 0's (P4's IN) first rise from CHECK_LO, -1 none
+
+  ' arm B's period gate
+  #0, GT_OK, GT_PERIOD, GT_NOTSHOWN, GT_NOSTOP
+
+  ' a stretch of the pad lane: one level, both levels, or no samples (or nothing located)
+  #0, LV_LOW, LV_HIGH, LV_MIXED, LV_NONE
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 400
+  CUT_LEN           = 5                 ' "[CUT]" ends a line that reached LINE_MAX with text left over
+  Z_SHOW            = 12                ' arm B: Z values printed per period
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+  #0, TR_START, TR_END, TR_OTHER, TR_NONE
+
+VAR ' ---- Engine Block, Capture, Row Tables & Report State ----
+  long blk[BK_LONGS + 1]                ' the block, then the engine's pointer long
+  long cap[CAP_LONGS]                   ' the capture of the run in progress
+  long refCap[SW_N * CAP_LONGS]         ' each sweep's reference capture: its first k, run 1
+  long runRes[RN]                       ' the result longs of the run just ended
+  long rowRes[ROW_MAX * RN]             ' run 1's result longs per row
+  long rowRep[ROW_MAX]                  ' TRUE: every run of the row read run 1's result longs
+  long rowAgr[ROW_MAX]                  ' bit f set: every run of the row read run 1's result long f
+  long swClr[SW_N]                      ' per sweep: the first k whose C reads 0 (-1: none)
+  long swStr[SW_N]                      ' C is 1 at the first k, 0 at the last, with one change
+  long swAgr[SW_N]                      ' every row's C and frame alike in every run, the frame the reference's
+  long swHit[SW_N]                      ' offsets at which the sweep's frame matches the reference pad
+  long swF[SW_N]                        ' the first such offset: the start bit's first sample when the only one
+  long swPre[SW_N]                      ' the reference pad's level before swF (LV_*)
+  long swAft[SW_N]                      ' the reference pad's level after the frame's stop bit (LV_*)
+  long swIdl[SW_N]                      ' every row's whole pad lane equals the reference in every run
+  long eP[NPER]                         ' arm B: E per period
+  long okP[NPER]                        ' arm B: the period's gates held (straddles, located, steps 1/0)
+  long bWordsOk                         ' K0's words
+  long bK0                              ' K0 over every row that ran
+  long bK0V                             ' K0 over rows 0 .. R_STEPR (arm V)
+  long bK0B                             ' K0 over rows 0 .. R_K0 - 1 (arm B)
+  long bK1                              ' K1 PATH
+  long bK2                              ' K2 STEP
+  long bStampSw                         ' K-STAMP over the sweep rows
+  long bStampW                          ' K-STAMP over the V and idle rows
+  long bStampG                          ' K-STAMP over the start-of-word rows (R_G0 .. R_K0 - 1)
+  long bStampK                          ' K-STAMP over arm K's own rows (R_K0 on)
+  long gRowsRun                         ' rows run to the end: the first failing row, or ROW_MAX
+  long bCapOk                           ' the STEP rows ran and the capture control (K1, K2) held
+  long edge0                            ' STEP k 0's pad edge
+  long eStepT                           ' edge0's twin step (STEP k 1)
+  long eStepR                           ' edge0's release step (the STEP release twin)
+  long bEdgeTw                          ' STEP rows alike, edge0's steps 1/0
+  long stSt0                            ' the sweeps' RDPIN stamp
+  long stSw0                            ' the sweeps' WYPIN stamp (BASE_8)
+  long gWait                            ' the wait that expired (WH_*)
+  long gRowAt                           ' the row being run
+  long gRunAt                           ' its run
+  long engCount                         ' engines started so far
+  long gLastCt                          ' CT at the last tick()
+  long gRemClk                          ' CT clocks not yet counted into gElapsedMs
+  long gElapsedMs                       ' CT ms since run_all began (at 200 MHz)
+  long gRowCt                           ' CT at the row's start
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long bCut                             ' the line being built reached LINE_MAX with text left over
+  long lineCount                        ' report lines sent so far (the closing line states it)
+
+
+PUB main()
+'' Run every row, then report the three arms.  An arm is read when every row it uses ran: V needs rows
+'' 0 .. R_STEPR (and the capture control); B also the sweeps and the start-of-word rows (to R_K0 - 1); K every row.
+''
+
+  linePos := 0
+  bCut := FALSE
+  lineCount := 0
+  engCount := 0
+  ln_s(string("=== BV-20 async-3: a receive overrun (VO-J-151, run first), busy clear against the stop bit on"))
+  ln_s(string(" the pad at bit periods 8, 12 and 16 (VO-J-095), busy in the first 24 clocks after a WYPIN"))
+  say(string(" (VO-J-189); three arms ==="))
+  ln_s(string("P4 the transmitter (plain in STEP rows); P5 reads P4's pad by relative -1, as a plain monitor"))
+  say(string(" (lane 1 = the pad) or as the receiver (lane 1 = its flag); NOTHING attached"))
+  ln_s(string("PINS: P4 and P5 only (the board breaks out P0-P31); the bare wire on P0-P2 is not touched,"))
+  say(string(" so no row is disturbed and none is excluded"))
+  diag(string("before the first engine"))
+  bWordsOk := words_ok()
+  print_predictions()
+  gRowsRun := 0
+  bCapOk := FALSE
+  if bWordsOk
+    run_all()
+    pinclear(PIN_TX)
+    pinclear(PIN_RX)
+  diag(string("end of run_all"))
+  if bCapOk
+    check_controls()
+    arm_v()
+    if gRowsRun >= R_K0
+      scan_sweeps()
+      arm_b()
+    else
+      no_rows(string("VO-J-095 B"))
+    if gRowsRun == ROW_MAX
+      arm_k()
+    else
+      no_rows(string("VO-J-189 K IDLE"))
+      no_rows(string("VO-J-189 K MID"))
+      no_rows(string("VO-J-189 K DRAIN"))
+  else
+    no_verdict(string("VO-J-151 V"))
+    no_verdict(string("VO-J-095 B"))
+    no_verdict(string("VO-J-189 K IDLE"))
+    no_verdict(string("VO-J-189 K MID"))
+    no_verdict(string("VO-J-189 K DRAIN"))
+  finish()
+
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line, which is the last line the program
+' prints: a fixed closing line with the count of report lines sent before it, a CT pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitct(getct() + WAIT_CLKS)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' the engine cog and the row tables
+' ---------------------------------------------------------------------------
+PRI run_all() | rIdx, bShape, bStep, kIdx
+' Run every row in order; stop at the first engine that does not report (gRowsRun is then that row), and after
+' the STEP rows when the capture control (K1, K2) fails (bCapOk stays FALSE).
+'
+
+' Local Variables:
+' @local rIdx - the row
+' @local bShape - K1 over the STEP rows
+' @local bStep - K2's steps over the STEP rows
+' @local kIdx - STEP k
+
+  gWait := WH_NONE
+  gElapsedMs := 0
+  gRemClk := 0
+  gLastCt := getct()
+  repeat rIdx from 0 to ROW_MAX - 1
+    if rIdx == 0 or rIdx == R_STEP0 or rIdx == R_G0 or rIdx == R_K0 or (rIdx >= R_SW0 and rIdx < R_PREP {
+}     and (rIdx - R_SW0) // K_N == 0)
+      tick()
+      ln_kd(string("  rows: row "), rIdx)
+      ln_kd(string(" of "), ROW_MAX)
+      ln_kd(string(" at CT ms "), gElapsedMs)
+      ln_out()
+    if row(rIdx) == FALSE
+      gRowsRun := rIdx
+      tick()
+      ln_kd(string("RIG FAIL: row "), rIdx)
+      ln_kd(string(", run "), gRunAt + 1)
+      ln_s(string(": the wait that expired: "))
+      ln_s(lookupz(gWait: string("none"), string("COGINIT (no free cog)"), string("the engine's done flag"), {
+}       string("the row budget (ROW_BUDGET_MS)"), string("the run budget (RUN_BUDGET_MS)")))
+      ln_kd(string(" ; CT ms since the first row "), gElapsedMs)
+      ln_s(string("; no later row was run; an arm is read only when every row it uses ran (V rows 0.."))
+      ln_u(R_STEPR)
+      ln_s(string(", B rows 0.."))
+      ln_u(R_K0 - 1)
+      ln_s(string(", K every row): this failure leaves "))
+      if rIdx >= R_K0
+        say(string("arm K NO VERDICT"))
+      elseif rIdx > R_STEPR
+        say(string("arms B and K NO VERDICT"))
+      else
+        say(string("every arm NO VERDICT"))
+      return
+    if rIdx == R_STEPR
+      bShape, bStep := step_ok()
+      if bShape == FALSE or bStep == FALSE
+        gRowsRun := rIdx + 1
+        ln_s(string("CAPTURE CONTROL FAILED after the STEP rows (K1 one edge per lane, every run alike: "))
+        ln_yn(bShape)
+        ln_s(string(" ; K2 k samples for k clocks: "))
+        ln_yn(bStep)
+        ln_s(string(") ; pad lane first 1 at k 0..7:"))
+        repeat kIdx from 0 to STEPS - 1
+          ln_cell(R_STEP0 + kIdx, RT_E5)
+        say(string(" ; every arm reads its pad or its flag through this capture: no later row was run"))
+        return
+      bCapOk := TRUE
+  gRowsRun := ROW_MAX
+  tick()
+  ln_kd(string("run_all: all rows done at CT ms "), gElapsedMs)
+  ln_out()
+
+PRI tick() | now
+' Add the CT clocks since the last call to gElapsedMs (CT ms at 200 MHz; called at least every row, so CT's
+' 21 s wrap never loses time).
+'
+
+' Local Variables:
+' @local now - CT now
+
+  now := getct()
+  gRemClk += now - gLastCt
+  gLastCt := now
+  gElapsedMs += gRemClk +/ CLK_PER_MS
+  gRemClk := gRemClk +// CLK_PER_MS
+
+PRI start_wait(pImg, pBlk) : bOk | engCog
+' Start a fresh engine cog and wait for its done flag; stop it if it does not report.
+'
+' @param pImg - hub address of the engine image
+' @param pBlk - its block (its PTRA)
+' @returns bOk - TRUE when the engine reported done
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned (negative = none free)
+
+  engCog := coginit(COGEXEC_NEW, pImg, pBlk)
+  if engCog < 0
+    say(string("  (no free cog for an engine cog)"))
+    gWait := WH_COG
+    return FALSE
+  engCount++
+  bOk := wait_done(pBlk)
+  if engCount == 1
+    ln_s(string("DIAG first engine after its wait: done long "))
+    ln_u(long[pBlk][BK_DONE])
+    ln_s(string(" ("))
+    ln_s(stage_name(long[pBlk][BK_DONE]))
+    say(string(")"))
+    diag_cap()                          ' first: the pointer evidence prints before anything that could stall
+    diag(string("after the first engine"))
+  if clkfreq <> _clkfreq
+    ln_s(string("RIG FAIL: clkfreq is "))
+    ln_h(clkfreq)
+    ln_s(string(" after engine "))
+    ln_u(engCount)
+    say(string(", not _clkfreq: hub low was overwritten; the report ends here, no arm is read"))
+    diag(string("clkfreq changed"))
+    cogstop(engCog)
+    pinclear(PIN_TX)
+    pinclear(PIN_RX)
+    finish()
+  if bOk == FALSE
+    cogstop(engCog)
+    gWait := WH_DONE
+    ln_s(string("  ENGINE HANG: row "))
+    ln_u(gRowAt)
+    ln_s(string(" run "))
+    ln_u(gRunAt + 1)
+    ln_s(string(", engine cog "))
+    ln_u(engCog)
+    ln_s(string(" (cog 0 stopped it), engine number "))
+    ln_u(engCount)
+    ln_s(string(": cog 0's poll of the done long, bounded at "))
+    ln_u(WAIT_CLKS)
+    ln_s(string(" CT clocks; the engine's last stage "))
+    ln_u(long[pBlk][BK_DONE])
+    ln_s(string(" = "))
+    ln_s(stage_name(long[pBlk][BK_DONE]))
+    ln_s(string("; clkfreq now "))
+    ln_u(clkfreq)
+    ln_out()
+
+PRI stage_name(stgVal) : pText
+' The engine writes its stage into the done long (0 none, 3 or 4, then ENGINE_DONE = 1 last).
+'
+' @param stgVal - the done long
+' @returns pText - what the engine was doing after writing it
+
+  pText := lookupz(stgVal <# 4: string("0 - none written yet (none is written before the capture)"), {
+}   string("1 - done"), string("2 - not written by this program"), {
+}   string("3 - streamer stopped (XSTOP); in the pin release or the stage 4 write"), {
+}   string("4 - pins released; in the result block write or the done write"))
+
+PRI diag(pTag) | idx, t0
+' Print clkfreq, clkmode and the hub low longs $00..$7C.
+'
+' @param pTag - which moment
+
+' Local Variables:
+' @local idx - line index
+' @local t0 - long index within the line
+
+  ln_s(string("DIAG "))
+  ln_s(pTag)
+  ln_s(string(": clkfreq "))
+  ln_h(clkfreq)
+  ln_s(string(", clkmode "))
+  ln_h(clkmode)
+  ln_s(string(", cog 0's id "))
+  ln_u(cogid())
+  say(string(" (clkmode is LONG[$40] and clkfreq LONG[$44]; hub longs follow, $00..$7C, eight a line)"))
+  repeat idx from 0 to 3
+    ln_s(string("DIAG hub $"))
+    ln_s(lookupz(idx: string("00"), string("20"), string("40"), string("60")))
+    ln_s(string(":"))
+    repeat t0 from 0 to 7
+      ln_c(" ")
+      ln_h(long[(idx * 8 + t0) * 4])
+    ln_out()
+
+PRI diag_cap() | idx, nDiff
+' Print where the capture buffer is, the WRFAST pointer register as the engine saw it, and what the buffer holds.
+'
+
+' Local Variables:
+' @local idx - byte or long index
+' @local nDiff - cap bytes that differ from FILL_BYTE
+
+  ln_s(string("DIAG capture buffer cap at "))
+  ln_h(@cap)
+  ln_s(string(", blk[BK_ADDR] sent to the engine "))
+  ln_h(blk[BK_ADDR])
+  ln_s(string(", WRFAST pointer register addr_ as the engine saw it "))
+  ln_h(blk[BK_PTR])
+  say(string(" ($DEAD_BEEF = the engine never wrote it)"))
+  nDiff := 0
+  repeat idx from 0 to CAP_BYTES - 1
+    if byte[@cap][idx] <> FILL_BYTE
+      nDiff++
+  ln_s(string("DIAG cap bytes that differ from the FILL byte: "))
+  ln_u(nDiff)
+  ln_s(string(" of "))
+  ln_u(CAP_BYTES)
+  ln_s(string("; cap's first eight longs:"))
+  repeat idx from 0 to 7
+    ln_c(" ")
+    ln_h(long[@cap][idx])
+  ln_out()
+
+PRI wait_done(pBlk) : bOk | tStart
+' Wait for a block's done flag, at most WAIT_CLKS CT clocks (counted on CT, so a wrong clkfreq cannot shorten it).
+'
+' @param pBlk - the block
+' @returns bOk - TRUE when the flag was seen
+
+' Local Variables:
+' @local tStart - CT when the wait began
+
+  tStart := getct()
+  repeat
+    if long[pBlk][BK_DONE] == ENGINE_DONE
+      return TRUE
+    if (getct() - tStart) +>= WAIT_CLKS
+      quit
+  bOk := FALSE
+
+PRI k_of(iIdx) : kVal
+' The issue offset of K row iIdx of a group: 2, then 4 .. 24.
+'
+' @param iIdx - 0 .. KN-1
+' @returns kVal - k
+
+  if iIdx == 0
+    kVal := 2
+  else
+    kVal := iIdx + 3
+
+PRI k_r(gIdx, iIdx) : rIdx
+' The row of K group gIdx at its iIdx-th k.
+'
+' @param gIdx - KG_*
+' @param iIdx - 0 .. KN-1
+' @returns rIdx - the row
+
+  rIdx := R_G0 + gIdx * KN + iIdx
+
+PRI k_grp(rIdx) : gIdx
+' A K row's group (the leg rows are IDLE rows at P 8).
+'
+' @param rIdx - a K row
+' @returns gIdx - KG_*
+
+  if rIdx >= R_KPOS
+    gIdx := KG_I8
+  else
+    gIdx := (rIdx - R_G0) / KN
+
+PRI k_row(rIdx) : kVal
+' A K row's issue offset k.
+'
+' @param rIdx - a K row
+' @returns kVal - k
+
+  if rIdx == R_KPOS
+    kVal := K_POS
+  elseif rIdx == R_KNEG
+    kVal := K_NEG
+  else
+    kVal := k_of((rIdx - R_G0) // KN)
+
+PRI kg_x(gIdx) : xVal
+' A K group's WXPIN value for P4: 8 bits at its period.
+'
+' @param gIdx - KG_*
+' @returns xVal - X
+
+  case gIdx
+    KG_I12, KG_T12:
+      xVal := X_12
+    KG_I16, KG_T16:
+      xVal := X_16
+    other:
+      xVal := X_8
+
+PRI kg_twin(gIdx) : bTw
+' TRUE for a K group that is a twin (WAITX #1 for #0 before its swept WYPIN).
+'
+' @param gIdx - KG_*
+' @returns bTw - it is a twin
+
+  bTw := gIdx == KG_T8 or gIdx == KG_T12 or gIdx == KG_T16 or gIdx == KG_DT
+
+PRI set_row(rIdx) | sIdx, kIdx, gIdx, kVal, kSub
+' Clear the block and set one row's parameters.  Each kind sets only the fields its engine path reads; every
+' other field stays 0 (a 0 WRPIN and WXPIN word leaves a pin plain).
+'
+' @param rIdx - the row
+
+' Local Variables:
+' @local sIdx - the sweep (sweep rows)
+' @local kIdx - k - K_LO (sweep rows)
+' @local gIdx - the K group (K rows)
+' @local kVal - k (K rows)
+' @local kSub - 0 for k 2, 1 for a WAITX before the read (K rows)
+
+  longfill(@blk, 0, BK_LONGS)
+  blk[BK_PTR] := $DEAD_BEEF             ' a value the engine's pointer long can never be mistaken for
+  blk[BK_ADDR] := @cap
+  if rIdx < R_STEP0                     ' word rows: P4 the transmitter, P5 the receiver (V) or the monitor
+    blk[BK_KIND] := KIND_WORDS
+    blk[BK_TXW] := TX_WORD
+    blk[BK_TXX] := X_8
+    blk[BK_P5W] := MON_WORD
+    blk[BK_W1] := W_1
+    blk[BK_W2] := W_2
+    blk[BK_NW] := 2
+    case rIdx
+      R_VARM:
+        blk[BK_MID] := MID_RQ
+      R_VPOS:
+        blk[BK_MID] := MID_RD
+      R_VNEG:
+        blk[BK_NW] := 1
+        blk[BK_MID] := MID_RQ
+      R_VACK:
+        blk[BK_MID] := MID_AK
+      R_ID1:
+        blk[BK_NW] := 1
+      R_PR12:
+        blk[BK_TXX] := X_12
+      R_PR16:
+        blk[BK_TXX] := X_16
+    if rIdx <= R_VACK
+      blk[BK_P5W] := RX_WORD
+      blk[BK_P5X] := X_8
+      blk[BK_P5D] := 1
+  elseif rIdx < R_SW0                   ' STEP: P4 plain (no WRPIN or WXPIN word: TX_WORD holds the pad high in
+    blk[BK_KIND] := KIND_STEP           ' reset, SD:4714), P5 the monitor
+    blk[BK_P5W] := MON_WORD
+    if rIdx == R_STEPR
+      blk[BK_RL] := 1
+    else
+      blk[BK_K] := rIdx - R_STEP0
+  elseif rIdx < R_PREP                  ' sweeps: P4 the transmitter, P5 the monitor
+    sIdx := (rIdx - R_SW0) / K_N
+    kIdx := (rIdx - R_SW0) // K_N
+    blk[BK_KIND] := KIND_SWEEP
+    blk[BK_TXW] := TX_WORD
+    blk[BK_TXX] := sw_x(sIdx)
+    blk[BK_P5W] := MON_WORD
+    blk[BK_K] := K_LO + kIdx
+    blk[BK_W1] := sw_word(sIdx)
+    if sIdx == SW_T8 or sIdx == SW_T12 or sIdx == SW_T16
+      blk[BK_TWN] := 1
+    if sIdx == SW_R8 or sIdx == SW_R12 or sIdx == SW_R16
+      blk[BK_RL] := 1
+  elseif rIdx == R_PREP                 ' the preparation row: BASE_8's first row (a $55, 8 clocks a bit, k K_LO)
+    blk[BK_KIND] := KIND_SWEEP
+    blk[BK_TXW] := TX_WORD
+    blk[BK_TXX] := X_8
+    blk[BK_P5W] := MON_WORD
+    blk[BK_K] := K_LO
+    blk[BK_W1] := W_BASE
+  else                                  ' K rows: P4 the transmitter, P5 the monitor
+    gIdx := k_grp(rIdx)
+    kVal := k_row(rIdx)
+    blk[BK_KIND] := KIND_K
+    blk[BK_TXW] := TX_WORD
+    blk[BK_TXX] := kg_x(gIdx)
+    blk[BK_P5W] := MON_WORD
+    blk[BK_W2] := W_BASE                ' the swept word
+    kSub := 0                           ' k 2: the read follows the WYPIN; else a WAITX between
+    if kVal > 2
+      blk[BK_K] := kVal - 4             ' the WAITX count: 2 + (k - 4) clocks
+      kSub := 1
+    if kg_twin(gIdx)
+      blk[BK_TWN] := 1
+    case gIdx
+      KG_MID:
+        blk[BK_KSUB] := KS_MD2 + kSub
+        blk[BK_W1] := W_BASE            ' the word shifting when the swept word is written
+        blk[BK_W2] := W_2
+      KG_TP:
+        blk[BK_KSUB] := KS_TP2 + kSub
+      KG_DR, KG_DT:
+        blk[BK_KIND] := KIND_KD
+        blk[BK_KSUB] := KS_RD2 + kSub
+        blk[BK_W1] := W_BASE            ' the word whose busy is polled clear before the swept word
+      other:
+        blk[BK_KSUB] := KS_RD2 + kSub
+
+PRI collect(rIdx, runIdx) | sIdx, kIdx, pRef, lo
+' Turn the run just ended (its block and capture) into its result longs.
+'
+' @param rIdx - the row
+' @param runIdx - the run
+
+' Local Variables:
+' @local sIdx - the sweep (sweep rows)
+' @local kIdx - k - K_LO (sweep rows)
+' @local pRef - the sweep's reference capture
+' @local lo - a sample index (lane 1's fall in V rows)
+
+  longfill(@runRes, 0, RN)
+  runRes[RF_XFI] := blk[BK_XFI]
+  if rIdx < R_STEP0
+    runRes[RW_SW] := blk[BK_SW]
+    runRes[RW_RC] := blk[BK_RC]
+    runRes[RW_TE] := blk[BK_TE]
+    if rIdx <= R_VACK
+      runRes[RW_ZM] := blk[BK_ZM]
+      runRes[RW_ZE] := blk[BK_ZE]
+      runRes[RW_ZM8] := blk[BK_ZM] >> 24
+      runRes[RW_ZE8] := blk[BK_ZE] >> 24
+      runRes[RW_IN5] := blk[BK_IN5]
+      runRes[RW_L1A] := find_rise(@cap, LANE_P5, CHECK_LO)
+      runRes[RW_L1B] := -1
+      if runRes[RW_L1A] >= 0
+        lo := find_level(@cap, LANE_P5, runRes[RW_L1A], 0)
+        if lo < CAP_SAMPLES
+          runRes[RW_L1B] := find_rise(@cap, LANE_P5, lo)
+    else
+      decode(@cap, rIdx)
+  elseif rIdx < R_SW0
+    runRes[RT_E4] := find_level(@cap, LANE_P4, CHECK_LO, 1)
+    runRes[RT_E5] := find_level(@cap, LANE_P5, CHECK_LO, 1)
+    runRes[RT_N4] := edge_count(@cap, LANE_P4, CHECK_LO)
+    runRes[RT_N5] := edge_count(@cap, LANE_P5, CHECK_LO)
+  elseif rIdx < R_PREP
+    sIdx := (rIdx - R_SW0) / K_N
+    kIdx := (rIdx - R_SW0) // K_N
+    pRef := @refCap + sIdx * CAP_BYTES
+    if kIdx == 0 and runIdx == 0
+      longmove(pRef, @cap, CAP_LONGS)
+      swHit[sIdx], swF[sIdx] := seq_hits(pRef, 1, sw_word(sIdx), sw_bits(sIdx), sw_per(sIdx))
+    runRes[RS_C] := blk[BK_C]
+    runRes[RS_Z] := blk[BK_Z]
+    runRes[RS_ST] := blk[BK_ST]
+    runRes[RS_SW] := blk[BK_SW]
+    runRes[RS_PS] := span_same(@cap, pRef, swF[sIdx], (sw_bits(sIdx) + 2) * sw_per(sIdx))
+    runRes[RS_PA] := pad_same(@cap, pRef)
+    if kIdx == 0
+      runRes[RS_IN] := find_rise(@cap, LANE_P4, CHECK_LO)
+  elseif rIdx == R_PREP                 ' printed only (the PREP line); no class reads these
+    runRes[RS_C] := blk[BK_C]
+    runRes[RS_Z] := blk[BK_Z]
+    runRes[RS_ST] := blk[BK_ST]
+    runRes[RS_SW] := blk[BK_SW]
+  else
+    runRes[RK_C] := blk[BK_C]
+    runRes[RK_Z] := blk[BK_Z]
+    runRes[RK_ST] := blk[BK_ST]
+    runRes[RK_PRE] := blk[BK_PRE]
+    runRes[RK_PREZ] := blk[BK_PREZ]
+    runRes[RK_PRIN] := blk[BK_PRIN]
+    runRes[RK_SIN] := find_rise(@cap, LANE_P4, CHECK_LO)
+
+PRI row(rIdx) : bOk | runIdx, fIdx, base
+' Run one row RUNS times, each in a fresh cog: keep run 1's result longs and whether every run read the same
+' (the whole row, and each result long).
+'
+' @param rIdx - the row
+' @returns bOk - every run reported
+
+' Local Variables:
+' @local runIdx - run
+' @local fIdx - result long
+' @local base - the row's first long in rowRes
+
+  base := rIdx * RN
+  rowRep[rIdx] := TRUE
+  rowAgr[rIdx] := (1 << RN) - 1
+  gRowAt := rIdx
+  gRowCt := getct()
+  repeat runIdx from 0 to RUNS - 1
+    gRunAt := runIdx
+    tick()
+    if gElapsedMs > RUN_BUDGET_MS
+      gWait := WH_RUN
+      return FALSE
+    if (getct() - gRowCt) +> ROW_BUDGET_MS * CLK_PER_MS
+      gWait := WH_ROW
+      return FALSE
+    set_row(rIdx)
+    bytefill(@cap, FILL_BYTE, CAP_BYTES)
+    if start_wait(@engine, @blk) == FALSE
+      return FALSE
+    collect(rIdx, runIdx)
+    repeat fIdx from 0 to RN - 1
+      if runIdx == 0
+        rowRes[base + fIdx] := runRes[fIdx]
+      elseif rowRes[base + fIdx] <> runRes[fIdx]
+        rowRep[rIdx] := FALSE
+        rowAgr[rIdx] &= !(1 << fIdx)
+  bOk := TRUE
+
+PRI rv(rIdx, fIdx) : val
+' Run 1's value of one result long of a row (use it only with agree()).
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+' @returns val - the value
+
+  val := rowRes[rIdx * RN + fIdx]
+
+PRI agree(rIdx, fIdx) : bOk
+' TRUE when every run of a row read the same value in one result long.
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+' @returns bOk - run 1's value of that long stands for every run
+
+  bOk := (rowAgr[rIdx] & (1 << fIdx)) <> 0
+
+PRI good(rIdx) : bOk
+' TRUE when every run of a row read the same value in every result long.
+'
+' @param rIdx - the row
+' @returns bOk - run 1's values stand for every run
+
+  bOk := rowRep[rIdx] <> 0
+
+PRI sw_row(sIdx, kIdx) : rIdx
+' The row of one sweep at one k.
+'
+' @param sIdx - the sweep
+' @param kIdx - k - K_LO
+' @returns rIdx - the row
+
+  rIdx := R_SW0 + sIdx * K_N + kIdx
+
+PRI sw_word(sIdx) : wVal
+' The word a sweep sends.
+'
+' @param sIdx - the sweep
+' @returns wVal - the word
+
+  if sIdx == SW_POS
+    wVal := W_POS
+  elseif sIdx == SW_NEG
+    wVal := W_NEG
+  else
+    wVal := W_BASE
+
+PRI sw_bits(sIdx) : nBits
+' The word size a sweep sends.
+'
+' @param sIdx - the sweep
+' @returns nBits - bits
+
+  nBits := 8
+  if sIdx == SW_POS
+    nBits := 9
+
+PRI sw_per(sIdx) : per
+' A sweep's bit period in clocks.
+'
+' @param sIdx - the sweep
+' @returns per - 8, 12 or 16
+
+  if sIdx >= SW_POS
+    per := PER_8
+  else
+    per := per_of(sIdx / 3)
+
+PRI per_of(pIdx) : per
+' The bit period of period index pIdx.
+'
+' @param pIdx - 0, 1, 2
+' @returns per - 8, 12 or 16
+
+  per := lookupz(pIdx: PER_8, PER_12, PER_16)
+
+PRI sw_x(sIdx) : xVal
+' A sweep's WXPIN value for P4.
+'
+' @param sIdx - the sweep
+' @returns xVal - X[31..16] the period, X[4..0] the bits less one (SD:4692, :4694)
+
+  xVal := (sw_per(sIdx) << 16) | (sw_bits(sIdx) - 1)
+
+PRI sw_name(sIdx) : pText
+' Printable name of a sweep.
+'
+' @param sIdx - the sweep
+' @returns pText - address of the name
+
+  pText := lookupz(sIdx: string("BASE_8"), string("TWIN_8"), string("REL_8"), string("BASE_12"), {
+}   string("TWIN_12"), string("REL_12"), string("BASE_16"), string("TWIN_16"), string("REL_16"), {
+}   string("POS_8"), string("NEG_8"))
+
+' ---------------------------------------------------------------------------
+' captures, samples and frames
+' ---------------------------------------------------------------------------
+PRI smp(pCap, laneIdx, sIdx) : bitVal
+' One sample of one lane: byte s >> 2, bit 2*(s & 3) + lane, bits bottom-first (SD:1456).
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - LANE_P4 or LANE_P5
+' @param sIdx - sample index 0..CAP_SAMPLES-1
+' @returns bitVal - 0 or 1
+
+  bitVal := (byte[pCap][sIdx >> 2] >> (((sIdx & 3) << 1) + laneIdx)) & 1
+
+PRI find_level(pCap, laneIdx, loIdx, levelVal) : sIdx
+' The first sample of a lane at or after loIdx at levelVal, or CAP_SAMPLES when none.
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - lane
+' @param loIdx - first sample to look at
+' @param levelVal - 0 or 1
+' @returns sIdx - the sample index
+
+  sIdx := loIdx
+  repeat while sIdx < CAP_SAMPLES
+    if smp(pCap, laneIdx, sIdx) == levelVal
+      quit
+    sIdx++
+
+PRI find_rise(pCap, laneIdx, loIdx) : sIdx
+' The first sample after loIdx at which a lane reads 1 with 0 on the sample before it, or -1 when none.
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - lane
+' @param loIdx - the first sample that may be the 0 before the rise
+' @returns sIdx - the sample index of the 1, or -1
+
+  sIdx := loIdx + 1
+  repeat while sIdx < CAP_SAMPLES
+    if smp(pCap, laneIdx, sIdx) == 1 and smp(pCap, laneIdx, sIdx - 1) == 0
+      return sIdx
+    sIdx++
+  sIdx := -1
+
+PRI edge_count(pCap, laneIdx, loIdx) : nEdges | sIdx
+' Level changes of a lane over loIdx .. CAP_SAMPLES-1.
+'
+' @param pCap - hub address of the capture
+' @param laneIdx - lane
+' @param loIdx - first sample
+' @returns nEdges - the count
+
+' Local Variables:
+' @local sIdx - sample index
+
+  nEdges := 0
+  repeat sIdx from loIdx + 1 to CAP_SAMPLES - 1
+    if smp(pCap, laneIdx, sIdx) <> smp(pCap, laneIdx, sIdx - 1)
+      nEdges++
+
+PRI pad_same(pCap, pRef) : bSame | longIdx
+' 1 when the pad lane of a capture equals that of a reference capture on every sample, else 0.
+'
+' @param pCap - the capture
+' @param pRef - the reference
+' @returns bSame - 1 or 0
+
+' Local Variables:
+' @local longIdx - capture long
+
+  repeat longIdx from 0 to CAP_LONGS - 1
+    if (long[pCap][longIdx] ^ long[pRef][longIdx]) & PAD_MASK
+      return 0
+  bSame := 1
+
+PRI span_same(pCap, pRef, loIdx, nSmp) : bSame | sIdx
+' 1 when the pad lane of a capture equals that of a reference on samples loIdx .. loIdx+nSmp-1, else 0 (0 also
+' when that span is not inside the capture).
+'
+' @param pCap - the capture
+' @param pRef - the reference
+' @param loIdx - the span's first sample
+' @param nSmp - its length
+' @returns bSame - 1 or 0
+
+' Local Variables:
+' @local sIdx - sample
+
+  if loIdx < 0 or nSmp < 1 or loIdx + nSmp > CAP_SAMPLES
+    return 0
+  repeat sIdx from loIdx to loIdx + nSmp - 1
+    if smp(pCap, LANE_P5, sIdx) <> smp(pRef, LANE_P5, sIdx)
+      return 0
+  bSame := 1
+
+PRI level_code(pCap, loIdx, hiIdx) : code | sIdx
+' The pad lane's level over samples loIdx .. hiIdx-1: LV_LOW or LV_HIGH when every sample has that level,
+' LV_MIXED when both appear, LV_NONE when the span is empty or loIdx is negative (nothing located).
+'
+' @param pCap - the capture
+' @param loIdx - first sample
+' @param hiIdx - one past the last
+' @returns code - LV_LOW, LV_HIGH, LV_MIXED or LV_NONE
+
+' Local Variables:
+' @local sIdx - sample
+
+  if loIdx < 0 or loIdx >= hiIdx
+    return LV_NONE
+  code := smp(pCap, LANE_P5, loIdx)
+  sIdx := loIdx + 1
+  repeat while sIdx < hiIdx
+    if smp(pCap, LANE_P5, sIdx) <> code
+      return LV_MIXED
+    sIdx++
+
+PRI frame_level(dIdx, wVal, nBits, per) : lvl
+' The level a frame puts on the pad dIdx samples after its start bit's first sample (SD:4702-4704, a bit
+' period of per samples): 0 for the start bit, the data bits LSB first, 1 for the stop bit.
+'
+' @param dIdx - samples into the frame, 0 .. (nBits+2)*per - 1
+' @param wVal - the word (bits above nBits are not read)
+' @param nBits - its size
+' @param per - the bit period in samples
+' @returns lvl - 0 or 1
+
+  if dIdx < per
+    return 0
+  dIdx := dIdx / per - 1
+  if dIdx < nBits
+    return (wVal >> dIdx) & 1
+  lvl := 1
+
+PRI seq_match(pCap, sIdx, nW, wds, nBits, per) : bOk | iIdx, lenF
+' TRUE when nW gapless frames (each word nBits, the first in the low bits of wds) match the pad lane on every
+' sample from sIdx, per samples a bit, each frame's start bit on the sample after the stop bit before it.  No
+' sample outside the frames is read.
+'
+' @param pCap - the capture
+' @param sIdx - the first frame's start bit, first sample
+' @param nW - frames
+' @param wds - their words
+' @param nBits - bits per word
+' @param per - the bit period
+' @returns bOk - TRUE or FALSE
+
+' Local Variables:
+' @local iIdx - samples from sIdx
+' @local lenF - samples in one frame
+
+  lenF := (nBits + 2) * per
+  repeat iIdx from 0 to nW * lenF - 1
+    if smp(pCap, LANE_P5, sIdx + iIdx) <> frame_level(iIdx // lenF, wds >> ((iIdx / lenF) * nBits), nBits, per)
+      return FALSE
+  bOk := TRUE
+
+PRI seq_hits(pCap, nW, wds, nBits, per) : nHit, sFirst | sIdx
+' Every offset from CHECK_LO at which seq_match holds: how many, and the first (-1 when none).  The frames are
+' on the pad (SD:4688, :4702-4704), so they match at their own offset; when that is the only match, it is
+' theirs, whatever the pad shows outside them.
+'
+' @param pCap - the capture
+' @param nW - frames
+' @param wds - their words
+' @param nBits - bits per word
+' @param per - the bit period
+' @returns nHit - matches
+' @returns sFirst - the first match's offset, or -1
+
+' Local Variables:
+' @local sIdx - candidate offset
+
+  nHit := 0
+  sFirst := -1
+  repeat sIdx from CHECK_LO to CAP_SAMPLES - nW * (nBits + 2) * per
+    if seq_match(pCap, sIdx, nW, wds, nBits, per)
+      if nHit == 0
+        sFirst := sIdx
+      nHit++
+
+PRI decode(pCap, rIdx) | per, n1, s1, n12, s12, fIdx, nFr
+' Locate the words on a monitor row's pad lane (into runRes): the offsets at which w1 alone and w1 then w2
+' gapless match at the row's period; the located start (the pair at one offset, or w1 alone at one offset
+' with no pair); the pad's level before it and after its last stop (printed; arm V's idle gate reads them).
+'
+' @param pCap - the capture
+' @param rIdx - the row (R_ID2, R_ID1, R_PR12 or R_PR16)
+
+' Local Variables:
+' @local per - the row's bit period
+' @local n1 - offsets of w1
+' @local s1 - the first
+' @local n12 - offsets of w1, w2
+' @local s12 - the first
+' @local fIdx - the located start
+' @local nFr - frames located
+
+  per := lookupz(rIdx - R_ID2: PER_8, PER_8, PER_12, PER_16)
+  n1, s1 := seq_hits(pCap, 1, W_1, 8, per)
+  n12, s12 := seq_hits(pCap, 2, W_1 | (W_2 << 8), 8, per)
+  fIdx := -1
+  nFr := 0
+  if n12 == 1
+    fIdx := s12
+    nFr := 2
+  elseif n12 == 0 and n1 == 1
+    fIdx := s1
+    nFr := 1
+  runRes[RW_N1] := n1
+  runRes[RW_N12] := n12
+  runRes[RW_F] := fIdx
+  runRes[RW_PRE] := level_code(pCap, CHECK_LO, fIdx)
+  if fIdx < 0
+    runRes[RW_AFT] := LV_NONE
+  else
+    runRes[RW_AFT] := level_code(pCap, fIdx + nFr * BITS_F * per, CAP_SAMPLES)
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by
+' the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX; a cut line ends in "[CUT]" when sent).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+  else
+    bCut := TRUE
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_kc(pKey, rIdx, fIdx)
+' Append a key and one row's value (run 1), * when its runs differ in that long.
+'
+' @param pKey - the key text
+' @param rIdx - the row
+' @param fIdx - the result long
+
+  ln_s(pKey)
+  ln_cell(rIdx, fIdx)
+
+PRI ln_cell(rIdx, fIdx)
+' Append a space and one row's value (run 1), * when its runs differ in that long.
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+
+  ln_c(" ")
+  ln_d(rv(rIdx, fIdx))
+  if agree(rIdx, fIdx) == FALSE
+    ln_c("*")
+
+PRI ln_hc(pKey, rIdx, fIdx)
+' Append a key and one row's value in hex (run 1), * when its runs differ in that long.
+'
+' @param pKey - the key text
+' @param rIdx - the row
+' @param fIdx - the result long
+
+  ln_s(pKey)
+  ln_h(rv(rIdx, fIdx))
+  if agree(rIdx, fIdx) == FALSE
+    ln_c("*")
+
+PRI ln_yn(bVal)
+' Append "yes" or "no".
+'
+' @param bVal - the flag
+
+  if bVal
+    ln_s(string("yes"))
+  else
+    ln_s(string("no"))
+
+PRI ln_lv(code)
+' Append a level code: L (every sample low), H (every sample high), M (both), - (no samples, or nothing located).
+'
+' @param code - LV_LOW, LV_HIGH, LV_MIXED or LV_NONE
+
+  ln_s(lookupz(code: string("L"), string("H"), string("M"), string("-")))
+
+PRI ln_kl(pKey, rIdx, fIdx)
+' Append a key and one row's level code (run 1), * when its runs differ in that long.
+'
+' @param pKey - the key text
+' @param rIdx - the row
+' @param fIdx - the result long
+
+  ln_s(pKey)
+  ln_lv(rv(rIdx, fIdx))
+  if agree(rIdx, fIdx) == FALSE
+    ln_c("*")
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  if bCut
+    bytemove(@lineBuf + LINE_MAX - CUT_LEN, string("[CUT]"), CUT_LEN)
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  bCut := FALSE
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI leg_nr(pText, pWhy)
+' Print one leg that cannot be judged, with the reason (the arm is then INCONCLUSIVE, not NO VERDICT).
+'
+' @param pText - its description
+' @param pWhy - why it is not read
+
+  ln_s(string("  "))
+  ln_s(pText)
+  ln_s(string(" -- not read ("))
+  ln_s(pWhy)
+  say(string(")"))
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the arm's row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI no_verdict(pId)
+' Print a NO VERDICT line for an arm.
+'
+' @param pId - the arm's row id
+
+  verdict_of(pId)
+  ln_s(string("NO VERDICT - a leg or control failed, a word differs from its decoded value, or an engine cog did"))
+  say(string(" not report"))
+
+PRI no_rows(pId)
+' Print a NO VERDICT line for an arm whose rows did not all run (the RIG FAIL line names the row).
+'
+' @param pId - the arm's row id
+
+  verdict_of(pId)
+  ln_kd(string("NO VERDICT - its rows did not all run (rows run "), gRowsRun)
+  say(string("; the RIG FAIL line above names the row that failed)"))
+
+' ---------------------------------------------------------------------------
+' words, pre-registered outcomes and controls
+' ---------------------------------------------------------------------------
+PRI words_ok() : bOk
+' Print the composed words and check each against its hand-decoded value (part of K0).
+'
+' @returns bOk - every word equals its decoded value
+
+  ln_kh(string("WORDS: P4 transmitter "), TX_WORD)
+  ln_kh(string(" ; P5 receiver "), RX_WORD)
+  ln_kh(string(" ; P5 monitor "), MON_WORD)
+  ln_kh(string(" ; capture "), CAP_WORD)
+  ln_kh(string(" ; X 8 clocks 8 bits "), X_8)
+  ln_kh(string(" ; X 12 clocks "), X_12)
+  ln_kh(string(" ; X 16 clocks "), X_16)
+  ln_kh(string(" ; X 8 clocks 9 bits "), X_9)
+  ln_out()
+  bOk := TX_WORD == TX_WORD_X and RX_WORD == RX_WORD_X and MON_WORD == MON_WORD_X and CAP_WORD == CAP_WORD_X
+  bOk := bOk and X_8 == X_8_X and X_12 == X_12_X and X_16 == X_16_X and X_9 == X_9_X
+  bOk := bOk and sw_x(SW_B12) == X_12_X and sw_x(SW_B16) == X_16_X and sw_x(SW_POS) == X_9_X
+  bOk := bOk and kg_x(KG_T12) == X_12_X and kg_x(KG_I16) == X_16_X and kg_x(KG_DR) == X_8_X
+  if bOk == FALSE
+    ln_s(string("RIG FAIL: K0 WORDS (a WRPIN, WXPIN or streamer word differs from its decoded value);"))
+    say(string(" nothing was run"))
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  ln_s(string("PRE-REGISTERED OUTCOMES (fixed before the run; no hint's number is a prediction; every arm has a"))
+  say(string(" + leg, a - leg and a control):"))
+  ln_s(string("  V VO-J-151 (rows run first; every comparison on Z >> 24 = Z8, each with its every-run"))
+  say(string(" agreement): OVERWRITES (V_ARM's end Z8 is w2 $33) | HOLDS-UNREAD (w1 $55) | OTHER"))
+  ln_s(string("    D2: V_ARM's quiet mid Z8 is w1 and V_POS's end Z8 is w2; + leg V_POS mid w1, end w2; - leg V_NEG"))
+  say(string(" mid w1, end the same; idle gate: IDLE2 and IDLE1 show P4's pad H before and after, every run"))
+  ln_s(string("    sub-readings: V_ACK (AKPIN mid) OVERWRITES-AFTER-ACK | HOLDS-UNREAD-AFTER-ACK | OTHER;"))
+  say(string(" LOW-BITS-ALIKE | LOW-BITS-DIFFER per row; lane 1 SECOND-RISE-SEEN | NONE; P5's IN at X+312"))
+  ln_s(string("  B VO-J-095, on the pad at periods P 8, 12, 16: kClr = the first RDPIN issue offset k (k 20..211"))
+  ln_s(string(" from the WYPIN's issue) reading busy 0; f = the start bit's first pad sample; E(P) = f + 10P -"))
+  say(string(" edge0 - kClr; dE(P) = E(P) - E(8)"))
+  ln_s(string("    BUSY-CLEAR-TRACKS-STOP-END (dE(12) = 0 and dE(16) = 0) | BUSY-CLEAR-TRACKS-STOP-START"))
+  say(string(" (dE(12) = 4 and dE(16) = 8) | OTHER, E(P) printed; E(8) an issue-frame figure, no pad-time offset"))
+  ln_s(string("    each needs, at every period, BASE, TWIN and REL to change C once, 1 to 0, in every run, each"))
+  ln_s(string(" frame at one offset and alike at every k and run, and the twin/release steps of kClr and f 1/0;"))
+  say(string(" else INCONCLUSIVE, the reason printed"))
+  ln_s(string("    and the period gate: at P 8, 12, 16 (start-of-word rows and twins) kZ0 - (sIN - edge0) and kB1 -"))
+  ln_s(string(" (sIN - edge0), where bracketed, and f - edge0 one value at all three, kZ0 or kB1 bracketed at all"))
+  ln_s(string(" three, twin steps sIN 1, kZ0 0, kB1 0, PAIR12 and PAIR16 gapless at one offset; else INCONCLUSIVE"))
+  say(string(" (PERIOD-DEPENDENT DELAY) | (DELAY NOT SHOWN) | (STOP END NOT SHOWN ON THE PAD)"))
+  ln_s(string("    + leg POS_8 later than BASE_8, and BASE_16 later than BASE_8; - leg NEG_8 = BASE_8 in kClr and"))
+  say(string(" f; control first K1 and K2 (the plain-pin capture control), then K0, K-STAMP, K-FRAME"))
+  ln_s(string("    sub-readings: E(P) BEFORE | AT | AFTER -STOP-END-ISSUE; P 8 SAME AS EF-353 | OTHER; Z1 and Z9"))
+  ln_s(string(" WITH-BIT-START | WITH-BIT-END | OTHER | NOT-READ; NINTH-AT-KCLR | NOT; f - sIN ONE-VALUE | OTHER"))
+  say(string(" | NOT-READ; pairs GAPLESS-AT-ONE-OFFSET | NO-GAPLESS-PAIR | MORE-THAN-ONE-OFFSET"))
+  ln_s(string("  K VO-J-189, RDPIN WC at k 2, 4..24 after a WYPIN (k 1 and 3 cannot be issued by this engine): IDLE"))
+  ln_s(string(" and DRAIN each BUSY-FROM-K2 | CLEAR-THEN-BUSY (that k printed) | OTHER; MID (a word shifting)"))
+  say(string(" NO-CLEAR-READ-IN-K-2..24 | CLEAR-READ (the k's printed)"))
+  ln_s(string("    D2: the pre-read busy 0 in every IDLE row, 1 in every MID row, the last poll 0 in every DRAIN"))
+  ln_s(string(" row; twin rows (IDLE, DRAIN) the same level at every k; + leg KPOS (k 40) busy 1, - leg KNEG"))
+  say(string(" (k 200) busy 0, where BASE_8 reads the same; control K0, K-STAMP (K rows and sweeps)"))
+  ln_s(string("    sub-readings: BUSY-AT-5 | CLEAR-AT-5; IDLE against BASE_8 at k 20..24 ALIKE | DIFFER; kZ0 -"))
+  say(string(" kIN SAME-K | Z-LATER | Z-EARLIER | NOT-READ"))
+  ln_s(string("  every reading uses only result longs whose every run agrees, else INCONCLUSIVE; any leg or"))
+  say(string(" control failed = NO VERDICT for that arm"))
+
+PRI step_ok() : bShape, bStep | rIdx, kIdx
+' The capture control over the STEP rows (K1 and K2), not printed.
+'
+' @returns bShape - every STEP row and its release twin alike in every run, one edge per lane (K1)
+' @returns bStep - each STEP row's edge k samples after k 0's on both lanes (with bShape: K2)
+
+' Local Variables:
+' @local rIdx - row
+' @local kIdx - STEP k
+
+  bShape := TRUE
+  repeat rIdx from R_STEP0 to R_STEPR
+    bShape &= good(rIdx) and rv(rIdx, RT_N4) == 1 and rv(rIdx, RT_N5) == 1
+  bStep := TRUE
+  repeat kIdx from 1 to STEPS - 1
+    bStep &= rv(R_STEP0 + kIdx, RT_E5) - rv(R_STEP0, RT_E5) == kIdx
+    bStep &= rv(R_STEP0 + kIdx, RT_E4) - rv(R_STEP0, RT_E4) == kIdx
+
+PRI check_controls() | rIdx, kIdx, bShape, bStep, sIdx, want
+' K0, K1, K2 and K-STAMP over the rows that ran, printed; edge0 and its steps.
+'
+
+' Local Variables:
+' @local rIdx - row
+' @local kIdx - STEP k
+' @local bShape - every STEP row alike in every run, one edge per lane
+' @local bStep - each STEP edge k samples after k 0's
+' @local sIdx - the sweep
+' @local want - a K row's expected stamp
+
+  bK0 := bWordsOk
+  bK0V := FALSE
+  bK0B := FALSE
+  repeat rIdx from 0 to gRowsRun - 1
+    bK0 &= agree(rIdx, RF_XFI) and rv(rIdx, RF_XFI) == 1
+    if rIdx == R_STEPR
+      bK0V := bK0                       ' arm V's rows and the STEP rows
+    if rIdx == R_K0 - 1
+      bK0B := bK0                       ' arm B's rows: also the sweeps and the start-of-word rows
+  ln_s(string("K0 WORDS AND CAPTURES: the words equal their decoded values, and every capture ran out (XFI)"))
+  ln_s(string(" in every run: rows 0.."))
+  ln_u(R_STEPR)
+  ln_s(string(" (V) "))
+  ln_yn(bK0V)
+  ln_s(string(" ; rows 0.."))
+  ln_u(R_K0 - 1)
+  ln_s(string(" (B) "))
+  ln_yn(bK0B and gRowsRun >= R_K0)
+  ln_s(string(" ; every row (K) "))
+  ln_yn(bK0 and gRowsRun == ROW_MAX)
+  ln_kd(string(" ; rows run "), gRowsRun)
+  ln_out()
+
+  ln_s(string("STEP rows (P4 plain, DRVH k clocks after the WYPIN's clock; first 1 from sample 32), k 0..7:"))
+  ln_s(string(" pad lane"))
+  repeat kIdx from 0 to STEPS - 1
+    ln_cell(R_STEP0 + kIdx, RT_E5)
+  ln_s(string(" ; P4 lane"))
+  repeat kIdx from 0 to STEPS - 1
+    ln_cell(R_STEP0 + kIdx, RT_E4)
+  ln_kc(string(" ; release twin (k 0, WAITX #1 before its wait): pad lane"), R_STEPR, RT_E5)
+  ln_out()
+  bShape, bStep := step_ok()
+  bK1 := bShape
+  bK2 := bShape and bStep
+  edge0 := rv(R_STEP0, RT_E5)
+  eStepT := rv(R_STEP0 + 1, RT_E5) - edge0
+  eStepR := rv(R_STEPR, RT_E5) - edge0
+  bEdgeTw := bShape and eStepT == 1 and eStepR == 0
+  ln_s(string("K1 PATH (the capture control): every STEP row and its release twin has one edge on each lane from"))
+  ln_s(string(" sample 32, every run alike: "))
+  ln_yn(bK1)
+  ln_out()
+  ln_s(string("K2 STEP (the capture control): a DRVH k clocks later moves both lanes' edge exactly k samples,"))
+  ln_s(string(" k 1..7: "))
+  ln_yn(bK2)
+  ln_kd(string(" ; edge0 (pad lane, k 0) "), edge0)
+  ln_kd(string(" ; edge0 steps (twin/release) "), eStepT)
+  ln_kd(string("/"), eStepR)
+  ln_out()
+
+  bStampW := TRUE                       ' the word rows: one WYPIN stamp, every row and run
+  repeat rIdx from R_VARM to R_PR16
+    bStampW &= agree(rIdx, RW_SW) and rv(rIdx, RW_SW) == rv(R_VARM, RW_SW)
+  stSt0 := rv(sw_row(SW_B8, 0), RS_ST)
+  stSw0 := rv(sw_row(SW_B8, 0), RS_SW)
+  bStampSw := gRowsRun >= R_PREP
+  if bStampSw
+    bStampW &= rv(R_VARM, RW_SW) == stSw0 ' and the sweeps' WYPIN stamp, when the sweeps ran
+    repeat rIdx from R_SW0 to R_PREP - 1
+      sIdx := (rIdx - R_SW0) / K_N
+      bStampSw &= agree(rIdx, RS_ST) and agree(rIdx, RS_SW) and rv(rIdx, RS_ST) == stSt0
+      if sIdx == SW_T8 or sIdx == SW_T12 or sIdx == SW_T16
+        bStampSw &= rv(rIdx, RS_SW) == stSw0 + 1
+      else
+        bStampSw &= rv(rIdx, RS_SW) == stSw0
+  bStampG := gRowsRun >= R_K0
+  bStampK := gRowsRun == ROW_MAX
+  repeat rIdx from R_G0 to gRowsRun - 1
+    case k_grp(rIdx)
+      KG_DR, KG_DT:
+        want := k_row(rIdx) + DR_ST     ' its own GETCT pair around the WYPIN and the read
+      KG_MID:
+        want := stSw0 + MID_OFF + k_row(rIdx)
+      other:
+        want := stSw0 + k_row(rIdx)
+        if kg_twin(k_grp(rIdx))
+          want += 1
+    if rIdx < R_K0
+      bStampG &= agree(rIdx, RK_ST) and rv(rIdx, RK_ST) == want
+    else
+      bStampK &= agree(rIdx, RK_ST) and rv(rIdx, RK_ST) == want
+  ln_kd(string("K-STAMP: the word rows' WYPIN stamp less T_W "), rv(R_VARM, RW_SW))
+  ln_s(string(", one value in every V, idle and pair row and run (and the sweeps', when they ran): "))
+  ln_yn(bStampW)
+  ln_kd(string(" ; sweeps: RDPIN stamp less its target "), stSt0)
+  ln_kd(string(" and WYPIN stamp less T_W "), stSw0)
+  ln_s(string(" (TWIN 1 more), every sweep row and run: "))
+  ln_yn(bStampSw)
+  ln_out()
+  ln_s(string("K-STAMP (K rows): stamp after the read = WYPIN stamp + k (+1 TWIN, +"))
+  ln_u(MID_OFF)
+  ln_s(string(" MID; DRAIN and its twin: k + "))
+  ln_u(DR_ST)
+  ln_s(string(" from their own GETCT), every row and run: start-of-word rows "))
+  ln_yn(bStampG)
+  ln_s(string(", arm K's own rows "))
+  ln_yn(bStampK)
+  ln_out()
+  if gRowsRun > R_PREP
+    ln_s(string("PREP row (no class; a $55 at 8 clocks a bit, run just before the IDLE P 8 group, so its first row"))
+    ln_s(string(" follows a $55 word in every run): RDPIN C"))
+    ln_cell(R_PREP, RS_C)
+    ln_hc(string(" Z "), R_PREP, RS_Z)
+    ln_kc(string(" ; RDPIN stamp less its target"), R_PREP, RS_ST)
+    ln_kc(string(" ; WYPIN stamp less T_W"), R_PREP, RS_SW)
+    ln_s(string(" (printed only)"))
+    ln_out()
+
+PRI scan_sweeps() | sIdx, kIdx, rIdx, cVal, cPrev, nChg, kClr, bAgr, bIdl, pRef, per
+' Per sweep: kClr, the straddle, every row alike, the reference's frame offsets (K-FRAME), its start and the
+' idle levels beside it; one line each.
+'
+
+' Local Variables:
+' @local sIdx - the sweep
+' @local kIdx - k - K_LO
+' @local rIdx - row
+' @local cVal - C at this k
+' @local cPrev - C at the k before
+' @local nChg - changes of C between neighbouring k
+' @local kClr - the first k whose C reads 0
+' @local bAgr - every row's C and frame alike in every run, the frame the reference's
+' @local bIdl - every row's whole pad lane the reference's in every run
+' @local pRef - the sweep's reference capture
+' @local per - the sweep's bit period
+
+  repeat sIdx from 0 to SW_N - 1
+    kClr := -1
+    nChg := 0
+    cPrev := 0
+    bAgr := TRUE
+    bIdl := TRUE
+    per := sw_per(sIdx)
+    repeat kIdx from 0 to K_N - 1
+      rIdx := sw_row(sIdx, kIdx)
+      bAgr &= agree(rIdx, RS_C) and agree(rIdx, RS_PS) and rv(rIdx, RS_PS) == 1
+      bIdl &= agree(rIdx, RS_PA) and rv(rIdx, RS_PA) == 1
+      cVal := rv(rIdx, RS_C)
+      if kIdx > 0 and cVal <> cPrev
+        nChg++
+      if cVal == 0 and kClr < 0
+        kClr := K_LO + kIdx
+      cPrev := cVal
+    swClr[sIdx] := kClr
+    swStr[sIdx] := rv(sw_row(sIdx, 0), RS_C) == 1 and rv(sw_row(sIdx, K_N - 1), RS_C) == 0 and nChg == 1
+    swAgr[sIdx] := bAgr
+    swIdl[sIdx] := bIdl
+    pRef := @refCap + sIdx * CAP_BYTES
+    swPre[sIdx] := level_code(pRef, CHECK_LO, swF[sIdx])
+    swAft[sIdx] := LV_NONE
+    if swF[sIdx] >= 0
+      swAft[sIdx] := level_code(pRef, swF[sIdx] + (sw_bits(sIdx) + 2) * per, CAP_SAMPLES)
+    ln_s(string("SWEEP "))
+    ln_s(sw_name(sIdx))
+    ln_kh(string(" word "), sw_word(sIdx))
+    ln_kd(string(", "), sw_bits(sIdx))
+    ln_kd(string(" bits, "), per)
+    ln_kd(string(" clocks a bit: kClr "), kClr)
+    ln_kd(string(" ; C changes "), nChg)
+    ln_s(string(" ; straddle "))
+    ln_yn(swStr[sIdx])
+    ln_s(string(" ; C and frame alike at every k and run "))
+    ln_yn(bAgr)
+    ln_kd(string(" ; frame offsets (K-FRAME: at least 1; located: exactly 1) "), swHit[sIdx])
+    ln_kd(string(" ; start f "), swF[sIdx])
+    ln_s(string(" ; idle before/after (printed only) "))
+    ln_lv(swPre[sIdx])
+    ln_c("/")
+    ln_lv(swAft[sIdx])
+    ln_s(string(" ; whole pad alike at every k and run "))
+    ln_yn(bIdl)
+    ln_out()
+
+PRI fok_all() : bOk | sIdx
+' K-FRAME over every sweep: the word's frame matches the reference pad at some offset.
+'
+' @returns bOk - every sweep's reference pad holds its word's frame on its period's grid
+
+' Local Variables:
+' @local sIdx - the sweep
+
+  bOk := TRUE
+  repeat sIdx from 0 to SW_N - 1
+    bOk &= swHit[sIdx] >= 1
+
+' ---------------------------------------------------------------------------
+' arm V: VO-J-151, a received word that arrives before the last was read (its rows run first)
+' ---------------------------------------------------------------------------
+PRI v_line(pName, rIdx)
+' Print one V row: its mid and end reads of the receiver (Z8 and the whole long), the transmitter's reads, P5's
+' IN and lane 1's rises.
+'
+' @param pName - the row's name
+' @param rIdx - the row
+
+  ln_s(string("  "))
+  ln_s(pName)
+  ln_s(string(": mid Z8"))
+  ln_cell(rIdx, RW_ZM8)
+  ln_s(string(" end Z8"))
+  ln_cell(rIdx, RW_ZE8)
+  ln_hc(string(" ; whole longs (printed only): mid "), rIdx, RW_ZM)
+  ln_hc(string(" end "), rIdx, RW_ZE)
+  ln_s(string(" "))
+  if agree(rIdx, RW_ZM) and agree(rIdx, RW_ZE)
+    ln_s(string("LOW-BITS-ALIKE"))
+  else
+    ln_s(string("LOW-BITS-DIFFER"))
+  ln_kc(string(" ; P4 IN at X+112"), rIdx, RW_RC)
+  ln_kc(string(" ; P4 busy at X+316"), rIdx, RW_TE)
+  ln_kc(string(" ; P5 IN at X+312"), rIdx, RW_IN5)
+  ln_kc(string(" ; lane 1 (P5's IN) first rise"), rIdx, RW_L1A)
+  ln_kc(string(", next rise after a fall"), rIdx, RW_L1B)
+  ln_c(" ")
+  if rv(rIdx, RW_L1B) >= 0
+    ln_s(string("SECOND-RISE-SEEN"))
+  else
+    ln_s(string("NONE"))
+  ln_out()
+
+PRI z8_is(rIdx, fIdx, wVal) : bOk
+' TRUE when a V row's Z8 long reads wVal in every run.
+'
+' @param rIdx - the row
+' @param fIdx - RW_ZM8 or RW_ZE8
+' @param wVal - the word
+' @returns bOk - it does
+
+  bOk := agree(rIdx, fIdx) and rv(rIdx, fIdx) == wVal
+
+PRI idle_h(rIdx, bPair) : bOk
+' TRUE when a monitor row holds its sequence at one offset (bPair: w1 then w2 gapless; else w1 alone, no pair),
+' every run alike, and the pad is H in every run before the first start bit and after the last stop.
+'
+' @param rIdx - R_ID2 or R_ID1
+' @param bPair - TRUE for the two-word row
+' @returns bOk - it holds
+
+  bOk := agree(rIdx, RW_N1) and agree(rIdx, RW_N12) and agree(rIdx, RW_F)
+  bOk := bOk and agree(rIdx, RW_PRE) and agree(rIdx, RW_AFT) and rv(rIdx, RW_F) >= 0
+  bOk := bOk and rv(rIdx, RW_PRE) == LV_HIGH and rv(rIdx, RW_AFT) == LV_HIGH
+  if bPair
+    bOk := bOk and rv(rIdx, RW_N12) == 1
+  else
+    bOk := bOk and rv(rIdx, RW_N12) == 0 and rv(rIdx, RW_N1) == 1
+
+PRI arm_v() | bD2, bCap, bIdle, bPos, bNeg, bCtl, zEnd
+' Arm V: the receiver's Z8 after two words with no read between; the capture control, the idle gate, the legs,
+' the control, D2, the verdict, and the sub-readings.
+'
+
+' Local Variables:
+' @local bD2 - D2 shown
+' @local bCap - the capture controls the V and idle rows stand on held
+' @local bIdle - the idle rows show P4's pad H before the first start bit and after the last stop, every run
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+' @local bCtl - the control held
+' @local zEnd - V_ARM's end Z8
+
+  bPos := FALSE
+  bNeg := FALSE
+  bCtl := FALSE
+  say(string(" "))
+  ln_s(string("ARM V  VO-J-151 (rows 0..3, run first): the receiver P5 (A = P4's pad) after two words with no"))
+  say(string(" read between (w1 $55, w2 $33, gapless, 8 clocks a bit); Z8 = Z >> 24"))
+  v_line(string("V_ARM (2 words, RQPIN mid)"), R_VARM)
+  v_line(string("V_POS (2 words, RDPIN mid)"), R_VPOS)
+  v_line(string("V_NEG (1 word, RQPIN mid)"), R_VNEG)
+  v_line(string("V_ACK (2 words, AKPIN mid, no read)"), R_VACK)
+  bD2 := z8_is(R_VARM, RW_ZM8, W_1) and z8_is(R_VPOS, RW_ZE8, W_2)
+  ln_s(string("  D2: V_ARM's quiet mid Z8 is w1, and V_POS's end Z8 is w2, every run: "))
+  ln_yn(bD2)
+  ln_out()
+  bCap := leg(bK0V and bK1 and bK2 and bStampW, {
+}   string("capture control: K0 (rows 0..16), K1, K2, K-STAMP (V, idle and pair rows)"))
+  bIdle := idle_h(R_ID2, TRUE) and idle_h(R_ID1, FALSE)
+  ln_kc(string("  idle gate (IDLE2, IDLE1: same P4 path, P5 the plain monitor): IDLE2 pair offsets"), R_ID2, RW_N12)
+  ln_kl(string(", before "), R_ID2, RW_PRE)
+  ln_kl(string(", after "), R_ID2, RW_AFT)
+  ln_kc(string(" ; IDLE1 w1 offsets"), R_ID1, RW_N1)
+  ln_kc(string(" pair offsets"), R_ID1, RW_N12)
+  ln_kl(string(", before "), R_ID1, RW_PRE)
+  ln_kl(string(", after "), R_ID1, RW_AFT)
+  ln_s(string(" ; each at one offset, H before and after, every run: "))
+  ln_yn(bIdle)
+  ln_out()
+  if bIdle
+    bPos := leg(z8_is(R_VPOS, RW_ZM8, W_1) and z8_is(R_VPOS, RW_ZE8, W_2), {
+}     string("+ leg: V_POS reads Z8 w1 mid-way and w2 at the end, every run (SD:4735, :4738)"))
+    bNeg := z8_is(R_VNEG, RW_ZM8, W_1) and z8_is(R_VNEG, RW_ZE8, W_1)
+    bNeg := leg(bNeg, string("- leg: V_NEG reads Z8 w1 mid-way and w1 at the end, every run (SD:4729-4736)"))
+    bCtl := rv(R_VARM, RW_RC) == 1 and rv(R_VPOS, RW_RC) == 1 and agree(R_VARM, RW_RC) and agree(R_VPOS, RW_RC)
+    bCtl := bCtl and rv(R_VARM, RW_TE) == 0 and rv(R_VPOS, RW_TE) == 0 and rv(R_VNEG, RW_TE) == 0
+    bCtl := bCtl and agree(R_VARM, RW_TE) and agree(R_VPOS, RW_TE) and agree(R_VNEG, RW_TE)
+    bCtl := leg(bCtl, {
+}     string("control: P4's IN 1 at X+112 in V_ARM and V_POS, busy 0 at X+316 in V_ARM, V_POS, V_NEG"))
+  else
+    leg_nr(string("+ leg: V_POS Z8 w1 mid-way, w2 at the end"), string("the idle gate failed"))
+    leg_nr(string("- leg: V_NEG Z8 w1 mid-way and at the end"), string("the idle gate failed"))
+    leg_nr(string("control: P4's IN at X+112, busy at X+316"), string("the idle gate failed"))
+  verdict_of(string("VO-J-151 V"))
+  zEnd := rv(R_VARM, RW_ZE8)
+  if bCap == FALSE or (bIdle and (bPos == FALSE or bNeg == FALSE or bCtl == FALSE))
+    say(string("NO VERDICT - a leg or control failed (lines above)"))
+  elseif bIdle == FALSE
+    say(string("INCONCLUSIVE - the idle rows did not show P4's pad H before the first start and after the last stop"))
+  elseif agree(R_VARM, RW_ZE8) == FALSE or agree(R_VARM, RW_ZM8) == FALSE
+    say(string("INCONCLUSIVE - V_ARM's mid or end Z8 differs between runs (marked * above)"))
+  elseif bD2 == FALSE
+    say(string("INCONCLUSIVE - D2 not shown (D2 line above)"))
+  elseif zEnd == W_2
+    ln_s(string("OVERWRITES (V_ARM's end Z8 is w2: the word SD:4738 reads, the top byte, is w2; w1's survival"))
+    say(string(" below it is printed in the whole long)"))
+  elseif zEnd == W_1
+    ln_s(string("HOLDS-UNREAD (V_ARM's end Z8 is w1: the top byte, the word SD:4738 reads, is still w1; the bits"))
+    say(string(" below it are printed in the whole long)"))
+  else
+    say(string("OTHER (V_ARM's end Z8 on the V_ARM line above)"))
+  ln_s(string("  sub-reading (printed only) V_ACK, an acknowledge and no read between the words: "))
+  zEnd := rv(R_VACK, RW_ZE8)
+  if zEnd == W_2
+    ln_s(string("OVERWRITES-AFTER-ACK"))
+  elseif zEnd == W_1
+    ln_s(string("HOLDS-UNREAD-AFTER-ACK"))
+  else
+    ln_s(string("OTHER"))
+  if agree(R_VACK, RW_ZE8) == FALSE
+    ln_c("*")
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm B: VO-J-095, busy clear against the stop bit on the pad, at three bit periods
+' ---------------------------------------------------------------------------
+PRI z_chg(sIdx, mIdx) : kVal | kIdx, nChg
+' The k of a sweep's mIdx-th Z change after K_LO, or -1 when it has fewer.
+'
+' @param sIdx - the sweep
+' @param mIdx - 1, 2, ...
+' @returns kVal - k, or -1
+
+' Local Variables:
+' @local kIdx - k - K_LO
+' @local nChg - changes so far
+
+  kVal := -1
+  nChg := 0
+  repeat kIdx from 1 to K_N - 1
+    if rv(sw_row(sIdx, kIdx), RS_Z) <> rv(sw_row(sIdx, kIdx - 1), RS_Z)
+      nChg++
+      if nChg == mIdx
+        return K_LO + kIdx
+
+PRI z_ok(sIdx) : bOk | kIdx
+' TRUE when a sweep's Z reads its word at k K_LO and every k's Z agrees in every run.
+'
+' @param sIdx - the sweep
+' @returns bOk - Z can be read
+
+' Local Variables:
+' @local kIdx - k - K_LO
+
+  bOk := rv(sw_row(sIdx, 0), RS_Z) == sw_word(sIdx)
+  repeat kIdx from 0 to K_N - 1
+    bOk &= agree(sw_row(sIdx, kIdx), RS_Z)
+
+PRI z_list(sIdx) | kIdx, rIdx, zVal, zPrev, nVal
+' Print one sweep's Z values, each with the first k reading it (up to Z_SHOW), * on a value whose runs differ.
+'
+' @param sIdx - the sweep
+
+' Local Variables:
+' @local kIdx - k - K_LO
+' @local rIdx - row
+' @local zVal - Z at this k
+' @local zPrev - Z at the k before
+' @local nVal - values printed
+
+  nVal := 0
+  zPrev := 0
+  ln_s(string("    "))
+  ln_s(sw_name(sIdx))
+  ln_s(string(" Z values (first k):"))
+  repeat kIdx from 0 to K_N - 1
+    rIdx := sw_row(sIdx, kIdx)
+    zVal := rv(rIdx, RS_Z)
+    if kIdx == 0 or zVal <> zPrev
+      nVal++
+      if nVal <= Z_SHOW
+        ln_kh(string(" "), zVal)
+        ln_kd(string(" ("), K_LO + kIdx)
+        ln_c(")")
+        if agree(rIdx, RS_Z) == FALSE
+          ln_c("*")
+    zPrev := zVal
+  ln_kd(string(" ; values in all "), nVal)
+  ln_s(string(" ; Z at k 20 is the word and every k alike in every run "))
+  ln_yn(z_ok(sIdx))
+  ln_out()
+
+PRI trk(d0, d1, d2) : cls
+' A period-tracking class of a quantity read at P 8, 12, 16: TR_START when it is one value at all three,
+' TR_END when it grows by the period (d1 - d0 = 4, d2 - d0 = 8), else TR_OTHER.
+'
+' @param d0 - the value at P 8
+' @param d1 - at P 12
+' @param d2 - at P 16
+' @returns cls - TR_START, TR_END or TR_OTHER
+
+  if d1 == d0 and d2 == d0
+    cls := TR_START
+  elseif d1 - d0 == PER_12 - PER_8 and d2 - d0 == PER_16 - PER_8
+    cls := TR_END
+  else
+    cls := TR_OTHER
+
+PRI ln_trk(cls)
+' Append a tracking class: WITH-BIT-START, WITH-BIT-END, OTHER or NOT-READ.
+'
+' @param cls - TR_*
+
+  ln_s(lookupz(cls: string("WITH-BIT-START"), string("WITH-BIT-END"), string("OTHER"), string("NOT-READ")))
+
+PRI z_sub(mIdx) | pIdx, bIdx, kVal, dVal[NPER], bRd
+' Print the Z change mIdx (1 or 9) sub-reading: its k and D(P) = k - (f - edge0) - mIdx*P per period, and its
+' tracking class.  Printed only, never a gate.
+'
+' @param mIdx - 1 (the first change) or 9 (the ninth)
+
+' Local Variables:
+' @local pIdx - period index
+' @local bIdx - the period's BASE sweep
+' @local kVal - the change's k
+' @local dVal - D per period
+' @local bRd - every period read (Z at k 20 the word, runs alike, the change present, f located)
+
+  bRd := TRUE
+  ln_kd(string("  sub-reading (printed only) Z change "), mIdx)
+  ln_s(string(", D(P) = k - (f - edge0) - "))
+  ln_u(mIdx)
+  ln_s(string("P:"))
+  repeat pIdx from 0 to NPER - 1
+    bIdx := pIdx * 3
+    kVal := z_chg(bIdx, mIdx)
+    dVal[pIdx] := kVal - (swF[bIdx] - edge0) - mIdx * per_of(pIdx)
+    bRd &= z_ok(bIdx) and kVal >= 0 and swHit[bIdx] == 1
+    ln_kd(string(" P "), per_of(pIdx))
+    ln_kd(string(" k "), kVal)
+    ln_kd(string(" D "), dVal[pIdx])
+    if mIdx == 9
+      ln_s(string(" "))
+      if kVal == swClr[bIdx]
+        ln_s(string("NINTH-AT-KCLR"))
+      else
+        ln_s(string("NOT"))
+  ln_s(string(" ; "))
+  if mIdx == 1
+    ln_s(string("Z1 "))
+  else
+    ln_s(string("Z9 "))
+  if bRd
+    ln_trk(trk(dVal[0], dVal[1], dVal[2]))
+  else
+    ln_trk(TR_NONE)
+  ln_out()
+
+PRI in_sub() | pIdx, rIdx, sIn, dVal[NPER], bRd
+' Print the IN-rise sub-reading: the transmitter's IN (lane 0) first rise sIN in each period's BASE reference
+' row and f - sIN, with its class.  Printed only, never a gate.
+'
+
+' Local Variables:
+' @local pIdx - period index
+' @local rIdx - the BASE sweep's first row
+' @local sIn - lane 0's first rise
+' @local dVal - f - sIN per period
+' @local bRd - every period read
+
+  bRd := TRUE
+  ln_s(string("  sub-reading (printed only) P4's IN (lane 0, its flag) rise sIN against the start bit f:"))
+  repeat pIdx from 0 to NPER - 1
+    rIdx := sw_row(pIdx * 3, 0)
+    sIn := rv(rIdx, RS_IN)
+    dVal[pIdx] := swF[pIdx * 3] - sIn
+    bRd &= agree(rIdx, RS_IN) and sIn >= 0 and swHit[pIdx * 3] == 1
+    ln_kd(string(" P "), per_of(pIdx))
+    ln_kc(string(" sIN"), rIdx, RS_IN)
+    ln_kd(string(" f - sIN "), dVal[pIdx])
+    ln_kd(string(" f - edge0 "), swF[pIdx * 3] - edge0)
+  ln_s(string(" ; "))
+  if bRd == FALSE
+    ln_s(string("NOT-READ"))
+  elseif dVal[1] == dVal[0] and dVal[2] == dVal[0]
+    ln_s(string("ONE-VALUE"))
+  else
+    ln_s(string("OTHER"))
+  ln_out()
+
+PRI pair_cell(pName, rIdx)
+' Append one pair row's sub-reading: its gapless pair offsets and class.
+'
+' @param pName - the row's name
+' @param rIdx - the row
+
+  ln_s(string(" "))
+  ln_s(pName)
+  ln_kc(string(" pair offsets"), rIdx, RW_N12)
+  ln_kc(string(" start"), rIdx, RW_F)
+  ln_c(" ")
+  if rv(rIdx, RW_N12) == 1
+    ln_s(string("GAPLESS-AT-ONE-OFFSET"))
+  elseif rv(rIdx, RW_N12) == 0
+    ln_s(string("NO-GAPLESS-PAIR"))
+  else
+    ln_s(string("MORE-THAN-ONE-OFFSET"))
+  ln_s(string(";"))
+
+PRI per_gate(pIdx) : bOk | bIdx, kStT, kStR, fStT, fStR, bStr, bLoc, bTw
+' Print one period's line (kClr, f, E, the steps) and return whether its gates held: BASE, TWIN and REL each
+' straddle with every run alike and their frames at exactly one offset, and the steps of kClr and f 1/0.
+'
+' @param pIdx - period index
+' @returns bOk - the period's gates held
+
+' Local Variables:
+' @local bIdx - the period's BASE sweep (TWIN + 1, REL + 2)
+' @local kStT - kClr's twin step
+' @local kStR - kClr's release step
+' @local fStT - f's twin step
+' @local fStR - f's release step
+' @local bStr - BASE, TWIN, REL straddle, every run alike
+' @local bLoc - BASE, TWIN, REL frames at exactly one offset
+' @local bTw - the steps 1/0
+
+  bIdx := pIdx * 3
+  eP[pIdx] := swF[bIdx] + BITS_F * per_of(pIdx) - edge0 - swClr[bIdx]
+  kStT := swClr[bIdx + 1] - swClr[bIdx]
+  kStR := swClr[bIdx + 2] - swClr[bIdx]
+  fStT := swF[bIdx + 1] - swF[bIdx]
+  fStR := swF[bIdx + 2] - swF[bIdx]
+  bStr := swStr[bIdx] and swAgr[bIdx] and swStr[bIdx + 1] and swAgr[bIdx + 1] and swStr[bIdx + 2]
+  bStr := bStr and swAgr[bIdx + 2]
+  bLoc := swHit[bIdx] == 1 and swHit[bIdx + 1] == 1 and swHit[bIdx + 2] == 1
+  bTw := kStT == 1 and kStR == 0 and fStT == 1 and fStR == 0
+  bOk := bStr and bLoc and bTw
+  ln_kd(string("  P "), per_of(pIdx))
+  ln_kd(string(": kClr "), swClr[bIdx])
+  ln_kd(string(" ; start f "), swF[bIdx])
+  ln_kd(string(" ; stop end f + 10P "), swF[bIdx] + BITS_F * per_of(pIdx))
+  ln_kd(string(" ; edge0 "), edge0)
+  ln_kd(string(" ; E = f + 10P - edge0 - kClr "), eP[pIdx])
+  ln_kd(string(" (issue clocks) ; steps (twin/release) kClr "), kStT)
+  ln_kd(string("/"), kStR)
+  ln_kd(string(", f "), fStT)
+  ln_kd(string("/"), fStR)
+  ln_s(string(" ; BASE, TWIN, REL straddle and alike "))
+  ln_yn(bStr)
+  ln_s(string(" ; frames at one offset "))
+  ln_yn(bLoc)
+  ln_s(string(" ; steps 1/0 "))
+  ln_yn(bTw)
+  ln_out()
+
+PRI kz_pre(gIdx, fIdx, preIdx, want) : kVal, bBr | iIdx, preVal
+' The first k of a K group at which result long fIdx reads want, with the row before it not want (at k 2, the
+' pre-read before the WYPIN, long preIdx of the k 2 row).  bBr is TRUE when the row before is a row of the
+' window (k > 2), FALSE when it is the pre-read (the change lies at or before k 2, the floor of the window).
+' kVal is -1 when no change is seen, or the pre-read or a row up to the change differs between runs.
+'
+' @param gIdx - KG_*
+' @param fIdx - RK_Z or RK_C
+' @param preIdx - RK_PREZ or RK_PRE
+' @param want - the value after the change
+' @returns kVal - k, or -1
+' @returns bBr - the change is bracketed by two reads of the window
+
+' Local Variables:
+' @local iIdx - row within the group
+' @local preVal - the pre-read
+
+  kVal := -1
+  bBr := FALSE
+  if agree(k_r(gIdx, 0), preIdx) == FALSE
+    return
+  preVal := rv(k_r(gIdx, 0), preIdx)
+  repeat iIdx from 0 to KN - 1
+    if agree(k_r(gIdx, iIdx), fIdx) == FALSE
+      return
+    if rv(k_r(gIdx, iIdx), fIdx) == want
+      if iIdx > 0
+        kVal := k_of(iIdx)
+        bBr := TRUE
+      elseif preVal <> want
+        kVal := k_of(0)
+      return
+
+PRI one3(pVal) : bOne
+' TRUE when three longs are one value.
+'
+' @param pVal - hub address of the three longs
+' @returns bOne - they are equal
+
+  bOne := long[pVal][1] == long[pVal][0] and long[pVal][2] == long[pVal][0]
+
+PRI ln_br(kVal, bBr)
+' Append "not read" (no k), "bracketed" or "at the floor".
+'
+' @param kVal - the first k, -1 when it was not read
+' @param bBr - bracketed
+
+  if kVal < 0
+    ln_s(string(" not read"))
+  elseif bBr
+    ln_s(string(" bracketed"))
+  else
+    ln_s(string(" at the floor"))
+
+PRI period_gate() : code | pIdx, gI, gT, sIn, sInT, kz, kzT, bz, bzT, kb, kbT, bb, bbT, bShown, nZ, nB, bPair, {
+}   gZ[NPER], gB[NPER], gF[NPER]
+' Arm B's period gate: the start-of-word offsets at P 8, 12 and 16, measured on the K rows of each period (and
+' their twins), the BASE sweeps' f and the pair rows.  Prints one line per period and one summary line.
+'
+' @returns code - GT_OK, GT_PERIOD (an offset not one value: a period-dependent delay), GT_NOTSHOWN (a value
+'   not read, a twin step not 0/1, or both reads at the floor), GT_NOSTOP (PAIR12 or PAIR16 not gapless)
+
+' Local Variables:
+' @local pIdx - period index
+' @local gI - the period's IDLE group
+' @local gT - its TWIN group
+' @local sIn - lane 0's first rise (P4's IN) in the IDLE group's k 24 row
+' @local sInT - the same in the TWIN group
+' @local kz - the first k whose RDPIN Z reads the word (kz_pre), IDLE
+' @local kzT - the same, TWIN
+' @local bz - kz bracketed, IDLE
+' @local bzT - kzT bracketed
+' @local kb - the first k whose RDPIN busy reads 1, IDLE
+' @local kbT - the same, TWIN
+' @local bb - kb bracketed
+' @local bbT - kbT bracketed
+' @local bShown - every value read, every run alike, every twin step as constructed
+' @local nZ - periods at which kz is bracketed
+' @local nB - periods at which kb is bracketed
+' @local bPair - PAIR12 and PAIR16 gapless at one offset, every run
+' @local gZ - kz - (sIN - edge0) per period
+' @local gB - kb - (sIN - edge0) per period
+' @local gF - f - edge0 per period
+
+  bShown := TRUE
+  nZ := 0
+  nB := 0
+  repeat pIdx from 0 to NPER - 1
+    gI := KG_I8 + 2 * pIdx
+    gT := gI + 1
+    sIn := rv(k_r(gI, KN - 1), RK_SIN)
+    sInT := rv(k_r(gT, KN - 1), RK_SIN)
+    kz, bz := kz_pre(gI, RK_Z, RK_PREZ, W_BASE)
+    kzT, bzT := kz_pre(gT, RK_Z, RK_PREZ, W_BASE)
+    kb, bb := kz_pre(gI, RK_C, RK_PRE, 1)
+    kbT, bbT := kz_pre(gT, RK_C, RK_PRE, 1)
+    bShown &= agree(k_r(gI, KN - 1), RK_SIN) and agree(k_r(gT, KN - 1), RK_SIN) and sIn >= 0
+    bShown &= sInT - sIn == 1 and kz >= 0 and kb >= 0 and kzT == kz and kbT == kb and swHit[pIdx * 3] == 1
+    if bz
+      nZ++
+    if bb
+      nB++
+    gZ[pIdx] := kz - (sIn - edge0)
+    gB[pIdx] := kb - (sIn - edge0)
+    gF[pIdx] := swF[pIdx * 3] - edge0
+    ln_kd(string("  period gate, P "), per_of(pIdx))
+    ln_kc(string(": sIN (P4's IN, lane 0, k 24 row)"), k_r(gI, KN - 1), RK_SIN)
+    ln_kd(string(", twin step "), sInT - sIn)
+    ln_kd(string(" ; kZ0 "), kz)
+    ln_br(kz, bz)
+    ln_kd(string(", twin step "), kzT - kz)
+    ln_kd(string(" ; kB1 "), kb)
+    ln_br(kb, bb)
+    ln_kd(string(", twin step "), kbT - kb)
+    ln_kd(string(" ; kZ0 - (sIN - edge0) "), gZ[pIdx])
+    ln_kd(string(" ; kB1 - (sIN - edge0) "), gB[pIdx])
+    ln_kd(string(" ; f - edge0 "), gF[pIdx])
+    ln_out()
+  bPair := agree(R_PR12, RW_N12) and rv(R_PR12, RW_N12) == 1 and agree(R_PR16, RW_N12) and rv(R_PR16, RW_N12) == 1
+  if bShown == FALSE
+    code := GT_NOTSHOWN
+  elseif (nZ > 0 and nZ < NPER) or (nB > 0 and nB < NPER)
+    code := GT_PERIOD
+  elseif (nZ == NPER and one3(@gZ) == FALSE) or (nB == NPER and one3(@gB) == FALSE) or one3(@gF) == FALSE
+    code := GT_PERIOD
+  elseif nZ == 0 and nB == 0
+    code := GT_NOTSHOWN
+  elseif bPair == FALSE
+    code := GT_NOSTOP
+  else
+    code := GT_OK
+  ln_s(string("  period gate: values read, runs alike, twin steps (sIN 1, kZ0 0, kB1 0) "))
+  ln_yn(bShown)
+  ln_kd(string(" ; kZ0 bracketed at periods "), nZ)
+  ln_kd(string(", kB1 at "), nB)
+  ln_s(string(" of 3 ; one value at all three: kZ0 - (sIN - edge0) "))
+  ln_yn(one3(@gZ))
+  ln_s(string(", kB1 - (sIN - edge0) "))
+  ln_yn(one3(@gB))
+  ln_s(string(", f - edge0 "))
+  ln_yn(one3(@gF))
+  ln_s(string(" ; PAIR12 and PAIR16 gapless at one offset "))
+  ln_yn(bPair)
+  ln_s(string(" ; gate: "))
+  ln_s(lookupz(code: string("HELD"), string("PERIOD-DEPENDENT DELAY"), string("DELAY NOT SHOWN"), {
+}   string("STOP END NOT SHOWN ON THE PAD")))
+  ln_out()
+
+PRI arm_b() | pIdx, bCtl, bPos, bPer, bPerNr, bNeg, bNegNr, bAll, dE12, dE16, gCode
+' Arm B: E per period, dE, the period gate, the legs, the control (the capture control first), the verdict, the
+' sub-readings.
+'
+
+' Local Variables:
+' @local pIdx - period index
+' @local bCtl - the control held
+' @local bPos - the POS + leg held
+' @local bPer - the period + leg held, or was not read
+' @local bPerNr - the period + leg was not read
+' @local bNeg - the - leg held, or was not read
+' @local bNegNr - the - leg was not read
+' @local bAll - every period's gates held
+' @local dE12 - E(12) - E(8)
+' @local dE16 - E(16) - E(8)
+' @local gCode - the period gate (GT_*)
+
+  bPos := FALSE
+  bPer := FALSE
+  bPerNr := FALSE
+  bNeg := FALSE
+  bNegNr := FALSE
+  say(string(" "))
+  ln_s(string("ARM B  VO-J-095: the first RDPIN reading busy clear, against the stop bit's end ON THE PAD (P5 the"))
+  say(string(" plain monitor), at bit periods 8, 12 and 16"))
+  bCtl := leg(bK1 and bK2, {
+}   string("capture control (first): K1 and K2, the plain-pin edge through P5 on the pad's path"))
+  bCtl &= leg(bK0B and bStampSw and bStampG and fok_all(), {
+}   string("control: K0, K-STAMP (sweeps, start-of-word rows), K-FRAME (every sweep's frame on its period's grid)"))
+  bAll := TRUE
+  repeat pIdx from 0 to NPER - 1
+    okP[pIdx] := per_gate(pIdx)
+    bAll &= okP[pIdx]
+  dE12 := eP[1] - eP[0]
+  dE16 := eP[2] - eP[0]
+  ln_kd(string("  dE: E(12) - E(8) = "), dE12)
+  ln_kd(string(" ; E(16) - E(8) = "), dE16)
+  say(string(" (TRACKS-STOP-END: 0 and 0 ; TRACKS-STOP-START: 4 and 8)"))
+  k_line(string("start-of-word rows P 12 busy"), KG_I12)
+  k_zline(string("start-of-word rows P 12 Z"), KG_I12)
+  k_line(string("start-of-word rows P 16 busy"), KG_I16)
+  k_zline(string("start-of-word rows P 16 Z"), KG_I16)
+  gCode := period_gate()
+  ln_kd(string("  sub-readings (printed only): kClr(POS_8) - kClr(BASE_8) "), swClr[SW_POS] - swClr[SW_B8])
+  repeat pIdx from 0 to NPER - 1
+    ln_kd(string(" ; kClr - (f - edge0) at P "), per_of(pIdx))
+    ln_kd(string(" "), swClr[pIdx * 3] - (swF[pIdx * 3] - edge0))
+  ln_out()
+  e_sub()
+  z_list(SW_B8)
+  z_list(SW_B12)
+  z_list(SW_B16)
+  z_sub(1)
+  z_sub(9)
+  in_sub()
+  ln_s(string("  sub-reading (printed only) the stop bit's end where a start follows:"))
+  pair_cell(string("IDLE2 (P 8)"), R_ID2)
+  pair_cell(string("PAIR12"), R_PR12)
+  pair_cell(string("PAIR16"), R_PR16)
+  ln_kc(string(" PAIR12 WYPIN stamp"), R_PR12, RW_SW)
+  ln_kc(string(", PAIR16"), R_PR16, RW_SW)
+  ln_out()
+  if swStr[SW_B8] == FALSE or swAgr[SW_B8] == FALSE
+    say(string("  + legs: not read (each compares with BASE_8, which has no straddle or whose runs differ)"))
+    say(string("  - leg: not read (it compares with BASE_8)"))
+    verdict_of(string("VO-J-095 B"))
+    if bCtl == FALSE
+      say(string("NO VERDICT - the control failed (lines above)"))
+    else
+      say(string("INCONCLUSIVE - BASE_8's C does not change once, 1 to 0, in k 20..211 with every row alike"))
+    return
+  bPos := leg(swStr[SW_POS] and swAgr[SW_POS] and swClr[SW_POS] > swClr[SW_B8], {
+}   string("+ leg: POS_8 ($055, 9 bits) straddles, busy clear at a later k than BASE_8 (SD:4694, :4703, :4705)"))
+  if swStr[SW_B16] and swAgr[SW_B16]
+    bPer := leg(swClr[SW_B16] > swClr[SW_B8], {
+}     string("+ leg: BASE_16 reads busy clear at a later k than BASE_8 (SD:4692, :4702-4705)"))
+  else
+    bPer := TRUE
+    bPerNr := TRUE
+    leg_nr(string("+ leg: BASE_16 later than BASE_8"), string("BASE_16 does not straddle or its runs differ"))
+  if swHit[SW_B8] == 1 and swHit[SW_NEG] == 1
+    bNeg := swStr[SW_NEG] and swAgr[SW_NEG] and swClr[SW_NEG] == swClr[SW_B8] and swF[SW_NEG] == swF[SW_B8]
+    bNeg := leg(bNeg, {
+}     string("- leg: NEG_8 ($AA) straddles, reads busy clear at BASE_8's k, f on BASE_8's (SD:4700-4705)"))
+  else
+    bNeg := TRUE
+    bNegNr := TRUE
+    leg_nr(string("- leg: NEG_8 at BASE_8's k and f"), {
+}     string("BASE_8's or NEG_8's frame is not at exactly one offset"))
+  verdict_of(string("VO-J-095 B"))
+  if bPos == FALSE or bPer == FALSE or bNeg == FALSE or bCtl == FALSE
+    say(string("NO VERDICT - a leg or control failed (lines above)"))
+  elseif bPerNr or bNegNr
+    say(string("INCONCLUSIVE - a leg was not read (lines above)"))
+  elseif bAll == FALSE
+    ln_s(string("INCONCLUSIVE - a period's sweeps do not straddle alike, a frame is not at one offset, or a step"))
+    say(string(" is not 1/0 (P lines)"))
+  elseif gCode == GT_PERIOD
+    ln_s(string("INCONCLUSIVE (PERIOD-DEPENDENT DELAY: a start-of-word offset is not one value at P 8, 12 and"))
+    say(string(" 16; the period gate lines above)"))
+  elseif gCode == GT_NOTSHOWN
+    ln_s(string("INCONCLUSIVE (DELAY NOT SHOWN: a start-of-word value not read or its twin step not as built,"))
+    say(string(" or both RDPIN reads at the floor k 2 at every period; the period gate lines above)"))
+  elseif gCode == GT_NOSTOP
+    say(string("INCONCLUSIVE (STOP END NOT SHOWN ON THE PAD: PAIR12 or PAIR16 not gapless at one offset)"))
+  elseif dE12 == 0 and dE16 == 0
+    ln_s(string("BUSY-CLEAR-TRACKS-STOP-END (dE 0 and 0: the first RDPIN reading busy clear issues one fixed"))
+    ln_s(string(" number of clocks from the stop bit's END on the pad at bit periods 8, 12 and 16, and RDPIN's"))
+    ln_s(string(" view of the start-of-word step stands one fixed offset from the capture's at all three;"))
+    ln_kd(string(" E(8) "), eP[0])
+    say(string(" issue clocks)"))
+  elseif dE12 == PER_12 - PER_8 and dE16 == PER_16 - PER_8
+    ln_s(string("BUSY-CLEAR-TRACKS-STOP-START (dE 4 and 8: the first RDPIN reading busy clear issues one fixed"))
+    ln_s(string(" number of clocks from the stop bit's START on the pad at bit periods 8, 12 and 16, and RDPIN's"))
+    ln_s(string(" view of the start-of-word step stands one fixed offset from the capture's at all three;"))
+    ln_kd(string(" E(8) "), eP[0])
+    say(string(" issue clocks)"))
+  else
+    ln_kd(string("OTHER (dE "), dE12)
+    ln_kd(string(" and "), dE16)
+    say(string("; E(P) on the P lines above)"))
+
+PRI e_sub() | pIdx
+' Print E(P)'s issue-frame class per period (needs edge0's and the period's steps 1/0), and P 8 against EF-353.
+' Printed only, never a gate.
+'
+
+' Local Variables:
+' @local pIdx - period index
+
+  ln_s(string("  sub-reading (printed only) E(P) in the issue frame:"))
+  repeat pIdx from 0 to NPER - 1
+    ln_kd(string(" P "), per_of(pIdx))
+    ln_c(" ")
+    if bEdgeTw == FALSE or okP[pIdx] == FALSE
+      ln_s(string("not classed (a step is not 1/0 or a gate failed)"))
+    elseif eP[pIdx] > 0
+      ln_s(string("BEFORE-STOP-END-ISSUE"))
+    elseif eP[pIdx] == 0
+      ln_s(string("AT-STOP-END-ISSUE"))
+    else
+      ln_s(string("AFTER-STOP-END-ISSUE"))
+  ln_s(string(" ; P 8 against EF-353 (kClr 85, E -4): "))
+  if swClr[SW_B8] == EF353_KCLR and eP[0] == EF353_E
+    ln_s(string("SAME AS EF-353"))
+  else
+    ln_s(string("OTHER"))
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' arm K: VO-J-189, busy in the first 24 clocks after a WYPIN
+' ---------------------------------------------------------------------------
+PRI k_line(pName, gIdx) | iIdx
+' Print one K group's C at every k (busy, or P4's IN in TP), * on a value whose runs differ, and its pre-reads.
+'
+' @param pName - the group's name
+' @param gIdx - KG_*
+
+' Local Variables:
+' @local iIdx - row within the group
+
+  ln_s(string("  "))
+  ln_s(pName)
+  ln_s(string(" at k 2, 4..24:"))
+  repeat iIdx from 0 to KN - 1
+    ln_cell(k_r(gIdx, iIdx), RK_C)
+  ln_kc(string(" ; pre-read busy (k 2 row)"), k_r(gIdx, 0), RK_PRE)
+  ln_hc(string(", Z "), k_r(gIdx, 0), RK_PREZ)
+  ln_kc(string(", IN"), k_r(gIdx, 0), RK_PRIN)
+  ln_out()
+
+PRI k_zline(pName, gIdx) | iIdx
+' Print one K group's RDPIN Z at every k, * on a value whose runs differ.
+'
+' @param pName - the group's name
+' @param gIdx - KG_*
+
+' Local Variables:
+' @local iIdx - row within the group
+
+  ln_s(string("  "))
+  ln_s(pName)
+  ln_s(string(" at k 2, 4..24:"))
+  repeat iIdx from 0 to KN - 1
+    ln_hc(string(" "), k_r(gIdx, iIdx), RK_Z)
+  ln_out()
+
+PRI k_alike(gIdx) : bOk | iIdx
+' TRUE when every row of a K group read the same C in every run.
+'
+' @param gIdx - KG_*
+' @returns bOk - they did
+
+' Local Variables:
+' @local iIdx - row within the group
+
+  bOk := TRUE
+  repeat iIdx from 0 to KN - 1
+    bOk &= agree(k_r(gIdx, iIdx), RK_C)
+
+PRI k_pre(gIdx, want) : bOk | iIdx
+' TRUE when every row of a K group read the pre-read busy want in every run (D2).
+'
+' @param gIdx - KG_*
+' @param want - 0 or 1
+' @returns bOk - they did
+
+' Local Variables:
+' @local iIdx - row within the group
+
+  bOk := TRUE
+  repeat iIdx from 0 to KN - 1
+    bOk &= agree(k_r(gIdx, iIdx), RK_PRE) and rv(k_r(gIdx, iIdx), RK_PRE) == want
+
+PRI k_first1(gIdx) : iFirst | iIdx
+' The first row of a K group from which C reads 1 at every later row, with 0 at every earlier row; -1 when C's
+' pattern is not 0s then 1s (or no 1).
+'
+' @param gIdx - KG_*
+' @returns iFirst - the row index within the group, or -1
+
+' Local Variables:
+' @local iIdx - row within the group
+
+  iFirst := -1
+  repeat iIdx from 0 to KN - 1
+    if rv(k_r(gIdx, iIdx), RK_C) == 1
+      if iFirst < 0
+        iFirst := iIdx
+    elseif iFirst >= 0
+      return -1
+
+PRI k_twin_ok(gIdx, gTw) : bOk | iIdx
+' TRUE when a twin group read its group's level at every k, every run.
+'
+' @param gIdx - the group
+' @param gTw - its twin
+' @returns bOk - the same level at every k
+
+' Local Variables:
+' @local iIdx - row within the group
+
+  bOk := TRUE
+  repeat iIdx from 0 to KN - 1
+    bOk &= agree(k_r(gTw, iIdx), RK_C) and rv(k_r(gTw, iIdx), RK_C) == rv(k_r(gIdx, iIdx), RK_C)
+
+PRI k_idle_verdict(pId, gIdx, gTw, bLegs) | iFirst
+' Print the VERDICT line of an IDLE-like group (busy at k 2, 4..24 after a WYPIN into an idle transmitter).
+'
+' @param pId - the verdict's id
+' @param gIdx - KG_I8 or KG_DR
+' @param gTw - its twin group
+' @param bLegs - the legs and the control held
+
+' Local Variables:
+' @local iFirst - the group's first row of busy 1s
+
+  verdict_of(pId)
+  iFirst := k_first1(gIdx)
+  if bLegs == FALSE
+    say(string("NO VERDICT - a leg or control failed (lines above)"))
+  elseif k_alike(gIdx) == FALSE
+    say(string("INCONCLUSIVE - a row's busy differs between runs (marked * above)"))
+  elseif k_pre(gIdx, 0) == FALSE
+    say(string("INCONCLUSIVE - D2 not shown: busy did not read 0 before the swept WYPIN in every row and run"))
+  elseif k_twin_ok(gIdx, gTw) == FALSE
+    say(string("INCONCLUSIVE - the twin rows (the swept word one clock later) read another level at some k"))
+  elseif iFirst == 0
+    ln_s(string("BUSY-FROM-K2 (busy 1 at every k 2, 4..24: the WYPIN's busy is read from the first RDPIN this"))
+    say(string(" engine can issue)"))
+  elseif iFirst > 0
+    ln_kd(string("CLEAR-THEN-BUSY (busy 0 below k "), k_of(iFirst))
+    say(string(" and 1 from it to k 24)"))
+  else
+    say(string("OTHER (the line above)"))
+
+PRI arm_k() | bCtl, bPos, bNeg, iIdx, rB, kZ0, kIN, bAlk, bBr
+' Arm K: busy at k 2, 4..24 after a WYPIN, IDLE, MID and DRAIN; the legs, the control, D2, the verdicts, the
+' sub-readings.
+'
+
+' Local Variables:
+' @local bCtl - the control held
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+' @local iIdx - row within a group
+' @local rB - a BASE_8 row
+' @local kZ0 - the first k at which IDLE's Z reads the word
+' @local kIN - the first k at which TP's IN reads 1
+' @local bAlk - IDLE equals BASE_8 at k 20..24
+' @local bBr - a first k bracketed by two reads of the window (printed)
+
+  say(string(" "))
+  ln_s(string("ARM K  VO-J-189: RDPIN WC (busy) at k = 2, 4..24 clocks after a WYPIN's issue, P4 at 8 clocks a bit"))
+  ln_s(string(" (k 1 and 3 cannot be issued by this engine: the WYPIN takes 2 clocks, every instruction between"))
+  say(string(" at least 2; they stay open)"))
+  k_line(string("IDLE busy"), KG_I8)
+  k_line(string("TWIN busy"), KG_T8)
+  k_line(string("MID busy"), KG_MID)
+  k_line(string("TP P4 IN"), KG_TP)
+  k_line(string("DRAIN busy"), KG_DR)
+  k_line(string("DRAIN TWIN busy"), KG_DT)
+  bCtl := leg(bK0 and bStampK and bStampG and bStampSw, {
+}   string("control: K0, K-STAMP (every K row's read k clocks after its WYPIN; the sweeps)"))
+  rB := sw_row(SW_B8, K_POS - K_LO)
+  bPos := agree(rB, RS_C) and rv(rB, RS_C) == 1 and agree(R_KPOS, RK_C) and rv(R_KPOS, RK_C) == 1
+  ln_kc(string("  KPOS busy at k 40"), R_KPOS, RK_C)
+  ln_kc(string(" ; BASE_8 C at k 40 (the basis)"), rB, RS_C)
+  ln_out()
+  bPos := leg(bPos, string("+ leg: KPOS reads busy 1 at k 40 where BASE_8 reads C 1, every run"))
+  rB := sw_row(SW_B8, K_NEG - K_LO)
+  bNeg := agree(rB, RS_C) and rv(rB, RS_C) == 0 and agree(R_KNEG, RK_C) and rv(R_KNEG, RK_C) == 0
+  ln_kc(string("  KNEG busy at k 200"), R_KNEG, RK_C)
+  ln_kc(string(" ; BASE_8 C at k 200 (the basis)"), rB, RS_C)
+  ln_out()
+  bNeg := leg(bNeg, string("- leg: KNEG reads busy 0 at k 200 where BASE_8 reads C 0, every run"))
+  ln_s(string("  D2 IDLE: pre-read busy 0 in every IDLE row and run: "))
+  ln_yn(k_pre(KG_I8, 0))
+  ln_s(string(" ; D2 MID: pre-read busy 1 in every MID row and run: "))
+  ln_yn(k_pre(KG_MID, 1))
+  ln_s(string(" ; D2 DRAIN: the last poll read busy 0 in every DRAIN row and run: "))
+  ln_yn(k_pre(KG_DR, 0))
+  ln_s(string(" ; twin rows read their group's level at every k, every run: IDLE "))
+  ln_yn(k_twin_ok(KG_I8, KG_T8))
+  ln_s(string(", DRAIN "))
+  ln_yn(k_twin_ok(KG_DR, KG_DT))
+  ln_out()
+  k_idle_verdict(string("VO-J-189 K IDLE"), KG_I8, KG_T8, bCtl and bPos and bNeg)
+  k_idle_verdict(string("VO-J-189 K DRAIN"), KG_DR, KG_DT, bCtl and bPos and bNeg)
+  verdict_of(string("VO-J-189 K MID"))
+  if bCtl == FALSE or bPos == FALSE or bNeg == FALSE
+    say(string("NO VERDICT - a leg or control failed (lines above)"))
+  elseif k_alike(KG_MID) == FALSE
+    say(string("INCONCLUSIVE - a MID row's busy differs between runs (marked * above)"))
+  elseif k_pre(KG_MID, 1) == FALSE
+    say(string("INCONCLUSIVE - D2 not shown: busy did not read 1 before the swept WYPIN in every MID row and run"))
+  elseif k_first1(KG_MID) == 0
+    say(string("NO-CLEAR-READ-IN-K-2..24 (busy 1 at every k 2, 4..24 after the second WYPIN, a word shifting)"))
+  else
+    ln_s(string("CLEAR-READ (busy 0 at k"))
+    repeat iIdx from 0 to KN - 1
+      if rv(k_r(KG_MID, iIdx), RK_C) == 0
+        ln_kd(string(" "), k_of(iIdx))
+    say(string(" after the second WYPIN, a word shifting)"))
+  ln_s(string("  sub-readings (printed only): k 5 (SD:4707's example) "))
+  if rv(k_r(KG_I8, 2), RK_C) == 1
+    ln_s(string("BUSY-AT-5"))
+  else
+    ln_s(string("CLEAR-AT-5"))
+  if agree(k_r(KG_I8, 2), RK_C) == FALSE
+    ln_c("*")
+  bAlk := TRUE
+  repeat iIdx from K_LO - 3 to KN - 1
+    rB := sw_row(SW_B8, k_of(iIdx) - K_LO)
+    bAlk &= agree(rB, RS_C) and agree(rB, RS_Z)
+    bAlk &= agree(k_r(KG_I8, iIdx), RK_C) and agree(k_r(KG_I8, iIdx), RK_Z)
+    bAlk &= rv(rB, RS_C) == rv(k_r(KG_I8, iIdx), RK_C) and rv(rB, RS_Z) == rv(k_r(KG_I8, iIdx), RK_Z)
+  ln_s(string(" ; IDLE against BASE_8 at k 20..24 (busy and Z) "))
+  if bAlk
+    ln_s(string("ALIKE"))
+  else
+    ln_s(string("DIFFER"))
+  ln_out()
+  ln_s(string("    IDLE Z at k 2, 4..24:"))
+  repeat iIdx from 0 to KN - 1
+    ln_hc(string(" "), k_r(KG_I8, iIdx), RK_Z)
+  ln_out()
+  kZ0, bBr := kz_pre(KG_I8, RK_Z, RK_PREZ, W_BASE)
+  kIN, bBr := kz_pre(KG_TP, RK_C, RK_PRIN, 1)
+  ln_kd(string("    RDPIN against TESTP on SD:4701's step: kZ0 (the first k whose Z reads the word) "), kZ0)
+  ln_kd(string(" ; kIN (the first k whose TESTP reads IN 1) "), kIN)
+  ln_s(string(" ; "))
+  if kZ0 < 0 or kIN < 0
+    ln_s(string("NOT-READ"))
+  elseif kZ0 == kIN
+    ln_s(string("SAME-K"))
+  elseif kZ0 > kIN
+    ln_kd(string("Z-LATER by "), kZ0 - kIN)
+  else
+    ln_kd(string("Z-EARLIER by "), kIN - kZ0)
+  ln_out()
+
+{ ENGINE -- one row's run in a fresh cog; PTRA = @blk on entry.
+  Pins P4 and P5 only.  No debug() here (DEBUG_COGS excludes this cog anyway).
+  Reads BK_KIND .. BK_ADDR in one block through a register pointer; writes BK_C .. BK_PRIN in one block,
+  then BK_DONE last, then stops itself.  It writes no hub word before the capture.  WRFAST is the last hub
+  instruction before the timed section; from the first WAITCT1 (T0) every step is a cog-RAM instruction at a
+  CT1 target, so XINIT, the enables and the command stand at fixed clocks from one another in every run.
+  The kind's branch is taken before the command's WAITCT1, and each kind's command follows that WAITCT1 and
+  a WAITX, so the WYPIN of a sweep, a word row and a K row, and the STEP DRVH, issue on the same clock from
+  T0.  A DRAIN row (KIND_KD) has no command target: its first word follows the branch, its swept word the
+  busy poll, and its read is counted from a GETCT two clocks before that WYPIN.  Conditional instructions
+  take their clocks whether or not they execute (SD:286).  The result
+  registers are DAT longs of 0, so every COGINIT loads them as 0.
+}
+DAT             org     0               ' ---- Engine ----
+engine          mov     p_, ptra                ' the block pointer in a register: SETQ drops a PTRA[index] (SD:3283)
+                add     p_, #BK_KIND * 4
+                setq    #PAR_N - 1
+                rdlong  kind_, p_               ' the row's parameters, BK_KIND .. BK_ADDR
+
+                ' SET UP: both pins in reset while configured; P4's DIR raised before any WYPIN
+                dirl    #PIN_TX
+                dirl    #PIN_RX
+                wrpin   p5w_, #PIN_RX
+                wxpin   p5x_, #PIN_RX
+                wrpin   txw_, #PIN_TX
+                wxpin   txx_, #PIN_TX
+                setxfrq nco_
+                wrfast  #0, addr_
+                mov     p_, ptra
+                add     p_, #BK_C * 4
+
+                ' TIMED: CT1 targets from T0
+                getct   t0_
+                add     t0_, #LEAD0_CLKS
+                mov     t_, t0_
+                addct1  t_, #0
+                waitct1
+                xinit   cap_, #0                ' T0: 512 samples of P4's and P5's IN, one per clock
+                mov     t_, t0_
+                add     t_, #EN_CLKS
+                addct1  t_, #0
+                waitct1
+                cmp     kind_, #KIND_STEP       wz
+        if_z    drvl    #PIN_TX                 ' STEP: P4 plain, driven low
+        if_nz   dirh    #PIN_TX                 ' otherwise P4's transmitter leaves reset
+                mov     t_, t0_
+                add     t_, #RX_CLKS
+                addct1  t_, #0
+                waitct1
+                cmp     p5d_, #0                wz
+        if_nz   dirh    #PIN_RX                 ' receiver rows: P5's receiver leaves reset
+                mov     tgw_, t0_
+                add     tgw_, #W_CLKS           ' T_W
+                mov     t_, tgw_
+                cmp     kind_, #KIND_STEP       wz
+        if_z    add     t_, k_                  ' STEP: the target is T_W + k
+                mov     trd_, tgw_
+                add     trd_, #2
+                add     trd_, k_                ' SWEEP: the RDPIN's target, T_W + 2 + k
+                addct1  t_, #0
+                ' K rows reach their sub-path's WAITCT1 before T_W.  From the RX WAITCT1's next instruction
+                ' (T0 + 36 + c; c <= 4, since a GETCT three instructions after a WAITCT1 reads its target + 8,
+                ' the earlier rig's WYPIN stamp): 13 instructions to here and the 4 pre-reads, 34 clocks; the
+                ' chain, at most 5 CMPs and 5 cancelled JMPs (2 clocks each, SD:286) and one taken JMP (4),
+                ' 24 clocks: the WAITCT1 starts by T0 + 94 + c, before T_W = T0 + 104.  Were it later, the
+                ' WAITCT1 would end at once (SD:2137) and the K-STAMP of that row would fail.
+                cmp     kind_, #KIND_K          wz
+        if_nz   jmp     #.notk
+                rqpin   prez_, #PIN_TX  wc      ' K rows, before T_W: the pre-read (quiet), busy and Z
+                wrc     pre_
+                testp   #PIN_TX         wc      ' and P4's IN
+                wrc     prin_
+                cmp     ksub_, #KS_RD2  wz      ' to the K row's sub-path
+        if_z    jmp     #.k_rd2
+                cmp     ksub_, #KS_RDK  wz
+        if_z    jmp     #.k_rdk
+                cmp     ksub_, #KS_TP2  wz
+        if_z    jmp     #.k_tp2
+                cmp     ksub_, #KS_TPK  wz
+        if_z    jmp     #.k_tpk
+                cmp     ksub_, #KS_MD2  wz
+        if_z    jmp     #.k_md2
+                jmp     #.k_mdk
+.notk           cmp     kind_, #KIND_SWEEP      wz
+        if_z    jmp     #.sweep
+                cmp     kind_, #KIND_WORDS      wz
+        if_z    jmp     #.words
+                cmp     kind_, #KIND_KD         wz
+        if_z    jmp     #.kdrain
+
+.step           waitx   rl_                     ' release twin: its wait entered one clock later
+                waitct1
+                waitx   #0
+                drvh    #PIN_TX                 ' the STEP edge: on the WYPIN's clock when k = 0
+                jmp     #.tail
+
+.sweep          waitct1
+                waitx   twn_                    ' twin: one clock more before the WYPIN
+                wypin   w1_, #PIN_TX            ' the word
+                getct   sw_
+                waitx   rl_                     ' release twin: one clock more before the RDPIN's wait
+                addct1  trd_, #0
+                waitct1
+                rdpin   z_, #PIN_TX             wc
+                getct   st_
+                wrc     c_                      ' busy (SD:4707)
+                sub     st_, trd_
+                sub     sw_, tgw_
+                jmp     #.tail
+
+.words          waitct1
+                waitx   #0
+                wypin   w1_, #PIN_TX            ' X: the first word
+                getct   sw_                     ' X+2
+                waitx   #16                     ' X+4
+                testp   #PIN_TX                 wc      ' X+22: P4's IN (not reported; keeps the clocks)
+                wrc     ra_
+                cmp     nw_, #2                 wc
+        if_nc   wypin   w2_, #PIN_TX            ' X+28: the second word
+                waitx   #16                     ' X+30
+                rqpin   tmp_, #PIN_TX           wc      ' X+48: busy (not reported; keeps the clocks)
+                wrc     rbz_
+                testp   #PIN_TX                 wc      ' X+52: P4's IN (not reported; keeps the clocks)
+                wrc     rb_
+                waitx   #2                      ' X+56: 4 clocks where the earlier rig's third WYPIN stood
+                waitx   #50                     ' X+60
+                testp   #PIN_TX                 wc      ' X+112: P4's IN
+                wrc     rc_
+                cmp     mid_, #MID_RQ           wz
+        if_z    rqpin   zm_, #PIN_RX            ' X+118: the quiet mid read
+                cmp     mid_, #MID_RD           wz
+        if_z    rdpin   zm_, #PIN_RX            ' X+122: the acknowledging mid read
+                cmp     mid_, #MID_AK           wz
+        if_z    akpin   #PIN_RX                 ' X+126: an acknowledge, no read
+                waitx   #182                    ' X+128
+                testp   #PIN_RX                 wc      ' X+312: P5's IN
+                wrc     in5_
+                rqpin   tmp_, #PIN_TX           wc      ' X+316: busy
+                wrc     te_
+                cmp     mid_, #MID_NONE         wz
+        if_nz   rdpin   ze_, #PIN_RX            ' X+322: the end read (receiver rows)
+                sub     sw_, tgw_
+                jmp     #.tail
+
+.kdrain         wypin   w1_, #PIN_TX            ' DRAIN rows: a first word (no CT target: k is counted from
+                mov     tmp_, #DR_POLLS         ' the swept WYPIN by the GETCT pair around it)
+.drpoll         rqpin   prez_, #PIN_TX  wc      ' busy, polled (quiet) until it reads 0, at most DR_POLLS times
+        if_c    djnz    tmp_, #.drpoll
+                wrc     pre_                    ' 0: busy read clear before the swept word (D2)
+                waitx   twn_                    ' twin: one clock more before the swept word
+                testp   #PIN_TX         wc      ' P4's IN before the swept word
+                wrc     prin_
+                cmp     ksub_, #KS_RD2  wz
+        if_z    jmp     #.dr2
+                getct   sw_
+                wypin   w2_, #PIN_TX            ' X = sw_ + 2
+                waitx   k_                      ' X+2: 2 + (k - 4) clocks (CSV:290)
+                rdpin   z_, #PIN_TX     wc      ' X+k
+                getct   st_                     ' X+k+2 = sw_ + k + 4
+                jmp     #.drend
+.dr2            getct   sw_
+                wypin   w2_, #PIN_TX            ' X = sw_ + 2
+                rdpin   z_, #PIN_TX     wc      ' X+2
+                getct   st_                     ' sw_ + 6
+.drend          wrc     c_
+                sub     st_, sw_                ' k + DR_ST
+                jmp     #.tail
+
+.k_rd2          waitct1                         ' T_W
+                waitx   twn_                    ' 2 clocks (3 in TWIN), as before a sweep's WYPIN
+                wypin   w2_, #PIN_TX            ' X: the swept word, on the sweeps' WYPIN clock
+                rdpin   z_, #PIN_TX     wc      ' X+2: busy (SD:4707)
+                getct   st_                     ' X+4
+                jmp     #.kend
+.k_rdk          waitct1
+                waitx   twn_
+                wypin   w2_, #PIN_TX            ' X
+                waitx   k_                      ' X+2: 2 + (k - 4) clocks (CSV:290)
+                rdpin   z_, #PIN_TX     wc      ' X+k
+                getct   st_                     ' X+k+2
+                jmp     #.kend
+.k_tp2          waitct1
+                waitx   twn_
+                wypin   w2_, #PIN_TX
+                testp   #PIN_TX         wc      ' X+2: P4's IN
+                getct   st_
+                jmp     #.kend
+.k_tpk          waitct1
+                waitx   twn_
+                wypin   w2_, #PIN_TX
+                waitx   k_
+                testp   #PIN_TX         wc      ' X+k: P4's IN
+                getct   st_
+                jmp     #.kend
+.k_md2          waitct1
+                waitx   twn_
+                wypin   w1_, #PIN_TX            ' X1: the word shifting when the swept word is written
+                waitx   #MID_W                  ' X1+2
+                rqpin   prez_, #PIN_TX  wc      ' X1+32: the pre-read (quiet), busy and Z
+                wrc     pre_
+                testp   #PIN_TX         wc      ' X1+36: P4's IN
+                wrc     prin_
+                wypin   w2_, #PIN_TX            ' X1+MID_OFF = X: the swept word
+                rdpin   z_, #PIN_TX     wc      ' X+2
+                getct   st_
+                jmp     #.kend
+.k_mdk          waitct1
+                waitx   twn_
+                wypin   w1_, #PIN_TX
+                waitx   #MID_W
+                rqpin   prez_, #PIN_TX  wc
+                wrc     pre_
+                testp   #PIN_TX         wc
+                wrc     prin_
+                wypin   w2_, #PIN_TX            ' X
+                waitx   k_
+                rdpin   z_, #PIN_TX     wc      ' X+k
+                getct   st_
+.kend           wrc     c_                      ' busy, or P4's IN in TP rows
+                sub     st_, tgw_               ' the sweeps' WYPIN stamp + k (+1 TWIN, + MID_OFF MID)
+
+.tail           mov     t_, t0_
+                add     t_, tail_
+                addct1  t_, #0
+                waitct1                         ' T0 + 600
+                pollxfi                         wc
+                wrc     xfi_                    ' the capture ran out
+                waitx   drain_
+                xstop
+                mov     tmp_, ptra
+                add     tmp_, #BK_PTR * 4
+                wrlong  addr_, tmp_             ' the WRFAST pointer register as this engine saw it
+                wrlong  #3, ptra                ' stage 3: the streamer stopped
+
+                ' RELEASE: both pins into reset and back to normal mode
+                dirl    #PIN_TX
+                dirl    #PIN_RX
+                wrpin   #0, #PIN_TX
+                wrpin   #0, #PIN_RX
+                wrlong  #4, ptra                ' stage 4: the pins released
+
+                setq    #RES_N - 1
+                wrlong  c_, p_                  ' the results, BK_C .. BK_PRIN
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   id_
+                cogstop id_
+
+cap_            long    CAP_WORD
+nco_            long    NCO_RATE
+tail_           long    TAIL_CLKS
+drain_          long    DRAIN_CLKS
+c_              long    0               ' results, in BK_C .. BK_PRIN order
+z_              long    0
+st_             long    0
+sw_             long    0
+xfi_            long    0
+ra_             long    0
+rb_             long    0
+rbz_            long    0
+rc_             long    0
+zm_             long    0
+ze_             long    0
+te_             long    0
+in5_            long    0
+pre_            long    0
+prez_           long    0
+prin_           long    0
+
+kind_           res     1               ' parameters, in BK_KIND .. BK_ADDR order
+k_              res     1
+twn_            res     1
+rl_             res     1
+txw_            res     1
+txx_            res     1
+w1_             res     1
+w2_             res     1
+nw_             res     1
+p5w_            res     1
+p5x_            res     1
+p5d_            res     1
+mid_            res     1
+ksub_           res     1
+addr_           res     1
+t0_             res     1
+t_              res     1
+tgw_            res     1
+trd_            res     1
+p_              res     1
+tmp_            res     1
+id_             res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

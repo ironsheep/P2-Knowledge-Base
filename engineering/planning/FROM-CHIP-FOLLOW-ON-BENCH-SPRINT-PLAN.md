@@ -164,8 +164,10 @@ mode family, and risk. Programs continue the campaign's numbering from BV-16; th
 | BV-25 adc-fresh | P20–P23 | **First after the power-cycle.** VO-J-179 (are the integrators cleared by DIRL, WRPIN #0, a fresh cog: first use of the pin after power-up, then each clearing act); VO-J-192 (what the ADC modes hold in reset, fresh and after a run); then VO-J-190 (period wrap at 512 in SINC2 filtering and SINC3); VO-J-195 (raw mode C against Z[31] at GIO, VIO and a DAC mid-level, three loads) | BV-12 arms S, D, Y, C `test-bv-12-adc-internal.spin2:2282-2489`, `:2051-2281`, `:1550-1643`, `:2574-end` |
 | BV-26 nodebug | no bench pin; **P62** (the PropPlug's receive line) driven as a `P_ASYNC_TX` smart pin to report (allowed, Resolved) | Built **without** `-d` (§2). VO-J-184 (LOCKNEW failure D with no debugger holding lock 15: all 16 taken, then a 17th WC with D preset `$5A5A_0B0B`; and 0..14 taken, 15 taken by another cog) | BV-03 arm D `:1478-1587`; plain-serial reporter `campaigns/2026-09-p2-errata-predictions/tests/test-so109-conditional-brk-breaks.spin2:259-262`, `:1092-` (P62, 2,000,000 baud, `P_ASYNC_TX`) |
 | BV-26-0 nodebug-canary | P62 only, as BV-26 | Prints `=== END ===` by plain serial and nothing else: proves the headless log carries plain serial at `-b` before BV-26's arms depend on it (§4) | as BV-26 |
+| BV-27 adc-reset-z (re-run sitting, added 2026-12-19) | P24–P26, P28–P30 | VO-J-192's open part: does reset clear an ADC pin's Z, hold it, or leave it updating (BV-25 arm R could not tell: constant input, stopped clock, or an input gated by the pin's own DIR). The input and the clock come from neighbour pins that stay driven in reset; two pin groups | BV-25's header contract, helpers and engine hand-off |
 
-Pins P18, P19 and P24–P31 stay unused as spare. Every bench pin is in P4–P23; the one pin above P31 any program
+In the first sitting pins P18, P19 and P24–P31 stayed unused; the re-run sitting uses P4, P5, P7–P9 again and BV-27's
+six. The one pin above P31 any program
 touches is P62, in BV-26 and BV-26-0 only, as the report line every `-d` program's debugger already drives.
 **Verify.** *Normal:* each of the 24 rows maps to an arm of exactly one program (VO-J-175 struck, Resolved);
 every program compiles clean with its build mode, `.bin` and `DEBUG data` sizes recorded; each has its READY rig
