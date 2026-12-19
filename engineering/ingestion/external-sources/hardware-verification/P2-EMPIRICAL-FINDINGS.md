@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-391`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-403`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -6188,6 +6188,166 @@ Common to this section: Rev C P2 Edge, one board (N = 1; operator facts, the log
 *Status:* accepted
 *How proven:* `BV-26.md` §3; `BV-26-second-read.md` §2; log L35-L191.
 *Result:* `VERDICT VO-J-184 over the arms (WC form): D-F IN EVERY STATE`.
+
+## 2026-12 from-Chip follow-on bench — smart-pin programs (silicon, 2026-12-19, VO-J-151, -177, -181, -182, -186, -188, -189, -191, -193, -194, -196)
+
+Common to this section: as the previous section's note (board, clock, tools, the sitting, the byte-identical rebuilds, the banner and the line counts), except that pins are driven. Nothing is attached to any pin. Pad levels are read by a neighbour pin through its relative input selection, captured by the streamer at one sample a clock; each program first proves that path (first edges step 1 per clock, the release twin returns to 0) and no arm is read if the proof fails. "Twin +1, release 0" means the same row with its event one clock later moved every edge by one, and the row repeated after it moved none. Sources in `campaigns/2026-12-from-chip-follow-on/tests/` at commits `f117af9a` (BV-20, BV-22, BV-24) and `83d6a7fb` (BV-21, BV-23).
+
+### EF-391 · In async serial receive (`%11111`) a second 8-bit word that arrived before the first was acknowledged replaced it: `RDPIN` after both returned the second word in Z[31:24] — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11111-async-serial-receive.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent: SD:4725-4740 says the shifter is captured into Z and IN raised, and states nothing of a word not yet read.
+*Applicability:* section note; `test-bv-20-async-2` `.bin` 36,119 bytes SHA-256 `b63d6f9a60b3cb1f68637afb2701888fe57fbde28c8381ce81934298832e8572`, log `headless_261219-132623`, arm V; P4 sends (`%11110`), P5 receives.
+*Coverage:* `$55` then `$33`, gapless, 8 bits, 8 clocks a bit; a quiet read (`RQPIN`) between the words returned `$55`, the read after both `$33`. An acknowledging read, or an `AKPIN`, between the words gave the same last value. Read on Z[31:24] only; Z[23:0] differs between runs and is not claimed. **not tested:** other rates, gaps and word sizes; three words; a row with no read of any kind between the two; whether any flag shows the loss.
+*Controls:* one word alone leaves `$55`; the two-word row with an acknowledging read gives `$55` then `$33`; the transmitter idle before and after.
+*Support:* repeated (3 runs, the top byte identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation OVERWRITES · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-20.md` §2; `BV-20-second-read.md` §1; log L80-L91.
+*Result:* `VERDICT VO-J-151 V: OVERWRITES`.
+
+### EF-392 · Async serial transmit (`%11110`): after a `WYPIN` to a pin that had sent nothing since its `DIRH`, `RDPIN WC` issued 2 and 4 clocks later read busy 0 and from 5 clocks on read busy 1; after a word whose busy had been polled clear, it read busy 1 from 2 clocks on — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml` (`:44`); `architecture/smart-pins/smart-pin-11111-async-serial-receive.yaml` (`:244`).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* consistent with SD:4707-4712, whose example (`WYPIN`, `WAITX #1`, `RDPIN WC`) polls 5 clocks after the `WYPIN` and reads busy here; silent on an earlier poll. The served "can be polled starting three clocks after the WYPIN" does not name the gap it counts; a poll issued 2 or 4 clocks after the first word's `WYPIN` reads "not busy".
+*Applicability:* as EF-391, arm K.
+*Coverage:* clocks from the `WYPIN`'s issue to the `RDPIN`'s, k = 2 and 4..24; word `$55`, 8 clocks a bit; with a word already shifting, busy 1 at every k. **not tested:** k = 1 and 3 (this engine cannot issue them); other rates and words; `RQPIN`. Why the first word and a later word differ at k 2 and 4 is not explained.
+*Controls:* k 40 reads busy 1 and k 200 busy 0; busy before the `WYPIN` 0 (idle), 1 (shifting), 0 (drained); twin rows equal.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation CLEAR-THEN-BUSY (idle), BUSY-FROM-K2 (drained), NO-CLEAR-READ (shifting) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-20.md` §4; `BV-20-second-read.md` §3; log L134-L148.
+*Result:* `VERDICT VO-J-189 K IDLE: CLEAR-THEN-BUSY (busy 0 below k 5 and 1 from it to k 24)`; `K DRAIN: BUSY-FROM-K2`.
+
+### EF-393 · Transition output (`%00101`) set up by `WRPIN` with DIR already high did not start repeatably: its first pad edge depended on the mode the pin had run before, and after an NCO run it came one clock after the `WRPIN` itself, before any `WYPIN` — `CONFIRMED`
+*KB:* `language/pasm2/wrpin.yaml` (`:25`, `:78`); `architecture/smart_pins.yaml` (`:37`, `:109`); `architecture/smart-pins/smart-pin-00101-transition-output.yaml`.
+*Kind:* characterization · conformance
+*Relation to the documents:* agrees with SD:3856 ("unpredictable") and with the rule to configure while DIR is low (SD:3854).
+*Applicability:* section note; `test-bv-21-output-timing-2` `.bin` 31,467 bytes SHA-256 `697337f8d6df5717c250828bd98f5da92852dcc6da8f83766007afac4ed59030`, log `headless_261219-132635`, arm G; P8, read by P9.
+*Coverage:* X = 3, 4, 8, 12, Y = 1, `WXPIN` before and after the `WRPIN`, `WYPIN` at 1 to 12 offsets; pin history: the engine's own transition rows, and an NCO run followed by `WRPIN #0` and `DIRL`. After the NCO run the first edge was at sample 72 (the `WRPIN`'s own pad sample is 71, the earliest `WYPIN`'s 103) in every row. After transition rows only, the first edge also differed between offsets or runs at `WXPIN`-before X 8 and `WXPIN`-after X 4, 8, 12. **not shown:** what the later edges are, and why 72. **not tested:** other modes and Y.
+*Controls:* the same trains started by `DIRH` reproduce EF-333's grid and are identical after both histories; pad low before each `WRPIN`; capture control held.
+*Support:* repeated (3 runs per row); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation VARIES in 8 of 8 cells · conformance agrees with SD:3856
+*Status:* accepted
+*How proven:* `BV-21.md` §2; `BV-21-second-read.md` §1; log L50-L106.
+*Result:* eight `VERDICT VO-J-182 … VARIES` lines.
+
+### EF-394 · Pulse/cycle (`%00100`) and transition (`%00101`) outputs torn down by `DIRL` or `WRPIN #0` as soon as a `TESTP` loop saw IN rise lost no pad edge, and every pulse kept its full high time — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml` (`:38`, `:71`); `architecture/smart-pins/smart-pin-00101-transition-output.yaml` (`:37`, `:53-54`, `:102-103`).
+*Kind:* characterization
+*Relation to the documents:* silent. IN reads high before the last pad edge is read (EF-332, EF-335); this entry shows the served completion loops are still safe at the speed run.
+*Applicability:* as EF-393, arm I.
+*Coverage:* X = 8 and 16, Y = 1 and 3, both acts, a loop of `TESTP` and `DJNZ` (6 clocks a pass). Pulse highs 8, 24, 16 and 48 clocks, as without the act. For transitions every edge stayed at its place and the act then ended the last level 8 to 14 clocks after its edge. **limit:** in no row did the act reach the pad before the last edge, so an act fast enough to cut it was not reached and may exist. **not tested:** an act from an event or another cog; other X.
+*Controls:* each train run without the act; no edge without a `WYPIN`; twin +1, release 0.
+*Support:* repeated (3 runs); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation LAST-EDGE-COMPLETE for pulse/cycle (8 of 8) and transition X 8 (4 of 4); LAST-EDGE-CUT for transition X 16 (4 of 4), which by its rule means the last level was shorter than X, not that an edge was missing · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-21.md` §3; `BV-21-second-read.md` §2; log L116-L194.
+*Result:* transition X 16 Y 3: `C 104 120 136`, with `DIRL` a fall at 146; pulse X 16 Y 3: `104 152` in all three rows.
+
+### EF-395 · `RQPIN` and `RDPIN` of a pulse/cycle pin (`%00100`) returned Z = 0 and C = 0 at every point read from 6 to 48 clocks and at 400 clocks after the `WYPIN`, during and after the train — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml` (`:36`).
+*Kind:* characterization
+*Relation to the documents:* silent: no document gives a result value for this mode.
+*Applicability:* as EF-393, arm Z.
+*Coverage:* X[15:0]/X[31:16]/Y: 3/2/3, 8/0/1, 8/0/3; both read instructions; reads to 27 clocks for the first shape. A fourth shape (3/2/1) is void: the rig left a value in Z from a row before it. **not tested:** that shape; other X and Y; Z before the first train (a value left by an earlier mode stays there, EF-399).
+*Controls:* the same read path returned a written `$5A5A_A5A5` from a repository pin; the train on the pad in every row; no edge without a `WYPIN`.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation ZERO in 6 of 6 valid cells; 2 cells NO VERDICT (control failed, rig) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-21.md` §4, §5; `BV-21-second-read.md` §3; log L197-L229.
+*Result:* six `VERDICT VO-J-194 … ZERO at p 1..23` lines.
+
+### EF-396 · PWM with Y = 0 is not a constant low when the frame count is 0 (65,536): sawtooth (`%01001`) put a 1-clock high on the pad at the end of each 65,536-clock frame, and triangle (`%01000`) a 1-clock high at the start and then a 2-clock high every 131,072 clocks; with frame 8 neither showed a high in 1,016 clocks — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-01001-pwm-sawtooth.yaml` (`:77`); `architecture/smart-pins/smart-pin-01000-pwm-triangle.yaml` (`:78-79`).
+*Kind:* characterization · conformance
+*Relation to the documents:* contradicts SD:4048 and SD:4065 ("a zero will always output a low") for a frame count of 0. Extends EF-339 (three highs counted over three sawtooth frames) with their places and lengths, and adds the triangle; agrees with EF-100 (a zero frame count acts as 65,536).
+*Applicability:* as EF-393, arm F.
+*Coverage:* base period 1. Sawtooth: 262,128 samples from `DIRH`, highs at 65,536, 131,072 and 196,608 clocks after the `DIRH`'s pad sample, none earlier. Triangle: 458,724 samples, four highs, the first 1 clock after the `DIRH`'s pad sample. **not tested:** other base periods; frame counts other than 0 and 8; Y = 0 written while the pin runs.
+*Controls:* Y = `$FFFF`, Y = 1 and Y = 4 rows put highs on the same lane to the end of the window; no high without `DIRH`; no sample lost or doubled at the joins between streamer commands; twin +1, release 0.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation ONE-PER-UPDATE (sawtooth, frame 0); triangle, frame 0, matched no pre-registered class (printed `OTHER`, its highs differ in length) and is recorded as values; NONE (frame 8, both) · conformance violates SD:4048, SD:4065 at frame 0, base 1
+*Status:* accepted
+*How proven:* `BV-21.md` §6; `BV-21-second-read.md` §4; log L232-L257.
+*Result:* sawtooth edges `65607 65608 131143 131144 196679 196680` (`DIRH` pad sample 71); triangle `72 73 131143 131145 262215 262217`.
+
+### EF-397 · PWM triangle (`%01000`) and sawtooth (`%01001`) pins with `TT` = `%00` (no `P_OE`) and DIR high put no edge on the pad, where the same words with `TT` = `%01` put 119 and 238 in the same window — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-01000-pwm-triangle.yaml`; `architecture/smart-pins/smart-pin-01001-pwm-sawtooth.yaml`; `architecture/smart_pins.yaml` (which modes need `P_OE`).
+*Kind:* conformance
+*Relation to the documents:* agrees with the `%TT` table ("x0 = output disabled, regardless of DIR", SD:3796) and SD:3858 for these two modes.
+*Applicability:* as EF-393, arm P.
+*Coverage:* base 1, frame 8, Y = 4, DIR high, 1,016 samples. **not shown:** whether the pad is released or held low; the arm shows no PWM edge. **not tested:** other smart modes; OUT high.
+*Controls:* the `TT` = `%01` rows on the same lane and window, edges to sample 1,020; plain toggles of the pin seen before and after; no edge without `DIRH`; twin +1, release 0.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation NO-DRIVE-AT-TT00, both modes · conformance satisfies SD:3796
+*Status:* accepted
+*How proven:* `BV-21.md` §7; `BV-21-second-read.md` §5; log L259-L268.
+*Result:* `P triangle lane 1: … U1 (TT %01) n 119 … R0 (TT %00) n 0 level at 8 0`; sawtooth `U1 n 238`, `R0 n 0`.
+
+### EF-398 · A `WRPIN` of the pin's own mode word (D[0] = 0, DIR high) to a smart pin whose IN is high acknowledged it as `AKPIN` does: IN read high 2 and 3 clocks after it and low at 4, 5 and 6, in long repository, pulse/cycle and NCO frequency — `CONFIRMED`
+*KB:* `language/pasm2/wrpin.yaml` (`:12-18`); `architecture/smart_pins.yaml`.
+*Kind:* conformance · boundary-map
+*Relation to the documents:* agrees with SD:3845 (a `WRPIN` acknowledges) and with the one-`NOP` example at SD:3847-3851, which polls 4 clocks after the `WRPIN`. Adds `WRPIN`, and the reading at 3 clocks, to EF-342.
+*Applicability:* section note; `test-bv-22-ack-and-survival` `.bin` 32,251 bytes SHA-256 `38d976a91941c8f6ece43ff557402f16faacbfa8baa51fc67fa5e53299f58d87`, log `headless_261219-132651`, arm W; P10.
+*Coverage:* clocks from the acknowledge's issue to the `TESTP`'s; 3 clocks is read by a second cog whose alignment to the first was shown on a plain pin. `AKPIN` rows beside them read the same and fell at the same capture sample. **not tested:** another mode's word (EF-393 shows a `WRPIN` with DIR high is not safe in general); other modes; DIR low; the pad during the `WRPIN`.
+*Controls:* an `AKPIN` 24 clocks before the poll reads low; an `RQPIN`, which does not acknowledge, leaves IN high; twin +1, release 0.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation LOW-AT-DOCUMENTED-POLL, all three modes; same as `AKPIN` · conformance satisfies SD:3845, SD:3847-3851
+*Status:* accepted
+*How proven:* `BV-22.md` §2; `BV-22-second-read.md` §1; log L54-L112.
+*Result:* `VERDICT VO-J-191 W long repository WRPIN own word $0000_0002: gap 2 HIGH, gap 3 HIGH, gap 4 LOW, gap 5 LOW, gap 6 LOW`, and the same for pulse/cycle and NCO frequency.
+
+### EF-399 · A smart pin's result, as `RQPIN` reads it, outlived the code that made it: it was still there after `DIRL`, `WRPIN #0`, the cog's stop and the start of the same or another cog, and after a change of mode until the new mode's first event — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml`; `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml`; `architecture/smart-pins/smart-pin-00110-nco-frequency.yaml`; `language/pasm2/rqpin.yaml`; `language/pasm2/rdpin.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent: SD:3856 says some state is reset while DIR is low and does not name the result. Extends EF-337 and EF-368 (kept across `DIRL`) to `WRPIN #0`, a cog stop, a new cog and a mode change; agrees with EF-345 (an NCO pin's result is the value loaded at the overflow).
+*Applicability:* as EF-398, arm S; P10.
+*Coverage:* long repository: `DIRL`, 2 ms with DIR low, `WRPIN #0`, cog stop then the same or another cog. NCO frequency: `WRPIN #0`, cog stop then another cog. The new cog's first act on the pin was the `RQPIN`, about 10,000 clocks after the last write. Repository to NCO and to pulse/cycle, read in the same cog: the old value until the first overflow or the train's end. A `WXPIN` with DIR low did not change the stored long (SD:3918). **not tested:** a stop with DIR high; other modes as the source; longer than 2 ms; a chip reset or power cycle; `PINCLEAR`; other pins; pulse/cycle across a cog stop (its value was 0, which shows nothing).
+*Controls:* each written value is different per run and case, so a leftover from another row would not match; a `WXPIN` with DIR high and an NCO overflow do change the result.
+*Support:* repeated (3 runs per case); every one of 150 cog-to-cog transitions with a non-zero value kept it; re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation KEPT in 10 of 11 units, KEPT-THROUGH-MODE-CHANGE for the `RQPIN` reading only, one leg NOT-DISTINCT · conformance satisfies SD:3918; otherwise not applicable
+*Status:* accepted
+*How proven:* `BV-22.md` §3; `BV-22-second-read.md` §2, §3; log L117-L191.
+*Result:* `VERDICT VO-J-177 S X2 repository, WRPIN #0, cog stop, a different new cog: KEPT - the reader found the writer's last value, every pass`, and the same for X1, X3 to X6.
+
+### EF-400 · `P_SYNC_IO` on a driving pin moved its pad edges 1 clock later, at 200 MHz and at a slower clock, for a plain output and for a transition smart output (`%00101`) alike; the smart pin's IN did not move — `CONFIRMED`
+*KB:* `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`P_SYNC_IO`); `architecture/io_pin_timing.yaml`; `architecture/smart_pins.yaml`.
+*Kind:* characterization · conformance
+*Relation to the documents:* agrees with the output flip-flop drawn in the Silicon Doc v35 p. 78 figure (Logic, Clocked); no document gives its cost in clocks or names a smart output. Places EF-364's clock (a pin that drives and reads itself) on the output side at 200 MHz.
+*Applicability:* section note; `test-bv-23-sync-io` `.bin` 31,335 bytes SHA-256 `29c1dc98823f521e0c3c4177c81fb726b831ced8e6fe5bb3eb5cd7eead8d4008`, log `headless_261219-132702`, arms D and T; P12 drives, P13 reads it through the adjacent-pin input.
+*Coverage:* every rise and fall 1 clock later with the bit on P12 only; transition X 8 at 8 `WYPIN` offsets and at the train's end. The slower clock is set to 10 MHz; a weak-drive rise-time control shows only that it is at least 4 times slower. **not tested:** other smart modes and X; DAC modes; other clocks; a part of a clock (edges are whole samples).
+*Controls:* the bit off again gives the first rows back; an untouched marker pin never moves; twin +1, release 0.
+*Support:* repeated (3 runs per row); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation LATER by 1 (D and T, adjacent route, both clocks); flag UNMOVED · conformance agrees with the drawn output register
+*Status:* accepted
+*How proven:* `BV-23.md` §2, §3; `BV-23-second-read.md` §1 to §3; log L45-L55, L75-L95, L114-L124, L144-L166.
+*Result:* `VERDICT VO-J-181 D (Adj route, P13: P12's output side) at 200 MHz: LATER by 1`, the same at 10 MHz, and the same for T.
+
+### EF-401 · `P_SYNC_IO` on a reading pin only moved what it read 1 clock later at a slower clock (10 MHz) and by nothing visible at 200 MHz, on the same route — `CONFIRMED`
+*KB:* `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`P_SYNC_IO`); `architecture/io_pin_timing.yaml`.
+*Kind:* characterization · conformance
+*Relation to the documents:* agrees with the input flip-flop drawn in the Silicon Doc v35 p. 78 and p. 79 figures (Clocked). Agrees with EF-362 (no shift at 200 MHz) and shows its zero was not a missing register.
+*Applicability:* as EF-400, arm I, with arms D and O beside it.
+*Coverage:* the bit on P13, reading P12 through the adjacent-pin input: 0 at 200 MHz, 1 at the slower clock. A pin that drives and reads itself with the bit: 1 and 2. A pin reading P12 by relative selection with the bit on itself: 0 at both, because that route carries P12's own read state. **reads as:** "not seen at 200 MHz", never "absent". **not tested:** the clocks between, so where the extra clock appears, and why, is not shown; Schmitt and comparator inputs.
+*Controls:* as EF-400; the same rows read 0 at one clock and 1 at the other.
+*Support:* repeated (3 runs per row); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation SAME-KNEE at 200 MHz, LATER by 1 at 10 MHz · conformance agrees with the drawn input register at the slower clock; not decided at 200 MHz
+*Status:* accepted
+*How proven:* `BV-23.md` §2 to §4; `BV-23-second-read.md` §1 to §3; log L56-L74, L96, L125-L143, L165.
+*Result:* `VERDICT VO-J-181 I (Adj route, P13: its own input side) at 200 MHz: SAME-KNEE: NO SHIFT SEEN AT 200 MHz`; at 10 MHz `LATER by 1`.
+
+### EF-402 · The `%10010` timeout (Y[2] = 1) raised IN every X + 1 clocks, not X, at X = 8, 16, 32 and 100, counted from the last timeout: an `AKPIN` in between did not restart it — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-10010-time-x-a-events.yaml` (`:34`).
+*Kind:* characterization · conformance
+*Relation to the documents:* contradicts SD:4193 read as a period ("IN is raised, a new timeout period of X clocks begins"); agrees that the new period begins at the timeout and not at the acknowledge. The documents do not say whether X counts the clock that raises IN. EF-350's 33 clocks at X 32 is the same figure.
+*Applicability:* section note; `test-bv-24-timeout` `.bin` 23,315 bytes SHA-256 `d7f1c1c653749e9f75fb435caecb322c493173c346195257aa59f3775cefa1ba`, log `headless_261219-132712`; P16, its A input P17 held low.
+*Coverage:* two periods in a row: 9, 17, 33, 101 clocks each. `AKPIN` at six points in the interval, the nearest 5 to 11 clocks before the next rise, and a second one 1 to 24 clocks after a rise, moved no rise. The first rise comes X + 4 clocks after the `DIRH` target and is not a period. **not tested:** an acknowledge on the timeout's own clock; `RDPIN` and the other acknowledges; A events arriving; other X and Y[1:0]; a timeout left unacknowledged (IN stays high, so nothing shows).
+*Controls:* IN lowered 2 clocks after every acknowledge's target; no rise with A high; capture control held; twin +1, release 0 at every edge.
+*Support:* repeated (3 runs per row); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation AT-LAST-TIMEOUT; PERIOD-OFFSET, offset 1, at all four X · conformance violates SD:4193 read as a rise-to-rise period of X
+*Status:* accepted
+*How proven:* `BV-24.md` §2, §3; `BV-24-second-read.md` §1 to §3; log L42-L128.
+*Result:* `VERDICT VO-J-193 X 8 PERIOD: PERIOD-OFFSET (r2 - r1 = r3 - r2 = 9 …)`, with 17, 33 and 101 at X 16, 32, 100.
 
 ## Open / pending empirical questions
 
