@@ -126,8 +126,11 @@ engineering/ingestion/external-sources/hardware-verification/
   VERIFICATION-OPPORTUNITIES.md  # the "could-verify" register — proofs we COULD get (jumper-only queue + external-hw catalog)
   campaigns/
     <YYYY-MM-topic>/
-      README.md              # campaign scope, rig, tooling, test roster + verdicts
+      README.md              # campaign scope, rig, tooling, test roster + verdicts or entries
       tests/                 # the .spin2 stimulus programs (tracked)
+      analysis/              # first and second reads of the logs, where a campaign keeps them (2026-12 on)
+      rig-review/            # the review of each program before its run (2026-12 on)
+    2026-12-from-chip-bench/bench/  # the unattended bench runner, shared by later campaigns (its README)
 ```
 
 ## Conventions

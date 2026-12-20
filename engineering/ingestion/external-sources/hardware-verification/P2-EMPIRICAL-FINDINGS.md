@@ -34,7 +34,7 @@ the entry. Each accepted entry's record fields, and any later status, are in
 > test, *we* ran it, so its rig, its scope and its failure modes are ours to answer for. An
 > `XF` entry names whose bench it was and carries that project's own scope statement verbatim.
 
-**Campaigns:** [2026-06 — DEBUG windows & smart pins](campaigns/2026-06-debug-windows-and-smart-pins/README.md) · [2026-08 — manual corrections](campaigns/2026-08-manual-corrections/README.md) · [2026-09 — P2 errata predictions](campaigns/2026-09-p2-errata-predictions/README.md) · [2026-10 — KB findings](campaigns/2026-10-kb-findings/README.md) · [2026-10 — P2KB close-out, bench round 1](campaigns/2026-10-p2kb-close-out/README.md) · [2026-11 — KB contract gaps](campaigns/2026-11-kb-contract-gaps/RESULTS.md)
+**Campaigns:** [2026-06 — DEBUG windows & smart pins](campaigns/2026-06-debug-windows-and-smart-pins/README.md) · [2026-08 — manual corrections](campaigns/2026-08-manual-corrections/README.md) · [2026-09 — P2 errata predictions](campaigns/2026-09-p2-errata-predictions/README.md) · [2026-10 — KB findings](campaigns/2026-10-kb-findings/README.md) · [2026-10 — P2KB close-out, bench round 1](campaigns/2026-10-p2kb-close-out/README.md) · [2026-11 — KB contract gaps](campaigns/2026-11-kb-contract-gaps/RESULTS.md) · [2026-11 — evidence trust](campaigns/2026-11-evidence-trust/README.md) · [2026-12 — from-Chip bench](campaigns/2026-12-from-chip-bench/README.md) · [2026-12 — from-Chip follow-on](campaigns/2026-12-from-chip-follow-on/README.md)
 
 ---
 

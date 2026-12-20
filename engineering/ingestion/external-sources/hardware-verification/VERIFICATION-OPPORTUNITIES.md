@@ -390,6 +390,7 @@ with its benefit** (here). That is the whole point — no could-verify is lost.
 
 **The flip ships with the acceptance.** The commit that accepts an EF (or XF) citing a VO id
 also changes that row's Status to `DONE → EF-NNN`. A row left reading PLANNED after its
-entries landed looks like open work and gets planned again. VO-J-080, -081, -082, -084 and
--085 read "PLANNED — Visit 2" for 18 days after EF-219 … EF-235 answered them (corrected
-2026-12-01).
+entries landed looks like open work and gets planned again.
+`engineering/tools/validation/audit-register-hygiene.py` fails on this file when an EF or XF entry names a
+row and the row's Status does not name the entry (check 11), and when a row from VO-J-089 on
+carries no "Ledger check" (check 12). Run it before the commit that accepts an entry.

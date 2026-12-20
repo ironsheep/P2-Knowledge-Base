@@ -67,22 +67,23 @@ A cross-check of those 82 against the accepted bench ledger (2026-12-01,
 `engineering/analysis/2026-12-01-from-chip-study/bench-crosscheck.md`) found one already answered (EF-123) and 17
 partly answered, so **81** owe a bench run. They are the input to a bench-visit plan, written after this sprint.
 
-**The bench outcome** (the From-Chip bench, 2026-12-15 .. 16, filed 2026-12-16): each of the 81 hints had one VO
-row. **78 are answered** by accepted entries (EF-261 … EF-382). **3 stay open:**
-- VO-J-095, async-TX busy against the stop bit;
-- VO-J-107, running past LUT `$3FF`;
-- VO-J-151, async receive overrun.
+**The bench outcome** (the From-Chip bench, 2026-12-15 .. 16, and its follow-on, 2026-12-19): each of the 81 hints had
+one VO row. **80 are answered** by accepted entries (EF-252 … EF-410). **One stays open:** VO-J-107, what a cog runs
+past LUT `$3FF`; EF-388 shows that it does not enter hub execution. The campaigns' READMEs list every program, question
+and entry (`engineering/ingestion/external-sources/hardware-verification/campaigns/2026-12-from-chip-bench/README.md`
+and `…/2026-12-from-chip-follow-on/README.md`).
 
 The table per hint is in the study's `bench-crosscheck.md` ("Outcome per hint"). What the results change in the
-served KB is filed as corrections F-742 … F-771 in the held batch v1.26.1
-(`engineering/operations/P2KB-CORRECTION-FINDINGS.md`). New bench needs the campaign raised are VO-J-176 … VO-J-179
-and VO-J-183 … VO-J-195. A hint stays a hint: each correction rests on the EF entry, not on the hint.
+served KB is filed as corrections F-742 … F-771 and F-775 … F-781 in the held batch v1.26.1
+(`engineering/operations/P2KB-CORRECTION-FINDINGS.md`). The bench needs the first campaign raised (VO-J-176 … VO-J-179,
+VO-J-183 … VO-J-195) are answered; the follow-on raised VO-J-197 … VO-J-199, which are open. A hint stays a hint:
+each correction rests on the EF entry, not on the hint.
 
 **The December files** («#557», 2026-12-16), each item chased to the documents, the ledger and every served line:
 
 | Item | Where it went |
 |---|---|
 | branch: four, not five (`p2kb-correction-2026-12-07-branch.yaml:19`) | Already held: erratum E-035 (the documents disagree), bench EF-128 (a taken branch plus a NOP: 6 clocks, which a first instruction of at least five cannot give) and F-657 (15 served locations, the file's 13 among them; the reader's report added). No new entry. |
-| `_RET_` on `PUSH`/`POP` (`p2kb-findings-2026-12-11-psram.yaml:16`) | G-053 and VO-J-180: no document states it, and the served `_RET_` rule read as written predicts the opposite. |
-| `P_SYNC_IO` and a smart pin's output (`:34`) | G-054 and VO-J-181: the Silicon Doc v35 (p. 78 figure) and the Hardware Manual's copy draw a flip-flop on the output and one on the input when the bit is set (F-774); their cost in clocks, and a smart pin's output, are the bench's; EF-364's one clock is not yet placed on either side. The file's "input too" differs from EF-362 (no shift on an Adj input); reported, not reconciled. |
-| `WRPIN` with DIR high, transition mode (`:55`) | VO-J-182: the Silicon Doc calls it unpredictable (`silicon-doc-text.txt:3856`); whether it is repeatable is a bench question, and serving the answer is a separate decision. |
+| `_RET_` on `PUSH`/`POP` (`p2kb-findings-2026-12-11-psram.yaml:16`) | G-053 and VO-J-180, answered by EF-387: the stack moves once, by the PUSH or the POP, and both return to the instruction after the CALL. The documents' rule read as written says otherwise (E-104); the served rule is corrected by F-778. |
+| `P_SYNC_IO` and a smart pin's output (`:34`) | G-054 and VO-J-181: the Silicon Doc v35 (p. 78 figure) and the Hardware Manual's copy draw a flip-flop on the output and one on the input when the bit is set (F-774); answered by EF-400 and EF-401. The output register costs 1 clock at 200 MHz and at 10 MHz, for a plain output and for a transition output. The input register costs 1 clock at 10 MHz and shows nothing at 200 MHz on an Adj input, which is the case EF-362 had read. The clocks between are VO-J-199. |
+| `WRPIN` with DIR high, transition mode (`:55`) | VO-J-182, answered by EF-393: the start was not repeatable and depended on the mode the pin had run before, which agrees with the Silicon Doc's "unpredictable" (`silicon-doc-text.txt:3856`). The served pages already say so; no correction. |
