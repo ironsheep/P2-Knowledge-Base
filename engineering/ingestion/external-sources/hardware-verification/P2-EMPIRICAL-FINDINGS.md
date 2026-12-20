@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-408`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-411`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -6417,6 +6417,49 @@ Common to this section: board, clock, tools and the byte-identical rebuild as th
 *Status:* accepted
 *How proven:* `BV-25.md` §8; `BV-25-second-read.md` §5; logs L167-L186.
 *Result:* two `VERDICT VO-J-195 … C-ZERO` lines per load.
+
+## 2026-12 from-Chip follow-on bench — re-run (silicon, 2026-12-19, VO-J-095, -192, -194)
+
+Common to this section: board, clock, tools and read path as the follow-on sections above; one load each, 2026-12-19 21:05; sources in `campaigns/2026-12-from-chip-follow-on/tests/` at commit `9cedb626`, each rebuilt byte for byte to the `.bin` that ran. `test-bv-20-async-3` (36,515 bytes, SHA-256 `64f5e4f45b9c043c33a5d43e3735049bbb6e07e617ecafca3cf5dc30da8c0f46`, log `headless_261219-210554`); `test-bv-21-output-timing-3` (34,983 bytes, `c54c3894e5eb994c841517dc54b623f8eb6e50c311fa2bea5e248108bc2a51aa`, `headless_261219-210606`); `test-bv-27-adc-reset-z` (16,147 bytes, `5d4f1f76b807dfbe8fab67ba2588845045a490f4f2995c3067125cf23f52283c`, `headless_261219-210622`). The first two repeat BV-20 and BV-21 with the fault that voided an arm removed (a result left in the pin by an earlier row); the arms that stood before gave the same values again, a second sitting for EF-391 to EF-397. Printed there for EF-393's case, no class: after the NCO run the first six edges are one clock apart, and with `WXPIN` first the edge count rises by one for each clock the `WYPIN` is later, so the pin appears to toggle on every clock until the `WYPIN` (edges past the sixth are inferred from the count; `BV-21-rerun.md` §4).
+
+### EF-408 · Async serial transmit (`%11110`): the first `RDPIN WC` to read busy clear issued a fixed number of clocks from the stop bit's end at 8, 12 and 16 clocks a bit: 10 bit periods + 5 clocks after the `WYPIN`'s issue — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml` (`:44`).
+*Kind:* characterization · conformance
+*Relation to the documents:* agrees with SD:4704-4705 (busy clears after the stop bit's period, when no word is buffered). Extends EF-353, which had one bit period and so could not tell a fixed distance from the stop bit's end from one from its start.
+*Applicability:* section note; BV-20 arm B; P4 transmitting, P5 reading its pad.
+*Coverage:* word `$55`, 8 data bits: first clear at 85, 125 and 165 clocks after the `WYPIN`'s issue, first set at 5, so busy is read for 10 bit periods, the length of the frame. A plain `DRVH` issued at the first clear would move the pad 4 clocks after the stop bit's last period ends, at all three rates: computed from the measured pad time of a plain `DRVH` on the same pin, not run; it says nothing of a `DIRL` or `WRPIN`. On a lone word the same data read "10 bit periods + 5 clocks after the `WYPIN`"; the pad edge is not shown to be the cause. **not claimed:** the clock at which the flag itself changes (the delay inside `RDPIN` is not measured). **not tested:** an act on the pin after the clear; fractional bit periods; word sizes other than 8 and 9; busy with a second word buffered.
+*Controls:* nine data bits clear 8 clocks later; `$AA` clears with `$55`; the event one clock later moves both the clear and the start bit by one; the start-of-word step is seen at one fixed offset at all three periods (the gate that failed in the first sitting); a following word starts exactly where the stop bit is computed to end.
+*Support:* repeated (3 runs per point, identical; the sweeps also identical in the first sitting, whose verdict was withheld); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation BUSY-CLEAR-TRACKS-STOP-END · conformance satisfies SD:4704-4705 for the cases run
+*Status:* accepted
+*How proven:* `BV-20-rerun.md` §2, §3; `BV-20-rerun-second-read.md`; log L94-L133. First sitting: `BV-20.md` §3, log `headless_261219-132623`.
+*Result:* `VERDICT VO-J-095 B: BUSY-CLEAR-TRACKS-STOP-END (dE 0 and 0 … E(8) -4 issue clocks)`.
+
+### EF-409 · A pulse/cycle pin (`%00100`) went on returning the value left in it by an earlier mode after `DIRH`, after the `WYPIN` and while pulses were still to come; it read 0 once a one-pulse train was over and, in every shape, 400 clocks after the `WYPIN`. `DIRH` alone did not clear it — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml` (`:36`).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent: SD:3982-3984 describes IN, the output and Y, not the result. Partly supersedes EF-395: its readings stand, but its heading clause "during and after the train" does not hold for a pin with another value in it; every row of EF-395 followed one that had left 0. Agrees with EF-399 (a kept value lasts "until the new mode's first event").
+*Applicability:* section note; BV-21 set ZS; P8, pad read by P9.
+*Coverage:* `$5A5A_A5A5` written in long repository mode before every reading; X `$0002_0003` and `$0000_0008`, Y 1 and 3; `RQPIN`. The same four shapes with 0 already in the pin read 0 at every point, `RQPIN` and `RDPIN`, the shape EF-395 had void included. With Y = 1 the value changed between 4 and 6 clocks (X `$0002_0003`) or 1 and 5 clocks (X `$0000_0008`) after the last fall on the pad, as the program places its reads; with Y = 3 the same early reads still returned the old value, so the change follows the length of the train and not the `WYPIN`. For Y = 3 it is bounded only by the last early read and 400 clocks. **not shown:** whether the event is Y reaching 0 or IN rising. **not tested:** other X and Y; a second train; `RDPIN` on a seeded pin.
+*Controls:* all 84 seed writes read back; the value still there with DIR low in every run; the train on the pad in every row with a `WYPIN` and no edge without one.
+*Support:* repeated (3 runs per point, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation CLEARED in 4 of 4 shapes; without a `WYPIN` not cleared in 4 of 4 · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-21-rerun.md` §3; `BV-21-rerun-second-read.md`; log L253-L297.
+*Result:* four `VERDICT VO-J-194 ZS … CLEARED` lines, each with `p E (DIRH, no WYPIN): not cleared without a WYPIN`.
+
+### EF-410 · With DIR low after a run, `RQPIN` of an ADC pin in `%11000` (SINC2 sampling, SINC2 filtering, SINC3 filtering) or `%11001` (SINC2 sampling) went on returning the last report, whatever its input did; in scope mode (`%11010`) it returned 0 — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:492-493`); `architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml`.
+*Kind:* characterization
+*Relation to the documents:* silent: the Silicon Doc states Z in reset for the counting and timing modes (SD:4105-4254), not for these. Completes EF-405; agrees with EF-399.
+*Applicability:* section note; BV-27; P25 and P29, each with its input and clock from neighbour pins that stayed driven.
+*Coverage:* read about 24 and 1,000 clocks after `DIRL`, then after the input was changed and after it was changed back, 4,096 to 163,840 clocks each; period 128 (sampling), 16,384 (filtering), about 512 (`%11001`, whose clock was seen running during reset). Scope read 0 from the first of these reads, with its input high. The first report after the next `DIRH` is not the held value and not a settled sample (printed, not explained). "Returns" does not tell a register that stands still from a read gated by DIR. **not tested:** a real analog input (the input is a digital neighbour); raw mode; `%11001` filtering; `RDPIN`; a reset before any report; other pins.
+*Controls:* the same sequence with DIR kept high followed the input both ways, and with the input unchanged did not move, in every cell; the input pin read back at every read; the value read before `DIRL` was made in the same row.
+*Support:* repeated (3 runs × 2 pins, identical on both pins); re-derived by two readers with separate scripts over all 180 runs, verdicts agree.
+*Verdicts:* execution completed · observation HELD (4 settings), CLEARED (`%11010`) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-27.md` §2 to §5; `BV-27-second-read.md`; log L31-L146.
+*Result:* five `VERDICT VO-J-192 … Z in reset` lines, both groups alike.
 
 ## Open / pending empirical questions
 
