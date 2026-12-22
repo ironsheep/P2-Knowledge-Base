@@ -1,0 +1,1931 @@
+'' =============================================================================
+''
+''   File....... test-bv-28-cog-start.spin2
+''   Purpose.... Cog starts on SILICON, four arms, no pins: what the Spin2 COGINIT/COGSPIN expression returns for
+''               a named cog and what C the PASM2 COGINIT WC gives for each named cog 1..7 (arm C); whether the
+''               FIFO pointer crosses a cog's COGINIT of itself (arm G); whether an ALT pending in a running or
+''               stopped cog alters the new program's first instruction (arm A); what WAITMS does past 2^31
+''               clocks (arm W).
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Each arm asks one question about starting a cog or waiting in Spin2 that no formal document answers and no
+  accepted bench entry has measured.  The instructions and methods under test, by arm:
+    C  Spin2 COGINIT(n, ...) and COGSPIN(n, ...) used as expressions for a named, stopped cog n = 1..7, and the
+       PASM2 COGINIT D,S WC of the same cog in the same busy sets: what result, what C, what D?
+    G  WRFAST #0,B, N WFBYTEs (N = 1, 4, 1000), then the cog's own COGINIT (a load from hub): does the new
+       program's first GETPTR read the pointer the cog read just before its COGINIT, and is that B + N?
+    A  A target cog runs a straight chain of ALTDs, so an ALT is pending at every instruction boundary in it;
+       another cog restarts it (COGINIT of the running cog, or COGSTOP then COGINIT), with D[5] = 0 (load) and
+       D[5] = 1 (start at cog $000, no load): is the new program's first instruction altered?
+    W  Spin2 WAITMS(15_000) at 200 MHz (3 x 10^9 clocks, past 2^31), timed by GETCT(): at once, or 15 s?
+  The concern, per row (each row's "why" column): Spin2 code that tests a named start for < 0 abandons a cog that
+  started, or the reverse (C, VO-J-197); code that reads C after a named start needs to know for which cogs C = 1
+  is not a failure (C, VO-J-201); a loader that sizes a download from its first GETPTR after relaunching itself
+  relies on it, as the ROM serial loader and Parallax's flash loader do (G, VO-J-202; ROM_Booter.lst:685, :659;
+  flash_loader.spin2:50); code that restarts a busy cog needs to know whether its first instruction can be
+  redirected (A, VO-J-203); code that asks for a long delay needs to know whether it gets it (W, VO-J-213).
+  Each arm measures; none predicts.  No outcome is a hint's number; a value no source states is printed and
+  never gated on.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-197, VO-J-201, VO-J-202, VO-J-203, VO-J-213
+              engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md
+              (:253, :257, :258, :259, :269): arm C answers VO-J-197 and VO-J-201, G VO-J-202, A VO-J-203,
+              W VO-J-213
+    F-750     engineering/operations/P2KB-CORRECTION-FINDINGS.md: the served COGINIT/COGSPIN result and C
+    EF-120, EF-145, EF-146, EF-214, EF-217, EF-284, EF-297, EF-298, EF-374, EF-384, EF-386, EF-078, EF-082,
+    EF-383     engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md: accepted
+              entries a leg, control or bound rests on (named per arm)
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv; INT = engineering/
+              ingestion/external-inputs/source-code/spin-interpreter/v55/Spin2_interpreter.spin2 (cited by line).
+              No E- or G- id names these items.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS  (each arm prints its own VERDICT lines; arms are independent)
+    a named reading    the arm's outcome, as pre-registered in its block below; it settles that arm's question
+                       for this board and this program.
+    OTHER              a trial matched no pre-registered outcome: its raw values are printed and are the finding.
+    INCONCLUSIVE       the arm's runs disagree, or a per-trial control failed: the question stays open; the
+                       printed raw values are the evidence for a redesigned arm.
+    NO VERDICT         one of the arm's legs failed, or an engine cog did not report: the rig, not the chip, is in
+                       question for that arm; nothing is concluded from it.  Other arms stand.  In arm A a cell's
+                       own NOP-restart leg costs only that cell's verdict.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-28" title line
+                       on; the loader's own "Cog0  INIT" lines come before it): the terminal lost text, so no line
+                       of this run's report is trusted; run it again.
+  Fault combinations no leg excludes are named in the arm they affect ("not excluded").
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    Every arm runs a POSITIVE leg (a case where the effect is known present, by a document line or an accepted EF,
+    and the rig must see it) and a NEGATIVE leg (a case where it is known absent, and the rig must report it
+    absent).  Either leg failing makes that arm's verdict NO VERDICT, never a reading.
+
+  ARMS, OUTCOMES AND LEGS  (outcomes pre-registered; + = positive leg; - = negative leg)
+
+  C  VO-J-197 and VO-J-201 (F-750; remainder after EF-120, EF-297, EF-386).  Cog 0 is the caller in every case
+     (Spin2, and inline PASM2 for the COGINIT WC); parkers epk at named cogs make the busy sets; the started
+     program writes its cog id to its own block (probe epr for COGINIT, method sp_probe for COGSPIN).
+       Cases, for each n = 1..7: FREE (no parker: only cog 0 runs besides n) and ALLBUSY (a parker at every cog
+       1..7 but n: every other cog runs).  In each case, in this order, each call alone with n stopped before it:
+         PASM2  SETQ ptr; COGINIT D,S WC with D = $A5A5_5A0n (D[5] = 0 load, D[4] = 0 named, SD:376-381);
+                WRC.  C and D after are kept.
+         COGINIT(n, @epr, ptr) as an expression (INT:1103-1105: SETQ, COGINIT x,y WC, _RET_ BITC x,#31).
+         COGSPIN(n, sp_probe(ptr), @stack) as an expression (INT:2007-2015 then the same COGINIT path).
+       outcomes  PASM2 per case: STARTED-C0 (the probe reports from cog n, C 0) / STARTED-C1 / NOT-STARTED-C1
+                 (no report within 20 ms, C 1) / OTHER.  D after: COG-ID (n) / $F / UNCHANGED / OTHER.
+                 C PATTERN over the seven ALLBUSY cases (bit n = C of cog n), read only when every case is one of
+                 the first three classes: D0-SEARCH (C 1 at odd n only: EF-386's reading, a new-cog search by
+                 D[0] with n counted free) / COG-3-ONLY / ALWAYS-0 / ALWAYS-1 / NONE-OF-THESE; the FREE cases'
+                 pattern: ALWAYS-0 / NONE-OF-THESE.
+                 Spin2 per case and form (COGINIT, COGSPIN), the result printed whole: COGNUM (result n, started
+                 in n) / COGNUM-BIT31 (result n | $8000_0000, started in n: negative though the cog started) /
+                 NEGATIVE-NO-START (result < 0, nothing started) / OTHER.  Beside it: AGREES-WITH-C when bit 31
+                 of the result equals the PASM2 C of the same case.
+                 Per form: BIT31-IS-C (every case started and its result is n with bit 31 = that case's C, and
+                 some case had C 1) / ALWAYS-COGNUM (every case's result n, and some case had C 1) /
+                 NOT-SEPARATED (no case had C 1: the two readings coincide) / NEITHER.
+                 Each class one value every run, else INCONCLUSIVE; a form reads INCONCLUSIVE, before any other
+                 class, when some case's Spin2 class, C or bit 31 differs between runs.
+       + leg     with cogs 0..7 all busy: PASM2 COGINIT new WC gives C 1, D $F, no start (SD:386; EF-386's
+                 control); COGINIT(COGEXEC_NEW, ...) and COGSPIN(NEWCOG, ...) return $8000_000F, no start
+                 (EF-120).
+       - leg     with cogs 1..7 free: PASM2 COGINIT new WC gives C 0, D = the cog that reports (SD:383-386);
+                 COGINIT(COGEXEC_NEW, ...) and COGSPIN(NEWCOG, ...) return the id of the cog that reports
+                 (EF-120's control).  The FREE cases are the row's "same cog with some cog free"; they are
+                 readings, not gates.  No source states C for them: EF-386 ran named cogs 2 and 3 with cogs 0 and
+                 1 running in every case; EF-297 gives C 0 and D 4 for an explicit cog 4, and for cog 3 C 0 with
+                 none of cogs 2, 4, 6 running and C 1 with them, but its body names neither its caller nor its
+                 other running cogs.  So neither shows a named cog started with cog 0, the caller, the only other
+                 cog running, and neither names cogs 1, 5, 6 or 7.
+       control   before each case cogs 1..7 are free; every parker runs; each started cog stops itself; after
+                 the case every cog 1..7 stops by itself.
+       not excluded: D[5] = 1 forms; cog 0 as the target; a named cog already running; the caller is cog 0 in
+                 every case (EF-386's caller was cog 1); a start later than 20 ms reads NOT-STARTED.
+
+  G  VO-J-202 (remainder after EF-374).  Engine eg1 runs in named cog 1 (D[5] = 0 load): WRFAST #0,B (B the hub
+     buffer gbuf); GETPTR at once, before any write (the - leg), written to hub by WRLONG (a random write yields
+     to the FIFO, SD:3005); N WFBYTEs of (G_PAT0 + i) & $FF; then (SETTLED only) WAITX #1000; then GETPTR Q (kept
+     in LUT $080, which a COGINIT keeps: EF-146); COGID; SETQ PTRA; COGINIT id, image eh.  Image eh's first
+     instruction is GETPTR (P); it then reads a second GETPTR and LUT $080, writes them with its cog id and stops.
+     Cases: N = 1, 4, 1000, each AT-ONCE (the COGINIT 7 instructions after the last WFBYTE, the COGID among them)
+     and SETTLED.  Cog 1 has no debug interrupt (DEBUG_COGS = %0000_0001), so eh's GETPTR is the first
+     instruction after the restart (SD:2397: only a debug-enabled cog takes a debug interrupt at COGINIT).
+     No source states that GETPTR advances per WFBYTE (SD and CSV:352 only name GETPTR; EF-374's count was the
+     streamer writing the FIFO), so B + N is printed, never gated on, and CARRIED is P = Q in every case.
+       outcomes  per case, from the first GETPTR P and the GETPTR Q before the COGINIT: CARRIED (P = Q, and Q is
+                 none of B, 0, IMAGE-END or a never-used cog's value) / NOT-SEPARATED (P = Q, and Q is one of
+                 them: CARRIED is not told apart) / BUFFER-START (P = B) / ZERO (P = 0) / IMAGE-END (P = @eh +
+                 $7E0, the end of the 504 longs a load reads, SD:376) / AS-FRESH (P = the never-used cogs' value,
+                 when the three agree) / OTHER (P - B printed).  One class every run, else INCONCLUSIVE.
+                 Sub-readings, printed only: Q - B and P - B on every run line; on each verdict line whether
+                 P - B = N (the row's "B + N") held in every run, in no run, or the runs differ; the second
+                 GETPTR; the count of the N bytes found in hub with the byte after them untouched.
+       + leg     per run, eh started by cog 0 in a never-used cog (7, 6, 5 for runs 1, 2, 3; no cog started before
+                 since the reset, SD:240) reports from that cog, so the read-out path works.  Its first GETPTR is
+                 printed, never gated (no source states it): it is the same-path proof that a pointer not carried
+                 can read other than Q, and a Q equal to it reads NOT-SEPARATED, never CARRIED.
+       - leg     per run, in all six cases, the GETPTR right after WRFAST #0,B, before any write, less B reads 0
+                 (EF-374's Result: "GETPTR less the buffer: after WRFAST 0").
+       not excluded: the - leg is read before any WFBYTE, so nothing gates GETPTR's movement per WFBYTE; a
+                 restart by another cog; WRFAST with a block size or D[31] = 1; WFWORD, WFLONG; RDFAST before the
+                 COGINIT.
+
+  A  VO-J-203 (remainder after EF-145, EF-214).  Image ea (a load at cog $000): its first instruction, at $000,
+     is MOV a_mk,#$1A5 and its second, at $001, MOV a_m2,#$15A, in every start.  A start whose block mode is CHAIN
+     then sets a_mk and a_m2 to $5A5A_0003 and a_tz to 0, writes its arrival CT, waits for CT1 = T0 (ADDCT1,
+     WAITCT1), and runs a chain of 450 longs that cog 0 fills in the hub image before the start: ALTD a_tz,#a_tz
+     (ALTD rows) or $0000_0000 (NOP rows, SD:5435).  Each ALTD alters the next instruction's D field to a_tz +
+     a_tz's value 0 = a_tz (SD:513, CSV:140), and every ALTD's own D field is a_tz with or without the
+     alteration, so the chain is stable and an ALT is pending at every boundary from its first ALTD to the
+     instruction after its last.  The chain falls through into the same MOV a_mk,#$1A5 (the fall-through), then
+     GETCT, writes a_mk, a_tz, the CT, and an end marker.  A start whose mode is REPORT writes a_mk, a_m2, a_tz and
+     its cog id to its block.  So the first MOV of any start writes a_mk when unaltered and the ALT's would-be
+     target a_tz when altered; an ALT that reached the second MOV instead would write $15A to a_tz and leave a_m2
+     at $5A5A_0003, and the mode read at $002 is past both, so the restart still reports.
+     Restarts, phase k = 0..7: cog 0 sets T0 = 8m + k, so T0's residue mod 8 is k.  Launcher el in named cog 1
+     waits for CT1 = T0 + 200, the same offset for every k, stamps GETCT (L), then RUN: SETQ report block;
+     COGINIT; or STOP: COGSTOP target; COGID target WC (CSV:266); SETQ; COGINIT; then stamps GETCT (L2).  D =
+     target (D[5] = 0, S = @ea, a load) or $20 | target (D[5] = 1, S = $000, no load: the chain run's registers
+     stay, SD:379).  Target cog 6 (no debug interrupt: DEBUG_COGS).
+     Where in the chain the restart lands, by k: COGINIT and COGSTOP are hub instructions of 2..9 clocks (CSV:258,
+     :267) that wait for the issuing cog's hub turn.  EF-217 (target cog 6, as here; its launcher not printed,
+     probably cog 1) found the target's first GETCT 537 + ((4 - j) mod 8) clocks, less its 4-clock ruler, after a
+     launcher GETCT that a WAITX j moved j clocks later; j + ((4 - j) mod 8) is 4 for j = 0..4 and 12 for
+     j = 5..7, so the start fell on one CT residue mod 8 for every j.  Here every clock from T0 to the COGINIT or
+     COGSTOP is fixed (WAITCT1 to T0 + 200, then straight code); only the hub wait moves with k: the restart (or stop)
+     falls on one fixed CT residue R, and its offset from T0 is (R - k) mod 8 plus a multiple of 8: a different
+     residue for each k and the same for a k in every run.  The chain's ALTDs start at T0 + c + 2i (c, WAITCT1's
+     release, is not a hub wait and does not depend on k), so the k of one parity land in an ALTD's first clock
+     and the other parity in its second, across four ALTDs.  L2 - T0 for each k and the count of its residues
+     mod 8 are printed on the cell line (8 of 8 when the phases moved as above): a printed sub-reading, never
+     gated (no source states where L2 falls).
+       the ALT pending at the restart clock, by structure and by gate (every trial, before it counts):
+                 P1 arrival: the target stamped CT before T0 (T0 - arrival > 0), so it waited in WAITCT1 and its
+                    chain began at T0 plus WAITCT1's release (EF-284: an event released its wait at target + 4).
+                 P2 launch: the launcher's stamp L before its COGINIT or COGSTOP has L - T0 >= 200 (its own
+                    WAITCT1) and L - T0 <= 344 = 900 - 556.  The chain runs 900 clocks (450 ALTDs of 2 clocks,
+                    CSV:140) from WAITCT1's release, at or after T0.  In RUN rows the new program's first
+                    instruction comes at most 556 clocks after L: EF-217's longest, 544, plus its 4-clock
+                    GETCT-SETQ-GETCT ruler (its count already holds the COGINIT's own hub wait), plus 8 for the CMP
+                    and the three instructions if_z cancels between L and the SETQ (2 clocks each: CSV:42, SD:286).
+                    In STOP rows the COGSTOP, issued 2 clocks after L and done within its 9 (CSV:267), ends the
+                    chain by about L + 13.  So the target is restarted or stopped inside the chain wherever its hub
+                    turn falls; P2's upper limit is a sanity limit, and P3 is the measured bound.
+                 P3 no fall-through: after the restarted program reports, the chain's end marker is unwritten.
+                 P4 (STOP rows) the launcher's COGID WC after its COGSTOP read the target stopped.
+                 A trial whose launcher or restarted program does not report, whose report is not from cog 6,
+                 that fails P1..P4, or whose restarted program does not stop itself reads no reading (counted,
+                 its failed checks and raw values printed on a line of its own); its cell then reads INCONCLUSIVE.
+       outcomes  per trial, from the restarted program's a_mk, a_m2 and a_tz: NOT-ALTERED (a_mk $1A5, a_m2 $15A,
+                 a_tz 0) / ALTERED (a_mk $5A5A_0003, a_m2 $15A, a_tz $1A5: the first MOV wrote the ALT's target)
+                 / SECOND-ALTERED (a_mk $1A5, a_m2 $5A5A_0003, a_tz $15A: the second MOV wrote it) / OTHER
+                 (printed).  Per cell (RUN or STOP, D[5] = 0 or 1), over 8 phases x 3 runs: ALTERED (all 24) /
+                 NOT-ALTERED (all 24) / PHASE-DEPENDENT (each phase one class in all runs, both classes present;
+                 the phase map printed) / OTHER (any OTHER or SECOND-ALTERED trial) / INCONCLUSIVE (a phase's runs
+                 differ, or a trial without a reading) / NO VERDICT (that cell's NOP-restart leg failed).
+       + leg     per run, the ALTD chain with no restart: the fall-through MOV reads ALTERED (SD:513, :525-526,
+                 CSV:140: the ALT reaches the next instruction; EF-384's + legs: ALTD before a MOV moves its
+                 write), with its CT at least 900 clocks after T0 (the whole chain ran first).  This is EF-214's
+                 plain-jump control in the only form an ALT allows: a jump after the ALTD would take the ALT.
+       - legs    per run, arm-wide: the NOP chain's fall-through reads NOT-ALTERED; ea started in REPORT mode in a
+                 never-used cog (4, 3, 2 for runs 1, 2, 3; SD:240) reads NOT-ALTERED.  Per run and cell, for that
+                 cell's verdict only: the NOP chain restarted at k = 0 (RUN or STOP, D[5] = 0 or 1) reads
+                 NOT-ALTERED with P1..P4 held (the same path with no ALT executed).
+       not excluded: ALTD only (ALTS, ALTR, ALTI, ALTB not run); a cog restarting itself (EF-214's self case:
+                 no point exists at which an ALT is pending at its own COGINIT); COGSTOP twice; the start
+                 address $000 only; that a running cog's restart or stop falls on a residue as fixed as EF-217's
+                 start of a stopped cog (L2 - T0, printed per k, shows the launcher's side); which pipeline stage
+                 of an ALTD the restart meets, beyond its first or second clock.
+
+  W  VO-J-213 (remainder after EF-082, EF-383).  Cog 0, Spin2: GETMS(), GETCT(), WAITMS(ms), GETCT(), GETMS();
+     E = the second GETCT less the first, unsigned 32-bit, so a wait 2^32 clocks (21.47 s) longer reads as the
+     same E; M = the second GETMS less the first, which does not wrap there (GETMS() divides the 64-bit counter,
+     INT:2385-2399; cog 0's GETMS() is current, EF-082).  INT:2347-2367 computes clkfreq x ms / 1000 (QMUL,
+     QDIV) and adds the entry CT; INT:1140-1143 then loops while CMPM's C (the MSB of CT - target, CSV:47) is 1.
+     The arm runs only when clkfreq reads 200_000_000 (the clock the 3 x 10^9-clock request is computed for:
+     past 2^31, under 2^32, so QDIV's quotient fits, EF-116).
+       outcomes  for WAITMS(15_000): AT-ONCE (E < 200,000, under 1 ms, and M <= 1) / WAITS-ASKED (E within
+                 2,000,000 clocks, 10 ms, of 3 x 10^9, and M within 11 ms, those 10 and one GETMS() step, of
+                 15,000) / OTHER (E and M printed).  One class every run, else INCONCLUSIVE.  A class needs E
+                 and M to agree, so a wait of 2^32 + x clocks reads OTHER, never AT-ONCE.
+       + leg     WAITMS(0) reads AT-ONCE (INT:2347-2367 with ms = 0: the target is the entry CT, passed at once).
+       - leg     WAITMS(5_000) reads WAITS-ASKED (10^9 clocks, within 2^31: EF-082, WAITMS current within its
+                 bound).
+       control   clkfreq = 200_000_000 read in the program before the arm (else the arm is not run).
+       not excluded: one request past the bound; WAITUS; other clocks; a request whose QDIV quotient passes 2^32.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                       rests on                                   a chip as its sources say reads
+    C + leg PASM2              SD:386; EF-386 control                     C 1, D $F, no start
+    C + leg Spin2 (both)       EF-120                                     $8000_000F, no start
+    C - leg PASM2              SD:383-386                                 C 0, D = the reporting cog
+    C - leg Spin2 (both)       EF-120 control                             the reporting cog's id
+    C control                  SD:421 (COGSTOP), the rig's own parkers    cogs free before and after
+    G + leg                    SD:240 (no cog ran since reset)            reports from that cog (GETPTR printed)
+    G - leg (every case)       EF-374 Result, SD:3005                     GETPTR after WRFAST - B = 0
+    A + leg                    SD:513, :525-526, CSV:140, EF-384          ALTERED; CT - T0 >= 900
+    A - legs (NOP per cell)    SD:5435 (NOP), SD:240                      NOT-ALTERED
+    A P1, P3, P4               measured in the trial; CSV:266             arrival before T0; no end; stopped
+    A P2                       CSV:140, EF-217, CSV:42, SD:286, CSV:267   200 <= L - T0 <= 344
+    W + leg                    INT:2347-2367, :1140-1143, CSV:47, EF-082  AT-ONCE (E and M)
+    W - leg                    EF-082; INT as above                       WAITS-ASKED (E and M)
+    W control                  the CON _clkfreq; the clkfreq variable     200_000_000
+    printed only               no source: G's P - B = N and the never-used cogs' GETPTR; A's L2 - T0 residues
+    classes (all arms)         no source: open
+
+  COVERAGE  3 runs per arm in one load.  Arm C: 14 cases x 3 calls + 6 leg calls per run.  Arm G: 6 cases + the
+    + leg per run.  Arm A: 32 question trials (4 cells x 8 phases) + 7 leg trials per run.  Arm W: 3 calls per
+    run.  A class claimed for a case or cell holds in every run of it; one run differing reads INCONCLUSIVE.
+    No dt decides an equality: arm A's stamps bound a window hundreds of clocks wide and its L2 - T0 residues
+    are printed only, arm W's classes are 1 ms and 10 ms wide, so no twin is needed.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row                 + leg line      - leg line      controls line     classes line
+    C    VO-J-197, VO-J-201  1370, 1371      1375, 1376      1250, 1408        1297, 1414, 1455
+    G    VO-J-202            708             736             738               636, 745
+    A    VO-J-203            1042            1035,1045,1064  910, 951, 1110    768, 782, 1120, 1141
+    W    VO-J-213            1599            1601            1569              1522, 1605
+    engines: epk 1763, epr 1772, eg1 1782, eh 1813, ea 1834 (fit $1F0 at 1872), el 1877; PASM2 call 1192
+
+  RIG  (BARE BOARD -- NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere; P62/P63 are the debugger's.  Locks: none.  Every PASM engine runs in a cog
+    started by COGINIT, writes its results and a done flag last, then stops itself; parkers write nothing and
+    stop when released.  Cog 0 stops only a cog the rig recorded: an engine or target it started that does not
+    report or stop within its limit.  Any other cog 1..7 found running before a case fails that arm's control and
+    the case is not run.  No engine contains a debug(); DEBUG_COGS keeps every cog but cog 0 silent and without
+    a debug interrupt.  Arm order: G (its never-used cogs 7, 6, 5 first), A (never-used cogs 4, 3, 2 first), C, W.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-28-cog-start.spin2
+    2. Load to RAM with DEBUG after a reset (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+       The never-used cogs of arms G and A need the reset: no cog other than cog 0 may have run since it.
+    3. Expected run time: about 2 s for arms G, A and C; arm W waits 5 s in each run's - leg, and 15 s more in
+       each run if WAITMS(15_000) waits: about 17 s or about 62 s in all.  The program ends by printing arm W's
+       last VERDICT line, then "--- end of report: N lines above ---", then after 100 ms "=== END ===" as its
+       last line; it then idles.  Hang limit 150 s: no "=== END ===" within 150 s = a hang.  The worst case
+       that still ends, every engine and probe timing out and WAITMS(15_000) waiting a full 2^32-clock wrap
+       (21.5 s) in each run, is about 110 s.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints clkfreq and arm W runs
+       only when it reads 200_000_000.  Arms C, G and A measure values and clocks only.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only: no other cog takes a debug interrupt
+
+  RUNS              = 3                 ' runs of every arm
+  ENGINE_DONE       = 1
+  POLL_US           = 10                ' cog 0's poll step while waiting
+  ENG_WAIT_MS       = 100               ' cog 0 waits this long for an engine's done flag
+  PROBE_WAIT_MS     = 20                ' arm C: wait for a probe that may not have started
+  FREE_WAIT_MS      = 10                ' wait for a started cog to stop itself
+  END_WAIT_MS       = 100               ' pause before the last line
+  CLK_EXPECT        = 200_000_000       ' arm W runs only at this clkfreq
+
+CON ' ---- Arm C: named COGINIT and COGSPIN ----
+  #0, RP_DONE, RP_ID, RP_N              ' a probe's block
+  C_NEW             = %01_0000          ' D[4] = 1 new cog, D[5] = 0 load from hub at S (SD:376, :383)
+  E_DBASE           = $A5A5_5A00        ' named D = E_DBASE | n: D[5:4] = 0, D[3:0] = n; upper bits show a write
+  ALL_COGS          = %1111_1110        ' parkers at cogs 1..7
+  C_SETS            = 2                 ' FREE, ALLBUSY
+  C_CASES           = 14                ' case = set * 7 + (n - 1)
+  #0, CS_FREE, CS_BUSY
+  #0, EC_S0, EC_S1, EC_N1, EC_OTHER
+  #0, ED_ID, ED_F, ED_KEPT, ED_OTHER
+  #0, SR_NUM, SR_BIT31, SR_NEGNS, SR_OTHER
+  ' Spin2 form index (fIdx): 0 COGINIT, 1 COGSPIN
+  STK_LONGS         = 64                ' COGSPIN's stack
+  NEG_F             = $8000_000F        ' EF-120: a new-cog start with all cogs busy
+  BIT31             = $8000_0000
+  C_HYPS            = 4
+  NO_COG            = -1
+
+CON ' ---- Arm G: GETPTR across a COGINIT ----
+  G_COG             = 1                 ' the engine's cog
+  G_FRESH0          = 7                 ' never-used cogs 7, 6, 5 for runs 1, 2, 3
+  G_LUT             = $080              ' LUT long carrying the GETPTR before the COGINIT
+  G_SETTLE          = 1000              ' WAITX of the SETTLED cases
+  G_CASES           = 6                 ' N = 1, 4, 1000, each AT-ONCE and SETTLED
+  G_BUF_LONGS       = 256               ' 1024 bytes
+  G_BUF_BYTES       = G_BUF_LONGS * 4
+  G_FILL            = $EE               ' each buffer byte before a case
+  G_PAT0            = $31               ' byte i written = (G_PAT0 + i) & $FF
+  G_UNTOUCHED       = $1_0000           ' flag above any byte count: the byte after the N is still G_FILL
+  IMG_BYTES         = $7E0              ' SD:376: a load fills $000..$1F7, 504 longs
+  #0, GB_DONE, GB_B, GB_N, GB_IMG, GB_SET, GB_P, GB_PRE, GB_ID, GB_P2, GB_Z, GB_LONGS
+  #0, GC_CARRIED, GC_START, GC_ZERO, GC_IMGEND, GC_FRESH, GC_OTHER, GC_NOTSEP
+
+CON ' ---- Arm A: a pending ALT across a COGINIT ----
+  A_TGT             = 6                 ' the target cog
+  A_LCH             = 1                 ' the launcher's cog
+  A_FRESH0          = 4                 ' never-used cogs 4, 3, 2 for runs 1, 2, 3
+  A_CH_N            = 450               ' longs in the chain (ALTD or NOP)
+  A_CH_CLK          = 2 * A_CH_N        ' the chain's clocks (CSV:140: ALTD 2 clocks)
+  A_MID             = 200               ' the launcher's CT1 target, clocks after T0, the same for every phase
+  A_PHASES          = 8                 ' phase k: T0 = 8m + k, so T0's residue mod 8 is k
+  A_LEAD            = 400_000           ' T0 lies about this far after cog 0's GETCT (2 ms)
+  A_V               = $1A5              ' the immediate the first MOV writes
+  A_V2              = $15A              ' the immediate the second MOV writes
+  A_SMK             = $5A5A_0003        ' a_mk and a_m2 before the first MOV of a restart
+  A_EF217           = 544               ' EF-217: the longest load-form start, launcher GETCT to target GETCT, less
+  A_RULER           = 4                 '   its GETCT-SETQ-GETCT ruler of 4 (COGINIT's own wait included)
+  A_PRE_SETQ        = 8                 ' RUN rows: CMP and three if_z-cancelled instructions, L to SETQ (SD:286)
+  A_LAND            = A_EF217 + A_RULER + A_PRE_SETQ    ' 556: L to the new program's first instruction, at most
+  A_LATEST          = A_CH_CLK - A_LAND ' the latest launcher stamp, clocks after T0 (344)
+  #0, AM_CHAIN, AM_REPORT
+  #0, OP_RUN, OP_STOP
+  #0, AV_ALTD, AV_NOP                   ' what fills the chain
+  ' chain block (PTRA of a CHAIN start); report block (PTRA of a REPORT start).  Mode at index 1 in both.
+  #0, AC_DONE, AC_MODE, AC_T0, AC_ARR, AC_MK, AC_TZ, AC_TE, AC_END, AC_LONGS
+  #0, AR_DONE, AR_MODE, AR_MK, AR_TZ, AR_ID, AR_M2, AR_LONGS
+  #0, AL_DONE, AL_TGT, AL_D, AL_S, AL_REP, AL_T0, AL_OFF, AL_OP, AL_TL, AL_TL2, AL_ON, AL_LONGS
+  #0, AK_NOT, AK_ALT, AK_SECOND, AK_OTHER, AK_NONE      ' a trial's class (AK_NONE: no reading)
+  ' a trial without a reading: the checks that failed, one bit each
+  #0, AW_LREP, AW_TREP, AW_ID, AW_P1, AW_P2, AW_P3, AW_P4, AW_STOP, AW_CHAIN, AW_N
+  A_CELLS           = 4                 ' cell = op * 2 + d5
+  #0, AX_PHASEDEP, AX_ALT, AX_NOT, AX_OTHER, AX_INC
+
+CON ' ---- Arm W: WAITMS past its bound ----
+  W_AT_ONCE         = 200_000           ' clocks: under 1 ms at 200 MHz
+  W_TOL             = 2_000_000         ' clocks: 10 ms either side of the asked wait
+  W_ONCE_MS         = 1                 ' GETMS() steps: a wait under 1 ms may cross one millisecond
+  W_TOL_MS          = 11                ' GETMS() steps: W_TOL's 10 ms and one step of GETMS()'s resolution
+  #0, WK_ONCE, WK_ASKED, WK_OTHER
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 480
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+  MIXED             = 99                ' same_cls: the runs differ
+
+VAR ' ---- Blocks, Records & Report State ----
+  long parkGo                           ' arm C: parkers stop when this is non-zero
+  long rigFail                          ' a parker, probe or started cog did not behave
+  long prbBlk[RP_N]                     ' arm C: probe block
+  long spnBlk[RP_N]                     ' arm C: COGSPIN method block
+  long stkS[STK_LONGS]                  ' arm C: COGSPIN stack
+  long cC, cD, cPc, cR1, cP1, cR2, cP2  ' arm C: one case's PASM C, D, probe; COGINIT result, probe; COGSPIN
+  long eCls[C_CASES], eDc[C_CASES]      ' arm C: PASM2 class and D class per case over runs
+  long eC[C_CASES]                      ' arm C: PASM2 C per case over runs
+  long sCls[C_CASES * 2]                ' arm C: Spin2 class per case and form over runs
+  long sAgr[C_CASES * 2]                ' arm C: bit 31 = C per case and form over runs
+  long sRes[C_CASES * 2]                ' arm C: the result per case and form over runs (MIXED if they differ)
+  long gbuf[G_BUF_LONGS]                ' arm G: the WRFAST buffer
+  long gblk[GB_LONGS]                   ' arm G: the engine's and image eh's block
+  long gFresh[RUNS]                     ' arm G: the never-used cogs' first GETPTR
+  long gCls[G_CASES]                    ' arm G: class per case over runs
+  long gBN[G_CASES]                     ' arm G: P - B = N per case over runs (printed only)
+  long acb[AC_LONGS]                    ' arm A: chain block
+  long arb[AC_LONGS]                    ' arm A: report block, as long as a chain block, so a start that took
+                                        '   CHAIN mode with PTRA here writes inside it
+  long alb[AL_LONGS]                    ' arm A: launcher block
+  long aT0                              ' arm A: this trial's T0
+  long aMap[A_CELLS * A_PHASES]         ' arm A: class per cell and phase over runs
+  long aNone[A_CELLS]                   ' arm A: trials without a reading per cell
+  long aOth[A_CELLS]                    ' arm A: OTHER and SECOND-ALTERED trials per cell
+  long aNop[A_CELLS]                    ' arm A: the cell's NOP-restart leg held in every run
+  long aK[A_PHASES], aWhy[A_PHASES]     ' arm A: one cell line's trials: class; checks failed (AW_* bits)
+  long aTl[A_PHASES], aL2[A_PHASES]     ' arm A: L - T0; L2 - T0 (the launcher's stamp after its COGINIT)
+  long aMk[A_PHASES], aM2[A_PHASES]     ' arm A: the restarted program's a_mk, a_m2
+  long aTz[A_PHASES], aId[A_PHASES]     ' arm A: its a_tz; the cog it reported from
+  long wCls                             ' arm W: the question's class over runs
+  byte lineBuf[LINE_MAX + 1]
+  long linePos
+  long lineCount                        ' report lines sent so far (the closing line states it)
+
+PUB main()
+'' Run the four arms, each reporting its own verdict.
+''
+
+  linePos := 0
+  lineCount := 0
+  ln_s(string("=== BV-28 cog-start: VO-J-197, VO-J-201, VO-J-202, VO-J-203, VO-J-213, "))
+  say(string("four arms, each with + and - legs ==="))
+  say(string("no pins; NOTHING attached; arms are independent; order G, A, C, W; arm W waits 5 s, or 20 s, a run"))
+  ln_kd(string("clkfreq "), clkfreq)
+  ln_kh(string(" clkmode "), clkmode)
+  ln_out()
+  print_predictions()
+  arm_g()
+  arm_a()
+  arm_c()
+  arm_w()
+  finish()
+
+PRI finish()
+' Every terminal path ends here.  The runner keys on the "=== END ===" line, the last line the program prints:
+' a closing line with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------------------
+' shared helpers
+' ---------------------------------------------------------------------------
+PRI wait_flag(pFlag, limitMs) : bOk | stepIdx
+' Wait for a hub long to read ENGINE_DONE.
+'
+' @param pFlag - hub address of the long
+' @param limitMs - the limit in ms
+' @returns bOk - TRUE when it was seen
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to limitMs * (1000 / POLL_US)
+    if long[pFlag] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI wait_stopped(cogN) : bOk | stepIdx
+' Wait until one cog the rig started has stopped itself; stop it when it has not (it was recorded).
+'
+' @param cogN - the cog
+' @returns bOk - it stopped by itself within FREE_WAIT_MS
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to FREE_WAIT_MS * (1000 / POLL_US)
+    if cogchk(cogN) == FALSE
+      return TRUE
+    waitus(POLL_US)
+  cogstop(cogN)
+  bOk := FALSE
+
+PRI all_free() : bOk | idx
+' TRUE when cogs 1..7 are all stopped.
+'
+' @returns bOk - every cog but cog 0 is free
+
+' Local Variables:
+' @local idx - cog
+
+  repeat idx from 1 to 7
+    if cogchk(idx)
+      return FALSE
+  bOk := TRUE
+
+PRI wait_free() : bOk | stepIdx
+' Wait until cogs 1..7 are all stopped.
+'
+' @returns bOk - they stopped within 10 ms
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to FREE_WAIT_MS * (1000 / POLL_US)
+    if all_free()
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI same_cls(firstCls, clsVal, runIdx) : outCls
+' Track one class across runs: MIXED when they differ.
+'
+' @param firstCls - the class so far
+' @param clsVal - this run's class
+' @param runIdx - run
+' @returns outCls - the class so far after this run
+
+  if runIdx == 0
+    outCls := clsVal
+  elseif firstCls == clsVal
+    outCls := firstCls
+  else
+    outCls := MIXED
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the arm's row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI no_verdict(pId)
+' Print a NO VERDICT line for an arm.
+'
+' @param pId - the arm's row id
+
+  verdict_of(pId)
+  say(string("NO VERDICT - a leg failed, or an engine cog did not report (lines above)"))
+
+' ---------------------------------------------------------------------------
+' arm G: VO-J-202, GETPTR across a cog's COGINIT of itself
+' ---------------------------------------------------------------------------
+PRI g_count(caseIdx) : nVal
+' A case's byte count.
+'
+' @param caseIdx - case 0..5: N index * 2 + (0 AT-ONCE, 1 SETTLED)
+' @returns nVal - N
+
+  nVal := lookupz(caseIdx >> 1: 1, 4, 1000)
+
+PRI g_fresh(runIdx) : bOk, pVal | cogN
+' The + leg's reading: image eh started in a never-used cog; its first GETPTR.
+'
+' @param runIdx - run (cog G_FRESH0 - runIdx)
+' @returns bOk - it reported, from that cog
+' @returns pVal - its first GETPTR
+
+' Local Variables:
+' @local cogN - the never-used cog
+
+  cogN := G_FRESH0 - runIdx
+  longfill(@gblk, 0, GB_LONGS)
+  if cogchk(cogN)
+    rigFail := TRUE
+    return FALSE, 0
+  coginit(cogN, @eh, @gblk)
+  bOk := wait_flag(@gblk[GB_DONE], ENG_WAIT_MS)
+  bOk &= gblk[GB_ID] == cogN
+  pVal := gblk[GB_P]
+  if wait_stopped(cogN) == FALSE
+    rigFail := TRUE
+  ln_kd(string("  run "), runIdx + 1)
+  ln_kd(string(" + leg: eh in never-used cog "), cogN)
+  ln_kh(string(": first GETPTR "), pVal)
+  ln_kh(string(", second "), gblk[GB_P2])
+  ln_kh(string(", LUT $080 "), gblk[GB_PRE])
+  ln_kd(string(", reported from cog "), bOk ? gblk[GB_ID] : NO_COG)
+  ln_out()
+
+PRI g_case(caseIdx) : bOk, pVal, preVal, p2Val, nLand, zVal | nVal, idx
+' One arm-G case: engine eg1 in cog G_COG writes N bytes and restarts itself into eh.
+'
+' @param caseIdx - case 0..5
+' @returns bOk - eh reported from cog G_COG
+' @returns pVal - eh's first GETPTR
+' @returns preVal - the GETPTR before the COGINIT (LUT $080)
+' @returns p2Val - eh's second GETPTR
+' @returns nLand - of the N bytes, those found in hub, with G_UNTOUCHED set when the byte after them is untouched
+' @returns zVal - the GETPTR right after the WRFAST, before any write
+
+' Local Variables:
+' @local nVal - N
+' @local idx - byte index
+
+  nVal := g_count(caseIdx)
+  bytefill(@gbuf, G_FILL, G_BUF_BYTES)
+  longfill(@gblk, 0, GB_LONGS)
+  gblk[GB_B] := @gbuf
+  gblk[GB_N] := nVal
+  gblk[GB_IMG] := @eh
+  gblk[GB_SET] := (caseIdx & 1) ? G_SETTLE : 0
+  if cogchk(G_COG)
+    rigFail := TRUE
+    return FALSE, 0, 0, 0, 0, 0
+  coginit(G_COG, @eg1, @gblk)
+  bOk := wait_flag(@gblk[GB_DONE], ENG_WAIT_MS)
+  if wait_stopped(G_COG) == FALSE
+    rigFail := TRUE
+  bOk &= gblk[GB_ID] == G_COG
+  pVal := gblk[GB_P]
+  preVal := gblk[GB_PRE]
+  p2Val := gblk[GB_P2]
+  zVal := gblk[GB_Z]
+  waitus(100)
+  nLand := 0
+  repeat idx from 0 to nVal - 1
+    if byte[@gbuf][idx] == (G_PAT0 + idx) & $FF
+      nLand++
+  if byte[@gbuf][nVal] == G_FILL
+    nLand |= G_UNTOUCHED
+
+PRI g_cls(pVal, preVal, bVal, bFresh, fVal) : clsVal
+' Class of a first GETPTR after the COGINIT.  CARRIED is P = Q; when Q itself equals another class's value (B, 0,
+' IMAGE-END, or a never-used cog's first GETPTR) the two cannot be told apart and the class is NOT-SEPARATED.
+'
+' @param pVal - the first GETPTR, P
+' @param preVal - the GETPTR before the COGINIT, Q
+' @param bVal - B
+' @param bFresh - the never-used cogs agree
+' @param fVal - their value
+' @returns clsVal - GC_*
+
+  if pVal == preVal
+    if preVal == bVal or preVal == 0 or preVal == @eh + IMG_BYTES or preVal == gFresh[0] {
+}     or preVal == gFresh[1] or preVal == gFresh[2]
+      clsVal := GC_NOTSEP
+    else
+      clsVal := GC_CARRIED
+  elseif pVal == bVal
+    clsVal := GC_START
+  elseif pVal == 0
+    clsVal := GC_ZERO
+  elseif pVal == @eh + IMG_BYTES
+    clsVal := GC_IMGEND
+  elseif bFresh and pVal == fVal
+    clsVal := GC_FRESH
+  else
+    clsVal := GC_OTHER
+
+PRI g_name(clsVal) : pText
+' A class's name.
+'
+' @param clsVal - GC_* or MIXED
+' @returns pText - its name
+
+  if clsVal == MIXED
+    pText := string("INCONCLUSIVE (the runs differ)")
+  else
+    pText := lookupz(clsVal: string("CARRIED (P = Q)"), string("BUFFER-START"), string("ZERO"), {
+}     string("IMAGE-END"), string("AS-FRESH"), string("OTHER (P - B above)"), {
+}     string("NOT-SEPARATED (P = Q, and Q equals another class's value: CARRIED is not told apart)"))
+
+PRI arm_g() | runIdx, caseIdx, bOk, bLegs, bFresh, fVal, pVal, preVal, p2Val, nLand, nVal, clsVal, bZero, zVal
+' VO-J-202: the + leg in three never-used cogs first, then six cases per run; per-case verdicts.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local caseIdx - case
+' @local bOk - a reading reported
+' @local bLegs - every leg held and every engine reported
+' @local bFresh - the never-used cogs reported and their first GETPTRs agree
+' @local fVal - their value (run 1's)
+' @local pVal - eh's first GETPTR, P
+' @local preVal - the GETPTR before the COGINIT, Q
+' @local p2Val - eh's second GETPTR
+' @local nLand - bytes landed (G_UNTOUCHED set when the next byte is untouched)
+' @local nVal - N
+' @local clsVal - this run's class
+' @local bZero - this run's - leg: every case's GETPTR after the WRFAST less B read 0
+' @local zVal - the GETPTR after the WRFAST, before any write
+
+  say(string("--- ARM G / VO-J-202: GETPTR across a cog's COGINIT of itself (engine eg1 in cog 1, image eh) ---"))
+  ln_kh(string("  B (the buffer) "), @gbuf)
+  ln_kh(string(", @eh "), @eh)
+  ln_kh(string(", @eh + $7E0 "), @eh + IMG_BYTES)
+  say(string(" ; N = 1, 4, 1000, each AT-ONCE and SETTLED (WAITX #1000)"))
+  rigFail := FALSE
+  bLegs := TRUE
+  bFresh := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bOk, gFresh[runIdx] := g_fresh(runIdx)
+    bFresh &= bOk
+    bLegs &= leg(bOk, string("+ leg: image eh in a never-used cog reports its first GETPTR from that cog (printed)"))
+  bFresh &= gFresh[0] == gFresh[1] and gFresh[1] == gFresh[2]
+  fVal := gFresh[0]
+  repeat runIdx from 0 to RUNS - 1
+    ln_kd(string("  run "), runIdx + 1)
+    say(string(":"))
+    bZero := TRUE
+    repeat caseIdx from 0 to G_CASES - 1
+      nVal := g_count(caseIdx)
+      bOk, pVal, preVal, p2Val, nLand, zVal := g_case(caseIdx)
+      bLegs &= bOk
+      bZero &= zVal - @gbuf == 0
+      clsVal := g_cls(pVal, preVal, @gbuf, bFresh, fVal)
+      gCls[caseIdx] := same_cls(gCls[caseIdx], clsVal, runIdx)
+      gBN[caseIdx] := same_cls(gBN[caseIdx], pVal - @gbuf == nVal, runIdx)
+      ln_kd(string("    N "), nVal)
+      ln_s((caseIdx & 1) ? string(" SETTLED") : string(" AT-ONCE"))
+      ln_kd(string(": after WRFAST GETPTR - B "), zVal - @gbuf)
+      ln_kh(string(" ; before COGINIT Q "), preVal)
+      ln_kd(string(" (- B "), preVal - @gbuf)
+      ln_kh(string(") ; eh first P "), pVal)
+      ln_kd(string(" (- B "), pVal - @gbuf)
+      ln_kh(string(") second "), p2Val)
+      ln_kd(string(" ; bytes in hub "), nLand & !G_UNTOUCHED)
+      ln_s((nLand & G_UNTOUCHED) ? string(", next byte untouched") : string(", NEXT BYTE CHANGED"))
+      ln_s(string(" ; "))
+      ln_s(g_name(clsVal))
+      ln_out()
+    bLegs &= leg(bZero, {
+}     string("- leg: in all six cases GETPTR right after WRFAST, before any write, less B = 0 (EF-374)"))
+  bLegs &= leg(rigFail == FALSE, string("control: each cog free before its start, and stopped by itself after"))
+  if bLegs == FALSE
+    no_verdict(string("VO-J-202"))
+    return
+  if bFresh == FALSE
+    say(string("  (the never-used cogs' first GETPTRs differ: AS-FRESH is not available)"))
+  repeat caseIdx from 0 to G_CASES - 1
+    verdict_of(string("VO-J-202"))
+    ln_kd(string("N "), g_count(caseIdx))
+    ln_s((caseIdx & 1) ? string(" SETTLED: ") : string(" AT-ONCE: "))
+    ln_s(g_name(gCls[caseIdx]))
+    ln_s(string(" ; sub-reading P - B = N (printed only): "))
+    if gBN[caseIdx] == MIXED
+      say(string("the runs differ"))
+    else
+      say(gBN[caseIdx] ? string("every run") : string("no run"))
+
+' ---------------------------------------------------------------------------
+' arm A: VO-J-203, a pending ALT across a COGINIT
+' ---------------------------------------------------------------------------
+PRI a_fill(variant)
+' Fill the chain in ea's hub image: ALTD a_tz,#a_tz (from the template) or NOP.
+'
+' @param variant - AV_ALTD or AV_NOP
+
+  if variant == AV_ALTD
+    longfill(@a_ch, long[@a_tpl], A_CH_N)
+  else
+    longfill(@a_ch, 0, A_CH_N)
+
+PRI a_kls(mkVal, tzVal) : clsVal
+' Class of a first MOV from a_mk and a_tz.
+'
+' @param mkVal - a_mk
+' @param tzVal - a_tz
+' @returns clsVal - AK_NOT, AK_ALT or AK_OTHER
+
+  if mkVal == A_V and tzVal == 0
+    clsVal := AK_NOT
+  elseif mkVal == A_SMK and tzVal == A_V
+    clsVal := AK_ALT
+  else
+    clsVal := AK_OTHER
+
+PRI a_rkls(mkVal, m2Val, tzVal) : clsVal
+' Class of a start's first two MOVs from a_mk, a_m2 and a_tz.
+'
+' @param mkVal - a_mk
+' @param m2Val - a_m2
+' @param tzVal - a_tz
+' @returns clsVal - AK_NOT, AK_ALT, AK_SECOND or AK_OTHER
+
+  if m2Val == A_V2
+    clsVal := a_kls(mkVal, tzVal)
+  elseif mkVal == A_V and m2Val == A_SMK and tzVal == A_V2
+    clsVal := AK_SECOND
+  else
+    clsVal := AK_OTHER
+
+PRI a_kname(clsVal) : pText
+' A trial class's name.
+'
+' @param clsVal - AK_*
+' @returns pText - its name
+
+  pText := lookupz(clsVal: string("NOT-ALTERED"), string("ALTERED"), {
+}   string("SECOND-ALTERED (the second MOV wrote a_tz)"), string("OTHER"), string("NO READING"))
+
+PRI a_why(whyVal)
+' Append the names of the checks a trial without a reading failed.
+'
+' @param whyVal - AW_* bits
+
+  ln_s(string(" ; failed:"))
+  if whyVal & (1 << AW_LREP)
+    ln_s(string(" launcher-report"))
+  if whyVal & (1 << AW_TREP)
+    ln_s(string(" target-report"))
+  if whyVal & (1 << AW_ID)
+    ln_s(string(" report-cog"))
+  if whyVal & (1 << AW_P1)
+    ln_s(string(" P1"))
+  if whyVal & (1 << AW_P2)
+    ln_s(string(" P2"))
+  if whyVal & (1 << AW_P3)
+    ln_s(string(" P3"))
+  if whyVal & (1 << AW_P4)
+    ln_s(string(" P4"))
+  if whyVal & (1 << AW_STOP)
+    ln_s(string(" target-stopped-by-cog-0"))
+  if whyVal & (1 << AW_CHAIN)
+    ln_s(string(" chain-start"))
+
+PRI a_start_chain(k) : bOk
+' Start ea in CHAIN mode in the target cog, T0 about A_LEAD clocks ahead, on CT residue k mod 8.
+'
+' @param k - T0's residue mod 8 (the phase)
+' @returns bOk - the target cog was free
+
+  longfill(@acb, 0, AC_LONGS)
+  longfill(@arb, 0, AC_LONGS)
+  acb[AC_MODE] := AM_CHAIN
+  arb[AR_MODE] := AM_REPORT
+  if cogchk(A_TGT) or cogchk(A_LCH)
+    rigFail := TRUE
+    return FALSE
+  aT0 := ((getct() + A_LEAD) & !7) + k
+  acb[AC_T0] := aT0
+  coginit(A_TGT, @ea, @acb)
+  bOk := TRUE
+
+PRI a_fall(variant, runIdx) : clsVal, bOk | teVal
+' A fall-through trial: the chain runs to its end with no restart.
+'
+' @param variant - AV_ALTD or AV_NOP
+' @param runIdx - run
+' @returns clsVal - the fall-through MOV's class
+' @returns bOk - it reported, and for ALTD its CT was at least A_CH_CLK after T0
+
+' Local Variables:
+' @local teVal - its CT less T0
+
+  a_fill(variant)
+  if a_start_chain(0) == FALSE
+    return AK_NONE, FALSE
+  bOk := wait_flag(@acb[AC_END], ENG_WAIT_MS)
+  if wait_stopped(A_TGT) == FALSE
+    rigFail := TRUE
+  teVal := acb[AC_TE] - aT0
+  clsVal := bOk ? a_kls(acb[AC_MK], acb[AC_TZ]) : AK_NONE
+  if variant == AV_ALTD
+    bOk &= teVal >= A_CH_CLK
+  ln_kd(string("  run "), runIdx + 1)
+  ln_s((variant == AV_ALTD) ? string(" fall-through, ALTD chain: ") : string(" fall-through, NOP chain: "))
+  ln_kh(string("a_mk "), acb[AC_MK])
+  ln_kh(string(" a_tz "), acb[AC_TZ])
+  ln_kd(string(" ; CT - T0 at the MOV + 1 "), teVal)
+  ln_kd(string(" ; arrival - T0 "), acb[AC_ARR] - aT0)
+  ln_s(string(" ; "))
+  ln_s(a_kname(clsVal))
+  ln_out()
+
+PRI a_fresh(runIdx) : clsVal | cogN, bOk
+' A never-used cog: ea started in REPORT mode.
+'
+' @param runIdx - run (cog A_FRESH0 - runIdx)
+' @returns clsVal - its first MOV's class
+
+' Local Variables:
+' @local cogN - the cog
+' @local bOk - it reported
+
+  cogN := A_FRESH0 - runIdx
+  longfill(@arb, 0, AC_LONGS)
+  arb[AR_MODE] := AM_REPORT
+  if cogchk(cogN)
+    rigFail := TRUE
+    return AK_NONE
+  coginit(cogN, @ea, @arb)
+  bOk := wait_flag(@arb[AR_DONE], ENG_WAIT_MS)
+  if wait_stopped(cogN) == FALSE
+    rigFail := TRUE
+  clsVal := (bOk and arb[AR_ID] == cogN) ? a_rkls(arb[AR_MK], arb[AR_M2], arb[AR_TZ]) : AK_NONE
+  ln_kd(string("  run "), runIdx + 1)
+  ln_kd(string(" never-used cog "), cogN)
+  ln_kh(string(", REPORT start: a_mk "), arb[AR_MK])
+  ln_kh(string(" a_m2 "), arb[AR_M2])
+  ln_kh(string(" a_tz "), arb[AR_TZ])
+  ln_s(string(" ; "))
+  ln_s(a_kname(clsVal))
+  ln_out()
+
+PRI a_trial(op, d5, k) : clsVal | tlVal, whyVal
+' One restart trial: the chain started with T0 on residue k, then restarted by the launcher at T0 + A_MID.  The
+' trial's values are kept at index k of aK, aWhy, aTl, aL2, aMk, aM2, aTz and aId.
+'
+' @param op - OP_RUN or OP_STOP
+' @param d5 - 0 load, 1 start at cog $000
+' @param k - phase 0..7
+' @returns clsVal - the restarted program's class, or AK_NONE when a report or P1..P4 failed
+
+' Local Variables:
+' @local tlVal - the launcher's stamp less T0
+' @local whyVal - the checks that failed (AW_* bits)
+
+  if a_start_chain(k) == FALSE
+    aK[k] := AK_NONE
+    aWhy[k] := 1 << AW_CHAIN
+    aTl[k] := aL2[k] := aMk[k] := aM2[k] := aTz[k] := aId[k] := 0
+    return AK_NONE
+  longfill(@alb, 0, AL_LONGS)
+  alb[AL_TGT] := A_TGT
+  alb[AL_D] := d5 ? %10_0000 | A_TGT : A_TGT
+  alb[AL_S] := d5 ? 0 : @ea
+  alb[AL_REP] := @arb
+  alb[AL_T0] := aT0
+  alb[AL_OFF] := A_MID
+  alb[AL_OP] := op
+  alb[AL_ON] := -1
+  coginit(A_LCH, @el, @alb)
+  whyVal := 0
+  if wait_flag(@alb[AL_DONE], ENG_WAIT_MS) == FALSE
+    whyVal |= 1 << AW_LREP
+  if wait_flag(@arb[AR_DONE], ENG_WAIT_MS) == FALSE
+    whyVal |= 1 << AW_TREP
+  if wait_stopped(A_LCH) == FALSE
+    rigFail := TRUE
+  ' the target not stopping by itself is a fault of the restarted program, so it costs this trial, not the arm
+  if wait_stopped(A_TGT) == FALSE
+    whyVal |= 1 << AW_STOP
+  tlVal := alb[AL_TL] - aT0
+  if arb[AR_ID] <> A_TGT
+    whyVal |= 1 << AW_ID
+  ' P1 arrival before T0; P2 the launcher's stamp in its window; P3 no fall-through; P4 stopped
+  if aT0 - acb[AC_ARR] <= 0
+    whyVal |= 1 << AW_P1
+  if tlVal < A_MID or tlVal > A_LATEST
+    whyVal |= 1 << AW_P2
+  if acb[AC_END] <> 0
+    whyVal |= 1 << AW_P3
+  if op == OP_STOP and alb[AL_ON] <> 0
+    whyVal |= 1 << AW_P4
+  clsVal := whyVal ? AK_NONE : a_rkls(arb[AR_MK], arb[AR_M2], arb[AR_TZ])
+  aK[k] := clsVal
+  aWhy[k] := whyVal
+  aTl[k] := tlVal
+  aL2[k] := alb[AL_TL2] - aT0
+  aMk[k] := arb[AR_MK]
+  aM2[k] := arb[AR_M2]
+  aTz[k] := arb[AR_TZ]
+  aId[k] := arb[AR_ID]
+
+PRI a_detail(k)
+' Print one trial's raw values on a line of its own.
+'
+' @param k - its index in aK and the other trial arrays
+
+  ln_kd(string("    k "), k)
+  ln_s(string(": "))
+  ln_s(a_kname(aK[k]))
+  ln_kh(string(" ; a_mk "), aMk[k])
+  ln_kh(string(" a_m2 "), aM2[k])
+  ln_kh(string(" a_tz "), aTz[k])
+  ln_kd(string(" ; reported from cog "), aId[k])
+  ln_kd(string(" ; L - T0 "), aTl[k])
+  ln_kd(string(" ; L2 - T0 "), aL2[k])
+  if aK[k] == AK_NONE
+    a_why(aWhy[k])
+  ln_out()
+
+PRI a_cname(cellIdx) : pText
+' A cell's name.
+'
+' @param cellIdx - op * 2 + d5
+' @returns pText - its name
+
+  pText := lookupz(cellIdx: string("RUN, D[5] = 0 (load)"), string("RUN, D[5] = 1 (no load)"), {
+}   string("STOP then COGINIT, D[5] = 0 (load)"), string("STOP then COGINIT, D[5] = 1 (no load)"))
+
+PRI a_code(clsVal) : ch
+' One character for a trial class.
+'
+' @param clsVal - AK_*
+' @returns ch - N, A, S, X or -
+
+  ch := lookupz(clsVal: "N", "A", "S", "X", "-")
+
+PRI arm_a() | runIdx, cellIdx, k, clsVal, bLegs, tlMin, tlMax, nOk, bAlt, bNot, bInc, bOth, vCls, m, rMask, bOk
+' VO-J-203: never-used - legs first, then per run the fall-through legs, the NOP restart legs and 32 trials.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local cellIdx - cell
+' @local k - phase
+' @local clsVal - a trial's class
+' @local bLegs - every arm-wide leg and the control held
+' @local tlMin, tlMax - the stamps' range in a cell's line
+' @local nOk - trials with a reading in a cell's line
+' @local bAlt, bNot, bInc, bOth - over a cell's phases: an ALTERED, a NOT-ALTERED, a MIXED or missing, an OTHER
+' @local vCls - a cell's verdict
+' @local m - a phase's class over runs; then a count
+' @local rMask - the residues mod 8 of L2 - T0 seen in a cell's line (bit r)
+' @local bOk - a cell's NOP-restart leg held this run
+
+  say(string("--- ARM A / VO-J-203: a pending ALT across a COGINIT (target cog 6, launcher cog 1) ---"))
+  ln_kd(string("  chain "), A_CH_N)
+  ln_kd(string(" longs, "), A_CH_CLK)
+  ln_kd(string(" clocks; T0 = 8m + k, k = 0..7 the phase; launcher CT1 at T0 + "), A_MID)
+  ln_kd(string("; its stamp L must lie in [T0 + "), A_MID)
+  ln_kd(string(", T0 + "), A_LATEST)
+  ln_kh(string("]; ALTD template "), long[@a_tpl])
+  ln_out()
+  rigFail := FALSE
+  bLegs := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    clsVal := a_fresh(runIdx)
+    bLegs &= leg(clsVal == AK_NOT, string("- leg: a never-used cog's first two MOVs read NOT-ALTERED (SD:240)"))
+  longfill(@aMap, 0, A_CELLS * A_PHASES)
+  longfill(@aNone, 0, A_CELLS)
+  longfill(@aOth, 0, A_CELLS)
+  longfill(@aNop, TRUE, A_CELLS)
+  repeat runIdx from 0 to RUNS - 1
+    clsVal, nOk := a_fall(AV_ALTD, runIdx)
+    bLegs &= leg(clsVal == AK_ALT and nOk, {
+}     string("+ leg: the ALTD chain's fall-through MOV reads ALTERED, CT - T0 >= 900 (SD:513, CSV:140)"))
+    clsVal, nOk := a_fall(AV_NOP, runIdx)
+    bLegs &= leg(clsVal == AK_NOT and nOk, string("- leg: the NOP chain's fall-through MOV reads NOT-ALTERED"))
+    a_fill(AV_NOP)
+    repeat cellIdx from 0 to A_CELLS - 1
+      clsVal := a_trial(cellIdx >> 1, cellIdx & 1, 0)
+      ln_kd(string("  run "), runIdx + 1)
+      ln_s(string(" NOP chain restart, "))
+      ln_s(a_cname(cellIdx))
+      ln_kh(string(", k 0: a_mk "), aMk[0])
+      ln_kh(string(" a_m2 "), aM2[0])
+      ln_kh(string(" a_tz "), aTz[0])
+      ln_kd(string(" ; L - T0 "), aTl[0])
+      ln_kd(string(" ; end marker "), acb[AC_END])
+      ln_kd(string(" ; COGID WC after COGSTOP "), alb[AL_ON])
+      ln_s(string(" ; "))
+      ln_s(a_kname(clsVal))
+      if clsVal == AK_NONE
+        a_why(aWhy[0])
+      ln_out()
+      bOk := clsVal == AK_NOT
+      aNop[cellIdx] &= bOk
+      ln_s(string("  - leg (this cell's verdict only): NOP chain restarted, P1..P4 held, NOT-ALTERED"))
+      say(bOk ? string(" -- held") : string(" -- FAILED"))
+    a_fill(AV_ALTD)
+    repeat cellIdx from 0 to A_CELLS - 1
+      tlMin := POSX
+      tlMax := NEGX
+      nOk := 0
+      rMask := 0
+      repeat k from 0 to A_PHASES - 1
+        clsVal := a_trial(cellIdx >> 1, cellIdx & 1, k)
+        if clsVal == AK_NONE
+          aNone[cellIdx]++
+        else
+          nOk++
+          tlMin <#= aTl[k]
+          tlMax #>= aTl[k]
+          if clsVal == AK_OTHER or clsVal == AK_SECOND
+            aOth[cellIdx]++
+        if (aWhy[k] & ((1 << AW_LREP) | (1 << AW_CHAIN))) == 0
+          rMask |= 1 << (aL2[k] & 7)
+        aMap[cellIdx * A_PHASES + k] := same_cls(aMap[cellIdx * A_PHASES + k], clsVal, runIdx)
+      ln_kd(string("  run "), runIdx + 1)
+      ln_s(string(" ALTD chain restart, "))
+      ln_s(a_cname(cellIdx))
+      ln_s(string(", phases 0-7: "))
+      repeat k from 0 to A_PHASES - 1
+        ln_c(a_code(aK[k]))
+      ln_kd(string(" ; P1..P4 held in "), nOk)
+      ln_s(string(" of 8"))
+      if nOk
+        ln_kd(string(" ; L - T0 "), tlMin)
+        ln_kd(string(".."), tlMax)
+      ln_s(string(" ; L2 - T0 by k"))
+      repeat k from 0 to A_PHASES - 1
+        ln_kd(string(" "), aL2[k])
+      m := 0
+      repeat k from 0 to A_PHASES - 1
+        if rMask & (1 << k)
+          m++
+      ln_kd(string(" ; residues of L2 - T0 mod 8 seen "), m)
+      ln_s(string(" of 8"))
+      ln_out()
+      repeat k from 0 to A_PHASES - 1
+        if aK[k] == AK_NONE or aK[k] == AK_OTHER or aK[k] == AK_SECOND
+          a_detail(k)
+  bLegs &= leg(rigFail == FALSE, string("control: each cog free before its start; engines stopped by themselves"))
+  if bLegs == FALSE
+    no_verdict(string("VO-J-203"))
+    return
+  repeat cellIdx from 0 to A_CELLS - 1
+    if aNop[cellIdx] == FALSE
+      verdict_of(string("VO-J-203"))
+      ln_s(a_cname(cellIdx))
+      say(string(": NO VERDICT - this cell's NOP-restart leg failed (lines above)"))
+      next
+    bAlt := bNot := bInc := bOth := FALSE
+    repeat k from 0 to A_PHASES - 1
+      m := aMap[cellIdx * A_PHASES + k]
+      if m == MIXED or m == AK_NONE
+        bInc := TRUE
+      elseif m == AK_ALT
+        bAlt := TRUE
+      elseif m == AK_NOT
+        bNot := TRUE
+      else
+        bOth := TRUE
+    if aOth[cellIdx]
+      vCls := AX_OTHER
+    elseif bInc or aNone[cellIdx]
+      vCls := AX_INC
+    elseif bAlt and bNot
+      vCls := AX_PHASEDEP
+    elseif bAlt
+      vCls := AX_ALT
+    else
+      vCls := AX_NOT
+    verdict_of(string("VO-J-203"))
+    ln_s(a_cname(cellIdx))
+    ln_s(string(": "))
+    ln_s(lookupz(vCls: string("PHASE-DEPENDENT"), string("ALTERED"), string("NOT-ALTERED"), {
+}     string("OTHER (an OTHER or SECOND-ALTERED trial, raw above)"), {
+}     string("INCONCLUSIVE (a phase's runs differ, or a trial without a reading)")))
+    ln_s(string(" ; phase map "))
+    repeat k from 0 to A_PHASES - 1
+      m := aMap[cellIdx * A_PHASES + k]
+      ln_c((m == MIXED) ? "?" : a_code(m))
+    ln_kd(string(" ; trials without a reading "), aNone[cellIdx])
+    ln_out()
+
+' ---------------------------------------------------------------------------
+' arm C: VO-J-197 and VO-J-201, a named COGINIT and COGSPIN
+' ---------------------------------------------------------------------------
+PRI park(mask) : bOk | idx
+' Start a parker cog at each id 1..7 whose bit is set in mask; check each runs.
+'
+' @param mask - bit n set = park cog n (bit 0, cog 0, is ignored)
+' @returns bOk - every parker runs
+
+' Local Variables:
+' @local idx - cog
+
+  parkGo := 0
+  repeat idx from 1 to 7
+    if mask & (1 << idx)
+      coginit(idx, @epk, @parkGo)
+  waitus(200)
+  bOk := TRUE
+  repeat idx from 1 to 7
+    if (mask & (1 << idx)) and cogchk(idx) == FALSE
+      bOk := FALSE
+
+PRI unpark(mask) : bOk | idx
+' Release every parker and wait until cogs 1..7 are all stopped; cog 0 stops only a parker still running.
+'
+' @param mask - the parked set
+' @returns bOk - they stopped by themselves
+
+' Local Variables:
+' @local idx - cog
+
+  parkGo := 1
+  bOk := wait_free()
+  if bOk == FALSE
+    repeat idx from 1 to 7
+      if (mask & (1 << idx)) and cogchk(idx)
+        cogstop(idx)
+
+PRI pasm_cog(dIn, pImg, pPtr) : cOut, dOut
+' The PASM2 COGINIT D,S WC from cog 0, with SETQ for the started cog's PTRA.
+'
+' @param dIn - D before the COGINIT
+' @param pImg - S: the image's hub address
+' @param pPtr - the SETQ value
+' @returns cOut - C after (0 or 1)
+' @returns dOut - D after
+
+  dOut := dIn
+  org
+                setq    pPtr
+                coginit dOut, pImg      wc
+                wrc     cOut
+  end
+
+PRI sp_probe(pBlk)
+' COGSPIN's method: write this cog's id, then done, then stop.
+'
+' @param pBlk - its block
+
+  long[pBlk][RP_ID] := cogid()
+  long[pBlk][RP_DONE] := ENGINE_DONE
+  cogstop(cogid())
+
+PRI probe_of(pBlk) : cogN
+' The cog a probe block reports, or NO_COG when none reported within PROBE_WAIT_MS.
+'
+' @param pBlk - the block
+' @returns cogN - the cog
+
+  if wait_flag(pBlk, PROBE_WAIT_MS)
+    cogN := long[pBlk][RP_ID]
+    if wait_stopped(cogN) == FALSE
+      rigFail := TRUE
+  else
+    cogN := NO_COG
+
+PRI c_calls(dPasm, nSpin) | nArg
+' The three calls of one case, each alone: PASM2 COGINIT WC, Spin2 COGINIT and COGSPIN as expressions.
+'
+' @param dPasm - the PASM2 D (E_DBASE | n, or C_NEW)
+' @param nSpin - the Spin2 cog argument (n, or COGEXEC_NEW, which equals NEWCOG)
+
+' Local Variables:
+' @local nArg - the cog argument
+
+  nArg := nSpin
+  longfill(@prbBlk, 0, RP_N)
+  cC, cD := pasm_cog(dPasm, @epr, @prbBlk)
+  cPc := probe_of(@prbBlk)
+  longfill(@prbBlk, 0, RP_N)
+  cR1 := coginit(nArg, @epr, @prbBlk)
+  cP1 := probe_of(@prbBlk)
+  longfill(@spnBlk, 0, RP_N)
+  cR2 := cogspin(nArg, sp_probe(@spnBlk), @stkS)
+  cP2 := probe_of(@spnBlk)
+
+PRI c_case(nCog, setIdx) : bOk | mask
+' Park the case's set, run the three calls, release the parkers.  When a cog 1..7 is still running before the
+' case, nothing is started or stopped.
+'
+' @param nCog - the named cog, or 0 for a leg (new-cog forms)
+' @param setIdx - CS_FREE or CS_BUSY (for a leg: CS_FREE cogs 1..7 free, CS_BUSY cogs 1..7 parked)
+' @returns bOk - the case ran
+
+' Local Variables:
+' @local mask - the parked set
+
+  cC := cD := cPc := cR1 := cP1 := cR2 := cP2 := NO_COG
+  if wait_free() == FALSE
+    rigFail := TRUE
+    return FALSE
+  mask := 0
+  if setIdx == CS_BUSY
+    mask := ALL_COGS & !(1 << nCog)
+  if park(mask) == FALSE
+    rigFail := TRUE
+  if nCog
+    c_calls(E_DBASE | nCog, nCog)
+  else
+    c_calls(C_NEW, COGEXEC_NEW)
+  if unpark(mask) == FALSE
+    rigFail := TRUE
+  bOk := TRUE
+
+PRI c_print(pName, nCog)
+' Print one arm-C case: PASM2, COGINIT and COGSPIN.
+'
+' @param pName - the case's description
+' @param nCog - the named cog (0 for a leg)
+
+  ln_s(string("    "))
+  ln_s(pName)
+  if nCog
+    ln_kd(string(" cog "), nCog)
+  ln_kd(string(": PASM2 C "), cC)
+  ln_kh(string(" D after "), cD)
+  ln_kd(string(" probe "), cPc)
+  ln_kh(string(" | COGINIT() "), cR1)
+  ln_kd(string(" probe "), cP1)
+  ln_kh(string(" | COGSPIN() "), cR2)
+  ln_kd(string(" method "), cP2)
+  ln_out()
+
+PRI c_scls(rVal, pCog, nCog) : clsVal
+' Class of one Spin2 result.
+'
+' @param rVal - the result
+' @param pCog - the cog that reported (NO_COG: none)
+' @param nCog - the named cog
+' @returns clsVal - SR_*
+
+  if rVal == nCog and pCog == nCog
+    clsVal := SR_NUM
+  elseif rVal == nCog | BIT31 and pCog == nCog
+    clsVal := SR_BIT31
+  elseif rVal < 0 and pCog == NO_COG
+    clsVal := SR_NEGNS
+  else
+    clsVal := SR_OTHER
+
+PRI c_sname(clsVal) : pText
+' A Spin2 class's name.
+'
+' @param clsVal - SR_* or MIXED
+' @returns pText - its name
+
+  if clsVal == MIXED
+    pText := string("INCONCLUSIVE (the runs differ)")
+  else
+    pText := lookupz(clsVal: string("COGNUM"), string("COGNUM-BIT31"), string("NEGATIVE-NO-START"), {
+}     string("OTHER (raw above)"))
+
+PRI c_pat_name(patVal) : pText | hIdx
+' The name of an ALLBUSY C pattern.
+'
+' @param patVal - bit n = C of cog n
+' @returns pText - its name
+
+' Local Variables:
+' @local hIdx - hypothesis
+
+  repeat hIdx from 0 to C_HYPS - 1
+    if patVal == long[@cHyp][hIdx]
+      return lookupz(hIdx: string("D0-SEARCH"), string("COG-3-ONLY"), string("ALWAYS-0"), string("ALWAYS-1"))
+  pText := string("NONE-OF-THESE")
+
+PRI arm_c() | runIdx, setIdx, nCog, caseIdx, bLegs, clsVal, dCls, fIdx, rVal, pCog, bAll, patB, patF, bAnyC1, v, {
+}   bDiff
+' VO-J-197 and VO-J-201: legs and fourteen cases per run; per-case and per-form verdicts; the C patterns.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local setIdx - FREE or ALLBUSY
+' @local nCog - the named cog
+' @local caseIdx - case
+' @local bLegs - every leg and control held
+' @local clsVal - a class this run
+' @local dCls - the D class this run
+' @local fIdx - Spin2 form
+' @local rVal - a Spin2 result
+' @local pCog - the cog that reported
+' @local bAll - every PASM2 case read one of the first three classes every run
+' @local patB, patF - the ALLBUSY and FREE C patterns (bit n = C of cog n)
+' @local bAnyC1 - some case had C 1
+' @local bDiff - some case's class, C or bit 31 differs between runs
+' @local v - a form's verdict index
+
+  say(string("--- ARM C / VO-J-197, VO-J-201: named COGINIT (PASM2 WC, Spin2) and COGSPIN, cog 0 the caller ---"))
+  rigFail := FALSE
+  bLegs := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    ln_kd(string("  run "), runIdx + 1)
+    say(string(":"))
+    c_case(0, CS_BUSY)
+    c_print(string("+ leg case: new, cogs 0..7 all busy"), 0)
+    bLegs &= leg(cC == 1 and cD == $F and cPc == NO_COG, string("+ leg: PASM2 C 1, D $F, no start (SD:386)"))
+    bLegs &= leg(cR1 == NEG_F and cP1 == NO_COG and cR2 == NEG_F and cP2 == NO_COG, {
+}     string("+ leg: COGINIT() and COGSPIN() return $8000_000F, no start (EF-120)"))
+    c_case(0, CS_FREE)
+    c_print(string("- leg case: new, cogs 1..7 free"), 0)
+    bLegs &= leg(cC == 0 and cD == cPc and cPc >= 1, string("- leg: PASM2 C 0, D = the probe's cog (SD:383-386)"))
+    bLegs &= leg(cR1 == cP1 and cP1 >= 1 and cR2 == cP2 and cP2 >= 1, {
+}     string("- leg: COGINIT() and COGSPIN() return the started cog's id (EF-120)"))
+    repeat setIdx from 0 to C_SETS - 1
+      repeat nCog from 1 to 7
+        caseIdx := setIdx * 7 + nCog - 1
+        c_case(nCog, setIdx)
+        c_print((setIdx == CS_FREE) ? string("FREE") : string("ALLBUSY"), nCog)
+        if cPc == nCog and cC == 0
+          clsVal := EC_S0
+        elseif cPc == nCog and cC == 1
+          clsVal := EC_S1
+        elseif cPc == NO_COG and cC == 1
+          clsVal := EC_N1
+        else
+          clsVal := EC_OTHER
+        if cD == nCog
+          dCls := ED_ID
+        elseif cD == $F
+          dCls := ED_F
+        elseif cD == E_DBASE | nCog
+          dCls := ED_KEPT
+        else
+          dCls := ED_OTHER
+        eCls[caseIdx] := same_cls(eCls[caseIdx], clsVal, runIdx)
+        eDc[caseIdx] := same_cls(eDc[caseIdx], dCls, runIdx)
+        eC[caseIdx] := same_cls(eC[caseIdx], cC, runIdx)
+        repeat fIdx from 0 to 1
+          rVal := fIdx ? cR2 : cR1
+          pCog := fIdx ? cP2 : cP1
+          sCls[caseIdx * 2 + fIdx] := same_cls(sCls[caseIdx * 2 + fIdx], c_scls(rVal, pCog, nCog), runIdx)
+          sAgr[caseIdx * 2 + fIdx] := same_cls(sAgr[caseIdx * 2 + fIdx], ((rVal >> 31) & 1) == (cC & 1), runIdx)
+          sRes[caseIdx * 2 + fIdx] := same_cls(sRes[caseIdx * 2 + fIdx], rVal, runIdx)
+  bLegs &= leg(rigFail == FALSE, {
+}   string("control: cogs 1..7 free before each case, every parker ran, every started cog stopped itself"))
+  if bLegs == FALSE
+    no_verdict(string("VO-J-201"))
+    no_verdict(string("VO-J-197"))
+    return
+  ' VO-J-201: PASM2 per case, then the C patterns
+  bAll := TRUE
+  patB := patF := 0
+  repeat caseIdx from 0 to C_CASES - 1
+    verdict_of(string("VO-J-201"))
+    ln_s((caseIdx < 7) ? string("FREE cog ") : string("ALLBUSY cog "))
+    ln_u(caseIdx // 7 + 1)
+    ln_s(string(": "))
+    clsVal := eCls[caseIdx]
+    if clsVal == MIXED
+      ln_s(string("INCONCLUSIVE (the runs differ)"))
+      bAll := FALSE
+    else
+      ln_s(lookupz(clsVal: string("STARTED-C0"), string("STARTED-C1"), string("NOT-STARTED-C1"), {
+}       string("OTHER - INCONCLUSIVE (raw above)")))
+      if clsVal == EC_OTHER
+        bAll := FALSE
+      elseif clsVal <> EC_S0
+        if caseIdx < 7
+          patF |= 1 << (caseIdx + 1)
+        else
+          patB |= 1 << (caseIdx - 6)
+    ln_s(string(" ; D after "))
+    if eDc[caseIdx] == MIXED
+      ln_s(string("differs between runs"))
+    else
+      ln_s(lookupz(eDc[caseIdx]: string("COG-ID"), string("$F"), string("UNCHANGED"), string("OTHER")))
+    ln_out()
+  verdict_of(string("VO-J-201 C pattern"))
+  if bAll == FALSE
+    say(string("INCONCLUSIVE - a case read no steady start/C class (lines above)"))
+  else
+    ln_s(string("ALLBUSY "))
+    ln_s(c_pat_name(patB))
+    ln_s(string(" (C over cogs 7..1 "))
+    ln_bin(patB >> 1, 7)
+    ln_s(string(") ; FREE "))
+    ln_s(patF ? string("NONE-OF-THESE") : string("ALWAYS-0"))
+    ln_s(string(" ("))
+    ln_bin(patF >> 1, 7)
+    say(string(")"))
+  ' VO-J-197: Spin2 per case and form, then per form
+  repeat fIdx from 0 to 1
+    bAnyC1 := FALSE
+    bDiff := FALSE
+    v := %11                            ' bit 0: BIT31-IS-C holds so far; bit 1: ALWAYS-COGNUM holds so far
+    repeat caseIdx from 0 to C_CASES - 1
+      verdict_of(string("VO-J-197"))
+      ln_s(fIdx ? string("COGSPIN() ") : string("COGINIT() "))
+      ln_s((caseIdx < 7) ? string("FREE cog ") : string("ALLBUSY cog "))
+      ln_u(caseIdx // 7 + 1)
+      ln_s(string(": "))
+      clsVal := sCls[caseIdx * 2 + fIdx]
+      ln_s(c_sname(clsVal))
+      if sRes[caseIdx * 2 + fIdx] <> MIXED
+        ln_kh(string(" result "), sRes[caseIdx * 2 + fIdx])
+      ln_s(string(" ; "))
+      if clsVal == MIXED
+        bDiff := TRUE
+      if sAgr[caseIdx * 2 + fIdx] == MIXED or eC[caseIdx] == MIXED
+        ln_s(string("C or bit 31 differs between runs"))
+        bDiff := TRUE
+        v := 0
+      else
+        ln_s(sAgr[caseIdx * 2 + fIdx] ? string("AGREES-WITH-C") : string("bit 31 not C"))
+        if eC[caseIdx] == 1
+          bAnyC1 := TRUE
+        if clsVal == MIXED or clsVal == SR_NEGNS or clsVal == SR_OTHER or sAgr[caseIdx * 2 + fIdx] == FALSE
+          v &= %10
+        if clsVal <> SR_NUM
+          v &= %01
+      ln_out()
+    verdict_of(string("VO-J-197"))
+    ln_s(fIdx ? string("COGSPIN() form: ") : string("COGINIT() form: "))
+    if bDiff
+      say(string("INCONCLUSIVE (the runs differ: a case's class, C or bit 31; lines above)"))
+    elseif v == 0
+      say(string("NEITHER (a case matches neither reading; lines above)"))
+    elseif bAnyC1 == FALSE
+      say(string("NOT-SEPARATED (no case had C 1: BIT31-IS-C and ALWAYS-COGNUM read alike)"))
+    elseif v & %01
+      say(string("BIT31-IS-C (every case started; the result is the cog number with bit 31 = the case's C)"))
+    elseif v & %10
+      say(string("ALWAYS-COGNUM (every case's result is the cog number, C 1 cases included)"))
+    else
+      say(string("NEITHER (lines above)"))
+
+' ---------------------------------------------------------------------------
+' arm W: VO-J-213, WAITMS past its bound
+' ---------------------------------------------------------------------------
+PRI w_time(ms) : eVal, mVal | t0, m0
+' The time one WAITMS(ms) takes: clocks by GETCT() just before and after, and milliseconds by GETMS() outside
+' those (GETMS() reads the 64-bit counter, INT:2385-2399, so it does not wrap with the low 32 bits).
+'
+' @param ms - the request
+' @returns eVal - the second GETCT() less the first, unsigned (modulo 2^32)
+' @returns mVal - the second GETMS() less the first
+
+' Local Variables:
+' @local t0 - the first GETCT()
+' @local m0 - the first GETMS()
+
+  m0 := getms()
+  t0 := getct()
+  waitms(ms)
+  eVal := getct() - t0
+  mVal := getms() - m0
+
+PRI w_cls(eVal, askVal, mVal, askMs) : clsVal | dVal, dMs
+' Class of an elapsed time: a class needs the clocks and the milliseconds to agree, so a wait 2^32 clocks longer
+' than E shows reads OTHER.
+'
+' @param eVal - clocks, unsigned
+' @param askVal - the clocks asked, unsigned
+' @param mVal - GETMS() milliseconds
+' @param askMs - the milliseconds asked
+' @returns clsVal - WK_*
+
+' Local Variables:
+' @local dVal - eVal less askVal
+' @local dMs - mVal less askMs
+
+  dVal := eVal - askVal
+  dMs := mVal - askMs
+  if eVal +< W_AT_ONCE and mVal +<= W_ONCE_MS
+    clsVal := WK_ONCE
+  elseif dVal + W_TOL +<= 2 * W_TOL and dMs + W_TOL_MS +<= 2 * W_TOL_MS
+    clsVal := WK_ASKED
+  else
+    clsVal := WK_OTHER
+
+PRI w_name(clsVal) : pText
+' A class's name.
+'
+' @param clsVal - WK_* or MIXED
+' @returns pText - its name
+
+  if clsVal == MIXED
+    pText := string("INCONCLUSIVE (the runs differ)")
+  else
+    pText := lookupz(clsVal: string("AT-ONCE"), string("WAITS-ASKED"), string("OTHER (E and ms above)"))
+
+PRI arm_w() | runIdx, bLegs, e0, e5, e15, m0, m5, m15, ask5, ask15, clsVal
+' VO-J-213: WAITMS(0), WAITMS(5_000), WAITMS(15_000) per run, timed by GETCT() and GETMS().
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bLegs - every leg held
+' @local e0, e5, e15 - clocks taken by each request
+' @local m0, m5, m15 - GETMS() milliseconds taken by each request
+' @local ask5, ask15 - clocks asked (clkfreq / 1000 x ms, unsigned)
+' @local clsVal - this run's class of WAITMS(15_000)
+
+  say(string("--- ARM W / VO-J-213: WAITMS(15_000) past 2^31 clocks at 200 MHz, timed by GETCT() and GETMS() ---"))
+  if leg(clkfreq == CLK_EXPECT, {
+}   string("control: clkfreq reads 200_000_000 (the arm's request is computed for it)")) == FALSE
+    no_verdict(string("VO-J-213"))
+    return
+  ask5 := clkfreq / 1000 * 5_000
+  ask15 := clkfreq / 1000 * 15_000
+  bLegs := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    e0, m0 := w_time(0)
+    e5, m5 := w_time(5_000)
+    e15, m15 := w_time(15_000)
+    clsVal := w_cls(e15, ask15, m15, 15_000)
+    wCls := same_cls(wCls, clsVal, runIdx)
+    ln_kd(string("  run "), runIdx + 1)
+    ln_s(string(": E WAITMS(0) "))
+    ln_u(e0)
+    ln_kd(string(" ms "), m0)
+    ln_s(string(" ; WAITMS(5_000) "))
+    ln_u(e5)
+    ln_kd(string(" ms "), m5)
+    ln_s(string(" (asked "))
+    ln_u(ask5)
+    ln_s(string(") ; WAITMS(15_000) "))
+    ln_u(e15)
+    ln_kd(string(" ms "), m15)
+    ln_s(string(" (asked "))
+    ln_u(ask15)
+    ln_s(string(") ; "))
+    ln_s(w_name(clsVal))
+    ln_out()
+    bLegs &= leg(w_cls(e0, 0, m0, 0) == WK_ONCE, {
+}     string("+ leg: WAITMS(0) reads AT-ONCE (INT:2347-2367, :1140-1143)"))
+    bLegs &= leg(w_cls(e5, ask5, m5, 5_000) == WK_ASKED, string("- leg: WAITMS(5_000) reads WAITS-ASKED (EF-082)"))
+  if bLegs == FALSE
+    no_verdict(string("VO-J-213"))
+    return
+  verdict_of(string("VO-J-213"))
+  ln_s(string("WAITMS(15_000) at 200 MHz: "))
+  say(w_name(wCls))
+
+' ---------------------------------------------------------------------------
+' pre-registered outcomes
+' ---------------------------------------------------------------------------
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no document and no earlier reading gives an answer):"))
+  ln_s(string("  G VO-J-202 per case, eh's first GETPTR P against Q, the GETPTR before the COGINIT: "))
+  ln_s(string("CARRIED (P = Q) | NOT-SEPARATED (P = Q, Q another class's value) | BUFFER-START (B) | ZERO | "))
+  ln_s(string("IMAGE-END (@eh + $7E0) | AS-FRESH (the never-used cogs' value) | OTHER; P - B = N printed only; "))
+  say(string("+ leg never-used cog reports (value printed); - leg GETPTR after WRFAST, before any write, = B"))
+  ln_s(string("  A VO-J-203 per trial: NOT-ALTERED (a_mk $1A5, a_m2 $15A, a_tz 0) | ALTERED (a_mk $5A5A_0003, "))
+  ln_s(string("a_m2 $15A, a_tz $1A5) | SECOND-ALTERED (a_mk $1A5, a_m2 $5A5A_0003, a_tz $15A) | OTHER; "))
+  ln_s(string("per cell: ALTERED | NOT-ALTERED | PHASE-DEPENDENT | OTHER | INCONCLUSIVE; + leg ALTD "))
+  say(string("fall-through ALTERED; - legs NOP fall-through, never-used cog, NOP restarts (per cell) NOT-ALTERED"))
+  ln_s(string("  C VO-J-201 per case: STARTED-C0 | STARTED-C1 | NOT-STARTED-C1 | OTHER; D COG-ID | $F | UNCHANGED"))
+  ln_s(string(" | OTHER; ALLBUSY C pattern D0-SEARCH | COG-3-ONLY | ALWAYS-0 | ALWAYS-1 | NONE-OF-THESE; FREE "))
+  say(string("ALWAYS-0 | NONE-OF-THESE"))
+  ln_s(string("  C VO-J-197 per case and form: COGNUM | COGNUM-BIT31 | NEGATIVE-NO-START | OTHER, with "))
+  ln_s(string("AGREES-WITH-C; per form: BIT31-IS-C | ALWAYS-COGNUM | NOT-SEPARATED | NEITHER; + leg new all "))
+  say(string("busy $8000_000F; - leg new some free the cog id"))
+  ln_s(string("  W VO-J-213 WAITMS(15_000): AT-ONCE (E < 200,000 and GETMS() <= 1 ms) | WAITS-ASKED (E within "))
+  ln_s(string("2,000,000 of 3,000,000,000 and GETMS() within 11 ms of 15,000) | OTHER; + leg WAITMS(0) AT-ONCE; "))
+  say(string("- leg WAITMS(5_000) WAITS-ASKED"))
+
+' ---------------------------------------------------------------------------
+' line output.  Text lives in hub (string(...)), not in DEBUG data: each line
+' is built in lineBuf and sent by the single debug() record in ln_out().
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_bin(numVal, digits) | idx
+' Append "%" and the low digits bits of a number.
+'
+' @param numVal - the number
+' @param digits - how many bits
+
+' Local Variables:
+' @local idx - bit index
+
+  ln_c("%")
+  repeat idx from digits - 1 to 0
+    ln_c("0" + ((numVal >> idx) & 1))
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+DAT ' ---- arm C's C hypotheses (bit n = C of cog n, ALLBUSY) ----
+cHyp            long    %1010_1010, %0000_1000, 0, %1111_1110
+
+{ PARKER -- arm C.  Waits until the hub long at PTRA is non-zero, then stops itself.  No pin; no debug(). }
+DAT             org     0               ' ---- parker ----
+epk             rdlong  qp_f, ptra      wz
+        if_z    jmp     #epk
+                cogid   qp_f
+                cogstop qp_f
+
+qp_f            res     1
+
+{ PROBE -- arm C.  Writes its cog id, then done, then stops itself.  No pin; no debug(). }
+DAT             org     0               ' ---- probe ----
+epr             cogid   qr_id
+                wrlong  qr_id, ptra[RP_ID]
+                wrlong  #ENGINE_DONE, ptra[RP_DONE]     ' done -- always the last write
+                cogstop qr_id
+
+qr_id           res     1
+
+{ ENGINE G -- arm G, in cog 1.  WRFAST #0,B; GETPTR before any write, to hub; N WFBYTEs; WAITX for SETTLED;
+  GETPTR into LUT $080; COGINIT of itself (a load of image eh, PTRA kept by SETQ).  No pin; no debug(). }
+DAT             org     0               ' ---- Engine G: WRFAST, WFBYTE x N, COGINIT of itself ----
+eg1             rdlong  g_b, ptra[GB_B]
+                rdlong  g_n, ptra[GB_N]
+                rdlong  g_img, ptra[GB_IMG]
+                rdlong  g_set, ptra[GB_SET]
+                mov     g_v, #G_PAT0
+                wrfast  #0, g_b                 ' write mode at B, no wrap (D = 0, CSV:251)
+                getptr  g_z                     ' - leg: the pointer before any write (EF-374: less B, 0)
+                wrlong  g_z, ptra[GB_Z]         ' a random write, yielding to the idle FIFO (SD:3005)
+g_lp            wfbyte  g_v
+                add     g_v, #1
+                djnz    g_n, #g_lp
+                tjz     g_set, #g_go
+                waitx   g_set                   ' SETTLED only
+g_go            getptr  g_pre                   ' Q: the pointer before the COGINIT
+                wrlut   g_pre, #G_LUT           ' kept across the COGINIT (EF-146)
+                cogid   g_id
+                setq    ptra                    ' the new program's PTRA (SD:404)
+                coginit g_id, g_img             ' this cog, D[5] = 0: load eh from hub
+
+g_b             res     1
+g_n             res     1
+g_img           res     1
+g_set           res     1
+g_v             res     1
+g_pre           res     1
+g_id            res     1
+g_z             res     1
+
+{ IMAGE H -- arm G.  Its first instruction is GETPTR; then a second GETPTR, LUT $080, its cog id; done; stop.
+  No pin; no debug(). }
+DAT             org     0               ' ---- Image H: GETPTR first ----
+eh              getptr  h_p                     ' the first instruction after the COGINIT
+                getptr  h_p2
+                rdlut   h_pre, #G_LUT
+                cogid   h_id
+                wrlong  h_p, ptra[GB_P]
+                wrlong  h_p2, ptra[GB_P2]
+                wrlong  h_pre, ptra[GB_PRE]
+                wrlong  h_id, ptra[GB_ID]
+                wrlong  #ENGINE_DONE, ptra[GB_DONE]     ' done -- always the last write
+                cogstop h_id
+
+h_p             res     1
+h_p2            res     1
+h_pre           res     1
+h_id            res     1
+
+{ IMAGE A -- arm A, the target.  $000 and $001 hold the first two MOVs of every start, each to its own marker.
+  CHAIN mode: sentinels, arrival stamp, WAITCT1 to T0, the chain (filled by cog 0: ALTD a_tz,#a_tz or NOP), the
+  fall-through MOV, its CT, results, end marker, stop.  REPORT mode: a_mk, a_m2, a_tz, cog id, done, stop.  No pin;
+  no debug(). }
+DAT             org     0               ' ---- Image A: the first MOVs, the chain, the reports ----
+ea              mov     a_mk, #A_V              ' $000: the first instruction of every start
+                mov     a_m2, #A_V2             ' $001: the second; altered, it writes A_V2 to a_tz
+                rdlong  a_md, ptra[AC_MODE]     ' AC_MODE = AR_MODE
+                cmp     a_md, #AM_CHAIN wz
+        if_nz   jmp     #a_rep
+                mov     a_mk, a_sen
+                mov     a_m2, a_sen
+                mov     a_tz, #0
+                getct   a_ar
+                wrlong  a_ar, ptra[AC_ARR]      ' arrival, before T0
+                rdlong  a_tw, ptra[AC_T0]
+                addct1  a_tw, #0                ' CT1 = T0 (CSV:169)
+                waitct1                         ' released at T0 (no SETQ before it: no timeout)
+a_ch            long    0[A_CH_N]               ' the chain
+a_ft            mov     a_mk, #A_V              ' the fall-through: the first instruction after the chain
+                getct   a_te
+                wrlong  a_mk, ptra[AC_MK]
+                wrlong  a_tz, ptra[AC_TZ]
+                wrlong  a_te, ptra[AC_TE]
+                wrlong  #1, ptra[AC_END]        ' the end marker -- the last write of a chain run
+                cogid   a_md
+                cogstop a_md
+a_rep           wrlong  a_mk, ptra[AR_MK]
+                wrlong  a_m2, ptra[AR_M2]
+                wrlong  a_tz, ptra[AR_TZ]
+                cogid   a_md
+                wrlong  a_md, ptra[AR_ID]
+                wrlong  #ENGINE_DONE, ptra[AR_DONE]     ' done -- always the last write
+                cogstop a_md
+a_tpl           altd    a_tz, #a_tz             ' the chain's template: never executed here
+a_sen           long    A_SMK
+a_mk            long    A_SMK
+a_m2            long    A_SMK
+a_tz            long    0
+a_md            long    0
+a_ar            long    0
+a_tw            long    0
+a_te            long    0
+                fit     $1F0
+
+{ ENGINE L -- arm A, the launcher, in cog 1.  WAITCT1 to T0 + offset; GETCT; STOP: COGSTOP, COGID WC; SETQ the
+  report block; COGINIT; GETCT; results; done; stop.  No pin; no debug(). }
+DAT             org     0               ' ---- Engine L: the restart ----
+el              rdlong  l_tg, ptra[AL_TGT]
+                rdlong  l_d, ptra[AL_D]
+                rdlong  l_s, ptra[AL_S]
+                rdlong  l_rp, ptra[AL_REP]
+                rdlong  l_w, ptra[AL_T0]
+                rdlong  l_k, ptra[AL_OFF]
+                rdlong  l_op, ptra[AL_OP]
+                rdlong  l_on, ptra[AL_ON]
+                add     l_w, l_k
+                addct1  l_w, #0                 ' CT1 = T0 + 200 (T0 = 8m + k sets the phase)
+                waitct1
+                getct   l_t1                    ' L: the stamp before the restart
+                cmp     l_op, #OP_STOP  wz
+        if_z    cogstop l_tg
+        if_z    cogid   l_tg            wc      ' C = 1 if the target is on (CSV:266)
+        if_z    wrc     l_on
+                setq    l_rp                    ' the restarted program's PTRA: the report block
+                coginit l_d, l_s
+                getct   l_t2                    ' L2: the stamp after the COGINIT's hub turn
+                wrlong  l_t1, ptra[AL_TL]
+                wrlong  l_t2, ptra[AL_TL2]
+                wrlong  l_on, ptra[AL_ON]
+                wrlong  #ENGINE_DONE, ptra[AL_DONE]     ' done -- always the last write
+                cogid   l_t1
+                cogstop l_t1
+
+l_tg            res     1
+l_d             res     1
+l_s             res     1
+l_rp            res     1
+l_w             res     1
+l_k             res     1
+l_op            res     1
+l_on            res     1
+l_t1            res     1
+l_t2            res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
