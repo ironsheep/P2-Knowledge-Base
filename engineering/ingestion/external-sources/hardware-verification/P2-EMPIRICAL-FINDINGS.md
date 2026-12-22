@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-419`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-428`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -6568,6 +6568,127 @@ Common to this section: one Rev C board (P2 Edge), 200 MHz, bare board, no pins;
 *Status:* accepted
 *How proven:* `BV-33.md`; `BV-33-second-read.md`; log L26-L946.
 *Result:* the six verdict lines give the table's figures (0.8660, 0.8660, 0.4978, 1.0693, 0.5028, 2.3321); the random points' are recomputed from the raw lines.
+
+## 2026-12 from-Chip last bench — smart-pin, wait and streamer programs (silicon, 2026-12-22, VO-J-198, -199, -205, -207 to -212)
+
+Common to this section: one Rev C board (P2 Edge), 200 MHz unless an entry says otherwise, every signal made and read on the same chip and so locked to its clock; built `pnut-ts -d` v1.55.13, run with pnut-term-ts v1.1.4 on 2026-12-22 as RAM loads, one load each. Sources in `campaigns/2026-12-from-chip-follow-on/tests/` at commit `249472f6`; logs in `campaigns/2026-12-from-chip-bench/bench/logs/`; `BV-NN.md` and `BV-NN-second-read.md` in the follow-on campaign's `analysis/`. The SHA-256 values are of rebuilds of those sources whose sizes equal the runner's. `test-bv-29-async-4` (22,711 bytes, `672b00dec8200e214480faec9e26405db33c4a79742506a17f70496b13667dc1`, log `headless_261222-160003`); `test-bv-30-sync-io-clocks` (24,687 bytes, `17e4a477693d15aea481268084fa173880135ea2d74c82b03fee5c775fa2d133`, `headless_261222-160031`); `test-bv-34-wait-release` (18,167 bytes, `a5425054608029e193bb69d502ec724ae76d016f6d459751586ea159ce785583`, `headless_261222-155957`); `test-bv-35-streamer` (19,035 bytes, `0a09ab7753229d52512c457d1dde2ddb55399ed657000f938a99c3d80871893e`, `headless_261222-155831`, one bare wire P0-P2); `test-bv-36-counter-rate` (16,899 bytes, `da53b7470dbe5a61f6f0ccdb1e0ddef61253109e71fe302719b2ef7a78570c11`, `headless_261222-160008`); `test-bv-37-rdpin-c` (18,131 bytes, `623c76e3380975ff5ca9b1cf3552d463ac47944a79cc1fff91075ceea2a2c9b2`, `headless_261222-160021`); `test-bv-38-capture-32` (16,791 bytes, `e88fb90a924fe3e62c38865b41cc6d2e2015c822e2835f7eabbd1022757716d1`, `headless_261222-160025`). All seven logs are complete by their own line counts.
+
+### EF-419 · Async transmit (`%11110`), `$55` at 8, 12 and 16 clocks a bit: `DRVH`, `DIRL` or `WRPIN #0` (OUT low or high), issued 2 clocks after the first `RDPIN WC` that read busy clear, left the stop bit whole on the pad in 24 of 24 rows each — `CONFIRMED`
+*KB:* `architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml` (`:44`).
+*Kind:* characterization
+*Relation to the documents:* silent on the pad at busy clear. Completes EF-408 (the first clear at 10 bit periods + 5 clocks; the act after it was not run there); agrees with EF-353.
+*Applicability:* section note; BV-29 arm A; P4 sends, its pad captured at one sample a clock.
+*Coverage:* 8 poll places × 3 runs for each act and rate. At fixed earlier clocks the same acts did reach the frame: `DIRL`, and `WRPIN #0` with OUT high, cut the last data bit; `WRPIN #0` with OUT low cut or removed the stop bit; `DRVH` moved nothing. **not tested:** an act less than 2 clocks after the `RDPIN`; other words, rates and clocks; a second polling cog.
+*Controls:* no act: the frame whole (− leg); the earlier acts seen on the pad (+ legs); each act shown to reach the pin.
+*Support:* repeated (3 runs); re-derived by two readers with separate scripts, verdicts agree.
+*Verdicts:* execution completed · observation STOP-BIT-FULL, four acts, three rates · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-29.md` §2; `BV-29-second-read.md` §1, §5; log L61-L96.
+*Result:* four `STOP-BIT-FULL` lines, L93-L96.
+
+### EF-420 · 8-bit async at 200 MHz: the transmit pin (`%11110`) sent all 64 words right back to back at 4, 3, 2 and 1 clocks a bit; the receive pin (`%11111`) took them back to back at 4 and 3, at 2 only with 8 idle clocks between words, and at 1 none — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:52`); `architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml` (`:215`); `architecture/smart-pins/smart-pin-11111-async-serial-receive.yaml` (`:237`); `architecture/streamer/pin-capture.yaml` (`:125`).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* SD:213 states "up to clock/3 baud rate" for both directions. Receive back to back agrees; transmit went faster than stated here, which the document does not promise.
+*Applicability:* section note; BV-29 arm B; loop-back P4 to P5, sender and receiver on one clock.
+*Coverage:* 8 runs a rate; the receiver fed by the transmit pin and by a streamer. At 2 back to back 0 of 8 runs were right (run 1: 48 words seen, 2 in place); with the 8 idle clocks 8 of 8. **not shown:** the smallest gap that works at 2 (8 is the only one tried). **not tested:** separate clocks; other word sizes and clocks; whether a cog can feed or empty the pin at these rates in a real program.
+*Controls:* 8 clocks a bit right in both directions (+ leg); a changed word 33 seen; a receiver set to the wrong rate read wrong (− leg); a 1-clock pad pattern captured whole in 8 of 8 runs.
+*Support:* repeated (8 runs); run 1 re-decoded from raw pad samples and words by two readers, the other runs by the program's count; verdicts agree.
+*Verdicts:* execution completed · observation transmit CORRECT at 4, 3, 2, 1; receive CORRECT at 4, 3, CORRECT-ONLY-SPACED at 2, WRONG at 1 · conformance satisfies SD:213 for the cases run at clock/3
+*Status:* accepted
+*How proven:* `BV-29.md` §3; `BV-29-second-read.md` §2; log L98-L186.
+*Result:* `fewest clocks a bit with that rate and every slower one tested correct back to back: transmit 1, receive 3` (L186).
+
+### EF-421 · `P_SYNC_IO` on a pin that reads its neighbour's pad (P5 reading P4 by the Adj route) added 1 clock at 10, 20, 50, 100 and 150 MHz and none at 200 MHz: 7 clocks with it at all six, without it 6 up to 150 MHz and 7 at 200 — `CONFIRMED`
+*KB:* `architecture/pin-drive-configuration.yaml` (`:116-125`); `language/spin2/symbols/spin2-builtin-symbols-complete.yaml` (`:647-658`).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* silent on the clock dependence. Reproduces EF-401 (200 and 10 MHz) and adds the four clocks between; agrees with EF-400, EF-362 and EF-364.
+*Applicability:* section note, at the six clocks named; BV-30; P4 drives; latency from the issue of the driving instruction to the first sample that shows it.
+*Coverage:* the other routes differ. Bit on the reader: P4's own read and P6's read of P4 did not move at any clock. Bit on the driver P4: P4's own read and P6's read 1 later at 200 MHz and 2 later at the other five, P5's read 1 later at all six. Bit on P5 or P6 reading its own pad: 1 later at 200, 2 at the others. **not shown:** where between 150 and 200 MHz the change comes. **not tested:** other pins, temperatures, boards.
+*Controls:* the bit seen at work at 200 MHz on P5's own read (+ leg); each clock confirmed by a fixed-time count that fits its own label only and by the host's time stamps; twin steps 1 and 0 in every row; the setting without the bit repeated at the end of each clock.
+*Support:* repeated; re-derived by two readers with separate scripts, every cell of the route table alike.
+*Verdicts:* execution completed · observation COST 0 at 200 MHz, COST 1 at five clocks · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-30.md`; `BV-30-second-read.md`; log L31-L248.
+*Result:* `10 MHz 1 ; 20 MHz 1 ; 50 MHz 1 ; 100 MHz 1 ; 150 MHz 1 ; 200 MHz 0` (L245).
+
+### EF-422 · From the start of the instruction that makes the event to the start of the instruction after the wait: `WAITSE1` on a pin edge 14 clocks, `WAITPAT` on a pin 13, `WAITATN` 4, `WAITXFI` the command's clocks + 6; the same at every wait start tried before the event, with and without a `SETQ` timeout — `CONFIRMED`
+*KB:* `architecture/event_system.yaml` (`:60`).
+*Kind:* characterization
+*Relation to the documents:* silent. Agrees with EF-284 (`WAITCT2`), EF-204 (`COGATN` to `POLLATN`), EF-363 and EF-323 (whose figures, length + 10 from a `GETCT` four clocks before the `XINIT`, are length + 6 from the `XINIT`'s start; this program's printed "+ 8" for EF-323 is a misreading).
+*Applicability:* section note; BV-34; bare board; the pin (P4) driven by another cog, the pad delay included in the 14 and 13.
+*Coverage:* 49 wait starts × 8 phases × 4 cog pairs a form. A wait entered with its flag already set took 2 clocks. `WAITXFI` from four commands of 63 to 65 clocks. **not tested:** an edge from outside the chip; `WAITSE2` to `WAITSE4`; other event sources; patterns on several pins or on INB; interrupts; hub execution; other clocks.
+*Controls:* `WAITCT2` read target + 4 (+ leg, EF-284); a wait whose event never came ended at its timeout in 1568 of 1568 (− leg).
+*Support:* repeated; re-derived by two readers with separate scripts from the printed rows, verdicts agree.
+*Verdicts:* execution completed · observation FIXED, every wait, both forms · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-34.md`; `BV-34-second-read.md`; log L31-L147.
+*Result:* eighteen `FIXED` readings, L130-L147.
+
+### EF-423 · In the streamer's immediate `1DAC1`, `1DAC2` and `1DAC4` modes the DAC output the value's bits repeated to fill 8 bits: 0 and 255; 0 to 255 in steps of 85; 0 to 255 in steps of 17 — `CONFIRMED`
+*KB:* `architecture/streamer/modes-reference.yaml` (`:133`).
+*Kind:* characterization
+*Relation to the documents:* the mode table gives the lane letters without saying what a repeated letter does; this is the repeat reading. Agrees with EF-063 (`%TT` = `%01` for a streamer-fed DAC).
+*Applicability:* section note; BV-35 arm D; DAC on P0 (124 ohm), read by an ADC on P2 through the wire.
+*Coverage:* every value of each mode, channel 0. Each command held one value in every data position. **not shown:** which value of a mixed long goes out first. **not tested:** 2- and 4-channel modes; channels 1 to 3; `RDFAST`- and pin-fed forms; other DAC settings.
+*Controls:* a `SETDACS` ladder and `4DAC8` levels on the same path, in order (+ legs); `%TT` = `%00` gave one level for every value (− leg); the wire found before and after.
+*Support:* repeated (3 runs); re-derived by two readers with separate scripts: largest error 15 counts against a half step of 83.
+*Verdicts:* execution completed · observation REPEATED, three modes · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-35.md` §2; `BV-35-second-read.md` §1; log L30-L66.
+*Result:* three `REPEATED` lines, L64-L66.
+
+### EF-424 · Behind a running command, `XZERO` returned in 2 clocks with the command buffer empty and waited for that command's end with one `XCONT` already buffered, clock for clock as `XCONT` did — `CONFIRMED`
+*KB:* `language/pasm2/xzero.yaml` (`:33-37`).
+*Kind:* characterization
+*Relation to the documents:* agrees with SD:1311 (a one-command buffer, a wait only for a further command). SD:1407's "They wait for the prior command's last clock cycle" does not describe the instruction with the buffer empty. Completes EF-197, which ran `XZERO` on an idle streamer only.
+*Applicability:* section note; BV-35 arm X; a 256-rollover command at one rollover a clock.
+*Coverage:* issue offsets 0 to 201 clocks after the first command. With the buffer full it returned at the same clock at every offset. The queued `XZERO` command then ran whole behind the first. On an idle streamer it returned in 2. **not tested:** `XZERO` behind a buffered `XZERO`; a perpetual first command; other rates; whether the phase was zeroed.
+*Controls:* `XCONT` with the buffer empty took 2 and with it full waited (EF-197, + legs); a lone `XZERO`, and the same offsets with no command running, took 2 (− legs); a twin one clock later read the same.
+*Support:* repeated (3 runs, identical); re-derived by two readers with separate scripts, verdicts agree.
+*Verdicts:* execution completed · observation RETURNS-IN-2 (empty), WAITS-FOR-PRIOR-END (full) · conformance satisfies SD:1311 for the cases run
+*Status:* accepted
+*How proven:* `BV-35.md` §3; `BV-35-second-read.md` §2; log L69-L96.
+*Result:* L95, L96.
+
+### EF-425 · `P_COUNTER_PERIODS` counted every rise expected, and `P_COUNTER_TICKS` windows closed within one input period of the gate, at input rates of `clkfreq`/8, /4, /3, /2.5 and /2 (100 MHz, the fastest run), for a source locked to `clkfreq` — `CONFIRMED`
+*KB:* `application-notes/p2an004-frequency-rotation-rc-timing-measurement.yaml` (`:92`).
+*Kind:* characterization
+*Relation to the documents:* silent: no document states a limit. Agrees with EF-229 (a window ends on an input edge) and EF-017 (A and B routing).
+*Applicability:* section note; BV-36; the input an NCO output on the same chip.
+*Coverage:* gates of 1,000,001 and 20,000,000 clocks, both duties at /3; 432 judged windows, the first of each run not judged. In `PERIODS` the count less the expected was 0 in every one. A `TICKS` reading stays in tolerance even with rises missing inside its window, so only `PERIODS` shows that none was lost. **not tested:** an input not locked to the clock, which cannot be expected to do as well at /2; input filters; both modes on one signal; a counter on its own pad; other clocks.
+*Controls:* a gate 40 clocks short read short in both modes, and a source paused for 40 clocks read 5 rises short in `PERIODS` (− legs); /8 as + leg.
+*Support:* repeated (8 and 2 runs); re-derived by two readers with separate scripts from every printed value, verdicts agree.
+*Verdicts:* execution completed · observation NO-LOSS, six inputs × two modes · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-36.md`; `BV-36-second-read.md`; log L28-L213.
+*Result:* twelve `NO-LOSS` lines, L196-L212.
+
+### EF-426 · In `%01011`, `%01101`, `%01110`, `%11101` and `%11111`, C of `RDPIN` and `RQPIN` equalled Z[31] in every counted read, and Spin2 `RDPIN()` and `RQPIN()` returned the whole 32-bit value, bit 31 included — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:463`); `architecture/smart-pins/smart-pin-01011-quadrature-encoder.yaml` (`:97`); `architecture/smart-pins/smart-pin-01101-a-rise-inc-dec-by-b.yaml` (`:105`); `architecture/smart-pins/smart-pin-01110-count-a-edges-optional-b-dec.yaml` (`:127`); `architecture/smart-pins/smart-pin-11101-sync-serial-receive.yaml` (`:195`); `architecture/smart-pins/smart-pin-11111-async-serial-receive.yaml` (`:249`).
+*Kind:* characterization
+*Relation to the documents:* SD:3727 gives C as mode-related or Z's top bit without naming which mode does which. Not a rule for every mode: EF-407 (raw ADC, C 0 with Z[31] 1) and EF-352 (repository, C 0).
+*Applicability:* section note; BV-37; the settings run (8- and 32-bit words in the receive modes; the 32-bit ones tell the bits apart).
+*Coverage:* both values of Z[31] in every mode. In the three count modes the counts were −7 to 7, so bit 31 is not told from the other sign bits; the receive modes' words do tell it from Z[30] and Z[0]. Reads came 650 to 820 clocks after an edge; in the receive modes also while the next word was arriving. **not tested:** a read on the clock of a count; `%01110` with Y[0] = 0; `%11101` with X[5] = 1; other word sizes.
+*Controls:* C read 1 with Z[31] 0 (an armed scope, + leg) and 0 with Z[31] 1 (raw ADC, − leg) by the same reads, the Spin2 methods following C in both.
+*Support:* repeated (3 runs); run 1's printed reads re-derived by two readers with separate scripts, the totals by the program's count; verdicts agree.
+*Verdicts:* execution completed · observation C = Z[31] and WHOLE VALUE, five modes · conformance satisfies SD:3727 for the cases run
+*Status:* accepted
+*How proven:* `BV-37.md`; `BV-37-second-read.md`; log L30-L210.
+*Result:* ten verdict lines, L79-L80, L108-L109, L137-L138, L173-L174, L209-L210.
+
+### EF-427 · A 32-pin streamer capture to hub of 1,024 samples lost and repeated none at 1:16, 1:8, 1:4, 1:2 and 1:1 (one sample a clock), over 64 start phases and 3 runs, with the capturing cog making no hub access of its own during the capture — `CONFIRMED`
+*KB:* `architecture/streamer/pin-capture.yaml` (`:191`).
+*Kind:* characterization
+*Relation to the documents:* silent on a sustained rate. Extends EF-267 (4, 8 and 16 pins) to 32; the void EF-095 is not used.
+*Applicability:* section note; BV-38; pin group `%000`; P4 the stimulus, P5 to P7 its followers.
+*Coverage:* the four lanes P4 to P7 checked, the other 28 masked. Cog 0 polled a hub long all through, so other cogs were not idle. The samples are not printed: the readers re-derived the first-edge positions of run 1 and the lane rows, and the rest is the program's own check. **not tested:** hub access by the capturing cog during the capture (EF-143); longer captures; other pin groups and clocks; rates that are not a power of 2.
+*Controls:* one sample dropped, one repeated, one missing at the end, and no command, each seen by the same check (− legs); 1:16 (+ leg).
+*Support:* repeated (3 runs); two readers agree on the verdict, within the limit above.
+*Verdicts:* execution completed · observation NO-LOSS-TO-1:1 · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-38.md`; `BV-38-second-read.md`; log L28-L56.
+*Result:* `VERDICT VO-J-208: NO-LOSS-TO-1:1 (every edge in place at every rate, 1024 samples, 64 phases, every run)` (L56).
 
 ## Open / pending empirical questions
 

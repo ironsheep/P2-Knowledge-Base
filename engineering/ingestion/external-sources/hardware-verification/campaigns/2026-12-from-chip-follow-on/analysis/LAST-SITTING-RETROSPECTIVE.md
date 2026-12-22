@@ -23,15 +23,15 @@ a fresh second reader, and only then an EF entry. Logs: `campaigns/2026-12-from-
 | VO-J-063 | BV-32 | The two parts of a crossing word or long land one clock apart, reads and writes alike. No half-done write was seen by a crossing read. The reads alone give 0 to 2; that it is 1 also rests on SD:2999. |
 | VO-J-206 | BV-32 | One rule fits all 512 cells: a `RDLONG` of slice s after a `GETCT` that read p (mod 8) takes 9 + ((s - p - cog - 4) mod 8) clocks. |
 | VO-J-204 | BV-33 | Largest error over the table and 4,096 random points each, in LSB: `QROTATE` 1.03, `QVECTOR` length 0.64, angle 1.15 (about the same from length 16 up, and mostly low), `QLOG` 0.68, `QEXP` 2.38 (below 1 until the result passes 2^30). Largest seen, not bounds; the edge cases printed beside them reach 1.14 for `QROTATE` and 0.96 for `QLOG`. With x = `$8000_0000`, `QROTATE` and `QVECTOR` returned 0 for both results in all four cases run. |
-| VO-J-205 | BV-34 | Clocks from the start of the instruction that makes the event to the start of the one after the wait, fixed at every phase, with or without a `SETQ` timeout: `WAITSE1` on a pin edge 14, `WAITPAT` 13, `WAITATN` 4, `WAITXFI` 69 to 71 for a 63 to 65 clock command (its length + 6). For the analysis: EF-323 gives the length + 8 at one placement; check that the two count from the same points. |
+| VO-J-205 | BV-34 | Clocks from the start of the instruction that makes the event to the start of the one after the wait, fixed at every phase, with or without a `SETQ` timeout: `WAITSE1` on a pin edge 14, `WAITPAT` 13, `WAITATN` 4, `WAITXFI` 69 to 71 for a 63 to 65 clock command (its length + 6). EF-323 agrees: its figures give length + 6 from the `XINIT`'s start; the program's printed "+ 8" for it is a misreading (`BV-34.md` §3). |
 | VO-J-207 | BV-35 | `1DAC1`, `1DAC2`, `1DAC4`: the value's bits repeat to fill the byte (0 to 255 in steps of 255, 85 and 17). |
-| VO-J-211 | BV-35 | `XZERO` behind a running command returns in 2 clocks when the command buffer is empty; it waits only when the buffer is full. |
-| VO-J-198 | BV-29 | `DRVH`, `DIRL` or `WRPIN #0` at the first busy clear never cut the stop bit, at 8, 12 and 16 clocks a bit. |
+| VO-J-211 | BV-35 | `XZERO` behind a running command returned in 2 clocks with the command buffer empty, and waited for that command's end with one `XCONT` buffered. |
+| VO-J-198 | BV-29 | `DRVH`, `DIRL` or `WRPIN #0` at the first busy clear did not cut the stop bit, at 8, 12 and 16 clocks a bit; `DIRL` and `WRPIN #0` issued earlier did cut the last data bit or the stop bit. |
 | VO-J-210 | BV-29 | Transmit is right down to 1 clock a bit. Receive is right down to 3 back to back; at 2 only with 8 idle clocks between words; at 1 never. |
 | VO-J-209 | BV-36 | `P_COUNTER_PERIODS` and `P_COUNTER_TICKS` lose nothing up to `clkfreq`/2, the fastest rate run, for a source locked to `clkfreq`. |
 | VO-J-212 | BV-37 | C equals Z[31] in all five modes, in every read; Spin2 `RDPIN()` and `RQPIN()` return the whole value. |
-| VO-J-208 | BV-38 | The 32-pin capture keeps one sample a clock for 1,024 samples, 64 phases, 3 runs, with no other hub load. |
-| VO-J-199 | BV-30 | `P_SYNC_IO` on the reading pin costs 1 clock at 10, 20, 50, 100 and 150 MHz and 0 at 200. The latency with the bit is 7 at all six; without it 6 up to 150 MHz and 7 at 200. EF-401 reproduced. The PC's time stamps run 27 to 28 ms over the label for every clock, a constant, so all six labels stand. |
+| VO-J-208 | BV-38 | The 32-pin capture kept one sample a clock for 1,024 samples, 64 phases, 3 runs, with no hub access by the capturing cog. |
+| VO-J-199 | BV-30 | `P_SYNC_IO` on a pin that reads its neighbour (other routes differ: `BV-30.md` §3) costs 1 clock at 10, 20, 50, 100 and 150 MHz and 0 at 200. The latency with the bit is 7 at all six; without it 6 up to 150 MHz and 7 at 200. EF-401 reproduced. The PC's time stamps run 27 to 28 ms over the label for every clock, a constant, so all six labels stand. |
 
 ## What went wrong: BV-31
 
@@ -60,5 +60,5 @@ exclusive; neither asked what the log would show if the last class came up.
 
 ## What these runs do not show
 
-One Rev C board. Not run: cog 0 as the named cog; hub load beside the 32-pin capture; a counter input not locked to
+One Rev C board. Not run: cog 0 as the named cog; hub access by the capturing cog during the 32-pin capture; a counter input not locked to
 `clkfreq`; clocks between 150 and 200 MHz; `WAITMS` just past its bound; CORDIC arguments beyond those drawn.
