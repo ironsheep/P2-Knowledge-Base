@@ -1,0 +1,2474 @@
+'' =============================================================================
+''
+''   File....... test-bv-30-sync-io-clocks.spin2
+''   Purpose.... What P_SYNC_IO on a reading pin costs, in clocks, at 10, 20, 50, 100, 150 and 200 MHz on SILICON:
+''               P5 reads P4's pad through its adjacent-pin input, with and without the bit.  P4 to P7, no wire.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  VO-J-199  Code that lines a clocked input up with a smart pin or a streamer bus must know whether P_SYNC_IO on the
+            reading pin adds a clock at its own system clock.  EF-401 read 0 clocks at 200 MHz and 1 at 10 MHz on one
+            route, and nothing between.  No document states the cost; the figures draw a flip-flop (F-774, G-054).
+  The word under test: P_SYNC_IO (M[8], "Select synchronous I/O") on P5 in Adj Logic: $0005_0000 against $0004_0000.
+  The program measures.  A value no source states is printed and never gated on.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-199  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:255)
+    F-774     engineering/operations/P2KB-CORRECTION-FINDINGS.md;  G-054  engineering/ingestion/KNOWLEDGE-GAPS.md
+    The served lines: deliverables/ai/P2/architecture/pin-drive-configuration.yaml (:116-125) and
+              language/spin2/symbols/spin2-builtin-symbols-complete.yaml (:647-658)
+    EF-057, EF-267, EF-298, EF-361, EF-362, EF-364, EF-400, EF-401
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    BV-23     the program copied from, never edited: test-bv-23-sync-io.spin2 in this folder; its log (LOG:n) is
+              campaigns/2026-12-from-chip-bench/bench/logs/headless_261219-132702.log
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; DS = engineering/ingestion/
+              sources/p2-datasheet/p2-datasheet-text.txt; V55 = engineering/ingestion/sources/spin2-v55/
+              spin2-v55-text.txt; SI = the v55 interpreter, engineering/ingestion/external-inputs/source-code/
+              spin-interpreter/v55/Spin2_interpreter.spin2; CSV = engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+
+  THE READING, AS EF-401 TOOK IT
+    P4 is a plain output.  One capture, one sample a clock, holds four lanes of one run from T0 on:
+      lane 0  P4's own IN
+      lane 1  P5 in Adj Logic (DS:1102): its circuit connects to its odd/even neighbour's pad (SD:3869), here P4.
+              P5's own input register is in this path.  THE COST IS READ HERE.
+      lane 2  P6, A = relative -2 (SD:3742): P4's read state.  P6's own input register is not in this path.
+      lane 3  P7, a plain output whose word never changes: the marker.
+    A row's edges: B, a rise and a fall of P4 (DRVH at T0 + 64, DRVL at + 88); L, a rise late in the window (+ 220).
+    Each has a twin (every slot one clock later) and a release twin (the wait entered one clock later, released at the
+    same clock).  NEG has no command to P4.  3 fresh-cog runs a row.  Three sets of the same rows: 0 without the bit,
+    1 with it, 2 without it again.
+    LATENCY = an edge's sample less the clock its instruction was issued at, both from T0.  A twin that steps 1 and a
+    release twin that steps 0 have the row's own latency.  SHIFT = latency in set 1 less latency in set 0: the cost.
+    Every edge of every run is used: 18 rises and 9 falls a set, on each lane.
+
+  THREE ARMS AND A CONTROL, the same at every clock
+    K  capture control, first.  K1 four plain pins raised by one DRVH: one edge a lane, low before it.  K2 the DRVH k
+       clocks later, k 0..7, moves every lane k samples.  KS every slot's stamp less its offset is one value.  KL each
+       pin raised alone shows on its own lane only.  KP under the readers' words P4's rise shows on lanes 0 to 2.
+       KN P6's own pad raised instead: nothing on lanes 0 to 2.  If K fails, no arm runs at that clock.
+    D  the bit on P4 alone, the driver.  Its lane 1 is the same route as the cost's, moved by P4's OUTPUT register
+       (EF-400: 1 at 200 and at 10 MHz).
+    O  P5 and P6 each drive and read themselves, the bit on both: is the bit at work on P5 at this clock?
+    I  the bit on the readers P5 and P6 alone: lane 1 is the cost.
+    A shift of 0 in arm I is called a cost of 0 only where the bit is seen at work at that clock: P5's own read (O)
+    and lane 1 of arm D must both have moved.  Otherwise it is NOT SHOWN.
+
+  THE SIX CLOCKS  one 20 MHz crystal; mode words by hand from SD:2621-2724, the compiler gives the same six
+      MHz    mode word     crystal /   VCO x    VCO MHz   VCO /       a clock, ns
+       10    $0100_099B       1         10       200       20            100
+       20    $0100_094B       1         10       200       10             50
+       50    $0100_091B       1         10       200        4             20
+      100    $0100_090B       1         10       200        2             10
+      150    $0104_0EFB       2         15       150        1              6.67
+      200    $0100_09FB       1         10       200        1              5
+    Every VCO is in 100 to 200 MHz (SD:2730).  Every crystal clock is 10 MHz or more, the DEBUG rule (V55:899).
+    HOW A CLOCK IS CHANGED  CLKSET and nothing else (V55:515).  It goes to RCFAST with the old PLL settings kept, the
+      documented way off the PLL (SD:2726), starts the new settings, waits 200,000 clocks of RCFAST for them (10 ms at
+      20 MHz, as in SD:2738), switches, and writes the new frequency to P63, from which the debugger takes its bit
+      time (V55:927, :1059-1061; SI:1948-1973).  Cog 0 waits 10 ms of the old clock before it, so the last line has
+      left P62, and 10 ms of the new one after it, before anything is measured.  200 MHz is entered the same way.
+    A STAY  is one clock setting with all its rows, 2 s at least.  NOTHING IS PRINTED IN A STAY.  Every stay ends at
+      200 MHz, also after a failure, and its report follows at once.  Order: 200, 10, then 20, 50, 100, 150.  Every
+      wait in a stay is a count of the clock in force.  The Spin2 WAITMS and WAITUS are not used.
+
+  THE CLOCK CONTROL: WHAT PROVES A CLOCK'S LABEL
+    THE REFERENCE  the time P4's pad takes to charge through its own 150k high drive (V55:1505, DS:1142) from a fast
+      low to the logic threshold.  It is set by a resistor, the pad and a threshold that is a fraction of VIO (EF-361:
+      code 121 of 255).  Nothing in it is clocked, so it does not move with the system clock; its length IN CLOCKS is
+      in proportion to the clock.  The same rise through the fast drive is taken off, so the fixed delays of the
+      instruction and the read drop out.  3 runs, summed: W.
+    HOW LONG IT IS  no source says.  The one held reading (P12, at 10 MHz: LOG:102) is 14 clocks, so 1.3 to 1.5 us, or
+      260 to 300 clocks at 200 MHz.  So it is used as a ratio only: every stay is read against W at 200 MHz taken just
+      before and just after it, on the same pin, seconds apart.  R is the mean of the two.
+    THE ARITHMETIC, for 14 clocks at 10 MHz.  Expected W = R x MHz / 200; window = 1/10 of that, and 1 clock a run:
+      MHz         10          20          50           100           150           200
+      expected    42          84          210          420           630           840
+      window    35 to 49    73 to 95   186 to 234   375 to 465    564 to 696    753 to 927
+      No two windows meet: the nearest labels, 150 and 200, are 210 clocks apart and their windows 57.  They stay
+      apart for any R above 171 (0.3 us a run); past about 4.7 us the rise is not in the capture, and no clock has a
+      verdict.  Each reading is tried against all six labels, and
+        + leg   W at 200 MHz before and after each fit the window round their mean: one clock reads as one clock;
+        - leg   the stay's W, at its start and again at its end, fits its own label and none of the other five.
+      Either failing makes that clock NO VERDICT, and no other clock but one that shares the bad 200 MHz reading.
+    HOW FAR OFF IT CAN BE  1/10 and a clock a run: that is the window, not a figure from a source.  A clock wrong by
+      less than about a tenth passes it (a sixth at 10 MHz, a seventh at 20: there a clock a run counts).  RCFAST
+      would pass as 20 MHz if it ran at 17 to 23; SD gives only "20MHz+" (:2613).  The second sign, below, is finer.
+    WHAT TIES 200 MHZ ITSELF  the report.  It is sent at 2,000,000 baud (V55:907) with a bit time worked out from the
+      frequency held in P63.  The PC's receiver runs on its own clock: 8-N-1 is sampled up to 9.5 bits after the start
+      edge, so a clock more than about 5 % off its label is garbage in the log.  A readable log is 200 MHz.
+    THE SECOND SIGN, IN THE LOG, WHICH THE PROGRAM CANNOT READ  the time stamps the PC puts on the lines.  Before a
+      stay the line "HOST TIMER n MHz starts" is sent, after it "HOST TIMER n MHz stops", which gives the clocks spent
+      in the stay and how many ms they are at the label.  The two stamps must stand that far apart, plus about 40 ms:
+      two waits of 10 ms at 200 MHz and two of 200,000 clocks of RCFAST.  A stay is 2,000 ms or more, so another of
+      the six labels would be at least 500 ms off, and stamps of lines sent together scatter by about 20 ms
+      (LOG:33-35).  It covers the whole stay, the rows included, and it sees an error of about 2 %.  The analysis
+      must read it for every clock before accepting a cost; where it disagrees with the label, that clock has no
+      verdict whatever the program printed.
+
+  WHAT IS EXPECTED, AND THE REPRODUCTION
+      reading (lane)               200 MHz    10 MHz    20, 50, 100, 150 MHz        source
+      I   cost, Adj route (1)         0          1      not stated by any source    EF-401 (0 also: EF-362)
+      I   A route (2)                 0          0      not stated                  EF-401
+      O   P5 and P6 own reads         1          2      not stated                  EF-401
+      D   Adj route (1)               1          1      not stated                  EF-400
+      D   P4's own read, A route      1          2      not stated                  LOG:98, LOG:167
+    REPRODUCTION  the cost must read 0 at 200 MHz and 1 at 10 MHz.  These two run first.  They prove the arm on P4 to
+      P7.  If either does not (or has no verdict), the four new clocks are still run and printed, but each line says
+      NOT CALLED GOOD, and the line on where the cost changes says NO VERDICT.  The other four rows of the table are
+      compared too, printed, no gate.
+    WHY A COST CAN CHANGE WITH THE CLOCK  (reasoning, not a source.)  A register hands an edge on at the next clock.
+      An edge that was already too late for one clock at the reading end loses nothing by it; one that was in time
+      loses a clock.  So where the cost goes from 0 to 1 as the clock slows, set 0's latency should fall by 1 and set
+      1's stay.  BV-23: set 0 read 7 at 200 and 6 at 10 MHz, set 1 read 7 at both.  Both latencies are printed for
+      every clock.  Near the change a rise and a fall, or two runs, may fall on different sides: that is MIXED.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS, per clock (arm I, lane 1; the 27 edges a set)
+    COST 0           every edge at one latency per kind (rise, fall) in both sets, and no shift; the bit is seen at
+                     work (O and D).  No whole clock is added at this clock.  It never says the register is absent.
+    COST n           every shift is n above 0: the bit makes this read n clocks later.
+    MIXED 0/1        some shifts are 0 and some 1, by kind of edge or by run, none anything else.  The clock stands at
+                     the place where the cost changes: code there must allow for both.
+    EARLIER by n     every shift is n below 0.  A register cannot do it.
+    UNEQUAL          any other set of shifts; the lowest and highest are printed.
+    NOT SHOWN        no shift, but the bit is not seen at work at this clock, or arm O or D gave no reading.
+    NO-EDGE, OTHER   no edge at all with the bit, or not the edges commanded.
+    INCONCLUSIVE     runs of one kind of edge spread over more than one sample; or an edge with no command; or the
+                     marker fell on two samples and the shifts are not all one: a run may have slipped.  (That moves
+                     all its lanes, so equal shifts rule it out; a whole set slipped shows in set 2 or P4's own read.)
+    NO VERDICT       a leg or control of arm I, the capture control or the clock control failed, or an engine of arm
+                     I or of the capture control did not report.  It holds for that clock alone.
+    NOT CALLED GOOD  the reproduction failed: the reading is printed after it.
+    RIG FAIL         an engine cog did not report within 100 ms, or did not stop.  Only that cog is stopped, P4 to P7
+                     are cleared, and that arm stops at that clock.
+    THE CLOSING LINES  the six costs in order of clock; both latencies at each; and between which neighbours the cost
+      changes, how many times, and which clocks between them have no single cost.  The change lies between two clocks
+      that were run; where between them is not measured.
+    LOG TAIL LOST    the line "--- end of report: N lines above ---" is missing or cut short in the log, or N differs
+                     from the report lines logged above it (counted from the "=== BV-30" title line on; the loader's
+                     own "Cog0  INIT" lines come before it): only clocks whose block is whole are trusted.
+    A result holds for this board, this pin pair, its temperature and supply at the time.
+
+  HOW A CLOCK CHANGE CAN FAIL, AND WHAT THE LOG THEN SHOWS
+    The chip hangs in the change     "HOST TIMER n MHz starts" is the last line: that clock and the later ones are
+                                     lost, the blocks before it stand.  No program can recover from a stopped clock.
+    The clock is not the one named   the clock control fails, or the two stamps disagree: that clock only.
+    200 MHz does not come back       the next lines cannot be read.
+    clkfreq or clkmode in hub is overwritten (checked after every engine): both are put back, nothing more is run.
+
+  NOT EXCLUDED
+    A shift is a whole number of samples.  A cost that depends on a part of a clock shows only as the clock at which
+      the whole number changes, or as MIXED at the change.
+    Where a lane falls on two samples its twins cannot show one clock on that lane; the class is then MIXED, UNEQUAL
+      or INCONCLUSIVE by construction, never a cost.
+    Which register a route passes rests on SD:3742, DS:1102, SD:3869 and the Silicon Doc's figures.
+    Not tested: other pins, boards and temperatures; Schmitt and comparator inputs; smart modes; the bit on driver and
+      reader together; clocks other than the six.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                      rests on                                        a chip as its sources say reads
+    words, mode words         SD:2621-2724, :1375, :1441, :3731-3767          equal
+    clock control             a charge time is not clocked; R measured        the table above; one label
+    K1, K2, KL                SD:1375, :1296, :2137, :3767; EF-267            one edge; one latency; own lane
+    KS and stamps             CSV:25, :284, :290, :397, :398; SD:2137         one value (BV-23: 6 at both clocks)
+    KP, KN                    SD:3742, :3869, DS:1102                         one edge on 0 to 2; none
+    a lane low at sample 8    SD:1987; the DRVL 4,000 clocks before T0        0
+    + legs                    the set without the bit, measured               edges as commanded, one latency a kind
+    D's + leg at 200 MHz      EF-364, EF-400                                  P4's own read moved
+    - legs                    no command, no edge; set 2 has set 0's words    no edge; set 2 as set 0
+    marker, driver            their words never change; measured               one latency; P4's own read unmoved in I
+    the bit at work           O and D, the same load and clock                moved (1 or 2 at 200 and 10 MHz)
+    A lane may spread over two neighbouring samples and still pass a leg, so that a clock at the change is read as
+    MIXED and not lost; more than two fails it.
+
+  COVERAGE  6 clocks x (17 K rows + 3 arms x 3 sets x 7 rows) x 3 runs = 1,440 engine runs, and 114 of the clock
+    control (19 passes: 7 at 200 MHz, 2 in each stay; 6 runs a pass).  Every leg, control and class
+    reads every run it is claimed for.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    what                            judged at                printed at
+    clock control, + leg            663 (window 609)         680
+    clock control, - leg            666 (labels 626)         686
+    K1, K2, KS, KL, KP, KN          1201 (k_judge)           1269
+    arms D, O, I: + leg             1505, 1510               1524
+    arms D, O, I: - leg             1506, 1507               1526
+    arms D, O, I: control           1512, 1515, 1517         1531
+    a shift's class                 1540 (p_shift)           1845 (rd_say)
+    0 is COST 0 or NOT SHOWN        1793                     1820 (cost_text)
+    reproduction, NOT CALLED GOOD   1761 (repro)             1806
+    the closing lines               1953 (closing)           the engine starts at 2328
+
+  WHAT IS CHANGED FROM BV-23  pins P12-P15 to P4-P7; six clocks for two, one stay and one report each; the clock
+    control (150k only, 1,024 samples, against 200 MHz on both sides of the stay); arm T (a smart output) left out;
+    every run kept, so that MIXED is a class and not INCONCLUSIVE.  Engine, slots, offsets, words, sets, twins and
+    runs a row are BV-23's.
+
+  RIG  (BARE BOARD, NO WIRE, NOTHING ATTACHED TO P4, P5, P6 OR P7)
+    P4 to P7 only are configured, driven or read.  P63 belongs to the debugger; CLKSET writes the clock frequency
+    there (SI:1968-1970).  One engine a run, in cog RAM; the done flag is its last write.  It leaves the four pins
+    with DIR low and WRPIN #0, then stops itself.  Cog 0 stops an engine only when it did not report within the limit,
+    and only the cog COGINIT returned.  Every wait in the engine is a WAITX or a CT target (SD:2137), so none hangs.
+    No lock (a -d build holds lock 15, EF-298).  The engine has no debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Nothing on P4 to P7.  Compile: pnut-ts -d
+       test-bv-30-sync-io-clocks.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).  Run it last: it
+       changes the clock.  Keep the log's time stamps: the clock's second sign is in them.
+    3. Expected run time: about 15 to 20 s (estimated from BV-23's 7.4 s for 501 runs at 10 MHz, LOG:100-101): one
+       stay of about 4 s at 10 MHz and five of 2 s, nothing printed in them.  N = 228 when every
+       engine reports and every arm's legs and control hold; a log of about 60 KB.  It ends with the closing lines,
+       "--- end of report: N lines above ---", then after 100 ms "=== END ===", its last line; it idles at 200 MHz.
+       Limit 90 s.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal.
+    5. Pins: P4, P5, P6, P7.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq          = 200_000_000
+  DEBUG_COGS        = %0000_0001        ' the debugger in cog 0 only
+
+  PIN_D             = 4                 ' the driver, and the 4-pin capture's base: lane 0
+  PIN_J             = 5                 ' the Adj reader (P4's odd/even partner): lane 1
+  PIN_A             = 6                 ' the A reader (relative -2): lane 2
+  PIN_M             = 7                 ' the marker, a plain output whose word never changes: lane 3
+  QUAD              = PIN_D | (3 << 6)  ' P4..P7 in one pin instruction (CSV:397, :398)
+  PAIR_AM           = PIN_A | (1 << 6)  ' P6..P7
+  PAIR_JA           = PIN_J | (1 << 6)  ' P5..P6, the drivers of arm O
+  TRIO_JM           = PIN_J | (2 << 6)  ' P5..P7
+
+  RUNS              = 3                 ' fresh-cog runs per row
+  ENGINE_DONE       = 1
+  #0, WH_NONE, WH_COG, WH_DONE, WH_FREE, WH_HUB, WH_REF         ' why an engine run failed
+
+CON ' ---- The Six Clocks, in run order ----
+  #0, CK_200, CK_10, CK_20, CK_50, CK_100, CK_150, CK_N
+  HOME_HZ           = 200_000_000       ' the compiled clock; every line is printed at it
+  HOME_MODE         = $0100_09FB
+  XTAL_HZ           = 20_000_000
+  VCO_LO            = 100_000_000       ' SD:2730
+  VCO_HI            = 200_000_000
+  MHZ               = 1_000_000
+  WAIT_PER_SEC      = 10                ' a handshake's limit is a tenth of a second at the clock in force
+  SETTLE_PER_SEC    = 100               ' 10 ms on each side of a clock change
+  STAY_SEC          = 2                 ' a stay lasts at least this long at its label
+
+CON ' ---- The Clock Control ----
+  ' passes: 0 .. CK_N are the readings at 200 MHz before, between and after the stays; then the stay's own two
+  RP_IN             = CK_N + 1          ' at the stay's start
+  RP_OUT            = CK_N + 2          ' at its end
+  RP_N              = CK_N + 3
+  #0, RK_FAST, RK_150K, RK_N            ' P4 raised by its fast and by its 150k drive
+  REF_NR            = -1                ' in place of a first edge: the run was not made
+  REF_NE            = -2                ' it was made and P4 did not rise in the window
+  REF_BAD           = -3                ' its capture, its targets or P4's level at sample 8 were not right
+  REF_TOL           = 10                ' the window: a tenth of the count expected, and one clock a run
+  HOME_MHZ          = HOME_HZ / MHZ
+
+CON ' ---- Timing (clocks from T0, the CT1 target cog 0 hands each run) ----
+  T0_LEAD           = 40_000            ' T0 stands this far after cog 0's GETCT, before its COGINIT
+  T_DRV_LEAD        = 4_000             ' the DRVL of the row's plain drivers at T0 - T_DRV_LEAD
+  T_EN              = 64                ' slot E
+  SLOT_MIN          = 6                 ' slot to next slot: the slot 2, GETCT 2, WAITX 2 + w
+  SLOT_GAP          = 16                ' K's unused slots stand this far apart
+  B_FALL            = 88                ' B rows: the DRVL of the driver
+  B_MARK            = 112               ' B, KN and KP rows: the DRVH of P7
+  L_RISE            = 220               ' L rows: the DRVH of the driver, late in the capture
+  L_MARK            = 236               ' L and NEG rows: the DRVH of P7
+  SC_WAIT           = 8                 ' clocks between configuration writes
+  TAIL_CLKS         = 2_000             ' after slot A2: the longest capture has run out
+  DRAIN_CLKS        = 10_000            ' FIFO drain before XSTOP
+
+CON ' ---- Capture ----
+  CAP_SAMPLES       = 256               ' a row's samples, one a clock, four lanes each
+  REF_SAMPLES       = 1024              ' the clock control's
+  CAP_LONGS         = REF_SAMPLES / 8
+  CHECK_LO          = 8                 ' samples are read from here on (a long's first)
+  FILL_LONG         = $3C3C_3C3C        ' a level that changes at every sample: unwritten samples show
+  NCO_RATE          = $8000_0000        ' one sample per clock (SD:1296)
+  LANES             = 4
+  LANE_M            = PIN_M - PIN_D
+  E_MAX             = 2                 ' edges kept per lane and run (every edge is counted)
+
+CON ' ---- Words, and the same words decoded by hand ----
+  W_SYNC            = P_SYNC_IO                         ' a plain pin with the bit (M[8], D[16])
+  W_ADJ             = P_LOGIC_B_FB                      ' Adj Logic (M %0010, DS:1102)
+  W_ADJS            = P_LOGIC_B_FB | P_SYNC_IO          ' Adj Logic, Clocked
+  W_H150K           = P_HIGH_150K                       ' plain, high through 150k, low fast (clock control only)
+  W_RDA             = P_MINUS2_A                        ' A = relative -2 (SD:3742), normal mode
+  W_RDAS            = P_MINUS2_A | P_SYNC_IO
+  CAP_BASE          = X_4P_4DAC1_WFBYTE | X_WRITE_ON | (PIN_D << 17)    ' SD:1375, :1441
+  CAP_WORD          = CAP_BASE | CAP_SAMPLES
+  REF_WORD          = CAP_BASE | REF_SAMPLES
+  H_SYNC            = $0001_0000
+  H_ADJ             = $0004_0000
+  H_ADJS            = $0005_0000
+  H_H150K           = $0000_1800
+  H_RDA             = $6000_0000
+  H_RDAS            = $6001_0000
+  H_CAP             = $E088_0100
+  H_REF             = $E088_0400
+  H_QUAD            = $0000_00C4
+  H_PAIR_AM         = $0000_0046
+  H_PAIR_JA         = $0000_0045
+  H_TRIO_JM         = $0000_0085
+
+CON ' ---- Engine Block, Slots and Rows ----
+  #0, I_NOP, I_DRVHQ, I_DRVHD, I_DRVHJ, I_DRVHA, I_DRVHM, I_DRVLD, I_DRVHR, I_DRVLR     ' itab order
+
+  ' the engine's block (PTRA): BK_DONE its last write; parameters BK_CAP .. BK_RL; results from BK_R0
+  BK_DONE           = 0
+  #1, BK_CAP, BK_ADDR, BK_T0, BK_W4, BK_W5, BK_W6, BK_DL1, BK_DL2, BK_IE, BK_IA1, BK_IA2, BK_TE, BK_W1, BK_W2, BK_RL
+  NPAR              = BK_RL - BK_CAP + 1
+  BK_R0             = BK_RL + 1
+  #0, R_FL, R_LATE, R_SE, R_S1, R_S2, NRES
+  BK_LONGS          = BK_R0 + NRES
+
+  ' the result flags (R_FL)
+  F_RUN             = 1                 ' bit 0: the capture did not run out
+  F_DLATE           = 4                 ' bit 2: the DRVL target already passed
+  F_BAD             = F_RUN | F_DLATE
+
+  ' rows
+  R_K0              = 0                 ' K rows: R_K0 + k, k = 0 .. K_N - 1
+  K_N               = 8
+  R_KR              = R_K0 + K_N        ' K release twin (k 0)
+  R_KL              = R_KR + 1          ' KL0 .. KL3
+  R_KN              = R_KL + LANES
+  R_KP              = R_KN + 1          ' KP, its twin, its release twin
+  R_P0              = R_KP + 3          ' the arms: R_P0 + (arm * SET_N + set) * PV_N + variant
+  SET_N             = 3
+  #0, PV_B, PV_BT, PV_BR, PV_L, PV_LT, PV_LR, PV_NEG, PV_N
+  #0, G_D, G_O, G_I, G_K, G_N           ' the arms, and K
+  ARMS              = 3
+  ROW_MAX           = R_P0 + ARMS * SET_N * PV_N
+
+  ' result longs per run: five, then LK_LEN per lane
+  #0, RF_FL, RF_LATE, RF_SE, RF_S1, RF_S2, RF_L0
+  #0, LK_AT, LK_N, LK_E0, LK_E1, LK_LEN
+  RN                = RF_L0 + LANES * LK_LEN
+
+  ' shift classes, and the readings kept
+  #0, SC_NV, SC_SAME, SC_LATER, SC_EARLY, SC_MIXED, SC_UNEQ, SC_NOEDGE, SC_OTHER, SC_INC, SC_NS
+  #0, RD_DO, RD_DJ, RD_DA, RD_OJ, RD_OA, RD_IJ, RD_IA, RD_N
+  #0, LT_R0L, LT_R0H, LT_F0L, LT_F0H, LT_R1L, LT_R1H, LT_F1L, LT_F1H, LT_N       ' latencies kept per clock
+  BIG               = 1_000_000
+
+CON ' ---- Report Parameters ----
+  LINE_MAX          = 480
+  CUT_LEN           = 5                 ' "[CUT]" ends a line that reached LINE_MAX with text left over
+  DET_MAX           = 4                ' rows shown of a failed control
+  DEC_TOP           = 1_000_000_000
+  DEC_DIGITS        = 10
+  DEC_BASE          = 10
+  HEX_DIGITS        = 8
+  HEX_BITS          = 4
+  HEX_GROUP         = 4
+  HEX_LETTERS       = 10
+
+VAR ' ---- Block, Capture, Row Tables and Report State ----
+  long  blk[BK_LONGS]                   ' the engine's block
+  long  par[BK_LONGS]                   ' the next row's block: its parameters
+  long  cap[CAP_LONGS]                  ' the capture of the run in progress
+  long  runRes[RN]                      ' the result longs of the run just ended
+  long  runVal[ROW_MAX * RUNS * RN]     ' this stay's result longs, per row and run
+  long  rowRuns[ROW_MAX]                ' complete runs of each row in this stay
+  long  failRow[G_N]                    ' per arm: the row that did not complete in this stay, or -1
+  long  failWhy[G_N]                    ' the wait that expired there (WH_*)
+  long  failEng[G_N]                    ' its engine number
+  long  refE[RP_N * RK_N * RUNS]        ' the clock control: the first edge on lane 0, or REF_*
+  long  refN[RP_N * RK_N * RUNS]        ' and how many edges there were
+  long  refWhy[RP_N]                    ' the wait that expired in a pass (WH_*), or WH_NONE
+  long  refEng[RP_N]                    ' its engine number
+  long  gWordsOk
+  long  gClk                            ' the clock in hand (CK_*)
+  long  gHz                             ' the clock in force
+  long  gMode                           ' its HUBSET word
+  long  gStay                           ' clocks spent in the stay just ended
+  long  bClkOk                          ' the clock control held for the stay just ended
+  long  bCapOk                          ' every K check held in it
+  long  kHeld                           ' bits 0 to 5: K1, K2, KS, KL, KP, KN held
+  long  gStamp                          ' K row 0's slot E stamp less its offset: every slot must read it
+  long  gCls[RD_N]                      ' this clock's readings: class, lowest and highest shift
+  long  gLo[RD_N]
+  long  gHi[RD_N]
+  long  vCls[CK_N]                      ' the cost at each clock: class, lowest and highest shift
+  long  vLo[CK_N]
+  long  vHi[CK_N]
+  long  gLat[CK_N * LT_N]               ' arm I, lane 1: the latencies of sets 0 and 1
+  long  bLat[CK_N]                      ' they were read
+  long  bHubBad                         ' clkfreq or clkmode in hub was overwritten: nothing more is run
+  long  gWait                           ' the wait that expired (WH_*)
+  long  engCount                        ' engines started so far
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  bCut                            ' the line being built reached LINE_MAX with text left over
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+DAT ' ---- The clocks: label and mode word, in run order; and the order from slow to fast ----
+ckHz            long    200_000_000, 10_000_000, 20_000_000, 50_000_000, 100_000_000, 150_000_000
+ckMode          long    $0100_09FB, $0100_099B, $0100_094B, $0100_091B, $0100_090B, $0104_0EFB
+ckAsc           byte    CK_10, CK_20, CK_50, CK_100, CK_150, CK_200
+
+
+PUB main() | ckIdx
+'' Check the words; at 200 MHz read the clock control; then one stay and one report per clock, 200 and 10 MHz first;
+'' then the closing lines.
+''
+
+' Local Variables:
+' @local ckIdx - the clock, in run order
+
+  linePos := 0
+  bCut := FALSE
+  lineCount := 0
+  engCount := 0
+  gWait := WH_NONE
+  gHz := HOME_HZ
+  gMode := HOME_MODE
+  gClk := CK_200
+  bClkOk := FALSE
+  bHubBad := FALSE
+  longfill(@refE, REF_NR, RP_N * RK_N * RUNS)
+  longfill(@refN, 0, RP_N * RK_N * RUNS)
+  longfill(@refWhy, WH_NONE, RP_N)
+  longfill(@vCls, SC_NV, CK_N)
+  longfill(@bLat, FALSE, CK_N)
+  ln_s(string("=== BV-30 sync-io clocks: VO-J-199 what P_SYNC_IO on a reading pin costs in clocks at 10, 20, 50,"))
+  say(string(" 100, 150 and 200 MHz; + and - legs ==="))
+  ln_s(string("P4 the driver (lane 0 = its IN); P5 reads its pad through Adj Logic (lane 1, THE COST); P6 reads it"))
+  say(string(" by A = relative -2 (lane 2); P7 a marker (lane 3); NO wire, nothing attached; no other pin is used"))
+  gWordsOk := words_ok()
+  print_predictions()
+  if gWordsOk
+    ref_run(0)
+    repeat ckIdx from 0 to CK_N - 1
+      gClk := ckIdx
+      stay()
+      ref_run(ckIdx + 1)
+      clock_report()
+      if bHubBad
+        ln_kd(string("RIG FAIL: clkfreq or clkmode in hub was overwritten, seen after engine "), engCount)
+        say(string("; both were put back; nothing more is run and this clock has no verdict"))
+        quit
+      arms_report()
+    closing()
+  else
+    say(string("VERDICT VO-J-199: NO VERDICT at any clock - a composed word is wrong; nothing was run"))
+  pins_off()
+  finish()
+
+PRI finish()
+' The one end path, at 200 MHz.  The runner keys on the "=== END ===" line, the last line the program prints: a
+' closing line with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitct(getct() + HOME_HZ / WAIT_PER_SEC)
+  say(string("=== END ==="))
+  repeat
+
+PRI pins_off()
+' Return the four pins to normal mode with DIR low (every engine already did; this covers one cog 0 had to stop).
+'
+
+  pinclear(PIN_D)
+  pinclear(PIN_J)
+  pinclear(PIN_A)
+  pinclear(PIN_M)
+
+' ---------------------------------------------------------------------------
+' the clock: changing it, a stay, and the control that proves its label
+' ---------------------------------------------------------------------------
+PRI clock_to(hzNew, modeNew) : tOld, tNew
+' Change the system clock with CLKSET.  10 ms of the old clock first (the last report line has left P62), 10 ms of
+' the new one after it.
+'
+' @param hzNew - its frequency
+' @param modeNew - its HUBSET word
+' @returns tOld - CT just before the change
+' @returns tNew - CT just after it
+
+  waitct(getct() + gHz / SETTLE_PER_SEC)
+  tOld := getct()
+  clkset(modeNew, hzNew)
+  tNew := getct()
+  gHz := hzNew
+  gMode := modeNew
+  waitct(getct() + gHz / SETTLE_PER_SEC)
+
+PRI stay() | tIn, tOut, tSkip, nMin
+' One stay at the clock gClk: a line; the change; the clock control's rows; K; the three arms; the clock control's
+' rows again; the rest of STAY_SEC seconds; back to 200 MHz; a line.  Nothing is printed between the two lines.
+'
+
+' Local Variables:
+' @local tIn - CT when the clock had changed
+' @local tOut - CT when it changed back
+' @local tSkip - a CT not used
+' @local nMin - the least clocks of the stay
+
+  longfill(@runVal, 0, ROW_MAX * RUNS * RN)
+  longfill(@rowRuns, 0, ROW_MAX)
+  longfill(@failRow, -1, G_N)
+  longfill(@refE + (RP_IN * RK_N * RUNS) << 2, REF_NR, 2 * RK_N * RUNS)
+  refWhy[RP_IN] := WH_NONE
+  refWhy[RP_OUT] := WH_NONE
+  bCapOk := FALSE
+  kHeld := 0
+  nMin := ckHz[gClk] * STAY_SEC
+  ln_s(string("HOST TIMER "))
+  ln_mhz(gClk)
+  ln_s(string(" starts: the clock is set to it now, and nothing is printed until it is back at 200 MHz.  If this is"))
+  say(string(" the last line, or the next cannot be read, the clock did not come back"))
+  tSkip, tIn := clock_to(ckHz[gClk], ckMode[gClk])
+  ref_run(RP_IN)
+  if run_k()
+    k_judge()
+  if bCapOk
+    p_run(G_D)
+    p_run(G_O)
+    p_run(G_I)
+  ref_run(RP_OUT)
+  repeat until (getct() - tIn) +>= nMin
+  tOut, tSkip := clock_to(HOME_HZ, HOME_MODE)
+  gStay := tOut - tIn
+  ln_s(string("HOST TIMER "))
+  ln_mhz(gClk)
+  ln_s(string(" stops: "))
+  ln_u(gStay)
+  ln_s(string(" clocks were spent there, "))
+  ln_u(gStay +/ (ckHz[gClk] / 1000))
+  ln_s(string(" ms if the label is right.  The log's time stamps of this line and the one before it must stand that"))
+  say(string(" far apart, plus about 40 ms; the program cannot read them"))
+
+PRI ref_run(pass) | kIdx, runIdx, eVal, xIdx
+' The clock control's rows: P4, driven low fast before, raised at T0 + 64 by its fast and by its 150k drive, RUNS
+' times each; keep the first edge on lane 0, or why there is none.  A run that does not complete ends the pass.
+'
+' @param pass - 0 .. CK_N, RP_IN or RP_OUT
+
+' Local Variables:
+' @local kIdx - RK_*
+' @local runIdx - run
+' @local eVal - the first edge, or REF_*
+' @local xIdx - the run in refE
+
+  repeat kIdx from 0 to RK_N - 1
+    repeat runIdx from 0 to RUNS - 1
+      slots(I_DRVHD, I_NOP, T_EN + SLOT_GAP, I_NOP, T_EN + 2 * SLOT_GAP, 0, 0)
+      pins_par(lookupz(kIdx: 0, W_H150K), 0, 0, QUAD, QUAD)
+      par[BK_CAP] := REF_WORD
+      if run_once() == FALSE
+        refWhy[pass] := gWait
+        refEng[pass] := engCount
+        return
+      collect()
+      if (runRes[RF_FL] & F_BAD) <> 0 or runRes[RF_LATE] <> 1 or runRes[lf(0, LK_AT)] <> 0
+        eVal := REF_BAD
+      elseif runRes[lf(0, LK_N)] == 0
+        eVal := REF_NE
+      else
+        eVal := runRes[lf(0, LK_E0)]
+      xIdx := (pass * RK_N + kIdx) * RUNS + runIdx
+      refE[xIdx] := eVal
+      refN[xIdx] := runRes[lf(0, LK_N)]
+
+PRI ref_w(pass) : wSum | runIdx, eFast, eWeak
+' A pass's W: the rise through the 150k drive less the fast drive's, in clocks summed over the runs; -1 when a run of
+' either was not made, was bad or has no rise, or a weak rise stands before the fast one.
+'
+' @param pass - the pass
+' @returns wSum - W
+
+' Local Variables:
+' @local runIdx - run
+' @local eFast - the fast drive's edge
+' @local eWeak - the weak drive's edge
+
+  wSum := 0
+  repeat runIdx from 0 to RUNS - 1
+    eFast := refE[(pass * RK_N + RK_FAST) * RUNS + runIdx]
+    eWeak := refE[(pass * RK_N + RK_150K) * RUNS + runIdx]
+    if eFast < 0 or eWeak < eFast
+      return -1
+    wSum += eWeak - eFast
+
+PRI w_fits(wVal, wRef, ckIdx) : bOk | wantX, tolX
+' TRUE when W is what a clock's label asks for: wRef x MHz / 200, within a tenth of that and one clock a run.  All
+' values are kept 200 times too large, so nothing is rounded.
+'
+' @param wVal - W, or -1
+' @param wRef - W at 200 MHz
+' @param ckIdx - the clock whose label is tried
+' @returns bOk - it fits
+
+' Local Variables:
+' @local wantX - the count expected, x 200
+' @local tolX - the window, x 200
+
+  wantX := wRef * (ckHz[ckIdx] / MHZ)
+  tolX := wantX / REF_TOL + RUNS * HOME_MHZ
+  bOk := wVal >= 0 and wRef > 0 and abs(wVal * HOME_MHZ - wantX) <= tolX
+
+PRI w_labels(wVal, wRef) : mask | ckIdx
+' The labels a reading fits, bit n for clock n.
+'
+' @param wVal - W, or -1
+' @param wRef - W at 200 MHz
+' @returns mask - the labels
+
+' Local Variables:
+' @local ckIdx - the label tried
+
+  mask := 0
+  repeat ckIdx from 0 to CK_N - 1
+    if w_fits(wVal, wRef, ckIdx)
+      mask |= 1 << ckIdx
+
+PRI clock_report() | wB, wA, wIn, wOut, wRef, mIn, mOut, bPos, bNeg
+' Judge and print the clock control for the stay just ended.
+'
+
+' Local Variables:
+' @local wB - W at 200 MHz before the stay
+' @local wA - after it
+' @local wIn - W at the stay's start
+' @local wOut - at its end
+' @local wRef - the mean of wB and wA
+' @local mIn - the labels wIn fits
+' @local mOut - the labels wOut fits
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+
+  wB := ref_w(gClk)
+  wA := ref_w(gClk + 1)
+  wIn := ref_w(RP_IN)
+  wOut := ref_w(RP_OUT)
+  wRef := -1
+  if wB > 0 and wA > 0
+    wRef := (wB + wA) / 2
+  bPos := w_fits(wB, wRef, CK_200) and w_fits(wA, wRef, CK_200)
+  mIn := w_labels(wIn, wRef)
+  mOut := w_labels(wOut, wRef)
+  bNeg := mIn == 1 << gClk and mOut == 1 << gClk
+  bClkOk := bPos and bNeg and not bHubBad
+  ln_s(string("====== "))
+  ln_mhz(gClk)
+  ln_kh(string(" ====== clock mode "), ckMode[gClk])
+  ln_s(string(" ; CLOCK CONTROL, W = P4's rise through 150k less the fast one, clocks over 3 runs (-1 = not read):"))
+  ln_kd(string(" 200 MHz before "), wB)
+  ln_kd(string(", after "), wA)
+  ln_kd(string(" ; this stay at its start "), wIn)
+  ln_kd(string(", at its end "), wOut)
+  if wRef > 0
+    ln_kd(string(", expected for this label "), (wRef * (ckHz[gClk] / MHZ) + HOME_MHZ / 2) / HOME_MHZ)
+  ln_out()
+  ln_s(string("  + leg, 200 MHz reads alike before and after: "))
+  ln_held(bPos)
+  ln_s(string(" ; - leg, fits its own label and no other: start fits"))
+  ln_labels(mIn)
+  ln_s(string(", end fits"))
+  ln_labels(mOut)
+  ln_s(string(": "))
+  ln_held(bNeg)
+  ln_s(string(" ; CLOCK CONTROL at "))
+  ln_mhz(gClk)
+  if bClkOk
+    say(string(" -- HELD"))
+  else
+    say(string(" -- FAILED: this clock is NO VERDICT; its rows are printed as read"))
+  ln_s(string("  first rise on P4, sample, fast / 150k drive, 3 runs each (xN = N edges):"))
+  ln_ref(string(" 200 MHz before"), gClk)
+  ln_ref(string(" ; stay start"), RP_IN)
+  ln_ref(string(" ; stay end"), RP_OUT)
+  ln_ref(string(" ; 200 MHz after"), gClk + 1)
+  ln_out()
+  ref_rig(gClk)
+  ref_rig(RP_IN)
+  ref_rig(RP_OUT)
+  ref_rig(gClk + 1)
+
+PRI ref_rig(pass)
+' Print the RIG FAIL line of a clock-control pass that stopped; nothing when every run completed.
+'
+' @param pass - the pass
+
+  if refWhy[pass] <> WH_NONE
+    ln_s(string("RIG FAIL in the clock control, "))
+    if pass == RP_IN
+      ln_s(string("at the stay's start"))
+    elseif pass == RP_OUT
+      ln_s(string("at the stay's end"))
+    else
+      ln_kd(string("200 MHz reading "), pass)
+    ln_kd(string(", engine "), refEng[pass])
+    ln_s(string(": "))
+    why_say(refWhy[pass])
+    say(string("; no later run of this pass"))
+
+PRI ln_ref(pName, pass) | kIdx, runIdx, eVal, xIdx
+' Append a pass's first edges: the fast drive's, then the 150k drive's.
+'
+' @param pName - its text
+' @param pass - the pass
+
+' Local Variables:
+' @local kIdx - RK_*
+' @local runIdx - run
+' @local eVal - the first edge, or REF_*
+' @local xIdx - the run in refE
+
+  ln_s(pName)
+  repeat kIdx from 0 to RK_N - 1
+    if kIdx > 0
+      ln_s(string(" /"))
+    repeat runIdx from 0 to RUNS - 1
+      xIdx := (pass * RK_N + kIdx) * RUNS + runIdx
+      eVal := refE[xIdx]
+      case eVal
+        REF_NR:  ln_s(string(" norun"))
+        REF_NE:  ln_s(string(" none"))
+        REF_BAD: ln_s(string(" bad"))
+        other:
+          ln_kd(string(" "), eVal)
+          if refN[xIdx] <> 1
+            ln_kd(string("x"), refN[xIdx])
+
+PRI ln_labels(mask) | aIdx, ckIdx
+' Append the labels of a mask, slow to fast, or "none".
+'
+' @param mask - bit n for clock n
+
+' Local Variables:
+' @local aIdx - place in the order from slow to fast
+' @local ckIdx - the clock
+
+  if mask == 0
+    ln_s(string(" none"))
+  repeat aIdx from 0 to CK_N - 1
+    ckIdx := ckAsc[aIdx]
+    if (mask >> ckIdx) & 1
+      ln_kd(string(" "), ckHz[ckIdx] / MHZ)
+
+PRI ln_mhz(ckIdx)
+' Append a clock's label.
+'
+' @param ckIdx - CK_*
+
+  ln_d(ckHz[ckIdx] / MHZ)
+  ln_s(string(" MHz"))
+
+PRI ck()
+' Append the label of the clock in hand; marked where the clock control did not hold.
+'
+
+  ln_mhz(gClk)
+  if bClkOk == FALSE
+    ln_s(string(" (clock control failed)"))
+
+' ---------------------------------------------------------------------------
+' the engine runs and the row table
+' ---------------------------------------------------------------------------
+PRI run_row(armIdx, rIdx) : bOk | runIdx
+' Run the row set in par RUNS times, each in a fresh cog, and keep every run's result longs.  When a run does not
+' complete, keep which row, wait and engine it was (printed by rig_fail).
+'
+' @param armIdx - G_*
+' @param rIdx - the row
+' @returns bOk - every run completed
+
+' Local Variables:
+' @local runIdx - run
+
+  repeat runIdx from 0 to RUNS - 1
+    if run_once() == FALSE
+      failRow[armIdx] := rIdx
+      failWhy[armIdx] := gWait
+      failEng[armIdx] := engCount
+      return FALSE
+    collect()
+    longmove(@runVal + ((rIdx * RUNS + runIdx) * RN) << 2, @runRes, RN)
+    rowRuns[rIdx]++
+  bOk := TRUE
+
+PRI run_once() : bOk | eCog, t0
+' Start one engine run of the row in par, with a fresh T0; wait for it to report and for its cog to read free.
+' On a failure stop only the cog this run started and release P4 to P7.  Prints nothing.
+'
+' @returns bOk - the run completed
+
+' Local Variables:
+' @local eCog - the engine's cog
+' @local t0 - T0
+
+  if bHubBad
+    gWait := WH_REF
+    return FALSE
+  longmove(@blk, @par, BK_LONGS)
+  blk[BK_DONE] := 0
+  blk[BK_ADDR] := @cap
+  longfill(@cap, FILL_LONG, CAP_LONGS)
+  t0 := getct() + T0_LEAD
+  blk[BK_T0] := t0
+  engCount++
+  eCog := coginit(COGEXEC_NEW, @engine, @blk)
+  if eCog < 0
+    gWait := WH_COG
+    return FALSE
+  if wait_done() == FALSE
+    cogstop(eCog)
+    pins_off()
+    gWait := WH_DONE
+    return FALSE
+  if wait_free(eCog) == FALSE
+    cogstop(eCog)
+    pins_off()
+    gWait := WH_FREE
+    return FALSE
+  if clkfreq <> gHz or clkmode <> gMode
+    clkmode := gMode
+    clkfreq := gHz
+    bHubBad := TRUE
+    gWait := WH_HUB
+    return FALSE
+  bOk := TRUE
+
+PRI wait_done() : bOk | tStart, tMax
+' Wait for the block's done flag, at most a tenth of a second at the clock in force.
+'
+' @returns bOk - the flag was seen
+
+' Local Variables:
+' @local tStart - CT when the wait began
+' @local tMax - the limit in clocks
+
+  tMax := gHz / WAIT_PER_SEC
+  tStart := getct()
+  repeat
+    if blk[BK_DONE] == ENGINE_DONE
+      return TRUE
+    if (getct() - tStart) +>= tMax
+      quit
+  bOk := FALSE
+
+PRI wait_free(cogN) : bOk | tStart, tMax
+' Wait until a cog reads free (it stopped itself after its done write), at most a tenth of a second.
+'
+' @param cogN - the cog
+' @returns bOk - it read free
+
+' Local Variables:
+' @local tStart - CT when the wait began
+' @local tMax - the limit in clocks
+
+  tMax := gHz / WAIT_PER_SEC
+  tStart := getct()
+  repeat
+    if cogchk(cogN) == FALSE
+      return TRUE
+    if (getct() - tStart) +>= tMax
+      quit
+  bOk := FALSE
+
+PRI collect() | t0, te, ta1, ta2, lane, lIdx, nLongs, lv, q, cur, prev, diff, sIdx, fIdx, nEdge
+' Turn the run just ended (its block and capture) into its result longs: the flags, each slot's stamp less T0
+' less its nominal offset, and per lane its level at CHECK_LO, its edge count and its first E_MAX edges.  An edge is
+' the first sample at the new level.  A byte holds two samples, the low nibble first (EF-267), so nibble q of a long
+' is its sample q; bit i of a sample is lane i.  A long in which nothing changes is passed over whole.
+'
+
+' Local Variables:
+' @local t0 - the run's T0
+' @local te - slot E's offset from T0
+' @local ta1 - slot A1's nominal offset (te + 6 + w1)
+' @local ta2 - slot A2's nominal offset (ta1 + 6 + w2)
+' @local lane - lane
+' @local lIdx - long index
+' @local nLongs - longs the capture filled
+' @local lv - the long
+' @local q - the sample in the long
+' @local cur - the sample's four lanes
+' @local prev - the four lanes before it
+' @local diff - the lanes that changed
+' @local sIdx - sample index
+' @local fIdx - the lane's edge count's result long
+' @local nEdge - the lane's edges so far
+
+  longfill(@runRes, 0, RN)
+  t0 := blk[BK_T0]
+  te := blk[BK_TE]
+  ta1 := te + SLOT_MIN + blk[BK_W1]
+  ta2 := ta1 + SLOT_MIN + blk[BK_W2]
+  nLongs := (blk[BK_CAP] & $FFFF) >> 3
+  runRes[RF_FL] := blk[BK_R0 + R_FL]
+  if blk[BK_R0 + R_LATE] > 0
+    runRes[RF_LATE] := 1
+  runRes[RF_SE] := blk[BK_R0 + R_SE] - t0 - te
+  runRes[RF_S1] := blk[BK_R0 + R_S1] - t0 - ta1
+  runRes[RF_S2] := blk[BK_R0 + R_S2] - t0 - ta2
+  prev := cap[CHECK_LO >> 3] & $F
+  repeat lane from 0 to LANES - 1
+    runRes[lf(lane, LK_AT)] := (prev >> lane) & 1
+    repeat q from 0 to E_MAX - 1
+      runRes[lf(lane, LK_E0) + q] := -1
+  repeat lIdx from (CHECK_LO >> 3) to nLongs - 1
+    lv := cap[lIdx]
+    if lv <> prev * $1111_1111
+      repeat q from 0 to 7
+        cur := (lv >> (q << 2)) & $F
+        diff := cur ^ prev
+        if diff <> 0
+          sIdx := (lIdx << 3) + q
+          repeat lane from 0 to LANES - 1
+            if (diff >> lane) & 1
+              fIdx := lf(lane, LK_N)
+              nEdge := runRes[fIdx]
+              if nEdge < E_MAX
+                runRes[lf(lane, LK_E0) + nEdge] := sIdx
+              runRes[fIdx] := nEdge + 1
+          prev := cur
+
+' ---------------------------------------------------------------------------
+' reading the row table
+' ---------------------------------------------------------------------------
+PRI lf(lane, kVal) : fIdx
+' A lane's result long.
+'
+' @param lane - the lane
+' @param kVal - LK_*
+' @returns fIdx - the result long
+
+  fIdx := RF_L0 + lane * LK_LEN + kVal
+
+PRI rv(rIdx, runIdx, fIdx) : val
+' One result long of one run of a row.
+'
+' @param rIdx - the row
+' @param runIdx - run
+' @param fIdx - the result long
+' @returns val - the value
+
+  val := runVal[(rIdx * RUNS + runIdx) * RN + fIdx]
+
+PRI all_eq(rIdx, fIdx, want) : bOk | runIdx
+' TRUE when every run of a row completed and read one value.
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+' @param want - the value
+' @returns bOk - it did
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := rowRuns[rIdx] == RUNS
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= rv(rIdx, runIdx, fIdx) == want
+
+PRI n_is(rIdx, lane, nWant) : bOk
+' TRUE when a lane has nWant edges in every run of a row.
+'
+' @param rIdx - the row
+' @param lane - the lane
+' @param nWant - the count
+' @returns bOk - it has
+
+  bOk := all_eq(rIdx, lf(lane, LK_N), nWant)
+
+PRI rng(rIdx, lane, eIdx, nOff, lo0, hi0) : lo, hi | runIdx, val
+' Widen a range of latencies by one edge of a row, over every run.  The caller has checked the edge counts.
+'
+' @param rIdx - the row
+' @param lane - the lane
+' @param eIdx - the edge
+' @param nOff - the clock its instruction was issued at, from T0
+' @param lo0 - the lowest so far
+' @param hi0 - the highest so far
+' @returns lo - the lowest
+' @returns hi - the highest
+
+' Local Variables:
+' @local runIdx - run
+' @local val - the latency
+
+  lo := lo0
+  hi := hi0
+  repeat runIdx from 0 to RUNS - 1
+    val := rv(rIdx, runIdx, lf(lane, LK_E0) + eIdx) - nOff
+    if val < lo
+      lo := val
+    if val > hi
+      hi := val
+
+PRI stamp_ok(rIdx) : bOk
+' STAMPS: every slot's stamp less its offset equals the slot E value of K row 0 in this stay, in every run.
+'
+' @param rIdx - the row
+' @returns bOk - the row's three slots issued on their offsets
+
+  bOk := all_eq(rIdx, RF_SE, gStamp) and all_eq(rIdx, RF_S1, gStamp) and all_eq(rIdx, RF_S2, gStamp)
+
+PRI base_ok(rIdx) : bOk | lane, runIdx
+' A row's common control: the capture ran out, neither the DRVL target nor T0 was found passed, the stamps, and
+' every lane low at CHECK_LO; each in every run.
+'
+' @param rIdx - the row
+' @returns bOk - it held
+
+' Local Variables:
+' @local lane - lane
+' @local runIdx - run
+
+  bOk := all_eq(rIdx, RF_LATE, 1) and stamp_ok(rIdx)
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= (rv(rIdx, runIdx, RF_FL) & F_BAD) == 0
+  repeat lane from 0 to LANES - 1
+    bOk &= all_eq(rIdx, lf(lane, LK_AT), 0)
+
+' ---------------------------------------------------------------------------
+' rows: parameters
+' ---------------------------------------------------------------------------
+PRI slots(ie, ia1, ta1, ia2, ta2, twVal, rlVal)
+' Clear the next row's block and set its slots: slot E holds ie at T0 + T_EN (+ twVal), slot A1 ia1 at nominal
+' offset ta1 and slot A2 ia2 at ta2 (offsets of the row before the twin's clock; the twin moves every slot with
+' slot E); rlVal 1 in a release twin.  No word and no driven pin is set here.
+'
+' @param ie - slot E's instruction (I_*)
+' @param ia1 - slot A1's instruction
+' @param ta1 - its nominal offset from T0
+' @param ia2 - slot A2's instruction
+' @param ta2 - its nominal offset
+' @param twVal - 1 in a twin (k in a K row)
+' @param rlVal - 1 in a release twin
+
+  longfill(@par, 0, BK_LONGS)
+  par[BK_CAP] := CAP_WORD
+  par[BK_IE] := ie
+  par[BK_IA1] := ia1
+  par[BK_IA2] := ia2
+  par[BK_TE] := T_EN + twVal
+  par[BK_W1] := ta1 - T_EN - SLOT_MIN
+  par[BK_W2] := ta2 - ta1 - SLOT_MIN
+  par[BK_RL] := rlVal
+
+PRI pins_par(w4, w5, w6, dl1, dl2)
+' Set the next row's three WRPIN words (P7's is always 0) and the pins its DRVL drives low at T0 - T_DRV_LEAD.
+'
+' @param w4 - P4's word
+' @param w5 - P5's word
+' @param w6 - P6's word
+' @param dl1 - a pin or range driven low
+' @param dl2 - a second one
+
+  par[BK_W4] := w4
+  par[BK_W5] := w5
+  par[BK_W6] := w6
+  par[BK_DL1] := dl1
+  par[BK_DL2] := dl2
+
+PRI twv(tw) : val
+' The twin's clock for a row variant (0 the row, 1 its twin, 2 its release twin).
+'
+' @param tw - the variant
+' @returns val - 1 in the twin
+
+  val := lookupz(tw: 0, 1, 0)
+
+PRI rlv(tw) : val
+' The release twin's extra wait for a row variant.
+'
+' @param tw - the variant
+' @returns val - 1 in the release twin
+
+  val := lookupz(tw: 0, 0, 1)
+
+PRI p_row(grp, setI, vIdx) : rIdx
+' A row of arm D, O or I.
+'
+' @param grp - G_*
+' @param setI - the set, 0..2
+' @param vIdx - PV_*
+' @returns rIdx - the row
+
+  rIdx := R_P0 + (grp * SET_N + setI) * PV_N + vIdx
+
+PRI set_p(grp, setI, vIdx) | iHi, iLo, w4, w5, w6, dl2
+' Set a row of arm D, O or I: the driver (P5 and P6 in O, else P4) high and low, or high late, or no command; the
+' marker P7; the readers' words; P_SYNC_IO in set 1 on the driver (D, O) or on both readers (I).
+'
+' @param grp - G_D, G_O or G_I
+' @param setI - the set
+' @param vIdx - PV_*
+
+' Local Variables:
+' @local iHi - the driver's DRVH
+' @local iLo - the driver's DRVL
+' @local w4 - P4's word
+' @local w5 - P5's word
+' @local w6 - P6's word
+' @local dl2 - the second DRVL's pins
+
+  iHi := I_DRVHD
+  iLo := I_DRVLD
+  dl2 := PIN_M
+  if grp == G_O
+    iHi := I_DRVHR
+    iLo := I_DRVLR
+    dl2 := TRIO_JM
+  case vIdx
+    PV_B..PV_BR: slots(iHi, iLo, B_FALL, I_DRVHM, B_MARK, twv(vIdx - PV_B), rlv(vIdx - PV_B))
+    PV_L..PV_LR: slots(I_NOP, iHi, L_RISE, I_DRVHM, L_MARK, twv(vIdx - PV_L), rlv(vIdx - PV_L))
+    other:       slots(I_NOP, I_NOP, L_RISE, I_DRVHM, L_MARK, 0, 0)
+  w4 := 0
+  w5 := W_ADJ
+  w6 := W_RDA
+  if grp == G_O
+    w5 := 0
+    w6 := 0
+  if setI == 1
+    case grp
+      G_D:
+        w4 := W_SYNC
+      G_O:
+        w5 := W_SYNC
+        w6 := W_SYNC
+      other:
+        w5 := W_ADJS
+        w6 := W_RDAS
+  pins_par(w4, w5, w6, PIN_D, dl2)
+
+PRI p_run(grp) | setI, vIdx
+' Run an arm's three sets; stop at the first row that does not complete.  Prints nothing.
+'
+' @param grp - G_D, G_O or G_I
+
+' Local Variables:
+' @local setI - the set
+' @local vIdx - the row in the set
+
+  repeat setI from 0 to SET_N - 1
+    repeat vIdx from 0 to PV_N - 1
+      set_p(grp, setI, vIdx)
+      if run_row(grp, p_row(grp, setI, vIdx)) == FALSE
+        return
+
+' ---------------------------------------------------------------------------
+' arm K: the capture control
+' ---------------------------------------------------------------------------
+PRI run_k() : bOk | rIdx, tw
+' Run the K rows; stop at the first that does not complete.
+'
+' @returns bOk - every K row ran
+
+' Local Variables:
+' @local rIdx - the row
+' @local tw - KP's variant
+
+  repeat rIdx from R_K0 to R_KP + 2
+    if rIdx < R_KR
+      slots(I_DRVHQ, I_NOP, T_EN + SLOT_GAP, I_NOP, T_EN + 2 * SLOT_GAP, rIdx - R_K0, 0)
+      pins_par(0, 0, 0, QUAD, QUAD)
+    elseif rIdx == R_KR
+      slots(I_DRVHQ, I_NOP, T_EN + SLOT_GAP, I_NOP, T_EN + 2 * SLOT_GAP, 0, 1)
+      pins_par(0, 0, 0, QUAD, QUAD)
+    elseif rIdx < R_KN
+      slots(I_DRVHD + rIdx - R_KL, I_NOP, T_EN + SLOT_GAP, I_NOP, T_EN + 2 * SLOT_GAP, 0, 0)
+      pins_par(0, 0, 0, QUAD, QUAD)
+    elseif rIdx == R_KN
+      slots(I_DRVHA, I_NOP, B_FALL, I_DRVHM, B_MARK, 0, 0)
+      pins_par(0, W_ADJ, W_RDA, PIN_D, PAIR_AM)
+    else
+      tw := rIdx - R_KP
+      slots(I_DRVHD, I_NOP, B_FALL, I_DRVHM, B_MARK, twv(tw), rlv(tw))
+      pins_par(0, W_ADJ, W_RDA, PIN_D, PIN_M)
+    if run_row(G_K, rIdx) == FALSE
+      return FALSE
+  bOk := TRUE
+
+PRI k_judge() | rIdx, lane, kIdx, lo, hi, bK1, bK2, bKs, bKl, bKp, bKn
+' Judge K1, K2, KS, KL, KP and KN (nothing is printed); set the stay's stamp reference, kHeld and bCapOk.
+'
+
+' Local Variables:
+' @local rIdx - row
+' @local lane - lane
+' @local kIdx - k
+' @local lo - lowest latency
+' @local hi - highest latency
+' @local bK1 - K1 held
+' @local bK2 - K2 held
+' @local bKs - KS held
+' @local bKl - KL held
+' @local bKp - KP held
+' @local bKn - KN held
+
+  gStamp := rv(R_K0, 0, RF_SE)
+  bK1 := TRUE
+  repeat rIdx from R_K0 to R_KR
+    bK1 &= base_ok(rIdx)
+    repeat lane from 0 to LANES - 1
+      bK1 &= n_is(rIdx, lane, 1)
+  bK2 := bK1
+  repeat lane from 0 to LANES - 1
+    lo, hi := rng(R_KR, lane, 0, T_EN, BIG, -BIG)
+    repeat kIdx from 0 to K_N - 1
+      lo, hi := rng(R_K0 + kIdx, lane, 0, T_EN + kIdx, lo, hi)
+    bK2 &= hi - lo <= 1
+  bKs := TRUE
+  repeat rIdx from R_K0 to R_KP + 2
+    bKs &= stamp_ok(rIdx)
+  bKl := bK1
+  repeat kIdx from 0 to LANES - 1
+    bKl &= base_ok(R_KL + kIdx)
+    repeat lane from 0 to LANES - 1
+      bKl &= n_is(R_KL + kIdx, lane, (lane == kIdx) & 1)
+  bKp := TRUE
+  repeat kIdx from 0 to 2
+    bKp &= base_ok(R_KP + kIdx)
+    repeat lane from 0 to LANES - 1
+      bKp &= n_is(R_KP + kIdx, lane, 1)
+  repeat lane from 0 to LANES - 1
+    lo := BIG
+    hi := -BIG
+    repeat kIdx from 0 to 2
+      lo, hi := rng(R_KP + kIdx, lane, 0, lookupz(lane: T_EN, T_EN, T_EN, B_MARK) + twv(kIdx), lo, hi)
+    bKp &= hi - lo <= 1
+  bKn := bKp and base_ok(R_KN)
+  repeat lane from 0 to LANES - 1
+    bKn &= n_is(R_KN, lane, lookupz(lane: 0, 0, 0, 1))
+  kHeld := (bK1 & 1) | (bK2 & 2) | (bKs & 4) | (bKl & 8) | (bKp & 16) | (bKn & 32)
+  bCapOk := bK1 and bK2 and bKs and bKl and bKp and bKn
+
+PRI k_report() | kIdx, lane
+' Print arm K's checks and its raw edges and counts.
+'
+
+' Local Variables:
+' @local kIdx - check, k, or KL's pin
+' @local lane - lane
+
+  ln_s(string("CAPTURE CONTROL at "))
+  ck()
+  ln_c(":")
+  repeat kIdx from 0 to 5
+    ln_s(lookupz(kIdx: string(" K1 "), string(" ; K2 "), string(" ; KS "), string(" ; KL "), string(" ; KP "), {
+}     string(" ; KN ")))
+    ln_held((kHeld >> kIdx) & 1)
+  ln_kd(string(" ; slot stamps less offset (E, A1, A2) at k 0 "), rv(R_K0, 0, RF_SE))
+  ln_kd(string(" "), rv(R_K0, 0, RF_S1))
+  ln_kd(string(" "), rv(R_K0, 0, RF_S2))
+  if bCapOk
+    say(string(" -- HELD"))
+  else
+    say(string(" -- FAILED: no arm is run at this clock"))
+  repeat kIdx from 0 to K_N
+    if kIdx == 0 or kIdx == K_N / 2
+      ln_s(string("  K first edge on lanes 0/1/2/3 (P4/P5/P6/P7), a|b|c where the 3 runs differ:"))
+    if kIdx < K_N
+      ln_kd(string(" k"), kIdx)
+    else
+      ln_s(string(" ; release twin"))
+    repeat lane from 0 to LANES - 1
+      ln_c(lookupz(lane: " ", "/", "/", "/"))
+      ln_alike(R_K0 + kIdx, lf(lane, LK_E0))
+    if kIdx == K_N / 2 - 1 or kIdx == K_N
+      ln_out()
+  ln_s(string("  K edge counts on lanes 0/1/2/3: KL0..KL3"))
+  repeat kIdx from 0 to LANES
+    if kIdx == LANES
+      ln_s(string(" ; KN"))
+    repeat lane from 0 to LANES - 1
+      ln_c(lookupz(lane: " ", "/", "/", "/"))
+      ln_alike(R_KL + kIdx, lf(lane, LK_N))
+  ln_out()
+  ln_s(string("  KP first edges, row / twin / release twin:"))
+  repeat lane from 0 to LANES - 1
+    ln_kd(string(" lane "), lane)
+    ln_trip(R_KP, lane, 1)
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' the arms: raw rows, legs, control and shifts
+' ---------------------------------------------------------------------------
+PRI g_name(grp) : pStr
+' An arm's letter.
+'
+' @param grp - G_*
+' @returns pStr - hub address of its text
+
+  pStr := lookupz(grp: string("D"), string("O"), string("I"), string("K"))
+
+PRI p_print(grp) | setI, lane, rB, nDrv
+' Print an arm's raw edges, two lanes a line: per set and lane, B's rise and fall and L's late rise (row / twin /
+' release twin) and NEG's edge count.
+'
+' @param grp - G_D, G_O or G_I
+
+' Local Variables:
+' @local setI - the set
+' @local lane - lane
+' @local rB - the set's B row
+' @local nDrv - 0 on lane 0 in arm O (P4 stays low) and on the marker's lane, else 1: the driver's edges to expect
+
+  repeat setI from 0 to SET_N - 1
+    rB := p_row(grp, setI, PV_B)
+    repeat lane from 0 to LANES - 1
+      if lane & 1 == 0
+        ln_s(string("  "))
+        ln_s(g_name(grp))
+        ln_kd(string(" set "), setI)
+        ln_s(lookupz(setI: string(" without at "), string(" WITH the bit at "), string(" without, again, at ")))
+        ck()
+      nDrv := lookupz(lane: 1, 1, 1, 0)
+      if grp == G_O and lane == 0
+        nDrv := 0
+      ln_kd(string(" | lane "), lane)
+      ln_s(string(" B"))
+      if lane == LANE_M
+        ln_trip(rB, lane, 1)
+        ln_s(string(" L"))
+        ln_trip(rB + PV_L, lane, 1)
+      else
+        ln_trip(rB, lane, 2 * nDrv)
+        ln_s(string(" L"))
+        ln_trip(rB + PV_L, lane, nDrv)
+      ln_s(string(" NEG n "))
+      ln_alike(rB + PV_NEG, lf(lane, LK_N))
+      if lane & 1
+        ln_out()
+
+PRI set_rng(grp, setI, lane) : rLo, rHi, fLo, fHi | rB, tw
+' The range of a lane's latencies in a set: the rises (B's and L's) and the falls (B's), over the row, its twins and
+' every run.  The caller has checked the edge counts.
+'
+' @param grp - G_*
+' @param setI - the set
+' @param lane - the lane
+' @returns rLo - the lowest of the rises
+' @returns rHi - the highest
+' @returns fLo - the lowest of the falls
+' @returns fHi - the highest
+
+' Local Variables:
+' @local rB - the set's B row
+' @local tw - the variant
+
+  rLo := BIG
+  rHi := -BIG
+  fLo := BIG
+  fHi := -BIG
+  rB := p_row(grp, setI, PV_B)
+  repeat tw from 0 to 2
+    rLo, rHi := rng(rB + tw, lane, 0, T_EN + twv(tw), rLo, rHi)
+    rLo, rHi := rng(rB + PV_L + tw, lane, 0, L_RISE + twv(tw), rLo, rHi)
+    fLo, fHi := rng(rB + tw, lane, 1, B_FALL + twv(tw), fLo, fHi)
+
+PRI cnt_ok(grp, setI, lane) : bOk | rB, tw
+' TRUE when a lane has the edges commanded in every run of a set: B a rise and a fall, L a rise, and their twins.
+'
+' @param grp - G_*
+' @param setI - the set
+' @param lane - the lane
+' @returns bOk - it has
+
+' Local Variables:
+' @local rB - the set's B row
+' @local tw - the variant
+
+  rB := p_row(grp, setI, PV_B)
+  bOk := TRUE
+  repeat tw from 0 to 2
+    bOk &= n_is(rB + tw, lane, 2) and n_is(rB + PV_L + tw, lane, 1)
+
+PRI shape(grp, setI, lane) : bOk | rLo, rHi, fLo, fHi
+' TRUE when a set shows the driver's edges on a lane, each kind at one latency or on two neighbouring samples.  At one
+' latency the twins have stepped exactly 1 and 0.
+'
+' @param grp - G_*
+' @param setI - the set
+' @param lane - the lane
+' @returns bOk - it does
+
+' Local Variables:
+' @local rLo - lowest latency of the rises
+' @local rHi - highest
+' @local fLo - lowest latency of the falls
+' @local fHi - highest
+
+  rLo, rHi, fLo, fHi := set_rng(grp, setI, lane)
+  bOk := cnt_ok(grp, setI, lane) and rHi - rLo <= 1 and fHi - fLo <= 1
+
+PRI two_same(aLo, aHi, bLo, bHi) : bOk
+' TRUE when two ranges are the same latency; or, where either already covers two samples, when both lie on one pair.
+'
+' @param aLo - the first range
+' @param aHi - its top
+' @param bLo - the second range
+' @param bHi - its top
+' @returns bOk - they are
+
+  if aLo == aHi and bLo == bHi
+    bOk := aLo == bLo
+  else
+    bOk := (aHi #> bHi) - (aLo <# bLo) <= 1
+
+PRI same_ref(grp, setA, setB, lane) : bOk | aRl, aRh, aFl, aFh, bRl, bRh, bFl, bFh
+' TRUE when a lane reads the same in two sets, both of which have their edges.
+'
+' @param grp - G_*
+' @param setA - one set
+' @param setB - the other
+' @param lane - the lane
+' @returns bOk - it does
+
+' Local Variables:
+' @local aRl - set A, rises, lowest
+' @local aRh - highest
+' @local aFl - falls, lowest
+' @local aFh - highest
+' @local bRl - set B, rises, lowest
+' @local bRh - highest
+' @local bFl - falls, lowest
+' @local bFh - highest
+
+  aRl, aRh, aFl, aFh := set_rng(grp, setA, lane)
+  bRl, bRh, bFl, bFh := set_rng(grp, setB, lane)
+  bOk := shape(grp, setA, lane) and shape(grp, setB, lane)
+  bOk &= two_same(aRl, aRh, bRl, bRh) and two_same(aFl, aFh, bFl, bFh)
+
+PRI mark_rng(grp) : bN, lo, hi | setI, vIdx, rIdx, nOff
+' The marker over an arm: one edge in every run of every row, and the range of its latency over all of them.
+'
+' @param grp - G_*
+' @returns bN - one edge everywhere
+' @returns lo - lowest latency
+' @returns hi - highest
+
+' Local Variables:
+' @local setI - the set
+' @local vIdx - the row in the set
+' @local rIdx - the row
+' @local nOff - the clock of its DRVH
+
+  bN := TRUE
+  lo := BIG
+  hi := -BIG
+  repeat setI from 0 to SET_N - 1
+    repeat vIdx from 0 to PV_N - 1
+      rIdx := p_row(grp, setI, vIdx)
+      nOff := L_MARK
+      if vIdx < PV_L
+        nOff := B_MARK
+      if vIdx == PV_BT or vIdx == PV_LT
+        nOff++
+      bN &= n_is(rIdx, LANE_M, 1)
+      lo, hi := rng(rIdx, LANE_M, 0, nOff, lo, hi)
+
+PRI p_legs(grp) : bOk | lane, laneLo, setI, vIdx, bPos, bNeg, bCtl, bN, lo, hi, cls
+' Judge and print an arm's two legs and its control.
+'
+' @param grp - G_D, G_O or G_I
+' @returns bOk - all held
+
+' Local Variables:
+' @local lane - lane
+' @local laneLo - the arm's first lane read (0 in D, else 1); the last is 2
+' @local setI - the set
+' @local vIdx - the row in the set
+' @local bPos - the + leg held
+' @local bNeg - the - leg held
+' @local bCtl - the control held
+' @local bN - the marker has one edge in every run
+' @local lo - lowest latency or shift
+' @local hi - highest
+' @local cls - P4's own-read class
+
+  laneLo := 1
+  if grp == G_D
+    laneLo := 0
+  bPos := TRUE
+  bNeg := TRUE
+  repeat lane from laneLo to 2
+    bPos &= shape(grp, 0, lane)
+    bNeg &= n_is(p_row(grp, 0, PV_NEG), lane, 0) and n_is(p_row(grp, 2, PV_NEG), lane, 0)
+    bNeg &= same_ref(grp, 0, 2, lane)
+  if grp == G_D and gClk == CK_200 and bPos
+    cls, lo, hi := p_shift(grp, 0)
+    bPos := moved(cls, lo, hi)
+  bN, lo, hi := mark_rng(grp)
+  bCtl := bCapOk and bN and hi - lo <= 1
+  repeat setI from 0 to SET_N - 1
+    repeat vIdx from 0 to PV_N - 1
+      bCtl &= base_ok(p_row(grp, setI, vIdx))
+  if grp == G_I
+    bCtl &= same_ref(grp, 0, 1, 0)
+  ln_s(string("  "))
+  ln_s(g_name(grp))
+  ln_s(string(" + leg (edges as commanded without the bit, twins +1 and 0"))
+  if grp == G_D and gClk == CK_200
+    ln_s(string("; P4's own read moved with it, EF-364"))
+  ln_s(string("): "))
+  ln_held(bPos)
+  ln_s(string(" ; - leg (no command, no edge; set 2 reads as set 0): "))
+  ln_held(bNeg)
+  ln_s(string(" ; control (capture, targets, stamps, lanes low at 8, marker"))
+  if grp == G_I
+    ln_s(string(", P4's own read unmoved"))
+  ln_s(string("): "))
+  ln_held(bCtl)
+  if bN
+    ln_s(string(" ; marker latency "))
+    ln_rng(lo, hi)
+  ln_out()
+  bOk := bPos and bNeg and bCtl
+  if bOk == FALSE
+    detail(grp)
+
+PRI p_shift(grp, lane) : cls, lo, hi | rB, vIdx, bNone, bN, mLo, mHi, r0l, r0h, f0l, f0h, r1l, r1h, f1l, f1h
+' The shift of a lane's edges with P_SYNC_IO (set 1) against without (set 0): every edge of set 1 against every edge
+' of the same kind of set 0.
+'
+' @param grp - G_*
+' @param lane - the lane
+' @returns cls - SC_*
+' @returns lo - the lowest shift
+' @returns hi - the highest
+
+' Local Variables:
+' @local rB - set 1's B row
+' @local vIdx - the row in the set
+' @local bNone - no edge in any commanded row of set 1
+' @local bN - the marker has one edge in every run
+' @local mLo - its lowest latency
+' @local mHi - its highest
+' @local r0l - set 0, rises, lowest latency
+' @local r0h - highest
+' @local f0l - falls, lowest
+' @local f0h - highest
+' @local r1l - set 1, rises, lowest latency
+' @local r1h - highest
+' @local f1l - falls, lowest
+' @local f1h - highest
+
+  rB := p_row(grp, 1, PV_B)
+  bNone := TRUE
+  repeat vIdx from PV_B to PV_LR
+    bNone &= n_is(rB + vIdx, lane, 0)
+  if bNone
+    return SC_NOEDGE, 0, 0
+  if cnt_ok(grp, 1, lane) == FALSE
+    return SC_OTHER, 0, 0
+  if n_is(rB + PV_NEG, lane, 0) == FALSE
+    return SC_INC, 0, 0
+  r0l, r0h, f0l, f0h := set_rng(grp, 0, lane)
+  r1l, r1h, f1l, f1h := set_rng(grp, 1, lane)
+  bN, mLo, mHi := mark_rng(grp)
+  if bN == FALSE or mHi - mLo > 1 or r1h - r1l > 1 or f1h - f1l > 1
+    return SC_INC, 0, 0
+  lo := (r1l - r0h) <# (f1l - f0h)
+  hi := (r1h - r0l) #> (f1h - f0l)
+  if lo == hi
+    if lo == 0
+      cls := SC_SAME
+    elseif lo > 0
+      cls := SC_LATER
+    else
+      cls := SC_EARLY
+  elseif mHi <> mLo                     ' a slipped capture could have made the difference
+    return SC_INC, 0, 0
+  elseif lo == 0 and hi == 1
+    cls := SC_MIXED
+  else
+    cls := SC_UNEQ
+
+PRI moved(cls, lo, hi) : bOk
+' TRUE when a reading shows the bit at work: some edge later, none earlier.
+'
+' @param cls - SC_*
+' @param lo - the lowest shift
+' @param hi - the highest
+' @returns bOk - it does
+
+  bOk := (cls == SC_LATER or cls == SC_MIXED or cls == SC_UNEQ) and lo >= 0 and hi >= 1
+
+PRI keep(rdIdx, grp, lane) | cls, lo, hi
+' Read a lane's shift and keep it as one of this clock's readings.
+'
+' @param rdIdx - RD_*
+' @param grp - G_*
+' @param lane - the lane
+
+' Local Variables:
+' @local cls - its class
+' @local lo - the lowest shift
+' @local hi - the highest
+
+  cls, lo, hi := p_shift(grp, lane)
+  gCls[rdIdx] := cls
+  gLo[rdIdx] := lo
+  gHi[rdIdx] := hi
+
+' ---------------------------------------------------------------------------
+' one clock's report
+' ---------------------------------------------------------------------------
+PRI arms_report() | bHeld, pWhy
+' Print the stay's K, D, O and I, then the VERDICT line of its clock.
+'
+
+' Local Variables:
+' @local bHeld - arm I was read
+' @local pWhy - why not
+
+  longfill(@gCls, SC_NV, RD_N)
+  bHeld := FALSE
+  if failRow[G_K] >= 0
+    rig_fail(G_K)
+    pWhy := string("an engine of the capture control did not report (RIG FAIL above)")
+  else
+    k_report()
+    pWhy := string("the capture control failed (line above)")
+  if bCapOk
+    if arm(G_D)
+      keep(RD_DO, G_D, 0)
+      keep(RD_DJ, G_D, 1)
+      keep(RD_DA, G_D, 2)
+    ln_s(string("  D, the bit on the driver P4, at "))
+    ck()
+    ln_s(string(": P4's own read "))
+    rd_say(RD_DO)
+    ln_s(string(" ; Adj route, P5 "))
+    rd_say(RD_DJ)
+    ln_s(string(" ; A route, P6 "))
+    rd_say(RD_DA)
+    ln_out()
+    if arm(G_O)
+      keep(RD_OJ, G_O, 1)
+      keep(RD_OA, G_O, 2)
+    ln_s(string("  O, the bit on P5 and P6, each its own driver, at "))
+    ck()
+    ln_s(string(": P5's own read "))
+    rd_say(RD_OJ)
+    ln_s(string(" ; P6's own read "))
+    rd_say(RD_OA)
+    ln_out()
+    bHeld := arm(G_I)
+    if bHeld
+      keep(RD_IJ, G_I, 1)
+      keep(RD_IA, G_I, 2)
+      lat_keep()
+    elseif failRow[G_I] >= 0
+      pWhy := string("an engine of arm I did not report (RIG FAIL above)")
+    else
+      pWhy := string("a leg or control of arm I failed (line above)")
+    ln_s(string("  I, the bit on the readers P5 and P6, at "))
+    ck()
+    ln_s(string(": Adj route, P5 "))
+    rd_say(RD_IJ)
+    ln_s(string(" ; A route, P6 "))
+    rd_say(RD_IA)
+    ln_s(string(" (says nothing of P6's own register)"))
+    ln_out()
+    if gClk == CK_200 or gClk == CK_10
+      as_before()
+  verdict(bHeld, pWhy)
+  if gClk == CK_200 or gClk == CK_10
+    ln_s(string("REPRODUCTION of EF-401 on P4 and P5 at "))
+    ln_mhz(gClk)
+    ln_kd(string(", cost "), lookupz(gClk: 0, 1))
+    if repro(gClk)
+      say(string(": REPRODUCED"))
+    else
+      if vCls[gClk] == SC_NV
+        ln_s(string(": NOT CHECKED, no verdict at this clock"))
+      else
+        ln_s(string(": NOT REPRODUCED"))
+      ln_s(string(" (its VERDICT line above).  The arm is not proven on these pins: no new clock's"))
+      say(string(" reading is called good"))
+
+PRI arm(grp) : bOk
+' Print an arm's raw rows, or its RIG FAIL line, and its legs and control.
+'
+' @param grp - G_D, G_O or G_I
+' @returns bOk - every row ran, and the legs and control held
+
+  if failRow[grp] >= 0
+    rig_fail(grp)
+    return FALSE
+  p_print(grp)
+  bOk := p_legs(grp)
+
+PRI as_before() | rdIdx, bAll, want
+' Compare the other readings with EF-400's, EF-401's and BV-23's at 200 and 10 MHz.  Printed, no gate.
+'
+
+' Local Variables:
+' @local rdIdx - the reading
+' @local bAll - all agree
+' @local want - the earlier value
+
+  bAll := TRUE
+  repeat rdIdx from 0 to RD_N - 1
+    if gClk == CK_200
+      want := lookupz(rdIdx: 1, 1, 1, 1, 1, 0, 0)
+    else
+      want := lookupz(rdIdx: 2, 1, 2, 2, 2, 1, 0)
+    bAll &= gCls[rdIdx] <> SC_NV and gCls[rdIdx] <= SC_EARLY and gLo[rdIdx] == want
+  ln_s(string("  printed, no gate: all seven shifts at "))
+  ck()
+  if gClk == CK_200
+    ln_s(string(" against P12 to P15 in BV-23 (D 1 1 1 ; O 1 1 ; I 0 0): "))
+  else
+    ln_s(string(" against P12 to P15 in BV-23 (D 2 1 2 ; O 2 2 ; I 1 0): "))
+  if bAll
+    say(string("AGREE"))
+  else
+    say(string("DIFFER, or not all were read"))
+
+PRI lat_keep() | setI, xIdx, rLo, rHi, fLo, fHi
+' Keep the latencies of lane 1 in arm I, sets 0 and 1, for the closing lines.
+'
+
+' Local Variables:
+' @local setI - the set
+' @local xIdx - its first long in gLat
+' @local rLo - lowest latency of the rises
+' @local rHi - highest
+' @local fLo - lowest latency of the falls
+' @local fHi - highest
+
+  bLat[gClk] := cnt_ok(G_I, 0, 1) and cnt_ok(G_I, 1, 1)
+  repeat setI from 0 to 1
+    rLo, rHi, fLo, fHi := set_rng(G_I, setI, 1)
+    xIdx := gClk * LT_N + setI * LT_R1L
+    gLat[xIdx + LT_R0L] := rLo
+    gLat[xIdx + LT_R0H] := rHi
+    gLat[xIdx + LT_F0L] := fLo
+    gLat[xIdx + LT_F0H] := fHi
+
+PRI repro(ckIdx) : bOk
+' TRUE when a reproduction clock read EF-401's cost: 0 at 200 MHz, 1 at 10 MHz.
+'
+' @param ckIdx - CK_200 or CK_10
+' @returns bOk - it did
+
+  if ckIdx == CK_200
+    bOk := vCls[CK_200] == SC_SAME
+  else
+    bOk := vCls[CK_10] == SC_LATER and vLo[CK_10] == 1
+
+PRI verdict(bHeld, pWhy) | cls, bBit
+' Print the VERDICT line of the clock in hand, and keep its cost.
+'
+' @param bHeld - arm I's legs and control held
+' @param pWhy - why not, where they did not
+
+' Local Variables:
+' @local cls - the class
+' @local bBit - the bit is seen at work at this clock
+
+  ln_s(string("VERDICT VO-J-199 at "))
+  ln_mhz(gClk)
+  ln_s(string(", P_SYNC_IO on the reader P5: "))
+  if bHeld == FALSE
+    ln_s(string("NO VERDICT - "))
+    ln_s(pWhy)
+    if bClkOk == FALSE
+      ln_s(string("; and the clock control failed"))
+    ln_out()
+    return
+  cls := gCls[RD_IJ]
+  bBit := moved(gCls[RD_OJ], gLo[RD_OJ], gHi[RD_OJ]) and moved(gCls[RD_DJ], gLo[RD_DJ], gHi[RD_DJ])
+  if cls == SC_SAME and bBit == FALSE
+    cls := SC_NS
+  if bClkOk == FALSE
+    ln_s(string("NO VERDICT - the clock control failed, so the clock is not shown to be this one.  The rows read: "))
+    cost_text(cls)
+    ln_out()
+    return
+  vCls[gClk] := cls
+  vLo[gClk] := gLo[RD_IJ]
+  vHi[gClk] := gHi[RD_IJ]
+  if gClk <> CK_200 and gClk <> CK_10
+    if (repro(CK_200) and repro(CK_10)) == FALSE
+      ln_s(string("NOT CALLED GOOD (EF-401 was not reproduced at 200 and 10 MHz in this load).  The rows read: "))
+  cost_text(cls)
+  if cls == SC_SAME
+    ln_s(string(".  The bit is at work: P5's own read "))
+    rd_say(RD_OJ)
+    ln_s(string(", this route with the bit on P4 "))
+    rd_say(RD_DJ)
+  elseif cls == SC_NS
+    ln_s(string(": P5's own read (O) "))
+    rd_say(RD_OJ)
+    ln_s(string(", this route with the bit on P4 (D) "))
+    rd_say(RD_DJ)
+  ln_out()
+
+PRI cost_text(cls)
+' Append what arm I's reading of the clock in hand is called.
+'
+' @param cls - SC_*, SC_NS included
+
+  case cls
+    SC_SAME:
+      ln_s(string("COST 0: every edge at the same latency with and without the bit"))
+    SC_LATER:
+      ln_kd(string("COST "), gLo[RD_IJ])
+      ln_s(string(": every edge that many clocks later with the bit"))
+    SC_MIXED:
+      ln_s(string("MIXED 0/1: some edges 1 clock later with the bit and some not (latency, without -> with: "))
+      ln_lat(gClk)
+      ln_c(")")
+    SC_EARLY:
+      ln_kd(string("EARLIER by "), -gLo[RD_IJ])
+      ln_s(string(", which a register cannot do"))
+    SC_NS:
+      ln_s(string("NOT SHOWN: no shift, but the bit is not seen at work at this clock"))
+    SC_INC:
+      ln_s(string("INCONCLUSIVE (an edge over more than 2 samples, or with no command; or marker and shifts spread)"))
+    other:
+      rd_say(RD_IJ)
+
+PRI rd_say(rdIdx)
+' Append one of this clock's readings.
+'
+' @param rdIdx - RD_*
+
+  case gCls[rdIdx]
+    SC_SAME:   ln_s(string("0"))
+    SC_LATER:  ln_kd(string("LATER by "), gLo[rdIdx])
+    SC_EARLY:  ln_kd(string("EARLIER by "), -gLo[rdIdx])
+    SC_MIXED:  ln_s(string("MIXED 0/1"))
+    SC_UNEQ:
+      ln_kd(string("UNEQUAL ("), gLo[rdIdx])
+      ln_kd(string(" to "), gHi[rdIdx])
+      ln_c(")")
+    SC_NOEDGE: ln_s(string("NO-EDGE"))
+    SC_OTHER:  ln_s(string("OTHER (not the edges commanded)"))
+    SC_INC:    ln_s(string("INCONCLUSIVE"))
+    other:     ln_s(string("NOT READ"))
+
+PRI detail(grp) | rIdx, vIdx, lane, nShown
+' Print the first rows of an arm whose common control failed, or whose marker has not one edge, with run 1's values.
+'
+' @param grp - G_*
+
+' Local Variables:
+' @local rIdx - the row
+' @local vIdx - the row in the arm
+' @local lane - lane
+' @local nShown - rows printed
+
+  nShown := 0
+  ln_s(string("  control detail (row: flags, T0 ahead, stamps E A1 A2, levels at 8, marker n, edge; * runs differ):"))
+  repeat vIdx from 0 to SET_N * PV_N - 1
+    rIdx := p_row(grp, 0, 0) + vIdx
+    if nShown < DET_MAX and (base_ok(rIdx) == FALSE or n_is(rIdx, LANE_M, 1) == FALSE)
+      nShown++
+      ln_kd(string(" r"), vIdx)
+      ln_c(":")
+      ln_cell(rIdx, RF_FL)
+      ln_cell(rIdx, RF_LATE)
+      ln_c(",")
+      ln_cell(rIdx, RF_SE)
+      ln_cell(rIdx, RF_S1)
+      ln_cell(rIdx, RF_S2)
+      ln_c(",")
+      repeat lane from 0 to LANES - 1
+        ln_cell(rIdx, lf(lane, LK_AT))
+      ln_c(",")
+      ln_cell(rIdx, lf(LANE_M, LK_N))
+      ln_cell(rIdx, lf(LANE_M, LK_E0))
+      ln_c(";")
+  if nShown == 0
+    ln_s(string(" no row to show; what failed is in the line above"))
+  ln_out()
+
+PRI rig_fail(armIdx)
+' Print the RIG FAIL line for the row of an arm that did not complete.
+'
+' @param armIdx - G_*
+
+  ln_s(string("RIG FAIL at "))
+  ck()
+  ln_s(string(": arm "))
+  ln_s(g_name(armIdx))
+  ln_kd(string(" row "), failRow[armIdx])
+  ln_kd(string(", engine "), failEng[armIdx])
+  ln_s(string(": "))
+  why_say(failWhy[armIdx])
+  say(string("; no later row of this arm ran at this clock"))
+
+PRI why_say(whIdx)
+' Append what made an engine run fail.
+'
+' @param whIdx - WH_*
+
+  case whIdx
+    WH_COG:  ln_s(string("COGINIT found no free cog"))
+    WH_DONE: ln_s(string("no done flag in time; that cog was stopped and P4 to P7 cleared"))
+    WH_FREE: ln_s(string("the cog did not stop after done; it was stopped and P4 to P7 cleared"))
+    WH_HUB:  ln_s(string("clkfreq or clkmode in hub was overwritten"))
+    WH_REF:  ln_s(string("not started, since clkfreq or clkmode in hub had been overwritten"))
+    other:   ln_s(string("no reason kept"))
+
+' ---------------------------------------------------------------------------
+' the closing lines
+' ---------------------------------------------------------------------------
+PRI is_cost(ckIdx) : bOk
+' TRUE when a clock has a cost that can stand in a row of clocks: one value, or 0 and 1 mixed.
+'
+' @param ckIdx - CK_*
+' @returns bOk - it has
+
+  case vCls[ckIdx]
+    SC_SAME, SC_LATER, SC_EARLY, SC_MIXED: bOk := TRUE
+    other:                                 bOk := FALSE
+
+PRI ln_cost(ckIdx)
+' Append a clock's cost: a number, 0/1 where mixed, else "none".
+'
+' @param ckIdx - CK_*
+
+  if vCls[ckIdx] == SC_MIXED
+    ln_s(string("0/1"))
+  elseif is_cost(ckIdx)
+    ln_d(vLo[ckIdx])
+  else
+    ln_s(string("none"))
+
+PRI closing() | aIdx, ckIdx, ckPrev, nCh, nGap, bGood
+' Print the six costs from slow to fast, the latencies behind them, and between which clocks the cost changes.
+'
+
+' Local Variables:
+' @local aIdx - place in the order from slow to fast
+' @local ckIdx - the clock
+' @local ckPrev - the clock before it that has a cost, or -1
+' @local nCh - changes seen
+' @local nGap - clocks without a cost
+' @local bGood - EF-401 was reproduced at both its clocks
+
+  bGood := repro(CK_200) and repro(CK_10)
+  ln_s(string("COST OF P_SYNC_IO ON THE READING PIN, in clocks (none = no single cost, its VERDICT line says why):"))
+  repeat aIdx from 0 to CK_N - 1
+    ckIdx := ckAsc[aIdx]
+    ln_c(" ")
+    ln_mhz(ckIdx)
+    ln_c(" ")
+    ln_cost(ckIdx)
+    if aIdx < CK_N - 1
+      ln_s(string(" ;"))
+  if bGood == FALSE
+    ln_s(string(" -- NOT CALLED GOOD at 20, 50, 100 and 150 MHz: EF-401 was not reproduced"))
+  ln_out()
+  repeat aIdx from 0 to CK_N - 1
+    if aIdx == 0 or aIdx == CK_N / 2
+      ln_s(string("  LATENCY of the Adj route, clocks from the instruction to the sample, without -> with the bit:"))
+    ckIdx := ckAsc[aIdx]
+    ln_c(" ")
+    ln_mhz(ckIdx)
+    ln_c(" ")
+    ln_lat(ckIdx)
+    if bLat[ckIdx] and vCls[ckIdx] == SC_NV
+      ln_s(string(" (NO VERDICT, clock control failed)"))
+    if aIdx == CK_N / 2 - 1 or aIdx == CK_N - 1
+      ln_out()
+    else
+      ln_s(string(" ;"))
+  ln_s(string("WHERE THE COST CHANGES, slow to fast: "))
+  if bGood == FALSE
+    say(string("NO VERDICT - EF-401 was not reproduced at 200 and 10 MHz in this load (the REPRODUCTION lines)"))
+    return
+  ckPrev := -1
+  nCh := 0
+  nGap := 0
+  repeat aIdx from 0 to CK_N - 1
+    ckIdx := ckAsc[aIdx]
+    if is_cost(ckIdx)
+      if ckPrev >= 0
+        if vCls[ckPrev] <> vCls[ckIdx] or vLo[ckPrev] <> vLo[ckIdx]
+          if nCh > 0
+            ln_s(string(" ; "))
+          nCh++
+          ln_s(string("from "))
+          ln_cost(ckPrev)
+          ln_s(string(" at "))
+          ln_mhz(ckPrev)
+          ln_s(string(" to "))
+          ln_cost(ckIdx)
+          ln_s(string(" at "))
+          ln_mhz(ckIdx)
+      ckPrev := ckIdx
+    else
+      nGap++
+  ln_kd(string(" -- changes: "), nCh)
+  if nGap > 0
+    ln_s(string(" ; no single cost at"))
+    repeat aIdx from 0 to CK_N - 1
+      ckIdx := ckAsc[aIdx]
+      if is_cost(ckIdx) == FALSE
+        ln_c(" ")
+        ln_mhz(ckIdx)
+    ln_s(string(", so a change named across one of them is not placed on either side of it"))
+  say(string(".  Between two clocks that were run, the place of a change is not measured"))
+
+PRI ln_lat(ckIdx) | setI, xIdx
+' Append a clock's latencies on lane 1 in arm I: rise and fall without the bit, then with it.
+'
+' @param ckIdx - CK_*
+
+' Local Variables:
+' @local setI - the set
+' @local xIdx - its first long in gLat
+
+  if bLat[ckIdx] == FALSE
+    ln_s(string("not read"))
+    return
+  repeat setI from 0 to 1
+    xIdx := ckIdx * LT_N + setI * LT_R1L
+    if setI == 1
+      ln_s(string(" -> "))
+    ln_s(string("rise "))
+    ln_rng(gLat[xIdx + LT_R0L], gLat[xIdx + LT_R0H])
+    ln_s(string(" fall "))
+    ln_rng(gLat[xIdx + LT_F0L], gLat[xIdx + LT_F0H])
+
+' ---------------------------------------------------------------------------
+' the report line
+' ---------------------------------------------------------------------------
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX; a cut line ends in "[CUT]" when sent).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+  else
+    bCut := TRUE
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_held(bOk)
+' Append "held" or "FAILED".
+'
+' @param bOk - it held
+
+  if bOk
+    ln_s(string("held"))
+  else
+    ln_s(string("FAILED"))
+
+PRI ln_rng(lo, hi)
+' Append a value, or two as lo..hi.
+'
+' @param lo - the lowest
+' @param hi - the highest
+
+  ln_d(lo)
+  if hi <> lo
+    ln_kd(string(".."), hi)
+
+PRI ln_cell(rIdx, fIdx)
+' Append a space and run 1's value of a row, * when its runs differ.
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+
+  ln_kd(string(" "), rv(rIdx, 0, fIdx))
+  if all_eq(rIdx, fIdx, rv(rIdx, 0, fIdx)) == FALSE
+    ln_c("*")
+
+PRI ln_alike(rIdx, fIdx) | runIdx
+' Append a row's value once when every run read it alike, else every run's, as a|b|c.  "-" for a row that did not run.
+'
+' @param rIdx - the row
+' @param fIdx - the result long
+
+' Local Variables:
+' @local runIdx - run
+
+  if rowRuns[rIdx] < RUNS
+    ln_c("-")
+    return
+  ln_d(rv(rIdx, 0, fIdx))
+  if all_eq(rIdx, fIdx, rv(rIdx, 0, fIdx)) == FALSE
+    repeat runIdx from 1 to RUNS - 1
+      ln_kd(string("|"), rv(rIdx, runIdx, fIdx))
+
+PRI ln_trip(rIdx, lane, nWant) | tw, eIdx
+' Append a lane's edges in a row, its twin and its release twin.  Where a row has not nWant edges in every run, its
+' counts and a ! instead, with the first edge after them.
+'
+' @param rIdx - the row
+' @param lane - the lane
+' @param nWant - the edge count expected (E_MAX at most)
+
+' Local Variables:
+' @local tw - the variant
+' @local eIdx - edge
+
+  repeat tw from 0 to 2
+    if tw > 0
+      ln_s(string(" /"))
+    if n_is(rIdx + tw, lane, nWant) == FALSE
+      ln_s(string(" n"))
+      ln_alike(rIdx + tw, lf(lane, LK_N))
+      ln_kd(string("! "), rv(rIdx + tw, 0, lf(lane, LK_E0)))
+    elseif nWant == 0
+      ln_s(string(" none"))
+    else
+      repeat eIdx from 0 to nWant - 1
+        ln_c(" ")
+        ln_alike(rIdx + tw, lf(lane, LK_E0) + eIdx)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  if bCut
+    bytemove(@lineBuf + LINE_MAX - CUT_LEN, string("[CUT]"), CUT_LEN)
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  bCut := FALSE
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+' ---------------------------------------------------------------------------
+' words and pre-registered outcomes
+' ---------------------------------------------------------------------------
+PRI mode_hz(modeVal) : hz | divX, mulV, post, vco
+' The frequency a HUBSET clock word gives from the 20 MHz crystal (SD:2621-2682), or 0 when its VCO is outside 100 to
+' 200 MHz or it does not select the crystal PLL as these six do (E = 1, CC = %10, SS = %11).
+'
+' @param modeVal - the word
+' @returns hz - its frequency
+
+' Local Variables:
+' @local divX - the crystal divider
+' @local mulV - the VCO multiplier
+' @local post - the %PPPP field
+' @local vco - the VCO's frequency
+
+  divX := ((modeVal >> 18) & $3F) + 1
+  mulV := ((modeVal >> 8) & $3FF) + 1
+  post := (modeVal >> 4) & $F
+  vco := (XTAL_HZ / divX) * mulV
+  hz := vco
+  if post <> 15
+    hz := vco / ((post + 1) * 2)
+  if vco < VCO_LO or vco > VCO_HI or (modeVal >> 24) <> 1 or (modeVal & $F) <> %1011
+    hz := 0
+
+PRI words_ok() : bOk | ckIdx
+' Print the composed words and check each against its hand-decoded value; check that every clock mode word gives its
+' label, and that the compiled clock is the one this program returns to.
+'
+' @returns bOk - every word matches
+
+' Local Variables:
+' @local ckIdx - the clock
+
+  ln_kh(string("WORDS: P_SYNC_IO "), W_SYNC)
+  ln_kh(string(" ; Adj Logic "), W_ADJ)
+  ln_kh(string(", with the bit "), W_ADJS)
+  ln_kh(string(" ; A = -2 "), W_RDA)
+  ln_kh(string(", with the bit "), W_RDAS)
+  ln_kh(string(" ; 150k high "), W_H150K)
+  ln_kh(string(" ; captures "), CAP_WORD)
+  ln_kh(string(" "), REF_WORD)
+  ln_out()
+  bOk := W_SYNC == H_SYNC and W_ADJ == H_ADJ and W_ADJS == H_ADJS and W_RDA == H_RDA and W_RDAS == H_RDAS
+  bOk &= W_H150K == H_H150K and CAP_WORD == H_CAP and REF_WORD == H_REF
+  bOk &= QUAD == H_QUAD and PAIR_AM == H_PAIR_AM and PAIR_JA == H_PAIR_JA and TRIO_JM == H_TRIO_JM
+  bOk &= clkmode_ == HOME_MODE and _clkfreq == HOME_HZ and clkfreq == HOME_HZ and clkmode == HOME_MODE
+  ln_s(string("CLOCK MODES, MHz worked out from the word and a 20 MHz crystal:"))
+  repeat ckIdx from 0 to CK_N - 1
+    ln_kh(string(" "), ckMode[ckIdx])
+    ln_kd(string(" = "), mode_hz(ckMode[ckIdx]) / MHZ)
+    bOk &= mode_hz(ckMode[ckIdx]) == ckHz[ckIdx]
+  if bOk
+    say(string(" -- every word is as decoded by hand"))
+  else
+    say(string(" -- RIG FAIL: a word is not as decoded by hand; nothing is run"))
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; the program's header gives the whole list):"))
+  ln_s(string("  each clock is one stay, 200 and 10 MHz first: clock control, capture control K, arms D, O and I;"))
+  ln_s(string(" nothing is printed in a stay; its block follows at 200 MHz.  A control that fails voids its own"))
+  say(string(" clock only (a bad 200 MHz reading between two stays: both)"))
+  ln_s(string("  CLOCK CONTROL: P4's rise through its 150k drive takes a time no clock sets.  Its count of clocks,"))
+  ln_s(string(" W, against W at 200 MHz before and after, must fit the clock's label (within 1/10 and 1 clock a"))
+  say(string(" run) and none of the other five.  Second sign: the log's time stamps of the two HOST TIMER lines"))
+  ln_s(string("  K: K1 one edge a lane, low before it ; K2 k clocks later is k samples later, k 0..7 ; KS one stamp"))
+  ln_s(string(" value ; KL each pin on its own lane ; KP P4's rise on lanes 0-2 under the readers' words ; KN"))
+  say(string(" nothing there from P6's own pad.  A failure: no arm runs at that clock"))
+  ln_s(string("  arm I, lane 1, set 1 (bit on P5) less set 0 (without), every edge of every run: COST 0 | COST n |"))
+  ln_s(string(" MIXED 0/1 | EARLIER | UNEQUAL | NOT SHOWN | NO-EDGE | OTHER | INCONCLUSIVE | NO VERDICT.  A 0 is"))
+  ln_s(string(" called COST 0 only where P5's own read (arm O) and this route in arm D (bit on P4) moved at that"))
+  say(string(" clock.  It never says that the register is absent"))
+  ln_s(string("  known before: 0 at 200 MHz and 1 at 10 MHz (EF-401), which must be reproduced here, else no new"))
+  say(string(" clock is called good.  20, 50, 100 and 150 MHz: no source gives a value; none is predicted"))
+
+{ ENGINE -- one run in a fresh cog; PTRA = the block on entry.  Pins P4 to P7 only.  No debug() here.
+  It reads its parameters in one SETQ block, stops the streamer and clears its event flags, sets P4 to P7 in reset
+  and normal mode and writes the words of P4, P5 and P6 with DIR low (P7's stays 0).  Then at the CT1 target T0 -
+  T_DRV_LEAD it drives the row's plain drivers low; it reads CT first and sets flag bit 2 when that target has already
+  passed (SD:2137: the wait would then end at once).  It copies the row's instructions into the three slots, starts
+  the FIFO, then at T0 (a CT1 target) does XINIT; slot E at the CT1 target T0 + te (after WAITX rl: a release twin
+  enters late); then straight-line code: GETCT, WAITX w1, slot A1, GETCT, WAITX w2, slot A2, GETCT.  The capture runs
+  out; it reads XFI, stops the streamer, sets DIR low and WRPIN #0 on P4-P7, writes its results in one SETQ block and
+  its done flag last, and stops itself.  The result registers are DAT longs of 0, so every COGINIT loads them as 0;
+  every RES register is written before it is read.  Every slot is filled more than ten instructions before it runs.
+}
+DAT             org     0               ' ---- Engine ----
+engine          mov     pa_, ptra               ' the block pointer in a register: SETQ drops a PTRA[index]
+                add     pa_, #BK_CAP * 4
+                setq    #NPAR - 1
+                rdlong  cap_, pa_               ' the parameters, BK_CAP .. BK_RL
+
+                ' the streamer as a fresh cog's; P4..P7 in reset and normal mode; the row's words
+                xstop
+                setxfrq nco_
+                pollxfi
+                pollxmt
+                pollxro
+                dirl    #QUAD
+                wrpin   #0, #QUAD
+                waitx   #SC_WAIT
+                wrpin   w4_, #PIN_D             ' 0, P_SYNC_IO, or the 150k drive (clock control)
+                wrpin   w5_, #PIN_J             ' 0, P_SYNC_IO, or Adj Logic with or without the bit
+                wrpin   w6_, #PIN_A             ' 0, P_SYNC_IO, or A = relative -2 with or without the bit
+                waitx   #SC_WAIT
+
+                ' the row's plain drivers low, DIR high, at T0 - T_DRV_LEAD
+                mov     tgtD_, t0_
+                sub     tgtD_, drvld_
+                getct   tmp_
+                sub     tmp_, tgtD_             ' CT less the target: negative while the target is ahead
+                testb   tmp_, #31               wc
+        if_nc   bith    fl_, #2                 ' bit 2: the target had already passed
+                addct1  tgtD_, #0
+                waitct1
+                drvl    dl1_
+                drvl    dl2_
+
+                ' the row's instructions into the three slots
+                alts    ie_, #itab
+                mov     slotE, 0-0
+                alts    ia1_, #itab
+                mov     slotA1, 0-0
+                alts    ia2_, #itab
+                mov     slotA2, 0-0
+                wrfast  #0, addr_               ' the capture's bytes from the block's capture address
+                mov     tgtE_, t0_
+                add     tgtE_, te_
+                getct   tmp_
+                mov     late_, t0_
+                sub     late_, tmp_             ' clocks left before T0: cog 0 needs it above 0
+
+                ' TIMED: T0 XINIT; slot E at its CT1 target; slots A1, A2 by straight-line code from it
+                addct1  t0_, #0
+                waitct1
+                xinit   cap_, #0                ' T0: samples of P4..P7's IN, one per clock
+                addct1  tgtE_, #0
+                waitx   rl_                     ' release twin: the wait entered one clock later
+                waitct1
+slotE           nop                             ' issue E
+                getct   se_                     ' E+2
+                waitx   w1_                     ' E+4: 2 + w1 clocks (CSV:290)
+slotA1          nop                             ' E+6+w1
+                getct   s1_
+                waitx   w2_
+slotA2          nop                             ' A1+6+w2
+                getct   s2_
+
+                ' the capture runs out; XFI read; the streamer stopped; DIR low; normal mode
+                waitx   tailw_
+                pollxfi                         wc
+        if_nc   bith    fl_, #0                 ' bit 0: the capture did not run out
+                waitx   drain_
+                xstop
+                rdfast  #0, addr_               ' waits for the WRFAST's last writes to finish
+                dirl    #QUAD
+                wrpin   #0, #QUAD
+
+                mov     pb_, ptra
+                add     pb_, #BK_R0 * 4
+                setq    #NRES - 1
+                wrlong  fl_, pb_                ' the results, in block order
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   id_
+                cogstop id_
+
+' the instructions a row copies into its slots, in I_* order (never executed here)
+itab            nop                             ' I_NOP
+                drvh    #QUAD                   ' I_DRVHQ
+                drvh    #PIN_D                  ' I_DRVHD
+                drvh    #PIN_J                  ' I_DRVHJ
+                drvh    #PIN_A                  ' I_DRVHA
+                drvh    #PIN_M                  ' I_DRVHM
+                drvl    #PIN_D                  ' I_DRVLD
+                drvh    #PAIR_JA                ' I_DRVHR
+                drvl    #PAIR_JA                ' I_DRVLR
+
+nco_            long    NCO_RATE
+drvld_          long    T_DRV_LEAD
+tailw_          long    TAIL_CLKS
+drain_          long    DRAIN_CLKS
+
+' results, in block order from BK_R0 (R_FL .. R_S2)
+fl_             long    0
+late_           long    0
+se_             long    0
+s1_             long    0
+s2_             long    0
+
+' parameters, in block order from BK_CAP, read in one SETQ block
+cap_            res     1
+addr_           res     1
+t0_             res     1
+w4_             res     1
+w5_             res     1
+w6_             res     1
+dl1_            res     1
+dl2_            res     1
+ie_             res     1
+ia1_            res     1
+ia2_            res     1
+te_             res     1
+w1_             res     1
+w2_             res     1
+rl_             res     1
+
+' working registers
+pa_             res     1
+pb_             res     1
+tgtE_           res     1
+tgtD_           res     1
+tmp_            res     1
+id_             res     1
+
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
