@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-411`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-419`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -6460,6 +6460,114 @@ Common to this section: board, clock, tools and read path as the follow-on secti
 *Status:* accepted
 *How proven:* `BV-27.md` §2 to §5; `BV-27-second-read.md`; log L31-L146.
 *Result:* five `VERDICT VO-J-192 … Z in reset` lines, both groups alike.
+
+## 2026-12 from-Chip last bench — cog, hub and CORDIC programs (silicon, 2026-12-22, VO-J-063, -197, -200 to -204, -206, -213)
+
+Common to this section: one Rev C board (P2 Edge), 200 MHz, bare board, no pins; built `pnut-ts -d` v1.55.13, run with pnut-term-ts v1.1.4 on 2026-12-22 as RAM loads, one load each; read path cog register or hub, then `debug()` text. Sources in `campaigns/2026-12-from-chip-follow-on/tests/` at commit `249472f6`; logs in `campaigns/2026-12-from-chip-bench/bench/logs/`; `BV-NN.md` and `BV-NN-second-read.md` in the follow-on campaign's `analysis/`. `test-bv-28-cog-start` (24,127 bytes, SHA-256 `f30d440b171e711b7e27bfd512076b5e25154e4f6a826da252d8a85e51be7ecb`, log `headless_261222-155849`); `test-bv-31-e7-followers` (19,255 bytes, `a12d86c2bc7ce68659375972ba72fa144bff8b96eafff55c8b34dc1634a911ab`, `headless_261222-155906`); `test-bv-32-hub` (20,339 bytes, `f14af020a22117e15eeab2dcaa0c2b0a32d7ee2035907ea220118ed8f93494d8`, `headless_261222-155911`); `test-bv-33-cordic-accuracy` (24,123 bytes, `03350495690740dd211eb5e35846bd839bb01373eeef7b110835873a79ffb95d`, `headless_261222-155951`). All four logs are complete by their own line counts.
+
+### EF-411 · With every other cog running, a named start of stopped cog 1, 3, 5 or 7 started that cog while PASM2 `COGINIT WC` read C = 1 and Spin2 `COGINIT()` and `COGSPIN()` returned `$8000_000n`, a negative value; for cogs 2, 4 and 6, and for every cog with only cog 0 running, C was 0 and the result was n — `CONFIRMED`
+*KB:* `language/pasm2/coginit.yaml` (`:5`, `:14`, `:17`); `language/spin2/methods/coginit.yaml` (`:12`, `:53`); `language/spin2/methods/cogspin.yaml` (`:11`, `:53`).
+*Kind:* characterization
+*Relation to the documents:* the Silicon Doc is silent for a named cog (SD:383-392 gives C = 1 as "not started" for the new-cog forms only). The Spin2 document's "−1 = no cog free" (`spin2-v55-text.txt:516-517`) does not cover it: these negative results came from cogs that started. Extends EF-386 (cogs 2 and 3) and EF-297 (cogs 3 and 4) to cogs 1 to 7 and to the two Spin2 methods; agrees with EF-120.
+*Applicability:* section note; arm C; cog 0 the caller.
+*Coverage:* each of cogs 1..7, two busy sets (only cog 0 running; every cog but the named one running), three calls a case: PASM2 `COGINIT D,S WC` with D[5] = 0, Spin2 `COGINIT(n, ...)`, Spin2 `COGSPIN(n, ...)` (which sets D[5] = 1). C fits the new-cog search that D[0] selects: for an odd id 1 when no even/odd pair is wholly free, for an even id 1 when no cog is free, in these cases and in EF-297's and EF-386's. With `WC` a register D held only the cog number afterwards (`$A5A5_5A0n` became n). The Spin2 call's own C is not read; bit 31 equals the C of the PASM2 start just before it in the same busy set, as the interpreter's `BITC x,#31` after `COGINIT x,y WC` gives (`Spin2_interpreter.spin2` v55 `:1103-1105`). A failed new-cog start returned `$8000_000F`, so the low four bits tell the two negatives apart. **not tested:** a named cog that is already running; cog 0 named; ids 8 to 15; other callers and busy sets.
+*Controls:* the named cog read stopped by `COGCHK` before every call; the report block cleared before every call and written only by the started program, with its own `COGID`; the parkers write nothing. + leg (new cog, all eight busy): C 1, D `$F`, both methods `$8000_000F`, nothing started; − leg (new cog, cogs 1..7 free): C 0 and the id of the cog that reported, from all three calls.
+*Support:* repeated (3 runs, identical, 42 case lines); re-derived by two readers with separate methods, verdicts agree.
+*Verdicts:* execution completed · observation D0-SEARCH (all others busy), ALWAYS-0 (all free); BIT31-IS-C for both methods · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-28.md` §4; `BV-28-second-read.md` §1; log L130-L239.
+*Result:* cog 3, all others busy: `PASM2 C 1 D after $0000_0003 probe 3 | COGINIT() $8000_0003 probe 3 | COGSPIN() $8000_0003 method 3`.
+
+### EF-412 · After `WRFAST #0` and N `WFBYTE`s (N = 1, 4, 1000) in cog 1, the cog's `COGINIT` of itself with a load from hub left `GETPTR` reading, as the new program's first instruction, the value it read just before: the buffer start plus N — `CONFIRMED`
+*KB:* `language/pasm2/getptr.yaml` (`:19`).
+*Kind:* characterization
+*Relation to the documents:* silent. Extends EF-374 (`GETPTR` after `WRFAST #0`) across a `COGINIT`; rests on EF-146 (LUT kept across the `COGINIT`).
+*Applicability:* section note; arm G; cog 1 restarting itself, D[5] = 0.
+*Coverage:* the `COGINIT` at once after the last byte and after a settle; the N bytes were in hub. **not tested:** a restart by another cog; `COGSTOP` first; a block size or D[31] = 1 on the `WRFAST`; `WFWORD`, `WFLONG`; `RDFAST`; other cogs.
+*Controls:* a never-used cog's first `GETPTR` read 0 (+ leg); `GETPTR` before any write read the buffer start, 18 of 18 (− leg); B, 0 and the image's end are all different values.
+*Support:* repeated (3 runs × 6 cases, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation CARRIED in all six cases · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-28.md` §2; `BV-28-second-read.md` §2; log L31-L68.
+*Result:* six `CARRIED` lines, L63-L68.
+
+### EF-413 · No alteration of the new program's first or second instruction was seen in 96 restarts of a cog that was running back-to-back `ALTD`s: `COGINIT` of it running, and after `COGSTOP`, with D[5] = 0 and 1 — `CONFIRMED`
+*KB:* `architecture/cog_state.yaml` (`pending_alt.coginit`).
+*Kind:* characterization
+*Relation to the documents:* silent. Completes EF-145 (pending ALT not tested) and EF-214 (pending `AUGS` and `AUGD` cleared; pending ALT not measurable by its rig).
+*Applicability:* section note; arm A; target cog 6, restarted by another cog.
+*Coverage:* 4 cells × 8 consecutive clock offsets × 3 runs. The log prints each trial's class letter, not its raw markers; that an `ALTD` was pending at the restart rests on the unbroken `ALTD` chain, not on an observation. **not tested:** `ALTS`, `ALTR`, `ALTI`, `ALTB`; a cog restarting itself; other cogs.
+*Controls:* the same chain running into the reader without a restart read ALTERED (+ leg); a `NOP` chain and never-used cogs read NOT-ALTERED (− legs).
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation NOT-ALTERED in 4 of 4 cells · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-28.md` §3; `BV-28-second-read.md` §3; log L71-L129.
+*Result:* four `NOT-ALTERED` verdict lines, L126-L129.
+
+### EF-414 · Spin2 `WAITMS(15_000)` at 200 MHz (3 × 10^9 clocks, past 2^31) returned in 328 clocks, the same as `WAITMS(0)` — `CONFIRMED`
+*KB:* `language/spin2/methods/waitms.yaml` (`:103-104`).
+*Kind:* characterization
+*Relation to the documents:* silent on what a call past the bound does. Agrees with EF-082 (within the bound it waits).
+*Applicability:* section note; arm W; interpreter of pnut-ts 1.55.13.
+*Coverage:* one request past the bound. **not tested:** where between 2^31 and 3 × 10^9 clocks the change comes; requests past 2^32; `WAITUS`; other clocks.
+*Controls:* `WAITMS(5_000)` waited 1,000,000,152 clocks and 5,000 ms by `GETMS` (− leg); `WAITMS(0)` 328 clocks (+ leg); `GETMS` read 0 ms across the question call, which excludes a wrapped 32-bit clock count.
+*Support:* repeated (3 runs, identical); re-derived by two readers, verdicts agree.
+*Verdicts:* execution completed · observation AT-ONCE · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-28.md` §5; `BV-28-second-read.md` §4; log L241-L251.
+*Result:* `WAITMS(15_000)` 328 clocks, 0 ms.
+
+### EF-415 · E7: a `WRLONG` released at gap k = 3 after a no-wait `RDFAST` was lost in all 64 cells when followed at once by an `RDLONG` of another long, a `WRLONG` to another long, an `RDBYTE` of the same long, or `SETQ #7` and a block `RDLONG`; it landed in all 64 when followed by `RFLONG` — `CONFIRMED`
+*KB:* `architecture/silicon_errata.yaml` (`:121`).
+*Kind:* erratum-reproduction · boundary-map
+*Relation to the documents:* silent. Extends EF-207 and EF-211 (followers not tested) and EF-084, EF-086.
+*Applicability:* section note; arm F; cog execution, each trial in a fresh cog.
+*Coverage:* 8 × 8 slices, 4 repetitions. At k = 0 the four losing followers lost the write in 43 cells, the same cells in which this load's same-long `RDLONG` lost it; at k = 7 every follower's write landed. `RFLONG` landed at k = 0 too. At k = 0 the `SETQ` row had 72 of 256 trials that did not finish, where a lost write is not told from one the `COGSTOP` dropped. Printed only, no class gated on it: with the other-long `WRLONG` as follower, that second long kept its old value too, in 256 of 256 trials at k = 3 and 172 of 256 at k = 0; at k = 7 it was written in 256. Printed, not explained: 84 of 256 `RFLONG`s at k = 0 read a value the program does not name. **not shown:** what a second `WRLONG` to the same long leaves (that row is void: the program printed neither value nor cause). **not tested:** k = 1, 2, 4, 5, 6; `WRBYTE`, `WRWORD`, `WFLONG`, locks as followers; hub execution.
+*Controls:* same-long `RDLONG` at k = 3 lost in 64 (+ leg, EF-207); `NOP` landed in 64 (− leg); the loss counts 64, 43, 0 at k = 3, 0, 7 are EF-207's.
+*Support:* repeated (4 repetitions a cell, no cell mixed); re-derived by two readers with separate scripts, verdicts agree.
+*Verdicts:* execution completed · observation LOST (k = 3), SPLIT (k = 0), LANDED (k = 7) for four followers; LANDED at each for `RFLONG`; the same-long `WRLONG` row void · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-31.md`; `BV-31-second-read.md`; log L32-L107.
+*Result:* `VERDICT VO-J-200` lines L90-L107.
+
+### EF-416 · In each of cogs 0..7 a `RDLONG` of hub slice s right after a `GETCT` that read p took 9 + ((s − p − cog − 4) mod 8) clocks, and a `WRLONG` 3 + the same term — `CONFIRMED`
+*KB:* `architecture/hub.yaml` (`:74`).
+*Kind:* characterization
+*Relation to the documents:* agrees with SD:2999-3001 (each cog reaches the next slice each clock); the phase against cog number and CT is not stated there. Extends EF-144 (one cog) to all eight; the ranges are EF-186's.
+*Applicability:* section note; arm F; cog execution, FIFO idle.
+*Coverage:* 8 cogs × 8 slices × 8 phases, 64 of 64 cells in each cog. At a given clock each next cog faces the next slice, so its wait for a given slice is one clock less (s = 0, p = 0: cog 0 13 clocks, cog 1 12). The constant includes the instruction's own fixed clocks: it predicts the cost of an instruction, not the absolute slice on a clock. A `SETQ #0` `RDLONG` fitted 11 + ((s − p − cog − 6) mod 8). **not tested:** hub execution; a loading FIFO; other clocks.
+*Controls:* EF-144's profile reproduced (+ leg); `RDLUT` read 3 clocks in every cell and fitted no phase (− leg).
+*Support:* repeated (2 runs; run 2 by the program's own compare); re-derived by two readers with separate scripts, verdicts agree.
+*Verdicts:* execution completed · observation ONE-PHASE in 8 of 8 cogs · conformance satisfies SD:2999-3001 for the cases run
+*Status:* accepted
+*How proven:* `BV-32.md` §2; `BV-32-second-read.md` §1; log L22-L74.
+*Result:* eight `ONE-PHASE` lines, L66-L74.
+
+### EF-417 · With no FIFO running, a `WRLONG` or `WRWORD` that crosses a long boundary became visible to other cogs' reads in two parts, the lower long first, and a crossing `RDLONG` or `RDWORD` sampled the lower long first; the reads bound the gap to 0 to 2 clocks, and with the Silicon Doc's single-port slices it is 1 — `CONFIRMED`
+*KB:* `architecture/p2-architecture-mental-model.yaml` (`:111`); `architecture/hub.yaml` (`:102`).
+*Kind:* characterization · boundary-map
+*Relation to the documents:* agrees with SD:2999-3001 (one RAM slice a clock for each cog). Completes EF-319 for the case with no FIFO load (splits of 9 clocks or more were excluded there; 3 to 8 are excluded here by reads). EF-389 is the case with the FIFO drawn and stands.
+*Applicability:* section note; arm S; cogs 1 to 7 as writer and reader.
+*Coverage:* `WRLONG` and `RDLONG` at X + 1, + 2, + 3 and `WRWORD` and `RDWORD` at X + 3, X in slice 0 and in slice 7: 16 cases, all alike. The bound of 0 to 2 takes each write's landing to be on the writer's turn; that the gap is 1 and not 0 or 2 is an inference from SD:2999, which no read here can show. Each crossing access cost one clock more than an aligned one. No single-long read of the upper long returned the old value at or after the point where the lower read new. **not claimed:** atomicity. **not tested:** X in slices 1 to 6; cog 0; hub execution; two writers.
+*Controls:* block writes and reads read as ladders of 0 to 8 clocks and two `WRLONG`s 9 apart read 9 (+ legs); the same long read twice read 0 (− leg); a byte-by-byte write read MIXED in 14 of 14 cog pairs and an aligned one in none.
+*Support:* repeated (2 runs; run 2 by the program's own compare); re-derived by two readers with separate scripts, verdicts agree.
+*Verdicts:* execution completed · observation SPLIT-1, lower long first, 16 of 16 · conformance satisfies SD:2999-3001 for the cases run
+*Status:* accepted
+*How proven:* `BV-32.md` §3; `BV-32-second-read.md` §2; log L78-L180.
+*Result:* sixteen `SPLIT-1` lines, L165-L180.
+
+### EF-418 · Largest error seen against exact values, over a table of chosen arguments and 4,096 random ones for each instruction: `QROTATE` 1.03 LSB, `QVECTOR` length 0.64 and angle 1.15, `QLOG` 0.68, `QEXP` 2.38 — `CONFIRMED`
+*KB:* `architecture/cordic.yaml` (`:189`); `application-notes/p2an002-cordic-for-real-work.yaml` (`:95`).
+*Kind:* characterization
+*Relation to the documents:* silent: no document states an accuracy. Extends EF-185 (exact examples, accuracy not tested).
+*Applicability:* section note; arm A.
+*Coverage:* largest seen, not bounds. Table points 144 (`QROTATE`), 160 (`QVECTOR`), 192 (`QLOG`, `QEXP`). The angle error (unit 2^−32 turn) leaned low, mean −0.34, and was 1.01 to 1.15 at its largest in every band of vector length from 16 up. `QEXP` stayed under 1 LSB where the exact result is below 2^30. The single cases printed apart from these figures reached 1.14 for `QROTATE` and 0.96 for `QLOG`. **Outside every figure, no class registered, printed and equal in two runs:** with x = `$8000_0000`, `QROTATE` (y = 0, angles 0 and `$8000_0000`) and `QVECTOR` (y = 0 and `$8000_0000`) returned 0 for both results; how near `$8000_0000` this starts was not tested. **not tested:** overlapped commands; hub execution; other clocks.
+*Controls:* EF-185's exact cases reproduced (+ leg); a deliberately wrong table entry was seen as an error (− legs); no empty read; argument hashes and the table hash unchanged.
+*Support:* repeated (2 runs, equal by the program's count); re-derived by two readers with separate arithmetic from the 768 printed raw lines, figures agree.
+*Verdicts:* execution completed · observation LARGEST-ERROR for each of six results · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-33.md`; `BV-33-second-read.md`; log L26-L946.
+*Result:* the six verdict lines give the table's figures (0.8660, 0.8660, 0.4978, 1.0693, 0.5028, 2.3321); the random points' are recomputed from the raw lines.
 
 ## Open / pending empirical questions
 
