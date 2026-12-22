@@ -1,0 +1,1582 @@
+'' =============================================================================
+''
+''   File....... test-bv-33-cordic-accuracy.spin2
+''   Purpose.... How far the results of QROTATE, QVECTOR, QLOG and QEXP lie from the exact values, on SILICON, no
+''               pins: errors in LSBs against a table of exact values compiled in, and 4,096 more results per
+''               instruction printed raw, for the exact values to be computed from the log.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  SD:3302-3408 and CSV:263, :264, :272, :273 give the operands and number formats of the four instructions.  None of
+  SD, HM, DS and CSV says how close a result is to the exact value (searched: accura, precis, LSB, round,
+  approximat).  EF-185 found QVECTOR's angle unit and left accuracy untested; EF-104 and EF-184 are QSQRT, QDIV and
+  QFRAC.  The concern (the row's "why"): code that rotates, converts or takes logs needs to know how many low bits of
+  a result it can trust.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-204  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:260)
+    EF-053, EF-057, EF-104, EF-117, EF-178, EF-182, EF-184, EF-185, EF-206, EF-217
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; HM = engineering/ingestion/
+              sources/p2-hardware-manual/p2-hardware-manual-text.txt; DS = engineering/ingestion/sources/
+              p2-datasheet/p2-datasheet-text.txt; CSV = engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+    No F-, E- or G- id names this question.
+
+  THE EXACT VALUES  (x, y signed 32-bit; a and D unsigned)
+      QROTATE  D = x, SETQ = y, S = a    X = x cos t - y sin t,  Y = x sin t + y cos t,  t = 2 pi a / 2^32
+                                         (SD:3362; counter-clockwise: EF-185's controls)
+      QVECTOR  D = x, S = y              length = sqrt(x x + y y), read as unsigned;
+                                         angle = atan2(y, x) 2^32 / (2 pi), modulo 2^32 (EF-185)
+      QLOG     D                         2^27 log2(D)     (5:27 format, SD:3391)
+      QEXP     D                         2^(D / 2^27)     (SD:3402)
+  HOW THE TABLE WAS MADE.  Off-chip, in decimal arithmetic of 70 digits (pi, sin, cos and atan from their series, ln
+    and exp of the arithmetic package), cross-checked in double precision (greatest difference 0.0000014 LSB).  An
+    exact value v is stored as t = round(10000 v): tabI = floor(t / 10000) modulo 2^32, tabF = t mod 10000.  tabI,
+    tabF hold, for QROTATE (X, Y), QVECTOR (length, angle), QLOG and QEXP in that order, the grid points and then the
+    first 64 random points.
+  THE ERROR is the result less the exact real value (not the rounded one), in LSBs:  (r - tabI) - tabF / 10000.  r is
+    an integer, so this is the true error rounded to 4 decimals: the table's rounding is the printed rounding and
+    moves no printed figure further.  A perfectly rounded result has |error| <= 0.5, a truncated one an error in
+    (-1, 0].  r - tabI is taken modulo 2^32 as a signed long, so an angle just below a full turn against one just
+    above 0 is a small error; so is a signed result that wrapped at +-2^31.
+
+  THE ARGUMENTS  (all made on the chip by these rules; a hash of them is compared with the off-chip one)
+      grid     QROTATE   80: x = 7FFF_FFFF, 1000_0000, 0010_0000, 0000_1000 (hex), 100; y = 0; a = k 2^28, k = 0..15
+               QVECTOR   96: 16 directions round a square (table dirX, dirY; components 0, +-1, +-2) times M =
+                             2AAA_AAAA, 0800_0000, 0008_0000, 0000_0800 (hex), 50, 1
+               QLOG     128: for e = 0..31, f = 0, 3, 5, 7:  D = ((8 + f) << e) >> 3 (repeats for e < 3)
+               QEXP     128: for e = 0..31, f = 0, 3, 5, 7:  D = (e << 27) | (f << 24)
+      random   4,096 each.  xorshift: s ^= s << 13, s ^= s >> 17 (logical), s ^= s << 5; each r is the next s; the
+               first s is the seed, in hex 2545_F491 (QROTATE), 9E37_79B9 (QVECTOR), 6C07_8965 (QLOG), 5DEE_CE6D
+               (QEXP); the program prints it too.  For i = 0..4095:
+               QROTATE   x = r SAR n, y = r SAR n, a = r, in that order, n = 1 + 4 (i & 7)
+               QVECTOR   x = r SAR n, y = r SAR n, the same n; x = 1 if both are 0
+               QLOG      D = (r | 8000_0000 hex) >> (i & 31)
+               QEXP      D = ((i & 31) << 27) | (r >> 5)
+      cases    12 each, printed with their exact values and in no maximum: EF-185's examples, the zero vector, the
+               ends of the ranges, and points whose exact result does not fit a signed long.  QLOG of 0 has no exact
+               value.  QEXP has no argument above its range: every D gives 1 to 4294967273.8.
+    Left out of every maximum, so no overflow is read as an error: vectors longer than 2^31 - 1.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS, for each of the six results (X, Y, length, angle, log, number)
+    LARGEST-ERROR <e>  the largest |error| over the table's points, with the greatest and the least error and their
+                       arguments.  A figure for these arguments and this board, NOT a bound; the raw random results
+                       extend it to 4,096 points and more.
+    MATCHES-NONE       an error of 2^28 LSB or more (a sixteenth of the range): the result is not the documented
+                       quantity at that argument, and no accuracy is read from the verdict.  One very short QVECTOR
+                       vector (grid M = 1, random to +-4) can decide the angle's class or LARGEST-ERROR.  The lines
+                       by magnitude keep those two sets apart; a wider range can still draw a short one (point 110).
+    INCONCLUSIVE       the two runs, in two cogs, returned different results for the same arguments.
+    NO VERDICT         a leg or a control failed, or an engine did not report: the rig, not the chip, is in question.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-33" title line on;
+                       the loader's own "Cog0  INIT" lines come before it): no line of this report is trusted; run
+                       it again.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    The POSITIVE leg is a case where the effect is known present and the rig must see it; the NEGATIVE leg a case
+    where it is known absent and the rig must report it absent.  Here the effect is "the result is the documented
+    quantity in the documented unit", and the negative leg a table entry known to be wrong.  Either failing makes the
+    result NO VERDICT.
+
+  ARM A  VO-J-204, for each instruction in turn.
+     An engine cog takes the cases, the grid and the random points one at a time: the command, GETQX, GETQY (QLOG and
+     QEXP: GETQX alone), never overlapped, so no result can be overwritten by a later one (EF-053, EF-178).  Run 1 in
+     cog 1 and run 2 in cog 2, each freshly started; every result of the two runs is compared.  Cog 0 subtracts the
+     table and prints, per result: the greatest and least error with their arguments; how many points are within 0.5,
+     1 and 2 LSB; and the greatest and least error by magnitude (or by whole part of the log) and by quadrant.
+       + leg     QROTATE and QVECTOR return EF-185's examples exactly (3 and 7 cases, its log L613-L635).  QLOG(2^k)
+                 is within 2^16 of k 2^27, and QEXP(k 2^27) within 2^k / 16 of 2^k (8 for k = 4), k = 4, 8, 16, 24,
+                 31: the format of SD:3391 and :3402, read coarsely, as EF-185 read its unit.  No held result covers
+                 QLOG or QEXP, so their legs show the unit only, and say nothing of accuracy.
+       - leg     for each result, through the same table, subtraction and search as the readings:
+                 one exact value made 3.2500 LSB too great: its point's error must fall by exactly 3.2500;
+                 one made 2^29 too small and one 2^29 too great: the search must name those two points as the greatest
+                 and the least error, each moved by exactly 2^29.  (Errors of 2^28 or more would hide them; such a
+                 result is MATCHES-NONE and this half is not judged.)  The table is put back after each.
+       controls  both runs reported; no read was an empty one (QMT, SD:3413) in any point of either run, and the same
+                 poll does see an empty read made on purpose after the last point (EF-117); the arguments' hash and
+                 the table's hash (taken after the legs) are the off-chip ones.
+       twins     no reading is a clock count, so no WAITX twin applies.
+       raw       every result of run 1 is printed: the grid at once, the 4,096 random points after the last verdict,
+                 8 hex digits each, 32 a line, with the line's sum modulo 2^32.  QROTATE and QVECTOR are in pairs.  If
+                 a table entry were wrong, the exact values can be recomputed from the rules above and the log.
+       not excluded  a larger error at an argument not run; another chip; an interrupt between a command and its reads
+                 (SD:3413), overlapped commands, hub execution, other clocks.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                         rests on                                a chip as its sources say reads
+    + leg, QROTATE, QVECTOR      EF-185 (log L613-L635)                  its values: 6 and 14 results equal
+    + leg, QLOG, QEXP            SD:3391, :3402; CSV:272, :273           k 2^27 and 2^k, within the tolerance
+    - leg, 3.2500                arithmetic on the program's own table   difference 32500 / 10000
+    - leg, 2^29                  the same; judged below 2^28 only        the two altered points
+    no empty read                SD:3413; EF-117 (a pending read 0)      0 of 8,000 and more
+    an empty read is seen        SD:3413; EF-117                         1
+    hashes                       the rules above                         equal
+    MATCHES-NONE's 2^28          no source: printed, a class limit       below it
+    the errors                   no source states them: open             (VO-J-204 asks this)
+
+  COVERAGE  QROTATE 4,188 points, QVECTOR 4,204, QLOG and QEXP 4,236 each, all x 2 runs; the table covers 144, 160,
+    192 and 192 of them.  Every leg, control and figure covers both runs, since the runs must be equal.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row       + leg line   - leg line   controls line           classes line
+    A    VO-J-204  1028, 1029   1041, 1047   1031, 1032, 1048        1015, 1053, 1055, 1064
+    the error 501, the search 567, the legs' tests 867, 897, 929; engine 1499; table 1292, 1422
+
+  RIG  (BARE BOARD: NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction, no lock, no FIFO or streamer use, no interrupt.  The engine runs in cog RAM and writes only
+    its result list and its own report block.  Every engine register declared with RES is written before it is read
+    (COGINIT loads 504 longs, EF-217).  Before each start cog 0 waits up to 1 ms for the cog to be stopped, and does
+    not start one that is not.  When an engine does not report, cog 0 stops that cog, no other; the instruction's
+    verdicts are NO VERDICT, what the other run returned is still printed, and the next instruction is run.
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001: the engine cogs have no debug interrupt (SD:2397).  A delay loses a result only where
+    commands overlap (SD:3413; EF-182, EF-206), and here none does.  Every printed line is built in a hub buffer and
+    sent by the ONE debug() record in ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-33-cordic-accuracy.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 5-20 s (an estimate), nearly all of it printing: about 930 report lines, 768 of them
+       raw results, about 300 KB.  Hang limit 90 s: no "=== END ===" by then = a hang.
+       The program ends with the raw lines, then "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  ENGINE_DONE     = 1
+  ENG_WAIT_MS     = 200                 ' cog 0 waits this long for a done flag (a run is about 1 million clocks)
+  POLL_US         = 10
+  FREE_WAIT_US    = 1000                ' cog 0 waits this long for a cog to be stopped
+  END_WAIT_MS     = 100                 ' pause before the last line
+  COG_RUN1        = 1
+  COG_RUN2        = 2
+
+CON ' ---- Points ----
+  #0, OP_ROT, OP_VEC, OP_LOG, OP_EXP, OP_N
+  ARG_N           = 3                   ' longs per point: x, y, a
+  RES_N           = 2                   ' longs per result: GETQX, GETQY (0 for QLOG and QEXP)
+  NCASE           = 12
+  NRAND           = 4096
+  NTRND           = 64                  ' random points the table covers
+  NANG            = 16                  ' grid angles, or directions
+  NFRAC           = 4                   ' grid points per whole part of the log
+  GRID_ROT        = 80
+  GRID_VEC        = 96
+  GRID_LOG        = 128
+  PMAX            = NCASE + GRID_LOG + NRAND
+  HASH_ROL        = 5
+
+CON ' ---- Table and Errors ----
+  UNIT            = 10_000              ' tabF counts 1/10000 LSB
+  TAB_VEC         = 2 * (GRID_ROT + NTRND)              ' where each instruction's entries begin
+  TAB_LOG         = TAB_VEC + 2 * (GRID_VEC + NTRND)
+  TAB_EXP         = TAB_LOG + GRID_LOG + NTRND
+  TAB_ALL         = TAB_EXP + GRID_LOG + NTRND
+  HALF            = UNIT / 2
+  GROSS           = 1 << 28             ' an error this large is MATCHES-NONE
+  BIG             = 1 << 29             ' the - leg's large change
+  SMALL_I         = 3                   ' the - leg's small change: 3.2500
+  SMALL_F         = 2500
+  K_UP            = 5                   ' the - leg's points: this one, and this many from the end
+  K_DN            = 7
+  UNIT_TOL        = 1 << 16             ' + leg, QLOG: EF-185's own tolerance
+  EXP_TOL         = 8                   ' + leg, QEXP: the least tolerance, so that no accuracy is gated on
+  N_UNIT          = 5                   ' + leg cases of QLOG and QEXP
+  EF_ROT          = 3                   ' EF-185 cases
+  EF_VEC          = 7
+  #0, KD_ALL, KD_GRP, KD_QUAD           ' which points a search covers
+
+CON ' ---- Engine Block (PTRA = the block) ----
+  #0, BK_DONE, BK_OP, BK_N, BK_ARG, BK_RES, BK_QMT, BK_SEEN, BK_LONGS
+  BK_PARAMS       = 4                   ' BK_OP .. BK_RES
+  QMT_WAIT        = 20                  ' clocks between the last read and the poll
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 400
+  RAW_LONGS       = 32                  ' result longs a raw line
+  DIFF_MAX        = 8                   ' differing points printed whole
+  GRP_LINE        = 5                   ' magnitude groups a line
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+  HEX_DIGITS      = 8
+  HEX_BITS        = 4
+  HEX_GROUP       = 4
+
+VAR ' ---- Rig State ----
+  long  argBuf[PMAX * ARG_N]            ' this instruction's arguments: cases, grid, random
+  long  resBuf[OP_N * PMAX * RES_N]     ' run 1's results (run 2's, where only run 2 reported)
+  long  resTwo[PMAX * RES_N]            ' run 2's results, this instruction's
+  long  blk[BK_LONGS]
+  long  rndS                            ' the xorshift state
+  long  bRan[OP_N]                      ' a run reported: resBuf holds its results
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main() | opIdx
+'' Run the arm for each instruction, then print the raw random results, then end.
+''
+
+' Local Variables:
+' @local opIdx - OP_*
+
+  linePos := 0
+  lineCount := 0
+  ln_s(string("=== BV-33 cordic-accuracy: VO-J-204 the largest error, in LSBs, of QROTATE, QVECTOR, QLOG and QEXP "))
+  say(string("against exact values; + and - legs ==="))
+  ln_kd(string("no pins; NOTHING attached; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  repeat opIdx from 0 to OP_N - 1
+    arm_a(opIdx)
+  ln_s(string("--- raw random results of one run: GETQX (then GETQY for QROTATE, QVECTOR), hex; "))
+  say(string("first point's number i; s = the line's sum modulo 2^32 ---"))
+  repeat opIdx from 0 to OP_N - 1
+    if bRan[opIdx]
+      raw_lines(opIdx, string(" rnd "), NCASE + grid_n(opIdx), NRAND)
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI wait_done(pFlag) : bOk | stepIdx
+' Wait for a done flag.
+'
+' @param pFlag - its hub address
+' @returns bOk - it was seen within ENG_WAIT_MS
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to ENG_WAIT_MS * (1000 / POLL_US)
+    if long[pFlag] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI wait_free(cogN) : bOk | stepIdx
+' Wait for a cog to be stopped.
+'
+' @param cogN - the cog
+' @returns bOk - it is, within FREE_WAIT_US
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to FREE_WAIT_US / POLL_US
+    if not cogchk(cogN)
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+' ---------------------------------------------------------------- the points
+
+PRI op_name(opIdx) : pName
+' @param opIdx - OP_*
+' @returns pName - its name
+
+  pName := lookupz(opIdx: string("QROTATE"), string("QVECTOR"), string("QLOG"), string("QEXP"))
+
+PRI out_name(opIdx, outIdx) : pName
+' @param opIdx - OP_*
+' @param outIdx - 0 GETQX, 1 GETQY
+' @returns pName - the result's name
+
+  pName := lookupz(opIdx * 2 + outIdx: string(" X"), string(" Y"), string(" length"), string(" angle"), {
+}   string(" log"), string("-"), string(" number"), string("-"))
+
+PRI outs(opIdx) : nOut
+' @param opIdx - OP_*
+' @returns nOut - results per point
+
+  nOut := opIdx <= OP_VEC ? 2 : 1
+
+PRI grid_n(opIdx) : nGrid
+' @param opIdx - OP_*
+' @returns nGrid - its grid points
+
+  nGrid := lookupz(opIdx: GRID_ROT, GRID_VEC, GRID_LOG, GRID_LOG)
+
+PRI tab_n(opIdx) : nTab
+' @param opIdx - OP_*
+' @returns nTab - the points the table covers
+
+  nTab := grid_n(opIdx) + NTRND
+
+PRI rnd() : val
+' The next pseudo-random long (xorshift; the shifts are logical).
+'
+' @returns val - it
+
+  rndS ^= rndS << 13
+  rndS ^= rndS >> 17
+  rndS ^= rndS << 5
+  val := rndS
+
+PRI put_arg(ptIdx, argX, argY, argA)
+' Store one point's arguments.
+'
+' @param ptIdx - its place in argBuf (cases first)
+' @param argX, argY, argA - x, y, a
+
+  ptIdx *= ARG_N
+  argBuf[ptIdx] := argX
+  argBuf[ptIdx + 1] := argY
+  argBuf[ptIdx + 2] := argA
+
+PRI build_args(opIdx) : nPts | idx, magIdx, dirIdx, shN, argX, argY
+' Make an instruction's arguments: cases, grid, random, by the rules in the header.
+'
+' @param opIdx - OP_*
+' @returns nPts - how many points
+
+' Local Variables:
+' @local idx - point within its part
+' @local magIdx, dirIdx - grid magnitude or whole part, grid angle, direction or fraction
+' @local shN - the random shift
+' @local argX, argY - a random vector
+
+  longmove(@argBuf, @caseArg + opIdx * NCASE * ARG_N * 4, NCASE * ARG_N)
+  nPts := NCASE
+  repeat idx from 0 to grid_n(opIdx) - 1
+    if opIdx <= OP_VEC
+      magIdx := idx / NANG
+      dirIdx := idx // NANG
+    else
+      magIdx := idx / NFRAC
+      dirIdx := byte[@fracs][idx // NFRAC]
+    case opIdx
+      OP_ROT:
+        put_arg(nPts, long[@magRot][magIdx], 0, dirIdx << 28)
+      OP_VEC:
+        argX := long[@dirX][dirIdx] * long[@magVec][magIdx]
+        argY := long[@dirY][dirIdx] * long[@magVec][magIdx]
+        put_arg(nPts, argX, argY, 0)
+      OP_LOG:
+        if magIdx >= 3
+          put_arg(nPts, (8 + dirIdx) << (magIdx - 3), 0, 0)
+        else
+          put_arg(nPts, (8 + dirIdx) >> (3 - magIdx), 0, 0)
+      OP_EXP:
+        put_arg(nPts, (magIdx << 27) | (dirIdx << 24), 0, 0)
+    nPts++
+  rndS := long[@seeds][opIdx]
+  repeat idx from 0 to NRAND - 1
+    case opIdx
+      OP_ROT, OP_VEC:
+        shN := 1 + 4 * (idx & 7)
+        argX := rnd() sar shN
+        argY := rnd() sar shN
+        if opIdx == OP_ROT
+          put_arg(nPts, argX, argY, rnd())
+        else
+          if argX == 0 and argY == 0
+            argX := 1
+          put_arg(nPts, argX, argY, 0)
+      OP_LOG:
+        put_arg(nPts, (rnd() | $8000_0000) >> (idx & 31), 0, 0)
+      OP_EXP:
+        put_arg(nPts, ((idx & 31) << 27) | (rnd() >> 5), 0, 0)
+    nPts++
+
+PRI hash_longs(hashV, pList, nLongs) : hashOut
+' Fold a list of longs into a hash: h := (h ROL 5) ^ v.
+'
+' @param hashV - the hash so far
+' @param pList - hub address
+' @param nLongs - how many
+' @returns hashOut - the new hash
+
+  hashOut := hashV
+  repeat nLongs
+    hashOut := (hashOut rol HASH_ROL) ^ long[pList]
+    pList += 4
+
+PRI hash_tab() : hashOut | idx
+' The hash of the whole table: tabI, then tabF, each entry as a long.
+'
+' @returns hashOut - it
+
+' Local Variables:
+' @local idx - entry
+
+  hashOut := hash_longs(0, @tabI, TAB_ALL)
+  repeat idx from 0 to TAB_ALL - 1
+    hashOut := (hashOut rol HASH_ROL) ^ word[@tabF][idx]
+
+PRI res_at(opIdx, ptIdx) : pRes
+' @param opIdx - OP_*
+' @param ptIdx - point (cases first)
+' @returns pRes - hub address of its run 1 results
+
+  pRes := @resBuf + (opIdx * PMAX + ptIdx) * RES_N * 4
+
+' ---------------------------------------------------------------- the engine runs
+
+PRI run_eng(opIdx, nPts, cogN, pRes) : bOk
+' One run: every point of an instruction in one fresh cog.
+'
+' @param opIdx - OP_*
+' @param nPts - points
+' @param cogN - the cog
+' @param pRes - where the results go
+' @returns bOk - the engine reported
+
+  if wait_free(cogN) == FALSE
+    ln_kd(string("  cog "), cogN)
+    say(string(" was already running: not started, not stopped"))
+    return FALSE
+  longfill(@blk, 0, BK_LONGS)
+  blk[BK_OP] := opIdx
+  blk[BK_N] := nPts
+  blk[BK_ARG] := @argBuf
+  blk[BK_RES] := pRes
+  coginit(cogN, @eng, @blk)
+  bOk := wait_done(@blk)
+  if bOk == FALSE
+    cogstop(cogN)
+    ln_kd(string("  cog "), cogN)
+    say(string(" did not report within its limit; cog 0 stopped it"))
+
+PRI count_diff(opIdx, nPts) : nDiff | ptIdx, pOne, pTwo
+' Compare the two runs; print the first differing points.
+'
+' @param opIdx - OP_*
+' @param nPts - points
+' @returns nDiff - points that differ
+
+' Local Variables:
+' @local ptIdx - point
+' @local pOne, pTwo - its results in run 1 and run 2
+
+  repeat ptIdx from 0 to nPts - 1
+    pOne := res_at(opIdx, ptIdx)
+    pTwo := @resTwo + ptIdx * RES_N * 4
+    if long[pOne] <> long[pTwo] or long[pOne][1] <> long[pTwo][1]
+      nDiff++
+      if nDiff <= DIFF_MAX
+        ln_kd(string("  runs differ at point "), ptIdx)
+        ln_args(ptIdx)
+        ln_kh(string(" run 1 "), long[pOne])
+        ln_kh(string(" "), long[pOne][1])
+        ln_kh(string(" run 2 "), long[pTwo])
+        ln_kh(string(" "), long[pTwo][1])
+        ln_out()
+
+' ---------------------------------------------------------------- errors
+
+PRI tab_at(opIdx, outIdx, idx) : place
+' @param opIdx - OP_*
+' @param outIdx - result
+' @param idx - table point
+' @returns place - its entry in tabI and tabF
+
+  place := lookupz(opIdx: 0, TAB_VEC, TAB_LOG, TAB_EXP) + idx * outs(opIdx) + outIdx
+
+PRI err_of(opIdx, outIdx, idx) : dInt, fSub | place
+' The error of run 1's result at a table point: dInt - fSub / 10000 LSB.
+'
+' @param opIdx - OP_*
+' @param outIdx - result
+' @param idx - table point (grid, then random)
+' @returns dInt - the result less tabI, modulo 2^32, signed
+' @returns fSub - tabF, 0..9999
+
+' Local Variables:
+' @local place - the entry
+
+  place := tab_at(opIdx, outIdx, idx)
+  dInt := long[res_at(opIdx, NCASE + idx)][outIdx] - long[@tabI][place]
+  fSub := word[@tabF][place]
+
+PRI err_abs(dInt, fSub) : ipart, fpart
+' The size of an error.
+'
+' @param dInt, fSub - the error, dInt - fSub / 10000
+' @returns ipart, fpart - its whole LSBs (unsigned) and ten-thousandths
+
+  if dInt > 0
+    if fSub
+      return dInt - 1, UNIT - fSub
+    return dInt, 0
+  return -dInt, fSub
+
+PRI above(d1, f1, d2, f2) : bAbove
+' @param d1, f1 - an error
+' @param d2, f2 - another
+' @returns bAbove - the first is greater
+
+  bAbove := d1 > d2 or (d1 == d2 and f1 < f2)
+
+PRI grp_of(opIdx, idx) : grp | nGrid
+' The magnitude group of a table point.
+'
+' @param opIdx - OP_*
+' @param idx - table point
+' @returns grp - grid magnitudes, then the eight random shifts; QLOG, QEXP: the whole part / 4
+
+' Local Variables:
+' @local nGrid - the grid's points
+
+  nGrid := grid_n(opIdx)
+  case opIdx
+    OP_ROT, OP_VEC:
+      grp := idx < nGrid ? idx / NANG : nGrid / NANG + ((idx - nGrid) & 7)
+    OP_LOG:
+      grp := (idx < nGrid ? idx / NFRAC : 31 - ((idx - nGrid) & 31)) / 4
+    OP_EXP:
+      grp := (idx < nGrid ? idx / NFRAC : (idx - nGrid) & 31) / 4
+
+PRI quad_of(opIdx, idx) : quad
+' The quadrant of a QROTATE point's angle argument, or of a QVECTOR point's exact angle.
+'
+' @param opIdx - OP_ROT or OP_VEC
+' @param idx - table point
+' @returns quad - 0..3
+
+  if opIdx == OP_ROT
+    quad := argBuf[(NCASE + idx) * ARG_N + 2] >> 30
+  else
+    quad := long[@tabI][tab_at(OP_VEC, 1, idx)] >> 30
+
+PRI scan(opIdx, outIdx, kind, grp) : nPts, idxMax, idxMin, nHalf, nOne, nTwo | idx, dInt, fSub, dMax, fMax, {
+}   dMin, fMin, ipart, fpart
+' Search table points for the greatest and the least error.
+'
+' @param opIdx - OP_*
+' @param outIdx - result
+' @param kind - KD_*
+' @param grp - the group or quadrant
+' @returns nPts - points searched
+' @returns idxMax, idxMin - the points of the greatest and the least error (the first, if several are equal)
+' @returns nHalf, nOne, nTwo - points with |error| up to 0.5, 1 and 2
+
+' Local Variables:
+' @local idx - table point
+' @local dInt, fSub - its error
+' @local dMax, fMax, dMin, fMin - the greatest and the least so far
+' @local ipart, fpart - its size
+
+  repeat idx from 0 to tab_n(opIdx) - 1
+    case kind
+      KD_GRP:
+        if grp_of(opIdx, idx) <> grp
+          next
+      KD_QUAD:
+        if quad_of(opIdx, idx) <> grp
+          next
+    dInt, fSub := err_of(opIdx, outIdx, idx)
+    if nPts == 0 or above(dInt, fSub, dMax, fMax)
+      dMax := dInt
+      fMax := fSub
+      idxMax := idx
+    if nPts == 0 or above(dMin, fMin, dInt, fSub)
+      dMin := dInt
+      fMin := fSub
+      idxMin := idx
+    ipart, fpart := err_abs(dInt, fSub)
+    if ipart == 0 and fpart <= HALF
+      nHalf++
+    if ipart == 0 or (ipart == 1 and fpart == 0)
+      nOne++
+    if ipart == 0 or ipart == 1 or (ipart == 2 and fpart == 0)
+      nTwo++
+    nPts++
+
+' ---------------------------------------------------------------- report of one instruction
+
+PRI ln_args(ptIdx)
+' Append a point's arguments, x, y, a (QLOG, QEXP: D, 0, 0), in hex.
+'
+' @param ptIdx - point (cases first)
+
+  ptIdx *= ARG_N
+  ln_kh(string(" ("), argBuf[ptIdx])
+  ln_kh(string(" "), argBuf[ptIdx + 1])
+  ln_kh(string(" "), argBuf[ptIdx + 2])
+  ln_c(")")
+
+PRI ln_err(dInt, fSub) | ipart, fpart, divisor
+' Append an error: sign, whole LSBs, 4 decimals.
+'
+' @param dInt, fSub - the error, dInt - fSub / 10000
+
+' Local Variables:
+' @local ipart, fpart - its size
+' @local divisor - decimal place
+
+  ipart, fpart := err_abs(dInt, fSub)
+  if dInt > 0
+    ln_c("+")
+  elseif ipart or fpart
+    ln_c("-")
+  ln_u(ipart)
+  ln_c(".")
+  divisor := UNIT / 10
+  repeat 4
+    ln_c("0" + fpart / divisor)
+    fpart //= divisor
+    divisor /= 10
+
+PRI ln_errat(opIdx, outIdx, idx) | dInt, fSub
+' Append the error at a table point.
+'
+' @param opIdx - OP_*
+' @param outIdx - result
+' @param idx - table point
+
+' Local Variables:
+' @local dInt, fSub - the error
+
+  dInt, fSub := err_of(opIdx, outIdx, idx)
+  ln_err(dInt, fSub)
+
+PRI ln_res(opIdx, val)
+' Append a result in hex and in decimal, signed for QROTATE.
+'
+' @param opIdx - OP_*
+' @param val - the result
+
+  ln_h(val)
+  ln_s(string(" = "))
+  if opIdx == OP_ROT
+    ln_d(val)
+  else
+    ln_u(val)
+
+PRI case_text(opIdx, caseIdx) : pText
+' @param opIdx - OP_*
+' @param caseIdx - case
+' @returns pText - its exact results
+
+  case opIdx
+    OP_ROT:
+      pText := lookupz(caseIdx: string("0, 1000 (EF-185)"), string("707.1068, 707.1068 (EF-185: 707, 707)"), {
+}       string("300.0000001, 399.9999999 (EF-185: 300, 400)"), string("0, 0"), string("2147483647, -3.1416"), {
+}       string("-2147483648, 0"), string("+2147483648, 0: X does not fit"), {
+}       string("0, 3037000498.5618: Y does not fit"), string("-0.7071, -0.7071 with x = -1"), {
+}       string("0.7071, 0.7071"), string("2147483647, 2147483647"), string("0, 2147483646.6027"))
+    OP_VEC:
+      pText := lookupz(caseIdx: string("1000, 0 (EF-185)"), string("1000, 1073741824 (EF-185)"), {
+}       string("1000, 2147483648 (EF-185)"), string("1000, 3221225472 (EF-185)"), {
+}       string("1414.2136, 536870912 (EF-185: 1414)"), string("1414.2136, 2684354560 (EF-185: 1414)"), {
+}       string("500, 633866811.2340 (EF-185: 500, 633866811)"), string("0, no angle: the zero vector"), {
+}       string("3037000498.5618, 536870912"), string("3037000499.9760, 2684354560"), {
+}       string("2147483648, 2147483648"), string("2147483647.0000, 4294967295.6817"))
+    OP_LOG:
+      pText := lookupz(caseIdx: string("536870912"), string("1073741824"), string("2147483648"), {
+}       string("3221225472"), string("4160749568"), string("none: the log of 0"), string("4294967295.9549"), {
+}       string("4294967295.9098"), string("0"), string("134217728"), string("212730065.8120"), {
+}       string("4160749568.0902"))
+    OP_EXP:
+      pText := lookupz(caseIdx: string("16"), string("256"), string("65536"), string("16777216"), {
+}       string("2147483648"), string("1"), string("4294967273.8193"), string("4294967251.6386"), {
+}       string("1.0000000052"), string("1.9999999897"), string("2147483659.0904"), string("2"))
+
+PRI print_cases(opIdx) | caseIdx, pRes, outIdx
+' Print the 12 cases: arguments, run 1's results, exact results.
+'
+' @param opIdx - OP_*
+
+' Local Variables:
+' @local caseIdx - case
+' @local pRes - its results
+' @local outIdx - result
+
+  repeat caseIdx from 0 to NCASE - 1
+    ln_kd(string("  case "), caseIdx)
+    ln_args(caseIdx)
+    ln_s(string(" ->"))
+    pRes := res_at(opIdx, caseIdx)
+    repeat outIdx from 0 to outs(opIdx) - 1
+      ln_s(out_name(opIdx, outIdx))
+      ln_c(" ")
+      ln_res(opIdx, long[pRes][outIdx])
+      ln_c(" ")
+    ln_s(string("; exact "))
+    say(case_text(opIdx, caseIdx))
+
+PRI raw_lines(opIdx, pPart, ptFirst, nPts) | ptIdx, perLine, outIdx, val, sumV, ptHere
+' Print run 1's results of a range of points, RAW_LONGS a line.
+'
+' @param opIdx - OP_*
+' @param pPart - the range's name
+' @param ptFirst - its first point (cases first); the numbers printed count from it
+' @param nPts - its points
+
+' Local Variables:
+' @local ptIdx - first point of the line, counted from ptFirst
+' @local perLine - points a line
+' @local outIdx - result
+' @local val - a result
+' @local sumV - the line's sum
+' @local ptHere - point being printed
+
+  perLine := RAW_LONGS / outs(opIdx)
+  repeat ptIdx from 0 to nPts - 1 step perLine
+    ln_s(op_name(opIdx))
+    ln_s(pPart)
+    ln_u(ptIdx)
+    ln_c(":")
+    sumV := 0
+    repeat ptHere from ptIdx to (ptIdx + perLine <# nPts) - 1
+      repeat outIdx from 0 to outs(opIdx) - 1
+        val := long[res_at(opIdx, ptFirst + ptHere)][outIdx]
+        sumV += val
+        ln_c(" ")
+        ln_x8(val, FALSE)
+    ln_s(string(" s "))
+    ln_x8(sumV, FALSE)
+    ln_out()
+
+PRI ln_group(opIdx, grp) | nMag
+' Append a magnitude group's name.
+'
+' @param opIdx - OP_*
+' @param grp - group
+
+' Local Variables:
+' @local nMag - grid magnitudes
+
+  nMag := grid_n(opIdx) / NANG
+  if opIdx >= OP_LOG
+    ln_kd(string(" whole part "), grp * 4)
+    ln_kd(string(".."), grp * 4 + 3)
+  elseif grp < nMag
+    if opIdx == OP_ROT
+      ln_kd(string(" grid x "), long[@magRot][grp])
+    else
+      ln_kd(string(" grid M "), long[@magVec][grp])
+  else
+    ln_kd(string(" random to +-"), 1 << (30 - 4 * (grp - nMag)))
+
+PRI report(opIdx, outIdx) | nPts, idxMax, idxMin, nHalf, nOne, nTwo, grp, nGrp
+' Print one result's errors: overall with arguments, by magnitude, by quadrant.
+'
+' @param opIdx - OP_*
+' @param outIdx - result
+
+' Local Variables:
+' @local nPts, idxMax, idxMin, nHalf, nOne, nTwo - a search's results
+' @local grp - group or quadrant
+' @local nGrp - groups
+
+  nPts, idxMax, idxMin, nHalf, nOne, nTwo := scan(opIdx, outIdx, KD_ALL, 0)
+  ln_err_head(opIdx, outIdx, string(" error over the table's "))
+  ln_u(nPts)
+  ln_s(string(" points: greatest "))
+  ln_errat(opIdx, outIdx, idxMax)
+  ln_at(idxMax)
+  ln_s(string(" ; least "))
+  ln_errat(opIdx, outIdx, idxMin)
+  ln_at(idxMin)
+  ln_kd(string(" ; |error| up to 0.5: "), nHalf)
+  ln_kd(string(", up to 1: "), nOne)
+  ln_kd(string(", up to 2: "), nTwo)
+  ln_out()
+  ln_err_head(opIdx, outIdx, string(" greatest / least by magnitude:"))
+  nGrp := opIdx <= OP_VEC ? grid_n(opIdx) / NANG + 8 : 8
+  repeat grp from 0 to nGrp - 1
+    if grp and grp // GRP_LINE == 0                     ' another line, so that none is cut at LINE_MAX
+      ln_out()
+      ln_err_head(opIdx, outIdx, string(" greatest / least by magnitude, continued:"))
+    nPts, idxMax, idxMin := scan3(opIdx, outIdx, KD_GRP, grp)
+    ln_group(opIdx, grp)
+    ln_pair(opIdx, outIdx, nPts, idxMax, idxMin)
+  ln_out()
+  if opIdx <= OP_VEC
+    ln_err_head(opIdx, outIdx, string(" greatest / least by quadrant of the angle:"))
+    repeat grp from 0 to 3
+      nPts, idxMax, idxMin := scan3(opIdx, outIdx, KD_QUAD, grp)
+      ln_kd(string(" Q"), grp)
+      ln_pair(opIdx, outIdx, nPts, idxMax, idxMin)
+    ln_out()
+
+PRI scan3(opIdx, outIdx, kind, grp) : nPts, idxMax, idxMin
+' The search without its counts by size.
+'
+' @param opIdx, outIdx, kind, grp - as scan
+' @returns nPts, idxMax, idxMin - as scan
+
+  nPts, idxMax, idxMin, _, _, _ := scan(opIdx, outIdx, kind, grp)
+
+PRI ln_err_head(opIdx, outIdx, pText)
+' Start an error line.
+'
+' @param opIdx - OP_*
+' @param outIdx - result
+' @param pText - what follows the names
+
+  ln_s(string("  "))
+  ln_s(op_name(opIdx))
+  ln_s(out_name(opIdx, outIdx))
+  ln_s(pText)
+
+PRI ln_at(idx)
+' Append a table point's number and arguments.
+'
+' @param idx - table point
+
+  ln_kd(string(" at point "), idx)
+  ln_args(NCASE + idx)
+
+PRI ln_pair(opIdx, outIdx, nPts, idxMax, idxMin)
+' Append a group's greatest and least error and its points.
+'
+' @param opIdx - OP_*
+' @param outIdx - result
+' @param nPts, idxMax, idxMin - its search
+
+  ln_s(string(": "))
+  if nPts == 0
+    ln_s(string("no point ;"))
+    return
+  ln_errat(opIdx, outIdx, idxMax)
+  ln_s(string(" / "))
+  ln_errat(opIdx, outIdx, idxMin)
+  ln_kd(string(" n "), nPts)
+  ln_s(string(" ;"))
+
+' ---------------------------------------------------------------- legs
+
+PRI plus_leg(opIdx) : bOk | caseIdx, val, want
+' The + leg: EF-185's results exactly, or the documented unit coarsely.
+'
+' @param opIdx - OP_*
+' @returns bOk - it held
+
+' Local Variables:
+' @local caseIdx - case, or result of a case
+' @local val - the chip's result
+' @local want - the documented value
+
+  bOk := TRUE
+  case opIdx
+    OP_ROT:
+      repeat caseIdx from 0 to EF_ROT * RES_N - 1
+        bOk &= long[res_at(opIdx, 0)][caseIdx] == long[@efRot][caseIdx]
+    OP_VEC:
+      repeat caseIdx from 0 to EF_VEC * RES_N - 1
+        bOk &= long[res_at(opIdx, 0)][caseIdx] == long[@efVec][caseIdx]
+    OP_LOG:
+      repeat caseIdx from 0 to N_UNIT - 1
+        val := long[res_at(opIdx, caseIdx)]
+        want := byte[@unitK][caseIdx] << 27
+        bOk &= abs(val - want) +<= UNIT_TOL
+    OP_EXP:
+      repeat caseIdx from 0 to N_UNIT - 1
+        val := long[res_at(opIdx, caseIdx)]
+        want := 1 << byte[@unitK][caseIdx]
+        bOk &= abs(val - want) +<= ((want >> 4) #> EXP_TOL)
+
+PRI small_leg(opIdx, outIdx) : bOk | idx, place, oldI, oldF, d1, f1, d2, f2
+' The - leg's first half: an exact value made 3.2500 too great lowers its point's error by exactly that.
+'
+' @param opIdx - OP_*
+' @param outIdx - result
+' @returns bOk - it did
+
+' Local Variables:
+' @local idx - the point
+' @local place - its entry
+' @local oldI, oldF - the right entry
+' @local d1, f1, d2, f2 - the errors with the right and the wrong entry
+
+  idx := tab_n(opIdx) / 2
+  place := tab_at(opIdx, outIdx, idx)
+  oldI := long[@tabI][place]
+  oldF := word[@tabF][place]
+  d1, f1 := err_of(opIdx, outIdx, idx)
+  long[@tabI][place] := oldI + SMALL_I + (oldF + SMALL_F) / UNIT
+  word[@tabF][place] := (oldF + SMALL_F) // UNIT
+  d2, f2 := err_of(opIdx, outIdx, idx)
+  long[@tabI][place] := oldI
+  word[@tabF][place] := oldF
+  bOk := (d1 - d2) * UNIT - f1 + f2 == SMALL_I * UNIT + SMALL_F
+  ln_err_head(opIdx, outIdx, string(" error"))
+  ln_at(idx)
+  ln_s(string(": right entry "))
+  ln_err(d1, f1)
+  ln_s(string(", entry 3.2500 too great "))
+  ln_err(d2, f2)
+  ln_out()
+
+PRI big_leg(opIdx, outIdx) : bOk | idxLo, upAt, dnAt, idxMax, idxMin, d1, d2, d3, d4, f3, f4
+' The - leg's second half: two exact values wrong by 2^29 are found as the greatest and the least error.
+'
+' @param opIdx - OP_*
+' @param outIdx - result
+' @returns bOk - they were, each moved by exactly 2^29
+
+' Local Variables:
+' @local idxLo - the point whose error is made very low (K_UP's is made very high)
+' @local upAt, dnAt - the two entries
+' @local idxMax, idxMin - the points the search named
+' @local d1, d2 - the two points' whole errors with the right entries
+' @local d3, f3, d4, f4 - the greatest and the least error with the wrong ones
+
+  idxLo := tab_n(opIdx) - K_DN
+  upAt := tab_at(opIdx, outIdx, K_UP)
+  dnAt := tab_at(opIdx, outIdx, idxLo)
+  d1, _ := err_of(opIdx, outIdx, K_UP)
+  d2, _ := err_of(opIdx, outIdx, idxLo)
+  long[@tabI][upAt] -= BIG
+  long[@tabI][dnAt] += BIG
+  _, idxMax, idxMin := scan3(opIdx, outIdx, KD_ALL, 0)
+  d3, f3 := err_of(opIdx, outIdx, idxMax)
+  d4, f4 := err_of(opIdx, outIdx, idxMin)
+  long[@tabI][upAt] += BIG
+  long[@tabI][dnAt] -= BIG
+  bOk := idxMax == K_UP and idxMin == idxLo and d3 - d1 == BIG and d2 - d4 == BIG
+  ln_err_head(opIdx, outIdx, string(" entries "))
+  ln_u(K_UP)
+  ln_s(string(" and "))
+  ln_u(idxLo)
+  ln_s(string(" wrong by 2^29: the search names greatest "))
+  ln_err(d3, f3)
+  ln_kd(string(" at point "), idxMax)
+  ln_s(string(", least "))
+  ln_err(d4, f4)
+  ln_kd(string(" at point "), idxMin)
+  ln_out()
+
+' ---------------------------------------------------------------- arm A
+
+PRI arm_a(opIdx) | nPts, hashV, bOne, bTwo, nDiff, nEmpty, bSeen, bCom, bLeg, bGross[2], bNeg[2], outIdx, {
+}   idxMax, idxMin, d1, f1, d2, f2
+' One instruction: two runs, cases, grid, errors, legs and controls, a verdict per result.
+'
+' @param opIdx - OP_*
+
+' Local Variables:
+' @local nPts - points
+' @local hashV - the arguments' hash
+' @local bOne, bTwo - run 1 and run 2 reported
+' @local nDiff - points whose results differ between the runs
+' @local nEmpty - empty reads in the two runs
+' @local bSeen - the empty read made on purpose was seen in both runs
+' @local bCom - the controls and the + leg held
+' @local bLeg - one leg held
+' @local bGross - per result: an error of GROSS or more
+' @local bNeg - per result: the - leg held
+' @local outIdx - result
+' @local idxMax, idxMin - the points of the greatest and the least error
+' @local d1, f1, d2, f2 - sizes of those errors
+
+  ln_s(string("--- arm A: VO-J-204, "))
+  ln_s(op_name(opIdx))
+  ln_kh(string(", random seed "), long[@seeds][opIdx])
+  say(string(" ---"))
+  nPts := build_args(opIdx)
+  hashV := hash_longs(0, @argBuf, nPts * ARG_N)
+  bOne := run_eng(opIdx, nPts, COG_RUN1, res_at(opIdx, 0))
+  nEmpty := blk[BK_QMT]
+  bSeen := blk[BK_SEEN] == 1
+  bTwo := run_eng(opIdx, nPts, COG_RUN2, @resTwo)
+  nEmpty += blk[BK_QMT]
+  bSeen &= blk[BK_SEEN] == 1
+  bRan[opIdx] := bOne or bTwo
+  if bTwo and bOne == FALSE
+    longmove(res_at(opIdx, 0), @resTwo, nPts * RES_N)
+    say(string("  run 1 did not report: every result printed for this instruction is run 2's"))
+  if bRan[opIdx]
+    print_cases(opIdx)
+    raw_lines(opIdx, string(" grid "), NCASE, grid_n(opIdx))
+    repeat outIdx from 0 to outs(opIdx) - 1
+      report(opIdx, outIdx)
+  if bOne == FALSE or bTwo == FALSE
+    repeat outIdx from 0 to outs(opIdx) - 1
+      verdict_of(opIdx, outIdx)
+      say(string("NO VERDICT - an engine did not report (the other run's figures, if it reported, are above)"))
+    return
+  nDiff := count_diff(opIdx, nPts)
+
+  ln_s(op_name(opIdx))
+  say(string(" LEGS AND CONTROLS:"))
+  ln_kd(string("  points in each run "), nPts)
+  ln_kd(string(" ; points where the runs differ "), nDiff)
+  ln_kd(string(" ; empty reads "), nEmpty)
+  ln_kh(string(" ; arguments' hash "), hashV)
+  ln_kh(string(", off-chip "), long[@argHash][opIdx])
+  ln_out()
+  bCom := leg(plus_leg(opIdx), opIdx <= OP_VEC ? {
+}   string("+ leg: EF-185's examples are returned exactly (cases 0..2 of QROTATE, 0..6 of QVECTOR)") : {
+}   string("+ leg: 2^k and k 2^27 correspond, k = 4, 8, 16, 24, 31, coarsely: the unit of SD:3391, :3402"))
+  bCom &= leg(nEmpty == 0 and bSeen, {
+}   string("control: no result was an empty read, and an empty read made on purpose was seen (EF-117)"))
+  bCom &= leg(hashV == long[@argHash][opIdx], string("control: the arguments are the off-chip ones (hash)"))
+  repeat outIdx from 0 to outs(opIdx) - 1
+    idxMax, idxMin := ends(opIdx, outIdx)
+    d1, f1 := err_of(opIdx, outIdx, idxMax)
+    d1, f1 := err_abs(d1, f1)
+    d2, f2 := err_of(opIdx, outIdx, idxMin)
+    d2, f2 := err_abs(d2, f2)
+    bGross[outIdx] := d1 +>= GROSS or d2 +>= GROSS
+    bNeg[outIdx] := small_leg(opIdx, outIdx)
+    leg(bNeg[outIdx], string("- leg: an exact value 3.2500 too great lowers its error by exactly 3.2500"))
+    if bGross[outIdx]
+      say(string("  (- leg, 2^29: not judged, an error of 2^28 or more is present)"))
+    else
+      bLeg := big_leg(opIdx, outIdx)
+      bNeg[outIdx] &= bLeg
+      leg(bLeg, string("- leg: two exact values wrong by 2^29 are named as the greatest and the least error"))
+  bCom &= leg(hash_tab() == long[@tabHash], string("control: the table, after the legs, is the off-chip one (hash)"))
+
+  repeat outIdx from 0 to outs(opIdx) - 1
+    verdict_of(opIdx, outIdx)
+    if bCom == FALSE or bNeg[outIdx] == FALSE
+      say(string("NO VERDICT - a leg or a control failed (lines above)"))
+    elseif nDiff
+      say(string("INCONCLUSIVE - the two runs returned different results for the same arguments (lines above)"))
+    else
+      idxMax, idxMin := ends(opIdx, outIdx)
+      d1, f1 := err_of(opIdx, outIdx, idxMax)
+      d1, f1 := err_abs(d1, f1)
+      d2, f2 := err_of(opIdx, outIdx, idxMin)
+      d2, f2 := err_abs(d2, f2)
+      if d2 +> d1 or (d2 == d1 and f2 > f1)
+        idxMax := idxMin
+      ln_s(bGross[outIdx] ? string("MATCHES-NONE - an error of 2^28 LSB or more, ") : string("LARGEST-ERROR "))
+      ln_errat(opIdx, outIdx, idxMax)
+      ln_s(string(" LSB"))
+      ln_at(idxMax)
+      ln_kd(string(", the largest over "), tab_n(opIdx))
+      say(string(" points of the table, twice; not a bound (raw results: 4,096 random points at the end)"))
+
+PRI ends(opIdx, outIdx) : idxMax, idxMin
+' @param opIdx - OP_*
+' @param outIdx - result
+' @returns idxMax, idxMin - the points of its greatest and least error
+
+  _, idxMax, idxMin := scan3(opIdx, outIdx, KD_ALL, 0)
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no document or accepted reading states an accuracy):"))
+  ln_s(string("  per result: LARGEST-ERROR <e> LSB (printed, whatever it is) | MATCHES-NONE (2^28 LSB or more) | "))
+  say(string("INCONCLUSIVE (the runs differ) | NO VERDICT (a leg or control failed)"))
+  ln_s(string("  error = result less the exact real value, in LSBs, to 4 decimals; angles modulo a turn; "))
+  say(string("the figure is the largest seen on these arguments, not a bound"))
+  ln_s(string("    + leg EF-185's examples (QROTATE, QVECTOR), the documented unit (QLOG, QEXP); - leg wrong table "))
+  say(string("entries seen as errors of the size put in"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_x8(numVal, bGroup) | idx
+' Append a long as 8 hex digits.
+'
+' @param numVal - the number
+' @param bGroup - with an underscore in the middle
+
+' Local Variables:
+' @local idx - digit index, 7 (top) .. 0
+
+  repeat idx from HEX_DIGITS - 1 to 0
+    ln_c(byte[@hexDig][(numVal >> (idx * HEX_BITS)) & $F])
+    if bGroup and idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_h(numVal)
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+  ln_c("$")
+  ln_x8(numVal, TRUE)
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI verdict_of(opIdx, outIdx)
+' Start a VERDICT line.
+'
+' @param opIdx - OP_*
+' @param outIdx - result
+
+  ln_s(string("VERDICT VO-J-204: "))
+  ln_s(op_name(opIdx))
+  ln_s(out_name(opIdx, outIdx))
+  ln_s(string(": "))
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+DAT ' ---- the arguments' tables ----
+magRot          long    $7FFF_FFFF, $1000_0000, $0010_0000, $0000_1000, 100
+magVec          long    $2AAA_AAAA, $0800_0000, $0008_0000, $0000_0800, 50, 1
+dirX            long    2, 2, 2, 1, 0, -1, -2, -2, -2, -2, -2, -1, 0, 1, 2, 2
+dirY            long    0, 1, 2, 2, 2, 2, 2, 1, 0, -1, -2, -2, -2, -2, -2, -1
+seeds           long    $2545_F491, $9E37_79B9, $6C07_8965, $5DEE_CE6D
+argHash         long    $204D_AB62, $D330_E3D8, $8086_9AA2, $E2A0_7124  ' of cases, grid and random: x, y, a each
+tabHash         long    $AC08_06D2                                      ' of tabI, then tabF
+efRot           long    0, 1000, 707, 707, 300, 400                     ' EF-185, cases 0..2: X, Y
+efVec           long    1000, $0000_0000, 1000, $4000_0000, 1000, $8000_0000, 1000, $C000_0000  ' cases 0..6
+                long    1414, $2000_0000, 1414, $A000_0000, 500, $25C8_0A3B                     ' length, angle
+caseArg         long    1000, 0, $4000_0000                             ' QROTATE: x, y, a
+                long    1000, 0, $2000_0000
+                long    500, 0, $25C8_0A3B
+                long    0, 0, $1234_5678
+                long    $7FFF_FFFF, 0, $FFFF_FFFF
+                long    $8000_0000, 0, 0
+                long    $8000_0000, 0, $8000_0000
+                long    $7FFF_FFFF, $7FFF_FFFF, $2000_0000
+                long    $FFFF_FFFF, 0, $2000_0000
+                long    1, 0, $2000_0000
+                long    $7FFF_FFFF, $7FFF_FFFF, 0
+                long    $5A82_7999, $5A82_7999, $2000_0000
+                long    1000, 0, 0                                      ' QVECTOR: x, y, 0
+                long    0, 1000, 0
+                long    -1000, 0, 0
+                long    0, -1000, 0
+                long    1000, 1000, 0
+                long    -1000, -1000, 0
+                long    300, 400, 0
+                long    0, 0, 0
+                long    $7FFF_FFFF, $7FFF_FFFF, 0
+                long    $8000_0000, $8000_0000, 0
+                long    $8000_0000, 0, 0
+                long    $7FFF_FFFF, $FFFF_FFFF, 0
+                long    1 << 4, 0, 0                                    ' QLOG: D, 0, 0
+                long    1 << 8, 0, 0
+                long    1 << 16, 0, 0
+                long    1 << 24, 0, 0
+                long    1 << 31, 0, 0
+                long    0, 0, 0
+                long    $FFFF_FFFF, 0, 0
+                long    $FFFF_FFFE, 0, 0
+                long    1, 0, 0
+                long    2, 0, 0
+                long    3, 0, 0
+                long    $8000_0001, 0, 0
+                long    4 << 27, 0, 0                                   ' QEXP: D, 0, 0
+                long    8 << 27, 0, 0
+                long    16 << 27, 0, 0
+                long    24 << 27, 0, 0
+                long    31 << 27, 0, 0
+                long    0, 0, 0
+                long    $FFFF_FFFF, 0, 0
+                long    $FFFF_FFFE, 0, 0
+                long    1, 0, 0
+                long    $07FF_FFFF, 0, 0
+                long    $F800_0001, 0, 0
+                long    $0800_0000, 0, 0
+
+DAT ' ---- the exact values: whole part, modulo 2^32 (see THE EXACT VALUES) ----
+tabI                                                                    ' QROTATE: X, Y
+                long    $7FFFFFFF, $00000000, $7641AF3B, $30FBC54C, $5A827999, $5A827999, $30FBC54C, $7641AF3B
+                long    $00000000, $7FFFFFFF, $CF043AB3, $7641AF3B, $A57D8666, $5A827999, $89BE50C4, $30FBC54C
+                long    $80000001, $00000000, $89BE50C4, $CF043AB3, $A57D8666, $A57D8666, $CF043AB3, $89BE50C4
+                long    $00000000, $80000001, $30FBC54C, $89BE50C4, $5A827999, $A57D8666, $7641AF3B, $CF043AB3
+                long    $10000000, $00000000, $0EC835E7, $061F78A9, $0B504F33, $0B504F33, $061F78A9, $0EC835E7
+                long    $00000000, $10000000, $F9E08756, $0EC835E7, $F4AFB0CC, $0B504F33, $F137CA18, $061F78A9
+                long    $F0000000, $00000000, $F137CA18, $F9E08756, $F4AFB0CC, $F4AFB0CC, $F9E08756, $F137CA18
+                long    $00000000, $F0000000, $061F78A9, $F137CA18, $0B504F33, $F4AFB0CC, $0EC835E7, $F9E08756
+                long    $00100000, $00000000, $000EC835, $00061F78, $000B504F, $000B504F, $00061F78, $000EC835
+                long    $00000000, $00100000, $FFF9E087, $000EC835, $FFF4AFB0, $000B504F, $FFF137CA, $00061F78
+                long    $FFF00000, $00000000, $FFF137CA, $FFF9E087, $FFF4AFB0, $FFF4AFB0, $FFF9E087, $FFF137CA
+                long    $00000000, $FFF00000, $00061F78, $FFF137CA, $000B504F, $FFF4AFB0, $000EC835, $FFF9E087
+                long    $00001000, $00000000, $00000EC8, $0000061F, $00000B50, $00000B50, $0000061F, $00000EC8
+                long    $00000000, $00001000, $FFFFF9E0, $00000EC8, $FFFFF4AF, $00000B50, $FFFFF137, $0000061F
+                long    $FFFFF000, $00000000, $FFFFF137, $FFFFF9E0, $FFFFF4AF, $FFFFF4AF, $FFFFF9E0, $FFFFF137
+                long    $00000000, $FFFFF000, $0000061F, $FFFFF137, $00000B50, $FFFFF4AF, $00000EC8, $FFFFF9E0
+                long    $00000064, $00000000, $0000005C, $00000026, $00000046, $00000046, $00000026, $0000005C
+                long    $00000000, $00000064, $FFFFFFD9, $0000005C, $FFFFFFB9, $00000046, $FFFFFFA3, $00000026
+                long    $FFFFFF9C, $00000000, $FFFFFFA3, $FFFFFFD9, $FFFFFFB9, $FFFFFFB9, $FFFFFFD9, $FFFFFFA3
+                long    $00000000, $FFFFFF9C, $00000026, $FFFFFFA3, $00000046, $FFFFFFB9, $0000005C, $FFFFFFD9
+                long    $3012E408, $243FBCF6, $FFFDB234, $FF95739A, $0036E9F1, $0016BA40, $FFFEC28E, $FFFE0FC6
+                long    $0000064E, $FFFFB534, $000000B6, $FFFFFF68, $00000005, $FFFFFFD3, $FFFFFFFF, $00000004
+                long    $BF1AC652, $2777B457, $0060CF37, $FF6E134C, $0025A869, $FFE6B14A, $FFFF3239, $00044D2A
+                long    $00000402, $FFFFF35C, $FFFFFFF4, $000001C0, $0000001A, $FFFFFFC0, $00000000, $FFFFFFFE
+                long    $350C3365, $FF91D057, $02E2042A, $006D12A8, $0000A110, $0011CC0D, $00014906, $FFFD6AAD
+                long    $0000036E, $FFFFD9AF, $FFFFFF0B, $000003F5, $00000006, $FFFFFFD0, $FFFFFFFF, $FFFFFFFD
+                long    $1E1E5518, $CE9C4930, $FF293602, $00DBB1B5, $FFD3ABF9, $FFF199C4, $00025AFE, $0002BB46
+                long    $FFFFE85E, $FFFFDB9C, $000001F6, $FFFFFDD4, $00000013, $FFFFFFDE, $00000001, $FFFFFFFD
+                long    $BE88B2A9, $1BA35436, $FEEB8BC1, $FD50A247, $FFE5C8D8, $00140D8F, $FFFF253A, $00007140
+                long    $00001126, $00005436, $00000189, $000002BF, $FFFFFFF4, $00000040, $FFFFFFFE, $FFFFFFFF
+                long    $EFE9D65B, $FC9FD467, $FD2B0C1E, $FEED8C50, $00007DD7, $FFEDF57D, $FFFF4C36, $00023198
+                long    $00001F6F, $000015E7, $FFFFFE57, $FFFFFF61, $00000026, $0000000F, $00000003, $FFFFFFFF
+                long    $20869F08, $014A1562, $0198FA84, $FC4B0A57, $004C2B28, $000F43FB, $0001D387, $000197AB
+                long    $FFFFE66F, $FFFFF84F, $FFFFFE05, $00000197, $0000003C, $FFFFFFE9, $00000000, $FFFFFFFD
+                long    $0D138BC9, $E4479405, $0158B1A0, $036F2E40, $00185B9A, $FFE98FD6, $0002F3B1, $FFFFAD06
+                long    $000024AD, $FFFFFF54, $00000123, $FFFFFD26, $00000023, $00000026, $FFFFFFFF, $FFFFFFFE
+                                                                        ' QVECTOR: length, angle
+                long    $55555554, $00000000, $5F67D33C, $12E4051D, $78ADF776, $20000000, $5F67D33C, $2D1BFAE2
+                long    $55555554, $40000000, $5F67D33C, $52E4051D, $78ADF776, $60000000, $5F67D33C, $6D1BFAE2
+                long    $55555554, $80000000, $5F67D33C, $92E4051D, $78ADF776, $A0000000, $5F67D33C, $AD1BFAE2
+                long    $55555554, $C0000000, $5F67D33C, $D2E4051D, $78ADF776, $E0000000, $5F67D33C, $ED1BFAE2
+                long    $10000000, $00000000, $11E3779B, $12E4051D, $16A09E66, $20000000, $11E3779B, $2D1BFAE2
+                long    $10000000, $40000000, $11E3779B, $52E4051D, $16A09E66, $60000000, $11E3779B, $6D1BFAE2
+                long    $10000000, $80000000, $11E3779B, $92E4051D, $16A09E66, $A0000000, $11E3779B, $AD1BFAE2
+                long    $10000000, $C0000000, $11E3779B, $D2E4051D, $16A09E66, $E0000000, $11E3779B, $ED1BFAE2
+                long    $00100000, $00000000, $0011E377, $12E4051D, $0016A09E, $20000000, $0011E377, $2D1BFAE2
+                long    $00100000, $40000000, $0011E377, $52E4051D, $0016A09E, $60000000, $0011E377, $6D1BFAE2
+                long    $00100000, $80000000, $0011E377, $92E4051D, $0016A09E, $A0000000, $0011E377, $AD1BFAE2
+                long    $00100000, $C0000000, $0011E377, $D2E4051D, $0016A09E, $E0000000, $0011E377, $ED1BFAE2
+                long    $00001000, $00000000, $000011E3, $12E4051D, $000016A0, $20000000, $000011E3, $2D1BFAE2
+                long    $00001000, $40000000, $000011E3, $52E4051D, $000016A0, $60000000, $000011E3, $6D1BFAE2
+                long    $00001000, $80000000, $000011E3, $92E4051D, $000016A0, $A0000000, $000011E3, $AD1BFAE2
+                long    $00001000, $C0000000, $000011E3, $D2E4051D, $000016A0, $E0000000, $000011E3, $ED1BFAE2
+                long    $00000064, $00000000, $0000006F, $12E4051D, $0000008D, $20000000, $0000006F, $2D1BFAE2
+                long    $00000064, $40000000, $0000006F, $52E4051D, $0000008D, $60000000, $0000006F, $6D1BFAE2
+                long    $00000064, $80000000, $0000006F, $92E4051D, $0000008D, $A0000000, $0000006F, $AD1BFAE2
+                long    $00000064, $C0000000, $0000006F, $D2E4051D, $0000008D, $E0000000, $0000006F, $ED1BFAE2
+                long    $00000002, $00000000, $00000002, $12E4051D, $00000002, $20000000, $00000002, $2D1BFAE2
+                long    $00000002, $40000000, $00000002, $52E4051D, $00000002, $60000000, $00000002, $6D1BFAE2
+                long    $00000002, $80000000, $00000002, $92E4051D, $00000002, $A0000000, $00000002, $AD1BFAE2
+                long    $00000002, $C0000000, $00000002, $D2E4051D, $00000002, $E0000000, $00000002, $ED1BFAE2
+                long    $2B88FC24, $F0C1EDA5, $03DDDF73, $007FA72B, $000D4C4A, $89FFBB23, $00022F5C, $81C21215
+                long    $00003968, $9CD6B1F7, $000000DB, $F57A54E6, $00000040, $176E38B8, $00000002, $40000000
+                long    $3B7FF0F4, $3B085812, $008F4555, $E798BFBE, $004C81B0, $99E11D35, $0003CDC4, $00F9B0D4
+                long    $00002D74, $6882FC66, $000002E7, $558A133F, $00000005, $9A37F5C4, $00000005, $A5C80A3B
+                long    $2350571B, $8DBBB629, $0245A323, $41894E59, $002D19AE, $32DF6CAF, $0004239F, $A72E0340
+                long    $00003525, $356A434D, $000003F8, $363413C2, $00000020, $925329B5, $00000001, $A0000000
+                long    $4282DE0B, $F222C69F, $043B7192, $60BF31D3, $0026077C, $34E2D7EE, $00044FA0, $5318A35F
+                long    $00003607, $45FE1C4B, $00000355, $C7FA2135, $00000048, $E198D330, $00000005, $9A37F5C4
+                long    $2C93DF88, $DB20E440, $046CA1BC, $9798011B, $0034E7A0, $E18FB7A5, $00026DEF, $886364E8
+                long    $00005053, $63488964, $00000168, $4FC146A9, $0000003C, $A0000000, $00000004, $E0000000
+                long    $4702E394, $68D443C7, $04A95080, $1C1D9A90, $00271939, $869215E9, $00036B07, $26CBCD90
+                long    $00003CB6, $D367C5F9, $00000464, $9E1A4D0D, $0000003B, $29BF46AE, $00000003, $00000000
+                long    $1893216E, $C17E8674, $0462280A, $619A7E68, $0030307E, $37C82392, $000281B5, $D5837317
+                long    $00001D6C, $DBDEAFBD, $000000F4, $FF2A4AEA, $00000045, $5193AC3C, $00000003, $57F516F1
+                long    $177C5DB3, $26949405, $03DAF886, $5F5C39FD, $0028006A, $772D38CA, $00035020, $B7164478
+                long    $00003617, $7A614A80, $0000037F, $A9B5536C, $0000000D, $6D1BFAE2, $00000003, $A80AE90E
+                                                                        ' QLOG
+                long    $00000000, $00000000, $00000000, $00000000, $08000000, $08000000, $0CAE00D1, $0CAE00D1
+                long    $10000000, $12934F09, $14AE00D1, $1675767F, $18000000, $1BACEA7C, $1D9A8023, $1F414FDB
+                long    $20000000, $23ACEA7C, $259A8023, $27414FDB, $28000000, $2BACEA7C, $2D9A8023, $2F414FDB
+                long    $30000000, $33ACEA7C, $359A8023, $37414FDB, $38000000, $3BACEA7C, $3D9A8023, $3F414FDB
+                long    $40000000, $43ACEA7C, $459A8023, $47414FDB, $48000000, $4BACEA7C, $4D9A8023, $4F414FDB
+                long    $50000000, $53ACEA7C, $559A8023, $57414FDB, $58000000, $5BACEA7C, $5D9A8023, $5F414FDB
+                long    $60000000, $63ACEA7C, $659A8023, $67414FDB, $68000000, $6BACEA7C, $6D9A8023, $6F414FDB
+                long    $70000000, $73ACEA7C, $759A8023, $77414FDB, $78000000, $7BACEA7C, $7D9A8023, $7F414FDB
+                long    $80000000, $83ACEA7C, $859A8023, $87414FDB, $88000000, $8BACEA7C, $8D9A8023, $8F414FDB
+                long    $90000000, $93ACEA7C, $959A8023, $97414FDB, $98000000, $9BACEA7C, $9D9A8023, $9F414FDB
+                long    $A0000000, $A3ACEA7C, $A59A8023, $A7414FDB, $A8000000, $ABACEA7C, $AD9A8023, $AF414FDB
+                long    $B0000000, $B3ACEA7C, $B59A8023, $B7414FDB, $B8000000, $BBACEA7C, $BD9A8023, $BF414FDB
+                long    $C0000000, $C3ACEA7C, $C59A8023, $C7414FDB, $C8000000, $CBACEA7C, $CD9A8023, $CF414FDB
+                long    $D0000000, $D3ACEA7C, $D59A8023, $D7414FDB, $D8000000, $DBACEA7C, $DD9A8023, $DF414FDB
+                long    $E0000000, $E3ACEA7C, $E59A8023, $E7414FDB, $E8000000, $EBACEA7C, $ED9A8023, $EF414FDB
+                long    $F0000000, $F3ACEA7C, $F59A8023, $F7414FDB, $F8000000, $FBACEA7C, $FD9A8023, $FF414FDB
+                long    $FC34BE23, $F2E13893, $EC002F27, $E3F5F946, $DA4C38EA, $D7FAE5F4, $C9649683, $C253E75E
+                long    $BD3DD0F3, $B5BA390A, $ADBDED98, $A0019267, $9F962764, $96C97AA1, $8CD8BBAE, $85FB4E40
+                long    $7BA0E413, $73F82683, $6F225F7E, $60F792FF, $5C1F24DD, $562F639B, $4E92FE3C, $47289637
+                long    $3BDEDACE, $37B9ED1C, $2CAE00D1, $21FBC16B, $1A934F09, $10000000, $0CAE00D1, $00000000
+                long    $FD9D2A49, $F7C6ED0B, $E90B6BAF, $E22A73CA, $DDB1F99E, $D0AE88FE, $CA97971F, $C5C9AF29
+                long    $BC6EFA1B, $B1F1A840, $AF07127D, $A318C38F, $9D9CEC77, $97B34E34, $8C6DA603, $80B1AE4C
+                long    $7EE76CCE, $726A321C, $6DC5AFAA, $63F2642B, $5CA3678A, $572708D9, $4A7C228D, $4371911B
+                long    $39FBC16B, $3772266A, $29ACF5E2, $23ACEA7C, $1D9A8023, $14AE00D1, $0CAE00D1, $00000000
+                                                                        ' QEXP
+                long    $00000001, $00000001, $00000001, $00000001, $00000002, $00000002, $00000003, $00000003
+                long    $00000004, $00000005, $00000006, $00000007, $00000008, $0000000A, $0000000C, $0000000E
+                long    $00000010, $00000014, $00000018, $0000001D, $00000020, $00000029, $00000031, $0000003A
+                long    $00000040, $00000052, $00000062, $00000075, $00000080, $000000A5, $000000C5, $000000EA
+                long    $00000100, $0000014B, $0000018A, $000001D5, $00000200, $00000297, $00000315, $000003AB
+                long    $00000400, $0000052F, $0000062B, $00000756, $00000800, $00000A5F, $00000C56, $00000EAC
+                long    $00001000, $000014BF, $000018AC, $00001D58, $00002000, $0000297F, $00003159, $00003AB0
+                long    $00004000, $000052FF, $000062B3, $00007560, $00008000, $0000A5FE, $0000C567, $0000EAC0
+                long    $00010000, $00014BFD, $00018ACE, $0001D581, $00020000, $000297FB, $0003159C, $0003AB03
+                long    $00040000, $00052FF6, $00062B39, $00075606, $00080000, $000A5FED, $000C5672, $000EAC0C
+                long    $00100000, $0014BFDA, $0018ACE5, $001D5818, $00200000, $00297FB5, $003159CA, $003AB031
+                long    $00400000, $0052FF6B, $0062B395, $00756063, $00800000, $00A5FED6, $00C5672A, $00EAC0C6
+                long    $01000000, $014BFDAD, $018ACE54, $01D5818D, $02000000, $0297FB5A, $03159CA8, $03AB031B
+                long    $04000000, $052FF6B5, $062B3950, $07560637, $08000000, $0A5FED6A, $0C5672A1, $0EAC0C6E
+                long    $10000000, $14BFDAD5, $18ACE542, $1D5818DC, $20000000, $297FB5AA, $3159CA84, $3AB031B9
+                long    $40000000, $52FF6B54, $62B39508, $75606373, $80000000, $A5FED6A9, $C5672A11, $EAC0C6E7
+                long    $00000001, $00000002, $00000007, $0000000F, $00000013, $00000027, $00000051, $000000A9
+                long    $00000129, $000002CE, $00000541, $0000099F, $00001184, $00002F12, $00004D86, $0000D5DE
+                long    $0001D241, $00038429, $0006CCB3, $000DE543, $00196B77, $002B2C6B, $005C8A09, $00911F65
+                long    $01F7A156, $02E88ED8, $063460DB, $0A0F421D, $135B7D22, $3E643066, $61AA68FE, $9910435C
+                long    $00000001, $00000002, $00000004, $00000008, $00000010, $00000028, $00000065, $00000086
+                long    $000001BA, $00000215, $000004B3, $00000D4D, $00001DD1, $00002E48, $00005EED, $0000F6AC
+                long    $00011F0E, $00023BD9, $0004088B, $000AFDED, $001BF0EE, $0039AD05, $005E8D8E, $009CB37A
+                long    $0138C259, $027E5175, $04A8A9C5, $08CA9A8A, $13A3A1E4, $26EAF959, $57F3D52B, $AE723D49
+
+DAT ' ---- the exact values: ten-thousandths, 0..9999, in tabI's order ----
+tabF                                                                    ' QROTATE
+                word    0, 0, 8660, 9819, 2809, 2809, 9819, 8660, 0, 0, 181, 8660, 7191, 2809, 1340, 9819
+                word    0, 0, 1340, 181, 7191, 7191, 181, 1340, 0, 0, 9819, 1340, 2809, 7191, 8660, 181
+                word    0, 0, 5987, 6706, 2485, 2485, 6706, 5987, 0, 0, 3294, 5987, 7515, 2485, 4013, 6706
+                word    0, 0, 4013, 3294, 7515, 7515, 3294, 4013, 0, 0, 6706, 4013, 2485, 7515, 5987, 3294
+                word    0, 0, 9047, 6628, 2002, 2002, 6628, 9047, 0, 0, 3372, 9047, 7998, 2002, 953, 6628
+                word    0, 0, 953, 3372, 7998, 7998, 3372, 953, 0, 0, 6628, 953, 2002, 7998, 9047, 3372
+                word    0, 0, 2106, 4713, 3094, 3094, 4713, 2106, 0, 0, 5287, 2106, 6906, 3094, 7894, 4713
+                word    0, 0, 7894, 5287, 6906, 6906, 5287, 7894, 0, 0, 4713, 7894, 3094, 6906, 2106, 5287
+                word    0, 0, 3880, 2683, 7107, 7107, 2683, 3880, 0, 0, 7317, 3880, 2893, 7107, 6120, 2683
+                word    0, 0, 6120, 7317, 2893, 2893, 7317, 6120, 0, 0, 2683, 6120, 7107, 2893, 3880, 7317
+                word    2668, 893, 2310, 5623, 8859, 529, 7228, 7809, 7488, 1559, 8154, 7667, 2846, 4010, 7147, 1132
+                word    1253, 9252, 5238, 7299, 9696, 7035, 2813, 9604, 9952, 3044, 5654, 7552, 4203, 1332, 4106, 6467
+                word    4708, 7078, 4613, 2742, 4520, 2700, 2159, 1076, 2212, 2272, 8091, 9999, 6971, 6698, 4302, 8378
+                word    142, 6977, 1853, 6573, 6604, 705, 7481, 9935, 1862, 1037, 5395, 90, 5027, 6437, 1629, 4217
+                word    3224, 8325, 5830, 5247, 1138, 9932, 4747, 2890, 8447, 1524, 3613, 3889, 5725, 8646, 8084, 2383
+                word    1381, 4332, 1842, 8726, 2716, 6823, 3319, 2642, 9280, 8448, 9255, 8518, 830, 8014, 761, 2670
+                word    2659, 5403, 186, 6350, 7609, 750, 9111, 880, 785, 3115, 7164, 3511, 4677, 946, 2707, 7804
+                word    5344, 1094, 5118, 5713, 9930, 9439, 9404, 4321, 8644, 8385, 7162, 8843, 5650, 6152, 2343, 8110
+                                                                        ' QVECTOR
+                word    0, 0, 3417, 6170, 984, 0, 3417, 3830, 0, 0, 3417, 6170, 984, 0, 3417, 3830
+                word    0, 0, 3417, 6170, 984, 0, 3417, 3830, 0, 0, 3417, 6170, 984, 0, 3417, 3830
+                word    0, 0, 5936, 6170, 4970, 0, 5936, 3830, 0, 0, 5936, 6170, 4970, 0, 5936, 3830
+                word    0, 0, 5936, 6170, 4970, 0, 5936, 3830, 0, 0, 5936, 6170, 4970, 0, 5936, 3830
+                word    0, 0, 6078, 6170, 4004, 0, 6078, 3830, 0, 0, 6078, 6170, 4004, 0, 6078, 3830
+                word    0, 0, 6078, 6170, 4004, 0, 6078, 3830, 0, 0, 6078, 6170, 4004, 0, 6078, 3830
+                word    0, 0, 4672, 6170, 6188, 0, 4672, 3830, 0, 0, 4672, 6170, 6188, 0, 4672, 3830
+                word    0, 0, 4672, 6170, 6188, 0, 4672, 3830, 0, 0, 4672, 6170, 6188, 0, 4672, 3830
+                word    0, 0, 8034, 6170, 4214, 0, 8034, 3830, 0, 0, 8034, 6170, 4214, 0, 8034, 3830
+                word    0, 0, 8034, 6170, 4214, 0, 8034, 3830, 0, 0, 8034, 6170, 4214, 0, 8034, 3830
+                word    0, 0, 2361, 6170, 8284, 0, 2361, 3830, 0, 0, 2361, 6170, 8284, 0, 2361, 3830
+                word    0, 0, 2361, 6170, 8284, 0, 2361, 3830, 0, 0, 2361, 6170, 8284, 0, 2361, 3830
+                word    9009, 6951, 3173, 2234, 2497, 6103, 2894, 1172, 1757, 4480, 2715, 1966, 3506, 2073, 0, 0
+                word    175, 9641, 6700, 5107, 1981, 9228, 4248, 3189, 7171, 3903, 4978, 2039, 0, 7660, 0, 2340
+                word    6904, 2001, 4142, 2545, 5694, 243, 7419, 3750, 5586, 6830, 2347, 7239, 2025, 8512, 4142, 0
+                word    8716, 1704, 1745, 7554, 8796, 6975, 9951, 6025, 3359, 1958, 3024, 9297, 1803, 4327, 0, 7660
+                word    6649, 9779, 851, 7280, 7611, 4731, 3570, 471, 6384, 2707, 6272, 693, 8112, 0, 2426, 0
+                word    3574, 3697, 9172, 2814, 9676, 6741, 646, 4566, 8069, 4194, 1041, 5079, 6825, 5558, 0, 0
+                word    2130, 1679, 5329, 9970, 9524, 6824, 5746, 6204, 5855, 3055, 512, 9973, 3542, 5387, 6056, 7337
+                word    3201, 3580, 1986, 2181, 7565, 3223, 4898, 2076, 5222, 7953, 7572, 4192, 4164, 3830, 6056, 2663
+                                                                        ' QLOG
+                word    0, 0, 0, 0, 0, 0, 8120, 8120, 0, 4752, 8120, 3282, 0, 249, 5699, 2871
+                word    0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871
+                word    0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871
+                word    0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871
+                word    0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871
+                word    0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871
+                word    0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871
+                word    0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871, 0, 249, 5699, 2871
+                word    6211, 9606, 7004, 6207, 7828, 5873, 9908, 2235, 8622, 9798, 2497, 6431, 2394, 1277, 3441, 9144
+                word    2170, 7280, 5134, 1663, 711, 7536, 7896, 1652, 3950, 4255, 8120, 5631, 4752, 0, 8120, 0
+                word    70, 8591, 9390, 3830, 6089, 3660, 6147, 4372, 7314, 9724, 2068, 5711, 1234, 5028, 5599, 2842
+                word    8750, 8626, 6910, 5042, 923, 2629, 8421, 4964, 5631, 8125, 8567, 249, 5699, 8120, 8120, 0
+                                                                        ' QEXP
+                word    0, 2968, 5422, 8340, 0, 5937, 844, 6680, 0, 1874, 1688, 3360, 0, 3747, 3377, 6721
+                word    0, 7494, 6754, 3441, 0, 4989, 3507, 6883, 0, 9977, 7015, 3765, 0, 9955, 4030, 7530
+                word    0, 9909, 8060, 5061, 0, 9819, 6119, 121, 0, 9637, 2239, 243, 0, 9274, 4478, 486
+                word    0, 8548, 8955, 971, 0, 7096, 7911, 1942, 0, 4193, 5822, 3885, 0, 8385, 1643, 7770
+                word    0, 6771, 3287, 5540, 0, 3541, 6573, 1079, 0, 7082, 3146, 2158, 0, 4164, 6292, 4316
+                word    0, 8329, 2585, 8632, 0, 6657, 5169, 7264, 0, 3314, 339, 4529, 0, 6629, 677, 9057
+                word    0, 3257, 1354, 8114, 0, 6514, 2708, 6229, 0, 3029, 5416, 2457, 0, 6058, 833, 4915
+                word    0, 2116, 1665, 9830, 0, 4232, 3330, 9660, 0, 8463, 6661, 9319, 0, 6926, 3321, 8638
+                word    7, 5044, 4998, 8556, 5605, 6022, 5583, 2939, 670, 7340, 6439, 529, 6957, 7346, 2, 8400
+                word    820, 9614, 5137, 2445, 6936, 566, 1544, 2149, 177, 1649, 3326, 6050, 3328, 6328, 9478, 7586
+                word    6992, 7382, 7325, 9376, 8479, 9042, 4799, 1394, 3670, 1718, 1488, 4697, 7638, 9773, 451, 6607
+                word    2040, 8008, 7621, 6214, 1923, 9090, 6883, 6431, 3273, 8565, 5048, 8874, 8171, 9535, 8314, 8680
+tabEnd
+fracs           byte    0, 3, 5, 7                                      ' the grid's fractions of the log, eighths
+unitK           byte    4, 8, 16, 24, 31                                ' + leg cases 0..4 of QLOG and QEXP
+hexDig          byte    "0123456789ABCDEF"
+
+{ ENGINE -- reads its parameters, then for each point: the arguments x, y, a; the command; GETQX, GETQY (QLOG, QEXP:
+  GETQX, and 0 for the second long); after QMT_WAIT clocks, a poll of the empty-read flag, counted; the results to its
+  list.  After the last point one read is made with nothing pending, and polled.  Then the count and that poll, then
+  the done flag, always the last write.  No pin; no debug(); no hub FIFO; one command in the solver at a time.
+}
+DAT             org     0               ' ---- Engine ----
+eng             mov     e_p, ptra
+                add     e_p, #4
+                setq    #BK_PARAMS - 1
+                rdlong  e_op, e_p               ' e_op, e_n, e_arg, e_res
+                mov     e_qmt, #0
+                pollqmt                 wc      ' clear the flag
+e_lp            setq    #ARG_N - 1
+                rdlong  e_x, e_arg              ' e_x, e_y, e_a
+                add     e_arg, #ARG_N * 4
+                mov     e_rx, #0
+                mov     e_ry, #0
+                cmp     e_op, #OP_ROT   wz
+        if_z    jmp     #e_rot
+                cmp     e_op, #OP_VEC   wz
+        if_z    jmp     #e_vec
+                cmp     e_op, #OP_LOG   wz
+        if_z    jmp     #e_log
+                qexp    e_x
+                getqx   e_rx
+                jmp     #e_out
+e_log           qlog    e_x
+                getqx   e_rx
+                jmp     #e_out
+e_vec           qvector e_x, e_y
+                getqx   e_rx
+                getqy   e_ry
+                jmp     #e_out
+e_rot           setq    e_y                     ' y, also when it is 0 (SD:3364-3367)
+                qrotate e_x, e_a
+                getqx   e_rx
+                getqy   e_ry
+e_out           waitx   #QMT_WAIT
+                pollqmt                 wc
+        if_c    add     e_qmt, #1               ' a read found nothing pending
+                setq    #RES_N - 1
+                wrlong  e_rx, e_res             ' e_rx, e_ry
+                add     e_res, #RES_N * 4
+                djnz    e_n, #e_lp
+                qmul    #2, #3                  ' EF-117's empty read, made on purpose
+                getqx   e_x
+                getqx   e_x
+                waitx   #QMT_WAIT
+                pollqmt                 wc
+                wrc     e_seen
+                mov     e_p, ptra
+                add     e_p, #BK_QMT * 4
+                setq    #1
+                wrlong  e_qmt, e_p              ' e_qmt, e_seen
+                wrlong  #ENGINE_DONE, ptra
+                cogid   e_p
+                cogstop e_p
+
+e_p             res     1
+e_op            res     1                       ' the parameters, in BK_* order from BK_OP
+e_n             res     1
+e_arg           res     1
+e_res           res     1
+e_x             res     1                       ' the arguments
+e_y             res     1
+e_a             res     1
+e_rx            res     1                       ' the results
+e_ry            res     1
+e_qmt           res     1                       ' the report, in BK_* order from BK_QMT
+e_seen          res     1
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

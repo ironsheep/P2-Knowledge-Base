@@ -1,0 +1,1439 @@
+'' =============================================================================
+''
+''   File....... test-bv-34-wait-release.spin2
+''   Purpose.... How many clocks pass from an event to the instruction after the wait for it, on SILICON: WAITSE1 and
+''               WAITPAT on an edge of P4, WAITATN on another cog's COGATN, WAITXFI on a streamer command's finish;
+''               with the event arriving during the wait, near its start, and already set when it starts.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  SD:2082 says a WAITxxx waits for its event flag, clears it and resumes, and CSV:313-325 give each "2+" clocks.  No
+  sentence gives the clocks from the event to the next instruction.  EF-284 measured WAITCT2 (the GETCT after it reads
+  the target + 4).  The concern (the row's "why"): code that hands off between cogs, or answers a pin edge, has to
+  budget the clocks after the wait.
+  The instructions under test: WAITSE1 (SETSE1 on P4 rising and on P4 falling), WAITPAT (SETPAT, == , true when P4 is
+  high and true when P4 is low), WAITATN, WAITXFI; each after a SETQ timeout and plain.
+
+  WHAT IS ALREADY HELD, AND WHAT IS NEW HERE.  Two entries hold part of the answer as a control, at one placement:
+    EF-176  its control's log reads GETCT, COGATN, the other cog's WAITATN, GETCT = 6 clocks, 32 of 32 legs: 4 from
+            the COGATN's start.  Not swept against the wait's start or the CT phase; never with the flag already set.
+    EF-323  the GETCT after a WAITXFI reads count x period + 10 from the GETCT before the XINIT: + 8 from the XINIT's
+            start.  Its *not tested* names the absolute clocks: when the flag itself came was not measured.
+    New for both: every start of the wait against the event, one clock at a time, at all 8 CT phases; the clock at
+    which the flag can first be read; an event already set.  For WAITSE1 and WAITPAT no held reading times a release.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-205  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:261)
+    F-659     engineering/operations/P2KB-CORRECTION-FINDINGS.md: the served "not documented as a clock count"
+    EF-020, EF-035, EF-057, EF-105, EF-176, EF-193, EF-194, EF-204, EF-205, EF-217, EF-284, EF-319, EF-323, EF-327,
+    EF-363    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+    No E- or G- id names this question.
+
+  THE MEASURE.  All clocks are CT.  A GETCT that reads c is taken as starting at c, so the next instruction starts at
+  c + 2 (EF-035).  In each trial:
+      A  the start of the ACTION     the sender cog's DRVH, DRVL or COGATN (its stamp + 2); the waiter's own XINIT
+                                     (its stamp + 2); for WAITCT2 the target itself
+      E  the start of the OP         the waiter's WAITxxx, or POLLxxx, or TESTP (its stamp + 4)
+      e  the GETCT right after the OP
+      x = E - A   where the OP starts against the action, swept over 49 values one clock apart
+      r = e - A   THE ANSWER while the wait is waiting: action's start to the next instruction's start
+      q = e - E = r - x   the OP's own clocks: 2 when it does not wait
+  WHAT r CONTAINS.  The action instruction's own 2 clocks; for a pin, the output delay (SD:1987: the pin starts to
+  change 3 clocks after the instruction, so 5 after its start) and the input delay to the event logic (no source
+  gives it); for COGATN the strobe; for XINIT the whole command; the flag being set; the release.  e's own GETCT is
+  not in it.
+  THE REFERENCE that takes most of that out: a POLLxxx in the wait's place, the same sweep.
+      F = the least x at which the POLL reads the flag: the first clock at which any instruction can see it
+      r - F = 2 when the wait ends as a POLL started on that clock would; r - F - 2 = clocks the wait adds.
+  F is measured by the POLL, never by the wait, so it is also the streamer's finish as far as this rig can know it:
+  no source gives the finish's clock against XINIT (SD:1401 gives the count only), so for WAITXFI r less the count x
+  period is a relative figure.  For P4 a TESTP row gives the clock at which TESTP first reads the new level.
+
+  THE SWEEP, AND WHAT IT MOVES.  Trial i has the CT target T_i = T0 + 2001 i, T0 mod 8 = 0, so T_i mod 8 = i mod 8.
+  Both cogs do ADDCT1, WAITCT1 on T_i, WAITX, GETCT; no hub instruction lies between that and the stamp e, so no
+  turn of the hub can take up a step.  Pin and ATN rows: the wait starts at T_i + 70, the action at one of 49 places,
+  x = +24 down to -24.  WAITCT2: the target moves the same way.  WAITXFI: the XINIT is fixed at T_i + 6 and the wait's
+  start moves, x = 40 to 88 (the command is 63 to 65 clocks).  49 x 8 = 392 trials cover each x at each CT phase once.
+  Every trial's x is computed from the stamps of that trial and must be the one commanded.
+      twin          (x - 1 at the next CT phase of the event): the event one clock later, the wait's start unmoved
+      release twin  (x + 1): the wait's start one clock later, the event unmoved
+      Both are cells of the same row.  "FIXED" needs r equal in every cell, so it needs both twins to agree with every
+      cell they belong to: e then steps 1 with the event and 0 with the wait's start.
+  CELLS of a wait row, by that kind's own POLL row:
+      WAITING   x <= F - 8: the wait began 8 clocks or more before the flag could first be read (the margin)
+      NEAR      F - 8 < x < F: the flag comes 1 to 7 clocks after the wait's start
+      SET       x >= F: a POLL started there reads the flag, so it is set when the wait begins
+
+  ROWS  per kind, 4 runs each, in fresh cogs:
+      PAD    TESTP P4 (the two SE1 kinds only)     POLL   POLLxxx WC
+      SETQ   SETQ T_i + 400, WAITxxx WC            PLAIN  NOP, WAITxxx (no timeout armed)
+      NEVER  the SETQ form with no event: the sender's action is the same instruction with no effect (DRVL on a pin
+             already low, DRVH on one already high, COGATN #0); the command is perpetual (SD:1403); CT2 is 2^30 away
+    Kinds: WAITCT2 | WAITSE1 P4 rises, falls | WAITPAT true at P4 high, at P4 low | WAITATN | WAITXFI after 64 and 65
+    rollovers at 1 clock each ($8000_0000), 21 at 3 ($2AAA_AAAB) and 16 at 4 ($2000_0000), no pin and no DAC.
+    The four runs use the cog pairs (sender, waiter) 1,2 | 2,1 | 3,6 | 6,3.
+  STALE EVENTS.  The flags may hold an event from the cog's start or the last trial.  500 clocks before T_i: P4 is
+    back at its old level; SETSE1, SETPAT or ADDCT2 (each clears its flag); one POLLxxx takes what is left; 16 clocks
+    later a second POLLxxx must read clear, in every trial.  The XINIT #0,#0 that ends each trial may leave XFI set,
+    as an XSTOP does (EF-327); that POLL takes it, and the trial's own XINIT clears XFI again (SD:2181).
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS, per kind, for the PLAIN and the SETQ form
+    FIXED <r>        r is one number in every WAITING cell: every x, CT phase and run (so in twin and release twin).
+    VARIES lo..hi    more than one number, the same map of cells in all 4 runs; the counts, and r by phase and by x,
+                     say with what it varies.
+    MISSED           a wait whose event came ended by its timeout: an event was lost.
+    MATCHES-NONE     a WAITING cell's wait ended at once (q = 2, no timeout), before the flag could be read.
+    INCONCLUSIVE     the runs' maps differ: the printed values stand, the question stays open.
+    NO VERDICT       a leg or control this kind rests on failed, an engine did not report, or a trial was off its
+                     place.  In the PLAIN form alone this can be the chip: a plain wait that missed its event ends on
+                     the next trial's (later trials are then off their place) or never (silent).  Read the SETQ form.
+    Printed beside the class, never gated on: F; r - F - 2; the NEAR cells' r; q in the SET cells; the pad figures.
+    LOG TAIL LOST    the line "--- end of report: N lines above ---" is missing or cut short in the log, or N differs
+                     from the report lines logged above it (counted from the "=== BV-34" title line on; the loader's
+                     own "Cog0  INIT" lines come before it): no line of this report is trusted; run it again.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    + leg     WAITCT2 on this same engine: r = 4 in every WAITING cell of both forms (EF-284).
+    - leg     per kind, NEVER: every wait ended with C = 1, its timeout.  So a release in the SETQ row comes from the
+              event.  WAITCT2's ends at the timeout + 3 (EF-284); the other waits' figure is printed.
+  CONTROLS    time lock: each engine's stamp less its commanded place is one number (printed) in every trial of every
+              row but PLAIN, whose own x control covers it;
+              x: every trial's x is the one commanded;  stale: the second POLL reads clear;  P4: TESTP reads the old
+              level at arming and the new one 600 clocks after T_i (NEVER: still the old one);  F: the POLL row reads
+              clear below F and set from F on, with WAITING and SET cells left on both sides;  one counter: WAITATN's
+              least and greatest r are the same with the two cogs' roles exchanged, so the two cogs' GETCTs agree
+              (SD:2040; EF-176): an offset of c would move them apart by 2c.
+  NOT EXCLUDED
+    a delay between P4's pad and the event logic (it is inside r and F both; r - F is free of it); WAITSE2..4,
+    WAITCT1, WAITCT3 and the other waits; other SETSEn sources; an edge from outside the chip, which has no DRVx in
+    it and no clock relation; WAITPAT on two or more pins or on INB; hub execution (the next instruction may need a
+    fetch); a cog with interrupts on; streamer modes other than $4000 and a finish of a buffered command; other
+    clocks and boards.  The least time between an event and the wait that still catches it is what the NEAR and SET
+    cells show, one event a trial.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                         rests on                                 a chip as its sources say reads
+    + leg, WAITCT2 r             EF-284 (with SETQ and without)           4 and 4
+    - leg, C = 1                 SD:2084; CSV:313-325; EF-020, EF-099     1 in every NEVER trial
+    - leg, WAITCT2's end         EF-284                                   timeout + 3
+    time lock                    CSV:290; EF-284, EF-319                  one number (waiter 10, sender 6)
+    x commanded                  CSV:25, :284, :290, :337                 392 of 392 a run
+    stale poll                   SD:2061, :2143, :2157, :2242             0
+    P4 levels                    SD:1987, :2005; EF-363                   old, then new
+    F, bounds under 8 apart      SD:2061, :2240, :2182, :2203; EF-193     clear, then set; COGATN 2 (EF-204, printed)
+    one counter                  SD:2040; EF-176 (legs 6 and 6)           equal
+    classes                      no source: open                          (VO-J-205 asks this)
+    printed against held values, no gate: COGATN r 4 (EF-176); XFI r less count x period 8 (EF-323); TESTP on P4's
+    rise 9 (EF-363, P8); an event already set 2 (CSV "2+"; EF-194 WAITPAT, EF-205 WAITXMT).
+
+  COVERAGE  42 rows x 4 runs x 392 trials = 65,856.  Every leg, control and class: all trials of all 4 runs.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row       + leg line   - leg line   controls line          classes line
+    R    VO-J-205  1042 (877)   1044, 1062   1055, 1057, 1065       638 (verdicts 1070, 948)
+         cells: trial 457, F 525, WAITING/NEAR/SET 551, NEVER 603; engines: waiter 1204 (slots 1288), sender 1356
+
+  RIG  (BARE BOARD, NO WIRE, NOTHING ATTACHED TO P4)
+    Pin P4 only: driven by the sender cog in the pin rows, read by the waiter, released (DIR low) at each run's end.
+    No smart pin, no lock (a -d build holds lock 15, EF-218), no hub FIFO.  Engines run in cog RAM, each with its own
+    block and table; the done flag is the last write.  Before each start cog 0 waits up to 1 ms for both cogs to be
+    stopped, and starts none that is not.  A PLAIN wait has no timeout: if its engine stays silent, cog 0 stops the
+    two cogs it started (a stopped cog's DIR reaches no pin, EF-105), prints the runs that did report, and goes on
+    with the next row.  No engine contains a debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Nothing on P4.  Compile: pnut-ts -d test-bv-34-wait-release.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 5 to 15 s (168 runs of 4 ms; cog 0 classifies 65,856 trials in Spin2, estimated from
+       BV-32's rate, not measured), a report line at least about every half second, about 140 lines.  Every engine
+       silent: 50 ms a row more.  The program ends by printing its last VERDICT line, then "--- end of report: N lines
+       above ---", then after 100 ms "=== END ===" as its last line; it then idles.  Hang limit 60 s.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.  All results are clocks.
+    5. Pins: P4.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  PIN_EV          = 4                   ' the one pin
+  RUNS            = 4                   ' cog pairs, each run in fresh cogs
+  PHASES          = 8
+  ENGINE_DONE     = 1
+  ENG_WAIT_MS     = 50                  ' cog 0 waits this long for a done flag (a run is 4.4 ms)
+  POLL_US         = 10
+  FREE_WAIT_US    = 1000
+  END_WAIT_MS     = 100                 ' pause before the last line
+
+CON ' ---- The Trial, in clocks from its target T ----
+  PER             = 2001                ' clocks between targets; 2001 = 1 mod 8
+  LEAD            = 100_000             ' T0 is 0.5 ms after cog 0 computes it: both engines are waiting by then
+  ARM_LEAD        = 500                 ' the waiter arms at T - 500
+  TMO             = 400                 ' the SETQ timeout
+  PAD_AT          = 600                 ' P4 read again
+  BACK_AT         = 800                 ' the sender puts P4 back
+  FAR             = $4000_0000          ' a CT2 target that does not come
+  ND              = 49                  ' places of the sweep; odd, so it meets every CT phase
+  NT              = ND * PHASES
+  W_OFF           = 56                  ' the OP starts at T + 14 + 56 = T + 70
+  S_OFF           = 38                  ' the action starts at T + 8 + 38 + j: x = 24 - j
+  CT_OFF          = 46                  ' CT2's target is T + 46 + j: x = 24 - j
+  X_OFF           = 32                  ' the XINIT starts at T + 6, the OP at T + 14 + 32 + j: x = 40 + j
+  X_TOP           = 24
+  X0_EV           = X_TOP - (ND - 1)    ' least x of the event rows, -24
+  X0_XF           = 8 + X_OFF           ' least x of the streamer rows, 40
+  W_LATE          = 10                  ' waiter's stamp less T and its offset (4 + 2 + 2 + 2)
+  S_LATE          = 6                   ' sender's stamp less T and its offset (4 + 2)
+  MARGIN          = 8
+
+CON ' ---- Kinds, Forms, Engine Blocks ----
+  #0, KD_CT, KD_SR, KD_SF, KD_PR, KD_PF, KD_AT, KD_X1, KD_X1P, KD_X3, KD_X4, KINDS
+  KC_XFI          = KD_X1               ' the engine's code for every streamer kind
+  #0, FM_PAD, FM_POLL, FM_SETQ, FM_PLAIN, FM_NEVER, FORMS
+  ROWS            = KINDS * FORMS
+  ' waiter block (PTRA); BK_DONE is the engine's only write to it
+  #0, BK_DONE, VK_KD, VK_FM, VK_OFF, VK_STEP, VK_CMD, VK_FRQ, VK_CTO, VK_CTS, VK_T0, VK_TAB, VK_LONGS
+  ' sender block
+  #0, SK_DONE, SK_SEL, SK_T0, SK_TAB, SK_MASK, SK_LONGS
+  #0, SS_NONE, SS_RISE, SS_FALL, SS_NRISE, SS_NFALL, SS_ATN
+  #0, VT_A, VT_W, VT_E, VT_FL, VT_N     ' the waiter's record: stamps before the action, before and after the OP; flags
+  FL_AFTER        = %0001               ' P4 at T + 600
+  FL_OP           = %0010               ' C after the OP
+  FL_BEFORE       = %0100               ' P4 at arming
+  FL_STALE        = %1000               ' the second POLL at arming
+  EV_RISE         = %001 << 6 | PIN_EV  ' SETSEn: the pin's IN rises (SD:2255)
+  EV_FALL         = %010 << 6 | PIN_EV  ' falls (SD:2256)
+  P4_M            = 1 << PIN_EV
+  X_MODE          = $4000_0000          ' %0100, no DAC, no pin (SD:1327, :1421, :1439)
+  X_FOREVER       = $FFFF               ' SD:1403
+  NCO_1           = $8000_0000          ' SD:1296
+  NCO_3           = $2AAA_AAAB          ' SD:1298, incremented as SD says
+  NCO_4           = $2000_0000          ' SD:1299
+
+CON ' ---- Cell Values, Row Results, Classes ----
+  CV_NONE         = 0                   ' no reading
+  CV_CLR          = 1                   ' POLL, TESTP: not seen
+  CV_SEEN         = 2                   ' seen
+  CV_BIAS         = 60                  ' waits: r (NEVER: e less the timeout) + 60
+  CV_TOP          = 254
+  CV_TMO          = 255                 ' a wait timed out (NEVER: it did not)
+  #0, RF_RUNS, RF_FLO, RF_FHI, RF_WLO, RF_WHI, RF_WN, RF_NLO, RF_NHI, RF_NN, RF_QLO, RF_QHI, RF_QN, {
+}     RF_MISS, RF_SPUR, RF_SAME, RF_TLO, RF_THI, RF_TN, RF_BADX, RF_STALE, RF_PAD, RF_N
+  #0, CL_FIXED, CL_VARIES, CL_MISSED, CL_NONE, CL_RUNS, CL_LOST
+  R_CT2           = 4                   ' EF-284
+  T_CT2           = 3                   ' EF-284
+  PIN_START       = 5                   ' DRVx's start to the pin starting to change (SD:1987, its figure)
+  HIST_N          = 12
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 400
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+
+VAR ' ---- Rig State ----
+  long  vk[VK_LONGS]
+  long  sk[SK_LONGS]
+  long  tabV[NT * VT_N]
+  long  tabS[NT]
+  long  tZero                           ' this run's T0
+  long  lkMin[2], lkMax[2]              ' stamp less commanded place: waiter, sender
+  long  rowRes[ROWS * RF_N]             ' RF_* results of each row
+  long  runLo[ROWS * RUNS]              ' a wait row's least and greatest r in WAITING cells, per run
+  long  runHi[ROWS * RUNS]
+  long  hist[HIST_N]
+  byte  map[RUNS * NT]                  ' one row's cells: run, x, phase
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main()
+'' Run every row, judge the legs and controls, print the verdicts, end.
+''
+
+  linePos := 0
+  lineCount := 0
+  ln_s(string("=== BV-34 wait-release: VO-J-205 clocks from an event to the instruction after its wait: WAITSE1, WAITPAT, "))
+  say(string("WAITATN, WAITXFI; + and - legs ==="))
+  ln_kd(string("P4 only, driven by the sender cog; NO wire, NOTHING attached; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  arm_r()
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI wait_done(pFlag) : bOk | stepIdx
+' Wait for a done flag.
+'
+' @param pFlag - its hub address
+' @returns bOk - it was seen within ENG_WAIT_MS
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to ENG_WAIT_MS * (1000 / POLL_US)
+    if long[pFlag] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI wait_free(cogN) : bOk | stepIdx
+' Wait for a cog to be stopped.
+'
+' @param cogN - the cog
+' @returns bOk - it is, within FREE_WAIT_US
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to FREE_WAIT_US / POLL_US
+    if not cogchk(cogN)
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+' ---------------------------------------------------------------- kinds and rows
+
+PRI is_xf(kind) : bYes
+' @param kind - KD_*
+' @returns bYes - a streamer kind
+
+  bYes := kind >= KD_X1
+
+PRI is_pin(kind) : bYes
+' @param kind - KD_*
+' @returns bYes - its event is an edge of P4
+
+  bYes := kind >= KD_SR and kind <= KD_PF
+
+PRI is_rise(kind) : bYes
+' @param kind - KD_*
+' @returns bYes - that edge is a rise
+
+  bYes := kind == KD_SR or kind == KD_PR
+
+PRI has_row(kind, form) : bYes
+' @param kind - KD_*
+' @param form - FM_*
+' @returns bYes - the row is run (TESTP rows: one per edge direction)
+
+  bYes := form <> FM_PAD or kind == KD_SR or kind == KD_SF
+
+PRI x_least(kind) : x
+' @param kind - KD_*
+' @returns x - the least x of its sweep
+
+  x := is_xf(kind) ? X0_XF : X0_EV
+
+PRI xf_count(kind) : n
+' @param kind - a streamer kind
+' @returns n - rollovers of its command
+
+  n := lookupz(kind - KD_X1: 64, 65, 21, 16)
+
+PRI xf_len(kind) : n
+' @param kind - a streamer kind
+' @returns n - rollovers x clocks each (SD:1290-1299)
+
+  n := lookupz(kind - KD_X1: 64, 65, 63, 64)
+
+PRI rr(kind, form, fld) : pFld
+' @param kind - KD_*
+' @param form - FM_*
+' @param fld - RF_*
+' @returns pFld - the hub address of that result
+
+  pFld := @rowRes + ((kind * FORMS + form) * RF_N + fld) * 4
+
+PRI kd_name(kind) : pName
+' @param kind - KD_*
+' @returns pName - the wait and its event
+
+  pName := lookupz(kind: string("WAITCT2"), string("WAITSE1 (P4 rises)"), string("WAITSE1 (P4 falls)"), {
+}   string("WAITPAT (true at P4 high)"), string("WAITPAT (true at P4 low)"), string("WAITATN"), {
+}   string("WAITXFI (64 rollovers x 1)"), string("WAITXFI (65 rollovers x 1)"), {
+}   string("WAITXFI (21 rollovers x 3)"), string("WAITXFI (16 rollovers x 4)"))
+
+PRI kd_from(kind) : pName
+' @param kind - KD_*
+' @returns pName - what r is counted from
+
+  pName := lookupz(kind: string("the target"), string("the DRVH's start"), string("the DRVL's start"), {
+}   string("the DRVH's start"), string("the DRVL's start"), string("the COGATN's start"), {
+}   string("the XINIT's start"), string("the XINIT's start"), string("the XINIT's start"), string("the XINIT's start"))
+
+PRI fm_name(form) : pName
+' @param form - FM_*
+' @returns pName - its name
+
+  pName := lookupz(form: string("PAD  "), string("POLL "), string("SETQ "), string("PLAIN"), string("NEVER"))
+
+' ---------------------------------------------------------------- one run
+
+PRI r_run(kind, form, runIdx) : bOk | cogS, cogV, bNever
+' One run of a row on one cog pair: ND places x 8 CT phases.
+'
+' @param kind - KD_*
+' @param form - FM_*
+' @param runIdx - the run
+' @returns bOk - both engines reported
+
+' Local Variables:
+' @local cogS, cogV - the pair: sender, waiter
+' @local bNever - the row has no event
+
+  cogS := pairS[runIdx]
+  cogV := pairV[runIdx]
+  if wait_free(cogS) == FALSE or wait_free(cogV) == FALSE
+    say(string("  (a cog of the pair was already running: no engine started, no cog stopped)"))
+    return FALSE
+  bNever := form == FM_NEVER
+  longfill(@vk, 0, VK_LONGS)
+  longfill(@sk, 0, SK_LONGS)
+  vk[VK_KD] := kind <# KC_XFI
+  vk[VK_FM] := bNever ? FM_SETQ : form
+  vk[VK_OFF] := is_xf(kind) ? X_OFF : W_OFF
+  vk[VK_STEP] := is_xf(kind) ? 1 : 0
+  vk[VK_CMD] := X_MODE
+  vk[VK_FRQ] := NCO_1
+  if is_xf(kind)
+    vk[VK_CMD] |= bNever ? X_FOREVER : xf_count(kind)
+    vk[VK_FRQ] := lookupz(kind - KD_X1: NCO_1, NCO_1, NCO_3, NCO_4)
+  vk[VK_CTO] := FAR
+  if kind == KD_CT and not bNever
+    vk[VK_CTO] := CT_OFF
+    vk[VK_CTS] := 1
+  vk[VK_TAB] := @tabV
+  sk[SK_SEL] := SS_NONE
+  if is_pin(kind)
+    if is_rise(kind)
+      sk[SK_SEL] := bNever ? SS_NRISE : SS_RISE
+    else
+      sk[SK_SEL] := bNever ? SS_NFALL : SS_FALL
+  elseif kind == KD_AT
+    sk[SK_SEL] := SS_ATN
+    sk[SK_MASK] := bNever ? 0 : 1 << cogV
+  sk[SK_TAB] := @tabS
+  tZero := (getct() + LEAD) & !(PHASES - 1)
+  vk[VK_T0] := sk[SK_T0] := tZero
+  coginit(cogS, @ess, @sk)
+  coginit(cogV, @eww, @vk)
+  bOk := wait_done(@vk)
+  if bOk
+    bOk := wait_done(@sk)
+  if bOk == FALSE
+    cogstop(cogV)
+    cogstop(cogS)
+    ln_s(string("  ("))
+    ln_s(kd_name(kind))
+    ln_c(" ")
+    ln_s(fm_name(form))
+    ln_kd(string(" run "), runIdx + 1)
+    say(string(": an engine did not report within its limit; cog 0 stopped the two cogs it started)"))
+
+PRI r_scan(kind, form, runIdx) | pV, trialIdx, j, tI, a, w, e, fl, sS, actAt, opAt, x, xCmd, v, bOld, bNew
+' File one run's trials as cells of the map, and count what the controls look at.
+'
+' @param kind - KD_*
+' @param form - FM_*
+' @param runIdx - the run
+
+' Local Variables:
+' @local pV - the waiter's record
+' @local trialIdx - trial i
+' @local j - place, i mod ND
+' @local tI - T_i
+' @local a, w, e, fl - the waiter's record
+' @local sS - the sender's stamp
+' @local actAt, opAt - A and E
+' @local x, xCmd - E - A, and the commanded one
+' @local v - the cell's value
+' @local bOld, bNew - P4's level (0, 1) at arming and after the trial, as it must be
+
+  pV := @tabV
+  tI := tZero
+  j := 0
+  bOld := is_rise(kind) ? 0 : 1
+  bNew := form == FM_NEVER ? bOld : 1 - bOld
+  repeat trialIdx from 0 to NT - 1
+    a := long[pV][VT_A]
+    w := long[pV][VT_W]
+    e := long[pV][VT_E]
+    fl := long[pV][VT_FL]
+    sS := tabS[trialIdx]
+    if form <> FM_PLAIN                                 ' a plain wait that misses its event throws its engine late
+      lkMin[0] <#= w - tI - vk[VK_OFF] - vk[VK_STEP] * j
+      lkMax[0] #>= w - tI - vk[VK_OFF] - vk[VK_STEP] * j
+      lkMin[1] <#= sS - tI - S_OFF - j
+      lkMax[1] #>= sS - tI - S_OFF - j
+    if is_xf(kind)
+      actAt := a + 2
+      xCmd := X0_XF + j
+    else
+      actAt := kind == KD_CT ? tI + CT_OFF + j : sS + 2
+      xCmd := X_TOP - j
+    opAt := w + 4
+    x := opAt - actAt
+    if fl & FL_STALE
+      long[rr(kind, form, RF_STALE)]++
+    if is_pin(kind)
+      if ((fl & FL_BEFORE) <> 0) <> (bOld == 1) or ((fl & FL_AFTER) <> 0) <> (bNew == 1)
+        long[rr(kind, form, RF_PAD)]++
+    if x <> xCmd
+      long[rr(kind, form, RF_BADX)]++
+    else
+      case form
+        FM_POLL:
+          v := fl & FL_OP ? CV_SEEN : CV_CLR
+        FM_PAD:
+          v := ((fl & FL_OP) <> 0) == (bNew == 1) ? CV_SEEN : CV_CLR
+        FM_NEVER:
+          v := fl & FL_OP ? 1 #> (e - tI - TMO + CV_BIAS) <# CV_TOP : CV_TMO
+        other:
+          v := fl & FL_OP ? CV_TMO : 1 #> (e - actAt + CV_BIAS) <# CV_TOP
+      map[(runIdx * ND + x - x_least(kind)) * PHASES + (trialIdx & 7)] := v
+    pV += VT_N * 4
+    tI += PER
+    if ++j == ND
+      j := 0
+
+' ---------------------------------------------------------------- a row's results
+
+PRI r_poll(kind, form) | nRuns, runIdx, xi, ph, v, fLo, fHi
+' F of a POLL or TESTP row: from the least x that read the flag to one past the greatest that did not.
+'
+' @param kind - KD_*
+' @param form - FM_POLL or FM_PAD
+
+' Local Variables:
+' @local nRuns - complete runs
+' @local runIdx, xi, ph - the cell
+' @local v - its value
+' @local fLo, fHi - least x seen; greatest x not seen, + 1
+
+  nRuns := long[rr(kind, form, RF_RUNS)]
+  fLo := POSX
+  fHi := NEGX
+  repeat runIdx from 0 to nRuns - 1
+    repeat xi from 0 to ND - 1
+      repeat ph from 0 to PHASES - 1
+        v := map[(runIdx * ND + xi) * PHASES + ph]
+        if v == CV_SEEN
+          fLo <#= xi + x_least(kind)
+        elseif v == CV_CLR
+          fHi #>= xi + x_least(kind) + 1
+  long[rr(kind, form, RF_FLO)] := fLo
+  long[rr(kind, form, RF_FHI)] := fHi
+
+PRI r_wait(kind, form) | nRuns, runIdx, xi, ph, v, x, r, fLo, fHi, bNoF, kIdx
+' A wait row's cells: WAITING, NEAR and SET by the kind's own POLL row.
+'
+' @param kind - KD_*
+' @param form - FM_SETQ or FM_PLAIN
+
+' Local Variables:
+' @local nRuns - complete runs
+' @local runIdx, xi, ph - the cell
+' @local v - its value
+' @local x, r - its x and r
+' @local fLo, fHi - F's bounds
+' @local bNoF - the POLL row gave none
+' @local kIdx - the run's place in runLo, runHi
+
+  nRuns := long[rr(kind, form, RF_RUNS)]
+  fLo := long[rr(kind, FM_POLL, RF_FLO)]
+  fHi := long[rr(kind, FM_POLL, RF_FHI)]
+  bNoF := fLo == POSX or fHi == NEGX
+  repeat runIdx from 0 to nRuns - 1
+    kIdx := (kind * FORMS + form) * RUNS + runIdx
+    repeat xi from 0 to ND - 1
+      x := xi + x_least(kind)
+      repeat ph from 0 to PHASES - 1
+        v := map[(runIdx * ND + xi) * PHASES + ph]
+        if v == CV_NONE
+          next
+        if v == CV_TMO
+          long[rr(kind, form, RF_MISS)]++
+          next
+        if bNoF                                         ' the r values are printed by x, none is classed
+          next
+        r := v - CV_BIAS
+        if x <= fLo - MARGIN
+          long[rr(kind, form, RF_WLO)] <#= r
+          long[rr(kind, form, RF_WHI)] #>= r
+          long[rr(kind, form, RF_WN)]++
+          runLo[kIdx] <#= r
+          runHi[kIdx] #>= r
+          if r - x <= 2
+            long[rr(kind, form, RF_SPUR)]++
+          if v <> map[xi * PHASES + ph]
+            long[rr(kind, form, RF_SAME)] := FALSE
+        elseif x < fLo
+          long[rr(kind, form, RF_NLO)] <#= r
+          long[rr(kind, form, RF_NHI)] #>= r
+          long[rr(kind, form, RF_NN)]++
+        elseif x >= fHi
+          long[rr(kind, form, RF_QLO)] <#= r - x
+          long[rr(kind, form, RF_QHI)] #>= r - x
+          long[rr(kind, form, RF_QN)]++
+
+PRI r_never(kind) | nRuns, cIdx, v
+' A NEVER row: cells that did not time out, and the clocks from the timeout to the GETCT after the wait.
+'
+' @param kind - KD_*
+
+' Local Variables:
+' @local nRuns - complete runs
+' @local cIdx - cell
+' @local v - its value
+
+  nRuns := long[rr(kind, FM_NEVER, RF_RUNS)]
+  repeat cIdx from 0 to nRuns * NT - 1
+    v := map[cIdx]
+    if v == CV_TMO
+      long[rr(kind, FM_NEVER, RF_MISS)]++
+    elseif v <> CV_NONE
+      long[rr(kind, FM_NEVER, RF_TLO)] <#= v - CV_BIAS
+      long[rr(kind, FM_NEVER, RF_THI)] #>= v - CV_BIAS
+      long[rr(kind, FM_NEVER, RF_TN)]++
+
+PRI has_f(kind) : bOk | fLo, fHi
+' The POLL row gives F with WAITING and SET cells on both sides, and one F for every phase and run.
+'
+' @param kind - KD_*
+' @returns bOk - it does (F may differ by phase: its bounds then lie apart, and both sides must still exist)
+
+' Local Variables:
+' @local fLo, fHi - F's bounds
+
+  fLo := long[rr(kind, FM_POLL, RF_FLO)]
+  fHi := long[rr(kind, FM_POLL, RF_FHI)]
+  if fLo == POSX or fHi == NEGX
+    return FALSE
+  bOk := fHi >= fLo and fHi - fLo < PHASES and fLo - MARGIN >= x_least(kind) and fHi <= x_least(kind) + ND - 1
+
+PRI cls(kind, form) : cl
+' A wait row's class.  A row with a trial off its place has none.
+'
+' @param kind - KD_*
+' @param form - FM_SETQ or FM_PLAIN
+' @returns cl - CL_*
+
+  if long[rr(kind, form, RF_RUNS)] <> RUNS
+    cl := CL_LOST
+  elseif long[rr(kind, form, RF_BADX)] or long[rr(kind, form, RF_STALE)] or long[rr(kind, form, RF_PAD)]
+    cl := CL_LOST
+  elseif long[rr(kind, form, RF_MISS)]
+    cl := CL_MISSED
+  elseif long[rr(kind, form, RF_WN)] == 0
+    cl := CL_LOST
+  elseif long[rr(kind, form, RF_SPUR)]
+    cl := CL_NONE
+  elseif long[rr(kind, form, RF_SAME)] == FALSE
+    cl := CL_RUNS
+  elseif long[rr(kind, form, RF_WLO)] == long[rr(kind, form, RF_WHI)]
+    cl := CL_FIXED
+  else
+    cl := CL_VARIES
+
+' ---------------------------------------------------------------- a row's lines
+
+PRI ln_range(lo, hi)
+' Append lo, or lo..hi, or "-" where there is none.
+'
+' @param lo, hi - the bounds
+
+  if lo == POSX or hi == NEGX
+    ln_c("-")
+  else
+    ln_d(lo)
+    if lo <> hi
+      ln_kd(string(".."), hi)
+
+PRI line_curve(kind, form) | nRuns, runIdx, xi, ph, v, lo, hi, bTmo, seen
+' Append a row's cells by x: POLL and TESTP 0, 1 or m (mixed); waits r, or r/r where it varies, T a timeout.
+'
+' @param kind - KD_*
+' @param form - FM_*
+
+' Local Variables:
+' @local nRuns - complete runs
+' @local runIdx, xi, ph - the cell
+' @local v - its value
+' @local lo, hi - least and greatest r at this x
+' @local bTmo - a wait timed out at this x
+' @local seen - values met at this x (bit CV_CLR, bit CV_SEEN)
+
+  nRuns := long[rr(kind, form, RF_RUNS)]
+  repeat xi from 0 to ND - 1
+    lo := POSX
+    hi := NEGX
+    bTmo := FALSE
+    seen := 0
+    repeat runIdx from 0 to nRuns - 1
+      repeat ph from 0 to PHASES - 1
+        v := map[(runIdx * ND + xi) * PHASES + ph]
+        if form == FM_POLL or form == FM_PAD
+          seen |= 1 << v
+        elseif v == CV_TMO
+          bTmo := TRUE
+        elseif v <> CV_NONE
+          lo <#= v - CV_BIAS
+          hi #>= v - CV_BIAS
+    if form == FM_POLL or form == FM_PAD
+      ln_c(lookupz(seen: "-", "-", "0", "0", "1", "1", "m", "m"))
+    else
+      ln_c(" ")
+      if lo <> POSX or not bTmo
+        ln_d2(lo, hi)
+      if bTmo
+        ln_c("T")
+
+PRI ln_d2(lo, hi)
+' Append lo, or lo/hi, or "-" where there is none.
+'
+' @param lo, hi - the bounds
+
+  if lo == POSX
+    ln_c("-")
+  else
+    ln_d(lo)
+    if lo <> hi
+      ln_kd(string("/"), hi)
+
+PRI line_varies(kind, form) | fLo, x, xi, ph, runIdx, v, lo, hi, i, wLo
+' Print how often each r occurred in the WAITING cells, and r by CT phase.
+'
+' @param kind - KD_*
+' @param form - FM_SETQ or FM_PLAIN
+
+' Local Variables:
+' @local fLo - F's lower bound
+' @local x, xi, ph, runIdx - the cell
+' @local v - its value
+' @local lo, hi - least and greatest r at this phase
+' @local i - bin
+' @local wLo - the least r
+
+  fLo := long[rr(kind, FM_POLL, RF_FLO)]
+  wLo := long[rr(kind, form, RF_WLO)]
+  longfill(@hist, 0, HIST_N)
+  ln_s(string("      WAITING cells, least..greatest r at CT phase (T mod 8) 0..7:"))
+  repeat ph from 0 to PHASES - 1
+    lo := POSX
+    hi := NEGX
+    repeat runIdx from 0 to long[rr(kind, form, RF_RUNS)] - 1
+      repeat xi from 0 to ND - 1
+        x := xi + x_least(kind)
+        v := map[(runIdx * ND + xi) * PHASES + ph]
+        if x <= fLo - MARGIN and v <> CV_NONE and v <> CV_TMO
+          lo <#= v - CV_BIAS
+          hi #>= v - CV_BIAS
+          hist[(v - CV_BIAS - wLo) <# (HIST_N - 1)]++
+    ln_c(" ")
+    ln_d2(lo, hi)
+  ln_s(string(" ; r x cells:"))
+  repeat i from 0 to HIST_N - 1
+    if hist[i]
+      ln_kd(string(" "), wLo + i)
+      if i == HIST_N - 1
+        ln_s(string(" or more"))
+      ln_kd(string(" x "), hist[i])
+  ln_out()
+
+PRI line_runs(kind, form) | runIdx, kIdx
+' Print the least and greatest r of each run.
+'
+' @param kind - KD_*
+' @param form - FM_SETQ or FM_PLAIN
+
+' Local Variables:
+' @local runIdx - run
+' @local kIdx - its place
+
+  ln_s(string("      the runs' maps differ; r in WAITING cells, run 1 up:"))
+  repeat runIdx from 0 to long[rr(kind, form, RF_RUNS)] - 1
+    kIdx := (kind * FORMS + form) * RUNS + runIdx
+    ln_c(" ")
+    ln_range(runLo[kIdx], runHi[kIdx])
+  ln_out()
+
+PRI r_line(kind, form) | nRuns, cIdx
+' Print one row.
+'
+' @param kind - KD_*
+' @param form - FM_*
+
+' Local Variables:
+' @local nRuns - complete runs
+' @local cIdx - the first cell of a NEVER row that did not time out
+
+  nRuns := long[rr(kind, form, RF_RUNS)]
+  ln_s(string("  "))
+  ln_s(kd_name(kind))
+  ln_c(" ")
+  ln_s(fm_name(form))
+  if nRuns < RUNS
+    ln_kd(string(" (complete runs "), nRuns)
+    ln_c(")")
+  if nRuns == 0
+    say(string(": no reading"))
+    return
+  case form
+    FM_POLL, FM_PAD:
+      ln_s(form == FM_PAD ? string(": TESTP first reads P4's new level at x = ") : string(": F = "))
+      if long[rr(kind, form, RF_FLO)] == POSX or long[rr(kind, form, RF_FHI)] == NEGX
+        ln_s(string("none"))
+      else
+        ln_range(long[rr(kind, form, RF_FLO)], long[rr(kind, form, RF_FHI)])
+    FM_NEVER:
+      ln_kd(string(": ended by the timeout "), long[rr(kind, form, RF_TN)])
+      ln_kd(string(" of "), nRuns * NT)
+      ln_s(string(", at the timeout + "))
+      ln_range(long[rr(kind, form, RF_TLO)], long[rr(kind, form, RF_THI)])
+      if long[rr(kind, form, RF_MISS)]
+        cIdx := 0
+        repeat while map[cIdx] <> CV_TMO
+          cIdx++
+        ln_kd(string(" ; NOT by the timeout "), long[rr(kind, form, RF_MISS)])
+        ln_kd(string(", the first in run "), cIdx / NT + 1)
+        ln_kd(string(" at x "), x_least(kind) + cIdx // NT / PHASES)
+        ln_kd(string(", CT phase "), cIdx // PHASES)
+    other:
+      ln_s(string(": r WAITING "))
+      ln_range(long[rr(kind, form, RF_WLO)], long[rr(kind, form, RF_WHI)])
+      ln_kd(string(" ("), long[rr(kind, form, RF_WN)])
+      ln_s(string(" cells), NEAR "))
+      ln_range(long[rr(kind, form, RF_NLO)], long[rr(kind, form, RF_NHI)])
+      ln_kd(string(" ("), long[rr(kind, form, RF_NN)])
+      ln_s(string(") ; SET, the wait's own clocks "))
+      ln_range(long[rr(kind, form, RF_QLO)], long[rr(kind, form, RF_QHI)])
+      ln_kd(string(" ("), long[rr(kind, form, RF_QN)])
+      ln_kd(string(") ; timed out "), long[rr(kind, form, RF_MISS)])
+  if long[rr(kind, form, RF_BADX)] or long[rr(kind, form, RF_STALE)] or long[rr(kind, form, RF_PAD)]
+    ln_kd(string(" ; TRIALS OFF: x "), long[rr(kind, form, RF_BADX)])
+    ln_kd(string(", stale flag "), long[rr(kind, form, RF_STALE)])
+    ln_kd(string(", P4 level "), long[rr(kind, form, RF_PAD)])
+  ln_out()
+  if form <> FM_NEVER
+    ln_kd(string("      by x = "), x_least(kind))
+    ln_kd(string(".."), x_least(kind) + ND - 1)
+    ln_s(form == FM_POLL or form == FM_PAD ? string(": ") : string(":"))
+    line_curve(kind, form)
+    ln_out()
+  if form == FM_SETQ or form == FM_PLAIN
+    if long[rr(kind, form, RF_WN)] and long[rr(kind, form, RF_WLO)] <> long[rr(kind, form, RF_WHI)]
+      line_varies(kind, form)
+    if long[rr(kind, form, RF_SAME)] == FALSE
+      line_runs(kind, form)
+
+PRI r_row(kind, form) | runIdx
+' Run one row in all its cog pairs, reduce it, print it.
+'
+' @param kind - KD_*
+' @param form - FM_*
+
+' Local Variables:
+' @local runIdx - run
+
+  bytefill(@map, CV_NONE, RUNS * NT)
+  repeat runIdx from 0 to RUNS - 1
+    if r_run(kind, form, runIdx) == FALSE
+      quit
+    r_scan(kind, form, runIdx)
+    long[rr(kind, form, RF_RUNS)]++
+  if long[rr(kind, form, RF_RUNS)]                      ' with none, a loop from 0 to -1 would run, off the map
+    case form
+      FM_POLL, FM_PAD: r_poll(kind, form)
+      FM_NEVER:        r_never(kind)
+      other:           r_wait(kind, form)
+  r_line(kind, form)
+
+' ---------------------------------------------------------------- legs, controls, verdicts
+
+PRI ct_leg() : bOk | form
+' WAITCT2 reproduces EF-284 in both forms.
+'
+' @returns bOk - r = 4 in every WAITING cell, no timeout
+
+' Local Variables:
+' @local form - FM_SETQ, FM_PLAIN
+
+  bOk := TRUE
+  repeat form from FM_SETQ to FM_PLAIN
+    bOk &= cls(KD_CT, form) == CL_FIXED and long[rr(KD_CT, form, RF_WLO)] == R_CT2
+
+PRI never_leg(kind) : bOk
+' @param kind - KD_*
+' @returns bOk - every wait of its NEVER row ended by the timeout
+
+  bOk := long[rr(kind, FM_NEVER, RF_TN)] == RUNS * NT
+
+PRI swap_ok() : bOk | form, runIdx, kIdx
+' WAITATN's r bounds are the same with the two cogs' roles exchanged (runs 1 and 2, runs 3 and 4).
+'
+' @returns bOk - they are, with SETQ, and plain where that row has a class
+
+' Local Variables:
+' @local form - FM_SETQ, FM_PLAIN
+' @local runIdx - the first run of a pair of runs
+' @local kIdx - its place
+
+  bOk := TRUE
+  repeat form from FM_SETQ to FM_PLAIN
+    if form == FM_PLAIN and cls(KD_AT, form) == CL_LOST
+      next
+    bOk &= long[rr(KD_AT, form, RF_RUNS)] == RUNS and long[rr(KD_AT, form, RF_WN)] > 0
+    repeat runIdx from 0 to RUNS - 2 step 2
+      kIdx := (KD_AT * FORMS + form) * RUNS + runIdx
+      bOk &= runLo[kIdx] <> POSX and runLo[kIdx] == runLo[kIdx + 1] and runHi[kIdx] == runHi[kIdx + 1]
+
+PRI kind_ctl(kind) : bOk | form
+' A kind's own controls: every row reported, every x as commanded, no stale flag, P4's levels, a clean F.
+'
+' @param kind - KD_*
+' @returns bOk - they hold
+
+' Local Variables:
+' @local form - FM_*
+
+  bOk := has_f(kind)
+  repeat form from FM_PAD to FM_NEVER
+    if has_row(kind, form) and form <> FM_PLAIN         ' a bad PLAIN row costs its own form only (cls() judges it)
+      bOk &= long[rr(kind, form, RF_RUNS)] == RUNS
+      bOk &= long[rr(kind, form, RF_BADX)] == 0
+      bOk &= long[rr(kind, form, RF_STALE)] == 0
+      bOk &= long[rr(kind, form, RF_PAD)] == 0
+
+PRI say_cls(kind, form) | cl
+' Append one form's class.
+'
+' @param kind - KD_*
+' @param form - FM_SETQ or FM_PLAIN
+
+' Local Variables:
+' @local cl - its class
+
+  cl := cls(kind, form)
+  ln_s(lookupz(cl: string("FIXED "), string("VARIES "), string("MISSED - a wait whose event came timed out; r "), {
+}   string("MATCHES-NONE - a wait ended at once before its flag could be read; r "), {
+}   string("INCONCLUSIVE - the runs' maps differ; r "), {
+}   string("NO VERDICT - a run or its WAITING cells are missing, or a trial had x, a stale flag or P4 off (row line)")))
+  if cl <> CL_LOST
+    ln_range(long[rr(kind, form, RF_WLO)], long[rr(kind, form, RF_WHI)])
+
+PRI k_verdict(kind, bGate) | fLo, fHi, form, wLo, wHi, pad
+' One kind's VERDICT line, and its sub-readings on a second line.
+'
+' @param kind - KD_*
+' @param bGate - the legs and controls it rests on held
+
+' Local Variables:
+' @local fLo, fHi - F's bounds
+' @local form - the form the sub-readings use: PLAIN, or SETQ where PLAIN has no reading
+' @local wLo, wHi - its r
+' @local pad - the TESTP knee's lower bound for the same edge
+
+  verdict_of(string("VO-J-205"))
+  ln_s(kd_name(kind))
+  ln_s(string(": "))
+  if bGate == FALSE
+    say(string("NO VERDICT - a leg or a control it rests on failed (lines above)"))
+    return
+  ln_s(string("plain "))
+  say_cls(kind, FM_PLAIN)
+  ln_s(string(" ; with a SETQ timeout "))
+  say_cls(kind, FM_SETQ)
+  ln_s(string(" ; clocks from "))
+  ln_s(kd_from(kind))
+  ln_s(string(" to the start of the instruction after the wait"))
+  ln_out()
+  form := cls(kind, FM_PLAIN) == CL_LOST ? FM_SETQ : FM_PLAIN
+  wLo := long[rr(kind, form, RF_WLO)]
+  wHi := long[rr(kind, form, RF_WHI)]
+  fLo := long[rr(kind, FM_POLL, RF_FLO)]
+  fHi := long[rr(kind, FM_POLL, RF_FHI)]
+  if long[rr(kind, form, RF_WN)] == 0
+    return
+  ln_s(string("    sub-readings, "))
+  ln_s(fm_name(form))
+  ln_s(string(": a POLL first reads the flag at F = "))
+  ln_range(fLo, fHi)
+  ln_s(string(" ; r - F - 2, clocks the wait adds to a POLL started then: "))
+  ln_range(wLo - fHi - 2, wHi - fLo - 2)
+  ln_s(string(" ; flag already set: the wait takes "))
+  ln_range(long[rr(kind, form, RF_QLO)], long[rr(kind, form, RF_QHI)])
+  if is_pin(kind)
+    pad := long[rr(is_rise(kind) ? KD_SR : KD_SF, FM_PAD, RF_FLO)]
+    ln_s(string(" ; r less the 5 clocks to the pin's start of change (SD:1987): "))
+    ln_range(wLo - PIN_START, wHi - PIN_START)
+    if pad <> POSX
+      ln_s(string(" ; F less TESTP's first new level: "))
+      ln_range(fLo - pad, fHi - pad)
+  elseif is_xf(kind)
+    ln_s(string(" ; r less count x period: "))
+    ln_range(wLo - xf_len(kind), wHi - xf_len(kind))
+    ln_s(string(" (EF-323's rows give 8) ; F less it: "))
+    ln_range(fLo - xf_len(kind), fHi - xf_len(kind))
+  elseif kind == KD_AT
+    ln_s(string(" (EF-204's POLL gave F 2, EF-176's control r 4)"))
+  ln_out()
+
+PRI arm_r() | kind, form, bCom, bLock, bSwap, bNever, bCtl
+' Arm R: every row, then the legs and controls, then a verdict per kind.
+'
+
+' Local Variables:
+' @local kind - KD_*
+' @local form - FM_*
+' @local bCom - the + leg and the time lock held
+' @local bLock - each engine's lateness is one number
+' @local bSwap - the two cogs' GETCTs agree
+' @local bNever - a bit per kind: its - leg held
+' @local bCtl - a bit per kind: its controls held
+
+  lkMin[0] := lkMin[1] := POSX
+  lkMax[0] := lkMax[1] := NEGX
+  longfill(@rowRes, 0, ROWS * RF_N)
+  longfill(@runLo, POSX, ROWS * RUNS)
+  longfill(@runHi, NEGX, ROWS * RUNS)
+  repeat kind from 0 to KINDS - 1
+    repeat form from 0 to FORMS - 1
+      long[rr(kind, form, RF_FLO)] := long[rr(kind, form, RF_WLO)] := long[rr(kind, form, RF_NLO)] := POSX
+      long[rr(kind, form, RF_QLO)] := long[rr(kind, form, RF_TLO)] := POSX
+      long[rr(kind, form, RF_FHI)] := long[rr(kind, form, RF_WHI)] := long[rr(kind, form, RF_NHI)] := NEGX
+      long[rr(kind, form, RF_QHI)] := long[rr(kind, form, RF_THI)] := NEGX
+      long[rr(kind, form, RF_SAME)] := TRUE
+
+  say(string("--- arm R: VO-J-205 ---"))
+  ln_s(string("  A = start of the action, E = start of the wait or POLL, e = the GETCT after it; x = E - A, r = e - A; "))
+  say(string("cells: WAITING x <= F - 8, NEAR F - 7 .. F - 1, SET x >= F"))
+  ln_s(string("  by x: POLL, PAD 0 not read, 1 read, m both; waits r (x + 2 = it did not wait), a/b least/greatest, "))
+  say(string("T timed out, - no reading; all runs and CT phases; F a..b = F differs with the phase"))
+  repeat kind from 0 to KINDS - 1
+    repeat form from 0 to FORMS - 1
+      if has_row(kind, form)
+        r_row(kind, form)
+
+  say(string("ARM R LEGS AND CONTROLS:"))
+  bCom := leg(ct_leg(), {
+}   string("+ leg: WAITCT2 reads the target + 4 in every WAITING cell, plain and with SETQ, every run (EF-284)"))
+  bCom &= leg(never_leg(KD_CT) and long[rr(KD_CT, FM_NEVER, RF_TLO)] == T_CT2 and {
+}   long[rr(KD_CT, FM_NEVER, RF_THI)] == T_CT2, {
+}   string("- leg: WAITCT2 with its target far away ended by its timeout, at timeout + 3, every trial (EF-284)"))
+  ln_s(string("  time lock: stamp less T and the commanded offset, waiter "))
+  ln_range(lkMin[0], lkMax[0])
+  ln_kd(string(" (sources give "), W_LATE)
+  ln_s(string("), sender "))
+  ln_range(lkMin[1], lkMax[1])
+  ln_kd(string(" (sources give "), S_LATE)
+  say(string(")"))
+  bLock := lkMin[0] == lkMax[0] and lkMin[1] == lkMax[1]
+  bCom &= leg(bLock, {
+}   string("control: the time lock is one number per engine in every trial of every row but PLAIN"))
+  bSwap := leg(swap_ok(), {
+}   string("control: WAITATN's r is the same with the two cogs exchanged, both pairs: their GETCTs agree (SD:2040)"))
+  bNever := bCtl := 0
+  repeat kind from KD_CT to KINDS - 1
+    ln_s(kd_name(kind))
+    if leg(never_leg(kind), string(" - leg: with no event every wait ended by its timeout, C = 1 (SD:2084)"))
+      bNever |= 1 << kind
+    ln_s(kd_name(kind))
+    if leg(kind_ctl(kind), {
+}     string(" control: rows reported, every x as commanded, no stale flag, P4 old then new, F with cells both sides"))
+      bCtl |= 1 << kind
+
+  repeat kind from KD_SR to KINDS - 1
+    k_verdict(kind, bCom and (bSwap or is_xf(kind)) and ((bNever & bCtl) >> kind) & 1 == 1 and (bCtl & 1) == 1)
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run):"))
+  ln_s(string("  VO-J-205, per wait, plain and with a SETQ timeout: FIXED <r> (one number in twin, release twin, every CT "))
+  say(string("phase and run; printed) | VARIES lo..hi | MISSED | MATCHES-NONE | INCONCLUSIVE"))
+  ln_s(string("    + leg WAITCT2 reads its target + 4 (EF-284); - leg the same wait with no event ends by its timeout; "))
+  say(string("no source states r for any other wait: it is printed, not gated"))
+  ln_s(string("    held already, at one placement each: WAITATN r 4 (EF-176's control), WAITXFI count x period + 8 "))
+  say(string("(EF-323)"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result (after whatever the line already holds).
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+DAT ' ---- the cog pair of each run: runs 1 and 2, and 3 and 4, exchange the roles ----
+pairS           byte    1, 2, 3, 6      ' sender
+pairV           byte    2, 1, 6, 3      ' waiter
+
+{ ENGINE V -- the waiter.  Reads its parameters, copies its kind's instructions into five slots, then NT trials:
+    T - 500      SETXFRQ; the arming slot; ADDCT2; POLLxxx, 16 clocks, POLLxxx WC (the stale check); TESTP P4
+    T            WAITCT1, GETCT a, the action slot (XINIT, or NOP), WAITX off, GETCT w,
+                 the SETQ slot (SETQ T + 400, or NOP), the OP slot, GETCT e, C kept
+    T + 600      TESTP P4; streamer stopped; a, w, e, flags written
+  P4 is read only.  No debug(); no hub FIFO; no hub instruction between WAITCT1 and GETCT e.
+}
+DAT             org     0               ' ---- Engine V: the waiter ----
+eww             mov     v_x, ptra
+                add     v_x, #4
+                setq    #VK_LONGS - 2
+                rdlong  v_kd, v_x               ' v_kd .. v_tab, in VK_* order
+                mov     v_x, v_kd
+                mul     v_x, #5
+                alts    v_x, #v_ins
+                mov     v_arm, 0-0
+                add     v_x, #1
+                alts    v_x, #v_ins
+                mov     v_p1, 0-0
+                add     v_x, #1
+                alts    v_x, #v_ins
+                mov     v_p2, 0-0
+                mov     v_op, v_p2              ' POLL form: POLLxxx WC
+                add     v_x, #1
+                cmp     v_fm, #FM_PLAIN wz
+        if_z    add     v_x, #1
+                cmp     v_fm, #FM_SETQ  wc      ' C: PAD or POLL
+        if_nc   alts    v_x, #v_ins
+        if_nc   mov     v_op, 0-0               ' WAITxxx WC, or WAITxxx
+                cmp     v_fm, #FM_PAD   wz
+        if_z    mov     v_op, v_itp
+                cmp     v_fm, #FM_SETQ  wz
+        if_z    mov     v_set, v_isq
+                cmp     v_kd, #KC_XFI   wz
+        if_z    mov     v_act, v_ixi
+                xinit   #0, #0                  ' streamer stopped (SD:1405)
+                mov     v_j, #0
+                mov     v_cnt, ##NT
+
+v_lp            mov     v_ct, v_t0
+                sub     v_ct, ##ARM_LEAD
+                addct1  v_ct, #0
+                waitct1
+                setxfrq v_frq
+                mov     v_tg, v_t0
+                add     v_tg, v_cto
+                cmp     v_cts, #0       wz
+        if_nz   add     v_tg, v_j
+                addct2  v_tg, #0                ' CT2: the event of the CT rows, far away in all others
+                modcz   _clr, _set      wcz     ' SETPAT: INA, == (SD:2159)
+v_arm           nop
+v_p1            nop
+                waitx   #16
+v_p2            nop
+                wrc     v_f                     ' the stale check
+                testp   #PIN_EV         wc
+                rcl     v_f, #1                 ' P4 at arming
+                mov     v_to, v_t0
+                add     v_to, ##TMO
+                mov     v_off, v_ofs
+                cmp     v_step, #0      wz
+        if_nz   add     v_off, v_j
+                mov     v_ct, v_t0
+                addct1  v_ct, #0
+                modc    _clr            wc      ' a plain wait leaves C at 0
+                waitct1
+                getct   v_a                     ' T + 4
+v_act           nop                             ' T + 6
+                waitx   v_off                   ' T + 8
+                getct   v_w                     ' T + 10 + off
+v_set           nop
+v_op            nop                             ' T + 14 + off
+                getct   v_e
+                rcl     v_f, #1                 ' C after the OP
+                mov     v_ct, v_t0
+                add     v_ct, ##PAD_AT
+                addct1  v_ct, #0
+                waitct1
+                testp   #PIN_EV         wc
+                rcl     v_f, #1                 ' P4 after the trial
+                xinit   #0, #0
+                setq    #VT_N - 1
+                wrlong  v_a, v_tab              ' v_a, v_w, v_e, v_f
+                add     v_tab, #VT_N * 4
+                add     v_t0, v_per
+                incmod  v_j, #ND - 1
+                djnz    v_cnt, #v_lp
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   v_x
+                cogstop v_x
+
+' arming, POLLxxx, POLLxxx WC, WAITxxx WC, WAITxxx, per kind (copied into the slots, never executed here)
+v_ins           nop                             ' CT2 (ADDCT2 above)
+                pollct2
+                pollct2                 wc
+                waitct2                 wc
+                waitct2
+                setse1  #EV_RISE                ' SE1, P4 rises
+                pollse1
+                pollse1                 wc
+                waitse1                 wc
+                waitse1
+                setse1  #EV_FALL                ' SE1, P4 falls
+                pollse1
+                pollse1                 wc
+                waitse1                 wc
+                waitse1
+                setpat  #P4_M, #P4_M            ' PAT, INA & P4_M == P4_M
+                pollpat
+                pollpat                 wc
+                waitpat                 wc
+                waitpat
+                setpat  #P4_M, #0               ' PAT, INA & P4_M == 0
+                pollpat
+                pollpat                 wc
+                waitpat                 wc
+                waitpat
+                nop                             ' ATN
+                pollatn
+                pollatn                 wc
+                waitatn                 wc
+                waitatn
+                nop                             ' XFI (XINIT in the action slot)
+                pollxfi
+                pollxfi                 wc
+                waitxfi                 wc
+                waitxfi
+v_itp           testp   #PIN_EV         wc
+v_isq           setq    v_to
+v_ixi           xinit   v_cmd, #0
+
+v_per           long    PER
+v_a             long    0                       ' the record, in VT_* order
+v_w             long    0
+v_e             long    0
+v_f             long    0
+v_kd            res     1                       ' the parameters, in VK_* order from VK_KD
+v_fm            res     1
+v_ofs           res     1
+v_step          res     1
+v_cmd           res     1
+v_frq           res     1
+v_cto           res     1
+v_cts           res     1
+v_t0            res     1
+v_tab           res     1
+v_x             res     1
+v_j             res     1
+v_cnt           res     1
+v_ct            res     1
+v_tg            res     1
+v_to            res     1
+v_off           res     1
+                fit     $1F0
+
+{ ENGINE S -- the sender.  Puts P4 at its old level (pin kinds), then NT trials: at T_i WAITCT1, WAITX off + j,
+  GETCT s, its action (DRVH, DRVL, COGATN mask, or NOP); at T_i + 800 the old level again, s written.  Then P4 released.
+  P4 is the only pin it touches.  No debug(); no hub instruction between WAITCT1 and the action.
+}
+DAT             org     0               ' ---- Engine S: the sender ----
+ess             mov     u_x, ptra
+                add     u_x, #4
+                setq    #SK_LONGS - 2
+                rdlong  u_sel, u_x              ' u_sel .. u_mask, in SK_* order
+                shl     u_sel, #1
+                alts    u_sel, #u_ins
+                mov     u_o1, 0-0
+                alts    u_sel, #u_ins
+                mov     u_o2, 0-0
+                add     u_sel, #1
+                alts    u_sel, #u_ins
+                mov     u_act, 0-0
+                mov     u_j, #0
+                mov     u_cnt, ##NT
+u_o1            nop                             ' the old level
+u_lp            mov     u_off, #S_OFF
+                add     u_off, u_j
+                mov     u_ct, u_t0
+                addct1  u_ct, #0
+                waitct1
+                waitx   u_off
+                getct   u_s                     ' T + 6 + off
+u_act           nop                             ' the action, T + 8 + off
+                mov     u_ct, u_t0
+                add     u_ct, ##BACK_AT
+                addct1  u_ct, #0
+                waitct1
+u_o2            nop                             ' the old level again
+                wrlong  u_s, u_tab
+                add     u_tab, #4
+                add     u_t0, u_per
+                incmod  u_j, #ND - 1
+                djnz    u_cnt, #u_lp
+                dirl    #PIN_EV                 ' P4 released
+                outl    #PIN_EV
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   u_x
+                cogstop u_x
+
+' the old level, the action, in SS_* order (copied into the slots, never executed here)
+u_ins           nop                             ' none
+                nop
+                drvl    #PIN_EV                 ' rise
+                drvh    #PIN_EV
+                drvh    #PIN_EV                 ' fall
+                drvl    #PIN_EV
+                drvl    #PIN_EV                 ' a rise that does not come
+                drvl    #PIN_EV
+                drvh    #PIN_EV                 ' a fall that does not come
+                drvh    #PIN_EV
+                nop                             ' attention
+                cogatn  u_mask
+
+u_per           long    PER
+u_s             long    0
+u_sel           res     1                       ' the parameters, in SK_* order from SK_SEL
+u_t0            res     1
+u_tab           res     1
+u_mask          res     1
+u_x             res     1
+u_j             res     1
+u_cnt           res     1
+u_off           res     1
+u_ct            res     1
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
