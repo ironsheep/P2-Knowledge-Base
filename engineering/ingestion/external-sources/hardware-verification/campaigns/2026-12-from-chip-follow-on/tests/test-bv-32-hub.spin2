@@ -1,0 +1,1762 @@
+'' =============================================================================
+''
+''   File....... test-bv-32-hub.spin2
+''   Purpose.... Two hub RAM questions on SILICON, no pins: which RAM slice each cog 0..7 faces at each CT phase;
+''               and how many clocks apart the two parts of a long or word that crosses a hub long boundary land,
+''               for a write and for a read, with no hub FIFO running.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Arm F.  SD:2999 says each cog can access the "next" RAM slice at every clock, and SD:3001 that a cog waits for the
+  slice it wants.  No sentence says which slice a given cog faces at a given CT.  EF-144 measured one cog.  The
+  concern (the row's "why"): code that places hub accesses in several cogs to avoid waits needs each cog's phase.
+  Arm S.  CSV:14 gives "+1 if crosses hub long" (EF-186 measured it).  No document says when each part lands.  EF-319
+  excludes parts that land 9 or more clocks apart.  EF-389 is the case of a FIFO being drawn; this is the other one.
+  The concern: code that shares a crossing long or word between cogs needs to know whether another cog can see it
+  half done.
+  The instructions under test: RDLONG, WRLONG (aligned, and at long offsets 1, 2, 3), RDWORD and WRWORD at offset 3.
+
+  WHAT THE EARLIER RIG COULD NOT DO, AND WHAT CHANGED.  test-bv-05-multi-cog-hub.spin2 arm A read L0 and L1 in one
+  access, on consecutive clocks, as the write lands them, so its reader walked with the write and its only reference
+  split was 9 clocks.  (By arithmetic its SETQ #1 read, at the clock after L0's landing, would have shown a split of 3
+  to 8 to one of its cog pairs, and it never read MIXED; no reference showed that such a split is seen, and EF-319
+  does not claim it.)  Here each trial reads ONE aligned long, L0 alone or L1 alone, in separate runs with the same
+  writer timing, and each part is placed on its own.  The time lock and the engines are that arm's, copied and cut
+  down.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-206 (arm F), VO-J-063 (arm S: its half with no FIFO load)
+              engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:262, :119)
+    F-760     engineering/operations/P2KB-CORRECTION-FINDINGS.md: the served wording on a crossing word or long
+    EF-035, EF-057, EF-144, EF-186, EF-217, EF-218, EF-296, EF-319, EF-320, EF-389
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; HM = engineering/ingestion/
+              sources/p2-hardware-manual/p2-hardware-manual-text.txt; CSV = engineering/ingestion/sources/
+              p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+    No E- or G- id names these items.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS
+    a named reading    the arm's outcome, pre-registered in its block below; it settles that question for this board,
+                       this program and the cogs, slices, phases and offsets it ran.
+    MATCHES-NONE       arm S: the two windows give no split the classes name (the printed windows are the finding).
+    INCONCLUSIVE       two runs differ, or a row did not meet its own conditions (said on the line): still open.
+    NO VERDICT         a leg or a control failed, the phase fit failed (arm S), or an engine did not report: the rig,
+                       not the chip, is in question.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-32" title line on;
+                       the loader's own "Cog0  INIT" lines come before it): no line of this report is trusted; run
+                       it again.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    The POSITIVE leg is a case where the effect is known present and the rig must see it; the NEGATIVE leg a case
+    where it is known absent and the rig must report it absent.  Either failing makes the arm NO VERDICT.
+
+  ARM F  VO-J-206, run first.  In cog n, for each slice s = 0..7 (a 32-byte-aligned long + 4s) and phase p = 0..7:
+         align CT, GETCT t1 (p = t1 mod 8), OP, GETCT t2;  t = the OP's own clocks.
+     4 trials a cell (least and greatest kept), 2 runs.  OPs: RDLONG (the question); WRLONG (arm S's writer rests on
+     it); SETQ #0 + RDLONG (EF-144's own frame); RDLUT, a fixed 3 clocks (CSV:175) that uses no hub slice.
+     The model:  t = least + ((s - p - f) mod 8), f one number for the cog, least the cog's shortest time.  So
+     "slice = (p + f) mod 8" names the slice whose access is shortest when the instruction follows a GETCT that read
+     phase p; the fixed clocks between that GETCT and the slice's turn are inside f, so f differs per instruction.
+     The same in-line PASM (cog execution) runs in every cog: in cogs 1..7 from a COGSPIN, one at a time, and in cog
+     0 by a plain call, because cog 0 reports and cannot be given an engine.  Limits of cog 0's reading: it is the one
+     cog with the debugger (DEBUG_COGS); its debug interrupt comes only at a COGINIT or a BRK (SD:2397, :2491), the
+     block has neither, and no other interrupt is set; a disturbed trial shows as least <> greatest in a cell.  The
+     Spin2 interpreter's own hub FIFO is idle after the settle wait (SD:3005).  Nothing is printed while a cog
+     measures.
+       classes   per cog, RDLONG:
+                 ONE-PHASE     one f fits all 64 cells (f printed)
+                 NO-PHASE      no f fits all 64 cells (the best f and its count printed)
+                 INCONCLUSIVE  a cell is empty, or varies between its trials or the two runs
+                 across cogs, printed: f of every cog, the step from each cog to the next, whether all differ
+       + leg     EF-144's cog reproduced: some cog's SETQ #0 RDLONG gives EF-144's N = 1 profile in all 64 cells
+                 (11 clocks at s - p = 7 mod 8, one more for each step).  EF-144 did not print its cog; EF-296 (a new
+                 cog beside cog 0 alone is cog 1) says 1.  The cog found is printed.  If the eight f all differ, one
+                 cog has that phase whatever the order, so the leg then rests on the 11 clocks and the steps of one.
+       - leg     RDLUT in every cog: 3 clocks in all 64 cells, and no f fits: the fit does not find a phase where
+                 there is none, and the ruler reads a known time.
+       not excluded  the absolute clock of the slice's turn inside the instruction; other clock frequencies; hub
+                 execution; a cog whose FIFO is loading; bytes, words and blocks (only SETQ #0 was run).
+
+  ARM S  VO-J-063, no FIFO load.  X is 32-byte aligned; L0 = the long at X, L1 = the next one; both zero (OLD) before
+     every trial.  Set 0 has X in slice 0, set 1 has X in slice 7 (so L1 is slice 0 of the next row).
+     THE TIME LOCK (as BV-05).  Writer W and reader R, two cogs, one CT target T_i = T0 + 1001 i (T0 mod 8 = 0), each:
+         WAITCT1, WAITX off, GETCT s, its one operation, GETCT e.
+     W's off is fixed, R's is base + (i mod 73): R - W = -32..+40, 73 x 8 = 584 trials a run, 2 runs, 14 cog pairs.
+     WHAT EACH SWEEP MOVES.  A hub access lands only on its slice's turn, so:
+         the CT phase (i mod 8)   moves the write's START one clock at a time through 8 phases; its landing stays on
+                                  the writer's own turn and only its wait changes.  It gives no resolution by itself.
+         the offset (i mod 73)    moves the reader's start one clock at a time; its sample stays put, then jumps 8.
+         the cog pair             moves the reader's turn against the writer's by ONE clock: this sweep gives the
+                                  one-clock resolution.  r - w mod 8 takes 1..7, each on two cog pairs.
+     THE MEASURE.  x = e_R - e_W, the two end stamps.  Each end is a fixed number of clocks after its access, so x
+     orders the read against the write clock by clock.  A row's WINDOW is (the greatest x that read OLD, the least x
+     that read NEW) over all pairs, phases and offsets.
+     THE ARITHMETIC.  Count clocks from L0's landing, 0.  The writer has slice 0's turn at 0, 8, .. and slice 1's at
+     1, 9, ..  Every other clock is one of the seven readers' turn.  So L0 is read at every clock but 0, 8, ..: window
+     (-1, 1), width 2, and the one clock inside it is the landing.  L1 is read at every clock but 1, 9, ..  If L1
+     lands g clocks after L0, reads before g are OLD and after g NEW.  A read AT g exists for every g but 1 and 9 and
+     would share slice 1's one port with the write on one clock:
+           g    L1's window if that read is OLD    if it is NEW       reported
+           0    (0, 2)                             (-1, 0)            1, see below;  or OFF-TURN -1..0
+           1    (0, 2)  no read at 1               the same           width 2: exactly 1
+           2    (2, 3)                             (0, 2)             width 1: OFF-TURN 2..3;  or 1, see below
+           3    (3, 4)                             (2, 3)             OFF-TURN 3..4 or 2..3
+           4    (4, 5)                             (3, 4)             OFF-TURN 4..5 or 3..4
+           5    (5, 6)                             (4, 5)             OFF-TURN 5..6 or 4..5
+           6    (6, 7)                             (5, 6)             OFF-TURN 6..7 or 5..6
+           7    (7, 8)                             (6, 7)             OFF-TURN 7..8 or 6..7
+           8    (8, 10)                            (7, 8)             9, or OFF-TURN 7..8
+           9    (8, 10)  no read at 9              the same           width 2: exactly 9 (EF-319's reference)
+     So 1 is told from each of 3..8 by the reads alone, whichever way the shared read goes.  1 is told from 2 by the
+     reads if the shared read is OLD; if it is NEW, only by SD:2999: a slice is a SINGLE-PORT RAM, so on the clock on
+     which a reader sampled slice 1 the writer cannot also have written it, and the landing is the one clock in the
+     window with no read.  0 against 1 is the same case, mirrored.  Where only SD:2999 decides, no other cog's read
+     can show a difference: L1 reads the same at every clock at which one can read it.  Splits of 9 and of -7 are the
+     same case one turn away (a true 8 or 10 can print 9).  A verdict line of 1, 9 or -7 says so.
+     Two neighbours from 2 to 8 can give the same bracket (3 if NEW reads as 2 if OLD): that bracket is the finding.
+     Each row proves its own ruler: the x values it sampled must take 7 of the 8 residues, every pair one of them,
+     and where the window has width 2 the missing one must lie inside it.
+     NOTHING IS SHARED WITH THE WRITER'S SLICE TIMING: the reader takes one long per trial, at its own cog's turn; L0
+     and L1 are never sampled by one instruction in a row that is classed.
+     THE MIRROR, a crossing READ.  The writer writes L0 alone, or L1 alone, with an aligned WRLONG, in separate runs
+     with the same reader timing; the writing cog is any of the seven others.  A read part is NEW if the write landed
+     before that part was sampled, so the same windows place each part's sample, and its hole is the reader's turn.
+     L0 sampled earlier needs an earlier write (a greater x): split = L0's window less L1's.  For the write it is L1's
+     less L0's.
+     Rows (writer | reader; every row on 14 pairs, 2 runs; * also in set 1):
+         A0* A1*  WRLONG L0 | RDLONG L0;  WRLONG L1 | RDLONG L1                  the calibration
+         N1* N0*  WRLONG L0 | RDLONG L1;  WRLONG L1 | RDLONG L0                  the long not written
+         W*       WRLONG X + 1, + 2, + 3, WRWORD X + 3 | RDLONG L0, or RDLONG L1  the question, write (8 rows)
+         R*       WRLONG L0, or WRLONG L1 | RDLONG X + 1, + 2, + 3, RDWORD X + 3  the question, read (8 rows)
+         BW BR    SETQ #8 WRLONG of 9 longs | RDLONG of long k alone; and the mirror, k = 0..8   the ladders
+         DU       WRLONG L0 then WRLONG L1 | RDLONG L0, or RDLONG L1              EF-319's 9-clock reference
+         BY BB AB four WRBYTEs from X + 1, 16 clocks between | RDLONG X + 1, or SETQ #1 RDLONG; WRLONG X | SETQ #1
+                  RDLONG                                                          EF-319's controls
+         X4 B4    the four crossing writes | the same crossing read, or SETQ #1 RDLONG   EF-319's own reads
+       classes   per access (WRLONG, RDLONG at X + 1, 2, 3; WRWORD, RDWORD at X + 3) and set, D = the split:
+                 SPLIT-<D>        both windows of width 2, D = 1..8 clocks, L0 first
+                 TOGETHER         D = 0 (by the table a true 0 reads OFF-TURN -1..0, or 1: an exact 0, or an exact 2
+                                  to 8, needs a part served off this cog's turn on a clock no cog sampled)
+                 L1-FIRST-<n>     L1 lands or is sampled n clocks before L0
+                 NINE-OR-MORE     D of 9 or more (against EF-319)
+                 OFF-TURN         a part fell between two reads on consecutive clocks: the bracket is printed
+                 MATCHES-NONE     a part's reads are not all OLD then all NEW, or a part was read half new
+                 INCONCLUSIVE     the runs differ, a pair saw no OLD or no NEW, or the row's ruler has not 7 residues
+                 Beside a write's class: HALF-DONE VISIBLE, yes when some cog read one part OLD at the clock another
+                 read the other part NEW, or later.  With D = 1 the windows above give no: L1's last OLD read is at 0
+                 and L0's first NEW read at 1.
+       + leg     the ladders.  A block moves one long per clock (SD:3257, EF-144, EF-320), so long k is k clocks after
+                 long 0: each ladder must read exactly k for k = 1..8, on the case rows' own reader (BW) or writer
+                 (BR).  And DU must read 9 (EF-319).
+       - leg     two aligned writes of one long each, A0 and A1: their windows must be equal, a split of 0 reported
+                 as 0; and the long not written (N1, N0) is never read NEW.
+       controls  EF-319's: BY and BB MIXED in every pair and run, A0, A1 and AB never MIXED; the time lock in every
+                 trial; arm F's fit in cogs 1..7 and its legs; the TURN CHECK: on row A0 each cog's end stamp has one
+                 residue mod 8 per pair, and that residue + f of arm F is one number over all cogs, for the reader
+                 with RDLONG's f and the writer with WRLONG's.  It ties arm F's phase to these engines.
+       twins     a one-clock step on the row's own path is what the ladder shows from k to k + 1 (each step 1), and a
+                 zero step what A0 against A1 shows; a WAITX one longer cannot do either here, since a hub turn takes
+                 it up.  Each case row carries its own one-clock ruler besides (7 residues, above).
+       sub-readings  printed, never gated: the windows per pair; the crossing access's own clocks less the aligned
+                 one's (EF-186: 1); MIXED reads of X4 and B4 (EF-319: 0).
+       not excluded  a write, or read, of a slice at another cog's turn that the shared port hides (above); X in
+                 slices 1 to 6; a cog whose FIFO is loading or drawn (EF-389 has the drawn case); cog 0 as writer or
+                 reader (it has the debugger; arm F reads its phase); block moves that start unaligned; a fixed clock
+                 count between an access and its end stamp that differs between L0 and L1 (A0 = A1 shows it equal for
+                 aligned accesses); hub execution; other clocks.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                         rests on                                 a chip as its sources say reads
+    F + leg, EF-144 profile      EF-144 (N = 1), two logs                 12 13 14 15 16 17 18 11 for s - p = 0..7
+    F - leg, RDLUT               CSV:175, :284, EF-035 (GETCT pair)       3 in 64 cells; best f fits 8 of 64
+    F classes                    no source: open                          (VO-J-206 asks this)
+    S time lock                  SD:2228, :2137; CSV:290; EF-319          6 for both cogs, inside 0..16
+    S fit and turn check         this program's arm F and row A0          one number over the 14 pairs
+    S - leg, A0 = A1             SD:2999, :3001 (each on its own turn)     equal windows of width 2
+    S - leg, N1 and N0           a write to one long leaves the other     0 NEW, 0 MIXED
+    S + leg, ladders             SD:3257; EF-144, EF-320                  1 2 3 4 5 6 7 8
+    S + leg, DU                  EF-319 (reference spacing 9)             9
+    S EF-319 controls            EF-319                                   MIXED in 14 of 14 pairs; 0 MIXED
+    S classes                    no source settles it: open               (VO-J-063 asks this)
+
+  COVERAGE  Arm F: 8 cogs x 4 OPs x 64 cells x 4 trials x 2 runs.  Arm S: 71 rows x 14 pairs x 2 runs x 584 trials;
+    every leg, control and class covers both runs and all 14 pairs.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row       + leg line        - leg line   controls line                 classes line
+    F    VO-J-206  657               659          (fit 502)                     676, 680
+    S    VO-J-063  1314, 1316, 1318  1305, 1308   1299, 1301, 1303, 1310, 1312  1099 (windows 899, split 942)
+    phase code 422 (cells 435); engines: writer 1552, reader 1667; row table 1494
+
+  RIG  (BARE BOARD: NO PIN IS USED, NOTHING ATTACHED)
+    No pin instruction anywhere, no lock (a -d build holds lock 15, EF-218), no RDFAST or WRFAST in an engine, no
+    streamer.  Engines run in cog RAM.  Hub writes: arm F's cog writes only its own table and the 8 longs of the
+    aligned buffer; the writer X..X + 39, which it also clears; each engine its record table and done flag.  Every
+    engine register declared with RES is written before it is read (COGINIT loads 504 longs, EF-217).  Before each
+    start cog 0 waits up to 1 ms for the cogs it needs to be stopped, and starts none that is not.  When an engine
+    does not report it stops the cogs it started for that run, no others.  No engine and no phase code contains a
+    debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Compile: pnut-ts -d test-bv-32-hub.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 40-80 s (1,988 runs of 584 trials; cog 0 classifies 1.16 million trials in Spin2,
+       estimated from BV-05's 40 s for about 900,000), one report line about every second, about 170 lines.
+       An engine that does not report ends arm S at that run, after 0.2 s at most; the rows read so far are printed.
+       The program ends by printing its last VERDICT line, then "--- end of report: N lines above ---", then after
+       100 ms "=== END ===" as its last line; it then idles.  Hang limit 240 s: no "=== END ===" by then = a hang.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.  All results are clocks.
+    5. Pins: NONE.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  COGS            = 8
+  PHASES          = 8                   ' eight hub slices, one turn in 8 clocks (HM:531)
+  RUNS            = 2
+  ENGINE_DONE     = 1
+  ENG_WAIT_MS     = 100                 ' cog 0 waits this long for a done flag
+  POLL_US         = 10
+  FREE_WAIT_US    = 1000                ' cog 0 waits this long for a cog to be stopped
+  END_WAIT_MS     = 100                 ' pause before the last line
+
+CON ' ---- Arm F ----
+  #0, FO_RD, FO_WR, FO_BLK, FO_LUT, FO_N
+  F_CELLS         = 64                  ' slices x phases
+  F_TAB           = 2 * F_CELLS         ' the least, then the greatest, per cell (bytes)
+  F_TRIALS        = 4
+  F_SETTLE        = 2000                ' clocks before the first cell: the interpreter's FIFO is idle
+  F_EMPTY         = $FF
+  F_CAP           = $FE                 ' a longer time reads this
+  F_STK           = 128
+  LUT_CLKS        = 3                   ' RDLUT (CSV:175)
+  B_LEAST         = 11                  ' EF-144, N = 1: 11 clocks at s - p = 7
+  B_PHASE         = 7
+
+CON ' ---- Arm S: Sweep, Engine Block, Records ----
+  PER             = 1001                ' clocks between trial targets; 1001 = 1 mod 8
+  HALF            = 500                 ' the region is cleared and the writer's record written at T_i + HALF
+  LEAD            = 100_000             ' T0 is 0.5 ms after cog 0 computes it: both engines are waiting by then
+  LOCK_TOL        = 16                  ' control: each cog's s - T_i - off lies in 0..LOCK_TOL
+  S_W_OFF         = 40
+  S_R_OFF         = 8
+  S_ND            = 73                  ' reader offsets 8..80: R - W = -32..+40
+  S_NT            = S_ND * PHASES
+  PAIRS           = 14
+  W_SP            = 14                  ' WAITX between spaced byte writes: 16 clocks (CSV:290)
+  BLK_N           = 9                   ' the ladders' block: longs 0..8
+  CLR_N           = 10                  ' longs cleared after every trial
+  S_NEW0          = $A5C3_96E1          ' every byte differs from 0
+  S_NEW1          = $5A3C_691E
+  IMG_N           = 48
+  ' hub block an engine reads (PTRA = the block); BK_DONE is the engine's only write to it
+  #0, BK_DONE, BK_MODE, BK_ADDR, BK_T0, BK_NT, BK_OFF, BK_STEP, BK_ND, BK_TAB, BK_V0, BK_V1, BK_X, BK_RBASE, BK_SRC
+  BK_LONGS        = BK_SRC + 1
+  BK_PARAMS       = BK_LONGS - 1
+  #0, WM_LONG, WM_WORD, WM_BYTES4, WM_BLK9, WM_DUAL
+  #0, RM_LONG, RM_WORD, RM_BLK2, RM_BLK9
+  #0, WT_S, WT_E, WT_N                  ' the writer's record
+  #0, RT_V0, RT_V1, RT_S, RT_E, RT_N    ' the reader's record
+
+CON ' ---- Arm S: Rows and Windows ----
+  #0, RC_WM, RC_WO, RC_RM, RC_RO, RC_X, RC_N    ' a row: writer mode, byte offset, reader mode, byte offset, long
+  CASES           = 4
+  R_A0            = 0
+  R_A1            = 1
+  R_N1            = 2
+  R_N0            = 3
+  R_W             = 4                   ' crossing writes: case x 2 + part
+  R_R             = R_W + 2 * CASES     ' crossing reads: case x 2 + part
+  SET1_N          = R_R + 2 * CASES     ' rows 0..SET1_N - 1 run in set 1 too
+  R_BW            = SET1_N              ' ladder, block write, long k
+  R_BR            = R_BW + BLK_N        ' ladder, block read, long k
+  R_DU            = R_BR + BLK_N
+  R_BY            = R_DU + 2
+  R_BB            = R_BY + 1
+  R_AB            = R_BB + 1
+  R_X4            = R_AB + 1
+  R_B4            = R_X4 + CASES
+  ROWS0           = R_B4 + CASES
+  ROWS            = ROWS0 + SET1_N      ' set 1's rows follow set 0's
+  SET1_OFF        = 28                  ' X in slice 7
+  RULER_N         = 7                   ' residues of x a row must sample
+  #0, WN_OK, WN_STRAD, WN_RULER, WN_MIX, WN_OVER, WN_RUNS       ' a row's window: usable, or why not (worst last)
+  #0, KD_W, KD_R                        ' the crossing access is the write, or the read
+  D_DUAL          = 9                   ' EF-319's reference
+  D_TOP           = 8
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 400
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+  HEX_DIGITS      = 8
+  HEX_BITS        = 4
+  HEX_GROUP       = 4
+  HEX_LETTERS     = 10
+
+VAR ' ---- Rig State ----
+  long  fStk[F_STK]
+  long  fDone                           ' arm F: the measuring cog's done flag
+  long  fGot[COGS]                      ' arm F: the cog reported
+  long  fRd[COGS], fWr[COGS]            ' arm F: f of RDLONG and WRLONG, or -1
+  long  bFitS                           ' arm F: its legs held and cogs 1..7 fit, both instructions
+  long  blkW[BK_LONGS]
+  long  blkR[BK_LONGS]
+  long  tabW[S_NT * WT_N]
+  long  tabR[S_NT * RT_N]
+  long  xbuf[20]                        ' X lives here
+  long  srcbuf[BLK_N]                   ' the ladder block's longs
+  long  xBase
+  long  tZero                           ' this run's T0
+  long  lkMin[2], lkMax[2], lkBad       ' lateness per engine, cogs outside 0..LOCK_TOL
+  long  dmMin, dmMax                    ' (s_R - s_W) less the offset commanded
+  long  expV0, expV1                    ' the read a whole new value gives (0: the row never reads one)
+  long  oMax[RUNS * ROWS * PAIRS]       ' greatest x that read OLD
+  long  nMin[RUNS * ROWS * PAIRS]       ' least x that read NEW
+  long  nMix[RUNS * ROWS * PAIRS]       ' reads that were neither
+  long  nNew[ROWS]                      ' NEW reads, all pairs and runs
+  byte  xRes[ROWS * PAIRS]              ' residues mod 8 of x sampled (a bit each)
+  byte  endR[PAIRS], endW[PAIRS]        ' row A0: residues of the two end stamps (a bit each)
+  byte  dWlo[ROWS * PAIRS * PHASES]     ' the writer's e - s per s mod 8: least, greatest
+  byte  dWhi[ROWS * PAIRS * PHASES]
+  byte  dRlo[ROWS * PAIRS * PHASES]     ' the reader's
+  byte  dRhi[ROWS * PAIRS * PHASES]
+  byte  fTab[RUNS * FO_N * COGS * F_TAB]
+  byte  img[IMG_N]                      ' the region after a whole new write
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main()
+'' Run the phase arm, then the split arm that rests on it, then end.
+''
+
+  linePos := 0
+  lineCount := 0
+  ln_s(string("=== BV-32 hub: VO-J-206 the slice each cog faces at each CT phase, VO-J-063 (no FIFO load) the clocks "))
+  say(string("between the two parts of a crossing access; + and - legs ==="))
+  ln_kd(string("no pins; NOTHING attached; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  xBase := (@xbuf + 31) & !31
+  arm_f()
+  arm_s()
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI wait_done(pFlag) : bOk | stepIdx
+' Wait for a done flag.
+'
+' @param pFlag - its hub address
+' @returns bOk - it was seen within ENG_WAIT_MS
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to ENG_WAIT_MS * (1000 / POLL_US)
+    if long[pFlag] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI wait_free(cogN) : bOk | stepIdx
+' Wait for a cog to be stopped.
+'
+' @param cogN - the cog
+' @returns bOk - it is, within FREE_WAIT_US
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to FREE_WAIT_US / POLL_US
+    if not cogchk(cogN)
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+' ---------------------------------------------------------------- arm F: the phase code
+
+PRI f_sweep(opSel, pBuf, pOut) | t1, t2, w, sl, ph, tr, tLo, tHi, ha, v, base
+' Time one OP in this cog at every slice and CT phase: 64 cells, F_TRIALS each; bytes least[64], greatest[64].
+'
+' @param opSel - FO_*
+' @param pBuf - a 32-byte-aligned buffer of 8 longs (FO_WR writes zero to them)
+' @param pOut - the table
+
+' Local Variables:
+' @local t1, t2 - the stamps
+' @local w - scratch
+' @local sl - slice
+' @local ph - the phase asked for (the cell is filed under the phase t1 read)
+' @local tr - trials left
+' @local tLo, tHi - least and greatest time
+' @local ha - the hub address
+' @local v - the long read, or written
+' @local base - the clocks of the frame round the OP
+
+  org
+                waitx   ##F_SETTLE
+                mov     base, #4                ' a GETCT pair (2) and the NOP in slot 2
+                cmp     opSel, #FO_WR   wz
+        if_z    mov     fs_s1, fs_twr
+                cmp     opSel, #FO_LUT  wz
+        if_z    mov     fs_s1, fs_tlu
+                cmp     opSel, #FO_BLK  wz
+        if_z    mov     fs_s1, fs_tsq           ' SETQ #0, then RDLONG in slot 2: EF-144's frame, the
+        if_z    mov     fs_s2, fs_trd           '  GETCT pair alone taken off
+        if_z    mov     base, #2
+                mov     v, #0
+                mov     sl, #0
+fs_sl           mov     ha, sl
+                shl     ha, #2
+                add     ha, pBuf
+                mov     ph, #0
+fs_ph           mov     tLo, #F_CAP
+                mov     tHi, #0
+                mov     tr, #F_TRIALS
+fs_tr           getct   t1                      ' align CT mod 8, then time the OP
+                mov     w, ph
+                sub     w, t1
+                and     w, #7
+                waitx   w
+                getct   t1
+fs_s1           rdlong  v, ha
+fs_s2           nop
+                getct   t2
+                sub     t2, t1
+                sub     t2, base
+                fle     tLo, t2
+                fge     tHi, t2
+                djnz    tr, #fs_tr
+                fle     tHi, #F_CAP
+                and     t1, #7                  ' the phase t1 read
+                mov     w, sl
+                shl     w, #3
+                add     w, t1
+                add     w, pOut
+                wrbyte  tLo, w
+                add     w, #F_CELLS
+                wrbyte  tHi, w
+                add     ph, #1
+                cmp     ph, #8          wz
+        if_nz   jmp     #fs_ph
+                add     sl, #1
+                cmp     sl, #8          wz
+        if_nz   jmp     #fs_sl
+                ret
+fs_twr          wrlong  v, ha
+fs_tlu          rdlut   v, #0
+fs_tsq          setq    #0
+fs_trd          rdlong  v, ha
+  end
+
+PRI f_run(cogN) | runIdx, opIdx
+' Measure every OP, RUNS times, in the cog that executes this; report done; stop this cog unless it is cog 0.
+'
+' @param cogN - the cog, for the table's place
+
+' Local Variables:
+' @local runIdx - run
+' @local opIdx - FO_*
+
+  repeat runIdx from 0 to RUNS - 1
+    repeat opIdx from 0 to FO_N - 1
+      f_sweep(opIdx, xBase, f_addr(runIdx, opIdx, cogN))
+  fDone := ENGINE_DONE
+  if cogid() <> 0
+    cogstop(cogid())
+
+PRI f_addr(runIdx, opIdx, cogN) : pTab
+' @param runIdx - run
+' @param opIdx - FO_*
+' @param cogN - cog
+' @returns pTab - the hub address of that table
+
+  pTab := @fTab + ((runIdx * FO_N + opIdx) * COGS + cogN) * F_TAB
+
+PRI f_judge(opIdx, cogN) : bStable, fBest, nBest, tLeast | pT0, pT1, idx, fTry, nFit, sl, ph
+' Fit t = least + ((s - p - f) mod 8) to one cog's table of one OP.
+'
+' @param opIdx - FO_*
+' @param cogN - cog
+' @returns bStable - every cell filled, the same in its trials and in both runs
+' @returns fBest - the f that fits most cells
+' @returns nBest - how many
+' @returns tLeast - the least time
+
+' Local Variables:
+' @local pT0, pT1 - the two runs' tables
+' @local idx - cell, 8s + p
+' @local fTry - f tried
+' @local nFit - cells it fits
+' @local sl, ph - slice, phase
+
+  pT0 := f_addr(0, opIdx, cogN)
+  pT1 := f_addr(1, opIdx, cogN)
+  bStable := TRUE
+  tLeast := F_EMPTY
+  repeat idx from 0 to F_CELLS - 1
+    tLeast <#= byte[pT0][idx]
+    if byte[pT0][idx] == F_EMPTY or byte[pT0][idx] <> byte[pT0][F_CELLS + idx]
+      bStable := FALSE
+    if byte[pT1][idx] <> byte[pT0][idx] or byte[pT1][F_CELLS + idx] <> byte[pT0][idx]
+      bStable := FALSE
+  nBest := -1
+  repeat fTry from 0 to PHASES - 1
+    nFit := 0
+    repeat sl from 0 to PHASES - 1
+      repeat ph from 0 to PHASES - 1
+        if byte[pT0][sl * PHASES + ph] == tLeast + ((sl - ph - fTry) & 7)
+          nFit++
+    if nFit > nBest
+      nBest := nFit
+      fBest := fTry
+
+PRI f_name(opIdx) : pName
+' @param opIdx - FO_*
+' @returns pName - its name
+
+  pName := lookupz(opIdx: string(" RDLONG "), string(" WRLONG "), string(" SETQ #0 RDLONG "), string(" RDLUT "))
+
+PRI f_line(opIdx, cogN, runIdx, bMost) | pT0, sl, ph
+' Print one table of one cog and OP: 8 slices of 8 phases.
+'
+' @param opIdx - FO_*
+' @param cogN - cog
+' @param runIdx - run
+' @param bMost - the greatest of the trials, not the least
+
+' Local Variables:
+' @local pT0 - the table
+' @local sl, ph - slice, phase
+
+  pT0 := f_addr(runIdx, opIdx, cogN)
+  if bMost
+    pT0 += F_CELLS
+  ln_kd(string("  cog "), cogN)
+  ln_s(f_name(opIdx))
+  ln_kd(string("run "), runIdx + 1)
+  ln_s(bMost ? string(" greatest ") : string(" least "))
+  repeat sl from 0 to PHASES - 1
+    ln_kd(string("| s"), sl)
+    ln_c(":")
+    repeat ph from 0 to PHASES - 1
+      ln_kd(string(" "), byte[pT0][sl * PHASES + ph])
+    ln_c(" ")
+  ln_out()
+
+PRI arm_f() | cogN, opIdx, bStable, fBest, nBest, tLeast, bPos, bNeg, posCog, bLegs, bAll, bDiff, badOps, tabIdx
+' Arm F: measure cogs 1..7, then cog 0; tables; legs; a verdict per cog; f across the cogs.
+'
+
+' Local Variables:
+' @local cogN - cog
+' @local opIdx - FO_*
+' @local bStable, fBest, nBest, tLeast - a table's fit
+' @local bPos - some cog reproduces EF-144
+' @local bNeg - RDLUT is flat and unfitted in every cog that reported
+' @local posCog - the first cog that reproduces EF-144
+' @local bLegs - both legs held
+' @local bAll - every cog has an f
+' @local bDiff - no two cogs have the same f
+' @local badOps - this cog's OPs (a bit each) not steady, or the RDLUT leg failed
+' @local tabIdx - run 1 least, greatest, run 2 least, greatest
+
+  say(string("--- arm F: VO-J-206, one access at every slice s and CT phase p, in every cog ---"))
+  bytefill(@fTab, F_EMPTY, RUNS * FO_N * COGS * F_TAB)
+  repeat cogN from 1 to COGS - 1
+    fGot[cogN] := FALSE
+    if wait_free(cogN) == FALSE
+      ln_kd(string("  cog "), cogN)
+      say(string(" was already running: not started, not stopped"))
+      next
+    fDone := 0
+    cogspin(cogN, f_run(cogN), @fStk)
+    fGot[cogN] := wait_done(@fDone)
+    if fGot[cogN] == FALSE
+      cogstop(cogN)
+      ln_kd(string("  cog "), cogN)
+      say(string(" did not report within its limit; cog 0 stopped it"))
+    wait_free(cogN)
+  f_run(0)
+  fGot[0] := TRUE
+  say(string("  clocks per cell, p = 0..7 in each group, of 4 trials (all four tables follow where not steady, or RDLUT fails)"))
+  repeat opIdx from FO_RD to FO_BLK
+    repeat cogN from 0 to COGS - 1
+      if fGot[cogN]
+        f_line(opIdx, cogN, 0, FALSE)
+
+  bNeg := TRUE
+  posCog := -1
+  repeat cogN from 0 to COGS - 1
+    fRd[cogN] := -1
+    fWr[cogN] := -1
+    if fGot[cogN] == FALSE
+      next
+    ln_kd(string("  cog "), cogN)
+    ln_s(string(" best f / cells it fits of 64 / least clocks / stable:"))
+    badOps := 0
+    repeat opIdx from 0 to FO_N - 1
+      bStable, fBest, nBest, tLeast := f_judge(opIdx, cogN)
+      if bStable == FALSE
+        badOps |= 1 << opIdx
+      if opIdx
+        ln_s(string(" ;"))
+      ln_s(f_name(opIdx))
+      ln_d(fBest)
+      ln_kd(string(" / "), nBest)
+      ln_kd(string(" / "), tLeast)
+      ln_s(string(" / "))
+      ln_yn(bStable)
+      case opIdx
+        FO_WR:
+          if bStable and nBest == F_CELLS
+            fWr[cogN] := fBest
+        FO_BLK:
+          if bStable and nBest == F_CELLS and tLeast == B_LEAST and fBest == B_PHASE and posCog < 0
+            posCog := cogN
+        FO_LUT:
+          if not (bStable and tLeast == LUT_CLKS and nBest == PHASES)
+            bNeg := FALSE
+            badOps |= 1 << opIdx
+    ln_out()
+    repeat opIdx from 0 to FO_N - 1
+      if (badOps >> opIdx) & 1
+        repeat tabIdx from 0 to 3
+          f_line(opIdx, cogN, tabIdx >> 1, tabIdx & 1)
+  bPos := posCog >= 0
+  say(string("ARM F LEGS:"))
+  ln_kd(string("  EF-144's profile is read in cog "), posCog)
+  say(string(" (-1 = none; EF-296 says cog 1)"))
+  bLegs := leg(bPos, {
+}   string("+ leg: some cog's SETQ #0 RDLONG gives EF-144's profile in all 64 cells (11 at s - p = 7, one more per step)"))
+  bLegs &= leg(bNeg, {
+}   string("- leg: RDLUT takes 3 clocks in all 64 cells of every cog, and no f fits it (CSV:175)"))
+
+  bAll := bDiff := TRUE
+  repeat cogN from 0 to COGS - 1
+    verdict_of(string("VO-J-206"))
+    ln_kd(string("cog "), cogN)
+    ln_s(string(": "))
+    if fGot[cogN] == FALSE or bLegs == FALSE
+      say(string("NO VERDICT - the cog did not report, or a leg failed (lines above)"))
+      bAll := FALSE
+      next
+    bStable, fBest, nBest, tLeast := f_judge(FO_RD, cogN)
+    if bStable == FALSE
+      say(string("INCONCLUSIVE - a cell is empty, or varies between its trials or the two runs"))
+      bAll := FALSE
+    elseif nBest == F_CELLS
+      fRd[cogN] := fBest
+      ln_kd(string("ONE-PHASE f = "), fBest)
+      ln_kd(string(": RDLONG of slice s after a GETCT that read phase p takes "), tLeast)
+      say(string(" + ((s - p - f) mod 8) clocks, 64 of 64 cells"))
+    else
+      ln_kd(string("NO-PHASE - no f fits all 64 cells; best f "), fBest)
+      ln_kd(string(" fits "), nBest)
+      ln_out()
+      bAll := FALSE
+  ln_s(string("  across cogs 0..7 (-1 = none): RDLONG f"))
+  repeat cogN from 0 to COGS - 1
+    ln_kd(string(" "), fRd[cogN])
+  ln_s(string(" ; WRLONG f"))
+  repeat cogN from 0 to COGS - 1
+    ln_kd(string(" "), fWr[cogN])
+  if bAll
+    ln_s(string(" ; RDLONG step from each cog to the next, mod 8:"))
+    repeat cogN from 1 to COGS - 1
+      ln_kd(string(" "), (fRd[cogN] - fRd[cogN - 1]) & 7)
+    repeat cogN from 1 to COGS - 1
+      repeat opIdx from 0 to cogN - 1
+        if fRd[cogN] == fRd[opIdx]
+          bDiff := FALSE
+    ln_s(string(" ; all eight differ: "))
+    ln_yn(bDiff)
+  ln_out()
+  bFitS := bLegs
+  repeat cogN from 1 to COGS - 1
+    bFitS &= fRd[cogN] >= 0 and fWr[cogN] >= 0
+
+' ---------------------------------------------------------------- arm S: one run
+
+PRI rc(rowG, colIdx) : val
+' One field of a row.
+'
+' @param rowG - the row (set 1's rows follow set 0's)
+' @param colIdx - RC_*
+' @returns val - its value
+
+  if rowG >= ROWS0
+    rowG -= ROWS0
+  val := byte[@rowTab][rowG * RC_N + colIdx]
+
+PRI set_off(rowG) : xOff
+' @param rowG - the row
+' @returns xOff - its set's byte offset of X from the aligned base
+
+  xOff := rowG >= ROWS0 ? SET1_OFF : 0
+
+PRI s_expect(rowG) | wOff, rOff
+' Set expV0, expV1: what the row's read returns once its write is whole.
+'
+' @param rowG - the row
+
+' Local Variables:
+' @local wOff, rOff - the write's and the read's byte offsets from the aligned base
+
+  bytefill(@img, 0, IMG_N)
+  wOff := rc(rowG, RC_WO) + set_off(rowG)
+  rOff := rc(rowG, RC_RO) + set_off(rowG)
+  case rc(rowG, RC_WM)
+    WM_LONG, WM_BYTES4:
+      long[@img + wOff] := S_NEW0
+    WM_WORD:
+      word[@img + wOff] := S_NEW0 & $FFFF
+    WM_BLK9:
+      bytemove(@img + wOff, @srcbuf, BLK_N * 4)
+    WM_DUAL:
+      long[@img + wOff] := S_NEW0
+      long[@img + wOff + 4] := S_NEW1
+  expV1 := 0
+  case rc(rowG, RC_RM)
+    RM_LONG:
+      expV0 := long[@img + rOff]
+    RM_WORD:
+      expV0 := word[@img + rOff]
+    RM_BLK2:
+      expV0 := long[@img + rOff]
+      expV1 := long[@img + rOff + 4]
+    RM_BLK9:
+      expV0 := long[@img + rOff + 4 * rc(rowG, RC_X)]
+
+PRI s_run(rowG, pIdx) : bOk | cogW, cogR
+' One run of a row on one cog pair: S_ND offsets x 8 phases.
+'
+' @param rowG - the row
+' @param pIdx - the pair
+' @returns bOk - both engines reported
+
+' Local Variables:
+' @local cogW, cogR - the pair
+
+  cogW := pairW[pIdx]
+  cogR := pairR[pIdx]
+  if wait_free(cogW) == FALSE or wait_free(cogR) == FALSE
+    say(string("  (a cog of the pair was already running: no engine started, no cog stopped)"))
+    return FALSE
+  longfill(xBase, 0, CLR_N)
+  longfill(@blkW, 0, BK_LONGS)
+  longfill(@blkR, 0, BK_LONGS)
+  blkW[BK_MODE] := rc(rowG, RC_WM)
+  blkW[BK_ADDR] := xBase + set_off(rowG) + rc(rowG, RC_WO)
+  blkW[BK_OFF] := S_W_OFF
+  blkW[BK_TAB] := @tabW
+  blkW[BK_V0] := S_NEW0
+  blkW[BK_V1] := S_NEW1
+  blkW[BK_RBASE] := xBase
+  blkW[BK_SRC] := @srcbuf
+  blkR[BK_MODE] := rc(rowG, RC_RM)
+  blkR[BK_ADDR] := xBase + set_off(rowG) + rc(rowG, RC_RO)
+  blkR[BK_OFF] := S_R_OFF
+  blkR[BK_STEP] := 1
+  blkR[BK_TAB] := @tabR
+  blkR[BK_X] := rc(rowG, RC_X)
+  blkW[BK_NT] := blkR[BK_NT] := S_NT
+  blkW[BK_ND] := blkR[BK_ND] := S_ND
+  tZero := (getct() + LEAD) & !(PHASES - 1)
+  blkW[BK_T0] := blkR[BK_T0] := tZero
+  coginit(cogW, @eww, @blkW)
+  coginit(cogR, @err, @blkR)
+  bOk := wait_done(@blkW)
+  if bOk
+    bOk := wait_done(@blkR)
+  if bOk == FALSE
+    cogstop(cogW)
+    cogstop(cogR)
+    say(string("  (an engine of the pair did not report within its limit; cog 0 stopped the two cogs it started)"))
+
+PRI s_scan(rowG, pIdx, runIdx) | pW, pR, trialIdx, dIdx, tI, sW, eW, sR, eR, x, lateW, lateR, v0, v1, kIdx, resM, {
+}   oHi, nLo, nM, nN
+' Reduce one run: windows of x, residues of x, durations, the time lock.
+'
+' @param rowG - the row
+' @param pIdx - the pair
+' @param runIdx - the run
+
+' Local Variables:
+' @local pW, pR - the two engines' records
+' @local trialIdx - trial i
+' @local dIdx - i mod S_ND
+' @local tI - T_i
+' @local sW, eW, sR, eR - the stamps
+' @local x - e_R - e_W
+' @local lateW, lateR - each cog's s - T_i - off
+' @local v0, v1 - the longs read
+' @local kIdx - row, pair and s mod 8; then the pair's place in the tables
+' @local resM - residues of x
+' @local oHi, nLo - greatest x read OLD, least read NEW
+' @local nM, nN - MIXED and NEW reads
+
+  pW := @tabW
+  pR := @tabR
+  tI := tZero
+  dIdx := resM := nM := nN := 0
+  oHi := NEGX
+  nLo := POSX
+  repeat trialIdx from 0 to S_NT - 1
+    sW := long[pW][WT_S]
+    eW := long[pW][WT_E]
+    v0 := long[pR][RT_V0]
+    v1 := long[pR][RT_V1]
+    sR := long[pR][RT_S]
+    eR := long[pR][RT_E]
+    lateW := sW - tI - S_W_OFF
+    lateR := sR - tI - S_R_OFF - dIdx
+    lkMin[0] <#= lateW
+    lkMax[0] #>= lateW
+    lkMin[1] <#= lateR
+    lkMax[1] #>= lateR
+    if lateW < 0 or lateW > LOCK_TOL or lateR < 0 or lateR > LOCK_TOL
+      lkBad++
+    dmMin <#= lateR - lateW
+    dmMax #>= lateR - lateW
+    kIdx := (rowG * PAIRS + pIdx) * PHASES
+    dWlo[kIdx + (sW & 7)] <#= eW - sW
+    dWhi[kIdx + (sW & 7)] #>= (eW - sW) <# F_EMPTY
+    dRlo[kIdx + (sR & 7)] <#= eR - sR
+    dRhi[kIdx + (sR & 7)] #>= (eR - sR) <# F_EMPTY
+    x := eR - eW
+    resM |= 1 << (x & 7)
+    if v0 == 0 and v1 == 0
+      oHi #>= x
+    elseif v0 == expV0 and v1 == expV1
+      nLo <#= x
+      nN++
+    else
+      nM++
+    if rowG == R_A0
+      endR[pIdx] |= 1 << (eR & 7)
+      endW[pIdx] |= 1 << (eW & 7)
+    pW += WT_N * 4
+    pR += RT_N * 4
+    tI += PER
+    if ++dIdx == S_ND
+      dIdx := 0
+  kIdx := (runIdx * ROWS + rowG) * PAIRS + pIdx
+  oMax[kIdx] := oHi
+  nMin[kIdx] := nLo
+  nMix[kIdx] := nM
+  nNew[rowG] += nN
+  xRes[rowG * PAIRS + pIdx] |= resM
+
+PRI s_row(rowG) : bOk | pIdx, runIdx
+' Every pair and run of one row, then its line (also when an engine did not report: the pairs read are printed).
+'
+' @param rowG - the row
+' @returns bOk - every run reported
+
+' Local Variables:
+' @local pIdx - pair
+' @local runIdx - run
+
+  s_expect(rowG)
+  bOk := TRUE
+  repeat pIdx from 0 to PAIRS - 1
+    repeat runIdx from 0 to RUNS - 1
+      if s_run(rowG, pIdx) == FALSE
+        s_line(rowG)
+        return FALSE
+      s_scan(rowG, pIdx, runIdx)
+  s_line(rowG)
+
+' ---------------------------------------------------------------- arm S: windows and classes
+
+PRI win(rowG) : o, n, st | pIdx, kIdx, k2, resAll, bBoth
+' A row's window over all pairs: the greatest x read OLD, the least read NEW, and whether it is usable.
+'
+' @param rowG - the row
+' @returns o - greatest x read OLD
+' @returns n - least x read NEW
+' @returns st - WN_*
+
+' Local Variables:
+' @local pIdx - pair
+' @local kIdx, k2 - the pair's place in run 1 and run 2
+' @local resAll - residues of x over the pairs
+' @local bBoth - every pair read OLD and read NEW
+
+  o := NEGX
+  n := POSX
+  st := WN_OK
+  resAll := 0
+  bBoth := TRUE
+  repeat pIdx from 0 to PAIRS - 1
+    kIdx := rowG * PAIRS + pIdx
+    k2 := ROWS * PAIRS + kIdx
+    if nMix[kIdx] or nMix[k2]
+      st #>= WN_MIX
+    if oMax[kIdx] <> oMax[k2] or nMin[kIdx] <> nMin[k2] or nMix[kIdx] <> nMix[k2]
+      st #>= WN_RUNS
+    if oMax[kIdx] == NEGX or nMin[kIdx] == POSX
+      st #>= WN_STRAD
+      bBoth := FALSE
+    elseif nMin[kIdx] - oMax[kIdx] <> PHASES or ones xRes[kIdx] <> 1
+      st #>= WN_RULER                   ' this pair's reads are not one a turn
+    o #>= oMax[kIdx]
+    n <#= nMin[kIdx]
+    resAll |= xRes[kIdx]
+  if bBoth == FALSE
+    return
+  if o >= n
+    st #>= WN_OVER
+  elseif ones resAll <> RULER_N or n - o > 2
+    st #>= WN_RULER
+  elseif n - o == 2 and (resAll >> ((o + 1) & 7)) & 1
+    st #>= WN_RULER                     ' the clock inside the window was sampled elsewhere: not the hole
+
+PRI split(kind, row0, row1) : dLo, dHi, st | o0, n0, st0, o1, n1, st1, a0, b0, a1, b1
+' The split of two parts from their rows' windows: exact (dLo = dHi) when both have width 2, else a bracket.
+'
+' @param kind - KD_W: L1's landing less L0's; KD_R: L0's window less L1's
+' @param row0, row1 - the rows that place part 0 and part 1
+' @returns dLo, dHi - the split's bounds in clocks
+' @returns st - WN_OK, or the worse of the two rows' states
+
+' Local Variables:
+' @local o0, n0, st0, o1, n1, st1 - the two windows
+' @local a0, b0, a1, b1 - each part's place: the one clock inside a width-2 window, else the window
+
+  o0, n0, st0 := win(row0)
+  o1, n1, st1 := win(row1)
+  st := st0 #> st1
+  dLo := dHi := 0
+  if st <> WN_OK
+    return
+  a0, b0 := o0, n0
+  if n0 - o0 == 2
+    a0 := b0 := o0 + 1
+  a1, b1 := o1, n1
+  if n1 - o1 == 2
+    a1 := b1 := o1 + 1
+  if kind == KD_W
+    dLo := a1 - b0
+    dHi := b1 - a0
+  else
+    dLo := a0 - b1
+    dHi := b0 - a1
+
+PRI is_split(kind, row0, row1, want) : bOk | dLo, dHi, st
+' @param kind - KD_*
+' @param row0, row1 - the rows that place part 0 and part 1
+' @param want - a split in clocks
+' @returns bOk - the split is exactly that
+
+' Local Variables:
+' @local dLo, dHi, st - the split
+
+  dLo, dHi, st := split(kind, row0, row1)
+  bOk := st == WN_OK and dLo == want and dHi == want
+
+PRI ladder(kind) : bOk | kIdx, dLo, dHi, st
+' Print a ladder's splits and judge them.
+'
+' @param kind - KD_W the block write, KD_R the block read
+' @returns bOk - long k is exactly k clocks after long 0, k = 1..8
+
+' Local Variables:
+' @local kIdx - long k
+' @local dLo, dHi, st - its split
+
+  bOk := TRUE
+  ln_s(kind == KD_W ? string("  ladder, block write: long k after long 0, k = 1..8:") : {
+}   string("  ladder, block read: long k after long 0, k = 1..8:"))
+  repeat kIdx from 1 to BLK_N - 1
+    if kind == KD_W
+      dLo, dHi, st := split(kind, R_BW, R_BW + kIdx)
+    else
+      dLo, dHi, st := split(kind, R_BR, R_BR + kIdx)
+    ln_c(" ")
+    if st <> WN_OK
+      ln_s(string("x"))
+    else
+      ln_d(dLo)
+      if dHi <> dLo
+        ln_kd(string(".."), dHi)
+    bOk &= st == WN_OK and dLo == kIdx and dHi == kIdx
+  say(string(" (x = no usable window)"))
+
+PRI never_mixed(rowG) : bOk | pIdx
+' @param rowG - the row
+' @returns bOk - no MIXED read in any pair or run
+
+' Local Variables:
+' @local pIdx - pair
+
+  bOk := TRUE
+  repeat pIdx from 0 to PAIRS - 1
+    bOk &= nMix[rowG * PAIRS + pIdx] == 0 and nMix[(ROWS + rowG) * PAIRS + pIdx] == 0
+
+PRI every_mixed(rowG) : bOk | pIdx
+' @param rowG - the row
+' @returns bOk - a MIXED read in every pair and run
+
+' Local Variables:
+' @local pIdx - pair
+
+  bOk := TRUE
+  repeat pIdx from 0 to PAIRS - 1
+    bOk &= nMix[rowG * PAIRS + pIdx] > 0 and nMix[(ROWS + rowG) * PAIRS + pIdx] > 0
+
+PRI turn_check() : bOk | pIdx, resR, resW, firstR, firstW
+' The end stamps of row A0 against arm F's phases: one residue per pair, and residue + f one number over all cogs.
+'
+' @returns bOk - they agree, for the reader and the writer
+
+' Local Variables:
+' @local pIdx - pair
+' @local resR, resW - residue + f of this pair's reader and writer
+' @local firstR, firstW - the first pair's
+
+  bOk := TRUE
+  ln_s(string("  turn check, row A0, (end stamp + f) mod 8 per pair, reader / writer:"))
+  repeat pIdx from 0 to PAIRS - 1
+    bOk &= ones endR[pIdx] == 1 and ones endW[pIdx] == 1
+    resR := (encod endR[pIdx] + fRd[pairR[pIdx]]) & 7
+    resW := (encod endW[pIdx] + fWr[pairW[pIdx]]) & 7
+    ln_kd(string(" "), resR)
+    ln_kd(string("/"), resW)
+    if pIdx == 0
+      firstR := resR
+      firstW := resW
+    bOk &= resR == firstR and resW == firstW
+  ln_out()
+
+PRI equal_win(row0, row1) : bOk | o0, n0, st0, o1, n1, st1
+' @param row0, row1 - two rows
+' @returns bOk - both windows are usable, of width 2, and equal
+
+' Local Variables:
+' @local o0, n0, st0, o1, n1, st1 - the windows
+
+  o0, n0, st0 := win(row0)
+  o1, n1, st1 := win(row1)
+  bOk := st0 == WN_OK and st1 == WN_OK and n0 - o0 == 2 and o0 == o1 and n0 == n1
+
+PRI cost_say(kind, rowG) | rowA, pIdx, kIdx, lo, hi, a, b
+' Append the crossing access's own clocks less the aligned one's, over the pairs and s mod 8.
+'
+' @param kind - KD_W the writer's, KD_R the reader's
+' @param rowG - the case's row
+
+' Local Variables:
+' @local rowA - the aligned row A0 of the same set
+' @local pIdx - pair
+' @local kIdx - s mod 8
+' @local lo, hi - the bounds
+' @local a, b - the two rows' places
+
+  rowA := rowG >= ROWS0 ? ROWS0 + R_A0 : R_A0
+  lo := POSX
+  hi := NEGX
+  repeat pIdx from 0 to PAIRS - 1
+    repeat kIdx from 0 to PHASES - 1
+      a := (rowG * PAIRS + pIdx) * PHASES + kIdx
+      b := (rowA * PAIRS + pIdx) * PHASES + kIdx
+      if kind == KD_W
+        lo <#= dWlo[a] - dWhi[b]
+        hi #>= dWhi[a] - dWlo[b]
+      else
+        lo <#= dRlo[a] - dRhi[b]
+        hi #>= dRhi[a] - dRlo[b]
+  ln_kd(string(" ; own clocks less the aligned access's "), lo)
+  ln_kd(string(".."), hi)
+
+PRI s_verdict(kind, setIdx, caseIdx, bGate) | row0, dLo, dHi, st, o0, n0, st0, o1, n1, st1
+' One crossing access's VERDICT line.
+'
+' @param kind - KD_*
+' @param setIdx - 0 or 1
+' @param caseIdx - 0..3: X + 1, X + 2, X + 3 (longs), X + 3 (word)
+' @param bGate - the arm's legs and controls for this kind held
+
+' Local Variables:
+' @local row0 - the row that places part 0 (part 1 is the next)
+' @local dLo, dHi, st - the split
+' @local o0, n0, st0, o1, n1, st1 - the two windows
+
+  row0 := setIdx * ROWS0 + (kind == KD_W ? R_W : R_R) + 2 * caseIdx
+  verdict_of(string("VO-J-063"))
+  if caseIdx == 3
+    ln_s(kind == KD_W ? string("WRWORD at X + 3") : string("RDWORD at X + 3"))
+  else
+    ln_kd(kind == KD_W ? string("WRLONG at X + ") : string("RDLONG at X + "), caseIdx + 1)
+  ln_s(setIdx ? string(" (X in slice 7): ") : string(" (X in slice 0): "))
+  if bGate == FALSE
+    say(string("NO VERDICT - a leg or a control failed (lines above)"))
+    return
+  dLo, dHi, st := split(kind, row0, row0 + 1)
+  if st == WN_MIX or st == WN_OVER
+    ln_s(string("MATCHES-NONE - a part was read half new, or its reads were not all OLD then all NEW (row lines above)"))
+  elseif st <> WN_OK
+    ln_s(string("INCONCLUSIVE - the runs differ, a pair saw no OLD or no NEW, or the row's reads were not one a turn on "))
+    ln_s(string("7 of 8 clocks with the eighth inside its window (row lines above)"))
+  elseif dLo <> dHi
+    ln_kd(string("OFF-TURN - a part fell between two reads on consecutive clocks: the split is "), dLo)
+    ln_kd(string(".."), dHi)
+    ln_s(string(" clocks"))
+  elseif dLo == 0
+    ln_s(string("TOGETHER - both parts on one clock"))
+  elseif dLo < 0
+    ln_kd(string("L1-FIRST-"), -dLo)
+    ln_s(string(" - L1's part is that many clocks before L0's"))
+  elseif dLo > D_TOP
+    ln_kd(string("NINE-OR-MORE - "), dLo)
+    ln_s(string(" clocks, against EF-319"))
+  else
+    ln_kd(string("SPLIT-"), dLo)
+    ln_s(string(" - L1's part is that many clocks after L0's"))
+  if st == WN_OK and dLo == dHi and (dLo & 7) == 1              ' no other cog can reach slice 1 there
+    ln_kd(string(" (the reads alone place it in "), dLo - 1)
+    ln_kd(string(".."), dLo + 1)
+    ln_s(string("; the two ends are excluded by the slice's single port, SD:2999)"))
+  if st == WN_OK and kind == KD_W
+    o0, n0, st0 := win(row0)
+    o1, n1, st1 := win(row0 + 1)
+    ln_s(string(" ; HALF-DONE VISIBLE to another cog's reads: "))
+    ln_yn(o1 >= n0 or o0 >= n1)
+  cost_say(kind, row0)
+  ln_out()
+
+' ---------------------------------------------------------------- arm S: report
+
+PRI s_name(rowG) | wm, rm
+' Append a row's set, write and read.
+'
+' @param rowG - the row
+
+' Local Variables:
+' @local wm, rm - the modes
+
+  wm := rc(rowG, RC_WM)
+  rm := rc(rowG, RC_RM)
+  ln_kd(string("  X in slice "), set_off(rowG) / 4)
+  ln_s(string(", "))
+  ln_s(lookupz(wm: string("WRLONG X + "), string("WRWORD X + "), string("4 WRBYTEs spaced from X + "), {
+}   string("SETQ #8 WRLONG X + "), string("WRLONG X, WRLONG X + 4 from X + ")))
+  ln_d(rc(rowG, RC_WO))
+  ln_s(lookupz(rm: string(" | RDLONG X + "), string(" | RDWORD X + "), string(" | SETQ #1 RDLONG X + "), {
+}   string(" | SETQ #8 RDLONG X + ")))
+  ln_d(rc(rowG, RC_RO))
+  if rm == RM_BLK9
+    ln_kd(string(", its long "), rc(rowG, RC_X))
+
+PRI ln_x(val)
+' Append an x, or "-" where there is none.
+'
+' @param val - x, POSX or NEGX
+
+  ln_c(" ")
+  if val == POSX or val == NEGX
+    ln_c("-")
+  else
+    ln_d(val)
+
+PRI s_vals(rowG, runIdx) | pIdx, kIdx
+' Append one run of a row: per pair the last OLD and first NEW x, and the MIXED reads.
+'
+' @param rowG - the row
+' @param runIdx - run
+
+' Local Variables:
+' @local pIdx - pair
+' @local kIdx - the first pair's place
+
+  kIdx := (runIdx * ROWS + rowG) * PAIRS
+  ln_s(string(" : last OLD x"))
+  repeat pIdx from 0 to PAIRS - 1
+    ln_x(oMax[kIdx + pIdx])
+  ln_s(string(" ; first NEW x"))
+  repeat pIdx from 0 to PAIRS - 1
+    ln_x(nMin[kIdx + pIdx])
+  ln_s(string(" ; MIXED"))
+  repeat pIdx from 0 to PAIRS - 1
+    ln_kd(string(" "), nMix[kIdx + pIdx])
+
+PRI s_line(rowG) | pIdx, o, n, st, resAll
+' Print a row: run 1's values, residues sampled, its window; then run 2's values where they differ.
+'
+' @param rowG - the row
+
+' Local Variables:
+' @local pIdx - pair
+' @local o, n, st - its window
+' @local resAll - residues of x sampled
+
+  s_name(rowG)
+  s_vals(rowG, 0)
+  resAll := 0
+  repeat pIdx from 0 to PAIRS - 1
+    resAll |= xRes[rowG * PAIRS + pIdx]
+  ln_kd(string(" ; residues "), ones resAll)
+  o, n, st := win(rowG)
+  ln_s(string(" ; window ("))
+  ln_x(o)
+  ln_c(",")
+  ln_x(n)
+  ln_s(string(" ) "))
+  ln_s(lookupz(st: string("usable"), string("no OLD or no NEW in a pair"), string("ruler incomplete"), {
+}   string("has MIXED"), string("OLD after NEW"), string("RUNS DIFFER")))
+  ln_out()
+  if st == WN_RUNS
+    ln_s(string("    the same row, run 2"))
+    s_vals(rowG, 1)
+    ln_out()
+
+PRI arm_s() | rowG, kIdx, setIdx, bOk, bCom, bW, bR
+' Arm S: every row on every pair, twice; legs and controls; a verdict per crossing access and set.
+'
+
+' Local Variables:
+' @local rowG - row
+' @local kIdx - index
+' @local setIdx - set
+' @local bOk - every run reported
+' @local bCom - the legs and controls both kinds share
+' @local bW, bR - those of the write's verdicts, of the read's
+
+  say(string("--- arm S: VO-J-063 with no FIFO load, L0 and L1 placed one at a time ---"))
+  lkMin[0] := lkMin[1] := dmMin := POSX
+  lkMax[0] := lkMax[1] := dmMax := NEGX
+  lkBad := 0
+  longfill(@oMax, NEGX, RUNS * ROWS * PAIRS)
+  longfill(@nMin, POSX, RUNS * ROWS * PAIRS)
+  longfill(@nMix, 0, RUNS * ROWS * PAIRS)
+  longfill(@nNew, 0, ROWS)
+  bytefill(@xRes, 0, ROWS * PAIRS)
+  bytefill(@endR, 0, PAIRS)
+  bytefill(@endW, 0, PAIRS)
+  bytefill(@dWlo, $FF, ROWS * PAIRS * PHASES)
+  bytefill(@dWhi, 0, ROWS * PAIRS * PHASES)
+  bytefill(@dRlo, $FF, ROWS * PAIRS * PHASES)
+  bytefill(@dRhi, 0, ROWS * PAIRS * PHASES)
+  repeat kIdx from 0 to BLK_N - 1
+    srcbuf[kIdx] := S_NEW0 + kIdx
+  ln_kh(string("  aligned base "), xBase)
+  ln_kd(string(" (mod 32 "), xBase // 32)
+  ln_s(string(") ; cog pairs (writer,reader):"))
+  repeat kIdx from 0 to PAIRS - 1
+    ln_kd(string(" ("), pairW[kIdx])
+    ln_kd(string(","), pairR[kIdx])
+    ln_c(")")
+  ln_out()
+  ln_s(string("  x = reader's end stamp less writer's; a row's 14 values are its pairs in that order; run 1 shown, and "))
+  say(string("run 2 where it differs; both judged"))
+
+  bOk := TRUE
+  repeat rowG from 0 to ROWS - 1
+    if s_row(rowG) == FALSE
+      bOk := FALSE
+      quit
+  if bOk == FALSE
+    verdict_of(string("VO-J-063"))
+    say(string("NO VERDICT - an engine pair did not report (rows read so far are above)"))
+    return
+
+  say(string("ARM S LEGS AND CONTROLS:"))
+  ln_kd(string("  time lock: lateness s - T_i - off, writer "), lkMin[0])
+  ln_kd(string(".."), lkMax[0])
+  ln_kd(string(", reader "), lkMin[1])
+  ln_kd(string(".."), lkMax[1])
+  ln_kd(string("; s_R - s_W less the offset commanded "), dmMin)
+  ln_kd(string(".."), dmMax)
+  ln_out()
+  bCom := leg(lkBad == 0, {
+}   string("control: the time lock: in every trial of every run both cogs started 0..16 clocks past their CT target"))
+  bCom &= leg(bFitS, {
+}   string("control: arm F's legs held and one f fits RDLONG and WRLONG in each of cogs 1..7"))
+  bCom &= leg(turn_check(), {
+}   string("control: the end stamps of row A0 fall on arm F's phases, one number for every cog"))
+  bCom &= leg(equal_win(R_A0, R_A1) and equal_win(ROWS0 + R_A0, ROWS0 + R_A1), {
+}   string("- leg: an aligned write of L0 and one of L1 read the same window, width 2: a split of 0 (both sets)"))
+  bCom &= leg(nNew[R_N1] + nNew[R_N0] + nNew[ROWS0 + R_N1] + nNew[ROWS0 + R_N0] == 0 and {
+}   never_mixed(R_N1) and never_mixed(R_N0) and never_mixed(ROWS0 + R_N1) and never_mixed(ROWS0 + R_N0), {
+}   string("- leg: the long not written always read OLD (both sets)"))
+  bCom &= leg(every_mixed(R_BY) and every_mixed(R_BB), {
+}   string("control (EF-319): bytes written 16 clocks apart read MIXED in every pair and run, both read forms"))
+  bCom &= leg(never_mixed(R_A0) and never_mixed(R_A1) and never_mixed(R_AB), {
+}   string("control (EF-319): an aligned write never read MIXED"))
+  bW := leg(ladder(KD_W), {
+}   string("+ leg, write: long k of a block write reads exactly k clocks after long 0, k = 1..8 (SD:3257)"))
+  bW &= leg(is_split(KD_W, R_DU, R_DU + 1, D_DUAL), {
+}   string("+ leg, write: two WRLONGs, L0 then L1, read exactly 9 clocks apart (EF-319)"))
+  bR := leg(ladder(KD_R), {
+}   string("+ leg, read: long k of a block read is sampled exactly k clocks after long 0, k = 1..8 (SD:3257)"))
+  bOk := TRUE
+  repeat kIdx from 0 to CASES - 1
+    bOk &= never_mixed(R_X4 + kIdx) and never_mixed(R_B4 + kIdx)
+  ln_s(string("  sub-reading: EF-319's own reads of the four crossing writes, MIXED never seen again: "))
+  ln_yn(bOk)
+  ln_out()
+
+  repeat setIdx from 0 to 1
+    repeat kIdx from 0 to CASES - 1
+      s_verdict(KD_W, setIdx, kIdx, bCom and bW)
+  repeat setIdx from 0 to 1
+    repeat kIdx from 0 to CASES - 1
+      s_verdict(KD_R, setIdx, kIdx, bCom and bR)
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no accepted reading answers either row):"))
+  ln_s(string("  VO-J-206, per cog: ONE-PHASE (one f fits all 64 cells of slice s and phase p: clocks = least + "))
+  say(string("((s - p - f) mod 8)) | NO-PHASE (none does) | INCONCLUSIVE"))
+  say(string("    + leg EF-144's profile read again in one cog; - leg RDLUT, 3 clocks everywhere, no f fits"))
+  ln_s(string("  VO-J-063, no FIFO load, per crossing access: SPLIT-<D> (D = 1..8 clocks, printed) | TOGETHER | "))
+  say(string("L1-FIRST-<n> | NINE-OR-MORE | OFF-TURN (a bracket) | MATCHES-NONE | INCONCLUSIVE"))
+  ln_s(string("    + leg a block's long k reads k, k = 1..8, and two WRLONGs read 9 (EF-319); - leg two aligned "))
+  say(string("writes read 0, the long not written never reads new; NO VERDICT if arm F's fit fails"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append yes or no.
+'
+' @param bVal - the condition
+
+  ln_s(bVal ? string("yes") : string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+DAT ' ---- cog pairs: reader - writer mod 8 = 1..7, twice ----
+pairW           byte    1, 1, 1, 1, 1, 1, 2,   6, 5, 4, 3, 2, 7, 7
+pairR           byte    2, 3, 4, 5, 6, 7, 1,   7, 7, 7, 7, 7, 5, 6
+
+DAT ' ---- arm S's rows: writer mode, byte offset from X, reader mode, byte offset, long of a block read ----
+rowTab          byte    WM_LONG,   0,  RM_LONG, 0,  0           ' A0
+                byte    WM_LONG,   4,  RM_LONG, 4,  0           ' A1
+                byte    WM_LONG,   0,  RM_LONG, 4,  0           ' N1
+                byte    WM_LONG,   4,  RM_LONG, 0,  0           ' N0
+                byte    WM_LONG,   1,  RM_LONG, 0,  0           ' crossing writes, L0 then L1 read
+                byte    WM_LONG,   1,  RM_LONG, 4,  0
+                byte    WM_LONG,   2,  RM_LONG, 0,  0
+                byte    WM_LONG,   2,  RM_LONG, 4,  0
+                byte    WM_LONG,   3,  RM_LONG, 0,  0
+                byte    WM_LONG,   3,  RM_LONG, 4,  0
+                byte    WM_WORD,   3,  RM_LONG, 0,  0
+                byte    WM_WORD,   3,  RM_LONG, 4,  0
+                byte    WM_LONG,   0,  RM_LONG, 1,  0           ' crossing reads, L0 then L1 written
+                byte    WM_LONG,   4,  RM_LONG, 1,  0
+                byte    WM_LONG,   0,  RM_LONG, 2,  0
+                byte    WM_LONG,   4,  RM_LONG, 2,  0
+                byte    WM_LONG,   0,  RM_LONG, 3,  0
+                byte    WM_LONG,   4,  RM_LONG, 3,  0
+                byte    WM_LONG,   0,  RM_WORD, 3,  0
+                byte    WM_LONG,   4,  RM_WORD, 3,  0
+                byte    WM_BLK9,   0,  RM_LONG, 0,  0           ' ladder, block write
+                byte    WM_BLK9,   0,  RM_LONG, 4,  0
+                byte    WM_BLK9,   0,  RM_LONG, 8,  0
+                byte    WM_BLK9,   0,  RM_LONG, 12, 0
+                byte    WM_BLK9,   0,  RM_LONG, 16, 0
+                byte    WM_BLK9,   0,  RM_LONG, 20, 0
+                byte    WM_BLK9,   0,  RM_LONG, 24, 0
+                byte    WM_BLK9,   0,  RM_LONG, 28, 0
+                byte    WM_BLK9,   0,  RM_LONG, 32, 0
+                byte    WM_LONG,   0,  RM_BLK9, 0,  0           ' ladder, block read
+                byte    WM_LONG,   4,  RM_BLK9, 0,  1
+                byte    WM_LONG,   8,  RM_BLK9, 0,  2
+                byte    WM_LONG,   12, RM_BLK9, 0,  3
+                byte    WM_LONG,   16, RM_BLK9, 0,  4
+                byte    WM_LONG,   20, RM_BLK9, 0,  5
+                byte    WM_LONG,   24, RM_BLK9, 0,  6
+                byte    WM_LONG,   28, RM_BLK9, 0,  7
+                byte    WM_LONG,   32, RM_BLK9, 0,  8
+                byte    WM_DUAL,   0,  RM_LONG, 0,  0           ' DU
+                byte    WM_DUAL,   0,  RM_LONG, 4,  0
+                byte    WM_BYTES4, 1,  RM_LONG, 1,  0           ' BY
+                byte    WM_BYTES4, 1,  RM_BLK2, 0,  0           ' BB
+                byte    WM_LONG,   0,  RM_BLK2, 0,  0           ' AB
+                byte    WM_LONG,   1,  RM_LONG, 1,  0           ' X4
+                byte    WM_LONG,   2,  RM_LONG, 2,  0
+                byte    WM_LONG,   3,  RM_LONG, 3,  0
+                byte    WM_WORD,   3,  RM_WORD, 3,  0
+                byte    WM_LONG,   1,  RM_BLK2, 0,  0           ' B4
+                byte    WM_LONG,   2,  RM_BLK2, 0,  0
+                byte    WM_LONG,   3,  RM_BLK2, 0,  0
+                byte    WM_WORD,   3,  RM_BLK2, 0,  0
+
+{ ENGINE W -- the writer.  Reads its parameters and the block's 9 longs, then NT trials: CT1 := T_i, WAITCT1, WAITX
+  off, GETCT s, the write of its mode, GETCT e; at T_i + HALF: clear CLR_N longs at BK_RBASE, write s, e to its table.
+  Modes: WRLONG, WRWORD, four WRBYTEs 16 clocks between, SETQ #8 WRLONG, two WRLONGs (V0, then V1 to the next long).
+  No pin; no debug(); no hub FIFO.
+}
+DAT             org     0               ' ---- Engine W: the writer ----
+eww             mov     w_p, ptra
+                add     w_p, #4
+                setq    #BK_PARAMS - 1
+                rdlong  w_mode, w_p             ' w_mode .. w_src, in BK_* order
+                setq    #BLK_N - 1
+                rdlong  w_buf, w_src
+                getbyte w_b1, w_v0, #1
+                getbyte w_b2, w_v0, #2
+                getbyte w_b3, w_v0, #3
+                mov     w_a1, w_addr
+                add     w_a1, #1
+                mov     w_a2, w_addr
+                add     w_a2, #2
+                mov     w_a3, w_addr
+                add     w_a3, #3
+                mov     w_a4, w_addr
+                add     w_a4, #4
+                mov     w_ndm, w_nd
+                sub     w_ndm, #1
+                mov     w_opv, #w_op0
+                cmp     w_mode, #WM_WORD wz
+        if_z    mov     w_opv, #w_op1
+                cmp     w_mode, #WM_BYTES4 wz
+        if_z    mov     w_opv, #w_op2
+                cmp     w_mode, #WM_BLK9 wz
+        if_z    mov     w_opv, #w_op3
+                cmp     w_mode, #WM_DUAL wz
+        if_z    mov     w_opv, #w_op4
+                mov     w_j, #0
+                mov     w_tc, w_t0
+                mov     w_cnt, w_nt
+w_lp            mov     w_off, w_ofs
+                cmp     w_step, #0      wz
+        if_nz   add     w_off, w_j              ' off = base + (i mod ND)
+                mov     w_ct, w_tc
+                addct1  w_ct, #0                ' CT1 target = T_i (SD:2228)
+                waitct1                         ' released once CT has passed T_i (SD:2137)
+                waitx   w_off
+                getct   w_s
+                jmp     w_opv
+w_op0           wrlong  w_v0, w_addr
+                jmp     #w_aft
+w_op1           wrword  w_v0, w_addr
+                jmp     #w_aft
+w_op2           wrbyte  w_v0, w_addr            ' byte 0, then bytes 1..3, 16 clocks between
+                waitx   #W_SP
+                wrbyte  w_b1, w_a1
+                waitx   #W_SP
+                wrbyte  w_b2, w_a2
+                waitx   #W_SP
+                wrbyte  w_b3, w_a3
+                jmp     #w_aft
+w_op3           setq    #BLK_N - 1
+                wrlong  w_buf, w_addr           ' the 9-long block
+                jmp     #w_aft
+w_op4           wrlong  w_v0, w_addr            ' two plain writes: L0, then L1
+                wrlong  w_v1, w_a4
+                jmp     #w_aft
+w_aft           getct   w_e
+                mov     w_ct, w_tc
+                add     w_ct, w_half
+                addct1  w_ct, #0
+                waitct1
+                setq    #CLR_N - 1
+                wrlong  #0, w_rbase             ' clear the region: the filler form (SD:3269)
+                setq    #WT_N - 1
+                wrlong  w_s, w_tab              ' w_s, w_e
+                add     w_tab, #WT_N * 4
+                add     w_tc, w_per
+                incmod  w_j, w_ndm
+                djnz    w_cnt, #w_lp
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   w_p
+                cogstop w_p
+
+w_per           long    PER
+w_half          long    HALF
+w_s             long    0                       ' the record, in WT_* order
+w_e             long    0
+w_mode          res     1                       ' the parameters, in BK_* order from BK_MODE
+w_addr          res     1
+w_t0            res     1
+w_nt            res     1
+w_ofs           res     1
+w_step          res     1
+w_nd            res     1
+w_tab           res     1
+w_v0            res     1
+w_v1            res     1
+w_x             res     1
+w_rbase         res     1
+w_src           res     1
+w_p             res     1
+w_b1            res     1
+w_b2            res     1
+w_b3            res     1
+w_a1            res     1
+w_a2            res     1
+w_a3            res     1
+w_a4            res     1
+w_ndm           res     1
+w_opv           res     1
+w_j             res     1
+w_tc            res     1
+w_cnt           res     1
+w_off           res     1
+w_ct            res     1
+w_buf           res     BLK_N
+                fit     $1F0
+
+{ ENGINE R -- the reader.  Reads its parameters, then NT trials: CT1 := T_i, WAITCT1, WAITX off (BK_OFF + (i mod
+  ND)), GETCT s, the read of its mode, GETCT e; writes v0, v1, s, e to its table.  Modes: RDLONG, RDWORD, SETQ #1
+  RDLONG (v0, v1), SETQ #8 RDLONG (reports long BK_X).  No pin; no debug(); no hub FIFO.
+}
+DAT             org     0               ' ---- Engine R: the reader ----
+err             mov     r_p, ptra
+                add     r_p, #4
+                setq    #BK_PARAMS - 1
+                rdlong  r_mode, r_p             ' r_mode .. r_src, in BK_* order
+                mov     r_ndm, r_nd
+                sub     r_ndm, #1
+                mov     r_opv, #r_op0
+                cmp     r_mode, #RM_WORD wz
+        if_z    mov     r_opv, #r_op1
+                cmp     r_mode, #RM_BLK2 wz
+        if_z    mov     r_opv, #r_op2
+                cmp     r_mode, #RM_BLK9 wz
+        if_z    mov     r_opv, #r_op3
+                mov     r_j, #0
+                mov     r_tc, r_t0
+                mov     r_cnt, r_nt
+r_lp            mov     r_off, r_ofs
+                cmp     r_step, #0      wz
+        if_nz   add     r_off, r_j              ' off = base + (i mod ND)
+                mov     r_ct, r_tc
+                addct1  r_ct, #0                ' CT1 target = T_i
+                waitct1
+                waitx   r_off
+                getct   r_s
+                jmp     r_opv
+r_op0           rdlong  r_v0, r_addr
+                jmp     #r_aft
+r_op1           rdword  r_v0, r_addr
+                jmp     #r_aft
+r_op2           setq    #1
+                rdlong  r_v0, r_addr            ' the long at r_addr to r_v0, the next to r_v1
+                jmp     #r_aft
+r_op3           setq    #BLK_N - 1
+                rdlong  r_buf, r_addr           ' the 9-long block
+                jmp     #r_aft
+r_aft           getct   r_e
+                cmp     r_mode, #RM_BLK9 wz
+        if_z    alts    r_x, #r_buf
+        if_z    mov     r_v0, 0-0               ' long BK_X of the block
+                setq    #RT_N - 1
+                wrlong  r_v0, r_tab             ' r_v0, r_v1, r_s, r_e
+                add     r_tab, #RT_N * 4
+                add     r_tc, r_per
+                incmod  r_j, r_ndm
+                djnz    r_cnt, #r_lp
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   r_p
+                cogstop r_p
+
+r_per           long    PER
+r_v0            long    0                       ' the record, in RT_* order
+r_v1            long    0
+r_s             long    0
+r_e             long    0
+r_mode          res     1                       ' the parameters, in BK_* order from BK_MODE
+r_addr          res     1
+r_t0            res     1
+r_nt            res     1
+r_ofs           res     1
+r_step          res     1
+r_nd            res     1
+r_tab           res     1
+r_pv0           res     1
+r_pv1           res     1
+r_x             res     1
+r_prb           res     1
+r_src           res     1
+r_p             res     1
+r_ndm           res     1
+r_opv           res     1
+r_j             res     1
+r_tc            res     1
+r_cnt           res     1
+r_off           res     1
+r_ct            res     1
+r_buf           res     BLK_N
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
