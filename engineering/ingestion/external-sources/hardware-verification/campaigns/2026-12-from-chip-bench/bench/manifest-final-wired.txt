@@ -1,0 +1,20 @@
+# Last from-Chip sitting, first command: the one program that uses the wire.
+#
+#   bash run-bench.sh manifest-final-wired.txt -p <serial>
+# Source is in the follow-on campaign's own folder, ../../2026-12-from-chip-follow-on/tests/, reviewed to READY in
+# that campaign's rig-review/BV-35.md.
+#
+# It has its own manifest because a "# wire:" line makes the runner stop at any program that does not print
+# WIRE GATE: PASSED, and only BV-35 prints it. It runs first, so a missing or loose wire shows at once.
+#
+# One bare wire, P0 to P2; nothing else fitted. It stays on for the whole sitting: no program in
+# manifest-final.txt configures or drives P0-P3.
+# wire: P0 - P2
+#
+# BV-35 checks the wire before and after its DAC arm. If either check fails it prints WIRE GATE: FAILED and the
+# runner stops with "STOP: wire gate not passed". Refit the wire and run this manifest again.
+#
+# Each line is: <source> <timeout-s> <expect>. Built with pnut-ts -d.
+# Timeout: 30 s. The program's header gives a hang limit of 10 s and a worst case under 3 s; the timeout also covers
+# the flash image's banner and the download, so it is given more room here.
+../../2026-12-from-chip-follow-on/tests/test-bv-35-streamer.spin2 30 END

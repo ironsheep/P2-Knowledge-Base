@@ -263,7 +263,7 @@ loads each line with `pnut-term-ts --headless -r … -p "$DEVICE"`, `run-bench.s
 BV-28, BV-31, BV-32, BV-33, BV-34, BV-35, BV-29, BV-36, BV-37, BV-38, BV-30: the no-pin programs first, then the pinned
 ones (each starts from the reset its load gives, so their order on shared pins does not matter), and the
 clock-switching program last, so a clock left wrong cannot
-reach another program's load. BV-28's `WAITMS` arm waits by design, up to about two minutes in all (its header, HOW TO RUN, gives the figure and the
+reach another program's load. BV-28's `WAITMS` arm waits by design, about a minute in all, 110 s at worst (its header, HOW TO RUN, gives the figure and the
 hang limit that its manifest line takes as the timeout); the run sheet says so, so a pause there
 is not taken for a hang. The run sheet's Rig section asks Stephen to fit the bare P0–P2 wire before the first load
 and leave it for the whole sitting, naming it as the one wire, used by BV-35 only. Fitted from the start, it costs the
@@ -272,7 +272,9 @@ BV-35, the wire's digital certification fails first and the arm stops (§1 *Erro
 A `# wire:` line makes the runner stop at any END program that does not print `WIRE GATE: PASSED` (CB `bench/run-bench.sh:40-44`,
 `:626-635`), and only BV-35 prints it: the line cannot go in the one manifest. Either BV-35 gets its own wired manifest (the
 form of CB `bench/manifest-group-b.txt`; a missing wire then stops the run there, to be refitted and resumed) or the one manifest
-carries no `# wire:` line; the first is recommended. The run sheet also says that BV-38 is silent for about 4 s after its
+carries no `# wire:` line; the first is recommended. *As built (2026-12-22):* the first, and BV-35 runs first of all,
+from CB `bench/manifest-final-wired.txt`, so a bad wire shows while Stephen is still at the board; the other ten follow
+from `manifest-final.txt` in the order above, both started by one command line joined with `&&`. The run sheet also says that BV-38 is silent for about 4 s after its
 "running" line, by design. Run sheet `CF/RUN-SHEET-LAST.md` in `CF/RUN-SHEET.md`'s form (not `-FINAL`: `.gitignore:156-157` ignores `*-FINAL.md` and `*-FINAL-*.md`).
 **Verify.** *Normal:* the runner against the stubs (CB `runner-proof/plug-stub/run-suite.sh`) lists every line once.
 *Edge:* a stop and resume lists each line once. *Error:* a line whose review is not READY.

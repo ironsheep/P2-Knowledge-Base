@@ -1,0 +1,32 @@
+# Last from-Chip sitting, second command: ten programs, ten loads, one unattended run.
+#
+#   bash run-bench.sh manifest-final.txt -p <serial>
+# Run it after manifest-final-wired.txt (BV-35). No power-cycle is needed: no program here reads what a power-up left.
+# Sources are in the follow-on campaign's own folder, ../../2026-12-from-chip-follow-on/tests/. Each was reviewed to
+# READY in that campaign's rig-review/<BV>.md, and the eleven together in its rig-review/WHOLE-SET-AUDIT-LAST.md.
+#
+# Each line is: <source> <timeout-s> <expect>. All are built with pnut-ts -d.
+#
+# No "# wire:" lines: no program here needs a wire. The P0-P2 wire stays fitted: no program here configures or drives
+# P0-P3 (BV-38 captures them with the rest of P0-P31 and leaves them out of its check). Pins in use are P4-P7, shared:
+# each load starts with a reset, and each program sets its own pins.
+#
+# Timeouts: each is the hang limit in that program's header (HOW TO RUN), which also covers the download.
+#
+# Order: the programs that use no pin, then those on P4-P7, then BV-30, which changes the clock, last. A stop can be
+# resumed with --from.
+# A runner PASS means the program reached its end line, not that it measured; the verdict is read from the log.
+#
+# The programs that use no pin.
+../../2026-12-from-chip-follow-on/tests/test-bv-28-cog-start.spin2 150 END
+../../2026-12-from-chip-follow-on/tests/test-bv-31-e7-followers.spin2 60 END
+../../2026-12-from-chip-follow-on/tests/test-bv-32-hub.spin2 240 END
+../../2026-12-from-chip-follow-on/tests/test-bv-33-cordic-accuracy.spin2 90 END
+# The programs on P4 to P7.
+../../2026-12-from-chip-follow-on/tests/test-bv-34-wait-release.spin2 60 END
+../../2026-12-from-chip-follow-on/tests/test-bv-29-async-4.spin2 60 END
+../../2026-12-from-chip-follow-on/tests/test-bv-36-counter-rate.spin2 60 END
+../../2026-12-from-chip-follow-on/tests/test-bv-37-rdpin-c.spin2 60 END
+../../2026-12-from-chip-follow-on/tests/test-bv-38-capture-32.spin2 30 END
+# The program that changes the clock.
+../../2026-12-from-chip-follow-on/tests/test-bv-30-sync-io-clocks.spin2 90 END
