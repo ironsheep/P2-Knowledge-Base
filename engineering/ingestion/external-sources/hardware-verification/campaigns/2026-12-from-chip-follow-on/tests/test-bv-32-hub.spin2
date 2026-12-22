@@ -34,7 +34,7 @@
     VO-J-206 (arm F), VO-J-063 (arm S: its half with no FIFO load)
               engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:262, :119)
     F-760     engineering/operations/P2KB-CORRECTION-FINDINGS.md: the served wording on a crossing word or long
-    EF-035, EF-057, EF-144, EF-186, EF-217, EF-218, EF-296, EF-319, EF-320, EF-389
+    EF-035, EF-057, EF-144, EF-186, EF-217, EF-296, EF-298, EF-319, EF-320, EF-389
               engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
     Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; HM = engineering/ingestion/
               sources/p2-hardware-manual/p2-hardware-manual-text.txt; CSV = engineering/ingestion/sources/
@@ -196,7 +196,7 @@
     phase code 422 (cells 435); engines: writer 1552, reader 1667; row table 1494
 
   RIG  (BARE BOARD: NO PIN IS USED, NOTHING ATTACHED)
-    No pin instruction anywhere, no lock (a -d build holds lock 15, EF-218), no RDFAST or WRFAST in an engine, no
+    No pin instruction anywhere, no lock (a -d build holds lock 15, EF-298), no RDFAST or WRFAST in an engine, no
     streamer.  Engines run in cog RAM.  Hub writes: arm F's cog writes only its own table and the 8 longs of the
     aligned buffer; the writer X..X + 39, which it also clears; each engine its record table and done flag.  Every
     engine register declared with RES is written before it is read (COGINIT loads 504 longs, EF-217).  Before each

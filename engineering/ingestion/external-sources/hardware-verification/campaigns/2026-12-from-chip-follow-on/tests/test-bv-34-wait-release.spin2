@@ -31,8 +31,8 @@
   REGISTERS  (each versioned in this repository)
     VO-J-205  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:261)
     F-659     engineering/operations/P2KB-CORRECTION-FINDINGS.md: the served "not documented as a clock count"
-    EF-020, EF-035, EF-057, EF-105, EF-176, EF-193, EF-194, EF-204, EF-205, EF-217, EF-284, EF-319, EF-323, EF-327,
-    EF-363    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    EF-020, EF-035, EF-057, EF-105, EF-176, EF-193, EF-194, EF-204, EF-205, EF-217, EF-284, EF-298, EF-319, EF-323,
+    EF-327, EF-363  engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
     Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
               sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
     No E- or G- id names this question.
@@ -143,7 +143,7 @@
 
   RIG  (BARE BOARD, NO WIRE, NOTHING ATTACHED TO P4)
     Pin P4 only: driven by the sender cog in the pin rows, read by the waiter, released (DIR low) at each run's end.
-    No smart pin, no lock (a -d build holds lock 15, EF-218), no hub FIFO.  Engines run in cog RAM, each with its own
+    No smart pin, no lock (a -d build holds lock 15, EF-298), no hub FIFO.  Engines run in cog RAM, each with its own
     block and table; the done flag is the last write.  Before each start cog 0 waits up to 1 ms for both cogs to be
     stopped, and starts none that is not.  A PLAIN wait has no timeout: if its engine stays silent, cog 0 stops the
     two cogs it started (a stopped cog's DIR reaches no pin, EF-105), prints the runs that did report, and goes on

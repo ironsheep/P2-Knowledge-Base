@@ -1,0 +1,1380 @@
+'' =============================================================================
+''
+''   File....... test-bv-36-counter-rate.spin2
+''   Purpose.... The highest input frequency, against clkfreq, that a smart pin's reciprocal-counter modes count
+''               without loss, on SILICON: P5 in P_COUNTER_PERIODS and in P_COUNTER_TICKS, reading P4's pad, an NCO
+''               at clkfreq/8, /4, /3, /2.5 and /2.  P4 and P5, no wire.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  VO-J-209  Code that measures a fast signal needs the rate above which counts are lost.  P2AN004's frequency counter
+            reads P_COUNTER_TICKS and P_COUNTER_PERIODS over one gate and computes periods x clkfreq / ticks.  No
+            source gives a limit on the input frequency (the served line says so).  On the bench these modes have had
+            slow inputs only (EF-229: 256 clocks a period); %10011, another mode, read exact times at 8 clocks a
+            period, and at 4 in its control (EF-235).
+  The modes under test: %10111 (count periods) and %10101 (count time), Y = %00, A and B both on P4's pad (EF-017).
+  They are the two modes that code uses.  Its other two measuring modes are not counts of a fast input: %10001 times
+  one high at a time, and %01011 needs two signals, which these two pins cannot give.
+  The program measures.  A value no source states is printed and never gated on.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-209  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:265)
+    The served line: deliverables/ai/P2/application-notes/p2an004-frequency-rotation-rc-timing-measurement.yaml (:92)
+    EF-013, EF-017, EF-020, EF-057, EF-097, EF-229, EF-235, EF-267, EF-298, EF-341, EF-344
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+
+  THE SOURCE, FROM THE PHASE ARITHMETIC  (SD:4004-4014)
+    Base period 1: Y is added to Z on every clock and the pad is Z[31].  R clocks bring Z back, with Q rises:
+        rate          Y            R  Q   phase    the pad, clock by clock        shortest high and low, clocks
+        clkfreq/8     $2000_0000   8  1   $0000    0 0 0 0 1 1 1 1                4 and 4
+        clkfreq/4     $4000_0000   4  1   $0000    0 0 1 1                        2 and 2
+        clkfreq/3     $5555_5555   3  1   $1000    0 0 1                          1 and 2
+        clkfreq/3     $5555_5555   3  1   $4000    0 1 1                          2 and 1
+        clkfreq/2.5   $6666_6666   5  2   $0800    0 0 1 0 1                      1 and 1 (periods of 2 and 3)
+        clkfreq/2     $8000_0000   2  1   $0000    0 1                            1 and 1
+    2^32 is no multiple of 3: 3 x $5555_5555 = 2^32 - 1, and 5 x $6666_6666 = 2 x 2^32 - 2.  Z slips back 1 in 3
+    clocks and 2 in 5.  The longest run is 60,200,000 clocks, and at most 120,400,000 with timeouts:
+    a slip under 49,000,000.  In those three rows the phase keeps every step 134,000,000 or more above the place where
+    Z[31] would change; the others do not slip.  So the pattern repeats exactly: n clocks hold n x Q / R rises.  A Y
+    above $8000_0000 would only repeat a lower rate, so clkfreq/2 is the fastest an NCO can go, and the
+    fastest any signal can that is looked at once a clock.  Two rows at clkfreq/3 tell a short high from a short low;
+    clkfreq/2.5 has one-clock highs and lows at a rate below clkfreq/2, so a limit in seeing one-clock levels is told
+    from one in closing a period every 2 clocks.
+
+  HOW EACH RUN SHOWS THE EDGES IT COUNTS
+    A pin in a smart mode drives IN with its flag, not its level (SD:3706, :3767), so P4's pad is read through P5:
+    1. P4 starts, and then runs untouched to the run's end.
+    2. P5 in no smart mode, A = relative -1 (SD:3743): the streamer captures 1,024 samples, one a clock, 4 lanes from
+       P4 up (SD:1296, :1375, :1535; EF-267).  P6 and P7 are lanes only: masked, never configured or driven.
+    3. P5 becomes the counter, A and B by the same selector (SD:3743, :3755), and counts its windows.
+    4. P5 becomes the monitor again: 1,024 samples more.
+    Both captures must be the rate's pattern in every sample, and the second must stand where the clocks between the
+    two captures put it (IN STEP, modulo R).  So before and after each count the pad carried the edges computed above,
+    by the path the counter reads, and the train between was not broken by anything but a whole number of patterns.
+    The capture buffers are filled with 0 first: a part not written is a steady low, which no pattern has.
+    A rate whose pad fails has NO VERDICT at that rate, and at no other.
+
+  THE COUNT EXPECTED
+    A window lasts until X clocks have passed and the period in progress ends (SD:4233, :4244); X counts from the
+    window's start, and the next window starts where the last ended (EF-229: X 1100, T 256 gives 1280 = 5 x 256).
+        PERIODS  E = ceil(X Q / R)              TICKS  X, or up to one period more
+        rate          X = 1,000,001     X = 20,000,000 (P2AN004's gate, 100 ms)
+        clkfreq/8     125,001           2,500,000
+        clkfreq/4     250,001           5,000,000
+        clkfreq/3     333,334           6,666,667
+        clkfreq/2.5   400,001           8,000,000
+        clkfreq/2     500,001           10,000,000
+    WINDOW 1 IS PRINTED AND NEVER JUDGED  It is short by its wait for the first rise (EF-229) and by whatever the pin
+      needs after DIRH before it sees one, which no source gives for these modes; at clkfreq/2 five clocks would look
+      like lost rises.  Windows 2 on start where the last one ended.  Window 1's two reads must still agree.
+    TOLERANCE  The edge at each end: PERIODS within 2 of E.  TICKS from X - 2T to X + 3T, T the longest period (2 to 8
+      clocks).  2 of 500,001 is 4 per million, 2 of 10,000,000 is 0.2: a loss of 3 edges in a window is seen.
+    THE SAME BY THE CLOCK  Each window's end is stamped (WAITSE1 on P5's IN, then GETCT).  W, the clocks from the last
+      window's end, times Q / R is the number of rises the pad had in it.  It is printed beside each count; any
+      steady loss of one edge a window shows there.  It also tells the two ways a count can be low: rises that were in
+      the window and not counted (LOSS), or a window that closed early (SHORT).
+    WHAT TICKS CAN AND CANNOT SAY  It adds up time inside periods.  A rise that is missed makes a period longer, not
+      the total smaller, so TICKS WITHOUT LOSS says every clock was counted, not that every rise was seen.  PERIODS
+      says that.  The printed row "40 clocks paused" shows it on this rig.
+
+  READING A COUNT WITHOUT LOSING OR TEARING IT
+    Z takes the finished measurement, and keeps it while the next runs (SD:4244), here 1,000,000 clocks or more.
+    RDPIN reads it just after IN rises, RQPIN again 100 clocks later: both must agree.  The windows follow one
+    another in the pin itself; no instruction starts or ends one.
+
+  ARM T  VO-J-209.  Per rate and mode: gate X = 1,000,001, 8 runs of 5 windows, the counter's DIRH 0..7 clocks later
+      in each run (every place of every pattern); gate X = 20,000,000, 2 runs of 3 windows.  Fresh cog a run.
+        + leg   clkfreq/8, both gates: without loss (EF-229 read exact time in %10101; EF-235 did at T = 8 in %10011).
+        - legs  at clkfreq/8, 8 runs of 5 windows ("every window" is every judged one, 2 to 5):
+                a gate known short: the pin is given X = 1,000,001 - 40, the checker is not told: it must call every
+                  window SHORT, 5 rises (+-2) too few in PERIODS.  Both modes.
+                a known loss, PERIODS: the source stands still for 40 clocks inside window 2 (Y = 0, then Y again): 5
+                  rises are missing there.  The checker must call window 2 LOSS, 3 to 7 rises, and no other window.
+                a known loss, TICKS: Y = %01, rise to edge: the low half of each cycle is outside every period
+                  (SD:4238; EF-229 read 640 where %00 read 1280).  The checker must call every window LOSS.
+        controls  per rate, mode and gate: the pad before and after, in step; each count read twice alike; every run
+                reported; the captures are refused when checked against each other rate's pattern.
+        printed only: TICKS with the same 40-clock pause; P2AN004's own formula on the two counts.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS, per rate and mode, both gates taken together
+    NO-LOSS          every judged window of every run within the tolerance.
+    LOSS             every run, at both gates, has at least one judged window too low though the window lasted, and
+                     none wrong in another way: rises (PERIODS) or clocks (TICKS) lost.  The ratio is printed.
+    LOSS-IN-SOME     the same in some runs only, or at one gate only (the long gate shows a loss 20 times smaller):
+                     not a rate counted without loss.
+    NOT-COUNTED      no window ever closed: the counter saw no period.
+    OTHER            too many counted; or windows that closed early; or a mixture inside a run; or a run in which
+                     only some windows closed.  TICKS too high with W as high: the closing rise came late (missed).
+    INCONCLUSIVE     the runs differ, or the two gates differ, in any other way.
+    NO VERDICT       a leg of this mode failed, or a control at this rate did.
+    A failure at a fast rate is a result about the chip, registered before the run, never a rig fault: the pad's
+    captures, the + leg and the - legs are what judge the rig.
+    The closing line gives, per mode, the highest rate counted without loss, and whether every slower rate was too.
+    LOG TAIL LOST    the line "--- end of report: N lines above ---" is missing or cut short in the log, or N differs
+                     from the report lines logged above it (counted from the "=== BV-36" title line on; the loader's
+                     own "Cog0  INIT" lines come before it): no line of this report is trusted; run it again.
+    A result holds for this board, 200 MHz, an input made by the same clock.
+
+  NOT EXCLUDED
+    A signal from outside the chip: it has no fixed phase to clkfreq, so a high or a low no longer than a clock may
+    fall between two looks (reasoning, not measured), and a duty away from 50 % would lower the limit further.  The
+    input filters (off here).  The two modes at once on two pins, as P2AN004 runs them: here they run one after the
+    other, on one gate and source.  A counter on the signal's own pin (selector %000), as P2AN004's TICKS is: here
+    both read the neighbour.  A break in the train of a whole number of patterns, between the captures.  A loss of 1
+    or 2 rises a window is NO-LOSS by the tolerance: read it in the by-the-clock figures.  Other clocks and boards; a
+    pin with a load.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                         rests on                                  a chip as its sources say reads
+    pad, before and after        SD:4004-4014, :3743, :1535; EF-267        1,024 of 1,024 samples, both
+    in step                      SD:4008; the two XINITs' CT               0 modulo R
+    patterns told apart          by construction (the table above)         5 others refused, each run
+    read twice alike             SD:4244                                   equal
+    + leg                        SD:4233, :4244; EF-229, EF-235            within 2 rises; TICKS X .. X + 8 (- 8)
+    - leg, short gate            SD:4233; EF-229                           E - 5; SHORT
+    - leg, pause                 SD:4008; EF-013                           window 2 E - 5, LOSS; 3 to 5 read E
+    - leg, rise to edge          SD:4238; EF-229                           about 500,000 of 1,000,001; LOSS
+    words                        SD:1375, :1441, :3731-3833                equal
+    classes at clkfreq/4 .. /2   no source: open                           (VO-J-209 asks this)
+
+  COVERAGE  6 patterns x 2 modes x (8 x 4 + 2 x 2) = 432 judged windows; legs and the printed row 5 x 32.  Every leg,
+    control and class covers every run it is claimed for.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row        + leg line   - leg lines      controls line   class lines
+    T    VO-J-209   913          915, 917, 919    682             534 (a window), 564 (a run), 588 (joined), 1026
+    the - legs' tests 951, 964; the closing line 1031; engine 1243
+
+  RIG  (BARE BOARD, NO WIRE, NOTHING ATTACHED TO P4 OR P5)
+    P4 and P5 only are configured; P4 only is driven.  P5 is an input at TT %00, its own output off (SD:3796).  One
+    engine a run, in cog RAM; the done flag is its last write.  It releases both pins (DIR low, WRPIN #0), then stops
+    itself.  Cog 0 stops an engine only when it did not report within the limit, only the cog COGINIT returned, and
+    then clears P4 and P5; the rest of that cell's runs are not made.  Every wait in the engine ends at a CT target or
+    a timeout: a window at twice its gate.  No lock (a -d build holds lock 15, EF-298).  The engine has no debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Nothing on P4 to P7.  Compile: pnut-ts -d
+       test-bv-36-counter-rate.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 11 to 15 s (the gates alone are 10.6 s; the rest estimated from the code, not
+       measured), cells of 4 or 6 lines, under a second apart, about 200 lines if every pad is right.  Windows that
+       never close cost up to twice their gate.  The program ends with its last VERDICT line, then
+       "--- end of report: N lines above ---", then after 100 ms "=== END ===", its last line; it idles.  Limit 60 s.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.  All results are ratios.
+    5. Pins: P4, P5.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  PIN_S           = 4                   ' the source
+  PIN_M           = 5                   ' the pad's monitor, or the counter
+  PINS_ALL        = PIN_S | 1 << 6      ' P4 and P5 as one pin field
+  LANE_M          = PIN_M & 3           ' P5's lane in the 4-pin capture, base P4
+
+  ENGINE_DONE     = 1
+  POLL_US         = 100
+  END_WAIT_MS     = 100                 ' pause before the last line
+
+CON ' ---- Pin and Streamer Words, and the same words decoded by hand ----
+  W_NCO           = P_NCO_FREQ | P_OE                           ' SD:3816, :3797
+  W_MON           = P_MINUS1_A                                  ' SD:3743
+  W_PER           = P_COUNTER_PERIODS | P_MINUS1_A | P_MINUS1_B ' SD:3833, :3743, :3755; TT %00
+  W_TIK           = P_COUNTER_TICKS | P_MINUS1_A | P_MINUS1_B   ' SD:3831
+  W_CAP           = X_4P_4DAC1_WFBYTE | X_WRITE_ON | PIN_S << 17        ' SD:1375, :1441
+  H_NCO           = $0000_004C
+  H_MON           = $7000_0000
+  H_PER           = $7700_002E
+  H_TIK           = $7700_002A
+  H_CAP           = $E088_0000
+  NCO_ONE         = $8000_0000                                  ' one sample a clock (SD:1296)
+  EV_IN           = %001 << 6 | PIN_M                           ' P5's IN rises (SD:2255)
+  YM_RISES        = %00                                         ' A rise to B rise (SD:4237)
+  YM_HIGHS        = %01                                         ' A rise to B edge (SD:4238)
+
+CON ' ---- The Run, in clocks ----
+  NS              = 1024                ' samples a capture
+  CAP_AT          = 2000                ' the first capture after the source's start; the second after its set-up
+  CAP_LIM         = 4000                ' a capture's timeout, from its start
+  LAND            = 500                 ' WAITX before the buffer is used (SD:3120 asks 20)
+  START_AT        = 6000                ' the counter's DIRH after the first capture's start, plus 0..7
+  AGAIN           = 100                 ' WAITX between RDPIN and RQPIN
+  PAUSE           = 40                  ' the source stands still this long: 5 cycles of 8
+  SHORT_BY        = 40                  ' the short gate
+  TMO_PAD         = 100_000             ' a window's timeout: twice its gate and this
+  GATE_A          = 1_000_001
+  GATE_B          = 20_000_000
+  RUNS_A          = 8
+  WINS_A          = 5                   ' the first is printed, never judged
+  RUNS_B          = 2
+  WINS_B          = 3
+
+CON ' ---- Rates, Modes, Cells, Classes ----
+  #0, RI_8, RI_4, RI_3A, RI_3B, RI_25, RI_2, RATES
+  #0, MD_PER, MD_TIK, MODES
+  #0, GT_A, GT_B, GATES
+  #0, KD_MAIN, KD_SHORT, KD_PAUSE, KD_GAP
+  TOL             = 2                   ' rises; TICKS: from 2 periods under the gate ..
+  TOL_HI          = 3                   ' .. to 3 over
+  MISS_LO         = 3                   ' 5 rises, +-2
+  MISS_HI         = 7
+  #0, WC_NONE, WC_OK, WC_LOSS, WC_SHORT, WC_MORE        ' classes of a window
+  ' of a run, a cell, a verdict
+  #0, RC_LOST, RC_OK, RC_LOSS, RC_SOME, RC_NONE, RC_SHORT, RC_MORE, RC_MIXED, RC_DIFFER
+
+CON ' ---- Engine Block: done flag, results, then the parameters ----
+  #0, EK_DONE, EK_TS, EK_GOT, EK_C1, EK_C2, EK_XT, EK_WIN
+  WR_N            = 3                   ' a window's record: its stamp, RDPIN's Z, RQPIN's Z
+  #EK_WIN + WINS_A * WR_N, EK_Y, EK_XP, EK_MODE, EK_X, EK_YM, EK_PW, EK_HALF, EK_NW, EK_R, EK_TMO, EK_B1, EK_B2, {
+}   EK_LONGS
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 480
+  SHOW_N          = 40                  ' samples shown of each capture
+  RAW_N           = 256                 ' samples printed of a pad that is not the pattern
+  RUNS_LINE       = 4                   ' runs a line
+  DIFF_MAX        = 8                   ' double reads that differ, printed
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+  HEX_DIGITS      = 8
+  HEX_BITS        = 4
+  HEX_GROUP       = 4
+  HEX_LETTERS     = 10
+
+VAR ' ---- Rig State ----
+  long  ek[EK_LONGS]
+  long  cap1[NS / 8]                    ' the captures, two samples a byte
+  long  cap2[NS / 8]
+  ' the cell just run, by run and window
+  long  rGot[RUNS_A]                    ' windows that closed
+  long  rZ[RUNS_A * WINS_A]             ' counts
+  long  rZ2[RUNS_A * WINS_A]            ' the same read again
+  long  rW[RUNS_A * WINS_A]             ' clocks of each window
+  byte  rCode[RUNS_A * WINS_A]          ' WC_*
+  long  rRot[RUNS_A]                    ' where in the pattern the first capture starts
+  long  rRot2[RUNS_A]                   ' and the second
+  long  rGap[RUNS_A]                    ' clocks between their starts
+  long  nRun                            ' its complete runs
+  long  cCls                            ' its class, RC_*
+  long  cCtl                            ' its controls held
+  long  cLo, cHi                        ' its least and greatest count, judged windows
+  long  cClk                            ' the greatest |rises by the clock less count|, judged windows
+  ' the main cells
+  long  mCls[RATES * MODES * GATES]
+  long  mCtl[RATES * MODES * GATES]
+  long  mLo[RATES * MODES * GATES]
+  long  mHi[RATES * MODES * GATES]
+  long  mClk[RATES * MODES * GATES]
+  long  mLast[RATES * MODES * GATES]    ' the last count of the first run
+  long  vCls[RATES]                     ' one mode's verdicts, -1: no verdict
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main() | bWords
+'' Check the words, run the arm, judge, end.
+''
+
+' Local Variables:
+' @local bWords - the composed words equal the hand-decoded ones
+
+  linePos := 0
+  lineCount := 0
+  ln_s(string("=== BV-36 counter-rate: VO-J-209 the highest input frequency P_COUNTER_PERIODS and P_COUNTER_TICKS "))
+  say(string("count without loss; + and - legs ==="))
+  ln_kd(string("P4 (NCO source), P5 (pad monitor, then counter, A = B = P4's pad); NO wire; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  bWords := words_ok()
+  if bWords
+    arm_t()
+  else
+    say(string("VERDICT VO-J-209: NO VERDICT - a composed word is wrong; nothing was run"))
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI words_ok() : bOk
+' Check every composed pin and streamer word against its hand-decoded value, and print them.
+'
+' @returns bOk - every word matches
+
+  bOk := W_NCO == H_NCO and W_MON == H_MON and W_PER == H_PER and W_TIK == H_TIK and W_CAP == H_CAP
+  ln_kh(string("WORDS: source "), W_NCO)
+  ln_kh(string(", monitor "), W_MON)
+  ln_kh(string(", periods "), W_PER)
+  ln_kh(string(", ticks "), W_TIK)
+  ln_kh(string(", capture "), W_CAP)
+  ln_s(string(" ; all equal the hand-decoded ones: "))
+  ln_yn(bOk)
+  ln_out()
+
+' ---------------------------------------------------------------- rates
+
+PRI y_of(ri) : y
+' @param ri - RI_*
+' @returns y - the NCO's Y
+
+  y := lookupz(ri: $2000_0000, $4000_0000, $5555_5555, $5555_5555, $6666_6666, $8000_0000)
+
+PRI ph_of(ri) : ph
+' @param ri - RI_*
+' @returns ph - its starting phase, Z[31:16]
+
+  ph := lookupz(ri: $0000, $0000, $1000, $4000, $0800, $0000)
+
+PRI r_of(ri) : r
+' @param ri - RI_*
+' @returns r - clocks in one pattern
+
+  r := lookupz(ri: 8, 4, 3, 3, 5, 2)
+
+PRI q_of(ri) : q
+' @param ri - RI_*
+' @returns q - rises in one pattern
+
+  q := lookupz(ri: 1, 1, 1, 1, 2, 1)
+
+PRI t_of(ri) : t
+' @param ri - RI_*
+' @returns t - its longest period, clocks
+
+  t := lookupz(ri: 8, 4, 3, 3, 3, 2)
+
+PRI rate_name(ri) : pName
+' @param ri - RI_*
+' @returns pName - its name
+
+  pName := lookupz(ri: string("clkfreq/8"), string("clkfreq/4"), string("clkfreq/3 (high 1, low 2)"), {
+}   string("clkfreq/3 (high 2, low 1)"), string("clkfreq/2.5"), string("clkfreq/2"))
+
+PRI mode_name(md) : pName
+' @param md - MD_*
+' @returns pName - its name
+
+  pName := md == MD_PER ? string("PERIODS") : string("TICKS")
+
+PRI pat_of(ri) : patBits | n
+' The pad's pattern from the phase arithmetic: bit n is Z[31] n clocks after the start (SD:4008-4010).
+'
+' @param ri - RI_*
+' @returns patBits - r_of(ri) bits
+
+' Local Variables:
+' @local n - clock
+
+  patBits := 0
+  repeat n from 0 to r_of(ri) - 1
+    if ((ph_of(ri) << 16) + n * y_of(ri)) < 0
+      patBits |= 1 << n
+
+PRI rises_in(ri, clks) : n
+' @param ri - RI_*
+' @param clks - clocks, 0 or more
+' @returns n - rises of the pad in that time, to the nearest
+
+  n := (clks * q_of(ri) + r_of(ri) / 2) / r_of(ri)
+
+PRI want_of(ri, gate) : n
+' @param ri - RI_*
+' @param gate - X
+' @returns n - the periods a window of that gate holds: ceil(X Q / R)
+
+  n := (gate * q_of(ri) + r_of(ri) - 1) / r_of(ri)
+
+' ---------------------------------------------------------------- one run
+
+PRI wait_done(pFlag, limMs) : bOk | stepIdx
+' Wait for a done flag.
+'
+' @param pFlag - its hub address
+' @param limMs - the limit
+' @returns bOk - it was seen within the limit
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to limMs * (1000 / POLL_US)
+    if long[pFlag] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI one_run(ri, md, gateX, ym, pw, nWin, runIdx) : bOk | cogN
+' One run: the source, a capture, the counter's windows, a capture.
+'
+' @param ri - RI_*
+' @param md - MD_*
+' @param gateX - the counter's X
+' @param ym - the counter's Y
+' @param pw - the source is paused in the window after this many (0: never)
+' @param nWin - windows
+' @param runIdx - run: the counter starts that many clocks later
+' @returns bOk - the engine reported
+
+' Local Variables:
+' @local cogN - its cog
+
+  longfill(@ek, 0, EK_LONGS)
+  longfill(@cap1, 0, NS / 8)
+  longfill(@cap2, 0, NS / 8)
+  ek[EK_Y] := y_of(ri)
+  ek[EK_XP] := (ph_of(ri) << 16) | 1
+  ek[EK_MODE] := md == MD_PER ? W_PER : W_TIK
+  ek[EK_X] := gateX
+  ek[EK_YM] := ym
+  ek[EK_PW] := pw
+  ek[EK_HALF] := gateX / 2
+  ek[EK_NW] := nWin
+  ek[EK_R] := runIdx
+  ek[EK_TMO] := 2 * gateX + TMO_PAD
+  ek[EK_B1] := @cap1
+  ek[EK_B2] := @cap2
+  cogN := coginit(COGEXEC_NEW, @en, @ek)
+  bOk := wait_done(@ek, nWin * (ek[EK_TMO] / (clkfreq / 1000) + 1) + 50)
+  if bOk == FALSE
+    if cogN >= 0
+      cogstop(cogN)
+    pinclear(PINS_ALL)
+
+PRI match(pBuf, patBits, nR) : rot, at | r, k, n, p, x, lim
+' Find the place in the pattern at which a capture starts, if every sample of it is the pattern.
+'
+' @param pBuf - the capture
+' @param patBits - the pattern
+' @param nR - its length
+' @returns rot - the pattern's clock at sample 0, -1 if there is none
+' @returns at - the samples that agree from the first on, at the best place (NS: all)
+
+' Local Variables:
+' @local r - place tried
+' @local k - clock in the pattern
+' @local n - sample
+' @local p - its hub address
+' @local x - two samples; the earlier in the low nibble (EF-267)
+' @local lim - NS
+
+  rot := -1
+  at := 0
+  lim := NS
+  org
+                mov     r, #0
+.place          mov     k, r
+                mov     p, pBuf
+                mov     n, #0
+.next           testb   n, #0           wc
+        if_nc   rdbyte  x, p
+        if_nc   add     p, #1
+        if_c    shr     x, #4
+                testb   x, #LANE_M      wc
+                testb   patBits, k      xorc    ' C: the sample is not the pattern's
+        if_c    jmp     #.off
+                add     k, #1
+                cmp     k, nR           wz
+        if_z    mov     k, #0
+                add     n, #1
+                cmp     n, lim          wz
+        if_nz   jmp     #.next
+                mov     rot, r
+                mov     at, lim
+                jmp     #.out
+.off            fge     at, n
+                add     r, #1
+                cmp     r, nR           wz
+        if_nz   jmp     #.place
+.out
+  end
+
+PRI sample(pBuf, n) : lvl
+' @param pBuf - a capture
+' @param n - a sample
+' @returns lvl - P5's lane in it
+
+  lvl := (byte[pBuf][n >> 1] >> ((n & 1) * 4 + LANE_M)) & 1
+
+PRI ln_samples(pBuf, nFrom, cnt) | n
+' Append samples of a capture as 0 and 1.
+'
+' @param pBuf - the capture
+' @param nFrom - the first
+' @param cnt - how many, 1 or more
+
+' Local Variables:
+' @local n - sample
+
+  repeat n from nFrom to nFrom + cnt - 1
+    ln_c("0" + sample(pBuf, n))
+
+' ---------------------------------------------------------------- one cell
+
+PRI win_code(ri, md, gate, z, w) : code | d
+' Class one judged window by its count and its clocks.
+'
+' @param ri - RI_*
+' @param md - MD_*
+' @param gate - the gate the count is judged by
+' @param z - the count
+' @param w - the window's clocks
+' @returns code - WC_*
+
+' Local Variables:
+' @local d - the count less what is expected
+
+  if md == MD_PER
+    d := z - want_of(ri, gate)
+    if abs(d) <= TOL
+      code := WC_OK
+    elseif d > 0
+      code := WC_MORE
+    else
+      code := rises_in(ri, w) - z > TOL ? WC_LOSS : WC_SHORT
+  else
+    d := z - gate
+    if d >= -TOL * t_of(ri) and d <= TOL_HI * t_of(ri)
+      code := WC_OK
+    elseif d > 0
+      code := WC_MORE
+    else
+      code := w - z > TOL * t_of(ri) ? WC_LOSS : WC_SHORT
+
+PRI run_class(runIdx, nWin) : cls | i, seen
+' Class one run by its judged windows, the second on.
+'
+' @param runIdx - run
+' @param nWin - windows asked for, 2 or more
+' @returns cls - RC_*
+
+' Local Variables:
+' @local i - window
+' @local seen - a bit per WC_* seen
+
+  seen := 0
+  repeat i from 1 to nWin - 1
+    seen |= 1 << rCode[runIdx * WINS_A + i]
+  if seen == 1 << WC_OK
+    return RC_OK
+  seen &= !(1 << WC_OK)
+  case seen
+    1 << WC_LOSS:  cls := RC_LOSS
+    1 << WC_SHORT: cls := RC_SHORT
+    1 << WC_MORE:  cls := RC_MORE
+    1 << WC_NONE:  cls := rGot[runIdx] == 0 ? RC_NONE : RC_MIXED
+    other:         cls := RC_MIXED
+
+PRI joined(a, b) : cls
+' Join the classes of two runs, or of the two gates.
+'
+' @param a, b - RC_*
+' @returns cls - the one both have; RC_SOME where one is without loss and one is not; else RC_DIFFER
+
+  if a == b
+    cls := a
+  elseif a >= RC_OK and a <= RC_SOME and b >= RC_OK and b <= RC_SOME
+    cls := RC_SOME
+  else
+    cls := RC_DIFFER
+
+PRI run_cell(kind, ri, md, gt) | gateX, gate, ym, pw, nRuns, nWin, runIdx, i, k, nPad, nStep, nSame, nRef, r1, a1, {
+} r2, a2, t, bRaw, bSame, d
+' Run one cell, class every window and run, check its controls, print it.  Results in rZ[] .. cClk.
+'
+' @param kind - KD_*
+' @param ri - RI_*
+' @param md - MD_*
+' @param gt - GT_*
+
+' Local Variables:
+' @local gateX, gate - the X given to the pin, the gate the checker judges by
+' @local ym, pw - the counter's Y; the window after which the source is paused
+' @local nRuns, nWin - runs, windows a run
+' @local runIdx, i, k - run, window, its index
+' @local nPad, nStep, nSame, nRef - runs with both captures right, in step, every count read twice alike, and both
+'                                   captures refused as any other rate's
+' @local r1, a1, r2, a2 - the two captures' places and agreeing samples
+' @local t - the last window's end
+' @local bRaw - a wrong pad was printed
+' @local bSame - this run's counts read twice alike
+' @local d - a difference
+
+  gate := gt == GT_A ? GATE_A : GATE_B
+  nRuns := gt == GT_A ? RUNS_A : RUNS_B
+  nWin := gt == GT_A ? WINS_A : WINS_B
+  gateX := kind == KD_SHORT ? gate - SHORT_BY : gate
+  ym := kind == KD_GAP ? YM_HIGHS : YM_RISES
+  pw := kind == KD_PAUSE ? 1 : 0
+  nRun := nPad := nStep := nSame := nRef := 0
+  bRaw := FALSE
+  cLo := POSX
+  cHi := NEGX
+  cClk := 0
+  cCls := RC_LOST
+  bytefill(@rCode, WC_NONE, RUNS_A * WINS_A)
+  longfill(@rZ, 0, RUNS_A * WINS_A)
+  longfill(@rW, 0, RUNS_A * WINS_A)
+  repeat runIdx from 0 to nRuns - 1
+    if one_run(ri, md, gateX, ym, pw, nWin, runIdx) == FALSE
+      quit
+    nRun++
+    r1, a1 := match(@cap1, pat_of(ri), r_of(ri))
+    r2, a2 := match(@cap2, pat_of(ri), r_of(ri))
+    rRot[runIdx] := r1
+    rRot2[runIdx] := r2
+    rGap[runIdx] := ek[EK_C2] - ek[EK_C1]
+    rGot[runIdx] := ek[EK_GOT]
+    if refused(ri)
+      nRef++
+    if r1 >= 0 and r2 >= 0 and ek[EK_XT] == 0
+      nPad++
+      d := rGap[runIdx]
+      if pw > 0 and ek[EK_GOT] >= pw
+        d -= PAUSE
+      if (r1 + d - r2) // r_of(ri) == 0
+        nStep++
+    elseif not bRaw
+      bRaw := TRUE
+      print_bad_pad(ri, runIdx, r1, a1, r2, a2)
+    if kind == KD_MAIN and md == MD_PER and gt == GT_A and runIdx == 0
+      print_pad(ri, r1, r2)
+    bSame := TRUE
+    t := ek[EK_TS] + 2                                          ' the counter's DIRH
+    if rGot[runIdx] > 0
+      repeat i from 0 to rGot[runIdx] - 1
+        k := runIdx * WINS_A + i
+        rW[k] := ek[EK_WIN + i * WR_N] - t
+        t := ek[EK_WIN + i * WR_N]
+        rZ[k] := ek[EK_WIN + i * WR_N + 1]
+        rZ2[k] := ek[EK_WIN + i * WR_N + 2]
+        bSame &= rZ[k] == rZ2[k]
+        if i > 0                                                ' window 1 is printed, never judged
+          rCode[k] := win_code(ri, md, gate, rZ[k], rW[k])
+          cLo <#= rZ[k]
+          cHi #>= rZ[k]
+          d := md == MD_PER ? rises_in(ri, rW[k]) - rZ[k] : rW[k] - rZ[k]
+          cClk #>= abs(d)
+    if bSame
+      nSame++
+    d := run_class(runIdx, nWin)
+    cCls := runIdx == 0 ? d : joined(cCls, d)
+  cCtl := nRun == nRuns and nPad == nRuns and nStep == nRuns and nSame == nRuns and nRef == nRuns
+  print_cell(kind, ri, md, gateX, gate, nRuns, nWin, nPad, nStep, nSame, nRef)
+
+PRI ln_cell(kind, ri, md, gateX)
+' Append a cell's name.
+'
+' @param kind, ri, md, gateX - the cell
+
+  ln_s(rate_name(ri))
+  ln_c(" ")
+  ln_s(mode_name(md))
+  ln_kd(string(" X "), gateX)
+  case kind
+    KD_SHORT: ln_s(string(" [- leg: 40 short]"))
+    KD_PAUSE: ln_s(string(" [40 clocks paused]"))
+    KD_GAP:   ln_s(string(" [- leg: rise to edge]"))
+
+PRI print_cell(kind, ri, md, gateX, gate, nRuns, nWin, nPad, nStep, nSame, nRef) | runIdx, i, k, nDiff
+' Print a cell: every count, the captures' places, double reads that differ, windows' clocks less X, the summary.
+'
+' @param kind, ri, md, gateX - the cell
+' @param gate - the gate it is judged by
+' @param nRuns, nWin - its runs and windows
+' @param nPad, nStep, nSame, nRef - runs whose controls held
+
+' Local Variables:
+' @local runIdx, i, k - run, window, its index
+' @local nDiff - windows read twice and not alike
+
+  ln_s(string("  "))
+  ln_cell(kind, ri, md, gateX)
+  ln_s(string(": Z"))
+  if nRun > 0
+    repeat runIdx from 0 to nRun - 1
+      ln_part(runIdx, string("    Z, runs 5 on"))
+      repeat i from 0 to nWin - 1
+        k := runIdx * WINS_A + i
+        if i < rGot[runIdx]
+          ln_c(" ")
+          ln_u(rZ[k])
+        else
+          ln_s(string(" -"))
+  else
+    ln_s(string(" none"))
+  ln_out()
+  ln_s(string("    captures 1 and 2 start at pattern clock, clocks between them:"))
+  if nRun > 0
+    repeat runIdx from 0 to nRun - 1
+      ln_kd(string(" "), rRot[runIdx])
+      ln_kd(string(","), rRot2[runIdx])
+      ln_kd(string(","), rGap[runIdx])
+  ln_out()
+  if nRun > 0 and nSame < nRun
+    nDiff := 0
+    ln_s(string("    RDPIN AND RQPIN DIFFER:"))
+    repeat runIdx from 0 to nRun - 1
+      repeat i from 0 to nWin - 1
+        k := runIdx * WINS_A + i
+        if i < rGot[runIdx] and rZ[k] <> rZ2[k]
+          if nDiff++ < DIFF_MAX
+            ln_kd(string(" run "), runIdx + 1)
+            ln_kd(string(" window "), i + 1)
+            ln_kd(string(" RQPIN "), rZ2[k])
+            ln_c(";")
+    ln_kd(string(" in all "), nDiff)
+    ln_out()
+  ln_s(string("    clocks less X"))
+  if nRun > 0
+    repeat runIdx from 0 to nRun - 1
+      ln_part(runIdx, string("    clocks less X, runs 5 on"))
+      repeat i from 0 to nWin - 1
+        k := runIdx * WINS_A + i
+        if i < rGot[runIdx]
+          ln_kd(string(" "), rW[k] - gateX)
+        else
+          ln_s(string(" -"))
+  ln_out()
+  ln_s(string("    want "))
+  ln_d(md == MD_PER ? want_of(ri, gate) : gate)
+  ln_s(string(" ; Z "))
+  if cLo <= cHi
+    ln_d(cLo)
+    ln_kd(string(" .. "), cHi)
+  else
+    ln_c("-")
+  ln_kd(string(" ; windows 2 on, most the clock's count and Z differ by "), cClk)
+  ln_kd(string(" ; runs "), nRun)
+  ln_kd(string("/"), nRuns)
+  ln_kd(string(", pad right before and after "), nPad)
+  ln_kd(string(", in step "), nStep)
+  ln_kd(string(", refused as other rates' "), nRef)
+  ln_kd(string(", Z read twice alike "), nSame)
+  ln_s(string(" -> "))
+  ln_s(class_name(cCls))
+  ln_s(cCtl ? string(", controls held") : string(", CONTROLS FAILED"))
+  ln_out()
+
+PRI ln_part(runIdx, pLead)
+' Part a run's values from the last run's: a bar, or a new line after RUNS_LINE runs.
+'
+' @param runIdx - the run about to be printed
+' @param pLead - the new line's first words
+
+  if runIdx == RUNS_LINE
+    ln_out()
+    ln_s(pLead)
+  elseif runIdx > 0
+    ln_s(string(" |"))
+
+PRI class_name(cls) : pName
+' @param cls - RC_*
+' @returns pName - its name
+
+  pName := lookupz(cls: string("NO REPORT"), string("NO-LOSS"), string("LOSS"), string("LOSS-IN-SOME"), {
+}   string("NOT-COUNTED"), string("OTHER (windows closed early)"), string("OTHER (more than expected)"), {
+}   string("OTHER (mixed windows)"), string("INCONCLUSIVE (they differ)"))
+
+PRI refused(ri) : bAll | o, x, a
+' Check that neither capture passes as another rate's pattern: match() can say no.
+'
+' @param ri - RI_*
+' @returns bAll - all ten tries were refused
+
+' Local Variables:
+' @local o - another rate
+' @local x, a - match()'s results
+
+  bAll := TRUE
+  repeat o from 0 to RATES - 1
+    if o <> ri
+      x, a := match(@cap1, pat_of(o), r_of(o))
+      bAll &= x < 0
+      x, a := match(@cap2, pat_of(o), r_of(o))
+      bAll &= x < 0
+
+PRI print_pad(ri, r1, r2) | x
+' Print a rate's pattern and the first samples of both captures.
+'
+' @param ri - RI_*
+' @param r1, r2 - the captures' places
+
+' Local Variables:
+' @local x - clock in the pattern
+
+  ln_s(string("  pad at "))
+  ln_s(rate_name(ri))
+  ln_s(string(": pattern "))
+  repeat x from 0 to r_of(ri) - 1
+    ln_c("0" + ((pat_of(ri) >> x) & 1))
+  ln_s(string(" ; before "))
+  ln_samples(@cap1, 0, SHOW_N)
+  ln_kd(string(" (place "), r1)
+  ln_s(string(") after "))
+  ln_samples(@cap2, 0, SHOW_N)
+  ln_kd(string(" (place "), r2)
+  say(string(")"))
+
+PRI print_bad_pad(ri, runIdx, r1, a1, r2, a2) | nFrom, bFirst
+' Print the samples round the first one that is not the pattern, of the first capture that has one.
+'
+' @param ri - RI_*
+' @param runIdx - run
+' @param r1, a1, r2, a2 - the captures' places and agreeing samples
+
+' Local Variables:
+' @local nFrom - the first sample printed
+' @local bFirst - it is the first capture
+
+  bFirst := r1 < 0 or r2 >= 0
+  nFrom := ((bFirst ? a1 : a2) - RAW_N / 2) #> 0 <# (NS - RAW_N)
+  ln_s(string("  PAD NOT THE PATTERN at "))
+  ln_s(rate_name(ri))
+  ln_kd(string(", run "), runIdx + 1)
+  ln_s(bFirst ? string(", before") : string(", after"))
+  ln_kd(string("; samples agreeing before "), a1)
+  ln_kd(string(", after "), a2)
+  ln_kd(string("; capture timeouts "), ek[EK_XT])
+  ln_kd(string("; from sample "), nFrom)
+  ln_s(string(": "))
+  ln_samples(bFirst ? @cap1 : @cap2, nFrom, RAW_N)
+  ln_out()
+
+' ---------------------------------------------------------------- arm T
+
+PRI mi(ri, md, gt) : i
+' @param ri, md, gt - a main cell
+' @returns i - its index
+
+  i := (ri * MODES + md) * GATES + gt
+
+PRI arm_t() | md, gt, ri, i, bPlus, bMinus0, bMinus1
+' Run every cell, judge the legs, print the verdicts.
+'
+
+' Local Variables:
+' @local md, gt, ri - mode, gate, rate
+' @local i - a main cell's index
+' @local bPlus - a bit per mode: the + leg held
+' @local bMinus0, bMinus1 - a bit per mode: the short gate, the known loss were seen
+
+  ln_s(string("--- arm T: Z per window, runs parted by | ; clocks less X from the last window's end "))
+  say(string("(the first from DIRH) ---"))
+  repeat ri from 0 to RATES - 1
+    repeat md from 0 to MODES - 1
+      repeat gt from 0 to GATES - 1
+        run_cell(KD_MAIN, ri, md, gt)
+        i := mi(ri, md, gt)
+        mCls[i] := cCls
+        mCtl[i] := cCtl
+        mLo[i] := cLo
+        mHi[i] := cHi
+        mClk[i] := cClk
+        mLast[i] := nRun > 0 and rGot[0] > 1 ? rZ[rGot[0] - 1] : 0
+  bPlus := bMinus0 := bMinus1 := 0
+  repeat md from 0 to MODES - 1
+    run_cell(KD_SHORT, RI_8, md, GT_A)
+    if cCtl and cCls == RC_SHORT and all_short(md)
+      bMinus0 |= 1 << md
+  run_cell(KD_PAUSE, RI_8, MD_PER, GT_A)
+  if cCtl and cCls == RC_LOSS and pause_seen()
+    bMinus1 |= 1 << MD_PER
+  run_cell(KD_GAP, RI_8, MD_TIK, GT_A)
+  if cCtl and cCls == RC_LOSS and all_code(WC_LOSS)
+    bMinus1 |= 1 << MD_TIK
+  run_cell(KD_PAUSE, RI_8, MD_TIK, GT_A)
+  say(string("    ^ printed only: 5 rises missing in window 2, and what TICKS reads there"))
+  repeat ri from 0 to RATES - 1
+    print_formula(ri)
+  repeat md from 0 to MODES - 1
+    ln_s(mode_name(md))
+    say(string(" LEGS:"))
+    if leg(plus_ok(md), string("  + leg: clkfreq/8 without loss, both gates, every run"))
+      bPlus |= 1 << md
+    leg((bMinus0 >> md) & 1 == 1, string("  - leg: a gate 40 clocks short is seen, every window"))
+    if md == MD_PER
+      leg((bMinus1 >> md) & 1 == 1, string("  - leg: 5 rises missing are seen, in window 2 and no other, every run"))
+    else
+      leg((bMinus1 >> md) & 1 == 1, string("  - leg: the clocks between rise-to-edge periods are seen missing"))
+    verdicts(md, (bPlus & bMinus0 & bMinus1) >> md & 1 == 1)
+
+PRI plus_ok(md) : bOk | gt
+' @param md - MD_*
+' @returns bOk - clkfreq/8 counted without loss at both gates, controls held
+
+' Local Variables:
+' @local gt - gate
+
+  bOk := TRUE
+  repeat gt from 0 to GATES - 1
+    bOk &= mCtl[mi(RI_8, md, gt)] and mCls[mi(RI_8, md, gt)] == RC_OK
+
+PRI all_code(code) : bAll | i
+' @param code - WC_*
+' @returns bAll - every judged window of the 8 x 5 cell just run has it
+
+' Local Variables:
+' @local i - window
+
+  bAll := TRUE
+  repeat i from 0 to RUNS_A * WINS_A - 1
+    if i // WINS_A
+      bAll &= rCode[i] == code
+
+PRI missing(i) : n
+' @param i - a window of the PERIODS cell just run, gate GATE_A at clkfreq/8
+' @returns n - rises fewer than the gate holds
+
+  n := want_of(RI_8, GATE_A) - rZ[i]
+
+PRI all_short(md) : bAll | i
+' @param md - MD_*
+' @returns bAll - every judged window is SHORT, and in PERIODS by the rises 40 clocks hold
+
+' Local Variables:
+' @local i - window
+
+  bAll := all_code(WC_SHORT)
+  if md == MD_PER
+    repeat i from 0 to RUNS_A * WINS_A - 1
+      if i // WINS_A
+        bAll &= missing(i) >= MISS_LO and missing(i) <= MISS_HI
+
+PRI pause_seen() : bAll | i
+' @returns bAll - in every run window 2 is LOSS by the rises 40 clocks hold, and windows 3 on are without loss
+
+' Local Variables:
+' @local i - window
+
+  bAll := TRUE
+  repeat i from 0 to RUNS_A * WINS_A - 1
+    if i // WINS_A == 1
+      bAll &= rCode[i] == WC_LOSS and missing(i) >= MISS_LO and missing(i) <= MISS_HI
+    elseif i // WINS_A
+      bAll &= rCode[i] == WC_OK
+
+PRI print_formula(ri) | p, t
+' Print P2AN004's own arithmetic on the last window of the first run at its gate.
+'
+' @param ri - RI_*
+
+' Local Variables:
+' @local p, t - periods and ticks
+
+  p := mLast[mi(ri, MD_PER, GT_B)]
+  t := mLast[mi(ri, MD_TIK, GT_B)]
+  ln_s(string("  P2AN004's formula at "))
+  ln_s(rate_name(ri))
+  ln_kd(string(", 100 ms gate: periods "), p)
+  ln_kd(string(", ticks "), t)
+  if t > 0 and p >= 0
+    ln_kd(string(" -> "), muldiv64(p, clkfreq, t))
+    ln_kd(string(" Hz ; the source is "), muldiv64(clkfreq, q_of(ri), r_of(ri)))
+    ln_s(string(" Hz"))
+  else
+    ln_s(string(" -> none"))
+  ln_out()
+
+PRI verdicts(md, bLegs) | ri, a, b, top, bSlow
+' Print one mode's verdict at each rate, then its highest rate without loss.
+'
+' @param md - MD_*
+' @param bLegs - its three legs held
+
+' Local Variables:
+' @local ri - rate
+' @local a, b - its cells at the two gates
+' @local top - the highest rate without loss, -1 none
+' @local bSlow - every slower one was too
+
+  repeat ri from 0 to RATES - 1
+    a := mi(ri, md, GT_A)
+    b := mi(ri, md, GT_B)
+    ln_s(string("VERDICT VO-J-209 "))
+    ln_s(mode_name(md))
+    ln_s(string(" at "))
+    ln_s(rate_name(ri))
+    ln_s(string(": "))
+    vCls[ri] := -1
+    if not bLegs
+      say(string("NO VERDICT - a leg of this mode failed (lines above)"))
+    elseif not (mCtl[a] and mCtl[b])
+      ln_s(string("NO VERDICT - a control at this rate failed: the pad, its step, a double read or a missing run "))
+      say(string("(its lines above)"))
+    else
+      vCls[ri] := joined(mCls[a], mCls[b])
+      ln_s(class_name(vCls[ri]))
+      ln_ratio(ri, md, GT_A)
+      ln_ratio(ri, md, GT_B)
+      ln_out()
+  top := -1
+  repeat ri from 0 to RATES - 1
+    if rate_ok(ri)
+      top := ri
+  bSlow := TRUE
+  if top > 0
+    repeat ri from 0 to top - 1
+      bSlow &= rate_ok(ri)
+  ln_s(string("VERDICT VO-J-209 "))
+  ln_s(mode_name(md))
+  if top < 0
+    say(string(", highest rate counted without loss: NO VERDICT (a leg or a control failed; lines above)"))
+  else
+    ln_s(md == MD_PER ? string(", highest rate counted without loss: ") : {
+}     string(", highest rate with no clock lost (it does not show that every rise was seen: PERIODS does): "))
+    ln_s(top == RI_3A or top == RI_3B ? string("clkfreq/3") : rate_name(top))
+    ln_s(string(" ; every slower rate run here too: "))
+    ln_yn(bSlow)
+    ln_s(string(" ; the rates above it are "))
+    if top == RATES - 1
+      ln_s(string("none (clkfreq/2 is the fastest run)"))
+    else
+      ln_s(string("in their lines above"))
+    ln_out()
+
+PRI rate_ok(ri) : bOk
+' @param ri - RI_*
+' @returns bOk - without loss; clkfreq/3 needs both its patterns
+
+  bOk := vCls[ri] == RC_OK
+  if ri == RI_3A or ri == RI_3B
+    bOk := vCls[RI_3A] == RC_OK and vCls[RI_3B] == RC_OK
+
+PRI ln_ratio(ri, md, gt) | i, want
+' Append a cell's counts against what is expected.
+'
+' @param ri, md, gt - a main cell
+
+' Local Variables:
+' @local i - its index
+' @local want - the count expected
+
+  i := mi(ri, md, gt)
+  want := gt == GT_A ? GATE_A : GATE_B
+  ln_kd(string(" ; X "), want)
+  ln_c(" ")
+  ln_s(class_name(mCls[i]))
+  if md == MD_PER
+    want := want_of(ri, want)
+  if mLo[i] > mHi[i]
+    ln_s(string(": no count"))
+    return
+  ln_kd(string(": Z - want "), mLo[i] - want)
+  ln_kd(string(" .. "), mHi[i] - want)
+  ln_kd(string(" of "), want)
+  ln_s(string(" ("))
+  ln_u(muldiv64(mLo[i], 1_000_000, want))
+  ln_s(string(" .. "))
+  ln_u(muldiv64(mHi[i], 1_000_000, want))
+  ln_kd(string(" per million), clock's count off by "), mClk[i])
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no accepted reading answers the row):"))
+  ln_s(string("  per rate and mode: NO-LOSS (PERIODS within 2 rises; TICKS within its end periods) | LOSS | "))
+  ln_s(string("LOSS-IN-SOME | NOT-COUNTED | OTHER | INCONCLUSIVE | NO VERDICT; a failure at a fast rate "))
+  say(string("is a class of the chip, never a rig fault"))
+  ln_s(string("  + leg: clkfreq/8 without loss.  - legs: a gate 40 clocks short; 5 rises missing (PERIODS); clocks "))
+  say(string("outside the periods (TICKS).  Each run captures the pad before and after its count"))
+  say(string("  the closing line per mode: the highest rate counted without loss"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - its value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    ln_c(nibble < HEX_LETTERS ? "0" + nibble : "A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append yes or no.
+'
+' @param bVal - the condition
+
+  ln_s(bVal ? string("yes") : string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+{ ENGINE N -- one run; owns P4 and P5.
+    P4 the NCO: set up in reset, released with Y = 0, its phase written again while it stands still (Y holds the last
+    run's value until then), then Y at T0.  From there on P4 is not touched until the end, but for the pause.
+    P5 the monitor: capture 1 at T0 + 2000.
+    P5 the counter: X and Y written in reset after its WRPIN (EF-097, EF-341); DIRH 6,000 + r clocks after capture 1.
+    Per window: WAITSE1 on P5's IN with its timeout, GETCT, RDPIN, RQPIN 100 clocks later, all three written to hub.
+    P5 the monitor: capture 2.  Both pins released.
+}
+DAT             org     0               ' ---- Engine N: one run ----
+en              mov     e_x, ptra
+                add     e_x, #EK_Y * 4
+                setq    #EK_LONGS - EK_Y - 1
+                rdlong  e_y, e_x                ' e_y .. e_b2, in EK_* order
+                mov     ptrb, ptra
+                add     ptrb, #EK_WIN * 4
+                dirl    #PIN_S
+                dirl    #PIN_M
+                wrpin   #W_NCO, #PIN_S          ' configured in reset (SD:3854)
+                wxpin   e_xp, #PIN_S            ' base period 1
+                wrpin   e_mon, #PIN_M
+                xinit   #0, #0                  ' streamer stopped (SD:1405)
+                setxfrq e_nco
+                dirh    #PIN_S
+                wypin   #0, #PIN_S              ' Z stands still
+                wxpin   e_xp, #PIN_S            ' and takes its phase (SD:4006; EF-344)
+                getct   e_t0
+                add     e_t0, ##1000
+                addct1  e_t0, #0
+                waitct1
+                wypin   e_y, #PIN_S             ' T0: the train starts
+
+                mov     e_x, e_t0
+                add     e_x, ##CAP_AT
+                wrfast  #0, e_b1
+                call    #.cap
+                mov     e_c1, e_c
+
+                wrpin   e_mode, #PIN_M          ' P5's DIR has been low all along
+                wxpin   e_gate, #PIN_M
+                wypin   e_ym, #PIN_M
+                waitx   ##LAND                  ' its IN showed the pad until the WRPIN: let that pass
+                setse1  #EV_IN                  ' and clear the event (SD:2242)
+                mov     e_x, e_c1
+                add     e_x, ##START_AT
+                add     e_x, e_r
+                addct1  e_x, #0
+                waitct1
+                getct   e_ts
+                dirh    #PIN_M                  ' the first window starts
+.win            getct   e_x
+                add     e_x, e_tmo
+                setq    e_x
+                waitse1                 wc      ' C: its timeout (SD:2084; EF-020)
+                getct   e_st
+        if_c    jmp     #.last
+                rdpin   e_z, #PIN_M             ' and lowers IN
+                waitx   #AGAIN
+                rqpin   e_z2, #PIN_M
+                setq    #WR_N - 1
+                wrlong  e_st, ptrb              ' e_st, e_z, e_z2
+                add     ptrb, #WR_N * 4
+                add     e_got, #1
+                cmp     e_got, e_pw     wz
+        if_z    waitx   e_half                  ' the middle of the window
+        if_z    wypin   #0, #PIN_S
+        if_z    waitx   #PAUSE - 4
+        if_z    wypin   e_y, #PIN_S             ' PAUSE clocks after the other WYPIN
+                djnz    e_nw, #.win
+
+.last           dirl    #PIN_M
+                wrpin   e_mon, #PIN_M
+                wrfast  #0, e_b2
+                getct   e_x
+                add     e_x, ##CAP_AT
+                call    #.cap
+                mov     e_c2, e_c
+
+                dirl    #PIN_S
+                wrpin   #0, #PIN_S
+                wrpin   #0, #PIN_M
+                mov     e_x, ptra
+                add     e_x, #EK_TS * 4
+                setq    #EK_WIN - EK_TS - 1
+                wrlong  e_ts, e_x               ' e_ts .. e_xt, in EK_* order
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   e_x
+                cogstop e_x
+
+' one capture at CT e_x; e_c: the GETCT 2 clocks before its XINIT
+.cap            addct1  e_x, #0
+                waitct1
+                getct   e_c
+                xinit   e_cmd, #0
+                add     e_x, ##CAP_LIM
+                setq    e_x
+                waitxfi                 wc      ' C: its timeout (CSV:322)
+        if_c    add     e_xt, #1
+                waitx   ##LAND
+                xinit   #0, #0
+                ret
+
+e_mon           long    W_MON
+e_nco           long    NCO_ONE
+e_cmd           long    W_CAP | NS
+e_ts            long    0                       ' the results, in EK_* order from EK_TS
+e_got           long    0
+e_c1            long    0
+e_c2            long    0
+e_xt            long    0
+e_x             res     1
+e_t0            res     1
+e_c             res     1
+e_st            res     1                       ' a window's record
+e_z             res     1
+e_z2            res     1
+e_y             res     1                       ' the parameters, in EK_* order from EK_Y
+e_xp            res     1
+e_mode          res     1
+e_gate          res     1
+e_ym            res     1
+e_pw            res     1
+e_half          res     1
+e_nw            res     1
+e_r             res     1
+e_tmo           res     1
+e_b1            res     1
+e_b2            res     1
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

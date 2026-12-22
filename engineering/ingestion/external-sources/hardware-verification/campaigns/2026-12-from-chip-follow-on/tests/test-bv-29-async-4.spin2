@@ -1,0 +1,2356 @@
+'' =============================================================================
+''
+''   File....... test-bv-29-async-4.spin2
+''   Purpose.... Two asynchronous serial questions on SILICON, P4 and P5, no wire: does code that reuses the transmit
+''               pin at the first busy clear cut the stop bit on the pad; and does %11110 send, and %11111 receive,
+''               correct bytes at 1, 2, 3 and 4 clocks a bit, each direction judged by itself.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  VO-J-198  Code that polls RDPIN WC (SD:4707-4712) and then reuses the transmit pin acts at the first busy clear.
+            Does that cut the stop bit?  EF-408 timed the clear; no accepted entry acts on the pin after it.
+  VO-J-210  SD:213 gives "up to clock/3 baud rate" for transmit and receive together; Spin2 v55's LOGIC example
+            transmits at one clock a bit (G-047).  No source separates the two directions; no bench entry has run
+            1 to 4 clocks a bit.  Code that sizes a fast link needs the top rate of each direction.
+  The instructions under test: DRVH, DIRL and WRPIN #0 on a P_ASYNC_TX pin right after the RDPIN that reads clear;
+  WXPIN with X = N << 16 + 7, N = 1, 2, 3, 4, on P_ASYNC_TX and on P_ASYNC_RX.
+  The program measures.  A value no source states is printed and never gated on.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-198  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:254)
+    VO-J-210  the same file (:266);  G-047  engineering/ingestion/KNOWLEDGE-GAPS.md (:53)
+    EF-035, EF-057, EF-062, EF-105, EF-176, EF-261, EF-267, EF-298, EF-353, EF-354, EF-372, EF-373, EF-391, EF-392,
+    EF-408    engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+    Copied from, never edited: test-bv-20-async-3.spin2 (arm B: P5 as the pad's monitor, the WYPIN at a CT1 target).
+
+  HOW THE PAD IS READ
+    A pin in a smart mode drives IN with its flag, not its level (SD:3706, :3767).  So P4's pad is read through P5 in
+    no smart mode, A = relative -1 (SD:3743).  The streamer captures P4 to P7, one sample a clock, 4 lanes, the
+    earlier sample in the low nibble (SD:1375, :1535; EF-267).  P6 and P7 are lanes only: masked, never
+    configured or driven.  When P5 is the receiver its lane is its flag, not P4's pad.  Two ways round that:
+      source S  another cog's streamer sends the same frames from hub RAM on P4 as a plain pin (SD:1349, :1476;
+                EF-062, EF-373).  P4's own lane is then its pad, read in the very run in which P5 receives.
+      source T  P4 is the smart transmitter.  Its pad is read in the runs between the receiver runs (P5 the monitor),
+                the same code and clocks; only P5's role differs.
+    WRITTEN WHOLE: the buffer is filled with $5A, an alternating level on every lane, before each capture; the pad is
+    steady at every capture's end, so an unwritten end shows there as a changing level.
+
+  ARM C  THE CAPTURE CONTROL, run first.  Source S sends the 64 words at 8, 4, 3, 2 and 1 clocks a bit, P5 the
+      monitor.  The 64 frames must be found whole, gapless and right on P5's lane AND on P4's own lane, in 8 runs.
+        + leg   at 1 clock a bit this pattern has single clocks high and low between long levels: the capture resolves
+                one-clock features and one-clock bits on this pad.  So a transmitter that fails at 1 clock a bit is
+                told from a capture that cannot see it.  Judged per rate; a rate that fails has no transmit verdict.
+        - leg   the same at 1 clock a bit with ONE bit of word 33 changed in what is sent: the checker must report
+                word 33 and no other.  It gates N = 1 only; arm B's changed bit at 8 clocks gates the other rates.
+
+  ARM A  VO-J-198, at P = 8, 12 and 16 clocks a bit, word $55 (its last data bit is 0, so the stop bit's start is a
+         rising edge on the pad).
+      Offsets are clocks from the WYPIN's start, X.  GETCT reading c starts at c (EF-035).
+          X+0  WYPIN     X+2  GETCT     X+4  WAITX r (2 + r)     X+6+r  RDPIN WC, then a pass of 8 clocks:
+          k RDPIN WC (2)     k+2 IF_NC <act> (2)     k+4 IF_C DJNZ (4 taken, 2 not)     k+6 GETCT
+      The act starts 2 clocks after the RDPIN that reads clear: the soonest one cog can.  r = 0..7 puts the polls on
+      all 8 phases, so the first clear is met at 8 consecutive clocks.  EF-408: busy reads clear from k = 10P + 5, so
+      the act starts at 10P + 7 to 10P + 14.  On the pad the start bit's first sample is s; EF-408 found a DRVH
+      started at X to move the pad one sample before s, so an act that reaches the pad as fast as DRVH shows at
+      s + 10P + 6 or later.  The stop bit's last clock is s + 10P - 1.  This is arithmetic; the pad is what is judged.
+      ACTS    none (control) | DRVH (OUT was low) | DIRL | WRPIN #0 with OUT low | WRPIN #0 with OUT high
+      PROOF THE ACT REACHED THE PIN, for acts that leave the pad high (a full stop bit must not be a failed act).
+      Probe 1 starts 64 clocks after the act (58 in the fixed rows), probe 2 64 after that:
+          none              1: WYPIN $55 starts a second frame: the transmitter was still in force
+          DRVH              1: WRPIN #0 leaves the pad high (OUT is high); 2: OUTL lets it fall
+          DIRL              1: WYPIN $55 starts no frame: in reset (EF-261; the same WYPIN sends one in the control)
+          WRPIN #0, OUT low    the pad falls at the act itself
+          WRPIN #0, OUT high 1: OUTL makes the pad fall: a plain pin
+      FIXED ROWS  the same acts started at a CT1 target, X + d, d = 8P + 2 .. 10P + 9, every clock: from inside the
+          last data bit to past the stop bit.  They give the clocks from an act's start to the pad, for the acts that
+          move it, and the first d that no longer cuts.
+        + leg   WRPIN #0 with OUT low, fixed rows: the pad falls a fixed number of clocks after the act in every row,
+                and rows that fall inside the stop bit are seen as cuts, one clock longer for each clock later.  These
+                steps are the twins of the polled rows' reading; the 8 polled places step by one clock as well.
+        - leg   the control act: the stop bit whole in every row, and the later frame seen where probe 1 started it.
+        control arm C at 8 clocks a bit, the fastest period here; the + leg's own steps show one clock resolved.
+      RAW       the 640 samples of each act's first polled row at each P, and of the first row, polled and fixed, that
+                is not FULL, has no frame or differs from run 1.
+      ROW CODES  FULL (the stop bit lasts P clocks or more, the act proven) | CUT (it ends sooner) | NO-TRAIN (the
+                  frame $55 is not on the pad) | LATE (whole, but the pad moves after it and before probe 1) |
+                  NOT-SHOWN (whole, the act not proven) | BUSY-HELD (busy never read clear in 64 polls) | LOST (no
+                  engine report)
+
+  ARM B  VO-J-210, N = 4, 3, 2, 1 clocks a bit; N = 8 the + leg (EF-353's rate).  64 words of 8 bits, fed two ways.
+      BACK TO BACK  word 0 at X, word 1 at X + 5N + 3, then one every 10N clocks: ALTD (2), WYPIN (2), WAITX 10N - 6
+          (10N - 4).  EF-392: busy first reads 1 at X + 5.  Taking that as the word's move into the shifter, each
+          WYPIN finds the one-word buffer empty and comes before the next word is due: at N = 1, 3 clocks after the
+          one and 7 before the other.  A frame longer than 10N clocks would overrun the buffer in time (EF-354) and
+          lose words though each frame sent is right; so the same words are also sent
+      SPACED        one every 10N + 8 clocks from X on: each finds the last frame over and the line idle, 8 clocks
+          more than a frame of 10N.  A transmitter or receiver right spaced and wrong back to back is a class of its
+          own, not one that cannot do the rate.  The streamer (source S) sends back to back only.
+      RECEIVING  P5 is the receiver.  A third cog reads its Z with RQPIN every 4 clocks into hub RAM, from before the
+          first start bit to the end.  A word stands for 10N clocks, so it is read twice or more, at any phase; no
+          wait on IN, no acknowledge, so no read can lose a word (EF-391: a word not read is replaced, not held).  The
+          words are the changes of Z >> 24 (SD:4738).  No two neighbours of the list are equal: one change a word.
+      RUNS      8 a cell, fresh cogs, the first word 0..7 clocks later: every CT phase, and every phase against DIRH.
+      TRANSMIT  judged only from the pad in source T's monitor runs.  Each frame is found by its falling edge and must
+          hold its level for N clocks in each of 10 bits.  Idle clocks between frames are correct serial: counted.
+      RECEIVE   judged only from P5's words, for each source, and only where the pad was right.
+        + leg   N = 8, back to back: transmit right; receiver right from each source whose pad was.
+        + leg   N = 8, spaced: transmit right; receiver right.  They gate the spaced readings only.
+        - legs  a receiver set to 6 clocks a bit on an 8-clock transmission: never right.  One bit of word 33 changed
+                at the transmitter: the pad's checker and the receiver's checker each report word 33 and no other.
+        control arm C at the same rate; at N = 1 its - leg too.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS
+    VO-J-198, per act and P, over 8 places x 3 runs:
+      STOP-BIT-FULL     every row FULL: the act does not cut the stop bit, wherever the poll falls
+      STOP-BIT-CUT      every row CUT, the least length stated: it does
+      CUT-AT-SOME       CUT at some places of the poll only: safe or not by the poll's phase
+      NO-TRAIN          the frame itself is not on the pad
+      FULL-THEN-MOVES   the stop bit is whole, but the act moves an idle-high line afterwards
+      INCONCLUSIVE      the 3 runs of a place differ
+      MATCHES-NONE      busy never read clear, or a mixture the names above do not cover
+      NO VERDICT        a leg or control failed, a run is missing, or the act could not be shown to reach the pin
+    VO-J-210 per N, transmit and receive each by itself; a feed is correct with 8 of 8 runs right, wrong with 0 of 8:
+      CORRECT                   correct back to back
+      CORRECT-ONLY-SPACED       wrong back to back, correct spaced: the bytes are right, the words come too close
+      WRONG                     wrong both ways
+      WRONG-BACK-TO-BACK        wrong back to back; spaced is mixed, or not shown (a leg, a run or its pad failed)
+      INCONCLUSIVE              back to back, some of the 8 runs are right
+      MATCHES-NONE              correct back to back but not spaced, or (receive) the two sources differ with the pad
+                                right in both
+      NO VERDICT                a leg, a control or a run back to back failed; receive: or the streamer's pad,
+                                or Z held the first word before it came.  Each direction has its own legs
+      N = 1 and 2 are faster than SD:213's clock/3.  A wrong class there is a result about the chip, registered before
+      the run, never a rig fault: arm C, the + legs and the - legs are what judge the rig.
+    LOG TAIL LOST       the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                        differs from the report lines logged above it (counted from the "=== BV-29" title line on; the
+                        loader's own "Cog0  INIT" lines come before it): no line of this report is trusted; run it
+                        again.
+    A result holds for this board, 200 MHz, whole-clock bit periods, 8 data bits, and a receiver clocked by the same
+    clock as the sender.
+
+  NOT EXCLUDED
+    P4's pad in source T's receiver runs is not seen in those runs, only in the 8 runs between them.  An act sooner
+    than 2 clocks after the RDPIN (another cog, timed).  Fractional bit periods.  A receiver whose sender runs from
+    another clock: its margin at a fast rate is not measured here.  A cog's own limits in feeding or emptying the pin
+    at a fast rate.  Other word sizes, clocks, pins and boards; a pin with a load.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                         rests on                                   a chip as its sources say reads
+    arm C + leg                  SD:1349, :1476, :3767; EF-267, EF-373      64 of 64 words, 0 gaps, both lanes
+    arm C - leg                  the changed bit, by construction           63 right, the first wrong one 33
+    arm A + leg                  SD:3862, :1987; the rows' own steps        one offset; P - 1 cuts a run (3 needed)
+    arm A - leg                  SD:4704; EF-408                            FULL in 24 of 24 rows at each P
+    arm A proofs                 SD:3703-3706, :3862; EF-261; - leg         as listed; windows -4 .. +31 clocks
+    arm B + legs                 EF-353, EF-391; SD:4688-4736               8 of 8 runs, transmit and each receiver
+    arm B - legs                 the changed bit; the wrong bit period      word 33; a host model of SD:4729-4736 at 6
+                                                                            clocks gets 1 of 64 words in its place
+    time lock                    SD:2137; CSV:284, :312                     one number per engine
+    words                        SD:1349, :1375, :3731-3843                 equal
+    classes at N = 4 .. 1; acts  no source: open                            (the two rows ask this)
+    printed against held values, no gate: the first clear at X + 10P + 5 (EF-408).
+
+  COVERAGE  arm C 5 rates x 8 runs, - leg 8.  Arm A: 5 acts x 3 periods x 8 places x 3 runs = 360 polled rows; 4 acts
+    x (24 + 32 + 40) places x 3 runs = 1,152 fixed rows.  Arm B: 5 kinds x 5 rates x 8 runs, - legs 3 x 8.
+    Every leg, control and class covers every run it is claimed for.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row        + leg line     - leg line        controls line       class lines
+    C    (control)  1129           1132              360 (the words)     1131 (a bit a rate)
+    A    VO-J-198   1610           1612              1614                1299 (a row), 1623
+    B    VO-J-210   1772 - 1778    1780 - 1786       1794, 1797, 1131    1803 (transmit), 1824 (receive), 1698
+    engines: capture 2060, sender 2115, reader 2196, arm A 2225
+
+  RIG  (BARE BOARD, NO WIRE, NOTHING ATTACHED TO P4 OR P5)
+    P4 and P5 only are configured; P4 only is driven.  P5 is an input or the receiver at TT %00, its own output off
+    (SD:3796).  Engines run in cog RAM, each with its own hub block; the done flag is the last write.  They release
+    their pins (DIR low, WRPIN #0), then stop themselves.  Cog 0 stops an engine only when it did not report within
+    the limit, only a cog COGINIT returned to it, and then clears P4 and P5.  Every wait in an engine ends at a CT
+    target or a count.  No lock (a -d build holds lock 15, EF-298).  No engine contains a debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Nothing on P4 to P7.  Compile: pnut-ts -d test-bv-29-async-4.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 5 to 15 s (estimated from the code, not measured), about 200 report lines, more when
+       runs differ. An engine that does not report costs 50 ms and ends its cell, or arm A's rows.  The program ends
+       by printing its last VERDICT line, then "--- end of report: N lines above ---", then after 100 ms "=== END ==="
+       as its last line; it then idles.  Hang limit 60 s.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.
+    5. Pins: P4, P5.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  PIN_TX          = 4                   ' the transmitter, or a plain output
+  PIN_RX          = 5                   ' the pad's monitor, or the receiver
+  PINS_ALL        = PIN_TX | 1 << 6     ' P4 and P5 as one pin field
+  LANE_TX         = PIN_TX & 3          ' lanes of the 4-pin capture, base P4
+  LANE_RX         = PIN_RX & 3
+
+  ENGINE_DONE     = 1
+  ENG_WAIT_MS     = 50                  ' cog 0 waits this long for a done flag (a run is under 1 ms)
+  POLL_US         = 10
+  END_WAIT_MS     = 100                 ' pause before the last line
+
+CON ' ---- Pin and Streamer Words, and the same words decoded by hand ----
+  W_TX            = P_ASYNC_TX | P_OE                           ' SD:3840, :3797
+  W_MON           = P_MINUS1_A                                  ' SD:3743
+  W_RX            = P_ASYNC_RX | P_MINUS1_A                     ' SD:3841; TT %00
+  W_CAP           = X_4P_4DAC1_WFBYTE | X_WRITE_ON | PIN_TX << 17       ' SD:1375, :1441
+  W_OUT           = X_RFBYTE_1P_1DAC1 | X_PINS_ON | PIN_TX << 17        ' SD:1349, :1439
+  H_TX            = $0000_007C
+  H_MON           = $7000_0000
+  H_RX            = $7000_003E
+  H_CAP           = $E088_0000
+  H_OUT           = $8088_0000
+  NCO_ONE         = $8000_0000                                  ' one sample a clock (SD:1296)
+  FILL            = $5A                                         ' every lane reads 0, 1, 0, 1 ...
+
+CON ' ---- Arms C and B: the frames, the timeline in clocks from T0 ----
+  NW              = 64                  ' words a run
+  FR_BITS         = 10                  ' start, 8 data, stop
+  LEAD_IN         = 32                  ' ones before the first frame in the streamer's pattern
+  LEAD_OUT        = 64                  ' and after the last
+  PAT_BITS        = LEAD_IN + NW * FR_BITS + LEAD_OUT
+  PAT_BYTES       = PAT_BITS / 8
+  WALT            = 33                  ' the word changed in the - legs
+  WALT_BIT        = $10
+  RUNS_B          = 8
+  RATES           = 5                   ' 8, 4, 3, 2, 1 clocks a bit
+  RI_8            = 0
+  RI_1            = 4
+  N_MAX           = 8
+  N_WRONG         = 6                   ' the wrong-rate receiver's clocks a bit, on 8
+
+  LEAD            = 100_000             ' T0 is 0.5 ms after cog 0 computes it: every engine is waiting by then
+  TX_LEAD         = 2000                ' the transmitter leaves reset at T0 - 2000
+  RX_LEAD         = 1000                ' the receiver at T0 - 1000, the pad high by then
+  X_AT            = 64                  ' the first word, or the streamer's XINIT, about here
+  SPACE           = 8                   ' spaced words: one every 10N + this
+  NB_FIX          = 160 + NW * SPACE    ' samples a capture: 672 + 736 N
+  NB_MAX          = NB_FIX + PAT_BITS * N_MAX
+  Z_EVERY         = 4                   ' clocks between two reads of P5's Z
+  NZ_MAX          = NB_MAX / Z_EVERY
+  LAND            = 500                 ' WAITX before the buffer is used (SD:3120 asks 20)
+  OUTL_AT         = 16                  ' source S: OUT low this long after XINIT, inside the lead-in
+  OUTH_AT         = 32                  ' and high this long after the lead-out begins
+
+  ' source S or T; P5 the monitor or the receiver; W: the words spaced.  Cells: kind x 5 + rate
+  #0, KD_SM, KD_SR, KD_TM, KD_TR, KD_WM, KD_WR, KINDS
+  C_ALT_S1        = KINDS * RATES       ' S at 1 clock a bit, word 33 changed, monitor
+  C_ALT_T8        = C_ALT_S1 + 1        ' T at 8, word 33 changed, monitor
+  C_ALT_R8        = C_ALT_S1 + 2        ' T at 8, word 33 changed, receiver
+  C_WRONG         = C_ALT_S1 + 3        ' T at 8, the receiver at 6
+  CELLS           = C_ALT_S1 + 4
+
+  ' one run's results: words right on the pad, the first wrong (-1 none), idle clocks between frames, samples from the
+  ' first low after the last frame (0 none), the first start bit's sample, S monitor runs: P4's own lane right; the
+  ' receiver's words right in place, words seen, first wrong, Z >> 24 before the first; pad, words the same as run 1's
+  #0, CF_GOOD, CF_BAD, CF_GAP, CF_OVER, CF_S, CF_P4, CF_RXG, CF_RXN, CF_RXB, CF_Z0, CF_SAME, CF_RSAME, CF_N
+
+  RX_KEEP         = 96                  ' received words kept
+  RX_LONGS        = 16                  ' whole Z longs printed for a run that is wrong
+  #0, CL_OK, CL_WRONG, CL_DIFFER, CL_PAD, CL_LOST, CL_MIX       ' classes of a cell; MIX: the two sources differ
+  #0, V_OK, V_SPACED, V_WRONG, V_WRONGB, V_DIFFER, V_NONE, V_LOST       ' classes of a rate and direction
+
+CON ' ---- Arm A ----
+  W55             = $55
+  PERS            = 3                   ' 8, 12, 16 clocks a bit
+  RUNS_A          = 3
+  PLACES          = 8                   ' phases of the poll
+  #0, ACT_NONE, ACT_DRVH, ACT_DIRL, ACT_WRL, ACT_WRH, ACTS
+  FIX_LO          = 2                   ' fixed rows: d = 8P + 2 ..
+  FIX_HI          = 9                   ' .. 10P + 9
+  FIX_MAX         = 2 * 16 + FIX_HI - FIX_LO + 1
+  POLLS           = 64                  ' most polls
+  A_NB            = 640                 ' samples
+  A_SETTLE        = 500                 ' clocks from DIRH to the capture
+  A_XAT           = 64                  ' the WYPIN's target after XINIT's
+  G1              = 48                  ' WAITX before each probe
+  G2              = 58
+  WIN_LO          = 4                   ' a proof's fall: from 4 clocks before the probe's (or act's) start
+  WIN_HI          = 32                  ' to 32 after
+  A_LIM           = 3000                ' clocks to the end-of-capture timeout
+  NONE            = -1                  ' no such edge in the capture
+  TAIL            = 8                   ' steady samples needed at the end
+  CUTS_MIN        = 3                   ' + leg: cut rows needed per period and run
+  EF408_K         = 5                   ' the first clear, less 10P
+  #0, RC_LOST, RC_FULL, RC_CUT, RC_NOTRAIN, RC_LATE, RC_NOACT, RC_BUSY, RCS
+  #0, AC_FULL, AC_CUT, AC_SOME, AC_NOTRAIN, AC_LATE, AC_DIFFER, AC_NONE, AC_NOACT, AC_LOST
+
+CON ' ---- Engine Blocks: done flag, results, then the parameters ----
+  #0, CK_DONE, CK_ST, CK_TMO, CK_P5W, CK_P5X, CK_P5D, CK_CMD, CK_BUF, CK_T0, CK_LIM, CK_LONGS
+  #0, SK_DONE, SK_ST, SK_SRC, SK_PTR, SK_XW, SK_NCO, SK_CMD, SK_A, SK_B, SK_PH, SK_T0, SK_END, SK_LONGS
+  #0, SRC_ST, SRC_TX
+  #0, RK_DONE, RK_ST, RK_BUF, RK_N, RK_T0, RK_LONGS
+  #0, AK_DONE, AK_SW, AK_SA, AK_S1, AK_S2, AK_BZ, AK_TMO, AK_FIX, AK_XW, AK_ACT, AK_OUT, AK_P1, AK_P2, AK_R, AK_BUF, {
+}     AK_LONGS
+  ' arm A's instruction table
+  #0, I_NOP, I_DRVH, I_DIRL, I_WR0, I_WYPIN, I_OUTL, I_OUTH
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 480
+  RAW_DIGITS      = 320                 ' hex digits of pad samples a line, 4 samples a digit
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+  HEX_DIGITS      = 8
+  HEX_BITS        = 4
+  HEX_GROUP       = 4
+  HEX_LETTERS     = 10
+
+VAR ' ---- Rig State ----
+  long  ck[CK_LONGS], sk[SK_LONGS], rk[RK_LONGS], ak[AK_LONGS]
+  long  engCog[3]                       ' the cogs started for this run: capture, sender, reader; -1 none
+  long  lkMin[3], lkMax[3]              ' each engine's stamp less its target
+  long  txTab[2 * NW]                   ' the words as longs: the list, the changed list
+  byte  wList[NW]                       ' the list
+  long  pat[2 * (PAT_BYTES / 4)]        ' the streamer's patterns: the list, the changed list
+  long  zbuf[NZ_MAX]                    ' P5's Z, every 4 clocks
+  long  cap[NB_MAX / 8]                 ' the capture, two samples a byte
+  byte  pad[NB_MAX + 8]                 ' one lane, a byte a sample
+  byte  refPad[NB_MAX + 8]              ' run 1's pad from its first start bit
+  long  refLen
+  long  rxZ[RX_KEEP]                    ' the received words, as whole longs
+  byte  rxRef[RX_KEEP]                  ' run 1's
+  long  rxRefN
+  long  nRun[CELLS]                     ' complete runs of each cell
+  long  cellRes[CELLS * RUNS_B * CF_N]
+  long  bLostA                          ' an arm A engine did not report: its later rows are not run
+  long  pD[ACTS * PERS * PLACES * RUNS_A]       ' polled rows: the act's start less X
+  long  pF[ACTS * PERS * PLACES * RUNS_A]       ' the pad's fall less s, NONE if it stays high
+  byte  pCode[ACTS * PERS * PLACES * RUNS_A]
+  long  fU[ACTS * PERS * FIX_MAX * RUNS_A]      ' fixed rows: the stop's rise less s
+  long  fF[ACTS * PERS * FIX_MAX * RUNS_A]      ' the fall after it less s
+  byte  fOk[ACTS * PERS * FIX_MAX * RUNS_A]     ' the row ran, its frame was there, d as commanded
+  byte  rawOut[2 * ACTS * PERS]         ' an odd row's samples were printed: polled, then fixed rows
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main() | bWords, bCap, bAlt
+'' Check the words, run the three arms, judge, end.
+''
+
+' Local Variables:
+' @local bWords - the composed words equal the hand-decoded ones
+' @local bCap - a bit per rate index: arm C's control held there
+' @local bAlt - arm C's - leg held
+
+  linePos := 0
+  lineCount := 0
+  ln_s(string("=== BV-29 async-4: VO-J-198 acts at the first busy clear; VO-J-210 async rates 1..4 clocks a bit; "))
+  say(string("+ and - legs ==="))
+  ln_kd(string("P4 (transmitter or plain output), P5 (monitor or receiver, A = P4's pad); NO wire; clk "), clkfreq)
+  ln_out()
+  print_predictions()
+  bWords := words_ok()
+  if bWords
+    prepare()
+    bCap, bAlt := arm_c()
+    arm_a((bCap >> RI_8) & 1 == 1)
+    arm_b(bCap, bAlt)
+  else
+    say(string("VERDICT VO-J-198: NO VERDICT - a composed word is wrong; nothing was run"))
+    say(string("VERDICT VO-J-210: NO VERDICT - a composed word is wrong; nothing was run"))
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI words_ok() : bOk
+' Check every composed pin and streamer word against its hand-decoded value, and print them.
+'
+' @returns bOk - every word matches
+
+  bOk := W_TX == H_TX and W_MON == H_MON and W_RX == H_RX and W_CAP == H_CAP and W_OUT == H_OUT
+  ln_kh(string("WORDS: transmitter "), W_TX)
+  ln_kh(string(", monitor "), W_MON)
+  ln_kh(string(", receiver "), W_RX)
+  ln_kh(string(", capture "), W_CAP)
+  ln_kh(string(", streamer output "), W_OUT)
+  ln_s(string(" ; all equal the hand-decoded ones: "))
+  ln_yn(bOk)
+  ln_out()
+
+PRI prepare() | i, k
+' Build the word lists and the streamer's patterns, clear the results, print the list.
+'
+
+' Local Variables:
+' @local i - word
+' @local k - cell, engine
+
+  repeat i from 0 to NW - 1
+    wList[i] := wordTab[i]
+    txTab[i] := wordTab[i]
+    txTab[NW + i] := i == WALT ? wordTab[i] ^ WALT_BIT : wordTab[i]
+  build_pat(0)
+  build_pat(1)
+  longfill(@nRun, 0, CELLS)
+  longfill(@cellRes, 0, CELLS * RUNS_B * CF_N)
+  repeat k from 0 to 2
+    lkMin[k] := POSX
+    lkMax[k] := NEGX
+  ln_kd(string("THE LIST ("), NW)
+  ln_s(string(" words, sent bit 0 first): "))
+  repeat i from 0 to NW - 1
+    ln_h2(wList[i])
+  ln_kd(string(" ; the - legs send word "), WALT)
+  ln_s(string(" as "))
+  ln_h2(txTab[NW + WALT])
+  ln_out()
+
+PRI build_pat(alt) | i, b, pos, pPat, fr
+' One pattern for the streamer: ones, 64 frames, ones; bit 0 of byte 0 goes out first (SD:1456).
+'
+' @param alt - 0 the list, 1 the changed list
+
+' Local Variables:
+' @local i - word
+' @local b - bit of its frame
+' @local pos - bit of the pattern
+' @local pPat - the pattern
+' @local fr - the frame: start 0, the data, stop 1
+
+  pPat := @pat + alt * PAT_BYTES
+  bytefill(pPat, $FF, PAT_BYTES)
+  repeat i from 0 to NW - 1
+    fr := frame_of(txTab[alt * NW + i])
+    repeat b from 0 to FR_BITS - 1
+      if ((fr >> b) & 1) == 0
+        pos := LEAD_IN + i * FR_BITS + b
+        byte[pPat][pos >> 3] &= !(1 << (pos & 7))
+
+PRI frame_of(w) : fr
+' @param w - a word
+' @returns fr - its frame, bit 0 first on the pad (SD:4702-4704)
+
+  fr := w << 1 | 1 << (FR_BITS - 1)
+
+' ---------------------------------------------------------------- engines
+
+PRI wait_done(pFlag) : bOk | stepIdx
+' Wait for a done flag.
+'
+' @param pFlag - its hub address
+' @returns bOk - it was seen within ENG_WAIT_MS
+
+' Local Variables:
+' @local stepIdx - poll step
+
+  repeat stepIdx from 0 to ENG_WAIT_MS * (1000 / POLL_US)
+    if long[pFlag] == ENGINE_DONE
+      return TRUE
+    waitus(POLL_US)
+  bOk := FALSE
+
+PRI stop_engine(cogN, pFlag)
+' Stop a cog this program started, if it did not report.
+'
+' @param cogN - what COGINIT returned
+' @param pFlag - its done flag
+
+  if cogN >= 0 and long[pFlag] <> ENGINE_DONE
+    cogstop(cogN)
+
+' ---------------------------------------------------------------- one lane of a capture
+
+PRI unpack(lane, nb) | pS, pD0, n, x, y
+' Spread one lane of the capture into pad[], a byte a sample; the low nibble is the earlier sample (EF-267).
+'
+' @param lane - 0 P4, 1 P5
+' @param nb - samples, even
+
+' Local Variables:
+' @local pS, pD0 - source and destination
+' @local n - bytes left
+' @local x, y - work
+
+  pS := @cap
+  pD0 := @pad
+  n := nb / 2
+  org
+.nx             rdbyte  x, pS
+                add     pS, #1
+                shr     x, lane
+                mov     y, x
+                and     y, #1
+                wrbyte  y, pD0
+                add     pD0, #1
+                shr     x, #4
+                and     x, #1
+                wrbyte  x, pD0
+                add     pD0, #1
+                djnz    n, #.nx
+  end
+
+PRI first_of(pos, lvl, lim) : at | pSmp, x
+' The first sample of pad[] from pos on that has a level.
+'
+' @param pos - where to start
+' @param lvl - the level, 0 or 1
+' @param lim - one past the last sample
+' @returns at - its index, lim if there is none
+
+' Local Variables:
+' @local pSmp - its hub address
+' @local x - the sample
+
+  if pos >= lim
+    return lim
+  at := pos
+  pSmp := @pad + pos
+  org
+.nx             rdbyte  x, pSmp
+                add     pSmp, #1
+                cmp     x, lvl          wz
+        if_z    jmp     #.out
+                add     at, #1
+                cmp     at, lim         wz
+        if_nz   jmp     #.nx
+.out
+  end
+
+PRI same_as_ref(sFrom, cnt) : bSame | pNew, pRef, x, y
+' Compare pad[] from a sample on with run 1's.
+'
+' @param sFrom - the sample
+' @param cnt - samples
+' @returns bSame - the same number and all equal
+
+' Local Variables:
+' @local pNew, pRef - the two addresses
+' @local x, y - a sample of each
+
+  if cnt <> refLen
+    return FALSE
+  if cnt == 0
+    return TRUE
+  bSame := TRUE
+  pNew := @pad + sFrom
+  pRef := @refPad
+  org
+.nx             rdbyte  x, pNew
+                add     pNew, #1
+                rdbyte  y, pRef
+                add     pRef, #1
+                cmp     x, y            wz
+        if_nz   mov     bSame, #0
+        if_nz   jmp     #.out
+                djnz    cnt, #.nx
+.out
+  end
+
+PRI decode(n, nb) : good, bad, gap, over, st | k, p, i, b, fr, bOk
+' Find the 64 frames in pad[]: each starts at the next low after the last one's end, and each of its 10 bits must hold
+' its level for n clocks.
+'
+' @param n - clocks a bit
+' @param nb - samples in the capture
+' @returns good - words of the list right, in their places
+' @returns bad - the first word that is not, -1 none
+' @returns gap - idle clocks between frames, summed
+' @returns over - samples from the first low after the last frame to the end, 0 if the line stays high
+' @returns st - the first start bit's first sample (nb: the line never fell)
+
+' Local Variables:
+' @local k - word
+' @local p - one past the last frame
+' @local i - this frame's first sample
+' @local b - bit
+' @local fr - the frame it must be
+' @local bOk - it is
+
+  bad := -1
+  st := first_of(0, 0, nb)
+  p := st
+  repeat k from 0 to NW - 1
+    i := first_of(p, 0, nb)
+    if i + FR_BITS * n > nb
+      if bad < 0
+        bad := k
+      quit
+    gap += i - p
+    fr := frame_of(wList[k])
+    bOk := TRUE
+    repeat b from 0 to FR_BITS - 1
+      if first_of(i + b * n, 1 - ((fr >> b) & 1), nb) < i + (b + 1) * n
+        bOk := FALSE
+        quit
+    if bOk
+      good++
+    elseif bad < 0
+      bad := k
+    p := i + FR_BITS * n
+  over := nb - first_of(p, 0, nb)
+
+' ---------------------------------------------------------------- arms C and B: cells and runs
+
+PRI n_of(ri) : n
+' @param ri - rate index
+' @returns n - clocks a bit
+
+  n := lookupz(ri: 8, 4, 3, 2, 1)
+
+PRI c_ri(cell) : ri
+' @param cell - a cell
+' @returns ri - its rate index
+
+  if cell < C_ALT_S1
+    ri := cell // RATES
+  else
+    ri := cell == C_ALT_S1 ? RI_1 : RI_8
+
+PRI c_kind(cell) : kind
+' @param cell - a cell
+' @returns kind - KD_*
+
+  if cell < C_ALT_S1
+    kind := cell / RATES
+  else
+    kind := lookupz(cell - C_ALT_S1: KD_SM, KD_TM, KD_TR, KD_TR)
+
+PRI is_rx(cell) : bYes | kind
+' @param cell - a cell
+' @returns bYes - P5 is the receiver
+
+' Local Variables:
+' @local kind - KD_*
+
+  kind := c_kind(cell)
+  bYes := kind == KD_SR or kind == KD_TR or kind == KD_WR
+
+PRI is_spaced(cell) : bYes
+' @param cell - a cell
+' @returns bYes - the words are fed one every 10N + SPACE clocks
+
+  bYes := c_kind(cell) >= KD_WM
+
+PRI pad_read(cell) : bYes
+' @param cell - a cell
+' @returns bYes - one lane is P4's pad: P5 the monitor, or P4 a plain pin
+
+  bYes := is_src_s(cell) or not is_rx(cell)
+
+PRI is_src_s(cell) : bYes
+' @param cell - a cell
+' @returns bYes - the streamer sends, from a plain P4
+
+  bYes := c_kind(cell) <= KD_SR
+
+PRI rr(cell, runIdx, fld) : pFld
+' @param cell - a cell
+' @param runIdx - run
+' @param fld - CF_*
+' @returns pFld - the hub address of that result
+
+  pFld := @cellRes +((cell * RUNS_B + runIdx) * CF_N + fld) * 4
+
+PRI one_run(cell, runIdx) : bOk | n, nb, t0, alt, bRx, bSrcS, k
+' One transmission of the 64 words: start the engines on one CT target, wait for them.
+'
+' @param cell - a cell
+' @param runIdx - run: the first word is that many clocks later
+' @returns bOk - every engine reported
+
+' Local Variables:
+' @local n - clocks a bit
+' @local nb - samples
+' @local t0 - the target
+' @local alt - 1: the changed list is sent
+' @local bRx, bSrcS - the cell's kind
+' @local k - engine
+
+  n := n_of(c_ri(cell))
+  nb := NB_FIX + PAT_BITS * n
+  bRx := is_rx(cell)
+  bSrcS := is_src_s(cell)
+  alt := cell >= C_ALT_S1 and cell <= C_ALT_R8 ? 1 : 0
+  bytefill(@cap, FILL, NB_MAX / 2)
+  longfill(@zbuf, 0, NZ_MAX)
+  longfill(@ck, 0, CK_LONGS)
+  longfill(@sk, 0, SK_LONGS)
+  longfill(@rk, 0, RK_LONGS)
+  longfill(@engCog, -1, 3)
+  ck[CK_P5W] := bRx ? W_RX : W_MON
+  if bRx
+    ck[CK_P5X] := (cell == C_WRONG ? N_WRONG : n) << 16 + 7     ' SD:4723-4725
+  ck[CK_P5D] := bRx ? 1 : 0
+  ck[CK_CMD] := W_CAP | nb
+  ck[CK_BUF] := @cap
+  ck[CK_LIM] := nb + 2000
+  if bSrcS
+    sk[SK_SRC] := SRC_ST
+    sk[SK_PTR] := @pat + alt * PAT_BYTES
+    sk[SK_NCO] := lookupz(c_ri(cell): $1000_0000, $2000_0000, $2AAA_AAAB, $4000_0000, $8000_0000)       ' SD:1296-1303
+    sk[SK_CMD] := W_OUT | PAT_BITS
+    sk[SK_A] := OUTL_AT - 4                                     ' OUTL at XINIT + 2 + (2 + this)
+    sk[SK_B] := (LEAD_IN + NW * FR_BITS) * n + OUTH_AT - OUTL_AT - 4    ' OUTH at OUTL + 2 + (2 + this)
+  else
+    sk[SK_SRC] := SRC_TX
+    sk[SK_PTR] := @txTab + alt * NW * 4
+    sk[SK_XW] := n << 16 + 7
+    sk[SK_A] := 5 * n - 5                                       ' word 1 at X + 8 + this = X + 5N + 3
+    sk[SK_B] := FR_BITS * n - 6                                 ' a word every 6 + this = 10N
+    if is_spaced(cell)
+      sk[SK_A] := FR_BITS * n + SPACE - 8                       ' word 1 at X + 10N + SPACE
+      sk[SK_B] := FR_BITS * n + SPACE - 6                       ' and one every 10N + SPACE
+  sk[SK_PH] := runIdx
+  sk[SK_END] := nb + 1000
+  rk[RK_BUF] := @zbuf
+  rk[RK_N] := nb / Z_EVERY
+  t0 := (getct() + LEAD) & !7
+  ck[CK_T0] := sk[SK_T0] := rk[RK_T0] := t0
+  engCog[0] := coginit(COGEXEC_NEW, @ec, @ck)
+  engCog[1] := coginit(COGEXEC_NEW, @es, @sk)
+  if bRx
+    engCog[2] := coginit(COGEXEC_NEW, @er, @rk)
+  bOk := wait_done(@ck)
+  if bOk
+    bOk := wait_done(@sk)
+  if bOk and bRx
+    bOk := wait_done(@rk)
+  if bOk == FALSE
+    stop_engine(engCog[0], @ck)
+    stop_engine(engCog[1], @sk)
+    stop_engine(engCog[2], @rk)
+    pinclear(PINS_ALL)
+    return
+  lkMin[0] <#= ck[CK_ST]
+  lkMax[0] #>= ck[CK_ST]
+  lkMin[1] <#= sk[SK_ST]
+  lkMax[1] #>= sk[SK_ST]
+  if bRx
+    lkMin[2] <#= rk[RK_ST]
+    lkMax[2] #>= rk[RK_ST]
+
+PRI scan_pad(cell, runIdx) | n, nb, good, bad, gap, over, st, sFrom, cnt, bRight
+' File one run's pad: the frames, whether it is run 1's sample for sample; print raw samples of run 1 where asked, and
+' of the first run that differs.
+'
+' @param cell - a cell whose pad can be read
+' @param runIdx - run
+
+' Local Variables:
+' @local n - clocks a bit
+' @local nb - samples
+' @local good, bad, gap, over, st - decode()'s results
+' @local sFrom, cnt - the samples kept and compared: 64 frames as fed, from the first start bit
+' @local bRight - this run's frames are all right
+
+  n := n_of(c_ri(cell))
+  nb := NB_FIX + PAT_BITS * n
+  if c_kind(cell) == KD_SM
+    unpack(LANE_TX, nb)                                 ' a plain P4's own lane is its pad (SD:3736, :3767)
+    good, bad, gap, over, st := decode(n, nb)
+    long[rr(cell, runIdx, CF_P4)] := good == NW and gap == 0 and over == 0
+  unpack(is_rx(cell) ? LANE_TX : LANE_RX, nb)
+  good, bad, gap, over, st := decode(n, nb)
+  long[rr(cell, runIdx, CF_GOOD)] := good
+  long[rr(cell, runIdx, CF_BAD)] := bad
+  long[rr(cell, runIdx, CF_GAP)] := gap
+  long[rr(cell, runIdx, CF_OVER)] := over
+  long[rr(cell, runIdx, CF_S)] := st
+  sFrom := st < nb ? st : 0
+  cnt := (NW * (FR_BITS * n + (is_spaced(cell) ? SPACE : 0))) <# (nb - sFrom)
+  bRight := pad_right(cell, runIdx)
+  if runIdx == 0
+    bytemove(@refPad, @pad + sFrom, cnt)
+    refLen := cnt
+    long[rr(cell, runIdx, CF_SAME)] := TRUE
+    if c_kind(cell) == KD_TM or cell == KD_SM * RATES + RI_1 or cell == KD_WM * RATES + RI_1 or not bRight
+      print_raw(cell, runIdx, sFrom, cnt)
+  else
+    long[rr(cell, runIdx, CF_SAME)] := same_as_ref(sFrom, cnt)
+    if long[rr(cell, runIdx, CF_SAME)] == FALSE and first_diff(cell, runIdx, CF_SAME)
+      print_raw(cell, runIdx, sFrom, cnt)
+
+PRI first_diff(cell, runIdx, f) : bYes | i
+' @param cell - a cell
+' @param runIdx - a run, 1 up, that differs from run 1
+' @param f - CF_SAME or CF_RSAME
+' @returns bYes - every run before it was run 1's
+
+' Local Variables:
+' @local i - run
+
+  bYes := TRUE
+  repeat i from 0 to runIdx - 1
+    bYes &= long[rr(cell, i, f)]
+
+PRI scan_rx(cell, runIdx) | nz, i, v, pv, cnt, good, bad, bSame
+' File one run's received words: every change of Z >> 24 (SD:4738).  Print run 1's and the first run's that differs.
+'
+' @param cell - a receiver's cell
+' @param runIdx - run
+
+' Local Variables:
+' @local nz - reads of Z
+' @local i - read, word
+' @local v, pv - this read's top byte, the last one's
+' @local cnt - words seen
+' @local good - of them, right in their places
+' @local bad - the first that is not, or is missing; -1 none
+' @local bSame - run 1's words
+
+  nz := (NB_FIX + PAT_BITS * n_of(c_ri(cell))) / Z_EVERY
+  pv := zbuf[0] >> 24
+  long[rr(cell, runIdx, CF_Z0)] := pv
+  cnt := 0
+  repeat i from 1 to nz - 1
+    v := zbuf[i] >> 24
+    if v <> pv
+      if cnt < RX_KEEP
+        rxZ[cnt] := zbuf[i]
+      cnt++
+      pv := v
+  good := 0
+  bad := -1
+  repeat i from 0 to NW - 1
+    if i < cnt and (rxZ[i] >> 24) == wList[i]
+      good++
+    elseif bad < 0
+      bad := i
+  long[rr(cell, runIdx, CF_RXG)] := good
+  long[rr(cell, runIdx, CF_RXN)] := cnt
+  long[rr(cell, runIdx, CF_RXB)] := bad
+  bSame := runIdx == 0 or cnt == rxRefN
+  repeat i from 0 to RX_KEEP - 1
+    if i < cnt
+      if runIdx == 0
+        rxRef[i] := rxZ[i] >> 24
+      else
+        bSame &= rxRef[i] == rxZ[i] >> 24
+  if runIdx == 0
+    rxRefN := cnt
+  long[rr(cell, runIdx, CF_RSAME)] := bSame
+  if runIdx == 0
+    print_rx(cell, runIdx, cnt)
+  elseif bSame == FALSE and first_diff(cell, runIdx, CF_RSAME)
+    print_rx(cell, runIdx, cnt)
+
+PRI pad_right(cell, runIdx) : bOk
+' @param cell - a cell whose pad was read
+' @param runIdx - run
+' @returns bOk - the 64 words were on the pad, right, the line high after them (source S: with no idle clock between)
+
+  bOk := long[rr(cell, runIdx, CF_GOOD)] == NW and long[rr(cell, runIdx, CF_OVER)] == 0
+  if is_src_s(cell)
+    bOk &= long[rr(cell, runIdx, CF_GAP)] == 0
+
+PRI rx_right(cell, runIdx) : bOk
+' @param cell - a receiver's cell
+' @param runIdx - run
+' @returns bOk - 64 words, all right
+
+  bOk := long[rr(cell, runIdx, CF_RXN)] == NW and long[rr(cell, runIdx, CF_RXG)] == NW
+
+PRI alt_seen(cell) : bOk | runIdx
+' A - leg cell: every run reports the changed word, and it alone.
+'
+' @param cell - C_ALT_*
+' @returns bOk - it does
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := nRun[cell] == RUNS_B
+  repeat runIdx from 0 to RUNS_B - 1
+    if is_rx(cell)
+      bOk &= long[rr(cell, runIdx, CF_RXN)] == NW and long[rr(cell, runIdx, CF_RXG)] == NW - 1
+      bOk &= long[rr(cell, runIdx, CF_RXB)] == WALT
+    else
+      bOk &= long[rr(cell, runIdx, CF_GOOD)] == NW - 1 and long[rr(cell, runIdx, CF_BAD)] == WALT
+      bOk &= long[rr(cell, runIdx, CF_OVER)] == 0
+
+PRI pads_ok(cell) : cnt | runIdx
+' @param cell - a cell whose pad was read
+' @returns cnt - runs with the pad right (S monitor runs: on both lanes)
+
+' Local Variables:
+' @local runIdx - run
+
+  if nRun[cell] == 0
+    return 0
+  repeat runIdx from 0 to nRun[cell] - 1
+    if pad_right(cell, runIdx) and (c_kind(cell) <> KD_SM or long[rr(cell, runIdx, CF_P4)])
+      cnt++
+
+PRI rx_ok(cell) : cnt | runIdx
+' @param cell - a receiver's cell
+' @returns cnt - runs with every word right
+
+' Local Variables:
+' @local runIdx - run
+
+  if nRun[cell] == 0
+    return 0
+  repeat runIdx from 0 to nRun[cell] - 1
+    if rx_right(cell, runIdx)
+      cnt++
+
+PRI z0_ok(cell) : bOk | runIdx
+' The first word can be told from what Z held before it.
+'
+' @param cell - a receiver's cell
+' @returns bOk - in every run
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS_B - 1
+    bOk &= long[rr(cell, runIdx, CF_Z0)] <> wList[0]
+
+PRI do_run(cell, runIdx) : bOk
+' One run and its scan.  A cell whose engine did not report has no more runs.
+'
+' @param cell - a cell
+' @param runIdx - run
+' @returns bOk - the engines reported
+
+  if nRun[cell] <> runIdx
+    return FALSE
+  bOk := one_run(cell, runIdx)
+  if bOk == FALSE
+    ln_s(string("  "))
+    ln_cell(cell)
+    ln_kd(string(": an engine did not report in run "), runIdx + 1)
+    say(string("; stopped, no more runs of this cell"))
+    return
+  nRun[cell]++
+  if pad_read(cell)
+    scan_pad(cell, runIdx)
+  if is_rx(cell)
+    scan_rx(cell, runIdx)
+
+' ---------------------------------------------------------------- arms C and B: lines
+
+PRI ln_cell(cell) | kind
+' Append a cell's name.
+'
+' @param cell - a cell
+
+' Local Variables:
+' @local kind - KD_*
+
+  kind := c_kind(cell)
+  ln_kd(string("N "), n_of(c_ri(cell)))
+  ln_s(kind <= KD_SR ? string(", streamer to P4") : string(", %11110 on P4"))
+  if is_spaced(cell)
+    ln_s(string(", spaced"))
+  if cell == C_ALT_S1 or cell == C_ALT_T8 or cell == C_ALT_R8
+    ln_s(string(", word 33 changed"))
+  if cell == C_WRONG
+    ln_kd(string(", %11111 on P5 set to N "), N_WRONG)
+  elseif is_rx(cell)
+    ln_s(string(", %11111 on P5"))
+
+PRI print_raw(cell, runIdx, sFrom, cnt) | at, digits, i, v
+' Print pad samples as hex digits, four samples a digit, the earliest in the digit's top bit.
+'
+' @param cell - a cell
+' @param runIdx - run
+' @param sFrom - first sample
+' @param cnt - samples
+
+' Local Variables:
+' @local at - sample
+' @local digits - digits on this line
+' @local i - sample of the digit
+' @local v - the digit
+
+  at := 0
+  repeat while at < cnt
+    ln_s(string("  raw "))
+    ln_cell(cell)
+    ln_kd(string(", run "), runIdx + 1)
+    ln_kd(string(", sample "), sFrom)
+    ln_kd(string(" + "), at)
+    ln_s(string(": "))
+    digits := 0
+    repeat while at < cnt and digits < RAW_DIGITS
+      v := 0
+      repeat i from 0 to 3
+        v <<= 1
+        if at + i < cnt
+          v |= pad[sFrom + at + i]
+      ln_c(hex_ch(v))
+      at += 4
+      digits++
+    ln_out()
+
+PRI print_rx(cell, runIdx, cnt) | i
+' Print one run's received words, and the first whole Z longs when they are not the list.
+'
+' @param cell - a receiver's cell
+' @param runIdx - run
+' @param cnt - words seen
+
+' Local Variables:
+' @local i - word
+
+  ln_s(string("  words "))
+  ln_cell(cell)
+  ln_kd(string(", run "), runIdx + 1)
+  ln_kd(string(", "), cnt)
+  ln_s(string(" seen (before them "))
+  ln_h2(long[rr(cell, runIdx, CF_Z0)])
+  ln_s(string("): "))
+  repeat i from 0 to RX_KEEP - 1
+    if i < cnt
+      ln_h2(rxZ[i] >> 24)
+  ln_out()
+  if rx_right(cell, runIdx) == FALSE and cnt > 0
+    ln_s(string("    their first whole Z longs:"))
+    repeat i from 0 to RX_LONGS - 1
+      if i < cnt
+        ln_kh(string(" "), rxZ[i])
+    ln_out()
+
+PRI ln_runs(cell, f) | runIdx
+' Append one field of every complete run.
+'
+' @param cell - a cell
+' @param f - CF_*
+
+' Local Variables:
+' @local runIdx - run
+
+  if nRun[cell]
+    repeat runIdx from 0 to nRun[cell] - 1
+      ln_kd(string(" "), long[rr(cell, runIdx, f)])
+  else
+    ln_s(string(" -"))
+
+PRI cell_line(cell)
+' Print one cell's results, run by run: a line for the pad where it was read, a line for the receiver.
+'
+' @param cell - a cell
+
+  if pad_read(cell)
+    ln_s(string("  "))
+    ln_cell(cell)
+    ln_kd(string(": PAD right in "), pads_ok(cell))
+    ln_kd(string(" of "), nRun[cell])
+    ln_s(string(" runs ; words right"))
+    ln_runs(cell, CF_GOOD)
+    ln_s(string(", first wrong"))
+    ln_runs(cell, CF_BAD)
+    ln_s(string(", idle clocks between"))
+    ln_runs(cell, CF_GAP)
+    ln_s(string(", low after"))
+    ln_runs(cell, CF_OVER)
+    ln_s(string(", start"))
+    ln_runs(cell, CF_S)
+    if c_kind(cell) == KD_SM
+      ln_s(string(", P4's own lane right"))
+      ln_runs(cell, CF_P4)
+    ln_s(string(", as run 1"))
+    ln_runs(cell, CF_SAME)
+    ln_out()
+  if is_rx(cell)
+    ln_s(string("  "))
+    ln_cell(cell)
+    ln_kd(string(": RECEIVED right in "), rx_ok(cell))
+    ln_kd(string(" of "), nRun[cell])
+    ln_s(string(" runs ; words seen"))
+    ln_runs(cell, CF_RXN)
+    ln_s(string(", right in place"))
+    ln_runs(cell, CF_RXG)
+    ln_s(string(", first wrong"))
+    ln_runs(cell, CF_RXB)
+    ln_s(string(", as run 1"))
+    ln_runs(cell, CF_RSAME)
+    ln_out()
+
+PRI ln_range(lo, hi)
+' Append lo, or lo..hi, or "-" where there is none.
+'
+' @param lo, hi - the bounds
+
+  if lo == POSX or hi == NEGX
+    ln_c("-")
+  else
+    ln_d(lo)
+    if lo <> hi
+      ln_kd(string(".."), hi)
+
+' ---------------------------------------------------------------- arm C
+
+PRI arm_c() : bCap, bAlt | ri, cell, runIdx
+' The capture control: the streamer's own frames on P4, read through P5 and on P4's own lane, at every rate.
+'
+' @returns bCap - a bit per rate index: held
+' @returns bAlt - the - leg held
+
+' Local Variables:
+' @local ri - rate index
+' @local cell - its cell
+' @local runIdx - run
+
+  ln_s(string("--- arm C: the capture control (raw: hex, 4 samples a digit, the earliest its top bit; first wrong "))
+  say(string("-1 = none; own lane right and as run 1: -1 = yes, 0 = no) ---"))
+  repeat ri from 0 to RATES - 1
+    cell := KD_SM * RATES + ri
+    repeat runIdx from 0 to RUNS_B - 1
+      do_run(cell, runIdx)
+    cell_line(cell)
+  repeat runIdx from 0 to RUNS_B - 1
+    do_run(C_ALT_S1, runIdx)
+  cell_line(C_ALT_S1)
+  say(string("ARM C LEGS:"))
+  bCap := 0
+  repeat ri from 0 to RATES - 1
+    ln_kd(string("  + leg, N "), n_of(ri))
+    if leg(pads_ok(KD_SM * RATES + ri) == RUNS_B, {
+}     string(": the streamer's 64 frames read whole, right and gapless on P5's lane and on P4's own, every run"))
+      bCap |= 1 << ri
+  bAlt := leg(alt_seen(C_ALT_S1), {
+}   string("  - leg, N 1: one bit of word 33 changed is seen as word 33 wrong, and no other, every run"))
+
+' ---------------------------------------------------------------- arm A: rows
+
+PRI per_of(p) : n
+' @param p - period index
+' @returns n - clocks a bit
+
+  n := lookupz(p: 8, 12, 16)
+
+PRI fix_n(p) : n
+' @param p - period index
+' @returns n - fixed places: d = 8P + 2 .. 10P + 9
+
+  n := 2 * per_of(p) + FIX_HI - FIX_LO + 1
+
+PRI pp(act, p, j, runIdx) : i
+' @param act, p, j, runIdx - a polled row
+' @returns i - its index
+
+  i := ((act * PERS + p) * PLACES + j) * RUNS_A + runIdx
+
+PRI fp(act, p, j, runIdx) : i
+' @param act, p, j, runIdx - a fixed row
+' @returns i - its index
+
+  i := ((act * PERS + p) * FIX_MAX + j) * RUNS_A + runIdx
+
+PRI act_name(act) : pName
+' @param act - ACT_*
+' @returns pName - its name
+
+  pName := lookupz(act: string("no act"), string("DRVH"), string("DIRL"), string("WRPIN #0, OUT low"), {
+}   string("WRPIN #0, OUT high"))
+
+PRI a_run(act, p, bFix, r) : bOk | cogN
+' One frame and one act.
+'
+' @param act - ACT_*
+' @param p - period index
+' @param bFix - the act at a CT target, not at the first clear
+' @param r - the poll's delay, or the act's target after the WYPIN's
+' @returns bOk - the engine reported
+
+' Local Variables:
+' @local cogN - its cog
+
+  longfill(@ak, 0, AK_LONGS)
+  bytefill(@cap, FILL, A_NB / 2)
+  ak[AK_FIX] := bFix ? 1 : 0
+  ak[AK_XW] := per_of(p) << 16 + 7
+  ak[AK_ACT] := lookupz(act: I_NOP, I_DRVH, I_DIRL, I_WR0, I_WR0)
+  ak[AK_OUT] := act == ACT_WRH ? 1 : 0
+  ak[AK_P1] := lookupz(act: I_WYPIN, I_WR0, I_WYPIN, I_OUTH, I_OUTL)
+  ak[AK_P2] := act == ACT_DRVH ? I_OUTL : I_NOP
+  ak[AK_R] := r
+  ak[AK_BUF] := @cap
+  cogN := coginit(COGEXEC_NEW, @ea, @ak)
+  bOk := wait_done(@ak)
+  if bOk == FALSE
+    stop_engine(cogN, @ak)
+    pinclear(PINS_ALL)
+    bLostA := TRUE
+
+PRI edges(per, nBits) : bFrame, s, u, f | b, at, nx
+' Read the frame of $55 on P5's lane: its start, its first nBits bits, the rise to the stop bit and the fall after it.
+'
+' @param per - clocks a bit
+' @param nBits - bits that must be there, the start bit first: 8 leaves the last data bit out, 9 has it in
+' @returns bFrame - they are, and the capture was written to its end
+' @returns s - the start bit's first sample
+' @returns u - the rise, from s
+' @returns f - the fall after it, from s; NONE if the pad stays high
+
+' Local Variables:
+' @local b - bit
+' @local at - its first sample
+' @local nx - the next edge
+
+  unpack(LANE_RX, A_NB)
+  s := first_of(0, 0, A_NB)
+  bFrame := s > 0 and s + (FR_BITS + 1) * per < A_NB
+  if bFrame
+    at := s
+    repeat b from 0 to nBits - 1                        ' $55, bit 0 first: the levels alternate (SD:4702-4704)
+      nx := first_of(at, 1 - (b & 1), A_NB)
+      if b < nBits - 1 or nBits == FR_BITS - 1          ' the edge that ends the last bit checked
+        bFrame &= nx == at + per
+      at += per
+    nx := first_of(A_NB - TAIL, 1 - pad[A_NB - 1], A_NB)
+    bFrame &= nx == A_NB                                ' the fill would alternate here
+  u := first_of(s + (FR_BITS - 2) * per, 1, A_NB)
+  f := first_of(u, 0, A_NB)
+  u -= s
+  f := f == A_NB ? NONE : f - s
+
+PRI raw_a(act, p, bFix, j, runIdx, bOdd) | iOut, at, i, v
+' Print the samples of the row just read (pad[]), as print_raw() does: each act's first polled row, and the first odd
+' row of an act and period.
+'
+' @param act, p, j, runIdx - the row
+' @param bFix - a fixed row
+' @param bOdd - it is not as expected, or not as run 1
+
+' Local Variables:
+' @local iOut - its place in rawOut
+' @local at - sample
+' @local i - sample of the digit
+' @local v - the digit
+
+  iOut := (bFix ? ACTS * PERS : 0) + act * PERS + p
+  if bOdd and rawOut[iOut] == 0
+    rawOut[iOut] := 1
+  elseif bFix or j or runIdx
+    return
+  ln_kd(string("  raw P "), per_of(p))
+  ln_s(string(", "))
+  ln_s(act_name(act))
+  ln_s(bFix ? string(", fixed") : string(", polled"))
+  ln_kd(string(" place "), j)
+  ln_kd(string(", run "), runIdx + 1)
+  ln_kd(string(", act X + "), ak[AK_SA] - ak[AK_SW])
+  ln_s(bOdd ? string(", odd: ") : string(": "))
+  repeat at from 0 to A_NB - 4 step 4
+    v := 0
+    repeat i from 0 to 3
+      v := v << 1 | pad[at + i]
+    ln_c(hex_ch(v))
+  ln_out()
+
+PRI in_win(f, d) : bYes
+' @param f - the pad's fall, from s
+' @param d - the start of the instruction that should make it, from X
+' @returns bYes - it is within the window
+
+  bYes := f <> NONE and f >= d - WIN_LO and f < d + WIN_HI
+
+PRI a_polled(act, p, j, runIdx) | per, bFrame, s, u, f, d, d1, d2, bAct, rc, i, i0
+' Run and file one polled row.
+'
+' @param act, p, j, runIdx - the row
+
+' Local Variables:
+' @local per - clocks a bit
+' @local bFrame, s, u, f - edges()'s results
+' @local d - the act's start, from X
+' @local d1, d2 - the probes'
+' @local bAct - the act is proven
+' @local rc - RC_*
+' @local i, i0 - the row's index, and run 1's
+
+  if bLostA
+    return
+  if a_run(act, p, FALSE, j) == FALSE
+    return
+  per := per_of(p)
+  bFrame, s, u, f := edges(per, FR_BITS - 1)
+  d := ak[AK_SA] - ak[AK_SW] - 2
+  d1 := ak[AK_S1] - ak[AK_SW] + 4
+  d2 := ak[AK_S2] - ak[AK_SW] + 4
+  case act
+    ACT_NONE: bAct := in_win(f, d1)
+    ACT_DRVH: bAct := in_win(f, d2)
+    ACT_DIRL: bAct := f == NONE
+    ACT_WRL:  bAct := in_win(f, d)
+    ACT_WRH:  bAct := in_win(f, d1)
+  if bFrame == FALSE or u <> (FR_BITS - 1) * per or ak[AK_TMO]
+    rc := RC_NOTRAIN
+  elseif ak[AK_BZ]
+    rc := RC_BUSY
+  elseif f <> NONE and f < FR_BITS * per
+    rc := RC_CUT
+  elseif bAct
+    rc := RC_FULL
+  elseif f <> NONE and f < d1 - WIN_LO
+    rc := RC_LATE
+  else
+    rc := RC_NOACT
+  i := pp(act, p, j, runIdx)
+  i0 := pp(act, p, j, 0)
+  pD[i] := d
+  pF[i] := f
+  pCode[i] := rc
+  raw_a(act, p, FALSE, j, runIdx, rc <> RC_FULL or f <> pF[i0] or d <> pD[i0])
+
+PRI a_fixed(act, p, j, runIdx) | per, bFrame, s, u, f, d, i, i0
+' Run and file one fixed row.
+'
+' @param act, p, j, runIdx - the row
+
+' Local Variables:
+' @local per - clocks a bit
+' @local bFrame, s, u, f - edges()'s results
+' @local d - the act's commanded start, from X
+' @local i, i0 - the row's index, and run 1's
+
+  if bLostA
+    return
+  per := per_of(p)
+  d := (FR_BITS - 2) * per + FIX_LO + j
+  if a_run(act, p, TRUE, d + 2) == FALSE
+    return
+  bFrame, s, u, f := edges(per, FR_BITS - 2)
+  i := fp(act, p, j, runIdx)
+  i0 := fp(act, p, j, 0)
+  fU[i] := u
+  fF[i] := f
+  fOk[i] := bFrame and ak[AK_SA] - ak[AK_SW] == d and ak[AK_TMO] == 0 ? 1 : 0
+  raw_a(act, p, TRUE, j, runIdx, fOk[i] == 0 or u <> fU[i0] or f <> fF[i0])
+
+' ---------------------------------------------------------------- arm A: readings
+
+PRI a_cls(act, p) : ac, lo, hi | j, runIdx, i, rc, seen, bDiff
+' One act and period over 8 places and 3 runs.
+'
+' @param act - ACT_*
+' @param p - period index
+' @returns ac - AC_*
+' @returns lo, hi - the least and greatest length of the stop bit's high in rows that are cut
+
+' Local Variables:
+' @local j, runIdx - the row
+' @local i - its index
+' @local rc - its code
+' @local seen - a bit per code met
+' @local bDiff - a place whose runs differ
+
+  lo := POSX
+  hi := NEGX
+  seen := 0
+  bDiff := FALSE
+  repeat j from 0 to PLACES - 1
+    repeat runIdx from 0 to RUNS_A - 1
+      i := pp(act, p, j, runIdx)
+      rc := pCode[i]
+      seen |= 1 << rc
+      bDiff |= rc <> pCode[pp(act, p, j, 0)] or pF[i] <> pF[pp(act, p, j, 0)] or pD[i] <> pD[pp(act, p, j, 0)]
+      if rc == RC_CUT
+        lo <#= pF[i] - (FR_BITS - 1) * per_of(p)
+        hi #>= pF[i] - (FR_BITS - 1) * per_of(p)
+  if seen & (1 << RC_LOST)
+    ac := AC_LOST
+  elseif bDiff
+    ac := AC_DIFFER
+  elseif seen & (1 << RC_NOTRAIN)
+    ac := AC_NOTRAIN
+  elseif seen & (1 << RC_BUSY)
+    ac := AC_NONE
+  elseif seen == 1 << RC_CUT
+    ac := AC_CUT
+  elseif seen & (1 << RC_CUT)
+    ac := AC_SOME
+  elseif seen & (1 << RC_NOACT)
+    ac := AC_NOACT
+  elseif seen == 1 << RC_FULL
+    ac := AC_FULL
+  elseif seen == 1 << RC_LATE
+    ac := AC_LATE
+  else
+    ac := AC_NONE
+
+PRI d_range(act, p) : lo, hi | j, runIdx, i
+' @param act - ACT_*
+' @param p - period index
+' @returns lo, hi - the least and greatest start of the act, from X, over the polled rows that ran
+
+' Local Variables:
+' @local j, runIdx - the row
+' @local i - its index
+
+  lo := POSX
+  hi := NEGX
+  repeat j from 0 to PLACES - 1
+    repeat runIdx from 0 to RUNS_A - 1
+      i := pp(act, p, j, runIdx)
+      if pCode[i] <> RC_LOST
+        lo <#= pD[i]
+        hi #>= pD[i]
+
+PRI fix_stat(act, p) : lo, hi, cuts, bOk | j, runIdx, i, d, per, nCut
+' The fixed rows of one act and period: clocks from the act's start to the pad's move, from the rows that show it.
+'
+' @param act - ACT_*, not ACT_NONE
+' @param p - period index
+' @returns lo, hi - the least and greatest: OUT low, the fall in or after the stop bit; the others, a rise inside the
+'                   last data bit
+' @returns cuts - OUT low: the fewest rows, over the runs, whose fall lies inside the stop bit
+' @returns bOk - every row ran with its frame, and the 3 runs of each place agree
+
+' Local Variables:
+' @local j, runIdx - the row
+' @local i - its index
+' @local d - the act's start, from X
+' @local per - clocks a bit
+' @local nCut - this run's cut rows
+
+  lo := POSX
+  hi := NEGX
+  cuts := POSX
+  bOk := TRUE
+  per := per_of(p)
+  repeat runIdx from 0 to RUNS_A - 1
+    nCut := 0
+    repeat j from 0 to fix_n(p) - 1
+      i := fp(act, p, j, runIdx)
+      d := (FR_BITS - 2) * per + FIX_LO + j
+      bOk &= fOk[i] == 1 and fU[i] == fU[fp(act, p, j, 0)] and fF[i] == fF[fp(act, p, j, 0)]
+      if fOk[i]
+        if act == ACT_WRL
+          if fU[i] == (FR_BITS - 1) * per and fF[i] <> NONE
+            lo <#= fF[i] - d
+            hi #>= fF[i] - d
+            if fF[i] < FR_BITS * per
+              nCut++
+        elseif fU[i] > (FR_BITS - 2) * per and fU[i] < (FR_BITS - 1) * per
+          lo <#= fU[i] - d
+          hi #>= fU[i] - d
+    cuts <#= nCut
+
+' ---------------------------------------------------------------- arm A: lines
+
+PRI rc_name(rc) : pName
+' @param rc - RC_*
+' @returns pName - its name
+
+  pName := lookupz(rc: string("LOST"), string("FULL"), string("CUT"), string("NO-TRAIN"), string("LATE"), {
+}   string("NOT-SHOWN"), string("BUSY-HELD"))
+
+PRI polled_line(act, p) | j, runIdx, rc, cnt, f
+' Print one act and period: the act's place, the pad's fall, the codes.
+'
+' @param act - ACT_*
+' @param p - period index
+
+' Local Variables:
+' @local j, runIdx - the row
+' @local rc - a code
+' @local cnt - rows with it
+' @local f - a fall
+
+  ln_kd(string("  P "), per_of(p))
+  ln_s(string(", "))
+  ln_s(act_name(act))
+  ln_s(string(": act at X + 10P +"))
+  repeat j from 0 to PLACES - 1
+    ln_kd(string(" "), pD[pp(act, p, j, 0)] - FR_BITS * per_of(p))
+  ln_s(string(" ; pad falls at the stop's end +"))
+  repeat j from 0 to PLACES - 1
+    f := pF[pp(act, p, j, 0)]
+    ln_c(" ")
+    if f == NONE
+      ln_c("-")
+    else
+      ln_d(f - FR_BITS * per_of(p))
+  ln_s(string(" ; rows"))
+  repeat rc from 0 to RCS - 1
+    cnt := 0
+    repeat j from 0 to PLACES - 1
+      repeat runIdx from 0 to RUNS_A - 1
+        if pCode[pp(act, p, j, runIdx)] == rc
+          cnt++
+    if cnt
+      ln_c(" ")
+      ln_s(rc_name(rc))
+      ln_kd(string(" "), cnt)
+  ln_out()
+
+PRI fixed_line(act, p) | j, i, per, lo, hi, cuts, bOk, v
+' Print one act's fixed rows, run 1: the stop bit's length for WRPIN #0 with OUT low, the rise's place for the others.
+'
+' @param act - ACT_*, not ACT_NONE
+' @param p - period index
+
+' Local Variables:
+' @local j - place
+' @local i - its index
+' @local per - clocks a bit
+' @local lo, hi, cuts, bOk - fix_stat()'s results
+' @local v - the value printed
+
+  per := per_of(p)
+  ln_kd(string("  P "), per)
+  ln_s(string(", "))
+  ln_s(act_name(act))
+  ln_s(string(", at X + 8P + 2 up: "))
+  if act == ACT_WRL
+    ln_s(string("clocks the stop bit is high:"))
+  else
+    ln_s(string("the rise to the stop bit less 9P:"))
+  repeat j from 0 to fix_n(p) - 1
+    i := fp(act, p, j, 0)
+    ln_c(" ")
+    if fOk[i] == 0
+      ln_c("?")
+    elseif act == ACT_WRL
+      if fU[i] <> (FR_BITS - 1) * per
+        ln_c("0")                                       ' the pad fell before the stop bit: no rise at its start
+      elseif fF[i] == NONE
+        ln_c("-")
+      else
+        ln_d(fF[i] - fU[i])
+    else
+      ln_d(fU[i] - (FR_BITS - 1) * per)
+  lo, hi, cuts, bOk := fix_stat(act, p)
+  ln_s(string(" ; act's start to the pad's move: "))
+  ln_range(lo, hi)
+  if act == ACT_WRL
+    ln_kd(string(" ; cut rows a run "), cuts)
+  ln_s(string(" ; 3 runs whole and alike: "))
+  ln_yn(bOk)
+  ln_out()
+
+PRI ac_text(ac, lo, hi)
+' Append a class.
+'
+' @param ac - AC_*
+' @param lo, hi - a cut stop bit's lengths
+
+  ln_s(lookupz(ac: string("STOP-BIT-FULL"), string("STOP-BIT-CUT"), string("CUT-AT-SOME places"), {
+}   string("NO-TRAIN"), string("FULL-THEN-MOVES"), string("INCONCLUSIVE (runs differ)"), string("MATCHES-NONE"), {
+}   string("NO VERDICT (the act not shown to reach the pin)"), string("NO VERDICT (a run is missing)")))
+  if lo <> POSX
+    ln_s(string(" (it lasts "))
+    ln_range(lo, hi)
+    ln_s(string(" clocks where cut)"))
+
+PRI arm_a(bCapOk) | act, p, j, runIdx, bPos, bNeg, ac, lo, hi, cuts, bOk, dLo, dHi
+' Arm A: the polled and the fixed rows, the legs, a verdict per act.
+'
+' @param bCapOk - arm C held at 8 clocks a bit
+
+' Local Variables:
+' @local act, p, j, runIdx - the row
+' @local bPos, bNeg - the legs held
+' @local ac - a class
+' @local lo, hi, cuts, bOk - fix_stat()'s and a_cls()'s results
+' @local dLo, dHi - the polled acts' places
+
+  bLostA := FALSE
+  bytefill(@pCode, RC_LOST, ACTS * PERS * PLACES * RUNS_A)
+  bytefill(@fOk, 0, ACTS * PERS * FIX_MAX * RUNS_A)
+  bytefill(@rawOut, 0, 2 * ACTS * PERS)
+  ln_s(string("--- arm A: VO-J-198, word $55; X = the WYPIN's start; polled: the act starts 2 clocks after "))
+  say(string("the RDPIN that read clear, at 8 phases of the poll ---"))
+  repeat runIdx from 0 to RUNS_A - 1
+    repeat p from 0 to PERS - 1
+      repeat act from 0 to ACTS - 1
+        repeat j from 0 to PLACES - 1
+          a_polled(act, p, j, runIdx)
+        if act <> ACT_NONE
+          repeat j from 0 to fix_n(p) - 1
+            a_fixed(act, p, j, runIdx)
+  if bLostA
+    say(string("  (an engine did not report; cog 0 stopped it and ran no more rows of arm A)"))
+  repeat p from 0 to PERS - 1
+    repeat act from 0 to ACTS - 1
+      polled_line(act, p)
+  repeat p from 0 to PERS - 1
+    repeat act from ACT_DRVH to ACT_WRH
+      fixed_line(act, p)
+  ln_s(string("  sub-reading: the first RDPIN that read clear, less 10P (EF-408: 5), P 8, 12, 16:"))
+  repeat p from 0 to PERS - 1
+    dLo, dHi := d_range(ACT_NONE, p)
+    ln_c(" ")
+    if dLo == POSX
+      ln_c("-")
+    else
+      ln_d(dLo - 2 - FR_BITS * per_of(p))
+  ln_out()
+
+  say(string("ARM A LEGS AND CONTROLS:"))
+  bPos := bNeg := TRUE
+  repeat p from 0 to PERS - 1
+    lo, hi, cuts, bOk := fix_stat(ACT_WRL, p)
+    bPos &= bOk and lo == hi and cuts >= CUTS_MIN
+    ac, lo, hi := a_cls(ACT_NONE, p)
+    bNeg &= ac == AC_FULL
+  bPos := leg(bPos, {
+}   string("  + leg: WRPIN #0 with OUT low at a fixed clock cuts the stop bit, 1 clock longer per clock later"))
+  bNeg := leg(bNeg, {
+}   string("  - leg: with no act the stop bit is whole in every row, and a later word's start is seen in its place"))
+  leg(bCapOk, string("  control: arm C at 8 clocks a bit"))
+  repeat act from ACT_DRVH to ACT_WRH
+    verdict_of(string("VO-J-198"))
+    ln_s(act_name(act))
+    ln_s(string(" at the first busy clear: "))
+    if not (bPos and bNeg and bCapOk)
+      say(string("NO VERDICT - a leg or a control failed (lines above)"))
+      next
+    repeat p from 0 to PERS - 1
+      ac, lo, hi := a_cls(act, p)
+      dLo, dHi := d_range(act, p)
+      ln_kd(string(" | P "), per_of(p))
+      ln_c(" ")
+      ac_text(ac, lo, hi)
+      if dLo <> POSX
+        ln_s(string(", act X + "))
+        ln_range(dLo, dHi)
+        lo, hi, cuts, bOk := fix_stat(act, p)
+        if lo <> POSX                                   ' the soonest act, by the fixed rows' clocks from act to pad
+          ln_kd(string(", pad from the stop's end + "), dLo + lo - FR_BITS * per_of(p))
+    ln_out()
+
+' ---------------------------------------------------------------- arm B
+
+PRI tx_cls(kind, ri) : cl | cell, cnt
+' @param kind - KD_TM or KD_WM
+' @param ri - rate index
+' @returns cl - CL_OK, CL_WRONG, CL_DIFFER or CL_LOST for the transmitter's pad
+
+' Local Variables:
+' @local cell - its cell
+' @local cnt - runs right
+
+  cell := kind * RATES + ri
+  cnt := pads_ok(cell)
+  if nRun[cell] <> RUNS_B
+    cl := CL_LOST
+  else
+    cl := cnt == RUNS_B ? CL_OK : (cnt == 0 ? CL_WRONG : CL_DIFFER)
+
+PRI rx_cls(kind, ri) : cl | cell, cnt
+' The receiver on one source: classed only where the pad was right.
+'
+' @param kind - KD_SR, KD_TR or KD_WR
+' @param ri - rate index
+' @returns cl - CL_*
+
+' Local Variables:
+' @local cell - its cell
+' @local cnt - runs right
+
+  cell := kind * RATES + ri
+  cnt := rx_ok(cell)
+  if nRun[cell] <> RUNS_B
+    cl := CL_LOST
+  elseif z0_ok(cell) == FALSE
+    cl := CL_LOST
+  elseif kind == KD_SR and pads_ok(cell) <> RUNS_B
+    cl := CL_PAD
+  elseif kind == KD_TR and tx_cls(KD_TM, ri) <> CL_OK
+    cl := CL_PAD
+  elseif kind == KD_WR and tx_cls(KD_WM, ri) <> CL_OK
+    cl := CL_PAD
+  else
+    cl := cnt == RUNS_B ? CL_OK : (cnt == 0 ? CL_WRONG : CL_DIFFER)
+
+PRI rx_all(ri) : cl | clS, clT
+' The receiver at one rate, back to back, from both sources.
+'
+' @param ri - rate index
+' @returns cl - CL_*; CL_MIX when the two differ with the pad right in both
+
+' Local Variables:
+' @local clS, clT - the class from the streamer, from the transmitter
+
+  clS := rx_cls(KD_SR, ri)
+  clT := rx_cls(KD_TR, ri)
+  if clS >= CL_PAD or clT == CL_LOST
+    cl := CL_LOST
+  elseif clT == CL_PAD or clT == clS
+    cl := clS
+  else
+    cl := CL_MIX
+
+PRI verdict_v(clB, clW) : v
+' One rate and direction, from its two feeds.
+'
+' @param clB - CL_* back to back
+' @param clW - CL_* spaced
+' @returns v - V_*
+
+  case clB
+    CL_OK:     v := clW == CL_WRONG or clW == CL_DIFFER ? V_NONE : V_OK
+    CL_WRONG:  v := lookupz(clW: V_SPACED, V_WRONG, V_WRONGB, V_WRONGB, V_WRONGB)
+    CL_DIFFER: v := V_DIFFER
+    CL_MIX:    v := V_NONE
+    other:     v := V_LOST
+
+PRI ln_v(v)
+' Append a rate's class.
+'
+' @param v - V_*
+
+  ln_s(lookupz(v: string("CORRECT"), string("CORRECT-ONLY-SPACED"), string("WRONG (back to back and spaced)"), {
+}   string("WRONG-BACK-TO-BACK (spaced is mixed or not shown)"), string("INCONCLUSIVE (runs differ back to back)"), {
+}   string("MATCHES-NONE (the feeds or the sources disagree)"), {
+}   string("NO VERDICT (a leg, a control, the pad, a run or Z before the first word; lines above)")))
+
+PRI gaps_of(cell) : tot | runIdx
+' @param cell - a complete cell
+' @returns tot - idle clocks between frames, all runs
+
+' Local Variables:
+' @local runIdx - run
+
+  repeat runIdx from 0 to RUNS_B - 1
+    tot += long[rr(cell, runIdx, CF_GAP)]
+
+PRI note_fast(ri)
+' Append the pre-registered note for rates above SD:213's.
+'
+' @param ri - rate index
+
+  if n_of(ri) < 3
+    ln_s(string(" [faster than clock/3, SD:213]"))
+
+PRI arm_b(bCap, bAlt) | ri, kind, cell, runIdx, bRigT, bRigR, bPosWT, bPosWR, bLock, cl, clW, topT, topR, bRunT, {
+}   bRunR
+' Arm B: the runs, the legs, a transmit and a receive verdict per rate.
+'
+' @param bCap - a bit per rate index: arm C held there
+' @param bAlt - arm C's - leg held: it gates N = 1
+
+' Local Variables:
+' @local ri - rate index
+' @local kind - KD_*
+' @local cell - a cell
+' @local runIdx - run
+' @local bRigT, bRigR - the legs and controls that gate every rate of a direction
+' @local bPosWT, bPosWR - its spaced + leg
+' @local bLock - the capture's and the sender's time lock
+' @local cl, clW - a class back to back, spaced
+' @local topT, topR - the fewest clocks a bit with it and every slower rate correct back to back
+' @local bRunT, bRunR - every rate so far was correct
+
+  say(string("--- arm B: VO-J-210; receiver runs and pad runs alternate; words = changes of P5's Z >> 24 ---"))
+  repeat ri from 0 to RATES - 1
+    repeat runIdx from 0 to RUNS_B - 1
+      do_run(KD_SR * RATES + ri, runIdx)
+    cell_line(KD_SR * RATES + ri)
+    run_pair(KD_TM * RATES + ri, KD_TR * RATES + ri)
+    run_pair(KD_WM * RATES + ri, KD_WR * RATES + ri)
+  run_pair(C_ALT_T8, C_ALT_R8)
+  repeat runIdx from 0 to RUNS_B - 1
+    do_run(C_WRONG, runIdx)
+  cell_line(C_WRONG)
+
+  say(string("ARM B LEGS AND CONTROLS:"))
+  bRigT := leg(tx_cls(KD_TM, RI_8) == CL_OK, {
+}   string("  + leg, transmit: right at 8 clocks a bit, every run"))
+  bPosWT := leg(tx_cls(KD_WM, RI_8) == CL_OK, {
+}   string("  + leg, transmit, spaced: the same (it gates the spaced readings only)"))
+  bRigR := leg(rx_all(RI_8) == CL_OK, {
+}   string("  + leg, receive: right at 8 clocks a bit from every source whose pad was right, every run"))
+  bPosWR := leg(rx_cls(KD_WR, RI_8) == CL_OK, {
+}   string("  + leg, receive, spaced: the same (it gates the spaced readings only)"))
+  bRigR &= leg(nRun[C_WRONG] == RUNS_B and rx_ok(C_WRONG) == 0, {
+}   string("  - leg, receive: a receiver set to 6 clocks a bit on an 8-clock transmission is right in no run"))
+  bRigT &= leg(alt_seen(C_ALT_T8), {
+}   string("  - leg, transmit: one bit of word 33 changed: the pad's checker reports it alone, every run"))
+  bRigR &= leg(alt_seen(C_ALT_R8), {
+}   string("  - leg, receive: the same: the receiver's checker reports word 33 alone, every run"))
+  leg(bAlt, string("  - leg, N 1 only: arm C's changed bit at 1 clock a bit"))
+  ln_s(string("  time lock: stamp less target, capture "))
+  ln_range(lkMin[0], lkMax[0])
+  ln_s(string(", sender "))
+  ln_range(lkMin[1], lkMax[1])
+  ln_s(string(", reader "))
+  ln_range(lkMin[2], lkMax[2])
+  bLock := lkMin[0] == lkMax[0] and lkMin[1] == lkMax[1]
+  bLock := leg(bLock, string(" ; control: one number for the capture and one for the sender"))
+  bRigT &= bLock
+  bRigR &= bLock
+  bRigR &= leg(lkMin[2] == lkMax[2], string("  control, receive: one number for the reader"))
+
+  topT := topR := 0
+  bRunT := bRunR := TRUE
+  repeat ri from 0 to RATES - 1
+    cell := KD_TM * RATES + ri
+    cl := tx_cls(KD_TM, ri)
+    clW := bPosWT ? tx_cls(KD_WM, ri) : CL_LOST
+    if not bRigT or ((bCap >> ri) & 1) == 0 or (ri == RI_1 and not bAlt)
+      cl := CL_LOST
+    bRunT &= cl == CL_OK
+    if bRunT
+      topT := n_of(ri)
+    if ri <> RI_8
+      verdict_of(string("VO-J-210"))
+      ln_kd(string("transmit, N "), n_of(ri))
+      ln_s(string(": "))
+      ln_v(verdict_v(cl, clW))
+      repeat kind from KD_TM to KD_WM step KD_WM - KD_TM
+        cell := kind * RATES + ri
+        ln_s(kind == KD_TM ? string(" ; back to back (every 10N): ") : string(" ; spaced (every 10N + 8): "))
+        ln_kd(string("pad right in "), pads_ok(cell))
+        ln_kd(string(" of "), nRun[cell])
+        ln_kd(string(" runs, idle clocks between frames, all runs, "), gaps_of(cell))
+      note_fast(ri)
+      ln_out()
+  repeat ri from 0 to RATES - 1
+    cl := rx_all(ri)
+    clW := bPosWR ? rx_cls(KD_WR, ri) : CL_LOST
+    if not bRigR or (ri == RI_1 and not bAlt)
+      cl := CL_LOST
+    bRunR &= cl == CL_OK
+    if bRunR
+      topR := n_of(ri)
+    if ri <> RI_8
+      verdict_of(string("VO-J-210"))
+      ln_kd(string("receive, N "), n_of(ri))
+      ln_s(string(": "))
+      ln_v(verdict_v(cl, clW))
+      repeat kind from KD_SR to KD_WR
+        if kind == KD_TM or kind == KD_WM
+          next
+        cell := kind * RATES + ri
+        ln_s(lookupz(kind - KD_SR: string(" ; streamer, back to back: "), 0, string(" ; %11110, back to back: "), 0, {
+}         string(" ; %11110, spaced: ")))
+        ln_kd(string("right in "), rx_ok(cell))
+        ln_kd(string(" of "), nRun[cell])
+        ln_s(string(" runs, the pad "))
+        if kind == KD_SR
+          ln_s(pads_ok(cell) == RUNS_B ? string("right in each") : string("WRONG in some"))
+        else
+          ln_s(tx_cls(kind - 1, ri) == CL_OK ? string("right in the runs between") : {
+}           string("not shown right: says nothing"))
+      note_fast(ri)
+      ln_out()
+  verdict_of(string("VO-J-210"))
+  ln_s(string("fewest clocks a bit with that rate and every slower one tested correct back to back: transmit "))
+  ln_top(topT)
+  ln_s(string(", receive "))
+  ln_top(topR)
+  ln_out()
+
+PRI run_pair(cellM, cellR) | runIdx
+' The transmitter's pad runs and its receiver runs in turn, then their lines.
+'
+' @param cellM - P5 the monitor
+' @param cellR - P5 the receiver
+
+' Local Variables:
+' @local runIdx - run
+
+  repeat runIdx from 0 to RUNS_B - 1
+    do_run(cellM, runIdx)
+    do_run(cellR, runIdx)
+  cell_line(cellM)
+  cell_line(cellR)
+
+PRI ln_top(n)
+' Append a rate, or that there is none: then the + leg's own rate, 8, has no verdict.
+'
+' @param n - clocks a bit, 0 none
+
+  if n
+    ln_d(n)
+  else
+    ln_s(string("NO VERDICT (a leg or a control failed; lines above)"))
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no accepted reading answers either row):"))
+  ln_s(string("  VO-J-198, per act and P: STOP-BIT-FULL | STOP-BIT-CUT (length) | CUT-AT-SOME | NO-TRAIN | "))
+  ln_s(string("FULL-THEN-MOVES | INCONCLUSIVE | MATCHES-NONE | NO VERDICT; a full stop bit counts only with "))
+  say(string("the act shown to reach the pin"))
+  ln_s(string("  VO-J-210, per N and direction: CORRECT | CORRECT-ONLY-SPACED | WRONG | WRONG-BACK-TO-BACK | "))
+  ln_s(string("INCONCLUSIVE | MATCHES-NONE | NO VERDICT; at N 1 and 2, faster than SD:213's clock/3, "))
+  say(string("a failure is a class of the chip, never a rig fault"))
+  ln_s(string("    + legs: a known cut seen; 8 clocks a bit right.  - legs: no act; a wrong-rate receiver; one "))
+  say(string("changed bit.  Arm C first: the capture shown to resolve 1 clock a bit"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI hex_ch(nibble) : ch
+' @param nibble - 0..15
+' @returns ch - its hex digit
+
+  ch := nibble < HEX_LETTERS ? "0" + nibble : "A" + nibble - HEX_LETTERS
+
+PRI ln_h2(numVal)
+' Append a byte as two hex digits.
+'
+' @param numVal - the byte
+
+  ln_c(hex_ch((numVal >> HEX_BITS) & $F))
+  ln_c(hex_ch(numVal & $F))
+
+PRI ln_h(numVal) | idx
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    ln_c(hex_ch((numVal >> (idx * HEX_BITS)) & $F))
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append yes or no.
+'
+' @param bVal - the condition
+
+  ln_s(bVal ? string("yes") : string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result (after whatever the line already holds).
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+DAT ' ---- the 64 words: all different; single ones and zeros, long runs, then a random draw ----
+wordTab         byte    $A7, $55, $AA, $00, $FF, $01, $FE, $80, $7F, $33, $CC, $0F, $F0, $10, $EF, $08
+                byte    $95, $18, $5F, $A2, $E4, $A4, $4F, $1B, $8B, $FB, $6B, $71, $06, $0B, $1F, $F9
+                byte    $78, $B1, $3F, $D9, $60, $1A, $88, $5B, $F8, $93, $72, $C5, $39, $79, $30, $3E
+                byte    $76, $D4, $6F, $B7, $D6, $BA, $99, $8F, $38, $94, $D8, $73, $52, $4D, $8C, $CB
+
+{ ENGINE C -- the capture; owns P5.  Sets P5 up as the monitor or the receiver; the receiver leaves reset at
+  T0 - 1000; XINIT 2 clocks after the GETCT that follows T0's release; ends at XFI or its timeout, lets the
+  last bytes land, releases P5.
+}
+DAT             org     0               ' ---- Engine C: the capture ----
+ec              mov     c_x, ptra
+                add     c_x, #CK_P5W * 4
+                setq    #CK_LONGS - CK_P5W - 1
+                rdlong  c_p5w, c_x              ' c_p5w .. c_lim, in CK_* order
+                dirl    #PIN_RX
+                wrpin   c_p5w, #PIN_RX          ' configured in reset (SD:3854)
+                wxpin   c_p5x, #PIN_RX
+                xinit   #0, #0                  ' streamer stopped (SD:1405)
+                setxfrq c_nco
+                wrfast  #0, c_buf
+                mov     c_x, c_t0
+                sub     c_x, ##RX_LEAD
+                addct1  c_x, #0
+                cmp     c_p5d, #0       wz
+                waitct1
+        if_nz   dirh    #PIN_RX
+                mov     c_x, c_t0
+                addct1  c_x, #0
+                waitct1
+                getct   c_st
+                xinit   c_cmd, #0
+                add     c_lim, c_t0
+                setq    c_lim
+                waitxfi                 wc      ' C: its timeout (CSV:322)
+                wrc     c_tmo
+                sub     c_st, c_t0
+                waitx   ##LAND
+                xinit   #0, #0
+                dirl    #PIN_RX
+                wrpin   #0, #PIN_RX
+                wrlong  c_st, ptra[CK_ST]
+                wrlong  c_tmo, ptra[CK_TMO]
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   c_x
+                cogstop c_x
+
+c_nco           long    NCO_ONE
+c_x             res     1
+c_st            res     1
+c_tmo           res     1
+c_p5w           res     1                       ' the parameters, in CK_* order from CK_P5W
+c_p5x           res     1
+c_p5d           res     1
+c_cmd           res     1
+c_buf           res     1
+c_t0            res     1
+c_lim           res     1
+                fit     $1F0
+
+{ ENGINE S -- the sender; owns P4.  Source T: %11110, word 0 at X, a fixed time plus ph clocks after T0 + 64, then 63
+  words on a fixed cadence.  Source S: P4 a plain output held high; the streamer's pattern is ORed onto OUT (SD:1439),
+  so OUT is low from inside the lead-in to inside the lead-out, and the line is high before and after.
+  Releases P4 after the capture's end.
+}
+DAT             org     0               ' ---- Engine S: the sender ----
+es              mov     s_x, ptra
+                add     s_x, #SK_SRC * 4
+                setq    #SK_LONGS - SK_SRC - 1
+                rdlong  s_src, s_x              ' s_src .. s_end, in SK_* order
+                dirl    #PIN_TX
+                xinit   #0, #0
+                cmp     s_src, #SRC_ST  wz
+        if_z    jmp     #.strm
+
+                outl    #PIN_TX
+                wrpin   #W_TX, #PIN_TX          ' held high in reset (SD:4714)
+                wxpin   s_xw, #PIN_TX
+                setq    #NW - 1
+                rdlong  s_w0, s_ptr
+                mov     s_i, #s_w0 + 1
+                mov     s_x, s_t0
+                sub     s_x, ##TX_LEAD
+                addct1  s_x, #0
+                waitct1
+                dirh    #PIN_TX                 ' enabled before any WYPIN (EF-261)
+                call    #.sync
+                wypin   s_w0, #PIN_TX           ' X
+                waitx   s_a                     ' X + 2
+                rep     #3, #NW - 1             ' X + 4 + a
+                altd    s_i, s_inc              ' X + 6 + a: the next word's register
+                wypin   0-0, #PIN_TX            ' X + 8 + a
+                waitx   s_b
+                jmp     #.end
+
+.strm           wrpin   #0, #PIN_TX
+                drvh    #PIN_TX
+                setxfrq s_nco
+                rdfast  #0, s_ptr
+                call    #.sync
+                xinit   s_cmd, #0
+                waitx   s_a
+                outl    #PIN_TX
+                waitx   s_b
+                outh    #PIN_TX
+
+.end            mov     s_x, s_t0
+                add     s_x, s_end
+                addct1  s_x, #0
+                waitct1
+                xinit   #0, #0
+                dirl    #PIN_TX
+                wrpin   #0, #PIN_TX
+                outl    #PIN_TX
+                wrlong  s_st, ptra[SK_ST]
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   s_x
+                cogstop s_x
+
+.sync           mov     s_x, s_t0
+                add     s_x, #X_AT
+                addct1  s_x, #0
+                waitct1
+                getct   s_st
+                sub     s_st, s_x
+        _ret_   waitx   s_ph
+
+s_inc           long    1 << 9                  ' ALTD: D field = s_i, then s_i + 1 (CSV:140)
+s_st            res     1
+s_x             res     1
+s_i             res     1
+s_src           res     1                       ' the parameters, in SK_* order from SK_SRC
+s_ptr           res     1
+s_xw            res     1
+s_nco           res     1
+s_cmd           res     1
+s_a             res     1
+s_b             res     1
+s_ph            res     1
+s_t0            res     1
+s_end           res     1
+s_w0            res     NW
+                fit     $1F0
+
+{ ENGINE R -- the reader: P5's Z into hub RAM every 4 clocks from T0 on.  It configures and drives no pin.
+}
+DAT             org     0               ' ---- Engine R: the reader ----
+er              rdlong  r_buf, ptra[RK_BUF]
+                rdlong  r_n, ptra[RK_N]
+                rdlong  r_t0, ptra[RK_T0]
+                wrfast  #0, r_buf
+                addct1  r_t0, #0
+                waitct1
+                getct   r_st
+                rep     #2, r_n
+                rqpin   r_z, #PIN_RX            ' quiet: no acknowledge
+                wflong  r_z
+                rdfast  #0, r_buf               ' waits for the WRFAST to finish (SD:3041)
+                sub     r_st, r_t0
+                wrlong  r_st, ptra[RK_ST]
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   r_z
+                cogstop r_z
+
+r_buf           res     1
+r_n             res     1
+r_t0            res     1
+r_st            res     1
+r_z             res     1
+                fit     $1F0
+
+{ ENGINE A -- one frame, one act, two probes, all captured.  P4 the transmitter, P5 the monitor.  No hub instruction
+  lies between XINIT and the second probe.  The poll ends after POLLS passes; every other wait ends at a CT target or
+  a count.
+}
+DAT             org     0               ' ---- Engine A: the act ----
+ea              mov     a_x, ptra
+                add     a_x, #AK_FIX * 4
+                setq    #AK_LONGS - AK_FIX - 1
+                rdlong  a_fix, a_x              ' a_fix .. a_buf, in AK_* order
+                alts    a_act, #a_ins
+                mov     a_ap, 0-0
+                mov     a_af, a_ap
+                alts    a_p1, #a_ins
+                mov     a_o1, 0-0
+                alts    a_p2, #a_ins
+                mov     a_o2, 0-0
+                dirl    #PIN_TX
+                dirl    #PIN_RX
+                wrpin   a_mon, #PIN_RX
+                wrpin   #W_TX, #PIN_TX
+                wxpin   a_xw, #PIN_TX
+                testb   a_out, #0       wc
+                outc    #PIN_TX                 ' OUT, which the transmitter overrides (SD:4686)
+                dirh    #PIN_TX
+                xinit   #0, #0
+                setxfrq a_nco
+                wrfast  #0, a_buf
+                waitx   ##A_SETTLE
+                getct   a_t
+                add     a_t, #100
+                addct1  a_t, #0
+                waitct1
+                xinit   a_cmd, #0
+                add     a_t, #A_XAT
+                addct1  a_t, #0
+                add     a_r, a_t                ' fixed rows: the act's target
+                cmp     a_fix, #1       wz
+        if_z    jmp     #a_fixd
+
+                sub     a_r, a_t               ' polled rows: the poll's delay, 0..7
+                waitct1
+                waitx   #0
+                wypin   #W55, #PIN_TX           ' X
+                getct   a_sw                    ' X + 2
+                waitx   a_r                     ' X + 4
+a_poll          rdpin   a_x, #PIN_TX    wc     ' k: X + 6 + r, then every 8 clocks
+a_ap            nop                             ' k + 2: the act, IF_NC
+        if_c    djnz    a_cnt, #a_poll          ' k + 4
+                getct   a_sa                    ' k + 6
+                jmp     #a_prb
+
+a_fixd          waitct1
+                waitx   #0
+                wypin   #W55, #PIN_TX           ' X
+                getct   a_sw                    ' X + 2
+                addct1  a_r, #0
+                modc    _clr            wc
+                waitct1
+a_af            nop                             ' X + d: the act, IF_NC
+                getct   a_sa                    ' X + d + 2
+
+a_prb           wrc     a_bz                   ' 1: busy never read clear, the act was not made
+                waitx   #G1
+                getct   a_s1
+a_o1            nop
+                waitx   #G2
+                getct   a_s2
+a_o2            nop
+                getct   a_x
+                add     a_x, ##A_LIM
+                setq    a_x
+                waitxfi                 wc      ' C: its timeout (CSV:322)
+                wrc     a_tmo
+                waitx   ##LAND
+                xinit   #0, #0
+                dirl    #PIN_TX
+                dirl    #PIN_RX
+                wrpin   #0, #PIN_TX
+                wrpin   #0, #PIN_RX
+                outl    #PIN_TX
+                mov     a_x, ptra
+                add     a_x, #AK_SW * 4
+                setq    #AK_FIX - AK_SW - 1
+                wrlong  a_sw, a_x               ' a_sw .. a_tmo, in AK_* order
+                wrlong  #ENGINE_DONE, ptra      ' done -- always the last write
+                cogid   a_x
+                cogstop a_x
+
+' in I_* order (copied into the slots, never executed here)
+a_ins           nop
+        if_nc   drvh    #PIN_TX
+        if_nc   dirl    #PIN_TX
+        if_nc   wrpin   #0, #PIN_TX
+                wypin   #W55, #PIN_TX
+                outl    #PIN_TX
+                outh    #PIN_TX
+
+a_mon           long    W_MON
+a_nco           long    NCO_ONE
+a_cmd           long    W_CAP | A_NB
+a_cnt           long    POLLS
+a_x             res     1
+a_t             res     1
+a_sw            res     1                       ' the results, in AK_* order from AK_SW
+a_sa            res     1
+a_s1            res     1
+a_s2            res     1
+a_bz            res     1
+a_tmo           res     1
+a_fix           res     1                       ' the parameters, in AK_* order from AK_FIX
+a_xw            res     1
+a_act           res     1
+a_out           res     1
+a_p1            res     1
+a_p2            res     1
+a_r             res     1
+a_buf           res     1
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

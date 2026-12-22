@@ -1,0 +1,1424 @@
+'' =============================================================================
+''
+''   File....... test-bv-37-rdpin-c.spin2
+''   Purpose.... What the C flag of RDPIN and RQPIN is, on SILICON, in five smart pin modes whose C no source names:
+''               %01011, %01101 and %01110 (counts that go negative), %11101 and %11111 (received words).  Is it the
+''               top bit of the value read, always 0, or something else?  P4 to P7, no wire.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  VO-J-212  The Spin2 methods RDPIN() and RQPIN() return C in bit 31 of the value and Z in the rest (v55, smart pin
+            methods; EF-230).  A negative count, or a received word whose top data bit is 1, comes through whole only
+            if C equals Z[31].  SD:3727 says C is "either a mode-related flag or the MSB of the Z result" and does not
+            say which in these five modes.  Code that calls RDPIN() on a count or a word needs to know.
+  The instructions under test: RDPIN WC, RQPIN WC, and the Spin2 methods RDPIN() and RQPIN(), on P6 in
+    %01011 P_QUADRATURE    %01101 P_REG_UP_DOWN    %01110 P_COUNT_RISES with Y[0] = 1
+    %11101 P_SYNC_RX       %11111 P_ASYNC_RX
+  Not asked here: the long repository; the ADC modes (EF-381, EF-407); modes whose C is documented (SD:4158, :4546,
+  :4616, :4707).
+  The program measures.  A value no source states is printed and never gated on.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-212  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:268)
+    The served lines: deliverables/ai/P2/architecture/smart_pins.yaml (:463) and, under architecture/smart-pins/,
+              the notes on RDPIN() of smart-pin-01011, -01101, -01110, -11101 and -11111
+    EF-035, EF-057, EF-097, EF-230, EF-231, EF-234, EF-298, EF-342, EF-349, EF-351, EF-352, EF-380, EF-381, EF-391,
+    EF-399, EF-407
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+    Rigs followed, never edited: EF-352's (test-bv-10-counters.spin2, arm R) and EF-407's (test-bv-25-adc-fresh.spin2,
+              arm C), both of campaigns in the same folder tree.
+
+  HOW EVERY READING IS TAKEN
+    One routine, play(), takes every PASM2 reading of this program, the legs' and the modes' alike.  It walks a list
+    of steps, 1,000 clocks each: it sets the levels of P5 and P7, waits 650 clocks, then reads P6 four times, about 38
+    clocks apart (arm P: 4,000 clocks a step).  Each read is TESTP (IN before the read), then RDPIN or RQPIN with WC:
+    D and C of the same instruction are stored as they came.  Nothing waits on a pin without a limit, and no second
+    cog runs.
+      ACKNOWLEDGED rows   the four reads are RQPIN, RDPIN, RQPIN, RDPIN: after an event the first two find IN high,
+                          the last two find it acknowledged.
+      RQPIN-ONLY rows     four RQPINs: nothing acknowledges, so IN stays high from the first event on.
+    So C is read with IN raised and after its acknowledge, by both instructions, and while a further word arrives.
+    THE PASM2 AND SPIN2 VALUES COMPARED  When a row ends, the source stands still and P6 stays in its mode.  Cog 0
+    then calls RQPIN() four times and RDPIN() four times, and play() reads P6 four times more.  The Spin2 values are
+    judged only if D was the same in the eight PASM2 reads round them.
+
+  THE STIMULI  P5 and P7 are plain outputs of cog 0: the A input of P6 is P5 (relative -1, SD:3743), its B input P7
+    (relative +1, SD:3749).  Only one of them carries an edge that matters in any step.
+    COUNTS  An up event and a down event:
+        %01011   A, B go 00 10 11 01 00 for up, the reverse for down, one edge a step, taken as one count each
+                 (SD:4097 says "steps" only).  Which direction counts up no source states: the first row's end sets
+                 it, it is printed, and every other count must agree with it.
+        %01101   B set, A rises, A falls: +1 with B high, -1 with B low (SD:4119).
+        %01110   up is a rise of A, +1; down a rise of B, -1 (SD:4131; EF-351).  Y = 1 is written in reset (EF-097).
+      Continuous rows (X = 0, the live count, SD:4097, :4123, :4135):  5 up then 12 down:  0 .. 5 .. 5 - 12 = -7.
+      5 down then 12 up:  0 .. -5 .. -5 + 12 = 7.  So each row passes through 0 to the other sign.
+      Periodic rows (X = 16,000 clocks = 16 steps): the count of each period goes to Z at its end and IN rises
+      (SD:4099, :4125, :4137).  Counts sent per period: -4, 3, -1, 1, -3, 4, 0.  DIRH comes 2,094 clocks before step
+      0's time, so a period ends 906 clocks into step 16k + 13, after that step's reads (about 820); the events are in
+      steps 16k to 16k + 11.
+    WORDS  Eight words, bit 0 first.  Received words are MSB-justified (SD:4677, :4738): Z = word << (32 - bits).
+        32 bits  $8000_0000 $7FFF_FFFF $FFFF_FFFF $0000_0000 $8000_0001 $7FFF_FFFE $C3A5_96E1 $3C5A_691E
+        8 bits   $80 $7F $FF $00 $81 $7E $C3 $3C  in Z[31:24]; what Z[23:0] holds is not claimed (EF-391)
+      The word's last bit is its top bit and lands in Z[31] at either length.  At 32 bits every bit of Z is known, and
+      the words tell Z[31] from Z[30] and from Z[0].  At 8 bits, the usual size, Z[31] is the same bit of a word that
+      ends elsewhere in the shifter: a C tied to the word's own length or to bit 0 of the shifter would differ there.
+      The list is also sent in reverse, so that a row ends on a word of each kind.
+        %11101   the bit on P5 with P7 low, one step; P7 rises, one step.  X[5] = 0 samples A just before the rise
+                 (SD:4671; EF-234).  After a word two steps with P7 low, P5 first at the other level than the top bit,
+                 then at the same: a C that follows the A input shows there.
+        %11111   start bit, data, stop bit, two idle steps; one step a bit, X[31:16] = 1,000 clocks (SD:4723).  The
+                 receiver samples mid-bit; it is read 150 clocks later.
+
+  ARM P  THE READING PATH, run first: known C values, on the same routine, with 16 RDPINs and 16 RQPINs a run, 3 runs.
+        + leg    EF-352's span read: P4 and P5 long repositories holding $1234_0032 and $8765_0033, read over the span
+                 P4 .. P5 (in a register here, an immediate there): D = P4's long, C 0.  INs after: printed only.
+        + leg    C can read 1: P6 in ADC scope mode, A = its own OUT bit, low, so armed and never triggered: C 1 while
+                 Z[31] is 0 (SD:4532, :4546; EF-407's control, EF-230).
+        - leg    C can read 0 with Z[31] 1: P6 in ADC raw mode, X %11_0101, A = its own OUT bit, high: Z all ones, C 0
+                 (EF-407, the same word, X and input).  Each read comes just after a rise of IN, as there.
+        controls the same two set-ups with OUT the other way: raw, Z 0 and C 0; scope, triggered, C 0.
+        Spin2 leg   RQPIN() and RDPIN() of the armed pin have bit 31 set, and of the triggered pin clear: their bit 31
+                 is C and not Z[31].  It bears on the Spin2 verdicts only.  In raw mode they are printed only: EF-407
+                 read C just after a rise of IN, and a Spin2 call cannot be placed there.
+        So a C that always equals Z[31], and a C that is always 0, are each something this path does not make up.
+
+  ARM M  VO-J-212, per mode five rows, 3 runs each:
+        counts   continuous up then down, acknowledged | down then up, acknowledged | up then down, RQPIN only |
+                 periodic, acknowledged | periodic, RQPIN only
+        words    32 bits | 32 bits reversed | 32 bits reversed, RQPIN only | 8 bits | 8 bits reversed
+        STIMULUS FIRST  In the acknowledged rows Z[31] must be the one sent at every checked step: at the turn and at
+        the end of a continuous row, in mid-period for each period's result, and after each word.  A mode in which one
+        is not, in any run, has NO VERDICT: a count that is not negative says nothing about C.  How many values are
+        exactly the ones computed is printed beside it.  The RQPIN-only rows are not checked so (no source says for
+        %11101 that a word not acknowledged is replaced; EF-391 shows it for %11111): their reads still count, since
+        each compares C with the Z of the same instruction.
+        COUNTED  Every read, but for those before the first word or period is complete: Z may still hold what an
+        earlier mode left (EF-399).  Those are printed only.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS, per mode, over all its rows, both instructions
+    C = Z[31]       C equals Z[31] in every read, both values of Z[31] seen: RDPIN() returns the whole value.
+    C = 0           C is 0 in every read, though Z[31] was 1 in some: RDPIN() clears bit 31; read the value in PASM2.
+    OTHER           anything else, also when the two instructions, or two rows, differ.  The line "C agrees with"
+                    counts, over the reads of the mode, how often C was equal to 0, 1, Z[31], IN, P5, P7, Z[30], Z[0]
+                    and "this is an RDPIN", for reads at rest and while a word arrives: it says what C follows.
+    INCONCLUSIVE    the three runs of the mode do not give the same class.
+    NO VERDICT      arm P failed, the mode's stimulus did, or only one value of Z[31] was seen.
+    Per mode, the Spin2 methods, over the rows that end at rest:
+    WHOLE VALUE     every RQPIN() and RDPIN() equals the PASM2 D, with Z[31] 1 in some.
+    BIT 31 CLEARED  bits 30 .. 0 are the PASM2 D's and bit 31 is 0 in every one, though Z[31] was 1 in some.
+    OTHER | INCONCLUSIVE | NO VERDICT   as above; NO VERDICT also if arm P's Spin2 leg failed, or the value moved
+                    between the PASM2 reads round them.
+    LOG TAIL LOST   the line "--- end of report: N lines above ---" is missing or cut short in the log, or N differs
+                    from the report lines logged above it (counted from the "=== BV-37" title line on; the loader's
+                    own "Cog0  INIT" lines come before it): no line of this report is trusted; run it again.
+
+  NOT EXCLUDED
+    In the count modes Z[31] .. Z[3] are all the sign of counts from -7 to 7: a C equal to one of those lower bits
+    would be called C = Z[31].  SD:3727 names no such bit; the 32-bit words tell them apart, in receive modes only.
+    A C that changes for a few clocks round an event: the reads are 650 to 820 clocks after each edge.  The first word
+    a pin receives (printed, not counted).  %01110 with Y[0] = 0; sync receive with X[5] = 1; word sizes other than 8
+    and 32; other clocks, pins and boards.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                         rests on                                   a chip as its sources say reads
+    span, + leg                  EF-352; CSV:173, :174                      D $1234_0032, C 0, 32 of 32 reads a run
+    scope armed, + leg           SD:4532, :4546; EF-407 controls, EF-230    C 1, Z[31] 0, 32 of 32
+    raw, input high, - leg       EF-407; SD:4494                            D $FFFF_FFFF, C 0, IN 1, 32 of 32
+    raw, input low; triggered    EF-407 and its controls                    D 0, C 0; C 0
+    Spin2 leg                    v55 smart pin methods; EF-230              bit 31: 1 in 8 of 8; 0 in 8 of 8
+    counts, turn and end         SD:4097, :4119, :4131; EF-351              5, -7 | -5, 7; %01011 either way round
+    periods                      SD:4099, :4125, :4137                      -4 3 -1 1 -3 4
+    words                        SD:4677, :4738; EF-234, EF-391             the word << (32 - bits)
+    steps in time                CSV:284, :290                              0 late
+    words of the pin             SD:3731-3841                               equal to the hand-decoded ones
+    C in the five modes          no source: open                            (VO-J-212 asks this)
+    printed, no gate: IN at each read; the INs of P4 and P5 round the span (EF-352: 1, 1, then 0, 0); Z while a word
+    arrives; the exact counts.
+
+  COVERAGE  5 modes x 5 rows x 3 runs.  Every leg, control, check and class covers every run it is claimed for.  Raw
+    reads are printed for run 1 of every row, and for any other run whose C, IN or Z[31] differ from run 1's.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row        + leg line     - leg line     controls line    class lines
+    P    (path)     668, 669       670            671-673          (gates arm M: 1184, 1204)
+    M    VO-J-212   arm P's        arm P's        1000 (stimulus)  1040, 1114 (reads), 1132 (Spin2), 1180-1221
+    the readings: play() 352; the stimuli: build_count() 736, build_words() 776; their check: scan() 823
+
+  RIG  (BARE BOARD, NO WIRE, NOTHING ATTACHED TO P4 TO P7)
+    P4 to P7 only.  P5 and P7 are driven, by cog 0; P4 and P6 never are (TT %00 in every smart mode, SD:3796), nor is
+    P5 while it is a repository.  P6's own OUT bit is set in arm P with its output off.  Each run starts from PINCLEAR
+    and the mode written again with DIR low (SD:3854).  Every wait is a counted WAITX or a poll with a limit.  Cog 0
+    does everything; no lock is used (a -d build holds lock 15, EF-298).
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out(), never while play() runs.  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. USB serial connected (DEBUG on P62/P63).  Nothing on P4 to P7.  Compile: pnut-ts -d test-bv-37-rdpin-c.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 2 to 10 s (estimated from the code, not measured); about 200 to 280 report lines, 35
+       to 75 KB, more if runs differ.  The program ends with its last VERDICT line, then "--- end of report: N lines
+       above ---", then after 100 ms "=== END ===", its last line; it then idles.  Hang limit 60 s.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.  No result is a time.
+    5. Pins: P4, P5, P6, P7.
+
+  HOW TO READ A RAW LINE
+    An item is  step:D/C/IN*n  : D in hex; C and IN one hex digit each, the first of the four reads in its top bit;
+    *n when n steps running read the same.  D1,D2,D3,D4 stand in D's place when the four reads' D differ.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  PIN_R           = 4                   ' long repository, the span's first pin
+  PIN_S           = 5                   ' P6's A input: the data; the span's second pin
+  PIN_M           = 6                   ' the pin whose C is read
+  PIN_K           = 7                   ' P6's B input: the clock
+  SPAN            = PIN_R | 1 << 6      ' P4 and P5 as one pin field
+  PINS_ALL        = PIN_R | 3 << 6      ' P4 to P7
+
+  RUNS            = 3
+  END_WAIT_MS     = 100                 ' pause before the last line
+
+CON ' ---- Pin Words, and the same words decoded by hand (SD:3731) ----
+  W_AB            = P_MINUS1_A | P_PLUS1_B                      ' SD:3743, :3749
+  W_QUAD          = P_QUADRATURE | W_AB                         ' SD:3821; TT %00 in all
+  W_UPDN          = P_REG_UP_DOWN | W_AB                        ' SD:3823
+  W_RISE          = P_COUNT_RISES | W_AB                        ' SD:3824
+  W_SRX           = P_SYNC_RX | W_AB                            ' SD:3839
+  W_ARX           = P_ASYNC_RX | P_MINUS1_A                     ' SD:3841
+  W_REP           = P_REPOSITORY                                ' SD:3808
+  W_RAW           = P_ADC | P_OUTBIT_A                          ' SD:3834, :3740: EF-407's word
+  W_SCOPE         = P_ADC_SCOPE | P_OUTBIT_A                    ' SD:3836: EF-407's control
+  H_QUAD          = $7100_0016
+  H_UPDN          = $7100_001A
+  H_RISE          = $7100_001C
+  H_SRX           = $7100_003A
+  H_ARX           = $7000_003E
+  H_REP           = $0000_0002
+  H_RAW           = $4000_0030
+  H_SCOPE         = $4000_0034
+  X_RAW           = %11_0101            ' raw bits, 32 clocks (SD:4499)
+  X_SCOPE         = $8082               ' B 32, A 32, 28 taps: arms below 32, triggers at 32 or more (SD:4532-4544)
+  V_R             = $1234_0032          ' EF-352's longs
+  V_S             = $8765_0033
+  ALL_ONES        = $FFFF_FFFF
+  LOW31           = $7FFF_FFFF
+
+CON ' ---- play(): clocks, options, one step's record ----
+  STEP_CLKS       = 1000                ' a step; an asynchronous bit
+  LEG_STEP        = 4000                ' a step of arm P: four waits for IN fit
+  READ_AT         = 650                 ' WAITX from the levels to the reads
+  LEAD            = 2100                ' step 0 after DIRH
+  GAP             = 8                   ' WAITX between reads
+  POLLS           = 100                 ' polls of IN before a read, arm P's raw rows: 600 clocks
+  READS           = 4                   ' reads a step
+  OUT_N           = READS + 1           ' longs a step: four D, then IN and C of each read, the first in bits 7 and 6
+  OP_DIRH         = 1                   ' raise P6's DIR first
+  OP_DRIVE        = 2                   ' set P5 and P7 each step
+  KIND_ACK        = %1010               ' bit i: read i is an RDPIN
+  KIND_QUIET      = %0000
+
+CON ' ---- The Modes and their Rows ----
+  #0, MD_QUAD, MD_UPDN, MD_RISE, MD_SRX, MD_ARX, MODES
+  ROWS            = 5
+  #0, CR_UPDN, CR_DNUP, CR_QUIET, CR_PER, CR_PERQ       ' rows of a count mode
+  #0, WR_32, WR_32R, WR_32Q, WR_8, WR_8R                ' rows of a receive mode
+  TURN            = 5                   ' counts to the turn
+  BACK            = 12                  ' and back
+  PER_STEPS       = 16                  ' steps a period
+  X_PER           = PER_STEPS * STEP_CLKS
+  PERIODS         = 7                   ' the last carries no count
+  WORDS           = 8
+  STEPS_MAX       = 540                 ' the longest list is 1 + 8 x 66 = 529
+  LEG_STEPS       = 8                   ' 32 reads a run
+  F_HAS           = 1                   ' flags of a step: its Z is computed; its Z[31] is checked; a word arrives
+  F_CHK           = 2
+  F_ARR           = 4
+
+CON ' ---- What is counted ----
+  ' a read's place in a histogram, bit by bit
+  #0, B_C, B_Z31, B_RD, B_IN, B_P5, B_P7, B_Z30, B_Z0, B_ARR, B_N
+  HIST_N          = 1 << B_N
+  #0, CL_MSB, CL_ZERO, CL_OTHER, CL_DIFFER, CL_NONE
+  #0, S_N, S_EQ, S_LOW, S_ZERO, S_C, S_NEG, S_POS, S_LONGS      ' the Spin2 values of one mode and run
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 480
+  LINE_FULL       = 400                 ' a raw line ends after the item that passes this
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+  HEX_DIGITS      = 8
+  HEX_BITS        = 4
+  HEX_GROUP       = 4
+  HEX_LETTERS     = 10
+
+VAR ' ---- Rig State ----
+  long  cap[(STEPS_MAX + 1) * OUT_N]    ' play()'s records
+  long  post[OUT_N]                     ' the reads after the Spin2 calls
+  long  sp[2 * READS]                   ' RQPIN() x 4, RDPIN() x 4
+  word  sigRef[STEPS_MAX]               ' run 1's C, IN and Z[31]
+  ' the row's list of steps
+  byte  lev[STEPS_MAX]                  ' bit 0 P5, bit 1 P7
+  byte  flg[STEPS_MAX]                  ' F_*
+  long  want[STEPS_MAX]                 ' Z computed
+  long  nSteps
+  long  gFrom                           ' the first step whose reads count
+  long  gMask                           ' the bits of Z that are computed
+  long  gCount                          ' the count so far, while a list is built
+  long  gQuad                           ' the place in the A, B cycle
+  ' the row's settings
+  long  gWord, gX, gKinds
+  long  gHeld                           ' the row ends at rest: the Spin2 methods are read
+  ' the mode's results
+  long  rowH[RUNS * HIST_N]
+  long  modeH[RUNS * HIST_N]
+  long  spin[RUNS * S_LONGS]
+  long  gGate                           ' the stimulus held in every checked row and run
+  long  gStill                          ' the values round the Spin2 calls were the same
+  long  gTurn                           ' %01011: 1 A rising first counts up, -1 down, 0 not yet known
+  ' arm P's sums over one cell
+  long  pN, pC1, pZ1, pIn1, pEq, pLate, pSp1, pSpN
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main() | bPath, bSpin
+'' Check the words, run both arms, judge, end.
+''
+
+' Local Variables:
+' @local bPath - arm P's legs and controls held
+' @local bSpin - its Spin2 leg held
+
+  linePos := 0
+  lineCount := 0
+  say(string("=== BV-37 rdpin-c: VO-J-212 is the C of RDPIN and RQPIN equal to Z[31]; + and - legs ==="))
+  ln_s(string("P4 (repository), P5 (data, driven), P6 (the pin read, A = P5, B = P7), P7 (clock, driven); NO wire; "))
+  ln_kd(string("clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  if words_ok()
+    bPath, bSpin := arm_p()
+    arm_m(bPath, bSpin)
+  else
+    say(string("VERDICT VO-J-212: NO VERDICT - a composed word is wrong; nothing was run"))
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI words_ok() : bOk
+' Check every composed pin word against its hand-decoded value, and print them.
+'
+' @returns bOk - every word matches
+
+  bOk := W_QUAD == H_QUAD and W_UPDN == H_UPDN and W_RISE == H_RISE and W_SRX == H_SRX and W_ARX == H_ARX
+  bOk := bOk and W_REP == H_REP and W_RAW == H_RAW and W_SCOPE == H_SCOPE
+  ln_kh(string("WORDS: %01011 "), W_QUAD)
+  ln_kh(string(", %01101 "), W_UPDN)
+  ln_kh(string(", %01110 "), W_RISE)
+  ln_kh(string(", %11101 "), W_SRX)
+  ln_kh(string(", %11111 "), W_ARX)
+  ln_kh(string(", repository "), W_REP)
+  ln_kh(string(", raw "), W_RAW)
+  ln_kh(string(", scope "), W_SCOPE)
+  ln_s(string(" ; all equal the hand-decoded ones: "))
+  ln_yn(bOk)
+  ln_out()
+
+' ---------------------------------------------------------------- the readings
+
+PRI play(pin, opt, kinds, lim, stp, readAt, pLev, pOut, n) : late | t, w, i, f, d, j
+' Walk a list of steps; in each, set P5 and P7, wait, read a pin READS times with WC, store D, IN and C.
+'
+' @param pin - the pin, or pin field, read
+' @param opt - OP_*
+' @param kinds - bit i: read i of each step is an RDPIN, else an RQPIN
+' @param lim - 0, or the most polls of IN, after an AKPIN, before each read
+' @param stp - clocks a step
+' @param readAt - WAITX from the levels to the first read
+' @param pLev - the levels, a byte a step
+' @param pOut - OUT_N longs a step
+' @param n - steps, 1 or more
+' @returns late - steps that began after their time
+
+' Local Variables:
+' @local t - the step's time
+' @local w - the clocks to it
+' @local i - read
+' @local f - IN and C of the reads so far
+' @local d - the levels, then a read's D
+' @local j - polls left
+
+  late := 0
+  org
+                getct   t
+                add     t, ##LEAD
+                testb   opt, #0         wc      ' OP_DIRH
+        if_c    dirh    pin
+.step           rdbyte  d, pLev
+                add     pLev, #1
+                getct   w
+                subr    w, t
+                cmps    w, #0           wc
+        if_c    add     late, #1
+        if_c    mov     w, #0
+                waitx   w                       ' ends 12 clocks after t, whatever w was
+                testb   opt, #1         wz      ' OP_DRIVE
+        if_z    testb   d, #0           wc
+        if_z    drvc    #PIN_S
+        if_z    testb   d, #1           wc
+        if_z    drvc    #PIN_K
+                waitx   readAt
+                mov     f, #0
+                mov     i, #0
+.read           tjz     lim, #.now
+                akpin   pin                     ' then the next rise of IN, or the limit
+                waitx   #4
+                mov     j, lim
+.poll           testp   pin             wc
+        if_nc   djnz    j, #.poll
+.now            testp   pin             wc      ' IN before the read
+                rcl     f, #1
+                testb   kinds, i        wz
+        if_nz   rqpin   d, pin          wc      ' D and C of one instruction
+        if_z    rdpin   d, pin          wc
+                rcl     f, #1
+                altd    i, #.rec
+                mov     0-0, d
+                waitx   #GAP
+                add     i, #1
+                cmp     i, #READS       wz
+        if_nz   jmp     #.read
+                mov     .rec + READS, f
+                setq    #OUT_N - 1
+                wrlong  .rec, pOut
+                add     pOut, #OUT_N * 4
+                add     t, stp
+                djnz    n, #.step
+                ret
+.rec            long    0[OUT_N]
+  end
+
+PRI rec(k) : p
+' @param k - step
+' @returns p - the hub address of its record
+
+  p := @cap + k * OUT_N * 4
+
+PRI spin_reads() | i
+' Read P6 with the Spin2 methods: RQPIN() READS times, then RDPIN() READS times.
+'
+
+' Local Variables:
+' @local i - read
+
+  repeat i from 0 to READS - 1
+    sp[i] := rqpin(PIN_M)
+  repeat i from 0 to READS - 1
+    sp[READS + i] := rdpin(PIN_M)
+
+' ---------------------------------------------------------------- raw records
+
+PRI same_rec(p, q) : bSame | i
+' @param p, q - two records
+' @returns bSame - they are equal
+
+' Local Variables:
+' @local i - long
+
+  bSame := TRUE
+  repeat i from 0 to OUT_N - 1
+    if long[p][i] <> long[q][i]
+      return FALSE
+
+PRI c_nib(f) : v
+' @param f - a record's last long
+' @returns v - its four C, the first read's in bit 3
+
+  v := ((f >> 3) & 8) | ((f >> 2) & 4) | ((f >> 1) & 2) | (f & 1)
+
+PRI ln_rec(p) | i
+' Append one record: D (or the four of them), the C, the IN.
+'
+' @param p - the record
+
+' Local Variables:
+' @local i - read
+
+  ln_x(long[p][0])
+  if long[p][1] <> long[p][0] or long[p][2] <> long[p][0] or long[p][3] <> long[p][0]
+    repeat i from 1 to READS - 1
+      ln_c(",")
+      ln_x(long[p][i])
+  ln_c("/")
+  ln_hex1(c_nib(long[p][READS]))
+  ln_c("/")
+  ln_hex1(c_nib(long[p][READS] >> 1))
+
+PRI print_raw(runIdx, cnt) | k, j
+' Print a run's records, equal ones in a row once.
+'
+' @param runIdx - run
+' @param cnt - steps, 1 or more
+
+' Local Variables:
+' @local k - the first of a group of equal steps
+' @local j - the first step after it
+
+  ln_kd(string("    raw, run "), runIdx + 1)
+  ln_s(string(", step:D/C/IN*n:"))
+  k := 0
+  repeat while k < cnt
+    j := k + 1
+    repeat while j < cnt
+      if not same_rec(rec(k), rec(j))
+        quit
+      j++
+    ln_c(" ")
+    ln_u(k)
+    ln_c(":")
+    ln_rec(rec(k))
+    if j - k > 1
+      ln_c("*")
+      ln_u(j - k)
+    k := j
+    if linePos > LINE_FULL and k < cnt
+      ln_out()
+      ln_s(string("     "))
+  ln_out()
+
+PRI sig(k) : v | p
+' @param k - step
+' @returns v - its C, IN and Z[31], packed
+
+' Local Variables:
+' @local p - its record
+
+  p := rec(k)
+  v := (long[p][READS] & $FF) << 4 | (long[p][0] >> 31) << 3 | (long[p][1] >> 31) << 2 | (long[p][2] >> 31) << 1
+  v |= long[p][3] >> 31
+
+PRI run_alike(runIdx, kFrom, cnt) : bSame | k
+' Keep run 1's C, IN and Z[31]; compare a later run's.
+'
+' @param runIdx - run
+' @param kFrom - the first step compared
+' @param cnt - steps
+' @returns bSame - every read from kFrom on is as in run 1
+
+' Local Variables:
+' @local k - step
+
+  bSame := TRUE
+  repeat k from 0 to cnt - 1
+    if runIdx == 0
+      sigRef[k] := sig(k)
+    elseif k >= kFrom and sigRef[k] <> sig(k)
+      return FALSE
+
+' ---------------------------------------------------------------- arm P: the reading path
+
+PRI p_clear()
+' Clear arm P's sums.
+'
+
+  pN := pC1 := pZ1 := pIn1 := pEq := pLate := pSp1 := pSpN := 0
+
+PRI p_sum(runIdx, wantD) | k, i, p, f
+' Add a run's reads to arm P's sums, and print its records if they are the first or differ.
+'
+' @param runIdx - run
+' @param wantD - the D expected
+
+' Local Variables:
+' @local k, i - step, read
+' @local p, f - its record, its IN and C
+
+  repeat k from 0 to LEG_STEPS - 1
+    p := rec(k)
+    f := long[p][READS]
+    pC1 += ones(f & %0101_0101)
+    pIn1 += ones(f & %1010_1010)
+    repeat i from 0 to READS - 1
+      pN++
+      pZ1 += long[p][i] >> 31
+      if long[p][i] == wantD
+        pEq++
+  if not run_alike(runIdx, 0, LEG_STEPS) or runIdx == 0
+    print_raw(runIdx, LEG_STEPS)
+
+PRI p_line(wantD)
+' Print arm P's sums for one cell.
+'
+' @param wantD - the D expected
+
+  ln_kd(string("    reads "), pN)
+  ln_kd(string(": C 1 in "), pC1)
+  ln_kd(string(", Z[31] 1 in "), pZ1)
+  ln_kh(string(", D "), wantD)
+  ln_kd(string(" in "), pEq)
+  ln_kd(string(", IN 1 before "), pIn1)
+  ln_kd(string(", late steps "), pLate)
+
+PRI p_cell(pName, pinWord, x, lvl, lim, wantD) | runIdx, i
+' One cell of arm P on P6: a mode whose A input is the pin's own OUT bit.
+'
+' @param pName - its name
+' @param pinWord, x - its WRPIN and WXPIN
+' @param lvl - the OUT bit
+' @param lim - polls before each read, or 0
+' @param wantD - the D expected, for the count of equal ones
+
+' Local Variables:
+' @local runIdx - run
+' @local i - Spin2 read
+
+  p_clear()
+  ln_s(string("  "))
+  say(pName)
+  repeat runIdx from 0 to RUNS - 1
+    pinclear(PIN_M)
+    outa.[PIN_M] := lvl                 ' its DIR is low and TT is %00: nothing is driven
+    wrpin(PIN_M, pinWord)
+    wxpin(PIN_M, x)
+    waitus(10)
+    pLate += play(PIN_M, OP_DIRH, KIND_ACK, lim, LEG_STEP, READ_AT, @lev, @cap, LEG_STEPS)
+    spin_reads()
+    pinclear(PIN_M)
+    outa.[PIN_M] := 0
+    p_sum(runIdx, wantD)
+    repeat i from 0 to 2 * READS - 1
+      pSpN++
+      pSp1 += sp[i] >> 31
+  p_line(wantD)
+  ln_kd(string(" ; RQPIN() and RDPIN() "), pSpN)
+  ln_kd(string(": bit 31 set in "), pSp1)
+  ln_kh(string(", the last "), sp[2 * READS - 1])
+  ln_out()
+
+PRI arm_p() : bPath, bSpin | runIdx, in0, in1, bSpan, bRawH, bRawL, bArm, bTrig
+' Known C values through play() and through the Spin2 methods.
+'
+' @returns bPath - every leg and control of the PASM2 path held
+' @returns bSpin - the Spin2 leg held
+
+' Local Variables:
+' @local runIdx - run
+' @local in0, in1 - the INs of P4 (bit 0) and P5 (bit 1) before and after the span's reads, every run's
+' @local bSpan, bRawH, bRawL, bArm, bTrig - each cell read as known
+
+  say(string("--- arm P: the reading path, 8 steps of RQPIN, RDPIN, RQPIN, RDPIN, 3 runs a cell ---"))
+  pinclear(PINS_ALL)
+  bytefill(@lev, 0, STEPS_MAX)
+  p_clear()
+  say(string("  long repositories P4 $1234_0032 and P5 $8765_0033, read as the span P4 .. P5"))
+  in0 := %11
+  in1 := 0
+  repeat runIdx from 0 to RUNS - 1
+    pinclear(SPAN)
+    wrpin(SPAN, W_REP)
+    pinlow(SPAN)                        ' DIR high starts them; TT %00: nothing is driven (SD:3796)
+    wxpin(PIN_R, V_R)                   ' the long, and IN rises (SD:3916)
+    wxpin(PIN_S, V_S)
+    waitus(1)
+    in0 &= pinread(SPAN)
+    pLate += play(SPAN, 0, KIND_ACK, 0, LEG_STEP, READ_AT, @lev, @cap, LEG_STEPS)
+    in1 |= pinread(SPAN)
+    pinclear(SPAN)
+    p_sum(runIdx, V_R)
+  p_line(V_R)
+  ln_kd(string(" ; IN of P5, P4 as bits, high before in every run "), in0)
+  ln_kd(string(", after in any run "), in1)
+  say(string(" (EF-352: 3, then 0; printed only)"))
+  bSpan := pN == pEq and pC1 == 0
+
+  p_cell(string("ADC raw mode, input high, each read just after a rise of IN"), W_RAW, X_RAW, 1, POLLS, ALL_ONES)
+  bRawH := pN == pEq and pC1 == 0 and pIn1 == pN
+  p_cell(string("ADC raw mode, input low, each read just after a rise of IN"), W_RAW, X_RAW, 0, POLLS, 0)
+  bRawL := pN == pEq and pC1 == 0 and pIn1 == pN
+  p_cell(string("ADC scope mode, input low: armed, never triggered"), W_SCOPE, X_SCOPE, 0, 0, 0)
+  bArm := pC1 == pN and pZ1 == 0
+  bSpin := pSp1 == pSpN
+  p_cell(string("ADC scope mode, input high: triggered"), W_SCOPE, X_SCOPE, 1, 0, 255)
+  bTrig := pC1 == 0 and pZ1 == 0
+  bSpin &= pSp1 == 0
+
+  bPath := leg(bSpan, string("  + leg: the span read returns P4's long, bit 31 clear, with C 0 (EF-352)"))
+  bPath &= leg(bArm, string("  + leg: scope mode armed: C 1 with Z[31] 0 (EF-407's control): this path can read C 1"))
+  bPath &= leg(bRawH, string("  - leg: ADC raw mode, all ones: C 0 with Z[31] 1 (EF-407): it can read C 0 there"))
+  bPath &= leg(bRawL, string("  control: ADC raw mode, all zeros: C 0"))
+  bPath &= leg(bTrig, string("  control: scope mode triggered: C 0"))
+  bSpin := leg(bSpin, string("  Spin2 leg: bit 31 is C: set when armed, clear when triggered, with Z[31] 0"))
+  bSpin := bSpin and bPath
+
+' ---------------------------------------------------------------- arm M: the lists of steps
+
+PRI put(lvl, flags, z)
+' Append a step.
+'
+' @param lvl - the levels: bit 0 P5, bit 1 P7
+' @param flags - F_*
+' @param z - the Z computed
+
+  if nSteps < STEPS_MAX
+    lev[nSteps] := lvl
+    flg[nSteps] := flags
+    want[nSteps++] := z
+
+PRI event(md, dirn) | b
+' Append the steps of one count.
+'
+' @param md - MD_QUAD .. MD_RISE
+' @param dirn - 1 up, -1 down
+
+' Local Variables:
+' @local b - P7's level
+
+  case md
+    MD_QUAD:
+      gQuad := (gQuad + dirn) & 3
+      gCount += dirn
+      put(lookupz(gQuad: %00, %01, %11, %10), F_HAS, gCount)
+    MD_UPDN:
+      b := dirn > 0 ? %10 : %00
+      put(b, F_HAS, gCount)
+      gCount += dirn
+      put(b | %01, F_HAS, gCount)
+      put(b, F_HAS, gCount)
+    MD_RISE:
+      gCount += dirn
+      put(dirn > 0 ? %01 : %10, F_HAS, gCount)
+      put(%00, F_HAS, gCount)
+
+PRI events(md, cnt) | dirn
+' Append the steps of a signed number of counts.
+'
+' @param md - MD_QUAD .. MD_RISE
+' @param cnt - how many, and which way
+
+' Local Variables:
+' @local dirn - 1 up, -1 down
+
+  dirn := cnt < 0 ? -1 : 1
+  if cnt
+    repeat abs(cnt)
+      event(md, dirn)
+
+PRI rest(flags)
+' Append a step with the levels as they are.
+'
+' @param flags - F_*
+
+  put(nSteps > 0 ? lev[nSteps - 1] : 0, flags, gCount)
+
+PRI build_count(md, rw) | per, k, r
+' Build a count mode's row.
+'
+' @param md - MD_QUAD .. MD_RISE
+' @param rw - CR_*
+
+' Local Variables:
+' @local per - period
+' @local k - step
+' @local r - the period whose result Z holds there
+
+  gWord := lookupz(md: W_QUAD, W_UPDN, W_RISE)
+  gMask := ALL_ONES
+  gKinds := (rw == CR_QUIET or rw == CR_PERQ) ? KIND_QUIET : KIND_ACK
+  gCount := gQuad := 0
+  if rw <= CR_QUIET
+    gX := 0
+    gHeld := TRUE
+    gFrom := 0
+    put(%00, F_HAS, 0)
+    events(md, rw == CR_DNUP ? -TURN : TURN)
+    rest(F_HAS | F_CHK)
+    events(md, rw == CR_DNUP ? BACK : -BACK)
+    rest(F_HAS)
+    rest(F_HAS | F_CHK)
+  else
+    gX := X_PER
+    gHeld := FALSE                      ' a period ends every 80 us: Z moves on
+    gFrom := PER_STEPS - 2
+    repeat per from 0 to PERIODS - 1
+      events(md, perTab[per])
+      repeat while nSteps < (per + 1) * PER_STEPS
+        rest(0)
+    repeat k from 0 to nSteps - 1
+      flg[k] := 0
+      if k >= gFrom
+        r := (k + 2) / PER_STEPS - 1
+        want[k] := perTab[r]
+        flg[k] := (k + 2) // PER_STEPS == PER_STEPS / 2 ? F_HAS | F_CHK : F_HAS
+
+PRI build_words(md, rw) | nBits, bRev, w, b, val, z, dt, top
+' Build a receive mode's row.
+'
+' @param md - MD_SRX or MD_ARX
+' @param rw - WR_*
+
+' Local Variables:
+' @local nBits - bits a word
+' @local bRev - the list is sent in reverse
+' @local w, b - word, bit
+' @local val, z - the word, and as Z holds it
+' @local dt - the data level
+' @local top - the word's top bit
+
+  nBits := rw >= WR_8 ? 8 : 32
+  bRev := rw == WR_32R or rw == WR_32Q or rw == WR_8R
+  gWord := md == MD_SRX ? W_SRX : W_ARX
+  gX := md == MD_SRX ? nBits - 1 : STEP_CLKS << 16 | (nBits - 1)        ' SD:4675; :4723, :4725
+  gMask := ALL_ONES << (32 - nBits)
+  gKinds := rw == WR_32Q ? KIND_QUIET : KIND_ACK
+  gHeld := TRUE
+  put(md == MD_SRX ? %00 : %01, F_ARR, 0)
+  repeat w from 0 to WORDS - 1
+    val := bRev ? WORDS - 1 - w : w
+    val := nBits == 8 ? byteTab[val] : longTab[val]
+    z := val << (32 - nBits)
+    top := z >> 31
+    if md == MD_SRX
+      repeat b from 0 to nBits - 1
+        dt := (val >> b) & 1
+        put(dt, F_ARR, 0)
+        put(dt | %10, b == nBits - 1 ? 0 : F_ARR, 0)    ' the last rise completes the word
+      put(top ^ 1, F_HAS | F_CHK, z)
+      put(top, F_HAS | F_CHK, z)
+    else
+      put(%00, F_ARR, 0)                                ' start
+      repeat b from 0 to nBits - 1
+        put((val >> b) & 1, F_ARR, 0)
+      put(%01, 0, 0)                                    ' stop
+      put(%01, F_HAS | F_CHK, z)
+      put(%01, F_HAS | F_CHK, z)
+  gFrom := 0
+  repeat until flg[gFrom] & F_CHK                       ' the first step at rest after the first word
+    gFrom++
+
+' ---------------------------------------------------------------- arm M: one row
+
+PRI scan(runIdx, md) : nChk, nGood, nHas, nExact | k, i, p, f, z, idx, base, w
+' Put every counted read of a run into the row's histogram, and hold the stimulus against what was sent.
+'
+' @param runIdx - run
+' @param md - MD_*
+' @returns nChk, nGood - reads at checked steps, and those whose Z[31] is the one sent
+' @returns nHas, nExact - reads with a computed Z, and those equal to it
+
+' Local Variables:
+' @local k, i - step, read
+' @local p, f - its record, its IN and C
+' @local z - its D
+' @local idx, base - its place in the histogram; the part the step gives
+' @local w - the Z computed
+
+  nChk := nGood := nHas := nExact := 0
+  repeat k from 0 to nSteps - 1
+    p := rec(k)
+    f := long[p][READS]
+    w := want[k]
+    if md == MD_QUAD and gTurn < 0
+      w := -w
+    base := (lev[k] & 1) << B_P5 | (lev[k] >> 1) << B_P7
+    if flg[k] & F_ARR
+      base |= 1 << B_ARR
+    repeat i from 0 to READS - 1
+      z := long[p][i]
+      if k >= gFrom
+        idx := base | (f >> (6 - 2 * i) & 1) << B_C | (f >> (7 - 2 * i) & 1) << B_IN | (gKinds >> i & 1) << B_RD
+        idx |= (z >> 31) << B_Z31 | (z >> 30 & 1) << B_Z30 | (z & 1) << B_Z0
+        rowH[runIdx * HIST_N + idx]++
+      if flg[k] & F_HAS
+        nHas++
+        if (z ^ w) & gMask == 0
+          nExact++
+      if flg[k] & F_CHK
+        nChk++
+        if (z ^ w) >> 31 == 0
+          nGood++
+
+PRI find_turn() | p
+' %01011: learn from the end of a row that ran up then down which way A rising first counts.
+'
+
+' Local Variables:
+' @local p - the last record
+
+  p := rec(nSteps - 1)
+  gTurn := (long[p][0] ^ want[nSteps - 1]) >> 31 ? -1 : 1
+  ln_kh(string("    after 5 steps with A rising first and 12 back, the count is "), long[p][0])
+  say(gTurn > 0 ? string(": A rising first counts up") : string(": A rising first does not count up"))
+
+PRI hold_reads(runIdx) | i, d, c, pS, bStill
+' With the source at rest: the Spin2 methods, then four PASM2 reads again; class and print the values.
+'
+' @param runIdx - run
+
+' Local Variables:
+' @local i - read
+' @local d, c - the PASM2 D and C before the Spin2 calls
+' @local pS - this run's sums
+' @local bStill - the same D in all eight PASM2 reads
+
+  spin_reads()
+  play(PIN_M, 0, gKinds, 0, STEP_CLKS, READ_AT, @lev, @post, 1)
+  d := long[rec(nSteps - 1)][READS - 1]
+  c := long[rec(nSteps - 1)][READS] & 1
+  bStill := TRUE
+  pS := @spin + runIdx * S_LONGS * 4
+  repeat i from 0 to READS - 1
+    bStill &= long[rec(nSteps - 1)][i] == d and post[i] == d
+  gStill &= bStill
+  repeat i from 0 to 2 * READS - 1
+    long[pS][S_N]++
+    if sp[i] == d
+      long[pS][S_EQ]++
+    if (sp[i] ^ d) & LOW31 == 0
+      long[pS][S_LOW]++
+    if sp[i] >> 31 == 0
+      long[pS][S_ZERO]++
+    if sp[i] >> 31 == c
+      long[pS][S_C]++
+  if d >> 31
+    long[pS][S_NEG]++
+  else
+    long[pS][S_POS]++
+  ln_kd(string("    at rest, run "), runIdx + 1)
+  ln_s(string(": PASM2 before "))
+  ln_rec(rec(nSteps - 1))
+  ln_s(string(", after "))
+  ln_rec(@post)
+  repeat i from 0 to 2 * READS - 1
+    if i == 0
+      ln_s(string(" ; RQPIN()"))
+    elseif i == READS
+      ln_s(string(" ; RDPIN()"))
+    ln_c(" ")
+    ln_x(sp[i])
+  ln_out()
+
+PRI row_name(md, rw) : pName
+' @param md - MD_*
+' @param rw - row
+' @returns pName - its name
+
+  if md <= MD_RISE
+    pName := lookupz(rw: string("continuous, 5 up then 12 down, acknowledged"), {
+}     string("continuous, 5 down then 12 up, acknowledged"), {
+}     string("continuous, 5 up then 12 down, RQPIN only"), {
+}     string("periodic, -4 3 -1 1 -3 4 0, acknowledged"), {
+}     string("periodic, -4 3 -1 1 -3 4 0, RQPIN only"))
+  else
+    pName := lookupz(rw: string("32-bit words, acknowledged"), {
+}     string("32-bit words in reverse, acknowledged"), {
+}     string("32-bit words in reverse, RQPIN only"), {
+}     string("8-bit words, acknowledged"), {
+}     string("8-bit words in reverse, acknowledged"))
+
+PRI run_row(md, rw) | runIdx, late, nLate, nAlike, bAlike, chk, good, has, exact, a, b, c, d, i, n0, n1, n2, n3
+' Run one row RUNS times: set P6 up, play the list, read it at rest, count, print.
+'
+' @param md - MD_*
+' @param rw - row
+
+' Local Variables:
+' @local runIdx - run
+' @local late, nLate - steps that began late, in a run and in the row
+' @local nAlike, bAlike - runs with run 1's C, IN and Z[31]
+' @local chk, good, has, exact - scan()'s counts, summed
+' @local a, b, c, d - and of one run
+' @local i - histogram place
+' @local n0, n1, n2, n3 - reads by Z[31] and C
+
+  nSteps := 0
+  if md <= MD_RISE
+    build_count(md, rw)
+  else
+    build_words(md, rw)
+  longfill(@rowH, 0, RUNS * HIST_N)
+  nLate := nAlike := chk := good := has := exact := 0
+  ln_s(string("  "))
+  ln_s(mode_name(md))
+  ln_s(string(": "))
+  ln_s(row_name(md, rw))
+  ln_kh(string(" ; X "), gX)
+  ln_kd(string(" ; steps "), nSteps)
+  ln_kd(string(", reads count from step "), gFrom)
+  ln_out()
+  repeat runIdx from 0 to RUNS - 1
+    pinclear(PIN_M)
+    pinwrite(PIN_S, md == MD_ARX ? 1 : 0)       ' the idle levels: step 0's edge, if any, comes after DIRH
+    pinwrite(PIN_K, 0)
+    wrpin(PIN_M, gWord)                 ' in reset (SD:3854)
+    wxpin(PIN_M, gX)
+    if md == MD_RISE
+      wypin(PIN_M, 1)                   ' B rises count down (SD:4133)
+    waitus(10)
+    late := play(PIN_M, OP_DIRH | OP_DRIVE, gKinds, 0, STEP_CLKS, READ_AT, @lev, @cap, nSteps)
+    nLate += late
+    bAlike := run_alike(runIdx, gFrom, nSteps)
+    if bAlike
+      nAlike++
+    if runIdx == 0 or not bAlike
+      print_raw(runIdx, nSteps)
+    if gHeld
+      hold_reads(runIdx)
+    pinclear(PIN_M)
+    if md == MD_QUAD and gTurn == 0
+      find_turn()
+    a, b, c, d := scan(runIdx, md)
+    chk += a
+    good += b
+    has += c
+    exact += d
+  repeat i from 0 to RUNS * HIST_N - 1
+    modeH[i] += rowH[i]
+  if gKinds == KIND_ACK
+    gGate &= chk > 0 and good == chk and nLate == 0
+  n0, n1, n2, n3 := sums(@rowH, RUNS, -1)
+  ln_s(string("    row: "))
+  ln_s(class_name(class_of(n0, n1, n2, n3)))
+  ln_sums(n0, n1, n2, n3)
+  ln_kd(string(" ; Z[31] as sent in "), good)
+  ln_kd(string(" of "), chk)
+  ln_kd(string(" checked reads, Z as computed in "), exact)
+  ln_kd(string(" of "), has)
+  ln_kd(string(" ; late steps "), nLate)
+  ln_kd(string(" ; runs alike "), nAlike)
+  ln_kd(string(" of "), RUNS)
+  ln_out()
+
+' ---------------------------------------------------------------- arm M: classes and verdicts
+
+PRI sums(pH, nBlk, rd) : n0, n1, n2, n3 | i, n
+' Reads by Z[31] and C.
+'
+' @param pH - histograms
+' @param nBlk - how many, 1 or more
+' @param rd - -1 both instructions, 0 RQPIN, 1 RDPIN
+' @returns n0, n1 - Z[31] 0 with C 0, with C 1
+' @returns n2, n3 - Z[31] 1 with C 0, with C 1
+
+' Local Variables:
+' @local i - place
+' @local n - its count
+
+  n0 := n1 := n2 := n3 := 0
+  repeat i from 0 to nBlk * HIST_N - 1
+    n := long[pH][i]
+    if n
+      if rd < 0 or (i >> B_RD & 1) == rd
+        case i & %11
+          0: n0 += n
+          1: n1 += n
+          2: n2 += n
+          3: n3 += n
+
+PRI class_of(n0, n1, n2, n3) : cl
+' @param n0, n1, n2, n3 - sums()'s counts
+' @returns cl - CL_MSB, CL_ZERO, CL_OTHER, or CL_NONE if Z[31] had one value only
+
+  if n0 + n1 == 0 or n2 + n3 == 0
+    cl := CL_NONE
+  elseif n1 == 0 and n2 == 0
+    cl := CL_MSB
+  elseif n1 == 0 and n3 == 0
+    cl := CL_ZERO
+  else
+    cl := CL_OTHER
+
+PRI class_name(cl) : pName
+' @param cl - CL_*
+' @returns pName - its name
+
+  pName := lookupz(cl: string("C = Z[31]"), string("C = 0"), string("OTHER"), string("INCONCLUSIVE"), {
+}   string("NO CLASS"))
+
+PRI mode_name(md) : pName
+' @param md - MD_*
+' @returns pName - its name
+
+  pName := lookupz(md: string("%01011 quadrature"), string("%01101 up-down by B"), string("%01110 A up, B down"), {
+}   string("%11101 sync receive"), string("%11111 async receive"))
+
+PRI ln_sums(n0, n1, n2, n3)
+' Append sums()'s counts.
+'
+' @param n0, n1, n2, n3 - the counts
+
+  ln_kd(string(" ; Z[31] 1: C 1 in "), n3)
+  ln_kd(string(", C 0 in "), n2)
+  ln_kd(string(" ; Z[31] 0: C 1 in "), n1)
+  ln_kd(string(", C 0 in "), n0)
+
+PRI ln_agree(arr) | i, j, n, a, tot, c, bEq
+' Print how often C was equal to each thing it might follow, over the mode's reads.
+'
+' @param arr - 0 reads at rest, 1 reads while a word arrives
+
+' Local Variables:
+' @local i, j - histogram place, thing
+' @local n, tot - reads at the place, reads in all
+' @local a - reads in which C equals the thing
+' @local c - C
+' @local bEq - C equals it
+
+  tot := 0
+  repeat j from 0 to 8
+    a := 0
+    repeat i from 0 to RUNS * HIST_N - 1
+      n := modeH[i]
+      if n
+        if (i >> B_ARR & 1) == arr
+          c := i >> B_C & 1
+          case j
+            0:     bEq := c == 0
+            1:     bEq := c == 1
+            other: bEq := c == (i >> lookup(j - 1: B_Z31, B_IN, B_P5, B_P7, B_Z30, B_Z0, B_RD) & 1)
+          if bEq
+            a += n
+          if j == 0
+            tot += n
+    if j == 0
+      ln_s(arr ? string("    C agrees with, while a word arrives, of ") : string("    C agrees with, at rest, of "))
+      ln_u(tot)
+      ln_s(string(" reads:"))
+    ln_s(lookupz(j: string(" 0 "), string(", 1 "), string(", Z[31] "), string(", IN "), string(", P5 "), {
+}     string(", P7 "), string(", Z[30] "), string(", Z[0] "), string(", is an RDPIN ")))
+    ln_u(a)
+  ln_out()
+
+PRI mode_class() : cl | runIdx, r, n0, n1, n2, n3
+' @returns cl - the class every run of the mode gives, or CL_DIFFER, or CL_NONE
+
+' Local Variables:
+' @local runIdx, r - run, its class
+' @local n0, n1, n2, n3 - its counts
+
+  cl := CL_NONE
+  repeat runIdx from 0 to RUNS - 1
+    n0, n1, n2, n3 := sums(@modeH + runIdx * HIST_N * 4, 1, -1)
+    r := class_of(n0, n1, n2, n3)
+    if r == CL_NONE
+      return CL_NONE
+    if runIdx == 0
+      cl := r
+    elseif r <> cl
+      cl := CL_DIFFER
+
+PRI spin_class() : cl | runIdx, r, pS
+' Class the Spin2 values: CL_MSB the whole value, CL_ZERO bit 31 cleared.
+'
+' @returns cl - the class every run gives, or CL_DIFFER, or CL_NONE
+
+' Local Variables:
+' @local runIdx, r - run, its class
+' @local pS - its sums
+
+  cl := CL_NONE
+  repeat runIdx from 0 to RUNS - 1
+    pS := @spin + runIdx * S_LONGS * 4
+    if long[pS][S_NEG] == 0 or long[pS][S_POS] == 0
+      return CL_NONE
+    if long[pS][S_EQ] == long[pS][S_N]
+      r := CL_MSB
+    elseif long[pS][S_LOW] == long[pS][S_N] and long[pS][S_ZERO] == long[pS][S_N]
+      r := CL_ZERO
+    else
+      r := CL_OTHER
+    if runIdx == 0
+      cl := r
+    elseif r <> cl
+      cl := CL_DIFFER
+
+PRI verdicts(md, bPath, bSpin) | cl, n0, n1, n2, n3, rd, i, tot
+' Print a mode's counts and its two verdicts.
+'
+' @param md - MD_*
+' @param bPath - arm P held
+' @param bSpin - its Spin2 leg held
+
+' Local Variables:
+' @local cl - a class
+' @local n0, n1, n2, n3 - counts
+' @local rd - instruction
+' @local i, tot - run, a sum over the runs
+
+  repeat rd from 0 to 1
+    n0, n1, n2, n3 := sums(@modeH, RUNS, rd)
+    ln_s(rd ? string("    RDPIN: ") : string("    RQPIN: "))
+    ln_s(class_name(class_of(n0, n1, n2, n3)))
+    ln_sums(n0, n1, n2, n3)
+    ln_out()
+  ln_agree(0)
+  if md >= MD_SRX
+    ln_agree(1)
+
+  cl := mode_class()
+  ln_s(string("VERDICT VO-J-212 "))
+  ln_s(mode_name(md))
+  ln_s(string(": "))
+  if not bPath
+    say(string("NO VERDICT - a leg or control of the reading path failed (arm P)"))
+  elseif not gGate
+    say(string("NO VERDICT - in a checked row Z[31] was not the one sent, or a step was late (row lines above)"))
+  elseif cl == CL_NONE
+    say(string("NO VERDICT - only one value of Z[31] was seen"))
+  else
+    ln_s(class_name(cl))
+    n0, n1, n2, n3 := sums(@modeH, RUNS, -1)
+    ln_sums(n0, n1, n2, n3)
+    if cl == CL_OTHER
+      ln_s(string(" ; what C follows: the lines above"))
+    elseif cl == CL_DIFFER
+      ln_s(string(" ; the runs give different classes"))
+    ln_out()
+
+  cl := spin_class()
+  ln_s(string("VERDICT VO-J-212 "))
+  ln_s(mode_name(md))
+  ln_s(string(", Spin2 RQPIN() and RDPIN(): "))
+  if not bSpin
+    say(string("NO VERDICT - a leg of arm P failed"))
+  elseif not gGate
+    say(string("NO VERDICT - in a checked row Z[31] was not the one sent, or a step was late (row lines above)"))
+  elseif not gStill
+    say(string("NO VERDICT - the value moved between the PASM2 reads round them"))
+  elseif cl == CL_NONE
+    say(string("NO VERDICT - only one value of Z[31] was seen at rest"))
+  else
+    ln_s(lookupz(cl: string("WHOLE VALUE"), string("BIT 31 CLEARED"), string("OTHER"), string("INCONCLUSIVE")))
+    repeat rd from 0 to 4
+      tot := 0
+      repeat i from 0 to RUNS - 1
+        tot += spin[i * S_LONGS + rd]
+      ln_kd(lookupz(rd: string(" ; values "), string(", equal to the PASM2 D "), string(", bits 30..0 equal "), {
+}       string(", bit 31 0 in "), string(", bit 31 equal to the PASM2 C ")), tot)
+    ln_out()
+
+PRI arm_m(bPath, bSpin) | md, rw
+' Run the five modes, each judged by itself.
+'
+' @param bPath - arm P held
+' @param bSpin - its Spin2 leg held
+
+' Local Variables:
+' @local md, rw - mode, row
+
+  say(string("--- arm M: VO-J-212, C against Z[31] of the same read, five modes, five rows each, 3 runs a row ---"))
+  pinclear(PINS_ALL)
+  gTurn := 0
+  repeat md from 0 to MODES - 1
+    longfill(@modeH, 0, RUNS * HIST_N)
+    longfill(@spin, 0, RUNS * S_LONGS)
+    gGate := TRUE
+    gStill := TRUE
+    repeat rw from 0 to ROWS - 1
+      run_row(md, rw)
+    verdicts(md, bPath, bSpin)
+  pinclear(PINS_ALL)
+
+DAT ' ---- the stimuli ----
+perTab          long    -4, 3, -1, 1, -3, 4, 0                  ' counts sent in each period
+longTab         long    $8000_0000, $7FFF_FFFF, $FFFF_FFFF, $0000_0000, $8000_0001, $7FFF_FFFE, $C3A5_96E1, $3C5A_691E
+byteTab         byte    $80, $7F, $FF, $00, $81, $7E, $C3, $3C
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no accepted reading answers any of the five modes):"))
+  ln_s(string("  per mode: C = Z[31] | C = 0 | OTHER | INCONCLUSIVE (the runs differ) | NO VERDICT ; per mode, "))
+  say(string("Spin2: WHOLE VALUE | BIT 31 CLEARED | OTHER | INCONCLUSIVE | NO VERDICT"))
+  ln_s(string("  + legs: EF-352's span read (C 0, bit 31 clear), scope mode armed (C 1, Z[31] 0).  - leg: ADC raw "))
+  say(string("mode (C 0, Z[31] 1; EF-407)"))
+  say(string("  a count or a word whose Z[31] is not the one sent is no evidence about C: its mode has NO VERDICT"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_hex1(nibble)
+' Append one hex digit.
+'
+' @param nibble - its value in bits 3 .. 0
+
+  nibble &= $F
+  ln_c(nibble < HEX_LETTERS ? "0" + nibble : "A" + nibble - HEX_LETTERS)
+
+PRI ln_x(numVal) | idx
+' Append a long as eight hex digits.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+
+  repeat idx from HEX_DIGITS - 1 to 0
+    ln_hex1(numVal >> (idx * HEX_BITS))
+
+PRI ln_h(numVal) | idx
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    ln_hex1(numVal >> (idx * HEX_BITS))
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append yes or no.
+'
+' @param bVal - the condition
+
+  ln_s(bVal ? string("yes") : string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI leg(bOk, pText) : bRet
+' Print one leg with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
