@@ -1,0 +1,1515 @@
+'' =============================================================================
+''
+''   File....... test-bv-38-capture-32.spin2
+''   Purpose.... One streamer question on SILICON: the highest rate at which the 32-pin capture (one long per sample
+''               into hub RAM) keeps every sample, from one sample per 16 clocks up to one per clock.  P4 to P7, no
+''               wire.
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Code that captures a 32-bit bus needs the highest rate that loses no sample.  The 32-pin mode writes one long per
+  sample (SD:1383), so at one sample per clock it asks the hub FIFO for a long on every clock.  SD:3003 says the FIFO
+  moves data "at any rate, up to one long per clock"; no sentence there states a rate for a streamer capture, and no
+  accepted bench entry has run one: EF-267 found no loss up to one sample per clock in the 4-, 8- and 16-pin modes
+  (at most half a long per clock), and EF-228 used the 32-pin mode on static levels at 1:16 only.
+  The mode and instructions under test: XINIT %1111 0000 1000 0001 (32 pins to WFLONG, pin group %000) after WRFAST,
+  with SETXFRQ at 1:16, 1:8, 1:4, 1:2 and 1:1.  The program measures; it predicts nothing.  No gate assumes any rate
+  faster than the + leg's 1:16.  A value no source states is printed and never gated on.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-208  engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:264)
+    EF-057, EF-105, EF-143, EF-228, EF-267, EF-323, EF-372, EF-374
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md: the debugger's
+              cogs, a stopped cog's pins, FIFO and block moves, the 32-pin lane order, the narrower captures, a
+              command's length, the clock of sample 0, when a captured byte lands
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; CSV = engineering/ingestion/
+              sources/p2-instructions-csv/P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+    No F-, G- or E- id names this item.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS
+    NO-LOSS-TO-1:1     every edge in place at every rate: this capture kept one sample per clock for 1,024 samples.
+    LOSS-AT 1:N        every edge in place at every slower rate; at 1:N every run has a capture with longs missing,
+                       a command of the wrong length, or a lasting shift begun inside it; no faster rate is clean:
+                       the highest rate is the one before 1:N.  The kind of loss is printed by count.
+    INCONCLUSIVE       at the first rate that is not clean the runs differ in kind (clean, loss, another fault): the
+                       highest rate stays open above the last clean one.
+    MATCHES-NONE       no pre-registered outcome: a faster rate is clean above a loss; or the first rate not clean has
+                       no such evidence of loss, only edges off their place, a lane at a wrong level, a lane row not
+                       seen, or a write past the end.  Edges off their place may be moved edges or slips of a kind the
+                       X rule (below) does not name; the printed values are the finding.
+    NO VERDICT         a leg or a control failed, or an engine did not report: the rig, not the chip, is in
+                       question.  Suspect the measurement first.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-38" title line on;
+                       the loader's own "Cog0  INIT" lines come before it): no line of this report is trusted; run
+                       it again.
+    A result holds for this board, 200 MHz, pin group %000, 1,024 samples, and a cog that does nothing else.
+
+  THE STIMULUS AND THE LANES
+    P4  smart pin %00101, one transition per 64 clocks (SD:3987-3997), running before the capture starts and past its
+        end.  Its own lane reads its smart-pin flag, not its level (SD:3706): low until the transitions are complete.
+    P5  no smart pin, A = relative -1 (SD:3743, :3767): its lane is P4's level.
+    P6  no smart pin, A = relative -2 (SD:3742): the same level by another route.
+    P7  a plain pin held low: the null lane.
+    Lane n is pin n (SD:1445; EF-228).  Lanes 0 to 3 and 8 to 31 are captured with the rest and are masked: no test,
+    count or class reads them.
+
+  ONE CAPTURE  (one cog; every clock from P4's DIRH to XINIT is fixed: no hub instruction lies between)
+        fill the buffer, read the fill back, set the pins, WRFAST #0, DIRH P4, WAITX, WYPIN, WAITX, WAITX #ph,
+        GETCT, XINIT, WAITXFI, GETCT, WAITX, streamer stopped, pins released, check
+    ph = 0..63 moves the samples one clock at a time across P4's 64-clock grid.  5 rates x 64 phases, in 3 fresh cogs.
+    The buffer is 1,024 longs, one spare long and 16 guard longs.
+
+  WHOLE CAPTURE WRITTEN  (a short or late FIFO write cannot read as success)
+    Before every capture all 1,041 longs are filled with $A5A5_A5A5 and read back.  The fill has lane 7 high, and P7
+    is held low, so a long whose lane 7 is low was written by this capture and one whose lane 7 is high was not.
+    A clean capture has 1,024 written longs, the last one included, and every long after them still the fill.  The
+    buffer is read 2,000 clocks after XFI (EF-374: at 1:128 a byte had landed 64 clocks after its sample), through an
+    RDFAST that first waits for the WRFAST to finish (SD:3041); a long not in hub RAM by then counts as not written.
+    1,024 samples are far more than the FIFO's 19 stages (SD:3015, cogs + 11): one that fell behind by a single long
+    in every 53 would overflow inside the capture.
+
+  THE CHECKER  (one PASM routine; the captures, the slip rows and the model all go through it)
+    Written longs, guard longs changed, XFI's clock, samples where P5's lane differs from P6's, samples where P4's
+    lane is high; and P5's edges from sample 1 on: the first edge's index and direction, every interval not equal to
+    64/N samples, the last edge, and a missing edge at the end.  A capture is IN PLACE when all of these hold:
+        S  1,024 longs written             G  no guard long changed
+        T  XFI 1,024 x N to 1,024 x N + 32 clocks after the GETCT before XINIT (SD:1290-1303, :1401)
+        E  every interval exactly 64/N     X  (printed beside E) a lasting shift: the first edge where P puts it, one
+           wrong interval only, and two edges or more after it still shifted.  One edge a sample early or late makes
+           no X; a SINGLE slip makes one, unless it lies before the first edge (P) or has fewer than three edges
+           after it (E).  Two slips or more make E, never X: such a rate is OTHER-FAULT unless S or T shows too
+        P  the first edge where the rate's one common offset e puts it.  P4's edges and XINIT keep one clock
+           relation (above), so one e, in clocks, must give the first edge of all 64 phases of all 3 runs
+        L  P5's and P6's lanes equal in every sample (EF-267: 0 clocks apart), P4's lane low in every sample
+    S and T together count: 1,024 rollovers ran and 1,024 longs arrived.
+    WHAT IT SEES.  One sample dropped or repeated at any index moves every later edge by one sample.  In one capture
+    that is seen unless no edge follows the slip (at 1:1 on average the last 32 samples).  The 64 phases put an edge
+    on every index at every rate, so a slip that recurs at one index is seen in at least one phase, also between two
+    edges and also before the first edge (through P).  The model (below) shows this for every index and rate.
+    WHAT IT CANNOT SEE.  A sample overwritten by its neighbour's value with no edge between the two; if it recurs at
+    one index, 1 in 64/N phases puts an edge there and shows it (as E).  A drop and a repeat between the same two
+    edges.  A fault on a masked lane alone.  A start later by the same clocks in every capture of a rate: that is in
+    e, and e is printed.  A late start in some captures only is seen (P), but not told from a slip before the first
+    edge: P alone is therefore a fault and never called a loss.
+    SAMPLE 0 is not used for edges: EF-372 found it on the later samples' grid at 1:1 in the 8-pin mode, and nothing
+    states it at the other rates.  Whether it lies on the grid is printed per rate, never gated on.
+
+  ARM C  VO-J-208
+       classes   per rate: CLEAN (all 192 captures IN PLACE and the rate's lane row seen in every run); LOSS (every
+                 run has a capture with an S, T or X fault); OTHER-FAULT (every run has faults, only P, E, G or L; or
+                 no fault, but the lane row not seen); RUNS-DIFFER (any other mix).  From 1:16 up: all CLEAN =
+                 NO-LOSS-TO-1:1; first not CLEAN = LOSS with no CLEAN rate above it = LOSS-AT; RUNS-DIFFER =
+                 INCONCLUSIVE; anything else = MATCHES-NONE.
+       + leg     1:16 is CLEAN: a sixteenth of a long per clock, where EF-267's 16-pin capture at 1:1 sustained half a
+                 long per clock.  A known good capture must read good.
+       - leg     a slip the program inserts must be seen, by the same checker, on real 1:16 captures of 1,025 samples:
+                   DROP    long k is removed and the longs after it move down (long 1,024 becomes 1,023)
+                   REPEAT  long k is written twice and the longs after it move up
+                 at k = 8 + 15 x ph, 64 places in all, every position between two edges.  The checker must report
+                 exactly one wrong interval, 3 samples (DROP) or 5 (REPEAT), at the first edge after k, and the
+                 X rule must call it a lasting shift.
+                   SHORT   a command of 1,023 rollovers: 1,023 longs written, not 1,024
+                   EMPTY   the same sequence with XINIT cancelled: 0 longs written (the fill was in place, and an
+                           earlier capture's data is not taken for this one's)
+       model     the checker on computed buffers, masked lanes random, at all five edge spacings: one drop at each k =
+                 0..1,023 with the edges on multiples of 64/N: 1,024 of 1,024 seen; one repeat at each k with the
+                 edges one sample earlier: 1,023 of 1,024 seen (a repeat of the last sample changes nothing); with no
+                 slip, nothing is reported.  Both edge positions are among the 64 phases.
+       lane row  one per rate and run: P6's A input inverted, P7 high (its fill $2525_2525 has lane 7 low), P4's
+                 transitions ending inside the capture.  1,024 longs written, P5's and P6's lanes different in every
+                 sample but at most one per edge, P4's lane high in some samples and not all.  It proves, at the same
+                 rate and on the same path, that each lane read as steady above would show a change.
+       controls  the fill read back whole before every capture; the words equal their hand-decoded values
+       sub-readings  printed, never gated: e per rate; sample 0 on the grid; XFI's clock; edge counts
+       not excluded  a cog that uses the hub during the capture (EF-143 shows the two interact); longer captures;
+                 other pin groups or clocks; streamer DAC output beside the capture; NCO rates that are no power of 2.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                         rests on                                a chip as its sources say reads
+    + leg S, G                   SD:1383, :1401, :1535; EF-267           1,024 written, 0 guard longs changed
+    + leg T                      SD:1290-1303, :1401; EF-323             16,394 (EF-323: 10 more than count x N)
+    + leg E                      SD:1288-1303, :3991                     every interval 4; 255 or 256 edges
+    + leg P                      SD:3991; CSV:253, :290 (fixed clocks)   first edge 2 to 5; one e fits 192 of 192
+    + leg L                      SD:3706, :3995; EF-267 (gate D, skew)   0 and 0
+    - leg DROP, REPEAT           arithmetic on the + leg's captures      one interval, 3 or 5, at the edge after k
+    - leg SHORT                  SD:1313, :1401                          1,023
+    - leg EMPTY                  no command given                        0
+    control, lane row at 1:16    SD:3735, :3995; EF-228, EF-267          1,024; at least 1,024 - edges; about 512
+    control, model               arithmetic                              1,024 and 1,023; 0 reports with no slip
+    control, fill                SD:3041, :3112-3118                     0 longs wrong
+    classes at 1:8 to 1:1        no source states them: open             (VO-J-208 asks this)
+
+  COVERAGE  5 rates x 64 phases x 3 runs = 960 captures; per run 128 slip rows, SHORT, EMPTY and 5 lane rows, 1,365
+    captures in all.  Model: 5 spacings x 2 slips x 1,024 places, and 10 buffers without a slip, once (no pin, no
+    clock in it).  Every leg, control and class covers every run.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row       + leg line   - leg lines             control lines     class lines
+    C    VO-J-208  988          990, 992, 994, 996      979, 998, 1000    531, 545, 608, 625, 1007
+    engine 1211 (capture 1222, slips 1286, checker 1324, model 1378); job list 415; X rule 531; lane row's judge 608
+
+  RIG  (NO WIRE; NOTHING IS NEEDED ON ANY PIN)
+    Pins P4 to P7 only.  P4 and P7 are driven, P5 and P6 never.  Every other pin is read by the capture as an input
+    and masked; none is configured or driven, so a wire fitted between P0 and P2 does not matter.  The engine releases
+    P4 to P7 (DIR low, WRPIN #0) after every capture, writes its done flag last and stops itself.  Cog 0 stops an
+    engine only when it did not report within the limit, and only the cog COGINIT returned; a stopped cog's DIR no
+    longer reaches a pin (EF-105); cog 0 then clears P4 to P7.  Locks: none.  The engine contains no debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. Nothing to fit; P4 to P7 must be free.  USB serial connected (DEBUG on P62/P63).
+       Compile: pnut-ts -d test-bv-38-capture-32.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: about 6 s: the model about 4 s, silent after its "running" line, the captures under 1 s,
+       then about 40 report lines.  Estimated from the code, not measured.  Worst case, every engine silent: about
+       11 s.  The program ends by printing its VERDICT line, then "--- end of report: N lines above ---", then after
+       100 ms "=== END ===" as its last line; it then idles.  Hang limit 30 s: no "=== END ===" by then = a hang.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.
+    5. Pins: P4, P5, P6, P7.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  RUNS            = 3                   ' fresh-cog repeats
+  RUN_WAIT_MS     = 2_000               ' an engine's limit for one run of captures (about 180 ms)
+  MODEL_WAIT_MS   = 8_000               ' and for the model (about 4 s); x 200_000 clocks stays below 2^31
+  END_WAIT_MS     = 100                 ' pause before the last line
+
+  PIN_STIM        = 4                   ' the transition output
+  PIN_M1          = 5                   ' monitor, A = relative -1
+  PIN_M2          = 6                   ' monitor, A = relative -2
+  PIN_NULL        = 7                   ' the null lane
+  PINS_ALL        = PIN_STIM | 3 << 6   ' P4..P7 as one pin field
+
+  SAMPLES         = 1024                ' longs per capture
+  GUARD           = 16                  ' longs after the spare one
+  BUF_LONGS       = SAMPLES + 1 + GUARD
+  FILL_LOW        = $A5A5_A5A5          ' lane 7 high: the fill while P7 is held low
+  FILL_HIGH       = $2525_2525          ' lane 7 low: the fill while P7 is held high
+
+  STIM_PER        = 64                  ' clocks per transition
+  PHASES          = STIM_PER            ' one capture per clock of it
+  SETTLE          = 2000                ' WAITX before a command and before a read (10 us, a design margin)
+  XFI_LIM         = 24_000              ' clocks from XINIT to the WAITXFI timeout: past 1,025 x 16
+  Y_RUN           = 600                 ' transitions: 38,400 clocks, past SETTLE + 63 + XFI_LIM
+  Y_PRE           = SETTLE / STIM_PER   ' transitions done before XINIT
+  Y_IN            = 8                   ' lane row: transitions x N inside the 16 x N of the capture
+  END_SPAN        = 32                  ' XFI lies within this many clocks past the rollovers
+
+CON ' ---- Pin and Streamer Words, and the same words decoded by hand ----
+  W_STIM          = P_TRANSITION | P_OE                         ' SD:3815, :3797
+  W_M1            = P_MINUS1_A                                  ' SD:3743
+  W_M2            = P_MINUS2_A                                  ' SD:3742
+  W_M2I           = P_MINUS2_A | P_INVERT_A                     ' the lane row's P6 (SD:3735)
+  C_32P           = X_32P_4DAC8_WFLONG | X_WRITE_ON             ' SD:1383, :1441; group %000, no DAC (SD:1421)
+  H_STIM          = $0000_004A
+  H_M1            = $7000_0000
+  H_M2            = $6000_0000
+  H_M2I           = $E000_0000
+  H_32P           = $F081_0000
+
+CON ' ---- Rates, Jobs, Results ----
+  RATES           = 5                   ' 1:16, 1:8, 1:4, 1:2, 1:1
+  N_SLOW          = 16                  ' clocks per sample at rate 0
+  SP_SLOW         = STIM_PER / N_SLOW   ' samples per edge at rate 0
+  NCO_SLOW        = $0800_0000          ' $8000_0000 / 16 (SD:1294); each rate doubles it
+
+  #0, BK_DONE, BK_PATH, BK_BUF, BK_JOBS, BK_NJ, BK_RES, BK_LONGS                ' the engine's block
+  #0, PT_CAP, PT_MODEL
+  ENGINE_DONE     = 1
+  ' one job: NCO, rollovers (0 = no command), phase, samples per edge, transitions, P6's word, P7's level, edit, its k
+  #0, JB_NCO, JB_CNT, JB_PH, JB_SP, JB_Y, JB_M2, JB_NULL, JB_KIND, JB_K, JB_LONGS
+  #0, KD_NONE, KD_DROP, KD_REP
+  ' one result: fill longs wrong, XFI's clock (-1 timed out), longs written, guard longs changed, first edge's index
+  ' and new level, wrong intervals, the first one's index and length, edges, last edge, P5 <> P6, P4 high, sample 0
+  #0, R_PRE, R_DUR, R_WR, R_GB, R_F, R_FL, R_BAD, R_BAT, R_BIV, R_ED, R_LAST, R_DIF, R_P4, R_L0, R_LONGS
+
+  J_DROP          = RATES * PHASES      ' jobs 0.. are rate x 64 + phase
+  J_REP           = J_DROP + PHASES
+  J_EMPTY         = J_REP + PHASES
+  J_SHORT         = J_EMPTY + 1
+  J_LANE          = J_SHORT + 1         ' one per rate
+  NJOBS           = J_LANE + RATES
+
+  K0              = 8                   ' slip rows: k = K0 + K_STEP x phase
+  K_STEP          = 15
+
+  #0, M_ODD, M_SEEN, M_UN, M_LONGS      ' model: reports with no slip, slips seen, first k not seen (-1 none)
+
+CON ' ---- Classes ----
+  #0, FB_S, FB_T, FB_G, FB_X, FB_P, FB_E, FB_L, FAULTS          ' a capture's faults, in the order printed
+  B_S             = 1 << FB_S
+  B_T             = 1 << FB_T
+  B_G             = 1 << FB_G
+  B_X             = 1 << FB_X
+  B_P             = 1 << FB_P
+  B_E             = 1 << FB_E
+  B_L             = 1 << FB_L
+  B_LOSS          = B_S | B_T | B_X                             ' longs missing, length wrong, a lasting shift
+  LAST_EDGES      = 2                   ' X: edges that must follow the wrong interval's own, still shifted
+  #0, RS_CLEAN, RS_LOSS, RS_SPLIT, RS_OTHER                     ' a rate's class
+  E_SPAN          = 2 * STIM_PER        ' e repeats after two transitions
+  DETAIL_MAX      = 3                   ' failing captures printed whole per rate and run
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 400
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+  HEX_DIGITS      = 8
+  HEX_BITS        = 4
+  HEX_GROUP       = 4
+  HEX_LETTERS     = 10
+
+VAR ' ---- Rig State ----
+  long  blk[BK_LONGS]
+  long  buf[BUF_LONGS]                  ' the capture buffer: samples, a spare long, the guard
+  long  jobs[NJOBS * JB_LONGS]
+  long  jobN                            ' jobs in the list
+  long  capRes[RUNS * NJOBS * R_LONGS]  ' every capture's result
+  long  mRes[RATES * 2 * M_LONGS]       ' the model's
+  long  nRuns                           ' complete runs: what is printed and classed
+  long  eOf[RATES]                      ' each rate's common offset e
+  long  eFit[RATES]                     ' captures whose first edge it gives
+  long  eTies[RATES]                    ' offsets that give as many
+  long  votes[E_SPAN]
+  byte  faultMap[RUNS * RATES * PHASES] ' each capture's B_* bits
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main() | bWords, bModel
+'' Check the words, run the model, run the captures, judge, end.
+''
+
+' Local Variables:
+' @local bWords - the composed words equal the hand-decoded ones
+' @local bModel - the model's engine reported
+
+  linePos := 0
+  lineCount := 0
+  nRuns := 0
+  say(string("=== BV-38 capture-32: VO-J-208 highest rate the 32-pin streamer capture keeps; + and - legs ==="))
+  ln_kd(string("P4 (transitions), P5, P6 (monitors), P7 (null); no wire; all other lanes masked; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  bWords := words_ok()
+  bModel := FALSE
+  if bWords
+    bModel := run_model()
+    run_captures()
+  judge(bWords, bModel)
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI words_ok() : bOk
+' Check every composed pin and streamer word against its hand-decoded value, and print them.
+'
+' @returns bOk - every word matches
+
+  bOk := W_STIM == H_STIM and W_M1 == H_M1 and W_M2 == H_M2 and W_M2I == H_M2I and C_32P == H_32P
+  ln_kh(string("WORDS: P4 "), W_STIM)
+  ln_kh(string(", P5 "), W_M1)
+  ln_kh(string(", P6 "), W_M2)
+  ln_kh(string(", P6 in the lane row "), W_M2I)
+  ln_kh(string(" ; capture "), C_32P)
+  ln_s(string(" ; all words equal the hand-decoded ones: "))
+  ln_yn(bOk)
+  ln_out()
+
+PRI start_wait(limMs) : bOk | engCog, t0, limClk
+' Start a fresh engine cog on blk and wait for its done flag; stop it, and only it, if it does not report in time.
+'
+' @param limMs - its limit
+' @returns bOk - it reported
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned
+' @local t0 - CT at the start
+' @local limClk - the limit in clocks
+
+  blk[BK_DONE] := 0
+  limClk := clkfreq / 1000 * limMs
+  engCog := coginit(COGEXEC_NEW, @en, @blk)
+  if engCog < 0
+    say(string("  (no free cog for an engine)"))
+    return FALSE
+  t0 := getct()
+  repeat until blk[BK_DONE] == ENGINE_DONE
+    if getct() - t0 > limClk
+      cogstop(engCog)
+      pinclear(PINS_ALL)
+      say(string("  (an engine did not report within its limit; cog 0 stopped it)"))
+      return FALSE
+  bOk := TRUE
+
+' ---------------------------------------------------------------- the rates and the job list
+
+PRI n_of(ri) : n
+' @param ri - rate index, 0 = 1:16
+' @returns n - clocks per sample
+
+  n := N_SLOW >> ri
+
+PRI sp_of(ri) : sp
+' @param ri - rate index
+' @returns sp - samples between two edges
+
+  sp := SP_SLOW << ri
+
+PRI k_of(ph) : k
+' @param ph - a slip row's phase
+' @returns k - the index of the sample it drops or repeats
+
+  k := K0 + K_STEP * ph
+
+PRI jb(ri, cnt, ph, yc, w2, lvl7, kind) | pJob
+' Append one job.
+'
+' @param ri - rate index
+' @param cnt - rollovers, 0 for no command
+' @param ph - clocks added before XINIT
+' @param yc - P4's transitions
+' @param w2 - P6's word
+' @param lvl7 - P7's level
+' @param kind - KD_*: the slip inserted after the capture, at k_of(ph)
+
+' Local Variables:
+' @local pJob - the job's first long
+
+  pJob := @jobs + jobN * JB_LONGS * 4
+  long[pJob][JB_NCO] := NCO_SLOW << ri
+  long[pJob][JB_CNT] := cnt
+  long[pJob][JB_PH] := ph
+  long[pJob][JB_SP] := sp_of(ri)
+  long[pJob][JB_Y] := yc
+  long[pJob][JB_M2] := w2
+  long[pJob][JB_NULL] := lvl7
+  long[pJob][JB_KIND] := kind
+  long[pJob][JB_K] := k_of(ph)
+  jobN++
+
+PRI build_jobs() | ri, ph
+' The 455 captures of one run, in J_* order.
+'
+
+' Local Variables:
+' @local ri - rate index
+' @local ph - phase
+
+  jobN := 0
+  repeat ri from 0 to RATES - 1
+    repeat ph from 0 to PHASES - 1
+      jb(ri, SAMPLES, ph, Y_RUN, W_M2, 0, KD_NONE)
+  repeat ph from 0 to PHASES - 1
+    jb(0, SAMPLES + 1, ph, Y_RUN, W_M2, 0, KD_DROP)
+  repeat ph from 0 to PHASES - 1
+    jb(0, SAMPLES + 1, ph, Y_RUN, W_M2, 0, KD_REP)
+  jb(0, 0, 0, Y_RUN, W_M2, 0, KD_NONE)                          ' EMPTY
+  jb(0, SAMPLES - 1, 0, Y_RUN, W_M2, 0, KD_NONE)                ' SHORT
+  repeat ri from 0 to RATES - 1
+    jb(ri, SAMPLES, 0, Y_PRE + Y_IN * n_of(ri), W_M2I, 1, KD_NONE)      ' the lane rows
+
+PRI run_model() : bOk
+' The checker on computed buffers, once.
+'
+' @returns bOk - its engine reported
+
+  say(string("MODEL: running (about 4 s)"))
+  blk[BK_PATH] := PT_MODEL
+  blk[BK_BUF] := @buf
+  blk[BK_RES] := @mRes
+  bOk := start_wait(MODEL_WAIT_MS)
+
+PRI run_captures() | runIdx
+' RUNS runs of the job list, a fresh cog each; nRuns counts the complete ones.
+'
+
+' Local Variables:
+' @local runIdx - run
+
+  build_jobs()
+  repeat runIdx from 0 to RUNS - 1
+    blk[BK_PATH] := PT_CAP
+    blk[BK_BUF] := @buf
+    blk[BK_JOBS] := @jobs
+    blk[BK_NJ] := jobN
+    blk[BK_RES] := @capRes + runIdx * NJOBS * R_LONGS * 4
+    if start_wait(RUN_WAIT_MS) == FALSE
+      return
+    nRuns++
+
+' ---------------------------------------------------------------- readings
+
+PRI rv(runIdx, job, f) : v
+' One field of one result.
+'
+' @param runIdx - run
+' @param job - J_* index
+' @param f - R_*
+' @returns v - the field
+
+  v := capRes[(runIdx * NJOBS + job) * R_LONGS + f]
+
+PRI first_edge(e, ri, ph) : f, fl | x, n
+' Where the offset e puts the first edge after sample 1.  e is the clock of a rising edge, sample 0's grid point at
+' phase 0 being clock 0; sample k is then at ph + k x N, and the edges repeat every 64 clocks, rising every 128.
+'
+' @param e - the offset, 0..127
+' @param ri - rate index
+' @param ph - phase
+' @returns f - the index of the first sample that reads the new level
+' @returns fl - that level
+
+' Local Variables:
+' @local x - clocks from sample 1 to the next rising edge, less 1
+' @local n - clocks per sample
+
+  n := n_of(ri)
+  x := (e - ph - n - 1) & (E_SPAN - 1)
+  fl := x < STIM_PER ? 1 : 0
+  f := 1 + ((x & (STIM_PER - 1)) + n) / n
+
+PRI fit_rate(ri) | runIdx, ph, j, f, base, d, n, best
+' Find the offset e that gives the first edge of the most captures of a rate: each capture votes for the N offsets
+' that put an edge between the two samples where it saw it.
+'
+' @param ri - rate index
+
+' Local Variables:
+' @local runIdx, ph - the capture
+' @local j - its job
+' @local f - its first edge
+' @local base - ph + N, plus 64 for a falling edge
+' @local d - clocks from sample 1 to the edge
+' @local n - clocks per sample
+' @local best - the most votes
+
+  n := n_of(ri)
+  longfill(@votes, 0, E_SPAN)
+  repeat runIdx from 0 to nRuns - 1
+    repeat ph from 0 to PHASES - 1
+      j := ri * PHASES + ph
+      f := rv(runIdx, j, R_F)
+      if f >= 2 and f <= sp_of(ri) + 1
+        base := ph + n + (rv(runIdx, j, R_FL) ? 0 : STIM_PER)
+        repeat d from (f - 2) * n + 1 to (f - 1) * n
+          votes[(base + d) & (E_SPAN - 1)]++
+  best := 0
+  repeat d from 0 to E_SPAN - 1
+    if votes[d] > best
+      best := votes[d]
+      eOf[ri] := d
+      eTies[ri] := 1
+    elseif votes[d] == best
+      eTies[ri]++
+  eFit[ri] := best
+
+PRI lasting(runIdx, j, ri, ph) : bShift | f, fl
+' A slip inside a capture: the first edge in its place, one wrong interval, and the edges after it still shifted.
+' One moved edge gives two wrong intervals, or one with fewer edges after it, or a first edge out of place.
+'
+' @param runIdx, j, ri, ph - run, job, rate index, phase
+' @returns bShift - it is one
+
+' Local Variables:
+' @local f, fl - the first edge the rate's e gives
+
+  f, fl := first_edge(eOf[ri], ri, ph)
+  bShift := rv(runIdx, j, R_BAD) == 1 and f == rv(runIdx, j, R_F) and fl == rv(runIdx, j, R_FL)
+  bShift &= rv(runIdx, j, R_LAST) - rv(runIdx, j, R_BAT) >= LAST_EDGES * sp_of(ri)
+
+PRI cap_faults(runIdx, ri, ph) : b | j, dur, f, fl
+' One capture against every clause of IN PLACE.
+'
+' @param runIdx, ri, ph - the capture
+' @returns b - B_* bits, 0 = IN PLACE
+
+' Local Variables:
+' @local j - its job
+' @local dur - XFI's clock
+' @local f, fl - the first edge the rate's e gives
+
+  j := ri * PHASES + ph
+  if rv(runIdx, j, R_WR) <> SAMPLES
+    b |= B_S
+  if rv(runIdx, j, R_GB) <> 0
+    b |= B_G
+  dur := rv(runIdx, j, R_DUR) - SAMPLES * n_of(ri)
+  if dur < 0 or dur > END_SPAN
+    b |= B_T
+  if rv(runIdx, j, R_BAD) <> 0
+    b |= B_E
+  if lasting(runIdx, j, ri, ph)
+    b |= B_X
+  f, fl := first_edge(eOf[ri], ri, ph)
+  if eFit[ri] == 0 or f <> rv(runIdx, j, R_F) or fl <> rv(runIdx, j, R_FL)
+    b |= B_P
+  if rv(runIdx, j, R_DIF) <> 0 or rv(runIdx, j, R_P4) <> 0
+    b |= B_L
+
+PRI fault_all() | runIdx, ri, ph
+' Fit every rate, then fill the fault table for the complete runs.
+'
+
+' Local Variables:
+' @local runIdx, ri, ph - the capture
+
+  repeat ri from 0 to RATES - 1
+    fit_rate(ri)
+    repeat runIdx from 0 to nRuns - 1
+      repeat ph from 0 to PHASES - 1
+        faultMap[(runIdx * RATES + ri) * PHASES + ph] := cap_faults(runIdx, ri, ph)
+
+PRI fault_of(runIdx, ri, ph) : b
+' @param runIdx, ri, ph - the capture
+' @returns b - its B_* bits
+
+  b := faultMap[(runIdx * RATES + ri) * PHASES + ph]
+
+PRI n_with(runIdx, ri, mask) : cnt | ph
+' Captures of one rate and run that have a fault in mask.
+'
+' @param runIdx - run
+' @param ri - rate index
+' @param mask - B_* bits
+' @returns cnt - captures
+
+' Local Variables:
+' @local ph - phase
+
+  repeat ph from 0 to PHASES - 1
+    if fault_of(runIdx, ri, ph) & mask
+      cnt++
+
+PRI lane_seen(ri) : bOk | runIdx, j
+' The rate's lane row showed P7's, P6's and P4's lanes changing, every run.
+'
+' @param ri - rate index
+' @returns bOk - it did
+
+' Local Variables:
+' @local runIdx - run
+' @local j - its job
+
+  bOk := TRUE
+  j := J_LANE + ri
+  repeat runIdx from 0 to nRuns - 1
+    bOk &= rv(runIdx, j, R_WR) == SAMPLES
+    bOk &= rv(runIdx, j, R_DIF) >= SAMPLES - rv(runIdx, j, R_ED) - 1    ' - 1: an edge between samples 0 and 1
+    bOk &= rv(runIdx, j, R_P4) > 0 and rv(runIdx, j, R_P4) < SAMPLES
+
+PRI rate_cls(ri) : rs | runIdx, nFault, nLoss
+' A rate's class over the three runs.
+'
+' @param ri - rate index
+' @returns rs - RS_*
+
+' Local Variables:
+' @local runIdx - run
+' @local nFault - runs with a capture not in place
+' @local nLoss - runs with a capture that has a fault of B_LOSS
+
+  nFault := nLoss := 0
+  repeat runIdx from 0 to RUNS - 1
+    if n_with(runIdx, ri, $FF) > 0
+      nFault++
+    if n_with(runIdx, ri, B_LOSS) > 0
+      nLoss++
+  if nFault == 0
+    rs := lane_seen(ri) ? RS_CLEAN : RS_OTHER
+  elseif nLoss == RUNS
+    rs := RS_LOSS
+  elseif nFault == RUNS and nLoss == 0
+    rs := RS_OTHER
+  else
+    rs := RS_SPLIT
+
+' ---------------------------------------------------------------- legs and controls
+
+PRI slip_seen(runIdx, kind, ph) : bOk | j, f, k, at, dl
+' One slip row: exactly one wrong interval, one sample short (DROP) or long (REPEAT), at the first edge after k, and
+' a lasting shift by the rule the rates are classed with (fault_all() has set e).
+'
+' @param runIdx - run
+' @param kind - KD_DROP or KD_REP
+' @param ph - its phase
+' @returns bOk - the checker reported that and nothing else
+
+' Local Variables:
+' @local j - its job
+' @local f - its first edge, before k
+' @local k - the sample dropped or repeated
+' @local at - the first edge after k in the capture as taken
+' @local dl - the move: -1 or 1
+
+  j := (kind == KD_DROP ? J_DROP : J_REP) + ph
+  dl := kind == KD_DROP ? -1 : 1
+  k := k_of(ph)
+  f := rv(runIdx, j, R_F)
+  at := f + ((k - f) / SP_SLOW + 1) * SP_SLOW
+  bOk := f >= 2 and f <= SP_SLOW + 1
+  bOk &= rv(runIdx, j, R_BAD) == 1
+  bOk &= rv(runIdx, j, R_BIV) == SP_SLOW + dl
+  bOk &= rv(runIdx, j, R_BAT) == at + dl
+  bOk &= lasting(runIdx, j, 0, ph)
+  bOk &= rv(runIdx, j, R_WR) == SAMPLES and rv(runIdx, j, R_GB) == 0
+
+PRI slips_in(runIdx, kind) : cnt | ph
+' @param runIdx - run
+' @param kind - KD_DROP or KD_REP
+' @returns cnt - slip rows seen, of 64
+
+' Local Variables:
+' @local ph - phase
+
+  repeat ph from 0 to PHASES - 1
+    if slip_seen(runIdx, kind, ph)
+      cnt++
+
+PRI slips_all(kind) : bOk | runIdx
+' @param kind - KD_DROP or KD_REP
+' @returns bOk - every slip row of every run was seen
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= slips_in(runIdx, kind) == PHASES
+
+PRI wrote_all(job, want) : bOk | runIdx
+' @param job - J_SHORT or J_EMPTY
+' @param want - the longs it must read as written
+' @returns bOk - it did, with the guard untouched, every run
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= rv(runIdx, job, R_WR) == want and rv(runIdx, job, R_GB) == 0
+
+PRI fill_ok() : bOk | runIdx, j
+' @returns bOk - the fill read back whole before every capture of every run
+
+' Local Variables:
+' @local runIdx - run
+' @local j - job
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat j from 0 to NJOBS - 1
+      bOk &= rv(runIdx, j, R_PRE) == 0
+
+PRI mv(ri, slip, f) : v
+' One field of the model's result.
+'
+' @param ri - rate index
+' @param slip - 0 a drop, 1 a repeat
+' @param f - M_*
+' @returns v - the field
+
+  v := mRes[(ri * 2 + slip) * M_LONGS + f]
+
+PRI model_ok() : bOk | ri
+' @returns bOk - the checker saw every drop and every repeat but the last sample's, and reported nothing without one
+
+' Local Variables:
+' @local ri - rate index
+
+  bOk := TRUE
+  repeat ri from 0 to RATES - 1
+    bOk &= mv(ri, 0, M_ODD) == 0 and mv(ri, 1, M_ODD) == 0
+    bOk &= mv(ri, 0, M_SEEN) == SAMPLES
+    bOk &= mv(ri, 1, M_SEEN) == SAMPLES - 1 and mv(ri, 1, M_UN) == SAMPLES - 1
+
+' ---------------------------------------------------------------- report
+
+PRI print_model() | ri, slip
+' The model's counts, one line.
+'
+
+' Local Variables:
+' @local ri - rate index
+' @local slip - 0 a drop, 1 a repeat
+
+  ln_s(string("MODEL (reports with no slip / slips seen of 1024 / first k not seen, -1 = none):"))
+  repeat ri from 0 to RATES - 1
+    ln_c(" ")
+    ln_rate(ri)
+    repeat slip from 0 to 1
+      ln_s(slip ? string(" repeat ") : string(" drop "))
+      ln_d(mv(ri, slip, M_ODD))
+      ln_kd(string("/"), mv(ri, slip, M_SEEN))
+      ln_kd(string("/"), mv(ri, slip, M_UN))
+    ln_s(string(" ;"))
+  ln_out()
+
+PRI ln_rate(ri)
+' Append a rate as 1:N.
+'
+' @param ri - rate index
+
+  ln_kd(string("1:"), n_of(ri))
+
+PRI ln_range(pKey, ri, f) | runIdx, ph, v, lo, hi
+' Append a key and the least and greatest value of one field over a rate's captures.
+'
+' @param pKey - the key text
+' @param ri - rate index
+' @param f - R_*
+
+' Local Variables:
+' @local runIdx, ph - the capture
+' @local v - its value
+' @local lo, hi - the extremes
+
+  lo := POSX
+  hi := NEGX
+  repeat runIdx from 0 to nRuns - 1
+    repeat ph from 0 to PHASES - 1
+      v := rv(runIdx, ri * PHASES + ph, f)
+      lo <#= v
+      hi #>= v
+  ln_kd(pKey, lo)
+  ln_kd(string(".."), hi)
+
+PRI on_grid(ri) : cnt | runIdx, ph
+' Captures of a rate whose sample 0 reads the level its place on the later samples' grid gives.
+'
+' @param ri - rate index
+' @returns cnt - captures
+
+' Local Variables:
+' @local runIdx, ph - the capture
+
+  repeat runIdx from 0 to nRuns - 1
+    repeat ph from 0 to PHASES - 1
+      if rv(runIdx, ri * PHASES + ph, R_L0) == (((ph - eOf[ri]) & (E_SPAN - 1)) < STIM_PER ? 1 : 0)
+        cnt++
+
+PRI print_rate(ri) | runIdx, ph, j, lvl
+' One rate: its counts, its sub-readings, the first edge of every phase of run 1, and any failing captures.
+'
+' @param ri - rate index
+
+' Local Variables:
+' @local runIdx, ph - the capture
+' @local j - its job
+' @local lvl - the first edge's new level
+
+  ln_s(string("RATE "))
+  ln_rate(ri)
+  ln_kd(string(", an edge every "), sp_of(ri))
+  ln_s(string(" samples: in place of 64, per run:"))
+  repeat runIdx from 0 to nRuns - 1
+    ln_kd(string(" "), PHASES - n_with(runIdx, ri, $FF))
+  ln_range(string(" ; longs written "), ri, R_WR)
+  ln_range(string(" ; XFI at "), ri, R_DUR)
+  ln_range(string(" ; edges "), ri, R_ED)
+  ln_kd(string(" ; e "), eOf[ri])
+  ln_kd(string(" fits "), eFit[ri])
+  ln_kd(string(" of "), nRuns * PHASES)
+  ln_kd(string(" (offsets that fit as many: "), eTies[ri])
+  ln_kd(string(") ; sample 0 on the grid in "), on_grid(ri))
+  ln_out()
+  ln_s(string("    first edge's sample at ph 0..63, run 1 (- = falling):"))
+  repeat ph from 0 to PHASES - 1
+    j := ri * PHASES + ph
+    lvl := rv(0, j, R_FL)
+    ln_kd(string(" "), lvl ? rv(0, j, R_F) : -rv(0, j, R_F))
+  ln_out()
+  ln_s(string("    lane row (longs written, P5 <> P6, P4 high, edges), per run:"))
+  repeat runIdx from 0 to nRuns - 1
+    j := J_LANE + ri
+    ln_kd(string(" | "), rv(runIdx, j, R_WR))
+    ln_kd(string(" "), rv(runIdx, j, R_DIF))
+    ln_kd(string(" "), rv(runIdx, j, R_P4))
+    ln_kd(string(" "), rv(runIdx, j, R_ED))
+  ln_s(string(" -> each lane's change seen: "))
+  ln_yn(lane_seen(ri))
+  ln_out()
+  repeat runIdx from 0 to nRuns - 1
+    if n_with(runIdx, ri, $FF)
+      print_faults(runIdx, ri)
+
+PRI print_faults(runIdx, ri) | ph, i, b, j, shown
+' A rate and run with captures not in place: one letter per phase, then the first few whole.
+'
+' @param runIdx - run
+' @param ri - rate index
+
+' Local Variables:
+' @local ph - phase
+' @local i - fault bit
+' @local b - a capture's faults
+' @local j - its job
+' @local shown - captures printed whole
+
+  ln_kd(string("    run "), runIdx + 1)
+  ln_s(string(" by ph, first fault of S T G X P E L (. = in place): "))
+  repeat ph from 0 to PHASES - 1
+    b := fault_of(runIdx, ri, ph)
+    if b == 0
+      ln_c(".")
+    else
+      i := 0
+      repeat until (b >> i) & 1
+        i++
+      ln_c(fault_ch(i))
+  ln_s(string(" ;"))
+  ln_faults(runIdx, ri)
+  ln_out()
+  shown := 0
+  repeat ph from 0 to PHASES - 1
+    b := fault_of(runIdx, ri, ph)
+    if b and shown < DETAIL_MAX
+      shown++
+      j := ri * PHASES + ph
+      ln_kd(string("      ph "), ph)
+      ln_c(" ")
+      repeat i from 0 to FAULTS - 1
+        if (b >> i) & 1
+          ln_c(fault_ch(i))
+      ln_kd(string(": written "), rv(runIdx, j, R_WR))
+      ln_kd(string(" guard changed "), rv(runIdx, j, R_GB))
+      ln_kd(string(" XFI at "), rv(runIdx, j, R_DUR))
+      ln_kd(string(" ; first edge "), rv(runIdx, j, R_F))
+      ln_kd(string(" last "), rv(runIdx, j, R_LAST))
+      ln_kd(string(" edges "), rv(runIdx, j, R_ED))
+      ln_kd(string(" ; wrong intervals "), rv(runIdx, j, R_BAD))
+      ln_kd(string(", the first "), rv(runIdx, j, R_BIV))
+      ln_kd(string(" at sample "), rv(runIdx, j, R_BAT))
+      ln_kd(string(" ; P5 <> P6 "), rv(runIdx, j, R_DIF))
+      ln_kd(string(" P4 high "), rv(runIdx, j, R_P4))
+      ln_out()
+
+PRI fault_ch(i) : ch
+' @param i - FB_*
+' @returns ch - its letter
+
+  ch := lookupz(i: "S", "T", "G", "X", "P", "E", "L")
+
+PRI ln_faults(runIdx, ri) | i
+' Append how many captures of a rate and run have each fault.
+'
+' @param runIdx - run
+' @param ri - rate index
+
+' Local Variables:
+' @local i - fault bit
+
+  repeat i from 0 to FAULTS - 1
+    ln_c(" ")
+    ln_c(fault_ch(i))
+    ln_kd(string(" "), n_with(runIdx, ri, 1 << i))
+
+PRI print_legs() | runIdx, kind, j
+' The - leg rows' raw values.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local kind - KD_DROP or KD_REP
+' @local j - job
+
+  repeat kind from KD_DROP to KD_REP
+    ln_s(kind == KD_DROP ? string("DROP") : string("REPEAT"))
+    ln_s(string(" at 1:16, slips seen of 64, per run:"))
+    repeat runIdx from 0 to nRuns - 1
+      ln_kd(string(" "), slips_in(runIdx, kind))
+    j := (kind == KD_DROP ? J_DROP : J_REP) + 1
+    ln_kd(string(" ; run 1 ph 1: k "), k_of(1))
+    ln_kd(string(", wrong intervals "), rv(0, j, R_BAD))
+    ln_kd(string(", the first "), rv(0, j, R_BIV))
+    ln_kd(string(" at sample "), rv(0, j, R_BAT))
+    ln_kd(string(", first edge "), rv(0, j, R_F))
+    ln_out()
+  ln_s(string("SHORT and EMPTY at 1:16, longs written / XFI at (-1 = none), per run:"))
+  repeat runIdx from 0 to nRuns - 1
+    ln_kd(string(" "), rv(runIdx, J_SHORT, R_WR))
+    ln_kd(string("/"), rv(runIdx, J_SHORT, R_DUR))
+  ln_s(string(" ;"))
+  repeat runIdx from 0 to nRuns - 1
+    ln_kd(string(" "), rv(runIdx, J_EMPTY, R_WR))
+    ln_kd(string("/"), rv(runIdx, J_EMPTY, R_DUR))
+  ln_out()
+
+PRI judge(bWords, bModel) | ri, bLegs
+' Print what was measured, judge the legs and controls, and give the verdict.
+'
+' @param bWords - the composed words are right
+' @param bModel - the model's engine reported
+
+' Local Variables:
+' @local ri - rate index
+' @local bLegs - every leg and control held
+
+  if bModel
+    print_model()
+  if nRuns > 0
+    fault_all()
+    repeat ri from 0 to RATES - 1
+      print_rate(ri)
+    print_legs()
+  if not bWords or not bModel or nRuns < RUNS
+    verdict_of(string("VO-J-208"))
+    if not bWords
+      say(string("NO VERDICT - a composed word is wrong; nothing was run"))
+    else
+      say(string("NO VERDICT - an engine did not report"))
+    return
+  say(string("LEGS AND CONTROLS:"))
+  bLegs := leg(rate_cls(0) == RS_CLEAN, {
+}   string("+ leg: at 1:16 every capture in place, 64 phases, every run, and its lane row seen (EF-267, EF-228)"))
+  bLegs &= leg(slips_all(KD_DROP), {
+}   string("- leg: a dropped sample seen as one interval of 3 at the next edge, 64 places, every run"))
+  bLegs &= leg(slips_all(KD_REP), {
+}   string("- leg: a repeated sample seen as one interval of 5 at the next edge, 64 places, every run"))
+  bLegs &= leg(wrote_all(J_SHORT, SAMPLES - 1), {
+}   string("- leg: a command one rollover short read as 1023 longs written, every run"))
+  bLegs &= leg(wrote_all(J_EMPTY, 0), {
+}   string("- leg: with no command 0 longs read as written, every run"))
+  bLegs &= leg(model_ok(), {
+}   string("control: model, 1024 of 1024 drops and 1023 of 1024 repeats seen at every rate, none reported without"))
+  bLegs &= leg(fill_ok(), {
+}   string("control: the fill read back whole before every capture, every run"))
+  if not bLegs
+    verdict_of(string("VO-J-208"))
+    say(string("NO VERDICT - a leg or a control failed (lines above)"))
+    return
+  verdict()
+
+PRI verdict() | ri, rs, bad, runIdx, bAbove
+' Print the VERDICT line from the five rates' classes; 1:16 is CLEAN here (the + leg).
+'
+
+' Local Variables:
+' @local ri - rate index
+' @local rs - the class of the first rate that is not CLEAN
+' @local bad - that rate
+' @local runIdx - run
+' @local bAbove - a faster rate than it is CLEAN
+
+  ln_s(string("RATE CLASSES:"))
+  bad := RATES
+  bAbove := FALSE
+  repeat ri from 0 to RATES - 1
+    ln_c(" ")
+    ln_rate(ri)
+    ln_c(" ")
+    ln_s(lookupz(rate_cls(ri): string("CLEAN"), string("LOSS"), string("RUNS-DIFFER"), string("OTHER-FAULT")))
+    if rate_cls(ri) == RS_CLEAN
+      if bad < RATES
+        bAbove := TRUE
+    elseif bad == RATES
+      bad := ri
+  ln_out()
+  verdict_of(string("VO-J-208"))
+  if bad == RATES
+    say(string("NO-LOSS-TO-1:1 (every edge in place at every rate, 1024 samples, 64 phases, every run)"))
+    return
+  rs := rate_cls(bad)
+  if rs == RS_SPLIT
+    ln_s(string("INCONCLUSIVE (the runs differ in kind, clean, loss or another fault, at "))
+  elseif rs == RS_LOSS and not bAbove
+    ln_s(string("LOSS-AT "))
+    ln_rate(bad)
+    ln_s(string(" (longs missing S, length wrong T or a lasting shift X, in every run, at "))
+  else
+    ln_s(string("MATCHES-NONE ("))
+    ln_s(bAbove ? string("a faster rate is clean above ") : {
+}     string("no S, T or X fault, but edges off their place, another fault or its lane row not seen, at "))
+  ln_rate(bad)
+  ln_s(string(") ; highest rate with every edge in place below it "))
+  ln_rate(bad - 1)
+  ln_s(string(" ; faults there per run:"))
+  repeat runIdx from 0 to RUNS - 1
+    ln_s(string(" |"))
+    ln_faults(runIdx, bad)
+  ln_out()
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no accepted reading answers the row):"))
+  ln_s(string("  VO-J-208: NO-LOSS-TO-1:1 (every edge in place at 1:16, 1:8, 1:4, 1:2 and 1:1) | LOSS-AT 1:N (the "))
+  say(string("highest rate is the one before it) | INCONCLUSIVE (the runs differ) | MATCHES-NONE"))
+  ln_s(string("    + leg the same capture at 1:16; - leg one sample dropped, repeated, missing at the end, and no "))
+  say(string("command, each seen by the same checker; else NO VERDICT"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append yes or no.
+'
+' @param bVal - the condition
+
+  ln_s(bVal ? string("yes") : string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+DAT ' ---- the engine: the captures of one run, or the model; cog execution, PTRA = @blk; pins P4 to P7 only ----
+                org     0
+en              rdlong  e_buf, ptra[BK_BUF]
+                rdlong  e_jp, ptra[BK_JOBS]
+                rdlong  e_nj, ptra[BK_NJ]
+                rdlong  e_res, ptra[BK_RES]
+                rdlong  e_t, ptra[BK_PATH]
+                cmp     e_t, #PT_MODEL          wz
+        if_z    jmp     #m_start
+                xinit   #0, #0                          ' streamer stopped (SD:1405)
+                call    #e_free
+
+' one capture
+e_job           setq    #JB_LONGS - 1
+                rdlong  j_nco, e_jp
+                add     e_jp, #JB_LONGS * 4
+
+                mov     e_fill, e_flow                  ' the fill has lane 7 at the level P7 will not have
+                testb   j_null, #0              wc
+        if_c    mov     e_fill, e_fhigh
+                wrfast  #0, e_buf
+                rep     #1, e_nall
+                wflong  e_fill
+                rdfast  #0, e_buf                       ' waits for the WRFAST to finish (SD:3041)
+                mov     q_pre, #0
+                mov     e_n, e_nall
+e_pre           rflong  e_t
+                cmp     e_t, e_fill             wz
+        if_nz   add     q_pre, #1
+                djnz    e_n, #e_pre
+
+                testb   j_null, #0              wc
+                outc    #PIN_NULL
+                dirh    #PIN_NULL
+                wrpin   e_m1, #PIN_M1                   ' the monitors: DIR stays low
+                wrpin   j_m2, #PIN_M2
+                wrpin   #W_STIM, #PIN_STIM              ' configured in reset (SD:3854)
+                wxpin   #STIM_PER, #PIN_STIM
+                setxfrq j_nco
+                wrfast  #0, e_buf
+                mov     e_cmd, e_c32
+                or      e_cmd, j_cnt
+                cmp     j_cnt, #0               wz      ' Z: no command on this row
+                pollxfi
+                dirh    #PIN_STIM                       ' its 64-clock grid starts here (SD:3991)
+                waitx   ##SETTLE
+                wypin   j_y, #PIN_STIM
+                waitx   ##SETTLE
+                waitx   j_ph
+                getct   e_t0
+        if_nz   xinit   e_cmd, #0
+                mov     e_t, e_t0
+                add     e_t, ##XFI_LIM
+                setq    e_t                             ' WAITXFI's timeout (CSV:322)
+                waitxfi                         wc
+                getct   q_dur
+                sub     q_dur, e_t0
+        if_c    neg     q_dur, #1                       ' timed out
+                waitx   ##SETTLE                        ' the last longs land (SD:3120 gives 20 clocks)
+                xinit   #0, #0
+                call    #e_free
+
+' the guard: every long from 1,024 on, or from the row's count when that is more, must still be the fill
+                mov     e_k, j_cnt
+                fge     e_k, e_1024
+                mov     e_n, e_nall
+                sub     e_n, e_k
+                shl     e_k, #2
+                add     e_k, e_buf
+                rdfast  #0, e_k                         ' waits for the WRFAST to finish (SD:3041)
+                mov     q_gb, #0
+e_gd            rflong  e_t
+                cmp     e_t, e_fill             wz
+        if_nz   add     q_gb, #1
+                djnz    e_n, #e_gd
+
+' the slip rows: long k dropped, or written twice
+                cmp     j_kind, #KD_DROP        wz
+        if_nz   jmp     #e_rep
+                mov     ptrb, j_k
+                shl     ptrb, #2
+                add     ptrb, e_buf
+                mov     e_n, e_1024
+                sub     e_n, j_k
+e_dl            rdlong  e_t, ptrb[1]                    ' long 1,024, the spare sample, becomes 1,023
+                wrlong  e_t, ptrb++
+                djnz    e_n, #e_dl
+e_rep           cmp     j_kind, #KD_REP         wz
+        if_nz   jmp     #e_judge
+                mov     ptrb, e_1024
+                sub     ptrb, #1
+                mov     e_n, ptrb
+                sub     e_n, j_k
+                shl     ptrb, #2
+                add     ptrb, e_buf
+e_rl            rdlong  e_t, ptrb[-1]
+                wrlong  e_t, ptrb--
+                djnz    e_n, #e_rl
+
+e_judge         call    #c_check
+                setq    #R_LONGS - 1
+                wrlong  q_pre, e_res
+                add     e_res, #R_LONGS * 4
+                djnz    e_nj, #e_job
+
+e_done          call    #e_free
+                wrlong  #ENGINE_DONE, ptra[BK_DONE]     ' done -- always the last write
+                cogid   e_t
+                cogstop e_t
+
+e_free          dirl    #PINS_ALL                       ' P4..P7 released, normal mode (SD:3862)
+                wrpin   #0, #PINS_ALL
+        _ret_   outl    #PINS_ALL
+
+' the checker: buf's 1,024 samples against j_sp samples per edge and P7's level j_null; only lanes 4 to 7 are tested
+c_check         rdfast  #0, e_buf
+                mov     q_wr, #0
+                mov     q_f, #0
+                mov     q_fl, #0
+                mov     q_bad, #0
+                mov     q_bat, #0
+                mov     q_biv, #0
+                mov     q_ed, #0
+                mov     q_last, #0
+                mov     q_dif, #0
+                mov     q_p4, #0
+                mov     c_i, #0
+c_next          rflong  c_v
+                testb   c_v, #PIN_NULL          wc
+                testb   j_null, #0              xorc
+        if_nc   add     q_wr, #1                        ' lane 7 at P7's level: written
+                testb   c_v, #PIN_STIM          wc
+        if_c    add     q_p4, #1
+                testb   c_v, #PIN_M2            wc
+                testb   c_v, #PIN_M1            xorc
+        if_c    add     q_dif, #1
+                testb   c_v, #PIN_M1            wc
+                wrc     c_v                             ' P5's lane from here on
+                cmp     c_i, #1                 wcz
+        if_c    mov     q_l0, c_v                       ' sample 0: recorded only
+        if_be   mov     c_pv, c_v                       ' sample 1: the level the first edge leaves
+                cmp     c_v, c_pv               wz
+        if_z    jmp     #c_same
+                mov     c_pv, c_v
+                add     q_ed, #1
+                cmp     q_ed, #1                wz
+        if_z    mov     q_f, c_i
+        if_z    mov     q_fl, c_v
+        if_z    jmp     #c_edge
+                mov     c_t, c_i
+                sub     c_t, q_last
+                cmp     c_t, j_sp               wz
+        if_nz   call    #c_wrong
+c_edge          mov     q_last, c_i
+c_same          add     c_i, #1
+                cmp     c_i, e_1024             wz
+        if_nz   jmp     #c_next
+                mov     c_t, e_1024                     ' more than j_sp samples from the last edge on: one is missing
+                sub     c_t, q_last
+                cmp     j_sp, c_t               wc
+        if_nc   ret
+c_wrong         add     q_bad, #1
+                cmp     q_bad, #1               wz
+        if_z    mov     q_bat, c_i
+        if_z    mov     q_biv, c_t
+                ret
+
+' the model: at each spacing, one drop at every k with the edges on multiples of the spacing, then one repeat at
+' every k with the edges one sample earlier; before each, the same buffer with no slip
+m_start         mov     j_null, #0
+                mov     m_lg, #2                        ' log2 of the spacing: 4, 8, 16, 32, 64 samples
+m_rate          mov     m_kd, #0                        ' 0 a drop, 1 a repeat
+m_kind          mov     j_sp, #1
+                shl     j_sp, m_lg
+                mov     m_f, j_sp
+                sub     m_f, m_kd                       ' the first edge with no slip
+                cmp     m_kd, #0                wz
+        if_z    mov     m_dl, #1                        ' after a drop, sample n is n + 1; after a repeat, n - 1
+        if_nz   neg     m_dl, #1
+                mov     m_lim, e_1024
+                call    #m_fill
+                call    #c_check
+                mov     g_odd, q_bad
+                add     g_odd, q_dif
+                add     g_odd, q_p4
+                cmp     q_f, m_f                wz
+        if_nz   add     g_odd, #1
+                cmp     q_wr, e_1024            wz
+        if_nz   add     g_odd, #1
+                mov     g_seen, #0
+                neg     g_un, #1
+                mov     m_k, #0
+m_slip          mov     m_lim, m_k
+                add     m_lim, m_kd
+                call    #m_fill
+                call    #c_check
+                cmp     q_f, m_f                wz
+        if_z    cmp     q_bad, #0               wz
+        if_nz   add     g_seen, #1
+        if_nz   jmp     #m_nk
+                testb   g_un, #31               wc
+        if_c    mov     g_un, m_k                       ' the first k not seen
+m_nk            add     m_k, #1
+                cmp     m_k, e_1024             wz
+        if_nz   jmp     #m_slip
+                setq    #M_LONGS - 1
+                wrlong  g_odd, e_res
+                add     e_res, #M_LONGS * 4
+                add     m_kd, #1
+                cmp     m_kd, #2                wz
+        if_nz   jmp     #m_kind
+                add     m_lg, #1
+                cmp     m_lg, #2 + RATES        wz
+        if_nz   jmp     #m_rate
+                jmp     #e_done
+
+' one computed buffer: samples from m_lim on are moved by m_dl; lanes 5 and 6 the level, 4 and 7 low, the rest random
+m_fill          wrfast  #0, e_buf
+                mov     c_i, #0
+m_one           mov     c_t, c_i
+                cmp     c_i, m_lim              wc
+        if_nc   add     c_t, m_dl
+                add     c_t, m_kd
+                shr     c_t, m_lg
+                testb   c_t, #0                 wc
+                getrnd  c_v
+                andn    c_v, #$F0
+                muxc    c_v, #1 << PIN_M1 | 1 << PIN_M2
+                wflong  c_v
+                add     c_i, #1
+                cmp     c_i, e_1024             wz
+        if_nz   jmp     #m_one
+                ret
+
+e_1024          long    SAMPLES
+e_nall          long    BUF_LONGS
+e_flow          long    FILL_LOW
+e_fhigh         long    FILL_HIGH
+e_m1            long    W_M1
+e_c32           long    C_32P
+
+e_buf           res     1
+e_jp            res     1
+e_nj            res     1
+e_res           res     1
+e_t             res     1
+e_t0            res     1
+e_n             res     1
+e_k             res     1
+e_fill          res     1
+e_cmd           res     1
+c_i             res     1
+c_v             res     1
+c_pv            res     1
+c_t             res     1
+m_lg            res     1
+m_kd            res     1
+m_f             res     1
+m_dl            res     1
+m_lim           res     1
+m_k             res     1
+g_odd           res     1                               ' one model result, in M_* order
+g_seen          res     1
+g_un            res     1
+j_nco           res     1                               ' one job, in JB_* order
+j_cnt           res     1
+j_ph            res     1
+j_sp            res     1
+j_y             res     1
+j_m2            res     1
+j_null          res     1
+j_kind          res     1
+j_k             res     1
+q_pre           res     1                               ' one result, in R_* order
+q_dur           res     1
+q_wr            res     1
+q_gb            res     1
+q_f             res     1
+q_fl            res     1
+q_bad           res     1
+q_bat           res     1
+q_biv           res     1
+q_ed            res     1
+q_last          res     1
+q_dif           res     1
+q_p4            res     1
+q_l0            res     1
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

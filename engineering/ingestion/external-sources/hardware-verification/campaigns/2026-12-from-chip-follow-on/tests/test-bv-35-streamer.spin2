@@ -1,0 +1,1558 @@
+'' =============================================================================
+''
+''   File....... test-bv-35-streamer.spin2
+''   Purpose.... Two streamer questions on SILICON: the level a DAC channel outputs for each data value where the
+''               mode's lane string repeats a letter (1DAC1, 1DAC2, 1DAC4), read on the bare P0 - P2 wire; and when
+''               the cog gets the clock back from an XZERO given behind a running command (no pins).
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  Arm D.  The Silicon Doc gives each streamer mode a string of letters per DAC channel, and in some modes a letter
+  repeats: 1DAC1 "aaaaaaaa" (SD:1327), 1DAC2 "babababa" (SD:1329), 1DAC4 "dcbadcba" (SD:1332).  No sentence there
+  says how to read the letters, and no accepted bench entry has read a level per data value: EF-063 streamed full
+  and zero scale only.  The concern (the row's "why"): code that streams 1-, 2- or 4-bit samples to a DAC needs the
+  level each value produces.
+  Arm X.  SD:1407 says XZERO and XCONT "wait for the prior command's last clock cycle"; SD:1311 says a one-command
+  buffer takes the second command without a wait.  EF-197 measured XCONT (2 clocks into an empty buffer behind a
+  running command; a wait when the buffer was full), and XZERO on an idle streamer only.  The concern: code that
+  keeps a stream seamless with XZERO needs to know when the cog gets the clock back.
+  The instructions and modes under test: XINIT in modes %0100, %0101 .. 1a and %0110 .. 10a with the cog DAC channel
+  brought to a pin (%TT = %01); XZERO.  The program measures; it predicts nothing.  No outcome is a hint's number; a
+  value no source states is printed and never gated on.
+
+  REGISTERS  (each versioned in this repository)
+    VO-J-207 (arm D), VO-J-211 (arm X)
+              engineering/ingestion/external-sources/hardware-verification/VERIFICATION-OPPORTUNITIES.md (:263, :267)
+    F-687     engineering/operations/P2KB-CORRECTION-FINDINGS.md: the served XZERO wording
+    EF-024, EF-057, EF-063, EF-105, EF-196, EF-197, EF-252, EF-253, EF-254, EF-323
+              engineering/ingestion/external-sources/hardware-verification/P2-EMPIRICAL-FINDINGS.md: the ADC's GIO and
+              VIO readings, the streamer-fed DAC, a stopped cog's pins, the streamer's clocks, the P0 - P2 analog path
+    Documents: SD = engineering/ingestion/sources/silicon-doc/silicon-doc-text.txt; DS = engineering/ingestion/
+              sources/p2-datasheet/p2-datasheet-text.txt; CSV = engineering/ingestion/sources/p2-instructions-csv/
+              P2 Instructions v35 - Rev B_C Silicon - Sheet1.csv (file line n).
+    E-061     engineering/ingestion/SOURCE-ERRATA.md: SD:1407's wait against SD:1311's buffer (XCONT measured, EF-197)
+    No G- id names these items.
+
+  POSSIBLE OUTCOMES AND WHAT EACH MEANS
+    a named reading    the arm's outcome, pre-registered in its block below; it settles that mode (arm D) or that
+                       buffer state (arm X) for this board, this program and the values, rate and offsets it ran.
+    OTHER              arm D: a value does not read its repeated code's level (codes printed); arm X: neither named
+                       reading.  The printed values are the finding.
+    MATCHES-NONE       arm D only: a value reads outside every level SETDACS gives, so it is no DAC code's level.
+    INCONCLUSIVE       the three runs differ, or (arm X) the row's resolution twin failed: that question stays open.
+    NO VERDICT         the arm's wire check, a leg or a control failed, or an engine did not report: the rig, not the
+                       chip, is in question.  Suspect the measurement first: the wire, then the rig.
+    LOG TAIL LOST      the line "--- end of report: N lines above ---" is missing or cut short in the log, or N
+                       differs from the report lines logged above it (counted from the "=== BV-35" title line on;
+                       the loader's own "Cog0  INIT" lines come before it): no line of this report is trusted; run
+                       it again.
+    The arms are independent: a failure in one costs the other nothing, and the program always reaches its end.
+
+  LEGS (Stephen, 2026-12-02: every bench test has a positive and a negative leg)
+    The POSITIVE leg is a case where the effect is known present and the rig must see it; the NEGATIVE leg a case
+    where it is known absent and the rig must report it absent.  Either failing makes the arm NO VERDICT.
+
+  WIRE CHECK  (before arm D and after it; digital, both legs, as EF-063's rig note asks)
+    P0 and P2 in Pin Logic, each read on its own pad by TESTP.  Through rows: W1 P0 fast high against P2's 15 kohm
+    low, P2 reads 1; W2 P0 fast low against P2's 15 kohm high, P2 reads 0; W3, W4 the same with P0 and P2 exchanged,
+    P0 read.  Pull-only rows, the far pin undriven: N1, N2 P2's own 15 kohm high, low; N3, N4 P0's.  Each read 2,000
+    clocks after setup and again 2,000 later, in 3 fresh cogs.  FOUND: 1 0 1 0 | 1 0 1 0 every time.  NOT FOUND (no
+    wire): the through rows read the pull instead, 0 1 0 1 | 1 0 1 0 (an open wire reads the OPPOSITE value, not a
+    float).  CHECK FAILED: anything else.  Not FOUND before arm D: arm D does not run.  Not FOUND after it: its
+    readings are printed and carry no verdict.  "WIRE GATE: PASSED" is printed only when both checks read FOUND.
+
+  ARM D  VO-J-207.  P0 is a 123.75 ohm DAC pin (DS:1118, EF-063's mode) on this cog's DAC channel 0 (%TT = %01, M[3:0]
+     = the cog's ID, SD:3791; P0 is a %XXXX00 pin, SD:1262), DIR high, OUT low.  P2 reads the wire with its own 1x ADC
+     (DS:1111) in its own smart mode %11000, SINC2 sampling at 4,096 clocks (SD:4257, :4264), A = its own pad's
+     bitstream, %TT = %00 so its output is off (SD:3796): EF-063's reader.  EF-252 to EF-254 metered P2 through P3;
+     P3 is not used here.  One step: streamer stopped, P2 in reset, SETDACS, P0's and P2's words, settle, then (for a
+     streamer step) XINIT and another settle; P2 released; 3 windows discarded (SD:4394), 8 summed.
+     A streamer step's SETDACS byte is $80, so the channel stands at $80 before the command and every repeated code
+     lies 8 codes or more from it: a reading of a value's level is a CHANGE from the level before it.  The command
+     runs perpetually (SD:1403) at 1 rollover per 8,192 clocks, all 32 data bits filled with the one value.  The first
+     rollover falls inside the discarded windows (they end about 14,300 clocks after XINIT) and the last summed window
+     ends at about 47,100, before the 8 copies of a 1DAC4 value (65,536 clocks; 1DAC2 and 1DAC1 have more) run out: no
+     reading rests on SD:1468's "with the last value repeating", except 4DAC8's, whose + leg would fail.
+     %dddd = %0100 puts X0 on channel 0 (SD:1425); %e = 0: no pin output.
+     One run, one fresh cog, 51 steps:
+         bracket   Z0, Z1 (P2 in Pin Logic, P0 driving low, high), G, V (P2's ADC on GIO, on VIO: DS:1108-1109)
+         ladder    SETDACS $00, $11, $22 .. $FF, then $80
+         4DAC8     $FF, $00 (EF-063's own streamer case)
+         values    1DAC1 v = 0, 1; 1DAC2 v = 0..3; 1DAC4 v = 0..15
+         repeat    SETDACS $00, $55, $AA, $FF again; then G, V again
+     The same 51 steps run again with P0 at %TT = %00 (the - leg).  3 runs of each.  A value is compared with the
+     ladder step of the SAME code in the SAME run, so neither the DAC's nor the ADC's linearity is assumed.
+     HALF = half a code = (ladder $FF - ladder $00) / 510 of the run.  A printed "code" is the ladder read back:
+     linear between two ladder steps, so nominal between them.
+       classes   per mode, every value in every run:
+                 REPEATED      every value reads, within HALF, the ladder step of the code its bits repeated across
+                               the byte give (1DAC1 v x $FF, 1DAC2 v x $55, 1DAC4 v x $11)
+                 OTHER         not that, and every value lies within the ladder's range; the codes are printed (a
+                               fractional one may be the mean of a changing level); "NO OVERRIDE" is added when every
+                               value reads the SETDACS $80 step
+                 MATCHES-NONE  a value lies more than a code outside the ladder's range
+                 INCONCLUSIVE  the runs differ in class, or a value's code moves more than one code between runs
+       + leg     SETDACS $00, $55, $AA, $FF read on the same path, in that order (each ladder step rises more than two
+                 codes, every run); and 4DAC8 $FF and $00 read the SETDACS $FF and $00 steps within HALF: the
+                 streamer reaches the pad on this path (EF-063)
+       - leg     P0 at %TT = %00, the same streamer programs: one level across every value and every SETDACS step,
+                 max - min no more than HALF of the same run's ladder (EF-063 T0; SD:3790)
+       controls  the bracket Z0 < G < mid < V < Z1 at both ends of every run and no window timed out; the $80 step
+                 between $77 and $88; the four repeated SETDACS steps within HALF of the first (no drift)
+       sub-readings  printed, never gated: the codes; the level P0 holds at %TT = %00
+       not excluded  the top-first order (D[16] = 1); the 2-DAC2, 4-DAC2, 2-DAC4, 4-DAC4 modes and the RDFAST and pin
+                 forms with the same strings; channels 1 to 3 (P1 and P3 are not used); other DAC resistances; a level
+                 that alternates faster than a 4,096-clock window reads as its mean; which data value goes out first;
+                 differences under half a code; absolute volts.
+
+  ARM X  VO-J-211.  No pin and no DAC: mode $4000 with %dddd = 0 and %e = 0 (SD:1327, :1421, :1439).  NCO $8000_0000,
+     one rollover a clock (SD:1296).  One trial, in one cog:
+         stop, settle, GETCT t0, slot 1, slot 2, WAITX #w, GETCT s0, COMMAND, WAITX #r, GETCT s1, WAITXFI, GETCT tf
+     Rows (slot 1 / slot 2 / COMMAND; XINIT 256 rollovers, filler XCONT 1,024, COMMAND 128):
+         XC-E  XINIT / NOP   / XCONT     XC-F  XINIT / XCONT / XCONT     (the + leg: buffer empty, buffer full)
+         XZ-E  XINIT / NOP   / XZERO     XZ-F  XINIT / XCONT / XZERO     (the question)
+         XZ-I  NOP   / NOP   / XZERO     NP-F  XINIT / XCONT / NOP       (the - leg: no wait is known to exist)
+     w = 0, 1, 2, 3, 60, 61, 120, 121, 200, 201: the COMMAND is issued w clocks later each time, always before the
+     first command's 256 rollovers are over (10 + w after t0, at most 211).  r = 0 and 1.  3 runs, a fresh cog each.
+       readings  took = s1 - s0 - 4 - r: the COMMAND's own clocks (a GETCT pair is 2, WAITX #r is 2 + r, CSV:284,
+                 :290).  ret = s1 - t0 - 2 - r: the clock it returned at, from t0, in the frame of EF-197's "tend".
+                 end = tf - t0: when the streamer ran out of commands.
+       classes   per buffer state (XZ-E, XZ-F), every w, r and run:
+                 RETURNS-IN-2           took = 2 at every w: no wait
+                 WAITS-FOR-PRIOR-END    took > 2 at every w, and ret within 8 clocks of XC-F's ret at the same w and
+                                        run, which is where an XCONT's wait for the first command ended (EF-197)
+                 OTHER                  anything else.  For XZ-F that includes a wait to the end of the BUFFERED
+                                        filler, the other command "prior" can mean there: ret near 1,285
+                 INCONCLUSIVE           a run differs from run 1, or the resolution twin failed on the row
+                 Beside the class, printed only: whether the streamer then ran every count given to it.
+       twins     resolution twin: r = 1 puts one more clock between the COMMAND and the closing GETCT; s1 - s0 must
+                 step exactly 1 on the same row and w, so a 2 is told from a 3 there.  Issue twin: w and w + 1 (0/1,
+                 2/3, 60/61, 120/121, 200/201); a COMMAND that does not wait takes the same clocks at both, one that
+                 waits for a fixed clock takes 1 fewer.  The usual twin pair steps 1 and 0 around a wait on an event;
+                 here the timed instruction is itself the possible wait, so the second twin tells the classes apart
+                 and is no gate.
+       + leg     XCONT reproduces EF-197: XC-E took 2 at every w; XC-F took > 2 and ret 261 +/- 2 at every w (EF-197
+                 tend 261; the 2 is a design margin for the slots round it).  It also proves, on the same ruler, that
+                 a wait would be seen where XZERO reads 2.
+       - leg     XZ-I: XZERO on an idle streamer takes 2 (EF-197); NP-F: a NOP behind the running command with the
+                 buffer full takes 2 (CSV:25).  No wait exists in either and none may be reported.
+       controls  s0 - t0 = 8 + w in every trial (the COMMAND was issued when stated, so the first command was still
+                 running); the resolution twin on the leg rows; the streamer ran its counts on the leg rows: end
+                 between the sum of the counts (XZ-I: plus w) and 32 clocks after it (SD:1296, :1313, :2182; EF-323:
+                 26 clocks for 16 rollovers), so the prior was a whole running command.
+       not excluded  other NCO rates and counts; a perpetual prior command; XZERO behind a buffered XZERO; a SETQ
+                 rate; offsets past w = 201, near the first command's end; whether the stream itself is seamless.
+
+  GATE BASIS AND GOOD-CHIP VALUES  (a value no source states is printed, never gated)
+    gate                         rests on                                a chip as its sources say reads
+    wire check                   DS:1100, :1139, :1141; EF-063's note    1 0 1 0 | 1 0 1 0
+    D bracket                    EF-024; EF-252 (P2's readings)          0 < about 11,700 < 32,768 < 54,320 < 65,536
+    D + leg, ladder rises        SD:1270-1272, :3791; DS:1118            17 codes a step, about 2,800 counts
+    D + leg, 4DAC8               EF-063; SD:1338, :1414, :1425           the $FF and $00 steps
+    D - leg, one level           EF-063 (T0 spread 1); SD:3790           spread near 0 against HALF, about 83 counts
+    D control, $80 between       SD:1270-1272                            $77 < $80 < $88
+    D control, repeats           the rig: the same code read twice       equal; EF-253 FL - MID: 188 ppm, 0.05 code
+    D classes                    no source: open                         (VO-J-207 asks this)
+    X + leg, XC-E                EF-197 (stall 2)                        2
+    X + leg, XC-F                EF-197 (tend 261)                       took 251 - w, ret 261
+    X - leg, XZ-I and NP-F       EF-197 (XZERO idle, 2); CSV:25          2 and 2
+    X control, s0 - t0           CSV:253, :284, :290; EF-197 (filler)    8 + w
+    X control, resolution twin   CSV:290                                 1
+    X control, counts ran        SD:1296, :1313, :2182; EF-196, EF-323   sum + 8 (XZ-I: sum + w + 16)
+    X classes                    no source settles it: open              (VO-J-211 asks this; SD:1407, :1311 differ)
+
+  COVERAGE  Arm D: 22 values x 3 runs at %TT = %01, each against its own run's ladder; the - leg the same 22 values
+    x 3 runs.  Arm X: 6 rows x 10 offsets x 2 twins x 3 runs = 360 trials.  Every leg, control and class: every run.
+
+  ARM TABLE  (where each leg, control and class is judged in this file)
+    arm  row       + leg line   - leg line   controls line          classes line
+    D    VO-J-207  863, 865     867          410, 869, 871, 873     609, 794
+    X    VO-J-211  1110, 1112   1114, 1116   1118, 1120, 1122       1003, 1068
+    engines: wire and DAC 1313 (wire path 1327, step 1354), XZERO 1438 (trial 1457); step table 477
+
+  RIG  (ONE BARE WIRE P0 - P2, used by arm D only; arm X uses no pin)
+    Pins P0 and P2 only.  P1 and P3 are never configured or driven.  P0 and P2 are never both driven fast: in the wire
+    rows one of them is on its 15 kohm drive or undriven, and both are released between rows; in arm D P2 never drives
+    (its output is off, SD:3796).  The wire and DAC engine releases P0 and P2 (DIR low, WRPIN #0) before it reports;
+    each engine stops its streamer, writes its done flag last and stops itself.  Cog 0 stops an engine only when it
+    did not report within the limit, and only the cog COGINIT returned; a stopped cog's DIR no longer reaches a pin
+    (EF-105).  After arm D cog 0 clears P0 and P2.  Locks: none.  No engine contains a debug().
+
+  DEBUGGER (EF-057)
+    DEBUG_COGS = %0000_0001.  Every printed line is built in a hub buffer and sent by the ONE debug() record in
+    ln_out().  Compile with pnut-ts -d.
+
+  HOW TO RUN
+    1. Fit the one bare wire: P0 to P2.  USB serial connected (DEBUG on P62/P63).
+       Compile: pnut-ts -d test-bv-35-streamer.spin2
+    2. Load to RAM with DEBUG (the campaign's bench runner, pnut-term-ts -r, naming the PropPlug).
+    3. Expected run time: under 1 s (6 DAC runs of about 13 ms, the wire checks and arm X a few ms, about 75 report
+       lines).  Estimated from the code, not measured.  Worst case, every engine silent: under 3 s.  The program ends
+       by printing its last VERDICT line, then "--- end of report: N lines above ---", then after 100 ms
+       "=== END ===" as its last line; it then idles.  Hang limit 10 s: no "=== END ===" within 10 s = a hang.
+    4. Clock: _clkfreq = 200_000_000 from the board's 20 MHz crystal; the program prints it.
+    5. Pins: P0, P2.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001          ' the debugger in cog 0 only
+
+  RUNS            = 3                   ' fresh-cog repeats
+  ENG_WAIT_MS     = 200                 ' an engine's limit (a DAC run is about 13 ms)
+  END_WAIT_MS     = 100                 ' pause before the last line
+
+  PIN_A           = 0                   ' wire end A: the DAC
+  PIN_B           = 2                   ' wire end B: the ADC
+
+  SETTLE          = 2000                ' WAITX before a read or a command (10 us, a design margin)
+  WIN_SKIP        = 3                   ' windows discarded per step (SD:4394)
+  WIN_SUM         = 8                   ' windows summed per step
+  POLL_N          = 4000                ' polls of P2's IN before a timeout: over 5 windows of 4,096 clocks
+  XW_4K           = %00_1100            ' SINC2 sampling, 4,096 clocks (SD:4264, Table 34)
+  NCO_SLOW        = $8000_0000 >> 13    ' one rollover per 8,192 clocks (a shift: "/" is signed)
+  NCO_ONE         = $8000_0000          ' one rollover per clock (SD:1296)
+
+CON ' ---- Pin and Streamer Words, and the same words decoded by hand ----
+  W_PL            = P_LOGIC_A                                   ' Pin Logic, fast drive (DS:1100, :1139)
+  W_15K           = P_HIGH_15K | P_LOW_15K                      ' Pin Logic, 15 kohm drive (DS:1141)
+  W_DAC0          = P_DAC_124R_3V                               ' %TT = %00: M[7:0] is the level (SD:3790)
+  W_DAC1          = P_DAC_124R_3V | P_CHANNEL                   ' %TT = %01: M[3:0] is the cog (SD:3791)
+  W_RDL           = P_LOGIC_A | P_ADC                           ' the reader on its own pad's logic level
+  W_RDG           = P_ADC_GIO | P_ADC                           ' the reader on GIO (DS:1108)
+  W_RDV           = P_ADC_VIO | P_ADC                           ' the reader on VIO (DS:1109)
+  W_RD1           = P_ADC_1X | P_ADC                            ' the reader on its pad, 1x (DS:1111)
+  FOREVER         = $FFFF                                       ' SD:1403
+  C_4DAC8         = X_IMM_1X32_4DAC8 | X_DACS_X_X_X_0 | FOREVER ' SD:1338, :1425
+  C_1DAC1         = X_IMM_32X1_1DAC1 | X_DACS_X_X_X_0 | FOREVER ' SD:1327
+  C_1DAC2         = X_IMM_16X2_1DAC2 | X_DACS_X_X_X_0 | FOREVER ' SD:1329
+  C_1DAC4         = X_IMM_8X4_1DAC4 | X_DACS_X_X_X_0 | FOREVER  ' SD:1332
+  H_PL            = $0000_0000
+  H_15K           = $0000_1200
+  H_DAC0          = $0016_0000
+  H_DAC1          = $0016_0040
+  H_RDL           = $0000_0030
+  H_RDG           = $0010_0030
+  H_RDV           = $0010_8030
+  H_RD1           = $0011_8030
+  H_4DAC8         = $7401_FFFF
+  H_1DAC1         = $4400_FFFF
+  H_1DAC2         = $5402_FFFF
+  H_1DAC4         = $6404_FFFF
+
+CON ' ---- Engine D: Block, Step Table, Steps ----
+  #0, DK_DONE, DK_PATH, DK_TBL, DK_N, DK_RES, DK_ID, DK_TO, DK_PRE, DK_POST, DK_LONGS
+  #0, PT_WIRE, PT_DAC
+  ENGINE_DONE     = 1
+  #0, TB_W0, TB_FL, TB_W2, TB_BG, TB_CMD, TB_S, TB_LONGS        ' one DAC step
+  ' flags: P0's OUT and DIR, P2's OUT and DIR (wire rows), read P0 (wire rows), OR the cog's ID into P0's word
+  #0, FB_O0, FB_D0, FB_O2, FB_D2, FB_RD0, FB_ID
+  F_O0            = 1 << FB_O0
+  F_D0            = 1 << FB_D0
+  F_O2            = 1 << FB_O2
+  F_D2            = 1 << FB_D2
+  F_RD0           = 1 << FB_RD0
+  F_ID            = 1 << FB_ID
+
+  LADN            = 16                  ' ladder steps: codes LADC * n
+  LADC            = $11
+  BG_CODE         = $80                 ' the SETDACS byte under every streamer step
+  #0, S_Z0, S_Z1, S_G, S_V, S_LAD
+  S_BG            = S_LAD + LADN
+  S_T1F           = S_BG + 1            ' 4DAC8 $FF, then $00
+  S_T1Z           = S_T1F + 1
+  S_M1            = S_T1Z + 1           ' 1DAC1 v = 0, 1
+  S_M2            = S_M1 + 2            ' 1DAC2 v = 0..3
+  S_M4            = S_M2 + 4            ' 1DAC4 v = 0..15
+  S_REP           = S_M4 + 16           ' SETDACS $00 $55 $AA $FF again
+  S_G2            = S_REP + 4
+  S_V2            = S_G2 + 1
+  DSTEPS          = S_V2 + 1
+  HALF_DIV        = 2 * $FF             ' half a code = ladder span / 510
+  CODE100         = LADC * 100          ' one ladder step in hundredths of a code
+  ONE_CODE        = 100                 ' one code in hundredths
+  #0, TT_01, TT_00                      ' the two rows
+  #0, MD_1, MD_2, MD_4, MODES           ' the three modes
+  #0, MC_REP, MC_OTH, MC_BG, MC_NONE    ' a mode's class in one run
+
+  WANT_THRU       = %1010_1010          ' W1 W2 W3 W4 N1 N2 N3 N4 with the wire
+  WANT_OPEN       = %0101_1010          ' the same with no wire
+  WROWS           = 8
+  #0, WS_OK, WS_MISSING, WS_FAIL
+
+CON ' ---- Engine X: Block, Rows, Classes ----
+  #0, XK_DONE, XK_RES, XK_LONGS
+  #0, XR_CE, XR_CF, XR_ZE, XR_ZF, XR_ZI, XR_NF, XROWS
+  NW              = 10                  ' issue offsets
+  #0, XF_S0, XF_DS, XF_TF, XFN          ' a trial: s0 - t0, s1 - s0, tf - t0 (-1 timed out)
+  XTRIALS         = XROWS * NW * 2
+  N_FIRST         = 256                 ' rollovers of the first command (EF-197)
+  N_FILL          = 1024                ' of the filler
+  N_TEST          = 128                 ' of the COMMAND
+  X_MODE          = $4000_0000          ' %0100, no DAC, no pin (SD:1327)
+  XFI_LIM         = 4000                ' clocks from s1 to the WAITXFI timeout
+  ISSUE0          = 8                   ' s0 - t0 at w = 0
+  RET_EF197       = 261                 ' EF-197: the third command's end, from t0
+  RET_TOL         = 2                   ' a design margin
+  END_SPAN        = 32                  ' end lies within this many clocks past the counts
+  NEAR            = 8                   ' WAITS-FOR-PRIOR-END: ret this close to XC-F's
+  #0, XC_TWO, XC_WAIT, XC_OTH, XC_SPLIT, XC_RES
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 400
+  DEC_TOP         = 1_000_000_000
+  DEC_DIGITS      = 10
+  DEC_BASE        = 10
+  HEX_DIGITS      = 8
+  HEX_BITS        = 4
+  HEX_GROUP       = 4
+  HEX_LETTERS     = 10
+
+VAR ' ---- Rig State ----
+  long  dblk[DK_LONGS]
+  long  xblk[XK_LONGS]
+  long  tbl[DSTEPS * TB_LONGS]          ' the step table
+  long  tblN                            ' steps in it
+  long  dSum[2 * RUNS * DSTEPS]         ' every step's sum, per row and run
+  long  dTo[2 * RUNS]                   ' windows that timed out
+  long  dId[2 * RUNS]                   ' the engine cog's ID
+  long  dRuns, xRuns                    ' complete runs of arm D (both rows) and arm X: what is printed
+  long  xRes[RUNS * XTRIALS * XFN]      ' every trial of arm X
+  long  mPre[RUNS], mPost[RUNS]         ' the wire check's reads
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos
+  long  lineCount                       ' report lines sent so far (the closing line states it)
+
+PUB main() | bWords
+'' Check the words, run arm D between its two wire checks, run arm X, end.
+''
+
+' Local Variables:
+' @local bWords - the composed words equal the hand-decoded ones
+
+  linePos := 0
+  lineCount := 0
+  ln_s(string("=== BV-35 streamer: VO-J-207 DAC level per data value (1DAC1, 1DAC2, 1DAC4), VO-J-211 XZERO "))
+  say(string("behind a running command; + and - legs ==="))
+  ln_kd(string("arm D: P0 (DAC), P2 (ADC), ONE bare wire P0 - P2; arm X: no pins; clkfreq "), clkfreq)
+  ln_out()
+  print_predictions()
+  bWords := words_ok()
+  arm_d(bWords)
+  arm_x()
+  finish()
+
+PRI finish()
+' The one end path.  The runner keys on the "=== END ===" line, the last line the program prints: a closing line
+' with the count of report lines before it, a pause, then the marker.
+'
+
+  ln_s(string("--- end of report: "))
+  ln_u(lineCount)
+  say(string(" lines above ---"))
+  waitms(END_WAIT_MS)
+  say(string("=== END ==="))
+  repeat
+
+PRI words_ok() : bOk
+' Check every composed pin and streamer word against its hand-decoded value, and print the words arm D turns on.
+'
+' @returns bOk - every word matches
+
+  bOk := W_PL == H_PL and W_15K == H_15K and W_DAC0 == H_DAC0 and W_DAC1 == H_DAC1
+  bOk &= W_RDL == H_RDL and W_RDG == H_RDG and W_RDV == H_RDV and W_RD1 == H_RD1
+  bOk &= C_4DAC8 == H_4DAC8 and C_1DAC1 == H_1DAC1 and C_1DAC2 == H_1DAC2 and C_1DAC4 == H_1DAC4
+  ln_kh(string("WORDS: DAC TT %01 "), W_DAC1)
+  ln_kh(string(", TT %00 "), W_DAC0)
+  ln_kh(string(", reader 1x "), W_RD1)
+  ln_kh(string(" ; 1DAC1 "), C_1DAC1)
+  ln_kh(string(", 1DAC2 "), C_1DAC2)
+  ln_kh(string(", 1DAC4 "), C_1DAC4)
+  ln_kh(string(", 4DAC8 "), C_4DAC8)
+  ln_s(string(" ; all words equal the hand-decoded ones: "))
+  ln_yn(bOk)
+  ln_out()
+
+PRI start_wait(pImg, pBlk) : bOk | engCog, t0, limClk
+' Start a fresh engine cog and wait for its done flag; stop it, and only it, if it does not report in time.
+'
+' @param pImg - its image
+' @param pBlk - its block (PTRA); the done flag is long 0
+' @returns bOk - it reported
+
+' Local Variables:
+' @local engCog - the cog COGINIT returned
+' @local t0 - CT at the start
+' @local limClk - the limit in clocks
+
+  long[pBlk] := 0
+  limClk := clkfreq / 1000 * ENG_WAIT_MS
+  engCog := coginit(COGEXEC_NEW, pImg, pBlk)
+  if engCog < 0
+    say(string("  (no free cog for an engine)"))
+    return FALSE
+  t0 := getct()
+  repeat until long[pBlk] == ENGINE_DONE
+    if getct() - t0 > limClk
+      cogstop(engCog)
+      say(string("  (an engine did not report within its limit; cog 0 stopped it)"))
+      return FALSE
+  bOk := TRUE
+
+' ---------------------------------------------------------------- arm D: the wire check
+
+PRI wire_check(pWhen) : st | runIdx, i, bThru, bOpen
+' Run the eight wire rows in RUNS fresh cogs, print them and class them.
+'
+' @param pWhen - where in the program (printed)
+' @returns st - WS_OK, WS_MISSING or WS_FAIL
+
+' Local Variables:
+' @local runIdx - run
+' @local i - row
+' @local bThru - every read is as with the wire
+' @local bOpen - every read is as without it
+
+  bThru := TRUE
+  bOpen := TRUE
+  ln_s(string("WIRE P0 - P2 ("))
+  ln_s(pWhen)
+  ln_s(string("): W1 W2 W3 W4 N1 N2 N3 N4, first / second read, per run:"))
+  repeat runIdx from 0 to RUNS - 1
+    dblk[DK_PATH] := PT_WIRE
+    dblk[DK_TBL] := @wtab
+    dblk[DK_N] := WROWS
+    if start_wait(@ed, @dblk) == FALSE
+      return WS_FAIL
+    mPre[runIdx] := dblk[DK_PRE]
+    mPost[runIdx] := dblk[DK_POST]
+    bThru &= mPre[runIdx] == WANT_THRU and mPost[runIdx] == WANT_THRU
+    bOpen &= mPre[runIdx] == WANT_OPEN and mPost[runIdx] == WANT_OPEN
+    ln_s(string(" | "))
+    repeat i from WROWS - 1 to 0
+      ln_c("0" + ((mPre[runIdx] >> i) & 1))
+    ln_c("/")
+    repeat i from WROWS - 1 to 0
+      ln_c("0" + ((mPost[runIdx] >> i) & 1))
+  if bThru
+    st := WS_OK
+    say(string(" -> FOUND (want 10101010)"))
+  elseif bOpen
+    st := WS_MISSING
+    say(string(" -> NOT FOUND: every through row reads its own pull (01011010)"))
+  else
+    st := WS_FAIL
+    say(string(" -> CHECK FAILED (want 10101010; no wire would read 01011010)"))
+
+' ---------------------------------------------------------------- arm D: the step table and the runs
+
+PRI tb(w0, fl, w2, bg, cmd, sVal) | pStep
+' Append one step.
+'
+' @param w0 - P0's word
+' @param fl - F_* flags
+' @param w2 - P2's word
+' @param bg - the SETDACS value (byte 0 is channel 0)
+' @param cmd - the streamer command, or 0 for none
+' @param sVal - its S operand
+
+' Local Variables:
+' @local pStep - the step's first long
+
+  pStep := @tbl + tblN * TB_LONGS * 4
+  long[pStep][TB_W0] := w0
+  long[pStep][TB_FL] := fl
+  long[pStep][TB_W2] := w2
+  long[pStep][TB_BG] := bg
+  long[pStep][TB_CMD] := cmd
+  long[pStep][TB_S] := sVal
+  tblN++
+
+PRI d_table(tt) | w, fl, v
+' Build the 51 steps for one row.
+'
+' @param tt - TT_01, or TT_00 (the - leg)
+
+' Local Variables:
+' @local w - P0's DAC word
+' @local fl - a DAC step's flags: DIR high, OUT low, the cog's ID in M[3:0]
+' @local v - ladder step or data value
+
+  tblN := 0
+  w := tt == TT_01 ? W_DAC1 : W_DAC0
+  fl := F_D0 | F_ID
+  tb(W_PL, F_D0, W_RDL, 0, 0, 0)                        ' Z0: P0 drives low
+  tb(W_PL, F_D0 | F_O0, W_RDL, 0, 0, 0)                 ' Z1: P0 drives high
+  tb(W_PL, 0, W_RDG, 0, 0, 0)                           ' G
+  tb(W_PL, 0, W_RDV, 0, 0, 0)                           ' V
+  repeat v from 0 to LADN - 1
+    tb(w, fl, W_RD1, v * LADC, 0, 0)                    ' the SETDACS ladder
+  tb(w, fl, W_RD1, BG_CODE, 0, 0)
+  tb(w, fl, W_RD1, BG_CODE, C_4DAC8, $FF)
+  tb(w, fl, W_RD1, BG_CODE, C_4DAC8, $00)
+  repeat v from 0 to 1
+    tb(w, fl, W_RD1, BG_CODE, C_1DAC1, v * $FFFF_FFFF)  ' 32 copies of the value
+  repeat v from 0 to 3
+    tb(w, fl, W_RD1, BG_CODE, C_1DAC2, v * $5555_5555)  ' 16 copies
+  repeat v from 0 to 15
+    tb(w, fl, W_RD1, BG_CODE, C_1DAC4, v * $1111_1111)  ' 8 copies
+  repeat v from 0 to 3
+    tb(w, fl, W_RD1, v * $55, 0, 0)                     ' four ladder steps again
+  tb(W_PL, 0, W_RDG, 0, 0, 0)
+  tb(W_PL, 0, W_RDV, 0, 0, 0)
+
+PRI d_runs() : bOk | runIdx, tt, rIdx
+' Run the %TT = %01 row and the - leg row, RUNS times each, a fresh cog per run.
+'
+' @returns bOk - every engine reported
+
+' Local Variables:
+' @local runIdx - run
+' @local tt - row
+' @local rIdx - the run's index in the result arrays
+
+  repeat runIdx from 0 to RUNS - 1
+    repeat tt from TT_01 to TT_00
+      d_table(tt)
+      rIdx := tt * RUNS + runIdx
+      dblk[DK_PATH] := PT_DAC
+      dblk[DK_TBL] := @tbl
+      dblk[DK_N] := tblN
+      dblk[DK_RES] := @dSum + rIdx * DSTEPS * 4
+      if start_wait(@ed, @dblk) == FALSE
+        return FALSE
+      dTo[rIdx] := dblk[DK_TO]
+      dId[rIdx] := dblk[DK_ID]
+    dRuns++
+  bOk := TRUE
+
+PRI ds(tt, runIdx, s) : v
+' One step's sum.
+'
+' @param tt - row
+' @param runIdx - run
+' @param s - step
+' @returns v - the sum of 8 windows
+
+  v := dSum[(tt * RUNS + runIdx) * DSTEPS + s]
+
+PRI half(runIdx) : h
+' Half a DAC code in counts, from the run's own ladder.
+'
+' @param runIdx - run
+' @returns h - counts
+
+  h := (ds(TT_01, runIdx, S_LAD + LADN - 1) - ds(TT_01, runIdx, S_LAD)) / HALF_DIV
+
+PRI code_of(runIdx, v) : c100 | i, lo, hi
+' A sum as a DAC code in hundredths, read back from the run's ladder (linear inside a ladder step; the end steps
+' are extended outside the range).
+'
+' @param runIdx - run
+' @param v - the sum
+' @returns c100 - code x 100, or -99_900 when the ladder step is flat
+
+' Local Variables:
+' @local i - the ladder step below v
+' @local lo, hi - the two ladder sums
+
+  i := 0
+  repeat while i < LADN - 2 and v >= ds(TT_01, runIdx, S_LAD + i + 1)
+    i++
+  lo := ds(TT_01, runIdx, S_LAD + i)
+  hi := ds(TT_01, runIdx, S_LAD + i + 1)
+  if hi <= lo
+    return -99_900
+  c100 := i * CODE100 + (v - lo) * CODE100 / (hi - lo)
+
+' ---------------------------------------------------------------- arm D: the modes and their classes
+
+PRI md_n(md) : n
+' @param md - MD_*
+' @returns n - its data values
+
+  n := lookupz(md: 2, 4, 16)
+
+PRI md_step(md) : s
+' @param md - MD_*
+' @returns s - the step of its value 0
+
+  s := lookupz(md: S_M1, S_M2, S_M4)
+
+PRI md_lad(md, v) : i
+' The ladder step whose code is the value's bits repeated across the byte.
+'
+' @param md - MD_*
+' @param v - the data value
+' @returns i - ladder step: 1DAC1 v x $FF, 1DAC2 v x $55, 1DAC4 v x $11
+
+  i := v * lookupz(md: 15, 5, 1)
+
+PRI md_name(md) : pName
+' @param md - MD_*
+' @returns pName - its name
+
+  pName := lookupz(md: string("1DAC1"), string("1DAC2"), string("1DAC4"))
+
+PRI md_code(md, runIdx, v) : c100
+' @param md, runIdx, v - mode, run, data value
+' @returns c100 - the code it read, in hundredths
+
+  c100 := code_of(runIdx, ds(TT_01, runIdx, md_step(md) + v))
+
+PRI md_cls(md, runIdx) : mc | v, r, h, bRep, bBg, bIn
+' A mode's class in one run.
+'
+' @param md - MD_*
+' @param runIdx - run
+' @returns mc - MC_*
+
+' Local Variables:
+' @local v - data value
+' @local r - its sum
+' @local h - half a code
+' @local bRep - every value at its repeated code's step
+' @local bBg - every value at the SETDACS $80 step
+' @local bIn - every value inside the ladder's range, with a code's margin
+
+  h := half(runIdx)
+  bRep := bBg := bIn := TRUE
+  repeat v from 0 to md_n(md) - 1
+    r := ds(TT_01, runIdx, md_step(md) + v)
+    bRep &= abs(r - ds(TT_01, runIdx, S_LAD + md_lad(md, v))) <= h
+    bBg &= abs(r - ds(TT_01, runIdx, S_BG)) <= h
+    bIn &= r >= ds(TT_01, runIdx, S_LAD) - 2 * h and r <= ds(TT_01, runIdx, S_LAD + LADN - 1) + 2 * h
+  if bRep
+    mc := MC_REP
+  elseif not bIn
+    mc := MC_NONE
+  elseif bBg
+    mc := MC_BG
+  else
+    mc := MC_OTH
+
+' ---------------------------------------------------------------- arm D: legs, controls, report
+
+PRI d_bracket() : bOk | tt, runIdx, z0, z1, mid
+' The bracket at both ends of every run of both rows, and no timeout.
+'
+' @returns bOk - Z0 < G < mid < V < Z1
+
+' Local Variables:
+' @local tt - row
+' @local runIdx - run
+' @local z0, z1, mid - the logic rails' sums and their middle
+
+  bOk := TRUE
+  repeat tt from TT_01 to TT_00
+    repeat runIdx from 0 to RUNS - 1
+      z0 := ds(tt, runIdx, S_Z0)
+      z1 := ds(tt, runIdx, S_Z1)
+      mid := (z0 + z1) / 2
+      bOk &= dTo[tt * RUNS + runIdx] == 0
+      bOk &= z0 < ds(tt, runIdx, S_G) and ds(tt, runIdx, S_G) < mid
+      bOk &= mid < ds(tt, runIdx, S_V) and ds(tt, runIdx, S_V) < z1
+      bOk &= z0 < ds(tt, runIdx, S_G2) and ds(tt, runIdx, S_G2) < mid
+      bOk &= mid < ds(tt, runIdx, S_V2) and ds(tt, runIdx, S_V2) < z1
+
+PRI d_ladder() : bOk | runIdx, i
+' Every ladder step rises by more than two codes, every run.
+'
+' @returns bOk - it holds
+
+' Local Variables:
+' @local runIdx - run
+' @local i - ladder step
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat i from 1 to LADN - 1
+      bOk &= ds(TT_01, runIdx, S_LAD + i) - ds(TT_01, runIdx, S_LAD + i - 1) > 4 * half(runIdx)
+    bOk &= half(runIdx) > 0
+
+PRI d_stream() : bOk | runIdx
+' The 4DAC8 $FF and $00 steps read the SETDACS $FF and $00 steps within half a code, every run.
+'
+' @returns bOk - it holds
+
+' Local Variables:
+' @local runIdx - run
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= abs(ds(TT_01, runIdx, S_T1F) - ds(TT_01, runIdx, S_LAD + LADN - 1)) <= half(runIdx)
+    bOk &= abs(ds(TT_01, runIdx, S_T1Z) - ds(TT_01, runIdx, S_LAD)) <= half(runIdx)
+
+PRI d_repeat() : bOk | runIdx, i
+' The $80 step lies between $77 and $88, and the four repeated steps read as they first did, every run.
+'
+' @returns bOk - it holds
+
+' Local Variables:
+' @local runIdx - run
+' @local i - repeated step
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    bOk &= ds(TT_01, runIdx, S_LAD + 7) < ds(TT_01, runIdx, S_BG)
+    bOk &= ds(TT_01, runIdx, S_BG) < ds(TT_01, runIdx, S_LAD + 8)
+    repeat i from 0 to 3
+      bOk &= abs(ds(TT_01, runIdx, S_REP + i) - ds(TT_01, runIdx, S_LAD + i * 5)) <= half(runIdx)
+
+PRI d_spread(runIdx) : lo, hi | s
+' The least and greatest sum of the - leg row over every SETDACS and streamer step.
+'
+' @param runIdx - run
+' @returns lo, hi - the two sums
+
+' Local Variables:
+' @local s - step
+
+  lo := hi := ds(TT_00, runIdx, S_LAD)
+  repeat s from S_LAD + 1 to S_REP + 3
+    lo <#= ds(TT_00, runIdx, s)
+    hi #>= ds(TT_00, runIdx, s)
+
+PRI d_one_level() : bOk | runIdx, lo, hi
+' The - leg: one level within half a code, every run.
+'
+' @returns bOk - it holds
+
+' Local Variables:
+' @local runIdx - run
+' @local lo, hi - the row's extremes
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    lo, hi := d_spread(runIdx)
+    bOk &= hi - lo <= half(runIdx)
+
+PRI d_print() | runIdx, tt, md, v, s, r, lo, hi
+' Print every sum of every complete run (dRuns, 1 or more), and each value's equivalent code.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local tt - row
+' @local md - mode
+' @local v - ladder step or data value
+' @local s - step
+' @local r - a sum
+' @local lo, hi - the - leg row's extremes
+
+  repeat runIdx from 0 to dRuns - 1
+    repeat tt from TT_01 to TT_00
+      ln_kd(string("  run "), runIdx + 1)
+      ln_s(tt == TT_01 ? string(" TT %01") : string(" TT %00"))
+      ln_kd(string(" cog "), dId[tt * RUNS + runIdx])
+      ln_kd(string(" bracket Z0 "), ds(tt, runIdx, S_Z0))
+      ln_kd(string(" G "), ds(tt, runIdx, S_G))
+      ln_kd(string(" V "), ds(tt, runIdx, S_V))
+      ln_kd(string(" Z1 "), ds(tt, runIdx, S_Z1))
+      ln_kd(string(" ; end G "), ds(tt, runIdx, S_G2))
+      ln_kd(string(" V "), ds(tt, runIdx, S_V2))
+      ln_kd(string(" ; timeouts "), dTo[tt * RUNS + runIdx])
+      ln_out()
+    ln_s(string("    SETDACS $00 $11 .. $FF:"))
+    repeat v from 0 to LADN - 1
+      ln_kd(string(" "), ds(TT_01, runIdx, S_LAD + v))
+    ln_kd(string(" ; $80: "), ds(TT_01, runIdx, S_BG))
+    ln_s(string(" ; again $00 $55 $AA $FF:"))
+    repeat v from 0 to 3
+      ln_kd(string(" "), ds(TT_01, runIdx, S_REP + v))
+    ln_kd(string(" ; 4DAC8 $FF "), ds(TT_01, runIdx, S_T1F))
+    ln_kd(string(" $00 "), ds(TT_01, runIdx, S_T1Z))
+    ln_kd(string(" ; half a code "), half(runIdx))
+    ln_out()
+    repeat md from 0 to MODES - 1
+      ln_s(string("    "))
+      ln_s(md_name(md))
+      ln_s(string(" sum/code per value:"))
+      repeat v from 0 to md_n(md) - 1
+        r := ds(TT_01, runIdx, md_step(md) + v)
+        ln_kd(string(" "), r)
+        ln_c("/")
+        ln_hund(code_of(runIdx, r))
+      ln_out()
+    lo, hi := d_spread(runIdx)
+    ln_kd(string("    TT %00 row, min "), lo)
+    ln_kd(string(" max "), hi)
+    ln_s(string(" (code "))
+    ln_hund(code_of(runIdx, lo))
+    say(string("; the pin's own level field holds the cog's ID)"))
+    ln_s(string("    TT %00 row, every step from SETDACS $00 to the last repeat:"))
+    repeat s from S_LAD to S_REP + 3
+      ln_kd(string(" "), ds(TT_00, runIdx, s))
+    ln_out()
+
+PRI d_verdict(md) | runIdx, mc, v, bSame
+' Print one mode's VERDICT line.
+'
+' @param md - MD_*
+
+' Local Variables:
+' @local runIdx - run
+' @local mc - run 1's class
+' @local v - data value
+' @local bSame - every run has it, and reads every value within a code of run 1
+
+  mc := md_cls(md, 0)
+  bSame := TRUE
+  repeat runIdx from 1 to RUNS - 1
+    bSame &= md_cls(md, runIdx) == mc
+    repeat v from 0 to md_n(md) - 1
+      bSame &= abs(md_code(md, runIdx, v) - md_code(md, 0, v)) <= ONE_CODE
+  verdict_of(string("VO-J-207"))
+  ln_s(md_name(md))
+  ln_c(" ")
+  if not bSame
+    ln_s(string("INCONCLUSIVE (the runs differ in class or by more than one code; sums above)"))
+  else
+    case mc
+      MC_REP:  ln_s(string("REPEATED (each value's bits repeated across the byte, every value, every run)"))
+      MC_BG:   ln_s(string("OTHER - NO OVERRIDE (every value reads the SETDACS $80 level)"))
+      MC_NONE: ln_s(string("MATCHES-NONE (a value reads outside every level SETDACS gives)"))
+      other:   ln_s(string("OTHER (a value does not read its repeated code's level)"))
+  ln_s(string(" ; codes in run 1, v = 0 up:"))
+  repeat v from 0 to md_n(md) - 1
+    ln_c(" ")
+    ln_hund(md_code(md, 0, v))
+  ln_out()
+
+PRI arm_d(bWords) | st0, st1, bRan, bLegs, md
+' Arm D: wire check, runs, wire check, legs and controls, verdicts.
+'
+' @param bWords - the composed words are right
+
+' Local Variables:
+' @local st0, st1 - the wire checks before and after
+' @local bRan - every engine reported
+' @local bLegs - every leg and control held
+' @local md - mode
+
+  say(string("--- arm D: VO-J-207 ---"))
+  dRuns := 0
+  st0 := wire_check(string("before arm D"))
+  st1 := WS_FAIL
+  bRan := FALSE
+  if st0 == WS_OK and bWords
+    bRan := d_runs()
+    st1 := wire_check(string("after arm D"))
+  pinclear(PIN_A)                                       ' the engine did this; it covers one cog 0 stopped
+  pinclear(PIN_B)
+  if st0 == WS_OK and st1 == WS_OK
+    say(string("WIRE GATE: PASSED - wire P0 - P2 FOUND before and after arm D"))
+  elseif st0 <> WS_OK
+    ln_s(string("WIRE GATE: FAILED - wire P0 - P2 "))
+    ln_s(st0 == WS_MISSING ? string("NOT FOUND") : string("CHECK FAILED"))
+    say(string(" before arm D, which did not run; confirm the measurement: the wire, then the rig"))
+  elseif bWords
+    say(string("WIRE GATE: FAILED - wire P0 - P2 not FOUND after arm D; confirm the wire, then the rig"))
+  else
+    say(string("WIRE GATE: FAILED - not checked after arm D, which did not run (a composed word is wrong)"))
+  if bRan or dRuns > 0
+    d_print()                                           ' the complete runs, also when a later engine was silent
+  if bRan
+    say(string("ARM D LEGS AND CONTROLS:"))
+    bLegs := leg(d_ladder(), {
+}     string("+ leg: SETDACS $00 < $55 < $AA < $FF, every ladder step up by more than 2 codes, every run (SD:1270)"))
+    bLegs &= leg(d_stream(), {
+}     string("+ leg: 4DAC8 $FF and $00 at TT %01 read the SETDACS $FF and $00 levels, every run (EF-063)"))
+    bLegs &= leg(d_one_level(), {
+}     string("- leg: at TT %00 one level across every value and SETDACS step, every run (EF-063 T0)"))
+    bLegs &= leg(d_bracket(), {
+}     string("control: Z0 < GIO < mid < VIO < Z1 at both ends of every run, no window timed out (EF-024)"))
+    bLegs &= leg(d_repeat(), {
+}     string("control: $77 < $80 < $88, and $00 $55 $AA $FF read again within half a code, every run"))
+    bLegs &= leg(st0 == WS_OK and st1 == WS_OK, string("control: the wire FOUND before and after"))
+  if not bRan or not bLegs
+    verdict_of(string("VO-J-207"))
+    if bRan
+      say(string("NO VERDICT - a leg or a control failed (lines above)"))
+    elseif st0 <> WS_OK
+      say(string("NO VERDICT - the wire is not certified; arm D did not run"))
+    elseif not bWords
+      say(string("NO VERDICT - a composed word is wrong; arm D did not run"))
+    else
+      say(string("NO VERDICT - an engine did not report"))
+    return
+  repeat md from 0 to MODES - 1
+    d_verdict(md)
+
+' ---------------------------------------------------------------- arm X: readings
+
+PRI xv(row, runIdx, wi, r, f) : v
+' One field of one trial.
+'
+' @param row - XR_*
+' @param runIdx - run
+' @param wi - offset index
+' @param r - resolution twin, 0 or 1
+' @param f - XF_*
+' @returns v - the field
+
+  v := xRes[((runIdx * XROWS + row) * NW + wi) * 2 * XFN + r * XFN + f]
+
+PRI took(row, runIdx, wi, r) : clk
+' The COMMAND's own clocks: the GETCT pair's 2 and the closing WAITX's 2 + r taken off.
+'
+' @param row, runIdx, wi, r - the trial
+' @returns clk - clocks
+
+  clk := xv(row, runIdx, wi, r, XF_DS) - 4 - r
+
+PRI ret_at(row, runIdx, wi, r) : clk
+' The clock the COMMAND returned at, from t0, as EF-197's tend.
+'
+' @param row, runIdx, wi, r - the trial
+' @returns clk - clocks from t0
+
+  clk := xv(row, runIdx, wi, r, XF_S0) + xv(row, runIdx, wi, r, XF_DS) - 2 - r
+
+PRI w_of(wi) : w
+' @param wi - offset index
+' @returns w - the issue offset
+
+  w := long[@x_wtab][wi]
+
+PRI x_sum(row) : n
+' @param row - XR_*
+' @returns n - the rollovers the row gives the streamer
+
+  n := lookupz(row: N_FIRST + N_TEST, N_FIRST + N_FILL + N_TEST, N_FIRST + N_TEST, N_FIRST + N_FILL + N_TEST, {
+}   N_TEST, N_FIRST + N_FILL)
+
+PRI x_ran(row) : bOk | runIdx, wi, r, d
+' Whether the streamer ran out of commands within END_SPAN clocks after every count given, in every trial.
+'
+' @param row - XR_*
+' @returns bOk - it did
+
+' Local Variables:
+' @local runIdx, wi, r - the trial
+' @local d - clocks past the counts
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat wi from 0 to NW - 1
+      repeat r from 0 to 1
+        d := xv(row, runIdx, wi, r, XF_TF) - x_sum(row)
+        if row == XR_ZI
+          d -= w_of(wi)                                 ' nothing runs until the COMMAND itself
+        bOk &= d >= 0 and d <= END_SPAN
+
+PRI x_took2(row) : bOk | runIdx, wi, r
+' @param row - XR_*
+' @returns bOk - the COMMAND took 2 clocks in every trial
+
+' Local Variables:
+' @local runIdx, wi, r - the trial
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat wi from 0 to NW - 1
+      repeat r from 0 to 1
+        bOk &= took(row, runIdx, wi, r) == 2
+
+PRI x_full() : bOk | runIdx, wi, r
+' @returns bOk - XC-F waited and returned at EF-197's clock in every trial
+
+' Local Variables:
+' @local runIdx, wi, r - the trial
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat wi from 0 to NW - 1
+      repeat r from 0 to 1
+        bOk &= took(XR_CF, runIdx, wi, r) > 2
+        bOk &= abs(ret_at(XR_CF, runIdx, wi, r) - RET_EF197) <= RET_TOL
+
+PRI x_twin(row) : bOk | runIdx, wi
+' The resolution twin: one more clock before the closing GETCT reads exactly one more.
+'
+' @param row - XR_*
+' @returns bOk - it did at every offset and run
+
+' Local Variables:
+' @local runIdx, wi - the trial
+
+  bOk := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat wi from 0 to NW - 1
+      bOk &= xv(row, runIdx, wi, 1, XF_DS) - xv(row, runIdx, wi, 0, XF_DS) == 1
+
+PRI x_issue() : bOk | row, runIdx, wi, r
+' @returns bOk - s0 - t0 = 8 + w in every trial of every row
+
+' Local Variables:
+' @local row, runIdx, wi, r - the trial
+
+  bOk := TRUE
+  repeat row from 0 to XROWS - 1
+    repeat runIdx from 0 to RUNS - 1
+      repeat wi from 0 to NW - 1
+        repeat r from 0 to 1
+          bOk &= xv(row, runIdx, wi, r, XF_S0) == ISSUE0 + w_of(wi)
+
+PRI x_cls(row) : xc | runIdx, wi, r, bTwo, bWait
+' An XZERO row's class.
+'
+' @param row - XR_ZE or XR_ZF
+' @returns xc - XC_*
+
+' Local Variables:
+' @local runIdx, wi, r - the trial
+' @local bTwo - it took 2 clocks everywhere
+' @local bWait - it waited everywhere, to within NEAR clocks of XC-F's return
+
+  if not x_twin(row)
+    return XC_RES
+  bTwo := bWait := TRUE
+  repeat runIdx from 0 to RUNS - 1
+    repeat wi from 0 to NW - 1
+      repeat r from 0 to 1
+        if took(row, runIdx, wi, r) <> took(row, 0, wi, r)
+          return XC_SPLIT
+        bTwo &= took(row, runIdx, wi, r) == 2
+        bWait &= took(row, runIdx, wi, r) > 2
+        bWait &= abs(ret_at(row, runIdx, wi, r) - ret_at(XR_CF, runIdx, wi, r)) <= NEAR
+  xc := bTwo ? XC_TWO : bWait ? XC_WAIT : XC_OTH
+
+' ---------------------------------------------------------------- arm X: report
+
+PRI x_name(row) : pName
+' @param row - XR_*
+' @returns pName - its name and make-up
+
+  pName := lookupz(row: string("XC-E (XCONT, buffer empty)"), string("XC-F (XCONT, buffer full) "), {
+}   string("XZ-E (XZERO, buffer empty)"), string("XZ-F (XZERO, buffer full) "), {
+}   string("XZ-I (XZERO, idle)        "), string("NP-F (NOP, buffer full)   "))
+
+PRI x_print() | row, runIdx, wi
+' Print every row and complete run (xRuns, 1 or more): the COMMAND's clocks (both twins), its
+' return clock and the streamer's end, per offset.
+'
+
+' Local Variables:
+' @local row, runIdx, wi - the trial
+
+  ln_s(string("  per w ="))
+  repeat wi from 0 to NW - 1
+    ln_kd(string(" "), w_of(wi))
+  say(string(" (r = 0 unless marked): took / ret: returned at t0 + / end: streamer ran out at t0 + (-1 = not seen)"))
+  repeat row from 0 to XROWS - 1
+    repeat runIdx from 0 to xRuns - 1
+      ln_s(string("  "))
+      ln_s(x_name(row))
+      ln_kd(string(" run "), runIdx + 1)
+      ln_s(string(": took"))
+      repeat wi from 0 to NW - 1
+        ln_kd(string(" "), took(row, runIdx, wi, 0))
+      ln_s(string(" ; took, r = 1"))
+      repeat wi from 0 to NW - 1
+        ln_kd(string(" "), took(row, runIdx, wi, 1))
+      ln_s(string(" ; ret"))
+      repeat wi from 0 to NW - 1
+        ln_kd(string(" "), ret_at(row, runIdx, wi, 0))
+      ln_s(string(" ; end"))
+      repeat wi from 0 to NW - 1
+        ln_kd(string(" "), xv(row, runIdx, wi, 0, XF_TF))
+      ln_out()
+
+PRI x_verdict(row) | xc
+' Print one buffer state's VERDICT line.
+'
+' @param row - XR_ZE or XR_ZF
+
+' Local Variables:
+' @local xc - its class
+
+  verdict_of(string("VO-J-211"))
+  ln_s(row == XR_ZE ? string("XZERO, command buffer empty: ") : string("XZERO, command buffer full: "))
+  xc := x_cls(row)
+  case xc
+    XC_TWO:   ln_s(string("RETURNS-IN-2 (no wait, at every offset, every run)"))
+    XC_WAIT:  ln_s(string("WAITS-FOR-PRIOR-END (the first command's: returned within 8 clocks of XC-F's return)"))
+    XC_SPLIT: ln_s(string("INCONCLUSIVE (the runs differ; lines above)"))
+    XC_RES:   ln_s(string("INCONCLUSIVE (the resolution twin did not step 1 on this row)"))
+    other:    ln_s(string("OTHER (neither 2 clocks nor the FIRST command's end at every offset; ret lines above)"))
+  ln_s(string(" ; the streamer then ran every count given to it: "))
+  ln_yn(x_ran(row))
+  ln_out()
+
+PRI arm_x() | runIdx, bLegs
+' Arm X: three runs, legs and controls, verdicts.  No pin.
+'
+
+' Local Variables:
+' @local runIdx - run
+' @local bLegs - every leg and control held
+
+  say(string("--- arm X: VO-J-211 ---"))
+  xRuns := 0
+  repeat runIdx from 0 to RUNS - 1
+    xblk[XK_RES] := @xRes + runIdx * XTRIALS * XFN * 4
+    if start_wait(@ex, @xblk) == FALSE
+      if xRuns > 0
+        x_print()                                       ' the complete runs
+      verdict_of(string("VO-J-211"))
+      say(string("NO VERDICT - an engine did not report"))
+      return
+    xRuns++
+  x_print()
+  say(string("ARM X LEGS AND CONTROLS:"))
+  bLegs := leg(x_took2(XR_CE), {
+}   string("+ leg: XCONT into an empty buffer behind a running XINIT took 2 at every offset, every run (EF-197)"))
+  bLegs &= leg(x_full(), {
+}   string("+ leg: XCONT with the buffer full waited, and returned at t0 + 261 +/- 2, every offset and run (EF-197)"))
+  bLegs &= leg(x_took2(XR_ZI), {
+}   string("- leg: XZERO on an idle streamer took 2, no wait reported, every offset and run (EF-197)"))
+  bLegs &= leg(x_took2(XR_NF), {
+}   string("- leg: a NOP behind the running command, buffer full, took 2, every offset and run (CSV:25)"))
+  bLegs &= leg(x_issue(), {
+}   string("control: every COMMAND was issued 8 + w after t0, inside the first command's 256 rollovers"))
+  bLegs &= leg(x_twin(XR_CE) and x_twin(XR_CF) and x_twin(XR_ZI) and x_twin(XR_NF), {
+}   string("control: the resolution twin steps exactly 1 on every leg row, offset and run"))
+  bLegs &= leg(x_ran(XR_CE) and x_ran(XR_CF) and x_ran(XR_ZI) and x_ran(XR_NF), {
+}   string("control: on every leg row the streamer ran every count given to it (EF-196, EF-323)"))
+  if not bLegs
+    verdict_of(string("VO-J-211"))
+    say(string("NO VERDICT - a leg or a control failed (lines above)"))
+    return
+  x_verdict(XR_ZE)
+  x_verdict(XR_ZF)
+
+' ---------------------------------------------------------------- pre-registered outcomes
+
+PRI print_predictions()
+' Print the outcomes fixed before the run.
+'
+
+  say(string("PRE-REGISTERED OUTCOMES (fixed before the run; no accepted reading answers either row):"))
+  ln_s(string("  VO-J-207, per mode: REPEATED (every value's bits repeated across the byte: 1DAC1 v x $FF, 1DAC2 "))
+  say(string("v x $55, 1DAC4 v x $11) | OTHER (not that; codes printed) | MATCHES-NONE | INCONCLUSIVE"))
+  ln_s(string("    + leg SETDACS $00 < $55 < $AA < $FF and 4DAC8 $FF, $00 on the same path; - leg the same "))
+  say(string("programs at TT %00: one level; the wire certified first, both legs, else NO VERDICT"))
+  ln_s(string("  VO-J-211, buffer empty and buffer full: RETURNS-IN-2 | WAITS-FOR-PRIOR-END (SD:1407) | OTHER | "))
+  say(string("INCONCLUSIVE"))
+  ln_s(string("    + leg XCONT reproduces EF-197 (2 with the buffer empty, a wait to t0 + 261 with it full); - leg "))
+  say(string("XZERO on an idle streamer 2, a NOP in the same place 2"))
+
+' ---------------------------------------------------------------- line output
+' Text lives in hub (string(...)), not in DEBUG data: each line is built in lineBuf and sent by the single
+' debug() record in ln_out().
+
+PRI ln_c(ch)
+' Append one character to the line (cut at LINE_MAX).
+'
+' @param ch - the character
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a zero-terminated hub string to the line.
+'
+' @param pStr - hub address of the string
+
+' Local Variables:
+' @local ch - the character being copied
+
+  repeat
+    ch := byte[pStr++]
+    if ch == 0
+      quit
+    ln_c(ch)
+
+PRI ln_u(numVal) | divisor, digitVal, bStarted
+' Append an unsigned decimal to the line.
+'
+' @param numVal - the number, read as unsigned
+
+' Local Variables:
+' @local divisor - the decimal place being printed
+' @local digitVal - the digit at that place
+' @local bStarted - a non-zero digit has been printed
+
+  divisor := DEC_TOP
+  bStarted := FALSE
+  repeat DEC_DIGITS
+    digitVal := numVal +/ divisor
+    if digitVal <> 0 or bStarted or divisor == 1
+      ln_c("0" + digitVal)
+      bStarted := TRUE
+    numVal := numVal +// divisor
+    divisor /= DEC_BASE
+
+PRI ln_d(numVal)
+' Append a signed decimal to the line.
+'
+' @param numVal - the number, read as signed
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal)
+
+PRI ln_hund(numVal)
+' Append hundredths as a signed decimal with two places.
+'
+' @param numVal - the number x 100
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  ln_u(numVal / 100)
+  ln_c(".")
+  ln_c("0" + numVal / 10 // 10)
+  ln_c("0" + numVal // 10)
+
+PRI ln_h(numVal) | idx, nibble
+' Append a long in hex as $XXXX_XXXX.
+'
+' @param numVal - the number
+
+' Local Variables:
+' @local idx - nibble index, 7 (top) .. 0
+' @local nibble - the nibble value
+
+  ln_c("$")
+  repeat idx from HEX_DIGITS - 1 to 0
+    nibble := (numVal >> (idx * HEX_BITS)) & $F
+    if nibble < HEX_LETTERS
+      ln_c("0" + nibble)
+    else
+      ln_c("A" + nibble - HEX_LETTERS)
+    if idx == HEX_GROUP
+      ln_c("_")
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+'
+' @param pKey - the key text
+' @param numVal - the long
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a signed decimal.
+'
+' @param pKey - the key text
+' @param numVal - the number
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_yn(bVal)
+' Append yes or no.
+'
+' @param bVal - the condition
+
+  ln_s(bVal ? string("yes") : string("no"))
+
+PRI ln_out()
+' Send the line built so far as one debug() record and start a new line.
+'
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+'
+' @param pStr - hub address of the string
+
+  ln_s(pStr)
+  ln_out()
+
+PRI verdict_of(pId)
+' Start a VERDICT line.
+'
+' @param pId - the row id
+
+  ln_s(string("VERDICT "))
+  ln_s(pId)
+  ln_s(string(": "))
+
+PRI leg(bOk, pText) : bRet
+' Print one leg or control with its result.
+'
+' @param bOk - it held
+' @param pText - its description
+' @returns bRet - bOk
+
+  ln_s(string("  "))
+  ln_s(pText)
+  if bOk
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+  bRet := bOk
+
+DAT ' ---- the wire rows: P0's word, flags, P2's word (the first three of a step's longs, TB_* order) ----
+wtab            long    W_PL,  F_O0 | F_D0 | F_D2,         W_15K        ' W1  P0 fast high, P2 15 k low
+                long    W_PL,  F_D0 | F_O2 | F_D2,         W_15K        ' W2  P0 fast low,  P2 15 k high
+                long    W_15K, F_D0 | F_O2 | F_D2 | F_RD0, W_PL         ' W3  P2 fast high, P0 15 k low
+                long    W_15K, F_O0 | F_D0 | F_D2 | F_RD0, W_PL         ' W4  P2 fast low,  P0 15 k high
+                long    W_PL,  F_O2 | F_D2,                W_15K        ' N1  P2 15 k high, P0 undriven
+                long    W_PL,  F_D2,                       W_15K        ' N2  P2 15 k low,  P0 undriven
+                long    W_15K, F_O0 | F_D0 | F_RD0,        W_PL         ' N3  P0 15 k high, P2 undriven
+                long    W_15K, F_D0 | F_RD0,               W_PL         ' N4  P0 15 k low,  P2 undriven
+
+DAT ' ---- engine D: the wire rows and the DAC steps; cog execution, PTRA = @dblk; pins P0 and P2 only ----
+                org     0
+ed              rdlong  d_path, ptra[DK_PATH]
+                rdlong  d_ptr, ptra[DK_TBL]
+                rdlong  d_n, ptra[DK_N]
+                rdlong  d_res, ptra[DK_RES]
+                cogid   d_id
+                mov     d_to, #0
+                mov     d_m0, #0
+                mov     d_m1, #0
+                xinit   #0, #0                          ' streamer stopped (SD:1405)
+                call    #d_free
+                cmp     d_path, #PT_WIRE        wz
+        if_nz   jmp     #d_step
+
+' one wire row: both pins released, the row's words, OUT, then DIR; the row's pin read twice
+d_wire          call    #d_free
+                setq    #2
+                rdlong  t_w0, d_ptr                     ' P0's word, the flags, P2's word
+                add     d_ptr, #12
+                wrpin   t_w0, #PIN_A
+                wrpin   t_w2, #PIN_B
+                testb   t_fl, #FB_O0            wc
+                outc    #PIN_A
+                testb   t_fl, #FB_O2            wc
+                outc    #PIN_B
+                testb   t_fl, #FB_D0            wc
+                dirc    #PIN_A
+                testb   t_fl, #FB_D2            wc
+                dirc    #PIN_B
+                mov     d_rp, #PIN_B
+                testb   t_fl, #FB_RD0           wc
+        if_c    mov     d_rp, #PIN_A
+                waitx   ##SETTLE
+                testp   d_rp                    wc
+                rcl     d_m0, #1                        ' W1 ends in bit 7, N4 in bit 0
+                waitx   ##SETTLE
+                testp   d_rp                    wc
+                rcl     d_m1, #1
+                djnz    d_n, #d_wire
+                jmp     #d_done
+
+' one DAC step
+d_step          setq    #TB_LONGS - 1
+                rdlong  t_w0, d_ptr
+                add     d_ptr, #TB_LONGS * 4
+                xinit   #0, #0                          ' the last step's command ends; the channel is SETDACS's
+                dirl    #PIN_B                          ' the reader in reset (SD:3854)
+                setdacs t_bg                            ' the level under the command (SD:1272)
+                testb   t_fl, #FB_ID            wc
+                mov     d_x, d_id
+                shl     d_x, #8
+        if_c    or      t_w0, d_x                       ' the cog's ID in M[3:0] (SD:3791)
+                wrpin   t_w0, #PIN_A                    ' smart-off modes only
+                testb   t_fl, #FB_O0            wc
+                outc    #PIN_A
+                testb   t_fl, #FB_D0            wc
+                dirc    #PIN_A
+                wrpin   t_w2, #PIN_B
+                wxpin   #XW_4K, #PIN_B
+                waitx   ##SETTLE
+                tjz     t_cmd, #d_read
+                setxfrq ##NCO_SLOW
+                xinit   t_cmd, t_s                      ' the held value
+                waitx   ##SETTLE
+d_read          dirh    #PIN_B
+                mov     d_cnt, #WIN_SKIP
+d_skip          call    #d_win
+                djnz    d_cnt, #d_skip
+                mov     d_sum, #0
+                mov     d_cnt, #WIN_SUM
+d_add           call    #d_win
+                add     d_sum, d_v
+                djnz    d_cnt, #d_add
+                wrlong  d_sum, d_res
+                add     d_res, #4
+                djnz    d_n, #d_step
+
+d_done          xinit   #0, #0
+                setdacs #0
+                call    #d_free
+                wrlong  d_id, ptra[DK_ID]
+                wrlong  d_to, ptra[DK_TO]
+                wrlong  d_m0, ptra[DK_PRE]
+                wrlong  d_m1, ptra[DK_POST]
+                wrlong  #ENGINE_DONE, ptra[DK_DONE]     ' done -- always the last write
+                cogid   d_x
+                cogstop d_x
+
+d_free          dirl    #PIN_A                          ' P0 and P2 released, normal mode (SD:3862)
+                dirl    #PIN_B
+                wrpin   #0, #PIN_A
+                wrpin   #0, #PIN_B
+                outl    #PIN_A
+        _ret_   outl    #PIN_B
+
+' one window of the reader: a counted poll of its IN (SD:4389), then RDPIN reads Z and acknowledges (CSV:174)
+d_win           mov     d_pl, ##POLL_N
+d_w1            testp   #PIN_B                  wc
+        if_nc   djnz    d_pl, #d_w1
+        if_nc   add     d_to, #1                        ' a timeout
+        _ret_   rdpin   d_v, #PIN_B
+
+d_path          res     1
+d_ptr           res     1
+d_n             res     1
+d_res           res     1
+d_id            res     1
+d_to            res     1
+d_m0            res     1
+d_m1            res     1
+d_rp            res     1
+d_x             res     1
+d_cnt           res     1
+d_sum           res     1
+d_v             res     1
+d_pl            res     1
+t_w0            res     1                               ' one step, in TB_* order
+t_fl            res     1
+t_w2            res     1
+t_bg            res     1
+t_cmd           res     1
+t_s             res     1
+                fit     $1F0
+
+DAT ' ---- engine X: XZERO, XCONT and NOP behind a running command; cog execution, PTRA = @xblk; no pin ----
+                org     0
+ex              rdlong  x_res, ptra[XK_RES]
+                mov     x_row, #0
+
+x_nrow          mov     x_k, x_row                      ' the row's three instructions into their slots
+                mul     x_k, #3
+                alts    x_k, #x_tab
+                mov     x_i1, 0-0
+                add     x_k, #1
+                alts    x_k, #x_tab
+                mov     x_i2, 0-0
+                add     x_k, #1
+                alts    x_k, #x_tab
+                mov     x_cmd, 0-0
+                mov     x_wi, #0
+
+x_nw            alts    x_wi, #x_wtab
+                mov     x_w, 0-0
+                mov     x_r, #0
+
+x_nr            xinit   #0, #0                          ' stop the streamer (SD:1405)
+                setxfrq ##NCO_ONE
+                waitx   #64
+                pollxfi
+                getct   x_t0
+x_i1            nop                                     ' XINIT, or NOP on the idle row
+x_i2            nop                                     ' the filler XCONT, or NOP
+                waitx   x_w
+                getct   x_s0
+x_cmd           nop                                     ' the COMMAND: XCONT, XZERO or NOP
+                waitx   x_r                             ' the resolution twin
+                getct   x_s1
+                mov     x_to, x_s1
+                add     x_to, ##XFI_LIM
+                setq    x_to                            ' WAITXFI's timeout (CSV:322)
+                waitxfi                         wc
+                getct   x_tf
+                sub     x_s1, x_s0                      ' s1 - s0
+                sub     x_s0, x_t0                      ' s0 - t0
+                sub     x_tf, x_t0                      ' tf - t0
+        if_c    neg     x_tf, #1                        ' timed out
+                mov     x_o0, x_s0
+                mov     x_o1, x_s1
+                mov     x_o2, x_tf
+                setq    #XFN - 1
+                wrlong  x_o0, x_res
+                add     x_res, #XFN * 4
+
+                add     x_r, #1
+                cmp     x_r, #2                 wz
+        if_nz   jmp     #x_nr
+                add     x_wi, #1
+                cmp     x_wi, #NW               wz
+        if_nz   jmp     #x_nw
+                add     x_row, #1
+                cmp     x_row, #XROWS           wz
+        if_nz   jmp     #x_nrow
+
+                xinit   #0, #0
+                wrlong  #ENGINE_DONE, ptra[XK_DONE]     ' done -- always the last write
+                cogid   x_k
+                cogstop x_k
+
+' slot 1, slot 2, COMMAND per row, in XR_* order (copied into the slots, never executed here)
+x_tab           xinit   x_c256, #0                      ' XC-E
+                nop
+                xcont   x_c128, #0
+                xinit   x_c256, #0                      ' XC-F
+                xcont   x_c1k, #0
+                xcont   x_c128, #0
+                xinit   x_c256, #0                      ' XZ-E
+                nop
+                xzero   x_c128, #0
+                xinit   x_c256, #0                      ' XZ-F
+                xcont   x_c1k, #0
+                xzero   x_c128, #0
+                nop                                     ' XZ-I
+                nop
+                xzero   x_c128, #0
+                xinit   x_c256, #0                      ' NP-F
+                xcont   x_c1k, #0
+                nop
+
+x_wtab          long    0, 1, 2, 3, 60, 61, 120, 121, 200, 201          ' the issue offsets w
+x_c256          long    X_MODE | N_FIRST
+x_c1k           long    X_MODE | N_FILL
+x_c128          long    X_MODE | N_TEST
+
+x_res           res     1
+x_row           res     1
+x_k             res     1
+x_wi            res     1
+x_w             res     1
+x_r             res     1
+x_t0            res     1
+x_s0            res     1
+x_s1            res     1
+x_tf            res     1
+x_to            res     1
+x_o0            res     1                               ' one trial, in XF_* order
+x_o1            res     1
+x_o2            res     1
+                fit     $1F0
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}
