@@ -1,0 +1,546 @@
+'' =============================================================================
+''
+''   File....... test-bv-39-named-cog.spin2
+''   Purpose.... COGINIT and COGSPIN on SILICON, no pins: name a cog that is ALREADY RUNNING, and name ids 8..15;
+''               what runs afterwards, what does C read, and what does Spin2 return?
+''   Authors.... Iron Sheep Productions, LLC
+''   E-mail..... stephen@ironsheep.biz
+''   Started.... Dec 2026
+''   Updated.... Dec 2026
+''
+'' =============================================================================
+
+{ WHY THIS TEST EXISTS
+
+  EF-411 named STOPPED cogs: every one started, C was 1 for odd ids when no even/odd pair was wholly free, and
+  Spin2 returned the id with that C in bit 31.  It did not name a cog that was already running, nor an id 8..15.
+  A program that names a busy cog needs to know whether the old program goes on or is replaced, and whether the
+  negative value can tell it which.
+
+  OUTCOMES, FIXED BEFORE THE RUN
+    ARM R  named cog n = 1..7, already running a beating program (it adds 1 to its own hub long for ever).  One
+           fresh set-up per call.  Calls: PASM2 COGINIT D,S WC; Spin2 COGINIT(n,...); Spin2 COGSPIN(n,...).
+           Sets of running cogs before the call (cog 0, the caller, always runs):
+             ONLY   n alone                 EVENS  2, 4, 6 and n                 ALL    1..7
+           what ran   REPLACED (the new program reports from cog n, and n's beat has stopped)
+                      KEPT     (no report within 20 ms, n's beat goes on)
+                      OTHER    (anything else: raw values on the line)
+           C          SEARCH   C is 1 exactly when the new-cog search chosen by D[0] finds nothing among the cogs
+                               running before the call: odd n, no even/odd pair wholly free; even n, no cog free.
+                               ONLY 0 for every n; EVENS 1 for odd n, 0 for even n; ALL 1 for every n.
+                      NOT-SEARCH  any other pattern: the lines are the finding.
+           Spin2      BIT31-IS-C  result = n with bit 31 = the C of the PASM2 call of the same case
+                      NOT-BIT31-IS-C  anything else.
+    ARM I  ids 9..15, then 8, D[4] = 0.  Calls: PASM2 COGINIT D,S WC; Spin2 COGINIT(id,...).
+           Sets: NONE (cog 0 only), EVENS (0, 2, 4, 6), ALL (0..7).
+           what ran   NOTHING  (no report within 20 ms, every beat goes on)
+                      ALIASED  (the new program reports from cog id - 8, whose old program has stopped; every
+                               other beat goes on)
+                      OTHER
+           C          SEARCH / NOT-SEARCH, as above with the id's low bit.
+           D and the Spin2 results are printed, never gated: no source states them.
+           If id 8 reaches cog 0 it replaces this program: after "id 8 next" the log then shows one more "Cog0  INIT"
+           line, carrying the probe address that line printed, and no END line.  That is an outcome (ALIASED to
+           cog 0).  An end after "id 8 next" without that INIT line is a hang or lost text: no reading for id 8.
+    any arm: INCONCLUSIVE when the runs differ or a set-up check failed; NO VERDICT when a leg failed.
+
+  LEGS (+ the effect is known present, - known absent)
+    + start seen, C 1    stopped cog 3, every other cog running: starts, C 1, Spin2 $8000_0003 (EF-411)
+    - C 0                stopped cog 2, every other cog running: starts, C 0, Spin2 2 (EF-411)
+    - no start seen      new cog, all eight running: C 1, D $F, no report, every beat goes on (EF-120, EF-386)
+    + beat detector      a running parker reads moving; a stopped one reads still (checked in every case)
+
+  NOT COVERED: cog 0 named on purpose; a cog naming itself; hub-exec PASM2 starts (COGSPIN sets D[5]); other sets.
+
+  RIG: no pins (P62/P63 are DEBUG's).  Only cog 0 prints; DEBUG_COGS keeps the others free of the debugger.
+  HOW TO RUN: pnut-ts -d test-bv-39-named-cog.spin2, load to RAM with DEBUG.  About 3 s.  Hang limit 30 s.
+}
+
+CON ' ---- Rig Parameters ----
+  _clkfreq        = 200_000_000
+  DEBUG_COGS      = %0000_0001
+
+  RUNS            = 3
+  ALL_COGS        = %1111_1110          ' cogs 1..7: the ones a parker may hold
+  EVEN_COGS       = %0101_0100          ' cogs 2, 4, 6
+  D_MARK          = $A5A5_5A00          ' D before a PASM2 COGINIT: D[7:4] = 0 (load, named)
+  D_NEW           = $A5A5_5A10          ' the same with D[4] = 1: any free cog
+  BIT31           = $8000_0000
+  NO_COG          = -1
+  DONE            = $600D_600D
+  REPORT_MS       = 20
+  STOP_MS         = 20
+  BEAT_US         = 50                  ' a parker beats many times in this
+  STACK_N         = 64
+  #0, SET_ONLY, SET_EVENS, SET_ALL
+  #0, F_PASM, F_COGINIT, F_COGSPIN
+  #0, W_NEW, W_OLD, W_OTHER             ' what ran: the new program / nothing new / other
+  MIXED           = 9
+
+CON ' ---- Report Parameters ----
+  LINE_MAX        = 300
+
+VAR ' ---- Rig State ----
+  long  pkGo, pkBeat[8]                 ' parkers: release flag, then one beat long per cog
+  long  prbId, prbDone                  ' the new program's report
+  long  stk[STACK_N]
+  long  callC, callDst, callR, callP      ' the last call: C, D after, Spin2 result, reporting cog
+  long  callOld, callRest               ' n's old program still beats; every other parker still beats
+  byte  rWhat[3 * 8 * 3], rC[3 * 8], rS[3 * 8]
+  byte  iWhat[3 * 8 * 2], iC[3 * 8]
+  long  bRig
+  byte  lineBuf[LINE_MAX + 1]
+  long  linePos, lineCount
+
+PUB main() | runN, setIdx, nCog, bLegs
+'' Legs, then the running cogs, then ids 9..15 and 8; three runs; then the verdicts.
+
+  bRig := TRUE
+  say(string("=== BV-39 named-cog: COGINIT and COGSPIN naming a running cog, and ids 8..15 ==="))
+  ln_kd(string("no pins; clkfreq "), clkfreq)
+  ln_out()
+  say(string("PRE-REGISTERED: R what ran REPLACED | KEPT | OTHER ; I what ran NOTHING | ALIASED | OTHER"))
+  say(string("  C SEARCH (1 when the search chosen by D[0] finds nothing) | NOT-SEARCH ; Spin2 BIT31-IS-C | NOT"))
+  bLegs := legs()
+  repeat runN from 1 to RUNS
+    ln_kd(string("--- run "), runN)
+    say(string(" ---"))
+    repeat setIdx from SET_ONLY to SET_ALL
+      repeat nCog from 1 to 7
+        r_case(runN, setIdx, nCog)
+  r_verdict(bLegs)                      ' before arm I, which may end the program
+  repeat runN from 1 to RUNS
+    ln_kd(string("--- ids, run "), runN)
+    say(string(" ---"))
+    repeat setIdx from SET_ONLY to SET_ALL
+      repeat nCog from 9 to 15
+        i_case(runN, setIdx, nCog)
+  i_verdict(bLegs, 9, 15)
+  ln_kh(string("id 8 next: ALIASED to cog 0 = a new Cog0 INIT line with probe "), @probe)
+  ln_kh(string(" and "), @prbId)
+  say(string(", then no more; an end without that line is no reading"))
+  waitms(100)
+  repeat runN from 1 to RUNS
+    repeat setIdx from SET_ONLY to SET_ALL
+      i_case(runN, setIdx, 8)
+  i_verdict(bLegs, 8, 8)
+  ln_s(string("--- end of report: "))
+  ln_d(lineCount)
+  say(string(" lines above ---"))
+  waitms(100)
+  say(string("=== END ==="))
+  repeat
+
+' ---------------------------------------------------------------- one call, freshly set up
+
+PRI one_call(mask, target, fForm, watchN) : bOk | idx
+' Free cogs 1..7, park the set, make one call, record what it did, free the cogs again.
+'
+' @param mask - cogs that run a parker before the call
+' @param target - the D operand's low bits or the Spin2 cog number
+' @param fForm - F_PASM, F_COGINIT, F_COGSPIN
+' @param watchN - the cog whose old program is watched (0: none)
+' @returns bOk - the set-up held
+
+  callC := callDst := callR := NO_COG
+  bOk := free_all()
+  pkGo := 0
+  repeat idx from 1 to 7
+    if mask & (1 << idx)
+      coginit(idx, @parker, @pkGo)
+  waitus(200)
+  repeat idx from 1 to 7
+    if beats(idx) <> ((mask & (1 << idx)) <> 0)
+      bOk := FALSE
+  prbId := NO_COG
+  prbDone := 0
+  case fForm
+    F_PASM:    callC, callDst := pasm_start(target)
+    F_COGINIT: callR := coginit(target, @probe, @prbId)
+    F_COGSPIN: callR := cogspin(target, spin_probe(), @stk)
+  callP := report()
+  callOld := watchN ? beats(watchN) : FALSE
+  callRest := TRUE
+  repeat idx from 1 to 7
+    if idx <> watchN and mask & (1 << idx)
+      callRest &= beats(idx)
+  if free_all() == FALSE
+    bOk := FALSE
+  if bOk == FALSE
+    bRig := FALSE
+    ln_s(string(" SETUP-FAILED "))
+
+PRI pasm_start(dIn) : cOut, dOut | pImg, pPtr
+' PASM2 COGINIT D,S WC from cog 0.
+
+  dOut := dIn
+  pImg := @probe
+  pPtr := @prbId
+  org
+                setq    pPtr
+                coginit dOut, pImg      wc
+                wrc     cOut
+  end
+
+PRI spin_probe()
+' COGSPIN's method: report this cog's id, then stop.
+
+  prbId := cogid()
+  prbDone := DONE
+  cogstop(cogid())
+
+PRI report() : cogN | t0
+' The cog the new program reports, once it has stopped; NO_COG when none reported in time.
+
+  t0 := getms()
+  repeat until prbDone == DONE
+    if getms() - t0 > REPORT_MS
+      return NO_COG
+  cogN := prbId
+  repeat while cogchk(cogN)
+    if getms() - t0 > REPORT_MS + STOP_MS
+      bRig := FALSE
+      ln_s(string(" PROBE-DID-NOT-STOP "))
+      return
+
+PRI beats(nCog) : bMoves | was
+' Whether a cog's parker is running: its beat changes.
+
+  was := pkBeat[nCog]
+  waitus(BEAT_US)
+  bMoves := pkBeat[nCog] <> was
+
+PRI free_all() : bOk | t0, idx
+' Release the parkers and wait until cogs 1..7 have stopped.
+
+  pkGo := 1
+  t0 := getms()
+  repeat
+    bOk := TRUE
+    repeat idx from 1 to 7
+      if cogchk(idx)
+        bOk := FALSE
+  until bOk or getms() - t0 > STOP_MS
+  if bOk == FALSE
+    repeat idx from 1 to 7
+      cogstop(idx)
+
+PRI set_mask(setIdx) : mask
+' The parked cogs of a set, before the named cog is added.
+
+  mask := lookupz(setIdx: 0, EVEN_COGS, ALL_COGS)
+
+PRI c_search(setMask, idVal) : cPred | running, idx
+' What C reads if it is the new-cog search chosen by the id's low bit, over the cogs running before the call.
+
+  running := setMask | 1
+  if idVal & 1
+    cPred := 1
+    repeat idx from 0 to 6 step 2
+      if (running >> idx) & %11 == 0
+        cPred := 0
+  else
+    cPred := running == $FF ? 1 : 0
+
+' ---------------------------------------------------------------- the cases
+
+PRI legs() : bOk
+' The known cases.
+
+  say(string("LEGS:"))
+  bOk := leg1(string("stopped cog 3, all others running"), ALL_COGS & !(1 << 3), 3, 1)
+  bOk &= leg1(string("stopped cog 2, all others running"), ALL_COGS & !(1 << 2), 2, 0)
+  one_call(ALL_COGS, D_NEW, F_PASM, 0)
+  ln_kd(string("  new cog, all running: C "), callC)
+  ln_kh(string(" D "), callDst)
+  ln_kd(string(" report "), callP)
+  ln_kd(string(" all beat on "), callRest)
+  if callC == 1 and callDst == $F and callP == NO_COG and callRest and bRig
+    say(string(" -- held"))
+  else
+    say(string(" -- FAILED"))
+    bOk := FALSE
+
+PRI leg1(pText, mask, nCog, cWant) : bOk | r
+' One stopped-cog leg: PASM2 C and D, then the Spin2 result.
+
+  one_call(mask, D_MARK | nCog, F_PASM, 0)
+  bOk := callC == cWant and callDst == nCog and callP == nCog
+  ln_s(string("  "))
+  ln_s(pText)
+  ln_kd(string(": C "), callC)
+  ln_kh(string(" D "), callDst)
+  ln_kd(string(" report "), callP)
+  one_call(mask, nCog, F_COGINIT, 0)
+  r := nCog | (cWant ? BIT31 : 0)
+  bOk &= callR == r and callP == nCog and bRig
+  ln_kh(string(" | COGINIT() "), callR)
+  ln_kd(string(" report "), callP)
+  say(bOk ? string(" -- held") : string(" -- FAILED"))
+
+PRI r_case(runN, setIdx, nCog) | mask, fForm, what, cSeen, bB31, at
+' Name a running cog by each form.
+
+  mask := set_mask(setIdx) | (1 << nCog)
+  bB31 := TRUE
+  ln_s(set_name(setIdx))
+  ln_kd(string(" running cog "), nCog)
+  repeat fForm from F_PASM to F_COGSPIN
+    one_call(mask, fForm == F_PASM ? D_MARK | nCog : nCog, fForm, nCog)
+    if callP == nCog and callOld == FALSE and callRest
+      what := W_NEW
+    elseif callP == NO_COG and callOld and callRest
+      what := W_OLD
+    else
+      what := W_OTHER
+    keep(@rWhat + (setIdx * 8 + nCog) * 3 + fForm, runN, what)
+    if fForm == F_PASM
+      cSeen := callC
+      ln_kd(string(": PASM2 C "), callC)
+      ln_kh(string(" D "), callDst)
+    else
+      ln_s(fForm == F_COGINIT ? string(" | COGINIT() ") : string(" | COGSPIN() "))
+      ln_h(callR)
+      if callR <> nCog | (cSeen ? BIT31 : 0)
+        bB31 := FALSE
+    ln_kd(string(" report "), callP)
+    ln_s(callOld ? string(" old BEATS") : string(" old stopped"))
+    if callRest == FALSE
+      ln_s(string(" ANOTHER COG STOPPED"))
+  ln_out()
+  at := setIdx * 8 + nCog
+  keep(@rC + at, runN, cSeen)
+  keep(@rS + at, runN, bB31 ? 1 : 0)
+
+PRI i_case(runN, setIdx, idVal) | mask, fForm, what, cSeen, at, bHadOld
+' Name an id 8..15 by PASM2 and by Spin2 COGINIT; cog id - 8 is the one watched.
+
+  mask := set_mask(setIdx)
+  at := setIdx * 8 + (idVal & 7)
+  ln_s(setIdx == SET_ONLY ? string("NONE ") : set_name(setIdx))
+  ln_kd(string(" id "), idVal)
+  bHadOld := (mask & (1 << (idVal & 7))) <> 0
+  repeat fForm from F_PASM to F_COGINIT
+    one_call(mask, fForm == F_PASM ? D_MARK | idVal : idVal, fForm, idVal & 7)
+    if callP == NO_COG and callRest and callOld == bHadOld
+      what := W_OLD
+    elseif callP == idVal - 8 and callRest and callOld == FALSE
+      what := W_NEW
+    else
+      what := W_OTHER
+    keep(@iWhat + at * 2 + fForm, runN, what)
+    if fForm == F_PASM
+      cSeen := callC
+      ln_kd(string(": PASM2 C "), callC)
+      ln_kh(string(" D "), callDst)
+    else
+      ln_kh(string(" | COGINIT() "), callR)
+    ln_kd(string(" report "), callP)
+    if bHadOld
+      ln_s(callOld ? string(" id-8 old BEATS") : string(" id-8 old stopped"))
+    ln_s(callRest ? string(" others beat on") : string(" ANOTHER COG STOPPED"))
+  ln_out()
+  keep(@iC + at, runN, cSeen)
+
+PRI keep(pByte, runN, val)
+' Keep a case's value: run 1 sets it, a later run that differs makes it MIXED.
+
+  if runN == 1
+    byte[pByte] := val
+  elseif byte[pByte] <> val
+    byte[pByte] := MIXED
+
+PRI set_name(setIdx) : pText
+' A set's name.
+
+  pText := lookupz(setIdx: string("ONLY "), string("EVENS"), string("ALL  "))
+
+' ---------------------------------------------------------------- verdicts
+
+PRI r_verdict(bLegs) | setIdx, nCog, fForm, nNew, nOld, nMix, bC, bS, at
+' Arm R's verdicts, over 3 sets x 7 cogs.
+
+  nNew := nOld := nMix := 0
+  bC := bS := TRUE
+  repeat setIdx from SET_ONLY to SET_ALL
+    repeat nCog from 1 to 7
+      at := setIdx * 8 + nCog
+      repeat fForm from F_PASM to F_COGSPIN
+        case rWhat[at * 3 + fForm]
+          W_NEW: nNew++
+          W_OLD: nOld++
+          MIXED: nMix++
+      if rC[at] == MIXED or rS[at] == MIXED
+        nMix++
+      if rC[at] <> c_search(set_mask(setIdx) | (1 << nCog), nCog)
+        bC := FALSE
+      if rS[at] <> 1
+        bS := FALSE
+  ln_s(string("VERDICT R, naming a running cog: "))
+  if not bLegs
+    ln_s(string("NO VERDICT (a leg failed)"))
+  elseif nMix or not bRig
+    ln_s(string("INCONCLUSIVE (runs differ or a set-up check failed)"))
+  else
+    if nNew == 63
+      ln_s(string("REPLACED"))
+    elseif nOld == 63
+      ln_s(string("KEPT"))
+    else
+      ln_s(string("OTHER"))
+    ln_kd(string(" (new program ran "), nNew)
+    ln_kd(string(", old kept "), nOld)
+    ln_s(string(", of 63) ; C "))
+    ln_s(bC ? string("SEARCH") : string("NOT-SEARCH"))
+    ln_s(bS ? string(" ; Spin2 BIT31-IS-C") : string(" ; Spin2 NOT-BIT31-IS-C"))
+  ln_out()
+
+PRI i_verdict(bLegs, idLo, idHi) | setIdx, idVal, fForm, nNew, nOld, nMix, nAll, bC, at
+' Arm I's verdict over a range of ids, 3 sets each.
+
+  nNew := nOld := nMix := nAll := 0
+  bC := TRUE
+  repeat setIdx from SET_ONLY to SET_ALL
+    repeat idVal from idLo to idHi
+      at := setIdx * 8 + (idVal & 7)
+      repeat fForm from F_PASM to F_COGINIT
+        nAll++
+        case iWhat[at * 2 + fForm]
+          W_NEW: nNew++
+          W_OLD: nOld++
+          MIXED: nMix++
+      if iC[at] == MIXED
+        nMix++
+      if iC[at] <> c_search(set_mask(setIdx), idVal)
+        bC := FALSE
+  ln_kd(string("VERDICT I, naming ids "), idLo)
+  ln_kd(string(".."), idHi)
+  ln_s(string(": "))
+  if not bLegs
+    ln_s(string("NO VERDICT (a leg failed)"))
+  elseif nMix or not bRig
+    ln_s(string("INCONCLUSIVE (runs differ or a set-up check failed)"))
+  else
+    if nOld == nAll
+      ln_s(string("NOTHING"))
+    elseif nNew == nAll
+      ln_s(string("ALIASED"))
+    else
+      ln_s(string("OTHER"))
+    ln_kd(string(" (nothing started "), nOld)
+    ln_kd(string(", cog id - 8 started "), nNew)
+    ln_kd(string(", of "), nAll)
+    ln_s(string(") ; C "))
+    ln_s(bC ? string("SEARCH") : string("NOT-SEARCH"))
+  ln_out()
+
+' ---------------------------------------------------------------- line output: one debug() record
+
+PRI ln_c(ch)
+' Append a character.
+
+  if linePos < LINE_MAX
+    lineBuf[linePos++] := ch
+
+PRI ln_s(pStr) | ch
+' Append a string.
+
+  repeat while ch := byte[pStr++]
+    ln_c(ch)
+
+PRI ln_d(numVal) | place, bOn
+' Append a signed decimal.
+
+  if numVal < 0
+    ln_c("-")
+    numVal := -numVal
+  place := 1_000_000_000
+  bOn := FALSE
+  repeat 10
+    if numVal +/ place or bOn or place == 1
+      ln_c("0" + numVal +/ place)
+      bOn := TRUE
+    numVal := numVal +// place
+    place /= 10
+
+PRI ln_h(numVal) | idx
+' Append a long as $XXXX_XXXX.
+
+  ln_c("$")
+  repeat idx from 7 to 0
+    ln_c(lookupz((numVal >> (idx * 4)) & $F: "0".."9", "A".."F"))
+    if idx == 4
+      ln_c("_")
+
+PRI ln_kd(pKey, numVal)
+' Append a key and a decimal.
+
+  ln_s(pKey)
+  ln_d(numVal)
+
+PRI ln_kh(pKey, numVal)
+' Append a key and a hex long.
+
+  ln_s(pKey)
+  ln_h(numVal)
+
+PRI ln_out()
+' Send the line.
+
+  lineBuf[linePos] := 0
+  debug(zstr_(@lineBuf))
+  linePos := 0
+  lineCount++
+
+PRI say(pStr)
+' Append a string and send the line.
+
+  ln_s(pStr)
+  ln_out()
+
+DAT ' ---- parker: PTRA = @pkGo; beats in pkBeat[own id] until pkGo is non-zero, then stops itself ----
+                org     0
+parker          cogid   pk_id
+                mov     pk_p, pk_id
+                shl     pk_p, #2
+                add     pk_p, ptra
+                add     pk_p, #4                        ' pkBeat follows pkGo
+                rdlong  pk_n, pk_p                      ' go on from the last beat: a restart never repeats it
+.beat           add     pk_n, #1
+                wrlong  pk_n, pk_p
+                rdlong  pk_f, ptra      wz
+        if_z    jmp     #.beat
+                cogstop pk_id
+
+pk_id           res     1
+pk_p            res     1
+pk_n            res     1
+pk_f            res     1
+
+DAT ' ---- probe, the new program: PTRA = @prbId; reports its own id, then stops itself ----
+                org     0
+probe           cogid   pr_id
+                wrlong  pr_id, ptra[0]
+                wrlong  ##DONE, ptra[1]
+                cogstop pr_id
+
+pr_id           res     1
+
+{{
+ -----------------------------------------------------------------------------------------------
+  MIT License -- Copyright (c) 2026 Iron Sheep Productions, LLC
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED. See the repository LICENSE file for the full text.
+ -----------------------------------------------------------------------------------------------
+}}

@@ -1,0 +1,19 @@
+# The from-Chip bench's last visit: one unattended run on the bare board (USB only).
+#
+#   bash run-bench.sh manifest-last-rerun.txt -p <serial>
+# No power-cycle is needed: no program here reads what a power-up left.
+# Sources are in the follow-on campaign's own folder, ../../2026-12-from-chip-follow-on/tests/. Each was reviewed to
+# READY in that campaign's rig-review/ (BV-31.md: the re-run copy's round; BV-39.md).
+#
+# Each line is: <source> <timeout-s> <expect>. All are built with pnut-ts -d.
+#
+# No "# wire:" lines and no pins: any wire may stay fitted.
+#
+# Timeouts: each is the hang limit in that program's header (HOW TO RUN), which also covers the download.
+# A runner PASS means the program reached its end line, not that it measured; the verdict is read from the log.
+#
+# BV-31 again, printing the longs the two WRLONG followers leave (VO-J-200).
+../../2026-12-from-chip-follow-on/tests/test-bv-31-e7-followers-2.spin2 60 END
+# BV-39, naming a running cog, and ids 8 to 15 (VO-J-214, VO-J-215). Last: if naming id 8 replaces cog 0, the program
+# ends before its end line and the runner reports a hang. That is one of its registered outcomes; do not re-run it.
+../../2026-12-from-chip-follow-on/tests/test-bv-39-named-cog.spin2 30 END
