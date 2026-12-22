@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-428`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-431`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -6689,6 +6689,49 @@ Common to this section: one Rev C board (P2 Edge), 200 MHz unless an entry says 
 *Status:* accepted
 *How proven:* `BV-38.md`; `BV-38-second-read.md`; log L28-L56.
 *Result:* `VERDICT VO-J-208: NO-LOSS-TO-1:1 (every edge in place at every rate, 1024 samples, 64 phases, every run)` (L56).
+
+## 2026-12 from-Chip last bench — last visit (silicon, 2026-12-22 16:41, VO-J-200, -214, -215)
+
+Common to this section: one Rev C board (P2 Edge), 200 MHz, no pins used; built `pnut-ts -d` v1.55.13, run with pnut-term-ts v1.1.4 on 2026-12-22 as RAM loads, one load each; read path hub or cog register, then `debug()` text. Sources in `campaigns/2026-12-from-chip-follow-on/tests/` at commit `c4a322cb`; logs in `campaigns/2026-12-from-chip-bench/bench/logs/`; analyses in the follow-on campaign's `analysis/`. `test-bv-31-e7-followers-2` (21,207 bytes, SHA-256 `87a0b19a49858d8fc4d939f8e9fc6affb3dc7e5408b449c88a03baba36c176eb`, log `headless_261222-164129`); `test-bv-39-named-cog` (12,919 bytes, `a19de3e9308282c3cc5bb156bf008c605d3d51ecae6156cd4dcfa01ec8de55d5`, `headless_261222-164134`). Both logs are complete by their own line counts.
+
+### EF-428 · E7: where a `WRLONG` was released after a no-wait `RDFAST`, a second `WRLONG` to the same long right behind it left the long holding neither written value nor its old one: it held the value of the cog's last `WRLONG` before the two, which had gone to another long — `CONFIRMED`
+*KB:* `architecture/silicon_errata.yaml` (`:121`).
+*Kind:* erratum-reproduction · boundary-map
+*Relation to the documents:* silent. Completes EF-415, whose row for this follower was void.
+*Applicability:* section note; BV-31's re-run; cog execution, each trial in a fresh cog.
+*Coverage:* 8 × 8 slices, 4 repetitions. At gap k = 3 in 256 of 256 trials; at k = 0 in 172 of 256, the 43 cells in which this load's same-long `RDLONG` lost the write, the other 84 holding the second value; at k = 7 the second value in all 256. The value (`$8778_6996`) was the only earlier one tried, and it was also in the other long and in a register of the cog, so where it was taken from is not shown, nor which of the two writes stored it. **Bears on EF-415's printed-only sentence** (a second `WRLONG` to another long "kept its old value too"): that long's old value was this same value, so the reading does not show that the second write did not happen. **not tested:** other earlier values; other gaps; `WRBYTE`, `WRWORD`; a third write; hub execution.
+*Controls:* the same slot code stored the second value in every k = 7 trial; the same-long `RDLONG` row, with the same address arithmetic, read the old value; `NOP` landed in 64 of 64; the measuring cog's read, cog 0's read after that cog had stopped and a third read 20 us later agreed in every trial; cog 0 never writes this value to the target.
+*Support:* repeated (4 repetitions a cell, no cell mixed; all 24 row maps equal those of the first run, EF-415); re-derived by two readers with separate scripts, verdicts agree.
+*Verdicts:* execution completed · observation OTHER-VALUE (k = 3), SPLIT (k = 0), NEW2 (k = 7) · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-31.md` §6; `BV-31-2-second-read.md`; log L40-L144.
+*Result:* `value A: trials 256 … target $8778_6996 cog 0 $8778_6996`, the two writes being `$F0E1_D2C5` and `$335C_99A7`.
+
+### EF-429 · Naming a cog that was already running, by PASM2 `COGINIT`, Spin2 `COGINIT()` or Spin2 `COGSPIN()`, replaced its program every time; C and bit 31 of the Spin2 result followed the free-cog search that D[0] selects, so with all eight cogs running each of these starts returned a negative number — `CONFIRMED`
+*KB:* `language/pasm2/coginit.yaml` (`:5`, `:14`); `language/spin2/methods/coginit.yaml` (`:53`); `language/spin2/methods/cogspin.yaml` (`:53`).
+*Kind:* characterization
+*Relation to the documents:* silent on C for a named cog (SD:383-392 gives it for the new-cog forms). Extends EF-411 from stopped to running cogs.
+*Applicability:* section note; BV-39 arm R; cog 0 the caller; PASM2 with D[5] = 0.
+*Coverage:* cogs 1 to 7 × three sets of running cogs × three forms × 3 runs, 189 calls. C read 0 for every id with only the caller and the named cog running; 1 for odd and 0 for even ids with 2, 4 and 6 running too; 1 for every id with all eight running. With `WC`, D held only the id afterwards. The Spin2 result was the id with bit 31 equal to that C. **not tested:** cog 0 named; a cog naming itself; PASM2 `COGINIT` with D[5] = 1; other sets.
+*Controls:* before each call every parked cog was seen beating and every free one still; the new program reported its own `COGID` and the old one's beat had stopped; stopped cogs 3 and 2 with all others running read C 1 and C 0 (+ and − legs, EF-411); a new-cog start with none free started nothing.
+*Support:* repeated (3 runs, identical); every case line recomputed by two readers with separate scripts, no mismatch.
+*Verdicts:* execution completed · observation REPLACED; C SEARCH; BIT31-IS-C · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-39.md`; `BV-39-second-read.md`; log L26-L95.
+*Result:* `REPLACED (new program ran 63, old kept 0, of 63) ; C SEARCH ; Spin2 BIT31-IS-C`.
+
+### EF-430 · On this 8-cog chip `COGINIT` naming id 8 to 15, by PASM2 or Spin2, started nothing and disturbed no running cog; C and the Spin2 result's bit 31 followed the same search, so the result did not show it: with only cog 0 running, 9 returned 9 — `CONFIRMED`
+*KB:* `language/pasm2/coginit.yaml` (`:5`); `language/spin2/methods/coginit.yaml` (`:53`).
+*Kind:* characterization
+*Relation to the documents:* silent for these ids. Consistent with EF-298 (`COGID` of ids 8 to 15 gives C 0) and EF-124 (`COGATN` bits 8 to 15 reach no cog).
+*Applicability:* section note; BV-39 arm I; D[5:4] = 0.
+*Coverage:* ids 8 to 15 × three sets (cog 0 alone; 0, 2, 4, 6; all eight) × two forms × 3 runs, 144 calls. The result was the id with C in bit 31: C read 0 for an even id while any cog was free and for an odd id while an even/odd pair was wholly free, 1 otherwise. With `WC`, D held the id, never the `$F` of a failed new-cog start. **not shown:** with free cogs, a cog that started, ran something other than the probe and stopped before the check. **not tested:** `COGSPIN` with these ids.
+*Controls:* no report within 20 ms, and every running cog, cog id − 8 included, went on beating; the same detector saw all 189 starts of EF-429; id 8 did not restart cog 0, whose program ran on to its end line.
+*Support:* repeated (3 runs, identical); every case line recomputed by two readers with separate scripts, no mismatch.
+*Verdicts:* execution completed · observation NOTHING; C SEARCH · conformance not applicable
+*Status:* accepted
+*How proven:* `BV-39.md`; `BV-39-second-read.md`; log L96-L173.
+*Result:* `naming ids 9..15: NOTHING (nothing started 42, cog id - 8 started 0, of 42)`; `naming ids 8..8: NOTHING (nothing started 6 …)`.
 
 ## Open / pending empirical questions
 
