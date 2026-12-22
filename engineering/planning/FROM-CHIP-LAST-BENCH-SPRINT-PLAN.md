@@ -445,3 +445,32 @@ pending; no build baseline applies (bench programs are compiled per task).
 **Verdict: GATE MET** (2026-12-21; round 1 NOT MET 3/6/2, resolved; confirm read MET 0/1/1, fixed).
 
 *No questions remain.*
+
+## Section ↔ task (plan-to-tasks, 2026-12-21; tag `fromchip-bench`; order by `seq`, medium priority)
+
+| Plan § | Deliverable | Task | seq |
+| ------ | ----------- | ---- | --- |
+| §2 | Fourteen VO rows VO-J-200 to VO-J-213 | «#577» | 2 |
+| §1 | BV-28 cog-start, BV-31 e7-followers | «#578» | 3 |
+| §1 | BV-35 streamer, BV-38 capture-32 | «#592» | 4 |
+| §1 | BV-32 hub | «#579» | 5 |
+| §1 | BV-33 cordic-accuracy, BV-34 wait-release | «#580» | 6 |
+| §1 | BV-29 async, BV-36 counter-rate, BV-37 rdpin-c | «#582» | 7 |
+| §1 | BV-30 sync-io-clocks | «#583» | 8 |
+| §3 | Whole-set audit, manifest, run sheet; hand-off (ends at the sitting) | «#584» | 9 |
+| §4 | Analysis: BV-28, BV-31, BV-32, BV-33 | «#585» | 10 |
+| §4 | Analysis: BV-29, BV-30, BV-36, BV-37 | «#586» | 11 |
+| §4 | Analysis: BV-34, BV-35, BV-38 | «#587» | 12 |
+| §4 | Re-run of voided arms staged (ends at the re-run sitting) | «#588» | 13 |
+| §4 | Re-run analysis | «#589» | 14 |
+| §5 | Registers landed | «#590» | 15 |
+| §6, Blast radius | Reader documents | «#591» | 16 |
+
+Ordering: §2 first (discovery before design: a row a held log answers leaves scope before any program is designed
+for it); the six §1 tasks in any order among themselves (none uses another's output; «#592» was recreated for a
+gist over 60 characters and placed at seq 4); §3 after every READY review; the analyses after the sitting, then the
+re-run pair, then §5 and §6. Every task closes at a protection point, and the two staging tasks end where the bench
+wait begins. Seven goal sections, no along-the-way section. Dispatch `arbiter-serial` (§ Sprint start); the six §1
+tasks are `task-design`, the rest `task-standard`; none is two-phase (no task's shape is another's input). Estimates:
+54 h 50 m (3,290 minutes) of change across the fifteen tasks; process time (rig reviews, second readers, the whole-set audit, gates
+and records) runs inside each task's dispatches and is not in the estimates. «#574» (this plan) closes with this table.
