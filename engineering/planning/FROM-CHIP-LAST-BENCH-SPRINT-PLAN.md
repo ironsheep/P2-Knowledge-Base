@@ -102,11 +102,15 @@ None open. Answered, kept as history:
   10. **XZERO behind a running command** (B056, F-687): behind a running command with the command buffer empty, does
       `XZERO` return in 2 clocks as `XCONT` does (EF-197), and with it full does it wait as `XCONT` does. EF-197 ran
       `XZERO` on an idle streamer only (2 clocks).
-  11. **RDPIN C against Z[31]** (T005, S0522, S0610, S0625): C with Z[31] set in the long repository (write
-      `$8000_0000` and `$7FFF_FFFF`), in the count modes (`%01011`, `%01101`, `%01110`) at a negative count, and in
-      sync and async receive (`%11101`, `%11111`) with the top data bit set. EF-352's long had bit 31 clear and read
-      C = 0, which does not tell C = Z[31] from C = 0; the audit's S0522 proposal cites it as if it did (a landing
-      correction). A C equal to Z[31] in a mode lets the Spin2 `RDPIN()` method be served there.
+  11. **RDPIN C against Z[31]** (S0522, S0625): C with Z[31] set in the count modes (`%01011`, `%01101`, `%01110`)
+      at a negative count, and in sync and async receive (`%11101`, `%11111`) with the top data bit set. EF-352's long
+      had bit 31 clear and read C = 0, which does not tell C = Z[31] from C = 0; the audit's S0522 proposal cites it as
+      if it did (a landing correction). A C equal to Z[31] in a mode lets the Spin2 `RDPIN()` method be served there.
+      *Narrowed 2026-12-21 at filing («#577», this plan's §2 Edge rule):* the long repository (T005) left the bench,
+      because a held log answers it: CB BV-09 arm E's repository row read C 0 on `$1234_5678` and C 1 on
+      `$9ABC_DEF0`, both runs (`bench/logs/headless_261215-160340.log:144`, `headless_261215-181210.log:148`;
+      `analysis/BV-09-rerun2-second-read.md:163`, `:168`). It goes to «#576» as an ANSWER (§ Scope, Out). `%11001`
+      (S0610) was never benched: the audit's disposition for it is FORM, landed by «#576».
   12. **`WAITMS` past its bound** (S0091, `language/spin2/methods/waitms.yaml:104`): `WAITMS(15_000)` at 200 MHz
       (past 2^31 clocks), timed with `GETCT()`. The audit's answer is derived from the interpreter source
       (`Spin2_interpreter.spin2`, the WAITMS poll) and EF-116; one run confirms it.
@@ -124,7 +128,9 @@ None open. Answered, kept as history:
   - The audit's other dispositions: new F-entries for its unfiled answers and forms, the rewording of 55 batch
     sentences, the F-716/F-780 and F-753/F-670 conflicts, the wrong content it found, the guard lines (Stephen's Q2,
     "yes A") and F-645's weak-low recipe restored from Parallax's #64006 schematic (Q3, "yes"), with that schematic's
-    registration as a source. These are register and ingestion work with no bench dependency; they get their own plan
+    registration as a source. Also, from §2's filing («#577», 2026-12-21), an ANSWER for «#576»: the long
+    repository's C equals Z[31] (T005), read in CB BV-09 arm E and never filed as an EF (§ Scope, row 11). These are
+    register and ingestion work with no bench dependency; they get their own plan
     (task «#576»; a process call, shown: they can run while this sitting's programs are designed, and a shared plan would hold them
     behind the bench). This plan's §5 touches only the entries its own results bear on.
 
@@ -218,7 +224,7 @@ outcome classes before the run, including the class "matches no pre-registered o
 | BV-34 wait-release | P4 | VO-J-205: a sender cog stamps its action with `GETCT` and the waiter `GETCT`s after its wait: `WAITSEn` on a P4 edge driven by the sender (event set with `SETSEn`), `WAITATN` after a `COGATN`, `WAITPAT` on P4's pattern, `WAITXFI` on a streamer command's finish; pre-registered: a clock count per wait, the same in twin and release twin, or varying; + leg `WAITCT` reproduces EF-284's target + 4; − leg a wait whose event never comes, ended by its timeout | EF-204's rulers; EF-284 |
 | BV-35 streamer | P0, P2 on the P0–P2 wire fitted for the sitting (VO-J-207 only); VO-J-211 none | VO-J-207: a streamer DAC mode whose lane string repeats a letter (`1DAC2`, `1DAC4`, `1DAC1`) drives the cog DAC channel to P0 (`%TT = %01`, EF-063), each value held; P2's 1x ADC reads the node on the wire, as EF-252 to EF-254 did; the wire is certified digitally first, both legs, as EF-063's rig note requires; pre-registered: each value's bits repeated across the byte, or other; + leg `SETDACS` levels `$00`, `$55`, `$AA`, `$FF` read on the same path and ordered; − leg EF-063's `T0`: the same streamer program with P0 at `%TT = %00`, where the pin holds its own level field and ignores the streamer, so P2 reads one level across every value (EF-063: spread 1 against 5,330); an undriven node is not used, because a released pin holds its last state on pin capacitance (EF-063's rig note). P1 and P3 untouched. VO-J-211: `XZERO` behind a running 256-rollover `XINIT`, the command buffer empty and full, `GETCT` around it (EF-197 ran `XZERO` on an idle streamer only, `:3056`, and `XCONT` behind a running command); pre-registered 2 clocks or the prior command's end (SD:1407); + leg `XCONT` reproduces EF-197 | EF-063's streamer-fed DAC; BV-15's P0–P2 analog rig (EF-252 to EF-254); EF-197's rig |
 | BV-36 counter-rate | P4, P5 | VO-J-209: P4 in NCO frequency mode at `clkfreq`/2, /3, /4, /8; P5 in `P_COUNTER_PERIODS` and `P_COUNTER_TICKS` with A and B from P4 (relative −1, no wire), a fixed gate; counts compared with the NCO setting; pre-registered: the highest rate counted without loss; + leg /8 (EF-017, EF-229 rates); − leg a gate whose count is known short | EF-017, EF-229 rigs |
-| BV-37 rdpin-c | P4 long repository; P5 sender (driven input, async or sync transmit); P6 receiver or counter, A from P5 (relative −1); P7 the sync clock, B from P7 to P6 (relative +1) | VO-J-212: C from `RDPIN WC` and `RQPIN WC`, and Spin2 `RDPIN()` bit 31, against Z[31]: long repository with `$8000_0000` and `$7FFF_FFFF`; `%01011`, `%01101`, `%01110` at a negative count; `%11101` and `%11111` with the top data bit set, sent from a neighbouring pin; pre-registered per mode: C = Z[31], C = 0, or other; + leg EF-352's span read reproduced (C 0 with bit 31 clear); − leg ADC raw mode (C 0 with Z[31] 1, EF-407) | EF-352's repository rig; BV-20's serial pair |
+| BV-37 rdpin-c | P4 long repository (the + leg only); P5 sender (driven input, async or sync transmit); P6 receiver or counter, A from P5 (relative −1); P7 the sync clock, B from P7 to P6 (relative +1) | VO-J-212: C from `RDPIN WC` and `RQPIN WC`, and Spin2 `RDPIN()` bit 31, against Z[31]: `%01011`, `%01101`, `%01110` at a negative count; `%11101` and `%11111` with the top data bit set, sent from a neighbouring pin; pre-registered per mode: C = Z[31], C = 0, or other; + leg EF-352's span read reproduced (C 0 with bit 31 clear); − leg ADC raw mode (C 0 with Z[31] 1, EF-407) | EF-352's repository rig; BV-20's serial pair |
 | BV-38 capture-32 | P4–P7 (the capture reads all 32 lanes of group `%000`; only P4–P7's are checked) | VO-J-208: 32-pin capture (`%1111 dddd wppp 0001`, `WFLONG`) of group `%000`, on EF-267's design moved to P4–P7: P4 a `TRANSITION` stimulus (one transition per 64 clocks), P5 and P6 monitors (A = relative −1, −2), P7 a null held low; 1,024-sample captures at NCO 1:16 down to 1:1, P4–P7's lanes checked in every long (edges at exact 64-sample spacing; a lost or repeated sample moves an edge), every other lane masked (P0–P3 floating or on the wire, P8–P31 undriven). Why four pins do: the rate is the FIFO's longs per clock, set by the mode's width, not by the lanes' values; a loss shows in the stimulus lanes' edge spacing. Pre-registered: the highest NCO rate with every edge in place; + leg 1:16, − leg a known one-sample slip inserted by the program and seen. EF-267's rig was group `%010`, base P16 | EF-267's 4/8/16-pin rig (`test-vo-j-005r-streamer-capture-ceiling-and-skew`) |
 
 **Verify.** *Normal:* each of the eighteen rows (VO-J-063, VO-J-197 to VO-J-213) maps to an arm of exactly one
@@ -285,7 +291,8 @@ shows. *Error:* an EF from a first read alone.
   line (F-729 for VO-J-210, F-687 for VO-J-211, F-749 for VO-J-212, F-659 for VO-J-205) or a new F where none does
   (`getptr.yaml:19`, `cog_state.yaml:114-115`, `cordic.yaml:189` and P2AN002 `:95`, `hub.yaml:74`,
   `modes-reference.yaml:133`, `pin-capture.yaml:191`, P2AN004 `:92`). For VO-J-212 and VO-J-213, whose lines the
-  landing plan gives a safe form first (T005, S0522, S0610, S0625; S0091), the result updates that entry: where C
+  landing plan gives a safe form first (S0522, S0625; S0091; T005 and S0610 are «#576»'s alone, § Scope row 11), the
+  result updates that entry: where C
   equals Z[31] the Spin2 `RDPIN()` method is served for that mode, and S0091's derived answer is confirmed or
   replaced. S0522's proposal is corrected in either case: EF-352 does not show C = Z[31] (§ Scope, row 11).
 - A new F for any served line a result contradicts, with its class search in CF `analysis/CLASS-SEARCH.md`'s form.
