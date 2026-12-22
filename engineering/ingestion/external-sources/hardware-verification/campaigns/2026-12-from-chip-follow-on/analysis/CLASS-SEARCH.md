@@ -108,3 +108,57 @@ EF-399 did not run, stays.
 ## Not checked
 
 - Searches are by the terms above. A claim worded without those terms would not be found.
+
+---
+
+# Last bench: served-line class search of EF-411 … EF-430
+
+2026-12-22. Same form: `deliverables/ai/P2/` searched (read only, `grep -rniE`, `--include=*.yaml`), hits read.
+
+## Filed or updated
+
+| EF | Class | Served lines | Ruling |
+|---|---|---|---|
+| EF-411, EF-429, EF-430 | CONTRADICTS | `language/pasm2/coginit.yaml:5`, `:14`, `:17`, `:28`; `language/spin2/methods/coginit.yaml:12`, `:53`, `:54`; `cogspin.yaml:11`, `:53`, `:54`, `:199`; `cogstop.yaml:58-61`; `guides/quick-queries.yaml:199` | F-750 rewritten. |
+| EF-412 | ANSWERS-SILENCE | `language/pasm2/getptr.yaml:19` | F-782 filed. |
+| EF-413 | ANSWERS-SILENCE | `architecture/cog_state.yaml:114-115` | F-783 filed. |
+| EF-414 | ANSWERS-SILENCE | `language/spin2/methods/waitms.yaml:103-104`, `waitus.yaml:103-104` | F-789 filed (the audit's S0091 and S0093 are the same lines). "Keep every call within the bound" stands. |
+| EF-415, EF-428 | OVERSTATES (narrow wording) | `architecture/silicon_errata.yaml:121`; `language/pasm2/rdfast.yaml:66`, `wrlong.yaml:26`, `wrword.yaml:19`, `wrbyte.yaml:17` | F-653 rewritten, CONFIRMED. |
+| EF-416 | ANSWERS-SILENCE | `architecture/hub.yaml:74` | F-785 filed. |
+| EF-417 | ANSWERS-SILENCE; CONTRADICTS (scope) | `architecture/p2-architecture-mental-model.yaml:111`; `architecture/hub.yaml:102` | F-760 updated. |
+| EF-418 | ANSWERS-SILENCE and CONTRADICTS | `architecture/cordic.yaml:189`; `application-notes/p2an002…:95`; `language/spin2/methods/rotxy.yaml:42`, `polxy.yaml:41` | F-784 filed. |
+| EF-419 | ANSWERS-SILENCE | `smart-pin-11110-async-serial-transmit.yaml:44` | F-775 updated; F-748 points to it. |
+| EF-420 | ANSWERS-SILENCE | `smart_pins.yaml:52`; `smart-pin-11110…:215`; `smart-pin-11111…:237`; `streamer/pin-capture.yaml:118-125` | F-729 updated. |
+| EF-421 | ANSWERS-SILENCE | `pin-drive-configuration.yaml:116-125`; `spin2-builtin-symbols-complete.yaml:647-658` | F-774 updated. |
+| EF-422 | ANSWERS-SILENCE | `architecture/event_system.yaml:60` | F-659 updated. |
+| EF-423 | ANSWERS-SILENCE | `architecture/streamer/modes-reference.yaml:133-134` | F-786 filed. |
+| EF-424 | CONTRADICTS | `language/pasm2/xzero.yaml:33-37`, `xcont.yaml:36` | F-687 updated. |
+| EF-425 | ANSWERS-SILENCE | `application-notes/p2an004…:92` | F-788 filed. |
+| EF-426 | ANSWERS-SILENCE | `smart_pins.yaml:463`; `smart-pin-01011…:97`, `01101…:105`, `01110…:127`, `11101…:195`, `11111…:249`; `spi-implementation-guide.yaml:43-45` | F-749 updated. |
+| EF-427 | ANSWERS-SILENCE | `architecture/streamer/pin-capture.yaml:191` | F-787 filed. |
+
+## Searches, hits and verdicts
+
+**Cog starts (F-750).** A test of a start's result: `(cog[a-z_]*|id|result|return[a-z]*) *(<|=<|<=|>=) *0\b|negative.*(cog|fail|not start)|== *-1|<> *-1|NEGX` and variants: every `< 0` or `>= 0` test of a cog start follows `NEWCOG` or `COGEXEC_NEW`; the other hits are locks, event counters and `DJNF`/`TJNF`. A named start: `(coginit|cogspin) *\( *[^N,)][^,)]*,` and the same for first arguments beginning with `n`: `coginit.yaml:105` (`COGINIT(1, …)`, no test), `getct.yaml:28` (`coginit(KEEPER_COG, …)`, no test), `cogstop.yaml:61` (returns the result), `idioms/cog-operations.yaml:30` (16, a free-cog start). PASM2: `COGINIT` with `WC` or `IF_C` after it: `coginit.yaml:66` (a free-cog start). Result and failure wording: `successfully started cog number|no cog (is )?(available|free)|returns? the cog|(COGINIT|COGSPIN).{0,100}(return|result)`. The id operand: `%E_N_x|E_N_xVVV`: `coginit.yaml:5` only.
+
+**E7 (F-653).** `follows at once|hub (read|instruction|write) follows|RDFAST.{0,60}(lost|release)|(lost|release).{0,60}no-wait|\bE7\b`: the five lines above; the title, `affects` and `rule` lines of `silicon_errata.yaml` stand.
+
+**Slice phase (F-785).** `which (hub )?(RAM )?slice|slice.{0,60}(phase|CT|not documented)|(phase|not documented).{0,60}slice`: `hub.yaml:74`; the block-move lines on a FIFO delaying a block write are a different question, no ruling.
+
+**Crossing accesses (F-760).** `crosses a (hub )?long boundary|crossing (access|write|read)`: `mental-model.yaml:111` and `hub.yaml:102` above; the others state the added clock only.
+
+**CORDIC accuracy (F-784).** `(full|32[- ]bit|high|maintain[a-z]*) (32[- ]bit )?(precision|accuracy)|precision (is )?(maintained|preserved|kept)|exact (rotation|angle|result|trig)|bit[- ]exact` over the KB, and `accura|precis|exact` over the CORDIC pages: `rotxy.yaml:42`, `polxy.yaml:41` CONTRADICTED; `p2an002…:95` (integer results exact, trig low bits approximate) SUPPORTED as far as it goes; the `adds`/`subs` "full precision" and `MULDIV64` lines are a different subject.
+
+**Wait release (F-659).** `WAIT(SE[1-4n]|PAT|ATN|XFI|SEn).{0,100}(clock|cycle|latency|not documented)|wait[- ]release|release latency`: `event_system.yaml:60`; the "2+ clocks" lines agree.
+
+**XZERO (F-687).** `XZERO.{0,120}(wait|clock|return|not)`: `xzero.yaml:33-36`; `streamer/overview.yaml:131` (perpetual command) agrees; the event-flag clearing lines are a different subject.
+
+**DAC lanes (F-786).** `(1DAC|lane).{0,120}(not documented|level|replicat)`: `modes-reference.yaml:133`.
+
+**Capture rate (F-787).** `32[- ]pin.{0,100}(capture|rate|sample|not (documented|measured|tested))`: `pin-capture.yaml:191`; `streamer/_index.yaml:97` names "what is undocumented" and is rechecked when `:191` is applied.
+
+**Counter rate (F-788).** `(input|signal|edge).{0,60}(clkfreq ?/ ?[2-9]|half (the )?(system )?clock)` over the pin and app-note pages: no line; `p2an004…:92` is the one unknown.
+
+**C of RDPIN (F-749).** `bit 31|bit31|C flag` near `RDPIN`/`RQPIN`: the lines above. The "Not documented: the C flag" lines of `%01100`, `%01111`, `%10001`, `%10011` to `%10111`, `%11000` and `%11001` concern modes EF-426 did not run; their examples mask bit 31 or read with inline PASM2 `RDPIN`.
+
+**Not filed.** VO-J-107 struck (G-055); the bench-owed note above that it stays open is superseded. EF-418's `$8000_0000` zeros: an observation with no registered class, noted in F-784.
