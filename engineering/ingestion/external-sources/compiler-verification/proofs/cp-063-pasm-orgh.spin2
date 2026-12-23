@@ -1,0 +1,9 @@
+' CP-063: the same with ORGH
+DAT
+        long 1,2,3
+        orgh
+here    nop
+        jmp #here
+        long $
+        long here
+        long @here

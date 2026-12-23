@@ -1,0 +1,7 @@
+' CP-061: a REP end label under another global label
+DAT
+        org
+repa    rep @.end,#4
+        nop
+glob    nop
+.end    nop

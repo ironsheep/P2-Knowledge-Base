@@ -2,6 +2,7 @@
 
 **Authoritative edition:** `64006-P2-Eval-Add-on-Boards-Product-Guide.pdf` — **v2.0, 1/12/2021** (Skia/PDF, clean text layer; pdf2md / pdftotext-layout).
 **Cross-check edition:** `64006-ES P2-ES Eval Board Accessory Set Guide-OLD.pdf` — 2020 limited-edition **#64006-ES** set (Quartz export, **corrupt text layer → forced OCR**).
+**Schematic:** `P2 EVAL AccessorySet Rev A Schematic 20190125 - [64006A-ES P2X8C4M64P Propeller 2].pdf` — Parallax, #64006-ES set, Rev A, 8 sheets; sheet 6 (Control) read 2026-12-22, the others not read.
 **Re-ingested:** 2026-06-22 (cross-edition redo; **supersedes the fabricated Aug-2025 extraction** — see audit & F-121).
 
 > **⚠️ Why this redo exists.** The prior (Aug-2025) extraction **fabricated all eight board names**

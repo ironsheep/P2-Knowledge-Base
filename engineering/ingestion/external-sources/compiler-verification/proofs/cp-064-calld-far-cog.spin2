@@ -1,0 +1,10 @@
+' CP-064: CALLD without a backslash to a label beyond the 9-bit range, in cog code
+DAT
+        org
+        calld pa,#far
+        calld pb,#far
+        calld ptra,#far
+        calld ptrb,#far
+        jmp #far
+        org $300
+far     nop

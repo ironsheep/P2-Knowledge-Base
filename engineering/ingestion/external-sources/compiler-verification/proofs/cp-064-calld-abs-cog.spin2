@@ -1,0 +1,9 @@
+' CP-064: the same with a backslash
+DAT
+        org
+        calld pa,#\far
+        calld pb,#\far
+        calld ptra,#\far
+        calld ptrb,#\far
+        org $300
+far     nop

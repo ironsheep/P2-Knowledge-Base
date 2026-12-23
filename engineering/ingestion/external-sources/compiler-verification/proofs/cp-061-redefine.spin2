@@ -1,0 +1,8 @@
+' CP-061: a local label defined again in the next DAT block
+DAT
+        org
+glob    nop
+.loop   nop
+
+DAT
+.loop   nop

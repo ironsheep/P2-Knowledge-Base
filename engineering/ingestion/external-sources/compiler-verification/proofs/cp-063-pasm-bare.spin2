@@ -1,0 +1,8 @@
+' CP-063: a first DAT block with no ORG or ORGH, in a PASM-only program
+DAT
+        long 1,2,3
+here    nop
+        jmp #here
+        long $
+        long here
+        long @here

@@ -18,7 +18,7 @@ disproved the claim) · `NOT-OBSERVED` (could not reproduce; not asserted) ·
 
 **Never allocated:** EF-005 … EF-009 — no entry in the ledger's history carries these ids; the numbering ran EF-004 → EF-010.
 
-**Next EF ID: `EF-431`** — take the number from this line and advance it in the same edit that files
+**Next EF ID: `EF-432`** — take the number from this line and advance it in the same edit that files
 the entry. Each accepted entry's record fields, and any later status, are in
 [`EF-INDEX.md`](EF-INDEX.md).
 
@@ -6732,6 +6732,21 @@ Common to this section: one Rev C board (P2 Edge), 200 MHz, no pins used; built 
 *Status:* accepted
 *How proven:* `BV-39.md`; `BV-39-second-read.md`; log L96-L173.
 *Result:* `naming ids 9..15: NOTHING (nothing started 42, cog id - 8 started 0, of 42)`; `naming ids 8..8: NOTHING (nothing started 6 …)`.
+
+## 2026-12 from-Chip bench — filed from a held log (silicon, 2026-12-15, VO-J-139)
+
+### EF-431 · In long repository mode (`%00001`) C of `RQPIN` and `RDPIN` was bit 31 of the long read: 0 with `$1234_5678`, 1 with `$9ABC_DEF0` — `CONFIRMED`
+*KB:* `architecture/smart_pins.yaml` (`:463`); `architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml` (`:138-140`).
+*Kind:* characterization
+*Relation to the documents:* consistent with SD:3727 (C is "either a mode-related flag or the MSB of the Z result"), which does not say which holds for this mode. Settles what EF-352 could not (its long had bit 31 clear).
+*Applicability:* as EF-340 (BV-09 re-run 2, arm E; P8, nothing attached).
+*Coverage:* five reads a run, 3 runs: `RQPIN … WC` twice at `$1234_5678` (C 0, 0) and twice at `$9ABC_DEF0` (C 1, 1), the last of these with DIR low, then `RDPIN … WC` with DIR low (`$9ABC_DEF0`, C 1). The same bench run read NCO frequency (`%00110`), PWM sawtooth (`%01001`) and pulse/cycle (`%00100`) pins five times each, and C equalled bit 31 in all 25 reads; bit 31 was seen at both values in one configuration of NCO frequency (Y = 0: C 1) against another (C 0), and in pulse/cycle (`$C0DE_0003`, a long left by an earlier mode, C 1; then 0, C 0). In PWM only bit 31 = 0 was seen. **not tested:** `RDPIN` with bit 31 clear in this mode; the Spin2 methods.
+*Controls:* the long read back is the long written, so the read path is shown; C changes with the long and with nothing else in the row.
+*Support:* repeated (3 runs a load, two loads); C1..C5 were printed but not in the program's pre-registered classes; checked against bit 31 by the second reader's script and again from the raw line at filing.
+*Verdicts:* execution completed · observation C-IS-BIT-31 (post hoc) · conformance satisfies SD:3727's second alternative
+*Status:* accepted
+*How proven:* `BV-09-rerun2-second-read.md` §6; logs `headless_261215-181210` L145-L149 and `headless_261215-160340` L144.
+*Result:* `repository, NCO's + leg …: r1..r5 $1234_5678 $1234_5678 $9ABC_DEF0 $9ABC_DEF0 $9ABC_DEF0; C1..C5 00111`.
 
 ## Open / pending empirical questions
 

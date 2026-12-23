@@ -1,0 +1,15 @@
+' CP-060: label names the assembler accepts
+DAT
+        org
+_lab1   nop
+Lab_2x  nop
+__      nop
+        jmp #LAB_2X
+.l_1    nop
+._x     nop
+.1      nop
+.abcdefgh10abcdefgh20abcdefgh30 nop
+        jmp #.l_1
+        jmp #._x
+        jmp #.1
+        jmp #.abcdefgh10abcdefgh20abcdefgh30

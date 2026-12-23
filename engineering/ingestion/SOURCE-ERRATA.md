@@ -108,7 +108,7 @@ the list of document-against-document conflicts (Stephen, 2026-11-25).
 | E-005 | `RESOLVED` | 445 | Eval Board guide §18 P58/P59 directions against the ROM booter listing | (ii) Silicon Doc |
 | E-020 | `CONFIRMED` | 945 | Spin2 v55 32-character names; compiler refuses 31 (CP-001) | — |
 | E-021 | `CONFIRMED` | 969 | Spin2 v55 `var\x` as assign form; compiler accepts the term only (CP-002) | — |
-| E-022 | `CONFIRMED` | 989 | Spin2 v55 unknown escapes passed verbatim; compiler refuses (CP-003) | — |
+| E-022 | `RESOLVED` | 989 | Spin2 v55 unknown escapes passed verbatim; pnut-ts v1.55.8 refused, v1.55.13 agrees with the document (CP-003) | — |
 | E-023 | `CONFIRMED` | 1009 | Spin2 v55 `C_Z` in PASM DEBUG; compiler refuses (CP-004) | — |
 | E-025 | `CONFIRMED` | 1060 | Silicon Doc PRNG example SETB; assembler refuses (CP-039) | (ii) CSV has no SETB; the Hardware Manual repeats it |
 | E-029 | `CONFIRMED` | 1160 | Silicon Doc booter prose P60 fast boot against the ROM booter listing | (i) own Table 36; (ii) Hardware Manual |
@@ -246,7 +246,7 @@ nowhere else. It is never licence to state a fact no evidence supports — that 
 | E-019 | Spin2 Documentation v55 | NEXT/QUIT levels: the REPEAT section says **1..16, default 1 = the current level**; the version history says **1..15, `NEXT 1` = the 1st-outer level** | follows the history (and the compiler) | `CONFIRMED` |
 | E-020 | Spin2 Documentation v55 | symbol names "up to **32** characters"; the compiler rejects **31** (CP-001) | followed the source in `identifier-rules.yaml`, `pasm-labels.yaml` (S-251); now teach 30 | `CONFIRMED` |
 | E-021 | Spin2 Documentation v55 | the operator table lists `var\x` as an assign (statement) form; the compiler accepts it only as a term (CP-002) | never carried | `CONFIRMED` |
-| E-022 | Spin2 Documentation v55 | unknown escapes in `@\"..."` "passed verbatim"; the compiler rejects them (CP-003) | followed the source in `escape-strings.yaml` (S-345); now teaches the rejection | `CONFIRMED` |
+| E-022 | Spin2 Documentation v55 | unknown escapes in `@\"..."` "passed verbatim": **right**; pnut-ts v1.55.8 rejected them, v1.55.13 passes them (CP-003 re-run 2026-12-22) | diverges: `escape-strings.yaml` and `string_constants.yaml` teach the rejection (F-792 returns them to the source) | `RESOLVED` |
 | E-023 | Spin2 Documentation v55 | PASM DEBUG() "can output … C/Z flags", `C_Z` "useful in PASM code"; the compiler rejects `C_Z` in PASM (CP-004) | never carried as code | `CONFIRMED` |
 | E-024 | PASM2 Manual 2022-11-01 **and** P2 Documentation v35 (Rev B/C) | the POLLQMT clearing list names **WAITQMT**, which does not exist (the Silicon Doc's own text says so at one place and lists it at another); the manual's sentence also names the **pin-pattern-detected** flag where the QMT flag is meant | follows the Silicon Doc's "no WAITQMT"; notes the other wording | `CONFIRMED` |
 | E-025 | P2 Documentation v35 (Rev B/C) | the PRNG-seeding example writes `SETB x,#31`; SETB is not a PASM2 instruction and the assembler refuses it (CP-039) | diverges: the KB example uses `BITH` | `CONFIRMED` |
@@ -986,15 +986,15 @@ Filed 2026-10-09 from the close-out study («#411»).
 
 ---
 
-## E-022 — v55 says unknown escape sequences in `@\"..."` are **passed verbatim**; the compiler **rejects** them · `CONFIRMED`
+## E-022 — v55 says unknown escape sequences in `@\"..."` are **passed verbatim**; the compiler **rejects** them · `RESOLVED`
 
 | Side | Document @ edition | Where | Verbatim | Our locator |
 |---|---|---|---|---|
 | The claim | **Parallax Spin2 Documentation**, v55 | version history, v50, the `@\"string\n"` escape list | *"Unknown sequences are just passed verbatim (i.e. \d = "\d" )."* (the extraction renders the quotes as `&quot;`) | `sources/spin2-v55/spin2-v55-text.txt:59` |
 | Against (compiler) | PNut-TS v1.55.8 | — | `p := @\"a\db"` → `Expected end of line (m281)` (exit status 1); the same shape with `\n`, `\\`, `\x01` and `\x00` compiles | `external-sources/compiler-verification/COMPILE-PROOFS.md` **CP-003** |
 
-**OUR FINDING.** An unknown escape sequence in an `@\"..."` string is a compile error, not passed
-through.
+**RESOLVED 2026-12-22: the document is right.** `pnut-ts` v1.55.13 compiles `@\"a\db"`, keeping the backslash and the letter (`61 5C 64 62 00`), and refuses `\x00`, both as the
+document's list says (CP-003, re-run). The rejection in the table and the tier note below was v1.55.8's. The KB lines that teach the rejection are F-792.
 
 **Evidence tier:** the document against the compiler — legality, decided by our compile (PNut-TS;
 PNut not run, study Q9). `\x00` compiling is outside the list's "\x01 to \xFF" (`:58`) but is not a

@@ -18,7 +18,7 @@ assembled word; stays CP) · `BEHAVIOUR` (what
 compiled code does; the compile does not prove it) · `BEHAVIOUR → EF-NNN` (a P2 run has since
 proved it; the KB cites the EF).
 
-**Next record ID: `CP-060`** — take the number from this line and advance it in the same edit
+**Next record ID: `CP-065`** — take the number from this line and advance it in the same edit
 that files the record.
 
 **Commands** are run from the repository root with the repository-relative path, so each output
@@ -245,6 +245,19 @@ unknown escapes "pass through" (`escape-strings.yaml` `restrictions`, `notes`) a
 *Limits:* one unknown escape (`\d`); other unlisted letters, and `\"`, are not run. One compiler
 version.
 *→ EF:* none — legality stays CP.
+
+**Re-run 2026-12-22, `pnut-ts` v1.55.13 (build date 12/4/2026): both verdicts reversed; this is the record in
+force.** An unknown escape compiles and is kept as written; `\x00` is refused. The v1.55.8 output above was that
+compiler's.
+*Unknown escape, same command (exit status 0):* `Wrote … cp-003-unknown-escape.bin (6300 bytes)` / `Done`.
+*Known escapes, same command (exit status 1):* `cp-003-known-escapes.spin2:9:error:STRING characters must range
+from 1 to 255 (m513)`; line 9 is the `\x00` line.
+*Bytes and further forms (one-line programs `p := @\"a<escape>b"`, read from the `-l` listing's image):* `\d` →
+`61 5C 64 62 00`; `\q` → `61 5C 71 62 00`; `\0` → `61 5C 30 62 00` (a backslash and the letter, so `\0` is not a
+zero byte); `\n` → `61 0A 62 00`; `\x01` → `61 01 62 00`; `\xFF` → `61 FF 62 00`; `\xGG` is refused with
+`Invalid escape character (m390)`.
+*Now agrees with* the v55 list on every point (unknown sequences verbatim; `\x01` to `\xFF`). E-022 is resolved
+accordingly. *KB:* F-792.
 
 ---
 
@@ -2358,3 +2371,81 @@ engineering/ingestion/external-sources/compiler-verification/proofs/cp-059-fit-h
 **Grounds:** each program is `DAT`, `ORG` (or `ORGH $400`), `long 0[4]`, then one `FIT`. After the four longs the cog address is 4 (the hub address `$410`); `FIT 4` (`FIT $410`) assembles, and `FIT 3` (`FIT $40F`) is refused at the `FIT` line (line 7), with a different message for the cog and the hub form. The measurement was first taken 2026-11-10 under `pnut-ts` 1.55.10 and is recorded in `operations/P2KB-CORRECTION-FINDINGS.md` F-649, which quotes `language/pasm2/fit.yaml` saying FIT errors when the address "reaches/exceeds the limit"; this record re-runs both probes under 1.55.12 and gives the same four answers. The record decides what the compiler does at the limit; it does not decide how `fit.yaml` is worded.
 *Limits:* legality only; one start address for each form (cog 0, hub `$400`) and one length (four longs); the limit operand at, and one below, the address; no `FIT` with a limit above the address by more than zero, no `FIT` with an expression operand, no `FIT` inside a `DAT` with several `ORG`s. The 1.55.10 run of 2026-11-10 is not reproduced here (its output is not held as a record); only the 1.55.12 output above is.
 *→ EF:* none — legality stays CP.
+
+CP-060 … CP-064 were run 2026-12-22 with `pnut-ts` v1.55.13 (build date 12/4/2026), each file with
+`pnut-ts engineering/ingestion/external-sources/compiler-verification/proofs/<file>` (`-l` added where a listing is
+read). The output column is the compiler's line without the path; an accepted file exits 0, a refused one exits 1.
+
+### CP-060 · A label name starts with a letter or `_` and goes on with letters, digits and `_`; a lone `_`, a leading digit and `$` are refused; after a local's dot an all-digit name is also accepted; a local takes 30 characters after the dot; a file takes 9,999 global `DAT` symbols — `LEGALITY`
+*KB:* `language/pasm2/concepts/labels.yaml`
+*Class:* legality (the compiler's answer).
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+| Program in `proofs/` | What it holds | Output |
+|---|---|---|
+| `cp-060-labels-ok.spin2` | `_lab1`, `Lab_2x` (jumped to as `LAB_2X`), `__`, `.l_1`, `._x`, `.1`, a 30-character local | `Wrote cp-060-labels-ok.bin (48 bytes)` |
+| `cp-060-digit-first.spin2` | `1lab` | `:4:error:Expected a unique name, BYTE, WORD, LONG, or assembly instruction` |
+| `cp-060-dollar.spin2` | `la$b` | the same, line 4 |
+| `cp-060-underscore.spin2` | `_` | the same, line 4 |
+| `cp-060-local-9a.spin2` | `.9a` | the same, line 5 |
+| `cp-060-local-31.spin2` | a 31-character local | `:5:error:Symbol exceeds 30 characters` |
+
+*Symbol count (generated programs, not kept):* `DAT` then `s0 byte 0` … `sN byte 0`: 9,999 symbols compile; 10,000 give `:10001:error:Limit of 10k DAT symbols exceeded`. 10,000 local labels under one global label compile.
+*Limits:* one compiler version; the names listed.
+*→ EF:* none — legality stays CP.
+
+### CP-061 · A local-label scope runs past the end of a `DAT` block, even across a `PUB`, until the next global label; a `REP @.label` end must be in the `REP`'s own scope, and a global end label is accepted — `LEGALITY`
+*KB:* `language/pasm2/concepts/labels.yaml`
+*Class:* legality (the compiler's answer).
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+| Program in `proofs/` | What it holds | Output |
+|---|---|---|
+| `cp-061-scope-ok.spin2` | `.loop` under `glob`, a `PUB`, a second `DAT` with `jmp #.loop`; then a new global label with its own `.loop`; `rep @.end` in one scope; `rep @done` | `Wrote cp-061-scope-ok.bin (6336 bytes)` |
+| `cp-061-redefine.spin2` | `.loop` defined again in the next `DAT` with no new global label | `:8:error:Symbol is already defined (m540)` |
+| `cp-061-rep-other-scope.spin2` | a global label between `rep @.end` and `.end` | `:4:error:Undefined symbol` |
+
+*Limits:* one compiler version. CP-043 holds the scope rule inside one block.
+*→ EF:* none — legality stays CP.
+
+### CP-062 · `ORG` with an address and no limit takes the limit `$200` for an address below `$200` and `$400` for `$300`; an explicit `ORG 0` takes `$200`, not the `$1F8` of a bare `ORG` — `LEGALITY`
+*KB:* `language/pasm2/org.yaml`
+*Class:* legality (the compiler's answer).
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+| Program in `proofs/` | Longs after the `ORG` | Output |
+|---|---|---|
+| `cp-062-org-080-384.spin2` / `-385` | 384 / 385 after `ORG $080` | `(1536 bytes)` / `:4:error:Cog address exceeds limit (m113)` |
+| `cp-062-org-0-512.spin2` / `-513` | 512 / 513 after `ORG 0` | `(2048 bytes)` / the same error |
+| `cp-062-org-300-256.spin2` / `-257` | 256 / 257 after `ORG $300` | `(1024 bytes)` / the same error |
+
+*Grounds:* `$080` + 384 = `$200`; 0 + 512 = `$200`; `$300` + 256 = `$400`. CP-054 holds the bare form (`$1F8`), CP-045 the `$100` form. A bisection the same day gave the limit `$200` for `$000`, `$080`, `$100`, `$180`, `$1F0`, `$1F8` and `$1FF`, and `$400` for `$200`, `$300` and `$3F0`; those programs are not kept.
+*Limits:* one compiler version. *→ EF:* none — legality stays CP.
+
+### CP-063 · A file's first `DAT` block with no `ORG` or `ORGH` assembles in hub mode, byte for byte as with `ORGH`; a later `DAT` block goes on in the mode the last one left — `LAYOUT`
+*KB:* `language/pasm2/org.yaml`
+*Class:* layout (the bytes the assembler emits).
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026. Three pairs of programs in `proofs/`, each pair's `.bin` files compared by MD5 and identical:
+
+| Pair | MD5 | What the pair shows |
+|---|---|---|
+| `cp-063-spin-bare` / `cp-063-spin-orgh` | `d4a1beb78a363d73478db2665a31ce9f` | in a Spin2 program, no directive is `ORGH`: `jmp #here` is relative and `$` is `$408` at offset 8 |
+| `cp-063-pasm-bare` / `cp-063-pasm-orgh` | `0fc8f82142c6ab1f74724c7669dddd46` | in a PASM-only program, with three longs before it, `ORGH` adds nothing: `jmp #here` is absolute (`$FD80000C`) |
+| `cp-063-two-dat` / `cp-063-one-dat` | `1f191760d421c4208c2924d031fa2837` | after `DAT ORG`, a second `DAT` stays in cog mode: `here` is cog address 1 |
+
+*Limits:* one compiler version. *→ EF:* none — layout stays CP.
+
+### CP-064 · In cog code a far relative `CALLD PA/PB/PTRA/PTRB,#label` holds the distance in instructions, where `JMP #label` holds bytes; `#\label` holds the absolute address; a PASM line in a method without `ORG` is refused — `LAYOUT`
+*KB:* `language/pasm2/calld.yaml`, `language/pasm2/concepts/branch_addressing.yaml`, `language/spin2/constructs/inline_pasm.yaml`
+*Class:* layout (the longs the assembler emits); the last row is legality.
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+| Program in `proofs/` | What it holds | Output |
+|---|---|---|
+| `cp-064-calld-far-cog.spin2` | `calld pa`, `pb`, `ptra`, `ptrb` and `jmp`, each `#far`, `far` at cog address `$300` | `$FE1002FF`, `$FE3002FE`, `$FE5002FD`, `$FE7002FC`; `$FD900BEC` |
+| `cp-064-calld-abs-cog.spin2` | the four `calld` with `#\far` | `$FE000300`, `$FE200300`, `$FE400300`, `$FE600300` |
+| `cp-064-no-org.spin2` | `mov x,#1` in a `PUB` with no `ORG` | exit 1, `:3:error:Expected an instruction or variable` |
+
+*Grounds:* from the first `calld`, `far` is 767 (`$2FF`) instructions past the next one; from the `jmp` it is 763 instructions, 3,052 (`$BEC`) bytes.
+*Limits:* layout only: what the hardware does with the field is bench evidence (EF-106, `CALLD PA` in hub execution). One compiler version.
+*→ EF:* none — layout stays CP.

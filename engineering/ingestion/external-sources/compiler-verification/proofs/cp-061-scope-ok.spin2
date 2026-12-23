@@ -1,0 +1,18 @@
+' CP-061: a local label scope that runs across DAT blocks, and two REP end labels
+DAT
+        org
+glob    nop
+.loop   nop
+
+PUB go()
+
+DAT
+        jmp #.loop
+nextg   nop
+.loop   nop
+repa    rep @.end,#4
+        nop
+.end    nop
+repb    rep @done,#4
+        nop
+done    ret

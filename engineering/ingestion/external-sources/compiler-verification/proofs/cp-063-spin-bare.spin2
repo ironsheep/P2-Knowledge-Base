@@ -1,0 +1,9 @@
+' CP-063: a first DAT block with no ORG or ORGH, in a Spin2 program
+PUB go()
+
+DAT
+here    nop
+        jmp #here
+        long $
+        long here
+        long @here

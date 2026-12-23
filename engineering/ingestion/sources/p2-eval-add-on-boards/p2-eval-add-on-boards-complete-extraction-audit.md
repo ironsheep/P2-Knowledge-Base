@@ -77,6 +77,21 @@ One source doc per discrete board, each with its pin map + specs + cross-edition
   resolution). The labels recur in this folder, in E-006, and in `hardware/addon-goertzel-touch.yaml`
   ("the 2020 #64006-ES edition"). Re-labelling waits on a full-resolution footer read.
 
+## Third source, 2026-12-22 — the Accessory Set schematic (Rev A), Control sheet read
+- **File:** `P2 EVAL AccessorySet Rev A Schematic 20190125 - [64006A-ES P2X8C4M64P Propeller 2].pdf` (local; PDFs are
+  git-ignored; SHA-256 `b0734cf4aba8542a00c1509bfbb05176d9b639b0446cb170a7f77abdaec5be1d`). Parallax Inc., title block
+  "Parallax P2X8C4M64P-ES Accessory Set", part 64006-ES, Revision A, "ENGINEERING SAMPLE / PRE-PRODUCTION EVALUATION",
+  last update 18 Dec 2018 (MM). 8 sheets: Digital Video Output, Serial Host, Serial Device, A/V, Goertzel, Control, LED
+  Matrix, ProtoMini.
+- **Read: sheet 6, Control, only** (rendered page; the text layer holds the title block alone). LEDs: IO+0..IO+3, each
+  through one 470R element of RN601, a blue LED, then ground. Buttons: IO+4..IO+7, each through one 470R element of RN602
+  to one side of a 6 mm tactile switch (S601..S604) whose other side is VIO_3V3. No pull-down, pull-up or other part is
+  on a button pin: **a released button leaves the pin undriven.** This answers what the 2026-11-10 re-read above could not
+  (F-645).
+- **Scope:** the Rev A engineering-sample set. The guide's text and pin map for the Control board are the same in both
+  editions; no schematic of the individually sold #64006A is held.
+- **Not read:** the other seven sheets.
+
 ## Completeness: **98%** — gates
 **C** ✅ (both editions) · **K** — n/a · **I** ✅ (17 figures cataloged + per-board) · **A** ✅ · **X** ✅ (cross-edition).
 Effectively complete for this source; remaining work is downstream (F-121 YAML rebuild by the YAML head).

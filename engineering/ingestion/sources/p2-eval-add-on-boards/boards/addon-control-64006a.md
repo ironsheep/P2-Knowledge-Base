@@ -16,7 +16,12 @@ The older edition carries the same three paragraphs word for word (`../p2-eval-a
 
 **What the guide does and does not state.**
 - States: each button is **active-high** (asserted = pressed); each button has a **470 Ω series resistor**; the stated purpose of that resistor is **to allow the I/O pin to be driven low while the button is asserted** — i.e. the P2 may drive the pin low as an output while the button is pressed, with the resistor limiting the current.
-- Does **not** state: what the pin reads while the button is **released** (no pull-down, pull-up or float statement in either edition), and there is no schematic on the page. The board photo (`img-004.png`) shows two 8-pin resistor networks beside the header; a photo cannot establish a released-state circuit.
+- Does **not** state: what the pin reads while the button is **released** (no pull-down, pull-up or float statement in either edition). Parallax's Rev A schematic of the set answers it (next section).
+
+## Circuit (Accessory Set schematic Rev A, sheet 6 "Control"; read 2026-12-22)
+- Buttons: IO+4..IO+7, each through one 470 Ω element of RN602 to a tactile switch (S601..S604) whose other side is VIO_3V3. Nothing else is on the pin, so **a released button leaves the pin undriven**: a program gives it a defined level with a weak low drive.
+- LEDs: IO+0..IO+3, each through one 470 Ω element of RN601 to a blue LED (D601..D604), then ground.
+- File, title block and scope: `../p2-eval-add-on-boards-complete-extraction-audit.md`, *Third source*.
 
 ## Pin map (I/O pin offsets 0–7 on the board's 2×6 header block — `../p2-eval-add-on-boards-text.txt:72-86`)
 | I/O | Function (verbatim) |

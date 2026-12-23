@@ -1,0 +1,4 @@
+' CP-060: a label name the assembler refuses
+DAT
+        org
+1lab     nop

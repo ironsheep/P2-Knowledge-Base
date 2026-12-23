@@ -1,0 +1,11 @@
+' CP-063: the same in one DAT block
+PUB go()
+
+DAT
+        org
+        nop
+here    nop
+        jmp #here
+        long $
+        long here
+        long 0

@@ -1,0 +1,13 @@
+' CP-063: a second DAT block after DAT ORG
+PUB go()
+
+DAT
+        org
+        nop
+
+DAT
+here    nop
+        jmp #here
+        long $
+        long here
+        long 0

@@ -1,0 +1,10 @@
+' CP-063: the same with ORGH
+PUB go()
+
+DAT
+        orgh
+here    nop
+        jmp #here
+        long $
+        long here
+        long @here

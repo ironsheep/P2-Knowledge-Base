@@ -1,0 +1,4 @@
+' CP-062: ORG with an address and no limit
+DAT
+        org $300
+        long 0[257]

@@ -1,0 +1,5 @@
+' CP-060: a local label name the assembler refuses
+DAT
+        org
+glob    nop
+.9a     nop
