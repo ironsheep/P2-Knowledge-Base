@@ -7,7 +7,14 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **How to use it:**
 - When any work (manual production, audits, example compilation, ingestion, bench) surfaces something incorrect, **add it here** — do not leave it only in a per-manual note.
-- Each finding gets an ID, a status, the exact location, what is wrong, the evidence, and the proposed correction.
+- **Every new entry takes the short form (Stephen, 2026-12-22, «#555»), about 600 characters in all:**
+  1. the heading: ID, the wrong claim, status;
+  2. the `> **KB decision:**` line, where the KB is concerned;
+  3. **Where:** `file:line`, with the YAML file named in the entry (`audit-kb-pending.py` skips an entry that names none);
+  4. **Evidence:** record IDs and source `file:line` only;
+  5. **Fix:** what the line will say.
+
+  Longer reasoning, line lists and class searches go in `correction-details/F-NNN.md` (or one dated file for a group), tracked, and named in the entry. Entries filed before 2026-12-23 keep their form until the v1.26.1 release has closed; what is still open then is converted.
 - **Annotate as you fix, in the same pass** — flip the status, add an applied-note and source trace, and log newly-surfaced defects as new findings. A register whose statuses lag the YAML lies and invites re-chasing.
 - **One finding lives in exactly one place.** When a finding is revised, **rewrite its entry in place**; never append a correction below the entry it corrects. The prior text is in git and in the archives.
 - Consultation protocol (status-before-content, duplicate IDs are a STOP): the project's
