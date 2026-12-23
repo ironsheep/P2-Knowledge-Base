@@ -632,7 +632,7 @@ The batch is held (header); rewrite the version here when Stephen picks it.
 ### F-805 — 9 Spin2 lines misdescribe or leave unknown `VARBASE`, `C_Z`, inline PASM2's flags and stack budget, and the time-span arithmetic — `CONFIRMED` (found 2026-12-22)
 > **KB decision:** in batch v1.26.1
 The batch is held (header); rewrite the version here when Stephen picks it.
-**Proposed correction:** `VARBASE` is a long that holds the object base pointer, and `@VARBASE` is the VAR base address; `C_Z` in a Spin2 statement shows the interpreter's flags, so save flags inside the inline block; set C and Z in the block before using them; the span figures are arithmetic on the 32-bit counter and need no "no source states them" (worklist).
+**Proposed correction:** `VARBASE` is a long that holds the object base pointer, and `@VARBASE` is the VAR base address; `C_Z` in a Spin2 statement shows the interpreter's flags, because the interpreter rewrites C and Z at every bytecode it dispatches, so save flags inside the inline block; the three examples at `debug-commands/c-z.yaml:40-70` print `C_Z` after an `ORG` … `END` block as if it held the block's flags, and are rewritten to save them with `WRC` and `WRZ` into locals and print the locals; set C and Z in the block before using them; the span figures are arithmetic on the 32-bit counter and need no "no source states them" (worklist).
 
 ### F-806 — the Control board page's LED PWM example gives a frame period of 0, so the LED is almost off at every brightness — `CONFIRMED` (found 2026-12-22, EF-339, EF-396)
 > **KB decision:** in batch v1.26.1
