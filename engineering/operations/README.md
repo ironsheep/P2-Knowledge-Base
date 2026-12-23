@@ -12,7 +12,7 @@
 
 | Register | State | What it is |
 |---|---|---|
-| [`P2KB-CORRECTION-FINDINGS.md`](P2KB-CORRECTION-FINDINGS.md) | **163 live** · 639 archived · 0 unaccounted · hygiene **CLEAN** · next ID **F-792** | Every *"this is wrong"* about the KB or a manual. **The only sanctioned route** — hand-carrying a correction drops half of it. |
+| [`P2KB-CORRECTION-FINDINGS.md`](P2KB-CORRECTION-FINDINGS.md) | **179 live** · 639 archived · 0 unaccounted · hygiene **CLEAN** · next ID **F-808** | Every *"this is wrong"* about the KB or a manual. **The only sanctioned route** — hand-carrying a correction drops half of it. |
 | [`YAML-HEAD-DASHBOARD.md`](YAML-HEAD-DASHBOARD.md) | ledger current at **v1.26.0** (2026-11-09) | The YAML head's release ledger + served-hardware inventory. |
 | [`P1-CORRECTION-FINDINGS.md`](P1-CORRECTION-FINDINGS.md) | P1 register (parked with the P1 effort) | The P2KB register's P1 twin. |
 | [`lessons-learned/INDEX.md`](lessons-learned/INDEX.md) | 18 indexed | Rule → the incident that caused it. Read this before questioning a Sacred Rule. |
