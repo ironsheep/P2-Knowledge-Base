@@ -1,7 +1,7 @@
 # EF Index
 
 This is the index of the accepted entries in [`P2-EMPIRICAL-FINDINGS.md`](P2-EMPIRICAL-FINDINGS.md)
-(the ledger). It carries one row per `### EF-` heading in the ledger (414 today, `EF-H01`
+(the ledger). It carries one row per `### EF-` heading in the ledger (426 today, `EF-H01`
 included), in numeric id order with `EF-H01` after `EF-004`, and it supplies the fields of
 `AUTHORITATIVE-SOURCES.md` §1.5.4 that the frozen entries do not lay out as fields.
 

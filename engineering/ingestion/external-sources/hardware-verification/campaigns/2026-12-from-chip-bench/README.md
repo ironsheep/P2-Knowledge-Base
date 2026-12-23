@@ -5,8 +5,8 @@ result settled, with the open rows of the verification register that fitted the 
 each result stands on its own run (`engineering/ingestion/external-inputs/from-Chip/README.md`).
 
 **Outcome:** EF-252 … EF-382, accepted 2026-12-15 and 2026-12-16. 78 of the 81 hints were answered here and two more
-by the follow-on campaign (`../2026-12-from-chip-follow-on/README.md`). One stays open: VO-J-107, what a cog runs after
-the end of LUT. The records are the ledger entries (`../../P2-EMPIRICAL-FINDINGS.md`) and their rows in
+by the follow-on campaign (`../2026-12-from-chip-follow-on/README.md`). One was struck, since no code depends on it:
+VO-J-107, what a cog runs after the end of LUT (G-055). The records are the ledger entries (`../../P2-EMPIRICAL-FINDINGS.md`) and their rows in
 `../../EF-INDEX.md`; this page only leads to them.
 
 **Rig:** one P2 Edge board, Rev C, 200 MHz from its 20 MHz crystal, run unattended by `bench/run-bench.sh`
@@ -20,7 +20,7 @@ P0 to P31 only, so anything earlier campaigns drove on P32 and above was void an
 | BV-00 | control: a program that never ends, to prove the runner's time-out | none | none |
 | BV-01 | which `GETBRK` bit is which CT event | 089 | 280 |
 | BV-02 | cog core: LOC, ALTR, SETQ time-outs, XBYTE and interrupts, start state, SETSE, PTRx wrap | 090, 098–106 | 281–292 |
-| BV-02-b | running off the end of LUT | 107 (open) | none |
+| BV-02-b | running off the end of LUT | 107 (struck) | none |
 | BV-03 | CORDIC latency, COGINIT, COGID, locks | 097, 108–114 | 293–301 |
 | BV-04a | the hub FIFO driven from cog code | 094, 115, 119–122, 125 | 302–309 |
 | BV-04b | the hub FIFO under hub execution | 116, 123, 124 | 310–314 |
