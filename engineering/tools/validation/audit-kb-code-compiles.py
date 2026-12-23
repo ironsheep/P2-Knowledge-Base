@@ -102,6 +102,8 @@ MANIFEST SCHEMA
     assumes (the names the wrap declares, 4.2 / 4.4):
       NAME              operand: trailing `DAT NAME long 0`; for pasm2-inline a
                         LOCAL of the wrapper method (hub DAT longs fail there)
+      reg:NAME          trailing `DAT` / `org` / `NAME long 0`: a cog-register symbol, for
+                        `#NAME` in Spin2 (a hub long is refused there)
       NAME=con          trailing `CON NAME = 0`
       NAME=con:V        trailing `CON NAME = V` (V an integer, may be negative): for a
                         constant whose VALUE matters, e.g. an array / object count
@@ -606,6 +608,9 @@ def parse_assume(s):
     m = re.fullmatch(r"lead:([0-9]+)", s)
     if m and 1 <= int(m.group(1)) <= 16:
         return {"kind": "lead", "n": int(m.group(1)), "raw": s}
+    m = re.fullmatch(r"reg:(%s)" % NAME_RE, s)
+    if m:
+        return {"kind": "reg", "name": m.group(1), "raw": s}
     m = re.fullmatch(r"struct:(%s)\((.+)\)" % NAME_RE, s)
     if m:
         return {"kind": "struct", "name": m.group(1), "members": m.group(2), "raw": s}
@@ -900,6 +905,11 @@ def build(wrap, body, assumes, version=None, withs=(), append_pub=False):
         add("wrap", "hdr", ["", "DAT"])
         for p in varn:
             adddecl("%s\tlong\t0" % p["name"], p["raw"], "var")
+    regs = [p for p in parsed if p and p["kind"] == "reg"]
+    if regs:
+        add("wrap", "hdr", ["", "DAT", "\t\torg"])
+        for p in regs:
+            adddecl("%s\tlong\t0" % p["name"], p["raw"], "reg")
     if conn:
         add("wrap", "hdr", ["", "CON"])
         for p in conn:
@@ -2370,7 +2380,7 @@ def run_negative_controls():
                                                     "PASS" if v_noobj is None else v_noobj.kind),
         v_obj is None and not errs and v_noobj is not None and v_noobj.kind == "FAIL")
     # NC20 fails_at: eof (S-150)
-    clk = "CON\n  _rcfast = TRUE\n  _clkfreq = 200_000_000\n"
+    clk = "#IFDEF NOT_DEFINED\nCON\n  x = 1\n"      # no #ENDIF: reported past the last line
     def never_verdict(text, fails_at, **extra):
         r = nc_root([text], lambda cs: None)
         pr, _c = find_candidates(r, ["nc.yaml"], {"code"})
@@ -2411,6 +2421,16 @@ def run_negative_controls():
     _e, v_l0 = pasm_verdict("jmp #$-1\n", [])
     rec("22", "first line `jmp #$-1`: `lead:1` (one nop before) passes; without it fails", "PASS / FAIL",
         "%s %s / %s" % (kinds(v_l), e_l, kinds(v_l0)), v_l is None and not e_l and kinds(v_l0) == "FAIL")
+    # NC22b a Spin2 line that needs a REGISTER symbol: a hub DAT long is refused, `reg:` supplies one
+    def reg_verdict(assumes):
+        r = nc_root(["addr := #regsym\n"], lambda cs: None)
+        pr, _c = find_candidates(r, ["nc.yaml"], {"code"})
+        e = {"compile": "fragment", "wrap": "spin2-method", "assumes": assumes}
+        return validate_entry(dict(e, at="x", fp="0" * 16), "nc22b"), assert_entry(pr["nc.yaml"][0], e, [])
+    e_r, v_r = reg_verdict(["addr", "reg:regsym"])
+    _e, v_r0 = reg_verdict(["addr", "regsym"])
+    rec("22b", "`addr := #regsym`: `reg:regsym` (a cog register) passes; `regsym` (a hub long) fails", "PASS / FAIL",
+        "%s %s / %s" % (kinds(v_r), e_r, kinds(v_r0)), v_r is None and not e_r and kinds(v_r0) == "FAIL")
     # NC23 net 3 (S-256): one-line code under a reviewed non-code key
     def kinds_of(rep):
         return [p.kind for p in rep["problems"]]
