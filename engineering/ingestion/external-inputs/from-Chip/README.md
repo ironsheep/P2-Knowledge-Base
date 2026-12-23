@@ -49,7 +49,7 @@ in one file) and `pnut-ts-web.zip` (how PNut-TS was packaged for the browser). N
 
 ## Where it went
 
-Filed by the from-Chip register sprint (`engineering/planning/FROM-CHIP-FINDINGS-REGISTER-SPRINT-PLAN.md`,
+Filed by the from-Chip register sprint (`engineering/history/sprints/FROM-CHIP-FINDINGS-REGISTER-SPRINT-PLAN.md`,
 2026-12-01). Each entry rests on a Parallax document, the assembler or our bench, and names the hint that
 pointed at it only as a hint.
 
@@ -74,7 +74,7 @@ and entry (`engineering/ingestion/external-sources/hardware-verification/campaig
 and `…/2026-12-from-chip-follow-on/README.md`).
 
 The table per hint is in the study's `bench-crosscheck.md` ("Outcome per hint"). What the results change in the
-served KB is filed as corrections F-742 … F-771 and F-775 … F-789 in the held batch v1.26.1
+served KB is filed as corrections F-742 … F-771 and F-775 … F-791 in the held batch v1.26.1
 (`engineering/operations/P2KB-CORRECTION-FINDINGS.md`). The bench needs both campaigns raised (VO-J-176 … VO-J-179,
 VO-J-183 … VO-J-195, VO-J-197 … VO-J-215) are answered, and no bench run is owed. A hint stays a hint:
 each correction rests on the EF entry, not on the hint.

@@ -84,7 +84,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 Source: the from-Chip study (`engineering/analysis/2026-12-01-from-chip-study/STUDY.md`, S4, S6, S7) and its
 Silicon Doc self-check (`…/sd-self-check.md`, NEW-1, NEW-2, NEW-4), filed under the register sprint plan
-`engineering/planning/FROM-CHIP-FINDINGS-REGISTER-SPRINT-PLAN.md` §1, §2, §6. The from-Chip inputs are hints and
+`engineering/history/sprints/FROM-CHIP-FINDINGS-REGISTER-SPRINT-PLAN.md` §1, §2, §6. The from-Chip inputs are hints and
 ground nothing here; each finding rests on the Parallax document, the assembler, or a bench entry it names. Every
 served line below was opened by the register's writer. The YAML is held (header), so each is decided into the
 held batch.
