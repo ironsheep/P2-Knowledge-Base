@@ -25,7 +25,7 @@ outstanding?" of this file alone — never re-derive completion state from an ar
 
 **Batch v1.26.1 is HELD — no YAML changes (Stephen, 2026-11-10).** Its entries are filed and decided, but the batch is not worked until he lifts the hold: a major audit and further external documents on what the download-on-demand system lacks are coming, and practices are being settled before YAML work resumes.
 
-**Next finding ID: `F-808`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
+**Next finding ID: `F-812`** · gap IDs are **not allocated here** — `engineering/ingestion/KNOWLEDGE-GAPS.md` owns the `G-` allocator and declares its own counter. (This line previously carried `Next gap ID: G-008`, stale by fourteen against that register's actual G-022; two registers claiming one allocator is the collision `audit-register-hygiene.py` exists to catch. Retired 2026-08-26 — see F-352 for the earlier, smaller instance of the same drift.)
 
 **Archives** — search them before re-filing; a finding that reappears is usually a regression:
 - F-001…F-124 → `correction-sweeps/2026-06-13-P2KB-CORRECTION-FINDINGS-archive.md`
@@ -645,6 +645,40 @@ The batch is held (header); rewrite the version here when Stephen picks it.
 The batch is held (header); rewrite the version here when Stephen picks it.
 `language/spin2/preprocessor/elseifndef.yaml:50` (`examples[1].code`): a file starts in a `CON` section, so `CONFIG_ERROR_CHECK_SETTINGS` alone defines a constant of value 0 and compilation goes on. This is the compile gate's one remaining failure, and it blocks the release.
 **Proposed correction:** replace the bare name and its comment with `#ERROR "Network enabled without IP_ADDRESS, or no serial configured"` (`error.yaml`; it stops the build at that line under v1.55.13). Update the manifest entry's reason with it; `fails_at: 15` stays if the line does not move.
+
+## Found by the lock-instruction review (2026-12-22) — F-808 … F-811
+
+Every served file that names a lock instruction or method was searched, and its lock code read. The evidence is Parallax's documents, the interpreter source and accepted bench entries.
+
+### F-808 — PASM2 lock examples run `LOCKREL D WC` on the register that holds the lock number, or use it to prove ownership; it overwrites the number with a cog id and releases the caller's own lock — `CONFIRMED` (found 2026-12-22, EF-299, EF-218)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+With `WC` and a register D, `LOCKREL` writes the current or last owner's cog id into D, and still releases the lock if the caller holds it (`silicon-doc-text.txt:3700`; EF-299). The PASM2 twin of F-791:
+1. `language/pasm2/lockrel.yaml:54-63`, "Lock Ownership Verification": run by the holder, it drops the lock in the middle of the guarded work. Run by the last owner after a release, it passes the check, because D names the last owner of a free lock too (EF-218: C = 0 with the stopped worker's id). It then returns after a `LOCKTRY` whose C nothing tests.
+2. `architecture/locks.yaml:192` and `:321`: `LOCKREL lock_num WC` replaces the lock number, so the next `LOCKTRY lock_num` acts on the lock whose number is that cog id.
+3. `language/pasm2/lockrel.yaml:5`: `write: —`, though D is written in this form.
+**Proposed correction:** (1) remove the example; in its place: "a cog tracks its own locks in a flag, set when `LOCKTRY` returns C = 1 and cleared at `LOCKREL`" (the "Scoped Lock Release" example shows it). (2) Copy first, in both places: `MOV owner, lock_num` then `LOCKREL owner WC`, with "D is overwritten with a cog id; run it only from a cog that does not hold the lock". Add: "C = 0 does not show that this `LOCKREL` released anything: a lock that was already free reads the same". (3) `write: "D, only with WC and a register D"`.
+
+### F-809 — PASM2 lock examples take a literal lock number that nothing allocates; `LOCKTRY` never takes an unallocated lock, so the spinning ones hang — `CONFIRMED` (found 2026-12-22, Silicon Doc)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`LOCKTRY` gives C = 0 when the lock is held by another cog or is not allocated (`silicon-doc-text.txt:3688`); a lock is allocated by `LOCKNEW` (`:3674`). `architecture/locks.yaml`, `pattern_prerequisite`, already says not to use a literal number. These do, with no `LOCKNEW` shown: `language/pasm2/concepts/multi_cog_synchronization.yaml:29`, `:33`, `:102-115` (`SPI_LOCK = 5`, spins), `:123`, `:135-144` (spins), `:317-327` (`barrier_lock = 3`, spins), `:355-368` (spins); `language/pasm2/locktry.yaml:32-39`, `:53-74`; `language/pasm2/lockrel.yaml:32-39`, `:64-72`. `multi_cog_synchronization.yaml:26` gives C = 0 as "busy" only. The debugger's own `#15` examples (`locktry.yaml:40-44`, `lockrel.yaml:40-46`) are Parallax's code on a lock the debugger allocated, and stay. Class search: `grep -rnEi "lock(try|rel|ret) +#" deliverables/ai/P2`.
+**Proposed correction:** each example holds the number in a register that `LOCKNEW lock_num WC` filled, tests C, and passes the number to the other cogs through hub RAM. `:26` reads "C = 0 if another cog holds it or it is not allocated; waiting on a lock nobody allocates never ends".
+
+### F-810 — no page says what a failed `LOCKNEW` does next: its result names lock 15 to every other lock instruction, so an unchecked failure shares, and can free, another program's lock 15 — `CONFIRMED` (found 2026-12-22, EF-390, Silicon Doc)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+A failed `LOCKNEW` writes `$0000_000F` (EF-390), and `LOCKNEW()` therefore gives `$8000_000F` (F-790). `LOCKTRY`, `LOCKREL` and `LOCKRET` act on D[3:0] (instruction CSV rows 245-247), so either value names lock 15. Any cog may `LOCKRET` any lock, and that also releases it from its holder (`silicon-doc-text.txt:3686`, `:3698`). In a `-d` build lock 15 is the debugger's. Served lines:
+1. `language/spin2/patterns/implementation/spin2_shared_memory.yaml:10-11`: `start()` neither tests nor returns the result, and `write_shared()` then takes lock 15.
+2. `language/spin2/methods/locknew.yaml:57-61`: `init_all_locks()` returns FALSE on a partial failure and leaves the locks it did get allocated.
+3. `locknew.yaml:94-95` (`unchecked_allocation`): "not a lock this code allocated", without naming which lock it is.
+**Proposed correction:** (1) `start() : ok` with `ok := lock_id >= 0`. (2) On failure, `LOCKRET` each number that is `>= 0`, and no other. (3) Name the consequence: "the low four bits are `$F`, so `LOCKTRY` works on lock 15 and `LOCKRET` frees it, whoever holds it; in a DEBUG build that is the debugger's lock". The same sentence goes in `language/pasm2/locknew.yaml` with F-751's text, with "`WC` is the only way to see the failure". The Assembly manual's LOCKNEW entry (`part-ii/instructions-l.md:56`) gives D on success only, and takes the line at its next release.
+
+### F-811 — the Spin2 `LOCKTRY` timeout example calls `LOCKTRY` again after its loop has taken the lock, and depends on a second take by the holder succeeding, which no document states — `CONFIRMED` (found 2026-12-22)
+> **KB decision:** in batch v1.26.1
+The batch is held (header); rewrite the version here when Stephen picks it.
+`language/spin2/methods/locktry.yaml:36-43`: `REPEAT UNTIL LOCKTRY(lock_id) OR …`, then `if NOT LOCKTRY(lock_id)` / `ABORT`. If a holder's second `LOCKTRY` returned 0, the example would abort holding the lock. The Silicon Doc's failure cases are another cog holding it and not allocated (`silicon-doc-text.txt:3688`); it does not describe a second take.
+**Proposed correction:** keep the first result, which is right whatever a second take returns (compiles under pnut-ts v1.55.13): `repeat` / `got := LOCKTRY(lock_id)` / `until got or (GETCT() - deadline) > 0`, then `if not got` / `ABORT`. Add to the notes: "take a lock once and release it once; do not count on nested takes".
 
 ## Found by the second retirement pass (2026-12-01) — F-735
 
