@@ -569,7 +569,7 @@ CP-003 re-run under v1.55.13: `@\"a\db"` compiles to `61 5C 64 62 00`; `\x00` is
 > **KB decision:** in batch v1.26.1
 The batch is held (header); rewrite the version here when Stephen picks it.
 The instruction table gives hub-execution clocks per instruction ("same" as cog execution for most rows; branches, hub reads and hub writes have their own ranges; FIFO instructions are "FIFO IN USE"). EF-150: a straight run of `NOP` or `ADD` costs 2 clocks per instruction in all eight hub phases.
-**Proposed correction:** the 16 lines state that rule, the table's ranges and the EF-150 figure, one wording on every page (worklist).
+**Proposed correction:** the 16 lines state that rule, the table's ranges and the EF-150 figure, one wording on every page (worklist; 10 files under `deliverables/ai/P2/`, led by `cog_hub_execution.yaml`).
 
 ### F-794 — 67 Spin2 lines, one per method or construct page, say "Clock count: not documented"; no fixed count exists, and the pages give no form for timed code — `CONFIRMED` (found 2026-12-22)
 > **KB decision:** in batch v1.26.1
@@ -590,18 +590,18 @@ The batch is held (header); rewrite the version here when Stephen picks it.
 ### F-797 — the `COGINIT`, `COGSPIN` and `COGSTOP` pages leave the failure result, the stack buffer, its size and its overflow "not established"; the interpreter source and EF-120, EF-145 and EF-147 answer them — `CONFIRMED` (found 2026-12-22)
 > **KB decision:** in batch v1.26.1
 The batch is held (header); rewrite the version here when Stephen picks it.
-**Proposed correction:** the 9 lines state the failure result by its fields (F-750's wording), that a failed `COGSPIN` has already written its stack buffer, the interpreter's stack layout and how to size from it, that there is no overflow check, and what a second `COGSTOP` leaves (worklist).
+**Proposed correction:** the 9 lines state the failure result by its fields (F-750's wording), that a failed `COGSPIN` has already written its stack buffer, the interpreter's stack layout and how to size from it, that there is no overflow check, and what a second `COGSTOP` leaves (worklist; `cogspin.yaml`, `cogstop.yaml`, `coginit.yaml`, `guides/quick-queries.yaml`).
 
 ### F-798 — 49 smart-pin lines serve "not documented" for registers a mode does not use, for Z where the mode has no result, and for start-up reads that have a safe order — `CONFIRMED` (found 2026-12-22)
 > **KB decision:** in batch v1.26.1
 The batch is held (header); rewrite the version here when Stephen picks it.
-**Proposed correction:** where the mode text names no X or Y, or only some bits, the line says so as a stated absence; Z lines on output modes are removed; ADC and asynchronous-receive lines give the order "wait for IN, then read"; the streamer and output-enable lines state what the Silicon Doc and the bench give (worklist).
+**Proposed correction:** where the mode text names no X or Y, or only some bits, the line says so as a stated absence; Z lines on output modes are removed; ADC and asynchronous-receive lines give the order "wait for IN, then read"; the streamer and output-enable lines state what the Silicon Doc and the bench give (worklist; `architecture/smart_pins.yaml`, the mode pages under `deliverables/ai/P2/architecture/smart-pins/`, `streamer_smartpin_control.yaml`, `wypin.yaml`, `rdpin.yaml`).
 
 ### F-799 — 16 pin lines leave slew rate, bias resistors, a bus keeper, pin arbitration and the order of OUT and DIR "not documented"; the mode field and the instructions answer them — `CONFIRMED` (found 2026-12-22)
 > **KB decision:** in batch v1.26.1
 The batch is held (header); rewrite the version here when Stephen picks it.
 The pin-mode field holds only the mode select, C, I, O, HHH and LLL, so it has no slew-rate, bias or keeper setting.
-**Proposed correction:** the lines state those absences, the resistive-drive form for a pull, that cogs' outputs are ORed with no arbiter, and the instruction order of the Spin2 pin methods; edge times in nanoseconds are removed (worklist).
+**Proposed correction:** the lines state those absences, the resistive-drive form for a pull, that cogs' outputs are ORed with no arbiter, and the instruction order of the Spin2 pin methods; edge times in nanoseconds are removed (worklist; `io_pin_timing.yaml`, `pin-drive-configuration.yaml`, both `basic-io.yaml` pages, `resource-ownership.yaml`, `decomposition-glossary.yaml`).
 
 ### F-800 — 8 `clock_system.yaml` lines leave PLL exit, RC fallback, a clock output pin and PLL lock "not documented" where a form right under every reading exists — `CONFIRMED` (found 2026-12-22)
 > **KB decision:** in batch v1.26.1
@@ -616,7 +616,7 @@ The batch is held (header); rewrite the version here when Stephen picks it.
 ### F-802 — 22 cog, FIFO, LUT, streamer and XBYTE lines serve unknowns that are internal, or that a stated fact or form already covers — `CONFIRMED` (found 2026-12-22)
 > **KB decision:** in batch v1.26.1
 The batch is held (header); rewrite the version here when Stephen picks it.
-**Proposed correction:** internal details no program can observe are removed; the rest state the fact or the form: LUT sharing is by writes only, `XBYTE` has no single-step mode, `HUBSET` has five selections, and the wait after a no-wait `WRFAST` (worklist).
+**Proposed correction:** internal details no program can observe are removed; the rest state the fact or the form: LUT sharing is by writes only, `XBYTE` has no single-step mode, `HUBSET` has five selections, and the wait after a no-wait `WRFAST` (worklist; 12 files under `deliverables/ai/P2/`, led by `cog_state.yaml` and `xbyte_engine.yaml`).
 
 ### F-803 — `sd-card-boot.yaml` says the boot file's name, place, size and order are "not documented", and says the ROM verifies a checksum and starts the program with `COGINIT`; the ROM listing answers the first and contradicts the second — `CONFIRMED` (found 2026-12-22, ROM listing v33_01j)
 > **KB decision:** in batch v1.26.1
@@ -627,7 +627,7 @@ The batch is held (header); rewrite the version here when Stephen picks it.
 ### F-804 — 9 application-note and add-on-board lines serve unknowns that a source answers or that no program needs — `CONFIRMED` (found 2026-12-22)
 > **KB decision:** in batch v1.26.1
 The batch is held (header); rewrite the version here when Stephen picks it.
-**Proposed correction:** P2AN001 gives the Silicon Doc's ENOB table; P2AN003 gives the clamp before the `WYPIN` and drops the filter corner; P2AN004, the video board and the WX module lose lines that no code depends on (worklist).
+**Proposed correction:** P2AN001 gives the Silicon Doc's ENOB table; P2AN003 gives the clamp before the `WYPIN` and drops the filter corner; P2AN004, the video board and the WX module lose lines that no code depends on (worklist; the three `p2an00*` companion files, `addon-digital-video-out.yaml`, `addon-wx-wifi.yaml`).
 
 ### F-805 — 9 Spin2 lines misdescribe or leave unknown `VARBASE`, `C_Z`, inline PASM2's flags and stack budget, and the time-span arithmetic — `CONFIRMED` (found 2026-12-22)
 > **KB decision:** in batch v1.26.1
