@@ -1741,6 +1741,20 @@ def validate_yaml_certification_record(verbose: bool = False) -> ValidationResul
         "wherever it sits. The row's content is not judged here.", verbose)
 
 
+def validate_served_prose(verbose: bool = False) -> ValidationResult:
+    """BLOCKING. Does any served line carry provenance, a document title or a served unknown?
+
+    The served KB states the fact, not where it came from or that it is missing
+    (AUTHORITATIVE-SOURCES.md §1.7.1). The gate reads served text through
+    DELIVERY_FILTER's own rule, so a `source:` value is never examined; reviewed
+    exceptions live in served-prose-allowlist.yaml, each with its reason.
+    """
+    return _two_phase_gate(
+        "Served Prose: no provenance, no served unknown", "audit-yaml-served-prose.py",
+        "Scope: the phrase patterns the script lists. A provenance claim or an unknown "
+        "worded outside them passes here; the certification reader judges meaning.", verbose)
+
+
 def validate_walk_match_sample(verbose: bool = False) -> ValidationResult:
     """BLOCKING. Does every carriage-walk range file that carries MATCH rows carry its re-read sample?
 
@@ -2062,6 +2076,7 @@ def run_all_validations(verbose: bool = False, incremental: bool = False) -> boo
         validate_history_prose,
         validate_served_comments,
         validate_served_value_citations,
+        validate_served_prose,
         validate_obex_one_liners,
         validate_ledger_kb_home,
         validate_kb_pending,

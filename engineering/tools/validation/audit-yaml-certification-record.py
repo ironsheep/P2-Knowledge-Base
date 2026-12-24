@@ -25,6 +25,7 @@ THE RECORD
     Only the table after the "## Record" heading is read. A row is
     | `path` | YYYY-MM-DD | sources read | certified | or | certified with fixes (N) |,
     with an optional fifth cell, coverage. A four-cell row is valid as it stands.
+    A path that itself holds a backtick is written between double backticks.
     A VALID row for a file that is not in the diff is harmless. A MALFORMED row, or
     a second row for the same path, fails the audit wherever it is, in the diff or
     out of it: the record promises one valid row per file.
@@ -58,7 +59,7 @@ RECORD = Path("engineering/operations/YAML-CERTIFICATION-RECORD.md")
 RECORD_HEADING = "## Record"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 RESULT = re.compile(r"certified( with fixes \(\d+\))?")
-PATH_CELL = re.compile(r"`([^`]+)`")
+PATH_CELL = re.compile(r"`(?P<plain>[^`]+)`|`` ?(?P<tick>[^`]*`[^`]*?) ?``")
 SOURCE_KEY = re.compile(r"^(\s*)(- )?(?:source|sources|documentation_source):(.*)$")
 EF_ID = re.compile(r"\bEF-\d+")
 
@@ -183,7 +184,8 @@ def parse_record(text):
         if not m:
             problems.append((n, "file is not a backticked path"))
             continue
-        why = path_problem(m.group(1))
+        path = m.group("plain") or m.group("tick")
+        why = path_problem(path)
         if why:
             problems.append((n, why))
             continue
@@ -196,8 +198,8 @@ def parse_record(text):
         if not RESULT.fullmatch(cells[3]):
             problems.append((n, "result is not 'certified' or 'certified with fixes (N)'"))
             continue
-        rows.setdefault(m.group(1), []).append(n)
-        coverage.setdefault(m.group(1), cells[4] if len(cells) == 5 else "")
+        rows.setdefault(path, []).append(n)
+        coverage.setdefault(path, cells[4] if len(cells) == 5 else "")
     return rows, problems, coverage
 
 
@@ -320,6 +322,10 @@ def negative_control():
         ("renamed file with a row only for the new path", [("R", base + "new.yaml")],
          record_text(row("new.yaml")), False, set()),
         ("change outside YAML is ignored", [m("notes.md")], record_text(), False, set()),
+        ("a path holding a backtick, in double backticks", [m("s/`.yaml")],
+         record_text("| `` s/`.yaml `` | 2026-01-01 | src | certified |"), False, set()),
+        ("a path holding a backtick, in single backticks", [m("s/`.yaml")],
+         record_text(row("s/`.yaml")), True, {"s/`.yaml"}),
         ("zero-fix count is a valid result", [m("a.yaml")],
          record_text(row("a.yaml", result="certified with fixes (0)")), False, set()),
     ]

@@ -76,7 +76,6 @@ ALLOW = {
     "pattern_source":         ("content", "SKIPF: where the skip pattern comes from"),
     "ptra_source":            ("content", "COGINIT: where PTRA gets its value"),
     "ptrb_source":            ("content", "COGINIT: where PTRB gets its value"),
-    "source_statement":       ("content", "p2an003: the application note's own sentence, quoted as data"),
     "source_code":            ("content", "Quick Bytes: the downloadable source code of the object"),
     "source_chip":            ("content", "P1 ROM font page: the P1 chip the font was read from"),
     "source_package":         ("content", "AV breakout: the named zip of the driver source"),
@@ -85,16 +84,11 @@ ALLOW = {
     "source_metadata":        ("content", "code-example schema block that holds source_document / source_page / source_section"),
     "source_page":            ("content", "code-example schema field"),
     "source_section":         ("content", "code-example schema field"),
-    "authoritative_content_list": ("content", "boot-ROM page: the one statement of what the ROM contains"),
     "verification":           ("content", "how a reader checks something: SETQ count checklist, compile-with--m method"),
     "frequency_verification": ("content", "clkfreq: example code that checks the clock is in range"),
     "pin_verification":       ("content", "click-module page: example debug code that prints the pin assignments"),
     # ---- self-declared source conflicts, read by audit-yaml-source-lock (kind 'content') --
     "conflicting_sources":    ("content", "declared conflict between sources (source-lock Class B marker)"),
-    "cross_source_conflict":  ("content", "declared conflict between sources (source-lock Class B marker)"),
-    "not_stated_by_any_source": ("content", "declared silence of the sources (source-lock Class B marker)"),
-    "what_other_sources_say": ("content", "declared conflict between sources (source-lock Class B marker)"),
-    "what_the_source_says":   ("content", "pitfall: what a source says, set against the verified behaviour"),
 }
 
 STEMS = ("extract", "scrape", "verif", "authorit", "provenance", "tracking")

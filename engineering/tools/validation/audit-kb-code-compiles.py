@@ -112,6 +112,7 @@ MANIFEST SCHEMA
       OBJ.METHOD(N)     method of a generated stub object; the object FILE is the
                         one the block's own `OBJ OBJ : "file"` line names
       OBJ.METHOD(N)->T  the same, its result typed T (a structure the object exports)
+      OBJ.METHOD(N)->R  the same with R results, 0 to 15 (without ->: one result)
       file:NAME         an empty file NAME in the compile directory (FILE/#include)
       struct:NAME(MEMBERS)       a leading `CON` + `  STRUCT NAME(MEMBERS)` (BEFORE the block:
                                 a method header may use the type): a structure type the
@@ -186,7 +187,7 @@ BARE-CONST (D3 / S-389)
           `assumes: NAME=con[:V]` names + names the block's own CON section declares
           (`type_undefined` followed by `type_equal`).
     Directives (`long TRUE`, `res`, `orgh`) are `type_asm_dir`, not instructions, and are not
-    examined. Escape: a manifest entry may list `bare_const_ok: [NAME]` with a mandatory
+    examined; nor are MODC, MODZ and MODCZ, whose operands are bare 4-bit flag codes. Escape: a manifest entry may list `bare_const_ok: [NAME]` with a mandatory
     `reason:` (an intentional read of the register at address NAME). BLIND TO: a constant the
     author declared as a plain operand (`assumes: [limit]` without `=con` -- the manifest SAYS it
     is a register), a constant from an `#include`d file or another object, blocks classed
@@ -595,10 +596,10 @@ def parse_assume(s):
     if m:
         return {"kind": "stub", "name": m.group(1), "nret": int(m.group(2) or 0),
                 "nparam": int(m.group(3) or 0), "raw": s}
-    m = re.fullmatch(r"(%s)\.(%s)\((\d+)\)(?:->(%s))?" % (NAME_RE, NAME_RE, NAME_RE), s)
+    m = re.fullmatch(r"(%s)\.(%s)\((\d+)\)(?:->(?:(%s)|([0-9]|1[0-5])))?" % (NAME_RE, NAME_RE, NAME_RE), s)
     if m:
         return {"kind": "objm", "inst": m.group(1), "name": m.group(2), "n": int(m.group(3)),
-                "rtype": m.group(4), "raw": s}
+                "rtype": m.group(4), "nret": int(m.group(5)) if m.group(5) else 1, "raw": s}
     m = re.fullmatch(r"file:(.+)", s)
     if m:
         return {"kind": "file", "name": m.group(1), "raw": s}
@@ -943,17 +944,18 @@ def build(wrap, body, assumes, version=None, withs=(), append_pub=False):
                 continue
             k = p["name"].lower()  # Spin2 names are case-insensitive: one stub method per name
             if k not in meths or meths[k][1] < p["n"]:
-                meths[k] = (p["name"], p["n"], p.get("rtype"))
+                meths[k] = (p["name"], p["n"], p.get("rtype"), p["nret"])
         for fn, meths in byfile.items():
             text = ""
             if structs_in.get(fn):  # the exporting object needs the block's language version too
                 text = ("{Spin2_v%d}\n" % version if version else "") + "CON\n" + "\n".join(structs_in[fn]) + "\n\n"
             if structs_in.get(fn) and not meths:
-                meths = {"__kbstub": ("__kbstub", 0, None)}  # an object file must hold a method
+                meths = {"__kbstub": ("__kbstub", 0, None, 1)}  # an object file must hold a method
             b.files[fn] = text + "".join(
-                "PUB %s(%s) : %sr\n" % (m, ", ".join("p%d" % i for i in range(1, n + 1)),
-                                        (rt + " ") if rt else "")
-                for m, n, rt in meths.values())
+                "PUB %s(%s)%s\n" % (m, ", ".join("p%d" % i for i in range(1, n + 1)),
+                                    " : %s r" % rt if rt else
+                                    (" : " + ", ".join("r%d" % i for i in range(1, nret + 1))) if nret else "")
+                for m, n, rt, nret in meths.values())
     for p in parsed:
         if p and p["kind"] == "file":
             b.files.setdefault(p["name"], "")
@@ -1070,6 +1072,8 @@ def error_past_block(b, res, loc):
 
 
 PASM_CONTEXT_RE = re.compile(r"(?i)\b(?:dat|orgh?)\b")
+# Their operands are 4-bit flag codes (_CLR, _SET, _C ...), written bare; `#` is a syntax error.
+FLAG_CODE_INSTRUCTIONS = {"modc", "modz", "modcz"}
 
 
 def bare_const_sites(b, entry):
@@ -1111,6 +1115,10 @@ def bare_const_sites(b, entry):
             i += 1
         if i >= len(ts) or ts[i].typ != "type_asm_inst":
             continue
+        text = src[ln - 1] if 0 < ln <= len(src) else ""
+        mnemonic = re.match(NAME_RE, text[ts[i].col:])
+        if mnemonic and mnemonic.group(0).lower() in FLAG_CODE_INSTRUCTIONS:
+            continue
         rest = ts[i + 1:]
         while rest and rest[-1].typ == "type_asm_effect":
             rest.pop()
@@ -1126,7 +1134,6 @@ def bare_const_sites(b, entry):
             else:
                 cur.append(t)
         operands.append(cur)
-        text = src[ln - 1] if 0 < ln <= len(src) else ""
         for opi, op in enumerate(operands[:2]):
             if len(op) != 1:             # a `#` / `##` prefix, an expression or a register list: not bare
                 continue
@@ -2379,6 +2386,16 @@ def run_negative_controls():
         "PASS / FAIL", "with %s %s; without %s" % ("PASS" if v_obj is None else v_obj.kind, errs,
                                                     "PASS" if v_noobj is None else v_noobj.kind),
         v_obj is None and not errs and v_noobj is not None and v_noobj.kind == "FAIL")
+    multi = 'OBJ\n  link : "node_link"\n\nPUB main() | ok, a, b\n  ok, a, b := link.receive()\n'
+    errs, v_three = run_entry(multi, wrap="spin2-top", assumes=["link.receive(0)->3"])
+    _e, v_one = run_entry(multi, wrap="spin2-top", assumes=["link.receive(0)"])
+    _e, v_two = run_entry(multi, wrap="spin2-top", assumes=["link.receive(0)->2"])
+    rec("19c", "stub object method with three results: `->3` passes; one or two results fail",
+        "PASS / FAIL / FAIL", "three %s %s; one %s; two %s" % (
+            "PASS" if v_three is None else v_three.kind, errs, "PASS" if v_one is None else v_one.kind,
+            "PASS" if v_two is None else v_two.kind),
+        v_three is None and not errs and v_one is not None and v_one.kind == "FAIL"
+        and v_two is not None and v_two.kind == "FAIL")
     # NC20 fails_at: eof (S-150)
     clk = "#IFDEF NOT_DEFINED\nCON\n  x = 1\n"      # no #ENDIF: reported past the last line
     def never_verdict(text, fails_at, **extra):
@@ -2485,6 +2502,12 @@ def run_negative_controls():
     rec("24g", "a block that FAILS to compile and also holds a bare constant reports both, each REGISTERED",
         "FAIL + BARE-CONST", "%s; registered %s" % (kinds_of(r24g), [p.registered for p in r24g["problems"]]),
         sorted(kinds_of(r24g)) == ["BARE-CONST", "FAIL"] and all(p.registered for p in r24g["problems"]))
+    modcz24 = "modcz _clr, _set wcz\nif_c modc _set wc\nmodz _c wz\n"
+    r24h = nc_run([modcz24, modcz24 + "mov flag, TRUE\n"],
+                  lambda cs: [ent(c, compile="fragment", wrap="pasm2-dat", **x)
+                              for c, x in zip(cs, ({}, {"assumes": ["flag"]}))])
+    rec("24h", "the bare flag codes of MODC, MODZ and MODCZ pass; `mov flag, TRUE` after them does not",
+        "one BARE-CONST", nc_summary(r24h), kinds_of(r24h) == ["BARE-CONST"])
     ok = all(r[4] for r in results)
     for nid, desc, expected, observed, good in results:
         print("NC%-4s %-4s %s | expected %s | observed %s" % (nid, "ok" if good else "BAD", desc, expected, observed))

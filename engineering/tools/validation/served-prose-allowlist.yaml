@@ -14,6 +14,14 @@
 # reason. The script refuses an entry with a field missing and reports an entry that matches no line
 # as stale.
 entries:
+- file: architecture/cog.yaml
+  pattern: tested
+  text: 'scope: "ANDC/ANDZ/ORC/ORZ/XORC/XORZ exist only on TESTB, TESTBN, TESTP and TESTPN, which combine the tested bit with C or Z (AND, OR, XOR) instead of writing it; other instructions take only WC, WZ or WCZ"'
+  reason: the bit that a TESTB or TESTP instruction tests; not a test result
+- file: architecture/event_system.yaml
+  pattern: tested
+  text: the event flags) and is tested or cleared by its POLLxxx/WAITxxx/Jxxx/JNxxx
+  reason: what the POLL, WAIT and jump instructions do with an event flag; not a test result
 - file: architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml
   pattern: in N of N
   text: 'period := $0008_0010            '' X[15:0] = 16-clock period, X[31:16] = 8: high for 8 of 16 clocks (50% duty)'
@@ -34,14 +42,14 @@ entries:
   pattern: in N of N
   text: yval := $0000_0080                       ' 25% duty (128 of 512)
   reason: 'duty arithmetic: 128 of 512 counts, a property of the mode'
+- file: language/spin2/conventions/vscode-pnut-documentation-style.yaml
+  pattern: document title
+  text: 'title: Spin2 Documentation Comments'
+  reason: the subject of the file (documentation comments in Spin2), not the name of a Parallax document
 - file: hardware/edge-32mb-module.yaml
   pattern: in N of N
   text: '- "Only 46 of the 64 Smart I/O pins reach the edge connector; 18 are dedicated to the on-board RAM."'
   reason: 'pin count of a board: how many Smart I/O pins reach the connector'
-- file: hardware/hardware-compatibility-matrix.yaml
-  pattern: in N of N
-  text: '- description: "The #64019 Mini Breakout brings out only 40 of the 64 I/O pins (P0-P31, P56-P63) at four accessory headers"'
-  reason: 'pin count of a board: how many I/O pins the breakout brings out'
 - file: hardware/hub75_adapter.yaml
   pattern: in N of N
   text: 'pin_budget: "uses 14 of the 16 pins in a dual-header block; offsets 14 and 15 are spare"'
@@ -58,26 +66,6 @@ entries:
   pattern: in N of N
   text: gives the next lower integer (the root of 8 is 2, of 99 is 9, of $FFFF_FFFF is
   reason: worked square-root values; the pattern read "2, of 99" out of a number list, not a count of runs
-- file: language/pasm2/rdbyte.yaml
-  pattern: in N of N
-  text: '##$00000..$FFFFF. Bit 8 of the 9-bit S field selects a PTRx expression'
-  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
-- file: language/pasm2/rdword.yaml
-  pattern: in N of N
-  text: '##$00000..$FFFFF. Bit 8 of the 9-bit S field selects a PTRx expression'
-  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
-- file: language/pasm2/rdlong.yaml
-  pattern: in N of N
-  text: invokes AUGS). Without AUGS, bit 8 of the 9-bit S field selects a PTR expression
-  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
-- file: language/pasm2/wmlong.yaml
-  pattern: in N of N
-  text: invokes AUGS). Without AUGS, bit 8 of the 9-bit S field selects a PTR expression
-  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
-- file: language/pasm2/wrlong.yaml
-  pattern: in N of N
-  text: invokes AUGS). Without AUGS, bit 8 of the 9-bit S field selects a PTR expression
-  reason: bit 8 of the 9-bit S field, an instruction-encoding statement
 - file: language/spin2/methods/qsin.yaml
   pattern: in N of N
   text: y := QSIN(1000, $4000_0000, 0)  ' $4000_0000 is 1/4 of 2^32 -> 90 deg -> ~1000

@@ -13,6 +13,15 @@ WHAT FAILS, on a served line:
                             table", "the documents give / state / say / name / differ"
   provenance phrases        "hardware-verified", "on silicon", "in N of N" (a count of runs),
                             "measured", "tested", "in the tests", "not run on the board"
+  register id               an EF-, CP-, XF-, F- or G- id with three digits (attribution class)
+  document title            "Silicon Doc", "P2 Datasheet", "the Datasheet", "Hardware Manual",
+                            "PASM2 Manual", "Spin2 Documentation", "the mode text", "its text
+                            names" (attribution class; a part's own datasheet passes)
+  served unknown            "not documented", "undocumented", "not established / known /
+                            measured", "is unknown", "unknown:", "no source states",
+                            "publishes no", "untested" (provenance class): an unknown is turned
+                            into a known, a form, or no line at all (AUTHORITATIVE-SOURCES.md
+                            §1.7.1), never served as an unknown
 
 WHAT IS EXEMPT
   * A scope statement ("in cog execution") matches no pattern, so it passes by itself.
@@ -71,6 +80,14 @@ PATTERNS = {
     "tested": ("provenance", re.compile(r"(?<![un])\btested\b", re.I)),
     "in the tests": ("provenance", re.compile(r"\bin the tests?\b", re.I)),
     "not run": ("provenance", re.compile(r"not (?:been )?run on the board|has not been run", re.I)),
+    "register id": ("attribution", re.compile(r"\b(?:EF|CP|XF|F|G)-\d{3}\b")),
+    "document title": ("attribution", re.compile(
+        r"\bSilicon Doc(?:umentation)?\b|\bP2 Datasheet\b|\bthe Datasheet\b|\bHardware Manual\b"
+        r"|\bPASM2 Manual\b|\bSpin2 (?:Language )?Documentation\b|\bthe mode text\b"
+        r"|\b(?:its|the) texts? names?\b")),
+    "served unknown": ("provenance", re.compile(
+        r"\bnot documented\b|\bundocumented\b|\bnot (?:yet )?(?:established|known|measured)\b"
+        r"|\bis unknown\b|\bunknown:|\bno source states\b|\bpublishes no\b|\buntested\b", re.I)),
 }
 
 CONTENT_KEYS = ("untested", "not_affected")
@@ -286,6 +303,9 @@ PLANTED = {
     "tested": "    note: this form was tested on the board.",
     "in the tests": "    note: seen in the tests only.",
     "not run": "    note: the case is not run on the board.",
+    "register id": "    note: the flag holds across a restart (EF-145).",
+    "document title": "    note: the Silicon Doc gives the encoding as above.",
+    "served unknown": "    note: Not documented: the state during reset.",
 }
 # pattern -> (substring of the regex source, replacement): a mutant that no longer detects its class
 MUTANTS = {
@@ -297,6 +317,9 @@ MUTANTS = {
     "tested": ("tested", "tester"),
     "in the tests": ("tests", "testz"),
     "not run": ("run on the board", "rum on the board"),
+    "register id": ("EF|CP", "EZ|CP"),
+    "document title": ("Silicon Doc", "Silicom Doc"),
+    "served unknown": ("not documented", "not documentez"),
 }
 
 def negative_control():
@@ -332,10 +355,14 @@ def negative_control():
         "stripped key's nested lines are not served": "sources:\n  - Parallax's documentation tested\n  - measured\nkey: v",
         "untested value is exempt from provenance": "untested: not tested on silicon, measured nowhere\nkey: v",
         "nested not_affected value is exempt": "silicon_errata:\n  not_affected:\n    - run in 3 of 3 tests, measured\n  effect: x",
-        "'untested' alone is no 'tested' hit": "    note: this form is untested.",
+        "a pin number is no register id": "    note: P58 and P59 carry the flash bus; 8-bit F-format.",
+        "a sensor's own datasheet is no document title": "    note: take the supply range from the sensor's own datasheet.",
     }
     for label, text in passes.items():
         check(label, not scan_text(text + "\n", rule))
+    untested = scan_text("    note: this form is untested.\n", rule)
+    check("'untested' is a served-unknown hit, not a 'tested' hit",
+          bool(untested) and "tested" not in untested[0][2] and "served unknown" in untested[0][2])
 
     print("control 4: exemptions that must NOT apply")
     check("attribution inside an untested value still fails",
