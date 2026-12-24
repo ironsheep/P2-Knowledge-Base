@@ -2,9 +2,20 @@ register: "PTRA"
 type: register
 category: "Special Function"
 description: |
-  Pointer A register
+  Pointer A to hub RAM ($1F8), for PASM2 code. In a cog that runs Spin2, PTRA is the Spin2 stack
+  pointer: never write it from a Spin2 statement. Inline PASM2 and code started with CALL or REGEXEC
+  may use it freely, because the interpreter restores it when the code returns. An interrupt service
+  routine in a Spin2 cog runs while the interpreter is using PTRA: if the routine changes PTRA
+  (including with PTRA++ or PTRA--), it must save it on entry and restore it before RETIx.
+  In a cog started on PASM2 code, PTRA holds the launch parameter: the third value of Spin2 COGINIT, or
+  the SETQ value placed before a PASM2 COGINIT (0 when no SETQ precedes it).
 examples:
-  - "PTRA := @buffer"
-  - "RDLONG value, PTRA++"
+  - "mov ptra, param         ' PASM2: param holds a hub address"
+  - "rdlong value, ptra++    ' PASM2: read a long, then step to the next one"
 address: "504"
 access: "read_write"
+related:
+  - language/spin2/registers/ptrb.yaml
+  - language/spin2/constructs/inline_pasm.yaml
+  - language/pasm2/special-registers.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx restores only the flags and the address), STARTING AND STOPPING COGS; Parallax Spin2 Interpreter v55 (PTRA is the stack pointer; inline and call_ save and restore it around user PASM code); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS; Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2 ($1F0..$1FF readable and writable in PASM code)"

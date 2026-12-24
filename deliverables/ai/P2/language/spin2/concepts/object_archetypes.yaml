@@ -90,7 +90,9 @@ archetypes:
           cog_id_plus_1 := 0
 
       PRI driver_loop()
-        ' Background processing
+        REPEAT
+          ' Background processing: stay in the loop while started, so the
+          ' stored cog ID keeps naming this cog
     related_patterns:
       - "language/spin2/patterns/implementation/spin2_cog_management.yaml"
       - "language/spin2/patterns/implementation/spin2_buffer_management.yaml"
@@ -115,6 +117,7 @@ archetypes:
         result := value #> low <# high
 
       PUB map(value, in_min, in_max, out_min, out_max) : result
+        ' in_max <> in_min; the product must fit a signed long
         result := (value - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
     related_patterns:
       - "language/spin2/patterns/structural/no_objects.yaml"
@@ -136,6 +139,8 @@ archetypes:
         shared_counter LONG  0
 
       PUB init() : ok
+        ' Call from one cog, before other cogs use this object; call the
+        ' methods below only after init() has returned TRUE
         IF shared_lock < 0
           shared_lock := LOCKNEW()
         ok := (shared_lock >= 0)
@@ -188,7 +193,7 @@ archetypes:
         DAT  tag  LONG  BUS_TAG    ' SEEDED -> image differs -> independent DAT
       Cascade through tiers by having each tier seed its own DAT AND forward the constant
       into the child's override under a DISTINCT name (| CHILD_TAG = THIS_TAG, never
-      | TAG = TAG — the same-token form fails to parse). Full mechanism, measurements, and
+      | TAG = TAG — PNut-TS rejects the same-token form). Full mechanism and
       guardrails: p2kbSpin2ObjectImageDedup.
     related_patterns:
       - "language/spin2/constructs/blocks.yaml"
@@ -294,7 +299,7 @@ archetypes:
       PUB start(pin, frequency) : ok | id
         stop()
         params[0] := pin
-        params[1] := CLKFREQ / frequency
+        params[1] := CLKFREQ / frequency  ' period in clocks; frequency > 0
         params[2] := params[1] / 2    ' 50% duty
         params[3] := TRUE             ' Running flag
         id := COGINIT(COGEXEC_NEW, @pasm_driver, @params)
@@ -304,22 +309,37 @@ archetypes:
 
       PUB stop()
         IF cog_id_plus_1
-          params[3] := FALSE   ' Signal PASM to stop
-          WAITMS(1)
-          COGSTOP(cog_id_plus_1 - 1)
+          params[3] := FALSE   ' Ask the PASM cog to finish
+          REPEAT WHILE COGCHK(cog_id_plus_1 - 1)   ' it floats the pin and stops itself
           cog_id_plus_1 := 0
 
       PUB set_duty(percent)
         percent := percent #> 0 <# 100
-        params[2] := params[1] * percent / 100
+        params[2] := MULDIV64(params[1], percent, 100)
 
-      DAT { PASM driver }
-                  ORG     0
-      pasm_driver
-                  ' Get parameters from hub
-                  RDLONG  pin_reg, PTRA[0]
-                  ' ... PASM implementation
-      pin_reg     RES     1
+      DAT { PASM driver: square wave; the loop adds a few clocks to each period }
+                    ORG     0
+      pasm_driver   RDLONG  pin_reg, PTRA[0]
+                    DRVL    pin_reg
+      toggle_loop   RDLONG  run_flag, PTRA[3]   WZ
+            IF_Z    JMP     #driver_quit
+                    RDLONG  period, PTRA[1]
+                    RDLONG  high_time, PTRA[2]
+                    TJZ     high_time, #low_part
+                    DRVH    pin_reg
+                    WAITX   high_time
+      low_part      DRVL    pin_reg
+                    SUB     period, high_time
+                    WAITX   period
+                    JMP     #toggle_loop
+      driver_quit   FLTL    pin_reg
+                    COGID   pin_reg
+                    COGSTOP pin_reg
+
+      pin_reg       RES     1
+      run_flag      RES     1
+      period        RES     1
+      high_time     RES     1
     related_patterns:
       - "language/spin2/patterns/implementation/spin2_cog_management.yaml"
       - "language/spin2/constructs/inline_pasm.yaml"
@@ -342,24 +362,29 @@ archetypes:
                   ORG     0
       ' Entry: PTRA = pointer to parameter block
       ' param[0] = input pointer
-      ' param[1] = input length
+      ' param[1] = input length in longs
       ' param[2] = output pointer
       pasm_entry
                   RDLONG  in_ptr, PTRA[0]
                   RDLONG  in_len, PTRA[1]
                   RDLONG  out_ptr, PTRA[2]
 
-                  ' ... computation ...
+                  MOV     total, #0
+                  TJZ     in_len, #done
+      sum_loop    RDLONG  temp, in_ptr        ' example work: add up the longs
+                  ADD     total, temp
+                  ADD     in_ptr, #4
+                  DJNZ    in_len, #sum_loop
 
-                  WRLONG  result, out_ptr
+      done        WRLONG  total, out_ptr
                   COGID   temp
                   COGSTOP temp
 
-      in_ptr    RES     1
-      in_len    RES     1
-      out_ptr   RES     1
-      result    RES     1
-      temp      RES     1
+      in_ptr      RES     1
+      in_len      RES     1
+      out_ptr     RES     1
+      total       RES     1
+      temp        RES     1
 
       PUB entry_addr() : addr
       '' Hub address of the PASM entry point, for COGINIT
@@ -389,8 +414,9 @@ data_sharing_patterns:
     description: "Pass data by reference for large data or modification"
     code: |
       PUB process_buffer(buf_ptr, length) | i
-        REPEAT i FROM 0 TO length - 1
-          LONG[buf_ptr][i] *= 2
+        IF length > 0                  ' REPEAT 0 TO -1 would count down
+          REPEAT i FROM 0 TO length - 1
+            LONG[buf_ptr][i] *= 2
 
   - pattern: "shared_dat_singleton"
     description: "Use DAT for data shared across all instances"
@@ -406,17 +432,41 @@ data_sharing_patterns:
     code: |
       VAR
         LONG cmd_block[8]
+        LONG worker_cog        ' ID of the cog that takes the commands
+        LONG worker_sum
+        LONG stack[64]
 
-      PUB send_command(cmd, arg1, arg2)
+      PUB start() : ok         ' call once, before send_command
+        worker_cog := COGSPIN(NEWCOG, worker(), @stack)
+        ok := worker_cog >= 0
+
+      PUB send_command(cmd, arg1, arg2)   ' from one cog only, after start() returned TRUE; cmd <> 0
+        REPEAT WHILE cmd_block[0]         ' previous command taken
         cmd_block[1] := arg1
         cmd_block[2] := arg2
         cmd_block[0] := cmd    ' Write command last (signal)
         COGATN(1 << worker_cog)
 
+      PRI worker()
+        REPEAT
+          REPEAT WHILE cmd_block[0] == 0   ' test the command first: a strobe sent before this cog was running is lost
+            WAITATN()
+          worker_sum := cmd_block[1] + cmd_block[2]
+          cmd_block[0] := 0    ' command taken
+
   - pattern: "lock_protected"
     description: "Use locks when multiple COGs access shared data"
     code: |
-      PUB safe_write(index, value)
+      DAT
+        data_lock    LONG  -1        ' lock number from LOCKNEW; -1 = none yet
+        shared_data  LONG  0[16]
+
+      PUB start() : ok               ' call from one cog, before others use safe_write
+        IF data_lock < 0             ' also true after a failed LOCKNEW ($8000_000F)
+          data_lock := LOCKNEW()
+        ok := data_lock >= 0
+
+      PUB safe_write(index, value)   ' only after start() returned TRUE; index 0..15
         REPEAT UNTIL LOCKTRY(data_lock)
         shared_data[index] := value
         LOCKREL(data_lock)
@@ -477,10 +527,16 @@ anti_patterns:
         COGSPIN(NEWCOG, worker(), @stack)    ' What if no COG?
     correct: |
       PUB start() : ok | id
+        stop()                      ' a second start() stops the first cog
         id := COGSPIN(NEWCOG, worker(), @stack)
         IF id >= 0
           cog_plus_1 := id + 1      ' cog ID + 1; 0 = no cog
         ok := (id >= 0)
+
+      PUB stop()
+        IF cog_plus_1
+          COGSTOP(cog_plus_1 - 1)
+          cog_plus_1 := 0
 
   - anti_pattern: "uncontrolled_state_access"
     severity: "integrity"
@@ -555,8 +611,9 @@ related:
   - language/spin2/concepts/object-image-dedup.yaml
 
 sources:
-  - "Parallax Propeller 2 Spin2 Language Documentation v55, VAR (variables are initialized to zero at run time); Built-In Methods (COGSPIN and COGINIT return the cog's ID, -1 = no cog free; LOCKNEW returns 0..15, or < 0 if no lock is available); FLOW CONTROL (the 'IF cog / COGSTOP(cog-1)' example keeps a cog as ID + 1)"
-  - "P2 hardware verification, EF-120 (COGSPIN(NEWCOG, ...) as an expression returned a negative value with all 8 cogs running, so the start patterns test the result with >= 0)"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, VAR (variables are initialized to zero at run time); Built-In Methods (COGSPIN and COGINIT return the cog's ID; LOCKNEW returns 0..15, or < 0 if no lock is available); FLOW CONTROL (the 'IF cog / COGSTOP(cog-1)' example keeps a cog as ID + 1)"
+  - "P2 hardware verification, EF-120, EF-411 (a failed COGSPIN/COGINIT returns $8000_000F, so the start patterns test the result with >= 0); EF-298 (a failed LOCKNEW sets bit 31)"
+  - "same-name override refused: CP-070"
 
 see_also:
   - "Object composition"

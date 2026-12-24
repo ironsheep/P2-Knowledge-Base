@@ -1,13 +1,14 @@
 name: Register Operation Idioms
 description: Common PASM2 register manipulation patterns
 category: register_ops
-frequency: very_high
+
+notes:
+  - "None of these changes C or Z unless WC, WZ or WCZ is written."
 
 idioms:
   - name: register_move
     pattern: "mov {dest}, {src}"
     description: Copy value between registers
-    usage_count: 1774
     examples:
       - "mov char_cnt, text_cols"
       - "mov strikethru_line, font_height"
@@ -17,7 +18,6 @@ idioms:
   - name: register_add
     pattern: "add {dest}, {src}"
     description: Add source to destination
-    usage_count: 495
     examples:
       - "add sine_phase, sine_freq"
       - "add toggle_phase, toggle_freq"
@@ -27,7 +27,6 @@ idioms:
   - name: register_sub
     pattern: "sub {dest}, {src}"
     description: Subtract source from destination
-    usage_count: 186
     examples:
       - "sub fSum, nVel"
       - "sub nVel, oPos"
@@ -37,7 +36,6 @@ idioms:
   - name: register_or
     pattern: "or {dest}, {src}"
     description: Logical OR operation
-    usage_count: 192
     examples:
       - "or dacmode_s, mycogid"
       - "or dacmode_c, mycogid"
@@ -47,17 +45,15 @@ idioms:
   - name: register_and
     pattern: "and {dest}, {src}"
     description: Logical AND operation
-    usage_count: 42
     examples:
       - "and line_effects, field_effects"
       - "and cureff, line_effects"
-    context: Mask bits or test conditions
+    context: "Mask bits. AND writes dest; to test bits without changing dest use TEST dest, src with WZ"
 
   - name: register_xor
     pattern: "xor {dest}, {src}"
     description: Logical XOR operation
-    usage_count: 36
     examples:
       - "xor curchar, mask_ffff"
       - "xor data, pattern"
-    context: Toggle bits or compare values
+    context: "Toggle bits. XOR writes dest; to compare without changing dest use CMP dest, src with WZ"

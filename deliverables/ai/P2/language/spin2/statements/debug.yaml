@@ -1,37 +1,34 @@
 statement: DEBUG
 type: statement
 description: |
-  Interactive debugging statement that displays runtime data and visualizations.
-  Uses backtick syntax to display variables, expressions, and formatted output
-  in multiple display types including terminal, oscilloscope, logic analyzer, and more.
+  DEBUG() prints runtime values to the DEBUG output and creates and feeds
+  graphical display windows (backtick form). Statements are compiled only when
+  building with DEBUG (pnut-ts -d); otherwise they are ignored.
 category: Debugging
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, Commands for use within DEBUG() statements, Graphical DEBUG Displays and TERM Display; CP-017 (BOOL needs {Spin2_v45}); PNut DebugDisplayUnit.pas, TERM_Update (TERM codes 11, 12 and 14-31 do nothing); Parallax Spin2/PASM Debugger v51 (one space between array elements)"
 documentation_level: comprehensive
 
 syntax:
   basic: "DEBUG(`DISPLAY_TYPE WindowName <config>)   ' create a named display window, then stream to it by name"
-  inline: "DEBUG(\"text\", value)   ' plain output to the default TERM -- no backtick needed"
+  inline: "DEBUG(\"text\", udec_(value))   ' plain output to the DEBUG output -- no backtick needed; a bare item is sent as a character, so print a number with an output command"
 
 window_name_rules:
-  source: "CP-008 (the compiler stores a window name as plain text); EF-103 (a SCOPE named Trace did not open under PNut v55)"
-  basis: "Parallax publishes no rule for what a DEBUG window may be named. Two results are known: the compiler stores a window name as plain text and checks it against nothing, and a SCOPE named Trace -- TRACE is a SPECTRO and BITMAP directive -- did not open under PNut v55, while creates identical to it but for the name opened."
+  source: "CP-008 (the compiler stores a window name as plain text); CP-010 (FIELD refused as a variable name); EF-103 (a SCOPE named Trace did not open under PNut v55)"
   note: |
-    The compiler gives no warning for a window named after a directive or after a Spin2 reserved word:
-    a SCOPE named Trace and a SCOPE named Field both compile cleanly, exactly as one named A does,
-    although FIELD is rejected as a Spin2 variable name. Compiling says nothing about whether
-    the window opens -- that is the host's behaviour, and only Trace has been run.
-  known_failure: "Under PNut v55, debug(`SCOPE Trace POS 0 0 SIZE 400 220 SAMPLES 256) opened no window, while the same create line named D opened one. The build gave no error."
-  not_tested: "Every other directive, color, color-mode and packed-mode word used as a window name; a name starting with a digit; a name of 30 or more characters; names differing only in case; reusing a name after CLOSE. No result is claimed for any of these."
-  guidance: "When generating code, give a window a plain short name that is not a display type, a directive of any window, or a color word (Scan, Panel, Waves, Status, Probe, Mon). Only Trace is known to fail; the rest are untested, so avoid them rather than rely on them. A directive of ANOTHER window counts too -- TRACE is a SPECTRO and BITMAP directive, and it was the name of a SCOPE when the window failed to open -- so do not take one window's directive list as the whole set to avoid."
+    PNut-TS gives no warning for a window named after a directive or a Spin2
+    reserved word: SCOPE windows named Trace and Field both compile.
+  known_failure: "Under PNut, debug(`SCOPE Trace POS 0 0 SIZE 400 220 SAMPLES 256) opens no window, while the same create line named D opens one. The build gives no error."
+  guidance: "When generating code, give a window a plain short name that is not a display type, a directive of any window, or a color word (Scan, Panel, Waves, Status, Probe, Mon): such a name can stop the window opening with no build error (a SCOPE named Trace does). A directive of ANOTHER window counts too."
 
 display_types:
   - name: TERM
-    description: "Terminal/text display (default)"
-    usage: "DEBUG(`TERM MyTerm), then stream by name: DEBUG(`MyTerm `(value))"
+    description: "Text window"
+    usage: "DEBUG(`TERM MyTerm), then stream by name: DEBUG(`MyTerm 'Value = `(value)', 13). An unquoted number is a character code."
     
   - name: SCOPE
     description: "Oscilloscope display for analog signals"
     usage: "DEBUG(`SCOPE MyScope), then DEBUG(`MyScope 'Ch' AUTO) to declare the channel (SEPARATE message -- a channel-def on the create line prevents creation), then DEBUG(`MyScope `(value))"
+    source: "EF-003"
     
   - name: SCOPE_XY
     description: "XY / Lissajous (phase) display -- the separate XY-mode oscilloscope window"
@@ -47,15 +44,16 @@ display_types:
     
   - name: FFT
     description: "Fast Fourier Transform display"
-    usage: "DEBUG(`FFT MyFFT), then DEBUG(`MyFFT 'Spectrum') to declare the channel (SEPARATE message -- with no channel declared the window shows nothing), then DEBUG(`MyFFT `(sample))"
+    usage: "DEBUG(`FFT MyFFT), then DEBUG(`MyFFT 'Spectrum' 0 1000) to declare the channel (SEPARATE message -- with no channel declared the window shows nothing; set the second number, max, near the samples' peak or the line stays flat), then DEBUG(`MyFFT `(sample))"
+    source: "EF-004"
     
   - name: SPECTRO
     description: "Spectrogram display"
-    usage: "DEBUG(`SPECTRO MySpec SAMPLES 512), then DEBUG(`MySpec `(sample))"
+    usage: "DEBUG(`SPECTRO MySpec SAMPLES 512 RANGE 1000), then DEBUG(`MySpec `(sample)); set RANGE near the samples' peak or the picture stays dark"
     
   - name: BITMAP
     description: "Bitmap/image display"
-    usage: "DEBUG(`BITMAP MyBmp SIZE 64 64 LUMA8), then DEBUG(`MyBmp `(pixel))"
+    usage: "DEBUG(`BITMAP MyBmp SIZE 64 64 LUMA8 GRAY), then DEBUG(`MyBmp `(pixel))"
     
   - name: MIDI
     description: "MIDI event display"
@@ -65,30 +63,39 @@ window_runtime_directives:
   note: "Directives streamed to a NAMED window after creation: DEBUG(`WindowName ...). See each debug-displays/*.yaml for the per-window set."
   CLEAR: "Clear the window contents"
   UPDATE: "Flush buffered output (windows in UPDATE mode)"
-  SAVE: "SAVE {WINDOW} 'filename' -- write the window bitmap to <filename>.bmp. The FILENAME IS REQUIRED and must be LAST: a bare SAVE writes NOTHING, silently, and a keyword placed after SAVE is consumed and discarded."
+  SAVE: "SAVE {WINDOW} 'filename' -- write the window bitmap to <filename>.bmp. The FILENAME IS REQUIRED and follows SAVE (or SAVE WINDOW) directly: a bare SAVE writes NOTHING, silently, and another keyword put between SAVE and the filename is consumed and discarded."
   CLOSE: "Close (free) the named window. Distinct from DEBUG(DEBUG_END_SESSION), which ends the whole DEBUG session; see language/spin2/constants/debug-end-session.yaml"
+  source: "EF-049 (SAVE appends .bmp; a bare SAVE writes nothing); EF-051 (a keyword after SAVE is consumed)"
 
 formatting_functions:
-  note: "Authoritative list + the underscore rule: language/spin2/debug-commands/debug-formatters-overview.yaml. There is NO plain DEC/HEX/BIN/STR/DLONG/DWORD/DBYTE -- only the U/S-prefixed numeric forms exist. Append _ for value-only output (no 'name = ' label); append _BYTE/_WORD/_LONG for size, _ARRAY for multiple values."
+  note: "Authoritative list + the underscore rule: language/spin2/debug-commands/debug-formatters-overview.yaml. There is NO plain DEC/HEX/BIN/STR/DLONG/DWORD/DBYTE -- only the U/S-prefixed numeric forms exist. Append _ for value-only output (no 'name = ' label); _BYTE/_WORD/_LONG set the size; the _BYTE_ARRAY/_WORD_ARRAY/_LONG_ARRAY/_REG_ARRAY forms take (pointer, count)."
+  output_form: "A labelled form prints the expression and its value, as in x = $ABC. Numbers print with _ between digit groups, and one space separates the elements of an array."
+  conditionals:
+    - "IF(condition) / IFNOT(condition) - continue with the rest of the statement only if the condition is not 0 / is 0. As the first command, they gate the whole message, CogN prefix and CR+LF included"
+  boolean:
+    - "BOOL(value) / BOOL_(value) - TRUE if value is not 0, else FALSE; needs {Spin2_v45} or later"
   numeric:
     - "UDEC(value) / SDEC(value) - unsigned / signed decimal"
-    - "UHEX(value {, digits}) / SHEX(value) - unsigned / signed hexadecimal"
-    - "UBIN(value {, digits}) / SBIN(value) - unsigned / signed binary"
+    - "UHEX(value) / SHEX(value) - unsigned / signed hexadecimal, auto-sized, printed with its $; there is no digit-count argument (a second argument is a second value to print), use _BYTE/_WORD/_LONG"
+    - "UBIN(value) / SBIN(value) - unsigned / signed binary, auto-sized, printed with its %; no digit-count argument"
     - "FDEC(value) - floating-point decimal"
   string:
     - "ZSTR(address) - zero-terminated string"
     - "LSTR(address, size) - the first 'size' characters of a string"
     - "ZSTR_ / LSTR_ (and every output command's underscore form) - the value alone, without the 'name = ' before it"
   special:
-    - "DLY(ms) - inter-update pacing delay. MUST be the LAST element in the DEBUG() statement. It RELEASES LOCK[15] while it waits, so other cogs can emit DEBUG output during the delay."
-    - "PC_KEY / PC_MOUSE - read host keyboard / mouse (see language/spin2/debug-commands/pc_key.yaml, language/spin2/debug-commands/pc_mouse.yaml)"
+    - "DLY(ms) in Spin2, DLY(#ms) in PASM - inter-update pacing delay. MUST be the LAST element in the DEBUG() statement. It RELEASES LOCK[15] while it waits, so other cogs can emit DEBUG output during the delay."
+    - "PC_KEY / PC_MOUSE - read host keyboard / mouse. Each must be the LAST command in the DEBUG() statement (see language/spin2/debug-commands/pc_key.yaml, language/spin2/debug-commands/pc_mouse.yaml)"
     
-control_characters:
-  - "13 - Carriage return (new line)"
-  - "9 - Tab"
-  - "10 - Line feed"
-  - "8 - Backspace"
+control_characters:    # codes fed to a TERM window
   - "0 - Clear screen and home cursor (NOTE: code 12 does NOTHING -- it is not a form feed; clear with code 0 or the CLEAR keyword)"
+  - "1 - Home cursor"
+  - "2 - Set column to the next number"
+  - "3 - Set row to the next number"
+  - "4..7 - Select color combo #0..#3"
+  - "8 - Backspace"
+  - "9 - Tab to next 8th column"
+  - "13+10, 13 or 10 - New line"
 
 string_quoting:
   rule: |
@@ -112,25 +119,25 @@ string_quoting:
     Display strings have no escape mechanism: the first ' closes the string, so a literal
     apostrophe cannot be embedded in a TITLE/SAVE/etc.
   save_extension: "SAVE auto-appends .bmp — give the base name only (SAVE 'shot' produces shot.bmp)."
-  verified_against: "EF-001 (backtick display TEXT must be single-quoted); PNut compiler behaviour: backtick text is emitted raw, and the host display parser recognizes only the apostrophe as a string delimiter."
+  source: "EF-001 (backtick display TEXT must be single-quoted); PNut behaviour: backtick text is emitted raw, and the host display parser (p2com.asm, check_dd_str) recognizes only the apostrophe as a string delimiter, so no apostrophe can be embedded; EF-049 (.bmp appended on SAVE)"
 
 window_placement:
   pos_optional: |
     The POS directive (window screen offset/position) is OPTIONAL on every display
-    window. Omit POS to let the DEBUG display host auto-place the window. PNut-Term-TS
-    auto-arranges multiple windows so they do not overlap, so omitting POS is the
-    preferred approach for multi-window layouts; supply POS only when you need a
-    specific on-screen position.
+    window. PNut-Term-TS arranges unpositioned windows so they do not overlap;
+    other hosts may stack them at the same origin, so give each window a POS
+    whenever the layout matters.
+  source: "EF-043"
 
 examples:
   - code: |
       ' Basic terminal output (plain DEBUG, no backtick, double-quoted text)
-      DEBUG("Hello World", 13)
-    description: "Display string with newline"
+      DEBUG("Hello World")
+    description: "Display a string (each plain DEBUG() message ends with CR+LF)"
     
   - code: |
       ' Display variables with labels
-      DEBUG("X = ", udec_(x), "  Y = ", udec_(y), 13)
+      DEBUG("X = ", udec_(x), "  Y = ", udec_(y))
     description: "Show labeled variable values"
     
   - code: |
@@ -156,12 +163,12 @@ examples:
     
   - code: |
       ' Hexadecimal display with formatting
-      DEBUG("Register: $", uhex_(register_value, 8), 13)
+      DEBUG("Register: ", uhex_long_(register_value))   ' prints $ and 8 digits
     description: "Display hex value with fixed width"
-    
+
   - code: |
       ' Binary display with separators
-      DEBUG("Flags: %", ubin_(flags, 16), 13)
+      DEBUG("Flags: ", ubin_word_(flags))               ' prints % and 16 bits
     description: "Display binary with 16 bits"
     
   - code: |
@@ -173,19 +180,19 @@ examples:
         DEBUG(`SCOPE Waveform)                    ' create a SCOPE
         DEBUG(`Waveform 'V' AUTO)                 ' declare the channel (separate message)
         DEBUG(`Waveform `(value))                 ' feed a sample by name
-        DEBUG("Value = ", udec_(value), 13)       ' plain default-terminal output
+        DEBUG("Value = ", udec_(value))           ' plain DEBUG output
     description: "Using multiple DEBUG displays"
     
   - code: |
       ' Conditional debugging
       IF error_flag
-        DEBUG("ERROR: ", zstr_(@error_message), 13)
+        DEBUG("ERROR: ", zstr_(@error_message))
     description: "Debug output based on condition"
     
   - code: |
       ' Array display
       REPEAT i FROM 0 TO 9
-        DEBUG("Array[", udec_(i), "] = ", udec_(array[i]), 13)
+        DEBUG("Array[", udec_(i), "] = ", udec_(array[i]))
     description: "Display array contents"
     
   - code: |
@@ -200,31 +207,14 @@ examples:
 
 features:
   - "Each DEBUG statement invokes the debugging program in the cog that executes it, and all cogs time-share the DEBUG serial pins through a lock during their debug interrupts"
-  - "Multiple simultaneous display windows"
-  - "Real-time data visualization"
-  - "Conditional compilation - can be disabled for production"
-  - "Rich formatting options"
-  - "Backtick syntax prevents string interpretation issues"
-  - "Output format is chosen per value (UDEC, SDEC, UHEX, UBIN, FDEC, ZSTR ...); UHEX/UBIN size themselves to the value"
-  - "Configurable display properties per window"
+  - "Up to 32 graphical displays can be running simultaneously"
 
 usage_notes:
-  - "Each DEBUG statement compiles to a BRK instruction that calls the debugger at run time; the compiler ignores DEBUG statements when not compiling for DEBUG"
-  - "Each display type opens in its own window"
-  - "Windows persist across program runs until closed"
-  - "Use meaningful titles for multiple displays"
-  - "Backtick introduces a DISPLAY command, e.g. DEBUG(`SCOPE ...); plain DEBUG(\"text\", value) needs no backtick and prints to the default TERM"
+  - "Each DEBUG statement executes a BRK that calls the debugger at run time; without DEBUG the statement is ignored, its expressions included, so put no side effect (i++, a method call that does work) inside DEBUG()"
+  - "Backtick introduces a DISPLAY command, e.g. DEBUG(`SCOPE ...); plain DEBUG(\"text\", udec_(value)) needs no backtick and prints to the DEBUG output. A bare item in it is sent as a character"
+  - "Plain DEBUG() messages begin with \"CogN  \" and end with CR+LF; a trailing 13 adds a blank line. The backtick display form has no CogN prefix, and a false leading IF() prints nothing"
   - "Assigning a non-0 value to DEBUG_DISABLE disables all DEBUG statements in the file/object"
-  - "Useful for both development and field diagnostics"
-
-best_practices:
-  - "Use descriptive window titles"
-  - "Group related data in same display"
-  - "Remove or disable DEBUG statements in production code"
-  - "Use appropriate display type for data being shown"
-  - "Add newlines (13) for readable terminal output"
-  - "Use formatting functions for consistent display"
-  - "Consider performance impact of high-frequency DEBUG calls"
+  - "Debug output streams at up to about 10,000 messages a second: end a statement with DLY(ms) to slow a loop"
 
 related:
   - language/spin2/debug-commands/debug.yaml
@@ -243,5 +233,4 @@ see_also:
   - "CON block constants"
   - "Formatting functions"
   - "Conditional compilation"
-  - "Spin2 Language Documentation"
   - "Formatting Functions Reference"

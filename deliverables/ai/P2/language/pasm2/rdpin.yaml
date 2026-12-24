@@ -10,28 +10,31 @@ timing:
   cycles: 2
   type: fixed
   in_flag_reset_latency: |
-    After RDPIN executes (which acknowledges the Smart Pin), the Smart Pin requires
-    2 system-clock cycles to reset the IN flag to logic-0 before a program can poll
-    the flag again. A single NOP is 2 clocks, so one NOP covers the full reset delay;
-    insert one NOP before testing the IN flag:
+    RDPIN acknowledges the smart pin, which lowers IN; it takes two clocks for IN
+    to drop before it can be polled again. One NOP between the RDPIN and the poll
+    covers them:
       RDPIN   result, #pin
-      NOP                   ' 2 clocks: covers the IN-flag reset delay
+      NOP                   ' the 2 clocks for IN to drop
       TESTP   #pin WC       ' IN can now be polled again
-    Note: RQPIN (read quiet) does not acknowledge the smart pin, so it does not reset the IN flag.
-description: 'Read smart pin S[5:0] result "Z" into D, acknowledge smart pin. C = modal
-  result: the smart pin''s outgoing bus carries Z and a special flag, and C is either
-  a mode-related flag or the MSB of Z.
+    RQPIN does not acknowledge, so it does not lower IN.
+description: |-
+  Read smart pin S[5:0] result "Z" into D (all 32 bits), acknowledge smart pin. With WC, C receives the pin's flag, which is either a mode-related flag or the MSB of Z; in a long repository it is bit 31 of the long. Spin2 RDPIN() returns that flag in bit 31 of its result.
 
+  With a pin span in S (pin ADDPINS n), RDPIN acknowledges every pin of the span and returns the first pin's result.
 
-  Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do
-  so at different times: each cog has its own bus to the pin for write data and
-  acknowledgement, and the pin OR''s the cogs'' buses, so simultaneous use clobbers
-  the bus data. RQPIN does not use that bus for acknowledgement, so any number of cogs
-  can read a smart pin at the same time with RQPIN.'
+  Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times: each cog has its own bus to the pin for write data and acknowledgement, and the pin OR's the cogs' buses, so simultaneous use clobbers the bus data. RQPIN does not use that bus for acknowledgement, so any number of cogs can read a smart pin at the same time with RQPIN.
 sources:
   - "description (C is a mode-related flag or the MSB of Z; multi-cog bus rule): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
+  - "description (C in long repository): EF-431; Spin2 bit 31: Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods"
+  - "description (a pin span acknowledges every pin, returns the first pin's result): EF-352"
+  - "notes (IN raised and Z loaded for ADC and asynchronous receive; modes that load Z during reset): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES; a value left by earlier use of the pin: EF-399"
+  - "notes (asynchronous transmit busy flag; WAITX #1 before the first poll): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES, %11110; EF-392"
+  - "notes (asynchronous receive overwrite): EF-391"
 notes:
-  - "Not documented: the value RDPIN returns from a smart pin in an ADC mode or in asynchronous receive mode before that pin has completed its first sample period or received its first word"
+  - "Read an ADC sample/filter (%11000, %11001) or asynchronous-receive (%11111) smart pin only after its IN has risen (TESTP, a pin event or WAITSEn) since the pin was enabled: IN rises when a sample period completes or a word is received, and Z then holds that result. A read before that is not a result: Z may hold a reset value or a value left by earlier use of the pin, so do not test the value to find out whether a result has arrived."
+  - "DIRL, WRPIN #0 and a cog stop do not necessarily clear a result: a long-repository value stays readable after all three. In a mode that reports by IN, read a result only after IN has risen in the new mode."
+  - "Asynchronous serial transmit (%11110): C is the busy flag. Put a WAITX #1 (or longer) between the WYPIN and the first RDPIN WC: an earlier poll can read not busy although the word is still to be sent."
+  - "Asynchronous serial receive (%11111): a word that arrives before the previous one is acknowledged replaces it."
 flags_affected:
   C: Set to a mode-related flag, or to the MSB of Z (the smart pin's outgoing bus carries Z and a special flag)
   Z: No effect
@@ -44,3 +47,4 @@ category: Smart Pin
 oneliner: Read smart pin result and acknowledge pin
 related:
   - architecture/io_pin_timing.yaml
+  - language/pasm2/rqpin.yaml

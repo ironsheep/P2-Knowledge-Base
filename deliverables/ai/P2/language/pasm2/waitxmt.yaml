@@ -1,7 +1,7 @@
 instruction: WAITXMT
 syntax: WAITXMT {WC|WZ|WCZ}
-no_setq_behavior: "Not documented: what the WC, WZ or WCZ effect writes to C and Z when no SETQ precedes this instruction."
-source: "Parallax's documents state the effect's result only for the SETQ timeout case. EF-020 measured the no-SETQ flag clear on WAITSE1 and names a 14-instruction wait family that does not include WAITXMT, so it does not cover this instruction."
+no_setq_behavior: "With no preceding SETQ no timeout is armed: the instruction waits until the event flag is set, however long that takes, and WC, WZ or WCZ then writes 0 to the flag it names."
+source: "EF-205 (the no-SETQ flag clear, run on WAITXMT)"
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1101011 CZ0 000011010 000100100
   write: —
@@ -12,30 +12,33 @@ timing:
   cycles: 2+
   type: variable
 description: >-
-  WAITXMT waits for a streamer-empty event to occur (unless the event flag is already
-  set), then clears the event flag (unless it's being set again by the event sensor)
-  and resumes execution at the next instruction. Optionally, WAITXMT can time-out if
-  the streamer-empty event doesn't occur soon enough; setting C and/or Z flags and
-  then resuming execution at the next instruction. To set the optional timeout, insert
-  a SETQ (with a future System Counter target value) right before WAITXMT. The WC,
-  WZ, or WCZ effect reports the outcome when a SETQ timeout is specified: the C flag
-  and/or Z flag is set (1) if a timeout occurred before the event, or
-  is cleared (0) if the event occurred before the timeout. Without a SETQ, what the
-  effect writes is not documented. During a wait, the pipeline
-  is stalled; no instructions execute and no interrupts are processed in the cog until
-  the wait condition ends. The streamer-empty event flag is set whenever the streamer
-  is ready for a new command. The streamer-empty event flag is cleared upon execution
-  of XINIT, XZERO, XCONT, POLLXMT, WAITXMT, JXMT, or JNXMT instructions.
+  WAITXMT waits until the streamer-empty event flag is set (it returns at once if
+  the flag is already set), then clears the flag (unless the event sensor is setting
+  it again) and resumes with the next instruction. While it waits, this cog executes
+  no instructions and takes no interrupts.
+  For a timeout, put SETQ right before WAITXMT with the CT value at which to give up
+  (a future CT value, not a number of clocks to wait; for example GETCT plus the
+  number of clocks). With that SETQ and WC, WZ or WCZ, the named flag is 1 if the
+  timeout came first and 0 if the event came first.
+  The flag is set when the streamer takes an XCONT or XZERO command (a queued one
+  when it takes over, or at once on an idle streamer). A lone XINIT, an idle
+  streamer and an empty command buffer do not set it. Without a SETQ, WAITXMT does not
+  return if the flag is clear and no XCONT or XZERO is queued, so issue one before
+  relying on it.
+  The flag is cleared by XINIT, XZERO and XCONT (but after an XINIT given while a
+  command is still buffered it reads set), and by POLLXMT, WAITXMT, JXMT and JNXMT.
+  A COGINIT of a cog that has already run keeps the flag; XINIT, XZERO or XCONT
+  clears it, as above.
 flags_affected:
-  C: "With a prior SETQ and the WC or WCZ effect, 1 if the timeout came first, otherwise 0; with no SETQ: not documented"
-  Z: "With a prior SETQ and the WZ or WCZ effect, 1 if the timeout came first, otherwise 0; with no SETQ: not documented"
+  C: "With a prior SETQ and the WC or WCZ effect, 1 if the timeout came first, otherwise 0; with no SETQ the effect clears the flag"
+  Z: "With a prior SETQ and the WZ or WCZ effect, 1 if the timeout came first, otherwise 0; with no SETQ the effect clears the flag"
 related:
-- XINIT
-- XZERO
-- XCONT
-- POLLXMT
-- JXMT
-- JNXMT
+- language/pasm2/xinit.yaml
+- language/pasm2/xzero.yaml
+- language/pasm2/xcont.yaml
+- language/pasm2/pollxmt.yaml
+- language/pasm2/jxmt.yaml
+- language/pasm2/jnxmt.yaml
 - architecture/event_system.yaml
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITXMT, pp.143-144"
 sources:
@@ -43,6 +46,8 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Event Instructions, p.43 (WAITXMT {WC/WZ/WCZ}, 2+ clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITXMT, pp.143-144 (Result line, WC / WZ / WCZ parameter, encoding row 000011010 / 000100100, write none, C and Z Timeout Abort, 2+ clocks, Related list, wait-then-clear explanation, SETQ timeout, C and Z set if a timeout occurred before the event and cleared if the event occurred before the timeout, pipeline stalled during a wait, set condition and clearing list)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (WAITxxx waits for the event flag and then clears it unless it is set again by the event sensor; a SETQ right before supplies a future CT target that ends the wait prematurely, and with WAITxxx WC, C is set if the timeout occurred before the event and otherwise cleared; POLLXMT / WAITXMT event flag: cleared on XINIT / XZERO / XCONT, set whenever the streamer is ready for a new command, also cleared on POLLXMT / WAITXMT / JXMT / JNXMT), and instruction encoding listing (EEEE 1101011 CZ0 000011010 000100100 WAITXMT {WC/WZ/WCZ})"
+  - "EF-205 (WAITXMT with no SETQ writes 0 to the flag or flags the effect names)"
+  - "EF-195, EF-196 (no XMT flag from an idle streamer, an empty buffer or a lone XINIT; set after a taken XCONT or XZERO), EF-328 (XINIT over a buffered command reads XMT set), EF-216 (COGINIT keeps the flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 brief_description: Wait streamer empty

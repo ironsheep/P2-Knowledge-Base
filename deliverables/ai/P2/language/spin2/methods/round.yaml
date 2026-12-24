@@ -1,12 +1,11 @@
 method: ROUND
 type: method
 category: Conversion
-# Source: pnut-ts Floating-Point-Usage-Guide.md
 
 description: |
   Convert a floating-point value to the nearest integer.
-  Values exactly halfway between integers round to the nearest even integer
-  (banker's rounding).
+  Values exactly halfway between integers round away from zero
+  (2.5 gives 3, -2.5 gives -3).
 
 syntax: "result := ROUND(FloatValue)"
 
@@ -22,7 +21,7 @@ returns:
 behavior:
   positive_values: "3.7 -> 4, 3.4 -> 3, 3.5 -> 4"
   negative_values: "-3.7 -> -4, -3.4 -> -3, -3.5 -> -4"
-  halfway_cases: "Rounds to nearest even (banker's rounding)"
+  halfway_cases: "Rounds away from zero: 2.5 -> 3, 3.5 -> 4, -2.5 -> -3 (not round-half-to-even)"
 
 examples:
   - description: "Basic rounding"
@@ -48,8 +47,12 @@ examples:
 notes:
   - "Rounds to nearest integer"
   - "Use TRUNC() when truncation toward zero is desired"
-  - "Halfway values (.5) round to nearest even"
+  - "At run time a NaN, or a value of 2^31 or more in size, gives 0; range-check before converting. In a CON block an out-of-range value is a compile error"
   - "Commonly used after floating-point filtering"
+
+sources:
+  - "conversion: Parallax Propeller 2 Spin2 Language Documentation v55, Operators (ROUND)"
+  - "halfway and out-of-range behaviour: Parallax Spin2 Interpreter v55 (2026.05.07), round_ / unpackf; constant evaluation and compile error: PNut-TS v1.55.13"
 
 related:
   - language/spin2/methods/trunc.yaml

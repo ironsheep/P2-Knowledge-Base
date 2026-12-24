@@ -29,26 +29,30 @@ examples:
     description: "Exchange word values between variables"
   - code: |
       ' Reverse word order in array
-      repeat i from 0 to size/2-1
-        WORDSWAP(@array[i], @array[size-1-i], 1)
+      if size > 1                  ' for size < 2 the repeat would count down
+        repeat i from 0 to size/2-1
+          WORDSWAP(@array[i], @array[size-1-i], 1)
     description: "Reverse array using word swapping"
   - code: |
       ' Swap two words
       WORDSWAP(@data[0], @data[1], 1)
     description: "Swap two adjacent words (for the bytes within a word, see ENDIANW)"
 notes:
-  - "No temporary variable needed for swap"
   - "Each word is 2 bytes"
+  - "Use ranges that do not overlap"
+  - "Exchanges two memory ranges; it does not reverse byte order within a value (see ENDIANW and ENDIANL)"
 sources:
   - "requires_version: CP-011 ({Spin2_v44} is refused by the compiler; {Spin2_v45} is the earliest gate that enables the method)"
+  - "swap order and overlap: Parallax Spin2 Interpreter v55 (2026.05.07), swap_buff; REPEAT direction: repvari"
+  - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 related:
-  - BYTESWAP
-  - LONGSWAP
-  - WORDMOVE
+  - language/spin2/methods/byteswap.yaml
+  - language/spin2/methods/longswap.yaml
+  - language/spin2/methods/wordmove.yaml
 see_also:
   - "Memory operations"
   - "Data manipulation"

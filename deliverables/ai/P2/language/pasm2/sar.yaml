@@ -12,7 +12,8 @@ description: >-
   to SHR for swift division by a power-of-two, but the new MSBs are copies of Dest[31]
   where SHR inserts zeros, so SAR is for signed values; for unsigned 32-bit division by
   a power-of-two use SHR (an unsigned value with bit 31 set gains 1s from SAR).
-  Parallax's documents also describe SAR as safe for both signed and unsigned integers.
+  The result rounds toward negative infinity: -3 SAR 1 = -2 and -1 SAR n = -1,
+  where Spin2 / truncates toward zero.
 
   If the WC or WCZ effect is specified, the C flag is updated to the value of the
   last bit shifted out (effectively C = result bit "-1") if Src is 1-31, or to Dest[0]
@@ -24,7 +25,7 @@ result: The bits of Dest are shifted right by Src bits, extending Dest[31] (the 
   bit) into new leftmost bits.
 parameters:
 - Dest is the register containing the value to arithmetically right shift by Src bits.
-- Src is a register or 5-bit literal whose value indicates the number of bits to arithmetically
+- Src is a register or literal whose low 5 bits, Src[4:0], give the number of bits to arithmetically
   shift right.
 - WC, WZ, or WCZ are optional effects to update flags.
 flags_affected:
@@ -53,8 +54,8 @@ sources:
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
-oneliner: Divide signed 32-bit integer by power-of-two; a.k.a shift bits right, extending
-  the MSB
+oneliner: Shift right copying the sign bit; divides a signed value by a power of two,
+  rounding toward negative infinity
 related:
 - language/pasm2/shr.yaml
 - language/pasm2/shl.yaml

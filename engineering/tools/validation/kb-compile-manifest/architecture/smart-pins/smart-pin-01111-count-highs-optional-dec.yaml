@@ -4,6 +4,4 @@
 blocks:
   - at: code_examples[0].code
     fp: "0ce37669940406e0"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [pulse_width]
+    compile: program

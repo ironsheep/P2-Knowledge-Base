@@ -34,16 +34,15 @@ value_format:
 preconditions:
 - Used after RDFAST, which points the FIFO.
 - Not usable in hub execution, where the FIFO is busy fetching instructions. Inline ORG..END code runs in the cog and may use it; inline ORGH..END code runs in hub-exec and may not.
-- Reads are sequential. A new RDFAST moves the read position. GETPTR returns the hub address of the next unread byte.
+- Reads are sequential. A new RDFAST moves the read position. GETPTR returns the hub address of the next byte; after a block wrap it keeps counting linearly, not the wrapped address.
 - RFVAR reads from the same FIFO byte stream as the fixed-width FIFO reads, so a record can mix them.
-interpreter_use: "Spin2 bytecode operands read with RFVAR: hub-variable offsets, object and method indices, local-long counts, ++/-- step sizes, bitfield specs, stack pops and struct offsets."
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION, p.12, and the RFVAR and RFVARS byte table, p.64"
   - "XF-019"
   - "GETPTR: P2 Instructions v35 - Rev B/C Silicon, row 328 (GETPTR D: get current FIFO hub pointer into D); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LUT EXECF, the bytecode-loop example ('rfbyte pa' then 'getptr pb', commented 'get next bytecode address into pb')"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (FVAR / FVARS overrides can be read via RFVAR / RFVARS); Parallax Propeller 2 Spin2 Language Documentation v55, Inline Assembly Code (ORGH inline code executes from hub RAM; hub-exec limitations apply, no RDFAST, XINIT, etc.); CP-030 (##@hubsym assembles to the object offset)"
-  - "Parallax Spin2 Interpreter v55 (2026.05.07), resume (RDFAST restarts the bytecode stream after inline code returns); hub_ap, callobj, callsub, callgo, set_incr, bit_rfvar, popx, hub_sv"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (hub addresses are relative to the start of the object)"
+  - "GETPTR after a block wrap: EF-304, EF-305"
 examples:
 - code: |
     PUB read_lengths() : first, second | p

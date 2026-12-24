@@ -1,13 +1,11 @@
 name: Hub Memory Access Idioms
 description: Common patterns for accessing hub memory from PASM2
 category: hub_memory
-frequency: high
 
 idioms:
   - name: hub_read_long
     pattern: "rdlong {dest}, {ptr}"
     description: Read 32-bit value from hub
-    usage_count: 215
     examples:
       - "rdlong basepin_val, ptra"
       - "rdlong buffer_base, ptra"
@@ -17,7 +15,6 @@ idioms:
   - name: hub_write_long
     pattern: "wrlong {src}, {ptr}"
     description: Write 32-bit value to hub
-    usage_count: 140
     examples:
       - "wrlong pb, ptra"
       - "wrlong timeCnt, adrTime"
@@ -26,8 +23,7 @@ idioms:
 
   - name: hub_read_byte
     pattern: "rdbyte {dest}, {ptr}"
-    description: Read 8-bit value from hub
-    usage_count: 1
+    description: Read 8-bit value from hub, zero-extended into dest
     examples:
       - "rdbyte PR0, PR3"
     context: Read character or small data
@@ -35,14 +31,13 @@ idioms:
   - name: hub_write_byte
     pattern: "wrbyte {src}, {ptr}"
     description: Write 8-bit value to hub
-    usage_count: 1
     examples:
       - "wrbyte PR0, PR3"
     context: Store character or small data
 
   - name: hub_read_word
     pattern: "rdword {dest}, {ptr}"
-    description: Read 16-bit value from hub
+    description: Read 16-bit value from hub, zero-extended into dest
     examples:
       - "rdword value, ptra"
     context: Read 16-bit data
@@ -67,7 +62,7 @@ idioms:
         setq    #16-1               ' transfer 16 longs
         rdlong  buf, ptra           ' buf..buf+15 filled from hub
       - |
-        setq2   #128-1              ' transfer 128 longs to LUT
+        setq2   #128-1              ' 128 longs to LUT: not in a Spin2 cog
         rdlong  0, hub_ptr          ' LUT[0..127] filled (LUT is $000-based here)
     context: |
       The block moves one long per clock, unless the hub FIFO is accessing the
@@ -76,7 +71,11 @@ idioms:
     constraints:
       - "SETQ count = N-1 (zero-based) — count of 0 transfers 1 long"
       - "Destination cog registers must be contiguous"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES"
+      - "In inline PASM or CALLed code in a Spin2 cog, SETQ2 may load LUT $000..$00F only: the Spin2 interpreter occupies LUT $010..$1FF"
+      - "Put SETQ directly before the transfer: with another instruction between, even a cancelled or skipped one, one long moves (an ALTx, or the AUGS or AUGD that ## adds, keeps the block)"
+      - "With a PTRx expression, an ALTx, AUGS or AUGD between SETQ and the transfer leaves PTRx stepping by the plain expression, not by the block. This includes a ## on the transfer itself (a ##value fill, or PTRx++[##n]): use plain PTRA/PTRB there and add the block size to the pointer afterwards"
+      - "After a no-wait RDFAST, start a block read 16 or more clocks later (the SETQ counts toward the 16), or use the waiting RDFAST"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES, KNOWN SILICON BUGS; Parallax Propeller 2 Spin2 Language Documentation v55, in-line PASM (LUT areas); EF-067, EF-133, EF-135, EF-139, EF-212, EF-210"
     related_instructions:
       - language/pasm2/setq.yaml
       - language/pasm2/setq2.yaml
@@ -89,40 +88,44 @@ idioms:
       wrlong {first_cog_reg}, {hub_ptr}
     description: |
       Block-transfer a run of contiguous cog registers to hub with one WRLONG.
-      SETQ2 transfers from LUT RAM instead. Registers $1F8..$1FF cannot be
-      transferred to hub this way.
-    source: "description: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES"
+      SETQ2 transfers from LUT RAM instead. A block that reaches cog registers
+      $1F8..$1FD writes the values of PTRA, PTRB, DIRA, DIRB, OUTA and OUTB.
+      What it writes for $1FE and $1FF is not the content of INA: save INA or
+      INB with their own MOV or WRLONG.
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; EF-202, EF-203"
     examples:
       - |
         setq    #16-1
         wrlong  buf, ptra           ' buf..buf+15 written to hub
     context: |
       Mirror of setq_block_read; used to flush cog state or computed
-      results to hub in one operation.
+      results to hub in one operation. Place SETQ as for setq_block_read. After
+      a no-wait RDFAST, start no hub transfer, block writes included, for 16
+      clocks.
 
   - name: setq_block_chained_for_large_transfers
     pattern: |
-      ' Loop: per iteration, transfer 512 longs hub→LUT then LUT→hub
-      setq2   #512-1
-      rdlong  0, src_ptr           ' fill LUT 0..511 from hub
-      setq2   #512-1
-      wrlong  0, dst_ptr           ' write LUT 0..511 to hub
-      ' update pointers, decrement count, repeat
+      ' Per iteration: 512 longs hub -> LUT, then LUT -> hub.
+      ' PTRA and PTRB each advance by 2048 bytes. blocks must be 1 or more.
+      .copy
+              setq2   #512-1
+              rdlong  0, ptra++       ' fill LUT 0..511 from hub
+              setq2   #512-1
+              wrlong  0, ptrb++       ' write LUT 0..511 to hub
+              djnz    blocks, #.copy
     description: |
-      Combine SETQ2 block read + SETQ2 block write to perform a
-      hub-to-hub memcpy via the LUT, 512 longs per outer iteration.
-      Used when both source and destination are in hub but a fast
-      block copy is needed.
+      Combine SETQ2 block read + SETQ2 block write to perform a hub-to-hub
+      copy through the LUT, 512 longs per outer iteration. It overwrites all
+      of LUT RAM.
     context: |
-      The flash loader's programmer uses this pattern to move the application
-      down to hub $00000 (SETQ2 #$200-1 with RDLONG 0,PTRA++ then WRLONG 0,PTRB++,
-      looped by DJNF). See code-examples/flash-loader-case-study.yaml for
-      the full sequence.
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Move application down to $00000+ (.move loop)"
+      Use it in a cog you start yourself. Not in inline PASM or CALLed code in
+      a Spin2 cog: the Spin2 interpreter occupies LUT $010..$1FF.
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Move application down to $00000+ (.move loop); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (PTRx steps by the block); Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 in-line PASM (registers and LUT to avoid)"
     related: code-examples/flash-loader-case-study.yaml
 
 related:
   - language/pasm2/setq.yaml
   - language/pasm2/setq2.yaml
   - language/pasm2/concepts/setq_block_ops.yaml
+  - language/pasm2/rdfast.yaml
   - code-examples/flash-loader-case-study.yaml

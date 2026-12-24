@@ -9,7 +9,7 @@ blocks:
     fp: "386a9dcfa431d62c"
     compile: program
   - at: code_examples[2].code
-    fp: "f6caedecb3dfabb1"
+    fp: "d95f401b205f1ef4"
     compile: program
   - at: configuration_constants.bit_period_calculation.formula
     fp: "6630d1820edb6ea6"

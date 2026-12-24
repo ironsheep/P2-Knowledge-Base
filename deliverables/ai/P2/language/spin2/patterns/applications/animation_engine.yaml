@@ -1,125 +1,116 @@
 pattern_id: "animation_engine"
 category: "domain_patterns"
-usage_frequency: "4.8%"
-file_count: 35
+description: |
+  Moves a small set of objects and redraws the whole picture at a fixed frame rate. Each pass
+  updates every object, draws the hidden buffer, waits for the frame time, then swaps buffers,
+  so the viewer never sees a half-drawn frame.
 
 selection_criteria:
   use_when:
-    - Creating dynamic visual displays
-    - Building LED matrix animations
-    - Implementing smooth transitions
-    - Developing game graphics
-    - Creating interactive visual feedback
+    - "Objects move or change on a display or LED matrix, at a steady frame rate"
+    - "The picture must not flicker or show partly drawn frames"
   avoid_when:
-    - Static display content only
-    - Memory too limited for frame buffering
-    - Real-time control has priority over visuals
-    - Simple on/off indicators sufficient
+    - "The picture changes only now and then: redraw on change, as in language/spin2/patterns/applications/multi_display_system.yaml"
+    - "Two frame buffers do not fit in hub RAM: draw a smaller area, use fewer bits a pixel, or draw line by line"
 
-structural_signature:
-  animation_framework:
-    - "Frame-based animation system"
-    - "Timing and interpolation engines"
-    - "Animation state management"
-  rendering_pipeline:
-    - "Double-buffered rendering"
-    - "Sprite and object management"
-    - "Effects and transitions"
-  control_systems:
-    - "Animation scripting"
-    - "Event-triggered animations"
-    - "Interactive animation control"
+memory_budget:
+  rule: "Two frame buffers, the code, variables and stacks share 512 KB of hub RAM."
+  worked: "320 x 240 at 8 bits a pixel is 76_800 bytes a frame, 153_600 for two; at 16 bits a pixel two frames take 307_200."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (512 KB of hub RAM); the byte counts are width x height x bytes a pixel"
 
 implementation_template: |
+  ' "graphics_display" is a placeholder for your display driver (it owns the pins, in its own cog):
+  '   start() : ok
+  '   show_buffer(p_buffer)    show this buffer, and return only when the old one is no longer read
   CON
-    MAX_ANIMATIONS = 8
-    FRAME_RATE = 30
-    FRAME_TIME_MS = 1000 / FRAME_RATE
-    
+    _clkfreq = 200_000_000
+    DISPLAY_WIDTH  = 320
+    DISPLAY_HEIGHT = 240
+    FRAME_LONGS    = DISPLAY_WIDTH * DISPLAY_HEIGHT / 4      ' 8 bits a pixel
+    FRAME_RATE     = 30
+    MAX_OBJECTS    = 8
+    ' fields of one object; position and speed are in 1/256 pixel, speed is per frame
+    #0, OB_ACTIVE, OB_X, OB_Y, OB_VX, OB_VY, OB_SIZE, OB_COLOR, OB_FIELDS
+
   OBJ
     display : "graphics_display"
-    timer : "precise_timer"
-    
-  VAR
-    long animation_objects[MAX_ANIMATIONS * 8]  ' x, y, vx, vy, state, frame, type, data
-    long active_animations
-    word frame_buffer_a[76800]  ' 320x240 pixels at 16 bits = 153,600 bytes
-    word frame_buffer_b[76800]
-    long current_buffer
-    long last_frame_time
-    
-  PUB main() | current_time
-    initialize_animation_engine()
-    
-    repeat
-      current_time := getms()
-      
-      if current_time - last_frame_time >= FRAME_TIME_MS
-        ' Update animation logic
-        update_all_animations()
-        
-        ' Render frame
-        render_frame()
-        
-        ' Swap buffers
-        display.show_buffer(get_current_buffer())
-        swap_buffers()
-        
-        last_frame_time := current_time
-        
-  PUB update_all_animations() | anim_id, anim_ptr
-    repeat anim_id from 0 to active_animations-1
-      anim_ptr := @animation_objects[anim_id * 8]
-      
-      case long[anim_ptr][TYPE]
-        ANIM_LINEAR_MOVE:
-          update_linear_movement(anim_ptr)
-        ANIM_BOUNCE:
-          update_bounce_animation(anim_ptr)
-        ANIM_FADE:
-          update_fade_animation(anim_ptr)
-        ANIM_ROTATE:
-          update_rotation_animation(anim_ptr)
-        ANIM_SPRITE:
-          update_sprite_animation(anim_ptr)
-          
-  PUB update_linear_movement(anim_ptr)
-    ' Update position based on velocity
-    long[anim_ptr][X] += long[anim_ptr][VX]
-    long[anim_ptr][Y] += long[anim_ptr][VY]
-    
-    ' Check boundaries
-    if long[anim_ptr][X] < 0 or long[anim_ptr][X] > DISPLAY_WIDTH
-      long[anim_ptr][STATE] := ANIM_COMPLETE
-    if long[anim_ptr][Y] < 0 or long[anim_ptr][Y] > DISPLAY_HEIGHT
-      long[anim_ptr][STATE] := ANIM_COMPLETE
-      
-  PUB create_animation(anim_type, start_x, start_y, vel_x, vel_y, anim_data) : anim_id | anim_ptr
-    if active_animations < MAX_ANIMATIONS
-      anim_id := active_animations
-      anim_ptr := @animation_objects[anim_id * 8]
 
-      long[anim_ptr][X] := start_x
-      long[anim_ptr][Y] := start_y
-      long[anim_ptr][VX] := vel_x
-      long[anim_ptr][VY] := vel_y
-      long[anim_ptr][STATE] := ANIM_ACTIVE
-      long[anim_ptr][FRAME] := 0
-      long[anim_ptr][TYPE] := anim_type
-      long[anim_ptr][DATA] := anim_data
-      
-      active_animations++
-    else
-      return -1  ' No slots available
-      
-  PUB render_frame() | buffer_ptr, anim_id, anim_ptr
-    buffer_ptr := get_render_buffer()
-    
-    ' Clear buffer
-    clear_buffer(buffer_ptr)
-    
-    ' Render all active animations
-    repeat anim_id from 0 to active_animations-1
-      anim_ptr := @animation_objects[anim_id * 8]
-      if long[anim_ptr][STATE] == ANIM_ACTIVE
-        render_animation_object(buffer_ptr, anim_ptr)
+  VAR
+    long objects[MAX_OBJECTS * OB_FIELDS]
+    long buffers[2 * FRAME_LONGS]
+    long hidden                                 ' 0 or 1: the buffer being drawn
+
+  PUB main() | next_frame, p_buffer
+    if not display.start()
+      repeat                                    ' no display: stay here, or report it another way
+    add_object(10, 20, 300, 150, 12, $FF)
+    add_object(200, 90, -420, 200, 20, $80)
+    next_frame := getct()
+    repeat
+      p_buffer := @buffers[hidden * FRAME_LONGS]
+      move_objects()
+      draw_objects(p_buffer)
+      next_frame += clkfreq / FRAME_RATE
+      if getct() - next_frame > 0               ' too slow for this frame rate:
+        next_frame := getct()                   ' restart the schedule, do not rush to catch up
+      waitct(next_frame)
+      display.show_buffer(p_buffer)
+      hidden ^= 1
+
+  PUB add_object(x, y, vx, vy, size, color) : id | p
+    repeat id from 0 to MAX_OBJECTS - 1
+      p := @objects[id * OB_FIELDS]
+      if not long[p][OB_ACTIVE]
+        long[p][OB_X] := x << 8
+        long[p][OB_Y] := y << 8
+        long[p][OB_VX] := vx
+        long[p][OB_VY] := vy
+        long[p][OB_SIZE] := size                ' smaller than the display in both directions
+        long[p][OB_COLOR] := color
+        long[p][OB_ACTIVE] := true
+        return id
+    return -1                                   ' no free slot
+
+  PUB remove_object(id)
+    if id +< MAX_OBJECTS
+      objects[id * OB_FIELDS + OB_ACTIVE] := false      ' add_object() can use the slot again
+
+  PRI move_objects() | id, i
+    repeat id from 0 to MAX_OBJECTS - 1
+      i := id * OB_FIELDS
+      if objects[i + OB_ACTIVE]
+        move_axis(@objects[i + OB_X], @objects[i + OB_VX], (DISPLAY_WIDTH - objects[i + OB_SIZE]) << 8)
+        move_axis(@objects[i + OB_Y], @objects[i + OB_VY], (DISPLAY_HEIGHT - objects[i + OB_SIZE]) << 8)
+
+  PRI move_axis(p_position, p_speed, limit) | position
+    position := long[p_position] + long[p_speed]
+    if position < 0 or position > limit         ' bounce, and stay inside: drawing has no clipping
+      long[p_speed] := -long[p_speed]
+      position := 0 #> position <# limit
+    long[p_position] := position
+
+  PRI draw_objects(p_buffer) | id, p, p_line
+    longfill(p_buffer, 0, FRAME_LONGS)
+    repeat id from 0 to MAX_OBJECTS - 1
+      p := @objects[id * OB_FIELDS]
+      if long[p][OB_ACTIVE]
+        p_line := p_buffer + (long[p][OB_Y] >> 8) * DISPLAY_WIDTH + (long[p][OB_X] >> 8)
+        repeat long[p][OB_SIZE]
+          bytefill(p_line, long[p][OB_COLOR], long[p][OB_SIZE])
+          p_line += DISPLAY_WIDTH
+
+anti_patterns:
+  - "REPEAT id FROM 0 TO count - 1 when count can be 0 -- the loop counts down through 0 and -1 and touches memory outside the array. Loop over all slots and test an active flag, as here, or guard with IF count > 0."
+  - "Drawing into the buffer the driver is still showing -- show_buffer() must not return, or must report busy, until the old buffer is released."
+  - "Drawing outside the frame -- BYTEFILL writes wherever the address points, so clip or limit the position first."
+  - "Adding to a count when an object starts and never freeing the slot when it ends -- after MAX_OBJECTS starts nothing can be added."
+  - "A frame period of 1000 / FRAME_RATE milliseconds -- the division drops the fraction, so the frames run too fast; count clocks with GETCT and WAITCT."
+
+related:
+  - language/spin2/patterns/applications/display_driver.yaml
+  - language/spin2/patterns/applications/multi_display_system.yaml
+  - language/spin2/concepts/timing_operations.yaml
+  - language/spin2/methods/waitct.yaml
+  - architecture/decomposition/worked-derivation-streaming-pipeline.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT (FROM first TO last steps by +/-1), Timing Methods (GETCT, WAITCT), Memory Methods (LONGFILL, BYTEFILL)"

@@ -1,5 +1,5 @@
 # Spin2 Operators - Comprehensive Guide
-# Source: Parallax Propeller 2 Spin2 Language Documentation v55, Operators
+# Source: Parallax Propeller 2 Spin2 Language Documentation v55, Operators; POW level: CP-006; XORO32 zero state: EF-101
 # Critical for: Correct expression evaluation, avoiding common bugs
 
 concept: "Spin2 Operators"
@@ -17,14 +17,20 @@ metadata:
 
 overview: |
   Spin2 provides a comprehensive set of operators organized into categories:
-  - Arithmetic: +, -, *, /, //, SCA, SCAS, FRAC
-  - Comparison, all priority 11: signed == <> < > <= >= <=>; unsigned +< +> +<= +>=; floating-point ==. <>. <. >. <=. >=.
-  - Logical: AND/&&, OR/||, XOR/^^, NOT/!!
-  - Bitwise: &, |, ^, !
-  - Shift/rotate and bit-field, priority 3: >>, <<, SAR, ROR, ROL, REV, ZEROX, SIGNX
-  - Limit: #> (min), <# (max)
-  - Assignment: :=, multiple assignment (a, b := b, a), compound forms (+=, -=, etc.); :=: swaps two structure variables (v45)
-  - Special: ??, ~, ~~, @, @@, .., ? :, ++, --
+  - Priority 1 (binds tightest): ++, --, ??, ~, ~~, var!, var!!, \, @, @@, ^@, #; and the unary assignment forms -= var, != var, !!= var, ABS= var, ENCOD= var, DECOD= var, BMASK= var, ONES= var, SQRT= var, QLOG= var, QEXP= var
+  - Priority 2, unary: !, -, -., ABS, FABS, ENCOD, DECOD, BMASK, ONES, SQRT, FSQRT, QLOG, QEXP
+  - Priority 3, shift/rotate and bit-field: >>, <<, SAR, ROR, ROL, REV, ZEROX, SIGNX
+  - Priority 4, 5, 6, bitwise: & (4), ^ (5), | (6)
+  - Priority 7, multiply/divide: *, *., /, /., +/, //, +//, SCA, SCAS, FRAC
+  - Priority 8, add/subtract: +, +., -, -.; and x POW y (float power, {Spin2_v51}; in PNut-TS it binds here)
+  - Float logarithm and exponential, unary ({Spin2_v51}): LOG2, LOG10, LOG, EXP2, EXP10, EXP; parenthesize an argument that is an expression
+  - Priority 9, limit: #> (min), <# (max)
+  - Priority 10, bit field and pin field: ADDBITS, ADDPINS
+  - Priority 11, comparison: signed == <> < > <= >= <=>; unsigned +< +> +<= +>=; floating-point ==. <>. <. >. <=. >=.
+  - Priority 12 to 15, logical: NOT/!! (unary, 12: looser than every comparison, so NOT a == b is NOT (a == b)), AND/&& (13), XOR/^^ (14), OR/|| (15)
+  - Priority 16, ternary: ? :
+  - Priority 17, assignment (lowest): :=, multiple assignment (a, b := b, a), compound forms (+=, -=, etc.); :=: swaps two structure variables (v45)
+  - .. writes a range (in lists, pin fields and bit fields)
 
 operator_categories:
   arithmetic:
@@ -172,7 +178,7 @@ signed_vs_unsigned:
 
 common_patterns:
   - pattern: "safe_division"
-    description: "Avoid dividing by zero (x / 0 does not trap, it returns a fixed value: -1 for x >= 0)"
+    description: "Avoid dividing by zero (x / 0 does not trap, it returns a fixed value: -1 for x >= 0, 1 for x < 0)"
     code: |
       PUB safe_divide(a, b) : result
         result := b ? a / b : 0  ' Ternary guards the zero divisor
@@ -197,7 +203,7 @@ common_patterns:
 
   - pattern: "extract_field"
     description: "Extract N bits starting at position P"
-    code: "fld := (value >> P) & BMASK (N-1)"
+    code: "fld := (value >> P) & BMASK (N-1)   ' N = 1..32"
 
   - pattern: "value_clamp"
     description: "Clamp value to min/max range"
@@ -276,7 +282,8 @@ anti_patterns:
       average := (FLOAT(a) +. FLOAT(b)) /. 2.0
 
 floating_point:
-  note: "P2 has no floating-point hardware instructions: the Spin2 float operators run as software routines in the interpreter; the KB publishes no per-operation timing"
+  note: "P2 has no floating-point hardware instructions: the Spin2 float operators run in the interpreter"
+  pow: "POW (needs {Spin2_v51}) raises one float to the power of another; in PNut-TS it binds at the level of + and -, so parenthesize it"
   raw_bits: "The float operators treat long values as floats: they act on the raw 32 bits and do not convert an integer operand. Convert with FLOAT(), ROUND() and TRUNC()."
   con_blocks: "In a CON block, + - * / ABS #> <# (and unary -) and the signed comparisons take on floating-point functionality when applied to floating-point constants and symbols; the relational operators (< <= == <> >= >) then return 1.0 or 0.0 instead of -1 or 0, and <=> returns -1.0, 0.0 or 1.0."
   operators:
@@ -313,7 +320,7 @@ floating_point:
 
 special_operators:
   - operator: "??"
-    description: "Iterate a long variable per the XORO32 instruction and return a pseudo-random value (??var; PUB/PRI only)"
+    description: "Iterate a long variable per the XORO32 instruction and return a pseudo-random value (??var; PUB/PRI only). Seed the variable non-zero: from 0 it stays 0"
     example: |
       value := ??seed              ' Iterate seed, get the pseudo-random value
       value := (??seed) +// 100    ' Random 0-99 (+// is the unsigned remainder)
@@ -364,7 +371,7 @@ special_operators:
     example: "addr := #regsym"
 
   - operator: ".."
-    description: "Range operator (in CASE and LOOKUP)"
+    description: "Range operator (in CASE match lists, LOOKUP/LOOKDOWN lists, pin fields and bit fields)"
     example: "0..9 expands to 0, 1, 2, ..., 9"
 
   - operator: "? :"
@@ -381,8 +388,7 @@ changed_from_p1:
   description: |
     Spin (P1) operators whose token is gone or means something else in Spin2. A P1 habit
     that fails to compile costs a minute; one that still compiles gives a wrong value
-    with no error. ENCOD 0 = 0, and (x <> 0) ? ENCOD x + 1 : 0 gives 0 / 8 / 32 / 21 for
-    P1's four >| examples.
+    with no error.
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators. The P1 side of each row is the Spin operator table of the Parallax Propeller Manual v1.2, Table 2-9. The a =< b / a => b row (both rejected by the compiler; the >= and <= spellings compile): CP-021."
   compiles_with_a_different_meaning:
     - p1: "a ~> 2 -- shift arithmetic right"

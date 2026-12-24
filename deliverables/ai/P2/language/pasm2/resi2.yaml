@@ -7,9 +7,10 @@ encoding:
   z: IRET2[30]
   clocks: '4 / 13...20'
 timing:
-  cycles: 4
+  cycles: '4 returning to cog or LUT RAM; 13...20 returning to hub RAM'
   type: variable
-  range: 4 / 13...20
+notes:
+- "RESI2 restores only C and Z: the ISR must save and restore any register it changes that the interrupted code uses."
 description: >-
   Resume from INT2. (CALLD $1F2,$1F3 WCZ). RESI2 is CALLD IJMP2,IRET2 WCZ: it
   jumps to the return address held in IRET2 ($1F3), sets C and Z from IRET2[31]
@@ -36,9 +37,9 @@ group_membership:
   group_id: interrupt_resume
   group_file: language/pasm2/groups/interrupt_resume.yaml
   related:
-  - resi0
-  - resi1
-  - resi3
+  - language/pasm2/resi0.yaml
+  - language/pasm2/resi1.yaml
+  - language/pasm2/resi3.yaml
 specifics:
   interrupt_number: 2
 has_group_documentation: true

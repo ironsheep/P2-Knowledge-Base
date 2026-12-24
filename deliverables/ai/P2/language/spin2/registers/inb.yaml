@@ -2,8 +2,13 @@ register: "INB"
 type: register
 category: "I/O Registers"
 description: |
-  Input register B (pins 32-63)
+  Input register B (pins 32-63): bit 0 is P32. Each bit is the pin's read state, or, in a smart pin
+  mode, a flag from the smart pin.
 examples:
-  - "sensor_data := INB"
+  - "sensor_data := INB.[7..0]  ' read pins 32-39"
 address: "511"
 access: "read"
+related:
+  - language/spin2/registers/dirb.yaml
+  - language/spin2/registers/outb.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS (INB: input states for P63..P32), and SMART PINS (IN becomes a flag from the smart pin)"

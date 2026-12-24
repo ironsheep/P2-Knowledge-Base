@@ -5,7 +5,7 @@ description: 'Predefined constant for COGINIT instruction
   Loads code from hub RAM and executes from cog RAM
 
   '
-category: Execution Mode Directives
+category: Execution Mode Constants
 value: '%0_0_0000'
 documentation_level: complete
 syntax: 'COGINIT #COGEXEC+id, ##address'
@@ -28,8 +28,8 @@ notes:
 - Use COGEXEC_NEW to auto-select available cog
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
 related:
-- COGINIT
-- COGEXEC_NEW
-- COGEXEC_NEW_PAIR
-- HUBEXEC
+- language/pasm2/coginit.yaml
+- language/spin2/symbols/spin2-builtin-symbols-complete.yaml
+- language/pasm2/hubexec.yaml
 oneliner: Predefined constant for COGINIT instruction
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGINIT Constants, p.66 (COGEXEC %0_0_0000: the target cog loads registers $000-$1F7 from hub RAM at Src, then begins execution at register $000; the target cog ID must be specified, COGEXEC+5 launches cog 5; COGEXEC_NEW chooses an available cog; COGINIT #COGEXEC+1,#$100); COGINIT, p.65 (V is a specific cog ID, 0-7); Parallax Propeller 2 Spin2 Language Documentation v55, COGINIT symbols (COGEXEC %00_0000: use COGEXEC + CogNumber)"

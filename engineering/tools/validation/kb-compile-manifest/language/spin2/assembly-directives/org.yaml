@@ -3,6 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "dde8e246ade856c6"
+    fp: "533188f4bded6414"
     compile: fragment
     wrap: pasm2-dat

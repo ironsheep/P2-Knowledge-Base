@@ -14,8 +14,9 @@ flags_affected:
   C: Set to MSB of byte
   Z: Set if result equals zero
 silicon_errata:
-  after_no_wait_rdfast: "In cog execution, started fewer than 16 clocks after a no-wait RDFAST (D[31]=1), RDBYTE can complete before its own read: D gets the byte at its own offset within the previous hub read's long, and C/Z are set from that wrong value. Workaround: use the waiting RDFAST (D[31]=0), or start this RDBYTE at least 16 clocks after the no-wait RDFAST starts (e.g. WAITX #12 directly after it)."
-  source: "Hardware-verified on Rev C silicon, 200 MHz: EF-084, EF-086, EF-088"
+  after_no_wait_rdfast:
+    description: "In cog execution, started fewer than 16 clocks after a no-wait RDFAST (D[31]=1), RDBYTE can complete before its own read: D gets the byte at its own offset within the previous hub read's long, and C/Z are set from that wrong value. Workaround: use the waiting RDFAST (D[31]=0), or start this RDBYTE at least 16 clocks after the no-wait RDFAST starts (e.g. WAITX #12 directly after it)."
+    source: "Hardware-verified on Rev C silicon, 200 MHz: EF-084, EF-086, EF-088"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154"
 documentation_level: enhanced
 syntax_variants:
@@ -25,11 +26,17 @@ category: Hub RAM
 oneliner: Read zero-extended byte from hub RAM
 immediate_address_note:
   note: >-
-    A plain immediate source/address operand (#) is an 8-bit immediate hub
-    address, #$00..$FF. With ## (AUGS) it is a 20-bit immediate hub address,
-    ##$00000..$FFFFF. Bit 8 of the 9-bit S field selects a PTRx expression
-    (#%1SUPNNNNN) instead of an immediate address (#%0AAAAAAAA).
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (the S/#/PTRx operand: #%0AAAAAAAA 8-bit immediate address versus #%1SUPNNNNN PTR expression)"
+    The S/#/PTRx operand gives the hub byte address as: a register, whose low 20 bits
+    are the address; an 8-bit immediate (#$00..$FF); a 20-bit immediate
+    (##$00000..$FFFFF, which adds an AUGS); or a PTRx expression (ptr_expressions).
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (the S/#/PTRx operand forms)"
+ptr_expressions:
+  note: >-
+    PTRx is PTRA or PTRB. PTRx[index] reads at an offset (index -32..+31) without changing
+    PTRx. PTRx++ and PTRx-- use PTRx, then add or subtract; ++PTRx and --PTRx add or
+    subtract, then use the new value; these four take an optional [index] of 1..16. Index
+    and step count bytes. With ## (PTRx++[##n]) the index is a 20-bit byte count, unscaled.
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (PTRx expressions with and without AUGS; SCALE = 1 for RDBYTE/WRBYTE)"
 
 related:
   - language/pasm2/rdlong.yaml

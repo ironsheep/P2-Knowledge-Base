@@ -10,7 +10,7 @@ parameters:
     description: "32-bit system counter target value to check"
 returns:
   type: "integer"
-  description: "TRUE (-1) if tick has passed, FALSE (0) if not yet"
+  description: "TRUE (-1) if tick has passed, FALSE (0) if not yet. \"Passed\" means the MSB of (CT - Tick) is 0: a Tick more than 2^31 clocks ahead reads as passed, and one more than 2^31 clocks behind as not passed"
 examples:
   - code: |
       ' Non-blocking timeout check
@@ -41,20 +41,24 @@ examples:
 notes:
   - "Non-blocking alternative to WAITCT"
   - "Returns immediately with TRUE/FALSE result"
-  - "Handles counter wraparound correctly"
+  - "Counter wrap-around is handled for targets within 2^31 clocks of the current count"
   - "Useful for implementing timeouts"
   - "Can check multiple timers in same loop"
   - "TRUE means current counter >= target (accounting for wrap)"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Method-call clock count: not documented.
-  underlying_pasm: "POLLCT1/2/3"
-  underlying_pasm_timing: "2 clocks each (fixed)"
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+  underlying_pasm: "GETCT, then CMPM against Tick"
+
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (POLLCT: -1 if past or 0 if not past)"
+  - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2, pwct: getct w, cmpm w,x wc, then muxnc x,_FFFFFFFF); P2 Instructions v35 - Rev B/C Silicon, CMPM row (C = MSB of D - S)"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 related:
-  - WAITCT
-  - GETCT
-  - POLLATN
+  - language/spin2/methods/waitct.yaml
+  - language/spin2/methods/getct.yaml
+  - language/spin2/methods/pollatn.yaml
 see_also:
   - "System counter"
   - "Non-blocking timing"

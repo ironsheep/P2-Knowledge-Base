@@ -16,7 +16,7 @@ result: >-
   The parity and zero-state of Dest bitwise ANDed with !Src is stored in the C
   and Z flags.
 parameters:
-- Dest is the register whose value will be tested.
+- Dest is the register to test.
 - Src is a register, 9-bit literal, or 32-bit augmented literal whose inverse
   value is ANDed with Dest.
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -40,8 +40,8 @@ last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
 oneliner: Test D by bitwise ANDing with !S to affect flags only
 related:
-- TEST
-- TESTB
-- TESTBN
-- TESTP
-- TESTPN
+- language/pasm2/test.yaml
+- language/pasm2/testb.yaml
+- language/pasm2/testbn.yaml
+- language/pasm2/testp.yaml
+- language/pasm2/testpn.yaml

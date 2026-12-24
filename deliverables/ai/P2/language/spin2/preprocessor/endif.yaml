@@ -83,11 +83,11 @@ examples:
 
 error_messages:
   - error: "Expected #ENDIF"
-    cause: "Missing #ENDIF for a conditional block"
-    solution: "Add #ENDIF to close the #IFDEF/#IFNDEF block"
-  - error: "Unexpected #ENDIF"
-    cause: "#ENDIF without matching #IFDEF/#IFNDEF"
-    solution: "Remove extra #ENDIF or add missing #IFDEF/#IFNDEF"
+    cause: "Missing #ENDIF for a conditional block (pnut-ts reports it at the end of the file), or a second #ELSE, #ELSEIFDEF or #ELSEIFNDEF after the block's #ELSE"
+    solution: "Add #ENDIF to close the #IFDEF/#IFNDEF block, or move #ELSE last"
+  - error: "Must be preceeded by #IFDEF or #IFNDEF"
+    cause: "#ENDIF, #ELSE, #ELSEIFDEF or #ELSEIFNDEF with no open #IFDEF/#IFNDEF (the misspelling is the compiler's own text)"
+    solution: "Remove the extra directive or add the missing #IFDEF/#IFNDEF"
 
 notes:
   - "Available in v48+ compilers - no version directive required"
@@ -95,20 +95,22 @@ notes:
   - "Every #IFDEF and #IFNDEF MUST have a matching #ENDIF"
   - "#ENDIF takes no parameters"
   - "Comments after #ENDIF are recommended for clarity in nested blocks"
-  - "Missing #ENDIF causes compile error: 'Expected #ENDIF' -- reported against the line that OPENED the block, not the end of file"
-  - "Extra #ENDIF causes compile error: 'Unexpected #ENDIF'"
+  - "Missing #ENDIF causes compile error: 'Expected #ENDIF' -- pnut-ts reports it at the END of the file, so look back for the block that was never closed"
+  - "Extra #ENDIF causes compile error: 'Must be preceeded by #IFDEF or #IFNDEF'"
   - "Proper nesting is required - #ENDIF closes innermost open block"
 
 related:
-  - ifdef
-  - ifndef
-  - else
-  - elseifdef
-  - elseifndef
+  - language/spin2/preprocessor/ifdef.yaml
+  - language/spin2/preprocessor/ifndef.yaml
+  - language/spin2/preprocessor/else.yaml
+  - language/spin2/preprocessor/elseifdef.yaml
+  - language/spin2/preprocessor/elseifndef.yaml
 
 see_also:
   - "Preprocessor system"
   - "Conditional compilation"
   - "Block termination"
+
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives, 8 levels); CP-065 and the PNut-TS v1.55.13 Preprocessor page (error texts and where they are reported)"
 
 oneliner: "Terminate a conditional compilation block (v48+)"

@@ -37,7 +37,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [addr_bus=con]
   - at: idioms[2].examples[1]
-    fp: "b2025d84ed87d784"
+    fp: "f2a9348bbb1f0cba"
     compile: fragment
     wrap: pasm2-dat
     assumes: [ctrl_bus=con]

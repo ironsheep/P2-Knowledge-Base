@@ -13,7 +13,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [fraction, remainder]
   - at: examples[2].code
-    fp: "163d45b9f6c9c319"
+    fp: "10819904f96b446d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [value_a, scaled_low, scaled_high, value_b, percentage]

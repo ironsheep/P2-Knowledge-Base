@@ -1,12 +1,7 @@
 # Complete Debug Formatters Reference
-# Remember: formatter_() gives just value, formatter() includes name
+# formatter(x) outputs "x = value": the label is the source text of the expression.
+# formatter_(x) outputs the value only.
 
-
-# Findability index (2026-09-05). This file named itself in no
-# top-level field, so neither it nor anything it documents was reachable by
-# name through the published index -- only by guessing its camelCase key.
-# An alias is a lookup key, never a definition; every name below is defined
-# in this file.
 aliases:
   - "DEBUG formatters complete"
   - "formatter reference"
@@ -68,92 +63,167 @@ aliases:
   - "SBIN_WORD_"
   - "SBIN_LONG_"
 
-underscore_rule: "name = value → value"
+underscore_rule:
+  rule: >-
+    Without _ the output is the argument as written in the source, then " = ",
+    then the value (DEBUG(UDEC(count)) with count = 42 outputs "count = 42").
+    With _ only the value is output. Commas are output automatically between
+    data: DEBUG(UDEC(a, b)) outputs "a = 1, b = 2" (see
+    language/spin2/debug-commands/debug.yaml).
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, Things to know about the DEBUG system"
 
-# DECIMAL (everyday numbers)
+number_format:
+  decimal: "No leading zeros; _ between groups of three digits: 42, -25, 1_024, 4_294_967_295."
+  hexadecimal: >-
+    $ prefix; _ between groups of four digits. Unsized forms print only the
+    digits the value needs ($0, $400, $1_0000); sized forms are fixed width
+    ($05, $0005, $0000_0005).
+  binary: >-
+    % prefix; _ between groups of eight digits. Unsized forms print only the
+    digits the value needs (%0, %10110); sized forms print all 8, 16 or 32.
+  signed_hex_and_binary: >-
+    A negative value is printed as - followed by its magnitude: SHEX_(-$20)
+    outputs -$20, SBIN_(-5) outputs -%101, SHEX_BYTE_(-1) outputs -$01.
+  sized_forms: >-
+    BYTE and WORD forms take the low 8 or 16 bits of the value; the signed ones
+    read bit 7 or bit 15 as the sign.
+  source: "Parallax Spin2/PASM Debugger v51 (2025.04.02) (value_cmd, decout, hexout, binout)"
+
+# DECIMAL
 decimal:
-  UDEC: {use: "positive numbers 0-4294967295", example: "count = 42"}
-  UDEC_: {use: "just the number", example: "42"}
-  SDEC: {use: "positive/negative -2147483648 to 2147483647", example: "temp = -25"}
-  SDEC_: {use: "just the number", example: "-25"}
-  # Size variants force specific bit widths:
-  UDEC_BYTE/UDEC_BYTE_: "0-255"
-  UDEC_WORD/UDEC_WORD_: "0-65535"
-  UDEC_LONG/UDEC_LONG_: "full 32-bit"
+  UDEC: {use: "unsigned, 0 to 4_294_967_295", example: "count = 42"}
+  UDEC_: {use: "value only", example: "42"}
+  SDEC: {use: "signed, -2_147_483_648 to 2_147_483_647", example: "temp = -25"}
+  SDEC_: {use: "value only", example: "-25"}
+  UDEC_BYTE/UDEC_BYTE_: "0 to 255"
+  UDEC_WORD/UDEC_WORD_: "0 to 65_535"
+  UDEC_LONG/UDEC_LONG_: "0 to 4_294_967_295"
   SDEC_BYTE/SDEC_BYTE_: "-128 to 127"
-  SDEC_WORD/SDEC_WORD_: "-32768 to 32767"
-  SDEC_LONG/SDEC_LONG_: "full 32-bit signed"
+  SDEC_WORD/SDEC_WORD_: "-32_768 to 32_767"
+  SDEC_LONG/SDEC_LONG_: "-2_147_483_648 to 2_147_483_647"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, the decimal output-command tables"
 
-# HEXADECIMAL (memory addresses, bit flags)
+# HEXADECIMAL
 hexadecimal:
-  UHEX: {use: "hex with $ prefix", example: "addr = $400"}
+  UHEX: {use: "unsigned, as many digits as needed", example: "addr = $400"}
   UHEX_: {example: "$400"}
-  SHEX: {use: "signed hex", example: "offset = -$20"}
+  SHEX: {use: "signed, as many digits as needed", example: "offset = -$20"}
   SHEX_: {example: "-$20"}
-  # Size variants:
-  UHEX_BYTE/UHEX_BYTE_: "2 digits: $00-$FF"
-  UHEX_WORD/UHEX_WORD_: "4 digits: $0000-$FFFF"
-  UHEX_LONG/UHEX_LONG_: "8 digits: $00000000-$FFFFFFFF"
+  UHEX_BYTE/UHEX_BYTE_: "$00 to $FF"
+  UHEX_WORD/UHEX_WORD_: "$0000 to $FFFF"
+  UHEX_LONG/UHEX_LONG_: "$0000_0000 to $FFFF_FFFF"
+  SHEX_BYTE/SHEX_BYTE_: "-$80 to $7F"
+  SHEX_WORD/SHEX_WORD_: "-$8000 to $7FFF"
+  SHEX_LONG/SHEX_LONG_: "-$8000_0000 to $7FFF_FFFF"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, the hexadecimal output-command tables"
 
-# BINARY (bit patterns, flags)
+# BINARY
 binary:
-  UBIN: {use: "binary with % prefix", example: "flags = %10110"}
+  UBIN: {use: "unsigned, as many digits as needed", example: "flags = %10110"}
   UBIN_: {example: "%10110"}
-  SBIN: {use: "signed binary", example: "mask = -%0101"}
-  SBIN_: {example: "-%0101"}
-  # Size variants show exact bits:
-  UBIN_BYTE/UBIN_BYTE_: "8 bits"
-  UBIN_WORD/UBIN_WORD_: "16 bits"
-  UBIN_LONG/UBIN_LONG_: "32 bits"
+  SBIN: {use: "signed, as many digits as needed", example: "mask = -%101"}
+  SBIN_: {example: "-%101"}
+  UBIN_BYTE/UBIN_BYTE_: "%00000000 to %11111111"
+  UBIN_WORD/UBIN_WORD_: "%00000000_00000000 to %11111111_11111111"
+  UBIN_LONG/UBIN_LONG_: "32 digits in four groups of 8"
+  SBIN_BYTE/SBIN_BYTE_: "-%10000000 to %01111111"
+  SBIN_WORD/SBIN_WORD_: "-%10000000_00000000 to %01111111_11111111"
+  SBIN_LONG/SBIN_LONG_: "signed 32-bit, four groups of 8"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, the binary output-command tables"
 
 # FLOATING POINT
 floating:
-  FDEC: {use: "real numbers", example: "voltage = 3.14159"}
-  FDEC_: {example: "3.14159"}
+  FDEC: {use: "a floating-point value", example: "voltage = 3.141590e+00"}
+  FDEC_: {example: "3.141590e+00"}
+  format: >-
+    Seven significant digits with a two-digit exponent; zero prints as 0 and a
+    value that is not a number prints as NaN. FDEC does not convert integers:
+    write FDEC_(FLOAT(n)) for an integer n.
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, floating-point output-command table; Parallax Spin2/PASM Debugger v51 (2025.04.02) (fpout)"
 
-# ARRAYS (multiple values at once)
+# ARRAYS
 arrays:
-  syntax: "formatter_ARRAY(@pointer, count)"
-  types:
-    REG_ARRAY: "cog registers"
-    BYTE_ARRAY: "hub RAM bytes"
-    WORD_ARRAY: "hub RAM words"
-    LONG_ARRAY: "hub RAM longs"
-  example: "UHEX_BYTE_ARRAY_(@buffer, 16) → $45, $67, $89..."
-  note: "All arrays support underscore for value-only output"
+  syntax: "formatter(pointer, count), for example UHEX_BYTE_ARRAY(@buffer, 16)"
+  names: >-
+    The element size is part of the name (UHEX_BYTE_ARRAY, UHEX_WORD_ARRAY,
+    UHEX_LONG_ARRAY, UHEX_REG_ARRAY). FDEC has only FDEC_ARRAY and
+    FDEC_REG_ARRAY. Every array form has a _ form.
+  pointer: "BYTE, WORD and LONG arrays take a hub address (@buffer); REG_ARRAY takes a cog register address (#PR0)."
+  example: "With bytes $45, $67 and $89 in buffer, DEBUG(UHEX_BYTE_ARRAY_(@buffer, 3)) outputs: $45 $67 $89"
+  see: language/spin2/debug-commands/debug-formatters-arrays.yaml
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, the output-command tables; Parallax Spin2/PASM Debugger v51 (2025.04.02) (array_loop outputs one space between elements)"
 
-# BOOLEAN (true/false display)
+# BOOLEAN
 boolean:
-  BOOL: {use: "display as TRUE/FALSE with name", example: "enabled = TRUE"}
-  BOOL_: {use: "just TRUE/FALSE", example: "TRUE"}
-  requires: "a {Spin2_v45} or later version directive; without a version directive BOOL and BOOL_ are not recognised (Expected an expression term), and {Spin2_v44} is no longer accepted"
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, symbol table by version (v44: BOOL, BOOL_); CP-017"
+  BOOL: {use: "TRUE for any non-zero value, FALSE for 0, with the label", example: "enabled = TRUE"}
+  BOOL_: {use: "just TRUE or FALSE", example: "TRUE"}
+  requires: "a {Spin2_v45} or later version directive"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, Boolean output table; CP-017"
 
-# FLAGS (processor state)
+# FLAGS
 flags:
-  C_Z: {use: "show C and Z flag values", example: "C=1 Z=0", note: "no underscore variant"}
+  C_Z:
+    use: "output the C and Z flags; it takes no argument"
+    example: "C=1 Z=0"
+    requires: "a {Spin2_v46} or later version directive; Spin2 statements only, not DEBUG in PASM"
+    caution: "In Spin2 it shows the interpreter's flags, not those of your inline PASM: save yours with WRC and WRZ and print the variables."
+    see: language/spin2/debug-commands/c-z.yaml
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, Miscellaneous table and version history v46; CP-004"
 
-# STRINGS (text) - like every output command, each has an underscore form
+# STRINGS
 strings:
-  ZSTR: {use: "zero-terminated string at a hub address, with its name: name = string", syntax: "ZSTR(@message)"}
-  ZSTR_: {use: "just the string: the underscore suppresses the 'name = ' before it", syntax: "ZSTR_(@message)"}
-  LSTR: {use: "the first 'size' characters of a string at a hub address, with its name", syntax: "LSTR(@text, size)"}
-  LSTR_: {use: "just those characters: the underscore suppresses the 'name = ' before them", syntax: "LSTR_(@text, size)"}
-  note: "LSTR takes the character count as an argument."
+  ZSTR: {use: "zero-terminated string at a hub address, labelled and in quotes: @message = \"Hello\"", syntax: "ZSTR(@message)"}
+  ZSTR_: {use: "just the characters, no label and no quotes: Hello", syntax: "ZSTR_(@message)"}
+  LSTR: {use: "'size' characters at a hub address, labelled and in quotes", syntax: "LSTR(@text, size)"}
+  LSTR_: {use: "just those characters, no label and no quotes", syntax: "LSTR_(@text, size)"}
+  note: "Use the _ forms to put a string inside a sentence."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, String Output table; Parallax Spin2/PASM Debugger v51 (2025.04.02) (arg_cmd, str_cmd)"
 
 # CONTROL
 control:
-  DLY: {use: "delay ms after output; MUST be the LAST element in the DEBUG() statement, and it RELEASES LOCK[15] while it waits (other cogs can emit DEBUG output during the delay)", syntax: "DLY(1000)"}
-  IF: {use: "conditional output - only output if true", syntax: "IF(condition)"}
-  IFNOT: {use: "conditional output - only output if false", syntax: "IFNOT(condition)"}
-  PC_KEY: {use: "read keyboard input"}
-  PC_MOUSE: {use: "read mouse state"}
+  IF:
+    use: "continue with the rest of the statement only if condition is not 0. As the first command it suppresses the whole message, the CogN prefix included."
+    syntax: "IF(condition)"
+  IFNOT:
+    use: "continue only if condition is 0; as the first command it suppresses the whole message"
+    syntax: "IFNOT(condition)"
+  DLY:
+    use: "delay after output. It must be the last command in the statement; it releases LOCK[15] first, so other cogs can output DEBUG messages during the delay."
+    syntax: "DLY(milliseconds) in Spin2; DLY(#milliseconds) in PASM, where a plain number is a register address"
+    see: language/spin2/debug-commands/dly.yaml
+  PC_KEY:
+    use: "for graphical DEBUG displays: writes a host keypress from the last 100 ms into a long, 0 if none; the display must have focus"
+    syntax: "PC_KEY(@key) in Spin2 (a hub long); PC_KEY(#key) in PASM (a cog register)"
+    in_display_message: "It needs its own backtick: DEBUG(`MyTerm `PC_KEY(@key))"
+    placement: "last command in the statement"
+    see: language/spin2/debug-commands/pc_key.yaml
+  PC_MOUSE:
+    use: "for graphical DEBUG displays: writes seven longs: xpos, ypos, wheeldelta, lbutton, mbutton, rbutton, pixel"
+    syntax: "PC_MOUSE(@xpos) in Spin2 (seven hub longs); PC_MOUSE(#xpos) in PASM (seven cog registers)"
+    in_display_message: "It needs its own backtick: DEBUG(`MyPlot `PC_MOUSE(@xpos))"
+    placement: "last command in the statement"
+    see: language/spin2/debug-commands/pc_mouse.yaml
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, IF and IFNOT table and Miscellaneous table"
 
 # MOST USEFUL PATTERNS FOR NEW USERS
 cookbook:
   display_sensor: 'DEBUG("Sensor: ", SDEC_(reading), " units")'
   show_coordinates: 'DEBUG("X:", SDEC_(x), " Y:", SDEC_(y))'
   hex_dump: 'DEBUG(UHEX_BYTE_ARRAY_(@data, 16))'
-  error_message: 'DEBUG("ERROR: ", ZSTR(@error_msg), " at ", UHEX_(addr))'
+  error_message: 'DEBUG("ERROR: ", ZSTR_(@error_msg), " at ", UHEX_(addr))'
   multiple_values: 'DEBUG("Values: ", UDEC(a, b, c))'
   progress_indicator: 'DEBUG("Progress: ", UDEC_(current), "/", UDEC_(total))'
+  only_when_failing: 'DEBUG(IF(errors), "errors: ", UDEC_(errors))'
+
+related:
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-commands/debug-new-user-guide.yaml
+  - language/spin2/debug-commands/debug-formatters-overview.yaml
+  - language/spin2/debug-commands/debug-formatters-arrays.yaml
+  - language/spin2/debug-commands/debug-formatters-decimal.yaml
+  - language/spin2/debug-commands/debug-formatters-hexadecimal.yaml
+  - language/spin2/debug-commands/debug-formatters-binary.yaml
+  - language/spin2/debug-commands/dly.yaml
+  - language/spin2/debug-commands/pc_key.yaml
+  - language/spin2/debug-commands/pc_mouse.yaml
+  - language/spin2/debug-commands/c-z.yaml

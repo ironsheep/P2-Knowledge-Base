@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: core_block_types.CON.example
-    fp: "f86d1ae84c9a4a92"
+    fp: "57ddefbfa99cc036"
     compile: fragment
     wrap: spin2-top
   - at: core_block_types.OBJ.example
@@ -16,7 +16,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: core_block_types.DAT.example
-    fp: "e94b5bb66e401e36"
+    fp: "c39f4fb1ee40985a"
     compile: fragment
     wrap: spin2-top
   - at: core_block_types.PUB.example
@@ -110,12 +110,12 @@ blocks:
     wrap: spin2-method
     assumes: [ptr, buffer]
   - at: object_usage.calling_methods.example
-    fp: "979b697bcbf3d9fe"
+    fp: "5db5f0bb472a52c6"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.start(4), sensor.read(0)]
   - at: object_usage.object_arrays.example
-    fp: "43053fd4358363af"
+    fp: "8f106e1b7eb83255"
     compile: fragment
     wrap: spin2-top
     assumes: [led.start(4)]
@@ -129,27 +129,25 @@ blocks:
     fp: "beb347c9582e4be0"
     compile: program
   - at: common_patterns.application_structure.pattern
-    fp: "b69b5adeb43cea86"
+    fp: "c0dada528e04c882"
     compile: program
   - at: common_patterns.using_objects.pattern
-    fp: "75194cb53dbaf24b"
+    fp: "cc6feb3a4c78dab1"
     compile: fragment
     wrap: spin2-top
-    assumes: [RX_PIN=con, TX_PIN=con, serial.start(4), serial.str(1)]
+    assumes: [serial.start(4), serial.str(1)]
   - at: common_patterns.state_machine.pattern
-    fp: "ce2eeea86dcc6aab"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [STATE_INIT=con, STATE_ACTIVE=con, doInit()->0/0, doWork()->0/0]
+    fp: "db9a409cde9e29f1"
+    compile: program
   - at: language_version_directives.version_requirements.Spin2_v45.example
     fp: "5634f1f74ec82af7"
     compile: fragment
     wrap: spin2-top
   - at: language_version_directives.version_requirements.Spin2_v46.example
-    fp: "e32d02a35ac91c41"
+    fp: "2fafd115581714f0"
     compile: program
   - at: language_version_directives.version_requirements.Spin2_v50.example
-    fp: "7886038125b6b7c2"
+    fp: "f6b638cf2e78055e"
     compile: program
   - at: string_handling.string_constants.example
     fp: "ef08a1c9512c42c9"
@@ -164,7 +162,7 @@ blocks:
     fp: "7e453f1557b254e6"
     compile: program
   - at: essential_operators.arithmetic.basic
-    fp: "2af3e0d651272206"
+    fp: "86f5fea0b222801c"
     compile: not-code
     reason: "a bare keyword or operator listed as an example item, not a statement"
   - at: essential_operators.assignment.basic

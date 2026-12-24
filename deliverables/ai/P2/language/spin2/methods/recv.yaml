@@ -17,12 +17,12 @@ examples:
       char := RECV()
     description: "Receive one value"
   - code: |
-      ' Build string from input
-      repeat i from 0 to 79
+      ' Build string from input (buffer is BYTE buffer[80])
+      repeat i from 0 to 78
         buffer[i] := RECV()
         if buffer[i] == 13  ' Enter key
-          buffer[i] := 0
           quit
+      buffer[i] := 0        ' replaces the Enter, or ends a full buffer
     description: "Receive string until Enter"
   - code: |
       ' Echo received data
@@ -48,16 +48,19 @@ as_method_pointer:
     OBJ
       serial : "serial_driver"
 
-    PUB setup()
-      RECV := @serial.rx
+    PUB main()
+      RECV := @serial.rx    ' assigned here, inherited by echo()
       SEND := @serial.tx
+      echo()
 
-    PUB echo() | c
+    PRI echo() | c
       c := RECV()
       SEND(c)
 
 notes:
   - "Assign RECV (RECV := @InMethod) before calling RECV(); if RECV has not been assigned, RECV() returns 0"
+  - "An assignment lasts only until the method that made it returns, so assign RECV in the method that calls the users, not in a separate setup method"
+  - "A cog started with COGSPIN begins with RECV unassigned; assign it inside the new cog's method"
   - "A called method inherits the current RECV pointer and may change it for its own purposes; on return the RECV pointer is back to what it was before the call (it propagates in method calls, not in method returns)"
   - "Works with user-defined input methods"
   - "Whether RECV() blocks, and what range of values it returns, is set by the method RECV points to"
@@ -65,9 +68,11 @@ timing:
   description: "Depends on the method RECV points to"
   cycles: "Variable - set by the input method"
 related:
-  - SEND
-  - DEBUG
+  - language/spin2/methods/send.yaml
+  - language/spin2/debug-commands/debug.yaml
   - language/spin2/concepts/method-pointers.yaml
+sources:
+  - "behaviour and inheritance: Parallax Propeller 2 Spin2 Language Documentation v55, RECV; unassigned RECV, new cog: Parallax Spin2 Interpreter v55 (2026.05.07), callrecvh, returnh, launch_spin"
 see_also:
   - "Serial communication"
   - "User input"

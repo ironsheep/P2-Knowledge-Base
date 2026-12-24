@@ -30,11 +30,11 @@ examples:
         LONG results[512]  ' 512-long array
     description: "Declare long array in VAR section"
   - code: |
-      ' Write long to hub memory
-      LONG[$4000] := $12345678
-      
-      ' Read long from hub memory  
-      value := LONG[$4000]
+      ' Write long to hub memory (@results is a VAR array of your own)
+      LONG[@results][3] := $12345678 ' the index counts longs (byte address @results + 12)
+
+      ' Read long from hub memory
+      value := LONG[@results][3]
     description: "Direct hub memory long access"
   - code: |
       ' Pass long sequence to method
@@ -46,12 +46,12 @@ notes:
   - "Arrays are zero-indexed"
   - "Each array index represents 4 bytes in memory"
   - "Can use @ operator to get address of long variable"
-  - "Default data type for most P2 operations"
+  - "Inline LONG() values must be constants (PNut-TS rejects a variable)"
 related:
-  - BYTE
-  - WORD
-  - LONGFILL
-  - LONGMOVE
+  - language/spin2/methods/byte.yaml
+  - language/spin2/methods/word.yaml
+  - language/spin2/methods/longfill.yaml
+  - language/spin2/methods/longmove.yaml
 see_also:
   - "Data types"
   - "Memory organization"

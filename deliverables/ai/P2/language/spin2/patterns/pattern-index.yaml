@@ -5,6 +5,7 @@ pattern_categories:
     description: "Object structure and composition patterns"
     patterns:
       - language/spin2/patterns/structural/no_objects.yaml
+      - language/spin2/patterns/structural/no_objects_minimal.yaml
       - language/spin2/patterns/structural/single_object.yaml
       - language/spin2/patterns/structural/few_objects.yaml
       - language/spin2/patterns/structural/several_objects.yaml
@@ -45,6 +46,20 @@ pattern_categories:
       - language/spin2/patterns/applications/test_harness.yaml
       - language/spin2/patterns/applications/configuration_manager.yaml
       - language/spin2/patterns/applications/utility_library.yaml
+      - language/spin2/patterns/applications/animation_engine.yaml
+      - language/spin2/patterns/applications/array_architecture.yaml
+      - language/spin2/patterns/applications/debug_enabled.yaml
+      - language/spin2/patterns/applications/dual_communication.yaml
+      - language/spin2/patterns/applications/hardware_specific_app.yaml
+      - language/spin2/patterns/applications/iot_device.yaml
+      - language/spin2/patterns/applications/monitoring_device.yaml
+      - language/spin2/patterns/applications/multi_display_system.yaml
+      - language/spin2/patterns/applications/multi_instance_coordination.yaml
+      - language/spin2/patterns/applications/multi_motor_system.yaml
+      - language/spin2/patterns/applications/multimedia_device.yaml
+      - language/spin2/patterns/applications/robotics.yaml
+      - language/spin2/patterns/applications/sensor_fusion.yaml
+      - language/spin2/patterns/applications/single_communication.yaml
       
   archetypes:
     description: "Canonical object archetype reference"

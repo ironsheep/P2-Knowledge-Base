@@ -6,7 +6,7 @@ description: |
   8-bit data type. Used in multiple contexts: variable declarations (VAR), local variables,
   DAT data, memory access operators, type override (.BYTE[n]), typed pointers
   (^BYTE, including pointer parameters and results), and data constructors (BYTE(...)).
-  PUB/PRI parameters and results are always longs (or pointers); there are no BYTE
+  A PUB/PRI parameter or result is a long, a pointer or a structure; there are no BYTE
   parameters or results.
 
 syntax: "BYTE variable[count]"
@@ -36,17 +36,18 @@ usage_contexts:
   - context: "Typed pointer"
     syntax: "^BYTE ptrName"
     example: "^BYTE pBuffer"
-  - context: "Data constructor"
+  - context: "Data constructor (builds the bytes in the program and returns their address; WORD or LONG before a value overrides its size)"
     syntax: "BYTE(val1, val2, ...)"
     example: "BYTE($48, $65, $6C)"
-  - context: "STRUCT member with named bitfields (v54+)"
+  - context: "STRUCT member with named bitfields (declare {Spin2_v54})"
     syntax: "STRUCT s(BYTE member.bitfield[N_or_range]...)  or  STRUCT s(BYTE.bitfield[N_or_range]...)"
     example: "STRUCT status_t(BYTE flags.busy[0].mode[4..2].valid[7])"
 
 type_propagation: |
-  In VAR blocks, BYTE is sticky — applies to all names on the same line.
-  In PUB/PRI parameters and results every name is a long (or a pointer when it
-  carries ^BYTE/^WORD/^LONG/^StructName, per name); in locals a size applies only
+  In VAR blocks, BYTE is sticky — applies to the following names on the same line
+  until another type appears.
+  In PUB/PRI parameters and results a name is a long unless ^BYTE/^WORD/^LONG/^StructName
+  (pointer) or StructName (structure) precedes it; in locals a size applies only
   to the name it precedes.
   See type-propagation concept for full rules.
 
@@ -57,7 +58,8 @@ examples:
 notes:
   - "Size: 8 bits (1 byte)"
   - "Default type is LONG if no type specifier given"
-  - "V54+: BYTE struct members may carry named bitfields (bits 0..7), and a STRUCT may contain a single nameless BYTE member. See language/spin2/concepts/struct-bitfields.yaml"
+  - "Aim a ^BYTE pointer with brackets: [ptr] := @var. Without them, ptr := @var writes the byte the pointer already points to"
+  - "BYTE struct members may carry named bitfields (bits 0..7), and a STRUCT may contain a single nameless BYTE member. See language/spin2/concepts/struct-bitfields.yaml"
 
 related:
   - language/spin2/keywords/WORD.yaml
@@ -71,4 +73,4 @@ related:
   - language/spin2/concepts/struct-bitfields.yaml
 
 oneliner: "8-bit data type used for declarations, memory access, pointers, and data constructors"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (BYTE data in DAT; BYTE 100[64] repeat form); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (BYTE data{[count]}{,data{[count]}...})"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, Variables (size overrides), String Methods (BYTE(...) returns an address), DAT Blocks (BYTE data in DAT; BYTE 100[64] repeat form); STRUCT directive: CP-082; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (BYTE data{[count]}{,data{[count]}...})"

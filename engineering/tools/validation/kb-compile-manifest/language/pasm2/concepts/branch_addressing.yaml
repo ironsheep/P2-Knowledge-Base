@@ -26,11 +26,6 @@ blocks:
     fp: "e7c45412411ff50e"
     compile: fragment
     wrap: pasm2-dat
-  - at: addressing_modes.absolute_immediate.examples[2]
-    fp: "dc029cea9b30e813"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [cog_routine]
   - at: addressing_modes.register_indirect.examples[0]
     fp: "640d41dbae91b603"
     compile: fragment
@@ -59,13 +54,23 @@ blocks:
     fp: "a6ba517aa4c63db5"
     compile: fragment
     wrap: pasm2-dat
+  - at: offset_units.augmented_s_branch.far_target
+    fp: "d53e8f419fb5d6ea"
+    compile: fragment
+    wrap: pasm2-dat
+    assumes: [count, far_loop]
   - at: branch_types.CALLD.examples[0]
-    fp: "e6170f5f945a5bc0"
+    fp: "cc708658e281d7ef"
     compile: fragment
     wrap: pasm2-dat
     assumes: [link_reg, function]
   - at: branch_types.CALLD.examples[1]
-    fp: "a9f31732d378a5ea"
+    fp: "7d5ef2a22fab3552"
+    compile: fragment
+    wrap: pasm2-dat
+    assumes: [function]
+  - at: branch_types.CALLD.examples[2]
+    fp: "5d46ff23602b1b5d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [link_reg]
@@ -97,7 +102,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [counter]
   - at: common_patterns.subroutine_call.code
-    fp: "e430eaeaee3fc35e"
+    fp: "d01955a9fcf19a4b"
     compile: fragment
     wrap: pasm2-dat
   - at: common_patterns.tail_call.code
@@ -106,7 +111,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [other_function]
   - at: common_patterns.conditional_call.code
-    fp: "cb587eeb076b8fb2"
+    fp: "8d50b69acc4b4fd9"
     compile: fragment
     wrap: pasm2-dat
     assumes: [value, threshold, handle_low, handle_high]

@@ -9,11 +9,15 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: 'Get four-channel oscilloscope samples into D. D = {ch3[7:0],ch2[7:0],ch1[7:0],ch0[7:0]}. The bytes are the lower bytes of the RDPIN values of the four pins of the block the SCOPE data pipe carries; the pipe is generic in function and may carry data other than scope samples.'
+description: 'Get four-channel oscilloscope samples into D. D = {ch3[7:0],ch2[7:0],ch1[7:0],ch0[7:0]}. The bytes are the lower bytes of the RDPIN values of the four pins of the block the SCOPE data pipe carries; the pipe is generic in function and may carry data other than scope samples. Enable the pipe and pick the block with SETSCP first; a GETSCP immediately after a SETSCP still reads the previous block, and with the pipe disabled it returns the last bytes it carried.'
 flags_affected:
   C: No effect
   Z: No effect
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.152; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, SCOPE Data Pipe"
+sources:
+  - "description (switch latency, disabled-pipe reads): EF-377, EF-378"
+related:
+  - language/pasm2/setscp.yaml
 documentation_level: enhanced
 syntax_variants:
 - GETSCP D

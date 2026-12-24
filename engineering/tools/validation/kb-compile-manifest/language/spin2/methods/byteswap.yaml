@@ -9,13 +9,14 @@ blocks:
     spin2_version: 45
     assumes: [value1, value2]
   - at: examples[1].code
-    fp: "397bee51d0cbdf8f"
+    fp: "d17d619b5e999414"
     compile: fragment
     wrap: spin2-method
     spin2_version: 45
     assumes: [i, size, array]
   - at: examples[2].code
-    fp: "396d9d630d1d1d84"
+    fp: "a94b25f1f44156f4"
     compile: fragment
     wrap: spin2-method
     spin2_version: 45
+    assumes: [bufferA, bufferB]

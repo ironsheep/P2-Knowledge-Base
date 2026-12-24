@@ -1,13 +1,11 @@
 name: Pin Operations Idioms
 description: Common patterns for P2 pin manipulation in Spin2
 category: pin_operations
-frequency: very_high
 
 idioms:
   - name: pin_low
     pattern: "pinlow({pin})"
     description: Drive pin to low state
-    usage_count: 133
     examples:
       - "pinlow(TEST_PIN_SNS_LOOP)"
       - "pinlow(apin)"
@@ -17,7 +15,6 @@ idioms:
   - name: pin_high
     pattern: "pinhigh({pin})"
     description: Drive pin to high state
-    usage_count: 116
     examples:
       - "pinhigh(MTX_LED_PIN_OE)"
       - "pinhigh(MTX_COLOR_PINS)"
@@ -26,23 +23,21 @@ idioms:
 
   - name: pin_float
     pattern: "pinfloat({pin})"
-    description: Set pin to high-impedance state
-    usage_count: 48
+    description: Set DIR low, which stops driving a pin that has no smart pin mode
     examples:
       - "pinfloat(apin)"
       - "pinfloat(pin_rst)"
       - "pinfloat(0)"
-    context: Release pin to floating state
+    context: "The pin's WRPIN mode stays set. A smart pin is held in reset while DIR is low, and with P_OE in its mode it still drives the pin: use PINCLEAR to release it, which also clears the mode"
 
   - name: smart_pin_start
     pattern: "pinstart({pin}, {mode}, {x}, {y})"
     description: Configure and start smart pin
-    usage_count: 99
     examples:
       - "pinstart(rxp, p_async_rx, bitmode, 0)"
       - "pinstart(rxp, spmode, baudcfg, 0)"
       - "pinstart(txp, spmode, baudcfg, 0)"
-    context: Initialize smart pin with specific mode and parameters
+    context: "Sets DIR low, writes the mode, X and Y, then sets DIR high"
 
   - name: pin_range_access
     pattern: "pin<action>({top}..{bottom})"
@@ -55,8 +50,18 @@ idioms:
 
   - name: pin_toggle
     pattern: "pintoggle({pin})"
-    description: Toggle pin state
+    description: Drive the pin and invert its output
     examples:
       - "pintoggle(16)"
       - "pintoggle(LED_PIN)"
-    context: Invert the current output state of the pin(s)
+    context: PINTOGGLE makes the pin an output; no PINLOW or PINHIGH is needed first
+
+related:
+  - language/spin2/methods/pinlow.yaml
+  - language/spin2/methods/pinhigh.yaml
+  - language/spin2/methods/pinfloat.yaml
+  - language/spin2/methods/pinstart.yaml
+  - language/spin2/methods/pinclear.yaml
+  - language/spin2/methods/pintoggle.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods (PINLOW, PINHIGH, PINTOGGLE, PINFLOAT, PINREAD, PINWRITE, PINSTART: DIR=0, WRPIN, WXPIN, WYPIN, DIR=1; PINCLEAR) and pinfields (Top..Bottom); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (DIR low holds a smart pin in reset; %TT: in a smart pin mode the output is enabled or disabled regardless of DIR)"

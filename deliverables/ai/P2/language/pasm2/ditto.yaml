@@ -7,15 +7,15 @@ requires_version: "Spin2_v50"
 version_directive: "{Spin2_v50}"
 
 description: |
-  Powerful code/data replication directive for DAT blocks that repeats a block of 
-  instructions or data a specified number of times. The special $$ symbol provides 
+  Code/data replication directive for DAT blocks and inline PASM sections that repeats a block of
+  instructions or data a specified number of times. The special $$ symbol provides
   the current iteration index (0 to count-1), enabling parameterized replication.
-  
+
   REQUIRES: {Spin2_v50} or later version directive at the start of the source file.
 
 syntax:
   block_start: "DITTO count"
-  block_end: "DITTO END"  
+  block_end: "DITTO END"
   iteration_index: "$$"
 
 components:
@@ -33,7 +33,7 @@ examples:
               DITTO   4                   ' Repeat 4 times
               LONG    $77777777 + $$      ' Each long gets different value
               DITTO   END
-      
+
       ' Produces:
       '   LONG  $77777777   (when $$ = 0)
       '   LONG  $77777778   (when $$ = 1)
@@ -43,26 +43,34 @@ examples:
 
   - code: |
       {Spin2_v50}
+      CON
+        BASE_PIN = 0
+
       DAT
               ORG     0
               DITTO   8                   ' Repeat for 8 pins
-              DRVH    #BasePin + $$       ' Drive high: pins BasePin+0 through +7
+              DRVH    #BASE_PIN + $$      ' Drive high: pins BASE_PIN+0 through +7
               DITTO   END
+              JMP     #$
     description: "Instruction replication equivalent to 8 DRVH instructions"
 
   - code: |
       {Spin2_v50}
       CON
-        MotorCount = 4
-        BasePin = 8
-      
+        MOTOR_COUNT = 4
+        BASE_PIN = 8
+
       DAT
               ORG     0
-              DITTO   MotorCount
-              WYPIN   speed + $$, #BasePin + $$ * 2 + 0
-              RDPIN   position + $$, #BasePin + $$ * 2 + 1
+              DITTO   MOTOR_COUNT
+              WYPIN   speed + $$, #BASE_PIN + $$ * 2 + 0
+              RDPIN   position + $$, #BASE_PIN + $$ * 2 + 1
               DITTO   END
-    description: "Multi-line DITTO block for motor control with calculated pin numbers"
+              JMP     #$
+
+      speed     LONG    0[MOTOR_COUNT]
+      position  RES     MOTOR_COUNT
+    description: "Multi-line DITTO block with calculated pin numbers and register offsets"
 
   - code: |
       {Spin2_v50}
@@ -75,25 +83,29 @@ examples:
   - code: |
       {Spin2_v50}
       CON
-        MotorCount = 0                    ' No motors in this build
-      
+        MOTOR_COUNT = 0                   ' No motors in this build
+
       DAT
-              DITTO   MotorCount          ' If count = 0, nothing generated
-              ' ... motor code ...
+              DITTO   MOTOR_COUNT         ' If count = 0, nothing generated
+              NOP
               DITTO   END
-    description: "Zero count - block completely skipped (useful for conditional compilation)"
+    description: "Zero count - block generates nothing (useful for conditional compilation)"
 
 restrictions:
   not_allowed_inside:
+    - directive: "Labels"
+      rule: "No symbols are allowed within the block, because a symbol cannot be redefined. Branch within the block with $: TJZ reg,#$+5 in cog or LUT code, where $ counts instructions; in ORGH code $ is a byte address, so write TJZ reg,#$+5*4"
     - directive: "ORG"
       error: "ORG not allowed within a DITTO block"
     - directive: "ORGH"
       error: "ORGH not allowed within a DITTO block"
-  
+
   other_restrictions:
+    - "A symbol may be placed on the DITTO and DITTO END lines"
     - "$$ only valid inside DITTO block - error outside"
     - "Count must be non-negative integer"
     - "Block must be properly terminated with DITTO END"
+    - "DITTO blocks cannot be nested (PNut-TS: \"Expected END\")"
 
 iteration_index:
   symbol: "$$"
@@ -105,39 +117,27 @@ error_messages:
   - error: "DITTO count must be a positive integer or zero"
     cause: "Negative count value"
   - error: "Expected END"
-    cause: "DITTO END not properly formatted"
+    cause: "DITTO END not properly formatted, or a DITTO inside a DITTO block"
   - error: "Expected DITTO END"
-    cause: "Block not terminated or nested incorrectly"
+    cause: "Block not terminated"
   - error: "ORG not allowed within a DITTO block"
     cause: "ORG directive inside DITTO"
   - error: "ORGH not allowed within a DITTO block"
     cause: "ORGH directive inside DITTO"
 
-use_cases:
-  - "Pin initialization tables"
-  - "Indexed data structures and lookup tables"
-  - "Motor/servo control arrays"
-  - "Channel configuration"
-  - "Loop unrolling for performance"
-  - "Sine/cosine table generation"
-
-benefits:
-  - "Maintainability - change count in one place"
-  - "Readability - intent is clear"
-  - "Parameterization - use constants for count"
-  - "Flexibility - expressions with $$ enable complex patterns"
-  - "Zero-cost - replication happens at compile time"
-
 notes:
   - "REQUIRES {Spin2_v50} or later version directive at start of source file"
   - "Works in both COG/LUT mode and ORGH (hub) mode"
-  - "$$ symbol only valid within DITTO block"
   - "Zero count produces no output - useful for conditional code generation"
   - "Compile-time replication - zero runtime overhead"
 
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55 (DITTO); error texts: PNut-TS"
+sources:
+  - "a DITTO inside a DITTO block is refused: CP-067"
+
 related:
-  - REP
-  - ORG
-  - ORGH
+  - language/pasm2/rep.yaml
+  - language/pasm2/org.yaml
+  - language/pasm2/orgh.yaml
 
 oneliner: "Code/data replication directive with iteration index $$ (requires Spin2_v50)"

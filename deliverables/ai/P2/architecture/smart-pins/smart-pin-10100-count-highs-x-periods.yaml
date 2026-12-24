@@ -35,11 +35,11 @@ registers:
 flags:
   in_flag: "Raised when X periods complete, measurement ready"
   a_input: "Signal to measure (time spent high is accumulated)"
-  b_input: "Period boundary marker (can be same as A-input)"
+  b_input: "Period end marker (can be the same pin as the A input)"
 
 code_examples:
   - title: "PWM High-Time Measurement"
-    description: "Measure the total high time over 100 periods; the duty cycle is this total over the time of the same 100 periods (mode %10011 on the same signal)"
+    description: "Measure the total high time over 100 periods (a duty cycle also needs the time of the periods, which mode %10011 measures)"
     code: |
       CON
         _clkfreq = 200_000_000
@@ -60,7 +60,7 @@ code_examples:
           debug("Total high time: ", udec(total_high), " clocks")
       
       DAT
-      ' PASM2 example - measure duty over 10 cycles
+      ' PASM2 example - high time over 10 periods
         org
         dirl    #pwm_pin                         ' Reset smart pin
         wrpin   ##P_PERIODS_HIGHS, #pwm_pin
@@ -74,6 +74,8 @@ code_examples:
         ' Process measurement...
         jmp     #.loop                           ' Next measurement starts auto
 
+      high_time       res     1
+
   - title: "Phase Relationship Measurement"
     description: "Measure A-high time between two signal events"
     code: |
@@ -83,15 +85,14 @@ code_examples:
         sig_b_pin = 21                           ' Signal B (period marker)
       
       PUB main() | overlap_time
-        ' Measure how long A is high between B edges
-        ' A-edge to B-edge mode captures overlap
+        ' Sum the clocks A is high across 50 spans, each from an A edge to a B edge
         pinstart(sig_a_pin, P_PERIODS_HIGHS | P_PLUS1_B, 50, %11)
-        
+
         repeat
           repeat until pinread(sig_a_pin)        ' Wait for measurement
-          
+
           overlap_time := rdpin(sig_a_pin) & $7FFF_FFFF   ' Accumulated time; clear bit 31, where RDPIN() puts C
-          debug("A-high time in 50 B-periods: ", udec(overlap_time))
+          debug("A-high time in 50 spans: ", udec(overlap_time))
 
 related_modes:
   - "Mode %10011 (P_PERIODS_TICKS): X periods; Z = time"
@@ -122,11 +123,11 @@ notes:
   - "B-input can be same as A-input for single-pin period measurement"
   - "Mode %10011 is intended as an oversampling period measurement and this mode as its complementary duty measurement"
   - "During reset (DIR=0), IN is low and Z is set to $00000000"
-  - "The Spin2 examples read Z with RDPIN() & $7FFF_FFFF: the Spin2 RDPIN() method returns the C flag in bit 31, and Z in this mode is limited to $80000000, so the mask keeps every total below $8000_0000; a Z of exactly $80000000 (the limit) reads as 0. Inline PASM2 RDPIN reads all 32 bits of Z. Not documented: the C flag of RDPIN in this mode."
-  - "A Y written while DIR is low (before DIRH, as pinstart() and the WYPIN-before-DIRH line in the PASM2 example do) is in force after DIRH: this mode is order-safe"
+  - "The Spin2 examples read Z with RDPIN() & $7FFF_FFFF: the Spin2 RDPIN() method returns the C flag in bit 31, and Z in this mode is limited to $80000000, so the mask keeps every total below $8000_0000; a Z of exactly $80000000 (the limit) reads as 0. Inline PASM2 RDPIN reads all 32 bits of Z"
+  - "A Y written while DIR is low (before DIRH, as pinstart() and the WYPIN-before-DIRH line in the PASM2 example do) is in force after DIRH"
 
 sources:
   - "operation, timing, registers, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10100 = For X periods, count states: X periods of A-input rise/edge to B-input rise/edge; Y[1:0] sensitivity; the B-input can be set to the same pin as the A-input; coincident edges register the next period; upon completion a new measurement begins; Z limited to $80000000; the first mode an oversampling period measurement, the second a complementary duty measurement; reset Z = $00000000) and SMART PINS (C is either a mode-related flag or the MSB of the Z result; %FFF = 101 uses the global filt1 settings)"
   - "operation (the sum of the A-input logic-1 times): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10100 = For X periods, count states: clock cycles or A-input trigger states are counted from each A-input rise/edge to each B-input rise/edge for X periods)"
   - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data)"
-  - "EF-097 (Y-before-DIRH order-safety bench-measured on one board, one Y value for this mode)"
+  - "notes (Y written while DIR is low): EF-097"

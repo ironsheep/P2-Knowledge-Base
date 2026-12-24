@@ -23,7 +23,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: examples[5].code
-    fp: "52acd3bcbba69bdc"
+    fp: "edaf677bcccffde0"
     compile: program
   - at: examples[6].code
     fp: "6c597aac31bfe159"
@@ -43,9 +43,6 @@ blocks:
   - at: examples[9].code
     fp: "a83ac8bf2ff5e1bf"
     compile: program
-  - at: examples[10].code
-    fp: "16da6e78c27f64a4"
-    compile: program
   - at: operations[0].example
     fp: "f13d0e5b0c145c41"
     compile: fragment
@@ -58,14 +55,8 @@ blocks:
     wrap: spin2-method
     spin2_version: 45
     assumes: ["struct:point_t(LONG x, LONG y)", "struct:line_t(point_t a, point_t b)", "line:line_t"]
-  - at: v54_enhancements.named_bitfields_on_members.example
-    fp: "9f8fc0f9ae855c63"
-    compile: program
-  - at: v54_enhancements.nameless_single_member.example
-    fp: "4ddb772f891b72de"
-    compile: program
   - at: gotchas.struct_pointer_obj_returns.example
-    fp: "dc294807adc61bfa"
+    fp: "38e10874c3719708"
     compile: fragment
     wrap: spin2-top
     spin2_version: 45

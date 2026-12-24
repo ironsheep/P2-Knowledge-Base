@@ -11,7 +11,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: instructions[2].operation
-    fp: "2998b8af499dfa5d"
+    fp: "c310d1377bf95e61"
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source (field layout / flag-effect description of the instruction; its facts were read against the silicon doc)"
   - at: instructions[2].usage_example
@@ -24,46 +24,38 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: debug_modes[0].handler
-    fp: "36d5d6324a4625d3"
+    fp: "a1141f065688f0ae"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [trace_ptr]
   - at: debug_modes[1].configuration
     fp: "cc6ca3bc2491f99d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [break_addr=con]
   - at: debug_modes[1].handler
-    fp: "152d04afd037b83f"
+    fp: "8c2c672582cb57e9"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [break_log, value, watch_addr, break_addr=con]
   - at: debug_modes[2].configuration
     fp: "ade8df117152e1af"
     compile: fragment
     wrap: pasm2-dat
   - at: debug_modes[2].handler
-    fp: "62f35db94dcb3f04"
+    fp: "93a1131bef1eae80"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [status]
   - at: programming_patterns[0].code
-    fp: "a2a2af816b296f22"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [trace_ptr, TRACE_BUFFER=con, TRACE_END=con]
+    fp: "cd77c9e752f1015f"
+    compile: program
   - at: programming_patterns[1].code
-    fp: "60305f63b23fd9e5"
+    fp: "607eb97f3d6f6d4b"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [value, watch_var, break_value, debug_cog, debug_value, cog_id, break_addr=con]
   - at: programming_patterns[2].code
-    fp: "68da38b1dc76f68a"
+    fp: "5fe12a5cd0cd0d54"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [current_time, last_time, total_time, instruction_count, delta]
   - at: programming_patterns[3].code
-    fp: "55474e4770e8480a"
+    fp: "8a9b8a28b12aa768"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [target_cog=con, target_pc, debug_data, some_var, hub_ptr]

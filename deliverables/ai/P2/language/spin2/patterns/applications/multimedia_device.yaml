@@ -1,95 +1,128 @@
 pattern_id: "multimedia_device"
 category: "domain_patterns"
-usage_frequency: "7.4%"
-file_count: 54
+description: |
+  Plays sound and pictures together. The audio driver counts the samples it has played, and that
+  count is the clock: each picture is shown when the count reaches the picture's own time. Sound
+  is buffered well ahead, because a gap in it is heard at once.
 
 selection_criteria:
   use_when:
-    - Building audio/video playback systems
-    - Creating digital signage displays
-    - Implementing media streaming devices
-    - Developing interactive multimedia systems
-    - Building audio processing applications
+    - "Sound and pictures from storage must stay together"
+    - "Data arrives in bursts and has to be buffered ahead of the output"
   avoid_when:
-    - Simple text display is sufficient
-    - Audio/video quality requirements are minimal
-    - Memory constraints prevent media buffering
-    - Real-time media processing isn't needed
-
-structural_signature:
-  media_processing:
-    - "Audio codec integration"
-    - "Video frame processing"
-    - "Media format decoding"
-  buffer_management:
-    - "Streaming buffer systems"
-    - "Multi-level buffering"
-    - "Memory pool management"
-  output_control:
-    - "Display driver coordination"
-    - "Audio output management"
-    - "Synchronization systems"
+    - "Sound only: use language/spin2/patterns/applications/audio_processor.yaml"
+    - "Pictures drawn by the program, with no sound track: use language/spin2/patterns/applications/animation_engine.yaml"
 
 implementation_template: |
+  ' "audio_out", "video_out" and "media_source" are placeholders. The first two each run in a cog:
+  '   audio.start(rate, ring_samples) : ok    make ready, paused, with an empty ring
+  '   audio.room() : samples                  free space in the ring
+  '   audio.write(p_samples, count)           copy samples in, one long each
+  '   audio.play(), audio.reset()             reset: pause, empty the ring, played() := 0
+  '   audio.played() : samples                sent to the output; does not count while the ring is empty
+  '   video.start() : ok
+  '   video.show_buffer(p_frame)              show it; return when the old one is no longer read
+  '   media.open(track) : ok
+  '   media.read_audio(p_samples, max) : count            0 = no more sound
+  '   media.read_frame(p_frame) : time_ms                 -1 = no more pictures
+  CON
+    _clkfreq = 200_000_000
+    SAMPLE_RATE  = 32_000
+    RING_SAMPLES = 8_192                      ' about a quarter of a second
+    PREFILL      = 6_144                      ' start when this much sound is ready
+    CHUNK        = 256
+    FRAME_LONGS  = 160 * 120 / 4              ' 8 bits a pixel
+    LATE_LIMIT   = SAMPLE_RATE / 10           ' skip a picture that is later than this
+    #0, STOPPED, FILLING, PLAYING
+
   OBJ
-    audio        : "audio_codec"
-    display      : "video_display"
-    storage      : "media_storage"
-    decoder      : "media_decoder"
-    
+    audio : "audio_out"
+    video : "video_out"
+    media : "media_source"
+
   VAR
-    long audio_buffer[2048]
-    long video_buffer[4096]
-    long playback_state
-    long current_media_file
-    
+    long samples[CHUNK]
+    long frames[2 * FRAME_LONGS]
+    long hidden                               ' 0 or 1: the frame buffer being loaded
+    long frame_ready, frame_due               ' frame_due in samples from the start
+    long state, written, audio_end, video_end
+
   PUB main()
-    initialize_multimedia_system()
-    
+    if not (audio.start(SAMPLE_RATE, RING_SAMPLES) and video.start())
+      repeat                                  ' an output is missing: stay here, or show the fault
+    play_track(0)
     repeat
-      case playback_state
-        STATE_STOPPED:
-          handle_media_selection()
-        STATE_LOADING:
-          load_media_buffers()
-        STATE_PLAYING:
-          process_media_playback()
-        STATE_PAUSED:
-          maintain_pause_state()
-          
-      handle_user_input()
-      
-  PUB process_media_playback() | audio_chunk, video_frame
-    ' Check buffer levels
-    if audio_buffer_low()
-      audio_chunk := decoder.get_next_audio()
-      if audio_chunk
-        add_to_audio_buffer(audio_chunk)
+      service()                               ' call it often: a call adds at most CHUNK samples, 8 ms of sound
+      ' read buttons here; call play_track() or stop()
+
+  PUB play_track(track) : ok
+    stop()
+    ok := media.open(track)
+    if ok
+      state := FILLING
+
+  PUB stop()
+    audio.reset()
+    state := STOPPED
+    written := 0
+    frame_ready := audio_end := video_end := false
+
+  PRI service()
+    if state == STOPPED
+      return
+    load()
+    if state == FILLING
+      if (written >= PREFILL or audio_end) and (frame_ready or video_end)
+        audio.play()
+        state := PLAYING
+    else
+      show_due_frame()
+      if audio_end and audio.played() >= written
+        stop()                                ' sound is the clock: it ends the track
+
+  PRI load() | count, time_ms
+    if not audio_end and audio.room() >= CHUNK
+      count := media.read_audio(@samples, CHUNK)
+      if count > 0
+        audio.write(@samples, count)
+        written += count
       else
-        playback_state := STATE_STOPPED  ' End of media
-        
-    if video_buffer_low()
-      video_frame := decoder.get_next_frame()
-      if video_frame
-        add_to_video_buffer(video_frame)
-        
-    ' Output synchronized media
-    if time_for_next_frame()
-      display.show_frame(get_current_video_frame())
-      
-    if time_for_audio_chunk()
-      audio.play_chunk(get_current_audio_chunk())
-      
-  PUB load_media_buffers() : success
-    ' Pre-load buffers before playback
-    repeat while not audio_buffer_full() and not video_buffer_full()
-      if decoder.has_data()
-        if not audio_buffer_full()
-          add_to_audio_buffer(decoder.get_next_audio())
-        if not video_buffer_full()
-          add_to_video_buffer(decoder.get_next_frame())
+        audio_end := true
+    if not video_end and not frame_ready
+      time_ms := media.read_frame(@frames[hidden * FRAME_LONGS])
+      if time_ms < 0
+        video_end := true
       else
-        return FALSE  ' No more data
-        
-    playback_state := STATE_PLAYING
-    return TRUE
+        frame_due := muldiv64(time_ms, SAMPLE_RATE, 1000)
+        frame_ready := true
+
+  PRI show_due_frame() | late
+    if frame_ready
+      late := audio.played() - frame_due
+      if late >= 0
+        if late < LATE_LIMIT
+          video.show_buffer(@frames[hidden * FRAME_LONGS])
+          hidden ^= 1
+        frame_ready := false                  ' shown or skipped: load the next one
+
+design_rules:
+  - "Size the ring for the longest wait of the storage, not the average: samples = rate x longest wait. Measure that wait with GETMS on the real card."
+  - "If reading one picture takes longer than the ring lasts, move media reading into its own cog."
+  - "If the pictures run longer than the sound, add silence to the sound track; this template stops when the sound ends."
+  - "Count the cogs: the main program, the audio driver and the video driver use three of the 8."
+
+anti_patterns:
+  - "Timing pictures with GETMS and sound with its own sample timer -- two clocks drift apart over a long track. Use one, the sample count."
+  - "REPEAT WHILE NOT audio_full AND NOT video_full to fill two buffers -- it stops when the first one is full, with the other still short. Fill each by its own test."
+  - "Stopping when the file has no more sound data -- the ring still holds the end of the track. Stop when the played count reaches the written count."
+
+related:
+  - language/spin2/patterns/applications/audio_processor.yaml
+  - language/spin2/patterns/applications/animation_engine.yaml
+  - language/spin2/patterns/applications/display_driver.yaml
+  - language/spin2/methods/muldiv64.yaml
+  - application-notes/p2an003-dac-analog-signal-generation.yaml
+  - architecture/decomposition/worked-derivation-streaming-pipeline.yaml
+  - architecture/decomposition/rate-adaptation.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (MULDIV64: unsigned, 64-bit intermediate result), REPEAT WHILE; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (8 cogs)"

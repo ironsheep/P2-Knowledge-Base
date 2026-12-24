@@ -99,7 +99,6 @@ anti_patterns:
 when_to_use:
   lookup_is_best:
     - "Index-to-value mapping with small, fixed list"
-    - "Values are compile-time constants"
     - "Need inline expression (no separate data structure)"
     - "List is small"
   use_case_instead:
@@ -114,7 +113,7 @@ notes:
   - "Index is 1-based (1 = first item)"
   - "Returns 0 if index < 1 or > count"
   - "Supports ranges with .. operator"
-  - "Values evaluated at compile time if possible"
+  - "Values and range ends may be constants, variables or expressions; they are evaluated at run time"
   - "Suited to small lookup tables"
   - "For 0-based indexing, use LOOKUPZ"
   - "Inverse operation: LOOKDOWN (find index of value)"

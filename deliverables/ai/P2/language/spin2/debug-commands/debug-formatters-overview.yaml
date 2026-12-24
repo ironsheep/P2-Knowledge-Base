@@ -1,12 +1,6 @@
 # Debug Formatters Overview - START HERE
 # The ONE critical concept: underscore (_) controls output format
 
-
-# Findability index (2026-09-05). This file named itself in no
-# top-level field, so neither it nor anything it documents was reachable by
-# name through the published index -- only by guessing its camelCase key.
-# An alias is a lookup key, never a definition; every name below is defined
-# in this file.
 aliases:
   - "DEBUG formatters"
   - "debug formatter"
@@ -23,15 +17,15 @@ aliases:
   - "FDEC"
 
 THE_GOLDEN_RULE: |
-  WITHOUT underscore → "variable_name = value"
+  WITHOUT underscore → "expression = value"
   WITH underscore → just "value"
-  This applies to ALL numeric formatters
+  This applies to every output command
 
 # Most common user questions answered:
 quick_answers:
   how_to_display_temperature:
     - "DEBUG(SDEC(temp)) → 'temp = -25'"
-    - "DEBUG(\"Temperature: \", SDEC_(temp), \"°C\") → 'Temperature: -25°C'"
+    - "DEBUG(\"Temperature: \", SDEC_(temp), \" C\") → 'Temperature: -25 C'"
     
   why_underscore_exists:
     "To build custom formatted output without variable names cluttering it"
@@ -40,13 +34,13 @@ quick_answers:
     decimal: "UDEC (positive) or SDEC (can be negative)"
     hexadecimal: "UHEX (addresses, flags)"
     binary: "UBIN (bit patterns)"
-    floating: "FDEC (real numbers)"
+    floating: "FDEC (the value must already be floating point)"
 
 # Common beginner mistakes:
 avoid_these:
   - mistake: "DEBUG(SDEC_(temp)) without context"
     problem: "Just shows '-25' with no label"
-    fix: "Add context: DEBUG(\"Temp: \", SDEC_(temp), \"°C\")"
+    fix: "Add context: DEBUG(\"Temp: \", SDEC_(temp), \" C\")"
     
   - mistake: "Using UDEC for negative numbers"
     problem: "Shows huge positive number instead"
@@ -55,10 +49,11 @@ avoid_these:
 # Formatter families (combine base + optional size + optional underscore):
 formatters:
   decimal: [UDEC, SDEC]  # Add _BYTE, _WORD, _LONG for size
-  hex: [UHEX, SHEX]      # Add _ for value-only
-  binary: [UBIN, SBIN]    
+  hex: [UHEX, SHEX]      # Add _BYTE, _WORD, _LONG for size
+  binary: [UBIN, SBIN]   # Add _BYTE, _WORD, _LONG for size
   float: [FDEC]
-  arrays: "Add _ARRAY suffix for multiple values"
+  value_only: "Add _ after the whole name"
+  arrays: "Integer forms: _BYTE_ARRAY, _WORD_ARRAY, _LONG_ARRAY with (hub address, count), _REG_ARRAY with (register address, count). Float: FDEC_ARRAY (hub longs), FDEC_REG_ARRAY (registers)"
 
 # Real examples new users need:
 essential_patterns:
@@ -68,3 +63,14 @@ essential_patterns:
   sensor_reading: 'DEBUG("Sensor: ", FDEC_(value), " volts")'
 
 detailed_reference: "language/spin2/debug-commands/debug-formatters-complete.yaml"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG and its output commands"
+
+related:
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-commands/debug-formatters-arrays.yaml
+  - language/spin2/debug-commands/debug-new-user-guide.yaml
+  - language/spin2/debug-commands/debug-formatters-complete.yaml
+  - language/spin2/debug-commands/debug-formatters-decimal.yaml
+  - language/spin2/debug-commands/debug-formatters-hexadecimal.yaml
+  - language/spin2/debug-commands/debug-formatters-binary.yaml

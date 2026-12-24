@@ -1,23 +1,26 @@
 pattern_id: "plugin_system"
 when_use:
-  - "Extensible functionality"
-  - "Runtime module loading"
+  - "One call runs a list of methods from several objects. One parent owns this object and registers them: plugins.register_plugin(@child.method). An object that declares its own copy gets a separate, empty table"
+  - "The registered methods are compiled into the program; nothing is loaded at run time"
 implementation: |
   VAR
     long plugin_table[8]
     byte plugin_count
     
-  PUB register_plugin(interface)
+  PUB register_plugin(pMethod) : ok          ' register_plugin(@hello); FALSE when the table is full
     if plugin_count < 8
-      plugin_table[plugin_count++] := interface
+      plugin_table[plugin_count++] := pMethod
+      ok := TRUE
       
-  PUB call_plugins(method) | i
+  PUB call_plugins(value) | i                ' every registered method must take one parameter and return nothing
+    if plugin_count == 0
+      return                                 ' REPEAT 0 TO -1 would count down and read outside the table
     repeat i from 0 to plugin_count-1
       if plugin_table[i]
-        plugin_table[i](method)              ' call the method pointer stored in the table (register_plugin(@hello) supplies it)
-resources:
-  memory: "table + plugin code"
-  flexibility: "runtime extension"
+        plugin_table[i](value)               ' call the method the pointer in the table names
 combines_with:
-  - "framework_pattern"
-  - "event_dispatcher"
+  - language/spin2/patterns/structural/framework_pattern.yaml
+  - language/spin2/patterns/implementation/spin2_event_dispatcher.yaml
+related:
+  - language/spin2/concepts/method-pointers.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, Method Pointers, REPEAT"

@@ -12,10 +12,10 @@ architecture:
   address_width: 20
   pipeline_stages: 5
   pipeline_type: "Five-stage pipelined execution"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (first instruction after a branch: at least four clock cycles); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.14 (at least five clock cycles); P2 Instructions v35 Rev B/C Silicon, JMP/CALL/RET rows (4 clocks in cog/LUT execution)"
-  execution_time: "2 clocks for typical ALU ops when pipeline full ('2-clock execution for all math and logic instructions')"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS; P2 Instructions v35 Rev B/C Silicon, JMP/CALL/RET rows (4 clocks in cog/LUT execution); taken branch plus next instruction: EF-128"
+  execution_time: "2 clocks for typical ALU ops when the pipeline is full"
   branch_instruction_time: "4 clocks for JMP/CALL/RET in cog/LUT execution"
-  post_branch_first_instruction: "Branch instructions cause the pipeline to be flushed, so the first instruction following the branch takes at least four clock cycles; Parallax's documents also give at least five. This is a separate fact from the branch instruction time."
+  post_branch_first_instruction: "A taken branch flushes the pipeline. In cog execution a taken JMP or TJZ and the 2-clock instruction after it take 6 clocks together."
   conditionally_canceled_instruction: "Still 2 clocks ('Any instruction that is conditionally canceled will still move through the pipeline without stalling or executing, but taking two clock cycles')"
 
 memory:
@@ -109,12 +109,12 @@ execution_modes:
     timing: "ALU instructions such as ADD, MOV and NOP take 2 clocks; other instructions have their own figures"
     
   hub_execution:
-    pc_range: "$400-$FFFFF (Parallax's documents also give $7FFFF as the top of the range)"
-    instruction_fetch: "Instructions are 32-bit longs and the PC steps by 4; the memory-map tables list hub RAM width as 8 bits. The cog employs the FIFO hardware (which contains (cogs+11) stages) to spool up instructions so that a stream of instructions is available for continuous execution"
+    pc_range: "$00400-$FFFFF (on the 512 KB P2X8C4M64P, hub RAM is $00000..$7FFFF, with its top 16 KB also at $FC000..$FFFFF)"
+    instruction_fetch: "Instructions are 32-bit longs in hub RAM and the PC steps by 4. The cog spools them through its hub FIFO, which has (cogs+11) stages"
     pc_increment: 4
-    timing_sequential: "ALU instructions such as ADD, MOV and NOP take 2 clocks in hub execution, the same as in cog execution. Not documented: the clocks per sequential instruction in hub execution as a general rule; RDLONG, WRLONG and branches have their own hub execution figures."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (address ranges table: hub RAM width 8 bits, PC range); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.15 (address ranges table); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Execution (address ranges table); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (pc_range, timing_sequential, timing_branch); THE COG -to- HUB RAM INTERFACE (fifo_depth, 'The FIFO contains (cogs+11) stages')"
-    timing_branch: "Minimum 13 clocks (+1 if not long-aligned)"
+    timing_sequential: "In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (address ranges), HUB EXECUTION, HUB RAM; THE COG -to- HUB RAM INTERFACE (FIFO stages); P2 Instructions v35 Rev B/C Silicon, Hub Exec column (timing_sequential, timing_branch); EF-150 (NOP and ADD in hub execution); EF-152 (a hub branch to a cog or LUT target)"
+    timing_branch: "A taken branch to a hub address takes 13...20 clocks; a JMP #\\ or CALLD from hub to a cog or LUT address takes 4. Where timing matters, put ALIGNL before each hub branch target: a target that is not long-aligned can cost one more clock."
     fifo_depth: "(cogs+11) stages"
 
 interrupts:
@@ -128,29 +128,28 @@ interrupts:
     events: "Interrupt sources 1 to 15 (the CT1/CT2/CT3, selectable-event, pin-pattern, FIFO-block-wrap, streamer, attention and CORDIC events); source 0 is off"
     software: "TRGINTx instructions"
     
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (Interrupt branches are realized by inserting a CALLD IRETx,IJMPx WCZ into the instruction pipeline); P2 Instructions v35 Rev B/C Silicon, CALLD, RESIx and RETIx rows (4 cog / 13...20 hub)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS; P2 Instructions v35 Rev B/C Silicon, CALLD, RESIx and RETIx rows; EF-153, EF-154 (branch clocks); EF-156, EF-157, EF-158 (held branches)"
   dispatch_mechanism: |
-    Interrupt dispatch mechanism: "Interrupt branches are realized, internally,
-    by inserting a 'CALLD IRETx,IJMPx WCZ' into the instruction pipeline
-    while holding the program counter at its current value, so that the
-    interrupt later returns to the address saved in IRETx."
-  
+    An interrupt branch is a 'CALLD IRETx,IJMPx WCZ' that the cog inserts
+    into its own instruction pipeline while holding the program counter, so
+    the interrupt later returns to the address saved in IRETx.
+
   entry_timing:
-    calld_instruction: "Not documented: the clocks the interrupt branch takes. The CALLD instruction itself takes 4 clocks when executed from cog/LUT and 13...20 clocks when executed from hub."
-    note: "The interrupt branch is held off until the deferral conditions below are clear. Not documented: the time spent waiting for them."
+    branch_clocks: "4 clocks to a cog or LUT ISR, 13...20 to a hub ISR, wherever the interrupted code runs. A CT1 event reaches a cog ISR 8 or 9 clocks after its target while the main code runs 2-clock instructions."
+    note: "A held branch is taken when the holding condition ends, not lost: with an interrupt raised inside a REP block the ISR starts 4 clocks after the block ends, and with TRGINT1 before WAITX the ISR runs 4 clocks after the wait ends; a CT1 interrupt is not taken between SETQ, AUGS, ALTD or GETCT WC and the instruction after."
 
   exit_timing:
-    reti_resi: "RETI0/1/2/3 and RESI0/1/2/3 are aliases of CALLD (RETI1 = CALLD INB,IRET1 WCZ; RESI1 = CALLD IJMP1,IRET1 WCZ) and take the CALLD timing: 4 clocks (cog/LUT) / 13...20 clocks (hub)"
+    reti_resi: "RETI0/1/2/3 and RESI0/1/2/3 are aliases of CALLD (RETI1 = CALLD INB,IRET1 WCZ; RESI1 = CALLD IJMP1,IRET1 WCZ): 4 clocks returning to cog or LUT RAM, 13...20 returning to hub RAM"
 
   deferral_conditions:
-    description: "The interrupt branch is held off while any of these are in progress"
+    description: "The interrupt branch is held off while any one of these holds"
     conditions:
-      - "ALTxx / CRCNIB / SCA / SCAS / GETCT+WC / GETXACC / SETQ / SETQ2 / XORO32 / XBYTE must not be executing"
-      - "AUGS must not be executing or waiting for an S/# instruction"
-      - "AUGD must not be executing or waiting for a D/# instruction"
-      - "REP must not be executing or active"
-      - "STALLI must not be executing or active"
-      - "The cog must not be stalled in any WAITx instruction"
+      - "An ALTxx, CRCNIB, SCA, SCAS, GETCT WC, GETXACC, SETQ, SETQ2, XORO32 or XBYTE is executing"
+      - "An AUGS is executing, or waiting for its S/# instruction"
+      - "An AUGD is executing, or waiting for its D/# instruction"
+      - "A REP is executing or its block is active"
+      - "A STALLI is executing, or STALLI mode is active"
+      - "The cog is stalled in a WAITx instruction"
     
   nesting:
     int1_can_interrupt: ["INT2", "INT3", "main"]
@@ -160,12 +159,12 @@ interrupts:
 pipeline:
   stage_count: 5
   source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Instruction Stages, p.17 (three fetch stages, then Execute and Store); P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (same clocks in cog and hub execution); P2 Instructions v35 Rev B/C Silicon, GETQX/GETQY rows; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (cogs can start CORDIC operations every #cogs clocks and get results 55 clocks later)"
-  stage_names: "The first three stages (Fetches) read the 32-bit PASM2 instruction opcode from RAM, latch it for decoding, and read and latch the instruction's source and destination values; the final two stages (Execute and Store) use the arithmetic logic unit and write the resulting 32-bit value and the carry and zero flags if required. Not documented: names for the five stages beyond these."
+  stage_names: "The first three stages (Fetches) read the 32-bit PASM2 instruction opcode from RAM, latch it for decoding, and read and latch the instruction's source and destination values; the final two stages (Execute and Store) use the arithmetic logic unit and write the resulting 32-bit value and the carry and zero flags if required."
 
   hazards:
     data_hazards: "After modifying a cog register (self-modifying code, SETS/SETD/SETR), two instructions must elapse before executing the modified register, due to pipelining"
-    control_hazards: "Branch instructions cause the pipeline to be flushed, so the first instruction following the branch takes at least four clock cycles; Parallax's documents also give at least five"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (at least four); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.14 (at least five); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SELF-MODIFYING CODE (two instructions must elapse after modifying a register)"
+    control_hazards: "A taken branch flushes the pipeline: in cog execution a taken JMP or TJZ and the 2-clock instruction after it take 6 clocks together"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (pipeline flush; an instruction that stalls also stalls those behind it), SELF-MODIFYING CODE (two instructions must elapse after modifying a register); EF-128"
     stalled_instruction: "If an instruction stalls for additional clock cycles, all following instructions in the pipeline are also stalled"
 
   stalls:
@@ -178,11 +177,11 @@ starting_stopping:
     d_parameter: |
       Notation for D: %0_x_xxxx and %1_x_xxxx (D[5]), %x_0_CCCC and %x_1_xxx0 / %x_1_xxx1 (D[4] and D[3:0]), where x means "any value".
       D[5] = 0: the target cog loads its registers $000..$1F7 from the hub starting at address S, then begins execution at register address $000. D[5] = 1: the target cog begins execution at register/LUT/hub address S, with no load.
-      D[4] = 0: the target cog's ID is %CCCC (D[3:0]). D[4] = 1: if a cog is free (stopped), start it (D[0] = 0), or if an even/odd cog pair is free, start them (D[0] = 1).
-    s_parameter: "S is the hub address to load from, or the cog/hub address to begin executing at, depending on D[5]. S goes to the target cog's PTRB (Parallax's documents differ on whether all 32 bits or S[19:0] are written). If COGINIT is preceded by SETQ, the SETQ value is written into the target cog's PTRA; otherwise the target cog's PTRA is cleared to zero."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS (COGINIT D and S operands: S, all 32 bits, is written into PTRB); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Control & Cog instructions, p.41 (S[19:0] sets the hub startup address and PTRB of the cog)"
-    result_with_wc: "To learn whether a start succeeded, D must be a register and WC must be used: on success C is cleared and D is overwritten with the target cog's ID (the even/lower cog's ID for a pair); on failure C is set and D is overwritten with $F."
-    
+      D[4] = 0: the target cog's ID is %CCCC (D[3:0]); the cogs are 0..7, and IDs 8..15 start nothing without C reporting it. D[4] = 1: if a cog is free (stopped), start it (D[0] = 0), or if an even/odd cog pair is free, start them (D[0] = 1).
+    s_parameter: "S[19:0] is the hub address to load from, or the register/LUT/hub address to begin executing at, depending on D[5]. All 32 bits of S are written to the target cog's PTRB. If COGINIT is preceded by SETQ, the 32-bit SETQ value is written into the target cog's PTRA; otherwise the target cog's PTRA is cleared to zero."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS; EF-126, EF-127 (PTRB and PTRA are 32 bits); named-cog IDs and failure values: EF-297, EF-411, EF-429, EF-430"
+    result_with_wc: "For a free-cog or pair start, use a register D and WC to learn the result: on success C is cleared and D is overwritten with the started cog's ID (the lower ID of a pair); if no cog or pair was free, C is set and D is overwritten with $F. For a named cog, C is not a success test."
+
   cogstop:
     instruction: "COGSTOP {#}D"
     operation: "Stop specified COG"
@@ -200,9 +199,11 @@ cog_communication:
   cogatn:
     instruction: "COGATN {#}D"
     operation: "Signal attention to COG(s)"
-    d_parameter: "D[15:0] (bit n = cog n, bits 0..15). Parallax's documents also give the lower 8 bits."
+    d_parameter: "D[7:0]: bit n signals cog n (0..7); bits 8..15 signal no cog."
+    lost_if_early: "The attention flag is cleared when a cog starts, so a strobe sent before the target cog is running is lost: have a newly started cog report that it is running before you signal it."
     sources:
-      - "d_parameter: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COG ATTENTION (D[15:0]); P2 Instructions v35 Rev B/C Silicon, COGATN row; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Cog Attention, p.22 (D operand's lower 8 bits)"
+      - "d_parameter: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COG ATTENTION; P2 Instructions v35 Rev B/C Silicon, COGATN row; EF-124"
+      - "lost_if_early: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (the attention event flag is cleared on cog start)"
     
   synchronization:
     locks: "Locks coordinate exclusive access of a shared resource"
@@ -214,14 +215,14 @@ performance:
   parallel: "8 COGs run in parallel"
   
   instruction_timing:
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS, HUB EXECUTION, and CORDIC Solver; P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution clocks: same as cog execution)"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS, HUB EXECUTION, and CORDIC Solver; P2 Instructions v35 Rev B/C Silicon, Clocks and Hub Exec columns; EF-128, EF-150, EF-152"
     alu_ops: "2 clocks (typical math/logic)"
-    cog_branches: "4 clocks for the branch instruction (JMP/CALL/RET); first instruction after the branch takes at least 4 clocks (pipeline flush); Parallax's documents also give at least 5"
+    cog_branches: "4 clocks for a taken JMP/CALL/RET in cog or LUT execution"
     hub_reads: "9...16 clocks (cog) / 9...26 clocks (hub-exec) for RDLONG/RDWORD/RDBYTE; RDLONG and RDWORD take +1 clock if they cross a hub long boundary"
     hub_writes: "3...10 clocks (cog) / 3...20 clocks (hub-exec) for WRLONG/WRWORD/WRBYTE; WRLONG and WRWORD take +1 clock if they cross a hub long boundary"
-    hubexec_sequential: "ALU instructions such as ADD, MOV and NOP take 2 clocks in hub execution, the same as in cog execution. Not documented: the clocks per sequential instruction in hub execution as a general rule."
-    hubexec_branch: "Minimum 13 clocks (+1 if not long-aligned)"
-    cordic_result_latency: "Cogs can start CORDIC operations every #cogs clocks (8 for the P2X8C4M64P) and get results 55 clocks later"
+    hubexec_sequential: "Most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (see execution_modes.hub_execution)."
+    hubexec_branch: "13...20 clocks to a hub address (4 for a JMP #\\ or CALLD to a cog or LUT address)"
+    cordic_result_latency: "Cogs can start CORDIC operations every #cogs clocks (8 for the P2X8C4M64P) and get results 55 clocks later; see architecture/cordic.yaml before overlapping commands"
     cordic_getqx_getqy_when_empty: "2 clocks"
 
 programming_model:
@@ -229,25 +230,27 @@ programming_model:
   indirect_addressing: "Cog registers can be accessed indirectly by using the ALTS/ALTD/ALTR instructions"
   
   calling_conventions:
-    documented: "Not documented: a calling convention. PUSHA/POPA and PUSHB/POPB use PTRA and PTRB as stack pointers (see software_stack)"
+    call_forms: "The hardware fixes no calling convention; it provides call forms: CALL/RET with the 8-level hardware stack, CALLA/CALLB with hub stacks at PTRA/PTRB, CALLD writing the return address to a register, and CALLPA/CALLPB passing one parameter in PA or PB. PUSHA/POPA and PUSHB/POPB use PTRA and PTRB as stack pointers (see stack.software_stack)."
+    source: "P2 Instructions v35 Rev B/C Silicon, CALL, CALLA, CALLB, CALLD, CALLPA, CALLPB rows"
     
 debug_features:
   hardware_debug: "Invisible debug interrupt"
   breakpoints: "BRK instruction"
   single_step: "Via debug interrupt"
-  register_save: "The debug-ISR-entry routine saves cog registers $000..$00F to hub RAM starting at ($FF800 + !CogNumber << 7) and loads the debugger program from hub RAM"
+  register_save: "The debug-ISR-entry routine saves cog registers $000..$00F to hub RAM starting at $FF800 + ((!cog & $F) << 7), where !cog is the cog number inverted as a 4-bit value ($FFF80 for cog 0), and loads the debugger program from $FF840 + ((!cog & $F) << 7) ($FFFC0 for cog 0)"
 
 related_components:
   architecture/p2-architecture-mental-model.yaml: "High-level architecture orientation for agents"
-  hub: "Shared memory and resources"
-  smart_pins: "I/O processing offload"
+  architecture/hub.yaml: "Shared memory and resources"
+  architecture/smart_pins.yaml: "I/O processing offload"
   architecture/streamer/overview.yaml: "Each cog's streamer: background transfers from hub RAM and/or lookup RAM to pins/DACs, or from pins/ADCs to hub RAM"
-  cordic: "Shared CORDIC solver in hub"
-  interrupts: "Event-driven processing"
+  architecture/cordic.yaml: "Shared CORDIC solver in hub"
+  architecture/interrupts.yaml: "Event-driven processing"
+  architecture/cog_state.yaml: "What a started or restarted cog keeps and loses"
 
 see_also:
   - "Architecture mental model: p2kbArchP2ArchitectureMentalModel"
-  - "COG memory map"
-  - "Pipeline optimization"
-  - "Multi-COG programming"
-  - "Interrupt handling"
+  - "COG memory map: architecture/system-registers/complete-system-registers-index.yaml"
+  - "Pipeline optimization: language/pasm2/concepts/cog_hub_execution.yaml"
+  - "Multi-COG programming: language/pasm2/concepts/multi_cog_synchronization.yaml"
+  - "Interrupt handling: language/pasm2/concepts/event_interrupt_config.yaml"

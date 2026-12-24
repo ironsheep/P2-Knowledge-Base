@@ -27,17 +27,17 @@ examples:
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
       PUB main() | result
-        result := EXP10(2.0)                   ' result = 100.0 (10^2)
+        result := EXP10(2.0)                   ' result ≈ 100.0 (10^2)
     description: "Basic power of 10"
     
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
       PUB exp10_examples() | result
-        result := EXP10(0.0)                   ' result = 1.0 (10^0)
-        result := EXP10(1.0)                   ' result = 10.0 (10^1)
-        result := EXP10(-1.0)                  ' result = 0.1 (10^-1)
+        result := EXP10(0.0)                   ' result ≈ 1.0 (10^0)
+        result := EXP10(1.0)                   ' result ≈ 10.0 (10^1)
+        result := EXP10(-1.0)                  ' result ≈ 0.1 (10^-1)
         result := EXP10(0.5)                   ' result ≈ 3.162 (√10)
-        result := EXP10(3.0)                   ' result = 1000.0 (10^3)
+        result := EXP10(3.0)                   ' result ≈ 1000.0 (10^3)
     description: "Common powers of 10"
     
   - code: |
@@ -59,10 +59,13 @@ examples:
 notes:
   - "REQUIRES {Spin2_v51} or later at start of source file"
   - "Computed as EXP2(x / log10(2)) internally"
-  - "Returns NaN for extreme exponents (overflow/underflow)"
-  - "Commonly used for dB-to-linear conversions"
+  - "The argument is read as a float: pass a float constant (2.0, not 2) or FLOAT(n)"
+  - "Keep the argument in range: a result past the float range is not a usable number (NAN() may not catch it), and a negative argument of large size (x*log2(10) reaching 256, about -77) returns NaN rather than 0.0"
+  - "Results are approximations: compare with a tolerance, not with =="
   - "Inverse of LOG10() function"
-  - "Useful for scientific notation calculations"
+
+sources:
+  - "operator, float arguments, version gate: Parallax Propeller 2 Spin2 Language Documentation v55, version history (v51), Operators and Spin2 Version Selection; range behaviour: Parallax Spin2 Interpreter v55 (2026.05.07), fexp_ and packf; accuracy: EF-418"
 
 related:
   - language/spin2/methods/log10.yaml

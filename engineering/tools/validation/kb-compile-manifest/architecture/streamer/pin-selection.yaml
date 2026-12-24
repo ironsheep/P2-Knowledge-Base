@@ -24,11 +24,11 @@ blocks:
     wrap: spin2-method
     assumes: [mode, count]
   - at: common_configs.four_pin_base_0.code
-    fp: "bf310db4e684c153"
+    fp: "461d732bfeb506d2"
     compile: not-code
     reason: "operand-expression notation (`mode | (0<<17)`): a value expression with `mode` standing for a streamer mode word, not a statement"
   - at: common_configs.spi_single_pin.code
-    fp: "c61f302cff3bd7f5"
+    fp: "a6323f9467bdb640"
     compile: not-code
     reason: "operand-expression notation: an OR of streamer constants and `(pin<<17)`, a value to be assigned, not a statement"
   - at: pin_base_encoding.formula

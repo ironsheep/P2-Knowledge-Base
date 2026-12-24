@@ -1,170 +1,151 @@
 pattern_id: "dual_communication"
 category: "domain_patterns"
-usage_frequency: "6.3%"
-file_count: 46
+description: |
+  Two different links to the same partner, for example a radio and a wire. Each kind of message
+  has a route: one link, the first link with the second as back-up, or both. A message sent on
+  both carries one number, so the receiver acts on it once.
 
 selection_criteria:
   use_when:
-    - Need redundant communication paths
-    - Different protocols for different purposes
-    - Primary/backup communication required
-    - Separate control and data channels needed
-    - Local and remote communication interfaces
+    - "Messages must still arrive when one link is down"
+    - "Two kinds of traffic belong on different links, such as commands on one and logs on the other"
   avoid_when:
-    - Single communication channel sufficient
-    - Communication overhead is critical
-    - Simple point-to-point connection adequate
-    - Resource constraints prevent dual interfaces
-
-structural_signature:
-  dual_interfaces:
-    - "Two independent communication objects"
-    - "Primary and secondary channel management"
-    - "Protocol-specific handling"
-  channel_coordination:
-    - "Channel selection logic"
-    - "Failover mechanisms"
-    - "Load balancing between channels"
-  message_routing:
-    - "Message type routing decisions"
-    - "Priority-based channel selection"
-    - "Redundant transmission handling"
+    - "One link is enough: use language/spin2/patterns/applications/single_communication.yaml"
+    - "The two links go to different partners that share nothing: use one single_communication loop for each"
 
 implementation_template: |
+  ' "radio_link" and "wire_link" are placeholders. Both offer the same methods, none of which waits:
+  '   start() : ok              begin connecting
+  '   connected() : ok
+  '   post(p_message) : ok      queue MSG_LONGS longs; false = not accepted
+  '   receive(p_message) : ok   true = one message was copied to p_message
+  CON
+    _clkfreq = 200_000_000
+    #0, CH_RADIO, CH_WIRE, CHANNELS
+    #0, MSG_TELEMETRY, MSG_COMMAND, MSG_LOG, MSG_KINDS
+    #0, RADIO_FIRST, WIRE_ONLY, BOTH_LINKS
+    #0, M_SESSION, M_NUMBER, M_KIND, M_VALUE, MSG_LONGS
+    RETRY_PERIOD_MS     = 5_000             ' longer than the slowest link needs to connect
+    TELEMETRY_PERIOD_MS = 1_000
+
   OBJ
-    primary_comm   : "wireless_communication"
-    secondary_comm : "serial_communication"
-    
+    radio : "radio_link"
+    wire  : "wire_link"
+
   VAR
-    long primary_state
-    long secondary_state
-    long active_channel
-    long message_routing_table[16]
-    long channel_priorities[8]
-    long failover_enabled
-    
-  PUB main()
-    initialize_dual_communication()
-    
+    long up[CHANNELS], retry_ms[CHANNELS]
+    long link_changes, not_sent             ' counters to show in diagnostics
+    long tx_session, tx_number
+    long rx_started, rx_session, rx_newest, rx_history
+    long rx_old_session                     ' the partner's session before its last restart
+
+  DAT
+    route   long  RADIO_FIRST, BOTH_LINKS, WIRE_ONLY     ' one entry for each MSG_ kind, in order
+
+  PUB main() | ch, last_telemetry
+    tx_session := getrnd()                  ' tells the partner that this board has restarted
+    repeat ch from 0 to CHANNELS - 1
+      start_link(ch)
+    last_telemetry := getms()
     repeat
-      ' Maintain both communication channels
-      manage_primary_channel()
-      manage_secondary_channel()
-      
-      ' Route incoming messages
-      handle_dual_channel_input()
-      
-      ' Manage channel selection
-      update_channel_selection()
-      
-      ' Process outgoing messages
-      route_outgoing_messages()
-      
-      waitms(10)
-      
-  PUB initialize_dual_communication()
-    ' Initialize primary channel (wireless)
-    primary_comm.start(WIFI_SSID, WIFI_PASSWORD)
-    primary_state := CHANNEL_INITIALIZING
-    
-    ' Initialize secondary channel (serial)
-    secondary_comm.start(115200, SERIAL_TX, SERIAL_RX)
-    secondary_state := CHANNEL_READY
-    
-    ' Set initial active channel
-    active_channel := SECONDARY_CHANNEL
-    failover_enabled := TRUE
-    
-    ' Configure message routing
-    setup_message_routing()
-    
-  PUB setup_message_routing()
-    ' Route different message types to appropriate channels
-    message_routing_table[MSG_TELEMETRY] := PRIMARY_PREFERRED
-    message_routing_table[MSG_COMMAND] := BOTH_CHANNELS
-    message_routing_table[MSG_DEBUG] := SECONDARY_ONLY
-    message_routing_table[MSG_EMERGENCY] := BOTH_CHANNELS
-    message_routing_table[MSG_FILE_TRANSFER] := PRIMARY_ONLY
-    
-  PUB handle_dual_channel_input() | primary_msg, secondary_msg
-    ' Check primary channel
-    if primary_state == CHANNEL_READY and primary_comm.has_message()
-      primary_msg := primary_comm.receive_message()
-      process_incoming_message(primary_msg, PRIMARY_CHANNEL)
-      
-    ' Check secondary channel
-    if secondary_state == CHANNEL_READY and secondary_comm.has_message()
-      secondary_msg := secondary_comm.receive_message()
-      process_incoming_message(secondary_msg, SECONDARY_CHANNEL)
-      
-  PUB route_outgoing_messages() | message, msg_type, routing_rule, channel_mask
-    if has_outgoing_message()
-      message := get_next_outgoing_message()
-      msg_type := get_message_type(message)
-      routing_rule := message_routing_table[msg_type]
-      
-      case routing_rule
-        PRIMARY_ONLY:
-          send_on_channel(message, PRIMARY_CHANNEL)
-        SECONDARY_ONLY:
-          send_on_channel(message, SECONDARY_CHANNEL)
-        PRIMARY_PREFERRED:
-          if primary_state == CHANNEL_READY
-            send_on_channel(message, PRIMARY_CHANNEL)
-          elseif secondary_state == CHANNEL_READY
-            send_on_channel(message, SECONDARY_CHANNEL)
-        BOTH_CHANNELS:
-          send_redundant_message(message)
-          
-  PUB send_redundant_message(message) | primary_sent, secondary_sent
-    primary_sent := FALSE
-    secondary_sent := FALSE
-    
-    ' Attempt to send on both channels
-    if primary_state == CHANNEL_READY
-      primary_sent := send_on_channel(message, PRIMARY_CHANNEL)
-      
-    if secondary_state == CHANNEL_READY
-      secondary_sent := send_on_channel(message, SECONDARY_CHANNEL)
-      
-    ' Log transmission status
-    log_redundant_transmission(message, primary_sent, secondary_sent)
-    
-  PUB update_channel_selection() | primary_quality, secondary_quality
-    ' Assess channel quality
-    primary_quality := assess_channel_quality(PRIMARY_CHANNEL)
-    secondary_quality := assess_channel_quality(SECONDARY_CHANNEL)
-    
-    ' Update active channel based on quality and availability
-    if primary_state == CHANNEL_READY and primary_quality > QUALITY_THRESHOLD
-      active_channel := PRIMARY_CHANNEL
-    elseif secondary_state == CHANNEL_READY
-      active_channel := SECONDARY_CHANNEL
-      if failover_enabled
-        log_failover_event(@"Primary channel degraded, using secondary")
-    else
-      active_channel := NO_CHANNEL
-      handle_communication_loss()
-      
-  PUB manage_primary_channel()
-    case primary_state
-      CHANNEL_INITIALIZING:
-        if primary_comm.is_connected()
-          primary_state := CHANNEL_READY
-        elseif primary_comm.connection_failed()
-          primary_state := CHANNEL_FAILED
-          attempt_primary_recovery()
-      CHANNEL_READY:
-        if not primary_comm.is_connected()
-          primary_state := CHANNEL_FAILED
-      CHANNEL_FAILED:
-        attempt_primary_recovery()
-        
-  PUB assess_channel_quality(channel) : quality
-    case channel
-      PRIMARY_CHANNEL:
-        quality := primary_comm.get_signal_strength()
-      SECONDARY_CHANNEL:
-        quality := secondary_comm.get_connection_quality()
-      other:
-        quality := 0
+      repeat ch from 0 to CHANNELS - 1
+        watch_link(ch)
+        receive_from(ch)
+      if getms() - last_telemetry >= TELEMETRY_PERIOD_MS
+        last_telemetry += TELEMETRY_PERIOD_MS
+        send_message(MSG_TELEMETRY, getms())
+
+  PUB send_message(kind, value) : ok | wire_ok, message[MSG_LONGS]
+    if kind +>= MSG_KINDS
+      return false
+    message[M_SESSION] := tx_session
+    message[M_NUMBER] := ++tx_number
+    message[M_KIND] := kind
+    message[M_VALUE] := value
+    case route[kind]
+      RADIO_FIRST:
+        ok := send_on(CH_RADIO, @message)
+        if not ok
+          ok := send_on(CH_WIRE, @message)
+      WIRE_ONLY:
+        ok := send_on(CH_WIRE, @message)
+      BOTH_LINKS:
+        ok := send_on(CH_RADIO, @message)
+        wire_ok := send_on(CH_WIRE, @message)
+        ok := ok or wire_ok
+    if not ok
+      not_sent++                            ' count it; the caller decides whether to try again
+
+  PRI send_on(ch, p_message) : ok
+    if up[ch]
+      case ch
+        CH_RADIO: ok := radio.post(p_message)
+        CH_WIRE:  ok := wire.post(p_message)
+
+  PRI receive_from(ch) | ok, message[MSG_LONGS]
+    case ch
+      CH_RADIO: ok := radio.receive(@message)
+      CH_WIRE:  ok := wire.receive(@message)
+    if ok
+      if is_new(message[M_SESSION], message[M_NUMBER])
+        handle_message(message[M_KIND], message[M_VALUE])
+
+  PRI is_new(session, number) : ok | age
+    ' rx_history bit n = message (rx_newest - n) has arrived
+    if not rx_started or session <> rx_session
+      if rx_started and session == rx_old_session
+        return false                        ' sent before the partner restarted, arrived after it
+      rx_old_session := rx_session
+      rx_started := true                    ' first message, or the partner has restarted
+      rx_session := session
+      rx_newest := number
+      rx_history := 1
+      return true
+    age := rx_newest - number
+    if age < 0                              ' newer than all before it
+      rx_history := (age > -32) ? (rx_history << -age) | 1 : 1
+      rx_newest := number
+      return true
+    if age > 31 or rx_history.[age <# 31]
+      return false                          ' the second copy, or too old to tell
+    rx_history.[age] := 1                   ' late, but not seen before
+    return true
+
+  PRI watch_link(ch) | now_up
+    case ch
+      CH_RADIO: now_up := radio.connected() <> 0
+      CH_WIRE:  now_up := wire.connected() <> 0
+    if now_up <> up[ch]
+      up[ch] := now_up
+      retry_ms[ch] := getms()
+      link_changes++                        ' once per change, not once per pass
+    if not now_up and getms() - retry_ms[ch] >= RETRY_PERIOD_MS
+      start_link(ch)
+
+  PRI start_link(ch)
+    retry_ms[ch] := getms()
+    case ch
+      CH_RADIO: radio.start()
+      CH_WIRE:  wire.start()
+
+  PRI handle_message(kind, value)
+    ' act on the message here
+
+design_rules:
+  - "When both links are down, put the outputs in a safe state after a time limit, as check_link() does in language/spin2/patterns/applications/single_communication.yaml."
+  - "An accepted send means queued, not delivered. For a command that must arrive, have the partner answer with the session and the message number, also when is_new() drops the message as a second copy. Send the same number again until the answer comes, and hold back newer messages meanwhile: is_new() drops a number more than 31 behind the newest."
+
+anti_patterns:
+  - "Sending on both links without a message number -- the partner acts on the command twice."
+  - "Dropping every message with a lower number than the newest -- a message that went only by the slower link can arrive late and still be new. Keep a short history, as is_new() does."
+  - "Restarting a failed link on every pass of the main loop -- it never gets the time to connect. Use a retry interval."
+  - "Watching only the main link -- a dead back-up is then found on the day it is needed."
+
+related:
+  - language/spin2/patterns/applications/single_communication.yaml
+  - language/spin2/patterns/applications/communication_handler.yaml
+  - language/spin2/concepts/random_generation.yaml
+  - language/spin2/concepts/timing_operations.yaml
+  - architecture/decomposition/cross-cutting-forces.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (GETRND is seeded on boot with thermal noise), Timing Methods (GETMS), operators (<< , +>=), bitfields (variable.[bit])"

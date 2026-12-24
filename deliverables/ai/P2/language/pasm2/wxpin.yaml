@@ -10,25 +10,23 @@ timing:
   cycles: 2
   type: fixed
   in_flag_reset_latency: |
-    After WXPIN executes (which acknowledges the Smart Pin), the Smart Pin requires
-    2 system-clock cycles to reset the IN flag to logic-0 before a program can poll
-    the flag again. A NOP between the WXPIN and the poll elapses those clocks.
-description: 'Set "X" of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge smart
-  pins. Wraps within A/B pins. A prior SETQ overrides S[10:6] with the low five bits
-  of the SETQ value; an ALTx between the SETQ and WXPIN keeps the override, and a
-  SETQ separated from WXPIN by other instructions is not documented.
+    WXPIN acknowledges the smart pin, which lowers IN; it takes two clocks for IN
+    to drop before it can be polled again. One NOP between the WXPIN and the poll
+    covers them:
+      WXPIN   value, #pin
+      NOP                   ' the 2 clocks for IN to drop
+      TESTP   #pin WC       ' IN can now be polled again
+description: |-
+  Set "X" of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge smart pins. The span wraps within A/B pins. What X means depends on the smart pin mode.
 
+  A prior SETQ overrides S[10:6], with the low five bits of its value, only when it immediately precedes WXPIN (an ALTx, or the AUG word that ## adds, between keeps the override). With any other instruction between them, even a cancelled or skipped one, WXPIN uses its own S[10:6]. Write the SETQ directly before WXPIN.
 
-  Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do
-  so at different times: the pin OR''s the write-data and acknowledgement buses of all
-  cogs, and simultaneous use clobbers the bus data.
+  Set up a smart pin while its DIR bit is low (held in reset): WRPIN, then WXPIN, then raise DIR. Exception: a long repository (%00001..%00011 without DAC_MODE) takes WXPIN only while DIR is high and ignores it during reset.
 
-
-  In long repository mode (%00001..%00011 without DAC_MODE), WXPIN writes the long
-  while DIR is high and is ignored during reset (DIR low).'
+  Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times: the pin OR's the write-data and acknowledgement buses of all cogs, and simultaneous use clobbers the bus data.
 sources:
   - "description (set X of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge; wraps within A/B pins; prior SETQ overrides S[10:6]; 2 clocks): P2 Instructions v35 - Rev B/C Silicon, row 218; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (WRPIN/WXPIN/WYPIN/AKPIN can now work on a span of pins, +S[10:6] pins; prior SETQ overrides S[10:6])"
-  - "description (an ALTx between the SETQ and WXPIN keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); a SETQ separated by other instructions is in no source"
+  - "description (SETQ must immediately precede; separated, cancelled and skipped cases): EF-269; an ALTx or AUGS/AUGD keeps Q: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39, AUGS, p.51, AUGD, p.50"
   - "timing (WXPIN acknowledges the smart pin; two clocks for IN to drop before it can be polled again): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
   - "description (multi-cog bus rule; long repository): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS and SMART PIN MODES (%00001..%00011 long repository)"
 flags_affected:

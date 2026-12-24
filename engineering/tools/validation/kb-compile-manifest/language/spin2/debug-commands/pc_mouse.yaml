@@ -11,5 +11,5 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
-    fp: "ef584a96f2926f8a"
+    fp: "d07e99976b99ffb6"
     compile: program

@@ -34,16 +34,19 @@ examples:
 notes:
   - "Loads a chunk from hub into cog registers, then CALLs its start register"
   - "The chunk must fit cog registers $000..$11F; the Spin2 interpreter occupies $120..$1D7 and LUT $010..$1FF"
-  - "Preserves Spin2 interpreter"
+  - "In a cog that runs tasks, the task pointers occupy registers from $11F downward (within $100..$11F): keep the chunk out of them (the example above uses $118, so move it)"
   - "PASM must end with RET (or _RET_) to return to Spin2"
   - "Data passes through PR0..PR7"
 timing:
   description: "Load time + execution time"
   cycles: "Variable based on code size"
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, REGLOAD and REGEXEC (chunk header; ORG range; REGEXEC CALLs the start register), TASKS v47 (task pointers $11F..$100)"
+  - "Parallax Spin2 interpreter v55 (regexec_, regload_, call_)"
 related:
-  - CALL
-  - REGLOAD
-  - SETREGS
+  - language/spin2/methods/call.yaml
+  - language/spin2/methods/regload.yaml
+  - language/spin2/methods/setregs.yaml
 see_also:
   - "Dynamic code execution"
   - "PASM2 programming"

@@ -12,8 +12,3 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [pin]
-  - at: examples[2].code
-    fp: "f1e092c2c2c8cbbd"
-    compile: fragment
-    wrap: spin2-method
-    assumes: [error_condition, sensor_pin]

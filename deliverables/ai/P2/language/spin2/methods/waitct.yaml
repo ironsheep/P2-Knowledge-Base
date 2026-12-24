@@ -3,7 +3,8 @@ type: method
 description: |
   Wait until the System Counter has passed the specified tick value. The wait ends
   once the MSB of (CT - Tick) is 0, not only on the single cycle where CT equals
-  Tick.
+  Tick. So a Tick more than 2^31 clocks ahead reads as already passed and WAITCT
+  returns at once.
 source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (WAITCT: wait for the system counter to get past Tick); Parallax Spin2 Interpreter v55 (2026.05.07), WAITCT (loops while CMPM of CT against Tick sets C, the MSB of CT - Tick)"
 category: Timing Operations
 syntax: "WAITCT(Tick)"
@@ -32,20 +33,22 @@ examples:
       ' Synchronize multiple cogs: ONE cog computes the target and shares it
       VAR
         LONG sync_time         ' shared by every cog running these methods
+        LONG stack[64]
 
       PUB coordinator()
-        sync_time := GETCT() + clkfreq   ' publish the target for the other cogs to read
+        sync_time := GETCT() + clkfreq          ' publish the target first
+        COGSPIN(NEWCOG, follower(), @stack)     ' then start the other cog
         WAITCT(sync_time)
 
-      PUB follower()
-        WAITCT(sync_time)                ' same absolute time as the coordinator
-    description: "Multi-cog synchronization (the target must be computed once and shared; each cog computing its own GETCT() + clkfreq would wait for a different time)"
+      PRI follower()
+        WAITCT(sync_time)                       ' same absolute time as the coordinator
+    description: "Multi-cog synchronization (the target must be computed once, written before another cog reads it, and shared; each cog computing its own GETCT() + clkfreq would wait for a different time)"
 notes:
   - "Blocks execution until the system counter has passed the Tick value (MSB of CT - Tick is 0); not an exact match"
   - "The 32-bit system counter wraps every 2^32 clocks (see counter_wrap)"
-  - "More precise than WAITMS/WAITUS for exact timing"
   - "Use GETCT() to read current counter value"
-  - "Tick is counted in system clock cycles; the method polls the counter in a loop (GETCT, CMPM, JMP), so the clocks between the counter passing Tick and the return are not documented"
+  - "WAITCT polls: GETCT, CMPM against Tick, and a jump back while the counter is still before Tick. It returns on the first poll at or after Tick, a few clocks late, and at once if Tick is up to 2^31 clocks in the past. For a steady period, advance an absolute target (t += period; WAITCT(t)) so the lateness does not accumulate"
+  - "WAITCT does not yield to other tasks: in a multi-task cog, loop on POLLCT() and TASKNEXT() instead"
 counter_wrap:
   statement: "GETCT and WAITCT use the 32-bit system counter, which wraps every 2^32 clocks: about 53.7 s at 80 MHz"
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (GETCT returns the 32-bit system counter); 2^32 / 80_000_000 = 53.687 s"
@@ -53,10 +56,11 @@ timing:
   description: "Waits until the counter has passed Tick, not until an exact match"
   cycles: "Variable based on target tick"
 related:
-  - GETCT
-  - POLLCT
-  - WAITMS
-  - WAITUS
+  - language/spin2/methods/getct.yaml
+  - language/spin2/methods/pollct.yaml
+  - language/spin2/methods/waitms.yaml
+  - language/spin2/methods/waitus.yaml
+  - language/spin2/methods/tasknext.yaml
 see_also:
   - "System counter"
   - "Precise timing"

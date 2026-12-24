@@ -20,18 +20,18 @@ operation: |
 # Parameters - Repository Mode
 repository_mode:
   x_register: "32-bit value to store (written by WXPIN)"
-  y_register: "Not documented: a Y role for this mode"
-  z_register: "Reads back stored value (RDPIN/RQPIN)"
+  y_register: "No Y parameter: WXPIN writes the long and RDPIN/RQPIN read it; a WYPIN still acknowledges the pin."
+  z_register: "Reads back stored value (RDPIN/RQPIN). C is bit 31 of the long in this mode, so the Spin2 RDPIN() and RQPIN() methods return the whole long."
   in_flag: "Raised when WXPIN writes the long (DIR=1)"
-  reset: "During reset (DIR=0), WXPIN instructions are ignored and IN is low: write the long after DIR is raised"
+  reset: "During reset (DIR=0), WXPIN instructions are ignored and IN is low: write the long after DIR is raised. A stored value, as RQPIN reads it, is still there after DIRL, WRPIN #0, or a cog stop and another cog's start, so do not count on any of these to clear it."
   multi_cog_access: "Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on this pin must do so at different times; any number of cogs can read it at once with RQPIN"
 
 # Parameters - DAC Noise Mode
 dac_noise_mode:
   x_register: "X[15:0] can be set to a sample period, in clock cycles, to mark time with IN raising at each period completion. If a sample period is not wanted, set X[15:0] to zero (65,536 clocks) to maximize the unused sample period, thereby reducing switching power"
-  y_register: "Not documented: a Y role for this mode. The mode overrides M[7:0] to feed the pin's 8-bit DAC pseudo-random data on every clock"
-  z_register: "16-bit ADC accumulation from last sample period (RDPIN/RQPIN)"
-  adc_enable: "OUT runs the pin's ADC only with TT bit 0 set (TT = %01, P_OE / P_TT_01), and the DAC then drives the pin while the ADC runs; with TT = %00 raising OUT runs nothing. Parallax's documents also give OUT as enabling the ADC with TT = %0x, which includes %00. TT = %1x was not tested (architecture/silicon_errata.yaml)."
+  y_register: "No Y parameter: the mode uses X[15:0] (sample period) only. The mode overrides M[7:0] to feed the pin's 8-bit DAC pseudo-random data on every clock"
+  z_register: "16-bit ADC accumulation from last sample period (RDPIN/RQPIN). While the ADC is not enabled, IN still rises each period and the value read is 0"
+  adc_enable: "OUT high runs the pin's ADC only with TT bit 0 set (TT = %01, P_OE / P_TT_01); with TT = %00, OUT high reads as OUT low. TT bit 0 also enables the pin's output, so the DAC drives the pin while the ADC runs. With TT = %1x the enable comes from OTHER instead of OUT."
   requires: "M[12:10]=%101 in WRPIN mode value"
   pattern: "Each pin in this mode receives a unique data pattern"
   reset: "During reset (DIR=0), IN is low"
@@ -51,7 +51,8 @@ spin2_complete: |
     
     ' DAC noise mode - the 8-bit DAC is fed pseudo-random data
     setup_dac_noise()
-    
+    REPEAT      ' stay running: a stopped cog no longer holds DIR high on its pins
+
   PUB setup_repository() | mode
     mode := P_REPOSITORY
     PINCLEAR(REPO_PIN)                      ' DIR low: smart pin in reset
@@ -68,29 +69,26 @@ spin2_complete: |
     PINCLEAR(NOISE_PIN)
     WRPIN(NOISE_PIN, mode)
     WXPIN(NOISE_PIN, 1000)          ' Optional sample period (IN timing)
-    PINHIGH(NOISE_PIN)              ' Start DAC output (noise feeds automatically)
+    PINHIGH(NOISE_PIN)              ' DIR=1 starts the noise; OUT=1 with P_OE also runs the ADC
 
   PUB write_repository(value)
     WXPIN(REPO_PIN, value)          ' Update stored value
     
   PUB read_repository() : value
     ' Read the long; RDPIN acknowledges the pin and lowers IN (RQPIN reads without acknowledging).
-    ' PASM2 RDPIN keeps all 32 bits (the Spin2 RDPIN() method returns the C flag in bit 31)
-    ORG
-      RDPIN value, #REPO_PIN
-    END
+    ' C is bit 31 of the long in this mode, so RDPIN() returns all 32 bits.
+    value := RDPIN(REPO_PIN)
 
 # Complete PASM2 Example
 pasm2_complete: |
   DAT
           ORG
   
-  ' Pin assignments
-  repo_pin      LONG  48
-  noise_pin     LONG  49
-  repo_mode     LONG  P_REPOSITORY
-  noise_mode    LONG  P_DAC_NOISE | P_DAC_124R_3V | P_OE
-  
+          CALL  #setup_repo
+          CALL  #setup_noise
+          CALL  #read_repo
+          JMP   #$                    ' Stay running: the pins stay out of reset
+
   ' Setup repository for inter-cog communication
   setup_repo
           MOV   pin, repo_pin
@@ -112,9 +110,15 @@ pasm2_complete: |
           DIRL  pin
           WRPIN noise_mode, pin       ' DAC + noise mode
           WXPIN ##1000, pin           ' Optional sample period (IN timing)
-          DIRH  pin                   ' Start output (noise feeds automatically)
+          DIRH  pin                   ' Start the mode (noise feeds automatically)
           RET
           
+  ' Pin assignments
+  repo_pin      LONG  48
+  noise_pin     LONG  49
+  repo_mode     LONG  P_REPOSITORY
+  noise_mode    LONG  P_DAC_NOISE | P_DAC_124R_3V | P_OE
+
   ' Variables
   pin     RES   1
   data    RES   1
@@ -134,19 +138,22 @@ spin2_inline: |
 # Key Points
 repository_use: |
   Share 32-bit values between cogs
-  IN flag indicates new data
-  Read the long with PASM2 RDPIN/RQPIN (inline in Spin2) to keep all 32 bits: the Spin2
-  RDPIN() and RQPIN() methods return the C flag in bit 31, and in this mode it is not
-  documented whether C is the MSB of the long
-  
+  IN flag indicates new data: RDPIN acknowledges it, RQPIN reads without acknowledging
+  C is bit 31 of the long, so RDPIN() and RQPIN() in Spin2 return all 32 bits
+
 dac_noise_use: |
   Requires DAC mode bits in WRPIN
   Overrides M[7:0] to feed the pin's 8-bit DAC pseudo-random data on every clock
-  X sets an optional sample period (IN timing only)
+  X sets an optional sample period (IN timing and ADC accumulation period)
 
-related: ["00010 (DAC Dither PRNG)", "00011 (DAC Dither PWM)"]
+related:
+  - architecture/smart_pins.yaml
+  - architecture/silicon_errata.yaml
+  - architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml
+  - architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml
 
 sources:
-  - "dac_noise_mode.adc_enable: EF-071 (in DAC-noise mode %00001, raising OUT with TT = %00 runs nothing; with TT bit 0 set OUT runs the ADC and the DAC drives the pin while it runs)"
+  - "dac_noise_mode.adc_enable, z_register: EF-071, EF-220, EF-221; output enable by TT bit 0 and the TT = %1x row: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table"
+  - "repository_mode.reset (value kept), z_register (C is bit 31): EF-399, EF-431"
   - "operation, repository_mode, dac_noise_mode, multi_cog_access, examples: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (acknowledge instructions, multi-cog bus) and SMART PIN MODES (%00001..%00011 long repository; %00001 DAC noise)"
-  - "repository_use (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (C is either a mode-related flag or the MSB of the Z result)"
+  - "repository_use (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data); EF-431"

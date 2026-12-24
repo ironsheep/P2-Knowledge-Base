@@ -63,6 +63,12 @@ pin_groups:
       pins: "23..0, 63..56"
       description: "Wrap-around (32 pins)"
 
+  lane_order:
+    rule: "In a 32-pin mode, data bit (lane) n is pin (8 x %ppp + n) mod 64. In the
+      wrap-around groups lane 0 is therefore the upper pin segment: %101 puts P40..P47
+      in lanes 0..7 and P0..P7 in lanes 24..31."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the %ppp pin-group list); EF-228"
+
 # Sub-pin selection (for <8 pin modes)
 sub_pin_selection:
   field: "D[19:17], the low-order %p bits of modes that involve fewer than 8 pins"
@@ -93,25 +99,27 @@ sub_pin_selection:
       free_bits: "none in the 8-pin and wider pin and DAC modes"
       base_alignment: "See pin_base_encoding.alignment_rule"
   one_pin_mapping:
-    note: "In the 1-pin template %pppa, D[19:17] are all pin bits. Offsets are from the
-      lowest pin of the groups %000..%100 in pin_groups.groups. Not documented: the
-      offset order within the wrap-around groups %101..%111."
-    "%000": "group base + 0"
-    "%001": "group base + 1"
-    "%010": "group base + 2"
-    "%011": "group base + 3"
-    "%100": "group base + 4"
-    "%101": "group base + 5"
-    "%110": "group base + 6"
-    "%111": "group base + 7"
+    note: "In the 1-pin template %pppa, D[19:17] are all pin bits: offset k (0..7) uses
+      pin 8 x %ppp + k. In %ppp %101, %110 and %111 that is P40 + k, P48 + k and P56 + k,
+      not P0 + k."
+    "%000": "offset 0"
+    "%001": "offset 1"
+    "%010": "offset 2"
+    "%011": "offset 3"
+    "%100": "offset 4"
+    "%101": "offset 5"
+    "%110": "offset 6"
+    "%111": "offset 7"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the %ppp pin-group list and the sentence that lower-order %p bits resolve the pin number); EF-228 (offsets 0..7 at %110 and %111 do not read P0..P7)"
   what_a_misaligned_base_does: "In a 2-pin, 4-pin, 8-pin or wider mode, the low bits of a
     base that does not meet pin_base_encoding.alignment_rule fall in D[19:17], where the
-    mode template holds its fixed bits. Composed with `|` they OR into those bits; composed
-    with `+` they add into them and can carry into D[22:20]. Either way the word can select
+    mode template holds its fixed bits. With the whole word joined with `|` they OR into
+    those bits; with a `+` ahead of the pin term they add into them and can carry into
+    D[22:20]. Either way the word can select
     a different mode: an odd 2-pin base turns %pp0a (2-pin + 2-DAC1) into %pp1a (2-pin +
     1-DAC2). Both composition forms assemble; see pin_base_encoding below and
     architecture/streamer/modes-reference.yaml field_notation_caveat."
-  source: "EF-105 (2-pin captures at each base in P32..P46, pairs 0 to 7, and 4-pin captures at the bases P32, P36, P40 and P44). EF-065, EF-059 (misaligned-base hazard bench-proven twice, in two different mode families). Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER: \"In every mode,
+  source: "EF-268 (2-pin captures at each base in P16..P30, pairs 0 to 7, and 4-pin captures at the bases P16, P20, P24 and P28). EF-065, EF-059 (misaligned-base hazard bench-proven twice, in two different mode families). Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER: \"In every mode,
     the three %ppp bits in D[22:20] select the pin group, in 8-pin increments\" and \"For
     modes which involve less than 8 pins, lower-order %p bit(s) in D[19:19..17] are
     used to further resolve the pin number(s)\". Per-width templates from the
@@ -137,9 +145,9 @@ enable_control:
       output states on each clock for the cog. For these modes, %e in D[23] must be
       '1' to enable pin output.\""
     dir_is_still_required: "%e enables the streamer's contribution to the pin's OUT
-      side. A pin's output enable is controlled by its DIR bit, so the pin drives when
-      DIR is high. In the tested X_PINS_ON command, DIR low left the pin undriven,
-      and DIR high with OUT = 0 drove it."
+      side. A pin's output enable is controlled by its DIR bit: with DIR low the pin
+      is not driven, so set DIR high (DIRH) on every output pin of the command. Leave
+      OUT low unless you want it OR'd into the streamer data."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, for the
       OR rule and the %e requirement; EF-062 for the DIR result (one
       streamer command run twice, differing only in DIR: 4 of 8 pins with DIR low, a
@@ -168,7 +176,7 @@ enable_control:
     prerequisite: "A WRFAST must have been executed beforehand, from cog or LUT RAM (during hub execution the FIFO cannot be used for anything else).
       \"For WRFAST modes, it is necessary to do a WRFAST sometime beforehand,
       to ensure that the hub RAM FIFO is ready to receive data.\" WRFAST's D operand is
-      the block count (0 = no wrapping) and its S operand is the hub start address."
+      the block count in 64-byte blocks (0 = no wrapping) and its S operand is the hub start address, which must be long-aligned when the block wraps."
     smart_pin_lane_content: "On a pin that is running a smart-pin
       mode, IN is the smart pin's event flag, so the capture records
       ready/done pulses. The mechanism, and
@@ -184,7 +192,7 @@ enable_control:
 # Alternate bit order
 alt_bit_order:
   field: "D[16] (%a bit)"
-  description: "Controls bit ordering for 1/2/4-bit modes"
+  description: "Controls bit ordering for the 1-, 2- and 4-pin modes and the RFLONG 1/2/4-bit LUT modes"
   
   values:
     - value: "0"
@@ -197,9 +205,13 @@ alt_bit_order:
       
   use_case: "The flash loader's 1-pin SPI output and input modes set %a for bytes-msb-first transfers ($4081_0008, $8081_0800 and $C081_0000, each + pin<<17)."
   scope: |
-    Some modes that shift data have the %a bit in D[16]. The modes whose D[19:16] template
-    ends in an a are the 1, 2 and 4-bit modes and the RFLONG 1/2/4-bit LUT modes; each
-    mode's template is in the d_19_16 column of architecture/streamer/modes-reference.yaml.
+    The modes with a %a bit in D[16] are those whose D[19:16] template ends in an a:
+    the 1-, 2- and 4-pin modes (output and capture) and the RFLONG 1-, 2- and 4-bit
+    LUT modes. Each mode's template is in the d_19_16 column of
+    architecture/streamer/modes-reference.yaml. Do not use X_ALT_ON with any other
+    mode. Where the template already has D[16] = 1 it changes nothing; in the
+    Immediate -> LUT modes it sets the low bit of the LUT base %bbbb; in the others it
+    selects a different mode (X_RFBYTE_8P_4DAC2 | X_ALT_ON is X_RFBYTE_8P_2DAC4).
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the bottom-first and %a sentence; the mode table's D[19:16] templates); Parallax SPI Flash Programmer and Boot Loader v51, Data (bmode, rmode, wmode: 'bytes-msb-first')"
 
 # Pin base calculation
@@ -209,7 +221,7 @@ pin_base_encoding:
     of D[19:17] a mode leaves free depends on the pin width -- see
     sub_pin_selection.bits_free_by_width above."
   formula: "pin_base << 17"
-  source: "alignment_rule: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the %ppp bits in D[22:20] select the pin group in 8-pin increments; for modes of fewer than 8 pins, lower-order %p bits in D[19:17] further resolve the pin number); Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Streamer Modes (the %PPPA, %PP0A, %PP1A, %P00A, %P01A and %P10A templates); EF-105 (2-pin captures at the even bases P32..P46 and 4-pin captures at P32, P36, P40 and P44 landed on their pins)"
+  source: "alignment_rule: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the %ppp bits in D[22:20] select the pin group in 8-pin increments; for modes of fewer than 8 pins, lower-order %p bits in D[19:17] further resolve the pin number); Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Streamer Modes (the %PPPA, %PP0A, %PP1A, %P00A, %P01A and %P10A templates); EF-268 (2-pin captures at the even bases P16..P30 and 4-pin captures at P16, P20, P24 and P28 landed on their pins)"
   alignment_rule: "The mode template sets which of D[19:17] are pin bits, so it sets the
     base alignment. 1-pin modes (%pppa): D[22:17] all carry the pin, so any pin is a base.
     2-pin modes (%pp0a, %pp1a): the pin bits stop at D[18] and D[17] is fixed, so the base
@@ -221,8 +233,10 @@ pin_base_encoding:
     (what_a_misaligned_base_does)."
   composition_rule: "For X_IMM_4X8_1DAC8 + X_PINS_ON + 20<<17, the `+` carries bit 19
     into D[19:16] (template %1110 becomes %0110, X_IMM_4X8_4DAC2) and sets D[22:20] to
-    %011 (P24..P31). The same expression composed with `|` instead of `+` gives the
-    word of base 16."
+    %011 (P24..P31). The same terms joined with `|` give the word of base 16. `|`
+    binds before `+`, so a `+` ahead of the pin term still carries even when the pin
+    term is joined with `|`. Join the whole command word with `|` and give it an
+    aligned base."
   example: |
     ' 8-pin mode, base pin 16 (D[22:20] = %010)
     mode := X_RFBYTE_8P_1DAC8 | X_PINS_ON | (16<<17) | count
@@ -249,7 +263,8 @@ common_configs:
   note: "four_pin_base_0 and spi_single_pin compose the base with `|`; dvi_base composes it with `+`."
   four_pin_base_0:
     description: "A 4-pin mode with base 0"
-    code: "mode | (0<<17)"
+    code: "mode | (0<<17) | count"
+    count: "D[15:0] is the number of NCO rollovers; a command with count 0 stops the streamer."
 
   dvi_base:
     description: "Digital video (DVI/HDMI) output: the 32-pin mode words of the
@@ -259,7 +274,7 @@ common_configs:
 
   spi_single_pin:
     description: "SPI data on a single pin -- 1-pin mode, template %pppa"
-    code: "X_RFBYTE_1P_1DAC1 | X_PINS_ON | X_ALT_ON | (pin<<17)"
+    code: "X_RFBYTE_1P_1DAC1 | X_PINS_ON | X_ALT_ON | (pin<<17) | count"
 
 related:
   - architecture/streamer/pin-capture.yaml

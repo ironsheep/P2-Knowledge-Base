@@ -7,23 +7,35 @@ encoding:
   z: Result == 0
   clocks: '9...16 *'
 timing:
-  cycles: "9...16 (cog or LUT exec) / 9...26 (hub exec)"
+  cycles: "9...16 (cog or LUT exec) / 9...26 (hub exec), +1 if the long crosses a hub long"
   type: variable
   source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column and its footnote '+1 if crosses hub long'), p.154"
-  notes: "+1 clock if the long crosses a hub long."
-description: Read long from hub address {#}S/PTRx into D. C = MSB of long. Prior SETQ/SETQ2
-  invokes cog/LUT block transfer.
+description: Read long from hub address {#}S/PTRx into D. C = MSB of long. The long may be at any byte address. A prior SETQ/SETQ2 invokes a cog/LUT block transfer.
 flags_affected:
   C: Set to MSB of long
   Z: Set if result equals zero
   block_transfer: With a prior SETQ/SETQ2 block transfer and WC/WZ/WCZ, the flags are set according to the last long read in the sequence
+block_transfer:
+  note: >-
+    SETQ #(n-1) directly before RDLONG reads n longs into cog registers starting at D;
+    SETQ2 #(n-1) reads them into lookup RAM starting at address D. One long per clock,
+    except that a FIFO access to the same hub RAM slice takes priority and the block
+    waits for it. A block read from a misaligned address takes 1 extra clock in all,
+    not per long. With any other instruction between SETQ and RDLONG, even a cancelled
+    or skipped one, only one long is read (an ALTx, or the AUGS that ## adds, between
+    keeps the block). With PTRx, the index is replaced by the block size: PTRx++ and
+    PTRx-- move PTRx by n*4, ++PTRx and --PTRx start n*4 away, and PTRx alone has no offset.
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; EF-139, EF-212 (separated SETQ); EF-067, EF-135 (ALTx, AUGS between); EF-307 (misaligned block)"
+crossing:
+  note: "A long that crosses a hub long boundary (address not a multiple of 4) is read in two parts, the lower first, so it is not atomic: another cog can change it between them. Keep longs shared between cogs long-aligned, or guard them with a lock."
+  source: "EF-417, EF-389"
 silicon_errata:
   setq_block_ptrx_delta:
-    description: "When used as a SETQ/SETQ2 block transfer with a PTRx expression, do not place an ALTx/AUGS/AUGD between the SETQ and this RDLONG -- the intervening instruction cancels the block-size PTRx delta: PTRx takes the plain expression's own step (+4 for ptra++, +12 for ptra++[3]), not N*4; every long still transfers. Full detail: language/pasm2/concepts/setq_block_ops.yaml."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067"
+    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and this RDLONG (including the AUGS or AUGD that a ## operand adds) cancels the block-size handling of a PTRx expression. Every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx, not n longs. Keep SETQ directly before the transfer. If the transfer itself needs a ## operand (PTRx++[##n]), give it plain PTRA/PTRB and add the block size to the pointer afterwards, e.g. SETQ #16-1, then RDLONG buffer,PTRA, then ADD PTRA,#64."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-133, EF-135"
   after_no_wait_rdfast:
-    description: "In cog execution, started fewer than 16 clocks after a no-wait RDFAST (D[31]=1), RDLONG can complete before its own read: D gets the previous hub read's long, C/Z are set from that wrong value, and PTRA++ still steps. As a SETQ block read it writes one wrong long, leaves the rest unwritten and can overwrite cog registers outside its destination, or the cog does not finish. Workaround: use the waiting RDFAST (D[31]=0), or start this RDLONG at least 16 clocks after the no-wait RDFAST starts (e.g. WAITX #12 directly after it). Full account: language/pasm2/rdfast.yaml silicon_errata."
-    source: "Hardware-verified on Rev C silicon, 200 MHz, cog execution: EF-084 (single read and the 16-clock spacing), EF-086 (flags and PTRA++), EF-087 (SETQ block read and its workaround), EF-088 (WAITX #12 spacing)"
+    description: "In cog execution, started fewer than 16 clocks after a no-wait RDFAST (D[31]=1), RDLONG can complete before its own read: D gets the previous hub read's long, C/Z are set from that wrong value, and PTRA++ still steps. As a SETQ block read it can deliver a wrong block, overwrite cog registers outside its destination, or never finish; as a SETQ2 block read it does not reliably deliver the block. Workaround: use the waiting RDFAST (D[31]=0), or start this RDLONG at least 16 clocks after the no-wait RDFAST starts (e.g. WAITX #12 directly after it). Full account: language/pasm2/rdfast.yaml silicon_errata."
+    source: "Hardware-verified on Rev C silicon, 200 MHz, cog execution: EF-084 (single read and the 16-clock spacing), EF-086 (flags and PTRA++), EF-087, EF-210 (SETQ block read and its workaround), EF-213 (SETQ2 block read), EF-088 (WAITX #12 spacing)"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (flags from the last long read)"
 documentation_level: enhanced
 syntax_variants:
@@ -33,14 +45,18 @@ category: Hub RAM
 oneliner: Read long from hub RAM
 immediate_address_note:
   note: >-
-    The S/#/PTRx operand gives the hub address in one of five forms: a register
-    (address $000..$1FF) whose 20 LSBs are used as the hub address; an 8-bit immediate hub
-    address (#$00..$FF); a 20-bit immediate hub address (##$00000..$FFFFF, which
-    invokes AUGS); a PTR expression with a 5-bit scaled index (PTRx {[index5]});
-    or a PTR expression with a 20-bit unscaled index (PTRx {[##index20]}, which
-    invokes AUGS). Without AUGS, bit 8 of the 9-bit S field selects a PTR expression
-    (#%1SUPNNNNN) instead of an 8-bit immediate address (#%0AAAAAAAA).
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (the five ways to express a hub address in the S/#/PTRx operand; #%0AAAAAAAA 8-bit immediate address versus #%1SUPNNNNN PTR expression)"
+    The S/#/PTRx operand gives the hub byte address as: a register, whose low 20 bits
+    are the address; an 8-bit immediate (#$00..$FF); a 20-bit immediate
+    (##$00000..$FFFFF, which adds an AUGS); or a PTRx expression (ptr_expressions).
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (the S/#/PTRx operand forms)"
+ptr_expressions:
+  note: >-
+    PTRx is PTRA or PTRB. PTRx[index] reads at an offset (index -32..+31) without changing
+    PTRx. PTRx++ and PTRx-- use PTRx, then add or subtract; ++PTRx and --PTRx add or
+    subtract, then use the new value; these four take an optional [index] of 1..16. Index
+    and step count longs (4 bytes each). With ## (PTRx++[##n]) the index is a 20-bit byte
+    count, unscaled.
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (PTRx expressions with and without AUGS; SCALE = 4 for RDLONG/WRLONG/WMLONG)"
 
 related:
   - architecture/silicon_errata.yaml

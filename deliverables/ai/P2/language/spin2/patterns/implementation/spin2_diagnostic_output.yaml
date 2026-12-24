@@ -1,20 +1,54 @@
 pattern_id: "diagnostic_output"
 when_use:
-  - "Debug information display"
-  - "System status reporting"
+  - "Status or error lines sent to a serial terminal by a program compiled without debug"
+  - "For messages wanted only while developing, use DEBUG instead"
 implementation: |
-  PUB debug_hex(value, digits) | i
-    repeat i from digits-1 to 0
-      tx(lookupz((value>>i*4)&$F:"0".."9","A".."F"))
-      
-  PUB debug_msg(str, value)
-    tx_string(str)
+  CON
+    TX_PIN = 20                                    ' a free pin wired to the terminal's receive input
+    BAUD   = 115_200
+
+  PUB start_output() | bit_period
+    ' call once, after the clock is set and before the first message
+    bit_period := muldiv64(clkfreq, $1_0000, BAUD) & $FFFF_FC00
+    pinstart(TX_PIN, P_ASYNC_TX | P_OE, bit_period | 7, 0)    ' 8 data bits
+
+  PUB show_value(p_label, value)
+    ' "label: 0123ABCD" and a new line
+    tx_string(p_label)
     tx_string(@": ")
-    debug_hex(value, 8)
+    tx_hex(value, 8)
     tx(13)
+    tx(10)
+
+  PUB tx_hex(value, digits)
+    ' digits is 1 to 8; the most significant digit goes first
+    digits := 1 #> digits <# 8
+    repeat digits
+      digits--
+      tx(lookupz((value >> (digits * 4)) & $F : "0".."9", "A".."F"))
+
+  PUB tx_string(p_str) | char
+    repeat while char := byte[p_str++]
+      tx(char)
+
+  PUB tx(char) | busy
+    ' returns when the byte, with its stop bit, has been sent
+    org
+          wypin   char, #TX_PIN
+          waitx   #1
+  .wait   rdpin   busy, #TX_PIN  wc                ' C = 1 while sending
+    if_c  jmp     #.wait
+    end
+
+anti_patterns:
+  - "`value >> i * 4` without inner parentheses: >> binds tighter than *, so it shifts by i and then multiplies. Write `value >> (i * 4)`."
+  - "Calling these methods from two cogs at once: their characters mix. Give one cog the output, or hold a lock for the whole line."
 resources:
-  pins: "2 (serial TX)"
-  memory: "minimal"
+  pins: "1 (serial TX)"
 combines_with:
-  - "test_harness"
-  - "error_handling"
+  - language/spin2/patterns/applications/test_harness.yaml
+  - language/spin2/patterns/implementation/spin2_error_handling.yaml
+related:
+  - architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml
+  - language/spin2/patterns/applications/debug_enabled.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, operator table (>> priority 3, * priority 7), LOOKUPZ, MULDIV64, PINSTART and IN-LINE PASM CODE; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES, %11110 = asynchronous serial transmit; busy flag: EF-392, EF-419"

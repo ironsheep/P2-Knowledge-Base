@@ -23,15 +23,13 @@ blocks:
     wrap: pasm2-dat
     assumes: [cos_result, sin_result, magnitude, phase]
   - at: frequency.example
-    fp: "6409e4edb1cc8770"
+    fp: "534ec8dcc4de2616"
     compile: fragment
     wrap: pasm2-dat
     assumes: [clkf, xfrq]
   - at: usage_pattern.code
-    fp: "25ef90c9c2817ffc"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [sine_table=con, adc_pin=con, clkf, target_freq, xfrq, dds_cmd, cycles, dds_s, cos_acc, sin_acc, magnitude]
+    fp: "6f874b789a747029"
+    compile: program
   - at: frequency.formula
     fp: "805c4c5f2a8a1293"
     compile: not-code

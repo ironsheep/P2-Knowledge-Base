@@ -15,8 +15,8 @@ aliases:
   - "bitmask"
   - "bit mask"
   - "low bits mask"
-syntax: "mask := BMASK count"
-returns: "32-bit value with (count+1) lowest bits set to 1"
+syntax: "mask := BMASK top_bit"
+returns: "32-bit value with the (top_bit+1) lowest bits set to 1; the operand is the index of the top bit, not a count"
 
 examples:
   - description: "Create masks of various sizes"
@@ -34,8 +34,8 @@ examples:
 
   - description: "Create variable-width mask"
     code: |
-      PUB extract_bits(value, start, width) : fld
-        fld := (value >> start) & BMASK (width - 1)
+      PUB extract_bits(value, start, width) : fld   ' width 1..32
+        fld := (value >> start) & BMASK (width - 1)  ' width 0 would give all 32 bits
 
 common_patterns:
   - pattern: "mask_low_bits"
@@ -44,7 +44,7 @@ common_patterns:
       low_byte := value & BMASK 7     ' Mask to 8 bits
 
 notes:
-  - "BMASK n creates mask for n+1 bits (0-based count)"
+  - "BMASK n creates a mask of n+1 bits: n is the top bit index"
   - "BMASK 7 = $FF (8 bits), not BMASK 8"
   - "Use for extracting bit fields after right-shifting"
   - "Complement (!BMASK n) is the mask of the bits above bit n"
@@ -55,3 +55,5 @@ related:
   - language/spin2/operators/op_ENCOD.yaml
   - language/spin2/operators/op_ONES.yaml
   - language/spin2/concepts/operators.yaml
+  - language/pasm2/bmask.yaml
+  - language/spin2/operators/precedence.yaml

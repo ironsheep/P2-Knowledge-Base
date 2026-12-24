@@ -3,13 +3,13 @@ syntax: POLLXRO {WC|WZ|WCZ}
 brief_description: Poll streamer rollover NCO
 category: Event
 description: >-
-  POLLXRO copies the state of the streamer NCO rollover event flag into C and/or Z and
-  then clears the flag (unless it's being set again by the event sensor). If the WC,
-  WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to the state of
-  the streamer-NCO-rollover event flag prior to clearing it. The streamer-NCO-rollover
-  event flag is set whenever the streamer's numerically-controlled oscillator (NCO)
-  rolls over. The streamer-NCO-rollover event flag is cleared upon execution of XINIT,
-  XZERO, XCONT, POLLXRO, WAITXRO, JXRO, or JNXRO instructions.
+  POLLXRO copies the streamer-NCO-rollover event flag into C (WC), Z (WZ) or both
+  (WCZ), then clears the flag (unless the event sensor is setting it again).
+  The flag is set whenever the streamer's numerically-controlled oscillator (NCO)
+  rolls over; the NCO advances only while the streamer is active. It is cleared by
+  XINIT, XZERO, XCONT, POLLXRO, WAITXRO, JXRO and JNXRO.
+  A COGINIT of a cog that has already run keeps the flag; XINIT, XZERO or XCONT
+  clears it.
 result: Streamer-NCO-rollover event flag is optionally copied into C and/or Z, then
   it is cleared.
 flags_affected:
@@ -34,15 +34,16 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Event instructions, p.43 (POLLXRO {WC/WZ/WCZ}, 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLXRO, p.116 (Result line, WC / WZ / WCZ parameter, encoding row 000001100 / 000100100, write none, C and Z XRO Event, 2 clocks, Related list; the flag is set whenever the streamer's numerically-controlled oscillator (NCO) rolls over; cleared upon XINIT, XZERO, XCONT, POLLXRO, WAITXRO, JXRO or JNXRO)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it unless it is set again by the event sensor; POLLXRO event flag: cleared on XINIT / XZERO / XCONT, set whenever the streamer NCO rolls over, also cleared on POLLXRO / WAITXRO / JXRO / JNXRO), instruction encoding listing (EEEE 1101011 CZ0 000001100 000100100 POLLXRO {WC/WZ/WCZ})"
+  - "EF-149 (COGINIT of a cog that has run keeps the flag); the NCO advances while the streamer is active: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Retrieve and clear streamer-NCO-rollover event flag
 related:
-- XINIT
-- XZERO
-- XCONT
-- WAITXRO
-- JXRO
-- JNXRO
+- language/pasm2/xinit.yaml
+- language/pasm2/xzero.yaml
+- language/pasm2/xcont.yaml
+- language/pasm2/waitxro.yaml
+- language/pasm2/jxro.yaml
+- language/pasm2/jnxro.yaml
 - architecture/event_system.yaml

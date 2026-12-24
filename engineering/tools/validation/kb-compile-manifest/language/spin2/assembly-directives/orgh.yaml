@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "eec65923c003cf84"
+    fp: "e544e5e4873ee032"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: syntax.inline_spin2
@@ -11,20 +11,20 @@ blocks:
     compile: not-code
     reason: "`syntax:` notation: `PUB/PRI method()` is an alternation of two block designators and a placeholder name, with a comment in place of the code; the page's concrete forms are its `examples:` entries"
   - at: examples[0].code
-    fp: "60f237ec47dff133"
+    fp: "26820bdad16cd56b"
     compile: program
   - at: examples[1].code
-    fp: "6b56352cc429d68e"
+    fp: "92eb483a7e823451"
     compile: program
   - at: examples[2].code
     fp: "700d94f0f001085d"
     compile: program
   - at: examples[3].code
-    fp: "fc379a886ac55bfc"
+    fp: "12b181094006d5a7"
     compile: program
   - at: examples[4].code
-    fp: "2a593bcc4be7d593"
+    fp: "e18b183d26329a95"
     compile: program
   - at: examples[5].code
-    fp: "8f27fa341e134091"
+    fp: "087af4b696888812"
     compile: program

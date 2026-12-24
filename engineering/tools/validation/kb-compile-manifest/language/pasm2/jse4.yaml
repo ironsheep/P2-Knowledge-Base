@@ -8,6 +8,6 @@ blocks:
     wrap: pasm2-dat
     assumes: [handler=con]
   - at: description
-    fp: "bd6d8990be4e75bb"
+    fp: "fb04bb0ed90aa85a"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

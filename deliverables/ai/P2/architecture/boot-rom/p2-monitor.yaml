@@ -10,12 +10,11 @@ category: boot_rom_interface
 description: |
   Interactive debug / memory-inspection interface built into the P2's 16KB
   boot ROM. Allows viewing and manipulating memory (register RAM, lookup RAM,
-  hub RAM) and loading and running code from microSD. Accessible from any
-  serial terminal during the early boot window, before flash/SD autorun
-  engages.
+  hub RAM) and loading and running code from microSD. Entered from any
+  serial terminal during the boot serial window, or from TAQOZ.
 
 entry_sequence:
-  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Interactive Mode, p.65; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, P2 Monitor, p.65; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, HOST COMMUNICATION, p.11"
+  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Interactive Mode, p.65; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, P2 Monitor, p.65, and Boot Up (Boot Pattern table), p.11; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, HOST COMMUNICATION, p.11"
   terminal_setup:
     - "Run serial terminal software (such as Parallax Serial Terminal, TeraTerm or RealTerm)"
     - "Disable character echo"
@@ -24,7 +23,7 @@ entry_sequence:
   keystrokes:
     - 'Type "> " (greater-than character + space)'
     - 'Then press Ctrl+D (0x04)'
-  timing: "Must occur during the early boot window, before autorun"
+  timing: "Must occur during the boot serial window. A pull-up on P59 gives a 60 s window with no flash or microSD boot; with a program in flash and P59 floating the window is 100 ms; with P59 pulled down there is none (architecture/boot-rom/boot-pattern-selection.yaml)."
   prompt: '"*" — the Monitor prompt after entry'
 
 how_the_rom_recognizes_entry:
@@ -46,47 +45,40 @@ relationship_to_taqoz:
     monitor: "Memory inspector / manipulator"
     taqoz: "Interactive Forth programming environment"
 
-capabilities:
-  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, P2 Monitor, p.11"
-  documented:
-    - "View memory contents (register RAM, hub RAM)"
-    - "Manipulate (change) RAM contents"
-    - "Load and run code from microSD memory"
-
-datasheet_examples:
+examples:
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, P2 Monitor, p.11"
   list_register_ram:
     input: "000-010L"
     purpose: "List first 16 longs of Register RAM in long format"
     sample_output: |
       *000-010L
-      000: FF800800 FC0C003F F606C832 FCDC041F '.......?...2....'
-      004: FD747E40 F0A6CA01 F426CA1F FD62CA00 '.t~@.....&...b..'
-      008: FB6EC9FA FC0C003F FD64C428 FF0007E0 '.n.....?.d.(....'
-      00C: FB06012C FD655229 FF0007E1 FB0420B8 '...,.eR)...... .'
+        000: FF800800 FC0C003F F606C832 FCDC041F  '.......?...2....'
+        004: FD747E40 F0A6CA01 F426CA1F FD62CA00  '.t~@.....&...b..'
+        008: FB6EC9FA FC0C003F FD64C428 FF0007E0  '.n.....?.d.(....'
+        00C: FB06012C FD655229 FF0007E1 FB0420B8  '...,.eR)...... .'
 
   list_hub_ram:
     input: "0000-0010L"
-    purpose: "List first 16 longs of Hub RAM in long format"
+    purpose: "List first 16 bytes of Hub RAM in long format"
     sample_output: |
       *0000-0010L
-      00000: FFFFFFFF FFFFFFFF FFFFFFFF FFFFFFFF ...
+      00000: FFFFFFFF FFFFFFFF FFFFFFFF FFFFFFFF  '................'
 
 command_line:
   source: "Parallax Propeller 2 ROM Booter v33_01j, LMM Monitor (_HubMonitor, Receive String _HubRxString, Parse hex input _ParseHex)"
   line_form: "An optional hexadecimal address, then one command character, then the command's operands, ended by carriage return."
   prompt_and_echo: "The Monitor prompts with '*' and echoes what is typed. Backspace removes the previous character and is echoed as backspace, space, backspace. A carriage return is echoed with a line feed."
-  line_length: "The input buffer is 80 bytes at hub address $FC000 (the listing's comment on it: 'overwrite Booter'); once 78 characters are held, further characters are ignored except backspace and carriage return."
+  line_length: "The input buffer is 80 bytes at hub address $FC000, so do not keep data there; once 78 characters are held, further characters are ignored except backspace and carriage return."
   hex_values: "Digits are 0-9, a-f and A-F. Spaces before a value and underscores inside a value are skipped. The first character that is not a hex digit ends the value; it is converted to upper case and read as the command character, so command letters are not case-sensitive."
-  address_space: "An address of fewer than four hex digits addresses cog register RAM ($000-$1FF) or lookup RAM (up to $3FF); an address of four or more hex digits addresses hub RAM, so 100 and 0100 are different addresses. Cog and lookup RAM addresses count longs; hub addresses count bytes."
+  address_space: "In the '-' and ':' commands an address of fewer than four hex digits addresses cog register RAM ($000-$1FF) or lookup RAM ($200-$3FF); an address of four or more hex digits addresses hub RAM, so 100 and 0100 are different addresses. G ignores the digit count: it calls the value itself, so a value below $400 is a cog or lookup RAM address. Cog and lookup RAM addresses count longs; hub addresses count bytes."
   unknown_command: "An unrecognized command is answered with '?' CR LF and a new prompt."
 
 commands:
   source: "Parallax Propeller 2 ROM Booter v33_01j, LMM Monitor (LMM DEBUGGER - SUPPORTED COMMANDS table, _HubMonitor dispatch, _Cmd_List, _Cmd_CR, _Download, _Cmd_G, _Cmd_Run)"
   list:
     form: "addr1 - [addr2] [L]"
-    effect: "Lists memory from addr1 up to but not including addr2 (one line if addr2 is omitted). With L the longs are shown as eight hex digits each; without L each long is shown as its bytes in memory order with a space between byte pairs."
-    line_format: "The address (three hex digits preceded by two spaces for cog and lookup RAM, five hex digits for hub RAM), a colon and a space, four longs each followed by a space, then a space, an apostrophe, the 16 bytes as characters (bytes below $20 and above $7E are shown as '.'), an apostrophe, and CR LF. A line covers four longs."
+    effect: "Lists memory from addr1 up to but not including addr2 (one line if addr2 is omitted). With L the longs are shown as eight hex digits each; without L each long is shown as its four bytes in memory order, each byte (two hex digits) followed by a space."
+    line_format: "The address (three hex digits preceded by two spaces for cog and lookup RAM, five hex digits for hub RAM), a colon and a space, four longs each followed by a space, then a space, an apostrophe, the 16 bytes as characters in the order their hex digits are shown (bytes below $20 and above $7E are shown as '.'), an apostrophe, and CR LF. A line covers four longs."
   repeat_list:
     form: "<cr> alone"
     effect: "Repeats the previous list command with the next addresses, covering the same length again. If no list command has been given, the answer is '?'."
@@ -97,25 +89,21 @@ commands:
     cog_and_lookup_sizes: "In cog and lookup RAM each write is a long: one value of eight digits, or four two-digit values read as four bytes with the first typed byte the least significant."
   goto:
     form: "addr G <cr>"
-    effect: "Calls the code at a cog, lookup or hub RAM address; code that returns comes back to the prompt."
+    effect: "Calls the code at a cog, lookup or hub RAM address, in the cog the Monitor runs in. To come back to the prompt the code must end with RET, with the hardware stack as it was at entry. It must also leave cog registers $1E0-$1EF, hub RAM $FC000-$FFFFF (the Monitor and TAQOZ), the smart pins on P62 and P63, and the clock setting unchanged."
     reboot: "The address $FC000 is treated as a ROM reboot: after a one-millisecond delay for the last character to leave, the Monitor executes HUBSET ##$1000_0000 to reboot the chip."
   load_file:
-    form: "L filename.ext <cr>"
-    effect: "Loads a file from the SD card without running it. The file name is an 8+3 name written with a period between name and extension, and is case sensitive."
-    reply: "'=' CR LF when the file loaded, '!' CR LF when the operation failed."
+    form: "Lfilename.ext<cr>"
+    effect: "Loads a file from the SD card into hub RAM from $00000 without running it. Type no space after the L: a space becomes part of the name. The file name is an 8+3 name written with a period between name and extension, and is case sensitive. The card needs a pull-up on P60, and the file must be in the root directory and stored contiguously, as for a boot file (architecture/boot-rom/sd-card-boot.yaml)."
+    reply: "'=' CR LF when the file was found and the read finished; a sector that failed to read is not reported. '!' CR LF when the card, its file system or the file was not found."
   run_file:
-    form: "R filename.ext <cr>"
-    effect: "Loads a file from the SD card and runs it, with the same 8+3 case-sensitive file name as L. On success the loaded program runs and the command does not return; on failure the Monitor sends '!' CR LF."
+    form: "Rfilename.ext<cr>"
+    effect: "Loads a file as L does, with the same rules for the name (no space after the R) and the card, then runs it: 496 longs from hub $00000 are copied to cog $000-$1EF and the cog jumps to $000. On success the loaded program runs and the command does not return; on failure the Monitor sends '!' CR LF. A sector that failed to read is not reported, and the program still runs."
   quit:
     form: "Q <cr>"
-    effect: "Returns from the Monitor routine to its caller. The listing's command table describes it as 'Quit Rom Monitor and return to the User Program'. When the Monitor is entered from the ROM's serial command loop, that loop calls it again ('loop back in case of Q<cr>'), so Q there gives a new '*' prompt."
+    effect: "Gives a new '*' prompt: it does not leave the Monitor. Do not use Q after a G command has returned: G discards the return address Q needs, so Q then jumps to an unknown address. To leave, enter TAQOZ, run a file, or reboot with FC000G."
   taqoz:
     form: "<esc> <cr>"
     effect: "Enters TAQOZ."
-
-knowledge_gaps:
-  invocation_from_user_code:
-    status: "Not documented. No Parallax document describes calling the Monitor from a running user program; the ROM listing shows it started only from the booter's serial command loop and from Ctrl+D typed in TAQOZ"
 
 # Cross-references
 related:

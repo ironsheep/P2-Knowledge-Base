@@ -11,7 +11,7 @@ parameters:
     description: "Address of data to calculate CRC for"
   - name: "Polynomial"
     type: "long"
-    description: "CRC polynomial to use (up to 32 bits)"
+    description: "CRC polynomial (up to 32 bits) in bit-reversed (reflected) form: CRC-32's $04C11DB7 is written $EDB88320"
   - name: "Count"
     type: "integer"
     description: "Number of bytes to process"
@@ -20,9 +20,14 @@ returns:
   description: "Calculated CRC value"
 examples:
   - code: |
-      ' Calculate a 32-bit CRC
-      crc32 := GETCRC(@data, $EDB88320, size)
-    description: "Calculate a CRC with the 32-bit polynomial $EDB88320"
+      ' Standard CRC-32 (the zlib/Ethernet value) of size bytes at @data:
+      ' bit-reverse each byte into a buffer, then invert the result.
+      ' data and reversed must be BYTE arrays
+      if size > 0                  ' REPEAT 0 TO -1 would count down
+        repeat i from 0 to size - 1
+          reversed[i] := data[i] REV 7
+      crc32 := !GETCRC(@reversed, $EDB88320, size)
+    description: "Calculate a standard CRC-32"
   - code: |
       ' Verify data integrity
       calculated := GETCRC(@packet, polynomial, packet_size)
@@ -30,16 +35,21 @@ examples:
         ' Data is valid
     description: "Verify data with CRC"
 notes:
-  - "Processes byte by byte, two CRCNIB steps per byte"
-  - "The CRC starts from all ones across the polynomial's width (the highest set bit of the polynomial and every bit below it)"
-  - "A Count of 0 returns that starting value"
+  - "Each byte is fed most-significant bit first into a right-shifting CRC register. GETCRC(@data, $EDB88320, n) is therefore NOT the standard CRC-32, which takes each byte least-significant bit first; for LSB-first CRCs (CRC-32, CRC-16/MODBUS) bit-reverse each byte (REV 7) first"
+  - "The CRC starts from all ones across the polynomial's width (the highest set bit of the polynomial and every bit below it); the start value cannot be chosen"
+  - "No final XOR is applied; apply it yourself where the standard asks for one"
+  - "A Count of 0 returns the starting value"
+  - "For an MSB-first CRC that starts from all ones, pass the bit-reversed polynomial and reverse the result across the CRC width: CRC-16/CCITT-FALSE is GETCRC(@data, $8408, n) REV 15"
+sources:
+  - "bit order: Parallax Spin2 Interpreter v55 (2026.05.07), getcrc_ / getcrc_buff (byte shifted to Q[31:24], two CRCNIBs); EF-119 (CRCNIB takes Q[31] first); P2 Instructions v35 - Rev B/C Silicon, CRCBIT (right shift, XOR polynomial); start value and Count 0: getcrc_"
+  - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 related:
-  - BYTEMOVE
-  - STRCOMP
+  - language/spin2/methods/bytemove.yaml
+  - language/spin2/methods/strcomp.yaml
 see_also:
   - "CRC calculation"
   - "Data integrity"

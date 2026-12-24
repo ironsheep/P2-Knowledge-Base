@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: idioms[0].examples[0]
-    fp: "736c1f1019fa948f"
+    fp: "01e8845b1a2be28d"
     compile: fragment
     wrap: spin2-method
     assumes: [i, BUF_SIZE=con]

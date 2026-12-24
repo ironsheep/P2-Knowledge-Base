@@ -40,17 +40,17 @@ blocks:
     fp: "aad6bb1b0dd2aef7"
     compile: program
   - at: examples[4].code
-    fp: "aa56b275ab089099"
+    fp: "b5550ca26c58bf72"
     compile: fragment
     wrap: spin2-top
-    assumes: [NBUS=con:4, pca.write(2)]
+    assumes: [pca.write(2)]
   - at: examples[5].code
-    fp: "8ff21afd7fd3bcef"
+    fp: "760db92bc735758a"
     compile: fragment
     wrap: spin2-top
     assumes: [values]
   - at: examples[6].code
-    fp: "6433183d3137a595"
+    fp: "fb58ef0a0de3a4a3"
     compile: program
   - at: recv_send_as_pointers.recv.usage
     fp: "54da35227225ad4d"
@@ -63,7 +63,7 @@ blocks:
     wrap: spin2-method
     assumes: [data]
   - at: recv_send_as_pointers.flexible_io_pattern
-    fp: "6af5feb7f7c5b6cf"
+    fp: "df08aba771896c61"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.rx(0), serial.tx(1)]

@@ -3,14 +3,14 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: initialization.description
-    fp: "5be6e7c0bc120cfc"
+    fp: "db310f680c17410d"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: usage_patterns.read_frequency.code
-    fp: "f8d0d64027e8b451"
+    fp: "0667b46879b9bfac"
     compile: program
   - at: usage_patterns.timing_calculations.code
-    fp: "629496c3f91301e8"
+    fp: "f41665c95b520cf2"
     compile: fragment
     wrap: spin2-top
   - at: usage_patterns.frequency_verification.code
@@ -26,7 +26,7 @@ blocks:
     wrap: spin2-method
     assumes: [cycles]
   - at: examples[2].code
-    fp: "a3c4e509bb2579f3"
+    fp: "ca8b5e47cd328549"
     compile: fragment
     wrap: spin2-method
     assumes: [new_mode]
@@ -38,3 +38,7 @@ blocks:
     fp: "edc0ee41ac3bfc84"
     compile: fragment
     wrap: spin2-method
+  - at: description
+    fp: "63a4379e34e3f95b"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

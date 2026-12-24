@@ -51,7 +51,7 @@ modes:
       - RDBYTE/WRBYTE: index × 1
       - RDWORD/WRWORD: index × 2
       - RDLONG/WRLONG/WMLONG: index × 4
-    notes: The index is scaled by the operation size
+    notes: "The index is scaled by the operation size. PTRx[##index] takes a 20-bit byte offset instead, not scaled."
 
   auto_increment:
     syntax: "PTRx++"
@@ -107,7 +107,7 @@ ptr_expression_encoding:
     - "$000..$1FF: a register whose 20 LSBs are used as the hub address"
     - "#$00..$FF: an 8-bit immediate hub address"
     - "##$00000..$FFFFF: a 20-bit immediate hub address (invokes AUGS)"
-    - "PTRx {[index5]}: a PTR expression with a 5-bit scaled index"
+    - "PTRx {[index]}: a PTR expression with a scaled index (-32..+31, or 1..16 with ++/--)"
     - "PTRx {[##index20]}: a PTR expression with a 20-bit unscaled index (invokes AUGS)"
   layout: "%1SUPNNNNN in the 9-bit S field (no AUGS); a leading 0 (#%0AAAAAAAA) is an 8-bit immediate address instead"
   fields:
@@ -168,7 +168,7 @@ special_cases:
     examples:
       - "SETQ #15              ' Next RDLONG reads 16 longs"
       - "RDLONG base, hub_ptr  ' Block read 16 longs"
-    notes: Count is SETQ value + 1
+    notes: "Count is SETQ value + 1. Put the SETQ directly before the transfer (see language/pasm2/concepts/setq_block_ops.yaml)."
 
   rep_block:
     description: REP repeats instructions without branching delays in cog/LUT memory
@@ -184,8 +184,9 @@ encoding_selection:
     - No prefix is the register encoding
 
   size_based:
-    - 'Values 0-511: Direct immediate (#)'
+    - 'Values 0-511: Direct immediate (#); as the hub address of RDBYTE/RDWORD/RDLONG/WRBYTE/WRWORD/WRLONG/WMLONG, or the lookup address of RDLUT/WRLUT, only 0-255 (#$00..$FF), so use ## above that'
     - 'Values larger than 9 bits: augmented immediate (##) - AUGS for a Src literal, AUGD for a Dest literal'
+  source: "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (the {#}S/P operand of the hub and lookup read and write rows); CP-037 (RDLUT immediate limit), CP-042 (WRLUT immediate limit)"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
 

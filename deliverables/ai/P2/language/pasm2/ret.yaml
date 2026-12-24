@@ -2,19 +2,25 @@ instruction: RET
 syntax: RET              {WC/WZ/WCZ}
 encoding:
 - bits: EEEE 1101011 CZ1 000000000 000101101
-  write: —
+  write: PC
   c: K[31]
   z: K[30]
-  clocks: '4'
+  clocks: '4 / 13...20'
 timing:
-  cycles: 4
+  cycles: '4 returning to cog or LUT RAM; 13...20 returning to hub RAM'
   type: variable
-  range: 4 / 13...20
-description: 'Return by popping stack (K). C = K[31], Z = K[30], PC = K[19:0].'
+description: 'Return by popping the hardware stack (K): PC = K[19:0]. C and Z are restored (C = K[31], Z = K[30]) only when WC, WZ or WCZ is written.'
 flags_affected:
-  C: Set to K[31] (bit 31 of popped stack value)
-  Z: Set to K[30] (bit 30 of popped stack value)
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153; ret_prefix_form: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Conditions ( IF_x ), p.68, and P2 Instructions v35 - Rev B/C Silicon, Sheet1, RET row; ret_prefix_form (_RET_ CALL is a plain CALL): EF-058"
+  C: With WC or WCZ, set to K[31] (bit 31 of the popped value)
+  Z: With WZ or WCZ, set to K[30] (bit 30 of the popped value)
+notes:
+- "The hardware stack has 8 levels: popping more than was pushed returns the bottom entry again."
+- "A taken RET inside a REP block cancels the REP."
+- "A RET that branches within a SKIPF or EXECF sequence (not the return from a CALL made in that sequence) must not be followed by a skipped instruction: the first one executed after it must not be skipped."
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153; ret_prefix_form: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.16 (_RET_: no context restore), and P2 Instructions v35 - Rev B/C Silicon, Sheet1, _RET_ row (+2 cog/LUT, +11...18 hub); ret_prefix_form (_RET_ CALL is a plain CALL): EF-058; _RET_ PUSH and _RET_ POP: EF-387; _RET_ into hub from a cog routine: EF-313"
+sources:
+  - "P2 Instructions v35 - Rev B/C Silicon, Sheet1, RET row (C = K[31], Z = K[30], PC = K[19:0]; 4 / 13...20)"
+  - "notes: P2 hardware verification, EF-094; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING and INSTRUCTION SKIPPING (Special SKIPF Branching Rules)"
 documentation_level: enhanced
 syntax_variants:
 - RET {WC/WZ/WCZ}
@@ -31,7 +37,12 @@ ret_prefix_form: >-
   The _RET_ prefix (condition EEEE=%0000) executes the instruction and then
   returns if the instruction did not branch, with no C/Z context restore. On a
   branching instruction the branch stands and no return occurs, so '_RET_ CALL
-  #target' is a plain CALL.
+  #target' is a plain CALL. _RET_ adds 2 clocks when it returns to cog or LUT
+  RAM and 11...18 when it returns to hub RAM. _RET_ PUSH #M and _RET_ POP D
+  move the stack once, by the PUSH or POP alone: both return to the instruction
+  after the CALL; after the PUSH the stack holds M, then the return address, then
+  the older entries; the POP writes the return address to D and leaves the stack
+  one level lower.
 related:
 - language/pasm2/call.yaml
 - language/pasm2/concepts/conditional_execution.yaml

@@ -31,10 +31,10 @@ capability_domain: "Math / CORDIC solver"
 summary: |
   Use the P2's shared hardware CORDIC solver for real work: distance and heading (QVECTOR/XYPOL),
   point rotation (QROTATE/ROTXY), circle/arc layout (POLXY), sine/cosine waves (QSIN/QCOS),
-  64-bit-safe fixed-point scale/magnitude/log (MULDIV64, QVECTOR, QLOG/QEXP), and pipelining to
-  retire one result every eight clocks. One shape underlies all of it: queue an operation, do
-  other work, retrieve the result 55 clocks later. Angles are a full 2^32 binary circle, so
-  rotation arithmetic is modular addition.
+  64-bit-safe fixed-point scale/magnitude/log (MULDIV64, QVECTOR, QLOG/QEXP), and pipelining in
+  batches: issue up to seven commands, then read their results one every eight clocks. One shape
+  underlies all of it: queue an operation, do other work, retrieve the result 55 clocks later.
+  Angles are a full 2^32 binary circle, so rotation arithmetic is modular addition.
 audience: [human, agent]
 
 # ---- CONSUMPTION TIER: the composition recipe (LINKS to existing KB primitives) ----
@@ -52,7 +52,7 @@ cross_references:
     - language/pasm2/qexp.yaml                     # 5.27 fixed-point -> integer (antilog)
     - language/pasm2/getqx.yaml                    # read X / length / quotient
     - language/pasm2/getqy.yaml                    # read Y / angle / remainder
-    - language/pasm2/rep.yaml                      # protect a pipelined sequence from interrupts
+    - language/pasm2/rep.yaml                      # closes the fill and read loops; shields from interrupts within one REP block only: put STALLI before the first loop, ALLOWI after the second
     - language/spin2/methods/rotxy.yaml            # Spin2 rotate
     - language/spin2/methods/polxy.yaml            # Spin2 polar -> cartesian
     - language/spin2/methods/xypol.yaml            # Spin2 cartesian -> polar
@@ -72,7 +72,7 @@ runnable_code:
     - {id: draw-circle,      file: cordic-draw-circle.spin2,      note: "Recipe 3 — POLXY: step angle to lay points around a circle"}
     - {id: sine-cosine,      file: cordic-sine-cosine.spin2,      note: "Recipe 4 — QSIN/QCOS: waveform / oscillator"}
     - {id: fixed-point,      file: cordic-fixed-point.spin2,      note: "Recipe 5 — MULDIV64 + QVECTOR + QLOG/QEXP: 64-bit-safe scale/magnitude/log"}
-    - {id: pipeline-throughput, file: cordic-pipeline-throughput.spin2, note: "Recipe 6 — fill/steady/drain: one result ~every 8 clocks"}
+    - {id: pipeline-throughput, file: cordic-pipeline-throughput.spin2, note: "Recipe 6 — pipelining: issue a batch, then read it back, one result every 8 clocks. Do not copy the program's middle loop, which reads a result and issues a command in each pass: it takes 16 clocks a pass and can lose results with no flag"}
   ceiling_reference:
     note: "Three-phase field-oriented motor control (Park transform = QROTATE ops) — DESCRIBED/LINKED only; see OBEX #2811 (ManAtWork), a code snippet showing how the P2 CORDIC does the Park transform"
   toolchain: "pnut-ts, _clkfreq = 200_000_000, compiled with -d (uses debug())"
@@ -81,18 +81,18 @@ key_parameters:
   pipeline_stages: 54
   result_latency_clocks: 55
   issue_interval_clocks: 8            # a cog's hub-access window
-  ops_in_flight_per_cog: "several (the Propeller 2 Documentation gives no count)"
+  ops_in_flight_per_cog: "up to 7, in batches, in cog or LUT code: issue up to 7 commands 8 clocks apart with a REP loop (ALTS, MOV, QMUL, ADD), go straight on to read all their results with a second REP loop (ALTD, GETQX, ADD), then start the next batch. Do not close either loop with DJNZ: it takes 4 clocks when it jumps"
   binary_angle: "full circle = 2^32; $4000_0000=90deg, $8000_0000=180deg, $C000_0000=270deg"
   operations:
     - "QMUL 32x32->64 (unsigned)"
-    - "QDIV 64/32 -> quotient+remainder (unsigned)"
-    - "QFRAC 64/32 fractional divide (unsigned)"
+    - "QDIV 64/32 -> quotient+remainder (unsigned); the high long must be below the divisor"
+    - "QFRAC 64/32 fractional divide (unsigned); the high long must be below the divisor"
     - "QSQRT 64-bit -> 32-bit root (unsigned)"
     - "QROTATE rotate (X,Y) by angle (signed)"
     - "QVECTOR (X,Y) -> (length, angle) (signed)"
     - "QLOG integer -> 5.27 fixed-point log2"
     - "QEXP 5.27 fixed-point -> integer"
-  precision: "integer ops (mul/div/sqrt) exact -- the square root is the exact truncated (floor) root, not rounded to nearest; trig (rotate/vector/log/exp) iterative -- low bits approximate, no sourced bit count"
+  precision: "integer ops (mul/div/sqrt) exact -- the square root is the exact truncated (floor) root, not rounded to nearest; rotate, vector, log and exp are not exact in the last bits: errors of about 1 LSB occur (vector angle in units of 2^-32 turn), and QEXP errors above 2 LSB occur for large results. Compare within a tolerance, never for equality with a computed value"
 
 prerequisites:
   - "Spin2 read/write, PASM2 read (throughput recipe + capstone are assembly)"
@@ -100,30 +100,27 @@ prerequisites:
   - "P2 32-bit signed integer / fixed-point model (no floating-point hardware)"
 
 gotchas:
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (hub features, CORDIC solver) and CORDIC Solver ('a 54-stage pipelined CORDIC solver'; the 55-clock result latency), EVENTS (event 15 = GETQX/GETQY executed without any CORDIC results available), and OVERLAPPING CORDIC COMMANDS (the pipelining/interrupt warning); hardware-verified pipeline behaviour EF-053; hub-access-in-CORDIC-loops rule run on real P2 at 200 MHz, seven consistent runs (RDLONG in fill fails at FILL=2, WRLONG in drain at FILL=3, register-only clean through FILL=7)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (hub features, CORDIC solver) and CORDIC Solver (54-stage pipeline; scale-factor correction; the 55-clock result latency), EVENTS (event 15 = GETQX/GETQY executed without any CORDIC results available), and OVERLAPPING CORDIC COMMANDS (the pipelining/interrupt warning); hardware-verified pipeline behaviour EF-053; hub-access-in-CORDIC-loops rule run on real P2 at 200 MHz, seven consistent runs (RDLONG in fill fails at FILL=2, WRLONG in drain at FILL=3, register-only clean through FILL=7); a hub operation in the loop loses what a WAITX of the same mean period loses, EF-182, EF-206"
   items:
     - flag: pitfall
       text: "QMUL/QDIV/QFRAC/QSQRT are UNSIGNED -- a negative operand becomes a huge positive one. For signed data take magnitude and sign separately. QVECTOR/QROTATE ARE signed, being built for coordinates."
     - flag: pitfall
-      text: "Read each result before the next overwrites it. Reading with nothing pending raises the documented event: 'GETQX/GETQY executed without any CORDIC results available or in progress' (event 15). Interrupts must not be enabled while CORDIC commands are overlapped: the interrupt service routine can steal enough clocks that one or more results are overwritten before they are read."
+      text: "Read each result before the next overwrites it. A GETQX or GETQY with no result available or in progress sets the QMT event flag (event 15; poll it with POLLQMT) and returns at once. Interrupts must not be enabled while CORDIC commands are overlapped: the interrupt service routine can steal enough clocks that one or more results are overwritten before they are read. If interrupts are enabled, put STALLI before the first loop and ALLOWI after the second."
     - flag: pitfall
-      text: "Keep hub access OUT of both CORDIC loops -- correctness, not optimization. At 200 MHz a RDLONG inside the fill loop first gives wrong results at FILL=2; a WRLONG inside the drain at FILL=3; register-only fill AND drain, with hub I/O batched outside, stays clean through FILL=7. The failure is SILENT -- plausible-looking numbers, no fault and no flag. Scope: this identifies WHERE results are lost, not why; the rule is the shape -- keep hub access out of both loops -- not a law about any hub access. Index a cog-RAM buffer with ALTS/ALTD in between."
+      text: "Keep hub access OUT of both CORDIC loops -- correctness, not optimization. A hub operation in either loop costs time like a WAITX of the same mean duration and can lose results from a fill of 2 or 3 commands on. The failure is SILENT -- plausible-looking numbers, no fault and no flag. Block-read the inputs before the fill, index a cog-RAM buffer with ALTS/ALTD in the loops, and block-write the results after the drain. The rule is time: once results are arriving, each read must come within 8 clocks of the last. A loop that both reads a result and issues a command may have at most 8 instruction clocks per pass, counting the CORDIC command as 2. Seven 2-clock instructions do not fit: the pass becomes 16 clocks, and results of commands given 8 clocks apart can be lost with no flag. Use batches there (ops_in_flight_per_cog)."
     - flag: tip
       text: "The angle occupies the whole 32-bit range, so there is no wrap to manage -- add and subtract angles freely; the overflow IS the wrap you want."
     - flag: hardware
-      text: "The solver is shared across cogs on a fixed rotation and the latency is fixed: 'Cogs can start CORDIC operations every 1/2/4/8/16 (#cogs) clocks and get results 55 clocks later.' Each cog's active CORDIC instructions and forthcoming results are completely isolated from each other, as well as from other cogs."
+      text: "The solver is shared across cogs on a fixed rotation and the latency is fixed: a cog can start an operation every 8 clocks and gets the result 55 clocks later. Each cog's active CORDIC instructions and forthcoming results are completely isolated from each other, as well as from other cogs."
     - flag: hardware
-      text: "It is a '32-bit, pipelined CORDIC solver with scale-factor correction'."
-
-hardware_status: |
-  Hardware-verified in this file: the pipelined fill/drain behaviour and the truncated
-  square root. The other recipe results are not bench-verified here.
+      text: "The solver corrects the CORDIC scale factor itself, so do not scale rotate or vector results by the CORDIC gain."
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), CORDIC Solver"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, CORDIC Solver (functions and throughput), p.20"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (CORDIC methods)"
-  - "EF-104: the square root is the truncated (floor) root"
+  - "Loop timing (ops_in_flight_per_cog and the loop gotchas): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERLAPPING CORDIC COMMANDS (the listing's clock counts) and INTERRUPTS (STALLI, ALLOWI); P2 Instructions v35 - Rev B/C Silicon (QMUL 2...9 clocks, DJNZ 2 or 4); EF-053; EF-182 (six results queued: a read loop of 8 clocks lost none, every loop of 10 to 30 clocks lost some)"
+  - "EF-104: the square root is the truncated (floor) root; EF-418: the largest errors seen in QROTATE, QVECTOR, QLOG and QEXP"
   - "OBEX 2811 (Park transformation); OBEX 2812 (Binary Floating Point Routines (IEEE-32 subset)); OBEX 5278 (QMC5883L HMC5883 BMM150 compass drivers); OBEX 5361 (FFT IFFT) -- the community_examples descriptions"
 
 community_examples:

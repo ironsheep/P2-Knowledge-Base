@@ -28,7 +28,6 @@ critical_behavior:
   - "Exits loop completely (not just iteration)"
   - "Bare QUIT exits the current loop; QUIT level exits the level-th OUTER loop (1-15)"
   - "Exiting an outer loop also escapes every loop nested inside it"
-  - "Loop counter/state abandoned"
 
 common_patterns: |
   ' Infinite loop with exit
@@ -40,17 +39,23 @@ common_patterns: |
   
   ' Search with early exit
   found := FALSE
-  REPEAT i FROM 0 TO MAX-1
+  REPEAT i FROM 0 TO MAX-1   ' MAX must be greater than 0 (REPEAT 0 TO -1 counts down)
     IF items[i] == search_value
       found := TRUE
       QUIT
 
-critical_pitfall: "QUIT only works in REPEAT loops, not in methods (use ABORT/RETURN)"
+critical_pitfall: "QUIT works only inside a REPEAT loop; to leave a method use RETURN or ABORT"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, FLOW CONTROL (NEXT and QUIT), ABORT, and version history v52 (NEXT/QUIT levels 1..15)"
+sources:
+  - "level numbering, the 1..15 limit and the insufficient-nesting refusal of QUIT: CP-069"
+  - "a constant level: CP-073"
+  - "Parallax Spin2 Interpreter v55 (launch_method, aborth, task_return_)"
 
 comparison:
   quit: "Exits loop entirely"
   next: "Skips to next iteration"
-  abort: "Unwinds the call stack to the nearest trapped call (\\method()); with no trap the task or cog stops"
+  abort: "Returns from any call depth to the nearest \\method() trap; with no trap the task stops, or the cog if no other task runs in it"
 
 related:
   - language/spin2/constructs/repeat.yaml

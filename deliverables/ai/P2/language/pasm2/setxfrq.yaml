@@ -9,8 +9,13 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: Set streamer NCO frequency to D. D expresses a fractional 0-to-1
-  multiplier for the system clock, which value must be multiplied by $8000_0000.
+description: >-
+  Set the streamer NCO frequency to D, where D is the wanted fraction (0 to 1) of the
+  system clock multiplied by $8000_0000. Use D from 0 to $8000_0000: a larger value
+  does not give a faster rate.
+  SETXFRQ also changes the rate of a command that is already running. To set the new
+  rate at the start of the next command instead, put SETQ D immediately before XINIT,
+  XZERO or XCONT.
 flags_affected:
   C: No effect
   Z: No effect
@@ -28,10 +33,13 @@ examples:
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the multiplier table: 1/3 is $2AAA_AAAA+1); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD (the ## tip), p.50"
 frequency_formula:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the NCO phase line, the SETXFRQ multiplier sentence, the multiplier table and its increment footnote); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.158"
-  formula: "D/# expresses a fractional 0-to-1 multiplier for the system clock, which value must be multiplied by $8000_0000. \"For fractions with remainders, the computed D/# value should be incremented, in order to produce proper initial rollover behavior.\" The table shows it applied: 1/3 is $2AAA_AAAA+1 and 1/5 is $1999_9999+1, while 1/2, 1/4 and 1/8 carry no increment."
+  formula: "D = the wanted fraction of the system clock * $8000_0000. When the fraction leaves a remainder, add 1 to D so that the first NCO rollover comes out right: 1/3 is $2AAA_AAAA+1 and 1/5 is $1999_9999+1, while 1/2, 1/4 and 1/8 need no increment."
   note: "The NCO is phase = (phase & $7FFF_FFFF) + frequency."
   values: "The multiplier table for 1 to 1/8 of the system clock is in architecture/streamer/nco-timing.yaml (common_values)."
   cog_start_default: "$8000_0000, the 1:1 multiplier, is the default value on cog start."
+
+sources:
+  - "description (SETQ before XINIT/XZERO/XCONT): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER; (a change takes effect on a running command): EF-325; (values above $8000_0000): EF-329"
 
 related_instructions:
   - XINIT: Issue streamer command immediately, zeroing phase

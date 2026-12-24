@@ -1,7 +1,6 @@
 method: FLOAT
 type: method
 category: Conversion
-# Source: pnut-ts Floating-Point-Usage-Guide.md
 
 description: |
   Convert an integer value to IEEE-754 single-precision floating-point.
@@ -37,9 +36,14 @@ examples:
 
 notes:
   - "Floats and integers both occupy 32 bits (LONG)"
-  - "Float operators (+., -., etc.) expect float operands"
+  - "The integer is taken as signed (bit 31 is the sign)"
+  - "Single precision keeps 24 significant bits, so an integer larger than 2^24 in size may not convert exactly"
+  - "In PUB/PRI code use the float operators on float values (+. -. *. /. <. >. ==. and -. to negate); the plain operators treat the bits as integers. A constant may be written with a plain minus (-1.5)"
   - "Mixed integer/float operations require explicit conversion"
-  - "Conversion has computational overhead - avoid in tight loops"
+
+sources:
+  - "conversion: Parallax Propeller 2 Spin2 Language Documentation v55, Operators (FLOAT)"
+  - "float operators and negative constants: Parallax Propeller 2 Spin2 Language Documentation v55, Operators and version history (v35s); signed conversion: Parallax Spin2 Interpreter v55 (2026.05.07), float_"
 
 anti_patterns:
   unnecessary_conversion:

@@ -9,7 +9,7 @@ blocks:
     spin2_version: 45
     assumes: [value1, value2]
   - at: examples[1].code
-    fp: "77c347e09b9e7286"
+    fp: "839b8c2f58df28cd"
     compile: fragment
     wrap: spin2-method
     spin2_version: 45

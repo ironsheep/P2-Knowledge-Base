@@ -10,11 +10,11 @@ aliases:
   - pluggable method
 
 description: |
-  Method pointers are 32-bit values that hold the address of a method, enabling 
-  indirect (dynamic) method calls. They provide powerful capabilities for callbacks,
-  dispatch tables, polymorphism, and decoupling callers from specific methods.
+  A method pointer is a 32-bit value that identifies a method and the object instance
+  it belongs to, so the method can be called indirectly: callbacks, dispatch tables,
+  and drivers that take the method to use as a parameter.
   
-  CRITICAL: A method pointer is a LONG value and must be stored in a LONG variable.
+  Store it in a LONG variable.
 
 variable_requirements:
   valid_declarations:
@@ -36,7 +36,7 @@ getting_method_addresses:
     
   child_object_method:
     syntax: "@obj.MethodName"
-    description: "Address of method in child object"
+    description: "Address of a PUB method in a child object (a PRI method is not reachable)"
     example: "outputMethod := @serial.tx"
     
   indexed_object_method:
@@ -153,6 +153,8 @@ examples:
       ' Inject a SPECIFIC shared-bus instance into each leaf.
       ' One compiled image, N VAR instances (one per bus); a method pointer
       ' encodes the target's VAR base, so each leaf addresses its OWN bus.
+      CON
+        NBUS = 2                           ' number of buses
       OBJ
         pca[NBUS] : "pca9685_var"          ' one VAR instance per bus
       VAR
@@ -166,6 +168,8 @@ examples:
     
   - code: |
       PUB TransformArray(pArray, count, transformFunc) | i, value
+        if count < 1
+          return                             ' REPEAT 0 TO -1 would count down
         repeat i from 0 to count - 1
           value := LONG[pArray][i]
           LONG[pArray][i] := transformFunc(value):1
@@ -180,6 +184,8 @@ examples:
     
   - code: |
       PUB SortArray(pArray, count, compareFunc) | i, j, temp, order
+        if count < 2
+          return                             ' nothing to sort
         repeat i from 0 to count - 2
           repeat j from i + 1 to count - 1
             order := compareFunc(LONG[pArray][i], LONG[pArray][j]):1
@@ -189,14 +195,15 @@ examples:
               LONG[pArray][j] := temp
               
       PRI CompareAscending(a, b) : result
-        result := a - b
+        result := a <=> b                 ' -1, 0 or 1; a - b overflows when a and b are far apart
     description: "Custom comparator for sorting"
 
 recv_send_as_pointers:
   description: |
     RECV and SEND are special built-in method pointers. Each is inherited from the
-    calling method and conveyed to all called methods, and each provides an efficient
-    input/output mechanism for data. They are assigned like method pointers.
+    calling method and conveyed to all called methods. They are assigned like method
+    pointers. An assignment lasts until the method that made it returns, so assign them
+    in the method that calls the users, not in a separate setup method.
   recv:
     syntax: "RECV := @InMethod"
     usage: "data := RECV()"
@@ -213,11 +220,12 @@ recv_send_as_pointers:
     OBJ
       serial : "serial_driver"
 
-    PUB setup()
-      RECV := @serial.rx
+    PUB main()
+      RECV := @serial.rx          ' assigned here, inherited by echo()
       SEND := @serial.tx
+      echo()
 
-    PUB echo() | c
+    PRI echo() | c
       c := RECV()
       SEND(c)
 

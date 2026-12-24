@@ -12,3 +12,13 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [pattern]
+  - at: examples[2]
+    fp: "8d9d7ea2d39d48bf"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [order]
+  - at: examples[3]
+    fp: "1161cd070eeeb3ad"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [tag]

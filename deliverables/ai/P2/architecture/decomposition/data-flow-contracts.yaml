@@ -1,6 +1,7 @@
 concept: data_flow_contracts
 title: "Force 2 — The Data-Flow Contract Between Objects (crossed with the Three Planes)"
 category: decomposition_reasoning
+source: "PHYSICS-grounded statements: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB (a single atomic operation per Hub Access Window, writing a value to one Hub RAM location), p.24, and COGS (no compiler-driven or operating system-driven splitting of tasks), p.14; P2 hardware verification, EF-389 and EF-417 (one board: hub long accesses that crossed a long boundary were seen split in two parts, aligned ones were not), EF-036 (index published after the fields: no torn records; before: torn), EF-037 (a one-long record is published in one store) and EF-038 (the seq/ack handshake is what keeps a second post from tearing the copy); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (16 semaphore bits with atomic read-modify-write operations), p.2; Parallax Propeller 2 Spin2 Language Documentation v55, VAR variables and DAT data (each packed in memory in the order declared; ALIGNL). PRINCIPLE, HEURISTIC, PATTERN and EXAMPLE text carries the layer's design guidance."
 
 summary: |
   The second primary decomposition force. Once Force 1 has scattered work across cogs,
@@ -10,11 +11,9 @@ summary: |
   decision, because the coupling you can tolerate determines where the seam goes and who
   depends on whom.
 
-  This entry carries the five force-fields and then crosses Force 2 with the THREE
-  PLANES (data / control / event): every inter-cog link is three relationships
-  superimposed, each with a different correct mechanism. It supersedes the blocking
-  mailbox toy (spin2_mailbox_communication) with a real treatment of contracts; the
-  redirect is wired at release.
+  Every inter-cog link is three relationships superimposed, the THREE PLANES (data /
+  control / event), each with a different correct mechanism. For mailbox code, see the
+  patterns listed under related.
 
 what_it_is:
   authority_tier: PRINCIPLE
@@ -22,39 +21,46 @@ what_it_is:
     The seam between two cogs IS the data-flow contract, made concrete as a mailbox
     object or a shared structure. The contract you choose determines the DIRECTION of
     dependency: a blocking call couples the caller to the callee's worst-case latency; a
-    latest-wins single-slot mailbox decouples them entirely (producer never waits,
-    consumer always sees the freshest value); a ring buffer decouples RATE while
-    preserving every sample; published telemetry makes the producer depend on no one
-    while any number of consumers read it lock-free. Choosing the contract draws the
-    object boundary.
+    latest-wins slot of ONE long decouples them (the producer overwrites without waiting,
+    the consumer reads the freshest value); a latest-wins slot of SEVERAL longs needs a
+    seq/ack handshake, so its producer keeps a new post until the last one has been copied;
+    a ring buffer decouples RATE and keeps every sample as long as it does not fill;
+    published telemetry makes the producer depend on no one while any number of
+    consumers read it lock-free. Choosing the contract draws the object boundary.
 
 why_on_p2:
   authority_tier: PHYSICS
   body: |
     [PHYSICS] The P2 has NO OS, no IPC layer, no message queue. Inter-cog coordination
     is whatever the programmer builds out of hub RAM, atomic single-long access, the 16
-    locks, and cog-attention signalling. [PHYSICS] A single-long hub read or write is
-    atomic — which is exactly what makes lock-free single-writer publishing correct.
+    locks, and cog-attention signalling. [PHYSICS] One read or one write of a
+    long-aligned hub long is atomic — which is what makes lock-free single-writer
+    publishing correct. Two limits:
+      - A long that crosses a hub long boundary is read or written in two parts. VAR and
+        DAT are both packed in declaration order, so a LONG declared after BYTEs or
+        WORDs can be misaligned: declare shared longs first, or put ALIGNL before them.
+      - A read-modify-write (x++, x |= mask) is a read and then a write. If two cogs do
+        it to the same long, one update can be lost: give the long one writer, or a lock.
 
     [PRINCIPLE] The absence of an imposed mechanism is a FEATURE: you choose the exact
     coupling your timing budget allows, with nothing forced on you. The right contract
     is dictated by what the consumer needs and what the producer can afford. An agent
     that internalizes "there is no free message queue — I am choosing the coupling"
-    designs the seam deliberately; one that reaches for a blocking call by habit throws
-    away the determinism the chip gave it.
+    designs the seam deliberately; one that reaches for a blocking call by habit ties the
+    fast cog's timing to the slow one's.
   grounding:
     - "No OS/IPC; hub + atomic-long + locks + cogatn — architecture/p2-architecture-mental-model.yaml (inter_cog_communication)"
-    - "Single-long hub R/W atomic (lock-free single-writer publish) — architecture/p2-architecture-mental-model.yaml (hub_ram)"
+    - "Aligned single-long hub R/W atomic (lock-free single-writer publish) — architecture/p2-architecture-mental-model.yaml (hub_ram); architecture/hub.yaml"
     - "16 locks — architecture/locks.yaml (total_locks)"
     - "Cog-attention event signalling — architecture/cog_attention.yaml"
 
 how_it_cuts:
   authority_tier: PRINCIPLE
   body: |
-    A real-time control loop cannot tolerate blocking, so its inbound seam MUST be a
-    non-blocking, latest-wins command channel — and that channel, with its publish
-    discipline, becomes a first-class part of the architecture rather than an
-    afterthought. The contract also names the dependency direction: with published
+    A real-time control loop cannot tolerate blocking, so its inbound seam must be one it
+    can poll without waiting — usually a latest-wins command channel — and that channel,
+    with its publish discipline, becomes a first-class part of the architecture rather
+    than an afterthought. The contract also names the dependency direction: with published
     telemetry the producer depends on no one and any number of consumers may read it
     lock-free. Choose the contract per seam; do not default the whole system to one
     mechanism.
@@ -65,26 +71,23 @@ three_planes:
   framing: |
     Decompose each inter-cog link (and each peripheral binding) into three planes and
     design each SEPARATELY. Building all three on one mechanism is the signature way to
-    use the chip badly. The planes rank by cost-of-getting-wrong; spend design care in
-    inverse order (event > control > data).
+    use the chip badly. Spend the most design care on the event plane, then control, then
+    data: the order of what a mistake costs.
   planes:
     - plane: "data plane"
       need: "Bulk, rate-defined movement; throughput, rate-matching, buffering, back-pressure."
       contract_choice: "Ring buffer when every sample matters; latest-wins slot when only the freshest does; the streamer/hub-FIFO for sustained bursts."
       p2_mechanism: "Streamer, hub FIFO, burst hub transfers, smart-pin serial/analog modes, LUT sharing."
-      theory: "Synchronous dataflow (buffer sizing); Kahn process networks (determinacy under jitter)."
       cost_if_wrong: "Wastes bandwidth — visible and recoverable."
     - plane: "control plane"
       need: "Commands and state; low-rate but correctness-critical — atomicity, ordering, who-may-write-what."
-      contract_choice: "Latest-wins command with seq/ack handshake; locks where a multi-long datum must update atomically; single-writer ownership of each shared long."
+      contract_choice: "Latest-wins command with seq/ack handshake; a lock, taken by the writer AND by every reader, where a multi-long datum must be seen as one unit; single-writer ownership of each shared long."
       p2_mechanism: "Hub mailboxes / parameter blocks, locks, shared state."
-      theory: "CSP rendezvous; domain-driven aggregates (a lock is a consistency boundary); connascence-of-meaning."
       cost_if_wrong: "Corrupts state — an intermittent race."
     - plane: "event plane"
       need: "Signalling and urgency; latency tiers, jitter, priority inversion."
-      contract_choice: "Published value + monotonically-bumped freshness counter the consumer edge-detects; cog-attention or the event system for true urgency; deliberate polling for the lazy case."
+      contract_choice: "Published value, then a freshness counter bumped after it; the consumer reads the count first, then the value, and compares the count with the last one it saw. Use this where acting twice on one event does no harm; put count and value in one aligned long where it would (act_once_event); cog-attention or the event system for true urgency; deliberate polling for the lazy case."
       p2_mechanism: "Lightweight attention signalling, the event system, interrupt levels, deliberate polling."
-      theory: "Real-time / rate-monotonic scheduling; the interrupt-versus-poll trade-off."
       cost_if_wrong: "Misses a deadline — silent until the field."
   conflation_smell: |
     Conflating planes is a concrete, catchable mistake: polling a hub flag (a control
@@ -92,36 +95,63 @@ three_planes:
     mailbox words (a control mechanism) instead of the streaming path. Naming the planes
     lets the agent catch its own error.
 
+# ----- an event that must be acted on once -----
+act_once_event:
+  authority_tier: PATTERN
+  body: |
+    With the value in one long and a freshness counter in another, a consumer can act twice
+    on one event: it reads the new value with the old count, then sees the new count. If
+    acting twice would be wrong, put the count and the value in one aligned long and store
+    it once. An event that arrives before the last one was read replaces it; if each event
+    must be acted on, use a ring buffer. Both cogs must use the same object instance; if
+    they cannot, put eventLong in DAT after ALIGNL.
+  snippet: |
+    VAR
+      LONG  eventLong                         ' count in the upper 24 bits, code in the low byte
+      LONG  lastEvent                         ' the consumer's copy
+
+    PUB publish(code)                         ' producer: the only writer; code is 1..255
+      eventLong := ((eventLong >> 8) + 1) << 8 | (code & $FF)
+
+    PUB poll() : code | e                     ' the one consumer: returns 0 if nothing new
+      e := eventLong                          ' one read: count and code always match
+      if e <> lastEvent
+        lastEvent := e
+        code := e & $FF
+
 # ----- a sixth contract: one producer, many consumers -----
 fan_out_publication:
   authority_tier: PRINCIPLE
   body: |
     A SIXTH contract, for one producer feeding MULTIPLE consumers from a shared buffer
-    pool: a refcounted frame pool with one typed FIFO per consumer, each consumer woken
-    (or polling) independently. This is the spine of any video / audio / sensor-fusion
-    pipeline on the P2 — the data-plane analogue of published telemetry, but for BULK
-    frames rather than single atomic longs. (Worked end to end in
-    p2kbArchWorkedDerivationStreamingPipeline.)
+    pool: a frame pool with one queue of frame pointers per consumer, each consumer woken
+    (or polling) independently. It suits video, audio and sensor-fusion pipelines — the
+    data-plane analogue of published telemetry, but for BULK frames rather than single
+    atomic longs. (Worked end to end in p2kbArchWorkedDerivationStreamingPipeline.)
   choice_rule: |
     Refcount (one frame, N consumers share it via pointer + refcount) when frames are
-    large and the consumer count will grow. Copy-and-commit (duplicate the frame into one
+    large or the consumer count will grow. Copy-and-commit (duplicate the frame into one
     slot per consumer) when frames are small or the pool can absorb N x depth and you
-    value commit/release simplicity. The cost is POOL SLOTS, not bandwidth.
+    value commit/release simplicity. Copying costs pool slots and the producer's time to
+    make each copy. A refcount is decremented by several cogs, and a decrement is a
+    read-modify-write, so guard the count with a lock.
   irreversibility:
     authority_tier: PRINCIPLE
     note: |
-      Some Force-2 contracts are cheap to change after ship (latest-wins <-> buffered);
-      this one is NOT. Introducing a refcount after the fact rewrites every commit, every
-      release, and every error-path bounds-check — it touches every seam. Decide refcount
-      vs copy at DERIVATION time, before the first consumer ships. This is an
-      irreversibility the other contracts do not carry.
+      Some Force-2 contracts are cheap to change later (latest-wins <-> buffered); this
+      one is NOT. Introducing a refcount after the fact touches every commit, every
+      release, and every error path that gives a frame back. Decide refcount vs copy at
+      DERIVATION time, before the first consumer is written.
   frame_pool_sizing:
     authority_tier: HEURISTIC
     note: |
-      Empirical anchor (field-observed, NOT a derived formula): pool depth >=
-      slowest-consumer-stall x producer-rate; and under copy-and-commit fan-out,
-      pool ~ consumers x FIFO_depth (e.g. ~32 slots for a 2-consumer design grows to
-      ~64 at 4 consumers). Refcount fan-out needs ~depth, independent of consumer count.
+      Start each consumer's queue depth at or above its longest stall x the rate frames
+      are queued to it. Under copy-and-commit the pool needs the SUM of the queue depths.
+      Under refcount it needs about the LARGEST one only if every queue takes every frame;
+      with queues decimated at different rates few frames are shared, so size for the SUM.
+      Add the frames being filled and the frames each consumer is holding. Escape: a
+      consumer that may lose frames needs only a shallow queue — drop or skip to the
+      newest instead of sizing for its worst stall.
 
 example:
   authority_tier: EXAMPLE
@@ -134,35 +164,46 @@ example:
     a seq/ack handshake. The writer fills the argument slots FIRST and bumps a sequence
     counter LAST (the publish); the reader acts when seq != ack, copies the command and
     its arguments, then writes ack := seq; the writer posts again only when ack == seq.
+    The orchestrator never waits in a closed loop for ack: if ack is behind seq it keeps
+    the command (a newer one replaces it), carries on with its loop, and tries again next
+    pass. Otherwise a hung motion cog would hang it too, liveness check included.
     Bump-last stops a read before the first publish; the handshake is what stops a second
     post overwriting the slot mid-read, so it is load-bearing and needs no lock.
 
     Motion-cog -> anyone (DATA/telemetry): lock-free published telemetry. Attitude,
-    battery, mode, and per-leg angles sit in hub longs that any cog reads without a lock,
-    because single-long reads are atomic and there is exactly ONE writer.
+    battery, mode, per-leg angles and a heartbeat count sit in aligned hub longs that any
+    cog reads without a lock, because each long is atomic and has exactly ONE writer. Each long is whole,
+    but two longs read one after the other may come from different updates; values that
+    must match need a lock or a handshake.
 
-    Inbound events (EVENT plane): a finished ultrasonic ping or a recognized voice word
-    is published as a value plus a monotonically-bumped freshness counter the consumer
-    edge-detects. No blocking anywhere: the 50 Hz loop never waits on the orchestrator
-    and the orchestrator never waits on a device.
+    Inbound events (EVENT plane): a finished ultrasonic ping is published as a value, then
+    a freshness counter bumped after it; the consumer reads the count first, then the
+    value. Two longs are enough here, because using one range twice does no harm. A
+    recognized voice word must be acted on once, so its code and count share one long
+    (act_once_event). The 50 Hz loop never waits on the orchestrator, and the orchestrator
+    never waits on a device or on the motion cog.
 
 failure_if_ignored:
   authority_tier: PRINCIPLE
   body: |
     Two failure modes. First, blocking calls between cogs that quietly serialize a
     system that was supposed to be parallel — the fast loop ends up waiting on the slow
-    one, and the determinism the P2 gave you for free is thrown away. Second, shared
-    multi-long structures written by one cog and read mid-update by another with no
-    atomicity discipline, producing torn reads that look like glitches. The fix for the
-    second is structural: publish via a single atomic long, or guard the multi-long
-    update with a lock and bump a sequence counter last.
+    one. Second, shared multi-long structures written by one cog and read mid-update by
+    another with no atomicity discipline, producing torn reads that look like glitches.
+    The fix for the second is structural. Pick one:
+      - pack the datum into one aligned long and store it once;
+      - hold a lock around the whole update and around every read of it;
+      - use a seq/ack handshake: bump seq after the last field, and do not write again
+        until the reader has copied the fields and set ack.
 
 related:
   - architecture/p2-architecture-mental-model.yaml
+  - architecture/hub.yaml
   - architecture/locks.yaml
   - architecture/cog_attention.yaml
   - architecture/fifo.yaml
   - architecture/streamer/overview.yaml
+  - language/spin2/patterns/implementation/spin2_latest_wins_mailbox.yaml
   - language/spin2/patterns/implementation/spin2_mailbox_communication.yaml
   - language/spin2/patterns/implementation/spin2_buffer_management.yaml
   - language/spin2/patterns/implementation/spin2_shared_memory.yaml
@@ -175,7 +216,7 @@ see_also:
   - "Where this force runs in the routine (step 6 — draw the seams): p2kbArchFirstContactProcedure"
   - "Force 1 — the cog cuts that create the seams: p2kbArchResourceOwnership"
   - "Force 3 — rate decoupling across a seam: p2kbArchRateAdaptation"
-  - "Judging a seam (coupling, connascence, back-pressure): p2kbArchEvaluationVocabulary"
+  - "Judging a seam (coupling, connascence, what crosses it): p2kbArchEvaluationVocabulary"
   - "P2 architecture orientation: p2kbArchP2ArchitectureMentalModel"
   - "The streaming worked derivation whose spine is the fan-out publication contract: p2kbArchWorkedDerivationStreamingPipeline"
 

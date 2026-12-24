@@ -9,7 +9,7 @@ description: |
   features.
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, SPECTRO Display"
 documentation_level: comprehensive
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, SPECTRO Display (color modes, TRACE); behaviours beyond that documentation are PNut display-host behaviour; examples compile-verified with pnut-ts"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, SPECTRO Display and Packed-Data Modes; PNut DebugDisplayUnit SPECTRO_Configure, SPECTRO_Update, SetTrace and StepTrace; EF-043; EF-047; EF-049; EF-051"
 
 aliases:
   - spectrogram
@@ -22,51 +22,51 @@ syntax:
   update: "DEBUG(`MySpectro <sample longs / directives>)   ' reference the window by name"
 
 configuration_directives:
-  note: "Accepted in SPECTRO_Configure (window creation)."
+  note: "Accepted at window creation."
   TITLE: "TITLE 'string' -- window title. Default caption is '<name> - SPECTRO', not a bare type name."
   string_quoting: "Display-command text (TITLE/SAVE/etc.) uses SINGLE quotes '...'; double quotes are silently ignored at runtime, no compile error. See language/spin2/statements/debug.yaml string_quoting."
-  POS: "POS left top -- OPTIONAL window screen offset. Omit POS and the DEBUG display HOST places the window -- and WHERE it places it is TOOL-DEPENDENT, not a P2 behavior: some hosts auto-arrange windows so they do not overlap, others stack every window at the same origin (so all but one are hidden). Neither is guaranteed. Supply POS explicitly whenever the layout matters (i.e. any multi-window program)."
-  SAMPLES: "SAMPLES n {first last} -- n = FFT size, clamped 4..2048 and snapped to a power of two (default 512); any in-range value is accepted and rounded, you need not pass an exact power of two. Optional first/last select a displayed bin range over the snapped size: first 0..n/2-2, last first+1..n/2-1."
-  DEPTH: "DEPTH n -- number of time-history lines, 1..2048 (the spectrogram's time depth)"
-  MAG: "MAG n -- magnitude multiplier 2^n, 0..11 (default 0)"
-  RANGE: "RANGE n -- full-scale magnitude, 1..$7FFFFFFF (default $7FFFFFFF)"
+  POS: "POS left top -- optional window screen offset. Without POS the host places the window: PNut opens every such window at its display origin, so successive windows overlap; pnut-term-ts tiles such windows so they do not overlap."
+  SAMPLES: "SAMPLES n {first last} -- n = FFT size, a power of two 4..2048 (default 512); another value is truncated down to a power of two. Optional first and last select the displayed bins: first 0..n/2-2 (default 0), last first+1..n/2-1 (default n/2-1)."
+  DEPTH: "DEPTH n -- number of FFT results (time-history lines) displayed, 1..2048 (default 256)"
+  MAG: "MAG n -- magnification 2^n, 0..11 (default 0)"
+  RANGE: "RANGE n -- power level at which pixel brightness saturates, 1..$7FFFFFFF (default $7FFFFFFF). At the default, ordinary samples give a nearly black picture, so set RANGE to about your samples' peak amplitude."
   RATE: "RATE n -- samples per display update, 1..2048 (default SAMPLES/8)"
-  TRACE: "TRACE n -- 0..15 bitfield: bits 0-2 = scroll direction (0..7), bit 3 = scroll enable (default $F). This is the scroll-direction / static control."
-  DOTSIZE: "DOTSIZE x {y} -- cell size in pixels, each 1..16 (default 1,1)"
-  color_mode: "Color mode keyword -- RESTRICTED to LUMA8, LUMA8W, LUMA8X, HSV16, HSV16W, HSV16X only (default LUMA8X). The other display windows' LUT/RGB/HSV8 modes are REJECTED by SPECTRO."
+  TRACE: "TRACE n -- where each spectrum is drawn, 0..15 (default 15). Each spectrum is one line, drawn from the lowest displayed bin to the highest. Rows from the top: 0 = left to right, 1 = right to left. Rows from the bottom: 2 = left to right, 3 = right to left. Columns from the left: 4 = top to bottom, 5 = bottom to top. Columns from the right: 6 = top to bottom, 7 = bottom to top. After the last line, 0..7 start again at the first. Add 8 to scroll: every spectrum is drawn at the starting edge, and after each one the picture moves one cell away from it (8, 9 down; 10, 11 up; 12, 13 right; 14, 15 left). The default 15 draws the newest spectrum at the right edge, low frequencies at the bottom, and moves older ones left."
+  DOTSIZE: "DOTSIZE x {y} -- cell size in pixels, each 1..16 (default 1,1; y copies x)"
+  color_mode: "LUMA8, LUMA8W or LUMA8X {color}, or HSV16, HSV16W or HSV16X {phase} (default LUMA8X ORANGE). color is one of ORANGE BLUE GREEN CYAN RED MAGENTA YELLOW GRAY; phase is a 0..255 phase-coloring offset. The LUT, RGB, RGBI and HSV8 modes are not accepted."
   LOGSCALE: "LOGSCALE -- log-magnitude intensity"
   HIDEXY: "HIDEXY -- suppress the on-screen cursor readout (PC_MOUSE still reports)"
-  packed: "Packing mode LONGS_1BIT..BYTES_4BIT (12 modes) -- sub-samples packed per transmitted long/word/byte"
+  packed: "Packing mode {ALT} {SIGNED} -- LONGS_1BIT, LONGS_2BIT, LONGS_4BIT, LONGS_8BIT, LONGS_16BIT, WORDS_1BIT, WORDS_2BIT, WORDS_4BIT, WORDS_8BIT, BYTES_1BIT, BYTES_2BIT or BYTES_4BIT. Each transmitted value is unpacked into sub-samples, low bits first. ALT reverses the order of the bit, double-bit or nibble fields within each byte and has no effect in the _8BIT and _16BIT modes; SIGNED sign-extends each sub-sample (needed for packed negative values). Without a packing mode each transmitted long is one full 32-bit sample."
 
 display_directives:
-  note: "Accepted in SPECTRO_Update (streaming to the named window)."
-  numeric_data: "Sample longs (unpacked per the packing mode). An FFT line is drawn when the SAMPLES buffer fills and RATE cycles elapse."
+  note: "Accepted when streaming to the named window."
+  numeric_data: "Sample values of one signal. Once SAMPLES samples have been received, a new FFT line is drawn every RATE samples."
   CLEAR: "CLEAR -- clear the bitmap and reset sample/rate counters and trace position"
-  SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. The filename is REQUIRED and must be LAST: a bare SAVE writes NOTHING (silently), and a keyword placed after SAVE is consumed and discarded."
-  CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. It is a COMMAND ONLY (takes no arguments), accepts MORE THAN ONE window name in a message, and is UPDATE-FIRST/CLOSE-SECOND: the rest of the message executes before the close, so `Win SAVE 'shot' CLOSE saves and THEN closes. Distinct from ending the whole DEBUG session via DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
-  PC_KEY: "`PC_KEY(@key) -- REQUIRES ITS OWN BACKTICK inside the display message; transmit the latched keypress LONG to the P2 (see language/spin2/debug-commands/pc_key.yaml)"
-  PC_MOUSE: "`PC_MOUSE(@buf7) -- REQUIRES ITS OWN BACKTICK inside the display message; transmit the mouse position+buttons LONG pair to the P2 (see language/spin2/debug-commands/pc_mouse.yaml)"
+  SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. The filename is required: a bare SAVE writes nothing, and a keyword in its place is discarded. SAVE 'filename' writes the picture without the DOTSIZE magnification."
+  CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. CLOSE takes no arguments, is accepted only as a command to an existing window, accepts more than one window name in a message, and runs after the rest of the message: `Win SAVE 'shot' CLOSE saves and then closes. Ending the whole DEBUG session is DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
+  PC_KEY: "`PC_KEY(@key) -- carries its own backtick inside the display message; transmit the latched keypress LONG to the P2. Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_key.yaml)"
+  PC_MOUSE: "`PC_MOUSE(@buf7) -- carries its own backtick inside the display message; writes SEVEN longs at buf7 (x, y, wheel delta, left, middle and right button, pixel colour). Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_mouse.yaml)"
 
 axes:
-  note: "Axis assignment is TRACE-dependent, NOT fixed."
-  default: "Default trace $F: TIME on X (the display scrolls horizontally), FREQUENCY on Y. The width/height swap fires only when (vTrace AND $4) = 0 -- i.e. ONLY traces 0-3 put frequency on X. Traces 4-15, which include the default $F, do NOT swap."
-  horizontal_traces: "Traces 0-3 swap width/height so time runs horizontally."
+  note: "The axes depend on TRACE."
+  time_on_x: "Bit 2 of TRACE set (4-7 and 12-15, including the default 15): time on X, frequency on Y; the window is DEPTH cells wide and one cell per displayed bin high."
+  frequency_on_x: "Bit 2 of TRACE clear (0-3 and 8-11): frequency on X, time on Y; the window is one cell per displayed bin wide and DEPTH cells high."
 
 input:
   model: "Shared form-level input model (identical across all nine DEBUG display windows)."
   PC_KEY: "Universal -- see language/spin2/debug-commands/pc_key.yaml"
-  PC_MOUSE: "Cursor readout is x = pixel/DOTSIZE, y = pixel/DOTSIZEy (top-origin on screen). GOTCHA: the PC_MOUSE WIRE value is Y-inverted (bottom-origin) vs the on-screen readout. See language/spin2/debug-commands/pc_mouse.yaml"
+  PC_MOUSE: "xpos and ypos are cells (pixel/DOTSIZE), with ypos counted up from the bottom, the reverse of the on-screen readout. See language/spin2/debug-commands/pc_mouse.yaml"
 
 examples:
   - code: |
-      ' Vertical-scroll spectrogram, 512-point FFT, LUMA8X intensity
-      DEBUG(`SPECTRO Voice SAMPLES 512 DEPTH 256 TRACE $F LUMA8X)
+      ' Scrolling spectrogram, time on X, 512-point FFT, brightest at amplitude 1000
+      DEBUG(`SPECTRO Voice SAMPLES 512 DEPTH 256 RANGE 1000 TRACE 15 LUMA8X GREEN)
       REPEAT
         DEBUG(`Voice `(sample))
-    description: "Scrolling spectrogram with restricted LUMA8X color mode"
+    description: "Scrolling spectrogram, black to green to white (LUMA8X GREEN)"
   - code: |
-      ' Log-magnitude spectrogram with a wider cell
-      DEBUG(`SPECTRO RF SAMPLES 1024 LOGSCALE DOTSIZE 2 HSV16X)
+      ' Log-magnitude spectrogram, lowest 256 bins, 2x2-pixel cells: 512 pixels high
+      DEBUG(`SPECTRO RF SAMPLES 1024 0 255 RANGE 1000 LOGSCALE DOTSIZE 2 HSV16X)
       REPEAT
         DEBUG(`RF `(rf))
     description: "Log-scale spectrogram, HSV16X color mode"
@@ -75,12 +75,12 @@ not_supported:
   - "No named color maps (Heat/Cool/Rainbow/Grayscale/High-contrast) -- only the restricted LUMA8/LUMA8W/LUMA8X and HSV16/HSV16W/HSV16X intensity modes exist."
   - "No persistence / accumulate mode."
   - "No time-frequency cursors."
-  - "No frequency-tracking, harmonic-ID, event-detection, or pattern-recognition features (these are application narrative, not compiler features)."
+  - "No frequency-tracking, harmonic-ID, event-detection, or pattern-recognition features."
   - "SPECTRO rejects the LUT/RGB/HSV8 color modes the other windows accept."
 
 notes:
-  - "Axes depend on TRACE (default $F = TIME on X / FREQUENCY on Y); they are not fixed. Only traces 0-3 swap frequency onto X."
-  - "Scroll direction and static-vs-scroll are set by the TRACE bitfield (bits 0-2 direction, bit 3 enable)."
+  - "The axes depend on TRACE: the default 15 puts time on X and frequency on Y; traces 0-3 and 8-11 put frequency on X."
+  - "TRACE 0..7 set the edge and direction in which spectra are drawn; adding 8 makes the picture scroll."
   - "DEPTH sets how many time-history lines are retained."
 
 related:

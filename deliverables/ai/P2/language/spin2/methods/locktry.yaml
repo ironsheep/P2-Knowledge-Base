@@ -12,7 +12,7 @@ parameters:
     description: "Lock ID to try capturing (0..15)"
 returns:
   type: "integer"
-  description: "Non-zero (TRUE) if lock captured, zero (FALSE) if already taken"
+  description: "-1 (TRUE) if the lock was captured; 0 (FALSE) if another cog holds it or the lock is not allocated"
 
 examples:
   - description: "Non-blocking lock attempt"
@@ -34,9 +34,11 @@ examples:
 
   - description: "Lock with timeout"
     code: |
-      timeout := GETCT() + CLKFREQ                              ' 1 second timeout
-      REPEAT UNTIL LOCKTRY(lock_id) OR (GETCT() - timeout) > 0  ' wrap-aware compare
-      if NOT LOCKTRY(lock_id)
+      deadline := GETCT() + CLKFREQ                ' 1 second timeout
+      REPEAT
+        got := LOCKTRY(lock_id)                    ' take once, keep the answer
+      UNTIL got OR (GETCT() - deadline) > 0        ' wrap-aware compare
+      if NOT got
         ' Timeout - couldn't get lock
         ABORT
       ' Got lock - continue
@@ -47,7 +49,8 @@ examples:
 
   - description: "Complete critical section pattern"
     code: |
-      PUB increment_counter() | acquired
+      PUB increment_counter()
+        ' counter_lock holds a lock number from LOCKNEW
         ' Spin until lock acquired
         REPEAT UNTIL LOCKTRY(counter_lock)
 
@@ -58,37 +61,6 @@ examples:
         LOCKREL(counter_lock)
 
 anti_patterns:
-  - anti_pattern: "deadlock_lock_ordering"
-    severity: "system_hang"
-    description: "Different COGs acquiring locks in different orders causes deadlock"
-    wrong: |
-      ' COG1 gets A then B
-      PRI cog1()
-        REPEAT UNTIL LOCKTRY(lock_a)
-        REPEAT UNTIL LOCKTRY(lock_b)   ' May deadlock here!
-        ' ...
-        LOCKREL(lock_b)
-        LOCKREL(lock_a)
-
-      ' COG2 gets B then A - DEADLOCK RISK!
-      PRI cog2()
-        REPEAT UNTIL LOCKTRY(lock_b)
-        REPEAT UNTIL LOCKTRY(lock_a)   ' COG1 holds A, waiting for B
-        ' ...                          ' COG2 holds B, waiting for A
-    correct: |
-      ' ALWAYS acquire locks in the SAME ORDER (e.g., ascending by lock ID)
-      PRI cog1()
-        REPEAT UNTIL LOCKTRY(lock_a)   ' A first
-        REPEAT UNTIL LOCKTRY(lock_b)   ' B second
-        ' ...
-        LOCKREL(lock_b)
-        LOCKREL(lock_a)
-
-      PRI cog2()
-        REPEAT UNTIL LOCKTRY(lock_a)   ' A first (same as cog1)
-        REPEAT UNTIL LOCKTRY(lock_b)   ' B second
-        ' ...
-
   - anti_pattern: "missing_lockrel"
     severity: "lock_starvation"
     description: "Not releasing lock after acquiring it starves other COGs"
@@ -137,6 +109,13 @@ anti_patterns:
         long counter
         long counter_lock
 
+      PUB start() : ok                 ' call once: each call allocates another lock
+        counter_lock := LOCKNEW()
+        if counter_lock < 0            ' no lock free
+          RETURN FALSE
+        ' start the workers here, after the lock exists
+        ok := TRUE
+
       PRI worker1()
         REPEAT
           REPEAT UNTIL LOCKTRY(counter_lock)
@@ -145,9 +124,8 @@ anti_patterns:
 
 best_practices:
   - "Always release lock on ALL code paths (including errors)"
-  - "Acquire multiple locks in consistent order to prevent deadlock"
+  - "Take a lock once and release it once; do not count on a nested take by the holder"
   - "Hold locks for minimum time (reduce contention)"
-  - "Consider timeout to detect deadlocks"
   - "Document lock/resource relationships"
 
 notes:
@@ -156,14 +134,20 @@ notes:
   - "If successful, calling COG owns the lock"
   - "Must call LOCKREL to release when done"
   - "Use REPEAT UNTIL LOCKTRY() for blocking behavior"
-  - "Lock must be allocated with LOCKNEW first"
-  - "Hardware ensures atomic test-and-set"
+  - "Lock must be allocated with LOCKNEW first: a lock that is not allocated is never captured, so a loop waiting on it does not end"
+  - "A held lock is also released when its holding cog is stopped by COGSTOP or restarted by COGINIT, or when LOCKRET is executed for it"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Method-call clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
   underlying_pasm: "LOCKTRY"
-  underlying_pasm_timing: "2 clocks (range 2...9, +2 if WC; per language/spin2/methods/locktry.yaml encoding)"
+  underlying_pasm_timing: "2...9 clocks in cog or LUT execution, +2 with a result"
+
+sources:
+  - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2: LOCKTRY runs locktry x wc then muxc x,_FFFFFFFF)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS (not taken when another cog holds it or it is not allocated; released by the holder's LOCKREL, COGSTOP, COGINIT or LOCKRET)"
+  - "P2 Instructions v35 - Rev B/C Silicon, LOCKTRY row"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 
 related:

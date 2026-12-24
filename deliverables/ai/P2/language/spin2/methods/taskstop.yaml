@@ -35,7 +35,7 @@ examples:
     description: "Task self-termination"
   - code: |
       {Spin2_v47}                              ' REQUIRED directive
-      PUB shutdown_all_tasks() | task_id
+      PUB shutdown_all_tasks() | task_id        ' call this from task 0
         repeat task_id from 1 to 31
           if TASKCHK(task_id)
             TASKSTOP(task_id)
@@ -45,18 +45,22 @@ notes:
   - "Immediately terminates the task"
   - "Task's stack space can be reused"
   - "THISTASK (-1) stops current task"
-  - "Main task (ID 0) typically shouldn't stop"
+  - "When no task remains, the cog is stopped and freed; returning from a task's top-level method is the same as TASKSTOP(-1)"
   - "No cleanup - task stops immediately"
   - "Task ID becomes available for reuse"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, TASKS v47 (TASKSTOP; no remaining tasks stops the cog; top-level returns are TASKSTOP(-1))"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 related:
-  - TASKSPIN
-  - TASKHALT
-  - TASKCONT
-  - TASKCHK
+  - language/spin2/methods/taskspin.yaml
+  - language/spin2/methods/taskhalt.yaml
+  - language/spin2/methods/taskcont.yaml
+  - language/spin2/methods/taskchk.yaml
 see_also:
   - "Task termination"
   - "Task management"

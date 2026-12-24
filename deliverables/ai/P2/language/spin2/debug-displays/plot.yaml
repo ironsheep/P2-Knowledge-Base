@@ -8,7 +8,7 @@ description: |
   capable of the nine DEBUG display windows.
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, PLOT Display"
 documentation_level: comprehensive
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, PLOT Display; behaviours beyond that documentation are PNut display-host behaviour; examples compile-verified with pnut-ts"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays and PLOT Display; PNut DebugDisplayUnit PLOT_Configure, PLOT_Update, AngleTextOut, SendMousePos and KeySave; EF-028; EF-031; EF-032; EF-043; EF-047; EF-048; EF-049; EF-051; EF-061"
 
 aliases:
   - plot
@@ -28,60 +28,62 @@ syntax:
   update: "DEBUG(`MyPlot <drawing directives>)   ' subsequent messages reference the window by name"
 
 configuration_directives:
-  note: "Accepted in PLOT_Configure (window creation)."
+  note: "Accepted at window creation. Send every other directive after the window exists."
   TITLE: "TITLE 'string' -- window title. Default caption is '<name> - PLOT', not a bare type name."
   string_quoting: "Display-command text (TITLE/SAVE/etc.) uses SINGLE quotes '...'; double quotes are silently ignored at runtime, no compile error. See language/spin2/statements/debug.yaml string_quoting."
-  POS: "POS left top -- OPTIONAL window screen offset. Omit POS and the DEBUG display HOST places the window -- and WHERE it places it is TOOL-DEPENDENT, not a P2 behavior: some hosts auto-arrange windows so they do not overlap, others stack every window at the same origin (so all but one are hidden). Neither is guaranteed. Supply POS explicitly whenever the layout matters (i.e. any multi-window program)."
+  POS: "POS left top -- optional window screen offset. Without POS the host places the window: PNut opens every such window at its display origin, so successive windows overlap; pnut-term-ts tiles such windows so they do not overlap."
   SIZE: "SIZE width height -- canvas size in pixels, each 32..2048 (default 256x256)"
   DOTSIZE: "DOTSIZE x {y} -- pixel scale, each axis 1..256 (default 1x1; y copies x if omitted); also the divisor applied to reported PC_MOUSE cursor coordinates"
-  color_mode: "One of LUT1 LUT2 LUT4 LUT8 LUMA8/8W/8X HSV8/8W/8X RGBI8/8W/8X RGB8 HSV16/16W/16X RGB16 RGB24 -- how packed numeric data maps to pixels"
-  LUTCOLORS: "LUTCOLORS rgb24... -- palette for LUT color modes (up to 256 longs; supply as many as the LUT mode uses)"
-  BACKCOLOR: "BACKCOLOR color -- background color (default Black)"
-  UPDATE: "UPDATE -- enable buffered/manual-refresh mode (drawing accumulates in Bitmap[0], shown only on an explicit UPDATE directive)"
+  color_mode: "One of LUT1 LUT2 LUT4 LUT8 LUMA8/8W/8X HSV8/8W/8X RGBI8/8W/8X RGB8 HSV16/16W/16X RGB16 RGB24 (default RGB24) -- how a numeric COLOR or BACKCOLOR value is read"
+  LUTCOLORS: "LUTCOLORS rgb24... -- palette for the LUT color modes (up to 256 RGB24 values; supply as many as the LUT mode uses)"
+  BACKCOLOR: "BACKCOLOR color -- background color (default BLACK)"
+  UPDATE: "UPDATE -- enable buffered mode: drawing accumulates off-screen and is shown only on an UPDATE command"
   HIDEXY: "HIDEXY -- suppress the on-screen measurement-cursor readout (does NOT disable PC_MOUSE reporting)"
 
 display_directives:
-  note: "Accepted in PLOT_Update. PLOT consumes essentially no bare numeric stream -- all geometry comes from these directives."
+  note: "Accepted when streaming to the named window. PLOT takes no bare numeric data -- all drawing comes from these directives."
   color:
     color_mode: "Switch color mode mid-stream (LUT1..RGB24)"
     LUTCOLORS: "Update the LUT palette (up to 256 longs)"
     BACKCOLOR: "Set background color"
-    COLOR: "COLOR (value | named {brightness}) -- a color value OR a named color BLACK WHITE ORANGE BLUE GREEN CYAN RED MAGENTA YELLOW GRAY (named colors except BLACK/WHITE accept an optional 0-15 brightness nibble). A numeric value is read through the current color mode, which is RGB24 by default, so a raw $RRGGBB works as written. The default draw color is cyan ($00FFFF). A COLOR issued immediately before a TEXT directive also sets the text color."
-    OPACITY: "OPACITY n -- alpha for subsequent drawing, 0..255 (default 255). NOT a saturating clamp: the value is truncated to a byte on store, so it WRAPS mod 256. OPACITY 256 -> 0 = FULLY TRANSPARENT (reaching past the top of the range for 'more opaque' makes everything you draw next invisible); OPACITY 300 -> 44. The most opaque value is 255. (This wrap is a property of the OPACITY directive; the inline opacity argument on DOT/LINE/shape directives takes a different parse path -- do not assume the same behavior there.)"
-    PRECISE: "PRECISE -- toggle sub-pixel coordinates (8.8 fixed-point, coords shifted <<8). Disabled (OFF) by default; each PRECISE toggles it."
-    LINESIZE: "LINESIZE n -- stroke width for subsequent strokes"
+    COLOR: "COLOR (value | named {brightness}) -- a color value OR a named color BLACK WHITE ORANGE BLUE GREEN CYAN RED MAGENTA YELLOW GRAY (named colors except BLACK/WHITE accept an optional 0-15 brightness, default 8). The color name alone also works, without COLOR. A numeric value is read through the current color mode, which is RGB24 by default, so a raw $RRGGBB works as written. The default draw color is cyan. To color text, give the color immediately before TEXT."
+    OPACITY: "OPACITY n -- opacity of the dots, lines, shapes and sprites that follow, 0 (clear) to 255 (opaque, the default). TEXT and CROP ignore it. A larger value wraps modulo 256: OPACITY 256 is 0, and the dots, lines, shapes and sprites after it are invisible."
+    PRECISE: "PRECISE -- toggle precise mode, in which the line size and the x,y of DOT and LINE are in 256ths of a pixel. Off by default."
+    LINESIZE: "LINESIZE n -- line size in pixels for DOT and LINE (default 1)"
   geometry:
     ORIGIN: "ORIGIN {x y} -- set drawing origin (no args = use current position)"
     SET: "SET x y -- set the current pen position (polar-converted when POLAR is active)"
-    DOT: "DOT {linesize {opacity}} -- plot a dot at the current position (defaults to vLineSize / vOpacity); does NOT advance the current position"
-    LINE: "LINE x y {linesize {opacity}} -- line from current position to x,y; ADVANCES the current position to the destination"
-    CIRCLE: "CIRCLE width {linesize {opacity}} -- circle centered on the current position; linesize 0 = filled"
-    OVAL: "OVAL width height {linesize {opacity}} -- ellipse centered on the current position; linesize 0 = filled"
-    BOX: "BOX width height {linesize {opacity}} -- rectangle centered on the current position; linesize 0 = filled"
-    OBOX: "OBOX width height xradius yradius {linesize {opacity}} -- ROUNDED rectangle (corner radii xradius/yradius) centered on the current position; linesize 0 = filled"
+    DOT: "DOT {linesize {opacity}} -- plot a dot at the current position (defaults: the LINESIZE and OPACITY settings); the current position stays"
+    LINE: "LINE x y {linesize {opacity}} -- line from the current position to x,y (defaults: the LINESIZE and OPACITY settings); x,y becomes the current position"
+    CIRCLE: "CIRCLE diameter {linesize {opacity}} -- circle centered on the current position; linesize omitted or 0 = filled"
+    OVAL: "OVAL width height {linesize {opacity}} -- ellipse centered on the current position; linesize omitted or 0 = filled"
+    BOX: "BOX width height {linesize {opacity}} -- rectangle centered on the current position; linesize omitted or 0 = filled. The numbers are a size, not corner coordinates."
+    OBOX: "OBOX width height xradius yradius {linesize {opacity}} -- rounded rectangle (corner radii xradius/yradius) centered on the current position; linesize omitted or 0 = filled"
     POLAR: "POLAR {twopi {theta}} -- interpret subsequent coordinates as polar (rho, theta). twopi = full-circle units (default $100000000): 0 => +$100000000 (default, counter-clockwise winding), -1 => -$100000000 (reversed, clockwise winding) -- 0 and -1 are NOT equivalent; any other value is taken literally (e.g. 360 = degrees). Orientation: theta=0 points East (+x); positive twopi increases theta counter-clockwise, negative twopi clockwise. theta = angular offset (default 0)."
-    CARTESIAN: "CARTESIAN {flipy {flipx}} -- interpret coordinates as Cartesian; optional flipy/flipx (0 or 1) set the vDirY/vDirX axis-flip flags. DEFAULT ORIENTATION (both flags 0, the state at window creation): origin BOTTOM-LEFT, x increases RIGHTWARD and y increases UPWARD -- the mathematical convention, NOT the screen convention. flipy=1 selects Y-DOWN (screen-native, origin top-left); flipx=1 makes x increase leftward."
+    CARTESIAN: "CARTESIAN {flipy {flipx}} -- interpret coordinates as Cartesian; the default mode. With flipy and flipx 0 (the state at window creation) the origin is bottom-left, x increases rightward and y increases upward. flipy 1 makes y increase downward from the top-left (screen convention); flipx 1 makes x increase leftward."
   text:
     TEXT: "TEXT {size {style {angle}}} 'string' -- draw text at the current position; the optional inline size/style/angle override the current TEXTSIZE/TEXTSTYLE/TEXTANGLE for this string"
-    TEXTSIZE: "TEXTSIZE n -- label font point size (clamped 6..200)"
-    TEXTSTYLE: "TEXTSTYLE n -- style byte 0..255: weight bits0-1, italic bit2, underline bit3, horizontal-align bits4-5, vertical-align bits6-7. Align value->direction is per-axis: horizontal %10=right, %11=left; vertical %10=top, %11=bottom (%00/%01=center on both). Weight bits select a NOMINAL weight (0=thin, 1=normal, 2=bold, 3=heavy) that the DEBUG font does NOT render as a weight progression: $00 renders identically to the $01 default, and $02/$03 are not heavier (they render with slightly LESS ink, not more). Do not rely on the weight field to bolden text."
-    TEXTANGLE: "TEXTANGLE n -- text rotation (degrees 0..359 in Cartesian, or 0..twopi in polar)"
+    TEXTSIZE: "TEXTSIZE n -- text size, 6..200 (default 10)"
+    TEXTSTYLE: "TEXTSTYLE n -- style byte %YYXXUIWW (default %00000001). XX horizontal: %00 = centered on the current position, %10 = text starts at the position and runs right, %11 = text ends at the position. YY vertical: %00 = centered, %10 = text sits above the position (its bottom edge is there), %11 = text hangs below it (its top edge is there). U underline, I italic, WW weight (%00 light, %01 normal, %10 bold, %11 heavy); the DEBUG font does not get visibly heavier with WW, so do not rely on it for bold text. Viewers differ on which side they put %10 and %11 text, so use %00 where the layout must match in both PNut and pnut-term-ts."
+    TEXTANGLE: "TEXTANGLE n -- text rotation (default 0): degrees in Cartesian mode, twopi units in polar mode"
   bitmap_layers:
     LAYER: "LAYER n 'file.bmp' -- load a BMP into layer buffer n (n 1..8; the .bmp file must exist)"
-    CROP: "CROP layer (AUTO x y | left top width height {x y}) -- copy a region of a layer to the canvas (no args = full layer at 0,0)"
-    SPRITEDEF: "SPRITEDEF id xsize ysize pixels... colors... -- define a sprite: id 0..255; xsize,ysize 1..32 each; then xsize*ysize palette-index bytes (0..255); then the palette colors the pixel bytes reference (RGBA $AARRGGBB longs, up to 256 -- the parser reads colors until the message ends, so supply only as many as your indices use)"
-    SPRITE: "SPRITE id {orientation {scale {opacity}}} -- render a defined sprite at the current position: id 0..255; orientation 0..7 (default 0); scale 1..64 (default 1); opacity 0..255 (default current vOpacity)"
+    CROP: "CROP layer | CROP layer AUTO x y | CROP layer left top width height {x y} -- copy a layer to the canvas: the whole layer at the upper left corner, the whole layer at x y, or a region (to x y, or to its own left top when x y is omitted). CROP coordinates always run left-to-right and top-to-bottom, whatever ORIGIN, CARTESIAN or POLAR is set."
+    SPRITEDEF: "SPRITEDEF id xsize ysize pixels... colors... -- define a sprite: id 0..255; xsize,ysize 1..32 each; then xsize*ysize palette-index bytes (0..255), left-to-right then top-to-bottom; then the $AARRGGBB palette colors the pixels index (AA = alpha, $FF opaque), up to 256. Colors are read until the message ends, so send SPRITEDEF alone and supply only as many as your indices use. One message holds about 1,100 elements (keywords and numbers together), so a 32x32 sprite (1024 pixels) leaves room for about 70 colors."
+    SPRITE: "SPRITE id {orientation {scale {opacity}}} -- render a defined sprite with its upper-left corner at the current position; it extends right and down from there, even when y increases upward. id 0..255; scale 1..64 (default 1); opacity 0..255 (default: the OPACITY setting). orientation (default 0): 0 = as defined, 1 = mirrored left to right, 2 = flipped top to bottom, 3 = rotated 180 degrees, 4 = rows and columns exchanged, 5 = rotated 90 degrees counter-clockwise, 6 = rotated 90 degrees clockwise, 7 = rotated 180 degrees with rows and columns exchanged. In 4..7 the drawn width is ysize and the height is xsize."
   window:
     CLEAR: "CLEAR -- clear the canvas to the background color"
-    UPDATE: "UPDATE -- copy the accumulated buffer (Bitmap[0]) to screen (when in UPDATE mode)"
-    SAVE: "SAVE 'name' -- write the canvas to <name>.bmp; SAVE l t w h 'name' writes a desktop region; SAVE WINDOW 'name' writes the window region"
-    CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. It is a COMMAND ONLY (takes no arguments), accepts MORE THAN ONE window name in a message, and is UPDATE-FIRST/CLOSE-SECOND: the rest of the message executes before the close, so `Win SAVE 'shot' CLOSE saves and THEN closes. Distinct from ending the whole DEBUG session via DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
+    UPDATE: "UPDATE -- show the accumulated drawing (when in UPDATE mode)"
+    SAVE: "SAVE 'name' -- write the canvas to <name>.bmp, without the DOTSIZE magnification; SAVE l t w h 'name' writes a desktop region; SAVE WINDOW 'name' writes the window region. The filename is required: a bare SAVE writes nothing, and a keyword in its place is discarded. SAVE 'name' writes the frame currently shown, so in UPDATE mode send UPDATE first."
+    CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. CLOSE takes no arguments, is accepted only as a command to an existing window, accepts more than one window name in a message, and runs after the rest of the message: `Win SAVE 'shot' CLOSE saves and then closes. Ending the whole DEBUG session is DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
+    PC_KEY: "`PC_KEY(@key) -- carries its own backtick inside the display message; transmit the latched keypress LONG to the P2. Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_key.yaml)"
+    PC_MOUSE: "`PC_MOUSE(@buf7) -- carries its own backtick inside the display message; writes SEVEN longs at buf7 (x, y, wheel delta, left, middle and right button, pixel colour). Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_mouse.yaml)"
 
 input:
   model: "Shared form-level input model (identical across all nine DEBUG display windows)."
   PC_KEY: "Universal -- see language/spin2/debug-commands/pc_key.yaml"
   PC_MOUSE: "Universal -- see language/spin2/debug-commands/pc_mouse.yaml"
-  cursor_coordinate: "pixel / DOTSIZE, honoring CARTESIAN flip flags (vDirX/vDirY)"
+  cursor_coordinate: "pixel / DOTSIZE, following the CARTESIAN axis directions; ORIGIN is not subtracted. While y increases upward (flipy 0), ypos at DOTSIZE 1 is one higher than the y of the pixel under the pointer, so use ypos-1 in SET; at a larger DOTSIZE it is one higher only on the top screen line of a magnified pixel. With flipx 1 the same holds for xpos."
 
 examples:
   - code: |
@@ -114,8 +116,9 @@ examples:
   - code: |
       ' Buffered (manual-refresh) drawing: accumulate, then show on UPDATE
       DEBUG(`PLOT Buf SIZE 128 128 UPDATE)
-      DEBUG(`Buf CLEAR BOX 0 0 128 128 LINE 0 0 128 128)
-      DEBUG(`Buf UPDATE)                              ' now copy buffer to screen
+      DEBUG(`Buf CLEAR SET 64 64 BOX 100 100 2)        ' 100x100 outline centered on (64,64)
+      DEBUG(`Buf SET 14 14 LINE 114 114)               ' diagonal, corner to corner
+      DEBUG(`Buf UPDATE)                               ' now show the drawing
     description: "Buffered drawing with explicit UPDATE"
 
 not_supported:
@@ -125,11 +128,8 @@ not_supported:
 
 notes:
   - "PLOT is the only DEBUG window whose update phase is a full vector/raster drawing command set."
-  - "UPDATE in the config turns the window into buffered mode; drawing accumulates in Bitmap[0] and is copied to screen only on an explicit UPDATE directive."
-  - "Named colors other than BLACK/WHITE accept an optional 0-15 brightness nibble."
-  - "PRECISE controls 8.8 fixed-point sub-pixel coordinates (coords shifted <<8); it is a toggle and starts OFF (disabled by default)."
-  - "OBOX is a ROUNDED rectangle (xradius/yradius corners), not merely an outlined one; for all shapes linesize 0 draws filled."
-  - "LAYER/CROP/SPRITEDEF/SPRITE share PLOT's single PLOT_Update dispatch and current-position/opacity state -- they are not a separable subsystem and are documented here, not in a separate file."
+  - "UPDATE at creation selects buffered mode; drawing is shown only on an UPDATE command."
+  - "OBOX is a rounded rectangle, not an outlined one; every shape is filled unless a non-zero linesize is given."
 
 related:
   - language/spin2/statements/debug.yaml

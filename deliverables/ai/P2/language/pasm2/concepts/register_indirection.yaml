@@ -106,6 +106,7 @@ operational_details:
 
   scope:
     - Affects ONLY the next instruction
+    - "If the next instruction is skipped: under SKIP the alteration is lost; under SKIPF in cog execution it passes to the next instruction that executes. Skip the ALTx and its target together, and give them the same IF_ condition"
 
   preservation:
     - The field substitution happens in the instruction pipeline only; the code is not altered and the values do not persist
@@ -137,12 +138,14 @@ common_patterns:
         ADD bit_pos, #1
         CMP bit_pos, #32 WZ
         IF_NZ JMP #.loop
+      ' falls through here when no bit of flags is set
     description: "Find first set bit"
 
 limitations:
   - Limited to 9-bit address range (0-511)
   - Each ALTx affects only the next instruction
   - "An ALTx with an immediate #S operand placed between an AUGS and the instruction the AUGS was written for also takes the AUGS value (see architecture/silicon_errata.yaml)"
+  - "An ALTx between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG keeps the block but cancels the block-size PTRx step (see language/pasm2/concepts/setq_block_ops.yaml silicon_errata)"
 
 sources:
   - "REP block counts in the examples: CP-038 (REP @label over a body with a ## operand assembles a count that includes the inserted AUGS word)"
@@ -150,3 +153,4 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), REGISTER INDIRECTION (ALTS/ALTD/ALTR/ALTB, ALTI syntax 1 and 2, the %rrr_ddd_sss_RRR_DDD_SSS Src layout, the substitution happening in the pipeline only) and KNOWN SILICON BUGS (an intervening ALTx with an immediate #S between AUGS and its target)"
   - "Propeller 2 Assembly Language (PASM2) Manual, ALTS Notes, p.46 ('The instruction following ALTS is shielded from interrupt'; 'ALTS alters the next instruction regardless of its kind')"
   - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (ALTS, ALTD, ALTR, ALTB, ALTI: 2 clocks; the next instruction shielded from interrupts)"
+  - "skipped target: EF-110 (ALTD, ALTS, ALTR), EF-384 (ALTR, ALTD, ALTS, ALTI); block PTRx step: EF-131"

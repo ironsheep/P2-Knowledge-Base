@@ -20,8 +20,8 @@ description: |
 
   These two roles are mutually exclusive: while a cog is in hub-execute mode,
   the FIFO is committed to instruction prefetch and the FIFO instructions
-  (RDFAST, WRFAST, FBLOCK, RFx, WFx) are forbidden; so are XINIT, XZERO and
-  XCONT when the streamer mode engages the FIFO.
+  (RDFAST, WRFAST, FBLOCK, RFx, WFx, GETPTR) are forbidden; so are XINIT, XZERO
+  and XCONT when the streamer mode engages the FIFO.
 
   The FIFO serves one of hub execution, streamer use or software use (RFxxxx/WFxxxx)
   at a time.
@@ -35,8 +35,13 @@ description: |
   Key features (hubexec instruction-prefetch role):
   - (cogs+11) stages
   - Loads continuously whenever fewer than (cogs+7) stages are filled
-  - Branching to a hub address takes a minimum of 13 clocks (+1 if target not long-aligned)
-  - Not documented: the clocks per sequential instruction in hub execution as a general rule
+  - Branching to a hub address takes a minimum of 13 clocks, and can take one more if the
+    target is not long-aligned: where hub-execution timing matters, put ALIGNL before each
+    hub branch target
+  - In hub execution most instructions (ALU and NOP among them) take their cog-execution
+    figure; hub reads and writes, hub branches and the stack instructions have their own
+    (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a
+    hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40)
 
 architecture:
   per_cog: true
@@ -49,16 +54,16 @@ architecture:
     - hubexec_prefetch: "Engaged automatically while the cog is in hub-execute mode; cannot coexist with software FIFO use or with a streamer mode that engages the FIFO"
 
   internal_state:
-    - "Not documented: the FIFO's internal state"
     - "RDFAST and WRFAST set the hub start address and the block count; on a block wrap the FIFO interface reloads its block count and start address; FBLOCK sets a new start address and block count for the next wrap"
-    - "GETPTR gets the FIFO's current hub pointer"
+    - "GETPTR gets the FIFO's current hub pointer: after RDFAST, the address of the next byte to be read; after WRFAST, the start address plus the bytes written. When an RDFAST stream wraps back to its start address, GETPTR keeps counting linearly (start address + bytes read), not the wrapped address"
     - "The FIFO serves one of hub execution, streamer use or software use at a time"
 
 configuration:
   rdfast:
     purpose: "Initialize FIFO for fast sequential reads from Hub RAM"
     parameters:
-      D_bits_31: "No-wait flag: 0 = wait for any previous WRFAST to finish, reconfigure the FIFO and wait until it has begun receiving hub data; 1 = no wait for the FIFO reconfiguration (2 clocks), and the code must allow enough clocks before any attempt to read FIFO data"
+      D_bits_31: "No-wait flag: 0 = wait for any previous WRFAST to finish, reconfigure the FIFO and wait until it has begun receiving hub data; 1 = no wait for the FIFO reconfiguration (2 clocks); see no_wait_rule"
+      no_wait_rule: "After a no-wait RDFAST, start no hub instruction for 16 clocks (e.g. WAITX #12 directly after it), or use the waiting form; otherwise a read can return stale data, a write can be lost, and a SETQ block RDLONG can read a wrong block, overwrite cog registers or never finish; nothing flags it. The first correct RFxxxx read comes 8-15 clocks after the RDFAST starts, by hub alignment; an earlier read returns $0000_0000 with no error. A read from 15 clocks after the RDFAST starts (WAITX #11 directly after it) returns the new data in every hub alignment. Details: language/pasm2/rdfast.yaml silicon_errata."
       D_bits_13_0: "Block count in 64-byte units (0 = no wrapping until the entire 1MB hub map has been sequenced through)"
       S_bits_19_0: "Block start address in Hub RAM; wrapping (a non-zero block count) requires a long-aligned start address (address ends in %00)"
     timing: "2 clocks, or waits for prior WRFAST to finish + 10-17 clocks"
@@ -66,7 +71,7 @@ configuration:
   wrfast:
     purpose: "Initialize FIFO for fast sequential writes to Hub RAM"
     parameters:
-      D_bits_31: "No-wait flag: 0 = wait for any previous WRFAST to finish, then reconfigure the FIFO for writing; 1 = no wait for the FIFO reconfiguration (2 clocks), and the code must allow enough clocks before any attempt to write FIFO data"
+      D_bits_31: "No-wait flag: 0 = wait for any previous WRFAST to finish, then reconfigure the FIFO for writing; 1 = no wait for the FIFO reconfiguration (2 clocks), and the code must allow enough clocks before any attempt to write FIFO data. A no-wait WRFAST does not disturb a RDLONG or WRLONG that follows it."
       D_bits_13_0: "Block count in 64-byte units (0 = no wrapping until the entire 1MB hub map has been sequenced through)"
       S_bits_19_0: "Block start address in Hub RAM; wrapping (a non-zero block count) requires a long-aligned start address (address ends in %00)"
     timing: "2 clocks, or waits for prior WRFAST to finish + 3 clocks"
@@ -256,7 +261,7 @@ limitations:
   - "The FIFO interface is set for either hub-RAM read or hub-RAM write"
   - "The FIFO can be used for only one of hub execution, streamer use or software use at a time"
   - "Hub-execute mode dedicates the FIFO to instruction prefetch"
-  - "In hubexec, these instructions are in the hub-execution forbidden list: RDFAST, WRFAST, FBLOCK, RFBYTE, RFWORD, RFLONG, RFVAR, RFVARS, WFBYTE, WFWORD, WFLONG, and XINIT / XZERO / XCONT (when the streamer mode engages the FIFO)"
+  - "These instructions cannot be used in hubexec: RDFAST, WRFAST, FBLOCK, RFBYTE, RFWORD, RFLONG, RFVAR, RFVARS, WFBYTE, WFWORD, WFLONG, GETPTR, and XINIT / XZERO / XCONT (when the streamer mode engages the FIFO)"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
 related:
@@ -265,19 +270,22 @@ related:
   - events: "Block wrap generates monitorable event"
 
 cross_references:
-  - rdfast_instruction: "language/pasm2/rdfast"
-  - wrfast_instruction: "language/pasm2/wrfast"
-  - rfvar_instruction: "language/pasm2/rfvar"
-  - rfvars_instruction: "language/pasm2/rfvars"
-  - fvar_directive: "language/pasm2/fvar"
-  - streamer_system: "architecture/streamer"
+  - rdfast_instruction: "language/pasm2/rdfast.yaml"
+  - wrfast_instruction: "language/pasm2/wrfast.yaml"
+  - rfvar_instruction: "language/pasm2/rfvar.yaml"
+  - rfvars_instruction: "language/pasm2/rfvars.yaml"
+  - fvar_directive: "language/pasm2/fvar.yaml"
+  - streamer_system: "architecture/streamer/overview.yaml"
 
 documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB EXECUTION, THE COG -to- HUB RAM INTERFACE (FIFO operation for streamer or software usage is established by a RDFAST or WRFAST executed from cog RAM, register/lookup, $00000..$003FF) and FAST SEQUENTIAL FIFO INTERFACE"
 hubexec_fifo_facts:
   - "The FIFO contains (cogs+11) stages."
   - "When in read mode, the FIFO loads continuously whenever less than (cogs+7) stages are filled, after which point, up to 5 more longs may stream in, potentially filling all (cogs+11) stages."
-  - "Branching to a hub address takes a minimum of 13 clock cycles. If the instruction being branched to is not long-aligned, one additional clock cycle is required."
+  - "Branching to a hub address takes a minimum of 13 clock cycles. If the instruction being branched to is not long-aligned, one additional clock cycle can be required: where timing matters, put ALIGNL before each hub branch target."
   - "While in hub execution mode, the FIFO cannot be used for anything else."
 sources:
+  - "instructions, block_wrap_event, timing and wrfast.before_cogstop (WAITX #20 before COGSTOP): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), FAST SEQUENTIAL FIFO INTERFACE and EVENTS; P2 Instructions v35 - Rev B/C Silicon, the RFxxxx, WFxxxx, FBLOCK and GETPTR rows (clocks) and the 8-cog hub execution column (key_features clock figures)"
+  - "no_wait_rule and the WRFAST no-wait statement: EF-074, EF-077, EF-084, EF-086, EF-087, EF-088, EF-208, EF-210, EF-211, EF-213, EF-306, EF-415, EF-428"
+  - "GETPTR: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (GETPTR, hub execution: FIFO IN USE), p.41; after RDFAST across a wrap: EF-304, EF-305; after WRFAST: EF-374, EF-412"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB EXECUTION (branch minimum, FIFO unavailable for other use) and THE COG -to- HUB RAM INTERFACE ((cogs+11) stages, load threshold): the hub-execution FIFO facts in hubexec_fifo_facts"
   - "P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution clocks: same as cog execution); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB EXECUTION (the FIFO spools up instructions for continuous execution)"

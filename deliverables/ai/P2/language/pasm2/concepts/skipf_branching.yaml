@@ -13,7 +13,7 @@ pattern_use:
   - "Pattern is used LSB-first: bit=1 skips (cancels) the next instruction, bit=0 executes it"
   - "The pattern is captured, then shifted right one bit for each instruction encountered"
   - "Skipping selects among up to the next 32 instructions (SKIP/SKIPF); EXECF's pattern is 22 bits"
-  - "SKIPF and EXECF skip only in cog/LUT memory; SKIP skips in hub and cog/LUT memory"
+  - "SKIP works the same in cog, LUT and hub code. SKIPF and EXECF step over instructions only in cog/LUT memory; in hub execution SKIPF follows its pattern but acts as SKIP"
 
 execf_encoding:
   format:
@@ -34,7 +34,7 @@ branch_timing:
   pattern_execution:
     - "Each instruction encountered uses one pattern bit"
     - "SKIPF leaps over skipped instructions in cog/LUT memory with no clock penalty"
-    - "SKIPF used in hub exec reverts to SKIP behavior: skipped instructions are canceled in the pipeline instead of stepped over. SKIPF in hub execution followed its pattern as SKIP does, in one pattern measured, with the same interval as hub SKIP over that body. Parallax's documents also give ILLEGAL for SKIPF's hub timing."
+    - "In hub execution SKIPF acts as SKIP: skipped instructions are canceled in the pipeline instead of stepped over, so it saves no clocks over SKIP there"
     - "Canceled instructions become 2-clock NOPs"
     - "SKIPF/EXECF must cancel (2-clock NOP) instead of stepping over when the first instruction after the SKIPF/EXECF is skipped (pattern LSB = 1), or when the 8th instruction in a row is skipped (only 7 can be stepped over at once)"
     - "Executed instructions: normal per-instruction timing"
@@ -42,6 +42,7 @@ branch_timing:
 advanced_patterns:
   bytecode_dispatch:
     code: |
+      ' Runs in cog/LUT memory, after a RDFAST has started the FIFO at the first bytecode
       REP   #1, #8            ' pre-stuff 8-level hardware stack with 'loop' address
       PUSH  #loop             ' all RETs without CALLs will branch to 'loop'
 
@@ -71,26 +72,23 @@ interaction_rules:
 
   with_call:
     - "A CALL/CALLPA/CALLPB that is not skipped executes all its nested subroutines normally; skipping is suspended until after the RET/_RET_"
-    - "CALLA with RETA, CALLB with RETB, and CALLD PA with JMP PA do not suspend a SKIP pattern in cog execution: the subroutine's instructions consume the pattern as inline code does. Measured with the absolute (#\\) call forms, the pattern %101 and one call per pattern. Not documented: whether they suspend a SKIPF or EXECF pattern"
-    - "In SKIPF sequences, CALL/CALLPA/CALLPB immediate (#) branch addresses must be absolute when the instruction after the call might be skipped (CALL can use '#\\address'; CALLPA/CALLPB cannot, but can use registers)"
-    - "For non-CALL branches, SKIPF works through all immediate-relative branches (the cog/LUT default)"
-    - "With an absolute-address branch (#\\label, register, or RET), the first instruction after the branch must not be skipped"
+    - "CALLA, CALLB and CALLD PA do not suspend the pattern, under SKIP, SKIPF or EXECF: the subroutine's own instructions use up the pattern bits and are skipped by them. Inside a skip sequence call with CALL, CALLPA or CALLPB"
+    - "In a SKIPF or EXECF sequence in cog/LUT code, if the instruction after a CALL might be skipped, write the absolute form, CALL #\\address, or use a register. CALLPA and CALLPB have no absolute immediate form: give them a register. SKIP does not need this."
+
+  with_other_branches:
+    - "SKIPF works through all immediate-relative branches, the default for immediate branches in cog/LUT memory"
+    - "In a SKIPF or EXECF sequence, after an absolute-address branch other than a CALL (JMP #\\label, JMP register, RET) the first instruction executed after the branch must not be skipped; if it might be, end the pattern before the branch"
 
   with_rep:
-    - "SKIP is fully compatible with REP, since SKIP only cancels instructions and REP keeps accurate instruction counts"
-    - "SKIPF works with REP only if every SKIPF pattern results in the same instruction count, which REP must then be initiated with (not just the length of code)"
+    - "SKIP is fully compatible with REP. Keep SKIPF out of REP blocks unless every SKIPF pattern results in the same instruction count, which REP must be initiated with"
+    - "End a SKIPF or EXECF pattern (all remaining bits 0) before a REP executes."
+
+  with_alt_instructions:
+    - "Skip an ALTR, ALTD, ALTS or ALTI together with the instruction it alters. If only the altered instruction is skipped, in cog code SKIPF applies the alteration to the next instruction that executes, and SKIP uses it up"
 
 code_layout:
-  - "SKIPF and EXECF skip only in cog/LUT memory; place their code and EXECF targets there"
+  - "Place SKIPF code and EXECF targets in cog/LUT memory"
   - "The bytecode translation table for EXECF consists of longs (10 LSBs = cog/LUT jump address, 22 MSBs = SKIPF pattern)"
-
-inspecting_skip_state:
-  - "GETBRK D WZ returns the 32-bit SKIP/SKIPF/EXECF/XBYTE pattern in D (Z = 1 if no pattern is queued)"
-  - "GETBRK D WC returns C = LSB of the pattern; D[31:28] = CALL depth since the skip started (skipping suspended if not %0000); D[27] = 1 for SKIP mode, 0 for SKIPF/EXECF/XBYTE mode"
-
-pipeline_and_branch_facts:
-  - "Branch instructions flush the pipeline, so the first instruction following a branch takes at least four clock cycles. Parallax's documents also give at least five clock cycles."
-  - "Branching to a hub address takes a minimum of 13 clock cycles (one more if the target is not long-aligned)"
 
 common_errors:
   wrong_pattern_layout:
@@ -98,17 +96,21 @@ common_errors:
     - "EXECF jump address is D[9:0]; SKIP and SKIPF have no address field"
     - "Build EXECF values as (pattern << 10) | target"
 
-  skipf_in_hub_exec:
-    - "SKIPF in hub exec reverts to SKIP behavior (cancels instead of stepping over)"
-
 related:
+  - language/pasm2/concepts/instruction_skipping.yaml
+  - language/pasm2/concepts/branch_addressing.yaml
+  - language/pasm2/concepts/rep_instruction.yaml
+  - language/pasm2/concepts/cog_hub_execution.yaml
   - language/pasm2/skipf.yaml
   - language/pasm2/execf.yaml
+  - language/pasm2/skip.yaml
+  - language/pasm2/getbrk.yaml
+  - architecture/xbyte_engine.yaml
 
 sources:
-  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING"
-  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (GETBRK D WC, GETBRK D WZ)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING (with_rep: 'SKIPF would only work with REP if all SKIPF patterns resulted in the same instruction counts, which REP would have to be initiated with')"
   - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (SKIPF row: hub timing marked ILLEGAL; EXECF row: PC = {10'b0, D[9:0]}, SKIPF pattern D[31:10])"
-  - "P2 hardware verification, EF-109 (a SKIP pattern, SKIP #%101, across CALLA/RETA, CALLB/RETB and CALLD PA/JMP PA, absolute #\\ forms, one call per pattern: the subroutine's instructions consumed the pattern; the CALL/RET control suspended it; one board, cog execution; SKIPF not measured)"
-  - "P2 hardware verification, EF-122 (SKIPF in hub execution followed the pattern %1011_1110 like SKIP, with the GETCT-to-GETCT interval of that body equal to hub SKIP's, 22 clocks, not a per-instruction cost; cog SKIP 22, cog SKIPF 10; one board, one pattern)"
-  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (first instruction after a branch: at least four clock cycles); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.14 (at least five clock cycles); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Instruction Pipeline, p.16, and Branch (Pipeline Flush), p.20 (at least five clock cycles)"
+  - "P2 hardware verification, EF-109 (a SKIP pattern, SKIP #%101, across CALLA/RETA, CALLB/RETB and CALLD PA/JMP PA, absolute #\\ forms, one call per pattern: the subroutine's instructions consumed the pattern; the CALL/RET control suspended it; one board, cog execution) and EF-165 (the same under SKIP, SKIPF and EXECF; CALL, CALLPA and CALLPB suspend the pattern)"
+  - "P2 hardware verification, EF-110, EF-283 and EF-384 (ALTR, ALTD, ALTS and ALTI before a skipped instruction, cog execution: carried on under SKIPF, used up under SKIP)"
+  - "P2 hardware verification, EF-122 (SKIPF in hub execution followed the pattern %1011_1110 like SKIP, with the GETCT-to-GETCT interval of that body equal to hub SKIP's, 22 clocks, not a per-instruction cost; cog SKIP 22, cog SKIPF 10; one board, one pattern) and EF-166 (the same under five 12-slot patterns)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (FIFO use for RFxxxx is established by a RDFAST executed from cog RAM)"

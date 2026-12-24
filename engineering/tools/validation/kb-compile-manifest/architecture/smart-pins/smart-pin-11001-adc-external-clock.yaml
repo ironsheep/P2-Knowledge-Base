@@ -6,7 +6,7 @@ blocks:
     fp: "5eeb9c7c79a48197"
     compile: program
   - at: code_examples[1].code
-    fp: "8605059ddd0c2cf2"
+    fp: "5adba6db8bb1b7af"
     compile: program
   - at: code_examples[2].code
     fp: "b9f2a1b7d2ce5dea"

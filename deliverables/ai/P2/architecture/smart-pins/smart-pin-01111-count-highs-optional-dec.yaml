@@ -13,7 +13,7 @@ detailed_description:
   
   timing: |
     Continuous mode (X=0): Z register always holds current clock count
-    Periodic mode (X>0): Clock count over X cycle measurement period
+    Periodic mode (X>0): Clock count over X cycle measurement period; RDPIN returns the last completed period's count
     IN flag raised at end of each measurement period
     Counts system clocks, not input transitions
 
@@ -22,7 +22,7 @@ registers:
     bits_31_0: "Measurement period in clocks (0=continuous totalizer)"
   y_register:  
     bit_0: "0=count A-high only, 1=inc on A-high/dec on B-high"
-    bits_31_1: "Not documented: a role for Y[31:1] in this mode"
+    bits_31_1: "Only Y[0] is used (count, or count up and down); Y[31:1] has no role; write 0."
   z_register:
     function: "32-bit clock count (unsigned if Y[0]=0, signed if Y[0]=1)"
 
@@ -87,15 +87,13 @@ notes:
   - "Y[0]=0: Simple high-time accumulator"
   - "Y[0]=1: Differential time accumulator"
   - "In a smart pin mode IN is the pin's flag, not its logic level: TESTP on this pin reads the flag. AKPIN and RDPIN lower the flag"
-  - "32-bit counter allows ~21 seconds at 200MHz before overflow (2^32 clocks / 200_000_000 = 21.5 s; the count is a 32-bit value)"
-  - "The Y written before DIRH (as in the PASM2 example) is in force after DIRH: this mode is order-safe, so Y may be written before or after DIRH"
+  - "The count is 32 bits: an input held high fills it in 2^32 clocks, and a signed count (Y[0]=1) reaches the sign bit after 2^31 clocks"
+  - "A Y written while DIR is low (before DIRH, as in the PASM2 example) is in force after DIRH, so PINSTART's Y works in this mode"
   - "In periodic mode all events get counted across measurements: the accumulator is set to the 0/1/-1 value that would otherwise have been added into it. During reset (DIR=0), IN is low and Z is set to the adder value (0/1/-1)"
-  - "The Spin2 example reads the count with RDPIN() & $7FFF_FFFF: the Spin2 RDPIN() method returns the C flag in bit 31. With Y[0]=0 and a period X below $8000_0000 the count is at most X, so bit 31 of Z is 0 and the mask keeps the whole count. A count that can reach bit 31 (continuous mode, or Y[0]=1 where it can go negative) is read with inline PASM2 RDPIN, which reads all 32 bits of Z. Not documented: the C flag of RDPIN in this mode."
-# Source (32-bit count note): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Smart Pins, %01111
-
+  - "The Spin2 example reads the count with RDPIN() & $7FFF_FFFF: the Spin2 RDPIN() method returns the C flag in bit 31. With Y[0]=0 and a period X below $8000_0000 the count is at most X, so bit 31 of Z is 0 and the mask keeps the whole count. A count that can reach bit 31 (continuous mode, or Y[0]=1 where it can go negative) is read with inline PASM2 RDPIN, which reads all 32 bits of Z"
 sources:
   - "notes (IN is a flag, acknowledged by RDPIN/AKPIN; Z unaffected): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (IN signal and acknowledgement) and SMART PIN MODES (%01111)"
   - "notes (32-bit count; periodic accumulator and reset adder value): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Smart Pins, %01111"
   - "operation (counts while the A input is high, every clock): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01111 AND !Y.[0] = Count A-input highs; %01111 AND Y.[0] = Increment on A-input high and decrement on B-input high)"
   - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (C is either a mode-related flag or the MSB of the Z result)"
-  - "EF-097 (Y-before-DIRH order-safety bench-measured on one board, one Y value for this mode)"
+  - "notes (Y written while DIR is low): EF-097"

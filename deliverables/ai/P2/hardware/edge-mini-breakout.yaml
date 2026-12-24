@@ -7,41 +7,40 @@ aliases:
   - "edge carrier"
 # Part Number: 64019
 # Revision: v1.1
-# Documentation: 64019-P2-Edge-MiniBreakoutBoardGuide-v1.1
 
 hardware_type: "carrier_board"
 part_number: "64019"
 manufacturer: "Parallax Inc."
-revision: "v1.1"
 status: "active_production"
-revision_scope_reviewed:
-  source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Revision History, p.10"
-  finding: "The revision history lists only guide edits (version 1.0 original release; version 1.1 pinout images updated). It names no board hardware revision and states no rating that differs between versions, so nothing in this file is revision-scoped."
+source_reference:
+  revision_scope_reviewed:
+    source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Revision History, p.10"
+    finding: "The revision history lists only guide edits (version 1.0 original release; version 1.1 pinout images updated). It names no board hardware revision and states no rating that differs between versions, so nothing in this file is revision-scoped."
 
 basic_info:
   name: "P2 Edge Mini Breakout"
-  description: "Compact carrier board providing access to 40 P2 pins in minimal footprint"
+  description: "Compact carrier board with 40 P2 I/O pins at headers"
   category: "carrier_board_compact"
   form_factor: "mini_breakout"
     
 pin_access:
   total_accessible: 40
   pin_range: "P0-P31, P56-P63"
-  blocked_pins: "P32-P55 are not brought out to headers; the guide says they may be reached by adding jumper wires on the bottom side of the PCB to the mini prototyping sections"
+  blocked_pins: "P32-P55 are not brought out to headers; reach them by adding jumper wires on the bottom side of the PCB to the mini prototyping sections"
+  with_p2_ec32mb: "With a P2-EC32MB module, only P0-P31 and P58-P63 are connected at the headers. P40-P57 are that module's PSRAM pins and do not reach the carrier: the P56 and P57 header positions connect to nothing, and jumper wires can add only P32-P39."
   header_configuration: "40 pins broken out to headers"
   header_type: "Standard 0.1 inch pitch"
   pin_organization: "Logical grouping by availability"
 
 connectivity:
-  source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, overview and accessible pins, and Features, p.1; Key Specifications, p.2"
+  source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, overview and accessible pins, and Features, p.1; Key Specifications, p.2; 2. Power Jack, p.4; 5. Protoboard Matrix and 6. I/O Pin Accessory Headers (with 5V output), p.5; 7. I/O Pin Breakout Edge Headers (without 5V output) and VIO 3.3V Power and Ground (GND) access, p.6; pins with a P2-EC32MB: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
   accessible_pins:
     count: 40
     range: "P0-P31 and P56-P63 are available at pin headers"
     inaccessible: >-
-      P32-P55 are NOT brought out to headers. The guide states they "may be
-      accessed by adding jumper wires on the bottom side of the PCB to the mini
-      prototyping sections" - so they are reachable, but only by soldering, never
-      by plugging an accessory in.
+      P32-P55 are not brought out to headers, so no accessory board can use them.
+      Jumper wires added on the bottom side of the PCB bring them to the mini
+      prototyping sections.
   headers:
     count: "five 0.1 inch pin header sockets"
     accessory_headers: "four, arranged to accept single or dual P2 accessory boards (2x6 way)"
@@ -49,9 +48,12 @@ connectivity:
       the fifth single header breaks out the programming pins and is compatible
       with wireless programming using the P2 WX Adapter (#64007) with a Parallax
       WX ESP8266 SIP module (#32420S)
+    base_pin_values: "0, 8, 16, 24 and 56 for an 8-pin accessory; 0 and 16 for a 16-pin accessory"
+    five_volt: "The P24-P31 and P56-P63 headers have no 5 V pin: fit an accessory that needs 5 V at P0-P7, P8-P15 or P16-P23. The 5 V pins there come straight from the DC jack."
+    vxx: "Vxx (3.3 V) is an output: never apply a voltage to it, and never join two of them."
     prop_plug_header: "a dedicated Parallax Prop Plug (#32201) header for system programming and debugging"
   prototyping: "two 0.1 inch pitch 4x5 matrix prototyping sections, one either side of the edge connector"
-  power_input: "center-positive 2.1 mm barrel jack for an external 5 VDC supply"
+  power_input: "center-positive 2.1 mm barrel jack for an external 5 VDC supply, absolute maximum 5.5 VDC, whichever Edge module is fitted"
   reset: "on-board reset button"
   addon_compatibility: >-
     Accessories fitting the 2x6 accessory headers include the #64006-ES P2-ES Eval
@@ -59,59 +61,41 @@ connectivity:
     Protoboard add-on; the P2 to MicroBUS Click Adapter (#64008) adds mikroBUS
     Click module support.
   programming_note: >-
-    This carrier has NO built-in USB-to-serial converter. "USB programming: Serial
-    up to 2 MBaud; requires Prop Plug (#32201) programming adapter." Wireless
-    programming (up to 2 MBaud) requires the P2 WX WiFi Adapter (#64007) plus the
-    WX WiFi SIP module (#32420S).
-    
+    This carrier has NO built-in USB-to-serial converter: wired programming
+    (serial up to 2 MBaud) requires a Prop Plug (#32201). Wireless programming
+    (up to 2 MBaud) requires the P2 WX WiFi Adapter (#64007) plus the WX WiFi SIP
+    module (#32420S).
+
 module_compatibility:
-  optimal_pairing:
-    - module: "P2-EC32MB"
-      efficiency: "Perfect - 87% pin utilization (40/46 available)"
-      use_case: "Compact memory-intensive projects"
-      size_match: "Ideal - no wasted board space"
-  
-  functional_pairing:
-    - module: "P2-EC" 
-      efficiency: "Pin limited - 62% utilization (40/64 available)"
-      use_case: "Simple projects with <40 pin requirement"
-      limitation: "Wastes standard module capability"
-      
+  - module: "P2-EC"
+    header_pins: "P0-P31 and P56-P63"
+    use_case: "Compact projects that need no header for P32-P55"
+  - module: "P2-EC32MB"
+    header_pins: "P0-P31 and P58-P63"
+    use_case: "Compact projects that need PSRAM"
+
 use_cases:
   primary:
     - "Compact P2 projects with memory needs (32MB module)"
-    - "Size-constrained embedded applications"
-    - "Cost-sensitive projects using 40 or fewer pins"
+    - "Size-constrained projects"
     - "Portable/handheld device prototyping"
   secondary:
     - "Simple P2 learning projects"
-    - "IoT devices with space limitations"
-    - "Battery-powered applications"
-    
+
 advantages:
-  - "Minimal footprint (4.41 sq in)"
-  - "Perfect efficiency with 32MB module"
-  - "Lower cost than full breakout"
-  - "Portable and lightweight"
-  - "Adequate for many P2 projects"
+  - "Smallest of the three Edge carriers: 3.15 x 1.4 in (80 x 35.5 mm)"
+  - "Two 4x5 prototyping sections on the board"
   - "Dedicated Prop Plug (#32201) programming header, plus a wireless-programming header for the P2 WX Adapter (#64007)"
   
 limitations:
-  - "Only 40 pins accessible (P32-P55 blocked)"
-  - "Not optimal for standard Edge module"
-  - "Limited expansion capability"
-  - "No built-in peripherals"
-  - "No prototyping area"
-  - "Requires bottom-side jumpers for P32-P55 access"
-  
+  - "Only 40 pins at headers; P32-P55 need bottom-side jumper wires"
+  - "Five header positions, against eight on the other two carriers"
+
 development_workflow:
-  - "Select 32MB module for optimal pairing"
-  - "Insert module into edge connector"
+  - "Insert the module with its P0 and P38 edge pads next to the P0 and P38 labels on the carrier"
   - "Power from the 2.1 mm barrel jack (5 VDC); connect a Prop Plug (#32201) to the programming header for loading and debug"
-  - "Access 40 pins via headers (P0-P31, P56-P63)"
-  - "Develop compact applications"
-  - "Focus on memory-intensive features"
-  
+  - "Assign your signals to P0-P31; P56-P63 are routed to on-module circuits and the boot pins"
+
 programming:
   methods:
     - "Prop Plug (#32201) on the dedicated programming header - the only wired method; the board has no on-board USB-to-serial converter"
@@ -135,59 +119,30 @@ target_projects:
     - "Audio effects processors"
     - "Voice recorders"
   embedded:
-    - "IoT sensors with data logging"
+    - "Sensors with data logging"
     - "Portable measurement devices"
-    - "Battery-powered controllers"
-    
-pin_limitations:
-  blocked_section: "P32-P55"
-  workaround: "Bottom-side jumper connections possible"
-  practical_impact: "Most projects use <40 pins anyway"
-  design_consideration: "Plan pin usage for P0-P31, P56-P63"
-  
+
 comparison_with_alternatives:
+  source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, pp.1-2; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.1; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, pp.1-2; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, p.2"
   vs_standard_breakout:
-    pin_access: "40 vs 64 pins"
-    size: "Compact vs standard"
-    cost: "Lower vs higher"
-    use_case: "Simple vs complex projects"
-    
+    pin_access: "40 vs 64 pins at headers (P2-EC module)"
+    size: "3.15 x 1.4 in vs 4 x 1.4 in"
+
   vs_breadboard_carrier:
-    prototyping: "Headers only vs integrated breadboard"
-    size: "Small vs very large (6x larger)"
-    cost: "Much lower vs much higher"
-    use_case: "Focused vs experimental"
-    
+    pin_access: "40 vs 64 pins at headers (P2-EC module)"
+    prototyping: "two 4x5 hole sections vs a large solderless breadboard"
+    size: "3.15 x 1.4 in vs 3.5 x 8 in"
+
   vs_eval_board:
-    integration: "Modular vs all-in-one"
-    size: "Smaller vs larger"
-    peripherals: "None vs built-in LEDs/switches"
-    flexibility: "Module swappable vs fixed"
-    
-optimal_configurations:
-  perfect_match:
-    - module: "P2-EC32MB"
-      total_cost: "Most economical memory solution"
-      use_case: "Compact PSRAM applications"
-      board_efficiency: "No wasted space"
-      
-  functional_but_limited:
-    - module: "P2-EC"
-      total_cost: "Lower cost entry point"
-      use_case: "Simple projects only"
-      limitation: "Underutilizes standard module"
-  
-physical_advantages:
-  footprint: "Smallest carrier in Edge ecosystem"
-  portability: "Ideal for mobile/portable projects"
-  mounting: "Easy integration into small enclosures"
-  weight: "Minimal impact on battery-powered designs"
-  
-documentation:
-  primary: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, p.1"
+    integration: "Plug-in Edge module vs P2 soldered on the board"
+    programming: "Prop Plug vs built-in USB-to-serial"
+    size: "3.15 x 1.4 in vs 3.55 x 3.55 in"
+
+source: "P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, p.1"
 
 
 related:
+  - "hardware/edge-standard-module.yaml"
   - "hardware/edge-32mb-module.yaml"
 
 availability:
@@ -195,14 +150,10 @@ availability:
   website: "parallax.com"
   part_lookup: "Search for 64019"
   distributor_network: "Yes"
-  bundle_recommendations: "Often bundled with 32MB module"
-  
+
 production_readiness: "prototype_platform"
 size_class: "compact"
 
 # Cross-references
 ecosystem_position: "compact_carrier"
 hardware_family: "p2_edge"
-optimal_module: "P2-EC32MB"
-pin_utilization: "limited_by_design"
-size_advantage: "maximum_portability"

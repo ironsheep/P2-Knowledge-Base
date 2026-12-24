@@ -44,19 +44,27 @@ examples:
     description: "Read PASM variables from cog"
 notes:
   - "Copies from cog RAM to hub RAM"
+  - "The registers are those of the calling cog: GETREGS does not reach another cog's registers"
   - "Cog addresses are 0-511 (2KB)"
   - "Each register is 32 bits (1 long)"
   - "Useful for debugging PASM code"
   - "Can read interpreter registers (reading is harmless; do not write them back with SETREGS: $1F0..$1FF includes PTRA, the Spin2 stack pointer)"
-  - "Count must not exceed remaining registers"
+  - "Count must not exceed remaining registers; a Count of 0 copies nothing"
+  - "A copy that reaches $1FE and $1FF does not store the contents of INA and INB: read INA and INB by name"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, GETREGS(HubAddr, CogAddr, Count)"
+  - "Parallax Spin2 interpreter v55 (getregs_: SETQ + ALTD + WRLONG; a count of 0 does nothing)"
+  - "$1FE/$1FF through a SETQ block write: EF-202, EF-203"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 related:
-  - SETREGS
-  - REGLOAD
-  - REGEXEC
+  - language/spin2/methods/setregs.yaml
+  - language/spin2/methods/regload.yaml
+  - language/spin2/methods/regexec.yaml
 see_also:
   - "Cog memory access"
   - "Register debugging"

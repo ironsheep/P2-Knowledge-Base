@@ -1,7 +1,23 @@
 symbol: "`"
+name: Backtick
+aliases:
+  - "backtick"
+  - "DEBUG backtick"
 type: special_symbol
 category: "Special"
 description: |
-  Tick operator for special formatting
+  Used inside DEBUG(). A message with a backtick in it goes, from the backtick to the end
+  of the message, to the graphical DEBUG displays. The first word after it is a display
+  type (create a window) or the name of a window already created (feed it). Inside such a
+  message a backtick also inserts a value:
+  `(v) signed decimal, `$(v) hexadecimal, `%(v) binary, `?(v) Boolean,
+  `.(v) floating point, `#(v) character, and `name(...) any other DEBUG command.
 examples:
-  - "`expression"
+  - "debug(`SCOPE MyScope SIZE 254 84 SAMPLES 128)     ' create a window"
+  - "debug(`MyScope 'Sawtooth' 0 63 64 10 %1111)       ' configure it"
+  - "debug(`MyScope `(i & 63))                         ' send it one value"
+related:
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-displays/scope.yaml
+  - language/spin2/debug-displays/term.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, Graphical DEBUG Displays (backtick messages, short output forms, creating and feeding a display; SCOPE example)"

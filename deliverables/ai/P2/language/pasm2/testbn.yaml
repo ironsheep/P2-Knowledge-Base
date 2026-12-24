@@ -30,7 +30,8 @@ description: >-
   result, and either stores it as-is, or bitwise ANDs, ORs, or XORs it into C or Z.
   The bit position is specified by Src[4:0] (0-31). The WC, WZ, ANDC, ANDZ, ORC,
   ORZ, XORC, or XORZ effect determines how the inverted bit state is applied to the
-  selected flag. Dest is not written. One of the eight effects is required.
+  selected flag. Dest is not written. One of the eight effects is required; WCZ is
+  not accepted.
 result: >-
   The inverted state of Dest's bit Src is read and either stored as-is, or bitwise
   ANDed, ORed, or XORed into C or Z.
@@ -38,7 +39,7 @@ flags_affected:
   C: Written only by a C effect - WC sets C to !D[S[4:0]]; ANDC, ORC and XORC combine !D[S[4:0]] into C with AND, OR and XOR; a Z effect leaves C unchanged
   Z: Written only by a Z effect - WZ sets Z to !D[S[4:0]]; ANDZ, ORZ and XORZ combine !D[S[4:0]] into Z with AND, OR and XOR; a C effect leaves Z unchanged
 parameters:
-- Dest is the register whose value will have a single bit tested.
+- Dest is the register holding the bit to read.
 - Src is a register or 5-bit literal whose value identifies the bit (0-31) of Dest
   to test.
 - WC, WZ, ANDC, ANDZ, ORC, ORZ, XORC and XORZ are a required effect to update or

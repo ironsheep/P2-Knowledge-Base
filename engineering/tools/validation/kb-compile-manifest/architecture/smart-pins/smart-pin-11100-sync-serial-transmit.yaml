@@ -11,15 +11,15 @@ blocks:
     compile: not-code
     reason: "constant-name listing: the `constants:` entry names the smart-pin mode constant for each language (a bare symbol, no statement); a lone word compiles as a PASM label or fails as Spin2, so the block carries no code to compile"
   - at: critical_requirements.clock_routing
-    fp: "9039536b0ad786c1"
+    fp: "4d544c2cf75519d1"
     compile: not-code
     reason: "prose rule with `WRONG:` / `RIGHT:` labelled one-line contrasts; the labels and English make it notation (the two code lines are compiled in spi-implementation-guide.yaml common_mistake)"
   - at: spin2_complete
-    fp: "63a19bc65ada4fbb"
+    fp: "86296bb7be385ab5"
     compile: program
   - at: pasm2_complete
-    fp: "8092e304e1437a26"
+    fp: "dc2270204488b620"
     compile: program
   - at: spin2_inline
-    fp: "4fdb1964e1d46d5b"
+    fp: "f92cf054b04c4cd0"
     compile: program

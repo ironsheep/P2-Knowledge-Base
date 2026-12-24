@@ -8,26 +8,27 @@ component: spi_flash_boot
 category: boot_rom
 description: |
   P2 SPI flash boot is a TWO-PHASE process. The silicon ROM Booter
-  autoprobes for flash, loads the first 1KB into Cog 0, verifies the
-  "Prop" checksum, and JMP #0's into the loaded code. The loaded code
+  autoprobes for flash, loads the first 1KB into hub RAM at $00000,
+  verifies the "Prop" checksum there, copies it into Cog 0 registers
+  $000..$0FF, and JMP #0's into the loaded code. The loaded code
   (the "flash loader") then reads the remainder of the application
   from flash into hub RAM, verifies it, and starts the user code via
   COGINIT #0,#$00000.
 
-# Where the facts on this page come from
+# Where the facts in this file come from
 sources:
-  - "rom_behavior: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up, p.11; Parallax Propeller 2 ROM Booter v33_01j, Cog init (try_spi) and Serial done (serial_done, shut_down)"
+  - "rom_behavior: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up, p.11; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BOOT PROCESS (hub first, sum, then copy to cog registers); Parallax Propeller 2 ROM Booter v33_01j, Cog init (try_spi), Cog code (try_serial) and Serial done (serial_done, shut_down)"
   - "flash_loader_behavior: Parallax SPI Flash Programmer and Boot Loader v51, Loader (header comment: the post-load SPI state; Read in remaining application longs; Verify application checksum)"
 
 # When this path is taken
 boot_pattern_trigger:
-  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11"
+  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11; Parallax Propeller 2 ROM Booter v33_01j, Try to load from SPI memory (the check on spi_ck after SPI failed)"
   see: architecture/boot-rom/boot-pattern-selection.yaml
   flash_priority_patterns:
     - pattern: "P61=pull-up, P60=don't care, P59=float"
-      procedure: "Program from serial within 100 ms or boot from flash.  If fails, program from serial within 60 s window."
+      procedure: "Program from serial within 100 ms or boot from flash. If the flash boot fails, microSD card boot when P60 is pulled up, then a 60 s serial window."
     - pattern: "P61=pull-up, P60=don't care, P59=pull-down"
-      procedure: "Fast boot from flash; no serial.  If it fails, shutdown."
+      procedure: "Fast boot from flash; no serial. If the flash boot fails, microSD card boot when P60 is pulled up, then shutdown."
 
 # Fixed pin assignment (silicon)
 pin_assignment:
@@ -39,19 +40,22 @@ pin_assignment:
 
 # Phase 1: ROM Booter (silicon behavior)
 phase_1_rom_booter:
+  source: "Parallax Propeller 2 ROM Booter v33_01j, Try to load from SPI memory (try_spi), Cog code (try_serial) and Serial done; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11"
   autoprobe: "ROM probes for SPI memory on the fixed pin assignment: it sends exit-quad and exit-dual sequences, reset-enable and reset ($66, $99) and write-disable ($04), then reads the status register ($05); if WEL is still high there is no SPI memory, and if BUSY is high it waits"
   read_operation:
     flash_address_range: "$000000..$0003FF (first 1KB = 256 longs)"
-    destination: "Cog 0 register space $000..$0FF"
+    destination: "Hub RAM $00000..$003FF; after the checksum passes, copied to Cog 0 registers $000..$0FF"
   prop_checksum:
     algorithm: "Sum all 256 loaded longs as 32-bit values"
     required_sum: '$706F7250 (ASCII "Prop")'
-    on_success: "ROM does JMP #0 → execution starts at the loaded code"
+    on_success: "With P59 floating, the ROM first waits through the 100 ms serial window; with P59 pulled down it does not wait. It then does JMP #0 → execution starts at the loaded code in Cog 0"
     on_failure: "The loaded code is not run. With a pull-up on P60 the ROM tries the SD card; otherwise, with P59 floating it falls back to serial loading (60 s window), and with P59 pulled down it shuts down"
     flash_writer_responsibility: |
       The program that writes flash must insert a correction long so
-      the 256-long sum equals exactly $706F7250. Canonical formula:
-      loader_sum = "Prop" - sum_of_first_256_longs
+      the 256-long sum equals exactly $706F7250:
+      correction = $706F7250 - (sum of the other 255 longs)
+      It may be any one of the 256 longs that the code neither executes
+      nor reads.
 
 # Phase 2: Post-load SPI state — the behavioral contract
 phase_2_post_load_state:
@@ -61,32 +65,27 @@ phase_2_post_load_state:
   bus_state:
     spi_cs: "Low output (asserted — flash still selected)"
     spi_ck: "Low output (parked between edges)"
+    spi_di: "Floating input. Continuing the read does not need it; a loader that sends a new flash command must drive P59 itself"
     spi_do: |
-      Flash is MID-STREAM, currently presenting bit 7 of the byte at
-      flash address $400. The READ command the ROM issued at $0 has
-      continued through $1, $2, ... and is now at $400. To continue
-      reading, the loader simply toggles spi_ck and captures bits on
-      spi_do — NO new READ command needed.
+      Input. Flash is MID-STREAM, currently presenting bit 7 of the byte at
+      flash address $400. To continue reading, the loader simply toggles
+      spi_ck and captures bits on spi_do — NO new READ command needed.
   cog_clock:
-    source: |
-      RCFAST is active. The ROM does not switch clocks before JMP #0;
-      the cog runs at the RCFAST rate (20-30 MHz).
-      Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48.
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; Parallax SPI Flash Programmer and Boot Loader v51, Loader (setxfrq clk2, wxpin #1, waitx #3)"
+    state: "RCFAST (20-30 MHz)"
     significance: |
-      The flash loader executes its entire SPI dance under RCFAST. The
-      user's _clkfreq only takes effect AFTER the loader's final COGINIT
-      to the user application — so the loader is clock-mode-agnostic:
-      identical code and timing regardless of what crystal/PLL config
-      the user program ultimately selects.
-    spi_rate_consequence: |
-      The loader runs SCK at sysclk/2 (one clock per spi_ck transition),
-      so under RCFAST (20-30 MHz) SCK is about 10-15 MHz.
+      The flash loader does all its SPI reading under RCFAST. The user's
+      _clkfreq only takes effect AFTER the loader's final COGINIT to the
+      user application, so the crystal/PLL setting the application selects
+      does not affect the loader.
+    spi_rate_consequence: "The loader runs SCK at sysclk/2 (one clock per spi_ck transition)."
     custom_loader_caveat: |
-      Custom flash loaders wishing to use a faster sysclk must HUBSET to
-      switch clocks AND keep the streamer NCO / WXPIN pair in bit-edge
-      lockstep (see language/pasm2/concepts/streamer_smartpin_control.yaml).
-      The flash loader uses its WAITX #3 alignment pad between WYPIN and
-      XINIT only at its own sysclk/2 setting.
+      A custom flash loader that wants a faster sysclk must HUBSET to
+      switch clocks itself. If it changes the ratio of SCK to sysclk, it
+      must change the streamer NCO rate and the WXPIN timebase together
+      (see language/pasm2/concepts/streamer_smartpin_control.yaml) and
+      re-time the WAITX #3 between WYPIN and XINIT, which the flash loader
+      uses at its own sysclk/2 setting.
 
 # Phase 3: Flash loader handoff
 phase_3_flash_loader:
@@ -99,18 +98,18 @@ phase_3_flash_loader:
       - "First slice of the user application (app_start..$0FF)"
     programmer_note: "The programmer runs once, from the serial download, and writes the loader and the application to flash; it is not part of the 1KB image the ROM loads"
   loader_flow:
-    - "Continue reading from flash $400 via the mid-stream SPI state (no new READ)"
-    - "Stream application bytes from flash to hub RAM starting at $00000"
-    - "Verify application-level checksum"
+    - "Move the first slice of the application from cog app_start..$0FF to hub RAM starting at $00000"
+    - "If that slice is the whole application, COGINIT #0,#$00000 at once: the \"Prop\" checksum has already covered it"
+    - "Otherwise continue reading from flash $400 via the mid-stream SPI state (no new READ), into hub RAM where the first slice left off"
+    - "Verify application-level checksum over the whole application in hub RAM"
     - "Success: COGINIT #0,#$00000 to run the user app"
-    - "Failure: float SPI pins (FLTL #spi_di ADDPINS 2) and HUBSET #%0010 to halt"
+    - "Failure: float P59-P61 (FLTL #spi_di ADDPINS 2) and stop the clock until the next reset (HUBSET #%0010)"
   techniques_used: "See code-examples/flash-loader-case-study.yaml for the full annotated catalog"
 
 # Failure modes (terse)
 failure_modes:
-  flash_unresponsive: "ROM autoprobe fails → falls through to next configured boot path (per pattern), or shuts down"
-  prop_checksum_fail: "The ROM does not run the loaded code; it tries the SD card (pull-up on P60), else serial loading (P59 floating) or shutdown (P59 pulled down), per the boot pattern"
-  application_checksum_fail: "Loader floats SPI pins and stops the clock via HUBSET until the next reset"
+  no_flash_program: "No flash found, or the \"Prop\" checksum fails: the ROM tries the SD card (pull-up on P60), else serial loading (P59 floating) or shutdown (P59 pulled down)"
+  application_checksum_fail: "The loader floats P59-P61 and stops the clock via HUBSET until the next reset; there is no serial or SD fallback at this point"
 
 # Cross-references
 related:

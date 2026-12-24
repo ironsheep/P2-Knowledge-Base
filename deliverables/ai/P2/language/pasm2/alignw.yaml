@@ -22,9 +22,12 @@ examples:
   description: Ensure data starts on word boundary
 notes:
 - Inserts 0-1 bytes of padding as needed
-- Hub RAM has no special alignment rules for words and longs; a word that crosses a hub long boundary takes one additional clock to read or write
+- Words and longs may sit at any hub address; a word that crosses a hub long boundary takes one additional clock to read or write
+- "A word or long that crosses a hub long boundary is not atomic: another cog can read it half old and half new. Keep values shared between cogs long-aligned, or guard them with a lock"
+- ALIGNW is allowed in DAT blocks, not in inline PASM
 related:
-- ALIGNL
-- ORG
-- WORD
+- language/pasm2/alignl.yaml
+- language/pasm2/org.yaml
+- language/spin2/assembly-directives/word.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (no special alignment rules); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.36-37 (ALIGNW; DAT blocks only); Parallax Propeller 2 Spin2 Language Documentation v55, In-line PASM Code; P2 hardware verification, EF-389 and EF-417 (a crossing word or long is two accesses)"
 oneliner: Align to word boundary (2-byte alignment)

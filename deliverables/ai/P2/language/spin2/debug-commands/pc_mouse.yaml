@@ -13,13 +13,13 @@ description: |
   windows; only the reported coordinate basis differs per window.
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (Miscellaneous commands: PC_MOUSE)"
 documentation_level: comprehensive
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (Miscellaneous commands: the PC_MOUSE statement, P2-side API and 7-long mouse structure)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (Miscellaneous commands: the PC_MOUSE statement, P2-side API and 7-long mouse structure); behaviours beyond that documentation (coordinate basis per window, HIDEXY) are PNut display-host behaviour; example compile-verified with pnut-ts"
 
 syntax: "PC_MOUSE(pointer_to_7_longs)"
 
 usage_rules:
   - "FOR USE IN GRAPHICAL DEBUG() DISPLAYS only."
-  - "MUST be prefixed with its own backtick inside a display message -- DEBUG(`Win `PC_MOUSE(@xpos)). Text after the display name is display text, so an un-backticked PC_MOUSE compiles clean and is transmitted to the window as the literal characters 'PC_MOUSE(@xpos'; no command runs and the 7 longs are never written. Silent runtime failure, no compile error."
+  - "MUST be prefixed with its own backtick inside a display message -- DEBUG(`Win `PC_MOUSE(@xpos)). Text after the display name is display text, so without the backtick the words are sent to the window as characters and the 7 longs are never written. It still compiles."
   - "Must be the LAST command in the DEBUG() statement."
   - "The DEBUG() display must have focus for the scroll-wheel delta to be reported."
   - "Universal: accepted in every DEBUG display window's update phase."
@@ -47,18 +47,21 @@ returns:
       description: "Pixel color at the mouse position: $00_RR_GG_BB, or -1 if outside the display"
 
 coordinate_basis_per_window:
-  note: "CRITICAL -- the value the P2 RECEIVES is not always the coordinate the window DISPLAYS next to the pointer. The friendly on-screen readout (sample index, signal value, inverted Y, polar rho/theta) is computed for the DISPLAY ONLY. For LOGIC, SCOPE, SCOPE_XY, FFT and MIDI the wire value delivered to your buffer is RAW CLIENT PIXELS. Do not build a hit-test from the on-screen readout for those five -- convert from pixels yourself using the window geometry you configured."
+  note: "The xpos and ypos the P2 receives are not always the coordinates the window displays next to the pointer (sample index, signal value, polar rho/theta are display only). For LOGIC, SCOPE, SCOPE_XY, FFT and MIDI they are raw window pixels: convert them yourself using the window geometry you configured."
   LOGIC: "RAW CLIENT PIXELS (the on-screen sample-index x channel-row readout is display-only)"
   SCOPE: "RAW CLIENT PIXELS (the on-screen value/Y-inverted readout is display-only)"
   FFT: "RAW CLIENT PIXELS (the on-screen bin/magnitude readout is display-only)"
   SCOPE_XY: "RAW CLIENT PIXELS (the on-screen scaled-value / polar (rho,theta) readout is display-only)"
   MIDI: "RAW CLIENT PIXELS"
-  PLOT_SPECTRO_BITMAP: "pixel / DOTSIZE, honoring direction/flip flags (wire value matches the readout)"
-  TERM: "character column,row; off-text-area returns the off-window sentinel (wire value matches the readout)"
+  PLOT: "pixel / DOTSIZE, following the window's axis directions; matches the on-screen readout. ORIGIN is not subtracted: after ORIGIN x0 y0, draw at (xpos - x0, ypos - y0) in cartesian mode. While y increases upward, ypos is one higher than the pixel's y at DOTSIZE 1: use ypos-1"
+  SPECTRO_BITMAP: "pixel / DOTSIZE; ypos counts up from the bottom, the reverse of the on-screen readout. For a BITMAP SET, which counts y down from the top, use h-ypos at DOTSIZE 1, or h-1-ypos limited to 0..h-1 at a larger DOTSIZE"
+  TERM: "character column,row; outside the text area the mouse counts as outside the display"
 
 examples:
   - code: |
       ' Spin2: read the mouse in a PLOT window (7 longs in hub)
+      CON
+        _clkfreq = 200_000_000
       VAR
         long xpos, ypos, wheel, lb, mb, rb, pixel
       PUB main()
@@ -66,15 +69,17 @@ examples:
         REPEAT
           DEBUG(`MyPlot `PC_MOUSE(@xpos))    ' note the 2nd backtick; must be last; fills 7 longs
           IF lb                               ' left button pressed (-1)
-            DEBUG(`MyPlot SET `(xpos) `(ypos) DOT)
+            DEBUG(`MyPlot SET `(xpos) `(ypos - 1) DOT)   ' ypos is one above the pixel's y at DOTSIZE 1
     description: "Track mouse position and draw on left-click"
 
 notes:
   - "PC_MOUSE returns 7 LONGs (xpos, ypos, wheeldelta, lbutton, mbutton, rbutton, pixel)."
   - "Mouse-outside-display is signaled by xpos<0 and ypos<0, and pixel = -1."
   - "Button states are 0 (up) or -1 (pressed); the wheel delta is momentary (0 or +/-1)."
-  - "HIDEXY hides the on-screen measurement cursor but does NOT disable PC_MOUSE reporting back to the P2."
+  - "HIDEXY hides the on-screen coordinate readout but does NOT disable PC_MOUSE reporting back to the P2."
 
 related:
   - language/spin2/debug-commands/pc_key.yaml
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-commands/debug-formatters-complete.yaml
   - language/spin2/debug-displays/plot.yaml

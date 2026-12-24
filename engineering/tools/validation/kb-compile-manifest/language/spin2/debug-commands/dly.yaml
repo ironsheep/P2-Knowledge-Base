@@ -3,6 +3,16 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "5ad21f259100f275"
+    fp: "ad1b0e597afcfb06"
     compile: fragment
     wrap: spin2-method
+    assumes: [count]
+  - at: examples[1]
+    fp: "c5fdaeeed7dbae94"
+    compile: fragment
+    wrap: spin2-method
+  - at: examples[2]
+    fp: "643c9059ed40a52a"
+    compile: fragment
+    wrap: pasm2-dat
+    assumes: [i]

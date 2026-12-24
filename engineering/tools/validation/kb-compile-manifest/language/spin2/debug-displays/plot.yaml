@@ -20,7 +20,7 @@ blocks:
     wrap: spin2-method
     assumes: [frame]
   - at: examples[4].code
-    fp: "44688663cecd23f0"
+    fp: "0f5d5057664f68ce"
     compile: fragment
     wrap: spin2-method
   - at: syntax.create

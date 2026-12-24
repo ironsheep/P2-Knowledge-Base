@@ -23,11 +23,10 @@ blocks:
     compile: not-code
     reason: "short usage phrase (English, e.g. \"Mode-specific configuration\"), not code"
   - at: spin2_complete
-    fp: "c93bc4c7af947abe"
-    compile: fragment
-    wrap: spin2-top
+    fp: "174f00a415455205"
+    compile: program
   - at: pasm2_complete
-    fp: "95f400f68eb11cea"
+    fp: "ca057df71bc50712"
     compile: program
   - at: spin2_inline
     fp: "430eaa8a5eee9208"

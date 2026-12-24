@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: overview
-    fp: "bc9edd1310de9caf"
+    fp: "4bd28e180464304f"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: syntax.basic_form[2].example
@@ -26,7 +26,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [sum, value]
   - at: common_patterns.array_sum.code
-    fp: "5ec42fb0f69a3ca6"
+    fp: "171cc4074107ecfa"
     compile: fragment
     wrap: pasm2-dat
     assumes: [sum, count, value]
@@ -45,7 +45,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [pattern]
   - at: common_patterns.multiply_accumulate.code
-    fp: "e4cbb50baea83cc9"
+    fp: "fe741dbe856dbfcd"
     compile: fragment
     wrap: pasm2-dat
     assumes: [multiplicand, coefficient, accumulator]
@@ -55,12 +55,12 @@ blocks:
     wrap: pasm2-dat
     assumes: [y, x]
   - at: common_patterns.extended_interrupt_protection.code
-    fp: "564a3777dd702811"
+    fp: "9cfe96a283724e3b"
     compile: fragment
     wrap: pasm2-dat
     assumes: [x, result]
   - at: common_patterns.bitbang_msb_first.code
-    fp: "61caf2a7127616e3"
+    fp: "c52eb63b7d037b40"
     compile: fragment
     wrap: pasm2-dat
     assumes: [data, sda, scl, delay]
@@ -70,12 +70,12 @@ blocks:
     wrap: pasm2-dat
     assumes: [count]
   - at: advanced_usage.early_exit.code
-    fp: "e0752e4eeae36c1b"
+    fp: "921fad060bd1ef8d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [value, target, found]
   - at: advanced_usage.computed_blocks.code
-    fp: "94f73c8ef7c5ddf5"
+    fp: "67c030b6c3e56e2c"
     compile: fragment
     wrap: pasm2-dat
     assumes: [iterations, array_size]

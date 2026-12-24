@@ -16,7 +16,7 @@ blocks:
     wrap: spin2-method
     assumes: [new_code, config]
   - at: examples[3].code
-    fp: "3bb03369083292f1"
+    fp: "02ea27b142f176c9"
     compile: fragment
     wrap: spin2-method
     assumes: [hub_code, data]

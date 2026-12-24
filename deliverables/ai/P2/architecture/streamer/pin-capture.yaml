@@ -55,7 +55,7 @@ description: |
   neighbouring pin's read state therefore carries that neighbour's read state on IN,
   and a capture that names the pin records the neighbour's waveform.
 
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (Pins => DACs/WRFAST, the mode table templates, the %w sentence, the WRFAST sentence) and SMART PINS (the IN-signal handshake, the WRPIN D operand fields %AAAA, %BBBB, %FFF, %SSSSS, and the digital filter settings); Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays (the LOGIC display and its 333 Mbaud capture example) and the P_PLUS1_A..P_MINUS1_A symbols; EF-095, EF-105, EF-065, EF-062, EF-057, XF-003"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (Pins => DACs/WRFAST, the mode table templates, the %w sentence, the WRFAST sentence) and SMART PINS (the IN-signal handshake, the WRPIN D operand fields %AAAA, %BBBB, %FFF, %SSSSS, and the digital filter settings); Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays (the LOGIC display and its 333 Mbaud capture example) and the P_PLUS1_A..P_MINUS1_A symbols; EF-267, EF-268, EF-228, EF-065, EF-062, EF-057, XF-003"
 
 in_signal_on_a_smart_pin:
   headline: "On a pin in a smart-pin mode, IN is the smart pin's event flag; the streamer's capture path reads IN."
@@ -70,16 +70,16 @@ in_signal_on_a_smart_pin:
     "The resultant 'A' will drive the IN signal in non-smart-pin modes." %SSSSS =
     %00000 is smart pin off (the default). The 'A' is chosen by %AAAA and shaped by
     %FFF.
-  lane_contents_in_a_capture: "In a capture with a smart pin on one lane and a neighbour routed through %AAAA on another, the smart pin's lane carries one edge (its completion flag) and the routed neighbour's lane carries the waveform (4-, 8- and 16-pin modes)."
-  external_driver: "In an external project's driver, the MISO smart pin is disabled before every streamer read, and an instrument on SCK counted \"transitions complete\" flags instead of clock edges."
+  lane_contents_in_a_capture: "In a capture with a smart pin on one lane and a neighbour routed through %AAAA on another, the smart pin's lane carries its IN flag and the routed neighbour's lane carries the waveform."
+  what_a_flag_counter_sees: "A monitor that reads a smart pin's own lane or IN counts its completion flags, not the edges on the wire: a counter on a transition-output SCK pin counts 'transitions complete' flags, not clock edges."
   rule_home: "architecture/smart_pins.yaml in_signal_semantics carries the IN rule with both halves."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, Pins => DACs/WRFAST; SMART PINS (the IN-signal handshake) and the WRPIN D operand (%FFF, the resultant 'A'); EF-095; XF-003"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, Pins => DACs/WRFAST; SMART PINS (the IN-signal handshake) and the WRPIN D operand (%FFF, the resultant 'A'); EF-267; XF-003"
 
 neighbour_capture_composition:
   configuration:
     smart_pin_mode_field: "%SSSSS = %00000 (smart pin off, the default)"
     a_input_selector_field: "%AAAA, D[31:28] of the WRPIN D operand"
-    a_input_values: "0xxx true, 1xxx inverted; x000 this pin's read state (default); x001, x010, x011 relative +1, +2, +3 pin's read state; x100 this pin's OUT bit from cogs; x101, x110, x111 relative -3, -2, -1 pin's read state"
+    a_input_values: "0xxx true, 1xxx inverted; x000 this pin's read state (default); x001, x010, x011 relative +1, +2, +3 pin's read state; x100 this pin's OUT bit from cogs, ANDed with DIR; x101, x110, x111 relative -3, -2, -1 pin's read state"
     b_input_selector_field: "%BBBB, D[27:24], with the same values as %AAAA"
     input_logic_field: "%FFF, D[23:21], applied after the A and B selectors: 000 = A, B (default); 001 = A AND B, B; 010 = A OR B, B; 011 = A XOR B, B; 100..111 = A, B both filtered using global filt0..filt3 settings"
     dir_with_smart_pin_off: "With the smart pin off, DIR enables the pin's output."
@@ -94,13 +94,13 @@ neighbour_capture_composition:
       language/pasm2/wrpin.yaml input_selectors and architecture/smart_pins.yaml
       input_routing; each constant's own definition is in
       language/spin2/symbols/spin2-builtin-symbols-complete.yaml."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (the WRPIN D operand: %AAAA, %BBBB, %FFF and %SSSSS definitions, and the smart pin off DIR statement); Parallax Propeller 2 Spin2 Language Documentation v55, the P_PLUS1_A..P_MINUS1_A symbols"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (the WRPIN D operand: %AAAA, %BBBB, %FFF and %SSSSS definitions, and the smart pin off DIR statement); Parallax Propeller 2 Spin2 Language Documentation v55, the P_PLUS1_A..P_MINUS1_A symbols; EF-277, EF-278 (the OUT selector reads DIR AND OUT)"
   capture_command:
     wrfast_first: "For WRFAST modes a WRFAST is done beforehand \"to ensure that the hub RAM FIFO is ready to receive data\"."
     streamer_mode: "A mode of the Pins => DACs/WRFAST block with %w high in D[23]."
-    lane_order: "In the 4-, 8- and 16-pin modes, lane N is pin base + N."
-    example_in_this_arrangement: "Stimulus pin P32 observed through P33 with A = relative -1 and through P34 with A = relative -2, in a capture with base P32."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the WRFAST sentence and the mode table); EF-095"
+    lane_order: "Lane 0 is the lower pin: in the 2-, 4-, 8- and 16-pin modes lane N is pin base + N; in the 32-pin mode, lane n is pin (8 x %ppp + n) mod 64."
+    example_in_this_arrangement: "A signal on P16 observed through P17 with A = relative -1 and through P18 with A = relative -2, in a capture with base P16."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the WRFAST sentence, the %ppp list and the mode table); EF-267, EF-228"
   multi_channel_layout:
     pin_count_per_mode: "A capture mode reads 1, 2, 4, 8, 16 or 32 pins from {INB, INA}; each pin's IN carries one pin's read state."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, Pins => DACs/WRFAST"
@@ -111,14 +111,13 @@ neighbour_capture_composition:
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Configuring the Digital Filters for Smart Pins and the WRPIN D operand (%FFF)"
 
 alternative_smart_pin_off:
-  statement: "With a pin's smart-pin mode off (%SSSSS = %00000) and %AAAA at x000 (this pin's read state, the default), the resultant 'A' drives that pin's IN, and the streamer command can name the pin directly."
-  external_driver: "In an external project's driver, the smart pin on the MISO pin is disabled before every streamer read."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (the WRPIN D operand: %AAAA values, the resultant 'A' drives IN in non-smart-pin modes); EF-095; XF-003"
+  statement: "With a pin's smart-pin mode off (%SSSSS = %00000) and %AAAA at x000 (this pin's read state, the default), the resultant 'A' drives that pin's IN, and the streamer command can name the pin directly. So turn a smart-pin mode off on a pin (for example the MISO pin) before a streamer read that names it."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (the WRPIN D operand: %AAAA values, the resultant 'A' drives IN in non-smart-pin modes); XF-003"
 
 serial_333mbaud_capture:
   what_it_is: "A smart pin transmitting 8-N-1 serial at 333 Mbaud, captured by the streamer through a non-smart neighbour pin and shown in a DEBUG LOGIC window."
   capture_description: "On every clock, the streamer records the smart pin's IN signal and its output state, as read from an adjacent pin. Four two-bit sample sets are saved to hub RAM by one byte write, forming contiguous bytes, words, and longs. The LONGS_2BIT packed-data mode of LOGIC unpacks the two-bit sample sets from longs, yielding 16 sets per long."
-  lanes: "Two channels: the smart pin's IN signal (its completion flag) and the adjacent pin's read state (the waveform)."
+  lanes: "Two channels, lane 0 the lower pin (rxpin) and lane 1 rxpin + 1: the adjacent pin's read state (the waveform) and the smart pin's IN signal (its completion flag)."
   setup_values:
     clkfreq: "_clkfreq = 333_333_333"
     rxpin: "rxpin = 24, the non-smart pin; its A input is selected from relative +1 (wrpin ##+1<<28,#rxpin)"
@@ -126,13 +125,14 @@ serial_333mbaud_capture:
     capture_mode: "xmode = $D0800000 + rxpin << 17 + samps: D[31:28] = %1101, D[23] = 1, D[19:16] = %0000 (the 2-pin -> 2-DAC1 + 1/4 WFBYTE template, %pp0a), with the sample count in D[15:0]"
     buffer: "wrfast #0,buffaddr before xinit ##xmode,#0; waitxfi after wypin i,#txpin"
     debug: "debug(`logic Serial samples `(samps) spacing 12 'TX' 'IN' longs_2bit)"
-  write_operation: "In the 1/2/4-pin modes a WFBYTE is done each time 8 bits of pin data accrue. Parallax's documents also give RFBYTE as the operation that saves each set of four two-bit samples to hub RAM in this capture."
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, LOGIC Display (the 333 Mbaud capture example); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the 2-pin mode table rows and the accrual sentence)"
+  write_operation: "In the 1/2/4-pin modes a WFBYTE is done each time 8 bits of pin data accrue."
+  receiving_at_this_rate: "333 Mbaud here is one clock per bit: a transmit rate that the streamer captures. A smart-pin receiver (%11111) needs at least 3 clocks per bit, so for a P2-to-P2 link use bit periods of 3 clocks or more."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, LOGIC Display (the 333 Mbaud capture example); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the 2-pin mode table rows and the accrual sentence) and SMART PINS (up to clock/3 baud rate); EF-420"
 
 what_the_capture_path_writes:
   one_home: "architecture/streamer/pin-selection.yaml enable_control.input_modes carries the read source, the widths, the WFBYTE/WFWORD/WFLONG rule, the accrual rule, the bit order and the WRFAST prerequisite."
   bit_packing: "In the 4-pin mode, samples are packed low nibble first."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, Pins => DACs/WRFAST; EF-095"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, Pins => DACs/WRFAST; EF-267"
 
 base_pin:
   encoding_home: "architecture/streamer/pin-selection.yaml sub_pin_selection and pin_base_encoding carry the base-pin fields, the per-width templates and the composition of the base."
@@ -144,24 +144,24 @@ base_pin:
     pin_8: "D[19:16] = %0110, %0111 or %1110"
     pin_16: "D[19:16] = %1111 with D[31:28] = %1110, or %0000 with D[31:28] = %1111"
     pin_32: "D[19:16] = %0001 with D[31:28] = %1111"
-  base_reads: "2-pin captures at each base in P32..P46 (pairs 0 to 7) and 4-pin captures at the bases P32, P36, P40 and P44 (groups 0 to 3) read the pins their base names (static levels, NCO 1:16)."
+  base_reads: "An aligned 2-pin or 4-pin capture base reads the pins the base names."
   composition_with_plus_and_or:
-    x_imm_4x8_1dac8: "X_IMM_4X8_1DAC8 + X_PINS_ON + 20<<17 assembles to $60B6_FFFF where base 16 assembles to $60AE_FFFF: D[19:16] becomes %0110 (X_IMM_4X8_4DAC2) and D[22:20] becomes %011, and the silicon drove P24..P31 where the base 16 control drove P16..P23. The same expression composed with `|` assembles to the word of base 16. Both forms assemble."
+    x_imm_4x8_1dac8: "X_IMM_4X8_1DAC8 + X_PINS_ON + 20<<17 + $FFFF assembles to $60B6_FFFF where base 16 assembles to $60AE_FFFF: D[19:16] becomes %0110 (X_IMM_4X8_4DAC2) and D[22:20] becomes %011, so the command drives P24..P31, not P16..P23. The same terms joined with `|` give the word of base 16. `|` binds before `+`, so a `+` ahead of the pin term still carries even when the pin term is joined with `|`. Join the whole command word with `|` and give it an aligned base."
     adc_capture_family: "The ADC capture mode X_1ADC8_0P_1DAC8_WFBYTE has no pin field and shows the same carry from adc_pin<<17 into D[19:16]: architecture/streamer/modes-reference.yaml field_notation_caveat_second_proof."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the mode table templates; \"For modes which involve less than 8 pins, lower-order %p bit(s) in D[19:19..17] are used to further resolve the pin number(s)\"); EF-105; EF-065; EF-059"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the mode table templates; \"For modes which involve less than 8 pins, lower-order %p bit(s) in D[19:19..17] are used to further resolve the pin number(s)\"); EF-268; EF-065; EF-059"
 
 dir_and_the_output_path:
   output_path: "In an output mode D[23] is %e. The streamer's pin data is OR'd with {OUTB, OUTA}, and a streamer pin output drives once DIR is raised."
   capture_path: "In a capture mode D[23] is %w."
-  home: "architecture/streamer/pin-selection.yaml enable_control.output_modes.dir_is_still_required carries the DIR result and its test."
+  home: "architecture/streamer/pin-selection.yaml enable_control.output_modes.dir_is_still_required carries the DIR rule."
   source: "EF-062; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the %e and %w sentences)"
 
 measurement_hygiene:
   debug_interrupt: "DEBUG_COGS defaults to %11111111: bits 7..0 enable debugging interrupts in cogs 7..0. Compiling with -d therefore puts the debug interrupt inside the cog running the streamer."
-  setting: "DEBUG_COGS = %0000_0001 sets bit 0 and enables the debug interrupt in cog 0."
-  effect: "With the default mask, in a program compiled with -d whose launched cog ran a DDS/Goertzel command, the Goertzel accumulators read 1,000,000 to 7,000,000 where the same program with DEBUG_COGS = %0000_0001 read values in the hundreds."
+  setting: "DEBUG_COGS = %0000_0001 enables the debug interrupt in cog 0 only, which suits a streamer running in any other cog."
+  effect: "A measurement by a debug-enabled cog can be corrupted, so clear the measuring cog's bit in DEBUG_COGS. The debug interrupt taken only at cog start does not disturb Goertzel readings; a BRK or debug() that runs inside a read window can hold the GETXACC read past the end of the burst."
   detail_home: "architecture/streamer/overview.yaml debug_interaction carries the CON snippet."
-  source: "EF-057; Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the DEBUG_COGS row of the debug symbols table)"
+  source: "EF-057, EF-187, EF-188; Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the DEBUG_COGS row of the debug symbols table)"
 
 displaying_a_capture:
   debug_logic_window: "LOGIC is a logic analyzer with single and multi-bit labels and 1..32 channels that can trigger on a pattern. TRIGGER mask match sample_offset triggers on (data & mask) = match, and HOLDOFF sets the minimum number of samples required from trigger to trigger. Numerical data is applied LSB-first to the channels. The packed-data mode LONGS_2BIT unpacks two-bit sample sets from longs."
@@ -169,26 +169,30 @@ displaying_a_capture:
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, LOGIC Display"
 
 capture_behaviour:
-  scope: "Tested configuration: base P32 (group %100), pins P32..P47, one stimulus pin with one transition every 64 clocks, monitor pins routed with A = relative -1 and A = relative -2, 1024-sample captures, one hub pattern, and the hub used by this cog only."
   in_signal_contrast: "A plain pin whose A input is routed from a neighbour carries that neighbour's level, and a pin running a smart-pin mode presents the smart pin's completion flag on its own lane."
   streamer_capture_into_hub_ram: >-
-    Streamer digital capture into hub RAM (Pins => DACs/WRFAST) in the 4-, 8- and 16-pin
-    modes captures static patterns exactly (lane N is pin base + N; 4-pin samples are
-    packed low nibble first); a smart pin's own lane carries one edge (its completion
-    flag) while a routed neighbour carries the waveform.
+    Streamer digital capture into hub RAM (Pins => DACs/WRFAST): in the 4-, 8- and
+    16-pin modes lane N is pin base + N and 4-pin samples are packed low nibble first;
+    in the 32-pin mode lane n is pin (8 x %ppp + n) mod 64. A smart pin's own lane
+    carries its IN flag, while a lane routed from it through a neighbour pin carries
+    the waveform.
   sustained_sample_rate: >-
-    One sample per clock is sustained in the 4-, 8- and 16-pin modes: 1024-sample
-    captures with the NCO rolling over every clock (and at 1:2, 1:4, 1:8, 1:16) are
-    exact, with every byte written.
+    One sample per clock is sustained in the 4-, 8-, 16- and 32-pin modes. In the
+    32-pin mode the capturing cog makes no hub access of its own until the capture
+    ends (wait with WAITXFI).
+  stopping_the_cog_afterwards: "A cog that has been writing hub RAM through WRFAST and then stops itself executes WAITX #20 before the COGSTOP, so that the FIFO's last data reaches hub RAM."
+  sample_alignment: >-
+    In an 8-pin capture at one sample per clock, a pin raised by a DRVH issued d
+    clocks after the XINIT starts (d negative if issued before it) first reads high
+    in sample max(0, d + 7).
   filter_delay: >-
-    With the filter timing tap at 0 (every clock), a %FFF filter of N flipflops delays
-    its lane by N + 1 clocks against an unfiltered lane: 2, 3, 5 and 8 flipflops give 3,
-    4, 6 and 9 clocks, rising and falling edges alike (unfiltered lanes: 0 clocks). With 5
-    flipflops at tap 3 (every 8th clock) the delay is 37 clocks.
-  source: "EF-095 (4-, 8- and 16-pin modes; the lane order, packing, flag-versus-waveform, sustained-rate and filter-delay results); EF-105"
-
-not_documented:
-  sustained_sample_rate_32_pin: "Not documented: a sustained sample rate for the 32-pin capture mode."
+    A %FFF filter of N flipflops delays its lane against an unfiltered lane, rising
+    and falling edges alike. At timing tap 0 (every clock) the delay is N + 1 clocks.
+    At timing tap T = 1..22 it is (N - 1) x 2^T + 2 up to N x 2^T + 1 clocks, the
+    value set by where in the tap period the edge arrives. filt1, filt2 and filt3
+    delay as filt0 does at the same length and tap. After reset filt0 is 2 flipflops at tap 0, filt1 3 at
+    tap 5, filt2 5 at tap 19 and filt3 8 at tap 22, until HUBSET changes them.
+  source: "EF-267, EF-268 (lane order, packing, routed waveform and 4-, 8- and 16-pin rates on P16..P31); EF-228 (32-pin lane order); EF-427 (32-pin rate); EF-372 (sample alignment); EF-270, EF-273, EF-274, EF-271, EF-382 (filter delay and the reset filters; at taps 8..22 the delay bounds hold to within one sample); stopping_the_cog_afterwards: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), HUB RAM, FAST SEQUENTIAL FIFO INTERFACE (WAITX #20 before COGSTOP)"
 
 related:
   - architecture/smart_pins.yaml

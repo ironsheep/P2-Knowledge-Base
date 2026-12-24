@@ -16,12 +16,18 @@ parameters:
   new C and Z states.
 - WC, WZ, or WCZ are optional effects to update the flags from Dest's upper bit states.
 flags_affected:
-  C: Set to D[31] if WC/WCZ specified
-  Z: Set to D[30] if WZ/WCZ specified
+  C: With WC or WCZ (syntax 2), set to D[31]
+  Z: With WZ or WCZ (syntax 2), set to D[30]
 timing:
-  cycles: '5-12 (cog/LUT) / 14-32 (hub-exec)'
+  cycles: '5...12 (cog/LUT) / 14...32 (hub-exec)'
   type: variable
-  notes: "5-12 clocks for cog/LUT execution; 14-32 clocks for hub-exec. Each count is 1 clock more if it crosses a hub long. Parallax's documents also give +1 clock if the target address isn't long-aligned in Hub RAM."
+  notes: "Each count is 1 clock more if the stack long crosses a hub long boundary. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target."
+notes:
+- "Set PTRB to free hub RAM first: each CALLB writes one long and adds 4 to PTRB, so this stack grows upward and is not limited to the 8 levels of the hardware stack."
+- "Return with RETB. C and Z are restored only by RETB with WC, WZ or WCZ."
+- "A taken CALLB inside a REP block cancels the REP."
+- "CALLB does not suspend a SKIP, SKIPF or EXECF pattern: the subroutine's instructions use up its bits and are skipped by them. Inside a skip sequence, call with CALL, CALLPA or CALLPB."
+- "In a Spin2 object, hub code must call hub labels with relative addressing (CALLB #label): CALLB #\\label, and a CALLB #label from cog code, do not reach a hub label."
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1101011 CZ0 DDDDDDDDD 000101111
   write: Hub and PC
@@ -43,6 +49,7 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 1101011 CZ0 DDDDDDDDD 000101111 CALLB D {WC/WZ/WCZ}; EEEE 1101111 RAA AAAAAAAAA AAAAAAAAA CALLB #{\\}A)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, CALLA / CALLB, p.57 (both encoding rows; write Hub and PC; 5-12 / 14-32; footnote 2 '+1 clock cycle if target address isn't long-aligned in Hub RAM'; explanation, WC/WZ/WCZ effects); PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153 (CALLB 5...12 / 14...32 with the footnote '+1 if crosses hub long' on both counts)"
   - "CP-036 (CALLB #sub1 assembles with bit 20 = 1, R relative)"
+  - "timing and notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION; P2 hardware verification, EF-198 and EF-165 (CALLB does not suspend a skip pattern); Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Spin2+PASM hub-exec code must use relative addressing)"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.705736'
 oneliner: Call a subroutine; store return context in the Hub long at PTRB++

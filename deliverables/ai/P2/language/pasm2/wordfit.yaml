@@ -2,9 +2,9 @@ directive: WORDFIT
 name: WORDFIT
 category: Data Declaration Directives
 description: |
-  Data declaration directive for DAT blocks that stores 16-bit values with compile-time range validation.
-  Works identically to WORD for storage but adds validation that values fit within the word range.
-  Catches potential overflow errors during compilation rather than silently truncating.
+  Data declaration directive for DAT blocks and inline PASM that stores 16-bit values with compile-time range validation.
+  Works like WORD for storage but adds validation that values fit within the word range.
+  A value out of range stops the compile instead of being truncated.
 
 documentation_level: complete
 
@@ -44,7 +44,7 @@ examples:
       CON
         BASE_ADDR = $1000
         OFFSET = $500
-      
+
       DAT
         addresses   WORDFIT   BASE_ADDR + OFFSET * 0
                     WORDFIT   BASE_ADDR + OFFSET * 1
@@ -56,32 +56,26 @@ comparison:
     WORD: "16 bits"
     WORDFIT: "16 bits"
   - feature: "Range checking"
-    WORD: "No - silently truncates"
+    WORD: "No - under PNut-TS an out-of-range value keeps its low 16 bits"
     WORDFIT: "Yes - compile error if out of range"
-  - feature: "Truncation behavior"
-    WORD: "Stores low 16 bits only"
-    WORDFIT: "Prevents truncation via error"
 
 error_message: "WORDFIT values must range from -$8000 to $FFFF"
-
-use_cases:
-  - "ADC calibration and offset tables"
-  - "16-bit address tables"
-  - "Sensor reference values"
-  - "Audio sample data with validation"
-  - "Any word data where overflow would indicate a bug"
 
 notes:
   - "Part of base Spin2/PASM2 language - no version directive required"
   - "No parentheses in syntax - WORDFIT value, not WORDFIT(value)"
   - "Compile-time validation only - zero runtime overhead"
-  - "Can only be used in DAT blocks"
+  - "Allowed in DAT blocks and inline PASM sections"
   - "Prefer WORDFIT over WORD when values come from calculations or constants"
 
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55 (WORDFIT: -$8000 to $FFFF, DAT sections and inline PASM)"
+sources:
+  - "WORD keeps the low 16 bits; WORDFIT refuses out-of-range values: CP-068"
+
 related:
-  - BYTEFIT
-  - BYTE
-  - WORD
-  - LONG
+  - language/pasm2/bytefit.yaml
+  - language/pasm2/byte.yaml
+  - language/pasm2/word.yaml
+  - language/pasm2/long.yaml
 
 oneliner: "Word data declaration with compile-time range validation (-$8000 to $FFFF)"

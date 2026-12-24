@@ -9,8 +9,7 @@ description: |
   compilation. The warning is displayed to the user, but the build continues.
   Use this for non-fatal configuration issues, deprecation notices, or
   informational messages.
-  #WARN is a PNut-TS extension -- the original PNut does not provide it, and
-  it uses wording of its own rather than PNut's shared diagnostic text.
+  #WARN is a PNut-TS extension -- the original PNut does not provide it.
   Source that must also build under PNut cannot rely on this directive.
 
 syntax:
@@ -52,7 +51,8 @@ examples:
     description: "Suggest optimization opportunity"
 
   - code: |
-      ' Warn about defaults being used
+      ' Warn about defaults being used (a symbol value, like #WARN, is PNut-TS only)
+      ' Override with a #DEFINE above this point: -D carries no value
       #IFNDEF STACK_SIZE
       #DEFINE STACK_SIZE 256
       #WARN "STACK_SIZE not defined, using default of 256 longs"
@@ -62,7 +62,7 @@ examples:
   - code: |
       ' Feature availability notice
       #IFDEF EXPERIMENTAL_FEATURE
-      #WARN "EXPERIMENTAL_FEATURE is not fully tested - use at your own risk"
+      #WARN "EXPERIMENTAL_FEATURE is experimental - its interface may change"
       #ENDIF
     description: "Warn about experimental features"
 
@@ -76,7 +76,7 @@ common_patterns:
       #ENDIF
 
   - pattern: "default_fallback_notice"
-    description: "Inform user when defaults are being applied"
+    description: "Inform user when defaults are being applied (override with a #DEFINE above this point: -D carries no value)"
     code: |
       #IFNDEF BAUD_RATE
       #DEFINE BAUD_RATE 115200
@@ -95,11 +95,9 @@ notes:
   - "Message is everything after the directive; quotes are OPTIONAL. One surrounding pair of matching quotes is stripped, so #WARN \"text\" and #WARN text produce the same message"
   - "Compilation continues after warning"
   - "#WARN is subject to conditional compilation like any other content-bearing directive: one inside a branch that is NOT taken does not fire"
-  - "Diagnostics go to stderr, one per line in source order, as <filespec>:<line>:warning:<message> -- no ANSI color codes"
+  - "Diagnostics go to stderr, one per line in source order, as <filespec>:<line>:warning:<message>"
   - "Use for non-fatal issues - deprecation, hints, defaults"
   - "For fatal errors that should stop compilation, use #ERROR instead"
-  - "Warnings help maintain code quality without blocking builds"
-  - "Good for gradual deprecation of features"
 
 related:
   - language/spin2/preprocessor/error.yaml
@@ -111,5 +109,7 @@ see_also:
   - "Configuration management"
   - "Deprecation strategy"
   - "Build warnings"
+
+source: "CP-065 and the PNut-TS v1.55.13 Preprocessor page; CP-080 (a -D symbol substitutes nothing)"
 
 oneliner: "Generate compile-time warning without stopping compilation (PNut-TS extension)"

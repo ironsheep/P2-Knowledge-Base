@@ -9,7 +9,17 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: "Stop streamer immediately. XSTOP is an alias for XINIT #0,#0."
+description: >-
+  Stop streamer immediately. XSTOP is an alias for XINIT #0,#0. All streamer DAC
+  overrides and streamer pin outputs cease.
+  If XSTOP stops a running command, the streamer-finished (XFI) flag reads set. On
+  an idle streamer it raises no XFI, so do not WAITXFI after XSTOP.
+sources:
+  - "description (alias; outputs cease): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
+  - "description (XFI after XSTOP): EF-327, EF-375"
+related:
+  - language/pasm2/xinit.yaml
+  - language/pasm2/waitxfi.yaml
 flags_affected:
   C: No effect
   Z: No effect

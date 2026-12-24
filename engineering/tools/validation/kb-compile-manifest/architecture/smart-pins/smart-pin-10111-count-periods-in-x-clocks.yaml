@@ -3,10 +3,8 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: code_examples[0].code
-    fp: "0b148249c3e1bf5a"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [clkf, periods]
+    fp: "fccf3b87f8dabc34"
+    compile: program
   - at: code_examples[1].code
-    fp: "19eecfaea4747284"
+    fp: "a0d3aed0f42df1a1"
     compile: program

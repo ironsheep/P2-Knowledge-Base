@@ -15,9 +15,9 @@ aliases:
 
 description: >-
   Four push-buttons and four blue LEDs for simple user-interface control. Each
-  active-high blue LED has a 470 ohm series resistor and sits next to a button;
-  each active-high tactile push switch has a 470 ohm series resistor so the I/O
-  pin reads high while the button is pressed.
+  active-high blue LED has a 470 ohm series resistor and sits next to a button.
+  The tactile push switches are active high; each has a 470 ohm series resistor
+  to allow the I/O pin to be driven low while the button is held.
 # Source: P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Control Add-on Board (#64006A), p.2
 
 # --- Eval-header board model (uniform across all #64006 / eval-header occupants) ---
@@ -29,14 +29,13 @@ pin_group:
     within an 8-pin eval-header group; the user chooses which header (base_pin)
     it plugs into. base_pin is the first pin of that group.
   base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_caution: 'base_pin 56 is the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
-  base_pin_caution: >-
-    Group 56-63 (Header H): P58-P63 are shared with the host's Flash SPI and
-    serial pins - not recommended.
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40, 48 or 56: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
+  p56_p63_caution: "On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB. At base_pin 56 the buttons are on P60-P63: a press pulls a flash, microSD or serial line to 3.3 V through 470 ohm, and init_control_board drives P56-P59 low."
 
 signal_map:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Control Add-on Board (#64006A), I/O Pin table, p.2"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Control Add-on Board (#64006A), I/O Pin table, p.2; released_button: Parallax P2 EVAL Accessory Set schematic Rev A (#64006-ES), sheet 6 (Control); weak low drive: EF-064"
+  released_button: "A released button leaves the pin undriven: the switch joins the pin to the 3.3 V VIO rail through 470 ohm and the board has no pull-down. Give the pin a weak low drive (P_LOW_15K, OUT low, DIR high); a pressed button overrides it."
   pins:
     - offset: 0
       signal: "Blue LED 0"
@@ -110,14 +109,16 @@ code_patterns:
         PINLOW(base_pin+4 ADDPINS 3)     ' DIR=1, OUT=0 - a drive is live only while DIR is high
     led_control: |
       PUB led_on(base_pin, led_num)
+        PINCLEAR(base_pin + led_num)     ' leave PWM mode, if led_pwm set it
         PINHIGH(base_pin + led_num)
 
       PUB led_pwm(base_pin, led_num, brightness)
-        ' brightness: 0-255
-        PINSTART(base_pin + led_num, P_PWM_SAWTOOTH | P_OE, 255, brightness)
+        ' brightness: 0 (off) to 255 (always on)
+        ' X = frame of 255 base periods << 16 | base period of 100 clocks
+        PINSTART(base_pin + led_num, P_PWM_SAWTOOTH | P_OE, 255 << 16 | 100, brightness)
     button_read: |
       PUB read_button(base_pin, btn_num) : pressed
-        ' Returns TRUE if button pressed (active high)
+        ' Returns 1 while the button is pressed, 0 when released (not TRUE, which is -1)
         pressed := PINREAD(base_pin + 4 + btn_num)
 
       PUB read_all_buttons(base_pin) : buttons
@@ -155,7 +156,7 @@ advantages:
   - "Simple user interface in a compact package"
   - "LEDs positioned next to corresponding buttons"
   - "Built-in current-limiting resistors"
-  - "I/O pin protection during button presses"
+  - "The I/O pin may be driven low while its button is held"
   - "PWM brightness control capable"
 
 limitations:
@@ -166,7 +167,7 @@ limitations:
 
 compatibility:
   stacking:
-    position: "Any 2x6 header position on the host board"
+    position: "Any 2x6 header position whose pins reach the P2 (see pin_group.edge_hosts_caution)"
   mounting:
     eval_board: "Can mount all 8 add-on boards simultaneously"
     edge_carriers: "Compatible with 2x6 headers"
@@ -181,8 +182,7 @@ educational:
     - "PWM brightness control"
     - "Smart Pin configuration"
 
-documentation:
-  primary: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Control Add-on Board (#64006A), p.2"
+source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Control Add-on Board (#64006A), p.2"
 
 availability:
   vendor: "Parallax Inc."

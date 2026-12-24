@@ -58,7 +58,7 @@ file_structure:
     example: |
       DAT             ORG                      'start PASM at hub $00000 for cog $000
       loop            DRVRND  #0 ADDPINS 7     'write a random pattern to P7..P0
-                      WAITX   ##clkfreq_/10    'wait 100ms (## for >9 bits), loop
+                      WAITX   ##clkfreq_/10    'wait about 1/10 s (## for >9 bits), loop
                       JMP     #loop
     why_waitx_not_waitms: "WAITMS and WAITUS are Spin2 methods, not PASM2 instructions. In a PASM-only program the delay is WAITX, whose operand is a clock count; the example computes it from the compiler-defined constant clkfreq_."
 
@@ -99,11 +99,11 @@ file_structure:
     the_x_bit: "In the %1x_ CC values, x is the crystal-loading bit: if _xtlfreq >= 16_000_000 then x=0, for 15 pF per XI/XO; otherwise x=1, for 30 pF per XI/XO."
     when_declared: "PASM-only programs which use any non-RCFAST clock mode get a 16-long clock-setter program automatically prepended, which sets the clock mode, moves your PASM program down by 16 longs, then executes it by doing a COGINIT #0,#0, to effect a normal start. This is why ASMCLK is not needed at the start of a PASM-only program."
     inhibiting_it: "Declare _AUTOCLK = 0 to stop the clock-setter program from being prepended; your code then begins executing with the default RCFAST mode. If you then want another clock mode you must configure the clock yourself, perhaps using ASMCLK."
-    asmclk: "ASMCLK is a PASM-only pseudo-instruction that sets the clock mode named by the clock-setup symbols. It has no operands but may take a conditional prefix, and assembles to one or six PASM instructions depending on the clock mode: HUBSET #0 for _rcfast, HUBSET #1 for _rcslow, and the crystal/PLL start sequence shown under manual_switch_example for every external-clock form."
-    manual_switch: "Without the prepended clock-setter (or with _AUTOCLK = 0), a pure PASM program moves off its initial RCFAST setting to the compiled crystal/PLL setting with this sequence using clkmode_."
+    asmclk: "ASMCLK is a PASM-only pseudo-instruction that sets the clock mode named by the clock-setup symbols. It has no operands but may take a conditional prefix, and assembles to one or six PASM instructions depending on the clock mode: HUBSET #0 for _rcfast, HUBSET #1 for _rcslow, and a HUBSET, WAITX, HUBSET start sequence for every external-clock form."
+    manual_switch: "Without the prepended clock-setter (or with _AUTOCLK = 0), a pure PASM program moves off its initial RCFAST setting to the compiled crystal/PLL setting with this sequence using clkmode_. A Spin2 program changes its clock with CLKSET, which also updates CLKMODE and CLKFREQ."
     manual_switch_example: |
       HUBSET  ##clkmode_ & !%11   'start crystal/PLL, stay in RCFAST mode
-      WAITX   ##20_000_000/100    'allow 10ms for the external clock to stabilise
+      WAITX   ##30_000_000/100    'at least 10ms on RCFAST (20-30 MHz) for crystal+PLL
       HUBSET  ##clkmode_          'switch to crystal/PLL
     compiler_constants: "clkfreq_ (compiled clock frequency) and clkmode_ (compiled clock mode) are defined by the compiler and may be referenced as constants in PASM-only programs. Both may differ per file in the application hierarchy; files below the top-level file do not inherit the top-level value."
     what_value_is_legal: "PLL oscillator frequency: 3.33 MHz minimum, 180 MHz typical, 320 MHz maximum. The min/typ/max values for every oscillator source are under timing_considerations.clock_frequency in this file."
@@ -130,7 +130,7 @@ file_structure:
       directive: "ORG"
       bare_form: "ORG -- set cog-exec mode, cog address = $000, cog limit = $1F8 (reg, both defaults)"
       variants:
-        - "ORG $100 -- cog address = $100, with no limit operand. The default limit applied is $200: 256 longs assemble from $100 and the 257th is refused. Parallax's documents also give $1F8 for this form."
+        - "ORG $100 -- cog address = $100. PNut-TS applies a default limit of $200 to this form, so code can run on into the special registers at $1F8 unnoticed. Give the limit yourself: ORG $100,$1F8"
         - "ORG $100,$120 -- cog address = $100, cog limit = $120 (reg)"
         - "ORG $200 -- cog address = $200, cog limit = $400 (LUT, default limit)"
         - "ORG $300,$380 -- cog address = $300, cog limit = $380 (LUT)"
@@ -139,7 +139,7 @@ file_structure:
       alignment: "In cog-exec mode, instructions force alignment to cog/LUT registers."
     hub_exec:
       directive: "ORGH"
-      bare_form: "ORGH -- set hub-exec mode, hub origin = $00400, origin limit = $100000 (both defaults)"
+      bare_form: "ORGH -- in a Spin2+PASM program: set hub-exec mode, hub origin = $00400, origin limit = $100000 (both defaults). In a PASM-only program: set hub-exec mode at the current hub address"
       variants:
         - "ORGH $1000 -- hub origin = $01000, origin limit = $100000 (default limit)"
         - "ORGH $FC000,$FC800 -- hub origin = $FC000, origin limit = $FC800 (it assembles in a Spin2+PASM program; in a PASM-only program ORGH fills the hub image with zeros up to the address, and this form is refused because the program then exceeds the 512KB of hub RAM)"
@@ -390,7 +390,8 @@ common_patterns:
     pattern: |
       CALL     #my_subroutine
       ' Continues here after RET
-      
+      JMP      #$                 ' stop here; do not run on into the subroutine
+
       my_subroutine
       ' Subroutine body
       RET
@@ -424,7 +425,7 @@ inline_pasm2_in_spin2:
         END
         
   accessing_parameters:
-    description: "Spin2 parameters automatically available as registers"
+    description: "The method's first 16 longs (parameters, return values and locals, in that order) are available as registers under their own names"
     example: |
       PUB delayClocks(cycles)
         ORG
@@ -448,7 +449,7 @@ labels_and_symbols:
 
   global_labels:
     syntax: "labelname"
-    scope: "Visible throughout entire DAT block"
+    scope: "Visible throughout the file, in every DAT block; Spin2 methods can use DAT symbols too"
     creates_scope: "Defining a global label resets local label scope"
     example: |
       main_loop
@@ -471,7 +472,7 @@ labels_and_symbols:
       RET
 
   reference_operators:
-    "#label": "Immediate branch target (for jumps/calls); relative by default, and #\\label forces absolute"
+    "#label": "Immediate branch target (for jumps/calls). JMP and CALL are relative from cog code to a cog label or from hub code to a hub label, and absolute when they cross between cog and hub; #\\label forces absolute"
     "#.local": "Immediate reference to local label"
     "@label": "Hub address of label (in a PASM-only file; in a Spin2 object, DAT hub addresses are relative to the object)"
     "$": "Current origin: the cog register address in ORG code (steps by 1 per instruction), the hub address in ORGH code (steps by 4)"
@@ -482,7 +483,7 @@ assembler_directives:
   source: "CP-045 (ORG $100 with no limit takes default limit $200); CP-054 (bare ORG: 504 longs from $000 assemble, the 505th is refused, so the default limit is $1F8); Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (DAT symbols and data; ORG; FIT, cog; ORGH, FIT, hub; ORGH in Spin2+PASM vs PASM-only programs)"
   ORG:
     syntax: "ORG  {address{,limit}}"
-    description: "Set cog-exec mode. Bare ORG: cog address $000, cog limit $1F8 (both defaults); ORG $100: address $100, default limit $200; ORG $100,$120: address $100, limit $120."
+    description: "Set cog-exec mode. Bare ORG: cog address $000, cog limit $1F8 (both defaults); ORG $100: address $100, and PNut-TS applies a default limit of $200, so give the limit yourself; ORG $100,$120: address $100, limit $120."
     example: "ORG"
   ORGH:
     syntax: "ORGH  {origin{,limit}}"
@@ -527,11 +528,10 @@ string_handling:
         IF_Z  JMP     #.done              ' Zero = end of string
               ' Process character in 'char'
               JMP     #.loop
-      .done   ' String processing complete
+      .done   JMP     #.done              ' String processing complete
 
       char    LONG    0
       message BYTE    "Hello", 0
-
 
 debugging_support:
   overview: "DEBUG statements output runtime data to terminal during development"
@@ -580,15 +580,15 @@ flag_behavior:
 
 timing_considerations:
   instruction_timing:
-    source: "P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution clocks: same as cog execution) and DJNZ/TJZ/TJNZ rows (2 or 4 in cog execution); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, instruction-table Clocks column (a value shown as 'x or y' is x if not branching and y if branching); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS (as little as two clock cycles when the pipeline is full; first instruction after a branch at least four clock cycles) and HUB EXECUTION; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.14 (at least five clock cycles)"
+    source: "P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution clocks: same as cog execution) and DJNZ/TJZ/TJNZ rows (2 or 4 in cog execution); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, instruction-table Clocks column, p.31 (a value shown as 'x or y' is x if not branching and y if branching); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS (as little as two clock cycles when the pipeline is full), HUB EXECUTION and CORDIC Solver (results 55 clocks later); EF-128 (taken branch plus the next instruction); EF-150 (NOP and ADD in hub execution); EF-152, EF-153, EF-198 (hub branch to a cog or LUT target, branch clocks, alignment of the target)"
     most_instructions: "2 clock cycles (typical ALU ops, fixed)"
     cog_branches: "4 clocks for a taken JMP/CALL/RET in cog or LUT execution; DJNZ and the TJ/IJ family take 2 when not taken, 4 when taken"
     hub_access_reads: "9-16 clocks (cog) / 9-26 clocks (hub-exec) for RDLONG/RDWORD/RDBYTE"
     hub_access_writes: "3-10 clocks (cog) / 3-20 clocks (hub-exec) for WRLONG/WRWORD/WRBYTE"
-    after_branch: "Branch instructions cause the pipeline to be flushed, so the first instruction following the branch takes at least four clock cycles. Parallax's documents also give at least five clock cycles."
-    hubexec_sequential: "ALU instructions such as ADD, MOV and NOP take 2 clocks in hub execution, the same as in cog execution; the cog employs the FIFO hardware (which contains (cogs+11) stages) to spool up instructions for continuous execution. Not documented: the clocks per sequential instruction in hub execution as a general rule; RDLONG, WRLONG and branches have their own hub execution figures."
-    hubexec_branch: "13...20 clocks for a taken JMP/CALL/RET (2, or 13...20, for DJNZ and the TJ/IJ family); +1 clock when the target is not long-aligned"
-    multiply: "MUL 2 clocks; QMUL via the CORDIC: 2...9 clocks to issue, the result about 55 clocks later (a 54-stage pipeline), read with GETQX/GETQY, which wait for it"
+    after_branch: "A taken branch flushes the pipeline. In cog execution a taken JMP or TJZ and the 2-clock instruction after it take 6 clocks together."
+    hubexec_sequential: "In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
+    hubexec_branch: "13...20 clocks for a taken JMP/CALL/RET to a hub address (2, or 13...20, for DJNZ and the TJ/IJ family). A JMP #\\ or CALLD from hub to a cog or LUT address takes 4. Where timing matters, put ALIGNL before each hub branch target: a target that is not long-aligned can take one more clock."
+    multiply: "MUL 2 clocks; QMUL via the CORDIC: 2...9 clocks to issue, the result 55 clocks later (a 54-stage pipeline), read with GETQX/GETQY, which wait for it"
     
   clock_frequency:
     source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet, Release November 1, 2022, AC Characteristics, p.48; the compiler default is from Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup"
@@ -599,13 +599,15 @@ timing_considerations:
     direct_drive_input: "DC to 200 MHz into XI."
     pll_system_clock: "3.33 MHz min, 180 MHz typical, 320 MHz max. Nominal PLL frequency (system clock speed) is 180 MHz at up to 105 degC."
   clock_counting:
+    source: "P2 Instructions v35 - Rev B/C Silicon, WAITX and GETCT rows; EF-035 (a back-to-back GETCT pair reads 2)"
     WAITX: "Waits 2 + D clocks"
-    GETCT: "Read 32-bit system counter"
+    GETCT: "Reads the lower 32 bits of the 64-bit system counter (the upper 32 with WC)"
     example: |
       GETCT    start_time
       ' Code to measure
       GETCT    end_time
       SUB      end_time, start_time
+      SUB      end_time, #2        ' the GETCT pair itself adds 2 clocks
 
 next_steps:
   essential_reading:

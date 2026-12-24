@@ -2,9 +2,19 @@ register: "PA"
 type: register
 category: "Call Targets"
 description: |
-  Parameter A / call target
+  Register $1F6, for PASM2 code: receives the CALLPA parameter, and can hold a CALLD return address or
+  a LOC address. The Spin2 interpreter uses PA as a working register, so never write it from a Spin2
+  statement. Inline PASM2 and code started with CALL or REGEXEC may use it freely. An interrupt
+  service routine in a Spin2 cog runs while the interpreter is using PA: if the routine changes PA,
+  it must save it on entry and restore it before RETIx.
 examples:
-  - "PA := @subroutine"
-  - "CALL PA"
+  - "callpa #5, #show        ' PASM2: put 5 in PA and call show"
+  - "mov value, pa           ' PASM2, in show: read the parameter"
 address: "502"
 access: "read_write"
+related:
+  - language/spin2/registers/pb.yaml
+  - language/pasm2/callpa.yaml
+  - language/pasm2/loc.yaml
+  - language/pasm2/special-registers.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx restores only the flags and the address); Parallax Spin2 Interpreter v55 (PA used by the bytecode routines; user PASM code can use pa/pb/ptra/ptrb); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, DUAL-PURPOSE REGISTERS"

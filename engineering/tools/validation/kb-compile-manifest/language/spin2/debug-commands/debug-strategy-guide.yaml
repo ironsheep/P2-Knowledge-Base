@@ -22,7 +22,7 @@ blocks:
     compile: not-code
     reason: "shell command lines (`pnut-ts -d myapp.spin2`) under `#` comment headings: a command line, not source code"
   - at: mechanism_details.debug_disable.example.code
-    fp: "f7c3e02337f1496c"
+    fp: "c04ce1ec56dd47aa"
     compile: fragment
     wrap: spin2-top
     assumes: [val]
@@ -31,7 +31,7 @@ blocks:
     compile: not-code
     reason: "YAML text block (`per_object`) of English sentences with one embedded override line (`OBJ  drv : \"driver\" | DEBUG_MASK = %1 ...`); mixed prose + excerpt, not one compilable unit"
   - at: mechanism_details.debug_mask.example_subsystem.code
-    fp: "07513dc0bfaf3ed5"
+    fp: "0f9853e88e794b30"
     compile: program
   - at: mechanism_details.debug_mask.example_verbosity.code
     fp: "7b5e275ae9fc40b4"
@@ -41,7 +41,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: mechanism_details.runtime_mechanisms.debug_if.example
-    fp: "fd76d747e24027e9"
+    fp: "7cc38a16463eb051"
     compile: program
   - at: decision_guide.scenarios[1].recommendation
     fp: "e129397d818450d2"
@@ -52,17 +52,17 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: recommended_setups.small_project.code
-    fp: "808293d99b39c3c1"
+    fp: "5fae488008e9f71f"
     compile: fragment
     wrap: spin2-top
     assumes: [readSensor()->1/0]
   - at: recommended_setups.medium_project.code
-    fp: "73b430a52f52887e"
+    fp: "aaaaac0f0bf501af"
     compile: fragment
     wrap: spin2-top
     assumes: [readTemp()->1/0, dutyCycle]
   - at: recommended_setups.large_project.code
-    fp: "cf2bbfda0418f1fd"
+    fp: "d2186b630f5f25c7"
     compile: fragment
     wrap: spin2-top
     assumes: [ax, rpm, addr]

@@ -6,14 +6,8 @@ method: "GETCT"
 category: "timing"
 type: "method"
 description: |
-  Get the 32-bit system counter. Parallax states it as
-  "GETCT() : Count -- Get 32-bit system counter."
-  The counter itself is wider than the value this method returns. The P2 Datasheet
-  lists "64-bit free-running counter which increments every clock, cleared on
-  reset", and the silicon documentation records the change as "System counter
-  extended to 64 bits. GETCT WC retrieves upper 32-bits." The Datasheet's GETCT
-  row states "Get CT[31:0] or CT[63:32] if WC into D. GETCT WC + GETCT gets full
-  CT. CT=0 on reset, CT++ on every clock."
+  Get the low 32 bits of the system counter CT, a 64-bit free-running counter that
+  increments every clock and is cleared on reset.
   GETCT() in Spin2 returns the CT[31:0] half only. The upper half is reachable
   from PASM2 via the GETCT D WC form -- see language/pasm2/getct.yaml.
   Because the returned value is the low half, any deadline built from GETCT() is
@@ -24,6 +18,7 @@ sources:
   - "Parallax Spin2 Documentation v55, Timing Methods (the GETCT row, and the GETSEC and GETMS rows, each of which \"uses 64-bit system counter and CLKFREQ\")."
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (counter width and behaviour), p.2; PASM2 instruction table (GETCT row), p.45."
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status."
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream); WAITCT polling: interpreter pwct"
 
 syntax: "GETCT() : Count"
 
@@ -39,7 +34,7 @@ returns:
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Method-call clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
   underlying_pasm: "GETCT"
   underlying_pasm_timing: "2 clocks (fixed)"
 
@@ -53,18 +48,18 @@ examples:
     description: "Measure execution time"
     
   - code: |
-      ' Convert cycles to microseconds
+      ' Convert cycles to microseconds (+/ is an unsigned divide)
       start := GETCT()
       process_data()
-      elapsed_us := (GETCT() - start) / (CLKFREQ / 1_000_000)
-    description: "Time measurement in microseconds"
-    
+      elapsed_us := (GETCT() - start) +/ (CLKFREQ / 1_000_000)
+    description: "Time measurement in microseconds, for intervals under 2^32 clocks"
+
   - code: |
-      ' Wait for exact 1 second
+      ' Wait 1 second
       target := GETCT() + CLKFREQ
       WAITCT(target)
-    description: "Precise 1-second delay"
-    
+    description: "1-second delay"
+
   - code: |
       ' Create 10Hz precise loop
       next_time := GETCT()
@@ -72,16 +67,19 @@ examples:
         next_time += CLKFREQ / 10
         WAITCT(next_time)
         do_10hz_task()
-    description: "Precise periodic execution"
-    
+    description: "Periodic execution from an absolute target, so lateness does not accumulate"
+
   - code: |
       ' Short timeout pattern (100 ms is well within GETCT's ~10 s safe window at 200 MHz)
       timeout := GETCT() + (CLKFREQ / 1000) * 100  ' 100ms timeout
-      REPEAT WHILE (GETCT() - timeout) < 0
+      got := FALSE
+      REPEAT
         IF PINREAD(0)
-          ' Got response
+          got := TRUE
           QUIT
-      ' Timed out
+      WHILE (GETCT() - timeout) < 0
+      IF NOT got
+        ' Timed out
       ' For multi-second timeouts, use GETMS — see pitfalls section below.
     description: "Implement short timeout (see pitfalls for the upper bound)"
 
@@ -120,18 +118,12 @@ pitfalls:
   - title: "GETCT deadlines are bounded by the 32-bit counter, not by the 64-bit one"
     severity: "logic_error"
     source: "Parallax Spin2 Documentation v55, Timing Methods (the GETCT, GETSEC and GETMS rows)"
-    what_the_source_says: |
-      GETCT() : Count -- "Get 32-bit system counter."
-      GETMS() : Milliseconds -- "Get milliseconds since booting, uses 64-bit system
-      counter and CLKFREQ, rolls over every 49.7 days."
-      GETSEC() : Seconds -- "Get seconds since booting, uses 64-bit system counter
-      and CLKFREQ, rolls over every 136 years."
     consequence: |
       The common timeout idiom `target := GETCT() + (CLKFREQ / 1000) * timeout_ms`
       and the wrap-aware compare `(GETCT() - target) < 0` are both bounded by that
       32-bit counter, so a deadline further out than its signed half cannot be
-      expressed or checked. GETMS and GETSEC read the 64-bit counter instead and
-      carry the far larger rollovers the source states.
+      expressed or checked. GETMS and GETSEC use the 64-bit counter and CLKFREQ
+      instead: GETMS rolls over every 49.7 days and GETSEC every 136 years.
     rule: "Use GETMS for protocol timeouts that may run to seconds (SPI/SD read response, busy-wait, multi-second retries); keep GETCT for cycle-accurate measurement and short waits."
     per_frequency_ceilings: "The safe-window figures per clock frequency are tabulated once, in language/spin2/concepts/timing_operations.yaml method_selection; this entry points there rather than carrying a second copy."
     see_also:
@@ -145,9 +137,8 @@ wraparound_handling: |
   Example: $0000_0010 - $FFFF_FFF0 = $20 (32 clocks elapsed)
 
 precision_considerations:
-  - "Single clock accuracy when reading"
-  - "Use WAITCT for cycle-accurate delays"
-  - "GETCT itself takes 2 clocks to execute"
+  - "The PASM2 GETCT instruction takes 2 clocks; a GETCT() call takes longer (see timing)"
+  - "WAITCT() returns a few clocks after its target; use inline PASM2 for clock-exact work"
 
 see_also:
   - "language/spin2/methods/waitct.yaml"

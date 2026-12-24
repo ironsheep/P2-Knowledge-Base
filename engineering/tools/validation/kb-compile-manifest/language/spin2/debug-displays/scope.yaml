@@ -18,10 +18,8 @@ blocks:
     wrap: spin2-method
     assumes: [adc]
   - at: examples[3].code
-    fp: "18cbdbdba88ef969"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [pack_next_four_samples()->1/0]
+    fp: "842004a39241e052"
+    compile: program
   - at: syntax.create
     fp: "b30b82ce48ec87a1"
     compile: fragment

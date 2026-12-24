@@ -9,9 +9,7 @@ blocks:
     assumes: [lowerpin]
   - at: code_examples[0].code
     fp: "14a795cf75b9ae62"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [x_config, y_config]
+    compile: program
   - at: code_examples[1].code
-    fp: "dfccf268eeee9fa3"
+    fp: "f8163e44162fa0bc"
     compile: program

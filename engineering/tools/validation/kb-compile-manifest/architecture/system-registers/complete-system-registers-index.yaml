@@ -35,7 +35,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [data]
   - at: usage_patterns.io_initialization.example
-    fp: "1363ccb6f4c747b3"
+    fp: "f8c8c34321b85b24"
     compile: fragment
     wrap: pasm2-dat
     assumes: [pin_mask, initial_states]
@@ -45,7 +45,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [pin_bit]
   - at: usage_patterns.parameter_passing.example
-    fp: "918d21b3b6b2b424"
+    fp: "1ca647e3adc3c973"
     compile: fragment
     wrap: pasm2-dat
     assumes: [params, cog, entry]

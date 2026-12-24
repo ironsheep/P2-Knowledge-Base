@@ -1,12 +1,10 @@
 method: MULDIV64
 type: method
 description: |
-  Multiply then divide with a 64-bit intermediate product. Parallax states:
-  "Divide the 64-bit product of 'mult1' and 'mult2' by
-  'divisor', return quotient (unsigned operation)." All operands and the quotient
-  are UNSIGNED 32-bit values -- an operand with bit 31 set is a large positive
-  number, not a negative one; handle signs yourself for signed math.
-source: "Parallax Spin2 Documentation v55, MULDIV64 (description quotation; notes: unsigned operation)"
+  Multiply then divide with a 64-bit intermediate product. All operands and the
+  quotient are UNSIGNED 32-bit values -- an operand with bit 31 set is a large
+  positive number, not a negative one; handle signs yourself for signed math.
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (MULDIV64, unsigned operation); divisor 0: EF-089; quotient over 32 bits: EF-116, EF-183; Parallax Spin2 Interpreter v55 (2026.05.07), muldiv64_; timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks), P2 Instructions v35 - Rev B/C Silicon, RDLONG"
 category: Math/CORDIC Operations
 syntax: "result := MULDIV64(Multiplier, Multiplicand, Divisor)"
 parameters:
@@ -40,15 +38,11 @@ examples:
       result := MULDIV64(a, b, $1_0000)  ' Multiply with 16.16 fixed point
     description: "Fixed-point multiplication"
 notes:
-  - "Prevents overflow in intermediate calculation"
-  - "Uses 64-bit intermediate result"
-  - "Unsigned operation: all parameters and the result are 32-bit unsigned"
-  - "Useful for scaling and ratio calculations"
-  - "More precise than (a*b)/c for large values"
+  - "The quotient must fit 32 bits: when the upper 32 bits of a*b are Divisor or more (unsigned), the result cannot be relied on to be the low 32 bits of the true quotient or to saturate"
   - "Divisor 0 does not trap: MULDIV64(a, b, 0) returns NOT (the upper 32 bits of a*b), every time -- so $FFFF_FFFF whenever a*b < 2^32 (e.g. MULDIV64(1000, 1000, 0)); MULDIV64($FFFF_FFFF, $FFFF_FFFF, 0) = 1. Guard the divisor if a zero is possible. The interpreter runs QMUL then QDIV."
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 related:
   - language/spin2/methods/qlog.yaml

@@ -4,9 +4,8 @@
 component: Smart_Pin_Patterns
 category: practical_patterns
 description: |
-  Production patterns for Smart Pin usage, extracted from
-  Parallax official code and Iron Sheep Productions projects.
-  
+  Smart pin usage patterns. Per-mode details are in architecture/smart-pins/.
+
 documentation_level: comprehensive
 
 spi_patterns:
@@ -15,7 +14,7 @@ spi_patterns:
   # Without this, the smart pin will not see clock edges!
 
   spi_clock_generation:
-    description: Generate continuous SPI clock using transition mode
+    description: Generate a burst of SPI clock edges using transition mode
     mode: P_TRANSITION
     setup: |
       ' Configure SPI clock pin
@@ -26,143 +25,241 @@ spi_patterns:
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash and SPI command, 1 byte (spi_cmd1: wypin #16,#spi_ck)"
 
   spi_full_duplex:
-    description: Complete SPI master with CLK, MOSI, MISO on adjacent pins
+    description: >-
+      Pin configuration for an SPI mode 0 master (clock idles low) with CLK, MOSI and
+      MISO on adjacent pins. The byte transfer routine, the bit order and the busy wait
+      are in architecture/smart-pins/spi-implementation-guide.yaml.
     pin_layout: |
       Recommended adjacent pin layout:
         Pin N   = CLK  (P_TRANSITION mode)
         Pin N+1 = MOSI (P_SYNC_TX | P_MINUS1_B - clock from pin-1)
         Pin N+2 = MISO (P_SYNC_RX | P_MINUS2_B - clock from pin-2)
+    timing_note: >-
+      MOSI changes two clocks after the pin registers the rising edge on its B input, so
+      a bit is held only that long after the edge. For a device that needs more hold
+      time, add P_INVERT_B to the MOSI mode word: MOSI then changes after the falling
+      edge.
     setup: |
-      ' Example: CLK=40, MOSI=41, MISO=42
+      ' Example: CLK=8, MOSI=9, MISO=10 (on the 32 MB Edge module P40..P57 are
+      ' the PSRAM pins, so use pins in P0..P39)
       CON
-        SPI_CLK  = 40
-        SPI_MOSI = 41
-        SPI_MISO = 42
+        SPI_CLK    = 8
+        SPI_MOSI   = 9
+        SPI_MISO   = 10
+        CLK_PERIOD = 100                   ' clocks per clock transition
 
       DAT
               org
 
       ' Clock generator
-      wrpin   ##P_TRANSITION | P_OE, #SPI_CLK
-      wxpin   ##clk_period, #SPI_CLK
-      dirh    #SPI_CLK
+              wrpin   ##P_TRANSITION | P_OE, #SPI_CLK
+              wxpin   ##CLK_PERIOD, #SPI_CLK
+              dirh    #SPI_CLK
 
       ' MOSI: clock from pin-1
-      wrpin   ##P_SYNC_TX | P_OE | P_MINUS1_B, #SPI_MOSI
-      wxpin   #%1_00111, #SPI_MOSI       ' Start-stop, 8-bit
-      dirh    #SPI_MOSI
+              wrpin   ##P_SYNC_TX | P_OE | P_MINUS1_B, #SPI_MOSI
+              wxpin   #%1_00111, #SPI_MOSI       ' Start-stop, 8-bit
+              dirh    #SPI_MOSI
 
       ' MISO: clock from pin-2
-      wrpin   ##P_SYNC_RX | P_MINUS2_B, #SPI_MISO
-      wxpin   #%0_00111, #SPI_MISO       ' Pre-edge, 8-bit
-      dirh    #SPI_MISO
+              wrpin   ##P_SYNC_RX | P_MINUS2_B, #SPI_MISO
+              wxpin   #%0_00111, #SPI_MISO       ' Pre-edge, 8-bit
+              dirh    #SPI_MISO
+
+      ' The byte transfers go here (see the SPI implementation guide). The cog
+      ' holding DIR high must keep running.
+      .stay   jmp     #.stay
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00101, %11100, %11101"
 
 pwm_patterns:
   motor_pwm_with_deadtime:
     description: >-
-      Complementary half-bridge PWM (high-side + low-side) with software
-      dead-time to prevent shoot-through. IMPORTANT: the P2 has NO single-pin
-      complementary-output or dead-band PWM mode. A complementary pair is
-      ALWAYS two Smart Pins -- one per side -- enabled together and coordinated
-      carefully; the dead-band is produced in software, not by any pin mode.
-    mode: P_PWM_SAWTOOTH
-    pins: "two Smart Pins per half-bridge -- one high-side, one low-side"
+      Complementary half-bridge PWM (high side and low side) with software dead time.
+      The P2 has no single-pin complementary-output or dead-band PWM mode: this pattern
+      uses one smart pin per side and makes the dead band in software. Use triangle PWM:
+      with sawtooth PWM the frame wrap leaves one of the two switching edges without a
+      dead time.
+    mode: P_PWM_TRIANGLE
+    pins: "two adjacent smart pins per half-bridge, high side and low side, plus one ordinary pin driving the gate driver's enable input"
+    safe_state: >-
+      Both sides are off only while DIR is high and both Y values say so. In reset
+      (before DIRH, after DIRL, or once the cog holding DIR high stops) the low-side pin
+      drives HIGH: with TT = %01 the output is enabled whatever DIR is, the smart output
+      is low in reset, and P_INVERT_OUTPUT turns that into a high at the pad. So the
+      low side is commanded on from its WRPIN until DIRH, and again after DIRL or a cog
+      stop. Keep the gate driver disabled in those times: use a driver with an enable
+      input that a pull-down on the board holds off. To release the pins, drive the
+      enable low, then DIRL and then WRPIN #0 on both. Drive the enable from the cog
+      that holds the PWM pins' DIR, so that a cog stop releases it. At a stop the low
+      side goes high before the pull-down has turned the driver off, so use a driver
+      with its own dead time.
     setup: |
-      ' TWO Smart Pins, one per side. The low-side pin inverts its output
-      ' (P_INVERT_OUTPUT) so the pair is complementary; both share one frame.
-      wrpin   ##P_PWM_SAWTOOTH | P_OE, pin_pwm_h            ' high side (true)
-      wrpin   ##P_PWM_SAWTOOTH | P_OE | P_INVERT_OUTPUT, pin_pwm_l  ' low (inv)
-      wxpin   pwm_frame_ticks, pin_pwm_h   ' same frame period on both pins
-      wxpin   pwm_frame_ticks, pin_pwm_l
-      dirh    pin_pwm_h
-      dirh    pin_pwm_l                     ' enable both pins together
+      ' The low-side pin inverts its output, so it conducts while the counter is above
+      ' its Y value. The high-side pin conducts while the counter is at or below its Y.
+      CON
+        _clkfreq = 200_000_000
+        PWM_H    = 16                  ' high-side gate
+        PWM_L    = 17                  ' low-side gate (PWM_H + 1)
+        BOTH     = PWM_H | 1 << 6      ' pin field: PWM_H and the next pin
+        GATE_EN  = 18                  ' gate driver enable, high = on (pull-down on the board)
+        FRAME    = 2_000               ' base periods, counted down and back up
+        DEADTIME = 10                  ' base periods
+
+      DAT
+              org
+              drvl    #GATE_EN                      ' driver off while the pins are set up
+              wrpin   ##P_PWM_TRIANGLE | P_OE, #PWM_H
+              wrpin   ##P_PWM_TRIANGLE | P_OE | P_INVERT_OUTPUT, #PWM_L   ' pad goes HIGH here
+              wxpin   ##FRAME << 16 | 1, #BOTH      ' same frame on both pins
+              wypin   #0, #PWM_H                    ' Y values that hold both sides off
+              wypin   ##FRAME, #PWM_L               '   once DIR is high
+              dirh    #BOTH                         ' ONE instruction: same start clock
+              waitx   ##FRAME * 2                   ' let one full frame pass
+              drvh    #GATE_EN                      ' now enable the driver
+
+      .loop
+              mov     high_duty, duty
+              sub     high_duty, #DEADTIME          ' high side switches on later
+              fges    high_duty, #0
+              mov     low_duty, duty
+              add     low_duty, #DEADTIME           ' low side switches off earlier
+              fle     low_duty, ##FRAME
+              akpin   #PWM_H
+              nop                                   ' 2 clocks for IN to drop
+      .frame  testp   #PWM_H              wc        ' wait for the next frame start
+        if_nc jmp     #.frame
+              wypin   high_duty, #PWM_H             ' both writes land in the same frame
+              wypin   low_duty, #PWM_L
+              jmp     #.loop
+
+      duty      long    FRAME / 2                   ' 0..FRAME
+      high_duty res     1
+      low_duty  res     1
     dead_time_handling: |
-      ' Dead-time is inserted in SOFTWARE by offsetting the two duty values so
-      ' the active intervals never overlap -- the gap between them IS the
-      ' dead-band. (isp_bldc_motor.spin2: high side on later, low side off earlier.)
-      sub     high_duty, dead_time     ' high side switches on later
-      add     low_duty,  dead_time     ' low side switches off earlier
-      wypin   high_duty, pin_pwm_h
-      wypin   low_duty,  pin_pwm_l
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%01000 PWM triangle, %01001 PWM sawtooth and %01010 PWM switch-mode power supply are the complete PWM mode set; none is a complementary-output or dead-band mode). The two-pin arrangement with a software dead-gap offset (two WRPIN, high=true / low=inverted) is the pattern of the ISP BLDC Motor Control example (OBEX 2874)."
+      The gap between the two Y values is the dead band: 2 * DEADTIME base periods at
+      each switching edge. Write both Y values right after IN rises: a pair of writes
+      split across a frame start can put both sides on for one frame.
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%01000 PWM triangle, %01001 PWM sawtooth and %01010 PWM switch-mode power supply are the complete PWM mode set; none is a complementary-output or dead-band mode; %01000 counter and compare; Y captured at each frame start and during reset; output low during reset); SMART PINS (%TT: x1 = output enabled regardless of DIR). The two-pin arrangement with a software dead-gap offset (two WRPIN, high=true / low=inverted) is the pattern of the ISP BLDC Motor Control example (OBEX 2874)."
 
   dac_dithered_output:
-    description: 16-bit DAC using 8-bit DAC with dithering
+    description: 16-bit DAC output from the pin's 8-bit DAC with PWM dithering
     mode: P_DAC_DITHER_PWM
     setup: |
-      ' 16-bit resolution from 8-bit DAC
-      wrpin   ##P_DAC_DITHER_PWM, dac_pin
-      wxpin   #256, dac_pin            ' Dither period
-      dirh    dac_pin                  ' Enable smart pin
-      wypin   value_16bit, dac_pin     ' 16-bit value (Y after enable)
+      ' The mode word needs a DAC pin mode (P_DAC_990R_3V etc.) and P_OE.
+      ' Without the DAC pin mode, %00011 is a long repository, not a DAC.
+      CON
+        DAC_PIN = 16
+
+      DAT
+              org
+              wrpin   ##P_DAC_990R_3V | P_DAC_DITHER_PWM | P_OE, #DAC_PIN
+              wxpin   #256, #DAC_PIN           ' sample period: a multiple of 256 clocks
+              dirh    #DAC_PIN                 ' enable smart pin
+              wypin   value_16bit, #DAC_PIN    ' 16-bit value, taken at the next period
+      .stay   jmp     #.stay                   ' the cog holding DIR high must keep running
+
+      value_16bit long  $8000
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00011 (DAC_MODE, 256-clock multiple, Y captured each period) and SMART PINS %TT table"
 
 adc_patterns:
   calibrated_adc_reading:
-    description: ADC with calibration sequence
-    mode: P_ADC_1X
+    description: >-
+      Ratiometric reading in millivolts: sample GIO, VIO and the pin through the same
+      pin's ADC. Calibrate each pin against its own GIO and VIO readings.
+    mode: P_ADC with P_ADC_GIO, P_ADC_VIO, P_ADC_1X
     calibration: |
-      ' ADC setup - GIO level
-      wrpin   adc_modes+0, adc_pins           ' switch ADC to GIO calibration
-      wxpin   adc_fram, adc_pins              ' set count period to match PWM frame width
-      wypin   #0, adc_pins
-      dirh    adc_pins                        ' enable ADC pins to use adc
-      ' ... wait for sample ready ...
-      rdpin   gio_levels+0, pin_adc_u_i       ' GIO samples done, read them
+      CON
+        _clkfreq = 200_000_000
+        ADC_PIN  = 32                  ' P40..P57 are PSRAM on the 32 MB Edge module
+        ADC_X    = %00_1101            ' SINC2 sampling, 8_192 clocks per sample
 
-      ' ADC setup - VIO level
-      dirl    adc_pins                        ' disable ADC pins for configuration
-      wrpin   adc_modes+1, adc_pins           ' switch ADC to VIO calibration
-      dirh    adc_pins                        ' enable ADC to use adc
-      ' ... wait for sample ready ...
-      rdpin   vio_levels+0, pin_adc_u_i       ' VIO samples done, read them
+      PUB main() | gio, vio, raw, mv
+        repeat
+          gio := sample(P_ADC_GIO)
+          vio := sample(P_ADC_VIO)
+          raw := sample(P_ADC_1X)
+          if vio > gio
+            mv := 3_300 * (raw - gio) / (vio - gio)
+            debug(sdec(mv))
 
-      sub     vio_levels+0, gio_levels+0      ' sub gio from vio to get range
-    measurement: |
-      qdiv    numerator, vio_levels+0         ' CORDIC divide to get calibrated value
+      PRI sample(source) : value
+        pinstart(ADC_PIN, P_ADC | source, ADC_X, 0)    ' configures with DIR low
+        repeat 3                       ' keep the third report after the input switch
+          repeat until pinread(ADC_PIN)                ' IN rises with each report
+          value := rdpin(ADC_PIN)                      ' read and acknowledge
+        pinclear(ADC_PIN)
+    note: "The 3.3 V scale assumes the pin's VIO is 3.3 V. Full recipes: application-notes/p2an001-single-pin-instrumentation-adc.yaml and architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 (SINC2 sampling; IN raised on completion); Parallax Propeller 2 Spin2 Language Documentation v55, smart pin symbols and methods; EF-359"
 
 timing_patterns:
   pulse_width_measurement:
-    description: Measure pulse width in clock cycles
+    description: Measure a high pulse width in clock cycles
+    first_report: "The code discards the first report: with the input already high at DIRH it may cover only part of a pulse. With the input low at DIRH it is a whole pulse; for a single pulse, keep it."
     mode: P_HIGH_TICKS
     setup: |
-      ' Measure high pulse width
-      wrpin   ##P_HIGH_TICKS, input_pin
-      wxpin   #0, input_pin            ' Continuous mode
-      dirh    input_pin
-      
-      ' Wait for measurement
-      testp   input_pin           wc   ' Check if ready
-      if_c    rdpin   width, input_pin ' Read width
-              wypin   #0, input_pin     ' Acknowledge
-    
+      CON
+        INPUT_PIN = 16
+
+      DAT
+              org
+              wrpin   ##P_HIGH_TICKS, #INPUT_PIN
+              dirh    #INPUT_PIN                ' this mode takes no X or Y
+      .first  testp   #INPUT_PIN          wc
+        if_nc jmp     #.first
+              akpin   #INPUT_PIN                ' discard the first report: it may be partial
+              nop                               ' 2 clocks for IN to drop
+      .wait   testp   #INPUT_PIN          wc    ' IN rises at each high-to-low change
+        if_nc jmp     #.wait
+              rdpin   width, #INPUT_PIN         ' read the high time and acknowledge
+      .stay   jmp     #.stay
+
+      width   res     1
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %10001"
+
   frequency_measurement:
-    description: Measure input frequency
+    description: Count input rising edges in a one-second window
     mode: P_COUNT_RISES
     setup: |
-      ' Count rising edges in time window
-      wrpin   ##P_COUNT_RISES, freq_pin
-      wxpin   ##80_000_000, freq_pin  ' 1 second at 80MHz
-      dirh    freq_pin                 ' Enable smart pin
-      wypin   #0, freq_pin             ' Start counting (Y after enable)
-      
-      ' Read count after window
-      waitx   ##80_000_000
-      rdpin   frequency, freq_pin      ' Frequency in Hz
+      CON
+        _clkfreq = 200_000_000
+        FREQ_PIN = 16
+
+      PUB main() | hz
+        pinstart(FREQ_PIN, P_COUNT_RISES, clkfreq, 0)   ' X = window in clocks, Y[0]=0: count rises
+        repeat
+          repeat until pinread(FREQ_PIN)                ' IN rises at the end of each window
+          hz := rdpin(FREQ_PIN) & $7FFF_FFFF            ' read, acknowledge, drop the C flag
+          debug(udec(hz))
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %01110; Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (Zval[31] = C flag)"
 
 repository_patterns:
   shared_data_repository:
-    description: Use smart pin as data mailbox between COGs
+    description: Use a smart pin as a data mailbox between cogs
     mode: P_REPOSITORY
     setup: |
-      ' Setup repository mode
-      wrpin   ##P_REPOSITORY, repo_pin
-      dirh    repo_pin
-      
-      ' COG A writes data (X holds the 32-bit repository long)
-      wxpin   data_value, repo_pin
+      CON
+        REPO_PIN = 16
 
-      ' COG B reads data
-      rdpin   received, repo_pin
+      DAT
+              org
+      ' Setup: the cog that raises DIR must keep running (DIR low drops the pin into reset)
+              wrpin   ##P_REPOSITORY, #REPO_PIN
+              dirh    #REPO_PIN
+
+      ' Writer (any cog; X holds the 32-bit repository long)
+              wxpin   data_value, #REPO_PIN
+
+      ' Reader (any cog): IN rises when the long has been written
+      .wait   testp   #REPO_PIN           wc
+        if_nc jmp     #.wait
+              rdpin   received, #REPO_PIN       ' read and acknowledge (rqpin leaves IN set)
+
+      .stay   jmp     #.stay
+
+      data_value long  $1234_5678
+      received   res   1
+    bus_rule: "Cogs that execute WXPIN or RDPIN on the same pin must do so at different times: hand the mailbox over before the next write. Several readers use RQPIN."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (bus rule, RQPIN) and SMART PIN MODES (long repository: WXPIN raises IN when DIR=1)"
 
 synchronization:
   streamer_smartpin_sync:
@@ -173,10 +270,11 @@ synchronization:
       wxpin   #1,#spi_ck               ' set timebase to 1 clock per transition
       drvl    #spi_ck                  ' enable smart pin
 
-      ' ... later, start the streamer ...
+      ' ... later, start the streamer, then the clock ...
       xinit   rmode, pa                ' start outputting bits via streamer
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash and Program flash (.page: xinit rmode,pa)"
-    
+      wypin   tranp, #spi_ck           ' start the clock transitions
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash and Program flash (.page: xinit rmode,pa; wypin tranp,#spi_ck)"
+
 notes:
   - "Each smart pin has an outgoing 33-bit bus which conveys its Z result and a special flag. RDPIN and RQPIN are used to multiplex and read these buses, so that a pin's Z result is read into D and its special flag can be read into C."
   - "Long-repository mode (%SSSSS = %00001..%00011 with M[12:10] != %101) turns the smart pin into a long repository, where WXPIN writes the long and RDPIN/RQPIN can read the long -- the cog-to-cog mailbox pattern."
@@ -187,7 +285,12 @@ notes:
 #   notes, third item (setup order) -- Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash
 
 
+sources:
+  - "notes, fourth item (GETCT deadline window): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (CT passed CT1/CT2/CT3); Parallax Propeller 2 Spin2 Language Documentation v55, GETMS"
+
 related:
   - language/spin2/concepts/timing_operations.yaml
   - language/spin2/methods/getct.yaml
   - language/spin2/methods/getms.yaml
+  - architecture/smart_pins.yaml
+  - architecture/smart-pins/spi-implementation-guide.yaml

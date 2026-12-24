@@ -10,13 +10,13 @@ description: |
   and can be used for buffer allocation and memory management.
   REQUIRES: {Spin2_v45} or later version directive at start of source file.
   
-  NOTE (v51a): SIZEOF() is restricted to DAT, VAR, PUB, and PRI blocks. Using 
+  NOTE: SIZEOF() is restricted to DAT, VAR, PUB, and PRI blocks. Using
   SIZEOF() in CON or OBJ blocks will cause a compile error.
 syntax: "size := SIZEOF(Structure)"
 parameters:
   - name: "Structure"
-    type: "structure_name"
-    description: "Name of structure defined in CON section"
+    type: "structure"
+    description: "A STRUCT name, a structure variable, or a structure pointer variable"
 returns:
   type: "integer"
   description: "Size in bytes of the structure"
@@ -48,15 +48,14 @@ examples:
     description: "SIZEOF in DAT block"
 notes:
   - "REQUIRES {Spin2_v45} or later at start of source file"
-  - "V51a RESTRICTION: SIZEOF() only allowed in DAT, VAR, PUB, PRI blocks"
-  - "V51a RESTRICTION: Using SIZEOF() in CON or OBJ blocks causes compile error"
-  - "Returns total byte count of structure"
-  - "Accounts for member sizes (BYTE=1, WORD=2, LONG=4)"
+  - "Returns total byte count of structure; members are packed with no padding or alignment (BYTE=1, WORD=2, LONG=4)"
   - "Compile-time evaluation - no runtime cost"
   - "Works with arrays and nested structures"
   - "Useful for buffer allocation and memory management"
   - "Companion function OFFSETOF() returns byte offset of a member within a structure (v53+)"
-  - "V54+: For a nameless single-member STRUCT (e.g., STRUCT io_t(LONG.ready[0])), SIZEOF returns the size of the backing member type — 1 for BYTE, 2 for WORD, 4 for LONG"
+  - "For a nameless single-member STRUCT (e.g., STRUCT io_t(LONG.ready[0])), SIZEOF returns the size of the backing member type — 1 for BYTE, 2 for WORD, 4 for LONG"
+sources:
+  - "structure forms, packed layout: Parallax Propeller 2 Spin2 Language Documentation v55, Memory Methods (SIZEOF) and version history (v45, v51); block restriction and nameless-struct size: PNut-TS v1.55.13; layout measured on silicon: EF-040"
 timing:
   description: "Compile-time constant"
   cycles: "N/A - resolved at compile time"

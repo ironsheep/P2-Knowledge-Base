@@ -7,7 +7,7 @@ type: "method"
 description: |
   Strobe the attention signal to one or more cogs.
   Each strobed cog sees an attention event for POLLATN/WAITATN and interrupt use.
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Cog Methods (COGATN(CogMask): strobe ATN input(s) of cog(s) according to 16-bit CogMask); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION (the D operand's bits 0..15 represent cogs 0..15); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Cog Attention, p.22 (the D operand's lower 8 bits)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Cog Methods (COGATN(CogMask): strobe ATN input(s) of cog(s) according to 16-bit CogMask); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Cog Attention, p.22 (the D operand's lower 8 bits); bits 8..15 signal no cog: EF-124; POLLATN/WAITATN clear the flag, the flag is cleared at cog start: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Events"
 
 syntax: "COGATN(CogMask)"
 
@@ -15,17 +15,17 @@ parameters:
   - name: "CogMask"
     type: "long"
     description: |
-      16-bit value in which bits 0..15 represent cogs 0..15:
-      - Each set bit strobes the corresponding cog
+      Mask with bit n = cog n:
+      - Each set bit 0..7 strobes the corresponding cog
+      - Bits 8..15 signal no cog
       - More than one bit can be set
       - The issuing cog may set its own bit (see self_attention)
-      Parallax's documents also give the lower 8 bits of the value as the cog bits.
 
 returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Method-call clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
   underlying_pasm: "COGATN"
   underlying_pasm_timing: "2 clocks (fixed)"
 
@@ -50,13 +50,21 @@ examples:
       VAR
         LONG worker_cogs
 
+      PUB start_worker(pstack) : ok | id
+        id := COGSPIN(NEWCOG, worker(), pstack)
+        IF id < 0                      ' no cog free
+          RETURN FALSE
+        worker_cogs |= 1 << id         ' only the starting cog writes the mask
+        ok := TRUE
+
       PUB signal_workers()
         ' Signal every cog whose bit is set in worker_cogs
         COGATN(worker_cogs)
 
-      PUB register_worker()
-        worker_cogs |= (1 << COGID())
-    description: "Signal the cogs recorded in a mask"
+      PRI worker()
+        REPEAT
+          WAITATN()
+    description: "Signal the cogs recorded in a mask. A worker that has not started yet misses the strobe"
 
   - code: |
       ' One cog strobes another, which waits for the strobe
@@ -72,13 +80,13 @@ examples:
     description: "A strobe from one cog and a wait in another"
 
 signal_mechanism:
-  hardware: "The 16 attention strobe outputs from all cogs are OR'd together to form a composite set of 16 strobes, from which each cog receives its particular strobe"
-  clearing: "POLLATN and WAITATN clear the attention event flag"
+  hardware: "The attention strobes from all cogs are OR'd together, and each cog receives its own"
+  clearing: "POLLATN and WAITATN clear the attention event flag; taking an attention interrupt does not, so clear it in the service routine with POLLATN. The flag is cleared when a cog starts, so a strobe sent before the receiving cog started is lost. The flag is one bit: strobes that arrive before it is read count as one"
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION (the OR'd strobes; the event flag is also cleared on POLLATN/WAITATN/JATN/JNATN, Events); P2 Instructions v35 Rev B/C Silicon, POLLATN row (get ATN event flag into C/Z, then clear it)"
 
 self_attention:
-  behavior: "COGATN(1 << COGID()) delivers the strobe to the issuing cog: its own attention event is raised, exactly as when another cog strobes it"
-  source: "EF-099 (event flag only, one board, cog execution; the attention interrupt path was not tested)"
+  behavior: "COGATN(1 << COGID()) delivers the strobe to the issuing cog: its own attention event is raised, as when another cog strobes it, and it triggers an attention interrupt set up for the event"
+  source: "EF-099, EF-125"
 
 receiving_methods:
   polling: |

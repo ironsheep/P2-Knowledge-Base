@@ -16,10 +16,9 @@ parameters:
   - name: "Milliseconds"
     type: "long"
     description: |
-      Number of milliseconds to delay. The bound the source states is in CLOCKS,
-      not milliseconds: "Wait Milliseconds, uses CLKFREQ, duration must not
-      exceed $8000_0000 clocks." The millisecond ceiling therefore scales with
-      CLKFREQ -- see the `limitations` block below.
+      Number of milliseconds to delay. The bound is in CLOCKS, not milliseconds:
+      the duration must not exceed $8000_0000 clocks, so the millisecond ceiling
+      scales with CLKFREQ -- see the `limitations` block below.
       Can be a constant, variable, or expression.
       Value is treated as unsigned.
 
@@ -27,7 +26,7 @@ returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 
 examples:
@@ -63,9 +62,9 @@ examples:
 
 underlying_implementation:
   description: |
-    NOT a WAITX. The interpreter reads the system counter, computes
-    (CLKFREQ/1000) * milliseconds, ADDS the current counter to make an ABSOLUTE
-    TARGET, and then waits the way WAITCT does - looping while the MSB of
+    NOT a WAITX. The interpreter reads the system counter, multiplies CLKFREQ by
+    Milliseconds, divides the product by 1000, ADDS the counter value it read to make
+    an ABSOLUTE TARGET, and then waits the way WAITCT does - looping while the MSB of
     (CT - target) is set.
     The $8000_0000-clock bound: see limitations.past_the_bound.
     Automatically adjusts for system clock frequency.
@@ -87,21 +86,20 @@ related_methods:
 
 notes:
   source: "Parallax Spin2 Documentation v55, Timing Methods (the WAITMS row); choosing_between_waits: the WAITUS and WAITCT rows of the same table"
-  v55_definition: "WAITMS(Milliseconds) -- Wait Milliseconds, uses CLKFREQ, duration must not exceed $8000_0000 clocks."
   clkfreq_dependent: "Because the wait is computed from CLKFREQ, the same Milliseconds argument is a different number of clocks at every clock frequency, and the ceiling moves with it."
   choosing_between_waits:
     - "For sub-millisecond delays use WAITUS -- WAITUS(Microseconds), same $8000_0000-clock bound."
     - "For cycle-accurate delays use WAITCT(Tick) -- Wait for system counter to get past 'Tick'."
-  blocking: "The cog is stopped in the wait for its duration."
+  blocking: "The cog polls the system counter in a loop for the duration of the wait, and does not yield to other tasks: in a multi-task cog, time with GETMS() and call TASKNEXT() instead."
 
 limitations:
-  source: "Parallax Spin2 Language Documentation v55, Timing Methods; Parallax Spin2 interpreter v55 (WAITMS/WAITUS compute an absolute target and wait in the WAITCT loop)"
+  source: "Parallax Spin2 Language Documentation v55, Timing Methods; Parallax Spin2 interpreter v55 (WAITMS/WAITUS compute an absolute target and wait in the WAITCT loop); past the bound: EF-414; hub-slice timing in timing.execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon) and interpreter v55"
   hard_bound: "duration must not exceed $8000_0000 clocks"
   ceiling_formula: "max Milliseconds = $8000_0000 / (CLKFREQ / 1000)"
   past_the_bound: |
-    The bound is $8000_0000 clocks. The call computes an absolute counter target from
-    the duration and waits for it as WAITCT does; what a call past the bound does is
-    not documented. Keep every call within the bound.
+    Past the bound the call does not wait the time asked: WAITMS(15_000) at 200 MHz
+    returns at once. For a longer delay loop over shorter calls, for example
+    REPEAT 15 around WAITMS(1_000).
   resolution: "1 ms -- the argument's unit"
 
 anti_patterns:
@@ -113,7 +111,7 @@ anti_patterns:
         do_work()
         waitms(100)    ' 100ms AFTER work completes
     correct: |
-      ' Use WAITCT for jitter-free periodic execution
+      ' Use WAITCT with an absolute target, so lateness does not accumulate
       next_time := getct()
       REPEAT
         next_time += clkfreq / 10

@@ -33,7 +33,7 @@ examples:
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
       PUB exp_examples() | result
-        result := EXP(0.0)                     ' result = 1.0 (e^0)
+        result := EXP(0.0)                     ' result ≈ 1.0 (e^0)
         result := EXP(-1.0)                    ' result ≈ 0.36788 (1/e)
         result := EXP(2.0)                     ' result ≈ 7.389 (e^2)
         result := EXP(-2.0)                    ' result ≈ 0.1353 (e^-2)
@@ -43,7 +43,8 @@ examples:
       {Spin2_v51}                              ' REQUIRED directive
       PUB exponential_decay(initial, decay_rate, time) : remaining
         ' N(t) = N0 * e^(-λt)
-        remaining := initial *. EXP(-decay_rate *. time)
+        ' decay_rate and time are floats; -. negates a float variable
+        remaining := initial *. EXP((-.decay_rate) *. time)
     description: "Exponential decay model"
     
   - code: |
@@ -55,20 +56,26 @@ examples:
     
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
-      PUB gaussian(x, mean, stddev) : probability
+      PUB gaussian(x, mean, stddev) : probability | z, e
         ' Normal distribution probability density
         ' f(x) = (1/(σ√(2π))) * e^(-((x-μ)²)/(2σ²))
-        probability := EXP(-0.5 *. ((x -. mean) /. stddev) *. ((x -. mean) /. stddev))
-        probability := probability /. (stddev *. 2.506628)  ' stddev * √(2π)
+        z := (x -. mean) /. stddev
+        e := -0.5 *. z *. z
+        if e <. -87.0                        ' too far out: the density is 0.0
+          return 0.0
+        probability := EXP(e) /. (stddev *. 2.506628)  ' stddev * √(2π)
     description: "Gaussian/normal distribution"
 
 notes:
   - "REQUIRES {Spin2_v51} or later at start of source file"
   - "Computed as EXP2(x / ln(2)) internally"
-  - "Returns NaN for extreme exponents (overflow/underflow)"
-  - "Essential for exponential growth/decay models"
+  - "The argument is read as a float: pass a float constant (2.0, not 2) or FLOAT(n)"
+  - "Keep the argument in range: a result past the float range (x above about 88.7) is not a usable number (NAN() may not catch it), and a negative argument of large size (x*log2(e) reaching 256, about -177) returns NaN rather than 0.0 -- clamp the exponent before calling EXP, as the Gaussian example does"
+  - "Results are approximations: compare with a tolerance, not with =="
   - "Inverse of LOG() function"
-  - "e ≈ 2.718281828 (Euler's number)"
+
+sources:
+  - "operator, float arguments, version gate: Parallax Propeller 2 Spin2 Language Documentation v55, version history (v51), Operators and Spin2 Version Selection; range behaviour: Parallax Spin2 Interpreter v55 (2026.05.07), fexp_ and packf; accuracy: EF-418"
 
 related:
   - language/spin2/methods/log.yaml

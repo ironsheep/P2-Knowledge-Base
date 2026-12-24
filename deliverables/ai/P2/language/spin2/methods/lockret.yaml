@@ -22,7 +22,7 @@ examples:
         if lock_plus_1
           LOCKRET(lock_plus_1 - 1)
           lock_plus_1 := 0
-    description: "Clean shutdown with lock release. VAR variables start at zero and 0 is a valid lock number, so the lock is kept as its number + 1: a stop() before any LOCKNEW then returns nothing, where a raw number tested with >= 0 would run LOCKRET(0)"
+    description: "Clean shutdown with lock release. VAR variables start at zero and 0 is a valid lock number, so the lock is kept as its number + 1: a stop() before any LOCKNEW then returns nothing, where a raw number compared with >= 0 would run LOCKRET(0)"
   - code: |
       ' Return multiple locks
       repeat i from 0 to num_locks-1
@@ -32,17 +32,18 @@ notes:
   - "Returns lock to available pool"
   - "Returns a lock allocated with LOCKNEW; any cog can return an allocated lock, even if it was not the cog that allocated it"
   - "A held lock is released when LOCKRET is executed for it"
-  - "Important to return locks to prevent exhaustion"
+  - "Return a lock only when no cog will use it again; LOCKRET your locks before a cog stops, because stopping does not return them"
   - "The value is passed to the PASM2 LOCKRET, which returns lock D[3:0]: only the low 4 bits are used, so a value outside 0..15 names a lock (-1 names lock 15)"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Not documented: the method-call clock count.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
   underlying_pasm: "LOCKRET"
-  underlying_pasm_timing: "2...9 clocks in cog or LUT execution (language/pasm2/lockret.yaml)"
+  underlying_pasm_timing: "2...9 clocks in cog or LUT execution"
 sources:
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (LOCKRET(LockNum): return a certain LOCK to inventory); VAR (variables are initialized to zero at run time)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS (LOCKRET returns an allocated lock to the lock pool; any cog can return an allocated lock, even if it wasn't the cog that allocated it; a lock is also implicitly released if LOCKRET is executed for that lock)"
-  - "P2 Instructions v35 - Rev B/C Silicon, row 245 (LOCKRET {#}D: return LOCK D[3:0] for reallocation; 2...9 cog/LUT, 2...17 hub)"
+  - "P2 Instructions v35 - Rev B/C Silicon, row 245 (LOCKRET {#}D: return LOCK D[3:0] for reallocation; 2...9 clocks in cog, LUT and hub execution, 8 cogs)"
   - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2, the LOCKRET(lock) bytecode runs the PASM2 instruction lockret x on the popped value)"
 
 related:

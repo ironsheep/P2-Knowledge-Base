@@ -7,9 +7,10 @@ encoding:
   z: IRET0[30]
   clocks: '4 / 13...20'
 timing:
-  cycles: 4
+  cycles: '4 returning to cog or LUT RAM; 13...20 returning to hub RAM'
   type: variable
-  range: 4 / 13...20
+notes:
+- "RESI0 restores only C and Z: the ISR must save and restore any register it changes that the interrupted code uses."
 description: >-
   Resume from INT0, the debug interrupt. (CALLD $1FE,$1FF WCZ). During a debug
   ISR, INA ($1FE) and INB ($1FF) are the readable/writable IJMP0 and IRET0
@@ -38,9 +39,9 @@ group_membership:
   group_id: interrupt_resume
   group_file: language/pasm2/groups/interrupt_resume.yaml
   related:
-  - resi1
-  - resi2
-  - resi3
+  - language/pasm2/resi1.yaml
+  - language/pasm2/resi2.yaml
+  - language/pasm2/resi3.yaml
 specifics:
   interrupt_number: 0
 has_group_documentation: true

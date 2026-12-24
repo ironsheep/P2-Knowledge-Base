@@ -67,12 +67,13 @@ examples:
 
   - description: "Menu option mapping"
     code: |
-      selection := LOOKDOWNZ(key : "Q", "S", "L", "H")
-      case selection
-        0: quit_program()   ' Also executes if key not found!
-        1: save_file()
-        2: load_file()
-        3: show_help()
+      if LOOKDOWN(key : "Q", "S", "L", "H")   ' 0 = not a menu key
+        selection := LOOKDOWNZ(key : "Q", "S", "L", "H")
+        case selection
+          0: quit_program()
+          1: save_file()
+          2: load_file()
+          3: show_help()
 
 common_patterns:
   - pattern: "safe_digit_conversion"

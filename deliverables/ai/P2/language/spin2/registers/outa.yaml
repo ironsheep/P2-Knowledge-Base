@@ -2,9 +2,17 @@ register: "OUTA"
 type: register
 category: "I/O Registers"
 description: |
-  Output register A (pins 0-31)
+  Output register A (pins 0-31): the state this cog drives on each pin whose DIRA bit in this same cog
+  is 1; writing OUTA alone does not drive a pin. The cogs' outputs are OR'd at the pins, so writing 0
+  does not pull low a pin another cog is driving high. On a pin running a smart pin mode, the smart
+  pin can take over the output and ignore OUTA. A pin number used as the bit number must be 0..31; for
+  P32-P63 use OUTB with pin-32.
 examples:
-  - "OUTA := led_pattern"
+  - "OUTA.[7..0] := led_pattern  ' write pins 0-7, leave pins 8-31 unchanged"
   - "!= OUTA.[led_pin]   ' toggle the pin bit"
 address: "508"
 access: "read_write"
+related:
+  - language/spin2/registers/dira.yaml
+  - language/spin2/registers/ina.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS (OUTA: output states for P31..P0), and SMART PINS (DIR and OUT are OR'd across cogs; some modes ignore OUT); EF-114 (a cog's OUT drives a pin only through its own DIR)"

@@ -1,12 +1,12 @@
 directive: ORGH
 type: assembly_directive
 category: Assembly Directives
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (inline_assembly.features: the internal Spin2 procedure copies the method's first 16 long variables to cog registers $1E0..$1EF and restores them afterwards)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Hub-exec), IN-LINE PASM CODE, and version history v50 (ORGH inline PASM in PUB/PRI methods); the $100000 ceiling error: CP-012"
 
 description: |
-  Sets the origin address for hub RAM assembly code. In DAT blocks, ORGH positions 
-  code/data at a specific hub address. In V50+, ORGH also enables inline hub-execute 
-  assembly within Spin2 methods for performance-critical code sections.
+  In a DAT block, ORGH switches to hub-exec mode and sets the hub origin of the
+  code and data that follow. In a PUB or PRI method (Spin2 v50 and later),
+  ORGH ... END is inline PASM2 that executes from hub RAM.
 
 location: DAT block, or inline within PUB/PRI methods (V50+)
 
@@ -21,12 +21,12 @@ syntax:
 parameters:
   - name: "address"
     type: "integer"
-    description: "Hub address for code/data placement (DAT block usage)"
+    description: "Hub origin (DAT block usage). In a PASM-only program the code and data are placed there; in a Spin2+PASM program it is only the assembly origin"
     optional: true
     default: "Context-dependent: $400 in Spin2+PASM programs; current hub address in PASM-only programs"
   - name: "limit"
     type: "integer"
-    description: "Optional origin limit; PNut enforces a $100000 ceiling"
+    description: "Origin limit; PNut-TS rejects an address or a limit above $100000"
     optional: true
     default: "$100000"
 
@@ -34,14 +34,14 @@ examples:
   - code: |
       DAT
               orgh $400
-      data    long    0[16]                    ' 16 longs at hub address $400
-    description: "Basic hub address origin in DAT block"
+      data    long    0[16]                    ' 16 longs; Spin2 code gets their hub address with @data
+    description: "Set the hub origin to $400. In a Spin2+PASM program this is the assembly origin, not where the data is loaded"
 
   - code: |
       DAT
-              orgh                              ' Continue from current hub address
+              orgh                              ' hub mode, origin $400 in a Spin2+PASM program
       table   long    100, 200, 300, 400
-    description: "ORGH without address continues from current location"
+    description: "Bare ORGH: origin $400 in a Spin2+PASM program; the current hub address in a PASM-only program"
 
   - code: |
       DAT
@@ -53,14 +53,16 @@ examples:
               orgh                              ' Switch to hub code
       hub_data
               long    0[256]                    ' Large buffer in hub RAM
-    description: "Mixed cog and hub sections in DAT block"
+    description: "Mixed cog and hub sections in a DAT block (layout only: nothing here calls or starts cog_routine)"
 
   - code: |
-      PUB fast_copy(src, dst, count) | i
+      PUB copy_longs(src, dst, count) | i
         ORGH
+              cmps    count, #1       wc    ' nothing to do when count < 1
+      if_c    ret
               mov     ptrb, dst
               mov     ptra, src
-              rep     @.end, count
+              rep     @.end, count          ' a REP count of 0 would repeat forever
               rdlong  i, ptra++
               wrlong  i, ptrb++
       .end
@@ -68,22 +70,25 @@ examples:
     description: "V50+ inline hub-execute assembly in Spin2 method"
 
   - code: |
-      PUB fast_fill(addr, value, count)
+      PUB fill_longs(addr, value, count)
         ORGH
+              cmps    count, #1       wc    ' nothing to do when count < 1
+      if_c    ret
               mov     ptra, addr
               rep     @.end, count
               wrlong  value, ptra++
       .end
         END
-    description: "V50+ inline assembly for fast memory fill"
+    description: "V50+ inline assembly memory fill"
 
   - code: |
-      PUB compute_checksum(addr, bytes) : sum | temp
-        sum := 0
+      PUB checksum(addr, bytes) : sum | temp
         ORGH
+              mov     sum, #0
+              cmps    bytes, #1       wc    ' DJNZ from 0 would loop 2^32 times
+      if_c    ret
               mov     ptra, addr
               mov     pr0, bytes
-              mov     sum, #0
       .loop
               rdbyte  temp, ptra++
               add     sum, temp
@@ -98,44 +103,37 @@ inline_assembly:
   minimum_version: "v50"
   syntax: "ORGH ... END"
   features:
-    - "Code executes in hub RAM (hub-execute mode)"
-    - "Maximum size: $FFFF longs including auto-added RET"
-    - "RET instruction automatically added at end"
-    - "First 16 long variables (params + result + locals) buffered at cog $1E0..$1EF on entry and restored to hub on exit, identical to ORG..END inline behavior. The internal Spin2 procedure copies the method's first 16 long variables to cog registers $1E0..$1EF and restores them afterwards."
-    - "Access to method parameters and local variables"
+    - "Code is not loaded into cog registers; it executes straight from hub RAM"
+    - "Up to $FFFF instructions long; a RET is added at the end"
+    - "The method's first 16 long variables (parameters, results, locals) are copied to cog registers $1E0..$1EF on entry and copied back on exit, as for ORG..END, and are used by name"
+    - "RET or _RET_ returns to Spin2"
   comparison:
-    - feature: "Execution location"
-      org: "Cog RAM"
-      orgh: "Hub RAM"
-    - feature: "Code loading"
-      org: "Copied to cog registers"
-      orgh: "Executed in place"
+    - feature: "Where the code runs"
+      org: "Copied into cog registers $000..$11F and run there"
+      orgh: "Stays in hub RAM"
     - feature: "Size limit"
-      org: "$11F longs"
-      orgh: "$FFFF longs"
+      org: "cog registers $000..$11F"
+      orgh: "$FFFF instructions"
     - feature: "Speed"
-      org: "Fastest"
-      orgh: "Slightly slower"
-  error_messages:
-    - "ORGH inline block exceeds $FFFF longs (including the added RET instruction)"
-    - "ORG/ORGH inline block is empty"
+      org: "Branches are faster"
+      orgh: "Starts faster; branches are slower; no RDFAST, WRFAST or XINIT"
 
 restrictions:
-  - "ORGH not allowed inside a DITTO block"
-  - "Cannot use ORGH and ORG in same inline block"
-  - "Inline blocks must end with END directive"
+  - "ORGH is not allowed inside a DITTO block"
+  - "ORG, ORGH, ALIGNW, ALIGNL and FILE are not allowed inside in-line PASM code"
+  - "An inline block ends with END"
+  - "In a DAT block no symbol may precede ORGH"
 
 notes:
-  - "In DAT blocks, ORGH sets hub origin for subsequent code/data"
-  - "Bare ORGH default address is context-dependent: $400 in Spin2+PASM programs (hub-exec code relocated at runtime, uses relative addressing); the current hub address in PASM-only programs (origin matches hub address; ORGH fills hub memory with zeros up to the given address)"
-  - "Optional second parameter sets the origin limit (default $100000); ORGH address,limit beyond the ceiling emits 'Hub address exceeds $100000 ceiling (m361)' -- compiler-verified"
-  - "V50+: ORGH enables inline hub-execute assembly in Spin2 methods"
-  - "Hub-execute code runs in place, no cog RAM copy required"
-  - "For inline blocks, ORG uses cog RAM, ORGH uses hub RAM"
-  - "Choose ORG for speed-critical tiny routines, ORGH for larger code"
+  - "Bare ORGH default address depends on the program: $400 in Spin2+PASM programs; the current hub address in PASM-only programs, where ORGH also fills hub memory with zeros up to a given address"
+  - "In a Spin2+PASM program ORGH must specify at least $400, and hub-exec code must use relative addressing, since it is not located at its place of origin (use LOC to get data addresses)"
+  - "To start a DAT hub-exec program in a free cog: COGINIT(32+16, @label, 0)"
+  - "The optional second parameter sets the origin limit (default $100000). PNut-TS rejects an address or a limit above $100000 with 'Hub address exceeds $100000 ceiling'"
+  - "For a few lines of non-branching PASM2, inline ORGH is better than ORG; ORG suits code with branches and loops that must be fast"
 
 related:
   - language/spin2/assembly-directives/org.yaml
+  - language/pasm2/orgh.yaml
   - language/spin2/constructs/inline_pasm.yaml
   - language/spin2/assembly-directives/ditto.yaml
   - language/spin2/keywords/DAT.yaml

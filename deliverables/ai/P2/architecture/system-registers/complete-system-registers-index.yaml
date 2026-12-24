@@ -15,12 +15,6 @@ metadata:
   description: "All P2 system registers with addresses, functions, and key characteristics"
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM"
   total_registers: "8 special-purpose ($1F8-$1FF) + 8 dual-purpose ($1F0-$1F7) + 496 general-purpose ($000-$1EF) = 512"
-  per_register_files: >-
-    This index carries the full content for every register it lists -- address, normal and
-    special function, description, access, category and key features -- inline. It is
-    self-sufficient; nothing here defers to a per-register file. Two per-register files
-    exist alongside it (architecture/system-registers/ptra-register.yaml, architecture/system-registers/dira-dirb-registers.yaml) and are pointed to
-    by `yaml_file:` where they do.
 
 # Memory Map Overview
 memory_regions:
@@ -107,8 +101,9 @@ special_purpose_registers:
     key_features:
       - "32-bit register holding a hub RAM address (hub address space is 20 bits)"
       - "Auto-increment/decrement support"
-      - "Initialized by COGINIT SETQ value"
-      - "Used with RDxxxx/WRxxxx instructions"
+      - "COGINIT writes all 32 bits of a preceding SETQ value here; without SETQ it is cleared to 0"
+      - "Pointer operand of RDBYTE/RDWORD/RDLONG, WRBYTE/WRWORD/WRLONG/WMLONG and RDLUT/WRLUT"
+      - "Hub stack pointer of CALLA/RETA and PUSHA/POPA"
       
   "$1F9":
     name: "PTRB"
@@ -118,8 +113,9 @@ special_purpose_registers:
     key_features:
       - "32-bit register holding a hub RAM address (hub address space is 20 bits)"
       - "Auto-increment/decrement support"
-      - "Initialized by COGINIT S operand"
-      - "Used with RDxxxx/WRxxxx instructions"
+      - "COGINIT writes all 32 bits of its S operand here"
+      - "Pointer operand of RDBYTE/RDWORD/RDLONG, WRBYTE/WRWORD/WRLONG/WMLONG and RDLUT/WRLUT"
+      - "Hub stack pointer of CALLB/RETB and PUSHB/POPB"
       
   "$1FA":
     name: "DIRA"
@@ -131,9 +127,8 @@ special_purpose_registers:
       - "Controls output enable for pins P31-P0"
       - "1=output enabled, 0=input (float); DAC modes use DIR as 0: disable, 1: enable"
       - "Interacts with smart pin configuration"
-      - "With all the cogs terminated, all I/O pin DIR bits are naturally low (input)"
-      - "After a COGINIT with D[5] = 0 of a running cog, a stopped cog or the cog itself, the new program reads DIRA = 0, with DIRA bits set on P0..P2 beforehand"
-      - "Not documented: the value after reset (while RESn is low the I/O pins are floating) or after a COGINIT with D[5] = 1. What COGINIT does to cog state, piece by piece, is in architecture/cog_state.yaml"
+      - "With all the cogs terminated (also while RESn is low), all I/O pin DIR bits are low (input); the program started after a reset finds DIRA and DIRB at 0"
+      - "A program started by COGINIT reads DIRA = 0"
 
   "$1FB":
     name: "DIRB" 
@@ -145,8 +140,8 @@ special_purpose_registers:
       - "Controls output enable for pins P63-P32"
       - "1=output enabled, 0=input (float); DAC modes use DIR as 0: disable, 1: enable"
       - "Interacts with smart pin configuration"
-      - "With all the cogs terminated, all I/O pin DIR bits are naturally low (input)"
-      - "Not documented: the value after reset or COGINIT (while RESn is low the I/O pins are floating). What COGINIT does to cog state, piece by piece, is in architecture/cog_state.yaml"
+      - "With all the cogs terminated (also while RESn is low), all I/O pin DIR bits are low (input); the program started after a reset finds DIRA and DIRB at 0"
+      - "A program started by COGINIT reads DIRB = 0"
 
   "$1FC":
     name: "OUTA"
@@ -156,7 +151,7 @@ special_purpose_registers:
     key_features:
       - "Output logic levels for pins P31-P0"
       - "1=high output, 0=low output"
-      - "Only effective when DIRA bits set"
+      - "With the pin's smart-pin mode off, drives the pin only when the DIRA bit is set; with a smart-pin mode on, %TT decides the output enable"
       - "Can be overridden by smart pins"
       
   "$1FD":
@@ -167,7 +162,7 @@ special_purpose_registers:
     key_features:
       - "Output logic levels for pins P63-P32"
       - "1=high output, 0=low output"  
-      - "Only effective when DIRB bits set"
+      - "With the pin's smart-pin mode off, drives the pin only when the DIRB bit is set; with a smart-pin mode on, %TT decides the output enable"
       - "Can be overridden by smart pins"
       
   "$1FE":
@@ -175,22 +170,22 @@ special_purpose_registers:
     description: "Input states for P31..P0"
     access: "Read Only"
     category: "io_status"
-    special_mode: "Becomes IJMP0 (R/W) during debug ISR"
+    special_mode: "In a debug ISR, $1FE is IJMP0 (R/W) by default; BRK's %L = 1 maps INA/INB normally"
     key_features:
       - "Read pin states P31-P0"
       - "In smart pin modes the IN bit is a flag that the smart pin has completed some function or an event has occurred"
-      - "Debug ISR transforms to IJMP0"
+      - "A debug ISR sees IJMP0 here by default"
       
   "$1FF":
     name: "INB"
     description: "Input states for P63..P32"
     access: "Read Only"
     category: "io_status"
-    special_mode: "Becomes IRET0 (R/W) during debug ISR"
+    special_mode: "In a debug ISR, $1FF is IRET0 (R/W) by default; BRK's %L = 1 maps INA/INB normally"
     key_features:
       - "Read pin states P63-P32"
       - "In smart pin modes the IN bit is a flag that the smart pin has completed some function or an event has occurred"
-      - "Debug ISR transforms to IRET0"
+      - "A debug ISR sees IRET0 here by default"
 
 # Register Categories
 register_categories:
@@ -238,8 +233,9 @@ special_behaviors:
   debug_isr_overlay:
     affected_registers: ["INA", "INB"]
     transformation:
-      ina_to_ijmp0: "INA ($1FE) becomes IJMP0 (R/W) for debug ISR jump address"
-      inb_to_iret0: "INB ($1FF) becomes IRET0 (R/W) for debug ISR return address"
+      ina_to_ijmp0: "By default in a debug ISR, INA ($1FE) is IJMP0 (R/W) for the debug ISR jump address"
+      inb_to_iret0: "By default in a debug ISR, INB ($1FF) is IRET0 (R/W) for the debug ISR return address"
+      normal_mapping: "BRK's %L = 1, executed in the debug ISR, maps INA/INB normally"
     initialization: "IJMP0 initialized to $1F8 on COGINIT (debug-ISR-entry routine)"
     
   execute_only_rom:
@@ -249,11 +245,11 @@ special_behaviors:
     entry_point: "The debug-ISR-entry routine at $1F8 saves registers $000..$00F to hub RAM, loads a program into them from hub RAM, and jumps to $000"
     
   coginit_initialization:
-    ptra_init: "Gets SETQ value if present, else cleared to 0"
-    ptrb_init: "Gets the S operand of COGINIT (Parallax's documents differ on whether all 32 bits or S[19:0] are written)"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS (S, all 32 bits, is written into PTRB); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Control instructions, p.41 (S[19:0] sets the hub startup address and PTRB of the cog); dir_state and out_state: P2 hardware verification, EF-113 (DIR %011 and OUT %101 on P0..P2, COGINIT with D[5] = 0 of a running cog, a stopped cog and itself, one part)"
-    dir_state: "After a COGINIT with D[5] = 0 of a running cog, a stopped cog or the cog itself, the new program reads DIRA = 0, with DIRA bits set on P0..P2 beforehand. Not documented: DIRB after COGINIT, and DIRA or DIRB after a COGINIT with D[5] = 1"
-    out_state: "After a COGINIT with D[5] = 0 of a running cog, a stopped cog or the cog itself, the new program reads OUTA = 0, with OUTA bits set on P0..P2 beforehand. Not documented: OUTB after COGINIT, and OUTA or OUTB after a COGINIT with D[5] = 1"
+    ptra_init: "Gets all 32 bits of the SETQ value if SETQ precedes COGINIT, else cleared to 0"
+    ptrb_init: "Gets all 32 bits of the S operand of COGINIT: the hub load address when D[5] = 0, the execution start address when D[5] = 1"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS (S, all 32 bits, is written into PTRB; the SETQ value into PTRA, else zero); EF-126, EF-127; dir_state and out_state: EF-145, EF-113"
+    dir_state: "A program started by COGINIT reads DIRA = 0 and DIRB = 0."
+    out_state: "A program started by COGINIT reads OUTA = 0 and OUTB = 0."
     full_cog_state: "What COGINIT does to each piece of cog state is in architecture/cog_state.yaml"
 
 # Access Patterns and Usage
@@ -276,7 +272,8 @@ access_patterns:
 # Register Interactions
 register_interactions:
   dir_out_relationship:
-    dependency: "OUT register values only drive pins when corresponding DIR bit = 1"
+    dependency: "For a pin with its smart-pin mode off, a cog's OUT bit drives the pin only while that same cog's DIR bit is 1; another cog's DIR does not let it out. With a smart-pin mode on, %TT decides the output enable"
+    several_cogs: "Each cog has its own DIR and OUT registers; the bits of all cogs are OR'd before going to the pins"
     floating: "DIR = 0: input (float); DIR = 1: output (drive)"
 
   smart_pin_override:
@@ -285,8 +282,8 @@ register_interactions:
     coordination: "Configure smart pins while DIR = 0"
     
   ptr_instruction_synergy:
-    rd_instructions: "RDxxxx instructions use PTRA/PTRB for addressing"
-    wr_instructions: "WRxxxx instructions use PTRA/PTRB for addressing"
+    rd_instructions: "RDBYTE, RDWORD, RDLONG (hub) and RDLUT take a PTRA/PTRB expression as their address"
+    wr_instructions: "WRBYTE, WRWORD, WRLONG, WMLONG (hub) and WRLUT take a PTRA/PTRB expression as their address"
     auto_increment: "A PTRx expression can add to or subtract from PTRx as part of the access (PTRx++, PTRx--, ++PTRx, --PTRx)"
 
 # Performance Considerations
@@ -303,10 +300,10 @@ usage_patterns:
     example: "RDLONG data, PTRA++  ' Read and advance pointer"
 
   io_initialization:
-    pattern: "DIRA and OUTA written as whole registers"
+    pattern: "OUTA, then DIRA, written as whole registers, so the pins start driving at the intended states"
     example: |
-      MOV DIRA, pin_mask
       MOV OUTA, initial_states
+      MOV DIRA, pin_mask
 
   pin_manipulation:
     pattern: "An OR with a bit mask sets individual DIR bits and leaves the others unchanged"
@@ -316,7 +313,7 @@ usage_patterns:
     pattern: "A SETQ before COGINIT writes its value into the target cog's PTRA"
     example: |
       SETQ ##params
-      COGINIT #cog, ##entry
+      COGINIT #COGEXEC_NEW, ##entry
 
 see_also:
   - "Hub Memory Access Instructions"
@@ -328,6 +325,6 @@ see_also:
   - "architecture/cog_state.yaml"
 
 source:
-  document: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Dual-Purpose Registers and Special-Purpose Registers), RANDOM ACCESS INTERFACE (PTRx expressions), DEBUG INTERRUPT, SMART PINS (the IN bit; %TT); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12 (DIR bits with all the cogs terminated)"
+  document: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Dual-Purpose Registers and Special-Purpose Registers), RANDOM ACCESS INTERFACE (PTRx expressions), DEBUG INTERRUPT, SMART PINS (the IN bit; %TT; DIR and OUT bits OR'd); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12 (DIR bits with all the cogs terminated); EF-114 (OUT gated by the cog's own DIR); EF-145; Parallax ROM booter v33j (the serial loader starts the program with COGINIT); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, the CALLA/CALLB, RETA/RETB, PUSHA/PUSHB and POPA/POPB rows, pp.40-42"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."

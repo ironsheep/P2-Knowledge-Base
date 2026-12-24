@@ -31,11 +31,11 @@ parameters:
 examples:
   - code: |
       ' Default configuration pattern - no version directive needed
-      ' (a symbol that carries a value, as BAUD_RATE does here, is PNut-TS only)
-      #IFNDEF CUSTOM_BAUD_RATE
-          #DEFINE BAUD_RATE  115200
+      ' The symbol selects a CON line; it carries no value itself
+      #IFNDEF USE_HIGH_BAUD
+      CON BAUD_RATE = 115200        ' default
       #ELSE
-          #DEFINE BAUD_RATE  CUSTOM_BAUD_RATE
+      CON BAUD_RATE = 921600        ' -D USE_HIGH_BAUD
       #ENDIF
 
       OBJ
@@ -57,7 +57,7 @@ examples:
           ' Library initialization code
       
       #ENDIF   ' MY_LIBRARY_INCLUDED
-    description: "Include guard pattern"
+    description: "Include guard pattern, for a file pulled in with #INCLUDE (PNut-TS only)"
     
   - code: |
       ' Production vs development defaults
@@ -74,11 +74,12 @@ examples:
     
   - code: |
       ' Hardware fallback configuration
-      #IFNDEF PIN_LED
-          #DEFINE PIN_LED  56       ' Default LED pin
-      #ENDIF
-      #IFNDEF PIN_BUTTON
-          #DEFINE PIN_BUTTON  57    ' Default button pin
+      #IFNDEF USE_ALT_PINS
+      CON PIN_LED = 56              ' P2-EC LED; on the P2-EC32MB P56 is the PSRAM clock
+      CON PIN_BUTTON = 0
+      #ELSE
+      CON PIN_LED = 16              ' -D USE_ALT_PINS
+      CON PIN_BUTTON = 17
       #ENDIF
       
       PUB setup()
@@ -100,25 +101,28 @@ examples:
 notes:
   - "Available in v48+ compilers - no version directive required"
   - "Symbol names are case-insensitive (Spin2 source is case-insensitive)"
+  - "Block designators (CON, VAR, OBJ, DAT, PUB, PRI) must start in column 1, also inside a conditional branch"
   - "#IFNDEF is the logical inverse of #IFDEF"
   - "PNut's maximum nesting depth is 8 levels; PNut-TS has no such cap -- keep to 8 for portability"
-  - "Every #IFNDEF must have a matching #ENDIF -- an unterminated block is an error, 'Expected #ENDIF', reported against the line that OPENED it"
+  - "Every #IFNDEF must have a matching #ENDIF -- an unterminated block is an error, 'Expected #ENDIF'. pnut-ts reports it at the END of the file, so look back for the block that was never closed"
   - "Commonly used for include guards and default configurations"
   - "Useful for providing defaults that can be overridden externally"
 
 related:
-  - ifdef
-  - else
-  - elseifdef
-  - elseifndef
-  - endif
-  - define
-  - undef
+  - language/spin2/preprocessor/ifdef.yaml
+  - language/spin2/preprocessor/else.yaml
+  - language/spin2/preprocessor/elseifdef.yaml
+  - language/spin2/preprocessor/elseifndef.yaml
+  - language/spin2/preprocessor/endif.yaml
+  - language/spin2/preprocessor/define.yaml
+  - language/spin2/preprocessor/undef.yaml
 
 see_also:
   - "Preprocessor system"
   - "Conditional compilation"
   - "Include guards"
   - "Default configurations"
+
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives, 8 levels); CP-065 and the PNut-TS v1.55.13 Preprocessor page (nesting, unclosed-block report)"
 
 oneliner: "Compile block if preprocessor symbol is NOT defined (v48+)"

@@ -1,19 +1,32 @@
 pattern_id: "latest_wins_mailbox"
 description: |
-  Single-slot command mailbox with a seq/ack handshake, no lock. The writer fills the
-  argument slots FIRST and bumps a sequence counter LAST (the publish); the reader acts
-  when seq != ack, copies the command and ALL its arguments, and only then writes
-  ack := seq. The writer does not touch the slot again until ack == seq. The reader
-  never blocks; the writer waits only for the reader's copy, not for the command to run.
+  Single-slot command mailbox with a seq/ack handshake, no lock, for ONE writer cog and
+  one reader cog. The writer fills the argument slots FIRST and bumps a sequence counter
+  LAST (the publish); the reader acts when seq != ack, copies the command and ALL its
+  arguments, and only then writes ack := seq. The writer does not touch the slot again
+  until ack == seq. Neither side waits in a loop: if ack is behind seq, the post method
+  returns false, and the writer keeps the command, carries on, and tries again on its
+  next pass. A newer command may replace the one it is still holding: that is where the
+  latest wins. A command that has been posted is never overwritten.
+
+  When tryPostCommand() returns true, the command is posted, not carried out. If the
+  reader cog hangs or was never started, one post can still be accepted; it stays in the
+  slot, and every later post returns false. The writer keeps running. ack == seq shows
+  that the last posted command was copied.
+
+  Each counter has one writer: seq is written only by the producer cog, ack only by the
+  consumer cog. Both cogs must use the same object instance, because every instance has
+  its own VAR; to share one mailbox between instances, declare it in DAT after ALIGNL.
 
   THE HANDSHAKE IS LOAD-BEARING. Bump-last only guarantees the reader never sees a
   command before its first publish. It does not stop a SECOND post overwriting the slot
   while the reader is part-way through reading it -- the reader's reads of the id and the
-  args are separate reads of shared memory. With the writer not waiting for the
-  ack and a reader that does any work between reading the id and the args, every command
-  is torn; with the wait, none is. A tight polling reader wins the race and HIDES the
-  fault, so the obvious test passes. A writer that must never wait packs the whole command
-  into ONE long and publishes it with one store (p2an007 recipe R5).
+  args are separate reads of shared memory. If the writer posts without checking the ack,
+  a reader that does any work between reading the id and the args can act on a torn
+  command. A tight polling reader can win the race and HIDE the fault, so a simple test
+  passes. If a new command must also replace one that is posted but not yet read, pack the
+  command and a count into ONE aligned long and publish it with one store (see
+  spin2_rate_domain_decoupler, EVENT form).
 
   This is the contract a real-time control loop needs for its inbound command seam — the
   correct replacement for a blocking `repeat while mailbox_cmd` poll, which couples the
@@ -21,30 +34,48 @@ description: |
   entry for WHEN to choose this (control plane) versus a buffer (data plane) or a
   freshness counter (event plane).
 
-source: "Torn-command result with and without the writer's ack wait measured on real P2 (see p2an007 recipe R2/R3 and EF-036..EF-039)"
+source: "EF-036 (publish last); EF-037 (one-long command, one store); EF-038 (no new post before the ack); EF-039 (two writers need a lock); EF-389 and EF-417 (aligned hub longs are read and written whole); Parallax Propeller 2 Spin2 Language Documentation v55, VAR variables (each object instance has its own) and DAT data (ALIGNL)"
 
 when_use:
-  - "A producer cog must hand a command to a consumer cog without the consumer blocking, the producer waiting only for the consumer's copy"
-  - "Only the NEWEST command matters (latest-wins); intermediate commands may be dropped"
+  - "A producer cog must hand a command to a consumer cog, and neither may block on the other"
+  - "One posted command at a time is enough -- there is no queue; while it is unread, the producer holds only its newest command"
   - "A real-time loop must accept commands without stalling on the producer"
 
 implementation: |
   ' --- shared hub state (one writer = producer cog, one reader = consumer cog) ---
   VAR
+    ALIGNL                                 ' an unaligned long can be read half old, half new
     long  bCmdArg[4]                       ' command arguments (filled first)
     long  bCmdId                           ' command id
-    long  bCmdSeq                          ' producer bumps this LAST (publish)
-    long  bAckSeq                          ' consumer sets = bCmdSeq when consumed
+    long  bCmdSeq                          ' written only by the producer: bumped LAST (publish)
+    long  bAckSeq                          ' written only by the consumer: set = bCmdSeq once copied
 
-  ' --- producer cog: publish a command ---
-  PUB postCommand(commandId, arg0, arg1, arg2, arg3)
-    repeat until bAckSeq == bCmdSeq        ' previous command copied by the reader
+    long  heldCmd                          ' producer's own: command not posted yet, 0 = none
+    long  heldArg[4]
+
+  ' --- producer cog: ask for a command (ids are non-zero), then call producerPass() every loop pass ---
+  PUB requestCommand(commandId, arg0, arg1, arg2, arg3)
+    heldCmd := commandId                   ' a newer command replaces one still held; id 0 would discard it
+    heldArg[0] := arg0
+    heldArg[1] := arg1
+    heldArg[2] := arg2
+    heldArg[3] := arg3
+
+  PUB producerPass()
+    if heldCmd
+      if tryPostCommand(heldCmd, heldArg[0], heldArg[1], heldArg[2], heldArg[3])
+        heldCmd := 0                       ' posted; otherwise keep it and try again next pass
+
+  PUB tryPostCommand(commandId, arg0, arg1, arg2, arg3) : posted
+    if bAckSeq <> bCmdSeq                  ' previous command not copied yet
+      return false                         ' never waits: the caller keeps the command
     bCmdArg[0] := arg0
     bCmdArg[1] := arg1
     bCmdArg[2] := arg2
     bCmdArg[3] := arg3
     bCmdId := commandId
     bCmdSeq++                              ' publish LAST -- args are now stable & visible
+    return true
 
   ' --- consumer cog: service loop (never blocks on the producer) ---
   PRI serviceLoop()
@@ -63,13 +94,17 @@ implementation: |
 
 anti_patterns:
   - "Bumping the seq BEFORE writing the args -- the reader can latch stale/torn arguments."
-  - "Posting the next command without waiting for ack == seq -- a reader that does any work between reading the id and the args reads a torn command; a tight polling reader hides it."
+  - "Waiting in a loop for ack == seq -- if the consumer cog hangs or was never started, the producer hangs too; return false and try again next pass."
+  - "Writing the next command while ack <> seq -- a reader that does any work between reading the id and the args can read a torn command; a tight polling reader hides it."
+  - "Two cogs calling tryPostCommand() -- both can see ack == seq and fill the slot together, so a command is lost or mixed. Keep one writer, or have every writer keep its own held command and hold the same lock (from LOCKNEW) around the whole of tryPostCommand(); if LOCKTRY fails, treat it as not posted and try again next pass."
+  - "Two cogs running serviceLoop() on one mailbox (for example, a start method called twice) -- a command can run twice, or be acknowledged without being read whole. Stop the running consumer cog before starting it again."
+  - "Producer and consumer in two instances of the object -- each instance has its own VAR, so the consumer never sees the command."
   - "Acknowledging before every arg has been copied -- hands the slot back while it is still being read."
-  - "A blocking `repeat while mailbox_cmd` handshake on the COMMAND's completion -- couples the writer to the consumer's worst-case latency; here the writer waits only for the copy."
-  - "Using a lock to guard the slot when there is exactly one writer -- the seq/ack handshake already makes it correct lock-free (single-long writes are atomic)."
+  - "A blocking `repeat while mailbox_cmd` handshake on the COMMAND's completion -- couples the writer to the consumer's worst-case latency; here the writer needs only the copy to be done, and does not wait for it."
+  - "Using a lock to guard the slot when there is exactly one writer -- the seq/ack handshake already makes it correct lock-free (one aligned long is stored and read whole; put ALIGNL on the line before the mailbox longs so they are aligned)."
 
 resources:
-  memory: "~24 bytes per mailbox (4 args + id + cmdSeq + ackSeq)"
+  memory: "48 bytes: mailbox 28 (7 longs: 4 args + id + cmdSeq + ackSeq) + the producer's held command 20 (5 longs)"
   locks: "none -- one writer, seq bumped last, seq/ack handshake"
   cogs: "two (one producer, one consumer)"
 
@@ -82,10 +117,11 @@ related:
   - architecture/decomposition/data-flow-contracts.yaml
   - architecture/decomposition/evaluation-vocabulary.yaml
   - language/spin2/patterns/implementation/spin2_mailbox_communication.yaml
+  - language/spin2/patterns/implementation/spin2_rate_domain_decoupler.yaml
   - language/spin2/concepts/object_archetypes.yaml
   - application-notes/p2an007-data-structures-new-facilities.yaml
 
 see_also:
   - "Force 2 / the three planes -- when to choose this contract: p2kbArchDataFlowContracts"
-  - "Execution-order connascence tamed to static by publish-last: p2kbArchEvaluationVocabulary"
+  - "Judging what crosses the cog boundary (execution order, timing, value): p2kbArchEvaluationVocabulary"
   - "The blocking mailbox this replaces: p2kbSpin2Spin2MailboxCommunication"

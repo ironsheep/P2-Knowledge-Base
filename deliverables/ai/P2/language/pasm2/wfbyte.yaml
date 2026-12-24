@@ -11,10 +11,14 @@ timing:
   type: mode_dependent
 description: Used after WRFAST. Write byte in D[7:0] into FIFO. Cannot be used
   during hub execution, where the FIFO is in use.
+notes:
+- "A cog that has been writing to the hub via WRFAST and wants to COGSTOP itself executes WAITX #20 first, to allow time for any lingering FIFO data to be written to the hub."
 flags_affected:
   C: No effect
   Z: No effect
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154"
+sources:
+  - "notes (WAITX #20 before COGSTOP): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST SEQUENTIAL FIFO INTERFACE"
 documentation_level: enhanced
 syntax_variants:
 - WFBYTE {#}D

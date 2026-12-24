@@ -1,128 +1,108 @@
 pattern_id: "hardware_specific_app"
 category: "domain_patterns"
-usage_frequency: "13.7%"
-file_count: 100
+description: |
+  A program for one known board, written so that everything that belongs to the board -- clock
+  source, pins, LED polarity -- stands in one place at the top. The rest of the program uses
+  only names, so moving to another board means changing one line.
 
 selection_criteria:
   use_when:
-    - Building applications for specific hardware platforms
-    - Creating board-specific demonstration code
-    - Implementing custom hardware interfaces
-    - Developing specialized measurement instruments
-    - Building hardware validation tools
+    - "The program uses parts that sit on the board: LEDs, clock source, memory, connectors"
+    - "The same program must run on two or three known boards or board revisions"
   avoid_when:
-    - Portability across platforms is required
-    - Generic hardware abstraction is needed
-    - Multiple hardware variants must be supported
-    - Hardware details should be hidden from application
+    - "You are writing a driver for others to use: take the pins as parameters of start(), and leave board names out of it"
+    - "The settings change after the program is built: use language/spin2/patterns/applications/configuration_manager.yaml"
 
-structural_signature:
-  hardware_abstraction:
-    - "Direct hardware register access"
-    - "Board-specific pin assignments"
-    - "Custom peripheral configurations"
-  platform_optimization:
-    - "Hardware-specific optimizations"
-    - "Timing calibrated for specific oscillator"
-    - "Memory layout optimized for platform"
-  board_services:
-    - "On-board device drivers"
-    - "Platform-specific utilities"
-    - "Hardware test and validation"
+board_facts:
+  p2_eval_board:
+    leds: "P56 and P57 are free to use; an LED lights when its pin is LOW"
+    clock: "20 MHz crystal: _xtlfreq = 20_000_000"
+    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 12. LED Bank, p.10, and I/O Pin Assignments, pp.15-16"
+  p2_edge:
+    leds: "P56 and P57; an LED lights when its pin is HIGH"
+    clock: "Rev C and later, 20 MHz oscillator: _xinfreq = 20_000_000. Rev A and B have a crystal: use _xtlfreq."
+    source: "P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, 7. LED Buffer and 8. LEDs P56 and P57, pp.6-7; Revision History, pp.12-13"
+  p2_edge_32mb:
+    leds: "P38 and P39; an LED lights when its pin is HIGH"
+    clock: "20 MHz oscillator: _xinfreq = 20_000_000"
+    pins_taken: "P40 to P57 belong to the 32 MB RAM. Code that blinks P56 drives the RAM on this module."
+    source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 4. TXCO Oscillator, p.4; 7. LED Buffer and 8. LEDs P38 and P39, pp.6-7; Edge Connector Pin Assignments, p.10"
+  all_three:
+    pins_taken: "P58 to P61 go to the flash chip and the microSD socket, P62 and P63 to the PC serial port. Put your own signals on other pins."
+    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, I/O Pin Assignments, pp.15-16; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
 
 implementation_template: |
-  CON
-    ' Hardware-specific constants for target board
-    CRYSTAL_FREQ = 20_000_000
-    CPU_FREQ = 200_000_000
-    _xtlfreq = CRYSTAL_FREQ   ' crystal frequency: the compiler builds the clock mode from these two
-    _clkfreq = CPU_FREQ       ' system clock frequency
+  {Spin2_v48}
+  ' Complete program. Select the board on the next line: BOARD_EVAL, BOARD_EDGE or BOARD_EDGE_32MB
+  #define BOARD_EDGE
 
-    ' Board-specific pin assignments
-    LED_PIN = 56
-    BUTTON_PIN = 57
-    UART_TX_PIN = 62
-    UART_RX_PIN = 63
-    
-    ' Custom hardware addresses
-    CUSTOM_PERIPHERAL_BASE = $1000
-    SENSOR_INTERFACE_ADDR = $1100
-    
-  OBJ
-    board_leds : "board_led_driver"
-    board_uart : "board_uart_driver"
-    custom_hw  : "custom_hardware_driver"
-    
+  CON                                         ' everything that depends on the board
+    _clkfreq = 200_000_000
+  #ifdef BOARD_EVAL
+    _xtlfreq = 20_000_000
+    LED_PIN  = 56
+    LED_ON   = 0
+  #elseifdef BOARD_EDGE
+    _xinfreq = 20_000_000                     ' module Rev C and later; Rev A and B need _xtlfreq
+    LED_PIN  = 56
+    LED_ON   = 1
+  #elseifdef BOARD_EDGE_32MB
+    _xinfreq = 20_000_000
+    LED_PIN  = 38
+    LED_ON   = 1
+  #endif
+
+  CON                                         ' your own wiring, the same on every board
+    BUTTON_PIN = 16                           ' switch to ground
+    STRAP_PINS = 18 addpins 1                 ' two revision straps to ground on your own board
+
   VAR
-    long board_config[16]
-    long hardware_revision
-    long calibration_data[32]
-    
-  PUB main()
-    ' Initialize hardware-specific systems
-    detect_hardware_revision()
-    load_calibration_data()
-    configure_board_peripherals()
-    
-    ' Run hardware-specific application
-    run_board_application()
-    
-  PUB detect_hardware_revision() | id_pins
-    ' Read hardware ID pins specific to this board
-    pinfloat(58 addpins 1)  ' Set as inputs
-    id_pins := pinread(58 addpins 1)
-    
-    case id_pins
-      %00: hardware_revision := BOARD_REV_A
-      %01: hardware_revision := BOARD_REV_B
-      %10: hardware_revision := BOARD_REV_C
-      %11: hardware_revision := BOARD_REV_D
-      
-    ' Configure based on detected revision
-    configure_for_revision(hardware_revision)
-    
-  PUB configure_board_peripherals()
-    ' Configure board-specific features
-    board_leds.initialize(LED_PIN, hardware_revision)
-    board_uart.initialize(UART_TX_PIN, UART_RX_PIN, 115200)
-    
-    ' Initialize custom hardware
-    custom_hw.initialize(CUSTOM_PERIPHERAL_BASE)
-    
-    ' Board-specific timing setup
-    setup_board_clocking()
-    
-  PUB run_board_application() | sensor_value, button_state, calibrated_value
-    board_leds.show_startup_pattern()
-    board_uart.print_string(string("Board application started", 13, 10))
-    
-    repeat
-      ' Read board-specific sensors
-      sensor_value := custom_hw.read_sensor(SENSOR_INTERFACE_ADDR)
-      
-      ' Process with hardware-specific calibration
-      calibrated_value := apply_board_calibration(sensor_value)
-      
-      ' Update board indicators
-      board_leds.set_level(calibrated_value)
-      
-      ' Check board button
-      button_state := pinread(BUTTON_PIN)
-      if button_state == 0  ' Pressed
-        handle_board_button_press()
-        
-      ' Send data via board UART
-      board_uart.send_sensor_data(calibrated_value)
-      
-      waitms(100)
-      
-  PUB apply_board_calibration(raw_value) : calibrated | offset, scale
-    ' Use board-specific calibration data
-    offset := calibration_data[SENSOR_OFFSET]
-    scale := calibration_data[SENSOR_SCALE]
-    
-    calibrated := (raw_value - offset) * scale / 1000
-    
-  PUB setup_board_clocking()
-    ' The clock is established before the program starts (compiled mode in CLKMODE, frequency in CLKFREQ)
-    custom_hw.configure_timing(clkfreq)
+    long blink_ms
+
+  PUB main() | last_ms, lit
+    case read_straps()
+      %11:   blink_ms := 500                  ' no strap fitted: first revision
+      %10:   blink_ms := 250                  ' strap on P18: second revision
+      other: blink_ms := 100                  ' a revision this program does not know
+    pull_up(BUTTON_PIN)
+    last_ms := getms()
+    repeat                                    ' never return: the cog would stop driving its pins
+      if getms() - last_ms >= blink_ms
+        last_ms += blink_ms
+        lit := not lit
+      set_led(lit or pinread(BUTTON_PIN) == 0)     ' a pressed button lights the LED
+
+  PRI set_led(lit)
+    pinwrite(LED_PIN, lit ? LED_ON : LED_ON ^ 1)
+
+  PRI pull_up(pins)
+    wrpin(pins, P_HIGH_15K)                   ' weak high; a switch or strap to ground overpowers it
+    pinhigh(pins)
+    waitms(1)                                 ' let the wire settle before the first read
+
+  PRI read_straps() : straps
+    pull_up(STRAP_PINS)
+    straps := pinread(STRAP_PINS)
+    pinclear(STRAP_PINS)
+
+design_rules:
+  - "Declare the clock symbols in the top-level file. In a child object read CLKFREQ, which has the running frequency; the child does not inherit the top file's clkfreq_."
+  - "Pass pins and polarity to child objects as parameters. Then only the top file knows the board."
+  - "Read the board's page before giving out pins, and write the free pins down next to the constants."
+
+anti_patterns:
+  - "LED code copied from another board -- the pin number and the polarity both differ between the boards above."
+  - "Revision straps on P58 to P61 -- the boot memory is there, and its own signals are what you read."
+  - "Reading a floating input as if it had a pull-up -- set the pull-up, wait for it to settle, then read."
+  - "_xtlfreq, or _clkfreq alone, on a board whose clock is an oscillator -- both select crystal mode; an oscillator on XI is declared with _xinfreq."
+
+related:
+  - hardware/p2-eval-board.yaml
+  - hardware/edge-standard-module.yaml
+  - hardware/edge-32mb-module.yaml
+  - hardware/p2-hardware-selection-guide.yaml
+  - language/spin2/constants/special-configuration-symbols.yaml
+  - architecture/pin-drive-configuration.yaml
+  - language/spin2/patterns/applications/configuration_manager.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, version list (v48: the preprocessor, #DEFINE / #IFDEF / #ELSEIFDEF), Clock Setup (_clkfreq, _xtlfreq, _xinfreq; files below the top-level file do not inherit its clkfreq_), REPEAT (a program that ends stops driving its I/O); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend, HHH drive table), p.24; EF-063 (a 15 kOhm drive with DIR high holds a pin, and a hard drive overpowers it)"

@@ -3,27 +3,27 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "4210e9c7365066a7"
+    fp: "ce10459d311c7130"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [DATA_LOCK=con, data, shared_ptr]
+    assumes: [lock_num, data, shared_ptr]
   - at: examples[1].code
     fp: "4b74cef2988c07dd"
     compile: fragment
     wrap: pasm2-dat
     assumes: [regh]
   - at: examples[2].code
-    fp: "fc05d2891fc4e851"
+    fp: "4742d3ffed43b945"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [count, lock_num]
+    assumes: [n]
   - at: examples[3].code
-    fp: "66a7a4955e94beba"
+    fp: "7a126c5bf73abfca"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [my_cog, lock_check, lock_num, not_owner]
+    assumes: [owner, lock_num]
   - at: examples[4].code
-    fp: "c3f7a18584dcc556"
+    fp: "aae1eb1b91d06482"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [CRITICAL_LOCK=con, flags, HAVE_LOCK=con, complex_operation]
+    assumes: [lock_num, flags, HAVE_LOCK=con, complex_operation]

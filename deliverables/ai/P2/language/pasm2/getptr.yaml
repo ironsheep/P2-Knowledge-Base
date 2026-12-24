@@ -10,16 +10,19 @@ timing:
   cycles: 2
   type: mode_dependent
 description: >-
-  Get current FIFO hub pointer into D.
+  Get current FIFO hub pointer into D. Read your own RDFAST or WRFAST position in cog or LUT
+  execution; in hub execution the FIFO is feeding instructions.
 
 loader_size_idiom: |
-  A loader reads the pointer with GETPTR, commented "get size of download in bytes",
-  and later shifts it right by 2, commented "get size of download in longs".
-
-  Not documented: how the FIFO pointer comes to hold the download size at that point.
-pointer_note: "GETPTR returns the hub address of the next unread byte of the FIFO read stream; each RFVAR or RFVARS read advances it by the bytes the value occupied."
+  The FIFO pointer is carried across a cog's COGINIT of itself: after `WRFAST #0,start`
+  and N WFBYTEs, the new program's first GETPTR reads start + N. Read it before any
+  RDFAST or WRFAST in the new program. A loader uses this to get its download size
+  (GETPTR, then SHR by 2 for longs). To hand a count to a program started any other
+  way, pass it in PTRA with SETQ and COGINIT.
+pointer_note: "After RDFAST, GETPTR returns the hub address of the next byte of the read stream; each RFVAR or RFVARS read advances it by the bytes the value occupied. After a block wrap it keeps counting linearly (start address + bytes read), not the wrapped address. After WRFAST it returns the start address plus the bytes written, whether by WFxxxx or by a streamer capture."
 sources:
   - "XF-019 (GETPTR advance after RFVAR and RFVARS reads at every length boundary)"
+  - "pointer_note (linear count past a block wrap): EF-304, EF-305; (write mode): EF-374, EF-412; loader_size_idiom: EF-412"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet, Release November 1, 2022, p.41 (GETPTR D: get current FIFO hub pointer into D)"
 flags_affected:
   C: No effect

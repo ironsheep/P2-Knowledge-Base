@@ -27,7 +27,7 @@ examples:
       ' Pass parameters via PR0/PR1
       pr0 := @input_data
       pr1 := @output_buffer
-      CALL(@process_data)
+      CALL(@process_data)   ' @process_data is a routine in a DAT section
     description: "Call PASM with parameters"
   - code: |
       PUB demo() | value
@@ -48,15 +48,23 @@ notes:
   - "Parameters and results pass through PR0..PR7"
   - "Saves and restores the Spin2 bytecode address and PTRA around the call; PTRA is the Spin2 stack pointer, so the called code may use it freely"
   - "The called code should avoid cog registers $120..$1D7 and LUT $010..$1FF, which the Spin2 interpreter occupies"
+  - "The called code may also use cog registers $000..$11F, LUT $000..$00F, the FIFO, the streamer and up to 5 levels of the hardware stack; $1E0..$1EF are scratch and are likely to be rewritten when Spin2 resumes"
+  - "In a cog that runs tasks, the task pointers occupy registers from $11F downward (within $100..$11F): keep code and data out of them"
+  - "Hub-exec code (ORGH) in a Spin2 object must reach its hub labels with relative addressing (JMP #label, not JMP #\\label)"
   - "Useful for performance-critical code"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, CALLING PASM FROM SPIN2 (register and LUT areas, FIFO, streamer, hardware stack, RET), TASKS v47 (task pointers $11F..$100), DAT Blocks (hub-exec code must use relative addressing)"
+  - "Parallax Spin2 interpreter v55 (call_: saves pb and ptra around the call)"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 related:
-  - REGEXEC
-  - REGLOAD
-  - COGINIT
+  - language/spin2/methods/regexec.yaml
+  - language/spin2/methods/regload.yaml
+  - language/spin2/methods/coginit.yaml
 see_also:
   - "Inline assembly"
   - "PASM2 programming"

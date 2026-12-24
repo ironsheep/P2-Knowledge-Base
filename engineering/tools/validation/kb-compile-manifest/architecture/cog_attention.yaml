@@ -56,45 +56,40 @@ blocks:
     wrap: pasm2-dat
     assumes: [my_id]
   - at: event_configuration.attention_event.setup_for_interrupt
-    fp: "018d0fafe44195d9"
+    fp: "d0140eb92f3c0ac9"
     compile: fragment
     wrap: pasm2-dat
   - at: programming_patterns[0].code
-    fp: "a2394948a6977ee2"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [new_command]
+    fp: "0da8ae316373df11"
+    compile: program
   - at: programming_patterns[1].code
-    fp: "aabd61aa5a9a3b39"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [data, buffer_ptr, consumer_mask]
+    fp: "011f18c4a49ee258"
+    compile: program
   - at: programming_patterns[2].code
-    fp: "0bef19b53e68b78f"
+    fp: "e07e086ac02bfc02"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [command, mailbox, result]
   - at: programming_patterns[3].code
-    fp: "57ea39f2353a15ef"
+    fp: "b98b48dc1c7b8e75"
     compile: fragment
     wrap: pasm2-dat
   - at: common_applications[0].example
-    fp: "4d2daa8f0ac56e30"
+    fp: "d7cc75846c4a87f4"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [task, task_queue, idle_worker_mask]
+    assumes: [task, worker_box, worker_bit]
   - at: common_applications[1].example
-    fp: "ca17b7936d8e75f0"
+    fp: "970c9705dc22e8ca"
     compile: not-code
-    reason: "comment-only block (two `'` lines describing a pattern); there is no statement to compile"
+    reason: "YAML description prose (English sentences), not code"
   - at: common_applications[2].example
-    fp: "096e26daa6018fc6"
+    fp: "5e271606c5dc11e5"
     compile: fragment
     wrap: pasm2-dat
   - at: common_applications[3].example
-    fp: "54ba84d629543042"
+    fp: "db756b3eaf8df9aa"
     compile: not-code
-    reason: "comment-only block (two `'` lines describing a pattern); there is no statement to compile"
+    reason: "YAML description prose (English sentences), not code"
   - at: debugging_tips[0].code
     fp: "00ceea91055711d0"
     compile: fragment

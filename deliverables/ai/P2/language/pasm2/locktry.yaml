@@ -9,8 +9,8 @@ encoding:
 timing:
   cycles: '2...9, +2 if result'
   type: variable
-description: 'Try to acquire lock D[3:0]. With WC, C = 1 if got LOCK. C is written
-  only when WC is given.
+description: 'Try to acquire lock D[3:0]. With WC, C = 1 if got LOCK, C = 0 if not.
+  C is written only when WC is given, so always write WC.
 
 
   P2 provides 16 hardware locks (0-15) for inter-COG synchronization:
@@ -31,46 +31,61 @@ documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon),
 examples:
 - name: Resource Protection
   description: Protect shared resource access
-  code: "' Try to acquire resource lock\nacquire_resource\n        locktry #RESOURCE_LOCK\
-    \     wc   ' Try to get lock\nif_nc   ret                          ' Failed -\
-    \ return\n        \n        ' Got lock - access resource safely\n        rdlong\
-    \  value, shared_addr\n        add     value, #1\n        wrlong  value, shared_addr\n\
-    \        \n        ' Release lock when done\n        lockrel #RESOURCE_LOCK\n\
-    \        ret\n"
+  code: |
+    ' lock_num holds a number from LOCKNEW. Returns C=1 when done, C=0 if the lock was busy.
+    acquire_resource
+            locktry lock_num             wc   ' C=1 if we got the lock
+    if_nc   ret                               ' busy: C=0
+
+            rdlong  value, shared_addr        ' none of these writes C
+            add     value, #1
+            wrlong  value, shared_addr
+
+            lockrel lock_num                  ' release
+            ret                               ' C=1: done
 - name: Debug Monitor Lock
-  description: Spin-wait for lock[15] to own the debugger's save buffer and tx/rx pins
+  description: 'Inside a debug ISR only: spin-wait for lock[15] to own the debugger''s save buffer and tx/rx pins (application code does not use lock 15)'
   code: "' Wait for lock[15] so that we own the save buffer and tx/rx pins\n.wait\
     \   locktry #15                  wc\nif_nc   jmp     #.wait\n"
   source: "Parallax Spin2/PASM Debugger v51 (2025.04.02), Debug ISR (debug_isr)"
 - name: Spin Lock Implementation
   description: Wait until lock acquired
-  code: "' Spin until lock acquired\nspin_lock\n        locktry lock_num         \
-    \  wc   ' Try to get lock\nif_nc   jmp     #spin_lock           ' Keep trying\n\
-    \        ret                          ' Got lock\n        \n' Alternative with\
-    \ timeout\nspin_lock_timeout\n        mov     timeout, ##1000000\n.loop   locktry\
-    \ lock_num           wc\nif_c    ret                          ' Got lock\n   \
-    \     djnz    timeout, #.loop\n        ' Timeout - handle error\n"
+  code: |
+    ' lock_num holds a number from LOCKNEW (never allocated = the wait never ends)
+    spin_lock
+            locktry lock_num             wc   ' try to get the lock
+    if_nc   jmp     #spin_lock                ' keep trying
+            ret                               ' got it
+
+    ' With a try limit. Returns C=1 if the lock was taken, C=0 on timeout.
+    spin_lock_timeout
+            mov     timeout, ##1000000
+    .loop   locktry lock_num             wc
+    if_c    ret                               ' got lock: C=1
+            djnz    timeout, #.loop
+            ret                               ' timeout: C=0
 - name: Multi-Resource Manager
   description: Manage multiple locks for complex operations; the outcome is returned in a register
   code: |
-    ' Acquire multiple locks in order (prevent deadlock); result = 1 on success, 0 on failure
+    ' Take all three locks or none; lock_a, lock_b, lock_c come from LOCKNEW.
+    ' got = 1 on success, 0 on failure
     acquire_multi
-            locktry #LOCK_A            wc
+            locktry lock_a               wc
     if_nc   jmp     #.fail
-            locktry #LOCK_B            wc
+            locktry lock_b               wc
     if_nc   jmp     #.release_a
-            locktry #LOCK_C            wc
+            locktry lock_c               wc
     if_nc   jmp     #.release_b
 
-            ' Got all locks - proceed
-            mov     result, #1           ' Success
+            ' Got all locks
+            mov     got, #1              ' success
             ret
 
     .release_b
-            lockrel #LOCK_B
+            lockrel lock_b
     .release_a
-            lockrel #LOCK_A
-    .fail   mov     result, #0           ' Failed
+            lockrel lock_a
+    .fail   mov     got, #0              ' failed
             ret
 related_instructions:
 - LOCKREL: Release lock
@@ -80,7 +95,8 @@ related_instructions:
 notes:
 - 16 locks available (0-15)
 - LOCK[15] is allocated by the debugger and used among all cogs during their debug interrupts (architecture/locks.yaml)
-- Non-blocking - with WC, C reports whether the lock was taken (1 = taken); C = 0 means another cog is holding the lock or the lock is not allocated
+- Non-blocking - with WC, C reports whether the lock was taken (1 = taken); C = 0 means another cog is holding the lock or the lock is not allocated. Waiting on a lock that was never allocated never ends
+- Take a lock once and release it once; do not rely on a second LOCKTRY by the holder (nesting)
 - A held lock is released by the holding cog's LOCKREL, and also when the holding cog is stopped by COGSTOP or restarted by COGINIT, or when LOCKRET is executed for the lock
 last_updated: '2025-09-19T16:04:17.561046'
 category: Hub Control

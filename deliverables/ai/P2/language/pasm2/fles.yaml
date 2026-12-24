@@ -42,6 +42,6 @@ last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
 oneliner: Force signed value to be less than or equal to another
 related:
-- FGES
-- FLE
-- FGE
+- language/pasm2/fges.yaml
+- language/pasm2/fle.yaml
+- language/pasm2/fge.yaml

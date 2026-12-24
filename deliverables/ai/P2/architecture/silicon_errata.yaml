@@ -3,8 +3,8 @@ title: "P2 Silicon Errata E1-E7"
 category: silicon_errata
 description: >-
   The seven silicon errata of the P2 (P2X8C4M64P, Rev C silicon), E1 to E7. Each entry
-  below gives what the erratum affects, what happens, and the rule code must follow;
-  `related:` names the pages that carry the full account.
+  below gives the condition that triggers it, the effect, and the workaround code must use;
+  `related:` names the files that carry the full account.
 p2kb_key: "p2kbArchSiliconErrata"
 aliases:
   - "P2 errata"
@@ -32,9 +32,9 @@ aliases:
 errata:
   E1:
     title: "SETQ Block Transfers Lose Their Pointer Step"
-    affects: "A SETQ/SETQ2 block RDLONG, WRLONG or WMLONG that updates PTRA or PTRB (e.g. ptra++), when an ALTx, AUGS or AUGD sits between the SETQ/SETQ2 and the transfer."
-    effect: "Every long of the block still transfers, but PTRx steps by the plain expression's own step (+4 for ptra++, +12 for ptra++[3]) instead of past the whole block."
-    rule: "Write the SETQ/SETQ2 directly before the block transfer, with nothing between them."
+    condition: "A SETQ/SETQ2 block RDLONG, WRLONG or WMLONG that updates PTRA or PTRB (e.g. ptra++), when an ALTx, AUGS or AUGD (including one a ## operand adds) sits between the SETQ/SETQ2 and the transfer."
+    effect: "Every long of the block still transfers, but PTRx steps by the plain expression's own step (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]) instead of past the whole block. After an ALTD, ++PTRx and --PTRx also start one long from PTRx, not the block length."
+    workaround: "Write the SETQ/SETQ2 directly before the block transfer, with nothing between them, and put no ## operand on a block transfer that uses a PTRx expression: use plain PTRA/PTRB and ADD the block size afterwards. With an ALTx before a PTRx block transfer, the pointer takes only the plain step: use a post-modify PTRx form or set the pointer beforehand, and correct the pointer afterwards. The normal block-step behaviour this cancels: ptrx_with_block_transfers in language/pasm2/concepts/setq_block_ops.yaml."
     related:
       - language/pasm2/concepts/setq_block_ops.yaml
       - language/pasm2/setq.yaml
@@ -42,13 +42,13 @@ errata:
       - language/pasm2/augd.yaml
     sources:
       - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS, p.4 (the SETQ/SETQ2 block-size PTRx delta entry)"
-      - "EF-067"
+      - "EF-067, EF-131, EF-133, EF-135"
 
   E2:
     title: "An Immediate ALTx Takes a Pending AUGS"
-    affects: "PASM2 that places an ALTx with an immediate #S (e.g. ALTD index,#base) between an AUGS and the instruction the AUGS was written for."
+    condition: "PASM2 that places an ALTx with an immediate #S (e.g. ALTD index,#base) between an AUGS and the instruction the AUGS was written for."
     effect: "The ALTx is augmented too, and the AUGS is not cancelled, so its intended target still receives it. The ALTx's base register (S[8:0]) is the intended one, but its D-register auto-increment is taken from bits 17:9 of the augmented value, silently moving its D register."
-    rule: "Give any ALTx placed between an AUGS and its target a register S, not an immediate #S."
+    workaround: "Give any ALTx placed between an AUGS and its target a register S, not an immediate #S."
     related:
       - language/pasm2/augs.yaml
       - language/pasm2/altd.yaml
@@ -58,9 +58,10 @@ errata:
 
   E3:
     title: "GETCT Returns a Stale Upper Long"
-    affects: "GETCT WC (the upper long of the 64-bit counter), Spin2 GETMS() and GETSEC(), and DEBUG_TIMESTAMP stamps, in a cog whose group of four (cogs 0-3 or 4-7) had no running cog at a wrap of the counter's lower long (every 2^32 clocks, 21.47 s at 200 MHz). From reset only cog 0 runs, so the first cog a program starts in 4-7 after the first wrap meets it."
-    effect: "The upper long is behind by one per missed wrap until that group runs through its next wrap. GETCT without WC, Spin2 GETCT(), and the CT waits, polls, jumps and interrupts are correct. Tested in cogs of a group that had missed one wrap, at 200 MHz, inside the window and across the wrap that closes it: ADDCT1-3 with WAITCT1-3, POLLCT1-3, JCT1-3, JNCT1-3, the CT-passed-CT1-3 interrupts, SETQ timeouts (ended by WAITATN WC) and WAITX all timed exactly as in a current group; Spin2 WAITCT(), POLLCT(), WAITMS(), WAITUS() and GETCT() likewise."
-    rule: "Keep a cog of each group in use running at every wrap: e.g. start a keeper cog of 4-7 (code 'keeper jmp #keeper') as the first line of main(); a cog held in WAITATN, WAITX or WAITCT1 counts as running. Or take no 64-bit time in that group until it has run through one wrap."
+    condition: "GETCT WC (the upper long of the 64-bit counter), Spin2 GETMS() and GETSEC(), and DEBUG_TIMESTAMP stamps, in a cog whose group of four (cogs 0-3 or 4-7) had no running cog at a wrap of the counter's lower long (every 2^32 clocks, 21.47 s at 200 MHz). From reset only cog 0 runs, so the first cog a program starts in 4-7 after the first wrap meets it."
+    effect: "The upper long is behind by one per missed wrap until that group runs through its next wrap."
+    not_affected: "GETCT without WC, Spin2 GETCT(), WAITCT(), POLLCT(), WAITMS() and WAITUS(); ADDCT1-3 with WAITCT1-3, POLLCT1-3, JCT1-3, JNCT1-3 and the CT-passed-CT interrupts; SETQ timeouts and WAITX."
+    workaround: "Keep a cog of each group in use running at every wrap: e.g. start a keeper cog of 4-7 (code 'keeper jmp #keeper') as the first line of main(); a cog held in WAITATN, WAITX or WAITCT1 counts as running. Or take no 64-bit time in that group until it has run through one wrap."
     related:
       - language/pasm2/getct.yaml
       - language/spin2/methods/getms.yaml
@@ -78,9 +79,9 @@ errata:
 
   E4:
     title: "GETXACC Clears Only During a Goertzel Burst"
-    affects: "DDS/Goertzel measurements read with GETXACC while the streamer is idle or running another mode, e.g. a discrete XINIT / WAITXFI / GETXACC sequence."
+    condition: "DDS/Goertzel measurements read with GETXACC while the streamer is idle or running another mode, e.g. a discrete XINIT / WAITXFI / GETXACC sequence."
     effect: "GETXACC clears the Goertzel accumulators only while a Goertzel burst runs. An idle read returns the running total and clears nothing, so a read after a burst holds every earlier burst too."
-    rule: "Read GETXACC idle before and after each burst and subtract; do not rely on GETXACC to clear outside a Goertzel burst."
+    workaround: "Read GETXACC idle before and after each burst and subtract; do not rely on GETXACC to clear outside a Goertzel burst."
     related:
       - language/pasm2/getxacc.yaml
       - architecture/streamer/dds-goertzel.yaml
@@ -90,21 +91,23 @@ errata:
 
   E5:
     title: "The Goertzel Accumulators Trail by One Clock"
-    affects: "DDS/Goertzel bursts whose sums are read with GETXACC after the burst."
-    effect: "A reading after a burst of N clocks holds N-1 terms. The last term is added on the first active clock of the next Goertzel burst; waiting does not deliver it."
-    rule: "Follow each burst with a short zero-term burst (same mode, input enables S[15:12] clear) before reading. The GETXACC helper routine does this and the E4 subtraction together (SINC1)."
+    condition: "DDS/Goertzel SINC1 bursts whose sums are read with GETXACC after the burst."
+    effect: "A reading after a SINC1 burst of N clocks holds N-1 terms. The last term is added on the first active clock of the next Goertzel burst; waiting does not deliver it."
+    workaround: "Follow each SINC1 burst with a short zero-term SINC1 burst (input enables S[15:12] clear) before reading, and take the difference between an idle read before the burst and one after the zero-term burst (E4). The full procedure is language/pasm2/getxacc.yaml reading_protocol. In SINC2 a zero-term burst does not deliver the term: a SINC2 zero-term burst adds the first-stage value to the reading on every one of its clocks."
     related:
       - language/pasm2/getxacc.yaml
       - architecture/streamer/dds-goertzel.yaml
     sources:
       - "EF-070"
       - "EF-076"
+      - "EF-191"
 
   E6:
-    title: "In the DAC-Noise Smart-Pin Mode, OUT Needs TT Bit 0 to Run the ADC"
-    affects: "A pin in the DAC-noise smart-pin mode (%SSSSS = %00001 with DAC_MODE, M[12:10] = %101) configured with TT = %00, whose ADC the program switches on with OUT. The other DAC smart-pin modes (%00010 and %00011) were not tested: Parallax's documents give them the same OUT-enables-ADC rule, and whether they behave as %00001 does is not documented."
-    effect: "Raising OUT does not start the ADC; the pin reads exactly as with OUT low. Of the TT settings, only %00 and %01 were tested; %1x was not."
-    rule: "Set TT bit 0 in the WRPIN word ($40, P_TT_01). The DAC then drives the pin while the ADC runs."
+    title: "In the DAC Smart-Pin Modes, OUT Needs TT Bit 0 to Run the ADC"
+    condition: "A pin in a DAC smart-pin mode (%SSSSS = %00001, %00010 or %00011 with DAC_MODE, M[12:10] = %101) configured with TT = %00, whose ADC the program switches on with OUT."
+    effect: "OUT high reads as OUT low: the pin's read state does not change and RQPIN returns 0 for each completed sample period, while IN still rises."
+    workaround: "Set TT bit 0 in the WRPIN word ($40, P_OE / P_TT_01): OUT high then runs the ADC, and the DAC output is enabled, so the DAC drives the pin."
+    untested: "TT = %10 and %11, where OTHER enables the ADC."
     related:
       - architecture/smart_pins.yaml
       - architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml
@@ -112,14 +115,15 @@ errata:
       - architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml
       - language/spin2/methods/wrpin.yaml
     sources:
-      - "EF-071"
-      - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table, p.75 (0x = OUT enables ADC in DAC_MODE, for %00001..%00011: the published rule the bench contradicts for %00001)"
+      - "EF-071, EF-219, EF-220, EF-221"
+      - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table, p.75 (x1 = output enabled; 0x = OUT enables ADC in DAC_MODE, for %00001..%00011: the published rule the bench contradicts at TT = %00)"
 
   E7:
     title: "After a No-Wait RDFAST, the Next Hub Instruction Can Complete Early"
-    affects: "Cog code that starts the hub FIFO with a no-wait RDFAST (D[31] = 1) and starts another hub instruction fewer than 16 clocks later: a hub read or write, a SETQ block read, or a waiting RDFAST."
-    effect: "Depending on hub alignment, that instruction can complete early: a read returns the previous hub read's data with that value's C/Z; a write is lost if another hub instruction follows; a SETQ block read writes one wrong long and can overwrite cog registers, or the cog does not finish; a waiting RDFAST does not wait and the next RFLONG returns $0000_0000."
-    rule: "Use the waiting RDFAST (D[31] = 0), or start the next hub instruction at least 16 clocks after the no-wait RDFAST starts (e.g. WAITX #12 directly after it). In the tests, a no-wait WRFAST released no RDLONG or WRLONG that followed it (0 and 7 NOPs after it); other following instructions were not tested."
+    condition: "Cog code that starts the hub FIFO with a no-wait RDFAST (D[31] = 1) and starts another hub instruction fewer than 16 clocks later: a hub read or write, a SETQ or SETQ2 block read, or a waiting RDFAST."
+    effect: "Depending on hub alignment, that instruction can complete early: a read returns the previous hub read's data with that value's C/Z; a released write is lost if a hub read or write follows it, and a second write to the same long leaves it holding neither written value; a SETQ block read writes one wrong long and can overwrite cog registers, or the cog does not finish; a SETQ2 block read does not reliably deliver the block; a waiting RDFAST does not wait and the next RFLONG returns $0000_0000."
+    workaround: "Use the waiting RDFAST (D[31] = 0), or start the next hub instruction at least 16 clocks after the no-wait RDFAST starts (e.g. WAITX #12 directly after it)."
+    not_affected: "A RDLONG or WRLONG that follows a no-wait WRFAST. A RDFAST that follows a waiting RDFAST. After a no-wait RDFAST: a waiting WRFAST, LOCKNEW, LOCKRET, LOCKTRY, LOCKREL, COGINIT and COGSTOP did not complete early."
     related:
       - language/pasm2/rdfast.yaml
       - language/pasm2/rdlong.yaml
@@ -132,3 +136,4 @@ errata:
       - "EF-086"
       - "EF-087"
       - "EF-088"
+      - "EF-207, EF-208, EF-210, EF-211, EF-213, EF-415, EF-428"

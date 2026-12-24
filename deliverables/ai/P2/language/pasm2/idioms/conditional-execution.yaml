@@ -1,45 +1,47 @@
 name: Conditional Execution Idioms
 description: PASM2 conditional instruction execution patterns
 category: conditionals
-frequency: very_high
+
+notes:
+  - "A condition reads C and Z as an earlier instruction left them: set them with WC, WZ or WCZ (CMP value, #0 wz)."
+  - "CMP orders its operands as unsigned values; for signed values use CMPS in place of CMP."
+  - "An instruction whose condition is false takes 2 clocks and writes no register and no flag."
+  - "BRK is the exception: its condition does not stop the breakpoint. See language/pasm2/brk.yaml."
 
 idioms:
   - name: if_z
     pattern: "if_z {instruction}"
     description: Execute if Z flag is set
-    usage_count: 641
     examples:
-      - "if_z shl"
-      - "if_z or"
-      - "if_z mov"
-    context: Zero result or equality test
+      - "cmp     value, #0       wz"
+      - "if_z    mov     state, #1"
+    context: After CMP with WZ, the two values are equal
 
   - name: if_nz
     pattern: "if_nz {instruction}"
     description: Execute if Z flag is clear
-    usage_count: 621
     examples:
-      - "if_nz mov"
-      - "if_nz or"
-      - "if_nz add"
-    context: Non-zero result test
+      - "cmp     value, #0       wz"
+      - "if_nz   add     count, #1"
+    context: After CMP with WZ, the two values differ
 
   - name: if_c
     pattern: "if_c {instruction}"
     description: Execute if C flag is set
-    usage_count: 476
     examples:
-      - "if_c add"
-      - "if_c sub"
-      - "if_c sumz"
-    context: Carry or unsigned comparison
+      - "cmp     value, limit    wc"
+      - "if_c    add     below, #1"
+    context: "After CMP D,S with WC, D is below S (unsigned)"
 
   - name: if_nc
     pattern: "if_nc {instruction}"
     description: Execute if C flag is clear
-    usage_count: 342
     examples:
-      - "if_nc jmp"
-      - "if_nc add"
-      - "if_nc sub"
-    context: No carry or unsigned comparison
+      - "cmp     value, limit    wc"
+      - "if_nc   sub     value, limit"
+    context: "After CMP D,S with WC, D is at or above S (unsigned)"
+
+related:
+  - language/pasm2/concepts/conditional_execution.yaml
+  - language/pasm2/brk.yaml
+  - language/pasm2/cmps.yaml

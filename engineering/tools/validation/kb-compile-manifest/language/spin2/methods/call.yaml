@@ -7,7 +7,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: examples[1].code
-    fp: "30c38604c9f571f5"
+    fp: "22e50604761d7882"
     compile: fragment
     wrap: spin2-method
     assumes: [input_data, output_buffer, process_data]

@@ -7,7 +7,7 @@ description: 'Verify that code fits within specified address limit
   '
 category: Assembly Directives
 documentation_level: complete
-syntax: FIT address
+syntax: FIT cog_or_hub_address
 examples:
 - code: ''' Cog code
 
@@ -25,16 +25,22 @@ examples:
 
     '' ... code ...
 
-    FIT  $1F8        '' Ensure fits in standard COG RAM (the bare-ORG default limit)
+    FIT  $1F8        '' Ensure fits in standard COG RAM (the bare-ORG default limit in a DAT block)
 
     '
   description: Verify code fits within the standard COG RAM limit
+- code: |
+    DAT
+            ORGH  $400
+            ' ... hub code ...
+            FIT   $2000     ' error if the hub address has passed $2000
+  description: In ORGH code FIT checks the hub address
 notes:
-- FIT always requires a limit parameter; bare FIT (no parameter) is a compile error -- compiler-verified
-- 'Common limits: $1F0 (end of the general-purpose registers), $1F8 (before the special-purpose registers; the bare-ORG default), $200 (full COG), $400 (COG + LUT)'
-- Generates an assembly error if the current address reaches/exceeds the limit
-- Essential for cog code size verification
+- FIT requires a limit parameter; a bare FIT does not compile
+- 'Common cog limits: $1F0 (end of the general-purpose registers), $1F8 (before the special-purpose registers; the bare-ORG default in a DAT block), $200 (full COG), $400 (COG + LUT)'
+- The error is raised when the current address exceeds the limit; FIT at exactly the current address assembles
 related:
-- ORG
-- RES
+- language/pasm2/org.yaml
+- language/pasm2/res.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (FIT cog_or_hub_address: make sure code fits within cog or hub address); Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (FIT $020 and FIT $2000: test that the address has not exceeded it); PNut-TS v1.55.13: FIT at exactly the address assembles, one lower is refused (cog and hub)"
 oneliner: Verify that code fits within specified address limit

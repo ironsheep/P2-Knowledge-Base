@@ -19,7 +19,7 @@ idioms:
       - "cogstop(cog-1)"
       - "cogstop(mycog)"
       - "cogstop(0)"
-    context: Stops the named cog
+    context: Stops the numbered cog. cogstop(cog-1) goes with a VAR that holds the cog number + 1, so that 0 means no cog was started (stop only when cog is not 0)
 
   - name: init_cog
     pattern: "coginit({mode}, @{code}, @{params})"
@@ -32,11 +32,11 @@ idioms:
 
   - name: new_cog
     pattern: "coginit(COGEXEC_NEW, @{code}, @{params})"
-    description: Start PASM code in an available cog; Spin2 methods start with COGSPIN(NEWCOG, method(), stack). COGNEW is not a Spin2 keyword.
+    description: Start PASM code in an available cog; Spin2 methods start with COGSPIN(NEWCOG, method(), @stack). COGNEW is not a Spin2 keyword.
     examples:
       - "coginit(COGEXEC_NEW, @driver, @params)"
       - "coginit(COGEXEC_NEW, @pasm_code, @mailbox)"
-    context: Used as an expression term it returns the cog ID, or $8000_000F with no cog free and all 8 cogs running (test the result with < 0). Parallax's documents also give -1 for no cog free.
+    context: Used as an expression term it returns the cog ID, or $8000_000F with no cog free. Test the result with < 0; == -1 is false.
 
 sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (COGID, COGSTOP, COGINIT, COGSPIN), Built-In Symbols for COGINIT() and COGSPIN() Usage, DAT Cog-exec (COGINIT(16, ...))"

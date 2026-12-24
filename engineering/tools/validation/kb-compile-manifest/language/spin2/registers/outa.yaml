@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "a42aa6f0ba56b1ba"
+    fp: "cae9216a4873dcf5"
     compile: fragment
     wrap: spin2-method
     assumes: [led_pattern]

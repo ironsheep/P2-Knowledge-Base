@@ -15,7 +15,7 @@ registers:
     - name: PC
     - description: Program counter (20-bit)
     - access: Changed by jumps, calls and returns; a call saves the return address (CALL, CALLPA and CALLPB on the hardware stack, CALLD in its D register, CALLA in the hub long at PTRA++, CALLB in the hub long at PTRB++)
-    - range: "$00000-$FFFFF: cog register RAM $00000-$001FF, lookup RAM $00200-$003FF, hub RAM $00400-$FFFFF (Parallax's documents also give $7FFFF as the top of the range)"
+    - range: "$00000-$FFFFF: cog register RAM $00000-$001FF, lookup RAM $00200-$003FF, hub RAM from $00400. On the 512 KB silicon hub RAM is $00000..$7FFFF, with the top 16 KB also addressable at $FC000..$FFFFF"
     - notes: Cogs use 20-bit addresses for program counters, an execution space of up to 1MB
     
   stack_pointers:
@@ -25,7 +25,7 @@ registers:
     - range: 32-bit register holding a hub RAM address (hub address space is 20 bits)
     - features:
       - Auto-increment/decrement modes (++, --)
-      - Indexed addressing PTRx[index] (the index is scaled by the access size)
+      - "Indexed addressing: PTRx[index] is scaled by the access size; PTRx[##index] is a 20-bit byte offset, not scaled"
       - Stack operations (PUSHA/PUSHB, POPA/POPB)
     
   interrupt_vectors:
@@ -53,7 +53,7 @@ registers:
       - "WAITxxx: a CT target that ends the wait early"
       - "XINIT/XZERO/XCONT: a new NCO frequency"
       - "CRCNIB: Q[31:28] are the four bits it iterates over"
-    - span_override: "A prior SETQ replaces the span field of the span instructions. BITL, BITH, BITC, BITNC, BITZ, BITNZ, BITRND and BITNOT work on a span of bits, S[9:5] more than the first bit, and SETQ overrides S[9:5]. DIRx, OUTx, FLTx and DRVx work on a span of pins, D[10:6] more than the first pin, and SETQ overrides D[10:6]. WRPIN, WXPIN, WYPIN and AKPIN work on a span of pins, S[10:6] more than the first pin, and SETQ overrides S[10:6]."
+    - span_override: "A SETQ immediately before a span instruction (an ALTx, or the AUGS or AUGD that ## adds, may come between) replaces its span field with the low five bits of the value; with any other instruction between, even a cancelled or skipped one, the instruction uses its own field, and a SETQ before RDLONG/WRLONG/WMLONG no longer makes a block transfer, although Q keeps the value. BITL, BITH, BITC, BITNC, BITZ, BITNZ, BITRND and BITNOT work on a span of bits, S[9:5] more than the first bit, and SETQ overrides S[9:5]. DIRx, OUTx, FLTx and DRVx work on a span of pins, D[10:6] more than the first pin, and SETQ overrides D[10:6]. WRPIN, WXPIN, WYPIN and AKPIN work on a span of pins, S[10:6] more than the first pin, and SETQ overrides S[10:6]."
     - persistence:
       - "The value written by SETQ/SETQ2 persists until one of these events occurs:"
       - "XORO32 executes: Q is set to the XORO32 result"
@@ -81,7 +81,7 @@ registers:
   flags:
     - name: C and Z
     - description: Carry and Zero flags
-    - access: Set by instructions with WC/WZ/WCZ, tested by conditionals
+    - access: Set by instructions with WC/WZ/WCZ, read by the IF_ conditions
     - persistence: "An instruction writes C and Z only when its effect writes them (WC, WZ or WCZ); when the effect is omitted the flags remain as-is. Two writes come from outside an instruction's effect: XBYTE, when the %F bit of its SETQ/SETQ2 configuration is set, writes C and Z with bits 1 and 0 of the bytecode's index field; and a COGINIT that loads a cog from hub starts it with C and Z at 0, whatever they held before"
 
 access_patterns:
@@ -141,7 +141,9 @@ related:
 sources:
   - "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub Execution, p.21 (PC range $00400 to $7FFFF); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Execution, p.15 (PC range $00400 to $7FFFF)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, CALLA and CALLB rows, p.40"
-  - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Effects (WC/WZ/WCZ; flags remain as-is when the effect is omitted; C and Z flag definitions), p.80"
+  - "random_generator: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (Xoroshiro128**, true-random seeded at start-up, updates every clock); HUBSET, Seeding the Xoroshiro128** PRNG"
+  - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Effects (WC/WZ/WCZ; flags remain as-is when the effect is omitted; C and Z flag definitions), pp.29, 80"
+  - "span_override (SETQ separated from its instruction): EF-138, EF-139, EF-212, EF-269; hub memory map: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM"
   - "P2 hardware verification, EF-111 (_RET_ SETQ2 #$A5 at the end of an XBYTE routine, MUXQ first in the next routine, one part, cog execution)"
   - "P2 hardware verification, EF-113 (COGINIT of a running cog, of a stopped cog and of the cog itself, loading from hub: C and Z read 0 after C = Z = 1 were set; one board)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), XBYTE (the %F bit of the SETQ/SETQ2 {#}D value enables C and Z to receive bits 1 and 0 of the index field of the bytecode; Table 8 clock 5, 'Write C,Z with bit1,bit0 of RDLUT address, if enabled')"

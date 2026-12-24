@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: "why_my_output_looks_weird[\"Shows 'temperature = -25' but I just want the number\"].example"
-    fp: "6ae57863f0b7146a"
+    fp: "78f5d1213ae2129e"
     compile: fragment
     wrap: spin2-method
     assumes: [temp]

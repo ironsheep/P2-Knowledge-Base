@@ -20,9 +20,12 @@ notes:
 - No hub memory is allocated
 - RES generates no data
 - RES must be in cog mode, not hub mode
+- "Put RES lines after all code and data of the program: an instruction or a LONG placed after a RES gets a cog address higher than the register it is loaded into"
 related:
 - language/pasm2/long.yaml
 - language/pasm2/org.yaml
 - language/pasm2/fit.yaml
+- language/pasm2/orgf.yaml
+- language/spin2/assembly-directives/res.yaml
 oneliner: Reserve space in cog RAM without initializing
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (RES cog_registers: reserve cog registers; doesn't generate any data; must be in cog mode)"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (RES cog_registers: reserve cog registers; doesn't generate any data; must be in cog mode), COGINIT (the target cog loads registers $000..$1F7 from hub); Parallax Propeller 2 Spin2 Language Documentation v55, DAT cog-exec example (RES: advance cog address, don't advance hub address)"

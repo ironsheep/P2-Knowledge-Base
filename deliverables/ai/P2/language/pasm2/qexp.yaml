@@ -28,9 +28,7 @@ examples:
 
     QEXP    log_value      '' Begin exponential conversion
 
-    '' Wait 55 clocks...
-
-    GETQX   integer_result '' Get 32-bit integer
+    GETQX   integer_result '' Get 32-bit integer (waits for the result)
 
     '
   description: Basic logarithm to integer conversion
@@ -38,7 +36,7 @@ examples:
 
     QEXP    logarithm
 
-    '' ... other work for 55 clocks ...
+    '' other work may go here; GETQX waits if the result is not ready
 
     GETQX   exponential
 
@@ -55,7 +53,8 @@ result_details:
 timing_notes: A cog waits for its hub slot, zero to (cogs-1) clocks away, to hand the
   command to the CORDIC solver. Fifty-five clocks later the result is available via
   GETQX.
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.21, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (EXPONENT)"
+result_collection: GETQX returns only the latest X result to arrive. With several CORDIC commands in flight, read a command's result before the next command's result arrives, or it is lost.
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.21, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (EXPONENT); one held result per channel: EF-178"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.411047'
 category: CORDIC Solver

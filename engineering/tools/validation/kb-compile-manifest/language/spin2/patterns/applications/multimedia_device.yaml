@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation_template
-    fp: "f3dad33c42a86b37"
+    fp: "89c2c3bd5bed1a42"
     compile: fragment
     wrap: spin2-top
-    assumes: [initialize_multimedia_system()->1/0, STATE_STOPPED=con, handle_media_selection()->1/0, STATE_LOADING=con, STATE_PLAYING=con, STATE_PAUSED=con, maintain_pause_state()->1/0, handle_user_input()->1/0, audio_buffer_low()->1/0, add_to_audio_buffer()->1/1, video_buffer_low()->1/0, add_to_video_buffer()->1/1, time_for_next_frame()->1/0, get_current_video_frame()->1/0, time_for_audio_chunk()->1/0, get_current_audio_chunk()->1/0, audio_buffer_full()->1/0, video_buffer_full()->1/0, audio.play_chunk(1), display.show_frame(1), storage.__kbstub(0), decoder.get_next_audio(0), decoder.get_next_frame(0), decoder.has_data(0)]
+    assumes: [audio.start(2), audio.room(0), audio.write(2), audio.play(0), audio.reset(0), audio.played(0), video.start(0), video.show_buffer(1), media.open(1), media.read_audio(2), media.read_frame(1)]

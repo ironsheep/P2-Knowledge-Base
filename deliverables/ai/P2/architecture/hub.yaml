@@ -47,7 +47,7 @@ memory_organization:
       L = D[17]. 0 = establish the W and D settings and allow subsequent
       modification; 1 = establish them and disallow subsequent modification
       until the next reset.
-    debug_enable_bits: "D[15:0] = debug interrupt enables, bit n for cog n; 0 = disabled (default), 1 = enabled. The P2 has cogs 7..0, so D[7:0] is the enable set for its cogs; what D[15:8] does is not documented."
+    debug_enable_bits: "D[15:0] are the debug interrupt enables for cogs 15..0, bit n for cog n; 0 = disabled (default), 1 = enabled. The P2 has cogs 0..7, so a program sets D[7:0]; D[15:8] are the enables of cogs the chip does not have."
     examples:
       - "HUBSET ##$2000_0001 -- enable the debug interrupt for cog 0"
       - "HUBSET ##$2001_FFFF -- set every debug enable bit D[15:0] and write-protect the last 16KB"
@@ -56,7 +56,7 @@ memory_organization:
 write_paths:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG-to-HUB RAM INTERFACE; FAST SEQUENTIAL FIFO INTERFACE; DEBUG INTERRUPT (the protected last 16KB); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub Execution, p.21 (PC range $00400 to $7FFFF); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Execution, p.15 (PC range $00400 to $7FFFF)"
   paths: |
-    A cog's write instructions (for example WRBYTE, WRWORD, WRLONG, WMLONG, PUSHA and PUSHB; WRLONG and WMLONG also as block transfers).
+    A cog's write instructions (for example WRBYTE, WRWORD, WRLONG, WMLONG, PUSHA, PUSHB, CALLA and CALLB; WRLONG and WMLONG also as block transfers).
     A cog's FIFO writes (WFBYTE, WFWORD, WFLONG after WRFAST).
     The streamer's capture modes, which write through the FIFO.
     The protected last 16KB, once write-protected, is writable only from within debug ISRs.
@@ -71,7 +71,8 @@ egg_beater_architecture:
   timing:
     rotation_period: "8 clocks: the P2 has 8 cogs and 8 slices, and each cog reaches the next slice on every clock"
     cog_window: "Each cog can access one slice per clock; the slices a cog reaches are consecutive and ascending"
-    phase: "Not documented: which RAM slice a given cog faces on a given clock (the phase of the rotation against the cog number and the system counter)"
+    phase: "A RDLONG of slice s issued directly after a GETCT that read p takes 9 + ((s - p - cog - 4) & 7) clocks, and a WRLONG 3 + the same term (cog execution, FIFO idle): each next cog meets a given slice one clock sooner."
+    source: "EF-416"
     access_order: "At every clock each cog can access the 'next' RAM slice, so the slices are reached in ascending order, one per clock, by every cog at once"
     
   slicing:
@@ -83,9 +84,6 @@ egg_beater_architecture:
       slice is the lower 3 bits of the long address, which are byte-address bits [4:2]:
       slice = (byte_address >> 2) & 7. The four bytes of one long share one slice, and
       byte-address bits [1:0] select a byte within that long.
-      Parallax's documents also give the rule as "the lower 3 bits of its address
-      determine the slice ID" for a hub RAM location; that holds when the location is a
-      long, and it does not mean byte-address bits [2:0].
       All 8 slices can be accessed simultaneously by different COGs.
 
     slice_assignment:
@@ -99,7 +97,8 @@ egg_beater_architecture:
       slice_7: "Longs at byte addresses with bits [4:2] = %111 ($1C, $3C, $5C, ...)"
 
   synchronization:
-    automatic: "The hub grants each cog a turn at the exclusive shared resources (hub RAM, the CORDIC solver, lock bits), one cog at a time, which makes a single operation on one such resource atomic; where an atomic operation is not intrinsically possible (for example a block of hub RAM locations), cogs share access cooperatively with lock bits"
+    automatic: "The hub grants each cog a turn at the exclusive shared resources (hub RAM, the CORDIC solver, lock bits), one cog at a time. A hub RAM access within one long is atomic. A word or long that crosses a hub long boundary is not: it is two accesses, the lower long first, and another cog can read it half old and half new. Keep values shared between cogs long-aligned, or guard them (and blocks of hub RAM) with lock bits."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE and LOCKS; EF-319, EF-389, EF-417"
 
 memory_instructions:
   byte_access:
@@ -126,9 +125,10 @@ memory_instructions:
   block_transfers:
     setq_rdlong: "Block read using SETQ + RDLONG"
     setq_wrlong: "Block write using SETQ + WRLONG"
-    transfer_rate: "One long per clock, for reads and writes. For a block RDLONG, assuming the hub FIFO interface is not accessing the same hub RAM slice on the same cycle; if it is, the FIFO gets priority and the block move waits for the slice to come around again. Not documented: whether a FIFO access to the same slice delays a block write"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (rate and FIFO priority stated for RDLONG); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub RAM, Sequential Access, pp.24-25 (block moves read or write longs at one per clock cycle)"
-    block_size: "SETQ #x sets x+1 longs (x = number of longs, minus 1); the maximum block size: Not documented"
+    transfer_rate: "One long per clock, for reads and writes. In cog execution with the FIFO idle, a block of N longs, the SETQ/SETQ2 included, takes N clocks plus 10 to 17 (read) or 4 to 11 (write from cog RAM) or 5 to 12 (write from LUT), depending on the hub phase; a read from an address that is not long-aligned takes one more clock. Hub FIFO use delays block writes as it does reads: the FIFO has priority and the block move waits for the slice to come around again."
+    errata: "Two silicon errata affect block moves: an ALTx, AUGS or AUGD (including one a ## operand adds) between SETQ/SETQ2 and a PTRx block transfer cancels the block-size PTRx step, though every long still transfers; and a block read started fewer than 16 clocks after a no-wait RDFAST can fail. See language/pasm2/concepts/setq_block_ops.yaml silicon_errata."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub RAM, Sequential Access, pp.24-25; EF-143 (FIFO delays block writes), EF-144 (N + c clocks), EF-307 (unaligned read), EF-140, EF-141, EF-142 (count and LUT wrap)"
+    block_size: "SETQ #x sets x+1 longs (x = number of longs, minus 1). The count is not limited at 512: longer counts still move x+1 longs, with the cog or LUT address wrapping from $1FF to $000. Keep a block's count within the room left in cog or LUT RAM."
     flags: "A block RDLONG with WC/WZ/WCZ sets the flags according to the last long read in the sequence"
     hub_execution: "Block moves yield to the hub FIFO interface, so they can be used during hub execution"
 
@@ -152,7 +152,7 @@ fifo_interface:
     prefetch: "Automatic prefetching for hub execution"
     block_wrap: "RDFAST/WRFAST set a block count in 64-byte units (D[13:0]; 0 = no wrapping until the whole hub map is sequenced); after that many blocks the FIFO wraps to the original start address and reloads the count. A wrapping start address must be long-aligned"
     event_generation: "Event on block wrap"
-    one_use_at_a_time: "The FIFO interface is used for only one of these at a time: hub execution (PC at $00400..$FFFFF; Parallax's documents also give $7FFFF as the top of the range), streamer use (background transfers between hub RAM and pins/DACs/ADCs), or software use (RDFAST/WRFAST with RFxxxx/WFxxxx)"
+    one_use_at_a_time: "The FIFO interface is used for only one of these at a time: hub execution (PC at $00400..$FFFFF), streamer use (background transfers between hub RAM and pins/DACs/ADCs), or software use (RDFAST/WRFAST with RFxxxx/WFxxxx)"
     random_access_yield: "A cog reaches hub RAM either through the sequential FIFO interface or by waiting for the RAM slices of interest while yielding to the FIFO; when the FIFO is not busy, random accesses have full opportunity to access the composite hub RAM"
 
 shared_resources:
@@ -166,10 +166,10 @@ shared_resources:
     atomic: "LOCKTRY takes an allocated lock in one instruction; the lock is not taken if another cog holds it or if it is not allocated, and with WC the C flag reports whether it was taken (1 = taken)"
     
   attention_flags:
-    per_cog: "COGATN D[15:0] selects the cogs whose attention is strobed (each high bit of D[15:0] strobes the matching cog). Parallax's documents also give the lower 8 bits of D."
+    per_cog: "COGATN D[7:0] selects the cogs whose attention is strobed (bit n strobes cog n); bits 8..15 select no cog on the eight-cog P2."
     instruction: "COGATN"
     polling: "Via POLLATN/WAITATN"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION (COGATN: the D/# operand supplies a 16-bit value in which bits 0..15 represent cogs 0..15); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Cog Attention, p.22 (one or more of the D operand's lower 8 bits may be set)"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION (COGATN: the D/# operand supplies a 16-bit value in which bits 0..15 represent cogs 0..15); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Cog Attention, p.22 (one or more of the D operand's lower 8 bits may be set); EF-124"
 
   system_counter:
     width: "64 bits"
@@ -184,9 +184,9 @@ hub_operations:
     parameters: "PTRA and PTRB initialized"
     
   hub_execution:
-    pc_range: "$400-$FFFFF (Parallax's documents also give $7FFFF as the top of the range)"
+    pc_range: "$400-$FFFFF"
     instruction_fetch: "Via FIFO"
-    performance: "A branch to a hub address takes a minimum of 13 clocks (one more if the target is not long-aligned). Each instruction's clock count in hub execution is listed beside its cog-execution count in Parallax's instruction table; for example ADD takes 2 clocks in both modes, and RDLONG takes 9...16 clocks in cog or LUT execution and 9...26 in hub execution"
+    performance: "A branch to a hub address takes a minimum of 13 clocks, and can take one more if the target is not long-aligned (put ALIGNL before each hub branch target where timing matters). Each instruction has its own hub-execution clock count: for example ADD takes 2 clocks in both modes, and RDLONG takes 9...16 clocks in cog or LUT execution and 9...26 in hub execution"
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS > INSTRUCTION MODES > HUB EXECUTION (minimum 13 clocks; +1 if not long-aligned); P2 Instructions v35 Rev B/C Silicon, Clock Cycles columns (Cog Exec Mode / Hub Exec Mode), ADD and RDLONG rows"
 
   cordic_results:
@@ -209,7 +209,7 @@ performance:
   sequential_access:
     block_transfers: "SETQ before RDLONG/WRLONG invokes a cog/LUT block transfer"
     fifo_streaming: "RDFAST/WRFAST establish the FIFO for fast sequential access"
-    alignment: "A branch to a hub address that is not long-aligned takes one additional clock (hub branches take a minimum of 13 clocks)"
+    alignment: "A branch to a hub address that is not long-aligned can take one additional clock (hub branches take a minimum of 13 clocks): put ALIGNL before each hub branch target where timing matters"
 
 programming_patterns:
   hub_to_cog_transfer:
@@ -237,6 +237,7 @@ programming_patterns:
       block_count long 8
 
 memory_map:
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (hub memory map table, P2X8C4M64P row; the last 16KB at both its normal range and $FC000..$FFFFF) and DEBUG INTERRUPT (Table 25); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub RAM (last 16 KB, ROM cached on startup), p.16"
   boot_time:
     $00000_$7FFFF: "Hub RAM (512KB model)"
     $FC000_$FFFFF: "Top 16KB of hub RAM, holding the 16KB of internal ROM cached on startup"
@@ -244,7 +245,7 @@ memory_map:
   runtime:
     $00000_$7FFFF: "Hub RAM"
     $80000_$FBFFF: "Empty on a 512KB part: reads $00"
-    $FC000_$FFFFF: "Top 16KB of hub RAM, also addressable at its normal range ($7C000_$7FFFF on a 512KB part) unless hidden by HUBSET"
+    $FC000_$FFFFF: "Top 16KB of hub RAM, also addressable at its normal range ($7C000_$7FFFF on a 512KB part) unless hidden by HUBSET (hidden, the normal range reads $00)"
 
   debug_mode:
     $FFC00_$FFFFF: "Cog register save/restore buffers and ISR images for the debug interrupt, inside the top 16KB"
@@ -257,17 +258,17 @@ special_features:
   ptr_expressions:
     ptra_ptrb: "PTRA and PTRB as hub address pointers in RDxxxx/WRxxxx S operands"
     auto_increment: "++/-- operators, before or after the access"
-    indexing: "PTRx[index]: the index is scaled by the access size (-16..+16 with updating, -32..+31 without)"
+    indexing: "PTRx[index]: the index is scaled by the access size (-32..+31 without updating; 1..16 with ++ or --). PTRx[##index] is a 20-bit byte offset, not scaled."
     
   cog_pairing:
-    lut_sharing: "Adjacent COGs can share LUT"
+    lut_sharing: "Two cogs whose IDs differ only in bit 0 (0/1, 2/3, 4/5, 6/7) can each let the other write into its lookup RAM; see architecture/lookup_ram.yaml"
     event_signaling: "COGATN signals the cogs whose bits are set in D (an attention event for POLLATN/WAITATN and interrupt use); see architecture/cog_attention.yaml"
 
 debugging:
   source: >-
     Parallax Propeller 2 Documentation v35 (Rev B/C silicon), DEBUG INTERRUPT
     (the $1F8 entry sequence: save $000..$00F, load $000..$00F, JMP #$000; and the
-    $1FD exit routine restores $000..$00F, then RETI0).
+    $1FD exit routine restores $000..$00F, then RETI0); EF-159.
   protected_area: "Last 16KB: partly a save/restore buffer for debug ISRs and the initial debug ISR routines; can be write-protected"
   write_protect: "HUBSET can protect debug area"
   state_preservation: >-
@@ -275,8 +276,14 @@ debugging:
     is used. They are saved to hub RAM at ($FF800 + !CogNumber << 7) and restored
     from there by the $1FD exit routine. The interrupt stores the C and Z flags and the
     return address in IRET0, and the exit routine ends with RETI0 (CALLD IRET0,IRET0 WCZ).
-    Not documented: whether any other register is saved or restored by the debug
-    interrupt. Full entry/exit contract: architecture/debug_interrupt.yaml.
+    Nothing else is saved for you. A debug ISR you write must itself save and
+    restore any other register it changes (PA, PB, PTRx, Q, the hardware stack),
+    and must run from register space, not hub RAM, so that the hub FIFO is
+    undisturbed.
+    Full entry/exit contract: architecture/debug_interrupt.yaml.
+
+sources:
+  - "memory_organization, fifo_interface, shared_resources (locks, system counter), hub_operations, performance and programming_patterns: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW, HUB RAM, THE COG -to- HUB RAM INTERFACE, LOCKS, EVENTS, STARTING AND STOPPING COGS, CORDIC Solver, FAST BLOCK MOVES and SMART PIN MODES (long repository)"
 
 related_components:
   architecture/p2-architecture-mental-model.yaml: "High-level architecture orientation for agents"
@@ -292,4 +299,4 @@ see_also:
   - "Egg beater timing (hub-access clock ranges): language/pasm2/concepts/cog_hub_execution.yaml"
   - "FIFO: architecture/fifo.yaml"
   - "Block transfers (SETQ with RDLONG/WRLONG): language/pasm2/concepts/setq_block_ops.yaml"
-  - "Hub bandwidth ceiling and aggregate hub traffic: architecture/decomposition/resource-budget.yaml"
+  - "Budgeting each cog's hub access time: architecture/decomposition/resource-budget.yaml"

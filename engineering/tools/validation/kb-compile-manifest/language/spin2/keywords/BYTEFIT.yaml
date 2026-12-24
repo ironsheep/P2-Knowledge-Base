@@ -9,5 +9,5 @@ blocks:
     fp: "fc64940c06cd4c73"
     compile: program
   - at: examples[2].code
-    fp: "f5133b049684d56d"
+    fp: "07c65a776c0de542"
     compile: program

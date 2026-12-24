@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "86cf3be493888939"
+    fp: "f6d9cdcdfd9c1ebc"
     compile: fragment
     wrap: pasm2-dat
     assumes: [rmode, tranp, spi_ck=con]
@@ -13,7 +13,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [bmode, spi_ck=con]
   - at: examples[2].code
-    fp: "bf45bbad02efd3db"
+    fp: "fdb2d5cf8414baba"
     compile: fragment
     wrap: pasm2-dat
     assumes: [x, spi_ck=con, wmode]

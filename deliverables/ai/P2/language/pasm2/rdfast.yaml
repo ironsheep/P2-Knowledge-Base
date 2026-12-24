@@ -12,7 +12,7 @@ timing:
 description: 'Begin new fast hub read via FIFO. D[31] = no wait, D[13:0] = count of
   64-byte blocks (0 = no wrapping until the entire 1MB hub map has been sequenced through), S[19:0] = block start address (long-aligned when wrapping). The FIFO then reads hub
   sequentially and refills in the background; the cog takes the data with
-  RFBYTE/RFWORD/RFLONG, or the streamer consumes it.'
+  RFBYTE/RFWORD/RFLONG/RFVAR/RFVARS, or the streamer consumes it. RDFAST cannot be used in hub execution, where the FIFO is in use.'
 flags_affected:
   C: No effect
   Z: No effect
@@ -54,20 +54,19 @@ related_instructions:
 notes:
 - "D[31]=0 (waiting form): waits for any previous WRFAST to finish, then until the FIFO has begun receiving hub data, so the next instruction can read it; it takes 10-17 clocks."
 - "D[31]=1 (no-wait form): takes 2 clocks; code must allow a sufficient number of clocks before reading FIFO data. The first correct RFxxxx read comes 8-15 clocks after the RDFAST starts, by hub alignment; an earlier read returns $0000_0000 with no error. A read from 15 clocks after the RDFAST starts (WAITX #11 directly after it) returns the new data in every hub alignment."
-- "After a no-wait RDFAST, start no hub instruction (RDxxxx, WRxxxx, SETQ block, another RDFAST) for 16 clocks -- see silicon_errata.no_wait_rdfast_releases_next_hub_op. A no-wait WRFAST has no such effect."
+- "After a no-wait RDFAST, start no hub instruction (RDxxxx, WRxxxx, WMLONG, SETQ or SETQ2 block, another RDFAST) for 16 clocks -- see silicon_errata.no_wait_rdfast_releases_next_hub_op. A no-wait WRFAST has no such effect on a RDLONG or WRLONG that follows it."
 - "D[13:0] is a count of 64-byte blocks, not an address mask: after that many blocks are read the FIFO wraps to the original start address and reloads the original block count. A block count of 0 means no wrapping until the entire 1MB hub map has been sequenced through."
 - "Wrapping requires a long-aligned start address (S ends in %00), since there is no extra cycle in which to read a portion of a long in an extra hub RAM slice."
 - "D and S layout: D[31] = no-wait flag; D[13:0] = %00_0000_0000_0000 for limited reading (no wrap) or %BB_BBBB_BBBB_BBBB for a wrapping block count; S[19:0] = start address, with S[1:0] = %00 when wrapping."
-- "RDFAST is executed from cog RAM or lookup RAM; the FIFO serves one of hub execution, streamer use or software use at a time."
+- "The FIFO serves one of hub execution, streamer use or software use at a time."
 
 silicon_errata:
   no_wait_rdfast_releases_next_hub_op:
     condition: "A hub instruction started fewer than 16 clocks after the start of a no-wait RDFAST (D[31]=1), while it still waits for its hub slot. Cog execution (hub execution cannot use RDFAST)."
-    effect: "It can complete before its own hub access (43 of 64 hub alignments at the next instruction; none from 16 clocks): RDBYTE/RDWORD/RDLONG return the previous hub read's data (byte/word at their own offset) with that value's C/Z, and PTRA++ still steps; WRBYTE/WRWORD/WRLONG is lost if a hub read follows at once; a SETQ block RDLONG writes one wrong long, leaves the rest unwritten and can overwrite cog registers outside its destination, or the cog does not finish; a blocking RDFAST issued 8-15 clocks after it takes 2 clocks without waiting and the next RFLONG returns $0000_0000. Nothing flags any of these."
-    workaround: "Use the waiting form (D[31]=0), or start the next hub instruction at least 16 clocks after the no-wait RDFAST starts -- e.g. WAITX #12 directly after it, or 7 two-clock non-hub instructions (a SETQ counts as one). The waiting form and the 16-clock spacing hold for every read and write width, SETQ block reads and a following RDFAST."
-    not_affected: "A no-wait WRFAST releases nothing. A blocking first RDFAST removes the RDFAST-after-RDFAST case."
-    untested: "RETA and other hub-stack instructions, WMLONG, SETQ2 block reads, SETQ block writes, an interrupt inside the window, the streamer."
-    source: "Hardware-verified on Rev C silicon, 200 MHz: EF-074, EF-077, EF-084, EF-086, EF-087, EF-088. Not listed in Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS."
+    effect: "It can complete before its own hub access (in many hub alignments at the next instruction, in none from 16 clocks): RDBYTE/RDWORD/RDLONG return the previous hub read's data (byte/word at their own offset) with that value's C/Z, and PTRA++ still steps; WRBYTE/WRWORD/WRLONG is lost if a hub read or write follows it, and a second write to the same long leaves a value neither instruction wrote; a SETQ block RDLONG can read a wrong block, overwrite cog registers outside its destination, or never finish; a SETQ2 block RDLONG does not reliably deliver its block; a blocking RDFAST issued 8-15 clocks after it takes 2 clocks without waiting and the next RFLONG returns $0000_0000. Nothing flags any of these."
+    workaround: "Use the waiting form (D[31]=0), or start the next hub instruction at least 16 clocks after the no-wait RDFAST starts -- e.g. WAITX #12 directly after it, or 7 two-clock non-hub instructions (a SETQ counts as one)."
+    not_affected: "A RDLONG or WRLONG that follows a no-wait WRFAST. A RDFAST that follows a waiting RDFAST. After a no-wait RDFAST: a waiting WRFAST, LOCKNEW, LOCKRET, LOCKTRY, LOCKREL, COGINIT and COGSTOP did not complete early."
+    source: "Hardware-verified on Rev C silicon, 200 MHz: EF-074, EF-077, EF-084, EF-086, EF-087, EF-088, EF-208, EF-210, EF-211, EF-213, EF-415, EF-428. Not listed in Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS."
 
 streamer_pairing:
   rule: |

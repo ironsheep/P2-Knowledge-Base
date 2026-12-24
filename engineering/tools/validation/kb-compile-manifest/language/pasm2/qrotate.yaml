@@ -3,17 +3,17 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "22c7ac440ed0a4a8"
+    fp: "80728f75f0925073"
     compile: fragment
     wrap: pasm2-dat
     assumes: [new_x, new_y]
   - at: examples[1].code
-    fp: "d6b31bdce09fc1fa"
+    fp: "50f7501b34eecec9"
     compile: fragment
     wrap: pasm2-dat
     assumes: [cart_x, cart_y]
   - at: examples[2].code
-    fp: "87a82700d7613aa9"
+    fp: "00af7c416b5e563c"
     compile: fragment
     wrap: pasm2-dat
     assumes: [y_coord, x_coord, rotation_angle, result_x, result_y]

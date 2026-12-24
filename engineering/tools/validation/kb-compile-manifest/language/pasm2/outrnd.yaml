@@ -3,6 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "858c4637276836a8"
+    fp: "f6d80cc35fa9a470"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

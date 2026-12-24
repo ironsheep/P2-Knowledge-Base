@@ -61,11 +61,11 @@ blocks:
     wrap: pasm2-dat
     assumes: [mode]
   - at: internal_pull_resistors.pull_a_line_high.example
-    fp: "bad738443dfc5e6c"
+    fp: "417ac7c71fd0d0dd"
     compile: fragment
     wrap: pasm2-dat
   - at: internal_pull_resistors.pull_a_line_low.example
-    fp: "0aa4b00b4f282b49"
+    fp: "3c2f8b136f649b80"
     compile: fragment
     wrap: pasm2-dat
   - at: smart_pin_to_basic_io_transition.clearing_smart_pin.example
@@ -73,7 +73,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: smart_pin_to_basic_io_transition.safe_reconfiguration.sequence
-    fp: "6bd9aa67c2943545"
+    fp: "5a0f15e8bb098448"
     compile: fragment
     wrap: pasm2-dat
     assumes: [pin, mode, x, y]
@@ -81,7 +81,7 @@ blocks:
     fp: "ab07d4a9d71d69de"
     compile: program
   - at: common_patterns.button_read.code
-    fp: "d3851d3de793abff"
+    fp: "f9dc4ebd4723e498"
     compile: program
   - at: common_patterns.parallel_bus_write.code
     fp: "eb2a609e60790025"
@@ -89,12 +89,12 @@ blocks:
     wrap: pasm2-dat
     assumes: [temp, data]
   - at: common_patterns.parallel_bus_read.code
-    fp: "009e6364db0cf96d"
+    fp: "d717516261d0236b"
     compile: fragment
     wrap: pasm2-dat
     assumes: [data]
   - at: multi_cog_pin_coordination.lock_coordination_example.code
-    fp: "4c29d55733c63de5"
+    fp: "c8b3fc680863f0e6"
     compile: fragment
     wrap: pasm2-dat
     assumes: [lock_id]

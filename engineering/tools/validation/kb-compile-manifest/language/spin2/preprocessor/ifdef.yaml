@@ -8,13 +8,13 @@ blocks:
     wrap: spin2-top
     assumes: [run_main_loop()->1/0]
   - at: examples[1].code
-    fp: "ebf6b50c79251b37"
+    fp: "0bb6c3286d253638"
     compile: program
   - at: examples[2].code
-    fp: "7181b54888e022d1"
+    fp: "47819351f912a6ea"
     compile: fragment
     wrap: spin2-top
-    assumes: [SDA_PIN=con, SCL_PIN=con, oled.init(2), lcd.init(3)]
+    assumes: [oled.init(2), lcd.init(3)]
   - at: examples[3].code
     fp: "64d96c7fb16ade11"
     compile: fragment

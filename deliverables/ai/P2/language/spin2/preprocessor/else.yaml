@@ -48,10 +48,10 @@ examples:
   - code: |
       ' Default vs custom configuration
       #IFDEF CUSTOM_PIN_LAYOUT
-      CON PIN_TX = CUSTOM_TX
-      CON PIN_RX = CUSTOM_RX
+      CON PIN_TX = 8                ' your own pins
+      CON PIN_RX = 9
       #ELSE
-      ' Default P2 Edge pins
+      ' Default: the PC serial link, P62 = P2 transmit, P63 = P2 receive
       CON PIN_TX = 62
       CON PIN_RX = 63
       #ENDIF
@@ -87,12 +87,13 @@ examples:
     
   - code: |
       ' Compile-time error on invalid configuration
+      PUB setup()
       #IFDEF VALID_CONFIG_A
           setup_config_a()
       #ELSEIFDEF VALID_CONFIG_B
           setup_config_b()
       #ELSE
-          ' Force compile error for invalid config
+          ' Undefined name inside a method: forces a compile error
           INVALID_CONFIGURATION_ERROR
       #ENDIF
     description: "Compile-time configuration validation"
@@ -101,22 +102,22 @@ notes:
   - "Available in v48+ compilers - no version directive required"
   - "Block designators (CON, VAR, OBJ, DAT, PUB, PRI) must start in column 1, also inside a conditional branch"
   - "#ELSE is optional in conditional blocks"
-  - "#ELSE must appear after all #ELSEIFDEF/#ELSEIFNDEF directives"
-  - "#ELSE must appear immediately before #ENDIF"
-  - "Only one #ELSE allowed per conditional block"
+  - "#ELSE is the last branch: after it only #ENDIF may close the block. A second #ELSE, or an #ELSEIFDEF/#ELSEIFNDEF after it, is the error 'Expected #ENDIF' under pnut-ts"
   - "Code after #ELSE is compiled when all previous conditions were false"
   - "#ELSE takes no parameters"
 
 related:
-  - ifdef
-  - ifndef
-  - elseifdef
-  - elseifndef
-  - endif
+  - language/spin2/preprocessor/ifdef.yaml
+  - language/spin2/preprocessor/ifndef.yaml
+  - language/spin2/preprocessor/elseifdef.yaml
+  - language/spin2/preprocessor/elseifndef.yaml
+  - language/spin2/preprocessor/endif.yaml
 
 see_also:
   - "Preprocessor system"
   - "Conditional compilation"
   - "Default code paths"
+
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives); CP-065 and the PNut-TS v1.55.13 Preprocessor page (#ELSE order, error text); P62/P63: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, pp.15-16"
 
 oneliner: "Alternative branch when all preceding conditions are false (v48+)"

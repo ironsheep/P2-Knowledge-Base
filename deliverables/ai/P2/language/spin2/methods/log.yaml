@@ -36,7 +36,7 @@ examples:
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
       PUB log_examples() | result
-        result := LOG(1.0)                     ' result = 0.0 (e^0 = 1)
+        result := LOG(1.0)                     ' result ≈ 0.0 (e^0 = 1)
         result := LOG(2.0)                     ' result ≈ 0.693147
         result := LOG(10.0)                    ' result ≈ 2.302585
     description: "Common natural logarithm values"
@@ -60,9 +60,12 @@ notes:
   - "REQUIRES {Spin2_v51} or later at start of source file"
   - "Returns NaN if input is negative or zero"
   - "Computed as LOG2(x) * ln(2) internally"
-  - "Used in exponential growth/decay calculations"
+  - "The argument is read as a float: pass a float constant (2.0, not 2) or FLOAT(n)"
+  - "Results are approximations: compare with a tolerance, not with =="
   - "Inverse of EXP() function"
-  - "Also called 'ln' in mathematical notation"
+
+sources:
+  - "operator, float arguments, version gate: Parallax Propeller 2 Spin2 Language Documentation v55, version history (v51), Operators and Spin2 Version Selection; computation and NaN cases: Parallax Spin2 Interpreter v55 (2026.05.07), flog_; accuracy: EF-418"
 
 related:
   - language/spin2/methods/exp.yaml

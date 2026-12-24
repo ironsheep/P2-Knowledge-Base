@@ -9,22 +9,32 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: Set Q to D. Use before RDLONG/WRLONG/WMLONG to set block transfer. Also
-  used before MUXQ/COGINIT/QDIV/QFRAC/QROTATE/WAITxxx.
+description: >-
+  Set Q to D. Use before RDLONG/WRLONG/WMLONG to set a block transfer of cog registers;
+  the SETQ value is the number of longs minus 1 (SETQ #15 moves 16 longs). Also used
+  before MUXQ/COGINIT/QDIV/QFRAC/QROTATE/WAITxxx.
+
+  Put SETQ directly before a block transfer, or before a span instruction whose field it
+  overrides (BITx S[9:5]; DIRx/OUTx/FLTx/DRVx D[10:6]; WRPIN/WXPIN/WYPIN/AKPIN S[10:6]). With any other
+  instruction between, even a cancelled or skipped one, RDLONG reads one long and the
+  span uses its own field, while Q itself still holds the value. An ALTx, or the AUGS or
+  AUGD that ## adds, between keeps the block or the override.
 flags_affected:
   C: No effect
   Z: No effect
 silicon_errata:
   block_transfer_ptrx_delta:
-    description: "An ALTx/AUGS/AUGD placed between SETQ/SETQ2 and the block RDLONG/WRLONG/WMLONG that uses a PTRx expression cancels the block-size PTRx delta: PTRx takes the plain expression's own step (+4 for ptra++, +12 for ptra++[3]), not N*4; every long still transfers. Keep SETQ adjacent to the transfer. Full detail: language/pasm2/concepts/setq_block_ops.yaml."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067"
+    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG that uses a PTRx expression cancels the block-size handling of that expression: every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx. Keep SETQ adjacent to the transfer; a ## operand on the transfer itself counts too, so then use plain PTRA/PTRB and add the block size to the pointer afterwards. Full detail: language/pasm2/concepts/setq_block_ops.yaml."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-133, EF-135"
   block_read_after_no_wait_rdfast:
-    description: "A SETQ block RDLONG started 4 clocks after a no-wait RDFAST can write one wrong long, leave the rest unwritten and overwrite cog registers outside its destination, or the cog does not finish. Started after the waiting RDFAST, or 16 or more clocks after a no-wait one (the SETQ counts toward the 16; e.g. 6 two-clock instructions + the SETQ), it reads the right block. Distances between 4 and 16 clocks are not documented. Full account: language/pasm2/rdfast.yaml silicon_errata."
-    source: "EF-074, EF-077, EF-084, EF-086, EF-087, EF-088 (not listed in Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS)"
+    description: "A SETQ block RDLONG started fewer than 16 clocks after a no-wait RDFAST can read a wrong block, overwrite cog registers outside its destination, or never finish. Start it 16 or more clocks after the no-wait RDFAST (the SETQ counts toward the 16; e.g. 6 two-clock instructions, then the SETQ), or use the waiting RDFAST. Full account: language/pasm2/rdfast.yaml silicon_errata."
+    source: "EF-074, EF-077, EF-084, EF-086, EF-087, EF-088, EF-210"
 notes:
-- "Q register: SETQ writes Q and is meant to precede a companion instruction. The value persists until XORO32, RDLUT, GETXACC or CRCNIB changes Q, or COGINIT, QDIV, QFRAC or QROTATE executes without a preceding SETQ and sets it to zero. SETQ shields the next instruction from interruption. A prior SETQ overrides the span field of BITx (S[9:5]), DIRx/OUTx/FLTx/DRVx (D[10:6]) and WRPIN/WXPIN/WYPIN/AKPIN (S[10:6]). Q is read back with MOV qval,#0 then MUXQ qval,##$FFFFFFFF. Full account: language/pasm2/concepts/special_registers.yaml q_register."
+- "Q register: SETQ writes Q and is meant to precede a companion instruction. The value persists until XORO32, RDLUT, GETXACC or CRCNIB changes Q, or COGINIT, QDIV, QFRAC or QROTATE executes without a preceding SETQ and sets it to zero. SETQ shields the next instruction from interruption. Q is read back with MOV qval,#0 then MUXQ qval,##$FFFFFFFF. Full account: language/pasm2/concepts/special_registers.yaml q_register."
 - "XBYTE role: besides COG-RAM block transfers, SETQ starts XBYTE and sets its mode. '_RET_ SETQ #mode' (with $1FF on the call stack) sets the XBYTE mode, and further '_RET_ SETQ' instructions alter the mode for subsequent bytecodes. '_RET_ SETQ2' sets the mode for the next bytecode only. See architecture/xbyte_engine.yaml."
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.159; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SETQ CONSIDERATIONS (what changes Q, the readback sequence, the shield)"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.159; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SETQ CONSIDERATIONS (what changes Q, the readback sequence, the shield), FAST BLOCK MOVES"
+sources:
+  - "description (SETQ must immediately precede): EF-138, EF-139, EF-212, EF-269; an ALTx or AUGS/AUGD keeps the block: EF-067, EF-131, EF-135"
 documentation_level: enhanced
 last_updated: '2025-09-19T16:04:16.884693'
 category: Miscellaneous

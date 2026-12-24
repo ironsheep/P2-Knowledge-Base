@@ -4,18 +4,22 @@ category: Unary
 description: |
   Absolute value: `ABS x`. Priority 2, a term in all blocks. In a CON block the operator
   takes on floating-point functionality when applied to a floating-point constant or
-  symbol; elsewhere use `FABS` for a float.
+  symbol; elsewhere use `FABS` for a float. ABS $8000_0000 stays $8000_0000.
+  P1 Spin wrote absolute value as `||x`; in Spin2 `||` is logical OR, and PNut-TS
+  does not compile `||x`.
 priority: 2
 term_form: "ABS x"
 assign_form: "ABS= var   (PUB/PRI only, priority 1)"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
 examples:
   - "magnitude := ABS delta"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; CP-081 (||x is refused)"
 aliases:
   - "ABS"
   - "absolute value"
+  - "P1 ||"
 related:
+  - language/spin2/operators/op_oror.yaml
   - language/spin2/operators/op_FABS.yaml
   - language/spin2/operators/op_sub.yaml
   - language/pasm2/abs.yaml

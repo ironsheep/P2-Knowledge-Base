@@ -7,7 +7,7 @@ priority: 1
 description: |
   The ^@ operator creates a field pointer to any hub or register variable, 
   including bitfields. Field pointers encode both the address and the bit
-  range, enabling efficient access to specific bits within variables.
+  range, so FIELD[] can read or write just those bits.
   
   This is distinct from the @ operator which returns only an address.
   ^@ creates a compound value that includes address AND bit position information.
@@ -29,7 +29,7 @@ why_use_caret_at:
       The @ operator is NOT allowed with COG registers (DIRA, INA, OUTA, etc.).
       You MUST use ^@ to access COG registers.
     example: "fieldPtr := ^@DIRA.[15..0]  ' Correct way to access DIRA bits"
-    error_if_using_at: "@ is not allowed, use ^@ to get field pointer"
+    error_if_using_at: "@register is not allowed, use ^@ to get field pointer"
     
   bitfields:
     description: |
@@ -70,7 +70,7 @@ field_pointer_encoding:
     - The bit position within the variable
     - The width of the field (for bitfield access)
     
-    This allows FIELD[] operations to efficiently read/write specific 
+    This allows FIELD[] operations to read/write specific 
     bits without requiring separate address and bit parameters.
 
 examples:
@@ -127,11 +127,11 @@ examples:
     description: "Using constants to define bit field positions"
 
 use_cases:
-  - name: "Hardware register access"
-    description: "Accessing specific bit fields in memory-mapped registers"
+  - name: "Cog register access"
+    description: "Accessing bit fields in cog registers such as DIRA, OUTA and INA"
     
   - name: "Packed data structures"
-    description: "Reading/writing bit-packed data efficiently"
+    description: "Reading/writing bit-packed data"
     
   - name: "Flag manipulation"
     description: "Setting/clearing specific bits in status variables"
@@ -163,10 +163,10 @@ comparison_with_at:
 notes:
   - "^@ creates a field pointer, not just an address"
   - "Works with both hub variables and cog register variables"
+  - "^@ does not apply to a whole named structure: use @s_var for its address, or ^@s_var.member"
   - "Bitfield syntax: ^@var.[highBit..lowBit]"
   - "Field width = highBit - lowBit + 1"
   - "Use with FIELD[] operator for reading/writing"
-  - "More efficient than manual bit shifting for field access"
 
 related:
   - language/spin2/special-symbols/at.yaml

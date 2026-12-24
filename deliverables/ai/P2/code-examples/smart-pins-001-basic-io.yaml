@@ -16,20 +16,20 @@ code_content:
     PUB the_essentials()
       ORG
         DIRL #56            ' Make P56 an input (Direction Low)
-        DIRH #56            ' Make P56 an output (Direction High)
-        OUTL #56            ' Set P56 output to 0 (Output Low)
-        OUTH #56            ' Set P56 output to 1 (Output High)
+        OUTL #56            ' Choose output level 0 (Output Low) while still an input
+        DIRH #56            ' Make P56 an output (Direction High): it now drives low
+        OUTH #56            ' Set P56 output to 1 (Output High): it now drives high
       END
   code_comments:
     - line_number: 3
       comment: "DIRL #56"
       explanation: "Sets pin direction to input by clearing DIR bit for pin 56"
     - line_number: 4
+      comment: "OUTL #56"
+      explanation: "Sets output value to low by clearing OUT bit for pin 56. Set OUT before DIR, so the pin does not first drive an old level"
+    - line_number: 5
       comment: "DIRH #56"
       explanation: "Sets pin direction to output by setting DIR bit for pin 56"
-    - line_number: 5
-      comment: "OUTL #56"
-      explanation: "Sets output value to low by clearing OUT bit for pin 56"
     - line_number: 6
       comment: "OUTH #56"
       explanation: "Sets output value to high by setting OUT bit for pin 56"
@@ -53,10 +53,11 @@ application_context:
   use_case: "LED control, basic GPIO operations"
   hardware_requirements:
     - "P2 microcontroller"
-    - "LED or output device on pin 56"
+    - "LED or output device on pin 56 (use another pin on a P2-EC32MB, where P40-P57 are the PSRAM)"
 
 notes:
   - "The four pin instructions are PASM2 instructions, so they sit in an inline-PASM ORG ... END region inside the Spin2 method"
+  - "As a program's first method it needs a REPEAT after END: when the method returns, its cog stops and P56 is released"
 
 cross_references:
   related_instructions:

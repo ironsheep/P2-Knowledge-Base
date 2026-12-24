@@ -32,7 +32,7 @@ y_register:
   note: "Y=2 creates one complete cycle"
   y_zero: "Y=0 leaves the pin idle (no transitions). It does NOT generate a continuous wave -- for a free-running square wave use an NCO mode (%00110/%00111)."
 
-z_register: "Not documented: a Z (RDPIN/RQPIN) result for this mode"
+z_register: "RDPIN and RQPIN read $0000_0001 with C = 0 after a train and with no train, so they give no count; IN, not Z, signals that the train is complete"
 
 in_flag: "Raised when Y transitions complete"
 
@@ -43,7 +43,7 @@ pin_behavior:
   reset_state: "IN=0, output=0, Y=0"
   output_control: "Toggles on each transition"
   final_state: "Holds last state after completion"
-  timing: "Starts at the next base period of the free-running base-period counter after Y is written; the time from the write to that first base period boundary is not documented"
+  timing: "A WYPIN starts the toggles at the first base-period boundary of the free-running counter after it, 1 to X[15:0] clocks later"
 
 # Complete Spin2 Example
 spin2_complete: |
@@ -54,6 +54,7 @@ spin2_complete: |
   PUB main()
     ' Generate a fixed number of clock transitions
     generate_clock(CLK_PIN, 1000, 16)   ' 16 transitions
+    REPEAT UNTIL PINREAD(CLK_PIN)       ' stay running until they complete
     ' For a CONTINUOUS square wave use an NCO mode (%00110/%00111), NOT %00101 --
     ' see related. In %00101, Y=0 leaves the pin idle; it does NOT free-run.
 
@@ -63,42 +64,46 @@ spin2_complete: |
     PINCLEAR(pin)
     WRPIN(pin, mode)
     WXPIN(pin, period)              ' Transition period
-    PINHIGH(pin)                    ' Enable FIRST (general init order)
-    WYPIN(pin, transitions)         ' THEN write Y -> triggers the transitions
+    PINHIGH(pin)                    ' DIR high BEFORE the count
+    WYPIN(pin, transitions)         ' write Y -> triggers the transitions
 
   PUB sync_serial_clock() | mode
     ' Clock for synchronous serial modes: TX_PIN is a sync-serial transmitter whose
-    ' B input (the clock) is the pin one below it, CLK_PIN (P_MINUS1_B)
+    ' B input (the clock) is the pin one below it, CLK_PIN (P_MINUS1_B).
+    ' Set up the clock pin first, so the transmitter's clock input idles low.
+    mode := P_TRANSITION | P_OE
+    PINCLEAR(CLK_PIN)
+    WRPIN(CLK_PIN, mode)
+    WXPIN(CLK_PIN, 100)             ' 100 clocks per clock edge
+    PINHIGH(CLK_PIN)                ' Enable the clock pin
+
     PINCLEAR(TX_PIN)
     WRPIN(TX_PIN, P_SYNC_TX | P_OE | P_MINUS1_B)
     WXPIN(TX_PIN, %1_00111)         ' Start-stop, 8-bit
     PINHIGH(TX_PIN)                 ' Enable the TX data pin
-    WYPIN(TX_PIN, $A5)              ' Byte to send (AFTER enable)
+    WYPIN(TX_PIN, $A5)              ' Byte to send (AFTER enable, before the first clock)
 
-    mode := P_TRANSITION | P_OE
-    PINCLEAR(CLK_PIN)
-    WRPIN(CLK_PIN, mode)
-    WXPIN(CLK_PIN, 100)             ' Bit period
-    PINHIGH(CLK_PIN)                ' Enable the clock pin
-    WYPIN(CLK_PIN, 16)              ' THEN trigger: 8 bits = 16 transitions
+    WYPIN(CLK_PIN, 16)              ' trigger: 8 bits = 16 transitions
+    REPEAT UNTIL PINREAD(CLK_PIN)   ' wait for the 16th transition
 
 # Complete PASM2 Example
 pasm2_complete: |
   DAT
           ORG
   
-  ' Pin and mode configuration
-  clk_pin       LONG  40
-  trans_mode    LONG  P_TRANSITION | P_OE
-  
+          CALL  #gen_transitions
+          CALL  #sync_clock
+          JMP   #$                    ' Stay running: the pins need DIR high
+
   ' Generate N transitions
   gen_transitions
           MOV   pin, clk_pin
           DIRL  pin                   ' Reset
           WRPIN trans_mode, pin       ' Configure
           WXPIN period, pin           ' Set period
-          DIRH  pin                   ' Enable FIRST (general init order)
-          WYPIN count, pin            ' THEN write Y -> triggers the transitions
+          DIRH  pin                   ' DIR high BEFORE the count
+          WYPIN count, pin            ' write Y -> triggers the transitions
+          NOP                         ' 2 clocks for IN to drop before it is polled
   .wait   TESTP pin WC                ' Test IN
     IF_NC JMP   #.wait              ' Wait for completion
           RET
@@ -108,22 +113,28 @@ pasm2_complete: |
 
   ' Synchronized clocking for serial
   sync_clock
+          ' Set up the clock pin first, so the transmitter's clock input idles low
+          MOV   pin, clk_pin
+          DIRL  pin
+          WRPIN trans_mode, pin
+          WXPIN #100, pin             ' 100 clocks per clock edge
+          DIRH  pin
+
           MOV   pin, #41              ' TX pin
           DIRL  pin
-          ' Configure TX pin first
           WRPIN ##P_SYNC_TX | P_OE | P_MINUS1_B, pin   ' B input = the clock pin (pin-1)
           WXPIN #%1_00111, pin        ' Start-stop, 8-bit
           DIRH  pin
           WYPIN #$A5, pin             ' Byte to send (AFTER enable)
 
           MOV   pin, clk_pin
-          DIRL  pin
-          WRPIN trans_mode, pin
-          WXPIN #100, pin             ' Bit period
-          DIRH  pin                   ' Enable FIRST (general init order)
-          WYPIN #16, pin              ' THEN trigger: 16 edges for 8 bits
+          WYPIN #16, pin              ' trigger: 16 edges for 8 bits
           RET
-  
+
+  ' Pin and mode configuration
+  clk_pin       LONG  40
+  trans_mode    LONG  P_TRANSITION | P_OE
+
   ' Variables
   period        LONG  1000
   count         LONG  16
@@ -136,8 +147,8 @@ spin2_inline: |
       DIRL  pin
       WRPIN ##P_TRANSITION | P_OE, pin
       WXPIN #2, pin                 ' Fast toggle
-      DIRH  pin                     ' Enable FIRST (general init order)
-      WYPIN edges, pin              ' THEN write Y -> triggers the transitions
+      DIRH  pin                     ' DIR high BEFORE the count
+      WYPIN edges, pin              ' write Y -> triggers the transitions
     END
 
 # Key Points
@@ -155,13 +166,15 @@ init_order: |
 
 synchronization: |
   The transition output can supply the clock for a sync serial pin
-  Start after data pin configured
+  Set up the clock pin first, so the data pin's clock input idles low
+  Write the clock's transition count after the data pin is enabled and loaded
 
 related:
-  - "00100 (Pulse)"
-  - "11100-11101 (Sync Serial)"
-  - "00110-00111 (NCO)"
-  # Full-path cross-references
+  - architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml
+  - architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml
+  - architecture/smart-pins/smart-pin-11101-sync-serial-receive.yaml
+  - architecture/smart-pins/smart-pin-00110-nco-frequency.yaml
+  - architecture/smart-pins/smart-pin-00111-nco-duty.yaml
   - language/pasm2/concepts/streamer_smartpin_control.yaml
   - language/pasm2/wxpin.yaml
   - language/pasm2/wypin.yaml
@@ -173,4 +186,5 @@ related:
 sources:
   - "operation, x_register, y_register, in_flag, pin_behavior, base_period_counter: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00101 transition output)"
   - "init_order (Y write after enable): EF-011"
+  - "pin_behavior.timing: EF-333; z_register: EF-338"
   - "y_register.y_zero (Y = 0 leaves the pin idle): EF-010"

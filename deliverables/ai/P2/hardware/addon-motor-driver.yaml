@@ -7,14 +7,14 @@ board_revision: "Rev B"
 board_revisions:
   source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Revision History, p.12"
   rev_b:
-    applies_to: "Every figure in this file, including the voltage, current and power ratings, is the guide's v2.0 figure for Rev B hardware."
+    applies_to: "Every figure in this file, including the voltage, current and power ratings, is for Rev B hardware."
     changes_from_rev_a:
       - "PCB size change from 80x64 mm to 70x70 mm"
       - "MOSFET drivers upgraded for improved reliability with hub wheel motors"
       - "Current sense amplifier added to low-side shunt resistor"
   rev_a:
-    applies_to: "The original Rev A hardware (guide version 1.0; version 1.1 fixed a typo in the PCB dimensions)"
-    rating_note: "The guide states no separate ratings for Rev A, so the Rev B ratings are not asserted for it."
+    applies_to: "The original hardware: 80x64 mm PCB, earlier MOSFET drivers, no current sense amplifier"
+    rating_note: "The ratings in this file are for Rev B. Rev A has no current sense amplifier, so the 150 mV per Amp conversion does not apply to it."
 p2kb_key: "p2kbHwAddonMotorDriver"
 category: addon
 aliases:
@@ -46,16 +46,17 @@ pin_group:
     accessory headers (16 consecutive pins): the upper header carries the PWM
     drive signals (offsets 15..8), the lower header carries feedback (offsets
     7..0). base_pin is the first pin of the 16-pin block.
-  base_pin_options: [0, 16, 32, 48]
-  base_pin_note: "The P2 Eval Board's eight edge headers sit in four side-by-side pairs, P0-P15, P16-P31, P32-P47 and P48-P63, so a 16-pin board mounts on one pair: base_pin 0, 16, 32 or 48."
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header silkscreen: P0-P7 beside P8-P15, P16-P23 beside P24-P31, P32-P39 beside P40-P47, P48-P55 beside P56-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_caution: 'base_pin 48 spans P48-P63 and so takes in the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
+  base_pin_options: [0, 16, 32]
+  base_pin_note: "The P2 Eval Board's edge headers sit in side-by-side pairs, and a 16-pin board mounts on one pair. Use P0-P15, P16-P31 or P32-P47: base_pin 0, 16 or 32."
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header silkscreen: P0-P7 beside P8-P15, P16-P23 beside P24-P31, P32-P39 beside P40-P47, P48-P55 beside P56-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1; boot ROM use of P58-P63: Parallax Propeller 2 ROM Booter v33_01j, CON block and try_spi; PWM inputs at offsets 8-15: Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, p.6"
+  edge_hosts_caution: "With a P2-EC32MB module in a carrier, do not use base_pin 32: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has header pairs for base_pin 0 and 16 only."
+  p56_p63_caution: "Do not use base_pin 48 on any host: the PWM inputs would sit on P56-P63, where the boot ROM and the serial link drive them and can switch the MOSFETs."
 
 # =============================================================================
 # PIN MAP - P2 DUAL ACCESSORY HEADER (16 pins)
 # =============================================================================
 signal_map:
-  source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Feature Descriptions 1 (header pinout tables), p.6, and Pin Definitions for the P2 Dual Accessory Header Block 15-8 and Block 7-0, p.9-11; pin_label_errata: the same guide, p.6 against p.10"
+  source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Feature Descriptions 1 (header pinout tables), p.6, and Pin Definitions for the P2 Dual Accessory Header Block 15-8 and Block 7-0, p.9-11; offsets 9 and 8 follow the p.6 table (PWM_UH, PWM_UL), not the p.10 table, which repeats the X labels; voltage_sense_limit: the 13.1:1 (+/-5%) ratio, p.10, against the 3.3 V IO maximum and the 40 V VIN maximum, p.9 (3.3 V x 13.1 = 43.2 V; 41.1 V at -5%)"
   upper_header_note: "offsets 15..8 carry the PWM drive signals; VIO3V3 and GND are on the same header."
   lower_header_note: "offsets 7..0 carry the Hall and sense feedback signals; VIO3V3 and GND are on the same header."
   pins:
@@ -65,8 +66,8 @@ signal_map:
     - {offset: 12, label: "PWM_WL", direction: in_to_board, notes: "PWM input for W channel Low-side MOSFET driver."}
     - {offset: 11, label: "PWM_VH", direction: in_to_board, notes: "PWM input for V channel High-side MOSFET driver."}
     - {offset: 10, label: "PWM_VL", direction: in_to_board, notes: "PWM input for V channel Low-side MOSFET driver."}
-    - {offset: 9,  label: "PWM_UH", direction: in_to_board, notes: "PWM input for U channel High-side MOSFET driver. See pin_label_errata."}
-    - {offset: 8,  label: "PWM_UL", direction: in_to_board, notes: "PWM input for U channel Low-side MOSFET driver. See pin_label_errata."}
+    - {offset: 9,  label: "PWM_UH", direction: in_to_board, notes: "PWM input for U channel High-side MOSFET driver (channel U, not X)."}
+    - {offset: 8,  label: "PWM_UL", direction: in_to_board, notes: "PWM input for U channel Low-side MOSFET driver (channel U, not X)."}
     - {offset: 7,  label: "HALL_W", direction: out_from_board, notes: "Output from the Hall Sensor Header, channel W. 3.9 kOhm series resistor to the header plus a 3.9 kOhm pull-up to 3.3 V."}
     - {offset: 6,  label: "HALL_V", direction: out_from_board, notes: "Output from the Hall Sensor Header, channel V. Same 3.9 kOhm series + 3.9 kOhm pull-up."}
     - {offset: 5,  label: "HALL_U", direction: out_from_board, notes: "Output from the Hall Sensor Header, channel U. Same 3.9 kOhm series + 3.9 kOhm pull-up."}
@@ -76,20 +77,13 @@ signal_map:
     - {offset: 1,  label: "SENSE_V", direction: out_from_board, notes: "Output voltage feedback from channel V, same 13.1:1 (+/-5%) ratio."}
     - {offset: 0,  label: "SENSE_U", direction: out_from_board, notes: "Output voltage feedback from channel U, same 13.1:1 (+/-5%) ratio."}
   voltage_sense_example: "If the motor voltage is 40 V, the feedback voltage will be 3.05 V +/-5%."
+  voltage_sense_limit: "At 13.1:1 (+/-5%), SENSE_U, SENSE_V, SENSE_W and SENSE_X reach the 3.3 V pin limit at about 43 V on the motor output, or as low as 41 V within the tolerance. Keep VIN within its 40 V range."
   hall_header: >-
     A separate 5-way 0.1 inch male HALL/INPUTS header carries 5V, U, V, W and GND.
     The 5 V output powers a low-current hall sensor (or similar sensor) up to
     100 mA. The three signal pins are pulled up to 3.3 V through 3.9 kOhm and reach
     the P2 accessory header through a series 3.9 kOhm resistor, which protects the
     microcontroller from 5 V signals and suits active-low open-drain sensors.
-  pin_label_errata: >-
-    The #64010 guide contradicts itself on offsets 9 and 8. Its "1. Dual 2x6 way
-    P2 Accessory Headers" pinout table labels them PWM_UH and PWM_UL; its
-    "Pin Definitions for the P2 Dual Accessory Header Block 15-8" table labels
-    them PWM_XH and PWM_XL, duplicating the X channel and leaving channel U
-    undocumented. The contradiction is in the guide itself. The header pinout table is
-    right: the board has four channels U/V/W/X and eight PWM pins, so 9/8 are
-    the U channel.
 
 pwm_control:
   source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Feature Descriptions 4 (MOSFET Drivers), p.6-7; Specifications table, p.9; Pin Definitions Block 15-8, p.9"
@@ -113,11 +107,12 @@ pwm_control:
   drivers: "four Texas Instruments UCC27211D half-bridge MOSFET drivers, one per output channel U, V, W, X"
 
 current_sense:
-  source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Feature Descriptions 8 (Current Sense Resistor with Amplifier), p.8; Pin Definitions Block 7-0 (SENSE_COMMON), p.10"
+  source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Feature Descriptions 8 (Current Sense Resistor with Amplifier), p.8; Pin Definitions Block 7-0 (SENSE_COMMON), p.10; measuring_limit: 3.3 V IO maximum, p.9, at 150 mV per Amp (3300 / 150 = 22)"
   technique: "low-side sensing, with a 3 mOhm current sense resistor between the common MOSFET GND and the common system GND"
   amplifier: "INA180B2 current sense amplifier beside the shunt, gain 50 V/V"
   conversion: "Vsense = 3 mOhm x 50 V/V gain = 150 mV per Amp (mV/A)"
-  formula: "Isense = Vsense / 150"
+  measuring_limit: "SENSE_COMMON reaches 3.3 V at 22 A and cannot report a higher current. Treat a reading near 3.3 V as an overcurrent, not as a measurement."
+  formula: "Isense = Vsense / 150 (Vsense in mV, Isense in A)"
   worked_example: "If the voltage measured at Sense Common is 1500 mV, the MOSFET current is 1500 mV / 150 (mV/A) = 10 Amp."
   pin: "SENSE_COMMON, offset +4"
   usage: "typically used to determine overall system load and provide overcurrent protection"
@@ -141,7 +136,7 @@ specifications:
     surge_all_phases: "60 A maximum"
     continuous_per_phase: "20 A maximum"
     pulse_per_phase: "60 A maximum"
-    continuous_power_all_phases: "240 W typical, 800 W maximum"
+    continuous_power_all_phases: "240 W typical (50% duty cycle, no external cooling); 800 W maximum (50% duty cycle, with external cooling)"
   logic_levels:
     io_range: "0 to 3.3 V on IO+[0...15]"
     interface: "3.3 V TTL, PWM"
@@ -172,11 +167,9 @@ safety_notes:
 
 limitations:
   - "Uses 16 P2 pins (a full dual accessory header)"
-  - "No example/driver code in the guide (product-page download)"
   - "High-current board - power-source and cable ratings are the user's responsibility"
 
-documentation:
-  primary: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022 (Parallax, Rev B), p.1"
+source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022 (Parallax, Rev B), p.1"
 
 resources:
   product_page: "www.parallax.com (search 64010) - latest guide, free software, example programs, schematic"

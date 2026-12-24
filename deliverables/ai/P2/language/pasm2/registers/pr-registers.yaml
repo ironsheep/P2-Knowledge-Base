@@ -13,6 +13,7 @@ description: |
 
   IMPORTANT: PASM2 code launched into another COG does NOT share this
   register space with Spin2. Each COG has its own independent PR0-PR7.
+  There they are general-purpose COG RAM locations.
 
 registers:
   PR0:
@@ -55,27 +56,19 @@ registers:
     hex_address: "$1DF"
     access: read_write
 
-usage: |
-  PR0-PR7 provide a communication mechanism between Spin2 and PASM2 code
-  running in the same COG. Both languages can read and write these registers
-  using the same symbols.
-
-  In standalone PASM2 (separate COG):
-  - These are simply general-purpose COG RAM locations
-  - No sharing with Spin2 (each COG has independent memory)
-
 examples:
   - name: "Spin2 and inline PASM2 sharing registers"
     code: |
-      ' Spin2 can read/write PR registers
-      PR0 := 100
-      value := PR1
+      PUB go() | value
+        ' Spin2 can read/write PR registers
+        PR0 := 100
+        value := PR1
 
-      ' Inline PASM2 can access same registers
-      org
-        mov   PR2, PR0           ' Copy PR0 to PR2
-        add   PR0, #1            ' Increment PR0
-      end
+        ' Inline PASM2 can access same registers
+        org
+              mov     PR2, PR0        ' Copy PR0 to PR2
+              add     PR0, #1         ' Increment PR0
+        end
     description: "Both Spin2 and inline PASM2 access the same PR registers"
 
 notes:
@@ -85,10 +78,10 @@ notes:
   - "Available in both PASM2 and Spin2 syntax"
 
 related:
-  - PA
-  - PB
-  - PTRA
-  - PTRB
+  - language/spin2/registers/pa.yaml
+  - language/spin2/registers/pb.yaml
+  - language/spin2/registers/ptra.yaml
+  - language/spin2/registers/ptrb.yaml
 
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Registers, p.118"
-last_updated: "2025-12-04"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Registers, p.119; Parallax Propeller 2 Spin2 Language Documentation v55, inline PASM and CALL register areas"
+last_updated: "2026-12-23"

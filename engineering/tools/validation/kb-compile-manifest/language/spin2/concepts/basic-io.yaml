@@ -31,7 +31,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: multi_pin_operations.register_access.example
-    fp: "047721be36a273ea"
+    fp: "edc63bd8b5cb1110"
     compile: fragment
     wrap: spin2-method
     assumes: [value]
@@ -61,68 +61,64 @@ blocks:
     fp: "99f5aae5336b6ec9"
     compile: program
   - at: common_patterns.button_read.code
-    fp: "04ec146a160c42e9"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [buttonPressed()->0/0]
+    fp: "77019220f112473a"
+    compile: program
   - at: common_patterns.parallel_bus_write.code
-    fp: "618c3cdc51c3ce36"
+    fp: "c2a2f20fa921a9ce"
     compile: program
   - at: common_patterns.parallel_bus_read.code
     fp: "65ad465d054ccbcd"
     compile: program
   - at: application_examples.seven_segment_display.code
-    fp: "23ded1072860f0f1"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [lookupSegments()->1/1]
+    fp: "1dcb9cc791c7147c"
+    compile: program
   - at: application_examples.matrix_keypad.code
-    fp: "9ba8f820e3255d92"
+    fp: "a9f4cd561dc1d051"
     compile: fragment
     wrap: spin2-top
     assumes: [decodeKey()->1/2]
   - at: anti_patterns[1].wrong
-    fp: "7d646e565333c332"
+    fp: "eb6a0ba5f06d6d66"
     compile: fragment
     wrap: spin2-method
     assumes: [ADC_PIN=con, value]
   - at: anti_patterns[1].correct
-    fp: "454456c56fc0fc8b"
+    fp: "7398cff03cc5fbef"
     compile: fragment
     wrap: spin2-method
     assumes: [ADC_PIN=con, value]
   - at: anti_patterns[2].correct
-    fp: "f76fed6b711fa541"
+    fp: "eee68a09f7777ac0"
     compile: fragment
     wrap: spin2-method
     assumes: [SERIAL_RX=con, value]
   - at: anti_patterns[4].wrong
-    fp: "1226f623a413cd33"
+    fp: "a7f29c1b9cdc177e"
     compile: fragment
     wrap: spin2-method
     assumes: [value, ADC_PIN=con]
   - at: anti_patterns[4].correct
-    fp: "c43329a753da1c0d"
+    fp: "de6b87d63b6d2c74"
     compile: fragment
     wrap: spin2-method
     assumes: [value, ADC_PIN=con]
   - at: smart_pin_to_basic_io_transition.safe_reconfiguration.using_pinclear
-    fp: "cbfcfc30f7a05506"
+    fp: "b3035284ffb71e6a"
     compile: fragment
     wrap: spin2-method
     assumes: [mode, x, y]
   - at: smart_pin_to_basic_io_transition.safe_reconfiguration.manual_sequence
-    fp: "a64c55c295a95a45"
+    fp: "6688713273ed9070"
     compile: fragment
     wrap: spin2-method
     assumes: [mode, x, y]
   - at: anti_patterns[0].wrong
-    fp: "92f965897c9f1773"
+    fp: "a673d17aae40a59f"
     compile: fragment
     wrap: spin2-method
     assumes: [PWM_PIN=con, period, duty]
   - at: anti_patterns[0].correct
-    fp: "6bc090bfef5319df"
+    fp: "c916fa4fa572939c"
     compile: fragment
     wrap: spin2-method
     assumes: [PWM_PIN=con, period, duty]
@@ -132,7 +128,7 @@ blocks:
     wrap: spin2-method
     assumes: [TX_PIN=con]
   - at: anti_patterns[3].correct
-    fp: "cd2c7a08a892fb26"
+    fp: "5b8ac4a2d3125a29"
     compile: fragment
     wrap: spin2-method
     assumes: [TX_PIN=con, x_val]
@@ -141,7 +137,7 @@ blocks:
     compile: not-code
     reason: "arithmetic formula or expression shown as notation (`=`, `x`, a bare expression), not a Spin2 or PASM2 statement"
   - at: anti_patterns[2].wrong
-    fp: "83c0734abe18d3fe"
+    fp: "9be6152c83f43c41"
     compile: fragment
     wrap: spin2-method
     assumes: [value, SERIAL_RX]

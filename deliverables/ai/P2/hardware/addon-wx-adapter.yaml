@@ -17,8 +17,8 @@ aliases:
 
 description: >-
   Passive adapter that hosts a Parallax WX Wi-Fi ESP8266 SIP module (#32420S) on
-  any P2 board's standard 2x6 accessory header. Adds serial-over-Wi-Fi from any
-  accessory header, and wireless P2 programming when plugged into the P56-P63
+  a P2 board's standard 2x6 accessory header. Adds serial-over-Wi-Fi from an
+  accessory header (first see pin_group.five_volt_caution), and wireless P2 programming when plugged into the P56-P63
   header marked with the "RES" logo (with the special P2 Wi-Fi firmware
   P2_httpd_xxxx.ota, which hosts a drag/drop P2 binary loader on its web page).
   The board has no programmable logic and ships with no code - it is a
@@ -32,23 +32,29 @@ pin_group:
     actual_P2_pin = base_pin + offset. Routes accessory-header pins to the WX
     Wi-Fi module SIP socket. base_pin is the first pin of the 8-pin group.
   base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_caution: 'base_pin 56 is the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1, and 7. I/O Pin Breakout Edge Headers (without 5V output), p.6 (the RES pin); this board's offsets: P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020, Pin Connections, p.6; reset and PGM behaviour: ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016, Pin Descriptions, p.11"
+  p56_p63_caution: "On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB. At base_pin 56, P56 is the Wi-Fi module's active-low reset and P57 its PGM input: driving P56 low resets the module, and four rapid low pulses on P57 put it in AP+STA mode."
+  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40 or 48: P40-P57 are that module's PSRAM pins and do not reach the carrier. At base_pin 56 the serial lines (P62/P63) and the header's RES pin are connected, but P56 and P57 are not: P2 code there cannot drive the Wi-Fi module's RES (offset +0) or PGM (offset +1). The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only; fit this board there at base_pin 24 or 56 (see five_volt_caution)."
+  five_volt_caution:
+    source: "P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020, Pin Connections (header drawing: the RES position), p.6; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, What's New for Rev C? (the 5V pin next to P62 replaced with a RESET input), p.3, 3. ACC HDR Male Header, p.5, and 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5, and 7. I/O Pin Breakout Edge Headers (without 5V output), p.6"
+    text: >-
+      On a header other than P24-P31 or P56-P63, switch the host's accessory-header
+      5 V off before fitting this board: the header's 5 V pin meets the adapter's RES
+      line. On the P2 Edge Mini Breakout that 5 V is always live, so do not fit it
+      there on a header that carries 5 V.
   base_pin_note: >-
     Wireless P2 PROGRAMMING requires the P56-P63 header marked with the "RES"
-    logo (base_pin 56); serial-over-Wi-Fi works on any accessory header.
+    logo (base_pin 56); serial-over-Wi-Fi works on any accessory header, with the
+    header's 5 V off (see five_volt_caution).
   wireless_programming_placement:
-    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10 (the P56-P63 header has the RES pin; ideal for a WiFi module); USB RES / Boot Mode Selection switch bank (USB RES off for a WiFi module on the P62/P63 edge header), p.11; I/O Pin Assignments (P62/P63 PC-USB serial link), p.15; this board's pin map: signal_map offsets +6 and +7"
+    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10 (the P56-P63 header has the RES pin; ideal for a WiFi module); USB RES / Boot Mode Selection switch bank (USB RES off for a WiFi module on the P62/P63 edge header), p.11; I/O Pin Assignments (P62/P63 PC-USB serial link), p.15; this board's pin map: signal_map offsets +6 and +7; Prop Plug: P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 3. Prop Plug Programming Header (note), p.4, and Programming Header Pin Assignments, p.9"
     text: >-
-      base_pin 56 is the documented placement for wireless programming: the Eval
-      Board guide calls the P56-P63 header (the one with the active-low RES pin tied
-      to the P2 RESn circuit) ideal for a WiFi module. The pins this board shares
-      there with the Eval Board's own circuits are P62/P63, which are this board's
-      DI/DO serial offsets +6/+7 and are also the PC-USB serial link, and the
-      header's RES pin. Every pin P56-P63 also drives a buffered on-board LED, and
-      P57 can be routed to the LDO enable (a user option, not connected by default);
-      the rest of the P56-P63 sharing is in p56_p63_caution. When programming wirelessly the Eval guide recommends
-      switching the USB RES feature off at the Mode Selection Switch Bank.
+      For wireless programming use base_pin 56: only the P56-P63 header has the
+      active-low RES pin, which is tied to the P2 RESn circuit. On the P2 Eval
+      Board, P62/P63 (this board's DI/DO, offsets +6/+7) are also the PC-USB serial
+      link, so switch USB RES off at the Mode Selection Switch Bank when you program
+      wirelessly. On an Edge carrier, unplug the Prop Plug first: it uses the same
+      P62/P63.
 
 # "WiFi module pin" = the #32420 module signal each accessory pin routes to.
 signal_map:
@@ -76,7 +82,8 @@ special_header_pin:
 
 specifications:
   requires_host: true
-  io_pins_used: 8
+  io_pins_used: 4
+  io_pins_occupied: 8
   requires_module: "Parallax WX Wi-Fi ESP8266 SIP Module (#32420S)"
   physical:
     module_socket: "10-pin SIP socket, 0.1\" spacing"
@@ -101,7 +108,7 @@ required_companions:
 use_cases:
   primary:
     - "Wireless (Wi-Fi) programming of a P2 over the RES-logo header"
-    - "Serial-over-Wi-Fi from any accessory header"
+    - "Serial-over-Wi-Fi from an accessory header (see pin_group.five_volt_caution)"
   secondary:
     - "Untethered debug / data viewing over Wi-Fi"
 
@@ -120,8 +127,7 @@ limitations:
   - "Wireless programming needs the RES-logo P56-P63 header + special P2 Wi-Fi firmware"
   - "No P2 code ships with the board"
 
-documentation:
-  primary: "P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020 (Parallax), p.1"
+source: "P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020 (Parallax), p.1"
 
 resources:
   product_page: "www.parallax.com (search 64007) - latest guide, schematic, P2 firmware + example binary"

@@ -13,7 +13,7 @@ status: "retiring_limited_stock"
 
 # The board is designed and sold by Iron Sheep Productions, LLC, not by Parallax.
 # Its sources are the designer's own: the board schematic and his dated statement.
-authorship: "Board designed and sold by Iron Sheep Productions, LLC (designer Stephen M Moraco); every fact in this file comes from the designer's schematic or the designer's dated statement, not from a Parallax publication."
+authorship: "Board designed and sold by Iron Sheep Productions, LLC (designer Stephen M Moraco), not by Parallax"
 
 description:
   source: "HUB75E Adapter for P2 Eval, H/W Rev 1.4, 2020-11-25, schematic (Iron Sheep Productions, LLC): U1/U2 74HCT244 buffers on +5VA between the P2 headers J1/J2 and the HUB75 connector J7. Female pass-through headers and the address lines per panel height: Stephen M Moraco (Iron Sheep Productions, LLC), designer's statement for the P2 Eval HUB75 Adapter (#64032), 2026-10-10"
@@ -61,9 +61,10 @@ software_features:
     releases -- this entry does not restate them.
 
 notes:
-  source: "Supply: HUB75E Adapter for P2 Eval, H/W Rev 1.4, 2020-11-25, schematic (Iron Sheep Productions, LLC). Maximum clock: Stephen M Moraco (Iron Sheep Productions, LLC), designer's statement for the P2 Eval HUB75 Adapter (#64032), 2026-10-10"
+  source: "Supply: HUB75E Adapter for P2 Eval, H/W Rev 1.4, 2020-11-25, schematic (Iron Sheep Productions, LLC). Host 5V switching: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 5. Power Header, p.5; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5. Maximum clock: Stephen M Moraco (Iron Sheep Productions, LLC), designer's statement for the P2 Eval HUB75 Adapter (#64032), 2026-10-10"
   items:
     - "LED panels need their own 5 V power supply. The adapter takes 5 V from the P2 board for its two level shifters only; its HUB75 connector carries no supply."
+    - "The two level shifters run only when the header block's lower 5V pin is live. On the P2 Eval Board, move the ACC HDR jumper across both pins (shipped off); on the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON; on the P2 Edge Breakout Board (#64029), keep the HDR 5V ON jumper fitted; on the P2 Edge Mini Breakout (#64019), it is live whenever the board is powered."
     - "Maximum clock rate is 70 MHz, set by the level shifter ICs; the panel's own chipset usually sets a lower limit (see specifications.electrical.panel_clock_note)."
 
 # --- Eval-header board model (uniform across all eval-header occupants) ---
@@ -77,8 +78,9 @@ pin_group:
   total_pins_used: 14
   base_pin_options: [0, 16, 32, 48]
   base_pin_note: "Needs 16 consecutive I/O pins (two adjacent 8-pin headers). The P2 Eval Board's eight edge headers sit in four side-by-side pairs, P0-P15, P16-P31, P32-P47 and P48-P63, so the adapter mounts on one pair: base_pin 0, 16, 32 or 48."
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header silkscreen: P0-P7 beside P8-P15, P16-P23 beside P24-P31, P32-P39 beside P40-P47, P48-P55 beside P56-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_caution: 'base_pin 48 spans P48-P63 and so takes in the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header silkscreen: P0-P7 beside P8-P15, P16-P23 beside P24-P31, P32-P39 beside P40-P47, P48-P55 beside P56-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+  edge_hosts_caution: "With a P2-EC32MB module in a carrier, do not use base_pin 32 or 48: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has header pairs for base_pin 0 and 16 only."
+  p56_p63_caution: "base_pin 48 takes in P56-P63. On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB. At base_pin 48 the colour data signals are on P56-P61: panel data there also drives the flash and microSD lines."
 
 # All 16 offsets are P2 outputs into the board's 74HCT244 buffers. Offsets 0-13
 # reach the HUB75 connector; offsets 14-15 are spares on through-holes J4/J5
@@ -90,8 +92,8 @@ signal_map:
   - {offset: 3,  signal: "A (row address bit 0)", direction: out}
   - {offset: 4,  signal: "B (row address bit 1)", direction: out}
   - {offset: 5,  signal: "C (row address bit 2)", direction: out}
-  - {offset: 6,  signal: "D (row address bit 3)", direction: out, notes: "For 32+ row panels."}
-  - {offset: 7,  signal: "E (row address bit 4)", direction: out, notes: "For 64+ row panels."}
+  - {offset: 6,  signal: "D (row address bit 3)", direction: out, notes: "For 32-row and 64-row panels."}
+  - {offset: 7,  signal: "E (row address bit 4)", direction: out, notes: "For 64-row panels."}
   - {offset: 8,  signal: "R1 (red data, upper half)", direction: out}
   - {offset: 9,  signal: "G1 (green data, upper half)", direction: out}
   - {offset: 10, signal: "B1 (blue data, upper half)", direction: out}

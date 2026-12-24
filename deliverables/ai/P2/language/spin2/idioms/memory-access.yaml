@@ -1,23 +1,20 @@
 name: Memory Access Idioms
 description: Common patterns for memory addressing and access in Spin2
 category: memory
-frequency: very_high
 
 idioms:
   - name: address_of
     pattern: "@{variable}"
     description: Get address of variable in hub memory
-    usage_count: 16845
     examples:
       - "@buffer"
       - "@started"
       - "@gmail"
-    context: Most common memory operation - getting pointer to data
+    context: Getting a pointer to data
 
   - name: long_array_access
     pattern: "LONG[@{base}][{index}]"
     description: Access long array element via base address
-    usage_count: 1667
     examples:
       - "LONG[@rxHeadIdx][portHandle]"
       - "LONG[@txHeadIdx][portHandle]"
@@ -27,17 +24,15 @@ idioms:
   - name: byte_array_access
     pattern: "BYTE[@{base}][{index}]"
     description: Access byte array element via base address
-    usage_count: 406
     examples:
       - "BYTE[@rxbuf][portHandle * BUF_SIZE]"
       - "BYTE[@txbuf][portHandle * BUF_SIZE]"
       - "BYTE[@strBuffer][nPortHandle * BUF_SIZE]"
-    context: Indexed access to 8-bit array elements
+    context: Indexed access to 8-bit array elements; the index counts elements of the access size (bytes, words or longs), so a byte index of port * BUF_SIZE is the start of that port's buffer
 
   - name: word_array_access
     pattern: "WORD[@{base}][{index}]"
     description: Access word array element via base address
-    usage_count: 57
     examples:
       - "WORD[@mask_info][mask_number]"
       - "WORD[@hidpad_report+dev*HIDPAD_REPORT_SIZE][4+axnum]"
@@ -50,3 +45,5 @@ idioms:
       - "@@StrList[i]"
       - "@@pointer_table[index]"
     context: Reading pointer tables built in DAT with @label entries
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators (Address Operators), DAT Blocks (DAT Data Pointers), Variables"

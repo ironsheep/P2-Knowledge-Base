@@ -70,15 +70,16 @@ spin2_usage:
 examples:
   - name: "Spin2 and inline PASM2 sharing registers"
     code: |
-      ' Spin2 can read/write PR registers
-      PR0 := 100
-      value := PR1
+      PUB go() | value
+        ' Spin2 can read/write PR registers
+        PR0 := 100
+        value := PR1
 
-      ' Inline PASM2 can access same registers
-      org
-        mov   PR2, PR0           ' Copy PR0 to PR2
-        add   PR0, #1            ' Increment PR0
-      end
+        ' Inline PASM2 can access same registers
+        org
+              mov     PR2, PR0        ' Copy PR0 to PR2
+              add     PR0, #1         ' Increment PR0
+        end
     description: "Both Spin2 and inline PASM2 access the same PR registers"
 
 notes:
@@ -87,8 +88,9 @@ notes:
   - "Located in COG RAM at addresses $1D8-$1DF"
   - "Available in both PASM2 and Spin2 syntax"
 
-cross_references:
-  - pasm2_pr_registers: "language/pasm2/registers/pr-registers"
+related:
+  - language/pasm2/registers/pr-registers.yaml
+  - language/spin2/constructs/inline_pasm.yaml
 
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Registers, p.118"
-last_updated: "2025-12-04"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Registers, p.119; Parallax Propeller 2 Spin2 Language Documentation v55, inline PASM and CALL register areas"
+last_updated: "2026-12-23"

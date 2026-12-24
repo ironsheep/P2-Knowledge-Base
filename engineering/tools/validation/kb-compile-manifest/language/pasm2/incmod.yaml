@@ -12,7 +12,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [tail_idx, BUF_SIZE=con:16, head_idx, buffer_full, buffer_ptr, new_data]
   - at: examples[2].code
-    fp: "19cf4700410ebd75"
+    fp: "a41da92558ddefb5"
     compile: fragment
     wrap: pasm2-dat
     assumes: [portctr, port_active, is_active, service_port]

@@ -3,12 +3,12 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "32bd0b21bdd5b149"
+    fp: "40f5b4d6f06c261b"
     compile: fragment
     wrap: pasm2-dat
     assumes: [length, angle]
   - at: examples[1].code
-    fp: "0b760dceaeec34ed"
+    fp: "15bd17a15db44195"
     compile: fragment
     wrap: pasm2-dat
     assumes: [x_coord, y_coord, magnitude, phase_angle]

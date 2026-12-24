@@ -13,7 +13,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [seed, rnd_init, result]
   - at: examples[1].code
-    fp: "9723761b51ae2c04"
+    fp: "84ae74e99d6e481d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [seed, temp]
@@ -22,3 +22,11 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
     assumes: [seed]
+  - at: description
+    fp: "b6d9e97215984cb1"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"
+  - at: algorithm.operation
+    fp: "3677a9082681621c"
+    compile: not-code
+    reason: "the algorithm's steps as arithmetic notation (16-bit rotl and XOR formulas) with English sentences, not Spin2 or PASM2 code"

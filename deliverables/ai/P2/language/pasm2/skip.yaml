@@ -11,9 +11,22 @@ timing:
   type: fixed
 description: Skip instructions per D. Subsequent instructions 0..31 get cancelled
   for each '1' bit in D[0]..D[31].
+notes:
+- "D is used LSB-first: bit 0 is the instruction after SKIP, 1 = skip. A skipped instruction becomes a 2-clock NOP. SKIP works in cog, LUT and hub execution. #D gives 9 bits, ##D all 32."
+- "The AUGS that a ## operand adds is an instruction of its own and takes its own pattern bit. Skip a SETQ, and an ALTx, together with the instruction it serves."
+- "A CALL, CALLPA or CALLPB that is not skipped suspends the pattern until the subroutine returns. CALLA, CALLB and CALLD PA do not: the subroutine uses up the pattern bits."
+- "SKIP cancels instructions where they are, so it needs none of the absolute-address branch forms that SKIPF and EXECF need in cog/LUT code."
+- "A pattern started before a REP loses one bit per instruction on every pass; a SKIP inside the block restarts its pattern on each pass."
+- "Skipping works only outside interrupt service routines."
 flags_affected:
   C: No effect
   Z: No effect
+sources:
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING; P2 Instructions v35 - Rev B/C Silicon, Sheet1, SKIP row"
+  - "AUGS takes a bit: P2 hardware verification, EF-091; SETQ and ALTx: EF-108, EF-110; CALLA, CALLB, CALLD PA: EF-109 and EF-165; SKIP across REP: EF-164"
+related:
+- language/pasm2/skipf.yaml
+- language/pasm2/concepts/instruction_skipping.yaml
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.153; P2 Instructions v35 - Rev B/C Silicon, Sheet1"
 documentation_level: enhanced
 last_updated: '2025-09-19T16:04:16.973607'

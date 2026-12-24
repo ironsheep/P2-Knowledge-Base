@@ -10,7 +10,8 @@ timing:
   cycles: 2
   type: fixed
 description: Merge bits of bytes in D. D = {D[31], D[23], D[15], D[7], ...D[24], D[16],
-  D[8], D[0]}.
+  D[8], D[0]}. For k = 0..7 and byte j = 0..3, result bit 4k+j = D[8j+k]. SPLITB
+  is the inverse.
 flags_affected:
   C: No effect
   Z: No effect

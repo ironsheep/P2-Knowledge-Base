@@ -1,12 +1,6 @@
 # Debug Guide for New P2 Users
 # Answers the questions you're about to ask
 
-
-# Findability index (2026-09-05). This file named itself in no
-# top-level field, so neither it nor anything it documents was reachable by
-# name through the published index -- only by guessing its camelCase key.
-# An alias is a lookup key, never a definition; every name below is defined
-# in this file.
 aliases:
   - "DEBUG new user guide"
   - "debug getting started"
@@ -16,43 +10,62 @@ aliases:
 
 first_time_debug:
   simplest_example: 'DEBUG("Hello World")'
-  show_a_variable: 'DEBUG("Count: ", UDEC(myVariable))'
+  show_a_variable: 'DEBUG(UDEC(myVariable))'   # prints "myVariable = 5"
   
 why_my_output_looks_weird:
   "Shows 'temperature = -25' but I just want the number":
     problem: "You used SDEC(temp) which includes the variable name"
     solution: "Use SDEC_(temp) to get just the value"
-    example: 'DEBUG("Temperature: ", SDEC_(temp), "°C")'
-  
+    example: 'DEBUG("Temperature: ", SDEC_(temp), " C")'
+
   "Shows huge number instead of negative":
     problem: "Used UDEC (unsigned) for a negative value"
     solution: "Use SDEC (signed) for values that can be negative"
   
   "Shows decimal but I want hex":
-    problem: "Default is decimal output"
+    problem: "You used UDEC() or SDEC()"
     solution: "Use UHEX() for hexadecimal with $ prefix"
+
+  "A bare variable does not print its number":
+    problem: "A bare item in the list is sent as a character"
+    solution: "Wrap it in an output command: UDEC(x), SDEC(x), UHEX(x)"
 
 choosing_the_right_formatter:
   temperatures_sensors_measurements: "SDEC (signed decimal)"
   counters_indexes_sizes: "UDEC (unsigned decimal)"  
   memory_addresses: "UHEX (hexadecimal)"
   bit_flags_masks: "UBIN (binary)"
-  voltages_ratios: "FDEC (floating point)"
+  voltages_ratios: "FDEC (the value must already be floating point, e.g. FDEC(FLOAT(mv) /. 1000.0))"
 
 most_useful_examples:
-  sensor_with_units: 'DEBUG("Temperature: ", SDEC_(temp), "°C")'
+  sensor_with_units: 'DEBUG("Temperature: ", SDEC_(temp), " C")'
   multiple_values: 'DEBUG("X:", SDEC_(x), " Y:", SDEC_(y), " Z:", SDEC_(z))'
   percentage: 'DEBUG("Progress: ", UDEC_(done*100/total), "%")'
   error_location: 'DEBUG("Error at address ", UHEX_(addr))'
   array_contents: 'DEBUG("Buffer: ", UHEX_BYTE_ARRAY_(@buffer, 10))'
 
 if_nothing_appears:
-  - "Check DEBUG is not disabled in your code"
-  - "Ensure terminal/debug window is open"
-  - "Verify baud rate matches (default 2_000_000)"
+  checks:
+    - "Compile with -d (pnut-ts -d): without DEBUG compilation every DEBUG statement is ignored"
+    - "Check CON DEBUG_DISABLE is not set to a non-0 value"
+    - "Set a clock of at least 10 MHz from a crystal or external input, not RCFAST or RCSLOW"
+    - "Check that DEBUG_COGS, if set, enables the cog that prints"
+    - "If only the windows are missing, check that DEBUG_WINDOWS_OFF is 0 and DEBUG_PIN_TX is 62"
+    - "Ensure the terminal/debug window is open"
+    - "Verify the baud rate matches (default 2_000_000)"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (compiler ignores DEBUG outside DEBUG mode; clock requirement; DEBUG_DISABLE; DEBUG_BAUD; DEBUG_COGS, DEBUG_PIN_TX, DEBUG_WINDOWS_OFF)"
 
 quick_reference:
   "I want just the number": "Add underscore: SDEC_()"
   "I want the variable name too": "No underscore: SDEC()"
   "I want multiple values": "List them: UDEC(a, b, c)"
-  "I want an array dump": "Use _ARRAY: UHEX_BYTE_ARRAY_(@data, count)"
+  "I want an array dump": "Use an array form with its size: UHEX_BYTE_ARRAY_(@data, count)"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG and its output commands"
+
+related:
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-commands/debug-formatters-overview.yaml
+  - language/spin2/debug-commands/debug-formatters-arrays.yaml
+  - language/spin2/debug-commands/debug-strategy-guide.yaml
+  - language/spin2/statements/debug.yaml

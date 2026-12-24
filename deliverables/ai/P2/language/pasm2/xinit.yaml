@@ -21,6 +21,8 @@ examples:
 - context: SPI Flash Programming with Smart Pin Coordination
   code: ''' Program a flash page: streamer data out, smart pin clock
 
+    '' Set up first: RDFAST at the page data, SETXFRQ for the NCO rate
+
     xinit   rmode, pa        '' Start streamer outputting 256*8 bits
 
     wypin   tranp, #spi_ck   '' Start 256*8*2 clock transitions
@@ -56,6 +58,7 @@ examples:
 - context: Reading SPI flash data into hub RAM
   code: |
     ' Receive data from SPI flash to hub
+    ' Set up first: WRFAST at the hub destination, SETXFRQ for the NCO rate
     shl     x, #5                    ' number of bits to receive (x = number of longs)
     setword wmode, x, #0             ' insert the count into the streamer command
     shl     x, #1                    ' two spi_ck transitions per bit
@@ -71,7 +74,7 @@ related_instructions:
 - XSTOP: "Stop streamer immediately (alias for XINIT #0,#0)"
 - XCONT: Buffer new streamer command to be issued on final NCO rollover of current command, continuing phase
 - XZERO: Buffer new streamer command to be issued on final NCO rollover of current command, zeroing phase
-- WAITXFI: Wait for the streamer-finished event (set whenever the streamer runs out of commands)
+- WAITXFI: Wait for the streamer-finished event (set whenever the streamer runs out of commands; XSTOP on an idle streamer raises none)
 - WYPIN: Write the smart pin Y parameter
 - SETXFRQ: Set streamer NCO frequency
 notes:
@@ -83,7 +86,11 @@ notes:
 - "A flash-loader loop that reissues XINIT per block is in code-examples/flash-loader-case-study.yaml (large_transfer_chunking)."
 - "A count above $FFFF spills into D[31:16]. With X_IMM_32X1_1DAC1 + X_PINS_ON, a count of 131,072 assembles to the word for the next pin with count 0."
 - "A count of 0 stops the streamer; architecture/streamer/overview.yaml (count_field.zero) gives what stops with it."
+- "XSTOP or XINIT #0,#0 that stops a running command leaves the streamer-finished (XFI) flag reading set. Given to an idle streamer, it raises no XFI. Do not WAITXFI after XSTOP or after any XINIT with a count of 0."
+- "An XINIT given while a command is still buffered leaves the streamer-empty (XMT) flag reading set."
+- "SETQ D immediately before XINIT sets the NCO frequency at the first clock of the command; with no SETQ the frequency stays as it is."
 sources:
+  - "notes (XFI after XSTOP and count-0 XINIT): EF-327, EF-375; (XMT after XINIT over a buffered command): EF-328; (SETQ before XINIT): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
   - "notes (XINIT restarts the streamer, XINIT #0,#0, XSTOP; D[31:16] and D[15:0]; S supplies data, selects sub-modes, or is ignored; RDFAST/WRFAST beforehand; $FFFF; the count decremented on each rollover; a count of 0): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
   - "notes (a count above $FFFF spills into D[31:16]): CP-023 (assembled words)"
   - "related_instructions (WAITXFI): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the streamer-finished event flag)"

@@ -43,23 +43,23 @@ blocks:
     compile: not-code
     reason: "a sample of the TEXT a DEBUG formatter prints (terminal output such as `count = 42`, `-%0101`, `TRUE`), not source code; the proposer's PASS of some of these is the output read as a CON assignment"
   - at: binary.SBIN.example
-    fp: "c3b2f84bb243b965"
+    fp: "2de739116b0945eb"
     compile: not-code
     reason: "a sample of the TEXT a DEBUG formatter prints (terminal output such as `count = 42`, `-%0101`, `TRUE`), not source code; the proposer's PASS of some of these is the output read as a CON assignment"
   - at: binary.SBIN_.example
-    fp: "359a77251ed10262"
+    fp: "6acdcdc3d9c88387"
     compile: not-code
     reason: "a sample of the TEXT a DEBUG formatter prints (terminal output such as `count = 42`, `-%0101`, `TRUE`), not source code; the proposer's PASS of some of these is the output read as a CON assignment"
   - at: floating.FDEC.example
-    fp: "496aabf3162f1034"
+    fp: "4593b8b00af9f792"
     compile: not-code
     reason: "a sample of the TEXT a DEBUG formatter prints (terminal output such as `count = 42`, `-%0101`, `TRUE`), not source code; the proposer's PASS of some of these is the output read as a CON assignment"
   - at: floating.FDEC_.example
-    fp: "c0740dd25c9de39b"
+    fp: "4c9af0e8bd9fca0d"
     compile: not-code
     reason: "a sample of the TEXT a DEBUG formatter prints (terminal output such as `count = 42`, `-%0101`, `TRUE`), not source code; the proposer's PASS of some of these is the output read as a CON assignment"
   - at: arrays.example
-    fp: "0c293f8dbe6298a6"
+    fp: "6d7c3e46e5d15257"
     compile: not-code
     reason: "a DEBUG() call (or a bare formatter call) followed by an arrow and a gloss of the text it prints ('-> buffer = $45, $67, ...' / 'forces 8-bit display'); usage-plus-output notation, not a statement"
   - at: boolean.BOOL.example

@@ -64,13 +64,13 @@ notes:
   - "Double application returns original value"
   - "Useful for network protocol handling (big-endian)"
   - "P2 is little-endian; network protocols often big-endian"
-  - "Uses PASM2 MOVBYTS instruction internally"
+  - "BYTESWAP, WORDSWAP and LONGSWAP exchange two memory ranges; they do not reverse byte order"
 
 related:
-  - ENDIANW
-  - MOVBYTS
-  - BYTESWAP
-  - LONGSWAP
+  - language/spin2/methods/endianw.yaml
+  - language/spin2/methods/movbyts.yaml
+  - language/spin2/methods/byteswap.yaml
+  - language/spin2/methods/longswap.yaml
 
 see_also:
   - "Byte manipulation"

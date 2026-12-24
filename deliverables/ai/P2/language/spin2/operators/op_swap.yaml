@@ -8,27 +8,29 @@ version_directive: "{Spin2_v45}"
 
 description: |
   Swap operator that exchanges the contents of two structure variables of the same
-  STRUCT type (v45): `structureA :=: structureB`. It is not defined for plain BYTE,
-  WORD or LONG variables or for array elements of those types; swap those with multiple
-  assignment, `a, b := b, a`. Structures are gated: `{Spin2_v45}` (or later) must open
+  size (v45): `structureA :=: structureB`. It is not defined for plain BYTE,
+  WORD or LONG variables, for array elements of those types, or for a nameless structure
+  (one BYTE, WORD or LONG with bitfields); swap those with multiple assignment,
+  `a, b := b, a`. Structures are gated: `{Spin2_v45}` (or later) must open
   the source file.
 
 syntax: "structureA :=: structureB"
 
 operands:
   - name: "structureA"
-    type: "structure variable (same STRUCT type as structureB)"
+    type: "structure variable (same size as structureB)"
     description: "First structure to swap"
   - name: "structureB"
-    type: "structure variable (same STRUCT type as structureA)"
+    type: "structure variable (same size as structureA)"
     description: "Second structure"
 
 behavior:
   - "Exchanges the contents of the two structures"
   - "Both operands are both read and written"
-  - "Both operands must be structure variables of the same STRUCT type"
-  - "Works with structure variables and structure array elements"
-  - "A structure member is not a structure: p1.x :=: p2.x is rejected"
+  - "Both structures must be the same size. The compiler does not check that they are the same STRUCT type, so check that yourself"
+  - "Works with structure variables, structure array elements and members that are themselves structures (r.a :=: r.b)"
+  - "A BYTE, WORD or LONG member does not swap: p1.x :=: p2.x is rejected; write p1.x, p2.x := p2.x, p1.x"
+  - "A nameless structure does not swap (PNut-TS): write io1, io2 := io2, io1"
 
 examples:
   - code: |
@@ -84,6 +86,8 @@ examples:
 
   - code: |
       PUB bubble_sort(arr, count) | i, j
+        if count < 2
+          return                               ' nothing to sort (REPEAT 0 TO -1 would count down)
         repeat i from 0 to count - 2
           repeat j from 0 to count - i - 2
             if long[arr][j] > long[arr][j + 1]
@@ -109,11 +113,10 @@ comparison:
 
 notes:
   - "Structures were introduced in v45; STRUCT requires {Spin2_v45} or later at the start of the source file"
-  - "Both operands must be structure variables of the same STRUCT type"
   - "Cannot swap constants or immediate values"
   - "Requires both operands to be writable"
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v45)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v45); CP-084 (what swaps and what is refused); same-size check: PNut-TS v1.55.13"
 
 aliases:
   - ":=:"
@@ -132,4 +135,4 @@ see_also:
   - "Structure operations"
   - "Assignment operators"
 
-oneliner: "Swap the contents of two structure variables of the same type (v45+)"
+oneliner: "Swap the contents of two structure variables of the same size (v45+)"

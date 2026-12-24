@@ -1,25 +1,37 @@
 instruction: JMP
-syntax: JMP     D        {WC/WZ/WCZ}
+syntax: 'JMP #{\}A | JMP D {WC/WZ/WCZ}'
 encoding:
 - bits: EEEE 1101011 CZ0 DDDDDDDDD 000101100
-  write: —
+  write: PC
   c: D[31]
   z: D[30]
-  clocks: '4'
+  clocks: '4 / 13...20'
 - bits: EEEE 1101100 RAA AAAAAAAAA AAAAAAAAA
-  write: —
+  write: PC
   c: —
   z: —
-  clocks: '4'
+  clocks: '4 / 13...20'
 timing:
-  cycles: 4
+  cycles: '4 to a cog or LUT target; 13...20 to a hub target'
   type: variable
-  range: 4 / 13...20
-description: 'JMP #{\}A jumps to A: if R = 1 then PC += A, else PC = A, and "\" forces R = 0. JMP D jumps to D: C = D[31], Z = D[30], PC = D[19:0].'
+  notes: "JMP #\\ from hub code to a cog target takes 4. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target."
+description: 'JMP #{\}A jumps to A: if R = 1 then PC += A, else PC = A, and "\" forces R = 0. JMP D jumps to D: PC = D[19:0]; WC or WCZ also sets C = D[31], and WZ or WCZ sets Z = D[30].'
+notes:
+- "# is relative when cog code references cog labels or hub code references hub labels. Crossing between cog and hub is always absolute, and the assembler forces it."
+- "In a Spin2 object, hub code must reach hub labels with relative addressing (JMP #label): JMP #\\label, and a JMP #label from cog code, do not reach a hub label."
+- "A taken JMP inside a REP block cancels the REP."
+- "In a SKIPF or EXECF sequence, after JMP #\\label or JMP D the first instruction executed must not be skipped; if it might be, end the pattern before the JMP."
 flags_affected:
-  C: Set to D[31] if WC effect used
-  Z: Set to D[30] if WZ effect used
+  C: With WC or WCZ (JMP D), set to D[31]
+  Z: With WZ or WCZ (JMP D), set to D[30]
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153"
+sources:
+  - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JMP D and JMP #{\\}A rows: encodings, 4 / 13...20)"
+  - "timing: P2 hardware verification, EF-152 (JMP #\\ from hub to a cog or LUT target 4, hub to hub 13..20) and EF-198"
+  - "notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING, HUB EXECUTION, INSTRUCTION REPEATING and INSTRUCTION SKIPPING (Special SKIPF Branching Rules); Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Spin2+PASM hub-exec code must use relative addressing)"
+related:
+  - language/pasm2/concepts/branch_addressing.yaml
+  - language/pasm2/jmprel.yaml
 documentation_level: enhanced
 syntax_variants:
 - 'JMP #{\}A'

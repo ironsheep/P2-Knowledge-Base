@@ -2,8 +2,17 @@ register: "DIRB"
 type: register
 category: "I/O Registers"
 description: |
-  Direction register B (pins 32-63)
+  Direction register B (pins 32-63): bit 0 is P32. A 1 bit lets this cog drive that pin from its OUTB
+  bit. Each cog has its own DIRB and the cogs' bits are OR'd at the pins. On a pin running a smart pin
+  mode, the DIR bit instead holds the smart pin in reset (0) or enables it (1). P58-P63 serve the boot memory
+  and host serial link (DEBUG uses P62 and P63), and on a P2-EC32MB module P40-P57 connect to the
+  PSRAM: change only the bits of your own pins, never write DIRB as a whole.
 examples:
-  - "DIRB := $FF000000  ' Set pins 56-63 as outputs"
+  - "DIRB.[7..0] := %1111_1111  ' Set pins 32-39 as outputs, leave pins 40-63 unchanged"
 address: "507"
 access: "read_write"
+related:
+  - language/spin2/registers/outb.yaml
+  - language/spin2/registers/inb.yaml
+  - architecture/system-registers/dira-dirb-registers.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS (DIRB: output enables for P63..P32), and SMART PINS (DIR and OUT are OR'd across cogs; DIR resets the smart pin); EF-114 (a cog's OUT drives a pin only through its own DIR); P58-P63 boot use: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, p.6; P40-P57: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0, p.10; DEBUG pins: Parallax Propeller 2 Spin2 Language Documentation v55"

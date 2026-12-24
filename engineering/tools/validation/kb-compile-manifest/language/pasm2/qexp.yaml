@@ -3,12 +3,12 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "55abe8fc30e2648f"
+    fp: "f146f4c87567cd7b"
     compile: fragment
     wrap: pasm2-dat
     assumes: [log_value, integer_result]
   - at: examples[1].code
-    fp: "77dbf9b6de6893d3"
+    fp: "c098785e95ae8afd"
     compile: fragment
     wrap: pasm2-dat
     assumes: [logarithm, exponential]

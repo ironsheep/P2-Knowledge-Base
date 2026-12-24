@@ -14,7 +14,7 @@ detailed_description:
   
   timing: |
     Continuous mode (X=0): Z register always holds current count
-    Periodic mode (X>0): Counts edges over X clock cycles
+    Periodic mode (X>0): Counts edges over X clock cycles; RDPIN returns the last completed period's count
     IN flag raised at end of each measurement period
     Edges at period boundaries counted in next period
 
@@ -22,7 +22,7 @@ registers:
   x_register:
     bits_31_0: "Measurement period in clocks (0=continuous totalizer)"
   y_register:
-    function: "Not documented: a role for Y in this mode"
+    function: "No Y parameter: the mode uses X only."
   z_register:
     function: "32-bit count of gated positive edges"
 
@@ -88,11 +88,12 @@ configuration_constants:
 
 notes:
   - "Only counts positive edges (0→1 transitions)"
-  - "B-input acts as synchronous gate (not edge-triggered)"
+  - "B-input is a level gate, not an edge trigger"
   - "No edges lost at measurement period boundaries"
   - "Does not provide switch debouncing - add filtering if needed"
-  - "32-bit counter allows long accumulation periods"
   - "During reset (DIR=0), IN is low and Z is set to the adder value (0/1)"
+  - "The Spin2 RDPIN() method returns the C flag in bit 31: a periodic count with X below $8000_0000 cannot reach bit 31, so rdpin(pin) & $7FFF_FFFF is correct; read a continuous total (X=0) with inline PASM2 RDPIN, which keeps all 32 bits of Z"
 
 sources:
   - "operation, timing, registers, flags, notes, related_modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01100 count A-input positive edges when B-input is high: X period, continuous totalizer at X = 0, the 0/1 adder value carried across measurements, reset state; %01110 and %01111 mode lines)"
+  - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (Zval[31] = C flag from RDPIN, other bits are RDPIN data)"

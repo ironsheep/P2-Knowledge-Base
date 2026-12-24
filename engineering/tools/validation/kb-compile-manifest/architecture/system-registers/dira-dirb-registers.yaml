@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: usage_patterns.all_outputs.code
-    fp: "48b2fbd8c21cfb7c"
+    fp: "e1a18232f0b15647"
     compile: fragment
     wrap: pasm2-dat
   - at: usage_patterns.selective_outputs.code
@@ -27,7 +27,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: examples.led_control.code
-    fp: "1d94ff8c18def0d9"
+    fp: "abbe61717b079c50"
     compile: fragment
     wrap: pasm2-dat
   - at: examples.serial_communication.code

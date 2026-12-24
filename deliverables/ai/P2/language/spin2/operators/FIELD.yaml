@@ -11,6 +11,7 @@ description: |
 
 syntax:
   create_pointer: "fieldPtr := ^@variable.[highBit..lowBit]"
+  single_field: "FIELD[fieldPtr] reads or writes the one field the pointer names"
   read_field: "value := FIELD[fieldPtr][index]"
   write_field: "FIELD[fieldPtr][index] := value"
 
@@ -18,8 +19,10 @@ field_pointer_creation:
   operator: "^@"
   syntax: "^@variable.[highBit..lowBit]"
   description: |
-    Creates a field pointer that encodes the base address and bit range.
-    The width is (highBit - lowBit + 1) bits.
+    Creates a field pointer that encodes the base address, the BYTE/WORD/LONG size
+    of the variable and the bit range. The width is (highBit - lowBit + 1) bits;
+    with no bit range the field is the whole variable. The variable can be in hub
+    memory or a cog register, or a named STRUCT bitfield (^@s_var.member.bitfield).
 
 examples:
   - code: |
@@ -68,7 +71,7 @@ examples:
 
   - code: |
       DAT
-        idStorage     LONG    0[75]         ' LONGs for 12-bit IDs (ten bits or larger need a LONG array)
+        idStorage     LONG    0[76]         ' LONGs for 200 12-bit IDs: 75 hold them, plus one spare
         
       VAR
         LONG  idField
@@ -130,48 +133,31 @@ operations:
 
 storage_calculation: |
   bytes_needed = (count * field_width_bits + 7) / 8
-  
+  Round up to whole elements of the BYTE, WORD or LONG array that holds the fields.
+  For WORD or LONG arrays add one spare element: an access near the end reads and
+  writes back bytes past the last field.
+
   Examples:
   - 100 1-bit flags: (100 * 1 + 7) / 8 = 13 bytes
   - 50 2-bit states: (50 * 2 + 7) / 8 = 13 bytes
   - 200 12-bit IDs: (200 * 12 + 7) / 8 = 300 bytes
 
-use_cases:
-  - "Boolean flag arrays (1-bit per flag)"
-  - "State machine states (2-4 bits per state)"
-  - "Packed ID tables (12-bit IDs)"
-  - "Memory-efficient sensor readings"
-  - "Flash file system block management"
-  - "Bitmap graphics manipulation"
-
-performance_notes:
-  - "Field pointer creation (^@) computed once; store and reuse"
-  - "Access has overhead vs direct array; saves memory for small values"
-  - "Fields pack contiguously across byte/word boundaries"
-  - "Write involves read-modify-write of containing byte/word"
-
 when_to_use_field:
   use_field:
-    - "Arrays of many small values (flags, states, IDs)"
-    - "Memory efficiency is important"
-    - "Dynamic indexing at runtime"
+    - "Arrays of many equal-width small values (flags, states, IDs), indexed at run time"
+    - "Passing a field to a method: a field pointer is one long"
   use_direct_bitfield:
-    - "Single values with known bit positions"
-    - "One-off bitfield operations"
-  use_struct_bitfields_v54:
-    - "Named single slices of one backing byte/word/long (e.g., hardware register wrappers)"
-    - "Fixed-layout status words where each bit/range has a well-known name"
-    - "C-style bitfield types where only one backing value is needed"
-    - "See language/spin2/concepts/struct-bitfields.yaml for syntax and semantics"
+    - "Single values with known bit positions: variable.[highBit..lowBit]"
+  use_struct_bitfields:
+    - "Named bits or ranges of one BYTE/WORD/LONG, such as a status word: see language/spin2/concepts/struct-bitfields.yaml"
 
 notes:
-  - "Part of base Spin2 language - no version directive required"
-  - "Field pointer encodes both address and bit range"
-  - "Pick an array size (BYTE/WORD/LONG) large enough that an indexed access never crosses its boundary: single-bit fields always work within a BYTE array, three-bit fields can span two bytes so they need a WORD array, and anything ten bits or larger needs a LONG array because it may span three bytes"
+  - "A field write reads the whole BYTE, WORD or LONG at the field's byte address, changes the field and writes it all back. A cog that writes a field, or a variable, sharing those bytes at the same time can have its write undone: let one cog do the writing or guard it with a lock"
+  - "A field reads as an unsigned value, and a write keeps only the low bits that fit the field"
+  - "Pick an array size (BYTE/WORD/LONG) large enough that an indexed access never crosses its boundary: single-bit fields always work within a BYTE array, three-bit fields can span two bytes so they need a WORD array, and anything ten bits or larger needs a LONG array because it may span three bytes. Do not index fields of 27, 29, 30 or 31 bits: some elements do not fit in one LONG access and overwrite other bits. Use one LONG per value"
   - "Fields are NOT aligned - they pack contiguously"
-  - "FIELD is a reserved word: it cannot name a method local (a local list containing `field` is rejected with \"Expected a unique variable name\"); choose another name such as `fld`"
-  - "Non-power-of-two field widths work only when the pointer is to a WORD or LONG in hub memory"
-  - "V54+: For named bitfields on a single backing byte/word/long (rather than an indexed array), prefer STRUCT named bitfields — see language/spin2/concepts/struct-bitfields.yaml"
+  - "FIELD is a reserved word: it cannot name a variable, a method or a STRUCT member (a local list containing `field` is rejected with \"Expected a unique variable name\"); choose another name such as `fld`"
+  - "Indexing fields of non-power-of-two width works only when the pointer is to a WORD or LONG in hub memory"
 
 related:
   - language/spin2/keywords/BYTE.yaml
@@ -180,7 +166,7 @@ related:
   - language/spin2/keywords/STRUCT.yaml
   - language/spin2/concepts/struct-bitfields.yaml
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Field Pointers; reserved-word note: CP-010"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Field Pointers; whole-element read and write-back, unsigned read, truncating write, widths that do not fit one LONG access: Parallax Spin2 Interpreter v55 (fieldih, fieldh, rdf, wrf); reserved-word note: CP-010, PNut-TS v1.55.13"
 
 aliases:
   - "FIELD"

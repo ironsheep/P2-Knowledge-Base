@@ -21,17 +21,15 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: examples[3].code
-    fp: "783b81be8342d5b9"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [mydata]
+    fp: "25d7ab495bd6d89d"
+    compile: program
   - at: examples[4].code
     fp: "b8f6839c8c41c2a4"
     compile: fragment
     wrap: spin2-top
     assumes: [buffer1, buffer2, buffer3]
   - at: examples[5].code
-    fp: "9ae68184dd89b2cd"
+    fp: "d78dbb3b3a6cdb91"
     compile: program
   - at: examples[6].code
     fp: "be0b44a212f71733"

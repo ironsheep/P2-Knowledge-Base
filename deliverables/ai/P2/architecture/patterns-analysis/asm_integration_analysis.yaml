@@ -1,7 +1,6 @@
 pattern_id: "asm_integration"
 category: "architecture"
-usage_frequency: "28.8%"
-file_count: 210
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (ORG and ORGH blocks, register access to locals, when ORGH is the better choice); P2 Instructions v35 - Rev B/C Silicon, instruction table rows for the instructions used; compiler check CP-071 (asm ... endasm is refused)"
 
 selection_criteria:
   use_when:
@@ -20,10 +19,11 @@ selection_criteria:
 structural_signature:
   inline_assembly:
     - "ORG...END blocks within Spin2 methods (loaded into cog RAM, run as cog-exec)"
+    - "ORGH...END blocks within Spin2 methods (run from hub RAM, nothing loaded into cog RAM): the better choice for a few lines of non-branching PASM, because they start faster; branches are slower and hub-exec limits apply (no RDFAST, XINIT and the like)"
     - "Method params/result/locals addressed by name (each by its own name; first 16 longs at $1E0..$1EF; PR0..PR7 are separate general-purpose registers)"
     - "Custom instruction sequences"
   asm_functions:
-    - "Pure assembly methods in Spin2 objects"
+    - "Spin2 methods whose body is one ORG ... END or ORGH ... END block"
     - "PASM2 cog programs"
     - "Hybrid Spin2/PASM2 approaches"
   data_interface:
@@ -47,24 +47,24 @@ implementation_template: |
     END
 
   PUB timing_critical_task()
-    ' Cycle-accurate pulse — deterministic cog-exec timing.
+    ' Fixed-width pulse — deterministic cog-exec timing.
     ORG
       DRVH  #PIN_OUTPUT
-      WAITX ##1_000_000           ' precise hold
+      WAITX ##1_000_000           ' the pin stays high for 1_000_006 clocks
       DRVL  #PIN_OUTPUT
     END
 
 resource_profile:
-  memory_usage: "Minimal additional overhead"
-  performance: "Maximum speed for critical sections"
-  timing: "Predictable, precise timing control"
+  memory_usage: "ORG code is copied into cog registers (from $000, up to $11F) on each call"
+  performance: "Cog-exec speed: 2 clocks for most instructions, no bytecode interpretation inside the block"
+  timing: "Fixed instruction timing in cog-exec; hub accesses vary with the hub slot"
   complexity: "Higher development and maintenance cost"
 
 composition_rules:
   combines_with:
-    - "architecture/patterns-analysis/timing_control_analysis.yaml"    # Assembly provides precise timing
-    - "architecture/patterns-analysis/smart_pin_usage_analysis.yaml"   # Direct Smart Pin configuration
-    - "architecture/patterns-analysis/cog_management_analysis.yaml"    # Assembly cog programs
+    - "language/spin2/concepts/timing_operations.yaml"    # Assembly provides precise timing
+    - "architecture/smart_pins.yaml"   # Direct Smart Pin configuration
+    - "language/spin2/patterns/implementation/spin2_cog_management.yaml"    # Assembly cog programs
   conflicts_with:
     - "High-level abstraction patterns"
     - "Rapid prototyping approaches"
@@ -76,17 +76,13 @@ real_examples:
   - "Custom math operations"
   - "Hardware interface drivers"
 
-statistics:
-  prevalence: "210 of 730 files"
-  percentage: "28.8%"
-
 compiler_note: >
   Inline PASM in this KB uses the Parallax pnut-ts / PNut syntax: ORG ... END
-  inside a PUB/PRI method. The asm ... endasm form is FlexSpin (fastspin)
-  syntax — it will NOT compile with pnut-ts, so do not use it in P2KB example
-  code. Inside the block, method parameters, the return value, and locals are
+  inside a PUB/PRI method. asm ... endasm does not compile with pnut-ts; use
+  ORG ... END. Inside the block, method parameters, the return value, and locals are
   addressed by NAME (each by its own name);
-  do not route them through PTRA/PTRB. Example above compile-verified with pnut-ts.
+  do not route them through PTRA/PTRB.
 
 see_also:
-  - "Canonical inline-PASM construct (ORG..END, execution model, register mapping): p2kbSpin2InlinePasm"
+  # Canonical inline-PASM construct (ORG..END, execution model, register mapping)
+  - language/spin2/constructs/inline_pasm.yaml

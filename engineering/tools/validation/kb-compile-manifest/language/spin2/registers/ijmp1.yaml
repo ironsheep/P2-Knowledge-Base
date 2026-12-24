@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "c711bc15a0e2724b"
+    fp: "00b0f6be8950aee0"
     compile: fragment
-    wrap: spin2-method
-    assumes: [interrupt1_handler]
+    wrap: pasm2-dat
+    assumes: [label:isr]

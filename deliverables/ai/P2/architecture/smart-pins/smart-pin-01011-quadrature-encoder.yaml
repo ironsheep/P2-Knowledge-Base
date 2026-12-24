@@ -12,15 +12,15 @@ detailed_description:
     direction. Supports both continuous totalizer mode and periodic velocity measurements.  
   timing: |
     Continuous mode (X=0): Z register always holds current position count
-    Periodic mode (X>0): Measures counts over X clock cycles
+    Periodic mode (X>0): Measures counts over X clock cycles; RDPIN returns the last completed period's count
     IN flag raised at end of each measurement period
     Can zero count anytime by pulsing DIR low (during reset Z is set to the adder value, 0, 1 or -1)
 
 registers:
   x_register:
     bits_31_0: "Measurement period in clocks (0=continuous totalizer)"
-  y_register:  
-    function: "Not documented: a role for Y in this mode"
+  y_register:
+    function: "No Y parameter: the mode uses X only."
   z_register:
     function: "32-bit quadrature step count (counts up and down with the direction of rotation)"
 
@@ -36,29 +36,24 @@ code_examples:
       CON
         _clkfreq = 200_000_000
         enc_a = 32                                ' Encoder A phase
-        enc_b = 33                                ' Encoder B phase (for velocity)
-      
+        enc_b = 33                                ' Encoder B phase
+
       PUB main() | position, velocity
-        ' Configure P32 for continuous position tracking
+        ' Smart pin 32 tracks position: A = its own pin, B = the next pin up
         pinstart(enc_a, P_QUADRATURE | P_PLUS1_B, 0, 0)
-        
-        ' Configure P33 for velocity measurement (100ms periods)
+
+        ' Smart pin 33 measures velocity: A = the pin below, B = its own pin (100ms periods)
         pinstart(enc_b, P_QUADRATURE | P_MINUS1_A, _clkfreq/10, 0)
-        
+
         repeat
-          position := read_z(enc_a)              ' Signed quadrature step count since the counter was last zeroed
-          velocity := read_z(enc_b)              ' Signed steps counted in the last 100ms period
+          position := rdpin(enc_a)                ' Signed step count since the counter was last zeroed
+          if pinread(enc_b)                       ' IN rises at the end of each 100ms period
+            velocity := rdpin(enc_b)              ' Signed steps counted in that period
 
-          ' Reset position on button press
+          ' Zero the position while a button on P0 is high
           if ina.[0]
-            pinclear(enc_a)                      ' Zero the counter
-            pinstart(enc_a, P_QUADRATURE | P_PLUS1_B, 0, 0)
-
-      PRI read_z(pin) : z
-        ' PASM2 RDPIN keeps all 32 bits of Z, the sign bit included (the Spin2 RDPIN() method returns the C flag in bit 31)
-        org
-          rdpin   z, pin
-        end
+            pinfloat(enc_a)                       ' DIR low zeroes the count
+            pinlow(enc_a)                         ' DIR high restarts it
 
       DAT
       ' PASM2 equivalent
@@ -76,7 +71,7 @@ code_examples:
 related_modes:
   - "Mode %01100: Count on A-rise when B-high"
   - "Mode %01101: Count up/down on A-rise based on B"
-  - "Mode %01110: Count up on A-rise, down on B-rise"
+  - "Mode %01110: Count A-input positive edges; with Y[0] = 1, increment on A-input positive edge and decrement on B-input positive edge"
   - "Mode %01111: Count A-input highs, optionally decrementing on B-input highs"
 
 configuration_constants:
@@ -94,8 +89,8 @@ notes:
   - "Use two pins: one for position (X=0), one for velocity (X>0)"
   - "No counts lost at period boundaries in periodic mode: at the end of each period the accumulator is set to the 0/1/-1 value that would otherwise have been added into it"
   - "During reset (DIR=0), IN is low and Z is set to the adder value (0/1/-1)"
-  - "The Spin2 example reads the count with inline PASM2 RDPIN, which keeps all 32 bits of Z; the Spin2 RDPIN() method returns the C flag in bit 31, which would replace the count's sign bit unless C is the MSB of Z. Not documented: the C flag of RDPIN in this mode."
+  - "C is bit 31 of Z in this mode, so the Spin2 RDPIN() and RQPIN() methods return the whole 32-bit signed count: do not mask bit 31"
 
 sources:
   - "operation, timing, registers, notes, P_FILT1_AB (global filt1 settings): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01011 A/B-input quadrature encoder) and SMART PINS (%FFF logic and filtering; C is either a mode-related flag or the MSB of the Z result)"
-  - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data)"
+  - "notes (Spin2 RDPIN() returns the whole count): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (Zval[31] = C flag from RDPIN); C is Z[31] in this mode: EF-426"

@@ -17,7 +17,8 @@ operation: |
   Y[31:0] is added into Z[31:0] at each base period (X[15:0] clocks).
   The pin output reflects Z[31].
   IN is raised whenever Z overflows.
-  Not documented: a stated output-frequency formula.
+  Output frequency = clkfreq * Y / (X[15:0] * 2^32), for Y up to $7FFF_FFFF: the mean
+  output period is X[15:0] * 2^32 / Y clocks.
 
 # Parameters
 x_register:
@@ -29,10 +30,11 @@ y_register:
   function: "Value added into Z"
   Y[31:0]: "Added into Z[31:0] at each base period"
   zero: "Y = 0 gives no output and the pin stays static."
-  source: "EF-013 and EF-098"
+  source: "EF-263"
 
 z_register:
   function: "32-bit phase accumulator"
+  read_back: "RDPIN/RQPIN read a value held between IN rises, not the running accumulator. It is not cleared by DIRL, WRPIN #0 or a cog stop, so read it after IN rises."
   Z[31]: "Drives pin output"
   Z[31:0]: "Accumulates Y each base period"
   overflow: "Raises IN when Z wraps"
@@ -42,8 +44,8 @@ in_flag: "Raised whenever Z overflows"
 out_signal: "Overridden by Z[31]"
 
 pin_behavior:
-  reset_state: "During reset (DIR=0), IN is low, the output is low, and Z[15:0] is set to zero; Z[31:16] takes X[31:16] on a WXPIN, even during reset. Parallax's documents also give Z (all of it) as set to zero during reset."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00110: during reset Z[15:0] is set to zero; upon WXPIN X[31:16] is written to Z[31:16], even during reset); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, NCO Frequency (%00110), p.47 (during reset Z is set to zero)"
+  reset_state: "During reset (DIR=0), IN is low, the output is low, and Z[15:0] is set to zero. DIRL keeps Z[31:16], so set the phase with X[31:16] on a WXPIN, which takes it even during reset."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00110: during reset Z[15:0] is set to zero; upon WXPIN X[31:16] is written to Z[31:16], even during reset); EF-337 (DIRL keeps Z[31:16])"
 
 # Complete Spin2 Example
 spin2_complete: |
@@ -54,6 +56,7 @@ spin2_complete: |
   PUB main()
     ' NCO output with Y computed from 1_000_000
     generate_frequency(NCO_PIN, 1_000_000)
+    REPEAT                      ' stay running: the NCO needs DIR high
 
   PUB generate_frequency(pin, freq_hz) | mode, y_value
     mode := P_NCO_FREQ | P_OE
@@ -64,42 +67,38 @@ spin2_complete: |
     PINCLEAR(pin)
     WRPIN(pin, mode)
     WXPIN(pin, 1)               ' Base period = 1 clock
-    PINHIGH(pin)                ' Enable first (general init order)
-    WYPIN(pin, y_value)         ' Then write Y: added into Z at each base period
-    
+    PINHIGH(pin)                ' DIR high: smart pin runs
+    WYPIN(pin, y_value)         ' write Y: added into Z at each base period
+
   PRI calc_nco_value(freq_hz, x_div) : y_value
-    ' (freq_hz * x_div) FRAC _clkfreq
+    ' (freq_hz * x_div) FRAC _clkfreq; keep freq_hz * x_div below _clkfreq / 2
     y_value := (freq_hz * x_div) FRAC _clkfreq
 
   PUB two_outputs_different_phase() | mode, y_val
-    ' Two NCOs with different X[31:16] (written to Z[31:16] upon WXPIN)
+    ' Two NCOs a quarter turn apart: X[31:16] is written to Z[31:16] upon WXPIN
     mode := P_NCO_FREQ | P_OE
     y_val := calc_nco_value(1000, 1)
 
-    ' First pin - X[31:16] = 0
-    PINCLEAR(48)
-    WRPIN(48, mode)
-    WXPIN(48, $0000_0001)
+    ' Set up both pins while DIR is low (an NCO keeps a Y written there)
+    PINCLEAR(48 ADDPINS 1)
+    WRPIN(48 ADDPINS 1, mode)
+    WXPIN(48, $0000_0001)       ' X[31:16] = 0
+    WXPIN(49, $4000_0001)       ' X[31:16] = $4000: phase offset of 1/4
+    WYPIN(48 ADDPINS 1, y_val)  ' same Y on both
 
-    ' Second pin - X[31:16] = $4000
-    PINCLEAR(49)
-    WRPIN(49, mode)
-    WXPIN(49, $4000_0001)
-
-    PINHIGH(48)                 ' Enable both pins...
-    PINHIGH(49)                 ' ...together (general order: enable before WYPIN)
-    WYPIN(48, y_val)            ' Then write the same Y on both
-    WYPIN(49, y_val)
+    PINHIGH(48 ADDPINS 1)       ' release both with one DIR write
 
 # Complete PASM2 Example
 pasm2_complete: |
+  CON
+    _clkfreq = 200_000_000
+
   DAT
           ORG
-  
-  ' Pin and mode configuration
-  nco_pin       LONG  48
-  nco_mode      LONG  P_NCO_FREQ | P_OE
-  clkf          LONG  200_000_000  ' the compiled clock frequency (_clkfreq)
+
+          CALL  #gen_frequency
+          CALL  #freq_sweep
+          JMP   #$                    ' Stay running: the NCO needs DIR high
 
   ' Compute Y from freq_hz and clkf
   gen_frequency
@@ -112,8 +111,8 @@ pasm2_complete: |
           GETQX y_value               ' Quotient
 
           WXPIN #1, pin               ' Base period = 1
-          DIRH  pin                   ' Enable first (general init order)
-          WYPIN y_value, pin          ' Then write Y
+          DIRH  pin                   ' Smart pin runs
+          WYPIN y_value, pin          ' write Y
           RET
   
   ' Step Y upward
@@ -122,7 +121,7 @@ pasm2_complete: |
           DIRL  pin
           WRPIN nco_mode, pin
           WXPIN #1, pin
-          DIRH  pin                   ' Enable once before the loop (general init order)
+          DIRH  pin                   ' Enable once before the loop
 
           MOV   y_value, start_freq
   .loop   WYPIN y_value, pin          ' write Y each step (operate)
@@ -132,44 +131,34 @@ pasm2_complete: |
     IF_C  JMP   #.loop
           RET
   
-  ' Write X[31:16] from a smart pin reading
-  phase_mod
-          QFRAC carrier, clkf
-          GETQX carrier_y
-
-  .loop   RDPIN phase, mod_pin        ' Read the other smart pin
-          SHL   phase, #16            ' To X[31:16]
-          OR    phase, #1             ' X[15:0] = 1
-          WXPIN phase, pin            ' X[31:16] is written to Z[31:16]
-          WYPIN carrier_y, pin
-          JMP   #.loop
+  ' Pin and mode configuration
+  nco_pin       LONG  48
+  nco_mode      LONG  P_NCO_FREQ | P_OE
+  clkf          LONG  _clkfreq     ' the compiled clock frequency
 
   ' Variables
   freq_hz       LONG  1_000_000
   start_freq    LONG  $0010_0000
   end_freq      LONG  $1000_0000
   step_size     LONG  $0001_0000
-  carrier       LONG  10_000
-  mod_pin       LONG  47
   pin           RES   1
   y_value       RES   1
-  carrier_y     RES   1
-  phase         RES   1
 
 # Key Points
 accumulator: |
   Y[31:0] is added into Z[31:0] at each base period
   The pin output reflects Z[31]
   IN is raised whenever Z overflows
-  Not documented: a stated output-frequency formula
+  Frequency = clkfreq * Y / (X[15:0] * 2^32), for Y up to $7FFF_FFFF
 
 phase_control: |
-  Upon WXPIN, X[31:16] is written to Z[31:16] to allow phase setting, even during reset
+  Upon WXPIN, X[31:16] is written to Z[31:16] to allow phase setting, even during reset.
+  DIRL does not clear Z[31:16].
 
 sources:
   - "operation, x_register, y_register, z_register, in_flag, accumulator, phase_control: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00110 NCO frequency); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, NCO Frequency (%00110), p.47"
-  - "y_register.zero: EF-013 and EF-098 (Y = 0 gives no output)"
-  - "examples (init order, WYPIN after DIRH): EF-011 and EF-097; FRAC and QFRAC forms: Parallax Propeller 2 Spin2 Language Documentation v55, FRAC; P2 Instructions v35 - Rev B/C Silicon, QFRAC"
+  - "y_register.zero: EF-263 (Y = 0 gives no output); operation (frequency): EF-235; z_register.read_back: EF-345, EF-399"
+  - "examples (Y written before or after DIRH for an NCO): EF-261, Parallax Spin2 interpreter v55 (pinstart_); FRAC and QFRAC forms: Parallax Propeller 2 Spin2 Language Documentation v55, FRAC; P2 Instructions v35 - Rev B/C Silicon, QFRAC"
   - "pasm2_complete (clkf holds the compiled clock frequency as a cog register constant): Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (clkfreq_ is the compiled clock frequency)"
 
 related:

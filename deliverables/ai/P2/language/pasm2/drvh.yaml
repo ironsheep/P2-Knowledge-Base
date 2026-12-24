@@ -9,11 +9,6 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-  pin_output_latency: |
-    After the instruction, it takes three additional clocks before the pin starts transitioning to the new state.
-    With DRVH starting at clock 0, the pin's output enable and output high begin their
-    transition on the rising edge of clock 5.
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING: \"When a DIRx/OUTx bit is changed by any instruction, it takes THREE additional clocks after the instruction before the pin starts transitioning to the new state.\" Corroborated by Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, I/O Pin Timing, p.42. Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, I/O Pin Timing, p.22 (DRVH demonstration: \"P0 OE\" and \"P0 HIGH\" begin their transition on the rising edge of clock 5)"
 description: >-
   DRVH sets the I/O pin(s) designated by Dest to the output direction and to a
   high output level. All other pins are left unchanged.
@@ -28,9 +23,19 @@ description: >-
   instruction prior.
 
   When Dest is a register, the register's value bits [10:0] are used as-is to form
-  the 11-bit ID range. A prior SETQ overrides Dest[10:6] with the low five bits of
-  the SETQ value; an ALTx between the SETQ and DRVH keeps the override, and a SETQ
-  separated from DRVH by other instructions is not documented.
+  the 11-bit ID range.
+
+  A prior SETQ overrides Dest[10:6], with the low five bits of its value, only
+  when it immediately precedes DRVH (an ALTx, or the AUGD that ##Dest adds, between
+  keeps the override). With any other instruction between them, even a cancelled
+  or skipped one, DRVH uses its own Dest[10:6]. Write the SETQ directly before DRVH.
+
+  On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin
+  from reset and does not enable the output; %TT in WRPIN does. In some smart pin
+  modes the smart pin drives the output level itself and OUT is ignored.
+
+  After the instruction, it takes three additional clocks before the pin starts
+  transitioning to the new state.
 
   The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within
   the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port
@@ -48,12 +53,13 @@ flags_affected:
   Z: Set to the original (pre-instruction) state of the base pin's OUT bit
 encoding_notes:
 - New DIRx state is not data-forwarded; the next pipelined instruction sees the old
-  state.
+  state. Put any instruction that reads or modifies DIRx at least two instructions
+  after DRVH.
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DRVH / DRVL, p.76"
 sources:
   - "description (OUT bits of pins D[10:6]+D[5:0]..D[5:0] = 1, DIR bits = 1; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write DIRx* + OUTx; 2 clocks): P2 Instructions v35 - Rev B/C Silicon, row 374; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx can now work on a span of pins, +D[10:6] pins; prior SETQ overrides D[10:6])"
   - "description (Dest[5:0], Dest[10:6], the 9-bit literal range of Dest[8:6], ##Dest and AUGD, the register value bits [10:0], the wrap within DIRA or DIRB and OUTA or OUTB, OUTH followed by DIRH) and encoding_notes (footnote 1): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DRVH / DRVL, p.76"
-  - "description (an ALTx between the SETQ and DRVH keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); a SETQ separated by other instructions is in no source"
+  - "description (an ALTx between the SETQ and DRVH keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; AUGD keeps the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD; DIR and output enable in smart pin modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; three-clock latency: the same, I/O PIN TIMING (\"When a DIRx/OUTx bit is changed by any instruction, it takes THREE additional clocks after the instruction before the pin starts transitioning to the new state.\"), corroborated by Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, I/O Pin Timing, p.42"
 documentation_level: comprehensive
 syntax_variants:
 - DRVH {#}D
@@ -66,3 +72,4 @@ category: Pin
 oneliner: Set pin(s) direction to output and output level high (1)
 related:
   - architecture/io_pin_timing.yaml
+  - language/pasm2/wrpin.yaml

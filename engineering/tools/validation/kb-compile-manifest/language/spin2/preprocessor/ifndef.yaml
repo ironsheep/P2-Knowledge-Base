@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "8e1f2b8a04f45af0"
+    fp: "2f3d78e8687539f4"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.start(1)]
@@ -15,7 +15,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[3].code
-    fp: "3b1a2b21be9802c5"
+    fp: "3d96f061d688c932"
     compile: program
   - at: examples[4].code
     fp: "ced0df9e4c0aedaa"

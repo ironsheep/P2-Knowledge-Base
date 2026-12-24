@@ -17,10 +17,14 @@ description: >-
   AUGS instruction prior.
 
   When Src is a register, the register's value bits [9:0] are used as-is to
-  form the 10-bit ID range, unless a prior SETQ overrides value bits[9:5] with
-  the low five bits of the SETQ value. An ALTx between the SETQ and BITRND keeps
-  the override (SETQ #0, ALTB, BITRND forces a single bit), and a SETQ separated
-  from BITRND by other instructions is not documented.
+  form the 10-bit ID range.
+
+  A prior SETQ overrides Src[9:5], with the low five bits of its value, only when
+  it immediately precedes BITRND (an ALTx, or the AUGS that ##Src adds, between
+  keeps the override). With any other instruction between them, even a cancelled or
+  skipped one, BITRND uses its own Src[9:5]. Write the SETQ directly before BITRND.
+  A bit index that ALTB uses and BITRND reuses as Src has its bits [9:5] read as a
+  span, so write SETQ #0, ALTB, BITRND to change a single bit.
 
   If the WCZ effect is specified, the C and Z flags are updated to the original
   state of Dest's base bit, identified by Src. BITRND takes no effect or WCZ.
@@ -52,7 +56,7 @@ encoding_notes:
 sources:
   - "encoding row and flags: P2 Instructions v35 - Rev B/C Silicon, row 48 (BITRND: bits D[S[9:5]+S[4:0]:S[4:0]] = RNDs; other bits unaffected; prior SETQ overrides S[9:5]; C,Z = original D[S[4:0]]; 2 clocks; write D); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 0100110 CZI ... BITRND D,S/# {WCZ}; the same INSTR field as TESTB D,S/# XORC/XORZ) and its list of changes (the span of bits, +S[9:5]; prior SETQ overrides S[9:5])"
   - "description (Src[4:0] and Src[9:5], the WCZ rule, the literal forms, the Xoroshiro128** source): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, BITRND, p.54"
-  - "description (SETQ #0 then ALTB then BITxxx forces Src[9:5] to 0): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39; the manual's BITRND text says a SETQ immediately preceding substitutes its Dest[4:0]; a SETQ separated by other instructions is in no source"
+  - "description (SETQ #0 then ALTB then BITxxx forces Src[9:5] to 0): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39; the manual's BITRND text says a SETQ immediately preceding substitutes its Dest[4:0]; the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; SETQ passing through AUGS and ALTx: the same manual, AUGS and ALTB notes"
   - "encoding_notes: CP-033 (BITRND assembles as EEEE 0100110 with C Z = 00 with no effect and 11 with WCZ; TESTB XORC/XORZ share 0100110 with C Z = 10/01)"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, BITRND, p.54"
 documentation_level: comprehensive

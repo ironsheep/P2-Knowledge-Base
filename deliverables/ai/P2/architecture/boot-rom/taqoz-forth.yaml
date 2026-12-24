@@ -9,23 +9,25 @@ aliases:
 category: boot_rom_interface
 description: |
   TAQOZ is a Forth interpreter in the P2's 16KB boot ROM, based on Tachyon
-  Forth. It is one of three interactive terminal interfaces resident in the
-  boot ROM (alongside the Bootloader and the P2 Monitor). The ROM listing
-  banners it "TAQOZ - Tachyon Forth for the Parallax P2 CPU ROM" and the ROM
-  copy identifies itself as v33h.
+  Forth. It runs from a serial terminal, entered from the boot serial window
+  or from the P2 Monitor. The ROM copy identifies itself as v33h.
 source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, TAQOZ, p.66; Parallax Propeller 2 ROM Booter v33_01j, TAQOZ - Tachyon Forth for the Parallax P2 CPU ROM (banner, taqoz_name)"
 
 entry_sequence:
   prerequisite: "Reset the P2 (Reset button, power cycle, or RESn pin low-to-high)"
+  terminal_setup: "Any baud rate from 9600 baud to 2 Mbaud (2 Mbaud recommended), 8 data bits, 1 stop bit, no parity, character echo disabled"
   keystrokes:
-    - 'Type "> " (greater-than character + space)'
+    - 'Type "> " (greater-than character + space); the ROM sets its baud rate from the ">"'
     - 'Then press ESC (0x1B)'
-  timing: "Must occur during the early boot window, before any autorun of flash/SD-resident code"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (hub features: boot ROM, TAQOZ Forth invocation); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, HOST COMMUNICATION, p.11"
-  how_the_rom_recognizes_it: "In the booter's serial command loop a received ESC ($1B) starts TAQOZ (Parallax Propeller 2 ROM Booter v33_01j, Attempt to get serial command, get_command)."
+  timing: "Must occur during the boot serial window. A pull-up on P59 gives a 60 s window with no flash or microSD boot; with a program in flash and P59 floating the window is 100 ms; with P59 pulled down there is none (architecture/boot-rom/boot-pattern-selection.yaml)."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (hub features: boot ROM, TAQOZ Forth invocation); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, HOST COMMUNICATION, p.11; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11; Parallax Propeller 2 ROM Booter v33_01j, Attempt to get serial command (get_command)"
 
 relationship_to_p2_monitor:
+  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, P2 Monitor, p.65, and TAQOZ, p.66"
   shared_prompt: '"> " (greater-than + space) is shared with the P2 Monitor'
+  switching:
+    monitor_to_taqoz: "Type ESC followed by the Enter key"
+    taqoz_to_monitor: "Type Ctrl+D"
   selector_keystroke:
     monitor: "Ctrl+D (0x04) → enters P2 Monitor"
     taqoz: "ESC (0x1B) → enters TAQOZ Forth"
@@ -36,29 +38,31 @@ relationship_to_p2_monitor:
 useful_for:
   source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, TAQOZ, p.66"
   primary_use: >-
-    Exercising and debugging P2 hardware directly from the chip: the manual describes
-    TAQOZ as the way to explore "what ifs" and quickly exercise P2 hardware for testing
-    or debugging. It is resident in the boot ROM and reachable over serial after
-    power-up or reset.
-  also: >-
-    Toggling pins from a prompt, without writing, compiling and loading a program (the
-    manual's example blinks an LED on P56 with `56 blink`).
+    Exploring "what ifs" and quickly exercising P2 hardware for testing or debugging,
+    from a serial terminal.
+  example: "Toggle P56 with `56 blink`; stop it with `mute`, which takes no number and acts on the pin last selected by BLINK or PIN. Or type `begin 56 high 250 ms 56 low 250 ms key until` and press any key to stop."
 
 rom_residence:
   source: "Parallax Propeller 2 ROM Booter v33_01j, Start TAQOZ (_Start_TAQOZ, _Enter_TAQOZ)"
   location: "P2 boot ROM"
   startup: "Starting TAQOZ resets the booter's serial interrupts and autobaud, copies the 16 KB ROM image into hub RAM at $C000, and starts the TAQOZ kernel in cog 0."
-  version: "The ROM copy names itself v33h (taqoz_name); Ctrl+V prints the version. The prompt is 'TAQOZ' followed by the current number-base character."
+  version: "Ctrl+V prints the version. The prompt is 'TAQOZ' followed by the current number-base character."
 
 hub_memory_layout:
-  source: "Parallax Propeller 2 ROM Booter v33_01j, TAQOZ CON blocks (codeorg, ramdict) and COLD Force factory defaults (COLDST, FIXDICT)"
+  source: "Parallax Propeller 2 ROM Booter v33_01j, TAQOZ CON blocks (codeorg, ramdict, rxbuffers, rxsize, rxrd, rxwr, registers), COLD Force factory defaults (COLDST, FIXDICT), TERMINAL and SD CARD SUPPORT (SDBUFS, INITSD)"
+  in_use: "Do not store data in the ranges below while TAQOZ runs."
+  low_variables: "$0000C-$0016F: receive pointers and variables; $00010-$0016F is cleared each time the console starts"
+  receive_buffer: "$00180-$00FFF"
+  registers: "$0FE00-$0FEFF: TAQOZ registers, cleared at a cold start"
+  sd_buffers: "$10000-$107FF, when the SD card words are used; !SD clears it"
   rom_copy: "$C000, the 16 KB ROM image copied at start"
-  dictionary: "$B400 (ramdict): the ROM dictionary of 2,890 bytes is copied here at a cold start; the listing's comment on it reads 'dictionary can be moved elsewhere at runtime'"
+  dictionary: "$B400 (ramdict): the ROM dictionary of 2,890 bytes is copied here at a cold start"
   code_origin: "$1000 (codeorg): where compiled code starts"
 
 console:
-  source: "Parallax Propeller 2 ROM Booter v33_01j, CONSOLE INPUT HANDLERS (doCHAR)"
-  input_model: "Each word is acted on when a delimiter is typed (realtime stream parsing)."
+  source: "Parallax Propeller 2 ROM Booter v33_01j, CONSOLE INPUT HANDLERS (doCHAR), main terminal console (WORDLP, execs, UNKNOWN) and the serial receive interrupt (the ESC and Ctrl+Z counts)"
+  input_model: "Each word is compiled when a delimiter is typed; the line is executed at the carriage return."
+  letter_case: "A word is looked up as typed first and then, if it is not found, in upper case. So `blink` finds BLINK, but a word listed in lower case (ms, us, s, pub, bytes) must be typed in lower case."
   control_characters:
     - "LF: discarded"
     - "CR: ends the line"
@@ -67,7 +71,7 @@ console:
     - "ESC: cancels the line"
     - "Ctrl+C: RESET"
     - "Ctrl+D: DEBUGGER, which enters the P2 Monitor"
-    - "Ctrl+Q: prints the top of the stack"
+    - "Ctrl+Q: prints the depth and every item of the data stack, the same as the word .S"
     - "Ctrl+S: clears the stack"
     - "Ctrl+V: prints the version"
     - "Ctrl+W: WORDS, which lists the dictionary words"
@@ -75,13 +79,15 @@ console:
     - "Ctrl+B: block dump"
     - "Ctrl+R: RESTORE, restoring TAQOZ from flash"
     - "Ctrl+K: COLDST then RESET, forcing factory defaults"
-    - "$1F (the listing's '^?'): DEBUG"
-    - "$1C (the listing's '^|'): multi-line interactive entry"
+    - "$1F: DEBUG"
+    - "$1C: multi-line interactive entry"
+    - "ESC four times in a row: executes COGINIT #0,#0, which restarts cog 0 from hub $00000"
+    - "Ctrl+Z four times in a row: reboots the chip"
 
 word_dictionary:
   source: "Parallax Propeller 2 ROM Booter v33_01j, DICTIONARY (romdict)"
   count: 432
-  note: "The ROM dictionary lists 432 words, each entered as a name length, the name, and a code address. The word SDRDS is entered twice. Words in the listing's dictionary that are commented out are not in the ROM and are not listed here. The 50 words flagged immediate in the dictionary are also listed under immediate_words."
+  note: "SDRDS is entered twice in the dictionary. The 50 words flagged immediate are also listed under immediate_words."
   words_in_dictionary_order:
     - "DUP"
     - "OVER"
@@ -567,18 +573,201 @@ word_dictionary:
     - "IFDEF"
     - "AUTO"
 
+# Stack effects
+stack_effects:
+  notation: "WORD ( before -- after ), top of stack on the right. flg is -1 for true and 0 for false, except DATA?, which returns any non-zero value for true."
+  source: "Parallax Propeller 2 ROM Booter v33_01j, TAQOZ kernel and wordcode definitions (the stack comments, checked against the code of each word); PWM and SAW modes and periods: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%01000 = PWM triangle, %01001 = PWM sawtooth)"
+  stack:
+    - "DUP ( n1 -- n1 n1 )"
+    - "?DUP ( n1 -- n1 n1 | 0 )"
+    - "OVER ( n1 n2 -- n1 n2 n1 )"
+    - "3RD ( n1 n2 n3 -- n1 n2 n3 n1 )"
+    - "4TH ( n1 n2 n3 n4 -- n1 n2 n3 n4 n1 )"
+    - "SWAP ( n1 n2 -- n2 n1 )"
+    - "2SWAP ( n1 n2 n3 n4 -- n3 n4 n1 n2 )"
+    - "ROT ( a b c -- b c a )"
+    - "-ROT ( a b c -- c a b )"
+    - "DROP ( n -- )"
+    - "2DROP ( n1 n2 -- )"
+    - "3DROP ( n1 n2 n3 -- )"
+    - "NIP ( n1 n2 -- n2 )"
+    - "BOUNDS ( n1 n2 -- n2+n1 n1 )"
+    - ">R ( n -- )"
+    - "R> ( -- n )"
+    - ">L ( n -- )"
+    - "L> ( -- n )"
+  logic_and_shift:
+    - ">> ( n1 cnt -- n2 )"
+    - "<< ( n1 bits -- n2 )"
+    - "ROL ( n1 bits -- n2 )"
+    - "2/ ( n1 -- n1/2 ), a logical shift: not for negative numbers"
+    - "2* ( n1 -- n2 )"
+    - "REV ( n1 -- n2 )"
+    - "|< ( bitpos -- bitmask )"
+    - ">| ( mask -- bitpos )"
+    - ">N ( n -- nibble )"
+    - "BITS ( n1 bits -- n2 ), keeps the low bits of n1"
+    - "NOT ( n -- !n )"
+  compare:
+    - "= ( n1 n2 -- flg )"
+    - "<> ( n1 n2 -- flg )"
+    - "< ( n1 n2 -- flg )"
+    - "> ( n1 n2 -- flg )"
+    - "<= ( n1 n2 -- flg )"
+    - "=> ( n1 n2 -- flg ), true if n1 is greater than or equal to n2"
+    - "U< ( u1 u2 -- flg )"
+    - "0= ( n -- flg )"
+    - "0<> ( n -- flg )"
+    - "0< ( n -- flg )"
+    - "WITHIN ( n lo hi -- flg ), inclusive"
+  math:
+    - "+ ( n1 n2 -- n3 )"
+    - "- ( n1 n2 -- n3 ), n1 minus n2"
+    - "UM* ( u1 u2 -- u1*u2L u1*u2H )"
+    - "U/ ( u1 u2 -- quot )"
+    - "U// ( dvdn dvsr -- rem quot )"
+    - "// ( n1 mod -- rem )"
+    - "*/ ( u1 u2 div1 -- res )"
+    - "UM// ( dbl.dividend divisor -- remainder dbl.quotient )"
+    - "SQRT ( d. -- sqrt ), d. is a double"
+    - "ABS ( n -- abs )"
+    - "NEGATE ( n1 -- n2 )"
+    - "?NEGATE ( n1 flg -- n2 ), negates if flg is true"
+    - "-NEGATE ( n1 sn -- n1 | -n1 ), negates if sn is negative"
+  memory:
+    - "C@ ( caddr -- byte )"
+    - "W@ ( waddr -- word )"
+    - "@ ( addr -- long )"
+    - "C@++ ( caddr -- caddr+1 byte )"
+    - "C! ( n caddr -- )"
+    - "W! ( n waddr -- )"
+    - "! ( n addr -- )"
+    - "C+! ( n caddr -- )"
+    - "W+! ( n waddr -- )"
+    - "+! ( n addr -- )"
+    - "C~ ( addr -- ), W~ ( addr -- ), ~ ( addr -- ): clear a byte, word, long"
+    - "C~~ ( addr -- ), W~~ ( addr -- ), ~~ ( addr -- ): set all bits of a byte, word, long"
+    - "SET ( mask addr -- ), CLR ( mask addr -- ): set or clear bits in a hub long"
+    - "COG! ( long addr -- )"
+    - "LUT@ ( addr -- data )"
+    - "LUT! ( data addr -- )"
+    - "CMOVE ( src dst cnt -- )"
+    - "<CMOVE ( src dst cnt -- ), copies from the end to the start"
+    - "FILL ( addr cnt fillch -- )"
+    - "ERASE ( addr bytes -- )"
+    - "DATA? ( addr longs -- flg ), true if any long is non-zero"
+    - "DUMP ( addr cnt -- )"
+  flow:
+    - "UNTIL ( flg -- )"
+    - "DO ( to from -- )"
+    - "ADO ( from cnt -- )"
+    - "+LOOP ( n1 -- )"
+    - "FOR ( count -- )"
+    - "NEXT ( -- )"
+    - "I ( -- index ), J ( -- index )"
+    - "IC@ ( -- byte ), the byte at address I"
+    - "I+ ( n -- n+I )"
+    - "SWITCH ( val -- )"
+    - "CASE ( compare -- )"
+    - "CASE@ ( -- val )"
+    - "CASE= ( val -- flg )"
+    - "CASE> ( from to -- flg )"
+    - "?EXIT ( flg -- ), exits if flg is true"
+    - "0EXIT ( flg -- ), exits if flg is false"
+  pins:
+    - "HIGH ( pin -- ), LOW ( pin -- ), FLOAT ( pin -- )"
+    - "PIN@ ( pin -- state )"
+    - "PIN ( pin -- ), selects the pin that the words below act on"
+    - "@PIN ( -- pin )"
+    - "WRPIN ( dst -- ), WXPIN ( dst -- ), WYPIN ( dst -- )"
+    - "RDPIN ( -- res ), RQPIN ( -- res )"
+    - "AKPIN ( -- )"
+    - "WRACK ( data -- ), WYPIN then wait and acknowledge"
+    - "DUTY ( val -- )"
+    - "PWM ( duty frame div -- ), sawtooth PWM (smart pin mode %01001); the period is frame * div clocks"
+    - "SAW ( duty frame div -- ), triangle PWM (smart pin mode %01000) despite its name; the period is 2 * frame * div clocks"
+    - "MUTE ( -- ), floats the selected pin and clears its smart pin mode"
+    - "PW ( width -- )"
+    - "HILO ( high low -- )"
+    - "BIT ( n -- ), the serial word length"
+    - "BAUD ( baud mode -- )"
+    - "TXDAT ( buf cnt -- )"
+  pin_shortcut: "BLINK ( pin -- ), which also selects the pin"
+  cogs_and_events:
+    - "COGINIT ( addr cog -- )"
+    - "COGSTOP ( cog -- )"
+    - "COGATN ( mask -- )"
+    - "POLLATN ( -- flg )"
+    - "SETEDG ( edge pin -- )"
+    - "POLLEDG ( -- flg )"
+    - "TASK ( cog -- addr )"
+    - "REG ( index -- addr )"
+  timing:
+    - "ms ( n -- )"
+    - "WAIT ( clks -- )"
+    - "WAITX ( delta -- ), also stores delta for WAITCNT"
+    - "WAITCNT ( -- )"
+  console_and_strings:
+    - "KEY ( -- ch ), 0 if no key is waiting"
+    - "WKEY ( -- ch ), waits for a key"
+    - "KEY! ( ch -- )"
+    - "EMITS ( ch cnt -- )"
+    - ". ( n -- ), U. ( n -- )"
+    - ".H ( n -- ), .BYTE ( n -- ), .WORD ( n -- ): 1, 2 and 4 hex digits"
+    - ".LONG ( n -- ), prints 8 digits as xxxx_xxxx; .L ( n -- ), the same with a leading $"
+    - "PRINT$ ( adr -- )"
+    - "CTYPE ( str cnt -- )"
+    - "LEN$ ( str -- len )"
+    - "$! ( str1 str2 -- ), copies str1 to str2"
+    - "$= ( str1 str2 -- flg )"
+    - "$># ( str -- value digits | false )"
+    - "GET$ ( -- str )"
+    - "# ( n1 -- n2 ), #S ( d1 -- 0 ), #> ( n1 -- caddr ), <D> ( d1 -- n1 ), HOLD ( char -- )"
+  dictionary_and_compiling:
+    - "| ( n -- ), || ( n -- ), , ( n -- ): compile a byte, word, long"
+    - "ALLOT ( bytes -- )"
+    - "HERE ( -- addr )"
+    - "ALIGN ( address align -- val00 )"
+    - "' <name> ( -- pfa )"
+    - "NFA' <name> ( -- nfaptr )"
+    - "CPA ( nfa -- cpa )"
+    - "CFA ( nfa -- cfa )"
+    - "SEARCH ( cstr -- nfaptr )"
+    - "==! ( val 'con -- ), changes a constant"
+    - "res ( bytes -- )"
+    - "bytes ( bytes <name> -- )"
+  spi_and_flash:
+    - "SPIPINS ( long -- ), pin numbers in the bytes of the long, high to low: CS, MISO, MOSI, CK"
+    - "SPIRD ( dat -- dat+rd ), shifts one byte in"
+    - "SPIWB ( byte -- )"
+    - "SPITX ( src bytes -- )"
+    - "SFPINS ( long -- ), the same byte order as SPIPINS"
+    - "SFWE ( ins -- ), write-enable then the instruction"
+    - "SFER4 ( addr -- ), SFER32 ( addr -- ), SFER64 ( addr -- ): erase 4K, 32K, 64K"
+    - "SFWRPG ( src dst -- ), writes one 256-byte page"
+    - "SFWRS ( hubsrc sfdst cnt -- )"
+    - "SF@ ( addr -- long )"
+  sd_card:
+    - "SD? ( -- flg )"
+    - "!SD ( -- ocr | false )"
+    - "CMD ( data cmd -- res ), ACMD ( data acmd -- res )"
+    - "SDRD ( sector dst -- )"
+    - "SDWR ( src sect -- flg )"
+    - "SECTOR ( sect -- sdbuf )"
+    - "FLUSH ( force -- )"
+    - "SDADR ( xaddr -- addr )"
+    - "SD@ ( xaddr -- long )"
+    - "@FAT ( fat# -- sector )"
+    - "FOPEN ( sect -- )"
+
+timing_base:
+  source: "Parallax Propeller 2 ROM Booter v33_01j, TAQOZ CON block (sys_clk) and the words CLKHZ, ms, us, NCOCNT (HZ) and BAUDST (BAUD)"
+  clock: "CLKHZ returns the constant 20,000,000, and ms, us, HZ, KHZ, MHZ and BAUD compute from a 20 MHz clock. The chip runs on RCFAST (20-30 MHz) when TAQOZ starts, so do not rely on these words for exact times or rates."
+
 flash_backup:
-  source: "Parallax Propeller 2 ROM Booter v33_01j, TAQOZ words BACKUP and RESTORE"
-  backup: "BACKUP checks the serial flash ID and writes the first 64K of memory into flash block 0, tagged with the four characters 'TAQO' (the listing's comment: 'BACKUP the first 64K of memory into flash')."
-  restore: "RESTORE reads that block back when the tag matches (the listing's comment: 'RESTORE TAQOZ from FLASH by copying to $1.0000 first'); Ctrl+R at the console runs RESTORE."
-
-# Not documented
-knowledge_gaps:
-  word_behavior:
-    status: "What each ROM word does is not documented in the Parallax documents; the listing shows a stack-effect comment on some words, for example CLKIN ( iomask dat -- iomask dat2 )"
-
-  invocation_from_user_code:
-    status: "Whether TAQOZ can be invoked from a running user program (vs. boot-window only) is not documented; the listing shows it started from the booter's serial command loop and by ESC typed at the P2 Monitor prompt"
+  source: "Parallax Propeller 2 ROM Booter v33_01j, TAQOZ words BACKUP and RESTORE (BRORG, brstr)"
+  backup: "BACKUP erases the 64 KB flash block at $F0000 and writes the first 64 KB of hub RAM there, after storing the tag 'TAQO' at hub address 4. It does nothing if the flash ID reads blank. Flash data at $F0000-$FFFFF is lost."
+  restore: "RESTORE checks for the tag at flash $F0004 and, if it matches, reads $F000 bytes from flash $F1000 into hub RAM at $1000; Ctrl+R at the console runs RESTORE."
 
 # Cross-references
 related:

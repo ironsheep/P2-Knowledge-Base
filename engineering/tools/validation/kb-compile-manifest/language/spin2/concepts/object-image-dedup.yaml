@@ -3,18 +3,30 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "7391ec9a962e3364"
+    fp: "2324a4fb56ed5939"
     compile: not-code
     reason: "YAML prose (English sentences), not code"
   - at: forking_a_dat_region.to_force_a_fork
-    fp: "95fc9259456654a4"
+    fp: "6b504a9cf7eac5d2"
     compile: not-code
     reason: "prose sentence introducing a two-line CON/DAT excerpt whose first line carries a prose comment; mixed prose + excerpt, not one compilable unit"
   - at: cascade_through_tiers.pattern
-    fp: "7fa8f9ff2891e697"
+    fp: "0ed33fe542811e43"
     compile: not-code
     reason: "two-file listing: the mid-tier file (CON/OBJ leaf/DAT) and the top file (OBJ a/b overriding MID_TAG) printed one after the other under comments; the two parts are separate source files and cannot be one compilation unit"
   - at: verification.var_ledger_across_instances
-    fp: "c8d9516ffeab3507"
+    fp: "4a08e2dc1f1d481e"
     compile: not-code
     reason: "YAML prose (English sentences), not code"
+  - at: singleton_rule.effective_means
+    fp: "73f38593e455e5df"
+    compile: not-code
+    reason: "YAML prose (English sentences), not code"
+  - at: forking_a_dat_region.the_other_silent_trap
+    fp: "f5d3ed05390e147e"
+    compile: not-code
+    reason: "prose sentences followed by a two-line OBJ excerpt that names an external file; not one compilable unit"
+  - at: cascade_through_tiers.completeness_rule
+    fp: "eebfdf342acf27fd"
+    compile: not-code
+    reason: "prose sentences followed by a two-line CON/OBJ excerpt that names an external file; not one compilable unit"

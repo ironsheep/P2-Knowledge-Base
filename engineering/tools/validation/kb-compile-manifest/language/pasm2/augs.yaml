@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: silicon_errata.setq_ptrx_block_size_delta_cancelled.description
-    fp: "76e817c61af058de"
+    fp: "eaf120843ef3f8dd"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: silicon_errata.intervening_altx_immediate_s_consumes_augs.description
@@ -16,12 +16,12 @@ blocks:
     wrap: pasm2-dat
     assumes: [index, base]
   - at: examples[0].code
-    fp: "98e6d2e3022df7e7"
+    fp: "95aa3e5d96e3295d"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [address, idx, far_away]
+    assumes: [address, count]
   - at: examples[1].code
-    fp: "23d929689547c4c3"
+    fp: "f45873b14cf449c1"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [address, far_away, idx]
+    assumes: [address, count]

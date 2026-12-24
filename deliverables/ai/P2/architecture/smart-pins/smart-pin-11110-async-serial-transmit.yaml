@@ -23,27 +23,29 @@ buffering:
   words_enter: "a single-stage buffer ahead of the shifter"
   purpose: "Keeps the shifter busy for gapless transmission"
   in_rise: "IN rises as each word advances from the buffer to the shifter, meaning a new word can be loaded"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11110 = asynchronous serial transmit (WYPIN buffering and the internal state sequence)"
+  overwrite: "A WYPIN while a word is still waiting in the buffer replaces it; the waiting word is never sent"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11110 = asynchronous serial transmit (WYPIN buffering and the internal state sequence); overwrite: EF-354"
 
 registers:
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES, %11110 (X[31:16] is the number of clocks in a bit period); z_register: EF-380"
   x_register:
-    bits_31_16: "System clock periods per bit period (integer part)"
+    bits_31_16: "System clock periods per bit period (integer part). A 16-bit field: clkfreq / baud must not exceed $FFFF (at 200 MHz: 3_052 baud and up)."
     bits_15_10: "Fractional clocks in a bit period, when X[31:26] is zero"
-    bits_9_5: "Not documented: X[9:5]."
+    bits_9_5: "X[9:5] has no role; the bit-period form ((clocks * $1_0000) & $FFFFFC00) plus bits-1 leaves it 0."
     bits_4_0: "Word-size field, encoded as N-1 (write 0..31 to select 1..32 data bits; e.g. write 7 for an 8-bit word)"
   y_register:
     bits_31_0: "Data to transmit (LSB transmitted first)"
   z_register:
-    function: "Not documented: the Z register in this mode."
+    function: "Z is the transmit shifter: RDPIN/RQPIN give no status in Z. Read the busy flag in C."
 
 flags:
   in_flag: "Raised when a written word moves from the buffer to the shifter, meaning a new word can be loaded; it does not mean the transmission is complete"
   in_drop_latency: "After WRPIN/WXPIN/WYPIN/RDPIN/AKPIN, it takes two clocks for IN to drop before it can be polled again"
-  in_before_first_write: "Not documented: the state of IN before the first WYPIN."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (IN acknowledge and the two-clock drop) and SMART PIN MODES, %11110 = asynchronous serial transmit; EF-016 (first word written after enabling, wired loopback)"
-  busy_flag: "RDPIN/RQPIN with WC returns the busy flag into C; C = 0 means the transmission has completed. It can be polled starting three clocks after the WYPIN"
+  in_before_first_write: "Write the first word without waiting for IN; after it, wait for IN (word moved to the shifter) or poll busy with RDPIN WC before the next WYPIN."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (IN acknowledge and the two-clock drop) and SMART PIN MODES, %11110 = asynchronous serial transmit; EF-016 (first word written after enabling, wired loopback); busy_flag: EF-392, EF-419"
+  busy_flag: "RDPIN/RQPIN with WC returns the busy flag into C; C = 0 means the transmission has completed. Put WAITX #1 between the WYPIN and the first RDPIN WC: a poll issued 2 or 4 clocks after the start of the first word's WYPIN since DIRH reads busy clear. Once RDPIN WC reads busy clear the stop bit is out: the pin can be released or reused at once (DRVH, DIRL, WRPIN #0)."
   out_override: "OUT signal overridden for serial transmission"
-  reset_state: "During reset (DIR=0) the output is held high. Not documented: IN during reset."
+  reset_state: "During reset (DIR=0) the output is held high."
 
 code_examples:
   - title: "Basic 8-bit UART Transmit"
@@ -212,8 +214,8 @@ configuration_constants:
       - "X[4:0] = 8 → 9-bit word"
 
 max_baud_rate:
-  statement: "Asynchronous serial transmit and receive, 1 to 32 bits, up to clock/3 baud rate"
-  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, smart I/O pin features, p.3; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (smart I/O pin features)"
+  statement: "Asynchronous serial transmit and receive, 1 to 32 bits, up to clock/3 baud rate: keep a bit period of 3 clocks or more (X[31:16] >= 3) for a %11111 receiver. The transmit pin alone also sends at 2 and 1 clocks a bit, for a streamer or other sampling receiver."
+  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, smart I/O pin features, p.3; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (smart I/O pin features); EF-420"
 
 notes:
   - "OUT signal automatically overridden in this mode"
@@ -224,4 +226,4 @@ notes:
   - "Supports 1 to 32 data bits per frame"
   - "Word-size field X[4:0] is encoded as N-1: write 7 for an 8-bit word, 6 for 7-bit, 8 for 9-bit"
   - "X[15:10] establishes the number of fractional clocks in a bit period when X[31:26] is zero"
-  - "Not documented: parity."
+  - "The mode has no parity: the frame is a start bit, the data bits LSB first, a stop bit. For a parity bit, send one more data bit (a 9-bit word for 8 data bits plus parity) with the parity computed in code, and check it in code on receive."

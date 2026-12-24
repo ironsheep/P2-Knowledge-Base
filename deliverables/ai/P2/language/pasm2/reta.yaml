@@ -2,20 +2,27 @@ instruction: RETA
 syntax: RETA             {WC/WZ/WCZ}
 encoding:
 - bits: EEEE 1101011 CZ1 000000000 000101110
-  write: —
+  write: PC
   c: L[31]
   z: L[30]
-  clocks: '11...18 *'
+  clocks: '11...18 / 20...40'
 timing:
   cycles: "11...18 (cog or LUT exec) / 20...40 (hub exec)"
   type: variable
   source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column), p.153"
-  notes: "Each count is 1 clock more if it crosses a hub long."
-description: Return by reading hub long (L) at --PTRA. C = L[31], Z = L[30], PC =
-  L[19:0].
+  notes: "Each count is 1 clock more if the stack long crosses a hub long boundary."
+description: 'Return from CALLA: subtract 4 from PTRA, read the hub long (L) there and set PC = L[19:0]. C and Z are restored (C = L[31], Z = L[30]) only when WC, WZ or WCZ is written.'
+notes:
+- "PTRA must be what CALLA left it; a routine that moves PTRA restores it before RETA."
+- "A taken RETA inside a REP block cancels the REP."
 flags_affected:
-  C: Set to L[31] (bit 31 of hub long value)
-  Z: Set to L[30] (bit 30 of hub long value)
+  C: With WC or WCZ, set to L[31] (bit 31 of the hub long)
+  Z: With WZ or WCZ, set to L[30] (bit 30 of the hub long)
+related:
+- language/pasm2/calla.yaml
+sources:
+  - "P2 Instructions v35 - Rev B/C Silicon, Sheet1, RETA row (read hub long at --PTRA; C = L[31], Z = L[30], PC = L[19:0]; 11...18 / 20...40, +1 if crosses hub long)"
+  - "notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153"
 documentation_level: enhanced
 syntax_variants:

@@ -30,11 +30,9 @@ pin_group:
     grid by OFFSET within an 8-pin eval-header group; the user chooses which
     header (base_pin) it plugs into. base_pin is the first pin of that group.
   base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_caution: 'base_pin 56 is the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
-  base_pin_caution: >-
-    Group 56-63 (Header H): P58-P63 are shared with the host's Flash SPI and
-    serial pins - not recommended.
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+  p56_p63_caution: "On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB."
+  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40, 48 or 56: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
 
 signal_map:
   - offset: 0
@@ -64,7 +62,7 @@ signal_map:
 
 # --- Power/ground rails available at the grid ---
 power_rails:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Mini Prototyping Add-on Board (#64006E), p.6. Host VIO rail: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications (\"VIO power supplies: 3.3 V up to 300 mA per 8 I/O pins\"), p.2"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Mini Prototyping Add-on Board (#64006E), p.6. Host VIO rail: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications (\"VIO power supplies: 3.3 V up to 300 mA per 8 I/O pins\"), p.2. Host 5 V: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5, and 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header, p.5, and 13. I/O Pin Breakout Edge Headers (without 5V output), p.6; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 5. Power Header, p.5, and 6. I/O Pin Accessory Headers (with 5V output) (I/O pins are 3.3 V, not 5 V tolerant), pp.5-6; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5, and 7. I/O Pin Breakout Edge Headers (without 5V output), p.6"
   ground:
     label: "GND"
     marking: "White silk blocks on the top side"
@@ -78,6 +76,8 @@ power_rails:
     label: "5V"
     voltage: "5V (host 5V)"
     marking: "Holes inside a white box are joined to the marked 5V supply"
+    condition: "Live only when the host supplies 5 V at the header. On the P2 Eval Board, move the ACC HDR jumper across both pins (shipped off); on the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON; on the P2 Edge Breakout Board, keep the HDR 5V ON jumper fitted (shipped fitted); on the P2 Edge Mini Breakout, it is live whenever the board is powered. The P24-P31 and P56-P63 headers have no 5 V pin."
+    caution: "Never join a 5V hole to an I/O hole: P2 pins are 3.3 V only."
 
 # --- Prototyping grid + joined-hole / ground-strip detail ---
 prototyping_grid:
@@ -107,6 +107,7 @@ specifications:
     - "P2 Eval Board (64000)"
     - "P2 Edge Module Breadboard (64020)"
     - "P2 Edge Mini Breakout Board (64019) with P2 Edge Module"
+    - "P2 Edge Breakout Board (64029) with P2 Edge Module"
   electrical:
     supply_voltage: "3.3V (VIO) and 5V from host"
     current_consumption: "User-defined (depends on prototyped circuits)"
@@ -143,7 +144,7 @@ limitations:
 
 compatibility:
   stacking:
-    position: "Any 2x6 header position on the host board"
+    position: "Any 2x6 header position whose pins reach the P2 (see pin_group.edge_hosts_caution)"
     conflicts: "Check component height clearance with other add-ons"
     mechanical: "No mounting hole - may need additional support"
 
@@ -163,8 +164,7 @@ educational:
     - "Circuit testing and validation"
     - "Documentation of working designs"
 
-documentation:
-  primary: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Mini Prototyping Add-on Board (#64006E), p.6"
+source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Mini Prototyping Add-on Board (#64006E), p.6"
 
 availability:
   vendor: "Parallax Inc."

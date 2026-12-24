@@ -28,33 +28,42 @@ blocks:
     wrap: spin2-top
     assumes: [uart.__kbstub(0)]
   - at: block_types[2].why_this_matters
-    fp: "1f8c20e10fceadcb"
+    fp: "de706a5e93064e60"
     compile: not-code
     reason: "YAML prose (English sentences), not code (a why_this_matters paragraph that opens with a block keyword)"
   - at: block_types[2].syntax
-    fp: "dbd287bcf669fcf8"
+    fp: "bb6a8ee7a89eaff4"
     compile: fragment
     wrap: spin2-top
     assumes: [ser.__kbstub(0), gpio.__kbstub(0), comm.__kbstub(0)]
   - at: block_types[3].why_this_matters
-    fp: "b4821387ac2be482"
+    fp: "dd9683ed7bd67df0"
     compile: not-code
     reason: "YAML prose (English sentences), not code (a why_this_matters paragraph that opens with a block keyword)"
   - at: block_types[3].syntax
-    fp: "1b712ba644e8c3e4"
+    fp: "f60268ae80ff009d"
     compile: fragment
     wrap: spin2-top
   - at: memory_organization_example
-    fp: "a41e77a388f3e5df"
+    fp: "e182365114fc968c"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.__kbstub(0)]
   - at: common_patterns[0].code
-    fp: "fc3dc96caf49ed93"
+    fp: "72aa3757e24b648a"
     compile: program
   - at: common_patterns[1].code
     fp: "509a4cf2e4938090"
     compile: program
   - at: common_patterns[2].code
-    fp: "cb1800c3c2b6b1af"
+    fp: "7743f4e3e5a86d22"
     compile: program
+  - at: block_types[4].syntax
+    fp: "80aaf229fe80c40e"
+    compile: fragment
+    wrap: spin2-top
+    assumes: [blink()->0/0]
+  - at: block_types[5].syntax
+    fp: "e92f777e211eea7c"
+    compile: fragment
+    wrap: spin2-top

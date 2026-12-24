@@ -35,7 +35,7 @@ blocks:
     compile: not-code
     reason: "byte-order mapping notation (value -> result), not code"
   - at: examples[0].code
-    fp: "4827128c3754ac34"
+    fp: "11f1fddc34588137"
     compile: program
   - at: examples[1].code
     fp: "fa55882ae3a3735d"

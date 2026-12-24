@@ -1,36 +1,72 @@
 name: Timing Control Idioms
 description: PASM2 timing and synchronization patterns
 category: timing
-frequency: medium
 
 idioms:
   - name: wait_cycles
     pattern: "waitx {cycles}"
-    description: Wait for specified clock cycles
-    usage_count: 44
+    description: Wait 2 + D clock cycles
     examples:
       - "waitx c"
       - "waitx #16"
       - "waitx delay"
-    context: Precise timing delays
+    context: |
+      WAITX #16 takes 18 clocks. The other instructions of a loop add their own
+      clocks to its period: for a set period use periodic_interval. A pending
+      interrupt does not branch while the cog waits in WAITX.
+
+  - name: periodic_interval
+    pattern: |
+      getct   ct1
+      addct1  ct1, period
+      .loop
+      waitct1
+      addct1  ct1, period
+      ' periodic work goes here
+      jmp     #.loop
+    description: |
+      Run work at a fixed period, set in system clocks, that does not
+      drift with the work's own duration. ADDCT1 adds the period to the
+      previous target and sets the CT1 event; WAITCT1 waits for the counter to
+      pass it.
+    examples:
+      - |
+        start   getct   ct1
+                addct1  ct1, period         ' first target
+        .loop   waitct1
+                addct1  ct1, period         ' next target, from the last one
+                drvnot  #56                 ' periodic work, shorter than period
+                jmp     #.loop
+        period  long    20_000
+        ct1     res     1
+    context: |
+      Run ADDCT1 once for each wait: the CT1 flag is set again at once while the
+      counter is past the target. The loop, work included, must take less than
+      the period: a loop that stays longer runs back to back, then stalls for
+      about 2^31 clocks once the target is 2^31 behind. The period must be less
+      than 2^31 clocks, or the target reads as already passed. The counter wraps
+      without trouble within that limit.
+    related_instructions:
+      - language/pasm2/addct1.yaml
+      - language/pasm2/waitct1.yaml
+      - language/pasm2/getct.yaml
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (ADDCT1/WAITCT1 example; flag set when MSB of CT minus CT1 is 0); EF-383, EF-155 (level flag, 2^31 limit)"
 
   - name: pin_drive_high
     pattern: "drvh #{pin}"
     description: Drive pin high
-    usage_count: 4
     examples:
       - "drvh #56"
       - "drvh #16"
-    context: Set output pin to high
+    context: "Set output pin to high; the pin starts to change 3 clocks after the instruction"
 
   - name: pin_drive_low
     pattern: "drvl #{pin}"
     description: Drive pin low
-    usage_count: 4
     examples:
       - "drvl #56"
       - "drvl #16"
-    context: Set output pin to low
+    context: "Set output pin to low; the pin starts to change 3 clocks after the instruction"
 
   - name: pin_float
     pattern: "fltl #{pin}"
@@ -38,7 +74,7 @@ idioms:
     examples:
       - "fltl #16"
       - "fltl #56"
-    context: Release pin to floating state
+    context: "Release this cog's drive; see language/pasm2/fltl.yaml for smart pin modes"
 
   - name: pin_test
     pattern: "testp #{pin} wc"
@@ -46,4 +82,12 @@ idioms:
     examples:
       - "testp #16 wc"
       - "testp #0 wc"
-    context: Read pin state for conditional execution
+    context: "Reads the pin state from 2 clocks before the instruction starts, so right after a drive it returns the old level"
+
+sources:
+  - "waits and pin timing: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (WAITX 2 + D); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (no branch while stalled in WAITx), I/O PIN TIMING"
+
+related:
+  - language/pasm2/waitx.yaml
+  - language/pasm2/waitct1.yaml
+  - language/pasm2/testp.yaml

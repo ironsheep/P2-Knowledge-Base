@@ -1,10 +1,17 @@
 directive: RES
 type: assembly_directive
-description: 'Reserve space (advance origin)
-
-  '
-syntax: '[''RES count'']'
+description: |
+  Reserve cog registers, in code after ORG (not after ORGH): advances the cog address by count and
+  does not advance the hub address. The program's image gives them no values, so do not rely on what
+  they hold at the start: write each one before reading it. Put RES lines after all code and data of
+  the program: an instruction or a LONG placed after a RES gets a cog address higher than the register
+  it is loaded into.
+syntax: "{label} RES count"
 examples:
-- RES 16  ' Reserve 16 registers
+  - "buff  RES 16  ' Reserve 16 registers"
 group: Assembly
-last_updated: '2025-09-19T16:04:17.657587'
+related:
+  - language/pasm2/res.yaml
+  - language/spin2/assembly-directives/org.yaml
+  - language/spin2/assembly-directives/orgf.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT cog-exec example (RES: reserve registers, advance cog address, don't advance hub address); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGINIT (the target cog loads registers $000..$1F7 from hub) and assembler directives (RES: doesn't generate any data)"

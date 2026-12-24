@@ -42,6 +42,6 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Set template D field for ALTI
 related:
-- SETS
-- SETR
-- ALTI
+- language/pasm2/sets.yaml
+- language/pasm2/setr.yaml
+- language/pasm2/alti.yaml

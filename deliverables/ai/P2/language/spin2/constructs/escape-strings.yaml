@@ -9,6 +9,9 @@ description: |
   prefix enables interpretation of backslash escape sequences within the string.
   Standard @"..." strings do NOT process escapes; only @\"..." strings do.
   Available in PNut/pnut-ts v50 and later compilers. No version directive required.
+  To print a string's text in DEBUG, wrap its address in zstr_(). For a new
+  line in DEBUG output use \r (13), or a 13 argument. Each DEBUG() message
+  already ends with a new line.
 
 syntax:
   escape_string: "@\\\"string with \\n escapes\""
@@ -29,7 +32,7 @@ escape_sequences:
     
   - escape: "\\n"
     value: 10
-    description: "New line / line feed (LF)"
+    description: "New line / line feed (LF), the byte 10"
     
   - escape: "\\f"
     value: 12
@@ -45,69 +48,54 @@ escape_sequences:
     
   - escape: "\\xNN"
     value: "1-255"
-    description: "Hexadecimal character code (NN = 01 to FF); \\x00 also compiles"
+    description: "Hexadecimal character code (NN = 01 to FF); \\x00 does not compile"
 
 examples:
   - code: |
       PUB string_demo()
         ' Standard string - no escape processing
-        debug(@"Hello World")                  ' Output: Hello World
-        
-        ' Escape string - processes \n as newline
-        debug(@\"Line 1\nLine 2")              ' Output: Line 1
+        debug(zstr_(@"Hello World"))           ' Output: Hello World
+
+        ' Escape string - \r puts byte 13 in the string
+        debug(zstr_(@\"Line 1\rLine 2"))       ' Output: Line 1
                                                '         Line 2
     description: "Standard vs escape string comparison"
-    
+
   - code: |
       PUB formatted_output()
         ' Tab-separated values
-        debug(@\"Name\tAge\tCity")
-        debug(@\"Alice\t25\tBoston")
-        debug(@\"Bob\t30\tDenver")
+        debug(zstr_(@\"Name\tAge\tCity"))
+        debug(zstr_(@\"Alice\t25\tBoston"))
+        debug(zstr_(@\"Bob\t30\tDenver"))
     description: "Using tabs for columnar output"
-    
+
   - code: |
       PUB multiline_message()
-        debug(@\"=== STATUS REPORT ===\n")
-        debug(@\"Temperature: 25°C\n")
-        debug(@\"Humidity: 45%\n")
-        debug(@\"===================\n")
-    description: "Multi-line output with newlines"
-    
+        debug(zstr_(@\"=== STATUS REPORT ===\rTemperature: 25 C\rHumidity: 45%"))
+    description: "Several lines from one DEBUG() message"
+
   - code: |
       PUB hex_characters()
-        ' Using hex escape for special characters
-        debug(@\"Hex value: \x41\x42\x43")     ' Output: Hex value: ABC
-        debug(@\"Copyright \xA9 2025")         ' Output: Copyright © 2025
+        ' Using hex escapes for characters
+        debug(zstr_(@\"Hex value: \x41\x42\x43"))     ' Output: Hex value: ABC
     description: "Hexadecimal character codes"
-    
+
   - code: |
       PUB file_paths()
         ' Windows-style paths need escaped backslashes
-        debug(@\"Path: C:\\Users\\Data\\file.txt")
+        debug(zstr_(@\"Path: C:\\Users\\Data\\file.txt"))
     description: "Escaped backslashes for file paths"
-    
+
   - code: |
-      PUB control_codes()
-        ' Carriage return for overwriting line
-        debug(@\"Progress: 0%")
-        waitms(500)
-        debug(@\"\rProgress: 50%")             ' Overwrites previous output
-        waitms(500)
-        debug(@\"\rProgress: 100%\n")
-    description: "Using carriage return for progress display"
-    
-  - code: |
-      PUB bell_alert()
-        ' Sound terminal bell on error
+      PUB bell_alert(error_detected)
         if error_detected
-          debug(@\"\aERROR: Check sensor!")    ' \a sounds bell
-    description: "Terminal bell for alerts"
+          debug(zstr_(@\"\aERROR: Check sensor!"))    ' \a sends BEL (7)
+    description: "Bell character for alerts"
 
 restrictions:
-  - unknown_escape: "An unknown escape such as \\d does not compile (rejected with: Expected end of line); use only the escapes in the table"
+  - unknown_escape: "An unrecognized escape such as \\d is kept verbatim: @\\\"a\\db\" holds a, \\, d, b. Use only the escapes in the table."
   - escape: "\\x00"
-    note: "Compiles. What the byte does to the string is not stated here"
+    note: "\\x00 does not compile: STRING characters must range from 1 to 255 (m513). The escapes run \\x01 to \\xFF; to put a zero byte inside data, end the string and add the byte (for example a DAT BYTE list)."
 
 comparison:
   standard_string:
@@ -123,30 +111,30 @@ comparison:
     use_case: "Formatted output, special characters"
 
 error_messages:
-  - error: "Expected end of line (m281)"
-    cause: "Unknown escape sequence, such as \\d"
+  - error: "STRING characters must range from 1 to 255 (m513)"
+    cause: "\\x00, a zero byte, in an escape string"
 
 notes:
   - "Available in PNut/pnut-ts v50 and later compilers"
   - "No version directive required - this is NOT a gated feature"
   - "Standard @\"...\" strings do NOT process escapes"
   - "Only @\\\"...\" strings process escape sequences"
-  - "An unknown escape such as \\d does not compile"
-  - "\\x00 compiles"
+  - "An unrecognized escape such as \\d is kept verbatim"
+  - "\\x00 does not compile (m513)"
   - "Escape strings are null-terminated like standard strings"
   - "Use standard strings when no escapes needed (simpler)"
 
 related:
-  - DEBUG
-  - BYTEMOVE
-  - STRCOMP
-  - STRSIZE
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/methods/bytemove.yaml
+  - language/spin2/methods/strcomp.yaml
+  - language/spin2/methods/strsize.yaml
 
 see_also:
   - "String handling"
   - "DEBUG output"
   - "Character codes"
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, version history v50 (escape strings); CP-003"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, version history v50 (escape strings; unknown sequences are passed verbatim) and DEBUG commands (ZSTR; 13 as a new line; each message ends with CR+LF); CP-003"
 
 oneliner: "String syntax @\\\"...\\\" with escape sequences like \\n, \\t, \\xNN (v50+)"

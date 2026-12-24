@@ -1,7 +1,7 @@
 # Boot Pattern Selection — P59-P61 Pin Pattern to Boot Source Mapping
 # Sources:
-#   - Hardware Manual 2022-11-01 (boot pattern table — primary, authoritative)
-#     (boot pattern table consolidated from the Hardware Manual)
+#   - Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release (boot pattern table)
+#   - Parallax Propeller 2 ROM Booter v33_01j (the silicon ROM listing: order of the checks)
 #   - P2 Edge Standard Module (Edge DIP-switch wiring)
 #   - P2 Edge 32MB Module (Edge 32MB DIP-switch wiring)
 
@@ -11,44 +11,50 @@ aliases:
   - "what does the ROM do to P59 P60 P61 at reset"
 description: |
   On every reset/power-up, the P2 boot ROM reads P59, P60, and P61 as a
-  3-state pattern (each pin can be float / pull-up / pull-down). The
-  combined pattern selects one of six documented boot procedures. After
-  the bootloader chooses a source, these pins take on their second roles
-  (serial RX/TX or SPI flash interface), and after the user application
-  starts they become general-purpose I/O.
+  pattern of resistors (each pin can be float / pull-up / pull-down). The
+  combined pattern selects the boot procedure. The same pins, with P58, then
+  carry the SPI flash or microSD card interface (serial uses P63 and P62),
+  and after the user application starts they become general-purpose I/O.
 
 # State notation
 pin_state_legend:
   hardware_manual_symbols: "ƒ = float, ⇧ = pull-up, ⇩ = pull-down, ⨯ = don't care"
   plain_text_used_below: "float / up / down / any"
 
-# THE AUTHORITATIVE TABLE — Hardware Manual 2022-11-01
+# The boot pattern table
 boot_pattern_table:
-  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11"
+  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11; Parallax Propeller 2 ROM Booter v33_01j, Cog init (pull-up checks), Try to load from SPI memory (the check on spi_ck after SPI failed), try_serial and Serial done (shut_down)"
+  order_of_checks: "The ROM tests P59 for a pull-up first, then P61, then P60. On P61 and P60 only a pull-up matters: a pull-down acts as float."
   patterns:
-    - p61: float
-      p60: float
+    - p61: float_or_down
+      p60: float_or_down
       p59: float
       boot_procedure: "Program from serial within 60 s window"
-      fallback: "(this IS the default)"
+      fallback: "If nothing is loaded in the window: shutdown"
+
+    - p61: float_or_down
+      p60: float_or_down
+      p59: down
+      boot_procedure: "None: no serial window and no boot memory"
+      fallback: "Shutdown at once"
 
     - p61: any
       p60: any
       p59: up
       boot_procedure: "Program from serial within 60 s window; no flash or microSD card boot"
-      fallback: "Serial only"
+      fallback: "If nothing is loaded in the window: shutdown"
 
     - p61: up
       p60: any
       p59: float
       boot_procedure: "Program from serial within 100 ms, OR boot from flash"
-      fallback: "If flash fails: serial 60 s"
+      fallback: "If flash fails: with a pull-up on P60 (a fitted microSD card supplies one), boot from microSD card; without one, or if the card boot fails too, serial 60 s"
 
     - p61: up
       p60: any
       p59: down
       boot_procedure: "Fast boot from flash; no serial window"
-      fallback: "If flash fails: shutdown"
+      fallback: "If flash fails: with a pull-up on P60 (a fitted microSD card supplies one), boot from microSD card; without one, or if the card boot fails too, shutdown"
 
     - p61: float_or_down
       p60: up
@@ -64,27 +70,27 @@ boot_pattern_table:
 
 # What a device wired to the boot pins sees at reset
 what_an_attached_device_sees:
-  source: "Parallax Propeller 2 ROM Booter v33_01j (the pull-up check and Try to load from SPI memory); P2 Edge Module guide, Edge Connector Pin Assignments"
+  source: "Parallax Propeller 2 ROM Booter v33_01j (the pull-up check, Try to load from SPI memory, and try_serial); P2 Edge Module guide, Edge Connector Pin Assignments"
   every_reset: "At every reset the ROM drives P59 low for more than 1 us, then floats it, waits more than 5 us and samples it."
-  without_a_p59_pullup: "The ROM does the same to P61, and if that finds no pull-up, to P60. A pull-up found on P61 starts the flash probe, which drives P61, P60, P59 and P58 and sends fixed ROM commands (exit-quad, exit-dual, reset-enable, reset, write-disable, read-status) to whatever is attached; if the status check passes, it then sends a read from address 0 and clocks in $400 bytes. If the probe finds no program, the ROM then checks P60. A pull-up found on P60 starts the microSD card boot."
+  without_a_p59_pullup: "The ROM does the same to P61, and if that finds no pull-up, to P60. A pull-up found on P61 starts the flash probe, which drives P61, P60, P59 and P58 and sends fixed ROM commands (exit-quad, exit-dual, reset-enable, reset, write-disable, read-status) to whatever is attached; if the status check passes, it then sends a read from address 0 and clocks in $400 bytes. If the probe finds no program, the ROM then checks P60. A pull-up found on P60 starts the microSD card boot. Before the serial window, a shutdown, or running a flash program, the ROM also drives P59 high for more than 1 us, floats it, waits more than 5 us and samples it."
   with_a_p59_pullup: "With a pull-up on P59 the ROM goes to serial boot."
-  consequence: "All of this happens before the application runs. A device wired to P59 sees the pulse at every reset. Without a P59 pull-up, a device on P61 sees the same pulse, and a device on P60 sees it when P61 shows no pull-up or its probe finds no program. With a pull-up found on P61, a device on P58-P61 (flash, microSD card, or any other device on those pins) sees the probe."
+  consequence: "All of this happens before the application runs. A device wired to P59 sees the low pulse at every reset. Without a P59 pull-up, a device on P61 sees the same pulse, and a device on P60 sees it when P61 shows no pull-up or its probe finds no program. With a pull-up found on P61, a device on P58-P61 (flash, microSD card, or any other device on those pins) sees the probe."
 
 # Boot-time clock state — applies to ALL ROM boot paths
 boot_time_clock_state:
   source:
     - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, System Clock (%SS clock-source table), p.18; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Download Propeller Application, p.61"
-    - "rom_own_calibration: Parallax Propeller 2 ROM Booter v33_01j, CON block (rc_max) and Constants / initialized variables (timeout_per)"
+    - "rom_own_calibration: Parallax Propeller 2 ROM Booter v33_01j, CON block (rc_max) and Constants / initialized variables (timeout_per, timeout_cnt)"
     - "rcfast_range_to_calibrate_against: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
     - "the_one_boot_time_clock_change: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Download Propeller Application (Serial Loading Protocol Commands), p.61, and Parallax Propeller 2 ROM Booter v33_01j, Command - clock setup (command_clk)"
     - "shutdown_clock: Parallax Propeller 2 ROM Booter v33_01j, Serial done (shut_down)"
-  oscillator_at_boot: "RCFAST -- '20+ MHz (nominally ~24 MHz) can be switched to at any time— used on boot up.'"
-  loader_time_base: "The loader adapts its baud rate from every '>' character 'to keep the baud rate tightly calibrated to the internal RC oscillator that the loader uses during the boot process.'"
+  oscillator_at_boot: "RCFAST"
+  loader_time_base: "The loader recalibrates its baud rate to the internal RC oscillator from every '>' character it receives."
   rcfast_range_to_calibrate_against: "20 MHz min / 24 MHz typ / 30 MHz max"
-  rom_own_calibration: "The boot ROM sizes its serial timeouts against the RCFAST maximum, not a nominal value: 'rc_max = 30_000_000 -- max frequency of RC oscillator' and 'timeout_per long rc_max/10 -- 100ms timeout for serial receive'."
-  implication: "Boot-time code (flash loaders, serial download stubs, SD loaders) runs under RCFAST. Timing-sensitive boot-time activity must be calibrated for the RCFAST range, not for the frequency the user application will later select."
-  the_one_boot_time_clock_change: "The serial loader's Prop_Clk command changes the clock setting before any application runs -- 'Change Clock Setting: Prop_Clk <INAmask> <INAdata> <INBmask> <INBdata> <HUBSETclocksetting>'. The ROM performs it with the same two-step the datasheet prescribes: HUBSET to the requested setting with the source bits cleared ('switch to partial setting, but in RC fast mode'), WAITX ##rc_max/200 ('wait 5ms'), then HUBSET to the full setting."
-  shutdown_clock: "On shutdown the ROM issues HUBSET #1 -- 'set 20KHz oscillator' -- before COGSTOP floats the pins."
+  rom_own_calibration: "The boot ROM counts its serial timeouts in clocks of the 30 MHz RCFAST maximum: the 100 ms timeout is 3,000,000 clocks, and the 60 s window is 600 of them. At the typical 24 MHz that is about 125 ms and 75 s."
+  implication: "Boot-time code (flash loaders, serial download stubs, SD loaders) starts under RCFAST. Timing-sensitive boot-time activity must be calibrated for the RCFAST range, not for the frequency the user application will later select."
+  the_one_boot_time_clock_change: "The serial loader's Prop_Clk command changes the clock setting before any application runs. The ROM performs it in two steps: HUBSET to the requested setting with the source bits cleared (still RCFAST), a 5 ms wait, then HUBSET to the full setting."
+  shutdown_clock: "On shutdown the ROM issues 'HUBSET #1' (the 20 kHz oscillator) and then stops its cog, which floats the pins."
   see_also:
     - architecture/clock_system.yaml
     - architecture/boot-rom/spi-flash-boot.yaml
@@ -92,12 +98,10 @@ boot_time_clock_state:
 # Pins serve multiple roles in sequence
 pin_triple_duty:
   source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, GENERAL PURPOSE I/O PIN EXCEPTIONS, p.69, and the Host Serial and Boot Memory Connections table, Boot Up, p.11; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Descriptions, p.6"
-  statement: "P58–P63 : upon power-up/reset the pins have the special purpose of detecting the boot up configuration and communicating with an external flash or SD memory, or with a host system for programming.  After boot up, they become general purpose for the user application (aside from that imposed by any hardware attached to them)."
-  datasheet_restatement: "P58-P63 serve in the boot process, then general purpose after."
   roles:
-    role_1: "Boot pattern selector -- P59, P60, P61 are read as the 3-state Boot Pattern."
+    role_1: "Boot pattern selector -- the pull-up or pull-down resistors on P59, P60 and P61 are sensed at reset."
     role_2: "Boot memory or host interface -- Flash SPI: P61 CSn, P60 CLK, P59 DI, P58 DO. SD SPI: P61 CLK, P60 CSn, P59 DI, P58 DO. Host Serial: P63 in, P62 out."
-    role_3: "General purpose I/O once the user application is running."
+    role_3: "General purpose I/O once the user application is running, apart from what the hardware attached to them imposes."
   custom_board_implication: "A custom board that boots from flash must wire P58-P61 to the flash chip AND set the Boot Pattern on P59-P61 with the pull-up/pull-down resistors the pattern table names."
 
 # Parallax Edge module switch implementation
@@ -113,7 +117,7 @@ edge_module_switch_mapping:
       both_off: "P59 floating"
       up_on: "P59 pulled up"
       down_on: "P59 pulled down"
-      warning: "Switching BOTH △ and ▽ ON creates a contradiction — only ONE should be ON"
+      warning: "Switch only one of △ and ▽ ON; both ON gives inconsistent behavior"
   not_directly_switchable:
     p60:
       sd_boot_pullup: "The pull-up on P60 that SD boot needs is built into the microSD card; the mode selection switch bank has no P60 switch."

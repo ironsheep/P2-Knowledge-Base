@@ -39,7 +39,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [addr]
   - at: examples[8].code
-    fp: "a4a635c67448f439"
+    fp: "024ed5e093d9cddb"
     compile: fragment
     wrap: pasm2-dat
     assumes: [id, addr]

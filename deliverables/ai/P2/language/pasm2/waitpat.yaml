@@ -1,6 +1,6 @@
 instruction: WAITPAT
 syntax: WAITPAT {WC|WZ|WCZ}
-no_setq_behavior: "With no preceding SETQ, no timeout is armed, so the event always satisfies the wait first: the effect then clears the flag it names (WC: C, WZ: Z, WCZ: both C and Z; each carries the same timeout result). Using this instruction with WCZ and no SETQ therefore clears C and Z in one instruction; the instruction still waits for its event (and clears the event flag), so C and Z are cleared once the event has occurred."
+no_setq_behavior: "With no preceding SETQ no timeout is armed: the instruction waits until the event flag is set, however long that takes, and WC, WZ or WCZ then writes 0 to the flag it names."
 source: "EF-020 (the no-SETQ flag clear, run on WAITSEx; same mechanism here, not run on this instruction)"
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1101011 CZ0 000011000 000100100
@@ -12,31 +12,31 @@ timing:
   cycles: 2+
   type: variable
 description: >-
-  WAITPAT waits for a pin-pattern-detected event to occur (unless the event flag is
-  already set), then clears the event flag (unless it's being set again by the event
-  sensor) and resumes execution at the next instruction. Optionally, WAITPAT can
-  time-out if the pin-pattern-detected event doesn't occur soon enough; setting C
-  and/or Z flags and then resuming execution at the next instruction. To set the
-  optional timeout, insert a SETQ (with a future System Counter target value) right
-  before WAITPAT. The WC, WZ, or WCZ effect reports the outcome when a SETQ timeout
-  is specified: the C flag and/or Z flag is set (1) if a timeout occurred
-  before the event, or is cleared (0) if the event occurred before the timeout.
-  Without a SETQ no timeout is armed and the effect clears the named flags. During
-  a wait, the pipeline is stalled; no instructions execute and no interrupts are
-  processed in the cog until the wait condition ends. After a SETPAT D,S the
-  pin-pattern-detected event flag is set whenever the condition selected by the C and
-  Z flag values when SETPAT executed holds: (INA & D) != S with C=0 and Z=0; (INA & D) == S with C=0 and
-  Z=1; (INB & D) != S with C=1 and Z=0; (INB & D) == S with C=1 and Z=1. The
-  pin-pattern-detected event flag is cleared upon execution of SETPAT, POLLPAT,
-  WAITPAT, JPAT, or JNPAT instructions.
+  WAITPAT waits until the pin-pattern-detected event flag is set (it returns at once
+  if the flag is already set), then clears the flag (unless the event sensor is
+  setting it again) and resumes with the next instruction. While it waits, this cog
+  executes no instructions and takes no interrupts.
+  For a timeout, put SETQ right before WAITPAT with the CT value at which to give up
+  (a future CT value, not a number of clocks to wait; for example GETCT plus the
+  number of clocks). With that SETQ and WC, WZ or WCZ, the named flag is 1 if the
+  timeout came first and 0 if the event came first.
+  After a SETPAT D,S the flag is set when the condition selected by the C and Z
+  values at SETPAT becomes true: (INA & D) != S with C=0 and Z=0; (INA & D) == S
+  with C=0 and Z=1; (INB & D) != S with C=1 and Z=0; (INB & D) == S with C=1 and
+  Z=1. A condition that is already true when SETPAT executes does not set it, and
+  one that stays true does not set it again after it is cleared, so WAITPAT does
+  not return merely because the pins match; to act on the present pin state, read
+  INA or INB.
+  It is cleared by SETPAT, POLLPAT, WAITPAT, JPAT and JNPAT. A COGINIT of a cog
+  that has already run keeps the flag; SETPAT clears it.
 flags_affected:
   C: "With a prior SETQ and the WC or WCZ effect, 1 if the timeout came first, otherwise 0; with no SETQ the effect clears the flag"
   Z: "With a prior SETQ and the WZ or WCZ effect, 1 if the timeout came first, otherwise 0; with no SETQ the effect clears the flag"
 related:
-- SETPAT
-- POLLPAT
-- JPAT
-- JNPAT
+- language/pasm2/setpat.yaml
+- language/pasm2/pollpat.yaml
+- language/pasm2/jpat.yaml
+- language/pasm2/jnpat.yaml
 - architecture/event_system.yaml
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITPAT, pp.141-142"
 sources:
@@ -45,6 +45,8 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITPAT, pp.141-142 (Result line, WC / WZ / WCZ parameter, encoding row 000011000 / 000100100, write none, C and Z Timeout Abort, 2+ clocks, Related list, wait-then-clear explanation, SETQ timeout, C and Z set if a timeout occurred before the event and cleared if the event occurred before the timeout, pipeline stalled during a wait, set condition and clearing list)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (WAITxxx waits for the event flag and then clears it unless it is set again by the event sensor; a SETQ right before supplies a future CT target that ends the wait prematurely, and with WAITxxx WC, C is set if the timeout occurred before the event and otherwise cleared; POLLPAT / WAITPAT event flag: cleared on SETPAT, set by the SETPAT match or mismatch condition on INA or INB, also cleared on POLLPAT / WAITPAT / JPAT / JNPAT), and instruction encoding listing (EEEE 1101011 CZ0 000011000 000100100 WAITPAT {WC/WZ/WCZ})"
   - "EF-020 (SETQ plus WAITSEx releases on whichever of event and timeout comes first and reports it in C, and with no SETQ a WCZ wait clears C and Z; the ledger states the mechanism is shared by the wait family)"
+  - "EF-193, EF-194 (the flag is raised when the condition goes from false to true; an already-true or continuing condition raises nothing)"
+  - "EF-216 (COGINIT of a cog that has run keeps the flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 brief_description: Wait pattern

@@ -3,15 +3,15 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: usage_patterns.basic_pattern.code
-    fp: "9ad34c052b656f5d"
+    fp: "15dbfe41778ac2b3"
     compile: fragment
     wrap: pasm2-dat
     assumes: [multiplicand, multiplier, product_lo, product_hi]
   - at: usage_patterns.pipelined_pattern.code
-    fp: "213cdcefb55a5f73"
+    fp: "d1d7fafa23f9277f"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [a0, b0, a1, b1, a2, b2, result_lo, result_hi, a_next, b_next, count]
+    assumes: [a0, b0, a1, b1, a2, b2, lo0, hi0, lo1, hi1, lo2, hi2]
   - at: usage_patterns.no_result_ready_poll.code
     fp: "ff90cca4685bdb26"
     compile: fragment

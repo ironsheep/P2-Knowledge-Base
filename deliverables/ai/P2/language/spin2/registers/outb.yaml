@@ -2,8 +2,16 @@ register: "OUTB"
 type: register
 category: "I/O Registers"
 description: |
-  Output register B (pins 32-63)
+  Output register B (pins 32-63): bit 0 is P32. The state this cog drives on each pin whose DIRB bit in
+  this same cog is 1; writing OUTB alone does not drive a pin. The cogs' outputs are OR'd at the pins.
+  On a pin running a smart pin mode, the smart pin can take over the output and ignore OUTB.
+  P58-P63 serve the boot memory and host serial link, and on a P2-EC32MB module P40-P57 connect to the
+  PSRAM: change only the bits of your own pins, never write OUTB as a whole.
 examples:
-  - "OUTB := high_pin_states"
+  - "OUTB.[7..0] := led_pattern  ' write pins 32-39, leave pins 40-63 unchanged"
 address: "509"
 access: "read_write"
+related:
+  - language/spin2/registers/dirb.yaml
+  - language/spin2/registers/inb.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS (OUTB: output states for P63..P32), and SMART PINS (DIR and OUT are OR'd across cogs; some modes ignore OUT); EF-114 (a cog's OUT drives a pin only through its own DIR); P58-P63 boot use: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, p.6; P40-P57: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0, p.10"

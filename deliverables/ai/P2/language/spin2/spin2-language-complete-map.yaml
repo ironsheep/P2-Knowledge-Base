@@ -14,10 +14,10 @@ spin2_language_complete_map:
       directory: "language/spin2/keywords/"
       covers:
         - "Block Structure (CON, DAT, OBJ, PUB, PRI, VAR)"
-        - "Control Flow (IF, ELSE, CASE, REPEAT, etc.)"
-        - "Data Types (BYTE, WORD, LONG, BYTEFIT, WORDFIT, FVAR, FVARS)"
-        - "Built-in Functions (LOOKDOWN, LOOKUP variants)"
-        - "Special (FILE, ORG, FIT)"
+        - "Control Flow (IF, ELSE, CASE, CASE_FAST, REPEAT, etc.)"
+        - "Data Types (BYTE, WORD, LONG, BYTEFIT, WORDFIT, STRUCT)"
+        - "Built-in Functions (LOOKDOWN, LOOKUP variants, STRING)"
+        - "FILE"
 
     operators:
       directory: "language/spin2/operators/"
@@ -30,6 +30,7 @@ spin2_language_complete_map:
         - "Special (ternary, CORDIC, etc.)"
         - "Float variants (+. -. *. /. and the float comparisons)"
         - "Operators that share a PASM2 instruction's name (BMASK, DECOD, etc.)"
+        - "Structure pointers, FIELD and the ... line continuation"
         - "Precedence hierarchy"
 
     assembly_directives:
@@ -40,6 +41,7 @@ spin2_language_complete_map:
         - "FIT - Size constraint directive"
         - "RES - Space reservation"
         - "DITTO - Instruction repeat"
+        - "BYTE, WORD, LONG, FILE - Data in DAT and PASM code"
 
     registers:
       directory: "language/spin2/registers/"
@@ -62,17 +64,18 @@ spin2_language_complete_map:
     special_symbols:
       directory: "language/spin2/special-symbols/"
       covers:
-        - "Addressing symbols ($, $$, @, @@)"
-        - "Method access operators"
-        - "Number formatting symbols (%, %%)"
-        - "Case range operators (.., ...)"
+        - "Addressing symbols (@, @@, ^@, #, and $ and $$ as the current origin)"
+        - "Object member access (.)"
+        - "Number symbols ($ hexadecimal, % binary, _ digit separator)"
+        - "Range symbol (..)"
+        - "Post-clear and post-set (~, ~~) and the backtick of DEBUG displays"
 
     system_variables:
       directory: "language/spin2/system-variables/"
       covers:
         - "CLKFREQ - System clock frequency"
         - "CLKMODE - Clock configuration mode"
-        - "VARBASE - Variable base address"
+        - "VARBASE - Holds the object base pointer; @VARBASE is the VAR base address"
 
     methods:
       directory: "language/spin2/methods/"
@@ -114,6 +117,28 @@ spin2_language_complete_map:
       directory: "language/spin2/symbols/"
       covers:
         - "Built-in symbols and streamer symbols"
+
+    preprocessor:
+      directory: "language/spin2/preprocessor/"
+      covers:
+        - "#DEFINE, #UNDEF, #IFDEF, #IFNDEF, #ELSE, #ELSEIFDEF, #ELSEIFNDEF, #ENDIF, #INCLUDE, #ERROR, #WARN, #PRAGMA EXPORTDEF and symbols given to the compiler"
+
+    integration:
+      directory: "language/spin2/integration/"
+      covers:
+        - "Spin2 and PASM2 together: calling, starting cogs, shared memory and hub addresses"
+
+    idioms:
+      directory: "language/spin2/idioms/"
+      covers:
+        - "Short forms for bits, loops, pins, memory, cogs and delays"
+
+    patterns:
+      directory: "language/spin2/patterns/"
+      covers:
+        - "implementation/ - reusable building blocks"
+        - "structural/ - object and program structure"
+        - "applications/ - whole-application templates"
 
   other_locations:
     fundamentals:

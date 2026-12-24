@@ -5,13 +5,14 @@ component: Serial_Loader
 category: boot_system
 description: |
   Plain ASCII text-based serial boot loader with auto-baud detection supporting
-  9600 to 2 Mbaud. Provides terminal-friendly protocol for loading code and
+  9600 to 2 Mbaud at the boot clock (a Prop_Clk to a PLL clock raises the
+  minimum). Provides a terminal-friendly protocol for loading code and
   configuring the P2 chip via serial connection.
 
 boot_sequence:
   source:
     - "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11; Download Propeller Application, p.61; Prop_Hex (checksum response), p.63"
-    - "rom_listing_confirmation: Parallax Propeller 2 ROM Booter v33_01j, Serial done (serial_done)"
+    - "rom_listing_confirmation: Parallax Propeller 2 ROM Booter v33_01j, Serial done (serial_done: reset_pins, then jmp #0 when there is a program); the P60 check after a failed SPI load, _start_sdcard"
   see_pattern_table: architecture/boot-rom/boot-pattern-selection.yaml
 
   serial_triggered_when:
@@ -19,12 +20,13 @@ boot_sequence:
     - "P61=any, P60=any, P59=pull-up -- Program from serial within 60 s window; no flash or microSD card boot."
     - "P61=pull-up, P60=any, P59=float -- Program from serial within 100 ms or boot from flash."
     - "As the 60 s fallback window after a failed flash boot (P61=pull-up, P59=float) or a failed microSD boot (P60=pull-up, P59=float)."
+  sd_card_comes_first: "With a pull-up on P60 (a fitted microSD card supplies it) and P59 floating, and no program loaded from flash (P61 not pulled up, or the flash load failed), the ROM tries the microSD card boot before the 60 s serial window; serial follows only if the card boot fails. With P59 pulled down there is no serial window."
 
   serial_pins:
-    p63: "Serial in -- 'the Propeller 2 can be loaded via asynchronous serial stream into P63'"
-    p62: "Serial out -- \"The loader's response messages are sent back serially over P62 at the same baud rate that the sender used.\" P62 is normally driven continuously during the serial protocol, but will go into open-drain mode when either the INA or INB mask of a command is non-0 (for multiprogramming)."
+    p63: "Serial in: the loader receives on P63"
+    p62: "Serial out: responses are sent on P62 at the sender's baud rate. P62 is normally driven continuously during the serial protocol, but goes into open-drain mode when either the INA or INB mask of a command is non-0 (for multiprogramming)."
 
-  line_format: "8 data bits, no parity, 1 stop bit, 9,600 to 2,000,000 baud, asynchronous serial into P63. The start bit is low and the stop bit is high."
+  line_format: "8 data bits, no parity, 1 stop bit, 9,600 to 2,000,000 baud at the boot clock, asynchronous serial into P63. The start bit is low and the stop bit is high."
 
   timing:
     source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Download Propeller Application, p.61"
@@ -33,16 +35,16 @@ boot_sequence:
     long_window: "60 s -- the serial-primary window, and the fallback window after a failed flash or microSD boot."
 
   execution:
-    target: "On a valid checksum \"the booter will perform a COGINIT #0,#0 instruction to relaunch cog 0 (currently running the loader program) with the new program starting at $00000.  When invalid, the booter will wait for another command.\""
-    rom_listing_confirmation: "serial_done calls reset_pins, then 'if_z jmp #0' -- 'if SPI program, run it, else shut down'."
+    target: "After a load ended by '~', or by '?' with a valid checksum, the loader relaunches cog 0 (COGINIT #0,#0) with the new program starting at $00000. On an invalid checksum it waits for another command."
 
 auto_baud_detection:
   mechanism: "The loader automatically adapts to the sender's baud rate from every greater-than '>' character ($3E) it receives."
   initial_sequence: "The sender must send '> ' (greater-than, space; $3E, $20) before the first command, and then use '>' characters periodically throughout the data to keep the baud rate tightly calibrated to the internal RC oscillator the loader uses during the boot process. Received '>' characters are not passed to the command parser, so they can be placed anywhere."
 
   supported_rates:
-    minimum: "9600 baud"
+    minimum: "9600 baud at the boot clock (RCFAST). After a Prop_Clk to a faster clock f, about 7 × f / 22,756 baud"
     maximum: "2 Mbaud"
+    source: "Parallax Propeller 2 Documentation v35, SERIAL LOADING PROTOCOL; Parallax Propeller 2 ROM Booter v33_01j, autobaud_isr and limit ($58E4)"
 
 protocol_commands:
   source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Download Propeller Application (Serial Loading Protocol Commands), p.61; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SERIAL LOADING PROTOCOL"
@@ -61,10 +63,10 @@ protocol_commands:
     parameters:
       hubset_clock_setting: "The HUBSET ##$0xxxxxxx clock configuration value, in hex (see the clock configuration page)"
     purpose: "Update the clock source, as if HUBSET ##$0xxxxxxx were executed"
-    response: "A '.' immediately for a valid command; then the loader switches to the internal 20 MHz clock, sets the desired configuration (except mode), waits about 5 ms for the clock hardware to settle, and enables the desired clock mode. The sender should wait an additional 10 ms, then send '> ' to adjust the baud rate to the new clock configuration."
-    example: "Set PLL to 148.5 MHz: Sender: \"> Prop_Clk 0 0 0 0 19D28F8\"+CR / Loader: \".\" / Sender: (wait about 10 ms) / Sender: \"> Prop_Clk 0 0 0 0 19D28FB\"+CR / Loader: \".\". Return to the boot clock: \"> Prop_Clk 0 0 0 0 F0\"+CR / Loader: \".\""
+    response: "A '.' immediately for a valid command; then the loader switches to the internal 20 MHz clock, sets the desired configuration (except mode), waits about 5 ms for the clock hardware to settle, and enables the desired clock mode. The sender should wait an additional 10 ms, then send '> ' to adjust the baud rate to the new clock configuration. Send that '> ', and everything after it, at no less than about 7 × f / 22,756 baud, f being the new clock (about 45,700 baud at 148.5 MHz): at a slower rate the loader cannot calibrate and does not answer."
+    example: "Set PLL to 148.5 MHz: Sender: \"> Prop_Clk 0 0 0 0 19D28F8\"+CR / Loader: \".\" / Sender: (wait about 10 ms) / Sender: \"> Prop_Clk 0 0 0 0 19D28FB\"+CR / Loader: \".\". Return to the boot clock in two commands: first \"> Prop_Clk 0 0 0 0 19D28F8\"+CR / Loader: \".\" (the same mode word with %SS = %00), then, after the wait, \"> Prop_Clk 0 0 0 0 F0\"+CR / Loader: \".\". The loader applies a new word with %SS cleared at once, so F0 sent while on the PLL would drop %CC while leaving the PLL."
     initial_clock_command: "An initial 'Prop_Clk 0 0 0 0 F0' is not required: the clock circuit starts up in that mode."
-    note: "If an image is loaded after switching to a PLL clock mode different from the mode that image uses, the image may need to issue HUBSET #$F0 before switching to its clock mode; or use the same clock configuration as the image."
+    note: "If an image is loaded after switching to a PLL clock mode different from the mode that image uses, the image must first HUBSET the loader's mode word with %SS = %00 (for the example above, HUBSET ##$19D28F8), then set its own mode; or use the same clock configuration as the image."
 
   prop_hex:
     syntax: "Prop_Hex <INAmask> <INAdata> <INBmask> <INBdata> <hexdatabytes> ~ | ?"
@@ -81,6 +83,7 @@ protocol_commands:
       With a '?' terminator the loader sends '.' for a valid checksum (then runs
       the code) or '!' for an invalid one (then waits for another command).
     example: "Prop_Hex 0 0 0 0 FB F7 23 F6 FD FB 23 F6 25 26 80 FF 1F 80 66 FD F0 FF 9F FD ~"
+    example_note: "This test image makes all of P32-P63 outputs, including the boot pins P58-P63 (boot memory and host serial): use it only where that is acceptable. An image of your own drives only the pins it owns."
     example_program: |
       DAT
               org
@@ -183,7 +186,7 @@ terminal_software:
     - "No line-ending convention is required: TAB, LF, CR, SPACE and '=' are each whitespace, so PC, Mac and Unix new-line differences do not matter"
 
   terminal_software_named:
-    claim: "For the interactive mode (P2 Monitor / TAQOZ), the Datasheet names Parallax Serial Terminal, TeraTerm and RealTerm as serial terminal software, with character echo disabled."
+    claim: "For the interactive modes (P2 Monitor / TAQOZ), serial terminals such as Parallax Serial Terminal, TeraTerm and RealTerm work, with character echo disabled."
     source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, HOST COMMUNICATION, p.11"
 
 validation_format:
@@ -197,13 +200,13 @@ special_features:
   clock_switching: "The Prop_Clk command changes the clock setting before a program is loaded"
 
 related_components:
-  boot_rom: "Contains serial loader code"
-  smart_pins: "Used for UART communication"
-  hub_memory: "Destination for loaded code"
-  clock_system: "Can be configured via loader"
+  architecture/boot-rom/_index.yaml: "Index of the boot ROM files: boot order, flash and SD boot, Monitor, TAQOZ"
+  architecture/smart_pins.yaml: "Used for UART communication"
+  architecture/hub.yaml: "Destination for loaded code"
+  architecture/clock_system.yaml: "Can be configured via loader"
 
 see_also:
-  - "Parallax Propeller 2 ROM Booter v33_01j"
+  - architecture/boot-rom/boot-rom-contents.yaml
 
 related:
   - architecture/boot-rom/_index.yaml

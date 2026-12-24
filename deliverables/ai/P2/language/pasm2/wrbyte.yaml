@@ -14,8 +14,10 @@ flags_affected:
   C: No effect
   Z: No effect
 silicon_errata:
-  after_no_wait_rdfast: "In cog execution, started fewer than 16 clocks after a no-wait RDFAST (D[31]=1), WRBYTE can complete before its write lands; if a hub read follows at once, the write is lost or that read returns the previous hub read's long instead. Workaround: use the waiting RDFAST (D[31]=0), or start this WRBYTE at least 16 clocks after the no-wait RDFAST (e.g. WAITX #12 directly after it). Full account: language/pasm2/rdfast.yaml silicon_errata."
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.155; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RANDOM ACCESS INTERFACE (the S/#/PTRx operand forms); EF-086 and EF-088 (no-wait RDFAST then WRBYTE at byte offsets 0 to 3, cog execution, 200 MHz, tested conditions)"
+  after_no_wait_rdfast:
+    description: "In cog execution, started fewer than 16 clocks after a no-wait RDFAST (D[31]=1), WRBYTE can complete before its write lands; if a hub read or write follows, the write is lost, or a following read returns the previous hub read's long instead. Workaround: use the waiting RDFAST (D[31]=0), or start this WRBYTE at least 16 clocks after the no-wait RDFAST (e.g. WAITX #12 directly after it). Full account: language/pasm2/rdfast.yaml silicon_errata."
+    source: "EF-086, EF-088, EF-415"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.155; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RANDOM ACCESS INTERFACE (the S/#/PTRx operand forms)"
 documentation_level: enhanced
 syntax_variants:
 - WRBYTE {#}D,{#}S/P
@@ -24,13 +26,17 @@ category: Hub RAM
 oneliner: Write byte to hub RAM
 immediate_address_note:
   note: >-
-    The S/#/PTRx operand gives the hub address in one of five forms: a register
-    (address $000..$1FF) whose 20 LSBs are used as the hub address; an 8-bit immediate hub
-    address (#$00..$FF); a 20-bit immediate hub address (##$00000..$FFFFF, which
-    invokes AUGS); a PTR expression with a 5-bit scaled index (PTRx {[index5]});
-    or a PTR expression with a 20-bit unscaled index (PTRx {[##index20]}, which
-    invokes AUGS).
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (the five ways to express a hub address in the S/#/PTRx operand)"
+    The S/#/PTRx operand gives the hub byte address as: a register, whose low 20 bits
+    are the address; an 8-bit immediate (#$00..$FF); a 20-bit immediate
+    (##$00000..$FFFFF, which adds an AUGS); or a PTRx expression (ptr_expressions).
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (the S/#/PTRx operand forms)"
+ptr_expressions:
+  note: >-
+    PTRx is PTRA or PTRB. PTRx[index] writes at an offset (index -32..+31) without changing
+    PTRx. PTRx++ and PTRx-- use PTRx, then add or subtract; ++PTRx and --PTRx add or
+    subtract, then use the new value; these four take an optional [index] of 1..16. Index
+    and step count bytes. With ## (PTRx++[##n]) the index is a 20-bit byte count, unscaled.
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (PTRx expressions with and without AUGS; SCALE = 1 for RDBYTE/WRBYTE)"
 
 related:
   - language/pasm2/wrlong.yaml

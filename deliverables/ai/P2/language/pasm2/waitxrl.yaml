@@ -1,25 +1,22 @@
 instruction: WAITXRL
 syntax: WAITXRL {WC|WZ|WCZ}
-no_setq_behavior: "With no preceding SETQ, no timeout is armed, so the event always satisfies the wait first: the effect then clears the flag it names (WC: C, WZ: Z, WCZ: both C and Z; each carries the same timeout result). Using this instruction with WCZ and no SETQ therefore clears C and Z in one instruction; the instruction still waits for its event (and clears the event flag), so C and Z are cleared once the event has occurred."
+no_setq_behavior: "With no preceding SETQ no timeout is armed: the instruction waits until the event flag is set, however long that takes, and WC, WZ or WCZ then writes 0 to the flag it names."
 source: "EF-020 (the no-SETQ flag clear, run on WAITSEx; same mechanism here, not run on this instruction)"
 brief_description: Wait streamer rollover LUT
 category: Event
 description: >-
-  WAITXRL waits for a streamer-LUT-RAM-rollover event to occur (unless the event flag
-  is already set), then clears the event flag (unless it's being set again by the
-  event sensor) and resumes execution at the next instruction. Optionally, WAITXRL
-  can time-out if the streamer-LUT-RAM-rollover event doesn't occur soon enough;
-  setting C and/or Z flags and then resuming execution at the next instruction. To
-  set the optional timeout, insert a SETQ (with a future System Counter target value)
-  right before WAITXRL. The WC, WZ, or WCZ effect reports the outcome when a SETQ
-  timeout is specified: the C flag and/or Z flag is set (1) if a timeout
-  occurred before the event, or is cleared (0) if the event occurred before the timeout.
-  Without a SETQ no timeout is armed and the effect clears the named flags.
-  During a wait, the pipeline is stalled; no instructions execute and no interrupts
-  are processed in the cog until the wait condition ends. The streamer-LUT-RAM-rollover
-  event flag is set whenever location $1FF of the Lookup RAM is read by the streamer.
-  The streamer-LUT-RAM-rollover event flag is cleared upon cog start or upon execution
-  of POLLXRL, WAITXRL, JXRL, or JNXRL instructions.
+  WAITXRL waits until the streamer-LUT-RAM-rollover event flag is set (it returns at
+  once if the flag is already set), then clears the flag (unless the event sensor is
+  setting it again) and resumes with the next instruction. While it waits, this cog
+  executes no instructions and takes no interrupts.
+  For a timeout, put SETQ right before WAITXRL with the CT value at which to give up
+  (a future CT value, not a number of clocks to wait; for example GETCT plus the
+  number of clocks). With that SETQ and WC, WZ or WCZ, the named flag is 1 if the
+  timeout came first and 0 if the event came first.
+  The flag is set whenever location $1FF of the lookup RAM is read by the streamer.
+  It is cleared on cog start and by POLLXRL, WAITXRL, JXRL and JNXRL. XINIT, XZERO
+  and XCONT do not clear it: POLLXRL once to discard an old one. With the flag clear
+  and no streamer read of $1FF to come, a wait without SETQ does not end.
 result: Waits for the streamer-LUT-RAM-rollover event, clears the flag, and resumes. With a prior SETQ and the WC, WZ or WCZ effect, C and/or Z are set if the timeout occurred before the event.
 parameters:
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -49,10 +46,10 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Wait for and clear streamer-LUT-RAM-rollover event flag
 related:
-- XINIT
-- XZERO
-- XCONT
-- POLLXRL
-- JXRL
-- JNXRL
+- language/pasm2/xinit.yaml
+- language/pasm2/xzero.yaml
+- language/pasm2/xcont.yaml
+- language/pasm2/pollxrl.yaml
+- language/pasm2/jxrl.yaml
+- language/pasm2/jnxrl.yaml
 - architecture/event_system.yaml

@@ -7,13 +7,10 @@ title: "PNut-TS Compiler Usage Guide"
 description: "Guide for using pnut-ts and pnut-term-ts to compile and download P2 Spin2/PASM2 code"
 
 overview: |
-  The P2 Spin2/PASM2 compiler (pnut-ts) and terminal/downloader (pnut-term-ts) are
-  available for validating and compiling P2 code. These tools enable:
-  - Validating code snippets in documentation
-  - Generating binary and listing files
-  - Downloading compiled code to P2 hardware
-  - Debugging compilation issues
-  - Ensuring examples are syntactically correct
+  pnut-ts is a command-line P2 Spin2/PASM2 compiler; pnut-term-ts is the matching
+  terminal/downloader. Compile every piece of P2 code you write with pnut-ts when
+  it is installed. A clean compile shows the code is legal, not that it behaves
+  as intended.
 
 pnut-ts:
   description: "P2 Spin2/PASM2 compiler"
@@ -24,36 +21,50 @@ pnut-ts:
     - command: "pnut-ts -l filename.spin2"
       description: "Compile with listing file (.lst)"
     - command: "pnut-ts -d filename.spin2"
-      description: "Compile with DEBUG enabled - activates all DEBUG() statements in code"
+      description: "Compile with DEBUG - without -d, DEBUG() statements are ignored"
     - command: "pnut-ts -d -l filename.spin2"
-      description: "Compile with DEBUG enabled and generate listing file"
+      description: "Compile with DEBUG and generate a listing file"
     - command: "pnut-ts -q filename.spin2"
-      description: "Quiet mode (suppress banner and non-error text)"
+      description: "Quiet mode (suppress the banner)"
 
   common_options:
-    - option: "-l, --list"
-      description: "Generate listing files (.lst) from compilation"
-    - option: "-v, --verbose"
-      description: "Output verbose messages"
-    - option: "-q, --quiet"
-      description: "Quiet mode (suppress banner and non-error text)"
-    - option: "-o, --output <name>"
-      description: "Specify output file basename"
     - option: "-d, --debug"
       description: "Compile with DEBUG"
+    - option: "-l, --list"
+      description: "Generate listing files (.lst) from compilation"
+    - option: "-m, --map"
+      description: "Generate memory map file (.map) from compilation"
+    - option: "-q, --quiet"
+      description: "Quiet mode (suppress the banner)"
+    - option: "-v, --verbose"
+      description: "Output verbose messages"
+    - option: "-o, --output <name>"
+      description: "Specify output filename, used as given (no .bin is added)"
+    - option: "-a, --altbin"
+      description: "Use alternate .binary name vs. .bin"
     - option: "-F, --flashfile"
       description: "Generate FLASH image file (.flash) suitable for writing to flash chip"
+    - option: "-O, --obj"
+      description: "Generate object files (.obj) from compilation"
+    - option: "-i, --intermediate"
+      description: "Generate *__pre.spin2 after preprocessing"
     - option: "-D, --Define <symbol...>"
       description: "Define (add) preprocessor symbol(s)"
+    - option: "-U, --Undefine <symbol...>"
+      description: "Undefine (remove) preprocessor symbol(s)"
     - option: "-I, --Include <dir...>"
       description: "Add preprocessor include directories"
+    - option: "-C, --cache"
+      description: "Enable object compilation cache (see also --cache-dir, --cache-clear, --cache-verify)"
+    - option: "-V, --version"
+      description: "Output the version number"
     - note: "Run pnut-ts --help for the complete option list; the compiler's own help is the authority."
 
   validation_workflow:
     step1_validate:
-      description: "Validate documentation code snippet"
+      description: "Check that a code snippet compiles"
       example: |
-        # Save the snippet in test.spin2, then compile it to check syntax
+        # Save the snippet in test.spin2; add -d if it contains DEBUG()
         pnut-ts -q test.spin2
 
     step2_listing:
@@ -63,37 +74,29 @@ pnut-ts:
         cat example.lst    # View compiled output
 
     step3_includes:
-      description: "Check include paths"
+      description: "Add an include directory"
       example: |
         pnut-ts -I /path/to/includes main.spin2
 
-  error_messages: "The compiler's error wording is its own and changes between releases; read the message pnut-ts prints rather than matching on a remembered string."
+  error_messages: "Read the message pnut-ts prints rather than matching on a remembered string."
 
 pnut-term-ts:
   description: "P2 terminal and downloader"
-  usage: "Run pnut-term-ts --help for its options and defaults; they are not reproduced here."
+  usage: "Run pnut-term-ts --help for its options and defaults."
 
   workflow:
     description: "Typical compile-download-debug workflow"
     example: |
-      # Compile the code
-      pnut-ts -l myprogram.spin2
+      # Compile the code (-d so DEBUG() output is produced)
+      pnut-ts -d myprogram.spin2
 
       # Then download myprogram.bin and open the terminal with pnut-term-ts
       # (its options: pnut-term-ts --help)
 
 best_practices:
-  - "Always validate code with pnut-ts -q before including in documentation"
-  - "Use listing files (-l) to verify instruction encodings when documenting opcodes"
-  - "Use quiet mode (-q) for automated validation scripts"
-  - "Check exit code ($?) to determine compilation success in scripts"
-
-platform_compatibility:
-  - "Multi-platform: macOS, Linux, Windows"
-  - "Command-line based (no GUI required)"
-  - "Suitable for CI/CD pipelines"
-  - "Fast enough for real-time validation"
+  - "Use listing files (-l) to check instruction encodings"
+  - "In scripts, check the exit code ($?) to determine compilation success"
 
 related:
-  - p2kbGuidePasm2GettingStarted
-  - p2kbGuideSpin2GettingStarted
+  - guides/pasm2-getting-started.yaml
+  - guides/spin2-getting-started.yaml

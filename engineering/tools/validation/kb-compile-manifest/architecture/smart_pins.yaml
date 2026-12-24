@@ -89,16 +89,12 @@ blocks:
     compile: not-code
     reason: "short usage phrase (English, e.g. \"Mode-specific configuration\"), not code"
   - at: in_flag.event_driven_waiting.example
-    fp: "1619436a869030a2"
+    fp: "c3293c1d4595d96c"
     compile: fragment
     wrap: pasm2-dat
     assumes: [pin=con, result]
-  - at: live_update_behavior.principle
-    fp: "46eeb8ac224bf110"
-    compile: not-code
-    reason: "English explanation of WRPIN / DIR behaviour (prose), not code"
   - at: critical_requirements.reset_before_configure.correct_sequence.note
-    fp: "81fddaa958c7446b"
+    fp: "a7e0a4a1fae200e7"
     compile: not-code
     reason: "prose note on configuration order; names instructions, contains no code"
   - at: x_y_z_registers.mode_register.usage
@@ -109,3 +105,7 @@ blocks:
     fp: "d974b1ce79468dc1"
     compile: not-code
     reason: "prose description, not code"
+  - at: description
+    fp: "c159ccb441511f6e"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

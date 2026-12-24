@@ -2,31 +2,24 @@ name: Struct Bitfields
 type: concept
 category: Data Types
 
-requires_version: "Spin2_v45"
-version_directive: "{Spin2_v45}"
-
-introduced_in: "v54"
+requires_version: "Spin2_v54"
+version_directive: "{Spin2_v54}"
 
 description: |
   A STRUCT member of type BYTE, WORD, or LONG may carry one or more named
-  bitfields. Each bitfield is introduced by a dot, specifies either a single
-  bit or an inclusive bit range, and is referenced at use-site with the
-  syntax struct_var.member.bitfield (named form) or struct_var.bitfield
-  (nameless form).
+  bitfields. Each bitfield is introduced by a dot and specifies either a
+  single bit or an inclusive bit range.
 
   Two declaration forms exist:
-    - Named form:     STRUCT s(LONG flags.ready[0].mode[3..2])
-    - Nameless form:  STRUCT s(LONG.ready[0].mode[3..2])
+    - Named form:     STRUCT s(LONG flags.ready[0].mode[3..2])  accessed as s_var.flags.ready
+    - Nameless form:  STRUCT s(LONG.ready[0].mode[3..2])        accessed as s_var.ready
 
-  The nameless form declares the struct with exactly one unnamed
-  BYTE/WORD/LONG member as its sole content, letting the struct name itself
-  refer to the backing value. This is primarily useful as a container for
-  named bitfields when only one backing value is needed.
+  The nameless form has exactly one unnamed BYTE/WORD/LONG member. The
+  structure variable's own name is then the whole backing value.
 
-  STRUCT itself still requires {Spin2_v45}. The v54 bitfield syntax parses
-  unconditionally in v54 — there is no level54_symbols table — but authors
-  SHOULD include {Spin2_v54} as a declaration of intent when using these
-  features.
+  Put {Spin2_v54} before the first code line: bitfields were added in v54. PNut-TS
+  also accepts them under {Spin2_v45}, so it does not tell you when the directive
+  is too low.
 
 syntax_forms:
   named_member_bitfield:
@@ -43,7 +36,7 @@ bitfield_specification:
   - form: "[N]"
     meaning: "Single-bit bitfield at bit N"
   - form: "[upper..lower]"
-    meaning: "Multi-bit bitfield spanning bits upper down to lower, inclusive"
+    meaning: "Multi-bit bitfield spanning bits upper down to lower, inclusive. Write ranges this way: PNut-TS refuses ADDBITS here"
 
 member_type_boundaries:
   - member_type: "BYTE"
@@ -56,24 +49,32 @@ member_type_boundaries:
 nameless_member_constraints:
   - "Must be the first and only member of the struct"
   - "Type must be BYTE, WORD, or LONG — not STRUCT"
-  - "No instance-count [N] is permitted on a nameless member"
-  - "Bitfield chains are fully supported"
+  - "No instance-count [N] is permitted on a nameless member; declare an array of the structure instead (io_t ports[4], then ports[i].ready)"
 
 chaining_rules:
-  - "Multiple bitfields may chain on one member: LONG flags.a[0].b[1].c[7..4]"
-  - "A single member may mix single-bit and multi-bit bitfields"
-  - "Bitfields may overlap (no disjointness check is performed)"
+  - "Multiple bitfields may chain on one member, single bits and ranges mixed: LONG flags.a[0].b[1].c[7..4]"
+  - "The compiler does not report overlapping bitfields: check the bit numbers yourself"
   - "Bitfields can only be declared on BYTE, WORD, or LONG members — applying .bitfield[...] to a STRUCT-typed member is an error"
+  - "On an array member the bitfields apply to every element: LONG flags[4].ready[0] is accessed as s_var.flags[i].ready"
 
-preserved_operations:
-  - "Whole-member assignment (pin.flags := value) continues to work unchanged"
-  - "Whole-struct assignment (pin := other_pin) continues to work unchanged"
-  - "Whole-struct zero (pin~) and set-all (pin~~) continue to work unchanged"
+whole_value_operations:
+  named_form: "pin.flags := value writes the whole member. The structure takes the usual operators: pin := other_pin, pin :=: other_pin, pin == other_pin, pin <> other_pin, pin~, pin~~"
+  nameless_form: "The variable name alone is the backing BYTE/WORD/LONG: io := 0, x := io, io |= 1, io == other_io, io <> other_io, io~ and io~~ all compile. Swap (io :=: other_io) does not compile (PNut-TS); write io, other_io := other_io, io"
 
 bitfield_access_semantics: |
-  Bitfield access is a setup_bfield-style access — it can be read, written,
-  or used as the target of :=, ++, --, and compound-assign operators. Same
-  semantics as plain variable bitfields in earlier Spin2 versions.
+  A bitfield can be read, written, and used with ++, --, ~, ~~ and the
+  compound-assign operators. It reads as an unsigned value, and a write keeps
+  only the low bits that fit the field. A single bit reads 0 or 1, not TRUE (-1):
+  write IF io.ready, not IF io.ready == TRUE.
+
+  A bitfield write reads the whole backing BYTE/WORD/LONG, changes the field and
+  writes the whole value back. When cogs share the variable:
+    - a cog writing one field can undo another cog's write to a different field
+      of the same backing value, so let one cog write it or guard it with a lock;
+    - a reader can see some fields new and others old. To publish several fields
+      together, fill a local nameless LONG structure and copy it to the shared
+      one with a single assignment; the reader copies it out the same way. The
+      shared structure must be long-aligned: put ALIGNL on the line before it.
 
 examples:
   - code: |
@@ -116,9 +117,21 @@ examples:
   - code: |
       {Spin2_v54}
       CON
-        STRUCT named_t(LONG flags.ready[0])        ' access:  named_var.flags.ready
-        STRUCT nameless_t(LONG.ready[0])           ' access:  nameless_var.ready
-    description: "Contrast: named vs nameless member access path"
+        STRUCT cmd_t(LONG.opcode[7..0].arg[23..8].seq[31..24])
+
+      VAR
+        ALIGNL                             ' a long that is not aligned can be read half old, half new
+        cmd_t shared
+
+      PUB publish(op, value, count) | cmd_t c
+        c.opcode := op                     ' fill a private copy
+        c.arg := value
+        c.seq := count
+        shared := c                        ' one assignment publishes all three fields
+
+      PUB snapshot() : cmd_t c
+        c := shared                        ' one assignment reads all three fields
+    description: "Passing several fields to another cog as one LONG"
 
   - code: |
       {Spin2_v54}
@@ -154,58 +167,22 @@ errors:
     condition: "Single bit >= 8/16/32, or upper bit of range >= boundary"
   - error: "Lower bit number cannot exceed upper bit number"
     condition: "lower > upper in [upper..lower]"
-
-interpreter_implementation:
-  description: "V54 struct bitfields reuse the existing bitfield-setup code path that was introduced for plain variable bitfields. No new interpreter mechanism is required."
-  setup_paths_reused:
-    - description: "Single-bit bitfield at bit N (0..31): handled by the same setup path used for plain `var.[N]` bitfield access"
-    - description: "Multi-bit bitfield: handled by the same setup path used for plain `var.[upper..lower]` bitfield access"
-
-version_directive_guidance:
-  enforcement: "Not enforced by PNut v54"
-  rationale: |
-    spin2_version is 54, so {Spin2_v54} is a legal directive, but no
-    level54_symbols table was added — the new STRUCT syntax parses
-    unconditionally.
-  recommendation: "Authors should include {Spin2_v54} as a declaration of intent, even though compilation will succeed without it."
-  minimum_compiler: "v54"
+  - error: "Variable needs an operator"
+    condition: ":=: between two nameless structures, two members or two bitfields"
+  - error: "@ is not allowed for bitfields, use ^@ to get field pointer"
+    condition: "@pin.flags.mode; write ^@pin.flags.mode and access it with FIELD[pointer]"
 
 comparison_with_field_operator:
-  description: |
-    Struct bitfields (v54) and the FIELD operator both provide named/indexed
-    access to bit slices, but they serve different use cases.
   struct_bitfields:
-    use_when:
-      - "Named single slices of one backing byte/word/long"
-      - "Hardware register wrappers (each field has a well-known name)"
-      - "Packed status words with fixed layout"
-      - "C-style bitfield types where only one backing value is needed"
-    compile_time: "Bit layout is fixed at compile time"
-    storage: "One backing byte/word/long"
+    use_when: "Fixed, named bit positions in one BYTE/WORD/LONG, such as a packed status word"
     access_syntax: "struct_var.member.bitfield or struct_var.bitfield"
   field_operator:
-    use_when:
-      - "Arrays of many small values (flag arrays, state machine states, ID tables)"
-      - "Runtime indexing across a packed storage region"
-      - "Memory-efficient storage of hundreds/thousands of small values"
-    runtime: "Bit width is encoded in a field pointer; index selects slot"
-    storage: "Backing region of arbitrary size"
+    use_when: "An array of many equal-width small values, indexed at run time"
     access_syntax: "FIELD[fieldPtr][index]"
 
-use_cases:
-  - "Hardware register wrappers — model memory-mapped control/status registers as structs with named bitfields"
-  - "Packed status words — give readable names to bits of a flags byte/word/long"
-  - "C-style bitfield types — emulate C struct { unsigned x:3; unsigned y:5; }"
-  - "Protocol header fields — decode packed protocol headers by bit-range"
-
 notes:
-  - "STRUCT itself requires {Spin2_v45} or later at start of source file"
-  - "v54 bitfield syntax is not enforced by a version directive, but {Spin2_v54} is recommended as declaration of intent"
-  - "Bitfields can chain indefinitely on one member, and may overlap"
-  - "Whole-member and whole-struct assignment are preserved"
-  - "Bitfield access reuses the existing variable-bitfield setup paths — zero runtime overhead vs plain variable bitfields"
   - "SIZEOF(nameless_struct_t) returns the size of the backing member type (1 for BYTE, 2 for WORD, 4 for LONG)"
-  - "OFFSETOF(nameless_t.bitfield) returns 0 — a nameless member occupies offset 0 of its struct"
+  - "OFFSETOF (needs {Spin2_v53}) takes a STRUCT name, not a structure variable, and no bitfield name: OFFSETOF(named_t.flags) compiles; OFFSETOF(named_t.flags.ready) and OFFSETOF(nameless_t.ready) do not. OFFSETOF(nameless_t) is 0"
 
 related:
   - language/spin2/keywords/STRUCT.yaml
@@ -217,4 +194,6 @@ related:
   - language/spin2/operators/FIELD.yaml
   - language/spin2/idioms/bit-manipulation.yaml
 
-oneliner: "Named bitfields on BYTE/WORD/LONG struct members, with optional nameless single-member form (introduced in v54)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, version history (v45, v53, v54), Field Pointers and Data Structures; unsigned read, truncating write and read-modify-write of the backing value: Parallax Spin2 Interpreter v55 (rdf, wrf); publishing with one store: EF-037; a long that crosses a long boundary can be read in two parts: EF-389, EF-417; directive: CP-082; accepted and refused forms, error texts: PNut-TS v1.55.13"
+
+oneliner: "Named bitfields on BYTE/WORD/LONG struct members, with optional nameless single-member form (requires Spin2_v54)"

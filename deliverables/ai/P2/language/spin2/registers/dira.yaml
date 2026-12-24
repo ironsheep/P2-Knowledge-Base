@@ -2,8 +2,17 @@ register: "DIRA"
 type: register
 category: "I/O Registers"
 description: |
-  Direction register A (pins 0-31)
+  Direction register A (pins 0-31): a 1 bit lets this cog drive that pin from its OUTA bit; a 0 bit
+  means this cog does not drive it. Each cog has its own DIRA and the cogs' bits are OR'd at the pins,
+  so clearing a bit here does not release a pin another cog is driving. On a pin running a smart pin
+  mode, the DIR bit instead holds the smart pin in reset (0) or enables it (1). Change only the bits
+  of pins you own.
 examples:
-  - "DIRA := %11111111  ' Set pins 0-7 as outputs"
+  - "DIRA.[7..0] := %1111_1111  ' Set pins 0-7 as outputs, leave pins 8-31 unchanged"
 address: "506"
 access: "read_write"
+related:
+  - language/spin2/registers/outa.yaml
+  - language/spin2/registers/ina.yaml
+  - architecture/system-registers/dira-dirb-registers.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS (DIRA: output enables for P31..P0), and SMART PINS (DIR and OUT are OR'd across cogs; DIR resets the smart pin); EF-114 (a cog's OUT drives a pin only through its own DIR)"

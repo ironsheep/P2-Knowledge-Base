@@ -136,7 +136,7 @@ smart_pin_modes:
     async_tx:
       mode: "P_ASYNC_TX"
       x_param: "X[31:16] clocks in a bit period (X[15:10] fractional clocks when X[31:26] is zero); X[4:0] number of bits minus 1"
-      y_param: "Output word"
+      y_param: "Output word. A WYPIN while a word is still waiting in the single-stage buffer replaces it, and the waiting word is never sent; before the next word, wait for IN, which rises when a word leaves the buffer. IN takes two clocks to drop after a WYPIN, so put one instruction (e.g. NOP) between the WYPIN and the first TESTP"
       example: |
         WRPIN ##P_ASYNC_TX | P_OE, #pin
         WXPIN baud_timing, #pin
@@ -155,6 +155,7 @@ smart_pin_modes:
           TESTP #pin WC
           IF_NC JMP #.wait
         RDPIN char, #pin
+        SHR   char, #32-8       ' 8-bit word, right-justified
     
     spi_modes:
       transition_clock:
@@ -216,19 +217,23 @@ smart_pin_modes:
 
     time_states:
       mode: "P_HIGH_TICKS"
-      x_param: "Not documented: use of X in this mode"
+      x_param: "None: %10001 has no X parameter (the mode uses only Z, IN and the reset state); no WXPIN is needed"
       result: "Upon each high-to-low transition, the previous high duration in clock cycles (limited to $80000000)"
 
     quadrature_decoder:
       mode: "P_QUADRATURE"
       description: "A/B-input quadrature encoder"
       code: |
-        wrpin   ##P_QUADRATURE, encoder_pin_a
-        wxpin   #0, encoder_pin_a        ' period 0: continuous count
-        dirh    encoder_pin_a
-        rdpin   position, encoder_pin_a  ' Get count
-        dirl    encoder_pin_a            ' pulse DIR low to zero the count
-        dirh    encoder_pin_a
+        CON
+          encoder_pin_a = 32               ' A input; the B input is the next pin
+
+        DAT     org
+                wrpin   ##P_QUADRATURE | P_PLUS1_B, #encoder_pin_a
+                wxpin   #0, #encoder_pin_a        ' period 0: continuous count
+                dirh    #encoder_pin_a
+                rdpin   position, #encoder_pin_a  ' get the count
+                dirl    #encoder_pin_a            ' pulse DIR low to zero the count
+                dirh    #encoder_pin_a
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01011 quadrature encoder: X period, zero for continuous, zeroed by pulsing DIR low; %01110 count A-input positive edges; %10001 time A-input high states; %10011 for X periods, count time); symbols: Parallax Propeller 2 Spin2 Language Documentation v55"
 
   adc_modes:
@@ -243,13 +248,13 @@ smart_pin_modes:
       mode: "P_REPOSITORY"
       description: "Long repository: WXPIN writes the long and RDPIN/RQPIN can read it. When active (DIR=1), WXPIN updates the long and raises IN; during reset WXPIN is ignored."
       code: |
-        ' COG A writes
+        ' COG A sets up and writes, and keeps DIR high while others read
         wrpin   ##P_REPOSITORY, repo_pin
         dirh    repo_pin
         wxpin   data_value, repo_pin
 
-        ' COG B reads
-        rdpin   received, repo_pin
+        ' Any cog reads; RQPIN lets several cogs read at once
+        rqpin   received, repo_pin
       source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00001..%00011 and not DAC_MODE = long repository)"
 
 common_patterns:
@@ -261,10 +266,17 @@ common_patterns:
       wxpin   #1, #spi_ck              ' timebase = 1 clock per transition
       drvl    #spi_ck                  ' enable smart pin
 
-      ' Then start the clock and the streamer to move the actual data
+      ' After the flash has its command and address, set the streamer rate and
+      ' the hub destination
+      setxfrq ##$4000_0000             ' streamer rate clk/2
+      wrfast  #0, ##buffer             ' the streamer writes the bytes to hub
+
+      ' Then start the clock and the streamer to move the actual data.
+      ' x = 2 * number of bits; wmode holds the number of bits in D[15:0]
       wypin   x, #spi_ck               ' start spi_ck transitions
       waitx   #3                       ' align spi_ck transitions with sampling
       xinit   wmode, #0                ' start inputting bits to hub via streamer
+      waitxfi                          ' wait for the streamer to finish
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Read in remaining application longs (the smart-pin setup and the .block loop)"
 
 coordination:
@@ -285,7 +297,11 @@ coordination:
       The flash loader pairs a P_TRANSITION smart pin (clock) with the streamer
       (data) for SPI-style synchronous I/O using SETXFRQ $4000_0000 (clk/2 NCO
       value for the streamer) and WXPIN 1 (timebase of 1 clock per transition).
-      Not documented: the streamer/SCK pairing for any other SCK rate.
+      For an SCK transition every X clocks (WXPIN X on the %00101 pin) the bit
+      period is 2X clocks, so the streamer takes SETXFRQ $8000_0000 / (2X),
+      incremented when the division has a remainder (X = 1 gives the flash
+      loader's $4000_0000). The alignment pad at other rates is not portable
+      (alignment_pad).
     worked_examples: |
       ' the flash loader's setting
       setxfrq ##$4000_0000     ' streamer rate clk/2
@@ -305,17 +321,17 @@ coordination:
       xinit   input_streamer_mode, #0      ' streamer begins sampling
       waitxfi
     rate_dependence: |
-      The flash loader uses the 3-clock pad at one rate only, the SCK
-      timebase and streamer NCO in bit_edge_lockstep above: a WXPIN of 1
-      with an NCO value of $4000_0000. Not documented: the pad for any
-      other timebase or NCO setting.
+      The flash loader's 3-clock pad goes with a WXPIN of 1, an NCO value of
+      $4000_0000 and the boot RC clock (20 MHz+) the loader runs on. At another
+      SCK rate or system clock, find the pad: read data whose content is known
+      at each candidate pad and use one that reads it right. (The write side
+      has its own pad behaviour: write_side.)
     write_side: |
-      In the external implementation tested (one board, one host), with the
-      streamer driving a P_SYNC_TX MOSI against a P_TRANSITION SCK (hp = SCK
-      half-period in sysclks), a write pad of 4 is safe at hp = 7 and loses at
-      hp = 5. At a losing pad, whole sectors are written corrupt with no error or
-      status bit.
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Read in remaining application longs (.block: waitx #3 'align spi_ck transitions with spi_do sampling'); write_side: XF-001 (one board, one host implementation; the pad 4 at hp = 7 and hp = 5 values and the silent corruption only)"
+      With the streamer driving a P_SYNC_TX MOSI against a P_TRANSITION SCK,
+      the write pad depends on the rate too: find it for each rate by writing
+      known data and reading it back. At a losing pad, whole sectors are written
+      corrupt with no error or status bit.
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Read in remaining application longs (.block: waitx #3 'align spi_ck transitions with spi_do sampling'; the loader issues no HUBSET before this read); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), clock sources (RCFAST, 20 MHz+, used on boot-up); write_side: XF-001 (one board, one host implementation; the rate dependence and the silent corruption)"
 
   multi_pin_sync:
     - "Smart pin modes should be selected and configured only while DIR is low; once DIR is raised the pin starts in the configured mode"

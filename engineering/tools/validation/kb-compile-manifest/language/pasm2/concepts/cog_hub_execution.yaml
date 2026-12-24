@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: dynamic_overlay_system.debug_overlay_implementation.architecture
-    fp: "320c4a49057677c3"
+    fp: "b4293410b1f17b7a"
     compile: fragment
     wrap: pasm2-dat
     assumes: [dbg_addr, bp_handler, debugger, overlay_begin, overlay_end=con:16]
@@ -23,22 +23,22 @@ blocks:
     wrap: pasm2-dat
     assumes: [a, b, c, d, e]
   - at: performance_comparison.timing_critical.hubexec
-    fp: "aa7c64c89950851c"
+    fp: "52329c52376753b6"
     compile: fragment
     wrap: pasm2-dat
     assumes: [count, a, b, c, d, e]
   - at: performance_comparison.memory_intensive.cogexec
-    fp: "c956573166137879"
+    fp: "0ce7917a9e78e1b1"
     compile: fragment
     wrap: pasm2-dat
     assumes: [value, ptr]
   - at: performance_comparison.memory_intensive.hubexec
-    fp: "8941e3ce30e8afa7"
+    fp: "b45bba7e38a88b71"
     compile: fragment
     wrap: pasm2-dat
     assumes: [value, ptr]
   - at: code_organization.hybrid_approach.example
-    fp: "05455ba73b9da99a"
+    fp: "baefef78593cc71c"
     compile: fragment
     wrap: spin2-top
     assumes: [load_critical_code, data, sum, peak, valley]
@@ -48,22 +48,22 @@ blocks:
     wrap: pasm2-dat
     assumes: [cog_code, parameters]
   - at: loading_strategies.dynamic_load.code
-    fp: "b13c13494b8fb7b1"
+    fp: "7ce2311799645ee3"
     compile: fragment
     wrap: pasm2-dat
     assumes: [cog_start, cog_end=con:16]
   - at: loading_strategies.overlay_system.code
-    fp: "20d8c37129d16f42"
+    fp: "58a1918e6462b785"
     compile: fragment
     wrap: pasm2-dat
     assumes: [overlay1, overlay2]
   - at: loading_strategies.demand_paging.code
-    fp: "1354a65193aaaaf3"
+    fp: "f361aafbf74de28b"
     compile: fragment
     wrap: pasm2-dat
     assumes: [loaded_func, requested_func, load_function, function_base]
   - at: common_mistakes[0].wrong
-    fp: "cb34b913c525a25c"
+    fp: "9e61db80a4a94a43"
     compile: fragment
     wrap: pasm2-dat
   - at: common_mistakes[0].right
@@ -80,14 +80,10 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: common_mistakes[2].wrong
-    fp: "f5afbc08a293e37f"
+    fp: "156f4b5b2b3dfb58"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: common_mistakes[3].wrong
     fp: "066c7d4163c1dab9"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
-  - at: fifo_behavior.summary
-    fp: "a5eaa3aa09a60047"
-    compile: not-code
-    reason: "English prose description, not code"

@@ -31,6 +31,6 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Compare two signed values
 related:
-- CMP
-- CMPX
-- CMPSX
+- language/pasm2/cmp.yaml
+- language/pasm2/cmpx.yaml
+- language/pasm2/cmpsx.yaml

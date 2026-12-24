@@ -15,7 +15,7 @@ detailed_description:
     Base period = X[15:0] system clocks
     Frame period = X[31:16] × base period  
     PWM period = 2 × frame period (due to up-down counting)
-    IN flag raised when Y captured at frame start
+    Y captured and IN raised once per PWM period (every two frame periods)
 
 registers:
   x_register:
@@ -23,13 +23,11 @@ registers:
     bits_31_16: "Frame period in base periods (a zero acts as 65,536)"
     source: "EF-100"
   y_register:  
-    bits_15_0: "PWM output value, captured at each frame start; it should range from zero to the frame period (the value specified in X[31:16])"
-    bits_31_16: "Not documented: a role for Y[31:16]"
-  z_register:
-    function: "Not documented: a Z (RDPIN/RQPIN) result for this mode"
+    bits_15_0: "PWM output value, captured once per PWM period (two frame periods); it should range from zero to the frame period (the value specified in X[31:16])"
+    bits_31_16: "Only Y[15:0] is used; Y[31:16] has no role; write it 0."
 
 flags:
-  in_flag: "Raised when Y[15:0] captured at frame start"
+  in_flag: "Raised when Y[15:0] is captured, once per PWM period (two frame periods)"
   out_signal: "Overridden by PWM output"
 
 code_examples:
@@ -74,10 +72,12 @@ configuration_constants:
     - "P_HIGH_15K / P_LOW_15K - Reduce drive strength"
 
 notes:
-  - "Output always starts low during reset (DIR=0)"
-  - "Y=0 produces constant low output"  
+  - "Output always starts low during reset (DIR=0). With P_OE and P_INVERT_OUTPUT the pin is therefore driven high in reset: before DIRH, after DIRL and after the cog stops"
+  - "Y=0 produces constant low output, except with a frame count of 0 (acts as 65,536): then, at base period 1, the pin gives a 1-clock high at the start and a 2-clock high every 131,072 clocks"
   - "Y=frame period value produces constant high"
   - "After WRPIN/WXPIN/WYPIN, IN takes two clocks to drop before it can be polled again"
 
 sources:
   - "operation, timing, registers, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01000 PWM triangle) and SMART PINS (IN acknowledgement)"
+  - "notes (Y=0 with a frame count of 0): EF-396"
+  - "notes (inverted output in reset): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), PIN CONFIGURATION MODES (%TT x1 = output enabled, regardless of DIR); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode table (O = 1: inverted), p.24"

@@ -8,9 +8,9 @@ description: |
   Preprocessor symbols and include paths can be configured from the command line,
   allowing the same source code to be compiled with different configurations
   without modifying source files. Options available:
-  - -D: Define a symbol (as if #DEFINE appeared at file start). Both compilers.
+  - -D: Define a symbol in every file of the compilation, presence only. Both compilers.
   - -U: Block a #PRAGMA EXPORTDEF of that symbol. PNut-TS only.
-  - -I: Add directories to the #INCLUDE search path. PNut-TS only.
+  - -I: Add directories to the search path for #INCLUDE and OBJ files. PNut-TS only.
   Available in PNut/pnut-ts v48 and later compilers.
 
   A command-line symbol is DEFINED ONLY -- it carries no value. There is no
@@ -35,7 +35,7 @@ command_line_options:
   - option: "-I"
     purpose: "Add include directory"
     syntax: "-I path"
-    description: "PNut-TS only. Adds directory to search path for #INCLUDE files"
+    description: "PNut-TS only. Adds directory to search path for #INCLUDE files and for the files named in OBJ and DAT sections. A relative path is taken from the current working directory, not from the source file"
 
 syntax:
   define_symbol: "-D symbol"
@@ -43,7 +43,7 @@ syntax:
   include_path: "-I path"
 
 command_line:
-  pnut: "pnut -D DEBUG_MODE -D BOARD_P2EDGE myprogram.spin2"
+  pnut: "pnut myprogram -D DEBUG_MODE -D BOARD_P2EDGE"
   pnut-ts: "pnut-ts -D DEBUG_MODE -D BOARD_P2EDGE myprogram.spin2"
   with_export_block: "pnut-ts -U USE_PSRAM source.spin2"
   with_include: "pnut-ts -I ./includes -I ./drivers source.spin2"
@@ -58,7 +58,7 @@ parameters:
     description: "Directory path for -I include search"
 
 limits:
-  max_symbols: 16          # PNut's documented cap; PNut-TS does not enforce it
+  max_symbols_pnut: 16
 
 # The predefined symbols come in two KINDS. A presence-only symbol exists to be
 # tested with #IFDEF/#IFNDEF -- it is never text-substituted, and its numeric
@@ -128,7 +128,7 @@ predefined_symbols:
 examples:
   - code: |
       ' Source file: myprogram.spin2
-      ' Compile with: pnut-ts -DDEBUG_MODE myprogram.spin2
+      ' Compile with: pnut-ts -d -D DEBUG_MODE myprogram.spin2   (-d compiles debug() in)
       
       PUB main()
       #IFDEF DEBUG_MODE
@@ -139,14 +139,14 @@ examples:
     
   - code: |
       ' Build script defines target platform
-      ' Compile with: pnut-ts -DTARGET_P2_EDGE myprogram.spin2
+      ' Compile with: pnut-ts -D BOARD_EDGE_32MB myprogram.spin2
       
-      #IFDEF TARGET_P2_EDGE
-      CON FLASH_SIZE = $800000
-      #ELSEIFDEF TARGET_P2_EVAL
-      CON FLASH_SIZE = $200000
+      #IFDEF BOARD_EDGE_32MB
+      CON LED_PIN = 38              ' P2-EC32MB: LEDs on P38 and P39
+      #ELSEIFDEF BOARD_EDGE
+      CON LED_PIN = 56              ' P2-EC: LEDs on P56 and P57
       #ELSE
-      CON FLASH_SIZE = 0
+      CON LED_PIN = 16              ' your own board
       #ENDIF
     description: "Platform selection via external symbol"
     
@@ -169,9 +169,9 @@ examples:
       ' Using __DEBUG__ predefined symbol
       ' When compiled with debug enabled, __DEBUG__ is automatically defined
       
-      PUB log(msg)
+      PUB log(p_msg)                  ' p_msg: address of a zero-terminated string
       #IFDEF __DEBUG__
-          debug(msg)
+          debug(zstr(p_msg))
       #ELSE
           ' Silent in non-debug builds
       #ENDIF
@@ -207,12 +207,12 @@ examples:
       #ENDIF
         run_app()
 
-      ' Debug build:   pnut-ts source.spin2
+      ' Debug build:   pnut-ts -d source.spin2
       ' Release build: pnut-ts -D RELEASE source.spin2
     description: "Release vs debug selection -- the portable pattern, since -U cannot remove a symbol"
 
   - code: |
-      ' Using -I for include paths
+      ' PNut-TS only: using -I for include paths
       ' Directory structure:
       '   project/
       '     main.spin2
@@ -230,7 +230,7 @@ examples:
     description: "Using -I for include directory search paths"
 
   - code: |
-      ' Combined options for CI/CD builds
+      ' PNut-TS only: combined options for CI/CD builds
       ' pnut-ts -D RELEASE -U LOCAL_OVERRIDE -I ./lib source.spin2
 
       #IFDEF RELEASE
@@ -242,18 +242,6 @@ examples:
 
       #INCLUDE "common_utils"  ' Found in ./lib directory
     description: "Combining -D, -U, and -I for CI/CD builds"
-
-use_cases:
-  - case: "CI/CD builds"
-    description: "Define RELEASE, DEBUG, or TEST symbols from build scripts"
-  - case: "Platform targeting"
-    description: "Define TARGET_* symbols to select hardware configuration"
-  - case: "Feature flags"
-    description: "Enable/disable features without source modification"
-  - case: "Release builds"
-    description: "Define a RELEASE symbol and let the source select against it with #IFNDEF"
-  - case: "Library organization"
-    description: "Use -I to locate includes in library directories"
 
 include_search_order:
   description: "When #INCLUDE is encountered, directories are searched in order:"
@@ -269,17 +257,15 @@ notes:
   - "Available in v48+ compilers"
   - "Block designators (CON, VAR, OBJ, DAT, PUB, PRI) must start in column 1, also inside a conditional branch"
   - "-D symbols are case-insensitive, like all Spin2 symbols"
-  - "There is NO -D symbol=value form in either compiler. PNut-TS REJECTS the attempt: `-D VERS=200` gives `-D VERS=200 is not supported; -D takes a presence-only symbol name (use -D VERS)`, exits non-zero, and writes no output files. It rejects an illegal symbol name the same way (`-D 9BAD`, `-D BAD-NAME`). Older PNut-TS builds accepted the text silently and left the symbol undefined, so a build script carrying `=value` used to compile and quietly take the #ELSE branch -- if you meet that, the script was always wrong. To carry a value, use a source #DEFINE (PNut-TS only)"
+  - "There is NO -D symbol=value form in either compiler. PNut-TS REJECTS the attempt: `-D VERS=200` gives `-D VERS=200 is not supported; -D takes a presence-only symbol name (use -D VERS)`, exits non-zero, and writes no output files. It rejects an illegal symbol name the same way (`-D 9BAD`, `-D BAD-NAME`). To carry a value, use a source #DEFINE (PNut-TS only)"
   - "PNut accepts up to 16 external symbols via -D; PNut-TS does not enforce that cap -- keep to 16 for portability"
-  - "pnut-ts accepts a -D symbol name of 100 characters and treats it as defined; no maximum length is taught for a preprocessor symbol"
   - "-D symbols CAN be undefined with #UNDEF in source -- they are ordinary user symbols. Only the predefined __*__ symbols are protected from #UNDEF"
-  - "-D symbols are defined before any source is read, so a later source #DEFINE of the same symbol is a redefinition, not a conflict"
+  - "-D symbols are defined before any source is read, so under PNut-TS a source #DEFINE SYMBOL value gives a -D symbol that value, without a warning"
   - "-U does NOT undefine or prevent a symbol -- its only effect is to block a #PRAGMA EXPORTDEF of that symbol. A source #DEFINE of the symbol remains fully in effect, and -U SYM -D SYM leaves SYM defined (in either order)"
   - "-U and -I are PNut-TS options; PNut provides only -D"
   - "-I directories are searched before source file directory for #INCLUDE"
   - "Multiple -I options are searched in command-line order"
   - "The __DEBUG__ symbol is predefined when debug output is enabled"
-  - "Useful for build automation and configuration management"
 
 related:
   - language/spin2/preprocessor/define.yaml
@@ -295,6 +281,6 @@ see_also:
   - "Command-line compilation"
   - "CI/CD integration"
 
-source: "CP-005 (symbol name length)"
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (-D, 16 symbols, __DEBUG__); CP-065 and the PNut-TS v1.55.13 Preprocessor page (-D, -U, -I, predefined symbols); LED pins: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, pp.6-7; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, pp.6-7"
 
 oneliner: "Command-line options -D, -U, -I for preprocessor configuration (v48+)"

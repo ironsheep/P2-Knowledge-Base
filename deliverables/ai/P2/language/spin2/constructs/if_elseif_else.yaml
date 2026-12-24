@@ -1,5 +1,5 @@
 # Spin2 Language Construct: IF/IFNOT/ELSEIF/ELSEIFNOT/ELSE
-# Source: Spin2 v51 documentation, pnut-ts Control-Flow-Usage-Guide.md
+# Source: Parallax Propeller 2 Spin2 Language Documentation v55, FLOW CONTROL and Operators
 # Critical for: Conditional execution and branching
 
 construct: "IF/IFNOT/ELSEIF/ELSEIFNOT/ELSE"
@@ -158,7 +158,7 @@ common_patterns:
   - pattern: "null_check"
     description: "Check for valid pointer/value"
     code: |
-      IF ptr
+      IF ptr                 ' ptr is a plain LONG holding an address (for a ^pointer, test [ptr])
         use_pointer(ptr)
       ELSE
         handle_null()
@@ -189,8 +189,8 @@ special_features:
         ^node ptr             ' typed pointer: ptr.value is the pointed-to member
 
       PUB check() : positive
-        IF ptr
-          IF ptr.value > 0    ' reached only when ptr <> 0
+        IF [ptr]              ' the pointer itself; a bare ptr is what it points to
+          IF ptr.value > 0    ' reached only when the pointer is non-zero
             positive := TRUE
     
   - feature: "assignment_in_condition"
@@ -209,7 +209,7 @@ pitfalls:
   - pitfall: "assignment_vs_comparison"
     description: "Using = instead of == (Spin2 uses := for assignment)"
     wrong: |
-      IF x = 10    ' This is comparison, not assignment!
+      IF x = 10    ' Wrong: = is neither comparison (==) nor assignment (:=)
     correct: |
       IF x == 10   ' Comparison
       x := 10      ' Assignment
@@ -244,7 +244,7 @@ pitfalls:
           ELSE
             do_fourth()
       ELSE
-        ' ... more nesting
+        handle_non_positive_a()
     correct: |
       ' Use early returns or CASE to flatten
       IF a <= 0
@@ -252,7 +252,10 @@ pitfalls:
         RETURN
 
       IF b <= 0
-        handle_non_positive_b()
+        IF c > 0
+          do_third()
+        ELSE
+          do_fourth()
         RETURN
 
       IF c > 0
@@ -261,8 +264,7 @@ pitfalls:
         do_other()
 
 performance:
-  evaluation_order: "Conditions are tested top to bottom; the first IF/ELSEIF whose condition is non-zero (IFNOT/ELSEIFNOT: zero) runs. AND/OR evaluate both operands, left first."
-  overhead: "The KB publishes no per-statement clock count; Spin2 statements run as interpreter bytecodes"
+  evaluation_order: "Conditions are evaluated top to bottom; the first IF/ELSEIF whose condition is non-zero (IFNOT/ELSEIFNOT: zero) runs. AND/OR evaluate both operands, left first."
   optimization_tips:
     - "Put most likely condition first in ELSEIF chains"
     - "Use CASE for multiple equality tests on same variable"

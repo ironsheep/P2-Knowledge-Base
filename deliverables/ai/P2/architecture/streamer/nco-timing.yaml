@@ -30,7 +30,8 @@ operation:
 # Frequency calculation
 frequency_calculation:
   formula: "frequency = $8000_0000 * (desired_rate / clock_frequency)"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the SETXFRQ multiplier sentence, the NCO frequency table, the remainder-increment sentence, and the sentence in the XZERO paragraph on incrementing such frequency values by 1 for the Nth clock)"
+  range: "0 to $8000_0000 (1:1). A larger value does not give a faster rate."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the SETXFRQ multiplier sentence, the NCO frequency table, the remainder-increment sentence, and the sentence in the XZERO paragraph on incrementing such frequency values by 1 for the Nth clock); range: EF-329"
 
   note: |
     D/# expresses a fractional 0-to-1 multiplier for the system clock, multiplied by
@@ -83,7 +84,8 @@ video_rates: >-
 methods:
   setxfrq:
     syntax: "SETXFRQ {#}D"
-    description: "Set NCO frequency directly"
+    description: "Set NCO frequency directly. It also changes the rate of a command that is already running."
+    source: "EF-325"
     example: |
       setxfrq ##$1999_9999+1  ' 1/5 of the system clock
 
@@ -99,10 +101,10 @@ methods:
 phase_control:
   xinit: "Issues the command immediately, zeroing phase"
   xzero: "Clears the phase accumulator when the buffered command executes"
-  xcont: "Continues the phase accumulator"
+  xcont: "Continues the phase accumulator, also on a streamer that has run out of commands; use XINIT or XZERO where the first rollover must start from a zero phase."
   xcont_use: "XCONT is useful in cases where NCO phase and frequency should be strictly maintained and streamer activity should ride along with it."
   xzero_use: "XZERO at the horizontal sync pulse with imperfect fractions such as ~1/3: language/pasm2/xzero.yaml (fractional_frequency_glitch)."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the five streamer instructions, the XZERO paragraph and the XCONT paragraph)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the five streamer instructions, the XZERO paragraph and the XCONT paragraph); EF-324 (an idle XCONT keeps the leftover phase)"
 
 see_also:
   - architecture/streamer/overview.yaml

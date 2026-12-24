@@ -13,7 +13,7 @@ blocks:
     wrap: spin2-method
     assumes: [value, x]
   - at: examples[2].code
-    fp: "de300fb0515809da"
+    fp: "3ae3dc20c9a81558"
     compile: fragment
     wrap: spin2-method
     assumes: [i, count, data, process()->1/1]

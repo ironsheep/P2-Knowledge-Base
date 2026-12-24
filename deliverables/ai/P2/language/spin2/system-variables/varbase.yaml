@@ -1,8 +1,16 @@
 variable: "VARBASE"
 type: system_variable
-data_type: "Unknown"
+data_type: "long"
 description: |
-  Base address of VAR section
+  VARBASE is the long at offset +0 of an object's VAR space. It holds the object
+  base pointer (PBASE), which method-pointer calls use. @VARBASE is the VAR base
+  address.
 access: "read"
 examples:
-  - "var_start := VARBASE"
+  - "var_start := @VARBASE      ' address of this object instance's VAR space"
+  - "object_base := VARBASE     ' the object base pointer"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Variables (VARBASE); Parallax Spin2 Interpreter v55 (callptrh reads pbase from VAR+0)"
+related:
+  - language/spin2/concepts/method-pointers.yaml
+  - language/spin2/concepts/addressing.yaml
+  - language/spin2/special-symbols/at.yaml

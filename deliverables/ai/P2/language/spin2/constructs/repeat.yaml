@@ -1,5 +1,5 @@
 # Spin2 Language Construct: REPEAT
-# Source: Spin2 v51 documentation, pnut-ts Control-Flow-Usage-Guide.md
+# Source: Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT; Spin2 Interpreter v55 (repvari, repvarl)
 # Critical for: Loop control and iteration
 
 construct: "REPEAT"
@@ -19,7 +19,7 @@ metadata:
 variants:
   - variant: "infinite"
     syntax: "REPEAT"
-    description: "Infinite loop - continues forever until QUIT or ABORT"
+    description: "Infinite loop - continues until QUIT, RETURN or ABORT"
     example: |
       REPEAT
         PINTOGGLE(56)
@@ -34,14 +34,14 @@ variants:
         
   - variant: "pre_test_while"
     syntax: "REPEAT WHILE condition"
-    description: "Continue while condition is true; the condition is tested BEFORE each pass, so the body may never run"
+    description: "Continue while condition is true; the condition is evaluated BEFORE each pass, so the body may never run"
     example: |
       REPEAT WHILE x < 100
         x += increment
 
   - variant: "pre_test_until"
     syntax: "REPEAT UNTIL condition"
-    description: "Continue until condition becomes true; the condition is tested BEFORE each pass, so the body may never run"
+    description: "Continue until condition becomes true; the condition is evaluated BEFORE each pass, so the body may never run"
     example: |
       REPEAT UNTIL button_pressed()
         scan_sensors()
@@ -60,7 +60,7 @@ variants:
 
   - variant: "from_to"
     syntax: "REPEAT variable FROM start TO end"
-    description: "Iterate variable from start to end (inclusive)"
+    description: "Iterate variable from start to end (inclusive). When end is below start it counts DOWN, so FROM 0 TO n-1 with n = 0 runs with 0 and -1: guard a count that can be 0"
     example: |
       REPEAT i FROM 0 TO 9
         array[i] := 0
@@ -74,7 +74,7 @@ variants:
 
   - variant: "count_with_var"
     syntax: "REPEAT count WITH variable"
-    description: "Shorthand for counting from 0 to count-1"
+    description: "Shorthand for counting from 0 to count-1; count must be positive, and after the loop the variable holds count. Unlike a plain REPEAT count, a count of 0 does not skip: the body runs with i = 0 and then -1, so guard a count that can be 0"
     example: |
       REPEAT 10 WITH i           ' i = 0, 1, 2, ..., 9
         indices[i] := i
@@ -121,7 +121,7 @@ pre_vs_post_condition:
 
 control_keywords:
   - keyword: "NEXT"
-    description: "Skip to next iteration (like continue)"
+    description: "Skip to the point where the loop decides whether to go round again (like continue)"
     example: |
       REPEAT i FROM 0 TO 99
         IF array[i] == 0
@@ -139,7 +139,8 @@ control_keywords:
     
   - keyword: "QUIT level / NEXT level"
     syntax: "QUIT level   |   NEXT level"
-    description: "Exit (QUIT) or continue (NEXT) an OUTER loop; level counts outward, 1-15 (1 = 1st-outer loop, which also escapes loops nested inside it). Bare QUIT/NEXT acts on the current loop. Introduced in v52; not an enforced compiler gate."
+    description: "Exit (QUIT) or continue (NEXT) an OUTER loop. The level counts outward, 1-15: 1 = the first enclosing loop, and exiting it also escapes the loops nested inside. Bare QUIT/NEXT acts on the current loop. PNut-TS refuses a level beyond the nesting. Introduced in v52."
+    source: "CP-069; Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v52)"
     example: |
       REPEAT x FROM 0 TO 9          ' outer loop
         REPEAT y FROM 0 TO 9        ' inner loop (current)
@@ -148,20 +149,20 @@ control_keywords:
 
 special_behaviors:
   - behavior: "zero_count"
-    description: "REPEAT 0 skips the loop entirely"
+    description: "A plain REPEAT 0 skips the loop entirely; REPEAT 0 WITH i does not (see count_with_var)"
     
   - behavior: "variable_scope"
-    description: "The loop variable must already be declared (VAR, parameter, result or local); REPEAT does not create it, and after the loop it holds <last> +/- <step> (REPEAT <variable> FROM ... TO ...)"
+    description: "The loop variable must already be declared (VAR, parameter, result or local); REPEAT does not create it. After REPEAT <variable> FROM ... TO it holds the first value past <last>: the last value used plus or minus the step (<last> +/- <step> when the step lands on <last>; FROM 0 TO 10 STEP 3 leaves 12)"
 
   - behavior: "step_direction"
     description: "FROM and TO set the direction (up when TO is above FROM, down when below); STEP only sets the size of the step - its sign is ignored"
 
 common_patterns:
   - pattern: "delay_loop"
-    description: "Create precise timing delays"
+    description: "Delay built from short waits (for an exact period use a WAITCT target)"
     code: |
       REPEAT 1000
-        WAITMS(1)          ' 1000 x 1 ms = 1 second
+        WAITMS(1)          ' 1000 x 1 ms, plus loop time: a little over 1 second
     
   - pattern: "array_init"
     description: "Initialize array elements"
@@ -204,7 +205,7 @@ pitfalls:
         process(i)
       REPEAT i FROM 10 TO 0 STEP -1    ' the identical loop
         process(i)
-    note: "After the loop i = last +/- |step|"
+    note: "After these loops i = -1"
 
   - pitfall: "modifying_loop_variable"
     description: "Modifying the loop variable inside a FROM..TO loop changes the loop's progress; usually a bug"
@@ -235,7 +236,6 @@ pitfalls:
       UNTIL value == VALID
 
 performance:
-  overhead: "The KB publishes no per-statement clock count; Spin2 statements run as interpreter bytecodes"
   optimization_tips:
     - "Use REPEAT count for known iterations"
     - "Place most likely QUIT condition first in nested IFs"

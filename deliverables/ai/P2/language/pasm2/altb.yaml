@@ -13,16 +13,14 @@ flags_affected:
 syntax_variants:
 - ALTB Dest, {#}Src
 - ALTB Dest
-usage_notes: 'The instruction following ALTB is shielded from interrupt
-
-  ALTB alters the next instruction regardless of its kind-- the intention is for it
-  to be a BITxxx
-
-  Field value modification occurs in the instruction pipeline only; code is not altered,
-  values do not persist
-
-  SETQ / SETQ2 does not affect ALTx instructions-- the Q value passes through to the
-  next instruction'
+usage_notes: |
+  The instruction following ALTB is shielded from interrupt.
+  ALTB alters the next instruction regardless of its kind; it is intended for a BITxxx.
+  The change is made in the pipeline only; code is not altered and the values do not persist.
+  Skip (SKIP/SKIPF) ALTB and its target together, never one alone, and give them the same IF_ condition.
+  SETQ / SETQ2 does not affect ALTx instructions: the Q value passes through to the next instruction.
+  An ALTx between SETQ/SETQ2 and a block RDLONG/WRLONG/WMLONG with PTRx: every long moves, but PTRx steps only by the plain expression (+4 for ptra++), not past the block. Use ptra or ptra++ there and advance PTRx yourself: for a block of n longs add (n-1)*4 more after ptra++, or n*4 with plain ptra.
+  An ALTx with an immediate #S (including the one-operand form, which assembles as #0) between an AUGS and the instruction the AUGS is for also uses the AUGS value, and the AUGS still applies to its target: give that ALTx a register S.
 timing:
   cycles: 2
   type: fixed
@@ -41,10 +39,14 @@ encoding_notes:
 - Dest is post-adjusted by the auto-indexer value; the sign-extended Src[17:9]. In
   syntax 2, the auto-indexer value is 0.
 - Src[17:9] is sign-extended before it is added into Dest.
+- "To auto-index, take Src from a register or a ## value; a 9-bit #Src has Src[17:9] = 0 and leaves Dest unchanged."
+- "If the next instruction also reads the index register (as BITC 0,idx after ALTB idx does), do not auto-increment: step the index with a separate ADD after it."
+- "ALTB replaces only the D field, so the next instruction must take the bit number itself, as in ALTB bitindex,#base then BITC 0,bitindex. A BITxxx reads bitindex[9:5] as extra bits, so put SETQ #0 before the ALTB. TESTB works too, as in ALTB bitindex,#base then TESTB 0,bitindex WC."
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, p.38"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, rows 120-121 (ALTB: next D field = (D[13:5] + S) & $1FF, or D[13:5]; D += sign-extended S[17:9]; next instruction shielded from interrupt; 2 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), REGISTER INDIRECTION (S[17:9] is always sign-extended and added to D for index updating; ALTB sums D[13:5] and S/#[8:0])"
+  - "usage_notes: block PTRx step EF-131; immediate #S after AUGS: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

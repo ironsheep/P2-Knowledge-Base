@@ -3,25 +3,25 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "af11b59e14faa1a6"
+    fp: "321e0dc290c6f0e8"
     compile: program
   - at: examples[1].code
-    fp: "34855517bd527784"
+    fp: "a5e133f249906aaf"
     compile: program
   - at: examples[2].code
-    fp: "06e0650ef719d461"
+    fp: "052ff528a171d61d"
     compile: program
   - at: anti_patterns[0].wrong
-    fp: "678fa627b85457e8"
+    fp: "6dc933d6ebf1e351"
     compile: fragment
     wrap: spin2-top
     assumes: [my_lock]
   - at: anti_patterns[0].correct
-    fp: "a54aee4925381db8"
+    fp: "fb3b07597c6ab98e"
     compile: fragment
     wrap: spin2-top
   - at: anti_patterns[1].wrong
-    fp: "afdf7c47aa71edce"
+    fp: "a6c3eef582f1b64f"
     compile: fragment
     wrap: spin2-method
     assumes: [lock]

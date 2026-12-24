@@ -11,5 +11,5 @@ blocks:
     wrap: spin2-top
     assumes: [shutdown_flag, do_work()->1/0]
   - at: examples[2].code
-    fp: "b8947e8ec8bff445"
+    fp: "aeb0c84810082630"
     compile: program

@@ -4,7 +4,7 @@ encoding:
 - bits: EEEE 1010001 1ZI DDDDDDDDD SSSSSSSSS
   write: —
   c: —
-  z: Result == 0
+  z: Product == 0
   clocks: '2'
 timing:
   cycles: 2
@@ -14,19 +14,20 @@ description: >-
   shifts the 32-bit product by 14 (to scale down the result), and substitutes this value
   as the next instruction's Src value. If the WZ effect is specified, the Z flag is set
   (1) if the product (before scaling down) is zero, or is cleared (0) if non-zero.
+  In this scheme $4000 = 1.0 and $C000 = -1.0.
 notes:
 - The instruction following SCAS is shielded from interrupt.
 parameters:
 - Dest is a register containing the signed 16-bit value to multiply with Src.
-- Src is a register, 9-bit literal, or signed 16-bit augmented literal whose value
-  is multiplied with Dest.
+- Src is a register, 9-bit literal, or augmented literal whose lower 16 bits, taken as
+  signed, are multiplied with Dest.
 - WZ is an optional effect to update the Z flag.
 flags_affected:
   C: No effect
   Z: Set if the product (before scaling down) is zero
 related:
 - language/pasm2/sca.yaml
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SCAS, p.123"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, SCAS, p.123; P2 Instructions v35 - Rev B/C Silicon, Sheet1, SCAS row ($4000 = 1.0, $C000 = -1.0)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 brief_description: Scale, signed

@@ -1,14 +1,5 @@
 # Spin2 Built-In Symbols - Complete Reference
-# Source: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols
-# Layer 1: Direct extraction from the Spin2 documentation. The 116 smart-pin
-# configuration symbols (P_*) carry the wording of the CURRENT edition, Spin2 v55
-# (Built-In Symbols for Smart Pin Configuration), which supersedes v51; the
-# remaining records are from the original v51 extraction.
 
-# Findability index. `generate-p2kb-index.py` harvests TOP-LEVEL `aliases:` only,
-# so without this block not one of the smart-pin constants defined below is
-# reachable by name through the published index. Every name here is DEFINED in
-# this file's `symbols:` list -- an alias is a lookup key, never a definition.
 aliases:
   - "P_ADC"
   - "P_ADC_100X"
@@ -126,21 +117,34 @@ aliases:
   - "P_TT_11"
   - "P_USB_PAIR"
   - "P_XOR_AB"
+  - "EVENT_ATN"
+  - "EVENT_CT1"
+  - "EVENT_CT2"
+  - "EVENT_CT3"
+  - "EVENT_FBW"
+  - "EVENT_INT"
+  - "EVENT_PAT"
+  - "EVENT_QMT"
+  - "EVENT_SE1"
+  - "EVENT_SE2"
+  - "EVENT_SE3"
+  - "EVENT_SE4"
+  - "EVENT_XFI"
+  - "EVENT_XMT"
+  - "EVENT_XRL"
+  - "EVENT_XRO"
+  - "INT_OFF"
+  - "HUBEXEC_NEW"
+  - "HUBEXEC_NEW_PAIR"
+  - "NEWCOG"
 
 spin2_builtin_symbols:
   schema_version: "1.0.0"
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"
-  # Count of the records actually present in this file's `symbols:` list below,
-  # derived by walking that list -- not the size of the upstream symbol universe.
-  # The sum of the top-level `category_summary.*.total_symbols` (the source
-  # document's own tally of every symbol it names) is larger; the `clock` category
-  # alone accounts for 1044 of it, of which 1024 are XMUL1..XMUL1024 PLL multipliers.
-  # No XMUL record is carried here (XMUL/XDIV/XSEL appear nowhere in Spin2).
-  total_symbols: 136
-  # 6 categories are described in `category_summary`; 5 of them have records here
-  # (`math` is described but has no symbol records yet).
-  categories: 6
-  
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration, for Events and Interrupt Sources, for COGINIT() Usage, for COGSPIN() Usage, for TASKSPIN() Usage, for TASKSTOP() and TASKHALT() Usage, Built-In Numeric Symbols and Clock Setup; EF-277, EF-278 (OUT selector); EF-365, EF-366 (OTHER); EF-400, EF-401, EF-421 (P_SYNC_IO); EF-195, EF-196 (EVENT_XMT)"
+  total_symbols: 153
+  categories: 4
+  scope: "The smart pin, event, cog and task, and numeric built-in symbols. Only four of the streamer X_* symbols are listed here; all of them are in language/spin2/symbols/streamer-symbols.yaml. The clock setup symbols are in language/spin2/constants/special-configuration-symbols.yaml."
+
   # Complete symbol definitions organized by category
   symbols:
     
@@ -153,10 +157,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "True A input"
       usage_context: 
-        - "SmartPin A input configuration"
-        - "Used with WRPIN for SmartPin mode setup"
+        - "Pin A input configuration"
+        - "Pin configuration (WRPIN)"
       related_symbols: ["P_INVERT_A", "P_LOCAL_A"]
-      hardware_relationship: "SmartPin A input polarity control"
+      hardware_relationship: "Pin A input polarity control"
     
     - symbol_id: "p_invert_a"
       symbol_name: "P_INVERT_A"
@@ -166,10 +170,10 @@ spin2_builtin_symbols:
       bit_pattern: "%1000_0000_000_0000000000000_00_00000_0"
       description: "Invert A input"
       usage_context:
-        - "SmartPin A input configuration"
+        - "Pin A input configuration"
         - "When A input logic needs to be inverted"
       related_symbols: ["P_TRUE_A", "P_LOCAL_A"]
-      hardware_relationship: "SmartPin A input polarity control"
+      hardware_relationship: "Pin A input polarity control"
     
     - symbol_id: "p_local_a"
       symbol_name: "P_LOCAL_A"
@@ -179,10 +183,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "Select local pin for A input"
       usage_context:
-        - "SmartPin A input source selection"
+        - "Pin A input source selection"
         - "Default setting - pin monitors itself"
       related_symbols: ["P_PLUS1_A", "P_MINUS1_A", "P_OUTBIT_A"]
-      hardware_relationship: "SmartPin A input source multiplexer"
+      hardware_relationship: "Pin A input source multiplexer"
     
     - symbol_id: "p_plus1_a"
       symbol_name: "P_PLUS1_A"
@@ -192,10 +196,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0001_0000_000_0000000000000_00_00000_0"
       description: "Select pin+1 for A input"
       usage_context:
-        - "SmartPin A input from adjacent pin"
+        - "Pin A input from adjacent pin"
         - "Pin pairing for differential signals"
       related_symbols: ["P_LOCAL_A", "P_PLUS2_A", "P_PLUS3_A"]
-      hardware_relationship: "SmartPin A input source multiplexer"
+      hardware_relationship: "Pin A input source multiplexer"
     
     - symbol_id: "p_outbit_a"
       symbol_name: "P_OUTBIT_A"
@@ -204,11 +208,12 @@ spin2_builtin_symbols:
       value: "$4000_0000"
       bit_pattern: "%0100_0000_000_0000000000000_00_00000_0"
       description: "Select OUT bit for A input"
+      dir_condition: "The selector reads this pin's OUT ANDed with DIR (each cog's OUT AND DIR, ORed over the cogs): it reads 0 while no cog holds the pin's DIR high."
       usage_context:
-        - "SmartPin A input from cog OUT bit"
-        - "Software-controlled SmartPin input"
+        - "Pin A input from cog OUT bit"
+        - "Software-controlled pin input"
       related_symbols: ["P_LOCAL_A", "P_OUTBIT_B"]
-      hardware_relationship: "SmartPin A input from cog output"
+      hardware_relationship: "Pin A input source multiplexer"
 
     # SmartPin Mode Symbols (32 modes)
     - symbol_id: "p_normal"
@@ -294,7 +299,8 @@ spin2_builtin_symbols:
       description: "Enable output in smart pin mode, regardless of DIR"
       usage_context:
         - "Enable smart pin to drive pin output"
-        - "Required for NCO, PWM, Pulse, Transition, Serial TX, DAC, USB modes"
+        - "Required for the NCO, PWM, pulse, transition, serial transmit, DAC smart and USB modes"
+        - "With the smart pin off in a DAC mode, the same bit selects a cog DAC channel (P_CHANNEL)"
         - "Not needed for input-only modes (counters, timing, ADC, Serial RX)"
       related_symbols: ["P_TT_01", "P_CHANNEL"]
       hardware_relationship: "Alias for P_TT_01 - WRPIN D[7:6] = %01"
@@ -307,6 +313,10 @@ spin2_builtin_symbols:
       value: "$0000_0080"
       bit_pattern: "%0000_0000_000_0000000000000_10_00000_0"
       description: "TT = %10"
+      usage_context:
+        - "On a plain non-DAC pin (smart pin off), OTHER drives the output"
+        - "Odd pin of a differential pair: OTHER is NOT of the even pin's output. For a plain even pin that is NOT of its OUT bit, taken before P_INVERT_OUTPUT; for an even pin running a smart mode it is NOT of the smart output"
+        - "Even pin: OTHER is a unique pseudo-random bit (noise source)"
       related_symbols: ["P_BITDAC"]
       hardware_relationship: "WRPIN D[7:6] = %10"
       behavior_reference: "architecture/smart_pins.yaml (configuration_format.fields.tt.behavior_by_context) — what this %TT value MEANS depends on whether the smart pin is on and whether DAC_MODE is active"
@@ -330,8 +340,8 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_11_00000_0"
       description: "TT = %11"
       usage_context:
-        - "Odd pin in differential pair (auto-complement of even pin)"
-        - "Even pin: OTHER = pseudo-random noise source"
+        - "Odd pin of a differential pair: OTHER is NOT of the even pin's output. For a plain even pin that is NOT of its OUT bit, taken before P_INVERT_OUTPUT; for an even pin running a smart mode it is NOT of the smart output"
+        - "Even pin: OTHER is a unique pseudo-random bit (noise source)"
       related_symbols: ["P_TT_01", "P_OE"]
       hardware_relationship: "WRPIN D[7:6] = %11"
       behavior_reference: "architecture/smart_pins.yaml (configuration_format.fields.tt.behavior_by_context) — what this %TT value MEANS depends on whether the smart pin is on and whether DAC_MODE is active"
@@ -352,7 +362,7 @@ spin2_builtin_symbols:
       symbol_name: "X_IMM_32X1_LUT"
       category: "streamer"
       subcategory: "immediate_modes"
-      value: "$0040_0000"
+      value: "$0000_0000"
       description: "32x1 immediate to LUT to pins"
       usage_context:
         - "Streamer immediate data mode"
@@ -364,7 +374,7 @@ spin2_builtin_symbols:
       symbol_name: "X_RFLONG_32X1_LUT"
       category: "streamer"
       subcategory: "rdfast_modes"
-      value: "$0041_0000"
+      value: "$7002_0000"
       description: "Read long, 32x1 to LUT"
       usage_context:
         - "Streamer hub memory to LUT"
@@ -388,7 +398,7 @@ spin2_builtin_symbols:
       symbol_name: "X_PINS_ON"
       category: "streamer"
       subcategory: "control_flags"
-      value: "$8000_0000"
+      value: "$0080_0000"
       description: "Enable pin outputs"
       usage_context:
         - "Streamer pin output control"
@@ -405,10 +415,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0101_0000_000_0000000000000_00_00000_0"
       description: "Select pin-3 for A input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A input source selection (pin offset)"
       related_symbols: ["P_MINUS1_A", "P_PLUS1_A", "P_LOCAL_A"]
-      hardware_relationship: "SmartPin A input source multiplexer"
+      hardware_relationship: "Pin A input source multiplexer"
 
     - symbol_id: "p_minus2_a"
       symbol_name: "P_MINUS2_A"
@@ -418,10 +428,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0110_0000_000_0000000000000_00_00000_0"
       description: "Select pin-2 for A input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A input source selection (pin offset)"
       related_symbols: ["P_MINUS1_A", "P_PLUS1_A", "P_LOCAL_A"]
-      hardware_relationship: "SmartPin A input source multiplexer"
+      hardware_relationship: "Pin A input source multiplexer"
 
     - symbol_id: "p_true_b"
       symbol_name: "P_TRUE_B"
@@ -431,10 +441,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "True B input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "B input polarity configuration"
       related_symbols: ["P_INVERT_B", "P_TRUE_A"]
-      hardware_relationship: "SmartPin B input polarity control"
+      hardware_relationship: "Pin B input polarity control"
 
     - symbol_id: "p_pass_ab"
       symbol_name: "P_PASS_AB"
@@ -444,10 +454,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "Select A, B"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A/B input combining"
       related_symbols: ["P_AND_AB", "P_OR_AB", "P_XOR_AB"]
-      hardware_relationship: "SmartPin A/B input logic selector"
+      hardware_relationship: "Pin A/B input logic selector"
 
     - symbol_id: "p_and_ab"
       symbol_name: "P_AND_AB"
@@ -457,10 +467,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_001_0000000000000_00_00000_0"
       description: "Select A & B, B"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A/B input combining"
       related_symbols: ["P_PASS_AB", "P_OR_AB", "P_XOR_AB"]
-      hardware_relationship: "SmartPin A/B input logic selector"
+      hardware_relationship: "Pin A/B input logic selector"
 
     - symbol_id: "p_or_ab"
       symbol_name: "P_OR_AB"
@@ -470,10 +480,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_010_0000000000000_00_00000_0"
       description: "Select A | B, B"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A/B input combining"
       related_symbols: ["P_PASS_AB", "P_AND_AB", "P_XOR_AB"]
-      hardware_relationship: "SmartPin A/B input logic selector"
+      hardware_relationship: "Pin A/B input logic selector"
 
     - symbol_id: "p_xor_ab"
       symbol_name: "P_XOR_AB"
@@ -483,10 +493,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_011_0000000000000_00_00000_0"
       description: "Select A ^ B, B"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A/B input combining"
       related_symbols: ["P_PASS_AB", "P_AND_AB", "P_OR_AB"]
-      hardware_relationship: "SmartPin A/B input logic selector"
+      hardware_relationship: "Pin A/B input logic selector"
 
     - symbol_id: "p_filt0_ab"
       symbol_name: "P_FILT0_AB"
@@ -496,10 +506,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_100_0000000000000_00_00000_0"
       description: "Select FILT0 settings for A, B"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A/B input filter selection"
       related_symbols: ["P_FILT1_AB", "P_FILT2_AB", "P_FILT3_AB"]
-      hardware_relationship: "SmartPin A/B input filter selector"
+      hardware_relationship: "Pin A/B input filter selector"
 
     - symbol_id: "p_filt2_ab"
       symbol_name: "P_FILT2_AB"
@@ -509,10 +519,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_110_0000000000000_00_00000_0"
       description: "Select FILT2 settings for A, B"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A/B input filter selection"
       related_symbols: ["P_FILT1_AB", "P_FILT0_AB", "P_FILT3_AB"]
-      hardware_relationship: "SmartPin A/B input filter selector"
+      hardware_relationship: "Pin A/B input filter selector"
 
     - symbol_id: "p_filt3_ab"
       symbol_name: "P_FILT3_AB"
@@ -522,10 +532,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_111_0000000000000_00_00000_0"
       description: "Select FILT3 settings for A, B"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A/B input filter selection"
       related_symbols: ["P_FILT1_AB", "P_FILT0_AB", "P_FILT2_AB"]
-      hardware_relationship: "SmartPin A/B input filter selector"
+      hardware_relationship: "Pin A/B input filter selector"
 
     - symbol_id: "p_logic_a"
       symbol_name: "P_LOGIC_A"
@@ -535,10 +545,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "Logic level A → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "Input sensing mode; OUT drives the output"
       related_symbols: ["P_LOGIC_A_FB", "P_SCHMITT_A", "P_LEVEL_A"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin input logic mode control"
 
     - symbol_id: "p_logic_a_fb"
       symbol_name: "P_LOGIC_A_FB"
@@ -548,10 +558,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0001000000000_00_00000_0"
       description: "Logic level A → IN, output feedback"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Input sensing and output feedback mode"
       related_symbols: ["P_LOGIC_A", "P_LOGIC_B_FB", "P_SCHMITT_A"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin input logic/feedback mode control"
 
     - symbol_id: "p_logic_b_fb"
       symbol_name: "P_LOGIC_B_FB"
@@ -561,10 +571,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0010000000000_00_00000_0"
       description: "Logic level B → IN, output feedback"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Input sensing and output feedback mode"
       related_symbols: ["P_LOGIC_A_FB", "P_SCHMITT_B_FB"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin input logic/feedback mode control"
 
     - symbol_id: "p_schmitt_a_fb"
       symbol_name: "P_SCHMITT_A_FB"
@@ -574,10 +584,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0100000000000_00_00000_0"
       description: "Schmitt trigger A → IN, output feedback"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Input sensing and output feedback mode"
       related_symbols: ["P_SCHMITT_A", "P_SCHMITT_B_FB", "P_LOGIC_A_FB"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin input logic/feedback mode control"
 
     - symbol_id: "p_schmitt_b_fb"
       symbol_name: "P_SCHMITT_B_FB"
@@ -587,10 +597,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0101000000000_00_00000_0"
       description: "Schmitt trigger B → IN, output feedback"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Input sensing and output feedback mode"
       related_symbols: ["P_SCHMITT_A_FB", "P_LOGIC_B_FB"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin input logic/feedback mode control"
 
     - symbol_id: "p_level_a_fbn"
       symbol_name: "P_LEVEL_A_FBN"
@@ -600,10 +610,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1101000000000_00_00000_0"
       description: "A > Level → IN, output negative feedback"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "Level-comparison mode; M[7:0] is the 8-bit level"
       related_symbols: ["P_LEVEL_A", "P_LEVEL_B_FBP", "P_LEVEL_B_FBN"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "DIR enables output (1.5kΩ drive)"
 
     - symbol_id: "p_level_b_fbp"
       symbol_name: "P_LEVEL_B_FBP"
@@ -613,10 +623,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1110000000000_00_00000_0"
       description: "B > Level → IN, output positive feedback"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "Level-comparison mode; M[7:0] is the 8-bit level"
       related_symbols: ["P_LEVEL_A_FBN", "P_LEVEL_B_FBN"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "DIR enables output (1.5kΩ drive)"
 
     - symbol_id: "p_level_b_fbn"
       symbol_name: "P_LEVEL_B_FBN"
@@ -626,10 +636,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1111000000000_00_00000_0"
       description: "B > Level → IN, output negative feedback"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "Level-comparison mode; M[7:0] is the 8-bit level"
       related_symbols: ["P_LEVEL_A_FBN", "P_LEVEL_B_FBP"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "DIR enables output (1.5kΩ drive)"
 
     - symbol_id: "p_async_io"
       symbol_name: "P_ASYNC_IO"
@@ -639,10 +649,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "Select asynchronous I/O"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Synchronous vs asynchronous I/O selection"
       related_symbols: ["P_SYNC_IO"]
-      hardware_relationship: "SmartPin I/O clocking mode control"
+      hardware_relationship: "Pin I/O clocking mode control"
+      use_with: "Logic, Schmitt, comparator and level-comparison modes only. With another mode the sync bit is part of the mode number: P_ADC_GIO | P_SYNC_IO is P_ADC_FLOAT, P_DAC_990R_3V | P_SYNC_IO is P_DAC_600R_2V."
 
     - symbol_id: "p_sync_io"
       symbol_name: "P_SYNC_IO"
@@ -651,11 +662,13 @@ spin2_builtin_symbols:
       value: "$0001_0000"
       bit_pattern: "%0000_0000_000_0000100000000_00_00000_0"
       description: "Select synchronous I/O"
+      effect: "With the bit set, the output is registered on the system clock before the driver and the input is registered before IN; DIR is not registered. See architecture/pin-drive-configuration.yaml (in_out_sampling) for the clock cost."
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Synchronous vs asynchronous I/O selection"
       related_symbols: ["P_ASYNC_IO"]
-      hardware_relationship: "SmartPin I/O clocking mode control"
+      hardware_relationship: "Pin I/O clocking mode control"
+      use_with: "Logic, Schmitt, comparator and level-comparison modes only. With another mode the sync bit is part of the mode number: P_ADC_GIO | P_SYNC_IO is P_ADC_FLOAT, P_DAC_990R_3V | P_SYNC_IO is P_DAC_600R_2V."
 
     - symbol_id: "p_true_in"
       symbol_name: "P_TRUE_IN"
@@ -665,10 +678,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "True IN bit"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "IN bit polarity configuration"
       related_symbols: ["P_INVERT_IN"]
-      hardware_relationship: "SmartPin IN bit polarity control"
+      hardware_relationship: "Pin IN bit polarity control"
+      use_with: "Logic, Schmitt and comparator modes only. In ADC modes this bit is part of the mode number: P_ADC_GIO | P_INVERT_IN is P_ADC_VIO. In DAC and level-comparison modes it is the top bit of the 8-bit value M[7:0]."
 
     - symbol_id: "p_invert_in"
       symbol_name: "P_INVERT_IN"
@@ -678,10 +692,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000010000000_00_00000_0"
       description: "Invert IN bit"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "IN bit polarity configuration"
       related_symbols: ["P_TRUE_IN"]
-      hardware_relationship: "SmartPin IN bit polarity control"
+      hardware_relationship: "Pin IN bit polarity control"
+      use_with: "Logic, Schmitt and comparator modes only. In ADC modes this bit is part of the mode number: P_ADC_GIO | P_INVERT_IN is P_ADC_VIO. In DAC and level-comparison modes it is the top bit of the 8-bit value M[7:0]."
 
     - symbol_id: "p_true_output"
       symbol_name: "P_TRUE_OUTPUT"
@@ -691,10 +706,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "Select true output"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Output polarity configuration"
       related_symbols: ["P_TRUE_OUT", "P_INVERT_OUT"]
-      hardware_relationship: "SmartPin output polarity control"
+      hardware_relationship: "Pin output polarity control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes this bit is part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_true_out"
       symbol_name: "P_TRUE_OUT"
@@ -704,10 +720,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "Select true output"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Brevity alias of P_TRUE_OUTPUT"
       related_symbols: ["P_TRUE_OUTPUT", "P_INVERT_OUT"]
-      hardware_relationship: "SmartPin output polarity control"
+      hardware_relationship: "Pin output polarity control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes this bit is part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_invert_out"
       symbol_name: "P_INVERT_OUT"
@@ -717,10 +734,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000001000000_00_00000_0"
       description: "Select inverted output"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Output polarity configuration"
       related_symbols: ["P_TRUE_OUTPUT", "P_TRUE_OUT"]
-      hardware_relationship: "SmartPin output polarity control"
+      hardware_relationship: "Pin output polarity control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes this bit is part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_high_100ua"
       symbol_name: "P_HIGH_100UA"
@@ -730,10 +748,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000101000_00_00000_0"
       description: "Drive high 100μA"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "High-side drive strength selection"
       related_symbols: ["P_HIGH_1K5", "P_HIGH_15K", "P_HIGH_FAST", "P_HIGH_10UA"]
-      hardware_relationship: "SmartPin high-side output drive control"
+      hardware_relationship: "Pin high-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_high_10ua"
       symbol_name: "P_HIGH_10UA"
@@ -743,10 +762,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000110000_00_00000_0"
       description: "Drive high 10μA"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "High-side drive strength selection"
       related_symbols: ["P_HIGH_1K5", "P_HIGH_15K", "P_HIGH_FAST", "P_HIGH_100UA"]
-      hardware_relationship: "SmartPin high-side output drive control"
+      hardware_relationship: "Pin high-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_high_float"
       symbol_name: "P_HIGH_FLOAT"
@@ -756,10 +776,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000111000_00_00000_0"
       description: "Float high"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "High-side drive strength selection"
       related_symbols: ["P_HIGH_1K5", "P_HIGH_15K", "P_HIGH_FAST", "P_HIGH_100UA"]
-      hardware_relationship: "SmartPin high-side output drive control"
+      hardware_relationship: "Pin high-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_low_fast"
       symbol_name: "P_LOW_FAST"
@@ -769,10 +790,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "Drive low fast (30mA)"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Low-side drive strength selection"
       related_symbols: ["P_LOW_1K5", "P_LOW_15K", "P_LOW_100UA"]
-      hardware_relationship: "SmartPin low-side output drive control"
+      hardware_relationship: "Pin low-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_low_100ua"
       symbol_name: "P_LOW_100UA"
@@ -782,10 +804,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000101_00_00000_0"
       description: "Drive low 100μA"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Low-side drive strength selection"
       related_symbols: ["P_LOW_1K5", "P_LOW_15K", "P_LOW_FAST"]
-      hardware_relationship: "SmartPin low-side output drive control"
+      hardware_relationship: "Pin low-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_low_10ua"
       symbol_name: "P_LOW_10UA"
@@ -795,10 +818,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000110_00_00000_0"
       description: "Drive low 10μA"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Low-side drive strength selection"
       related_symbols: ["P_LOW_1K5", "P_LOW_15K", "P_LOW_FAST"]
-      hardware_relationship: "SmartPin low-side output drive control"
+      hardware_relationship: "Pin low-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_low_float"
       symbol_name: "P_LOW_FLOAT"
@@ -808,10 +832,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000111_00_00000_0"
       description: "Float low"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Low-side drive strength selection"
       related_symbols: ["P_LOW_1K5", "P_LOW_15K", "P_LOW_FAST"]
-      hardware_relationship: "SmartPin low-side output drive control"
+      hardware_relationship: "Pin low-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_plus2_a"
       symbol_name: "P_PLUS2_A"
@@ -821,10 +846,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0010_0000_000_0000000000000_00_00000_0"
       description: "Select pin+2 for A input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A input source selection (pin offset)"
       related_symbols: ["P_LOCAL_A", "P_PLUS1_A", "P_PLUS3_A", "P_OUTBIT_A"]
-      hardware_relationship: "SmartPin A input source multiplexer"
+      hardware_relationship: "Pin A input source multiplexer"
 
     - symbol_id: "p_plus3_a"
       symbol_name: "P_PLUS3_A"
@@ -834,10 +859,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0011_0000_000_0000000000000_00_00000_0"
       description: "Select pin+3 for A input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A input source selection (pin offset)"
       related_symbols: ["P_PLUS1_A", "P_PLUS2_A", "P_OUTBIT_A", "P_MINUS3_A"]
-      hardware_relationship: "SmartPin A input source multiplexer"
+      hardware_relationship: "Pin A input source multiplexer"
 
     - symbol_id: "p_minus1_a"
       symbol_name: "P_MINUS1_A"
@@ -847,10 +872,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0111_0000_000_0000000000000_00_00000_0"
       description: "Select pin-1 for A input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A input source selection (pin offset)"
       related_symbols: ["P_PLUS3_A", "P_OUTBIT_A", "P_MINUS3_A", "P_MINUS2_A"]
-      hardware_relationship: "SmartPin A input source multiplexer"
+      hardware_relationship: "Pin A input source multiplexer"
 
     - symbol_id: "p_invert_b"
       symbol_name: "P_INVERT_B"
@@ -860,10 +885,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_1000_000_0000000000000_00_00000_0"
       description: "Invert B input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "B input polarity configuration"
       related_symbols: ["P_TRUE_B"]
-      hardware_relationship: "SmartPin B input polarity control"
+      hardware_relationship: "Pin B input polarity control"
 
     - symbol_id: "p_local_b"
       symbol_name: "P_LOCAL_B"
@@ -873,10 +898,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "Select local pin for B input"
       usage_context:
-        - "SmartPin B input source selection"
+        - "Pin B input source selection"
         - "Default setting - pin monitors itself"
       related_symbols: ["P_PLUS1_B", "P_PLUS2_B", "P_PLUS3_B", "P_OUTBIT_B"]
-      hardware_relationship: "SmartPin B input source multiplexer"
+      hardware_relationship: "Pin B input source multiplexer"
 
     - symbol_id: "p_plus1_b"
       symbol_name: "P_PLUS1_B"
@@ -886,10 +911,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0001_000_0000000000000_00_00000_0"
       description: "Select pin+1 for B input"
       usage_context:
-        - "SmartPin B input from adjacent pin"
+        - "Pin B input from adjacent pin"
         - "Pin pairing for differential signals"
       related_symbols: ["P_LOCAL_B", "P_PLUS2_B", "P_PLUS3_B", "P_OUTBIT_B"]
-      hardware_relationship: "SmartPin B input source multiplexer"
+      hardware_relationship: "Pin B input source multiplexer"
 
     - symbol_id: "p_plus2_b"
       symbol_name: "P_PLUS2_B"
@@ -899,10 +924,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0010_000_0000000000000_00_00000_0"
       description: "Select pin+2 for B input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "B input source selection (pin offset)"
       related_symbols: ["P_LOCAL_B", "P_PLUS1_B", "P_PLUS3_B", "P_OUTBIT_B"]
-      hardware_relationship: "SmartPin B input source multiplexer"
+      hardware_relationship: "Pin B input source multiplexer"
 
     - symbol_id: "p_plus3_b"
       symbol_name: "P_PLUS3_B"
@@ -912,10 +937,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0011_000_0000000000000_00_00000_0"
       description: "Select pin+3 for B input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "B input source selection (pin offset)"
       related_symbols: ["P_PLUS1_B", "P_PLUS2_B", "P_OUTBIT_B", "P_MINUS3_B"]
-      hardware_relationship: "SmartPin B input source multiplexer"
+      hardware_relationship: "Pin B input source multiplexer"
 
     - symbol_id: "p_outbit_b"
       symbol_name: "P_OUTBIT_B"
@@ -924,11 +949,12 @@ spin2_builtin_symbols:
       value: "$0400_0000"
       bit_pattern: "%0000_0100_000_0000000000000_00_00000_0"
       description: "Select OUT bit for B input"
+      dir_condition: "The selector reads this pin's OUT ANDed with DIR (each cog's OUT AND DIR, ORed over the cogs): it reads 0 while no cog holds the pin's DIR high."
       usage_context:
-        - "SmartPin B input from cog OUT bit"
-        - "Software-controlled SmartPin input"
+        - "Pin B input from cog OUT bit"
+        - "Software-controlled pin input"
       related_symbols: ["P_PLUS2_B", "P_PLUS3_B", "P_MINUS3_B", "P_MINUS2_B"]
-      hardware_relationship: "SmartPin B input from cog output"
+      hardware_relationship: "Pin B input source multiplexer"
 
     - symbol_id: "p_minus3_b"
       symbol_name: "P_MINUS3_B"
@@ -938,10 +964,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0101_000_0000000000000_00_00000_0"
       description: "Select pin-3 for B input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "B input source selection (pin offset)"
       related_symbols: ["P_PLUS3_B", "P_OUTBIT_B", "P_MINUS2_B", "P_MINUS1_B"]
-      hardware_relationship: "SmartPin B input source multiplexer"
+      hardware_relationship: "Pin B input source multiplexer"
 
     - symbol_id: "p_minus2_b"
       symbol_name: "P_MINUS2_B"
@@ -951,10 +977,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0110_000_0000000000000_00_00000_0"
       description: "Select pin-2 for B input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "B input source selection (pin offset)"
       related_symbols: ["P_PLUS3_B", "P_OUTBIT_B", "P_MINUS3_B", "P_MINUS1_B"]
-      hardware_relationship: "SmartPin B input source multiplexer"
+      hardware_relationship: "Pin B input source multiplexer"
 
     - symbol_id: "p_minus1_b"
       symbol_name: "P_MINUS1_B"
@@ -964,10 +990,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0111_000_0000000000000_00_00000_0"
       description: "Select pin-1 for B input"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "B input source selection (pin offset)"
       related_symbols: ["P_PLUS3_B", "P_OUTBIT_B", "P_MINUS3_B", "P_MINUS2_B"]
-      hardware_relationship: "SmartPin B input source multiplexer"
+      hardware_relationship: "Pin B input source multiplexer"
 
     - symbol_id: "p_filt1_ab"
       symbol_name: "P_FILT1_AB"
@@ -977,10 +1003,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_101_0000000000000_00_00000_0"
       description: "Select FILT1 settings for A, B"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "A/B input filter selection"
       related_symbols: ["P_XOR_AB", "P_FILT0_AB", "P_FILT2_AB", "P_FILT3_AB"]
-      hardware_relationship: "SmartPin A/B input filter selector"
+      hardware_relationship: "Pin A/B input filter selector"
 
     - symbol_id: "p_schmitt_a"
       symbol_name: "P_SCHMITT_A"
@@ -990,10 +1016,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0011000000000_00_00000_0"
       description: "Schmitt trigger A → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "Input sensing mode; OUT drives the output"
       related_symbols: ["P_LOGIC_A_FB", "P_LOGIC_B_FB", "P_SCHMITT_A_FB", "P_SCHMITT_B_FB"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin input logic mode control"
 
     - symbol_id: "p_compare_ab"
       symbol_name: "P_COMPARE_AB"
@@ -1003,10 +1029,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0110000000000_00_00000_0"
       description: "A > B → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "Input sensing mode; OUT drives the output"
       related_symbols: ["P_SCHMITT_A", "P_SCHMITT_A_FB", "P_SCHMITT_B_FB", "P_COMPARE_AB_FB"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin input logic mode control"
 
     - symbol_id: "p_compare_ab_fb"
       symbol_name: "P_COMPARE_AB_FB"
@@ -1016,10 +1042,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0111000000000_00_00000_0"
       description: "A > B → IN, output feedback"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Input sensing and output feedback mode"
       related_symbols: ["P_SCHMITT_A", "P_SCHMITT_A_FB", "P_SCHMITT_B_FB", "P_COMPARE_AB"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin input logic/feedback mode control"
 
     - symbol_id: "p_adc_gio"
       symbol_name: "P_ADC_GIO"
@@ -1029,10 +1055,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1000000000000_00_00000_0"
       description: "ADC GIO → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "ADC input mode; OUT drives the output"
       related_symbols: ["P_ADC_VIO", "P_ADC_FLOAT", "P_ADC_1X", "P_ADC_3X"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin ADC input mode"
 
     - symbol_id: "p_adc_vio"
       symbol_name: "P_ADC_VIO"
@@ -1042,10 +1068,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1000010000000_00_00000_0"
       description: "ADC VIO → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "ADC input mode; OUT drives the output"
       related_symbols: ["P_ADC_GIO", "P_ADC_FLOAT", "P_ADC_1X", "P_ADC_3X"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin ADC input mode"
 
     - symbol_id: "p_adc_float"
       symbol_name: "P_ADC_FLOAT"
@@ -1055,10 +1081,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1000100000000_00_00000_0"
       description: "ADC FLOAT → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "ADC input mode; OUT drives the output"
       related_symbols: ["P_ADC_GIO", "P_ADC_VIO", "P_ADC_1X", "P_ADC_3X"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin ADC input mode"
 
     - symbol_id: "p_adc_1x"
       symbol_name: "P_ADC_1X"
@@ -1068,10 +1094,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1000110000000_00_00000_0"
       description: "ADC 1x → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "ADC input mode; OUT drives the output"
       related_symbols: ["P_ADC_VIO", "P_ADC_FLOAT", "P_ADC_3X", "P_ADC_10X"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin ADC input mode"
 
     - symbol_id: "p_adc_3x"
       symbol_name: "P_ADC_3X"
@@ -1081,10 +1107,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1001000000000_00_00000_0"
       description: "ADC 3.16x → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "ADC input mode; OUT drives the output"
       related_symbols: ["P_ADC_FLOAT", "P_ADC_1X", "P_ADC_10X", "P_ADC_30X"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin ADC input mode"
 
     - symbol_id: "p_adc_10x"
       symbol_name: "P_ADC_10X"
@@ -1094,10 +1120,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1001010000000_00_00000_0"
       description: "ADC 10x → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "ADC input mode; OUT drives the output"
       related_symbols: ["P_ADC_1X", "P_ADC_3X", "P_ADC_30X", "P_ADC_100X"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin ADC input mode"
 
     - symbol_id: "p_adc_30x"
       symbol_name: "P_ADC_30X"
@@ -1107,10 +1133,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1001100000000_00_00000_0"
       description: "ADC 31.6x → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "ADC input mode; OUT drives the output"
       related_symbols: ["P_ADC_1X", "P_ADC_3X", "P_ADC_10X", "P_ADC_100X"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin ADC input mode"
 
     - symbol_id: "p_adc_100x"
       symbol_name: "P_ADC_100X"
@@ -1120,10 +1146,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1001110000000_00_00000_0"
       description: "ADC 100x → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "ADC input mode; OUT drives the output"
       related_symbols: ["P_ADC_1X", "P_ADC_3X", "P_ADC_10X", "P_ADC_30X"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "Pin ADC input mode"
 
     - symbol_id: "p_dac_990r_3v"
       symbol_name: "P_DAC_990R_3V"
@@ -1133,10 +1159,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1010000000000_00_00000_0"
       description: "DAC 990Ω, 3.3V peak, ADC 1x → IN"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "DAC output mode; M[7:0] is the 8-bit DAC value"
       related_symbols: ["P_DAC_600R_2V", "P_DAC_124R_3V", "P_DAC_75R_2V"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "DIR enables output, OUT enables ADC"
 
     - symbol_id: "p_dac_600r_2v"
       symbol_name: "P_DAC_600R_2V"
@@ -1146,10 +1172,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1010100000000_00_00000_0"
       description: "DAC 600Ω, 2.0V peak, ADC 1x → IN"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "DAC output mode; M[7:0] is the 8-bit DAC value"
       related_symbols: ["P_DAC_990R_3V", "P_DAC_124R_3V", "P_DAC_75R_2V"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "DIR enables output, OUT enables ADC"
 
     - symbol_id: "p_dac_124r_3v"
       symbol_name: "P_DAC_124R_3V"
@@ -1159,10 +1185,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1011000000000_00_00000_0"
       description: "DAC 123.75Ω, 3.3V peak, ADC 1x → IN"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "DAC output mode; M[7:0] is the 8-bit DAC value"
       related_symbols: ["P_DAC_990R_3V", "P_DAC_600R_2V", "P_DAC_75R_2V"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "DIR enables output, OUT enables ADC"
 
     - symbol_id: "p_dac_75r_2v"
       symbol_name: "P_DAC_75R_2V"
@@ -1172,10 +1198,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1011100000000_00_00000_0"
       description: "DAC 75Ω, 2.0V peak, ADC 1x → IN"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "DAC output mode; M[7:0] is the 8-bit DAC value"
       related_symbols: ["P_DAC_990R_3V", "P_DAC_600R_2V", "P_DAC_124R_3V"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "DIR enables output, OUT enables ADC"
 
     - symbol_id: "p_level_a"
       symbol_name: "P_LEVEL_A"
@@ -1185,10 +1211,10 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_1100000000000_00_00000_0"
       description: "A > Level → IN, output OUT"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
-        - "Input sensing and output feedback mode"
+        - "Pin configuration (WRPIN)"
+        - "Level-comparison mode; M[7:0] is the 8-bit level"
       related_symbols: ["P_LEVEL_A_FBN", "P_LEVEL_B_FBP", "P_LEVEL_B_FBN"]
-      hardware_relationship: "SmartPin input logic/feedback mode control"
+      hardware_relationship: "DIR enables output (1.5kΩ drive)"
 
     - symbol_id: "p_invert_output"
       symbol_name: "P_INVERT_OUTPUT"
@@ -1198,10 +1224,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000001000000_00_00000_0"
       description: "Select inverted output"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Output polarity configuration"
       related_symbols: ["P_TRUE_OUTPUT", "P_TRUE_OUT", "P_INVERT_OUT"]
-      hardware_relationship: "SmartPin output polarity control"
+      hardware_relationship: "Pin output polarity control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes this bit is part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_high_fast"
       symbol_name: "P_HIGH_FAST"
@@ -1211,10 +1238,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000000_00_00000_0"
       description: "Drive high fast (30mA)"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "High-side drive strength selection"
       related_symbols: ["P_HIGH_1K5", "P_HIGH_15K", "P_HIGH_150K", "P_HIGH_1MA"]
-      hardware_relationship: "SmartPin high-side output drive control"
+      hardware_relationship: "Pin high-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_high_1k5"
       symbol_name: "P_HIGH_1K5"
@@ -1224,10 +1252,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000001000_00_00000_0"
       description: "Drive high 1.5kΩ"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "High-side drive strength selection"
       related_symbols: ["P_HIGH_FAST", "P_HIGH_15K", "P_HIGH_150K", "P_HIGH_1MA"]
-      hardware_relationship: "SmartPin high-side output drive control"
+      hardware_relationship: "Pin high-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_high_15k"
       symbol_name: "P_HIGH_15K"
@@ -1237,10 +1266,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000010000_00_00000_0"
       description: "Drive high 15kΩ"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "High-side drive strength selection"
       related_symbols: ["P_HIGH_FAST", "P_HIGH_1K5", "P_HIGH_150K", "P_HIGH_1MA"]
-      hardware_relationship: "SmartPin high-side output drive control"
+      hardware_relationship: "Pin high-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_high_150k"
       symbol_name: "P_HIGH_150K"
@@ -1250,10 +1280,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000011000_00_00000_0"
       description: "Drive high 150kΩ"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "High-side drive strength selection"
       related_symbols: ["P_HIGH_1K5", "P_HIGH_15K", "P_HIGH_1MA", "P_HIGH_100UA"]
-      hardware_relationship: "SmartPin high-side output drive control"
+      hardware_relationship: "Pin high-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_high_1ma"
       symbol_name: "P_HIGH_1MA"
@@ -1263,10 +1294,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000100000_00_00000_0"
       description: "Drive high 1mA"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "High-side drive strength selection"
       related_symbols: ["P_HIGH_15K", "P_HIGH_150K", "P_HIGH_100UA", "P_HIGH_10UA"]
-      hardware_relationship: "SmartPin high-side output drive control"
+      hardware_relationship: "Pin high-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_low_1k5"
       symbol_name: "P_LOW_1K5"
@@ -1276,10 +1308,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000001_00_00000_0"
       description: "Drive low 1.5kΩ"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Low-side drive strength selection"
       related_symbols: ["P_LOW_FAST", "P_LOW_15K", "P_LOW_150K", "P_LOW_1MA"]
-      hardware_relationship: "SmartPin low-side output drive control"
+      hardware_relationship: "Pin low-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_low_15k"
       symbol_name: "P_LOW_15K"
@@ -1289,10 +1322,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000010_00_00000_0"
       description: "Drive low 15kΩ"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Low-side drive strength selection"
       related_symbols: ["P_LOW_FAST", "P_LOW_1K5", "P_LOW_150K", "P_LOW_1MA"]
-      hardware_relationship: "SmartPin low-side output drive control"
+      hardware_relationship: "Pin low-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_low_150k"
       symbol_name: "P_LOW_150K"
@@ -1302,10 +1336,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000011_00_00000_0"
       description: "Drive low 150kΩ"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Low-side drive strength selection"
       related_symbols: ["P_LOW_1K5", "P_LOW_15K", "P_LOW_1MA", "P_LOW_100UA"]
-      hardware_relationship: "SmartPin low-side output drive control"
+      hardware_relationship: "Pin low-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_low_1ma"
       symbol_name: "P_LOW_1MA"
@@ -1315,10 +1350,11 @@ spin2_builtin_symbols:
       bit_pattern: "%0000_0000_000_0000000000100_00_00000_0"
       description: "Drive low 1mA"
       usage_context:
-        - "SmartPin input/output configuration (WRPIN)"
+        - "Pin configuration (WRPIN)"
         - "Low-side drive strength selection"
       related_symbols: ["P_LOW_15K", "P_LOW_150K", "P_LOW_100UA", "P_LOW_10UA"]
-      hardware_relationship: "SmartPin low-side output drive control"
+      hardware_relationship: "Pin low-side output drive control"
+      use_with: "Logic, Schmitt, comparator and ADC modes. In DAC and level-comparison modes these bits are part of the 8-bit value M[7:0]."
 
     - symbol_id: "p_dac_noise"
       symbol_name: "P_DAC_NOISE"
@@ -1707,7 +1743,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0000"
       description: "Interrupt-occurred event or interrupts off"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["INT_OFF"]
 
     - symbol_id: "int_off"
@@ -1716,7 +1752,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0000"
       description: "Interrupt-occurred event or interrupts off"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_INT"]
 
     - symbol_id: "event_ct1"
@@ -1725,7 +1761,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0001"
       description: "CT-passed-CT1 event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_CT2", "EVENT_CT3"]
 
     - symbol_id: "event_ct2"
@@ -1734,7 +1770,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0002"
       description: "CT-passed-CT2 event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_CT1", "EVENT_CT3"]
 
     - symbol_id: "event_ct3"
@@ -1743,7 +1779,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0003"
       description: "CT-passed-CT3 event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_CT1", "EVENT_CT2"]
 
     - symbol_id: "event_se1"
@@ -1752,7 +1788,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0004"
       description: "Selectable event 1"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_SE2", "EVENT_SE3", "EVENT_SE4"]
 
     - symbol_id: "event_se2"
@@ -1761,7 +1797,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0005"
       description: "Selectable event 2"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_SE1", "EVENT_SE3", "EVENT_SE4"]
 
     - symbol_id: "event_se3"
@@ -1770,7 +1806,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0006"
       description: "Selectable event 3"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_SE1", "EVENT_SE2", "EVENT_SE4"]
 
     - symbol_id: "event_se4"
@@ -1779,7 +1815,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0007"
       description: "Selectable event 4"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_SE1", "EVENT_SE2", "EVENT_SE3"]
 
     - symbol_id: "event_pat"
@@ -1788,7 +1824,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0008"
       description: "INA/INB pattern match/mismatch event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
 
     - symbol_id: "event_fbw"
       symbol_name: "EVENT_FBW"
@@ -1796,7 +1832,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_0009"
       description: "Hub FIFO block-wrap event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
 
     - symbol_id: "event_xmt"
       symbol_name: "EVENT_XMT"
@@ -1804,7 +1840,8 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_000A"
       description: "Streamer command-empty event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      set_when: "The streamer takes an XCONT or XZERO command (a queued one when it takes over, or at once on an idle streamer). A lone XINIT, an idle streamer and an empty command buffer do not set it."
+      language_scope: "PASM only"
       related_symbols: ["EVENT_XFI", "EVENT_XRO", "EVENT_XRL"]
 
     - symbol_id: "event_xfi"
@@ -1813,7 +1850,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_000B"
       description: "Streamer command-finished event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_XMT", "EVENT_XRO", "EVENT_XRL"]
 
     - symbol_id: "event_xro"
@@ -1822,7 +1859,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_000C"
       description: "Streamer NCO-rollover event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_XMT", "EVENT_XFI", "EVENT_XRL"]
 
     - symbol_id: "event_xrl"
@@ -1831,7 +1868,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_000D"
       description: "Streamer-read-last-LUT-location event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
       related_symbols: ["EVENT_XMT", "EVENT_XFI", "EVENT_XRO"]
 
     - symbol_id: "event_atn"
@@ -1840,7 +1877,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_000E"
       description: "Attention-requested event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
 
     - symbol_id: "event_qmt"
       symbol_name: "EVENT_QMT"
@@ -1848,7 +1885,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_000F"
       description: "GETQX/GETQY-on-empty event"
-      language_scope: "PASM (per the Spin2 documentation's table heading)"
+      language_scope: "PASM only"
 
     # COG and Task Control Symbols
     - symbol_id: "cogexec"
@@ -1859,7 +1896,7 @@ spin2_builtin_symbols:
       bit_pattern: "%00_0000"
       description: "Start cog in cog RAM execution mode"
       usage_context:
-        - "COGINIT parameter"
+        - "COGINIT parameter, written as COGEXEC + CogNumber"
         - "Fast execution from cog RAM"
       related_symbols: ["HUBEXEC", "COGEXEC_NEW"]
       hardware_relationship: "Cog execution mode control"
@@ -1872,22 +1909,89 @@ spin2_builtin_symbols:
       bit_pattern: "%10_0000"
       description: "Start cog in hub RAM execution mode"
       usage_context:
-        - "COGINIT parameter"
+        - "COGINIT parameter, written as HUBEXEC + CogNumber"
         - "Larger program execution from hub"
       related_symbols: ["COGEXEC", "HUBEXEC_NEW"]
       hardware_relationship: "Cog execution mode control"
     
+    - symbol_id: "cogexec_new"
+      symbol_name: "COGEXEC_NEW"
+      category: "system"
+      subcategory: "cog_control"
+      value: "$0000_0010"
+      bit_pattern: "%01_0000"
+      description: "Starts an available cog in cogexec mode"
+      usage_context:
+        - "COGINIT parameter"
+      related_symbols: ["COGEXEC", "HUBEXEC_NEW", "COGEXEC_NEW_PAIR"]
+
+    - symbol_id: "hubexec_new"
+      symbol_name: "HUBEXEC_NEW"
+      category: "system"
+      subcategory: "cog_control"
+      value: "$0000_0030"
+      bit_pattern: "%11_0000"
+      description: "Starts an available cog in hubexec mode"
+      usage_context:
+        - "COGINIT parameter"
+      related_symbols: ["HUBEXEC", "COGEXEC_NEW", "HUBEXEC_NEW_PAIR"]
+
+    - symbol_id: "cogexec_new_pair"
+      symbol_name: "COGEXEC_NEW_PAIR"
+      category: "system"
+      subcategory: "cog_control"
+      value: "$0000_0011"
+      bit_pattern: "%01_0001"
+      description: "Starts an available even/odd pair of cogs in cogexec mode, useful for LUT sharing"
+      usage_context:
+        - "COGINIT parameter"
+      related_symbols: ["COGEXEC_NEW", "HUBEXEC_NEW_PAIR"]
+
+    - symbol_id: "hubexec_new_pair"
+      symbol_name: "HUBEXEC_NEW_PAIR"
+      category: "system"
+      subcategory: "cog_control"
+      value: "$0000_0031"
+      bit_pattern: "%11_0001"
+      description: "Starts an available even/odd pair of cogs in hubexec mode, useful for LUT sharing"
+      usage_context:
+        - "COGINIT parameter"
+      related_symbols: ["HUBEXEC_NEW", "COGEXEC_NEW_PAIR"]
+
     - symbol_id: "newcog"
       symbol_name: "NEWCOG"
       category: "system"
       subcategory: "cog_control"
-      value: "$FFFF_FFFF"
-      description: "Start in any available cog (-1)"
+      value: "$0000_0010"
+      bit_pattern: "%01_0000"
+      description: "Starts an available cog (the value is 16, not -1)"
       usage_context:
         - "COGSPIN parameter"
         - "Automatic cog allocation"
-      related_symbols: ["NEWTASK", "COGEXEC_NEW"]
+      related_symbols: ["COGEXEC_NEW"]
       hardware_relationship: "Automatic cog selection"
+
+    - symbol_id: "newtask"
+      symbol_name: "NEWTASK"
+      category: "system"
+      subcategory: "task_control"
+      value: "$FFFF_FFFF"
+      description: "Starts an available task"
+      requires_version: "Spin2_v47"
+      usage_context:
+        - "TASKSPIN parameter"
+      related_symbols: ["THISTASK"]
+
+    - symbol_id: "thistask"
+      symbol_name: "THISTASK"
+      category: "system"
+      subcategory: "task_control"
+      value: "$FFFF_FFFF"
+      description: "Stops or halts this task"
+      requires_version: "Spin2_v47"
+      usage_context:
+        - "TASKSTOP and TASKHALT parameter"
+      related_symbols: ["NEWTASK"]
 
     # System Constants and Limits
     - symbol_id: "false"
@@ -1937,97 +2041,49 @@ spin2_builtin_symbols:
         - "Mathematical bounds"
       related_symbols: ["POSX"]
       hardware_relationship: "32-bit signed integer limit"
-    
+
+    - symbol_id: "pi"
+      symbol_name: "PI"
+      category: "system"
+      subcategory: "numeric_constants"
+      value: "$4049_0FDB"
+      description: "Single-precision floating-point value of Pi, 3.14159265"
+      usage_context:
+        - "Floating-point calculations (use the float operators)"
+
     - symbol_id: "clkfreq"
       symbol_name: "CLKFREQ"
       category: "system"
       subcategory: "system_info"
       value: "runtime_determined"
-      description: "Current system clock frequency in Hz"
+      description: "Current system clock frequency in Hz: the hub variable at LONG[$44], initialized with clkfreq_"
       usage_context:
         - "Timing calculations"
         - "Delay computations"
+        - "Change the clock with CLKSET"
       related_symbols: ["CLKMODE"]
-      hardware_relationship: "System clock frequency register"
+      hardware_relationship: "Hub variable, not a hardware register"
 
-# Category Summary Statistics
-# ⚠ THESE COUNTS DESCRIBE THE SOURCE DOCUMENT, NOT THIS FILE'S INVENTORY.
-# `total_symbols` and the `subcategories` counts below are the Spin2 documentation's own
-# tally of every symbol it names. They are NOT a promise that a record exists here for
-# each one, and for the `clock` category no record exists at all: `clock_sources`,
-# `crystal_dividers` and `pll_multipliers` each carry ZERO records in this file.
-# No records are carried for the names XMUL/XDIV/XSEL: they appear nowhere in Spin2 v55,
-# the current source.
-# Do not read "pll_multipliers: 1024 symbols" as 1024 lookups you can perform here.
-# Clock configuration is documented in architecture/clock_system.yaml and
-# language/spin2/constants/special-configuration-symbols.yaml.
-category_summary:
-  smartpin:
-    total_symbols: 59
-    subcategories: 
-      - "a_input_config: 2 symbols"
-      - "b_input_config: 2 symbols" 
-      - "a_input_selection: 8 symbols"
-      - "b_input_selection: 8 symbols"
-      - "filter_config: 5 symbols"
-      - "output_control: 6 symbols"
-      - "operating_modes: 32 symbols"
-    description: "SmartPin configuration and mode symbols"
-    
-  streamer:
-    total_symbols: 85
-    subcategories:
-      - "immediate_modes: 16 symbols"
-      - "rdfast_modes: 21 symbols"
-      - "wrfast_modes: 12 symbols"
-      - "adc_modes: 5 symbols"
-      - "video_modes: 5 symbols"
-      - "dds_modes: 2 symbols"
-      - "control_flags: 24 symbols"
-    description: "Streamer configuration and control symbols"
-    
-  events:
-    total_symbols: 18
-    subcategories:
-      - "event_sources: 16 symbols"
-      - "interrupt_control: 2 symbols"
-    description: "Event sources and interrupt control symbols"
-    
-  system:
-    total_symbols: 15
-    subcategories:
-      - "cog_control: 9 symbols"
-      - "boolean_constants: 2 symbols"
-      - "numeric_limits: 2 symbols"
-      - "system_info: 3 symbols"
-    description: "System control and constants"
-    
-  clock:
-    total_symbols: 1044
-    subcategories:
-      - "clock_sources: 5 symbols"
-      - "crystal_dividers: 7 symbols"
-      - "pll_multipliers: 1024 symbols (XMUL1-XMUL1024)"
-      - "drive_strength: 4 symbols"
-      - "pll_config: 4 symbols"
-    description: "Clock configuration symbols"
-    
-  math:
-    total_symbols: 3
-    subcategories:
-      - "constants: 2 symbols (PI, E)"
-      - "cordic: 1 symbol"
-    description: "Mathematical constants and CORDIC symbols"
+    - symbol_id: "clkmode"
+      symbol_name: "CLKMODE"
+      category: "system"
+      subcategory: "system_info"
+      value: "runtime_determined"
+      description: "The current clock mode, a hub variable initialized with the clkmode_ value"
+      usage_context:
+        - "Spin2 methods read it as clkmode; change the clock with CLKSET"
+      related_symbols: ["CLKFREQ"]
 
-# Critical Understanding Notes
-understanding_notes:
-  importance: "These 1200+ symbols replace incomprehensible 32-bit patterns with readable names"
-  learning_strategy: "Category-based learning with progressive complexity"
-  documentation_challenge: "Vast number requires systematic organization and reference tools"
-  development_impact: "Essential for P2 development - raw patterns are impossible to manage"
-  
 symbol_relationships:
-  smartpin_combinations: "SmartPin symbols often combine: P_PWM_TRIANGLE | P_OE | P_LOCAL_A"
-  streamer_sequences: "Streamer modes require specific flag combinations"
-  clock_dependencies: "Clock symbols must be used in specific combinations for stable operation"
-  event_hierarchies: "Event symbols have priority and interaction rules"
+  smartpin_combinations: "SmartPin symbols combine with |, for example P_PWM_TRIANGLE | P_OE | P_LOCAL_A"
+
+related:
+  - language/spin2/symbols/streamer-symbols.yaml
+  - language/spin2/constants/special-configuration-symbols.yaml
+  - architecture/clock_system.yaml
+  - architecture/smart_pins.yaml
+  - architecture/pin-drive-configuration.yaml
+  - architecture/event_system.yaml
+  - language/spin2/methods/coginit.yaml
+  - language/spin2/methods/cogspin.yaml
+  - language/spin2/methods/taskspin.yaml

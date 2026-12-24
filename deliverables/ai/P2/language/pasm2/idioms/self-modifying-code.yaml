@@ -1,7 +1,6 @@
 name: Self-Modifying Code Idioms
 description: PASM2 patterns for modifying instruction fields at runtime
 category: code_generation
-frequency: medium
 
 idioms:
   - name: setd_field_patch
@@ -12,12 +11,18 @@ idioms:
       different registers without branching, or when the destination
       depends on data computed at runtime.
     examples:
-      - "setd .target, dest_reg     ' .target instruction's D field now = dest_reg"
+      - "setd .target, dest_reg     ' .target's D field = bits [8:0] of the value in dest_reg"
     context: |
-      Avoids the branch overhead of dispatching to different code paths.
-      Most useful inside hot loops where the destination changes per
-      outer iteration but is constant per inner iteration.
+      SETD copies the low 9 bits of its source; to name a register, write its
+      address with # (setd .target, #total). Two instructions must run between
+      the patch and the patched instruction:
+          setd    .op, d_reg_number
+          sets    .op, s_reg_number
+          nop                         ' two instructions of spacing;
+          nop                         ' any instructions will do
+      .op mov     0-0, 0-0
     related_instruction: language/pasm2/setd.yaml
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), REGISTER INDIRECTION (SETS/SETD/SETR copy the lower 9 bits; two instructions elapsed before executing a modified register)"
 
   - name: sets_field_patch
     pattern: "sets {instruction_label}, {new_s_value}"
@@ -26,11 +31,11 @@ idioms:
       Common use case: walking through registers/data by repeatedly
       executing the same instruction with a changing source operand.
     examples:
-      - "sets .read_op, current_addr   ' .read_op now reads from current_addr"
+      - "sets .read_op, reg_number   ' .read_op now reads the register numbered in reg_number"
     context: |
-      Mirrors setd_field_patch but for the source operand. Often used
-      together with setd to fully parameterize a single template
-      instruction.
+      Mirrors setd_field_patch but for the source operand, with the same two
+      instructions of spacing. Often used together with setd to fully
+      parameterize a single template instruction.
     related_instruction: language/pasm2/sets.yaml
 
   - name: immediate_operand_switch
@@ -55,24 +60,30 @@ idioms:
       erase command ($D8) in the D operand of a CALLPA and a 256-page
       block-boundary mask ($FF) in the S operand of a TEST. When 64 or fewer
       pages remain it patches them to the 4 KB erase command ($20) and a
-      16-page mask ($0F).
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, 'Program flash - erase 64KB/4KB blocks, program 256/16 sequential 256-byte pages' (.block, .cmd, .tst); the example writes the listing's @zeroa/4 operand as a plain label"
+      16-page mask ($0F). Two instructions separate the last patch of .cmd from
+      .cmd. A patch stays until the code is loaded again: a routine that is run
+      again must patch the fields back. SETD and SETS write 9 bits, so they
+      cannot change the upper bits of a ## operand.
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer, 'Program flash - erase 64KB/4KB blocks, program 256/16 sequential 256-byte pages' (.block, .cmd, .tst); the example writes the listing's @zeroa/4 operand as a plain label; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), REGISTER INDIRECTION"
 
   - name: alttrampolines
     pattern: "altd / alts / altr"
     description: |
-      The ALT* family modifies the NEXT instruction's D/S/R field at
-      execution time without persisting the change. Lower-overhead than
-      SETD/SETS for one-shot modifications; doesn't require a separate
-      patch instruction.
+      The ALT* family changes the next instruction's D, S or result register
+      at execution time without changing the stored code. Unlike SETD/SETS it
+      needs no spacing before the altered instruction and leaves nothing to
+      restore.
     examples:
       - |
-        altd index, #base_reg       ' next instr's D = base_reg + index
+        altd index, #base_reg       ' next instr's D = (base_reg + index) & $1FF
         mov 0-0, value              ' executes as: mov base_reg+index, value
     context: |
-      Prefer ALT* when the modification is per-instruction and one-shot.
-      Prefer SETD/SETS when the same instruction will execute many times
-      with the modified field (so the patch cost amortizes).
+      Prefer ALT* when the modification is per-instruction and one-shot, and in
+      LUT or hub code. Prefer SETD/SETS when the same cog-register instruction
+      will execute many times with the modified field (so the patch cost
+      amortizes). ALTx alters the next instruction whatever it is, so keep them
+      adjacent, and give the instruction after an ALTx no ## operand: the
+      assembler puts an AUGS or AUGD between the two.
     related_instructions:
       - language/pasm2/altd.yaml
       - language/pasm2/alts.yaml
@@ -80,8 +91,8 @@ idioms:
 
 caveats:
   - "Self-modifying code is hard to debug — comments naming each patched field are essential"
-  - "Cog code may execute from cog RAM, hub RAM, or LUT — self-modification only works on the active executing copy"
-  - "When the patched instruction is in a tight loop, the patch must complete before the loop body re-executes"
+  - "SETS, SETD and SETR write a register, so they patch only an instruction that runs from cog registers. For code running from LUT or hub RAM use ALTx"
+  - "Two instructions must run between the write and the patched instruction; this includes a patch near the end of a loop whose next pass runs the patched instruction"
 
 related:
   - language/pasm2/setd.yaml

@@ -18,21 +18,21 @@ blocks:
     wrap: spin2-top
     assumes: [serial.start(1)]
   - at: anti_patterns[1].wrong
-    fp: "5075bc95d882d1a2"
+    fp: "ac1bb477074d8ec4"
     compile: never
     wrap: spin2-top
-    reason: "`wrong:` block of the unbalanced_conditionals anti-pattern (severity compile_error): the #IFDEF is never closed, and the compiler stops with 'Expected #ENDIF' (the example's own comment: 'Error: #ENDIF never found')"
-    fails_at: 1
+    reason: "`wrong:` block of the unbalanced_conditionals anti-pattern (severity compile_error): the #IFDEF is never closed, and the compiler stops with 'Expected #ENDIF' (the example's own comment says so), reported past the last line of the file, hence fails_at: eof"
+    fails_at: eof
   - at: anti_patterns[1].correct
-    fp: "80b027714d20497b"
+    fp: "7ea803e9e0cba182"
     compile: fragment
     wrap: spin2-top
     assumes: [process()->1/0]
   - at: anti_patterns[2].correct
-    fp: "a40c335a7528bc0f"
+    fp: "af40b1fb3bb37205"
     compile: never
     wrap: spin2-top
-    reason: "the page's teaching point is the build stop: with none of the guarding symbols defined (the situation shown; the harness passes no -D) the #ERROR directive fires and compilation fails with the block's own message (the `correct:` form of the contradictory-conditions pattern: its #ELSE/#ERROR fall-through is the point)"
+    reason: "the page's teaching point is the build stop: with none of the guarding symbols defined (the situation shown; the harness passes no -D) the #ELSE branch compiles CON MODE_CHECK = NO_MODE_SELECTED, whose undefined name stops the build with 'Undefined symbol' (CP-065; the `correct:` form of the contradictory-conditions pattern: that fall-through is the point)"
     fails_at: 7
   - at: anti_patterns[3].wrong
     fp: "36d457d0cc774287"
@@ -41,10 +41,10 @@ blocks:
     reason: "`wrong:` block of the no_if_expression_directive anti-pattern (severity compile_error): #IF/#ELSEIF do not exist and the build fails. pnut-ts reports it at the #IF line (block line 2) as '#if is not a supported preprocessor directive'"
     fails_at: 2
   - at: anti_patterns[4].correct
-    fp: "9c0c8ac28ab09056"
+    fp: "b3d6990c76e3aaae"
     compile: fragment
     wrap: spin2-top
-    assumes: [SENSOR_TYPE_1=con, sensor1_read()->1/0, SENSOR_TYPE_2=con, sensor2_read()->1/0]
+    assumes: [sensor1_read()->1/0, sensor2_read()->1/0]
   - at: anti_patterns[6].wrong
     fp: "12bd262a74db2df4"
     compile: fragment

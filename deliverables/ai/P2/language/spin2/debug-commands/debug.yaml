@@ -2,39 +2,72 @@ command: "DEBUG"
 type: debug_command
 category: "Debug Control"
 description: |
-  Debug output statement for displaying values, text, and formatted data
-  during program execution. Supports multiple formatter methods and
-  display windows.
-syntax: "['DEBUG(expressions)']"
+  Debug output statement: sends text and formatted values from the running program
+  to the host, and drives the DEBUG display windows.
+  DEBUG statements do something only when the program is compiled with DEBUG
+  (pnut-ts -d); otherwise the compiler ignores them.
+syntax: "DEBUG(item {, item ...})"
 examples:
-  - "DEBUG(\"Value:\", value)"
+  - "DEBUG(\"Value: \", UDEC_(value))"
   - "DEBUG(SDEC(temperature))     ' Outputs: temperature = -25"
   - "DEBUG(SDEC_(temperature))    ' Outputs: -25"
-  - "DEBUG(\"Temp: \", SDEC_(temp), \"°C\")"
+  - "DEBUG(\"Temp: \", SDEC_(temp), \" C\")"
 formatter_protocol: |
-  Debug formatter methods follow a consistent underscore protocol:
-  
+  Output commands follow one underscore rule:
+
   WITHOUT UNDERSCORE (e.g., SDEC, UDEC, UHEX, UBIN):
-    - Outputs variable name followed by equals sign and value
+    - Outputs the source expression, an equals sign and the value
     - Example: DEBUG(SDEC(temperature)) outputs "temperature = -25"
-  
+
   WITH UNDERSCORE (e.g., SDEC_, UDEC_, UHEX_, UBIN_):
-    - Outputs just the value without variable name
+    - Outputs the value alone
     - Example: DEBUG(SDEC_(temperature)) outputs "-25"
-    - Useful for custom formatting or embedding values in strings
-  
-  This protocol applies to all numeric formatters and their typed variants
-  (_BYTE, _WORD, _LONG suffixes).
+
+  Every output command has the underscore form, sized and array forms included
+  (UHEX_BYTE_, SDEC_LONG_ARRAY_, ZSTR_).
+
+  COMMAS:
+    - DEBUG adds ", " only where one output command or value follows another
+      directly: DEBUG(UDEC_(x), UDEC_(y)) outputs "10, 20"
+    - A string or character you write between them takes its place, with no
+      comma added: DEBUG(UDEC_(x), " by ", UDEC_(y)) outputs "10 by 20"
+message_format: |
+  Each message starts with "CogN" (N = cog number) and two spaces, and ends with
+  CR+LF. A display message (first character a backtick) has no CogN prefix.
+  Decimal values are grouped with underscores: -1_024.
+pasm_arguments: >-
+  In PASM DEBUG() each argument inside a command's parentheses, an array count
+  included, is a register, or a constant written with #: udec(5) prints register 5,
+  udec(#5) prints 5, and a delay is debug(dly(#250)). Strings and character
+  numbers written directly in the list need no #: debug("a", 13).
+output_requirements:
+  clock: "At least 10 MHz from a crystal or external input, not RCFAST or RCSLOW"
+  serial: "Messages go out on P62 at 2 Mbaud, 8-N-1, by default"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG"
+notes:
+  - "A bare number in the list is sent as a character (13 = new line). To print a value as digits, wrap it in an output command"
+  - "An application can hold up to 255 DEBUG() statements"
+  - "A non-0 CON DEBUG_DISABLE inhibits all DEBUGs in that file"
+  - "DEBUG with no parentheses invokes the single-step PASM debugger"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG"
+sources:
+  - "Parallax Spin2/PASM Debugger v51 (2025.04.02) (arg_cmd writes \", \" only for a command flagged to follow another)"
+  - "CP-078 (which commands PNut-TS flags: not one that directly follows a string or character)"
+
 related:
-  - "sdec"
-  - "sdec_"
-  - "udec"
-  - "udec_"
-  - "uhex"
-  - "uhex_"
-  - "ubin"
-  - "ubin_"
+  - language/spin2/debug-commands/debug-formatters-overview.yaml
+  - language/spin2/debug-commands/debug-formatters-complete.yaml
+  - language/spin2/debug-commands/debug-formatters-arrays.yaml
+  - language/spin2/debug-commands/dly.yaml
+  - language/spin2/debug-commands/pc_key.yaml
+  - language/spin2/debug-commands/pc_mouse.yaml
+  - language/spin2/debug-commands/debug-formatters-decimal.yaml
+  - language/spin2/debug-commands/debug-formatters-hexadecimal.yaml
+  - language/spin2/debug-commands/debug-formatters-binary.yaml
+  - language/spin2/debug-commands/debug-strategy-guide.yaml
   - language/spin2/statements/debug.yaml
+  - language/pasm2/debug.yaml
   - language/spin2/debug-displays/term.yaml
   - language/spin2/debug-displays/scope.yaml
   - language/spin2/debug-displays/scope_xy.yaml

@@ -3,14 +3,12 @@ syntax: POLLFBW {WC|WZ|WCZ}
 brief_description: Poll FIFO block wrap
 category: Event
 description: >-
-  POLLFBW copies the state of the FIFO-interface-block-wrap event flag into C and/or
-  Z and then clears the flag (unless it's being set again by the event sensor).
-  If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to
-  the state of the FIFO-interface-block-wrap event flag prior to clearing it.
-  The FIFO-interface-block-wrap event flag is set whenever the Hub RAM FIFO interface
-  exhausts its block count and reloads its block count and start address. The flag
-  is cleared upon execution of RDFAST, WRFAST, FBLOCK, POLLFBW, WAITFBW, JFBW, or
-  JNFBW instructions.
+  POLLFBW copies the FIFO-interface-block-wrap event flag into C (WC), Z (WZ) or
+  both (WCZ), then clears the flag (unless the event sensor is setting it again).
+  The flag is set whenever the hub RAM FIFO interface exhausts its block count and
+  reloads its block count and start address. It is cleared by RDFAST, WRFAST,
+  FBLOCK, POLLFBW, WAITFBW, JFBW and JNFBW. A COGINIT of a cog that has already
+  run keeps the flag; RDFAST, WRFAST or FBLOCK clears it.
 result: FIFO-interface-block-wrap event flag is optionally copied into C and/or Z,
   then it is cleared.
 flags_affected:
@@ -35,15 +33,16 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Event instructions, p.43 (POLLFBW {WC/WZ/WCZ}, 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLFBW, p.112 (Result line, WC / WZ / WCZ parameter, encoding row 000001001 / 000100100, write none, C and Z FBW Event, 2 clocks, Related list; the flag is set when the Hub RAM FIFO interface exhausts its block count and reloads its block count and start address; cleared upon RDFAST, WRFAST, FBLOCK, POLLFBW, WAITFBW, JFBW or JNFBW)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it unless it is set again by the event sensor; POLLFBW event flag: cleared on RDFAST / WRFAST / FBLOCK, set whenever the hub RAM FIFO interface exhausts its block count and reloads its block count and start address, also cleared on POLLFBW / WAITFBW / JFBW / JNFBW), instruction encoding listing (EEEE 1101011 CZ0 000001001 000100100 POLLFBW {WC/WZ/WCZ})"
+  - "EF-149 (COGINIT of a cog that has run keeps the flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Retrieve and clear FIFO-interface-block-wrap event flag
 related:
-- RDFAST
-- WRFAST
-- FBLOCK
-- WAITFBW
-- JFBW
-- JNFBW
+- language/pasm2/rdfast.yaml
+- language/pasm2/wrfast.yaml
+- language/pasm2/fblock.yaml
+- language/pasm2/waitfbw.yaml
+- language/pasm2/jfbw.yaml
+- language/pasm2/jnfbw.yaml
 - architecture/event_system.yaml

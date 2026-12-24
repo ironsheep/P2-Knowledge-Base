@@ -3,12 +3,12 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "877e8407081902c1"
+    fp: "085c9676d4dd33fc"
     compile: fragment
     wrap: spin2-method
     assumes: [sample]
   - at: examples[1].code
-    fp: "aaa2be7437d336ab"
+    fp: "e4d83fddef0141d6"
     compile: fragment
     wrap: spin2-method
     assumes: [accel]

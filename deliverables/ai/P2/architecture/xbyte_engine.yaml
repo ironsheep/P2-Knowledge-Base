@@ -61,22 +61,22 @@ execution_cycle:
 starting_xbyte:
   setup:
     code: |
-      _RET_   SETQ    {#}D     ' Configure PERSISTENT XBYTE mode (armed once)
-      _RET_   SETQ2   {#}D     ' Configure ONE-SHOT XBYTE mode (next bytecode only, then reverts)
+      _RET_   SETQ    {#}D     ' Start XBYTE, or change its PERSISTENT mode (subsequent bytecodes)
+      _RET_   SETQ2   {#}D     ' While XBYTE is running: mode for the next bytecode only, then reverts
     requirement: "$1FF must be on top of the hardware stack, placed there by 'PUSH #$1FF'"
 
   configuration:
     d_parameter: "The {#}D mode operand (the same mode patterns for both SETQ and SETQ2)"
     stack_requirement: "Hardware stack must contain $1FF"
     stack_note: |
-      Use 'PUSH #$1FF' to place it. "Starting XBYTE and establishing its operating
-      mode is done all at once by a '_RET_ SETQ {#}D' instruction, with the top
-      of the hardware stack holding $1FF."
+      Use 'PUSH #$1FF' to place it. One '_RET_ SETQ {#}D' instruction, with the top
+      of the hardware stack holding $1FF, both starts XBYTE and sets its mode.
 
   automatic_start:
     description: |
-      A '_RET_ SETQ {#}D' (or '_RET_ SETQ2 {#}D') executed with $1FF on top of
-      the hardware stack sets the XBYTE mode and starts XBYTE
+      A '_RET_ SETQ {#}D' executed with $1FF on top of the hardware stack sets the
+      XBYTE mode and starts XBYTE. Start with SETQ; use '_RET_ SETQ2 {#}D' only
+      from a bytecode routine, to change the mode for the next bytecode.
     no_pop: |
       XBYTE executes on a hardware stack return (RET or _RET_) to $1FF, and only to $1FF.
       A return to $1FF does not pop the stack, so $1FF stays on top and each
@@ -237,8 +237,8 @@ special_registers:
   pb_register:
     address: "$1F7"
     contents: "FIFO pointer (GETPTR), written at each dispatch"
-    usage: "Holds the hub address of the next bytecode; a routine can add an offset to it and re-initialise the FIFO with RDFAST to branch"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BYTECODE EXECUTION (XBYTE), Table 8 clocks 2 and 5 and the XBYTE demo (r4: rfvars pa, add pb,pa, rdfast #0,pb)"
+    usage: "Holds the hub address of the byte after the bytecode (the next bytecode, or the first inline byte). It is written at dispatch, before the routine runs, so reading inline bytes with RFxxxx does not change it. A routine can add an offset to it and re-initialise the FIFO with RDFAST to branch. If the bytecode stream uses a wrapping RDFAST (non-zero block count), GETPTR keeps counting linearly past the wrap, so PB is not the wrapped address."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BYTECODE EXECUTION (XBYTE), Table 8 clocks 2 and 5 and the XBYTE demo (r4: rfvars pa, add pb,pa, rdfast #0,pb); EF-304 (GETPTR past a block wrap)"
 
 bytecode_routines:
   constraints:
@@ -255,6 +255,7 @@ bytecode_routines:
 programming_examples:
   simple_interpreter:
     code: |
+      ' bytecode_table and bytecode_ptr are registers holding hub addresses
       ' Load the 256-long bytecode table into LUT $000..$0FF
       SETQ2   #256-1
       RDLONG  $000, bytecode_table
@@ -279,12 +280,12 @@ programming_examples:
       _RET_   ADD  stack_ptr, #4   ' Adjust, and return to XBYTE
 
   relative_branch_bytecode:
-    description: "A bytecode whose routine reads an offset from the bytecode stream, adds it to the next-bytecode address in PB and restarts the FIFO there, so the bytecode program branches."
+    description: "A bytecode whose routine reads an inline offset from the bytecode stream, adds it to PB and restarts the FIFO there, so the bytecode program branches. PB holds the address of the offset byte (it was written before RFVARS ran), so the offset is the target address minus the offset byte's own address."
     routine:
       - "RFVARS PA: get the offset from the FIFO (one variable-length signed value, sign-extended, into PA)"
-      - "ADD PB,PA: add the offset to the next-bytecode address"
+      - "ADD PB,PA: add the offset to the address of the offset byte"
       - "_RET_ RDFAST #0,PB: restart the FIFO read at the new address; the _RET_ fetches the next bytecode from there"
-    bytecode_data: "The bytecode is followed by one byte of offset; an offset of (bytecodes-$) & $7F branches back to the start of the bytecodes"
+    bytecode_data: "The bytecode is followed by the offset. With the bytecodes in the hub part of DAT (after ORGH), 'byte (target - $) & $7F' on the offset byte gives a one-byte offset to a target up to 64 bytes back or 63 bytes ahead; for example, with the offset byte 5 bytes past the start of the bytecodes, (bytecodes - $) & $7F = $7B = -5 branches to the start"
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BYTECODE EXECUTION (XBYTE), XBYTE demo (r4: rfvars pa / add pb,pa / _ret_ rdfast #0,pb; 'byte 4,(bytecodes-$) & $7F' relative branch, loop to bytecodes); P2 Instructions v35 - Rev B/C Silicon, Sheet1 (RFVARS: one variable-length signed value, 1 to 4 bytes, sign-extended)"
 
   compressed_mode:
@@ -303,9 +304,9 @@ performance:
   overhead_per_bytecode: "6 clocks"
   comparison:
     software_dispatch: "9 clocks (2+3+4) to get the next bytecode, look it up and start that bytecode's routine"
-    xbyte_dispatch: "6 clocks overhead per bytecode ('6-clock custom-bytecode executor'; 'total overhead of only 6 clocks, excluding the bytecode routine')"
+    xbyte_dispatch: "6 clocks overhead per bytecode, not counting the bytecode routine"
     software_dispatch_minimum_loop: "13 clocks, looping, when the routine is a single 2-clock instruction preceded by _RET_ (the _RET_ makes it 4 clocks); XBYTE does the same loop in 8 clocks"
-    minimum_xbyte_loop: "8 clocks ('The bytecode routine could be as short as a single 2-clock instruction with a _RET_ prefix, making the total XBYTE loop take only 8 clocks')"
+    minimum_xbyte_loop: "8 clocks, when the bytecode routine is a single 2-clock instruction with a _RET_ prefix"
 
 bytecode_fetch:
   description: "XBYTE executes custom bytecodes read from hub RAM through the FIFO (initialised by RDFAST)."
@@ -321,9 +322,9 @@ advanced_features:
     conditional_routines: "With F = 1 the C and Z flags let a bytecode routine differentiate its behavior, especially in conditional looping where a SKIPF pattern alone would be insufficient"
 
 debugging:
-  trace_mode: "Not documented: a native XBYTE single-step mode. Single-stepping bytecode execution is done by running a small program that simulates normal XBYTE operation (single_step_emulation below)."
-  breakpoints: "Not documented"
-  state_inspection: "PA holds the current bytecode and PB the hub address of the next bytecode, both written at each dispatch, so a routine or the single-step program can read them"
+  trace_mode: "XBYTE has no single-step mode of its own: to single-step bytecode, a program simulates XBYTE (single_step_emulation below)."
+  breakpoints: "To show each bytecode, use the single-step program with a DEBUG statement (single_step_emulation)."
+  state_inspection: "PA holds the current bytecode and PB the hub address of the byte after the bytecode (the next bytecode, or the first inline byte). XBYTE writes both at each dispatch; the single-step program loads both itself. A routine can read them."
   single_step_emulation:
     scope: "The method is given for the simplest case: the full 8-bit mode that does not write the low bits of the LUT address to C and Z (F = 0). The program must run from cog registers or LUT."
     steps:
@@ -332,17 +333,20 @@ debugging:
       - "REP @.r,#8 around PUSH ##byteloop: fill the 8-level hardware stack with the byteloop address (the bottom stack value is copied on each RET or _RET_), so every return goes to byteloop"
       - "byteloop: 21 NOP instructions, a landing strip for any trailing skip pattern that XBYTE would have cancelled on the RET or _RET_"
       - "RFBYTE PA: get the next bytecode into PA"
-      - "GETPTR PB: get the next bytecode address into PB"
-      - "A DEBUG statement here can show the bytecode and the next bytecode address"
+      - "GETPTR PB: get the address of the byte after the bytecode into PB"
+      - "A DEBUG statement here can show the bytecode (PA) and that address (PB)"
       - "RDLUT temp,PA: look up the EXECF long from the LUT"
       - "EXECF temp: execute the bytecode routine; its RET or _RET_ returns to byteloop"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BYTECODE EXECUTION (XBYTE), the single-step paragraph and Table 12 (Normal XBYTE or single-step bytecode executor: rdfast, rep @.r,#8 / push ##byteloop, the 21-NOP landing strip, rfbyte pa, getptr pb, rdlut temp,pa, execf temp); Table 8 clocks 2 and 5 (bytecode written to PA, FIFO pointer written to PB). Native single-step and breakpoint support: no source in the Silicon Doc, the PASM2 Manual or the instruction CSV"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BYTECODE EXECUTION (XBYTE), the single-step paragraph and Table 12 (Normal XBYTE or single-step bytecode executor: rdfast, rep @.r,#8 / push ##byteloop, the 21-NOP landing strip, rfbyte pa, getptr pb, rdlut temp,pa, execf temp); Table 8 clocks 2 and 5 (bytecode written to PA, FIFO pointer written to PB)."
 
 limitations:
   lut_space: "The bytecode table occupies LUT longs (256 in the 256-entry mode)"
   stack_depth: "Hardware stack is 8 levels"
   hub_execution: "A table entry's jump address is 10 bits (a cog/LUT RAM address), so an entry cannot point at hub code directly"
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (8-level hardware stack) and BYTECODE EXECUTION (XBYTE) (translation table longs: 10 LSBs an address in cog/LUT RAM)"
+
+sources:
+  - "execution_cycle, starting_xbyte, configuration_patterns, lut_table_format, special_registers, bytecode_routines, advanced_features and compressed_mode: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), BYTECODE EXECUTION (XBYTE) and LUT EXECF"
 
 related_components:
   fifo: "Bytecode stream from hub"

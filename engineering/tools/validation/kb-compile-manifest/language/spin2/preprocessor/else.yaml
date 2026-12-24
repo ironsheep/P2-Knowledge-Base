@@ -7,7 +7,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: examples[1].code
-    fp: "19f0bf5ae67e4718"
+    fp: "7513728dbcfce740"
     compile: fragment
     wrap: spin2-top
   - at: examples[2].code
@@ -21,8 +21,8 @@ blocks:
     wrap: spin2-method
     assumes: [init_serial_output()->1/0]
   - at: examples[4].code
-    fp: "fba274ae88d06936"
+    fp: "ec54b2f997a039ae"
     compile: never
-    wrap: spin2-method
-    reason: "the page's teaching point is the forced compile error: with neither VALID_CONFIG symbol defined, the #ELSE branch leaves the bare undefined identifier INVALID_CONFIGURATION_ERROR in the method body, which the compiler rejects (the example's own comment: 'Force compile error for invalid config'). The proposer's pasm2-dat PASS reads that identifier as a DAT label, which hides the point"
-    fails_at: 8
+    wrap: spin2-top
+    reason: "the page's teaching point is the forced compile error: with neither VALID_CONFIG symbol defined, the #ELSE branch leaves the bare undefined identifier INVALID_CONFIGURATION_ERROR in the method body, which the compiler rejects (the example's own comment: 'forces a compile error'). The proposer's pasm2-dat PASS reads that identifier as a DAT label, which hides the point"
+    fails_at: 9

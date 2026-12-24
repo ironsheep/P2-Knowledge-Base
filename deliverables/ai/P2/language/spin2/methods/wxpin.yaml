@@ -69,7 +69,7 @@ x_register_usage_by_mode:
 examples:
   - code: |
       ' Configure async UART at 115200 baud, 8 data bits
-      baud := 115200
+      baud := 115200                           ' CLKFREQ / baud must not exceed $FFFF
       x_val := ((CLKFREQ / baud) << 16) | 7    ' bits[31:16]=clocks/bit, bits[4:0]=N-1
       WXPIN(30, x_val)
     description: "Configure async UART baud rate and word size"
@@ -112,7 +112,8 @@ mode_specific_x_values:
 
 calculation_examples:
   uart_baud: |
-    ' Configure async UART for any baud rate, 8 data bits
+    ' Configure async UART, 8 data bits. CLKFREQ / baud must not exceed $FFFF
+    ' (at 200 MHz: baud rates from 3_052 up)
     PUB set_baud(pin, baud) | x
       x := ((CLKFREQ / baud) << 16) | 7    ' bits[31:16]=clocks/bit, bits[4:0]=N-1
       WXPIN(pin, x)
@@ -127,8 +128,8 @@ calculation_examples:
       
   measurement_time: |
     ' Set measurement in milliseconds.
-    ' WARNING: x overflows signed 32-bit when (CLKFREQ/1000) * ms > 2^31.
-    ' At 200 MHz the safe range is ms <= ~10_737 (~10.7 s). For longer
+    ' The period is a 32-bit clock count: (CLKFREQ/1000) * ms must stay below 2^32.
+    ' At 200 MHz that is ms <= 21_474 (about 21.4 s). For longer
     ' measurement windows, reconsider the approach — see
     ' language/spin2/concepts/timing_operations.yaml (method_selection).
     PUB set_measure_ms(pin, ms) | x
@@ -143,8 +144,8 @@ related_methods:
   - "PINSTART"
 
 timing_considerations:
-  - "In NCO frequency mode (P_NCO_FREQ, %00110), WXPIN writes X[31:16] into Z[31:16] (the phase), even during reset"
-  - "In NCO duty mode (P_NCO_DUTY, %00111), WXPIN writes X[31:16] into Z[31:16]; Z is set to zero during reset. Not documented: whether a phase written during reset is kept"
+  - "In NCO frequency mode (P_NCO_FREQ, %00110) and NCO duty mode (P_NCO_DUTY, %00111), WXPIN writes X[31:16] into Z[31:16] (the phase); a phase written while DIR is low is in force after DIR goes high"
+  - "Do not count on taking DIR low to zero the phase of a running NCO frequency or duty pin: write the phase with WXPIN when it matters"
   - "In long repository mode (P_REPOSITORY), WXPIN is ignored during reset (DIR low); raise DIR first, then write the long"
   - "Depending on the mode, new data can be fed with WXPIN/WYPIN after DIR is raised"
   - "Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times; their buses to the pin are OR'd and simultaneous writes clobber each other. Any number of cogs can read a smart pin at the same time with RQPIN"
@@ -168,4 +169,5 @@ sources:
   - "mode_specific_x_values (P_PULSE, P_TRANSITION, P_PWM_TRIANGLE, P_PWM_SAWTOOTH, P_QUADRATURE, P_COUNT_RISES, P_COUNT_HIGHS) and x_register_usage_by_mode.pwm_modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00100 pulse/cycle X[15:0] and X[31:16]; %00101 transition X[15:0]; %01000 and %01001 PWM X[15:0] base period and X[31:16] frame period; %01011 quadrature X period, zero = continuous; %01100 to %01111 X measurement period)"
   - "timing_considerations (new data after DIR is raised): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (After configuration, depending on the mode, new data can be fed via WXPIN/WYPIN)"
   - "timing_considerations, mode_specific_x_values (P_REPOSITORY, NCO modes): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00001..%00011 long repository, %00110 NCO frequency, %00111 NCO duty)"
+  - "timing_considerations (NCO phase in and after reset): EF-232, EF-337"
   - "timing_considerations (multi-cog access): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (cog-to-smart-pin buses)"

@@ -45,8 +45,8 @@ summary: |
   period count, give the frequency; MULDIV64 does the multiply-divide); and R3 a drop-in
   quadrature-knob instrument (P_QUADRATURE %01011, continuous totalizer X=0) with detent
   normalization, preset, range clamp, and a debounced button. The encoder self-verifies with two
-  jumper wires and a known-answer detent count; the analog recipes' absolute calibration defers to
-  hardware and carries no invented readings.
+  jumper wires and a known-answer detent count; calibrate the RC and light recipes against your own
+  sensor.
 audience: [human, agent]
 
 # ---- CONSUMPTION TIER: the composition recipe (LINKS to existing KB primitives) ----
@@ -57,7 +57,7 @@ cross_references:
     - architecture/smart-pins/smart-pin-10101-count-ticks-in-x-clocks.yaml     # P_COUNTER_TICKS %10101 (R2 elapsed clocks of the window)
     - architecture/smart-pins/smart-pin-10111-count-periods-in-x-clocks.yaml   # P_COUNTER_PERIODS %10111 (R2 whole periods in the window)
     - architecture/smart-pins/smart-pin-01011-quadrature-encoder.yaml          # P_QUADRATURE %01011 (R3 signed A/B decode)
-    - language/spin2/methods/pinstart.yaml            # configure a smart pin (mode, X window, Y) — R2/R3
+    - language/spin2/methods/pinstart.yaml            # configure a smart pin (mode, X window, Y) — R3; R2 needs both pins started together, see r2_reciprocal
     - language/pasm2/wrpin.yaml                        # configure the timing smart pin mode — R1
     - language/pasm2/wxpin.yaml                        # set the X measurement window / period
     - language/pasm2/rdpin.yaml                        # read the latched result (Z) — high-ticks, ticks/periods, signed count
@@ -82,48 +82,43 @@ runnable_code:
   toolchain: "pnut-ts, _clkfreq = 200_000_000; all three recipes use debug() so compile with -d"
 
 key_parameters:
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%10001, %01011, %10101, %10111); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (PLL row), p.48"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%10001, %01011, %10101, %10111); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (PLL row), p.48; measurement_ceiling, counts to clkfreq/2: EF-425"
   r1_mode: "P_HIGH_TICKS (%10001) — Z = duration of the high state in clocks; IN raised on the high->low crossing only; RC_MODE = P_HIGH_TICKS | P_SCHMITT_A | P_OE | P_LOW_FLOAT"
   r1_mechanism: "pinh charges the node through the circuit's series resistor; pinf (DIR low) resets the accumulator; pinl (OUT=0, DIR high) floats the pin via P_LOW_FLOAT and starts timing; RDPIN reads the latched high-tick count. us = clocks / (clkfreq / 1_000_000)"
-  r2_reciprocal: "the frequency is computed from the period count and the elapsed clocks (MULDIV64(periods, clkfreq, ticks)); P_COUNTER_TICKS on SIG_PIN (default-local A/B) + P_COUNTER_PERIODS on SIG_PIN+1 routed back one pin (P_MINUS1_A | P_MINUS1_B) over the same X window; both raise IN when the period-aligned window closes"
-  r2_tsl235r: "irradiance is the measured frequency scaled against one calibration point (CAL_HZ at CAL_UW) taken from the sensor maker's own datasheet, folded as muldiv64(freq, CAL_UW*100, CAL_HZ) for two-decimal fixed point. The calibration figures, supply range and dark-output figures are not restated here -- see gotchas below."
+  r2_reciprocal: "the frequency is computed from the period count and the elapsed clocks (MULDIV64(periods, clkfreq, ticks)); P_COUNTER_TICKS on SIG_PIN (default-local A/B) + P_COUNTER_PERIODS on SIG_PIN+1 routed back one pin (P_MINUS1_A | P_MINUS1_B) over the same X window; both raise IN when the period-aligned window closes. Configure both pins with DIR low (PINFLOAT, then WRPIN, WXPIN and WYPIN), then raise both DIR bits with one PINLOW(SIG_PIN ADDPINS 1). Two PINSTART calls start the two windows at different times"
+  r2_tsl235r: "irradiance is the frequency reading scaled against one calibration point (CAL_HZ at CAL_UW) taken from the sensor maker's own datasheet, folded as muldiv64(freq, CAL_UW*100, CAL_HZ) for two-decimal fixed point."
   r3_quadrature: "P_QUADRATURE (%01011) | P_PLUS1_B (B from the next pin up); continuous totalizer X=0 -> Z always holds the live signed count; the counts per detent depend on the encoder, so the detent normalization shift (`sar 2` for a 4-counts-per-detent encoder, none for an un-detented one) belongs to the encoder; zero by pulsing DIR low (pinf/pinl); optional P_FILT1_AB (filters A and B using the global filt1 settings)"
   gate_window: "R2 window: gate = (clkfreq / 1000) * GATE_MS clocks"
-  measurement_ceiling: "the recipes run at 200 MHz; the PLL system-clock range is 3.33 MHz minimum, 180 MHz typical, 320 MHz maximum. Not documented: a limit on the measured frequency relative to clkfreq, and the accuracy of a reading"
+  measurement_ceiling: "the recipes run at 200 MHz; the PLL system-clock range is 3.33 MHz minimum, 180 MHz typical, 320 MHz maximum. For a source locked to clkfreq (one the P2 generates) the counters keep count to clkfreq/2: P_COUNTER_PERIODS counts every rise, and a P_COUNTER_TICKS window closes within one input period of the gate. A free-running external signal is not locked: do not rely on a count near clkfreq/2 without checking it against the source's known rate."
 prerequisites:
   - "Configuring a smart pin (WRPIN/WXPIN/WYPIN, or the Spin2 pinstart that wraps them) and reading it back with RDPIN"
   - "The P2 smart-pin measurement modes at the mechanism level — this note USES them; IOSP Ch.13-15 teach them"
   - "P2 32-bit integer / fixed-point model (no floating-point hardware)"
 
 gotchas:
-  source: "Legality checked with pnut-ts (compiler, legality only); pin-drive semantics from the Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend), p.24 (documentary, and the authority for the pin-drive statements here; EF-063 and EF-064 corroborate the mechanism only incidentally, as rig apparatus for a streamer-fed DAC %TT finding and a streamer pin-placement finding; neither is a drive-strength finding); A/B input selectors from Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (the %AAAA and %BBBB input selectors)"
+  source: "Pin-drive semantics from the Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend), p.24 (documentary, and the authority for the pin-drive statements here; EF-063 and EF-064 corroborate the mechanism only incidentally, as rig apparatus for a streamer-fed DAC %TT finding and a streamer pin-placement finding; neither is a drive-strength finding); A/B input selectors from Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (the %AAAA and %BBBB input selectors), and SMART PIN MODES, %10101 to %10111 (the window closes only when a period completes); EF-017 (an input that never rises leaves the window open and IN low); EF-277 (the OUT-bit selector reads high only with DIR high)"
   items:
     - flag: pitfall
-      text: "P_B_A_INPUT appears in no Parallax symbol table. Single-pin routing is the bare mode constant (the %AAAA and %BBBB selectors both default to 'this pin's read state') plus P_MINUS1_A|P_MINUS1_B for the reciprocal-periods cell, or P_PLUS1_B for quadrature. Never add P_B_A_INPUT."
+      text: "To measure one signal on its own pin, use the bare mode constant: the A and B inputs both default to this pin's read state. Add P_MINUS1_A | P_MINUS1_B when the signal is on the pin below (the reciprocal-periods cell), or P_PLUS1_B when B is on the pin above (quadrature)."
     - flag: pitfall
       text: "An RC-discharge measurement uses P_LOW_FLOAT. The low side's drive is a selectable rung of the same eight-rung ladder as the high side, and Float is one of those rungs: with it selected, when OUT goes low the pin stops driving and the capacitor discharges through the sensor. With any other low-side rung the pin drives the node toward ground."
     - flag: pitfall
-      text: "An open sensor, or too short a charge, hangs a poll loop that waits on a high-to-low crossing: if the node never falls, IN is never raised and the RDPIN is never reached. The symptom is a hang, not a maximum reading."
+      text: "An open sensor, or too short a charge, hangs a poll loop that waits on a high-to-low crossing: if the node never falls, IN is never raised and the RDPIN is never reached. The symptom is a hang, not a maximum reading. The frequency counter hangs the same way with no input signal: its window never closes, so a test for ticks = 0 after the wait is never reached. Give every wait on IN a timeout."
     - flag: pitfall
-      text: "P_PLUS1_B reads the B input from 'relative +1 pin's read state', so a quadrature encoder's B line must sit on the pin immediately above A -- or pick the routing modifier that matches the wiring (the selectors cover relative -3..+3 and this pin's OUT bit)."
+      text: "P_PLUS1_B reads the B input from 'relative +1 pin's read state', so a quadrature encoder's B line must sit on the pin immediately above A -- or pick the routing modifier that matches the wiring (the selectors cover relative -3..+3 and this pin's OUT bit, which reads high only while the pin's DIR is high too)."
     - flag: tip
       text: "Detent normalization is a property of the encoder, not of the P2: a 4-counts-per-detent encoder needs the count shifted right by 2, an un-detented one needs no shift."
-    - flag: gap
-      text: "Sensor-specific electrical figures (supply range, dark output, decoupling) belong to the sensor's own datasheet (the TSL235R-LF Light-to-Frequency Converter Datasheet). They are deliberately not restated here."
-
-hardware_status: |
-  Not documented: measured readings from the three recipes, and calibrated lux, temperature
-  or absolute irradiance figures. No sensor numbers are printed.
-
+    - flag: hardware
+      text: "Take sensor-specific electrical figures (supply range, dark output, decoupling) from the sensor's own datasheet, the TSL235R-LF Light-to-Frequency Converter Datasheet."
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, measurement modes %10001 (P_HIGH_TICKS), %10101 (P_COUNTER_TICKS), %10111 (P_COUNTER_PERIODS), %01011 (P_QUADRATURE), and the A/B input routing modifiers (period = A-input rise to B-input rise)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (PINSTART, WRPIN, RDPIN, MULDIV64, and the pin-control methods pinh/pinl/pinf/pinw/pinread)"
 
 community_examples:
-  - "OBEX #2831 P2_rctime (phonoclese) — the RC-decay donor, incl. the REGEXEC background-ISR pattern (org $1B0, RETI1) referenced in Going Further"
-  - "OBEX #2829 Quadrature Encoder (Jon McPhalen / jonnymac) — the production-encoder donor behind R3 (range limiting, preset, det4x, debounced button)"
-  - "Parallax Quick Bytes 'Using Smart Pins to Measure Frequency Output of TSL235R' (Ken Gracey; code by Francis Bauer, Jon McPhalen, Chip Gracey) — grounded R2, incl. the F. Bauer fb_measfreq2P single-pin reciprocal routing"
+  - "OBEX #2831 P2_rctime (phonoclese) — an RC-decay reader, incl. a REGEXEC background-ISR pattern (org $1B0, RETI1)"
+  - "OBEX #2829 Quadrature Encoder (Jon McPhalen / jonnymac) — a full encoder object (range limiting, preset, det4x, debounced button)"
+  - "Parallax Quick Bytes 'Using Smart Pins to Measure Frequency Output of TSL235R' (Ken Gracey; code by Francis Bauer, Jon McPhalen, Chip Gracey) — frequency measurement of the TSL235R, incl. the F. Bauer fb_measfreq2P single-pin reciprocal routing"
 
 companion_publication:
   - "P2 I/O & Smart Pins User Guide (Ch.13 time, Ch.14 counting/quadrature, Ch.15 frequency/period); application note P2AN001 (companion P2 Knowledge Base publications)"

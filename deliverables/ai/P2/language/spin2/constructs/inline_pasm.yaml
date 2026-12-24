@@ -5,6 +5,8 @@
 aliases:
   - "Local variable must be LONG and within first 16 longs"
   - "within first 16 longs"
+  - "For access via inline assembly, a local variable must be either a long, a structure, or a pointer"
+  - "m451"
   - "inline PASM local limit"
   - "inline assembly locals"
   - "ORG END inline"
@@ -33,16 +35,16 @@ execution_model:
     cog RAM at runtime by the Spin2 interpreter. The interpreter performs two
     separate copies before jumping:
     
-    1. "Copy the method's first 16 long variables, including any parameters,
+    1. It copies the method's first 16 long variables, including any parameters,
        return values, and local variables, from hub RAM to cog registers
-       $1E0..$1EF."
-    2. "Copy the in-line PASM-code longs from hub RAM into cog registers,
+       $1E0..$1EF.
+    2. It copies the in-line PASM-code longs from hub RAM into cog registers,
        starting at the register address specified after the ORG (default
-       is $000)."
-    
+       is $000).
+
     The block then runs as cog-exec at the per-instruction
     PASM timings.
-  source: "summary (the two copies, quoted): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE"
+  source: "summary (the two copies): Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE"
 
   org_end_inline_execution_mode: "cog execution: the code is loaded into cog registers and runs from them"
 
@@ -53,7 +55,7 @@ execution_model:
 
   over_16_longs_error:
     limit: "The first 16 longs of parameters, results and locals are copied to cog registers."
-    error: "A variable the PASM uses that falls past the 16th long is rejected with 'Local variable must be LONG and within first 16 longs'. The error is reported at the PASM line that uses the variable."
+    error: "PNut-TS rejects a variable the PASM uses that falls past the 16th long with 'For access via inline assembly, a local variable must be either a long, a structure, or a pointer, and be both within the first 16 longs and long-aligned (m451)'. The error is reported at the PASM line that uses the variable: declare that variable earlier."
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (the first 16 long variables); CP-020 (the 17th local is rejected at the PASM line that names it; declared first it compiles)"
 
   code_buffering:
@@ -75,9 +77,10 @@ execution_model:
   
   why_it_matters_for_timing:
     - "Inline PASM in an ORG..END block runs as cog-exec: 2 clocks per typical ALU instruction"
-    - "A branch inside an ORG..END block takes 4 clocks (cog branch); a branch executed from hub takes 13...20 clocks"
+    - "A taken branch to a cog or LUT address takes 4 clocks; a branch to a hub address takes 13...20 clocks"
     - "The FIFO can be used temporarily by RDFAST/WRFAST and RFxxxx/WFxxxx instructions, and the streamer can be used, in an ORG..END block (in hub-exec the FIFO instructions cannot be used, and neither can XINIT/XZERO/XCONT when the streamer mode engages the FIFO)"
-    - "Returning to Spin2 after END incurs interpreter dispatch overhead (clock count: not documented)"
+    - "Entry and END go through the interpreter (at END it writes the 16 longs back to hub RAM). A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work."
+    - "ORG, ORGH, ALIGNW, ALIGNL and FILE are not allowed inside in-line PASM code"
 
 syntax_forms:
   - form: "basic_inline"
@@ -105,8 +108,8 @@ syntax_forms:
       hub_code
         NOP              ' PASM2 code for hub execution
     description: "PASM2 code in DAT that runs as hub-exec (separate from inline PASM)"
-    execution: "Executes directly from hub memory; the cog employs the FIFO hardware to spool up instructions, and the FIFO contains (cogs+11) stages. ALU instructions such as ADD, MOV and NOP take 2 clocks, the same as in cog-exec. Not documented: the clocks per sequential instruction in hub execution as a general rule. A branch to a hub address takes a minimum of 13 clocks (+1 if not long-aligned). The FIFO instructions (RDFAST/WRFAST/FBLOCK/RFx/WFx) cannot be used in this mode, and neither can XINIT/XZERO/XCONT when the streamer mode engages the FIFO. This is separate from inline PASM in a method."
-    source: "execution: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (minimum 13 clocks to branch to a hub address, one more if not long-aligned; the instructions that cannot be used during hub execution); the (cogs+11)-stage FIFO: the same document, the hub FIFO interface description; P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution mode: same as cog execution)"
+    execution: "Executes directly from hub memory; the cog employs the FIFO hardware to spool up instructions, and the FIFO contains (cogs+11) stages. In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used; neither can XINIT/XZERO/XCONT when the streamer mode engages the FIFO. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target in DAT code (ALIGNL is not allowed in in-line PASM). This is separate from inline PASM in a method."
+    source: "execution: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (minimum 13 clocks to branch to a hub address, one more if not long-aligned; the instructions that cannot be used during hub execution); the (cogs+11)-stage FIFO: the same document, the hub FIFO interface description; P2 Instructions v35 Rev B/C Silicon, Hub Exec column; EF-150"
 
   - form: "mixed_method"
     syntax: |
@@ -130,7 +133,7 @@ syntax_forms:
     description: "Inline PASM2 that runs as hub-exec directly from hub RAM, not loaded into cog RAM"
     introduced: "Spin2 v50"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, Document Status table, v50 row (PUB/PRI methods now support ORGH inline PASM code); IN-LINE PASM CODE (execution: ORGH..END inline; the documented procedure for ORG..END inline; the ORGH example at the $FFFF-long limit)"
-    execution: "ORGH..END inline does not load code into cog RAM; PASM runs in hub-exec mode directly from hub. The first 16 long variables (params + result + locals) are still copied into cog $1E0..$1EF at entry and restored at exit, as in ORG..END inline. ALU instructions such as ADD, MOV and NOP take 2 clocks, the same as in cog-exec; not documented: the clocks per sequential instruction in hub execution as a general rule. A branch to a hub address takes a minimum of 13 clocks (+1 if not long-aligned). Maximum block size: $FFFF longs including the appended RET (ORGH inline code can be up to $FFFF instructions long). Hub-exec limitations apply (no RDFAST, XINIT, etc), branches are slower, and the start time is faster than ORG; for a few lines of non-branching PASM code, ORGH is better than ORG."
+    execution: "ORGH..END inline does not load code into cog RAM; PASM runs in hub-exec mode directly from hub. The first 16 long variables (params + result + locals) are still copied into cog $1E0..$1EF at entry and restored at exit, as in ORG..END inline. In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used. A branch to a hub address that is not long-aligned can take one more clock. Maximum block size: $FFFF longs including the appended RET (ORGH inline code can be up to $FFFF instructions long). Hub-exec limitations apply (no RDFAST, XINIT, etc), branches are slower, and the start time is faster than ORG; for a few lines of non-branching PASM code, ORGH is better than ORG."
     contrast_with_org_inline: |
       ORG..END  : code copied into cog RAM at $000..; runs as cog-exec; size limited by cog code area ($000..$11F minus multitasking taskptr table)
       ORGH..END : code stays in hub RAM; runs as hub-exec; up to $FFFF longs; a branch takes 13 clocks or more
@@ -140,22 +143,27 @@ why_inline_pasm_matters:
   performance: |
     An ORG..END block runs at the PASM2 instruction timings:
     - Typical ALU ops: 2 clocks each (ADD/MOV/AND/OR/XOR/shifts/etc.)
-    - Cog branches (JMP/CALL/RET): 4 clocks
+    - Cog branches (JMP/CALL/RET to a cog or LUT address): 4 clocks
     - Cog hub I/O (RDLONG/WRLONG): 9-16 / 3-10 clocks (egg-beater dependent)
-    - CORDIC ops (QMUL/QDIV/QSQRT/QROTATE): results 55 clocks after the command, a command can start every 8 clocks
+    - CORDIC ops (QMUL/QDIV/QSQRT/QROTATE): results 55 clocks after the cog's hub slot takes the command; one command per 8 clocks
 
-    Spin2 method invocations execute via the bytecode interpreter; per-method
-    clock counts are not documented.
+    A Spin2 method call's duration is not a fixed figure: the interpreter fetches
+    bytecodes and variables from hub RAM, and each hub access waits for its RAM
+    slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT()
+    with WAITCT() so the call time drops out, time a sequence with GETCT() before
+    and after, or use inline PASM for clock-exact work.
 
   hardware_access: |
     Within an ORG..END block:
     - The FIFO can be used temporarily (RDFAST/WRFAST and RFxxxx/WFxxxx instructions)
     - The streamer can be used, including LUT modes which use LUT $000..$00F
     - The RES, ORGF and FIT directives can be used
-    - An interrupt service routine can be established which remains in registers
+    - An interrupt service routine can be established which remains in registers. It runs while the
+      Spin2 interpreter is working: it saves and restores PA, PB, PTRA and PTRB if it changes them, and
+      does not use the FIFO. Load nothing else over its registers while the interrupt is enabled
 
 register_access:
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (method_interface)"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (method_interface); hardware_access, interrupt service routine: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx restores only the flags and the address); Parallax Spin2 Interpreter v55 (bytecodes read through RDFAST; PA, PB, PTRA and PTRB in use)"
   method_interface: |
     Method parameters, results and locals map to PASM2 registers BY NAME:
     - The method's first 16 long variables (parameters, then results, then locals,
@@ -318,20 +326,16 @@ debugging_considerations:
     solution: "Return early with _RET_ or RET, or let the appended RET return"
 
 hardware_stack_budget:
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2, both state: 'Use up to 5 levels of the hardware stack for nested CALLs, including CALLs to hub RAM.' (in IN-LINE PASM CODE that item sits at the outer list level, outside the 'If ORG:' sub-list, so it covers ORGH..END as well as ORG..END: list nesting checked in the v55 document source); the not_documented statement: a search of the Spin2 v55 text, the P2 Documentation and the Silicon Doc for the C and Z flags on entry to in-line PASM found no statement; the Parallax Spin2 Interpreter v55 (2026.05.07) comment at the call of the PASM code says 'C/Z=0' (inline routine, call w) while the code before it sets the flags (mov ptrb,pb wc, comment 'C=1'; cmp pa,#bc_org wz), so the comment and the code disagree"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE and CALLING PASM FROM SPIN2, both state: 'Use up to 5 levels of the hardware stack for nested CALLs, including CALLs to hub RAM.' (in IN-LINE PASM CODE that item sits at the outer list level, outside the 'If ORG:' sub-list, so it covers ORGH..END as well as ORG..END: list nesting checked in the v55 document source); entry flags: Parallax Spin2 Interpreter v55 (2026.05.07), inline routine (the code before the call of the PASM code sets C and Z, mov ptrb,pb wc and cmp pa,#bc_org wz, while the call-line comment says 'C/Z=0')"
   levels_available: 5
   of_total: 8
   applies_to: "the ORG..END and ORGH..END inline forms and the CALL() surface"
-  why_not_eight: >-
-    The cog's hardware stack has 8 levels. Not documented: why the budget of up to 5 levels
-    is less than the hardware depth.
-  not_documented: >-
-    Not documented: the C and Z flag state on entry to an inline block.
+  entry_flags: "Do not rely on C or Z on entry to an inline block: set them in the block with a WC/WZ/WCZ instruction before any conditional use."
 
 pitfalls:
   - pitfall: "forgetting_org"
     description: "PASM code without ORG directive"
-    consequence: "Not documented: the result of in-line PASM code with no ORG directive; in-line PASM code is written between ORG and END"
+    consequence: "Does not compile: without ORG (or ORGH) the line is read as Spin2, and most PASM lines stop with Expected an instruction or variable."
     
   - pitfall: "register_confusion"
     description: "Not understanding parameter mapping"

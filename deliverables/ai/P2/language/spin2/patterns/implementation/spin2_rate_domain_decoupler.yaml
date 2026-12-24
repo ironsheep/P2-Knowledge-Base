@@ -2,15 +2,27 @@ pattern_id: "rate_domain_decoupler"
 description: |
   A latest-value sampler with a freshness counter, for decoupling a fast producer from a
   slow consumer (or vice versa) when only the NEWEST value matters. The producer
-  publishes a value and bumps a monotonic seq once per event; the consumer reads at its
-  own lazy cadence and edge-detects "new" by comparing the seq against the last one it
-  saw. Intermediate values are intentionally dropped -- the consumer never back-pressures
-  the producer and the producer never waits for the consumer.
+  publishes a value and advances a count once per event; the consumer reads at its own
+  lazy cadence and detects "new" by comparing the count with the last one it saw. Neither
+  side waits for the other, and a value that is replaced before the consumer reads it is
+  dropped on purpose.
+
+  Choose the form by what acting twice on one value would do:
+    EVENT (a command, a recognized word): acting twice is wrong. Put the count and the
+      code in ONE aligned long and store it once. A consumer that starts late acts on the
+      last event published before it started, unless its start code sets
+      lastVoiceEvent := voiceEvent.
+    READING (a range, a position): acting twice does no harm. Store the value in one long,
+      then advance the count in a second long. Between those two stores a consumer can read
+      the new value with the old count, and then see the new count and act on the same
+      value again.
 
   This is the "deceleration" half of rate adaptation (Force 3a). It differs from a ring
-  buffer: a buffer keeps EVERY sample (use it when every sample matters); this keeps only
-  the freshest (use it when only the latest matters, e.g. a voice command or a range
-  reading). See the rate-adaptation decomposition entry for the choice rule.
+  buffer: a buffer keeps every sample as long as it does not fill (use it when every
+  sample or event matters); this keeps only the freshest. See the rate-adaptation
+  decomposition entry for the choice rule.
+
+source: "EF-036 (publish the count after the value); EF-037 (a one-long record is published in one store); EF-389 and EF-417 (aligned hub longs are read and written whole); Parallax Propeller 2 Spin2 Language Documentation v55, VAR variables (packed in the order declared)"
 
 when_use:
   - "Fast producer, slow consumer (or vice versa), and only the newest value matters"
@@ -18,39 +30,47 @@ when_use:
   - "Sporadic events (a finished ping, a recognized word) sampled by a lazy poll"
 
 implementation: |
-  ' --- producer side: publish value, then bump freshness seq LAST ---
   VAR
-    long  voiceCmdId                       ' the latest value
-    long  voiceCmdSeq                      ' bumped once per event (publish LAST)
+    ALIGNL                                  ' an unaligned long can be read half old, half new
+    long  voiceEvent                        ' EVENT: count in the upper 24 bits, code in the low byte
+    long  lastVoiceEvent                    ' consumer's copy of the last event it acted on
+    long  rangeMm                           ' READING: the latest value
+    long  rangeSeq                          ' READING: advanced after each new value
+    long  lastRangeSeq                      ' consumer's copy of the last count it saw
 
-  PRI onRecognition(cmdId)
-    voiceCmdId := cmdId
-    voiceCmdSeq++                           ' readers detect "new" by the seq advance
+  ' --- producer cog: the only writer of voiceEvent, rangeMm and rangeSeq ---
+  PRI onRecognition(cmdId)                  ' cmdId is 1..255
+    voiceEvent := ((voiceEvent >> 8) + 1) << 8 | (cmdId & $FF)   ' one store: count and code together
 
-  PUB getVoiceCmdId() : cmdId
-    cmdId := voiceCmdId
+  PRI onPing(mm)
+    rangeMm := mm
+    rangeSeq++                              ' LAST: a consumer that sees the new count gets this value or a newer one
 
-  PUB getVoiceSeq() : seq
-    seq := voiceCmdSeq
+  ' --- consumer cog: poll at its own cadence (handleVoice, handleRange: the caller's own methods) ---
+  PRI dispatchPass() | e, seq
+    e := voiceEvent                         ' one read: count and code always match
+    if e <> lastVoiceEvent
+      lastVoiceEvent := e
+      handleVoice(e & $FF)                  ' once per event seen; an event replaced before this read is lost
 
-  ' --- consumer side: edge-detect freshness at the consumer's own cadence ---
-  VAR
-    long  lastVoiceSeq                      ' previous seq this consumer acted on
-
-  PRI dispatchPass() | seq
-    seq := getVoiceSeq()
-    if seq <> lastVoiceSeq                  ' a fresh value has appeared since last pass
-      lastVoiceSeq := seq
-      handleVoice(getVoiceCmdId())          ' act on the LATEST only; skipped values are ignored
+    seq := rangeSeq                         ' read the count BEFORE the value
+    if seq <> lastRangeSeq
+      lastRangeSeq := seq
+      handleRange(rangeMm)                  ' may run twice for one reading: harmless for a reading
 
 anti_patterns:
+  - "A command or other act-once event published as a value long plus a separate count long -- the consumer can act on it twice; use one long."
+  - "Reading the value before the count -- the consumer can record the new count with the old value and never act on the new one."
   - "Buffering every sample when the consumer only ever uses the newest -- wastes hub memory and adds latency; use a buffer only when every sample matters."
-  - "Comparing the VALUE instead of the SEQ to detect freshness -- two identical consecutive values would be missed; the monotonic seq edge is what signals 'new'."
+  - "Detecting freshness from the value alone, with no count -- the same value sent twice in a row looks like one event."
+  - "Two cogs publishing to the same count -- advancing it is a read and then a write, so an update can be lost. Give each producer its own longs, or a lock."
+  - "Two consumers sharing one last-seen copy -- each hides events from the other; give each consumer its own."
+  - "Producer and consumer in two instances of the object -- each instance has its own VAR, so the consumer never sees the value; use one instance, or declare the shared longs in DAT after ALIGNL."
   - "Letting the slow consumer gate the fast producer (a blocking handshake) -- re-introduces the back-pressure this pattern exists to remove."
 
 resources:
-  memory: "~12 bytes per channel (value + producer seq + consumer's last-seen seq)"
-  locks: "none -- single-writer atomic-long publish"
+  memory: "event: 8 bytes (event long + consumer's copy); reading: 12 bytes (value + count + consumer's copy)"
+  locks: "none -- one writer, and each aligned long is stored and read whole"
   cogs: "two (producer and consumer at different cadences)"
 
 combines_with:

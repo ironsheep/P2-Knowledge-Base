@@ -3,22 +3,22 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "0be9ae5bbcda6116"
+    fp: "140d32a581f25736"
     compile: fragment
     wrap: pasm2-dat
     assumes: [lower_32, upper_32]
   - at: examples[1].code
-    fp: "e7b47d8730c5918c"
+    fp: "9ba9b14840aa2be4"
     compile: fragment
     wrap: pasm2-dat
     assumes: [multiplicand, multiplier, product_low, product_high]
   - at: examples[2].code
-    fp: "6856b5b7da76b867"
+    fp: "34a4aa51e21af7e3"
     compile: fragment
     wrap: pasm2-dat
     assumes: [acc_low, acc_high, a1, b1, prod_low, prod_high]
   - at: examples[3].code
-    fp: "a1c9c00bb208d6c1"
+    fp: "67ca33fa240f51f2"
     compile: fragment
     wrap: pasm2-dat
     assumes: [a1, b1, a2, b2, result1_low, result1_high, result2_low, result2_high]

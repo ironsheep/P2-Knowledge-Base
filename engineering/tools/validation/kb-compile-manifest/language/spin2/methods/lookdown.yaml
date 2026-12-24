@@ -20,7 +20,7 @@ blocks:
     wrap: spin2-top
     assumes: [CAT_DIGIT=con, CAT_UPPER=con, CAT_LOWER=con, CAT_OTHER=con]
   - at: examples[3].code
-    fp: "bc9312e24680cb73"
+    fp: "d5083ea43b7830fe"
     compile: fragment
     wrap: spin2-top
     assumes: [PINS_P0_P15=con, PINS_P16_P31=con, PINS_P32_P47=con]
@@ -30,10 +30,10 @@ blocks:
     wrap: spin2-method
     assumes: [user_input, VALID1=con, VALID2=con, VALID3=con, process()->1/1, report_error()->1/0]
   - at: common_patterns[1].code
-    fp: "d3793e3d7490cc24"
+    fp: "3e0371f350ebc36a"
     compile: fragment
     wrap: spin2-method
-    assumes: [voltage, PWR_7p4V=con, PWR_24p0V=con, valid]
+    assumes: [millivolts, valid]
   - at: common_patterns[2].code
     fp: "38a61c4b2e18ebae"
     compile: program

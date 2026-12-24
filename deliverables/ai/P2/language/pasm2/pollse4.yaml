@@ -3,13 +3,13 @@ syntax: POLLSE4 {WC|WZ|WCZ}
 brief_description: Poll SE4 event flag
 category: Event
 description: >-
-  POLLSE4 copies the state of the selectable event 4 flag into C and/or Z and then
-  clears the flag (unless it's being set again by the event sensor).
-  If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to
-  the state of the selectable event 4 flag prior to clearing it.
-  The selectable event 4 flag is set whenever the event configured by SETSE4 occurs.
-  The flag is cleared upon execution of SETSE4, POLLSE4, WAITSE4, JSE4, or JNSE4
-  instructions.
+  POLLSE4 copies the selectable event 4 flag into C (WC), Z (WZ) or both (WCZ), then
+  clears the flag (unless the event sensor is setting it again).
+  The flag is set whenever the event configured by SETSE4 occurs, and is cleared by
+  SETSE4, POLLSE4, WAITSE4, JSE4 and JNSE4. A COGINIT of a cog that has already run
+  keeps the flag; SETSE4 clears it.
+  For a LUT write event, do not count on a POLLSE4 in the very next instruction after
+  this cog's own WRLUT to see it; test again later.
 result: SE4 event flag state is optionally copied into C and/or Z, then the flag is cleared.
 flags_affected:
   C: Set to SE4 event flag state
@@ -33,14 +33,15 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Event instructions, p.43 (POLLSE4 {WC/WZ/WCZ}, 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLSE1/2/3/4, p.114 (Result line, WC / WZ / WCZ parameter, encoding row 000000111 / 000100100, write none, C and Z SE4 Event, 2 clocks, Related list; the flag is set whenever the corresponding configured event occurs; cleared upon SETSEx, POLLSEx, WAITSEx, JSEx or JNSEx)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it unless it is set again by the event sensor), Selectable Events (SEn is set whenever the configured event occurs; cleared on matched POLLSEn / WAITSEn / JSEn / JNSEn and when the matched SETSEn is called), instruction encoding listing (EEEE 1101011 CZ0 000000111 000100100 POLLSE4 {WC/WZ/WCZ})"
+  - "EF-149 (COGINIT of a cog that has run keeps the flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Retrieve and clear SE4 event flag
 long_description: SE4 event flag state is optionally copied into C and/or Z, then the flag is cleared.
 related:
-- SETSEx
-- WAITSEx
-- JSEx
-- JNSEx
+- language/pasm2/setse4.yaml
+- language/pasm2/waitse4.yaml
+- language/pasm2/jse4.yaml
+- language/pasm2/jnse4.yaml
 - architecture/event_system.yaml

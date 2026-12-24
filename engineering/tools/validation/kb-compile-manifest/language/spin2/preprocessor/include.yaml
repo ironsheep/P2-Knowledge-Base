@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "91df07787a849889"
+    fp: "7909ff8944fe81d0"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: file_resolution.extension.example
@@ -57,7 +57,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: anti_patterns[1].wrong
-    fp: "8d3039f2d8555792"
+    fp: "31ca6aeacc98e1ca"
     compile: fragment
     wrap: spin2-top
     assumes: [file:methods.spin2]

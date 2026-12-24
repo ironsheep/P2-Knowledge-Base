@@ -45,16 +45,19 @@ as_method_pointer:
     OBJ
       serial : "serial_driver"
 
-    PUB setup()
-      RECV := @serial.rx
+    PUB main()
+      RECV := @serial.rx    ' assigned here, inherited by echo()
       SEND := @serial.tx
+      echo()
 
-    PUB echo() | c
+    PRI echo() | c
       c := RECV()
       SEND(c)
 
 notes:
   - "Assign SEND (SEND := @OutMethod) before using it; if SEND has not been assigned, SEND(...) does nothing"
+  - "An assignment lasts only until the method that made it returns, so assign SEND in the method that calls the users, not in a separate setup method"
+  - "A cog started with COGSPIN begins with SEND unassigned; assign it inside the new cog's method"
   - "Any methods called within the SEND parameters inherit the SEND pointer, so they can do SEND(...) too"
   - "A called method inherits the current SEND pointer and may change it for its own purposes; on return the SEND pointer is back to what it was before the call (it propagates in method calls, not in method returns)"
   - "Works with user-defined output methods"
@@ -63,9 +66,11 @@ timing:
   description: "Depends on the method SEND points to"
   cycles: "Variable - set by the output method"
 related:
-  - RECV
-  - DEBUG
+  - language/spin2/methods/recv.yaml
+  - language/spin2/debug-commands/debug.yaml
   - language/spin2/concepts/method-pointers.yaml
+sources:
+  - "behaviour and inheritance: Parallax Propeller 2 Spin2 Language Documentation v55, SEND; unassigned SEND, new cog: Parallax Spin2 Interpreter v55 (2026.05.07), callsendh, returnh, launch_spin"
 see_also:
   - "Serial communication"
   - "Debug output"

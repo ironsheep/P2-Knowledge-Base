@@ -8,7 +8,7 @@ blocks:
     wrap: spin2-method
     assumes: [i, array, process()->0/1, x, y, grid]
   - at: common_patterns
-    fp: "38e600908aba23e9"
+    fp: "0efb2df619c4c59a"
     compile: fragment
     wrap: spin2-method
     assumes: [i, count, data, MIN=con, MAX=con, sum, valid_count, sensor, NUM_SENSORS=con, sensor_active()->1/1, process_sensor()->1/1]

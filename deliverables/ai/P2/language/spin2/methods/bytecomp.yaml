@@ -24,7 +24,7 @@ returns:
   type: integer
   description: TRUE (-1) if all bytes match, FALSE (0) if any bytes differ
 examples:
-- code: "' Compare two strings\nif BYTECOMP(@string1, @string2, 10)\n  ' First 10\
+- code: "' Compare the first 10 bytes (for whole zero-terminated strings use STRCOMP)\nif BYTECOMP(@string1, @string2, 10)\n  ' First 10\
     \ bytes match\n"
   description: Compare fixed-length byte sequences
 - code: "' Verify buffer contents\nif BYTECOMP(@buffer, @expected, 256)\n  ' Buffer\
@@ -34,20 +34,20 @@ examples:
     \ pattern at offset\n"
   description: Search for byte pattern in data
 notes:
-- Returns TRUE (-1) if all bytes match
-- Returns FALSE (0) if any byte differs
 - Count of 0 returns 0 (FALSE), not TRUE
 sources:
   - "requires_version: CP-011 ({Spin2_v44} is refused by the compiler; {Spin2_v45} is the earliest gate that enables the method)"
+  - "Count of 0: Parallax Spin2 Interpreter v55 (2026.05.07), comp_buff"
+  - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 related:
-- WORDCOMP
-- LONGCOMP
-- STRCOMP
-- BYTEMOVE
+- language/spin2/methods/wordcomp.yaml
+- language/spin2/methods/longcomp.yaml
+- language/spin2/methods/strcomp.yaml
+- language/spin2/methods/bytemove.yaml
 see_also:
 - Memory comparison
 - String operations

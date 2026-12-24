@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: time_conversions.conversion_functions
-    fp: "8a29122d361f6f9f"
+    fp: "9fda07bfa7a1dd28"
     compile: program
   - at: patterns[0].code
     fp: "3d2d0ca2fcbf9c63"
@@ -16,16 +16,16 @@ blocks:
     wrap: spin2-top
     assumes: [response_ready()->1/0]
   - at: patterns[2].code
-    fp: "58c9e5f8f5afbe49"
+    fp: "f869f92cf569c7ff"
     compile: program
   - at: patterns[3].code
-    fp: "b7824b89889f019c"
+    fp: "c2388d0b74caa4bf"
     compile: program
   - at: patterns[4].code
-    fp: "06d1b5909bb02b21"
+    fp: "87f49a0cace1c5d8"
     compile: program
   - at: patterns[5].code
-    fp: "fa9a400d21e46165"
+    fp: "5a986b727c6616c6"
     compile: program
   - at: patterns[6].code
     fp: "96eba459e2384651"
@@ -33,12 +33,12 @@ blocks:
     wrap: spin2-top
     assumes: [handle_timer_expired()->1/1]
   - at: patterns[7].code
-    fp: "f2a2e0eb251e15ad"
+    fp: "18590b4a02ae3f55"
     compile: fragment
     wrap: spin2-top
     assumes: [do_work()->1/0]
   - at: patterns[8].code
-    fp: "cf58f96f09d74b9a"
+    fp: "947dc1f0bdfed8b3"
     compile: fragment
     wrap: spin2-top
     assumes: [perform_operation()->1/0]
@@ -54,15 +54,15 @@ blocks:
     wrap: spin2-top
     assumes: [do_work()->0/0]
   - at: anti_patterns[1].correct
-    fp: "6adc75b202f5467b"
+    fp: "3b1d281ef2141a8a"
     compile: fragment
     wrap: spin2-top
     assumes: [do_work()->0/0]
   - at: anti_patterns[2].wrong
-    fp: "eabc9ecc97b8eea9"
+    fp: "58d453c87e10f122"
     compile: fragment
     wrap: spin2-top
-    assumes: [sd_busy_released()->1/0, SD_OK=con, ERR_TIMEOUT=con]
+    assumes: [sd_busy_released()->1/0]
   - at: anti_patterns[2].correct
     fp: "eadbaec8a2fdb9a0"
     compile: fragment
@@ -79,10 +79,10 @@ blocks:
     wrap: spin2-top
     assumes: [do_work()->1/0]
   - at: anti_patterns[4].wrong
-    fp: "6b4127e907d2a552"
+    fp: "daa326a6a73d5fa9"
     compile: program
   - at: anti_patterns[4].correct
-    fp: "9d6c2554a3d955eb"
+    fp: "3983a83ed59925c0"
     compile: program
   - at: anti_patterns[5].wrong
     fp: "e154d762e1881a6b"
@@ -113,12 +113,12 @@ blocks:
     wrap: spin2-method
     assumes: [cycles, us]
   - at: time_conversions.formulas[2].formula
-    fp: "a963e3f6f1c9bb66"
+    fp: "a5d38f5e9508fd8b"
     compile: fragment
     wrap: spin2-method
     assumes: [ms, cycles]
   - at: time_conversions.formulas[3].formula
-    fp: "34a107412e0b45c1"
+    fp: "bcf1e34fa4d408e3"
     compile: fragment
     wrap: spin2-method
     assumes: [us, cycles]

@@ -1,7 +1,7 @@
 concept: decomposition_glossary
-title: "Decomposition Reasoning Layer — Glossary, Authority-Tier Legend, and Reference Canon"
+title: "Decomposition Reasoning Layer — Glossary, Authority-Tier Legend, and Design Ideas"
 category: decomposition_reasoning
-source: "PHYSICS-grounded statements: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Register RAM (General Purpose Registers, $000 through $1EF), p.13, FEATURES (eight cogs, 16 semaphore bits with atomic read-modify-write operations), pp.1-2, and Cogs (all active cogs share the same System Clock), p.13; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB (a single atomic operation per Hub Access Window, writing a value to one Hub RAM location), p.24; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS ('in the same way DIR and OUT bits are OR'd before going to the pins'); P2 hardware verification, EF-114 (one board, P0 with no smart pin mode, cog 0 and one worker cog: cog 0 DIR 1 OUT 0 with the worker DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0). PRINCIPLE, HEURISTIC, PATTERN and EXAMPLE tiers carry the layer's design guidance, grounded in the reference_canon block."
+source: "PHYSICS-grounded statements: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Register RAM (General Purpose Registers, $000 through $1EF), p.13, FEATURES (eight cogs, 16 semaphore bits with atomic read-modify-write operations), pp.1-2, and Cogs (all active cogs share the same System Clock), p.13; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB (a single atomic operation per Hub Access Window, writing a value to one Hub RAM location), p.24; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS ('in the same way DIR and OUT bits are OR'd before going to the pins') and LOCKS (lock arbitration performed by the hub in a round-robin fashion); P2 hardware verification, EF-114 (one board, P0 with no smart pin mode, cog 0 and one worker cog: cog 0 DIR 1 OUT 0 with the worker DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0). PRINCIPLE, HEURISTIC, PATTERN and EXAMPLE tiers carry the layer's design guidance."
 
 summary: |
   The shared vocabulary for the P2 functional-decomposition reasoning layer. This
@@ -10,13 +10,13 @@ summary: |
   in the layer reconciles against, so the same underlying force is never described
   under two labels.
 
-  It carries three things: (1) the authority-tier legend — the discipline that keeps
+  It carries four things: (1) the authority-tier legend — the discipline that keeps
   the layer generative rather than a rulebook, telling the agent how much freedom it
   has with each statement; (2) the canonical-name map — the four decomposition forces,
   the five cross-cutting forces, and the three planes of an inter-cog link, each paired
-  with the P2 mechanism it governs; (3) the reference-canon index — the durable
-  published works the layer draws its decision-guidance from, each named so the agent
-  can reach for the matching literature when a problem exceeds this layer.
+  with the P2 mechanism it governs; (3) the object roles, one line each; (4) the design
+  ideas the layer draws its decision-guidance from, each paired with the decision it
+  informs.
 
   Read this first. Every force, procedure, and lens entry in the layer links back here.
 
@@ -44,11 +44,11 @@ authority_tier_legend:
     - tier: PRINCIPLE
       meaning: "A force or trade-off, and why it exists."
       agent_freedom: "Applies it with judgment."
-      grounding: "Cites the durable reference canon (author / title / year)."
+      grounding: "Names the design idea it rests on (design_ideas)."
     - tier: HEURISTIC
       meaning: "A default with an explicit escape condition."
       agent_freedom: "Overrides it for a stated reason."
-      grounding: "Cites the durable reference canon, plus the escape condition."
+      grounding: "Names the design idea it rests on, plus the escape condition."
     - tier: PATTERN
       meaning: "One resolution of a named set of forces (a generative skeleton)."
       agent_freedom: "Consults it as illustration."
@@ -82,16 +82,17 @@ decomposition_forces:
         timing-critical pin group) by exactly one cog, and the singleton-vs-instance
         choice for the transport driver, derived from how many devices share the wire.
       p2_mechanism: |
-        Eight independent cogs; a cog's OUT bit reaches a pin only through that cog's own
-        DIR bit, and Parallax's documents also give that DIR and OUT bits from all cogs
-        are OR'd before going to the pins; a hub access window carries one atomic operation,
-        such as writing a value to one hub RAM location. Not documented: a hardware arbiter
-        for a pin or bus shared by several cogs.
+        Eight independent cogs. Pins and buses have no arbiter beyond the combining of
+        the cogs' outputs: a cog's OUT reaches a pin only through its own DIR, and the
+        cogs' DIR and OUT bits are OR'd before going to the pins. Shared use is
+        arbitrated in software, by one owning cog or by a LOCK, which the hub arbitrates
+        round-robin. A hub access window carries one atomic operation, such as writing a
+        value to one hub RAM location.
       physics_grounding:  # inline PHYSICS the PRINCIPLE rests on
-        - "8 cogs / cog independence — architecture/cog.yaml (cog_independence); architecture/p2-architecture-mental-model.yaml"
-        - "A cog's OUT gated by its own DIR, and the documents' OR statement — architecture/io_pin_timing.yaml (cog_out_gated_by_own_dir); architecture/smart_pins.yaml (pin_output_hierarchy); architecture/p2-architecture-mental-model.yaml (pin_io)"
+        - "8 cogs / cog independence — architecture/p2-architecture-mental-model.yaml (cog_independence); architecture/cog.yaml"
+        - "A cog's OUT gated by its own DIR, and the OR of all cogs' outputs — architecture/io_pin_timing.yaml (cog_out_gated_by_own_dir); architecture/smart_pins.yaml (pin_output_hierarchy); architecture/p2-architecture-mental-model.yaml (pin_io)"
         - "Atomic hub access window operation — architecture/hub.yaml"
-      entry: "see_also: resourceOwnership"
+      entry: "architecture/decomposition/resource-ownership.yaml"
     - id: force_2
       canonical_name: "data-flow contract"
       also_known_as: ["inter-object contract", "coupling contract", "seam contract"]
@@ -107,7 +108,7 @@ decomposition_forces:
       physics_grounding:
         - "No OS/IPC; hub + atomic + locks + cogatn — architecture/p2-architecture-mental-model.yaml (inter_cog_communication); architecture/cog_attention.yaml"
         - "16 locks — architecture/locks.yaml (total_locks)"
-      entry: "see_also: dataFlowContracts"
+      entry: "architecture/decomposition/data-flow-contracts.yaml"
     - id: force_3
       canonical_name: "rate adaptation"
       also_known_as: ["rate-domain crossing", "clock-domain crossing", "event debounce", "slew / easing"]
@@ -123,7 +124,7 @@ decomposition_forces:
       physics_grounding:
         - "64 smart pins / autonomous modes — architecture/smart_pins.yaml (pin_count, independence)"
         - "Streamer + hub FIFO — architecture/fifo.yaml; architecture/streamer/overview.yaml"
-      entry: "see_also: rateAdaptation"
+      entry: "architecture/decomposition/rate-adaptation.yaml"
     - id: force_4
       canonical_name: "altitude layering"
       also_known_as: ["unit-conversion layering", "axis-of-change layering", "vertical decomposition"]
@@ -139,7 +140,7 @@ decomposition_forces:
         sometimes yields to pragmatism.
       physics_grounding:
         - "Cog-local RAM size bound — architecture/cog.yaml; architecture/p2-architecture-mental-model.yaml (cog_independence)"
-      entry: "see_also: altitudeLayering"
+      entry: "architecture/decomposition/altitude-layering.yaml"
 
 # =============================================================================
 # 3. CROSS-CUTTING FORCES — C1-C5 (objects that span or guard the tree)
@@ -154,7 +155,7 @@ cross_cutting_forces:
     - id: c1
       canonical_name: "safety override"
       also_known_as: ["fault containment", "supervisory override"]
-      governs: "A privileged path that can suppress all policy (e.g. a critical-battery hard-halt latch; per-cog stack sentinels)."
+      governs: "A privileged path that can suppress all policy (e.g. a critical-battery hard-halt latch; stack sentinels, where each stack is filled with a known pattern before launch and a marker long just past its end is checked while the cog runs)."
     - id: c2
       canonical_name: "external-interface translation"
       also_known_as: ["anti-corruption boundary", "vocabulary quarantine"]
@@ -170,27 +171,28 @@ cross_cutting_forces:
     - id: c5
       canonical_name: "lifecycle / init order"
       also_known_as: ["initialization ordering", "lifecycle sequencer"]
-      governs: "Someone owns the temporal dependency graph — cog launch order, pre-seeded stacks, wake-before-write sequencing."
-  entry: "see_also: crossCuttingForces"
+      governs: "Someone owns the temporal dependency graph — the stack fill before each launch, cog launch order, each cog's ready flag, chips woken before they are written."
+  entry: "architecture/decomposition/cross-cutting-forces.yaml"
 
 # =============================================================================
 # 4. THE THREE PLANES — one inter-cog link, three superimposed relationships
 # =============================================================================
 # Every link between two cogs (and each peripheral binding) is three relationships
-# superimposed, each with a different correct mechanism and a different body of theory.
+# superimposed, each with a different correct mechanism.
 # Building all three on one mechanism is the signature way to use the chip badly.
 # PRINCIPLE-grade, with the P2 mechanisms each plane reaches for cited as PHYSICS.
 
 the_three_planes:
   authority_tier: PRINCIPLE
   rank_by_cost_of_getting_wrong: |
-    The planes rank by cost-of-getting-wrong, and design care is spent in that inverse
-    order: a data-plane error wastes bandwidth (visible, recoverable); a control-plane
-    error corrupts state (an intermittent race); an event-plane error misses a deadline
-    (silent until the field). Conflating planes is a concrete, catchable mistake — e.g.
-    polling a hub flag (a control mechanism) to deliver an urgent event (an event need),
-    or pushing bulk data through mailbox words (a control mechanism) instead of the
-    streaming path.
+    Spend the most design care on the event plane, then control, then data: the order of
+    what a mistake costs. An event-plane error misses a deadline (silent until the
+    field); a control-plane error corrupts state (an intermittent race); a data-plane
+    error wastes bandwidth (visible, recoverable).
+
+    Conflating planes is a concrete, catchable mistake — e.g. polling a hub flag (a
+    control mechanism) to deliver an urgent event (an event need), or pushing bulk data
+    through mailbox words (a control mechanism) instead of the streaming path.
   planes:
     - id: data_plane
       canonical_name: "data plane"
@@ -199,7 +201,6 @@ the_three_planes:
       physics_grounding:
         - "Streamer + hub FIFO — architecture/fifo.yaml; architecture/streamer/overview.yaml"
         - "Adjacent-cog LUT sharing — architecture/lookup_ram.yaml (LUT_sharing)"
-      relevant_theory: ["synchronous dataflow (buffer sizing)", "Kahn process networks (determinacy)", "latency-insensitive design (jitter tolerance)", "systolic arrays (pipelines)"]
     - id: control_plane
       canonical_name: "control plane"
       concerns: "Commands and state — low-rate but correctness-critical: atomicity, ordering, ownership of who-may-write-what."
@@ -207,60 +208,75 @@ the_three_planes:
       physics_grounding:
         - "Atomic hub access window operation — architecture/hub.yaml"
         - "16 locks — architecture/locks.yaml (total_locks)"
-      relevant_theory: ["CSP rendezvous", "domain-driven aggregates (a lock is a consistency boundary)", "connascence-of-meaning"]
     - id: event_plane
       canonical_name: "event plane"
       concerns: "Signalling and urgency: latency tiers, urgency, jitter, priority inversion."
       p2_mechanisms: "Lightweight attention signalling, the event system, interrupt levels, deliberate polling."
       physics_grounding:
         - "Attention / event system — architecture/cog_attention.yaml; architecture/event_system.yaml"
-      relevant_theory: ["real-time / rate-monotonic scheduling", "the interrupt-versus-poll trade-off"]
 
 # =============================================================================
-# 5. REFERENCE CANON — the durable literature this layer draws its guidance from
+# 5. OBJECT ROLES — what the layer calls the objects it derives
 # =============================================================================
-# Decision-guidance (how to reason about a cut) is grounded in published canon, not in
-# P2 facts. Each work is named with its full bibliographic identity (self-sufficient,
-# location-independent) and paired with the P2 mechanism or decision it informs, so the
-# agent can reach for the matching literature when a problem exceeds this layer. This
-# canon is a starting set: when a system pushes past it (fault tolerance, power,
-# security isolation, probabilistic timing), name the new discipline and grow an entry.
 
-reference_canon:
+object_roles:
+  authority_tier: PRINCIPLE
+  note: "A role is a job, not a file: one object can fill two, and one cog can host several."
+  roles:
+    - {role: "orchestrator (sequencer)", job: "The top-level object: starts the cogs in order, then routes events and commands."}
+    - {role: "transport", job: "Moves bits on one bus or pin group; knows the wire protocol, not the device."}
+    - {role: "chip driver", job: "Reads and writes one device's registers through a transport."}
+    - {role: "semantic driver", job: "Converts registers to physical units (mm, degrees, millivolts) and back."}
+    - {role: "policy", job: "Decides behavior; knows no registers and no pins."}
+    - {role: "buffer", job: "Holds data where two rates meet: a ring buffer, a frame queue or a latest-wins slot."}
+    - {role: "ramp (slew or easing engine)", job: "Turns one discrete command into a smooth, rate-limited stream."}
+    - {role: "broker", job: "Owns a bus in a cog of its own and serves requests from other cogs."}
+    - {role: "supervisor", job: "Can override policy to put the machine in its safe state."}
+    - {role: "translator", job: "Maps an external vocabulary to the internal one at the edge of the system."}
+    - {role: "configuration store", job: "Holds the values that differ from one physical unit to the next."}
+
+# =============================================================================
+# 6. DESIGN IDEAS — how to reason about a cut
+# =============================================================================
+# Each idea is paired with the P2 mechanism or decision it informs. The set is a
+# starting point: when a system pushes past it (fault tolerance, power, security
+# isolation, probabilistic timing), name the new discipline and grow an entry.
+
+design_ideas:
   authority_tier: PRINCIPLE
   groups:
     - group: "Logical decomposition"
-      works:
-        - cite: "Parnas, D.L. — \"On the Criteria To Be Used in Decomposing Systems into Modules\" — Communications of the ACM, 1972."
-          informs: "Information hiding: decompose around secrets and likely changes, not processing steps. Grounds altitude layering (axis of change) and module boundaries."
-        - cite: "Constantine, L.L. & Yourdon, E. — \"Structured Design: Fundamentals of a Discipline of Computer Program and Systems Design\" — Prentice-Hall, 1979."
-          informs: "The origin of coupling and cohesion — the measures behind a good seam (low coupling across cogs, high cohesion within one)."
-        - cite: "Page-Jones, M. — \"Fundamentals of Object-Oriented Design in UML\" — Addison-Wesley, 1999 (connascence; see also CACM, 1992)."
-          informs: "Connascence — the sharpest evaluation tool for a cut. Maximize connascence inside a boundary, minimize the dynamic connascence that crosses a cog boundary (timing, execution-order, value)."
+      ideas:
+        - idea: "Information hiding"
+          informs: "Decompose around secrets and likely changes, not processing steps. Grounds altitude layering (axis of change) and module boundaries."
+        - idea: "Coupling and cohesion"
+          informs: "The measures behind a good seam: low coupling across cogs, high cohesion within one."
+        - idea: "Connascence"
+          informs: "The sharpest evaluation tool for a cut. Maximize connascence inside a boundary, minimize the dynamic connascence that crosses a cog boundary (timing, execution-order, value)."
     - group: "Concurrent processes"
-      works:
-        - cite: "Hoare, C.A.R. — \"Communicating Sequential Processes\" — Prentice-Hall, 1985 (orig. CACM, 1978); occam / Transputer lineage — INMOS, occam Programming Manual, 1984."
+      ideas:
+        - idea: "Communicating sequential processes (CSP)"
           informs: "Cogs read as CSP processes and mailboxes as channels, an analogy that borrows that literature's correctness reasoning. Grounds the control plane and data-flow contracts."
-        - cite: "Kahn, G. — \"The Semantics of a Simple Language for Parallel Programming\" — IFIP Congress, 1974."
-          informs: "Kahn process networks: processes communicating only by blocking reads on FIFO channels are determinate regardless of timing — the rule for inter-cog dataflow that survives hub jitter. Grounds the data plane."
+        - idea: "Kahn process networks"
+          informs: "Processes communicating only by blocking reads on FIFO channels are determinate regardless of timing: the rule for inter-cog dataflow that survives hub jitter. Grounds the data plane."
     - group: "Dataflow and hardware"
-      works:
-        - cite: "Lee, E.A. & Messerschmitt, D.G. — \"Synchronous Data Flow\" — Proceedings of the IEEE, 1987."
-          informs: "Static rates yield static schedules and computable buffer sizes — the math behind the acceleration/deceleration of data. Grounds rate adaptation and data-plane buffer sizing."
-        - cite: "Carloni, L.P., McMillan, K.L. & Sangiovanni-Vincentelli, A.L. — \"Theory of Latency-Insensitive Design\" — IEEE TCAD, 2001."
-          informs: "Correctness by order, not time — the bridge to the FPGA/spatial domain; jitter tolerance on the data plane."
-        - cite: "Chapiro, D.M. — \"Globally-Asynchronous Locally-Synchronous Systems\" — PhD thesis, Stanford University, 1984."
-          informs: "Clock-domain-crossing discipline, an analogy for the rate-domain boundaries between cogs; all active cogs share one system clock. Grounds rate adaptation across cogs."
-        - cite: "Kung, H.T. & Leiserson, C.E. — \"Systolic Arrays (for VLSI)\" — in Mead & Conway, Introduction to VLSI Systems, 1980."
-          informs: "Rhythmic data through a regular array of processing elements — the spatial-compute mental model for using cogs as pipeline stages."
+      ideas:
+        - idea: "Synchronous dataflow"
+          informs: "Static rates yield static schedules and computable buffer sizes. Grounds rate adaptation and data-plane buffer sizing."
+        - idea: "Latency-insensitive design"
+          informs: "Correctness by order, not time: jitter tolerance on the data plane."
+        - idea: "Clock-domain-crossing discipline"
+          informs: "An analogy for the rate-domain boundaries between cogs; all active cogs share one system clock. Grounds rate adaptation across cogs."
+        - idea: "Systolic arrays"
+          informs: "Rhythmic data through a regular array of processing elements: the spatial-compute mental model for using cogs as pipeline stages."
     - group: "Boundaries and generativity"
-      works:
-        - cite: "Evans, E. — \"Domain-Driven Design: Tackling Complexity in the Heart of Software\" — Addison-Wesley, 2003."
+      ideas:
+        - idea: "Bounded contexts and aggregates"
           informs: "Bounded contexts as cog/subsystem boundaries with their own internal language; aggregates as lock domains. Grounds external-interface translation (C2) and the control plane."
-        - cite: "Alexander, C. — \"A Pattern Language: Towns, Buildings, Construction\" — Oxford University Press, 1977."
-          informs: "The generative form the layer's patterns must take — a grammar that composes, not a catalogue. Grounds the layer's PATTERN tier."
-        - cite: "Liu, C.L. & Layland, J.W. — \"Scheduling Algorithms for Multiprogramming in a Hard-Real-Time Environment\" — Journal of the ACM, 1973."
-          informs: "Rate-monotonic / EDF scheduling for the event plane's urgency tiers — assigning priority by cadence and reasoning about deadlines."
+        - idea: "Pattern language"
+          informs: "The generative form the layer's patterns must take: a grammar that composes, not a catalogue. Grounds the layer's PATTERN tier."
+        - idea: "Rate-monotonic and earliest-deadline-first scheduling"
+          informs: "Priority for the event plane's urgency tiers: assign it by cadence and reason about deadlines."
 
 related:
   - architecture/p2-architecture-mental-model.yaml
@@ -277,14 +293,14 @@ related:
   - architecture/event_system.yaml
 
 see_also:
-  - "The generative decomposition theory (forces as grammar): p2kbArchDecompositionMethod"
-  - "The first-contact observation routine: p2kbArchFirstContactProcedure"
-  - "Force 1 — resource ownership: p2kbArchResourceOwnership"
-  - "Force 2 — data-flow contracts: p2kbArchDataFlowContracts"
-  - "Force 3 — rate adaptation: p2kbArchRateAdaptation"
-  - "Force 4 — altitude layering: p2kbArchAltitudeLayering"
-  - "Cross-cutting forces C1-C5: p2kbArchCrossCuttingForces"
-  - "P2 architecture orientation: p2kbArchP2ArchitectureMentalModel"
-  - "Object archetypes (the vocabulary this grammar derives): p2kbSpin2ObjectArchetypes"
+  - architecture/decomposition/decomposition-method.yaml      # generative theory: forces as grammar
+  - architecture/decomposition/first-contact-procedure.yaml   # first-contact observation routine
+  - architecture/decomposition/resource-ownership.yaml        # Force 1
+  - architecture/decomposition/data-flow-contracts.yaml       # Force 2
+  - architecture/decomposition/rate-adaptation.yaml           # Force 3
+  - architecture/decomposition/altitude-layering.yaml         # Force 4
+  - architecture/decomposition/cross-cutting-forces.yaml      # C1-C5
+  - architecture/p2-architecture-mental-model.yaml            # P2 architecture orientation
+  - language/spin2/concepts/object_archetypes.yaml            # object archetypes
 
-oneliner: "Canonical vocabulary for the P2 decomposition layer — authority-tier legend, the four forces + five cross-cutting forces + three planes, and the durable reference canon."
+oneliner: "Canonical vocabulary for the P2 decomposition layer — authority-tier legend, the four forces + five cross-cutting forces + three planes, the object roles, and the design ideas behind them."

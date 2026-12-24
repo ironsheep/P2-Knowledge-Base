@@ -13,7 +13,7 @@ blocks:
     wrap: spin2-method
     assumes: [ptr]
   - at: string_creation_methods[2].example
-    fp: "f6d722753980a960"
+    fp: "3c43053cf8511388"
     compile: fragment
     wrap: spin2-top
     spin2_version: 43
@@ -50,10 +50,8 @@ blocks:
     wrap: spin2-top
     assumes: [print_string()->0/1, print_char()->0/1]
   - at: common_patterns[1].code
-    fp: "e5ee02bdea121ec9"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [count, status]
+    fp: "d6fb89e7cae2bb42"
+    compile: program
   - at: common_patterns[2].code
     fp: "bf34971cfedc667b"
     compile: fragment
@@ -87,7 +85,7 @@ blocks:
     fp: "9047f01eb8e36ad6"
     compile: program
   - at: anti_patterns[2].wrong
-    fp: "79c1eb2df9c24aeb"
+    fp: "e5ee91626d6cb73f"
     compile: program
   - at: anti_patterns[2].correct
     fp: "b5b02ea078b1b97b"

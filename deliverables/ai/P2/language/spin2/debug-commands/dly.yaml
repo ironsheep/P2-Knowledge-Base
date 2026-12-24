@@ -7,7 +7,19 @@ aliases:
 type: debug_command
 category: "Debug Control"
 description: |
-  Debug delay command
-syntax: "['DLY(milliseconds)']"
+  DLY delays after a DEBUG() message, to slow down one cog's messaging: messages
+  can otherwise stream at about 10,000 per second.
+syntax: "DLY(milliseconds) in Spin2; DLY(#milliseconds) in PASM, where a plain number is a register address"
+rules:
+  - "DLY must be the last command in the DEBUG() statement."
+  - "The message is sent first; LOCK[15] is then released and the cog waits. The cog running this DEBUG is held for the delay, while other cogs can send their own DEBUG messages."
 examples:
-  - "DEBUG(DLY(100))"
+  - "DEBUG(\"count = \", UDEC_(count), DLY(500))   ' print, then hold this cog 500 ms"
+  - "DEBUG(DLY(100))                              ' prints a bare CogN line, then delays; for a silent delay use WAITMS(100)"
+  - "debug (uhex_long(i), dly(#250))              ' PASM: print register i, then delay 250 ms"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (Things to know about the DEBUG system; Miscellaneous commands: DLY; PASM DEBUG example, dly(#250))"
+sources:
+  - "Parallax Spin2/PASM Debugger v51 (2025.04.02) (debug_exit releases LOCK[15], then waits the DLY time before returning from the debug interrupt)"
+related:
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-commands/debug-formatters-complete.yaml

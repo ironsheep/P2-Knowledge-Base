@@ -24,9 +24,7 @@ registers:
     source: "EF-100"
   y_register:  
     bits_15_0: "PWM output value, captured at each frame start; it should range from zero to the frame period"
-    bits_31_16: "Not documented: a role for Y[31:16]"
-  z_register:
-    function: "Not documented: a Z (RDPIN/RQPIN) result for this mode"
+    bits_31_16: "Only Y[15:0] is used; Y[31:16] has no role; write it 0."
 
 flags:
   in_flag: "Raised when Y[15:0] captured at counter reset"
@@ -73,10 +71,12 @@ configuration_constants:
     - "P_INVERT_OUTPUT - Invert PWM signal"
 
 notes:
-  - "Output always starts low during reset (DIR=0)"
-  - "Y=0 produces constant low output"  
+  - "Output always starts low during reset (DIR=0). With P_OE and P_INVERT_OUTPUT the pin is therefore driven high in reset: before DIRH, after DIRL and after the cog stops"
+  - "Y=0 produces constant low output, except with a frame count of 0 (acts as 65,536): then, at base period 1, the pin gives one 1-clock high at the end of each frame"
   - "Y=frame period value produces constant high"
   - "PWM period half that of triangle mode at same settings"
 
 sources:
   - "operation, timing, registers, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01001 PWM sawtooth)"
+  - "notes (Y=0 with a frame count of 0): EF-339, EF-396"
+  - "notes (inverted output in reset): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), PIN CONFIGURATION MODES (%TT x1 = output enabled, regardless of DIR); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode table (O = 1: inverted), p.24"

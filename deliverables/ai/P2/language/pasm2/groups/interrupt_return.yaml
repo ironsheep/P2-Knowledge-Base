@@ -6,7 +6,12 @@ members:
   RETI2: Return from interrupt 2
   RETI3: Return from interrupt 3
 shared_documentation:
-  explanation: These instructions are part of the Interrupt Return Instructions family.
+  explanation: >-
+    RETIx ends the ISR for INTx: it returns to the interrupted code and restores its C and
+    Z. The ISR must save and restore any register it changes that the interrupted code
+    uses. A debug ISR entered through the cog's ROM routine at $1F8 leaves with JMP #$1FD,
+    which restores registers $000..$00F and then executes RETI0.
+  source: "explanation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx as CALLD) and DEBUG INTERRUPT (table 24, debug-ISR-exit routine at $1FD); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153 (CALLD: C = S[31], Z = S[30])"
   timing_details: See individual instructions for specific timing.
   addressing: null
 related_instructions:
@@ -17,8 +22,14 @@ related_instructions:
 - SETINT1
 - SETINT2
 - SETINT3
+related:
+- language/pasm2/reti0.yaml
+- language/pasm2/reti1.yaml
+- language/pasm2/groups/interrupt_resume.yaml
+- architecture/interrupts.yaml
+- architecture/debug_interrupt.yaml
 examples:
 - title: Interrupt handler pattern
-  code: "debug_isr\n    ' save state\n    ' handle the debug interrupt\n    RESI0   ' or RETI0 to return"
+  code: "int1_isr\n    ' save the registers this ISR changes\n    ' handle the interrupt\n    ' restore them\n    RETI1   ' return to the interrupted code"
 created: '2025-09-19T15:11:04.926035'
 source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153"

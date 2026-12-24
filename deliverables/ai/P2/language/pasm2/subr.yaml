@@ -43,4 +43,4 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Subtract one unsigned value from another (in reverse order to SUB)
 related:
-- SUB
+- language/pasm2/sub.yaml

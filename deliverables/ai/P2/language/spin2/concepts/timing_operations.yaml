@@ -5,13 +5,9 @@ category: Timing
 description: |
   Comprehensive timing operations for the Propeller 2. The P2's system counter is
   64 bits wide and increments every clock cycle; GETCT returns its LOW 32 bits and
-  GETCT WC returns the upper 32 ("System counter extended to 64 bits.
-  GETCT WC retrieves upper 32-bits."). Everything below about rollover concerns the
+  PASM2 GETCT WC returns the upper 32. Everything below about rollover concerns the
   32-bit value GETCT returns on its own, which is what a Spin2 program normally works
-  with; the counter itself does not wrap on these timescales. Every period and cycle
-  time in this file is arithmetic on that width and CLKFREQ -- 2^32 / CLKFREQ and
-  1 / CLKFREQ -- not a figure any source states. The frequencies used are the P2
-  Datasheet's rated clock sources. Spin2 also provides time-unit
+  with. Spin2 also provides time-unit
   functions for delays and measurements.
 
   Timing Categories:
@@ -36,7 +32,7 @@ system_counter:
     read short in a cog of a four-cog group (cogs 0-3 or 4-7) that had no running cog
     at a wrap of the low 32 bits, until that group runs through its next wrap
     (language/pasm2/getct.yaml silicon_errata). The rollover table below is
-    2^32 / CLKFREQ, computed, and applies to the 32-bit GETCT value.
+    2^32 / CLKFREQ and applies to the 32-bit GETCT value.
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status -- \"System counter extended to 64 bits. GETCT WC retrieves upper 32-bits.\" -- and the feature list (64-bit free-running counter which increments every clock, cleared on reset). Stale upper long: P2 hardware verification, EF-068 (the lower long is always current; a group's upper long advances at a wrap only while a cog of that group runs), EF-080 (the lag closes at the group's next wrap); GETMS and GETSEC use the 64-bit counter: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods. Rollover periods and cycle times below are arithmetic on that width and the rated clock frequencies of the Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48, not figures either source states."
   resolution: "Single clock cycle"
   range: "GETCT alone returns 0 to $FFFF_FFFF (2^32 - 1); the full counter is 64-bit"
@@ -75,7 +71,7 @@ timing_functions:
 
   - function: "WAITCT(target)"
     parameters: "target counter value"
-    description: "Block until the System Counter has passed target (MSB of (CT - target) is 0)"
+    description: "Block until the System Counter has passed target (MSB of (CT - target) is 0); a target more than 2^31 clocks ahead reads as already passed, so it returns at once"
     use_for: "Precise delays, periodic execution"
 
   - function: "POLLCT(target)"
@@ -85,8 +81,8 @@ timing_functions:
 
   - function: "WAITMS(ms)"
     parameters: "milliseconds"
-    description: "Block for specified milliseconds; uses CLKFREQ, and the duration must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz)"
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (WAITMS uses CLKFREQ; duration must not exceed $8000_0000 clocks); the 10.7 s figure is $8000_0000 / 200 MHz, computed on a clock frequency within the rated sources of Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
+    description: "Block for specified milliseconds; uses CLKFREQ, and the duration must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz): past that it does not wait the time asked (WAITMS(15_000) at 200 MHz returns at once). It does not yield to other tasks"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (WAITMS uses CLKFREQ; duration must not exceed $8000_0000 clocks); the 10.7 s figure is $8000_0000 / 200 MHz, computed on a clock frequency within the rated sources of Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; past the bound: EF-414; no task yield: Parallax Spin2 Interpreter v55 (2026.05.07), waitms_ and pwct"
     use_for: "Simple delays when cycle precision not needed"
 
   - function: "WAITUS(us)"
@@ -106,7 +102,7 @@ timing_functions:
     use_for: "Uptime, coarse timestamps"
 
 method_selection:
-  computation_note: "Arithmetic on the 32-bit GETCT value and CLKFREQ. The safe-span figures are 2^31 / CLKFREQ, computed here -- no source states them."
+  computation_note: "The safe span of a GETCT difference is 2^31 / CLKFREQ seconds: the system counter is 32 bits wide."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status, for the counter; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48, for the rated frequencies"
   description: |
     GETCT, GETMS, and GETSEC return time at three different scales. The choice
@@ -155,7 +151,7 @@ method_selection:
     well inside its range. See anti_patterns.getct_long_timeout below.
 
 time_conversions:
-  computation_note: "Arithmetic on the 32-bit GETCT value and CLKFREQ. The ~10_737 ms overflow bound at 200 MHz is 2^31 / (CLKFREQ/1000), computed here -- no source states it."
+  computation_note: "The ~10_737 ms bound at 200 MHz is 2^31 / (CLKFREQ/1000), computed from the 32-bit counter and CLKFREQ."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status (the counter width)"
   formulas:
     - from: "milliseconds"
@@ -174,10 +170,11 @@ time_conversions:
       better_note: "MULDIV64 uses a 64-bit intermediate: full precision (no divide-first truncation) AND no 32-bit overflow. Plain clkfreq * us / 1_000_000 overflows once us exceeds ~10 at 200 MHz."
     - from: "cycles"
       to: "milliseconds"
-      formula: "ms := cycles / (clkfreq / 1000)"
+      formula: "ms := cycles +/ (clkfreq / 1000)"
+      note: "+/ is the unsigned divide: an elapsed count of 2^31 or more would read negative to /"
     - from: "cycles"
       to: "microseconds"
-      formula: "us := cycles / (clkfreq / 1_000_000)"
+      formula: "us := cycles +/ (clkfreq / 1_000_000)"
 
   conversion_functions: |
     PUB ms_to_cycles(ms) : cycles
@@ -193,17 +190,18 @@ time_conversions:
       cycles := clkfreq / 1_000_000 * us
 
     PUB cycles_to_ms(cycles) : ms
-      ms := cycles / (clkfreq / 1000)
+      ms := cycles +/ (clkfreq / 1000)
 
     PUB cycles_to_us(cycles) : us
-      us := cycles / (clkfreq / 1_000_000)
+      us := cycles +/ (clkfreq / 1_000_000)
 
 minimum_resolution:
   description: |
     One clock cycle is the counter's resolution at a given frequency. The practical
     resolution of a Spin2 timing loop is coarser, because each Spin2 operation takes
-    interpreter time; no Parallax document gives a figure for that overhead.
-  computation_note: "one_cycle is 1 / CLKFREQ, computed. Frequencies are the P2 Datasheet's rated clock sources."
+    interpreter time, which is not a fixed figure: use WAITCT targets or inline
+    PASM where timing matters.
+  computation_note: "one_cycle is 1 / CLKFREQ."
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (Oscillator Frequency table), p.48"
   table:
     - clock_freq: "20 MHz"
@@ -217,14 +215,13 @@ minimum_resolution:
 
 patterns:
   - pattern: "periodic_execution"
-    computation_note: "The interval bound below is 2^31 / (CLKFREQ/1000), computed here, not a figure any source states."
+    computation_note: "The interval bound below is 2^31 / (CLKFREQ/1000)."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status, for the counter width"
     description: "Periodic task execution with WAITCT targets a fixed period apart, so the work's time does not add to the period"
     key_insight: "Add period to target, don't wait after work"
     constraints: |
       interval_ms must satisfy (clkfreq/1000) * interval_ms < 2^31. At 200 MHz
-      that caps interval_ms at ~10_737 (~10.7 s) -- computed from the 32-bit GETCT
-      width, not a figure any source states. For longer periods, drive the
+      that caps interval_ms at ~10_737 (~10.7 s). For longer periods, drive the
       loop with GETMS-based deadlines instead — see method_selection above.
     code: |
       PUB run_periodic(interval_ms) | period, next_tick
@@ -256,7 +253,7 @@ patterns:
         DEBOUNCE_MS = 50
 
       PUB read_button(pin) : pressed | sample1, sample2
-        pinfloat(pin)
+        pinfloat(pin)                 ' needs an external pull-up; button to ground
         sample1 := pinread(pin)
         waitms(DEBOUNCE_MS)
         sample2 := pinread(pin)
@@ -266,7 +263,7 @@ patterns:
     description: "Measure pulse width with counter"
     code: |
       PUB measure_pulse_width(pin) : width_us | start, stop
-        ' Wait for rising edge
+        ' Wait for rising edge (no timeout: waits for ever on a quiet pin)
         REPEAT WHILE pinread(pin) == 1
         REPEAT WHILE pinread(pin) == 0
 
@@ -275,7 +272,7 @@ patterns:
         REPEAT WHILE pinread(pin) == 1
         stop := getct()
 
-        width_us := (stop - start) / (clkfreq / 1_000_000)
+        width_us := (stop - start) +/ (clkfreq / 1_000_000)   ' pulses under 2^32 clocks
 
   - pattern: "rate_limiting"
     description: "Throttle action frequency"
@@ -284,7 +281,7 @@ patterns:
         LONG last_action_time
 
       PUB rate_limited_action(min_interval_ms) : allowed
-        IF getms() - last_action_time >= min_interval_ms
+        IF getms() - last_action_time +>= min_interval_ms   ' unsigned: long idle gaps still pass
           last_action_time := getms()
           allowed := TRUE
         ELSE
@@ -294,8 +291,8 @@ patterns:
     description: "Software PWM with precise timing"
     code: |
       PUB soft_pwm(pin, duty_percent, freq_hz) | period, on_time, next_cycle
-        period := clkfreq / freq_hz
-        on_time := period * duty_percent / 100
+        period := clkfreq / freq_hz                     ' freq_hz > 0
+        on_time := MULDIV64(period, duty_percent, 100)  ' duty_percent 1..99
         next_cycle := getct()
 
         REPEAT
@@ -331,14 +328,14 @@ patterns:
 
   - pattern: "overhead_compensation"
     description: >-
-      Subtract the clocks of the measurement itself from a measured duration. A loop that
+      Subtract the clocks the timing calls themselves take from a timed interval. A loop that
       adds its period to a WAITCT target (periodic_execution) needs no such
       compensation: each target is the previous target plus the period, so the time the
       loop body takes does not add up from one period to the next. Subtracting an
       overhead from that period instead shortens every period by the overhead.
     code: |
       PUB measure_work() : cycles | start, overhead
-        ' Clocks of an empty GETCT-to-GETCT measurement
+        ' Clocks of an empty GETCT-to-GETCT pair
         start := getct()
         overhead := getct() - start
 
@@ -352,8 +349,8 @@ patterns:
       PUB measure_operation() | start, elapsed_us
         start := getct()
         perform_operation()
-        elapsed_us := (getct() - start) / (clkfreq / 1_000_000)
-        debug("Operation took ", UDEC(elapsed_us), " us")
+        elapsed_us := (getct() - start) +/ (clkfreq / 1_000_000)
+        debug("Operation took ", UDEC_(elapsed_us), " us")
 
 anti_patterns:
   - anti_pattern: "busy_waiting"
@@ -369,7 +366,7 @@ anti_patterns:
         waitms(ms)                   ' duration must not exceed $8000_0000 clocks
 
   - anti_pattern: "ignoring_rollover"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status, for the counter width; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48, for the rated frequencies; every quantity in this block is arithmetic on the 32-bit GETCT value and CLKFREQ, and no source states these bounds"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status, for the counter width; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48, for the rated frequencies; every quantity in this block is arithmetic on the 32-bit GETCT value and CLKFREQ"
     severity: "logic_error"
     description: "Comparing counter values instead of subtracting"
     wrong: |
@@ -384,7 +381,7 @@ anti_patterns:
         start := getct()
         do_work()
         stop := getct()
-        RETURN stop - start          ' Always correct
+        RETURN stop - start          ' Right for intervals under 2^32 clocks (read as unsigned)
 
   - anti_pattern: "getct_long_timeout"
     severity: "logic_error"
@@ -398,6 +395,10 @@ anti_patterns:
       24-second timeout (4,800,000,000 clocks) becomes 505,032,704 clocks,
       about 2.5 s. See method_selection above for the full rule.
     wrong: |
+      CON
+        SD_OK = 0
+        ERR_TIMEOUT = -1
+
       PUB sd_wait_write_complete() : status | timeout
         ' BROKEN at 200 MHz:
         ' (clkfreq/1000) * 24_000 = 200_000 * 24_000 = 4.8e9, overflows signed 32-bit
@@ -435,10 +436,10 @@ anti_patterns:
     severity: "precision_loss"
     description: "Division order loses precision for small values"
     wrong: |
-      PUB bad_us_delay(us) | cycles
+      PUB bad_us_to_clocks(us) : cycles
         cycles := clkfreq / 1_000_000 * us  ' May truncate significantly
     correct: |
-      PUB better_us_delay(us) | cycles
+      PUB better_us_to_clocks(us) : cycles
         cycles := MULDIV64(clkfreq, us, 1_000_000)  ' 64-bit product, divided once
 
       ' Or use the built-in method

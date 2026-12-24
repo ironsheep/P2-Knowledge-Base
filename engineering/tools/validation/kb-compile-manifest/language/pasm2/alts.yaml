@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: usage_notes
-    fp: "699a998993df2328"
+    fp: "632e481babc29f66"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
@@ -12,7 +12,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [portctr, rxpin, rxd]
   - at: examples[1].code
-    fp: "3cce63fb36100598"
+    fp: "b2b19133f94c8409"
     compile: fragment
     wrap: pasm2-dat
     assumes: [portctr, rxpin, rxd, txpin, txd, rx_service, tx_service]

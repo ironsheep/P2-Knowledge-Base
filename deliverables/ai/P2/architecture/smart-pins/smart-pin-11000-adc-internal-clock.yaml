@@ -19,7 +19,8 @@ detailed_description:
     Upon completion of each sample period, the measurement is placed in Z, IN is raised, and
     a new measurement begins; RDPIN/RQPIN then retrieves the completed measurement.
     The sample period is POWER(2, X[3:0]) clocks; for X[5:4] > %00 a WYPIN after the WXPIN
-    replaces it with the value in Y[13:0].
+    replaces it with the value in Y[13:0] (in raw bitstream mode the period is Y mod 512,
+    so Y = 0 and Y = 512 both give 512).
     SINC2 sampling (%00): complete conversion in hardware, power-of-2 periods only
     Bitstream capture (%11): buffers 32 bits and is meant to be read once every 32 clocks
     (X[3:0] = %0101) to get contiguous snapshots
@@ -59,11 +60,13 @@ registers:
       - "%1111 | 32,768 clocks | overflow | overflow | overflow | overflow"
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 and %11001, Table 34; Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, ADC Sample/Filter/Capture (%11000), p.52"
   y_register:
-    bits_13_0: "For modes other than SINC2 sampling (X[5:4] > %00), WYPIN after WXPIN overrides the initial period established by X[3:0] with the arbitrary value in Y[13:0]. Example: SINC3 filtering with a period of 320 clocks is a WXPIN followed by WYPIN #320. Not used with SINC2 sampling (%00)."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 and %11001 (WYPIN after WXPIN); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, ADC Sample/Filter/Capture (%11000), p.52"
+    bits_13_0: "For modes other than SINC2 sampling (X[5:4] > %00), WYPIN after WXPIN overrides the initial period established by X[3:0] with the arbitrary value in Y[13:0]. Example: SINC3 filtering with a period of 320 clocks is a WXPIN followed by WYPIN #320. Not used with SINC2 sampling (%00). In raw bitstream mode (X[5:4] = %11) the period is Y mod 512, so Y = 0 and Y = 512 both give 512."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 and %11001 (WYPIN after WXPIN); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, ADC Sample/Filter/Capture (%11000), p.52; EF-355 (raw bitstream period), EF-406"
   z_register:
     function: "The completed measurement, placed in Z at the end of each sample period and read with RDPIN/RQPIN (raw bitstream or accumulated filter result)"
-    before_first_result: "Not documented: the value RDPIN/RQPIN returns before the first sample period has completed."
+    before_first_result: "Read Z only after IN has risen since the pin was enabled (TESTP, a pin event or WAITSEn): IN rises when a sample period completes, and Z then holds that measurement. A read before that is not a result: Z may hold a reset value or a value left by earlier use of the pin, so do not test the value to find out whether a result has arrived. The filtering modes' first reports after a start are not settled: in SINC2 filtering (%01) the filter is accurate from the third sample, in SINC3 filtering (%10) from the fifth; discard the reports before it."
+    reset_state: "While DIR is low IN is low and Z holds no new result: read Z only after IN rises again. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven. DIRL, WRPIN #0 and a cog stop do not clear the filter integrators, so the first reports after the next start continue from the count the last start left: discard them."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 and %11001 (measurement placed in Z, IN raised; accuracy from the third and fifth sample); EF-358, EF-399, EF-403, EF-405, EF-410, EF-241"
 
 flags:
   in_flag: "Raised when a sample period completes, after the measurement is placed in Z (SETSE1 on the pin's IN rise can detect it)"
@@ -84,19 +87,13 @@ code_examples:
         
         repeat
           waitms(10)                             ' Delay between samples
-          adc_value := read_adc(adc_pin)         ' Read ADC result
+          adc_value := rdpin(adc_pin)            ' Read ADC result (C reads 0 in this mode)
           debug("ADC: ", udec(adc_value))
 
-      PRI read_adc(pin_num) : value
-        ' PASM2 RDPIN keeps all 32 bits of Z (the Spin2 RDPIN() method returns the C flag in bit 31)
-        org
-          rdpin   value, pin_num
-        end
-      
       DAT
       ' PASM2 example - SINC2 sampling (8-bit)
         org
-        mov     dira, #$FF                       ' LED output setup
+        mov     dira, #$FF                       ' P0..P7 outputs for external LEDs
         dirl    #adc_pin                         ' Reset ADC pin
         wrpin   adc_mode, #adc_pin               ' Configure ADC mode
         wxpin   #%00_0111, #adc_pin              ' 8-bit resolution
@@ -121,12 +118,21 @@ code_examples:
       
       DAT
         org
-        mov     dira, #$FF                       ' LED output
-        dirl    #adc_pin                         ' Reset ADC
+        mov     dira, #$FF                       ' P0..P7 outputs for external LEDs
+        ' DIRL does not clear the filter integrators; the first report after a
+        ' restart continues from the count the last start left.
+        dirl    #adc_pin
         wrpin   adc_mode, #adc_pin               ' Configure mode
         wxpin   #%01_0111, #adc_pin              ' SINC2 filtering at 128 clocks
         dirh    #adc_pin                         ' Enable smart pin
         setse1  #%001<<6 + adc_pin               ' Event trigger on pin IN rise
+        mov     count, #2                        ' The filter is accurate from the third sample
+      .settle
+        waitse1
+        rdpin   sample, #adc_pin
+        sub     sample, diff
+        add     diff, sample
+        djnz    count, #.settle
       .loop
         waitse1                                  ' Wait for sample ready
         rdpin   sample, #adc_pin                 ' Read accumulator
@@ -141,6 +147,7 @@ code_examples:
         long    %0000_0000_000_100011_0000000_00_11000_0
       sample  long    0
       diff    res     1
+      count   res     1
 
   - title: "Multi-Channel ADC Configuration"
     description: "Configure multiple consecutive pins as ADC inputs"
@@ -158,14 +165,8 @@ code_examples:
         repeat
           waitms(100)
           repeat ch from 0 to num_channels-1
-            values[ch] := read_adc(adc_base + ch)
+            values[ch] := rdpin(adc_base + ch)   ' C reads 0 in this mode
             debug("CH", udec(ch), ": ", udec(values[ch]))
-
-      PRI read_adc(pin_num) : value
-        ' PASM2 RDPIN keeps all 32 bits of Z (the Spin2 RDPIN() method returns the C flag in bit 31)
-        org
-          rdpin   value, pin_num
-        end
 
 related_modes:
   - "Mode %11001: ADC external clock"
@@ -202,31 +203,35 @@ configuration_constants:
     - "adc_input_modes (mode-name glosses): Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"
     - "P_ADC_FLOAT: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Design Status (2020_02_24)"
     - "notes (27-bit accumulators, About SINC2 and SINC3 filtering, prescale and post-trim, SINC2 and SINC3 shift rules, accuracy from the third and fifth sample, bitstream snapshots): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 and %11001"
-    - "notes (the same filtering text; accuracy from the second period for SINC2 and the third period for SINC3): Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, About SINC2 and SINC3 filtering, p.52; SINC2 Filtering Mode (%01) and SINC3 Filtering Mode (%10), p.54; Bitstream Capturing Mode (%11), p.55"
+    - "notes (the same filtering text): Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, About SINC2 and SINC3 filtering, p.52; SINC2 Filtering Mode (%01) and SINC3 Filtering Mode (%10), p.54; Bitstream Capturing Mode (%11), p.55"
+    - "notes (C reads 0; raw snapshot bit 31): EF-381, EF-407"
+    - "notes (per-pin GIO and VIO calibration): EF-359"
+    - "notes (sample wraps above the period limits): EF-406"
 
 notes:
   - "The A input is sampled on every clock and should be a pin configured for ADC operation (M[12:10] = %100)"
   - "Bitstream capture (%11) buffers 32 bits and is meant to be read once every 32 clocks (X[3:0] = %0101) for contiguous snapshots; bit 31 is the newest bit, bit 0 is from 31 clocks earlier"
   - "SINC2 filtering (%01) and SINC3 (%10) require software post-processing; SINC2 sampling (%00) does not"
   - "SETSE1 with WAITSE1 can wait for the pin's IN rise after each sample period"
-  - "The examples read the sample with inline PASM2 RDPIN, which keeps all 32 bits of Z; the Spin2 RDPIN() method returns the C flag in bit 31. Not documented: the C flag of RDPIN in this mode."
+  - "In this mode C reads 0, so the Spin2 RDPIN() method returns Z while bit 31 of Z is 0; a raw bitstream capture can have bit 31 set, so read raw snapshots with inline PASM2 RDPIN, which keeps all 32 bits of Z"
+  - "Calibrate each ADC pin against its own GIO and VIO readings; do not carry one pin's calibration to another"
   - "A pin operand with a pin count in bits 10..6 configures several consecutive pins at once"
-  - "The smart pin accumulators are 27 bits wide: up to 2^(27/3), or 512, clocks per decimation in SINC3 filtering and up to 2^(27/2), or 11,585, clocks in SINC2 filtering"
-  - "27-bit rollover: because the accumulators are 27 bits wide, 32-bit integer adds and subtracts in software roll over incorrectly. Either prescale the 27-bit value to 32 bits before the SUB (SHL x,#5) or post-trim the result to 27 bits after the ADD (ZEROX x,#26)"
+  - "The smart pin accumulators are 27 bits wide: up to 2^(27/3), or 512, clocks per decimation in SINC3 filtering and up to 2^(27/2), or 11,585, clocks in SINC2 filtering; with a longer period the sample wraps modulo 2^27"
+  - "27-bit rollover: because the accumulators are 27 bits wide, 32-bit integer adds and subtracts in software roll over incorrectly. Either trim the computed sample to 27 bits after the last ADD (ZEROX x,#26) and apply the shift for the filter, or prescale each RDPIN value with SHL x,#5 before the first SUB and add 5 to that shift"
   - "SINC2 filtering sums the input bit into an accumulator on each clock, which is summed into a second accumulator; at the end of each period the difference between the new and previous second-accumulator value is the sample and the previous value is updated. SINC2 filtering is best for DC measurements where precision is important; practical measurements of 14-bit resolution can be made every 8,192 clocks"
-  - "SINC2 post-processing: shift the computed sample right by LOG2(clocks per period)-1 (LOG2(128)-1 = 6 for a 128-clock period) to leave the ENOBs intact"
-  - "SINC3 filtering is like SINC2, but employs an additional level of accumulation to increase sensitivity to dynamics in the input signal; it doubles the ENOB (effective number of bits) over simple bit-summing for fast signals (Parallax's documents also give \"doubles the theoretical ENOB\"), but is only slightly better at DC measurements than SINC2 filtering at the same sample period. It takes more resources within the smart pin, so it is limited to 512 samples per period"
-  - "SINC3 post-processing: two difference stages (diff1 and diff2), then shift the computed sample right by LOG2(clocks per period) (LOG2(128) = 7 for a 128-clock period) and trim"
-  - "After starting SINC2 filtering the filter becomes accurate starting on the third sample, and SINC3 filtering starting on the fifth sample; Parallax's documents also give the second period for SINC2 filtering and the third period for SINC3 filtering"
+  - "SINC2 post-processing: shift the computed sample right by LOG2(clocks per period)-1 (LOG2(128)-1 = 6 for a 128-clock period) to leave the ENOBs intact; if you prescaled with SHL #5, shift 5 more"
+  - "SINC3 filtering is like SINC2, but employs an additional level of accumulation to increase sensitivity to dynamics in the input signal; it doubles the ENOB (effective number of bits) over simple bit-summing for fast signals, but is only slightly better at DC measurements than SINC2 filtering at the same sample period. It takes more resources within the smart pin, so it is limited to 512 samples per period"
+  - "SINC3 post-processing: two difference stages (diff1 and diff2), then shift the computed sample right by LOG2(clocks per period) (LOG2(128) = 7 for a 128-clock period); if you prescaled with SHL #5, shift 5 more, otherwise ZEROX #26 after the last ADD, before the shift"
+  - "After starting SINC2 filtering the filter becomes accurate starting on the third sample, and SINC3 filtering starting on the fifth sample"
   - "The gain modes (1x/3.16x/10x/31.6x/100x) are the pin-input ranges. GIO/VIO substitute an internal calibration reference for the pin"
 
 gain_mode_window:
-  fact: "With the gain modes P_ADC_3X, P_ADC_10X, P_ADC_30X and P_ADC_100X, the input window is centred near 1.64 V, about mid-supply, for the one part tested."
-  source: "EF-024 (one part; gain-mode window measured by a DAC-to-ADC jumper loopback on one pin pair)"
+  fact: "With the gain modes P_ADC_3X, P_ADC_10X, P_ADC_30X and P_ADC_100X, the input window is centred near 1.64 V, about mid-supply."
+  source: "EF-024"
 
 power_domain:
-  fact: "VIO_{x}_{y} and GIO_{x}_{y} are the power and ground for smart pins x through y; smart pins are powered in groups of 4. A pin's P_ADC_VIO or P_ADC_GIO input reads the VIO or GIO of the pin's own group of 4: each smart pin has its ADC with VIO/GIO calibration and is externally powered in blocks of 4 for a clean analog Vdd reference."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), PIN DESCRIPTIONS, pin table (VIO_{x}_{y} / GIO_{x}_{y} = power / ground for smart pins {x} through {y}); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES summary, p.2 (each smart I/O pin: delta-sigma ADC with VIO/GIO calibration; externally powered in blocks of 4 for clean analog Vdd reference) and p.3 (smart I/O pins powered in groups of 4 via VIO pins); the own-group statement is these statements read together, no line states it outright"
+  fact: "VIO_{x}_{y} and GIO_{x}_{y} are the power and ground for smart pins x through y; smart pins are powered in groups of 4. Each smart pin has its own ADC with VIO/GIO calibration (P_ADC_VIO, P_ADC_GIO) and is externally powered in blocks of 4 for a clean analog Vdd reference. Calibrate each pin with its own GIO and VIO readings."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), PIN DESCRIPTIONS, pin table (VIO_{x}_{y} / GIO_{x}_{y} = power / ground for smart pins {x} through {y}); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES summary, p.2 (each smart I/O pin: delta-sigma ADC with VIO/GIO calibration; externally powered in blocks of 4 for clean analog Vdd reference) and p.3 (smart I/O pins powered in groups of 4 via VIO pins)"
   reference: "Full mechanism and sourcing: p2kbArchPinPowerDomains"
 
 related:

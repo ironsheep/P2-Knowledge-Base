@@ -3,66 +3,67 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: hardware_primitives.locks.lock_operations.LOCKTRY.example
-    fp: "fef2aed89100d4f0"
+    fp: "0b72b90020cb18ae"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [RESOURCE_LOCK=con]
+    assumes: [lock_num]
   - at: hardware_primitives.attention_signals.operations.COGATN.example
     fp: "5d078881a1bb8176"
     compile: fragment
     wrap: pasm2-dat
   - at: hardware_primitives.shared_memory.coordination_pattern
-    fp: "56d44fb3c0f4091b"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [request, flag]
+    fp: "3e11f634f979ec6c"
+    compile: program
   - at: resource_protection_patterns.simple_mutex.code
-    fp: "cdda2fe1b9f7c32b"
+    fp: "bc4c66044b75dc06"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [spi_select, spi_transfer, spi_deselect]
+    assumes: [lock_num, spi_select, spi_transfer, spi_deselect]
   - at: resource_protection_patterns.timeout_mutex.code
-    fp: "32a82cbba7c6052a"
+    fp: "f12329ba2f9b90c7"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [timeout, RESOURCE_LOCK=con, result]
+    assumes: [timeout, lock_num]
   - at: resource_protection_patterns.multi_resource.code
-    fp: "f5892c8746754250"
+    fp: "29d3562c1285f322"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [LOCK_A=con, LOCK_B=con, LOCK_C=con]
+    assumes: [lock_a, lock_b, lock_c]
   - at: resource_protection_patterns.scoped_lock.code
-    fp: "082f0b44675c60de"
+    fp: "009aed8cb6b39e0b"
     compile: fragment
-    wrap: pasm2-dat
-    assumes: [lock_num, flags, HAVE_LOCK=con, complex_work]
+    wrap: spin2-top
+    assumes: [lock_num, flags, complex_work]
   - at: producer_consumer_patterns.ring_buffer.code
-    fp: "b80af09bc8e5ccbf"
+    fp: "648cdb76f77fb1e4"
     compile: fragment
     wrap: pasm2-dat
     assumes: [head, next_head, tail, data, addr]
   - at: producer_consumer_patterns.mailbox_system.code
-    fp: "15fd07726b687979"
+    fp: "ea7e4c12c0355c51"
     compile: fragment
     wrap: pasm2-dat
     assumes: [mask, target_cog, flag, message, handle_message]
   - at: smart_pin_repository.pattern
-    fp: "f0be3f45f4596ab8"
+    fp: "7caffef9307b06eb"
     compile: fragment
     wrap: pasm2-dat
     assumes: [REPO_PIN=con, data_value]
   - at: parallel_processing_patterns.work_distribution.code
-    fp: "5a7b83f8d920f105"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [work_index, cog_num, param, worker_code, WORK_CHUNK=con, mask]
+    fp: "e41ac10864a14f5f"
+    compile: program
   - at: parallel_processing_patterns.barrier_synchronization.code
-    fp: "d5b1cb6c7059736d"
+    fp: "2653b76808827ada"
     compile: fragment
-    wrap: pasm2-dat
-    assumes: [count]
+    wrap: spin2-top
+    assumes: [lock_num, count]
   - at: synchronization_hazards.deadlock.example
-    fp: "a97314fa91dc70df"
+    fp: "f33d5d84ce7ebe49"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [LOCK_1=con, LOCK_2=con]
+    assumes: [lock_1, lock_2]
+  - at: resource_protection_patterns.allocate_lock.code
+    fp: "c98fb59009ffcdb7"
+    compile: fragment
+    wrap: pasm2-dat
+    assumes: [lock_num, worker]

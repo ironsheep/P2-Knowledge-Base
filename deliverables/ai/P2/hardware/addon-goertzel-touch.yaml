@@ -24,14 +24,11 @@ specifications:
     - "P2 Edge Mini Breakout Board (#64019) with a P2 Edge Module (#P2-EC)"
   mounting_hole: "3.2 mm (126 mil) hole with a 5 mm (200 mil) pad ring, connected to GND, suitable for M3 (UNC 4-40) hardware; fits a 9.5 mm standoff used as a leg"
   pcb_size: >-
-    3.2 in x 1.2 in (81.3 mm x 30.5 mm), from the guide's PCB Dimensions drawing.
-    The guide groups the add-on boards into three
-    sizes: A/V module (3.2 in x 1.3 in), Goertzel module (3.2 in x 1.2 in), and
-    small modules (1.6 in x 0.8 in, drawn for the LED Matrix board).
+    3.2 in x 1.2 in (81.3 mm x 30.5 mm).
   power_note: >-
-    The guide strongly recommends connecting the auxiliary power supply to the
-    P2-EVAL board's P2-USB socket when experimenting with accessory boards, as
-    power requirements may exceed what the PC-USB socket supplies.
+    Connect an auxiliary power supply to the P2 Eval Board's AUX USB socket when
+    experimenting with accessory boards: they may need more power than the PC-USB
+    socket supplies.
 
 description: >-
   Goertzel experimenter board (Rev B) with pads for non-contact switching and
@@ -41,17 +38,16 @@ description: >-
   capability for touch/proximity sensing.
 
 board_revision_note: >-
-  Rev B (v2.0). The 2020 #64006-ES edition used probe posts; v2.0 replaced them
-  with touch switch pads. Pin map and function are otherwise consistent across
-  editions.
+  This file describes Rev B, with touch switch pads on offsets 4-6. The earlier
+  board (from the #64006-ES set) has probe posts and a green LED there instead:
+  look at the board before choosing pin directions for offsets 4-6.
 board_revisions:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Goertzel Add-on Board (#64006G), p.8; Revision History, p.12"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Goertzel Add-on Board (#64006G), p.8; Revision History, p.12; earlier_revision: P2-ES Accessory Set (#64006-ES) guide, v1.1, (g) Goertzel, I/O Pin table"
   rev_b:
-    applies_to: "The Goertzel board as the v2.0 guide shows it: touch switch pads (pads 4, 5 and 6 as on/off inputs; 0, 1, 2, 3 and 7 as the Goertzel set)"
+    applies_to: "The board with touch switch pads: offsets 4, 5 and 6 are the switch-pad set; 0, 1, 2, 3 and 7 are the Goertzel set"
   earlier_revision:
-    applies_to: "The Goertzel board of the earlier guide editions"
-    difference: "Probe posts instead of touch switch pads. The guide states no other difference."
-  ratings: "The guide states no electrical rating for this board that depends on the revision."
+    applies_to: "The board from the #64006-ES accessory set, with oscilloscope probe posts for X, Y and GND"
+    difference: "Offset 4 = scope probe post, signal X; offset 5 = scope probe post, signal Y; offset 6 = green LED with 1 kohm series resistor, assert high to light. Offsets 0-3 and 7 are the same as on Rev B."
 
 # --- Eval-header board model (uniform across all #64006 / eval-header occupants) ---
 eval_header_occupant: true
@@ -62,11 +58,9 @@ pin_group:
     within an 8-pin eval-header group; the user chooses which header (base_pin)
     it plugs into. base_pin is the first pin of that group.
   base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_caution: 'base_pin 56 is the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
-  base_pin_caution: >-
-    Group 56-63 (Header H): P58-P63 are shared with the host's Flash SPI and
-    serial pins - not recommended.
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40, 48 or 56: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
+  p56_p63_caution: "On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB."
 
 signal_map:
   - offset: 0
@@ -121,7 +115,7 @@ limitations:
 
 compatibility:
   stacking:
-    position: "Any 2x6 header position on the host board"
+    position: "Any 2x6 header position whose pins reach the P2 (see pin_group.edge_hosts_caution)"
 
 resources:
   quick_bytes:
@@ -132,8 +126,7 @@ resources:
         transducers wired to the board - an application of the P2 Goertzel
         circuit, NOT an on-board feature of this pad board.
 
-documentation:
-  primary: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Goertzel Add-on Board (#64006G), p.8"
+source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Goertzel Add-on Board (#64006G), p.8"
 
 educational:
   complexity_level: "advanced"

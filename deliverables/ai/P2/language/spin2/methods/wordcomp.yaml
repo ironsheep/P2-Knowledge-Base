@@ -13,10 +13,10 @@ syntax: result := WORDCOMP(Address1, Address2, Count)
 parameters:
 - name: Address1
   type: address
-  description: First hub RAM address for comparison (word-aligned)
+  description: First hub RAM address for comparison (no alignment required)
 - name: Address2
   type: address
-  description: Second hub RAM address for comparison (word-aligned)
+  description: Second hub RAM address for comparison (no alignment required)
 - name: Count
   type: integer
   description: Number of words to compare
@@ -34,20 +34,20 @@ examples:
     \ 4-word signature at position i\n"
   description: Search for word pattern in data
 notes:
-- Returns TRUE (-1) if all words match
-- Returns FALSE (0) if any word differs
+- Count is in words, not bytes (each word is 2 bytes)
 - Count of 0 returns 0 (FALSE), not TRUE
-- Each word is 16 bits (2 bytes)
 sources:
   - "requires_version: CP-011 ({Spin2_v44} is refused by the compiler; {Spin2_v45} is the earliest gate that enables the method)"
+  - "Count of 0: Parallax Spin2 Interpreter v55 (2026.05.07), comp_buff; alignment: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (no special alignment rules for words and longs)"
+  - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 related:
-- BYTECOMP
-- LONGCOMP
-- WORDMOVE
+- language/spin2/methods/bytecomp.yaml
+- language/spin2/methods/longcomp.yaml
+- language/spin2/methods/wordmove.yaml
 see_also:
 - Memory comparison
 - Array operations

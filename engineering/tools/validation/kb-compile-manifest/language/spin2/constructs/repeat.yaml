@@ -71,7 +71,7 @@ blocks:
     wrap: spin2-method
     assumes: [x, y, grid, target]
   - at: common_patterns[0].code
-    fp: "401f529da91f3192"
+    fp: "24d528b29342ff4f"
     compile: fragment
     wrap: spin2-method
   - at: common_patterns[1].code

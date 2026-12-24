@@ -9,11 +9,6 @@ description: 'Maximum negative integer constant
   '
 category: Constants
 documentation_level: complete
-usage: 'Use for range checking and underflow detection
-
-  Represents the lower bound of signed integer values
-
-  '
 examples:
 - code: |
     cmps    value, ##NEGX   wz      ' is value the most negative number?
@@ -24,13 +19,13 @@ examples:
     fges    highest, sample         ' highest = the larger of highest and sample (signed)
   description: Using NEGX as the starting value of a running signed maximum
 notes:
-- -2^31 in decimal notation
-- Bit 31 set, bits 30-0 clear
-- Used for saturation arithmetic and bounds checking
+- 'Equal to -2^31: bit 31 set, bits 30-0 clear'
+- 'Write ##NEGX. Under PNut-TS, mov value, #NEGX (one #) assembles without an error, but as mov value, #0'
 - 'Special case: abs(NEGX) = NEGX due to two''s complement representation'
 related:
-- POSX
-- FLES
-- FGES
-- ABS
+- language/pasm2/posx.yaml
+- language/pasm2/fles.yaml
+- language/pasm2/fges.yaml
+- language/pasm2/abs.yaml
 oneliner: Maximum negative integer constant
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Constants, Numerics, p.27 (NEGX: maximum negative integer, -2,147,483,648, $80000000); Parallax Propeller 2 Spin2 Language Documentation v55, built-in numeric symbols (NEGX: $8000_0000); mov with #NEGX assembling as mov with #0: CP-085"

@@ -1,82 +1,125 @@
 pattern_id: "iot_device"
 category: "domain_patterns"
-usage_frequency: "6.8%"
-file_count: 50
+description: |
+  A sensor device that reports to a server through a radio module. Every sample goes into a
+  queue in hub RAM; the queue is sent when the network is there, one record at a time, and a
+  record leaves it only when the server has accepted it. Sampling never waits for the network.
 
 selection_criteria:
   use_when:
-    - Building connected devices for IoT networks
-    - Implementing cloud-connected sensors
-    - Creating smart home devices
-    - Developing remote monitoring solutions
-    - Building edge computing devices
+    - "Readings go to a server or a phone over Wi-Fi, cellular or another external radio module"
+    - "The network can be away for a while, and readings taken meanwhile must still arrive"
   avoid_when:
-    - Device operates in isolated environment
-    - Network connectivity is unreliable
-    - Power consumption must be minimized
-    - Security requirements are minimal
-
-structural_signature:
-  connectivity:
-    - "WiFi, cellular, or LoRa communication"
-    - "Protocol stack implementation (HTTP, MQTT, CoAP)"
-    - "Connection management and recovery"
-  data_processing:
-    - "Local sensor data aggregation"
-    - "Edge computing capabilities"
-    - "Data compression before transmission"
-  cloud_integration:
-    - "Cloud service API integration"
-    - "Device registration and authentication"
-    - "Over-the-air update capability"
+    - "The partner is on a wire or on one point-to-point link: use language/spin2/patterns/applications/single_communication.yaml"
+    - "Readings are kept on the device only: use language/spin2/patterns/applications/data_logger.yaml"
 
 implementation_template: |
-  OBJ
-    wifi         : "wifi_module"
-    sensors      : "sensor_array"
-    crypto       : "security_module"
-    storage      : "flash_storage"
-    
-  VAR
-    long device_id
-    long cloud_endpoint[20]
-    long last_upload_time
-    
-  PUB main() | sensor_data, processed_data, upload_status
-    initialize_iot_device()
-    
-    repeat
-      ' Collect and process sensor data
-      sensor_data := sensors.read_all()
-      processed_data := process_locally(sensor_data)
-      
-      ' Store locally if needed
-      if should_cache_data()
-        storage.save_data(processed_data)
-        
-      ' Upload to cloud
-      if time_to_upload() and wifi.is_connected()
-        upload_status := send_to_cloud(processed_data)
-        handle_upload_response(upload_status)
-      else
-        queue_for_later_upload(processed_data)
-        
-      ' Handle incoming commands
-      if wifi.has_message()
-        process_cloud_command(wifi.get_message())
-        
-      power_management_sleep()
-      
-  PUB send_to_cloud(data) : status | encrypted_data
-    ' Prepare secure payload
-    encrypted_data := crypto.encrypt(data)
+  ' "radio_module" and "sensor_set" are placeholders for your own objects; no method may wait:
+  '   radio.start() : ok    true = the module answers; it then connects, and reconnects, by itself
+  '   radio.connected() : ok
+  '   radio.upload_start(boot_id, p_record, longs)     drops an upload still in progress
+  '   radio.upload_status() : s             0 = busy, 1 = the server accepted it, -1 = failed
+  '   radio.get_command() : ok, command, value         only commands whose sender was verified
+  '   sensors.read() : ok, value
+  CON
+    _clkfreq = 200_000_000
+    RECORDS = 256                           ' queue length, a power of two
+    #0, R_NUMBER, R_TIME_MS, R_VALUE, REC_LONGS
+    UPLOAD_TIMEOUT_MS = 10_000
+    RETRY_MIN_MS      = 1_000
+    RETRY_MAX_MS      = 60_000
+    PERIOD_MIN_MS     = 100
+    PERIOD_MAX_MS     = 3_600_000
+    #1, CMD_SET_PERIOD
 
-    ' Send via HTTPS/MQTT (cloud_endpoint is a buffer, so pass its address)
-    status := wifi.post_data(@cloud_endpoint, encrypted_data)
-    
-    ' Handle response
-    if status == SUCCESS
-      last_upload_time := getms()
-      clear_cached_data()
-    else
-      increment_retry_counter()
+  OBJ
+    radio   : "radio_module"
+    sensors : "sensor_set"
+
+  VAR
+    long queue[RECORDS * REC_LONGS]
+    long head, tail                         ' record numbers: next to write, oldest not yet accepted
+    long lost                               ' records overwritten while the network was away
+    long tx_record[REC_LONGS]
+    long sending, sent_ms, fail_ms, retry_wait
+    long boot_id, period_ms
+
+  PUB main() | last_sample
+    boot_id := getrnd()                     ' record numbers restart at 0 after a reset
+    period_ms := 5_000
+    repeat until radio.start()
+      waitms(RETRY_MIN_MS)                  ' the module does not answer: try again; show it on an LED
+    last_sample := getms()
+    repeat
+      if getms() - last_sample >= period_ms
+        last_sample := getms()
+        store_sample()
+      service_upload()
+      service_commands()
+
+  PRI store_sample() | ok, value, p
+    ok, value := sensors.read()
+    if ok
+      if head - tail == RECORDS             ' full: give up the oldest record
+        tail++
+        lost++
+      p := @queue[(head & (RECORDS - 1)) * REC_LONGS]
+      long[p][R_NUMBER] := head
+      long[p][R_TIME_MS] := getms()
+      long[p][R_VALUE] := value
+      head++
+
+  PRI service_upload() | status
+    if sending
+      status := radio.upload_status()
+      if status == 0
+        if getms() - sent_ms < UPLOAD_TIMEOUT_MS
+          return
+        status := -1                        ' no answer in time counts as a failure
+      sending := false
+      if status > 0
+        retry_wait := 0
+        if tail == tx_record[R_NUMBER]      ' it may have been given up meanwhile
+          tail++
+      else
+        fail_ms := getms()
+        retry_wait := RETRY_MIN_MS #> retry_wait * 2 <# RETRY_MAX_MS
+    elseif head <> tail and radio.connected()
+      if retry_wait == 0 or getms() - fail_ms >= retry_wait
+        longmove(@tx_record, @queue[(tail & (RECORDS - 1)) * REC_LONGS], REC_LONGS)
+        radio.upload_start(boot_id, @tx_record, REC_LONGS)
+        sent_ms := getms()
+        sending := true
+
+  PRI service_commands() | ok, command, value
+    ok, command, value := radio.get_command()
+    if ok
+      case command
+        CMD_SET_PERIOD:
+          period_ms := PERIOD_MIN_MS #> value <# PERIOD_MAX_MS
+        ' ignore every command that is not listed here
+
+design_rules:
+  - "One record goes out per server answer: when that takes longer than period_ms, the queue fills for good. Send several records in one upload then."
+  - "Have the server ignore a record whose boot_id and number it already holds: when an answer is lost, the same record is sent again."
+  - "R_TIME_MS counts from the board's start. Send the present GETMS value with the upload, or fetch the time of day, so the server can place each record in time."
+  - "Check that the radio module or the program encrypts the link and verifies the sender of every command. If it does not, accept no commands from the network that move or switch anything."
+  - "Keep the network password and keys out of the source file and out of DEBUG messages."
+  - "Readings that must survive a power loss belong on flash or an SD card: hub RAM is lost."
+
+anti_patterns:
+  - "Calling an upload that waits for the server from the sampling loop -- samples are missed whenever the network is slow."
+  - "Clearing the queue when an upload is started -- the readings are gone if it fails. Remove a record when it is accepted."
+  - "Retrying at once after a failure -- double the wait each time up to a limit, and reset it on success."
+  - "Powering a radio module from a P2 board's VIO pin without checking the module's peak current."
+
+related:
+  - hardware/addon-wx-wifi.yaml
+  - hardware/addon-wx-adapter.yaml
+  - language/spin2/patterns/applications/data_logger.yaml
+  - language/spin2/patterns/applications/monitoring_device.yaml
+  - language/spin2/patterns/applications/single_communication.yaml
+  - language/spin2/patterns/implementation/spin2_buffer_management.yaml
+  - architecture/decomposition/rate-adaptation.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (GETMS: milliseconds since booting), Math Methods (GETRND is seeded on boot with thermal noise), Memory Methods (LONGMOVE); ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016, Specifications (current peaks on transmit), p.3"

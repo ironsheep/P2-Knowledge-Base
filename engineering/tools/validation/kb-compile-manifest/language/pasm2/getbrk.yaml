@@ -13,7 +13,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [brkinfo, handle_trace, handle_watch]
   - at: examples[2].code
-    fp: "baebb6b2f70a794b"
+    fp: "f47bc47519ff373d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [pattern, no_pattern]

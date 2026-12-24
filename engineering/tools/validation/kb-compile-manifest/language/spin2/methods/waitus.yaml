@@ -27,3 +27,7 @@ blocks:
     fp: "2cd90404446ad081"
     compile: not-code
     reason: "English prose description, not code"
+  - at: limitations.past_the_bound
+    fp: "5f0cc27cfede8717"
+    compile: not-code
+    reason: "limitation prose (English sentences with inline call names), not code"

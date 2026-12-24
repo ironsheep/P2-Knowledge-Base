@@ -13,12 +13,17 @@ source_metadata:
 what_the_loader_is:
   role: |
     The loader is the code at the head of the flash image.
-    The silicon ROM Booter loads its first 1KB and JMP #0's into it;
-    the loader then loads the rest of the app from flash to hub and
-    starts user code via COGINIT #0,#$00000. See
+    The silicon ROM Booter loads the first 1KB of flash into hub RAM at
+    $00000, checks that its 256 longs sum to $706F7250 ("Prop"), copies
+    them to cog registers $000..$0FF and does a JMP #0 into them. The
+    loader moves the application longs that came with it (app_start..$0FF)
+    to hub $00000, reads the rest of the application from flash into hub
+    RAM behind them, verifies the application checksum and starts user
+    code via COGINIT #0,#$00000. An application that fits in the first 1KB
+    is started at once: the "Prop" checksum has covered it. See
     architecture/boot-rom/spi-flash-boot.yaml for the full handoff.
-  two_halves: "A programmer, which runs once from the serial download and writes the loader and the application to flash, and a loader, the 256-long image the ROM loads from flash on every boot. The programmer uses the loader's data longs as its own scratch (zeroa/zerob/zeroc) and writes their real values (app_longs, app_longs2, app_sum, loader_sum) into the image it programs."
-  source: "Parallax SPI Flash Programmer and Boot Loader v51, header comment (Use: steps 1-5), Programmer (Write settings into loader) and Loader (header comment)"
+  two_halves: "A programmer, which runs once from the serial download and writes the loader and the application to flash, and a loader, which heads the 256-long image the ROM loads from flash on every boot (the first application longs fill the rest of that image). The programmer uses the loader's data longs as its own scratch (zeroa/zerob/zeroc) and writes their real values (app_longs, app_longs2, app_sum, loader_sum) into the image it programs."
+  source: "Parallax SPI Flash Programmer and Boot Loader v51, header comment (Use: steps 1-5), Programmer (Write settings into loader) and Loader (header comment; move application data; Read in remaining application longs; Verify application checksum); Parallax Propeller 2 ROM Booter v33_01j, Try to load from SPI memory (try_spi: hub first, then the sum) and Cog code (try_serial: copy to cog $000..$0FF)"
 
 techniques_demonstrated:
   - technique: "ROM-handoff exploitation — continue flash read mid-stream"
@@ -69,11 +74,11 @@ techniques_demonstrated:
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Get ready to program flash; Read in remaining application longs; Loader Data (clk2)"
     canonical: language/pasm2/concepts/streamer_smartpin_control.yaml
 
-  - technique: "WAITX alignment pad between WYPIN and XINIT (3 clocks)"
+  - technique: "WAITX #3 (2+3 clocks) between WYPIN and XINIT aligns the SCK transitions with the data sampling at SCK = clk/2"
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Read in remaining application longs (.block)"
     canonical: language/pasm2/concepts/streamer_smartpin_control.yaml
 
-  - technique: '"Prop" checksum correction long (loader_sum = "Prop" - sum_of_first_256_longs)'
+  - technique: '"Prop" checksum correction long: loader_sum = $706F7250 minus the sum of the other 255 longs, so all 256 sum to $706F7250'
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Write settings into loader (loader checksum); Loader Data (loader_sum)"
     canonical: architecture/boot-rom/spi-flash-boot.yaml
 
@@ -93,13 +98,16 @@ large_transfer_chunking:
     loop; each iteration shifts its long count left by 5 to get the number of bits,
     writes that bit count into the streamer command and reissues XINIT.
   implementation: |
-    ' Read `count` longs from a 1-pin input into hub RAM, at most $7FF longs per command
+    ' Read `count` longs (at least 1) from a 1-pin input into hub RAM, at most $7FF longs per command
+    ' Set up first: clk_pin in transition mode (FLTL, WRPIN #%01_00101_0, WXPIN #1, DRVL); SETXFRQ ##$4000_0000;
+    ' WRFAST at the hub destination; mode = $C081_0000 + data_pin<<17. The device must already be selected
+    ' and presenting its first bit, with the clock low.
     .block      bmask   x, #10              ' x = $7FF, the cap on longs per command
                 fle     x, count            ' limit x to the longs left
                 sub     count, x            ' update the longs left
                 shl     x, #5               ' get the number of bits
                 setword mode, x, #0         ' insert the bit count into the streamer command
-                shl     x, #1               ' double for the number of spi_ck transitions
+                shl     x, #1               ' double for the number of clk_pin transitions
                 wypin   x, #clk_pin         ' start the clk_pin transitions
                 waitx   #3                  ' align clk_pin transitions with the data sampling
                 xinit   mode, #0            ' start the streamer with the new count

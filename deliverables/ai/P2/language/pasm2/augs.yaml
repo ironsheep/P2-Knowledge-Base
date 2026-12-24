@@ -35,16 +35,15 @@ usage_notes: >-
   literals.
 
   The augment applies to the next instruction that has an immediate Src; AUGS does not
-  have to immediately precede it. With a NOP, an ROR or two NOPs between them, the
-  augmented immediate is still applied (tested with those intervening paths).
+  have to immediately precede it, and instructions with no immediate Src between them
+  leave it pending.
+
+  A second AUGS executed before the first is used replaces it. AUGS and AUGD are
+  independent: each waits for its own immediate.
 
   Under SKIP and SKIPF the AUGS that a ## operand emits takes its own skip-pattern bit.
   When the augmented instruction is skipped but its AUGS is not, the AUGS stays pending and
-  augments the next instruction with an immediate (tested after SKIP and SKIPF, in cog RAM,
-  with skip patterns 0, %0010, %0100 and %1000).
-
-  Not documented: what happens when a second AUGS executes before the first
-  AUGS has been used by an instruction with an immediate Src.
+  augments the next instruction with an immediate.
 timing:
   cycles: 2
   type: fixed
@@ -60,13 +59,13 @@ flags_affected:
 silicon_errata:
   setq_ptrx_block_size_delta_cancelled:
     description: |
-      AUGS placed between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx cancels the
-      special-case block-size PTRx delta. The expected number of longs transfers
-      correctly, but PTRx is modified only according to the normal PTRx expression
-      behavior instead of the block-size delta.
-    workaround: "Do not place AUGS (or ALTx/AUGD) between SETQ/SETQ2 and the RDLONG/WRLONG/WMLONG-PTRx instruction; keep SETQ adjacent to the block transfer."
-    status: "Listed among the known silicon bugs."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS ('Intervening ALTx/AUGS/AUGD instructions between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx instructions will cancel the special-case block-size PTRx deltas'); hardware-verification ledger EF-067 (the PTRx step after SETQ, ALTD and a block RDLONG/WRLONG is the plain PTRx expression's own step: +4 for ptra++, +12 for ptra++[3]; AUGS and AUGD not tested)"
+      AUGS between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG with a PTRx expression (including
+      the AUGS that a ## operand adds) cancels the special-case block-size PTRx delta.
+      The expected number of longs transfers, but PTRx moves only by the plain
+      expression's amount (+4 for ptra++, +24 for ptra++[##24]), and a [##n] index is
+      not replaced by the block size.
+    workaround: "Do not place AUGS (or ALTx/AUGD) between SETQ/SETQ2 and the RDLONG/WRLONG/WMLONG-PTRx instruction; keep SETQ adjacent to the block transfer. A ## operand on the transfer itself counts too, so then use plain PTRA/PTRB and add the block size to the pointer afterwards."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS ('Intervening ALTx/AUGS/AUGD instructions between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx instructions will cancel the special-case block-size PTRx deltas'); EF-133, EF-135"
   intervening_altx_immediate_s_consumes_augs:
     description: |
       An ALTx instruction with an immediate #S operand, placed between AUGS and the AUGS'
@@ -82,14 +81,13 @@ silicon_errata:
       ALTD  index,#base       ' Look out! AUGS augments this #base too. Use a register instead.
       ADD   0-0,#$123         ' #$123 is augmented by the AUGS and cancels the AUGS
     workaround: "Use a register (not an immediate #S) for the S operand of any ALTx placed between AUGS and its target."
-    status: "Listed among the known silicon bugs."
     scope_note: "Applies to a pending AUGS. A pending AUGD is not consumed by an intervening ALTS. This is separate from the block-size PTRx-delta entry above, which an intervening ALTx, AUGS or AUGD each trigger."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS (the AUGS / immediate-#S ALTx entry and its example); hardware-verification ledger EF-066 (AUGS #$3C5C0A55, S[17:9] = 5: ALTD idx,#0 and ALTR idx,#3 each stepped idx by 5; a register S on the ALTx leaves idx unstepped; AUGD / ALTS idxs,#0 / WRLONG #$13C wrote $1357_9B3C with idxs unchanged; one ALTx variant, ALTS, tested for the AUGD half)"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS (the AUGS / immediate-#S ALTx entry and its example); EF-066"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGS, p.51"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 408 (AUGS #n: EEEE 11110nn nnn nnnnnnnnn nnnnnnnnn; queue #n as the upper 23 bits for the next #S occurrence; next instruction shielded from interrupt; 2 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 11110NN NNN NNNNNNNNN NNNNNNNNN AUGS #N)"
-  - "EF-033 (AUGS survives intervening instructions: a NOP, an ROR or two NOPs between the AUGS and its target, one real-P2 test; a fourth path with an intervening ADD #S gave the same value and is not restated because the record does not say whether that ADD was the target); EF-091 (the ## AUGS takes its own skip-pattern bit under SKIP and SKIPF; a skipped target leaves the AUGS pending for the next immediate; patterns 0, %0010, %0100, %1000, cog RAM)"
+  - "EF-033 (AUGS survives intervening instructions); EF-091 (SKIP and SKIPF); EF-173 (a second AUGS replaces the first; AUGS and AUGD independent)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGS, p.51 (the encoding table writes the 23 bits as SS SSS SSSSSSSSS SSSSSSSSS; description, notes, tip, both examples)"
 documentation_level: comprehensive
 last_updated: '2025-11-26'
@@ -107,11 +105,11 @@ examples:
 - description: "Using ## syntax (compiler inserts AUGS automatically)"
   code: |
     AND      address, ##$FFFFF           '2+2 cycles
-    DJNZ     idx, ##far_away             '2+(2 or 4) cycles (in Cog RAM)
+    MOV      count, ##100_000            '2+2 cycles
 - description: Equivalent explicit AUGS usage
   code: |
     AUGS     #$FFFFF                     '2 cycles
     AND      address, #$FFFFF & $1FF     '2 cycles
 
-    AUGS     #far_away                   '2 cycles
-    DJNZ     idx, #far_away & $1FF       '2 or 4 cycles (in Cog RAM)
+    AUGS     #100_000                    '2 cycles
+    MOV      count, #100_000 & $1FF      '2 cycles

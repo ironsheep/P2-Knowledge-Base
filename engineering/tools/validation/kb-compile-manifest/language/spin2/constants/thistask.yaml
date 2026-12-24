@@ -8,12 +8,12 @@ blocks:
     wrap: spin2-top
     assumes: [shutdown_requested, process_work()->1/0]
   - at: examples[1].code
-    fp: "d2aa76d826435817"
+    fp: "37192f7221e74035"
     compile: fragment
     wrap: spin2-top
     assumes: [wait_for_signal, do_work()->1/0]
   - at: examples[2].code
-    fp: "4e38ca540df927b4"
+    fp: "662ce596406a965f"
     compile: fragment
     wrap: spin2-top
     assumes: [error_occurred, safe_operation()->1/0]

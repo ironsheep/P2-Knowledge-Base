@@ -9,9 +9,8 @@ requires_version: "Spin2_v47"
 version_directive: "{Spin2_v47}"
 
 description: |
-  Constant for auto-assigning next available task ID. Used with TASKSPIN to 
-  automatically select the next available task slot (0-31) instead of specifying 
-  a fixed task number.
+  Built-in constant (-1) for the TaskID of TASKSPIN: start the task in the first
+  free task slot (0..31) instead of a fixed one.
   REQUIRES: {Spin2_v47} or later version directive at start of source file.
 value: -1
 syntax: "TASKSPIN(NEWTASK, method(), @stack)"
@@ -20,29 +19,48 @@ examples:
       {Spin2_v47}                              ' REQUIRED directive
       VAR
         LONG worker_stack[64]
-      
+        LONG count
+
       PUB main()
         TASKSPIN(NEWTASK, worker(), @worker_stack)
-    description: "Auto-assign task ID"
+        repeat
+          TASKNEXT()
+
+      PRI worker()
+        repeat
+          count++
+          TASKNEXT()
+    description: "Start a task in the first free slot"
   - code: |
       {Spin2_v47}                              ' REQUIRED directive
       VAR
         LONG stacks[5 * 64]
-      
+        LONG ids[5]
+        LONG counts[5]
+
       PUB main() | i
         repeat i from 0 to 4
-          TASKSPIN(NEWTASK, handler(i), @stacks[i * 64])
-    description: "Start multiple tasks with auto IDs"
+          ids[i] := TASKSPIN(NEWTASK, handler(i), @stacks[i * 64])   ' -1 if no task was free
+        repeat
+          TASKNEXT()
+
+      PRI handler(n)
+        repeat
+          counts[n]++
+          TASKNEXT()
+    description: "Start several tasks and keep their IDs"
 notes:
-  - "REQUIRES {Spin2_v47} or later at start of source file"
-  - "Value is -1"
-  - "Used with TASKSPIN for automatic task ID assignment"
-  - "System finds next available task ID (0-31)"
-  - "Returns error if no task slots available"
-  - "Convenient when specific ID not needed"
+  - "Used as an expression term, TASKSPIN returns the task number, or -1 if no task was free: test it before using it as an ID"
+  - "TASKSPIN runs the new task at once: set up what it reads first, and do not let it read the variable that receives its ID before its first TASKNEXT (it can use TASKID())"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, TASKS v47 (TASKSPIN; NEWTASK)"
+sources:
+  - "Parallax Spin2 Interpreter v55 (taskspin_ launches the new task's method before it returns to the caller)"
+
 related:
-  - THISTASK
-  - TASKSPIN
+  - language/spin2/constants/thistask.yaml
+  - language/spin2/methods/taskspin.yaml
+  - language/spin2/methods/tasknext.yaml
 see_also:
   - "Task creation"
   - "Task constants"

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "55ef9b245084257a"
+    fp: "c689f2f454bfbcb1"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
@@ -27,6 +27,6 @@ blocks:
     wrap: pasm2-dat
     assumes: [mask, dest, source]
   - at: examples[4].code
-    fp: "b14441d248dedde6"
+    fp: "74067448bbcfda5b"
     compile: fragment
     wrap: pasm2-dat

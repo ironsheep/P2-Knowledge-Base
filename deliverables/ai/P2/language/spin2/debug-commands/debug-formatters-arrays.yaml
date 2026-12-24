@@ -1,29 +1,6 @@
 # Debug Array Formatters
 # ALL array formatters support underscore (_) variants
 
-
-# Findability index (2026-09-05). This file named itself in no
-# top-level field, so neither it nor anything it documents was reachable by
-# name through the published index -- only by guessing its camelCase key.
-# An alias is a lookup key, never a definition; every name below is defined
-# in this file.
-#
-# EXTENDED 2026-09-09. The 2026-09-05 block enumerated the seven bare
-# `_ARRAY` forms plus UHEX_BYTE_ARRAY, and left the sized and register forms to
-# the composition rule in `formatters` x `array_types` below. A composition rule
-# is not a string, so no field held the literal token and the harvester could not
-# read one: of the 54 formatter names the Spin2 v55 language reference lists,
-# 30 resolved and 24 did not, and all 24 were these. UHEX_LONG_ARRAY is the one
-# that shows why it matters -- it is the only trusted packed-data feed shape for
-# a scrolling LOGIC or SCOPE window, and it resolved to nothing.
-#
-# The 24 names below are transcribed from the v55 formatter tables and each was
-# read at its line.
-# Source: Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, the formatter
-# tables (FDEC_REG_ARRAY, UDEC, SDEC, UHEX, SHEX, UBIN, SBIN).
-
-# They are LOOKUP KEYS for
-# the composition rule already documented here; nothing new is claimed.
 aliases:
   - "array formatter"
   - "UDEC_ARRAY"
@@ -92,7 +69,18 @@ aliases:
   - "SBIN_LONG_ARRAY_"
 
 syntax: "formatter(pointer, count)"
-underscore_rule: "array_name = v1, v2, v3 → v1, v2, v3"
+underscore_rule: |
+  Without _ the output starts with the pointer argument as written in the source,
+  then " = ", then the values (DEBUG(UHEX_BYTE_ARRAY(@buffer, 16)) starts
+  "@buffer = "). With _ only the values are output.
+name_rule:
+  rule: |
+    The element size is part of the name: UDEC_BYTE_ARRAY, UDEC_WORD_ARRAY,
+    UDEC_LONG_ARRAY, and likewise for SDEC, UHEX, SHEX, UBIN and SBIN; the cog
+    register form is UDEC_REG_ARRAY. There is no UDEC_ARRAY, SDEC_ARRAY,
+    UHEX_ARRAY, SHEX_ARRAY, UBIN_ARRAY or SBIN_ARRAY command. FDEC has only
+    FDEC_ARRAY (hub longs) and FDEC_REG_ARRAY.
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, the output-command tables"
 
 array_types:
   REG_ARRAY: {source: "cog registers", pointer: "register"}
@@ -100,20 +88,36 @@ array_types:
   WORD_ARRAY: {source: "hub memory", size: "16-bit"}
   LONG_ARRAY: {source: "hub memory", size: "32-bit"}
 
-formatters: # Combine prefix + array_type
+integer_formatters: # Combine prefix + array_type
   decimal: [UDEC, SDEC]
   hexadecimal: [UHEX, SHEX]
   binary: [UBIN, SBIN]
-  floating: [FDEC]
+
+float_formatters:
+  FDEC_ARRAY: {source: "hub longs", pointer: "hub address"}
+  FDEC_REG_ARRAY: {source: "cog registers", pointer: "register address"}
 
 examples:
-  - "DEBUG(UHEX_BYTE_ARRAY(@buffer, 16)) → 'buffer = $45, $67, $89...'"
-  - "DEBUG(UHEX_BYTE_ARRAY_(@buffer, 16)) → '$45, $67, $89...'"
-  - "DEBUG(SDEC_REG_ARRAY(first_reg, 8)) → 'first_reg = -10, 20, 30...'"
-  - "DEBUG(FDEC_ARRAY(@floats, 4)) → 'floats = 3.14, 2.71, 1.41...'"
+  - "DEBUG(UHEX_BYTE_ARRAY(@buffer, 16))   ' 16 bytes of hub, labelled \"@buffer = \""
+  - "DEBUG(UHEX_BYTE_ARRAY_(@buffer, 16))   ' the same values without the label"
+  - "DEBUG(UHEX_REG_ARRAY(#PR0, 8))   ' the 8 registers PR0..PR7, labelled \"#PR0 = \""
+  - "DEBUG(FDEC_ARRAY(@floats, 4))   ' 4 floating-point longs, labelled \"@floats = \""
+  - "debug(udec_reg_array(#i, #2))   ' PASM: the 2 registers starting at i"
+  - "debug(uhex_byte_array(ptr, #16))   ' PASM: 16 hub bytes; register ptr holds the hub address"
 
 notes:
   - "count is number of elements, not bytes"
-  - "elements separated by commas"
-  - "REG_ARRAY uses cog register pointer"
+  - "One space separates the elements of one array; ', ' separates the arguments of a command"
+  - "A count of 0 prints nil"
+  - "REG_ARRAY takes a cog register address: in a Spin2 method write #name, as in #PR0"
   - "others use hub memory address (@)"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, its output commands and output-command tables; #register in Spin2 expressions; PASM DEBUG arguments (implied register or #immediate)"
+sources:
+  - "Parallax Spin2/PASM Debugger v51 (2025.04.02) (arg_cmd writes \", \" between arguments, then the expression text and \" = \"; array_loop takes one element per count and writes a space between elements; array_cmd writes nil for a count of 0)"
+
+related:
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-commands/debug-new-user-guide.yaml
+  - language/spin2/debug-commands/debug-formatters-overview.yaml
+  - language/spin2/debug-commands/debug-formatters-complete.yaml

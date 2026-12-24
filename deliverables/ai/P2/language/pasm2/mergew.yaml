@@ -10,7 +10,8 @@ timing:
   cycles: 2
   type: fixed
 description: Merge bits of words in D. D = {D[31], D[15], D[30], D[14], ...D[17],
-  D[1], D[16], D[0]}.
+  D[1], D[16], D[0]}. For k = 0..15, result bit 2k = D[k] and result bit 2k+1 =
+  D[16+k]. SPLITW is the inverse.
 flags_affected:
   C: No effect
   Z: No effect

@@ -94,6 +94,7 @@ spin2_pasm2_integration:
         - spin2_code: |
             PUB setup()
               REGLOAD(@fastChunk)       ' load the chunk into cog registers $080..
+              PR0 := 0                  ' fastLoop counts up from here
               CALL(#fastLoop)           ' blocks until the PASM code below returns
 
             DAT
@@ -102,7 +103,7 @@ spin2_pasm2_integration:
               ORG $080
             fastLoop
               REP #1, ##1000            ' repeat next instruction 1000 times
-              MOV OUTA, INA
+              ADD PR0, #1               ' count in PR0, which Spin2 can read
               RET
             fastEnd
           pasm2_code: |
@@ -120,9 +121,9 @@ spin2_pasm2_integration:
         - spin2_code: |
             DAT
             hubCode
-              MOV OUTA, #$FF
+              DRVH #16              ' drive P16 high
               WAITX ##1000          ' waits 2 + D clocks
-              MOV OUTA, #$00
+              DRVL #16
               RET                   ' return to the calling Spin2 code
 
             PUB example()
@@ -179,16 +180,17 @@ spin2_pasm2_integration:
               ORG $100
             setupStart
               MOV IJMP1, #timerISR
-              GETCT PR0
-              ADDCT1 PR0, ##1_000_000
+              GETCT target
+              ADDCT1 target, ##1_000_000
               SETINT1 #1
               RET                   ' Return to Spin2
             timerISR
               DRVNOT #56
-              ADDCT1 PR0, ##1_000_000
+              ADDCT1 target, ##1_000_000
               RETI1
+            target long 0           ' the ISR's own register: PR0..PR7 are shared with Spin2
             setupEnd
-          explanation: "Combines REGLOAD and CALL: the chunk is loaded into cog registers and then executed"
+          explanation: "Combines REGLOAD and CALL: the chunk is loaded into cog registers and then executed. The interrupt stays enabled after the return, so do not load anything else over these registers while it is."
 
     # Data Sharing Integration
     - integration_id: "bitfield_access"
@@ -244,10 +246,10 @@ spin2_pasm2_integration:
             pasmCog
               ORG 0
               MOV dira, ##$FF000000   ' Pins 24-31 are outputs
+              GETCT ctval             ' Sample the counter once
             mainLoop
-              GETCT ctval
               ADD outa, ##$0100_0000  ' Increment the top byte of OUTA, pins 24-31
-              ADDCT1 ctval, ##160_000_000
+              ADDCT1 ctval, ##160_000_000  ' Each target follows the last one: no drift
               WAITCT1
               JMP #mainLoop
             ctval long 0
@@ -305,7 +307,7 @@ spin2_pasm2_integration:
               ORG 0
             fastLoop
               REP @endFast, ##1000  ' repeat the instructions up to endFast, 1000 times
-                MOV outa, ina
+                MOV outa, ina     ' drives no pin until this cog sets DIRA bits
             endFast
               JMP ptra              ' PTRA holds the run-time hub address of slowCode
 
@@ -340,8 +342,8 @@ spin2_pasm2_integration:
               REPEAT
                 ' Check shared status
                 IF shared_flag
+                  shared_flag := 0      ' clear first, so an event during processing is kept
                   processInterruptData()
-                  shared_flag := 0
 
             PUB processInterruptData()
 
@@ -351,18 +353,17 @@ spin2_pasm2_integration:
               ORG $110
             intStart
               MOV IJMP1, #handler
-              GETCT PR0                 ' Get the system counter
-              ADDCT1 PR0, ##10_000_000  ' Set the first CT1 target
+              GETCT target              ' Get the system counter
+              ADDCT1 target, ##10_000_000  ' Set the first CT1 target
               SETINT1 #1                ' Interrupt 1 on the CT-passed-CT1 event
               RET
 
             handler
-              ADDCT1 PR0, ##10_000_000  ' Set the next CT1 target
+              ADDCT1 target, ##10_000_000  ' Set the next CT1 target
               ' Set flag for Spin2
-              MOV temp, ##-1
-              WRLONG temp, shared_flag_addr
+              WRLONG ##-1, shared_flag_addr
               RETI1
-            temp long 0
+            target long 0
             shared_flag_addr long 0
             intEnd
           explanation: "Interrupts handled in PASM, communicate with Spin2. A DAT-block PASM fragment cannot reach a Spin2 VAR by its bare name (the compiler refuses it), and in a Spin2 object no immediate form of a hub label gives a run-time hub address (see hub_address_resolution below) -- the caller pokes the real hub address of shared_flag into shared_flag_addr before REGEXEC starts the handler. A single # cannot hold a negative immediate (0..511 only); ##-1 is required."
@@ -402,7 +403,6 @@ integration_rules:
     at_at: "`@@x` is the hub address of this object + x, for a stored offset read in a Spin2 method. The compiler rejects it in a DAT block, as `##@@sym` and as `LONG @@sym`."
     why_it_bites: "A PASM fragment copied out of a guide or reference into a Spin2 object carries this defect invisibly. It assembles and reads the wrong memory."
     workaround: "Pass hub addresses in from Spin2 with `@`: COGINIT(COGEXEC_NEW, @entry, @buffer) puts @buffer in the new cog's PTRA. In a Spin2 method, `@@table[i]` converts a stored offset first."
-    behaviour: "`@disp` reports $1AF9 from Spin2 while `##disp` gives $0651 from PASM in the same object."
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (hub addresses in Spin2+PASM and in PASM-only programs), Operators (@@); EF-060 (real P2 silicon); CP-030"
 
   memory_safety:
@@ -411,6 +411,6 @@ integration_rules:
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE (free cog registers $000..$11F; LUT $000..$00F available for any use; the interpreter occupies registers $120..$1D7 and LUT $010..$1FF)"
 
   performance_considerations:
-    cog_execution: "With the execution pipeline full, an instruction takes as little as 2 clocks. A branch flushes the pipeline, so the first instruction after it takes at least 4 clocks. Parallax's documents also give at least 5 clocks."
-    hub_execution: "The cog spools instructions up through the FIFO for continuous execution. The FIFO contains (cogs+11) stages. Branching to a hub address takes a minimum of 13 clocks, one more if the target is not long-aligned. ALU instructions such as ADD, MOV and NOP take 2 clocks in hub execution, the same as in cog execution. Not documented: the clocks per sequential instruction in hub execution as a general rule."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (the FIFO spools up instructions for continuous execution; branching to a hub address takes a minimum of 13 clocks, one more if not long-aligned); the pipelined execution description (as little as two clock cycles per instruction when the pipeline is full; the first instruction after a branch takes at least four); the same sentence in the Propeller 2 Documentation v35 (Rev B/C Silicon) pipeline description, the Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.14, and the Propeller 2 Hardware Manual, Instruction Pipeline, p.16 (at least five clock cycles); the FIFO description (the FIFO contains (cogs+11) stages); the register order of method variables (parameters, then return values, then locals, from $1E0): CP-053 (inline variable registers) and Parallax Spin2 Interpreter v55 (2026.05.07), inline entry (loads the first 16 local variables from hub RAM into the buffer registers at $1E0); WAITX waits 2 + D clocks: P2 Instructions v35 Rev B/C Silicon, WAITX row; ADD, MOV and NOP in hub execution: the same document, those rows (hub execution mode: same as cog execution); compiler refusals and the decoded jump word: CP-046 (CALL operands), CP-047 (VAR name in DAT), CP-048 (9-bit immediate range), CP-049 (WAITCNT, cnt, par), CP-051 (IF with THEN), CP-052 (hub-to-cog jump words)"
+    cog_execution: "With the execution pipeline full, an instruction takes as little as 2 clocks. A branch flushes the pipeline: a taken branch and the 2-clock instruction after it take 6 clocks together."
+    hub_execution: "The cog spools instructions up through the FIFO for continuous execution. The FIFO contains (cogs+11) stages. In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used. A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target in DAT code (ALIGNL is not allowed in in-line PASM)."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (the FIFO spools up instructions for continuous execution; branching to a hub address takes a minimum of 13 clocks, one more if not long-aligned); the pipelined execution description (as little as two clock cycles per instruction when the pipeline is full); EF-128 (a taken branch and the instruction after it, 6 clocks together, cog execution); the FIFO description (the FIFO contains (cogs+11) stages); the register order of method variables (parameters, then return values, then locals, from $1E0): CP-053 (inline variable registers) and Parallax Spin2 Interpreter v55 (2026.05.07), inline entry (loads the first 16 local variables from hub RAM into the buffer registers at $1E0); WAITX waits 2 + D clocks: P2 Instructions v35 Rev B/C Silicon, WAITX row; hub-execution figures: the same document, Hub Exec column; EF-150; compiler refusals and the decoded jump word: CP-046 (CALL operands), CP-047 (VAR name in DAT), CP-048 (9-bit immediate range), CP-049 (WAITCNT, cnt, par), CP-051 (IF with THEN), CP-052 (hub-to-cog jump words)"

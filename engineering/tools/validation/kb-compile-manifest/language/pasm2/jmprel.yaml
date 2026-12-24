@@ -1,0 +1,9 @@
+# engineering/tools/validation/kb-compile-manifest/language/pasm2/jmprel.yaml
+# ENH-03 compile manifest. LEGALITY ONLY: a pass proves pnut-ts accepts the block in the
+# context declared here, never that the code is correct (F-381, F-312).
+blocks:
+  - at: examples[0].code
+    fp: "fa8a120cfa9ba6fc"
+    compile: fragment
+    wrap: pasm2-dat
+    assumes: [target, index, handler0, handler1, handler2]

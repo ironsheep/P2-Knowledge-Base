@@ -20,16 +20,29 @@ b_input_selection: >-
   input is this pin's own read state (P_LOCAL_B = 0). To take the clock from the clock pin,
   add a B input selector to the data pin's mode word; the selectors take the B input from
   the read state of the pin 1, 2 or 3 above (P_PLUS1_B, P_PLUS2_B, P_PLUS3_B) or below
-  (P_MINUS1_B, P_MINUS2_B, P_MINUS3_B). Not documented: the behavior of the synchronous
-  serial modes when the B input is the pin's own read state.
+  (P_MINUS1_B, P_MINUS2_B, P_MINUS3_B). Without a selector, a clock on another pin does not
+  reach the data pin's B input.
+
+bit_order: >-
+  Both serial modes are LSB first. For a device that sends and expects the most significant bit
+  first, reverse the byte before WYPIN (Spin2: value REV 7; PASM2:
+  SHL D,#24 then REV D) and reverse the received word (PASM2: REV D then ZEROX D,#7).
+
+clock_edges: >-
+  The examples are SPI mode 0: the clock idles low, and the receive pin (X[5] = 0) takes
+  MISO just before the rising edge. The transmit pin changes MOSI two clocks after it
+  registers the rising edge on its B input, so a bit is held only that long after the edge.
+  For a device that needs more hold time, add P_INVERT_B to the MOSI mode word: MOSI then
+  changes after the falling edge, which gives half a clock period of hold.
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, the B input selector table; SMART PIN MODES, %11100 and %11101; Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"
-  - "The 2-clock bit timing and X[5] modes used by the examples: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 and %11101; the transition output used as the clock: SMART PIN MODES, %00101"
+  - "The 2-clock bit timing and X[5] modes used by the examples: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 and %11101; the transition output used as the clock: SMART PIN MODES, %00101; MSB-first handling: SMART PIN MODES, %11100 and %11101; REV operator: Parallax Propeller 2 Spin2 Language Documentation v55"
+  - "default_b_input_example: EF-233, EF-234; explanation (C flag with X[5] = 0): EF-426"
 
 default_b_input_example:
   default_example: |
-    ' B input is the pin's own read state
+    ' Not usable with a clock on another pin: the B input is this pin's own read state.
     mode := P_SYNC_TX | P_OE
     WRPIN(mosi_pin, mode)
 
@@ -39,10 +52,10 @@ default_b_input_example:
     WRPIN(mosi_pin, mode)
 
   explanation: |
-    Without a B input selector the B input is the pin's own read state. Not documented:
-    the behavior of the synchronous serial modes in that case. Not documented: the C flag
-    of RDPIN in the receive mode, which the Spin2 RDPIN() method returns in bit 31; the
-    examples read the received word with inline PASM2 rdpin.
+    Without a B input selector the B input is the pin's own read state, so name the clock
+    pin with a selector. With X[5] = 0, as in these examples, C is Z[31] in the receive
+    mode, so the Spin2 RDPIN() method returns the whole word; the examples read the
+    received word with inline PASM2 rdpin.
 
 example_pin_layouts:
   description: |
@@ -93,14 +106,16 @@ complete_spi_master_example:
       ' CS as standard output
       PINHIGH(SPI_CS)
 
-    PUB spi_transfer(tx_byte) : rx_byte
+    PUB spi_transfer(tx_byte) : rx_byte       ' one byte, MSB first on both data lines
       PINLOW(SPI_CS)                          ' Assert CS
-      WYPIN(SPI_MOSI, tx_byte)                ' Load TX data
+      WYPIN(SPI_MOSI, tx_byte REV 7)          ' Load TX data (the pin sends LSB first)
       WYPIN(SPI_CLK, 16)                      ' Generate 16 transitions (8 clocks)
+      REPEAT UNTIL PINREAD(SPI_CLK)           ' Wait for the last (falling) clock edge
       REPEAT UNTIL PINREAD(SPI_MISO)          ' Wait for RX complete
       org
         rdpin   rx_byte, #SPI_MISO            ' MSB-justified word (inline PASM2 RDPIN)
-        shr     rx_byte, #24                  ' Right-justify
+        rev     rx_byte                       ' First bit received becomes bit 7
+        zerox   rx_byte, #7                   ' Keep the 8-bit word
       end
       PINHIGH(SPI_CS)                         ' Deassert CS
 
@@ -139,30 +154,39 @@ complete_spi_master_example:
 
             ' CS high (inactive)
             MOV     pa, spi_cs
-            DIRH    pa
-            OUTH    pa
+            DRVH    pa                      ' DIR=1, OUT=1 in one instruction
             RET
 
-    ' Transfer one byte: returns the received byte in rx_data; the byte to send is read from tx_data
+    ' Transfer one byte, MSB first: the byte to send is read from tx_data, the received
+    ' byte is returned in rx_data
     spi_transfer
             ' Assert CS
             MOV     pa, spi_cs
             OUTL    pa
 
-            ' Load TX data
+            ' Load TX data, bit-reversed because the pin sends LSB first
+            MOV     tx_word, tx_data
+            SHL     tx_word, #24
+            REV     tx_word
             MOV     pa, spi_mosi
-            WYPIN   tx_data, pa
+            WYPIN   tx_word, pa
 
             ' Generate clock transitions
             MOV     pa, spi_clk
             WYPIN   #16, pa                    ' 16 transitions = 8 clocks
+            NOP                                ' 2 clocks for the clock pin's IN to drop
+
+            ' Wait for the last (falling) clock edge
+    .wclk   TESTP   pa                  WC
+      IF_NC JMP     #.wclk
 
             ' Wait for RX complete
             MOV     pa, spi_miso
     .wait   TESTP   pa                  WC
       IF_NC JMP     #.wait
             RDPIN   rx_data, pa
-            SHR     rx_data, #24               ' Right-justify
+            REV     rx_data                    ' First bit received becomes bit 7
+            ZEROX   rx_data, #7                ' Keep the 8-bit word
 
             ' Deassert CS
             MOV     pa, spi_cs
@@ -183,6 +207,7 @@ complete_spi_master_example:
     ' Variables
     tx_data       RES     1
     rx_data       RES     1
+    tx_word       RES     1
 
 related_files:
   - architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "43a02e1770542b07"
+    fp: "d4f30b5acfb1eb02"
     compile: fragment
     wrap: spin2-method
     assumes: [baud, x_val]
@@ -27,11 +27,11 @@ blocks:
     wrap: spin2-method
     assumes: [spi_pin]
   - at: calculation_examples.uart_baud
-    fp: "b8e3c4ada4695506"
+    fp: "5a6d3d5109472bbd"
     compile: program
   - at: calculation_examples.pwm_frequency
     fp: "d0a03df0af9f035d"
     compile: program
   - at: calculation_examples.measurement_time
-    fp: "d23feb703e25d406"
+    fp: "60b9dfdef60b9e0f"
     compile: program

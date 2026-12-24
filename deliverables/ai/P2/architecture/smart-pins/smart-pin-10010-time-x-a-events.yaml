@@ -13,7 +13,7 @@ detailed_description:
   
   timing: |
     Event timing mode (Y[2]=0): Measures time for X events
-    Timeout mode (Y[2]=1): Triggers after X clocks without event
+    Timeout mode (Y[2]=1): IN rises when about X clocks pass without an event, then every X+1 clocks while none arrives
     Y[1:0] selects event type: high(00), rise(01), edge(1x)
     Z limited to $80000000 (~10.7 seconds at 200MHz)
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Smart Pins, %10010 = Time X A-input highs/rises/edges (Z will be limited to $80000000); $8000_0000 / 200_000_000 = 10.74 s"
@@ -24,14 +24,14 @@ registers:
   y_register:  
     bit_2: "0=time X events, 1=timeout detection"
     bits_1_0: "Event type: 00=high, 01=rise, 1x=edge"
-    bits_31_3: "Not documented: a role for Y[31:3]"
+    bits_31_3: "Only Y[2:0] is used (Y[1:0] sensitivity, Y[2] timeout); Y[31:3] has no role; write 0."
   z_register:
     function: "Clock count (event timing) or clocks since last event (timeout)"
     reset_value: "$00000001 during reset (DIR=0); also reloaded to $00000001 when an event restarts the timeout window; IN is low"
 
 flags:
   in_flag: "Raised when X events complete or timeout occurs"
-  repeat_measurements: "Event timing (Y[2]=0): with an RDPIN between them, a second measurement arrives after the first, with no new WYPIN (the loop in the example relies on this). Timeout (Y[2]=1): when the timeout elapses, IN is raised and a new timeout period of X clocks begins; when an event occurs, a new timeout period of X clocks begins."
+  repeat_measurements: "Event timing (Y[2]=0): after RDPIN acknowledges a result, the next measurement follows with no new WXPIN or WYPIN. The first result after the start is timed from the start, not from an event: read it and discard it. Timeout (Y[2]=1): with no events IN rises every X+1 clocks, counted from the last timeout (an AKPIN does not restart the period); when an event occurs, a new timeout period of X clocks begins."
   a_input: "Signal to monitor for events"
 
 code_examples:
@@ -45,13 +45,18 @@ code_examples:
       PUB main() | period, frequency
         ' Time 100 rising edges
         pinstart(freq_pin, P_EVENTS_TICKS, 100, %001)
-        
+
+        ' The first result is timed from the start, not from an edge: discard it
+        repeat until pinr(freq_pin)
+        period := rdpin(freq_pin)              ' Acknowledge; the value is not used
+
         repeat
           repeat until pinr(freq_pin)            ' Wait for measurement
           period := rdpin(freq_pin) & $7FFFFFFF  ' Clock count for 100 edges
-          
-          frequency := muldiv64(_clkfreq, 100, period)   ' 64-bit intermediate: _clkfreq * 100 overflows 32 bits
-          debug("Frequency: ", udec(frequency), " Hz")
+
+          if period                              ' A count at the $80000000 limit masks to 0
+            frequency := muldiv64(_clkfreq, 100, period)   ' 64-bit intermediate: _clkfreq * 100 overflows 32 bits
+            debug("Frequency: ", udec(frequency), " Hz")
       
       DAT
       ' PASM2 timeout watchdog
@@ -75,6 +80,10 @@ code_examples:
         ' Handle communication loss
         ret
 
+      clkf            res     1
+      window          res     1
+      elapsed         res     1
+
 related_modes:
   - "Mode %10000: Time state durations"
   - "Mode %10001: Time high periods only"
@@ -93,11 +102,12 @@ notes:
   - "Event types: level-sensitive (high) or edge-sensitive (rise/edge)"
   - "Timeout mode maintains running count since last event"
   - "Z register limited to $80000000 clocks"
-  - "A Y written before DIRH (pinstart(), and the WYPIN-before-DIRH line in the PASM2 example) is in force after DIRH: this mode is order-safe"
+  - "A Y written while DIR is low (pinstart(), and the WYPIN-before-DIRH line in the PASM2 example) is in force after DIRH"
 
 sources:
   - "code_examples (clkfreq as a hub long): Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the clkfreq hub variable at LONG[$44], read from PASM as RDLONG x,#@clkfreq)"
   - "configuration_constants.common_modifiers (P_FILT1_AB): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%FFF = 101 uses the global filt1 settings)"
-  - "flags.repeat_measurements (event timing): EF-015 (two successive event-timing measurements both arrived with RDPIN between them)"
+  - "flags.repeat_measurements (event timing): EF-265"
+  - "timing and flags.repeat_measurements (timeout period X+1, not restarted by AKPIN): EF-402"
   - "flags.repeat_measurements (timeout), operation, timing, registers: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%10010)"
-  - "EF-097 (Y-before-DIRH order-safety bench-measured on one board, one Y value for this mode)"
+  - "notes (Y written while DIR is low): EF-097"

@@ -12,11 +12,15 @@ blocks:
     wrap: pasm2-dat
     assumes: [spi_di=con]
   - at: idioms[2].pattern
-    fp: "8c3a0f3ba6a049a4"
+    fp: "f01e96748520f7eb"
     compile: not-code
     reason: "`pattern:` TEMPLATE with `{placeholder}` fields (e.g. `{interface_base}`, `{count - 1}`); the braces are fill-in marks, not source; the page's concrete forms are its `examples:` entries"
   - at: idioms[2].examples[0]
-    fp: "630a7eabd48b9f04"
+    fp: "c617cf3f7404fd20"
     compile: fragment
     wrap: pasm2-dat
     assumes: [spi_di=con]
+  - at: idioms[1].context
+    fp: "6e6b17e47022f2e6"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

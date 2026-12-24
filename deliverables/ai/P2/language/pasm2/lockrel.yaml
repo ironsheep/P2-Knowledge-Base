@@ -2,43 +2,40 @@ instruction: LOCKREL
 syntax: LOCKREL {#}D            {WC}
 encoding:
 - bits: EEEE 1101011 C0L DDDDDDDDD 000000111
-  write: —
+  write: D, only with WC and a register D
   c: 1 if lock is currently taken (when WC)
   z: —
   clocks: '2...9, +2 if result'
 timing:
   cycles: '2...9, +2 if result'
   type: variable
-description: 'Release LOCK D[3:0]. If D is a register and WC, get current/last cog
-  id of LOCK owner into
-
-  D and LOCK status into C.
-
-
-  Key features:
-
-  - Releases a lock taken by LOCKTRY; only the cog that has taken the lock can release
-  it
-
-  - Optional lock status and owner identification with WC
+description: 'Release LOCK D[3:0] if the executing cog holds it; only the holder can release
+  a lock. With WC, C = 1 if the lock is currently taken, and a register D is overwritten
+  with the cog id of the current owner (if held) or of the last owner (if free).
 
   '
 flags_affected:
-  C: 'When WC: C = 1 if lock is currently taken (last/owner state)'
+  C: 'With WC: 1 if the lock is currently taken. The holder''s own LOCKREL WC gives C = 0; C = 0 does not show that this LOCKREL released anything'
   Z: No effect
 documentation_level: comprehensive
 documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS, Using Locks; P2 Instructions v35 - Rev B/C Silicon, LOCKREL row"
 examples:
 - name: Basic Lock Release
   description: Release lock after resource access
-  code: "' Access protected resource\nprotected_access\n        locktry #DATA_LOCK\
-    \         wc   ' Acquire lock\nif_nc   ret                          ' Failed to\
-    \ get lock\n        \n        ' Access shared data\n        rdlong  data, shared_ptr\n\
-    \        ' Process data...\n        wrlong  data, shared_ptr\n        \n     \
-    \   ' Always release lock\n        lockrel #DATA_LOCK               ' Release\
-    \ for others\n        ret\n"
+  code: |
+    ' lock_num holds a number from LOCKNEW
+    protected_access
+            locktry lock_num             wc   ' acquire
+    if_nc   ret                               ' not acquired
+
+            rdlong  data, shared_ptr
+            ' process data ...
+            wrlong  data, shared_ptr
+
+            lockrel lock_num                  ' release for others
+            ret
 - name: Debug Lock Management
-  description: Release lock[15] so other cogs can own the save buffer and tx/rx pins
+  description: 'Inside a debug ISR only: release lock[15] so other cogs can own the save buffer and tx/rx pins (application code does not use lock 15)'
   code: "' Restore registers, then release lock[15]\ndebug_exit\n        setq  \
     \  #$1F7-$010          ' Restore registers $010..$1F7 to free the save buffer\n\
     \        rdlong  $010, regh\n\n        lockrel #15                 ' Release\
@@ -46,37 +43,44 @@ examples:
   source: "Parallax Spin2/PASM Debugger v51 (2025.04.02), Debugger exit (debug_exit)"
 - name: Error Recovery
   description: Release all locks on error
-  code: "' Emergency release of all held locks\nemergency_release\n        mov   \
-    \  count, #16           ' 16 locks total\n        mov     lock_num, #0\n.loop\
-    \   lockrel lock_num             ' Release if we own it\n        add     lock_num,\
-    \ #1\n        djnz    count, #.loop\n        ret\n        \n' Called on fatal\
-    \ error before COG stop\n"
-- name: Lock Ownership Verification
-  description: Check lock owner before operations
-  code: "' Verify we own the lock before modifying\nverify_ownership\n        cogid\
-    \   my_cog               ' Get our COG ID\n        mov     lock_check, lock_num\n\
-    \        lockrel lock_check         wc   ' Get owner info\n        \n        '\
-    \ lock_check[3:0] = owner COG ID\n        ' C = 1 if lock was held\n        \n\
-    \        and     lock_check, #$07     ' Mask to COG ID\n        cmp     lock_check,\
-    \ my_cog wz\nif_nz   jmp     #not_owner           ' We don't own it\n        \n\
-    \        ' Re-acquire since we released it\n        locktry lock_num         \
-    \  wc\n        ret\n"
+  code: |
+    ' Release every lock this cog holds (COGSTOP does this by itself)
+    emergency_release
+            mov     n, #0
+    .loop   lockrel n                         ' releases n only if we hold it
+            incmod  n, #15               wc   ' C=1 when n wraps past 15
+    if_nc   jmp     #.loop
+            ret
+- name: Query Lock State
+  description: 'Read a lock''s state. LOCKREL WC overwrites D with a cog id, so use a copy of the lock number, and run this only from a cog that does not hold the lock'
+  code: |
+    query_lock
+            mov     owner, lock_num
+            lockrel owner                wc   ' C=1: taken; owner = holder's or last holder's cog id
+            ret
 - name: Scoped Lock Release
   description: Automatic lock release pattern
-  code: "' Function with guaranteed lock release\nsafe_operation\n        locktry\
-    \ #CRITICAL_LOCK     wc\nif_nc   ret                          ' Can't get lock\n\
-    \        \n        ' Mark that we have lock\n        bith    flags, #HAVE_LOCK\n\
-    \        \n        ' Do operation (may have multiple exit points)\n        call\
-    \    #complex_operation\n        \n.cleanup\n        ' Always release if we got\
-    \ it\n        testb   flags, #HAVE_LOCK  wc\nif_c    lockrel #CRITICAL_LOCK\n\
-    \        bitl    flags, #HAVE_LOCK\n        ret\n"
+  code: |
+    ' lock_num holds a number from LOCKNEW. A cog tracks its own locks in a flag,
+    ' set when LOCKTRY gives C=1 and cleared at LOCKREL
+    safe_operation
+            locktry lock_num             wc
+    if_nc   ret                               ' can't get lock
+            bith    flags, #HAVE_LOCK
+
+            call    #complex_operation        ' may return from several places
+
+            testb   flags, #HAVE_LOCK    wc
+    if_c    lockrel lock_num
+            bitl    flags, #HAVE_LOCK
+            ret
 related_instructions:
 - LOCKTRY: Try to acquire lock
 - LOCKNEW: Allocate new lock
 - LOCKRET: Return lock to pool
 - COGID: Get current COG ID
 notes:
-- WC option reports whether the lock is taken (C) and the current/last owner cog ID (a register D)
+- A cog keeps track of the locks it holds itself; LOCKREL is not an ownership test
 - If the cog executing LOCKREL with WC is also the cog holding the lock, the lock is released
 - A held lock is also released when its holding cog is stopped by COGSTOP or restarted by COGINIT, or when LOCKRET is executed for the lock
 last_updated: '2025-09-19T16:04:17.105107'

@@ -5,7 +5,7 @@ concept: p2_architecture_mental_model
 title: "P2 Architecture Mental Model for Code-Generating Agents"
 category: architecture_orientation
 priority: pre_read
-source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Smart Modes, p.33 (34 different autonomous functions); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Overview, p.8 (Spin2 interpreted code, methods and objects), COGS (Processors), p.14 (no compiler-driven or operating system-driven splitting of tasks), Hub RAM, pp.24-25 (block moves one long per clock cycle); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%SSSSS mode table: sync serial, async serial, USB); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (first instruction after a branch: at least four clock cycles) and HUB EXECUTION; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.14 (at least five clock cycles); P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution clocks: same as cog execution); Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE; EF-037 (one-long record publication)"
+source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Smart Modes, p.33 (34 different autonomous functions); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Overview, p.8 (Spin2 interpreted code, methods and objects), COGS (Processors), p.14 (no compiler-driven or operating system-driven splitting of tasks), Hub RAM, pp.24-25 (block moves one long per clock cycle); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%SSSSS mode table: sync serial, async serial, USB); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGS (first instruction after a branch: at least four clock cycles) and HUB EXECUTION; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Execution, p.14 (at least five clock cycles); P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution clocks: same as cog execution); Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE; EF-037 (one-long record publication); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (no interrupts enabled during overlapped commands); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS and the long repository mode (WXPIN ignored while DIR = 0); EF-011, EF-261 (WYPIN after DIR for pulse, transition and asynchronous transmit)"
 target_audience: "AI agents generating Spin2 or PASM2 code for the Parallax Propeller 2"
 
 summary: |
@@ -43,13 +43,14 @@ execution_models:
       from COG RAM (cogexec), from LUT RAM, or from hub RAM (hubexec). When the
       execution pipeline is full, each instruction effectively takes as little as 2
       clocks. ALU instructions such as ADD, MOV and NOP take 2 clocks in hub execution,
-      the same as in cog execution. Not documented: the clocks per sequential instruction
-      in hub execution as a general rule. The cog employs the FIFO hardware to spool up
-      instructions for hub execution, and a branch to a hub address takes a minimum of 13
+      the same as in cog execution; hub reads and writes, hub branches and the stack
+      instructions have their own hub-exec figures (architecture/cog.yaml), and the FIFO
+      instructions cannot be used there. The cog employs the FIFO hardware to spool up
+      instructions for hub execution, and a taken branch to a hub address takes 13...20
       clocks. PASM2 COGs are launched with COGINIT().
     cog_ram_map: "COG RAM is 512 longs: $000-$1EF general-purpose, $1F0-$1F7 RAM that can also serve interrupt and call functions, $1F8-$1FF special-purpose registers; COGINIT loads $000..$1F7"
     rep_note: "REP repeats instructions without branching delays in cog/LUT memory (REP also works in hub memory, but executes a hidden jump to get back to the top of the repeated instructions)"
-    first_instruction_after_branch: "Branch instructions cause the pipeline to be flushed, so the first instruction following the branch takes at least four clock cycles. Parallax's documents also give at least five clock cycles."
+    first_instruction_after_branch: "A taken branch flushes the pipeline. In cog execution a taken JMP or TJZ and the 2-clock instruction after it take 6 clocks together."
 
   inline_pasm2:
     description: |
@@ -57,8 +58,8 @@ execution_models:
       (ORG ... END, assembled by default into $000..$11F, the free cog registers) or
       directly in hub RAM (ORGH ... END, subject to the hub-exec limitations).
     limit: "ORG inline code area: cog registers $000..$11F (defaults: start $000, limit $120). In-line PASM code can access the first 16 longs of parameters, results and locals, via registers with the same symbolic names. A RET is added at the end of the PASM code."
-    overhead: "Not documented: the entry and exit overhead"
-    capabilities: "In-line PASM code can read and write registers $1F0..$1FF (IJMP3, IRET3, IJMP2, IRET2, IJMP1, IRET1, PA, PB, PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB) and the registers PR0..PR7. With ORG it can also use the FIFO temporarily (RDFAST/WRFAST and RFxxxx/WFxxxx), use the streamer, use RES, ORGF and FIT, establish an interrupt service routine that remains in registers, and use up to 5 levels of the hardware stack for nested CALLs. With ORGH, hub-exec limitations apply (no RDFAST, XINIT, etc.)."
+    overhead: "Entry reads the first 16 locals into registers (SETQ #15 + RDLONG); for ORG it also reads the code's longs into cog registers (SETQ + RDLONG, one long per clock after the hub wait), then CALLs the code; exit writes the 16 locals back (SETQ #15 + WRLONG) and restores PTRA. ORGH loads no code. The entry cost grows with the ORG block's length."
+    capabilities: "In-line PASM code can read and write registers $1F0..$1FF (IJMP3, IRET3, IJMP2, IRET2, IJMP1, IRET1, PA, PB, PTRA, PTRB, DIRA, DIRB, OUTA, OUTB, INA, INB) and the registers PR0..PR7. It can use up to 5 levels of the hardware stack for nested CALLs. With ORG it can also use the FIFO temporarily (RDFAST/WRFAST and RFxxxx/WFxxxx), use the streamer, use RES, ORGF and FIT, and establish an interrupt service routine that remains in registers. With ORGH, hub-exec limitations apply (no RDFAST, XINIT, etc.). Avoid writing registers $120..$1D7 and LUT RAM $010..$1FF, where the Spin2 interpreter lives."
     pasm_not_in_hub_exec_note: "ORGH in-line code executes straight from hub RAM and loads no code into cog registers."
 
 # =============================================================================
@@ -94,8 +95,15 @@ shared_resources:
       Because each COG's hub slot comes around every 8 clocks and the pipeline is 54 clocks
       long, CORDIC commands can be overlapped: several commands are given to the solver,
       then results are read and another command is given, indefinitely, until the trailing
-      results are read. Not documented: the number of commands that can be overlapped.
-    latency: "55 clocks from command to result"
+      results are read. Do not have interrupts enabled during overlapped CORDIC
+      commands: an interrupt service routine can take enough clocks that a result is
+      overwritten before it is read. Results are not queued: each of the X and Y channels holds the latest
+      result to arrive, so read each result before the next command's result lands. Eight
+      commands can be outstanding when each result is read in time: eight SETQ+QROTATE
+      commands, one per 8-clock hub slot, return every result when result 0, ready at clock
+      54, is read at clock 60. A back-to-back QMUL fill of register instructions only reads
+      clean through 7 commands, and hub access inside the fill or drain loop loses results.
+    latency: "See architecture/cordic.yaml (result_latency)"
     throughput: "Cogs can start CORDIC operations every #cogs clocks (8 for the P2X8C4M64P); each cog's hub slot comes around every 8 clocks"
 
 # =============================================================================
@@ -108,9 +116,9 @@ inter_cog_communication:
 
   hub_ram:
     description: "512 KB shared memory"
-    single_access: "In any given hub access window, a cog can perform a single atomic operation on a single entity, such as writing a value to one hub RAM location. Where an atomic operation is not intrinsically possible, as with a block of hub RAM locations, cogs share access cooperatively with lock bits. Not documented: whether a word or long that crosses a hub long boundary is one atomic operation."
-    source: "single_access: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB, p.24 (a given cog receives access once every eight clock cycles; in any given Hub Access Window a cog can perform a single atomic operation on a single entity); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOCKS (locks can be used by cogs to coordinate exclusive access of a shared resource; cooperative cogs use LOCKTRY and LOCKREL)"
-    atomicity: "In Spin2, a record kept as a struct with member bitfields packed into one long is read without torn snapshots when it is staged in a private local, published with one whole-struct store and read with one whole-struct load. When the same fields are written one at a time straight into the shared long, each bitfield write is a read-modify-write of the backing long and a reader sees torn snapshots. This holds for that Spin2 struct case under those tested conditions; it says nothing about PASM single-long operations."
+    single_access: "In any given hub access window, a cog can perform a single atomic operation on a single entity, such as writing a value to one hub RAM location. Where an atomic operation is not intrinsically possible, as with a block of hub RAM locations, cogs share access cooperatively with lock bits. A word or long that crosses a hub long boundary is not atomic: another cog can read it half old and half new, because the lower long is written and sampled first, one clock ahead of the upper. Keep any value shared between cogs long-aligned, or guard it with a lock."
+    source: "single_access: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB, p.24 (a given cog receives access once every eight clock cycles; in any given Hub Access Window a cog can perform a single atomic operation on a single entity); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOCKS (locks can be used by cogs to coordinate exclusive access of a shared resource; cooperative cogs use LOCKTRY and LOCKREL); crossing accesses: EF-389, EF-417; the Spin2 struct rule: EF-037"
+    atomicity: "To update a record another cog reads, kept in Spin2 as a struct with member bitfields packed into one long: stage it in a private local, publish it with one whole-struct store and read it with one whole-struct load. Writing fields one at a time into the shared long is a read-modify-write of the backing long per field, and a reader sees torn snapshots."
 
   locks:
     count: 16
@@ -119,7 +127,7 @@ inter_cog_communication:
 
   cogatn:
     description: |
-      Attention signaling -- COGATN signals any combination of cogs (D[15:0], bit n = cog n; Parallax's documents also give the lower 8 bits).
+      Attention signaling -- COGATN signals any combination of cogs (D[7:0], bit n = cog n; bits 8..15 signal no cog). The flag is cleared when a cog starts, so signal a new cog only after it says it is running.
 
   lut_sharing:
     description: |
@@ -127,9 +135,9 @@ inter_cog_communication:
 
   pin_io:
     description: |
-      All COGs can access all 64 pins. How the DIR and OUT bits of several cogs
-      combine at one pin, with the bench results that qualify the documents' "OR'd"
-      wording: architecture/smart_pins.yaml pin_output_hierarchy.
+      All COGs can access all 64 pins. There is no pin arbiter: a cog's OUT reaches a
+      pin only through its own DIR, and the cogs' DIR and OUT bits are OR'd before going
+      to the pins. Details: architecture/smart_pins.yaml pin_output_hierarchy.
 
 # =============================================================================
 # SMART PINS
@@ -146,10 +154,14 @@ smart_pins:
   modes: "34 different autonomous functions; 5-bit mode field %SSSSS"
   configure_sequence: |
     A smart pin is configured while its DIR bit is low, holding it in reset. During
-    that time, WRPIN/WXPIN/WYPIN establish the mode and related parameters. Once
-    configured, DIR can be raised high and the smart pin begins operating. Making
-    its DIR bit low resets it without losing the configuration set by the last WRPIN.
-    'WRPIN #0,pin' returns a pin to normal mode.
+    that time, WRPIN establishes the mode and WXPIN/WYPIN its parameters, except
+    where the mode takes a value only with DIR high (below). DIR is then raised and
+    the smart pin begins operating. Making its DIR bit low resets it without losing
+    the configuration set by the last WRPIN. 'WRPIN #0,pin' returns a pin to normal
+    mode. It does not clear every stored X or Y value: after WRPIN #0 or PINCLEAR,
+    write again every X and Y value the new mode uses, each in that mode's start
+    order. For pulse/cycle, transition and asynchronous transmit, WYPIN comes after
+    DIR is raised; a long repository takes WXPIN only while DIR is high.
 
 # =============================================================================
 # CODE GENERATION IMPLICATIONS
@@ -160,8 +172,8 @@ code_generation_guidelines:
     rule: |
       COG RAM is 512 longs ($000-$1EF general-purpose, $1F0-$1F7 dual-purpose RAM,
       $1F8-$1FF special-purpose registers). Hub execution (ORGH) runs from hub
-      addresses $00400..$FFFFF (Parallax's documents also give $7FFFF as the top of the
-      range). LUT RAM is 512 longs.
+      addresses $00400 up; hub RAM is $00000..$7FFFF, the top 16 KB also at
+      $FC000..$FFFFF. LUT RAM is 512 longs.
 
   - guideline: "independent_cores"
     rule: |
@@ -203,11 +215,12 @@ related:
   - language/pasm2/concepts/cog_hub_execution.yaml
 
 see_also:
-  - "COG processor details: p2kbArchCog"
-  - "Hub memory and Egg Beater: p2kbArchHub"
-  - "CORDIC math engine: p2kbArchCordic"
-  - "Smart Pin system: p2kbArchSmartPins"
-  - "Multi-COG synchronization: p2kbPasm2MultiCogSynchronization"
-  - "Inline PASM2: p2kbSpin2InlinePasm2"
-  - "COG vs Hub execution: p2kbPasm2CogHubExecution"
-  - "How to DECOMPOSE a design across this architecture (the generative method): p2kbArchDecompositionMethod"
+  - architecture/cog.yaml
+  - architecture/hub.yaml
+  - architecture/cordic.yaml
+  - architecture/smart_pins.yaml
+  - language/pasm2/concepts/multi_cog_synchronization.yaml
+  - language/spin2/constructs/inline_pasm.yaml
+  - language/pasm2/concepts/cog_hub_execution.yaml
+  # How to decompose a design across this architecture (the generative method)
+  - architecture/decomposition/decomposition-method.yaml

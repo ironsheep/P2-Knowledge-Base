@@ -3,7 +3,8 @@ syntax: NOP
 brief_description: No operation
 category: Miscellaneous
 description: >-
-  NOP simply consumes two clock cycles; no other operation is performed.
+  NOP simply consumes two clock cycles; no other operation is performed. It takes
+  no condition and no _RET_ prefix: PNut-TS refuses both.
 result: >-
   Two clock cycles are consumed.
 flags_affected:

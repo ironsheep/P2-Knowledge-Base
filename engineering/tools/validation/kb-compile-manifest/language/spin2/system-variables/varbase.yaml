@@ -3,7 +3,12 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "4d6b49a6dafb51b9"
+    fp: "5f34ed76efeb48b6"
     compile: fragment
     wrap: spin2-method
     assumes: [var_start]
+  - at: examples[1]
+    fp: "c76ed37c7e5ce0d0"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [object_base]

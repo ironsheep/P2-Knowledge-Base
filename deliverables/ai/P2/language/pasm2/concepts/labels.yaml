@@ -30,8 +30,8 @@ label_types:
       - "Visible throughout the entire DAT block"
       - "Can be referenced from Spin2 code using @labelname"
       - "Defining a new global label resets the local label scope"
-      - "Maximum length: 30 characters (a DAT label of 30 characters compiles and one of 31 is rejected). Parallax's documents also give 32 characters."
-      - "Not documented: the characters a label name may begin with and contain."
+      - "Maximum length: 30 characters (a DAT label of 30 characters compiles and one of 31 is rejected)."
+      - "A label name begins with a letter or underscore and continues with letters, digits and underscores (_lab1, Lab_2x and __ compile; 1lab, la$b and a single _ on its own are rejected). Case is ignored. See language/fundamentals/identifier-rules.yaml."
     example: |
       DAT             org
 
@@ -52,7 +52,7 @@ label_types:
       - "Visible only within scope of preceding global label"
       - "Scope ends when next global label is defined"
       - "Same local name can be reused under different global labels"
-      - "Not documented: the characters allowed after the dot, and how the compiler distinguishes equal local names internally"
+      - "Name a local with a letter or underscore after the dot, then letters, digits and underscores (.l_1, ._x), up to 30 characters after the dot (a name made of digits, such as .1, also compiles; digits followed by a letter, .9a, is rejected). A local name resolves only within the scope of its global label."
     example: |
       DAT             org
 
@@ -125,7 +125,7 @@ scope_boundaries:
       example: "data_block    long 0, 0    ' New scope begins"
 
     - event: "End of DAT block"
-      effect: "Not documented: the scope at the end of a DAT block"
+      effect: "The end of a DAT block does not end a local scope: a local defined under a global label in one DAT block can be referenced from the next DAT block, even across a PUB, and cannot be defined again there (\"Symbol is already defined (m540)\"), until a new global label starts a new scope. Begin each DAT block's code with a global label."
 
   example: |
     DAT             org
@@ -147,12 +147,12 @@ rep_instruction_usage:
                     add     ptr, #4
                     add     sum, x
     .end                                    ' Label marks end of REP block
-  scope_rule: "Not documented: whether the REP @.label target must be in the same local scope as the REP"
+  scope_rule: "The REP @.label target must be in the REP's own local scope: with a global label between the REP and .end, REP @.end is rejected (\"Undefined symbol\"). A global label as the end (REP @done) also compiles."
 
 best_practices:
   limits:
-    symbol_length: "30 characters maximum for a DAT label (30 compiles; 31 is rejected); Parallax's documents also give 32 characters. Not documented: the maximum length of a local name"
-    dat_symbols: "Not documented: a limit on the number of DAT symbols per file"
+    symbol_length: "30 characters maximum for a DAT label (30 compiles; 31 is rejected). A local name may have 30 characters after the dot; 31 is rejected (\"Symbol exceeds 30 characters\")."
+    dat_symbols: "A file may hold 9,999 global DAT symbols; the 10,000th is rejected (\"Limit of 10k DAT symbols exceeded\"). Local labels are not counted (10,000 locals under one global label compile)."
 
 common_patterns:
   loop_with_local:
@@ -187,9 +187,10 @@ common_patterns:
 sources:
   - "reference_operators: CP-036 (R bit 1 for a relative and 0 for an absolute #\\ branch), CP-052 (from hub code, JMP #fastLoop to a cog label assembles to $FD800000, R = 0, the same word as JMP #\\fastLoop), Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING (relative addressing is the default when cog code references cog labels or hub code references hub labels; absolute addressing is forced by the assembler when crossing between cog and hub domains; the JMP cases cog to cog, cog to hub, hub to cog, hub to hub), CP-030 (##@hubsym and LONG @hubsym in a Spin2 object and in a PASM-only file; @@ accepted in PUB code and rejected in DAT), Parallax Propeller 2 Spin2 Language Documentation v55, operator table (@@x: hub address of this object + x) and the current-origin note (JMP #$: steps by 1 per cog-exec instruction, by 4 per hub-exec instruction)"
   - "rep_instruction_usage: CP-038 (REP @label counts an AUGS word)"
-  - "local label scope (label_types, scope_boundaries): CP-043 (a local name may repeat under different global labels and may be referenced forward; it cannot be referenced from under another global label or repeat under one; a label on a storage directive ends the scope; DAT blocks only, the end of a DAT block not shown)"
+  - "local label scope (label_types, scope_boundaries): CP-043 (a local name may repeat under different global labels and may be referenced forward; it cannot be referenced from under another global label or repeat under one; a label on a storage directive ends the scope;), CP-061 (the scope continues past the end of a DAT block, across a PUB, to the next global label; REP @.label end in the REP's own scope; a global end label is accepted)"
+  - "label names and symbol limits: CP-060"
   - "hub_address: Parallax Propeller 2 Spin2 Language Documentation v55, DAT Symbols and Data (hub addresses relative to the start of the object in Spin2+PASM programs, absolute in PASM-only programs; @SymbolName returns the address of the data) and the address operator table (@hubvar: hub address of a VAR/PUB/PRI/DAT variable)"
-  - "Symbol length: CP-001 (a DAT label of 30 characters compiles, 31 is rejected); Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 overview (symbolic names up to 32 characters)"
+  - "Symbol length: CP-001 (a DAT label of 30 characters compiles, 31 is rejected), CP-060"
 related:
   - language/pasm2/concepts/branch_addressing.yaml
   - language/pasm2/concepts/rep_instruction.yaml

@@ -1,8 +1,6 @@
 # No Objects Pattern
 pattern_id: "no_objects"
 category: "object_composition"
-usage_frequency: "51.0%"
-file_count: 372
 
 selection_criteria:
   use_when:
@@ -45,7 +43,7 @@ implementation_template: |
   PUB process_data(ptr, len) : status
     ' Direct memory operations
     repeat len
-      byte[ptr++] := byte[ptr] ^ $FF
+      byte[ptr++] ^= $FF          ' invert each byte in place
     return true
     
   PRI helper_function(param)
@@ -54,14 +52,12 @@ implementation_template: |
 
 resource_profile:
   dependencies: 0
-  typical_size: "100-500 longs"
   cog_usage: 0
   self_contained: true
 
 composition_rules:
   can_be_used_by:
     - "Any pattern as a utility"
-    - "Often used by single_object patterns"
   
   benefits:
     - "No dependency management"
@@ -69,15 +65,7 @@ composition_rules:
     - "Highly reusable"
     - "Minimal resource usage"
 
-real_examples:
-  - "math_int64.spin2"
-  - "jm_nstr.spin2"
-  - "string_utilities.spin2"
-
-statistics:
-  prevalence: "372 of 730 files"
-  percentage: "51.0%"
-  trend: "Stable - utility code always needed"
-
 related:
   - language/spin2/concepts/object_archetypes.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 block types (CON, OBJ, VAR, PUB|PRI, DAT), PUB|PRI methods"

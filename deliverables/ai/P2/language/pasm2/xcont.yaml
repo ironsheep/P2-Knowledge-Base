@@ -33,17 +33,22 @@ examples:
 notes:
 - XCONT continues the NCO phase accumulator. XCONT is useful in cases where NCO phase and frequency should be strictly maintained and streamer activity should ride along with it.
 - XCONT is used to maintain seamless streamer I/O from command to command.
-- Waits for the prior command's last clock cycle; if the streamer count has already run down to 0 it proceeds at once. If the prior command used count $FFFF (perpetual), it waits only for the next NCO rollover, at which point the streamer begins executing the new command.
+- "The command is issued on the prior command's final NCO rollover. The XCONT instruction itself returns in 2 clocks when the one-command buffer is empty, and waits for the running command to finish when a command is already buffered."
+- "On an idle streamer (its count run down to 0) the command starts at once. If the prior command used count $FFFF (perpetual), the new command takes over at the next NCO rollover."
 - XCONT places its command in the streamer's single-level command buffer; the buffer is described in architecture/streamer/overview.yaml (resources_per_cog.command_buffer).
+- "SETQ D immediately before XCONT sets the NCO frequency at the first clock of the command; with no SETQ the frequency stays as it is."
+- A mode that reads hub RAM needs RDFAST, and one that writes hub RAM needs WRFAST, set up beforehand.
 sources:
-  - "notes (phase accumulator, seamless I/O, waits for the prior command's last clock cycle): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the XZERO/XCONT waiting paragraph and the XCONT paragraph)"
+  - "notes (phase accumulator, seamless I/O, issue on the final rollover, perpetual prior command, SETQ frequency, RDFAST/WRFAST beforehand): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
+  - "notes (2 clocks into an empty buffer, wait when a command is buffered): EF-197, EF-424"
+  - "related_instructions (WAITXFI after XSTOP): EF-327, EF-375; (WAITXMT): EF-195, EF-196"
   - "related_instructions (WAITXFI, WAITXMT): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the streamer-finished and streamer-empty event flags)"
 
 related_instructions:
 - XINIT: Issue streamer command immediately, zeroing phase
 - XZERO: Buffer new streamer command to be issued on final NCO rollover of current command, zeroing phase
-- WAITXFI: Wait for the streamer-finished event (set whenever the streamer runs out of commands)
-- WAITXMT: Wait for the streamer-empty event (set whenever the streamer is ready for a new command)
+- WAITXFI: Wait for the streamer-finished event (set whenever the streamer runs out of commands; XSTOP on an idle streamer raises none)
+- WAITXMT: Wait for the streamer-empty event (set when the streamer takes an XCONT or XZERO command)
 
 see_also:
   - architecture/streamer/overview.yaml

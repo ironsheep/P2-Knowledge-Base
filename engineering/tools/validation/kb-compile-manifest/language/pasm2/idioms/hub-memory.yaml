@@ -63,7 +63,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [buf]
   - at: idioms[6].examples[1]
-    fp: "f74f44bbef23e6dc"
+    fp: "b9efeb1700b5e66c"
     compile: fragment
     wrap: pasm2-dat
     assumes: [hub_ptr]
@@ -72,7 +72,7 @@ blocks:
     compile: not-code
     reason: "`pattern:` TEMPLATE with `{placeholder}` fields (e.g. `{interface_base}`, `{count - 1}`); the braces are fill-in marks, not source; the page's concrete forms are its `examples:` entries"
   - at: idioms[7].description
-    fp: "615a623ea5ba6d0b"
+    fp: "2090b08e92d1c597"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: idioms[7].examples[0]
@@ -81,7 +81,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [buf]
   - at: idioms[8].pattern
-    fp: "7b7faff3a9976722"
+    fp: "269f27d80ae0b52f"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [src_ptr, dst_ptr]
+    assumes: [blocks]

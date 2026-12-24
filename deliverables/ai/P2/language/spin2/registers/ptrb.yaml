@@ -2,9 +2,18 @@ register: "PTRB"
 type: register
 category: "Special Function"
 description: |
-  Pointer B register
+  Pointer B to hub RAM ($1F9), for PASM2 code. The Spin2 interpreter uses PTRB as a working register,
+  so a value placed in it does not last between Spin2 statements. Load it inside the PASM2 code that
+  uses it. An interrupt service routine in a Spin2 cog runs while the interpreter may be using PTRB:
+  if the routine changes PTRB, it must save it on entry and restore it before RETIx.
+  In a PASM2 cog started by COGINIT, PTRB holds the code address.
 examples:
-  - "PTRB := @array"
-  - "WRLONG data, PTRB++"
+  - "mov ptrb, param         ' PASM2: param holds a hub address"
+  - "wrlong data, ptrb++     ' PASM2: write a long, then step to the next one"
 address: "505"
 access: "read_write"
+related:
+  - language/spin2/registers/ptra.yaml
+  - language/spin2/constructs/inline_pasm.yaml
+  - language/pasm2/special-registers.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx restores only the flags and the address), STARTING AND STOPPING COGS; Parallax Spin2 Interpreter v55 (PTRB used by inline, regload_ and the memory methods; user PASM code can use pa/pb/ptra/ptrb); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, SPECIAL-PURPOSE REGISTERS"

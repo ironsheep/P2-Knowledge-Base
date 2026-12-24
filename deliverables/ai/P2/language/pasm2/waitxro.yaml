@@ -1,25 +1,24 @@
 instruction: WAITXRO
 syntax: WAITXRO {WC|WZ|WCZ}
-no_setq_behavior: "With no preceding SETQ, no timeout is armed, so the event always satisfies the wait first: the effect then clears the flag it names (WC: C, WZ: Z, WCZ: both C and Z; each carries the same timeout result). Using this instruction with WCZ and no SETQ therefore clears C and Z in one instruction; the instruction still waits for its event (and clears the event flag), so C and Z are cleared once the event has occurred."
+no_setq_behavior: "With no preceding SETQ no timeout is armed: the instruction waits until the event flag is set, however long that takes, and WC, WZ or WCZ then writes 0 to the flag it names."
 source: "EF-020 (the no-SETQ flag clear, run on WAITSEx; same mechanism here, not run on this instruction)"
 brief_description: Wait streamer rollover NCO
 category: Event
 description: >-
-  WAITXRO waits for a streamer-NCO-rollover event to occur (unless the event flag is
-  already set), then clears the event flag (unless it's being set again by the event
-  sensor) and resumes execution at the next instruction. Optionally, WAITXRO can
-  time-out if the streamer-NCO-rollover event doesn't occur soon enough; setting C
-  and/or Z flags and then resuming execution at the next instruction. To set the
-  optional timeout, insert a SETQ (with a future System Counter target value) right
-  before WAITXRO. The WC, WZ, or WCZ effect reports the outcome when a SETQ timeout
-  is specified: the C flag and/or Z flag is set (1) if a timeout occurred
-  before the event, or is cleared (0) if the event occurred before the timeout.
-  Without a SETQ no timeout is armed and the effect clears the named flags. During
-  a wait, the pipeline is stalled; no instructions execute and no interrupts are
-  processed in the cog until the wait condition ends. The streamer-NCO-rollover event
-  flag is set whenever the streamer's numerically-controlled oscillator (NCO) rolls
-  over. The streamer-NCO-rollover event flag is cleared upon execution of XINIT, XZERO,
-  XCONT, POLLXRO, WAITXRO, JXRO, or JNXRO instructions.
+  WAITXRO waits until the streamer-NCO-rollover event flag is set (it returns at once
+  if the flag is already set), then clears the flag (unless the event sensor is
+  setting it again) and resumes with the next instruction. While it waits, this cog
+  executes no instructions and takes no interrupts.
+  For a timeout, put SETQ right before WAITXRO with the CT value at which to give up
+  (a future CT value, not a number of clocks to wait; for example GETCT plus the
+  number of clocks). With that SETQ and WC, WZ or WCZ, the named flag is 1 if the
+  timeout came first and 0 if the event came first.
+  The flag is set whenever the streamer's numerically-controlled oscillator (NCO)
+  rolls over, and is cleared by XINIT, XZERO, XCONT, POLLXRO, WAITXRO, JXRO and
+  JNXRO. The NCO advances only while the streamer is active: with the flag clear and
+  the streamer idle, a wait without SETQ does not end.
+  A COGINIT of a cog that has already run keeps the flag; XINIT, XZERO or XCONT
+  clears it.
 result: Waits for the streamer-NCO-rollover event, clears the flag, and resumes. With a prior SETQ and the WC, WZ or WCZ effect, C and/or Z are set if the timeout occurred before the event.
 parameters:
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -44,15 +43,16 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITXRO, p.145 (Result line, WC / WZ / WCZ parameter, encoding row 000011100 / 000100100, write none, C and Z Timeout Abort, 2+ clocks, Related list, wait-then-clear explanation, SETQ timeout, C and Z set if a timeout occurred before the event and cleared if the event occurred before the timeout, pipeline stalled during a wait, set condition (the streamer's numerically-controlled oscillator rolls over) and clearing list)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (WAITxxx waits for the event flag and then clears it unless it is set again by the event sensor; a SETQ right before supplies a future CT target that ends the wait prematurely, and with WAITxxx WC, C is set if the timeout occurred before the event and otherwise cleared; POLLXRO / WAITXRO event flag: cleared on XINIT / XZERO / XCONT, set whenever the streamer NCO rolls over, also cleared on POLLXRO / WAITXRO / JXRO / JNXRO), and instruction encoding listing (EEEE 1101011 CZ0 000011100 000100100 WAITXRO {WC/WZ/WCZ})"
   - "EF-020 (SETQ plus WAITSEx releases on whichever of event and timeout comes first and reports it in C, and with no SETQ a WCZ wait clears C and Z; the ledger states the mechanism is shared by the wait family)"
+  - "EF-149 (COGINIT of a cog that has run keeps the flag); the NCO advances while the streamer is active: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Wait for and clear streamer-NCO-rollover event flag
 related:
-- XINIT
-- XZERO
-- XCONT
-- POLLXRO
-- JXRO
-- JNXRO
+- language/pasm2/xinit.yaml
+- language/pasm2/xzero.yaml
+- language/pasm2/xcont.yaml
+- language/pasm2/pollxro.yaml
+- language/pasm2/jxro.yaml
+- language/pasm2/jnxro.yaml
 - architecture/event_system.yaml

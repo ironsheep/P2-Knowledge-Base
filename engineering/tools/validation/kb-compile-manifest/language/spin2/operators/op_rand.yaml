@@ -11,15 +11,13 @@ blocks:
     fp: "151a3fd2c81d15cc"
     compile: program
   - at: examples[1].code
-    fp: "d34261ffdcb94ab9"
+    fp: "61d7efb6f75f2b0d"
     compile: fragment
     wrap: spin2-top
     assumes: [seed]
   - at: examples[2].code
-    fp: "0b0eea5b9f70c1af"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [seed]
+    fp: "c1ec816044432cbc"
+    compile: program
   - at: examples[3].code
     fp: "d7274761f8fdcce7"
     compile: fragment
@@ -36,7 +34,7 @@ blocks:
     wrap: spin2-method
     assumes: [prng_state]
   - at: anti_patterns[0].wrong
-    fp: "afa82957d56df53a"
+    fp: "dc7065b559b08d04"
     compile: fragment
     wrap: spin2-method
     assumes: [seed, value]
@@ -64,6 +62,6 @@ blocks:
     wrap: spin2-method
     assumes: [value, seed]
   - at: description
-    fp: "f9c0317a427e2eec"
+    fp: "e9fabd2e22d2488a"
     compile: not-code
     reason: "English prose description, not code"

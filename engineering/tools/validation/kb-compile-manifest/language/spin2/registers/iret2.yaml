@@ -3,7 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "c96a7d8558f56dab"
+    fp: "06a3fee98dc249c1"
     compile: fragment
-    wrap: spin2-method
-    assumes: [return_point]
+    wrap: pasm2-dat

@@ -23,7 +23,7 @@ blocks:
     wrap: spin2-method
     assumes: [x, y]
   - at: available_methods.coordinate_transforms.xypol.example
-    fp: "2def60ad1fac5b70"
+    fp: "df458e26f31fd535"
     compile: fragment
     wrap: spin2-method
     assumes: [rho, theta]
@@ -38,7 +38,7 @@ blocks:
     wrap: spin2-method
     assumes: [value, log_val]
   - at: available_methods.extended_precision.muldiv64.example
-    fp: "8200dea98cc44e1e"
+    fp: "cb781760fbbc146f"
     compile: fragment
     wrap: spin2-method
     assumes: [avg, total, count]
@@ -48,17 +48,17 @@ blocks:
     wrap: spin2-method
     assumes: [ang, amplitude, max_amplitude, output()->1/1]
   - at: common_patterns.circular_motion.code
-    fp: "dd90eab86f1d1839"
+    fp: "7a3809f7121592f7"
     compile: fragment
     wrap: spin2-method
     assumes: [x, center_x, radius, ang, y, center_y, draw_point()->1/2, speed]
   - at: common_patterns.distance_calculation.code
-    fp: "88234b543f99352d"
+    fp: "7253a8ad82e4e5dc"
     compile: fragment
     wrap: spin2-method
     assumes: [dx, x2, x1, dy, y2, y1, distance, unused]
   - at: common_patterns.angle_calculation.code
-    fp: "e290722b29bd790f"
+    fp: "71613bd499dec17c"
     compile: fragment
     wrap: spin2-method
     assumes: [dx, target_x, current_x, dy, target_y, current_y, unused, heading]

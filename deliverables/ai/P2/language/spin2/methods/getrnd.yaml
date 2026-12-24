@@ -6,7 +6,7 @@ description: |
   the ADC; after that it iterates on every clock. Each cog receives its own
   unique set of 32 bits from the PRNG.
 category: Miscellaneous
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, GETRND ('Get random long (from xoroshiro128** PRNG, seeded on boot with thermal noise from ADC)'; the +// operator); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUBSET (Seeding the Xoroshiro128** PRNG: the boot ROM seeds the PRNG fifty times with thermal noise; the PRNG iterates on every clock and each cog receives a unique set of 32 bits). The zero-state comment in the seeding example: EF-101"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, GETRND ('Get random long (from xoroshiro128** PRNG, seeded on boot with thermal noise from ADC)'; the +// operator); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUBSET (Seeding the Xoroshiro128** PRNG: the boot ROM seeds the PRNG fifty times with thermal noise; the PRNG iterates on every clock and each cog receives a unique set of 32 bits). The zero-state comment in the seeding example: EF-101. timing.execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35, RDLONG; Parallax Spin2 interpreter v55"
 syntax: random := GETRND()
 parameters: []
 returns:
@@ -74,11 +74,12 @@ common_patterns:
   - pattern: "fisher_yates_shuffle"
     description: "Shuffle array in place"
     code: |
-      REPEAT i FROM count - 1 TO 1
-        j := GETRND() +// (i + 1)
-        temp := LONG[array_ptr][i]
-        LONG[array_ptr][i] := LONG[array_ptr][j]
-        LONG[array_ptr][j] := temp
+      IF count > 1              ' with count < 2 the REPEAT below would count upward
+        REPEAT i FROM count - 1 TO 1
+          j := GETRND() +// (i + 1)
+          temp := LONG[array_ptr][i]
+          LONG[array_ptr][i] := LONG[array_ptr][j]
+          LONG[array_ptr][j] := temp
 
 anti_patterns:
   - anti_pattern: "signed_modulo"
@@ -106,7 +107,7 @@ notes:
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Method-call clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
   underlying_pasm: "GETRND"
   underlying_pasm_timing: "2 clocks (fixed)"
 

@@ -3,10 +3,10 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "5329a3cb75414658"
+    fp: "f693aabd51e2c235"
     compile: fragment
     wrap: spin2-method
-    assumes: [crc32, data, size]
+    assumes: [size, i, reversed, data, crc32]
   - at: examples[1].code
     fp: "ea160f319ced742c"
     compile: fragment

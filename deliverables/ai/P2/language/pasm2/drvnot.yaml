@@ -5,8 +5,6 @@ category: Pin
 description: >-
   DRVNOT sets the I/O pin(s) designated by Dest to the output direction and toggles
   their output level(s) to the opposite state. All other pins are left unchanged.
-  This instruction achieves the same effect as two instructions-- OUTNOT followed
-  by DIRH.
 
   Dest[5:0] indicates the pin number (0-63). For a range of pins, Dest[5:0] indicates
   the base pin number (0-63) and Dest[10:6] indicates how many contiguous pins beyond
@@ -18,9 +16,21 @@ description: >-
   instruction prior.
 
   When Dest is a register, the register's value bits [10:0] are used as-is to form
-  the 11-bit ID range. A prior SETQ overrides Dest[10:6] with the low five bits of
-  the SETQ value; an ALTx between the SETQ and DRVNOT keeps the override, and a SETQ
-  separated from DRVNOT by other instructions is not documented.
+  the 11-bit ID range.
+
+  A prior SETQ overrides Dest[10:6], with the low five bits of its value, only
+  when it immediately precedes DRVNOT (an ALTx, or the AUGD that ##Dest adds, between
+  keeps the override). With any other instruction between them, even a cancelled
+  or skipped one, DRVNOT uses its own Dest[10:6]. Write the SETQ directly before DRVNOT.
+
+  On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin
+  from reset and does not enable the output; %TT in WRPIN does. In some smart pin
+  modes the smart pin drives the output level itself and OUT is ignored.
+
+  DRVNOT achieves the same effect as two instructions-- OUTNOT followed by DIRH.
+
+  After the instruction, it takes three additional clocks before the pin starts
+  transitioning to the new state.
 
   The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within
   the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not cross the port
@@ -50,11 +60,11 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   z: Orig OUTx base bit
   clocks: '2'
 encoding_notes:
-- New DIRx state is not data-forwarded; the next pipelined instruction sees the old state.
+- New DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Put any instruction that reads or modifies DIRx at least two instructions after DRVNOT.
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DRVNOT, p.77"
 sources:
   - "description (a prior SETQ overrides D[10:6]): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx can now work on a span of pins, +D[10:6] pins; prior SETQ overrides D[10:6])"
-  - "description (an ALTx between the SETQ and DRVNOT keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); a SETQ separated by other instructions is in no source"
+  - "description (an ALTx between the SETQ and DRVNOT keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; AUGD keeps the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD; DIR and output enable in smart pin modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; three-clock latency: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING"
   - "P2 Instructions v35 - Rev B/C Silicon, row 380 (DRVNOT {#}D {WCZ}: toggle OUT bits of pins D[10:6]+D[5:0]..D[5:0], DIR bits = 1; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write DIRx* + OUTx; 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DRVNOT, p.77 (encoding table and footnote 1; Dest[5:0], Dest[10:6], the 9-bit literal range of Dest[8:6], ##Dest, the SETQ substitution, the wrap within DIRA or DIRB and OUTA or OUTB, C and Z set to the original OUTx base bit, OUTNOT followed by DIRH, 2 clocks)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin instructions, p.39 (DRVNOT {#}D {WCZ}, 2 clocks)"
@@ -64,3 +74,4 @@ manual_extraction_date: '2025-01-19'
 oneliner: Set pin(s) direction to output and toggle to the opposite output level
 related:
   - architecture/io_pin_timing.yaml
+  - language/pasm2/wrpin.yaml

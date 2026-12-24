@@ -3,5 +3,5 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: code_examples[0].code
-    fp: "6b5d07adbbd8c6b9"
+    fp: "dc66353a959613b7"
     compile: program

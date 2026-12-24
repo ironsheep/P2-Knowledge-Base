@@ -8,47 +8,54 @@ aliases:
   - "SETQ block PTRx step lost"
 
 overview: |
-  SETQ and SETQ2 set Q. Before RDLONG, WRLONG or WMLONG, SETQ invokes a block transfer between hub RAM and
-  cog register RAM, and SETQ2 a block transfer between hub RAM and cog lookup RAM.
+  SETQ and SETQ2 set Q. Directly before RDLONG, WRLONG or WMLONG, SETQ invokes a block transfer between hub
+  RAM and cog register RAM, and SETQ2 a block transfer between hub RAM and cog lookup RAM. With any other
+  instruction between, even a cancelled or skipped one, one long moves (an ALTx, or the AUGS or AUGD that ##
+  adds, keeps the block; see silicon_errata for what they change).
 
   Block moves yield to the hub FIFO interface, so they can be used during hub execution.
   A block RDLONG with WC/WZ/WCZ sets the flags according to the last long read in the
-  sequence. Cog registers $1F8..$1FF are special-purpose registers which cannot be
-  transferred to hub RAM via SETQ+WRLONG/WMLONG.
+  sequence. A SETQ + WRLONG block that reaches cog registers $1F8..$1FD writes the values of
+  PTRA, PTRB, DIRA, DIRB, OUTA and OUTB. What it writes for $1FE and $1FF is not the content
+  of INA or INB: save INA or INB with their own MOV or WRLONG.
 
 silicon_errata:
   intervening_altx_augs_augd_cancels_ptrx_block_delta:
     applies_to: "A SETQ/SETQ2 block RDLONG/WRLONG/WMLONG that uses a PTRx update expression (e.g. ptra++), with an ALTx, AUGS or AUGD between the SETQ/SETQ2 and the transfer"
     description: |
-      An ALTx, AUGS, or AUGD instruction placed between SETQ/SETQ2 and the block
-      RDLONG/WRLONG/WMLONG cancels the special-case block-size PTRx delta. The expected
-      number of longs still transfers, but PTRx is then modified only by the normal PTRx
-      expression's own step (+4 for ptra++, +12 for ptra++[3]), not by N*4.
+      An ALTx, or an AUGS or AUGD (including one that a ## operand adds), placed between
+      SETQ/SETQ2 and the block RDLONG/WRLONG/WMLONG cancels the special-case block-size
+      handling of a PTRx expression (see ptrx_with_block_transfers). The expected number
+      of longs still transfers, but PTRx is then modified only by the plain expression's
+      own step (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]), not by N*4.
+      After an ALTD, a ++PTRx or --PTRx form also starts one long from PTRx, not N longs.
     example: |
       SETQ   #16-1            ' ready to load 16 longs
       ALTD   start_reg        ' alter start register: the intervening ALTD cancels the block-size PTRx delta
       RDLONG 0, ptra++        ' ptra is incremented by 4 (1 long), not by 16*4
-    workaround: "Keep SETQ/SETQ2 immediately adjacent to the block transfer -- place no ALTx/AUGS/AUGD between them."
-    status: "Present in the Rev C silicon tested."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS. Hardware-verified on Rev C (EF-067): the whole block moves to the ALTD destination; ptra++ steps +4 and ptra++[3] +12, across PTRA/PTRB, RDLONG/WRLONG, SETQ2 and an 8-long block (only ALTD tested as the intervening instruction)."
+    workaround: "Keep SETQ/SETQ2 directly before the block transfer. A ## operand on the transfer itself (a ##value fill, or PTRx++[##n]) also cancels the block-size step: give that transfer plain PTRA/PTRB and add the block size to the pointer afterwards, e.g. SETQ #16-1, then WRLONG ##$DEAD_BEEF,PTRA, then ADD PTRA,#64."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-131, EF-133, EF-134, EF-135, EF-199"
+  block_read_after_no_wait_rdfast:
+    description: "A SETQ block RDLONG started fewer than 16 clocks after a no-wait RDFAST can read a wrong block, overwrite cog registers outside its destination, or never finish; a SETQ2 block RDLONG does not reliably deliver the block. Start it 16 or more clocks after the no-wait RDFAST (the SETQ counts toward the 16; e.g. 6 two-clock instructions, then the SETQ), or use the waiting RDFAST. Full account: language/pasm2/rdfast.yaml silicon_errata."
+    source: "EF-074, EF-077, EF-084, EF-086, EF-087, EF-088, EF-210, EF-213"
 
 setq_instructions:
   SETQ:
     function: "Set block count for cog RAM operations"
     syntax: "SETQ #count-1"
-    range: "Number of longs minus 1. Not documented: the maximum count"
+    range: "Number of longs minus 1. The count is not clipped at 511 (SETQ #511 moves 512 longs; a ## or register value above that moves more, the RAM address wrapping from $1FF to $000), so keep a block inside $000..$1FF"
     target: "Cog RAM ($000-$1FF)"
-    encoding: "9-bit immediate or register"
+    encoding: "9-bit immediate, ## immediate or register"
     example: |
-      SETQ #15           ' Setup for 16 longs
-      RDLONG 0, PTRA     ' Read 16 longs from hub to cog[0..15]
+      SETQ #15            ' Setup for 16 longs
+      RDLONG buffer, PTRA ' Read 16 longs from hub to cog[buffer..buffer+15]
 
   SETQ2:
     function: "Set block count for LUT RAM operations"
     syntax: "SETQ2 #count-1"
-    range: "Number of longs minus 1. Not documented: the maximum count"
+    range: "Number of longs minus 1. The count is not clipped at 511 (the lookup RAM address wraps from $1FF to $000, also for a block that starts near the top), so keep a block inside $000..$1FF"
     target: "Lookup RAM ($000-$1FF)"
-    encoding: "9-bit immediate or register"
+    encoding: "9-bit immediate, ## immediate or register"
     critical_note: "SETQ2 targets LUT; SETQ targets cog"
     example: |
       SETQ2 #255         ' Setup for 256 longs
@@ -81,12 +88,12 @@ block_operations:
     syntax: |
       SETQ #count-1
       WRLONG first_cog_reg, hub_address
-    timing: "One long per clock. Not documented: whether a FIFO access to the same hub RAM slice delays a block write"
+    timing: "One long per clock, unless the hub FIFO is accessing the same hub RAM slice on the same cycle"
     example: |
       SETQ #63           ' 64 longs
       WRLONG results, PTRA
       ' Writes cog[results..results+63] to hub[PTRA..PTRA+255]
-    source: "timing: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub RAM, Sequential Access, pp.24-25 (fast block moves read or write a sequential series of longs at one per clock cycle); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (the FIFO-priority statement is made for RDLONG only)"
+    source: "timing: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub RAM, Sequential Access, pp.24-25 (fast block moves read or write a sequential series of longs at one per clock cycle); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; FIFO delaying a block write: EF-143"
 
   hub_to_lut_transfer:
     instruction: "SETQ2 + RDLONG"
@@ -113,7 +120,10 @@ block_operations:
       SETQ2 #count-1
       WRLONG 0, hub_address  ' 0 is the first lookup RAM long
     debug_pattern: |
-      ' Spin2 debugger: move hub longs in blocks of up to $100 through this cog's LUT
+      ' Spin2 debugger: move pa bytes from hub @ptra to @ptrb, in blocks of up to
+      ' $100 longs through this cog's LUT. pa (a byte count) must not be zero.
+      move    add     pa,#3           'round bytes up to long
+              shr     pa,#2
       .block  decod   pb,#8           'determine number of longs in block ($100 max)
               fle     pb,pa
               sub     pa,pb           'adjust remaining-longs count
@@ -135,8 +145,8 @@ ptrx_with_block_transfers:
     - "RDLONG first_reg,--PTRA: reads x+1 longs from PTRA-(x+1)*4, PTRA -= (x+1)*4"
   count: "x is the SETQ/SETQ2 value: the number of longs, minus 1"
   worked_case: "SETQ #3 (4 longs) then RDLONG first_reg,ptra++ moves PTRA by 16"
-  cancelled_by: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and the transfer cancels the block-size step: the block still moves, and PTRx takes only the ordinary expression's step. Preceded by ALTD, SETQ #3 with ptra++ steps PTRA by 4 instead of 16, and ptra++[3] steps it by 12."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (index overridden with the number of longs; bit 4 of the encoded index as the ++/-- indicator; plain PTRA/PTRB overridden with zero), KNOWN SILICON BUGS; the ALTD case: EF-067 (real P2 silicon; only ALTD tested as the intervening instruction)"
+  cancelled_by: "An ALTx, AUGS or AUGD (including one that ## adds) between SETQ/SETQ2 and the transfer cancels the block-size step: the block still moves, and PTRx takes only the ordinary expression's step. With SETQ #3 after ALTD, ptra++ steps PTRA by 4 instead of 16 and ptra++[3] by 12, and ++ptra and --ptra start one long from PTRA, not four."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (index overridden with the number of longs; bit 4 of the encoded index as the ++/-- indicator; plain PTRA/PTRB overridden with zero), KNOWN SILICON BUGS; EF-067, EF-131, EF-133, EF-135"
 
 production_patterns:
   waveform_buffer_management:
@@ -161,6 +171,7 @@ production_patterns:
               ' Write processed data back
               setq2   #128-1
               wrlong  0, output_ptr
+              ret
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (SETQ2 block transfer into and out of lookup RAM)"
     
 special_operations:
@@ -181,12 +192,12 @@ special_operations:
       SETQ sets Q = D. With a register operand (or a ## immediate, which the
       assembler implements via AUGS), Q can hold a full 32-bit value, as used by
       a MUXQ mask and the 32-bit PTRA value of SETQ+COGINIT.
-    block_count_limit: "The block-move count is the number of longs minus 1. Cog register RAM and cog lookup RAM are each 512 longs. Not documented: the maximum block-move count."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, LOOKUP RAM (cog and LUT are each 512 x 32-bit longs); FAST BLOCK MOVES ('x = number of longs, minus 1')"
+    block_count_limit: "The block-move count is the number of longs minus 1. Cog register RAM and cog lookup RAM are each 512 longs; the count is not clipped at that size, so a larger count moves more longs and the RAM address wraps."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, LOOKUP RAM (cog and LUT are each 512 x 32-bit longs); FAST BLOCK MOVES ('x = number of longs, minus 1'); EF-140, EF-141"
 
 block_fill:
   hub_fill:
-    instruction: "SETQ + WRLONG/WMLONG with an immediate D"
+    instruction: "SETQ + WRLONG with an immediate D"
     operation: "Fill hub memory with an immediate value"
     syntax: |
       SETQ #count-1
@@ -195,19 +206,18 @@ block_fill:
       SETQ #15
       WRLONG #0, ##buffer_hub  ' Clear 16 hub longs
     note: "With an immediate D the instruction writes that immediate value to hub RAM; with a register D it writes that many cog-register longs to hub."
-    cog_and_lookup_ram: "The fill writes hub RAM only. No SETQ/SETQ2 block form fills cog register RAM or lookup RAM with a value: the block forms are RDLONG, which copies hub longs into cog register RAM or lookup RAM, and WRLONG/WMLONG, which write register longs, lookup RAM longs or an immediate value into hub RAM."
-    source: "note and cog_and_lookup_ram: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (the SETQ/SETQ2 + RDLONG and SETQ/SETQ2 + WRLONG/WMLONG forms; an immediate D writes that value to RAM as a memory filler)"
+    cog_and_lookup_ram: "The fill writes hub RAM only. No SETQ/SETQ2 block form fills cog register RAM or lookup RAM with a value: the block forms are RDLONG, which copies hub longs into cog register RAM or lookup RAM, WRLONG, which writes register longs, lookup RAM longs or an immediate value into hub RAM, and WMLONG, which writes register or lookup RAM longs (its D is a register)."
+    source: "note and cog_and_lookup_ram: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (the SETQ/SETQ2 + RDLONG and SETQ/SETQ2 + WRLONG/WMLONG forms; an immediate D writes that value to RAM as a memory filler); P2 Instructions v35 - Rev B/C Silicon, Sheet1 (WMLONG D,{#}S/P has no immediate D)"
 
 performance:
-  transfer_rate: "One long per clock. For a block RDLONG, unless the hub FIFO is accessing the same hub RAM slice on the same cycle (the FIFO gets priority and the block move waits for the slice to come around again). Not documented: whether a FIFO access to the same slice delays a block write"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (rate and FIFO priority stated for RDLONG); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub RAM, Sequential Access, pp.24-25 (reads and writes at one per clock cycle)"
+  transfer_rate: "One long per clock. The hub FIFO has priority: while it is in use (a streamer under RDFAST, or hub execution), block reads and writes wait for the slice to come around again and take longer"
+  block_clocks: "In cog execution with the FIFO idle, a block of N longs, the SETQ/SETQ2 included, takes N+10 to N+17 clocks to read into cog or lookup RAM, N+4 to N+11 to write from cog RAM and N+5 to N+12 to write from lookup RAM, depending on the hub slice of the first long and the clock the block starts on. A block read from an address that is not long-aligned takes one more clock."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES (rate and FIFO priority); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub RAM, Sequential Access, pp.24-25 (reads and writes at one per clock cycle); EF-143, EF-144, EF-307"
   lookup_ram_access_clocks: "RDLUT reads a lookup RAM long in 3 clocks and WRLUT writes one in 2"
 
   limitations:
-    - "Not documented: the maximum number of longs per operation"
-    - "The instruction table lists one RDLONG range (9...16 clocks in cog or LUT execution) and one WRLONG range (3...10), each noting that a prior SETQ/SETQ2 invokes a block transfer. Not documented: how those ranges apply to a block transfer, and the clocks a block transfer spends before its first long moves"
     - "SETQ/SETQ2 shields the next instruction from interruption"
-    - "RDLUT and WRLUT address lookup RAM longs $000 to $1FF. Not documented: whether the first_lut address of a SETQ2 block transfer takes any value outside $000 to $1FF"
+    - "RDLUT and WRLUT address lookup RAM longs $000 to $1FF"
 
 common_patterns:
   array_copy:
@@ -226,8 +236,8 @@ common_patterns:
     code: |
       SETQ #31              ' Save 32 registers
       WRLONG 0, context_ptr ' Save cog[0..31]
-    description: "Save register context. Registers $1F8..$1FF cannot be transferred to hub RAM via SETQ+WRLONG/WMLONG, so a save of the full register range does not include them."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES ($1F8..$1FF cannot be block-written to hub)"
+    description: "Save register context. To save INA or INB, use their own MOV or WRLONG: a block write does not store their content."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES; EF-202, EF-203"
 
   context_restore:
     code: |
@@ -257,9 +267,9 @@ advanced_usage:
   partial_transfers:
     description: "Transfer subset of registers"
     example: |
-      MOV count, actual_size
+      MOV count, actual_size  ' 1 or more, no larger than the buffer
       SUB count, #1
-      SETQ count          ' Dynamic count
+      SETQ count              ' Dynamic count
       RDLONG buffer, PTRA
 
   strided_access:
@@ -290,6 +300,7 @@ debugging:
 sources:
   - "Parallax SPI Flash Programmer and Boot Loader v51, Loader (SETQ moves code from cog to hub) and Move application down to $00000+ (SETQ2 block copy)"
   - "Parallax Spin2/PASM Debugger v51, debug entry and debug_exit (SETQ saves and restores registers $010..$1F7 to the save buffer)"
+  - "Overview (a SETQ separated from the transfer): EF-138, EF-139, EF-212; block writes reaching $1F8..$1FF: EF-202, EF-203"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
 related:

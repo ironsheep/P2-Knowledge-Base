@@ -28,8 +28,8 @@ dual_purpose_registers:
       When INT3 is triggered, execution jumps to the address stored here.
       Can be used as general RAM if INT3 is not enabled.
     related:
-    - IRET3
-    - SETINT3
+    - language/spin2/registers/iret3.yaml
+    - language/pasm2/setint3.yaml
 
   IRET3:
     address: 497
@@ -40,8 +40,8 @@ dual_purpose_registers:
       Stores the return address when INT3 is triggered.
       Can be used as general RAM if INT3 is not enabled.
     related:
-    - IJMP3
-    - RETI3
+    - language/spin2/registers/ijmp3.yaml
+    - language/pasm2/reti3.yaml
 
   IJMP2:
     address: 498
@@ -52,8 +52,8 @@ dual_purpose_registers:
       When INT2 is triggered, execution jumps to the address stored here.
       Can be used as general RAM if INT2 is not enabled.
     related:
-    - IRET2
-    - SETINT2
+    - language/spin2/registers/iret2.yaml
+    - language/pasm2/setint2.yaml
 
   IRET2:
     address: 499
@@ -64,8 +64,8 @@ dual_purpose_registers:
       Stores the return address when INT2 is triggered.
       Can be used as general RAM if INT2 is not enabled.
     related:
-    - IJMP2
-    - RETI2
+    - language/spin2/registers/ijmp2.yaml
+    - language/pasm2/reti2.yaml
 
   IJMP1:
     address: 500
@@ -76,8 +76,8 @@ dual_purpose_registers:
       When INT1 is triggered, execution jumps to the address stored here.
       Can be used as general RAM if INT1 is not enabled.
     related:
-    - IRET1
-    - SETINT1
+    - language/spin2/registers/iret1.yaml
+    - language/pasm2/setint1.yaml
 
   IRET1:
     address: 501
@@ -88,8 +88,8 @@ dual_purpose_registers:
       Stores the return address when INT1 is triggered.
       Can be used as general RAM if INT1 is not enabled.
     related:
-    - IJMP1
-    - RETI1
+    - language/spin2/registers/ijmp1.yaml
+    - language/pasm2/reti1.yaml
 
   PA:
     address: 502
@@ -109,10 +109,10 @@ dual_purpose_registers:
         LOC     PA, #label        ' Store address of label in PA
       description: PA register uses
     related:
-    - PB
-    - CALLD
-    - CALLPA
-    - LOC
+    - language/spin2/registers/pb.yaml
+    - language/pasm2/calld.yaml
+    - language/pasm2/callpa.yaml
+    - language/pasm2/loc.yaml
 
   PB:
     address: 503
@@ -132,10 +132,10 @@ dual_purpose_registers:
         LOC     PB, #label        ' Store address of label in PB
       description: PB register uses
     related:
-    - PA
-    - CALLD
-    - CALLPB
-    - LOC
+    - language/spin2/registers/pa.yaml
+    - language/pasm2/calld.yaml
+    - language/pasm2/callpb.yaml
+    - language/pasm2/loc.yaml
 
 fixed_special_registers:
   description: |
@@ -159,10 +159,10 @@ fixed_special_registers:
         mov     ptra, ##hub_addr  ' Set PTRA to Hub address
       description: PTRA pointer operations
     related:
-    - PTRB
-    - RDLONG
-    - WRLONG
-    - SETQ
+    - language/spin2/registers/ptrb.yaml
+    - language/pasm2/rdlong.yaml
+    - language/pasm2/wrlong.yaml
+    - language/pasm2/setq.yaml
 
   PTRB:
     address: 505
@@ -181,10 +181,10 @@ fixed_special_registers:
         mov     ptrb, ##hub_addr  ' Set PTRB to Hub address
       description: PTRB pointer operations
     related:
-    - PTRA
-    - RDLONG
-    - WRLONG
-    - COGINIT
+    - language/spin2/registers/ptra.yaml
+    - language/pasm2/rdlong.yaml
+    - language/pasm2/wrlong.yaml
+    - language/pasm2/coginit.yaml
 
   DIRA:
     address: 506
@@ -201,12 +201,12 @@ fixed_special_registers:
         andn    DIRA, ##$0000_00FF  ' Set pins 0-7 as inputs
       description: Setting pin directions
     related:
-    - DIRB
-    - OUTA
-    - INA
-    - DIRC
-    - DIRH
-    - DIRL
+    - language/spin2/registers/dirb.yaml
+    - language/spin2/registers/outa.yaml
+    - language/spin2/registers/ina.yaml
+    - language/pasm2/dirc.yaml
+    - language/pasm2/dirh.yaml
+    - language/pasm2/dirl.yaml
 
   DIRB:
     address: 507
@@ -222,9 +222,9 @@ fixed_special_registers:
         or      DIRB, ##$8000_0000  ' Set pin 63 as output
       description: Setting pin directions for upper pins
     related:
-    - DIRA
-    - OUTB
-    - INB
+    - language/spin2/registers/dira.yaml
+    - language/spin2/registers/outb.yaml
+    - language/spin2/registers/inb.yaml
 
   OUTA:
     address: 508
@@ -241,12 +241,12 @@ fixed_special_registers:
         xor     OUTA, ##$0000_00FF  ' Toggle pins 0-7
       description: Controlling output states
     related:
-    - OUTB
-    - DIRA
-    - INA
-    - OUTC
-    - OUTH
-    - OUTL
+    - language/spin2/registers/outb.yaml
+    - language/spin2/registers/dira.yaml
+    - language/spin2/registers/ina.yaml
+    - language/pasm2/outc.yaml
+    - language/pasm2/outh.yaml
+    - language/pasm2/outl.yaml
 
   OUTB:
     address: 509
@@ -262,9 +262,9 @@ fixed_special_registers:
         andn    OUTB, mask          ' Clear specific outputs
       description: Controlling upper pin outputs
     related:
-    - OUTA
-    - DIRB
-    - INB
+    - language/spin2/registers/outa.yaml
+    - language/spin2/registers/dirb.yaml
+    - language/spin2/registers/inb.yaml
 
   INA:
     address: 510
@@ -283,9 +283,9 @@ fixed_special_registers:
         and     inputs, INA         ' Mask input pins
       description: Reading input states
     related:
-    - INB
-    - DIRA
-    - OUTA
+    - language/spin2/registers/inb.yaml
+    - language/spin2/registers/dira.yaml
+    - language/spin2/registers/outa.yaml
 
   INB:
     address: 511
@@ -303,9 +303,9 @@ fixed_special_registers:
         test    INB, ##$8000_0000  wz ' Test if pin 63 is high
       description: Reading upper pin inputs
     related:
-    - INA
-    - DIRB
-    - OUTB
+    - language/spin2/registers/ina.yaml
+    - language/spin2/registers/dirb.yaml
+    - language/spin2/registers/outb.yaml
 
 usage_notes:
 - Dual-purpose registers ($1F0-$1F7) can be used as general RAM when their special functions are not enabled
@@ -333,10 +333,19 @@ common_patterns:
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
 related:
-- DIRC/DIRH/DIRL - Pin direction instructions
-- OUTC/OUTH/OUTL - Pin output instructions
-- SETINT1/SETINT2/SETINT3 - Interrupt setup
-- RETI0/RETI1/RETI2/RETI3 - Interrupt return
-- Smart Pins - Advanced pin modes
+- language/pasm2/dirc.yaml
+- language/pasm2/dirh.yaml
+- language/pasm2/dirl.yaml
+- language/pasm2/outc.yaml
+- language/pasm2/outh.yaml
+- language/pasm2/outl.yaml
+- language/pasm2/setint1.yaml
+- language/pasm2/setint2.yaml
+- language/pasm2/setint3.yaml
+- language/pasm2/reti0.yaml
+- language/pasm2/reti1.yaml
+- language/pasm2/reti2.yaml
+- language/pasm2/reti3.yaml
+- architecture/smart_pins.yaml
 
 oneliner: Special registers mapped to COG RAM addresses $1F0-$1FF

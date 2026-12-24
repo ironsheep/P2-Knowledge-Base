@@ -13,38 +13,22 @@ source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (Miscellan
 syntax: "PC_KEY(pointer_to_long)"
 
 description: |
-  PC_KEY reads the host PC's keyboard into the P2 from within a graphical DEBUG()
-  display. Parallax states it as: "FOR USE IN GRAPHICAL DEBUG() DISPLAYS - Must be
-  the last command in a DEBUG() statement. Returns any new host-PC keypress that
-  occurred within the last 100ms into a long inside the chip. The DEBUG() Display
-  must have focus for keypresses to be noticed."
-  The 100 ms latch is what sets the poll rate: a loop that polls more slowly than
-  that will miss keypresses, and one that polls faster simply reads 0 between them.
-# Source: Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, Miscellaneous commands, PC_KEY
+  PC_KEY reads the host PC's keyboard into a long inside the chip, for use with
+  the graphical DEBUG() displays.
 
 usage_rules:
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (Miscellaneous commands: the PC_KEY entry); Graphical DEBUG Displays (backtick-escape mechanism)"
   rules:
-    - "FOR USE IN GRAPHICAL DEBUG() DISPLAYS."
+    - "For use in graphical DEBUG() displays."
     - "Must be the last command in a DEBUG() statement."
-    - "The DEBUG() Display must have focus for keypresses to be noticed."
-    - "Returns any new host-PC keypress that occurred within the last 100ms; otherwise the long reads 0."
-    - "If used in Spin2 code, the long must be in the hub (use @key as the pointer). If used in PASM code, the long must be a cog register (use #key as the pointer)."
+    - "The DEBUG() display must have focus for keypresses to be noticed."
+    - "It returns a new keypress that occurred within the last 100 ms, or 0: poll at least that often."
   backtick_rule:
-    why: |
-      Inside a backtick display message the source states that everything is text
-      unless a further backtick escapes it back into a command: "This syntax is
-      invoked when the first character in the DEBUG() command is the backtick. This
-      causes everything in the DEBUG() command to be viewed as a string, except when
-      subsequent backticks act as 'escape' characters to allow normal or shorthand
-      DEBUG() commands." — and "Regular DEBUG() commands can follow the
-      backtick, as well."
     consequence: |
-      PC_KEY needs its OWN backtick inside a display message —
-      DEBUG(`MyTerm `PC_KEY(@key)). Written without it, the text is sent to the
-      window as literal characters, no command runs, and the long is never written.
-      It compiles clean, so the failure is silent and only visible at runtime.
-
+      Inside a display message everything is text unless a further backtick turns
+      it back into a command, so PC_KEY needs its own backtick:
+      DEBUG(`MyTerm `PC_KEY(@key)). Written without it, the words are sent to the
+      window as characters and the long is never written. It still compiles.
 
 pointer:
   spin2: "The long must be in hub RAM -- pass @key."
@@ -74,6 +58,8 @@ key_codes:
 examples:
   - code: |
       ' Spin2: read keypresses from a TERM window (long in hub)
+      CON
+        _clkfreq = 200_000_000
       VAR
         long key
       PUB main()
@@ -81,13 +67,15 @@ examples:
         REPEAT
           DEBUG(`MyTerm `PC_KEY(@key))       ' note the 2nd backtick; PC_KEY must be last
           IF key
-            handle_key(key)
+            DEBUG(UDEC(key))                 ' act on the key code here
+          WAITMS(50)
     description: "Read host keypresses into a Spin2 hub long"
 
 notes:
-  - "PC_KEY returns one LONG; the keyboard mapping is the same in all nine windows (no per-window keyboard differences)."
-  - "Non-printable keys map to the small control codes above (1..13); printable keys map to their ASCII value (32..126); Esc = 27."
+  - "PC_KEY writes one LONG."
 
 related:
   - language/spin2/debug-commands/pc_mouse.yaml
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-commands/debug-formatters-complete.yaml
   - language/spin2/debug-displays/plot.yaml

@@ -62,3 +62,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
     assumes: [D]
+  - at: description
+    fp: "b61a01c397dfc2d0"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

@@ -13,10 +13,13 @@ description: >-
   Request a LOCK. D will be written with the LOCK number (0 to 15). If the WC
   effect is specified, C = 1 if no LOCK is available, and C = 0 if a lock was
   allocated. A cog may allocate more than one lock.
+notes:
+- "Always use WC and test C before using D. When no lock is free D = $F, with or without WC, and $F is also lock 15's number, so C is the only way to see the failure."
+- "Code that uses the unchecked $F runs on lock 15: LOCKTRY works on it, and LOCKRET frees it whoever holds it. In a DEBUG build lock 15 is the debugger's."
 flags_affected:
   C: Set if no LOCK available
   Z: No effect
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154; Parallax Propeller 2 Documentation v35 Rev B/C Silicon, Locks (Allocating Locks)"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154; Parallax Propeller 2 Documentation v35 Rev B/C Silicon, Locks (Allocating Locks); D = $F on failure: P2 hardware verification, EF-298 and EF-390"
 documentation_level: enhanced
 last_updated: '2025-09-19T16:04:17.645994'
 category: Hub Control

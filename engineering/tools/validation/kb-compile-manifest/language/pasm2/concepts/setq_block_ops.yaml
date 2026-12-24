@@ -3,11 +3,11 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: overview
-    fp: "c4734f0f904b4988"
+    fp: "05f728aec4e6da54"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: silicon_errata.intervening_altx_augs_augd_cancels_ptrx_block_delta.description
-    fp: "ed5e5e8c52f76d74"
+    fp: "69c95299b5bf81ca"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: silicon_errata.intervening_altx_augs_augd_cancels_ptrx_block_delta.example
@@ -16,9 +16,10 @@ blocks:
     wrap: pasm2-dat
     assumes: [start_reg]
   - at: setq_instructions.SETQ.example
-    fp: "be9561c716af8b14"
+    fp: "83a9ccc77a431d5b"
     compile: fragment
     wrap: pasm2-dat
+    assumes: [buffer]
   - at: setq_instructions.SETQ2.example
     fp: "0aac98337aab70ef"
     compile: fragment
@@ -64,11 +65,11 @@ blocks:
     wrap: pasm2-dat
     assumes: [count=con:16, hub_address]
   - at: block_operations.lut_to_hub_transfer.debug_pattern
-    fp: "2a75d23c69a5946f"
+    fp: "9559f3660c51e30a"
     compile: fragment
     wrap: pasm2-dat
   - at: production_patterns.waveform_buffer_management.code
-    fp: "7ae05478c99b8b8b"
+    fp: "fc37f112b2ab7137"
     compile: fragment
     wrap: pasm2-dat
     assumes: [sample_ptr, index, sample, dc_offset, output_ptr]
@@ -117,7 +118,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [temp_buffer, src_ptr, dst_ptr, count]
   - at: advanced_usage.partial_transfers.example
-    fp: "22c737f1ee12c02c"
+    fp: "398713816d7ebe7c"
     compile: fragment
     wrap: pasm2-dat
     assumes: [count, actual_size, buffer]

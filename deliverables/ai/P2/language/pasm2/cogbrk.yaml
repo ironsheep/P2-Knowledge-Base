@@ -2,7 +2,7 @@ instruction: COGBRK
 syntax: COGBRK {#}Dest
 brief_description: Cog break
 category: Interrupt
-description: 'COGBRK triggers an asynchronous breakpoint in a designated cog. The COGBRK instruction must be executed from within a Debug ISR (interrupt service routine) and the designated cog must already have its asynchronous breakpoint interrupt enabled. Dest indicates the ID of the desired cog (cog IDs are 0-7): Parallax''s documents also give the cog field as Dest[2:0], Dest[3:0] and %CCCC.'
+description: 'COGBRK triggers an asynchronous breakpoint in a designated cog. The COGBRK instruction must be executed from within a Debug ISR (interrupt service routine) and the designated cog must already have its asynchronous breakpoint interrupt enabled. Dest is the ID of the desired cog; keep Dest in 0..7.'
 result: If in the Debug ISR, trigger an asynchronous breakpoint in cog identified
   by Dest.
 flags_affected:

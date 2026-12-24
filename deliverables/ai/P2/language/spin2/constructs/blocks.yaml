@@ -1,5 +1,5 @@
 # Spin2 Language Construct: Block Types (CON/VAR/OBJ/DAT)
-# Source: Spin2 v51 documentation
+# Source: Parallax Propeller 2 Spin2 Language Documentation v55
 # Critical for: Program organization and memory management
 
 construct: "Block Types"
@@ -21,7 +21,8 @@ philosophical_overview: |
   - CON: Compile-time constants - no runtime memory usage
   - VAR: Instance variables - each object instance gets unique copy
   - OBJ: Object composition - building complex systems from components
-  - DAT: Shared data/code - one copy for ALL instances (critical for COG code)
+  - DAT: Shared data/code - one copy per object image, shared by its instances (critical for COG code)
+  - PUB / PRI: Methods - the object's executable Spin2 code
   
   This isn't arbitrary - it maps directly to how the P2 manages memory and
   enables efficient multi-COG, multi-instance designs.
@@ -88,6 +89,7 @@ block_types:
         LONG  aligned_variable
 
     memory_allocation: |
+      - Variables are zeroed at run time; a declaration with no type is a LONG
       - Variables are packed in memory in the order they are declared, beginning at a long-aligned address
       - Arrays are contiguous
       - ALIGNW / ALIGNL advance the variable pointer as necessary
@@ -101,11 +103,11 @@ block_types:
 
   - block: "OBJ"
     purpose: "Object composition - include and configure child objects"
-    memory_impact: "VAR space per instance, DAT shared"
+    memory_impact: "VAR space per instance; DAT shared by instances of one object image"
     scope: "Private to parent object"
     
     why_this_matters: |
-      OBJ is how you build complex systems from tested components.
+      OBJ is how you build complex systems from reusable components.
       The P2's architecture encourages modular design - each COG
       can run different objects, communicating through hub RAM.
     
@@ -115,9 +117,9 @@ block_types:
         gpio  : "parallel" | CLK_PIN = 10        ' With parameter override
         comm[4] : "protocol"                      ' Array of 4 instances
         
-        ' Conditional compilation (preprocessor, v48+)
+        ' Conditional compilation (preprocessor, v48+); DEBUG here is a symbol you define
         #ifdef DEBUG
-          debug : "debugger"
+          dbg : "debugger"                        ' not "debug": that is a Spin2 keyword
         #endif
     
     parameter_override: |
@@ -131,14 +133,15 @@ block_types:
       ' Access: encoder[0].start(), encoder[1].start()
 
   - block: "DAT"
-    purpose: "Shared data and PASM2 code - ONE copy for all instances"
-    memory_impact: "Hub RAM - single copy regardless of instances"
-    scope: "Shared across all instances of the object"
+    purpose: "Shared data and PASM2 code - one copy per object image"
+    memory_impact: "Hub RAM - one copy per object image, not one per instance; an override that changes the compiled image makes another copy"
+    scope: "Shared by the instances of one object image"
     
     why_this_matters: |
       DAT is crucial for P2's multi-COG architecture:
-      1. PASM2 code MUST be in DAT (COGs load from hub)
-      2. Buffers ALL instances share (e.g. the mailbox of one worker cog that
+      1. A PASM2 program started with COGINIT lives in DAT (COGs load it from hub);
+         short PASM2 can also sit inline (ORG..END) in a PUB or PRI method
+      2. Buffers the instances share (e.g. the mailbox of one worker cog that
          serves every instance). A mailbox for a cog EACH instance starts is
          instance state and belongs in VAR — in DAT, instances overwrite each
          other. DAT = class variables, VAR = instance variables (see
@@ -155,8 +158,9 @@ block_types:
         ADD   x, #1
         JMP   #entry
       x     LONG  0
-        
-        ' Shared data structures (one copy for ALL instances)
+
+        ORGH                  ' back to hub layout for the data below
+        ' Shared data structures (one copy per object image)
         ALIGNL
       mailbox
         LONG  0[16]    ' 16-long mailbox of the ONE shared worker cog
@@ -167,8 +171,27 @@ block_types:
         
         ' Lookup tables
         ALIGNL
-      sine_table
-        WORD  $0000, $0C8B, $1917, $2590[252]
+      squares
+        WORD  0, 1, 4, 9, 16, 25, 36, 49
+
+  - block: "PUB"
+    purpose: "Public methods - executable Spin2 code"
+    scope: "Available to the parent object and within this object"
+
+    why_this_matters: |
+      The first PUB method of the top-level file is where execution starts.
+
+    syntax: |
+      PUB go()              ' first PUB of the top file: the program starts here
+        blink()
+
+  - block: "PRI"
+    purpose: "Private methods - executable Spin2 code"
+    scope: "Available only within this object; a parent cannot call it"
+
+    syntax: |
+      PRI blink()
+        PINTOGGLE(56)
 
 memory_organization_example: |
   ' Understanding VAR vs DAT is CRITICAL for P2 development
@@ -180,23 +203,24 @@ memory_organization_example: |
     LONG my_buffer[32]    ' Each parent instance gets own buffer
   
   DAT
-    shared_table          ' ALL instances share this table
-      LONG $100[256]      ' Only one copy in memory
+    shared_table          ' Instances of one object image share this table
+      LONG $100[256]      ' One copy per object image
     
-    pasm_driver           ' COG code - MUST be in DAT
-      ORG 0
-      ' PASM2 code here
-  
+      ORG 0               ' COG code for COGINIT lives in DAT
+    pasm_driver
+      COGID pa
+      COGSTOP pa
+
   ' Result: 
   ' - Each serial[0] and serial[1] has independent VAR space
   ' - Both share the same DAT section
   ' - Parent's my_buffer is unique per parent instance
-  ' - shared_table and pasm_driver exist only once
+  ' - shared_table and pasm_driver exist once per object image
 
 block_order_rules:
   - "Blocks can appear in any order"
   - "Multiple blocks of same type are concatenated"
-  - "At least one PUB required for main program"
+  - "A Spin2 program's top-level file needs at least one PUB (a file with no PUB is a PASM-only program)"
   - "Symbolic constants can be referenced by every block within the file, including CON blocks"
 
 common_patterns:
@@ -206,12 +230,13 @@ common_patterns:
       DAT
         initialized  BYTE  0
       
-      PUB start() : r
+      PUB start() : r            ' call from one cog at a time
         IF initialized
           RETURN FALSE    ' Already running
         initialized := TRUE
         ' Start singleton
-  
+        r := TRUE
+
   - pattern: "cog_communication"
     description: "DAT mailbox for the ONE worker cog every instance shares; a cog EACH instance starts needs its own mailbox, in VAR (see language/spin2/keywords/DAT.yaml instance_model)"
     code: |
@@ -231,18 +256,23 @@ common_patterns:
         RETURN reply
   
   - pattern: "shared_resources"
-    description: "DAT for resource pools"
+    description: "DAT holds one hardware lock that every instance uses to guard a shared resource"
     code: |
       DAT
-        lock_pool    BYTE  0[16]    ' 16 locks available
-        next_lock    BYTE  0
-      
-      PUB allocate_lock() : lock_id | i
-        REPEAT i FROM 0 TO 15
-          IF NOT lock_pool[i]
-            lock_pool[i] := TRUE
-            RETURN i
-        RETURN -1    ' No locks available
+        lock_plus_1  LONG  0       ' lock number + 1; 0 = none yet
+
+      PUB start() : ok | id        ' call from one cog, before others use the lock
+        IF NOT lock_plus_1
+          id := LOCKNEW()
+          IF id >= 0
+            lock_plus_1 := id + 1
+        ok := lock_plus_1 <> 0
+
+      PUB take()                   ' only after start() returned TRUE
+        REPEAT UNTIL LOCKTRY(lock_plus_1 - 1)
+
+      PUB give()
+        LOCKREL(lock_plus_1 - 1)
 
 performance_implications:
   var_overhead: "Duplicated for each instance - watch memory usage"
@@ -257,8 +287,8 @@ p2_specific_insights:
   object_limit: "Up to 32 different child objects per parent object, instantiated singly or in arrays of up to 255, with up to 1024 child objects in all"
 
 related_constructs:
-  - "p2kbSpin2MethodDefinition"
-  - "p2kbSpin2InlinePasm"
+  - "language/spin2/constructs/method_definition.yaml"
+  - "language/spin2/constructs/inline_pasm.yaml"
   
 related_concepts:
   - "Memory management"

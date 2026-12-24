@@ -6,10 +6,8 @@ aliases:
   - "edge module comparison"
   - "P2 board features table"
 category: "hardware_comparison"
-version: "1.0"
-last_updated: "2025-09-06"
 
-description: "Comprehensive feature comparison across all P2 hardware modules, development boards, and add-on accessories to facilitate optimal hardware selection for specific applications."
+description: "Feature comparison of the P2 Edge modules, the P2 Eval Board, the Edge carrier boards and the #64006 add-on boards."
 
 comparison_categories:
   - "basic_specifications"
@@ -25,14 +23,14 @@ pricing: "For current pricing, see the Parallax store (parallax.com)."
 
 edge_modules:
   source: >-
-    P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Key Specifications, p.2.
-    P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications, p.2, and Edge Connector Pin Assignments, p.10.
+    P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Key Specifications, p.2, and Revision History (clock source, VIN maximum and VDD supply current by revision), pp.12-13.
+    P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications, p.2; Edge Connector Pin Assignments, p.10; Revision History (VDD supply current), p.13.
   p2_ec_standard:
     part_number: "P2-EC"
     flash_memory: "16 MB (128 Mb) SPI flash"
     psram_memory: "none"
-    crystal_frequency: "20 MHz TCXO (+/-0.5 PPM)"
-    voltage_regulation: "on-board VDD 1.8 V up to 3 A; eight LDO VIO regulators, 3.3 V up to 300 mA per 8 I/O pins; input 5-16 VDC"
+    crystal_frequency: "20 MHz TCXO oscillator (+/-0.5 PPM) on Rev C and later; a crystal on Rev A and Rev B"
+    voltage_regulation: "on-board VDD 1.8 V up to 3 A on Rev D (2 A before); eight LDO VIO regulators, 3.3 V up to 300 mA per 8 I/O pins; input 5-16 VDC on Rev C and later, 5.5 V maximum on Rev A and Rev B"
     dimensions: "1.45 x 2.04 in (37 x 51.7 mm)"
     io_pins_accessible: 64
     io_pins_fully_free: 56
@@ -45,8 +43,8 @@ edge_modules:
     part_number: "P2-EC32MB"
     flash_memory: "16 MB (128 Mb) SPI flash"
     psram_memory: "32 MB (256 Mb) PSRAM, four 8 MB chips"
-    crystal_frequency: "20 MHz TCXO (+/-0.5 PPM)"
-    voltage_regulation: "on-board VDD 1.8 V up to 3 A; eight LDO VIO regulators, 3.3 V up to 300 mA per 8 I/O pins; input 5-16 VDC"
+    crystal_frequency: "20 MHz TCXO oscillator (+/-0.5 PPM)"
+    voltage_regulation: "on-board VDD 1.8 V up to 3 A (Rev B; 2 A before); eight LDO VIO regulators, 3.3 V up to 300 mA per 8 I/O pins; input 5-16 VDC (Rev B)"
     dimensions: "1.45 x 2.04 in (37 x 51.7 mm)"
     io_pins_accessible: 46
     io_pins_fully_free: 40
@@ -54,23 +52,25 @@ edge_modules:
     psram_pins: "P40-P57 are dedicated to the on-module RAM and do not reach the edge connector"
     form_factor: "Edge connector module, double-sided 80-way 0.05 in (1.27 mm) edge slot"
     carrier_compatibility: ["standard_breakout", "mini_breakout", "breadboard_carrier"]
-    primary_applications: ["advanced_projects", "large_programs", "data_logging"]
+    primary_applications: ["advanced_projects", "large_runtime_data", "data_logging"]
 
 development_boards:
   source: >-
-    Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications and Features, p.2; PCB Dimensions, p.17.
+    Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications and Features, p.2 (its "(90 x 90 cm)" is a misprint for mm); PCB Dimensions, p.17.
     P2 Edge Breakout Board (#64029) v1.0 03/01/2023, overview, Features and Key Specifications, p.1.
     P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, overview, Features and Key Specifications, pp.1-2.
     P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, overview, Features and Key Specifications, pp.1-2.
+    Pins that reach a carrier from a P2-EC32MB: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10.
+  p2_ec32mb_on_a_carrier: "The carrier pin counts below are for a P2-EC module. With a P2-EC32MB, P40-P57 are that module's PSRAM pins and do not reach any carrier: use only P0-P39 and P58-P63 (on the Mini Breakout, P0-P31 and P58-P63 at headers)."
   p2_eval_board:
     part_number: "64000"
-    part_number_note: "the limited-edition engineering-sample board is #64000-ES; the Rev C guide documents #64000"
+    part_number_note: "the limited-edition engineering-sample board is #64000-ES"
     p2_chip: "P2X8C4M64PES soldered on the board -- this is NOT an edge-module carrier"
     flash_memory: "16 MB (128 Mbit) SPI flash, W25Q128JVSIM, on the board itself"
     psram_memory: "none"
     crystal_frequency: "20 MHz SMT crystal"
     voltage_regulation: "1.8 V 2 A switching regulator for VDD; LDO 3.3 V VIO regulators, 300 mA per 8 I/O pins; 5 V from USB"
-    dimensions: "3.55 x 3.55 in (octagonal outline; the guide prints '(90 x 90 cm)' -- a source typo for 90 mm)"
+    dimensions: "3.55 x 3.55 in (90 x 90 mm), octagonal outline"
     io_pins_accessible: 64
     smart_pins: 64
     usb_connectivity: "two micro-USB sockets -- PC USB (programming + serial + power, 500 mA limit) and AUX USB (power only, 2000 mA limit). No USB-C and no barrel jack."
@@ -86,7 +86,7 @@ development_boards:
     name: "P2 Edge Breakout Board"
     flash_memory: "depends on the fitted edge module"
     psram_memory: "depends on the fitted edge module"
-    crystal_frequency: "n/a -- the crystal is on the edge module"
+    crystal_frequency: "n/a -- the clock source is on the edge module"
     voltage_regulation: "5 VDC input (absolute maximum 5.5 VDC) via a centre-positive 2.1 mm barrel jack; VIO 3.3 V up to 300 mA per 8 I/O pins comes from the edge module"
     dimensions: "4 x 1.4 in (101.6 x 35.6 mm)"
     io_pins_accessible: 64
@@ -96,31 +96,31 @@ development_boards:
     mounting_holes: "four 3.2 mm diameter plated holes connected to GND"
     form_factor: "Edge module carrier / breakout board"
     expansion_options: ["accessory_headers", "wire_connections"]
-    primary_applications: ["custom_circuits", "embedded_systems", "production"]
+    primary_applications: ["custom_circuits", "embedded_systems"]
 
   mini_breakout:
     part_number: "64019"
     name: "P2 Edge Mini Breakout Board"
     flash_memory: "depends on the fitted edge module"
     psram_memory: "depends on the fitted edge module"
-    crystal_frequency: "n/a -- the crystal is on the edge module"
+    crystal_frequency: "n/a -- the clock source is on the edge module"
     voltage_regulation: "5 VDC input (absolute maximum 5.5 VDC) via a centre-positive 2.1 mm barrel jack; VIO 3.3 V up to 300 mA per 8 I/O pins comes from the edge module"
     dimensions: "3.15 x 1.4 in (80 x 35.5 mm)"
     io_pins_accessible: 40
     smart_pins: 64
     usb_connectivity: "none -- programming requires a Prop Plug (#32201) on the dedicated header, serial up to 2 MBaud"
-    pin_access: "40 pins (P0-P31 and P56-P63) at five 0.1 in header sockets -- four accessory headers plus one programming header. P32-P55 reach no header; the guide says they may be picked up with jumper wires on the bottom side of the PCB."
+    pin_access: "40 pins (P0-P31 and P56-P63) at five 0.1 in header sockets -- four accessory headers plus one programming header. P32-P55 reach no header but may be picked up with jumper wires on the bottom side of the PCB."
     prototyping: "two 0.1 in pitch 4x5 matrix prototyping sections, either side of the edge connector"
     form_factor: "Compact edge module carrier"
     expansion_options: ["accessory_headers", "jumper_wires"]
-    primary_applications: ["space_constrained", "embedded", "production"]
+    primary_applications: ["space_constrained", "embedded"]
 
   breadboard_carrier:
     part_number: "64020"
     name: "P2 Edge Module Breadboard"
     flash_memory: "depends on the fitted edge module"
     psram_memory: "depends on the fitted edge module"
-    crystal_frequency: "n/a -- the crystal is on the edge module"
+    crystal_frequency: "n/a -- the clock source is on the edge module"
     voltage_regulation: "5 VDC input (absolute maximum 5.5 VDC) via a centre-positive 2.1 mm barrel jack; VIO 3.3 V up to 300 mA per 8 I/O pins comes from the edge module"
     dimensions: "3.5 x 8 in (88.9 x 203.2 mm)"
     io_pins_accessible: 64
@@ -136,7 +136,7 @@ development_boards:
 addon_boards:
   source: >-
     P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, cover (the eight part numbers), p.1.
-    P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, the Control, Serial Host, LED Matrix, Digital Video Out, Mini Prototyping, Serial Device, Goertzel and A/V Breakout board sections, pp.2-10.
+    P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, the Control, Serial Host, LED Matrix, Digital Video Out, Mini Prototyping, Serial Device, Goertzel and A/V Breakout board sections, pp.2-10. The earlier Goertzel board: P2-ES Accessory Set (#64006-ES) guide, v1.1, (g) Goertzel, I/O Pin table.
     Every board occupies ONE 2x6 accessory header and uses its eight I/O pins (offsets 0-7).
   control_board:
     part_number: "64006A"
@@ -175,7 +175,7 @@ addon_boards:
     pins_required: 8
     refresh_minimum: "switch each LED on and off at least 50 times a second (50 Hz) and flicker should not be noticeable"
     current: "approximately 4 mA per lit LED; 224 mA if all 56 were lit at once, but Charlieplexing lights only one at a time so the instantaneous draw stays at about 4 mA"
-    special_features: "the guide carries a full row/column HIGH-LOW lookup table for all 56 LEDs"
+    special_features: "the HIGH/LOW pin pair for each of the 56 LEDs is in hardware/addon-led-matrix.yaml, charlieplex_grid"
     educational_concepts: ["Charlieplexing", "Matrix control", "Multiplexing"]
     primary_applications: ["displays", "graphics", "education"]
     complexity_level: "intermediate"
@@ -222,7 +222,7 @@ addon_boards:
     component_type: "Goertzel experimenter board (Rev B)"
     pins_required: 8
     pads: "non-contact switching / position sensing pads. Offsets 0-3 and 7 are Goertzel input pads (E, W, N, S and a centre common pad C); offsets 4, 5 and 6 are switch-style pads (Left, Right, common reference)."
-    special_features: "Rev B replaced the 2020 edition's probe posts with touch switch pads"
+    special_features: "Rev B has touch switch pads at offsets 4-6; the earlier board has probe posts and a green LED there. See hardware/addon-goertzel-touch.yaml."
     educational_concepts: ["Goertzel correlation", "Non-contact sensing", "Position sensing"]
     primary_applications: ["touch_sensing", "proximity", "position_sensing"]
     complexity_level: "advanced"
@@ -236,18 +236,18 @@ addon_boards:
     pins_required: 8
     rca_mode_switch: "a dip switch swaps the four RCA sockets between AUDIO and VIDEO mode; in AUDIO mode each RCA socket is fed through a 22 uF capacitor"
     audio_detail: "amplified audio out (80 mW) on a 3.5 mm stereo headphone jack (tip = left, ring = right, sleeve = ground); audio/microphone input on a 3.5 mm mono jack (tip = signal, sleeve = ground), fed through a 1 uF capacitor"
-    special_features: "some features share the same I/O pins and sockets; the guide advises using the P2-EVAL 3.3V LDO power selection when working with audio"
+    special_features: "some features share the same I/O pins and sockets; on a host that has a VIO power selection, set it to the 3.3 V LDO when working with audio"
     educational_concepts: ["A/V interfaces", "Signal generation", "Multiple standards"]
     primary_applications: ["audio_video", "multimedia", "interface_testing"]
     complexity_level: "advanced"
 
 feature_matrix:
   source: >-
-    P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Features and Key Specifications, p.2; 5. Flash Memory, p.5.
+    P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Features and Key Specifications, p.2; 5. Flash Memory, p.5; Revision History (VIN maximum by revision), pp.12-13.
     P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Features and Key Specifications, p.2; 5. Flash Memory, p.5.
     Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications and Features, p.2.
     P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Key Specifications, p.1.
-    P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Key Specifications, p.2.
+    P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Key Specifications, p.2; VIO 3.3V Power and Ground (GND) access (Vxx is an output, do not join), p.6.
     P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Key Specifications, p.2.
   processing_capability:
     all_boards: "P2 8-cog multiprocessor; recommended maximum 180 MHz clock, overclocking possible beyond 300 MHz"
@@ -275,16 +275,17 @@ feature_matrix:
       standard_breakout: "5 VDC, absolute maximum 5.5 VDC, centre-positive 2.1 mm barrel jack"
       mini_breakout: "5 VDC, absolute maximum 5.5 VDC, centre-positive 2.1 mm barrel jack"
       breadboard_carrier: "5 VDC, absolute maximum 5.5 VDC, centre-positive 2.1 mm barrel jack"
-      edge_module_direct: "5-16 VDC at the module's own VIN pads (P2-EC and P2-EC32MB)"
+      edge_module_direct: "5-16 VDC at the module's own VIN pads (P2-EC Rev C and later, P2-EC32MB Rev B); 5.5 V maximum on P2-EC Rev A and Rev B. On a Parallax carrier the carrier's 5 VDC limit applies instead."
     supply_current:
       eval_board: "PC-USB input limited to 500 mA; AUX-USB input limited to 2000 mA"
       edge_carriers: "recommended minimum 100 mA; maximum according to the customer application; typical 1000 mA on the #64020"
-      vio_budget: "3.3 V up to 300 mA per 8 I/O pins, on every board"
+      vio_budget: "3.3 V up to 300 mA per 8 I/O pins, on every board. The Vxx header pin is an output: never apply a voltage to it, and never join two of them."
 
 compatibility_matrix:
   source: >-
     Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Feature Descriptions (I/O Pin Breakout Edge Headers), pp.4-14.
-    P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, shared connector / compatibility / mounting facts, p.1.
+    P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, shared connector / compatibility / mounting facts, p.1; P2 Eval Serial Host Add-on Board (#64006B) (5 V required), p.3.
+    P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020, overview, p.1, and P2 microSD Add-on Board (#64009) v1.0 22/02/2021, p.1 (wireless programming and booting at the P56-P63 header).
   eval_board_addons:
     simultaneous_connection: >-
       Eight I/O Pin Breakout Edge Headers, so all eight #64006 boards can be
@@ -300,14 +301,15 @@ compatibility_matrix:
       is unconnected, and on P56-P63 it is RES.
     power_budget: >-
       Board-level, not per-add-on: the PC-USB input is limited to 500 mA and the
-      AUX-USB input to 2000 mA. The #64006 guide strongly recommends connecting
-      the auxiliary supply to the P2-EVAL P2-USB socket when using accessory
-      boards, as their current may exceed what PC-USB provides.
+      AUX-USB input to 2000 mA. Connect a supply to the AUX USB socket when you
+      use accessory boards: they may need more than PC-USB provides.
     caution: >-
       The P56-P63 group carries the USB serial link, the SPI flash and the microSD
-      signals -- avoid it for accessory boards.
+      signals. Use it for the WX Adapter (wireless programming) or the microSD board
+      (booting); avoid it for other boards. With all eight #64006 boards fitted, one
+      must sit there: do not make it the Serial Host.
     headers_note: "The #64000 has eight headers covering all 64 pins."
 
 notes:
-  - "All configurations provide complete P2 functionality (8 COGs, 64 Smart Pins, CORDIC)"
+  - "Every board has the same P2: 8 cogs, 64 Smart Pins, CORDIC. The P2-EC32MB brings out 46 I/O pins."
   - "Edge module choice depends on whether you need PSRAM: both carry 16MB flash, but only the P2-EC32MB adds 32MB PSRAM"

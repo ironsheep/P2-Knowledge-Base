@@ -338,4 +338,7 @@ related:
   - architecture/streamer/modes-reference.yaml
   - architecture/streamer/nco-timing.yaml
   - architecture/streamer/pin-selection.yaml
+  - architecture/streamer/dac-routing.yaml
   - hardware/addon-digital-video-out.yaml
+
+analog_video_pin_setup: "VGA and composite outputs drive DAC pins; the pin setup they need is in architecture/streamer/dac-routing.yaml (pin_setup)."

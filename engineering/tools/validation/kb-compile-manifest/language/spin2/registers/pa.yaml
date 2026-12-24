@@ -3,11 +3,12 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "d8df634c2d53e142"
-    compile: fragment
-    wrap: spin2-method
-    assumes: [subroutine]
-  - at: examples[1]
-    fp: "8894aa8d4713c8a4"
+    fp: "34d9192e0a9ada0d"
     compile: fragment
     wrap: pasm2-dat
+    assumes: [label:show]
+  - at: examples[1]
+    fp: "5518f4b111ae5454"
+    compile: fragment
+    wrap: pasm2-dat
+    assumes: [value]

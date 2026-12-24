@@ -41,7 +41,6 @@ aliases:
   - LOCKTRY
   - LOCKREL
   - SIZEOF
-  - atomic publish
   - sequence counter
 categories:
   - data-structures
@@ -50,14 +49,14 @@ categories:
 capability_domain: "Data structures / STRUCT records and safe cross-cog data sharing"
 summary: |
   Use the Spin2 STRUCT facility for packed, named, typed records, and share those records safely
-  across cogs. One shared idea (a STRUCT is a packed record; a single hub long is atomic but a
+  across cogs. One shared idea (a STRUCT is a packed record; a single aligned hub long is atomic but a
   multi-field record is not, so publish a record by writing its fields FIRST then flipping one long
   LAST) applied through four runnable recipes chosen among by how the data flows: R1 an in-cog record
   and array (declare/fill/whole-struct-copy/SIZEOF); R2 a lock-free single-producer/single-consumer
   ring buffer (single-owner head/tail indices, power-of-2 & mask, publish-index-last, no lock);
   R3 a latest-wins command mailbox (a STRUCT arg block published with a sequence counter bumped last,
   seq/ack handshake, no lock); and R4 a locked multi-writer queue (several writers, one P2 hardware
-  lock guarding the head advance, release-on-all-paths, ascending-lock-order). Two further recipes
+  lock guarding the head advance, release-on-all-paths). Two further recipes
   cover the STRUCT facilities added after v45: R5 packs a WHOLE record into one long using member
   bitfields ({Spin2_v54}, nameless form) so the payload and its sequence number publish in a single
   atomic store -- but ONLY if the record is staged in a private local and stored once, because each
@@ -76,11 +75,11 @@ cross_references:
   composes:
     - language/spin2/keywords/STRUCT.yaml             # the record facility (decl, typed members, arrays, SIZEOF, pointers, cross-object export/import)
     - language/spin2/methods/sizeof.yaml              # SIZEOF(structName) -> packed byte size (R1)
-    - language/spin2/methods/locknew.yaml             # allocate one of 16 hardware locks (R4); returns a negative value if none free
+    - language/spin2/methods/locknew.yaml             # allocate one of 16 hardware locks (R4); $8000_000F (< 0) if none free
     - language/spin2/methods/locktry.yaml             # non-blocking test-and-set; REPEAT UNTIL LOCKTRY = spin-acquire (R4)
     - language/spin2/methods/lockrel.yaml             # release the captured lock (R4)
     - language/spin2/methods/lockret.yaml             # return a lock to the pool when done
-    - architecture/locks.yaml                         # the 16-lock model: atomic test-and-set, deadlock ordering, release discipline
+    - architecture/locks.yaml                         # the 16-lock model: atomic test-and-set, release discipline
     - architecture/decomposition/data-flow-contracts.yaml  # the named cog-to-cog contracts this note IMPLEMENTS (the CHOICE is an Architect's Guide topic)
     - language/spin2/patterns/implementation/spin2_latest_wins_mailbox.yaml  # R3 basis: seq bumped last, seq/ack
     - language/spin2/patterns/implementation/spin2_buffer_management.yaml     # R2 basis: power-of-2 ring, head/tail, & mask
@@ -101,21 +100,21 @@ runnable_code:
   toolchain: "pnut-ts, _clkfreq = 200_000_000; R1-R4 open with {Spin2_v45} (STRUCT), R6 needs {Spin2_v53} (OFFSETOF), R5 needs {Spin2_v54} (member bitfields); all use debug() so compile with -d"
 
 key_parameters:
-  version_gate: "STRUCT requires {Spin2_v45} as the first source line. Two later additions are covered and raise the floor ONLY for the file that uses them: OFFSETOF = v53 (R6); member bitfields = v54 (R5). R1-R4 remain v45. NOTE: the v54 bitfield syntax parses UNCONDITIONALLY (there is no level54_symbols table), so {Spin2_v54} is a declaration of intent, NOT an enforced gate — a clean compile does not prove the toolchain is new enough."
-  struct_bitfields: "{Spin2_v54}. Named bit ranges on a BYTE/WORD/LONG member: STRUCT s(LONG flags.ready[0].mode[3..2]) -> s.flags.ready. NAMELESS form STRUCT s(LONG.ready[0].mode[3..2]) makes the struct ITSELF the backing long -> s.ready (single member only, no [N] count). [N]=one bit, [hi..lo]=inclusive range. Bit must fit the member type (BYTE 0..7 / WORD 0..15 / LONG 0..31) — the compiler CHECKS that, but does NOT check that fields fail to overlap. Whole-member and whole-struct assignment/zero/set-all are preserved. SIZEOF(nameless)=size of the backing type (4 for LONG); OFFSETOF(nameless.field)=0"
+  version_gate: "STRUCT requires {Spin2_v45} or later before any code in the file. A file that uses OFFSETOF needs {Spin2_v53} (R6). A file that uses member bitfields should declare {Spin2_v54} (R5): PNut-TS also accepts the bitfield syntax under {Spin2_v45}, so it will not tell you when the directive is too low."
+  struct_bitfields: "{Spin2_v54}. Named bit ranges on a BYTE/WORD/LONG member: STRUCT s(LONG flags.ready[0].mode[3..2]) -> s.flags.ready. NAMELESS form STRUCT s(LONG.ready[0].mode[3..2]) makes the struct ITSELF the backing long -> s.ready (single member only, no [N] count). [N]=one bit, [hi..lo]=inclusive range. Bit must fit the member type (BYTE 0..7 / WORD 0..15 / LONG 0..31) — the compiler CHECKS that, but does NOT check that fields fail to overlap. Whole-member and whole-struct assignment/zero/set-all are preserved. SIZEOF(nameless)=size of the backing type (4 for LONG). OFFSETOF takes a member name, not a bitfield name: OFFSETOF(s.flags) is legal, OFFSETOF(s.flags.ready) is not. A nameless struct has no member name, so OFFSETOF cannot be used on its fields; its backing value is at offset 0"
   packed_long_atomicity: "CRITICAL and counter-intuitive: packing a record into ONE long does NOT make it atomic. Each bitfield write is a read-modify-write of the backing long, so writing the SHARED record field-by-field is several separate stores and a reader CAN observe an intermediate state. Atomicity requires staging the record in a PRIVATE local, publishing with ONE whole-struct store (shared := staged), and snapshotting with ONE whole-struct load (snap := shared) before reading any field"
-  offsetof: "{Spin2_v53}. OFFSETOF(struct.member) -> byte offset of the member within the record (records pack with NO padding). Nests and indexes: OFFSETOF(s.sub.member), OFFSETOF(s.arr[2].member). Restricted to DAT/VAR/PUB/PRI blocks — using it in CON or OBJ is a compile error (same restriction as SIZEOF). Use it wherever raw addressing is unavoidable so a widened/inserted member cannot silently invalidate a hand-counted offset"
+  offsetof: "{Spin2_v53}. OFFSETOF(struct.member) -> byte offset of the member within the record (records pack with NO padding). Nests and indexes: OFFSETOF(s.inner.member), OFFSETOF(s.arr[2].member). Restricted to DAT/VAR/PUB/PRI blocks — using it in CON or OBJ is a compile error (same restriction as SIZEOF). Use it wherever raw addressing is unavoidable so a widened/inserted member cannot silently invalidate a hand-counted offset"
   struct_decl: "STRUCT name(members) in a CON block; members default LONG, or typed BYTE/WORD/LONG; arrays and nesting allowed; packed (no padding). reading_t(LONG,LONG,BYTE) = 9 bytes"
-  struct_ops: "member access var.member; whole-struct copy a := b; SIZEOF(name) -> byte size; pass-by-value <=15 longs; copy and swap work at any size"
-  atomicity_model: "a single hub LONG is read/written atomically; a multi-field record is NOT. Publish a record: write its fields FIRST, then flip ONE long (an index or a sequence counter) LAST"
+  struct_ops: "member access var.member; whole-struct copy a := b; SIZEOF(name) -> byte size; pass-by-value <=15 longs; copy (a := b) and swap (a :=: b) work at any size, but swap does not compile on the nameless form: swap those with a, b := b, a"
+  atomicity_model: "a long-aligned hub LONG is read/written atomically; a multi-field record is NOT, and neither is a long that crosses a hub long boundary (put ALIGNL on the line before the publish long; a BYTE, a WORD or an odd-sized structure declared earlier misaligns it). Publish a record: write its fields FIRST, then flip ONE long (an index or a sequence counter) LAST"
   lock_rule: "single writer of the publish long -> NO lock (R2 ring: producer owns head, consumer owns tail; R3 mailbox: one writer bumps seq). Several writers of the same index -> ONE hardware lock (R4)"
-  locks: "P2 has 16 hardware locks. LOCKNEW() -> 0..15 or a negative value (check it with < 0); REPEAT UNTIL LOCKTRY(id) spin-acquires; LOCKREL(id) releases; LOCKRET(id) frees. Release on EVERY exit path; two locks -> acquire in the SAME (ascending) order"
+  locks: "P2 has 16 hardware locks. LOCKNEW() -> 0..15, or $8000_000F with no lock free (test with < 0; a test for -1 is false); REPEAT UNTIL LOCKTRY(id) spin-acquires; LOCKREL(id) releases; LOCKRET(id) returns the lock to the pool. Release on EVERY exit path. Allocate once: a start() that may be called again must return the first lock before it calls LOCKNEW. Keep lock number + 1 in the variable, so 0 means none: if lockPlusOne is not 0, LOCKRET(lockPlusOne - 1), then LOCKNEW (see language/spin2/methods/locknew.yaml)"
   ring_indexing: "power-of-2 QSIZE -> `& QMASK` is one-instruction modulo; full test ((head+1)&MASK) == tail (or <> for not-full)"
 
 prerequisites:
   - "Reading/writing Spin2 (methods, VAR/DAT, debug())"
   - "Launching a method in another cog with cogspin (the cross-cog recipes run a second cog)"
-  - "Hub RAM as shared memory; a single long is atomic, a multi-long update is not"
+  - "Hub RAM as shared memory; a single aligned long is atomic, a multi-long update is not"
 
 gotchas:
   - flag: pitfall
@@ -127,7 +126,7 @@ gotchas:
   - flag: pitfall
     text: "A record that FITS in one long still needs a ONE-STORE publish (R5). Each bitfield write is a read-modify-write of the backing long, so filling the shared record field-by-field is several stores a reader can land between. Stage it in a private local, publish with one whole-struct store, snapshot with one whole-struct load. Fitting in one long makes an atomic publish POSSIBLE; storing it once is what makes it HAPPEN."
   - flag: pitfall
-    text: "R3's seq/ack handshake is LOAD-BEARING — do NOT drop it. The worker reads opcode/arg0/arg1 as THREE separate reads of shared memory; the ack is what stops the writer overwriting the command mid-read. For a writer that must never wait: pack the payload into one long (R5). Re-reading the sequence after copying does NOT make a non-blocking writer safe: the writer bumps seq only after writing the fields, so a copy taken while it is mid-write sees the same seq before and after."
+    text: "R3's seq/ack handshake is LOAD-BEARING — do NOT drop it. The worker reads opcode/arg0/arg1 as THREE separate reads of shared memory; the ack is what stops the writer overwriting the command mid-read. For a writer that must never wait: pack the payload into one long (R5). Re-reading the sequence after copying does NOT make a non-blocking writer safe: the writer bumps seq only after writing the fields, so a copy taken while it is mid-write sees the same seq before and after. A worker that polls tightly hides a missing ack: test with one that does work between its reads."
   - flag: pitfall
     text: "Member bitfields may OVERLAP silently. The compiler rejects a bit range that overruns its member type, but performs NO disjointness check — two fields sharing bits compile clean and corrupt each other. Add the bit budget up by hand, once."
   - flag: pitfall
@@ -139,33 +138,23 @@ gotchas:
   - flag: pitfall
     text: "Receiving a struct POINTER from a method needs bracket notation: `[pRec] := child.method()`. Without it the assignment targets the pointed-to record, and a record of 5 bytes or more fails to compile, whether the method is in a child object or the same object."
   - flag: hardware
-    text: "The P2 has 16 hardware locks; LOCKNEW returns a negative value when they're exhausted — always check (< 0). Keep the locked section tiny (never hold a lock across debug()/waitms)."
+    text: "The P2 has 16 hardware locks; LOCKNEW returns $8000_000F when none is free: always check with < 0. Keep the locked section tiny (never hold a lock across debug()/waitms)."
   - flag: tip
     text: "A STRUCT array replaces parallel arrays kept in lockstep — one records[] copies and indexes as a unit, fewer indices to keep aligned. A deque is a ring with both ends live (no new primitive)."
   - flag: verify
     text: "R1: SIZEOF(reading_t)=9, value=i*i. R2: consumed value = seq*10, seq monotonic (a mismatch = publish order wrong). R3: 5 exec lines op 1..5, a0=op*100, a1=op*1000. R4: writer-1/writer-2 jobs interleaved, no duplicated/skipped slot (a collision = enqueue ran without the lock). R5: 5 exec lines op 1..5 with arg=op*100 (an arg belonging to a different op = the record reached the shared long field-by-field instead of staged+stored once). R6: OFFSETOF magic=0 length=4 kind=6 flags=7, SIZEOF(hdr_t)=8, payload at +8."
 
-hardware_status: |
-  Observed behaviour with two cogs contending: R2 publish-index-last gives 0 torn reads, index-first
-  gives 200_000 of 200_000 torn. R5 staged one-store publish gives 0 torn; the same fields written
-  in-place into the shared packed long give 116_452 of 200_000 torn -- fitting in ONE long does NOT
-  make a record atomic; each bitfield write is a read-modify-write of the backing long. R3 seq/ack
-  handshake present gives 0 bad; with the handshake removed 20_000 of 20_000 are bad for a worker
-  that dispatches between reads; a TIGHT-POLLING worker reports zero, which is why the missing ack
-  looks fine under the obvious test. R4 locked gives 0 anomalies, unlocked 3_331. R6/R1
-  OFFSETOF+SIZEOF layout matches the numbers the note prints.
-  No invented DEBUG captures. Implementation-only: the contract-choice reasoning is deferred to
-  the P2 Architect's Guide.
-
 sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, DATA STRUCTURES (the STRUCT facility: declaration, typed members, arrays, nesting, SIZEOF, pointers, v49 cross-object export/import, the struct-pointer bracket rule) and Built-In Methods (the hardware lock methods LOCKNEW/LOCKTRY/LOCKREL/LOCKRET)"
-  - "hardware_status (cross-cog measurements on real P2 silicon): EF-036 (publish-index-last ring), EF-037 (one-store packed-record publish), EF-038 (seq/ack handshake), EF-039 (lock-serialized enqueue), EF-040 (STRUCT layout OFFSETOF/SIZEOF)"
+  - "LOCKNEW result with no lock free: Parallax Spin2 interpreter v55 (LOCKNEW: locknew x wc, then bitc x,#31), EF-298, EF-390; aligned and crossing longs: EF-389, EF-417"
+  - "gotchas and key_parameters (cross-cog measurements on real P2 silicon): EF-036 (publish-index-last ring), EF-037 (one-store packed-record publish), EF-038 (seq/ack handshake), EF-039 (lock-serialized enqueue), EF-040 (STRUCT layout OFFSETOF/SIZEOF)"
+  - "CP-082 (the directive STRUCT, SIZEOF and OFFSETOF need; bitfields accepted under {Spin2_v45}); CP-083 (where the directive may stand)"
 
 language_facts:
   - "P1's LOCKSET and LOCKCLR are not Spin2 methods; Spin2 uses LOCKTRY and LOCKREL"
 
 related_pages:
-  - "P2 Knowledge Base architecture/locks.yaml (16 locks, atomic test-and-set, deadlock ordering, release-on-all-paths) and architecture/decomposition/data-flow-contracts.yaml + the latest-wins-mailbox / buffer-management patterns (the mechanisms this note implements; the CHOICE among them is an Architect's Guide topic)"
+  - "P2 Knowledge Base architecture/locks.yaml (16 locks, atomic test-and-set, release-on-all-paths) and architecture/decomposition/data-flow-contracts.yaml + the latest-wins-mailbox / buffer-management patterns (the mechanisms this note implements; the CHOICE among them is an Architect's Guide topic)"
 
 companion_publication:
   - "P2 Architect's Guide (contract decisions); P2AN005 Cooperative Multitasking (companion P2 Knowledge Base publications)"

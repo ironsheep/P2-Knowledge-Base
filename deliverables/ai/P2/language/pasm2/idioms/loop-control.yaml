@@ -19,7 +19,9 @@ idioms:
       - "djnz y, #line"
       - "_ret_ djnz y, #blank"
       - "djnz a, #pinloop"
-    context: Counted loops with automatic decrement
+    context: |
+      Counted loops with automatic decrement. _RET_ returns when the DJNZ
+      does not jump. Run counts: see djnf_loop.
 
   - name: jmp_loop
     pattern: "jmp #{label}"
@@ -42,11 +44,13 @@ idioms:
       With the DJNZ or DJNF at the end of the loop body and a starting
       count N, DJNZ runs the body N times for N >= 1; for N = 0 the first
       decrement gives $FFFF_FFFF, so the body runs 4,294,967,296 times.
-      DJNF runs the body N + 1 times; N = 0 runs it once.
-    source: "Instruction CSV rows DJNZ (Decrement D and jump to S if result is not zero) and DJNF (Decrement D and jump to S if result is not $FFFF_FFFF); Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Move application down to $00000+ (djnf t,#.move)"
+      DJNF runs the body N + 1 times; N = 0 runs it once. Where a DJNZ count
+      can be 0, jump past the loop with TJZ count, #label before it.
+    source: "Instruction CSV rows DJNZ (Decrement D and jump to S if result is not zero), DJNF (Decrement D and jump to S if result is not $FFFF_FFFF) and TJZ (Test D and jump to S if D is zero); Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Move application down to $00000+ (djnf t,#.move)"
     related_instructions:
       - language/pasm2/djnf.yaml
       - language/pasm2/djnz.yaml
+      - language/pasm2/tjz.yaml
 
   - name: tight_inner_loop_with_rep
     pattern: |
@@ -54,33 +58,39 @@ idioms:
       ' body_instruction_count instructions go here
     description: |
       Inner loop using REP. The N instructions following REP form the loop
-      body, executed iteration_count times. In cog/LUT memory the body is
-      repeated without branching delays; in hub memory REP executes a hidden
-      jump to get back to the top of the body on each repeat. Not documented:
-      the cost of that jump. The examples are 2-instruction checksum and copy
-      bodies.
+      body, executed iteration_count times. In cog/LUT memory REP adds no
+      clocks per pass. In hub memory it executes a hidden jump back to the top
+      of the body: a pass over a 1-NOP body takes 16 clocks and over a 4-NOP
+      body 24, the same as a DJNZ loop over that body.
     examples:
       - |
-        ' Checksum loop — 2-instruction body, runs 'count' times:
-        rep     #2, count
-        rdlong  x, ptra++
-        add     sum, x
+        ' Checksum loop, 2-instruction body, runs 'count' times:
+                tjz     count, #.done       ' REP with a count of 0 never ends
+                rep     #2, count
+                rdlong  x, ptra++
+                add     sum, x
+        .done
       - |
-        ' Copy loop — also 2 instructions, runs 'count' times:
-        rep     #2, count
-        rdlong  x, ptra++
-        wrlong  x, ptrb++
+        ' Copy loop, 2-instruction body, runs 'count' times:
+                tjz     count, #.done
+                rep     #2, count
+                rdlong  x, ptra++
+                wrlong  x, ptrb++
+        .done
     context: |
-      With an iteration count of 0 the body repeats indefinitely, so a count
-      that can be 0 is tested before the REP; a body count of 0 repeats nothing.
-      A branch within the body cancels the REP activity, and interrupts are
-      ignored during REP looping — see language/pasm2/rep.yaml. Not documented:
-      the timing of REP against DJNZ.
-    source: "Adapted from Parallax SPI Flash Programmer and Boot Loader v51, Programmer, 'Get number of bytes, add $400 zero bytes after download, verify checksum', which reads through the FIFO (rdfast, then rep #2,s with rflong v / add); context: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING (D[8:0] = 0 repeats nothing; D[8:0] > 0 with S[31:0] = 0 repeats indefinitely; REP in hub memory executes a hidden jump; a branch within the block cancels REP activity; interrupts are ignored during REP looping)"
+      With an iteration count of 0 the body repeats indefinitely, so check a
+      count that can be 0 before the REP; a body count of 0 repeats nothing.
+      An instruction with a ## operand counts as two in the body; REP @label
+      has the assembler count the block. A taken branch, CALL and RET included,
+      ends the REP. An interrupt event during the REP is held until the block ends, then
+      taken; a long or endless REP holds off every interrupt. Do not nest REP:
+      use DJNZ for the outer loop.
+    source: "Adapted from Parallax SPI Flash Programmer and Boot Loader v51, Programmer, 'Get number of bytes, add $400 zero bytes after download, verify checksum', which reads through the FIFO (rdfast, then rep #2,s with rflong v / add); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING (D[8:0] = 0 repeats nothing; D[8:0] > 0 with S[31:0] = 0 repeats indefinitely; REP in hub memory executes a hidden jump; a branch within the block cancels REP activity); EF-157 (interrupts held to the end of the block), EF-163 (taken branch), EF-121 and EF-162 (nested REP), EF-151 (clocks per pass)"
     related_instruction: language/pasm2/rep.yaml
 
 related:
   - language/pasm2/rep.yaml
   - language/pasm2/djnz.yaml
   - language/pasm2/djnf.yaml
+  - language/pasm2/tjz.yaml
   - code-examples/flash-loader-case-study.yaml

@@ -1,0 +1,9 @@
+# engineering/tools/validation/kb-compile-manifest/language/pasm2/setscp.yaml
+# ENH-03 compile manifest. LEGALITY ONLY: a pass proves pnut-ts accepts the block in the
+# context declared here, never that the code is correct (F-381, F-312).
+blocks:
+  - at: examples[0].code
+    fp: "461b77e5c25857aa"
+    compile: fragment
+    wrap: pasm2-dat
+    assumes: [x]

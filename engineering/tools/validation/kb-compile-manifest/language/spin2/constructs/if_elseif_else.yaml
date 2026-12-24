@@ -68,7 +68,7 @@ blocks:
     wrap: spin2-method
     assumes: [state, IDLE=con, check_for_start()->1/0, RUNNING=con, process_data()->1/0, ERROR=con, handle_error()->1/0, reset_system()->1/0]
   - at: common_patterns[2].code
-    fp: "753496193e44eccf"
+    fp: "3e8b8ee719d0e31d"
     compile: fragment
     wrap: spin2-method
     assumes: [ptr, use_pointer()->1/1, handle_null()->1/0]
@@ -83,7 +83,7 @@ blocks:
     wrap: spin2-method
     assumes: [mode, AUTO=con, sensor, threshold, alarm_active, trigger_alarm()->1/0]
   - at: special_features[0].example
-    fp: "d08c2dac2c575f41"
+    fp: "3b1a1a96e3883ea8"
     compile: program
   - at: special_features[1].example
     fp: "4fc7d3c2c7f6cb1e"
@@ -117,17 +117,17 @@ blocks:
     compile: not-code
     reason: "indentation contrast pair written with placeholder statements (`statement1`, `statement2`, `condition`): pseudo-code for a layout rule, nothing named is a real statement. (Its claim -- the over-indented `statement2` is 'not in IF block' -- is wrong; see observation O10)"
   - at: pitfalls[3].wrong
-    fp: "2d0780a3d346d28d"
+    fp: "b11b305889cabe52"
     compile: fragment
     wrap: spin2-method
-    assumes: [a, b, c, do_something()->1/0, do_other()->1/0, do_third()->1/0, do_fourth()->1/0]
+    assumes: [a, b, c, do_something()->1/0, do_other()->1/0, do_third()->1/0, do_fourth()->1/0, handle_non_positive_a()->1/0]
   - at: pitfalls[3].correct
-    fp: "7650576bd641daaa"
+    fp: "f71bf71155313ba6"
     compile: fragment
     wrap: spin2-method
-    assumes: [a, handle_non_positive_a()->1/0, b, handle_non_positive_b()->1/0, c, do_something()->1/0, do_other()->1/0]
+    assumes: [a, handle_non_positive_a()->1/0, b, c, do_third()->1/0, do_fourth()->1/0, do_something()->1/0, do_other()->1/0]
   - at: pitfalls[0].wrong
-    fp: "26b9e40989e8cc85"
+    fp: "99e05d50fd0c9cbd"
     compile: never
     wrap: spin2-method
     reason: "teaches the compile error: Spin2 comparison is == (a single = is not an operator in an expression), so IF x = 10 is rejected (Expected end of line)"

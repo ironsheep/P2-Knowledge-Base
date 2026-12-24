@@ -1,6 +1,6 @@
 instruction: WAITCT1
 syntax: WAITCT1 {WC|WZ|WCZ}
-no_setq_behavior: "With no preceding SETQ, no timeout is armed, so the event always satisfies the wait first: the effect then clears the flag it names (WC: C, WZ: Z, WCZ: both C and Z; each carries the same timeout result). Using this instruction with WCZ and no SETQ therefore clears C and Z in one instruction; the instruction still waits for its event (and clears the event flag), so C and Z are cleared once the event has occurred."
+no_setq_behavior: "With no preceding SETQ no timeout is armed: the instruction waits until the event flag is set, however long that takes, and WC, WZ or WCZ then writes 0 to the flag it names."
 source: "EF-020 (the no-SETQ flag clear, run on WAITSEx; same mechanism here, not run on WAITCT1; WAITCT1's CT timing: EF-081)"
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1101011 CZ0 000010001 000100100
@@ -11,7 +11,20 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
 timing:
   cycles: 2+
   type: variable
-description: Wait for CT1 event flag, then clear it. WAITCT1 waits for the counter 1 event to occur (unless the flag is already set), then clears the event flag (unless it's being set again by the event sensor) and resumes execution. Optionally, WAITCT1 can time-out if the counter 1 event doesn't occur soon enough, setting C and/or Z flags. To set the optional timeout, insert a SETQ (with a future System Counter target value) right before WAITCT1. With a SETQ timeout, the WC/WZ/WCZ effect reports the outcome (flags are set (1) if timeout occurred before the event, or cleared (0) if the event occurred first). Without a SETQ no timeout is armed and the effect clears the named flags. During wait, the pipeline is stalled; no instructions execute and no interrupts are processed until the wait ends. The CT1 event flag is set whenever the System Counter passes the value in the CT1 event trigger register (MSB of CT - CT1 is 0). The flag is cleared by ADDCT1, POLLCT1, WAITCT1, JCT1, or JNCT1 execution.
+description: >-
+  WAITCT1 waits until the CT1 event flag is set (it returns at once if the flag is
+  already set), then clears the flag (unless the event sensor is setting it again)
+  and resumes with the next instruction. While it waits, this cog executes no
+  instructions and takes no interrupts.
+  For a timeout, put SETQ right before WAITCT1 with the CT value at which to give up
+  (a future CT value, not a number of clocks to wait). With that SETQ and WC, WZ or
+  WCZ, the named flag is 1 if the timeout came first and 0 if the event came first.
+  The flag is set once CT reaches the target set by ADDCT1 (the MSB of CT minus CT1
+  is 0), and is cleared by ADDCT1, POLLCT1, WAITCT1, JCT1 and JNCT1. While CT is less
+  than 2^31 clocks past the target it is set again at once after such a clear: each
+  later WAITCT1 returns at once until ADDCT1 sets a new target, so a periodic loop
+  runs ADDCT1 once for each wait.
+  Set a target with ADDCT1 before waiting; the flag can read set at cog start.
 flags_affected:
   C: "With a prior SETQ and the WC or WCZ effect, 1 if the timeout came first, otherwise 0; with no SETQ the effect clears the flag"
   Z: "With a prior SETQ and the WZ or WCZ effect, 1 if the timeout came first, otherwise 0; with no SETQ the effect clears the flag"
@@ -23,6 +36,8 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (WAITxxx waits for the event flag and then clears it unless it is set again by the event sensor; a SETQ right before supplies a future CT target that ends the wait prematurely, and with WAITxxx WC, C is set if the timeout occurred before the event and otherwise cleared; POLLCT1 / WAITCT1 event flag: cleared on ADDCT1, set whenever CT passes the result of the ADDCT1 (MSB of CT minus CT1 is 0), also cleared on POLLCT1 / WAITCT1 / JCT1 / JNCT1), and instruction encoding listing (EEEE 1101011 CZ0 000010001 000100100 WAITCT1 {WC/WZ/WCZ})"
   - "EF-020 (SETQ plus WAITSEx releases on whichever of event and timeout comes first and reports it in C, and with no SETQ a WCZ wait clears C and Z; the ledger states the mechanism is shared by the wait family)"
   - "EF-081 (WAITCTn times exactly as in a current group, in the window and across its closing wrap)"
+  - "EF-383, EF-155 (the CT flag is a level: it stays set while CT is less than 2^31 clocks past the target)"
+  - "EF-287 (a never-used cog reads CT1 to CT3 set)"
 documentation_level: comprehensive
 examples: []
 syntax_variants:
@@ -33,8 +48,8 @@ group_membership:
   group_id: counter_event_waits
   group_file: language/pasm2/groups/counter_event_waits.yaml
   related:
-  - waitct2
-  - waitct3
+  - language/pasm2/waitct2.yaml
+  - language/pasm2/waitct3.yaml
 specifics:
   counter_number: 1
   event_flag: CT1
@@ -44,10 +59,10 @@ result: Waits for CT1 event, clears the flag, and resumes. With a prior SETQ and
 parameters:
 - WC, WZ, or WCZ are optional effects to update flags.
 related:
-- ADDCTx
-- POLLCTx
-- JCTx
-- JNCTx
+- language/pasm2/addct1.yaml
+- language/pasm2/pollct1.yaml
+- language/pasm2/jct1.yaml
+- language/pasm2/jnct1.yaml
 - architecture/event_system.yaml
 manual_extraction_date: '2025-01-19'
 oneliner: Wait for and clear CT1 event flag

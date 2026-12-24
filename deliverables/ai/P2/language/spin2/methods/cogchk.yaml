@@ -28,18 +28,25 @@ returns:
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 
 examples:
   - code: |
       VAR
-        LONG driver_cog
-        
-      PUB ensure_driver_running()
-        IF NOT COGCHK(driver_cog)
-          driver_cog := COGINIT(COGEXEC_NEW, @driver, 0)
-    description: "Restart driver if not running"
+        LONG driver_cog_plus_1      ' cog id + 1; 0 = not started (0 is a real cog id)
+
+      PUB ensure_driver_running() : ok | id
+        IF driver_cog_plus_1
+          IF COGCHK(driver_cog_plus_1 - 1)
+            RETURN TRUE
+        id := COGINIT(COGEXEC_NEW, @driver, 0)
+        IF id < 0                   ' no cog free
+          driver_cog_plus_1 := 0
+          RETURN FALSE
+        driver_cog_plus_1 := id + 1
+        ok := TRUE
+    description: "Start the driver if it is not running"
     
   - code: |
       PUB wait_for_cog_stop(n)
@@ -61,13 +68,13 @@ examples:
           IF NOT COGCHK(cog_num)
             RETURN
         RETURN -1  ' All cogs busy
-    description: "Find first available cog"
+    description: "Find the first stopped cog. Another cog can start it before you do: to start code, use COGEXEC_NEW, HUBEXEC_NEW or NEWCOG, which take a free cog in one step"
     
   - code: |
       PUB monitor_cog_health()
         REPEAT
           IF NOT COGCHK(critical_cog)
-            ' Critical cog crashed!
+            ' The critical cog is no longer running
             handle_error()
             restart_critical_cog()
           WAITMS(100)
@@ -105,7 +112,7 @@ notes:
 
 best_practices:
   - "Check before stopping to avoid unnecessary operations"
-  - "Verify startup success after COGINIT/COGSPIN"
+  - "Test the result of a free-cog start (COGINIT/COGSPIN) with < 0 before using it as a cog number: a failed result has $F in its low four bits, so COGCHK of it returns 0 forever"
   - "Monitor critical cogs periodically"
   - "Use for graceful shutdown sequences"
 
@@ -115,15 +122,22 @@ typical_patterns:
       IF COGCHK(n)
         COGSTOP(n)
     
-  - pattern: "Wait for startup"
+  - pattern: "Check the start"
     code: |
       cog := COGINIT(COGEXEC_NEW, @code, 0)
-      REPEAT UNTIL COGCHK(cog)
-    
+      IF cog < 0
+        ' no cog was free: nothing was started
+
   - pattern: "Restart on failure"
     code: |
+      ' driver_cog holds the cog id of a successful start
       IF NOT COGCHK(driver_cog)
         driver_cog := restart_driver()
+
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (COGCHK returns -1 if running or 0; COGINIT/COGSPIN return -1 if no cog free)"
+  - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2: cogid x wc then muxc x,_FFFFFFFF; a failed start is returned as $8000_000F)"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 see_also:
   - "language/spin2/methods/cogid.yaml"

@@ -3,16 +3,14 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: usage_notes
-    fp: "4efb618581fe69b0"
+    fp: "2b25198c9d5b1851"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
-    fp: "956e76dc0ae85bf7"
+    fp: "79761f40c4409c86"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [ptr, string_addr, char, process_char]
   - at: examples[1].code
-    fp: "db5ab1ce8bda8417"
+    fp: "58a5754e870fc840"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [input_char, output_char]

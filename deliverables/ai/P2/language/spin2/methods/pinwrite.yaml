@@ -10,7 +10,8 @@ description: |
   Drive specified pin(s) with data pattern.
   Sets the direction bit(s) to output (DIR=1) and writes the data pattern to the pins (OUT=data).
   When multiple pins are specified, the data is written to them in parallel.
-  Lower bits of data correspond to lower-numbered pins in the field.
+  Bit 0 of the data goes to the field's base pin, bit 1 to the next pin, and so on; a
+  field that wraps within its 32-pin block continues at the block's lowest pin.
 
 syntax: "PINWRITE(PinField, Data)"
 
@@ -29,25 +30,26 @@ parameters:
       -1 is all ones: base pin 63 with 31 additional pins, which wraps within the
       upper port and therefore means P32..P63. PINWRITE(-1) acts on half the chip.
       The -1-as-no-pin idiom is near-universal in driver code, so a pin held in a
-      variable is tested before use: `if pin >= 0`. Note the guard itself must be a
+      variable is checked before use: `if pin >= 0`. Note the guard itself must be a
       SIGNED compare - see language/spin2/operators/op_gteq.yaml.
   - name: "Data"
     type: "long"
     description: |
       Data to write to the pins:
-      - For single pin: 0 = low, non-zero = high
+      - For a single pin only bit 0 is used: 1 = high, 0 = low (a data value of 2 drives low)
       - For multiple pins: Each bit maps to a pin
-      - Bit 0 of data → lowest pin in field
-      - Bit n of data → nth pin in field
+      - Bit 0 of data → base pin of the field
+      - Bit n of data → base pin + n, wrapping within the 32-pin block
 
 returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Method-call clock count: not documented.
-  underlying_pasm: "OUTNOT or DRVH/DRVL"
-  underlying_pasm_timing: "2 clocks (fixed; same in cogexec/lutexec/hubexec — pin instructions have no execution-mode distinction per per-instruction YAMLs)"
-  pin_propagation: "+3 clocks after instruction completes before output pin physically transitions (per language/pasm2/drvh.yaml pin_output_latency)"
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+  underlying_pasm: "MUXQ on OUTA or OUTB, then DIRH"
+  pin_propagation: "+3 clocks after instruction completes before output pin physically transitions"
+
+source: "timing.pin_propagation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING; data-to-pin mapping and underlying instructions: Parallax Spin2 interpreter v55 (pinwrite_); smart pin note: Silicon Documentation, SMART PINS; timing.execution_model: hub RAM slice access and interpreter v55"
 
 examples:
   - code: "PINWRITE(56, 1)"
@@ -60,7 +62,7 @@ examples:
     description: "Write alternating pattern to pins 0-7"
     
   - code: "PINWRITE(7..0, $FF)"
-    description: "Write all high to pins 0-7 (reversed range)"
+    description: "Write all high to pins 0-7 (ranges are written Top..Bottom)"
     
   - code: |
       VAR
@@ -81,8 +83,8 @@ examples:
     description: "Write multi-bit value to pin group"
 
 underlying_pasm:
-  instructions: ["DIRH/DIRL", "OUTH/OUTL"]
-  description: "Sets direction bits and output bits based on data"
+  instructions: ["MUXQ", "DIRH"]
+  description: "Writes the data into the field's bits of OUTA or OUTB, then sets the field's direction bits"
   
 common_uses:
   - "Parallel data output"
@@ -100,13 +102,12 @@ related_methods:
 
 notes:
   - "All specified pins become outputs"
-  - "Overrides any smart pin modes on the pins"
+  - "On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; %TT in WRPIN does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored"
   - "Data is masked to the number of pins in field"
   - "Unspecified bits in data are ignored"
   - "Atomic operation - all pins change simultaneously"
-  - "Pin field order matters for multi-pin operations"
-
 see_also:
+  - "language/pasm2/muxq.yaml"
   - "language/spin2/methods/pinread.yaml"
   - "language/spin2/methods/pinhigh.yaml"
   - "language/spin2/methods/pinlow.yaml"

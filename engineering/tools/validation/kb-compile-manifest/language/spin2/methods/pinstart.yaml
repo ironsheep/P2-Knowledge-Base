@@ -11,7 +11,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[2].code
-    fp: "f53e8aeb1addf3dd"
+    fp: "b189c51aa28e508f"
     compile: fragment
     wrap: spin2-method
   - at: examples[3].code
@@ -42,6 +42,6 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: output_enable_note
-    fp: "85120049aaefef04"
+    fp: "c11aef4a411493e0"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

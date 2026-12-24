@@ -24,6 +24,8 @@ aliases:
   - _AUTOCLK
   - _CLKMODE
   - _clkmode
+  - clkmode_
+  - clkfreq_
   # System configuration
   - DOWNLOAD_BAUD
   # Debug serial configuration
@@ -51,24 +53,16 @@ aliases:
 
 # Clock Configuration Constants
 # Source: Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the symbol combinations and their effect)
-#
-# READ THE `range:` FIELDS AS COMPILER LIMITS, NOT SILICON LIMITS. Every range in
-# this block is what pnut-ts ACCEPTS; the P2's own limits are lower in all three
-# cases and are stated beside each one, cited to the datasheet. A value the
-# compiler accepts can still be past what the silicon is rated for -- it compiles
-# clean and says nothing. The silicon figures live in full, with the whole AC
-# table, in architecture/clock_system.yaml.
 clock_configuration:
   _CLKFREQ:
     description: |
-      Desired system clock frequency in Hz. The compiler calculates PLL settings
-      to achieve this frequency. If used alone, assumes 20 MHz crystal input.
-    range: "3,333,333 Hz to 500,000,000 Hz -- COMPILER ACCEPTANCE RANGE (pnut-ts), not a silicon rating"
-    silicon_limit: "The P2 Datasheet rates the PLL at 3.33 MHz min, 180 MHz typical, 320 MHz MAXIMUM, with the note that nominal PLL frequency is 180 MHz at up to 105 degC. The Parallax Propeller 2 Documentation adds that for fastest overclocking the PLL can be pushed to 350 MHz using the 'VCO / 1' mode, %PPPP = 15. So the compiler will accept a _clkfreq 180 MHz above the datasheet maximum and 150 MHz above the documented overclock ceiling."
-    source: "silicon_limit: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (PLL 3.33 MHz min, 180 MHz typical, 320 MHz maximum; nominal PLL frequency 180 MHz at up to 105 degC), p.48; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (350 MHz overclock, VCO / 1 mode, %PPPP = 15); the compiler acceptance range is pnut-ts behaviour that no Parallax publication states"
+      Desired system clock frequency in Hz. The compiler computes the PLL setting
+      that achieves it, within _errfreq. Alone, it assumes a 20 MHz crystal.
+    silicon_limit: "The PLL is rated 3.33 MHz minimum and 320 MHz maximum; nominal PLL frequency is 180 MHz at up to 105 degC. Keep _clkfreq within the rating: a figure that compiles is not thereby rated."
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup"
     example: "CON _clkfreq = 200_000_000  ' 200 MHz using PLL"
     notes:
-      - "Used by timing functions (WAITMS, WAITUS, WAITX)"
+      - "WAITMS() and WAITUS() scale by the hub variable clkfreq, which starts at the compiled frequency; PASM WAITX counts clocks"
       - "If only _clkfreq specified, compiler assumes 20 MHz crystal"
       - "Combine with _xtlfreq or _xinfreq for non-20MHz input sources"
     behavior:
@@ -81,9 +75,8 @@ clock_configuration:
       External crystal oscillator frequency in Hz. Use when your crystal is not
       the default 20 MHz. Can be used alone (direct crystal, no PLL) or with
       _clkfreq (crystal + PLL multiplication).
-    range: "1 MHz to 60 MHz typical -- COMPILER ACCEPTANCE RANGE (pnut-ts), not a silicon rating"
-    silicon_limit: "The P2 Datasheet rates a crystal between XI and XO at 1 MHz min to 50 MHz MAXIMUM. The compiler accepts 10 MHz beyond that."
-    source: "silicon_limit: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (Crystal between XI and XO, 1 MHz min, 50 MHz max), p.48"
+    silicon_limit: "A crystal between XI and XO is rated 1 MHz minimum to 50 MHz maximum."
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the 16 MHz loading-capacitor note)"
     example: "CON _xtlfreq = 25_000_000  ' 25 MHz crystal"
     notes:
       - "Crystals >= 16 MHz use 15pF internal loading capacitors"
@@ -95,9 +88,8 @@ clock_configuration:
     description: |
       External clock input frequency in Hz. Use when driving XI pin from an
       external oscillator or clock source instead of a crystal.
-    range: "250 kHz to 500 MHz -- COMPILER ACCEPTANCE RANGE (pnut-ts), not a silicon rating"
-    silicon_limit: "The P2 Datasheet rates direct drive into XI at DC to 200 MHz MAXIMUM. The compiler accepts 300 MHz beyond that."
-    source: "silicon_limit: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (Direct drive into XI, DC to 200 MHz), p.48"
+    silicon_limit: "Direct drive into XI is rated DC to 200 MHz maximum."
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
     example: "CON _xinfreq = 10_000_000  ' 10 MHz external clock"
     notes:
       - "For external oscillator modules or shared clock sources"
@@ -113,23 +105,28 @@ clock_configuration:
       Allowable PLL frequency error in Hz. The compiler iterates through PLL
       configurations to find the closest match within this error budget.
     default: "1,000,000 Hz (1 MHz)"
-    example: "CON _errfreq = 500_000  ' Allow only 0.5 MHz error"
+    example: |
+      CON
+        _clkfreq = 180_000_000
+        _errfreq = 500_000     ' Allow only 0.5 MHz error
     notes:
+      - "Has an effect only together with _clkfreq"
       - "Tighter tolerance may fail if no valid PLL configuration exists"
       - "Relax tolerance for unusual target frequencies"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (_errfreq); CP-079 (a lone _errfreq changes nothing)"
 
   _RCFAST:
     description: |
-      Use internal RCFAST oscillator (~20 MHz). No external crystal required.
-      Frequency varies with temperature (plus/minus 10 percent).
-    value: "TRUE"
-    example: "CON _rcfast = TRUE"
+      Use internal RCFAST oscillator. No external crystal required. It is rated
+      20 to 30 MHz, about 24 MHz typical; the compiled clkfreq_ is 20_000_000.
+    example: "CON _rcfast"
     notes:
-      - "Overrides other clock settings"
+      - "Declare it alone: not together with _clkfreq, _xtlfreq, _xinfreq or _rcslow"
+      - "PNut-TS: defining the symbol selects RCFAST whatever value it is given, 0 included"
       - "Minimal external components"
       - "Not suitable for precise timing requirements"
       - "Cannot be used in a DEBUG (-d) build: the debugger needs a clock of at least 10 MHz derived from a crystal or an external input"
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (to use the debugger, at least a 10 MHz clock derived from a crystal or external input; RCFAST and RCSLOW cannot be used)"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (to use the debugger, at least a 10 MHz clock derived from a crystal or external input; RCFAST and RCSLOW cannot be used) and Clock Setup (the clock-symbol combinations); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCFAST 20 / 24 / 30 MHz), p.48; CP-029 (clock-setup forms); CP-079 (_rcfast = 0 still counts as defined)"
     use_cases:
       - "Crystal accuracy not required"
       - "Minimal BOM cost"
@@ -137,34 +134,43 @@ clock_configuration:
 
   _RCSLOW:
     description: |
-      Use internal RCSLOW oscillator (~20 kHz). Extremely low power operation.
-      Frequency varies significantly with temperature (plus/minus 50 percent).
-    value: "TRUE"
-    example: "CON _rcslow = TRUE"
+      Use internal RCSLOW oscillator. Extremely low power operation. It is rated
+      12 to 30 kHz, about 20 kHz typical; the compiled clkfreq_ is 20_000.
+    example: "CON _rcslow"
     notes:
-      - "Overrides other clock settings"
+      - "Declare it alone: not together with _clkfreq, _xtlfreq, _xinfreq or _rcfast"
+      - "PNut-TS: defining the symbol selects RCSLOW whatever value it is given, 0 included"
       - "Ultra-low power consumption"
       - "Timing accuracy not critical"
       - "Cannot be used in a DEBUG (-d) build: the debugger needs a clock of at least 10 MHz derived from a crystal or an external input"
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (to use the debugger, at least a 10 MHz clock derived from a crystal or external input; RCFAST and RCSLOW cannot be used)"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (to use the debugger, at least a 10 MHz clock derived from a crystal or external input; RCFAST and RCSLOW cannot be used) and Clock Setup; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCSLOW 12 / 20 / 30 kHz), p.48; CP-079 (_rcslow = 0 still selects RCSLOW)"
     use_cases:
       - "Sleep modes"
       - "RTC applications"
       - "Ultra-low power standby"
 
-  _CLKMODE:
+  compiled_constants:
     description: |
-      Clock mode configuration value (32-bit). Usually calculated automatically
-      by the compiler based on _clkfreq and related settings.
-    notes:
-      - "Rarely specified directly - let compiler calculate"
-      - "Contains PLL dividers, multipliers, and source selection"
+      There is no _clkmode setting symbol: from the symbols above the compiler
+      defines two constants, clkmode_ (the HUBSET value) and clkfreq_ (the
+      frequency in Hz). Read them; do not declare them. A Spin2 program starts
+      with the hub variables clkmode and clkfreq set from them. PNut-TS compiles
+      a CON named _clkmode, and it has no effect.
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (clkmode_, clkfreq_, clkmode, clkfreq); CP-079 (a CON _clkmode changes nothing)"
+
+  _AUTOCLK:
+    description: |
+      PASM-only programs that use a clock other than RCFAST get a 16-long
+      clock-setter program prepended. CON _AUTOCLK = 0 stops that: the code then
+      starts on RCFAST and must set the clock itself (ASMCLK can).
+    example: "CON _AUTOCLK = 0"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (ASMCLK; _AUTOCLK)"
 
 clock_configuration_rules:
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the allowed combinations of clock-setup symbols and their effect). The rules below restate that table as compiler behaviour; rules 1 and 5 go beyond it and are pnut-ts behaviour that no Parallax publication states. The silicon frequency limits are the P2 Datasheet's and are stated on the individual symbols above."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the allowed combinations of clock-setup symbols and their effect; files below the top-level file do not inherit its clkmode_ and clkfreq_); CP-029"
   rule_1:
-    description: "Only ONE clock configuration per program"
-    note: "Define clock constants in top-level object's CON block only"
+    description: "Declare the clock symbols in the top-level file"
+    note: "A child object's clkmode_ and clkfreq_ may differ from the top file's: they do not inherit them. Code that needs the running frequency reads the variable clkfreq"
 
   rule_2:
     description: "_clkfreq alone assumes 20 MHz crystal input"
@@ -179,13 +185,17 @@ clock_configuration_rules:
     example: |
       _xtlfreq = 25_000_000
       _clkfreq = 250_000_000  ' PLL: 25 MHz -> 250 MHz
+    note: "Declare one of _xtlfreq and _xinfreq, never both: PNut-TS rejects the build"
 
   rule_5:
-    description: "_rcfast and _rcslow override all other clock settings"
-    note: "Internal oscillators ignore crystal/PLL configuration"
+    description: "_rcfast and _rcslow stand alone"
+    note: "Combining one with _clkfreq, _xtlfreq or _xinfreq does not override anything; PNut-TS rejects the build: 'Conflicting or deficient _CLKFREQ/_XTLFREQ/_XINFREQ/_RCFAST/_RCSLOW symbols found'"
+
+  rule_6:
+    description: "With no clock symbol, a build without DEBUG runs on RCFAST and a DEBUG build selects the 20 MHz crystal"
 
 clock_configuration_examples:
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the allowed combinations of clock-setup symbols and their effect). The silicon frequency limits are the P2 Datasheet's and are stated on the individual symbols above."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the allowed combinations of clock-setup symbols and their effect); CP-029"
   common_200mhz:
     description: "Most common: 200 MHz with default 20 MHz crystal"
     code: |
@@ -209,16 +219,16 @@ clock_configuration_examples:
     description: "Battery-powered without external crystal"
     code: |
       CON
-        _rcfast = TRUE  ' ~20 MHz internal
+        _rcfast         ' internal fast oscillator
 
   ultra_low_power:
     description: "Ultra-low power sleep mode"
     code: |
       CON
-        _rcslow = TRUE  ' ~20 kHz internal
+        _rcslow         ' ~20 kHz internal
 
 clock_anti_patterns:
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the allowed combinations of clock-setup symbols; compilation fails if _clkfreq +/- _errfreq is unachievable). The silicon frequency limits are the P2 Datasheet's and are stated on the individual symbols above."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the allowed combinations of clock-setup symbols)"
   conflicting_sources:
     wrong: |
       CON
@@ -235,18 +245,6 @@ clock_anti_patterns:
       CON
         _xtlfreq = 25_000_000   ' Specify actual crystal
         _clkfreq = 200_000_000
-
-  unrealistic_error:
-    wrong: |
-      CON
-        _xtlfreq = 12_000_000
-        _clkfreq = 333_333_333
-        _errfreq = 1  ' Unrealistic 1 Hz tolerance
-    correct: |
-      CON
-        _xtlfreq = 12_000_000
-        _clkfreq = 336_000_000  ' Achievable frequency
-        _errfreq = 1_000_000    ' Reasonable tolerance
 
 # System Configuration Symbols (non-clock)
 system_configuration:
@@ -295,8 +293,8 @@ debug_architecture:
       These constants configure automatic breakpoints for single-step debugging.
       They tell the debugger to break execution at specific points.
     symbols:
-      - "DEBUG_MAIN - Break at program start"
-      - "DEBUG_COGINIT - Break when any cog is initialized"
+      - "DEBUG_MAIN - each cog's PASM-level debugger starts at its COGINIT, ready to single-step main code"
+      - "DEBUG_COGINIT - each cog's PASM-level debugger starts when a COGINIT occurs"
 
 debug_serial:
   DEBUG_BAUD:
@@ -315,8 +313,9 @@ debug_serial:
     default: "63"
     
   DEBUG_PIN:
-    description: Legacy/shorthand for DEBUG_PIN_TX when RX not needed
+    description: Another name for DEBUG_PIN_TX (PNut-TS builds the same binary from either)
     default: "62"
+    source: "CP-075"
 
 debug_output_control:
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, Symbols you can define to modify DEBUG behavior (DEBUG_TIMESTAMP: \"each DEBUG message will be time-stamped with the 64-bit CT value\"; DEBUG_MASK: a 32-bit mask gating individual DEBUG statements via DEBUG[bit]). The 64-bit CT is the system counter of Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Design Status. DEBUG_TIMESTAMP caveat: Parallax Spin2 debugger v51 (GETCT in the sending cog's debug interrupt); EF-068; EF-083. No {Spin2_v##} directive needed for DEBUG_MASK and debug[N](): CP-025. DEBUG_COGS image: CP-018; a cog whose bit is clear: Parallax Spin2 Language Documentation v55, DEBUG_COGS."
@@ -350,7 +349,7 @@ debug_output_control:
       - "Mask of $FFFF_FFFF enables all 32 channels"
     
   DEBUG_DELAY:
-    description: Startup delay in milliseconds before DEBUG messages begin
+    description: Delay in milliseconds before your application runs and begins transmitting DEBUG messages
     default: "0"
     example: "CON DEBUG_DELAY = 500  ' Wait 500ms"
     
@@ -401,9 +400,10 @@ debug_debugger_control:
       debug mechanism; setting it opts the cog into an interrupt, not just into output.
       THE DEFAULT IS ALL EIGHT COGS, so a program that never chose gets the interrupt in
       every cog it starts - including a cog running timing-critical work.
-      Restrict it to the reporting cog when measuring anything: see
-      architecture/streamer/pin-capture.yaml `measurement_hygiene`, where leaving it at
-      the default corrupted streamer accumulators by 1,000,000-7,000,000.
+      When measuring anything, clear the measuring cog's bit: a measurement by a
+      debug-enabled cog can be corrupted (a BRK or debug() inside a streamer read
+      window holds the read past the end of the burst). See
+      architecture/streamer/pin-capture.yaml `measurement_hygiene`.
       A child object compiled with DEBUG_MASK = 0 is NOT removed from the debug
       mechanism by that - DEBUG_MASK is a compile-time code mask, DEBUG_COGS is the
       runtime interrupt enable. They are different questions.
@@ -496,7 +496,6 @@ usage_examples:
       
   debugger_control: |
     CON
-      DEBUG_COGINIT = 1        ' Auto-debug new cogs
       DEBUG_COGS = %00000011   ' Only cogs 0 and 1
       
     PUB main()
@@ -509,30 +508,8 @@ usage_examples:
       DEBUG_WIDTH = 800
       DEBUG_HEIGHT = 600
 
-# Compiler error messages for debug configuration
-debug_error_messages:
-  - error: "DEBUG_DISABLE can only be defined as an integer constant"
-    cause: "Non-integer value used for DEBUG_DISABLE"
-  - error: "DEBUG_MASK can only be defined as an integer constant"
-    cause: "Non-integer value used for DEBUG_MASK"
-  - error: "DEBUG_COGS can only be defined as an integer constant"
-    cause: "Non-integer value used for DEBUG_COGS"
-  - error: "DEBUG_DELAY can only be defined as an integer constant"
-    cause: "Non-integer value used for DEBUG_DELAY"
-  - error: "DEBUG_PIN can only be defined as an integer constant"
-    cause: "Non-integer value used for DEBUG_PIN"
-  - error: "DEBUG_PIN_TX can only be defined as an integer constant"
-    cause: "Non-integer value used for DEBUG_PIN_TX"
-  - error: "DEBUG_PIN_RX can only be defined as an integer constant"
-    cause: "Non-integer value used for DEBUG_PIN_RX"
-  - error: "DEBUG_BAUD can only be defined as an integer constant"
-    cause: "Non-integer value used for DEBUG_BAUD"
-  - error: "DEBUG mask bit-number must be 0..31"
-    cause: "Channel number outside valid range in debug[N]()"
-  - error: "DEBUG_MASK symbol must be defined for DEBUG[0..31] usage"
-    cause: "Using debug[N]() without defining DEBUG_MASK constant"
-
 notes:
+  - "DEBUG symbols take integer constants; debug[N]() takes N = 0..31 and needs DEBUG_MASK defined"
   - "These symbols must be defined in the CON block"
   - "They affect compile-time and runtime behavior"
   - "Undefined symbols use their defaults"

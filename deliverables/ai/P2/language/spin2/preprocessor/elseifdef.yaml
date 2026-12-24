@@ -6,7 +6,7 @@ minimum_version: "v48"
 
 description: |
   Provides an else-if branch in a conditional compilation block that is compiled 
-  when the preceding condition was false AND the specified symbol IS defined.
+  when all preceding conditions were false AND the specified symbol IS defined.
   Allows chaining multiple conditions without deep nesting. Must appear between 
   #IFDEF/#IFNDEF and #ENDIF.
   Available in PNut/pnut-ts v48 and later compilers. No version directive required.
@@ -36,22 +36,17 @@ parameters:
 
 examples:
   - code: |
-      ' Platform selection - no version directive needed
-      #IFDEF TARGET_P2_EDGE
-          #DEFINE FLASH_SIZE  $800000
-          #DEFINE RAM_SIZE    $80000
-      #ELSEIFDEF TARGET_P2_EVAL
-          #DEFINE FLASH_SIZE  $200000
-          #DEFINE RAM_SIZE    $80000
-      #ELSEIFDEF TARGET_P2_CUSTOM
-          #DEFINE FLASH_SIZE  CUSTOM_FLASH
-          #DEFINE RAM_SIZE    CUSTOM_RAM
+      ' Board selection - no version directive needed
+      #IFDEF BOARD_EDGE_32MB
+      CON LED_PIN = 38              ' P2-EC32MB: LEDs on P38 and P39
+      #ELSEIFDEF BOARD_EDGE
+      CON LED_PIN = 56              ' P2-EC: LEDs on P56 and P57
+      #ELSEIFDEF BOARD_EVAL
+      CON LED_PIN = 56              ' P2 Eval Board: LEDs on P56 to P63
       #ELSE
-          ' Default: P2 chip only
-          #DEFINE FLASH_SIZE  0
-          #DEFINE RAM_SIZE    $80000
+      CON LED_PIN = 16              ' your own board
       #ENDIF
-    description: "Multi-platform configuration selection"
+    description: "Board selection: each branch sets the same constant"
     
   - code: |
       ' Communication protocol selection
@@ -73,19 +68,19 @@ examples:
   - code: |
       ' Debug level configuration
       #IFDEF LOG_LEVEL_VERBOSE
-          #DEFINE LOG_DEBUG   1
-          #DEFINE LOG_INFO    1
-          #DEFINE LOG_WARN    1
-          #DEFINE LOG_ERROR   1
+          #DEFINE LOG_DEBUG
+          #DEFINE LOG_INFO
+          #DEFINE LOG_WARN
+          #DEFINE LOG_ERROR
       #ELSEIFDEF LOG_LEVEL_INFO
-          #DEFINE LOG_INFO    1
-          #DEFINE LOG_WARN    1
-          #DEFINE LOG_ERROR   1
+          #DEFINE LOG_INFO
+          #DEFINE LOG_WARN
+          #DEFINE LOG_ERROR
       #ELSEIFDEF LOG_LEVEL_WARN
-          #DEFINE LOG_WARN    1
-          #DEFINE LOG_ERROR   1
+          #DEFINE LOG_WARN
+          #DEFINE LOG_ERROR
       #ELSEIFDEF LOG_LEVEL_ERROR
-          #DEFINE LOG_ERROR   1
+          #DEFINE LOG_ERROR
       #ELSE
           ' Silent mode - no logging
       #ENDIF
@@ -116,18 +111,20 @@ notes:
   - "Multiple #ELSEIFDEF directives can be chained"
   - "Only the first matching branch is compiled"
   - "Reduces nesting depth compared to nested #IFDEF blocks"
-  - "PNut's 8-level maximum nesting depth applies to the outer block; PNut-TS has no such cap"
+  - "PNut allows up to 8 levels of #IFDEF/#IFNDEF nesting; PNut-TS has no such cap"
 
 related:
-  - ifdef
-  - ifndef
-  - elseifndef
-  - else
-  - endif
+  - language/spin2/preprocessor/ifdef.yaml
+  - language/spin2/preprocessor/ifndef.yaml
+  - language/spin2/preprocessor/elseifndef.yaml
+  - language/spin2/preprocessor/else.yaml
+  - language/spin2/preprocessor/endif.yaml
 
 see_also:
   - "Preprocessor system"
   - "Conditional compilation"
   - "Multi-way selection"
+
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives, 8 levels); CP-065 and the PNut-TS v1.55.13 Preprocessor page (order of branches, nesting); LED pins: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, pp.6-7; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, pp.6-7; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, pp.15-16"
 
 oneliner: "Else-if branch when preprocessor symbol IS defined (v48+)"

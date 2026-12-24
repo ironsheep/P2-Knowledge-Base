@@ -6,12 +6,8 @@ blocks:
     fp: "95e8dc446ef1c540"
     compile: program
   - at: examples[1].code
-    fp: "a3dee41f3ad5b462"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [BasePin=con]
+    fp: "fdc4c520d4431763"
+    compile: program
   - at: examples[2].code
-    fp: "8432e2fee0d0232d"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [speed, BasePin=con]
+    fp: "c3527840164dd28b"
+    compile: program

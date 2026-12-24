@@ -17,144 +17,98 @@ aliases:
   - "VAR ledger split across instances"
   - "each instance has its own counter"
 
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Program Structure (each object instance gets its own set of variables; each instance has its own VAR memory) and VAR Blocks (each instance of an object gets its own set of variables); CP-019 (the .map image count is the same whether a child keeps its ledger in VAR or DAT); CP-024 (identical declarations share one image and one DAT; an override that changes the bytes forks a second image with its own DAT; an override applied identically to both siblings does not)"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Program Structure and VAR Blocks (each instance of an object gets its own set of variables); Object Parameter Overrides; CP-019 (the .map image count is the same whether a child keeps its ledger in VAR or DAT); CP-024 (identical declarations share one image and one DAT; an override that changes the bytes forks a second image with its own DAT; an override applied identically to both siblings does not); CP-070 (| TAG = TAG is refused); CP-072 (unused constant, default value, loop bound, forwarded cascade); CP-074 (last VAR array, identical files, undeclared override name); CP-076 (files differing only in comments)"
 
 description: |
-  How pnut-ts decides whether two OBJ instantiations of the same source file share one
-  DAT region or get independent ones — the mechanism behind the "DAT singleton" idiom AND
-  behind a silent corruption trap when forking N identical shared buses from one driver file.
+  Whether two OBJ declarations of the same source file share one DAT region or get
+  independent ones, under PNut-TS. This is what the "DAT singleton" idiom rests on,
+  and what goes wrong silently when N copies of one bus driver are wanted.
 
-  THE RULE: pnut-ts de-duplicates object images by COMPILED-IMAGE CONTENT,
-  not by OBJ override-set identity.
-    - Same source, byte-identical image                  -> ONE shared image, ONE shared DAT (singleton).
-    - Same source, an override that CHANGES the bytes     -> distinct images, INDEPENDENT DAT.
-    - Same source, an override that does NOT change bytes -> silently merged back to one shared DAT.
+  THE RULE: PNut-TS shares object images by COMPILED CONTENT, not by how the OBJ
+  lines are written.
+    - Same source, identical compiled bytes               -> ONE image, ONE DAT (singleton).
+    - Same source, an override that CHANGES the bytes     -> separate images, SEPARATE DAT.
+    - Same source, an override that does NOT change them  -> silently merged into one DAT.
+  Files that compile to the same bytes share too: copying the file under another
+  name, even with different comments, does not force a fork.
 
-  DAT is shared per compiled image; VAR is per instance. So "one file -> one DAT region"
-  holds only while the image is unique. A CON override forks a per-instance DAT region IF
-  AND ONLY IF it changes the image bytes.
+  DAT is shared by the instances built from one image; VAR is per instance.
 
 singleton_rule:
   rule: |
-    An object is a singleton when EVERY declaration of it in the program resolves to
-    the same EFFECTIVE override set. The number of declarations is irrelevant: ten
-    collapse to one instance if their effective overrides match.
+    Keep an object a singleton by giving EVERY declaration of it in the program the
+    same EFFECTIVE override set. The number of declarations does not matter.
   effective_means: |
-    Resolved through the forwarding constants, not read off the OBJ line. Two sites
-    can spell their overrides differently and still be identical — one may name a CON
-    explicitly at its default value while the other omits it. Example: a direct
-    `| MAX_B = 6` and a tier forwarding `| MAX_A = MID_A, MAX_B = MID_B` produce ONE
-    shared image, because the resolved values matched.
+    Compare the resolved values, following forwarding constants, not the text of the
+    OBJ lines: naming a CON at its default value is the same as omitting it, and
+    `| MAX_B = 6` matches a tier that forwards `| MAX_B = MID_B` with MID_B = 6.
   why_state_it_this_way: |
-    Identical overrides is the SUFFICIENT, source-checkable condition, and it is the
-    one to apply. The underlying mechanism is image-byte identity (see description),
-    but reasoning "my overrides differ yet I believe the bytes match" is exactly what
-    produces the accidental second instance. Check the override sets; do not predict
-    the bytes.
-  dat_versus_var: |
-    DAT is shared by the instances built from one image; VAR is per instance.
+    Identical effective overrides is a condition you can check in the source. Do not
+    declare differing overrides and count on the bytes coming out the same.
   which_cons_matter: |
-    Only an override that CHANGES THE IMAGE BYTES can fork an object — in practice,
-    any CON that sizes a DAT array. A CON affecting only runtime values (a loop bound,
-    a timeout) is safe to override on one branch alone. The two look identical in an
-    OBJ line and only one of them can split your object in half.
+    An override that changes the compiled bytes forks the object: a DAT array size
+    does, and so does a value used only at run time, such as a loop bound, a timeout
+    or an addend in a method. Do not override such a constant on one declaration alone
+    when the object must stay a singleton.
 
 forking_a_dat_region:
   to_force_a_fork: |
-    Seed a DAT long from the overridable CON so the image genuinely differs per override:
+    When you want independent copies, seed a DAT long from an overridable CON so
+    each value compiles to different bytes:
       CON  BUS_TAG = -1            ' parent overrides:  child : "drv" | BUS_TAG = n
-      DAT  tag  LONG  BUS_TAG      ' SEEDED -> image bytes differ -> independent DAT
+      DAT  tag  LONG  BUS_TAG      ' seeded: different values -> independent DAT
   the_silent_trap: |
-    WANTED TWO, GOT ONE. An override declared but never referenced (or that otherwise
-    leaves the bytes identical) does NOT fork — the two "independent" buses silently
-    collapse onto one shared DAT, a corruption that mimics flaky hardware with NO
-    compiler error. The seed line is load-bearing; comment it with WHY it exists.
+    WANTED TWO, GOT ONE. Differing overrides that leave the bytes identical (a
+    constant the object never uses, or one that only sizes its last VAR array) share
+    one DAT, with no compiler message. The seed line is load-bearing; comment it with
+    why it exists.
   the_other_silent_trap: |
-    WANTED ONE, GOT TWO — the mirror, and the more dangerous of the pair when the
-    object owns hardware. An override applied to one declaration of an object and not
-    to another in the same program FORKS what was meant to be a singleton: two images,
-    two DAT regions, two cog_ids, two sets of state, no diagnostic. If the object owns
-    a bus, both instances drive it. That is not a degraded mode, it is an invalid
-    program.
+    WANTED ONE, GOT TWO. An override given to one declaration and not another forks
+    what was meant to be a singleton: two DAT regions and two sets of state, with no
+    compiler message. If the object owns hardware, both copies drive it.
       OBJ  a : "drv" | MAX_B = 6
-           b : "drv"                 ' <- forgot it here: two images, silently
-    Result: 3 images with none shared, against 2 images with the driver's shared
-    when both declarations carry the override -- and more Code/DAT bytes, for that
-    one omission.
+           b : "drv"                 ' <- forgot it here: two images
 
 cascade_through_tiers:
   description: |
-    A single top-level override forks an entire DAT-bearing chain if each tier seeds its
-    own DAT from its own override AND forwards that value into the child's override.
+    To give each top-level declaration its own copy of a whole object chain, every
+    tier declares its own constant, seeds its own DAT long from it, and forwards it
+    into the child's override.
   pattern: |
-    ' mid tier — overridable, seeds itself, forwards to the leaf:
+    ' mid tier - overridable, seeds itself, forwards to the leaf:
     CON  MID_TAG = -1
     OBJ  leaf : "casc_leaf" | LEAF_TAG = MID_TAG   ' distinct names: child <- this tier
-    DAT  mtag  LONG  MID_TAG                        ' seed so THIS tier forks too
-    ' top — one override cascades through every tier below:
+    DAT  mtag  LONG  MID_TAG                        ' seed so THIS tier differs too
+    ' top - one override reaches every tier below:
     OBJ  a : "casc_mid" | MID_TAG = 1
          b : "casc_mid" | MID_TAG = 2
   completeness_rule: |
-    EVERY CON that sizes a DAT array needs its OWN forwarding constant at EVERY tier,
-    and each tier's default must equal the target's own default. Forwarding some and
-    not others leaves the pattern half-applied: a parent that overrides one of the
-    unforwarded CONs CANNOT COMPLY, because there is no constant to pass. The omission
-    is invisible at the call site — the OBJ line looks complete.
-      ' driver has TWO DAT-sizing CONs; the tier forwards only one:
+    EVERY constant a caller may need to set needs its OWN forwarding constant at
+    EVERY tier, and each tier's default must equal the target's own default. A
+    constant left unforwarded cannot be set from above, so a caller cannot make two
+    declarations of the leaf agree on it.
+      ' driver has TWO constants; the tier forwards only one:
       CON  MID_A = 4                            ' MAX_B has no forwarding constant
       OBJ  lf : "leaf" | MAX_A = MID_A
-      ' a caller needing MAX_B = 6 now cannot make the two declarations agree
-    Forwarding one of two gives 4 images, two of them the driver's.
-    Adding the missing forwarding constant: 3 images, one driver image shared --
-    and fewer Code/DAT bytes.
+  check_the_spelling: |
+    PNut-TS accepts an override of a name the child does not declare, without a
+    message, so check the spelling against the child's CON block. The .map lists the
+    misspelled name as if it applied.
   naming_gotcha: |
-    Each tier needs a DISTINCT constant name. The self-named forward
-    `leaf : "casc_leaf" | TAG = TAG` (same token both sides) fails to parse with
-    `error:Expected a symbol (m190)`. Use `| LEAF_TAG = MID_TAG` (child name <- this tier).
+    Each tier needs a DISTINCT constant name. `leaf : "casc_leaf" | TAG = TAG`
+    (the same name on both sides) does not compile under PNut-TS. Write
+    `| LEAF_TAG = MID_TAG` (child name = this tier's name).
 
 verification:
   method: |
-    Compile with -m. The .map's SUMMARY sentence states the image count directly
-    ("...became N instances, built from I images; S images are shared by more than one
-    instance"); OBJECT TREE gives each instance its image, source and effective overrides;
-    MEMORY LAYOUT and OBJECT DETAILS give the per-image DAT addresses and the per-instance
-    VAR bases. The image count is what decides the question below - two instances on one
-    image share its DAT; two images do not.
-    Compiler-coupled behaviour: re-measure rather than assume if a result surprises you.
+    Compile with -m. The .map's SUMMARY states the image count ("...became N
+    instances, built from I images; ..."), and OBJECT TREE gives each instance its
+    image number and overrides. Two instances with the same image number share its
+    DAT; two different image numbers do not.
   var_ledger_across_instances: |
-    VAR is per instance. The image count cannot show a VAR ledger
-    that has been split across instances: the SUMMARY reports the same image count
-    whether a child keeps its ledger in VAR (one copy per instance) or in DAT (one copy
-    per image). To see a split VAR ledger, read the OBJECT TREE and the VAR entries in
-    OBJECT DETAILS, which list the variable once per instance.
-  image_counts: |
-      Image counts, as the .map's SUMMARY reports them:
-      - identical overrides (100,100), seeded probe          -> 2 images, one shared DAT
-      - differing overrides (100,200), seeded probe          -> 3 images, two independent DAT
-      - differing overrides (100,200), override unreferenced -> 2 images, silently merged
-      - one top override through a seeded+forwarding chain   -> every DAT tier below it forks;
-        the un-overridden sibling keeps its own chain of images at the original sizes
-      - two DIFFERING overrides of a CON the object never references -> 2 images, ONE shared,
-        and the binaries are md5-identical to the same program with the overrides made equal.
-        This is why the rule is stated over EFFECTIVE OVERRIDE SETS while the mechanism is
-        image-byte identity: differing overrides are not sufficient to fork.
-      - one declaration overridden, its sibling not (the mirror trap) -> every tier of the
-        overridden branch forks, and the program costs MORE code/DAT than the same program
-        with the override applied to both, which shares those images instead
-      - a tier forwarding one of the object's TWO DAT-sizing CONs -> two driver images;
-        adding the missing forwarding constant collapses them to one
-  map_caveat: |
-    The .map has no `Objects:` line. Read the image
-    count from the SUMMARY sentence instead.
-    Its labels are reliable. Every instance appears, named by access path (A, A.LEAF, D[1],
-    A.D[1].LEAF) with its source object and its own VAR base; each element of an OBJ array
-    gets its own row; instances sharing an image are listed together against the shared
-    code/DAT range while keeping separate VAR blocks; ADDRESS INDEX names the owning
-    image for every symbol; and SYMBOL INDEX lists a forked symbol once per image, each
-    with its owner and address.
-    On a compiler old enough to print an `Objects:` line, trust that count and the DAT
-    symbol addresses but not the instance/source labels beside them - identical copies,
-    nested children, OBJ arrays and any OBJ declared after an array were mislabelled there.
+    VAR is per instance, so a counter or ledger kept in VAR is split across the
+    instances even when they share one image, and the image count does not show it.
+    Keep state that all instances must share in DAT.
 
 when_it_matters: |
   Replicating one complex object tree onto N independent, identical shared buses (e.g. two
@@ -169,13 +123,13 @@ related:
   - language/spin2/keywords/VAR.yaml
 
 enforcement: |
-    Checkable at source level with no build: resolve the effective override set at
-    every declaration site, following forwarding constants down the graph, and fail
-    when two sites disagree. Predicting image bytes is not required and not advisable.
+  Checkable at source level with no build: resolve the effective override set at
+  every declaration site, following forwarding constants down the graph, and fail
+  when two sites disagree.
 
 see_also:
   - "Why N identical shared buses break the DAT-singleton and how to re-encode: p2kbArchSharedBusReplication"
   - "Force 1 — one owner per bus (the rule the singleton serves): p2kbArchResourceOwnership"
   - "The configurable_object archetype this fork mechanism underpins: p2kbSpin2ObjectArchetypes"
 
-oneliner: "An object is a singleton when every declaration resolves to the same EFFECTIVE override set; the compiler dedups by compiled-image content, so a CON override forks an independent DAT region only if it changes the image bytes (seed a DAT long to force it) — and an override applied to one declaration but not another silently forks what was meant to be one instance."
+oneliner: "Under PNut-TS, declarations of one object share its DAT when they compile to identical bytes: give every declaration the same effective overrides for a singleton, and seed a DAT long from an override to force independent copies."

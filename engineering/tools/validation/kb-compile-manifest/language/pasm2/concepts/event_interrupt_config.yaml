@@ -11,22 +11,17 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: interrupt_context.context_preservation.code
-    fp: "73031600a7d5917a"
+    fp: "a4b543de4165b22c"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [work_reg]
   - at: common_patterns.timer_interrupt.code
-    fp: "11f29c2ef82dc8a4"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [base_time, period=con]
+    fp: "2b3ee52f6f037a8f"
+    compile: program
   - at: common_patterns.pin_event.code
-    fp: "34f61cb65962fa20"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [pin]
+    fp: "f19d8b898d169ffd"
+    compile: program
   - at: common_patterns.attention_handler.code
-    fp: "00a9a6acea17eeae"
+    fp: "3a8a002204b9fbf7"
     compile: fragment
     wrap: pasm2-dat
   - at: common_patterns.critical_section.code

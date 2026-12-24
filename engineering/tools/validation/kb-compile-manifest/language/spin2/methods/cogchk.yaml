@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "48b11be114e82db5"
+    fp: "e084fe0cde2399b1"
     compile: fragment
     wrap: spin2-top
     assumes: [driver]
@@ -17,7 +17,7 @@ blocks:
     fp: "6362d560ec04939a"
     compile: program
   - at: examples[4].code
-    fp: "62992b331c6276c7"
+    fp: "22f8c530953f8da0"
     compile: fragment
     wrap: spin2-top
     assumes: [critical_cog, handle_error()->1/0, restart_critical_cog()->1/0]
@@ -32,12 +32,12 @@ blocks:
     wrap: spin2-method
     assumes: [n]
   - at: typical_patterns[1].code
-    fp: "9ef66823af54c225"
+    fp: "ee99b2ad411f49ac"
     compile: fragment
     wrap: spin2-method
     assumes: [cog, code]
   - at: typical_patterns[2].code
-    fp: "0bef3111751da9ae"
+    fp: "64649e8d137bc310"
     compile: fragment
     wrap: spin2-method
     assumes: [driver_cog, restart_driver()->1/0]

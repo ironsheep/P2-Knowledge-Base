@@ -1,12 +1,6 @@
 # Binary Debug Formatters (UBIN/SBIN)
 # ALL support underscore (_) variants
 
-
-# Findability index (2026-09-05). This file named itself in no
-# top-level field, so neither it nor anything it documents was reachable by
-# name through the published index -- only by guessing its camelCase key.
-# An alias is a lookup key, never a definition; every name below is defined
-# in this file.
 aliases:
   - "UBIN"
   - "UBIN_"
@@ -22,20 +16,40 @@ aliases:
 
 underscore_rule: "UBIN(x) → 'x = %10110' | UBIN_(x) → '%10110'"
 
+format: >-
+  A % prefix, with _ between groups of eight digits. UBIN and SBIN print only
+  the digits the value needs (%0, %10110). The BYTE, WORD and LONG forms print
+  all 8, 16 or 32 digits; BYTE and WORD take the low 8 or 16 bits of the value.
+  A negative signed value is printed as - followed by its magnitude.
+
 unsigned:
-  UBIN: {output: "auto-size", prefix: "%"}
+  UBIN: {output: "as many digits as needed"}
   UBIN_BYTE: {bits: 8, output: "%00000000 to %11111111"}
-  UBIN_WORD: {bits: 16, output: "%00000000_00000000"}
-  UBIN_LONG: {bits: 32, output: "%00000000_00000000_00000000_00000000"}
+  UBIN_WORD: {bits: 16, output: "%00000000_00000000 to %11111111_11111111"}
+  UBIN_LONG: {bits: 32, output: "32 digits in four groups of 8"}
 
 signed:
-  SBIN: {output: "auto-size with sign", prefix: "-%"}
+  SBIN: {output: "as many digits as needed, - first when negative"}
   SBIN_BYTE: {bits: 8, output: "-%10000000 to %01111111"}
-  SBIN_WORD: {bits: 16, output: "-%10000000_00000000"}
-  SBIN_LONG: {bits: 32, output: "-%10000000_00000000_00000000_00000000"}
+  SBIN_WORD: {bits: 16, output: "-%10000000_00000000 to %01111111_11111111"}
+  SBIN_LONG: {bits: 32, output: "signed 32-bit, four groups of 8"}
 
 examples:
-  - "DEBUG(UBIN(flags)) → 'flags = %10110'"
-  - "DEBUG(UBIN_(flags)) → '%10110'"
-  - "DEBUG(SBIN_(mask)) → '-%0101'"
-  - "DEBUG(UBIN_BYTE(val)) → forces 8-bit display"
+  - "DEBUG(UBIN(flags))        ' flags = %10110 when flags holds %10110"
+  - "DEBUG(UBIN_(flags))       ' %10110"
+  - "DEBUG(SBIN_(mask))        ' -%101 when mask holds -5"
+  - "DEBUG(UBIN_BYTE(value))   ' value = %00000101 when value holds 5"
+
+arrays: "UBIN_BYTE_ARRAY, UBIN_WORD_ARRAY, UBIN_LONG_ARRAY, UBIN_REG_ARRAY and the SBIN forms: see language/spin2/debug-commands/debug-formatters-arrays.yaml"
+
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, the binary output-command tables"
+  - "Parallax Spin2/PASM Debugger v51 (2025.04.02) (value_cmd, binout)"
+
+related:
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-commands/debug-formatters-overview.yaml
+  - language/spin2/debug-commands/debug-formatters-complete.yaml
+  - language/spin2/debug-commands/debug-formatters-arrays.yaml
+  - language/spin2/debug-commands/debug-formatters-decimal.yaml
+  - language/spin2/debug-commands/debug-formatters-hexadecimal.yaml

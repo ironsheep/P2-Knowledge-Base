@@ -10,28 +10,27 @@
 component: boot_rom
 description: |
   The P2's boot subsystem — a 16KB ROM containing the Bootloader, the
-  P2 Monitor debug interface, and the TAQOZ Forth interpreter (the three the
-  Hardware Manual names). On power-up or reset, the Bootloader
-  reads three boot pattern pins (P59-P61) and selects one of three boot
-  paths: serial (P63/P62), SPI flash (P58-P61), or microSD card. Each path
-  has documented fallback behavior. The Monitor and TAQOZ are interactive
-  terminal interfaces accessible only during the early boot window before
-  the autorun handoff.
+  P2 Monitor debug interface, and the TAQOZ Forth interpreter. On power-up
+  or reset, the Bootloader reads three boot pattern pins (P59-P61) and
+  selects one of three boot paths: serial (P63/P62), SPI flash (P58-P61),
+  or microSD card (P58-P61). If a path fails, the same pins decide what is
+  tried next. The Monitor and TAQOZ are interactive terminal interfaces
+  entered during the boot serial window, or from each other.
 version: "1.0"
-last_updated: "2026-05-23"
+last_updated: "2026-12-23"
 
 # Boot timing (from Hardware Manual)
 boot_timing:
-  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up, p.11; reset_to_bootloader: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, OPERATION, p.11; serial_loader_active: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Download Propeller Application, p.61"
+  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up, p.11; reset_to_bootloader: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, OPERATION, p.11; serial_loader_active: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Download Propeller Application, p.61, and Parallax Propeller 2 ROM Booter v33_01j, Cog init (pull-up checks)"
   trigger: "Upon any power-up, reset (RESn) pin low-to-high, or software reset event."
   sequence: "The Propeller 2 delays for 3 ms, engages the fast clock, then loads up Cog 0 with the ROM-resident Bootloader within 2 ms."
   reset_to_bootloader: "Within 5 ms, the Propeller 2 loads its Bootloader into cog 0."
-  serial_loader_active: "Unless forbidden by the Boot Pattern or preempted by a program in an SPI memory chip, the serial loader becomes active within 15ms of reset being released."
+  serial_loader_active: "Unless forbidden by the Boot Pattern or preempted by a program in an SPI memory chip, the serial loader becomes active within 15ms of reset being released. This does not hold when a microSD card boot comes first: with P60 pulled up, P59 floating and no program loaded from flash, serial follows only if the card boot fails."
 
 # Boot pin overview (full details: boot-pattern-selection.yaml)
 boot_pins:
   range: "P58-P63 serve boot functions; become general-purpose after boot completes"
-  pattern_pins: "P59-P61 read as a 3-bit pattern (each pin: float / pull-up / pull-down) to select boot source"
+  pattern_pins: "P59-P61 resistors (each pin: float / pull-up / pull-down) select the boot source"
   serial_pins: "P63 = RX, P62 = TX during serial boot"
   flash_pins: "P58-P61 form the SPI flash interface when flash boot is selected (P61=CS, P60=CK, P59=DI, P58=DO)"
   reset_pin: "RESn — active low, triggers boot sequence on low-to-high transition"
@@ -40,34 +39,32 @@ boot_pins:
 files:
   pattern_selection:
     path: boot-pattern-selection.yaml
-    size: ~140 lines
+    size: ~130 lines
     use_when:
       - "Configuring boot source on a custom board"
       - "Understanding why a P2 boots to a particular source"
       - "Mapping Edge module DIP switches to P2 boot pins"
       - "Diagnosing boot mode selection problems"
     contains:
-      - Complete Hardware Manual boot pattern table (P59-P61 states → boot procedure)
+      - Complete boot pattern table (P59-P61 states → boot procedure → what happens if it fails)
       - Edge module DIP switch → pin mapping (FLASH switch → P61; △/▽ → P59)
       - Triple-duty pin explanation (pattern selector → flash interface → general I/O)
       - Fallback behavior per pattern
 
   rom_contents:
     path: boot-rom-contents.yaml
-    size: ~80 lines
+    size: ~70 lines
     use_when:
       - "Understanding what's in the 16KB boot ROM"
       - "Identifying which ROM-resident component handles a given function"
-      - "Researching ROM features beyond the bootloader"
     contains:
-      - The three ROM residents the Hardware Manual names (Bootloader, Monitor, TAQOZ), plus the shared subroutines observed in the listing
-      - Size and purpose of each
+      - The three ROM residents (Bootloader, Monitor, TAQOZ) and the purpose of each
+      - Where the ROM image sits in hub RAM after startup
       - Cross-references to the per-component entries (Monitor, TAQOZ)
-      - ROM listing source pointer (rom-booter ingestion)
 
   spi_flash_boot:
     path: spi-flash-boot.yaml
-    size: ~160 lines
+    size: ~120 lines
     use_when:
       - "Understanding the SPI flash boot path end-to-end"
       - "Designing custom boards that boot from flash"
@@ -75,27 +72,30 @@ files:
       - "Understanding the ROM→flash-loader handoff contract"
     contains:
       - "Fixed pin assignment (P61=CS, P60=CK, P59=DI, P58=DO)"
-      - 'ROM contract (read first 1KB from flash, verify "Prop" checksum, JMP #0)'
+      - 'ROM contract (read first 1KB from flash into hub RAM, verify "Prop" checksum, copy to cog registers, JMP #0)'
       - "Post-load SPI bus state (the behavioral contract the flash_loader exploits)"
       - 'Prop checksum mechanism'
       - "Flash loader handoff (what the loader does with the rest of the image)"
 
   sd_card_boot:
     path: sd-card-boot.yaml
-    size: ~80 lines
+    size: ~110 lines
     use_when:
       - "Designing SD-card-bootable P2 systems"
+      - "Naming and placing the boot file on an SD card"
       - "Understanding SD card boot requirements"
       - "Diagnosing SD boot failures"
     contains:
       - SD card boot pin pattern requirement (P60 = pull-up)
-      - File system constraints (FAT32 partition types the ROM accepts)
+      - Boot file names, location, size limit and layout
+      - Card and file system constraints (card types, FAT32 partition types the ROM accepts)
+      - How the program starts (cog registers loaded from hub $00000, no checksum)
       - Fallback behavior (serial 60s window vs shutdown)
       - Edge module note (the P60 pull-up is built into the microSD card)
 
   p2_monitor:
     path: p2-monitor.yaml
-    size: ~120 lines
+    size: ~110 lines
     use_when:
       - "Inspecting or modifying P2 memory interactively"
       - "Debugging boot or early-runtime issues"
@@ -103,13 +103,12 @@ files:
       - "Looking up a Monitor command (list, download, goto, load and run a file, quit)"
     contains:
       - Entry sequence (`> ` + Ctrl+D after reset)
-      - The command set read from the ROM listing, with the datasheet's `000-010L` example
+      - The command set, with example listings
       - Distinction from TAQOZ (Monitor inspects/manipulates; TAQOZ programs)
-      - Explicit markers for what is not documented
 
   taqoz_forth:
     path: taqoz-forth.yaml
-    size: ~580 lines
+    size: ~780 lines
     use_when:
       - "Looking up how to enter the ROM Forth interpreter"
       - "Looking up which words the ROM TAQOZ dictionary contains"
@@ -117,8 +116,8 @@ files:
     contains:
       - Entry sequence (`> ` + ESC after reset)
       - Entry mechanism, ROM residence, hub memory layout
-      - The 432-word ROM dictionary, and the BACKUP and RESTORE flash words
-      - Explicit markers for what is not documented
+      - The 432-word ROM dictionary, with stack effects for many of the words
+      - The BACKUP and RESTORE flash words
 
 # Quick decision tree
 decision_tree:
@@ -153,21 +152,22 @@ related:
 
 # Boot path summary (orientation for new readers)
 boot_paths_summary:
-  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table; Host Serial and Boot Memory Connections table), p.11"
+  source: "Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table; Host Serial and Boot Memory Connections table), p.11; Parallax Propeller 2 ROM Booter v33_01j, Cog init, Try to load from SPI memory (the check on spi_ck after SPI failed) and Serial done (shut_down)"
+  nothing_to_boot: "With P59=down and no pull-up on P61 or P60, the ROM shuts down at once. It also shuts down when a 60 s serial window ends with nothing loaded."
   pattern_notation: "Set by floating connection 'f', pull-up resistor 'up', or pull-down resistor 'down'. Don't care is 'any'."
   serial:
     pins: "P63 (in) = TX from host; P62 (out) = RX at host"
-    triggered_when: "P61=f P60=f P59=f -- Program from serial within 60 s window; and P61=any P60=any P59=up -- Program from serial within 60 s window; no flash or microSD card boot."
+    triggered_when: "P61=f or down, P60=f or down, P59=f -- Program from serial within 60 s window; and P61=any P60=any P59=up -- Program from serial within 60 s window; no flash or microSD card boot."
     also_reached_as: "The 100 ms window that precedes flash boot, and the 60 s fallback window after a failed flash or microSD boot."
     canonical_entry: architecture/serial_loader.yaml
 
   spi_flash:
     pins: "P61 (out) = CSn, P60 (out) = CLK, P59 (out) = DI, P58 (in) = DO -- named from the flash chip's side, so P59 carries data into the flash (MOSI) and P58 carries data out of it (MISO)."
-    triggered_when: "P61=up P60=any P59=f -- Program from serial within 100 ms or boot from flash. If fails, program from serial within 60 s window. And P61=up P60=any P59=down -- Fast boot from flash; no serial. If it fails, shutdown."
+    triggered_when: "P61=up P60=any P59=f -- Program from serial within 100 ms or boot from flash. If flash fails, boot from microSD card when P60=up, then program from serial within 60 s window. And P61=up P60=any P59=down -- Fast boot from flash; no serial. If flash fails, boot from microSD card when P60=up, then shutdown."
     canonical_entry: architecture/boot-rom/spi-flash-boot.yaml
 
   sd_card:
     pins: "P61 (out) = CLK, P60 (out) = CSn, P59 (out) = DI, P58 (in) = DO"
-    triggered_when: "P61=f or down, P60=up, P59=f -- Boot from microSD card. If fails, program from serial within 60 s window. And P61=f or down, P60=up, P59=down -- Boot from microSD card. If it fails, shutdown."
+    triggered_when: "P61=f or down, P60=up, P59=f -- Boot from microSD card. If fails, program from serial within 60 s window. And P61=f or down, P60=up, P59=down -- Boot from microSD card. If it fails, shutdown. With P61=up, P60=up and P59 not up, the card is tried after a failed flash boot, with the same fallbacks."
     p60_pullup_note: "The P60 pull-up is built into the microSD card."
     canonical_entry: architecture/boot-rom/sd-card-boot.yaml

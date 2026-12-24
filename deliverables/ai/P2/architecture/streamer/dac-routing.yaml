@@ -172,10 +172,10 @@ pin_mapping:
 
 # Pin setup for a streamer-fed DAC output
 pin_setup:
-  rule: "To bring out the data as a voltage on a pin, that pin must be set to DAC mode with the COGID embedded, via WRPIN, and DIR must be set high: a DAC mode with TT = %01 (P_CHANNEL, e.g. P_DAC_124R_3V | P_CHANNEL), where M[3:0] selects the cog DAC channel, and DIRH on the pin. The channel is chosen by the pin's two low bits (pin_mapping)."
-  tt_00: "At TT = %00 in DAC mode, M[7:0] sets the DAC level and the pin holds that level; in the tested streamer-fed DAC at TT = %00, the pin output stayed flat."
+  rule: "To bring out the data as a voltage on a pin, that pin must be set to DAC mode with the COGID embedded, via WRPIN, with its smart-pin mode off (%SSSSS = %00000), and DIR must be set high: a DAC mode with TT = %01 (P_CHANNEL), with M[3:0] (WRPIN D[11:8]) holding the streaming cog's ID, e.g. P_DAC_124R_3V | P_CHANNEL | (cog_id << 8), then DIRH on the pin. Which of that cog's DAC0..DAC3 drives the pin is chosen by the pin's two low bits (pin_mapping)."
+  tt_00: "At TT = %00 in DAC mode, M[7:0] sets the DAC level and the pin holds that level, ignoring the streamer."
   see: "architecture/streamer/dds-goertzel.yaml dac_output_pin_setup (DDS-output setup); architecture/smart_pins.yaml (TT field)"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (DAC mode with the COGID embedded, DIR high) and PIN CONFIGURATION MODES (%TT for DAC_MODE: 00 = M[7..0] sets DAC level, 01 = M[3..0] selects cog DAC channel); EF-063 (a streamer-fed DAC at TT = %01 tracks the streamer; at TT = %00 the pin output stays flat)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (DAC mode with the COGID embedded, DIR high) and PIN CONFIGURATION MODES (%TT for DAC_MODE: 00 = M[7..0] sets DAC level, 01 = M[3..0] selects cog DAC channel); EF-063 (a streamer-fed DAC at TT = %01 tracks the streamer; at TT = %00 the pin output stays flat); SMART PINS, the WRPIN D operand (M is D[20:8])"
 
 see_also:
   - architecture/streamer/pin-selection.yaml

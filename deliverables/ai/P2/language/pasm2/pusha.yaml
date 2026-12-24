@@ -7,15 +7,18 @@ encoding:
   z: —
   clocks: '3...10*'
 timing:
-  cycles: "3...10 (cog or LUT exec) / 3...20 (hub exec)"
+  cycles: "3...10 (cog or LUT exec) / 3...20 (hub exec), +1 if the long crosses a hub long"
   type: variable
   source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column), p.154"
-  notes: "+1 clock if the long crosses a hub long."
-description: 'Write long in D[31:0] to hub address PTRA++.'
+description: 'Write long in D[31:0] to the hub address in PTRA, then add 4 to PTRA. It is the same instruction as WRLONG D,PTRA++. With POPA it makes an upward-growing stack in hub RAM.'
+silicon_errata:
+  after_no_wait_rdfast:
+    description: "Start a PUSHA at least 16 clocks after a no-wait RDFAST (D[31]=1) starts, or use the waiting RDFAST (D[31]=0); otherwise the write can be lost. See language/pasm2/rdfast.yaml silicon_errata."
+    source: "EF-084, EF-088 (PUSHA is WRLONG D,PTRA++)"
 flags_affected:
   C: No effect
   Z: No effect
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154; P2 Instructions v35 - Rev B/C Silicon, row 224 (alias of WRLONG D,PTRA++)"
 documentation_level: enhanced
 syntax_variants:
 - PUSHA {#}D
@@ -23,6 +26,8 @@ last_updated: '2025-01-19'
 brief_description: Write long in D[31:0] to hub address PTRA++
 parameters:
 - Dest is a register or 9-bit literal value whose long is written
-- PTRA is incremented after the write (PTRA++)
 category: Hub RAM
 oneliner: Write long in D[31:0] to hub address PTRA++
+related:
+  - language/pasm2/popa.yaml
+  - language/pasm2/wrlong.yaml

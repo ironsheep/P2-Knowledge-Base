@@ -8,8 +8,8 @@ description: |
   Used in multiple contexts: variable declarations (VAR), local variables,
   DAT data, memory access operators, type override (.LONG[n]), typed pointers
   (^LONG, including pointer parameters and results), and data constructors (LONG(...)).
-  LONG is the implicit default when no type specifier is given; PUB/PRI parameters and
-  results are always longs (or pointers), so they never carry a LONG specifier.
+  A PUB/PRI parameter or result is a long, a pointer or a structure. Write a long one with
+  no specifier: LONG before a parameter or result name does not compile.
 
 syntax: "LONG variable[count]"
 
@@ -40,29 +40,30 @@ usage_contexts:
     example: "val := LONG[$4000]"
   - context: "Type override"
     syntax: "variable.LONG[n]"
-    example: "myArray.LONG[0]"
+    example: "myBytes.LONG[0] := 100_000"
   - context: "Typed pointer"
     syntax: "^LONG ptrName"
     example: "^LONG pValues"
-  - context: "Data constructor"
+  - context: "Data constructor (builds the longs in the program and returns their address; BYTE or WORD before a value overrides its size)"
     syntax: "LONG(val1, val2, ...)"
     example: "LONG(100_000, 200_000)"
-  - context: "STRUCT member with named bitfields (v54+)"
+  - context: "STRUCT member with named bitfields (declare {Spin2_v54})"
     syntax: "STRUCT s(LONG member.bitfield[N_or_range]...)  or  STRUCT s(LONG.bitfield[N_or_range]...)"
     example: "STRUCT pin_state_t(LONG flags.input[0].drive[3..2].value[31..24])"
 
 default_type_behavior: |
   LONG is the default type when no type specifier is given:
   - VAR: 'myVar' without a type is LONG
-  - PUB/PRI parameters: 'param' is always a long (a ^BYTE/^WORD/^LONG/^StructName override makes that one name a pointer)
-  - PUB/PRI return values: 'result' is always a long (same pointer override, per name)
+  - PUB/PRI parameters: 'param' without an override is a long (^BYTE/^WORD/^LONG/^StructName makes that one name a pointer, StructName a structure)
+  - PUB/PRI return values: 'result' without an override is a long (same overrides, per name)
   - PUB/PRI local variables: 'temp' without a type is LONG
   In PUB/PRI signatures an override applies only to the name it precedes.
 
 type_propagation: |
-  In VAR blocks, LONG is sticky — applies to all names on the same line.
-  In PUB/PRI parameters and results every name is a long (or a pointer when it
-  carries ^BYTE/^WORD/^LONG/^StructName, per name); in locals a size applies only
+  In VAR blocks, LONG is sticky — applies to the following names on the same line
+  until another type appears.
+  In PUB/PRI parameters and results a name is a long unless ^BYTE/^WORD/^LONG/^StructName
+  (pointer) or StructName (structure) precedes it; in locals a size applies only
   to the name it precedes.
   See type-propagation concept for full rules.
 
@@ -75,7 +76,8 @@ notes:
   - "Unsigned range: 0 to 4,294,967,295; signed range: -2,147,483,648 to +2,147,483,647"
   - "LONG is the implicit default type — omitting a type specifier means LONG"
   - "All pointers are LONG-sized regardless of what they point to"
-  - "V54+: LONG struct members may carry named bitfields (bits 0..31), and a STRUCT may contain a single nameless LONG member. See language/spin2/concepts/struct-bitfields.yaml"
+  - "Aim a ^LONG pointer with brackets: [ptr] := @var. Without them, ptr := @var writes the long the pointer already points to"
+  - "LONG struct members may carry named bitfields (bits 0..31), and a STRUCT may contain a single nameless LONG member. See language/spin2/concepts/struct-bitfields.yaml"
 
 related:
   - language/spin2/keywords/BYTE.yaml
@@ -89,4 +91,4 @@ related:
   - language/spin2/concepts/struct-bitfields.yaml
 
 oneliner: "32-bit data type — the default type when no type specifier is given"
-source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Assembly Language Reference, Multi-Long ADD/SUB/CMP Operations, p.11 (integer quantities within 32 bits: 0 to 4,294,967,295 or -2,147,483,648 to +2,147,483,647); Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (LONG data in DAT); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (LONG data{[count]}{,data{[count]}...})"
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Assembly Language Reference, Multi-Long ADD/SUB/CMP Operations, p.11 (integer quantities within 32 bits: 0 to 4,294,967,295 or -2,147,483,648 to +2,147,483,647); Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, Variables (size overrides), String Methods (LONG(...) returns an address), DAT Blocks (LONG data in DAT); STRUCT directive: CP-082; refused LONG parameter and result: PNut-TS v1.55.13; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (LONG data{[count]}{,data{[count]}...})"

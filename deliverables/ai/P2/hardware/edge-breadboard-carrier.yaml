@@ -8,7 +8,6 @@ aliases:
   - "edge carrier board"
 # Part Number: 64020
 # Revision: Rev B
-# Documentation: 64020-P2-Edge-Module-Breadboard-Product-Guide-REVB
 
 hardware_type: "carrier_board"
 part_number: "64020"
@@ -18,30 +17,31 @@ status: "active_production"
 board_revisions:
   source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Revision History, p.11; 8. Power Switch and Power Indicator LED"
   rev_b:
-    applies_to: "The figures in this file are the guide's v1.2 figures for Rev B hardware"
+    applies_to: "The figures in this file are for Rev B hardware"
     changes_from_rev_a:
       - "Power switch in off position discharges the 5V outputs to ground (via a 10K resistor)"
       - "Silk screen markings added/improved"
       - "PCB corners rounded slightly"
   rev_a:
-    applies_to: "The original production release (guide versions 1.0 and 1.1)"
-    rating_note: "The guide's revision history lists no change to the 5 VDC input rating or the 5.5 VDC absolute maximum between Rev A and Rev B."
+    applies_to: "The original production release"
+    rating_note: "The 5 VDC input rating and the 5.5 VDC absolute maximum are the same on Rev A and Rev B."
 
 basic_info:
   name: "P2 Edge Module Breadboard"
-  description: "Professional prototyping platform with integrated breadboard and servo ports"
+  description: "Edge module carrier with a large solderless breadboard, eight servo ports and eight 2x6 accessory headers"
   category: "carrier_board_professional"
   form_factor: "breadboard_platform"
     
 pin_access:
   total_accessible: 64
   pin_range: "P0-P63 (all pins)"
-  header_configuration: "All pins + breadboard connections"
+  with_p2_ec32mb: "With a P2-EC32MB module, only P0-P39 and P58-P63 are connected. P40-P57 are that module's PSRAM pins and do not reach the carrier: their sockets and header positions connect to nothing."
+  header_configuration: "All pins at 0.1 inch pin sockets beside the breadboard and at eight 2x6 accessory headers"
   header_type: "Standard 0.1 inch pitch"
-  breadboard_ties: "Direct connections to breadboard"
-  
+  breadboard_ties: "Use jumper wires from the pin sockets to the breadboard"
+
 connectivity:
-  source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Key Specifications, p.2: \"Programming: Serial up to 2 MBaud; requires Parallax Prop-Plug programming adapter\", and 3. Prop Plug Programming Header, p.3"
+  source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Features and Key Specifications, p.2: \"Programming: Serial up to 2 MBaud; requires Parallax Prop-Plug programming adapter\"; 3. Prop Plug Programming Header, pp.3-4; 6. P2 Edge I/O Pin Access and 7. Breadboard, p.5; 12. and 13. I/O Pin Accessory Headers (with and without 5V output), p.6; pins with a P2-EC32MB: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
   programming:
     # This board has NO on-board USB-to-serial converter.
     - type: "Prop Plug (#32201)"
@@ -52,25 +52,25 @@ connectivity:
       note: "unplug the Prop Plug when using the WX Adapter"
   
   headers:
-    pin_headers: "All 64 pins accessible"
-    power_headers: "Multiple voltage rails"
+    pin_headers: "All 64 pins of a P2-EC module"
+    accessory_headers: "Eight 2x6 way headers, for single and dual header accessory boards"
+    five_volt: "Six accessory headers have a 5 V pin, switched by the ACC ON/OFF shunt. The P24-P31 and P56-P63 headers have no 5 V pin."
+    vxx: "Vxx (3.3 V) is an output: never apply a voltage to it, and never join two of them."
     programming_header: "Prop Plug compatible"
-    breadboard_connections: "Direct pin access to breadboard"
-    
+
   expansion:
-    breadboard: "Integrated full-size breadboard"
-    servo_ports: "8 dedicated servo connections"
-    addon_compatibility: "Limited - focus on breadboard"
+    breadboard: "Integrated solderless breadboard: dual 30 x 5-socket rows in 2 columns, 60 rows in all"
+    servo_ports: "8 servo/sensor ports"
+    addon_compatibility: "The #64006 boards and the other 2x6 accessory boards fit its eight accessory headers"
 
 power:
-  # The guide is unambiguous: 5 VDC only, absolute maximum 5.5 VDC.
   source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Key Specifications, p.2, and the numbered feature descriptions: 2. Power Jack, p.3; 4. Servo Ports, p.4; 5. VIO 3.3V Power and GND Access, pp.4-5; 8. Power Switch, p.5; 10. ACC ON/OFF Header, p.5"
   input_connector: "2.1 mm center-positive DC barrel jack"
   input_voltage: "5 VDC (Rev B; no change from Rev A)"
   absolute_maximum: "5.5 VDC (Rev B; no change from Rev A)"
   input_voltage_note: >-
-    The jack accepts 5 VDC only. "CAUTION! Use a well-regulated power supply and do
-    not exceed 5.5 VDC!" There is no wide-input regulator on this board.
+    The jack accepts 5 VDC only, whichever Edge module is fitted. Use a
+    well-regulated supply and do not exceed 5.5 VDC.
   input_current:
     recommended_minimum: "100 mA"
     typical: "1000 mA"
@@ -85,13 +85,13 @@ power:
       Each group of 8 smart I/O pins has its own 3.3 V low-noise regulator with
       short-circuit and over-current protection. The rail is labelled Vxx, where xx
       is the first of the 8 I/O pins it supplies - V48 is the VIO rail for P48-P55.
-      Requires the P2-EC Edge Module. For a larger common supply the guide directs
-      the user to an alternative source on the breadboard, such as the Parallax
-      Power Pal (#32133).
+      The regulators are on the Edge module. For a larger common supply, add another
+      source on the breadboard, such as the Parallax Power Pal (#32133).
   servo_rail: >-
     The middle pin of each servo port connects to 5 V directly from the DC barrel
-    jack; the signal pin reaches the I/O socket through an onboard 1 K series
-    resistor. "CAUTION! Do not attempt to drive servos or other high-current devices
+    jack. The signal pin connects through an onboard 1 K series resistor to a pin
+    socket beside the port, not to a P2 pin: run a jumper wire from that socket to
+    the I/O pin your code drives. "CAUTION! Do not attempt to drive servos or other high-current devices
     from computer-USB power."
   accessory_5v: >-
     The ACC ON/OFF 3-position 2 mm-pitch shunt header connects or disconnects the
@@ -102,45 +102,38 @@ power:
     residual charge in the bulk capacitors is discharged.
 
 module_compatibility:
-  excellent_pairing:
-    - module: "P2-EC"
-      use_case: "Complex prototyping and education"
-    - module: "P2-EC32MB"
-      use_case: "Advanced development with memory"
-      
+  - module: "P2-EC"
+    header_pins: "P0-P63"
+    use_case: "Prototyping and education"
+  - module: "P2-EC32MB"
+    header_pins: "P0-P39 and P58-P63"
+    use_case: "Development that needs PSRAM"
+
 use_cases:
   primary:
-    - "Advanced prototyping and R&D"
-    - "Educational and training environments"
-    - "Complex multi-system projects"
+    - "Circuit prototyping on the breadboard"
+    - "Education and training"
     - "Servo-based robotics development"
-    - "Professional development workflows"
   secondary:
     - "Proof-of-concept development"
-    - "Integration testing platforms"
     - "Component evaluation and testing"
-    
+
 advantages:
-  - "Complete prototyping platform"
-  - "Integrated full-size breadboard"
-  - "8 dedicated servo ports with power"
-  - "All 64 P2 pins accessible"
-  - "Excellent for education and training"
-  - "Visual power and status indicators"
+  - "Integrated solderless breadboard"
+  - "8 servo ports with servo power and series resistors on the signal lines"
+  - "All 64 P2 pins at sockets and headers with a P2-EC module"
+  - "Power switch with an indicator LED"
 
 limitations:
-  - "Very large footprint (28 sq in)"
-  - "Not portable - stationary platform"
-  - "External power supply recommended"
-  
+  - "Largest of the three Edge carriers: 3.5 x 8 in (88.9 x 203.2 mm)"
+  - "Do not run servos or other high-current devices from computer USB power"
+
 development_workflow:
-  - "Select appropriate Edge module"
-  - "Insert module into edge connector"
-  - "Connect external power supply"
-  - "Use breadboard for circuit prototyping"
-  - "Connect servos to dedicated ports"
-  - "Test complex multi-peripheral systems"
-  - "Transition to custom PCB when ready"
+  - "Select an Edge module"
+  - "Insert the module with its component side facing the breadboard"
+  - "Connect a 5 VDC supply (5.5 VDC maximum) to the barrel jack"
+  - "Wire circuits on the breadboard to P0-P55 (P2-EC) or P0-P39 (P2-EC32MB)"
+  - "Connect servos to the servo ports, and run a jumper wire from each port's signal socket to the I/O pin your code drives"
   
 programming:
   methods:
@@ -174,37 +167,20 @@ target_projects:
     - "Communication system development"
     
 comparison_with_alternatives:
+  source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, pp.1-2; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.1; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, pp.1-2; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, p.2"
   vs_standard_breakout:
-    prototyping: "Integrated breadboard vs headers only"
-    size: "Much larger vs standard"
+    prototyping: "Large solderless breadboard and headers vs headers only"
+    size: "3.5 x 8 in vs 4 x 1.4 in"
 
   vs_mini_breakout:
-    size: "28 vs 4.41 square inches (6x larger)"
-    pins: "64 vs 40 accessible"
-    features: "Full platform vs minimal"
-    
+    size: "3.5 x 8 in vs 3.15 x 1.4 in"
+    pins: "64 vs 40 at headers (P2-EC module)"
+
   vs_eval_board:
-    flexibility: "Modular vs integrated"
-    prototyping: "Full breadboard vs basic proto area"
-    servos: "8 dedicated ports vs none"
-    upgrade_path: "Module replacement vs fixed board"
-    
-optimal_configurations:
-  educational_platform:
-    - module: "P2-EC"
-      use_case: "Complete learning environment"
-      advantages: "All P2 features + prototyping"
-      
-  memory_development:
-    - module: "P2-EC32MB"
-      use_case: "Advanced memory-intensive projects"
-      advantages: "32MB + full prototyping capability"
-      
-  robotics_development:
-    - module: "Either module"
-      use_case: "Servo-based robotics"
-      advantages: "8 servo ports + breadboard"
-    
+    integration: "Plug-in Edge module vs P2 soldered on the board"
+    programming: "Prop Plug vs built-in USB-to-serial"
+    prototyping: "Large solderless breadboard and 8 servo ports vs headers only"
+
 educational_value:
   learning_objectives:
     - "P2 microcontroller programming"
@@ -219,8 +195,7 @@ educational_value:
     - "Professional training programs"
     - "Maker space platforms"
     
-documentation:
-  primary: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, p.1"
+source: "P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, p.1"
 
 
 related:
@@ -241,6 +216,4 @@ complexity_handling: "maximum"
 # Cross-references
 ecosystem_position: "professional_development_platform"
 hardware_family: "p2_edge"
-optimal_modules: "any_edge_module"
-pin_utilization: "maximum_with_prototyping"
 feature_class: "complete_development_system"

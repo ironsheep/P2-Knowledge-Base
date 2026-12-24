@@ -3,12 +3,16 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "057bd0568ee36bee"
+    fp: "a28b503f53046f17"
     compile: fragment
-    wrap: spin2-method
-    assumes: [array]
+    wrap: pasm2-dat
+    assumes: [param]
   - at: examples[1]
-    fp: "be2d63a7c26d7987"
+    fp: "e5352718e2b428bf"
     compile: fragment
     wrap: pasm2-dat
     assumes: [data]
+  - at: description
+    fp: "9e643a93cb10f9ca"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

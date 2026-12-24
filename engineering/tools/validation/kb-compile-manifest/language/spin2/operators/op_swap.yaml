@@ -15,7 +15,7 @@ blocks:
     fp: "4ecf24ffc2eac969"
     compile: program
   - at: examples[4].code
-    fp: "d4f4c2e152895d45"
+    fp: "606ac758825149f2"
     compile: program
   - at: comparison[0].traditional
     fp: "6bfab1c7770ac119"

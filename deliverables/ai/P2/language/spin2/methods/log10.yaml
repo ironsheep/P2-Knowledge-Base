@@ -28,16 +28,16 @@ examples:
       {Spin2_v51}                              ' REQUIRED directive
       PUB main() | x, result
         x := 100.0
-        result := LOG10(x)                     ' result = 2.0 (10^2 = 100)
+        result := LOG10(x)                     ' result ≈ 2.0 (10^2 = 100)
     description: "Basic base-10 logarithm"
     
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
       PUB log10_examples() | result
-        result := LOG10(1.0)                   ' result = 0.0 (10^0 = 1)
-        result := LOG10(10.0)                  ' result = 1.0 (10^1 = 10)
-        result := LOG10(1000.0)                ' result = 3.0 (10^3 = 1000)
-        result := LOG10(0.1)                   ' result = -1.0 (10^-1 = 0.1)
+        result := LOG10(1.0)                   ' result ≈ 0.0 (10^0 = 1)
+        result := LOG10(10.0)                  ' result ≈ 1.0 (10^1 = 10)
+        result := LOG10(1000.0)                ' result ≈ 3.0 (10^3 = 1000)
+        result := LOG10(0.1)                   ' result ≈ -1.0 (10^-1 = 0.1)
     description: "Common logarithm values"
     
   - code: |
@@ -51,8 +51,10 @@ examples:
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
       PUB scientific_exponent(value) : exponent
-        ' Get the order of magnitude (scientific notation exponent)
-        if value > 0.0
+        ' Order of magnitude for value >= 1.0 (TRUNC rounds toward zero, so
+        ' smaller values would be one too high). Near a power of ten the
+        ' float result may fall just below the whole number
+        if value >=. 1.0
           exponent := TRUNC(LOG10(value))
     description: "Calculate order of magnitude"
 
@@ -60,9 +62,12 @@ notes:
   - "REQUIRES {Spin2_v51} or later at start of source file"
   - "Returns NaN if input is negative or zero"
   - "Computed as LOG2(x) * log10(2) internally"
-  - "Commonly used for decibel calculations"
+  - "The argument is read as a float: pass a float constant (10.0, not 10) or FLOAT(n)"
+  - "Results are approximations: compare with a tolerance, not with =="
   - "Inverse of EXP10() function"
-  - "Also called 'common logarithm'"
+
+sources:
+  - "operator, float arguments, version gate: Parallax Propeller 2 Spin2 Language Documentation v55, version history (v51), Operators and Spin2 Version Selection; computation and NaN cases: Parallax Spin2 Interpreter v55 (2026.05.07), flog_; accuracy: EF-418"
 
 related:
   - language/spin2/methods/exp10.yaml

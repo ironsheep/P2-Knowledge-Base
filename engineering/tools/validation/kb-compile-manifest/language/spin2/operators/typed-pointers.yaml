@@ -30,12 +30,12 @@ blocks:
     fp: "0a5fc1065db4569b"
     compile: program
   - at: common_patterns.structure_array
-    fp: "2af06a0adc99dd46"
+    fp: "f8ab3f40dae1e881"
     compile: fragment
     wrap: spin2-top
     spin2_version: 45
   - at: common_patterns.linked_list
-    fp: "735e91ef1b253311"
+    fp: "a2590239592a6fe9"
     compile: fragment
     wrap: spin2-top
     spin2_version: 45
@@ -46,7 +46,7 @@ blocks:
     wrap: spin2-top
     assumes: [buffer0, buffer1]
   - at: gotchas.struct_pointer_obj_returns.example
-    fp: "dc294807adc61bfa"
+    fp: "38e10874c3719708"
     compile: fragment
     wrap: spin2-top
     spin2_version: 45

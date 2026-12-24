@@ -8,7 +8,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [buffer_addr=con, frequency_value=con, mode_command=con, next_command=con]
   - at: debug_interaction.debug_cogs_setting
-    fp: "40afad30dada4895"
+    fp: "47e79274fb0bfd26"
     compile: fragment
     wrap: spin2-top
   - at: data_paths.hub_to_pins.setup
@@ -20,11 +20,11 @@ blocks:
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: data_paths.lut_lookup.setup
-    fp: "bc20890698547434"
+    fp: "6f3297fea1ddad77"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: data_paths.pins_to_hub.setup
-    fp: "636860aa2d170cf7"
+    fp: "6218300106180879"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: data_paths.rgb_video.setup

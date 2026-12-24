@@ -16,9 +16,19 @@ description: >-
   instruction prior.
 
   When Dest is a register, the register's value bits [10:0] are used as-is to form
-  the 11-bit ID range. A prior SETQ overrides Dest[10:6] with the low five bits of
-  the SETQ value; an ALTx between the SETQ and DIRNOT keeps the override, and a SETQ
-  separated from DIRNOT by other instructions is not documented.
+  the 11-bit ID range.
+
+  A prior SETQ overrides Dest[10:6], with the low five bits of its value, only
+  when it immediately precedes DIRNOT (an ALTx, or the AUGD that ##Dest adds, between
+  keeps the override). With any other instruction between them, even a cancelled
+  or skipped one, DIRNOT uses its own Dest[10:6]. Write the SETQ directly before DIRNOT.
+
+  On a pin in a smart pin mode, DIR does not set the direction: DIR = 0 holds the
+  smart pin in reset and DIR = 1 runs it. Output enable comes from the pin
+  configuration (%TT in WRPIN).
+
+  After the instruction, it takes three additional clocks before the pin starts
+  transitioning to the new state.
 
   The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within
   the same 32-pin group (DIRA or DIRB); it will not cross the port boundary.
@@ -45,13 +55,10 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   c: Orig DIRx base bit
   z: Orig DIRx base bit
   clocks: '2'
-encoding_notes:
-- "DIRNOT uses the S-field code 001000111, the same code as TESTPN with XORC or XORZ."
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DIRNOT, p.72"
 sources:
   - "description (a prior SETQ overrides D[10:6]): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx can now work on a span of pins, +D[10:6] pins; prior SETQ overrides D[10:6])"
-  - "description (an ALTx between the SETQ and DIRNOT keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); a SETQ separated by other instructions is in no source"
-  - "encoding_notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 1101011 CZL DDDDDDDDD 001000111 for both TESTPN D/# XORC/XORZ and DIRNOT D/# {WCZ})"
+  - "description (an ALTx between the SETQ and DIRNOT keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; AUGD keeps the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD; DIR and output enable in smart pin modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; three-clock latency: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING"
   - "P2 Instructions v35 - Rev B/C Silicon, row 356 (DIRNOT {#}D {WCZ}: toggle DIR bits of pins D[10:6]+D[5:0]..D[5:0]; wraps within DIRA/DIRB; prior SETQ overrides D[10:6]; C,Z = DIR bit; write DIRx; 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DIRNOT, p.72 (encoding table; Dest[5:0], Dest[10:6], the 9-bit literal range of Dest[8:6], ##Dest, the SETQ substitution, the wrap within DIRA or DIRB, C and Z set to the original base bit, 2 clocks; related list)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin instructions, p.39 (DIRNOT {#}D {WCZ}, 2 clocks)"
@@ -60,11 +67,12 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Toggle pin(s) to the opposite direction
 related:
-- DIRRND
-- DIRL
-- DIRH
-- DIRC
-- DIRNC
-- DIRZ
-- DIRNZ
+- language/pasm2/dirrnd.yaml
+- language/pasm2/dirl.yaml
+- language/pasm2/dirh.yaml
+- language/pasm2/dirc.yaml
+- language/pasm2/dirnc.yaml
+- language/pasm2/dirz.yaml
+- language/pasm2/dirnz.yaml
 - architecture/io_pin_timing.yaml
+- language/pasm2/wrpin.yaml

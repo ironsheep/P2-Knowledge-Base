@@ -8,10 +8,10 @@ blocks:
     wrap: spin2-method
     assumes: [x, y]
   - at: examples[1].code
-    fp: "a3570df6dc40ac3d"
+    fp: "bc775d57a45bb8ce"
     compile: fragment
     wrap: spin2-method
-    assumes: [radius, angle, x, y, plot()->1/2, center_x, center_y]
+    assumes: [radius, i, x, y, plot()->1/2, center_x, center_y]
   - at: examples[2].code
     fp: "d06487b19520e0b3"
     compile: fragment

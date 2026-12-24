@@ -1,7 +1,6 @@
 method: TRUNC
 type: method
 category: Conversion
-# Source: pnut-ts Floating-Point-Usage-Guide.md
 
 description: |
   Convert a floating-point value to integer by truncating toward zero.
@@ -44,6 +43,11 @@ notes:
   - "Use ROUND() when nearest integer is desired"
   - "For negative numbers, truncation is toward zero"
   - "TRUNC(-3.7) = -3, not -4"
+  - "At run time a NaN, or a value of 2^31 or more in size, gives 0; range-check before converting. In a CON block an out-of-range value is a compile error"
+
+sources:
+  - "conversion: Parallax Propeller 2 Spin2 Language Documentation v55, Operators (TRUNC)"
+  - "truncation and out-of-range behaviour: Parallax Spin2 Interpreter v55 (2026.05.07), round_ / unpackf; compile error: PNut-TS v1.55.13"
 
 related:
   - language/spin2/methods/round.yaml

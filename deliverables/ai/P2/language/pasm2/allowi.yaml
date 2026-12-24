@@ -22,5 +22,5 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Allow interrupt branches
 related:
-- STALLI
+- language/pasm2/stalli.yaml
 - architecture/interrupts.yaml

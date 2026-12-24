@@ -43,6 +43,6 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Multiply unsigned 16-bit x 16-bit values
 related:
-- MULS
-- SCA
-- QMUL
+- language/pasm2/muls.yaml
+- language/pasm2/sca.yaml
+- language/pasm2/qmul.yaml

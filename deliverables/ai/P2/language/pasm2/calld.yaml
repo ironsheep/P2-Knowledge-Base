@@ -7,18 +7,15 @@ description: >-
   next instruction (PC + 1 if Cog/LUT execution; PC + 4 if Hub execution) by
   writing them to the PA, PB, PTRA, PTRB, or Dest register, potentially updates
   the C and Z flags with new given states, and jumps to the given address or
-  offset. The routine at the new address should eventually execute another
-  CALLD instruction to return to the recorded address (the instruction
-  following the original CALLD) optionally restore the C and Z flag state as
-  it was prior, and optionally prep for another CALLD.
+  offset. The routine at the new address returns with JMP to that register
+  (add WCZ to restore the caller's C and Z), or with another CALLD that saves
+  its own return context for a later switch back.
 
-  This instruction is typically used for the P2 DEBUG function.
-
-  In syntax 1, #Addr and #\Addr encodes the instruction with relative and
-  absolute addressing, respectively. The relative form (the default) is vital
-  for creating relocatable code. In either case, use symbolic references for
-  Addr and the assembler encodes the relative or absolute form. Examples:
-  CALLD PA, #SendBit or CALLD PB, #\DebugStatus
+  For a label within -256 to +255 instructions, write #label (it assembles to the
+  D,S form and counts whole instructions). Farther, write #\Addr. In a Spin2
+  object #\Addr reaches cog and LUT labels, not a hub label, from hub or cog code.
+  See anti_patterns. CALLD PA and CALLD PB overwrite PA or PB, and CALLD PTRA and
+  CALLD PTRB overwrite that pointer.
 
   In syntax 2, the format of the value at Src is
   CZxxxxxx_xxxxAAAA_AAAAAAAA_AAAAAAAA. C is the new C flag state, Z is the new
@@ -55,14 +52,14 @@ parameters:
   addressing.
 - Dest is a register to write the current C and Z flags and the address of the
   next instruction into.
-- "Src is a register, 9-bit literal, or 32-bit augmented literal that contains
-  the relative or absolute address to set PC to and optional new C and Z
-  states. Use # for relative addressing; omit # for absolute addressing."
+- "Src is a register or a 9-bit literal. #label is a relative offset of -256 to
+  +255 instructions; a register (no #) holds the absolute address in bits 19:0
+  and optional new C and Z states. PNut-TS does not accept ## here."
 - WC, WZ, or WCZ are optional effects to update the flags from Src's upper bit
   states.
 flags_affected:
-  C: Updated from S[31] if WC/WCZ specified (after recording original)
-  Z: Updated from S[30] if WZ/WCZ specified (after recording original)
+  C: With WC or WCZ (syntax 2), updated from S[31] after the original is recorded
+  Z: With WZ or WCZ (syntax 2), updated from S[30] after the original is recorded
 syntax_variants:
 - 'CALLD PA, #Addr'
 - 'CALLD PB, #Addr'
@@ -70,35 +67,38 @@ syntax_variants:
 - 'CALLD PTRB, #Addr'
 - CALLD Dest, {#}Src {WC|WZ|WCZ}
 timing:
-  cycles: 4
+  cycles: '4 to a cog or LUT target; 13...20 to a hub target'
   type: variable
-  notes: 4 cycles for Cog/LUT, 13-20 cycles for Hub execution
+  notes: "A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target."
+notes:
+- "CALLD PA does not suspend a SKIP, SKIPF or EXECF pattern: the subroutine's instructions use up its bits and are skipped by them. Inside a skip sequence, call with CALL, CALLPA or CALLPB."
+- "A taken CALLD inside a REP block cancels the REP."
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 11100WW RAA AAAAAAAAA AAAAAAAAA
   write: Pxxx and PC
   c: —
   z: —
-  clocks: '4 / 13-20'
+  clocks: '4 / 13...20'
   notes: Syntax 1 - WW selects PA (00), PB (01), PTRA (10) or PTRB (11); R = 1 gives PC += A, R = 0 gives PC = A, and a backslash forces R = 0
 - bits: EEEE 1011001 CZI DDDDDDDDD SSSSSSSSS
   write: D and PC
   c: S[31]
   z: S[30]
-  clocks: '4 / 13-20'
+  clocks: '4 / 13...20'
   notes: Syntax 2 - address from register/immediate
 encoding_notes:
-- "CALLD PA, #label without a backslash, to a label within the 9-bit S range (-256 to +255 instructions), assembles to the syntax 2 form (EEEE 1011001 CZI ...). To a label beyond that range, in hub code, it assembles to the syntax 1 form (EEEE 11100WW RAA ...) with R = 1 and a 20-bit relative field. Not documented: the form assembled for a label beyond the 9-bit range in cog code. CALLD PA, PB, PTRA or PTRB with #\\label assembles to the syntax 1 form (EEEE 11100WW RAA ...) with R = 0."
+- "CALLD PA, #label without a backslash, to a label within the 9-bit S range (-256 to +255 instructions), assembles to the syntax 2 form (EEEE 1011001 CZI ...). In cog code, CALLD PA,#label (no backslash) to a label beyond the 9-bit range assembles to the 20-bit relative form with R = 1 and the distance in instructions, as in hub code; PB, PTRA and PTRB likewise. CALLD PA, PB, PTRA or PTRB with #\\label assembles to the syntax 1 form (EEEE 11100WW RAA ...) with R = 0."
 anti_patterns:
-- pattern: "CALLD PA,#label with no backslash to a label beyond the 9-bit S range, in hub code"
+- pattern: "CALLD PA/PB/PTRA/PTRB,#label with no backslash to a label beyond the 9-bit S range"
   reason: >-
-    In hub execution the 20-bit CALLD PA field is a byte offset. pnut-ts encodes this
-    far relative form with the distance in instructions, so the word does not land
-    on its label: for a target 1006 instructions back (field $FFFF_FC12) execution
-    goes 1006 bytes back. A hand-encoded long holding the byte distance lands on its
-    label: long $FE10_0000 | ((label - ($ + 4)) & $F_FFFF). That is the only
-    write-around shown to land. Not documented: the unit of this field in cog
-    execution, and for CALLD PB, PTRA and PTRB.
-  source: "P2 hardware verification, EF-106 (far CALL control landed; compiler CALLD PA word $FE1F_FC12, field the label's distance in instructions, landed 1006 bytes back; hand-encoded CALLD PA word $FE1F_FFC0 landed on its label)"
+    Do not use the far relative CALLD ...,#label (no backslash): PNut-TS puts an
+    instruction count in its field, and in hub execution CALLD PA reads that field
+    as bytes. Use CALLD PA/PB/PTRA/PTRB,#\label (absolute) or the near
+    CALLD D,#label (9-bit, whole instructions); for PA in hub code the hand-encoded
+    long $FE10_0000 | ((label - ($ + 4)) & $F_FFFF) also lands. In a Spin2 object,
+    #\label does not reach a hub label: hub code there must branch with relative
+    addressing.
+  source: "P2 hardware verification, EF-106; CP-064 (the far relative field holds instructions in cog code too); Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Spin2+PASM hub-exec code must use relative addressing)"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, CALLD, p.58"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 406 (CALLD PA/PB/PTRA/PTRB,#{\\}A: write {C, Z, 10'b0, PC[19:0]} to the register per W; R = 1 then PC += A, else PC = A; backslash forces R = 0; 4 cog/LUT, 13...20 hub) and row 157 (CALLD D,{#}S {WC/WZ/WCZ}: C = S[31], Z = S[30]; if #S and cogex PC += signed(S), if #S and hubex PC += signed(S*4); 4, 13...20)"
@@ -108,6 +108,8 @@ sources:
   - "CP-036 (CALLD pa/pb/ptra/ptrb,#\\label assembles with bits 22:21 = 00/01/10/11 and R = 0; CALLD pa,#label without a backslash to a near label assembles to the D,S form, not the WW form)"
   - "CP-056 (in hub code, calld pa,#htop to a label 304 longs back assembles to one long $FE1F_FED0, the syntax 1 form with R = 1 and a 20-bit field; calld pa,#\\htop assembles with R = 0)"
   - "P2 hardware verification, EF-106 (calld pa,#a_land_d without a backslash to a far hub label assembled to the 20-bit relative word $FE1F_FC12)"
+  - "CP-064 (in cog code the far relative CALLD PA/PB/PTRA/PTRB,#label holds the distance in instructions)"
+  - "timing and notes: P2 hardware verification, EF-153 (CALLD from hub to a cog target 4; to a hub target 13..20), EF-165 (CALLD PA does not suspend a skip pattern) and EF-198; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION and INSTRUCTION REPEATING"
 documentation_level: comprehensive
 last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'

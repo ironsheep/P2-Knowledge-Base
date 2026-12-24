@@ -10,11 +10,11 @@ timing:
   cycles: 2
   type: fixed
 description: >-
-  Trigger INT2. Parallax's documents give Trigger INT2, regardless of STALLI mode, and
-  also that an interrupt branch waits while STALLI is executing or active. TRGINT2 under
-  STALLI has not been measured. TRGINT1 has: in cog execution with STALLI active, the
-  INT1 branch did not occur in the 16 instructions measured after the trigger, and
-  occurred once ALLOWI executed (see language/pasm2/trgint1.yaml).
+  Trigger INT2 from software. The INT2 ISR runs at the address in IJMP2. Do not
+  rely on STALLI either way: execute ALLOWI before relying on the ISR having run, and
+  do not rely on STALLI to stop it.
+notes:
+- "Set IJMP2 to the ISR before TRGINT2."
 flags_affected:
   C: No effect
   Z: No effect
@@ -31,3 +31,4 @@ category: Interrupt
 oneliner: Trigger INT2
 related:
   - architecture/interrupts.yaml
+  - language/pasm2/trgint1.yaml

@@ -10,13 +10,10 @@ description: >-
   specified, the C flag is set to the true sign of the result -- the sign of
   (D - S) at full precision (overflow-corrected) (C=1 if negative, C=0 if non-negative);
   C differs from Result[31] when the difference overflows, and it is not a
-  signed-overflow flag. Parallax's documents also describe C as set (1) if the
-  subtraction results in a signed underflow (signed borrow), or cleared (0) if no
-  underflow. If the WZ or WCZ effect is
+  signed-overflow flag. If the WZ or WCZ effect is
   specified, the Z flag is set (1) if the result of Dest - Src is zero, or is cleared
   (0) if it is non-zero. To subtract signed, multi-long values, use SUB (not SUBS)
-  followed possibly by SUBX, and finally SUBSX as described in Subtracting Two
-  Multi-Long Values.
+  followed possibly by SUBX, and finally SUBSX.
 result: >-
   Difference of signed Dest and signed Src is stored in Dest and optionally the C
   and Z flags are updated to the sign and zero status.
@@ -54,7 +51,7 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Subtract one signed value from another
 related:
-- SUB
-- SUBX
-- SUBSX
-- ADDS
+- language/pasm2/sub.yaml
+- language/pasm2/subx.yaml
+- language/pasm2/subsx.yaml
+- language/pasm2/adds.yaml

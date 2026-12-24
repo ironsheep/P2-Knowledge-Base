@@ -10,22 +10,25 @@ timing:
   cycles: 2
   type: fixed
 description: >-
-  Load address into PA, PB, PTRA, or PTRB. If the R bit is 1 (default for relative
-  addressing), address = PC + A, where A counts longs in cog and bytes in hub. If R = 0
-  (forced with \ prefix), address = A.
+  Load an address into PA, PB, PTRA, or PTRB. If the R bit is 1 (default for relative
+  addressing), address = PC + A, where PC is the address of the next instruction and A
+  counts longs in cog and bytes in hub. If R = 0 (forced with \ prefix), address = A.
+notes:
+- "Across the cog/hub boundary (a hub label from cog code, a cog label from hub code) the assembler forces the absolute form, R = 0. In a Spin2 object the absolute value of a hub label is not its run-time address."
+- "In a Spin2 object, hub code uses LOC PA,#data_label (or PB, PTRA, PTRB) to get the run-time address of its data; LOC with #\\label does not."
 flags_affected:
   C: No effect
   Z: No effect
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.149; P2 Instructions v35 - Rev B/C Silicon, Sheet1; the unit of the relative A (longs in cog, bytes in hub) is read from the assembler's output, CP-031 (pnut-ts v1.55.10)"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release (2022/11/01), Propeller 2 Assembly Language (PASM2) in Brief, p.149; P2 Instructions v35 - Rev B/C Silicon, Sheet1; the unit of the relative A (longs in cog, bytes in hub) is read from the assembler's output, CP-031 (pnut-ts v1.55.10); longs in cog confirmed on silicon, EF-281; Spin2 object use: Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks, Hub-exec; absolute across the cog/hub boundary: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING"
 documentation_level: minimal
 last_updated: '2025-09-19T16:04:17.549095'
 category: Branch
 related:
-- PA
-- PB
-- PTRA
-- PTRB
-- CALLD
-- CALLPA
-- CALLPB
+- language/spin2/registers/pa.yaml
+- language/spin2/registers/pb.yaml
+- language/spin2/registers/ptra.yaml
+- language/spin2/registers/ptrb.yaml
+- language/pasm2/calld.yaml
+- language/pasm2/callpa.yaml
+- language/pasm2/callpb.yaml
 oneliner: Load address into PA/PB/PTRA/PTRB

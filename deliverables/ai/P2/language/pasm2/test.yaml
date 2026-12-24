@@ -1,5 +1,5 @@
 instruction: TEST
-syntax: TEST Dest {WC|WZ|WCZ}
+syntax: TEST Dest{, {#}Src} {WC|WZ|WCZ}
 brief_description: Test
 category: Math and Logic
 description: >-
@@ -17,7 +17,7 @@ result: >-
   The parity and zero-state of Dest, or of Dest bitwise ANDed with Src, is
   stored in the C and Z flags.
 parameters:
-- Dest is the register whose value will be tested.
+- Dest is the register to test.
 - Src is an optional register, 9-bit literal, or 32-bit augmented literal whose
   value is ANDed with Dest.
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -49,8 +49,8 @@ last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
 oneliner: Test D, or bitwise AND D with S, to affect flags
 related:
-- TESTN
-- TESTB
-- TESTBN
-- TESTP
-- TESTPN
+- language/pasm2/testn.yaml
+- language/pasm2/testb.yaml
+- language/pasm2/testbn.yaml
+- language/pasm2/testp.yaml
+- language/pasm2/testpn.yaml

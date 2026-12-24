@@ -18,12 +18,11 @@ aliases:
 
 edge_module_carrier_compatibility:
   description: "Edge modules with carrier board compatibility"
-  # A pin budget is the product of TWO independently sourced facts: which pins
-  # the MODULE leaves free, and which pins the CARRIER brings to a header. Both
-  # are stated per row, from their own guides, and neither is a derived total.
+  # A pin is usable at a header only if the MODULE brings it to the edge connector
+  # and the CARRIER brings it from there to a header.
   source: >-
     Module side -- P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Key Specifications ("64 accessible at the edge connector, 56 fully free"; free pins P0-P55, P56-P63 routed to peripherals), p.2.
-    Module side -- P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications ("46 accessible at the edge connector, 40 fully free"; free pins P0-P39, P40-P57 routed to the on-module PSRAM, P58-P63 to peripherals and boot), p.2.
+    Module side -- P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Features ("46 Smart I/O pins brought out to the edge connector and 18 Smart I/O pins dedicated to the on-board RAM") and Key Specifications, p.2; Edge Connector Pin Assignments (P0-P39 free, P40-P57 routed to on-module RAM, P58-P63 to peripherals and boot), p.10.
     Carrier side -- P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Features, p.1.
     Carrier side -- P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features ("Smart I/O pins P0-P31 and P56-P63 are available at pin headers. Pins P32-P55 may be accessed by adding jumper wires on the bottom side of the PCB"), p.1.
     Carrier side -- P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Features, p.2.
@@ -39,7 +38,7 @@ edge_module_carrier_compatibility:
       carrier: "64019 (Mini Breakout)"
       module_free_pins: "P0-P55 (56 fully free; P56-P63 routed to peripherals)"
       carrier_header_pins: "P0-P31 and P56-P63 (40) at four 2x6 accessory headers plus one programming header; P32-P55 reach no header but may be picked up with jumper wires on the bottom side of the PCB"
-      use_case: "Simple projects only"
+      use_case: "Compact projects that need no header for P32-P55"
 
     - module: "P2-EC (Standard Edge Module)"
       carrier: "64020 (Breadboard Carrier)"
@@ -50,19 +49,19 @@ edge_module_carrier_compatibility:
     - module: "P2-EC32MB (32MB Edge Module)"
       carrier: "64029 (Standard Breakout)"
       module_free_pins: "P0-P39 (40 fully free; P40-P57 routed to the on-module PSRAM, P58-P63 to peripherals and boot)"
-      carrier_header_pins: "all 64 at eight 2x6 accessory headers -- the PSRAM pins reach the headers but are dedicated"
+      carrier_header_pins: "P0-P39 and P58-P63, at eight 2x6 accessory headers. P40-P57 do not leave the module, so their header positions connect to nothing."
       use_case: "Standard form factor with memory"
 
     - module: "P2-EC32MB (32MB Edge Module)"
       carrier: "64019 (Mini Breakout)"
       module_free_pins: "P0-P39 (40 fully free; P40-P57 routed to the on-module PSRAM, P58-P63 to peripherals and boot)"
-      carrier_header_pins: "P0-P31 and P56-P63 (40) at four 2x6 accessory headers plus one programming header. P40-P55 reach no header on this carrier; P56/P57 do, but are PSRAM CLK/CE."
+      carrier_header_pins: "P0-P31 at four 2x6 accessory headers, and P58-P63 at the programming header. P40-P57 do not leave the module, so the P56 and P57 header positions connect to nothing. P32-P39 reach no header but may be picked up with jumper wires on the bottom side of the PCB."
       use_case: "Compact memory-intensive projects"
 
     - module: "P2-EC32MB (32MB Edge Module)"
       carrier: "64020 (Breadboard Carrier)"
       module_free_pins: "P0-P39 (40 fully free; P40-P57 routed to the on-module PSRAM, P58-P63 to peripherals and boot)"
-      carrier_header_pins: "all 64 at 0.1 inch pin sockets and eight 2x6 accessory headers -- the PSRAM pins reach the headers but are dedicated"
+      carrier_header_pins: "P0-P39 and P58-P63, at 0.1 inch pin sockets and eight 2x6 accessory headers. P40-P57 do not leave the module, so their sockets and header positions connect to nothing."
       use_case: "Educational memory platform"
 
 # ============================================================================
@@ -74,8 +73,12 @@ addon_board_host_compatibility:
   source: >-
     P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, cover (the eight #64006 part numbers), and the one-header-per-board rule, p.1.
     P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B) (the Serial Host 5 V requirement and its shunt jumper: "on a P2-ES Eval Board Rev B, the shunt jumper must connect that board's ACC HDR and 5V pins"), p.3.
+    Eval Board 5 V: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10.
     Each board added in the 2026-06 wave is described in its own per-board entry, which carries its own citation.
-    #64032 HUB75 Adapter (the 74HCT244 level shifters): HUB75E Adapter for P2 Eval, H/W Rev 1.4, 2020-11-25, schematic (Iron Sheep Productions, LLC): U1/U2 74HCT244 buffers on +5VA between the P2 headers J1/J2 and the HUB75 connector J7.
+    #64007 WX Adapter at a 5 V header: P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020, Pin Connections (header drawing: the RES position), p.6; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, What's New for Rev C? (the 5V pin next to P62 replaced with a RESET input), p.3; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5.
+    #64009 pins: P2 microSD Add-on Board (#64009) v1.0 22/02/2021, Pin Connections, p.2.
+    Breadboard accessory-header 5 V: P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header, p.5.
+    #64032 HUB75 Adapter (the 74HCT244 level shifters):HUB75E Adapter for P2 Eval, H/W Rev 1.4, 2020-11-25, schematic (Iron Sheep Productions, LLC): U1/U2 74HCT244 buffers on +5VA between the P2 headers J1/J2 and the HUB75 connector J7.
 
   eval_board_compatibility:
     host: "P2 Eval Board (64000)"
@@ -84,50 +87,50 @@ addon_board_host_compatibility:
     addons_compatible:
       - part: "64006A"
         name: "Control Board"
-        pins_used: "P0-P7"
+        pins_used: "8-pin group (base+0..base+7)"
         conflicts: "none_when_properly_positioned"
         
       - part: "64006B"
         name: "Serial Host Board"
-        pins_used: "P0-P7"
-        power_requirement: "5V (shunt jumper required)"
+        pins_used: "8-pin group (base+0..base+7)"
+        power_requirement: "5V: move the ACC HDR jumper across both pins, and do not use the P24-P31 or P56-P63 header (neither has a 5 V pin)"
         conflicts: "check_5v_power_configuration"
         
       - part: "64006C"
         name: "LED Matrix Board"
-        pins_used: "P0-P7"
+        pins_used: "8-pin group (base+0..base+7)"
         conflicts: "none_low_power"
         
       - part: "64006D"
         name: "Digital Video Out Board"
-        pins_used: "P0-P7"
+        pins_used: "8-pin group (base+0..base+7)"
         conflicts: "none"
         
       - part: "64006E"
         name: "Mini Prototyping Board"
-        pins_used: "P0-P7"
+        pins_used: "8-pin group (base+0..base+7)"
         conflicts: "none_user_configurable"
         
       - part: "64006F"
         name: "Serial Device Board"
-        pins_used: "P0-P7"
+        pins_used: "8-pin group (base+0..base+7)"
         conflicts: "none"
         
       - part: "64006G"
         name: "Goertzel Board"
-        pins_used: "P0-P7"
+        pins_used: "8-pin group (base+0..base+7)"
         conflicts: "none"
         
       - part: "64006H"
         name: "A/V Breakout Board"
-        pins_used: "P0-P7"
+        pins_used: "8-pin group (base+0..base+7)"
         size: "large_module"
         conflicts: "check_physical_clearance"
 
       # --- addon-wave-2026-06 boards ---
       - part: "64009"
         name: "microSD Add-on"
-        pins_used: "8-pin group (base+0..base+7); SPI"
+        pins_used: "base+1..base+5 (card detect and SPI) of an 8-pin group"
         note: "Boot-from-card requires the P56-P63 programming header"
         conflicts: "none_low_power"
 
@@ -139,18 +142,18 @@ addon_board_host_compatibility:
       - part: "64014"
         name: "HD Audio Add-on Set (ADC + DAC)"
         pins_used: "8-pin group per board (two boards, side-by-side at a dual port)"
-        conflicts: "none"
+        conflicts: "never fit the DAC board on the P56-P63 header: it shorts the boot and serial programming lines together"
 
       - part: "64007"
         name: "WX Adapter (hosts #32420S Wi-Fi module)"
-        pins_used: "8-pin group; wireless programming needs the P56-P63 RES-logo header"
-        conflicts: "none"
+        pins_used: "base+0, +1, +6 and +7 of an 8-pin group; wireless programming needs the P56-P63 RES-logo header"
+        conflicts: "on a header other than P24-P31 or P56-P63, switch the host's accessory-header 5 V off before fitting this board: the header's 5 V pin meets the adapter's RES line. On the P2 Edge Mini Breakout that 5 V is always live, so do not fit it there on a header that carries 5 V."
 
       - part: "64010"
         name: "Universal Motor Driver"
         pins_used: "16 pins (dual accessory header; PWM 15-8, feedback 7-0)"
         size: "large_module (70x70 mm)"
-        conflicts: "uses a full dual header; high-current - check power budget"
+        conflicts: "uses a full dual header, never P48-P63 (the boot ROM and serial link would drive the PWM inputs); high-current - check power budget"
 
       - part: "64008"
         name: "P2 to mikroBUS Click Adapter"
@@ -161,20 +164,22 @@ addon_board_host_compatibility:
       - part: "64004-ES"
         name: "HyperRAM + HyperFlash Add-on"
         pins_used: "16 pins (two adjacent 8-pin edge headers)"
-        conflicts: "uses a full dual header"
+        conflicts: "uses a full dual header, never P48-P63 (its chip selects, strobes and RESET# would sit on the boot and serial lines)"
 
       - part: "64032"
         name: "HUB75 Adapter"
         pins_used: "16 pins (dual accessory header); 14 HUB75 signals, offsets 14-15 spare (brought out on through-holes, direct and 5 V-buffered)"
         note: "All 14 HUB75 signals are P2 outputs, driven through the adapter's 74HCT244 level shifters; see hardware/hub75_adapter.yaml"
+        power_requirement: "The two level shifters run only when the header block's lower 5V pin is live. On the P2 Eval Board, move the ACC HDR jumper across both pins (shipped off); on the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON; on the P2 Edge Breakout Board (#64029), keep the HDR 5V ON jumper fitted; on the P2 Edge Mini Breakout (#64019), it is live whenever the board is powered."
         conflicts: "uses a full dual header; check panel power budget separately"
 
   edge_carrier_compatibility:
-    # All three carrier guides state that every carrier brings its I/O pins out to
-    # 2x6 way P2 accessory headers and takes the #64006-series boards. The counts
-    # below come from the guides and agree with hardware/edge-standard-breakout.yaml,
-    # hardware/edge-mini-breakout.yaml and hardware/p2-hardware-feature-comparison.yaml.
+    # Per-carrier detail: hardware/edge-standard-breakout.yaml,
+    # hardware/edge-mini-breakout.yaml, hardware/edge-breadboard-carrier.yaml;
+    # side by side: hardware/p2-hardware-feature-comparison.yaml.
+    p2_ec32mb_caution: "The header pins below are for a P2-EC module. With a P2-EC32MB, P40-P57 are that module's PSRAM pins and do not reach any carrier: use only P0-P39 and P58-P63."
     source: >-
+      P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10.
       P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Features ("All 64 Smart I/O pins brought out to 0.1" 2x6 way P2 accessory headers"), p.1; the accessory boards it names, p.3.
       P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1; accessory boards, p.3; accessory header details, p.5.
       P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Features, p.2.
@@ -199,34 +204,34 @@ addon_board_host_compatibility:
 # ============================================================================
 
 physical_stacking_constraints:
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, overview (side-by-side fit; mounting hole), p.1, and PCB Dimensions, pp.11-12; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1"
   eval_board_layout:
     total_positions: 8
-    position_types:
-      - "4 edge positions (2 per side)"
-      - "4 corner positions"
-      
+    position_types: "two headers on each of the board's four header edges"
+    fit_per_edge: "two small modules, or one large and one small, side by side"
+
     size_constraints:
       small_modules:
         items:
           - "64006A (Control)"
+          - "64006B (Serial Host)"
           - "64006C (LED Matrix)"
           - "64006D (Digital Video Out)"
           - "64006E (Mini Prototyping)"
           - "64006F (Serial Device)"
-        stacking: "2 small modules per edge position"
-        
+
       large_modules:
         items:
           - "64006H (A/V Breakout)"
           - "64006G (Goertzel)"
-        stacking: "1 large module OR 2 small modules per edge"
-        
+
   mounting_specifications:
+    applies_to: "one mounting hole on every #64006 board except the 64006E (Mini Prototyping), which has none"
     hole_type: "M3 or UNC 4-40"
     hole_diameter: "3.2mm (126 mil)"
     pad_ring: "5mm (200 mil)"
     standoff_recommendation: "9.5mm for mechanical support"
-    ground_connection: "All mounting holes connected to GND"
+    ground_connection: "The mounting hole is connected to GND"
 
 # ============================================================================
 # POWER COMPATIBILITY ANALYSIS
@@ -252,49 +257,48 @@ power_compatibility:
 
     edge_carriers:
       usb_power: "via the recommended Parallax USB A to DC-Jack cable (#805-00019) into the barrel jack"
-      external_power: "5 VDC only, absolute maximum 5.5 VDC, at the 2.1 mm centre-positive barrel jack -- the same on all three carriers (#64029, #64019, #64020). No carrier accepts a wide input range."
-      input_current: "recommended minimum 100 mA; #64020 additionally states 1000 mA typical; maximum according to the customer application"
-      regulation: "VIO 3.3 V up to 300 mA per 8 I/O pins -- supplied by the P2 Edge Module, not by the carrier (all three guides: 'requires P2 Edge Module')"
+      external_power: "5 VDC only, absolute maximum 5.5 VDC, at the 2.1 mm centre-positive barrel jack -- the same on all three carriers (#64029, #64019, #64020), whichever Edge module is fitted. The modules' wider 5-16 VDC range does not apply on a carrier."
+      input_current: "recommended minimum 100 mA; typical 1000 mA on the #64020; maximum according to the customer application"
+      regulation: "VIO 3.3 V up to 300 mA per 8 I/O pins -- supplied by the P2 Edge Module, not by the carrier"
 
   addon_power_requirements:
-    # The #64006 guide gives a current figure for only two of the eight boards
-    # (LED Matrix and Serial Host). For the rest it describes the circuit, not a
-    # draw. The remaining entries state what the guide states -- no figure is
-    # derived from LED counts or resistor values.
-    low_power:
-      - "64006A (Control) - four blue LEDs and four push-buttons, each on a 470 ohm series resistor; the guide states no current figure"
-      - "64006C (LED Matrix) - ~4 mA per lit LED; Charlieplexing lights one at a time, so instantaneous draw stays ~4 mA (vs 224 mA if all 56 were on)"
-      - "64006E (Mini Prototyping) - User dependent"
-
-    moderate_power:
-      - "64006D (Digital Video Out) - Signal level only"
-      - "64006F (Serial Device) - USB device mode"
-      - "64006G (Goertzel) - Touch sensing circuits"
-
-    high_power:
-      - "64006B (Serial Host) - up to 500 mA continuous per USB socket (current-limited load switch, subject to overall available system power) + 5 V required"
-      - "64006H (A/V Breakout) - amplified audio output rated 80 mW, plus video drivers. 80 mW is the amplifier's OUTPUT rating, not the board's supply draw; the guide states no supply figure. Use the P2-EVAL 3.3 V LDO power selection when working with audio."
+    - "64006A (Control) - four blue LEDs and four push-buttons, each on a 470 ohm series resistor"
+    - "64006B (Serial Host) - 5 V required; up to 500 mA continuous per USB socket (current-limited load switch, subject to overall available system power)"
+    - "64006C (LED Matrix) - ~4 mA per lit LED; Charlieplexing lights one at a time, so instantaneous draw stays ~4 mA (vs 224 mA if all 56 were on)"
+    - "64006E (Mini Prototyping) - set by the circuit you build on it"
+    - "64006H (A/V Breakout) - the 80 mW rating is the audio amplifier's output, not the board's supply draw"
 
 # ============================================================================
 # PIN USAGE COMPATIBILITY
 # ============================================================================
 
 pin_usage_analysis:
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header pairs P0-P15, P16-P31, P32-P47, P48-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header pairs P0-P15, P16-P31, P32-P47, P48-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1, and VIO 3.3V Power and Ground (GND) access (Vxx is an output, do not join), p.6; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; boards barred from P56-P63: P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022, Pin Connections, p.5; Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, p.6; P2-ES Eval HyperRAM/Flash Add-on (#64004-ES) 1.0 11/5/2019, Pin Definition and Ratings, p.8; P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), p.3"
   addon_pin_assignments:
+    edge_hosts_caution: >-
+      With a P2-EC32MB module in a carrier, P40-P57 are that module's PSRAM pins
+      and do not reach the carrier: do not use base_pin 40, 48 or 56 for an 8-pin
+      board, or base_pin 32 or 48 for a 16-pin board. The P2 Edge Mini Breakout
+      (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only, and header pairs
+      for base_pin 0 and 16 only. The WX Adapter (#64007) and the microSD board
+      (#64009) can use base_pin 56 with a P2-EC32MB for wireless programming and
+      for booting; see their own entries. On either Edge module, avoid P24-P31 for
+      high-speed digital functions where several pins switch together at near the
+      system clock frequency.
     single_header_addons: >-
       Most add-on boards occupy ONE 8-pin accessory header (base_pin + 0..7), and
-      fit any of the 8 header positions -- but the P56-P63 header is the Eval
-      Board's dedicated group (see host_pin_availability.eval_board), so a board
-      there shares its pins with the board's own circuits.
+      fit the Eval Board's header positions. On every host P58-P61 are the boot
+      flash and microSD lines and P62/P63 the serial programming link, so a board on
+      the P56-P63 header shares them. Never fit the HD Audio DAC board (#64014)
+      there: it joins P56-P59 together and P60-P63 together. The Serial Host
+      (#64006B) does not work at base_pin 24 or 56, whose headers have no 5 V pin.
     dual_header_addons: >-
-      Four boards span TWO adjacent headers (16 consecutive pins, base_pin in
-      [0, 16, 32, 48]): #64010 Universal Motor Driver, #64008 Click Adapter,
-      #64004-ES HyperRAM+HyperFlash, and #64032 HUB75 Adapter. Each consumes two
-      of the eight header positions, halving the simultaneous-capacity budget for
-      every one fitted. The headers pair as P0-P15, P16-P31, P32-P47 and P48-P63,
-      one pair per side of the Eval Board; base_pin 48 takes in the dedicated
-      P56-P63 group.
+      Four boards span TWO adjacent headers (16 consecutive pins): #64010 Universal
+      Motor Driver and #64004-ES HyperRAM+HyperFlash at base_pin 0, 16 or 32 (never
+      48), #64008 Click Adapter and #64032 HUB75 Adapter at base_pin 0, 16, 32 or
+      48. Each takes two of the eight header positions. The headers pair as P0-P15,
+      P16-P31, P32-P47 and P48-P63, one pair per side of the Eval Board; base_pin 48
+      takes in the shared P56-P63 group.
     conflicts: "Direct pin conflicts when multiple add-ons share a header position"
     solution: "Physical separation on different header positions"
     
@@ -305,9 +309,11 @@ pin_usage_analysis:
       dedicated_group: "P56-P63 are routed to the Eval Board's own circuits: P58-P61 the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin an on-board buffered LED, and P57 optionally the common LDO enable (not connected by default). An add-on fitted there shares those pins."
       addon_positions: "8 positions × 8 pins = 64 total possible"
       
+    vxx_caution: "The Vxx (3.3 V) pin on every accessory header is an output: never apply a voltage to it, and never join two of them."
     edge_carriers:
+      with_p2_ec32mb: "Only P0-P39 and P58-P63 reach a carrier; the counts below are for a P2-EC module."
       standard_breakout: "64 pins available at eight 2x6 accessory headers"
-      mini_breakout: "40 pins available (P0-P31, P56-P63) at four 2x6 accessory headers; P32-P55 reach no header but may be picked up with jumper wires on the bottom side of the PCB"
+      mini_breakout: "40 pins available: P0-P31 at four 2x6 accessory headers and P56-P63 at the programming header; P32-P55 reach no header but may be picked up with jumper wires on the bottom side of the PCB"
       breadboard_carrier: "64 pins available at pin sockets and eight 2x6 accessory headers"
 
 # ============================================================================
@@ -316,31 +322,21 @@ pin_usage_analysis:
 
 performance_considerations:
   source: >-
-    P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval LED Matrix Add-on Board (#64006C), p.5: "When Propeller 2 code switches each LED on and off at least 50 times a second (50 Hz), flickering should not be noticeable... each I/O could switch faster than 180 MHz".
-    Both figures come from the LED Matrix board's Charlieplexing discussion; the 180 MHz is that board's own statement about I/O switching, not a chip maximum -- for P2 clock and pin limits see the architecture entries.
+    P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval LED Matrix Add-on Board (#64006C), p.5: "When Propeller 2 code switches each LED on and off at least 50 times a second (50 Hz), flickering should not be noticeable".
+    Parallax Propeller 2 Documentation v35 (Rev B/C silicon), %11011 = USB host or device, full-speed (12Mbps) or low-speed (1.5Mbps).
   timing_requirements:
     led_matrix:
-      refresh_rate: "Minimum 50Hz for flicker-free operation"
-      p2_capability: "Each I/O >180MHz switching (excellent)"
-      
-    av_breakout:
-      vga_timing: "Standard VGA timing requirements"
-      audio_sampling: "Standard audio sample rates"
-      
+      refresh_rate: "Switch each lit LED on and off at least 50 times a second (50 Hz) to avoid visible flicker"
+
     serial_interfaces:
-      usb_timing: "USB 1.1/2.0 timing requirements"
-      p2_smart_pins: "Hardware USB support available"
-      
-  cpu_load_impact:
-    charlieplexing: "Requires dedicated cog or interrupt service"
-    av_generation: "May require multiple cogs for complex A/V"
-    serial_protocols: "Smart pins reduce CPU overhead"
+      p2_smart_pins: "The Serial Host and Serial Device boards use the USB smart-pin mode, which runs at full speed (12 Mbps) or low speed (1.5 Mbps). See architecture/smart-pins/smart-pin-11011-usb-host-device.yaml."
 
 # ============================================================================
 # COMPATIBILITY RECOMMENDATIONS
 # ============================================================================
 
 optimal_configurations:
+  source: "USB input limits and AUX USB advice: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications (500 mA from PC USB port, 2000 mA from AUX USB port), p.2, and P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, overview, p.1; P56-P63 and the headers without 5 V: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10, and I/O Pin Assignments, p.15; carrier headers: P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, p.1, and P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Features, p.2; P2-EC32MB pins: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
   beginner_setup:
     host: "P2 Eval Board (64000)"
     addons: 
@@ -360,20 +356,21 @@ optimal_configurations:
   advanced_setup:
     host: "P2 Eval Board (64000)"
     addons: "All 8 add-on boards (64006-ES complete set)"
-    power: "Auxiliary power supply required"
+    placement: "One of the eight then shares P56-P63 with the boot and serial lines. The Serial Host cannot use P24-P31 or P56-P63."
+    power: "Connect a supply to the AUX USB socket (2000 mA limit): the boards may need more than the PC USB socket's 500 mA"
     rationale: "Complete P2 capability exploration"
     
   compact_memory_system:
     host: "P2 Edge Mini Breakout (64019)"
     module: "P2-EC32MB (32MB Edge Module)"
-    addons: "Optional -- the #64019 has four 2x6 accessory headers. Note the pin budget: the P2-EC32MB dedicates P40-P57 to the on-module PSRAM, and the #64019 exposes only P0-P31 and P56-P63, so P56/P57 (PSRAM CLK/CE) are already spoken for and P0-P31 is what remains for accessories."
-    rationale: "Optimal compact memory-intensive applications"
+    addons: "Optional. Use the four accessory headers, P0-P31 (base_pin 0, 8, 16 or 24). On the fifth header only P58-P63 are connected, and those are the boot and programming pins."
+    rationale: "Compact system with 32 MB of PSRAM"
     
   professional_development:
     host: "P2 Edge Module Breadboard (64020)"
     module: "P2-EC (Standard Edge Module)"
-    expansion: "Breadboard prototyping instead of add-ons"
-    rationale: "Maximum flexibility and prototyping capability"
+    expansion: "Solderless breadboard, eight servo ports and eight 2x6 accessory headers"
+    rationale: "Solderless breadboard with all 64 pins at sockets"
 
 # ============================================================================
 # INCOMPATIBILITY WARNINGS
@@ -383,28 +380,33 @@ incompatibilities:
   source: >-
     P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B) (the Serial Host 5 V supply and its ACC HDR / 5V shunt jumper), p.3.
     P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval A/V Breakout Add-on Board (#64006H) ("Tip: Always use the P2-EVAL 3.3V LDO Power selection when working with Audio!"), p.9.
+    P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10.
+    P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1.
+    Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; 4. PC USB Port, pp.5-6; 10. AUX USB Port, pp.8-9; 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10.
   hardware_conflicts:
-    - description: "The #64019 Mini Breakout brings out only 40 of the 64 I/O pins (P0-P31, P56-P63) at four accessory headers"
+    - description: "The #64019 Mini Breakout has headers for P0-P31 (four accessory headers) and P56-P63 (the programming header) only"
       impact: "Fewer simultaneous accessory positions than the #64029 or #64020, and P32-P55 reach no header but may be picked up with jumper wires on the bottom side of the PCB"
       solution: "Use the #64029 Standard Breakout or #64020 Breadboard carrier when more than four accessory positions are needed"
 
+    - description: "A P2-EC32MB module does not bring P40-P57 to its carrier: they are its PSRAM pins"
+      impact: "An add-on fitted at P40-P47 or P48-P55 is not connected to the P2, and one at P56-P63 has no P56 or P57"
+      solution: "Fit add-ons at P0-P39 with that module"
 
     - description: "Serial Host (64006B) requires 5V supply"
-      impact: "May not work with 3.3V-only systems"
-      solution: "Ensure 5V available and shunt jumper configured"
-      
-    - description: "Multiple add-ons use same pins (P0-P7)"
-      impact: "Pin conflicts when stacked carelessly"
-      solution: "Use different header positions, plan pin usage"
-      
+      impact: "The board does not function without 5 V at its header"
+      solution: "Switch on the host's accessory-header 5 V (ACC HDR jumper on the Eval Board), and do not use the P24-P31 or P56-P63 header: neither has a 5 V pin"
+
+    - description: "Two add-ons cannot share one 8-pin group"
+      impact: "Both boards are then wired to the same P2 pins"
+      solution: "Fit each board on its own header, and set each driver's base_pin to match"
+
   power_limitations:
-    - description: "USB power insufficient for multiple add-ons"
-      impact: "System instability or malfunction"
-      solution: "Use auxiliary power supply"
-      
-    - description: "A/V Breakout audio requires 3.3V LDO setting"
-      impact: "Poor audio quality with incorrect power setting"
-      solution: "Select proper power mode on host board"
+    - description: "The Eval Board's PC USB input is limited to 500 mA, which several add-ons together may exceed"
+      impact: "The board's protection disconnects the supply above the limit"
+      solution: "Connect a supply to the AUX USB socket (2000 mA limit)"
+
+    - description: "A/V Breakout (64006H) audio"
+      solution: "On a host that has a VIO power selection, set it to the 3.3 V LDO when working with audio"
 
 # ============================================================================
 # UPGRADE AND MIGRATION PATHS
@@ -421,28 +423,20 @@ upgrade_paths:
     tradeoffs:
       - "Lose built-in peripherals"
       - "Programming needs a Prop Plug (#32201) -- no built-in USB-serial on the carriers"
-      - "Higher initial cost"
       
   memory_upgrades:
     standard_to_32mb:
       from: "P2-EC (16MB Flash, no PSRAM)"
       to: "P2-EC32MB (16MB Flash + 32MB PSRAM)"
-      compatibility: "Same physical footprint; upper I/O pins (P40-P57) become dedicated to PSRAM"
+      compatibility: "Same module size. P40-P57 become the PSRAM pins and no longer reach the carrier: move anything wired to them to P0-P39. The two on-board LEDs are on P38 and P39 instead of P56 and P57."
       applications: "Graphics, audio, data logging"
-      
-  carrier_progression:
-    learning_path:
-      - "Start: Mini Breakout for simplicity"
-      - "Intermediate: Standard Breakout for full pins"
-      - "Advanced: Breadboard Carrier for prototyping"
 
 # ============================================================================
 # KEY INSIGHTS
 # ============================================================================
 
 key_insights:
-  - "Every developer scenario has an optimal hardware combination"
-  - "P2 Eval Board offers maximum add-on compatibility"
-  - "Edge ecosystem provides modular flexibility"
-  - "32MB module + Mini Breakout = perfect compact memory solution"
-  - "Add-on boards require careful power and pin planning"
+  - "The P2 Eval Board can carry all eight #64006 add-on boards at the same time; one of them then shares P56-P63 with the boot and serial lines, and it must not be the Serial Host"
+  - "Edge modules plug into any of the three carriers, so a module can be swapped without changing the carrier"
+  - "With a P2-EC32MB module only P0-P39 and P58-P63 reach the carrier"
+  - "Plan the power budget and the base_pin of every add-on board before you fit it"

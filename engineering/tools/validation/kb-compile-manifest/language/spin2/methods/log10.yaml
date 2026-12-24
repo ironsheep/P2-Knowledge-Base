@@ -3,14 +3,14 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "43edb93aafdb88ed"
+    fp: "22ba39fbe28a501c"
     compile: program
   - at: examples[1].code
-    fp: "41f69d61d80b6166"
+    fp: "9fe6a1c5233f9c5e"
     compile: program
   - at: examples[2].code
     fp: "314b8070f2703025"
     compile: program
   - at: examples[3].code
-    fp: "06abeacb57337c58"
+    fp: "963daf270935fd77"
     compile: program

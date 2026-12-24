@@ -1,7 +1,23 @@
 name: Scratch Storage Idioms
 description: PASM2 patterns for using data words as temporary working storage before their real consumption
 category: register_economy
-frequency: medium
+
+free_registers:
+  inline_and_called_pasm_in_a_spin2_cog:
+    - "$000..$11F: your PASM code and data (inline ORG code loads here). In a program that uses TASKSPIN, keep out of $100..$11F: the task pointers are there, filled from $11F downward"
+    - "$1D8..$1DF: PR0..PR7, shared with the Spin2 code of the same cog"
+    - "$1E0..$1EF: in inline PASM these hold the method's first 16 long variables and are written back to them; in CALLed code they are scratch that Spin2 will likely rewrite"
+    - "PA, PB, PTRA, PTRB: working registers for inline or CALLed code (an interrupt service routine that runs while Spin2 runs must not change them)"
+    - "$1F0..$1F5: IJMPx/IRETx, usable only if this cog runs no interrupt service routine"
+    - "$1FA..$1FF are not working storage: DIRx and OUTx control pins, INA and INB read them"
+    - "LUT $000..$00F"
+    - "Do not write registers $120..$1D7 or LUT $010..$1FF: the Spin2 interpreter occupies them"
+  pasm_cog_started_with_coginit:
+    - "A cog started with COGSPIN is a Spin2 cog: use the list above"
+    - "$000..$1EF: general purpose (code and data)"
+    - "$1F0..$1F7: general purpose unless the associated function (interrupts, CALLD/CALLPA/CALLPB to PA/PB, LOC, XBYTE) is used"
+    - "LUT RAM $000..$1FF: data reached with RDLUT and WRLUT"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, inline PASM and CALL register areas, TASKSPIN (task pointers); Parallax Spin2 Interpreter v55, inline and call_ (the PASM code can use pa/pb/ptra/ptrb; the interpreter saves and restores what it needs); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, DUAL-PURPOSE REGISTERS, XBYTE"
 
 idioms:
   - name: dead_on_arrival_scratch_long
@@ -28,6 +44,7 @@ idioms:
                 rflong  v
                 add     zeroa,v         wz      '(if checksum passes, zeroa = 0 afterwards)
         if_nz   jmp     #stop                   'if checksum failed, float spi pins and stop clock
+        ' ... the rest of the program; the data below is not executed
 
         zeroa                                   '(used by programmer as long 0)
         app_longs       long    0               'number of longs in application
@@ -36,58 +53,59 @@ idioms:
         zeroc                                   '(used by programmer as long 0)
         app_sum         long    0
     context: |
-      Useful in cog-resident code where the 512-long cog RAM budget is
-      tight. Requires careful reasoning about the lifetime of the data:
-      the slot must NOT be consumed in its scratch role after its real
-      value has been written.
+      Useful in cog-resident code where register space is tight. The slot must
+      NOT be consumed in its scratch role after its real value has been
+      written. Zero on entry holds only when the image is loaded fresh for each
+      run (COGINIT, or inline ORG code); code that stays in registers and is
+      called again keeps the last value.
     caveats:
       - "Names should make the dual purpose evident (or comments must)"
       - "Order of operations is load-bearing — a maintainer changing the code must understand the scratch-vs-real boundary"
       - "Best used in self-contained tight code (cog images, ISR-like sequences) where the full lifetime is visible at once"
       - "AVOID in large or evolving code where reasoning about the scratch boundary becomes brittle"
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer ('Get number of bytes, add $400 zero bytes after download, verify checksum'; 'Write settings into loader') and Loader Data (zeroa/zerob/zeroc '(used by programmer as long 0)'); the example writes the listing's @zeroa/4 cog-register operands as plain labels"
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer ('Get number of bytes, add $400 zero bytes after download, verify checksum'; 'Write settings into loader') and Loader Data (zeroa/zerob/zeroc '(used by programmer as long 0)'); the example writes the listing's @zeroa/4 cog-register operands as plain labels; inline code is reloaded on each call: Parallax Propeller 2 Spin2 Language Documentation v55, inline PASM procedure"
 
-  - name: aliased_register_through_org
+  - name: aliased_register
     pattern: |
-      ORG  base
-      x    long 0      ' x is at address base+0
-      y    long 0      ' y is at address base+1
-      ' Code can refer to these by name or by computed offset
+      name_a                          ' a label alone on a line names the next long
+      name_b          long    0
     description: |
-      Use ORG and named long allocations to give multiple symbolic names
-      to overlapping or sequential cog locations. Often combined with
-      dead-on-arrival scratch: the same long can be named "x" in one
-      context and "scratch_counter" in another.
+      Give one register two names, or reuse the register of an instruction
+      that has run for the last time as a variable. Cog code only: hub-exec
+      labels are not registers.
     examples:
       - |
-        ORG 0
-        loader_entry long 0    ' first instruction slot
-        loader_state long 0    ' or treat as data once loader_entry executes
+        ' 'init' runs once; afterwards its register holds a counter
+        init    drvh    #56             ' one-time setup
+                mov     init, #100      ' 'init' is now free storage
+        .loop   djnz    init, #.loop
     context: |
-      Combines well with self-modifying code (see
-      language/pasm2/idioms/self-modifying-code.yaml) where instruction
-      slots become data slots after the instruction executes once.
+      Never branch back to an instruction after its register has been reused.
     related_idiom: language/pasm2/idioms/self-modifying-code.yaml
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Programmer (s skip #1 'reused as s'; t wrpin 'reused as t') and Loader Data (two labels on one long: zeroa and app_longs)"
 
   - name: scratch_via_unused_argument_slot
     pattern: |
       ' Inside a routine that doesn't use one of its argument-passing slots,
       ' that slot is free scratch for the routine's duration.
     description: |
-      If a calling convention provides argument-passing slots (e.g., PA,
-      PB, the IJ pair) and the current routine doesn't use one, that
-      slot is free working storage with no allocation cost.
+      If a calling convention provides argument-passing registers (e.g., PA
+      or PB) and the current routine doesn't use one, that register is free
+      working storage with no allocation cost.
     examples:
-      - "' PB unused by this routine — repurpose as temporary"
+      - "' PB unused by this routine: repurpose as temporary"
       - "mov pb, accumulator   ' PB now holds my running total"
     context: |
       Particularly useful for short helpers called from a single caller
       whose convention is known. Document the deviation from normal use.
     caveats:
-      - "Documents an implicit contract with the caller — fragile if the convention changes"
+      - "Documents an implicit contract with the caller: fragile if the convention changes"
+      - "CALLPA, CALLPB, CALLD to PA/PB and LOC PA/PB overwrite the register, and XBYTE writes PA and PB on every bytecode"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DUAL-PURPOSE REGISTERS (PA/PB: CALLD-imm return, CALLPA/CALLPB parameter, LOC address) and XBYTE (bytecode written to PA, FIFO pointer to PB)"
 
 related:
   - language/pasm2/idioms/register-operations.yaml
   - language/pasm2/idioms/self-modifying-code.yaml
   - language/pasm2/concepts/cog_hub_execution.yaml
+  - language/pasm2/registers/pr-registers.yaml
   - code-examples/flash-loader-case-study.yaml

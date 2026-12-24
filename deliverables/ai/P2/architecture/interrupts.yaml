@@ -64,15 +64,18 @@ architecture:
     description: >-
       An interrupt branch is realised by inserting a
       'CALLD IRETx,IJMPx WCZ' into the instruction pipeline. That CALLD writes the
-      return address and the C and Z flags into the level's dedicated IRETx register.
-      Not documented: any other automatic save of registers (PA, PB, PTRA, PTRB or
-      general registers).
+      return address and the C and Z flags into the level's dedicated IRETx register,
+      and nothing else is saved: Q, PA, PB, PTRA, PTRB, general registers and the
+      hardware stack are left as the ISR leaves them, so the ISR saves and restores
+      whatever it changes that the interrupted code uses. The ISR starts with C and Z
+      taken from bits 31 and 30 of IJMPx. Taking the interrupt does not clear the
+      event flag that caused it.
     saved_automatically:
       - "Return address -- into IRETx"
       - "C and Z flags -- into IRETx (the CALLD carries WCZ)"
     source: >-
-      Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS.
-    context_switch_time: "Not documented: a clock count for the interrupt branch. IJMPx/IRETx are dedicated registers."
+      Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS; EF-155, EF-159, EF-160.
+    context_switch_time: "The interrupt branch takes 4 clocks to a cog or LUT ISR and 13...20 to a hub ISR. IJMPx/IRETx are dedicated registers."
   
   interrupt_sources:
     total_sources: 16
@@ -105,18 +108,18 @@ architecture:
       
       - type: "streamer"
         sources:
-          - "10 = streamer ready for another command"
+          - "10 = streamer took an XCONT or XZERO (ready for the next command)"
           - "11 = streamer ran out of commands"
           - "12 = streamer NCO rolled over"
           - "13 = streamer read location $1FF of lookup RAM"
-        description: "Established by XINIT / XZERO / XCONT"
+        description: "Established by XINIT / XZERO / XCONT. Source 10 is not set by a lone XINIT, an idle streamer or an empty command buffer: see language/pasm2/jxmt.yaml. After XSTOP do not wait for source 11: see language/pasm2/jxfi.yaml"
       
       - type: "attention"
         sources: ["14 = attention requested by other cog(s)"]
         description: >-
           Attention signal, raised by COGATN. A COGATN that names the issuing cog's own
-          bit also raises that cog's attention event flag. Not documented: whether that
-          self strobe also triggers an attention interrupt
+          bit also raises that cog's attention event flag and triggers its attention
+          interrupt
       
       - type: "cordic"
         sources: ["15 = GETQX/GETQY executed with no CORDIC result available or in progress"]
@@ -297,7 +300,8 @@ interrupt_sources_detail:
     name: "CT-passed-CT1"
     description: "CT passed CT1, established by ADDCT1"
     setup: |
-      ADDCT1  timeout, #0     ' Set CT1 to timeout value
+      GETCT   timeout
+      ADDCT1  timeout, ##160_000  ' CT1 = 160_000 clocks from now
       SETINT1 #%0001          ' INT1 on CT passing CT1
   
   - source_id: "%0010"
@@ -336,11 +340,11 @@ interrupt_sources_detail:
 
   - source_id: "%1010"
     name: "XMT-streamer-ready"
-    description: "Streamer ready for a new command (event 10)"
+    description: "Streamer took an XCONT or XZERO, a queued one when it takes over (event 10). A lone XINIT, an idle streamer and an empty command buffer do not set it"
 
   - source_id: "%1011"
     name: "XFI-streamer-done"
-    description: "Streamer finished, no pending command (event 11)"
+    description: "Streamer ran out of commands (event 11). After XSTOP do not wait for it: see language/pasm2/jxfi.yaml"
 
   - source_id: "%1100"
     name: "XRO-NCO-rollover"
@@ -354,8 +358,7 @@ interrupt_sources_detail:
     name: "ATN-event"
     description: >-
       Attention (ATN) requested by other cog(s) with COGATN. A COGATN that names this
-      cog's own bit also sets its attention event flag. Not documented: whether that
-      self strobe also triggers this interrupt
+      cog's own bit also sets its attention event flag and triggers this interrupt
 
   - source_id: "%1111"
     name: "QMT-CORDIC-read-with-no-result"
@@ -366,44 +369,58 @@ programming_patterns:
   - pattern: "timer_interrupt"
     description: "Periodic timer interrupt"
     code: |
-      ' Setup 1ms timer interrupt
-              MOV     IJMP1, #timer_isr    ' Set ISR address
+      ' Setup 1ms timer interrupt (a PASM2 program that owns its cog)
+      DAT     org
+      start   MOV     IJMP1, #timer_isr    ' ISR address first
               GETCT   timeout
               ADDCT1  timeout, ##160_000   ' 1ms at 160MHz
-              SETINT1 #%0001               ' CT passed CT1
+              SETINT1 #%0001               ' then INT1 on CT passed CT1
 
       main    ' ... main program; it must not run on into the ISR ...
               JMP     #main
 
       timer_isr
-              ' Interrupt code here
-              ADDCT1  timeout, ##160_000   ' Setup next interrupt
+              ' Interrupt code here: save and restore what it changes that main uses
+              ADDCT1  timeout, ##160_000   ' Next target (also clears the CT1 flag)
               RETI1                        ' Return from interrupt
-  
+
+      timeout res     1
+
   - pattern: "pin_change_interrupt"
     description: "Interrupt on pin state change"
     code: |
-      ' Setup pin change interrupt
-              MOV     IJMP2, #pin_isr      ' Set ISR address
-              SETSE1  #%001_000000 + PIN   ' SE1 = INA/INB bit of PIN rises
-              SETINT2 #%0100               ' INT2 from SE1
+      ' Interrupt on a rising edge of PIN
+      CON
+        PIN = 16
+
+      DAT     org
+      start   MOV     IJMP2, #pin_isr      ' ISR address first
+              SETSE1  #%001_000000 | PIN   ' SE1 = INA/INB bit of PIN rises
+              SETINT2 #%0100               ' then INT2 from SE1
 
       main    ' ... main program; it must not run on into the ISR ...
               JMP     #main
 
       pin_isr
-              ' Handle pin change. POLLSE1 clears the SE1 event flag.
-              POLLSE1
+              POLLSE1                      ' clear the SE1 flag (taking the interrupt does not)
+              ' handle the edge
               RETI2                        ' Return
-  
+
   - pattern: "nested_interrupts"
     description: "Multiple priority interrupts"
     code: |
-      ' Setup three-level interrupts
-              MOV     IJMP1, #int1_isr    ' INT1 = highest priority
-              MOV     IJMP2, #int2_isr  
+      ' Three-level interrupts: CT1 timer, pin edge, attention
+      CON
+        PIN = 16
+
+      DAT     org
+      start   MOV     IJMP1, #int1_isr    ' INT1 = highest priority
+              MOV     IJMP2, #int2_isr
               MOV     IJMP3, #int3_isr    ' INT3 = lowest priority
-              
+              GETCT   target
+              ADDCT1  target, ##160_000
+              SETSE1  #%001_000000 | PIN  ' SE1 = PIN rises
+
               SETINT1 #%0001              ' Timer
               SETINT2 #%0100              ' Pin event
               SETINT3 #%1110              ' ATN event (source 14)
@@ -414,15 +431,20 @@ programming_patterns:
       ' ISRs can interrupt each other based on priority
       int1_isr
               ' INT1 - highest; cannot be interrupted by INT2 or INT3
+              ADDCT1  target, ##160_000   ' next target (clears the CT1 flag)
               RETI1
-              
+
       int2_isr
               ' INT2 - can be interrupted by INT1 only
+              POLLSE1
               RETI2
-              
+
       int3_isr
               ' INT3 - lowest; can be interrupted by INT1 or INT2
+              POLLATN
               RETI3
+
+      target  res     1
 
   - pattern: "critical_section"
     description: "Stall INT1, INT2 and INT3 branches around a sequence; debug interrupts are non-stallable, and a REP block shields against them too"
@@ -432,7 +454,7 @@ programming_patterns:
               ' ... protected sequence ...
               ' Modify shared data structures
               ' Access hardware resources
-              ALLOWI                      ' Allow interrupt branches
+              ALLOWI                      ' Allow branches (even if the caller had stalled them)
 
 best_practices:
   - practice: "same_level_events_ignored"
@@ -447,16 +469,17 @@ best_practices:
     description: >-
       When an ISR ends, its interrupt returns to waiting for a new interrupt event.
       An ISR for a CT1 interrupt sets the next CT1 target with ADDCT1 before RETI1;
-      ADDCT1 also clears the CT-passed-CT1 event flag. Not documented:
-      whether an interrupt branch clears its source's event flag.
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (the three interrupt states; Example: Using INT1 as a CT1 interrupt) and EVENTS (ADDCT1 clears the CT-passed-CT1 event flag)"
+      ADDCT1 also clears the CT-passed-CT1 event flag. Taking an interrupt does not clear
+      its event flag: the ISR clears it with the event's POLLxxx instruction or its setup
+      instruction (ADDCTx for CT) when the main code must not see it set.
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (the three interrupt states; Example: Using INT1 as a CT1 interrupt) and EVENTS (ADDCT1 clears the CT-passed-CT1 event flag); EF-155"
 
   - practice: "automatic_save"
     description: >-
       The CALLD that realises the interrupt branch writes the return address and the C/Z
-      flags into IRETx. Not documented: any other automatic save.
-    rationale: "Not documented: any register save beyond the CALLD's write into IRETx"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS"
+      flags into IRETx; RETIx restores C and Z. Nothing else is saved.
+    rationale: "An ISR that changes Q, a register, the hardware stack or anything else the interrupted code uses must save and restore it"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS; EF-159, EF-160"
   
   - practice: "hub_access_in_isr"
     description: "A hub read or write in an ISR waits, as anywhere, up to 7 clocks to reach the hub RAM slice it needs, and that time is part of the ISR's run time"
@@ -472,18 +495,18 @@ performance_characteristics:
     interrupt later returns to the address saved in IRETx."
 
   entry_overhead:
-    cogexec: "Not documented: a clock count for the interrupt branch. A CALLD instruction takes 4 clocks in cog/LUT execution."
-    hubexec: "Not documented: a clock count for the interrupt branch. A CALLD instruction takes 13...20 clocks in hub execution."
-    note: "The interrupt branch is an inserted CALLD; no clock count is given for it. Time spent waiting for the deferral conditions to clear comes before the branch."
+    cogexec: "4 clocks to a cog or LUT ISR, whether the interrupted code runs from cog or hub. A CT1 event reaches a cog ISR 8 or 9 clocks after its target (main code running 2-clock instructions)"
+    hubexec: "13...20 clocks to a hub ISR. A hub ISR takes the cog's hub FIFO for its instructions: keep the ISR in cog or LUT RAM when the interrupted code uses RDFAST, WRFAST or a streamer transfer fed by the FIFO."
+    note: "The interrupt branch is an inserted CALLD. Time spent waiting for the deferral conditions to clear comes before the branch: a held branch is taken when the holding condition ends."
 
   exit_overhead:
-    description: "RETIx / RESIx are themselves CALLD instructions and follow CALLD's timing"
-    cogexec: "4 clocks"
-    hubexec: "13...20 clocks"
+    description: "RETIx / RESIx are themselves CALLD instructions and follow CALLD's timing. RETIx (CALLD INB,IRETx WCZ) returns to the interrupted code, restores C and Z and leaves IJMPx unchanged, so the next interrupt starts the ISR at the same place. RESIx (CALLD IJMPx,IRETx WCZ) does the same return and also writes the ISR's next address into IJMPx, so the next interrupt continues after the RESIx."
+    cogexec: "4 clocks returning to cog or LUT RAM"
+    hubexec: "13...20 clocks returning to hub RAM"
 
   round_trip_minimum:
-    cogexec: "Not documented: the interrupt branch has no clock count. The return (RETIx or RESIx) takes 4 clocks."
-    hubexec: "Not documented: the interrupt branch has no clock count. The return (RETIx or RESIx) takes 13...20 clocks."
+    cogexec: "A cog ISR interrupting cog code: 4 clocks in and 4 out, plus the ISR body"
+    hubexec: "A hub ISR: 13...20 clocks in; the return costs 4 to cog or LUT RAM, 13...20 to hub RAM. A hub ISR takes the FIFO: do not use one when the interrupted code uses RDFAST, WRFAST or a FIFO-fed streamer transfer."
   
   deferral_conditions:
     description: "The interrupt branch is held off while any of these are in progress"
@@ -494,19 +517,19 @@ performance_characteristics:
       - "STALLI..ALLOWI window"
       - "WAITx stall"
   
-  context_switch_overhead: "Not documented: a clock count. IJMPx/IRETx are dedicated registers; the dispatched CALLD captures C/Z and PC into IRETx"
+  context_switch_overhead: "4 clocks to a cog or LUT ISR, 13...20 to a hub ISR. IJMPx/IRETx are dedicated registers; the dispatched CALLD captures C/Z and PC into IRETx"
 
   interrupt_rate:
     note: |
-      Not documented: a maximum interrupt rate. Each interrupt takes its branch
-      (no clock count given), the ISR body, and the return (4 clocks cog/LUT,
-      13...20 hub). Events at the same level that arrive before the ISR returns
-      are ignored (priority_preemption.interrupt_states).
+      There is no fixed maximum rate: each interrupt takes its branch (4 clocks to a
+      cog ISR, 13..20 to a hub ISR), the ISR body and the return (RETIx 4 cog/LUT,
+      13...20 hub); same-level events that arrive before the ISR returns are ignored,
+      so the ISR's run time sets the level's highest sustainable rate.
     sustained: "Limited by the ISR's run time and the branch and return; same-level events during that time are lost"
 
   priority_preemption:
     description: "Higher priority interrupts preempt lower: INT1 can interrupt INT2 and INT3, INT2 can interrupt INT3, INT3 can only interrupt non-interrupt code"
-    nesting_depth: "Not documented: a stated maximum nesting depth. The levels are the debug interrupt, INT1, INT2 and INT3; higher interrupts can interrupt lower ISRs"
+    nesting_depth: "One ISR per level can be active, since a level ignores its own events until its ISR returns; INT1 can interrupt INT2 and INT3, INT2 can interrupt INT3, INT3 only non-interrupt code, and the debug interrupt has priority over all."
     interrupt_states:
       description: >-
         Each interrupt loops through three states: 1. waiting for an interrupt
@@ -532,6 +555,9 @@ debugging_considerations:
           GETCT   end_time
           SUB     end_time, start_time
           ' end_time now holds the clocks between the two GETCTs
+          RETI1
+      start_time  res 1   ' registers only this ISR uses
+      end_time    res 1
   
   - consideration: "interrupt_counting"
     description: "A count kept by the ISR counts interrupts that branched; same-level events ignored during states 2 and 3 are not counted"
@@ -559,7 +585,9 @@ sources:
     - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Dual-purpose Registers (IJMPx/IRETx), p.13"
     - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (SETINTx), p.44"
     - "P2 Instructions v35 - Rev B/C Silicon, rows 157-165 (CALLD, RESIx, RETIx: 4 cog/LUT, 13...20 hub) and rows 303-309 (STALLI, TRGINTx, NIXINTx)"
-    - "EF-099 (COGATN with the issuing cog's own bit raises that cog's attention event flag; event flag only, the attention interrupt path not tested)"
+    - "EF-099, EF-125 (COGATN with the issuing cog's own bit raises that cog's attention event flag and triggers its attention interrupt)"
+    - "EF-153, EF-154 (interrupt branch clocks); EF-155, EF-159, EF-160 (what a branch saves; the event flag stays set); EF-157, EF-158 (held branches)"
+    - "Streamer event flags: EF-195, EF-196 (XMT)"
     - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SETQ CONSIDERATIONS (CRCNIB sequences protected from interrupts by STALLI/ALLOWI or by a REP block, which is automatically shielded from interrupts, including non-stallable debug interrupts)"
 
 # Per-instruction encodings for the RETIx aliases are carried in the RETI0..3
@@ -573,3 +601,10 @@ related:
   - language/pasm2/resi1.yaml
   - language/pasm2/resi2.yaml
   - language/pasm2/resi3.yaml
+  - language/pasm2/setint1.yaml
+  - language/pasm2/setint2.yaml
+  - language/pasm2/setint3.yaml
+  - language/pasm2/concepts/event_interrupt_config.yaml
+  - architecture/event_system.yaml
+  - architecture/debug_interrupt.yaml
+  - architecture/cog_attention.yaml

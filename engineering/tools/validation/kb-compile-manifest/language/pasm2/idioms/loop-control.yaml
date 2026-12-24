@@ -54,16 +54,16 @@ blocks:
     compile: not-code
     reason: "`pattern:` TEMPLATE with `{placeholder}` fields (e.g. `{interface_base}`, `{count - 1}`); the braces are fill-in marks, not source; the page's concrete forms are its `examples:` entries"
   - at: idioms[4].examples[0]
-    fp: "001d0f8004587c21"
+    fp: "619df8b52fd92244"
     compile: fragment
     wrap: pasm2-dat
     assumes: [count, x, sum]
   - at: idioms[4].examples[1]
-    fp: "b56a50bfeb9700b0"
+    fp: "1febce43c8d65fe4"
     compile: fragment
     wrap: pasm2-dat
     assumes: [count, x]
   - at: idioms[3].context
-    fp: "ea5f8cb0bbed9b93"
+    fp: "b229813b59400c8b"
     compile: not-code
     reason: "YAML description prose (English sentences on DJNZ/DJNF tests), not code"

@@ -9,11 +9,14 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: Push D onto stack. D is a register or an immediate value.
+description: Push D onto the hardware stack. D is a register or an immediate value; all 32 bits are stored.
+notes:
+- "The stack has 8 levels, shared with CALL. A 9th push silently discards the oldest entry."
+- "_RET_ PUSH #M moves the stack once: it returns to the instruction after the CALL, and the stack then holds M, the return address, then the older entries."
 flags_affected:
   C: No effect
   Z: No effect
-documentation_source: "P2 Instructions v35 - Rev B/C Silicon, Sheet1"
+documentation_source: "P2 Instructions v35 - Rev B/C Silicon, Sheet1; 8 levels, 32-bit entries and 9th push: P2 hardware verification, EF-094; _RET_ PUSH: EF-387"
 documentation_level: enhanced
 related_instructions:
 - POP

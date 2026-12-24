@@ -2,7 +2,7 @@ instruction: CMPX
 syntax: CMPX Dest, {#}Src {WC|WZ|WCZ}
 brief_description: Compare extended
 category: Math and Logic
-description: CMPX compares the unsigned values of Dest and Src plus C (by subtracting Src + C from Dest) and optionally setting the C and Z flags accordingly. The CMPX instruction is used to perform unsigned multi-long comparisons, such as 64-bit comparisons. If the WC or WCZ effect is specified, the C flag is set (1) if Dest is less than Src plus C, or is cleared (0) otherwise. Use WC or WCZ on preceding CMP and CMPX instructions for proper final C flag. If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and Dest equals Src + C, or it is cleared (0) otherwise.
+description: CMPX compares the unsigned values of Dest and Src plus C (by subtracting Src + C from Dest) and optionally setting the C and Z flags accordingly. The CMPX instruction is used to perform unsigned multi-long comparisons, such as 64-bit comparisons. If the WC or WCZ effect is specified, the C flag is set (1) if Dest is less than Src plus C, or is cleared (0) otherwise. Use WC or WCZ on preceding CMP and CMPX instructions for proper final C flag. If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and Dest equals Src + C, or it is cleared (0) otherwise. Use WZ or WCZ on preceding CMP and CMPX instructions for proper final Z flag.
 result: Greater/lesser and equality status is optionally written to the C and Z flags.
 parameters:
 - Dest is a register containing the value to compare with that of Src plus C.
@@ -30,6 +30,6 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Compare two unsigned values plus carry flag
 related:
-- CMP
-- CMPS
-- CMPSX
+- language/pasm2/cmp.yaml
+- language/pasm2/cmps.yaml
+- language/pasm2/cmpsx.yaml

@@ -2,11 +2,11 @@ instruction: CMPSX
 syntax: CMPSX Dest, {#}Src {WC|WZ|WCZ}
 brief_description: Compare signed, extended
 category: Math and Logic
-description: CMPSX compares the signed values of Dest and Src plus C (by subtracting Src + C from Dest) and optionally setting the C and Z flags accordingly. The CMPSX instruction is used to perform signed multi-long comparisons, such as 64-bit comparisons. If the WC or WCZ effect is specified, the C flag is set (1) if Dest is less than Src + C (as multi-long values). Use WC or WCZ on preceding CMP and CMPX instructions for proper final C flag. If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and the result of Dest - (Src + C) is zero, or it is cleared (0) if non-zero.
+description: CMPSX compares the signed values of Dest and Src plus C (by subtracting Src + C from Dest) and optionally setting the C and Z flags accordingly. The CMPSX instruction is used to perform signed multi-long comparisons, such as 64-bit comparisons. If the WC or WCZ effect is specified, the C flag is set (1) if Dest is less than Src + C (as multi-long values). Use WC or WCZ on preceding CMP and CMPX instructions for proper final C flag. If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and the result of Dest - (Src + C) is zero, or it is cleared (0) if non-zero. Use WZ or WCZ on preceding CMP and CMPX instructions for proper final Z flag. To compare signed, multi-long values, use CMP (not CMPS) on the lowest long, CMPX on any middle longs, and CMPSX on the highest long.
 result: Greater/lesser and equality status is optionally written to the C and Z flags.
 parameters:
-- Dest is the register containing the value to compare with that of Src.
-- Src is a register, 9-bit literal, or 32-bit augmented literal whose value is compared to Dest.
+- Dest is the register containing the value to compare with that of Src plus C.
+- Src is a register, 9-bit literal, or 32-bit augmented literal whose value plus C is compared to Dest.
 flags_affected:
   C: Set if signed D < (S + C), true sign of difference
   Z: Set if Z was set AND D == (S + C)
@@ -30,6 +30,6 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Compare two signed values plus carry flag
 related:
-- CMP
-- CMPX
-- CMPS
+- language/pasm2/cmp.yaml
+- language/pasm2/cmpx.yaml
+- language/pasm2/cmps.yaml

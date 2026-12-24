@@ -51,7 +51,7 @@ cross_references:
   composes:
     - architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml       # PWM dither %00011 (period x256, Fclock/256 @ -48dB)
     - architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml # PRNG dither %00010 (X=1 updates every clock)
-    - architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml    # plain 8-bit DAC noise %00001
+    - architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml    # DAC noise %00001: pseudo-random data, not a level
     - architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml          # ADC SINC2 filtering (Recipe 4 passthrough source)
     - architecture/cordic.yaml                        # the solver: QROTATE phase -> sine (R2/R5)
     - language/pasm2/wrpin.yaml                        # configure the DAC/ADC smart pin mode
@@ -82,11 +82,11 @@ runnable_code:
   recipes:
     - {id: sample-playback,     file: dac-sample-playback.spin2,     note: "Recipe 1 — DDS phase-accumulator playback of a stored buffer at any pitch"}
     - {id: waveform-synthesis,  file: dac-waveform-synthesis.spin2,  note: "Recipe 2 — computed sine (CORDIC QROTATE), sawtooth, triangle from the DDS phase"}
-    - {id: dithering,           file: dac-dithering.spin2,           note: "Recipe 3 — PRNG-vs-PWM dither choice swept across the valid code range, 0 to $FF00"}
+    - {id: dithering,           file: dac-dithering.spin2,           note: "Recipe 3 — PRNG-vs-PWM dither choice swept over codes 0 to $FC00"}
     - {id: adc-dac-passthrough, file: dac-adc-passthrough.spin2,     note: "Recipe 4 — real-time sample pump: SINC2-filtering ADC read -> DAC write, period-matched"}
     - {id: mixing-panning,      file: dac-mixing-panning.spin2,      note: "Recipe 5 — three voices summed and panned to a stereo pair of DAC pins"}
   ceiling_reference:
-    note: "32-stream software audio mixer to 1-8 output pins (volume/pan/pitch/format) + MOD player — DESCRIBED/LINKED only; complete impl is OBEX #2861 reSound (Johannes Ahlebrand, ~955 lines)"
+    note: "32-stream software audio mixer to 1-8 output pins (volume/pan/pitch/format) + MOD player — DESCRIBED/LINKED only; complete impl is OBEX #2861 reSound (Johannes Ahlebrand)"
   toolchain: "pnut-ts, _clkfreq = 200_000_000; Recipes 1-5 compile plain, the Tier-0 verify snippet uses debug() so needs -d"
 
 prerequisites:
@@ -104,52 +104,45 @@ gotchas:
   - flag: pitfall
     text: "FGES/FLES are integer signed-limit instructions (Force >=/<= Signed), not floating-point; the R5 mix clamp to +/-$7FFF is integer saturation."
   - flag: pitfall
-    text: "Recipe 4: the SINC2 filtering sample is the difference between successive accumulator reads, and the filter becomes accurate starting on the third sample (Parallax's documents also give the second period); reads before that are not accurate. The documents state that the computed sample is shifted right by LOG2(clocks per period)-1 to leave the effective bits intact. Not documented: the range of a 256-clock SINC2 filtering differential against the DAC's valid Y range."
+    text: "Recipe 4: the SINC2 filtering sample is the difference between successive accumulator reads, and the filter becomes accurate starting on the third sample: read and store the previous value on every sample, and discard the first two differences. DIRL does not clear the filter integrators, so the first report after a restart continues from the count the last start left. To drive the 16-bit DAC directly, leave the 256-clock differential unshifted: trim it to 27 bits (ZEROX x,#26), clamp it (FLE x,##$FF00) and WYPIN it; a steady all-ones input would otherwise give 65,536."
   - flag: hardware
-    text: "The 16-bit DAC value is the dithered 8-bit DAC output averaged over time, and in PWM dither mode a frequency of Fclock/256 is present in the output at -48dB. Not documented: a recommended filter corner."
+    text: "The 16-bit DAC value is the dithered 8-bit DAC output averaged over time, and in PWM dither mode a frequency of Fclock/256 is present in the output at -48dB. Put a low-pass filter on the pin that passes your signal band and attenuates Fclock/256."
   - flag: tip
-    text: "Signed sample -> DAC offset-binary is a single `add $8000`, which puts codes up to $FFFF into a DAC whose valid range ends at $FF00. The sawtooth and triangle are unipolar and skip it. Volume and pan are the same op — a multiply by a weight."
+    text: "Signed sample -> DAC offset-binary is a single `add $8000`, which can give codes up to $FFFF: everything above $FF00 outputs the $FF00 level, so scale the samples to stay at or below $FF00. The sawtooth and triangle are unipolar and skip it. Volume and pan are the same op — a multiply by a weight."
   - flag: verify
-    text: "Tier-0 known answer: a fixed code produces V=(code/65536)*Vfs; jumper the DAC pin to a P2AN001 ADC pin and it reads that voltage back — exercises the whole path with no external instruments. reSound (OBEX #2861) is a described reference ceiling, not a starting point."
+    text: "Tier-0 known answer: a fixed code produces V=(code/65536)*Vfs, where Vfs is 3.3 V nominal for the 990 and 124 ohm types and 2.0 V nominal for the 600 and 75 ohm types; jumper the DAC pin to a P2AN001 ADC pin and it reads that voltage back — exercises the whole path with no external instruments. reSound (OBEX #2861) is a described reference ceiling, not a starting point."
 
 key_parameters:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00010 and DAC_MODE = DAC 16-bit with pseudo-random dither and %00011 and DAC_MODE = DAC 16-bit with PWM dither; %11000 ADC sample/filter/capture, internally clocked; DAC pin-mode constants from Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"
   dac_native_bits: 8
-  dac_output_bits: "16-bit nominal, produced by dithering the 8-bit DAC between adjacent levels and time-averaging. No ENOB/SNR/THD figure is stated by any source and none is asserted here."
+  dac_output_bits: "16-bit nominal, produced by dithering the 8-bit DAC between adjacent levels and time-averaging"
   dither_modes:
     - mode: "%00011 with DAC_MODE -- DAC 16-bit with PWM dither (P_DAC_DITHER_PWM)"
-      source_statement: "'PWM dithering will give better dynamic range than pseudo-random dithering, since a maximum of only two transitions occur for every 256 clocks. This means, though, that a frequency of Fclock/256 will be present in the output at -48dB.'"
+      choose_when: "Better dynamic range than pseudo-random dithering, since at most two transitions occur in every 256 clocks; a frequency of Fclock/256 is present in the output at -48dB."
       period_rule: "The sample period must be a multiple of 256 (X[7:0]=0)."
     - mode: "%00010 with DAC_MODE -- DAC 16-bit with pseudo-random dither (P_DAC_DITHER_RND)"
-      source_statement: "'Pseudo-random dithering does not require any kind of fixed period, as it randomly dithers the 8-bit DAC between adjacent' levels."
-    - mode: "%00001 with DAC_MODE -- plain 8-bit DAC"
+      choose_when: "The sample period need not be a multiple of 256: the 8-bit DAC is dithered at random between adjacent levels."
+    - mode: "%00001 with DAC_MODE -- DAC noise (P_DAC_NOISE): the 8-bit DAC gets pseudo-random data on every clock; not a level output"
+    - mode: "no smart mode (%00000) -- plain 8-bit DAC level: WRPIN(pin, P_DAC_124R_3V | (level & $FF) << 8), then PINLOW(pin). DIR=1 drives the level; OUT=1 would turn on the pin's ADC. Write WRPIN again for a new level. Do not add P_OE."
   low_level_pin_requirement: "For every DAC smart-pin mode, M[12:10] must be set to %101 to configure the low-level pin for DAC output."
-  output_configs: "P_DAC_990R_3V / P_DAC_600R_2V / P_DAC_124R_3V / P_DAC_75R_2V -- the four DAC output configurations, trading drive impedance against peak voltage. Per-constant definitions live in language/spin2/symbols/spin2-builtin-symbols-complete.yaml."
+  output_configs: "P_DAC_990R_3V / P_DAC_600R_2V / P_DAC_124R_3V / P_DAC_75R_2V -- the four DAC output configurations, trading drive impedance against peak voltage: 3.3 V nominal for the 990 and 124 ohm types, 2.0 V nominal for the 600 and 75 ohm types. Per-constant definitions live in language/spin2/symbols/spin2-builtin-symbols-complete.yaml."
   y_limit: "In both 16-bit dither modes (%00010 and %00011), Y[15:0] values larger than $FF00 are invalid and are clipped down to $FF00."
   sample_clock: "The period is set by WXPIN; on completion of each sample period Y[15:0] is captured for the next output value and IN is raised, so an update is coordinated with IN going high."
-  sinc2_differential: "The SINC2 filtering sample is the difference between the new and previous second-accumulator values; the filter becomes accurate starting on the third sample; Parallax's documents also give the second period. For SINC2 filtering the computed sample is shifted right by LOG2(clocks per period)-1 to leave the effective bits intact. Not documented: the range of a 256-clock SINC2 filtering differential against the DAC's valid Y range."
+  sinc2_differential: "The SINC2 filtering sample is the difference between the new and previous second-accumulator values; the filter becomes accurate starting on the third sample. Shifted right by LOG2(clocks per period)-1 it is a justified sample, which is small and must be scaled up to reach DAC full scale; unshifted, a 256-clock differential spans the DAC's range and needs only the $FF00 clamp."
   adc_passthrough_config: "SINC2 filtering is X[5:4]=%01; the period is POWER(2, X[3:0]), so X[3:0]=8 gives 256 clocks, a multiple of 256 as the PWM-dither DAC's sample period requires. In filtering mode WYPIN after WXPIN can replace that period with any value in Y[13:0] up to 11,585 clocks."
-  formulas_note: "The V = code/65536 * Vfs conversion and the DDS phase-increment inc = f * 2^32 / sample_rate are the arithmetic of a 16-bit code and a 32-bit phase accumulator, not statements taken from a Parallax source. They are kept out of this block; the streamer NCO's own source-stated scaling rule is in language/pasm2/setxfrq.yaml frequency_formula."
-
-hardware_status: |
-  The Tier-0 DAC->ADC loopback known-answer (fixed code -> computable DC, read back by a P2AN001
-  ADC on a jumpered pin) exercises the code and arithmetic with no external instruments. Numeric
-  audio-quality figures — SNR, THD, true effective bit depth after filtering — depend on the
-  analog filter and the measurement setup; they are unknown here and NOT asserted, exactly as
-  P2AN001's ENOB figure is unknown.
-
+  formulas: "V = code/65536 * Vfs (Vfs: 3.3 V nominal for the 990 and 124 ohm types, 2.0 V nominal for the 600 and 75 ohm types); DDS phase increment = f * 2^32 / sample_rate (f frac sample_rate). For the streamer's own NCO see frequency_formula in language/pasm2/setxfrq.yaml."
 
 sources:
-  - "key_parameters.sinc2_differential and the Recipe 4 gotcha: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (About SINC2 and SINC3 filtering and the SINC2 filtering mode example); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, About SINC2 and SINC3 filtering, p.52"
+  - "key_parameters.sinc2_differential and the Recipe 4 gotcha: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (About SINC2 and SINC3 filtering and the SINC2 filtering mode example); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, About SINC2 and SINC3 filtering, p.52 (it gives the second sample where the v35 documentation gives the third; the later figure is served); integrators kept across DIRL: EF-403; WYPIN period in the filtering modes: EF-406"
   - "key_parameters.y_limit and the Y[15:0] gotchas: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, DAC 16-Bit With Noise Dither (%00010 and DAC_MODE) and DAC 16-Bit With PWM dither (%00011 and DAC_MODE), p.46"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00001/%00010/%00011 DAC modes: the 8-bit DAC and its dithering, the four output configs, the sample-period and IN-flag behavior (incl. the Fclock/256 @ -48 dB PWM-dither line)"
-  - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (DAC 990 ohm / 600 ohm / 123.75 ohm / 75 ohm output configurations), p.24"
+  - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (DAC 990 ohm / 600 ohm / 123.75 ohm / 75 ohm output configurations and their 3.3 V or 2.0 V full scale), p.24; Pin DIR/OUT Control (smart pin off, DAC_MODE: DIR enables the DAC, M[7:0] sets the level), p.25; EF-055 (P_OE on a level-driven DAC selects a cog DAC channel instead)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (WRPIN/WXPIN/WYPIN, QSIN/QROTATE, MULDIV64, and the `frac` operator)"
 
 community_examples:
   - "OBEX #2861 reSound (Johannes Ahlebrand) — the 32-stream, up-to-8-pin software audio mixer + MOD player behind The Ceiling"
   - "OBEX #2860 EZ Sound (Jon McPhalen / jonnymac) — NCO-frequency square-wave tone player (a non-DAC contrast, not a recipe)"
-  - "Parallax 'Analog Frequency to DAC' and 'Digital Sample ADC to DAC' example code (Michael Mulholland, Chip Gracey) — grounded the synthesis and passthrough recipes"
+  - "Parallax 'Analog Frequency to DAC' and 'Digital Sample ADC to DAC' example code (Michael Mulholland, Chip Gracey) — waveform synthesis and ADC-to-DAC passthrough"
 
 companion_publication:
   - "P2 I/O & Smart Pins User Guide (Ch.10 DAC, Ch.16 ADC); P2 Streamer Programming Guide; application note P2AN001 (companion P2 Knowledge Base publications)"

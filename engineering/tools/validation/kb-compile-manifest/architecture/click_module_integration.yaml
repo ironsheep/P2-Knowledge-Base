@@ -7,22 +7,22 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: implementation_patterns.base_pin_configuration.code
-    fp: "16c456288f5466c1"
+    fp: "dbcf826ec78edef2"
     compile: fragment
     wrap: spin2-top
     assumes: [csPin, CLICK_OFST_CS=con, sckPin, CLICK_OFST_SCK=con, mosiPin, CLICK_OFST_MOSI=con, misoPin, CLICK_OFST_MISO=con]
   - at: implementation_patterns.spi_click_pattern.code
-    fp: "b27d789c641fcd21"
+    fp: "3ee489179fbe7ee2"
     compile: fragment
     wrap: spin2-top
     assumes: [CLICK_OFST_CS=con, CLICK_OFST_SCK=con, CLICK_OFST_MOSI=con, CLICK_OFST_MISO=con, SPI_CLK_KHZ=con, spi.start(4)]
   - at: implementation_patterns.i2c_click_pattern.code
-    fp: "d09742412cc9df04"
+    fp: "0e7139c0b328f6ee"
     compile: fragment
     wrap: spin2-top
     assumes: [CLICK_OFST_SCL=con, CLICK_OFST_SDA=con, I2C_KHZ=con, I2C_PULLUP=con, i2c.setup(4)]
   - at: configuration_api_patterns.enum_based_config.code
-    fp: "7cce7b404e854524"
+    fp: "2246e6c58ba70d1f"
     compile: program
   - at: configuration_api_patterns.multi_device_support.code
     fp: "6aa0b90395122320"

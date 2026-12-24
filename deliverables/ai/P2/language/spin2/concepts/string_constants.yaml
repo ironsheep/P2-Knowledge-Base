@@ -38,19 +38,22 @@ string_creation_methods:
     description: "Length-prefixed string"
     result: "Address of length byte followed by string (no null terminator)"
     format: "First byte = length, followed by characters"
-    max_length: 255
+    requires_version: "{Spin2_v43} or later (without it LSTRING is not recognized)"
+    max_length: "254 bytes of data in PNut-TS (the length byte not counted)"
     advantages:
       - "Known length without scanning"
       - "Can contain zero bytes in content"
       - "Faster length calculation"
     example: |
+      {Spin2_v43}
       PUB send_data()
         send_lstring(LSTRING("packet data"))
 
       PRI send_lstring(ptr) | len, i
         len := BYTE[ptr]           ' First byte is length
-        REPEAT i FROM 1 TO len
-          tx(BYTE[ptr][i])
+        IF len                     ' REPEAT 1 TO 0 would count down
+          REPEAT i FROM 1 TO len
+            tx(BYTE[ptr][i])
 
   - method: "DAT byte"
     syntax: |
@@ -114,9 +117,10 @@ escape_sequences:
     - escape: "\\xNN"
       character: "Byte value NN in hex, \\x01 to \\xFF"
       decimal: "1..255"
-  unknown: "An unknown sequence such as \\d does not compile (the compiler reports Expected end of line); use only the escapes in the table"
+  unrecognized: "An unrecognized sequence such as \\d is kept verbatim (\\d gives the two bytes \\ and d); use only the escapes in the table."
   sources:
     - "CP-003"
+    - "Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v50, escape strings: unknown sequences are passed verbatim)"
   alternative: |
     Use numeric values directly in DAT:
     DAT
@@ -125,7 +129,8 @@ escape_sequences:
 string_table_pattern:
   description: |
     Create indexed tables of string addresses. Use WORD for memory efficiency
-    (assumes addresses < 64KB), LONG for full address range.
+    (a WORD holds the object-relative offset, so each string must start within
+    64 KB of the object's start), LONG otherwise.
 
     CRITICAL: An @ stored in DAT data is an offset relative to the start of the object
     (Spin2+PASM programs). Use @@ in code to resolve it to an absolute address.
@@ -186,8 +191,11 @@ common_patterns:
   - pattern: "debug_output"
     description: "Label-value debug printing"
     code: |
+      VAR
+        LONG count, status
+
       PUB debug_value(label_ptr, value)
-        debug(zstr(label_ptr), ": ", udec(value))
+        debug(zstr_(label_ptr), ": ", udec_(value))
 
       PUB show_state()
         debug_value(@"Count", count)
@@ -315,7 +323,7 @@ anti_patterns:
         str2       BYTE  "Second", 0
 
       PUB bad_get(index) : ptr
-        ptr := @str_table[index]   ' Returns address of table, not string!
+        ptr := @str_table[index]   ' Address of the table entry, not of the string!
     correct: |
       PUB good_get(index) : ptr
         ptr := @@str_table[index]  ' Correctly resolves to string address
@@ -358,10 +366,10 @@ anti_patterns:
 memory_considerations:
   string_location_table:
     - syntax: "@\"text\""
-      location: "Object image in hub RAM (not marked read-only)"
+      location: "Object image in hub RAM"
       lifetime: "Program duration"
     - syntax: "STRING(\"text\")"
-      location: "Object image in hub RAM (not marked read-only)"
+      location: "Object image in hub RAM"
       lifetime: "Program duration"
     - syntax: "DAT BYTE \"text\", 0"
       location: "DAT section in hub RAM (writable)"

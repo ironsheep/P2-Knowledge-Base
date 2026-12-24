@@ -6,8 +6,8 @@ blocks:
     fp: "29621392c25ab514"
     compile: program
   - at: code_patterns.spin2.led_control
-    fp: "d3fced97ca1deb6a"
+    fp: "29f71e66b68d7809"
     compile: program
   - at: code_patterns.spin2.button_read
-    fp: "dd5cd940902071fa"
+    fp: "eb8526a72b1b7963"
     compile: program

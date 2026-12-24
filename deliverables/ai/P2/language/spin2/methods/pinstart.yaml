@@ -21,6 +21,9 @@ description: |
 sources:
   - "description (long repository: WXPIN is ignored during reset): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00001..%00011 long repository)"
   - "description (%11100 keeps the reset-time word): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%11100 section); bench-verified in continuous mode, EF-090"
+  - "OUT low at the end (DRVL): Parallax Spin2 interpreter v55 (pinstart_); result not cleared: EF-399"
+  - "P62 in the async serial example: Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (messages are sent on P62)"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 category: Smart Pin Operations
 documentation_level: comprehensive
 syntax: "PINSTART(PinField, Mode, Xval, Yval)"
@@ -38,7 +41,7 @@ parameters:
       -1 is all ones: base pin 63 with 31 additional pins, which wraps within the
       upper port and therefore means P32..P63. PINSTART(-1) acts on half the chip.
       The -1-as-no-pin idiom is near-universal in driver code, so a pin held in a
-      variable is tested before use: `if pin >= 0`. Note the guard itself must be a
+      variable is checked before use: `if pin >= 0`. Note the guard itself must be a
       SIGNED compare - see language/spin2/operators/op_gteq.yaml.
   - name: "Mode"
     type: "long"
@@ -71,6 +74,7 @@ examples:
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01000 PWM triangle)"
   - code: |
       ' Start async serial TX on pin 62 at 115200 baud, 8 data bits
+      ' (P62 is the serial transmit pin that DEBUG uses: choose another pin in a DEBUG build)
       ' X = (clocks/bit << 16) | (data_bits - 1)
       PINSTART(62, P_ASYNC_TX | P_OE, ((clkfreq/115200) << 16) | 7, 0)
     description: "Configure asynchronous serial transmit"
@@ -137,6 +141,8 @@ notes:
   - "X and Y parameters are mode-specific"
   - "Pin starts operating immediately after DIR=1"
   - "Use PINCLEAR to stop and reset smart pin before reconfiguration"
+  - "PINSTART also sets the pin's OUT bit low (it ends with DRVL)"
+  - "Do not count on a new start to clear the smart pin result: read an ADC or receive result only after IN has risen"
   - "ADDPINS allows configuring multiple pins with same mode"
   - "Configure a smart pin while its DIR bit is low (hold it in reset); WRPIN while DIR is high gives unpredictable behavior"
 operations:
@@ -147,23 +153,21 @@ operations:
   - "DIR[pin] := 1 (enable)"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 related:
-  - PINCLEAR
-  - WRPIN
-  - WXPIN
-  - WYPIN
-  - PINWRITE
-  - PINREAD
+  - language/spin2/methods/pinclear.yaml
   - language/spin2/methods/wrpin.yaml
+  - language/spin2/methods/wxpin.yaml
+  - language/spin2/methods/wypin.yaml
+  - language/spin2/methods/pinwrite.yaml
+  - language/spin2/methods/pinread.yaml
 output_enable_note: |
   PINSTART writes the whole 32-bit mode word (DIRL, WRPIN, WXPIN, WYPIN, DIRH),
   so every call must carry P_OE if the mode drives the pin — a later PINSTART on
   a pin replaces any P_OE set by an earlier group call. Output modes (NCO, PWM,
   pulse, transition, serial TX, DAC, USB) produce no pin activity without it and
   still compile clean. Receive/measuring modes (ADC, RX, counters) omit it.
-  Authority: the wrpin method page, tt_field.p_oe_required_for
 see_also:
   - "Smart pin modes"
   - "Smart pin configuration"

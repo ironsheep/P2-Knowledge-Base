@@ -1,5 +1,5 @@
-constant: false
-name: false
+constant: 'FALSE'
+name: 'FALSE'
 value: 0
 hex_value: $00000000
 description: 'Logical false constant
@@ -9,24 +9,17 @@ description: 'Logical false constant
   '
 category: Constants
 documentation_level: complete
-usage: 'Use in conditional logic and boolean operations
-
-  Commonly used for initialization and flag clearing
-
-  '
 examples:
 - code: |
-    mov     flag, ##FALSE           ' Initialize flag to FALSE
+    mov     flag, #FALSE            ' Initialize flag to FALSE
     ' ... some operations ...
     cmp     x, y        wz          ' Compare x and y
     if_e    mov flag, ##TRUE        ' Set flag to TRUE if equal
   description: Using FALSE for initialization
 notes:
-- 'FALSE fits a 9-bit immediate: mov flag, #0. TRUE (-1) does not: write ##TRUE (the compiler adds an AUGS) or neg flag, #1.'
-- All bits cleared (0 value)
-- Standard boolean false value in PASM2
-- Used for clearing flags and initialization
+- 'FALSE fits a 9-bit immediate: mov flag, #FALSE. TRUE (-1) does not: write ##TRUE (the compiler adds an AUGS) or neg flag, #1.'
 related:
-- true
-- conditional_execution
+- language/pasm2/true.yaml
+- language/pasm2/concepts/conditional_execution.yaml
 oneliner: Logical false constant
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Constants, Numerics, p.27 (FALSE: 0, $00000000; TRUE: -1, $FFFFFFFF); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler notes (## invokes AUGS/AUGD for a constant larger than 9 bits); P2 Instructions v35 - Rev B/C Silicon, NEG row (D = -S)"

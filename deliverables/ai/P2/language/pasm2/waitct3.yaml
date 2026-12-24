@@ -1,31 +1,23 @@
 instruction: WAITCT3
 syntax: WAITCT3 {WC|WZ|WCZ}
-no_setq_behavior: "With no preceding SETQ, no timeout is armed, so the event always satisfies the wait first: the effect then clears the flag it names (WC: C, WZ: Z, WCZ: both C and Z; each carries the same timeout result). Using this instruction with WCZ and no SETQ therefore clears C and Z in one instruction; the instruction still waits for its event (and clears the event flag), so C and Z are cleared once the event has occurred."
+no_setq_behavior: "With no preceding SETQ no timeout is armed: the instruction waits until the event flag is set, however long that takes, and WC, WZ or WCZ then writes 0 to the flag it names."
 source: "EF-020 (the no-SETQ flag clear, run on WAITSEx; same mechanism here, not run on this instruction)"
 brief_description: Wait counter 3
 category: Event
 description: >-
-  WAITCT3 waits for a counter 3 event to occur (unless the event flag is already
-  set), then clears the event flag (unless it's being set again by the event
-  sensor) and resumes execution at the next instruction. Optionally, WAITCT3 can
-  time-out if the counter 3 event doesn't occur soon enough; setting C and/or Z
-  flags and then resuming execution at the next instruction.
-
-  To set the optional timeout, insert a SETQ (with a future System Counter
-  target value) right before WAITCT3.
-
-  The WC, WZ, or WCZ effect reports the outcome when a SETQ timeout is
-  specified: the C flag and/or Z flag is set (1) if a timeout
-  occurred before the event, or is cleared (0) if the event occurred before the
-  timeout. Without a SETQ no timeout is armed and the effect clears the named flags.
-
-  During a wait, the pipeline is stalled; no instructions execute and no
-  interrupts are processed in the cog until the wait condition ends.
-
-  The counter 3 event flag is set whenever the System Counter (CT) passes the
-  value in the CT3 event trigger register; i.e. MSB of (CT - CT3) is 0. The
-  counter 3 event flag is cleared upon execution of ADDCT3, POLLCT3, WAITCT3,
-  JCT3, or JNCT3 instructions.
+  WAITCT3 waits until the CT3 event flag is set (it returns at once if the flag is
+  already set), then clears the flag (unless the event sensor is setting it again)
+  and resumes with the next instruction. While it waits, this cog executes no
+  instructions and takes no interrupts.
+  For a timeout, put SETQ right before WAITCT3 with the CT value at which to give up
+  (a future CT value, not a number of clocks to wait). With that SETQ and WC, WZ or
+  WCZ, the named flag is 1 if the timeout came first and 0 if the event came first.
+  The flag is set once CT reaches the target set by ADDCT3 (the MSB of CT minus CT3
+  is 0), and is cleared by ADDCT3, POLLCT3, WAITCT3, JCT3 and JNCT3. While CT is less
+  than 2^31 clocks past the target it is set again at once after such a clear: each
+  later WAITCT3 returns at once until ADDCT3 sets a new target, so a periodic loop
+  runs ADDCT3 once for each wait.
+  Set a target with ADDCT3 before waiting; the flag can read set at cog start.
 result: Waits for the counter 3 event, clears the flag, and resumes. With a prior SETQ and the WC, WZ or WCZ effect, C and/or Z are set if the timeout occurred before the event.
 parameters:
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -51,15 +43,17 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITCT1/2/3, pp.139-140 (Result line, WC / WZ / WCZ parameter, encoding row 000010011 / 000100100, write none, C and Z Timeout Abort, 2+ clocks, Related list, wait-then-clear explanation, SETQ timeout, C and Z set if a timeout occurred before the event and cleared if the event occurred before the timeout, pipeline stalled during a wait, the System Counter pass rule and clearing list)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (WAITxxx waits for the event flag and then clears it unless it is set again by the event sensor; a SETQ right before supplies a future CT target that ends the wait prematurely, and with WAITxxx WC, C is set if the timeout occurred before the event and otherwise cleared; POLLCT3 / WAITCT3 event flag: cleared on ADDCT3, set whenever CT passes the result of the ADDCT3 (MSB of CT minus CT3 is 0), also cleared on POLLCT3 / WAITCT3 / JCT3 / JNCT3), and instruction encoding listing (EEEE 1101011 CZ0 000010011 000100100 WAITCT3 {WC/WZ/WCZ})"
   - "EF-020 (SETQ plus WAITSEx releases on whichever of event and timeout comes first and reports it in C, and with no SETQ a WCZ wait clears C and Z; the ledger states the mechanism is shared by the wait family)"
+  - "EF-383, EF-155 (the CT flag is a level: it stays set while CT is less than 2^31 clocks past the target)"
+  - "EF-287 (a never-used cog reads CT1 to CT3 set)"
 documentation_level: comprehensive
 last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
 oneliner: Wait for and clear counter 3 event flag
 related:
-- WAITCT1
-- WAITCT2
-- ADDCT3
-- POLLCT3
-- JCT3
-- JNCT3
+- language/pasm2/waitct1.yaml
+- language/pasm2/waitct2.yaml
+- language/pasm2/addct3.yaml
+- language/pasm2/pollct3.yaml
+- language/pasm2/jct3.yaml
+- language/pasm2/jnct3.yaml
 - architecture/event_system.yaml

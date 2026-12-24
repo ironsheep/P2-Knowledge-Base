@@ -3,29 +3,20 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "ac078164880f78a7"
+    fp: "a7822c5b1bf34f56"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
-    fp: "a7eae11157b5b0cb"
+    fp: "07439232ce6a8dbb"
     compile: program
   - at: examples[1].code
-    fp: "e3ce150a21e5ada4"
+    fp: "de546db4f8641b1d"
     compile: fragment
     wrap: spin2-top
   - at: examples[2].code
-    fp: "fd244594d00ffc84"
+    fp: "847fa06a441e442d"
     compile: fragment
     wrap: spin2-top
-  - at: examples[3].code
-    fp: "1aba366d70da67c3"
-    compile: fragment
-    wrap: spin2-top
-  - at: examples[4].code
-    fp: "5491850a6c67ff16"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [some_operation()->1/0]
   - at: syntax.basic
     fp: "1a6099f4f43575f3"
     compile: fragment

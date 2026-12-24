@@ -3,11 +3,11 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: complete_spi_master_example.spin2
-    fp: "9ac287cb7aa7aad6"
+    fp: "5c4f5782204468f0"
     compile: fragment
     wrap: spin2-top
   - at: complete_spi_master_example.pasm2
-    fp: "ec048125b5fac839"
+    fp: "9bb14f2b4cae28d7"
     compile: fragment
     wrap: spin2-top
   - at: example_pin_layouts.layout_1.comment
@@ -15,7 +15,7 @@ blocks:
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: default_b_input_example.default_example
-    fp: "3a6ff9da5a7e41af"
+    fp: "bf115b8acd50dd66"
     compile: fragment
     wrap: spin2-method
     assumes: [mode, mosi_pin]

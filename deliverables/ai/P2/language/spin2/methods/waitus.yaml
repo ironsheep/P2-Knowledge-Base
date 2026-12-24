@@ -16,10 +16,9 @@ parameters:
   - name: "Microseconds"
     type: "long"
     description: |
-      Number of microseconds to delay. The bound the source states is in CLOCKS,
-      not microseconds: "Wait Microseconds, uses CLKFREQ, duration must not
-      exceed $8000_0000 clocks." The microsecond ceiling therefore scales with
-      CLKFREQ -- see the `limitations` block below.
+      Number of microseconds to delay. The bound is in CLOCKS, not microseconds:
+      the duration must not exceed $8000_0000 clocks, so the microsecond ceiling
+      scales with CLKFREQ -- see the `limitations` block below.
       Can be a constant, variable, or expression.
       Value is treated as unsigned.
 
@@ -27,7 +26,7 @@ returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 
 examples:
@@ -88,20 +87,18 @@ related_methods:
 
 notes:
   source: "Parallax Spin2 Documentation v55, Timing Methods (the WAITUS row); choosing_between_waits: the WAITMS and WAITCT rows of the same table"
-  v55_definition: "WAITUS(Microseconds) -- Wait Microseconds, uses CLKFREQ, duration must not exceed $8000_0000 clocks."
   related_waits:
     - "WAITMS(Milliseconds) has the same $8000_0000-clock bound."
     - "WAITCT(Tick): Wait for system counter to get past 'Tick'."
-  blocking: "The cog polls the system counter in a loop for the duration of the wait."
+  blocking: "The cog polls the system counter in a loop for the duration of the wait, and does not yield to other tasks."
 
 limitations:
-  source: "Parallax Spin2 Language Documentation v55, Timing Methods; Parallax Spin2 Interpreter v55 (2026.05.07), waitus_ (getct, rdlong clkfreq, qmul, qdiv by 1_000_000, add counter) and pwct (the polling loop shared with WAITCT)"
+  source: "Parallax Spin2 Language Documentation v55, Timing Methods; Parallax Spin2 Interpreter v55 (2026.05.07), waitus_ (getct, rdlong clkfreq, qmul, qdiv by 1_000_000, add counter) and pwct (the polling loop shared with WAITCT); past the bound: EF-414; hub-slice timing in timing.execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon) and interpreter v55"
   hard_bound: "duration must not exceed $8000_0000 clocks"
   clock_conversion: "The interpreter multiplies CLKFREQ by Microseconds, then divides by 1_000_000, giving the duration in clocks. The bound applies to that result."
   past_the_bound: |
-    The bound is $8000_0000 clocks. The call computes an absolute counter target from
-    the duration and waits for it as WAITCT does; what a call past the bound does is
-    not documented.
+    Past the bound the call does not wait the time asked (WAITUS uses the same wait as
+    WAITMS). For a longer delay, loop over shorter calls; WAITMS has the same bound in clocks.
   resolution: "1 µs -- the argument's unit"
 
 clock_frequency_impact:

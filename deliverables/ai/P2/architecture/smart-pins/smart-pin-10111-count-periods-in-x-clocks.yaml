@@ -55,7 +55,7 @@ code_examples:
         signal_pin = 20
         window_ms = 100                          ' 100ms minimum window
 
-      PUB main() | period_count, window_clks, frequency
+      PUB main() | period_count, window_clks
         window_clks := (_clkfreq / 1000) * window_ms
 
         pinstart(signal_pin, P_COUNTER_PERIODS, window_clks, %00)
@@ -65,9 +65,9 @@ code_examples:
 
           period_count := rdpin(signal_pin) & $7FFF_FFFF   ' Periods completed in the window; clear bit 31, where RDPIN() puts C
 
-          ' period_count * 10 scales a 100 ms count to one second
-          frequency := period_count * 10
-          debug("Periods x10: ", udec(frequency), " (", udec(period_count), " periods)")
+          ' Not a frequency: the window runs past X to the end of a period.
+          ' For frequency take the clocks from a %10101 pin (next example).
+          debug("Periods: ", udec(period_count))
 
       DAT
       ' PASM2 example - period count over a window of at least clkfreq clocks
@@ -84,6 +84,9 @@ code_examples:
         rdpin   periods, #signal_pin             ' Whole periods in the window
         jmp     #.loop                           ' Next measurement begins
 
+      clkf            res     1
+      periods         res     1
+
   - title: "Frequency and Duty Measurement (3-pin idiom)"
     description: "Concurrent %10111 + %10101 + %10110 measurement over one X window"
     code: |
@@ -95,18 +98,23 @@ code_examples:
       PUB main() | periods, ticks, highs, freq, duty, window_clks
         window_clks := (_clkfreq / 1000) * window_ms
 
-        ' Three cells, same X window, started together.
+        ' Three cells, same X window: configure all in reset, then raise the three
+        ' DIR bits at once.
         ' The signal is on pin_base+0 only; the other two cells watch it via A+B input
         ' routing (P_MINUS1_A | P_MINUS1_B / P_MINUS2_A | P_MINUS2_B), so no extra wiring
         ' is needed. Route BOTH inputs: the window closes on a
         ' B-rise (Y=%00 = A-rise to B-rise), so routing A alone leaves B on the cell's idle
         ' own-pin -- IN never rises and the REPEAT UNTIL below hangs.
+        pinfloat(pin_base ADDPINS 2)
         ' Pin 20: count complete A-periods within the window
-        pinstart(pin_base+0, P_COUNTER_PERIODS, window_clks, %00)
+        wrpin(pin_base+0, P_COUNTER_PERIODS)
         ' Pin 21: clocks accumulated within the measurement's periods
-        pinstart(pin_base+1, P_COUNTER_TICKS | P_MINUS1_A | P_MINUS1_B, window_clks, %00)
+        wrpin(pin_base+1, P_COUNTER_TICKS | P_MINUS1_A | P_MINUS1_B)
         ' Pin 22: clocks A was high during the same window
-        pinstart(pin_base+2, P_COUNTER_HIGHS | P_MINUS2_A | P_MINUS2_B, window_clks, %00)
+        wrpin(pin_base+2, P_COUNTER_HIGHS | P_MINUS2_A | P_MINUS2_B)
+        wxpin(pin_base ADDPINS 2, window_clks)
+        wypin(pin_base ADDPINS 2, %00)
+        pinlow(pin_base ADDPINS 2)
 
         repeat
           ' Wait for all three measurements to complete
@@ -118,15 +126,16 @@ code_examples:
           highs   := rdpin(pin_base+2) & $7FFF_FFFF   ' Clocks A was high during window
 
           ' All three measurements span the same window
-          freq := MULDIV64(periods, _clkfreq, ticks)  ' periods * clkfreq / ticks
-          duty := MULDIV64(highs, 100, ticks)         ' highs * 100 / ticks (percent)
+          if ticks                                    ' A count at the $80000000 limit masks to 0
+            freq := MULDIV64(periods, _clkfreq, ticks)  ' periods * clkfreq / ticks
+            duty := MULDIV64(highs, 100, ticks)         ' highs * 100 / ticks (percent)
 
-          debug("Freq: ", udec(freq), "Hz, Duty: ", udec(duty), "%")
+            debug("Freq: ", udec(freq), "Hz, Duty: ", udec(duty), "%")
 
 related_modes:
   - "Mode %10101 (P_COUNTER_TICKS): same X window; Z = time (pair for frequency)"
-  - "Mode %10110 (P_COUNTER_HIGHS): same X window; Z = A-input trigger states (pair for duty)"
-  - "Mode %10100 (P_PERIODS_HIGHS): X periods; Z = A-input trigger states"
+  - "Mode %10110 (P_COUNTER_HIGHS): same X window; Z = clocks A was high (pair for duty)"
+  - "Mode %10100 (P_PERIODS_HIGHS): X periods; Z = clocks A was high"
   - "Mode %10011 (P_PERIODS_TICKS): X periods; Z = time"
 
 configuration_constants:
@@ -146,12 +155,12 @@ configuration_constants:
 
 notes:
   - "The measurement extends beyond X clocks to complete the period in progress"
-  - "At least two of these measurements must be made concurrently to get useful results."
-  - "A cell that watches the signal on another pin routes both inputs (P_MINUS1_A | P_MINUS1_B for the pin below); routing only A leaves B on the cell's own pin, so the window never closes and IN never rises"
-  - "Combines with mode %10101 (time) and %10110 (states)"
+  - "At least two of these measurements must be made concurrently to get useful results; give them the same X window and raise their DIR bits together (one PINLOW or DIRH over the pin span)"
+  - "A cell that watches the signal on another pin routes both inputs (P_MINUS1_A | P_MINUS1_B for the pin below); routing only A leaves B on the cell's own pin, so if that pin is idle the window never closes and IN never rises"
+  - "Combines with mode %10101 (time) and %10110 (clocks A was high)"
   - "B-input can be same as A-input for single-pin period counting"
-  - "The Spin2 examples read Z with RDPIN() & $7FFF_FFFF: the Spin2 RDPIN() method returns the C flag in bit 31, and Z in these modes is limited to $80000000, so the mask keeps every value below $8000_0000; a Z of exactly $80000000 (the limit) reads as 0. Inline PASM2 RDPIN reads all 32 bits of Z. Not documented: the C flag of RDPIN in these modes."
-  - "A Y written while DIR is low (before DIRH, as pinstart() and the WYPIN-before-DIRH line in the PASM2 example do) is in force after DIRH: this mode is order-safe"
+  - "The Spin2 examples read Z with RDPIN() & $7FFF_FFFF: the Spin2 RDPIN() method returns the C flag in bit 31, and Z in these modes is limited to $80000000, so the mask keeps every value below $8000_0000; a Z of exactly $80000000 (the limit) reads as 0. Inline PASM2 RDPIN reads all 32 bits of Z"
+  - "A Y written while DIR is low (before DIRH, as the examples do) is in force after DIRH"
 
 sources:
   - "operation, timing, registers, flags, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%10101, %10110, %10111: periods in X+ clock cycles; At least two of these measurements must be made concurrently to get useful results; Z limited to $80000000; During reset (DIR=0), IN is low and Z is set to $00000000)"
@@ -159,4 +168,4 @@ sources:
   - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (C is either a mode-related flag or the MSB of the Z result)"
   - "code_examples (route both inputs of a cell watching another pin): EF-017"
   - "code_examples (clkfreq as a hub long): Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the clkfreq hub variable at LONG[$44], read from PASM as RDLONG x,#@clkfreq)"
-  - "EF-097 (Y-before-DIRH order-safety bench-measured on one board, one Y value for this mode)"
+  - "notes (Y written while DIR is low): EF-097"

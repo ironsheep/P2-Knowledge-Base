@@ -1,18 +1,16 @@
 name: Bit Manipulation Idioms
 description: Common bit-level operations in Spin2
 category: bit_operations
-frequency: high
 
 idioms:
   - name: bit_mask_hex
     pattern: "{value} & ${hex}"
-    description: Apply hexadecimal bit mask
-    usage_count: 988
+    description: Keep the bits that are 1 in the mask, clear the others
     examples:
       - "r5 & $0F"
       - "r5 & $F0"
       - "value & $FF"
-    context: Extract or clear specific bits
+    context: The kept bits stay at their bit positions; the variable is unchanged until the result is assigned
 
   - name: bit_set_shift
     pattern: "{var} | (1 << {bit})"
@@ -20,7 +18,7 @@ idioms:
     examples:
       - "flags | (1 << 4)"
       - "register | (1 << bit_num)"
-    context: Set single bit to 1
+    context: "The result has the bit set; the variable is unchanged until the result is assigned. To set it in the variable itself: flags.[4] := 1"
 
   - name: bit_clear_shift
     pattern: "{var} & !(1 << {bit})"
@@ -28,7 +26,7 @@ idioms:
     examples:
       - "flags & !(1 << 4)"
       - "register & !(1 << bit_num)"
-    context: Clear single bit to 0
+    context: "The result has the bit cleared; the variable is unchanged until the result is assigned. To clear it in the variable itself: flags.[4] := 0"
 
   - name: bit_extract
     pattern: "{value} >> {shift} & ${mask}"
@@ -36,7 +34,7 @@ idioms:
     examples:
       - "value >> 4 & $0F"
       - "data >> 8 & $FF"
-    context: Shift and mask to extract bit field
+    context: ">> is done before &, so no parentheses are needed. The same field of a variable: value.[7..4]"
 
   - name: bit_rotate_left
     pattern: "{value} ROL {count}"
@@ -61,3 +59,8 @@ idioms:
       - "data REV 7      ' reverses the low 8 bits"
       - "value REV 31    ' reverses all 32 bits"
     context: REV takes the index of the top bit to reverse; REV 7 reverses 8 bits, REV 31 all 32
+
+related:
+  - language/spin2/concepts/operators.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, operators (>>, &, |, !, ROL, ROR, REV with their priorities) and bitfields (.[bit], .[msbit..lsbit])"

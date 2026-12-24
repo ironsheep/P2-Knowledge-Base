@@ -9,7 +9,7 @@ blocks:
     spin2_version: 43
     assumes: [lstr_ptr]
   - at: examples[1].code
-    fp: "b45f32f15d10af06"
+    fp: "61342b908ad81ed8"
     compile: fragment
     wrap: spin2-method
     assumes: [len, lstr_addr, i, char]

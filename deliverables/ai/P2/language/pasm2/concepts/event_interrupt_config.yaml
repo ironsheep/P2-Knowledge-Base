@@ -7,8 +7,8 @@ documentation_level: comprehensive
 
 overview: |
   Each cog tracks 16 events, numbered 0..15 (four of them selectable, SE1..SE4), and has
-  three program-visible interrupts with dedicated vectors; an event can be polled, waited for,
-  branched on, or used as an interrupt source. A fourth, hidden debug interrupt sits above all
+  three program-visible interrupts with dedicated vectors; an event can be polled, waited for
+  or branched on, and events 1..15 can be interrupt sources. A fourth, hidden debug interrupt sits above all
   three and is inaccessible to normal cog programs.
   Each cog has independent event configuration.
 
@@ -93,13 +93,13 @@ event_sources:
     5: "SE2 event occurred"
     6: "SE3 event occurred"
     7: "SE4 event occurred"
-    8: "Pin pattern match or mismatch occurred, established by SETPAT"
+    8: "Pin pattern match or mismatch selected by SETPAT becomes true"
     9: "Hub RAM FIFO interface wrapped and reloaded, established by RDFAST/WRFAST/FBLOCK"
-    10: "Streamer is ready for another command, established by XINIT/XZERO/XCONT"
-    11: "Streamer ran out of commands, established by XINIT/XZERO/XCONT"
+    10: "Streamer is ready for another command: set when the streamer takes an XCONT or XZERO (a queued one when it takes over, at once on an idle streamer); a lone XINIT, an idle streamer and an empty command buffer do not set it"
+    11: "Streamer ran out of commands, established by XINIT/XZERO/XCONT (after XSTOP do not wait for it: see language/pasm2/jxfi.yaml)"
     12: "Streamer NCO rolled over, established by XINIT/XZERO/XCONT"
     13: "Streamer read location $1FF of lookup RAM"
-    14: "Attention requested by other cog(s). A COGATN that names this cog's own bit also sets its attention event flag. Not documented: whether that self strobe also triggers this interrupt"
+    14: "Attention requested by other cog(s). A COGATN that names this cog's own bit sets its flag and triggers this interrupt too"
     15: "GETQX/GETQY executed without any CORDIC results available or in progress"
 
   event_configuration:
@@ -122,14 +122,14 @@ event_sources:
 
   pattern_detection:
     SETPAT:
-      syntax: "SETPAT mask, match"
+      syntax: "SETPAT {#}D,{#}S   (D = mask, S = match)"
       operation: "Configure pin pattern detection"
-      use: "SETPAT clears the PAT event flag and sets the pattern; the flag is then set whenever (INA & D) != S (C=0, Z=0), (INA & D) == S (C=0, Z=1), (INB & D) != S (C=1, Z=0) or (INB & D) == S (C=1, Z=1)"
+      use: "The C and Z flags at execution are inputs: C selects INA (0) or INB (1), Z selects != (0) or == (1). SETPAT clears the PAT event flag; the flag is then set when the selected condition on (INA or INB) & D, compared with S, becomes true. A condition already true when SETPAT executes does not set it; to act on the present pin state, read INA or INB."
 
     ADDCT1_3:
-      syntax: "ADDCT1/2/3 value, #delta"
+      syntax: "ADDCT1/2/3 value, {#}delta"
       operation: "Add S into D and copy the result into the dedicated CTx target register; clear the CT-passed-CTx event flag"
-      use: "The CT-passed-CTx event flag is set when CT passes the target"
+      use: "The CT-passed-CTx event flag is set when CT passes the target, and is set again at once after any clear while CT is less than 2^31 clocks past it, until ADDCTx sets a new target"
 
 event_operations:
   polling:
@@ -152,7 +152,7 @@ event_operations:
   waiting:
     WAITINT:
       syntax: "WAITINT"
-      operation: "Wait for an interrupt (INT1, INT2 or INT3) to occur; stalls the cog to save power"
+      operation: "Wait for an interrupt (INT1, INT2 or INT3) to occur; stalls the cog to save power. Do not assume the interrupt service routine has run when WAITINT returns: the next instruction can run before the routine is entered"
       
     WAITCT1:
       syntax: "WAITCT1"
@@ -185,57 +185,71 @@ interrupt_context:
     - "Z flag"
     
   other_registers:
-    - "Not documented: any automatic save of general registers or PTRA/PTRB"
+    - "Nothing else is saved: Q, PA, PB, PTRA, PTRB, general registers and the hardware stack are left as the service routine leaves them. Taking the interrupt does not clear the event flag that caused it. Save and restore whatever the routine changes that the interrupted code uses"
 
   context_preservation:
     code: |
       isr1
-        ' Save registers if needed
-        PUSHA work_reg
-        ' ISR body
-        POPA work_reg
-        RETI1            ' Restore flags and return (RETIx restores C and Z itself)
+              mov     isr_save, work_reg      ' save what the routine changes
+              ' ISR body uses work_reg
+              mov     work_reg, isr_save
+              reti1                           ' RETIx restores C and Z itself
+
+      work_reg  long  0
+      isr_save  long  0
 
 common_patterns:
   timer_interrupt:
     code: |
-      ' Setup timer interrupt
-      GETCT base_time
-      ADDCT1 base_time, ##period
-      MOV IJMP1, ##timer_isr
-      SETINT1 #1       ' CT passed CT1
-      
+      CON
+        period = 200_000                      ' clocks between interrupts
+
+      DAT     org
+      start   mov     ijmp1, #timer_isr
+              getct   ct1
+              addct1  ct1, ##period           ' first target
+              setint1 #1                      ' INT1 on CT passed CT1
+      .main   ' main code runs here
+              jmp     #.main
+
       timer_isr
-        ' Handle timer
-        ADDCT1 base_time, ##period  ' Next interval
-        ' Timer processing
-        RETI1
+              addct1  ct1, ##period           ' next target (clears the flag)
+              ' timer processing
+              reti1
+
+      ct1     res     1
     description: "Periodic timer interrupt"
 
   pin_event:
     code: |
-      ' Setup pin edge detection
-      SETSE1 #%001_000000 | pin  ' INA/INB bit of pin rises
-      MOV IJMP2, ##pin_handler
-      SETINT2 #4       ' SE1 event
+      CON
+        pin = 16                              ' input pin
+
+      DAT     org
+      start   mov     ijmp2, #pin_handler
+              setse1  #%001_000000 | pin      ' SE1: INA/INB bit of pin rises
+              setint2 #4                      ' INT2 on SE1
+      .main   ' main code runs here
+              jmp     #.main
 
       pin_handler
-        ' Handle pin event
-        RETI2
+              ' handle pin event
+              reti2
     description: "Pin rising-edge interrupt"
 
   attention_handler:
     code: |
-      ' Setup attention interrupt
-      MOV IJMP3, ##atn_handler
-      SETINT3 #14      ' ATN event
-      
+      start   mov     ijmp3, #atn_handler
+              setint3 #14                     ' INT3 on attention
+      .main   ' main code runs here
+              jmp     #.main
+
       atn_handler
-        ' Clear the ATN event flag (C = 1 if it was set). Not documented: which cog requested attention
-        POLLATN WC
-        ' Process the request
-        RETI3
-    description: "Attention-requested interrupt. The ATN flag is set whenever any cog requests attention. Not documented: which cog requested attention."
+              ' The ATN flag does not say which cog asked; read the hub mailbox
+              pollatn                         ' clear the ATN flag (the branch does not)
+              ' process the request; with several requesters, scan every mailbox
+              reti3
+    description: "Attention-requested interrupt. The attention event does not identify the requester: the 16 strobe outputs of all cogs are ORed into each cog's one strobe. Where several cogs may request attention, identify the requester through a message in hub RAM: the service routine scans every mailbox, and main code polls them too, because a strobe that arrives while the routine runs raises no new interrupt."
 
   critical_section:
     code: |
@@ -243,7 +257,7 @@ common_patterns:
       ' Code protected from INT1, INT2 and INT3 branches
       ' Access shared resources
       ALLOWI           ' Allow interrupt branches
-    description: "Section protected from INT1, INT2 and INT3 branches; debug interrupts are non-stallable"
+    description: "Section protected from INT1, INT2 and INT3 branches; debug interrupts are non-stallable. ALLOWI allows the branches even where the caller had stalled them; a REP block (REP #n, #1) shields a short sequence and leaves that setting alone."
 
 priority_and_nesting:
   priority_rules:
@@ -254,8 +268,7 @@ priority_and_nesting:
     - "The hidden debug interrupt (INT0) has priority over all three"
 
   nesting_depth:
-    - "The interrupt levels are the debug interrupt, INT1, INT2 and INT3; higher interrupts can interrupt lower ISRs"
-    - "Not documented: a stated maximum nesting depth"
+    - "Nesting is bounded by the fixed priorities: INT1 can interrupt INT2 and INT3, INT2 can interrupt INT3, INT3 only non-interrupt code, and a level's own events are ignored while it waits to branch or runs; the debug interrupt is above all three. So at most INT3, INT2 and INT1 are active at once, with the debug interrupt above them"
     - "Each level has own return address"
     - "Flags saved per level"
 
@@ -265,10 +278,10 @@ priority_and_nesting:
       'CALLD IRETx,IJMPx WCZ' into the instruction pipeline while holding the
       program counter at its current value, so that the interrupt later
       returns to the address saved in IRETx.
-    entry_overhead_cogexec: "Not documented: a clock count for the interrupt branch (a CALLD instruction takes 4 clocks in cog/LUT execution)"
-    entry_overhead_hubexec: "Not documented: a clock count for the interrupt branch (a CALLD instruction takes 13...20 clocks in hub execution)"
-    exit_overhead: "RETIx/RESIx are CALLD instructions: 4 clocks cog/LUT, 13...20 hub"
-    deferral_conditions: "See architecture/interrupts.yaml deferral_conditions; the branch is held off during ALTxx/SETQ/SETQ2/REP/STALLI/WAITx/AUGS/AUGD/XBYTE/etc."
+    entry_overhead_cogexec: "4 clocks to a cog or LUT ISR, whether the interrupted code runs from cog or hub. A CT1 event reaches a cog ISR 8 or 9 clocks after its target (main code running 2-clock instructions)"
+    entry_overhead_hubexec: "13...20 clocks to a hub ISR"
+    exit_overhead: "RETIx/RESIx are CALLD instructions: 4 clocks returning to cog or LUT RAM, 13...20 returning to hub RAM"
+    deferral_conditions: "architecture/interrupts.yaml deferral_conditions"
     factors:
       - "Deferral conditions: ALTxx / CRCNIB / SCA / SCAS / GETCT+WC / GETXACC / SETQ / SETQ2 / XORO32 / XBYTE must not be executing; AUGS and AUGD must not be executing or waiting for their operand instruction; REP and STALLI must not be executing or active; the cog must not be stalled in any WAITx instruction"
       - "Priority once the conditions are met: INT1, then INT2, then INT3"
@@ -276,8 +289,8 @@ priority_and_nesting:
 best_practices:
   interrupt_design:
     - "Same-level events that arrive while an ISR waits to branch or runs are ignored"
-    - "The CALLD that realises the interrupt branch writes the return address and C/Z into IRETx. Not documented: any other automatic save"
-    - "The debug interrupt is the hidden INT0, not INT3, and is enabled per cog via HUBSET; it was designed to operate without any cooperation from the program being debugged"
+    - "The CALLD that realises the interrupt branch writes the return address and C/Z into IRETx; nothing else is saved (see interrupt_context)"
+    - "The debug interrupt is the hidden INT0 and is enabled per cog via HUBSET"
 
   event_selection:
     - "To set up an interrupt, its IJMP register is pointed to the ISR first; once the IJMPx register is configured, the interrupt is enabled with SETINTx"
@@ -289,7 +302,7 @@ best_practices:
 limitations:
   - "Only 4 interrupt levels"
   - "16 event sources per cog"
-  - "INT1 has the highest priority, then INT2, then INT3. Not documented: a way to change these priorities"
+  - "INT1 has the highest priority, then INT2, then INT3; the order is fixed, so a program gives an event its priority by the level it assigns the event to with SETINT1, SETINT2 or SETINT3"
   - "An interrupt branch cannot occur while AUGS waits for its S/# instruction or AUGD for its D/# instruction"
   - "REP must not be executing or active before an interrupt branch can happen"
   - "SETQ/SETQ2 shields the next instruction from interruption"
@@ -300,5 +313,7 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (priorities; IJMPx first, then SETINTx; RETIx and RESIx definitions; NIXINTx only useful in main code after STALLI or in an ISR stopping a lower-level interrupt; branch-deferral conditions; the three interrupt states with same-level events ignored during states 2 and 3)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (RESI0 = CALLD INA,INB WCZ; GETBRK D WCZ in a debug ISR: C = 1 if from COGINIT; the debug ISR executes strictly in cog register space; the scheme operates without cooperation from the program being debugged)"
   - "P2 Instructions v35 - Rev B/C Silicon, POLLxxx rows ({WC/WZ/WCZ}), CALLD and RETIx/RESIx rows (4 cog/LUT, 13...20 hub), SETQ and SETQ2 rows (next instruction shielded from interrupt)"
-  - "EF-099 (COGATN with the issuing cog's own bit raises that cog's attention event flag; event flag only, the attention interrupt path not tested)"
+  - "EF-099, EF-125 (COGATN with the issuing cog's own bit raises that cog's attention flag and triggers its attention interrupt)"
+  - "EF-153, EF-154 (interrupt branch clocks); EF-155, EF-159, EF-160 (what a branch saves; the flag stays set)"
+  - "EF-193, EF-194 (PAT set only on the condition becoming true); EF-195, EF-196 (XMT set only by a taken XCONT or XZERO); EF-285 (WAITINT can return before the ISR is entered); EF-383 (the CT flag is a level)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (LOCK[15] is allocated by the debugger and used among all cogs during their debug interrupts)"

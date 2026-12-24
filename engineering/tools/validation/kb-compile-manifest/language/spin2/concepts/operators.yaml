@@ -62,7 +62,7 @@ blocks:
     wrap: spin2-method
     assumes: [flags, N=con, bit_is_set()->1/0]
   - at: common_patterns[5].code
-    fp: "08bb8c7fd4856260"
+    fp: "5a086f893f7e981f"
     compile: fragment
     wrap: spin2-method
     assumes: [fld, value, P, N]
@@ -209,4 +209,4 @@ blocks:
     fp: "cd738eeaaa9ebe5f"
     compile: fragment
     wrap: spin2-method
-    assumes: [addr, regsym]
+    assumes: [addr, "reg:regsym"]

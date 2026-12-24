@@ -6,11 +6,12 @@ encoding:
   c: IRET2[31]
   z: IRET2[30]
   clocks: '4 / 13...20'
-  notes: D is INB ($1FF), which is read-only outside a debug ISR, so nothing is written to D (Parallax's documents also give D in the write column). During a debug ISR INB is the writable register IRET0; the effect of RETI2 executed there is not documented
+  notes: D is INB ($1FF), which is read-only outside a debug ISR, so nothing is written to D
 timing:
-  cycles: 4
+  cycles: '4 returning to cog or LUT RAM; 13...20 returning to hub RAM'
   type: variable
-  range: 4 / 13...20
+notes:
+- "RETI2 restores only C and Z: the ISR must save and restore any register it changes that the interrupted code uses."
 description: >-
   Return from INT2. (CALLD $1FF,$1F3 WCZ). RETI2 is CALLD INB,IRET2 WCZ: it
   jumps to the return address held in IRET2 ($1F3) and sets C and Z from
@@ -36,9 +37,9 @@ group_membership:
   group_id: interrupt_return
   group_file: language/pasm2/groups/interrupt_return.yaml
   related:
-  - reti0
-  - reti1
-  - reti3
+  - language/pasm2/reti0.yaml
+  - language/pasm2/reti1.yaml
+  - language/pasm2/reti3.yaml
 specifics:
   interrupt_number: 2
 has_group_documentation: true

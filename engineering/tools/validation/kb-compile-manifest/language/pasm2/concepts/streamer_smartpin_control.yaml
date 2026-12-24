@@ -28,7 +28,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [pin=con, baud_timing, char]
   - at: smart_pin_modes.serial_modes.async_rx.example
-    fp: "c2d3012e78297783"
+    fp: "3bee0e4779d1cef1"
     compile: fragment
     wrap: pasm2-dat
     assumes: [pin=con, baud_timing, char]
@@ -38,20 +38,20 @@ blocks:
     wrap: pasm2-dat
     assumes: [spi_ck=con]
   - at: smart_pin_modes.measurement_modes.quadrature_decoder.code
-    fp: "9264ed86d75c4a39"
+    fp: "cc08f9dd14d00c98"
     compile: fragment
-    wrap: pasm2-dat
-    assumes: [encoder_pin_a, position]
+    wrap: spin2-top
+    assumes: [position]
   - at: smart_pin_modes.repository_mode.data_mailbox.code
-    fp: "73e29a8aebb164d6"
+    fp: "30502de1aa0616bd"
     compile: fragment
     wrap: pasm2-dat
     assumes: [repo_pin, data_value, received]
   - at: common_patterns.spi_flash_access.code
-    fp: "54cf57c98a5130f3"
+    fp: "5a0e915c9e072c1b"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [spi_ck=con, x, wmode]
+    assumes: [spi_ck=con, buffer, x, wmode]
   - at: coordination.bit_edge_lockstep.worked_examples
     fp: "7bcae3b743a11713"
     compile: fragment
@@ -62,7 +62,3 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
     assumes: [bit_count_doubled, SCK_PIN=con, input_streamer_mode]
-  - at: coordination.alignment_pad.rate_dependence
-    fp: "164d9a6323e0b7e2"
-    compile: not-code
-    reason: "YAML description prose (English sentences), not code"

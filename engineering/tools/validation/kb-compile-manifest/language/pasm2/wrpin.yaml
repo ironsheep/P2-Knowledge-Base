@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: timing.in_flag_reset_latency
-    fp: "1dea86de4f83f092"
+    fp: "af14c5c3d19a2341"
     compile: not-code
     reason: "YAML timing prose with an embedded WRPIN/NOP/TESTP excerpt after an English lead-in (the same three lines are in the silicon doc); the string as a whole is a sentence"
   - at: examples[0].code

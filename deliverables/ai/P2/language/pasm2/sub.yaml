@@ -8,9 +8,9 @@ description: >-
   subtraction results in a 32-bit underflow (unsigned borrow), or is cleared (0) if no
   borrow. If the WZ or WCZ effect is specified, the Z flag is set (1) if the result of
   Dest - Src is zero, or is cleared (0) if it is non-zero. To subtract unsigned,
-  multi-long values, use SUB followed by SUBX as described in Subtracting Two Multi-Long
-  Values. SUB and SUBX are also used in subtracting signed, multi-long values with SUBSX
-  ending the sequence.
+  multi-long values, use SUB followed by one or more SUBX instructions, with WC or WCZ on
+  the SUB and on every SUBX that another SUBX follows. SUB and SUBX are also used in
+  subtracting signed, multi-long values with SUBSX ending the sequence.
 result: >-
   Difference of unsigned Dest and unsigned Src is stored in Dest and optionally the C
   and Z flags are updated to the borrow and zero status.
@@ -45,8 +45,8 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Subtract one unsigned value from another
 related:
-- SUBX
-- SUBS
-- SUBSX
-- ADD
-- SUBR
+- language/pasm2/subx.yaml
+- language/pasm2/subs.yaml
+- language/pasm2/subsx.yaml
+- language/pasm2/add.yaml
+- language/pasm2/subr.yaml

@@ -3,7 +3,5 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: code_examples[0].code
-    fp: "f51e67c60ddc6ede"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [clkf, window, velocity]
+    fp: "51fb7b940b24c718"
+    compile: program

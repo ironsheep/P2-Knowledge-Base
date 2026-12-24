@@ -72,12 +72,12 @@ architecture:
       registers IJMP0 and IRET0 for the duration of the debug ISR, and IJMP0 is initialised
       to $1F8 on COGINIT. An execute-only ROM at cog registers $1F8..$1FF provides
       entry/exit routines that copy cog registers $000..$00F out to hub RAM and back.
-      Not documented: any other automatic save of registers (PA, PB, PTRA, PTRB or
-      general registers).
+      A debug ISR saves and restores for itself any other register it changes that the
+      debugged program uses (PA, PB, PTRA, PTRB and general registers).
     isr_entry_rom: "$1F8..$1FC -- saves $000..$00F to hub, loads the debugger, JMP #0. IJMP0 is initialized to $1F8 on COGINIT."
     isr_exit_rom: "$1FD..$1FF -- restores $000..$00F from hub, then RETI0. A debug ISR exits through this routine with JMP #$1FD."
     rom_words:
-      note: "The eight instructions in the execute-only ROM at cog registers $1F8..$1FF, where %cccc = !CogNumber. Their 32-bit encodings: not documented."
+      note: "The eight instructions in the execute-only ROM at cog registers $1F8..$1FF, where %cccc = !CogNumber."
       words:
         - "$1F8 - SETQ #$0F 'save registers $000..$00F"
         - "$1F9 - WRLONG 0,* '* = %1111_1111_1ccc_c000_0000"
@@ -101,10 +101,12 @@ architecture:
       lose the register saving done by the ROM at $1F8, so the debugger must keep its state in
       cog registers that do not interfere with the program being debugged.
     hub_save_area: >-
-      Registers $000..$00F are saved at ($FF800 + !CogNumber << 7) and the ISR image is
-      loaded from ($FF840 + !CogNumber << 7). The last 16KB of hub RAM, also mapped at
-      $FC000..$FFFFF, holds these buffers and the initial debug ISR code, and can be
-      write-protected so that it is writable only from within a debug ISR.
+      Registers $000..$00F of cog number cog are saved at $FF800 + ((!cog & $F) << 7) and
+      the ISR image is loaded from $FF840 + ((!cog & $F) << 7); !cog is the cog number
+      inverted, as a 4-bit value. For cog 0 these are $FFF80 and $FFFC0; for cog 1,
+      $FFF00 and $FFF40. The last 16KB of hub RAM, also mapped at $FC000..$FFFFF, holds
+      these buffers and the initial debug ISR code, and can be write-protected so that it
+      is writable only from within a debug ISR.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), DEBUG INTERRUPT,
       including its per-cog address table, table 24 (the execute-only ROM in cog registers
@@ -189,8 +191,8 @@ instructions:
       D[2:0]: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGBRK, p.64.
       D[3:0]: P2 Instructions v35 - Rev B/C Silicon, row 330. %CCCC: Parallax Propeller 2 Documentation v35, COGBRK D/#.
     operation: |
-      D/# selects the cog in which to trigger an asynchronous breakpoint (cog IDs 0-7).
-      Parallax's documents also give the field as %CCCC, D[3:0] and D[2:0].
+      D/# selects the cog in which to trigger an asynchronous breakpoint: keep it in
+      0..7.
       TWO preconditions, both required:
         - the cog EXECUTING COGBRK must itself be inside its own debug ISR, and
         - the TARGET cog must have its asynchronous-breakpoint interrupt enabled
@@ -217,6 +219,9 @@ instructions:
         came from a COGINIT, D[31:24] = the last BRK code, D[23] = COGINIT flag.
       GETBRK D WC   -- SKIP/SKIPF/EXECF/XBYTE state plus the 16 event-trap flags
         in D[15:00]; C = LSB of the skip pattern.
+        D[31:28] CALL depth since SKIP/SKIPF/EXECF/XBYTE (skipping is suspended while
+        it is not 0), D[27] SKIP mode (1) or SKIPF/EXECF/XBYTE mode (0), D[26] LUT
+        sharing enabled (SETLUTS), D[25] top of stack = $001FF, D[24:16] the XBYTE mode.
       GETBRK D WZ   -- the 32-bit SKIP/SKIPF/EXECF/XBYTE pattern;
         Z = 1 if no pattern is queued.
     flags_affected: "C and/or Z, per the form selected -- see above"
@@ -230,13 +235,29 @@ debug_modes:
       BRK     #%0000_0000_0001
     
     handler: |
+      ' The 16-long debugger program the ROM loads into $000..$00F: keep its values
+      ' in $000..$00F or hub RAM, and leave with JMP #$1FD (never RETI0 directly,
+      ' which would leave the debugger program in the debugged program's registers).
+      ' The entry from the target's COGINIT starts the trace at TRACE_BUFFER. The buffer
+      ' is 4 KB at $72000..$72FFF; clearing address bit 12 wraps the pointer at $73000.
+      CON
+        TRACE_PTR    = $70000              ' a hub long you reserve for the trace address
+        TRACE_BUFFER = $72000              ' 4 KB you reserve; bit 12 of this address is 0
+
+      DAT     org     0
       debug_isr
-          ' Save any additional context
-          WRLONG  INB, trace_ptr      ' INB is IRET0 here: the return address with C and Z in bits 31:30
-          ADD     trace_ptr, #4
-          ' Optionally modify execution
-          BRK     #%0000_0000_0001    ' Re-arm single-step: bits L..A are cleared on ISR entry
-          RETI0               ' Continue execution
+              getbrk  ptr  wcz             ' C = 1: this entry came from a COGINIT
+      if_nc   rdlong  ptr, ##TRACE_PTR
+      if_c    mov     ptr, ##TRACE_BUFFER
+              mov     val, inb             ' INB is IRET0: return address, C and Z in bits 31:30
+      if_nc   wrlong  val, ptr
+      if_nc   add     ptr, #4
+              bitl    ptr, #12             ' wrap: $73000 becomes $72000
+              wrlong  ptr, ##TRACE_PTR
+              brk     #%0000_0000_0001     ' re-arm single-step: bits L..A are cleared on entry
+              jmp     #$1FD                ' ROM exit: restores $000..$00F, then RETI0
+      ptr     res     1
+      val     res     1
 
   - mode: "address_breakpoint"
     configuration: |
@@ -244,14 +265,27 @@ debug_modes:
       BRK     ##(break_addr << 12) | (1 << 10)
     
     handler: |
+      ' When the ISR would return to BREAK_ADDR itself, it arms a single step for this
+      ' exit, so that the breakpoint cannot fire again before that instruction has run,
+      ' and re-arms the address on the next entry. BREAK_ADDR is in non-ISR code.
+      ' One arrival can write HIT_LONG twice, so do not count hits with it.
+      CON
+        BREAK_ADDR = $00100                ' address to stop at
+        HIT_LONG   = $70004                ' hub long you reserve; set it to -1 first
+
+      DAT     org     0
       debug_isr
-          ' Hit breakpoint
-          WRLONG  INB, break_log      ' INB is IRET0 here: the return address with C and Z in bits 31:30
-          ' Examine state
-          RDLONG  value, watch_addr
-          ' Re-arm the breakpoint: bits L..A are cleared on ISR entry
-          BRK     ##(break_addr << 12) | (1 << 10)
-          RETI0               ' Continue execution
+              getbrk  scratch  wcz         ' C = 1: this entry came from a COGINIT
+      if_nc   cogid   scratch              ' a break: record which cog reached the address
+      if_nc   wrlong  scratch, ##HIT_LONG  ' (the single-step entry writes the same value)
+              mov     scratch, inb         ' IRET0: where this ISR returns to
+              zerox   scratch, #19         ' keep the 20-bit address, drop C and Z
+              cmp     scratch, ##BREAK_ADDR  wz
+      if_z    mov     arm, #%0000_0000_0001    ' returning to the address: step over it
+              brk     arm                  ' arm the step (%A) or the address (%K)
+              jmp     #$1FD
+      arm     long    (BREAK_ADDR << 12) | (1 << 10)  ' reloaded on every entry
+      scratch res     1
 
   - mode: "brk_instruction_break"
     configuration: |
@@ -259,96 +293,190 @@ debug_modes:
       BRK     #%0000_0001_0000
     
     handler: |
+      CON
+        CODE_LONG = $70008                 ' hub long you reserve for the break code
+
+      DAT     org     0
       debug_isr
-          GETBRK  status WCZ           ' D[31:24] = the 8-bit code the BRK carried
-          SHR     status, #24
-          ' dispatch on the code
-          BRK     #%0000_0001_0000     ' Re-arm the BRK trigger: bits L..A are cleared on ISR entry
-          RETI0
+              getbrk  status  wcz          ' C = 1: COGINIT entry; D[31:24] = last BRK code
+              shr     status, #24
+      if_nc   wrlong  status, ##CODE_LONG  ' the COGINIT entry is not a break
+              brk     #%0000_0001_0000     ' re-arm the BRK trigger
+              jmp     #$1FD
+      status  res     1
 
     note: >-
-      The trigger conditions are those listed in architecture.trigger_modes.
+      The trigger conditions are those listed in architecture.trigger_modes. A debug ISR
+      that ends without executing a BRK sets no trigger condition, so no more debug
+      interrupts occur until the cog is restarted by another COGINIT.
+
+installing_a_debug_isr:
+  steps:
+    - "Build without -d: the DEBUG system uses the same HUBSET word and the same hub areas."
+    - "HUBSET ##$2000_0000 | (1 << cog) enables the debug interrupt for that cog. This value leaves the last 16KB of hub RAM writable and the settings unlocked, and disables it for every other cog."
+    - "Write the ISR's 16 longs to the cog's ISR image area, $FF840 + ((!cog & $F) << 7). While the last 16KB is writable it can also be read and written at its normal range."
+    - "COGINIT the target. It takes its first debug interrupt at once, and that ISR arms whatever comes next."
+    - "Keep the program's own data out of the last 16KB of hub RAM."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), DEBUG INTERRUPT and HUB, Write-Protecting the Last 16KB of Hub RAM and Enabling Debug Interrupts; EF-085 (an ISR installed this way, no DEBUG build)"
 
 programming_patterns:
   - pattern: "execution_tracer"
-    description: "Trace program execution to hub memory"
+    description: "Trace program execution to hub memory with a resident handler"
     code: |
-      ' All of this runs INSIDE a debug ISR -- IJMP0/IRET0 exist only there,
-      ' as INA/INB remapped, and BRK's condition bits are cleared on ISR entry.
-              ' Redirecting IJMP0 skips the $1F8 ROM entry routine on later debug
-              ' interrupts, which is what saves cog registers $000..$00F.
-              MOV     INA, #trace_isr      ' INA is IJMP0 here: redirect subsequent debug ISRs
-              MOV     trace_ptr, ##TRACE_BUFFER
-              BRK     #%0000_0000_0001     ' Single-step non-ISR code (%A)
+      ' Complete program; build without -d. Cog 0 installs the ISR and starts cog 1.
+      ' IJMP0/IRET0 exist only inside a debug ISR (INA/INB remapped). Redirecting
+      ' IJMP0 skips the $1F8 ROM entry routine on later debug interrupts, so the
+      ' handler must already sit in registers the debugged program never uses (here
+      ' $1C0 up, loaded by the target's own COGINIT), and it leaves with RETI0.
+      CON
+        _clkfreq     = 200_000_000
+        TARGET_COG   = 1
+        IMAGE_AREA   = $FF840 + ((!TARGET_COG & $F) << 7)   ' $FFF40 for cog 1
+        TRACE_BUFFER = $71000              ' hub trace buffer you reserve
+        TRACE_END    = $72000
 
+      PUB main()
+        org
+                      hubset  ##$2000_0000 | (1 << TARGET_COG)
+        end
+        longmove(IMAGE_AREA, @first_isr, 16)
+        coginit(TARGET_COG, @target, 0)
+        repeat
+
+      DAT             org     0                 ' first debug ISR (ROM-loaded)
+      first_isr
+                      mov     ina, #trace_isr   ' INA is IJMP0 here
+                      brk     #%0000_0000_0001  ' single-step non-ISR code (%A)
+                      jmp     #$1FD             ' restore $000..$00F
+
+      DAT             org     0                 ' image COGINIT loads into cog 1
+      target
+      .loop           add     x, #1             ' the program being traced
+                      jmp     #.loop
+      x               long    0
+
+                      orgf    $1C0              ' pad, so the handler lands at $1C0
       trace_isr
-              WRLONG  INB, trace_ptr       ' INB is IRET0 here: the return address with C and Z in bits 31:30
-              ADD     trace_ptr, #4
-              CMP     trace_ptr, ##TRACE_END WZ
-      IF_Z    MOV     trace_ptr, ##TRACE_BUFFER ' Wrap
-              BRK     #%0000_0000_0001     ' Re-arm single-step: bits L..A are cleared on ISR entry
-              RETI0                        ' Continue
-  
-  - pattern: "conditional_breakpoint"
-    description: "Act on an address breakpoint only when a watched hub long holds a given value; the breakpoint is re-armed on both paths, so the check repeats each time execution reaches the address"
-    code: |
-      ' Conditional breakpoint: a debug ISR entered on an address breakpoint (%K)
-      debug_isr
-              RDLONG  value, watch_var     ' Check variable
-              CMP     value, break_value WZ
-      IF_NZ   JMP     #.rearm              ' No match: re-arm and resume
+                      mov     iret_copy, inb    ' return address, C and Z
+                      wrlong  iret_copy, trace_ptr
+                      add     trace_ptr, #4
+                      cmp     trace_ptr, ##TRACE_END  wz
+      if_z            mov     trace_ptr, ##TRACE_BUFFER   ' wrap
+                      brk     #%0000_0000_0001  ' re-arm single-step
+                      reti0                     ' restores C and Z
+      trace_ptr       long    TRACE_BUFFER
+      iret_copy       long    0
+                      fit     $1F0
 
-              ' Condition met - record the break
-              COGID   cog_id               ' This cog's ID, into a debugger register (PA belongs to the debugged program)
-              WRLONG  cog_id, debug_cog
-              WRLONG  value, debug_value
-      .rearm  BRK     ##(break_addr << 12) | (1 << 10)  ' Re-arm the breakpoint: bits L..A are cleared on ISR entry
-              RETI0
-    note: "A debug ISR that ends without executing a BRK sets no trigger condition, so no more debug interrupts occur until the cog is restarted by another COGINIT. The ROM entry routine saves only registers $000..$00F, so the ISR keeps its own values in debugger registers rather than in PA, PB, PTRA or PTRB."
+  - pattern: "conditional_breakpoint"
+    description: "Act on an address breakpoint only when a watched hub long holds a given value on arrival or just after; the next debug interrupt is armed on both paths, so the check repeats each time execution reaches the address"
+    code: |
+      CON
+        BREAK_ADDR  = $00100
+        BREAK_VALUE = 42                   ' 0..511 (CMP takes it as an immediate)
+        WATCH_LONG  = $70010               ' hub long to watch
+        HIT_LONG    = $70014               ' set to -1 first; receives the cog ID
+
+      DAT     org     0                    ' ROM-loaded debugger program
+      debug_isr
+              getbrk  scratch  wcz         ' C = 1: this entry came from a COGINIT
+              rdlong  scratch, ##WATCH_LONG
+              cmp     scratch, #BREAK_VALUE  wz
+      if_nc_and_z cogid  scratch           ' record the break
+      if_nc_and_z wrlong scratch, ##HIT_LONG
+              mov     scratch, inb         ' IRET0: where this ISR returns to
+              zerox   scratch, #19
+              cmp     scratch, ##BREAK_ADDR  wz
+      if_z    mov     arm, #%0000_0000_0001    ' returning to the address: step over it
+              brk     arm
+              jmp     #$1FD
+      arm     long    (BREAK_ADDR << 12) | (1 << 10)
+      scratch res     1
+    note: "The ROM entry routine saves only registers $000..$00F, so the ISR keeps its own values there or in hub RAM, not in PA, PB, PTRA or PTRB. When the ISR steps over the instruction at BREAK_ADDR, it checks again just after that instruction. A hit therefore means the value matched on arrival or just after, whether that instruction or another cog wrote it."
 
   - pattern: "profiler"
-    description: "Profile code execution timing"
+    description: "Profile code execution timing with a resident handler"
     code: |
-      ' Instruction profiler: a debug ISR entered on single steps of non-ISR code (%A)
+      ' Install as execution_tracer does, with these two images. LAST is taken just
+      ' before each ISR hands control back, so the handler's own work is not counted.
+      ' Each sample is one instruction plus: the return from the ISR, the branch of
+      ' the next debug interrupt and the GETCT. The first sample also includes JMP
+      ' #$1FD and the ROM's restore of $000..$00F.
+      CON
+        TOTAL_LONG = $70028                 ' hub longs you reserve for the results
+        COUNT_LONG = $7002C
+
+      DAT             org     0             ' first debug ISR (ROM-loaded)
+      first_isr
+                      mov     ina, #profile_isr
+                      brk     #%0000_0000_0001
+                      getct   last
+                      jmp     #$1FD
+
+      DAT             org     0             ' image COGINIT loads into the target cog
+      target
+      .loop           add     x, #1         ' the program being profiled
+                      jmp     #.loop
+      x               long    0
+
+                      orgf    $1C0
       profile_isr
-              GETCT   current_time
-              MOV     delta, current_time
-              SUB     delta, last_time         ' clocks since the previous debug interrupt
-              ADD     total_time, delta
-              ADD     instruction_count, #1
-              MOV     last_time, current_time
-              BRK     #%0000_0000_0001         ' Re-arm single-step (%A): bits L..A are cleared on ISR entry
-              RETI0
+                      getct   now
+                      sub     now, last     ' clocks since the last ISR handed back control
+                      add     total, now
+                      add     count, #1
+                      wrlong  total, ##TOTAL_LONG
+                      wrlong  count, ##COUNT_LONG
+                      brk     #%0000_0000_0001      ' re-arm single-step
+                      getct   last
+                      reti0
+      last            long    0
+      total           long    0             ' 32 bits
+      count           long    0
+      now             long    0
+                      fit     $1F0
 
   - pattern: "remote_debugging"
-    description: "Debug COG from another COG"
+    description: "Debug a COG from another COG"
     code: |
-      ' Debugger COG -- COGBRK is legal only from inside our OWN debug ISR,
-      ' and the target must have its asynchronous-breakpoint bit (%I) enabled.
-      debug_control
-              COGBRK  #target_cog          ' Break target
-              ' WAITX with D = 1000 (waits 2 + D clocks)
-              WAITX   ##1000
-              ' Read the long the target's debug ISR wrote to hub RAM
-              RDLONG  target_pc, debug_data
+      ' Each side is the ROM-loaded debugger program of its cog. COGBRK is legal only
+      ' from inside our own debug ISR, and the target's asynchronous breakpoint
+      ' (%I, bit 8) must have been enabled by a prior debug ISR of its own. A COGBRK
+      ' sent before that is not answered, so the debugger repeats it until the target
+      ' records an address. It still waits forever if the target is never started or is
+      ' not debug-enabled. This debugger program arms no BRK of its own, so it runs
+      ' once per COGINIT of the debugger cog.
+      CON
+        PC_LONG    = $7001C                 ' hub long you reserve
+        TARGET_COG = 2
 
-      ' Target COG debug handler
-      target_debug_isr
-              WRLONG  INB, debug_data      ' INB is IRET0 here: the return address with C and Z in bits 31:30
-              MOV     hub_ptr, debug_data  ' debug_data holds a hub address
-              ADD     hub_ptr, #4          ' the next hub long
-              WRLONG  some_var, hub_ptr
-              ' Wait for debugger commands
-              ' No BRK is executed in this ISR, so no further debug interrupt occurs: bits
-              ' L..A are cleared on ISR entry.
-              RETI0
+      DAT     org     0                     ' target cog's debugger program
+      target_isr
+              getbrk  status  wcz           ' C = 1: this entry came from a COGINIT
+      if_nc   mov     status, inb           ' return address, C and Z
+      if_nc   wrlong  status, ##PC_LONG
+              brk     #%0001_0000_0000      ' arm the asynchronous breakpoint
+              jmp     #$1FD
+      status  res     1
+
+              org     0                     ' debugger cog, inside its own debug ISR
+      debug_control
+              wrlong  ##-1, ##PC_LONG       ' no IRET0 value is all ones
+      .wait   cogbrk  #TARGET_COG           ' repeated: the target may not be armed yet
+              waitx   ##2_000
+              rdlong  target_pc, ##PC_LONG
+              cmp     target_pc, ##-1  wz
+      if_z    jmp     #.wait
+              jmp     #$1FD
+      target_pc  res  1
 
 debugging_capabilities:
   - capability: "state_inspection"
     description: "Examine cog state at a breakpoint"
     accessible:
-      - "Cog registers $000..$00F: the ROM entry routine saves them to hub RAM and loads the debugger program into them. Registers $1F8..$1FF cannot be transferred to hub RAM via SETQ+WRLONG/WMLONG"
-      - "C and Z of the interrupted program: IRET0 (INB during a debug ISR) holds them in bits 31 and 30, since the interrupt stores the C/Z flags and return address into the IRET register and RETI0 (CALLD IRET0,IRET0 WCZ) sets C = IRET0[31] and Z = IRET0[30]. GETBRK WC returns C = LSB of the SKIP/SKIPF/EXECF/XBYTE pattern; GETBRK WZ returns Z = 1 if no pattern is queued"
+      - "Cog registers $000..$00F: the ROM entry routine saves them to hub RAM and loads the debugger program into them"
+      - "Registers $1F8..$1FD: a SETQ plus WRLONG block writes the values of PTRA, PTRB, DIRA, DIRB, OUTA and OUTB to hub. INA and INB are IJMP0 and IRET0 here: copy one with MOV into a register, then WRLONG that register, not with a SETQ block. To read the pins, execute BRK with %L = 1 first; the BRK that ends the ISR must have %L = 0."
+      - "C and Z of the interrupted program: IRET0 (INB during a debug ISR) holds them in bits 31 and 30, since the interrupt stores the C/Z flags and return address into the IRET register and RETI0 (CALLD IRET0,IRET0 WCZ) sets C = IRET0[31] and Z = IRET0[30]"
       - "Streamer-active and FIFO read/write state (GETBRK D[21] and D[20])"
   
   - capability: "execution_modification"
@@ -376,13 +504,11 @@ best_practices:
 performance_impact:
   dispatch_overhead:
     description: "The debug interrupt has its own jump and return registers, IJMP0 and IRET0 (INA and INB during a debug ISR)"
-    cogexec_entry: "Not documented: a clock count for the debug interrupt branch"
-    cogexec_exit: "RETI0 takes 4 clocks in cog execution, after the exit routine's SETQ and RDLONG when JMP #$1FD is used"
-    cogexec_round_trip_minimum: "Not documented: the debug interrupt branch has no clock count"
-    note: "A debug ISR executes strictly in cog register space, so it does not disturb the hub FIFO state. No single 'minimal ISR' clock count applies because the ISR body is user-defined."
+    cogexec_exit: "RETI0 takes 4 clocks returning to cog or LUT RAM, 13...20 returning to hub RAM, after the exit routine's SETQ and RDLONG when JMP #$1FD is used"
+    note: "A debug ISR executes strictly in cog register space, so it does not disturb the hub FIFO state. The cost of a hit is the branch plus the ISR body, which you control."
 
   breakpoint_overhead:
-    on_hit: "The debug interrupt branch (no clock count given) + the ISR body, including the ROM entry and exit routines when they are used"
+    on_hit: "The debug interrupt branch + the ISR body, including the ROM entry and exit routines when they are used"
 
 limitations:
   - limitation: "single_debug_level"
@@ -393,9 +519,27 @@ limitations:
     source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cog-to-Hub RAM Interface, p.16 (up to 7 clocks); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB (hub RAM slices)"
 
   - limitation: "streamer_interaction"
-    description: "In one bench program compiled with -d, with the DEBUG_COGS compile constant at its default (all eight cogs) so that the debug interrupt was live in the cog running a DDS/Goertzel streamer command, the Goertzel accumulators read 1,000,000 to 7,000,000 where the same program with DEBUG_COGS = %0000_0001 read values in the hundreds. In the bench tests of streamer pin and DAC output, that output was unchanged by a live debug interrupt. Not documented: the mechanism, or whether other streamer measurements are affected."
-    workaround: "When measuring with the streamer, restrict DEBUG_COGS to the reporting cog"
-    source: "EF-057 (Goertzel corruption), EF-062 and EF-063 (pin and DAC output unchanged); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Debug Interrupt (the debug ISR runs strictly in cog register space)"
+    description: "With DEBUG_COGS at its default (all eight cogs), DDS/Goertzel reads taken by a debug-enabled cog can be wildly wrong. A debug interrupt taken only at COGINIT left the reads unchanged, but a BRK (a DEBUG statement) inside a read window delays the read past the end of the burst."
+    workaround: "When measuring with the streamer, restrict DEBUG_COGS to the reporting cog and execute no DEBUG inside a measurement window"
+    source: "EF-057, EF-187, EF-188; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Debug Interrupt (the debug ISR runs strictly in cog register space)"
+
+aliases:
+  - "debug interrupt"
+  - "debug ISR"
+  - "breakpoint"
+  - "single step"
+  - "IJMP0"
+  - "IRET0"
+
+related:
+  - "language/pasm2/brk.yaml"
+  - "language/pasm2/cogbrk.yaml"
+  - "language/pasm2/getbrk.yaml"
+  - "language/pasm2/hubset.yaml"
+  - "language/pasm2/reti0.yaml"
+  - "language/pasm2/resi0.yaml"
+  - "architecture/hub.yaml"
+  - "architecture/interrupts.yaml"
 
 related_topics:
   - topic: "interrupts"

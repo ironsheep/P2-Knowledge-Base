@@ -6,7 +6,7 @@
 # Source: the P2ANxxx schema is set by APP-NOTE-DESIGN-DECISIONS.md.
 
 title: "Single-Pin Instrumentation ADC"
-subtitle: "Absolute microvolt measurement on one P2 pin, no external ADC"
+subtitle: "Microvolt measurement on one P2 pin, no external ADC"
 doc_id: P2AN001
 kind: application-note
 
@@ -27,11 +27,11 @@ categories:
   - measurement
 capability_domain: "Analog I/O / Instrumentation"
 summary: |
-  Read an ABSOLUTE voltage in microvolts on any P2 pin using only the pin's built-in
-  sigma-delta ADC — no external converter. The pin ADC compares against the chip's own
-  drifting GIO/VIO references, so the note measures all three sources (ground reference,
-  supply reference, and the pin) through the same path and takes a ratio; supply and
-  temperature drift divide out, making the result absolute rather than relative. A
+  Read a voltage in microvolts on any P2 pin using only the pin's built-in sigma-delta
+  ADC — no external converter. The note measures three sources (ground reference GIO,
+  supply reference VIO, and the pin) through the same path and takes a ratio, so ADC gain
+  and offset drift divide out. The ratio is a fraction of the pin group's VIO: multiply by
+  the group's actual VIO, read with a meter, because an error in the assumed VIO appears in full in the result. A
   techniques-catalog: one shared base build plus recipes that trade resolution, channel
   count, and sample rate.
 audience: [human, agent]
@@ -60,13 +60,13 @@ runnable_code:                     # reference to the validated artifact — NOT
   recipes:
     - id: single-pin-base
       file: adc-single-pin-base.spin2
-      note: "Recipe 1 — the centerpiece; one pin, absolute uV; SUMS trades rate vs resolution"
+      note: "Recipe 1 — the centerpiece; one pin; set FULLSCALE_UV to the pin group's actual VIO; SUMS trades rate vs resolution; the program does not clamp a reading below GIO, so use ratiometric_formula"
     - id: three-pin
       file: adc-three-pin.spin2
-      note: "Recipe 2 — three pins on one node, constant impedance, ~3x data/time (lower noise)"
+      note: "Recipe 2 — three pins on one node, constant impedance; set FULLSCALE_UV to the pin group's actual VIO and use ratiometric_formula"
     - id: filter-cascade
       file: adc-filter-cascade.spin2
-      note: "Recipe 3 — 17-stage time-halving filter; every averaging depth at once; CORDIC in-cog divide"
+      note: "Recipe 3 — 17-stage time-halving filter; every averaging depth at once; CORDIC in-cog divide; put the pin group's actual VIO in microvolts in place of the literal 3_300_000 in the QMUL line (FULLSCALE_UV only sets the test DAC)"
     - id: range-extension
       note: "Recipe 4 — external series R + calibrated scale factor to read above 3.3 V (CON-delta on base)"
     - id: mains-averaging
@@ -79,8 +79,8 @@ key_parameters:
   clock_hz: 200_000_000
   adc_mode: "P_ADC with X = %01_0111 (SINC2 filtering, 128-clock sample period)"
   sources: [P_ADC_GIO, P_ADC_VIO, P_ADC_1X]
-  ratiometric_formula: "microvolts = (pin - GIO) / (VIO - GIO) * 3_300_000"
-  full_scale_uv: 3_300_000
+  ratiometric_formula: "uv := MULDIV64((pin - gio) #> 0, vio_uv, vio - gio) -- vio_uv is this pin group's actual VIO in microvolts, read with a meter; the #> 0 stops a reading just below GIO from wrapping to a huge value"
+  full_scale_uv: "the pin group's actual VIO in microvolts, read with a meter (3_300_000 nominal)"
   source_switch_flush: "discard 3 samples after each source switch (2 SINC2 + 1 front-end), then sum 8 clean"
   test_harness: "on-chip 16-bit DAC (P_DAC_DITHER_PWM|P_DAC_124R_3V|P_OE) jumpered pin-to-pin; functional loopback, NOT an accuracy benchmark"
 
@@ -90,27 +90,25 @@ prerequisites:
   - "P2 ADC modes at the mechanism level (this note APPLIES them; the mechanism is owned by IOSP Ch.16)"
 
 gotchas:
-  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (Smart I/O pins list, p.2; Power requirements, p.3), and AC Characteristics (PLL row: min 3.33 / typ 180 / max 320 MHz; footnote 2, 'Nominal PLL frequency (system clock speed) is 180 MHz at up to 105 degC'), p.48; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 ADC sample/filter/capture, internally clocked; hardware-verified absolute error EF-024."
+  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (Smart I/O pins list, p.2; Power requirements, p.3), and AC Characteristics (PLL row: min 3.33 / typ 180 / max 320 MHz; footnote 2, 'Nominal PLL frequency (system clock speed) is 180 MHz at up to 105 degC'), p.48; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 ADC sample/filter/capture, internally clocked (period, mode and post-diff ENOB table), and PIN DESCRIPTIONS (VIO_{x}_{y} powers smart pins x through y); hardware-verified: absolute error EF-024, references pin to pin EF-359, WYPIN period EF-355 (raw mode, Y mod 512) and EF-406 (filtering modes, used in full)."
   items:
     - flag: hardware
-      text: "Keep a multi-pin measurement inside ONE four-pin silicon power domain. The datasheet states the grouping twice: 'Smart I/O pins: 3.3 VDC, powered in groups of 4 via VIO pins' and 'Externally powered in blocks of 4 for clean analog Vdd reference'. Straddling a boundary (e.g. pins 3 and 4) mixes supply domains. The 8-pin grouping on P2 Edge boards is the board LDO/header layer, not the ADC's reference domain -- see architecture/pin-power-domains.yaml."
+      text: "Keep a multi-pin measurement inside ONE four-pin silicon power domain (P0-P3, P4-P7, ... P60-P63): the pins are powered in blocks of 4 for a clean analog Vdd reference. Straddling a boundary (e.g. pins 3 and 4) mixes supply domains. The 8-pin grouping on P2 Edge boards is the board LDO/header layer, not the ADC's reference domain -- see architecture/pin-power-domains.yaml."
     - flag: hardware
-      text: "Feed VIO from a clean supply. The ADC references the VIO/GIO rails of its own group -- the datasheet's own words for the grouping are 'for clean analog Vdd reference' -- so a noisy VIO degrades every reading."
+      text: "Feed VIO from a clean supply: the VIO pin that powers a block of 4 pins is also their analog Vdd reference."
     - flag: pitfall
-      text: "Absolute accuracy has a floor. The ratiometric single-pin absolute error is <=9 mV, reproducible, with a small positive offset at low V and ~0 at mid/high. It is an offset, not noise, so averaging does not remove it -- calibrate each pin once against a known voltage for absolute work. The pin-to-pin spread is unknown; do not quote a '~15 mV pin-to-pin spread' as a specification."
-      source: "EF-024 (companion note: the ratiometric single-pin absolute error; the designer-reported ~15 mV pin-to-pin spread was not reproduced)"
+      text: "Expect an absolute error of several millivolts after the ratio, largest at low voltage. It is a repeatable offset, not noise, so averaging does not remove it: calibrate each pin against a known voltage for absolute work. The on-chip GIO and VIO references differ from pin to pin by several percent of the VIO - GIO span, so read each pin against its own GIO and VIO and never carry one pin's calibration to another."
+      source: "EF-024 (companion note: single-pin absolute error up to 9 mV, a small positive offset at low voltage, about 0 at mid and high); EF-359 (GIO and VIO pin to pin)"
     - flag: pitfall
-      text: "Stay inside the clock the datasheet states. The AC characteristics give the PLL system clock as min 3.33 MHz / typ 180 MHz / max 320 MHz, with the footnote 'Nominal PLL frequency (system clock speed) is 180 MHz at up to 105 degC'. Reach for integration time, not clock rate, when you want resolution."
+      text: "Keep the PLL system clock within its rated 3.33 MHz to 320 MHz (180 MHz nominal, up to 105 degC). For more resolution, integrate longer rather than clock faster."
     - flag: tip
-      text: "X[3:0]'s power-of-two restriction is not a ceiling on every mode. 'WXPIN sets the mode to X[5:4] and the sample period to POWER(2, X[3:0])' -- but 'For modes other than SINC2 Sampling (X[5:4] > %00), WYPIN may be used after WXPIN to override the initial period established by X[3:0] and replace it with the arbitrary value in Y[13:0].' The accumulators are 27 bits wide, allowing 'up to 2^(27/3), or 512, clocks per decimation in SINC3 filtering mode and up to 2^(27/2), or 11,585, clocks in SINC2 filtering mode.' So the power-of-two restriction binds SINC2 SAMPLING only."
+      text: "WXPIN sets the mode from X[5:4] and a sample period of 2^X[3:0] clocks. In the two filtering modes, WYPIN after WXPIN replaces that period with any value in Y[13:0]; stay at or below 11,585 clocks in SINC2 filtering and 512 in SINC3, or the 27-bit sample wraps. In bitstream capture (X[5:4] = %11) the WYPIN period is Y modulo 512. SINC2 sampling (%00) takes only the power-of-two periods."
     - flag: hardware
-      text: "Mode selection: 'For the internally-clocked mode, the A-input will be sampled on every clock and should be a pin configured for ADC operation (M[12:10] = %100). In the externally-clocked mode, the A-input will be sampled on each B-input rise, so that an external delta-sigma ADC may be employed.'"
-
-hardware_status: |
-  ENOB / resolution claims in the note are QUALITATIVE (mechanism only). The ENOB figure is
-  unknown: no figure is documented. Do NOT treat any resolution ceiling as a guaranteed
-  figure.
+      text: "For a pin's own ADC use the internally clocked mode (P_ADC, %11000): it samples the A input on every clock, and that input must be a pin configured for ADC operation (M[12:10] = %100). The externally clocked mode (%11001) samples the A input on each B-input rise, for an external delta-sigma ADC."
+    - flag: tip
+      text: "The post-diff ENOB per sample period is the resolution of the computed sample: SINC2 (sampling and filtering) 4 bits at 8 clocks up to 14 bits at 8,192 clocks; SINC3 filtering 8 bits at 16 clocks up to 18 bits at 512. It is not a count of noise-free bits and not an accuracy."
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS and SMART PIN MODES (ADC modes)"
+  - "summary and key_parameters (the ratio is a fraction of the group's VIO): Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (ADC, GND and ADC, Vxxyy), p.24, and DC Characteristics (VIO Supply Voltage, 3.15 V to 3.45 V), p.47"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (MULDIV64) and Built-In Symbols for Smart Pin Configuration"

@@ -1,0 +1,8 @@
+# engineering/tools/validation/kb-compile-manifest/architecture/boot-rom/taqoz-forth.yaml
+# ENH-03 compile manifest. LEGALITY ONLY: a pass proves pnut-ts accepts the block in the
+# context declared here, never that the code is correct (F-381, F-312).
+blocks:
+  - at: useful_for.example
+    fp: "68084305d31a90da"
+    compile: not-code
+    reason: "English sentence with TAQOZ Forth console words, not Spin2 or PASM2"

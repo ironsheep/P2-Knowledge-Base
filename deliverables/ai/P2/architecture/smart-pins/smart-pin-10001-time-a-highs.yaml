@@ -15,15 +15,15 @@ detailed_description:
   timing: |
     Continuous operation - no periodic mode
     IN flag raised on high-to-low transitions only
-    Z register captures duration of just-completed high state
+    Z register captures duration of just-completed high state; a result not read before the next high ends is replaced by it
     Z limited to $80000000 (~10.7 seconds at 200MHz)
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Smart Pins, %10001 = Time A-input high states (Z will be limited to $80000000); $8000_0000 / 200_000_000 = 10.74 s"
 
 registers:
   x_register:
-    function: "Not documented: a role for X in this mode"
+    function: "No X parameter: the mode times high states continuously."
   y_register:
-    function: "Not documented: a role for Y in this mode"
+    function: "No Y parameter."
   z_register:
     function: "Duration of previous high state in clocks (max $80000000)"
     reset_value: "$00000001 during reset (DIR=0); IN is low"
@@ -50,7 +50,7 @@ code_examples:
           pulse_width := rdpin(pulse_pin) & $7FFFFFFF
           pulse_us := pulse_width / (_clkfreq / 1_000_000)
           
-          debug("Pulse width: ", udec(pulse_us), " µs")
+          debug("Pulse width: ", udec(pulse_us), " us")
       
       DAT
       ' PASM2 burst pulse measurement
@@ -70,6 +70,7 @@ code_examples:
         mov     0-0, width_reg
 
         djnz    pulse_count, #.loop
+        jmp     #$                               ' Hold here: ten widths are in pulse_array
 
       pulse_array   res     10
       width_reg     res     1
@@ -78,7 +79,7 @@ code_examples:
 common_applications:
   - "Positive pulse width measurement"
   - "High-active signal timing"
-  - "Servo pulse measurement (the pulse width is the high time; the servo's own pulse range is a servo convention, not a P2 property)"
+  - "Servo pulse measurement"
   - "Ultrasonic sensor echo timing"
 
 related_modes:
@@ -98,7 +99,7 @@ configuration_constants:
 notes:
   - "Only times high states, ignores low periods"
   - "IN flag only on high-to-low transitions"
-  - "No data available during low periods"
+  - "During a low after a timed high, Z still holds that high's duration"
   - "For both high and low timing, use mode %10000"
   - "Z register limited to $80000000 (2.14 billion clocks)"
   - "The Spin2 RDPIN() method returns the C flag in bit 31, so the Spin2 example masks the result with $7FFFFFFF; a duration at the $80000000 limit then reads as 0. Inline PASM2 RDPIN keeps all 32 bits of Z"

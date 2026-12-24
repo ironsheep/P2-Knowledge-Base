@@ -11,7 +11,7 @@ blocks:
     compile: not-code
     reason: "constant-name listing: the `constants:` entry names the smart-pin mode constant for each language (a bare symbol, no statement); a lone word compiles as a PASM label or fails as Spin2, so the block carries no code to compile"
   - at: x_register.examples[0]
-    fp: "f49233a5f3c97401"
+    fp: "aed36ba58681c045"
     compile: not-code
     reason: "value gloss (a number or field value followed by its meaning), not a statement"
   - at: x_register.examples[1]
@@ -23,11 +23,11 @@ blocks:
     compile: not-code
     reason: "value gloss (a number or field value followed by its meaning), not a statement"
   - at: spin2_complete
-    fp: "a77d94f5a4a61316"
+    fp: "d31fe1c388936087"
     compile: program
   - at: pasm2_complete
-    fp: "f903fcc7eb208512"
+    fp: "3fa2f3f7eecf40bf"
     compile: program
   - at: spin2_inline
-    fp: "861b82fc7a64fc2e"
+    fp: "7889062fc32a3106"
     compile: program

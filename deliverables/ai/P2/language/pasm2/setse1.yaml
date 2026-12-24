@@ -13,7 +13,11 @@ description: |
   Set SE1 event configuration to D[8:0]. Configures selectable event 1 to trigger
   on the specified pin, LUT, or lock condition. Also clears the SE1 event flag.
   SE1 is set whenever the configured event occurs. The matched polling, waiting
-  and branching instructions clear it, as does SETSE1.
+  and branching instructions clear it, as does SETSE1. A COGINIT of a cog that has
+  already run keeps the flag; SETSE1 clears it.
+  For a LUT write event, a POLLSE1 in the very next instruction after this cog's own
+  WRLUT can still read 0: the flag arrives one instruction later. A RDLUT's event is
+  seen by the next instruction.
 d_encoding:
   title: "D[8:0] Configuration Values"
   lut_events:
@@ -73,6 +77,9 @@ related:
   - language/pasm2/pollse1.yaml
   - architecture/event_system.yaml
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.156; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (Selectable Events), p.48"
+sources:
+  - "EF-149 (COGINIT of a cog that has run keeps the flag)"
+  - "EF-289, EF-385 (SE1 lag after RDLUT and WRLUT, counted in instructions)"
 documentation_level: comprehensive
 syntax_variants:
 - SETSE1 {#}D

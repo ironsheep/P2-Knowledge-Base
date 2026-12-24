@@ -59,4 +59,4 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Get bit position of top-most 1 of Src or Dest into Dest
 related:
-- DECOD
+- language/pasm2/decod.yaml

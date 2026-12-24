@@ -38,11 +38,7 @@ adc_input_pins:
     signals are raw delta-sigma bit streams, with no smart pin mode selected (mode field
     %00000). A Goertzel setup initialises its ADC pin with `wrpin adcmode,#adcpin`
     and enables its DAC pin with `dirh #dacpin`.
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, DDS/Goertzel (the %pppp paragraph, and the Goertzel program's setup lines and adcmode long); cross_source_conflict: STREAMER (introduction) and DDS/Goertzel; bitstream_summation: STREAMER, DDS/Goertzel"
-  cross_source_conflict: |
-    Parallax's documents also give the Goertzel input pins two ways: as "smart pins
-    configured as ADC's", and as pins configured for ADC mode "with no smart pin mode
-    selected".
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, DDS/Goertzel (the %pppp paragraph, and the Goertzel program's setup lines and adcmode long); bitstream_summation: STREAMER, DDS/Goertzel"
 
   pin_block_selection:
     field: "D[22:19] = %pppp selects a four-pin block; %pppp * 4 is the base pin"
@@ -64,8 +60,6 @@ adc_input_pins:
       bits, with the lower bits being the sum of the %T bits and the topmost NCO
       bits. This allows you to set bounded areas within the LUT and to shift or
       modulate the phase of playback."
-    field_11_0_note: >-
-      The %T bits shift or modulate the phase of playback.
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, DDS/Goertzel
       (the S[19:0] configuration paragraph, and the S[11:0] table and the %A/%T rule: 'the
       lower bits being the sum of the %T bits and the topmost NCO bits ... to shift or
@@ -89,7 +83,6 @@ operation:
     dac_output: "The four LUT bytes are output to X3, X2, X1 and X0 with their MSBs inverted, so that they may drive the unsigned DACs"
     multiply: "The sine (byte 3) and cosine (byte 2) values are multiplied by the bitstream sum"
     accumulate: "The products are added into their respective 32-bit accumulators"
-    order: "Not documented: the order of the LUT read and the NCO advance within a clock"
 
   dac_output:
     x3: "LUT.byte[3] with its MSB inverted (^ $80)"
@@ -147,6 +140,7 @@ lut_setup:
     byte_2: "Cosine value (signed): to the Goertzel analyzer, and to X2 with its MSB inverted"
     byte_1: "To X1 with its MSB inverted"
     byte_0: "To X0 with its MSB inverted"
+    channels_to_route: "With the lut_setup.example table the sine is on X3 and the cosine on X2; bytes 1 and 0 are zero, so X1 and X0 stay at $80. Route X3 or X2 to an output pin: with %dddd = %1111 (X_DACS_3_2_1_0), DAC3 (pins numbered %xxxx11) carries the sine and DAC2 (pins numbered %xxxx10) the cosine."
 
   example: |
     ' Make sine and cosine tables in LUT bytes 3 and 2: a 512-sample table, matching the
@@ -176,7 +170,8 @@ reading_results:
     1. The cosine accumulation → D register
     2. The sine accumulation → next instruction's S operand
   clearing_and_lag: "When GETXACC clears the accumulators, and the one-clock lag of each burst's last term, are in language/pasm2/getxacc.yaml (silicon_errata, reading_protocol)."
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, DDS/Goertzel (the GETXACC paragraph)"
+  first_readings: "In an XCONT loop started on an idle streamer, the first two readings do not cover a whole command: discard them. In SINC2, take the difference of successive readings, which costs one more reading at the start."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, DDS/Goertzel (the GETXACC paragraph and the Goertzel program); EF-070, EF-192, EF-197, EF-424"
 
   example: |
     getxacc cos_result       ' Cosine → D
@@ -199,14 +194,15 @@ frequency:
     architecture/streamer/nco-timing.yaml.)
 
   example: |
-    ' NCO value for a 40 kHz target at the current clock:
-    ' frequency = $8000_0000 * 40000 / clkfreq
-    rdlong  clkf, #$44         ' clkfreq is at hub long $44
-    qfrac   ##40000, clkf      ' QFRAC = 2^32 * 40000/clkfreq
+    ' NCO value for a 40 kHz target, in a PASM-only file whose CON block sets the
+    ' clock (for example _clkfreq = 200_000_000); clkfreq_ is that frequency.
+    ' frequency = $8000_0000 * 40000 / clkfreq_
+    qfrac   ##40000, ##clkfreq_   ' QFRAC = 2^32 * 40000/clkfreq_
     getqx   xfrq
-    shr     xfrq, #1           ' halve to 2^31 scaling for the NCO
+    shr     xfrq, #1              ' halve to 2^31 scaling for the NCO
     setxfrq xfrq
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the SETXFRQ multiplier sentence and the phase formula); clkfreq at LONG[$44]: Parallax Propeller 2 Spin2 Language Documentation v55, the clkfreq variable row"
+  in_a_cog_started_from_spin2: "Read the clock frequency from hub $44 (rdlong clkf, #$44, with clkf res 1 declared) and use clkf in place of ##clkfreq_."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (the SETXFRQ multiplier sentence and the phase formula); clkfreq_ and clkfreq at LONG[$44]: Parallax Propeller 2 Spin2 Language Documentation v55, the clkfreq_ symbol row and the clkfreq variable row"
 
 # SINC1 vs SINC2 comparison
 filter_comparison:
@@ -251,39 +247,68 @@ applications:
 # Typical usage
 usage_pattern:
   code: |
-    ' 1. Load sine/cosine table to LUT
-    setq2   #$200-1
-    rdlong  0, ##sine_table
-    
+    ' A complete PASM-only program. _clkfreq sets the clock and gives clkfreq_.
+    CON
+      _clkfreq = 200_000_000
+      adc_pin  = 17             ' the ADC input pin, 0..63
+      cycles   = 100            ' NCO cycles per command
+      ampl     = 127            ' table amplitude for SINC1
+
+    DAT
+            org
+
+    ' 1. Build the sine/cosine table in LUT (as lut_setup.example)
+            mov     z, #$1FF            ' 512 entries, counting down to 0
+    sincos  shl     z, #32-9            ' angle into the top 9 bits of z
+            qrotate #ampl, z            ' rotate (ampl, 0) by z
+            shr     z, #32-9            ' restore z
+            getqy   y                   ' sine
+            getqx   x                   ' cosine
+            shl     y, #24              ' sine into byte 3
+            setbyte y, x, #2            ' cosine into byte 2
+            wrlut   y, z
+            djnf    z, #sincos
+
     ' 2. Configure ADC pin: ADC mode, smart-pin mode %00000
-    wrpin   ##P_ADC_1X, #adc_pin
+            wrpin   ##P_ADC_1X, #adc_pin
 
-    ' 3. Set the streamer NCO frequency (2^31 scaling — see `frequency:` above)
-    rdlong  clkf, #$44             ' clkfreq is at hub long $44
-    qfrac   target_freq, clkf      ' 2^32 * target/clkfreq
-    getqx   xfrq
-    shr     xfrq, #1               ' halve to the NCO's 2^31 scaling
-    setxfrq xfrq
+    ' 3. Set the streamer NCO frequency (2^31 scaling, see `frequency:` above)
+            qfrac   target_freq, ##clkfreq_   ' 2^32 * target/clkfreq_
+            getqx   xfrq
+            shr     xfrq, #1            ' halve to the NCO's 2^31 scaling
+            setxfrq xfrq
 
-    ' 4. Start DDS/Goertzel. S[15:12] selects which of the four block pins
-    '    are summed; S = 0 sums no pin.
-    setword dds_cmd, cycles, #0
-    xcont   dds_cmd, dds_s
+    ' 4. Measure in a loop (SINC1). Each XCONT issues the next command; GETXACC
+    '    reads X, and Y goes into the next instruction's S field. Discard the
+    '    first two readings after a start on an idle streamer.
+    loop    xcont   dds_cmd, dds_s
+            getxacc cos_acc
+            mov     sin_acc, 0-0
+            qvector cos_acc, sin_acc
+            getqx   magnitude
+            jmp     #loop
 
-    ' 5. GETXACC reads X, and Y goes into the next instruction's S field.
-    '    A burst's last term is added on the first clock of the next burst:
-    '    language/pasm2/getxacc.yaml reading_protocol.
-    getxacc cos_acc
-    mov     sin_acc, 0-0
-    qvector cos_acc, sin_acc
-    getqx   magnitude
-
-  data: |
-    ' Goertzel mode, four-pin block 0 (pins 0..3), %111 config bits in D[18:16]
-    dds_cmd     long    %1111_0000_0000_0111<<16 + sinc2<<23 + cycles
-    ' input on base pin +0 (S[15:12] = %0001), invert none,
+    ' Goertzel mode: %pppp (D[22:19]) selects the four-pin block of adc_pin,
+    ' %111 in D[18:16], D[15:0] = NCO cycles per command
+    dds_cmd     long    %1111_0000_0000_0111<<16 | (adc_pin>>2)<<19 | cycles
+    ' S[15:12] selects adc_pin within its block, invert none,
     ' S[11:9] = %000 -> 512-entry loop size, %A/%T both zero (whole LUT, no phase offset)
-    dds_s       long    %0000_0001_000_000000000
+    dds_s       long    (1<<(adc_pin&3))<<12
+    target_freq long    40_000          ' Hz
+
+    x           res     1
+    y           res     1
+    z           res     1
+    xfrq        res     1
+    cos_acc     res     1
+    sin_acc     res     1
+    magnitude   res     1
+
+  in_a_cog_started_from_spin2: >-
+    Read the clock frequency from hub $44 in place of ##clkfreq_ (declare clkf
+    res 1; rdlong clkf, #$44; qfrac target_freq, clkf), and run the code in a cog of
+    its own, not inline in the interpreter's cog: building the table overwrites the
+    interpreter's LUT.
 
   what_this_example_is: >-
     A Goertzel detector. Its dds_cmd sets %dddd = %0000 (X_DACS_OFF), which routes
@@ -291,19 +316,20 @@ usage_pattern:
     The DDS output arrangement routes the DACs in %dddd and sets the pin up as a
     streamer-fed DAC; see dac_output_pin_setup below.
   dac_output_pin_setup: >-
-    For the DDS-output direction the pin is a DAC mode with the COGID embedded and
-    DIR high: TT = %01 (P_CHANNEL, e.g. P_DAC_124R_3V | P_CHANNEL), M[3:0] selecting
-    the cog DAC channel, the channel chosen by the pin's own two low bits. The rule
-    and the TT = %00 case are in architecture/streamer/dac-routing.yaml (pin_setup).
+    For the DDS-output direction the pin is a DAC mode with the COGID embedded, its
+    smart-pin mode off (%SSSSS = %00000), and DIR high: TT = %01 (P_CHANNEL), with M[3:0] (WRPIN D[11:8]) holding the streaming
+    cog's ID, e.g. P_DAC_124R_3V | P_CHANNEL | (cog_id << 8), the DAC channel chosen
+    by the pin's own two low bits. The rule and the TT = %00 case are in
+    architecture/streamer/dac-routing.yaml (pin_setup).
   source: "Shape and constants follow the worked DDS/Goertzel program in Parallax Propeller 2
       Documentation v35 (Rev B/C silicon), STREAMER, DDS/Goertzel (the program's description
       and setup, and the dds_d / dds_s mode and data longs); dac_output_pin_setup: STREAMER
       (DAC mode with the COGID embedded, DIR high), PIN CONFIGURATION MODES (%TT 01 = M[3..0]
-      selects cog DAC channel), EF-063."
+      selects cog DAC channel), EF-063; %pppp and S[15:12]: STREAMER, DDS/Goertzel; clkfreq_,
+      clkfreq and the interpreter's LUT: Parallax Propeller 2 Spin2 Language Documentation v55."
 
 see_also:
   - architecture/streamer/modes-reference.yaml
   - architecture/streamer/nco-timing.yaml
+  - language/spin2/integration/spin2-pasm2-integration.yaml
   - language/pasm2/getxacc.yaml
-
-hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."

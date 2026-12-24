@@ -1,22 +1,23 @@
 concept: decomposition_method
 title: "Decomposition Method — From Machine to Object Set (the Generative Theory)"
 category: decomposition_reasoning
+source: "PHYSICS-grounded statements: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (512 KB of contiguous RAM; 32-bits-per-clock sequential read/write for all cogs, simultaneously; CORDIC operations every 8 clocks with results 55 clocks later; 16 semaphore bits with atomic read-modify-write operations), p.2, Cogs (each cog has its own RAM and executes independently; all active cogs share the same System Clock, Hub RAM, and I/O pins), p.13, Lookup RAM (adjacent cogs whose IDs differ in the LSB can write each other's Lookup RAM), p.14, and CORDIC (one CORDIC instruction per cog per hub access window, once every eight clocks), p.20; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (8 cogs, 512 KB of hub RAM, and 64 smart I/O pins) and HUB (hub RAM slices, a hub FIFO in each cog). PRINCIPLE text carries the layer's design guidance."
 
 summary: |
   The generative theory of the P2 decomposition reasoning layer. It teaches the
   consuming agent the central move: on the P2, the shape of your object set is NOT a
   matter of taste picked from a menu — it is DERIVED by reconciling a small number of
-  physical and architectural forces. The archetypes are the vocabulary; the forces are
+  physical and architectural forces. The object roles are the vocabulary; the forces are
   the grammar. An agent that understands the forces can derive a sound architecture for
   a machine it has never seen; an agent that only has the catalogue can only
   pattern-match.
 
   Two ideas make this operational. First, decomposition on the P2 is TWO-AXIS: a
-  logical axis (split behavior by cohesion and coupling — classical Parnas /
-  Constantine-Yourdon / Page-Jones) AND a physical axis (allocation onto a finite,
-  heterogeneous resource lattice: 8 cogs, 64 smart pins, one shared CORDIC, 16 locks,
-  hub bandwidth, adjacent-cog LUT sharing, the streamer/FIFO). The physical axis is not
-  only a constraint — it is a decomposition tool. "Where is the boundary" and "what
+  logical axis (split behavior by information hiding, cohesion and coupling) AND a
+  physical axis (allocation onto a finite, heterogeneous resource lattice: 8 cogs, 64
+  smart pins, one shared CORDIC, 16 locks, 512 KB of hub RAM, each cog's hub access and
+  FIFO/streamer, adjacent-cog LUT sharing). The physical axis is not only a constraint —
+  it is a decomposition tool. "Where is the boundary" and "what
   hardware runs it" are ONE decision, co-designed.
 
   Second, four forces do the cutting (the grammar): three primary forces cut the object
@@ -38,28 +39,22 @@ thesis:
     the forces (the grammar) and not a fixed catalogue of object sets: a grammar
     generalizes to unseen machines; a catalogue only matches seen ones.
   the_two_roles: |
-    The archetypes (top-level application, driver, semantic driver, policy, buffer,
-    coordinator) are the VOCABULARY — the nouns you can build with. The forces are the
-    GRAMMAR — the rules that decide which nouns to instantiate, how many, and where the
-    boundaries fall. The archetypes assume the decision to create an object was already
-    made; this layer fills the altitude between them and the silicon by supplying the
-    grammar that makes that decision.
+    The object roles (orchestrator, transport, chip driver, semantic driver, policy,
+    buffer, broker, supervisor; defined in p2kbArchDecompositionGlossary, object_roles)
+    are the VOCABULARY — the nouns you can build with. The forces are the GRAMMAR — the
+    rules that decide which nouns to instantiate, how many, and where the boundaries
+    fall.
   why_it_matters: |
     The default failure mode the layer corrects is the "flat device list": every chip
     driver a sibling reachable from main(), shape chosen by analogy to a catalogue
     example rather than derived from the wiring. It compiles, then fails as flaky
     hardware the moment the derivation it skipped would have forbidden the cut.
-  field_corroboration: |
-    Observed in a shipped P2 streaming project (corroboration, illustrative): the team
-    pre-graded every decomposition decision by the authority tier of its reasoning, then
-    audited the running code against the plan. Cuts anchored in P2 HARDWARE reality (pin
-    ownership, the streamer-owning cog, shared-bus arbitration) survived to code 100%;
-    cuts anchored in distributed-systems PATTERN (refcount fan-out, multi-FIFO with
-    shared frames) diverged. That is this thesis observed in production — cuts DERIVED
-    from hardware are stable, cuts CHOSEN from pattern drift — the field evidence for the
-    PHYSICS > PRINCIPLE > HEURISTIC tiering. (The as-built audit practice that produces
-    such evidence is in p2kbArchFirstContactProcedure; the worked case is
-    p2kbArchWorkedDerivationStreamingPipeline.)
+  tag_each_cut: |
+    Record the authority tier behind each cut as you make it. A cut anchored in P2
+    hardware (pin ownership, the streamer-owning cog, shared-bus arbitration) stays put
+    while the wiring stays put; a cut borrowed from a general software pattern (refcount
+    fan-out, several queues over shared frames) is the first to simplify when the design
+    meets its budget.
 
 # =============================================================================
 # 2. THE TWO AXES — logical cohesion/coupling AND physical allocation
@@ -70,38 +65,40 @@ two_axis_decomposition:
   logical_axis: |
     Classical software decomposition is purely logical: split behavior into modules;
     judge the cuts by cohesion (do a module's insides belong together) and coupling (how
-    much crosses between them). There is no physical substrate in that model. This axis
-    is grounded in the durable canon — see the reference-canon index in the glossary
-    (Parnas information hiding; Constantine & Yourdon coupling/cohesion; Page-Jones
-    connascence as the sharpest measure of a cut).
+    much crosses between them). There is no physical substrate in that model. The ideas
+    behind this axis are information hiding, coupling and cohesion, and connascence as
+    the sharpest measure of a cut (p2kbArchDecompositionGlossary, design_ideas).
   physical_axis: |
     The P2 adds a second, PHYSICAL axis: allocation onto a finite, heterogeneous
     resource lattice. The decisive insight the agent must internalize is that the
     physical axis is not only a constraint — it is a decomposition TOOL. A cog is the
-    strongest encapsulation boundary silicon offers: private memory, deterministic
-    timing, no interference from other cogs. A smart pin can DELETE an entire software
-    module by absorbing its function into hardware. So "where is the boundary" and "what
+    strongest encapsulation boundary on the chip: its own registers and its own
+    instruction stream, so no other cog's code takes its time. It is not a wall:
+    hub RAM and the I/O pins are common to all cogs. A smart pin can DELETE an entire
+    software module by absorbing its function into hardware. So "where is the boundary" and "what
     hardware runs it" are one decision, made together.
   the_resource_lattice:  # PHYSICS — the finite assets the physical axis allocates onto
     authority_tier: PHYSICS
     note: "Each asset below is a hard silicon fact; cite the internal key when a cut rests on it."
     assets:
-      - asset: "8 cogs — the strongest encapsulation boundary (private RAM, deterministic timing, no interference)"
-        cite: "architecture/cog.yaml (cog_independence); architecture/p2-architecture-mental-model.yaml"
+      - asset: "8 cogs — each with its own RAM and instruction stream; all share one system clock, hub RAM and the I/O pins"
+        cite: "architecture/p2-architecture-mental-model.yaml (cog_independence); architecture/cog.yaml"
       - asset: "64 smart pins — autonomous I/O that can absorb a software module into hardware"
         cite: "architecture/smart_pins.yaml (pin_count, independence)"
-      - asset: "one shared CORDIC pipeline (~54-55 clk latency, shared by all cogs)"
+      - asset: "one shared CORDIC pipeline — each cog can start an operation every 8 clocks and gets its result 55 clocks later"
         cite: "architecture/cordic.yaml (pipeline_depth, result_latency); language/spin2/concepts/cordic_solver.yaml"
-      - asset: "16 locks — hardware mutexes for explicit coordination"
+      - asset: "16 locks — semaphores for coordinating cooperating cogs"
         cite: "architecture/locks.yaml (total_locks)"
-      - asset: "hub bandwidth via the egg-beater (8-clk rotation) + the hub FIFO/streamer"
-        cite: "architecture/hub.yaml (egg_beater_architecture.rotation_period); architecture/fifo.yaml; architecture/streamer/overview.yaml"
-      - asset: "adjacent-cog LUT sharing (pairs 0-1, 2-3, 4-5, 6-7)"
+      - asset: "512 KB of hub RAM, shared by all cogs"
+        cite: "architecture/hub.yaml"
+      - asset: "hub access per cog — 32 bits per clock sequential for all cogs at once; one cog's traffic does not take another's slots. Each cog has one hub FIFO, which its streamer uses"
+        cite: "architecture/hub.yaml (egg_beater_architecture.timing.rotation_period); architecture/fifo.yaml; architecture/streamer/overview.yaml"
+      - asset: "adjacent-cog LUT sharing (pairs 0-1, 2-3, 4-5, 6-7): each cog can let its partner write its lookup RAM"
         cite: "architecture/lookup_ram.yaml (LUT_sharing)"
   co_design_rule: |
     Teach both axes, and teach that they are co-designed. A boundary chosen on the
     logical axis that ignores the lattice produces an elegant module that cannot run
-    (no cog free, or hub-saturated); a boundary chosen on the physical axis that ignores
+    (no cog free, or two streams wanting one cog's FIFO); a boundary chosen on the physical axis that ignores
     cohesion produces a cog that owns unrelated work and is impossible to test. Reconcile
     both; when they conflict, the resource budget (an explicit artifact) decides.
 
@@ -120,12 +117,12 @@ the_forces:
     - id: force_1
       name: "resource ownership"
       kind: "primary"
-      one_line: "Every serialized, stateful hardware resource has exactly one owning cog; the boundary traces the wire. Decides cog cuts and singleton-vs-instance from sharing topology."
+      one_line: "Give every serialized, stateful hardware resource exactly one owning cog; the boundary traces the wire. Decides cog cuts and singleton-vs-instance from sharing topology."
       see_also: "p2kbArchResourceOwnership"
     - id: force_2
       name: "data-flow contract"
       kind: "primary"
-      one_line: "Once Force 1 scatters work across cogs, the contract for each seam (blocking / latest-wins / buffered / request-ack / published telemetry) is itself a decomposition decision — the coupling the deadline tolerates places the seam."
+      one_line: "Once Force 1 scatters work across cogs, the contract for each seam (blocking / latest-wins / buffered / request-ack / published telemetry / fan-out publication) is itself a decomposition decision — the coupling the deadline tolerates places the seam."
       see_also: "p2kbArchDataFlowContracts"
     - id: force_3
       name: "rate adaptation"
@@ -140,34 +137,25 @@ the_forces:
   forces_interact: |
     The real skill is that the forces INTERACT and must be reconciled, not applied in
     isolation. Force 1 says "one cog per bus," but Force 3 says "different cadences want
-    separation" — when three devices on ONE bus run at three cadences you cannot split
-    the bus (Force 1 forbids it), so the resolution is cooperative tasking WITHIN the one
-    owning cog. Force 2 (decouple everything) reconciles against simplicity (not every
-    seam needs a ring buffer; latest-wins is usually enough). Force 4 (layer everything)
-    reconciles against tiny cog memory (deep layering costs per-call and RAM). The
+    separation" — when three devices on ONE bus run at three cadences, splitting the bus
+    across cogs gains nothing (they would still have to take turns on the wire), so the
+    resolution is cooperative tasking WITHIN the one owning cog. Force 2 (decouple
+    everything) reconciles against simplicity (not every seam needs a ring buffer; latest-wins is usually enough). Force 4 (layer everything)
+    reconciles against the cost of each call and the memory each tier takes. The
     cross-cutting forces (C1-C5) are placed after the structural tree is drawn.
 
 # =============================================================================
-# 4. THE GENERATIVE TEST — what makes this a method, not a catalogue
+# 4. HOW TO PROCEED
 # =============================================================================
 
 generative_test:
   authority_tier: PRINCIPLE
-  statement: |
-    This entry is generative — it equips the agent to DERIVE, not to look up. The test
-    it must satisfy: an agent reading the layer should be able to take a hardware mix it
-    has never seen and produce a defensible object set, because it has (a) the
-    VOCABULARY (the archetypes it can instantiate), (b) the FORCES (the grammar that
-    decides which to instantiate and where the boundaries fall), (c) the two AXES
-    (logical cohesion/coupling co-designed with physical allocation onto the lattice),
-    and (d) the INVITATIONS to derive (the first-contact procedure's ordered
-    observation-to-force routine, and the evaluation vocabulary to judge the result).
   how_to_proceed: |
-    Do not pattern-match to the robot-dog example. Run the first-contact procedure
+    Do not pattern-match to the worked examples. Run the first-contact procedure
     against the actual wiring, apply each force with its stated reasoning, reconcile the
     tensions, place the cross-cutting objects, and judge the cut with the evaluation
-    vocabulary. The worked derivation is an illustration of the method in motion — read
-    it to see the grammar exercised, never copy it as the answer.
+    vocabulary. The two worked derivations illustrate the method in motion — read them
+    to see the grammar exercised, never copy one as the answer.
 
 related:
   - architecture/p2-architecture-mental-model.yaml
@@ -182,18 +170,18 @@ related:
   - architecture/lookup_ram.yaml
 
 see_also:
-  - "The shared vocabulary, tier legend, and reference canon: p2kbArchDecompositionGlossary"
+  - "The shared vocabulary, tier legend, and design ideas: p2kbArchDecompositionGlossary"
   - "The ordered observation-to-force routine: p2kbArchFirstContactProcedure"
   - "Force 1 — resource ownership: p2kbArchResourceOwnership"
   - "Force 2 — data-flow contracts: p2kbArchDataFlowContracts"
   - "Force 3 — rate adaptation: p2kbArchRateAdaptation"
   - "Force 4 — altitude layering: p2kbArchAltitudeLayering"
   - "Cross-cutting forces C1-C5: p2kbArchCrossCuttingForces"
-  - "Judging a cut (coupling, connascence, back-pressure): p2kbArchEvaluationVocabulary"
+  - "Judging a cut (coupling, connascence, observability): p2kbArchEvaluationVocabulary"
   - "The resource-budget artifact: p2kbArchResourceBudget"
   - "End-to-end worked derivation (control plane): p2kbArchWorkedDerivationRobotDog"
   - "End-to-end worked derivation (streaming / data plane): p2kbArchWorkedDerivationStreamingPipeline"
-  - "The object vocabulary this grammar derives: p2kbSpin2ObjectArchetypes"
+  - "Common object shapes written out in Spin2: p2kbSpin2ObjectArchetypes"
   - "P2 architecture orientation: p2kbArchP2ArchitectureMentalModel"
 
 oneliner: "The generative theory: object shape is derived by reconciling four forces (the grammar) across two axes — logical cohesion/coupling co-designed with physical allocation onto the P2 resource lattice."

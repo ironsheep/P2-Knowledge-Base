@@ -23,7 +23,8 @@ critical_requirements:
 
     Example: mode := P_SYNC_RX | P_PLUS1_B             ' B input = pin+1 read state
 
-    Not documented: receive behavior when the B input is this pin's own read state.
+    With the pin driven (P_OE) and its own OUT pulsed, the pin's own read state clocks the
+    receiver; to take the clock from another pin, name it with one of these selectors.
 
 # Operation
 operation: |
@@ -39,7 +40,9 @@ x_register:
   X[5]: "0 = A sampled just before the B edge was registered (no hold time required of the sender), 1 = A sampled coincident with the B edge being registered"
   X[4:0]: "bit_count - 1 (e.g., 7 for 8 bits)"
 
-y_register: "Not documented: a role for Y in this mode"
+y_register: "No Y parameter: the mode is configured by WXPIN alone; a WYPIN still acknowledges the pin."
+
+reset_state: "With DIR low, TT %00 leaves the pad floating; with TT %01 (P_OE) the pad reads low whatever OUT is"
 
 z_register: |
   Received data (MSB-justified):
@@ -171,6 +174,7 @@ pasm2_complete: |
 # Inline PASM2 in Spin2
 spin2_inline: |
   PUB fast_rx(pin) : result
+    ' Configures the pin on every call: the sender must start clocking after the call begins
     ORG
       DIRL  pin                     ' Reset smart pin
       WRPIN ##P_SYNC_RX | P_PLUS1_B, pin ' Configure mode, clock on pin+1
@@ -192,7 +196,7 @@ max_baud_rate:
   statement: "Synchronous serial transmit and receive, 1 to 32 bits, up to clock/2 baud rate"
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, smart I/O pin features, p.3; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (smart I/O pin features)"
   
-data_format: "The data read is MSB-justified; LSB-first data needs a right shift (SHR D,#32-N) unless the word size is 32 bits, MSB-first data needs REV and possibly a mask. The Spin2 examples read the word with inline PASM2 rdpin. Not documented: the C flag of RDPIN in this mode, which RDPIN() returns in bit 31."
+data_format: "The data read is MSB-justified; LSB-first data needs a right shift (SHR D,#32-N) unless the word size is 32 bits, MSB-first data needs REV and possibly a mask. With X[5] = 0, C is Z[31] in this mode, so the Spin2 RDPIN() and RQPIN() methods return the whole 32-bit value. With X[5] = 1, read the word with inline PASM2 rdpin, which returns all 32 bits whatever C is; the Spin2 examples do so."
 
 initialization: "Configure while DIR is low (held in reset); WRPIN while DIR is high gives unpredictable behavior"
 
@@ -201,9 +205,12 @@ acknowledgment:
   RQPIN: "Read without clearing IN"
   AKPIN: "Clear IN without reading"
 
-related: ["11100 (Sync TX)", "11111 (Async RX)"]
+related:
+  - architecture/smart-pins/smart-pin-11100-sync-serial-transmit.yaml
+  - architecture/smart-pins/smart-pin-11111-async-serial-receive.yaml
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11101 = synchronous serial receive (A sampled around the positive B edge, X[5] sample position, MSB-justified data, the justification shifts); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, Synchronous Serial Receive (%11101), p.59"
   - "initialization: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (a smart pin is configured while DIR is low; a WRPIN while DIR is high gives unpredictable behavior in the newly selected mode)"
+  - "clock_routing (own read state): EF-234; data_format (C is Z[31]): EF-426; reset_state: EF-243"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (RDPIN and AKPIN acknowledge the pin and lower IN; RQPIN does not); the B input selectors P_LOCAL_B, P_PLUS1_B and P_MINUS1_B: Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"

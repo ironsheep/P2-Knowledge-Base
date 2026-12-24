@@ -18,7 +18,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: anti_patterns[0].correct
-    fp: "844576c8345371b2"
+    fp: "976e9a87517084fc"
     compile: fragment
     wrap: spin2-method
     assumes: [next_time, do_work()->0/0]
@@ -27,3 +27,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
     assumes: [do_work()->1/0]
+  - at: limitations.past_the_bound
+    fp: "3dc9a0de6a3df5ef"
+    compile: not-code
+    reason: "limitation prose (English sentences with inline call names), not code"

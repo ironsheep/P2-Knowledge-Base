@@ -3,16 +3,16 @@ syntax: COGSTOP {#}Dest
 brief_description: Cog stop
 category: Hub Control
 description: >-
-  COGSTOP terminates the cog identified by the low bits of Dest (cog IDs are 0-7).
-  Parallax's documents give this field as Dest[3:0], the 4 LSBs of the D/# operand,
-  and also as Dest[2:0]. In this dormant
-  state, the cog ceases to execute code and power consumption is greatly reduced.
+  COGSTOP stops the cog named by Dest; keep Dest in 0..7. A stopped cog executes
+  nothing and draws much less power. It can stop itself (COGID into a register,
+  then COGSTOP it).
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 243 (COGSTOP {#}D: stop cog D[3:0]; 2...9 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS (each of the eight cogs has a unique three-bit ID; the 4 LSBs of the D/# operand supply the target cog ID); instruction encoding listing (EEEE 1101011 00L DDDDDDDDD 000000011 COGSTOP D/#)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST SEQUENTIAL FIFO INTERFACE (WAITX #20 before a cog that has been writing to the hub via WRFAST stops itself)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGSTOP, p.67 (Dest in the lowest 3 bits indicates which cog to stop; Dest[2:0]; the dormant state and reduced power consumption; encoding table, 2-9 clocks); PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154 (stop cog D[3:0])"
-  - "Field width: Dest[3:0] in P2 Instructions v35 - Rev B/C Silicon (COGSTOP), in Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS, and in Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154; Dest[2:0] in Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGSTOP, p.67; no measurement settles it"
+  - "Field width: Dest[3:0] in P2 Instructions v35 - Rev B/C Silicon (COGSTOP), in Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STARTING AND STOPPING COGS, and in Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154 (p.67 gives Dest[2:0])"
+  - "Locks: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS; P2 hardware verification, EF-218 (a lock held by a stopped cog is released, its number stays allocated); smart pins: EF-105, and Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%00100 and %00101: during reset Y is set to zero)"
 result: Cog indicated by Dest is terminated (stopped).
 flags_affected:
   C: No effect
@@ -38,6 +38,8 @@ manual_extraction_date: '2025-01-19'
 oneliner: Stop a cog by ID
 notes:
 - "A cog that has been writing to the hub via WRFAST and wants to COGSTOP itself executes WAITX #20 first, to allow time for any lingering FIFO data to be written to the hub."
+- "Stopping a cog releases any lock it holds, but the lock number stays allocated: return it with LOCKRET (any cog may)."
+- "The stopped cog's DIR and OUT no longer drive pins. A smart pin's WRPIN mode belongs to the pin, not the cog: a smart pin it configured keeps running while another cog holds its DIR high; when none does, it is held in reset, which zeroes some mode state (Y in pulse and transition modes)."
 related:
 - language/pasm2/coginit.yaml
 - language/pasm2/cogid.yaml

@@ -5,13 +5,12 @@
 component: pasm2_idioms
 description: Common PASM2 coding patterns and idioms, grouped by purpose
 version: "1.0"
-last_updated: "2026-05-31"
+last_updated: "2026-12-23"
 
 # File manifest - download only what you need
 files:
   conditional_execution:
     path: conditional-execution.yaml
-    size: ~44 lines
     category: conditionals
     use_when:
       - "Building branchless code with IF_ condition prefixes"
@@ -21,17 +20,15 @@ files:
 
   halt_and_fault_response:
     path: halt-and-fault-response.yaml
-    size: ~72 lines
     category: fault_response
     use_when:
-      - "Halting the chip (e.g. dead-clock HUBSET idiom)"
+      - "Stopping the chip's clock until reset (HUBSET #%0010)"
       - "Responding to a detected fault condition"
     contains:
       - Patterns for halting and fault handling
 
   hub_memory:
     path: hub-memory.yaml
-    size: ~126 lines
     category: hub_memory
     use_when:
       - "Accessing hub memory from PASM2"
@@ -41,7 +38,6 @@ files:
 
   loop_control:
     path: loop-control.yaml
-    size: ~102 lines
     category: loops
     use_when:
       - "Writing efficient PASM2 loops (REP, DJNZ, etc.)"
@@ -51,7 +47,6 @@ files:
 
   pin_control:
     path: pin-control.yaml
-    size: ~79 lines
     category: pin_io
     use_when:
       - "Operating on multiple pins or pin ranges"
@@ -61,7 +56,6 @@ files:
 
   register_operations:
     path: register-operations.yaml
-    size: ~62 lines
     category: register_ops
     use_when:
       - "Manipulating cog registers efficiently"
@@ -70,17 +64,15 @@ files:
 
   scratch_storage:
     path: scratch-storage.yaml
-    size: ~91 lines
     category: register_economy
     use_when:
-      - "Reusing data words as temporary working storage before their real consumption"
-      - "Economizing on cog register usage"
+      - "Choosing which registers are free to use as working storage"
+      - "Reusing data words or one-time instructions as temporary storage"
     contains:
       - Scratch-storage / register-economy patterns
 
   self_modifying_code:
     path: self-modifying-code.yaml
-    size: ~89 lines
     category: code_generation
     use_when:
       - "Modifying instruction fields at runtime"
@@ -90,7 +82,6 @@ files:
 
   timing_control:
     path: timing-control.yaml
-    size: ~48 lines
     category: timing
     use_when:
       - "Adding precise delays or synchronizing to the system counter"

@@ -3,10 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "e07f465529e9974c"
-    compile: not-code
-    reason: "YAML description prose (English sentences), not code"
-  - at: phase_2_post_load_state.cog_clock.custom_loader_caveat
-    fp: "6b5d9c1597e8c468"
+    fp: "fdd2197e4f19e72e"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

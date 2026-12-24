@@ -3,21 +3,21 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "42d2a1732e83cd2f"
+    fp: "45b3eeb68b81ce59"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [RESOURCE_LOCK=con, value, shared_addr]
+    assumes: [lock_num, value, shared_addr]
   - at: examples[1].code
     fp: "09570489686f0f31"
     compile: fragment
     wrap: pasm2-dat
   - at: examples[2].code
-    fp: "93658c4c2a650844"
+    fp: "eee63214060c6b34"
     compile: fragment
     wrap: pasm2-dat
     assumes: [lock_num, timeout]
   - at: examples[3].code
-    fp: "101aff8ff3a7ab5d"
+    fp: "7dc8246fae9ee785"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [LOCK_A=con, LOCK_B=con, LOCK_C=con, result]
+    assumes: [lock_a, lock_b, lock_c, got]

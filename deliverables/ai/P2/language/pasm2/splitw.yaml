@@ -10,7 +10,8 @@ timing:
   cycles: 2
   type: fixed
 description: Split odd/even bits of D into words. D = {D[31], D[29], D[27], D[25],
-  ...D[6], D[4], D[2], D[0]}.
+  ...D[6], D[4], D[2], D[0]}. For k = 0..15, result bit k = D[2k] and result bit
+  16+k = D[2k+1]. MERGEW is the inverse.
 flags_affected:
   C: No effect
   Z: No effect

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: pnut-ts.validation_workflow.step1_validate.example
-    fp: "51b6057efee85200"
+    fp: "9e8f0d06fb67e0dc"
     compile: not-code
     reason: "shell session: command lines and comments (`pnut-ts ...`), a terminal transcript, not Spin2 / PASM2 source"
   - at: pnut-ts.validation_workflow.step2_listing.example
@@ -15,10 +15,10 @@ blocks:
     compile: not-code
     reason: "shell session: command lines and comments (`pnut-ts ...`), a terminal transcript, not Spin2 / PASM2 source"
   - at: pnut-term-ts.workflow.example
-    fp: "2f2414d226b7a52c"
+    fp: "1d6a2d3d118ccff7"
     compile: not-code
     reason: "shell session: command lines and comments (`pnut-ts ...`, `pnut-term-ts ...`), a terminal transcript, not Spin2 / PASM2 source"
   - at: pnut-term-ts.usage
-    fp: "45b64c58cf7e6639"
+    fp: "05f9a9aa225dfed1"
     compile: not-code
     reason: "YAML `usage:` text, an English sentence pointing at `pnut-term-ts --help`; prose, not code"

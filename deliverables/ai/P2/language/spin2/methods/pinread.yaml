@@ -3,7 +3,7 @@
 # Purpose: Read pin(s) state
 
 method: "PINREAD"
-documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (in smart pin modes the IN bit serves as a flag)"
+documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (in smart pin modes the IN bit serves as a flag), I/O PIN TIMING (INx read timing); bit mapping: Parallax Spin2 interpreter v55 (pinread_: ina/inb, ror by the base pin, zero-extend to the pin count); timing.execution_model: hub RAM slice access and interpreter v55"
 aliases: ["PINR"]
 category: "pin_control"
 type: "method"
@@ -29,7 +29,7 @@ parameters:
       -1 is all ones: base pin 63 with 31 additional pins, which wraps within the
       upper port and therefore means P32..P63. PINREAD(-1) acts on half the chip.
       The -1-as-no-pin idiom is near-universal in driver code, so a pin held in a
-      variable is tested before use: `if pin >= 0`. Note the guard itself must be a
+      variable is checked before use: `if pin >= 0`. Note the guard itself must be a
       SIGNED compare - see language/spin2/operators/op_gteq.yaml.
 returns:
   name: "PinStates"
@@ -38,15 +38,14 @@ returns:
     Current state of the pin(s):
     - Single pin: 0 (low) or 1 (high)
     - Multiple pins: Each bit represents a pin
-    - Bit 0 = lowest numbered pin in field
-    - Bit n = nth pin in field
+    - Bit 0 = base pin of the field
+    - Bit n = base pin + n, wrapping within the 32-pin block; higher bits are 0
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Method-call clock count: not documented.
-  underlying_pasm: "TESTP"
-  underlying_pasm_timing: "2 clocks (fixed; same in cogexec/lutexec/hubexec — pin instructions have no execution-mode distinction per per-instruction YAMLs)"
-  pin_sampling: "TESTP samples pin state 2 clocks before instruction; reads via INA register lag by 3 clocks (per language/pasm2/testp.yaml / architecture/io_pin_timing.yaml)"
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+  underlying_pasm: "a read of INA or INB, rotated and masked to the field"
+  pin_sampling: "A read of INA or INB reflects the pin states registered three clocks before the start of the reading instruction"
 
 examples:
   - code: |
@@ -81,8 +80,8 @@ examples:
     description: "Read and decode pin pattern"
 
 underlying_pasm:
-  instruction: "TESTP"
-  description: "Internally uses TESTP or direct IN register read"
+  instruction: "MOV from INA or INB"
+  description: "Reads the input register of the field's port"
   
 common_uses:
   - "Read button and switch states"
@@ -100,7 +99,7 @@ related_methods:
 
 notes:
   - "Works regardless of pin direction (input or output)"
-  - "When reading output pins, returns the driven state"
+  - "On an output pin it reads the state of the pin, which can differ from what this cog drives (another cog's output, an external load, or a change made less than three clocks before the read)"
   - "Does not affect pin configuration"
   - "Can read pins configured as smart pins. In a smart-pin mode the IN bit serves as a flag. See architecture/smart_pins.yaml"
   - "Atomic read - all pins sampled simultaneously"
@@ -108,6 +107,7 @@ notes:
 
 see_also:
   - "language/pasm2/testp.yaml"
+  - "architecture/io_pin_timing.yaml"
   - "language/spin2/methods/pinwrite.yaml"
   - "language/spin2/methods/pinfloat.yaml"
   - "language/spin2/methods/rdpin.yaml"

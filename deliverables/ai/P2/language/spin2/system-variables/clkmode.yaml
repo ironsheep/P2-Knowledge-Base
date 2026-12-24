@@ -4,20 +4,21 @@ data_type: long
 category: Clock Configuration
 
 description: |
-  Current clock mode register value. Maintained at fixed HUB address $00040.
-  
+  Current clock mode value, held at fixed HUB address $00040.
+
   This 32-bit value configures the P2's clock source, PLL settings, and crystal
-  parameters. It is automatically initialized by the compiler based on _clkfreq,
-  _xtlfreq, _xinfreq, and related CON block constants.
-  
-  Reading CLKMODE shows the current clock configuration. Writing requires
-  understanding the bit fields - use CLKSET for safe clock changes.
+  parameters. It starts at the compiled mode (clkmode_, from _clkfreq, _xtlfreq,
+  _xinfreq and related CON block constants).
+
+  CLKSET updates it together with CLKFREQ, so reading it shows the mode set at
+  start or by CLKSET. A raw HUBSET does not change it: after one, write CLKMODE
+  and CLKFREQ to match, or use CLKSET instead.
 
 hub_address: "$00040"
 access: read_write
 
 bit_fields:
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (HUBSET ##%0000_000E_DDDD_DDMM_MMMM_MMMM_PPPP_CCSS 'set clock mode'; the %PPPP table and the %CC field table). The RCFAST ~20 MHz and RCSLOW ~20 kHz figures and the 15 pF / 30 pF crystal loading capacitances are the P2 Datasheet's: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (HUBSET ##%0000_000E_DDDD_DDMM_MMMM_MMMM_PPPP_CCSS 'set clock mode'; the %PPPP table and the %CC field table); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCFAST 20 / 24 / 30 MHz, RCSLOW 12 / 20 / 30 kHz), p.48"
   d24:
     name: "PLL Enable"
     description: "1 = PLL powered on, 0 = PLL off"
@@ -66,8 +67,8 @@ bit_fields:
     name: "Clock Source (SS)"
     description: "Active clock source selection"
     values:
-      0b00: "RCFAST (~20 MHz internal RC)"
-      0b01: "RCSLOW (~20 kHz internal RC)"
+      0b00: "RCFAST (internal RC, 20 to 30 MHz)"
+      0b01: "RCSLOW (internal RC, about 20 kHz)"
       0b10: "XI pin (crystal or external input)"
       0b11: "PLL output"
 
@@ -75,13 +76,13 @@ clock_source_modes:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the %SS clock-source table); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
   rcfast:
     bits: "0b00"
-    frequency: "~20 MHz"
+    frequency: "20 to 30 MHz, about 24 MHz typical"
     description: "Internal RC oscillator, fast mode"
     use_case: "Default boot, no external crystal needed"
   
   rcslow:
     bits: "0b01"
-    frequency: "~20 kHz"
+    frequency: "12 to 30 kHz, about 20 kHz typical"
     description: "Internal RC oscillator, slow mode"
     use_case: "Ultra-low power, sleep modes"
   
@@ -95,12 +96,12 @@ clock_source_modes:
     bits: "0b11"
     frequency: "Calculated from PLL settings"
     description: "PLL output (requires PLL enable)"
-    use_case: "High-speed operation. The P2 Datasheet rates the PLL at 320 MHz maximum, 180 MHz typical; the Parallax Propeller 2 Documentation notes it can be pushed to 350 MHz in 'VCO / 1' mode. The 500 MHz figure sometimes quoted is the pnut-ts compiler's acceptance limit, not a silicon rating -- see language/spin2/constants/special-configuration-symbols.yaml."
+    use_case: "High-speed operation. The PLL is rated 320 MHz maximum, 180 MHz nominal; it can be pushed to 350 MHz in 'VCO / 1' mode. A figure that compiles is not thereby rated."
     source: "use_case: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (PLL 320 MHz maximum, 180 MHz typical), p.48; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (350 MHz in 'VCO / 1' mode)"
 
 examples:
   - description: "Read current clock mode"
-    code: "debug(\"Clock mode: \", uhex(clkmode))"
+    code: "debug(\"Clock mode: \", uhex_(clkmode))"
   
   - description: "Check if using PLL"
     code: |
@@ -126,7 +127,9 @@ pll_lock:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the PLL Setting table, %E row)"
 
 sources:
+  - "description (clkmode_, clkmode at LONG[$40], CLKSET): Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup; (CLKSET writes clkmode and clkfreq, HUBSET does not): Parallax Spin2 Interpreter v55"
   - "notes (PLL lock, 10 ms crystal+PLL stabilization): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the PLL Setting table, %E row)"
+  - "CP-079 (a CON _clkmode changes nothing)"
 
 related:
   - language/spin2/system-variables/clkfreq.yaml

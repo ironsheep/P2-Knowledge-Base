@@ -3,11 +3,9 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: code_examples[0].code
-    fp: "bb258a8d4e9d29b2"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [count]
+    fp: "fdb3000dfcc7868a"
+    compile: program
   - at: configuration_order.follows_the_general_order
-    fp: "e99eb97cba2944a8"
+    fp: "43cb2b39be78c8a0"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

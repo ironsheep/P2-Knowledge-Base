@@ -3,8 +3,8 @@ syntax: GETBRK  D          WC/WZ/WCZ
 encoding:
 - bits: EEEE 1101011 CZ0 DDDDDDDDD 000110101
   write: D
-  c: —
-  z: —
+  c: 'WC: pattern LSB; WCZ: STALLI mode (debug ISR: COGINIT)'
+  z: 'WZ: no pattern queued; WCZ: started in hubexec'
   clocks: '2'
 encoding_notes:
 - "GETBRK uses the S-field code 000110101, the same code as COGBRK. They are separate instructions that differ in the C Z L bits of the encoding: GETBRK is written CZ0 and takes WC, WZ or WCZ, and COGBRK is written 00L and takes no effect. A GETBRK with no effect (C = 0, Z = 0) would be bit-identical to COGBRK D with a register D (L = 0), so GETBRK has no form without an effect."
@@ -44,7 +44,7 @@ description: 'Get cog status / debug-break information into D according to the f
   command, D[09] hub RAM FIFO interface loaded block count and start address,
   D[08] pin pattern match occurred, D[07] SE4 event occurred, D[06] SE3 event
   occurred, D[05] SE2 event occurred, D[04] SE1 event occurred, D[03] CT passed
-  CT1, D[02] CT passed CT2, D[01] CT passed CT3, D[00] INT1, INT2 or INT3 occurred.
+  CT3, D[02] CT passed CT2, D[01] CT passed CT1, D[00] INT1, INT2 or INT3 occurred.
 
   - WZ: Z = 1 if no SKIP/SKIPF/EXECF/XBYTE pattern is queued (D = 0), or 0 if a pattern
   IS queued (D <> 0). D = the full 32-bit SKIP/SKIPF/EXECF/XBYTE pattern, used LSB-first
@@ -63,7 +63,7 @@ flags_affected:
     With WZ: Z = 1 when NO SKIP/SKIPF/EXECF/XBYTE pattern is queued (D = 0), and
     Z = 0 when a pattern IS queued (D <> 0). With WCZ: Z = 1 if the cog started in
     hubexec, 0 if it started in cogexec.
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 1101011 CZ0 DDDDDDDDD 000110101 GETBRK D WC/WZ/WCZ and EEEE 1101011 00L DDDDDDDDD 000110101 COGBRK D/#, used by encoding_notes); GETBRK D WCZ (C, Z), GETBRK D WC (C), GETBRK D WZ: Z = 1 if no SKIP/SKIPF/EXECF/XBYTE pattern queued (D = 0) or 0 if pattern queued (D <> 0). No form without an effect: P2 Instructions v35 - Rev B/C Silicon, rows 329 (GETBRK D WC/WZ/WCZ, EEEE 1101011 CZ0 DDDDDDDDD 000110101) and 330 (COGBRK {#}D, EEEE 1101011 00L DDDDDDDDD 000110101): with C = Z = 0 and L = 0 the two encodings are the same word; CP-041 (pnut-ts refuses getbrk x with no effect, Expected WC, WZ, or WCZ; the WC, WZ and WCZ forms are accepted)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 1101011 CZ0 DDDDDDDDD 000110101 GETBRK D WC/WZ/WCZ and EEEE 1101011 00L DDDDDDDDD 000110101 COGBRK D/#, used by encoding_notes); GETBRK D WCZ (C, Z), GETBRK D WC (C), GETBRK D WZ: Z = 1 if no SKIP/SKIPF/EXECF/XBYTE pattern queued (D = 0) or 0 if pattern queued (D <> 0). No form without an effect: P2 Instructions v35 - Rev B/C Silicon, rows 329 (GETBRK D WC/WZ/WCZ, EEEE 1101011 CZ0 DDDDDDDDD 000110101) and 330 (COGBRK {#}D, EEEE 1101011 00L DDDDDDDDD 000110101): with C = Z = 0 and L = 0 the two encodings are the same word; CP-041 (pnut-ts refuses getbrk x with no effect, Expected WC, WZ, or WCZ; the WC, WZ and WCZ forms are accepted); CT1/CT2/CT3 trap-flag positions D[01]..D[03]: P2 hardware verification, EF-280"
 documentation_level: comprehensive
 examples:
 - name: Read Cog Internal Status
@@ -84,10 +84,10 @@ examples:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), GETBRK D WCZ (debug ISR)"
 - name: Detect a Queued Skip Pattern
   description: WZ reports whether a SKIP/SKIPF/EXECF/XBYTE pattern is queued, and returns it
-  code: "' WZ: Z=1 if no pattern queued (D=0), D=32-bit pattern if queued\n       \
-    \ getbrk  pattern         wz       ' Z set when no pattern is pending\nif_z    jmp\
-    \     #no_pattern              ' nothing queued, skip applying it\n        \n  \
-    \      ' A pattern is queued; apply it LSB-first\n        skipf   pattern\n"
+  code: |
+    ' WZ: Z=1 if no pattern is queued (D=0); otherwise D holds the 32-bit pattern, LSB first
+            getbrk  pattern         wz
+    if_z    jmp     #no_pattern              ' nothing queued
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), GETBRK D WZ"
 - name: Read Skip/XBYTE State Flags
   description: WC returns the pattern LSB plus CALL depth, XBYTE mode, and event traps

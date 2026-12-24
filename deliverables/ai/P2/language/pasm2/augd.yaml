@@ -33,8 +33,14 @@ usage_notes: 'All instructions following AUGD are shielded from interrupt until 
   clock cycles, make sure to account for 2 extra clock cycles for instructions containing
   ## augmented literals.
 
-  Not documented: what happens when a second AUGD executes before the first AUGD
-  has been used by an instruction with an immediate Dest.'
+  The augment applies to the next instruction that has an immediate Dest; AUGD does not
+  have to immediately precede it. A second AUGD executed before the first is used replaces
+  it. AUGD and AUGS are independent: each waits for its own immediate.
+
+  Do not write AUGD by hand between SETQ and a block RDLONG: RDLONG has no immediate
+  Dest, so the AUGD stays pending: it augments a later immediate Dest, and a following
+  WRLONG #value can then also write extra longs after its target. Put ## only on the
+  instruction that uses it.'
 timing:
   cycles: 2
   type: fixed
@@ -47,23 +53,23 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
 silicon_errata:
   setq_ptrx_block_size_delta_cancelled:
     description: |
-      AUGD placed between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx cancels the
-      special-case block-size PTRx delta. The expected number of longs transfers
-      correctly, but PTRx is modified only according to the normal PTRx expression
-      behavior instead of the block-size delta.
+      AUGD between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG with a PTRx expression (including
+      the AUGD that a ##Dest adds) cancels the special-case block-size PTRx delta.
+      The expected number of longs transfers, but PTRx moves only by the plain
+      expression's amount (+4 for ptra++, +12 for ptra++[3]) instead of the block-size
+      delta.
     example: |
       SETQ   #16-1         ' ready to load 16 longs
       AUGD   #$123456      ' AUGD here cancels the block-size PTRx delta!
       RDLONG 0,ptra++      ' ptra incremented by 4 (1 long), not 16*4
-    example_note: "Parallax's known-bug entry lists AUGD with ALTx and AUGS as cancelling the delta and shows its example with ALTD; the AUGD sequence above follows that general statement, and no test covers AUGD."
-    workaround: "Do not place AUGD (or ALTx/AUGS) between SETQ/SETQ2 and the RDLONG/WRLONG/WMLONG-PTRx instruction; keep SETQ adjacent to the block transfer."
-    status: "Listed among the known silicon bugs."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS ('Intervening ALTx/AUGS/AUGD instructions between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx instructions will cancel the special-case block-size PTRx deltas'); hardware-verification ledger EF-067 (the PTRx step after SETQ, ALTD and a block RDLONG/WRLONG is the plain PTRx expression's own step: +4 for ptra++, +12 for ptra++[3]; AUGS and AUGD not tested)"
+    workaround: "Do not place AUGD (or ALTx/AUGS) between SETQ/SETQ2 and the RDLONG/WRLONG/WMLONG-PTRx instruction; keep SETQ adjacent to the block transfer. A ## operand on the transfer itself counts too, so then use plain PTRA/PTRB and add the block size to the pointer afterwards."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS ('Intervening ALTx/AUGS/AUGD instructions between SETQ/SETQ2 and RDLONG/WRLONG/WMLONG-PTRx instructions will cancel the special-case block-size PTRx deltas'); EF-067, EF-133, EF-135"
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD, p.50"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 409 (AUGD #n: EEEE 11111nn nnn nnnnnnnnn nnnnnnnnn; queue #n as the upper 23 bits for the next #D occurrence; next instruction shielded from interrupt; 2 clocks)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 11111NN NNN NNNNNNNNN NNNNNNNNN AUGD #N)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD, p.50 (the encoding table writes the 23 bits as DD DDD DDDDDDDDD DDDDDDDDD)"
+  - "usage_notes (a second AUGD replaces the first; AUGD and AUGS independent): EF-173; a hand-written AUGD before a block RDLONG stays pending: EF-199, EF-135"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

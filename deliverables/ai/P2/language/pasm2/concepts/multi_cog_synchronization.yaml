@@ -2,7 +2,7 @@ concept: multi_cog_synchronization
 title: Multi-COG Synchronization and Coordination
 category: parallel_processing
 description: Hardware and software mechanisms for coordinating multiple COGs in P2
-documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS; COG ATTENTION; SMART PINS (long repository mode); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB, p.24 (atomic operations in a hub access window); EF-037 (one-long record publication: staged + one-store publish 0 torn in 200,000; field-by-field into the shared long 116,452 torn in 200,000; 1 µs between field writes)"
+documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS; COG ATTENTION; SMART PINS (long repository mode; RQPIN and the multi-cog bus); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB, p.24 (atomic operations in a hub access window); EF-037, EF-389, EF-417 (one-store publication of a record; a long that crosses a hub long is not atomic); EF-124, EF-218"
 documentation_level: comprehensive
 created: 2025-09-09
 
@@ -23,36 +23,37 @@ hardware_primitives:
       LOCKTRY:
         syntax: "LOCKTRY {#}lock_num {WC}"
         operation: "Try to acquire lock (non-blocking)"
-        returns: "C=1 if acquired, C=0 if busy"
+        returns: "C=1 if acquired; C=0 if another cog holds it or it is not allocated (waiting on a lock nobody allocates never ends)"
         example: |
+          ' lock_num holds a number from LOCKNEW
           acquire_resource
-                  locktry #RESOURCE_LOCK  wc
-          if_nc   ret                     ' Failed
+                  locktry lock_num        wc
+          if_nc   ret                     ' Failed: C=0
                   ' Critical section
                   ' ...
-                  lockrel #RESOURCE_LOCK
-                  ret
-      
+                  lockrel lock_num
+                  ret                     ' Done: C=1
+
       LOCKREL:
         syntax: "LOCKREL {#}lock_num {WC}"
-        operation: "Release lock"
-        with_wc: "C = lock currently taken; a register D receives the current/last owner cog ID"
-        
+        operation: "Release lock (only the holder releases it)"
+        with_wc: "C = 1 if the lock is currently taken (the holder's own LOCKREL gives C=0); a register D receives the current owner's cog ID, or the last owner's if the lock is free, so the lock number it held is lost"
+
       LOCKNEW:
         syntax: "LOCKNEW lock_reg {WC}"
         operation: "Allocate unused lock"
-        returns: "Lock number in D, C=1 if none available"
-        
+        returns: "Lock number in D. With WC, C=1 if none is free, and D is then $F, which is also lock 15's number: always write WC and test C"
+
       LOCKRET:
         syntax: "LOCKRET {#}lock_num"
-        operation: "Return lock to pool"
-    
+        operation: "Return lock to pool. Any cog may return a lock. LOCKRET every lock you allocate before the allocating cog stops or is stopped; do not count on the stop to return it"
+
   attention_signals:
     mechanism: "COG-to-COG interrupt/event signaling"
     operations:
       COGATN:
         syntax: "COGATN {#}cog_mask"
-        operation: "Signal attention to COG(s)"
+        operation: "Signal attention to COG(s). Mask bits 0..7 are cogs 0..7; bits 8..15 signal no cog. A cog's ATN flag is cleared when it starts, so a strobe sent before the target started is lost"
         example: |
           ' Signal COG 3
           cogatn  #%0000_1000
@@ -72,102 +73,121 @@ hardware_primitives:
     
   shared_memory:
     hub_ram: "512KB shared by all COGs"
-    source: "P2 hardware verification, EF-037 (the 200,000-read counts and the 1 µs window between field writes); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB, p.24 (single atomic operation in a hub access window)"
-    atomic_ops: "In any given hub access window a cog can perform a single atomic operation on a single entity, such as writing a value to one hub RAM location. In Spin2, a record kept as a struct with member bitfields packed into one long, staged in a private local, published with one whole-struct store and read with one whole-struct load, read no torn snapshot in 200,000 reads; the same fields written one at a time straight into the shared long (each bitfield write is a read-modify-write of the backing long), 1 µs apart, read torn in 116,452 of 200,000. Measured with that 1 µs window between field writes only."
+    source: "P2 hardware verification, EF-037, EF-389, EF-417; Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, HUB, p.24 (single atomic operation in a hub access window)"
+    atomic_ops: "In one hub access window a cog performs one atomic operation on one entity, such as writing an aligned long. A word or long that crosses a hub long boundary is written and read in two parts, the lower first, so it is not atomic. For a record of several fields, assemble it in a private variable and publish it with one store; keep shared longs long-aligned, or guard them with a lock."
     last_16kb: "The last 16KB of hub RAM ($7C000..$7FFFF, also at $FC000..$FFFFF) holds the 16KB of internal ROM cached into it on startup, supplies the cog-register save buffers of the debug interrupt (from $FFC00), and can be write-protected with HUBSET."
     coordination_pattern: |
-      ' Mailbox pattern
+      ' Mailbox pattern: request long, then flag long. The flag starts at 0
       CON
-        mailbox_base    = $72000     ' below the last 16KB ($7C000..$7FFFF)
+        mailbox_base = $72000
 
       DAT
               org 0
-      ' COG A writes request
-      wrlong  request, ##mailbox_base
-      wrlong  #1, ##mailbox_base+4     ' Flag
-      
-      ' COG B polls for request
+      ' COG A writes a request
+      writer
+      .busy   rdlong  flag, ##mailbox_base+4   wz
+      if_nz   jmp     #.busy                   ' wait until the last one was taken
+              wrlong  request, ##mailbox_base
+              wrlong  #1, ##mailbox_base+4     ' Flag
+              ret
+
+      ' COG B polls for a request
+      reader
       .wait   rdlong  flag, ##mailbox_base+4
               tjz     flag, #.wait
               rdlong  request, ##mailbox_base
               ' Process request
               wrlong  #0, ##mailbox_base+4     ' Clear flag
+              ret
+
+      flag    res     1
+      request res     1
 
 resource_protection_patterns:
+  allocate_lock:
+    description: "One cog allocates the lock and passes its number to the cog that shares it"
+    code: |
+      ' Returns C=0 with the worker running, C=1 on failure
+      setup_lock
+              locknew lock_num                wc   ' C=1: no lock is free
+      if_c    ret                                  ' failed
+              setq    lock_num                     ' the new cog finds the number in PTRA
+              coginit #%01_0000, ##@worker    wc   ' start any free cog; C=1: none free
+      if_c    lockret lock_num
+              ret
+
   simple_mutex:
     description: "Basic mutual exclusion"
     code: |
-      ' Define lock number
-      CON
-        SPI_LOCK = 5
-
-      DAT
-              org 0
+      ' lock_num holds a number from LOCKNEW, shared by the cogs that use the SPI bus
       spi_transaction
-              locktry #SPI_LOCK       wc
+              locktry lock_num        wc
       if_nc   jmp     #spi_transaction     ' Spin wait
-              
+
               ' Exclusive SPI access
               call    #spi_select
               call    #spi_transfer
               call    #spi_deselect
-              
-              lockrel #SPI_LOCK
+
+              lockrel lock_num
               ret
-    
+
   timeout_mutex:
     description: "Mutex with timeout"
     code: |
+      ' Returns C=1 with the lock held, C=0 on timeout
       acquire_with_timeout
-              mov     timeout, ##1_000_000
-      .retry  locktry #RESOURCE_LOCK  wc
-      if_c    ret                          ' Got it
+              mov     timeout, ##1_000_000         ' number of tries
+      .retry  locktry lock_num        wc
+      if_c    ret                                  ' Got it
               djnz    timeout, #.retry
-              ' Timeout - handle error
-              neg     result, #1               ' Return error
-              ret
-    
+              ret                                  ' Timed out
+
   multi_resource:
-    description: "Acquire multiple locks in a fixed order, releasing those held when a later one is busy"
+    description: "Acquire several locks, releasing those held when a later one is busy"
     code: |
-      ' Acquire A, then B, then C; on a failure release what is held and retry
+      ' lock_a, lock_b and lock_c come from LOCKNEW
       acquire_all
-              locktry #LOCK_A        wc
+              locktry lock_a         wc
       if_nc   jmp     #acquire_all         ' Wait for A
-              
-              locktry #LOCK_B        wc
-      if_nc   lockrel #LOCK_A              ' Release A
-      if_nc   jmp     #acquire_all         ' Retry
-              
-              locktry #LOCK_C        wc
-      if_nc   lockrel #LOCK_B              ' Release B
-      if_nc   lockrel #LOCK_A              ' Release A
-      if_nc   jmp     #acquire_all         ' Retry
-              
+
+              locktry lock_b         wc
+      if_nc   lockrel lock_a               ' Release A
+      if_nc   jmp     #acquire_all         ' Start again
+
+              locktry lock_c         wc
+      if_nc   lockrel lock_b               ' Release B
+      if_nc   lockrel lock_a               ' Release A
+      if_nc   jmp     #acquire_all         ' Start again
+
               ' Have all three locks
               ret
-    
+
   scoped_lock:
     description: "Release a held lock on every exit, tracked by a flag bit"
     code: |
+      CON
+        HAVE_LOCK = 0                      ' bit number in flags
+
+      DAT
       protected_operation
               locktry lock_num       wc
-      if_nc   ret                          ' Can't proceed
-              
+      if_nc   ret                          ' Can't proceed: C=0
+
               bith    flags, #HAVE_LOCK    ' Mark ownership
-              
-              ' Do work (may have multiple exits)
+
+              ' Do work. An early exit jumps to .cleanup, not RET
               call    #complex_work
-              
+
       .cleanup
               testb   flags, #HAVE_LOCK   wc
       if_c    lockrel lock_num
               bitl    flags, #HAVE_LOCK
-              ret
+              ret                          ' C=1: done
 
 producer_consumer_patterns:
   ring_buffer:
-    description: "Ring buffer with a producer head index and a consumer tail index in hub RAM"
+    description: "Ring buffer with a producer head index and a consumer tail index in hub RAM, for one producer cog and one consumer cog"
     code: |
       ' Hub memory layout
       CON
@@ -179,7 +199,9 @@ producer_consumer_patterns:
 
       DAT
               org 0
-      ' Producer (any COG)
+      ' Zero head_ptr and tail_ptr before either routine runs
+      ' Z=1 on return: buffer full (producer) or empty (consumer)
+      ' Producer (one cog only)
       produce_data
               rdlong  head, ##head_ptr
               mov     next_head, head
@@ -199,7 +221,7 @@ producer_consumer_patterns:
               wrlong  next_head, ##head_ptr
               ret
       
-      ' Consumer (any COG)
+      ' Consumer (one cog only)
       consume_data
               rdlong  tail, ##tail_ptr
               rdlong  head, ##head_ptr
@@ -218,7 +240,7 @@ producer_consumer_patterns:
               ret
     
   mailbox_system:
-    description: "Multi-COG mailbox communication"
+    description: "Multi-COG mailbox communication: one mailbox per receiving cog, all zeroed at start, one sender per mailbox (or a lock around sending)"
     code: |
       ' Each COG has mailbox
       CON
@@ -233,7 +255,10 @@ producer_consumer_patterns:
               mov     mask, #1
               shl     mask, pa        ' mask bit = target COG
               shl     pa, #4          ' *16 for mailbox offset
-              add     pa, ##mailbox_base
+              add     pa, ##mailbox_base+4
+      .busy   rdlong  flag, pa    wz  ' Wait until the last message was taken
+      if_nz   jmp     #.busy
+              sub     pa, #4
               wrlong  pb, pa          ' Write message
               add     pa, #4
               wrlong  #1, pa          ' Set flag
@@ -263,30 +288,38 @@ producer_consumer_patterns:
 
 smart_pin_repository:
   description: "Use Smart Pins for inter-COG data exchange"
-  benefits: "A smart pin in a long repository mode holds a long that is written with WXPIN and read with RDPIN or RQPIN"
+  benefits: "A smart pin in a long repository mode holds a long that is written with WXPIN and read with RDPIN or RQPIN. Any number of cogs can read it at once with RQPIN, which sends no acknowledge; cogs that use WXPIN or RDPIN on the same pin must do so at different times"
   pattern: |
-    ' Configure repository pin
+    ' One cog configures the repository pin and holds its DIR high while others use it
     setup_repository
             wrpin   ##P_REPOSITORY, #REPO_PIN
             dirh    #REPO_PIN
             ret
-    
+
     ' COG A writes
     write_shared_data
             wxpin   data_value, #REPO_PIN         ' WXPIN writes the long (smart pin active: DIR = 1)
             ret
-    
-    ' COG B reads
+
+    ' Any cog reads
     read_shared_data
-            rdpin   data_value, #REPO_PIN
+            rqpin   data_value, #REPO_PIN
             ret
 
 parallel_processing_patterns:
   work_distribution:
-    description: "Distribute work among COGs"
+    description: "Distribute work among COGs: the master runs in cog 0, the workers in cogs 1..7, and each worker reports done in its own hub long"
     code: |
-      ' Master COG
+      CON
+        WORK_CHUNK = 100
+        done_flags = $73100           ' 8 longs, one per cog, below the last 16KB
+
+      DAT
+              org     0
+      ' Master COG (cog 0)
       distribute_work
+              setq    #8-1
+              wrlong  #0, ##done_flags        ' clear them before any worker starts
               mov     work_index, #0
               mov     cog_num, #1     ' Start with COG 1
               
@@ -301,45 +334,68 @@ parallel_processing_patterns:
               cmp     cog_num, #8     wz
       if_nz   jmp     #.loop
               
-              ' Wait for completion
-              mov     mask, #$FE      ' COGs 1-7
-      .wait   cogatn  mask            ' Signal all
-              waitatn                 ' Wait for response
-              ' Check completion status...
-    
+              ' Wait until cogs 1..7 have each set their done long
+              mov     cog_num, #1
+              mov     done_ptr, ##done_flags+4
+      .wait   rdlong  flag, done_ptr    wz
+      if_z    jmp     #.wait
+              add     done_ptr, #4
+              add     cog_num, #1
+              cmp     cog_num, #8       wz
+      if_nz   jmp     #.wait
+              ret
+
+      param      res  1
+      cog_num    res  1
+      work_index res  1
+      done_ptr   res  1
+      flag       res  1
+
+              org     0
+      ' Worker (starts in each of cogs 1..7)
+      worker_code
+              getword wstart, ptra, #1        ' first item of this worker's chunk
+              ' ... process WORK_CHUNK items ...
+              cogid   wdone
+              shl     wdone, #2
+              add     wdone, ##done_flags
+              wrlong  #1, wdone               ' report done
+              cogid   wstart
+              cogstop wstart
+
+      wstart  res     1
+      wdone   res     1
+
   barrier_synchronization:
     description: "All COGs wait at a one-shot barrier (the arrival counter is guarded by a lock)"
     code: |
-      ' Shared barrier counter, guarded by a lock
+      ' Shared barrier counter, guarded by a lock. lock_num holds the LOCKNEW number
+      ' every cog was given; zero barrier_count before any cog arrives
       CON
         barrier_count   = $73000     ' below the last 16KB ($7C000..$7FFFF)
         barrier_target  = 8
-        barrier_lock    = 3
 
       DAT
               org 0
       barrier_wait
-      .lock   locktry #barrier_lock   wc
+      .lock   locktry lock_num        wc
       if_nc   jmp     #.lock                  ' Wait for the lock
               rdlong  count, ##barrier_count
               add     count, #1
               wrlong  count, ##barrier_count  ' Count this cog's arrival
-              lockrel #barrier_lock
+              lockrel lock_num
 
               ' Check if all arrived
               cmp     count, #barrier_target wz
-      if_z    jmp     #.release
-
-              ' Wait for release
-      .wait   rdlong  count, ##barrier_count
-              cmp     count, #0       wz
       if_nz   jmp     #.wait
-              ret
 
-      .release
               ' Last COG releases all
               wrlong  #0, ##barrier_count     ' Reset counter
-              cogatn  #$FF                    ' Signal all COGs
+              ret
+
+              ' Wait for release
+      .wait   rdlong  count, ##barrier_count  wz
+      if_nz   jmp     #.wait
               ret
 
 synchronization_hazards:
@@ -350,24 +406,28 @@ synchronization_hazards:
   deadlock:
     problem: "Circular lock dependencies"
     mechanism: "Cog A takes LOCK_1 and then tries LOCK_2 while cog B takes LOCK_2 and then tries LOCK_1; each retries the lock the other holds"
+    avoidance: "Never spin for a second lock while holding the first: when the next is busy, release what is held and start again. Cogs that all acquire through one routine (resource_protection_patterns.multi_resource) take the locks in one order; cogs that take them in different orders can keep failing each other in step"
     example: |
-      ' Can deadlock: each cog holds one lock and spins for the other
-      cog_a   locktry #LOCK_1 wc
+      ' Can deadlock: each cog holds one lock and spins for the other.
+      ' lock_1 and lock_2 come from LOCKNEW
+      cog_a   locktry lock_1 wc
       if_nc   jmp     #cog_a
-      .a2     locktry #LOCK_2 wc
+      .a2     locktry lock_2 wc
       if_nc   jmp     #.a2
+              ' work with both
+              lockrel lock_2
+              lockrel lock_1
+              ret
 
-      cog_b   locktry #LOCK_2 wc     ' Different order
+      cog_b   locktry lock_2 wc     ' Different order
       if_nc   jmp     #cog_b
-      .b2     locktry #LOCK_1 wc
+      .b2     locktry lock_1 wc
       if_nc   jmp     #.b2
+              ' work with both
+              lockrel lock_1
+              lockrel lock_2
+              ret
 
-      ' Consistent order: both cogs take LOCK_1 first, then LOCK_2
-      both    locktry #LOCK_1 wc
-      if_nc   jmp     #both
-      .both2  locktry #LOCK_2 wc
-      if_nc   jmp     #.both2
-    
 lock_15:
   - "LOCK[15] is allocated by the debugger and used among all cogs during their debug interrupts (architecture/locks.yaml)"
 

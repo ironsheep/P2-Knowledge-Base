@@ -6,7 +6,7 @@ blocks:
     fp: "154be2778a3094af"
     compile: program
   - at: examples[1].code
-    fp: "f11552f26804e68d"
+    fp: "4792076503065418"
     compile: fragment
     wrap: spin2-top
     assumes: [read_adc()->1/1]

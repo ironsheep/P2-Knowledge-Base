@@ -1,23 +1,20 @@
 name: Loop Control Idioms
 description: Common looping patterns in Spin2
 category: control_flow
-frequency: very_high
 
 idioms:
   - name: repeat_for
     pattern: "repeat {var} from {start} to {end}"
-    description: Counted loop with index variable
-    usage_count: 1117
+    description: Counted loop with index variable; both start and end are included
     examples:
-      - "repeat i from 0 to BUF_SIZE"
+      - "repeat i from 0 to BUF_SIZE - 1"
       - "repeat i from 0 to 15"
       - "repeat ch from 0 to 5"
-    context: Standard for-loop pattern
+    context: "When end is below start the loop counts down: FROM 0 TO n - 1 with n = 0 runs for 0 and -1. For a count that can be 0, use REPEAT n (skipped at 0) or test n first"
 
   - name: repeat_forever
     pattern: "repeat"
     description: Infinite loop
-    usage_count: 908
     examples:
       - "repeat"
       - "repeat  ' main loop"
@@ -25,30 +22,32 @@ idioms:
 
   - name: repeat_while
     pattern: "repeat while {condition}"
-    description: Loop while condition is true
-    usage_count: 673
+    description: Loop while condition is not zero; the condition is evaluated before each pass
     examples:
       - "repeat while (c := byte[x++]) <> 0"
       - "repeat while (rxtail == rxhead)"
       - "repeat while (rxcheck() >= 0)"
-    context: Conditional loop with test at start
+    context: The loop can run no pass at all. To run the body once before the first test, write REPEAT, the body, then WHILE {condition} at REPEAT's indentation
 
   - name: repeat_until
     pattern: "repeat until {condition}"
-    description: Loop until condition becomes true
-    usage_count: 249
+    description: Loop until condition is not zero; the condition is evaluated before each pass
     examples:
       - "repeat until (pinread(rxp))"
       - "repeat until ((b := rxcheck()) >= 0)"
       - "repeat until done"
-    context: Loop with exit condition
+    context: The loop can run no pass at all. To run the body once before the first test, write REPEAT, the body, then UNTIL {condition} at REPEAT's indentation
 
   - name: repeat_count
     pattern: "repeat {count}"
     description: Loop specific number of times
-    usage_count: 202
     examples:
       - "repeat 10"
       - "repeat 12"
       - "repeat samples"
-    context: Simple counted loop without index
+    context: Simple counted loop without index; a count of 0 skips the loop
+
+related:
+  - language/spin2/idioms/timing-delays.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT (all forms: count 0 is skipped, FROM/TO steps by +/-1, WHILE and UNTIL before or after the indented code)"

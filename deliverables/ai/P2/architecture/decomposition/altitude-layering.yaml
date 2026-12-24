@@ -1,6 +1,7 @@
 concept: altitude_layering
 title: "Force 4 (emergent) — Altitude: Layer by Unit Conversion and Axis of Change"
 category: decomposition_reasoning
+source: "P2 facts: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Register RAM (General Purpose Registers, $000 through $1EF), p.13; Parallax Propeller 2 Spin2 Language Documentation v55 (objects compile to bytecode blocks which invoke short sequences of cog-resident PASM code; in-line PASM code ORG address range $000..$11F; task pointers build downward in the last 32 free cog registers, from $11F..$100); Parallax Spin2 Interpreter v55 (2026.05.07), taskptr and taskspin_ (the pointer of task n is at $11F-n). PRINCIPLE, HEURISTIC and EXAMPLE text carries the layer's design guidance."
 
 summary: |
   The fourth, emergent force. The first three forces are HORIZONTAL — they decide which
@@ -12,9 +13,8 @@ summary: |
 
   This is the answer to "how much code goes in one file." The honest splitting rule is
   NOT a line count and NOT a component count — it is: split where the UNIT changes, or
-  where the AXIS OF CHANGE changes (Parnas's information hiding: decompose around what
-  varies independently). This entry carries the five force-fields; tiers are
-  PRINCIPLE/HEURISTIC (layer depth yields to tiny cog memory, with the escape stated).
+  where the AXIS OF CHANGE changes (information hiding: decompose around what varies
+  independently). Layer depth yields to call cost and, in a PASM cog, to register space.
 
 what_it_is:
   authority_tier: PRINCIPLE
@@ -28,34 +28,42 @@ what_it_is:
 why_on_p2:
   authority_tier: PRINCIPLE
   body: |
-    [PRINCIPLE] The splitting rule is grounded in Parnas's information hiding: decompose
-    around the things that change independently, not around processing steps. Two pieces
-    of code that will ALWAYS change together for the same reason belong in one object;
-    two that change for different reasons (a new chip vs. a new gait) belong in different
-    objects, even if they sit in the same call chain. [PHYSICS] On the P2 this force is
-    bounded by a hard fact: cog-local memory is tiny (512 longs of cog RAM, 496 usable
-    PASM registers), so unlimited layering is not free — each tier boundary costs a call
-    and some state. The force is real but it negotiates against that limit.
+    [PRINCIPLE] The splitting rule rests on information hiding: decompose around the
+    things that change independently, not around processing steps. Two pieces of code that
+    change together for the same reason belong in one object; two that change for
+    different reasons (a new chip vs. a new gait) belong in different objects, even if
+    they sit in the same call chain.
+
+    What a tier costs depends on where its code runs. [PHYSICS] Spin2 methods compile to
+    bytecode, so a Spin2 tier takes hub RAM and one more method call, not cog
+    registers. In a cog running your own PASM, code and data in register RAM share the
+    general-purpose registers $000-$1EF; inline PASM in a Spin2 method has $000-$11F.
+    In a cog that uses TASKSPIN, task n keeps its pointer in register $11F-n, and the main
+    program is task 0. If the highest task number is h, inline PASM has $000 to $11E-h:
+    one added task leaves $000-$11D.
+    [PRINCIPLE] So Spin2 tiers are limited by call time on the hottest path, and PASM
+    tiers by register space.
   grounding:
-    - "Cog-local RAM / register budget bounds layer depth — architecture/cog.yaml; architecture/p2-architecture-mental-model.yaml (cog_independence)"
+    - "Register RAM bounds a PASM cog's layer depth — architecture/cog.yaml; architecture/p2-architecture-mental-model.yaml (cog_independence); inline PASM register range — language/spin2/constructs/inline_pasm.yaml"
 
 how_it_cuts:
   authority_tier: PRINCIPLE
   body: |
     Layer by unit conversion / axis of change, never by line or component count. A
-    line-count or device-count rule would never produce a clean four-tier device chain;
-    the unit-conversion rule produces it automatically, because each unit boundary is a
-    place where the code below and above change for different reasons.
+    line-count or device-count rule does not lead to a clean four-tier device chain; the
+    unit-conversion rule does, because each unit boundary is a place where the code below
+    and above change for different reasons.
   memory_escape:
     authority_tier: HEURISTIC
     rule: "Default to one tier per unit conversion."
     escape_condition: |
-      Collapse adjacent tiers when cog-local memory or per-call cost makes the full stack
-      unaffordable — e.g. on a PASM cog with 496 registers, fold the transport and chip
-      driver together rather than spend a call boundary. State the collapse and the reason
-      so the lost seam is a deliberate trade, not an accident. The escape is bounded by
-      Force 4's own rule: never collapse two tiers that change for DIFFERENT reasons just
-      to save space — that re-introduces the monolith failure mode.
+      Collapse adjacent tiers when register space or per-call cost makes the full stack
+      unaffordable — e.g. in a PASM cog, fold the transport and chip driver together
+      rather than spend a call boundary — or when a timed sequence must take the same
+      time on every pass, which one PASM loop can give. Start with the two tiers most
+      likely to change together, and keep hardware tiers apart from policy: fusing those
+      re-introduces the monolith. State the collapse and the reason so the lost seam is a deliberate trade,
+      not an accident.
 
 example:
   authority_tier: EXAMPLE
@@ -72,9 +80,6 @@ example:
       changes.
     - gait / pose policy — changes if the BEHAVIOR changes.
 
-    A line-count or device-count rule would never produce this stack; the unit-conversion
-    rule produces it automatically.
-
 failure_if_ignored:
   authority_tier: PRINCIPLE
   body: |
@@ -88,6 +93,7 @@ related:
   - architecture/cog.yaml
   - architecture/p2-architecture-mental-model.yaml
   - language/spin2/concepts/object_archetypes.yaml
+  - language/spin2/constructs/inline_pasm.yaml
   - language/spin2/patterns/implementation/spin2_layered_architecture.yaml
   - language/spin2/patterns/structural/framework_pattern.yaml
 
@@ -98,6 +104,6 @@ see_also:
   - "Force 1 — the ownership domain this force layers within: p2kbArchResourceOwnership"
   - "Force 3 — the rate adapters this force stacks above: p2kbArchRateAdaptation"
   - "Cross-cutting C4 — the testability seam each unit boundary affords: p2kbArchCrossCuttingForces"
-  - "The object vocabulary (semantic driver, policy): p2kbSpin2ObjectArchetypes"
+  - "The roles each tier plays (transport, chip driver, semantic driver, policy): p2kbArchDecompositionGlossary (object_roles)"
 
-oneliner: "Force 4 (emergent): within an ownership domain, layer by unit conversion / axis of change (bits -> registers -> physical units -> behavior), not by line or component count; depth yields to tiny cog memory."
+oneliner: "Force 4 (emergent): within an ownership domain, layer by unit conversion / axis of change (bits -> registers -> physical units -> behavior), not by line or component count; depth yields to call cost and, in a PASM cog, to register space."

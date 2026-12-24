@@ -31,22 +31,23 @@ description:
 
 # === ADC BOARD (AK5704EN) ===
 adc_board:
-  source: "P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022 (Parallax Inc.), P2 HD Audio ADC, Features and Key Specifications, p.2; Pin Connections, p.3"
+  source: "P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022 (Parallax Inc.), P2 HD Audio ADC, Features and Key Specifications, p.2; Pin Connections, p.3; i2c_address, i2c_pull_ups and power_up: Parallax #64014 P2 HD Audio Add-on Set schematic Rev A, 22 Aug 2022, sheet 2 (64014A ADC), with the AKM AK5704 datasheet Rev.1, pp.75-76, for the address; power_up timing: AKM AK5704 datasheet Rev.1, Control Sequence (After Power Up: PDN pin L to H, note 1); BCLK/LRCK direction: the same, 9.18 Register Definition (00H Flow Control, MSN), p.80"
   codec: "AKM AK5704EN, 32-bit 4ch ADC with MIC pre-amplifier (the codec's own register map, I2C address and pin behaviour are in adc_codec_chip below)"
   eval_header_occupant: true
   pin_group:
     size: 8
     addressing: "actual_P2_pin = base_pin + offset; single 8-pin accessory-header group."
     base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-    base_pin_note: "The ADC and DAC boards are designed to fit side by side at a dual port; on the P2 Eval Board that is two adjacent edge headers, which sit in four side-by-side pairs P0-P15, P16-P31, P32-P47 and P48-P63. Each board uses all eight offsets +0..+7 of its own group."
-    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; the boards' socket: P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022, Overview, p.1 (standard single Parallax P2 accessory socket, 2x6-way 0.1 inch pitch)"
-    p56_p63_caution: 'base_pin 56 is the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
+    base_pin_note: "The ADC and DAC boards are designed to fit side by side at a dual port; on the P2 Eval Board that is two adjacent edge headers. Use the pair P0-P15, P16-P31 or P32-P47 for the set: at P48-P63 one of the two boards would sit on P56-P63. Each board uses all eight offsets +0..+7 of its own group."
+    edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40, 48 or 56: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
+    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; the boards' socket: P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022, Overview, p.1 (standard single Parallax P2 accessory socket, 2x6-way 0.1 inch pitch); SDTO1 at offset 4: Pin Connections, p.3; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+    p56_p63_caution: "On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB. At base_pin 56 the codec drives P60 (SDTO1) once PDN is high, which blocks flash and microSD access."
   interface: "I2C control (400 kHz) + serial audio (MCKI, BCLK, LRCK, SDTO1, SDTO2)"
   signal_map:
-    - {offset: 0, signal: "PDN (power-down)", direction: out, notes: "L = power-down, H = power-up."}
+    - {offset: 0, signal: "PDN (power-down)", direction: out, notes: "L = power-down, H = power-up. Pulled low on the board by 100 kohm."}
     - {offset: 1, signal: "MCKI (master clock in)", direction: out, notes: "Master clock input to the codec."}
-    - {offset: 2, signal: "BCLK (bit clock)", direction: out, notes: "Audio serial data clock."}
-    - {offset: 3, signal: "LRCK (frame sync)", direction: out, notes: "Frame/word-select clock."}
+    - {offset: 2, signal: "BCLK (bit clock)", direction: out, notes: "Audio serial data clock. Output from the P2 only while the codec is in slave mode (register $00 bit MSN = 0, the reset value). With MSN = 1 the codec drives BCLK and LRCK: float these two pins first."}
+    - {offset: 3, signal: "LRCK (frame sync)", direction: out, notes: "Frame/word-select clock. Output from the P2 only while the codec is in slave mode (register $00 bit MSN = 0, the reset value). With MSN = 1 the codec drives BCLK and LRCK: float these two pins first."}
     - {offset: 4, signal: "SDTO1 (serial data out 1)", direction: in, notes: "Audio from the MIC input jack."}
     - {offset: 5, signal: "SDTO2 (serial data out 2)", direction: in, notes: "Audio from the Line input jack. The codec pin only drives SDTO2 once register 00H bit SDTO2E is set - see adc_codec_chip."}
     - {offset: 6, signal: "SCL (I2C clock)", direction: out, notes: "I2C control clock."}
@@ -56,11 +57,10 @@ adc_board:
   power_signals:
     VIO3V3: "3.3V supply to the ADC board."
     GND: "Common ground."
-  i2c_clock: "400 kHz (the guide's Key Specifications: Control interface I2C bus (400 kHz))"
-  unknown_on_this_board: >-
-    UNKNOWN today: which level the #64014 ADC board ties the codec's CAD pin to
-    (so which of the two addresses in adc_codec_chip the board answers at), and
-    whether the board carries I2C pull-ups. The board guide states neither.
+  i2c_clock: "400 kHz"
+  i2c_address: "$10 (7-bit; write byte $20, read byte $21): the board ties the codec's CAD pin low."
+  i2c_pull_ups: "On the board: 2.2 kohm on SCL (offset 6) and 2.2 kohm on SDA (offset 7), to the codec's TVDD supply. No external pull-ups are needed."
+  power_up: "Hold offset 0 (PDN) low for 1 ms or more after power is stable, drive it high, then wait 1 ms or more before any I2C access. The codec stays powered down while PDN is low."
   inputs: "4 input channels via two stereo 3.5 mm jacks, or two unpopulated 0.1\" 3-way header pad sets."
   specs:
     max_bits: "32 bit"
@@ -72,8 +72,8 @@ adc_board:
     pcb_dimensions: "1.6 x 1 in (40.64 x 25.4 mm)"
 
 # === ADC CODEC CHIP FACTS (the AK5704 itself - not the board) ===
-# Facts about the chip only, each from the chip maker's own datasheet. What the
-# #64014 board does with the chip (CAD level, pull-ups, wiring) is in adc_board.
+# Facts about the chip only. What the #64014 board does with the chip (CAD level,
+# pull-ups, wiring) is in adc_board.
 adc_codec_chip:
   source: "AKM AK5704 Low-Power 4-ch 32-bit ADC with MIC-Amp, Rev.1 (019000890-E-01, 2022/01), 2. Features, p.1; 5.2 Functions, p.6; 9.16 I2C-bus Control Interface, pp.75-76; 9.17 Register Map, pp.78-79; 9.18 Register Definition (00H Flow Control), p.80; 13. Ordering Guide, p.108"
   part: "AKM AK5704 (ordering code AK5704EN), 28-pin QFN, 4-ch 32-bit ADC with MIC-Amp"
@@ -96,16 +96,17 @@ adc_codec_chip:
 
 # === DAC BOARD (P2 Smart Pin DAC - no codec IC) ===
 dac_board:
-  source: "P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022 (Parallax Inc.), P2 HD Audio DAC, Features / Key Specifications / Pin Connections, p.4-5; the P_DAC_* constant names come from Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration (DAC Output Modes), which lists exactly the four drive options this guide enumerates"
+  source: "P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022 (Parallax Inc.), P2 HD Audio DAC, Features / Key Specifications / Pin Connections, p.4-5; the P_DAC_* constant names come from Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration (DAC Output Modes), which lists exactly the four drive options this guide enumerates; series capacitors: Parallax #64014 P2 HD Audio Add-on Set schematic Rev A, 22 Aug 2022, sheet 3 (64014D DAC), C201-C204 between DAC_L/DAC_R and OUT_L/OUT_R"
   codec: "none - the board is designed to leverage the Parallax P2 Smart Pin DAC modes"
   eval_header_occupant: true
   pin_group:
     size: 8
     addressing: "actual_P2_pin = base_pin + offset; single 8-pin accessory-header group."
-    base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-    base_pin_note: "The ADC and DAC boards are designed to fit side by side at a dual port; on the P2 Eval Board that is two adjacent edge headers, which sit in four side-by-side pairs P0-P15, P16-P31, P32-P47 and P48-P63. Each board uses all eight offsets +0..+7 of its own group."
-    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; the boards' socket: P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022, Overview, p.1 (standard single Parallax P2 accessory socket, 2x6-way 0.1 inch pitch)"
-    p56_p63_caution: 'base_pin 56 is the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
+    base_pin_options: [0, 8, 16, 24, 32, 40, 48]
+    base_pin_note: "The ADC and DAC boards are designed to fit side by side at a dual port; on the P2 Eval Board that is two adjacent edge headers. Use the pair P0-P15, P16-P31 or P32-P47 for the set: at P48-P63 one of the two boards would sit on P56-P63. Each board uses all eight offsets +0..+7 of its own group."
+    edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40 or 48: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) takes this board at base_pin 0, 8, 16 or 24 only."
+    source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; the boards' socket: P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022, Overview, p.1 (standard single Parallax P2 accessory socket, 2x6-way 0.1 inch pitch); offsets 0-3 and 4-7 wired in parallel: Pin Connections, p.5; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+    p56_p63_caution: "Never fit the DAC board on the P56-P63 header of any host: it joins P56-P59 together and P60-P63 together, which shorts the boot flash, microSD and serial programming lines."
   outputs: "2 output channels via one stereo 3.5 mm jack socket, or unpopulated 0.1 inch 3-way header pads"
   signal_map:
     - {offset: 0, signal: "DAC_R", direction: out, notes: "Common DAC Right Channel input (wired in parallel with offsets 1, 2, 3)."}
@@ -120,9 +121,7 @@ dac_board:
     VIO3V3: "N/C - Not Connected on the DAC board."
     GND: "Common Ground reference connection."
   drive_options:
-    note: >-
-      "Each P2 SmartPin can output with these options" -- the guide's four
-      impedance/peak-voltage pairs, with the Spin2 constant that selects each.
+    note: "Each P2 smart pin can output with one of these four options; the Spin2 constant selects it."
     options:
       - {impedance: "990 ohms", vpeak: "3.3 V", spin2_constant: "P_DAC_990R_3V"}
       - {impedance: "600 ohms", vpeak: "2.0 V", spin2_constant: "P_DAC_600R_2V"}
@@ -133,35 +132,36 @@ dac_board:
     simultaneously to set the required output drive impedance and max Vpp."
     Because the four pins of a channel are wired in parallel, N pins driven with
     the same mode give an output impedance of (mode impedance) / N.
+    The four pins of a channel are one node: drive those in use with the same mode
+    and the same level, and float the rest (DIR low). Pins at different levels
+    drive against each other. Each output passes through series capacitors, so DC
+    does not reach the jack.
   worked_example: >-
     "For 31 ohms drive (which is common for many headphones), set the 123.75 ohms
     mode on 4 channels and calculate with ohm's law for the total output impedance
     as 123.75 / 4 = 30.9375 ohms. With this setting you could plug the headphones
     directly into the audio jack on the DAC board!"
   specs:
-    supply_voltage: "+3.3 VDC"
-    vpp_output: "2 V or 3 V configurable"
+    supply_voltage: "none: the P2 pins drive the outputs"
+    vpp_output: "configurable, per drive_options"
     drive_impedance: "18.75 ohms to 990 ohms, configurable in 16 steps"
-    form_factor: "dual 2x6-pin female pass-through headers, 0.1 inch spacing"
+    form_factor: "one 2x6-pin female pass-through header, 0.1 inch spacing"
     mounting_hole: "3.2 mm diameter"
     operating_temperature: "-40 to +85 C (-40 to +185 F)"
     pcb_dimensions: "1.6 x 1 in (40.64 x 25.4 mm)"
 
 specifications:
   requires_host: true
-  supply_voltage: "+3.3 VDC (both boards)"
-  connector: "dual 2x6-pin female passthrough headers, 0.1\" spacing (each board)"
+  supply_voltage: "+3.3 VDC for the ADC board; the DAC board takes no supply"
+  connector: "one 2x6-pin female pass-through header, 0.1\" spacing, on each of the two boards; the pair fits side by side at a dual port"
   mounting_hole: "3.2 mm diameter"
   operating_temp: "-40 to +85 C (-40 to +185 F)"
 
 limitations:
-  - "AK5704 register bit-level detail is in the AK5704 datasheet (the board guide is board-level)"
-  - "Which I2C address the board answers at ($10 or $11) is unknown - the board guide does not state the CAD strap level"
+  - "AK5704 register bit-level detail is in the AK5704 datasheet"
   - "DAC is built on P2 Smart Pins (no codec) - audio quality bounded by the Smart-Pin DAC, not a dedicated DAC IC"
-  - "No code in the board guide itself; it points to example code on the product page"
 
-documentation:
-  primary: "P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022 (Parallax), p.1"
+source: "P2 HD Audio Add-on Set (#64014) Guide v1.0 10/26/2022 (Parallax), p.1"
 
 resources:
   product_page: "www.parallax.com (search 64014) - latest guide, schematics, example code"

@@ -33,7 +33,7 @@ result: >-
   The state of Dest's bit Src[4:0] is read and either stored as-is, or bitwise
   ANDed, ORed, or XORed into C or Z.
 parameters:
-- Dest is the register whose value will have a single bit tested.
+- Dest is the register holding the bit to read.
 - Src is a register or 5-bit literal whose value identifies the bit (0-31) of Dest
   to test.
 - WC, WZ, ANDC, ANDZ, ORC, ORZ, XORC and XORZ are a required effect to update or

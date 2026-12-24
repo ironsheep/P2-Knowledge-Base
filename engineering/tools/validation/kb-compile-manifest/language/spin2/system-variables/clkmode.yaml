@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "6d0b2c8e95678911"
+    fp: "4d67886eef286648"
     compile: fragment
     wrap: spin2-method
   - at: examples[1].code
@@ -14,3 +14,7 @@ blocks:
     fp: "5257285316ffca5b"
     compile: fragment
     wrap: spin2-method
+  - at: description
+    fp: "3b65953446089966"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

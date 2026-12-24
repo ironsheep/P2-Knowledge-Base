@@ -3,36 +3,31 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation_patterns.configuration_structure.code
-    fp: "0cac6f9e7178f33b"
+    fp: "7dbc8421bbd49753"
     compile: fragment
     wrap: spin2-top
   - at: implementation_patterns.round_robin_servicing.code
-    fp: "7a1ca2e06f42cb7e"
+    fp: "00cffa698858a18c"
     compile: fragment
     wrap: spin2-top
-    assumes: [index, pin_array, current_pin, service_resource, max_index]
   - at: implementation_patterns.hub_cog_transfer.code
-    fp: "d51b47a35bec9111"
+    fp: "7f6630a9fdfe0601"
     compile: fragment
     wrap: spin2-top
-    assumes: [activeCount, count, CONFIG_LONGS=con:16, config_start]
   - at: examples.serial_port_multiplexer.example
-    fp: "6a64e9f45533c7a6"
+    fp: "bb35576916b81e9b"
     compile: fragment
     wrap: spin2-top
-    assumes: [RX1=con, TX1=con, RX2=con, TX2=con, serial.addPort(5), serial.start(0), serial.txStr(2)]
+    assumes: [serial.addPort(5), serial.start(0), serial.txStr(2)]
   - at: examples.multi_spi_manager.example
-    fp: "64f915c58dc74420"
-    compile: fragment
-    wrap: spin2-method
-    assumes: [device, MAX_DEVICES=con, deviceActive, chipSelect, sendSPI()->1/1, deviceData]
-  - at: examples.pwm_channel_controller.example
-    fp: "f20867dd0ef90e75"
-    compile: fragment
-    wrap: spin2-method
-    assumes: [channel, MAX_CHANNELS=con, dutyCycle, pwmPin]
-  - at: debugging_techniques.visualization
-    fp: "7e509e10198ef4b0"
+    fp: "50ff28ab67ae5315"
     compile: fragment
     wrap: spin2-top
-    assumes: [activeCount, rxCount, txCount, errorFlags]
+  - at: examples.pwm_channel_controller.example
+    fp: "113fead4a2a18338"
+    compile: fragment
+    wrap: spin2-top
+  - at: debugging_techniques.visualization
+    fp: "f8db0df7db15948a"
+    compile: fragment
+    wrap: spin2-top

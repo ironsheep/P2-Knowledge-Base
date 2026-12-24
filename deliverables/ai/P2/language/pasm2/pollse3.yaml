@@ -10,13 +10,13 @@ timing:
   cycles: 2
   type: fixed
 description: >-
-  POLLSE3 copies the state of the selectable event 3 flag into C and/or Z and then
-  clears the flag (unless it's being set again by the event sensor).
-  If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to
-  the state of the selectable event 3 flag prior to clearing it.
-  The selectable event 3 flag is set whenever the event configured by SETSE3 occurs.
-  The flag is cleared upon execution of SETSE3, POLLSE3, WAITSE3, JSE3, or JNSE3
-  instructions.
+  POLLSE3 copies the selectable event 3 flag into C (WC), Z (WZ) or both (WCZ), then
+  clears the flag (unless the event sensor is setting it again).
+  The flag is set whenever the event configured by SETSE3 occurs, and is cleared by
+  SETSE3, POLLSE3, WAITSE3, JSE3 and JNSE3. A COGINIT of a cog that has already run
+  keeps the flag; SETSE3 clears it.
+  For a LUT write event, do not count on a POLLSE3 in the very next instruction after
+  this cog's own WRLUT to see it; test again later.
 flags_affected:
   C: Set to SE3 event flag state
   Z: Set to SE3 event flag state
@@ -26,6 +26,7 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Event instructions, p.43 (POLLSE3 {WC/WZ/WCZ}, 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLSE1/2/3/4, p.114 (Result line, WC / WZ / WCZ parameter, encoding row 000000110 / 000100100, write none, C and Z SE3 Event, 2 clocks, Related list; the flag is set whenever the corresponding configured event occurs; cleared upon SETSEx, POLLSEx, WAITSEx, JSEx or JNSEx)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it unless it is set again by the event sensor), Selectable Events (SEn is set whenever the configured event occurs; cleared on matched POLLSEn / WAITSEn / JSEn / JNSEn and when the matched SETSEn is called), instruction encoding listing (EEEE 1101011 CZ0 000000110 000100100 POLLSE3 {WC/WZ/WCZ})"
+  - "EF-149 (COGINIT of a cog that has run keeps the flag)"
 documentation_level: comprehensive
 syntax_variants:
 - POLLSE3 {WC|WZ|WCZ}
@@ -36,10 +37,10 @@ result: SE3 event flag state is optionally copied into C and/or Z, then the flag
 parameters:
 - WC, WZ, or WCZ are optional effects to update flags.
 related:
-- SETSEx
-- WAITSEx
-- JSEx
-- JNSEx
+- language/pasm2/setse3.yaml
+- language/pasm2/waitse3.yaml
+- language/pasm2/jse3.yaml
+- language/pasm2/jnse3.yaml
 - architecture/event_system.yaml
 manual_extraction_date: '2025-01-19'
 oneliner: Retrieve and clear SE3 event flag

@@ -25,7 +25,8 @@ long_description: 'The QROTATE instruction performs point rotation using the P2'
   The instruction takes the X coordinate from the D operand and the Y coordinate from
   the SETQ value (or 32''b0 if SETQ was not used). The rotation angle is specified
   in the S operand using P2''s standard angle units where $00000000 = 0°, $40000000
-  = 90°, $80000000 = 180°, and $C0000000 = 270°.
+  = 90°, $80000000 = 180°, and $C0000000 = 270°. Angles increase counter-clockwise
+  from +X: rotating (1000, 0) by $40000000 gives (0, 1000).
 
 
   After 55 clocks, the rotated coordinates can be retrieved using GETQX for the new
@@ -44,9 +45,7 @@ examples:
 
     QROTATE #100, ##$20000000  '' X=100, angle=45°
 
-    '' Wait 55 clocks...
-
-    GETQX   new_x          '' Get rotated X
+    GETQX   new_x          '' Get rotated X (waits for the result)
 
     GETQY   new_y          '' Get rotated Y
 
@@ -58,7 +57,7 @@ examples:
 
     QROTATE #500, ##$15555555  '' X=length, angle=30°
 
-    '' ... other work for 55 clocks ...
+    '' other work may go here; GETQX waits if the result is not ready
 
     GETQX   cart_x         '' Get cartesian X
 
@@ -71,8 +70,6 @@ examples:
     SETQ    y_coord
 
     QROTATE x_coord, rotation_angle
-
-    '' ... wait 55 clocks ...
 
     GETQX   result_x
 
@@ -97,10 +94,14 @@ result_details:
   GETQY: Rotated Y coordinate (32-bit signed)
 timing_notes: The cog first waits for its hub slot to hand the command to the CORDIC solver; the result is available 55 clocks after that, and GETQX/GETQY wait for it if it has not arrived. Each cog can issue
   one CORDIC instruction per hub window (every 8 clocks).
-usage_notes: Use SETQ before QROTATE to specify Y coordinate. If SETQ is not used,
-  Y defaults to 0, and QROTATE sets Q to zero (see language/pasm2/concepts/special_registers.yaml q_register).
-  Can be used for polar to cartesian conversion.
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), CORDIC Solver (angle units, (X,Y) rotation); SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); P2 Instructions v35 - Rev B/C Silicon, Sheet1"
+result_collection: GETQX and GETQY each return only the latest result to arrive. With several CORDIC commands in flight, read a command's results before the next command's results arrive, or they are lost.
+usage_notes: >-
+  Write SETQ directly before QROTATE to specify the Y coordinate (the AUGS or AUGD
+  that a ## operand adds may stand between; the Q value passes through it).
+  If SETQ is not used, Y defaults to 0, and QROTATE sets Q to zero (see language/pasm2/concepts/special_registers.yaml q_register).
+  Can be used for polar to cartesian conversion. Do not use X = $8000_0000 (-2^31): both results can
+  come back 0.
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.45; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), CORDIC Solver (angle units, (X,Y) rotation); SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); P2 Instructions v35 - Rev B/C Silicon, Sheet1; counter-clockwise direction: EF-185; one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; X = $8000_0000: EF-418"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.469590'
 category: CORDIC Solver

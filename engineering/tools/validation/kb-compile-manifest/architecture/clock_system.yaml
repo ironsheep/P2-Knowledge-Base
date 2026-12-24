@@ -3,23 +3,23 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: hubset_configuration.worked_sequence.code
-    fp: "1a0d7a2ae4cedcf9"
+    fp: "36dee07150aed026"
     compile: fragment
     wrap: pasm2-dat
   - at: programming_examples.basic_crystal_20mhz.code
-    fp: "64c95c89c954c725"
+    fp: "ade323a93a0a23a0"
     compile: fragment
     wrap: pasm2-dat
   - at: programming_examples.pll_160mhz_from_20mhz_crystal.code
-    fp: "6af57acaf18c5f35"
+    fp: "aaf52ec8664c231e"
     compile: fragment
     wrap: pasm2-dat
   - at: programming_examples.overclock_250mhz.code
-    fp: "a03d8e46de29a034"
+    fp: "87c291100d4b1de1"
     compile: fragment
     wrap: pasm2-dat
   - at: clock_switching.sequence[0]
-    fp: "cf5f71e264433df4"
+    fp: "88b6a05dd95cdeab"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: clock_switching.sequence[1]
@@ -55,7 +55,7 @@ blocks:
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: anti_patterns.no_stabilization_wait.correct
-    fp: "7ed12cffa57109c9"
+    fp: "fda8d024d83c1582"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: anti_patterns.unsafe_switch_away_from_pll.wrong
@@ -63,7 +63,7 @@ blocks:
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: anti_patterns.unsafe_switch_away_from_pll.correct
-    fp: "0449d2fb42a78a90"
+    fp: "1f0e472f0878c938"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: anti_patterns.enable_pll_while_on_xi.wrong

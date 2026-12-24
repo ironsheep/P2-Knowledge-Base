@@ -1,20 +1,18 @@
 concept: resource_budget
 title: "The Resource Budget — A Required Design Artifact"
 category: decomposition_reasoning
+source: "Finite limits: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (512 KB of contiguous RAM; 32-bits-per-clock sequential read/write for all cogs, simultaneously; CORDIC operations every 8 clocks with results 55 clocks later; 16 semaphore bits), p.2, Cogs (two 512-long RAMs per cog) and Register RAM (General Purpose Registers, $000 through $1EF), p.13, Lookup RAM (adjacent cogs whose IDs differ in the LSB), p.14, and CORDIC (one CORDIC instruction per cog per hub access window, once every eight clocks), p.20; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (8 cogs, 64 smart I/O pins), HUB RAM (random access waits up to #cogs-1 clocks; the hub FIFO can be used for only one of hub execution, streamer and software at a time); Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (LOCK[15] is allocated by the debugger), IN-LINE PASM CODE (free cog registers $000..$11F; LUT $000..$00F available for any use, the interpreter occupies $010..$1FF; the streamer bytecode address is saved before the PASM runs and restored after it), Document Status (v47: task pointers build downward from $11F..$100) and Built-In Symbols for COGINIT() Usage (COGEXEC_NEW_PAIR, HUBEXEC_NEW_PAIR); Parallax Spin2 Interpreter v55 (2026.05.07), taskptr and taskspin_ (the pointer of task n is at $11F-n). PRINCIPLE and HEURISTIC text carries the layer's design guidance."
 
 summary: |
-  Teach the agent to treat the finite, heterogeneous P2 resource lattice as a design
-  INVARIANT, and to emit an allocation table as a deliverable artifact of the design —
-  not an afterthought. The budget enumerates every finite resource (cogs assigned, smart
-  pins assigned, lock usage, CORDIC contention, hub-bandwidth estimate, LUT-pair
-  adjacency exploited) and is checked at the close of the first-contact procedure.
+  Treat the finite, heterogeneous P2 resource lattice as a design INVARIANT, and emit an
+  allocation table as a deliverable artifact of the design — not an afterthought. The
+  budget enumerates each finite resource (cogs, pins and smart pins, locks, hub RAM, and
+  per cog: registers, hub access, FIFO/streamer, CORDIC use and LUT sharing) and is
+  checked at the close of the first-contact procedure.
 
-  Its sharpest teaching is a re-cut signal: "running out of cogs" is the P2's concrete
-  expression of "this design is too COUPLED." The budget is where the physical axis
-  (allocation) and the evaluation vocabulary (coupling) meet — when the lattice cannot
-  hold the cut, the cut is wrong, not the chip.
-
-  Tiers are PRINCIPLE (the budget as invariant) and HEURISTIC (the re-cut trigger).
+  Its sharpest teaching is a re-cut signal: "running out of cogs" is usually a sign that
+  the design is too COUPLED. When the lattice cannot hold the cut, look for a better cut
+  before you cram.
 
 the_artifact:
   authority_tier: PRINCIPLE
@@ -32,59 +30,71 @@ budget_template:
     - resource: "Cogs assigned"
       finite_limit: "8 independent cogs"
       track: "Which cog owns which resource/timing domain; how many remain free."
-      grounding: "architecture/cog.yaml (cog_independence); architecture/p2-architecture-mental-model.yaml"
-    - resource: "Smart pins assigned"
-      finite_limit: "64 smart pins"
-      track: "Which pins run which autonomous mode; pins absorbing a protocol (edge compute) vs plain I/O."
+      grounding: "architecture/p2-architecture-mental-model.yaml (cog_independence); architecture/cog.yaml"
+    - resource: "Pins and smart pins assigned"
+      finite_limit: "64 I/O pins, each with its own smart pin"
+      track: "Which cog owns each pin; which pins run a smart-pin mode (absorbing a protocol) and which are plain I/O. A pin used for one is not free for another."
       grounding: "architecture/smart_pins.yaml (pin_count, independence)"
     - resource: "Lock usage"
-      finite_limit: "16 hardware locks"
-      track: "Each lock's purpose and which cogs contend for it; prefer atomic single-long publish over a lock where there is one writer."
+      finite_limit: "15 in a DEBUG build (the debugger uses lock 15), else 16"
+      track: "Each lock's purpose and which cogs contend for it; prefer one aligned long published by one writer over a lock."
       grounding: "architecture/locks.yaml (total_locks)"
-    - resource: "CORDIC contention"
-      finite_limit: "one shared CORDIC pipeline (~54-55 clk latency)"
-      track: "Which cogs issue CORDIC ops and at what rate; contention when multiple cogs pipeline through it."
+    - resource: "Hub RAM capacity"
+      finite_limit: "512 KB, shared by all cogs: code, data, stacks and buffers"
+      track: "Bytes for each buffer pool, framebuffer and cog/task stack, plus the program itself."
+      grounding: "architecture/hub.yaml"
+    - resource: "CORDIC use (per cog)"
+      finite_limit: "each cog can start one operation every 8 clocks; the result arrives 55 clocks after its start"
+      track: "Operations per loop in each cog that uses it, and whether that cog overlaps them. Another cog's CORDIC use does not take this cog's turns."
       grounding: "architecture/cordic.yaml (pipeline_depth, result_latency); language/spin2/concepts/cordic_solver.yaml"
-    - resource: "Hub-bandwidth estimate"
-      finite_limit: "egg-beater 8-clk rotation; one slice per cog per rotation"
-      track: "Aggregate hub traffic vs the egg-beater ceiling; flag bulk movement that should use the FIFO/streamer not mailbox words."
-      grounding: "architecture/hub.yaml (egg_beater_architecture.rotation_period); architecture/fifo.yaml; architecture/streamer/overview.yaml"
+    - resource: "Hub access time (per cog)"
+      finite_limit: "a random access waits up to 7 clocks for its slice; sequential access runs at one long per clock, in all cogs at once"
+      track: "Each cog's own hub traffic against its own loop time; flag bulk movement done as single random accesses. Cogs do not take each other's slots, so there is no chip-wide total to add up."
+      grounding: "architecture/hub.yaml (egg_beater_architecture.timing.rotation_period); architecture/fifo.yaml"
+    - resource: "Hub FIFO and streamer (per cog)"
+      finite_limit: "one of each per cog; the FIFO serves hub execution, the streamer, or RFxxxx/WFxxxx instructions, one at a time"
+      track: "Which cogs stream, and that a cog using its FIFO for streaming runs its code from cog or LUT RAM. A Spin2 cog fetches its bytecodes through the FIFO, so it can stream from hub only while inline PASM (ORG) runs. Two simultaneous hub streams need two cogs."
+      grounding: "architecture/fifo.yaml; architecture/streamer/overview.yaml"
     - resource: "LUT-pair adjacency exploited"
       finite_limit: "adjacent-cog LUT sharing, pairs 0-1, 2-3, 4-5, 6-7 only"
-      track: "Which cog pairs share LUT, for what fast hand-off; note that non-adjacent cogs cannot."
+      track: "Which cog pairs share LUT, for what fast hand-off. Start the pair with COGINIT and COGEXEC_NEW_PAIR or HUBEXEC_NEW_PAIR, which takes a free even/odd pair. In a Spin2 cog only LUT $000-$00F is free."
       grounding: "architecture/lookup_ram.yaml (LUT_sharing)"
     - resource: "Cog RAM / register budget (per cog)"
-      finite_limit: "512 longs cog RAM; 496 usable PASM registers; 512 longs LUT"
-      track: "Per-cog code+data footprint; the limit that bounds altitude-layering depth (Force 4)."
+      finite_limit: "512 longs of register RAM, of which $000-$1EF are general purpose; 512 longs of lookup RAM. In a Spin2 cog, inline PASM has registers $000-$11F. In a cog that uses TASKSPIN, task n keeps its pointer in register $11F-n, and the main program is task 0. If the highest task number is h, inline PASM has $000 to $11E-h: one added task leaves $000-$11D."
+      track: "Code+data footprint of each PASM cog and inline-PASM block; in a PASM cog this bounds altitude-layering depth (Force 4)."
       grounding: "architecture/cog.yaml; architecture/p2-architecture-mental-model.yaml (cog_independence)"
 
 re_cut_signal:
   authority_tier: HEURISTIC
   rule: |
-    "Running out of cogs" (or pins, or locks, or hub bandwidth) is the concrete signal
-    that the design is too coupled — re-cut, do not cram. When the budget cannot hold
-    the proposed allocation, the boundaries are wrong: look for a funnel cog doing
-    several concerns, a protocol that a smart pin could absorb (freeing a cog), or a seam
-    whose back-pressure is so high it should not have been cut there.
+    "Running out of cogs" (or locks) is usually a sign that the design is too coupled.
+    Before you cram, look for a funnel cog doing several concerns, a protocol that a
+    smart pin could absorb (freeing a cog), or a seam with so many dynamic dependencies
+    or so much traffic across it that it should not have been cut there.
+  sharing_a_cog: |
+    Two kinds of sharing one cog are sound:
+    - devices on one bus, as cooperative tasks in the cog that owns it, as long as the
+      fastest still meets its deadline;
+    - low-rate work with no deadline, gathered in one cog.
+    Do not put two unrelated real-time jobs in one cog to save a cog.
   escape_condition: |
-    The escape from "always re-cut": when the lattice is genuinely full of irreducible,
-    cohesive concerns (every cog owns one sustained real-time domain and none can be
-    absorbed by a smart pin), the design is at capacity and the answer is to reduce SCOPE
-    or move a concern off-chip — not to time-slice a real-time concern onto a shared cog.
-    Time-slicing low-rate, non-real-time concerns onto one orchestration cog is the one
-    sanctioned way to fit more, and only for the non-real-time tier.
+    When each cog owns one real-time job, none can be absorbed by a smart pin and the
+    low-rate work is already gathered, the design is at capacity: reduce scope or move a
+    job off-chip.
 
 one_forcing_sentence_per_cog:
   authority_tier: HEURISTIC
   rule: |
     The POSITIVE complement to the re-cut signal: every cog you assign must have a
     one-sentence forcing reason drawn from a closed set — {determinism, resource
-    ownership, blocking I/O, throughput/pipeline}. If you cannot state why a cog must
-    exist in one sentence from that set, the cog is misallocated — fold it into another
-    owner. This catches cog INFLATION before you run out of cogs, whereas re_cut_signal
-    catches over-COUPLING once you do. A design that ships with reserved cogs and a
-    forcing sentence for each used one is healthier than one that fills all 8 by reflex
-    (e.g. a shipped streaming pipeline ran on 6 cogs with 2 deliberately reserved).
+    ownership, blocking I/O, throughput/pipeline, supervision/sequencing}. If you cannot
+    state why a cog must exist in one sentence from that set, the cog is misallocated —
+    fold it into another owner. This catches cog INFLATION before you run out of cogs, whereas re_cut_signal
+    catches over-COUPLING once you do. A design with spare cogs and a forcing sentence
+    for each used one is healthier than one that fills all 8 by reflex.
+  escape_condition: |
+    A cog that only runs a self-test or a debug monitor during bring-up needs no forcing
+    sentence; remove it from the final allocation.
 
 related:
   - architecture/cog.yaml
@@ -102,12 +112,12 @@ related:
 see_also:
   - "The lattice the budget allocates onto (the physical axis): p2kbArchDecompositionMethod"
   - "Where the budget is checked (step 9 — reconcile): p2kbArchFirstContactProcedure"
-  - "The coupling integer that 'out of cogs' reflects: p2kbArchEvaluationVocabulary"
+  - "The coupling counts that 'out of cogs' reflects: p2kbArchEvaluationVocabulary"
   - "Smart-pin absorption frees a cog: p2kbArchSpatialComputing"
-  - "A worked budget where every cog has a forcing reason (6 used, 2 reserved): p2kbArchWorkedDerivationStreamingPipeline"
+  - "A worked budget where every cog has a forcing reason (6 used, 1 reserved, 1 free): p2kbArchWorkedDerivationStreamingPipeline"
   - "Force 1 — the ownership that consumes cogs: p2kbArchResourceOwnership"
-  - "Force 4 — the layering bounded by cog RAM: p2kbArchAltitudeLayering"
+  - "Force 4 — the layering that registers and call time bound: p2kbArchAltitudeLayering"
   - "The shared vocabulary and tier legend: p2kbArchDecompositionGlossary"
   - "P2 architecture orientation: p2kbArchP2ArchitectureMentalModel"
 
-oneliner: "Emit the resource-allocation table as a design artifact (cogs, smart pins, locks, CORDIC, hub bandwidth, LUT pairs, cog RAM); 'out of cogs' means too coupled — re-cut, don't cram; and every assigned cog needs a one-sentence forcing reason or it is misallocated."
+oneliner: "Emit the resource-allocation table as a design artifact (cogs, pins, locks and hub RAM; per cog: registers, hub access, FIFO/streamer, CORDIC use, LUT pairing); 'out of cogs' is usually a sign of too much coupling — look for a better cut first; and every assigned cog needs a one-sentence forcing reason or it is misallocated."

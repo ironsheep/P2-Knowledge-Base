@@ -10,7 +10,7 @@ documentation_level: complete
 syntax: ALIGNL
 usage: 'Use before data declarations or code sections that should start on a long
 
-  boundary (for example, the target of a hub branch, which costs one more clock when
+  boundary (for example, the target of a hub branch, which can cost one more clock when
 
   not long-aligned)
 
@@ -24,9 +24,12 @@ examples:
   description: Ensure data starts on long boundary
 notes:
 - Inserts 0-3 bytes of padding as needed
-- Hub RAM has no special alignment rules for words and longs; a read or write of a long that crosses a hub long boundary takes one additional clock, and a branch to a hub address that is not long-aligned takes one additional clock
+- Words and longs may sit at any hub address; a read or write of a long that crosses a hub long boundary takes one additional clock, and a branch to a hub address that is not long-aligned can take one additional clock
+- "A word or long that crosses a hub long boundary is not atomic: another cog can read it half old and half new. Keep values shared between cogs long-aligned, or guard them with a lock"
+- ALIGNL is allowed in DAT blocks, not in inline PASM
 related:
-- ALIGNW
-- ORG
-- LONG
+- language/pasm2/alignw.yaml
+- language/pasm2/org.yaml
+- language/pasm2/long.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (no special alignment rules) and HUB EXECUTION (one more clock for a target that is not long-aligned); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.35-36 (ALIGNL; DAT blocks only); Parallax Propeller 2 Spin2 Language Documentation v55, In-line PASM Code; P2 hardware verification, EF-198, EF-389 and EF-417 (a crossing word or long is two accesses)"
 oneliner: Align to long boundary (4-byte alignment)

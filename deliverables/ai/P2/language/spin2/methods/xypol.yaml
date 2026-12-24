@@ -35,20 +35,22 @@ examples:
 notes:
   - "Uses P2's hardware CORDIC engine"
   - "Angle units: $0000_0000 = 0°, $4000_0000 = 90°, $8000_0000 = 180°, $C000_0000 = 270°"
-  - "Rho (radius) is always positive"
-  - "Theta covers full 360° range based on quadrant"
-  - "Handles all four quadrants correctly"
-  - "Results are NOT scaled by the CORDIC gain: the P2 32-bit CORDIC solver applies scale-factor correction (it is a 32-bit, pipelined CORDIC solver with scale-factor correction). The ~1.646 CORDIC gain applies only to the streamer's separate 5-stage modulator CORDIC, not to QROTATE-based solver operations like this one."
+  - "Theta covers the full turn; read as a signed long it runs from -180° to +180° (angles from 180° up are negative)"
+  - "Results are 32-bit, but the last bit or so is not exact: compare within a tolerance, never for equality (see architecture/cordic.yaml)"
+  - "Do not use X = $8000_0000 (-2^31): both results can come back 0"
+  - "Results are not scaled by a CORDIC gain; do not divide by 1.646 (that gain belongs to the streamer's modulator)"
 sources:
-  - "notes (CORDIC solver applies scale-factor correction): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SUMMARY (32-bit, pipelined CORDIC solver with scale-factor correction)"
+  - "angle unit: EF-185; no gain: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SUMMARY (scale-factor correction) and streamer modulator CORDIC (scaled by 1.646)"
+  - "accuracy and X = $8000_0000: EF-418"
+  - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), polxy_"
 timing:
-  description: "Uses the CORDIC solver. The underlying CORDIC latency is a hardware property of the engine; the total Spin2-method time also includes interpreter overhead and is not separately specified here."
+  description: "Uses the CORDIC solver. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work."
   see: "language/spin2/concepts/cordic_solver.yaml for the underlying CORDIC engine."
 related:
-  - POLXY
-  - ROTXY
-  - QSIN
-  - QCOS
+  - language/spin2/methods/polxy.yaml
+  - language/spin2/methods/rotxy.yaml
+  - language/spin2/methods/qsin.yaml
+  - language/spin2/methods/qcos.yaml
 see_also:
   - "CORDIC operations"
   - "Polar coordinates"

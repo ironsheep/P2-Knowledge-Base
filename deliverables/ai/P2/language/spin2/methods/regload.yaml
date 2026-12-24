@@ -46,15 +46,20 @@ notes:
   - "Use CALL(#start) to execute after loading, where start is the chunk's start register"
   - "Overwrites cog registers"
   - "A chunk must fit registers $000..$11F; the Spin2 interpreter occupies $120..$1D7 and LUT $010..$1FF"
+  - "In a cog that runs tasks, the task pointers occupy registers from $11F downward (within $100..$11F): keep the chunk out of them"
   - "Useful for swapping PASM routines"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, REGLOAD and REGEXEC (chunk header; ORG range), TASKS v47 (task pointers $11F..$100)"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 related:
-  - REGEXEC
-  - CALL
-  - SETREGS
+  - language/spin2/methods/regexec.yaml
+  - language/spin2/methods/call.yaml
+  - language/spin2/methods/setregs.yaml
 see_also:
   - "Code loading"
   - "PASM2 management"

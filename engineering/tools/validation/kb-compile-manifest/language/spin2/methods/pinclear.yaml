@@ -11,7 +11,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[2].code
-    fp: "419a2693fa6c9a05"
+    fp: "83813bc15830177c"
     compile: fragment
     wrap: spin2-method
     assumes: [adc_pin]

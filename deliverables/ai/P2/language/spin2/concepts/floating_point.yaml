@@ -1,5 +1,4 @@
 # Spin2 Floating-Point Operations
-# Source: pnut-ts Floating-Point-Usage-Guide.md
 # Critical for: Sensor data, scientific calculations, control systems
 
 name: Floating-Point Operations
@@ -8,15 +7,14 @@ type: language_feature
 
 description: |
   Spin2 supports IEEE-754 single-precision (32-bit) floating-point numbers.
-  Float operations are performed by software (no hardware FPU), making them
-  slower than integer math but providing decimal precision for sensor data,
-  scientific calculations, and control systems.
+  There is no hardware FPU: the Spin2 interpreter performs float operations
+  (using the CORDIC solver for multiply, divide, square root, log and exp).
+  Use them for sensor data, scientific calculations, and control systems.
 
 key_points:
   - "Floats stored in 32 bits (same size as LONG)"
-  - "Software implementation - slower than integer math"
   - "IEEE-754 single precision (~7 decimal digits precision)"
-  - "Float operators use '.' suffix to distinguish from integer operators"
+  - "Float operators use '.' suffix to distinguish from integer operators; in PUB/PRI code the plain operators treat the bits of a float as an integer"
 
 ieee754_format:
   description: "Single-precision 32-bit floating-point"
@@ -48,17 +46,17 @@ literal_syntax:
 conversion_functions:
   FLOAT:
     syntax: "float(integer_value)"
-    description: "Convert integer to float"
+    description: "Convert a signed integer to float (integers larger than 2^24 in size may not convert exactly)"
     example: "float_val := float(100)  ' 100.0"
   
   TRUNC:
     syntax: "trunc(float_value)"
-    description: "Convert float to integer (truncate toward zero)"
+    description: "Convert float to integer (truncate toward zero). At run time a NaN, or a value of 2^31 or more in size, gives 0"
     example: "int_val := trunc(3.7)  ' 3"
-  
+
   ROUND:
     syntax: "round(float_value)"
-    description: "Convert float to nearest integer"
+    description: "Convert float to nearest integer; halfway values round away from zero (2.5 gives 3, -2.5 gives -3). At run time a NaN, or a value of 2^31 or more in size, gives 0"
     example: "int_val := round(3.7)  ' 4"
 
 operators:
@@ -79,15 +77,21 @@ operators:
 
 functions:
   FABS:
-    syntax: "fabs(value)"
-    description: "Absolute value of float"
+    syntax: "FABS value"
+    description: "Absolute value of float (an operator; `fabs(value)` is the same thing parenthesized)"
     returns: "Float"
-  
+
   FSQRT:
-    syntax: "fsqrt(value)"
-    description: "Square root of float"
+    syntax: "FSQRT value"
+    description: "Square root of float (an operator)"
     returns: "Float (NaN if value < 0)"
   
+  LOG_AND_EXP:
+    syntax: "LOG2 x | LOG10 x | LOG x | EXP2 x | EXP10 x | EXP x | x POW y"
+    requires_version: "{Spin2_v51}"
+    description: "Float operators: base-2, base-10 and natural logarithm; 2, 10 and e raised to x; and x raised to y. In PNut-TS, POW binds at the level of + and -, so parenthesize it. Argument and range limits: language/spin2/methods/log2.yaml, language/spin2/methods/log10.yaml, language/spin2/methods/log.yaml, language/spin2/methods/exp2.yaml, language/spin2/methods/exp10.yaml, language/spin2/methods/exp.yaml and language/spin2/operators/op_POW.yaml"
+    returns: "Float"
+
   NAN:
     syntax: "nan(value)"
     description: "Check if value is Not-a-Number"
@@ -97,24 +101,13 @@ special_results:
   "0.0 /. 0.0": "NaN"
   "x /. 0.0 (any x)": "NaN (a zero denominator gives NaN, not Infinity)"
   "fsqrt(-x)": "NaN"
-  "Overflow": "NaN"
-  "Underflow": "0"
-  nan_value: "A NaN result is the long $FFFF_FFFF; any comparison with a NaN operand (<. >. <>. ==. <=. >=.) is false"
+  "Overflow": "A result too large for single precision comes out as a NaN or as an infinity, so NAN() alone does not detect overflow: range-check the operands"
+  "Underflow": "Results below about 1.2e-38 lose precision, and the smallest become 0"
+  nan_value: "Divide by zero, square root of a negative value and logarithm of a non-positive value give the long $FFFF_FFFF; any comparison with a NaN operand (<. >. <>. ==. <=. >=.) is false"
 
 performance_comparison:
   note: |
-    Spin2 floating-point operations are software-implemented; they execute
-    via the bytecode interpreter and call into a software float library.
-    Per-operation clock counts: not documented.
-    
-    Integer operations in Spin2 also execute via the bytecode interpreter
-    and likewise are not given a clock count here.
-    
-    For deterministic per-instruction timing, see the underlying PASM ops:
-    - Integer add/sub/mul/and/or/xor/shift: 2 clocks each (per ADD/SUB/MUL/etc. YAMLs)
-    - QMUL via CORDIC: 55-clock latency, 8-clock issue interval (per language/pasm2/qmul.yaml)
-    - Hardware divide via CORDIC (QDIV): 55-clock latency (per language/pasm2/qdiv.yaml)
-    - Hardware square root via CORDIC (QSQRT): 55-clock latency (per language/pasm2/qsqrt.yaml)
+    A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
 
 when_to_use:
   use_float:
@@ -163,14 +156,15 @@ anti_patterns:
       CON EPSILON = 0.00001
 
       PUB is_zero(value) : zero
-        zero := fabs(value -. 0.0) <. EPSILON
+        zero := fabs(value) <. EPSILON
     reason: "Float precision limits make exact equality unreliable"
 
   accumulating_errors:
     wrong: |
       sum := 0.0
-      repeat i from 0 to count - 1
-        sum := sum +. samples[i]  ' Error grows!
+      if count > 0                  ' REPEAT 0 TO -1 would count down
+        repeat i from 0 to count - 1
+          sum := sum +. samples[i]  ' Error grows!
     correct: "Use Kahan summation or integer accumulation"
     reason: "Small errors compound with repeated operations"
 
@@ -184,6 +178,7 @@ anti_patterns:
       repeat i from 0 to 999
         sum := sum +. float(i)
     correct: |
+      int_sum := 0
       repeat i from 0 to 999
         int_sum += i
       sum := float(int_sum)
@@ -207,10 +202,23 @@ anti_patterns:
     reason: "Invalid operations produce NaN"
 
 sources:
-  - "performance_comparison (QMUL via CORDIC: 55-clock latency, 8-clock issue interval): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES, CORDIC Solver; SUMMARY (cogs can start CORDIC operations every 1/2/4/8/16 (#cogs) clocks and get results 55 clocks later)"
+  - "operators and float constants: Parallax Propeller 2 Spin2 Language Documentation v55, Operators and Math Methods (NAN)"
+  - "FLOAT, ROUND, TRUNC, comparisons, divide/square root/logarithm results, overflow and underflow: Parallax Spin2 Interpreter v55 (2026.05.07), float_, round_, frel_, fdiv_, fsqrt_, flog_, unpackf, packf"
+  - "logarithm, exponential and POW operators: Parallax Propeller 2 Spin2 Language Documentation v55, Spin2 Version History (v51); POW level: CP-006"
+  - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
 
 related:
   - language/spin2/methods/float.yaml
+  - language/spin2/methods/log2.yaml
+  - language/spin2/methods/log10.yaml
+  - language/spin2/methods/log.yaml
+  - language/spin2/methods/exp2.yaml
+  - language/spin2/methods/exp10.yaml
+  - language/spin2/methods/exp.yaml
+  - language/spin2/operators/op_POW.yaml
+  - language/pasm2/qmul.yaml
+  - language/pasm2/qdiv.yaml
+  - language/pasm2/qsqrt.yaml
   - language/spin2/methods/trunc.yaml
   - language/spin2/methods/round.yaml
   - language/spin2/methods/nan.yaml

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: instructions[0].operation
-    fp: "e60933443723b56d"
+    fp: "557300e690ff4c48"
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source"
   - at: instructions[0].usage_example
@@ -24,7 +24,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: instructions[12].operation
-    fp: "6c24bab8d6107f37"
+    fp: "0666291abcdc412d"
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source (field layout / flag-effect description of the instruction; its facts were read against the silicon doc)"
   - at: instructions[12].usage_example
@@ -41,40 +41,35 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: event_configurations.pattern_matching.setup_example
-    fp: "a9d90c543ad778cb"
+    fp: "90c97faa22e9ee90"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [mask, pattern]
+    assumes: [mask, pattern, temp]
   - at: event_configurations.timer_events.setup_example
     fp: "3c4473b240461675"
     compile: fragment
     wrap: pasm2-dat
     assumes: [timeout]
   - at: programming_patterns[0].code
-    fp: "c7de27cc2591349f"
+    fp: "f2551e61983b26cb"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [timeout, handle_pin1, handle_pin2, handle_pin3, handle_lock, handle_timeout, handle_atn]
   - at: programming_patterns[1].code
-    fp: "0c94cbce1b5e56fd"
+    fp: "4a1459c443f6aec7"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [state, STATE_IDLE=con, STATE_ACTIVE=con, STATE_DONE=con, timeout]
   - at: programming_patterns[2].code
-    fp: "ae0ee608791857a0"
+    fp: "b82be021bac59d23"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [last_state, current, pins_changed]
   - at: programming_patterns[3].code
-    fp: "9ba9d720f68babea"
+    fp: "394bda64ec1f727f"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [next_sample, sample1, sample2, sample3, ptr]
   - at: event_interrupt_mapping.configuration
-    fp: "a5fb610bd767d619"
+    fp: "10dfb26312395254"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [event_config=con, event_config2=con, event_config3=con]
   - at: event_interrupt_mapping.event_to_interrupt_codes[0].code
     fp: "a5cedae178f39f05"
     compile: not-code
@@ -92,17 +87,14 @@ blocks:
     compile: not-code
     reason: "a bare binary value (`%0100`) giving the SETINTx event selector for the row it sits in; a literal with no statement"
   - at: usage_examples[0].implementation
-    fp: "dc962a34d626f494"
+    fp: "0bfe53b3b6421063"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [BUTTON_PIN=con, state]
   - at: usage_examples[1].implementation
-    fp: "1dbffeea823ed7d3"
+    fp: "8c301f84db28f43f"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [PULSE_PIN=con, start_time, end_time]
   - at: usage_examples[2].implementation
-    fp: "b583149bd7664562"
+    fp: "cf0527b161956558"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [timeout, DATA_PIN=con, timeout_handler, data_received]

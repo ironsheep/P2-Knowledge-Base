@@ -1,27 +1,19 @@
 directive: ALIGNW
 type: assembly_directive
-description: ALIGNW aligns the next data element to the beginning of the next word of Hub RAM. ALIGNW
-  is important to use when code requires certain data to begin on a word boundary (for access convenience
-  and speed). The directive causes zero or one byte ($00) to emit after the current data to automatically
-  pad and align the next data element to a word boundary.
-brief_description: T2        WORD $2222
+description: ALIGNW aligns the next data element to the next word boundary of hub RAM by
+  emitting a zero ($00) byte when needed. Words and longs may sit at any hub address; a
+  read or write of a word or long that crosses a hub long boundary takes one more clock
+  and is not atomic.
+brief_description: Pad with a zero byte to the next word boundary
 syntax: ALIGNW
 category: Directive - Align to next word in Hub RAM
 parameters:
 - No parameters - This directive takes no arguments
-usage_notes: 'ALIGNW is only allowed in DAT blocks, not in in-line PASM.
+usage_notes: 'ALIGNW is allowed in DAT blocks, not in inline PASM. In VAR blocks and in a
+  method''s local variable list, ALIGNW word-aligns the next variable.
 
-
-  When data elements are naturally packed in memory, they may not align to convenient boundaries.
-
-  If code that accesses data expects it to align with a word boundary (for convenience or speed),
-
-  the ALIGNW directive achieves this by emitting 0-1 zero bytes as padding.
-
-
-  Note that elements after the ALIGNW are still packed right after each other, which may require
-
-  further alignment directives depending on the needs of the code accessing them.
+  Elements after the aligned one are still packed one after another, so they may need
+  further alignment directives.
 
   '
 examples:
@@ -30,7 +22,7 @@ examples:
   comment: Aligns T2 to start at a word boundary by padding after T1
 - code: "DAT\n  Buffer    BYTE 0[7]       ' 7-byte buffer\n            ALIGNW          ' Ensure next data\
     \ is word-aligned  \n  WordData  WORD $1234\n"
-  comment: Ensures WordData starts on a word boundary for faster access
+  comment: Ensures WordData starts on a word boundary
 memory_layout_example: "Without ALIGNW:\n  L0                          L1                          L2\n\
   \  W0        W1        W2        W3        W4        W5\n  B0    B1    B2    B3    B4    B5    B6  \
   \  B7    B8    B9    B10   B11\n  $11   $22   $22   $33   $33   $33   $33   --    --    --    --   \
@@ -39,12 +31,13 @@ memory_layout_example: "Without ALIGNW:\n  L0                          L1       
   \    B7    B8    B9    B10   B11\n  $11   $00   $22   $22   $33   $33   $33   $33   --    --    -- \
   \   --\n       [pad]\n"
 group: Assembly
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALIGNW, p.36"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Symbols and Data (ALIGNW, ALIGNL), VAR Variable Declarations, PUB|PRI Methods, In-line PASM Code; Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.36-37; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM; P2 hardware verification, EF-389 and EF-417"
 documentation_level: comprehensive
 related:
-- ALIGNL
-- BYTE
-- WORD
-- LONG
+- language/spin2/assembly-directives/alignl.yaml
+- language/pasm2/alignw.yaml
+- language/pasm2/byte.yaml
+- language/pasm2/word.yaml
+- language/pasm2/long.yaml
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

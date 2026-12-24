@@ -5,17 +5,15 @@ description: 'Set origin with fill - advance to specified address filling with z
   Unlike ORG which simply sets the address counter, ORGF fills the gap between
   the current address and the target address with zero bytes
 
-  Ensures contiguous binary output when jumping to a specific address
-
   '
 category: Assembly Directives
 documentation_level: complete
 syntax: ORGF address
 parameters:
 - name: address
-  type: immediate
-  range: 0-$3FF (COG/LUT registers; COG mode only -- not valid in ORGH/hub mode)
-  description: Target COG or LUT address to advance to, filling intervening space with zeros (subject to the active FIT limit)
+  type: constant
+  range: from the current cog address up to the limit of the ORG in force
+  description: 'Target COG or LUT address to advance to, filling intervening space with zeros. Written without a # (ORGF $100)'
 examples:
 - code: |
     DAT
@@ -33,7 +31,7 @@ examples:
             nop
             ORGF $10             ' Advance to $10, filling $02-$0F with zeros
     handler jmp  #process
-  description: Create padded interrupt vector table
+  description: Place code at a fixed register address
 - code: |
     DAT
             ' Create fixed-size code block
@@ -44,15 +42,16 @@ examples:
     block_end
   description: Pad code block to fixed size
 notes:
-- ORGF fills the gap with zero bytes/longs
 - ORG only changes the address counter without filling
-- ORGF is only valid in COG mode (after ORG); using ORGF after ORGH emits 'ORGF is not allowed in ORGH mode' and aborts compilation -- compiler-verified
-- ORGF generates error if target address is less than current address
-- Useful for creating fixed-layout binary structures
-- Essential for interrupt vector tables and memory-mapped structures
+- No symbol is allowed before ORGF on its line; put the label on the next line
+- "Put no RES before ORGF: RES adds nothing to the hub image, so the code after ORGF would load that many registers too low"
+- 'ORGF is valid only in cog mode. Under PNut-TS, ORGF after ORGH, or before the first ORG, is refused with "ORGF is not allowed in ORGH mode"'
+- Under PNut-TS, an address below the current one is refused with "Origin already exceeds target"
+- 'Under PNut-TS, an address past the limit of the ORG in force is refused with "Cog address exceeds limit": the limit is $1F8 after a bare ORG, $200 after ORG 0 and $400 after ORG $200'
 related:
-- ORG
-- ORGH
-- FIT
-- RES
+- language/pasm2/org.yaml
+- language/pasm2/orgh.yaml
+- language/pasm2/fit.yaml
+- language/pasm2/res.yaml
 oneliner: Set origin with fill - advance to address filling with zeros
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (ORGF cog_address: fill to cog_address with $00 bytes, must be in cog mode; ORG doesn't generate any data); Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks, Cog-exec (ORGF $040: fill to cog address $040 with zeros, no symbol allowed before ORGF; RES does not advance the hub address; bare ORG limit $1F8, ORG $200 limit $400); ORG 0 limit $200: CP-062; bare ORG limit: CP-054; the refusals of a #, a symbol, hub mode, a lower address and an address past the limit: PNut-TS v1.55.13"

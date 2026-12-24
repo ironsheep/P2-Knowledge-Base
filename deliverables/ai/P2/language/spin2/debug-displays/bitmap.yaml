@@ -9,7 +9,7 @@ description: |
   NO sprites (sprites belong to the PLOT window).
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, BITMAP Display"
 documentation_level: comprehensive
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, BITMAP Display (19 color modes, TRACE, SET/SCROLL); behaviours beyond that documentation are PNut display-host behaviour; examples compile-verified with pnut-ts"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, BITMAP Display and Packed-Data Modes; PNut DebugDisplayUnit BITMAP_Configure, BITMAP_Update, SetSize, SetTrace, StepTrace, SendMousePos and KeySave; EF-042; EF-043; EF-046; EF-047; EF-049; EF-051; EF-052"
 
 aliases:
   - bitmap
@@ -23,49 +23,51 @@ syntax:
   update: "DEBUG(`MyWin <pixel longs / directives>)   ' reference the window by name"
 
 configuration_directives:
-  note: "Accepted in BITMAP_Configure (window creation)."
+  note: "Accepted at window creation."
   TITLE: "TITLE 'string' -- window caption. Default caption is '<name> - BITMAP', not a bare type name."
   string_quoting: "Display-command text (TITLE/SAVE/etc.) uses SINGLE quotes '...'; double quotes are silently ignored at runtime, no compile error. See language/spin2/statements/debug.yaml string_quoting."
-  POS: "POS left top -- OPTIONAL window screen offset. Omit POS and the DEBUG display HOST places the window -- and WHERE it places it is TOOL-DEPENDENT, not a P2 behavior: some hosts auto-arrange windows so they do not overlap, others stack every window at the same origin (so all but one are hidden). Neither is guaranteed. Supply POS explicitly whenever the layout matters (i.e. any multi-window program)."
+  POS: "POS left top -- optional window screen offset. Without POS the host places the window: PNut opens every such window at its display origin, so successive windows overlap; pnut-term-ts tiles such windows so they do not overlap."
   SIZE: "SIZE w h -- pixels, each 1..2048 (default 256x256)"
   DOTSIZE: "DOTSIZE x {y} -- pixel magnification, each 1..256 (default 1x1; y copies x). Client size = w*x by h*y."
-  SPARSE: "SPARSE color -- sparse mode: each magnified pixel is drawn as a ROUND DOT on a SOLID BACKGROUND FILL of <color> (named/RGB24); -1 = off. It is NOT a grid border or an outline -- <color> fills the block BEHIND the dot. GATE: sparse rendering requires DOTSIZE >= 4; at DOTSIZE 3 or less it does not engage. Sparse renders far more slowly than the 1:1 path -- keep the logical canvas small."
-  color_mode: "Color mode keyword -- one of 19, in this order: LUT1 LUT2 LUT4 LUT8 LUMA8 LUMA8W LUMA8X HSV8 HSV8W HSV8X RGBI8 RGBI8W RGBI8X RGB8 HSV16 HSV16W HSV16X RGB16 RGB24 (default RGB24). Max depth is RGB24 -- no 32-bit/alpha."
-  LUTCOLORS: "LUTCOLORS c0..cN -- up to 256 RGB24 palette entries (LUT modes only). The LUT is ZERO-INITIALIZED: until LUTCOLORS loads it, every entry is $000000, so a LUT mode with no LUTCOLORS renders a uniformly BLACK picture (not random garbage). Load the palette before feeding LUT-mode pixel data."
-  TRACE: "TRACE n -- 0..15 bitfield: bits 0-2 = scan pattern (0..7), bit 3 = scroll (default 0)"
-  RATE: "RATE n -- pixels per refresh (CREATE LINE). Here -1 is substituted with w*h (whole frame) and 0 with width (h-scan) or height (v-scan) (default 0). NOTE the substitution is a CREATE-LINE behavior only -- see the runtime RATE under display_directives."
-  packed: "Packing mode LONGS_1BIT..BYTES_4BIT (12 modes), with optional ALT and/or SIGNED modifiers"
-  UPDATE: "UPDATE -- manual-refresh mode (output accumulates until a runtime UPDATE)"
+  SPARSE: "SPARSE color -- draw each magnified pixel as a round dot on a solid background of <color> (default off). It needs DOTSIZE of at least 4 on both axes; with a smaller DOTSIZE it is silently ignored. Give a named color, or place SPARSE before the color-mode keyword for an RGB24 value: a number is read through the color mode set so far."
+  color_mode: "Color mode keyword -- LUT1 LUT2 LUT4 LUT8 RGB8 RGB16 RGB24 (default RGB24), LUMA8 LUMA8W LUMA8X {color}, HSV8 HSV8W HSV8X HSV16 HSV16W HSV16X, or RGBI8 RGBI8W RGBI8X. LUMA8 runs from black to color, W from white to color, X from black through color to white; color is ORANGE (default) BLUE GREEN CYAN RED MAGENTA YELLOW or GRAY, so grayscale is LUMA8 GRAY. Pixel layouts: HSV8, HSV8W, HSV8X %HHHHSSSS; HSV16, HSV16W, HSV16X %HHHHHHHH_SSSSSSSS; RGBI8, RGBI8W, RGBI8X %RGBIIIII; RGB8 %RRRGGGBB; RGB16 %RRRRRGGG_GGGBBBBB; RGB24 $RRGGBB."
+  LUTCOLORS: "LUTCOLORS c0..cN -- up to 256 RGB24 palette entries (LUT modes only). Load the palette before feeding LUT-mode pixels; do not rely on a default palette."
+  TRACE: "TRACE n -- order in which pixels fill the bitmap, 0..15 (default 0). Rows from the top: 0 = left to right, 1 = right to left. Rows from the bottom: 2 = left to right, 3 = right to left. Columns from the left: 4 = top to bottom, 5 = bottom to top. Columns from the right: 6 = top to bottom, 7 = bottom to top. After the last line, 0..7 start again at the first. Add 8 to scroll: every line is drawn at the starting edge, and after each line the picture moves one pixel away from it (8, 9 down; 10, 11 up; 12, 13 right; 14, 15 left)."
+  RATE: "RATE n -- pixels per refresh (default: one scan line). At creation RATE -1 means the whole bitmap; do not send RATE -1 later (see RATE under display_directives)."
+  packed: "Packing mode {ALT} {SIGNED} -- LONGS_1BIT, LONGS_2BIT, LONGS_4BIT, LONGS_8BIT, LONGS_16BIT, WORDS_1BIT, WORDS_2BIT, WORDS_4BIT, WORDS_8BIT, BYTES_1BIT, BYTES_2BIT or BYTES_4BIT. Each transmitted value is unpacked into pixels, low bits first. ALT reverses the order of the bit, double-bit or nibble fields within each byte and has no effect in the _8BIT and _16BIT modes. Without a packing mode each transmitted long is one pixel."
+  UPDATE: "UPDATE -- buffered mode (pixels accumulate until an UPDATE command)"
   HIDEXY: "HIDEXY -- suppress the on-screen cursor readout (PC_MOUSE still reports)"
 
 display_directives:
-  note: "Accepted in BITMAP_Update (streaming to the named window)."
-  numeric_data: "Pixel longs -- color-translated (per color mode) and packing-aware, plotted at the current trace position."
+  note: "Accepted when streaming to the named window."
+  numeric_data: "Pixel values, read through the color mode and packing mode, plotted at the current trace position."
   color_mode: "A color-mode keyword may be sent mid-stream to change translation."
   LUTCOLORS: "Runtime palette replacement (LUT modes)."
-  TRACE: "TRACE n -- mid-stream scan/scroll change; resets pixel position."
-  RATE: "RATE n -- runtime pixels-per-refresh change. WARNING: the create-line substitution of -1/0 does NOT happen at runtime. A runtime RATE -1 (or 0) stores the value as-is, and the refresh counter -- which fires on an EQUALITY test against an ever-increasing count -- can then never match it, so auto-refresh FREEZES: pixels keep arriving and the display silently stops updating. It is not an error and is not reported. A later TRACE or CLEAR (both re-derive the rate) or an explicit UPDATE un-freezes it. (the Spin2 documentation's own Feeding table advertises RATE -1 as a legal runtime directive -- it is the trap.)"
-  SET: "SET x y -- random-access pixel position; x 0..w-1, y 0..h-1; CANCELS scroll. An out-of-range SET is NOT clamped to the edge: the pixel fed after it does not appear."
+  TRACE: "TRACE n -- change the fill order and scroll (0..15, as listed under configuration_directives); resets the pixel position and sets RATE back to one scan line."
+  RATE: "RATE n -- change the pixels per refresh; give a positive count (for the whole bitmap, width*height). RATE -1 or RATE 0 sent here stops automatic refresh in PNut: pixels keep arriving but the display does not change until UPDATE, CLEAR or TRACE."
+  SET: "SET x y -- set the pixel position; x 0..w-1, y 0..h-1 (keep both in range); cancels scroll. y counts down from the top."
   SCROLL: "SCROLL x y -- shift the bitmap; x -w..w (+x = right), y -h..h (+y = down); vacated area filled with background."
-  CLEAR: "CLEAR -- fill with background, reset trace position, refresh (unless in UPDATE mode)"
-  UPDATE: "UPDATE -- force a canvas refresh (needed in manual-refresh mode)"
-  SAVE: "SAVE 'filename' | SAVE WINDOW 'filename' | SAVE l t w h 'filename' -- write the bitmap (or a region, or the whole window) to <filename>.bmp. The FILENAME IS REQUIRED in every form and must come LAST: a bare SAVE writes NOTHING (silently), and a keyword placed after SAVE is consumed and discarded (`Win SAVE CLEAR writes no file AND loses the CLEAR). In UPDATE mode SAVE captures the FRONT buffer -- i.e. the frame currently shown, not the one you have been drawing off-screen -- so send `UPDATE before SAVE or you will file the previous frame. PREFER THE PLAIN 'SAVE filename' FORM: it renders from the window's own bitmap, so it captures exactly that window's contents -- no chrome, and nothing overlapping it. The other two forms capture the SCREEN: SAVE WINDOW grabs the window's screen rectangle (frame included, and occlusion-vulnerable), and the l/t/w/h form grabs an arbitrary SCREEN region -- its coordinates are screen coordinates, NOT the window's POS coordinate space, so do not compute a SAVE region from a window's POS."
-  CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. It is a COMMAND ONLY (takes no arguments), accepts MORE THAN ONE window name in a message, and is UPDATE-FIRST/CLOSE-SECOND: the rest of the message executes before the close, so `Win SAVE 'shot' CLOSE saves and THEN closes. Distinct from ending the whole DEBUG session via DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
+  CLEAR: "CLEAR -- fill with background, reset the trace position and set RATE back to one scan line; send RATE again after CLEAR if you changed it"
+  UPDATE: "UPDATE -- show the current bitmap (needed in UPDATE mode)"
+  SAVE: "SAVE 'filename' -- write the bitmap to <filename>.bmp at 1x scale, without the DOTSIZE magnification (a SPARSE bitmap is saved magnified). The filename is required: a bare SAVE writes nothing, and a keyword in its place is discarded. It writes the frame currently shown, so in UPDATE mode send UPDATE first. SAVE WINDOW 'filename' and SAVE l t w h 'filename' copy a rectangle of the screen instead, including anything that covers it; l t w h are screen coordinates, not POS coordinates. Prefer SAVE 'filename'."
+  CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. CLOSE takes no arguments, is accepted only as a command to an existing window, accepts more than one window name in a message, and runs after the rest of the message: `Win SAVE 'shot' CLOSE saves and then closes. Ending the whole DEBUG session is DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
+  PC_KEY: "`PC_KEY(@key) -- carries its own backtick inside the display message; transmit the latched keypress LONG to the P2. Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_key.yaml)"
+  PC_MOUSE: "`PC_MOUSE(@buf7) -- carries its own backtick inside the display message; writes SEVEN longs at buf7 (x, y, wheel delta, left, middle and right button, pixel colour). Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_mouse.yaml)"
 
 input:
   model: "Shared form-level input model (identical across all nine DEBUG display windows)."
-  PC_KEY: "PC_KEY transmits one LONG = latched key byte (0 if none). See language/spin2/debug-commands/pc_key.yaml"
-  PC_MOUSE: "PC_MOUSE transmits LONG1 = x(bits 0-12)/y(13-25)/wheel(26-27)/buttons(28-30) and LONG2 = pixel color under the cursor. GOTCHA: the wire Y is inverted (bottom-origin) vs the top-origin on-screen readout; coordinates are divided by DOTSIZE. See language/spin2/debug-commands/pc_mouse.yaml"
+  PC_KEY: "Universal -- see language/spin2/debug-commands/pc_key.yaml"
+  PC_MOUSE: "xpos and ypos are bitmap pixels (window pixel/DOTSIZE), with ypos counted up from the bottom, the reverse of the on-screen readout and of SET. For SET y use h-ypos at DOTSIZE 1 (exact). At a larger DOTSIZE use h-1-ypos limited to 0..h-1; it is one row high only when the pointer is on the top screen line of a magnified pixel. See language/spin2/debug-commands/pc_mouse.yaml"
 
 examples:
   - code: |
-      ' 320x240 grayscale framebuffer, streamed by window name
-      DEBUG(`BITMAP Screen SIZE 320 240 LUMA8)
+      ' 320x240 grayscale framebuffer, streamed by window name (pixel = 0..255)
+      DEBUG(`BITMAP Screen SIZE 320 240 LUMA8 GRAY)
       REPEAT
         DEBUG(`Screen `(pixel))
-    description: "Grayscale (LUMA8) framebuffer"
+    description: "Grayscale (LUMA8 GRAY) framebuffer"
   - code: |
-      ' 16x16 magnified RGB24 heatmap with a sparse grid
+      ' 16x16 magnified RGB24 heatmap, round dots on a dark gray background
       DEBUG(`BITMAP Heat SIZE 16 16 DOTSIZE 16 SPARSE $202020 RGB24)
       REPEAT
         DEBUG(`Heat `(color))
@@ -77,13 +79,13 @@ not_supported:
   - "No zoom or pan -- only integer DOTSIZE magnification."
   - "No animation/playback engine -- pixels are rate-gated streaming only."
   - "No histogram, color-picker, fit-to-window, 1:1-view, or grid-toggle controls -- SPARSE is a render-time dot-on-background effect, not a grid overlay."
-  - "Pixel addressing follows the TRACE scan patterns -- there is no column-major buffer formula."
+  - "Pixels carry no x,y of their own: each goes to the next position in the TRACE order (rows for 0-3, columns for 4-7; add 8 to scroll). Use SET to jump."
   - "No sprites -- SPRITE/SPRITEDEF belong to the PLOT window, not BITMAP."
 
 notes:
   - "Pixel stream order follows the TRACE scan pattern; SET gives random access, SCROLL shifts the image."
   - "LUT color modes use the LUTCOLORS palette; max depth is RGB24."
-  - "RATE -1 / RATE 0 are CREATE-LINE shorthands (whole frame / per scan-line). At RUNTIME they are NOT substituted and FREEZE auto-refresh instead."
+  - "Use RATE -1 only on the create line; later, give a positive pixel count."
 
 related:
   - language/spin2/statements/debug.yaml

@@ -49,8 +49,8 @@ last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
 oneliner: Negate a value
 related:
-- ABS
-- NEGC
-- NEGNC
-- NEGZ
-- NEGNZ
+- language/pasm2/abs.yaml
+- language/pasm2/negc.yaml
+- language/pasm2/negnc.yaml
+- language/pasm2/negz.yaml
+- language/pasm2/negnz.yaml

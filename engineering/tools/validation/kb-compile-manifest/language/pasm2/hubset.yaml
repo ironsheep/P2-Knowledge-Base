@@ -13,7 +13,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [clkf, pll_wait]
   - at: safe_clock_switching.sequence.step_3.code
-    fp: "007334dc3c3970ad"
+    fp: "8d8941cb60c5232e"
     compile: fragment
     wrap: pasm2-dat
     assumes: [pll_active_mode]
@@ -22,7 +22,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: examples.pll_200mhz.code
-    fp: "e6098d2bfe4513e3"
+    fp: "0d18f2d22feb3b80"
     compile: fragment
     wrap: pasm2-dat
   - at: examples.chip_reset.code
@@ -38,7 +38,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: safe_clock_switching.description
-    fp: "29237451c9303f97"
+    fp: "a8ba156fd9f79216"
     compile: not-code
     reason: "YAML description prose (English sentences on the clock-switch order), not code"
   - at: safe_clock_switching.sequence.step_4.code

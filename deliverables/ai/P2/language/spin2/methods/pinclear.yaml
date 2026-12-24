@@ -15,7 +15,7 @@ examples:
   - code: |
       ' Clear single smart pin
       PINCLEAR(16)
-    description: "Reset pin 16 to default state"
+    description: "Return pin 16 to normal mode"
   - code: |
       ' Clear range of smart pins
       PINCLEAR(8 ADDPINS 7)  ' Clear pins 8-15
@@ -23,26 +23,31 @@ examples:
   - code: |
       ' Reset smart pin before reconfiguration
       PINCLEAR(adc_pin)
-      PINSTART(adc_pin, P_ADC, 0, 0)
-    description: "Clear before setting new mode"
+      PINSTART(adc_pin, P_ADC | P_ADC_1X, %00_1010, 0)
+    description: "Clear before setting new mode (SINC2 sampling, 1,024-clock sample period)"
 notes:
-  - "Sets DIR bit to 0 (disables pin output)"
-  - "Sets WRPIN mode register to 0 (disables smart pin mode)"
-  - "Resets pin to simple input state"
-  - "Clears all smart pin configuration"
+  - "Sets the pin's DIR and OUT bits to 0 in this cog"
+  - "Sets the WRPIN mode to 0 (smart pin off)"
+  - "Do not count on it to clear X, Y or the result: after PINCLEAR, write every X and Y value the new mode uses, and in a mode that reports by IN read a result only after IN has risen; a continuous count (X = 0) can be read at any time"
   - "Safe way to stop smart pin operation"
   - "Should be called before reconfiguring a smart pin"
 operations:
-  - "DIR[pin] := 0 (disable output)"
+  - "DIR[pin] := 0, OUT[pin] := 0"
   - "WRPIN(pin, 0) (clear mode)"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+
+sources:
+  - "Parallax Spin2 interpreter v55 (pinclear_: fltl, then wrpin #0)"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods (PINCLEAR: DIR=0, then WRPIN=0)"
+  - "Y and result kept through WRPIN #0: EF-223, EF-351, EF-399"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 related:
-  - PINSTART
-  - WRPIN
-  - PINFLOAT
+  - language/spin2/methods/pinstart.yaml
+  - language/spin2/methods/wrpin.yaml
+  - language/spin2/methods/pinfloat.yaml
 see_also:
   - "Smart pin modes"
   - "Pin initialization"

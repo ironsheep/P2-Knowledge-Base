@@ -6,33 +6,32 @@ aliases:
   - "64029"
   - "edge breakout headers"
 # Part Number: 64029
-# Revision: guide v1.0 (original release)
-# Documentation: 64029-P2-Edge-Breakout-Board-Guide
 
 hardware_type: "carrier_board"
 part_number: "64029"
 manufacturer: "Parallax Inc."
-revision: "Original release (guide v1.0, 03/01/2023)"
 status: "active_production"
-revision_scope_reviewed:
-  source: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Revision History, p.11"
-  finding: "The revision history lists a single version (version 1.0, original release). It names no board hardware revision and states no rating that differs between versions, so nothing in this file is revision-scoped."
+source_reference:
+  revision_scope_reviewed:
+    source: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, Revision History, p.11"
+    finding: "The revision history lists a single version (version 1.0, original release). It names no board hardware revision and states no rating that differs between versions, so nothing in this file is revision-scoped."
 
 basic_info:
   name: "P2 Edge Standard Breakout"
-  description: "Full-featured carrier board providing access to all 64 P2 pins"
+  description: "Carrier board that brings every I/O pin of its Edge module to 2x6 accessory headers: all 64 pins of a P2-EC, or P0-P39 and P58-P63 of a P2-EC32MB"
   category: "carrier_board_full"
   form_factor: "standard_breakout"
     
 pin_access:
   total_accessible: 64
   pin_range: "P0-P63"
+  with_p2_ec32mb: "With a P2-EC32MB module, only P0-P39 and P58-P63 are connected at the headers. P40-P57 are that module's PSRAM pins and do not reach the carrier: their header positions connect to nothing."
   header_configuration: "All pins broken out to headers"
   header_type: "Standard 0.1 inch pitch"
-  pin_organization: "Logical grouping by function"
+  pin_organization: "Eight headers, one 8-pin group each"
 
 connectivity:
-  source: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, overview and accessible pins, Features, and Key Specifications, p.1"
+  source: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, overview and accessible pins, Features, and Key Specifications, p.1; 2. Power Jack, p.4; 5. Power Header and 6. I/O Pin Accessory Headers (with 5V output), pp.5-6; 7. I/O Pin Breakout Edge Headers (without 5V output) and VIO 3.3V Power and Ground (GND) access, pp.6-7; pins with a P2-EC32MB: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10"
   accessible_pins:
     count: 64
     range: "all 64 P2 Edge Smart I/O pins are available at eight 0.1 inch pin header sockets"
@@ -44,60 +43,48 @@ connectivity:
       reset signal (RES), for wireless programming with the P2 WX Adapter (#64007)
       and a Parallax WX ESP8266 SIP module (#32420S).
     prop_plug_header: "a dedicated Parallax Prop Plug (#32201) header for system programming and debugging"
-  power_input: "center-positive 2.1 mm barrel jack for an external 5 VDC supply"
-  power_header: "flexible 0.1 inch 2x3 way power header, allowing an external switch or power supply"
+    five_volt: "Six headers have a 5 V pin, live while the HDR 5V ON jumper is fitted. The P24-P31 and P56-P63 headers have no 5 V pin."
+    vxx: "Vxx (3.3 V) is an output: never apply a voltage to it, and never join two of them."
+  power_input: "center-positive 2.1 mm barrel jack for an external 5 VDC supply, absolute maximum 5.5 VDC, whichever Edge module is fitted"
+  power_header: "0.1 inch 2x3 way power header with two jumpers: PWR ON powers the board, HDR 5V ON powers the 5 V pins of the accessory headers"
   reset: "on-board reset button"
   io_electrical: "Smart I/O pins: 3.3 V logic level, source or sink 30 mA per I/O pin (module-supplied)"
   programming_note: >-
-    This carrier has NO built-in USB-to-serial converter. "USB programming: Serial
-    up to 2 MBaud; requires Prop Plug (#32201) programming adapter." Wireless
-    programming (up to 2 MBaud) requires the P2 WX WiFi Adapter (#64007) plus the
-    WX WiFi SIP module (#32420S).
-    
+    This carrier has NO built-in USB-to-serial converter: wired programming
+    (serial up to 2 MBaud) requires a Prop Plug (#32201). Wireless programming
+    (up to 2 MBaud) requires the P2 WX WiFi Adapter (#64007) plus the WX WiFi SIP
+    module (#32420S).
+
 module_compatibility:
-  optimal_pairing:
-    - module: "P2-EC"
-      efficiency: "Perfect - 100% pin utilization"
-      use_case: "Full P2 development"
-  
-  functional_pairing:
-    - module: "P2-EC32MB" 
-      efficiency: "Oversized - only 40 pins used effectively"
-      use_case: "When standard form factor required"
-      
+  - module: "P2-EC"
+    header_pins: "P0-P63"
+    use_case: "Projects that need all 64 I/O pins"
+  - module: "P2-EC32MB"
+    header_pins: "P0-P39 and P58-P63"
+    use_case: "Projects that need PSRAM"
+
 use_cases:
   primary:
-    - "Professional P2 development"
-    - "Multi-peripheral projects requiring all 64 pins"
-    - "Standard form factor requirements"
-    - "Full P2 capability utilization"
+    - "P2 development with an Edge module"
+    - "Multi-peripheral projects requiring all 64 pins (P2-EC module)"
   secondary:
     - "Educational platforms needing all pins"
     - "Prototyping complex systems"
-    - "Custom carrier board development reference"
-    
+
 advantages:
-  - "Access to all 64 P2 smart pins"
-  - "Standard professional form factor"
-  - "Perfect match for P2-EC standard module"
-  - "Enhanced power distribution"
-  - "Proper pin organization and labeling"
+  - "All 64 P2 smart pins at headers with a P2-EC module"
+  - "Eight header positions for add-on boards"
   - "Dedicated Prop Plug (#32201) programming header; the last accessory header also carries P58-P63 + RES for wireless programming"
   
 limitations:
-  - "Larger than necessary for 32MB module (40-pin usage)"
-  - "Requires Edge module (additional cost)"
-  - "No built-in peripherals (LEDs, switches)"
-  - "No prototyping area"
-  - "Standard size may be too large for some applications"
-  
+  - "Requires an Edge module"
+  - "With a P2-EC32MB module, the P40-P47 and P48-P55 headers and the P56 and P57 positions connect to nothing"
+
 development_workflow:
-  - "Select appropriate Edge module (P2-EC recommended)"
-  - "Insert module into edge connector"
+  - "Select an Edge module"
+  - "Insert the module with its orientation hole at the white circle marked on the carrier"
   - "Power from the 2.1 mm barrel jack (5 VDC); connect a Prop Plug (#32201) to the programming header for loading and debug"
-  - "Access all 64 pins via labeled headers"
-  - "Develop using full P2 capabilities"
-  - "Test complex multi-peripheral designs"
+  - "Assign your signals to P0-P55 (P2-EC) or P0-P39 (P2-EC32MB)"
   
 programming:
   methods:
@@ -121,37 +108,21 @@ target_projects:
   - "Advanced robotics platforms"
   
 comparison_with_alternatives:
+  source: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.1; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, pp.1-2; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, pp.1-2; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, p.2"
   vs_mini_breakout:
-    pin_access: "64 vs 40 pins"
-    size: "Larger vs compact"
-    cost: "Higher vs lower"
-    use_case: "Complex vs simple projects"
-    
+    pin_access: "64 vs 40 pins at headers (P2-EC module)"
+    size: "4 x 1.4 in vs 3.15 x 1.4 in"
+
   vs_breadboard_carrier:
-    prototyping: "Headers only vs integrated breadboard"
-    size: "Smaller vs much larger"
-    cost: "Lower vs higher"
-    use_case: "Final design vs experimentation"
-    
+    prototyping: "Headers only vs headers and a large solderless breadboard"
+    size: "4 x 1.4 in vs 3.5 x 8 in"
+
   vs_eval_board:
-    integration: "Modular vs all-in-one"
-    peripherals: "None vs built-in LEDs/switches"
-    flexibility: "Module swappable vs fixed"
-    upgrade_path: "Module replacement vs new board"
-    
-optimal_configurations:
-  recommended:
-    - module: "P2-EC"
-      total_cost: "Module + Carrier"
-      use_case: "Standard professional development"
-      
-  functional_but_suboptimal:
-    - module: "P2-EC32MB"
-      total_cost: "Higher cost, oversized"
-      use_case: "Standard form factor with memory needs"
-  
-documentation:
-  primary: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.1"
+    integration: "Plug-in Edge module vs P2 soldered on the board"
+    programming: "Prop Plug vs built-in USB-to-serial"
+    size: "4 x 1.4 in vs 3.55 x 3.55 in"
+
+source: "P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.1"
 
 
 related:
@@ -163,12 +134,9 @@ availability:
   website: "parallax.com"
   part_lookup: "Search for 64029"
   distributor_network: "Yes"
-  bundle_options: "Often sold with Edge modules"
   
 production_readiness: "prototype_platform"
 
 # Cross-references
 ecosystem_position: "full_featured_carrier"
 hardware_family: "p2_edge"
-optimal_module: "P2-EC"
-pin_utilization: "maximum"

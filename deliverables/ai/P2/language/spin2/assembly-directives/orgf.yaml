@@ -1,10 +1,16 @@
 directive: ORGF
 type: assembly_directive
-description: 'Fill with zeros up to a cog address (cog mode only)
-
-  '
-syntax: '[''ORGF cog_address'']'
+description: |
+  Fill with zeros up to a cog address. Used after ORG, in cog-exec code; no symbol is allowed before
+  ORGF. The zeros are part of the hub image, so in a program that starts at ORG 0 the code that follows
+  loads at the address given. Put no RES before ORGF: RES adds nothing to the image, so the code after
+  it would load that many registers too low.
+syntax: "ORGF cog_address"
 examples:
-- ORGF $100  ' Fill with zeros up to cog address $100
+  - "ORGF $100  ' Fill with zeros up to cog address $100"
 group: Assembly
-last_updated: '2025-09-19T16:04:17.655294'
+related:
+  - language/pasm2/orgf.yaml
+  - language/spin2/assembly-directives/org.yaml
+  - language/spin2/assembly-directives/res.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT cog-exec example (ORGF $040: fill to cog address $040 with zeros, no symbol allowed before ORGF; RES does not advance the hub address); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COGINIT (the target cog loads registers $000..$1F7 from hub)"

@@ -13,10 +13,10 @@ blocks:
     wrap: pasm2-dat
     assumes: [stack_top=con, value, dest]
   - at: stack_configurations.circular_stack.implementation
-    fp: "2330b925f2c07594"
+    fp: "e3bd3f54a3389266"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [STACK_MASK=con]
+    assumes: [STACK_SIZE=con, stack_base=con, value, dest]
   - at: auto_increment_modes.post_increment.example
     fp: "52f190e115ee80a5"
     compile: fragment
@@ -33,17 +33,17 @@ blocks:
     wrap: pasm2-dat
     assumes: [r0]
   - at: common_patterns.function_prologue.code
-    fp: "f679e8ed0000a791"
+    fp: "f1a249533b581397"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [old_ptra, work_reg1, work_reg2]
+    assumes: [work_reg0, work_reg1, work_reg2]
   - at: common_patterns.function_epilogue.code
-    fp: "c71502c3db0cee1b"
+    fp: "d17aa3d53703473a"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [work_reg2, work_reg1, old_ptra]
+    assumes: [work_reg2, work_reg1, work_reg0]
   - at: common_patterns.parameter_passing.code
-    fp: "938716c79cd3eadd"
+    fp: "271d34948282ce68"
     compile: fragment
     wrap: pasm2-dat
     assumes: [param3, param2, param1]
@@ -72,7 +72,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [stack_limit=con, stack_overflow]
   - at: stack_operations_advanced.stack_trace.code
-    fp: "9ebd54fb4ed90eeb"
+    fp: "76a880ae1f372270"
     compile: fragment
     wrap: pasm2-dat
     assumes: [stack_base=con, value]

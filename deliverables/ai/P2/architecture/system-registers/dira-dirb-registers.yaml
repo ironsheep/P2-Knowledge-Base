@@ -42,6 +42,11 @@ functionality:
     output_enable: "Set corresponding DIR bit to 1"
     input_enable: "Set corresponding DIR bit to 0"
     mixed_modes: "Different pins can have different directions simultaneously"
+    several_cogs: "Each cog has its own DIRA/DIRB, and the bits of all cogs are OR'd before going to the pins. For a pin with its smart-pin mode off, a cog's OUT bit drives the pin only while that same cog's DIR bit is 1; with a smart-pin mode on, %TT decides the output enable."
+  timing:
+    output: "When a DIRx/OUTx bit is changed by any instruction, it takes three additional clocks after the instruction before the pin starts transitioning to the new state"
+    input: "When an INx register is read by an instruction, it reflects the state of the pins registered three clocks before the start of the instruction; TESTP/TESTPN reflect the state registered two clocks before the start of the instruction"
+    source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, I/O pin timing, p.22"
 
 smart_pin_interaction:
   normal_pins: "DIR bit controls output enable normally" 
@@ -64,9 +69,9 @@ instruction_access:
 usage_patterns:
   all_outputs:
     code: |
-      MOV     DIRA, ##$FFFF_FFFF    ' All P31..P0 as outputs
-      MOV     DIRB, ##$FFFF_FFFF    ' All P63..P32 as outputs
-    description: "Configure all pins as outputs"
+      MOV     DIRA, ##$FFFF_FFFF    ' P31..P0 as outputs
+      MOV     DIRB, ##$03FF_FFFF    ' P57..P32 as outputs; P63..P58 left as inputs (P2-EC32MB: use ##$0000_00FF)
+    description: "Configure P0..P57 as outputs. P58..P63 are left out of the mask: they serve the boot process (flash/SD memory and the host serial link), and hardware attached for that may be driving them. On a P2-EC32MB module P40..P57 connect to the on-board PSRAM: leave them out too (DIRB mask $0000_00FF)."
     
   selective_outputs:
     code: |
@@ -104,9 +109,9 @@ power_considerations:
   source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Mode table (DIR), p.24; DC Characteristics, pp.47-48"
 
 initialization:
-  power_on_reset: "While RESn is low, all cogs are disabled and the I/O pins are floating. Not documented: the state of the DIR bits after reset"
+  power_on_reset: "While RESn is low, all cogs are disabled and the I/O pins are floating: the DIR bits are low. The program started after a reset finds DIRA and DIRB at 0."
   all_cogs_terminated: "With all the cogs terminated, all I/O pin DIR bits are naturally low (input)"
-  cog_start: "After a COGINIT with D[5] = 0 of a running cog, a stopped cog or the cog itself, the new program reads DIRA = 0, with DIRA bits set on P0..P2 beforehand. Not documented: DIRB after COGINIT, and DIRA or DIRB after a COGINIT with D[5] = 1. What COGINIT does to cog state, piece by piece, is in architecture/cog_state.yaml"
+  cog_start: "A program started by COGINIT reads DIRA = 0 and DIRB = 0. What COGINIT does to cog state, piece by piece, is in architecture/cog_state.yaml"
 
 safety_considerations:
   electrical_limits: "Absolute maximum ratings: voltage on Vxxyy -0.3 V to +4.0 V; voltage on all other pins -0.3 V to (Vxxyy + 0.3 V); max. allowable current per I/O pin +/-30 mA; max DC current into an input pin with its internal protection diode forward biased +/-10 mA; total power dissipation 2.5 W; ESD Human Body Model 4 kV, Charged Device Model 1 kV. VIO supply voltage Vxxyy 3.15 V min, 3.3 V typ, 3.45 V max"
@@ -115,8 +120,8 @@ safety_considerations:
 examples:
   led_control:
     code: |
-      MOV     DIRA, ##%11111111     ' P7..P0 as outputs for LEDs
-      MOV     OUTA, ##%10101010     ' Set initial LED pattern
+      MOV     OUTA, ##%10101010     ' Set the initial LED pattern first
+      MOV     DIRA, ##%11111111     ' Then P7..P0 as outputs for LEDs
     description: "LED array control"
     
   serial_communication:
@@ -137,4 +142,4 @@ see_also:
   - "Pin driving instructions (DRVH/DRVL/FLTL)"
   - "architecture/cog_state.yaml"
 
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Special-Purpose Registers); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12 (DIR bits with all the cogs terminated); P2 hardware verification, EF-113 (DIR %011 on P0..P2, COGINIT with D[5] = 0 of a running cog, a stopped cog and itself, one part)"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Special-Purpose Registers); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12 (DIR bits with all the cogs terminated); SMART PINS (DIR and OUT bits OR'd); EF-113, EF-145 (COGINIT), EF-114 (OUT gated by the cog's own DIR); Parallax ROM booter v33j (the serial loader starts the program with COGINIT); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, p.6 (P58-P63 serve in the boot process) and p.11 (the boot pattern on P59-P61, host serial on P62 and P63)"

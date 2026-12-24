@@ -16,11 +16,10 @@ execution_modes:
     capacity: "512 longs"
     performance:
       - typical_instruction: "2 clocks for ALU ops (ADD, MOV, etc.) when the pipeline is full"
-      - branch_instruction: "4 clocks (JMP, CALL, RET)"
+      - branch_instruction: "4 clocks (JMP, CALL, RET) to a cog or LUT address; 13...20 to a hub address"
       - stalls: "An instruction that stalls for additional clocks stalls all following instructions in the pipeline"
     characteristics:
-      - "2 clocks for typical ALU instructions and 4 clocks for a branch"
-      - "Limited to 512 instructions"
+      - "Code and registers share the 512 longs; $1F8-$1FF are special-purpose registers, not code space"
       - "Private to each cog"
       - "Can read/write itself as data"
     entry: "JMP/CALL to $000-$1FF"
@@ -32,10 +31,10 @@ execution_modes:
     capacity: "512 longs"
     performance:
       - typical_instruction: "2 clocks for ALU ops when the pipeline is full"
-      - branch_instruction: "4 clocks (JMP, CALL, RET)"
+      - branch_instruction: "4 clocks (JMP, CALL, RET) to a cog or LUT address; 13...20 to a hub address"
       - stalls: "An instruction that stalls for additional clocks stalls all following instructions in the pipeline"
     characteristics:
-      - "Same speed as register execution: 2 clocks for typical ALU instructions and 4 clocks for a branch"
+      - "Same speed as register execution: 2 clocks for typical ALU instructions and 4 clocks for a JMP, CALL or RET within cog and LUT RAM"
       - "Additional 512 instructions"
       - "Each cog has its own lookup RAM; an adjacent paired cog can be allowed to write into it (SETLUTS)"
       - "Can be used as data lookup table"
@@ -45,29 +44,22 @@ execution_modes:
   hub_execution:
     name: "Hub Execution (hubexec)"
     memory: "Hub RAM"
-    address_range: "$00400-$FFFFF (1024-1048575) — cannot host hubexec at $00000-$003FF. Parallax's documents also give $7FFFF as the top of the range."
+    address_range: "$00400 and above; code placed in hub RAM below $00400 cannot be run from there, because those PC values select cog and LUT RAM"
     capacity: "On the 512 KB silicon, hub RAM is $00000..$7FFFF; the top 16 KB is also addressable at $FC000..$FFFFF. $80000..$FBFFF reads $00; with the top 16 KB hidden from its normal range, $7C000..$FBFFF reads $00."
-    source: "P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution mode: same as cog execution), RDLONG/WRLONG/JMP rows (hub execution values); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub Execution, p.21 (PC range $00400 to $7FFFF); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Execution, p.15 (PC range $00400 to $7FFFF); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (hub memory map table,the P2X8C4M64PES row: lower RAM $00000..$7FFFF, gap $80000..$FBFFF reads $00, top 16KB $FC000..$FFFFF; and the paragraph on the last 16KB being addressable at both its normal range and $FC000..$FFFFF); THE COG -to- HUB RAM INTERFACE (each cog accesses the next RAM slice at every clock; a cog waits up to #cogs-1 clocks for its initial slice)"
+    source: "P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution mode: same as cog execution), RDLONG/WRLONG/JMP rows (hub execution values); P2 hardware verification, EF-150 (straight-line NOP and ADD in hub execution: 2 clocks each in every hub phase); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub Execution, p.21 (PC range $00400 to $7FFFF); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Execution, p.15 (PC range $00400 to $7FFFF); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB RAM (hub memory map table,the P2X8C4M64PES row: lower RAM $00000..$7FFFF, gap $80000..$FBFFF reads $00, top 16KB $FC000..$FFFFF; and the paragraph on the last 16KB being addressable at both its normal range and $FC000..$FFFFF); THE COG -to- HUB RAM INTERFACE (each cog accesses the next RAM slice at every clock; a cog waits up to #cogs-1 clocks for its initial slice)"
     performance:
-      - sequential_instruction: "ALU instructions such as ADD, MOV and NOP take 2 clocks in hub execution, the same as in cog execution. Not documented: the clocks per sequential instruction in hub execution as a general rule; each instruction's own hub-execution clocks are in its instruction row (RDLONG 9...26, WRLONG 3...20)."
-      - branch_instruction: "Minimum 13 clocks (+1 if target not long-aligned); 13...20"
-      - hub_slice_access: "Each cog can access the next hub RAM slice at every clock; a cog waits up to cogs-1 clocks to reach its initial slice, then reads or writes one long per clock"
-      - fifo_depth: "The FIFO contains (cogs+11) stages"
-      - fifo_refill_threshold: "The FIFO loads continuously whenever fewer than (cogs+7) stages are filled"
-      - branches: "A branch to a hub address takes a minimum of 13 clocks"
+      - sequential_instruction: "In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
+      - branch_instruction: "13...20 clocks (JMP, CALL, RET) to a hub address"
     characteristics:
-      - "Code space is hub RAM from $00400 up"
       - "Hub RAM is shared between all cogs"
-      - "A branch takes 13...20 clocks"
-      - "When executing from hub RAM the cog employs the FIFO hardware to spool up instructions so that a stream of instructions is available for continuous execution"
     forbidden_instructions:
-      rationale: "FIFO is dedicated to instruction prefetch in hubexec"
-      list: ["RDFAST", "WRFAST", "FBLOCK", "RFBYTE", "RFWORD", "RFLONG", "RFVAR", "RFVARS", "WFBYTE", "WFWORD", "WFLONG", "XINIT / XZERO / XCONT (when the streamer mode engages the FIFO)"]
-      source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION"
+      rationale: "The FIFO fetches the instructions in hub execution and cannot be used for anything else; run FIFO code from cog or LUT RAM"
+      list: ["RDFAST", "WRFAST", "FBLOCK", "RFBYTE", "RFWORD", "RFLONG", "RFVAR", "RFVARS", "WFBYTE", "WFWORD", "WFLONG", "GETPTR", "XINIT / XZERO / XCONT (when the streamer mode engages the FIFO)"]
+      source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION; P2 Instructions v35 - Rev B/C Silicon, Sheet1 (GETPTR row, Hub Exec column: FIFO IN USE)"
     works_in_hubexec_with_caveats:
-      REP: "Works, but executes a hidden jump to get back to the top of the repeated instructions. Not documented: the cost of the hidden jump."
-      ALTx_family: "None of the ALTx instructions (ALTI/ALTS/ALTD/ALTR/ALTB/ALTSN/ALTSB/ALTSW/ALTGN/ALTGB/ALTGW) is in the hub-execution forbidden list, so they are not excluded from hubexec."
-      source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION"
+      REP: "Works, but executes a hidden jump to get back to the top of the repeated instructions: a pass over a 1-NOP block takes 16 clocks and over a 4-NOP block 24, the same as a DJNZ loop over that block. In cog and LUT code REP adds nothing per pass."
+      SKIPF: "Follows its pattern, but acts as SKIP: a skipped instruction takes 2 clocks instead of being stepped over"
+      source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING and INSTRUCTION SKIPPING; P2 hardware verification, EF-151 (REP and DJNZ per pass in hub execution) and EF-166 (SKIPF in hub execution)"
     entry: "JMP/CALL to $400+"
 
 mode_transitions:
@@ -98,20 +90,15 @@ performance_comparison:
   instruction_timing:
     register_exec: "2 clocks per typical ALU instruction"
     lookup_exec: "2 clocks per typical ALU instruction"
-    hub_exec_sequential: "ALU instructions such as ADD, MOV and NOP take 2 clocks, the same as in cog/LUT execution. Not documented: the clocks per sequential instruction in hub execution as a general rule."
-    hub_exec_branch: "Minimum 13 clocks (+1 if target not long-aligned)"
+    hub_exec: "2 clocks per typical ALU instruction; hub reads and writes take longer than in cog execution (RDLONG 9...26 against 9...16 clocks, WRLONG 3...20 against 3...10)"
 
   branch_penalties:
-    within_cog: "4 clocks for the branch instruction"
-    within_lut: "4 clocks for the branch instruction"
-    within_hub: "13...20 clocks for a branch executed from hub; a branch to a hub address takes a minimum of 13 clocks, one more if the target is not long-aligned"
-    source: "P2 Instructions v35 Rev B/C Silicon, JMP/CALL/RET rows (4 cog / 13...20 hub); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION"
-    cog_to_hub: "Minimum 13 clocks (entering hub-exec triggers FIFO load)"
-    hub_to_cog: "13...20 clocks for a branch instruction executed from hub. Not documented: a separate figure for a branch whose target is in cog or LUT."
-
-  clocks_by_mode:
-    cog_lut: "ALU ops take 2 clocks; a branch executed from cog/LUT takes 4 clocks"
-    hub: "ALU instructions such as ADD, MOV and NOP take 2 clocks; a branch executed from hub takes 13...20 clocks, one more if the target is not long-aligned"
+    within_cog_and_lut: "4 clocks for JMP, CALL, RET or CALLD"
+    within_hub: "13...20 clocks for JMP, CALL, RET or CALLD"
+    cog_to_hub: "13...20 clocks for JMP, CALL, RET or CALLD to a hub address, such as the RET of a cog routine that hub code called"
+    hub_to_cog: "4 clocks for JMP #\\ or CALLD to a cog address, and for JMP #\\ to a LUT address"
+    alignment: "Where hub-execution timing matters, put ALIGNL ahead of each hub routine so that its branch targets are long-aligned; a branch to a hub address that is not long-aligned can take one more clock"
+    source: "P2 Instructions v35 Rev B/C Silicon, JMP/CALL/RET/CALLD rows (4 cog / 13...20 hub); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (minimum of 13 clock cycles, one more for a target that is not long-aligned); P2 hardware verification, EF-152 (JMP #\\ from hub to a cog or LUT target: 4), EF-153 (CALLD from hub to a cog target: 4; to a hub target from cog or hub: 13..20), EF-313 (RET into hub from a cog routine called from hub code: 18 and 20, inside 13..20) and EF-198 (the extra clock was not observed for JMP D, CALLA D and CALLB D)"
 
 memory_organization:
   address_space:
@@ -133,35 +120,26 @@ memory_organization:
 
 fifo_operation:
   hub_execution_fifo:
-    purpose: "Prefetch hub instructions for hubexec"
-    depth: "The FIFO contains (cogs+11) stages"
-    refill_threshold: "The FIFO loads continuously whenever fewer than (cogs+7) stages are filled"
-    overflow_margin: "After threshold reached, up to 5 more longs may stream in, potentially filling all (cogs+11) stages"
-    operation:
-      - "Spools up instructions during hub execution so that a stream of instructions is available for continuous execution"
-      - "A branch to a hub address takes a minimum of 13 clocks (+1 if target not long-aligned)"
-      - "In hubexec, the FIFO is dedicated to instruction prefetch — it cannot be used for anything else, which is why XINIT/XZERO/XCONT are barred when the streamer mode engages the FIFO"
-    control_in_cogexec_only:
-      - "RDFAST to configure for streamer reads"
-      - "WRFAST to configure for streamer writes"
-      - "FBLOCK for block operations"
-      - "These FIFO control instructions cannot be used in hubexec"
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION; HUB, FAST SEQUENTIAL FIFO INTERFACE (the FIFO contains (cogs+11) stages; loads continuously whenever fewer than (cogs+7) stages are filled); P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution mode: same as cog execution), RDLONG/WRLONG/JMP rows"
+    rule: "The cog has one FIFO. In hub execution it fetches the instructions; for streamer or RFxxxx/WFxxxx use, start it with RDFAST or WRFAST from cog or LUT code and stay in cog or LUT code while using it. A cog routine called from hub code runs its own RDFAST or WRFAST first. An interrupt routine in hub RAM uses the FIFO too: keep interrupt routines in cog or LUT RAM while cog code uses the FIFO."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (the FIFO can be used for only one of hub execution, streamer and software at a time; streamer or software use is established by a RDFAST or WRFAST executed from cog RAM, and holds while remaining in cog RAM) and DEBUG INTERRUPT (an interrupt routine run strictly in cog register space does not interfere with the hub FIFO state, which would be impossible to reconstruct if disturbed by hub execution within the routine); P2 hardware verification, EF-311 (RFLONG in a cog routine called from hub code returned the hub instruction stream)"
 
 code_organization:
   mixed_mode:
     example: |
-      ' Hub execution: the main loop
-      main_loop
-        CALL #\cog_driver  ' Call a routine in cog RAM; its longs must already have been loaded into cog RAM at cog_driver (see loading_code)
-        ' (other main-loop instructions run from hub RAM)
-        JMP #main_loop
-
-      ' Cog execution: the called routine, assembled for cog address 0
+      ' PASM-only program: cog 0 starts at cog address $000, with this ORG 0 section already loaded into its RAM
       ORG 0
+        JMP #main_loop
+      ' Cog execution: the called routine
       cog_driver
         ' (routine body runs from cog RAM)
         RET
+
+      ' Hub execution: the main loop
+      ORGH $400          ' hub code must be at $400 or above
+      main_loop
+        CALL #\cog_driver  ' Call the routine in cog RAM
+        ' (other main-loop instructions run from hub RAM)
+        JMP #main_loop
 
   loading_code:
     to_cog: |
@@ -171,11 +149,6 @@ code_organization:
       SETQ2 #511              ' Load 512 longs  
       RDLONG 0, hub_addr      ' LUT[0..511] from hub (first LUT long is 0, not $200)
 
-timing_notes:
-  hub_and_rep:
-    - "A branch to a hub address that is not long-aligned takes one additional clock"
-    - "REP repeats instructions without branching delays in cog/LUT memory; in hub memory it executes a hidden jump on each repeat"
-
 debugging:
   mode_awareness:
     - "The PC range gives the mode"
@@ -183,4 +156,15 @@ debugging:
     - "$400+ = hub execution"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
+
+related:
+  - language/pasm2/concepts/cog_hub_execution.yaml
+  - language/pasm2/concepts/branch_addressing.yaml
+  - language/pasm2/concepts/rep_instruction.yaml
+  - language/pasm2/concepts/skipf_branching.yaml
+  - language/pasm2/cogexec.yaml
+  - language/pasm2/hubexec.yaml
+  - architecture/lookup_ram.yaml
+  - architecture/fifo.yaml
+  - language/spin2/integration/spin2-pasm2-integration.yaml
 

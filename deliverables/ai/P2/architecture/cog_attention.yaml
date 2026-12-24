@@ -21,17 +21,18 @@ description: |
 architecture:
   signal_matrix: "8×8 (any COG to any COGs)"
   operand_field: >-
-    COGATN's D operand supplies a 16-bit value, D[15:0], in which bits 0..15 represent
-    cogs 0..15; bit N selects cog N. The 16 attention strobe outputs from all cogs are
-    OR'd together into a composite set of 16 strobes. Parallax's documents also give the
-    lower 8 bits and a composite set of 8 strobes.
+    COGATN's D operand selects cogs: bit N of D[7:0] signals cog N (0..7); bits 8..15
+    signal no cog. The attention strobe outputs of all cogs are OR'd together, so each
+    cog receives one composite strobe.
   sources:
-    - "operand_field: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION (D/# supplies a 16-bit value, bits 0..15 represent cogs 0..15; 16 strobe outputs OR'd into a composite set of 16); P2 Instructions v35 - Rev B/C Silicon, row 340 (COGATN: D[15:0]); the lower 8 bits: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Cog Attention, pp.15-16"
-  
+    - "operand_field: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION; P2 Instructions v35 - Rev B/C Silicon, row 340 (COGATN); EF-124"
+    - "attention_flags.cleared_on_cog_start: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS"
+
   attention_flags:
     per_cog: 1
     states: ["clear", "set"]
-    
+    cleared_on_cog_start: "A strobe sent before the receiving cog is running is lost: have the new cog report that it is running before you signal it. Once running, the flag stays set until the cog consumes it, so the receiver need not be waiting when the strobe arrives."
+
   signaling_modes:
     - mode: "unicast"
       description: "Signal single specific COG"
@@ -46,9 +47,9 @@ architecture:
       example: "COG 0 signals COGs 1-7"
     
     - mode: "self_signal"
-      description: "A COG can signal itself: COGATN with the issuing COG's own bit set raises that COG's attention event flag, which POLLATN, JATN, WAITATN and the Spin2 POLLATN() then see. Not documented: whether a self strobe also triggers an attention interrupt"
+      description: "A COG can signal itself: COGATN with the issuing COG's own bit set raises that COG's attention event flag, which POLLATN, JATN, WAITATN and the Spin2 POLLATN() then see. It also triggers an attention interrupt that is set up for the event, as another cog's strobe does"
       example: "COG 3 signals COG 3"
-      source: "EF-099"
+      source: "EF-099, EF-125"
   
   response_methods:
     - method: "polling"
@@ -56,12 +57,12 @@ architecture:
       latency: "Depends on polling frequency"
     
     - method: "waiting"
-      description: "Wait for ATN flag to be set"
-      latency: "2+ clocks (2 minimum, plus the wait for the event)"
-    
+      description: "Wait for ATN flag to be set; the cog executes nothing and takes no interrupts while it waits"
+      latency: "2+ clocks (2 minimum, plus the wait for the event); returns at once if the flag is already set"
+
     - method: "interrupt"
-      description: "Trigger interrupt on ATN"
-      latency: "The dispatch mechanism is documented (interrupt branches realized by inserting a 'CALLD IRETx,IJMPx WCZ' into the instruction pipeline) but no clock-count latency is given. Clock-count latency: not documented."
+      description: "Trigger interrupt on ATN. Taking the interrupt does not clear the flag: the service routine clears it with POLLATN"
+      latency: "The branch takes 4 clocks to a cog ISR; a cog ISR's first instruction runs 8 to 9 clocks after the COGATN starts while the main code runs 2-clock instructions"
 
 instructions:
   - instruction: "COGATN"
@@ -135,13 +136,10 @@ instructions:
     encoding: "EEEE 1101011 C0L DDDDDDDDD 000000001"
     description: >-
       Write this cog's ID into D (D a register, WC omitted), or with WC report whether
-      the cog selected by D[3:0] is running. Parallax's documents also give the field
-      as D[2:0].
+      the cog selected by D[3:0] is running.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Assembly Language
-      (instruction encodings); P2 Instructions v35 - Rev B/C Silicon, row 242 (COGID:
-      if WC, check status of cog D[3:0], C = 1 if on; 2...9, +2 if result); D[2:0]:
-      Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGID, p.64.
+      (instruction encodings); P2 Instructions v35 - Rev B/C Silicon, row 242 (COGID).
     flags_affected: "C (with WC) = 1 if the selected cog is running, 0 if it is free"
     timing: "2...9 clocks, +2 if result"
     usage_example: |
@@ -155,17 +153,20 @@ event_configuration:
       Attention was requested by another cog or other cogs"); and the INTERRUPTS
       event-source table. Event 15 is GETQX/GETQY-with-no-CORDIC-result, not attention.
       setup_for_event: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS.
-      trigger (a cog's own strobe): EF-099.
+      trigger (a cog's own strobe): EF-099, EF-125; interrupt does not clear the flag: EF-155.
     trigger: "An attention strobe sets this cog's ATN event flag; the strobe can come from another cog or, with this cog's own bit set in COGATN's D, from this cog itself"
-    
+
     setup_for_interrupt: |
-      ' Configure ATN to trigger interrupt
-      MOV     IJMP1, #atn_handler  ' Set ISR address
-      SETINT1 #14                  ' INT1 event source 14 = attention requested
-      
+      ' Configure ATN to trigger INT1
+      DAT     org
+      start   mov     ijmp1, #atn_handler     ' ISR address first
+              setint1 #14                     ' then INT1 on event 14 = attention
+      .main   jmp     #.main                  ' main code runs here
+
       atn_handler
-          ' Handle attention signal
-          RETI1
+              pollatn                         ' clear the flag (the branch does not)
+              ' handle the request
+              reti1
     
     setup_for_event: >-
       Attention is NOT one of the events SETSE1..4 can select. SETSEn selects LUT
@@ -175,67 +176,89 @@ event_configuration:
 
 programming_patterns:
   - pattern: "master_slave_coordination"
-    description: "Master COG coordinates slave COGs"
+    description: "Master COG starts workers, waits until each is running, then signals them"
     code: |
-      ' Master COG
-      master
-          ' Signal all slaves to start
-          COGATN  #%11111110      ' Signal COGs 1-7
-          
-          ' Do master work...
-          
-          ' Signal specific slave
-          COGATN  #%00000100      ' Signal COG 2 only
-      
-      ' Slave COG
-      slave
-          WAITATN                 ' Wait for start signal
-          ' Begin slave operation
-          
-      .loop
-          ' Do work...
-          POLLATN WC              ' Check for new command
-          IF_C    JMP #new_command
-          JMP     #.loop
-  
+      VAR
+        long ready[2]                      ' worker n sets ready[n] once running
+
+      PUB main() | i, id[2]
+        repeat i from 0 to 1
+          ready[i] := 0
+          id[i] := coginit(COGEXEC_NEW, @worker, @ready[i])
+          if id[i] < 0                     ' no free cog
+            return
+        repeat until ready[0] and ready[1] ' a strobe sent earlier would be lost
+        cogatn((1 << id[0]) | (1 << id[1]))  ' start both workers
+        waitms(1)
+        cogatn(1 << id[1])                 ' signal the second worker again
+
+      DAT     org
+      worker  wrlong  #1, ptra             ' running: PTRA = @ready[n]
+      .wait   waitatn
+              ' do one unit of work
+              jmp     #.wait
+
   - pattern: "producer_consumer_signaling"
-    description: "Producer signals consumer when data ready"
+    description: "Producer signals consumer when data is ready. Strobes merge, so the data carries the count: a ring with head and tail"
     code: |
-      ' Producer COG
-      producer
-          ' Produce data
-          WRLONG  data, buffer_ptr
-          ADD     buffer_ptr, #4
-          
-          ' Signal consumer
-          COGATN  consumer_mask   ' Signal consumer COG(s)
-      
-      ' Consumer COG
+      CON
+        COUNT = 16                         ' ring entries, a power of 2
+
+      VAR
+        long head, tail, ring[COUNT]
+
+      PUB main() | cons, n
+        head := 0
+        tail := 0
+        cons := coginit(COGEXEC_NEW, @consumer, @head)
+        if cons < 0
+          return
+        repeat n from 1 to 100
+          repeat while head - tail == COUNT  ' ring full
+          ring[head & (COUNT - 1)] := n
+          head++                             ' publish after the data is written
+          cogatn(1 << cons)
+
+      DAT     org
       consumer
-          WAITATN                 ' Wait for data signal
-          RDLONG  data, buffer_ptr
-          ADD     buffer_ptr, #4
-          ' Process data
-  
+      .check  rdlong  h, ptra              ' head
+              cmp     h, t    wz
+      if_z    waitatn                      ' empty: a strobe sent since .check is kept
+      if_z    jmp     #.check
+              mov     addr, t              ' hub address = PTRA + 8 + (t & 15) * 4
+              and     addr, #COUNT - 1
+              shl     addr, #2
+              add     addr, #8
+              add     addr, ptra
+              rdlong  x, addr
+              ' process x
+              add     t, #1
+              wrlong  t, ptra[1]           ' tail
+              jmp     #.check
+
+      t       long    0
+      h       res     1
+      addr    res     1
+      x       res     1
+
   - pattern: "interrupt_driven_attention"
-    description: "Handle attention via interrupt"
+    description: "Handle attention via interrupt. Started with PTRA = the mailbox address; the sender signals only after this cog is running"
     code: |
-      ' Setup attention interrupt
-              MOV     IJMP3, #atn_isr
-              SETINT3 #14             ' INT3 event source 14 = attention requested
-              
-      ' Main code continues normally
-      main_loop
-              ' Regular processing
-              JMP     #main_loop
-              
-      ' Attention handler
+      DAT     org
+      start   mov     ijmp3, #atn_isr      ' ISR address first
+              setint3 #14                  ' then INT3 on attention
+      .main   ' main work here: it must not use command or result
+              jmp     #.main
+
       atn_isr
-              ' High-priority attention handling
-              RDLONG  command, mailbox
-              ' Process command
-              WRLONG  result, mailbox+4
-              RETI3
+              pollatn                      ' clear the flag (the branch does not)
+              rdlong  command, ptra        ' long 0 of the mailbox
+              mov     result, command      ' process the command
+              wrlong  result, ptra[1]      ' long 1 of the mailbox
+              reti3                        ' restores C and Z
+
+      command res     1
+      result  res     1
 
   - pattern: "selective_multicast"
     description: "Signal specific group of COGs"
@@ -255,38 +278,33 @@ programming_patterns:
               ' or
               COGATN  #GROUP_B        ' Signal group B
               ' or
-              COGATN  #ALL_COGS       ' Broadcast
+              COGATN  #ALL_COGS       ' Broadcast (includes the sender)
 
 common_applications:
   - application: "task_dispatch"
     description: "Central dispatcher signals worker COGs"
     complexity: "intermediate"
     example: |
-      ' Dispatcher finds idle worker and assigns task
-      dispatcher
-          RDLONG  task, task_queue
-          COGATN  idle_worker_mask
-  
+      ' Dispatcher: publish the task first, then signal the worker.
+      ' worker_box = that worker's hub mailbox; worker_bit = 1 << its cog ID
+              wrlong  task, worker_box
+              cogatn  worker_bit
+
   - application: "barrier_synchronization"
-    description: "Multiple COGs reach synchronization barrier"
+    description: "Multiple COGs reach a synchronization point. Strobes from several cogs merge into one flag, so attention cannot count arrivals"
     complexity: "intermediate"
-    example: |
-      ' Each COG signals when reaching barrier
-      ' Waits for all others before proceeding
-  
+    example: "Each cog writes its own hub flag on arrival; one coordinator polls until all the flags are set, clears them, then releases the others with one COGATN."
+
   - application: "event_notification"
     description: "Notify COGs of system events"
     complexity: "beginner"
     example: |
-      ' Any COG can signal system event
-      COGATN  #%11111111      ' Notify all COGs
-  
+      COGATN  #%11111111      ' signal all eight cogs, this one included
+
   - application: "shutdown_coordination"
     description: "Coordinate orderly system shutdown"
     complexity: "advanced"
-    example: |
-      ' Master signals shutdown
-      ' Each COG acknowledges and cleans up
+    example: "The master signals shutdown with COGATN; each cog cleans up (LOCKRET the locks it allocated) and writes its own hub flag before stopping, and the master waits for all the flags."
 
 best_practices:
   - practice: "clear_after_check"
@@ -307,12 +325,13 @@ best_practices:
     rationale: "ATN for notification, mailbox for data"
 
 performance_characteristics:
-  signaling_latency: "COGATN takes 2 clocks. Not documented: the clocks from a COGATN to the receiving cog's flag being set"
-  
+  signaling_latency: "COGATN takes 2 clocks. A POLLATN starting 2 clocks after the COGATN's start sees the flag; one starting 1 clock after does not. Synchronize on the flag, not on a clock count"
+
   response_latency:
     polling: "Varies with polling frequency"
-    waiting: "2+ clocks (2 minimum, plus the wait for the event)"
-    interrupt: "Clock-count latency for ATN-triggered interrupt entry: not documented. The mechanism is documented (CALLD insertion into the pipeline); the timing is not."
+    waiting: "From the start of the COGATN to the start of the instruction after a WAITATN that was already waiting: 4 clocks"
+    interrupt: "A cog ISR's first instruction runs 8 to 9 clocks after the COGATN starts, while the main code runs 2-clock instructions"
+  source: "EF-204, EF-422"
   
   bandwidth_impact: "Zero hub bandwidth consumed"
   
@@ -330,8 +349,8 @@ comparison_to_alternatives:
     locks: "Mutual exclusion, heavier weight"
   
   vs_events:
-    attention: "Simple boolean flag per COG"
-    events: "Rich event types with parameters"
+    attention: "Event 14: one flag per cog, set by a COGATN"
+    events: "The other events are set by timers, pins, the FIFO, the streamer, locks, interrupts, lookup-RAM accesses and a CORDIC result read with none available (architecture/event_system.yaml)"
 
 limitations:
   - limitation: "single_bit_signal"
@@ -358,6 +377,18 @@ debugging_tips:
   - tip: "verify_cog_masks"
     description: "Test signal masks before deployment"
     importance: "Ensures correct COG targeting"
+
+aliases:
+  - "attention"
+  - "ATN"
+  - "cog signaling"
+
+related:
+  - "language/pasm2/cogatn.yaml"
+  - "language/pasm2/waitatn.yaml"
+  - "architecture/event_system.yaml"
+  - "architecture/interrupts.yaml"
+  - "architecture/locks.yaml"
 
 related_topics:
   - topic: "interrupts"

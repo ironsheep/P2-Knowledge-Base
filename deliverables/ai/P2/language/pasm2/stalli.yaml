@@ -7,13 +7,13 @@ description: >-
   STALLI is the complement of the ALLOWI instruction; critical blocks of code can be
   protected from interruption by beginning with STALLI and ending with ALLOWI. ALLOWI
   is the default mode on cog start. An interrupt branch cannot happen while STALLI is
-  executing or active. In cog execution, a TRGINT1 executed while STALLI is active is
-  held: the INT1 branch did not occur in the 16 instructions measured after the trigger,
-  and occurred once ALLOWI executed. Parallax's documents also
-  give TRGINT1, TRGINT2 and TRGINT3 as triggering regardless of STALLI mode; TRGINT2 and
-  TRGINT3 under STALLI have not been measured. The debug interrupt, a hidden interrupt with priority over
-  INT1, INT2 and INT3, is described as non-stallable. During normal program execution, GETBRK with WCZ returns
-  C = 1 and D[1] = 1 if the cog is in STALLI mode, or 0 if in ALLOWI mode.
+  executing or active: an event that arrives then stays pending and branches after
+  ALLOWI. A TRGINT1 executed under STALLI is held in the same way. Do not rely on
+  STALLI either way for TRGINT2 and TRGINT3: execute ALLOWI before relying on the ISR
+  having run, and do not rely on STALLI to stop it. The debug interrupt, a hidden
+  interrupt with priority over INT1, INT2 and INT3, is not stalled. During normal
+  program execution, GETBRK with WCZ returns C = 1 and D[1] = 1 if the cog is in
+  STALLI mode, or 0 if in ALLOWI mode.
 result: Interrupt branches are stalled until ALLOWI executes.
 flags_affected:
   C: No effect

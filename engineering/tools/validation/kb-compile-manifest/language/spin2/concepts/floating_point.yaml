@@ -32,11 +32,11 @@ blocks:
     fp: "e1abd9628a283861"
     compile: program
   - at: anti_patterns.float_equality.correct
-    fp: "12793a92ebf8c0d6"
+    fp: "1890975835329c5b"
     compile: fragment
     wrap: spin2-top
   - at: anti_patterns.accumulating_errors.wrong
-    fp: "360205ebeed2277f"
+    fp: "9611b61b935b6068"
     compile: fragment
     wrap: spin2-method
     assumes: [sum, i, count, samples]
@@ -46,7 +46,7 @@ blocks:
     wrap: spin2-method
     assumes: [i, sum]
   - at: anti_patterns.float_in_tight_loops.correct
-    fp: "5fd8c92dc7760c74"
+    fp: "72784a52b9f40640"
     compile: fragment
     wrap: spin2-method
     assumes: [i, int_sum, sum]

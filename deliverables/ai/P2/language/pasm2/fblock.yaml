@@ -16,7 +16,7 @@ notes:
 - "FBLOCK sets the start address and 64-byte block count taken when the current blocks are fully read or written, in place of wrapping back to the prior start address and reloading the prior block count."
 - "FBLOCK can be executed after RDFAST, after WRFAST, or after a FIFO block wrap event."
 - "D and S layout: D[13:0] = %00_0000_0000_0000 for limited reading or writing (no wrap) or %BB_BBBB_BBBB_BBBB for a wrapping block count; S[19:0] = start address, with S[1:0] = %00 when wrapping."
-- "FBLOCK never waits and always takes 2 clocks."
+- "FBLOCK never waits and always takes 2 clocks. It cannot be used during hub execution, where the FIFO is in use."
 flags_affected:
   C: No effect
   Z: No effect
@@ -25,3 +25,6 @@ documentation_level: enhanced
 last_updated: '2025-09-19T16:04:17.403820'
 category: Hub FIFO
 oneliner: Set the next FIFO block for when the current block wraps
+related:
+  - language/pasm2/rdfast.yaml
+  - language/pasm2/wrfast.yaml

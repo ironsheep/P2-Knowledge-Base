@@ -1,7 +1,5 @@
 pattern_id: "robotics"
 category: "domain_patterns"
-usage_frequency: "12.3%"
-file_count: 90
 
 selection_criteria:
   use_when:
@@ -31,6 +29,8 @@ structural_signature:
     - "Obstacle avoidance logic"
 
 implementation_template: |
+  ' Skeleton, not a complete program: supply the child objects, the STATE_*,
+  ' LEFT/RIGHT and tuning constants, and the methods it calls but does not define.
   OBJ
     motors       : "motor_controller"
     encoders     : "encoder_reader"
@@ -76,6 +76,8 @@ implementation_template: |
     ' Simple proportional control
     if distance_error < POSITION_TOLERANCE
       robot_state := STATE_IDLE
+      motor_speeds[LEFT] := 0     ' or apply_motor_commands() re-applies the old speeds
+      motor_speeds[RIGHT] := 0
       stop_all_motors()
     else
       ' Calculate motor speeds for differential drive
@@ -100,3 +102,4 @@ implementation_template: |
 
 see_also:
   - "End-to-end worked derivation of a robot from first contact to cog map (this domain's reasoning, fully worked): p2kbArchWorkedDerivationRobotDog"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, OBJ, VAR, PUB|PRI methods, REPEAT, CASE, Built-In Methods (WAITMS)"

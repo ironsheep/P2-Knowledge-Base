@@ -58,3 +58,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
     assumes: [temp]
+  - at: execution_model.summary
+    fp: "3d74f089824e2f49"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

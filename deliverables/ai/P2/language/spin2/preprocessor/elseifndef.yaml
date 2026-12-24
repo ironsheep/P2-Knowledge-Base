@@ -6,7 +6,7 @@ minimum_version: "v48"
 
 description: |
   Provides an else-if branch in a conditional compilation block that is compiled 
-  when the preceding condition was false AND the specified symbol is NOT defined.
+  when all preceding conditions were false AND the specified symbol is NOT defined.
   This is the inverse of #ELSEIFDEF. Useful for testing absence of symbols in 
   chained conditionals.
   Available in PNut/pnut-ts v48 and later compilers. No version directive required.
@@ -16,7 +16,7 @@ syntax:
     #IFDEF symbol1
         ' code for symbol1
     #ELSEIFNDEF symbol2
-        ' code when symbol1 defined AND symbol2 NOT defined
+        ' code when symbol1 NOT defined AND symbol2 NOT defined
     #ENDIF
   mixed: |
     #IFDEF symbol1
@@ -62,15 +62,14 @@ examples:
       #ENDIF
       
       #IFDEF CONFIG_ERROR
-      CONFIG_ERROR_CHECK_SETTINGS
-          ' deliberate compile error: this name is not defined anywhere
+      CON CONFIG_CHECK = SETTINGS_INCOMPLETE   ' undefined name: the build stops here
       #ENDIF
     description: "Configuration validation logic"
     
   - code: |
       ' Fallback chain with absence tests
-      #IFDEF CUSTOM_CLOCK_FREQ
-      CON _clkfreq = CUSTOM_CLOCK_FREQ
+      #IFDEF SLOW_TEST_CLOCK
+      CON _clkfreq = 10_000_000     ' Slow clock for bring-up
       #ELSEIFNDEF LOW_POWER_MODE
       CON _clkfreq = 200_000_000    ' Full speed default
       #ELSE
@@ -81,13 +80,13 @@ examples:
   - code: |
       ' Mixed #ELSEIFDEF and #ELSEIFNDEF
       #IFDEF BOARD_TYPE_A
-          #DEFINE PIN_COUNT  64
+      CON PIN_COUNT = 64
       #ELSEIFDEF BOARD_TYPE_B
-          #DEFINE PIN_COUNT  48
+      CON PIN_COUNT = 48
       #ELSEIFNDEF MINIMAL_PINS
-          #DEFINE PIN_COUNT  32       ' Standard if not minimal
+      CON PIN_COUNT = 32            ' Standard if not minimal
       #ELSE
-          #DEFINE PIN_COUNT  16       ' Minimal pin count
+      CON PIN_COUNT = 16            ' Minimal pin count
       #ENDIF
     description: "Mixed presence and absence tests"
 
@@ -100,17 +99,21 @@ notes:
   - "Can be mixed with #ELSEIFDEF in the same chain"
   - "Tests for absence of symbol (inverse of #ELSEIFDEF)"
   - "Only the first matching branch is compiled"
+  - "To stop the build on a bad configuration without #ERROR, use an undefined name in a CON expression, as the validation example does (pnut-ts: 'Undefined symbol'). A bare undefined name on its own line is not enough, because in a CON section it declares a constant"
 
 related:
-  - ifdef
-  - ifndef
-  - elseifdef
-  - else
-  - endif
+  - language/spin2/preprocessor/ifdef.yaml
+  - language/spin2/preprocessor/ifndef.yaml
+  - language/spin2/preprocessor/elseifdef.yaml
+  - language/spin2/preprocessor/else.yaml
+  - language/spin2/preprocessor/endif.yaml
+  - language/spin2/preprocessor/error.yaml
 
 see_also:
   - "Preprocessor system"
   - "Conditional compilation"
   - "Symbol absence testing"
+
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives); CP-065 and the PNut-TS v1.55.13 Preprocessor page (order of branches, Undefined symbol)"
 
 oneliner: "Else-if branch when preprocessor symbol is NOT defined (v48+)"

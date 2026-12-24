@@ -10,10 +10,12 @@ timing:
   cycles: 2
   type: fixed
 description: >-
-  Trigger INT1. In cog execution with STALLI active, TRGINT1 is held: the INT1 branch
-  did not occur in the 16 instructions measured after the trigger, and occurred once
-  ALLOWI executed. Parallax's documents also give: Trigger INT1, regardless of STALLI
-  mode.
+  Trigger INT1 from software. The INT1 ISR runs at the address in IJMP1, even when
+  the INT1 source is off (SETINT1 #0). With STALLI active, TRGINT1 does not branch
+  until ALLOWI.
+notes:
+- "Set IJMP1 to the ISR before TRGINT1."
+- "In main code the next instruction runs before the ISR starts: do not expect the ISR at the very next instruction."
 flags_affected:
   C: No effect
   Z: No effect
@@ -22,6 +24,7 @@ sources:
   - "P2 hardware verification, EF-112 (one board, cog execution; ISR entered via IJMP1 with SETINT1 #0; no trigger counts 0 and TRGINT1 under ALLOWI counts 1; after STALLI then TRGINT1 no branch during the 16 NOPs that followed, and the branch occurred after ALLOWI; GETBRK D[1] read 1 under STALLI, 0 under ALLOWI)"
   - "P2 Instructions v35 - Rev B/C Silicon, row 304 (Trigger INT1, regardless of STALLI mode)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Interrupt Instructions, p.44 (Trigger INT1, regardless of STALLI mode)"
+  - "One more instruction runs before the ISR: P2 hardware verification, EF-153"
 documentation_level: enhanced
 syntax_variants:
 - TRGINT1

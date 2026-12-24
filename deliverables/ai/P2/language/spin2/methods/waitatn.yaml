@@ -37,15 +37,20 @@ notes:
   - "ATN flag is cleared after WAITATN returns"
   - "COGATN sends the signal, from another cog or from this cog itself"
   - "Each cog has its own ATN flag"
-  - "More efficient than polling shared variables"
+  - "A strobe sent before this cog started is lost: the flag is cleared when a cog starts"
+  - "WAITATN does not yield to other tasks: in a multi-task cog, loop on POLLATN() and TASKNEXT() instead"
   - "Use POLLATN for non-blocking check"
 timing:
   description: "Waits until ATN signal received"
   cycles: "Variable based on when signal arrives"
+sources:
+  - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2: waitatn_ / pollatn wc, loop until C, no task switch)"
+  - "flag cleared at cog start: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Events"
 related:
-  - COGATN
-  - POLLATN
-  - COGID
+  - language/spin2/methods/cogatn.yaml
+  - language/spin2/methods/pollatn.yaml
+  - language/spin2/methods/cogid.yaml
+  - language/spin2/methods/tasknext.yaml
 see_also:
   - "Cog communication"
   - "Inter-cog signaling"

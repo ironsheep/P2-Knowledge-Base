@@ -22,8 +22,7 @@ fundamental_concept: |
   2. Conditionally update C and Z flags (WC, WZ, WCZ suffixes), on the instructions that list a flag effect (DJNZ, RETI and NOP take none)
   These are independent features - you can use either, both, or neither.
 
-  P2 can conditionally execute almost any instruction in place
-  (NOP, the all-zero word, cannot carry a condition or _RET_).
+  NOP, the all-zero word, cannot carry a condition or _RET_.
   When an instruction's condition evaluates to false, the instruction still takes
   2 clock cycles but affects no flags or registers.
 
@@ -199,14 +198,17 @@ ret_prefix_rule:
     executes. A return is then performed if that instruction did not branch:
     the return pops stack[19:0] into PC, with no C/Z context restore.
     If the instruction did branch, the branch stands and no return happens.
+    '_RET_ PUSH #M' and '_RET_ POP D' move the stack once, by the PUSH or POP
+    alone: both return to the instruction after the CALL; after the PUSH the
+    stack holds M, then the return address, then the older entries; the POP
+    writes the return address to D and leaves the stack one level lower.
   on_branching_instructions: |
     '_RET_ CALL #target' assembles, with EEEE=%0000 in the instruction word, and
     the CALL pushes the address of the next instruction and jumps, as a plain
-    'CALL #target' does. In a test of a bytecode handler ending in '_RET_ CALL',
-    the callee returned to the instruction after the '_RET_ CALL', and the code
-    placed there executed. Which instruction that is depends on where the
-    assembler placed it. The same applies to JMP and the other branching
-    instructions.
+    'CALL #target' does. The callee returns to the instruction after the
+    '_RET_ CALL', and the code placed there executes; which instruction that is
+    depends on where the assembler placed it. The same applies to JMP and the
+    other branching instructions.
   call_then_return_forms: |
     ' _RET_ CALL: the helper returns to the next instruction
             _RET_   CALL    #helper
@@ -218,6 +220,7 @@ ret_prefix_rule:
     - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Conditions ( IF_x ), p.68: _RET_ %0000 always; execute instruction then return if no branch; no context restore"
     - "P2 Instructions v35 - Rev B/C Silicon, row 410 (encoding 0000 ------- --- --------- ---------, stack effect Pop): Execute <inst> always and return if no branch. If <inst> is not branching then return by popping stack[19:0] into PC."
     - "Corroborated on real P2 silicon 2026-08-14 (EF-058): a handler ending in _RET_ CALL fell through into the following handler, which executed in full."
+    - "_RET_ PUSH and _RET_ POP: EF-387"
 
 special_patterns:
   return_conditions:
@@ -251,9 +254,10 @@ special_patterns:
       ' continue...
 
     conditional_form: |
-      ' Conditional JMP in place
-      TESTB   flags, #READY_BIT WC    ' READY_BIT is a bit number
-      IF_NC   JMP #$-1        ' Loop back to the TESTB above
+      ' Conditional JMP in place. Something else (an interrupt service
+      ' routine) must set the bit, or the loop never ends
+      .wait   TESTB   flags, #READY_BIT WC    ' READY_BIT is a bit number
+      IF_NC   JMP #.wait      ' Loop back to the TESTB above
       ' continue when ready
 
 timing_rule: "An instruction whose condition is false still takes 2 clock cycles and affects no flags or registers."
@@ -270,10 +274,10 @@ common_mistakes:
   - mistake: "Assuming IF_LT/IF_LE perform signed comparisons"
     wrong: |
       CMP  x, y WCZ      ' UNSIGNED compare
-      IF_LT ...          ' IF_LT is valid (alias of IF_C) but this tests UNSIGNED below
+      IF_LT MOV y, x     ' IF_LT is valid (alias of IF_C) but this tests UNSIGNED below
     right: |
       CMPS x, y WCZ      ' SIGNED compare
-      IF_C ...           ' Now correct for signed less-than
+      IF_C MOV y, x      ' Now correct for signed less-than
     explanation: "IF_LT is a valid alias of IF_C (%1100, unsigned below) and IF_LE aliases IF_C_OR_Z (%1110, unsigned below-or-equal). They are NOT invalid names -- but they test the unsigned condition. For signed comparisons, generate the flags with CMPS/CMPSX first."
   
   - mistake: "Forgetting WC/WZ on compare"
@@ -281,27 +285,19 @@ common_mistakes:
     right: "CMP x, y WCZ      ' Updates both flags"
     explanation: "Compare without WC/WZ doesn't update flags"
   
-  - mistake: "Wrong condition after CMP"
-    wrong: |
-      CMP  x, y WC     ' Unsigned compare
-      IF_C  ' x < y    ' OK for unsigned
-    right: |
-      CMPS x, y WC     ' Signed compare needed
-      IF_C  ' x < y    ' Now correct for signed
-  
   - mistake: "Overwriting flags accidentally"
     wrong: |
       CMP x, y WZ
       ADD temp, #1 WZ  ' Overwrites Z!
-      IF_Z  ...        ' Wrong Z flag!
+      IF_Z MOV x, #0   ' Wrong Z flag!
     right: |
       CMP x, y WZ
       ADD temp, #1     ' Don't update flags
-      IF_Z  ...        ' Correct Z flag
+      IF_Z MOV x, #0   ' Correct Z flag
 
 related_concepts:
   - "language/pasm2/modcz.yaml"
-  - "CMP"
-  - "TEST"
-  - "p2kbPasm2SpecialRegisters"
-  - "p2kbPasm2CogHubExecution"
+  - "language/pasm2/cmp.yaml"
+  - "language/pasm2/test.yaml"
+  - "language/pasm2/concepts/special_registers.yaml"
+  - "language/pasm2/concepts/cog_hub_execution.yaml"

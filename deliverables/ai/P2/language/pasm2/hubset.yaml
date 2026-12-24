@@ -46,7 +46,7 @@ operand_modes:
       d_format: "%1DDD_DDDD_DDDD_DDDD_DDDD_DDDD_DDDD_DDDD"
       effect: "Seed Xoroshiro128** PRNG with D"
       detail: "D[31]=1 selects this mode. See prng_seeding."
-  unassigned: "Not documented: D[31:28] values %0011, %0101, %0110 and %0111."
+  unassigned: "D[31:28] = %0011, %0101, %0110 and %0111: do not write these. Use only the five selections above."
 
 prng_seeding:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Seeding the Xoroshiro128** PRNG; P2 Hardware Manual, the Pseudo-Random Number Generator seeding section"
@@ -70,7 +70,7 @@ clock_configuration:
       range: "0-63 (actual divider 1-64)"
     d17_8:
       name: "Multiplier (MULT)"
-      description: "PLL VCO multiplier - 1 (10 bits)"
+      description: "PLL VCO multiplier - 1 (10 bits). Keep the VCO frequency (XI / input divider x multiplier) within 100 MHz to 200 MHz; for overclocking, the PLL can be pushed to 350 MHz using %PPPP = %1111"
       range: "0-1023 (actual multiplier 1-1024)"
     d7_4:
       name: "Post Divider (PPPP)"
@@ -78,6 +78,7 @@ clock_configuration:
       source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator"
     d3_2:
       name: "Crystal Config (CC)"
+      crystal: "XI/XO drive a 10 MHz to 20 MHz crystal; XI alone can take an external clock"
       source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the %CC table)"
       values:
         0b00: "XI ignored, XO floats; XI/XO impedance Hi-Z; loading caps OFF"
@@ -94,7 +95,7 @@ clock_configuration:
         0b11: "PLL output; CC != %00 and E=1"
 
 safe_clock_switching:
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the %SS table: allow 10ms for crystal+PLL, 5ms for the crystal; the four-step PLL example for 148.5 MHz from a 20 MHz crystal; the deglitching paragraph: select mode %00 or %01 while waiting for the crystal and/or PLL to settle, before switching over to either); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, System Clock, pp.18-19 (the same table, example and paragraph)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the %SS table: allow 10ms for crystal+PLL, 5ms for the crystal; the four-step PLL example for 148.5 MHz from a 20 MHz crystal; the deglitching paragraph: select mode %00 or %01 while waiting for the crystal and/or PLL to settle, before switching over to either); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, System Clock, pp.18-19 (the same table, example and paragraph) and AC Characteristics (RCFAST 20 / 24 / 30 MHz), p.48"
   description: |
     The %SS selector must select %00 (RCFAST) or %01 (RCSLOW) while the crystal
     and/or PLL settle into operation, before switching over to either XI or the
@@ -102,14 +103,23 @@ safe_clock_switching:
     1. Select RCFAST (%SS = %00), here with HUBSET #$F0.
     2. Enable the crystal (%CC != %00) and the PLL (E = 1), with the PLL
        divider, multiplier and post-divider fields, while %SS stays %00.
-    3. Wait ~10ms for the crystal+PLL to stabilize, still on RCFAST.
+    3. Wait at least 10ms for the crystal+PLL to stabilize, still on RCFAST. RCFAST
+       can run at up to 30 MHz, so count the wait at 30 MHz.
     4. Switch %SS to %11 (PLL) with the same other fields.
     Switching to the crystal alone follows steps 2 to 4 with E = 0, a ~5ms wait,
-    and a last step that sets %SS to %10 (XI) instead of %11. Switching away from the PLL has its own rule: see
-    architecture/clock_system.yaml (clock_switching).
+    and a last step that sets %SS to %10 (XI) instead of %11.
+  leaving_the_pll: >-
+    If the chip is running from the PLL (%SS = %11 with %CC other than %00), first write
+    the current clock mode with only %SS changed to %00 (RCFAST), keeping %PPPP and %CC,
+    then make any other change. Switching away from the PLL incorrectly with %PPPP = %1111
+    can glitch the clock and hang the chip until a reset. In a Spin2 program use CLKSET(),
+    which changes the mode safely and updates clkmode and clkfreq. In a PASM-only program
+    that first write is HUBSET ##clkmode_ & !3, and it is right only while the running mode
+    is still clkmode_; after any other clock change, write your running mode value with
+    %SS = %00 instead.
   sequence:
     step_1:
-      description: "Select RCFAST, with %PPPP = %1111"
+      description: "Select RCFAST, with %PPPP = %1111. Use this only when not running from the PLL; see leaving_the_pll"
       code: |
         HUBSET  #$F0                                ' set 20 MHz+ (RCFAST) mode
     step_2:
@@ -119,7 +129,7 @@ safe_clock_switching:
     step_3:
       description: "Wait for the crystal+PLL to stabilize, still on RCFAST"
       code: |
-        WAITX   ##20_000_000/100                    ' wait ~10ms for crystal+PLL to stabilize
+        WAITX   ##30_000_000/100                    ' 300_000 RCFAST clocks (20-30 MHz): 10-15ms for crystal+PLL
     step_4:
       description: "Switch to the PLL"
       code: |
@@ -127,7 +137,7 @@ safe_clock_switching:
 
 examples:
   enable_crystal:
-    description: "Enable 20 MHz crystal oscillator (the low nibble is %CC_SS). The wait runs on RCFAST (20 MHz min, 24 MHz typical, 30 MHz max), so its length in clocks is set for the fastest RCFAST: 200_000 clocks are at least 6.7ms, more than the 5ms the crystal needs, where 100_000 clocks (##20_000_000/200) would be about 4.2ms at 24 MHz. Parallax's documents also give WAITX ##20_000_000/200 for this wait, which is 5ms only at the 20 MHz RCFAST minimum."
+    description: "Enable 20 MHz crystal oscillator, starting from RCFAST (the low nibble is %CC_SS). The wait runs on RCFAST (20 MHz min, 24 MHz typical, 30 MHz max), so size it for the fastest: 200_000 clocks are at least 6.7ms, more than the 5ms the crystal needs; 100_000 clocks (##20_000_000/200) would be only 3.3ms to 5ms."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (the %SS table: allow 5ms for the crystal); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics (RCFAST 20 / 24 / 30 MHz), p.48; Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the external-clock sequence with WAITX ##20_000_000/100, given for the crystal-only mode too); P2 Instructions v35 Rev B/C Silicon, WAITX row (2 + D clocks); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), the HDMI example (waitx ##20_000_000 / 200, 'allow crystal+PLL 5ms')"
     code: |
       HUBSET  ##%10_00              ' CC=%10 (15pF caps), SS=%00 stay on RCFAST
@@ -135,7 +145,7 @@ examples:
       HUBSET  ##%10_10              ' SS=%10 switch to crystal (XI source)
 
   pll_200mhz:
-    description: "Configure PLL for 200 MHz from 20 MHz crystal (fields %E_DDDDDD_MMMMMMMMMM_PPPP_CC_SS). HUBSET #$F0 writes %PPPP = %1111, %CC = %00 and %SS = %00, so it does not keep the %CC setting. Parallax's documents also give, for leaving the PLL, switching to RC while keeping %PPPP and %CC: see architecture/clock_system.yaml (hubset_configuration.cross_source_conflict)."
+    description: "Configure PLL for 200 MHz from 20 MHz crystal (fields %E_DDDDDD_MMMMMMMMMM_PPPP_CC_SS). Start from RCFAST or RCSLOW: HUBSET #$F0 writes %CC = %00, so if the chip is on the PLL now, follow leaving_the_pll first."
     code: |
       ' Step 1: RCFAST (SS=%00) with PPPP=%1111
       HUBSET  #$F0
@@ -143,7 +153,7 @@ examples:
       ' Step 2: PLL on, crystal on (CC=%10, 15pF), stay on RCFAST (SS=%00)
       '   DDDDDD=0 (/1), MMMMMMMMMM=9 (x10) -> VCO 200 MHz, PPPP=%1111 -> VCO/1
       HUBSET  ##%1_000000_0000001001_1111_10_00
-      WAITX   ##20_000_000/100      ' Wait 10ms for crystal+PLL
+      WAITX   ##30_000_000/100      ' 300_000 RCFAST clocks (20-30 MHz): 10-15ms for crystal+PLL
 
       ' Step 3: Switch to PLL (SS=%11)
       HUBSET  ##%1_000000_0000001001_1111_10_11  ' Same config, source=PLL
@@ -164,7 +174,7 @@ examples:
 flags_affected:
   C: No effect
   Z: No effect
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB (Configuration; Configuring the Clock Generator; Write-Protecting the Last 16KB of Hub RAM and Enabling Debug Interrupts; Seeding the Xoroshiro128** PRNG; Rebooting the Chip)"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (CLKSET; safe transition); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB (Configuration; Configuring the Clock Generator; Write-Protecting the Last 16KB of Hub RAM and Enabling Debug Interrupts; Seeding the Xoroshiro128** PRNG; Rebooting the Chip)"
 documentation_level: enhanced
 syntax_variants:
 - HUBSET {#}D

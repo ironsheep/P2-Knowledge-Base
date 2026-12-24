@@ -1,6 +1,6 @@
 title: Spin2 Documentation Comments
 id: vscode-pnut-documentation-style
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Comments; CP-009 (the known issue)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Comments"
 
 summary: >-
   Spin2 has two documentation-comment forms, a double apostrophe and double braces,
@@ -9,13 +9,8 @@ summary: >-
   does not.
 
 description: |
-  The Spin2 language documentation lists the comment forms below. It states that the text of
-  the two documentation forms goes into the documentation file, and nothing more about them:
-  it does not say where in a method or block a documentation comment is placed, which
-  comment forms an editor shows as hover text or as an outline label, or what tags a
-  documentation comment may carry. This page therefore states none of those. For the wording
-  and layout two community objects use, see
-  language/spin2/conventions/spin2-formatting-standards.yaml.
+  Text in the two documentation forms goes into the documentation file. For layout
+  conventions see language/spin2/conventions/spin2-formatting-standards.yaml.
 
 aliases:
   - spin2_docs_vscode
@@ -49,7 +44,9 @@ comment_forms:
     - form: "... comment here"
       kind: "line continuation"
       meaning: "Initiated by three periods; the rest of the line is ignored and parsing continues on the next line, as if no end-of-line was encountered."
-      example: "z := 100 ... comment here * x"
+      example: |-
+        z := 100 ... comment here
+          * x          ' continues the line above: z := 100 * x
   distinction: "One apostrophe is a comment; two apostrophes are a documentation comment. One brace pair is a comment; two brace pairs are a documentation comment."
 
 examples:
@@ -70,9 +67,6 @@ examples:
 
         result := speed {inner comment} * 2 ...
           + MIN_SPEED
-
-known_issues:
-  - "pnut-ts rejects a double-brace documentation comment placed between two terms of an expression (result := result {{x}} + 1 fails with 'Expected end of line (m281)'), while the same comment after a complete statement, and a single-brace comment between the same terms, compile."
 
 related:
   - language/spin2/conventions/spin2-formatting-standards.yaml

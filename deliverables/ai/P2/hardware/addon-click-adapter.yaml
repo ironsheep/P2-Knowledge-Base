@@ -39,33 +39,25 @@ pin_group:
     offsets 8..15. base_pin is the first pin of that 16-pin block.
   total_pins_used: 12
   base_pin_options: [0, 16, 32, 48]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header silkscreen: P0-P7 beside P8-P15, P16-P23 beside P24-P31, P32-P39 beside P40-P47, P48-P55 beside P56-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_caution: 'base_pin 48 spans P48-P63 and so takes in the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, board photograph, p.1 (edge-header silkscreen: P0-P7 beside P8-P15, P16-P23 beside P24-P31, P32-P39 beside P40-P47, P48-P55 beside P56-P63); 11. I/O Pin Breakout Edge Headers, p.9 (groups of eight); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+  edge_hosts_caution: "With a P2-EC32MB module in a carrier, do not use base_pin 32 or 48: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has header pairs for base_pin 0 and 16 only."
+  p56_p63_caution: "base_pin 48 takes in P56-P63. On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB. At base_pin 48 the SPI pins CS, SCK, MISO and MOSI are on P56, P57, P58 and P59."
   base_pin_note: >-
     The P2 Eval Board's eight edge headers sit in four side-by-side pairs, P0-P15,
     P16-P31, P32-P47 and P48-P63, so a 16-pin board mounts on one pair: base_pin
-    0, 16, 32 or 48. Offsets +12..+15
-    are drawn as no-connects on the adapter -- they reach no mikroBUS signal. This
-    is what the catalog counts as "4 spare I/Os" (16 positions occupied, 12 used).
-    The sheet does NOT show a pass-through, so do not assume those four P2 pins are
-    reachable while the adapter is seated.
+    0, 16, 32 or 48. Offsets +12..+15 are no-connects on the adapter: they reach
+    no mikroBUS signal. Do not count on reaching those four P2 pins while the
+    adapter is seated.
 
-# Signal names as drawn on the 64008 Rev A schematic. "mikrobus_pin" is the
-# MikroElektronika standard socket numbering, supplied for cross-reference; it is
-# not printed on the Parallax sheet.
-#
-# DIRECTION PROVENANCE: the `direction` values below come from the mikroBUS ROLE
-# convention, NOT from the Parallax sheet. The sheet's arrows are net-label
-# pointers (J102's point left because its labels are on the left, J103's point
-# right for the same reason) and carry no signal-direction information. On a
-# passive adapter direction is a property of the Click module anyway, so treat
-# these as the conventional role and confirm against the module's datasheet.
-# The two UART lines are deliberately `na` -- see uart_direction_caveat.
+# "mikrobus_pin" is the MikroElektronika standard socket numbering.
+# `direction` is the usual mikroBUS role of the line, seen from the P2. On a passive
+# adapter the Click module decides it: confirm against the module's datasheet.
+# For the two UART lines (`na`), see uart_direction_caveat.
 signal_map:
   - {offset: 0,  signal: "SDA (I2C data)",        mikrobus_pin: 11, direction: bidir, notes: "Header A."}
   - {offset: 1,  signal: "SCL (I2C clock)",       mikrobus_pin: 12, direction: bidir, notes: "Header A."}
-  - {offset: 2,  signal: "TX (UART)",             mikrobus_pin: 13, direction: na,    notes: "Header A. Direction semantics not settled by the schematic -- see uart_direction_caveat."}
-  - {offset: 3,  signal: "RX (UART)",             mikrobus_pin: 14, direction: na,    notes: "Header A. Direction semantics not settled by the schematic -- see uart_direction_caveat."}
+  - {offset: 2,  signal: "TX (UART)",             mikrobus_pin: 13, direction: na,    notes: "Header A. Check the direction first: see uart_direction_caveat."}
+  - {offset: 3,  signal: "RX (UART)",             mikrobus_pin: 14, direction: na,    notes: "Header A. Check the direction first: see uart_direction_caveat."}
   - {offset: 4,  signal: "INT (interrupt)",       mikrobus_pin: 15, direction: in,    notes: "Header A. Module-driven."}
   - {offset: 5,  signal: "PWM",                   mikrobus_pin: 16, direction: out,   notes: "Header A."}
   - {offset: 6,  signal: "AN (analog)",           mikrobus_pin: 1,  direction: in,    notes: "Header A."}
@@ -74,10 +66,10 @@ signal_map:
   - {offset: 9,  signal: "SCK (SPI clock)",       mikrobus_pin: 4,  direction: out,   notes: "Header B."}
   - {offset: 10, signal: "MISO (SPI data in)",    mikrobus_pin: 5,  direction: in,    notes: "Header B."}
   - {offset: 11, signal: "MOSI (SPI data out)",   mikrobus_pin: 6,  direction: out,   notes: "Header B."}
-  - {offset: 12, signal: "Not Connected",         direction: na, notes: "Spare -- schematic marks J101 pin 7 no-connect."}
-  - {offset: 13, signal: "Not Connected",         direction: na, notes: "Spare -- schematic marks J101 pin 8 no-connect."}
-  - {offset: 14, signal: "Not Connected",         direction: na, notes: "Spare -- schematic marks J101 pin 9 no-connect."}
-  - {offset: 15, signal: "Not Connected",         direction: na, notes: "Spare -- schematic marks J101 pin 10 no-connect."}
+  - {offset: 12, signal: "Not Connected",         direction: na, notes: "Spare."}
+  - {offset: 13, signal: "Not Connected",         direction: na, notes: "Spare."}
+  - {offset: 14, signal: "Not Connected",         direction: na, notes: "Spare."}
+  - {offset: 15, signal: "Not Connected",         direction: na, notes: "Spare."}
 
 interface: multi_protocol
 
@@ -85,38 +77,33 @@ header_split:
   source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (connectors J100/J101 vs J102/J103)"
   fact: >-
     The four SPI signals (CS +8, SCK +9, MISO +10, MOSI +11) all land on header B;
-    every other mikroBUS signal lands on header A. The schematic establishes the
-    split by rail naming: J100 carries 5V_A / VIO_3V3_A, J101 carries 5V_B /
-    VIO_3V3_B.
+    every other mikroBUS signal lands on header A.
   consequence: >-
     On hosts where each accessory header maps to its own pin-power group, the Click
     socket straddles two groups, and the SPI bus sits entirely in the second one.
 
 power:
-  source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (J102 pin 2 and J103 pin 2)"
-  mikrobus_3v3: "Fed from VIO_3V3_A -- header A's 3.3 V rail."
-  mikrobus_5v: "Fed from 5V_A -- header A's 5 V rail."
+  source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (J102 pin 2 and J103 pin 2); host 5V switching: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 5. Power Header, p.5; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5; 300 mA per group: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications, p.2, and P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; signal_level: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Recommend and Absolute Maximum Ratings, p.11"
+  signal_level: "The signals go straight to P2 pins (3.3 V, 3.6 V maximum): do not fit a Click module whose outputs swing to 5 V."
+  mikrobus_3v3: "Fed from header A's 3.3 V VIO pin (offsets 0-7), which gives up to 300 mA, shared with the eight I/O pins of that group. Check the Click module's 3.3 V current against that limit."
+  mikrobus_5v: "Fed from header A's 5 V pin."
+  mikrobus_5v_condition: "Header A's 5 V pin is live only when the host supplies it. On the P2 Eval Board, move the ACC HDR jumper across both pins (shipped off); on the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON; on the P2 Edge Breakout Board (#64029), keep the HDR 5V ON jumper fitted; on the P2 Edge Mini Breakout (#64019), it is live whenever the board is powered. A Click module that needs 5 V is unpowered otherwise."
   ground: "Vss, common to both headers and both mikroBUS rows."
-  not_established: >-
-    The sheet draws no connection from 5V_B / VIO_3V3_B (present on header B) to the
-    mikroBUS socket, and does not show whether the _A and _B rails are commoned.
 
 orientation:
   source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (note printed on the sheet)"
   note: >-
-    "If this adapter is plugged into the P2-EVAL top edge, then P2 MISO/MOSI are
-    aligned with the mikroBUS MISO/MOSI" -- the note printed on the schematic sheet.
+    If this adapter is plugged into the P2-EVAL top edge, then P2 MISO/MOSI are
+    aligned with the mikroBUS MISO/MOSI.
 
 uart_direction_caveat:
-  source: "Absence established by reading the P2 mikroBUS Adapter Part Number 64008, Revision A, schematic, which names the UART nets but does not say whose transmit they are"
+  source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (the UART nets: TX to IO+2, RX to IO+3; the sheet does not say whose transmit they are)"
   caveat: >-
-    The schematic gives UART net NAMES only (TX -> IO+2, RX -> IO+3). Whether "TX"
-    denotes the P2's transmit or the Click module's transmit is NOT settled by any
-    Parallax source held in this repo; the MikroElektronika mikroBUS standard is the
-    authority for that and is not held here. Driver code in the field crosses them
-    (P2 RX <- offset +2, P2 TX -> offset +3), but that is a peer derivation, not an
-    authority. Verify against the specific Click module's datasheet before wiring a
-    UART Click.
+    The net names TX (offset +2, mikroBUS pin 13) and RX (offset +3, mikroBUS pin
+    14) do not say which end transmits. Before you assign the P2 pins, find in the
+    Click module's datasheet which of the two mikroBUS pins the module drives: that
+    offset is the P2's receive pin, and the other is its transmit pin. Two outputs
+    on one line fight each other.
 
 specifications:
   requires_host: true
@@ -129,7 +116,6 @@ specifications:
     pcb_dimensions: "1.9 x 1.7 in (48.26 x 43.18 mm)"
     operating_temp: "-40 to +85 C (-40 to +185 F)"
     insertion: "Low-insertion-force adapter; ships completely assembled by Parallax"
-    assembly: "PCBs assembled, tested, and completed in Rocklin, California, USA"
 
 compatible_hosts:
   source: "Product description: the Parallax P2 to mikroBUS Click Adapter product page (parallax.com); host boards' accessory headers: P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Features, p.2; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
@@ -146,20 +132,13 @@ use_cases:
     - "SPI / I2C / UART / analog / PWM peripheral bring-up without custom wiring"
 
 limitations:
-  - "Passive adapter - no level shifting; the mikroBUS socket runs at whatever the host header's VIO rail supplies (see the power block, which carries the citation)"
+  - "Passive adapter - no level shifting (see power.signal_level)"
   - "Occupies two adjacent accessory headers (16 consecutive pins) to deliver 12 signals"
   - "SPI signals sit in header B, the rest in header A - relevant where headers map to separate pin-power groups"
-  - "UART TX/RX direction semantics are not settled by any Parallax source held here (see uart_direction_caveat)"
+  - "UART lines: check the module's datasheet for direction before assigning pins (see uart_direction_caveat)"
   - "Click module itself is not included"
 
-documentation:
-  primary: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (Parallax, 2020-08-10) - Open Source Hardware, CC BY-SA 4.0"
-
-documentation_note: >-
-  There is no Parallax user guide for this board. The schematic plus the
-  MikroElektronika mikroBUS standard are the complete set of board documents -
-  the schematic supplies the P2-side offsets, and the Click standard supplies the
-  module-side pin meanings.
+source: "P2 mikroBUS Adapter Part Number 64008, Revision A, schematic (Parallax, 2020-08-10) - Open Source Hardware, CC BY-SA 4.0"
 
 resources:
   product_page: "https://www.parallax.com/products/p2-to-mikrobus-click-adapter"

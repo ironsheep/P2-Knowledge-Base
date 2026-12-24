@@ -14,10 +14,10 @@ parameters:
 - name: address
   type: immediate
   range: 0-$3FF
-  description: 'COG/LUT RAM address (COG $000-$1FF, LUT $200-$3FF). Optional; bare ORG defaults to address 0 with limit $1F8.'
+  description: 'COG/LUT RAM address (COG $000-$1FF, LUT $200-$3FF). Optional. Default limit in a DAT block: bare ORG sets cog address $000 and cog limit $1F8 (inline PASM differs, see notes).'
 - name: limit
   type: immediate
-  description: 'Optional explicit cog limit. Not documented: how the default limit is chosen for start addresses other than $000, $100 and $200.'
+  description: 'Optional explicit cog limit. In a DAT block under PNut-TS, with an address and no limit: the limit is $200 for any address below $200 and $400 for $200 and above (ORG $080: 384 longs assemble, the 385th is refused; ORG $1F0: 16; ORG $300: 256). Only a bare ORG takes $1F8; an explicit ORG 0 takes $200 (512 longs assemble).'
 examples:
 - code: 'ORG  0           '' Start at cog RAM address 0
 
@@ -38,17 +38,16 @@ examples:
     '
   description: Place code in LUT RAM (addresses $200-$3FF)
 notes:
-- 'Default limit: bare ORG sets cog address $000 and cog limit $1F8. Parallax''s documents also give a default limit of $200 for a bare ORG.'
-- 'Default limit: ORG $100 with no limit has cog limit $200; 256 longs assemble from $100 and the 257th is refused. Parallax''s documents also give $1F8 as the default limit for ORG $100.'
-- 'Default limit: ORG $200 with no limit has limit $400 (LUT)'
+- 'Default limit in a DAT block: bare ORG sets cog address $000 and cog limit $1F8'
+- In inline PASM (ORG ... END inside a PUB or PRI) the defaults are start $000 and limit $120.
 - 'Explicit limit: ORG address, limit uses the provided limit value, for example ORG $100,$120 or ORG $300,$380'
 - ORG addresses COG RAM ($000-$1FF) and LUT RAM ($200-$3FF), setting COG-exec mode; ORG generates no data; for hub RAM use ORGH
 - ORGF fills with zeros up to a cog address; it is valid only in cog mode
-- 'ORG begins a cog-exec program in a DAT block, with no symbol before it. Not documented: which mode a DAT block is in before its first ORG or ORGH.'
-- 'Pitfall: the default limit depends on the form: bare ORG has limit $1F8, ORG $100 with no limit has limit $200'
+- 'ORG begins a cog-exec program in a DAT block, with no symbol before it. Under PNut-TS, before its first ORG or ORGH a file''s first DAT block is in hub mode, as if a bare ORGH preceded it: in a Spin2 program the code assembles byte-identically to DAT + ORGH (origin $400, relative branches, $ = $400 + offset); in a PASM-only program byte-identically to DAT + ORGH at the current hub address. A later DAT block does not reset the mode: it continues in the mode the previous block left (after DAT ORG, a second DAT''s symbols are cog addresses, the binary identical to one block).'
+- 'Pitfall: the default limit depends on the form; give an explicit limit when code must pass $200'
 related:
 - language/pasm2/orgh.yaml
 - language/pasm2/orgf.yaml
 - language/pasm2/fit.yaml
 oneliner: Set the assembly origin to a specific COG or LUT RAM address
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks, Cog-exec (bare ORG with cog address $000 and cog limit $1F8; its ORG $100 line, which gives a default limit of $1F8, is contradicted by CP-045; ORG $200 with limit $400; explicit limits ORG $100,$120 and ORG $300,$380; ORGF fill to a cog address; no symbol before ORG); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (ORG cog mode, cog address and limit, $200..$3FF selects the LUT range, generates no data; its 'Defaults to $000,$200' disagrees with Spin2 v55's bare-ORG limit of $1F8; ORGF fills to a cog address with $00 and is valid only in cog mode); the default limit of $200 for ORG $100 with no limit, and the refusal of the 257th long, CP-045"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks, Cog-exec (bare ORG with cog address $000 and cog limit $1F8; its ORG $100 line, which gives a default limit of $1F8, is contradicted by CP-045; ORG $200 with limit $400; explicit limits ORG $100,$120 and ORG $300,$380; ORGF fill to a cog address; no symbol before ORG) and In-line PASM Code (start $000 and limit $120); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives (ORG cog mode, cog address and limit, $200..$3FF selects the LUT range, generates no data; its 'Defaults to $000,$200' disagrees with Spin2 v55's bare-ORG limit of $1F8; ORGF fills to a cog address with $00 and is valid only in cog mode); the default limit of $200 for ORG $100 with no limit, and the refusal of the 257th long, CP-045; limits for other start addresses and ORG 0: CP-062; bare ORG: CP-054; the mode before the first ORG or ORGH: CP-063"

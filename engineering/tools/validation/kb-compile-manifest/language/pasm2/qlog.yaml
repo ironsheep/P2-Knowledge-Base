@@ -3,17 +3,17 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "25a57a26ec7b60c8"
+    fp: "3d7b622f3116a249"
     compile: fragment
     wrap: pasm2-dat
     assumes: [log_result]
   - at: examples[1].code
-    fp: "3d9fbbbc0e2ac7b9"
+    fp: "f35ab3c41db6bb37"
     compile: fragment
     wrap: pasm2-dat
     assumes: [input_value, logarithm]
   - at: examples[2].code
-    fp: "95dbfc2b7d9ca0fe"
+    fp: "c6c390d15bb66dcd"
     compile: fragment
     wrap: pasm2-dat
     assumes: [number, log_result, exponent, mantissa]

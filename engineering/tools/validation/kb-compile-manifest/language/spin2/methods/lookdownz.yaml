@@ -18,7 +18,7 @@ blocks:
     fp: "aba28e0e4fafe4ac"
     compile: program
   - at: examples[3].code
-    fp: "db9ac0704abd2dba"
+    fp: "8cca90933bc06ebd"
     compile: fragment
     wrap: spin2-method
     assumes: [selection, key, quit_program()->1/0, save_file()->1/0, load_file()->1/0, show_help()->1/0]

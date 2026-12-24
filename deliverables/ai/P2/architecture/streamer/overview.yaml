@@ -49,7 +49,7 @@ resources_per_cog:
   dac_channels: "Four DAC output channels, X0, X1, X2 and X3, which can selectively override the four SETDACS values on a per-DAC basis"
   goertzel: "One Goertzel analyzer, with sine and cosine accumulators"
   lut_access: "Reads the cog's lookup RAM in the LUT modes and, at a 9-bit location, in DDS/Goertzel mode"
-  hub_fifo: "Hub RAM transfers go through the cog's hub FIFO interface, which is established by a RDFAST or WRFAST executed from cog RAM. The FIFO interface can be used for only one of hub execution, streamer use or software use (the RFxxxx/WFxxxx instructions) at a time."
+  hub_fifo: "Hub RAM transfers go through the cog's hub FIFO interface, which is established by a RDFAST or WRFAST executed from cog or lookup RAM. The FIFO interface can be used for only one of hub execution, streamer use or software use (the RFxxxx/WFxxxx instructions) at a time."
 
 # Data flow paths (which mode categories to use)
 data_paths:
@@ -60,19 +60,19 @@ data_paths:
     
   immediate_to_pins:
     description: "Output S operand data to pins/DACs"
-    modes: "Immediate modes (%0100-%0111)"
+    modes: "Immediate modes (%0100-%0110, and %0111 with D[19:16] %0000-%0001)"
     setup: "Data in S operand"
-    
+
   lut_lookup:
     description: "Use data as LUT index, output LUT content"
-    modes: "LUT modes (%0000-%0011, %0111)"
-    setup: "Palette/table in LUT RAM"
-    
+    modes: "LUT modes (%0000-%0011 with data in S, and %0111 with D[19:16] %0010-%1000 with data from hub)"
+    setup: "Palette/table in LUT RAM; the hub-data forms also need RDFAST"
+
   pins_to_hub:
     description: "Capture pin states to Hub"
-    modes: "WRFAST modes (%1100-%1111)"
-    setup: "WRFAST instruction before streamer command"
-    
+    modes: "Pin and ADC capture modes (%1100-%1110, and %1111 with D[19:16] %0000-%0110)"
+    setup: "WRFAST instruction before streamer command, for a command that writes hub (D[23] = 1)"
+
   rgb_video:
     description: "Hub pixels translated by the streamer into {R[7:0], G[7:0], B[7:0], 8'b0} and output to X3, X2, X1 and X0 (architecture/streamer/modes-reference.yaml rgb_modes). The cog's colorspace converter, which acts on the DAC channels, is in architecture/streamer/colorspace-and-dvi.yaml."
     modes: "RGB modes (%1011 with D[19:16] %0010-%0110)"
@@ -97,24 +97,25 @@ instructions:
 
   XCONT:
     syntax: "XCONT {#}D,{#}S"
-    purpose: "Issue command on final NCO rollover (waits), continuing phase"
+    purpose: "Start the command on the current command's final NCO rollover, continuing phase. The instruction returns in 2 clocks when the one-command buffer is empty; it waits for the running command to finish when a command is already buffered."
     details: language/pasm2/xcont.yaml
 
   XZERO:
     syntax: "XZERO {#}D,{#}S"
-    purpose: "Issue command on final NCO rollover (waits), zeroing phase"
+    purpose: "Start the command on the current command's final NCO rollover, zeroing phase. The instruction returns and waits as XCONT does."
     details: language/pasm2/xzero.yaml
 
   XSTOP:
     syntax: "XSTOP"
     purpose: "Stop immediately"
-    note: "Alias for XINIT #0,#0. Also the way a PERPETUAL command ends — see count_field."
+    note: "Alias for XINIT #0,#0. Also the way a PERPETUAL command ends — see count_field. Do not WAITXFI after it: on an idle streamer it raises no XFI."
+    details: language/pasm2/xstop.yaml
 
   GETXACC:
     syntax: "GETXACC D"
-    purpose: "Get the Goertzel X accumulator into D and the Y accumulator into the next instruction's S. On silicon it clears the accumulators only while a Goertzel burst runs; read idle, it returns the running totals and clears nothing. Parallax's documents also give GETXACC as clearing the accumulators, with no condition."
+    purpose: "Get the Goertzel X accumulator into D and the Y accumulator into the next instruction's S. It clears the accumulators only while a Goertzel burst runs; read idle, it returns the running totals and clears nothing."
     details: architecture/streamer/dds-goertzel.yaml
-    source: "P2 Instructions v35 - Rev B/C Silicon, GETXACC row; EF-069 (idle and other-mode reads clear nothing; reads during a Goertzel burst clear)"
+    source: "P2 Instructions v35 - Rev B/C Silicon, GETXACC row; EF-069 (idle and other-mode reads clear nothing; reads during a Goertzel burst clear); EF-190"
 
 count_field:
   location: "D[15:0] of the streamer command"
@@ -145,10 +146,10 @@ command_format:
     e.g. in DDS/Goertzel D[23] selects SINC1/SINC2 and the four-pin input block sits
     in D[22:19]; in X_1ADC8_0P_1DAC8_WFBYTE the mode table marks D[22:20] --- and the
     channel is chosen in S[1:0]. The mode's own
-    template is in architecture/streamer/modes-reference.yaml. In the two modes
-    tested, adding (`+`) a pin number shifted left 17 into bits the mode template
-    already sets carried into the neighbouring field and selected a different mode:
-    adc_pin<<17 in X_1ADC8_0P_1DAC8_WFBYTE, and 20<<17 in X_IMM_4X8_1DAC8.
+    template is in architecture/streamer/modes-reference.yaml. Adding (`+`) a shifted
+    pin number onto a bit the mode template already sets carries into the next bit and
+    can select a different mode, as adc_pin<<17 does in X_1ADC8_0P_1DAC8_WFBYTE and
+    20<<17 does in X_IMM_4X8_1DAC8.
   D_31_28: "Mode selector"
   D_27_24: "DAC routing (%dddd)"
   D_23: "Enable pin output (%e) or WRFAST (%w)"
@@ -164,6 +165,8 @@ command_format:
 
 # Typical usage pattern
 usage_pattern:
+  before_streaming: "Pins driven by the streamer need their DIR bits set (DIRH): X_PINS_ON supplies the output state, not the output enable."
+  source: "EF-062"
   code: |
     ' 1. Setup FIFO (for Hub modes)
     rdfast  #0, ##buffer_addr
@@ -188,20 +191,21 @@ debug_interaction:
     three visible interrupts, inside the cog running the streamer.
   debug_cogs_setting: |
     CON
-      DEBUG_COGS = %0000_0001   ' only cog 0 has its debug interrupt enabled
-  effect: "With the default mask, in a program compiled with -d whose launched cog ran a DDS/Goertzel command, the Goertzel accumulators read 1,000,000 to 7,000,000 where the same program with DEBUG_COGS = %0000_0001 read values in the hundreds."
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the DEBUG_COGS row of the debug symbols table); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (priority over all the others); effect: EF-057"
+      DEBUG_COGS = %0000_0001   ' only cog 0: for a streamer running in another cog
+  effect: "In a cog with its debug interrupt enabled, a DDS/Goertzel measurement can be corrupted. Clear the streamer cog's bit in DEBUG_COGS while measuring."
+  what_does_not_disturb_it: "The debug interrupt taken only when the cog starts, with no BRK or debug() run during the measurement, leaves the Goertzel readings as they are without the debugger. A BRK or debug() that runs inside the measurement window can hold the GETXACC read past the end of the burst."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the DEBUG_COGS row of the debug symbols table); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (priority over all the others); effect: EF-057, EF-187, EF-188"
   see_also:
     - "architecture/debug_interrupt.yaml"
     - "language/spin2/constants/special-configuration-symbols.yaml"
 
 # Events generated
 events:
-  EVENT_XMT: "Ready for new command (event 10)"
-  EVENT_XFI: "Finished, no pending command (event 11)"
+  EVENT_XMT: "The streamer took an XCONT or XZERO command, so another can be given (event 10). A lone XINIT, an idle streamer and an empty command buffer do not set it."
+  EVENT_XFI: "The streamer ran out of commands (event 11). XSTOP on an idle streamer raises none."
   EVENT_XRO: "NCO rollover occurred (event 12)"
   EVENT_XRL: "Read LUT address $1FF (event 13)"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the streamer event flags and their numbers 10-13); Parallax Propeller 2 Spin2 Language Documentation v55, event symbols (EVENT_XMT, EVENT_XFI, EVENT_XRO, EVENT_XRL)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the streamer event flags and their numbers 10-13); Parallax Propeller 2 Spin2 Language Documentation v55, event symbols (EVENT_XMT, EVENT_XFI, EVENT_XRO, EVENT_XRL); EF-195, EF-196 (XMT), EF-327, EF-375 (no XFI from a stop on an idle streamer)"
 
 anti_patterns:
   ffff_as_a_count:

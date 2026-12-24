@@ -8,10 +8,10 @@ blocks:
     wrap: pasm2-dat
     assumes: [value, limit, LIMIT_EXCEEDED=con]
   - at: examples[1].code
-    fp: "3a568e0bf4364dcb"
+    fp: "d8e4e90e369cbb57"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [debug_val, result]
+    assumes: [state]
   - at: examples[2].code
     fp: "b41bbd13fb7484ef"
     compile: fragment

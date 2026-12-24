@@ -24,7 +24,7 @@ x_register:
   X[15:0]: "Base period in clocks (high+low time)"
   X[31:16]: "Compare value (output high when counter > this)"
   examples:
-    - "X=$0002_0003: 3-clock period, high for 1 clock (pattern: 0-0-1)"
+    - "X=$0002_0003: 3-clock period, high for 1 clock, on the first clock of each period (1-0-0)"
     - "X=$0000_nnnn: Continuous high while Y > 0"
     - "X=$0008_0010: 16-clock period, 50% duty (8 high, 8 low)"
 
@@ -33,7 +33,7 @@ y_register:
   Y[31:0]: "Pulse count (decrements to 0)"
   behavior: "Non-zero starts output, decrements each cycle"
 
-z_register: "Not documented: a Z (RDPIN/RQPIN) result for this mode"
+z_register: "With 0 left in the pin, RDPIN and RQPIN read 0 with C = 0 during and after the train, so they show no pulse count: use IN for completion. A result left in the pin by an earlier mode is returned until late in the train or after it, then 0 (DIRH alone does not clear it)."
 
 in_flag: "Raised when Y reaches 0 (pulses complete)"
 
@@ -43,7 +43,8 @@ out_signal: "Overridden by smart pin"
 pin_behavior:
   reset_state: "IN=0, output=0, Y=0"
   output_control: "Smart pin controls output directly"
-  timing: "Starts at next base period after Y written"
+  timing: "A WYPIN starts the train at the first base-period boundary after it, 1 to X[15:0] clocks later"
+  setup_order: "WRPIN and WXPIN while DIR is low, then raise DIR, then WYPIN: Y is zero during reset, so a count written while DIR is low starts nothing"
 
 # Complete Spin2 Example
 spin2_complete: |
@@ -64,9 +65,9 @@ spin2_complete: |
     PINCLEAR(PULSE_PIN)
     WRPIN(PULSE_PIN, mode)
     WXPIN(PULSE_PIN, (low_clocks << 16) | period_clocks)  ' X[15:0] = period, X[31:16] = low clocks
-    PINHIGH(PULSE_PIN)              ' Enable FIRST (general init order)
-    WYPIN(PULSE_PIN, count)         ' THEN trigger: number of pulses
-    
+    PINHIGH(PULSE_PIN)              ' DIR high BEFORE the count
+    WYPIN(PULSE_PIN, count)         ' trigger: number of pulses
+
     ' Wait for completion
     REPEAT UNTIL PINREAD(PULSE_PIN)
     
@@ -77,29 +78,31 @@ spin2_complete: |
     PINCLEAR(PULSE_PIN)
     WRPIN(PULSE_PIN, mode)
     WXPIN(PULSE_PIN, period)       
-    PINHIGH(PULSE_PIN)             ' Enable FIRST (general init order)
-    WYPIN(PULSE_PIN, cycles)       ' THEN trigger
-    
+    PINHIGH(PULSE_PIN)             ' DIR high BEFORE the count
+    WYPIN(PULSE_PIN, cycles)       ' trigger
+    REPEAT UNTIL PINREAD(PULSE_PIN) ' stay running until the burst is done
+
   PUB custom_pattern() | mode, pattern
-    ' Generate 0-0-1 pattern
+    ' Generate 1-0-0 pattern
     mode := P_PULSE | P_OE
     pattern := $0002_0003           ' X[15:0] = 3-clock period, X[31:16] = 2: high while counter > 2
     
     PINCLEAR(PULSE_PIN)
     WRPIN(PULSE_PIN, mode)
-    WXPIN(PULSE_PIN, pattern)       ' 0-0-1 repeating
-    PINHIGH(PULSE_PIN)              ' Enable FIRST (general init order)
-    WYPIN(PULSE_PIN, 100)           ' THEN trigger: 100 repetitions
+    WXPIN(PULSE_PIN, pattern)       ' 1-0-0 repeating
+    PINHIGH(PULSE_PIN)              ' DIR high BEFORE the count
+    WYPIN(PULSE_PIN, 100)           ' trigger: 100 repetitions
+    REPEAT UNTIL PINREAD(PULSE_PIN)
 
 # Complete PASM2 Example
 pasm2_complete: |
   DAT
           ORG
   
-  ' Pin and mode configuration
-  pulse_pin     LONG  48
-  pulse_mode    LONG  P_PULSE | P_OE
-  
+          CALL  #gen_pulses
+          CALL  #square_wave
+          JMP   #$                    ' Stay running: the burst needs DIR high
+
   ' Generate N pulses of specified width within a fixed period
   gen_pulses
           MOV   pin, pulse_pin
@@ -110,8 +113,9 @@ pasm2_complete: |
           SHL   x, #16                ' X[31:16] = low clocks: output high for width clocks of each period
           OR    x, pulse_period       ' X[15:0] = base period
           WXPIN x, pin               ' Set timing
-          DIRH  pin                  ' Enable FIRST (general init order)
-          WYPIN count, pin           ' THEN trigger: set count
+          DIRH  pin                  ' DIR high BEFORE the count
+          WYPIN count, pin           ' trigger: set count
+          NOP                        ' 2 clocks for IN to drop before it is polled
   .wait   TESTP pin WC               ' Test IN
     IF_NC JMP   #.wait             ' Wait for completion
           RET
@@ -123,14 +127,17 @@ pasm2_complete: |
           WRPIN pulse_mode, pin
           MOV   x, period            ' Base period
           SHR   x, #1                ' Half period
-          MOV   temp, x
           SHL   x, #16              ' To X[31:16]
           OR    x, period           ' X = period | (period/2 << 16)
           WXPIN x, pin
-          DIRH  pin                 ' Enable FIRST (general init order)
-          WYPIN ##1000, pin         ' THEN trigger: 1000 cycles
+          DIRH  pin                 ' DIR high BEFORE the count
+          WYPIN ##1000, pin         ' trigger: 1000 cycles
           RET
-  
+
+  ' Pin and mode configuration
+  pulse_pin     LONG  48
+  pulse_mode    LONG  P_PULSE | P_OE
+
   ' Variables
   width         LONG  1000          ' 1000 clocks
   pulse_period  LONG  2000          ' 2000 clocks
@@ -138,7 +145,6 @@ pasm2_complete: |
   period        LONG  100
   pin           RES   1
   x             RES   1
-  temp          RES   1
 
 # Inline PASM2 in Spin2
 spin2_inline: |
@@ -146,9 +152,9 @@ spin2_inline: |
     ORG
       DIRL  pin
       WRPIN ##P_PULSE | P_OE, pin
-      WXPIN width_clocks, pin       ' X[15:0] = width, X[31:16] = 0: high for the whole period while Y > 0
-      DIRH  pin                     ' Enable FIRST (general init order)
-      WYPIN #1, pin                 ' THEN trigger: single pulse
+      WXPIN width_clocks, pin       ' width 1..65_535: X[15:0] = width, X[31:16] = 0, so high for the whole period
+      DIRH  pin                     ' DIR high BEFORE the count
+      WYPIN #1, pin                 ' trigger: single pulse
     END
 
 # Key Points
@@ -163,8 +169,13 @@ special_cases: |
   X[31:16]=X[15:0]/2: 50% duty square wave
   N separate pulses, each W clocks high: X[15:0] = period (W < period), X[31:16] = period - W (nonzero), Y = N
 
-related: ["00101 (Transition)", "00110 (NCO Freq)", "01000-01001 (PWM modes)"]
+related:
+  - architecture/smart-pins/smart-pin-00101-transition-output.yaml
+  - architecture/smart-pins/smart-pin-00110-nco-frequency.yaml
+  - architecture/smart-pins/smart-pin-01000-pwm-triangle.yaml
+  - architecture/smart-pins/smart-pin-01001-pwm-sawtooth.yaml
 
 sources:
   - "operation, x_register, y_register, in_flag, pin_behavior, special_cases: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00100 pulse/cycle output)"
-  - "examples (general init order, WYPIN after DIRH): EF-011"
+  - "pin_behavior.setup_order, examples (WYPIN after DIRH): EF-261"
+  - "x_register.examples (1-0-0 order): EF-330; pin_behavior.timing: EF-333; z_register: EF-395, EF-409"

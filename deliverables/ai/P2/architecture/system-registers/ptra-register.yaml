@@ -24,7 +24,7 @@ initialization:
   coginit_behavior:
     ptra_source: "Gets SETQ value if SETQ was executed before COGINIT"
     default_value: "Cleared to 0 if no SETQ"
-    ptrb_source: "Gets S operand of COGINIT (execution start address)"
+    ptrb_source: "PTRB gets all 32 bits of the S operand of COGINIT: the hub load address when D[5] = 0, the execution start address when D[5] = 1"
 
 usage_patterns:
   hub_memory_access:
@@ -39,9 +39,13 @@ usage_patterns:
     comparison: "CMP PTRA, limit_value"
 
 instruction_compatibility:
-  rd_instructions: "All RDxxxx instructions support PTRA/PTRB"
-  wr_instructions: "All WRxxxx instructions support PTRA/PTRB"
+  rd_instructions: "RDBYTE, RDWORD, RDLONG (hub) and RDLUT take a PTRA/PTRB expression as their address"
+  wr_instructions: "WRBYTE, WRWORD, WRLONG, WMLONG (hub) and WRLUT take a PTRA/PTRB expression as their address"
   ptr_expressions: "PTRA[index], PTRA++, PTRA--, ++PTRA, --PTRA"
+  index_scaling: "In a hub access a short index (no ##) and the ++/-- step are scaled by the access size: 1 for a byte, 2 for a word, 4 for a long. An index written with ## is a 20-bit byte offset, not scaled."
+  lut_scaling: "In RDLUT and WRLUT the index and step count lookup RAM longs (PTRA++ adds 1), and the low 9 bits of the address select the long."
+  block_transfers: "With a SETQ or SETQ2 block RDLONG, WRLONG or WMLONG, PTRA++ advances by (x+1)*4 bytes, where x is the SETQ value. An AUGS, AUGD or ALTx between the SETQ and the transfer (a ## operand adds one) makes PTRA++ step 4 instead: language/pasm2/concepts/setq_block_ops.yaml."
+  stack_use: "PTRA is also the hub stack pointer of CALLA/RETA and PUSHA/POPA; PTRB is that of CALLB/RETB and PUSHB/POPB."
   addressing_modes: "Direct register access via $1F8"
 
 auto_increment_behavior:
@@ -77,9 +81,8 @@ examples:
 
 debug_considerations:
   normal_operation: "PTRA accessible as special register"
-  debug_isr_mode: "PTRA overlaid by debug ROM routines"
-  debug_entry: "Debug ISR entry routine located at $1F8"
-  register_preservation: "Debug routines handle PTRA save/restore"
+  debug_isr_mode: "Cog addresses $1F8..$1FF also hold an execute-only ROM with the debug-ISR entry and exit routines; instructions that read or write register $1F8 still access PTRA"
+  debug_entry: "Debug ISR entry routine located at $1F8; the ROM routines save and restore cog registers $000..$00F, not PTRA"
 
 optimization_tips:
   register_reuse: "Can be used as general 32-bit register when not needed for pointers"
@@ -102,6 +105,6 @@ see_also:
   - "COGINIT parameter passing"
   - "PTR expression syntax"
 
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Special-Purpose Registers)"
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), COGS, COG RAM (Special-Purpose Registers), STARTING AND STOPPING COGS (PTRA, PTRB), RANDOM ACCESS INTERFACE (PTRx expressions), DEBUG INTERRUPT, FAST BLOCK MOVES, KNOWN SILICON BUGS; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, the CALLA/CALLB, RETA/RETB, PUSHA/PUSHB and POPA/POPB rows, pp.40-42; EF-126, EF-127; lut_scaling: EF-118, EF-174"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."

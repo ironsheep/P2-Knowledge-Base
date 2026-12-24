@@ -8,47 +8,28 @@ blocks:
     wrap: pasm2-dat
     assumes: [spi_ck=con]
   - at: spi_patterns.spi_full_duplex.setup
-    fp: "1ebf1a1c5dac5a60"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [clk_period=con]
+    fp: "0a42b2bd129391ce"
+    compile: program
   - at: pwm_patterns.motor_pwm_with_deadtime.setup
-    fp: "1a1448462adbd89a"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [pin_pwm_h, pin_pwm_l, pwm_frame_ticks]
-  - at: pwm_patterns.motor_pwm_with_deadtime.dead_time_handling
-    fp: "7b85c87f0f0c0d49"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [high_duty, dead_time, low_duty, pin_pwm_h, pin_pwm_l]
+    fp: "2eeae363e07b8a01"
+    compile: program
   - at: pwm_patterns.dac_dithered_output.setup
-    fp: "e2265d14771626df"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [dac_pin, value_16bit]
+    fp: "4fe1832cfef155bf"
+    compile: program
   - at: adc_patterns.calibrated_adc_reading.calibration
-    fp: "d164974edad080d2"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [adc_modes, adc_pins, adc_fram, gio_levels, pin_adc_u_i, vio_levels]
+    fp: "ee5f39c185f854cc"
+    compile: program
   - at: timing_patterns.pulse_width_measurement.setup
-    fp: "a267569c015314ba"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [input_pin, width]
+    fp: "4f37dae7d98182c1"
+    compile: program
   - at: timing_patterns.frequency_measurement.setup
-    fp: "e32b1c0974fb40e0"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [freq_pin, frequency]
+    fp: "bea5781fae09e491"
+    compile: program
   - at: repository_patterns.shared_data_repository.setup
-    fp: "158e6855d4148610"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [repo_pin, data_value, received]
+    fp: "3a527b9f248ee273"
+    compile: program
   - at: synchronization.streamer_smartpin_sync.critical_pattern
-    fp: "7145a31d56b58db2"
+    fp: "d868eba2968e746f"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [spi_ck=con, rmode]
+    assumes: [spi_ck=con, rmode, tranp]

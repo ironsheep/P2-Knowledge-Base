@@ -61,8 +61,8 @@ core_block_types:
         common_values:
           - "200_000_000 (200 MHz)"
           - "300_000_000 (300 MHz)"
-        upper_bound: "P2 Datasheet AC Characteristics give the PLL absolute maximum as 320 MHz with a typical of 180 MHz, so a _clkfreq above 320 MHz is outside the datasheet's limits even where the compiler accepts it."
-        why_you_usually_do_declare_it: "clkfreq is the divisor behind WAITMS, WAITUS, baud-rate calculations and every other timed operation. Leaving the clock at its RCFAST default while sizing delays for 200 MHz makes every delay wrong by an order of magnitude, silently."
+        upper_bound: "The PLL is rated 3.33 MHz to 320 MHz, 180 MHz typical. The compiler can accept a _clkfreq above 320 MHz; that does not make it a rated clock."
+        why_you_usually_do_declare_it: "RCFAST runs anywhere from 20 to 30 MHz, so baud rates and delays are inexact on it, and a WAITX count worked out for 200 MHz lasts far too long. WAITMS and WAITUS scale by clkfreq, so they follow the clock you declare."
       all_legal_combinations: "There are exactly nine legal clock-setup declaration combinations, each with its own effect and HUBSET %CC_SS value. The full table is not duplicated here; see the two entries below."
       see_also:
         full_declaration_table:
@@ -83,7 +83,7 @@ core_block_types:
         _clkfreq = 200_000_000    ' optional: crystal+PLL, assumes a 20 MHz crystal
 
       CON { pin assignments }
-        LED_PIN = 56
+        LED_PIN = 56              ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
         BAUD_RATE = 115_200
 
       CON { enumeration }
@@ -94,9 +94,9 @@ core_block_types:
     syntax: "OBJ { optional label }"
     format: 'objectName : "filename"'
     rules:
-      - Filename without .spin2 extension
+      - The .spin2 extension in the filename is optional
       - Creates single instance by default
-      - Can create arrays with [size] syntax
+      - Can create arrays of up to 255 with [size] syntax
     example: |
       OBJ
         serial : "jm_fullduplexserial"
@@ -117,22 +117,23 @@ core_block_types:
         BYTE statusFlags
 
   DAT:
-    purpose: "Pre-initialized data and inline assembly"
+    purpose: "Pre-initialized data and PASM2 code"
     syntax: "DAT { optional label }"
     uses:
       - Lookup tables
       - String constants
-      - Inline PASM2 code
-      - Shared data between cogs
+      - PASM2 code for COGINIT (inline PASM2 goes inside a method, see inline_pasm2)
+      - Data shared by the object's instances, which each have their own VAR (an override that changes the compiled bytes gives that instance its own DAT)
     example: |
       DAT
         message   BYTE "Hello", 0
         values    LONG 100, 200, 300
         
       DAT { PASM2 code }
-        ORG
-          mov     x, #0
-          x       LONG    0
+                  ORG
+        entry     add     x, #1
+                  jmp     #entry        ' loop: do not run on into the data
+        x         LONG    0
 
   PUB:
     purpose: "Public methods (callable from other objects)"
@@ -160,7 +161,8 @@ method_signature_components:
       - Comma-separated list
       - Optional - use () for no parameters
       - Default to LONG (32-bit)
-      - Can use ^BYTE/^WORD/^LONG/^STRUCT for pointer parameters
+      - Can use ^BYTE/^WORD/^LONG/^StructName for pointer parameters
+      - Can pass a structure of up to 15 longs by value (StructName param)
     examples:
       basic: "PUB config(pin, mode, speed)"
       pointers: "PUB process(^BYTE strPtr, ^LONG dataPtr)"
@@ -172,7 +174,7 @@ method_signature_components:
       - Multiple returns allowed (comma-separated)
       - Optional - omit if no returns
       - Default to LONG (32-bit)
-      - Can use ^BYTE/^WORD/^LONG/^STRUCT for pointer returns
+      - Can use ^BYTE/^WORD/^LONG/^StructName for pointer returns
       - Auto-initialized to zero
     examples:
       basic: "PUB getPosition() : x, y, z"
@@ -184,7 +186,7 @@ method_signature_components:
       - Pipe character introduces locals
       - Comma-separated list
       - Optional - omit if no locals needed
-      - Default to LONG but can specify BYTE, WORD, LONG, STRUCT
+      - Default to LONG but can specify BYTE, WORD, LONG or a structure name
       - Can use ALIGNW/ALIGNL for alignment
       - Can declare arrays and pointers
       - Auto-initialized to zero
@@ -288,8 +290,8 @@ control_flow:
 
 essential_operators:
   arithmetic:
-    basic: "+ - * / // ++"
-    modulo: "// (remainder/modulo)"
+    basic: "+ - * / // ++ --"
+    modulo: "// (signed remainder: it takes the sign of the left operand, so -7 // 3 is -1)"
     description: "Standard math operations"
     
   comparison:
@@ -334,7 +336,7 @@ memory_access:
 object_usage:
   calling_methods:
     syntax: "objectName.methodName(params)"
-    note: "The object must be declared in an OBJ block, and the call must match the object's own method signature (jm_fullduplexserial.start takes rxpin, txpin, mode, baud)."
+    note: "The object must be declared in an OBJ block, and the call must match the object's own method signature (jm_fullduplexserial.start takes rxpin, txpin, mode, baud). If your copy is refused at a local variable named field, rename that variable: FIELD is a Spin2 keyword."
     example: |
       OBJ
         serial : "jm_fullduplexserial"
@@ -342,7 +344,8 @@ object_usage:
 
       PUB demo() | value
         serial.start(63, 62, %0000, 115_200)
-        value := sensor.read()
+        REPEAT                    ' keep this cog running: its DIR bits enable the serial pins
+          value := sensor.read()
 
   object_arrays:
     syntax: "objectName[index].methodName(params)"
@@ -352,8 +355,9 @@ object_usage:
         led[2] : "jm_pwm"
 
       PUB demo()
-        led[0].start(56, 128, 1_000, 0)
+        led[0].start(56, 128, 1_000, 0)     ' set the pins for your board: on a P2-EC32MB, P40-P57 are the PSRAM
         led[1].start(57, 64, 1_000, 0)
+        REPEAT                              ' keep this cog running: its DIR bits enable the PWM pins
 
 inline_pasm2:
   basic_inline:
@@ -367,7 +371,7 @@ inline_pasm2:
         
   data_exchange:
     spin_to_pasm:
-      description: "Parameters automatically available as registers"
+      description: "The method's first 16 longs (parameters, return values and locals, in that order) are available as registers under their own names"
       example: |
         PUB delay(cycles)
           ORG
@@ -387,8 +391,8 @@ common_patterns:
     description: "Typical program organization"
     pattern: |
       CON
-        LED_PIN = 56
-        
+        LED_PIN = 56              ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
+
       PUB main()
         setup()
         REPEAT
@@ -403,20 +407,33 @@ common_patterns:
   using_objects:
     description: "Object initialization and method calls"
     pattern: |
+      CON
+        _clkfreq = 200_000_000
+        RX_PIN = 63
+        TX_PIN = 62
+
       OBJ
         serial : "jm_fullduplexserial"
-        
+
       PUB main()
         serial.start(RX_PIN, TX_PIN, %0000, 115_200)
         serial.str(string("Hello"))
+        REPEAT                    ' keep this cog running: its DIR bits enable the serial pins
 
   state_machine:
     description: "State machine with CASE statement"
     pattern: |
+      CON
+        #0, STATE_INIT, STATE_ACTIVE
+
       VAR
-        LONG currentState
-        
-      PUB run()
+        LONG currentState         ' starts at 0 = STATE_INIT
+
+      PUB main()
+        REPEAT
+          run()
+
+      PRI run()
         CASE currentState
           STATE_INIT:
             doInit()
@@ -424,22 +441,40 @@ common_patterns:
           STATE_ACTIVE:
             doWork()
 
+      PRI doInit()
+        ' set up once
+
+      PRI doWork()
+        ' one step of the work
+
 language_version_directives:
   purpose: |
-    Some Spin2 language extensions require a version directive at the very start
-    of your source file. The directive specifies the minimum language version needed.
+    Some Spin2 language extensions require a version directive near the top of
+    your source file, before any code. The directive specifies the minimum language version needed.
     Features work with the specified version AND ALL LATER VERSIONS.
     
   syntax: "{Spin2_vNN}"
-  placement: "Must be the FIRST thing in the source file, before any code"
-  
+  placement: "Before any code in the source file. Comments and blank lines may come before it; a block keyword such as CON, or a #define, may not: the directive is then ignored."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, New Keywords Introduced by New Versions, Document Status (v43, v45) and the keyword-gating text (a {Spin2_v##} comment before any code; v41 is the default) and version history v45 (structure operators replace the v44 methods); CP-011 ({Spin2_v44} is refused); CP-082 (the directive each name needs); CP-083 (where the directive may stand)"
+
   version_requirements:
+    Spin2_v43:
+      directive: "{Spin2_v43}"
+      features:
+        - "LSTRING() - constant string preceded by a length byte"
+
     Spin2_v45:
       directive: "{Spin2_v45}"
+      note: "PNut-TS refuses {Spin2_v44}: use {Spin2_v45}. The v44 structure methods FILL, COPY, SWAP and COMP are gone; use the structure operators (~, :=, :=:, ==). :=: does not compile on a nameless structure; swap those with a, b := b, a."
       features:
+        - "BYTESWAP(), WORDSWAP(), LONGSWAP() - swap two ranges of hub memory"
+        - "BYTECOMP(), WORDCOMP(), LONGCOMP() - compare two ranges of hub memory"
+        - "BOOL(), BOOL_() in DEBUG - output TRUE or FALSE"
         - "STRUCT - composite data types with named members"
-        - "Typed pointers - ^BYTE, ^WORD, ^LONG, ^structName declarations"
+        - "SIZEOF() - size of a structure in bytes"
+        - "Structure pointers - ^structName declarations (^BYTE, ^WORD and ^LONG pointers need no directive)"
         - "Structure pointers and member access via dot notation"
+        - "Set a typed pointer with [ptr] := @target; plain ptr := x writes the variable it points to"
       example: |
         {Spin2_v45}
         CON
@@ -451,15 +486,27 @@ language_version_directives:
     Spin2_v46:
       directive: "{Spin2_v46}"
       features:
-        - "DEBUG(C_Z) - output the Carry and Zero flag states from a Spin2 DEBUG statement"
+        - "DEBUG(C_Z) - prints C and Z in a Spin2 DEBUG statement, but they are the interpreter's flags, not yours: save your PASM flags with WRC/WRZ inside the block and print the saved values"
       note: "DEBUG_MASK and debug[N]() need NO version directive (see language/spin2/constants/debug-mask.yaml)"
-      source: "features: Parallax Propeller 2 Spin2 Language Documentation v55, version history v46 (C_Z); note: CP-025"
+      source: "features: Parallax Propeller 2 Spin2 Language Documentation v55, version history v46 (C_Z); Spin2 interpreter v55 (SETQ #$1A1 before the XBYTE return, which writes the bytecode index bits to C and Z); note: CP-025"
       example: |
         {Spin2_v46}
-        PUB flag_demo() | x
-          x := 0
-          DEBUG(C_Z)
-          
+        PUB flag_demo() | a, b, carry, zero
+          a := $FFFF_FFFF
+          b := 1
+          ORG
+                add     a, b    wcz
+                wrc     carry
+                wrz     zero
+          END
+          DEBUG("C=", udec_(carry), " Z=", udec_(zero))   ' C=1 Z=1
+
+    Spin2_v47:
+      directive: "{Spin2_v47}"
+      features:
+        - "TASKSPIN(), TASKNEXT(), TASKSTOP(), TASKHALT(), TASKCONT(), TASKCHK(), TASKID() - cooperative multitasking in one cog"
+        - "NEWTASK, THISTASK constants and the TASKHLT register"
+
     Spin2_v50:
       directive: "{Spin2_v50}"
       features:
@@ -471,32 +518,49 @@ language_version_directives:
                 DITTO   4
                 LONG    $77777777 + $$  ' $$ is 0, 1, 2, 3
                 DITTO   END
-                
+
+    Spin2_v51:
+      directive: "{Spin2_v51}"
+      features:
+        - "POW, LOG2, EXP2, LOG10, EXP10, LOG, EXP - floating-point operators"
+
+    Spin2_v52:
+      directive: "{Spin2_v52}"
+      features:
+        - "ENDIANL(), ENDIANW() - reverse the byte order of a long or word"
+        - "DEBUG_END_SESSION - constant for DEBUG(DEBUG_END_SESSION)"
+
+    Spin2_v53:
+      directive: "{Spin2_v53}"
+      features:
+        - "OFFSETOF() - byte offset of a member within a structure"
+
   base_language_features:
     description: "These features do NOT require a version directive"
     features:
       - "BYTEFIT, WORDFIT - data declarations with range validation"
       - "FIELD operator - packed bit-field access"
       - "Inline PASM (ORG...END)"
-      - "All basic Spin2 syntax, operators, and built-in methods"
+      - "The syntax, operators and methods that existed in v41; a keyword listed under version_requirements needs its directive"
       - "@ address-of operator and BYTE[]/WORD[]/LONG[] memory access"
       
   note: |
     When using a version directive, you get that version's features AND all
     features from earlier versions. For example, {Spin2_v50} includes all
-    features from v45, v46, and v50.
+    features from v43, v45, v46, v47 and v50.
 
 critical_gotchas:
   - "Symbol names limited to 30 characters maximum"
-  - "Parameters default to LONG but can be ^BYTE/^WORD/^LONG/^STRUCT pointers"
-  - "Return values default to LONG but can be ^BYTE/^WORD/^LONG/^STRUCT pointers"
-  - "Locals can be BYTE, WORD, LONG, STRUCT with arrays and ALIGNW/ALIGNL"
+  - "Parameters default to LONG but can be ^BYTE/^WORD/^LONG/^StructName pointers"
+  - "Return values default to LONG but can be ^BYTE/^WORD/^LONG/^StructName pointers"
+  - "Locals can be BYTE, WORD, LONG or a structure, with arrays and ALIGNW/ALIGNL"
   - "Arrays are zero-indexed: buffer[0] to buffer[255]"
   - "TRUE is -1 (all bits set), FALSE is 0"
   - "Use == for comparison, := for assignment"
   - "Pin numbers are 0-63 on P2"
   - "First PUB method is the entry point"
-  - "Object filenames exclude .spin2 extension"
+  - "When the first PUB method returns, its cog stops and releases every pin it set up, smart pins included. If those pins must stay active, end the method with REPEAT."
+  - "Object filenames may leave off the .spin2 extension"
   - "Return values and locals auto-initialize to zero"
 
 string_handling:
@@ -510,7 +574,6 @@ string_handling:
   string_methods:
     note: "Use string library objects for manipulation"
     common_objects:
-      - '"jm_strings" - string utilities'
       - '"jm_nstr" - number to string conversion'
 
 debugging_support:
@@ -537,6 +600,10 @@ next_steps:
   advanced_features:
     - "Smart Pin methods - hardware-assisted operations"
     - "Inline PASM2 - performance optimization"
+
+sources:
+  - "critical_gotchas (first PUB method returns), object_usage and common_patterns (the closing REPEAT): Parallax Propeller 2 Spin2 Language Documentation v55, REPEAT (put at the end of a program so the cog does not stop and cease driving its I/O pins); EF-105 (a stopped cog's OUT and DIR no longer reach a pin)"
+  - "object_usage.calling_methods note (a local variable named field is refused): CP-010"
 
 see_also:
   - language/spin2/spin2-language-complete-map.yaml

@@ -27,19 +27,17 @@ examples:
 - code: |
     ' Calculate logarithm of 1000
     QLOG    ##1000         ' Begin log conversion
-    ' Wait 55 clocks...
-    GETQX   log_result     ' Get 5:27 logarithm
+    GETQX   log_result     ' Get 5:27 logarithm (waits); bits [31:27] = 9
   description: Basic logarithm calculation
 - code: |
     ' Calculate logarithm of variable
     QLOG    input_value
-    ' ... other work for 55 clocks ...
+    ' other work may go here; GETQX waits if the result is not ready
     GETQX   logarithm
   description: Variable logarithm conversion
 - code: |
     ' Isolate the whole part of the exponent
     QLOG    number
-    ' ... wait 55 clocks ...
     GETQX   log_result
     SHR     log_result, #27        ' Bits [31:27], the whole part, move to bits [4:0]
   description: Extracting the whole part of the exponent
@@ -54,8 +52,9 @@ result_details:
 timing_notes: A cog waits for its hub slot, zero to (cogs-1) clocks away, to hand the
   command to the CORDIC solver. Fifty-five clocks later the result is available via
   GETQX.
+result_collection: GETQX returns only the latest X result to arrive. With several CORDIC commands in flight, read a command's result before the next command's result arrives, or it is lost.
 format_notes: 'Result format: {5''whole_exponent, 27''fractional_exponent}.'
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.21, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (LOGARITHM)"
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.21, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (LOGARITHM); one held result per channel: EF-178"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.192894'
 category: CORDIC Solver

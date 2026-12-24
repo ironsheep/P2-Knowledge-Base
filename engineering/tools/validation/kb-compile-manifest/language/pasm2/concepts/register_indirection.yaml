@@ -48,7 +48,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [count, src_ptr, dst_ptr, tmp]
   - at: common_patterns.bit_scan.code
-    fp: "a7b469f24a3d7817"
+    fp: "b47a9b1ce4eba7a8"
     compile: fragment
     wrap: pasm2-dat
     assumes: [bit_pos, flags, found]

@@ -1,10 +1,25 @@
 directive: ORG
 type: assembly_directive
-description: 'Set origin address for COG RAM
+description: 'ORG sets the cog or LUT address at which the following code is assembled, and
+  a limit the code must not pass. ORG generates no data. In a DAT block no symbol may
+  precede ORG.
 
   '
-syntax: '[''ORG address'']'
+syntax: 'ORG [address[, limit]]'
+defaults:
+- 'DAT block, bare ORG: address $000, limit $1F8'
+- 'DAT block, ORG address with no limit (PNut-TS): limit $200 for an address below $200, $400 for $200 and above; an explicit ORG 0 takes $200'
+- 'Give an explicit limit when the code must not pass an address: the default depends on the form of ORG'
+- 'Inline PASM (ORG..END in PUB or PRI): address $000, limit $120; ORG and ORGH directives are not allowed inside the block'
+- '$200..$3FF is LUT RAM'
 examples:
-- ORG 0  ' Start at cog address 0
+- ORG  ' Start a cog-exec program at cog address 0, limit $1F8
 group: Assembly
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Cog-exec) and In-line PASM Code; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives; CP-045, CP-054, CP-062"
+related:
+- language/pasm2/org.yaml
+- language/spin2/assembly-directives/fit.yaml
+- language/spin2/assembly-directives/orgh.yaml
+- language/spin2/assembly-directives/orgf.yaml
+- language/spin2/assembly-directives/res.yaml
 last_updated: '2025-09-19T16:04:17.658205'

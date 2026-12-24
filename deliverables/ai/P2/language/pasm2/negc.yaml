@@ -51,6 +51,6 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Negate value according to C
 related:
-- NEGNC
-- NEGZ
-- NEGNZ
+- language/pasm2/negnc.yaml
+- language/pasm2/negz.yaml
+- language/pasm2/negnz.yaml

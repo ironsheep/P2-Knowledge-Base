@@ -19,10 +19,10 @@ blocks:
     compile: not-code
     reason: "short usage phrase (English, e.g. \"Mode-specific configuration\"), not code"
   - at: spin2_complete
-    fp: "1a5123cbd25fc4a9"
+    fp: "d8d4a6b2dc58d037"
     compile: program
   - at: pasm2_complete
-    fp: "6fa0081742f6c41e"
+    fp: "66c5f3ecf9b0aeab"
     compile: program
   - at: spin2_inline
     fp: "909879d454d95b06"

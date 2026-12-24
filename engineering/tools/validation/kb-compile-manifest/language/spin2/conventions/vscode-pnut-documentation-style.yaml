@@ -23,10 +23,10 @@ blocks:
     wrap: spin2-method
     assumes: [x]
   - at: comment_forms.forms[4].example
-    fp: "ed77d0d68945c939"
+    fp: "200f38d4e6a7491f"
     compile: fragment
     wrap: spin2-method
-    assumes: [z]
+    assumes: [z, x]
   - at: examples[0].code
     fp: "de1572fc98cdad7c"
     compile: program

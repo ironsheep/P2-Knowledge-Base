@@ -9,11 +9,14 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: Pop stack (K). D = K. C = K[31].
+description: Pop the hardware stack (K) into D.
+notes:
+- "The stack has 8 levels. Popping more than was pushed returns the bottom entry again."
+- "_RET_ POP D moves the stack once: it returns to the instruction after the CALL, writes the return address to D and leaves the stack one level lower."
 flags_affected:
   C: With WC or WCZ, set to K[31] (bit 31 of the popped value)
   Z: With WZ or WCZ, set if the result is zero
-documentation_source: "P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), revision notes (POP Z flag)"
+documentation_source: "P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), revision notes (POP Z flag); 8 levels and popping past the last: P2 hardware verification, EF-094; _RET_ POP: EF-387"
 documentation_level: enhanced
 related_instructions:
 - PUSH

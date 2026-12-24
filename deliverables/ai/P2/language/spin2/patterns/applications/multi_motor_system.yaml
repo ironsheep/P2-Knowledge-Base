@@ -1,104 +1,122 @@
 pattern_id: "multi_motor_system"
 category: "domain_patterns"
-usage_frequency: "10.1%"
-file_count: 74
+description: |
+  Moves several step/direction motors so that all axes start and finish together. One cog owns
+  every step and direction pin; the axis with the longest move sets the number of ticks, and
+  each other axis steps on its share of them, spread evenly. The speed ramps up and down.
 
 selection_criteria:
   use_when:
-    - Controlling multiple motors simultaneously
-    - Building CNC/3D printer systems
-    - Creating robotic arms with multiple joints
-    - Implementing conveyor systems
-    - Developing multi-axis positioning systems
+    - "Two or more axes must follow a straight line or arrive together (XY table, plotter, arm)"
+    - "The motor drivers take step and direction signals"
   avoid_when:
-    - Single motor applications
-    - Motors operate independently
-    - Simple on/off control is sufficient
-    - No coordination between motors needed
-
-structural_signature:
-  motor_coordination:
-    - "Synchronized motor control"
-    - "Multi-axis movement planning"
-    - "Coordinated acceleration/deceleration"
-  feedback_systems:
-    - "Encoder feedback for each motor"
-    - "Position/velocity monitoring"
-    - "Error detection and correction"
-  motion_planning:
-    - "Trajectory generation"
-    - "Speed ramping algorithms"
-    - "Collision avoidance"
+    - "One motor, or motors that never need to agree: use language/spin2/patterns/applications/motor_controller.yaml for each"
+    - "A robot that steers by its sensors: start from language/spin2/patterns/applications/robotics.yaml"
 
 implementation_template: |
+  ' Complete program for three step/direction drivers and three home switches.
+  ' The pins, speeds, ramp and pulse times are examples: take yours from the driver's data
+  ' sheet and the machine. Home switches close to ground.
   CON
-    MAX_MOTORS = 6
-    
-  OBJ
-    motors[MAX_MOTORS] : "stepper_motor"
-    encoders[MAX_MOTORS] : "encoder"
-    planner : "motion_planner"
-    
+    _clkfreq = 200_000_000
+    MOTORS    = 3
+    STEP_BASE = 0                             ' step pins P0..P2
+    DIR_BASE  = 4                             ' direction pins P4..P6
+    HOME_BASE = 8                             ' home switches P8..P10
+    STEP_PINS = STEP_BASE addpins (MOTORS - 1)
+    DIR_PINS  = DIR_BASE addpins (MOTORS - 1)
+    HOME_PINS = HOME_BASE addpins (MOTORS - 1)
+    PULSE_US     = 5                          ' step pulse width
+    DIR_SETUP_US = 20                         ' direction stable before the first step
+    START_HZ  = 200                           ' step rate the motor can start and stop at
+    MAX_HZ    = 1_000
+    RAMP_HZ   = 4                             ' rate change with each step
+    HOME_MAX_STEPS = 10_000                   ' give up if the switch is not found by then
+
   VAR
-    long motor_positions[MAX_MOTORS]
-    long target_positions[MAX_MOTORS]
-    long motor_speeds[MAX_MOTORS]
-    long motion_state
-    
-  PUB main()
-    initialize_motor_system()
-    
-    repeat
-      case motion_state
-        MOTION_IDLE:
-          check_for_new_commands()
-        MOTION_PLANNING:
-          calculate_motion_profile()
-        MOTION_EXECUTING:
-          execute_coordinated_motion()
-        MOTION_HOMING:
-          perform_homing_sequence()
-          
-      update_motor_positions()
-      monitor_motion_errors()
-      
-  PUB execute_coordinated_motion() | motor_id, steps_remaining, next_step
-    steps_remaining := 0
-    
-    ' Update each motor
-    repeat motor_id from 0 to MAX_MOTORS-1
-      if motor_positions[motor_id] <> target_positions[motor_id]
-        ' Calculate next step
-        next_step := planner.get_next_step(motor_id)
-        motors[motor_id].do_step(next_step)
-        motor_positions[motor_id] += next_step
-        steps_remaining++
-        
-    ' Check if motion complete
-    if steps_remaining == 0
-      motion_state := MOTION_IDLE
-      signal_motion_complete()
-      
-  PUB move_to_position(new_positions) | motor_id
-    ' Set new target positions
-    repeat motor_id from 0 to MAX_MOTORS-1
-      target_positions[motor_id] := long[new_positions][motor_id]   ' new_positions is the address of an array of MAX_MOTORS longs
-      
-    ' Plan coordinated motion
-    planner.calculate_trajectory(@motor_positions, @target_positions)
-    motion_state := MOTION_EXECUTING
-    
-  PUB perform_homing_sequence() | motor_id
-    ' Home each motor to find reference position
-    repeat motor_id from 0 to MAX_MOTORS-1
-      motors[motor_id].start_homing()
-      
-    ' Wait for all motors to complete homing
-    repeat until all_motors_homed()
-      waitms(10)
-      
-    ' Set all positions to zero
-    repeat motor_id from 0 to MAX_MOTORS-1
-      motor_positions[motor_id] := 0
-      
-    motion_state := MOTION_IDLE
+    long position[MOTORS]                     ' in steps; valid only after home_all()
+
+  PUB main() | target[MOTORS]
+    pinlow(STEP_PINS)
+    pinlow(DIR_PINS)
+    wrpin(HOME_PINS, P_HIGH_15K)              ' hold the switch inputs weakly high
+    pinhigh(HOME_PINS)
+    waitms(1)
+    if home_all()
+      target[0], target[1], target[2] := 800, 300, 0
+      move_to(@target)
+    repeat                                    ' do not return: the cog would stop driving its pins
+
+  PUB move_to(p_target) | m, tick, ticks, rate, next_ct, mask, dirs, distance[MOTORS], share[MOTORS]
+    ' p_target: address of MOTORS longs, absolute positions in steps. Returns when the move is done.
+    dirs := 0
+    ticks := 0
+    repeat m from 0 to MOTORS - 1
+      distance[m] := long[p_target][m] - position[m]
+      if distance[m] < 0
+        dirs |= 1 << m
+        distance[m] := -distance[m]
+      ticks := ticks #> distance[m]
+    if ticks == 0
+      return                                  ' already there
+    repeat m from 0 to MOTORS - 1
+      share[m] := ticks / 2
+    pinwrite(DIR_PINS, dirs)
+    waitus(DIR_SETUP_US)
+    next_ct := getct()
+    repeat tick from 0 to ticks - 1
+      mask := 0
+      repeat m from 0 to MOTORS - 1
+        share[m] += distance[m]
+        if share[m] >= ticks                  ' this axis steps on this tick
+          share[m] -= ticks
+          mask |= 1 << m
+          position[m] += (dirs & (1 << m)) ? -1 : 1
+      pulse(mask)
+      rate := START_HZ + RAMP_HZ * (tick <# (ticks - 1 - tick)) <# MAX_HZ
+      next_ct += clkfreq / rate
+      waitct(next_ct)
+
+  PUB home_all() : ok | m
+    repeat m from 0 to MOTORS - 1
+      if not home(m)
+        return false                          ' position[] is not valid: do not call move_to()
+    return true
+
+  PRI home(m) : ok
+    pinhigh(DIR_BASE + m)                     ' toward the switch: the negative direction
+    waitus(DIR_SETUP_US)
+    repeat HOME_MAX_STEPS
+      if pinread(HOME_BASE + m) == 0
+        position[m] := 0
+        return true
+      pulse(1 << m)
+      waitus(1_000_000 / START_HZ)
+
+  PRI pulse(mask)
+    pinwrite(STEP_PINS, mask)                 ' all axes that step now, on one edge
+    waitus(PULSE_US)
+    pinwrite(STEP_PINS, 0)
+
+design_rules:
+  - "Measure the time of one pass of the step loop with GETCT, and keep MAX_HZ below what it allows: when a pass is longer than the step period, WAITCT returns at once, the schedule falls behind, and the last steps run at full loop speed instead of ramping down."
+  - "To accept a stop command during a move, run the motion code in its own cog, have the loop read one stop long on each tick, and ramp down before stopping."
+  - "position[] holds the steps that were sent, and a stalled motor does not follow them: after a stall or a hard stop, home again, or add an encoder and compare."
+
+anti_patterns:
+  - "Stepping each axis at its own full speed toward its target -- the axes finish at different times and the path is not a straight line."
+  - "Homing with no step limit -- a broken switch or a loose wire drives the axis into its end stop for ever."
+  - "Stepping two axes from two cogs with separate timers when they must stay in step -- put the step pins of one coordinated group in one cog."
+  - "Starting at the top step rate -- the motor can miss steps. Ramp up from a rate it can start at."
+
+related:
+  - language/spin2/patterns/applications/motor_controller.yaml
+  - language/spin2/patterns/applications/robotics.yaml
+  - architecture/pin-drive-configuration.yaml
+  - language/spin2/methods/pinwrite.yaml
+  - language/spin2/methods/waitct.yaml
+  - architecture/decomposition/resource-ownership.yaml
+  - language/spin2/patterns/implementation/spin2_latest_wins_mailbox.yaml
+  - language/spin2/patterns/implementation/spin2_slew_easing_engine.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Pin Methods (PINWRITE drives a pin field), pin fields (ADDPINS), Timing Methods (WAITCT, WAITUS), REPEAT (a program that ends stops driving its I/O); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend, HHH drive table), p.24; EF-063 (a 15 kOhm drive with DIR high holds a pin, and a hard drive overpowers it)"

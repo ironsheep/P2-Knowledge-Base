@@ -65,6 +65,9 @@ notes:
   - "Cooperative multitasking within cog"
   - "NEWTASK (-1) assigns the first free task ID"
   - "TASKNEXT() switches to the next unhalted task; every task must execute TASKNEXT() periodically"
+  - "TASKSPIN switches to the new task at once: the caller continues only when the task switcher comes back to it, so set up whatever the new task reads before TASKSPIN, or make TASKHALT(THISTASK) the new task's first line and release it with TASKCONT(id). A TASKHALT(id) after TASKSPIN is too late to hold the start"
+  - "A fixed TaskID (0..31) that is already in use is replaced without warning; only NEWTASK looks for a free one"
+  - "There is no stack overflow check: give each task a stack sized as for COGSPIN"
 
 taskptr_table_location: |
   Each task's pointer (taskptr) is stored in cog registers $100..$11F, with
@@ -79,7 +82,11 @@ taskptr_table_location: |
   and large inline-PASM blocks compete for the same space.
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+
+sources:
+  - "Parallax Spin2 interpreter v55 (taskspin_: a fixed task number is taken without an in-use test and the new task is launched at once)"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 related:
   - language/spin2/methods/taskstop.yaml

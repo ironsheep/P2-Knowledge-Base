@@ -19,7 +19,7 @@ description: >-
   unused_connector_signals below. The streamer's digital video
   (DVI/HDMI) output, its pin order and its clock rule are in
   architecture/streamer/colorspace-and-dvi.yaml.
-source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Digital Video Out Add-on Board (#64006D), p.5 (the description paragraph, the I/O Pin / Function table for signal_map, and the unused-pad paragraph)"
+source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Digital Video Out Add-on Board (#64006D), p.5 (the description paragraph, the I/O Pin / Function table for signal_map, and the unused-pad paragraph); streamer_pin_order: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Digital Video Output (DVI/HDMI) (the CMOD[8:7] pin-order table)"
 
 # --- Eval-header board model (uniform across all #64006 / eval-header occupants) ---
 eval_header_occupant: true
@@ -30,8 +30,9 @@ pin_group:
     within an 8-pin eval-header group; the user chooses which header (base_pin)
     it plugs into. base_pin is the first pin of that group.
   base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_group: 'base_pin 56 is the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). P0-P55 are the fully free pins; Parallax''s documents also give 58 fully free pins.'
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40, 48 or 56: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
+  p56_p63_caution: "On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB. At base_pin 56 the three video data pairs are on P58-P63: video output there drives the flash, microSD and serial lines."
 
 signal_map:
   - offset: 0
@@ -58,12 +59,12 @@ signal_map:
   - offset: 7
     signal: "D2+"
     notes: "Pair with offset 6 (D2-)."
-streamer_pin_order: "architecture/streamer/colorspace-and-dvi.yaml (dvi.pin_order)"
+streamer_pin_order: "CLK-/CLK+ on offsets 0/1 is the pin order of CMOD[8:7] = %10 (DVI fwd), not %11 (DVI rev): architecture/streamer/colorspace-and-dvi.yaml (dvi.pin_order)"
 
 # Unused signal pins from the video connector, next to an unpopulated 0.1 inch pad
 # row; the 8-pin signal_map above lists the signals connected to the P2-EVAL header.
 unused_connector_signals:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Digital Video Out Add-on Board (#64006D) (unused-signal note), p.5"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Digital Video Out Add-on Board (#64006D) (unused-signal note), p.5; host_condition: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header, p.5, and 13. I/O Pin Breakout Edge Headers (without 5V output), p.6; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5, and 7. I/O Pin Breakout Edge Headers (without 5V output), p.6; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 5. Power Header, p.5, and the headers without 5V output, p.6"
   description: "Unused signal pins from the video connector, labelled on the PCB next to an unpopulated 0.1 inch pitch row of 6 pads."
   pads:
     - name: "CEC"
@@ -76,6 +77,7 @@ unused_connector_signals:
     - name: "HPD"
   acc_5v_bridge:
     description: "The ACC 5V pad is the 5V supply from the accessory socket. Some video monitors require a 5V signal connecting to the 5V-arrow pin."
+    host_condition: "The accessory socket has 5V only where the host supplies it: on the P2 Eval Board the ACC HDR jumper must join both pins (shipped off). On the P2 Edge Module Breadboard, set the accessory-header 5V shunt to ON. On the P2 Edge Mini Breakout, 5V comes straight from the DC jack. On the P2 Edge Breakout Board (#64029), keep the HDR 5V ON jumper fitted. On all four, the P24-P31 and P56-P63 headers have no 5V pin."
     implementation: "Two 0.1 inch-spaced pads: the 5V-arrow pad and the ACC 5V pad."
     usage: "For example, a 0.1 inch pitch header can be soldered here, and a shunt plug used when 5V is required to the monitor."
 
@@ -87,10 +89,8 @@ specifications:
     - "P2 Eval Board (64000)"
     - "P2 Edge Module Breadboard (64020)"
     - "P2 Edge Mini Breakout Board (64019) with P2 Edge Module"
-  electrical:
-    supply_voltage: "Not documented: the board's own supply voltage"
   physical:
-    size: "Small module (of the three PCB sizes, the A/V module and the Goertzel module are drawn separately; the remaining boards are small modules)"
+    size: "Small module"
     connector: "2x6 pass-through socket"
     mounting: "Single M3 mounting hole connected to GND"
     mounting_hardware: "M3 or UNC 4-40"
@@ -107,11 +107,8 @@ video_interface:
 
 compatibility:
   stacking:
-    position: "Any 2x6 accessory header on a compatible host board"
+    position: "Any 2x6 header position whose pins reach the P2 (see pin_group.edge_hosts_caution)"
     conflicts: "Uses all 8 pins of the header group it plugs into"
-
-documentation:
-  primary: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Digital Video Out Add-on Board (#64006D), p.5"
 
 availability:
   vendor: "Parallax Inc."

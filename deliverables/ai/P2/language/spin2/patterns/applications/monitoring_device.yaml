@@ -1,69 +1,87 @@
 pattern_id: "monitoring_device"
 category: "domain_patterns"
-usage_frequency: "8.2%"
-file_count: 60
+description: |
+  Samples several sensor channels at a fixed interval, logs every sample, compares each channel
+  with its limits, and reports on a slower interval -- or at once when an alarm or a sensor
+  fault starts or ends. One cog and one loop are enough while every call in it returns soon.
 
 selection_criteria:
   use_when:
-    - Building data acquisition systems
-    - Creating environmental monitoring stations
-    - Implementing security monitoring systems
-    - Developing process control monitoring
-    - Building health monitoring devices
+    - "Several slowly changing quantities must be sampled, logged and checked against limits"
+    - "Someone must be told when a limit is crossed or a sensor stops answering"
   avoid_when:
-    - Simple single-sensor reading is sufficient
-    - Real-time control is more important than monitoring
-    - Data storage/logging is not required
-
-structural_signature:
-  sensor_management:
-    - "Multiple sensor objects coordinated"
-    - "Scheduled sensor reading routines"
-    - "Data validation and conditioning"
-  data_handling:
-    - "Data logging to storage"
-    - "Real-time data streaming"
-    - "Alert/alarm threshold checking"
-  communication:
-    - "Status reporting to external systems"
-    - "Remote monitoring interfaces"
-    - "Data upload/synchronization"
+    - "One sensor only: use language/spin2/patterns/applications/sensor_reader.yaml"
+    - "Samples only need storing, with no alarms: use language/spin2/patterns/applications/data_logger.yaml"
+    - "The readings steer an output in real time: give that control loop its own cog, and let this pattern watch it"
 
 implementation_template: |
+  ' "sensor_set", "record_store" and "status_link" are placeholders for your own objects:
+  '   sensors.read(channel) : ok, value              ok = false if the sensor did not answer
+  '   storage.append(time_ms, p_values, count, faults)
+  '   link.report(p_values, count, alarms, faults)   neither call may block for long
+  CON
+    _clkfreq = 200_000_000
+    SAMPLE_PERIOD_MS = 1_000
+    REPORT_PERIOD_MS = 60_000
+    #0, CH_TEMP, CH_HUMID, CH_PRESS, CHANNELS
+
   OBJ
-    temp_sensor  : "temperature_sensor"
-    humidity     : "humidity_sensor"
-    pressure     : "pressure_sensor"
-    storage      : "data_logger"
-    comm         : "wireless_comm"
-    
+    sensors : "sensor_set"
+    storage : "record_store"
+    link    : "status_link"
+
   VAR
-    long sensor_data[10]
-    long alert_thresholds[6]
-    
-  PUB main() | temp, humid, press
-    setup_monitoring_system()
-    
+    long reading[CHANNELS]                      ' last good value of each channel
+    long alarms                                 ' bit n = channel n is outside its limits
+    long faults                                 ' bit n = channel n did not answer
+
+  DAT                 ' 0.1 degC, 0.1 %RH,  Pa      example limits: set your own
+    low_limit   long    -100,    200,   95_000
+    high_limit  long     400,    800,  105_000
+    hysteresis  long      10,     20,      200
+
+  PUB main() | last_sample, last_report, old_state
+    last_sample := last_report := getms()
     repeat
-      ' Collect sensor data
-      temp := temp_sensor.read_celsius()
-      humid := humidity.read_percent()
-      press := pressure.read_pascals()
-      
-      ' Store and validate data
-      log_sensor_reading(temp, humid, press)
-      check_alert_conditions(temp, humid, press)
-      
-      ' Report status
-      if should_transmit()
-        comm.send_status_update()
-        
-      waitms(MONITORING_INTERVAL)
-      
-  PUB check_alert_conditions(temp, humid, press)
-    if temp > alert_thresholds[TEMP_HIGH] or temp < alert_thresholds[TEMP_LOW]
-      trigger_temperature_alert(temp)
-    if humid > alert_thresholds[HUMID_HIGH]
-      trigger_humidity_alert(humid)
-    if press < alert_thresholds[PRESS_LOW]
-      trigger_pressure_alert(press)
+      if getms() - last_sample >= SAMPLE_PERIOD_MS
+        last_sample += SAMPLE_PERIOD_MS         ' from the schedule, so the work time adds no drift
+        old_state := alarms << 16 | faults
+        take_samples()
+        if (alarms << 16 | faults) <> old_state or getms() - last_report >= REPORT_PERIOD_MS
+          last_report := getms()
+          link.report(@reading, CHANNELS, alarms, faults)
+      ' other short work here
+
+  PRI take_samples() | ch, ok, value
+    repeat ch from 0 to CHANNELS - 1
+      ok, value := sensors.read(ch)
+      if ok
+        faults.[ch] := 0
+        reading[ch] := value
+        check_limits(ch)
+      else
+        faults.[ch] := 1                        ' the old reading stays, marked by its fault bit
+    storage.append(getms(), @reading, CHANNELS, faults)
+
+  PRI check_limits(ch)
+    if reading[ch] > high_limit[ch] or reading[ch] < low_limit[ch]
+      alarms.[ch] := 1
+    elseif reading[ch] <= high_limit[ch] - hysteresis[ch] and reading[ch] >= low_limit[ch] + hysteresis[ch]
+      alarms.[ch] := 0                          ' clears only when well inside the limits
+
+anti_patterns:
+  - "Limits kept in VAR and never set -- VAR starts at zero, so every reading above 0 is an alarm. Put default limits in DAT or CON."
+  - "One threshold for both raising and clearing an alarm -- a reading that hovers at the limit reports again and again. Clear it a hysteresis band inside the limit."
+  - "WAITMS(interval) after the work -- each period becomes the interval plus the work time."
+  - "Logging a failed read as if it were a value -- carry a fault bit beside the readings."
+  - "Another cog reading the reading[] array for one matching set of values -- each long is whole, but two longs can come from different samples; use a lock or a handshake."
+
+related:
+  - language/spin2/patterns/applications/sensor_reader.yaml
+  - language/spin2/patterns/applications/data_logger.yaml
+  - language/spin2/concepts/timing_operations.yaml
+  - language/spin2/methods/getms.yaml
+  - architecture/decomposition/data-flow-contracts.yaml
+  - language/spin2/patterns/implementation/spin2_shared_memory.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (GETMS, WAITMS), VAR Blocks (variables are initialized to zero at run time); EF-389 and EF-417 (an aligned hub long is read and written whole)"

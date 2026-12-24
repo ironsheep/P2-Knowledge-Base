@@ -3,12 +3,8 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "5308600d5d25aeac"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [worker()->1/0]
+    fp: "c7741c1155a3872d"
+    compile: program
   - at: examples[1].code
-    fp: "c8596e0ca003034c"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [handler()->1/1]
+    fp: "18afd8c6c43d090a"
+    compile: program

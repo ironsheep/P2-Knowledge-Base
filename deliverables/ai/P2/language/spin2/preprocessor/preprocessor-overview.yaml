@@ -61,7 +61,7 @@ command_line_options:
     purpose: "Block a #PRAGMA EXPORTDEF of that symbol (PNut-TS only) -- it does NOT undefine anything"
     file: "language/spin2/preprocessor/external-symbols.yaml"
   - option: "-I path"
-    purpose: "Add include directory to search path"
+    purpose: "Add a directory to the search path for #INCLUDE and OBJ files (PNut-TS only)"
     file: "language/spin2/preprocessor/external-symbols.yaml"
 
 syntax:
@@ -79,11 +79,11 @@ key_characteristics:
   - characteristic: "Maximum nesting"
     description: "PNut allows up to 8 levels of nested conditionals; PNut-TS imposes no such limit. Stay within 8 to remain portable across both compilers."
   - characteristic: "Symbol scope"
-    description: "Symbols persist from definition until end of file or #UNDEF"
+    description: "Symbols persist from definition until end of file or #UNDEF. Under PNut-TS an #INCLUDEd file shares symbols with the file that includes it, both ways"
   - characteristic: "External symbols"
     description: "Symbols can be defined via -D command line option (v48+). Presence only -- there is no -D symbol=value form in either compiler"
   - characteristic: "Symbol values"
-    description: "COMPILER DIVERGENCE. Under PNut a symbol is presence-only -- defined or not. Under PNut-TS a symbol also carries substitution text (#DEFINE MSG hello there world), replacing the symbol name wherever it appears, including inside a quoted string. Presence-only usage is the portable subset"
+    description: "COMPILER DIVERGENCE. Under PNut a symbol is presence-only -- defined or not. Under PNut-TS a symbol made with #DEFINE carries substitution text (#DEFINE MSG hello there world), as do the predefined __DATE__, __TIME__, __FILE__ and __VERSION__; a -D symbol substitutes nothing. Substitution replaces the symbol name wherever it appears as a whole word, including inside a quoted string. Presence-only usage is the portable subset"
   - characteristic: "No expression evaluation"
     description: "There is no #IF/#ELSEIF directive and no expression evaluation of any kind. The only question the preprocessor can ask is defined-or-not, via #IFDEF/#IFNDEF/#ELSEIFDEF/#ELSEIFNDEF. Encode choices as flag symbols"
 
@@ -151,20 +151,15 @@ anti_patterns:
         VALUE = 5
       #ENDIF
     correct: |
-      ' Flatten with intermediate symbols
-      #IFDEF FEATURE_A
-      #DEFINE HAS_FEATURE_A
-      #ENDIF
-      #IFDEF OPTION_1
-      #DEFINE HAS_OPTION_1
-      #ENDIF
-
-      #IFDEF HAS_FEATURE_A
-        #IFDEF HAS_OPTION_1
-          VALUE = 1
-        #ELSE
-          VALUE = 4
-        #ENDIF
+      ' Give each build you ship one flag symbol, and test them in one chain
+      #IFDEF BUILD_A1X_DEBUG
+        VALUE = 1
+      #ELSEIFDEF BUILD_A1X
+        VALUE = 2
+      #ELSEIFDEF BUILD_A1
+        VALUE = 3
+      #ELSEIFDEF BUILD_A
+        VALUE = 4
       #ELSE
         VALUE = 5
       #ENDIF
@@ -173,17 +168,15 @@ anti_patterns:
     severity: "compile_error"
     description: "Missing #ENDIF causes compilation to fail"
     wrong: |
+      PUB main()
       #IFDEF DEBUG_MODE
         debug_init()
-
-      PUB main()      ' Error: #ENDIF never found
-        process()
+        process()     ' Expected #ENDIF (pnut-ts reports it at the end of the file)
     correct: |
+      PUB main()
       #IFDEF DEBUG_MODE
         debug_init()
       #ENDIF
-
-      PUB main()
         process()
 
   - anti_pattern: "contradictory_conditions"
@@ -202,13 +195,13 @@ anti_patterns:
       #ELSEIFDEF USE_MODE_B
         ' Mode B code
       #ELSE
-      #ERROR Define exactly one of USE_MODE_A or USE_MODE_B
+      CON MODE_CHECK = NO_MODE_SELECTED   ' undefined name: the build stops here
       #ENDIF
     note: >-
       An #ELSEIFDEF chain is already mutually exclusive; a defensive #UNDEF adds
-      nothing and warns when the symbol was never defined. The #ELSE/#ERROR
-      fall-through turns "neither mode selected" into a build-time error instead
-      of a silently empty block.
+      nothing and under PNut-TS warns when the symbol was never defined. The undefined
+      name in the #ELSE branch turns "neither mode selected" into a build-time error
+      without #ERROR; #ERROR gives a message of your own, under PNut-TS only. With both modes defined, the chain compiles mode A.
 
   - anti_pattern: "no_if_expression_directive"
     severity: "compile_error"
@@ -232,7 +225,7 @@ anti_patterns:
       #ELSEIFDEF BOARD_REV_1
         ' Rev 1 code
       #ELSE
-      #ERROR Define exactly one BOARD_REV_n
+      CON REV_CHECK = NO_BOARD_REV_SELECTED   ' undefined name: the build stops here
       #ENDIF
 
   - anti_pattern: "overusing_preprocessor_for_logic"
@@ -249,6 +242,8 @@ anti_patterns:
       #ENDIF
     correct: |
       ' Runtime polymorphism for flexibility
+      CON #1, SENSOR_TYPE_1, SENSOR_TYPE_2
+
       VAR
         long sensor_type
 
@@ -262,7 +257,7 @@ anti_patterns:
     note: "Use preprocessor for compile-time config; runtime logic for flexibility"
 
   - anti_pattern: "missing_default_case"
-    severity: "undefined_behavior"
+    severity: "compile_error"
     description: "No fallback if none of the conditions match"
     wrong: |
       #IFDEF OPTION_A
@@ -270,7 +265,7 @@ anti_patterns:
       #ELSEIFDEF OPTION_B
         VALUE = 2
       #ENDIF
-      ' VALUE undefined if neither defined!
+      ' VALUE is not declared if neither is defined: the build fails where it is used
     correct: |
       #IFDEF OPTION_A
         VALUE = 1
@@ -278,7 +273,7 @@ anti_patterns:
         VALUE = 2
       #ELSE
         VALUE = 0              ' Default value
-        ' Or use: #ERROR "Must define OPTION_A or OPTION_B"
+        ' Or use (PNut-TS only): #ERROR "Must define OPTION_A or OPTION_B"
       #ENDIF
 
   - anti_pattern: "no_include_guard"
@@ -311,26 +306,26 @@ notes:
   - "External symbols can be defined via command line with -D option (v48+); presence only -- there is no -D symbol=value form in either compiler"
   - "-U does NOT undefine or block a symbol -- its only effect is to block a #PRAGMA EXPORTDEF of that symbol (PNut-TS only)"
   - "There is no #IF or #ELSEIF directive and no expression evaluation -- see the no_if_expression_directive anti-pattern"
-  - "PNut-TS: a symbol carries substitution text; under PNut a symbol is presence-only. Presence-only usage is the portable subset"
+  - "PNut-TS: a symbol made with #DEFINE carries substitution text, as do the predefined __DATE__, __TIME__, __FILE__ and __VERSION__; a -D symbol substitutes nothing; under PNut a symbol is presence-only. Presence-only usage is the portable subset"
   - "PNut-TS: #UNDEF of a predefined __*__ symbol is refused with a warning and the symbol stays defined; a -D symbol, by contrast, can be #UNDEF'd normally"
   - "PNut-TS: a function-like #DEFINE NAME(args) is an error -- there are no parameterized macros"
   - "The __DEBUG__ symbol is automatically defined when debug output is enabled"
   - "Preprocessor runs before compilation - no runtime overhead"
-  - "#INCLUDE inserts file contents at directive location; the .spin2 extension is appended"
+  - "#INCLUDE inserts file contents at directive location; the .spin2 extension is appended if not written"
   - "#ERROR and #WARN provide compile-time diagnostics, and fire ONLY from branches that are taken"
   - "#PRAGMA EXPORTDEF propagates symbols to child objects"
-  - "#UNDEF of a symbol that was never defined is a WARNING, not an error: '#undef symbol [NAME] not found'"
-  - "Diagnostics go to stderr, one per line in source order, as <filespec>:<line>:error|warning:<message> -- no ANSI color codes; all preprocessor errors in a file are reported from a single build"
+  - "PNut-TS: #UNDEF of a symbol that was never defined is a WARNING, not an error: '#undef symbol [NAME] not found'"
+  - "PNut-TS: diagnostics go to stderr, one per line in source order, as <filespec>:<line>:error|warning:<message>; all preprocessor errors in a file are reported from a single build, except that #ERROR ends the pass where it stands"
 
 compiler_portability:
   summary: >-
     Two compilers implement this preprocessor -- PNut (Chip Gracey's, the reference)
-    and PNut-TS. They agree on the whole directive set; the differences below are the
-    only ones that affect portable source.
+    and PNut-TS. Both have the conditional directives, #DEFINE symbol and #UNDEF; portable
+    source allows for the differences below.
   divergences:
     - topic: "Conditional nesting depth"
       pnut: "Maximum 8 levels of #IFDEF/#IFNDEF nesting"
-      pnut-ts: "No documented limit"
+      pnut-ts: "No 8-level limit"
       portable: "Keep nesting to 8 levels or fewer"
     - topic: "#ERROR / #WARN / #INCLUDE / #PRAGMA"
       pnut: "Not provided"
@@ -338,23 +333,22 @@ compiler_portability:
       portable: "Source that must build under PNut cannot rely on these"
     - topic: "Symbol values and text substitution"
       pnut: "A symbol has no value -- #DEFINE symbol makes it defined, nothing more"
-      pnut-ts: "A symbol carries substitution text (everything after the name; 1 if omitted), replacing the symbol wherever it appears, including inside a quoted string"
-      portable: "Use presence only, tested with #IFDEF/#IFNDEF; do not rely on a symbol substituting"
+      pnut-ts: "A symbol made with #DEFINE carries substitution text (everything after the name; 1 if omitted), as do the predefined __DATE__, __TIME__, __FILE__ and __VERSION__; a -D symbol substitutes nothing. Substitution replaces the symbol wherever it appears as a whole word, including inside a quoted string"
+      portable: "Use presence only, with #IFDEF/#IFNDEF; do not rely on a symbol substituting"
     - topic: "Command-line options"
       pnut: "-D only"
-      pnut-ts: "-D, plus -U (blocks #PRAGMA EXPORTDEF) and -I (include search path)"
+      pnut-ts: "-D, plus -U (blocks #PRAGMA EXPORTDEF) and -I (search path for #INCLUDE and OBJ files)"
       portable: "Only -D is available in both, and only in its presence form -- there is no -D symbol=value in either"
     - topic: "Number of command-line symbols"
       pnut: "Up to 16"
       pnut-ts: "No enforced cap"
       portable: "Keep to 16 or fewer"
     - topic: "#UNDEF of a predefined __*__ symbol"
-      pnut: "Not documented"
       pnut-ts: "Refused -- warning 'cannot undefine built-in symbol [NAME]', the symbol stays defined, the build continues"
       portable: "Do not #UNDEF a predefined symbol"
     - topic: "Function-like #DEFINE"
       pnut: "Not provided -- there are no parameterized macros"
-      pnut-ts: "Error: '#define does not support arguments — only simple symbol definitions'"
+      pnut-ts: "Error: 'Expected end of line'"
       portable: "There are no macros with arguments in either compiler"
   shared_diagnostic_wording: >-
     Several diagnostics use identical wording in both compilers, so one search matches
@@ -382,5 +376,7 @@ see_also:
   - "Build configurations"
   - "Debug builds"
   - "File organization"
+
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives, -D, __DEBUG__, 16 symbols, 8 levels); CP-065 and the PNut-TS v1.55.13 Preprocessor page (extensions, substitution, diagnostics); CP-080 (a -D symbol substitutes nothing)"
 
 oneliner: "Preprocessor system for conditional compilation (v48+ compiler, no directive)"

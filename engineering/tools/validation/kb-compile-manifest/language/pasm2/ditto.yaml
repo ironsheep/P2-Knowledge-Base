@@ -6,18 +6,14 @@ blocks:
     fp: "190bb0ead53f6ee8"
     compile: program
   - at: examples[1].code
-    fp: "859aab9c5a550730"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [BasePin=con]
+    fp: "a08477986ea06edd"
+    compile: program
   - at: examples[2].code
-    fp: "cc226644c0427023"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [speed, position]
+    fp: "ba0ffe10df952b8a"
+    compile: program
   - at: examples[3].code
     fp: "dabd9fb7a1f15a16"
     compile: program
   - at: examples[4].code
-    fp: "67b141fe7f210a3a"
+    fp: "f57167554974f7d1"
     compile: program

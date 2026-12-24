@@ -39,7 +39,7 @@ summary: |
   pattern and watch a sentinel long just past its end: if the sentinel changed, the stack overflowed;
   the deepest long no longer holding the pattern is the high-water mark) applied through four runnable
   recipes: R1 instrument a new-cog stack (prepStackForCheck before launch + checkStack as a running
-  guard); R2 find the high-water mark and right-size (start 128, exercise the deepest path,
+  guard); R2 find the high-water mark and right-size (start well above the estimate, exercise the deepest path,
   reportStackUse reads N, set the buffer to ~1.5xN, keep the guard); R3 pinpoint the overflowing
   routine (granular checkStack between init calls; the one that halts names the culprit); and R4 size
   a TASKSPIN task stack (the identical technique on an intra-cog task buffer -- the instrument only
@@ -64,7 +64,7 @@ mechanism_reference:
 runnable_code:
   examples_zip: "P2AN006-src.zip"        # published beside the PDF
   recipes:
-    - {id: isp_stack_check,      file: isp_stack_check.spin2,      note: "the instrument — sentinel-fill stack-overflow utility (Stephen M. Moraco); shipped unmodified"}
+    - {id: isp_stack_check,      file: isp_stack_check.spin2,      note: "the instrument — sentinel-fill stack-overflow utility (Stephen M. Moraco)"}
     - {id: instrument-cog-stack, file: instrument-cog-stack.spin2, note: "R1 — guard a cogspin worker: prepStackForCheck (before launch) + checkStack (running guard)"}
     - {id: high-water-mark,      file: high-water-mark.spin2,      note: "R2 — reportStackUse reads the high-water mark; right-size to ~1.5x N"}
     - {id: pinpoint-overflow,    file: pinpoint-overflow.spin2,    note: "R3 — granular checkStack between init calls localizes the overrunning routine"}
@@ -73,13 +73,13 @@ runnable_code:
 
 key_parameters:
   constants: "isp_stack_check: NOT_WRITTEN_MARK = $a5a50df0 (fill every stack long before launch); DO_NOT_WRITE_MARK = $addee5e5 (sentinel in the long JUST PAST the buffer)"
-  api: "stack methods all take (pStack, nStackLongCt) in LONGS: prepStackForCheck(fill+sentinel, call before launch); checkStack(halts + reports if the sentinel was overwritten); isStackGuardIntact(TRUE while the sentinel holds; prints and halts nothing, so a test can score an overflow and continue); getStackDepth(high-water mark: scans down from the top to the deepest long no longer holding the fill pattern); reportStackUse(prints 'STACK used N of M'). Byte guard for other buffers: initByteGuard(pGuard, nGuardBytes, guardByte), isByteGuardIntact(...), firstCorruptOffset(...) (offset of the first changed byte, or -1)"
+  api: "stack methods all take (pStack, nStackLongCt) in LONGS: prepStackForCheck(fill+sentinel, call before launch); checkStack(halts + reports if the sentinel was overwritten); isStackGuardIntact(TRUE while the sentinel holds; prints and halts nothing, so a test can score an overflow and continue); getStackDepth(high-water mark: scans down from the top to the deepest long no longer holding the fill pattern); reportStackUse(prints the high-water mark and the buffer size in a debug line that begins '^^^ STACK used'). Byte guard for other buffers: initByteGuard(pGuard, nGuardBytes, guardByte), isByteGuardIntact(...), firstCorruptOffset(...) (offset of the first changed byte, or -1)"
   concurrency: "the utility holds no state between calls (every method works on the caller's buffer), so any number of cogs may check their own stacks at the same time"
   placement_rule: "the sentinel long (endStackMark) MUST abut the stack buffer with no gap — declare it immediately after the stack in the SAME DAT block; prepStackForCheck writes it"
-  sizing_method: "start at 128 longs (can't overflow while measuring) -> exercise the DEEPEST call path -> reportStackUse reads N -> set buffer to ~1.5xN -> keep a checkStack guard in a slow loop"
-  cog_stack_defaults: "no Parallax document states a stack size for a cog or a task; the only way to settle a size is to measure the high-water mark of your own code with sizing_method"
-  top_level_stack: "the first cog's top-level program also runs on a stack, but the compiler places it and no size or overflow check is documented -- see top_level_stack in language/spin2/methods/cogspin.yaml; the sentinel technique here applies only to the hub buffers you pass to cogspin and TASKSPIN"
-  stack_consumption: "params -> results -> locals packed in declaration order, plus nested-call depth"
+  sizing_method: "start well above the estimate, for example 128 longs -> exercise the DEEPEST call path -> confirm isStackGuardIntact is TRUE after the run; if not, enlarge and repeat -> reportStackUse reads N -> set buffer to ~1.5xN -> keep a checkStack guard in a slow loop"
+  cog_stack_defaults: "there is no fixed stack size for a cog or a task: estimate it from the deepest call chain (stack_requirements in language/spin2/methods/cogspin.yaml), then measure the high-water mark of your own code with sizing_method"
+  top_level_stack: "the first cog's top-level program also runs on a stack, which the compiler places after VAR space and which grows upward with no limit check -- see top_level_stack in language/spin2/methods/cogspin.yaml; the sentinel technique here applies only to the hub buffers you pass to cogspin and TASKSPIN"
+  stack_consumption: "a 6-long header at the base, then the started method's own parameters, results and locals, then for each nested call 7 longs plus that method's parameters, results and locals, plus expression temporaries, plus 8 longs if the code on this stack calls TASKSPIN, TASKNEXT or TASKHALT on itself (the saved task context). A call used as an argument counts as nested inside the call it feeds"
   two_contexts: "new-cog stack (cogspin, one call stack per cog) and intra-cog task stack (TASKSPIN, one per task) — same sizing job; the instrument only watches a hub buffer"
 
 prerequisites:
@@ -103,18 +103,14 @@ gotchas:
   - flag: tip
     text: "Ship the guard, not just the measurement. A checkStack in a slow supervisory loop costs one long-compare and turns any future overflow (a new deep branch, a bigger input) into a clear halt instead of silent corruption."
   - flag: tip
-    text: "P2 operator is `<=` not `=<` (pnut-ts rejects `=<`). Caught while authoring the recursion in R2/R4."
+    text: "Less-than-or-equal is `<=`; `=<` does not compile."
   - flag: verify
-    text: "R1/R3/R4: silent guard = pass; shrink the stack below what the code needs and checkStack prints '^^^ STACK Overflow! Depth greater than N longs' and halts. R2: reportStackUse prints '^^^ STACK used N of M'; deepen the call chain and N rises."
-
-hardware_status: |
-  Each recipe OBJ-includes the isp_stack_check utility from the example library. The overflow DETECTION,
-  the '^^^ STACK Overflow!' message, the high-water 'STACK used N of M' output, and the lockup-for-
-  analysis halt are runtime behaviors described from the utility's design. No invented DEBUG captures.
-
+    text: "R1/R3/R4: silent guard = pass; shrink the stack below what the code needs and checkStack prints a line beginning '^^^ STACK Overflow!' and stops the cog that called it in a loop. R2: reportStackUse prints a line beginning '^^^ STACK used'; deepen the call chain and the figure rises."
 
 sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (COGSPIN/COGINIT stack requirements, TASKSPIN task stacks) and Built-In Symbols for COGINIT() Usage, COGSPIN() Usage and TASKSPIN() Usage; the parameters-then-results-then-locals stack layout"
+  - "Parallax Spin2 Interpreter v55 (2026.05.07): build_stack and launch_spin (6-long header), drophot (6 longs per nested call, pushed before the call's arguments are evaluated), taskspin_ and tasknexth (8-long task context pushed on the current stack), returnh (7 longs popped on return), callgo (locals), pushv (expression pushes), start-up block (top-level stack after VAR space, no limit check)"
+  - "CP-021 (`=<` is refused, `<=` compiles)"
 
 language_facts:
   - "`<=` (not `=<`) is the Spin2 less-than-or-equal operator"
@@ -123,7 +119,7 @@ related_pages:
   - "P2 Knowledge Base language/spin2/methods/cogspin.yaml — 'stack overflow is not detected'; language/pasm2/concepts/stack_operations.yaml — the P2 hardware 8-level call stack (kept distinct from the hub method stack)"
 
 community_examples:
-  - "isp_stack_check.spin2 (Stephen M. Moraco, Iron Sheep Productions, LLC) — the sentinel-fill stack-overflow utility the note is built around; shipped unmodified in the example library"
+  - "isp_stack_check.spin2 (Stephen M. Moraco, Iron Sheep Productions, LLC) — the sentinel-fill stack-overflow utility the note is built around; in the example library"
 
 companion_publication:
   - "P2AN005 Cooperative Multitasking with Spin2 TASK Methods (a companion P2 Knowledge Base publication)"

@@ -42,9 +42,9 @@ y_register:
   update: "Coordinate with IN flag or use X=1 for immediate"
 
 z_register:
-  function: "ADC accumulation (if OUT=1)"
+  function: "ADC accumulation (OUT high with TT bit 0 set, P_OE)"
   usage: "16-bit ADC accumulation from the last sample period, read with RDPIN/RQPIN; it can be used to measure loading on the DAC pin. The Spin2 RDPIN() method returns the C flag in bit 31, so the Spin2 example masks the result to its 16 bits"
-  enable: "If OUT is high, the ADC is enabled. In DAC-noise mode (%00001) on silicon, raising OUT with TT = %00 runs nothing, and with TT bit 0 set (P_OE / P_TT_01) the DAC drives the pin while the ADC runs (architecture/smart_pins.yaml silicon_errata). Not documented: the behavior of this mode with TT = %00."
+  enable: "OUT high runs the ADC only with TT bit 0 set (P_OE / P_TT_01); at TT = %00, OUT high reads as OUT low. TT bit 0 also enables the pin's output, so the DAC drives the pin while the ADC runs. While the ADC is not enabled, IN still rises each period and the value read is 0."
 
 in_flag: |
   Raised at end of each sample period
@@ -53,9 +53,9 @@ in_flag: |
 
 # Pin Behavior
 pin_behavior:
-  reset_state: "IN=0, Y[15:0] captured during reset"
+  reset_state: "IN=0, Y[15:0] captured during reset. DIRL does not clear the ADC count."
   output: "8-bit DAC dithered to achieve 16-bit resolution"
-  feedback: "OUT=1 enables ADC for load measurement"
+  feedback: "OUT high with P_OE enables the ADC for load measurement"
 
 # Complete Spin2 Example
 spin2_complete: |
@@ -72,7 +72,8 @@ spin2_complete: |
     REPEAT dac_value FROM 0 TO 65535 STEP 256
       output_dac(dac_value)
       WAITMS(1)
-    
+    REPEAT                      ' stay running: the DAC needs DIR high
+
   PUB setup_16bit_dac() | mode
     ' Configure for 16-bit pseudo-random dithered DAC
     mode := P_DAC_DITHER_RND | P_DAC_124R_3V | P_OE
@@ -80,9 +81,9 @@ spin2_complete: |
     PINCLEAR(DAC_PIN)
     WRPIN(DAC_PIN, mode)
     WXPIN(DAC_PIN, 1)           ' Immediate updates (no IN cycling)
-    PINHIGH(DAC_PIN)            ' Enable FIRST (general init order)
-    WYPIN(DAC_PIN, $8000)       ' THEN write Y: mid-scale initial value
-    
+    PINHIGH(DAC_PIN)            ' DIR=1, OUT=1 (with P_OE the ADC runs too)
+    WYPIN(DAC_PIN, $8000)       ' write Y: mid-scale initial value
+
   PUB output_dac(value16)
     WYPIN(DAC_PIN, value16)     ' Output 16-bit value
     
@@ -93,13 +94,12 @@ spin2_complete: |
     PINCLEAR(DAC_PIN)
     WRPIN(DAC_PIN, mode)
     WXPIN(DAC_PIN, 1000)       ' 1000 clock sample period
-    PINWRITE(DAC_PIN, 1)        ' OUT=1 enables the ADC; PINWRITE also raises DIR
-    PINHIGH(DAC_PIN)            ' Enable FIRST (general init order)
-    WYPIN(DAC_PIN, $8000)       ' THEN write Y: mid-scale
-    
+    PINHIGH(DAC_PIN)            ' DIR=1, OUT=1: OUT high with P_OE enables the ADC
+    WYPIN(DAC_PIN, $8000)       ' write Y: mid-scale
+
   PUB read_loading() : adc_value
-    ' Read the 16-bit ADC accumulation (requires OUT=1); the mask drops the C flag
-    ' that the Spin2 RDPIN() method returns in bit 31
+    ' Read the ADC accumulation of the last sample period (after setup_with_feedback);
+    ' the mask drops the C flag that the Spin2 RDPIN() method returns in bit 31
     adc_value := RDPIN(DAC_PIN) & $FFFF
 
 # Complete PASM2 Example
@@ -107,18 +107,17 @@ pasm2_complete: |
   DAT
           ORG
   
-  ' Pin assignment and mode
-  dac_pin       LONG  48
-  dac_mode      LONG  P_DAC_DITHER_RND | P_DAC_124R_3V | P_OE
-  
+          CALL  #setup_dac
+          JMP   #table_wave           ' Loops forever
+
   ' Setup 16-bit dithered DAC
   setup_dac
           MOV   pin, dac_pin
           DIRL  pin                   ' Reset (captures Y)
           WRPIN dac_mode, pin         ' Configure mode
           WXPIN #1, pin               ' Immediate updates
-          DIRH  pin                   ' Enable FIRST (general init order)
-          WYPIN ##$8000, pin          ' THEN write Y: mid-scale initial
+          DIRH  pin                   ' Start the mode
+          WYPIN ##$8000, pin          ' write Y: mid-scale initial
           RET
   
   ' Output 16-bit value
@@ -143,6 +142,10 @@ pasm2_complete: |
   ' Level table (16 entries, 8-bit)
   level_table   BYTE  $80,$83,$86,$89,$8C,$8F,$92,$95
                 BYTE  $98,$9B,$9E,$A1,$A4,$A7,$AA,$AD
+
+  ' Pin assignment and mode
+  dac_pin       LONG  48
+  dac_mode      LONG  P_DAC_DITHER_RND | P_DAC_124R_3V | P_OE
 
   ' Variables
   pin           RES   1
@@ -172,7 +175,7 @@ update_modes: |
   X>1: Periodic updates, synchronized with IN flag
   
 feedback_mode: |
-  OUT=1 enables ADC; the accumulation can be used to measure loading on the DAC pin
+  OUT high with P_OE enables the ADC; the accumulation can be used to measure loading on the DAC pin
   Read with RDPIN/RQPIN
 
 timing_considerations: |
@@ -182,9 +185,14 @@ timing_considerations: |
 
 sources:
   - "y_register.limit: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, DAC 16-Bit With Noise Dither (%00010 and DAC_MODE), p.46"
-  - "z_register.enable: EF-071 (in DAC-noise mode %00001, OUT runs the ADC only with TT bit 0 set; the other DAC smart pin modes are not documented)"
+  - "z_register.enable: EF-219, EF-221; output enable by TT bit 0: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table"
+  - "pin_behavior.reset_state (ADC count kept after DIRL): EF-368"
   - "operation, x_register, y_register, z_register.usage, in_flag, pin_behavior: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES, %00010 and DAC_MODE"
   - "z_register.usage (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data)"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
-related: ["00011 (DAC PWM Dither)", "00001 (DAC Noise)", "Normal mode with P_DAC_*"]
+related:
+  - architecture/smart_pins.yaml
+  - architecture/smart-pins/smart-pin-00011-dac-16bit-pwm-dither.yaml
+  - architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml
+  - architecture/smart-pins/smart-pin-00000-normal-mode.yaml

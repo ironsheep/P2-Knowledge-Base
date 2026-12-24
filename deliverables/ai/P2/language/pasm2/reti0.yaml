@@ -7,17 +7,19 @@ encoding:
   z: IRET0[30]
   clocks: '4 / 13...20'
 timing:
-  cycles: 4
+  cycles: '4 returning to cog or LUT RAM; 13...20 returning to hub RAM'
   type: variable
-  range: 4 / 13...20
+notes:
+- "RETI0 restores only C and Z: the ISR must save and restore any register it changes that the interrupted code uses (the ROM exit at $1FD restores $000..$00F for you)."
 description: >-
   Return from INT0, the debug interrupt. (CALLD $1FF,$1FF WCZ). During a debug
   ISR, INB ($1FF) is the readable/writable IRET0 register, so RETI0 is
   CALLD IRET0,IRET0 WCZ: it jumps to the return address held in IRET0 and sets
   C and Z from IRET0[31] and IRET0[30]. A CALLD with S = IRET0 and WCZ ends the debug interrupt. RETI0 is the last
   instruction, at $1FF, of the debug-ISR-exit routine in the cog's execute-only
-  ROM. If the debug ISR set BRK's %L bit to 1, it must reset %L to 0 before
-  RETI0, so that RETI0 sees IJMP0 and IRET0.
+  ROM: a debug ISR entered through that ROM leaves with JMP #$1FD, which restores
+  registers $000..$00F and then executes RETI0. If the debug ISR set BRK's %L bit to 1,
+  it must reset %L to 0 before RETI0, so that RETI0 sees IJMP0 and IRET0.
 flags_affected:
   C: Set to IRET0[31]
   Z: Set to IRET0[30]
@@ -35,9 +37,9 @@ group_membership:
   group_id: interrupt_return
   group_file: language/pasm2/groups/interrupt_return.yaml
   related:
-  - reti1
-  - reti2
-  - reti3
+  - language/pasm2/reti1.yaml
+  - language/pasm2/reti2.yaml
+  - language/pasm2/reti3.yaml
 specifics:
   interrupt_number: 0
 has_group_documentation: true

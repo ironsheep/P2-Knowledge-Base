@@ -1,5 +1,5 @@
 instruction: TESTP
-syntax: TESTP   {#}D           WC/WZ
+syntax: TESTP   {#}D           WC|WZ|ANDC|ANDZ|ORC|ORZ|XORC|XORZ
 encoding:
 - bits: EEEE 1101011 CZL DDDDDDDDD 001000000
   write: —
@@ -27,10 +27,14 @@ timing:
   pin_sampling_latency: |
     TESTP reads pin state from 2 system-clock cycles BEFORE the instruction starts.
     This is "fresher" data than reading INx registers (which are 3 clocks old).
-description: 'Test the state of pin D[5:0] and write it to C or Z (WC/WZ), or combine it with the existing C or Z flag by AND, OR or XOR (ANDC/ANDZ, ORC/ORZ, XORC/XORZ).'
+description: 'Test the state of pin D[5:0] and write it to C or Z (WC/WZ), or combine it with the existing C or Z flag by AND, OR or XOR (ANDC/ANDZ, ORC/ORZ, XORC/XORZ). One of the eight effects is required; WCZ is not accepted.'
+parameters:
+- Dest is the register or 6-bit literal whose value identifies the I/O pin to test.
+- WC, WZ, ANDC, ANDZ, ORC, ORZ, XORC and XORZ are a required effect to update or bitwise
+  combine into the C or Z flag.
 flags_affected:
-  C: Set to IN[D[5:0]] (pin state), or AND/OR/XOR with C
-  Z: Set to IN[D[5:0]] (pin state), or AND/OR/XOR with Z
+  C: Written only by a C effect - WC sets C to IN[D[5:0]]; ANDC, ORC and XORC combine IN[D[5:0]] into C with AND, OR and XOR; a Z effect leaves C unchanged
+  Z: Written only by a Z effect - WZ sets Z to IN[D[5:0]]; ANDZ, ORZ and XORZ combine IN[D[5:0]] into Z with AND, OR and XOR; a C effect leaves Z unchanged
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, TESTP / TESTPN, p.136; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING (TESTP/TESTPN read the state of the pin registered two clocks before the start of the instruction); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (in smart pin modes the IN bit serves as a flag); encoding_notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), instruction encoding listing (EEEE 1101011 CZL DDDDDDDDD 001000000, 001000010, 001000100 and 001000110 for TESTP D/# WC/WZ, ANDC/ANDZ, ORC/ORZ and XORC/XORZ, and for DIRL, DIRC, DIRZ and DIRRND D/# {WCZ})"
 documentation_level: comprehensive
 examples:
@@ -45,14 +49,16 @@ examples:
   description: Detect a rising edge (0 -> 1 transition) on an input pin
   code: |
     ' last_state bit 0 holds the pin state from the previous pass
-            testp   #input_pin      wc      ' C = current pin state
-            testbn  last_state, #0  andc    ' C = high now AND low before = rising edge
-            testp   #input_pin      wz      ' Z = current pin state
-            muxz    last_state, #1          ' remember it for the next pass (MUXZ leaves C alone)
-    if_c    jmp     #edge_detected
-    ' no edge: continue here
+    loop
+            testp   #input_pin      wz      ' Z = current pin state (one sample)
+            testbn  last_state, #0  wc      ' C = pin was low on the previous pass
+            muxz    last_state, #1          ' remember this sample (C and Z unchanged)
+    if_c_and_z call #edge_detected          ' low before and high now = rising edge
+            jmp     #loop
+
     edge_detected
-    ' Handle rising edge event
+            ' handle the rising edge here
+            ret
 - name: Conditional Pin Test
   description: Combine a pin state with a condition flag
   code: |

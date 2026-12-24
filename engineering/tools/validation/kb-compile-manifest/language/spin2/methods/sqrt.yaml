@@ -8,12 +8,12 @@ blocks:
     wrap: spin2-method
     assumes: [x, y, z]
   - at: examples[1].code
-    fp: "b63876902bc06d9a"
+    fp: "a8c6e1c48260dbc9"
     compile: fragment
     wrap: spin2-method
     assumes: [distance, x2, x1, y2, y1]
   - at: examples[2].code
-    fp: "8e9469a087ae59ca"
+    fp: "fcf8233c17ee4a51"
     compile: fragment
     wrap: spin2-method
     assumes: [rms, sum_of_squares, count]

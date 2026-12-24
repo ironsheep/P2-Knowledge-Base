@@ -30,18 +30,21 @@ examples:
     notes: The sync segment is issued with XZERO, so the phase accumulator is cleared once per line. The whole driver is in architecture/streamer/colorspace-and-dvi.yaml (dvi.example).
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER, Digital Video Output (DVI/HDMI), Table 22 (the hsync subroutine)"
 waiting: >-
-  XZERO waits for the prior command's last clock cycle. If the streamer count has
-  already run down to 0, XZERO proceeds at once. If the prior command used $FFFF for its
-  initial count, so that the streamer is running perpetually without decrementing its
-  counter, XZERO waits only for the next NCO rollover, at which point the streamer
-  begins executing the new command.
+  The command is issued on the prior command's final NCO rollover. The XZERO
+  instruction itself returns in 2 clocks when the one-command buffer is empty, and
+  waits for the running command to finish when a command is already buffered. On an
+  idle streamer (its count run down to 0) the command starts at once. If the prior
+  command used count $FFFF, so that the streamer is running perpetually without
+  decrementing its counter, the new command takes over at the next NCO rollover.
+  SETQ D immediately before XZERO sets the NCO frequency at the first clock of the
+  command; with no SETQ the frequency stays as it is. A mode that reads hub RAM
+  needs RDFAST, and one that writes hub RAM needs WRFAST, set up beforehand.
 fractional_frequency_glitch: >-
-  Clearing the phase is desirable when, say, pixels are being output at 1/3 of the
-  clock and a 1-clock delay (glitch) every ~30 seconds, due to imperfect fractions
-  like the ~1/3 value $2AAA_AAAA+1 (SETXFRQ scale, where $8000_0000 is the full system
-  clock), is not wanted. In such a case XZERO initiates the horizontal sync pulse, with
-  XCONT used everywhere else. Parallax's documents also give %5555_5555 as the ~1/3
-  value. The frequency-increment rule is in
+  Clearing the phase is desirable when the NCO fraction is inexact, such as 1/3
+  ($2AAA_AAAA+1 on the SETXFRQ scale, where $8000_0000 is the full system clock): the
+  accumulated error eventually moves one rollover by a clock. XZERO at each horizontal
+  sync pulse restarts the phase so the error cannot accumulate, with XCONT used
+  everywhere else. The frequency-increment rule is in
   architecture/streamer/nco-timing.yaml (frequency_calculation).
 related_instructions:
   - XCONT: Buffer new streamer command to be issued on final NCO rollover of current command, continuing phase
@@ -50,6 +53,7 @@ related_instructions:
 sources:
   - "related_instructions (XSTOP alias for XINIT #0,#0): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"
   - "description (clears the phase accumulator), waiting, fractional_frequency_glitch: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the XZERO/XCONT waiting paragraph and the XZERO paragraph, which writes the ~1/3 fraction as '%5555_5555'; the same section's SETXFRQ multiplier table gives 1/3 as '$2AAA_AAAA+1' on the scale where the D/# value is the multiplier times $8000_0000)"
+  - "waiting (2 clocks into an empty buffer, wait when a command is buffered): EF-197, EF-424"
 related:
   - language/pasm2/xinit.yaml
   - language/pasm2/xcont.yaml

@@ -2,9 +2,19 @@ register: "PB"
 type: register
 category: "Call Targets"
 description: |
-  Parameter B / call target
+  Register $1F7, for PASM2 code: receives the CALLPB parameter, and can hold a CALLD return address or
+  a LOC address. The Spin2 interpreter uses PB as a working register, so never write it from a Spin2
+  statement. Inline PASM2 and code started with CALL or REGEXEC may use it freely. An interrupt
+  service routine in a Spin2 cog runs while the interpreter is using PB: if the routine changes PB,
+  it must save it on entry and restore it before RETIx.
 examples:
-  - "PB := @function"
-  - "CALL PB"
+  - "callpb #6, #show        ' PASM2: put 6 in PB and call show"
+  - "mov value, pb           ' PASM2, in show: read the parameter"
 address: "503"
 access: "read_write"
+related:
+  - language/spin2/registers/pa.yaml
+  - language/pasm2/callpb.yaml
+  - language/pasm2/loc.yaml
+  - language/pasm2/special-registers.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (RETIx restores only the flags and the address); Parallax Spin2 Interpreter v55 (PB holds the bytecode pointer; user PASM code can use pa/pb/ptra/ptrb); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG RAM, DUAL-PURPOSE REGISTERS"

@@ -6,8 +6,8 @@ description: >-
   MUXQ copies all bits from Src corresponding to high (1) bits of Q into the
   corresponding bits of Dest. All other Dest bits are left as-is.
 
-  MUXQ must be preceded by SETQ to function properly since the Q value's high
-  bits identify the bits to target in Src and Dest.
+  The Q value's high bits identify the bits to target in Src and Dest: set Q
+  with SETQ before MUXQ.
 result: >-
   Bits from Src corresponding to high bits in Q are copied to the same bit
   positions in Dest; other Dest bits are unchanged.
@@ -78,6 +78,7 @@ examples:
             setq    led_mask         ' Which LEDs to update
             muxq    outa, led_states ' Update LED pins
 
+    ' data, placed outside the executed path
     led_mask   long   %00001111_00000000_00000000_00000000  ' LEDs on pins 24-27
     led_states long   %00001010_00000000_00000000_00000000  ' Pattern to display
 related:

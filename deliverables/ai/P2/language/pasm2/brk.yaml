@@ -17,14 +17,15 @@ documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 
 documentation_level: comprehensive
 examples:
 - name: Conditional Breakpoint
-  description: "Break only when a condition holds. A condition on BRK itself does NOT do this (see condition_behavior): put the opposite condition on a SKIP #1 before an unconditional BRK, as the Spin2 compiler does for a conditional DEBUG."
+  description: "Break only when a condition holds. A condition on BRK itself does NOT do this (see condition_behavior): in main code put the opposite condition on a SKIP #1 before an unconditional BRK, as the Spin2 compiler does for a conditional DEBUG."
   code: "' Break only when value >= limit\n        cmp     value, limit    wc       ' C = 1 if value is below limit\nif_c    skip    #1                       ' opposite condition: skip the BRK\n        brk     #LIMIT_EXCEEDED          ' breaks only when C = 0\n"
   source: "Parallax Spin2 Documentation v55 (conditional DEBUG: 'an opposite-condition SKIP instruction is placed before it'); behaviour hardware-verified (EF-085)"
-- name: Debug Communication
-  description: Pass data to debug monitor
-  code: "' Send value to debugger for logging\n        mov     debug_val, result \
-    \       ' Value to report\n        brk     debug_val                ' Pass to\
-    \ debugger\n        \n        ' Debugger logs value and continues\n"
+- name: Break Code From A Register
+  description: Raise a break with an 8-bit code taken from a register; only D[7:0] reaches the debug ISR
+  code: |
+    ' The low 8 bits of state are the break code; GETBRK in the debug ISR reads it
+            mov     state, #3
+            brk     state
 - name: Multi-Level Debug
   description: Different debug levels with codes
   code: |
@@ -40,17 +41,16 @@ examples:
             brk     #DEBUG_WARNING           ' Warning-level break
 
     ' Debugger filters based on level
-condition_behavior: "Regardless of its execution condition, BRK triggers the debug interrupt (if enabled); the condition only gates the writing of the 8-bit code. So 'if_c brk #code' with C = 0 still enters the debug ISR, and GETBRK there shows the code of the last BRK whose condition was true, not this one. To make a break conditional: an opposite-condition SKIP #1 before it, or a JMP around an unconditional BRK -- both cancel the break and the code. A conditional DEBUG() is compiled to the SKIP form. Documented behaviour, not a silicon erratum."
+condition_behavior: "Regardless of its execution condition, BRK triggers the debug interrupt (if enabled); the condition only gates the writing of the 8-bit code. So 'if_c brk #code' with C = 0 still enters the debug ISR, and GETBRK there shows the code of the last BRK whose condition was true, not this one. To make a break conditional: in main code, an opposite-condition SKIP #1 before it; in an interrupt service routine (where skipping does not work), a JMP around an unconditional BRK. Both cancel the break and the code. A conditional DEBUG() is compiled to the SKIP form."
 related_instructions:
 - GETBRK: Get breakpoint status/code
 - COGBRK: Trigger breakpoint in another COG
 - NIXINT1/2/3: Cancel a triggered interrupt that is waiting to branch
 notes:
 - Requires debug interrupts enabled to function
-- Breakpoint code passed to debug ISR
+- Only the 8-bit code in D[7:0] is passed to the debug ISR; BRK does not carry other data
 - "A condition on BRK does not make the break conditional -- see condition_behavior"
 - "Under the Spin2 debugger, BRK #0 is what a plain DEBUG compiles to: it launches the debugger or forces an update of one already open; DEBUG() commands compile to BRK #1..255, each code indexing its record in the DEBUG() database"
-- Essential for interactive debugging
 last_updated: '2025-09-19'
 brief_description: Break
 category: Interrupt

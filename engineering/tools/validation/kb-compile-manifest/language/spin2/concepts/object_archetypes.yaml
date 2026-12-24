@@ -8,13 +8,13 @@ blocks:
     wrap: spin2-top
     assumes: [serial.start(3)]
   - at: archetypes[1].template
-    fp: "f00836e06ec24219"
+    fp: "3980b9b0a3200a6d"
     compile: program
   - at: archetypes[2].template
-    fp: "81eadabdcafdf2e0"
+    fp: "9c9f42098d6d4614"
     compile: program
   - at: archetypes[3].template
-    fp: "10918bc7e5aaf123"
+    fp: "c80a4ff5e22d7686"
     compile: program
   - at: archetypes[4].child_template
     fp: "f08b72326e539943"
@@ -33,11 +33,11 @@ blocks:
     wrap: spin2-top
     assumes: [handle_idle()->1/1, handle_connecting()->1/1, handle_connected()->1/1, handle_error()->1/1]
   - at: archetypes[7].template
-    fp: "a8e73cc4d7266c69"
+    fp: "fabcd7fdb69bcbbc"
     compile: fragment
     wrap: spin2-top
   - at: archetypes[8].object_template
-    fp: "f0f87e926118b703"
+    fp: "b791230999231ade"
     compile: program
   - at: archetypes[8].parent_usage
     fp: "df57d364161f91e2"
@@ -45,21 +45,17 @@ blocks:
     wrap: spin2-top
     assumes: [pasm_calc.entry_addr(0)]
   - at: data_sharing_patterns[0].code
-    fp: "ded5096bff091c6a"
+    fp: "96751198310e0347"
     compile: program
   - at: data_sharing_patterns[1].code
     fp: "8d53d874e237703e"
     compile: program
   - at: data_sharing_patterns[2].code
-    fp: "f55a9f3d5af85d0f"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [worker_cog]
+    fp: "fc141e2b3016e206"
+    compile: program
   - at: data_sharing_patterns[3].code
-    fp: "251c2236d0c8d06b"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [data_lock, shared_data]
+    fp: "fd186dec5c6a6c4f"
+    compile: program
   - at: anti_patterns[0].wrong
     fp: "b9508425485f76d6"
     compile: fragment
@@ -89,7 +85,7 @@ blocks:
     wrap: spin2-top
     assumes: [worker()->0/0, stack]
   - at: anti_patterns[3].correct
-    fp: "2397c3db293fe42f"
+    fp: "cd14d485de19e89e"
     compile: fragment
     wrap: spin2-top
     assumes: [cog_plus_1, worker()->0/0, stack]

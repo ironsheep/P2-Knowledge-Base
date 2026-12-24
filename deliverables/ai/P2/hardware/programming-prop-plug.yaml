@@ -63,18 +63,15 @@ specifications:
   pcb_dimensions: "0.93 x 0.48 in (23.5 x 12.1 mm)"
   dimensions_with_connectors: "approximately 1.3 x 0.48 in (33 x 12.1 mm)"
 
-# 4-pin female SIP socket (board silk, top->bottom) and the target connection
-# shown in the guide's Interface-to-Propeller figure.
+# 4-pin female SIP socket (board silk, top->bottom) and the P2 target connection.
 header_pinout:
-  - {pad: "RX", direction: "in (to Prop Plug)", connects_to: "Propeller TX = P30", notes: "PropPlug RX / Propeller TX."}
-  - {pad: "TX", direction: "out (from Prop Plug)", connects_to: "Propeller RX = P31", notes: "PropPlug TX / Propeller RX."}
-  - {pad: "RES", direction: "out (from Prop Plug)", connects_to: "Propeller RESn (reset)", notes: "DTR-controlled reset pulse by default (see reset_option)."}
+  - {pad: "RX", direction: "in (to Prop Plug)", connects_to: "P62", notes: "Prop Plug RX / P2 TX."}
+  - {pad: "TX", direction: "out (from Prop Plug)", connects_to: "P63", notes: "Prop Plug TX / P2 RX."}
+  - {pad: "RES", direction: "out (from Prop Plug)", connects_to: "RESn (reset)", notes: "DTR-controlled reset pulse by default (see reset_option)."}
   - {pad: "VSS", direction: "-", connects_to: "GND", notes: "Common ground."}
-p2_note: >-
-  The guide's Interface figure illustrates a Propeller 1 (DIP-40) target; P2
-  programming uses the same four signals against the P2's serial programming pins.
-  The Prop Plug is the typical P2 Edge programmer: "A Prop Plug (not shown) is typically required for programming the P2 Edge module".
-source: "Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Typical connections, p.3 (p2_note)"
+propeller_1_pins: "On a Propeller 1 the same two pads go to P30 (TX) and P31 (RX). Those are ordinary I/O pins on a P2."
+p2_note: "The Prop Plug is typically required for programming the P2 Edge modules, whose carriers bring out the four-pin programming signals."
+source: "Prop Plug (#32201) Rev E v3.0 2/03/2021, overview, p.1, and Interface to Propeller Chip, p.3 (pad names, Propeller 1 pins); P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10 (P62 Prop-Plug RX / P2 TX, P63 Prop-Plug TX / P2 RX); Universal Motor Driver P2 Add-on Board (#64010) v2.0 5/5/2022, Typical connections, p.3 (p2_note)"
 
 drivers:
   requirement: "FTDI USB drivers required"
@@ -86,7 +83,7 @@ required_parts:
   - {part: "805-00016", role: "USB A to micro-B cable - required, NOT included"}
 related_parts:
   - {part: "32200", role: "Prop Clip - predecessor / related product"}
-  - {part: "32420", role: "WX Wi-Fi Module - SIP first-4-pins (GND/RES/DI/DO) Prop-Plug-compatible for reflashing"}
+  - {part: "32420", role: "WX Wi-Fi Module - SIP pins 10, 9, 8, 7 (GND, RES, DI, DO) take the Prop Plug for reflashing"}
 
 use_cases:
   primary:
@@ -99,9 +96,6 @@ limitations:
   - "USB A->micro-B cable (#805-00016) not included"
   - "Requires the target to expose a 4-pin programming header (RX/TX/RES/VSS)"
   - "Requires FTDI drivers (auto-installed by most Parallax software; built in on macOS 10.15+)"
-
-documentation:
-  primary: "Prop Plug (#32201) Rev E v3.0 2/03/2021 (Parallax), p.1"
 
 resources:
   product_page: "www.parallax.com (search 32201) - schematic, prior-version docs, resources"

@@ -12,7 +12,7 @@ timing:
 description: >-
   Iterate CRC value in D using C and polynomial in S. If (C XOR D[0]) then
   D = (D >> 1) XOR S, else D = (D >> 1). C is read as an input; the flags are
-  not written.
+  not written. The CRC shifts right, so S is the bit-reversed polynomial.
 flags_affected:
   C: No effect
   Z: No effect

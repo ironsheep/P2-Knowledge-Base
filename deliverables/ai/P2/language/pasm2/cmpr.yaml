@@ -17,7 +17,7 @@ parameters:
 - Dest is the register containing the value to compare with that of Src.
 - Src is a register, 9-bit literal, or 32-bit augmented literal whose value is compared to Dest.
 related:
-- CMP
+- language/pasm2/cmp.yaml
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, CMPR, p.60"
 documentation_level: comprehensive
 last_updated: '2025-09-19'

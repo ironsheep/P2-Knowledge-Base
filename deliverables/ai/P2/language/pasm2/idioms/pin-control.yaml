@@ -1,7 +1,6 @@
 name: Pin Control Idioms
 description: PASM2 patterns for multi-pin operations and pin-range manipulation
 category: pin_io
-frequency: high
 
 idioms:
   - name: addpins_range_drive
@@ -18,7 +17,9 @@ idioms:
     context: |
       ADDPINS lets a single instruction operate on a contiguous pin
       group. This is the canonical pattern for bus-style I/O where
-      multiple pins should change together (no inter-pin timing gap).
+      multiple pins should change together. On a pin in a smart pin mode,
+      DIR resets or runs the smart pin and does not set the direction (see
+      language/pasm2/dirh.yaml).
     encoding:
       formula: "base_pin + count<<6"
       base_pin_bits: "[5:0]"
@@ -28,23 +29,23 @@ idioms:
       - "Range cannot cross a 32-pin port boundary (wraps within the same group of 32)"
       - "9-bit immediate operand limits ADDPINS to 7; use ##base ADDPINS N for ranges 8-31 (compiler emits AUGD)"
       - "Counting is INCLUSIVE: ADDPINS N affects N+1 pins"
+      - "DRVH, DRVL and the other level forms give every pin of the range the same level; DRVNOT, FLTNOT and OUTNOT toggle each pin's own bit, and the RND forms give random bits. To put a data value on a bus, write the OUTx bits instead"
     related_instruction: language/spin2/operators/op_ADDPINS.yaml
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop: fltl #spi_di addpins 2)"
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop: fltl #spi_di addpins 2); P2 Instructions v35 - Rev B/C Silicon, Sheet1 (DRVx/FLTx/OUTx rows: OUT bits of the span)"
 
   - name: simultaneous_multi_pin_float
     pattern: "fltl #{interface_base_pin} addpins {pin_count}"
     description: |
-      Release drive on a multi-pin interface in a single instruction.
-      Critical for safe fault response on external buses — ensures no
-      inter-pin timing window during which some pins are still driven
-      and others are floated.
+      Release this cog's drive on a multi-pin interface in a single
+      instruction. All the pins' DIR bits clear at once, so no pin stays
+      driven by this cog while its neighbors are floated.
     examples:
       - "fltl #spi_di addpins 2     ' release drive on all 3 SPI output pins simultaneously"
       - "fltl #parallel_data addpins 7   ' float entire 8-bit parallel bus"
     context: |
       Use as part of fault response sequence — see
       language/pasm2/idioms/halt-and-fault-response.yaml for the full
-      float-then-halt pattern.
+      float-then-halt pattern, and for pins another cog or a smart pin drives.
     related_idiom: language/pasm2/idioms/halt-and-fault-response.yaml
 
   - name: bus_state_change_single_instruction
@@ -55,15 +56,18 @@ idioms:
       create inter-pin skew.
     examples:
       - "drvl ##addr_bus addpins 15   ' drive 16-pin address bus all low"
-      - "outh #ctrl_bus addpins 3     ' set 4 control pins high simultaneously"
+      - "outh #ctrl_bus addpins 3     ' set OUT of 4 control pins high (DIR already set)"
     context: |
       Especially valuable when the receiving device samples the bus on
       a clock edge — all pins reach their new state in the same cycle.
 
 caveats:
-  - "ADDPINS affects pins by ADDING to the base; pin ranges cannot wrap around port-32 boundary"
-  - "The companion ADDBITS operator (different mnemonic, similar encoding) works on bit fields rather than pin ranges"
+  - "A pin starts to change 3 clocks after the instruction that writes DIR or OUT ends. TESTP reads the pin state from 2 clocks before it starts, INA/INB from 3 clocks before, so a read right after a drive returns the old level"
+  - "The companion ADDBITS operator (similar encoding) works on bit fields rather than pin ranges"
   - "For non-contiguous pin sets, ADDPINS does not apply — use separate instructions or compute pin masks"
+
+sources:
+  - "caveats (pin timing): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING"
 
 related:
   - language/spin2/operators/op_ADDPINS.yaml

@@ -3,15 +3,11 @@ syntax: POLLQMT {WC|WZ|WCZ}
 brief_description: Poll CORDIC empty
 category: Event
 description: >-
-  POLLQMT copies the state of the CORDIC-read-but-empty event flag into C and/or Z
-  and then clears the flag (unless it's being set again by the event sensor).
-  If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to
-  the state of the CORDIC-read-but-empty event flag prior to clearing it.
-  The CORDIC-read-but-empty event flag is set whenever GETQX / GETQY executes without
-  any CORDIC results available or in progress. The flag is cleared upon cog start or
-  execution of POLLQMT, JQMT, or JNQMT instructions (there is no WAITQMT: the event
-  could not happen while waiting). Parallax's documents also name WAITQMT among the
-  instructions that clear the flag.
+  POLLQMT copies the CORDIC-read-but-empty event flag into C (WC), Z (WZ) or both
+  (WCZ), then clears the flag (unless the event sensor is setting it again).
+  The flag is set whenever GETQX / GETQY executes without any CORDIC results
+  available or in progress. It is cleared on cog start and by POLLQMT, JQMT and
+  JNQMT. There is no WAITQMT: the event could not happen while waiting.
 result: CORDIC-read-but-empty event flag is optionally copied into C and/or Z, then
   it is cleared.
 flags_affected:
@@ -41,6 +37,6 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Retrieve and clear CORDIC-read-but-empty event flag
 related:
-- JQMT
-- JNQMT
+- language/pasm2/jqmt.yaml
+- language/pasm2/jnqmt.yaml
 - architecture/event_system.yaml

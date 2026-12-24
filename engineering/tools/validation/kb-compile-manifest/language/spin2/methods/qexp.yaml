@@ -8,12 +8,12 @@ blocks:
     wrap: spin2-method
     assumes: [result]
   - at: examples[1].code
-    fp: "fdb77649c95f233f"
+    fp: "7c7950841ba519d5"
     compile: fragment
     wrap: spin2-method
     assumes: [power10, x]
   - at: examples[2].code
-    fp: "73c9587b2b1f7c68"
+    fp: "f125144c30717030"
     compile: fragment
     wrap: spin2-method
     assumes: [growth, value, initial, time, doubling_time]

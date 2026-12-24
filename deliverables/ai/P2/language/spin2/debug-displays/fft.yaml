@@ -9,7 +9,7 @@ description: |
   and no markers/cursors. The only window function is a fixed Hanning -- it is not selectable.
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, FFT Display"
 documentation_level: comprehensive
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, FFT Display (channel def, windowed results, 4..2048 points); behaviours beyond that documentation are PNut display-host behaviour; examples compile-verified with pnut-ts"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, FFT Display and Packed-Data Modes; PNut DebugDisplayUnit FFT_Configure, FFT_Update and FFT_Draw; EF-004; EF-026; EF-043; EF-047; EF-049; EF-051"
 
 aliases:
   - spectrum
@@ -23,58 +23,58 @@ syntax:
   update: "DEBUG(`MyFFT <sample longs / directives>)   ' reference the window by name"
 
 configuration_directives:
-  note: "Accepted in FFT_Configure (window creation)."
+  note: "Accepted at window creation."
   TITLE: "TITLE 'string' -- window title. Default caption is '<name> - FFT', not a bare type name."
   string_quoting: "Display-command text (TITLE/SAVE/etc.) uses SINGLE quotes '...'; double quotes are silently ignored at runtime, no compile error. See language/spin2/statements/debug.yaml string_quoting."
-  POS: "POS left top -- OPTIONAL window screen offset. Omit POS and the DEBUG display HOST places the window -- and WHERE it places it is TOOL-DEPENDENT, not a P2 behavior: some hosts auto-arrange windows so they do not overlap, others stack every window at the same origin (so all but one are hidden). Neither is guaranteed. Supply POS explicitly whenever the layout matters (i.e. any multi-window program)."
+  POS: "POS left top -- optional window screen offset. Without POS the host places the window: PNut opens every such window at its display origin, so successive windows overlap; pnut-term-ts tiles such windows so they do not overlap."
   SIZE: "SIZE width height -- plot area in pixels, each 32..2048 (default 256x256)"
-  SAMPLES: "SAMPLES n {first last} -- n is the FFT size, a power of two 4..2048 (default 512; 2048 is the max -- there is NO 4096). A non-power-of-two is truncated DOWN to the next lower power of two, never rounded up: SAMPLES 1000 gives 512, NOT 1024. Optional first/last select a displayed bin range (zoom): first 0..n/2-2 (default 0), last first+1..n/2-1 (default n/2-1)."
+  SAMPLES: "SAMPLES n {first last} -- n is the FFT size, a power of two 4..2048 (default 512). Another value is truncated down to a power of two: SAMPLES 1000 gives 512. Optional first and last select the displayed bins: first 0..n/2-2 (default 0), last first+1..n/2-1 (default n/2-1). SAMPLES 1024 0 127 shows the lowest quarter of the spectrum; a single extra number is first, so SAMPLES 1024 256 shows the upper half."
   RATE: "RATE n -- redraw every n new sample sets, 1..2048 (default = SAMPLES)"
-  DOTSIZE: "DOTSIZE n -- bin dot diameter, 0..32 (default 0)"
-  LINESIZE: "LINESIZE n -- -32..32 (default 3). Positive = polyline thickness; 0 = no line; NEGATIVE = vertical filled bars of width |n|."
+  DOTSIZE: "DOTSIZE n -- bin dot size in pixels, 0..32 (default 0 = no dots). If both DOTSIZE and LINESIZE are 0, DOTSIZE is forced to 1."
+  LINESIZE: "LINESIZE n -- -32..32 (default 3). Positive = thickness, in half-pixels, of the line joining the bins; 0 = no line; negative = a separate filled vertical bar per bin, wider as |n| grows."
   TEXTSIZE: "TEXTSIZE n -- label font point size, 6..200 (default 10)"
-  COLOR: "COLOR back grid -- window background and grid colors (named or RGB24; default black, gray)"
+  COLOR: "COLOR back {grid} -- window background and grid colors (named or RGB24; default black, gray)"
   LOGSCALE: "LOGSCALE -- plot log of power. NOTE: this is log of arbitrary power units, NOT calibrated dB."
   HIDEXY: "HIDEXY -- suppress the on-screen cursor readout (PC_MOUSE still reports)"
-  packed: "Packing mode LONGS_1BIT..BYTES_4BIT (12 modes) -- sub-samples packed per transmitted long/word/byte"
+  packed: "Packing mode {ALT} {SIGNED} -- LONGS_1BIT, LONGS_2BIT, LONGS_4BIT, LONGS_8BIT, LONGS_16BIT, WORDS_1BIT, WORDS_2BIT, WORDS_4BIT, WORDS_8BIT, BYTES_1BIT, BYTES_2BIT or BYTES_4BIT. Each transmitted value is unpacked into sub-samples, low bits first. ALT reverses the order of the bit, double-bit or nibble fields within each byte and has no effect in the _8BIT and _16BIT modes; SIGNED sign-extends each sub-sample (needed for packed negative values). Without a packing mode each transmitted long is one full 32-bit sample."
 
 channel_definition:
-  note: "Up to 8 channels, each defined by a quoted string. The channel-def(s) MUST be sent as a SEPARATE message AFTER the create line (handled by FFT_Update, before streaming). With NO channel declared the window displays nothing -- create with config keys only, then send the channel-def(s)."
-  grammar: "'label' {mag {high {tall {base {grid {color}}}}}}"
+  note: "Up to 8 channels, each defined by a quoted string. Send the channel definitions in a separate message after the create line and before streaming. With no channel declared the window displays nothing."
+  grammar: "'name' {mag {max {y_size {y_base {legend {color}}}}}}. The values are positional: to give a color, give every value before it, e.g. 'FFT' 0 1000 180 10 15 YELLOW."
   fields:
-    mag: "magnitude GAIN, 0..11 (default 0): multiplies the plotted magnitude by 2^mag. A HIGHER mag makes the trace TALLER -- it amplifies, it does not attenuate. (Power formula: Hypot / ($800 shl FFTexp shr FFTmag) -- shl/shr are equal-precedence left-to-right, so raising mag SHRINKS the divisor.)"
-    high: "Y full-scale value, 1..$7FFFFFFF (default $7FFFFFFF)"
-    tall: "channel height in pixels (default = window height)"
-    base: "baseline offset in pixels (default 0)"
-    grid: "4-bit bitfield %abcd (default 0): bit0 = baseline line, bit1 = top line, bit2 = minimum-value legend TEXT, bit3 = maximum-value legend TEXT. Bits 2/3 print text, not lines. FFT never sets a low value, so bit2 always reads '+0'."
-    color: "trace color (named or $00RRGGBB)"
+    mag: "magnification, 0..11 (default 0): multiplies the plotted magnitude by 2^mag, so a higher mag makes the trace taller"
+    max: "amplitude drawn at full height, 1..$7FFFFFFF (default $7FFFFFFF). At the default, ordinary samples draw as a flat line, so set max to about your samples' peak amplitude."
+    y_size: "channel height in pixels (default = window height)"
+    y_base: "baseline offset in pixels (default 0)"
+    legend: "%abcd (default 0): a = max legend text, b = min legend text (always +0), c = line at max, d = line at min"
+    color: "trace color, named {brightness 0..15} or RGB24 (default: a different color per channel)"
 
 display_directives:
-  note: "Accepted in FFT_Update (streaming to the named window)."
+  note: "Accepted when streaming to the named window."
   numeric_data: "Sample longs, channel-interleaved. The FFT is drawn every RATE sets once the SAMPLES buffer is full."
   CLEAR: "CLEAR -- erase and reset the sample/rate counters"
-  SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. filename is REQUIRED; WINDOW optional."
-  CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. It is a COMMAND ONLY (takes no arguments), accepts MORE THAN ONE window name in a message, and is UPDATE-FIRST/CLOSE-SECOND: the rest of the message executes before the close, so `Win SAVE 'shot' CLOSE saves and THEN closes. Distinct from ending the whole DEBUG session via DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
-  PC_KEY: "`PC_KEY(@key) -- REQUIRES ITS OWN BACKTICK inside the display message; transmit the latched keypress LONG to the P2 (see language/spin2/debug-commands/pc_key.yaml)"
-  PC_MOUSE: "`PC_MOUSE(@buf7) -- REQUIRES ITS OWN BACKTICK inside the display message; transmit the mouse position+buttons LONG pair to the P2; FFT transmits RAW client-pixel x,y (see language/spin2/debug-commands/pc_mouse.yaml)"
+  SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. The filename is required: a bare SAVE writes nothing, and a keyword in its place is discarded."
+  CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. CLOSE takes no arguments, is accepted only as a command to an existing window, accepts more than one window name in a message, and runs after the rest of the message: `Win SAVE 'shot' CLOSE saves and then closes. Ending the whole DEBUG session is DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
+  PC_KEY: "`PC_KEY(@key) -- carries its own backtick inside the display message; transmit the latched keypress LONG to the P2. Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_key.yaml)"
+  PC_MOUSE: "`PC_MOUSE(@buf7) -- carries its own backtick inside the display message; writes SEVEN longs at buf7 (x, y, wheel delta, left, middle and right button, pixel colour). Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_mouse.yaml)"
 
 input:
   model: "Shared form-level input model (identical across all nine DEBUG display windows)."
   PC_KEY: "Universal -- see language/spin2/debug-commands/pc_key.yaml"
-  PC_MOUSE: "Raw client-pixel x,y (no FFT transform branch); on-screen readout is display-only. See language/spin2/debug-commands/pc_mouse.yaml"
+  PC_MOUSE: "xpos and ypos are raw window pixels, not bin numbers or levels; they differ from the on-screen readout. See language/spin2/debug-commands/pc_mouse.yaml"
 
 examples:
   - code: |
       ' Single-channel audio spectrum, 512-point FFT, log scale
       DEBUG(`FFT Audio SAMPLES 512 LOGSCALE)   ' create (config keys only)
-      DEBUG(`Audio 'Spectrum')                 ' declare channel 0 (separate message)
+      DEBUG(`Audio 'Spectrum' 0 1000)          ' declare channel 0: mag 0, full height at amplitude 1000
       REPEAT
         DEBUG(`Audio `(sample))
     description: "512-point magnitude spectrum on a log scale (channel declared after create)"
   - code: |
-      ' Vertical-bar spectrum (negative LINESIZE = bars), zoom to low bins
-      DEBUG(`FFT Vib SAMPLES 1024 256 LINESIZE -2)   ' create
-      DEBUG(`Vib 'Accel')                            ' declare channel 0 (separate message)
+      ' Vertical-bar spectrum (negative LINESIZE = bars), zoomed to the lowest 128 bins
+      DEBUG(`FFT Vib SAMPLES 1024 0 127 LINESIZE -2) ' create
+      DEBUG(`Vib 'Accel' 0 1000)                     ' declare channel 0: mag 0, full height at amplitude 1000
       REPEAT
         DEBUG(`Vib `(accel))
     description: "Bar-mode spectrum with a displayed bin range (zoom); channel declared after create"
@@ -91,7 +91,7 @@ not_supported:
 
 notes:
   - "The FFT redraws every RATE sample-sets once the SAMPLES buffer fills."
-  - "SAMPLES is snapped to a power of two; 2048 is the maximum FFT size."
+  - "SAMPLES is truncated down to a power of two; 2048 is the maximum FFT size."
   - "Channel color/scale are set per channel-def; COLOR sets window back + grid only."
 
 related:

@@ -4,13 +4,15 @@ category: Logical
 description: |
   Logical OR: x || y is -1 when x <> 0 or y <> 0, otherwise 0 (it returns 0 or -1).
   `OR` is the same operator, spelled as a word. For a bit-by-bit OR use `|`.
+  In P1 Spin, `||x` was unary absolute value; in Spin2 absolute value is `ABS x`,
+  and PNut-TS does not compile a P1-style `||x`.
 priority: 15
 term_form: "x || y"
 assign_form: "var ||= y"
 block_usage: "Term in all blocks; assignment form in PUB/PRI only"
 examples:
   - "IF error || timeout\n  ABORT -1"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; CP-081 (||x is refused)"
 aliases:
   - "||"
   - "logical or"
@@ -22,3 +24,4 @@ related:
   - language/spin2/operators/op_xorxor.yaml
   - language/spin2/operators/op_not.yaml
   - language/spin2/operators/precedence.yaml
+  - language/spin2/operators/op_ABS.yaml

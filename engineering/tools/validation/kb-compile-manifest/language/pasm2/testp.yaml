@@ -11,7 +11,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: examples[1].code
-    fp: "9107055778026979"
+    fp: "0b165ab2b2190e81"
     compile: fragment
     wrap: pasm2-dat
     assumes: [input_pin, last_state]

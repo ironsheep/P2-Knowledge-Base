@@ -35,30 +35,27 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: interrupt_sources_detail[1].setup
-    fp: "9065d7477ac41ae7"
+    fp: "acb5b198aac18c71"
     compile: fragment
     wrap: pasm2-dat
     assumes: [timeout]
   - at: programming_patterns[0].code
-    fp: "5e05fc68e9b47919"
+    fp: "a8ed944a7ed45e5a"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [timeout]
   - at: programming_patterns[1].code
-    fp: "1db395c06dac9c32"
+    fp: "77b008be4e9913cb"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [PIN=con]
   - at: programming_patterns[2].code
-    fp: "b0566661d31e3349"
+    fp: "cf843a935effa565"
     compile: fragment
     wrap: pasm2-dat
   - at: programming_patterns[3].code
-    fp: "1726c54cc63a0987"
+    fp: "c0e5f2e50972b666"
     compile: fragment
     wrap: pasm2-dat
   - at: debugging_considerations[0].code
-    fp: "5113ff2e46f3b641"
+    fp: "f4384cb53d319484"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [start_time, end_time]

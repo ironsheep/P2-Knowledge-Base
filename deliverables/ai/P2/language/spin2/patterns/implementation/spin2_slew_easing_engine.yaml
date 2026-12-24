@@ -3,14 +3,15 @@ description: |
   Converts a discrete, one-shot command (a "step": stand, forward, move-to) into a
   smooth, rate-limited trajectory delivered to an actuator at its native frame rate. A
   command arrives ONCE and sets a target; a fixed-rate frame loop then blends the current
-  state toward that target over many frames, so the actuator receives a continuous,
-  accelerated-then-decelerated stream rather than a snap.
+  state toward that target over many frames, so the actuator receives a rate-limited
+  stream rather than a snap. The ramp below is linear; an ease-in/ease-out curve replaces
+  stepPose() and adds its own state, such as the present speed.
 
   This is the "signal shaping" half of rate adaptation (Force 3b). The ramp is a
   responsibility distinct from BOTH the commander (which knows WHAT) and the device
   driver (which knows HOW to talk to the chip); decomposing it out of both keeps each
-  clean. The frame loop uses a wrap-safe getct() deadline so timing is deterministic and
-  immune to hub jitter.
+  clean. The frame loop adds one frame period to a wrap-safe getct() deadline, so the time
+  a frame takes to compute does not accumulate as drift.
 
 when_use:
   - "A high-level discrete command must become a continuous actuator trajectory"
@@ -20,11 +21,18 @@ when_use:
 implementation: |
   CON
     FRAME_HZ = 50                          ' actuator native frame rate
+    MAX_STEP = 20                          ' largest change per frame, in the actuator's units
 
   VAR
+    long  frameStack[64]                   ' raise it if your driver call nests deeply
     long  frameTicks                       ' getct() ticks per frame = clkfreq / FRAME_HZ
     long  nextFrameCt                      ' getct() deadline for the next frame
     long  curPose, tgtPose                 ' current and commanded target (per joint in practice)
+
+  PUB start(initialPose) : cog
+    ' call once; initialPose is where the actuator is now (the first ramp starts from it)
+    curPose := tgtPose := initialPose
+    cog := cogspin(NEWCOG, runFrames(), @frameStack)     ' $8000_000F when no cog is free: test < 0, not == -1
 
   ' --- commander side: set the target once (the "step") ---
   PUB moveTo(target)
@@ -37,16 +45,22 @@ implementation: |
     repeat
       if (getct() - nextFrameCt) >= 0      ' wrap-safe: frame deadline reached?
         nextFrameCt += frameTicks          ' schedule next frame (drift-free)
+        if (getct() - nextFrameCt) >= 0    ' a whole frame late: start the schedule afresh,
+          nextFrameCt := getct() + frameTicks     ' or the missed frames would run in one burst
         advanceFrame()
       ' yield here if cooperating with sibling tasks (see cooperative_tasking)
 
   PRI advanceFrame()
-    stepPose()                             ' eased lerp of curPose toward tgtPose, one frame's worth
+    stepPose()                             ' one frame's worth of movement toward tgtPose
+    writeActuator(curPose)                 ' the ramp does not touch the hardware itself
 
   PRI stepPose()
-    ' move a bounded step toward the target (linear shown; ease-in/out is a curve on this)
+    ' move a bounded step toward the target (linear)
     curPose += (tgtPose - curPose) #> -MAX_STEP <# MAX_STEP
-    writeActuator(curPose)                  ' device driver call -- the ramp does not poke registers itself
+
+  PRI writeActuator(pose)
+    ' put the device driver call here. It runs in this cog: a driver that drives pins itself
+    ' must also be started from this cog
 
 anti_patterns:
   - "Writing a discrete command straight to the actuator (no ramp) -- causes current spikes and mechanical shock."
@@ -56,17 +70,19 @@ anti_patterns:
 resources:
   memory: "small -- per-channel current/target plus frame bookkeeping"
   locks: "none"
-  cogs: "runs in the actuator-owning cog (often as a cooperative task)"
+  cogs: "one for the frame loop as shown; or run it as a cooperative task in the cog that owns the actuator"
 
 combines_with:
-  - "cooperative_tasking"
-  - "latest_wins_mailbox"
-  - "timing_control"
+  - language/spin2/patterns/implementation/spin2_cooperative_tasking.yaml
+  - language/spin2/patterns/implementation/spin2_latest_wins_mailbox.yaml
+  - language/spin2/patterns/implementation/spin2_timing_control.yaml
 
 related:
   - architecture/decomposition/rate-adaptation.yaml
   - architecture/decomposition/altitude-layering.yaml
   - language/spin2/patterns/implementation/spin2_timing_control.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, operator table (#> and <#), GETCT, COGSPIN; COGSPIN result with no cog free: EF-120"
 
 see_also:
   - "Force 3b -- slew/shaping as an object-worthy responsibility: p2kbArchRateAdaptation"

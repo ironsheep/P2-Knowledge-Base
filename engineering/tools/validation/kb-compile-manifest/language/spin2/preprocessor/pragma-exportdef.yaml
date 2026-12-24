@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "63d2941c1f8cd3a6"
+    fp: "eff809180414b4cc"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
@@ -27,16 +27,16 @@ blocks:
     wrap: spin2-top
     assumes: [app.__kbstub(0)]
   - at: examples[4].code
-    fp: "17ef720d877f05b9"
+    fp: "bac1d28b6c92bf45"
     compile: fragment
     wrap: spin2-top
     assumes: [sensor.__kbstub(0)]
   - at: anti_patterns[0].wrong
-    fp: "b9a89bb35351804a"
+    fp: "90ffbcc9808c8984"
     compile: fragment
     wrap: spin2-top
   - at: anti_patterns[0].correct
-    fp: "0940e0242324432a"
+    fp: "b26ee25724b80141"
     compile: fragment
     wrap: spin2-top
   - at: common_patterns[0].code

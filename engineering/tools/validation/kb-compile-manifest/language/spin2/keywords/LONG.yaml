@@ -10,7 +10,7 @@ blocks:
     fp: "5f092cb55d77a66d"
     compile: program
   - at: description
-    fp: "5898fa3e61948516"
+    fp: "f2b300f0b2a24e56"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: usage_contexts[2].example
@@ -35,9 +35,10 @@ blocks:
     wrap: spin2-method
     assumes: [val]
   - at: usage_contexts[8].example
-    fp: "48a07a51dc8838a4"
-    compile: not-code
-    reason: "bare `myArray.LONG[0]` size-override access shown standalone: a term, legal only inside a statement (`myLong.BYTE[0] := $FF`, the sibling BYTE page's form, is a statement)"
+    fp: "7e5fffe35ca3da8e"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [myBytes]
   - at: usage_contexts[9].example
     fp: "c0f3aef5af6ef0a7"
     compile: fragment

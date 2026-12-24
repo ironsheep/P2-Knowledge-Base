@@ -23,8 +23,8 @@ aliases:
 where_the_data_comes_from:
   capture_side: "architecture/streamer/pin-capture.yaml carries the streamer capture of digital pin state into hub RAM, including the smart-pin event flag that IN returns on a pin running a smart-pin mode and the neighbour-routing composition that captures the waveform."
   this_file_is_the_display_side: "LOGIC draws packed sample longs that DEBUG messages deliver to the named window. SAMPLES, SPACING and TRIGGER act on the data fed to the window."
-  capture_example: "architecture/streamer/pin-capture.yaml serial_333mbaud_capture carries the 333 Mbaud async serial example: a smart pin transmitting, the streamer capturing through an adjacent non-smart pin, and this display unpacking the result with LONGS_2BIT."
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, LOGIC Display (the 333 Mbaud capture example)"
+  capture_example: "architecture/streamer/pin-capture.yaml serial_333mbaud_capture carries the 333 Mbaud async serial example: a smart pin transmitting, the streamer capturing through an adjacent non-smart pin, and this display unpacking the result with LONGS_2BIT. 333 Mbaud there is a transmit rate that the streamer captures: a %11111 smart-pin receiver needs at least 3 clocks a bit."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, LOGIC Display (the 333 Mbaud capture example); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (up to clock/3 baud rate); EF-420"
 
 syntax:
   create: "DEBUG(`LOGIC MyLog <config directives> <channel-def strings>)"
@@ -49,19 +49,18 @@ configuration_directives:
 display_directives:
   note: "Accepted when streaming to the named window."
   numeric_data: "Packed sample long(s) -- the digital sample stream displayed as waveforms."
-  TRIGGER: "TRIGGER mask match {offset} -- an edge-armed mask/match trigger. The compare is ((sample XOR match) AND mask) == 0: bits outside the mask are don't-cares, and the match value is compared only on the masked bits. The AND form '(sample AND mask) == match' gives the same result only when match has no bits outside mask. The mask and match apply to the raw 32-bit sample word, one bit per input line, before the bits are grouped into channels. A mask of 0 disables the trigger. The window arms on a non-matching sample, then fires on the next sample that matches, a transition into the match state. offset 0..SAMPLES-1 (default SAMPLES/2) positions the trigger within the window: offset 0 is the right edge (the newest sample) and larger offsets move the trigger point left. Re-issuing TRIGGER resets the armed state."
+  TRIGGER: "TRIGGER mask match {offset} -- an edge-armed mask/match trigger. The compare is ((sample XOR match) AND mask) == 0: bits outside the mask are don't-cares, and the match value is compared only on the masked bits. The AND form '(sample AND mask) == match' gives the same result only when match has no bits outside mask. The mask and match apply to the raw 32-bit sample word, one bit per input line, before the bits are grouped into channels. A mask of 0 disables the trigger. The window arms on a non-matching sample, then fires on the next sample that matches, a transition into the match state. offset 0..SAMPLES-1 (default SAMPLES/2) positions the trigger within the window: offset 0 is the right edge (the newest sample) and larger offsets move the trigger point left. Re-issuing TRIGGER resets the armed state. With a trigger enabled nothing is drawn until SAMPLES samples have arrived and the trigger fires; a signal that never goes from non-matching to matching shows nothing."
   HOLDOFF: "HOLDOFF n -- minimum samples between triggers, 2..2048 (initial value = SAMPLES, set at configure). Supplying a count sets the holdoff and resets the holdoff counter to 0; a bare HOLDOFF with no count leaves both the holdoff and its counter unchanged."
   CLEAR: "CLEAR -- clear the display and reset the sample population and rate counters"
   SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. filename is required; WINDOW is optional. (A 'l t w h' region variant selects a sub-rectangle.)"
   CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. CLOSE takes no arguments, is accepted only as a command to an existing window, accepts more than one window name in a message, and runs after the rest of the message: `Win SAVE 'shot' CLOSE saves and then closes. Ending the whole DEBUG session is DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
-  PC_KEY: "`PC_KEY(@key) -- carries its own backtick inside the display message; transmit the latched keypress LONG to the P2 (see language/spin2/debug-commands/pc_key.yaml)"
-  PC_MOUSE: "`PC_MOUSE(@buf7) -- carries its own backtick inside the display message; transmit the mouse position+buttons LONG pair to the P2 (see language/spin2/debug-commands/pc_mouse.yaml)"
+  PC_KEY: "`PC_KEY(@key) -- carries its own backtick inside the display message; transmit the latched keypress LONG to the P2. Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_key.yaml)"
+  PC_MOUSE: "`PC_MOUSE(@buf7) -- carries its own backtick inside the display message; writes SEVEN longs at buf7 (x, y, wheel delta, left, middle and right button, pixel colour). Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_mouse.yaml)"
 
 input:
   model: "Shared form-level input model (identical across all nine DEBUG display windows)."
   PC_KEY: "Universal -- see language/spin2/debug-commands/pc_key.yaml"
-  PC_MOUSE: "Universal -- see language/spin2/debug-commands/pc_mouse.yaml"
-  cursor_coordinate: "sample index x channel row (origin bottom-right)"
+  PC_MOUSE: "xpos and ypos are raw window pixels, not sample indexes or channel rows; they differ from the on-screen readout. See language/spin2/debug-commands/pc_mouse.yaml"
 
 examples:
   - code: |
@@ -108,7 +107,7 @@ display_features:
 
 notes:
   - "LOGIC displays packed sample longs as waveforms; a multi-bit group defined with RANGE is drawn as an analog-style waveform."
-  - "TRIGGER is edge-armed: the window disarms on a non-match and fires on the next match, a transition into the match state."
+  - "TRIGGER is edge-armed: the window arms on a non-match and fires on the next match, a transition into the match state."
   - "SPACING is the horizontal (time-axis) pixel gap between samples; the per-channel vertical pitch is fixed."
   - "Packed-data modes pack multiple sub-samples per transmitted long, word or byte; ALT and SIGNED adjust the field order and the sign."
   - "A packed full-window feed sends the whole sample array in one message with `uhex_long_array_(@buff, N)`. On unpack, LONGS_2BIT has the LOGIC display unpack the two-bit sample sets from longs, yielding 16 sets per long; LONGS_1BIT translates each value into 32 separate 1-bit values, starting from the LSB."

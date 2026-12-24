@@ -10,20 +10,25 @@ timing:
   cycles: 2
   type: fixed
 description: |
-  Iterate D with xoroshiro32+ PRNG algorithm and put PRNG result into next
-  instruction's S.
+  Iterate D with two steps of the xoroshiro32++ PRNG algorithm (constants [13,5,10,9])
+  and put the PRNG result into the next instruction's S. The instruction following
+  XORO32 is shielded from interrupt.
 
 algorithm:
-  name: "XORO32 (xoroshiro32+)"
+  name: "XORO32 (xoroshiro32++ [13,5,10,9], two steps)"
   operation: |
-    Iterates the 32-bit state in D with the xoroshiro32+ algorithm. D receives the new state;
-    the pseudo-random result replaces the S operand of the next instruction (it is also left in Q).
+    D holds the state: s1 = D[31:16], s0 = D[15:0] (all arithmetic 16-bit).
+    One step:  r  = rotl(s0 + s1, 9) + s0
+               s1 = s1 XOR s0
+               s0 = rotl(s0, 13) XOR s1 XOR (s1 << 5)
+               s1 = rotl(s1, 10)
+    XORO32 does this step twice. Result = (second r << 16) | first r; new D = (s1 << 16) | s0.
+    The result replaces the S operand of the next instruction and is also left in Q.
+    With D = 1 the result is $6269_0201. A model built on xoroshiro32+ [14,2,7] does not match.
   properties:
     - "2-clock execution"
-    - "For each of three nonzero starting states tested ($0000_0001, $DEADBEEF, $0001_0000) the same sequence of results and states is produced on every repetition"
     - "A zero state is absorbing: the result is 0 and the state stays 0"
-    - "Not documented: the algorithm's constants, and how the result and the new state are computed from the old state"
-  source: "EF-101 (zero-state absorption hardware-verified on real P2 silicon, for XORO32 and the Spin2 ?? operator); Parallax Propeller 2 (P2X8C4M64P) Datasheet, Release November 1, 2022, p.38"
+  source: "Step, constants and state layout: EF-168; zero state: EF-101; Parallax Propeller 2 (P2X8C4M64P) Datasheet, Release November 1, 2022, p.38"
 
 critical_warning:
   issue: "A zero state is absorbing"
@@ -47,8 +52,7 @@ examples:
     code: |
             XORO32  seed              ' iterate seed; the result goes to the next instruction's S
             MOV     temp, seed        ' temp = the XORO32 result (this S operand is replaced by it)
-            SETQ    #0                ' SETQ #0 supplies the upper half of the dividend explicitly (0)
-            QDIV    temp, #100
+            QDIV    temp, #100        ' no SETQ: the upper half of the dividend is 0
             GETQY   temp              ' temp = remainder, 0..99
 
   - description: "PRNG seeded from GETRND with a non-zero state"
@@ -87,4 +91,4 @@ related:
   - language/spin2/operators/op_rand.yaml
   - language/spin2/concepts/random_generation.yaml
 
-oneliner: "Iterate D with xoroshiro32+ PRNG algorithm"
+oneliner: "Iterate D with xoroshiro32++ PRNG algorithm"

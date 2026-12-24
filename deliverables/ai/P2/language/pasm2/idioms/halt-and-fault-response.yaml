@@ -1,7 +1,6 @@
 name: Halt and Fault Response Idioms
 description: PASM2 patterns for halting the chip or responding to detected fault conditions
 category: fault_response
-frequency: medium
 
 idioms:
   - name: hubset_stop_clock
@@ -10,55 +9,62 @@ idioms:
       Stop the system clock until the next reset. The clock-mode value %0010
       selects XI as the clock source (%SS = %10) while %CC = %00 leaves XI
       ignored; the XI source requires %CC other than %00, so no clock reaches
-      the chip and no further instruction executes until a reset. Used as a
-      fail-safe response to an integrity-check failure.
+      the chip and no further instruction executes, in any cog, until a reset.
+      Use it as a fail-safe response to an integrity-check failure.
     examples:
       - "hubset #%0010    ' stop clock until next reset"
     context: |
-      The flash loader does this when the application checksum fails, so
-      errant code cannot execute. It floats its SPI pins first (see
-      pin_float_on_fault and float_then_halt_sequence below).
+      Put external pins in the state you need before this instruction (see
+      float_then_halt_sequence): no cog runs afterwards to change them.
     caveats:
-      - "Recovery is a reset; the loader's own comment is 'stop clock until next reset'"
+      - "Recovery is a reset"
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop: 'if checksum failed ... stop clock until next reset'); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (%CC = %00: XI ignored; %SS = %10 XI needs CC != %00)"
     related_instruction: language/pasm2/hubset.yaml
 
   - name: pin_float_on_fault
     pattern: "fltl #{base_pin} addpins {count}"
     description: |
-      Float a range of output pins as part of a fault response, releasing
-      drive on a multi-pin interface (e.g., SPI bus) in a single instruction.
-      ADDPINS N affects N+1 contiguous pins; FLTL transitions DIR low for
-      the whole range, leaving the pins in high-impedance.
+      Float a range of pins as part of a fault response, releasing this cog's
+      drive on a multi-pin interface (e.g., an SPI bus) in a single
+      instruction. ADDPINS N affects N+1 contiguous pins; FLTL clears their
+      DIR and OUT bits.
     examples:
       - "fltl #spi_di addpins 2    ' float spi_di, spi_ck, spi_cs together (3 pins)"
     context: |
-      Used as the first step in fault response — release drive on
-      external interfaces before halting the chip. The flash loader floats
-      spi_di, spi_ck and spi_cs (P59..P61) this way when the application
-      checksum fails.
+      FLTL changes only this cog's DIR and OUT bits. The DIR bits of all cogs
+      are OR'd, so a pin that another cog drives stays driven until that cog
+      releases it: COGSTOP the other cogs that drive these pins before a HUBSET that
+      stops the clock, since a stopped cog's DIR and OUT no longer drive pins.
+      On a pin in a smart pin mode, FLTL holds the smart pin in reset, but an
+      output that %TT in WRPIN enables stays enabled: write WRPIN #0 after the
+      FLTL to leave the mode:
+          fltl    #spi_di addpins 2
+          wrpin   #0, #spi_di addpins 2
     related_instruction: language/spin2/operators/op_ADDPINS.yaml
     related_idiom: language/pasm2/idioms/pin-control.yaml
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop: 'if checksum failed, float spi_cs/spi_ck/spi_di pins'); span of pins: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), development history table, 2019_04_11 Rev B respin ('DIRx/OUTx/FLTx/DRVx can now work on a span of pins (+D[10:6] pins)')"
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop: 'if checksum failed, float spi_cs/spi_ck/spi_di pins'); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), development history table (DIRx/OUTx/FLTx/DRVx and WRPIN span of pins), SMART PINS (DIR and OUT bits of the cogs are OR'd; DIR = 0 resets a smart pin; configure with DIR low); stopped cog: EF-105"
 
   - name: float_then_halt_sequence
     pattern: |
       fltl #{interface_base} addpins {pin_count}
+      waitx #8
       hubset #%0010
     description: |
-      Two-instruction fault response: release drive on an external
-      interface, then stop the clock. The flash loader issues the FLTL
-      first and the HUBSET second.
+      Fault response: release this cog's drive on an external interface, wait
+      for the pins to change, then stop the clock. A pin starts to change 3
+      clocks after the FLTL; WAITX #8 (10 clocks) allows more than that. See
+      pin_float_on_fault for pins driven by a smart pin mode or another cog.
     examples:
       - |
-        ' On checksum failure in flash loader:
+        ' On an integrity-check failure:
         fltl   #spi_di addpins 2    ' float all 3 SPI output pins
+        waitx  #8                   ' let the pins change
         hubset #%0010               ' halt
     context: |
-      The fail-safe halt as the flash loader implements it. Use this
-      pattern when a detected integrity failure means no further code
-      should execute and no external interface should remain driven.
-    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop)"
+      Use this pattern when a detected integrity failure means no further code
+      should execute. COGSTOP any other cog that drives these pins first,
+      before the FLTL.
+    source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop: the loader runs FLTL then HUBSET; the WAITX is a margin added here); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING (three clocks); stopped cog: EF-105"
 
 related:
   - language/pasm2/hubset.yaml

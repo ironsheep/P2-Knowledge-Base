@@ -1,160 +1,120 @@
 pattern_id: "single_communication"
 category: "domain_patterns"
-usage_frequency: "18.5%"
-file_count: 135
+description: |
+  One command/response link to one host. Fixed-length frames with a start byte and a checksum
+  arrive through a serial driver; the main loop collects them without blocking, answers each
+  one, and puts the device in a safe state when the host goes quiet.
 
 selection_criteria:
   use_when:
-    - Device communicates with one external system
-    - Simple point-to-point communication needed
-    - Single protocol interface sufficient
-    - Communication overhead must be minimized
-    - Direct device-to-host connection
+    - "One host or one partner device, over one serial link"
+    - "The host asks and this device answers"
   avoid_when:
-    - Multiple communication channels needed
-    - Network or multi-point communication required
-    - Complex protocol switching needed
-    - Redundant communication paths required
-
-structural_signature:
-  single_interface:
-    - "One primary communication object"
-    - "Single protocol implementation"
-    - "Direct message handling"
-  message_processing:
-    - "Command parsing and response"
-    - "Simple message queuing"
-    - "Error handling and recovery"
-  connection_management:
-    - "Connection establishment"
-    - "Keep-alive mechanisms"
-    - "Reconnection logic"
+    - "Two links to the same partner, for back-up or for different traffic: use language/spin2/patterns/applications/dual_communication.yaml"
+    - "Several nodes share the link: use language/spin2/patterns/applications/array_architecture.yaml (one master) or language/spin2/patterns/applications/multi_instance_coordination.yaml (equal nodes)"
 
 implementation_template: |
+  ' "serial_port" is a placeholder for a buffered serial driver with these methods:
+  '   start(rx_pin, tx_pin, baud) : ok
+  '   rxcheck() : b            next received byte, or -1 at once if there is none
+  '   tx(b)                    queue one byte
+  ' Frame, 7 bytes: SOF, command, 32-bit value (low byte first), sum of the first 6 bytes
+  CON
+    _clkfreq = 200_000_000
+    RX_PIN = 0
+    TX_PIN = 1
+    BAUD   = 115_200
+    SOF    = $A5
+    FRAME_BYTES     = 7
+    BYTE_GAP_MS     = 20                    ' a longer silence inside a frame: drop the frame
+    LINK_TIMEOUT_MS = 5_000                 ' the host sends at least a PING more often than this
+    SAFE_SETPOINT   = 0
+    #1, CMD_PING, CMD_SET, CMD_GET, RSP_REFUSED
+
   OBJ
-    comm : "serial_communication"  ' Single communication channel
-    
+    port : "serial_port"
+
   VAR
-    long comm_buffer[64]
-    long connection_state
-    long last_message_time
-    long message_queue[16]
-    long queue_head, queue_tail
-    
+    long rx_count, last_byte_ms
+    long link_up, last_frame_ms
+    long setpoint
+    byte rx_frame[FRAME_BYTES]
+
   PUB main()
-    initialize_communication()
-    
+    setpoint := SAFE_SETPOINT
+    if not port.start(RX_PIN, TX_PIN, BAUD)
+      repeat                                ' no driver: stay here, or show the fault on an LED
     repeat
-      ' Maintain single communication channel
-      manage_connection()
-      
-      ' Process incoming messages
-      handle_incoming_data()
-      
-      ' Send queued outgoing messages
-      process_outgoing_queue()
-      
-      ' Handle communication timeouts
-      check_communication_timeout()
-      
-      waitms(10)
-      
-  PUB initialize_communication()
-    connection_state := DISCONNECTED
-    queue_head := 0
-    queue_tail := 0
-    
-    ' Configure single communication interface
-    comm.start(BAUD_RATE, TX_PIN, RX_PIN)
-    
-    ' Attempt initial connection
-    attempt_connection()
-    
-  PUB handle_incoming_data() | message_available, message_type
-    if comm.rx_ready()
-      message_available := comm.receive_message(@comm_buffer)
-      
-      if message_available
-        message_type := parse_message_type(@comm_buffer)
-        last_message_time := getms()
-        
-        case message_type
-          MSG_COMMAND:
-            process_command_message(@comm_buffer)
-          MSG_REQUEST:
-            process_request_message(@comm_buffer)
-          MSG_KEEPALIVE:
-            process_keepalive_message()
-          other:
-            send_error_response(ERROR_UNKNOWN_MESSAGE)
-            
-  PUB process_command_message(msg_ptr) | command, param1, param2, result
-    command := get_command_from_message(msg_ptr)
-    param1 := get_parameter_1(msg_ptr)
-    param2 := get_parameter_2(msg_ptr)
-    
-    case command
-      CMD_SET_VALUE:
-        result := set_device_value(param1, param2)
-        send_response(CMD_SET_VALUE, result)
-      CMD_GET_VALUE:
-        result := get_device_value(param1)
-        send_response(CMD_GET_VALUE, result)
-      CMD_RESET:
-        perform_device_reset()
-        send_response(CMD_RESET, SUCCESS)
-      other:
-        send_error_response(ERROR_UNKNOWN_COMMAND)
-        
-  PUB send_response(command, data) | message
-    ' Queue response message for transmission
-    if queue_space_available()
-      message := build_response_message(command, data)
-      add_to_queue(message)
-    else
-      ' Queue full - send error
-      comm.send_immediate_error(ERROR_QUEUE_FULL)
-      
-  PUB process_outgoing_queue() | message
-    if queue_has_messages() and comm.tx_ready()
-      message := get_from_queue()
-      comm.send_message(message)
-      
-  PUB manage_connection()
-    case connection_state
-      DISCONNECTED:
-        attempt_connection()
-      CONNECTED:
-        if comm.is_connected()
-          ' Send periodic keep-alive
-          if time_for_keepalive()
-            send_keepalive()
-        else
-          connection_state := DISCONNECTED
-          
-  PUB attempt_connection() : ok
-    if comm.attempt_connect()
-      connection_state := CONNECTED
-      send_connection_established()
-      return TRUE
-    else
-      return FALSE
-      
-  PUB check_communication_timeout()
-    if connection_state == CONNECTED
-      if (getms() - last_message_time) > COMMUNICATION_TIMEOUT
-        connection_state := DISCONNECTED
-        handle_communication_loss()
+      poll_receiver()
+      check_link()
+      ' other short work here; nothing in this loop may wait for the host
+
+  PRI poll_receiver() | b
+    repeat FRAME_BYTES                      ' at most one frame a pass
+      b := port.rxcheck()
+      if b < 0
+        if rx_count and getms() - last_byte_ms > BYTE_GAP_MS
+          rx_count := 0
+        return
+      last_byte_ms := getms()
+      if rx_count or b == SOF               ' outside a frame, skip everything but SOF
+        rx_frame[rx_count++] := b
+      if rx_count == FRAME_BYTES
+        rx_count := 0
+        if checksum(@rx_frame) == rx_frame[FRAME_BYTES - 1]
+          handle_frame()                    ' a bad frame gets no answer: the host sends it again
+
+  PRI handle_frame() | value
+    link_up := true
+    last_frame_ms := getms()
+    bytemove(@value, @rx_frame[2], 4)
+    case rx_frame[1]
+      CMD_PING: reply(CMD_PING, 0)
+      CMD_SET:
+        setpoint := value                   ' check the range here before using it
+        reply(CMD_SET, setpoint)
+      CMD_GET:  reply(CMD_GET, setpoint)
+      other:    reply(RSP_REFUSED, rx_frame[1])
+
+  PRI reply(command, value) | i, byte tx_frame[FRAME_BYTES]
+    tx_frame[0] := SOF
+    tx_frame[1] := command
+    bytemove(@tx_frame[2], @value, 4)
+    tx_frame[FRAME_BYTES - 1] := checksum(@tx_frame)
+    repeat i from 0 to FRAME_BYTES - 1
+      port.tx(tx_frame[i])
+
+  PRI checksum(p_frame) : sum | i
+    repeat i from 0 to FRAME_BYTES - 2
+      sum += byte[p_frame][i]
+    sum &= $FF
+
+  PRI check_link()
+    if link_up and getms() - last_frame_ms > LINK_TIMEOUT_MS
+      link_up := false                      ' once per loss, not on every pass
+      setpoint := SAFE_SETPOINT
+
+anti_patterns:
+  - "A receive call that waits for a byte inside the main loop -- the link timeout is never checked when the host goes silent."
+  - "Testing the link timeout before any frame has arrived -- the time stamp is still 0, so the link counts as lost as soon as the timeout has passed since boot. Test it only while link_up is set."
+  - "Acting on a command before its length and checksum are known to be right."
+  - "Using P62 and P63 for this link in a -d build -- DEBUG output goes out on P62 and the debugger keeps the clock frequency in P63."
 
 notes:
-  - "Uses (getms() - last_message_time) > TIMEOUT — the correct GETMS-based pattern for protocol timeouts. GETMS handles multi-second deadlines cleanly (49.7-day wrap)."
-  - "For the rationale, and why GETCT is wrong for long protocol timeouts, see language/spin2/concepts/timing_operations.yaml method_selection."
+  - "Timeouts compare elapsed milliseconds, getms() - start > LIMIT, which stays right when GETMS rolls over; timeout_arithmetic has the longest time it can measure."
+  - "For the choice between GETMS and GETCT, and why GETCT is wrong for long timeouts, see language/spin2/concepts/timing_operations.yaml method_selection."
 
 timeout_arithmetic:
-  statement: "A GETCT-based deadline has a safe window of 2^31 clocks, about 10.7 s at 200 MHz; GETMS rolls over every 49.7 days."
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (GETMS rolls over every 49.7 days; GETCT returns the 32-bit system counter); 2^31 / 200_000_000 = 10.7 s"
+  statement: "A GETCT-based deadline has a safe window of 2^31 clocks, about 10.7 s at 200 MHz; GETMS rolls over every 49.7 days, and an elapsed-time compare on it is right up to 2^31 ms, 24.8 days."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (GETMS rolls over every 49.7 days; GETCT returns the 32-bit system counter); 2^31 / 200_000_000 = 10.7 s; 2^31 ms / 86_400_000 = 24.8 days (signed compare of the difference)"
 
 related:
   - language/spin2/concepts/timing_operations.yaml
   - language/spin2/methods/getms.yaml
   - language/spin2/methods/getct.yaml
+  - language/spin2/patterns/applications/dual_communication.yaml
+  - language/spin2/patterns/applications/array_architecture.yaml
+  - language/spin2/patterns/applications/multi_instance_coordination.yaml
+  - language/spin2/patterns/implementation/spin2_protocol_implementation.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods, Memory Methods (BYTEMOVE), VAR Blocks (variables are initialized to zero at run time), DEBUG (messages are sent out on P62; P63 holds the clock frequency value between debug interrupts)"

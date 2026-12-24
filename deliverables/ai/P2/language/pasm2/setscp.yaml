@@ -9,16 +9,37 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: Set four-channel oscilloscope enable to D[6] and set input pin base to
-  D[5:2]. D[6] enables the SCOPE data pipe and D[5:2] selects the 4-pin block whose
-  lower bytes of RDPIN values the pipe continuously carries.
+description: >-
+  Set four-channel oscilloscope enable to D[6] and set input pin base to D[5:2].
+  D[6] enables the SCOPE data pipe and D[5:2] selects the 4-pin block that feeds it,
+  continuously.
+
+  The pipe is generic: it carries the low byte of each pin's RDPIN value. To capture ADC
+  samples, put the pins of the block that are used as ADC inputs into an ADC sample or ADC
+  scope smart pin mode and enable them.
+
+  A GETSCP immediately after SETSCP still reads the previous block; put one 2-clock
+  instruction (a NOP) between them.
+
+  With D[6] = 0 the pipe is disabled and GETSCP keeps returning the last bytes it
+  carried, not zero; the block field then changes nothing.
+examples:
+- code: |
+    SETSCP  #$40 + 16       ' enable the pipe, block P16..P19
+    NOP                     ' let the block switch reach GETSCP
+    GETSCP  x
+  description: Select the 4-pin block that starts at P16 (use a multiple of 4) and read it
 flags_affected:
   C: No effect
   Z: No effect
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.152; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, SCOPE Data Pipe"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.152; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, SCOPE Data Pipe and Pins to DACs/WRFAST (ADC inputs in ADC sample or ADC scope mode)"
+sources:
+  - "description (block switch latency): EF-377; D[6] = 0 behaviour: EF-378"
 documentation_level: enhanced
 syntax_variants:
 - SETSCP {#}D
 last_updated: '2025-09-19T16:04:17.402323'
 category: Smart Pin
 oneliner: Set four-channel oscilloscope enable to D[6] and set input pin base to D[5:2]
+related:
+  - language/pasm2/getscp.yaml

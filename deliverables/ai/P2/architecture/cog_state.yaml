@@ -5,7 +5,8 @@
 #   P2 Instructions v35 - Rev B/C Silicon, Sheet1
 #   Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Control instructions, p.41
 #   Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12
-#   EF-033, EF-056, EF-066, EF-091, EF-094, EF-096, EF-105, EF-108, EF-109, EF-110, EF-111, EF-113, EF-123
+#   EF-033, EF-056, EF-066, EF-069, EF-091, EF-094, EF-096, EF-105, EF-108, EF-109, EF-110, EF-111, EF-113, EF-123
+#   EF-145..EF-149, EF-157, EF-165, EF-189, EF-190, EF-214..EF-216, EF-218, EF-287, EF-384, EF-387, EF-413
 
 aliases:
   - "cog state"
@@ -45,9 +46,6 @@ reading_the_cells:
   coginit:
     running_cog: "A COGINIT of a cog that is running, including a cog restarting itself."
     free_cog: "A COGINIT of a free cog: stopped, or never started."
-  not_documented: >-
-    A cell that reads "Not documented" means no source states it. It does not say the state
-    is kept and it does not say the state is cleared.
 
 states:
   c_and_z_flags:
@@ -56,11 +54,10 @@ states:
     consumed_by: "Instruction conditions (IF_C, IF_Z and the other prefixes) test them. CALL, CALLPA and CALLPB push C and Z onto the hardware stack. An interrupt branch stores C and Z into the IRET register."
     ended_by: "Each write replaces the value. When the effect is omitted the flags are left as-is."
     coginit:
-      running_cog: "A COGINIT with D[5] = 0 of a running cog, including a cog restarting itself, with C and Z both 1 beforehand: C = 0 and Z = 0 in the new program. Not documented: C and Z after a COGINIT with D[5] = 1."
-      free_cog: "A COGINIT with D[5] = 0 of a cog stopped with COGSTOP, with C and Z both 1 beforehand: C = 0 and Z = 0 in the new program, as in a cog never used since boot. Not documented: C and Z after a COGINIT with D[5] = 1."
+      running_cog: "C = 0 and Z = 0 in the new program, with D[5] = 0 or 1."
+      free_cog: "C = 0 and Z = 0 in the new program, with D[5] = 0 or 1, as in a cog never used since boot."
       source: >-
-        P2 hardware verification, EF-113 (COGINIT with D[5] = 0 of a running cog, a stopped cog and itself, against a never-used baseline).
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS (no statement on the target's flags).
+        EF-113, EF-145.
     source: >-
       Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Effects, p.80.
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (the Instruction Prefix rows and the CALL, RET and POP rows).
@@ -70,18 +67,16 @@ states:
   q_register:
     name: "Q"
     set_by: "SETQ and SETQ2 write Q. XORO32 sets it to the XORO32 result, RDLUT to the data read from the lookup RAM, GETXACC to the Goertzel sine accumulator value, and CRCNIB shifts it left by four bits."
-    consumed_by: "The companion instruction that follows SETQ or SETQ2. An AUGS or AUGD between them leaves Q in place: the Q value passes through to the next instruction. Between SETQ or SETQ2 and a RDLONG, WRLONG or WMLONG with a PTRx expression, an intervening ALTx, AUGS or AUGD leaves the number of longs transferred unchanged and cancels the block-size PTRx delta. The instructions that take Q are listed in language/pasm2/concepts/special_registers.yaml q_register."
+    consumed_by: "The companion instruction that follows SETQ or SETQ2. An AUGS or AUGD between them leaves Q in place: the Q value passes through to the next instruction. Between SETQ or SETQ2 and a RDLONG, WRLONG or WMLONG with a PTRx expression, an intervening ALTx, AUGS or AUGD leaves the number of longs transferred unchanged but cancels the block-size step of the pointer: PTRx then takes only the plain expression's step, a ++PTRx or --PTRx form also starts one long from PTRx, not the block length, and an AUGS cancels a [##n] index override as well. With one of them in between, use a post-modify PTRx form or set the pointer beforehand. The instructions that take Q are listed in language/pasm2/concepts/special_registers.yaml q_register."
     ended_by: "Persists until XORO32, RDLUT, GETXACC or CRCNIB executes, or until COGINIT, QDIV, QFRAC or QROTATE executes without a preceding SETQ, which sets Q to zero."
     interrupt_shield: "SETQ and SETQ2 shield the next instruction from interruption. An interrupt branch cannot happen while SETQ or SETQ2 is executing."
     across_cancelled_instruction: "A pending SETQ is taken by the instruction directly after it even when that instruction is cancelled by a false condition or by SKIP, in cog execution: with SETQ #3, a MOV cancelled either way and then a RDLONG, the RDLONG transfers one long, not four."
     across_ret_into_next_bytecode: "Q written by a _RET_ SETQ2 at the end of an XBYTE routine is left for the next bytecode's routine: a MUXQ as that routine's first instruction reads the SETQ2 value, in cog execution."
     coginit:
-      running_cog: "After a COGINIT with D[5] = 0 that follows a SETQ, of a running cog, including a cog restarting itself, the new program reads Q = $1F7. Not documented: Q after a COGINIT with D[5] = 1 or with no SETQ before it."
-      free_cog: "After a COGINIT with D[5] = 0 that follows a SETQ, of a cog stopped with COGSTOP or never used since boot, the new program reads Q = $1F7. Not documented: Q after a COGINIT with D[5] = 1 or with no SETQ before it."
+      running_cog: "With D[5] = 0 the new program reads Q = $1F7, with or without a SETQ before the COGINIT. With D[5] = 1 the cog keeps its Q. A SETQ value goes to the new program's PTRA, not its Q."
+      free_cog: "With D[5] = 0 the new program reads Q = $1F7. With D[5] = 1 a stopped cog keeps its Q. A SETQ value goes to the new program's PTRA, not its Q."
       source: >-
-        P2 hardware verification, EF-113 (COGINIT with D[5] = 0 of a running cog, a stopped cog, itself and a never-used cog; each COGINIT follows a SETQ, the COGINIT bytecode's for the Spin2 calls and the rig's own for the self-restart; Q read with MUXQ as the program's first instructions).
-        Parallax Spin2 Interpreter v55 (2026.05.07), COGINIT bytecode routine (setq w, then coginit x,y wc).
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SETQ CONSIDERATIONS (COGINIT without a preceding SETQ sets Q to zero, without naming which cog's Q; not exercised by EF-113, where every COGINIT follows a SETQ).
+        EF-113, EF-146. Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SETQ CONSIDERATIONS (a COGINIT without a preceding SETQ sets Q to zero: the issuing cog's Q).
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SETQ CONSIDERATIONS; KNOWN SILICON BUGS (intervening ALTx/AUGS/AUGD and the PTRx delta); INTERRUPTS (conditions for an interrupt branch).
       Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD, p.50; AUGS, p.51 (the Q value passes through).
@@ -90,14 +85,13 @@ states:
   hardware_stack:
     name: "Hardware stack (8 levels)"
     set_by: "CALL, CALLPA and CALLPB push {C, Z, 10'b0, PC[19:0]}. PUSH pushes D. Each of the eight levels holds 32 bits."
-    consumed_by: "RET and _RET_ pop the top entry to return. POP pops the top entry into D. A RET or _RET_ to $1FF, used by XBYTE, executes the next bytecode and does not pop the stack."
+    consumed_by: "RET and _RET_ pop the top entry to return. POP pops the top entry into D. A RET or _RET_ to $1FF, used by XBYTE, executes the next bytecode and does not pop the stack. _RET_ PUSH and _RET_ POP return to the address that was on top before the instruction, and the stack moves once, by the PUSH or POP alone: _RET_ PUSH #M leaves M, the return address, then the older entries; _RET_ POP D writes the return address to D."
     ended_by: "Popping removes the top entry; popping past the bottom returns the bottom value again. A ninth push discards the oldest entry (PUSH, POP, CALL and RET in cog execution)."
     coginit:
-      running_cog: "A COGINIT with D[5] = 0 of a running cog, including a cog restarting itself, does not clear the hardware stack. With eight values pushed before the restart, eight POPs in the new program read most of the pushed values, displaced by one entry the program did not push. Not established: the cause. Not documented: the stack after a COGINIT with D[5] = 1."
-      free_cog: "A COGINIT with D[5] = 0 of a cog stopped with COGSTOP does not clear the hardware stack. With eight values pushed before the COGSTOP, eight POPs in the new program read most of the pushed values, displaced by two entries the program did not push. In a cog never used since boot the eight POPs read 0. Not established: the cause. Not documented: the stack after a COGINIT with D[5] = 1."
+      running_cog: "The hardware stack is not cleared: the old entries remain, under one entry the COGINIT adds (it holds the cog's C and Z and an address). A program pops only what it pushed itself."
+      free_cog: "The hardware stack of a stopped cog is not cleared: the old entries remain, under entries that COGSTOP and COGINIT add. In a cog never used since boot the eight entries read 0. A program pops only what it pushed itself."
       source: >-
-        P2 hardware verification, EF-113 (eight PUSHed values; COGINIT with D[5] = 0 of a running cog, a stopped cog and itself; eight POPs as the program's first stack operations). The image contains no CALL, CALLPA or CALLPB, and no instruction executes a PUSH between the eight dirty PUSHes and the reader's eight POPs, so the extra entries come from no instruction of the program. Raw entries read by the eight POPs, in pop order: running $C000_0059, $5A00_0008 down to $5A00_0002; itself $C000_005F, $5A00_0008 down to $5A00_0002; stopped 0, $C000_0059, $5A00_0008 down to $5A00_0003; never-used baseline all 0; dirty control $5A00_0008 down to $5A00_0001. What pushed $C000_0059, $C000_005F and the 0 was not traced.
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS (no statement).
+        EF-113, EF-147.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (8-level hardware stack); BYTECODE EXECUTION (XBYTE) (a return to $1FF does not pop the stack).
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (the CALL, PUSH, POP, RET and _RET_ rows).
@@ -109,16 +103,16 @@ states:
     consumed_by: "The next instruction."
     ended_by: "The next instruction."
     interrupt_shield: "An interrupt branch cannot happen while an ALTxx instruction is executing."
-    across_skipped_instruction: "ALTD, ALTS and ALTR do not apply past an instruction SKIP cancels, in cog execution: with the ALT executed, the next instruction cancelled by SKIP and the one after it the intended target, the target runs with its own unaltered fields. An executed instruction between the ALT and the target takes the ALT."
+    across_skipped_instruction: "In cog execution, when the instruction after an ALTR, ALTD, ALTS or ALTI is skipped: under SKIP the alteration is used up, and the next instruction that executes is unaltered; under SKIPF it applies to the next instruction that executes. An executed instruction between the ALT and the target takes the ALT."
     coginit:
-      running_cog: "Not documented."
-      free_cog: "Not documented."
+      running_cog: "A pending ALTD does not alter the new program's first or second instruction. Restart a cog at a point where it is outside an ALT sequence, such as while it waits on a mailbox."
+      free_cog: "A pending ALTD does not alter the new program's first or second instruction after COGSTOP and COGINIT."
       source: >-
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), REGISTER INDIRECTION (no statement on COGINIT).
+        EF-413. SKIP and SKIPF: EF-110, EF-384.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), REGISTER INDIRECTION; INTERRUPTS (conditions for an interrupt branch).
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (the ALTS, ALTD, ALTR and ALTI rows).
-      P2 hardware verification, EF-110 (ALTD, ALTS, ALTR with a SKIP-cancelled ADD between the ALT and its target, with no-skip and executed-ADD controls, one part, cog execution).
+      EF-110, EF-283, EF-384.
 
   pending_augs:
     name: "Pending AUGS"
@@ -128,10 +122,10 @@ states:
     interrupt_shield: "All instructions following AUGS are shielded from interrupt until after the instruction with the augmented #S is executed. An interrupt branch cannot happen while AUGS is executing or waiting for a #S instruction."
     across_cancelled_instruction: "A pending AUGS survives an instruction cancelled by a false condition or by SKIP, in cog execution: with AUGS, then a MOV with an immediate #S cancelled either way, then a MOV with an immediate #S, the second MOV receives the augmented value and the cancelled MOV does not write."
     coginit:
-      running_cog: "Not documented."
-      free_cog: "Not documented."
+      running_cog: "An AUGS pending in the cog that another cog restarts is not seen by the new program. A program does not leave an AUGS pending across its own COGINIT."
+      free_cog: "An AUGS pending when the cog was stopped is not seen by the new program."
       source: >-
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS (no statement on COGINIT).
+        EF-214.
     source: >-
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (AUGS row).
       Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGS, p.51.
@@ -147,10 +141,10 @@ states:
     interrupt_shield: "All instructions following AUGD are shielded from interrupt until after the instruction with the augmented #D is executed. An interrupt branch cannot happen while AUGD is executing or waiting for a #D instruction."
     across_cancelled_instruction: "A pending AUGD survives an instruction cancelled by a false condition or by SKIP, in cog execution: with AUGD, then a WRLUT with an immediate #D cancelled either way, then a WRLUT with an immediate #D, the second WRLUT writes the augmented value and the cancelled WRLUT does not write."
     coginit:
-      running_cog: "Not documented."
-      free_cog: "Not documented."
+      running_cog: "An AUGD pending in the cog that another cog restarts is not seen by the new program. A program does not leave an AUGD pending across its own COGINIT."
+      free_cog: "An AUGD pending when the cog was stopped is not seen by the new program."
       source: >-
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS (no statement on COGINIT).
+        EF-214.
     source: >-
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (AUGD row).
       Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD, p.50.
@@ -162,31 +156,29 @@ states:
     name: "Skip pattern (SKIP, SKIPF, EXECF, XBYTE)"
     set_by: "SKIP, SKIPF and EXECF capture a D bit pattern, used LSB-first; EXECF takes it from D[31:10]. An XBYTE bytecode's EXECF long in the lookup RAM supplies the pattern in its upper 22 bits."
     consumed_by: "Each instruction encountered: a 1 bit cancels the instruction (SKIP) or leaps over it (SKIPF) and the pattern is shifted right by one bit. An AUGS emitted by a ## operand takes its own bit of the pattern (SKIP and SKIPF, cog execution)."
-    ended_by: "The pattern is exhausted when no bits remain (GETBRK WZ gives Z = 1 when no pattern is queued, D = 0). Skipping is suspended inside a subroutine called with CALL, CALLPA or CALLPB that is not skipped, and resumes after the returning RET or _RET_. CALLA with RETA, CALLB with RETB, and CALLD PA with JMP PA do not suspend a SKIP pattern in cog execution (measured with the absolute #\\ call forms, the pattern %101 and one call per pattern; not documented for SKIPF or EXECF); an interrupt service routine executes normally and the sequence resumes on its completion. XBYTE cancels any pattern in progress from the prior bytecode."
+    ended_by: "The pattern is exhausted when no bits remain (GETBRK WZ gives Z = 1 when no pattern is queued, D = 0). Skipping is suspended inside a subroutine called with CALL, CALLPA or CALLPB that is not skipped, and resumes after the returning RET or _RET_; CALLA, CALLB and CALLD PA do not suspend it, so their subroutines consume pattern bits (cog execution). In a SKIPF sequence use the absolute form CALL #\\address where the instruction after the CALL might be skipped, and do not skip the first instruction after an absolute branch. End a skip pattern before a JMP. An interrupt service routine executes normally and the sequence resumes on its completion. XBYTE cancels any pattern in progress from the prior bytecode."
     coginit:
-      running_cog: "A COGINIT with D[5] = 0 of a running cog, including a cog restarting itself, leaves no skip pattern: with a SKIP pattern holding pending 1 bits at the restart of a running cog, nothing in the new program is skipped. For a cog restarting itself, the pattern was seen cancelling instructions before the COGINIT and nothing in the new program was skipped; that its later 1 bits were still pending at the COGINIT was not measured. Not documented: the skip pattern after a COGINIT with D[5] = 1."
-      free_cog: "A COGINIT with D[5] = 0 of a cog stopped with COGSTOP leaves no skip pattern: with a SKIP pattern holding pending 1 bits when the cog stopped, nothing in the new program is skipped. Not documented: the skip pattern after a COGINIT with D[5] = 1."
+      running_cog: "No skip pattern is left pending, with D[5] = 0 or 1."
+      free_cog: "No skip pattern is left pending, with D[5] = 0 or 1."
       source: >-
-        P2 hardware verification, EF-113 (a SKIP pattern with pending 1 bits at the restart; a skip detector of eight ADDs as the new program's first instructions).
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INSTRUCTION SKIPPING (no statement on COGINIT).
+        EF-113, EF-145.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INSTRUCTION SKIPPING; GETBRK D WZ; BYTECODE EXECUTION (XBYTE) (the bytecode translation table and "Cancel any SKIPF pattern in progress").
       EF-091 (an AUGS counts in the pattern under SKIP and SKIPF in cog execution).
-      P2 hardware verification, EF-109 (a SKIP pattern, SKIP #%101, across CALLA/RETA, CALLB/RETB and CALLD PA/JMP PA, absolute #\ forms, one call per pattern: the subroutine's instructions consumed the pattern, as inline code does; the CALL/RET control suspended it; one part, cog execution; SKIPF not measured).
+      EF-109, EF-165 (SKIP, SKIPF and EXECF across the call forms). Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Special SKIPF Branching Rules.
 
   rep:
     name: "REP (active instruction repeat)"
     set_by: "REP D, S: execute D[8:0] instructions S[31:0] times. D[8:0] = 0 repeats nothing. D[8:0] > 0 with S[31:0] = 0 repeats the block indefinitely."
-    consumed_by: "The repeating block. Interrupts are ignored during REP looping."
+    consumed_by: "The repeating block. An interrupt raised while the block repeats is held until the block ends, not lost; the block is shielded from the non-stallable debug interrupt too. Do not nest REP: a REP inside a running REP block replaces it, and the outer block does not repeat. A SKIP pattern started before a REP loses one bit per instruction on every pass, so it does not repeat with the block; keep SKIPF out of REP blocks unless every pattern gives the same instruction count, and end a SKIPF or EXECF pattern before a REP."
     ended_by: "Completing the count, or any branch within the repeating block, which cancels REP activity."
     coginit:
-      running_cog: "A COGINIT with D[5] = 0 of a running cog, including a cog restarting itself, ends REP activity: code at the addresses of the old REP block runs once in the new program. Not documented: REP activity after a COGINIT with D[5] = 1."
-      free_cog: "A COGINIT with D[5] = 0 of a cog stopped with COGSTOP while inside a REP ends REP activity: code at the addresses of the old REP block runs once in the new program. Not documented: REP activity after a COGINIT with D[5] = 1."
+      running_cog: "A COGINIT, with D[5] = 0 or 1, ends REP activity."
+      free_cog: "A COGINIT, with D[5] = 0 or 1, of a cog stopped inside a REP ends REP activity."
       source: >-
-        P2 hardware verification, EF-113 (a REP in force at the restart, shown by a moving count; a detector at the block's address in the new program ran once).
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INSTRUCTION REPEATING (no statement on COGINIT).
+        EF-113, EF-145.
     source: >-
-      Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INSTRUCTION REPEATING.
+      Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INSTRUCTION REPEATING and SETQ CONSIDERATIONS; EF-157
 
   event_flags:
     name: "Event flags (16)"
@@ -194,10 +186,10 @@ states:
     consumed_by: "POLLxxx, WAITxxx and Jxxx/JNxxx read them. A set event can also serve as an interrupt source, except the interrupt-occurred flag."
     ended_by: "An event's own POLLxxx, WAITxxx or Jxxx/JNxxx clears its flag; ADDCT1-3, SETPAT, RDFAST, WRFAST, FBLOCK, XINIT, XZERO, XCONT or SETSE1-4 clear the flags they establish, per event as listed in architecture/event_system.yaml event_clearing."
     coginit:
-      running_cog: "Cog start clears the INT, XRL, ATN and QMT flags. Not documented: whether a COGINIT of a running cog counts as cog start for these flags, and the state of the other twelve flags."
-      free_cog: "Cog start clears the INT, XRL, ATN and QMT flags. Not documented: the state of the other twelve flags."
+      running_cog: "A COGINIT of a running cog clears the INT, XRL, ATN and QMT flags and leaves SE1..SE4, FBW, XFI, XRO, PAT and XMT as they were. A CT1, CT2 or CT3 flag follows its kept target: set a new one with GETCT and ADDCTn before waiting on or testing it (POLLCTn does not keep the flag clear while CT is less than 2^31 clocks past the target). A program clears any other event flag it waits on or tests, with an instruction from that event's cleared_by list, and writes its own SETSEn for every SE event it uses or relies on being off (SETSEn #0 disables one)."
+      free_cog: "A never-used cog reads CT1, CT2 and CT3 set and SE1..SE4 clear. After a COGINIT of a cog that ran, INT, XRL, ATN and QMT read cleared, and SE1..SE4, FBW, XFI, XRO, PAT and XMT keep their state. A started program sets a CT target with GETCT and ADDCTn before waiting on or testing that CT flag (POLLCTn does not keep it clear while CT is less than 2^31 clocks past the target), clears any other event flag it waits on or tests, and writes its own SETSEn for every SE event it uses or relies on being off (SETSEn #0 disables one)."
       source: >-
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (the POLLINT, POLLXRL, POLLATN and POLLQMT flag descriptions each say "Cleared on cog start"; the others do not).
+        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (cleared on cog start: INT, XRL, ATN, QMT); EF-146, EF-149, EF-216, EF-287; EF-288 (a SETSE1 setting kept across COGSTOP and COGINIT).
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS.
 
@@ -207,10 +199,10 @@ states:
     consumed_by: "The selected event triggers its interrupt. GETBRK with WCZ returns the three selectors."
     ended_by: "SETINTx selecting another source; source 0 is off."
     coginit:
-      running_cog: "The INT1, INT2 and INT3 event sources default to off (source 0) on cog start. Not documented: whether a COGINIT of a running cog counts as cog start for this default."
-      free_cog: "The INT1, INT2 and INT3 event sources default to off (source 0) on cog start."
+      running_cog: "The INT1, INT2 and INT3 event sources are off (source 0) in the new program, with D[5] = 0 or 1."
+      free_cog: "The INT1, INT2 and INT3 event sources are off (source 0)."
       source: >-
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (event source 0 is "default on cog start for INT1/INT2/INT3 event sources").
+        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (default on cog start); EF-145.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS; GETBRK D WCZ.
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (SETINT1, SETINT2 rows).
@@ -221,10 +213,10 @@ states:
     consumed_by: "Interrupt branches: STALLI holds them off, ALLOWI allows any stalled and future interrupt branches."
     ended_by: "ALLOWI ends STALLI mode; STALLI ends ALLOWI mode."
     coginit:
-      running_cog: "ALLOWI is the default mode on cog start. Not documented: whether a COGINIT of a running cog counts as cog start for this default."
-      free_cog: "ALLOWI is the default mode on cog start."
+      running_cog: "ALLOWI mode in the new program, with D[5] = 0 or 1."
+      free_cog: "ALLOWI mode."
       source: >-
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (ALLOWI, "default mode on cog start").
+        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS (ALLOWI, default mode on cog start); EF-145.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), INTERRUPTS; GETBRK D WCZ.
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (ALLOWI, STALLI rows).
@@ -235,11 +227,11 @@ states:
     consumed_by: "While held, no other cog can take the lock."
     ended_by: "LOCKREL by the holding cog, the holding cog stopped (COGSTOP) or restarted (COGINIT), or LOCKRET for that lock."
     coginit:
-      running_cog: "A lock held by the target cog is released."
-      free_cog: "A held lock is released when its holding cog stops or is restarted by COGINIT."
+      running_cog: "A lock held by the target cog is released. The lock number stays allocated: a cog LOCKRETs every lock it allocated before it stops or is stopped; any cog may return a lock."
+      free_cog: "A held lock is released when its holding cog stops or is restarted by COGINIT. The lock number stays allocated until a LOCKRET."
       source: >-
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOCKS.
-        Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Locks, p.20.
+        Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Locks, p.20. EF-218 (the number stays allocated).
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOCKS.
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (LOCKTRY row).
@@ -250,8 +242,8 @@ states:
     consumed_by: "The debug interrupt: IJMP0 is the jump address and IRET0 the return address."
     ended_by: "A write during a debug ISR replaces the value. A COGINIT sets IJMP0 to $1F8, the debug-ISR-entry routine."
     coginit:
-      running_cog: "IJMP0 is initialized to $1F8. Not documented: IRET0."
-      free_cog: "IJMP0 is initialized to $1F8. Not documented: IRET0."
+      running_cog: "IJMP0 is initialized to $1F8."
+      free_cog: "IJMP0 is initialized to $1F8."
       source: >-
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), DEBUG INTERRUPT (On COGINIT, IJMP0 is initialized to $1F8; the first debug interrupt on cog (re)start uses the routine at $1F8).
     source: >-
@@ -260,13 +252,13 @@ states:
   lut_sharing_enable:
     name: "LUT sharing enable"
     set_by: "SETLUTS #1 allows writes from the adjacent cog; SETLUTS #0 disallows them. GETBRK WC returns the enable in D[26]."
-    consumed_by: "Writes from the adjacent odd/even cog arrive in this cog's lookup RAM. SETQ2 block loads of 128 and 64 longs and a Spin2 cog's start-up image reach an already-enabled receiver (one pair at a time, in cog execution)."
+    consumed_by: "Writes from the adjacent odd/even cog arrive in this cog's lookup RAM, including its SETQ2 block loads and, for a Spin2 sender, its start-up loads."
     ended_by: "SETLUTS #0, or a COGINIT of this cog."
     coginit:
       running_cog: "A COGINIT of the receiving cog resets its enable: GETBRK D[26] reads 0 and adjacent writes no longer arrive. A COGINIT of the sending cog leaves the receiver's enable in force."
-      free_cog: "Not documented: the enable's state in a stopped or never-started cog. SETLUTS #0 (do not allow writes) is named the default."
+      free_cog: "A COGINIT of the receiving cog resets its enable. A program that wants its partner's writes executes SETLUTS #1 after it starts, and one that must not receive them executes SETLUTS #0; SETLUTS #0 (do not allow writes) is the default."
       source: >-
-        EF-096 (a COGINIT of the receiver resets its enable, of the sender does not; one pair at a time, in cog execution).
+        EF-096.
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOOKUP RAM, RAM SHARING BETWEEN PAIRED COGS (SETLUTS #0 named the default).
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOOKUP RAM, RAM SHARING BETWEEN PAIRED COGS; GETBRK D WC.
@@ -292,11 +284,10 @@ states:
     consumed_by: "RDxxxx and WRxxxx PTRB expressions, PUSHB, POPB, CALLB and RETB."
     ended_by: "Each write or PTRB expression update replaces the value."
     coginit:
-      running_cog: "The value of S, all 32 bits. Parallax's documents also give S[19:0]."
-      free_cog: "The value of S, all 32 bits. Parallax's documents also give S[19:0]."
+      running_cog: "The value of S, all 32 bits."
+      free_cog: "The value of S, all 32 bits."
       source: >-
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS (all 32 bits).
-        Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Control instructions, p.41 (S[19:0]).
+        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS; EF-126.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS; RANDOM ACCESS INTERFACE (PTRx expressions).
       P2 Instructions v35 - Rev B/C Silicon, Sheet1 (the PUSHB, POPB, CALLB and RETB rows, and LOC).
@@ -307,10 +298,10 @@ states:
     consumed_by: "As a register operand; the routine called by CALLPA or CALLPB reads the parameter from it."
     ended_by: "Each write replaces the value."
     coginit:
-      running_cog: "A COGINIT with D[5] = 0 of a running cog, including a cog restarting itself, loads PA and PB with the image's longs at $1F6 and $1F7, in the load of $000..$1F7. Not documented: PA and PB after a COGINIT with D[5] = 1."
-      free_cog: "A COGINIT with D[5] = 0 of a cog stopped with COGSTOP or never used since boot loads PA and PB with the image's longs at $1F6 and $1F7, in the load of $000..$1F7. Not documented: PA and PB after a COGINIT with D[5] = 1."
+      running_cog: "With D[5] = 0, PA and PB take the loaded image's longs at $1F6 and $1F7. With D[5] = 1 the cog keeps its PA and PB."
+      free_cog: "With D[5] = 0, PA and PB take the loaded image's longs at $1F6 and $1F7. With D[5] = 1 a stopped cog keeps its PA and PB."
       source: >-
-        P2 hardware verification, EF-113 (the image's longs at $1F6 and $1F7 read back as PA and PB, in place of the previous program's values, for a running cog, a stopped cog, itself and a never-used cog).
+        EF-113, EF-146.
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS (the target loads $000..$1F7, with no statement naming PA or PB); DUAL-PURPOSE REGISTERS ($1F6, $1F7).
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), DUAL-PURPOSE REGISTERS; BYTECODE EXECUTION (XBYTE) (the bytecode is always written to PA).
@@ -322,8 +313,8 @@ states:
     consumed_by: "Instructions reading them."
     ended_by: "Each write replaces the value."
     coginit:
-      running_cog: "With D[5] = 0 the target cog loads registers $000..$1F7 from hub, starting at S, then begins execution at $000. With D[5] = 1 nothing is loaded; the cog can start at any place in its existing register or LUT RAM, whether or not it was stopped first. Not documented: any COGINIT clearing a register."
-      free_cog: "With D[5] = 0 the target cog loads registers $000..$1F7 from hub, starting at S, then begins execution at $000. With D[5] = 1 nothing is loaded. Cog RAM is retained while a cog is stopped. Not documented: any COGINIT clearing a register."
+      running_cog: "With D[5] = 0 the target cog loads registers $000..$1F7 from hub, starting at S, then begins execution at $000. With D[5] = 1 nothing is loaded; the cog can start at any place in its existing register or LUT RAM, whether or not it was stopped first."
+      free_cog: "With D[5] = 0 the target cog loads registers $000..$1F7 from hub, starting at S, then begins execution at $000. With D[5] = 1 nothing is loaded. Cog RAM is retained while a cog is stopped."
       source: >-
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS.
         Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGINIT, pp.64-66 (a restart with E = 1 executes from existing Reg/LUT RAM; Cog RAM is retained during the terminated state).
@@ -336,11 +327,11 @@ states:
     consumed_by: "RDLUT, the streamer's LUT modes, and execution from lookup RAM."
     ended_by: "Each write replaces the value."
     coginit:
-      running_cog: "A COGINIT with D[5] = 1 can start at any place in the cog's existing lookup RAM. A COGINIT with D[5] = 0 of a running cog, including a cog restarting itself, keeps a lookup RAM long written before the restart: the new program reads the same value."
-      free_cog: "A COGINIT with D[5] = 1 can start at any place in the cog's existing lookup RAM; cog RAM, register and lookup, is retained while a cog is stopped. A COGINIT with D[5] = 0 of a cog stopped with COGSTOP keeps a lookup RAM long written before the stop: the new program reads the same value."
+      running_cog: "Lookup RAM is kept across a COGINIT with D[5] = 0 or 1; with D[5] = 1 the cog can start at any place in it."
+      free_cog: "Cog RAM, register and lookup, is retained while a cog is stopped, and lookup RAM is kept by the COGINIT with D[5] = 0 or 1; with D[5] = 1 the cog can start at any place in it."
       source: >-
         Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGINIT, pp.64-66 (Execution Modes).
-        P2 hardware verification, EF-113 (one lookup RAM long, $0F0, across COGINIT with D[5] = 0 of a running cog, a stopped cog and itself).
+        EF-113, EF-146.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), LOOKUP RAM.
       Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGINIT, pp.64-66 (Execution Modes).
@@ -348,14 +339,13 @@ states:
   dir_and_out_bits:
     name: "DIR and OUT bits"
     set_by: "The DIRA, DIRB, OUTA and OUTB registers, and the DIRx, OUTx, FLTx and DRVx pin instructions."
-    consumed_by: "The pins. On a pin with no smart pin mode, a cog's OUT bit reaches the pin only through that cog's own DIR bit. Parallax's documents also give: DIR and OUT bits from all cogs are OR'd before going to the pins."
+    consumed_by: "The pins. On a pin with no smart pin mode, a cog's OUT bit reaches the pin only through that cog's own DIR bit. The DIR bits of all cogs, and their OUT bits, are OR'd before going to the pins."
     ended_by: "Each write replaces the bits. After a COGSTOP the stopped cog's OUT and DIR no longer reach a pin. With all the cogs terminated, all I/O pin DIR bits are naturally low (set to input), which puts every smart pin into its reset state. A smart pin the stopped cog configured, in NCO frequency mode with P_OE, keeps its mode, X and Y, and its output toggles while any cog holds its DIR high."
     coginit:
-      running_cog: "A COGINIT with D[5] = 0 of a running cog, including a cog restarting itself, with DIRA and OUTA bits set on P0..P2 beforehand: the new program reads DIRA = 0 and OUTA = 0. Not documented: DIRB and OUTB after COGINIT, and DIR and OUT after a COGINIT with D[5] = 1."
-      free_cog: "A COGINIT with D[5] = 0 of a cog stopped with COGSTOP, with DIRA and OUTA bits set on P0..P2 before the stop: the new program reads DIRA = 0 and OUTA = 0, as in a cog never used since boot. Not documented: DIRB and OUTB after COGINIT, and DIR and OUT after a COGINIT with D[5] = 1."
+      running_cog: "DIRA, DIRB, OUTA and OUTB read 0 in the new program, with D[5] = 0 or 1."
+      free_cog: "DIRA, DIRB, OUTA and OUTB read 0 in the new program, with D[5] = 0 or 1, as in a cog never used since boot."
       source: >-
-        P2 hardware verification, EF-113 (DIR %011 and OUT %101 on P0..P2; COGINIT with D[5] = 0 of a running cog, a stopped cog and itself, against a never-used baseline).
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STARTING AND STOPPING COGS (no statement on DIR or OUT).
+        EF-113, EF-145.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (DIR and OUT bits are OR'd before going to the pins).
       Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Shutdown, p.12 (with all the cogs terminated, all I/O pin DIR bits are naturally low).
@@ -368,11 +358,10 @@ states:
     consumed_by: "The target is compared to CT on every clock; when CT passes it the event flag is set."
     ended_by: "The next ADDCT1, ADDCT2 or ADDCT3 replaces the target."
     coginit:
-      running_cog: "A COGINIT with D[5] = 0 of a running cog, including a cog restarting itself, keeps the CT1 target: the CT1 event occurs in the new program within 200 clocks of the target set before the restart (read 8 to 16 clocks after it). Not documented: the CT2 and CT3 targets after COGINIT, and the CT1 target after a COGINIT with D[5] = 1."
-      free_cog: "A COGINIT with D[5] = 0 of a cog stopped with COGSTOP keeps the CT1 target: the CT1 event occurs in the new program within 200 clocks of the target set before the stop (read 8 to 16 clocks after it). Not documented: the CT2 and CT3 targets after COGINIT, and the CT1 target after a COGINIT with D[5] = 1."
+      running_cog: "The CT1, CT2 and CT3 targets are kept, with D[5] = 0 or 1: a target set before the restart still raises its event. A program sets its own target with ADDCTn before it waits on a CT event."
+      free_cog: "The CT1, CT2 and CT3 targets are kept, with D[5] = 0 or 1. A program sets its own target with ADDCTn before it waits on a CT event."
       source: >-
-        P2 hardware verification, EF-113 (a CT1 target set 2 ms ahead with ADDCT1; the event fired in the new program 8 to 16 clocks after that target as read, the rig's test being a fire within 200 clocks of the target; COGINIT with D[5] = 0 of a running cog, a stopped cog and itself).
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (no statement on COGINIT; the CT event flags are not among those cleared on cog start).
+        EF-113, EF-146.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (the ADDCT1/WAITCT1 example).
 
@@ -382,8 +371,8 @@ states:
     consumed_by: "The streamer NCO, on every clock while the streamer is active."
     ended_by: "The next SETXFRQ replaces it."
     coginit:
-      running_cog: "$8000_0000 is the default on cog start. Not documented: whether a COGINIT of a running cog counts as cog start for this default."
-      free_cog: "$8000_0000 is the default on cog start."
+      running_cog: "$8000_0000 is the default on cog start. Write SETXFRQ before starting a streamer command that depends on the frequency."
+      free_cog: "$8000_0000 is the default on cog start. Write SETXFRQ before starting a streamer command that depends on the frequency."
       source: >-
         Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER ("default value on cog start").
     source: >-
@@ -394,16 +383,15 @@ states:
     name: "Streamer Goertzel accumulators"
     set_by: "In the streamer's DDS/Goertzel mode, sine and cosine inputs are each multiplied by the sum of up to four ADC bitstreams and separately accumulated."
     consumed_by: "GETXACC gets X into D and Y into the next S."
-    ended_by: "GETXACC clears X and Y. With a discrete XINIT, WAITXFI, GETXACC sequence the reads are running totals: two identical commands return exactly twice one command's total. Not established: that the accumulators are never zeroed."
+    ended_by: "GETXACC clears X and Y only while a Goertzel burst runs; an idle read leaves the totals in place, so reads of completed bursts are running totals."
     coginit:
-      running_cog: "Not documented."
-      free_cog: "With a discrete XINIT, WAITXFI, GETXACC sequence, a fresh cog's first GETXACC read equals the previous cog's last read across COGINIT. Not established: the cause."
+      running_cog: "COGSTOP and COGINIT do not clear the accumulators, and an idle GETXACC clears nothing, so a fresh program's first read returns the previous program's last total. A program takes the difference across a burst, or reads inside a running burst, never an absolute first read."
+      free_cog: "COGSTOP and COGINIT do not clear the accumulators, and an idle GETXACC clears nothing, so a fresh program's first read returns the previous program's last total. A program takes the difference across a burst, or reads inside a running burst, never an absolute first read."
       source: >-
-        EF-056 (a fresh cog's first read equalled the previous cog's last read across COGINIT; which of XINIT versus XCONT, the wait, or the cog lifecycle accounts for it is unknown).
-        Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (no statement on COGINIT).
+        EF-056, EF-069, EF-148, EF-189, EF-190, EF-215.
     source: >-
       Parallax Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER (DDS/Goertzel; GETXACC).
-      EF-056 (the running totals with this sequence, and what it does not establish).
+      EF-056, EF-069.
 
 related:
   - language/pasm2/getxacc.yaml

@@ -46,7 +46,7 @@ blocks:
     wrap: spin2-method
     assumes: [roll, result, COMMON=con, UNCOMMON=con, RARE=con]
   - at: common_patterns[3].code
-    fp: "14effe2acb5266f8"
+    fp: "1f5b4014ce81c5ca"
     compile: fragment
     wrap: spin2-method
     assumes: [i, count, j, temp, array_ptr]

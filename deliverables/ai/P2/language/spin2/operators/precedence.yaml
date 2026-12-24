@@ -34,7 +34,8 @@ precedence_table:
   - level: 8
     operators: ["+", "+.", "-", "-."]
     type: "Add/Subtract"
-    note: "Integer and floating-point add/subtract — one priority"
+    note: "Integer and floating-point add/subtract — one priority. x POW y (needs {Spin2_v51}) binds here in PNut-TS; parenthesize it."
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; CP-006 (POW binds at this level)"
   - level: 9
     operators: ["#>", "<#"]
     type: "Limit"
@@ -46,8 +47,8 @@ precedence_table:
   - level: 11
     operators: ["<", "+<", "<.", "<=", "+<=", "<=.", "==", "==.", "<>", "<>.", ">=", "+>=", ">=.", ">", "+>", ">.", "<=>"]
     type: "Compare/Equality"
-    note: "Signed, unsigned (+) and floating-point (.) comparison, (in)equality and the signed three-way <=> — all one priority. The relational operators are >= and <=; => and =< are not operators and are rejected"
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; CP-021 (=> and =< are rejected by the compiler, >= and <= compile)"
+    note: "Signed, unsigned (+) and floating-point (.) comparison, (in)equality and the signed three-way <=> — all one priority. The relational operators are >= and <=; => and =< are not operators (PNut-TS rejects them)"
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; CP-021 (=> and =< are rejected by pnut-ts, >= and <= compile)"
   - level: 12
     operators: ["!!", "NOT"]
     type: "Logical NOT"
@@ -68,7 +69,7 @@ precedence_table:
   - level: 17
     operators: [":=", "=", "+=", "-=", "*=", "/=", "//=", "+/=", "+//=", "#>=", "<#=", "&=", "|=", "^=", ">>=", "<<=", "SAR=", "ROR=", "ROL=", "REV=", "ZEROX=", "SIGNX=", "SCA=", "SCAS=", "FRAC=", "ADDBITS=", "ADDPINS=", "&&=", "^^=", "||="]
     type: "Assignment"
-    note: "Lowest priority. := and the compound forms are PUB/PRI only; = is the CON equate. The compiler also accepts AND=, OR= and XOR=, which are not in the Spin2 operator table"
+    note: "Lowest priority. := and the compound forms are PUB/PRI only; = is the CON equate. Write the logical compound assignments as &&=, ||= and ^^="
 
 examples:
   - code: "x := a + b * c"
@@ -84,14 +85,16 @@ examples:
 notes:
   - "Lower numbers = higher priority (execute first); numbering follows the Spin2 operator table"
   - "Spin2 groups *, / at one priority (7); +, - at one (8); all comparisons/equality at one (11)"
-  - "Write greater-or-equal as >= and less-or-equal as <=; the reversed spellings => and =< are not Spin2 operators and do not compile"
+  - "Write greater-or-equal as >= and less-or-equal as <=; the reversed spellings => and =< are not Spin2 operators and PNut-TS rejects them"
   - "Level 12 is the unary !! / NOT; the binary logical operators start at level 13"
   - "Assignment operators have lowest priority"
   - "Assignment is PUB/PRI only (the CON equate = is CON only); the ternary is a term in all blocks"
-  - "A var\\x written alone as a statement is rejected by the compiler; it compiles where its value is used (w := v\\3)"
+  - "PNut-TS rejects var\\x written alone as a statement; it compiles where its value is used (w := v\\3)"
+  - "In PNut-TS, binary operators of one level group left to right"
+  - "&, ^ and | bind tighter than * and +, unlike C: 2 * 6 & 3 is 2 * (6 & 3) = 4"
   - "Use parentheses to override default precedence"
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators; CP-081 (one level groups left to right; & binds tighter than *)"
 
 related:
   - language/spin2/concepts/operators.yaml

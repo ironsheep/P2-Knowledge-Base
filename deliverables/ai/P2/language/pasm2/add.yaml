@@ -2,7 +2,7 @@ instruction: ADD
 syntax: ADD Dest, {#}Src {WC|WZ|WCZ}
 brief_description: Add
 category: Math and Logic
-description: ADD sums the two unsigned values of Dest and Src together and stores the result into the Dest register. If the WC or WCZ effect is specified, the C flag is set (1) if the summation results in a 32-bit overflow (unsigned carry), or is cleared (0) if no overflow. If the WZ or WCZ effect is specified, the Z flag is set (1) if the result of Dest + Src is zero, or is cleared (0) if it is non-zero. To add unsigned, multi-long values, use ADD followed by ADDX as described in Adding Two Multi-Long Values. ADD and ADDX are also used in adding signed, multi-long values with ADDSX ending the sequence.
+description: ADD sums the two unsigned values of Dest and Src together and stores the result into the Dest register. If the WC or WCZ effect is specified, the C flag is set (1) if the summation results in a 32-bit overflow (unsigned carry), or is cleared (0) if no overflow. If the WZ or WCZ effect is specified, the Z flag is set (1) if the result of Dest + Src is zero, or is cleared (0) if it is non-zero. To add unsigned, multi-long values, use ADD followed by one or more ADDX instructions, with WC or WCZ on the ADD and on every ADDX that another ADDX follows. ADD and ADDX are also used in adding signed, multi-long values with ADDSX ending the sequence.
 result: Sum of unsigned Src and unsigned Dest is stored in Dest.
 parameters:
 - Dest is a register containing the value to add Src to, and is where the result is
@@ -30,7 +30,7 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Add two unsigned values
 related:
-- ADDX
-- ADDS
-- ADDSX
-- SUB
+- language/pasm2/addx.yaml
+- language/pasm2/adds.yaml
+- language/pasm2/addsx.yaml
+- language/pasm2/sub.yaml

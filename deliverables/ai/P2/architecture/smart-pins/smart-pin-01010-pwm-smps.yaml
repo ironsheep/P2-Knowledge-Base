@@ -11,7 +11,10 @@ detailed_description:
     voltage (starts new cycle when low). B-input monitors over-current condition (immediately
     forces output low for cycle remainder). Counter runs sawtooth pattern with automatic
     restart when voltage sags. Mode overrides OUT for direct FET gate control.
-  
+    At each base period the captured Y[15:0] is compared with the counter, which counts from
+    one up to the frame period: the output is high if Y is equal to or greater than the
+    counter, else low.
+
   timing: |
     Base period = X[15:0] system clocks
     Frame period = X[31:16] × base period
@@ -24,9 +27,7 @@ registers:
     bits_31_16: "PWM frame period in base periods"
   y_register:  
     bits_15_0: "PWM duty value (0 to frame period)"
-    bits_31_16: "Not documented: a role for Y[31:16]"
-  z_register:
-    function: "Not documented: a Z (RDPIN/RQPIN) result for this mode"
+    bits_31_16: "Only Y[15:0] is used; Y[31:16] has no role; write it 0."
 
 flags:
   in_flag: "Raised when Y[15:0] captured after A-input goes low"
@@ -46,8 +47,8 @@ code_examples:
 
       PUB main() | mode, xval, yval
         ' Pin 21 (A) and pin 19 (B) must present the feedback signals. For example, a pin in
-        ' a level-comparison mode such as P_LEVEL_A, whose 8-bit level is the low byte of its
-        ' WRPIN mode word, reads high when its input is above that level.
+        ' a level-comparison mode such as P_LEVEL_A reads high when its input is above the
+        ' level: WRPIN bits 15:8, so the mode word is P_LEVEL_A | (level << 8).
 
         ' Configure SMPS controller
         mode := P_PWM_SMPS | P_OE | P_PLUS1_A | P_MINUS1_B
@@ -91,3 +92,4 @@ notes:
 
 sources:
   - "operation, timing, registers, flags, common_applications, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01010 PWM switch-mode power supply with voltage and current feedback, with its WXPIN, WYPIN, 'A' input and 'B' input paragraphs)"
+  - "code_examples (level-comparison level field): Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes, p.24 (M = 1100_CDDDDDDDD: Pin > D, D = DAC level); Parallax Propeller 2 Spin2 Language Documentation v55, P_LEVEL_A"

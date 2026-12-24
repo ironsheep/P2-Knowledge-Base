@@ -6,14 +6,12 @@ blocks:
     fp: "d873ab9b0f13e43c"
     compile: program
   - at: examples[1].code
-    fp: "5c32bb4f863ac176"
+    fp: "21ad289fe5ac9663"
     compile: program
   - at: examples[2].code
-    fp: "d1704b07a23adf14"
+    fp: "9f07811843d7b61c"
     compile: program
   - at: examples[3].code
     fp: "2a4f0d7ad755d4fd"
     compile: program
-  - at: examples[4].code
-    fp: "2d9ec16c3b5af68c"
-    compile: program
+

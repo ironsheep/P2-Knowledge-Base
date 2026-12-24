@@ -59,41 +59,33 @@ examples:
     description: "Temporarily disable feature for code sections"
     
   - code: |
-      ' Guard against external definition
-      #IFDEF CUSTOM_CONFIG
-          ' Use external configuration
-      #ELSE
-          ' Define defaults
-          #DEFINE USE_DEFAULT_PINS
-          #DEFINE USE_DEFAULT_SPEED
+      ' Drop a command-line symbol (-D VERBOSE) from here on
+      #IFDEF VERBOSE
+      #UNDEF VERBOSE              ' OBJ children still see it; #INCLUDEd files (PNut-TS) do not
       #ENDIF
-      
-      ' Later, clear defaults if custom was loaded
-      #IFDEF CUSTOM_CONFIG
-          #UNDEF USE_DEFAULT_PINS
-          #UNDEF USE_DEFAULT_SPEED
-      #ENDIF
-    description: "Managing default vs custom configuration symbols"
+    description: "Dropping a command-line symbol; the #IFDEF avoids the not-found warning"
 
 notes:
   - "Available in v48+ compilers - no version directive required"
   - "Symbol names are case-insensitive (Spin2 source is case-insensitive)"
-  - "Undefining a non-existent symbol is allowed: it is a WARNING, not an error -- the build continues and output artifacts are written. Diagnostic text: '#undef symbol [NAME] not found'"
-  - "Do not use a defensive #UNDEF to force mutual exclusivity: it warns whenever the symbol was never defined. An #ELSEIFDEF chain is already exclusive -- see preprocessor-overview contradictory_conditions"
-  - "External symbols (defined via -D) CAN be undefined with #UNDEF -- they are ordinary user symbols, and the removal is silent. Only the predefined __*__ symbols are protected"
+  - "PNut-TS: undefining a non-existent symbol is allowed: it is a WARNING, not an error -- the build continues and output artifacts are written. Diagnostic text: '#undef symbol [NAME] not found'"
+  - "Do not use a defensive #UNDEF to force mutual exclusivity: under PNut-TS it warns whenever the symbol was never defined. An #ELSEIFDEF chain is already exclusive -- see preprocessor-overview contradictory_conditions"
+  - "External symbols (defined via -D) CAN be undefined with #UNDEF -- they are ordinary user symbols (under PNut-TS the removal is silent). Under PNut-TS only the predefined __*__ symbols are protected"
   - "PNut-TS: #UNDEF of a predefined __*__ symbol is REFUSED -- the symbol stays defined, the build continues, and a warning is reported: 'cannot undefine built-in symbol [__P2__]'. These symbols describe the compilation environment, so removing one would misbehave far from the file that removed it"
-  - "PNut-TS: removal is COMPLETE -- after #UNDEF the symbol is absent from #IFDEF and its text is no longer substituted, so a later #DEFINE installs a new value. Earlier PNut-TS releases removed only the #IFDEF presence while the old substitution silently kept expanding"
+  - "PNut-TS: removal is COMPLETE -- after #UNDEF the symbol is absent from #IFDEF and its text is no longer substituted, so a later #DEFINE installs a new value"
   - "After #UNDEF, the symbol can be redefined with #DEFINE"
 
 related:
-  - define
-  - ifdef
-  - ifndef
+  - language/spin2/preprocessor/define.yaml
+  - language/spin2/preprocessor/ifdef.yaml
+  - language/spin2/preprocessor/ifndef.yaml
   - language/spin2/preprocessor/external-symbols.yaml
 
 see_also:
   - "Preprocessor system"
   - "Conditional compilation"
   - "Symbol management"
+
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives, per-file scope); CP-065 and the PNut-TS v1.55.13 Preprocessor page (warnings, removal)"
 
 oneliner: "Remove a previously defined preprocessor symbol (v48+)"

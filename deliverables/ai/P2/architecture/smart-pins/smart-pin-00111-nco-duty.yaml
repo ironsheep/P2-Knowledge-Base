@@ -23,7 +23,7 @@ x_register:
   function: "Base period and initial phase"
   X[15:0]: "Base period in clocks"
   X[31:16]: "Initial phase load to Z[31:16] upon WXPIN"
-  reset_phase: "During reset (DIR=0), Z is set to zero. Not documented: whether a phase written with WXPIN during reset is kept after DIR is raised"
+  reset_phase: "A phase written with WXPIN while DIR is low is in force after DIR is raised. DIRL does not clear Z[31:16], so write X[31:16] whenever the phase matters."
 
 y_register:
   function: "Value added into Z"
@@ -38,6 +38,8 @@ in_flag: "Raised on each Z overflow"
 
 out_signal: "Overridden by Z overflow state"
 
+reset_state: "During reset (DIR=0), IN is low and the output is low."
+
 # Complete Spin2 Example
 spin2_complete: |
   CON
@@ -47,18 +49,20 @@ spin2_complete: |
   PUB main()
     ' NCO duty output
     nco_duty(PWM_PIN, 25)      ' Y = 25 / 100 of 2^32
+    REPEAT                     ' stay running: the NCO needs DIR high
 
   PUB nco_duty(pin, percent) | mode, y_value
     mode := P_NCO_DUTY | P_OE
 
-    ' FRAC divides {percent, 32'b0} by 100: y_value = percent * 2^32 / 100
+    ' FRAC divides {percent, 32'b0} by 100: y_value = percent * 2^32 / 100.
+    ' percent must be 0..99: 100 / 100 does not fit in 32 bits
     y_value := percent FRAC 100
 
     PINCLEAR(pin)
     WRPIN(pin, mode)
     WXPIN(pin, 1000)            ' 1000 clock base period
-    PINHIGH(pin)                ' Enable first (general init order)
-    WYPIN(pin, y_value)         ' Then write Y: added into Z at each base period
+    PINHIGH(pin)                ' DIR high: smart pin runs
+    WYPIN(pin, y_value)         ' write Y: added into Z at each base period
 
   PUB nco_duty_byte(level) | mode, y_value
     ' Y is the 8-bit level in the top byte
@@ -69,18 +73,18 @@ spin2_complete: |
     PINCLEAR(PWM_PIN)
     WRPIN(PWM_PIN, mode)
     WXPIN(PWM_PIN, 256)         ' 256 clock base period
-    PINHIGH(PWM_PIN)            ' Enable first (general init order)
-    WYPIN(PWM_PIN, y_value)     ' Then write Y
+    PINHIGH(PWM_PIN)            ' DIR high
+    WYPIN(PWM_PIN, y_value)     ' then write Y
 
 # Complete PASM2 Example
 pasm2_complete: |
   DAT
           ORG
   
-  ' Pin and mode configuration  
-  pwm_pin       LONG  48
-  nco_duty_mode LONG  P_NCO_DUTY | P_OE
-  
+          CALL  #set_duty
+          CALL  #duty_ramp
+          JMP   #breathing            ' Loops forever
+
   ' Set specific duty cycle
   set_duty
           MOV   pin, pwm_pin
@@ -88,12 +92,12 @@ pasm2_complete: |
           WRPIN nco_duty_mode, pin
           WXPIN base_period, pin     ' Set base
           
-          ' Calculate Y from duty_pct
+          ' Calculate Y from duty_pct (0..99)
           QFRAC duty_pct, #100        ' {duty_pct, 32'b0} / 100
           GETQX y_value               ' y_value = duty_pct * 2^32 / 100
 
-          DIRH  pin                  ' Enable first (general init order)
-          WYPIN y_value, pin         ' Then write Y
+          DIRH  pin                  ' Smart pin runs
+          WYPIN y_value, pin         ' write Y
           RET
   
   ' Step Y upward
@@ -102,7 +106,7 @@ pasm2_complete: |
           DIRL  pin
           WRPIN nco_duty_mode, pin
           WXPIN ##1000, pin
-          DIRH  pin                  ' Enable once before the loop (general init order)
+          DIRH  pin                  ' Enable once before the loop
 
           MOV   y_value, #0
   .loop   WYPIN y_value, pin         ' write Y each step (operate)
@@ -131,6 +135,10 @@ pasm2_complete: |
   level_table   BYTE  0,4,16,36,64,100,144,196
                 BYTE  255,196,144,100,64,36,16,4
 
+  ' Pin and mode configuration
+  pwm_pin       LONG  48
+  nco_duty_mode LONG  P_NCO_DUTY | P_OE
+
   ' Variables
   base_period   LONG  10000
   duty_pct      LONG  75              ' 75 / 100 of 2^32
@@ -150,9 +158,14 @@ vs_nco_freq: |
   NCO_DUTY: Output follows Z overflow
 
 sources:
-  - "operation, x_register, y_register, z_register, in_flag, pin_behavior, accumulator, vs_nco_freq: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00110 NCO frequency and %00111 NCO duty)"
+  - "operation, x_register, y_register, z_register, in_flag, out_signal, reset_state, accumulator, vs_nco_freq: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%00110 NCO frequency and %00111 NCO duty)"
   - "y_register.zero: EF-098 (%00111 with Y = 0 gives no output and raises no IN)"
+  - "x_register.reset_phase: EF-232, EF-337"
   - "examples (FRAC and QFRAC forms): Parallax Propeller 2 Spin2 Language Documentation v55, FRAC; instruction CSV QFRAC"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
-related: ["00110 (NCO Freq)", "01000-01001 (PWM modes)", "00100 (Pulse)"]
+related:
+  - architecture/smart-pins/smart-pin-00110-nco-frequency.yaml
+  - architecture/smart-pins/smart-pin-01000-pwm-triangle.yaml
+  - architecture/smart-pins/smart-pin-01001-pwm-sawtooth.yaml
+  - architecture/smart-pins/smart-pin-00100-pulse-cycle-output.yaml

@@ -2,8 +2,22 @@ register: "IJMP1"
 type: register
 category: "Interrupt Vectors"
 description: |
-  Interrupt 1 jump vector
+  Interrupt 1 jump vector ($1F4): the address of the INT1 service routine. Set it before SETINT1
+  enables the interrupt. In a cog that runs Spin2, keep the routine in cog registers $000..$11F
+  (loaded by REGLOAD, REGEXEC or an ORG inline block) and load nothing else over it while the
+  interrupt is enabled; an ORG block with no start address loads at $000. In a
+  cog that runs tasks, the task pointers occupy registers from $11F downward (within $100..$11F): keep
+  the routine out of them. RETI1 restores only C and Z:
+  the routine saves and restores PA, PB, PTRA and PTRB if it changes them, and does not use the FIFO
+  (RDFAST, WRFAST, RFxxxx, WFxxxx), which the interpreter reads its bytecodes through.
 examples:
-  - "IJMP1 := @interrupt1_handler"
+  - "mov ijmp1, #isr         ' PASM2: isr is a label in cog registers"
 address: "500"
 access: "read_write"
+related:
+  - language/spin2/registers/iret1.yaml
+  - language/spin2/methods/regexec.yaml
+  - language/pasm2/setint1.yaml
+  - language/pasm2/reti1.yaml
+  - architecture/interrupts.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Document Status table, v47 row (task pointers build downward from $11F..$100); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (point the IJMP register to the ISR, then enable with SETINTx); Parallax Propeller 2 Spin2 Language Documentation v55, IN-LINE PASM CODE, CALLING PASM FROM SPIN2, REGLOAD and REGEXEC (MOV IJMP1,#isr); Parallax Spin2 Interpreter v55 (bytecodes read through RDFAST; PA, PB, PTRA and PTRB in use)"

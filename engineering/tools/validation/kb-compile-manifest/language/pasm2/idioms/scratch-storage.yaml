@@ -3,25 +3,20 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: idioms[0].examples[0]
-    fp: "349f4f6c24ea5b11"
+    fp: "5e358bc81b581556"
     compile: fragment
     wrap: pasm2-dat
     assumes: [s, v, stop]
-  - at: idioms[1].pattern
-    fp: "968cd8fff57fec6e"
-    compile: fragment
-    wrap: pasm2-dat
-    assumes: [base=con]
   - at: idioms[1].examples[0]
-    fp: "2c73ed9d253d0bb7"
+    fp: "26a54da0b5d47da5"
     compile: fragment
     wrap: pasm2-dat
   - at: idioms[2].description
-    fp: "0d97f97657210ed7"
+    fp: "d5cee6b5802c126c"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: idioms[2].examples[0]
-    fp: "9cfb45e1530440a8"
+    fp: "b4c363d8de965db6"
     compile: not-code
     reason: "comment-only block (one `'` line); there is no statement to compile"
   - at: idioms[2].examples[1]

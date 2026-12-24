@@ -10,7 +10,7 @@ blocks:
     fp: "b3b67ed169f8220d"
     compile: program
   - at: description
-    fp: "fefb6793096cbb86"
+    fp: "f05c94c49c07e045"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: usage_contexts[2].example

@@ -27,11 +27,9 @@ long_description: 'QMUL multiplies two unsigned 32-bit numbers (D × S) using th
 examples:
 - code: ''' Multiply 1000000 by 2000000
 
-    QMUL    ##1000000, ##2000000
+    QMUL    ##1000000, ##2000000   '' product = 2_000_000_000_000
 
-    '' Wait 55 clocks...
-
-    GETQX   lower_32       '' Get lower 32 bits
+    GETQX   lower_32       '' Get lower 32 bits (waits for the result)
 
     GETQY   upper_32       '' Get upper 32 bits
 
@@ -41,7 +39,7 @@ examples:
 
     QMUL    multiplicand, multiplier
 
-    '' ... other work for 55 clocks ...
+    '' other work may go here; GETQX waits if the result is not ready
 
     GETQX   product_low
 
@@ -57,7 +55,7 @@ examples:
 
     QMUL    a1, b1          '' Start the multiplication
 
-    '' ... 55 clocks of other work ...
+    '' other work may go here
 
     GETQX   prod_low
 
@@ -71,20 +69,24 @@ examples:
   description: Accumulate a 64-bit product
 - code: ''' Two multiplications in the CORDIC solver at once
 
+    REP     @.done, #1      '' one pass; interrupts, debug too, are held off
+
     QMUL    a1, b1          '' Start first multiply
 
     QMUL    a2, b2          '' Start second multiply
 
     GETQX   result1_low     '' Get first result
 
-    GETQY   result1_high
+    GETQY   result1_high    '' before the second result arrives
 
     GETQX   result2_low     '' Get second result
 
     GETQY   result2_high
 
+  .done
+
     '
-  description: Two overlapped multiplications
+  description: "Two overlapped multiplications, in cog code with no hub access between the commands and the reads"
 related_instructions:
 - GETQX
 - GETQY
@@ -104,7 +106,8 @@ timing_notes: A cog waits for its hub slot, zero to (cogs-1) clocks away, to han
   interrupt service routine can steal enough clocks that one or more results are
   overwritten before they are read; language/pasm2/concepts/cordic_solver.yaml
   (interrupt_protection) shows how to shield such a sequence from interrupts.
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.44; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (MULTIPLY) and OVERLAPPING CORDIC COMMANDS (interrupts during overlapped commands); P2 Instructions v35 - Rev B/C Silicon, Sheet1"
+result_collection: GETQX and GETQY each return only the latest result to arrive. With several CORDIC commands in flight, read a command's results before the next command's results arrive, or they are lost.
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.44; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (MULTIPLY) and OVERLAPPING CORDIC COMMANDS (interrupts during overlapped commands); P2 Instructions v35 - Rev B/C Silicon, Sheet1; one held result per channel: EF-178; hub access in fill and drain loops: EF-053"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.531155'
 category: CORDIC Solver

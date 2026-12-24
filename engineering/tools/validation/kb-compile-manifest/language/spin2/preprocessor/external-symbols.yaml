@@ -14,12 +14,12 @@ blocks:
     fp: "a437a62874515abc"
     compile: program
   - at: examples[0].code
-    fp: "fd59c1cf614ff13a"
+    fp: "4661936c7d281a0c"
     compile: fragment
     wrap: spin2-top
     assumes: [run_application()->1/0]
   - at: examples[1].code
-    fp: "7e1aa2c46c5d60b0"
+    fp: "b94c7e652ad03a59"
     compile: fragment
     wrap: spin2-top
   - at: examples[2].code
@@ -27,24 +27,24 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[3].code
-    fp: "1883cc40f5a922c1"
+    fp: "315e7b9c2f9babc0"
     compile: program
   - at: examples[4].code
     fp: "ec1f79bf18944f11"
     compile: fragment
     wrap: spin2-method
   - at: examples[5].code
-    fp: "400f207849b08530"
+    fp: "9a91ddc5091b78f2"
     compile: fragment
     wrap: spin2-top
     assumes: [run_app()->1/0]
   - at: examples[6].code
-    fp: "4f061c47c9171ab6"
+    fp: "a60ee8f77a3a8f6f"
     compile: fragment
     wrap: spin2-method
     assumes: [file:utils.spin2, file:serial.spin2]
   - at: examples[7].code
-    fp: "f323f90d5681e9e3"
+    fp: "dfd246c6711efbd0"
     compile: fragment
     wrap: spin2-method
     assumes: [file:common_utils.spin2]

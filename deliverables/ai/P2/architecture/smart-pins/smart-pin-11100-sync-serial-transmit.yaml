@@ -23,23 +23,20 @@ critical_requirements:
 
     Example: mode := P_SYNC_TX | P_OE | P_PLUS1_B      ' B input = pin+1 read state
 
-    Not documented: transmit behavior when the B input is this pin's own read state.
+    Name the clock pin with one of these selectors: with the default B input, a clock on
+    another pin does not reach this pin's B input.
 
 # Operation
 operation: |
   Transmits 1-32 bits synchronized with the clock on the B input. LSB first. OUT overridden.
   The pin output carries the data. Supports continuous/start-stop modes.
 
-# Critical: MSB-first requires bit reversal (SHL #(32-bits), REV)
-
 # Parameters
 x_register:
   X[5]: "0=continuous (buffered), 1=start-stop"
   X[4:0]: "bit_count - 1 (e.g., 7 for 8 bits)"
 
-y_register: "Data to transmit (LSB first)"
-
-z_register: "Not documented: the Z register in this mode."
+y_register: "Data to transmit (LSB first). To send a word MSB first, shift it left by 32 minus the word size and then reverse it before WYPIN (for a byte: SHL D,#32-8 then REV D)."
 
 in_flag: "IN is raised each time the buffer advances into the shifter, indicating that a new output word can be written via WYPIN"
 
@@ -60,13 +57,16 @@ spin2_complete: |
   PUB main() | mode
     ' 8-bit synchronous transmit, positive edge
     mode := P_SYNC_TX | P_OE | P_PLUS1_B     ' Clock from pin+1
-    PINSTART(TX_PIN, mode, %1_00111, 0)      ' Start-stop, 8-bit; Y = 0 written while DIR is low
-    WYPIN(TX_PIN, $A5)                       ' data AFTER enable
 
-    ' Setup companion clock -- a PINSTART Yval is lost in a trigger mode
+    ' Companion clock first, so the transmitter's clock input idles low.
+    ' A PINSTART Yval is lost in a trigger mode, so the count is written after enable.
     PINSTART(CLK_PIN, P_TRANSITION | P_OE, $1000, 0)
-    WYPIN(CLK_PIN, 16)                       ' 16 transitions, AFTER enable
-    
+
+    PINSTART(TX_PIN, mode, %1_00111, 0)      ' Start-stop, 8-bit; Y = 0 written while DIR is low
+    WYPIN(TX_PIN, $A5)                       ' data AFTER enable, before the first clock
+    WYPIN(CLK_PIN, 16)                       ' 16 transitions
+    REPEAT UNTIL PINREAD(CLK_PIN)            ' stay running until the clock is done
+
   PUB stream_continuous(count, next_word) | mode
     ' Continuous streaming with negative edge; bits shift on clock edges from
     ' CLK_PIN, which this method does not drive
@@ -101,20 +101,21 @@ pasm2_complete: |
 
   ' Initialize sync serial transmit
   setup_tx
-          MOV   pin, tx_pin
-          MOV   mode, sync_tx_pos
-          DIRL  pin                   ' Reset pin
-          WRPIN mode, pin             ' Configure positive edge
-          WXPIN #%1_00111, pin        ' Start-stop, 8-bit
-          DIRH  pin                   ' Enable
-          
-  ' Initialize clock
+  ' Initialize clock first, so the transmitter's clock input idles low
           MOV   pin, clk_pin
           MOV   mode, clk_mode
           DIRL  pin
           WRPIN mode, pin
           WXPIN ##$1000, pin          ' Set period
           DIRH  pin
+
+  ' Initialize data pin
+          MOV   pin, tx_pin
+          MOV   mode, sync_tx_pos
+          DIRL  pin                   ' Reset pin
+          WRPIN mode, pin             ' Configure positive edge
+          WXPIN #%1_00111, pin        ' Start-stop, 8-bit
+          DIRH  pin                   ' Enable
           RET
   
   ' Transmit a byte MSB-first (SHL then REV)
@@ -142,6 +143,7 @@ pasm2_complete: |
 # Inline PASM2 in Spin2
 spin2_inline: |
   PUB fast_tx(pin, data)
+    ' Only loads the word, which goes out LSB first: pin+1 has to supply the clock
     ORG
       DIRL  pin                     ' Reset smart pin
       WRPIN ##P_SYNC_TX | P_OE | P_PLUS1_B, pin ' Configure mode, clock on pin+1
@@ -152,11 +154,11 @@ spin2_inline: |
 
 # Key Points
 timing:
-  continuous_mode: "Double-buffered for gapless transmission. Write the FIRST word with WYPIN while DIR is low: it primes the shifter and is the first word sent. Then raise DIR and WYPIN the second word into the buffer. Written after DIR rises, the first of two words is lost and the second is sent twice."
-  source: "continuous_mode: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 = synchronous serial transmit ('a first word is written via WYPIN during reset (DIR=0) to prime the shifter'); bench-measured, EF-090"
+  continuous_mode: "Double-buffered for gapless transmission. Write the FIRST word with WYPIN while DIR is low: it primes the shifter and is the first word sent. Then raise DIR, and only after that WYPIN the second word into the buffer. A first word written after DIR rises is not sent at all, and no wait fixes it. So at every start, write the first word (or an idle word) with WYPIN while DIR is low. Of two words written while DIR is low only the later is kept (it is sent first, and again if nothing else is written); the earlier one is never sent. The word written while DIR is low survives a WRPIN #0 and a new configuration made while DIR stays low. For gapless data, write each next word after IN rises and before the word now being shifted out is complete."
+  source: "continuous_mode: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 = synchronous serial transmit ('a first word is written via WYPIN during reset (DIR=0) to prime the shifter'); EF-090, EF-222, EF-223"
   start_stop_mode: "The current output word can always be updated via WYPIN before the first clock, flowing right through the buffer into the shifter. A WYPIN issued after the first clock is buffered and loaded into the shifter after the last clock of the current output word, at which time it can be changed again via WYPIN. Useful for setting up the output word before a stream of clocks is issued to shift it out."
   bit_timing: "Each new bit is output two internal clock cycles after registering a positive edge on the B input (in either update mode), and the data is steady for two internal clocks after the B edge was registered. X[5] selects the update mode (0 = continuous, 1 = start-stop)."
-  reset_state: "During reset (DIR=0) the output is held low. Upon release of reset, the output reflects the LSB of the output word written by any WYPIN during reset. Not documented: IN during reset."
+  reset_state: "During reset (DIR=0) the output is held low. Upon release of reset, the output reflects the LSB of the output word written by any WYPIN during reset."
 
 max_baud_rate:
   statement: "Synchronous serial transmit and receive, 1 to 32 bits, up to clock/2 baud rate"
@@ -164,12 +166,16 @@ max_baud_rate:
 
 initialization: "Configure while DIR is low (held in reset); WRPIN while DIR is high gives unpredictable behavior"
 
-related: ["11101 (Sync RX)", "00101 (Transition)", "11110 (Async TX)"]
+related:
+  - architecture/smart-pins/smart-pin-11101-sync-serial-receive.yaml
+  - architecture/smart-pins/smart-pin-00101-transition-output.yaml
+  - architecture/smart-pins/smart-pin-11110-async-serial-transmit.yaml
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 = synchronous serial transmit (WYPIN loads the output words into a single-stage buffer before the shifter; IN is raised each time the buffer is advanced into the shifter)"
   - "initialization: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (a smart pin is configured while DIR is low; a WRPIN while DIR is high gives unpredictable behavior in the newly selected mode)"
   - "clock_routing (the B input selectors and P_LOCAL_B default): Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, the B input selector table; Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"
   - "spin2_complete (a PINSTART Yval is lost in a trigger mode, so the companion clock is written after enable): EF-011"
+  - "clock_routing (own read state as B input): EF-233; timing.start_stop_mode: EF-224"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (after WRPIN/WXPIN/WYPIN/RDPIN/AKPIN it takes two clocks for IN to drop before it can be polled again; the TESTP polling example)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 = synchronous serial transmit (output two internal clock cycles after a registered B rise; start-stop buffering after the first clock; output held low in reset, then the LSB of the word written in reset); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, Synchronous Serial Transmit (%11100), p.58"

@@ -42,4 +42,4 @@ last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
 oneliner: Zero-extend value beyond designated bit
 related:
-- SIGNX
+- language/pasm2/signx.yaml

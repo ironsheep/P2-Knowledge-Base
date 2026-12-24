@@ -8,7 +8,7 @@ version_directive: "{Spin2_v51}"
 description: |
   Binary operator that computes the first operand raised to the power of the 
   second operand (x^y). Both operands and the result are floating-point values.
-  Computed internally as EXP2(exponent * LOG2(base)).
+  The base must be greater than 0.0: a zero or negative base gives NaN.
   REQUIRES: {Spin2_v51} or later version directive at start of source file.
 
 syntax: "result := base POW exponent"
@@ -29,9 +29,9 @@ precedence:
   level: 8
   associates: "left"
   same_level: "+, -, +., -."
-  note: "POW groups with + - +. -. (2.0 POW 3.0 +. 1.0 is 9.0 and 1.0 +. 3.0 POW 2.0 is 16.0, both left to right), *. binds tighter (2.0 *. 3.0 POW 2.0 is about 36.0), and 2.0 POW 3.0 POW 2.0 is 64.0, so it associates left."
+  note: "Parenthesize POW: ((x POW 2.0) +. 1.0). In PNut-TS it groups with + - +. -. (2.0 POW 3.0 +. 1.0 is 9.0 and 1.0 +. 3.0 POW 2.0 is 16.0, both left to right), *. binds tighter (2.0 *. 3.0 POW 2.0 is about 36.0), and 2.0 POW 3.0 POW 2.0 is 64.0, so it associates left."
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, New Keywords Introduced by New Versions; precedence level: CP-006 (the v55 operator table has no POW row; the level is established by compiling mixed expressions); 3.0 POW 4.0 = 81.0: Parallax Propeller 2 Spin2 Language Documentation v55, Floating-point operators (fpx POW fpy returns fpx to the power of fpy)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, New Keywords Introduced by New Versions; precedence level: CP-006 (the v55 operator table has no POW row; the level is established by compiling mixed expressions); 3.0 POW 4.0 = 81.0: Parallax Propeller 2 Spin2 Language Documentation v55, Floating-point operators (fpx POW fpy returns fpx to the power of fpy); NaN cases: Parallax Spin2 Interpreter v55 (flog_, fpow_); 10.0 POW 2.0 = $42C7_FFFF: PNut-TS v1.55.13"
 aliases:
   - "POW"
   - "power"
@@ -49,7 +49,7 @@ examples:
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
       PUB pow_examples() | result
-        result := 10.0 POW 2.0                 ' result = 100.0
+        result := 10.0 POW 2.0                 ' result ≈ 100.0 (99.99999)
         result := 2.0 POW 0.5                  ' result ≈ 1.414 (√2)
         result := 2.0 POW -1.0                 ' result = 0.5 (1/2)
         result := 27.0 POW (1.0 /. 3.0)        ' result ≈ 3.0 (cube root)
@@ -59,7 +59,8 @@ examples:
       {Spin2_v51}                              ' REQUIRED directive
       PUB nth_root(value, n) : root
         ' Calculate nth root: value^(1/n)
-        root := value POW (1.0 /. FLOAT(n))
+        if value >. 0.0                      ' POW needs a base above 0.0; root stays 0.0 otherwise
+          root := value POW (1.0 /. FLOAT(n))
     description: "Calculate nth root using POW"
     
   - code: |
@@ -69,18 +70,10 @@ examples:
         final := principal *. ((1.0 +. rate) POW FLOAT(years))
     description: "Compound interest calculation"
     
-  - code: |
-      {Spin2_v51}                              ' REQUIRED directive
-      PUB distance_3d(x, y, z) : dist
-        ' d = √(x² + y² + z²)
-        dist := ((x *. x) +. (y *. y) +. (z *. z)) POW 0.5
-    description: "3D distance calculation"
-
 notes:
   - "REQUIRES {Spin2_v51} or later at start of source file"
-  - "Computed as EXP2(exponent * LOG2(base)) internally"
-  - "Left-associative: a POW b POW c = (a POW b) POW c"
-  - "Same precedence as + and - operators (priority 8)"
+  - "The base must be greater than 0.0: a zero or negative base gives NaN, even 0.0 POW 2.0 and -2.0 POW 2.0. For a square root use FSQRT, which accepts 0.0"
+  - "A whole-number power can come out slightly low or high: 10.0 POW 2.0 is 99.99999, so TRUNC gives 99. Use ROUND, or multiply (x *. x) when the exact value matters"
   - "3.0 POW 4.0 = 81.0"
 
 related:
@@ -90,6 +83,7 @@ related:
   - language/spin2/methods/exp.yaml
   - language/spin2/methods/log10.yaml
   - language/spin2/methods/exp10.yaml
+  - language/spin2/operators/op_FSQRT.yaml
 
 see_also:
   - "Floating-point math"

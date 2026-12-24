@@ -2,7 +2,7 @@ instruction: EXECF
 syntax: EXECF   {#}D
 encoding:
 - bits: EEEE 1101011 00L DDDDDDDDD 000110011
-  write: —
+  write: PC
   c: —
   z: —
   clocks: '4'
@@ -10,8 +10,11 @@ description: 'Jump to D[9:0] in cog/LUT and, at the same time, set the SKIPF pat
   D[9:0]}.
 
   '
+notes:
+- "Build D as (pattern << 10) | target: the target is a cog or LUT address (D[9:0]) and the 22-bit pattern is used LSB-first, bit 0 applying to the instruction at the target."
+- "SKIPF rules apply from the target on: see language/pasm2/skipf.yaml (cancelled first and 8th-in-a-row instructions, CALL forms inside the sequence, REP, not in interrupt service routines)."
 timing:
-  cycles: 4/4
+  cycles: 4
   type: fixed
 flags_affected:
   C: No effect
@@ -23,3 +26,6 @@ documentation_level: enhanced
 last_updated: '2025-09-19T16:04:16.915391'
 category: Branch
 oneliner: Jump to cog/LUT and set the SKIPF pattern
+related:
+- language/pasm2/skipf.yaml
+- language/pasm2/concepts/skipf_branching.yaml

@@ -27,15 +27,11 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: idioms[2].examples[0]
-    fp: "23df5791bba4b4bd"
+    fp: "ef8110b02a6c53f9"
     compile: fragment
     wrap: spin2-method
-    assumes: [t, MS_001=con]
+    assumes: [t]
   - at: idioms[2].examples[1]
-    fp: "48cbe358f006c567"
-    compile: fragment
-    wrap: spin2-method
-  - at: idioms[2].examples[2]
     fp: "387699f7985c1636"
     compile: fragment
     wrap: spin2-method

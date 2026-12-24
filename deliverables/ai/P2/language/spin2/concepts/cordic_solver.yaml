@@ -59,7 +59,7 @@ available_methods:
       description: "Cartesian to polar: convert (x, y) to (rho=length, theta=angle)"
       example: |
         rho, theta := XYPOL(100, 100)  ' Point at (100, 100)
-        ' rho ≈ 141, theta = $2000_0000 (45°)
+        ' rho ≈ 141, theta ≈ $2000_0000 (45°)
 
   logarithmic:
     qlog:
@@ -75,8 +75,14 @@ available_methods:
   extended_precision:
     muldiv64:
       syntax: "result := MULDIV64(a, b, c)"
-      description: "Calculate (a × b) / c with 64-bit intermediate precision"
-      example: "avg := MULDIV64(total, 1000, count)  ' (total × 1000) / count"
+      description: "Calculate (a × b) / c with 64-bit intermediate precision. Operands and quotient are unsigned; the quotient must fit 32 bits; guard a zero divisor."
+      example: "avg := MULDIV64(total, 1000, count)  ' (total × 1000) / count; total unsigned, count not 0"
+
+result_handling:
+  - "Results are not exact in the last bit or so: compare within a tolerance, never for equality (see architecture/cordic.yaml)"
+  - "Do not use $8000_0000 as X in ROTXY or XYPOL, or as length in QSIN or QCOS: the result can come back 0"
+  - "XYPOL's theta read as a signed long runs from -180° to +180°"
+  - "QLOG takes an unsigned value and QLOG and QEXP results are unsigned: compare with +< and +>, shift with >>"
 
 common_patterns:
   sine_wave_generation:
@@ -92,25 +98,26 @@ common_patterns:
         x := center_x + QCOS(radius, ang, 360)
         y := center_y + QSIN(radius, ang, 360)
         draw_point(x, y)
-        ang += speed
+        ang := (ang + speed + 360) +// 360   ' +// is unsigned: keep speed at -360 or more
     description: "Animate object in circular path"
 
   distance_calculation:
     code: |
       dx := x2 - x1
       dy := y2 - y1
-      distance, unused := XYPOL(dx, dy)
+      distance, _ := XYPOL(dx, dy)
     description: "Calculate distance between two points"
 
   angle_calculation:
     code: |
       dx := target_x - current_x
       dy := target_y - current_y
-      unused, heading := XYPOL(dx, dy)
+      _, heading := XYPOL(dx, dy)     ' heading: signed, -180° to +180°
     description: "Calculate angle to target"
 
 performance_notes:
-  - 'Result available 55 clocks after the CORDIC instruction issues (a result is available via GETQX / GETQY fifty-five clocks later). The 54-clock pipeline depth is a separate fact that allows multiple operations to be overlapped (issue every 8 clocks per cog with 8 cogs).'
+  - "In PASM2 a result is available via GETQX / GETQY 55 clocks after the cog's hub slot takes the command, and a cog can issue one command every 8 clocks, so commands can be overlapped."
+  - "A Spin2 method call waits for its own result. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT(), time a sequence with GETCT() before and after, or use inline PASM for clock-exact work."
 
 comparison_with_pasm2:
   spin2_advantages:
@@ -122,9 +129,11 @@ comparison_with_pasm2:
     - Can overlap CORDIC with other operations
 
 sources:
-  - "performance_notes (result available 55 clocks after the CORDIC instruction issues): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES, CORDIC Solver"
+  - "performance_notes (55 clocks, one command per 8 clocks): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER and FAST BLOCK MOVES; call duration: the same document, THE COG -to- HUB RAM INTERFACE, P2 Instructions v35 - Rev B/C Silicon, RDLONG, and Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
+  - "result_handling: EF-418; theta range: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER; unsigned results: Parallax Propeller 2 Spin2 Language Documentation v55, Operators; MULDIV64: Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (unsigned), EF-089, EF-116"
 
 related:
+  - architecture/cordic.yaml
   - language/spin2/methods/qsin.yaml
   - language/spin2/methods/qcos.yaml
   - language/spin2/methods/rotxy.yaml

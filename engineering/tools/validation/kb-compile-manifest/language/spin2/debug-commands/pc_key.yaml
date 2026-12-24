@@ -11,7 +11,11 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
-    fp: "4d65be854abb58ce"
+    fp: "6b3027db7bf3db65"
     compile: fragment
     wrap: spin2-top
     assumes: [handle_key()->1/1]
+  - at: usage_rules.backtick_rule.consequence
+    fp: "e9be40887f9f0bf2"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

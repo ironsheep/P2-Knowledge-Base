@@ -7,11 +7,10 @@ description: >-
   next instruction (PC + 1 if Cog/LUT execution; PC + 4 if Hub execution) by
   pushing to the stack (K), potentially updates the C and Z flags with new
   given states, and jumps to the given address or offset. The routine at the
-  new address should eventually execute a RET instruction, or a NON-BRANCHING
-  instruction carrying a _RET_ condition, to return to the recorded address (the
-  instruction following the CALL) and optionally restore the C and Z flag state
-  as it was prior. (A _RET_ condition returns only if that instruction did not
-  branch -- see ret_prefix_caveat below.)
+  new address returns to the instruction following the CALL with a RET, or with a
+  _RET_ prefix on an instruction that does not branch. Only RET with WC, WZ or
+  WCZ restores the caller's C and Z; _RET_ never restores them. (See
+  ret_prefix_caveat below.)
 
   In syntax 1, #Addr and #\Addr encodes the instruction with relative and
   absolute addressing, respectively. The relative form (the default) is vital
@@ -22,9 +21,7 @@ description: >-
   In syntax 2, the format of the value at Dest is
   CZxxxxxx_xxxxAAAA_AAAAAAAA_AAAAAAAA. C is the new C flag state, Z is the new
   Z flag state, A is the new 20-bit address to jump to, and x are don't-care
-  bits. Syntax 2 effectively swaps the flags and PC with the value in the Dest
-  register (and RET swaps them back), making it convenient for switching
-  between two threads.
+  bits.
 
   If the WC or WCZ effect is specified, the C flag is updated to match D[31],
   after its original state is recorded.
@@ -51,21 +48,27 @@ syntax_variants:
 - 'CALL #\Addr'
 - CALL Dest {WC|WZ|WCZ}
 timing:
-  cycles: 4
+  cycles: '4 to a cog or LUT target; 13...20 to a hub target'
   type: variable
-  notes: 4 cycles for Cog/LUT, 13-20 cycles for Hub execution
+  notes: "A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target."
+notes:
+- "The hardware stack has 8 levels. A 9th CALL or PUSH discards the oldest entry, so the outermost return is lost."
+- "In a Spin2 object, hub code must call hub labels with relative addressing (CALL #label): CALL #\\label, and a CALL #label from cog code, do not reach a hub label."
+- "A CALL that is not skipped suspends a SKIP, SKIPF or EXECF pattern until the subroutine returns."
+- "In a SKIPF or EXECF sequence in cog/LUT code, if the instruction after the CALL might be skipped, use CALL #\\address or a register."
+- "A taken CALL inside a REP block cancels the REP."
 encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_encoding_key.yaml
 - bits: EEEE 1101101 RAA AAAAAAAAA AAAAAAAAA
   write: K and PC
   c: —
   z: —
-  clocks: '4 / 13-20'
+  clocks: '4 / 13...20'
   notes: Syntax 1 - relative (R=1, PC += A) or absolute (R=0, PC = A) address; a backslash forces R=0
 - bits: EEEE 1101011 CZ0 DDDDDDDDD 000101101
   write: K and PC
   c: D[31]
   z: D[30]
-  clocks: '4 / 13-20'
+  clocks: '4 / 13...20'
   notes: Syntax 2 - address from register
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, CALL, pp.56-57"
 sources:
@@ -74,6 +77,8 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, CALL, pp.56-57 (both encoding rows; write K and PC; 4 / 13-20; description, syntax 1 and 2, WC/WZ/WCZ effects)"
   - "ret_prefix_caveat: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Conditions ( IF_x ), p.68 (_RET_: always; execute instruction then return if no branch; no context restore); P2 Instructions v35 - Rev B/C Silicon, row 410 (_RET_ <inst>: if <inst> is not branching then return by popping stack[19:0] into PC); hardware-verification ledger EF-058 (_RET_ CALL #target assembles, pushes the next-instruction address and does not return from the calling routine; the instruction after it runs)"
   - "CP-036 (CALL #sub1 assembles with bit 20 = 1, R relative; CALL #\\sub1 with bit 20 = 0, R absolute)"
+  - "timing: P2 hardware verification, EF-152 and EF-153 (the target sets the branch cost) and EF-198 (the extra clock for an unaligned hub target was not observed for JMP D, CALLA D, CALLB D); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB EXECUTION (one more clock for a target that is not long-aligned)"
+  - "notes: P2 hardware verification, EF-094 (9th push discards the oldest entry) and EF-165 (CALL suspends a skip pattern); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING (Special SKIPF Branching Rules) and INSTRUCTION REPEATING; Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Spin2+PASM hub-exec code must use relative addressing)"
 documentation_level: comprehensive
 last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
@@ -87,8 +92,8 @@ ret_prefix_caveat: >-
   Full rule: language/pasm2/concepts/conditional_execution.yaml (ret_prefix_rule).
 oneliner: Call a subroutine; store return context on the stack
 related:
-- RET
-- CALLA
-- CALLB
-- CALLD
+- language/pasm2/ret.yaml
+- language/pasm2/calla.yaml
+- language/pasm2/callb.yaml
+- language/pasm2/calld.yaml
 - language/pasm2/concepts/instruction_encoding_key.yaml

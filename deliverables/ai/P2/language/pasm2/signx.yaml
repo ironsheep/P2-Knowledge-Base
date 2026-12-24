@@ -43,4 +43,4 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Sign-extend value beyond designated bit
 related:
-- ZEROX
+- language/pasm2/zerox.yaml

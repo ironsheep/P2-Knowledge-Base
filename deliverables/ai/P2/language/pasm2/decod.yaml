@@ -51,5 +51,5 @@ last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
 oneliner: Decode value (0-31) into single-high-bit long
 related:
-- ENCOD
-- BMASK
+- language/pasm2/encod.yaml
+- language/pasm2/bmask.yaml

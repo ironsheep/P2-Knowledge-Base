@@ -1,6 +1,7 @@
 concept: first_contact_procedure
 title: "First-Contact Procedure — The Ordered Routine for an Unseen Hardware Mix"
 category: decomposition_reasoning
+source: "P2 facts: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Register RAM (General Purpose Registers, $000 through $1EF), p.13; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (8 cogs, 64 smart I/O pins) and SMART PINS (mode table). PRINCIPLE and HEURISTIC text carries the layer's design guidance."
 
 summary: |
   The spine of the decomposition layer: the ordered observation-to-force routine an
@@ -12,8 +13,6 @@ summary: |
 
   The procedure deliberately inverts classic top-down data-flow decomposition: on the
   P2 you start from the hardware edge and the timing budget, not from the data model.
-  Run it on a machine no one has seen and it yields a DIFFERENT — but sound —
-  architecture. That generative property, not any single template, is the point.
 
   This is a PRINCIPLE-level method the agent ADAPTS, not a rigid script. Steps that can
   be skipped on a given machine state their escape condition (HEURISTIC); the spine
@@ -44,9 +43,9 @@ procedure:
       observation: "Can a smart pin absorb this peripheral's protocol entirely in hardware (PWM, serial, quadrature, ADC/DAC, pulse/transition counting)?"
       routes_to: "the physical axis of the method — a smart pin can delete an entire software module"
       see_also: "p2kbArchDecompositionMethod"
-      output: "Peripherals reclassified: those a smart pin owns autonomously drop out of the cog-cadence problem entirely; only what survives triage needs a software owner."
+      output: "Peripherals reclassified: those a smart pin runs no longer need a cog's loop to time them. Each still needs one cog that configures the pin, keeps its DIR high and reads or feeds it; note which."
       authority_tier: HEURISTIC
-      escape_condition: "Skip for a peripheral whose protocol no smart-pin mode covers (e.g. a multi-byte I2C transaction) — it stays a software-owned resource and proceeds to step 3."
+      escape_condition: "Skip for a peripheral whose protocol no smart-pin mode covers (e.g. an I2C transaction, or a WS2812 LED chain) — it stays a software-owned resource and proceeds to step 3."
       grounding: "64 smart pins / autonomous modes — architecture/smart_pins.yaml (pin_count, independence)"
     - n: 3
       name: "Assign owners"
@@ -67,9 +66,9 @@ procedure:
     - n: 5
       name: "Resolve same-bus rate conflicts"
       observation: "Is any single bus serving multiple cadences (e.g. servos, an IMU and a battery gauge, each at its own rate, all on one I2C bus)?"
-      routes_to: "the Force 1 x Force 3 tension — cooperative tasks WITHIN the one owning cog, not a second cog on the bus (Force 1 forbids splitting the bus)"
+      routes_to: "the Force 1 x Force 3 tension — cooperative tasks WITHIN the one owning cog. Do not split the bus across cogs just to separate cadences: they would still have to take turns on the wire"
       see_also: "p2kbArchRateAdaptation"
-      output: "Per-cadence cooperative tasks (coroutines) inside the single owning cog, each yielding for bus coherence."
+      output: "Per-cadence cooperative tasks inside the single owning cog, each yielding only between complete bus transactions."
       authority_tier: HEURISTIC
       escape_condition: "Skip when no bus serves multiple cadences — single-cadence buses need no in-cog tasking."
     - n: 6
@@ -77,7 +76,7 @@ procedure:
       observation: "For each inter-cog edge, what coupling does the deadline allow?"
       routes_to: "Force 2 — data-flow contract"
       see_also: "p2kbArchDataFlowContracts"
-      output: "The contract per edge (latest-wins / buffered / request-ack / published telemetry) and the mailbox and telemetry objects it implies; decompose each seam into its three planes (data/control/event) and design each separately."
+      output: "The contract per edge (latest-wins / buffered / request-ack / published telemetry / fan-out publication) and the mailbox and telemetry objects it implies; decompose each seam into its three planes (data/control/event) and design each separately."
       authority_tier: PRINCIPLE
       escape_condition: "A single-cog design with no inter-cog edge has no seams to draw — skip."
     - n: 7
@@ -87,7 +86,7 @@ procedure:
       see_also: "p2kbArchAltitudeLayering"
       output: "A tier per unit conversion, each changing for exactly one reason."
       authority_tier: HEURISTIC
-      escape_condition: "Collapse tiers where cog-local memory is tight (512 longs / 496 usable PASM registers) — altitude yields to pragmatism; state the collapse and why. Grounding: architecture/cog.yaml; architecture/p2-architecture-mental-model.yaml (cog_independence)."
+      escape_condition: "Collapse tiers where call time on the hottest path is too long, or where a PASM cog runs short of its general-purpose registers ($000-$1EF), or where a timed sequence must take the same time on every pass; state the collapse and why. Grounding: architecture/cog.yaml; architecture/p2-architecture-mental-model.yaml (cog_independence)."
     - n: 8
       name: "Place the cross-cutting objects"
       observation: "Where is the safety override (C1)? What external vocabularies need a translator (C2)? What varies per unit (C3)? Where are the bring-up seams (C4)? Who sequences init (C5)?"
@@ -101,31 +100,27 @@ procedure:
       observation: "Where do two forces disagree, and does the result fit the resource budget?"
       routes_to: "the force tensions + the resource-budget artifact; the hardware and the hardest deadline win"
       see_also: "p2kbArchResourceBudget"
-      output: "The final object-and-cog set, checked against the allocation table. 'Running out of cogs' is the concrete signal that the design is too coupled — re-cut, do not cram."
+      output: "The final object-and-cog set, checked against the allocation table. 'Running out of cogs' is usually a sign that the design is too coupled — look for a better cut before you cram."
       authority_tier: PRINCIPLE
       escape_condition: "None — spine step; the reconciliation against the hardest deadline is what makes the output sound."
   recurse_note: |
     After the top-level pass, recurse the same routine into each cog's internals: a
     cog that owns a bus has its own internal cadences, seams (between its cooperative
-    tasks), and layers. The procedure is fractal; apply it at each altitude.
+    tasks), and layers.
   output_summary: |
     The output is the object-and-cog set plus the resource-budget allocation table.
     Judge it with the evaluation vocabulary (coupling, connascence across cog
-    boundaries, back-pressure, observability) before committing.
-  post_ship_audit:
-    authority_tier: PRINCIPLE
+    boundaries, observability) before committing.
+  as_built_check:
+    authority_tier: HEURISTIC
     body: |
-      The forward routine (steps 1-9) produces the object-and-cog set; this closing,
-      POST-SHIP practice keeps the forces FALSIFIABLE. After the system ships, pair the
-      derivation with an AS-BUILT AUDIT: record which cuts survived to code and which
-      diverged, each tagged by the AUTHORITY TIER of the reasoning behind it
-      (PHYSICS/PRINCIPLE/HEURISTIC). The pattern is observed to hold — hardware-anchored
-      cuts survive, pattern-anchored cuts drift — so the audit is how the tiers stay
-      honest rather than asserted, and how a project notices when it has pushed past the
-      canon (the glossary's "name the new discipline and grow an entry"). It also surfaces
-      built-but-not-adopted gaps — a mechanism implemented but used by only some seams
-      (e.g. an event-wake path wired into a FIFO manager but adopted by one of three
-      consumers) — which a forward derivation alone cannot see.
+      Once the code runs, compare it with the derivation. For each cut, note the
+      authority tier behind it (PHYSICS / PRINCIPLE / HEURISTIC) and whether the code
+      still follows it. A PHYSICS cut the code no longer follows is a defect to fix; a
+      PRINCIPLE or HEURISTIC cut may have been simplified for a good reason, so record the
+      reason. Look too for mechanisms that were built but only some seams use, such as an
+      event-wake path that one of three consumers registers for.
+    escape_condition: "Skip for a design small enough that the derivation and the code fit on one screen."
 
 related:
   - architecture/p2-architecture-mental-model.yaml

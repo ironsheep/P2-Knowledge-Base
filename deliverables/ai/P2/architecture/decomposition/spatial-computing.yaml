@@ -1,12 +1,13 @@
 concept: spatial_computing
 title: "Spatial Computing on the P2 — The FPGA-Domain Thesis and the Smell Catalog"
 category: decomposition_reasoning
+source: "P2 facts: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (32-bits-per-clock sequential read/write for all cogs, simultaneously), p.2, and Cogs (each cog has its own RAM and executes independently; all active cogs share the same System Clock, Hub RAM, and I/O pins), p.13; Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (8 cogs, 64 smart I/O pins), HUB RAM (random access waits up to #cogs-1 clocks for the initial slice; block moves yield to the FIFO), FAST SEQUENTIAL FIFO INTERFACE and SMART PINS (mode table; synchronous serial transmit). PRINCIPLE, HEURISTIC and EXAMPLE text carries the layer's design guidance."
 
 summary: |
   The WHY behind the whole decomposition layer, given the weight of a thesis. An FPGA
   computes in SPACE — function laid out as parallel hardware — while an ordinary
   microcontroller computes in TIME — function as a sequence of instructions on one core.
-  The P2's eight symmetric, deterministic cogs plus its programmable smart pins form a
+  The P2's eight identical, independently running cogs plus its smart pins form a
   COARSE-GRAINED SPATIAL FABRIC. They let a design move a long way into FPGA territory —
   pipelines, dataflow, edge processing — without an FPGA. But that payoff is conditional
   on decomposition discipline: the same facilities used time-sequentially merely rebuild
@@ -23,16 +24,16 @@ thesis:
   authority_tier: PRINCIPLE
   body: |
     An FPGA computes in space; a single-core MCU computes in time. The P2 is a
-    coarse-grained spatial fabric: eight symmetric deterministic cogs and 64 programmable
-    smart pins, each able to run one sustained concern continuously. Decomposed well, a
-    P2 design behaves like spatial hardware — parallel pipelines with throughput set by
-    rate, not by an instruction count. Decomposed badly, the same silicon collapses back
+    coarse-grained spatial fabric: eight identical cogs and 64 configurable smart pins,
+    each able to run one sustained concern continuously. Decomposed well, a P2 design
+    behaves like spatial hardware — parallel stages, with throughput set by the slowest
+    stage rather than by the sum of all the work. Decomposed badly, the same silicon collapses back
     into a slow sequential machine. The decomposition forces exist to keep designs on the
     spatial side of that line.
   grounding:
-    - "8 deterministic, symmetric cogs (the spatial fabric) — architecture/cog.yaml (cog_independence); architecture/p2-architecture-mental-model.yaml"
-    - "64 programmable smart pins (edge compute cells) — architecture/smart_pins.yaml (pin_count, independence)"
-    - "Hub egg-beater bandwidth + FIFO (the interconnect) — architecture/hub.yaml (egg_beater_architecture.rotation_period); architecture/fifo.yaml"
+    - "8 independent cogs (the spatial fabric) — architecture/p2-architecture-mental-model.yaml (cog_independence); architecture/cog.yaml"
+    - "64 smart pins (edge compute cells) — architecture/smart_pins.yaml (pin_count, independence)"
+    - "Hub RAM slices + each cog's FIFO (the interconnect) — architecture/hub.yaml (egg_beater_architecture.timing.rotation_period); architecture/fifo.yaml"
 
 # =============================================================================
 # 2. USING THE FABRIC WELL — the rules that earn the payoff
@@ -41,23 +42,22 @@ using_it_well:
   authority_tier: PRINCIPLE
   rules:
     - rule: "Assign function to SPACE, not time"
-      detail: "One sustained concern per cog or smart pin, running continuously — not one cog time-slicing many concerns. Time-slicing rebuilds the single-core machine."
+      detail: "One sustained concern per cog or smart pin, running continuously. Do not put two unrelated real-time jobs in one cog to save a cog; escape_note gives the two kinds of sharing that are sound."
     - rule: "Think in PIPELINES"
-      detail: "Data flowing through a chain of cogs; throughput is set by the pipeline rate, not by any one stage's instruction count. (Canon: systolic arrays.)"
+      detail: "Data flowing through a chain of cogs; the slowest stage sets the throughput, and adding a stage adds latency without lowering the rate. (Design idea: systolic arrays.)"
     - rule: "Push computation to the EDGE"
-      detail: "Smart pins are programmable I/O cells — do modulation, counting, timing, framing AT the pin, so cogs receive pre-digested data instead of bit-banging."
+      detail: "Smart pins are configurable I/O cells — do modulation, counting, timing and serial shifting AT the pin, so cogs receive counts, times and whole words instead of bit-banging."
     - rule: "Make the interconnect LATENCY-INSENSITIVE"
-      detail: "Design channels so correctness depends on data ORDER, not arrival TIME — making hub jitter harmless by construction. (Canon: latency-insensitive design; Kahn process networks.)"
-    - rule: "Rate-match at EVERY boundary"
-      detail: "An elastic buffer at each rate-domain crossing (see Force 3). Unmatched boundaries are where the fabric stalls."
+      detail: "Design channels so correctness depends on data ORDER, not arrival TIME — then varying hub waits and loop lengths cannot corrupt it. (Design ideas: latency-insensitive design; Kahn process networks.)"
+    - rule: "Rate-match where cadences meet"
+      detail: "A buffer or a latest-wins slot at each rate-domain crossing (see Force 3). Unmatched boundaries are where the fabric stalls."
   escape_note:
     authority_tier: HEURISTIC
     body: |
-      These are defaults that earn the spatial payoff, not absolutes. The escape:
-      time-slice within one cog when a concern is genuinely low-rate and cog-count is the
-      binding constraint (the resource budget says "out of cogs") — but recognize that
-      this trades spatial parallelism for sequential capacity, and re-cut rather than
-      time-slice a real-time concern.
+      These are defaults, not absolutes. Two kinds of sharing one cog are sound:
+      - devices on one bus, as cooperative tasks in the cog that owns it, as long as the
+        fastest still meets its deadline;
+      - low-rate work with no deadline, gathered in one cog.
 
 # =============================================================================
 # 3. THE SMELL CATALOG — using it badly, each with a detectable signature
@@ -69,15 +69,15 @@ smells:
     - smell: "The funnel"
       what: "All data routed through one cog — a rebuilt sequential bottleneck."
       detectable_signature: "One cog appears in the data path of most or all seams; its loop rate caps the whole system; removing it is impossible without re-architecting."
-      grounding: "Throughput bounded by one cog's loop, not by hub bandwidth — architecture/cog.yaml; architecture/hub.yaml"
-    - smell: "Hub-bandwidth saturation"
-      what: "Streaming bulk data as individual mailbox words instead of via the FIFO/streaming path."
-      detectable_signature: "A high-rate producer writes many separate hub longs per frame; aggregate hub traffic approaches the egg-beater ceiling; jitter rises with load."
-      grounding: "Egg-beater 8-clk rotation bandwidth ceiling; streaming path — architecture/hub.yaml (egg_beater_architecture.rotation_period); architecture/fifo.yaml; architecture/streamer/overview.yaml"
+      grounding: "Throughput bounded by one cog's loop — architecture/cog.yaml; architecture/hub.yaml"
+    - smell: "Bulk data moved word by word"
+      what: "Moving bulk data as individual random hub accesses instead of via block transfers, the FIFO or the streamer. The cost falls on the cog doing it: each random access can wait up to 7 clocks for its slice, while sequential access runs at a long per clock. Other cogs keep their own hub slots."
+      detectable_signature: "A high-rate producer or consumer loops over separate hub reads or writes per element, and hub waits dominate its loop time. Within one cog, block transfers also wait while that cog's FIFO or streamer takes the slices it needs."
+      grounding: "Hub slice rotation and sequential access — architecture/hub.yaml (egg_beater_architecture.timing.rotation_period); architecture/fifo.yaml; architecture/streamer/overview.yaml"
     - smell: "Timing-coupled cogs"
-      what: "Relying on cross-cog lockstep or arrival time — a latent race, since cogs drift."
-      detectable_signature: "Correctness depends on cog B reading exactly when cog A writes, with no seq/ack or freshness counter; works on the bench, fails under load or temperature."
-      grounding: "Cogs are independently clocked time domains — architecture/cog.yaml (cog_independence)"
+      what: "Relying on cross-cog lockstep or arrival time. All active cogs share one system clock, so they do not drift; what varies is each program's own timing — hub access waits, branches taken, loop lengths. That makes the assumption a latent race."
+      detectable_signature: "Correctness depends on cog B reading exactly when cog A writes, with no seq/ack or freshness counter; it works until a code change, a different branch or a different hub alignment moves one side."
+      grounding: "One shared clock, separate instruction streams — architecture/p2-architecture-mental-model.yaml (cog_independence); hub access waits — architecture/hub.yaml (egg_beater_architecture.timing)"
     - smell: "Poll/signal inversion"
       what: "Polling for the urgent, interrupting for the routine — the planes are swapped."
       detectable_signature: "An urgent event is discovered by a slow polling loop (high worst-case latency), while a routine housekeeping task consumes an interrupt level or attention signal."
@@ -87,14 +87,14 @@ smells:
       detectable_signature: "A cog's inner loop is dominated by precise wait/toggle sequences for an I/O protocol that maps to a documented smart-pin mode."
       grounding: "Smart-pin autonomous modes that absorb the protocol — architecture/smart_pins.yaml"
       worked_escape:
-        note: "A smell is a signature to CHECK, not a verdict. A worked instance where the signature fired and bit-banging was the RIGHT call, with the escape recorded:"
-        situation: "[EXAMPLE, illustrative] An OLED/SPI panel with a long blocking transfer per frame, streamed by a cog via inline PASM instead of a smart-pin sync-serial mode."
+        note: "A smell is a signature to CHECK, not a verdict. An instance where the signature fires and bit-banging is a sound choice, with the escape recorded:"
+        situation: "[EXAMPLE, illustrative] An SPI display that takes a long transfer per frame, sent by an inline-PASM loop instead of a smart-pin synchronous serial mode."
         signature_fired: true
-        why_kept: "Bulk framebuffer streaming that a single smart pin cannot pace efficiently; a tight inline-PASM loop meets the per-frame budget. The signature fired, was evaluated against the blocking constraint, and inline-PASM was chosen deliberately."
-        escape_condition: "Re-evaluate if the SPI path moves to streamer/DMA — then smart-pin / hardware-streaming absorption becomes the better cut. The escape and its re-evaluation trigger are recorded, so the deviation is a decision, not an oversight."
+        why_kept: "The cog exists only for this display and has nothing else to do during the transfer, and the loop meets the per-frame budget. A smart pin would free time nothing needs."
+        escape_condition: "Re-evaluate when that cog gains other work or the frame budget tightens: then let a smart pin shift the words. Recording the trigger makes the deviation a decision, not an oversight."
     - smell: "Over-locking"
       what: "Serializing with locks what could be an elastic FIFO — re-coupling what the fabric let you parallelize."
-      detectable_signature: "Locks guard a producer/consumer hand-off that has a single writer (where an atomic published long would do), or a high-rate stream (where a FIFO would decouple); cogs spend cycles spinning on lock acquisition."
+      detectable_signature: "Locks guard a hand-off with a single writer whose whole datum fits one aligned long (a published long would do), or a high-rate stream between one producer and one consumer (a ring buffer would decouple them); cogs spend their time spinning on lock acquisition. A multi-long record that must be read as one unit still needs a lock or a seq/ack handshake."
       grounding: "Single-long atomic publish + FIFO decoupling vs locks — architecture/p2-architecture-mental-model.yaml (hub_ram); architecture/locks.yaml; architecture/fifo.yaml"
   relation_to_failure_modes:
     authority_tier: PRINCIPLE
@@ -118,12 +118,12 @@ related:
   - language/spin2/patterns/implementation/spin2_pin_control.yaml
 
 see_also:
-  - "The shared vocabulary, tier legend, and canon (latency-insensitive, systolic): p2kbArchDecompositionGlossary"
+  - "The shared vocabulary, tier legend, and design ideas (latency-insensitive design, systolic arrays): p2kbArchDecompositionGlossary"
   - "The generative theory (the physical axis as a tool): p2kbArchDecompositionMethod"
   - "Force 3 — the elastic buffers that keep the fabric flowing: p2kbArchRateAdaptation"
   - "Force 2 — latency-insensitive channels and the planes: p2kbArchDataFlowContracts"
-  - "Judging the cut (back-pressure as min-cut): p2kbArchEvaluationVocabulary"
-  - "The resource budget ('out of cogs' = too coupled): p2kbArchResourceBudget"
+  - "Judging the cut (what crosses each boundary): p2kbArchEvaluationVocabulary"
+  - "The resource budget ('out of cogs' is usually a sign of too much coupling): p2kbArchResourceBudget"
   - "P2 architecture orientation: p2kbArchP2ArchitectureMentalModel"
 
-oneliner: "The P2 is a coarse-grained spatial fabric (8 cogs + 64 smart pins); assign function to space, pipeline, push to the edge, keep the interconnect latency-insensitive — and watch for the funnel, hub saturation, timing-coupled cogs, poll/signal inversion, bit-banging, and over-locking."
+oneliner: "The P2 is a coarse-grained spatial fabric (8 cogs + 64 smart pins); assign function to space, pipeline, push to the edge, keep the interconnect latency-insensitive — and watch for the funnel, bulk data moved word by word, timing-coupled cogs, poll/signal inversion, bit-banging, and over-locking."

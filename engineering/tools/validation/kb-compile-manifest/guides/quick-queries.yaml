@@ -3,18 +3,15 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: "questions[\"how do I blink an LED\"].example"
-    fp: "9f80dca3f912f4a3"
+    fp: "1865df1935a82b9b"
     compile: program
   - at: "questions[\"how do I read a button\"].example"
-    fp: "64f9b82db07fc557"
-    compile: fragment
-    wrap: spin2-method
+    fp: "f0336d30da7f749b"
+    compile: program
   - at: "questions[\"how do I set up the clock\"].example"
     fp: "c65c84165448c4be"
     compile: fragment
     wrap: spin2-top
   - at: "questions[\"how do I start another COG\"].example"
-    fp: "63701a77fe4dcf36"
-    compile: fragment
-    wrap: spin2-method
-    assumes: [method()->0/0, stack]
+    fp: "1335914e5826d42e"
+    compile: program

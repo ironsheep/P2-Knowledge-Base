@@ -3,11 +3,11 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "bf885a265c81df6f"
+    fp: "63f55fa9c4cd659a"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0]
-    fp: "7e99c5779d8d5c15"
+    fp: "be264401b6cff79d"
     compile: fragment
     wrap: spin2-method
     assumes: [value]
@@ -22,11 +22,7 @@ blocks:
     wrap: spin2-method
     assumes: [temperature]
   - at: examples[3]
-    fp: "ad0bd1a4bc66f963"
+    fp: "03b127fbbe5d1954"
     compile: fragment
     wrap: spin2-method
     assumes: [temp]
-  - at: formatter_protocol
-    fp: "ef01a737aba33282"
-    compile: not-code
-    reason: "YAML description prose (English sentences), not code"

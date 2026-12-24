@@ -20,9 +20,9 @@ detailed_description:
 
 registers:
   x_register:
-    function: "Not documented: a role for X in this mode"
+    function: "No X parameter: the mode times states continuously."
   y_register:
-    function: "Not documented: a role for Y in this mode"
+    function: "No Y parameter."
   z_register:
     function: "Duration of previous state in clock cycles (max $80000000)"
     reset_value: "$00000001 during reset (DIR=0); IN is low"
@@ -55,7 +55,7 @@ code_examples:
             
             ' Calculate duty cycle when we have both
             if high_time and low_time
-              duty := (high_time * 100) / (high_time + low_time)
+              duty := muldiv64(high_time, 100, high_time + low_time)   ' 64-bit intermediate: high_time * 100 can overflow 32 bits
               debug("Duty: ", udec(duty), "%")
       
       DAT
@@ -94,7 +94,7 @@ notes:
   - "Automatically alternates between timing high and low states"
   - "C flag tells you what the previous state was"
   - "If states change faster than the cog retrieves measurements, old measurements are overwritten by new ones and effectively lost"
-  - "Workaround: time highs (%10001) on two smart pins on the same signal, one with its A input inverted; both states are then captured as long as the sum of the states' durations does not exceed the cog's ability to retrieve both results. This helps when one state is very short and the other is not"
+  - "Workaround: time highs (%10001) on two smart pins on the same signal, one with its A input inverted (the second pin selects the first as its A input, for example P_MINUS1_A | P_INVERT_A on the pin above); both states are then captured as long as the sum of the states' durations does not exceed the cog's ability to retrieve both results. This helps when one state is very short and the other is not"
   - "Z register limited to $80000000"
   - "The Spin2 RDPIN() method returns the C flag (the prior state) in bit 31, so the Spin2 example takes the state from bit 31 and the duration from bits 30..0. A duration at the $80000000 limit has Z bit 31 set, so it reads as 0 in bits 30..0; inline PASM2 RDPIN with WC returns all 32 bits of Z in D and the state in C"
 

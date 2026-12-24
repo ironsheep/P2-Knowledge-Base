@@ -27,7 +27,7 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Compare two unsigned values
 related:
-- CMPR
-- CMPX
-- CMPS
-- CMPSX
+- language/pasm2/cmpr.yaml
+- language/pasm2/cmpx.yaml
+- language/pasm2/cmps.yaml
+- language/pasm2/cmpsx.yaml

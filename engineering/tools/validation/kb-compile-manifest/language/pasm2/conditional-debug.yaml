@@ -3,11 +3,11 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: description
-    fp: "bde48fd172b19cd6"
+    fp: "70478c26f8dbb93f"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: implementation
-    fp: "cb7c8dc5c5dd8425"
+    fp: "56119de7df827886"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
@@ -20,7 +20,7 @@ blocks:
     fp: "223c553a586894f4"
     compile: program
   - at: examples[3].code
-    fp: "248ebc3a9c5a8f75"
+    fp: "0cb71598f9866ad3"
     compile: fragment
     wrap: spin2-top
   - at: examples[4].code
@@ -28,7 +28,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: generated_code
-    fp: "cf22da77911b7e35"
+    fp: "da29b2414b0c5724"
     compile: not-code
     reason: "YAML prose describing the compiler translation of a conditional DEBUG, with the generated-code lines embedded in English text (notation of what the compiler emits, not a program)"
   - at: syntax.basic

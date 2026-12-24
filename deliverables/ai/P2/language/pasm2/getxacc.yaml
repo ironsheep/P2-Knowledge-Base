@@ -10,14 +10,12 @@ timing:
   cycles: 2
   type: fixed
 description: Read the streamer's Goertzel accumulators -- the cosine (X) accumulation into D,
-  the sine (Y) accumulation into the next instruction's S value. Parallax's documents
-  give that GETXACC captures both into holding registers and clears them, with repeat reads
-  returning the same values until a new streamer command executes. However, the clear acts only
-  while a DDS/Goertzel command is running; with the streamer idle (or in another mode)
-  GETXACC returns the running total and clears nothing, and each Goertzel burst's last term
-  lands in the next burst (see silicon_errata). Used with DDS/Goertzel modes to measure
-  the energy of a single frequency amid noise; X is the cosine accumulation and Y the sine
-  accumulation. Follow with QVECTOR to convert the pair into polar coordinates (length and angle).
+  the sine (Y) accumulation into the next instruction's S value. GETXACC clears the
+  accumulators only while a DDS/Goertzel command is running; with the streamer idle (or
+  in another mode) it returns the running total and clears nothing. Each Goertzel
+  burst's last term is added in the next burst (see silicon_errata). Used with
+  DDS/Goertzel modes to measure the energy of a single frequency amid noise. Follow
+  with QVECTOR to convert the pair into polar coordinates (length and angle).
 flags_affected:
   C: No effect
   Z: No effect
@@ -26,11 +24,11 @@ silicon_errata:
     effect: "With the streamer idle, or running any non-Goertzel mode, GETXACC returns the live accumulator and clears nothing: repeated reads -- including right after XINIT of a non-Goertzel command -- return the same value, and the accumulators keep growing from one burst to the next. During a Goertzel burst the clear does act, and partitions the burst exactly (a read inside it plus the next read = one unread burst)."
     source: "Hardware-verified on Rev C (EF-069): 50 of 50 idle/non-Goertzel reads equal the prior value; 8 of 8 mid-burst partitions exact. Contradicts the capture-and-clear statement in Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER."
   last_term_lands_in_next_burst:
-    effect: "A reading after a Goertzel burst of N clocks holds N-1 terms; the last term waits in an internal register no instruction reads and is added on the first active clock of the NEXT Goertzel burst. Waiting does not deliver it. A short zero-term burst (same mode, input enables S[15:12] clear) after the burst delivers it: the reading then holds all N terms and nothing spills into the next burst."
+    effect: "SINC1: a reading after a Goertzel burst of N clocks holds N-1 terms; the last term waits in an internal register no instruction reads and is added on the first active clock of the next Goertzel burst. Waiting does not deliver it. A short zero-term SINC1 burst (input enables S[15:12] clear) after the burst delivers it: the reading then holds all N terms and nothing spills into the next burst. In SINC2 a zero-term burst does not deliver it: a SINC2 zero-term burst adds the first-stage value to the reading on every one of its clocks, and the next SINC1 zero-term burst adds it once and zeroes it."
     note: "SINC2's iteration-count corruption is a separate behaviour -- see goertzel_usage.sinc2_constraint."
-    source: "Hardware-verified on Rev C silicon: EF-070 (the one-clock lag and the zero-term-burst delivery; 16 of 16 sequences, N = 64 and 65, both signs); helper routine below: EF-076 (returned exactly N terms in 60 of 60 calls, N = 1..1001, back to back; SINC1 only)"
+    source: "Hardware-verified on Rev C silicon: EF-070 (the one-clock lag and the zero-term-burst delivery; 16 of 16 sequences, N = 64 and 65, both signs); helper routine below: EF-076 (returned exactly N terms in 60 of 60 calls, N = 1..1001, back to back; SINC1 only); SINC2 zero-term bursts: EF-191"
   workaround: "Helper routine (SINC1), for both behaviours above together: take each burst's sums as the difference of two idle reads, and deliver the held term before each: (1) a zero-term burst -- XINIT with the caller's D at count 4 and the caller's S with S[15:12] = 0 (every summed input off) -- then WAITXFI; (2) GETXACC idle = baseline; (3) the caller's burst, WAITXFI; (4) another zero-term burst, WAITXFI; (5) GETXACC idle; (6) subtract. The result is exactly N terms. The helper is for SINC1; for SINC2 see goertzel_usage.sinc2_constraint."
-documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the documented capture/clear/repeat-read statement; the Goertzel worked demo with its 'get prior Goertzel acc's' comment; NOTE ABOUT GOERTZEL SINC2 MODE, 2024.12.16); silicon behaviour: hardware-verified EF-069, EF-070, EF-076"
+documentation_source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (the documented capture/clear/repeat-read statement; the Goertzel worked demo with its 'get prior Goertzel acc's' comment; NOTE ABOUT GOERTZEL SINC2 MODE, 2024.12.16); silicon behaviour: hardware-verified EF-069, EF-070, EF-076; (an XCONT into an empty command buffer does not wait): EF-197, EF-424"
 documentation_level: enhanced
 last_updated: '2025-09-19T16:04:17.478637'
 category: Streamer
@@ -47,7 +45,7 @@ examples:
       ' Measure one frequency's energy after the sampling period
       ' (one idle read: it holds the burst's sums for the FIRST burst only;
       '  later bursts need the difference of two idle reads, one before the
-      '  burst and one after it -- see reading_protocol)
+      '  burst and one after it; an XCONT loop reads differently -- see reading_protocol)
       getxacc x_val             ' X (cosine) into x_val; Y (sine) is injected into
                                 '   the NEXT instruction's S field, so one must follow
       mov     y_val, 0-0        ' 0-0 is the S field GETXACC writes Y into
@@ -56,7 +54,7 @@ examples:
       getqy   phase             ' Get angle
     notes: QVECTOR converts the (X=D, Y=S) pair into (length, angle) polar coordinates
 goertzel_usage:
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (NOTE ABOUT GOERTZEL SINC2 MODE, 2024.12.16); EF-072 and EF-056 (measured; the XZERO start is clean at 10.24 us, 100 us and 25 ms windows, EF-072)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (NOTE ABOUT GOERTZEL SINC2 MODE, 2024.12.16); EF-072 and EF-056 (measured; the XZERO start is clean at 10.24 us, 100 us and 25 ms windows, EF-072); EF-192 (a read inside a SINC2 burst zeroes the second stage and leaves the first running)"
   setup: "Configure streamer in DDS/Goertzel mode (X_DDS_GOERTZEL_SINC1 / X_DDS_GOERTZEL_SINC2)"
   target_frequency: "Set via SETXFRQ to match tone being detected"
   sample_count: "SINC2 needs a constant number of clocks (iterations) per Goertzel cycle (see sinc2_constraint); in SINC1 each sample is the constant input term times the number of clocks in its window, so a window one clock longer or shorter than usual changes that sample by exactly one term and the adjacent samples are unaffected"
@@ -73,14 +71,18 @@ reading_protocol: |
   running total and clears nothing, so a second idle GETXACC returns the same numbers
   and an absolute read after a discrete XINIT / WAITXFI / GETXACC sequence holds every
   earlier burst too -- it fails invisibly, the value large, stable and plausible-looking.
-  Read idle before the burst and after it and subtract; deliver each burst's held last
-  term first with a zero-term burst (silicon_errata.workaround). Inside a running
-  Goertzel burst a read does clear, so the XCONT-loop form reads once per command and
-  subtracts a baseline established on the first pass.
+  Read idle before the burst and after it and subtract; in SINC1, deliver each burst's
+  held last term first with a zero-term burst (silicon_errata.workaround). Inside a running
+  Goertzel burst a read does clear, so in an XCONT loop read once per command. An XCONT
+  into an empty command buffer does not wait, so when the loop starts on an idle streamer
+  the first two readings do not cover a whole command: discard them. In SINC1 each later
+  reading is what accumulated since the read before it; in SINC2 take the difference of
+  successive readings, which costs one more reading at the start.
 
 notes:
   - "GETXACC clears the accumulators only while a Goertzel burst runs; an idle read returns and keeps the running total"
-  - "A burst's last term lands in the next Goertzel burst unless a zero-term burst delivers it first"
+  - "A burst's last term lands in the next Goertzel burst; in SINC1 a zero-term burst delivers it first"
+  - "In an XCONT loop started on an idle streamer, discard the first two readings, and in SINC2 one more (reading_protocol)"
   - "GETXACC also sets Q to the Goertzel sine accumulator value, replacing any value an earlier SETQ left there (see language/pasm2/concepts/special_registers.yaml q_register)"
   - Y value is injected into the next instruction's S operand
   - Must have appropriate instruction following GETXACC

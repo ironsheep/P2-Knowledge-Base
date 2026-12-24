@@ -19,9 +19,8 @@ blocks:
     fp: "6552152c417fe0e4"
     compile: program
   - at: examples[2].code
-    fp: "1be32f808140cf3d"
-    compile: fragment
-    wrap: spin2-top
+    fp: "8427fd0f41020416"
+    compile: program
   - at: examples[3].code
     fp: "0ec1b0f345245057"
     compile: program

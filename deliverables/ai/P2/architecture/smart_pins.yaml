@@ -23,8 +23,8 @@ aliases:
   - "IN signal semantics"
   - "smart pin handshake"
   - "SSSSS field"
-  - "In the DAC-Noise Smart-Pin Mode, OUT Needs TT Bit 0 to Run the ADC"
-  - "DAC mode OUT does not start ADC"
+  - "In the DAC Smart-Pin Modes, OUT Needs TT Bit 0 to Run the ADC"
+  - "DAC smart pin mode OUT does not start ADC"
 description: |
   64 smart I/O pins. Each has a smart pin circuit with 32 modes (%SSSSS) for
   pulse, NCO and PWM output, counting and timing measurements, ADC sampling,
@@ -34,8 +34,13 @@ description: |
 
   **Configure while DIR is low**: a smart pin should be configured (WRPIN/WXPIN/WYPIN)
   while its DIR bit is low, holding it in reset. A WRPIN while DIR is high gives
-  unpredictable behavior. Exception: WRPIN #0, which returns a pin to normal mode,
-  resets a running smart pin without a DIR cycle.
+  unpredictable behavior. Exceptions: WRPIN #0, which returns a pin to normal mode,
+  resets a running smart pin without a DIR cycle, and a running USB pair takes a new
+  WRPIN (%1_11011_0 or %0_11011_0) without a reset. Do not rely on WRPIN #0 or
+  PINCLEAR to clear X, Y or the result: set up again every X and Y value the new mode
+  uses, each in that mode's start order. For pulse/cycle, transition and asynchronous
+  transmit, WYPIN comes after DIR is raised; a long repository takes WXPIN only while
+  DIR is high.
 
 architecture:
   pin_count: 64
@@ -49,9 +54,9 @@ capabilities:
   output_override: "Smart pin can control output"
   adc_per_pin: "Delta-sigma ADC with 5 ranges, 2 sources and VIO/GIO calibration; the WXPIN mode X[5:4] selects SINC2 sampling (%00), SINC2 filtering (%01), SINC3 filtering (%10) or bitstream capturing (%11)"
   dac_per_pin: "120-ohm (3ns) and 1k-ohm 8-bit DACs, with 16-bit oversampling, noise, and high/low digital modes"
-  serial_max_baud_rate: "Synchronous serial transmit and receive, 1 to 32 bits, up to clock/2 baud rate; asynchronous serial transmit and receive, 1 to 32 bits, up to clock/3 baud rate"
+  serial_max_baud_rate: "Synchronous serial transmit and receive, 1 to 32 bits, up to clock/2 baud rate; asynchronous serial transmit and receive, 1 to 32 bits, up to clock/3 baud rate: keep the bit period at 3 clocks or more (X[31:16] >= 3). The transmit pin alone has also sent 8-bit words right at 2 and 1 clocks a bit, for a streamer or other sampling receiver, not for a %11111 receive pin."
   cog_analog_channels: "Each cog has access to all I/O pins, plus four fast DAC output channels and four fast ADC input channels. The four ADC channels are 8-bit, sample once per clock, and are fed from the smart pin scope modes."
-  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, cog and smart I/O pin features, pp.1-3; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (smart I/O pin features)"
+  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, cog and smart I/O pin features, pp.1-3; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (smart I/O pin features); serial_max_baud_rate, transmit below 3 clocks a bit: EF-420"
 
 operating_modes:
   repository_modes:
@@ -102,21 +107,21 @@ operating_modes:
 
 critical_requirements:
   reset_before_configure:
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (configure while DIR is low); consequences_of_skipping: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS; correct_sequence order: bench-measured, EF-011 (pulse, transition, async TX required; NCO, DAC-noise safe), EF-097 (counter and timing modes %01110, %01111, %10010-%10111 and ADC %11001 order-safe; bench-measured on one board, one Y value per mode; async TX effect measured on the bench) and EF-090 (sync TX %11100 continuous primes in reset), with the Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 text; Y zeroed in reset for pulse and transition: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00100 and %00101; WRPIN #0 resets a running smart pin without a DIR cycle: EF-012 (bench-measured)"
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (configure while DIR is low); consequences_of_skipping: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS; correct_sequence order: EF-261 (pulse, async TX required; NCO, DAC-noise safe), EF-011 (transition), EF-097 (counter and timing modes and ADC %11001 order-safe), EF-090 (sync TX %11100 continuous primes in reset), with the Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11100 text; Y zeroed in reset for pulse and transition: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00100 and %00101; WRPIN #0 resets a running smart pin without a DIR cycle: EF-262; values that survive WRPIN #0: EF-223, EF-351, EF-399; USB WRPIN without reset: Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, USB Host/Device (%11011), p.57"
     description: |
       **Configure while DIR is low**: a smart pin should be configured while its DIR
       bit is low, holding it in reset. A WRPIN while DIR
       is high changes the use of the pin's state bits and gives unpredictable
-      behavior. Exception: WRPIN #0, which returns a pin to normal mode, resets a
-      running smart pin without a DIR cycle.
+      behavior. Exceptions: WRPIN #0, which returns a pin to normal mode, resets a
+      running smart pin without a DIR cycle; a running USB pair takes a new WRPIN
+      (%1_11011_0 or %0_11011_0) without a reset.
     correct_sequence:
       note: |
         Order is Reset -> Setup (WRPIN/WXPIN) -> Enable (DIRH) -> Operate (WYPIN).
         Write Y with WYPIN after raising DIR for the trigger modes (pulse %00100,
         transition %00101) and asynchronous serial transmit (%11110): a WYPIN issued
         before DIRH does not take effect. For the trigger modes, Y is set to zero
-        during reset. Not documented: why a WYPIN before DIRH has no effect in
-        asynchronous serial transmit. The value modes NCO %00110 and
+        during reset. The value modes NCO %00110 and
         DAC-noise %00001 work in either order, and so do the counter and timing
         modes %01110, %01111, %10010-%10111 and the external-clock ADC mode %11001: a Y
         written while DIR is low is in force after DIRH.
@@ -162,8 +167,9 @@ critical_requirements:
     why_it_matters: >-
       A smart pin can be reset with DIRL/DIRH without reconfiguring its WRPIN mode;
       some state is reset (Y must be rewritten after DIRH in the pulse, transition and
-      asynchronous serial transmit modes). A WRPIN while DIR is high changes the use of the 126 state bits
-      and causes unpredictable behavior in the newly-selected mode.
+      asynchronous serial transmit modes). The result is not necessarily cleared: see
+      x_y_z_registers.reset_preload. A WRPIN while DIR is high changes the use of the
+      126 state bits and causes unpredictable behavior in the newly-selected mode.
 
 pin_control_instructions:
   configuration:
@@ -194,7 +200,7 @@ input_routing:
       "x001": "relative +1 pin's read state"
       "x010": "relative +2 pin's read state"
       "x011": "relative +3 pin's read state"
-      "x100": "this pin's OUT bit from cogs"
+      "x100": "this pin's OUT bit from cogs, ANDed with DIR (each cog's OUT AND DIR, ORed over the cogs): reads 0 while no cog holds DIR high"
       "x101": "relative -3 pin's read state"
       "x110": "relative -2 pin's read state"
       "x111": "relative -1 pin's read state"
@@ -232,8 +238,8 @@ input_routing:
       filt2: {length: "2 (5 flipflops)", tap: "19 (512K:1)", low_pass_time: "16.4ms (6.25ns * 5 * 512K)"}
       filt3: {length: "3 (8 flipflops)", tap: "22 (4M:1)", low_pass_time: "210ms (6.25ns * 8 * 4M)"}
     filter_delay:
-      fact: "In streamer pin capture, an input taking filt0 at tap 0 (every clock) lags an unfiltered input by 3, 4, 6 and 9 clocks for filters of 2, 3, 5 and 8 flipflops, rising and falling edges alike; an unfiltered input lags by 0 clocks; filt0 with 5 flipflops at tap 3 (every 8th clock) lags by 37 clocks. Not documented: the lag for filt1, filt2 and filt3, for any other tap, and as a general rule."
-      source: "EF-095 (filt0 only: lengths 2, 3, 5 and 8 at tap 0, and 5 flipflops at tap 3)"
+      fact: "The delay a filter adds is not the low-pass time above: it depends on the length, the tap and where in the tap period the edge arrives. Delay figures: architecture/streamer/pin-capture.yaml capture_behaviour.filter_delay."
+      source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Configuring the Digital Filters for Smart Pins; EF-270, EF-273, EF-274"
 
 in_signal_semantics:
   # ONE HOME for what a pin's IN signal MEANS. The %FFF discussion above states
@@ -244,7 +250,7 @@ in_signal_semantics:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (the IN-signal
     handshake, and the non-smart-pin case); streamer capture of the smart pin's IN signal: Parallax Propeller 2 Spin2
     Language Documentation v55, Graphical DEBUG Displays (the LOGIC display); Parallax
-    Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, Pins => DACs/WRFAST; EF-095 (streamer capture, TRANSITION-mode pin and a routed neighbour)."
+    Propeller 2 Documentation v35 (Rev B/C silicon), STREAMER, Pins => DACs/WRFAST; EF-267 (streamer capture, TRANSITION-mode pin and a routed neighbour); EF-277, EF-278 (the OUT selector reads DIR AND OUT)."
 
   rule: |
     In smart pin modes the IN bit serves as a flag that the smart pin has completed some
@@ -274,7 +280,7 @@ in_signal_semantics:
       %FFF input logic/filtering have been applied. \"The resultant 'A' will
       drive the IN signal in non-smart-pin modes.\""
     which_pin_that_level_came_from: "Not necessarily this pin. %AAAA can route 'A'
-      from a neighbour at +-1, +-2 or +-3, or from this pin's own OUT bit. The
+      from a neighbour at +-1, +-2 or +-3, or from this pin's own OUT bit ANDed with DIR. The
       encoding is in input_routing.a_input above and in language/pasm2/wrpin.yaml
       input_selectors."
 
@@ -287,9 +293,13 @@ in_signal_semantics:
     In a streamer capture of a pin in TRANSITION mode, that pin's lane carries one
     edge, its completion flag, while a neighbouring pin routed to the waveform through
     its %AAAA selector carries the waveform.
-  consequence: "For the LOGIC debug display, on every clock the streamer records the smart pin's IN
-    signal and its output state, as read from an adjacent pin. Not documented: which
-    streamer mode the LOGIC display capture uses."
+  consequence: "A capture of a smart pin's waveform and flag needs three conditions: rxpin
+    is an even pin; txpin = rxpin+1, the pin running the smart mode; and a WRPIN to rxpin
+    that routes txpin into its IN (WRPIN ##+1<<28,#rxpin). The streamer then starts with
+    xmode = $D0800000 + rxpin << 17 + samps: a 2-pin streamer capture to hub by WFBYTE, two bits
+    a clock: bit 0 is the even pin's IN, which %AAAA takes from the odd pin, so it carries the
+    transmitted waveform; bit 1 is the odd pin's IN, the smart pin's flag (four samples per byte),
+    shown with LONGS_2BIT."
 
   related:
     - architecture/streamer/pin-capture.yaml
@@ -300,7 +310,7 @@ configuration_format:
   wrpin_d_parameter: "%AAAA_BBBB_FFF_MMMMMMMMMMMMM_TT_SSSSS_0"
 
   composition_rule:
-    rule: "`|` of two constants from one field leaves the field value; `+` of them adds the values."
+    rule: "`|` of constants from one field with the same field value leaves that value; with different values it ORs their bits (P_TT_01 | P_TT_10 is %11). `+` adds the values."
     why: |
       P_TT_01, P_OE and P_CHANNEL each have the value %01 in the TT field; P_TT_10 and
       P_BITDAC each have %10. `+` adds the field values: %01 + %01 = %10, a different TT value.
@@ -326,7 +336,7 @@ configuration_format:
         "x001": "relative +1 pin's read state"
         "x010": "relative +2 pin's read state"
         "x011": "relative +3 pin's read state"
-        "x100": "this pin's OUT bit from cogs"
+        "x100": "this pin's OUT bit from cogs, ANDed with DIR (per cog, ORed over the cogs)"
         "x101": "relative -3 pin's read state"
         "x110": "relative -2 pin's read state"
         "x111": "relative -1 pin's read state"
@@ -362,19 +372,19 @@ configuration_format:
       bits: "7:6"
       width: 2
       purpose: "Pin DIR/OUT control"
-      source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (%TT: pin DIR/OUT control)"
+      source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (%TT: pin DIR/OUT control); OTHER for an even pin running a smart mode: EF-366"
       bit_functions:
         bit_7_high: "Output source: 0=OUT, 1=OTHER"
         bit_6_low: "Output enable (smart pin on): 0=disabled, 1=enabled"
       other_definition:
-        odd_pins: "OTHER = even pin's NOT output state (differential source)"
+        odd_pins: "OTHER = NOT of the even pin's output (differential source): for a plain even pin, NOT of its OUT bit, taken before P_INVERT_OUTPUT; for an even pin running a smart mode, NOT of the smart output, not of its OUT bit: high while the smart output is low (as it is in reset), low while it is high"
         even_pins: "OTHER = unique pseudo-random bit (noise source)"
         all_pins: "SMART = smart pin output, overrides OUT/OTHER"
       constants:
         P_TT_00:
           value: "$00"
           binary: "%00"
-          description: "Default. With a non-DAC smart pin mode (%00100..%11111) active: output disabled regardless of DIR, SMART/OUT selected. With a DAC smart pin mode (%00001..%00011) active: output disabled regardless of DIR, OUT enables the ADC in DAC_MODE. With the smart pin off (%00000): DIR enables the output and OUT drives it (non-DAC_MODE). On silicon, in DAC-noise mode (%00001) with TT = %00, raising OUT runs nothing; OUT runs the ADC with TT = %01 (see silicon_errata; the other DAC smart pin modes are not documented). Other contexts: see behavior_by_context"
+          description: "Default. With a non-DAC smart pin mode (%00100..%11111) active: output disabled regardless of DIR, SMART/OUT selected. With a DAC smart pin mode (%00001..%00011) active: output disabled regardless of DIR; OUT high reads as OUT low and runs no ADC (set TT bit 0, P_OE, for that: see silicon_errata). With the smart pin off (%00000): DIR enables the output and OUT drives it (non-DAC_MODE). Other contexts: see behavior_by_context"
         P_TT_01:
           value: "$40"
           binary: "%01"
@@ -410,18 +420,19 @@ configuration_format:
         dac_smart_pin_modes:
           condition: "%SSSSS = %00001..%00011"
           enable_bit: "x0=disabled regardless of DIR, x1=enabled regardless of DIR"
-          adc_control: "0x=OUT enables ADC, 1x=OTHER enables ADC (M[7:0] overridden). Parallax's documents also give OUT and OTHER as enabling the DAC in these modes."
+          adc_control: "0x=OUT enables ADC, 1x=OTHER enables ADC (M[7:0] overridden)"
           silicon_errata:
-            out_needs_tt_bit0_to_run_adc: "%TT rules: x0 = output disabled, regardless of DIR; 0x = OUT enables ADC in DAC_MODE. In DAC-noise mode %00001 with TT = %00, the pin's read state with OUT high is the same as with OUT low. With TT = %01 (WRPIN word bit $40, P_TT_01), OUT high runs the ADC and the fast DAC drives the pin while it runs. Not documented: the behavior in modes %00010 and %00011, and for the other forms (TT = %1x)."
-            source: "Hardware-verified on Rev C silicon (EF-071), both runs; the %TT rules: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table (x0 = output disabled, regardless of DIR; 0x = OUT enables ADC in DAC_MODE)"
+            out_needs_tt_bit0_to_run_adc:
+              description: "In %00001, %00010 and %00011 with TT = %00, OUT high reads as OUT low (pin read state and RQPIN): the ADC does not run. Set TT bit 0 (WRPIN word bit $40, P_OE / P_TT_01): OUT high then runs the ADC, and the DAC output is enabled, so the DAC drives the pin."
+              source: "EF-071, EF-219, EF-220; output enable by TT bit 0: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table"
       which_modes_need_p_oe:
-        source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, %TT table (for all smart pin modes, %SSSSS > %00000)"
-        required: "For all smart pin modes (%SSSSS > %00000): x0 = output disabled, regardless of DIR; x1 = output enabled, regardless of DIR"
-        not_needed: "Not documented: a list of smart pin modes that need no output enable"
+        source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, %TT table and mode list (* = OUT overridden); EF-241, EF-243, EF-397"
+        required: "The output modes (%00100..%01010, %11011, %11100, %11110) and the DAC modes (%00001..%00011 with DAC_MODE) need TT bit 0 (P_OE) for their output to reach the pad; USB takes it as the 1 in %1_11011_0, and %0_11011_0 is a sniffer."
+        not_needed: "The measurement, ADC and receive modes take inputs and need none. In the ADC modes and in %11101/%11111, P_OE holds the pad low in reset whatever OUT is, so leave P_OE off a pin that receives an external signal."
       differential_pair_usage:
-        description: "For odd pins, OTHER is the even pin's NOT output state (diff source); in non-DAC smart pin modes TT=1x makes SMART/OTHER drive the output"
+        description: "For odd pins, OTHER is NOT of the even pin's output (diff source); in non-DAC smart pin modes TT=1x makes SMART/OTHER drive the output"
         even_pin: "P_OE (TT=%01) - 0x: SMART/OUT drives the output"
-        odd_pin: "TT=%11 - 1x: SMART/OTHER drives the output, OTHER being the even pin's NOT output state"
+        odd_pin: "TT=%11 - 1x: SMART/OTHER drives the output, OTHER being NOT of the even pin's output"
     sssss:
       bits: "5:1"
       width: 5
@@ -460,20 +471,20 @@ x_y_z_registers:
     usage: "Result/accumulator"
     read_via: "RDPIN/RQPIN instructions"
     c_flag: "Each smart pin has an outgoing 33-bit bus that carries its Z result and a special flag. RDPIN and RQPIN multiplex these buses: Z is read into D and the special flag into C. C is either a mode-related flag or the MSB of the Z result."
-    spin2_rdpin_bit31: "The Spin2 RDPIN() and RQPIN() methods return C in bit 31 of their result; the other bits are Z. Where C is the MSB of Z the result equals Z. Where C is a mode-related flag, bit 31 carries that flag: the 'armed' state in the ADC scope mode (%11010), the receiver error flag in USB (%11011), the busy flag in asynchronous serial transmit (%11110). Not documented: which of the two C is in most other modes. Inline PASM2 RDPIN or RQPIN reads all 32 bits of Z into D."
-    source: "Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data; RQPIN the same); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%11010 armed state in C; %11011 error flag into C; %11110 busy flag into C)"
+    spin2_rdpin_bit31: "The Spin2 RDPIN() and RQPIN() methods return C in bit 31 of their result; the other bits are Z. C is Z[31] in the long repository and in %01011, %01101, %01110 (with Y[0]=1), %11101 (with X[5]=0) and %11111, so there the methods return the whole 32-bit value. C is a mode flag in %10000 (the prior state), %11010 ('armed'), %11011 (receiver error) and %11110 (busy). In the ADC sample modes (%11000) C reads 0, so bit 31 of Z is lost: read raw bitstream snapshots with inline PASM2 RDPIN. In every other mode or setting, read all 32 bits of Z with inline PASM2 RDPIN or RQPIN, which is right whatever C is."
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data; RQPIN the same); Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%10000, %11010 armed state in C; %11011 error flag into C; %11110 busy flag into C); EF-381, EF-407, EF-426, EF-431"
     reset_preload:
-      summary: "While DIR is low (reset), each mode that states its reset condition holds its output and its registers as listed in during_reset_dir_low; the Z preload differs by mode."
-      source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, the 'During reset (DIR=0)' line of each mode %00001 to %10111, the %00110 WXPIN text, and the %11100 and %11110 texts; the ADC, USB, synchronous serial receive and asynchronous serial receive mode texts state no reset condition"
+      summary: "While DIR is low the smart pin is in reset and holds the state listed for its mode in during_reset_dir_low; the Z preload differs by mode. Reset does not necessarily clear the result: in a mode that reports by IN, read it only after IN has risen since the pin was enabled. A continuous count (X = 0) can be read at any time."
+      source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, the 'During reset (DIR=0)' line of each mode %00001 to %10111, the %00110 WXPIN text, and the %11100 and %11110 texts; EF-232, EF-241, EF-242, EF-243, EF-337, EF-368, EF-399, EF-403, EF-405, EF-410"
       during_reset_dir_low:
-        "%00001..%00011, not DAC_MODE (long repository)": "IN low. WXPIN instructions are ignored."
+        "%00001..%00011, not DAC_MODE (long repository)": "IN low. WXPIN instructions are ignored. A stored long, as RQPIN reads it, is still there after DIRL, WRPIN #0, or a cog stop and another cog's start."
         "%00001, DAC_MODE (DAC noise)": "IN low."
-        "%00010, DAC_MODE (16-bit DAC, pseudo-random dither)": "IN low. Y[15:0] is captured."
+        "%00010, DAC_MODE (16-bit DAC, pseudo-random dither)": "IN low. Y[15:0] is captured. DIRL does not clear the ADC count read by RDPIN."
         "%00011, DAC_MODE (16-bit DAC, PWM dither)": "IN low. Y[15:0] is captured."
         "%00100 (pulse/cycle output)": "IN low. Output low. Y set to zero."
         "%00101 (transition output)": "IN low. Output low. Y set to zero."
-        "%00110 (NCO frequency)": "IN low. Output low. Z[15:0] set to zero. WXPIN writes X[31:16] to Z[31:16] even during reset. Parallax's documents also give Z (all of it) as set to zero during reset."
-        "%00111 (NCO duty)": "IN low. Output low. Z set to zero. Not documented: whether a phase written with WXPIN during reset is kept."
+        "%00110 (NCO frequency)": "IN low. Output low. Z[15:0] set to zero. DIRL keeps Z[31:16], so set the phase with X[31:16] on a WXPIN, which takes it even during reset."
+        "%00111 (NCO duty)": "IN low. Output low. DIRL does not clear Z[31:16]. A phase written with WXPIN in X[31:16] while DIR is low is in force after DIRH, so write X[31:16] whenever the phase matters."
         "%01000 (PWM triangle)": "IN low. Output low. Y[15:0] is captured."
         "%01001 (PWM sawtooth)": "IN low. Output low. Y[15:0] is captured."
         "%01010 (PWM switch-mode power supply)": "IN low. Output low. Y[15:0] is captured."
@@ -489,17 +500,17 @@ x_y_z_registers:
         "%10011 (for X periods, count time)": "IN low. Z set to $00000000."
         "%10100 (for X periods, count states)": "IN low. Z set to $00000000."
         "%10101, %10110, %10111 (for periods in X+ clock cycles)": "IN low. Z set to $00000000."
-        "%11000, %11001 (ADC sample/filter/capture)": "Not documented: the state during reset."
-        "%11010 (ADC scope with trigger)": "Not documented: the state during reset."
-        "%11011 (USB)": "Not documented: the state during reset."
-        "%11100 (synchronous serial transmit)": "Output held low. In continuous mode (X[5]=0), a first word written with WYPIN during reset primes the shifter; during reset the buffer flows straight into the shifter. On release of reset the output reflects the LSB of the word written by any WYPIN during reset. Not documented: IN during reset."
-        "%11101 (synchronous serial receive)": "Not documented: the state during reset."
-        "%11110 (asynchronous serial transmit)": "Output held high. Not documented: IN during reset."
-        "%11111 (asynchronous serial receive)": "Not documented: the state during reset."
+        "%11000, %11001 (ADC sample/filter/capture)": "IN low, and Z holds no new result: read Z only after IN rises again. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven. DIRL, WRPIN #0 and a cog stop do not clear the filter integrators, so the first reports after the next start continue from the count the last start left: discard them."
+        "%11010 (ADC scope with trigger)": "IN low, and Z returns 0. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven."
+        "%11011 (USB)": "Do not count on a level on DP or DM while DIR is low: the two 15k pull-downs of host IDLE, or the 1.5k pull-up of device IDLE, belong to the enabled pair after DIRH."
+        "%11100 (synchronous serial transmit)": "Output held low. In continuous mode (X[5]=0), a first word written with WYPIN during reset primes the shifter; during reset the buffer flows straight into the shifter. On release of reset the output reflects the LSB of the word written by any WYPIN during reset. A word written during reset survives WRPIN #0 and a new configuration made while DIR stays low."
+        "%11101 (synchronous serial receive)": "With TT = %00 the pad is left floating; with TT = %01 (P_OE) it reads low whatever OUT is."
+        "%11110 (asynchronous serial transmit)": "Output held high."
+        "%11111 (asynchronous serial receive)": "With TT = %00 the pad is left floating; with TT = %01 (P_OE) it reads low whatever OUT is."
 
 cog_bus_access:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (each cog's 34-bit bus to each smart pin)"
-  bus: "Each cog has a 34-bit bus to each smart pin for write data and acknowledgment signaling. Parallax's documents give each smart pin as OR'ing all incoming 34-bit buses from the cogs in the same way DIR and OUT bits are OR'd before going to the pins. For what a pin with no smart pin mode does with DIR and OUT bits from two cogs, see pin_output_hierarchy."
+  bus: "Each cog has a 34-bit bus to each smart pin for write data and acknowledgment signaling. Each smart pin ORs all incoming 34-bit buses from the cogs."
   rule: "Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times, to avoid clobbering each other's bus data."
   concurrent_reads: "Any number of cogs can read a smart pin at the same time with RQPIN (read quiet), which does not use the 34-bit cog-to-smart-pin bus for acknowledgement signaling, as RDPIN does."
 
@@ -519,7 +530,7 @@ in_flag:
   not_clearing:
     - "RQPIN (read quiet) -- it does not acknowledge, which is what lets any number
       of cogs read the pin concurrently without bus conflict"
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS --
+  source: "event_driven_waiting: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), EVENTS (selectable events: pin rise, fall, change, low, high; SEn set when the event occurs, cleared by the matched SETSEn and wait). Clearing: the same document, SMART PINS --
     \"A cog acknowledges a smart pin whenever it does a WRPIN, WXPIN, WYPIN, RDPIN or AKPIN
     on it. This causes the smart pin to lower its IN signal...\" and the RQPIN exception."
 
@@ -529,11 +540,20 @@ in_flag:
       "%001": "IN rises"
       "%010": "IN falls"
       "%011": "IN changes"
+      "%11x": "IN is high (a level)"
     format: "setse1 #%MMM<<6 + pin"
+    edge_rule: "An edge event needs a new edge after SETSEn: if IN is already high and not yet acknowledged when the rise event is set up, no rise follows and the wait never returns. Set up the rise event while the pin is still in reset (before DIRH), or use the level form for a single wait on a pin that is already running."
     example: |
-      setse1  #%001<<6 + pin   ' Event on IN rise
-      waitse1                   ' Wait for the IN rise
-      rdpin   result, #pin      ' Read result
+      ' Configure the pin first (DIR low), then arm, then start it
+      setse1  #%001<<6 + pin   ' Event on IN rise, armed while IN is still low
+      dirh    #pin             ' Start the smart pin
+      .loop   waitse1          ' Wait for the next IN rise
+      rdpin   result, #pin     ' Read and acknowledge, so that IN can rise again
+      jmp     #.loop
+      ' One wait on a pin already running, whether or not IN has risen:
+      '   setse1  #%110<<6 + pin
+      '   waitse1
+      '   rdpin   result, #pin
     vs_polling: "The matched WAITSEn instruction will block until the event occurs; the matched POLLSEn instruction will check for the event without blocking"
     see_also: "architecture/event_system.yaml"
 
@@ -558,7 +578,7 @@ dac_capabilities:
     - "Noise (mode %00001)"
 
 performance:
-  adc_sample_period: "POWER(2, X[3:0]) clocks (X[5:4] = %00, SINC2 sampling); when X[5:4] > %00, WYPIN after WXPIN replaces the period with Y[13:0]. The accumulators are 27 bits wide, allowing up to 512 clocks per decimation in SINC3 filtering and up to 11,585 clocks in SINC2 filtering"
+  adc_sample_period: "POWER(2, X[3:0]) clocks (X[5:4] = %00, SINC2 sampling); when X[5:4] > %00, WYPIN after WXPIN replaces the period: with Y[13:0] in the filtering modes, but with Y mod 512 in raw bitstream mode (%11), where 0 and 512 both give 512. The accumulators are 27 bits wide, allowing up to 512 clocks per decimation in SINC3 filtering and up to 11,585 clocks in SINC2 filtering"
   pwm_resolution: "Triangle/sawtooth/SMPS PWM output: base period X[15:0] in clocks, frame period X[31:16] in base periods, output value Y[15:0]"
 
 pin_pairing:
@@ -566,7 +586,7 @@ pin_pairing:
     description: "Each I/O pin circuit is powered from its local 3.3V supply pin and connects to its own pin and to its odd/even adjacent pin: P0 and P1 see each other's pins as adjacent pins, as do P2 and P3, and so on."
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), PIN CONFIGURATION MODES (diagram of a single I/O pin circuit)"
   usb_mode: "Even/odd pins for D-/D+"
-  differential: "For an odd pin, OTHER is the even pin's NOT output state (diff source)"
+  differential: "For an odd pin, OTHER is NOT of the even pin's output (diff source); see configuration_format.fields.tt.other_definition"
   quadrature: "Takes its A and B inputs through the %AAAA and %BBBB input selectors"
 
 # Cross-reference index (apparatus) -- navigation edges out of this file, not claims.
@@ -578,25 +598,22 @@ related_components:
   language/spin2/concepts/timing_operations.yaml: "Timing-method selection for client-code protocol timeouts; the GETCT safe-window ceiling is in that file's method_selection decision table"
 
 pin_output_hierarchy:
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (DIR and OUT bits from all cogs are OR'd before going to the pins; a smart pin's output overrides OUT/OTHER) and STREAMER (modes that output to pins OR the streamer pin-output bus with {OUTB, OUTA}; %e in D[23] enables pin output); 3_multi_cog gating: P2 hardware verification, EF-114 (one board, P0 with no smart pin mode, cog 0 and one worker cog: cog 0 DIR 1 OUT 0 with the worker DIR 0 OUT 1 reads 0, and cog 0 DIR 0 OUT 1 with the worker DIR 1 OUT 0 reads 0); two cogs at DIR high with different OUT bits: P2 hardware verification, EF-105 (one board, plain pin at P_LOW_15K, cog 0 DIR 1 OUT 0 and a worker cog DIR 1 OUT 1 reads 1); initialization_order: Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (DIR and OUT bits from all cogs are OR'd before going to the pins; a smart pin's output overrides OUT/OTHER) and STREAMER (modes that output to pins OR the streamer pin-output bus with {OUTB, OUTA}; %e in D[23] enables pin output); 3_multi_cog gating: EF-114, EF-105, EF-278; initialization_order: Parallax SPI Flash Programmer and Boot Loader v51, Programmer, Get ready to program flash; streamer_vs_smart_pin: EF-062"
   description: "How cog OUT, streamer, and smart pin outputs combine at each pin"
   layers:
     1_cog_out: "Each cog has OUTA/OUTB registers controlling pin output state"
     2_streamer: "Streamer P[31:0] data OR'd into cog's OUTA/OUTB (requires X_PINS_ON)"
-    3_multi_cog: "On a pin with no smart pin mode, a cog's OUT bit reaches the pin only through that cog's own DIR bit: with one cog at DIR high, OUT low and another at DIR low, OUT high, the pin reads low, whichever cog is which. With two cogs both at DIR high and different OUT bits on a pin whose low side drives through 15 kOhm and whose high side is fast, the pin reads high. Parallax's documents also give: DIR and OUT bits from all cogs are OR'd before going to the pins. Not documented: the level when two cogs both hold DIR high with different OUT bits at any other drive setting."
+    3_multi_cog: "On a pin with no smart pin mode, a cog's OUT bit reaches the pin only through that cog's own DIR bit: with one cog at DIR high, OUT low and another at DIR low, OUT high, the pin reads low, whichever cog is which. Each cog's OUT counts only where that cog's DIR is high; the pin drives high if any such cog has OUT high. Code that needs a defined level gives each driven pin one cog that holds DIR high."
     4_smart_pin: "When smart pin active with TT=%x1, SMART output overrides OUT/OTHER"
   implication:
-    streamer_vs_smart_pin: "A smart pin's output overrides the OUT/OTHER path; Not documented: how a streamer sharing the same pin as an active smart pin output behaves."
+    streamer_vs_smart_pin: "The streamer's pin output is ORed with the cog's {OUTB, OUTA}; in the smart-pin modes that drive the output (%00100..%01010, %11011, %11100, %11110), OUT is ignored, so the streamer's bits do not reach that pin."
     initialization_order: "The SPI clock smart pin is configured and enabled before XINIT starts the streamer (see language/pasm2/concepts/streamer_smartpin_control.yaml)"
     x_pins_on_off: "X_PINS_ON (D[23]=1) enables streamer pin output; X_PINS_OFF (D[23]=0) is the default"
 
 live_update_behavior:
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS and SMART PIN MODES; WRPIN #0 resets a running smart pin without a DIR cycle: EF-012 (bench-measured)"
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS and SMART PIN MODES; WRPIN #0 resets a running smart pin without a DIR cycle: EF-262; per_mode_runtime_updates and mid_transfer_wxpin: SMART PIN MODES, EF-102, EF-408"
   principle: |
-    WRPIN should be issued while DIR=0 (reset); WRPIN #0 (return a pin to normal mode) is the exception. After DIR is raised high, depending on the mode, new data may be fed via WXPIN/WYPIN.
-    "Once configured, DIR can be raised high and the smart pin will begin operating.
-    After that, depending on the mode, you may feed it new data via WXPIN/WYPIN or
-    retrieve results using RDPIN/RQPIN."
+    WRPIN should be issued while DIR=0 (reset); the exceptions are WRPIN #0 (return a pin to normal mode) and a running USB pair. After DIR is raised high, depending on the mode, new data may be fed via WXPIN/WYPIN, and results retrieved with RDPIN/RQPIN.
   what_needs_reset:
     wrpin_changes: "Mode (%SSSSS), input routing (AAAA/BBBB), filtering (FFF), TT bits, M bits"
     procedure: "DIRL pin → WRPIN/WXPIN → DIRH pin → WYPIN pin (write Y after enable; required for pulse, transition and asynchronous serial transmit). Exception: synchronous serial transmit (%11100) in continuous mode needs its first WYPIN during reset -- see critical_requirements.reset_before_configure"
@@ -630,43 +647,50 @@ live_update_behavior:
       wypin: "Updates duty (may set once and let repeat)"
       wxpin: "Changes base period and frame period"
     quadrature_01011:
-      wypin: "Not documented: a WYPIN parameter for this mode. The quadrature encoder can be zeroed by pulsing DIR low at any time."
+      wypin: "No Y parameter: the mode uses X only (a WYPIN still acknowledges the pin). Pulsing DIR low zeroes the count at any time."
       wxpin: "Changes measurement period"
     counters_01100_01111:
-      wypin: "Y[0] selects mode variant in %01110/%01111"
+      wypin: "Y[0] selects the variant in %01110/%01111; %01100 and %01101 have no Y parameter"
       wxpin: "Changes measurement period"
     timing_10000_10010:
-      wypin: "Y[1:0] sets sensitivity (high/rise/edge) in %10010"
-      wxpin: "In %10010, X is the number of A-input highs/rises/edges to accumulate (Y[2]=0) or the number of clocks before a timeout (Y[2]=1). Not documented: an X role for %10000 and %10001."
+      wypin: "In %10010, Y[1:0] sets sensitivity (high/rise/edge) and Y[2] selects the timeout form"
+      wxpin: "In %10010, X is the number of A-input highs/rises/edges to accumulate (Y[2]=0) or the number of clocks before a timeout (Y[2]=1). %10000 and %10001 take no X: states are timed continuously."
     period_freq_10011_10111:
       wypin: "Y[1:0] sets A/B rise/edge sensitivity"
       wxpin: "Changes period count or minimum clock window"
     adc_11000_11001:
-      wypin: "For modes other than SINC2 sampling (X[5:4] > %00), WYPIN after WXPIN overrides the initial period set by X[3:0] with the value in Y[13:0]"
+      wypin: "For modes other than SINC2 sampling (X[5:4] > %00), WYPIN after WXPIN overrides the initial period set by X[3:0]: with Y[13:0] in the filtering modes, with Y mod 512 in raw bitstream mode"
       wxpin: "Changes sample mode X[5:4] and period X[3:0]"
     sync_tx_11100:
       wypin: "Loads next word to transmit (buffered → shifter → IN raised)"
       wxpin: "Changes update mode X[5] and bit count X[4:0]"
     sync_rx_11101:
-      wypin: "Not documented: a WYPIN parameter for this mode"
+      wypin: "No Y parameter: the mode is configured by WXPIN alone; a WYPIN still acknowledges the pin."
       wxpin: "Changes sample position X[5] and bit count X[4:0]"
     async_tx_11110:
       wypin: "Loads next word to transmit (buffered → shifter → IN raised)"
       wxpin: "Changes baud rate X[31:16]/X[15:10] and bit count X[4:0]"
     async_rx_11111:
-      wypin: "Not documented: a WYPIN parameter for this mode"
+      wypin: "No Y parameter: the mode is configured by WXPIN alone; a WYPIN still acknowledges the pin."
       wxpin: "Changes baud rate and bit count"
-  mid_transfer_wxpin: "Not documented: the effect of a WXPIN issued while a serial transfer is in progress."
+  mid_transfer_wxpin: "Change X between transfers; on asynchronous transmit, after RDPIN WC reads busy clear. On a running USB pair a WXPIN takes effect from the next packet."
 
 electrical_limits:
-  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Absolute Maximum Electrical Ratings, p.47; DC Characteristics (VIO supply voltage), p.47"
+  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Absolute Maximum Electrical Ratings, p.47; DC Characteristics (VIO supply voltage), p.47; five_volt: Parallax P2 Edge Breakout Board guide (#64029)"
   io_voltage: "Vxxyy (VIO Supply Voltage) min 3.15 V / typ 3.3 V / max 3.45 V. Voltage on all other pins with respect to GND is rated -0.3 V to (Vxxyy + 0.3 V)."
   pin_voltage_limit: "Voltage on all other pins with respect to GND: -0.3 V to (Vxxyy + 0.3 V). Note: I/O pin voltages in respect to GND may be exceeded if the internal protection diode forward bias current is not exceeded."
   protection_diode_limit: "Max DC current into an input pin with internal protection diode forward biased: ±10 mA"
   per_pin_current: "Max. allowable current per I/O pin: ±30 mA"
-  full_ratings: "architecture/io_pin_timing.yaml absolute_maximum_ratings and input_voltage_and_protection carry the I/O-pin limits and the protection diode current limit. Not documented: 5 V signals on an I/O pin."
+  five_volt: "The I/O pins are not 5 V tolerant: do not connect a 5 V signal directly to one."
+  full_ratings: "architecture/io_pin_timing.yaml absolute_maximum_ratings and input_voltage_and_protection carry the I/O-pin limits and the protection diode current limit."
   related:
     - architecture/io_pin_timing.yaml
+
+sources:
+  - "operating_modes and pin_control_instructions: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS; P2 Instructions v35 - Rev B/C Silicon, TESTP and TESTPN rows"
+  - "dac_capabilities: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS (%TT in DAC_MODE) and SMART PIN MODES (%00001..%00011)"
+  - "performance.adc_sample_period: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000; EF-355. performance.pwm_resolution: the same document, SMART PIN MODES, %01000..%01010"
+  - "pin_pairing.usb_mode: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS and SMART PIN MODES, %11011. pin_pairing.quadrature: the same document, SMART PINS and SMART PIN MODES, %01011"
 
 related:
   - architecture/pin-drive-configuration.yaml
@@ -677,7 +701,7 @@ related:
 
 see_also:
   - "Smart pin mode reference: architecture/smart-pins/ (one YAML file per mode)"
-  - "Serial protocol implementations"
-  - "PWM generation guide"
-  - "ADC/DAC applications"
+  - "Serial protocol implementations: architecture/smart-pins/spi-implementation-guide.yaml"
+  - "PWM generation guide: architecture/smart_pin_patterns.yaml"
+  - "ADC/DAC applications: architecture/smart_pin_patterns.yaml"
 

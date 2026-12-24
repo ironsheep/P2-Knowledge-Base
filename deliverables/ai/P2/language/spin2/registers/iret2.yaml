@@ -2,8 +2,14 @@ register: "IRET2"
 type: register
 category: "Interrupt Vectors"
 description: |
-  Interrupt 2 return vector
+  Interrupt 2 return vector ($1F3). When INT2 occurs, the cog stores the C and Z flags and the return
+  address here; RETI2 uses them to return. Do not write it while INT2 is in use.
 examples:
-  - "IRET2 := return_point"
+  - "reti2                   ' PASM2: end the service routine, return through IRET2"
 address: "499"
 access: "read_write"
+related:
+  - language/spin2/registers/ijmp2.yaml
+  - language/pasm2/reti2.yaml
+  - language/pasm2/resi2.yaml
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (the C/Z flags and return address are stored in the IRET register; RETI2 = CALLD INB,IRET2 WCZ)"

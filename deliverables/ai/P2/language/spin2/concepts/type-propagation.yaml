@@ -11,7 +11,7 @@ description: |
 rules:
   var_block:
     name: "VAR Block — Type IS Sticky"
-    behavior: "Type specifier applies to ALL subsequent names on the same line until a new type specifier is encountered"
+    behavior: "A type (BYTE, WORD, LONG, ^BYTE, ^WORD, ^LONG, a STRUCT name or ^StructName) applies to all following names on the same line until another type appears"
     default: "LONG"
     example:
       code: |
@@ -22,8 +22,8 @@ rules:
       explanation: "On each VAR line, the type set by the first specifier persists across all comma-separated names"
 
   pub_pri_parameters:
-    name: "PUB/PRI Parameters — always long (or pointer); no BYTE/WORD parameters"
-    behavior: "A parameter is a long. A ^BYTE, ^WORD, ^LONG or ^StructName override makes that one parameter a pointer; the override applies only to the name it precedes"
+    name: "PUB/PRI Parameters — a long, a pointer or a structure; no BYTE/WORD parameters"
+    behavior: "A parameter is a long. A STRUCT name before it (point p) makes that one parameter a structure of up to 15 longs, passed by value. A ^BYTE, ^WORD, ^LONG or ^StructName override makes that one parameter a pointer; the override applies only to the name it precedes"
     default: "LONG"
     example:
       code: |
@@ -33,8 +33,8 @@ rules:
     gotcha: "Opposite of VAR, where a size carries to the following names on the line"
 
   pub_pri_return_values:
-    name: "PUB/PRI Return Values — always long (or pointer); no BYTE/WORD results"
-    behavior: "A result is a long. A ^BYTE, ^WORD, ^LONG or ^StructName override makes that one result a pointer; the override applies only to the name it precedes"
+    name: "PUB/PRI Return Values — a long, a pointer or a structure; no BYTE/WORD results"
+    behavior: "A result is a long. A STRUCT name before it makes that one result a structure of up to 15 longs. A ^BYTE, ^WORD, ^LONG or ^StructName override makes that one result a pointer; the override applies only to the name it precedes"
     default: "LONG"
     example:
       code: |
@@ -67,7 +67,7 @@ rules:
 summary_table:
   - context: "VAR block (same line)"
     sticky: "YES — sticky across commas"
-    inline_override: "N/A"
+    inline_override: "A new type applies to the names after it: BYTE a, b, WORD c, d"
     default: "LONG"
   - context: "DAT block (same line)"
     sticky: "YES — line base type persists"
@@ -75,15 +75,19 @@ summary_table:
     default: "Required"
   - context: "PUB/PRI parameters"
     sticky: "NO — each name is its own"
-    inline_override: "^BYTE/^WORD/^LONG/^StructName only (pointer), per name"
+    inline_override: "^BYTE/^WORD/^LONG/^StructName (pointer) or StructName (structure), per name"
     default: "LONG"
   - context: "PUB/PRI return values"
     sticky: "NO — each name is its own"
-    inline_override: "^BYTE/^WORD/^LONG/^StructName only (pointer), per name"
+    inline_override: "^BYTE/^WORD/^LONG/^StructName (pointer) or StructName (structure), per name"
     default: "LONG"
   - context: "PUB/PRI local variables"
     sticky: "NO — resets each name"
-    inline_override: "N/A"
+    inline_override: "BYTE/WORD/LONG/StructName or ^type, per name"
+    default: "LONG"
+  - context: "STRUCT members"
+    sticky: "NO — each member is its own"
+    inline_override: "BYTE/WORD/LONG/StructName, per member"
     default: "LONG"
 
 common_mistakes:
@@ -104,10 +108,9 @@ common_mistakes:
     correct: "PUB foo() | BYTE x, BYTE y  ' Explicitly type if not LONG"
 
 notes:
-  - "These rules apply to PNut-TS Spin2 compiler"
-  - "The VAR sticky behavior matches traditional Spin1 behavior"
-  - "LONG is always the default when no type is specified"
-  - "Type propagation is a compile-time concept — no runtime cost"
+  - "LONG is the default when no type is specified; a DAT line must name its type"
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, DAT Blocks, CON Blocks (Data structures), version history (v45, v46); refused forms: PNut-TS v1.55.13"
 
 related:
   - language/spin2/keywords/BYTE.yaml

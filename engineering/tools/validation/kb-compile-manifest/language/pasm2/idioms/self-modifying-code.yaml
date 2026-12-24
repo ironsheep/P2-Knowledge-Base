@@ -3,26 +3,26 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: idioms[0].examples[0]
-    fp: "b275ef2f06935fb1"
+    fp: "c07d8ffe61dbbc22"
     compile: fragment
     wrap: pasm2-dat
     assumes: [dest_reg, label:.target]
   - at: idioms[1].examples[0]
-    fp: "7943e90e3fa0eab8"
+    fp: "d9dfd9fa0ff5c0a6"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [current_addr, label:.read_op]
+    assumes: [reg_number, label:.read_op]
   - at: idioms[2].examples[0]
     fp: "d4fa266791572967"
     compile: fragment
     wrap: pasm2-dat
     assumes: [s, zeroa, spi_cmd1, spi_cmd4]
-  - at: idioms[3].description
-    fp: "ac864db6e7578b42"
-    compile: not-code
-    reason: "YAML description prose (English sentences), not code"
   - at: idioms[3].examples[0]
-    fp: "8daccb89c662d30c"
+    fp: "865e3b8e22996b2d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [index, base_reg, value]
+  - at: idioms[0].context
+    fp: "8c3a699a40182550"
+    compile: not-code
+    reason: "YAML description prose (English sentences) with an inline spacing listing (setd/sets/nop) that is not a complete statement sequence"

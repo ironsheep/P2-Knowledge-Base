@@ -1,5 +1,5 @@
 # Spin2 Language Construct: CASE
-# Source: Spin2 v51 documentation, pnut-ts Control-Flow-Usage-Guide.md
+# Source: Parallax Propeller 2 Spin2 Language Documentation v55, CASE / CASE_FAST
 # Critical for: Multi-way branching and efficient decision trees
 
 construct: "CASE"
@@ -61,15 +61,14 @@ syntax_forms:
         match2: action2
     description: "Uses an indexed jump table of up to 256 entries to branch straight to the matching code"
     constraints:
-      - "All case values must be within 255 of each other"
+      - "Match values and ranges must be unique constants, all within 255 of each other"
       - "Works best with dense integer ranges (0, 1, 2, 3...)"
-      - "Generates larger code for sparse values"
+      - "May compile to larger code than CASE"
     when_to_use:
       - "Command dispatch with sequential integer codes"
       - "State machine transitions"
       - "Menu selections with numeric choices"
     when_not_to_use:
-      - "Character matching (use regular CASE)"
       - "Sparse value sets"
       - "Ranges spanning more than 255"
 
@@ -96,18 +95,10 @@ special_features:
     rationale: "Prevents common bugs from forgotten breaks"
 
 why_this_matters:
-  p2_specific: |
-    The P2's CASE implementation is optimized for common embedded patterns:
-    - State machines in COGs
-    - Command interpreters for serial protocols
-    - Sensor value categorization
-    - Pin multiplexing decisions
-  
   efficiency: |
     CASE_FAST dispatches through an indexed jump table of up to 256 entries in the
     compiled bytecode, branching straight to the matching code instead of testing the
     matches in sequence. It saves time at a possible cost of larger compiled code.
-    The KB publishes no clock count for it.
 
 common_patterns:
   - pattern: "state_machine"
@@ -135,17 +126,17 @@ common_patterns:
   - pattern: "command_processor"
     description: "UART command handler"
     code: |
-      CASE UPPER(command)
-        "R": 
+      CASE command              ' list both letter cases
+        "R", "r":
           value := read_register(param)
-          
-        "W":
+
+        "W", "w":
           write_register(param, value)
-          
-        "S":
+
+        "S", "s":
           show_status()
-          
-        "?" , "H":
+
+        "?", "H", "h":
           show_help()
           
         OTHER:

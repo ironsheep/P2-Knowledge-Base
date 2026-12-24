@@ -4,30 +4,9 @@
 category: streamer
 description: Complete streamer symbol definitions with values
 
-# Count of the records actually present below, derived by walking them. This
-# field read 82 until 2026-09-05; the file holds 78 records carrying a `symbol:`
-# key, with no duplicates, so the old tally overstated the file by four and no
-# fourth-symbol group is missing -- there were never 82. Corrected rather than
-# explained away, per the same rule that corrected
-# spin2-builtin-symbols-complete.yaml's 1224-vs-136.
 total_symbols: 78
 
-# Findability index. `generate-p2kb-index.py` harvests names from TOP-LEVEL
-# fields, and every symbol below is defined one level down under a `symbol:` key
-# inside a mode list -- so without this block not one X_* streamer constant is
-# reachable by name through the published index, and neither is this file. That
-# was measured on 2026-09-05: X_RFBYTE_1P_1DAC1, X_IMM_32X1_LUT and
-# X_ALT_ON all resolved to nothing, while X_PINS_ON and X_WRITE_ON resolved only
-# because architecture/streamer/pin-selection.yaml happens to list those two in
-# its own hand-written aliases.
-#
-# These constants are what a streamer command word is COMPOSED FROM, and
-# composing one wrong is silent -- see pin-selection.yaml's
-# what_goes_wrong_at_an_unaligned_base. A constant an agent cannot look up is a
-# constant it will guess.
-#
-# Every name here is DEFINED below -- an alias is a lookup key, never a
-# definition.
+# A streamer command word is composed from these constants, joined with `|`.
 aliases:
   - "X_16P_2DAC8_WFWORD"
   - "X_16P_4DAC4_WFWORD"
@@ -414,7 +393,7 @@ pin_control:
   - symbol: X_PINS_ON
     value: "$0080_0000"
     encoding: "%1 << 23"
-    description: "Enable pin output. SAME BIT as X_WRITE_ON — D[23] is one enable whose meaning follows the mode: pin output in output modes, WRFAST in capture modes. They are not two independent controls, and setting 'both' sets one bit once. See architecture/streamer/pin-selection.yaml enable_control"
+    description: "Enable pin output. SAME BIT as X_WRITE_ON — D[23] is one enable whose meaning follows the mode: pin output in output modes, WRFAST in capture modes. They are not two independent controls, and setting 'both' sets one bit once. Do not use with X_DDS_GOERTZEL_*: there D[23] selects SINC2. See architecture/streamer/pin-selection.yaml enable_control"
 
 # Control symbols - Write enable
 write_control:
@@ -426,19 +405,19 @@ write_control:
   - symbol: X_WRITE_ON
     value: "$0080_0000"
     encoding: "%1 << 23"
-    description: "Enable WRFAST. SAME BIT as X_PINS_ON — D[23] is one enable whose meaning follows the mode: WRFAST in capture modes, pin output in output modes. See architecture/streamer/pin-selection.yaml enable_control"
+    description: "Enable WRFAST. SAME BIT as X_PINS_ON — D[23] is one enable whose meaning follows the mode: WRFAST in capture modes, pin output in output modes. Do not use with X_DDS_GOERTZEL_*: there D[23] selects SINC2. See architecture/streamer/pin-selection.yaml enable_control"
 
 # Control symbols - Bit order
 bit_order:
   - symbol: X_ALT_OFF
     value: "$0000_0000"
     encoding: "%0 << 16"
-    description: "LSB first (default)"
-    
+    description: "Data sequence within each byte taken bottom-first (default)"
+
   - symbol: X_ALT_ON
     value: "$0001_0000"
     encoding: "%1 << 16"
-    description: "MSB first"
+    description: "Data sequence within each byte taken top-first (D[16], the %a bit). Use it only with the modes that have %a: the 1-, 2- and 4-pin modes (immediate, RDFAST and capture) and X_RFLONG_32X1_LUT, X_RFLONG_16X2_LUT and X_RFLONG_8X4_LUT. Do not use it with any other mode. Where the mode already has D[16] = 1 it changes nothing (X_IMM_4X8_2DAC4, X_IMM_2X16_4DAC4, X_IMM_1X32_4DAC8, X_RFBYTE_8P_2DAC4, X_RFWORD_16P_4DAC4, X_RFLONG_32P_4DAC8, X_RFBYTE_RGBI8, X_RFWORD_RGB16, X_8P_2DAC4_WFBYTE, X_16P_4DAC4_WFWORD, X_32P_4DAC8_WFLONG, X_1ADC8_8P_2DAC8_WFWORD, X_2ADC8_16P_4DAC8_WFLONG, X_DDS_GOERTZEL_SINC1, X_DDS_GOERTZEL_SINC2). In the four X_IMM_*_LUT modes it sets the low bit of the LUT base %bbbb, so the base moves and the mode stays. In the remaining modes the word is no longer that mode (X_RFBYTE_8P_1DAC8 | X_ALT_ON is X_RFWORD_16P_4DAC4)."
 
 # DAC routing symbols
 dac_routing:
@@ -525,10 +504,10 @@ dac_routing:
 # Usage example
 usage_example: |
   ' Compose streamer command using symbols.
-  ' COMPOSE WITH | THROUGHOUT — never +. A base that is not aligned for its mode
-  ' CARRIES into the mode field when added, silently selecting a different mode at a
-  ' different pin group; with | it cannot carry. Check the alignment rule first:
-  ' architecture/streamer/pin-selection.yaml (alignment_rule, composition_rule).
+  ' Join EVERY term with | (never +: | binds before +, so one + still carries), and
+  ' give the mode a base it is aligned for (8 pins and wider: a multiple of 8).
+  ' A misaligned base lands on the mode's fixed bits and can select another mode.
+  ' See architecture/streamer/pin-selection.yaml (alignment_rule, composition_rule).
   mode := X_RFWORD_RGB16 | X_PINS_ON | X_DACS_3_2_1_0 | (base << 17) | 640
   
   ' This creates:
@@ -541,3 +520,5 @@ usage_example: |
 see_also:
   - architecture/streamer/modes-reference.yaml
   - architecture/streamer/dac-routing.yaml
+  - architecture/streamer/pin-selection.yaml
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Streamer Modes (names, values, templates); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER (mode table, the %a sentence)"

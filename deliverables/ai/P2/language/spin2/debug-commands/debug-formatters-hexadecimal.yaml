@@ -1,12 +1,6 @@
 # Hexadecimal Debug Formatters (UHEX/SHEX)
 # ALL support underscore (_) variants
 
-
-# Findability index (2026-09-05). This file named itself in no
-# top-level field, so neither it nor anything it documents was reachable by
-# name through the published index -- only by guessing its camelCase key.
-# An alias is a lookup key, never a definition; every name below is defined
-# in this file.
 aliases:
   - "UHEX"
   - "UHEX_"
@@ -23,6 +17,12 @@ aliases:
 
 underscore_rule: "UHEX(x) → 'x = $1F4' | UHEX_(x) → '$1F4'"
 
+format: >-
+  A $ prefix, with _ between groups of four digits. UHEX and SHEX print only the
+  digits the value needs ($0, $400, $1_0000). The BYTE, WORD and LONG forms
+  print 2, 4 or 8 digits; BYTE and WORD take the low 8 or 16 bits of the value.
+  A negative signed value is printed as - followed by its magnitude.
+
 unsigned:
   UHEX: {output: "$0 to $FFFF_FFFF", auto_size: true}
   UHEX_BYTE: {output: "$00 to $FF", digits: 2}
@@ -36,7 +36,21 @@ signed:
   SHEX_LONG: {output: "-$8000_0000 to $7FFF_FFFF", digits: 8}
 
 examples:
-  - "DEBUG(UHEX(addr)) → 'addr = $400'"
-  - "DEBUG(UHEX_(addr)) → '$400'"
-  - "DEBUG(SHEX_(offset)) → '-$20'"
-  - "DEBUG(UHEX_LONG(reg)) → always 8 digits"
+  - "DEBUG(UHEX(addr))          ' addr = $400"
+  - "DEBUG(UHEX_(addr))         ' $400"
+  - "DEBUG(SHEX_(offset))       ' -$20 when offset holds -32"
+  - "DEBUG(UHEX_LONG(value))    ' value = $0000_00FF when value holds 255"
+
+arrays: "UHEX_BYTE_ARRAY, UHEX_WORD_ARRAY, UHEX_LONG_ARRAY, UHEX_REG_ARRAY and the SHEX forms: see language/spin2/debug-commands/debug-formatters-arrays.yaml"
+
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG, the hexadecimal output-command tables"
+  - "Parallax Spin2/PASM Debugger v51 (2025.04.02) (value_cmd, hexout)"
+
+related:
+  - language/spin2/debug-commands/debug.yaml
+  - language/spin2/debug-commands/debug-formatters-overview.yaml
+  - language/spin2/debug-commands/debug-formatters-complete.yaml
+  - language/spin2/debug-commands/debug-formatters-arrays.yaml
+  - language/spin2/debug-commands/debug-formatters-decimal.yaml
+  - language/spin2/debug-commands/debug-formatters-binary.yaml

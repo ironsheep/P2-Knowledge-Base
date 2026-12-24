@@ -13,7 +13,7 @@ blocks:
     wrap: spin2-method
     assumes: [angle, x2, y2, radius, plot()->1/2, center_x, center_y]
   - at: examples[2].code
-    fp: "6f2e58bf36afa2e8"
+    fp: "96ba609068dda107"
     compile: fragment
     wrap: spin2-method
     assumes: [i, num_vertices, vx, vy, rotation]

@@ -9,19 +9,25 @@ encoding:
 timing:
   cycles: 2
   type: fixed
-description: 'Set Q to D. Use before RDLONG/WRLONG/WMLONG to set LUT block transfer.
+description: >-
+  Set Q to D. Use before RDLONG/WRLONG/WMLONG to set a block transfer to or from lookup
+  RAM instead of cog registers; the value is the number of longs minus 1.
 
+  SETQ2 + RDLONG reads hub longs into LUT; SETQ2 + WRLONG/WMLONG writes LUT longs to hub.
+  The D (RDLONG) or D-source (WRLONG, WMLONG) operand is the first LUT address.
 
-  SETQ2 enables block transfers to/from LUT RAM instead of COG RAM:
-
-  - SETQ2 + RDLONG: Block read from hub to LUT
-
-  - SETQ2 + WRLONG: Block write from LUT to hub
-
-  '
+  Put SETQ2 directly before the block transfer (an ALTx, or the AUGS or AUGD that ## adds,
+  may come between).
 flags_affected:
   C: No effect
   Z: No effect
+silicon_errata:
+  block_transfer_ptrx_delta:
+    description: "An ALTx, AUGS or AUGD between SETQ2 and a block RDLONG/WRLONG/WMLONG that uses a PTRx expression cancels the block-size handling of that expression: every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx. Keep SETQ2 adjacent to the transfer; a ## operand on the transfer itself counts too, so then use plain PTRA/PTRB and add the block size to the pointer afterwards. Full detail: language/pasm2/concepts/setq_block_ops.yaml."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-133, EF-134, EF-135"
+  block_read_after_no_wait_rdfast:
+    description: "A SETQ2 block RDLONG started fewer than 16 clocks after a no-wait RDFAST does not reliably deliver the block. Start it 16 or more clocks after the no-wait RDFAST, or use the waiting RDFAST. Full account: language/pasm2/rdfast.yaml silicon_errata."
+    source: "EF-213"
 documentation_source: "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (SETQ2, RDLONG, WRLONG rows); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SETQ CONSIDERATIONS; FAST BLOCK MOVES"
 documentation_level: comprehensive
 examples:

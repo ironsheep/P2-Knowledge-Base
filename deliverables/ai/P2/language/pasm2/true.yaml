@@ -1,5 +1,5 @@
-constant: true
-name: true
+constant: 'TRUE'
+name: 'TRUE'
 value: -1
 hex_value: $FFFFFFFF
 description: 'Logical true constant
@@ -9,23 +9,17 @@ description: 'Logical true constant
   '
 category: Constants
 documentation_level: complete
-usage: 'Use in conditional logic and boolean operations
-
-  Commonly used with conditional execution suffixes
-
-  '
 examples:
 - code: |
     cmp     x, #0       wz          ' Compare x with 0
     mov     result, ##TRUE          ' Default to TRUE
-    if_z    mov result, ##FALSE     ' Set to FALSE if x was 0
+    if_z    mov result, #FALSE      ' Set to FALSE if x was 0
   description: Using TRUE in conditional logic
 notes:
-- 'FALSE fits a 9-bit immediate: mov flag, #0. TRUE (-1) does not: write ##TRUE (the compiler adds an AUGS) or neg flag, #1.'
-- All bits set (-1 in signed representation)
-- Standard boolean true value in PASM2
-- Compatible with bitwise operations
+- 'FALSE fits a 9-bit immediate: mov flag, #FALSE. TRUE (-1) does not: write ##TRUE (the compiler adds an AUGS) or neg flag, #1.'
+- 'Under PNut-TS, mov flag, #TRUE (one #) assembles without an error, but to the long $FFFF_FFFF, which is not the MOV'
 related:
-- false
-- conditional_execution
+- language/pasm2/false.yaml
+- language/pasm2/concepts/conditional_execution.yaml
 oneliner: Logical true constant
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Constants, Numerics, p.27 (TRUE: -1, $FFFFFFFF; FALSE: 0, $00000000); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler notes (## invokes AUGS/AUGD for a constant larger than 9 bits); P2 Instructions v35 - Rev B/C Silicon, NEG row (D = -S); mov with #TRUE assembling to $FFFFFFFF: CP-085"

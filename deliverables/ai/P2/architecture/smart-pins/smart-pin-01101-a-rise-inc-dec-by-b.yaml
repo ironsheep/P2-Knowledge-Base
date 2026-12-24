@@ -19,7 +19,7 @@ detailed_description:
 
   timing: |
     Continuous mode (X=0): the current 32-bit count can always be read via RDPIN/RQPIN
-    Periodic mode (X>0): events are counted for X clock cycles, then the result is placed in Z
+    Periodic mode (X>0): events are counted for X clock cycles, then the result is placed in Z; RDPIN returns the last completed period's count
     IN flag raised at end of each measurement period
     During reset (DIR=0), IN is low and Z is set to the adder value (0/1/-1)
 
@@ -27,7 +27,7 @@ registers:
   x_register:
     bits_31_0: "Measurement period in clocks (0=continuous totalizer)"
   y_register:
-    function: "Not documented: a Y role for this mode"
+    function: "No Y parameter: the mode uses X only."
   z_register:
     function: "32-bit count (A-input positive edges, incremented when B=1 and decremented when B=0)"
 
@@ -50,22 +50,16 @@ code_examples:
         pinstart(step_pin, P_REG_UP_DOWN | P_PLUS1_B, 0, 0)
 
         repeat
-          position := read_z(step_pin)           ' Read current position (signed count)
+          position := rdpin(step_pin)            ' Read current position (signed count)
 
           if position <> last_pos
             debug("Position: ", sdec(position))
             last_pos := position
 
-          ' Reset position on button press
+          ' Zero the position while a button on P0 is high
           if ina.[0]
-            pinclear(step_pin)
-            pinstart(step_pin, P_REG_UP_DOWN | P_PLUS1_B, 0, 0)
-
-      PRI read_z(pin) : z
-        ' PASM2 RDPIN keeps all 32 bits of Z, the sign bit included (the Spin2 RDPIN() method returns the C flag in bit 31)
-        org
-          rdpin   z, pin
-        end
+            pinfloat(step_pin)                   ' DIR low zeroes the count
+            pinlow(step_pin)                     ' DIR high restarts it
 
       DAT
       ' PASM2 periodic measurement example
@@ -82,6 +76,10 @@ code_examples:
         if_nc   jmp #.loop
         rdpin   velocity, #step_pin              ' Count for the period
         jmp     #.loop
+
+      clkf            res     1
+      window          res     1
+      velocity        res     1
 
 related_modes:
   - "Mode %01011: Quadrature encoder"
@@ -102,10 +100,10 @@ notes:
   - "Counts A-input positive edges, with the B input supplying increment (B=1) or decrement (B=0)"
   - "In periodic mode all events get counted across measurements: the accumulator is set to the 0/1/-1 value that would otherwise have been added into it"
   - "During reset (DIR=0), IN is low and Z is set to the adder value (0/1/-1)"
-  - "The Spin2 example reads the count with inline PASM2 RDPIN, which keeps all 32 bits of Z; the Spin2 RDPIN() method returns the C flag in bit 31, which would replace the count's sign bit unless C is the MSB of Z. Not documented: the C flag of RDPIN in this mode."
+  - "C is bit 31 of Z in this mode, so the Spin2 RDPIN() and RQPIN() methods return the whole 32-bit signed count: do not mask bit 31"
 
 sources:
-  - "notes (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (C is either a mode-related flag or the MSB of the Z result)"
+  - "notes (Spin2 RDPIN() returns the whole count): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (Zval[31] = C flag from RDPIN); C is Z[31] in this mode: EF-426"
   - "operation, timing, registers, flags, notes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (%01101: accumulate A-input positive edges with the B input supplying increment (B=1) or decrement (B=0); reset adder value 0/1/-1)"
   - "configuration_constants.common_modifiers (P_FILT1_AB): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (%FFF = 101 uses the global filt1 settings)"
   - "code_examples (clkfreq as a hub long): Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (the clkfreq hub variable at LONG[$44], read from PASM as RDLONG x,#@clkfreq)"

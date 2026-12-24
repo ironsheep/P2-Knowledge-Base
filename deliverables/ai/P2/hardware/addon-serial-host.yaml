@@ -33,12 +33,10 @@ pin_group:
     actual_P2_pin = base_pin + offset. The board defines its functions by OFFSET
     within an 8-pin eval-header group; the user chooses which header (base_pin)
     it plugs into. base_pin is the first pin of that group.
-  base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_caution: 'base_pin 56 is the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
-  base_pin_caution: >-
-    Group 56-63 (Header H): P58-P63 are shared with the host's Flash SPI and
-    serial pins - not recommended.
+  base_pin_options: [0, 8, 16, 32, 40, 48]
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1. five_volt_caution: P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), p.3; I/O Pin Breakout Edge Headers (without 5V output) in Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, pp.9-10, P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, p.6, P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, p.6, and P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.6"
+  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40 or 48: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) takes this board at base_pin 0, 8 or 16 only."
+  five_volt_caution: "Do not use base_pin 24 or 56: on the P2 Eval Board (Rev C) and on the P2 Edge carriers, the P24-P31 and P56-P63 headers have no 5 V pin, and this board needs 5 V to function."
 
 signal_map:
   source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), I/O Pin table, p.3"
@@ -53,30 +51,32 @@ signal_map:
     - {offset: 7, signal: "Serial channel 2 : Data D+", direction: bidir, notes: "USB host channel 2, positive half of the differential pair."}
   usb_pin_pairing_note: >-
     Each channel's D-/D+ occupy an adjacent even/odd pin pair (offsets 2/3 and
-    6/7), which is the ordering the P2 USB smart-pin mode requires.
+    6/7), which is the ordering the P2 USB smart-pin mode requires. WRPIN the USB
+    mode to both pins of the pair; WXPIN, which selects host or device, full or low
+    speed, and the baud rate, goes to the even pin.
 
 usb_host_capabilities:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), p.3"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), p.3; host 5 V switching: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 3. ACC HDR Male Header, p.5; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, 10. ACC ON/OFF Header, p.5; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 5. Power Header, p.5"
   ports: "twin USB-type A sockets, allowing two USB-type devices to be connected simultaneously (for example a keyboard and a mouse)"
   power_switch: >-
     Each socket is protected by a current-limited load switch that allows up to
     500 mA continuous current, subject to overall available system power.
   protection: "reverse current blocking, short-circuit protection, over-temperature protection, and VBUS soft start"
   enable_sequence: >-
-    "To enable the Serial Host 5V power output on each channel, set the
-    corresponding channel enable pin high. I/O pin 1 for channel 1, and I/O pin 5
-    for channel 2." In base+offset terms: drive base+1 and/or base+5 high.
+    Drive base+1 high to switch on the 5 V output of channel 1, and base+5 high for
+    channel 2.
   requires_5v: >-
-    The board requires 5 V to function. When used with the P2-ES Eval Board Rev B,
-    the shunt jumper must connect that board's ACC HDR and 5V pins to supply 5 V to
-    its I/O Pin Breakout Edge Headers.
+    The board requires 5 V to function. On the P2 Eval Board, move the ACC HDR
+    jumper across both pins (shipped off); on the P2 Edge Module Breadboard, set the
+    accessory-header 5V shunt to ON; on the P2 Edge Breakout Board (#64029), keep
+    the "HDR 5V ON" jumper fitted.
 
 development_workflow:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B) (enable pins and the 5 V requirement), p.3, and the host compatibility, the 8-pin header block, and the auxiliary-power recommendation, p.1"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B) (enable pins and the 5 V requirement), p.3, and the host compatibility, the 8-pin header block, and the auxiliary-power recommendation, p.1; the two USB inputs and their limits: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications, p.2"
   steps:
-    - "Confirm the host supplies 5 V to the accessory header. On a P2-ES Eval Board Rev B this means fitting the shunt jumper across ACC HDR and 5V."
-    - "Connect the auxiliary power supply to the P2-EVAL board's P2-USB socket; accessory current may exceed what the PC-USB socket provides."
-    - "Plug the board onto one 2x6 accessory header; it uses that header's eight I/O pins (offsets 0-7)."
+    - "Switch on the host's accessory-header 5 V (see usb_host_capabilities.requires_5v)."
+    - "On the P2 Eval Board, connect a supply to the AUX USB socket (2000 mA limit): the board may need more than the PC USB socket's 500 mA."
+    - "Plug the board onto one 2x6 accessory header that has a 5 V pin (not P24-P31 or P56-P63); it uses that header's eight I/O pins (offsets 0-7)."
     - "Enable the desired USB ports by driving base+1 (channel 1) and/or base+5 (channel 2) high."
     - "Drive base+0 and base+4 high to light the per-channel activity LEDs, or use PWM on them for brightness."
     - "Implement USB host signalling on the D-/D+ pairs at base+2/base+3 and base+6/base+7."
@@ -116,7 +116,7 @@ advantages:
 compatibility:
   source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), p.3"
   stacking:
-    position: "Any 2x6 header position on the host board"
+    position: "Any 2x6 header position that has a 5 V pin and whose pins reach the P2 (see pin_group cautions)"
     conflicts: "Each port allows up to 500 mA continuous, subject to overall available system power - check the total system power budget"
 
 applications:
@@ -139,8 +139,7 @@ educational:
     - "Power management optimization"
     - "Multi-device arbitration"
 
-documentation:
-  primary: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), p.3"
+source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B), p.3"
 
 availability:
   vendor: "Parallax Inc."

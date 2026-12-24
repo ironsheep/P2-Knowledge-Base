@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: common_patterns[0].code
-    fp: "31df5f10ba4769f4"
+    fp: "5100028503cfe40c"
     compile: program
   - at: common_patterns[1].code
     fp: "830a85e18588cd00"
@@ -21,13 +21,13 @@ blocks:
     fp: "c7be3d39a2267f11"
     compile: program
   - at: common_patterns[6].code
-    fp: "0f4ee8acbb312c0e"
+    fp: "ed6cd57457d435cb"
     compile: program
   - at: common_patterns[7].code
     fp: "fd80b1fda7dc5f7a"
     compile: program
   - at: common_patterns[8].code
-    fp: "0dfa91ccd0a3b66b"
+    fp: "65d047749dbe4186"
     compile: program
   - at: common_patterns[9].code
     fp: "9572b59f892f08bd"

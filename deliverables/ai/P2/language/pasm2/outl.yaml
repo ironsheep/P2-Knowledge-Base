@@ -15,9 +15,19 @@ description: >-
   instruction prior.
 
   When Dest is a register, the register's value bits [10:0] are used as-is to form
-  the 11-bit ID range, unless a prior SETQ overrides value bits[10:6] with the low
-  five bits of the SETQ value. An ALTx between the SETQ and OUTL keeps the
-  override, and a SETQ separated from OUTL by other instructions is not documented.
+  the 11-bit ID range.
+
+  A prior SETQ overrides Dest[10:6], with the low five bits of its value, only
+  when it immediately precedes OUTL (an ALTx, or the AUGD that ##Dest adds, between
+  keeps the override). With any other instruction between them, even a cancelled
+  or skipped one, OUTL uses its own Dest[10:6]. Write the SETQ directly before OUTL.
+
+  OUTL does not set DIR. On a pin with no smart pin mode, the OUT bit reaches the
+  pin only while this cog's DIR bit for that pin is high. In some smart pin modes
+  the smart pin drives the output level itself and OUT is ignored.
+
+  After the instruction, it takes three additional clocks before the pin starts
+  transitioning to the new state.
 
   The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap within
   the same 32-pin group (OUTA or OUTB); it will not cross the port boundary.
@@ -48,10 +58,11 @@ sources:
   - "P2 Instructions v35 - Rev B/C Silicon, row 357 (OUTL {#}D {WCZ}: OUT bits of pins D[10:6]+D[5:0]..D[5:0] = 0; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write OUTx; 2 clocks)"
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin instructions, p.39 (OUTL {#}D {WCZ}, 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, OUTH / OUTL, p.108 (Result line, Dest and WCZ parameters, encoding row 001001000, write OUTx, C and Z Orig OUTx base bit, 2 clocks; Dest[5:0], Dest[10:6], the 9-bit literal range of Dest[8:6], ##Dest, the SETQ substitution, the wrap within OUTA or OUTB, C and Z set to the original state of the base bit)"
-  - "description (an ALTx between the SETQ and the instruction keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, p.38 and ALTD, p.39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); a SETQ separated from OUTL by other instructions is in no source"
+  - "description (an ALTx between the SETQ and the instruction keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, p.38 and ALTD, p.39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; AUGD keeps the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD; three-clock latency and OUT gated by DIR: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING, and EF-114; OUT ignored in some smart pin modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING (OUTL affects pin D bit in OUTx), instruction encoding listing (EEEE 1101011 CZL DDDDDDDDD 001001000 OUTL D/# {WCZ})"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.615456'
 oneliner: Set pin(s) output level to low (0)
 related:
   - architecture/io_pin_timing.yaml
+  - language/pasm2/wrpin.yaml

@@ -9,11 +9,6 @@ description: 'Floating-point representation of PI constant
   '
 category: Constants
 documentation_level: complete
-usage: 'Use with CORDIC operations and floating-point calculations
-
-  Provides precise PI value for trigonometric computations
-
-  '
 examples:
 - code: |
     ' Load the IEEE-754 PI constant for floating-point math.
@@ -28,12 +23,10 @@ examples:
     GETQY   new_y               ' rotated Y
   description: For CORDIC, PI is a binary angle ($8000_0000), not the float constant above
 notes:
-- Approximately 3.141592653589793
-- IEEE 754 single-precision format
-- Used primarily with CORDIC and floating-point operations
 - For CORDIC angles, a full circle (2*PI) = $1_0000_0000 (2^32, wraps to 0); PI (180 deg) = $8000_0000; PI/2 (90 deg) = $4000_0000
 related:
-- qrotate
-- qvector
-- cordic_operations
+- language/pasm2/qrotate.yaml
+- language/pasm2/qvector.yaml
+- language/pasm2/concepts/cordic_solver.yaml
 oneliner: Floating-point representation of PI constant
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Constants, Numerics, p.27 (PI: floating-point value, ~3.141593, $40490FDB); Parallax Propeller 2 Spin2 Language Documentation v55, built-in numeric symbols (PI: single-precision floating-point, $4049_0FDB); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver, (X,Y) ROTATION (angle $00000000..$FFFFFFFF = 0..359.9999999 degrees; SETQ sets Y, D is X, S is the angle; GETQX and GETQY return X and Y); $4000_0000 = 90 degrees and $8000_0000 = 180 degrees: EF-185"

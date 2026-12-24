@@ -10,10 +10,11 @@ description: >-
   instruction following SCA is shielded from interrupt.
 result: >-
   The upper 16 bits of the unsigned product from the 16-bit Dest and Src multiplication
-  is substituted as the next instruction's Src value.
+  is substituted as the next instruction's Src value. With Dest = $8000 and Src = $4000
+  the next instruction receives $2000.
 parameters:
 - Dest is a register containing the 16-bit value to multiply with Src.
-- Src is a register, 9-bit literal, or 16-bit augmented literal whose value is multiplied
+- Src is a register, 9-bit literal, or augmented literal whose lower 16 bits are multiplied
   with Dest.
 - WZ is an optional effect to update the Z flag.
 flags_affected:
@@ -41,4 +42,4 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Create unsigned 16-bit scale value for next instruction's S value
 related:
-- SCAS
+- language/pasm2/scas.yaml

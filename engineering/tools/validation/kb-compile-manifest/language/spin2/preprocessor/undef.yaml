@@ -12,7 +12,7 @@ blocks:
     wrap: spin2-top
     assumes: [process_section_one()->1/0, fast_processing()->1/0]
   - at: examples[2].code
-    fp: "30cbc91c1b1512bd"
+    fp: "cf47f3cd3acc60e3"
     compile: fragment
     wrap: spin2-method
   - at: syntax.basic

@@ -3,7 +3,6 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "c9d5b16a12864af3"
+    fp: "d6337bb6d2fd89f1"
     compile: fragment
-    wrap: spin2-method
-    assumes: [saved_address]
+    wrap: pasm2-dat

@@ -2,12 +2,8 @@
 # ENH-03 compile manifest. LEGALITY ONLY: a pass proves pnut-ts accepts the block in the
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
-  - at: usage
-    fp: "e8eb1c84b44e7e5c"
-    compile: not-code
-    reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
-    fp: "1d2e38e97b93dacd"
+    fp: "fa447525176f0d27"
     compile: fragment
     wrap: pasm2-dat
     assumes: [x, result]

@@ -19,6 +19,10 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: forces.list[4].example
-    fp: "3fee9109f585e339"
+    fp: "13a98707cbd85e38"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"
+  - at: forces.list[0].how_it_cuts
+    fp: "d7ffb8f2805790da"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

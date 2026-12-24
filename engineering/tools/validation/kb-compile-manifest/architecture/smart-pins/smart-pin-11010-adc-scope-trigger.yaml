@@ -3,9 +3,8 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: code_examples[0].code
-    fp: "ba8fa30719cc08d5"
+    fp: "e8028642e2c97e99"
     compile: program
   - at: code_examples[1].code
-    fp: "3b885965e3b62f0f"
-    compile: fragment
-    wrap: spin2-top
+    fp: "53663d4daca94d22"
+    compile: program

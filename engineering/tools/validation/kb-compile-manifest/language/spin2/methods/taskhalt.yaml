@@ -3,12 +3,12 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "b621ac320b714d1f"
+    fp: "3a3b6f0805c424f3"
     compile: fragment
     wrap: spin2-top
-    assumes: [do_critical_work()->1/0]
+    assumes: [do_multi_step_work()->1/0]
   - at: examples[1].code
-    fp: "4546bd97c07ff642"
+    fp: "8bd213e3b35f74d7"
     compile: program
   - at: examples[2].code
     fp: "40270f8a190d8c07"

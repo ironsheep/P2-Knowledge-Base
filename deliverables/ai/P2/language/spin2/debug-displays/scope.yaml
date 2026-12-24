@@ -9,7 +9,7 @@ description: |
   overlay (FFT is its own window).
 documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, SCOPE Display"
 documentation_level: comprehensive
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, SCOPE Display (channel def, TRIGGER, range); behaviours beyond that documentation are PNut display-host behaviour; examples compile-verified with pnut-ts"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Graphical DEBUG Displays, SCOPE Display and Packed-Data Modes; PNut DebugDisplayUnit SCOPE_Configure, SCOPE_Update and SCOPE_Range; EF-003; EF-030; EF-041; EF-043; EF-047; EF-049; EF-051"
 
 aliases:
   - oscilloscope
@@ -24,46 +24,46 @@ syntax:
   update: "DEBUG(`MyScope <sample longs / directives>)   ' reference the window by name"
 
 configuration_directives:
-  note: "Accepted in SCOPE_Configure (window creation)."
+  note: "Accepted at window creation."
   TITLE: "TITLE 'string' -- window title. Default caption is '<name> - SCOPE', not a bare type name."
   string_quoting: "Display-command text (TITLE/SAVE/etc.) uses SINGLE quotes '...'; double quotes are silently ignored at runtime, no compile error. See language/spin2/statements/debug.yaml string_quoting."
-  POS: "POS left top -- OPTIONAL window screen offset. Omit POS and the DEBUG display HOST places the window -- and WHERE it places it is TOOL-DEPENDENT, not a P2 behavior: some hosts auto-arrange windows so they do not overlap, others stack every window at the same origin (so all but one are hidden). Neither is guaranteed. Supply POS explicitly whenever the layout matters (i.e. any multi-window program)."
+  POS: "POS left top -- optional window screen offset. Without POS the host places the window: PNut opens every such window at its display origin, so successive windows overlap; pnut-term-ts tiles such windows so they do not overlap."
   SIZE: "SIZE width height -- pixels, each 32..2048 (default 256x256)"
-  SAMPLES: "SAMPLES n -- horizontal resolution, 16..2048 (default 256)"
-  RATE: "RATE n -- draw-rate divisor, 1..2048 (default 1)"
+  SAMPLES: "SAMPLES n -- number of samples tracked and displayed across the window, 16..2048 (default 256)"
+  RATE: "RATE n -- number of samples (or triggers, when a trigger is enabled) before each display update, 1..2048 (default 1)"
   DOTSIZE: "DOTSIZE n -- sample dot diameter in whole pixels, 0..32 (default 0 = no dots)"
   LINESIZE: "LINESIZE n -- trace line thickness in HALF-pixels, 0..32 (default 3 = lines): the rendered width is n/2 pixels (LINESIZE 32 draws a 16-pixel line). If both DOTSIZE and LINESIZE are 0, DOTSIZE is forced to 1."
   TEXTSIZE: "TEXTSIZE n -- label font point size, 6..200 (default 10)"
-  COLOR: "COLOR back grid -- window background and grid colors (named or RGB24; default black, $404040). NOT per-channel color (that is set per channel-def)."
+  COLOR: "COLOR back {grid} -- window background and grid colors (named or RGB24; default black, $404040). Trace color is set per channel definition."
   HIDEXY: "HIDEXY -- suppress the on-screen XY readout (PC_MOUSE still reports)"
-  packed: "Packing mode LONGS_1BIT..BYTES_4BIT (12 modes). THERE IS NO PACKING DEFAULT -- unless a packing mode is named on the create line, the window is UNPACKED and each transmitted long is one full 32-bit sample value. Packing sets how many sub-samples are packed per transmitted long/word/byte. Unlike LOGIC, each SCOPE sub-sample is a full per-channel VALUE (not one bit per channel): with multiple channels the sub-samples are applied to the channels in turn -- e.g. two channels A/B via LONGS_8BIT pack four 8-bit values per long (low byte first), applied A,B,A,B."
+  packed: "Packing mode {ALT} {SIGNED} -- LONGS_1BIT, LONGS_2BIT, LONGS_4BIT, LONGS_8BIT, LONGS_16BIT, WORDS_1BIT, WORDS_2BIT, WORDS_4BIT, WORDS_8BIT, BYTES_1BIT, BYTES_2BIT or BYTES_4BIT. Each transmitted value is unpacked into sub-samples, low bits first. ALT reverses the order of the bit, double-bit or nibble fields within each byte and has no effect in the _8BIT and _16BIT modes; SIGNED sign-extends each sub-sample (needed for packed negative values). Without a packing mode each transmitted long is one full 32-bit sample. Each SCOPE sub-sample is one channel's whole value, and the sub-samples are applied to the channels in turn: two channels A and B with LONGS_8BIT take four 8-bit values per long, low byte first, as A,B,A,B."
 
 channel_definition:
-  note: "Up to 8 channels, each defined by a quoted string. The channel-def(s) MUST be sent as a SEPARATE message AFTER the create line (handled by SCOPE_Update, before streaming). A channel-def placed ON the create line prevents the window from being created -- create with config keys only, then send the channel-def(s)."
-  grammar: "'label' (AUTO | lo hi) {tall} {base} {grid} {color}"
+  note: "Up to 8 channels, each defined by a quoted string. Send the channel definitions in a separate message after the create line and before streaming. A channel definition on the create line prevents the window from being created."
+  grammar: "'name' {min {max {y_size {y_base {legend {color}}}}}}   or   'name' AUTO {y_size {y_base {legend {color}}}}. The values are positional: to give a color, give every value before it, e.g. 'Sine' -1000 1000 180 10 15 CYAN."
   fields:
-    label: "channel name string"
-    range: "AUTO (auto-range) OR explicit lo hi int32 (default -$80000000 / $7FFFFFFF)"
-    tall: "channel height in pixels (default = window height)"
-    base: "vertical baseline offset (default 0)"
-    grid: "4-bit mask: baseline / top / min-label / max-label (default 0)"
-    color: "trace color (default DefaultScopeColors[channel])"
+    name: "channel name string"
+    range: "AUTO scales to the samples received; min max sets a fixed range. The default is the full 32-bit range (-$80000000..$7FFFFFFF), on which ordinary samples draw as a flat line, so give AUTO or a range."
+    y_size: "channel height in pixels (default = window height)"
+    y_base: "vertical baseline offset in pixels (default 0)"
+    legend: "%abcd (default 0): a = max legend text, b = min legend text, c = line at max, d = line at min"
+    color: "trace color, named {brightness 0..15} or RGB24 (default: a different color per channel)"
 
 display_directives:
-  note: "Accepted in SCOPE_Update (streaming to the named window)."
-  numeric_data: "Sample longs -- the analog sample stream plotted as waveforms."
-  TRIGGER: "TRIGGER channel (AUTO | arm fire) {offset} -- level-based trigger. channel -1..7 (-1 = free-run); AUTO auto-computes levels, or arm/fire are explicit level thresholds; offset 0..SAMPLES-1 (default SAMPLES/2). The offset is read back from the NEWEST sample at the RIGHT edge (the trace runs oldest-left -> newest-right), so the edge mapping is counter-intuitive: offset 0 = trigger at the RIGHT edge, showing the lead-up TO the trigger (pre-trigger view); offset SAMPLES-1 = trigger at the LEFT edge, showing what happens AFTER the trigger (post-trigger view); offset SAMPLES/2 = trigger centered. This is a level arm/fire trigger only -- not edge/window/external modes."
+  note: "Accepted when streaming to the named window."
+  numeric_data: "Sample values, applied to the channels in ascending order: with two channels send A then B for each sample."
+  TRIGGER: "TRIGGER channel {arm_level {trigger_level {offset}}}   or   TRIGGER channel AUTO {offset} -- level trigger with hysteresis. channel -1..7 (default -1 = no trigger, free-running); arm_level default -1, trigger_level default 0; AUTO arms at 33% and triggers at 50% of the range of the channel's samples. With trigger_level >= arm_level it triggers on a rising signal, with trigger_level < arm_level on a falling one. offset 0..SAMPLES-1 (default SAMPLES/2) counts back from the newest sample, which is at the right edge: offset 0 puts the trigger at the right edge (shows what led up to it), SAMPLES-1 at the left edge (shows what followed), SAMPLES/2 in the center. With a trigger enabled nothing is drawn until SAMPLES samples have arrived and the trigger fires; a signal that never crosses both levels shows nothing."
   HOLDOFF: "HOLDOFF n -- minimum samples between triggers, 2..2048 (default SAMPLES)"
   CLEAR: "CLEAR -- clear the bitmap and reset sample/rate counters"
-  SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. filename is REQUIRED; WINDOW optional."
-  CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. It is a COMMAND ONLY (takes no arguments), accepts MORE THAN ONE window name in a message, and is UPDATE-FIRST/CLOSE-SECOND: the rest of the message executes before the close, so `Win SAVE 'shot' CLOSE saves and THEN closes. Distinct from ending the whole DEBUG session via DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
-  PC_KEY: "`PC_KEY(@key) -- REQUIRES ITS OWN BACKTICK inside the display message; transmit the latched keypress LONG to the P2 (see language/spin2/debug-commands/pc_key.yaml)"
-  PC_MOUSE: "`PC_MOUSE(@buf7) -- REQUIRES ITS OWN BACKTICK inside the display message; transmit the mouse position+buttons LONG pair to the P2 (see language/spin2/debug-commands/pc_mouse.yaml)"
+  SAVE: "SAVE {WINDOW} 'filename' -- write a .bmp of the display area, or of the entire window if WINDOW is given, to <filename>.bmp. The filename is required: a bare SAVE writes nothing, and a keyword in its place is discarded."
+  CLOSE: "CLOSE -- close (free) this named window; reclaims one of the 32 display slots. CLOSE takes no arguments, is accepted only as a command to an existing window, accepts more than one window name in a message, and runs after the rest of the message: `Win SAVE 'shot' CLOSE saves and then closes. Ending the whole DEBUG session is DEBUG(DEBUG_END_SESSION); see language/spin2/constants/debug-end-session.yaml"
+  PC_KEY: "`PC_KEY(@key) -- carries its own backtick inside the display message; transmit the latched keypress LONG to the P2. Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_key.yaml)"
+  PC_MOUSE: "`PC_MOUSE(@buf7) -- carries its own backtick inside the display message; writes SEVEN longs at buf7 (x, y, wheel delta, left, middle and right button, pixel colour). Must be the last command in the DEBUG() (see language/spin2/debug-commands/pc_mouse.yaml)"
 
 input:
   model: "Shared form-level input model (identical across all nine DEBUG display windows)."
   PC_KEY: "Universal -- see language/spin2/debug-commands/pc_key.yaml"
-  PC_MOUSE: "PC_MOUSE transmits RAW client-pixel x,y (SCOPE has no scaled branch); the on-screen readout is plot-origin/Y-inverted but the wire value is raw pixels. See language/spin2/debug-commands/pc_mouse.yaml"
+  PC_MOUSE: "xpos and ypos are raw window pixels, not sample indexes or levels; they differ from the on-screen readout. See language/spin2/debug-commands/pc_mouse.yaml"
 
 examples:
   - code: |
@@ -95,12 +95,15 @@ examples:
       VAR
         long buff[128]                            ' 128 longs x 4 values = 256 A,B sample-sets
 
-      PUB main() | i
+      PUB main() | i, j, packed
         DEBUG(`SCOPE Sig SIZE 256 128 LONGS_8BIT) ' create (config only)
         DEBUG(`Sig 'A' 0 255 'B' 0 255)           ' declare both channels (each needs a range)
         REPEAT
           REPEAT i FROM 0 TO 127
-            buff[i] := pack_next_four_samples()   ' A,B,A,B as four low-first 8-bit values
+            packed := 0
+            REPEAT j FROM 0 TO 3
+              packed |= (getrnd() & $FF) << (j * 8) ' bytes 0 and 2 -> A, bytes 1 and 3 -> B
+            buff[i] := packed
           DEBUG(`Sig `uhex_long_array_(@buff, 128)) ' whole window, one message
     description: "Packed full-window array feed (LONGS_8BIT, two channels interleaved) -- fills a scrolling SCOPE window"
 
@@ -116,7 +119,7 @@ not_supported:
 notes:
   - "SCOPE is always time-domain (Y vs sample index); there is no mode selector."
   - "Channel color is set per channel-def, not by the COLOR directive (which sets window back + grid)."
-  - "Samples are packed int32 per the packing mode; there is no float sample type."
+  - "Samples are integers; there is no float sample type."
   - "To FILL a scrolling SCOPE window with packed data, feed the whole window as an array in one message -- `uhex_long_array_(@buff, N)`; a single packed long fills only the first few sample columns. The trace runs oldest-left -> newest-right, so a partial buffer occupies the RIGHT edge (the newest samples), not the left."
 
 related:

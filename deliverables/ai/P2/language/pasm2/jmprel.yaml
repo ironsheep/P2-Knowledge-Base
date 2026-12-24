@@ -2,20 +2,38 @@ instruction: JMPREL
 syntax: JMPREL  {#}D
 encoding:
 - bits: EEEE 1101011 00L DDDDDDDDD 000110000
-  write: —
+  write: PC
   c: —
   z: —
-  clocks: '4'
+  clocks: '4 / 13...20'
 timing:
-  cycles: 4
+  cycles: '4 to a cog or LUT target; 13...20 to a hub target'
   type: variable
-  range: 4 / 13...20
-description: Jump ahead/back by D instructions. For cogex, PC += D[19:0]. For hubex,
-  PC += D[17:0] << 2.
+description: Jump ahead or back by D whole instructions. In cog and LUT execution,
+  PC += D[19:0]. In hub execution, PC += D[17:0] << 2.
+notes:
+- "D counts instructions, not bytes, in cog and in hub. A register D can jump back (a negative count); #D is a positive 9-bit count and only jumps forward."
+- "This is the relative jump by a register value. It works unchanged in relocatable code."
+- "For a jump table in cog code, compute the entry's address and use JMP D: see the example."
+- "A taken JMPREL inside a REP block cancels the REP."
+examples:
+- name: Jump Table In Cog Code
+  description: Jump to entry number index (0, 1, 2) of a table of JMP instructions; index must be 0..2; a larger value jumps past the table
+  code: |
+    ' cog code: each table entry is one long
+            mov     target, #table
+            add     target, index
+            jmp     target
+    table   jmp     #handler0
+            jmp     #handler1
+            jmp     #handler2
 flags_affected:
   C: No effect
   Z: No effect
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.153"
+sources:
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING (JMPREL steps whole instructions; cog D[19:0], hub D[17:0] << 2; #D is a positive 9-bit value) and INSTRUCTION REPEATING"
+  - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JMPREL row: 4 / 13...20)"
 documentation_level: enhanced
 syntax_variants:
 - JMPREL {#}D

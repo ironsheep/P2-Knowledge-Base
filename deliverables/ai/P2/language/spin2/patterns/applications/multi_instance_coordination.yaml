@@ -1,147 +1,154 @@
 pattern_id: "multi_instance_coordination"
 category: "domain_patterns"
-usage_frequency: "7.1%"
-file_count: 52
+description: |
+  Several boards run the same program on one network and share a list of tasks. Every node
+  sends a heartbeat; the live node with the highest number is the leader and hands out tasks.
+  When any node stops, the leader included, the others notice and carry on without it.
 
 selection_criteria:
   use_when:
-    - Multiple identical devices need coordination
-    - Building distributed systems with similar nodes
-    - Creating redundant backup systems
-    - Implementing load-balanced processing
-    - Developing synchronized multi-unit operations
+    - "Equal boards share work, and no single board may be the one that stops it all"
+    - "Any node can do any task, and doing a task twice does no harm"
   avoid_when:
-    - Single instance is sufficient
-    - Instances operate completely independently
-    - Coordination overhead exceeds benefits
-    - Simple master-slave relationship adequate
-
-structural_signature:
-  instance_management:
-    - "Instance discovery and registration"
-    - "Dynamic instance allocation"
-    - "Instance health monitoring"
-  coordination_protocols:
-    - "Leader election algorithms"
-    - "Consensus mechanisms"
-    - "Distributed task assignment"
-  synchronization:
-    - "Clock synchronization"
-    - "State synchronization"
-    - "Event coordination"
+    - "One fixed master with worker nodes is acceptable: use language/spin2/patterns/applications/array_architecture.yaml, which is simpler"
+    - "The instances are cogs in one P2: they share hub RAM, so use language/spin2/patterns/implementation/spin2_cog_management.yaml"
+    - "A task must run exactly once: this pattern can run a task again after a lost message"
 
 implementation_template: |
+  ' "node_link" is a placeholder for your network driver:
+  '   start(my_id) : ok
+  '   post(to_id, command, value)             queue a message; to_id BROADCAST = every node
+  '   receive() : sender, command, value      returns at once; sender = -1 when nothing waits
   CON
-    MAX_INSTANCES = 8
-    INSTANCE_TIMEOUT = 5000  ' 5 seconds
-    
+    _clkfreq = 200_000_000
+    NODES     = 8
+    BROADCAST = -1
+    TASKS     = 32                            ' one bit of done each
+    ID_PINS   = 16 addpins 2                  ' example: three straps, a fitted strap reads 0
+    HEARTBEAT_MS    = 250
+    PEER_TIMEOUT_MS = 1_000                   ' several heartbeats, so one lost message is no failure
+    TASK_TIMEOUT_MS = 3_000                   ' longer than the longest task
+    #1, MSG_HEARTBEAT, MSG_TASK, MSG_RESULT
+
   OBJ
-    comm : "instance_communication"
-    sync : "synchronization"
-    
+    link : "node_link"
+
   VAR
-    long instance_id
-    long instance_count
-    long known_instances[MAX_INSTANCES]
-    long instance_states[MAX_INSTANCES]
-    long instance_last_seen[MAX_INSTANCES]
-    long leader_instance
-    long coordination_state
-    
-  PUB main()
-    initialize_instance()
-    discover_other_instances()
-    
+    long my_id, leader, my_task, done
+    long seen[NODES], last_ms[NODES]          ' other nodes: heard from, and when
+    long owner[TASKS], given_ms[TASKS]        ' used by the leader only
+
+  PUB main() | boot_ms, last_beat
+    my_id := read_id()
+    my_task := -1
+    leader := -1
+    if not link.start(my_id)
+      repeat                                  ' no network: stay here, or show the fault on an LED
+    boot_ms := last_beat := getms()
+    repeat while getms() - boot_ms < PEER_TIMEOUT_MS
+      receive_messages()                      ' listen first, so a restarted node does not hand out
+      last_beat := heartbeat(last_beat)       ' tasks before it has heard who is there and what is done
     repeat
-      ' Maintain instance registry
-      update_instance_registry()
-      
-      ' Handle coordination based on role
-      if instance_id == leader_instance
-        perform_leader_duties()
+      receive_messages()
+      last_beat := heartbeat(last_beat)
+      choose_leader()
+      if leader == my_id
+        assign_tasks()
+      if my_task >= 0
+        do_task(my_task)                      ' keep it shorter than PEER_TIMEOUT_MS - HEARTBEAT_MS,
+        done.[my_task] := 1                   ' or run it in another cog
+        link.post(BROADCAST, MSG_RESULT, my_task)
+        my_task := -1
+
+  PRI heartbeat(last_beat) : new_last
+    new_last := last_beat
+    if getms() - last_beat >= HEARTBEAT_MS
+      new_last := getms()
+      link.post(BROADCAST, MSG_HEARTBEAT, done)     ' carries the finished tasks
+
+  PRI receive_messages() | sender, command, value
+    repeat NODES * 2                          ' bounded, so a busy network cannot hold the loop
+      sender, command, value := link.receive()
+      if sender < 0
+        return
+      if sender +< NODES and sender <> my_id
+        seen[sender] := true
+        last_ms[sender] := getms()
+        if command == MSG_HEARTBEAT
+          done |= value                       ' a restarted node, or one that lost a result, catches up
+        elseif value +< TASKS
+          case command
+            MSG_TASK:   my_task := value
+            MSG_RESULT: done.[value] := 1     ' every node keeps this, so any node can take over
+
+  PRI choose_leader() | n, old_leader
+    old_leader := leader
+    leader := my_id
+    repeat n from 0 to NODES - 1
+      if seen[n] and getms() - last_ms[n] > PEER_TIMEOUT_MS
+        seen[n] := false
+      if seen[n]
+        leader := leader #> n                 ' every node works this out for itself, on every pass
+    if leader == my_id and old_leader <> my_id
+      longfill(@owner, -1, TASKS)             ' new leader: no task is given out yet
+
+  PRI assign_tasks() | t, n
+    repeat t from 0 to TASKS - 1
+      if done.[t]
+        next
+      if owner[t] >= 0
+        if alive(owner[t]) and getms() - given_ms[t] < TASK_TIMEOUT_MS
+          next                                ' still being worked on
+        owner[t] := -1                        ' node lost or result lost: give the task out again
+      n := idle_node()
+      if n < 0
+        return
+      owner[t] := n
+      given_ms[t] := getms()
+      if n == my_id
+        my_task := t
       else
-        perform_follower_duties()
-        
-      ' Participate in distributed operations
-      handle_coordinated_tasks()
-      
-      waitms(COORDINATION_CYCLE_MS)
-      
-  PUB discover_other_instances() | response, candidate_id
-    known_instances[0] := instance_id
-    instance_count := 1
-    
-    ' Broadcast discovery message
-    comm.broadcast_discovery(instance_id)
-    
-    ' Listen for responses
-    repeat 10  ' Discovery timeout
-      response := comm.wait_for_response(100)
-      if response
-        candidate_id := comm.get_sender_id(response)
-        add_instance_to_registry(candidate_id)
-      waitms(100)
-      
-    ' Elect initial leader
-    elect_leader()
-    
-  PUB perform_leader_duties() | task_available, best_instance
-    ' Assign tasks to available instances
-    if has_pending_tasks()
-      task_available := get_next_task()
-      best_instance := find_best_instance_for_task(task_available)
-      
-      if best_instance <> -1
-        assign_task_to_instance(best_instance, task_available)
-        
-    ' Monitor instance health
-    check_instance_health()
-    
-    ' Coordinate synchronized operations
-    if time_for_sync_operation()
-      start_synchronized_operation()
-      
-  PUB perform_follower_duties() | task_assignment, sync_command
-    ' Check for task assignments
-    task_assignment := comm.check_for_assignment()
-    if task_assignment
-      execute_assigned_task(task_assignment)
-      report_task_completion(task_assignment)
-      
-    ' Respond to synchronization commands
-    sync_command := comm.check_for_sync_command()
-    if sync_command
-      participate_in_sync_operation(sync_command)
-      
-    ' Send heartbeat to leader
-    send_heartbeat_to_leader()
-    
-  PUB elect_leader() | highest_id, instance_idx
-    highest_id := 0
-    
-    ' Simple election: highest instance ID becomes leader
-    repeat instance_idx from 0 to instance_count-1
-      if known_instances[instance_idx] > highest_id
-        highest_id := known_instances[instance_idx]
-        
-    leader_instance := highest_id
-    
-    ' Announce new leader
-    comm.broadcast_leader_announcement(leader_instance)
-    
-  PUB start_synchronized_operation() | sync_id, response_count
-    sync_id := get_unique_sync_id()
-    
-    ' Send sync command to all instances
-    comm.broadcast_sync_command(sync_id, SYNC_START_OPERATION)
-    
-    ' Wait for acknowledgments
-    response_count := wait_for_sync_responses(sync_id)
-    
-    if response_count == instance_count - 1  ' All except leader
-      ' Execute synchronized operation
-      comm.broadcast_sync_command(sync_id, SYNC_EXECUTE)
-      perform_local_sync_operation()
-    else
-      ' Abort if not all instances ready
-      comm.broadcast_sync_command(sync_id, SYNC_ABORT)
+        link.post(n, MSG_TASK, t)
+
+  PRI idle_node() : n | t, busy
+    repeat t from 0 to TASKS - 1
+      if owner[t] >= 0 and not done.[t]
+        busy |= 1 << owner[t]
+    repeat n from 0 to NODES - 1
+      if alive(n) and not busy.[n]
+        return n
+    return -1
+
+  PRI alive(n) : yes
+    return n == my_id or seen[n]
+
+  PRI read_id() : id
+    wrpin(ID_PINS, P_HIGH_15K)                ' weak pull-up; a strap to ground overpowers it
+    pinhigh(ID_PINS)
+    waitms(1)
+    id := pinread(ID_PINS)
+    pinclear(ID_PINS)
+
+  PRI do_task(t)
+    waitms(10)                                ' put the work for task t here
+
+design_rules:
+  - "Give each node its own number. Two nodes with the same number each ignore the other and can both lead."
+  - "If the network splits, each part elects its own leader and both hand out the same tasks. Make tasks safe to repeat, or make the output check who may act."
+  - "A finished task stays finished: the heartbeats bring its bit back if one node clears it. For a second list of tasks, have the leader raise a list number that goes with every message. A node that changes to a higher list number clears done, sets my_task to -1 and fills owner with -1. Every node ignores messages with a lower list number, apart from noting that the sender is alive."
+  - "GETMS counts from each board's own start. Send durations or task numbers between boards, not GETMS values. For outputs that must change at the same moment on several boards, wire a shared trigger signal."
+
+anti_patterns:
+  - "Choosing the leader once, at start-up -- when that node stops, no node hands out tasks again."
+  - "Waiting for a reply inside the main loop -- while a node waits it sends no heartbeat, and the others count it as lost."
+  - "REPEAT i FROM 0 TO node_count - 1 when node_count can be 0 -- the loop counts down through 0 and -1. Loop over all node numbers and test a flag, as here, or guard with IF node_count > 0."
+
+related:
+  - language/spin2/patterns/applications/array_architecture.yaml
+  - language/spin2/patterns/applications/single_communication.yaml
+  - language/spin2/patterns/implementation/spin2_cog_management.yaml
+  - architecture/pin-drive-configuration.yaml
+  - language/spin2/methods/getms.yaml
+  - architecture/decomposition/data-flow-contracts.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (GETMS: milliseconds since booting), REPEAT (FROM first TO last steps by +/-1), Memory Methods (LONGFILL); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend, HHH drive table), p.24; EF-063 (a 15 kOhm drive with DIR high holds a pin, and a hard drive overpowers it)"

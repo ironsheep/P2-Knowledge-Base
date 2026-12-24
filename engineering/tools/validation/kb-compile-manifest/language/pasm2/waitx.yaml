@@ -6,7 +6,7 @@ blocks:
     fp: "699108e913874ac7"
     compile: program
   - at: examples[1].code
-    fp: "39ab859a0d31464e"
+    fp: "a96623310e13cd5e"
     compile: fragment
     wrap: pasm2-dat
     assumes: [bit_count, data, mosi_mask, sck_pin]

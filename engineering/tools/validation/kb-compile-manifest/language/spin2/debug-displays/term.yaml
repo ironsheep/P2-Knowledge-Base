@@ -3,11 +3,11 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "8818c08b5490b4d1"
+    fp: "4c4a757cebf69b5d"
     compile: fragment
     wrap: spin2-method
   - at: examples[1].code
-    fp: "bec09153cd1f1819"
+    fp: "cfe6a3f9c15fbaee"
     compile: fragment
     wrap: spin2-method
     assumes: [temp]

@@ -36,7 +36,7 @@ blocks:
     wrap: spin2-method
     assumes: [pin, channel]
   - at: anti_patterns[0].correct
-    fp: "626477e0d757bd23"
+    fp: "08f9a5352e721f4d"
     compile: fragment
     wrap: spin2-method
     assumes: [pin, channel]

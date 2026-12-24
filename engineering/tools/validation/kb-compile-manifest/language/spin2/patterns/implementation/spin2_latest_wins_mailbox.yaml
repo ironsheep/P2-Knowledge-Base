@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "c04318c3681ca46f"
+    fp: "46df9d66c0f00f53"
     compile: fragment
     wrap: spin2-top
-    assumes: [handleCommand1()->0/2, handleUnknown()->0/1]
+    assumes: [handleCommand1()->1/2, handleUnknown()->1/1]

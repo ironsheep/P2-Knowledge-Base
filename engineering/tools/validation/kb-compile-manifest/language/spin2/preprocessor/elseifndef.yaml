@@ -8,16 +8,16 @@ blocks:
     wrap: spin2-method
     assumes: [init_standard()->1/0]
   - at: examples[1].code
-    fp: "d56f59d92cf028af"
+    fp: "9818b1f79808ac16"
     compile: never
     wrap: spin2-top
-    reason: "the page's teaching point is the forced compile error: with nothing defined, #DEFINE CONFIG_ERROR is reached and the last #IFDEF leaves the bare identifier CONFIG_ERROR_CHECK_SETTINGS (27 characters) in the source ('deliberate compile error: this name is not defined anywhere'). At top level the compiler stops there with 'Expected a unique constant name, \"#\", or STRUCT (m210)'"
+    reason: "the page's teaching point is the forced compile error: with nothing defined, #DEFINE CONFIG_ERROR is reached and the last #IFDEF compiles CON CONFIG_CHECK = SETTINGS_INCOMPLETE, whose undefined name stops the build there with 'Undefined symbol' (CP-065)"
     fails_at: 15
   - at: examples[2].code
-    fp: "9b9958e7547bcde5"
+    fp: "0c4d9d6fbc133de8"
     compile: fragment
     wrap: spin2-top
   - at: examples[3].code
-    fp: "dba3a84650684cfa"
+    fp: "54f674cceeef5a66"
     compile: fragment
-    wrap: spin2-method
+    wrap: spin2-top

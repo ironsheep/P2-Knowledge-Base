@@ -3,7 +3,5 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: the_pattern.skeleton
-    fp: "bc141b49154d86df"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [mailbox, serviceOnBus()->1/2, encode()->1/1]
+    fp: "e86f13313a2b005c"
+    compile: program

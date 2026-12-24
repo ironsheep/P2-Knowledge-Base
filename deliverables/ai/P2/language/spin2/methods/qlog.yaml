@@ -32,12 +32,17 @@ notes:
   - "Uses P2's hardware CORDIC engine"
   - "Result is the base-2 logarithm in 5:27 fixed-point format"
   - "Operator precedence: shifts (priority 3) bind tighter than * (priority 7), so QLOG(value) * 39457 >> 17 means QLOG(value) * (39457 >> 17), i.e. QLOG(value) * 0; use MULDIV64 to scale a QLOG result"
+  - "The result is unsigned: from 2^16 up the result has bit 31 set, so compare it with unsigned operators (+<, +>) and shift it with >>"
+  - "The result is not exact in the last bit or so: compare within a tolerance, never for equality (see architecture/cordic.yaml)"
+sources:
+  - "5:27 format: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC SOLVER (LOGARITHM); precedence and unsigned operators: Parallax Propeller 2 Spin2 Language Documentation v55, Operators; accuracy: EF-418"
+  - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
 timing:
-  description: "Uses the CORDIC solver. The underlying CORDIC latency is a hardware property of the engine; the total Spin2-method time also includes interpreter overhead and is not separately specified here."
+  description: "Uses the CORDIC solver. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work."
   see: "language/spin2/concepts/cordic_solver.yaml for the underlying CORDIC engine."
 related:
-  - QEXP
-  - MULDIV64
+  - language/spin2/methods/qexp.yaml
+  - language/spin2/methods/muldiv64.yaml
 see_also:
   - "CORDIC operations"
   - "Logarithmic functions"

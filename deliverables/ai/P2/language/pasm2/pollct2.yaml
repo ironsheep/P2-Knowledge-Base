@@ -10,13 +10,13 @@ timing:
   cycles: 2
   type: fixed
 description: >-
-  POLLCT2 copies the state of the counter 2 event flag into C and/or Z and then clears
-  the flag (unless it's being set again by the event sensor).
-  If the WC, WZ, or WCZ effect is specified, the C flag and/or Z flag is updated to
-  the state of the counter 2 event flag prior to clearing it.
-  The counter 2 event flag is set whenever the System Counter (CT) passes the value
-  in the CT2 event trigger register; i.e. MSB of (CT - CT2) is 0. The counter 2 event
-  flag is cleared upon execution of ADDCT2, POLLCT2, WAITCT2, JCT2, or JNCT2.
+  POLLCT2 copies the counter 2 event flag into C (WC), Z (WZ) or both (WCZ), then
+  clears the flag (unless the event sensor is setting it again).
+  The flag is set once CT reaches the target set by ADDCT2 (the MSB of CT minus CT2
+  is 0), and is cleared by ADDCT2, POLLCT2, WAITCT2, JCT2 and JNCT2. While CT is less
+  than 2^31 clocks past the target it is set again at once after such a clear: every
+  later poll still reads 1 until ADDCT2 sets a new target.
+  Set a target with ADDCT2 before testing the flag; it can read set at cog start.
 flags_affected:
   C: Set to CT2 event flag state
   Z: Set to CT2 event flag state
@@ -26,6 +26,8 @@ sources:
   - "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Event instructions, p.43 (POLLCT2 {WC/WZ/WCZ}, 2 clocks)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, POLLCT1/2/3, pp.111-112 (Result line, WC / WZ / WCZ parameter, encoding row 000000010 / 000100100, write none, C and Z CT2 Event, 2 clocks, Related list, the copy-then-clear and update-C-and/or-Z explanation on p.111; the System Counter pass rule and the clearing list ADDCTx, POLLCTx, WAITCTx, JCTx, JNCTx on p.112)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (the POLLxxx instructions simultaneously return their event-occurred flag into C and/or Z and clear it unless it is set again by the event sensor; POLLCT2 event flag: cleared on ADDCT2, set whenever CT passes the result of the ADDCT2 (MSB of CT minus CT2 is 0), also cleared on POLLCT2 / WAITCT2 / JCT2 / JNCT2), instruction encoding listing (EEEE 1101011 CZ0 000000010 000100100 POLLCT2 {WC/WZ/WCZ})"
+  - "EF-383, EF-155 (the CT flag is a level: shown on CT1 and CT2 polls; it stays set while CT is less than 2^31 clocks past the target)"
+  - "EF-287 (a never-used cog reads CT1 to CT3 set)"
 documentation_level: comprehensive
 syntax_variants:
 - POLLCT2 {WC|WZ|WCZ}
@@ -35,8 +37,8 @@ group_membership:
   group_id: counter_event_polls
   group_file: language/pasm2/groups/counter_event_polls.yaml
   related:
-  - pollct1
-  - pollct3
+  - language/pasm2/pollct1.yaml
+  - language/pasm2/pollct3.yaml
 specifics:
   counter_number: 2
   event_flag: CT2
@@ -46,10 +48,10 @@ result: CT2 event flag state is optionally copied into C and/or Z, then the flag
 parameters:
 - WC, WZ, or WCZ are optional effects to update flags.
 related:
-- ADDCTx
-- WAITCTx
-- JCTx
-- JNCTx
+- language/pasm2/addct2.yaml
+- language/pasm2/waitct2.yaml
+- language/pasm2/jct2.yaml
+- language/pasm2/jnct2.yaml
 - architecture/event_system.yaml
 manual_extraction_date: '2025-01-19'
 oneliner: Retrieve and clear CT2 event flag

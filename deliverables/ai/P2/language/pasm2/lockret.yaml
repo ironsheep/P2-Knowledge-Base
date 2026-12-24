@@ -12,7 +12,8 @@ timing:
 description: >-
   Return LOCK D[3:0] for reallocation. LOCKRET returns an allocated lock to the
   unallocated lock pool. Any cog can return an allocated lock, even if it was not
-  the cog that allocated it with LOCKNEW.
+  the cog that allocated it with LOCKNEW. LOCKRET also releases the lock if a cog
+  is holding it, so return a lock only when no cog will use it again.
 flags_affected:
   C: No effect
   Z: No effect

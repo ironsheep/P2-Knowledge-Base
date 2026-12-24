@@ -1,10 +1,16 @@
 directive: FIT
 type: assembly_directive
-description: 'Ensure code fits in specified limit
+description: 'FIT limit stops the build with an error when the current cog address, or hub
+  address in ORGH code, has passed the limit. At exactly the limit it assembles. FIT
+  needs the limit; a bare FIT does not compile.
 
   '
-syntax: '[''FIT limit'']'
+syntax: 'FIT limit'
 examples:
-- FIT $1F0  ' Must fit in cog space
+- FIT $1F0  ' Code must end at or below $1F0, before the dual-purpose ($1F0-$1F7) and special-purpose ($1F8-$1FF) registers
 group: Assembly
-last_updated: '2025-09-19T16:04:17.648005'
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), assembler directives; CP-059"
+related:
+- language/pasm2/fit.yaml
+- language/spin2/assembly-directives/org.yaml
+- language/spin2/assembly-directives/res.yaml

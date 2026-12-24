@@ -13,7 +13,7 @@ blocks:
     wrap: spin2-method
     assumes: [fld, data]
   - at: examples[2].code
-    fp: "857e6520a98135bf"
+    fp: "467ffc096f4deef1"
     compile: program
   - at: common_patterns[0].code
     fp: "4fead96b87c591e6"

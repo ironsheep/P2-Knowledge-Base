@@ -39,20 +39,20 @@ implementation_patterns:
         BUFFER_SIZE = 32
       
       VAR
-        ' Configuration arrays
+        ' Count first, then the configuration arrays: the driver reads them in this order
+        LONG activeCount
         LONG pinInput[MAX_RESOURCES]
         LONG pinOutput[MAX_RESOURCES]
         LONG configuration[MAX_RESOURCES]
-        
+
         ' Buffer management
         LONG pBuffers[MAX_RESOURCES]
         LONG headIndex[MAX_RESOURCES]
         LONG tailIndex[MAX_RESOURCES]
-        
+
         ' Status tracking
         LONG errorFlags[MAX_RESOURCES]
-        LONG activeCount
-    
+
   round_robin_servicing:
     description: "PASM2 round-robin resource polling"
     code: |
@@ -64,39 +64,68 @@ implementation_patterns:
               ' Get resource configuration
               alts    index, #pin_array
               mov     current_pin, 0-0
-              
+
               ' Check if resource needs service
               testb   current_pin, #31    wc  ' -1 = not used
       if_nc   call    #service_resource
-              
+
               ' Next resource
               incmod  index, max_index    wc
       if_nc   jmp     #.next
-              
+
               jmp     #main_loop
-    
+
+      service_resource
+              ret                             ' service the pin in current_pin here
+
+      max_index   long    7                   ' highest resource index
+      pin_array   long    16, 17, -1, -1, -1, -1, -1, -1
+      index       res     1
+      current_pin res     1
+
   hub_cog_transfer:
     description: "Start the driver cog with the hub address of the configuration in PTRA; the driver block-copies the configuration into cog RAM"
     code: |
+      CON
+        MAX_RESOURCES = 8
+        CONFIG_LONGS = MAX_RESOURCES * 3      ' pinInput, pinOutput, configuration
+
+      VAR
+        ' The driver reads activeCount and then CONFIG_LONGS longs: keep this order
+        LONG activeCount
+        LONG pinInput[MAX_RESOURCES]
+        LONG pinOutput[MAX_RESOURCES]
+        LONG configuration[MAX_RESOURCES]
+
       PUB start() : ok
-        ' Start the driver cog; ok is true when a cog was started
+        ' Fill the configuration first; ok is true when a cog was started
         ok := coginit(COGEXEC_NEW, @driver, @activeCount) >= 0
-      
+
       DAT
               org
       driver
               ' Block copy configuration from hub
               rdlong  count, ptra++
               setq    #CONFIG_LONGS-1
-              rdlong  config_start, ptra
+              rdlong  config, ptra
+      .main   jmp     #.main                  ' the service loop goes here
+
+      count   res     1
+      config  res     CONFIG_LONGS
 
 examples:
   serial_port_multiplexer:
-    description: "8 serial ports managed by a single cog, through the object's interface"
+    description: "Up to 8 serial ports (two shown) managed by a single cog, through the object's interface"
     example: |
+      CON
+        RX1 = 16
+        TX1 = 17
+        RX2 = 18
+        TX2 = 19
+
       OBJ
         serial : "isp_octoport_serial"
-      
+
       PUB main() | port1, port2
         ' addPort(rxp, txp, mode, baudrate, txPullup): mode 0 is the object's MODE_NONE,
         ' pull-up 2 is the object's PU_3K3 -- both are constants of the object (serial.MODE_NONE, serial.PU_3K3)
@@ -110,35 +139,67 @@ examples:
   multi_spi_manager:
     description: "Multiple SPI devices on shared bus"
     example: |
-      ' Manage multiple chip selects
-      repeat device from 0 to MAX_DEVICES-1
-        if deviceActive[device]
-          pinlow(chipSelect[device])
-          sendSPI(deviceData[device])
-          pinhigh(chipSelect[device])
-    
+      CON
+        MAX_DEVICES = 3
+        CS_BASE = 16              ' chip selects on P16..P18, clock P19, data P20
+        SCK = 19
+        MOSI = 20
+
+      VAR
+        LONG deviceActive[MAX_DEVICES]
+        LONG deviceData[MAX_DEVICES]
+
+      PUB sweep() | device
+        ' Deselect every device first, then select one at a time
+        repeat device from 0 to MAX_DEVICES-1
+          pinhigh(CS_BASE + device)
+        pinlow(SCK)
+        repeat device from 0 to MAX_DEVICES-1
+          if deviceActive[device]
+            pinlow(CS_BASE + device)
+            sendSPI(deviceData[device])
+            pinhigh(CS_BASE + device)
+
+      PRI sendSPI(value) | bit
+        ' 8 bits, MSB first, data set before the rising clock edge
+        repeat bit from 7 to 0
+          pinwrite(MOSI, value >> bit & 1)
+          pinhigh(SCK)
+          pinlow(SCK)
+
   pwm_channel_controller:
     description: "Multiple PWM channels, each duty updated in a loop"
     example: |
-      ' Update all PWM channels
-      repeat channel from 0 to MAX_CHANNELS-1
-        wypin(pwmPin[channel], dutyCycle[channel])
+      CON
+        MAX_CHANNELS = 4
+        PWM_BASE = 24             ' channels on P24..P27
+        FRAME = 1000              ' duty range 0..FRAME
 
-not_documented:
-  - "Not documented: scheduling, timing, throughput or memory-cost figures for one cog servicing several resources, and any recommended structure beyond the examples above"
+      VAR
+        LONG dutyCycle[MAX_CHANNELS]
+
+      PUB run() | channel
+        ' Configure every channel once: base period 10 clocks, frame of FRAME base periods
+        repeat channel from 0 to MAX_CHANNELS-1
+          pinstart(PWM_BASE + channel, P_PWM_TRIANGLE | P_OE, FRAME << 16 | 10, dutyCycle[channel])
+        ' Then update the duties (the pin takes a new Y once per PWM period)
+        repeat
+          repeat channel from 0 to MAX_CHANNELS-1
+            wypin(PWM_BASE + channel, dutyCycle[channel])
 
 debugging_techniques:
   visualization: |
-    ' Debug output showing resource activity
+    ' Debug output showing resource activity (compile with -d)
+    VAR
+      LONG activeCount, rxCount[8], txCount[8], errorFlags[8]
+
     PUB showStatus() | i
-      repeat i from 0 to activeCount-1
-        debug("Port ", udec(i), ": ")
-        debug("RX=", udec(rxCount[i]), " ")
-        debug("TX=", udec(txCount[i]), " ")
-        debug("Err=", uhex(errorFlags[i]))
+      if activeCount > 0        ' with 0, the loop would run i = 0 and then i = -1
+        repeat i from 0 to activeCount-1
+          debug("Port ", udec_(i), ": RX=", udec_(rxCount[i]), " TX=", udec_(txCount[i]), " Err=", uhex_(errorFlags[i]))
 
 related_concepts:
-  - circular_buffers: Buffer management for each resource
-  - smart_pin_arrays: Hardware acceleration for I/O
-  - hub_cog_communication: Efficient data transfer
-  - round_robin_scheduling: Fair resource allocation
+  - language/spin2/concepts/object_archetypes.yaml                  # circular buffers per resource (buffered I/O object)
+  - architecture/smart_pins.yaml                                    # hardware acceleration for I/O
+  - language/pasm2/concepts/multi_cog_synchronization.yaml          # hub-cog data transfer
+  - architecture/decomposition/resource-budget.yaml                 # how many cogs and pins one design spends

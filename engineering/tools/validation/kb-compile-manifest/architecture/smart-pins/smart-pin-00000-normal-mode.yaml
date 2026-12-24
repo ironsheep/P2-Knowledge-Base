@@ -11,15 +11,15 @@ blocks:
     compile: not-code
     reason: "constant-name listing: the `constants:` entry names the smart-pin mode constant for each language (a bare symbol, no statement); a lone word compiles as a PASM label or fails as Spin2, so the block carries no code to compile"
   - at: spin2_complete
-    fp: "2fbddc1055c50dec"
+    fp: "af2a849d2537847f"
     compile: program
   - at: pasm2_complete
-    fp: "00bcb3ce3b1916bd"
+    fp: "a30d5d083660c0ee"
     compile: program
   - at: spin2_inline
     fp: "4d6c921b96798242"
     compile: program
   - at: transition_to_smart
-    fp: "8747428ffc974b5b"
+    fp: "133c159c125059be"
     compile: not-code
     reason: "English explanation of WRPIN / DIR behaviour (prose), not code"

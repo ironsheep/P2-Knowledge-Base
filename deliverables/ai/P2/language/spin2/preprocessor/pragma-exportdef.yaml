@@ -7,13 +7,12 @@ documentation_source: "CP-013 (the exported symbol is defined in the child objec
 
 description: |
   Exports the PRESENCE of a preprocessor symbol to the rest of the compilation.
-  Normally a preprocessor symbol takes effect only in the single file that defined
-  it; #PRAGMA EXPORTDEF makes the symbol defined in the child objects named in OBJ
+  Normally a preprocessor symbol takes effect only in the file that defined it and
+  the files it #INCLUDEs; #PRAGMA EXPORTDEF makes the symbol defined in the child objects named in OBJ
   and their descendants, the way -D SYMNAME does for every file. The difference is the
   file that holds the pragma: with -D the symbol is defined in that top file too, but
   the pragma does not define it there.
-  #PRAGMA is a PNut-TS extension -- the original PNut does not provide it, and
-  it uses wording of its own rather than PNut's shared diagnostic text.
+  #PRAGMA is a PNut-TS extension -- the original PNut does not provide it.
   Source that must also build under PNut cannot rely on this directive.
 
   What is exported is the FACT THAT THE SYMBOL IS DEFINED, not its value. An
@@ -96,17 +95,17 @@ examples:
       '   #ELSEIFDEF HARDWARE_REV_1
       '     ' Rev 1 specific code
       '   #ELSE
-      '   #ERROR Define exactly one HARDWARE_REV_n
+      '   #ERROR Define HARDWARE_REV_2 or HARDWARE_REV_1
       '   #ENDIF
     description: "Selecting a hardware revision -- flag symbols, because values do not export"
 
 anti_patterns:
   - anti_pattern: "exporting_a_value"
-    severity: "logic_error"
+    severity: "compile_error"
     description: >-
       Attempting to hand a value to child objects with #PRAGMA EXPORTDEF. Only the
       symbol's presence is exported; in the child the symbol name does not substitute,
-      so any arithmetic or comparison written against it is not the value you intended.
+      so code that uses it as a value fails to compile.
       There is also no #IF expression evaluation in this preprocessor -- see
       preprocessor-overview no_if_expression_directive.
     wrong: |
@@ -116,7 +115,7 @@ anti_patterns:
 
       ' Child object -- HARDWARE_REV does not substitute here
       #IFDEF HARDWARE_REV
-      CON BOARD_REV = HARDWARE_REV     ' NOT 2 -- the value did not cross
+      CON BOARD_REV = HARDWARE_REV     ' Undefined symbol: the value did not cross
       #ENDIF
     correct: |
       ' Export one flag symbol per configuration and branch on presence
@@ -129,7 +128,7 @@ anti_patterns:
       #ELSEIFDEF HARDWARE_REV_1
       CON BOARD_REV = 1
       #ELSE
-      #ERROR Define exactly one HARDWARE_REV_n
+      #ERROR Define HARDWARE_REV_2 or HARDWARE_REV_1
       #ENDIF
 
 common_patterns:

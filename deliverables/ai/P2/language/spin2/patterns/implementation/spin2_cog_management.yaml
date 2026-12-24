@@ -92,7 +92,7 @@ patterns:
       PRI driver_loop(rxp, txp, baud)
         ' Configure pins and run TX/RX loop
         REPEAT
-          ' ... handle TX/RX
+          ' your TX/RX handling goes here
 
   - pattern: "command_status_block"
     description: "Ongoing inter-COG communication with command/status protocol"
@@ -108,7 +108,6 @@ patterns:
         ' Commands
         CMD_IDLE     = 0
         CMD_START    = 1
-        CMD_STOP     = 2
         CMD_READ     = 3
 
         ' Status values
@@ -120,49 +119,48 @@ patterns:
       VAR
         long cmd_block[5]
         long worker_stack[200]
-        long worker_cog
+        long worker_cog_plus_1                  ' 0 = no worker
 
-      PUB start() : ok
-        cmd_block[CMD_COMMAND] := CMD_IDLE
-        cmd_block[CMD_STATUS] := STAT_IDLE
-        worker_cog := COGSPIN(NEWCOG, worker_main(@cmd_block), @worker_stack)
-        ok := worker_cog >= 0
+      PUB start() : ok | id
+        stop()
+        cmd_block[CMD_STATUS] := STAT_BUSY      ' the worker sets STAT_IDLE once it is running
+        id := COGSPIN(NEWCOG, worker_main(@cmd_block), @worker_stack)
+        if id >= 0
+          worker_cog_plus_1 := id + 1
+        ok := id >= 0
 
-      PUB send_command(cmd, p1, p2) : result
-        ' Wait for worker to be idle
+      PUB stop()
+        if worker_cog_plus_1
+          COGSTOP(worker_cog_plus_1 - 1)
+          worker_cog_plus_1 := 0
+
+      PUB send_command(cmd, p1, p2) : ok, result    ' call start(), stop() and send_command() from one cog only
+        if worker_cog_plus_1 == 0
+          return false, 0                       ' no worker: waiting would never end
         REPEAT WHILE cmd_block[CMD_STATUS] == STAT_BUSY
-
-        ' Set up command
         cmd_block[CMD_PARAM1] := p1
         cmd_block[CMD_PARAM2] := p2
-        cmd_block[CMD_STATUS] := STAT_BUSY
+        cmd_block[CMD_RESULT] := 0
         cmd_block[CMD_COMMAND] := cmd
-
-        ' Signal worker
-        COGATN(1 << worker_cog)
-
-        ' Wait for completion
+        cmd_block[CMD_STATUS] := STAT_BUSY
+        COGATN(1 << (worker_cog_plus_1 - 1))
         REPEAT WHILE cmd_block[CMD_STATUS] == STAT_BUSY
-
+        ok := cmd_block[CMD_STATUS] == STAT_DONE
         result := cmd_block[CMD_RESULT]
 
-      PRI worker_main(block_ptr) | cmd
+      PRI worker_main(block_ptr)
+        long[block_ptr][CMD_STATUS] := STAT_IDLE    ' running: commands may come
         REPEAT
-          WAITATN()  ' Wait for signal
-
-          cmd := long[block_ptr][CMD_COMMAND]
-          CASE cmd
+          WAITATN()
+          CASE long[block_ptr][CMD_COMMAND]
             CMD_START:
               do_start(long[block_ptr][CMD_PARAM1])
               long[block_ptr][CMD_STATUS] := STAT_DONE
-
             CMD_READ:
               long[block_ptr][CMD_RESULT] := do_read()
               long[block_ptr][CMD_STATUS] := STAT_DONE
-
-            CMD_STOP:
-              long[block_ptr][CMD_STATUS] := STAT_IDLE
-              RETURN
+            OTHER:
+              long[block_ptr][CMD_STATUS] := STAT_ERROR   ' always answer, or the caller waits for ever
 
   - pattern: "producer_consumer"
     description: "Producer and consumer cogs sharing a circular buffer through head and tail indexes, with no lock"
@@ -174,14 +172,29 @@ patterns:
       VAR
         long head, tail
         long buffer[BUFFER_SIZE]
-        long producer_cog, consumer_cog
+        long producer_plus_1, consumer_plus_1    ' cog number + 1; 0 = not running
         long prod_stack[100], cons_stack[100]
 
-      PUB start() : ok
+      PUB start() : ok | p, c
+        stop()                        ' never two cogs on one stack
         head := tail := 0
-        producer_cog := COGSPIN(NEWCOG, producer(), @prod_stack)
-        consumer_cog := COGSPIN(NEWCOG, consumer(), @cons_stack)
-        ok := producer_cog >= 0 and consumer_cog >= 0
+        p := COGSPIN(NEWCOG, producer(), @prod_stack)
+        c := COGSPIN(NEWCOG, consumer(), @cons_stack)
+        if p >= 0
+          producer_plus_1 := p + 1
+        if c >= 0
+          consumer_plus_1 := c + 1
+        ok := p >= 0 and c >= 0
+        if not ok                     ' stop the one that did start
+          stop()
+
+      PUB stop()
+        if producer_plus_1
+          COGSTOP(producer_plus_1 - 1)
+          producer_plus_1 := 0
+        if consumer_plus_1
+          COGSTOP(consumer_plus_1 - 1)
+          consumer_plus_1 := 0
 
       PRI producer() | item
         REPEAT
@@ -210,9 +223,10 @@ patterns:
         long data_lock
         long shared_data[100]
 
-      PUB init() : ok
+      PUB init() : ok                 ' call once
         data_lock := LOCKNEW()
-        ok := data_lock >= 0      ' a negative value: no lock was available
+        ok := data_lock >= 0      ' false ($8000_000F): no lock free; do not call the others,
+                                  ' because the failed value selects lock 15 in LOCKTRY
 
       PUB read_data(index) : value
         REPEAT UNTIL LOCKTRY(data_lock)
@@ -232,8 +246,8 @@ patterns:
 
 anti_patterns:
   - anti_pattern: "insufficient_stack"
-    severity: "overflow_check_not_documented"
-    description: "A COGSPIN stack is a hub buffer you provide and size; no stack overflow check is documented (language/spin2/methods/cogspin.yaml)"
+    severity: "memory_corruption"
+    description: "There is no stack overflow check: a stack that outgrows its buffer overwrites the hub data above it."
     wrong: |
       VAR
         long tiny_stack[10]   ' size not derived from the method
@@ -246,7 +260,7 @@ anti_patterns:
 
       PUB start()
         COGSPIN(NEWCOG, complex_method(), @sized_stack)
-    sizing_guidance: "No Parallax document states a stack size. application-notes/p2an006-sizing-cog-task-stacks.yaml describes a high-water-mark measurement"
+    sizing_guidance: "Size the stack from the deepest call chain, add margin, and measure its high-water mark (application-notes/p2an006-sizing-cog-task-stacks.yaml)"
 
   - anti_pattern: "lost_cog_id"
     severity: "resource_leak"
@@ -262,6 +276,7 @@ anti_patterns:
         long worker_cog_plus_1      ' 0 = no cog started
 
       PUB start() | id
+        stop()                      ' a second start() would otherwise leak the first cog
         id := COGSPIN(NEWCOG, worker(), @stack)
         if id >= 0
           worker_cog_plus_1 := id + 1
@@ -290,9 +305,9 @@ anti_patterns:
         long counter
         long counter_lock
 
-      PUB init() : ok
+      PUB init() : ok                 ' call once
         counter_lock := LOCKNEW()
-        ok := counter_lock >= 0   ' a negative value: no lock was available
+        ok := counter_lock >= 0   ' false ($8000_000F): no lock free; start no worker
 
       PRI worker1()
         REPEAT
@@ -300,9 +315,15 @@ anti_patterns:
           counter++
           LOCKREL(counter_lock)
 
+      PRI worker2()                 ' every writer takes the same lock
+        REPEAT
+          REPEAT UNTIL LOCKTRY(counter_lock)
+          counter++
+          LOCKREL(counter_lock)
+
   - anti_pattern: "lock_leak"
     severity: "resource_exhaustion"
-    description: "Not returning locks exhausts the 16 available locks. The correct form keeps the lock as its number + 1: VAR variables start at zero and 0 is a valid lock number, so a stop() that tested a raw number with >= 0 would run LOCKRET(0) when called before any start()"
+    description: "Not returning locks exhausts the 16 available locks (15 in a -d build, which uses lock 15). The correct form keeps the lock as its number + 1: VAR variables start at zero and 0 is a valid lock number, so a stop() that compared a raw number with >= 0 would run LOCKRET(0) when called before any start()"
     wrong: |
       PUB start()
         my_lock := LOCKNEW()
@@ -314,6 +335,7 @@ anti_patterns:
         long lock_plus_1        ' lock number + 1; 0 = no lock
 
       PUB start() : ok | id
+        stop()                  ' a second start() would otherwise leak the first lock
         id := LOCKNEW()
         if id >= 0
           lock_plus_1 := id + 1
@@ -325,24 +347,24 @@ anti_patterns:
           lock_plus_1 := 0
 
   - anti_pattern: "polling_vs_waiting"
-    severity: "busy_loop"
-    description: "POLLATN checks for an ATN strobe and returns; WAITATN waits for one. Not documented: the difference in power."
+    severity: "style"
+    description: "In Spin2 both keep the cog executing: WAITATN() is a POLLATN loop in the interpreter, not the stalling WAITATN instruction. WAITATN() is the simpler form when the cog has nothing else to do; POLLATN() lets it work between checks. For a stalled wait use the WAITATN instruction in inline PASM."
     wrong: |
       PRI worker()
         REPEAT
           if POLLATN()
             process_command()
-          ' The loop keeps running while no strobe has arrived
+          ' nothing else to do here: WAITATN() says the same thing more simply
     correct: |
       PRI worker()
         REPEAT
-          WAITATN()           ' Waits for this cog to receive an ATN strobe
+          WAITATN()           ' Returns once this cog has received an ATN strobe
           process_command()
 
 resources:
   cogs: "1+ (max 8 total)"
-  stack: "one hub buffer per COGSPIN cog; no Parallax document states its size (application-notes/p2an006-sizing-cog-task-stacks.yaml describes a high-water-mark measurement)"
-  locks: "16 hardware locks, numbered 0 to 15, shared across all cogs"
+  stack: "one hub buffer per COGSPIN cog, sized from the deepest call chain plus margin; measure its high-water mark (application-notes/p2an006-sizing-cog-task-stacks.yaml)"
+  locks: "16 hardware locks, numbered 0 to 15, shared across all cogs; a -d build uses lock 15, leaving 15"
 
 sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Methods (COGSPIN, COGSTOP, COGATN, POLLATN, WAITATN, LOCKNEW, LOCKRET, LOCKTRY, LOCKREL); Built-In Symbols for COGINIT() Usage (the six symbols and their values), for COGSPIN() Usage (NEWCOG); variables are initialized to zero at run time"

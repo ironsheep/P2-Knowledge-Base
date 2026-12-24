@@ -7,6 +7,9 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: examples[1].code
-    fp: "fc3284da2691c83b"
+    fp: "d86771836bd99691"
     compile: fragment
     wrap: pasm2-dat
+  - at: examples[2].code
+    fp: "359761eadaafc76a"
+    compile: program

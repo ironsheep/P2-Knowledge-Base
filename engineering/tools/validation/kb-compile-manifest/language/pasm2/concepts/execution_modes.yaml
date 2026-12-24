@@ -21,7 +21,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: code_organization.mixed_mode.example
-    fp: "cea5c33eb14b48c6"
+    fp: "d646a893ce474cac"
     compile: fragment
     wrap: pasm2-dat
   - at: code_organization.loading_code.to_cog

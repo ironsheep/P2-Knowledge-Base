@@ -27,7 +27,7 @@ in_flag: "Reflects physical pin state (not smart pin)"
 pins:
   normal_operation: |
     DIR=0: Input mode (Hi-Z)
-    DIR=1: Output mode (drives OUT value)
+    DIR=1: Output mode (drives OUT value; with %TT = 1x the other source drives instead)
     IN: Always reflects pin state
     OUT: Output value when DIR=1
 
@@ -59,10 +59,16 @@ spin2_complete: |
       ELSE
         PINLOW(LED_PIN)
         
-  PUB configure_analog(pin)
-    ' Can still use low-level modes
-    WRPIN(pin, P_NORMAL | P_ADC_1X)     ' ADC mode, no smart pin
-    WRPIN(pin, P_NORMAL | P_DAC_124R_3V) ' DAC mode, no smart pin
+  ' Low-level pin modes work with the smart pin off. Each WRPIN replaces the whole
+  ' pin mode, so write one of them per pin.
+  PUB configure_adc(pin)
+    WRPIN(pin, P_NORMAL | P_ADC_1X)      ' ADC mode, no smart pin
+
+  PUB configure_dac(pin, level)          ' level 0..255
+    WRPIN(pin, P_NORMAL | P_DAC_124R_3V | (level << 8))  ' WRPIN bits 15:8 = DAC level
+    PINLOW(pin)                          ' DIR=1 enables the DAC output
+
+  PUB configure_comparator(pin)
     WRPIN(pin, P_NORMAL | P_COMPARE_AB)  ' Comparator, no smart pin
 
 # Complete PASM2 Example  
@@ -85,13 +91,6 @@ pasm2_complete: |
           DRVH  pin                   ' DIR=1, OUT=1 - a drive is live only while DIR is high
           RET
   
-  ' Blink LED
-  blink_led
-          MOV   pin, led_pin
-          DRVNOT pin                  ' Toggle output
-          WAITX ##25_000_000          ' 250ms @ 100MHz
-          RET
-          
   ' Read button and control LED
   main_loop
           MOV   pin, button_pin
@@ -127,8 +126,7 @@ spin2_inline: |
 standard_io: |
   No smart pin features active
   Direct control via DIR/OUT/IN
-  Fastest response time (2 clocks)
-  
+
 low_level_modes: |
   Can combine with P_DAC_*, P_ADC_*, P_COMPARE_* modes
   These work without smart pin enabled
@@ -140,10 +138,14 @@ common_uses:
   - "When smart pin features not needed"
   
 transition_to_smart: |
-  WRPIN with mode value enables smart pin
+  WRPIN with a mode value selects a smart pin mode: write it while DIR is low
   WRPIN with 0 returns to normal I/O
-  
+
+sources:
+  - "operation, pins, transition_to_smart: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (the %TT table for a smart pin that is off; a smart pin is configured while DIR is low; WRPIN #0 returns a pin to normal mode)"
+  - "low_level_modes and configure_dac (DIR enables the DAC output; the DAC level field): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (pin configuration modes); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes, p.24"
+
 related:
-  - "All modes - this is the default/OFF state"
+  - architecture/smart_pins.yaml
   - architecture/pin-drive-configuration.yaml
   - language/spin2/symbols/spin2-builtin-symbols-complete.yaml

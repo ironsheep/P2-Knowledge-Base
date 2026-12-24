@@ -10,51 +10,33 @@ timing:
   cycles: 2
   type: fixed
   in_flag_reset_latency: |
-    After WYPIN executes (which acknowledges the Smart Pin), the Smart Pin requires
-    2 system-clock cycles to reset the IN flag to logic-0 before a program can poll
-    the flag again. A NOP between the WYPIN and the poll elapses those clocks.
-description: 'Set "Y" register of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge
-  smart pins.
+    WYPIN acknowledges the smart pin, which lowers IN; it takes two clocks for IN
+    to drop before it can be polled again. One NOP between the WYPIN and the poll
+    covers them:
+      WYPIN   value, #pin
+      NOP                   ' the 2 clocks for IN to drop
+      TESTP   #pin WC       ' IN can now be polled again
+description: |-
+  Set "Y" register of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge smart pins. The span wraps within A/B pins.
 
-  Wraps within A/B pins. A prior SETQ overrides S[10:6] with the low five bits of
-  the SETQ value; an ALTx between the SETQ and WYPIN keeps the override, and a SETQ
-  separated from WYPIN by other instructions is not documented.
+  A prior SETQ overrides S[10:6], with the low five bits of its value, only when it immediately precedes WYPIN (an ALTx, or the AUG word that ## adds, between keeps the override). With any other instruction between them, even a cancelled or skipped one, WYPIN uses its own S[10:6]. Write the SETQ directly before WYPIN.
 
+  What Y does, by mode:
+  - Pulse/cycle (%00100) and transition (%00101) output: Y[31:0] is the pulse/transition count.
+  - PWM modes (%01000..%01010): Y[15:0] is the output value captured at each frame start (base period and frame length are set by WXPIN).
+  - DAC dither (%00010, %00011): Y[15:0] is the DAC output value captured at each sample period.
+  - NCO (%00110, %00111): Y[31:0] is added into Z[31:0] at each base period.
+  - %10010: Y[1:0] selects A-input high (%00), rise (%01) or edge (%1x), and Y[2] selects timing X events (0) or timeout on X clocks (1).
+  - %10011 to %10111: Y[1:0] selects the A-input and B-input sensitivity (%00 A rise to B rise, %01 A rise to B edge, %10 A edge to B rise, %11 A edge to B edge).
+  - Serial transmit (%11100, %11110) and USB (%11011): Y is the word or byte to send.
+  - Counters (%01110, %01111): Y[0] selects count-only (0) or increment/decrement (1); it is not a count, and the measurement period is X.
+  - ADC sample/filter modes (%11000, %11001) other than SINC2 sampling: Y[13:0] replaces the period set by WXPIN. In raw bitstream mode (X[5:4] = %11) the period is Y mod 512, so Y = 0 and Y = 512 both give 512.
 
-  The Y register serves multiple purposes:
-
-  - For pulse/cycle (%00100) and transition (%00101) output: Y[31:0] is the pulse/transition count
-
-  - For PWM modes: Y[15:0] is the output value captured at each frame start (the base
-  period and frame count are set by WXPIN, not WYPIN)
-
-  - For the DAC dither modes (%00010, %00011): Y[15:0] is the DAC output value captured at each sample period
-
-  - For the NCO modes (%00110, %00111): Y[31:0] is added into Z[31:0] at each base period
-
-  - For %10010: Y[1:0] selects A-input high (%00), rise (%01) or edge (%1x) sensitivity, and Y[2] selects timing of X events (0) or timeout on X clocks (1)
-
-  - For %10011 to %10111: Y[1:0] selects the A-input and B-input rise/edge sensitivity (%00 A rise to B rise, %01 A rise to B edge, %10 A edge to B rise, %11 A edge to B edge)
-
-  - For sync/async serial and USB: Y loads the output word/byte to transmit
-
-  - For counter modes (%01110/%01111): Y[0] selects count-only (0) or increment/decrement
-  (1), not a count value; the measurement period is X
-
-  - For ADC modes other than SINC2 sampling: WYPIN may replace the period set by WXPIN
-  with Y[13:0]
-
-  - Writing Y also acknowledges the pin
-
-
-  Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do
-  so at different times: the pin OR''s the write-data and acknowledgement buses of all
-  cogs, and simultaneous use clobbers the bus data.
-
-  '
+  Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times: the pin OR's the write-data and acknowledgement buses of all cogs, and simultaneous use clobbers the bus data.
 sources:
   - "description (set Y of smart pins S[10:6]+S[5:0]..S[5:0] to D, acknowledge; wraps within A/B pins; prior SETQ overrides S[10:6]; 2 clocks): P2 Instructions v35 - Rev B/C Silicon, row 219; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (WRPIN/WXPIN/WYPIN/AKPIN can now work on a span of pins, +S[10:6] pins; prior SETQ overrides S[10:6])"
-  - "description (an ALTx between the SETQ and WYPIN keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); a SETQ separated by other instructions is in no source"
+  - "description (SETQ must immediately precede; separated, cancelled and skipped cases): EF-269; an ALTx or AUGS/AUGD keeps Q: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, pp.38-39, AUGS, p.51, AUGD, p.50"
+  - "description (raw ADC bitstream period is Y mod 512): EF-355"
   - "timing (two clocks for IN to drop before it can be polled again): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
   - "description (Y register by smart pin mode): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES"
   - "description (multi-cog bus rule); related_instructions (the instruction summaries): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
@@ -69,12 +51,8 @@ related_instructions:
 - RQPIN
 - AKPIN
 init_order:
-  description: 'Reset (DIRL), then setup (WRPIN and WXPIN), then enable (DIRH), then operate (WYPIN). For the pulse/cycle (%00100) and transition (%00101) output modes and asynchronous serial transmit (%11110), a WYPIN issued before the pin is enabled does not take effect. In synchronous serial transmit (%11100) continuous mode the first word is written with WYPIN during reset; enabling first and then writing loses that first word.'
-  source: "Smart pin init order: EF-011 (pulse, transition and asynchronous transmit; WYPIN before enable never triggered, WYPIN after enable did) and EF-090 (synchronous transmit %11100 continuous); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (a first word written with WYPIN during reset primes the shifter)"
-notes:
-- Writing the Y register acknowledges the pin
-- Y register meaning depends on smart pin mode
-- Y is used by the output, NCO, PWM, DAC, serial, USB, counter, timing and ADC-period modes listed in the description
+  description: 'Reset (DIRL), then setup (WRPIN and WXPIN), then enable (DIRH), then operate (WYPIN). For the pulse/cycle (%00100) and transition (%00101) output modes and asynchronous serial transmit (%11110), a WYPIN issued before the pin is enabled does not take effect. Synchronous serial transmit (%11100) in continuous mode is the reverse: write the first word (or an idle word) with WYPIN while DIR is low, then DIRH, then WYPIN the second word. A first word written after DIR rises is not sent. The first word sent is the last one written while DIR was low, even one written before a WRPIN #0 or a mode rewrite in the same reset, so write it each time you start the pin.'
+  source: "Smart pin init order: EF-261 (pulse and asynchronous transmit), EF-011 (transition), EF-090, EF-222 and EF-223 (synchronous transmit %11100 continuous); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES (a first word written with WYPIN during reset primes the shifter)"
 last_updated: '2025-09-19T16:04:17.369522'
 category: Smart Pin
 oneliner: Set "Y" register of smart pins S[10:6]+S[5:0]

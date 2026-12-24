@@ -30,11 +30,11 @@ examples:
         BYTE buffer[256]  ' 256-byte array
     description: "Declare byte array in VAR section"
   - code: |
-      ' Write byte to hub memory
-      BYTE[$1000] := $42
-      
-      ' Read byte from hub memory  
-      value := BYTE[$1000]
+      ' Write byte to hub memory (@buffer is a VAR array of your own)
+      BYTE[@buffer][3] := $42        ' the index counts bytes
+
+      ' Read byte from hub memory
+      value := BYTE[@buffer][3]
     description: "Direct hub memory byte access"
   - code: |
       ' Pass a zero-terminated byte sequence to a method (print_str takes a string address)
@@ -46,11 +46,12 @@ notes:
   - "Arrays are zero-indexed"
   - "Can use @ operator to get address of byte variable"
   - "VAR variables are packed in declaration order starting at a long-aligned address; ALIGNW / ALIGNL advance the variable pointer to a word / long boundary"
+  - "Inline BYTE() values must be constants (PNut-TS rejects a variable)"
 related:
-  - WORD
-  - LONG
-  - BYTEFILL
-  - BYTEMOVE
+  - language/spin2/methods/word.yaml
+  - language/spin2/methods/long.yaml
+  - language/spin2/methods/bytefill.yaml
+  - language/spin2/methods/bytemove.yaml
 see_also:
   - "Data types"
   - "Memory organization"

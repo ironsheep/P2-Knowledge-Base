@@ -1,7 +1,7 @@
 title: "Debug Strategy Guide: Keeping a Debug Build Within the Compiler's Limits"
 type: guide
 category: Debugging
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (Things to know about the DEBUG system); DEBUG() memory utilization; DEBUG and interrupts; CP-014 (a child's DEBUG_MASK set in OBJ); CP-015 (plain DEBUG() compiled under DEBUG_MASK = 0); CP-025 (debug[N]() with DEBUG_MASK defined compiles with no version directive)"
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (Things to know about the DEBUG system); DEBUG() memory utilization; DEBUG and interrupts; CP-014 (a child's DEBUG_MASK set in OBJ); CP-015 (plain DEBUG() compiled under DEBUG_MASK = 0); CP-025 (debug[N]() with DEBUG_MASK defined compiles with no version directive); CP-075 (value-only statements share a record; the three DEBUG limit errors)"
 documentation_level: comprehensive
 
 aliases:
@@ -43,10 +43,9 @@ the_compilers_limits:
     and 'DEBUG data:'. The figures are the compiler's own and can change with each
     release; read them from your compiler, never from a document.
   how_it_fails: |
-    Past a limit, the build fails at compile time with 'DEBUG data is too long' and
-    the reason: 'too many records ... (m153)', 'record exceeds ... bytes (m150)', or
-    'total exceeds ... bytes (m151)'. The number inside the m151 message is not the
-    listing's DEBUG data maximum; read the maximum from the listing.
+    Past a limit, the build fails at compile time with 'DEBUG data is too long'
+    and a code: (m153) too many records, (m150) one record too large, (m151) all
+    records together too large.
   stay_well_inside: |
     Treat the listing's maximums as ceilings, not targets. A program that compiles
     right at a maximum has no room left for the next statement. Keep a margin, and
@@ -93,8 +92,7 @@ reducing_bytes_and_records:
 what_a_debug_build_takes_from_your_program:
   why_this_is_here: |
     A -d build is not free and its costs are not in one place. Each line below is a
-    resource the debugger takes that your program may already be using; every one of
-    them has cost somebody a debugging session that was chasing the wrong thing.
+    resource the debugger takes that your program may already be using.
   hub_memory: "The top 16 KB, $7C000..$7FFFF, remapped to $FC000..$FFFFF and write-protected. A buffer placed there works in a non-debug build and its writes are SILENTLY DROPPED in a debug build. See architecture/hub.yaml."
   protected_region_use: >-
     That 16 KB holds the program's DEBUG data, the debugger and its working space,
@@ -125,16 +123,17 @@ what_a_debug_build_takes_from_your_program:
     cogs that are not running ISRs in the background; if the ISRs tolerate skew and
     nothing depends on the interrupt continuing to cycle, DEBUG is usable with understood
     timing degradation. CT-based interrupts are not prone to it.
-  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (IF() inside DEBUG() statements; value-only '_' forms; Things to know about the DEBUG system, hub RAM use); DEBUG and interrupts (interrupt_retrigger_can_stop_for_good); DEBUG dynamic clock frequency adaptation and version history v36 (pins_62_63, clock_source); Symbols you can define to modify DEBUG behavior (DEBUG_MASK; DEBUG_COGS enables debug interrupts per cog; DEBUG_PIN_TX and DEBUG_PIN_RX defaults 62 and 63); over_on_bytes: CP-022; protected_region_use: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (upper-hub buffer; per-cog save/restore map). The compiler limits and listing behaviour (the_compilers_limits, reducing_bytes_and_records, mechanisms_overview, mechanism_details.debug_mask.per_object) were observed with pnut-ts (-d -l listing lines and compile errors m150/m151/m153); figures deliberately not stated (Stephen, 2026-10-07: tool limits are soft and change with each compiler release -- teach the techniques, not the limits)"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (IF() inside DEBUG() statements; value-only '_' forms; Things to know about the DEBUG system, hub RAM use); DEBUG and interrupts (interrupt_retrigger_can_stop_for_good); DEBUG dynamic clock frequency adaptation and version history v36 (pins_62_63, clock_source); Symbols you can define to modify DEBUG behavior (DEBUG_MASK; DEBUG_COGS enables debug interrupts per cog; DEBUG_PIN_TX and DEBUG_PIN_RX defaults 62 and 63); over_on_bytes: CP-022; protected_region_use: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DEBUG INTERRUPT (upper-hub buffer; per-cog save/restore map); measuring_with_debug_on: EF-057, EF-187, EF-188; p62_is_reconfigured_by_every_debug_call: Parallax Spin2 debugger v51 (the debug ISR resets and reconfigures the tx pin); hubset_enables_locked: the same debugger (_hubset_ = $2003_00FF). The compiler limits and listing behaviour (the_compilers_limits, reducing_bytes_and_records, mechanisms_overview, mechanism_details.debug_mask.per_object) are PNut-TS behaviour (-d -l listing lines and compile errors m150/m151/m153)."
   clock_source: "RCFAST and RCSLOW become illegal; DEBUG needs a crystal-derived or external clock of at least 10 MHz. A run-time clock change must go through CLKSET or update P63."
-  measuring_with_debug_on: "If you are measuring anything timing-sensitive, restrict DEBUG_COGS to the reporting cog and report from a cog that is not measuring. Leaving the default corrupted streamer accumulators by 1,000,000-7,000,000."
+  arguments_not_evaluated: "Without -d a debug() statement is ignored, its expressions included: put no side effect (x++, a method call that does work) inside debug()."
+  measuring_with_debug_on: "If you are measuring anything timing-sensitive, restrict DEBUG_COGS to the reporting cog and report from a cog that is not measuring. A measurement by a debug-enabled cog can be corrupted, and a BRK or debug() inside a streamer read window holds the read past the end of the burst."
 
 lock_15_per_statement:
   description: |
     The debug interrupt takes LOCK[15] on entry and releases it on exit. LOCK[15] is
     used among all cogs during their debug interrupts to time-share the DEBUG serial TX
     and RX pins.
-  dly_is_the_release_point: "DLY(milliseconds), allowed only as the last command of a debug() statement, releases LOCK[15] before its delay so that other cogs can take the lock and send their own messages. It is the documented point at which another cog may take over the serial pin."
+  dly_is_the_release_point: "DLY(milliseconds) in Spin2, DLY(#milliseconds) in PASM, allowed only as the last command of a debug() statement, releases LOCK[15] before its delay so that other cogs can take the lock and send their own messages. Another cog can take over the serial pin there."
   source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (LOCK[15] is allocated by the debugger and used among all cogs during their debug interrupts; the DLY command releases LOCK[15]); Parallax Spin2 debugger v51 (the debug interrupt takes LOCK[15] on entry and releases it on exit)"
 
 deduplication:
@@ -236,7 +235,7 @@ mechanism_details:
 
         PUB main()
           debug("Starting up")          ' Compiled only when RELEASE = 0
-          debug("Sensor: ", UDEC(val))  ' Compiled only when RELEASE = 0
+          debug("Sensor: ", UDEC_(val)) ' Compiled only when RELEASE = 0
 
   debug_mask:
     name: "DEBUG_MASK + debug[N]()"
@@ -278,8 +277,8 @@ mechanism_details:
 
         PUB main() | sensorVal, motorSpeed
           debug[CH_ERROR]("System OK")                       ' COMPILED (bit 0 set)
-          debug[CH_SENSOR]("Temp: ", SDEC(sensorVal))        ' COMPILED (bit 2 set)
-          debug[CH_MOTOR]("Speed: ", UDEC(motorSpeed))       ' SKIPPED (bit 1 clear)
+          debug[CH_SENSOR]("Temp: ", SDEC_(sensorVal))       ' COMPILED (bit 2 set)
+          debug[CH_MOTOR]("Speed: ", UDEC_(motorSpeed))      ' SKIPPED (bit 1 clear)
           debug[CH_COMM]("Packet TX")                        ' SKIPPED (bit 3 clear)
     example_verbosity:
       code: |
@@ -316,7 +315,7 @@ mechanism_details:
         The debug record is still compiled.
       example: |
         PUB main() | errorCount
-          debug(IF(errorCount > 0), "Errors: ", UDEC(errorCount))
+          debug(IF(errorCount > 0), "Errors: ", UDEC_(errorCount))
 
 decision_guide:
   description: "Choose your debug strategy by where the -d listing says you stand"
@@ -354,7 +353,7 @@ recommended_setups:
 
       PUB main()
         debug("System starting")
-        debug("Sensor: ", SDEC(readSensor()))
+        debug("Sensor: ", SDEC_(readSensor()))
         ' Just use regular debug() everywhere. Simple and effective.
 
   medium_project:
@@ -374,8 +373,8 @@ recommended_setups:
 
       PUB main()
         debug[CH_MAIN]("System starting")                  ' Compiled
-        debug[CH_SENSOR]("Temp: ", SDEC(readTemp()))        ' Compiled
-        debug[CH_MOTOR]("PWM: ", UDEC(dutyCycle))           ' Skipped
+        debug[CH_SENSOR]("Temp: ", SDEC_(readTemp()))       ' Compiled
+        debug[CH_MOTOR]("PWM: ", UDEC_(dutyCycle))          ' Skipped
         debug("CRITICAL: watchdog timeout!")                 ' Always compiled (no channel)
 
   large_project:
@@ -412,9 +411,9 @@ recommended_setups:
       PUB main()
         debug[CH_INIT]("Boot complete")                     ' Skipped
         debug[CH_ERROR]("Self-test passed")                 ' Compiled
-        debug[CH_SENSOR]("Accel X: ", SDEC(ax))             ' Compiled
-        debug[CH_MOTOR]("RPM: ", UDEC(rpm))                 ' Skipped
-        debug[CH_I2C]("ACK from $", UHEX_BYTE(addr))       ' Compiled
+        debug[CH_SENSOR]("Accel X: ", SDEC_(ax))            ' Compiled
+        debug[CH_MOTOR]("RPM: ", UDEC_(rpm))                ' Skipped
+        debug[CH_I2C]("ACK from ", UHEX_BYTE_(addr))        ' Compiled
 
 common_mistakes:
   - mistake: "Using debug(IF(...), ...) to manage record count"
@@ -460,5 +459,3 @@ related:
   - language/spin2/statements/debug.yaml
   - language/spin2/debug-commands/debug-new-user-guide.yaml
   - language/spin2/methods/clkset.yaml
-
-last_updated: '2026-02-27'

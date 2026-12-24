@@ -2,23 +2,23 @@ operator: "??"
 type: operator
 description: |
   Var-Prefix operator: `??var` iterates the long variable var per the XORO32
-  instruction (the xoroshiro32+ algorithm) and returns the pseudo-random value. The
-  variable holds the generator state and is updated in place. Priority 1, PUB/PRI only;
-  the operand is a variable (??var).
+  instruction (two steps of the xoroshiro32++ algorithm, constants [13, 5, 10, 9])
+  and returns the pseudo-random value. The variable holds the generator state and is
+  updated in place. Priority 1, PUB/PRI only; the operand is a variable (??var).
 category: Var-modify
 priority: 1
 term_form: "??var"
 assign_form: "??var   (PUB/PRI only)"
 block_usage: "PUB/PRI only"
 syntax: "value := ??variable"
-returns: "The pseudo-random value. Results recorded on silicon for the starting states $0000_0001, $DEAD_BEEF and $0001_0000 included values with bits set in bits 31..24 (for example $D719_4AE8). Not documented: the width of the ?? result."
+returns: "A 32-bit pseudo-random value. Use a LONG variable: on a byte or word variable the zero-extended value is iterated and only the low byte or low word of the new state is stored back, so a byte repeats within 256 calls and a word within 65,536."
 
 properties:
   - "Reproducible: the same starting value gives the same sequence"
-  - "Seed it with a non-zero value"
+  - "Seed it with a non-zero value: a zero state never changes, so ?? returns 0 every time"
 
 seeding:
-  rule: "Seed the variable with a non-zero value before the first use"
+  rule: "Seed the variable with a non-zero value before the first use: a zero state never changes, so ?? returns 0 every time"
   solution: |
     seed := GETRND()
     IF seed == 0
@@ -40,13 +40,16 @@ examples:
 
   - description: "Random in range [0, n-1]"
     code: |
-      PUB random_n(n) : value
-        value := ??seed +// n
+      PUB random_n(n) : value                  ' n > 0; seed set up as above
+        value := ??seed +// n                  ' slightly favours low values unless n is a power of two
 
   - description: "Reproducible test sequence"
     code: |
       CON
         TEST_SEED = $DEADBEEF
+
+      VAR
+        LONG seed
 
       PUB test_sequence() | i, value
         seed := TEST_SEED
@@ -78,10 +81,10 @@ common_patterns:
 anti_patterns:
   - anti_pattern: "zero_seed"
     severity: "critical"
-    description: "Seed the variable with a non-zero value"
+    description: "Seed the variable with a non-zero value: a zero state never changes, so ?? returns 0 every time"
     wrong: |
       seed := 0
-      value := ??seed    ' seed is zero: use a non-zero seed
+      value := ??seed    ' zero state: ?? returns 0 every time
     correct: |
       seed := GETRND()
       IF seed == 0
@@ -90,7 +93,7 @@ anti_patterns:
 
   - anti_pattern: "uninitialized_variable"
     severity: "critical"
-    description: "VAR variables start at zero"
+    description: "VAR variables start at zero, and a zero state never changes, so ?? returns 0 every time"
     wrong: |
       VAR
         LONG prng       ' Starts at 0
@@ -125,11 +128,11 @@ vs_getrnd:
 
 notes:
   - "?? returns the XORO32 result and stores the new generator state in the variable"
-  - "Seed with a non-zero value before first use"
+  - "Seed with a non-zero value before first use: a zero state never changes, so ?? returns 0 every time"
   - "GETRND() can supply the initial seed"
-  - "Not documented: the XORO32 algorithm's constants, and how the result and the new state are computed from the old state"
+  - "XORO32 computation: the state is s1 in bits 31..16 and s0 in bits 15..0; the result is the second xoroshiro32++ step's output in bits 31..16 with the first's in bits 15..0"
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators (??var: iterate long var per XORO32, return pseudo-random value); CP-035 (?? with no variable operand is refused); EF-101 (a zero state is absorbing; the recorded results for three nonzero starting states, in its test log)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Operators (??var: iterate long var per XORO32, return pseudo-random value); CP-035 (?? with no variable operand is refused); EF-101 (a zero state is absorbing); EF-168 (XORO32: two xoroshiro32++ [13,5,10,9] steps, state and result halves); EF-169 (32-bit result; byte and word variables zero-extended, low byte or word stored back)"
 
 aliases:
   - "??"

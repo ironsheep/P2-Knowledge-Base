@@ -7,21 +7,30 @@ encoding:
   z: —
   clocks: '3...10 *'
 timing:
-  cycles: '3...10 (cog or LUT exec) / 3...20 (hub exec)'
+  cycles: '3...10 (cog or LUT exec) / 3...20 (hub exec), +1 if the long crosses a hub long'
   type: variable
-  source: "P2 Instructions v35 - Rev B/C Silicon, WMLONG row (clocks 3...10 * / 3...20 *; the hub-exec column's footnote '* +1 if crosses hub long'); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (WMLONG 3...10 / 3...20 with the footnote '+1 if crosses hub long'), p.155"
-  notes: "+1 clock if the long crosses a hub long."
-description: Write only non-$00 bytes in D[31:0] to hub address {#}S/PTRx. Prior SETQ/SETQ2
-  invokes cog/LUT block transfer.
+  source: "P2 Instructions v35 - Rev B/C Silicon, WMLONG row (clocks 3...10 * / 3...20 *; footnote '+1 if crosses hub long'); Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.155"
+description: Write only the non-$00 bytes of D[31:0] to hub address {#}S/PTRx; a $00 byte leaves the hub byte unchanged. D is a register (there is no immediate-D form). A prior SETQ/SETQ2 invokes a cog/LUT block transfer.
 flags_affected:
   C: No effect
   Z: No effect
+block_transfer:
+  note: >-
+    SETQ #(n-1) directly before WMLONG writes n longs from cog registers starting at D;
+    SETQ2 #(n-1) writes them from lookup RAM starting at address D. The $00-byte rule
+    applies to every long. Write the SETQ directly before WMLONG (an ALTx, or the AUGS
+    that ## adds, between keeps the block). With PTRx, the index is replaced by the block
+    size: PTRx++ and PTRx-- move PTRx by n*4, ++PTRx and --PTRx start n*4 away, and PTRx
+    alone has no offset.
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), FAST BLOCK MOVES, RANDOM ACCESS INTERFACE; EF-134"
 notes:
-- "Cog registers $1F8..$1FF are special-purpose registers which cannot be transferred to hub RAM via SETQ+WMLONG."
+- "Do not use a SETQ + WMLONG block to save $1F8..$1FF; copy those registers with their own MOV or WRLONG."
 silicon_errata:
   setq_block_ptrx_delta:
-    description: "When used as a SETQ/SETQ2 block transfer with a PTRx expression, do not place an ALTx/AUGS/AUGD between the SETQ and this WMLONG -- the intervening instruction cancels the block-size PTRx delta: PTRx takes the plain expression's own step (+4 for ptra++, +12 for ptra++[3]), not N*4; the expected number of longs still transfers. Full detail: language/pasm2/concepts/setq_block_ops.yaml."
-    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067 (measured for RDLONG/WRLONG)"
+    description: "An ALTx, AUGS or AUGD between SETQ/SETQ2 and this WMLONG (including the AUGS that a ## operand adds) cancels the block-size handling of a PTRx expression. Every long still transfers, but PTRx moves only by the plain expression's amount (+4 for ptra++, +12 for ptra++[3], +24 for ptra++[##24]), not n*4; after an ALTD a ++PTRx or --PTRx form starts one long from PTRx, not n longs. Keep SETQ directly before the transfer. If the transfer itself needs a ## operand (PTRx++[##n]), give it plain PTRA/PTRB and add the block size to the pointer afterwards, e.g. SETQ #16-1, then WMLONG buffer,PTRA, then ADD PTRA,#64."
+    source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), KNOWN SILICON BUGS; EF-067, EF-133, EF-134, EF-135"
+  after_no_wait_rdfast:
+    description: "Start a WMLONG at least 16 clocks after a no-wait RDFAST (D[31]=1) starts, or use the waiting RDFAST (D[31]=0). Full account: language/pasm2/rdfast.yaml silicon_errata."
 documentation_level: enhanced
 documentation_source: "P2 Instructions v35 - Rev B/C Silicon, WMLONG row; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RANDOM ACCESS INTERFACE (WMLONG skips $00 bytes) and FAST BLOCK MOVES ($1F8..$1FF cannot be block-written to hub)"
 related_instructions:
@@ -33,13 +42,20 @@ category: Hub RAM
 oneliner: Write masked long to hub RAM (non-zero bytes only)
 immediate_address_note:
   note: >-
-    The S/#/PTRx operand gives the hub address in one of five forms: a register
-    (address $000..$1FF) whose 20 LSBs are used as the hub address; an 8-bit immediate hub
-    address (#$00..$FF); a 20-bit immediate hub address (##$00000..$FFFFF, which
-    invokes AUGS); a PTR expression with a 5-bit scaled index (PTRx {[index5]});
-    or a PTR expression with a 20-bit unscaled index (PTRx {[##index20]}, which
-    invokes AUGS). Without AUGS, bit 8 of the 9-bit S field selects a PTR expression
-    (#%1SUPNNNNN) instead of an 8-bit immediate address (#%0AAAAAAAA).
-  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (the five ways to express a hub address in the S/#/PTRx operand; #%0AAAAAAAA 8-bit immediate address versus #%1SUPNNNNN PTR expression)"
+    The S/#/PTRx operand gives the hub byte address as: a register, whose low 20 bits
+    are the address; an 8-bit immediate (#$00..$FF); a 20-bit immediate
+    (##$00000..$FFFFF, which adds an AUGS); or a PTRx expression (ptr_expressions).
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (the S/#/PTRx operand forms)"
+ptr_expressions:
+  note: >-
+    PTRx is PTRA or PTRB. PTRx[index] writes at an offset (index -32..+31) without changing
+    PTRx. PTRx++ and PTRx-- use PTRx, then add or subtract; ++PTRx and --PTRx add or
+    subtract, then use the new value; these four take an optional [index] of 1..16. Index
+    and step count longs (4 bytes each). With ## (PTRx++[##n]) the index is a 20-bit byte
+    count, unscaled.
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, RANDOM ACCESS INTERFACE (PTRx expressions with and without AUGS; SCALE = 4 for RDLONG/WRLONG/WMLONG)"
 related:
   - architecture/silicon_errata.yaml
+  - language/pasm2/wrlong.yaml
+  - language/pasm2/rdlong.yaml
+  - language/pasm2/concepts/setq_block_ops.yaml

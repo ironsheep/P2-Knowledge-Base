@@ -8,8 +8,7 @@ description: |
   Inserts the contents of another Spin2 file at the directive location.
   The included file is processed as if its contents were written directly
   at the #INCLUDE location. This enables code reuse and modular organization.
-  #INCLUDE is a PNut-TS extension -- the original PNut does not provide it, and
-  it uses wording of its own rather than PNut's shared diagnostic text.
+  #INCLUDE is a PNut-TS extension -- the original PNut does not provide it.
   Source that must also build under PNut cannot rely on this directive.
 
 syntax:
@@ -152,13 +151,13 @@ anti_patterns:
       #ENDIF
 
   - anti_pattern: "include_in_wrong_section"
-    severity: "unexpected_behavior"
+    severity: "compile_error"
     description: "Include placement matters - content must fit syntax context"
     wrong: |
       CON
         X = 10
-      #INCLUDE "methods"   ' Methods file starts with PUB - syntax error!
-        Y = 20
+      #INCLUDE "methods"   ' Methods file starts with PUB
+        Y = 20             ' now inside that file's last method: compile error
     correct: |
       CON
         X = 10
@@ -173,7 +172,10 @@ notes:
   - "Only .spin2 files can be included"
   - "Search order: -I directories first, then source file directory"
   - "Included files can contain any valid Spin2 code"
-  - "Use include guards to prevent duplicate inclusion"
+  - "Use include guards to prevent duplicate inclusion: a file included twice is expanded twice"
+  - "An included file shares preprocessor symbols with the file that includes it, both ways: a #DEFINE or #UNDEF in either is seen by the other from that point on"
+  - "An #INCLUDE in a branch that is not taken is not read: the file does not have to exist"
+  - "A conditional block opened in an included file must close in that file"
   - "Include placement affects where code appears in the compiled result"
 
 related:
@@ -186,5 +188,7 @@ see_also:
   - "File organization"
   - "Code reuse"
   - "Modular design"
+
+source: "CP-065 and the PNut-TS v1.55.13 Preprocessor page"
 
 oneliner: "Include contents of another Spin2 file at directive location (PNut-TS extension)"

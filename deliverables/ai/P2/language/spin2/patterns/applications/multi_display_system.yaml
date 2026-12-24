@@ -1,100 +1,95 @@
 pattern_id: "multi_display_system"
 category: "domain_patterns"
-usage_frequency: "5.9%"
-file_count: 43
+description: |
+  One program drives several display panels. Each panel has its own driver instance, its own
+  content and its own "needs update" flag; one frame buffer is shared, and is drawn and sent
+  for each panel that is due, one after another.
 
 selection_criteria:
   use_when:
-    - Managing multiple screens or display panels
-    - Building digital signage networks
-    - Creating multi-monitor control systems
-    - Implementing dashboard displays
-    - Developing information kiosks
+    - "Two or more panels show different content from one program"
+    - "Content changes now and then, so panels can be redrawn in turn"
   avoid_when:
-    - Single display is sufficient
-    - Display content is static
-    - Memory constraints prevent multiple buffers
-    - Simple text output meets requirements
+    - "There is one panel: use language/spin2/patterns/applications/display_driver.yaml"
+    - "The picture moves continuously: use language/spin2/patterns/applications/animation_engine.yaml"
 
-structural_signature:
-  display_management:
-    - "Multiple display driver objects"
-    - "Display-specific buffer management"
-    - "Content distribution logic"
-  content_coordination:
-    - "Synchronized content updates"
-    - "Per-display content customization"
-    - "Layout management systems"
-  resource_allocation:
-    - "Memory pool for multiple framebuffers"
-    - "Processing time distribution"
-    - "Update priority systems"
+memory_budget:
+  rule: "Add up the frame buffers before writing the driver code: all buffers, code, variables and stacks share 512 KB of hub RAM, and a -d build loses the top 16 KB of it."
+  worked: "One 320 x 240 frame at 8 bits a pixel is 76_800 bytes, four are 307_200. At 16 bits a pixel four are 614_400 bytes, which do not fit; one shared buffer (153_600 bytes) does."
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (512 KB of hub RAM); Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the debugging program occupies the top 16 KB of hub RAM); the byte counts are width x height x bytes a pixel"
 
 implementation_template: |
+  ' "lcd_driver" is a placeholder for your panel driver. This program needs from it:
+  '   start(cs_pin) : ok           make one panel ready
+  '   update_screen(p_buffer)      return only after the whole buffer is sent (it is shared)
   CON
-    MAX_DISPLAYS = 4
-    DISPLAY_WIDTH = 320
+    _clkfreq = 200_000_000
+    MAX_DISPLAYS   = 4
+    DISPLAY_WIDTH  = 320
     DISPLAY_HEIGHT = 240
-    
+    FRAME_LONGS    = DISPLAY_WIDTH * DISPLAY_HEIGHT / 4   ' 8 bits a pixel
+    CS_BASE        = 8                                    ' example: chip selects on P8..P11, each with a pull-up
+    #0, CONTENT_BLANK, CONTENT_LEVEL, CONTENT_STRIPES, CONTENT_COUNT
+
   OBJ
     displays[MAX_DISPLAYS] : "lcd_driver"
-    graphics : "graphics_engine"
-    
+
   VAR
-    long display_buffers[MAX_DISPLAYS * DISPLAY_WIDTH * DISPLAY_HEIGHT / 4]
-    long display_states[MAX_DISPLAYS]
-    long update_flags[MAX_DISPLAYS]
-    long current_content[MAX_DISPLAYS]
-    
-  PUB main()
-    initialize_display_system()
-    
+    long frame[FRAME_LONGS]                 ' shared: drawn and sent for one panel at a time
+    long content[MAX_DISPLAYS]
+    long needs_update[MAX_DISPLAYS]
+    long present[MAX_DISPLAYS]
+    long level                              ' example value to show, 0..DISPLAY_WIDTH
+
+  PUB main() | id
+    repeat id from 0 to MAX_DISPLAYS - 1
+      present[id] := displays[id].start(CS_BASE + id)
+      set_content(id, CONTENT_LEVEL)
     repeat
-      ' Check for content updates
-      check_content_changes()
-      
-      ' Update displays that need refreshing
-      update_modified_displays()
-      
-      ' Handle display-specific events
-      process_display_events()
-      
-      ' Manage power and resources
-      optimize_display_power()
-      
-  PUB update_modified_displays() | display_id
-    repeat display_id from 0 to MAX_DISPLAYS-1
-      if update_flags[display_id]
-        refresh_display_content(display_id)
-        update_flags[display_id] := FALSE
-        
-  PUB refresh_display_content(display_id) | buffer_offset
-    ' Calculate buffer offset for this display
-    buffer_offset := display_id * DISPLAY_WIDTH * DISPLAY_HEIGHT / 4
-    
-    case current_content[display_id]
-      CONTENT_DASHBOARD:
-        render_dashboard_to_buffer(@display_buffers[buffer_offset])
-      CONTENT_STATUS:
-        render_status_to_buffer(@display_buffers[buffer_offset])
-      CONTENT_MENU:
-        render_menu_to_buffer(@display_buffers[buffer_offset])
-      CONTENT_GRAPH:
-        render_graph_to_buffer(@display_buffers[buffer_offset])
-        
-    ' Send buffer to physical display
-    displays[display_id].update_screen(@display_buffers[buffer_offset])
-    
-  PUB set_display_content(display_id, content_type)
-    if display_id < MAX_DISPLAYS
-      current_content[display_id] := content_type
-      update_flags[display_id] := TRUE
-      
-  PUB synchronized_update_all(content_array) | display_id
-    ' Update all displays simultaneously (content_array is the address of an array of MAX_DISPLAYS longs)
-    repeat display_id from 0 to MAX_DISPLAYS-1
-      current_content[display_id] := long[content_array][display_id]
-      update_flags[display_id] := TRUE
-      
-    ' Wait for all updates to complete
-    repeat until all_displays_updated()
+      update_due_displays()
+      ' read inputs here; call set_content() or show_level() when something changes
+
+  PUB set_content(id, content_type) : ok
+    if id +< MAX_DISPLAYS and content_type +< CONTENT_COUNT     ' unsigned: refuses negatives too
+      content[id] := content_type
+      needs_update[id] := true
+      ok := true
+
+  PUB show_level(new_level) | id
+    level := 0 #> new_level <# DISPLAY_WIDTH
+    repeat id from 0 to MAX_DISPLAYS - 1
+      if content[id] == CONTENT_LEVEL
+        needs_update[id] := true            ' only the panels that show it are redrawn
+
+  PRI update_due_displays() | id
+    repeat id from 0 to MAX_DISPLAYS - 1
+      if present[id] and needs_update[id]
+        needs_update[id] := false
+        render(content[id])
+        displays[id].update_screen(@frame)
+
+  PRI render(content_type) | y
+    longfill(@frame, 0, FRAME_LONGS)
+    case content_type
+      CONTENT_LEVEL:
+        repeat y from 100 to 139
+          bytefill(@frame + y * DISPLAY_WIDTH, $FF, level)
+      CONTENT_STRIPES:
+        repeat y from 0 to DISPLAY_HEIGHT - 1 step 16
+          bytefill(@frame + y * DISPLAY_WIDTH, $80, DISPLAY_WIDTH)
+
+anti_patterns:
+  - "Setting every update flag and then waiting for the flags to clear, in the cog that does the updating -- the wait never ends. Return to the main loop, which does the work."
+  - "Sharing one buffer with a driver whose update_screen() returns before the data is sent -- the next panel's drawing overwrites it. Then wait for the driver to finish, or give each panel a buffer."
+  - "One cog for each panel driver without counting them -- the P2 has 8 cogs, and the main program uses one."
+  - "Keeping per-panel state in the driver's DAT block -- all instances in the displays[] array share one DAT; per-panel state belongs in VAR."
+
+related:
+  - language/spin2/patterns/applications/display_driver.yaml
+  - language/spin2/patterns/applications/animation_engine.yaml
+  - language/spin2/concepts/object_archetypes.yaml
+  - language/spin2/concepts/object-image-dedup.yaml
+  - architecture/decomposition/resource-budget.yaml
+  - architecture/decomposition/shared-bus-replication.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, OBJ Blocks (arrays of child objects), VAR Blocks (each instance gets its own set of variables), Memory Methods (LONGFILL, BYTEFILL), REPEAT; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (8 cogs, 512 KB hub RAM); CP-024 (identical declarations share one image and one DAT)"

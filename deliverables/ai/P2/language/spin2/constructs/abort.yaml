@@ -236,7 +236,7 @@ patterns:
 
   validation_chain:
     description: |
-      Run several validations, fail on any. Each trap must be TESTED - a trap in
+      Run several validations, fail on any. Check each trap's value - a trap in
       instruction context (\validate_range(data) on its own line) swallows the abort
       and execution continues to the next line, so a chain of bare traps always
       reports success.
@@ -307,6 +307,7 @@ anti_patterns:
     description: "Using ABORT for non-error conditions"
     wrong: |
       PUB find_item(target) : index | i
+        ' size is a constant greater than 0 here (REPEAT 0 TO -1 would count down)
         repeat i from 0 to size-1
           if items[i] == target
             abort i                  ' Misusing ABORT for "found"!

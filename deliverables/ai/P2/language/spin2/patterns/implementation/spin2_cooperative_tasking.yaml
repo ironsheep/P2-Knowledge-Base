@@ -1,24 +1,27 @@
 pattern_id: "cooperative_tasking"
 requires_version: "Spin2_v47"
 version_directive: "{Spin2_v47}"
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, Document Status (v47: cooperative multitasking, up to 32 tasks per cog)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Document Status (v47: cooperative multitasking, up to 32 tasks per cog) and Spin2 version directive; Spin2 interpreter v55, TASKSPIN; EF-023; EF-120 (COGSPIN result with no cog free)"
 description: |
   Multiple cooperative tasks (coroutines) running inside ONE cog, sharing one bus or
   resource, each at its own cadence. This is the resolution of the Force 1 x Force 3
   tension: when several devices on one bus want different cadences (servos 50 Hz, IMU
   100 Hz, battery 1 Hz), Force 1 forbids splitting the bus across cogs, so the cadences
   are separated as tasks WITHIN the single owning cog instead.
-  (Up to 32 cooperative tasks per cog.) Each task yields with
-  tasknext(); a task always COMPLETES its bus transaction before yielding, so the bus
-  stays coherent with no lock.
+  A cog runs up to 32 tasks, and the code that launches the others is one of them. Each
+  task yields with tasknext(); a task always COMPLETES its bus transaction before
+  yielding, so the bus stays coherent with no lock.
 
-  REQUIRES the {Spin2_v47} version directive as the first line of the source file: the
-  TASKSPIN / TASKNEXT cooperative-multitasking methods are gated behind Spin2 v47, and
-  the compiler will not recognize them without it.
+  REQUIRES the {Spin2_v47} version directive (or a later version) before any code in the
+  source file; putting it on the first line is the simple habit. Without it the compiler
+  does not recognize TASKSPIN and TASKNEXT.
 
   Launch sibling tasks with taskspin(NEWTASK, ...); one routine becomes the steady-state
-  task by simply not returning. See the rate-adaptation and resource-ownership
-  decomposition entries for when this beats adding a second cog.
+  task by simply not returning. TASKSPIN runs the new task at once, up to its first
+  tasknext(), so set up everything the task uses before launching it. A task that returns
+  is stopped and its slot freed; when a cog's last task stops, the cog stops. See the
+  rate-adaptation and resource-ownership decomposition entries for when this beats adding
+  a second cog.
 # Source: Parallax Propeller 2 Spin2 Language Documentation v55, Document Status, v47 -- cooperative multitasking, up to 32 tasks per cog
 
 when_use:
@@ -27,24 +30,44 @@ when_use:
   - "Cooperative (not preemptive) concurrency is acceptable -- tasks yield voluntarily"
 
 implementation: |
-  {Spin2_v47}                               ' REQUIRED first line -- enables TASKSPIN / TASKNEXT
+  {Spin2_v47}                               ' before any code -- enables TASKSPIN / TASKNEXT
 
   CON
-    TASK_STACK_LONGS = 192                  ' per-task cooperative stack (size for the deepest call chain)
+    TASK_STACK_LONGS = 192                  ' example size for each stack: size it for the deepest call chain
+    FRAME_HZ         = 50                   ' motion cadence
+    SENSE_HZ         = 100                  ' attitude cadence
 
-  DAT
-    motionStack   LONG 0[TASK_STACK_LONGS]
-    senseStack    LONG 0[TASK_STACK_LONGS]
+  VAR
+    long  busCogId                          ' cog id + 1, 0 = not running
+    long  dispatchStack[TASK_STACK_LONGS]
+    long  motionStack[TASK_STACK_LONGS]
+    long  senseStack[TASK_STACK_LONGS]
 
-  ' --- the cog's entry: launch siblings, then become the dispatch task ---
-  PUB start(pinSCL, pinSDA)
-    ' (this PUB runs in its own cog, launched by the parent via cogspin(NEWCOG, start(...), @stack))
+  PUB start(pinSCL, pinSDA) : ok | id
+    stop()                                          ' a second start must not reuse the stacks of a running cog
+    id := cogspin(NEWCOG, busCog(pinSCL, pinSDA), @dispatchStack)
+    if id >= 0                                      ' $8000_000F (below 0) = no cog free
+      busCogId := id + 1
+      ok := true
+
+  PUB stop()
+    if busCogId
+      cogstop(busCogId - 1)
+      busCogId := 0
+
+  ' --- the bus cog's entry: launch siblings, then become the dispatch task ---
+  ' (openBus, advanceFrame, refreshAttitude, consumePendingCommands: the caller's own methods)
+  PRI busCog(pinSCL, pinSDA)
+    ' openBus comes before taskspin, because each task starts running at once;
+    ' it must also recover a bus left mid-transaction by stop()
+    openBus(pinSCL, pinSDA)
     taskspin(NEWTASK, motionTask(), @motionStack)   ' cooperative sibling #1
     taskspin(NEWTASK, senseTask(), @senseStack)     ' cooperative sibling #2
     dispatchLoop()                                  ' this routine BECOMES the dispatch task (never returns)
 
   ' --- a fixed-rate task: do a bounded unit of work, then yield ---
-  PRI motionTask() | nextFrameCt
+  PRI motionTask() | frameTicks, nextFrameCt
+    frameTicks := clkfreq / FRAME_HZ
     nextFrameCt := getct()
     repeat
       if (getct() - nextFrameCt) >= 0
@@ -52,9 +75,13 @@ implementation: |
         advanceFrame()                              ' completes ALL its bus writes...
       tasknext()                                    ' ...BEFORE yielding -> bus stays coherent, no lock
 
-  PRI senseTask()
+  PRI senseTask() | senseTicks, nextSenseCt
+    senseTicks := clkfreq / SENSE_HZ
+    nextSenseCt := getct()
     repeat
-      refreshAttitude()                             ' a different cadence, same bus
+      if (getct() - nextSenseCt) >= 0
+        nextSenseCt += senseTicks
+        refreshAttitude()                           ' a different cadence, same bus
       tasknext()
 
   PRI dispatchLoop()
@@ -63,7 +90,10 @@ implementation: |
       tasknext()
 
 anti_patterns:
-  - "Adding a SECOND cog on the same bus to get a second cadence -- violates Force 1 (no hardware bus mutex; guaranteed corruption)."
+  - "Adding a SECOND cog on the same bus to get a second cadence -- violates Force 1 (no hardware arbitrates the bus, so the two cogs' transactions can collide)."
+  - "A loop or a wait (WAITMS, an unbounded poll) with no tasknext() in it -- no other task in the cog runs until it ends."
+  - "Two tasks sharing one stack array -- give every task its own."
+  - "A stack that is too small -- nothing checks for overflow; it overwrites the variables declared after it, here the next task's stack. Measure the high-water mark."
   - "Yielding (tasknext) in the MIDDLE of a bus transaction -- another task can interleave and corrupt the protocol; always complete the transaction first."
   - "Using cooperative tasks for a hard-real-time cadence that cannot tolerate a sibling's worst-case run time between yields -- then the device does not truly share the timing domain; re-cut it onto its own cog or smart pin."
 
@@ -81,6 +111,9 @@ related:
   - architecture/decomposition/rate-adaptation.yaml
   - architecture/decomposition/resource-ownership.yaml
   - language/spin2/patterns/implementation/spin2_cog_management.yaml
+  - language/spin2/methods/taskspin.yaml
+  - language/spin2/methods/tasknext.yaml
+  - application-notes/p2an006-sizing-cog-task-stacks.yaml
 
 see_also:
   - "The Force 1 x Force 3 tension this resolves: p2kbArchRateAdaptation"

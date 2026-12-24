@@ -13,15 +13,16 @@ description: 'DAC3 = D[31:24], DAC2 = D[23:16], DAC1 = D[15:8], DAC0 = D[7:0].'
 background_state: >-
   SETDACS establishes the background state of the cog's four 8-bit DAC channels.
   The values it sets are output constantly, except at times when the streamer
-  and/or the colorspace converter override them. A pin outputs a DAC channel only
-  when it is configured for DAC-channel output; which pins each channel can drive
-  is in architecture/streamer/dac-routing.yaml (pin_mapping).
+  and/or the colorspace converter override them. To bring a channel out as a voltage,
+  set the pin to DAC mode with %TT = %01 and this cog's ID in M[3:0] (WRPIN), and set
+  DIR high. The pin number fixes which of the four channels it gets: DAC0 can drive pins
+  numbered %XXXX00, DAC1 %XXXX01, DAC2 %XXXX10 and DAC3 %XXXX11.
 streamer_override: architecture/streamer/dac-routing.yaml
 colorspace_override: architecture/streamer/colorspace-and-dvi.yaml
 flags_affected:
   C: No effect
   Z: No effect
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.152; background_state: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DACs (the DAC-channel output sentence, the background-state sentence and the override sentence)"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.152; background_state: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), DACs (the DAC-channel output sentence, the background-state sentence, the override sentence and the DAC-pin mapping), PIN CONFIGURATION MODES (%TT: M[3:0] selects cog DAC channel) and Streamer DAC output channels (pin in DAC mode with the COGID embedded, DIR high)"
 documentation_level: enhanced
 last_updated: '2025-09-19T16:04:16.935855'
 category: Smart Pin

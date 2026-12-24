@@ -15,11 +15,11 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[3].code
-    fp: "512461e243481fbf"
+    fp: "08bb6cd9472ca27c"
     compile: fragment
     wrap: spin2-method
   - at: examples[4].code
-    fp: "1c4f338508d21199"
+    fp: "0fe7b677adc140cb"
     compile: fragment
     wrap: spin2-method
   - at: common_patterns[0].code

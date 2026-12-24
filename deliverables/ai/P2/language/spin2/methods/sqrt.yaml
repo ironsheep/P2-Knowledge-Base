@@ -18,12 +18,13 @@ examples:
       z := SQRT(2)       ' Result: 1 (truncated)
     description: "Basic square root operations"
   - code: |
-      ' Distance calculation (Pythagorean)
+      ' Distance calculation (Pythagorean); the sum of squares must fit 32 bits,
+      ' else use XYPOL(x2-x1, y2-y1), whose first result is the distance
       distance := SQRT((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1))
     description: "Calculate 2D distance"
   - code: |
-      ' RMS calculation
-      rms := SQRT(sum_of_squares / count)
+      ' RMS calculation (+/ is the unsigned divide, matching SQRT's unsigned input)
+      rms := SQRT(sum_of_squares +/ count)
     description: "Root mean square calculation"
 notes:
   - "Returns the truncated (floor) integer root, never rounded to nearest: SQRT(8) = 2, SQRT(99) = 9"
@@ -34,3 +35,4 @@ notes:
 related:
   - "language/spin2/methods/abs.yaml"
   - "language/spin2/methods/rotxy.yaml"
+  - "language/spin2/methods/xypol.yaml"

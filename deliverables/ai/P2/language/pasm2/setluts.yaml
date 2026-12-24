@@ -10,7 +10,8 @@ timing:
   cycles: 2
   type: fixed
 description: If D[0] = 1 then enable LUT sharing, where LUT writes within the adjacent
-  odd/even companion cog are copied to this cog's LUT.
+  odd/even companion cog are copied to this cog's LUT (D[0] = 0, the default, disables it).
+  The companion is the cog whose ID differs only in the lowest bit (0/1, 2/3, 4/5, 6/7).
 flags_affected:
   C: No effect
   Z: No effect
@@ -26,8 +27,9 @@ notes:
   after those writes brings nothing that was written earlier (not retroactive).'
 - "A COGINIT of the receiving cog resets its enable, so SETLUTS #1 must be executed again;
   a COGINIT of the sending cog leaves the receiver's enable in force."
-- 'Not documented: the timing of a write against a concurrent enable.'
-source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RAM SHARING BETWEEN PAIRED COGS, p.15 (SETLUTS #0 and #1); EF-096 (tested on one pair at a time, in cog execution)"
+- "Enable and disable take effect about 2 clocks after SETLUTS starts: a companion WRLUT that starts 2 or more clocks after SETLUTS #1 arrives, and one that starts less than 2 clocks after SETLUTS #0 still arrives. Do not let the companion's first write race the enable; signal it after SETLUTS #1 has executed."
+- "It is not intended that sharing be enabled while the streamer is in a DDS or LUT mode."
+source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), RAM SHARING BETWEEN PAIRED COGS, p.15 (SETLUTS #0 and #1; companion cogs; DDS/LUT modes); EF-096, EF-176, EF-177"
 related:
 - architecture/lookup_ram.yaml
 - language/pasm2/coginit.yaml

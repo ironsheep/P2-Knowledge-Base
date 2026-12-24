@@ -9,11 +9,6 @@ description: 'Maximum positive integer constant
   '
 category: Constants
 documentation_level: complete
-usage: 'Use for range checking and overflow detection
-
-  Represents the upper bound of signed integer values
-
-  '
 examples:
 - code: |
     cmp     value, ##POSX   wcz     ' unsigned compare against POSX
@@ -24,11 +19,10 @@ examples:
     fles    lowest, sample          ' lowest = the smaller of lowest and sample (signed)
   description: Using POSX as the starting value of a running signed minimum
 notes:
-- 2^31 - 1 in decimal notation
-- Bit 31 clear, bits 30-0 set
-- Used for saturation arithmetic and bounds checking
+- 'Equal to 2^31 - 1: bit 31 clear, bits 30-0 set'
 related:
-- NEGX
-- FLES
-- FGES
+- language/pasm2/negx.yaml
+- language/pasm2/fles.yaml
+- language/pasm2/fges.yaml
 oneliner: Maximum positive integer constant
+source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, Constants, Numerics, p.27 (POSX: maximum positive integer, 2,147,483,647, $7FFFFFFF); Conditions, p.67 (IF_A: C = 0 and Z = 0); CMP, p.59 (C = unsigned D < S); FLES, p.82 (sets signed Dest to signed Src if Dest is greater); Parallax Propeller 2 Spin2 Language Documentation v55, built-in numeric symbols (POSX: $7FFF_FFFF)"

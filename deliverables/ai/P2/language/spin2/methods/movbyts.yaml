@@ -2,14 +2,11 @@ method: MOVBYTS
 type: method
 category: Byte Manipulation
 
-introduced_in: "v52"          # edition of introduction, NOT an enforced compiler gate
-enforced_version_gate: none    # MOVBYTS compiles at {Spin2_v41}/no-directive
-
 description: |
-  Rearranges the bytes of a 32-bit value according to a quaternary pattern. Each 
-  digit in the pattern (0-3) specifies which source byte maps to that destination 
-  position. This is the Spin2 function version of the PASM2 MOVBYTS instruction.
-  Available in PNut/pnut-ts v52 and later compilers. No version directive required.
+  Returns a 32-bit value with its bytes rearranged according to a quaternary pattern.
+  Each digit in the pattern (0-3) specifies which source byte maps to that destination
+  position. This is the Spin2 method form of the PASM2 MOVBYTS instruction.
+  PNut-TS needs no version directive for it.
 
 syntax: "result := MOVBYTS(value, order)"
 
@@ -68,7 +65,7 @@ common_patterns:
 
 examples:
   - code: |
-      ' Reverse byte order - no version directive needed, just v52+ compiler
+      ' Reverse byte order
       PUB reverse_bytes(value) : result
         result := MOVBYTS(value, %%0123)
         ' $12_34_56_78 becomes $78_56_34_12
@@ -99,23 +96,28 @@ examples:
     description: "Replicate any byte to all positions"
 
 notes:
-  - "Available in v52+ compilers - no version directive required"
   - "Pattern uses quaternary (base-4) notation with %% prefix"
   - "Each digit specifies source byte for that position"
   - "Digit 0 = lowest byte, digit 3 = highest byte"
   - "More flexible than ENDIANL/ENDIANW for custom patterns"
-  - "Maps to PASM2 MOVBYTS instruction"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, MOVBYTS-based methods"
+sources:
+  - "Parallax Spin2 Interpreter v55 (movbyts_ runs the PASM2 MOVBYTS instruction)"
+  - "P2 Instructions v35 - Rev B/C Silicon, MOVBYTS (which source byte each pattern digit selects)"
+  - "no version directive in PNut-TS: CP-077"
 
 related:
-  - ENDIANL
-  - ENDIANW
-  - BYTESWAP
-  - WORDSWAP
-  - LONGSWAP
+  - language/pasm2/movbyts.yaml
+  - language/spin2/methods/endianl.yaml
+  - language/spin2/methods/endianw.yaml
+  - language/spin2/methods/byteswap.yaml
+  - language/spin2/methods/wordswap.yaml
+  - language/spin2/methods/longswap.yaml
 
 see_also:
   - "Byte manipulation"
   - "Endian conversion"
   - "PASM2 MOVBYTS instruction"
 
-oneliner: "Rearrange bytes by quaternary pattern (v52+ compiler)"
+oneliner: "Rearrange bytes by quaternary pattern"

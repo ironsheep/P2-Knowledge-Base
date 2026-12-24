@@ -13,12 +13,12 @@ blocks:
     wrap: pasm2-dat
     assumes: [quotient, remainder]
   - at: examples[2].code
-    fp: "346a313d15783ac6"
+    fp: "342d9dcfda5ba000"
     compile: fragment
     wrap: pasm2-dat
     assumes: [dividend_high, dividend_low, divisor, result_quotient, result_remainder, exact_division]
   - at: examples[3].code
-    fp: "f5cf43023d7ea419"
+    fp: "94184de5b9c3868d"
     compile: fragment
     wrap: pasm2-dat
     assumes: [fixed_point_low, scaled_low, scaled_high, final_result]

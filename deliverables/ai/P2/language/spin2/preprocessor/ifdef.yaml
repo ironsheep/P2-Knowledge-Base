@@ -52,10 +52,9 @@ examples:
       ' Debug vs Release build pattern
       #DEFINE DEBUG_BUILD
       
-      PUB log_message(msg)
+      PUB log_message(p_msg)          ' p_msg: address of a zero-terminated string
       #IFDEF DEBUG_BUILD
-          debug(msg)
-          waitms(10)              ' Allow debug output to complete
+          debug(zstr(p_msg))
       #ELSE
           ' Release build - no debug overhead
       #ENDIF
@@ -65,6 +64,8 @@ examples:
       ' Nested conditionals for hardware variants
       #DEFINE USE_DISPLAY
       #DEFINE DISPLAY_OLED
+
+      CON SDA_PIN = 0, SCL_PIN = 1, RS_PIN = 2, EN_PIN = 3, D4_PIN = 4    ' your pins
 
       OBJ
         oled : "oled_driver"        ' your own display objects
@@ -106,22 +107,24 @@ notes:
   - "Available in v48+ compilers - no version directive required"
   - "Symbol names are case-insensitive (Spin2 source is case-insensitive)"
   - "PNut's maximum nesting depth is 8 levels; PNut-TS has no such cap -- keep to 8 for portability"
-  - "Every #IFDEF must have a matching #ENDIF -- an unterminated block is an error, 'Expected #ENDIF', reported against the line that OPENED it"
+  - "Every #IFDEF must have a matching #ENDIF -- an unterminated block is an error, 'Expected #ENDIF'. pnut-ts reports it at the END of the file, so look back for the block that was never closed"
   - "Can be combined with #ELSE for if-else logic"
   - "Can be chained with #ELSEIFDEF/#ELSEIFNDEF for multi-way selection"
   - "Code in non-matching blocks is completely removed - no runtime overhead"
 
 related:
-  - ifndef
-  - else
-  - elseifdef
-  - elseifndef
-  - endif
-  - define
+  - language/spin2/preprocessor/ifndef.yaml
+  - language/spin2/preprocessor/else.yaml
+  - language/spin2/preprocessor/elseifdef.yaml
+  - language/spin2/preprocessor/elseifndef.yaml
+  - language/spin2/preprocessor/endif.yaml
+  - language/spin2/preprocessor/define.yaml
 
 see_also:
   - "Preprocessor system"
   - "Conditional compilation"
   - "Build configurations"
+
+source: "Parallax Spin2 Documentation v55, version history, v48 entry (directives, 8 levels); CP-065 and the PNut-TS v1.55.13 Preprocessor page (nesting, unclosed-block report)"
 
 oneliner: "Compile block if preprocessor symbol is defined (v48+)"

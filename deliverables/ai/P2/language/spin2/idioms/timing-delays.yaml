@@ -1,35 +1,39 @@
 name: Timing and Delay Idioms
 description: Common timing control patterns in Spin2
 category: timing
-frequency: very_high
 
 idioms:
   - name: delay_milliseconds
     pattern: "waitms({ms})"
     description: Delay execution for specified milliseconds
-    usage_count: 661
     examples:
       - "waitms(1)"
       - "waitms(10)"
       - "waitms(100)"
-    context: Simple time delay, blocks execution
+    context: The cog does nothing else meanwhile. The delay must not exceed $8000_0000 clocks (about 10.7 s at 200 MHz)
+    source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (WAITMS duration limit); the seconds are computed, 2^31 / 200 MHz"
 
   - name: delay_microseconds
     pattern: "waitus({us})"
     description: Delay execution for specified microseconds
-    usage_count: 82
     examples:
       - "waitus(1)"
       - "waitus(10)"
       - "waitus(100)"
-    context: Fine-grained timing delay
+    context: Same $8000_0000-clock limit as WAITMS
 
   - name: wait_clock_ticks
     pattern: "waitct({target})"
     description: Wait until the System Counter has passed target (MSB of (CT - target) is 0)
-    usage_count: 87
     examples:
-      - "waitct(t += (100 * MS_001))"
-      - "waitct(0)"
+      - "waitct(t += clkfreq / 10)"
       - "waitct(getct() + delay)"
-    context: Precise timing based on system clock
+    context: "For an even period, set t := getct() once before the loop and use the first form in it: the work done in the loop does not lengthen the period, as long as it takes less than one period. Keep a target less than $8000_0000 clocks ahead"
+
+related:
+  - language/spin2/methods/waitms.yaml
+  - language/spin2/methods/waitus.yaml
+  - language/spin2/methods/waitct.yaml
+  - language/spin2/methods/getct.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Timing Methods (WAITCT, WAITUS and WAITMS: duration must not exceed $8000_0000 clocks; GETCT); Parallax Spin2 Interpreter v55 (WAITCT tests the MSB of CT - target)"

@@ -15,15 +15,15 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: clock_configuration._ERRFREQ.example
-    fp: "bba219462597918e"
+    fp: "6df120cf61426234"
     compile: fragment
     wrap: spin2-top
   - at: clock_configuration._RCFAST.example
-    fp: "3d2b45b0bc15de9a"
+    fp: "dafa95410ee7b0d2"
     compile: fragment
     wrap: spin2-top
   - at: clock_configuration._RCSLOW.example
-    fp: "08a038d9fff9f3d2"
+    fp: "fe1a87040bdf7c52"
     compile: fragment
     wrap: spin2-top
   - at: clock_configuration_rules.rule_2.example
@@ -51,33 +51,25 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: clock_configuration_examples.low_power.code
-    fp: "1a440b8daba4e9a1"
+    fp: "10d7c0b68d040ab8"
     compile: fragment
     wrap: spin2-top
   - at: clock_configuration_examples.ultra_low_power.code
-    fp: "c86182ed53982e38"
+    fp: "af61c33509aac5f1"
     compile: fragment
     wrap: spin2-top
   - at: clock_anti_patterns.conflicting_sources.wrong
     fp: "e78de2064518779d"
     compile: never
     wrap: spin2-top
-    reason: "`wrong:` block whose stated point is that the compiler rejects `_rcfast = TRUE` together with `_clkfreq`; pnut-ts rejects it ('Conflicting or deficient _CLKFREQ/_XTLFREQ/_XINFREQ/_RCFAST/_RCSLOW symbols found'). The check is whole-file, so the compiler reports it one line past the end of the file, hence fails_at: eof"
-    fails_at: eof
+    reason: "`wrong:` block whose stated point is that the compiler rejects `_rcfast = TRUE` together with `_clkfreq`; pnut-ts rejects it ('Conflicting or deficient _CLKFREQ/_XTLFREQ/_XINFREQ/_RCFAST/_RCSLOW symbols found'). The check is whole-file, and the compiler reports it on line 1 of the file wherever the symbols are, hence fails_at: 1"
+    fails_at: 1
   - at: clock_anti_patterns.assumed_crystal.wrong
     fp: "b28f3cc7cd72c254"
     compile: fragment
     wrap: spin2-top
   - at: clock_anti_patterns.assumed_crystal.correct
     fp: "584befb9fc0af6fe"
-    compile: fragment
-    wrap: spin2-top
-  - at: clock_anti_patterns.unrealistic_error.wrong
-    fp: "9a950b73dd2e74b1"
-    compile: fragment
-    wrap: spin2-top
-  - at: clock_anti_patterns.unrealistic_error.correct
-    fp: "dc2bddf1a890a45a"
     compile: fragment
     wrap: spin2-top
   - at: system_configuration.DOWNLOAD_BAUD.example
@@ -124,7 +116,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: debug_debugger_control.DEBUG_COGS.description
-    fp: "f40f091423aba5fa"
+    fp: "2f30bc55fa8ff612"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: debug_debugger_control.DEBUG_COGS.example
@@ -147,9 +139,13 @@ blocks:
     fp: "84ba9b0b0942a972"
     compile: program
   - at: usage_examples.debugger_control
-    fp: "98d16eb092dfb7cb"
+    fp: "5dca4c04fe643245"
     compile: program
   - at: usage_examples.window_positioning
     fp: "8559eb17d6cc9266"
+    compile: fragment
+    wrap: spin2-top
+  - at: clock_configuration._AUTOCLK.example
+    fp: "740005164523897a"
     compile: fragment
     wrap: spin2-top

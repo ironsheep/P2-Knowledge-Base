@@ -3,10 +3,10 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "7ba87f1b129a6f4d"
+    fp: "8b9bd790c2fbec85"
     compile: program
   - at: examples[1].code
-    fp: "000caa8b24aae066"
+    fp: "85161f9486e5fde1"
     compile: program
   - at: examples[2].code
     fp: "3ab4895f9b5e84e4"

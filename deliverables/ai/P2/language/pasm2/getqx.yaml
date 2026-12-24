@@ -23,17 +23,18 @@ syntax_variants:
 - GETQX D
 last_updated: '2025-09-19T16:04:17.330972'
 category: CORDIC Solver
-oneliner: '{WC/WZ/WCZ} Retrieve CORDIC result X into D'
+oneliner: 'Retrieve CORDIC result X into D'
 timing_notes: |
   The result may not have arrived yet, in which case the instruction waits for it.
   When no CORDIC result is available or in progress, the instruction takes two
-  clocks and the QMT (CORDIC empty) event flag is set. Directly after a GETQX that
-  read a QMUL result, an empty GETQX returns that same X result again. Not
-  documented: the value of an empty read before any result, or after a different
-  CORDIC command.
-read_order: "With two QMUL results queued, GETQX then GETQX returns the first result's X then the second's X, and GETQX then GETQY returns the first result's X then its Y. The other read orders are in architecture/cordic.yaml result_retrieval."
+  clocks, the QMT (CORDIC empty) event flag is set, and D receives the last X
+  result, which can be one left by a previous program in the same cog. Read GETQX
+  only for a result this cog's own command produced.
+read_order: "X holds only the latest result to arrive: a result not read before the next one arrives is lost. With two commands in flight, GETQX then GETQX returns the first command's X and then the second's, provided the first GETQX runs before the second result arrives; to collect both X and Y, read X and Y of the first (GETQX, GETQY) before the second result arrives, then X and Y of the second."
 sources:
-  - "P2 hardware verification, EF-115 (one board, cog execution; two QMUL results queued, GETQX then GETQX and GETQX then GETQY)"
-  - "P2 hardware verification, EF-117 (one board, cog execution; GETQX with no result pending, directly after the GETQX that read a QMUL result: the last X read, 2 clocks, QMT flag set)"
+  - "Read order: EF-115"
+  - "One held result per channel: EF-178"
+  - "Empty read: EF-117, EF-179, EF-181"
 related_concepts:
 - language/pasm2/concepts/cordic_solver.yaml
+- architecture/cordic.yaml

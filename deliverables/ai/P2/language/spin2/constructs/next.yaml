@@ -23,14 +23,14 @@ example: |
         NEXT 1      ' Skip to next x iteration (1 = 1st-outer loop)
 
 critical_behavior:
-  - "Counter updates before next iteration"
-  - "Loop condition rechecked immediately"
+  - "NEXT branches to the point in the REPEAT where the decision to loop again is made"
   - "Bare NEXT targets the current loop; NEXT level targets the level-th outer loop (1-15)"
-  - "Continues with loop (not exit)"
 
 common_patterns: |
   ' Filter invalid data
-  REPEAT i FROM 0 TO count-1
+  sum := 0
+  valid_count := 0
+  REPEAT i FROM 0 TO count-1   ' count must be greater than 0 (REPEAT 0 TO -1 counts down)
     IF data[i] < MIN OR data[i] > MAX
       NEXT          ' Skip out-of-range
     sum += data[i]
@@ -43,13 +43,18 @@ common_patterns: |
     process_sensor(sensor)
 
 critical_pitfalls:
-  - "Cleanup before NEXT to avoid leaks"
-  - "Increment loop vars in WHILE/UNTIL before NEXT"
+  - "NEXT skips the rest of the body: release any lock taken in this pass before it"
+  - "In a WHILE/UNTIL loop, update the variables the condition tests before NEXT"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, FLOW CONTROL (NEXT and QUIT; REPEAT forms), ABORT, and version history v52 (NEXT/QUIT levels 1..15)"
+sources:
+  - "a constant level, and the refusal of NEXT 1 in a single REPEAT: CP-073"
+  - "Parallax Spin2 Interpreter v55 (launch_method, aborth, task_return_)"
 
 comparison:
   next: "Continues with next iteration"
   quit: "Exits loop entirely"
-  abort: "Unwinds the call stack to the nearest trapped call (\\method()); with no trap the task or cog stops"
+  abort: "Returns from any call depth to the nearest \\method() trap; with no trap the task stops, or the cog if no other task runs in it"
 
 related:
   - language/spin2/constructs/repeat.yaml

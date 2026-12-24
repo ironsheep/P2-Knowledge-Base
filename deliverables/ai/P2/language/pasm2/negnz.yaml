@@ -40,8 +40,6 @@ encoding:  # [bits|write|c|z|clocks] See language/pasm2/concepts/instruction_enc
   c: Sign of result
   z: Result == 0
   clocks: '2'
-encoding_notes:
-- Parallax's documents also write the Dest and Src conditions of this instruction in terms of !C instead of !Z.
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, NEGNZ, pp.104-105"
 sources:
   - "P2 Instructions v35 - Rev B/C Silicon, rows 71 and 72 (NEGNZ D,{#}S: negate S by !Z into D, if Z = 0 then D = -S else D = S, C = MSB of result; NEGNZ D: alias, negate D by !Z, encoding EEEE 0110111 CZ0 DDDDDDDDD DDDDDDDDD; footnote * Z = (result == 0); 2 clocks; write D)"
@@ -53,6 +51,6 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Negate value according to !Z
 related:
-- NEGZ
-- NEGC
-- NEGNC
+- language/pasm2/negz.yaml
+- language/pasm2/negc.yaml
+- language/pasm2/negnc.yaml

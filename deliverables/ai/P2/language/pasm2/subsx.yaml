@@ -8,14 +8,12 @@ description: >-
   multi-long (extended) subtraction, such as 64-bit subtraction. If the WC or WCZ
   effect is specified, the C flag is set to the true sign of the result -- the sign of
   D - (S + C) at full precision (overflow-corrected) (C=1 if negative, C=0 if
-  non-negative). Parallax's documents also describe C as set (1) if the result is
-  negative (Result[31] = 1), or cleared (0) if positive.
-  Use WC or WCZ on preceding SUB and SUBX instructions
-  for proper final C flag. If the WZ or WCZ effect is specified, the Z flag is set (1)
+  non-negative). SUBSX subtracts C, so the preceding SUB and SUBX instructions must
+  write it with WC or WCZ. If the WZ or WCZ effect is specified, the Z flag is set (1)
   if Z was previously set and the result of Dest - (Src + C) is zero, or it is cleared
   (0) if non-zero. Use WZ or WCZ on preceding SUB and SUBX instructions for proper
   final Z flag. To subtract signed multi-long values, use SUB (not SUBS) followed
-  possibly by SUBX, and finally SUBSX as described in Subtracting Two Multi-Long Values.
+  possibly by SUBX, and finally SUBSX.
 result: >-
   Difference of signed Dest and signed Src (plus C) is stored in Dest and optionally
   the C and Z flags are updated to the extended sign and zero status.

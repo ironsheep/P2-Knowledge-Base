@@ -60,10 +60,9 @@ tt_field:
                                         0x/1x = SMART/OUT or SMART/OTHER drives
       4. smart pin ON, DAC modes (%00001..%00011) - enable bit as above;
                                         0x = OUT enables ADC, 1x = OTHER enables ADC
-                                        -- ON SILICON, OUT runs the ADC only while TT bit 0
-                                        is set (TT = %00: OUT high runs nothing); see
-                                        architecture/smart_pins.yaml dac_smart_pin_modes
-                                        silicon_errata
+                                        -- but with TT = %00, OUT high does not start the
+                                        ADC: set TT bit 0 (P_TT_01); see silicon_errata
+                                        below
     Full table: architecture/smart_pins.yaml (configuration_format.fields.tt.behavior_by_context).
   source: "context_dependent: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS (the %TT DIR/OUT control rules)"
   when_smart_pin_on: "x0=output disabled, x1=output enabled (regardless of DIR)"
@@ -112,10 +111,10 @@ common_smart_modes:
     (configuration_format.fields.sssss) -- the 5-bit field itself"
 
 smart_pin_workflow:
-  1_configure: "WRPIN(pin, mode) - Set mode"
-  2_set_x: "WXPIN(pin, x_value) - Set timing/config"
-  3_set_y: "WYPIN(pin, y_value) - Set data/count"
-  4_enable: "Set DIR high to enable the smart pin. PINSTART(PinField, Mode, Xval, Yval) does the whole sequence: DIR=0, then WRPIN, WXPIN and WYPIN, then DIR=1"
+  1_configure: "WRPIN(pin, mode) - Set mode, with DIR low"
+  2_set_x: "WXPIN(pin, x_value) - Set timing/config (long repository: only after DIR is high)"
+  3_set_y: "WYPIN(pin, y_value) - Set data/count for value modes; pulse (%00100), transition (%00101) and async serial transmit (%11110) take it only after DIR is high"
+  4_enable: "Raise DIR with PINLOW(pin). PINSTART(PinField, Mode, Xval, Yval) does DIR=0, WRPIN, WXPIN, WYPIN, DIR=1"
   5_operate: "Use RDPIN/RQPIN to read results"
 
 related_methods:
@@ -128,7 +127,8 @@ related_methods:
   - "PINCLEAR"
 
 notes:
-  - "Pin direction must be set after WRPIN"
+  - "Raise DIR after WRPIN to run a smart pin mode"
+  - "Do not count on WRPIN(pin, 0) to clear X, Y or the result: write every X and Y value a new mode uses, and in a mode that reports by IN read a result only after IN has risen; a continuous count (X = 0) can be read at any time"
   - "A WRPIN while DIR is high gives unpredictable behavior in the newly selected mode; select and configure a mode while DIR is low"
   - "Mode 0 returns pin to normal I/O"
   - "Some modes require X and Y configuration"
@@ -148,7 +148,7 @@ silicon_errata:
     condition: "A pin in a DAC smart-pin mode (%SSSSS = %00001 to %00011) configured with TT = %00, whose ADC the program switches on with OUT."
     effect: "Raising OUT does not start the ADC; the pin reads exactly as with OUT low."
     workaround: "Set TT bit 0 in the WRPIN word ($40, P_TT_01). The DAC then drives the pin while the ADC runs."
-    source: "EF-071; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table (the published rule the bench contradicts)"
+    source: "EF-071, EF-219, EF-220; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS, %TT table (x1 = output enabled, so the DAC drives the pin; 0x = OUT enables ADC, the published rule the bench contradicts at TT = %00)"
 
 related:
   - architecture/silicon_errata.yaml
@@ -163,4 +163,6 @@ see_also:
   - "architecture/smart_pins.yaml"
 
 sources:
+  - "notes (Y and result kept through WRPIN #0): EF-223, EF-351, EF-399"
+  - "smart_pin_workflow (WYPIN after DIR for pulse, transition and async transmit; WXPIN after DIR for long repository): EF-011, EF-261; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES"
   - "notes and mode_persistence (configure while DIR is low; a WRPIN while DIR is high gives unpredictable behavior; DIR low resets the pin without losing its WRPIN configuration; WRPIN #0 returns a pin to normal mode): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"

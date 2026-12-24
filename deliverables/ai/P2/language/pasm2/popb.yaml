@@ -7,15 +7,18 @@ encoding:
   z: Result == 0
   clocks: '9...16 *'
 timing:
-  cycles: "9...16 (cog or LUT exec) / 9...26 (hub exec)"
+  cycles: "9...16 (cog or LUT exec) / 9...26 (hub exec), +1 if the long crosses a hub long"
   type: variable
   source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column), p.154"
-  notes: "+1 clock if the long crosses a hub long."
-description: Read long from hub address --PTRB into D.
+description: Subtract 4 from PTRB, then read the long at that hub address into D. It is the same instruction as RDLONG D,--PTRB.
+silicon_errata:
+  after_no_wait_rdfast:
+    description: "Start a POPB at least 16 clocks after a no-wait RDFAST (D[31]=1) starts, or use the waiting RDFAST (D[31]=0); otherwise it can return the previous hub read's long. See language/pasm2/rdfast.yaml silicon_errata."
+    source: "EF-084, EF-088 (POPB is RDLONG D,--PTRB)"
 flags_affected:
   C: With WC or WCZ, set to the MSB of the long (bit 31)
   Z: With WZ or WCZ, set if the result is zero
-documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154"
+documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.154; P2 Instructions v35 - Rev B/C Silicon, row 156 (alias of RDLONG D,--PTRB)"
 documentation_level: enhanced
 syntax_variants:
 - POPB D
@@ -23,6 +26,8 @@ last_updated: '2025-01-19'
 brief_description: Read long from hub address --PTRB into D
 parameters:
 - Dest is the destination register to receive the long read
-- PTRB is decremented before the read (--PTRB)
 category: Hub RAM
 oneliner: Read long from hub address --PTRB into D
+related:
+  - language/pasm2/pushb.yaml
+  - language/pasm2/rdlong.yaml

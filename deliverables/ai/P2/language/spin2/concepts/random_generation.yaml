@@ -7,8 +7,8 @@ description: |
   - GETRND: 32 bits from the chip's xoroshiro128** pseudo-random generator; the boot
     ROM seeds that generator with thermal noise from the ADC, it iterates every clock,
     and each cog receives its own 32 bits
-  - ?? operator: iterates a long variable with the XORO32 instruction (the
-    xoroshiro32+ algorithm) and returns the pseudo-random value (repeatable)
+  - ?? operator: iterates a long variable with the XORO32 instruction (two steps
+    of the xoroshiro32++ algorithm) and returns the pseudo-random value (repeatable)
   - XORO32: PASM instruction for the same generator in assembly code
 
   Key distinction: GETRND needs no seed and is not repeatable, while ?? is repeatable:
@@ -19,24 +19,22 @@ getrnd_vs_xoro32_operator:
     - aspect: "Source"
       getrnd: "The cog's 32 bits of the chip's xoroshiro128** generator, seeded at boot from ADC thermal noise"
       prng: "XORO32 instruction iterating a long variable"
-    - aspect: "Speed"
-      getrnd: "Interpreted via bytecode dispatch; the underlying GETRND PASM instruction is 2 clocks fixed. Method-call clock count: not documented."
-      prng: "Runs the XORO32 instruction on the cog; per-call clock count: not documented"
     - aspect: "Repeatability"
       getrnd: "Not repeatable: the generator iterates every clock"
       prng: "Reproducible: the same starting value gives the same sequence"
     - aspect: "Seeding"
       getrnd: "Not required (the boot ROM seeds the generator)"
       prng: "Required: start the variable at a non-zero value (a zero state is absorbing)"
+  timing: "A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work."
 
 xoro32_algorithm:
   description: |
-    The ?? operator iterates a long variable with the XORO32 instruction (the
-    xoroshiro32+ algorithm) and returns the pseudo-random value that instruction
-    produces. The variable holds the generator state and is updated in place.
+    The ?? operator iterates a long variable with the XORO32 instruction and
+    returns the 32-bit pseudo-random value that instruction produces. The variable
+    holds the generator state and is updated in place.
 
   properties:
-    - "Not documented: the XORO32 algorithm's constants, and how the result and the new state are computed from the old state"
+    - "XORO32 performs two xoroshiro32++ steps (constants [13, 5, 10, 9]) on the state: the state is s1 in bits 31..16 and s0 in bits 15..0, and the result is the second step's output in bits 31..16 with the first's in bits 15..0"
     - "Reproducible: the same starting value gives the same sequence"
     - "Seed it with a non-zero value: a zero state is absorbing - with x = 0, ??x returns 0 and x stays 0"
 
@@ -45,10 +43,10 @@ common_patterns:
     description: "Random integer in [0, n-1]"
     code: |
       PUB random_0_to_n(n) : value
-        value := GETRND() +// n
+        value := GETRND() +// n        ' n > 0
 
   - pattern: "random_range_min_max"
-    description: "Random integer in [min, max] inclusive"
+    description: "Random integer in [min, max] inclusive (min_val <= max_val)"
     code: |
       PUB random_range(min_val, max_val) : value
         value := (GETRND() +// (max_val - min_val + 1)) + min_val
@@ -85,7 +83,7 @@ common_patterns:
     description: "Select random element from array"
     code: |
       PUB random_element(array_ptr, count) : value
-        value := LONG[array_ptr][GETRND() +// count]
+        value := LONG[array_ptr][GETRND() +// count]   ' count > 0
 
   - pattern: "weighted_random"
     description: "Weighted random selection"
@@ -114,12 +112,13 @@ common_patterns:
     code: |
       PUB shuffle(array_ptr, count) | i, j, temp
         ' Fisher-Yates shuffle algorithm
-        REPEAT i FROM count - 1 TO 1
-          j := GETRND() +// (i + 1)   ' Random index 0..i
-          ' Swap elements
-          temp := LONG[array_ptr][i]
-          LONG[array_ptr][i] := LONG[array_ptr][j]
-          LONG[array_ptr][j] := temp
+        IF count > 1                  ' with count < 2 the REPEAT would count upward
+          REPEAT i FROM count - 1 TO 1
+            j := GETRND() +// (i + 1)   ' Random index 0..i
+            ' Swap elements
+            temp := LONG[array_ptr][i]
+            LONG[array_ptr][i] := LONG[array_ptr][j]
+            LONG[array_ptr][j] := temp
 
   - pattern: "top_byte_sample"
     description: "Bits 31..24 of a ?? result, minus 128"
@@ -225,7 +224,8 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), Seeding the Xoroshiro128** PRNG"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Operators (??var)"
   - "Parallax Propeller 2 Spin2 Language Documentation v55, Math Methods (GETRND)"
-  - "EF-101 (the zero state is absorbing for ?? and XORO32; the recorded ?? and XORO32 results for three nonzero starting states, in its test log, include values with bits set in bits 31..24)"
+  - "EF-101 (the zero state is absorbing for ?? and XORO32); EF-168 (XORO32: two xoroshiro32++ [13,5,10,9] steps, state and result halves); EF-169 (?? on a long returns XORO32's 32-bit result and leaves its new state)"
+  - "?? on a variable: Parallax Spin2 Interpreter v55 (2026.05.07), XORO32 then copy; call duration: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE; P2 Instructions v35, RDLONG"
 
 related:
   - language/spin2/methods/getrnd.yaml

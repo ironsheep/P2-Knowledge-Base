@@ -14,7 +14,7 @@ architecture:
   pipeline_depth: 54
   result_latency: 55 clocks
   access_interval: 8 clocks (hub rotation window)
-  operations_in_flight: several per COG (the documentation gives no count)
+  operations_in_flight: several per COG
   shared_resource: true
 
 operations:
@@ -26,13 +26,13 @@ operations:
 
   divide:
     instruction: QDIV
-    inputs: "SETQ (upper 32 bits), D (lower 32 bits), S (divisor)"
+    inputs: "SETQ (upper 32 bits; 0 without SETQ), D (lower 32 bits), S (divisor)"
     outputs: "GETQX (quotient), GETQY (remainder)"
     description: "64-bit / 32-bit unsigned division"
 
   fractional_divide:
     instruction: QFRAC
-    inputs: "D (upper 32 bits), SETQ (lower 32 bits), S (divisor)"
+    inputs: "D (upper 32 bits), SETQ (lower 32 bits; 0 without SETQ), S (divisor)"
     outputs: "GETQX (quotient), GETQY (remainder)"
     description: "Fractional division with reversed operand arrangement"
 
@@ -44,7 +44,7 @@ operations:
 
   rotate:
     instruction: QROTATE
-    inputs: "SETQ (Y coord), D (X coord), S (angle)"
+    inputs: "SETQ (Y coord; 0 without SETQ), D (X coord), S (angle)"
     outputs: "GETQX (rotated X), GETQY (rotated Y)"
     description: "Coordinate rotation"
 
@@ -71,40 +71,33 @@ usage_patterns:
     description: Queue, wait, retrieve
     code: |
       QMUL    multiplicand, multiplier   ' Queue operation
-      ' ... 55 clocks of other work ...
-      GETQX   product_lo                 ' Retrieve lower 32 bits
+      ' ... other work may go here; GETQX waits if the result is not ready ...
+      GETQX  product_lo                 ' Retrieve lower 32 bits
       GETQY   product_hi                 ' Retrieve upper 32 bits
 
   pipelined_pattern:
     description: Maximum throughput via overlapped operations
     phases:
       - fill: "Give several commands to the CORDIC solver first"
-      - steady_state: "Read a result, then give another command, indefinitely"
+      - steady_state: "Read a result, then give another command. Each result must be read before the next one arrives, so the reads must keep pace with the spacing of the commands already in flight (8 clocks for back-to-back commands)"
       - drain: "At the end, read the trailing results"
     code: |
-      ' Fill phase
-      QMUL a0, b0
-      QMUL a1, b1
-      QMUL a2, b2
-      ' ... queue more ...
-
-      ' Steady state
-      .loop
-        GETQX result_lo
-        GETQY result_hi
-        QMUL  a_next, b_next
-        DJNZ  count, #.loop
-
-      ' Drain phase: a REP count of 0 repeats forever, so skip the REP when nothing is outstanding
-        TJZ   queued_count, #.done     ' queued_count = number of commands still outstanding
-        REP   @.drain, queued_count
-          GETQX result_lo
-          GETQY result_hi
-      .drain
+      ' A batch, for cog or LUT execution: fill, then drain, with no hub access
+      ' in between. Up to 7 commands on consecutive hub slots (8 clocks apart,
+      ' e.g. back to back) can be in flight this way; with longer gaps, fewer.
+      ' REP shields the batch from interrupts
+      batch3  REP   @.done, #1
+              QMUL  a0, b0
+              QMUL  a1, b1
+              QMUL  a2, b2
+              GETQX lo0
+              GETQY hi0
+              GETQX lo1
+              GETQY hi1
+              GETQX lo2
+              GETQY hi2
       .done
-        RET
-
-      queued_count long 0
+              RET
 
   no_result_ready_poll:
     description: There is no non-blocking "result ready" test for the CORDIC
@@ -154,7 +147,7 @@ result_retrieval:
     GETQX and GETQY wait, in case the result has not arrived (2...58 clocks).
 
   event_generation: |
-    Event 15 is generated when GETQX/GETQY executes with no results available.
+    Event 15 is generated when GETQX/GETQY executes with no results available or in progress.
     This detects programming errors where retrieval occurs before any operations were queued.
 
 timing_considerations:

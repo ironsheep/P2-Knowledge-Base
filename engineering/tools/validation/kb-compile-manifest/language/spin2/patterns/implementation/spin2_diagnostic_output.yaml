@@ -3,7 +3,5 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: implementation
-    fp: "2c4c97a79325c57c"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [tx()->1/1, tx_string()->1/1]
+    fp: "c1ab1c4b05ae9a83"
+    compile: program

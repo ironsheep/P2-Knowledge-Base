@@ -33,20 +33,23 @@ detailed_description:
     IN flag raised when the data bits have been received and data is ready
 
 registers:
+  source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PIN MODES, %11111 (X[31:16] is the number of clocks in a bit period)"
   x_register:
-    bits_31_16: "System clock periods per bit period (integer part)"
+    bits_31_16: "System clock periods per bit period (integer part). A 16-bit field: clkfreq / baud must not exceed $FFFF (at 200 MHz: 3_052 baud and up)."
     bits_15_10: "Fractional clocks in a bit period, when X[31:26] is zero"
-    bits_9_5: "Not documented: X[9:5]."
+    bits_9_5: "X[9:5] has no role; the bit-period form ((clocks * $1_0000) & $FFFFFC00) plus bits-1 leaves it 0."
     bits_4_0: "Word-size field, encoded as N-1 (write 0..31 to select 1..32 data bits; e.g. write 7 for an 8-bit word)"
   y_register:
-    function: "Not documented: a role for Y in this mode"
+    function: "No Y parameter: the mode is configured by WXPIN alone; a WYPIN still acknowledges the pin."
   z_register:
     bits_31_0: "The received word, read with RDPIN/RQPIN MSB-justified; it must be shifted right by 32 minus the word size to LSB-justify (e.g. SHR D,#32-8 for an 8-bit word)."
-    before_first_word: "Not documented: the value RDPIN/RQPIN returns before the first word has been received."
+    before_first_word: "Read only after IN has risen since the pin was enabled: a read before that is not a result (Z may hold a reset value or a value left by earlier use of the pin), so do not test the value to find out whether a word has arrived."
+    overrun: "A second word that arrives before the first is acknowledged replaces it: RDPIN returns the second."
 
 flags:
   in_flag: "Raised when the data bits have been received, data ready to read"
   a_input: "Serial data input (monitors for start bit)"
+  reset_state: "With DIR low, TT %00 leaves the pad floating; with TT %01 (P_OE) the pad reads low whatever OUT is"
 
 code_examples:
   - title: "Basic 8-bit UART Receive"
@@ -169,17 +172,24 @@ code_examples:
         rx_pin = 21
         baud = 115_200
       
-      PUB main() | bit_period
+      PUB main() | bit_period, char, sent_one
         bit_period := (_clkfreq / baud) << 16
 
         ' Setup TX and RX (8 data bits → X[4:0] = N-1 = 7)
         pinstart(tx_pin, P_ASYNC_TX | P_OE, (bit_period | 7), 0)
         pinstart(rx_pin, P_ASYNC_RX, (bit_period | 7), 0)
 
-        ' Echo received characters back
+        ' Echo: wait only for room in the transmit buffer. Back-to-back input is kept
+        ' up with only if the sender is no faster than this transmitter; a faster one
+        ' streaming without pause eventually loses a byte
+        sent_one := false
         repeat
-          if pinread(rx_pin)
-            echo_char(read_rx_byte())            ' LSB-justify before resending
+          repeat until pinread(rx_pin)
+          char := read_rx_byte()                 ' LSB-justify before resending
+          if sent_one
+            repeat until pinread(tx_pin)         ' previous byte has left the buffer
+          wypin(tx_pin, char)                    ' the first word is written without waiting
+          sent_one := true
 
       PRI read_rx_byte() : value
         org
@@ -187,17 +197,9 @@ code_examples:
           shr     value, #24                     ' LSB-justify 8-bit byte
         end
 
-      PUB echo_char(char) | busy
-        org
-          wypin   char, #tx_pin                  ' Load the output word
-          waitx   #1                             ' 2+1 clocks before polling busy
-      .wait
-          rdpin   busy, #tx_pin wc               ' Busy flag into C
-          if_c    jmp #.wait                     ' Loop until C = 0
-        end
-
       PUB send_and_receive(tx_byte) : rx_byte | busy
         ' Send a byte and wait for response
+        akpin(rx_pin)                            ' drop IN left by an older, unread byte
         org
           wypin   tx_byte, #tx_pin               ' Load the output word
           waitx   #1                             ' 2+1 clocks before polling busy
@@ -234,24 +236,24 @@ configuration_constants:
       - "X[4:0] = 8 → 9-bit word"
 
 max_baud_rate:
-  statement: "Asynchronous serial transmit and receive, 1 to 32 bits, up to clock/3 baud rate"
-  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, smart I/O pin features, p.3; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (smart I/O pin features)"
+  statement: "Asynchronous serial transmit and receive, 1 to 32 bits, up to clock/3 baud rate: keep a bit period of 3 clocks or more (X[31:16] >= 3) for this receiver."
+  source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, smart I/O pin features, p.3; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), OVERVIEW (smart I/O pin features); EF-420"
 
 notes:
   - "Automatically detects start bit (high-to-low transition)"
   - "The receive state sequence has no stop-bit step"
   - "Each data bit is right-shifted into the shifter as it is received"
-  - "The full-duplex example's transmit side writes a word with WYPIN and then polls the busy flag with RDPIN WC starting three clocks later"
   - "The receiver waits for the A input to go high (idle state) before it looks for a start-bit edge, so a start edge is only seen after the line has been high"
   - "IN flag indicates received data ready to read"
   - "Supports 1 to 32 data bits per frame"
   - "Word-size field X[4:0] is encoded as N-1: write 7 for an 8-bit word, 6 for 7-bit, 8 for 9-bit"
-  - "RDPIN/RQPIN return the received word MSB-justified at Z[31]: shift right by 32-N to LSB-justify (e.g. SHR D,#24 for 8-bit). The examples read the word with inline PASM2 RDPIN. Not documented: the C flag of RDPIN in this mode, which RDPIN() returns in bit 31."
+  - "RDPIN/RQPIN return the received word MSB-justified at Z[31]: shift right by 32-N to LSB-justify (e.g. SHR D,#24 for 8-bit). C is Z[31] in this mode, so the Spin2 RDPIN() and RQPIN() methods return the whole 32-bit value. The examples read the word with inline PASM2 RDPIN."
   - "X[15:10] establishes the number of fractional clocks in a bit period when X[31:26] is zero"
-  - "Not documented: parity."
+  - "The mode has no parity: the frame is a start bit, the data bits LSB first, a stop bit. For a parity bit, send one more data bit (a 9-bit word for 8 data bits plus parity) with the parity computed in code, and check it in code on receive."
   - "RDPIN reads received data and clears IN flag"
   - "RQPIN reads data without clearing IN flag (for multi-cog access)"
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11111 = asynchronous serial receive (X[31:16], X[15:10] and X[4:0], the receive state sequence, the SHR #32-N read); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, Asynchronous Serial Receive (%11111), p.60"
-  - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11110 = asynchronous serial transmit (the busy flag and the WAITX #1 poll used in the full-duplex example); SMART PINS (RDPIN acknowledges and RQPIN does not)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11110 = asynchronous serial transmit (the busy flag and the WAITX #1 poll, and IN raised as a word leaves the buffer, both used in the full-duplex example); SMART PINS (RDPIN acknowledges and RQPIN does not)"
+  - "z_register.overrun: EF-391; flags.reset_state: EF-243; C is Z[31]: EF-426; before_first_word: EF-399"

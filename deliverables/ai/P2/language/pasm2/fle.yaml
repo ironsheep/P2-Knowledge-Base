@@ -45,6 +45,6 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Force unsigned value to be less than or equal to another
 related:
-- FGE
-- FLES
-- FGES
+- language/pasm2/fge.yaml
+- language/pasm2/fles.yaml
+- language/pasm2/fges.yaml

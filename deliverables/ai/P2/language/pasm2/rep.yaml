@@ -14,20 +14,27 @@ description: Execute next D[8:0] instructions S times. If S = 0, repeat instruct
 constraints:
   - "The instruction count is D[8:0]; it does not extend beyond 9 bits"
   - "The repeat count is S[31:0]. A #immediate S fills the 9-bit S field; ##value or a register supplies the wider count"
-  - "In cog RAM a REP executed inside a running REP block replaces it: under REP #5,#5, an inner REP #2,#3 placed at the second instruction of the block runs its two instructions three times, the instructions before and after it run once, and the outer block does not repeat. Not documented: a nested REP in hub or LUT execution, one that ends on the outer block's last instruction, one of a single instruction, and a count of 0"
-  - "REP with a WC, WZ or WCZ effect is refused by the compiler (\"This effect is not allowed for this instruction\")"
-  - Interrupts are ignored during REP looping. A REP block is automatically shielded from interrupts, including non-stallable debug interrupts
-  - When an interrupt event occurs, REP must not be executing or active before the interrupt branch can happen. Once this and the other branch conditions are met, any pending interrupt is allowed to branch
-  - Any branch within the repeating instruction block cancels REP activity
+  - "A count of 0 repeats the block forever (when D[8:0] is above 0): test a count held in a register before the REP"
+  - "Do not nest REP: a REP executed inside a running REP block replaces it, in cog, LUT and hub code. The inner block runs its count, the instructions around it run once, and the outer block does not repeat. Use DJNZ for the outer loop"
+  - "PNut-TS refuses REP with a WC, WZ or WCZ effect (\"This effect is not allowed for this instruction\")"
+  - "Any taken branch within the block, CALL and RET included, cancels the REP, even a JMP to the next instruction. A conditional JMP that is not taken does not"
+  - "An interrupt event inside a REP block is held, not lost, until the block ends; then the interrupt branch is taken. Several triggers of the same interrupt inside the block give one interrupt"
+  - "A REP block is automatically shielded from interrupts, including non-stallable debug interrupts; a long or endless REP holds off every interrupt until it ends"
+  - "End a SKIPF or EXECF pattern (all remaining bits 0) before a REP executes. A SKIP pattern started before a REP loses one bit per instruction on every pass, so it does not repeat with the block"
+  - "In cog and LUT code REP adds no clocks per pass. In hub code it executes a hidden jump back to the top of the block: a pass over a 1-NOP block takes 16 clocks and over a 4-NOP block 24, the same as a DJNZ loop over that block"
 sources:
   - "constraints (instruction count, repeat count, branch cancel): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING, p.20"
-  - "constraints (interrupts): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING, p.20, SETQ CONSIDERATIONS, p.27, and INTERRUPTS, p.51"
-  - "extended_counts (##reps emits an AUGS word before the REP word): Parallax Propeller 2 ROM Booter v33_01j, the hub ROM copy loop (rep #2,##$1000 assembles to the AUGS word $FF000008 followed by the REP word $FCDC0400)"
+  - "constraints (interrupts): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING, p.20, SETQ CONSIDERATIONS, p.27, and INTERRUPTS, p.51; P2 hardware verification, EF-157 (held to the end of the block)"
+  - "constraints (count 0, JMP to the next instruction, conditional JMP not taken): P2 hardware verification, EF-163"
+  - "extended_counts (##reps emits an AUGS word before the REP word): Parallax Propeller 2 ROM Booter v33_01j, the hub ROM copy loop (rep #2,##$1000 assembles to the AUGS word $FF000008 followed by the REP word $FCDC0400); @label counting a ## operand as two words: CP-038"
   - "constraints (WC, WZ, WCZ refused): CP-055"
-  - "constraints (REP inside REP): P2 hardware verification, EF-121 (one board, block in cog RAM, three repeats; site words patched in cog RAM and read back; outer-only control counted 5 of each, inner-only control 1, 3, 3, 1; with both REPs pre 1, in1 3, in2 3, post 1; REP in hub or LUT execution not measured)"
+  - "constraints (REP inside REP): P2 hardware verification, EF-121 and EF-162 (cog, hub and LUT; inner block ending on the outer's last instruction; one-instruction inner block)"
+  - "constraints (skip patterns): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING; P2 hardware verification, EF-164"
+  - "constraints (clocks per pass): P2 hardware verification, EF-151"
 extended_counts:
   - "##reps (the S operand) emits an AUGS prefix for a 32-bit iteration count; S[31:0] may also come from a register"
   - "The D instruction count stays 9 bits (D[8:0]); only the S repeat count extends to 32 bits"
+  - "REP @end_label,{#}S has the assembler count the block: the label marks the end, and an instruction with a ## operand in the block counts as two"
 flags_affected:
   C: No effect
   Z: No effect
@@ -43,4 +50,5 @@ related:
   - language/pasm2/djnz.yaml
   - language/pasm2/djnf.yaml
   - language/pasm2/idioms/loop-control.yaml
+  - language/pasm2/concepts/rep_instruction.yaml
   - code-examples/flash-loader-case-study.yaml

@@ -10,10 +10,10 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: examples[2].code
-    fp: "34e6eff03e51b9e6"
+    fp: "edda54b0c08b1c12"
     compile: fragment
     wrap: spin2-method
-    assumes: [value]
+    assumes: [samples, value]
   - at: examples[3].code
     fp: "4c65426d3bf68216"
     compile: fragment

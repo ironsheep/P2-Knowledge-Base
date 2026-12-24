@@ -8,7 +8,7 @@ type: "method"
 description: |
   Start a Spin2 method in a specified or available cog.
   Loads the Spin2 interpreter into the cog and begins executing the specified method.
-  Returns the cog number that was started; see returns for the value with no cog free.
+  Used as an expression, it returns a flag and a cog id; see returns.
 
 syntax: "COGSPIN(CogNum, Method({Parameters}), StackAddress) : CogID"
 
@@ -17,7 +17,7 @@ parameters:
     type: "long"
     description: |
       Cog number to start:
-      - 0-7: Start specific cog (restarts it if running)
+      - 0-7: Start that cog; a running cog's program is replaced
       - NEWCOG (%01_0000): Start any available cog; the only symbol the
         COGSPIN table defines
 
@@ -50,16 +50,30 @@ returns:
   name: "CogID"
   type: "long"
   description: |
-    - 0-7: Successfully started cog number
-    - $8000_000F: no cog free, with NEWCOG used as an expression and all 8 cogs running. Bit 31 is set, so the long is negative: a test of the result with < 0 tells failure from a cog number, and a test with == -1 is false. Parallax's documents also give -1 for no cog free. Not established: whether a failed COGSPIN leaves its stack buffer unwritten.
+    Used as an expression, the result is two fields: bit 31 is COGINIT's C flag and the low
+    four bits are a cog id.
+    - NEWCOG: 0..7, the cog started. With no cog free the result is $8000_000F, so test it
+      with < 0; a test with == -1 is false.
+    - Named cog: bit 31 is not a success test, because a start can return $8000_000n
+      although cog n started. Use result & $F. To know whether the cog was busy, call
+      COGCHK before the start.
+    A failed COGSPIN has still written its stack buffer: the interpreter builds the new
+    cog's stack (long 0 the object's PBASE, long 1 VBASE with the method index in bits
+    31..20, the parameters from long 6) before it issues COGINIT.
   source: >-
-    P2 hardware verification, EF-120 (COGSPIN(NEWCOG, ...) as an expression, all 8 cogs running; every call returned $8000_000F, with a control and a recovery start reading the cog ID).
-    Parallax Spin2 Interpreter v55 (2026.05.07), COGINIT bytecode routine (setq w, coginit x,y wc, then bitc x,#31).
-    Parallax Propeller 2 Spin2 Language Documentation v55, COGSPIN row (-1 = no cog free).
+    P2 hardware verification, EF-120, EF-411, EF-429.
+    Parallax Spin2 Interpreter v55 (2026.05.07), build_stack, cogspin_ and the COGINIT bytecode routine (setq w, coginit x,y wc, then bitc x,#31).
 
 stack_requirements:
   size: >-
-    Not documented: a stack size for COGSPIN.
+    There is no fixed size: the need is set by the deepest call chain. Size the buffer from
+    the interpreter's layout - a 6-long header at the base, then the started method's own
+    parameters, results and locals, then for each nested call 7 longs (6 at the drop anchor
+    plus the return pointer) plus that method's parameters, results and locals, plus
+    expression temporaries, plus 8 longs if the code on this stack calls TASKSPIN, TASKNEXT
+    or TASKHALT on itself (the saved task context). A call used as an argument counts as
+    nested inside the call it feeds. Add margin, and confirm with the fill-pattern
+    high-water measurement (application-notes/p2an006-sizing-cog-task-stacks.yaml).
   how_to_settle_it: >-
     application-notes/p2an006-sizing-cog-task-stacks.yaml describes a measurement of a
     stack's high-water mark with a fill pattern, and a checking object.
@@ -68,13 +82,13 @@ stack_requirements:
     - "Local variable count"
     - "Parameter count"
     - "Expression complexity"
-  source: "Not documented: a stack size, searched in Parallax Propeller 2 Spin2 Language Documentation v55 and Parallax Propeller 2 Documentation v35 (Rev B/C Silicon). The factors: Parallax Spin2 Interpreter v55 (2026.05.07), drophot (6 longs per nested call), returnh (7 longs popped on return), callgo (locals), pushv (expression pushes with PUSHA)"
+  source: "Parallax Spin2 Interpreter v55 (2026.05.07): build_stack and launch_spin (6-long header), drophot (6 longs per nested call), returnh (7 longs popped on return), callgo (locals), pushv (expression pushes), taskspin_ and tasknexth (8 longs of task context pushed on the current stack). Parallax Propeller 2 Spin2 Language Documentation v55 and Parallax Propeller 2 Documentation v35 (Rev B/C Silicon) give no fixed size; the size follows from the program"
 
 top_level_stack:
   summary: >-
     Every Spin2 cog has a stack, including cog 0 running the top-level program, but only
     COGSPIN and TASKSPIN take a StackAddress. The top-level program's stack is placed by the
-    compiler, grows upward, and has no documented size or limit.
+    compiler, grows upward, and has no limit check.
   placement: >-
     The compiler supplies the stack's starting hub address (the initial dbase) in the
     program's start-up header. The interpreter's start-up block clears the VAR space,
@@ -95,12 +109,12 @@ top_level_stack:
     results and local longs. The parameters hold the passed values; the results and the
     locals are cleared to zero.
   size_and_limit: >-
-    Not documented: a size for the top-level stack or an upper bound for it. No
-    stack-limit comparison is documented. How far the stack can grow before it reaches other hub data is
-    set by what the compiler places above it, which is not documented either. A COGSPIN
-    or TASKSPIN stack is a hub buffer you provide and size; see stack_requirements above
-    and how to measure it in application-notes/p2an006-sizing-cog-task-stacks.yaml.
-  source: "Parallax Spin2 Interpreter v55 (2026.05.07), start-up block (dbase_init, var_longs), launch_spin / launch_method, Drop anchor (drophot), callhot, returnh, build_stack (parameters copied from the caller), calloffh (results cleared) and callgo (locals cleared)"
+    The top-level stack starts at the first long after the program's VAR space (all objects')
+    and grows upward through hub RAM with no limit check; its room is the hub RAM above it
+    that the program does not use for other data (with DEBUG, the debugger uses the last 16 KB
+    of hub RAM). Keep fixed-address hub buffers clear of it, and measure its high-water mark
+    (application-notes/p2an006-sizing-cog-task-stacks.yaml).
+  source: "Parallax Spin2 Interpreter v55 (2026.05.07), start-up block (dbase_init, var_longs), launch_spin / launch_method, Drop anchor (drophot), callhot, returnh, build_stack (parameters copied from the caller), calloffh (results cleared) and callgo (locals cleared); Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (the debugger uses the last 16 KB of hub RAM)"
 
 stack_observability:
   description: >-
@@ -134,8 +148,8 @@ examples:
   - code: |
       VAR
         LONG stack1[64], stack2[64]
-        LONG sensor_data
-        
+        LONG sensor_data[2]        ' one long per sensor
+
       PUB start_sensors()
         COGSPIN(NEWCOG, read_sensor(0, @sensor_data), @stack1)
         COGSPIN(NEWCOG, read_sensor(1, @sensor_data), @stack2)
@@ -197,7 +211,7 @@ notes:
   - "Method runs until it returns or cog is stopped. When the top-level method returns, the effect is TASKSTOP(-1): the task ends, and with no other task remaining the cog is stopped and freed."
   - "Each cog has its own method call stack, a hub buffer at its StackAddress"
   - "The return value when no cog is free is given under returns: $8000_000F with NEWCOG used as an expression, so test `< 0`, not `== -1`"
-  - "Not documented: any stack overflow check"
+  - "There is no stack overflow check: the interpreter compares the stack pointer against no limit - pushes write hub RAM through PTRA (SETQ + WRLONG ptra++, PUSHA) - so a stack that outgrows its buffer overwrites the hub data above it with no error"
 
 related:
   - language/spin2/methods/taskspin.yaml

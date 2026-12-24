@@ -7,8 +7,8 @@ overview: |
   REP repeats a single instruction or a block of instructions without branching delays in
   cog/LUT memory: REP {#}D,{#}S executes the next D[8:0] instructions S[31:0] times. REP also
   works in hub memory, but executes a hidden jump to get back to the top of the repeated
-  instructions. Any branch within the repeating instruction block cancels REP activity, and
-  interrupts are ignored during REP looping.
+  instructions. A taken branch within the block cancels the REP, and interrupts are held until
+  the block ends.
 
 syntax:
   basic_form:
@@ -44,65 +44,39 @@ syntax:
         ADD sum, value
         SHL value, #1
         .loop_end
-    - note: "Label must be within same local scope. See language/pasm2/concepts/labels.yaml for scoping rules."
+    - note: "A local end label must be in the same local scope as the REP; a global end label works too. See language/pasm2/concepts/labels.yaml for scoping rules."
 
-  memory_mode_constraints:
-    - label_form: "With @label the assembler keeps track of the number of instructions in the block; the block length is D[8:0]"
+constraints:
+  - 'A count of 0 repeats the block forever (when the block size D[8:0] is above 0): test a count held in a register before the REP'
+  - "Do not nest REP: a REP executed inside a running REP block replaces it, in cog, LUT and hub code. The inner block runs its count, the instructions around it run once, and the outer block does not repeat. Use DJNZ for the outer loop"
+  - "Any taken branch within the block, CALL and RET included, cancels the REP, even a JMP to the next instruction. A conditional JMP that is not taken does not"
+  - 'PNut-TS refuses REP with a WC, WZ or WCZ effect ("This effect is not allowed for this instruction")'
 
-key_features:
-  repeating:
-    - Instructions are repeated without branching delays in cog/LUT memory
-    - In hub memory REP works, but executes a hidden jump to get back to the top of the repeated instructions
+interrupts:
+  - "An interrupt event inside a REP block is held, not lost, until the block ends; then the interrupt branch is taken. Several triggers of the same interrupt inside the block give one interrupt"
+  - "A long or endless REP therefore holds off every interrupt until it ends"
+  - A REP block is automatically shielded from interrupts, including non-stallable debug interrupts
 
-  interrupts:
-    - Interrupts are ignored during REP looping
-
-  constraints:
-    - The block length is D[8:0] instructions and the count is S[31:0]
-    - 'A count of 0 repeats indefinitely when the block size D[8:0] is above 0, and a block size of 0 repeats nothing'
-    - 'REP with a WC, WZ or WCZ effect is refused by the compiler ("This effect is not allowed for this instruction"); REP with no effect assembles'
-    - "In cog RAM a REP executed inside a running REP block replaces it: under REP #5,#5, an inner REP #2,#3 placed at the second instruction of the block runs its two instructions three times, the instructions before and after it run once, and the outer block does not repeat. Not documented: a nested REP in hub or LUT execution, one that ends on the outer block's last instruction, one of a single instruction, and a count of 0"
-    - Any branch within the REP block cancels REP activity
-    - Interrupts are ignored during REP looping. A REP block is automatically shielded from interrupts, including non-stallable debug interrupts
-    - When an interrupt event occurs, REP must not be executing or active before the interrupt branch can happen. Once this and the other branch conditions are met, any pending interrupt is allowed to branch
-
-operational_details:
-  execution_flow:
-    - REP {#}D,{#}S executes the next D[8:0] instructions S[31:0] times
-    - The next D[8:0] instructions form the block
-    - The block repeats without branching delays in cog/LUT memory; in hub memory a hidden jump returns to the top of the block
-    - Execution continues after the block when the repeats are done
-
-  timing:
-    - Repeated without branching delays in cog/LUT memory; in hub memory each repeat includes a hidden jump
-    - "Not documented: the total cycles for a REP loop"
-
-restrictions:
-  cannot_contain:
-    - Branch instructions are allowed, but any branch within the repeating instruction block cancels REP activity
-
-  special_cases:
-    - "DJNZ in REP block: Works, but DJNZ is a branch and any branch within the REP block cancels REP activity"
-    - "Interrupts: Ignored during REP looping"
-    - S = 0 repeats the block indefinitely (when D[8:0] > 0)
-    - A REP block is automatically shielded from interrupts, including non-stallable debug interrupts
-    - "Hub execution: REP works in hubexec mode"
+timing:
+  - "In cog and LUT code REP adds nothing per pass: the block repeats without branching delays"
+  - "In hub code REP executes a hidden jump to get back to the top of the block: a pass over a 1-NOP block takes 16 clocks and over a 4-NOP block 24, the same as a DJNZ loop over that block. Put a loop whose speed matters in cog or LUT RAM"
 
 common_patterns:
   array_sum:
     code: |
+      ' count must not be 0: REP with S = 0 repeats forever
       MOV sum, #0
       REP #2, count
         RDLONG value, PTRA++
         ADD sum, value
-    description: Sum array elements
+    description: Sum the count longs that start at PTRA
 
   bit_reversal:
     code: |
       REP #2, #32
         SHR input, #1 WC
         RCL output, #1
-    description: Reverse 32 bits
+    description: Reverse 32 bits, as an example of a two-instruction block (REV D does it in one instruction)
 
   delay_loop:
     code: |
@@ -114,13 +88,13 @@ common_patterns:
     code: |
       REP #1, #256
         WRLONG pattern, PTRA++
-    description: Fill hub memory
+    description: Fill 256 longs of hub memory, starting at PTRA
 
   multiply_accumulate:
     code: |
       REP #3, #16
         RDLONG multiplicand, PTRA++
-        MUL multiplicand, coefficient
+        MUL multiplicand, coefficient    ' unsigned 16 x 16 bits: uses only the low words
         ADD accumulator, multiplicand
     description: Multiply and accumulate in a REP block
 
@@ -135,33 +109,25 @@ common_patterns:
 
   extended_interrupt_protection:
     code: |
-      REP #99, #1          ' Large block count, 1 iteration
+      ' A subroutine: result = square root of x
+      REP #99, #1          ' one pass of a block longer than the code that follows
         QSQRT x, #0
-        QLOG x
-        QEXP x
-        ...
-      _ret_ MOV result, x  ' REP exits at _ret_
-    description: Shielded from interrupts until a branch, such as _ret_, cancels REP
+        GETQX x
+      _ret_ MOV result, x  ' the return is a branch, so it cancels the REP
+    description: Shielded from interrupts until a branch, such as _ret_, cancels REP. The code up to the branch must be no longer than the block size
 
   bitbang_msb_first:
     code: |
-      REP #8, #8           ' 8 instructions, 8 iterations
-        SHL data, #1 WC
+      ' On entry: scl is low; data holds the byte to send in bits 7..0
+      SHL data, #24          ' bring the byte to bits 31..24
+      REP #6, #8             ' 6 instructions, 8 iterations
+        SHL data, #1 WC      ' C = next bit, MSB first
         DRVC sda
         DRVH scl
         WAITX delay
         DRVL scl
         WAITX delay
-        NOP
-        NOP
     description: Output 8 bits MSB-first on two pins (the data pin is driven with DRVC, the clock pin with DRVH and DRVL)
-
-optimization_tips:
-  iteration_count:
-    - "The count S[31:0] can be an immediate (# or ##) or a register"
-
-  performance:
-    - "Not documented: the timing of REP against DJNZ and straight-line code"
 
 advanced_usage:
   conditional_rep:
@@ -181,27 +147,29 @@ advanced_usage:
       REP @.end, #100
         RDLONG value, PTRA++
         CMP value, target WZ
-        IF_Z JMP #found    ' Exits REP block
+        IF_Z JMP #found    ' Taken: cancels the REP and leaves the block
       .end
+      ' Here: none of the 100 longs matched
     description: Search with early termination
 
   computed_blocks:
     code: |
       ' The count can be computed at run time
       MOV iterations, array_size
-      SHR iterations, #2        ' Divide by 4
+      SHR iterations, #2 WZ     ' Divide by 4; Z = 1 if the result is 0
+      IF_Z JMP #.done           ' a count of 0 would repeat forever
       REP #4, iterations        ' repeat the next 4 instructions `iterations` times
-        ' (the four body instructions are omitted from this fragment)
+        NOP                     ' ... four body instructions ...
+        NOP
+        NOP
+        NOP
+      .done
     description: Runtime-computed iterations
-
-debugging:
-  limitations:
-    - Interrupts, including non-stallable debug interrupts, are ignored during REP looping
 
 comparison:
   vs_djnz:
-    - REP: fixed block of instructions repeated by hardware
-    - DJNZ: a branch instruction
+    - "REP: no loop register to count down and, in cog and LUT code, no branch clocks; holds interrupts off; the block cannot contain a taken branch or another REP"
+    - "DJNZ: takes the clocks of a branch on each pass; the loop can contain branches, calls and an inner REP"
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING, SETQ CONSIDERATIONS and INTERRUPTS"
@@ -209,9 +177,17 @@ sources:
   - "REP {#}D,{#}S, D[8:0] and S[31:0], D[8:0] = 0 and S = 0 cases, @label, hub memory, branch cancel, interrupts ignored: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING (REP {#}D,{#}S 'execute {#}D[8:0] instructions {#}S[31:0] times'); P2 Instructions v35 - Rev B/C Silicon, Sheet1, REP row (Execute next D[8:0] instructions S times)"
   - "A constant larger than 9 bits uses ##: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Assembly Language notes (If a constant larger than 9 bits is desired in an instruction, use ## instead of # to invoke AUGS/AUGD); CP-048 (#511 accepted)"
   - "REP with WC, WZ or WCZ refused: CP-055 (pnut-ts refuses REP #1,#1 WC, WZ and WCZ; a plain REP and ADD WC assemble; JMP WC is refused)"
-  - "REP inside a running REP block: P2 hardware verification, EF-121 (one board, block in cog RAM, three repeats; site words patched in cog RAM and read back; outer-only control counted 5 of each, inner-only control 1, 3, 3, 1; with both REPs pre 1, in1 3, in2 3, post 1); nested in hub or LUT execution, ending on the outer block's last instruction, of a single instruction, or with a count of 0: not measured"
+  - "REP inside a running REP block: P2 hardware verification, EF-121 (cog RAM; outer-only control counted 5 of each, inner-only control 1, 3, 3, 1; with both REPs pre 1, in1 3, in2 3, post 1) and EF-162 (the same in hub and LUT, when the inner block ends on the outer block's last instruction, and when the inner block is one instruction)"
+  - "Block size 0, count 0, a JMP to the next instruction and a conditional JMP not taken: P2 hardware verification, EF-163"
+  - "Interrupts held to the end of the block: P2 hardware verification, EF-157; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INTERRUPTS (REP must not be executing or active before the interrupt branch can happen; once the conditions are met, any pending interrupt is allowed to branch)"
+  - "Clocks per pass in hub execution and in cog execution: P2 hardware verification, EF-151"
+  - "Local and global end labels: CP-061"
+  - "bitbang_msb_first and the arithmetic examples: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (SHL, SHR, RCL, MUL, REV, DRVC, QSQRT and GETQX rows)"
   - "For the interrupt-protection examples (the REP #99,#1 sequence ended by _ret_): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION REPEATING (any branch within the repeating instruction block cancels REP activity; interrupts are ignored during REP looping); Parallax Spin2 Interpreter v55 (2026.05.07), op_quna and mul_mod (REP #99,#1 protects a CORDIC sequence until the ret/_ret_ ends it). No bench run."
 
 related:
+  - language/pasm2/rep.yaml
+  - language/pasm2/djnz.yaml
+  - language/pasm2/concepts/instruction_skipping.yaml
   - language/pasm2/concepts/labels.yaml
   - language/pasm2/concepts/cog_hub_execution.yaml

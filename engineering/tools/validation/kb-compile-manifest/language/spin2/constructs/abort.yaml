@@ -91,7 +91,7 @@ blocks:
     wrap: spin2-top
     assumes: [operation()->1/0, handle_error()->1/1, continue_safely()->1/0]
   - at: anti_patterns.abort_for_normal_flow.wrong
-    fp: "27f50164471960a0"
+    fp: "abc95c5e590efffa"
     compile: fragment
     wrap: spin2-top
     assumes: [size, items]

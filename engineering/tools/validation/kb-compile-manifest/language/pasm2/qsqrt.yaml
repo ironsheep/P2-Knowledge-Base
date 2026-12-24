@@ -3,22 +3,22 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "b21853dc8e9a7387"
+    fp: "a666578615a1b855"
     compile: fragment
     wrap: pasm2-dat
     assumes: [sqrt_result]
   - at: examples[1].code
-    fp: "7815f607d03bb6f9"
+    fp: "a166b291d30b6624"
     compile: fragment
     wrap: pasm2-dat
     assumes: [big_sqrt]
   - at: examples[2].code
-    fp: "3e7e4905319bfe04"
+    fp: "a991763ba96523b0"
     compile: fragment
     wrap: pasm2-dat
     assumes: [coord_x, x_squared_low, x_squared_high, coord_y, y_squared_low, y_squared_high, sum_low, sum_high, distance]
   - at: examples[3].code
-    fp: "970e33a30fc208bd"
+    fp: "4edc278ce34902af"
     compile: fragment
     wrap: pasm2-dat
     assumes: [input_low, input_high, result, zero_case]

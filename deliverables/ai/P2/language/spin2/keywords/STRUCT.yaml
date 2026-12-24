@@ -20,8 +20,10 @@ syntax:
   nested: "STRUCT outer(inner innerMember)"
   alias: "STRUCT newName = existingStruct"
   export_import: "object.struct_t varName"
-  named_bitfields: "STRUCT structName({BYTE|WORD|LONG} member{[count]}{.bitfield[bit_or_range]}...)  (v54+)"
-  nameless_member: "STRUCT structName({BYTE|WORD|LONG}{.bitfield[bit_or_range]}...)  (v54+)"
+  dat_instance: "label structName, then BYTE/WORD/LONG data lines that fill it"
+  at_address: "structName[address].member"
+  named_bitfields: "STRUCT structName({BYTE|WORD|LONG} member{[count]}{.bitfield[bit_or_range]}...)"
+  nameless_member: "STRUCT structName({BYTE|WORD|LONG}{.bitfield[bit_or_range]}...)"
 
 member_types:
   - type: "BYTE"
@@ -84,7 +86,7 @@ examples:
         p1.x := 100                          ' Access via dot notation
         p1.y := 200
         p2 := p1                             ' Copy entire structure
-        p1 := 50, 75                         ' Multi-value assignment
+        p1 := 50, 75                         ' One value per long: x = 50, y = 75
         p1 :=: p2                            ' Swap structures
     description: "Structure member access and operations"
 
@@ -100,7 +102,7 @@ examples:
       
       PUB get_reading() : reading_t result
         result := last_reading
-    description: "V49+ structure export: Structures in CON blocks are automatically exported"
+    description: "Structure export: structures in CON blocks are exported to the parent object"
 
   - code: |
       ' ===== Parent Object: main.spin2 =====
@@ -116,7 +118,7 @@ examples:
         my_reading := sens.get_reading()
         debug("Value: ", sdec(my_reading.value))
         debug("Status: ", uhex(my_reading.status))
-    description: "V49+ structure import: Use object.struct_t syntax to access exported structures"
+    description: "Structure import: object.struct_t names a structure the child object defines"
 
   - code: |
       {Spin2_v45}
@@ -129,7 +131,7 @@ examples:
 
       PUB draw_at(gfx.point_t pos)           ' Imported struct as parameter type
         gfx.move_to(pos.x, pos.y)
-    description: "V49+ imported structures in declarations, arrays, and method parameters"
+    description: "Imported structures in declarations, arrays, and method parameters"
 
   - code: |
       {Spin2_v54}
@@ -144,23 +146,7 @@ examples:
         pin.flags.drive  := %10            ' 2-bit ranged bitfield
         pin.flags.value  := $FF            ' 8-bit ranged bitfield (bits 31..24)
         pin.flags := 0                     ' whole-member assignment still works
-    description: "V54+ named bitfields on a LONG struct member (mixed single-bit and ranged)"
-
-  - code: |
-      {Spin2_v54}
-      CON
-        STRUCT io_t(LONG.ready[0].error[1].mode[3..2].counter[31..8])
-
-      VAR
-        io_t io
-
-      PUB demo()
-        io.ready   := 1                    ' direct bitfield access (nameless form)
-        io.mode    := %10
-        io.counter := 100_000
-        IF io.error
-          io := 0                          ' whole-struct assignment still works
-    description: "V54+ nameless single LONG member — bitfields accessed directly via struct name"
+    description: "Named bitfields on a LONG struct member"
 
 operations:
   - operation: "Access member"
@@ -174,10 +160,10 @@ operations:
     description: "Copy entire structure"
   - operation: "Multi-value assign"
     syntax: "s := v1, v2, ..."
-    description: "Assign multiple members at once"
+    description: "Write longs to the structure, 15 at most: one value per long of its size, not one per member. STRUCT s(BYTE a, BYTE b) takes one value: v := $0201 sets a = 1 and b = 2"
   - operation: "Swap"
     syntax: "a :=: b"
-    description: "Swap two structures"
+    description: "Swap two structures. PNut-TS refuses it on BYTE/WORD/LONG members and on a nameless structure; swap those with a, b := b, a"
   - operation: "Clear"
     syntax: "s~"
     description: "Zero all members"
@@ -192,144 +178,41 @@ operations:
     description: "Get size in bytes"
   - operation: "Member offset"
     syntax: "OFFSETOF(structName.member)"
-    description: "Get byte offset of member within structure (v53+)"
+    description: "Get byte offset of member within structure (needs {Spin2_v53})"
   - operation: "Bitfield access (named member)"
     syntax: "var.member.bitfield"
-    description: "Read/write named bitfield on a BYTE/WORD/LONG member (v54+)"
+    description: "Read/write named bitfield on a BYTE/WORD/LONG member"
   - operation: "Bitfield access (nameless member)"
     syntax: "var.bitfield"
-    description: "Read/write named bitfield on the nameless backing member (v54+)"
+    description: "Read/write named bitfield on the nameless backing member"
+  - operation: "Method pointer in a member"
+    syntax: "var.member(args) or var.member(args):n"
+    description: "Call the method whose pointer a LONG member holds (stored with var.member := @method). To use results, give their number: x := var.member(args):1"
 
 pointer_syntax:
   declaration: "^structName ptr"
+  point_at: "[ptr] := @structVar"
   access: "ptr.member"
-  dereference: "[ptr]"
+  whole_structure: "ptr is the pointed-to structure"
+  pointer_itself: "[ptr] is the pointer (the address)"
+  indexed: "ptr[index].member"
   post_increment: "ptr[++].member"
   pre_increment: "[++]ptr.member"
 
-v54_enhancements:
-  summary: "Named bitfields on BYTE/WORD/LONG struct members, plus nameless single-member struct form"
-  enforcement: "Not enforced by PNut v54 — no level54_symbols table. {Spin2_v54} is recommended as declaration of intent."
-  minimum_compiler: "v54"
-
-  named_bitfields_on_members:
-    description: |
-      A STRUCT member of type BYTE, WORD, or LONG may carry one or more named
-      bitfields. Each bitfield is introduced by a dot and specifies either a
-      single bit or an inclusive bit range.
-    syntax: "STRUCT struct_name({BYTE|WORD|LONG} member_name{[count]}{.bitfield_name[bit_or_range]}...)"
-    access: "struct_var.member.bitfield"
-    bitfield_forms:
-      - form: "[N]"
-        meaning: "Single-bit bitfield at bit N"
-      - form: "[upper..lower]"
-        meaning: "Multi-bit bitfield spanning upper..lower inclusive"
-    member_type_boundaries:
-      BYTE: "0..7"
-      WORD: "0..15"
-      LONG: "0..31"
-    rules:
-      - "Multiple bitfields may chain on one member: LONG flags.a[0].b[1].c[7..4]"
-      - "A single member may mix single-bit and multi-bit bitfields"
-      - "Bitfields may overlap (no disjointness check)"
-      - "Bitfields can only be declared on BYTE/WORD/LONG members — not on STRUCT-typed members"
-      - "Whole-member assignment (pin.flags := value) still works"
-      - "Whole-struct assignment (pin := other_pin) still works"
-    example: |
-      {Spin2_v54}
-      CON
-        STRUCT pin_state_t(LONG flags.input[0].output[1].drive[3..2].value[31..24])
-
-      VAR
-        pin_state_t pin
-
-      PUB demo() | snapshot
-        pin.flags.input  := 1              ' set bit 0
-        pin.flags.output := 0              ' clear bit 1
-        pin.flags.drive  := %10            ' set bits 3..2
-        pin.flags.value  := $FF            ' set bits 31..24
-
-        IF pin.flags.input AND NOT pin.flags.output
-          snapshot := pin.flags.value     ' read bits 31..24
-
-        pin.flags := 0                    ' whole-member assignment still works
-
-  nameless_single_member:
-    description: |
-      A STRUCT may be declared with exactly one unnamed BYTE, WORD, or LONG
-      member as its sole content. The struct name itself refers to the
-      backing value; bitfields are accessed directly via struct_var.bitfield.
-    syntax: "STRUCT struct_name({BYTE|WORD|LONG}{.bitfield_name[bit_or_range]}...)"
-    access: "struct_var.bitfield"
-    constraints:
-      - "Must be the first and only member"
-      - "Type must be BYTE, WORD, or LONG — not STRUCT"
-      - "No instance-count [N] is permitted on a nameless member"
-      - "Bitfield chains are fully supported"
-    sizeof_behavior: "SIZEOF(io_t) returns the size of the member type (1 for BYTE, 2 for WORD, 4 for LONG)"
-    offsetof_behavior: "OFFSETOF(io_t.ready) returns 0 (nameless member occupies offset 0)"
-    example: |
-      {Spin2_v54}
-      CON
-        STRUCT io_t(LONG.ready[0].error[1].mode[3..2].counter[31..8])
-
-      VAR
-        io_t  io
-
-      PUB demo()
-        io.ready   := 1             ' direct bitfield access (no intermediate member name)
-        io.mode    := %10
-        io.counter := 100_000
-
-        IF io.error
-          io := 0                   ' whole-struct assignment
-
-  contrast_named_vs_nameless:
-    named: "STRUCT named_t(LONG flags.ready[0])         ' access:  named_var.flags.ready"
-    nameless: "STRUCT nameless_t(LONG.ready[0])            ' access:  nameless_var.ready"
-
-  bitfield_access_semantics: |
-    Bitfield access is a setup_bfield-style access — it can be read, written,
-    or used as the target of :=, ++, --, and compound-assign operators. Same
-    semantics as plain variable bitfields in earlier Spin2 versions.
-
-  interpreter_implementation:
-    note: "V54 struct bitfields reuse the existing bitfield-setup code path used for plain variable bitfields — no new interpreter mechanism required."
-    setup_paths_reused:
-      - description: "Single-bit bitfield at bit N (0..31): same path as plain `var.[N]` bitfield access"
-      - description: "Multi-bit bitfield: same path as plain `var.[upper..lower]` bitfield access"
-
-  errors:
-    - error: "Bitfields are only allowed for BYTE/WORD/LONG members"
-      condition: ".bitfield[...] applied to a STRUCT-typed member"
-    - error: "Bit number exceeds BYTE/WORD/LONG boundary"
-      condition: "Single bit >= 8/16/32, or upper bit of range >= boundary"
-    - error: "Lower bit number cannot exceed upper bit number"
-      condition: "lower > upper in [upper..lower]"
-
-  use_cases:
-    - "Hardware register wrappers (memory-mapped control/status registers)"
-    - "Packed status words with named bit positions"
-    - "C-style bitfield types where only one backing value is needed"
-    - "Protocol header fields decoded by bit-range"
+bitfields:
+  forms: "Added in v54: declare {Spin2_v54}. Named member: STRUCT s(LONG flags.ready[0].mode[3..2]), accessed as s_var.flags.ready. Nameless, one BYTE/WORD/LONG only: STRUCT s(LONG.ready[0].mode[3..2]), accessed as s_var.ready"
+  details: "Bit ranges, nameless-form limits, sharing bitfields between cogs, and compile errors: language/spin2/concepts/struct-bitfields.yaml"
 
 export_import:
   description: |
-    V49+ feature: Structures defined in CON blocks are automatically exported
-    and can be imported by parent objects using object.struct_t notation.
-  export_syntax: "STRUCT name_t(...)  ' In child object CON block - auto-exported"
-  import_syntax: "object.struct_t varName  ' In parent object"
+    Structures defined in a child object's CON block are exported. The parent
+    names them object.struct_t. {Spin2_v45} is enough in both files.
   valid_in:
-    - "VAR block declarations"
+    - "VAR block declarations, arrays and pointers (^object.struct_t p)"
     - "Local variable declarations (PUB/PRI)"
-    - "Method parameter types"
-    - "Method return types"
-  minimum_version: "v49"
-  notes:
-    - "Child object must be compiled first"
-    - "Structure definition is included in object file"
-    - "Structure layout (size, alignment) is preserved exactly"
-    - "No additional version directive needed beyond {Spin2_v45}"
+    - "Method parameters and return values"
+    - "DAT block instances"
+    - "Members of another STRUCT, and STRUCT newName = object.struct_t"
 
 gotchas:
   struct_pointer_obj_returns:
@@ -344,6 +227,7 @@ gotchas:
     rule: "When receiving ^structName from a method, use bracket notation on the receiver"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks (pointer variables); CP-028"
     example: |
+      {Spin2_v45}
       OBJ
           sensor : "sensor_driver"
       CON
@@ -354,21 +238,13 @@ gotchas:
 
 notes:
   - "REQUIRES {Spin2_v45} or later at start of source file"
-  - "Members default to LONG if no type specified"
-  - "Structures can be nested to any depth"
-  - "Use SIZEOF() to get structure size in bytes"
-  - "Structure pointers (^structName) also require {Spin2_v45}"
-  - "Pass large structures by pointer for efficiency"
-  - "Copy (a := b) and swap (a :=: b) work on structures of any size; passing by value and multi-long assignment stop at 15 longs"
-  - "V49+: Structures defined in CON blocks are automatically exported to parent objects"
-  - "V49+: Use object.struct_t syntax to reference structures from child objects"
-  - "V49+: Imported structures can be used in VAR blocks, local variables, and method parameters"
-  - "V49+: Structure layout (size, alignment) is preserved exactly when imported"
+  - "A member with no type is a LONG, even after a typed one: STRUCT s(BYTE x, y) makes y a LONG (5 bytes). Write BYTE x, BYTE y"
+  - "Members are packed in declaration order with no padding or alignment: in STRUCT s(BYTE a, LONG b), b is at offset 1, and array elements follow each other every SIZEOF(s) bytes"
+  - "Structures can be nested to any depth; define the inner STRUCT before the one that uses it"
+  - "A structure is limited to $FFFF bytes; PNut-TS compiles a larger one without an error, so check big array members yourself"
+  - "Copy (a := b) and swap (a :=: b) work on structures of any size; passing by value, returning by value and multi-long assignment stop at 15 longs. Pass a larger structure as a pointer: PUB method(^structName p), called with method(@structVar)"
+  - "structName[address][index].member with a variable index does not compile (PNut-TS); use a pointer, [p] := address then p[index].member"
   - "Use [pVar] := obj.method() bracket notation when receiving a struct pointer from a method, in any object"
-  - "V54+: Named bitfields on BYTE/WORD/LONG members — see v54_enhancements section and language/spin2/concepts/struct-bitfields.yaml"
-  - "V54+: Nameless single BYTE/WORD/LONG member form — struct_var.bitfield without intermediate member name"
-  - "V54+: Bitfield syntax is NOT enforced by a version directive; {Spin2_v54} is recommended as declaration of intent"
-  - "V54+: No new interpreter mechanism — reuses the existing variable-bitfield setup paths"
 
 related:
   - language/spin2/methods/sizeof.yaml
@@ -383,5 +259,7 @@ related:
   - language/spin2/keywords/BYTE.yaml
   - language/spin2/keywords/WORD.yaml
   - language/spin2/keywords/LONG.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, version history (v45, v49, v51, v53, v54), CON Blocks (Data structures), VAR Blocks, PUB and PRI Blocks, DATA STRUCTURES; packed layout measured on silicon: EF-040; directive: CP-082, CP-083; pointer results: CP-028; accepted and refused forms: PNut-TS v1.55.13"
 
 oneliner: "Define composite data types with named members (requires Spin2_v45)"

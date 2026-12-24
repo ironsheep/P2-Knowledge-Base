@@ -3,17 +3,22 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "18db4d4cb754c59e"
+    fp: "79fa00cd36dfcb9d"
     compile: fragment
     wrap: spin2-method
     assumes: [adc_value]
   - at: examples[1].code
-    fp: "7bbff535672aa293"
+    fp: "ec6fdb08919d3626"
     compile: fragment
     wrap: spin2-method
-    assumes: [width]
+    assumes: [rx_pin, byte_value]
   - at: examples[2].code
-    fp: "168a17b413d934e0"
+    fp: "94f1f0e366fa70de"
     compile: fragment
     wrap: spin2-method
-    assumes: [value, pin]
+    assumes: [busy, tx_pin]
+  - at: examples[3].code
+    fp: "920bf16a728eaa0c"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [value, pin, flag]

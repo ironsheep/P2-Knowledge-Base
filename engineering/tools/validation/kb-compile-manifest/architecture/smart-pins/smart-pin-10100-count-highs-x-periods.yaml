@@ -3,10 +3,8 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: code_examples[0].code
-    fp: "cfcd88a84e6b3ae5"
-    compile: fragment
-    wrap: spin2-top
-    assumes: [high_time]
+    fp: "3bacdf014500fffc"
+    compile: program
   - at: code_examples[1].code
-    fp: "b8fcae378d042218"
+    fp: "31f33d01be0b0520"
     compile: program

@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: display_types[0].usage
-    fp: "3fa9c90475133d1e"
+    fp: "87189d5a0c9441a0"
     compile: not-code
     reason: "usage description: backtick DEBUG commands joined by English words ('then', 'to declare the channel'), prose, not one compilable statement"
   - at: display_types[1].usage
@@ -23,15 +23,15 @@ blocks:
     compile: not-code
     reason: "usage description: backtick DEBUG commands joined by English words ('then', 'to declare the channel'), prose, not one compilable statement"
   - at: display_types[5].usage
-    fp: "62fa94f998855876"
+    fp: "7feb57c49b76eef3"
     compile: not-code
     reason: "usage description: backtick DEBUG commands joined by English words ('then', 'to declare the channel'), prose, not one compilable statement"
   - at: display_types[6].usage
-    fp: "ee0758cac1d665e3"
+    fp: "e05a84979ff42c9b"
     compile: not-code
     reason: "usage description: backtick DEBUG commands joined by English words ('then', 'to declare the channel'), prose, not one compilable statement"
   - at: display_types[7].usage
-    fp: "abc236acb55c7e8b"
+    fp: "e52d99d2d76b5963"
     compile: not-code
     reason: "usage description: backtick DEBUG commands joined by English words ('then', 'to declare the channel'), prose, not one compilable statement"
   - at: display_types[8].usage
@@ -39,11 +39,11 @@ blocks:
     compile: not-code
     reason: "usage description: backtick DEBUG commands joined by English words ('then', 'to declare the channel'), prose, not one compilable statement"
   - at: examples[0].code
-    fp: "7642cbd7528abe51"
+    fp: "161129f160ddbfb0"
     compile: fragment
     wrap: spin2-method
   - at: examples[1].code
-    fp: "f4bbdb470da96b72"
+    fp: "35697009cb198ba2"
     compile: fragment
     wrap: spin2-method
     assumes: [x, y]
@@ -63,25 +63,25 @@ blocks:
     wrap: spin2-method
     assumes: [buff]
   - at: examples[5].code
-    fp: "b81ffa888596cd5c"
+    fp: "88d4441c38460413"
     compile: fragment
     wrap: spin2-method
     assumes: [register_value]
   - at: examples[6].code
-    fp: "3f41e18f2b853c0c"
+    fp: "af8702f99875bdbd"
     compile: fragment
     wrap: spin2-method
     assumes: [flags]
   - at: examples[7].code
-    fp: "c80297ca92795813"
+    fp: "d4883b70cc7135a3"
     compile: program
   - at: examples[8].code
-    fp: "98a43e556d7432ce"
+    fp: "9d86b84766841bc2"
     compile: fragment
     wrap: spin2-method
     assumes: [error_flag, error_message]
   - at: examples[9].code
-    fp: "a19eacd19d5457a1"
+    fp: "cf814b18adf85ae7"
     compile: fragment
     wrap: spin2-method
     assumes: [i, array]
@@ -94,3 +94,7 @@ blocks:
     fp: "297b750831adc652"
     compile: fragment
     wrap: spin2-method
+  - at: description
+    fp: "67d7e9e23a08ab10"
+    compile: not-code
+    reason: "YAML description prose (English sentences), not code"

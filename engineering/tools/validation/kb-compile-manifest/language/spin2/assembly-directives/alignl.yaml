@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: usage_notes
-    fp: "4191c59b13305f52"
+    fp: "cb765c515b247288"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
@@ -17,6 +17,6 @@ blocks:
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"
   - at: examples[1].comment
-    fp: "0d58b5363bc8372c"
+    fp: "f0922c1afb181ace"
     compile: not-code
     reason: "English prose (a step, sentence or caption shown under a one-line key), not code"

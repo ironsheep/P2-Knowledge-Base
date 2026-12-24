@@ -20,10 +20,19 @@ description: >-
   AUGD instruction prior.
 
   When Dest is a register, the register's value bits [10:0] are used as-is to
-  form the 11-bit ID range, unless a prior SETQ overrides value bits[10:6] with
-  the low five bits of the SETQ value. An ALTx between the SETQ and DRVRND keeps
-  the override, and a SETQ separated from DRVRND by other instructions is not
-  documented.
+  form the 11-bit ID range.
+
+  A prior SETQ overrides Dest[10:6], with the low five bits of its value, only
+  when it immediately precedes DRVRND (an ALTx, or the AUGD that ##Dest adds, between
+  keeps the override). With any other instruction between them, even a cancelled
+  or skipped one, DRVRND uses its own Dest[10:6]. Write the SETQ directly before DRVRND.
+
+  On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin
+  from reset and does not enable the output; %TT in WRPIN does. In some smart pin
+  modes the smart pin drives the output level itself and OUT is ignored.
+
+  After the instruction, it takes three additional clocks before the pin starts
+  transitioning to the new state.
 
   The range calculation (from Dest[5:0] up to Dest[5:0]+Dest[10:6]) will wrap
   within the same 32-pin group (DIRA or DIRB and OUTA or OUTB); it will not
@@ -54,22 +63,24 @@ encoding:
   c: Orig OUTx base bit
   z: Orig OUTx base bit
   clocks: '2'
-  notes: New DIRx state is not data-forwarded; next pipelined instruction sees old state
+encoding_notes:
+- New DIRx state is not data-forwarded; the next pipelined instruction sees the old state. Put any instruction that reads or modifies DIRx at least two instructions after DRVRND.
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DRVRND, p.77"
 sources:
   - "description (prior SETQ overrides D[10:6]): P2 Instructions v35 - Rev B/C Silicon, row 379 (DRVRND: OUT bits of pins D[10:6]+D[5:0]..D[5:0] = RNDs; DIR bits = 1; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write DIRx* + OUTx; 2 clocks); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx span of pins, +D[10:6]; prior SETQ overrides D[10:6])"
-  - "description (an ALTx between the SETQ and the instruction keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, p.38 and ALTD, p.39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); a SETQ separated from DRVRND by other instructions is in no source"
+  - "description (an ALTx between the SETQ and the instruction keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, p.38 and ALTD, p.39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; AUGD keeps the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD; DIR and output enable in smart pin modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS; three-clock latency: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING"
   - "description (Dest forms, wrap, WCZ rule, Xoroshiro128** bits, OUTRND followed by DIRH, not data-forwarded note): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DRVRND, p.77 (encoding row 001011110, write DIRx and OUTx, C and Z Orig OUTx base bit, 2 clocks)"
 documentation_level: comprehensive
 last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
 oneliner: Set pin(s) direction to output and output level to random low/high
 related:
-- DRVH
-- DRVL
-- DRVC
-- DRVNC
-- DRVZ
-- DRVNZ
-- DRVNOT
+- language/pasm2/drvh.yaml
+- language/pasm2/drvl.yaml
+- language/pasm2/drvc.yaml
+- language/pasm2/drvnc.yaml
+- language/pasm2/drvz.yaml
+- language/pasm2/drvnz.yaml
+- language/pasm2/drvnot.yaml
 - architecture/io_pin_timing.yaml
+- language/pasm2/wrpin.yaml

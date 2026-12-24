@@ -1,7 +1,8 @@
 method: LOCKCHK
 type: method
 description: |
-  Check lock state and ownership without affecting it
+  Read a lock's state from a cog that does not hold it. Called by the cog that holds
+  the lock, LOCKCHK releases it.
 category: Lock Operations
 syntax: "state := LOCKCHK(LockID)"
 parameters:
@@ -10,45 +11,40 @@ parameters:
     description: "Lock ID to check (0..15)"
 returns:
   type: "long"
-  description: "Lock state: bit 31 = captured flag, bits 3:0 = owner cog ID"
+  description: "bit 31 = 1 while another cog holds the lock; bits 3:0 = the cog holding it, or the last one that did when bit 31 is 0"
 examples:
   - code: |
-      ' Check if lock is free
+      ' The calling cog must not hold lock_id: LOCKCHK would release it
       state := LOCKCHK(lock_id)
-      if state < 0  ' Bit 31 set
-        ' Lock is captured
-        owner := state & $F  ' Get owner cog
-    description: "Check lock availability"
+      if state < 0  ' Bit 31 set: another cog holds the lock
+        owner := state & $F  ' The holding cog
+    description: "See whether another cog holds a lock"
   - code: |
-      ' Verify we own the lock
-      state := LOCKCHK(lock_id)
-      if (state & $F) == COGID()
-        ' We own this lock
-    description: "Verify lock ownership"
-  - code: |
-      ' Debug lock status
+      ' The calling cog must not hold lock_id: LOCKCHK would release it
       state := LOCKCHK(lock_id)
       if state < 0
-        debug("Lock captured by cog ", udec(state & $F))
+        debug("Lock held by cog ", udec(state & $F))
       else
         debug("Lock is free")
     description: "Display lock status"
 notes:
-  - "Non-destructive read of lock state"
-  - "Bit 31: 1 = captured, 0 = free"
-  - "Bits 3:0: Cog ID of owner (if captured)"
-  - "Does not affect lock state"
-  - "Useful for debugging and monitoring"
-  - "Can check any lock without owning it"
+  - "A cog tracks its own locks in a variable, set when LOCKTRY returns TRUE and cleared at LOCKREL"
+  - "If the calling cog holds the lock, LOCKCHK releases it and returns bit 31 = 0"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
+
+sources:
+  - "Parallax Spin2 interpreter v55 (Spin2_interpreter.spin2: LOCKCHK runs lockrel x wc then bitc x,#31)"
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), LOCKS, Using Locks (LOCKREL with WC: C tells whether the lock is taken and a register D receives the holder or last holder; the holder's LOCKREL releases)"
+  - "holder's own check reads bit 31 = 0: EF-299"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 related:
-  - LOCKTRY
-  - LOCKREL
-  - LOCKNEW
-  - COGID
+  - language/spin2/methods/locktry.yaml
+  - language/spin2/methods/lockrel.yaml
+  - language/spin2/methods/locknew.yaml
+  - language/spin2/methods/cogid.yaml
 see_also:
   - "Hardware locks"
   - "Lock debugging"

@@ -3,13 +3,13 @@ syntax: COGATN {#}Dest
 brief_description: Cog attention
 category: Event
 description: >-
-  COGATN strobes the attention signal for one or more cogs. Dest supplies a bit
-  pattern in which bit n represents cog n (cog 0 is bit 0); high
-  (1) bits indicate the cog(s) to signal. Parallax's documents give the pattern field
-  as Dest[7:0] and as Dest[15:0]. The receiving
-  cog(s) then latch the signal, setting an internal flag, and can use any of the
-  attention monitor instructions (JATN, JNATN, POLLATN, WAITATN) or interrupts to
-  respond and clear the flag. In the intended use case, the cog receiving an attention
+  COGATN strobes the attention signal for one or more cogs. Each high bit 0..7 of
+  Dest signals that cog (cog 0 is bit 0); bits 8..15 signal no cog. The receiving
+  cog(s) then latch the signal, setting an internal flag, and can respond with JATN,
+  JNATN, POLLATN or WAITATN, each of which clears the flag, or with an interrupt.
+  Taking the interrupt does not clear the flag: clear it in the service routine with
+  POLLATN. That flag is cleared when a cog starts, so a strobe
+  sent before the receiving cog started is lost. In the intended use case, the cog receiving an attention
   request knows which other cog is strobing it and how to respond. In cases where
   multiple cogs may request the attention of a single cog, some messaging structure
   may need to be implemented in Hub RAM to differentiate requests.
@@ -18,12 +18,12 @@ flags_affected:
   C: No effect
   Z: No effect
 parameters:
-- Dest is the register or 9-bit literal whose value (bit n = cog n) indicates
-  which cogs to signal.
+- Dest is the register or 9-bit literal whose value (bit n = cog n, n = 0..7)
+  indicates which cogs to signal.
 syntax_variants:
 - COGATN {#}D
 self_attention:
-  behavior: "COGATN with the issuing cog's own bit set delivers the strobe to the issuing cog: its own attention event flag is raised, as when another cog strobes it, and POLLATN, JATN and WAITATN with a timeout detect it. Not documented: whether a self strobe also triggers an attention interrupt."
+  behavior: "COGATN with the issuing cog's own bit set delivers the strobe to the issuing cog: its own attention event flag is raised, as when another cog strobes it, and POLLATN, JATN and WAITATN with a timeout detect it. A self strobe also triggers an attention interrupt that is set up for the event, as another cog's strobe does."
 timing:
   cycles: 2
   type: fixed
@@ -39,7 +39,9 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), COG ATTENTION (the D/# operand supplies a 16-bit value in which bits 0..15 represent cogs 0..15; for each set bit the corresponding cog is strobed, causing an attention event for POLLATN/WAITATN and interrupt use), instruction encoding listing (EEEE 1101011 00L DDDDDDDDD 000111111 COGATN D/#)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, instruction groups list, p.23 (COGATN: Strobe the attention signal of one or more cogs)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, COGATN, p.63 (Dest is the register or 9-bit literal whose value (lower 8-bit pattern) indicates which cogs to signal; Dest bit positions 7:0 represent cogs 7 through 0; encoding table, 2 clocks; the messaging note)"
-  - "self_attention: hardware-verification ledger EF-099 (a COGATN with the issuing cog's own bit set raised that cog's attention event flag, seen by POLLATN, JATN and WAITATN with a timeout; the attention interrupt path was not tested)"
+  - "self_attention: hardware-verification ledger EF-099 (a COGATN with the issuing cog's own bit set raised that cog's attention event flag, seen by POLLATN, JATN and WAITATN with a timeout), EF-125 (a self strobe takes the attention interrupt, INT1 on event 14)"
+  - "description (taking the interrupt does not clear the attention flag): EF-155"
+  - "description (bits 8..15 signal no cog): EF-124; (flag cleared on cog start): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (POLLATN/WAITATN event flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'

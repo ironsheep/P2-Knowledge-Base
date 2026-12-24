@@ -90,7 +90,7 @@ letters:
 
 condition_codes:
   note: "The EEEE value for each prefix. A prefix name that shares a value with another is an alias of the same condition."
-  "0000": "_RET_ (execute always and return if the instruction did not branch)"
+  "0000": "_RET_ (execute always and return if the instruction did not branch; with PUSH or POP the stack moves once: language/pasm2/concepts/conditional_execution.yaml ret_prefix_rule)"
   "0001": "IF_NC_AND_NZ (IF_NZ_AND_NC, IF_GT, IF_A, IF_00)"
   "0010": "IF_NC_AND_Z (IF_Z_AND_NC, IF_01)"
   "0011": "IF_NC (IF_GE, IF_AE, IF_0X)"
@@ -108,13 +108,13 @@ condition_codes:
   "1111": "execute always (the value when no prefix is written)"
 
 other_encoding_entries:
-  write: "The register or registers the instruction writes. Most often D, the register addressed by the D operand; PC for a branch; K for the 8-level hardware stack; H for a hub long used to store calling context (C, Z and the return address). A dash means nothing is written."
+  write: "The register or registers the instruction writes. Most often D, the register addressed by the D operand; PC for a branch; K for the 8-level hardware stack; Hub for a hub long used to store calling context (C, Z and the return address); Per W or Pxxx for the special register the WW bits choose; Hidden D Queue or Hidden S Queue for the pending value of AUGD or AUGS; DIRx and OUTx for the DIR and OUT register bits of the pin or pins named, DIRx* + OUTx meaning both, where * is the instruction list's mark for data not forwarded. A dash means nothing is written."
   c: "The value the instruction writes to the C flag when the instruction line carries WC or WCZ. A dash means the flag is never updated. Without the effect the flag is left as it was."
   z: "The value the instruction writes to the Z flag when the instruction line carries WZ or WCZ. A dash means the flag is never updated. Without the effect the flag is left as it was."
-  clocks: "The clock cycles the instruction takes. A single value or range is the count wherever the instruction executes (cog, LUT or hub). Two values or ranges separated by a slash are the count for cog or LUT execution (left) and for hub execution (right). A value written as two numbers with the word or between them is the count when not branching and when branching."
+  clocks: "The clock cycles the instruction takes. A single value or range is the count wherever the instruction executes (cog, LUT or hub). Two values or ranges separated by a slash are the count for cog or LUT execution (left) and for hub execution (right). In a conditional branch, two values joined by the word or are the counts when not branching and when branching. Other forms: 2+ is 2 or more (a wait), 2 + D adds the value of D, '+2 if result' adds 2 clocks when the instruction writes a result, and '*' marks 1 more clock when the hub access crosses a hub long."
 
 unnamed_encodings:
-  note: "Two instruction slots in the encoding list have no mnemonic; the list shows <empty> in place of the name. Both take a D operand and an S operand, each of which may be a literal (the L and I bits). What these words do when executed is not documented."
+  note: "Two instruction slots in the encoding list have no mnemonic; the list shows <empty> in place of the name. Both take a D operand and an S operand, each of which may be a literal (the L and I bits). No instruction name assembles to them, and programs do not use them."
   slots:
     - bits: "EEEE 1011110 1LI DDDDDDDDD SSSSSSSSS"
       operands: "{#}D,{#}S"

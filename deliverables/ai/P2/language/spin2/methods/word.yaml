@@ -30,11 +30,11 @@ examples:
         WORD samples[1024]  ' 1024-word array
     description: "Declare word array in VAR section"
   - code: |
-      ' Write word to hub memory
-      WORD[$2000] := $1234
-      
-      ' Read word from hub memory  
-      value := WORD[$2000]
+      ' Write word to hub memory (@samples is a VAR array of your own)
+      WORD[@samples][3] := $1234     ' the index counts words (byte address @samples + 6)
+
+      ' Read word from hub memory
+      value := WORD[@samples][3]
     description: "Direct hub memory word access"
   - code: |
       ' Process word sequence
@@ -46,11 +46,12 @@ notes:
   - "Arrays are zero-indexed"
   - "Each array index represents 2 bytes in memory"
   - "Can use @ operator to get address of word variable"
+  - "Inline WORD() values must be constants (PNut-TS rejects a variable)"
 related:
-  - BYTE
-  - LONG
-  - WORDFILL
-  - WORDMOVE
+  - language/spin2/methods/byte.yaml
+  - language/spin2/methods/long.yaml
+  - language/spin2/methods/wordfill.yaml
+  - language/spin2/methods/wordmove.yaml
 see_also:
   - "Data types"
   - "Memory organization"

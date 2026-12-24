@@ -9,27 +9,22 @@ aliases:
 # Part Number: P2-EC32MB
 # Revision: Rev B
 # Source Document: P2-EC32MB Edge Module Rev B Guide v2.0 (May 23, 2022)
-# YAML Corrected: 2025-01-08 - Fixed memory specs, dimensions, pin mappings, added performance data
 
 # =============================================================================
 # IDENTIFICATION
 # =============================================================================
 hardware_type: "edge_module"
 part_number: "P2-EC32MB"
-# NOTE: this module has no second Parallax SKU. The guide names it "#P2-EC32MB"
-# throughout. #64000-ES is a
-# DIFFERENT product -- the limited-edition P2-ES Eval Board.
+# #64000-ES is a DIFFERENT product -- the limited-edition P2-ES Eval Board.
 # Source: P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, title and Features, p.1; P2-ES Eval HyperRAM/Flash Add-on (#64004-ES) 1.0 11/5/2019, p.1.
 p2kb_key: "p2kbHwEdge32mbModule"
 manufacturer: "Parallax Inc."
 module_revision: "Rev B"
-document_version: "v2.0"
-document_date: "2022-05-23"
 status: "active_production"
 board_revisions:
   source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Revision History, p.13; Features, p.1"
   rev_b:
-    applies_to: "The figures in this file are the guide's v2.0 figures for Rev B hardware, including the Recommended and Absolute Maximum Ratings (VIN 5 V recommended, 16 V maximum; I/O pins and RESn 3.3 V recommended, 3.6 V maximum)."
+    applies_to: "The figures in this file are for Rev B hardware, including the ratings (VIN 5 V recommended, 16 V maximum; I/O pins and RESn 3.3 V recommended, 3.6 V maximum)."
     changes_from_the_earlier_hardware:
       - "On-board switching power supplies changed (supply issues)"
       - "On-board switching power supplies maximum output current ratings increased from 2 A to 3 A"
@@ -37,8 +32,8 @@ board_revisions:
       - "Layer count increased from 4 layers to 6 layers"
       - "Additional thermal PCB layer for improved thermal performance"
   earlier_hardware:
-    applies_to: "Hardware before Rev B (guide versions 1.0 and 1.1)"
-    rating_note: "The guide's Revision History lists no change to the input-voltage rating and states no separate rating for the earlier hardware, so the Rev B VIN figures are not asserted for it."
+    applies_to: "Hardware before Rev B: 2 A switching supplies at 2.5 MHz, 4 layers"
+    rating_note: "The VIN figures in this file are for Rev B. On earlier hardware, supply the recommended 5 V."
 
 # =============================================================================
 # BASIC INFORMATION
@@ -58,20 +53,17 @@ basic_info:
 # KEY SPECIFICATIONS
 # =============================================================================
 specifications:
-  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications and Features, p.2; 5. Flash Memory, p.5; 13. SRAM Memory, p.8; Recommended and Absolute Maximum Ratings, p.12; chip_marking_note: 1. Propeller 2 P2X8C4M64P, p.3"
+  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Key Specifications and Features, p.2; 5. Flash Memory, p.5; 13. SRAM Memory, p.8; Edge Connector Pin Assignments, p.10; Recommended and Absolute Maximum Ratings, p.12; chip_marking_note: 1. Propeller 2 P2X8C4M64P, p.3; clock_declaration: 4. TXCO Oscillator, p.4, and Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.58"
   propeller_chip: "P2X8C4M64P (8 cogs, 512 KB shared hub RAM, 64 smart pins)"
   chip_marking_note: >-
     A limited number of P2 Rev C chips carry the extended part number
-    P2X8C4M64PES instead of P2X8C4M64P. The guide states the two are identical
-    other than the part marking.
+    P2X8C4M64PES instead of P2X8C4M64P. The two are identical other than the
+    part marking.
   oscillator: "TCXO 20 MHz +/-0.5 PPM (high-precision temperature-compensated crystal oscillator)"
-  crystal_load_capacitance: "9 pF, internal to the P2's on-chip crystal oscillator"
+  clock_declaration: "The clock source is a 20 MHz oscillator, not a bare crystal: _xinfreq = 20_000_000 with _clkfreq selects XI-input-plus-PLL mode."
   clock:
     recommended_maximum: "180 MHz"
-    overclocking: >-
-      Feature list: "Overclocking possible beyond 300 MHz". The Overclocking
-      section adds that the nominal maximum is 180 MHz "though many early users
-      have been running the Propeller 2 overclocked at up to 320 MHz".
+    overclocking: "Possible beyond 300 MHz; the nominal maximum is 180 MHz."
   memory:
     non_volatile: "16 MB (128 Mb) SPI Flash"
     flash_part: "W25Q128JVSIM"
@@ -80,15 +72,14 @@ specifications:
     psram_organization: >-
       Four 8 MB (64 Mb) PSRAM chips, each addressable simultaneously over a 4-bit
       SPI bus up to 133 MHz. The user decides how to manage memory and bus size,
-      up to 1x 32 MB addressed over a 16-bit bus, with burst transfer speeds
-      > 300 MB/s. The feature list states the same arrangement as "4x4-bit blocks,
-      and accessible up to 1x16-bit with typical burst speeds of 308 MB/s".
+      up to 1x 32 MB addressed over a 16-bit bus, with typical burst speeds of
+      308 MB/s.
   smart_io_pins: >-
-    46 accessible at the edge connector, 40 fully free, grouped in 8 sets of
-    8 I/Os; a further 18 Smart I/O pins are dedicated to the on-board RAM.
+    46 accessible at the edge connector (P0-P39 and P58-P63), 40 of them fully
+    free (P0-P39). The other 18 (P40-P57) are dedicated to the on-board RAM.
   io_logic_voltage: "3.3 V"
   power:
-    input_voltage: "5-16 VDC, with reverse-polarity protection (Rev B)"
+    input_voltage: "On a Parallax carrier (#64019, #64020, #64029), feed the DC jack 5 VDC, 5.5 V maximum. On a carrier of your own: 5-16 VDC at the VIN pads, with reverse-polarity protection (Rev B)."
     input_current: "100 mA recommended minimum; 500-1000 mA typical"
     vdd_supply: "1.8 V up to 3 A, 750 kHz nominal switching frequency (switching buck regulator for the P2 core)"
     io_preregulator: "an additional 3 A switcher supplies conditioned voltage to the 3.3 V VIO LDO regulators (3.8 V rail)"
@@ -103,7 +94,7 @@ specifications:
   operating_temperature: "-40 to +85 C (-40 to +185 F)"
   pcb: "1.45 in x 2.04 in (37 mm x 51.7 mm); 6-layer with an integrated thermal plane"
   ratings:
-    vin: "5 V recommended, 16 V maximum (Rev B)"
+    vin: "5 V recommended, 16 V maximum (Rev B). On a Parallax carrier (#64019, #64020, #64029), feed the DC jack 5 VDC, 5.5 V maximum."
     any_io_pin_p0_p63: "3.3 V recommended, 3.6 V maximum"
     resn: "3.3 V recommended, 3.6 V maximum"
 
@@ -113,16 +104,18 @@ specifications:
 pin_mapping:
   source: >-
     P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; 32 MB RAM Smart I/O pins, p.11; Other Pins, p.11; 12. microSD card socket, p.7; 3. LDO regulators for I/O Pin Voltage, p.4.
+    Vxx is an output, not to be joined; carrier supply limit: P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 2. Power Jack, p.4, 6. I/O Pin Accessory Headers, p.5, and VIO 3.3V Power and Ground (GND) access, p.6; P2 Edge Module Breadboard (#64020) v1.2 01/07/2021, Key Specifications, p.2; P2 Edge Breakout Board (#64029) v1.0 03/01/2023, 2. Power Jack, p.4.
     boot_pin_direction_note: Parallax Propeller 2 ROM Booter v33_01j, CON block (spi_cs, spi_ck, spi_di, spi_do pin definitions with their sd_ aliases) and Try to load from SPI memory (try_spi).
   summary: >-
-    "Smart I/O pins P0-P39 are fully free; P40-P57 are routed to on-module 32 MB
-    RAM, P58-P63 are routed to peripheral circuits and/or have special functions
-    related to Propeller 2 boot sequence options."
+    Smart I/O pins P0-P39 are fully free; P40-P57 are routed to on-module 32 MB
+    RAM; P58-P63 are routed to peripheral circuits and/or have special functions
+    related to Propeller 2 boot sequence options.
   free_pins: "P0-P39"
   io_group_electrical: >-
-    Every accessible group carries the same description: "Smart I/O pins, 3.3 V
-    logic level, source or sink 30 mA per I/O pin. On-board LDO regulator supplies
-    300 mA total, shared by this I/O pin group and edge connector pin Vxx."
+    Every accessible group: 3.3 V logic level, source or sink 30 mA per I/O pin.
+    One on-board LDO regulator supplies 300 mA total, shared by the 8-pin group
+    and its edge connector pin Vxx. Vxx is an output: never apply a voltage to it,
+    and never join two of them.
   io_groups:
     - {pins: "P0-P7",   vio_edge_pin: "V00"}
     - {pins: "P8-P15",  vio_edge_pin: "V08"}
@@ -173,57 +166,47 @@ pin_mapping:
       sensitive to objects moving close to the P38/P39 edge-connector pins; the
       buffer isolates the LEDs so they do not influence the I/O signals. Drive the
       pins high or low to control the LEDs deterministically.
-    do_not_copy_the_guides_wording: >-
-      The guide adds a third option: those pins "could be driven high or low, or
-      have I/O pin pull-ups activated, to control the LEDs without the
-      high-impedance behaviour". The second alternative does not exist on this
-      part -- the P2 has NO pull-up resistor to enable. A line is held weakly
-      high or low by DRIVING weakly in that direction with DIR high; the %M..M
-      drive ladder and the DIR/OUT rule that governs it are stated once in
-      architecture/pin-drive-configuration.yaml (idioms.weak_high /
-      idioms.weak_low, and drive_ladder.no_other_rungs).
+    weak_hold: >-
+      The P2 has no pull-up to switch on for these pins. To hold one weakly high
+      or low, drive it weakly in that direction with DIR high
+      (architecture/pin-drive-configuration.yaml, idioms.weak_high and
+      idioms.weak_low).
     disable: "the DIP switch marked LED removes power from both LEDs"
-    source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 7. LED Buffer and 8. LEDs P38 and P39, pp.6-7. The guide's own wording of the weak-drive alternative is not carried (it names a pull-up that does not exist on this part)"
+    source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 7. LED Buffer and 8. LEDs P38 and P39, pp.6-7; weak_hold: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend, HHH / LLL Drive table), p.24, in place of the guide's 'I/O pin pull-ups activated'"
   other_pins:
     RESn: >-
       Internally pulled up to 3.3 V with a 10K resistor. The Propeller chip resets
       when RESn is driven low; all cogs are disabled and I/O pins float. The
       Propeller restarts 3 ms after RESn transitions from low to high.
     VIN: >-
-      "5-16 VIN" power input pads. Connect BOTH edge connector pads to a good
-      quality supply in the range 5-16 VDC. The supply voltage MUST NOT exceed
-      16 V. Recommended minimum supply current 100 mA, up to 3 A depending on
-      customer code and circuit.
+      On a Parallax carrier (#64019, #64020, #64029), feed the DC jack 5 VDC, 5.5 V
+      maximum. On a carrier of your own: these are the "5-16 VIN" power input pads.
+      Connect BOTH edge connector pads to a good quality supply in the range
+      5-16 VDC. The supply voltage MUST NOT exceed 16 V. Recommended minimum
+      supply current 100 mA, up to 3 A depending on customer code and circuit.
     GND: "common signal and supply voltage ground; connect all edge connector GND pads to a solid ground plane"
-    NC: "Not Connected, reserved for future use; the guide recommends 'Do Not Connect' in customer designs"
+    NC: "Not Connected, reserved for future use; do not connect in customer designs"
 
 # =============================================================================
 # BOOT MODE SELECTION
 # =============================================================================
 boot_modes:
-  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 6. Mode Selection Switch Bank, pp.5-6"
+  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 6. Mode Selection Switch Bank, pp.5-6; SD card step after a failed flash boot: Parallax Propeller 2 ROM Booter v33_01j, Try to load from SPI memory (the pull-up check on spi_ck after SPI failed); FLASH switch on P61 and the P60 pull-up in the card: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Boot Up (Boot Pattern table), p.11"
   switch_bank: >-
     Four DIP switches control LED power and boot-mode selection. They are not set
     to any particular state on a new module, although all four are usually OFF.
   led_switch: "controls power to the two on-board LEDs on P38/P39: ON enables, OFF disables"
-  boot_switches: "FLASH, P59 up-triangle, P59 down-triangle"
-  p59_note: >-
-    Both triangle switches connect to P2 I/O pin P59 -- one through a pull-up to
-    3.3 V, the other through a pull-down to GND. Other documentation refers to
-    them as "P59 up" and "P59 down". To avoid inconsistent behavior, switch only
-    ONE of the two ON.
+  boot_switches: "FLASH (pull-up on P61), P59 up-triangle (pull-up on P59), P59 down-triangle (pull-down on P59)"
+  p59_note: "Switch only ONE of the two triangle switches ON: both ON gives inconsistent behavior."
+  p60_note: "No switch sets P60: the pull-up that selects SD card boot is built into the microSD card, so a fitted card is what selects it."
   table:
-    - {flash: "OFF",       p59_up: "OFF", p59_down: "OFF", behavior: "Serial window of 60 seconds, default. (When SD card is NOT inserted)"}
-    - {flash: "ON or OFF", p59_up: "ON",  p59_down: "OFF", behavior: "Serial window of 60 seconds, overrides SPI Flash and SD card."}
-    - {flash: "ON",        p59_up: "OFF", p59_down: "OFF", behavior: "Serial window of 100 ms, then SPI flash. If SPI flash fails then serial window of 60 seconds."}
-    - {flash: "ON",        p59_up: "OFF", p59_down: "ON",  behavior: "SPI flash only (fast boot), no serial window. If SPI flash fails then shutdown."}
-    - {flash: "OFF",       p59_up: "OFF", p59_down: "OFF", behavior: "SD card with serial window on failure. If SD card fails then serial window of 60 seconds."}
-    - {flash: "OFF",       p59_up: "OFF", p59_down: "ON",  behavior: "SD card only, no serial window. If SD card fails then shutdown."}
-  table_note: >-
-    Rows 1 and 5 carry the SAME switch setting (all three OFF). The source
-    disambiguates them by card presence: row 1 is annotated "(When SD card is NOT
-    inserted)". With a card present the same setting boots the SD card and falls
-    back to a serial window. This is the source's own wording, not a reconciliation.
+    - {flash: "OFF",       p59_up: "OFF", p59_down: "OFF", sd_card: "not fitted", behavior: "Serial window of 60 seconds."}
+    - {flash: "OFF",       p59_up: "OFF", p59_down: "OFF", sd_card: "fitted",     behavior: "SD card. If the card boot fails, serial window of 60 seconds."}
+    - {flash: "ON or OFF", p59_up: "ON",  p59_down: "OFF", sd_card: "either",     behavior: "Serial window of 60 seconds, overrides SPI flash and SD card."}
+    - {flash: "ON",        p59_up: "OFF", p59_down: "OFF", sd_card: "either",     behavior: "Serial window of 100 ms, then SPI flash. If SPI flash fails: with a card fitted, SD card; without one, or if the card boot fails too, serial window of 60 seconds."}
+    - {flash: "ON",        p59_up: "OFF", p59_down: "ON",  sd_card: "either",     behavior: "SPI flash (fast boot), no serial window. If SPI flash fails: with a card fitted, SD card; without one, or if the card boot fails too, shutdown."}
+    - {flash: "OFF",       p59_up: "OFF", p59_down: "ON",  sd_card: "fitted",     behavior: "SD card only, no serial window. If the card boot fails, shutdown."}
+    - {flash: "OFF",       p59_up: "OFF", p59_down: "ON",  sd_card: "not fitted", behavior: "Shutdown at once: no serial window and no boot memory."}
   printed_reference: "the correct DIP-switch settings for microSD boot are also printed on the back of the Edge module"
 
 # =============================================================================
@@ -236,24 +219,23 @@ limitations:
     - "P40-P57 are routed to the on-module 32 MB RAM and are not available as user I/O."
     - "P58-P63 are routed to peripheral circuits and/or carry Propeller 2 boot-sequence functions."
     - "P24-P31: avoid high-speed digital functions where multiple pins switch simultaneously at near the system clock frequency."
-    - "Supply voltage MUST NOT exceed 16 V."
+    - "Supply voltage MUST NOT exceed 16 V at the module's VIN pads, or 5.5 V at the DC jack of a Parallax carrier."
     - "A microSD card is not included with the module."
 
 # =============================================================================
 # DEVELOPMENT WORKFLOW
 # =============================================================================
 development_workflow:
-  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, carrier options, p.1; 11. Edge connector + socket part numbers, p.7; 12. microSD card socket (microSD boot switch settings), p.7; Other Pins (VIN pads), and Programming Software, p.11"
+  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, carrier options, p.1, and for the #64029 the P2 Edge Breakout Board (#64029) v1.0 03/01/2023, p.1; 11. Edge connector + socket part numbers, p.7; 12. microSD card socket (microSD boot switch settings), p.7; Other Pins (VIN pads), and Programming Software, p.11"
   steps:
-    - "Fit the module into the card-edge socket of a P2 Edge Module Breadboard, a P2 Edge Mini Breakout Board, or a P2 Edge 80-pin Adapter Kit. For product integration, use one of the card-edge sockets #450-00308 / #450-00309 / #450-00310."
-    - "Connect both edge-connector VIN pads to a 5-16 VDC supply; recommended minimum supply current 100 mA."
+    - "Fit the module into the card-edge socket of a P2 Edge Breakout Board (#64029), a P2 Edge Module Breadboard, a P2 Edge Mini Breakout Board, or a P2 Edge 80-pin Adapter Kit. For product integration, use one of the card-edge sockets #450-00308 / #450-00309 / #450-00310."
+    - "On a Parallax carrier (#64019, #64020, #64029), feed the DC jack 5 VDC, 5.5 V maximum. On a carrier of your own, connect both VIN pads to a 5-16 VDC supply; recommended minimum supply current 100 mA."
     - "Program over serial on P62 (Prop-Plug RX / P2 TX) and P63 (Prop-Plug TX / P2 RX), up to 2 Mbaud; the module is compatible with the Parallax PropPlug #32201."
     - "Set the mode-selection DIP switches for the desired boot source (see boot_modes); the microSD-boot settings are also printed on the back of the module."
     - "Propeller Tool is the recommended tool for programming in SPIN and PASM; other languages (C, BASIC, Forth) are possible using third-party tools."
   psram_driver_note: >-
-    The product guide neither ships nor describes a PSRAM driver. Using the
-    on-module PSRAM requires a community driver; see resources.obex in this
-    file for the OBEX object that carries one.
+    Using the on-module PSRAM needs a driver in your program; resources.obex
+    names an OBEX object that carries one.
 
 # =============================================================================
 # PROTOCOL CONSTRAINTS
@@ -263,9 +245,9 @@ protocol_constraints:
     # The PSRAM chip's limits; the driver's API and settings are the driver's own to document
     chip_max_clock_mhz: 133
     chip_alternate_clock_mhz: 84
-    source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 13. SRAM Memory, p.8 (133 MHz and the 133/84 MHz part rating)"
+    source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, 13. SRAM Memory, p.8 (133 MHz and the 133/84 MHz part rating); max_cs_low_us and cs_low_note: a code comment in a community driver, psram16drv.spin2 and psram.spin2 of MegaYume (OBEX 4162, Roger Loh), not the PSRAM maker's datasheet"
     max_cs_low_us: 8
-    cs_low_note: "Maximum CS (CE#) low time of 8us, as stated by the MegaYume PSRAM driver (OBEX 4162)"
+    cs_low_note: "Keep CE# (P57) low for less than 8 us per burst, command and address overhead included."
 
   serial:
     max_baud: 2000000
@@ -286,13 +268,7 @@ resources:
       - "psram16drv.spin2"
     note: "The driver's API, settings and error codes are documented by the OBEX object itself."
 
-  documentation:
-    primary:
-      title: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022 (Rev B), pp.1-13"
-
-  references:
-    - "AP Memory APS6404L PSRAM Datasheet"
-    - "Winbond W25Q128JV Flash Datasheet"
+  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022 (Rev B), pp.1-13"
 
   edge_connectors:
     - part: "450-00308"
@@ -306,22 +282,21 @@ resources:
 # CARRIER BOARD COMPATIBILITY
 # =============================================================================
 compatibility:
+  source: "P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Features, p.1, and Edge Connector Pin Assignments, p.10 (46 I/O pins at the edge connector; P40-P57 routed to the on-module RAM); P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1 (P0-P31 and P56-P63 at pin headers)"
+  psram_pins_on_any_carrier: "P40-P57 do not reach the edge connector of this module, so a carrier's P40-P57 header positions are not connected to the P2. Do not assign an add-on board or a signal to them."
   carriers:
     - part: "64029"
       name: "P2 Edge Standard Breakout"
-      pin_access: "All 64 pins accessible"
+      pin_access: "P0-P39 and P58-P63"
       form_factor: "Standard development"
-      psram_note: "PSRAM pins (P40-P57) exposed at headers but dedicated to PSRAM"
     - part: "64019"
       name: "P2 Edge Mini Breakout"
-      pin_access: "P0-P31 and P56-P63 accessible (40 pins); P32-P55 reach no header but may be picked up with jumper wires on the bottom side of the PCB"
+      pin_access: "P0-P31 and P58-P63 at headers; P32-P39 may be picked up with jumper wires on the bottom side of the PCB"
       form_factor: "Compact development"
-      psram_note: "Of the PSRAM pins P40-P57, only P56/P57 (PSRAM CLK/CE) reach this carrier's headers -- P40-P55 do not. P0-P31 is what remains fully free."
     - part: "64020"
       name: "P2 Edge Module Breadboard"
-      pin_access: "All 64 pins + prototyping area"
+      pin_access: "P0-P39 and P58-P63, plus prototyping area"
       form_factor: "Educational/prototype"
-      psram_note: "Full access to all pins including PSRAM"
 
 # =============================================================================
 # USE CASES AND APPLICATIONS
@@ -360,11 +335,11 @@ advantages:
   - "32MB PSRAM - 64x Hub RAM capacity"
   - "16-bit parallel interface for high bandwidth (>300 MB/s)"
   - "Same physical form factor as standard P2-EC module"
-  - "Fits the P2 Edge Module Breadboard, the P2 Edge Mini Breakout Board and the P2 Edge 80-pin Adapter Kit"
+  - "Fits the P2 Edge Breakout Board (#64029), the P2 Edge Module Breadboard, the P2 Edge Mini Breakout Board and the P2 Edge 80-pin Adapter Kit"
   - "16MB Flash for large programs and data"
   - "High-precision TCXO (+/- 0.5 PPM)"
   - "6-layer PCB with thermal plane"
-  - "Wide input voltage range (5-16 VDC)"
+  - "Wide input voltage range (5-16 VDC) on a carrier of your own"
 
 programming:
   interface:

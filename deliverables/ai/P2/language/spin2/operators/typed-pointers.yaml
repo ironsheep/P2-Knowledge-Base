@@ -9,9 +9,6 @@ aliases:
   - re-entrant driver state
   - pointer to struct
 
-requires_version: "Spin2_v45"
-version_directive: "{Spin2_v45}"
-
 description: |
   Typed pointer declarations using ^BYTE, ^WORD, ^LONG, and ^structName syntax.
   Pointers are 32-bit values holding memory addresses with type information
@@ -19,10 +16,8 @@ description: |
   variable it points to.
   A pointer variable named alone is the variable it points to; `[ptr]` is the pointer
   itself.
-  REQUIRES: {Spin2_v45} or later version directive at the start of the source file.
-
-  Note: Basic pointer operations using @ (address-of) and BYTE[]/WORD[]/LONG[]
-  memory access are part of base Spin2 and do NOT require a version directive.
+  ^structName needs {Spin2_v45} or later before any code, because STRUCT does;
+  ^BYTE, ^WORD and ^LONG need no version directive.
 
 pointer_types:
   - type: "^BYTE"
@@ -181,6 +176,7 @@ common_patterns:
       pDest := 0                ' Null terminator
 
   structure_array: |
+    {Spin2_v45}
     CON
       STRUCT point(x, y)
     VAR
@@ -193,6 +189,7 @@ common_patterns:
         [ptr]++
 
   linked_list: |
+    {Spin2_v45}
     CON
       STRUCT node(nxt, data)       ' nxt holds the address of the next node (a plain long member)
     VAR
@@ -225,6 +222,7 @@ gotchas:
     rule: "When receiving ^structName from a method, use bracket notation on the receiver"
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks (pointer variables); CP-028"
     example: |
+      {Spin2_v45}
       OBJ
           sensor : "sensor_driver"
       CON
@@ -246,17 +244,16 @@ gotchas:
         [ptr] := ptrTable[0]      ' Point the typed pointer at the stored address
 
 notes:
-  - "REQUIRES {Spin2_v45} or later at start of source file"
-  - "Basic @ and BYTE[]/WORD[]/LONG[] are base Spin2 (no version needed)"
+  - "^structName needs {Spin2_v45} or later before any code; ^BYTE, ^WORD, ^LONG, @ and BYTE[]/WORD[]/LONG[] need no directive"
   - "A typed pointer steps by the size of the type it points to"
   - "Pointers themselves cannot be arrays: ^BYTE ptr[10] is invalid"
   - "Initialize pointers before use to avoid accessing invalid memory"
   - "[ptr]++ advances the POINTER; ptr++ increments the pointed-to variable"
   - "ptr += v modifies the pointed-to variable in place"
-  - "In PUB/PRI parameter and result lists every name is a long unless it carries ^BYTE, ^WORD, ^LONG or ^StructName, which makes that one name a pointer"
+  - "In PUB/PRI parameter and result lists every name is a long unless it carries ^BYTE, ^WORD, ^LONG or ^StructName, which makes that one name a pointer, or a STRUCT name, which makes it a structure of up to 15 longs passed by value"
   - "Use [pVar] := obj.method() bracket notation when receiving a struct pointer from a method, in any object"
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks (pointer variables)"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks (pointer variables); CP-084 (^BYTE, ^WORD and ^LONG with no version directive; the 15-long limit)"
 
 related:
   - language/spin2/methods/byte.yaml
@@ -272,4 +269,4 @@ related:
 see_also:
   - "^struct context as Family C for N identical shared buses (caller owns N state blocks): p2kbArchSharedBusReplication"
 
-oneliner: "Typed pointer declarations ^BYTE/^WORD/^LONG/^struct (requires Spin2_v45)"
+oneliner: "Typed pointer declarations ^BYTE/^WORD/^LONG/^structName (^structName needs Spin2_v45)"

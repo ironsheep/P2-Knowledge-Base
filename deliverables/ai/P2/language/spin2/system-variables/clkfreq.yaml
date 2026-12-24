@@ -4,46 +4,47 @@ data_type: long
 category: Clock Configuration
 
 description: |
-  Current system clock frequency in Hz. Maintained at fixed HUB address $00044.
-  
-  This variable is automatically initialized by the compiler based on _clkfreq
-  and related CON block constants. It reflects the actual operating frequency
-  and is used by timing functions (WAITMS, WAITUS) to calculate delays.
-  
-  CLKFREQ must accurately reflect the actual clock frequency for timing-dependent
-  code to work correctly. When changing clock configuration at runtime via HUBSET
-  or CLKSET, update CLKFREQ to match the new frequency.
+  Current system clock frequency in Hz, held at fixed HUB address $00044.
+
+  It starts at the compiled frequency (clkfreq_, from _clkfreq and related CON
+  constants) and is used by timing functions (WAITMS, WAITUS) to calculate delays.
+
+  CLKSET updates it together with the clock mode. A raw HUBSET does not: after
+  one, write CLKFREQ and CLKMODE to match, or use CLKSET instead.
 
 hub_address: "$00044"
 access: read_write
 
 initialization:
   description: |
-    Set automatically by compiler startup code based on _clkfreq constant.
-    If _clkfreq not specified, defaults based on clock source configuration.
+    The startup code stores the compiled clkfreq_ value. With no clock symbol, a
+    build without DEBUG runs on RCFAST (clkmode_ $0, clkfreq_ 20_000_000) and a
+    DEBUG build selects the 20 MHz crystal.
   defaults:
-    _rcfast: "~20_000_000 (approximate)"
-    _rcslow: "~20_000 (approximate)"
+    _rcfast: "20_000_000 (the oscillator itself runs 20 to 30 MHz)"
+    _rcslow: "20_000 (the oscillator itself runs 12 to 30 kHz)"
     crystal_only: "Crystal frequency (from _xtlfreq)"
     pll_mode: "Calculated PLL output frequency"
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (clkfreq_, clock-symbol defaults); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"
 
 usage_patterns:
   read_frequency:
     description: "Check current system clock"
     code: |
       PUB show_clock()
-        debug("Clock frequency: ", udec(clkfreq), " Hz")
-  
+        debug("Clock frequency: ", udec_(clkfreq), " Hz")
+
   timing_calculations:
     description: "Calculate timing values based on actual frequency"
     code: |
       PUB delay_microseconds(us) | ticks
-        ticks := clkfreq / 1_000_000 * us
+        ' for delays under 2^31 clocks, about 10.7 s at 200 MHz
+        ticks := muldiv64(clkfreq, us, 1_000_000)
         waitct(getct() + ticks)
-      
+
       PUB calculate_baud_divisor(baud) : divisor
         divisor := clkfreq / baud
-  
+
   frequency_verification:
     description: "Verify clock is within expected range"
     code: |
@@ -55,21 +56,20 @@ usage_patterns:
 examples:
   - description: "Read current frequency"
     code: "debug(udec(clkfreq))"
-  
+
   - description: "Calculate cycles for 1ms delay"
     code: "cycles := clkfreq / 1000"
-  
-  - description: "Update after manual clock change"
+
+  - description: "Change the clock at run time"
     code: |
-      hubset(new_mode)
-      clkfreq := 200_000_000  ' Update to match new PLL frequency
+      clkset(new_mode, 200_000_000)  ' sets the mode and updates clkmode and clkfreq
+                                     ' new_mode is a HUBSET value that gives 200 MHz
 
 notes:
-  - "Always reflects current operating frequency in Hz"
+  - "Holds the frequency set at start, by CLKSET or by a direct write"
   - "Hub address $00044 is fixed - can be accessed from PASM via RDLONG"
   - "Built-in WAITMS/WAITUS automatically use CLKFREQ"
   - "Must be updated manually if clock changed via raw HUBSET"
-  - "CLKSET method updates CLKFREQ automatically"
 
 anti_patterns:
   hardcoded_timing:
@@ -85,3 +85,5 @@ related:
   - language/spin2/methods/waitms.yaml
   - language/spin2/methods/waitus.yaml
   - architecture/clock_system.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (clkfreq_, clkfreq, CLKSET, clock-symbol defaults); Parallax Spin2 Interpreter v55 (CLKSET writes clkmode and clkfreq; HUBSET does not); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, AC Characteristics, p.48"

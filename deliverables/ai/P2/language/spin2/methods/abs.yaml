@@ -28,7 +28,7 @@ examples:
     description: "Error checking regardless of sign"
 notes:
   - "ABS($8000_0000) returns $8000_0000 due to two's complement"
-  - "No floating-point variant; use FABS() for floats"
+  - "In PUB/PRI code ABS is an integer operation; for float values use FABS()"
   - "Priority 2 operator (unary)"
 related:
   - "language/spin2/operators/op_sub.yaml"

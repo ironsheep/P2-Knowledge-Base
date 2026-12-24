@@ -3,18 +3,22 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0]
-    fp: "accf75ba8b89ad26"
-    compile: not-code
-    reason: "a DEBUG() call (or a bare formatter call) followed by an arrow and a gloss of the text it prints ('-> buffer = $45, $67, ...' / 'forces 8-bit display'); usage-plus-output notation, not a statement"
+    fp: "621d6c434cbb7bf6"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [flags]
   - at: examples[1]
-    fp: "a32688d56399dde4"
-    compile: not-code
-    reason: "a DEBUG() call (or a bare formatter call) followed by an arrow and a gloss of the text it prints ('-> buffer = $45, $67, ...' / 'forces 8-bit display'); usage-plus-output notation, not a statement"
+    fp: "e2f3c6c0ad003c38"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [flags]
   - at: examples[2]
-    fp: "85ec921b9242c646"
-    compile: not-code
-    reason: "a DEBUG() call (or a bare formatter call) followed by an arrow and a gloss of the text it prints ('-> buffer = $45, $67, ...' / 'forces 8-bit display'); usage-plus-output notation, not a statement"
+    fp: "7bf330de4cd5cc5c"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [mask]
   - at: examples[3]
-    fp: "f5aa371f1faa7204"
-    compile: not-code
-    reason: "a DEBUG() call (or a bare formatter call) followed by an arrow and a gloss of the text it prints ('-> buffer = $45, $67, ...' / 'forces 8-bit display'); usage-plus-output notation, not a statement"
+    fp: "97b99765e2196655"
+    compile: fragment
+    wrap: spin2-method
+    assumes: [value]

@@ -5,9 +5,12 @@ title: "Reading Button Input with INA Register"
 description: "Demonstrates how to read digital input from a button using the INA register and proper pin configuration"
 
 source_metadata:
-  source_document: "P2 Instructions v35 - Rev B/C Silicon, row DIRL; Parallax Propeller 2 Spin2 Language Documentation v55, Cog Registers (the example itself is illustrative, not a published listing)"
+  source_document: "P2 Instructions v35 - Rev B/C Silicon, row DIRL (the example itself is illustrative, not a published listing)"
   source_section: null
   source_page: null
+
+sources:
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, Cog Registers (INA, INB) and Pin Methods (PINREAD)"
 
 code_content:
   language: "spin2"
@@ -16,16 +19,14 @@ code_content:
     CON
       BUTTON = 16                   ' Button on P16
 
-    PUB read_button()
+    PUB read_button() | level
       ORG
         DIRL #BUTTON                ' Make button pin an input
       END
-      if INA.[BUTTON]               ' Read the input state
-        ' Button is pressed (high)
-        ' Add your code here
-      else
-        ' Button is not pressed (low)
-        ' Add your code here
+      repeat
+        level := INA.[BUTTON]       ' Read the input state: 1 = high, 0 = low
+        ' 1 means pressed if the button connects the pin to 3.3 V (pull-down resistor);
+        ' 0 means pressed if it connects the pin to ground (pull-up resistor)
   code_comments:
     - line_number: 2
       comment: "BUTTON = 16"
@@ -33,9 +34,9 @@ code_content:
     - line_number: 6
       comment: "DIRL #BUTTON"
       explanation: "Configure button pin as input (high impedance)"
-    - line_number: 8
-      comment: "if INA.[BUTTON]"
-      explanation: "Read the state of the button pin: INA.[BUTTON] selects bit BUTTON of the INA register (P0..P31)"
+    - line_number: 9
+      comment: "level := INA.[BUTTON]"
+      explanation: "Read the state of the button pin: INA.[BUTTON] selects bit BUTTON of the INA register (P0..P31). For P32..P63 use INB, or PINREAD(pin) for any pin"
 
 technical_analysis:
   instructions_used:
@@ -45,7 +46,6 @@ technical_analysis:
     - "Pin input configuration"
     - "Digital input reading"
     - "INA register usage"
-    - "Conditional logic based on input"
   programming_patterns:
     - "Input polling"
     - "Pin state testing"
@@ -57,7 +57,7 @@ application_context:
   hardware_requirements:
     - "P2 microcontroller"
     - "Button or switch connected to pin 16"
-    - "External pull-up or pull-down resistor as needed"
+    - "Pull-up or pull-down resistor, so the pin does not float while the button is open"
 
 cross_references:
   related_instructions:
@@ -66,10 +66,9 @@ cross_references:
     - "language/spin2/registers/ina.yaml"
     - "architecture/system-registers/dira-dirb-registers.yaml"
   related_examples:
-    - "smart-pins-001-basic-io"
-    - "smart-pins-003-multiple-inputs"
+    - "code-examples/smart-pins-001-basic-io.yaml"
   see_also:
-    - "INA register documentation"
-    - "P2 input handling"
+    - "language/spin2/methods/pinread.yaml"
+    - "language/spin2/concepts/basic-io.yaml"
   builds_upon:
-    - "smart-pins-001-basic-io"
+    - "code-examples/smart-pins-001-basic-io.yaml"

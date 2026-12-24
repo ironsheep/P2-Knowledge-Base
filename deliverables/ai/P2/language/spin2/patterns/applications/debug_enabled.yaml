@@ -1,117 +1,110 @@
 pattern_id: "debug_enabled"
 category: "domain_patterns"
-usage_frequency: "15.2%"
-file_count: 111
+description: |
+  A program with diagnostics built in from the start: DEBUG statements in groups that a mask
+  switches on and off for the bench, and an error log in hub RAM that also works in the release
+  build, where there are no DEBUG statements.
 
 selection_criteria:
   use_when:
-    - Developing complex systems requiring diagnostics
-    - Building production systems with maintenance needs
-    - Creating systems for educational/learning purposes
-    - Implementing field-serviceable devices
-    - Developing systems with remote monitoring
+    - "The program has several parts, and you want to watch one of them without the output of the rest"
+    - "The finished device must be able to say what went wrong after it leaves the bench"
   avoid_when:
-    - Simple single-function devices
-    - Memory/code space is extremely limited
-    - Security requires minimal attack surface
-    - Debug overhead affects critical timing
+    - "You only want to print a value once: put one debug() there, see language/spin2/debug-commands/debug-new-user-guide.yaml"
+    - "You want pass/fail tests of one object: use language/spin2/patterns/applications/test_harness.yaml"
 
-structural_signature:
-  debug_infrastructure:
-    - "Debug output channels (serial, display, LEDs)"
-    - "Runtime state monitoring"
-    - "Performance measurement capabilities"
-  diagnostic_features:
-    - "Self-test routines"
-    - "Error logging and reporting"
-    - "Component health monitoring"
-  development_aids:
-    - "Interactive command interfaces"
-    - "Memory/register inspection"
-    - "Trace and logging systems"
+which_tool:
+  - "Bench, text or graphs on the PC: DEBUG statements; compile with pnut-ts -d."
+  - "Fast or timing-critical code: store values in a hub array there, and print them later or from another cog."
+  - "In the field: the error log, read through the device's own link or shown on an LED."
 
 implementation_template: |
+  ' Complete program: watches four switches to ground and logs when all are closed at once.
+  ' It works with and without -d. Without -d, read the log through get_error().
   CON
-    DEBUG_LEVEL_OFF = 0
-    DEBUG_LEVEL_ERROR = 1
-    DEBUG_LEVEL_WARN = 2
-    DEBUG_LEVEL_INFO = 3
-    DEBUG_LEVEL_VERBOSE = 4
-    
-  OBJ
-    debug_out : "debug_terminal"
-    logger : "debug_logger"
-    monitor : "system_monitor"
-    
+    _clkfreq = 200_000_000
+    DBG_ERROR = 0                             ' debug groups: bit numbers in DEBUG_MASK
+    DBG_STATE = 1
+    DBG_TRACE = 2
+    DEBUG_MASK = 1 << DBG_ERROR | 1 << DBG_STATE      ' trace group off
+    INPUT_PINS = 8 addpins 3                  ' example: P8..P11, a closed switch reads 0
+    LOG_SIZE   = 32                           ' a power of two
+    #1, ERR_SELF_TEST, ERR_INPUT
+
   VAR
-    long debug_level
-    long debug_enabled
-    long error_count
-    long debug_buffer[256]
-    
-  PUB main()
-    setup_debug_system()
-    
-    ' Main application loop with debug integration
+    long error_count                          ' all errors since start
+    long log_ms[LOG_SIZE], log_code[LOG_SIZE], log_data[LOG_SIZE]
+
+  PUB main() | value, last_value
+    if not self_test()
+      record_error(ERR_SELF_TEST, 0)
+    last_value := -1
     repeat
-      ' Normal operation with debug checkpoints
-      if debug_enabled
-        debug_checkpoint(@"main_loop_start")
-        
-      perform_main_operations()
-      
-      if debug_enabled
-        monitor_system_health()
-        debug_checkpoint(@"main_loop_end")
-        
-  PUB debug_print(level, message) | timestamp
-    if debug_enabled and level <= debug_level
-      timestamp := getms()
-      debug_out.printf(@\"[%d] %s: %s\n", timestamp, level_name(level), message)
+      value := pinread(INPUT_PINS)
+      debug[DBG_TRACE](ubin(value))
+      if value <> last_value                  ' print changes, not every pass
+        debug[DBG_STATE]("input now ", ubin_(value))
+        if value == %0000
+          record_error(ERR_INPUT, value)
+        last_value := value
+      waitms(10)
 
-      ' Also log to persistent storage
-      if level <= DEBUG_LEVEL_WARN
-        logger.log_message(timestamp, level, message)
-        
-  PUB debug_checkpoint(checkpoint_name) | memory_free, cpu_usage
-    if debug_level >= DEBUG_LEVEL_VERBOSE
-      memory_free := get_free_memory()
-      cpu_usage := monitor.get_cpu_usage()
-      
-      ' STRING() takes constants only, so numbers are printed with DEBUG formatters
-      debug_print(DEBUG_LEVEL_VERBOSE, checkpoint_name)
-      debug("Memory free: ", udec(memory_free))
-      debug("CPU usage: ", udec(cpu_usage), "%")
-      
-  PUB debug_dump_state()
-    if debug_enabled
-      debug_print(DEBUG_LEVEL_INFO, @"=== SYSTEM STATE DUMP ===")
-      dump_variable_states()
-      dump_object_states()
-      dump_hardware_states()
-      debug_print(DEBUG_LEVEL_INFO, @"=== END STATE DUMP ===")
+  PUB get_error(age) : ok, code, data, time_ms | i
+    ' age 0 = the newest error, 1 = the one before it, and so on
+    if age +< (error_count <# LOG_SIZE)
+      i := (error_count - 1 - age) & (LOG_SIZE - 1)
+      return true, log_code[i], log_data[i], log_ms[i]
 
-  PUB self_test() : result
-    debug_print(DEBUG_LEVEL_INFO, @"Starting self-test sequence")
+  PRI record_error(code, data) | i
+    ' call it from one cog only; for several cogs, give each its own log or use a lock
+    i := error_count & (LOG_SIZE - 1)
+    log_ms[i] := getms()
+    log_code[i] := code
+    log_data[i] := data
+    error_count++
+    debug[DBG_ERROR]("error ", zstr_(error_name(code)), " data ", uhex_long_(data), " at ms ", udec_(log_ms[i]))
 
-    result := TRUE
+  PRI error_name(code) : p_text
+    case code
+      ERR_SELF_TEST: p_text := @"self-test"
+      ERR_INPUT:     p_text := @"input"
+      other:         p_text := @"unknown"
 
-    ' Test each subsystem
-    if not test_memory_system()
-      debug_print(DEBUG_LEVEL_ERROR, @"Memory system test FAILED")
-      result := FALSE
+  PRI self_test() : ok | x, y
+    ' test here what can be broken on this device; as an example, that each open input follows a
+    ' weak pull. Only for pins that nothing drives at start-up: here, all switches open
+    wrpin(INPUT_PINS, P_HIGH_15K | P_LOW_15K)
+    pinlow(INPUT_PINS)
+    waitms(1)
+    y := pinread(INPUT_PINS)
+    pinhigh(INPUT_PINS)                       ' stays on as the pull-up of the switches
+    waitms(1)
+    x := pinread(INPUT_PINS)
+    ok := x == %1111 and y == %0000           ' false: a pin is shorted, or a switch is closed
+    debug[DBG_STATE]("self-test ", ubin(x), ubin(y))
 
-    if not test_communication()
-      debug_print(DEBUG_LEVEL_ERROR, @"Communication test FAILED")
-      result := FALSE
+debug_build_costs:
+  rules:
+    - "A -d build takes the top 16 KB of hub RAM, P62 for output, P63, and LOCK[15]. Leave them free from the start, or the program will not run the same with DEBUG."
+    - "A cog waits while its DEBUG message is sent, so a debug() in a timed loop changes the timing."
+    - "Without -d every DEBUG statement disappears, with everything inside its parentheses."
+  source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (top 16 KB of hub RAM; text sent serially on P62 at 2 Mbaud; LOCK[15]; P63 holds the clock frequency; DEBUG statements are ignored when debug is not enabled)"
 
-    if not test_sensors()
-      debug_print(DEBUG_LEVEL_ERROR, @"Sensor test FAILED")
-      result := FALSE
+anti_patterns:
+  - "Calling a method that does real work inside debug() -- the work is not done in the release build. Call it first, then print the result."
+  - "Switching debug output with a run-time variable around every statement -- DEBUG_MASK removes the unwanted groups at compile time, code and all."
+  - "A debug() on every pass of a fast loop -- the port carries about 200 characters a millisecond at 2 Mbaud. Print changes, or every Nth pass."
+  - "An error log that stops when it is full -- keep the newest entries in a ring and count them all."
 
-    if result
-      debug_print(DEBUG_LEVEL_INFO, @"Self-test PASSED")
-    else
-      debug_print(DEBUG_LEVEL_ERROR, @"Self-test FAILED")
-      
-    return result
+related:
+  - language/spin2/debug-commands/debug-strategy-guide.yaml
+  - language/spin2/debug-commands/debug-new-user-guide.yaml
+  - language/spin2/debug-commands/debug-formatters-complete.yaml
+  - language/spin2/constants/debug-mask.yaml
+  - language/spin2/statements/debug.yaml
+  - language/spin2/patterns/applications/test_harness.yaml
+  - language/spin2/patterns/implementation/spin2_diagnostic_output.yaml
+  - language/spin2/patterns/implementation/spin2_error_handling.yaml
+  - architecture/pin-drive-configuration.yaml
+
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, DEBUG (DEBUG_MASK and DEBUG[bit], output formatters, 2 Mbaud 8-N-1: 10 bits a character), Pin Methods, GETMS; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Pin Modes (Pin Mode Legend, HHH / LLL drive table), p.24; EF-063 (a 15 kOhm drive with DIR high holds a pin, and a hard drive overpowers it)"

@@ -9,9 +9,8 @@ requires_version: "Spin2_v47"
 version_directive: "{Spin2_v47}"
 
 description: |
-  Constant for referring to the currently executing task. Used with TASKSTOP 
-  and TASKHALT to allow a task to stop or halt itself without needing to know 
-  its own task ID.
+  Built-in constant (-1) for TASKSTOP and TASKHALT: the current task. A task can
+  stop or halt itself without knowing its own task ID.
   REQUIRES: {Spin2_v47} or later version directive at start of source file.
 value: -1
 syntax: "TASKSTOP(THISTASK)"
@@ -30,7 +29,7 @@ examples:
       PRI background_task()
         repeat
           if wait_for_signal
-            TASKHALT(THISTASK)                 ' Pause until resumed
+            TASKHALT(THISTASK)                 ' Pause until another task calls TASKCONT
           do_work()
           TASKNEXT()
     description: "Self-halt to wait for external resume"
@@ -39,23 +38,28 @@ examples:
       PRI monitored_task()
         repeat
           if error_occurred
-            debug("Task ", udec(TASKID()), " stopping due to error")
+            debug("Task ", udec_(TASKID()), " stopping due to error")
             TASKSTOP(THISTASK)
           safe_operation()
           TASKNEXT()
     description: "Error handling with self-termination"
 notes:
-  - "REQUIRES {Spin2_v47} or later at start of source file"
-  - "Value is -1"
-  - "Used with TASKSTOP to permanently stop current task"
-  - "Used with TASKHALT to temporarily pause current task"
-  - "Allows task to control itself without knowing its ID"
-  - "Same numeric value as NEWTASK but different semantic context"
+  - "A task that halts itself switches to the next task at once; no TASKNEXT is needed"
+  - "TASKCONT takes a task number (0..31), so whoever resumes a self-halted task needs that number: get it from TASKID() or from the value TASKSPIN returned"
+  - "When no task remains, TASKSTOP(THISTASK) stops and frees the cog"
+  - "If every task is halted, the cog waits until an interrupt routine un-halts one: do not halt the only running task"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, TASKS v47 (TASKSTOP, TASKHALT, TASKCONT, TASKID, THISTASK)"
+sources:
+  - "Parallax Spin2 Interpreter v55 (tasknextw waits while no task is unhalted)"
+
 related:
-  - NEWTASK
-  - TASKSTOP
-  - TASKHALT
-  - TASKID
+  - language/spin2/constants/newtask.yaml
+  - language/spin2/methods/taskstop.yaml
+  - language/spin2/methods/taskhalt.yaml
+  - language/spin2/methods/taskcont.yaml
+  - language/spin2/methods/tasknext.yaml
+  - language/spin2/methods/taskid.yaml
 see_also:
   - "Task self-management"
   - "Task constants"

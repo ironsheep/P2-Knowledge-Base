@@ -25,7 +25,7 @@ blocks:
     wrap: spin2-method
     assumes: [data]
   - at: as_method_pointer.example
-    fp: "6af5feb7f7c5b6cf"
+    fp: "b86d9d7c2043b837"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.rx(0), serial.tx(1)]

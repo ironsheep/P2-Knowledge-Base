@@ -11,10 +11,10 @@ timing:
   type: variable
 description: >-
   Wait 2+D clock cycles if no WC/WZ/WCZ is specified. If WC/WZ/WCZ is specified,
-  wait 2+(D AND RND) clock cycles, a range-limited random number of clocks; the
-  flag(s) the effect names are cleared to 0 after completion (WC: C, WZ: Z, WCZ:
-  both -- a flag column applies only when its effect is given). While the cog is
-  stalled in a WAITx instruction, a pending interrupt does not branch.
+  wait 2+(D AND RND) clock cycles, a random number of clocks from 2 to at most 2+D
+  (D masks the random value, so a D such as #255 allows every count in the range);
+  the flag or flags the effect names are then 0 (WC: C, WZ: Z, WCZ: both). While
+  the cog is stalled in a WAITx instruction, a pending interrupt does not branch.
 flags_affected:
   C: Set to 0 only when WC or WCZ is specified
   Z: Set to 0 only when WZ or WCZ is specified
@@ -33,8 +33,10 @@ examples:
 - name: SPI Bit-Bang Timing
   description: Shift a byte out MSB first on a data pin, with a WAITX after each pin change
   code: |
-    ' Shift one byte out MSB first, with a WAITX after each pin change
+    ' Shift one byte out MSB first, with a WAITX after each pin change.
+    ' The byte is in data bits 7..0; the MOSI and SCK pins are already outputs.
     spi_write_byte
+            shl     data, #24        ' Move the byte up to bits 31..24
             mov     bit_count, #8
     .loop   rol     data, #1    wc   ' C = bit 31 of data, data rotated left by 1
             muxc    outa, mosi_mask  ' Copy C into the OUTA bits selected by mosi_mask
@@ -79,10 +81,6 @@ related_instructions:
 - POLLCT1
 - POLLCT2
 - POLLCT3
-notes:
-- Total wait is 2+D clock cycles
-- With WC/WZ/WCZ, the total wait is 2+(D AND RND) clock cycles
-- A pending interrupt does not branch while the cog is stalled in a WAITx instruction
 last_updated: '2026-02-27'
 category: Miscellaneous
 oneliner: Wait 2+D clock cycles, or 2+(D AND RND) with WC/WZ/WCZ

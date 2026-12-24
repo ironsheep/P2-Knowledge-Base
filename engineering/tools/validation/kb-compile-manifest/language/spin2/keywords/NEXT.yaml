@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: examples[0].code
-    fp: "86717ebf39f02f82"
+    fp: "f110a76e30b01d69"
     compile: fragment
     wrap: spin2-method
     assumes: [i]
@@ -13,7 +13,7 @@ blocks:
     wrap: spin2-method
     assumes: [i, process_odd()->1/1]
   - at: examples[2].code
-    fp: "ec166bab3fcc7f09"
+    fp: "14413f8662bd71f6"
     compile: fragment
     wrap: spin2-method
     assumes: [a, b, c, some_condition, other_condition, third_condition]

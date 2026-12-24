@@ -28,42 +28,36 @@ examples:
       {Spin2_v51}                              ' REQUIRED directive
       PUB main() | x, result
         x := 8.0
-        result := LOG2(x)                      ' result = 3.0 (2^3 = 8)
+        result := LOG2(x)                      ' result ≈ 3.0 (2^3 = 8)
     description: "Basic base-2 logarithm"
     
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
       PUB log_examples() | result
-        result := LOG2(1.0)                    ' result = 0.0 (2^0 = 1)
-        result := LOG2(2.0)                    ' result = 1.0 (2^1 = 2)
-        result := LOG2(4.0)                    ' result = 2.0 (2^2 = 4)
-        result := LOG2(0.5)                    ' result = -1.0 (2^-1 = 0.5)
+        result := LOG2(1.0)                    ' result ≈ 0.0 (2^0 = 1)
+        result := LOG2(2.0)                    ' result ≈ 1.0 (2^1 = 2)
+        result := LOG2(4.0)                    ' result ≈ 2.0 (2^2 = 4)
+        result := LOG2(0.5)                    ' result ≈ -1.0 (2^-1 = 0.5)
     description: "Common logarithm values"
     
   - code: |
       {Spin2_v51}                              ' REQUIRED directive
-      PUB bits_needed(max_value) : bits
-        ' Calculate minimum bits needed to represent a value
-        if max_value > 0.0
-          bits := TRUNC(LOG2(max_value)) + 1
-        else
-          bits := 1
-    description: "Calculate bits needed for a value"
-    
-  - code: |
-      {Spin2_v51}                              ' REQUIRED directive
-      PUB octave_from_freq(freq) : octave
-        ' Calculate musical octave from frequency (A4 = 440Hz)
-        octave := TRUNC(LOG2(freq / 440.0)) + 4
-    description: "Calculate musical octave from frequency"
+      PUB octaves_from_a4(freq) : octaves
+        ' freq is a float; the result is a float, negative below 440 Hz
+        octaves := LOG2(freq /. 440.0)
+    description: "Distance from A4 in octaves"
 
 notes:
   - "REQUIRES {Spin2_v51} or later at start of source file"
   - "Returns NaN if input is negative or zero"
   - "Uses hardware CORDIC QLOG instruction internally"
-  - "Input must be IEEE 754 single-precision float"
-  - "Result is IEEE 754 single-precision float"
+  - "The argument is read as a float: pass a float constant (8.0, not 8) or FLOAT(n)"
+  - "For the bit length of a positive integer use ENCOD x + 1, not LOG2"
+  - "Results are approximations: compare with a tolerance, not with =="
   - "Inverse of EXP2() function"
+
+sources:
+  - "operator, float arguments, version gate: Parallax Propeller 2 Spin2 Language Documentation v55, version history (v51), Operators (ENCOD) and Spin2 Version Selection; QLOG and NaN cases: Parallax Spin2 Interpreter v55 (2026.05.07), flog_; accuracy: EF-418"
 
 related:
   - language/spin2/methods/exp2.yaml

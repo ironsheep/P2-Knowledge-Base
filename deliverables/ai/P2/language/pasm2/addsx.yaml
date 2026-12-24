@@ -2,7 +2,7 @@ instruction: ADDSX
 syntax: ADDSX Dest, {#}Src {WC|WZ|WCZ}
 brief_description: Add signed, extended
 category: Math and Logic
-description: ADDSX sums the signed values of Dest and Src plus C together and stores the result into the Dest register. The ADDSX instruction is used to perform signed multi-long (extended) addition, such as 64-bit addition. If the WC or WCZ effect is specified, the C flag is set to the true sign of the result -- the sign of (D + S + C) at full precision (overflow-corrected) (C=1 if negative, C=0 if non-negative). Parallax's documents also describe C as set (1) if the result is negative (Result[31] = 1), or cleared (0) if positive. Use WC or WCZ on preceding ADD and ADDX instructions for proper final C flag. If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and the result of Dest + Src + C is zero, or it is cleared (0) if non-zero. Use WZ or WCZ on preceding ADD and ADDX instructions for proper final Z flag. To add signed multi-long values, use ADD (not ADDS) followed possibly by ADDX, and finally ADDSX as described in Adding Two Multi-Long Values.
+description: ADDSX sums the signed values of Dest and Src plus C together and stores the result into the Dest register. The ADDSX instruction is used to perform signed multi-long (extended) addition, such as 64-bit addition. If the WC or WCZ effect is specified, the C flag is set to the true sign of the result -- the sign of (D + S + C) at full precision (overflow-corrected) (C=1 if negative, C=0 if non-negative). ADDSX adds C, so the preceding ADD and ADDX instructions must write it with WC or WCZ. If the WZ or WCZ effect is specified, the Z flag is set (1) if Z was previously set and the result of Dest + Src + C is zero, or it is cleared (0) if non-zero. Use WZ or WCZ on preceding ADD and ADDX instructions for proper final Z flag. To add signed multi-long values, use ADD (not ADDS) followed possibly by ADDX, and finally ADDSX.
 sources:
   - "C flag sign: P2 Instructions v35 - Rev B/C Silicon, row 13 (ADDSX: C = correct sign of (D + S + C); Z = Z AND (result == 0)) and row 180 (TJV: C = correct sign from the last addition/subtraction)"
   - "C flag sign: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ADDSX encoding table (sign of (D+S+C)), p.34; PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF, p.148"
@@ -35,7 +35,7 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Add two signed extended values
 related:
-- ADD
-- ADDX
-- ADDS
-- SUBSX
+- language/pasm2/add.yaml
+- language/pasm2/addx.yaml
+- language/pasm2/adds.yaml
+- language/pasm2/subsx.yaml

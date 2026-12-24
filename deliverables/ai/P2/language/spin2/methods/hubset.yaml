@@ -13,24 +13,9 @@ returns:
   description: "No return value"
 examples:
   - code: |
-      ' Direct clock configuration: apply the compiled clock mode
-      HUBSET(clkmode_)
-    description: "Set clock mode directly"
-
-  - code: |
-      ' Safe PLL switching pattern (the sequence the compiler uses for the compiled clock mode)
-      PUB switch_to_pll()
-        ' Step 1: start the crystal/PLL but stay on RCFAST
-        hubset(clkmode_ & !%11)
-
-        ' Step 2: allow about 10 ms for the crystal/PLL to settle; RCFAST runs at
-        ' 20 MHz or a little more, so count 20_000_000 / 100 clocks (WAITMS scales by the clkfreq variable,
-        ' which need not equal the 20 MHz that RCFAST is running at)
-        waitct(getct() + 20_000_000 / 100)
-
-        ' Step 3: switch to the crystal/PLL
-        hubset(clkmode_)
-    description: "Safe clock switching to PLL with proper lock time; HUBSET does not update the clkmode / clkfreq variables (use CLKSET for that)"
+      ' Change the clock mode with CLKSET, not HUBSET: here, back to the compiled mode
+      CLKSET(clkmode_, clkfreq_)
+    description: "CLKSET switches through RCFAST, waits for the crystal or PLL, and updates clkmode and clkfreq; HUBSET does none of this"
 
   - code: |
       ' Reboot the chip
@@ -50,15 +35,24 @@ notes:
   - "Low-level hub configuration"
   - "Directly executes HUBSET instruction"
   - "Affects global chip configuration"
-  - "Use CLKSET for safe clock changes"
+  - "Use CLKSET for safe clock changes: a clock-mode HUBSET that leaves the PLL incorrectly, or switches to a crystal or PLL before it has settled, can glitch or hang the chip"
+  - "HUBSET does not update the clkmode or clkfreq variables, which WAITMS, WAITUS, GETMS and GETSEC use"
+  - "D[31:28] = %0011, %0101, %0110 and %0111 are unassigned: do not write them"
   - "Requires understanding of hub config bits"
   - "Can affect all cogs"
   - "Use with caution"
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Method-call clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
   underlying_pasm: "HUBSET"
-  underlying_pasm_timing: "2 clocks (fixed)"
+  underlying_pasm_timing: "2...9 clocks in cog or LUT execution"
+
+sources:
+  - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuration, Configuring the Clock Generator (the HUBSET operand table, the %SS table, settling), Seeding the Xoroshiro128** PRNG"
+  - "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (CLKSET safe transition; clkmode and clkfreq)"
+  - "Parallax Spin2 interpreter v55 (hubset_ runs hubset x only; clkset_)"
+  - "P2 Instructions v35 - Rev B/C Silicon, HUBSET row (2...9)"
+  - "execution_model: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), hub RAM slice access; P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 interpreter v55 (bytecode stream)"
 
 related:
   - language/spin2/methods/clkset.yaml

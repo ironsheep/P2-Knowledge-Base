@@ -18,7 +18,7 @@ blocks:
     fp: "2995aefebdc2576f"
     compile: program
   - at: performance_comparison.manual_loop
-    fp: "ca3edfc0b5a87c1c"
+    fp: "e57639c29e8bbad1"
     compile: fragment
     wrap: spin2-method
     assumes: [i, count, dest, value]

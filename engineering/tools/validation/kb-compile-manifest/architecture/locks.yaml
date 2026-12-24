@@ -17,7 +17,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [lock_num, got_lock]
   - at: instructions[1].operation
-    fp: "a64887120b592a7d"
+    fp: "e5b08d4e27330ff2"
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source (field layout / flag-effect description of the instruction; its facts were read against the silicon doc)"
   - at: instructions[1].usage_example
@@ -26,7 +26,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [lock_num, not_owner]
   - at: instructions[2].operation
-    fp: "0369281eb67aa3d8"
+    fp: "0bc2f076c65dc722"
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source (field layout / flag-effect description of the instruction; its facts were read against the silicon doc)"
   - at: instructions[2].usage_example
@@ -44,14 +44,14 @@ blocks:
     wrap: pasm2-dat
     assumes: [lock_num]
   - at: instructions[4].operation
-    fp: "0ac55951a3afc86e"
+    fp: "f7d9566ec88f25e8"
     compile: not-code
     reason: "operation / usage notation (pseudo-code with `:=`, `D[n:m]` fields and English), not Spin2 or PASM2 source (field layout / flag-effect description of the instruction; its facts were read against the silicon doc)"
   - at: instructions[4].usage_example
-    fp: "f11978a18d16573c"
+    fp: "93d79a6a386cd334"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [lock_num, lock_free]
+    assumes: [lock_num, owner, lock_free]
   - at: programming_patterns[0].code
     fp: "51ae83bdcd1a8719"
     compile: fragment
@@ -83,20 +83,20 @@ blocks:
     wrap: pasm2-dat
     assumes: [lock_num, LED_PIN=con]
   - at: common_applications[2].example
-    fp: "9bdb32a383b3cef7"
+    fp: "c2a8f6362266240e"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [lock_num, item, queue_tail]
+    assumes: [lock_num, item, tail, tail_addr]
   - at: common_applications[3].example
-    fp: "e32bb72e40600d22"
+    fp: "792d30af0fd38bf0"
     compile: fragment
     wrap: pasm2-dat
     assumes: [lock_num, do_initialization]
   - at: debugging_tips[0].code
-    fp: "d6b38e5d35adb85b"
+    fp: "b97a46ce5f676d34"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [lock_num]
+    assumes: [lock_num, owner]
   - at: debugging_tips[1].example
     fp: "733ba1ec7e270633"
     compile: not-code

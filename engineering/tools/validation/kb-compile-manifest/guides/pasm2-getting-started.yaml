@@ -3,10 +3,10 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: file_structure.minimal_program.example
-    fp: "e61ad3a44b8d6463"
+    fp: "873a69b0cd2173cf"
     compile: program
   - at: file_structure.clock_setup.manual_switch_example
-    fp: "f6652f13d081ef20"
+    fp: "a6125322c968ba25"
     compile: fragment
     wrap: pasm2-dat
   - at: instruction_format.basic_syntax.examples[0]
@@ -240,7 +240,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [counter]
   - at: common_patterns.subroutine.pattern
-    fp: "c961cae37f04d19e"
+    fp: "ec736309a37ce46a"
     compile: fragment
     wrap: pasm2-dat
   - at: common_patterns.conditional_execution.pattern
@@ -285,7 +285,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: string_handling.accessing_strings.pattern
-    fp: "dd1ea0040fa7700c"
+    fp: "d8da2f12f47e9eb2"
     compile: program
   - at: flag_behavior.flag_persistence.example
     fp: "0fecd258a6ff268a"
@@ -293,7 +293,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [x, y, a, b, result]
   - at: timing_considerations.clock_counting.example
-    fp: "d178d0e6c1a277a2"
+    fp: "bc606c1757d3a8a8"
     compile: fragment
     wrap: pasm2-dat
     assumes: [start_time, end_time]

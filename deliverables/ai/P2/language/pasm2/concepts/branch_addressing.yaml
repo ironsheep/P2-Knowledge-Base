@@ -12,7 +12,7 @@ addressing_modes:
     encoding: "20-bit immediate address with R = 1: PC += A, a signed 20-bit byte offset counted from the instruction after the branch"
     range: "±512 KB: a 20-bit signed byte offset"
     instructions: ["JMP", "CALL", "CALLA", "CALLB"]
-    calld: "CALLD PA/PB/PTRA/PTRB,#{\\}A has the same 20-bit A field (R = 1: PC += A). In hub execution the CALLD PA field is a byte offset (see offset_units calld wide_form). Not documented: the unit for CALLD PB, PTRA and PTRB, and in cog execution"
+    calld: "For CALLD PA/PB/PTRA/PTRB to a far label write the absolute form, #\\label, not #label (see offset_units calld wide_form)"
     examples:
       - "JMP #forward_label    ' Jump to label (relative)"
       - "CALL #subroutine      ' Call with relative address"
@@ -27,7 +27,6 @@ addressing_modes:
     examples:
       - "JMP #\\hub_routine      ' Jump to absolute hub address"
       - "CALL #\\$10000          ' Call absolute address"
-      - "JMP #cog_routine       ' Jump within cog (relative)"
     notes: "\\ forces absolute addressing. Crossing between cog and hub is always absolute and is forced by the assembler, so # alone is enough there; @label is the hub address of a label defined under ORG. In a Spin2 object, ## with a hub symbol (a DAT label outside ORG) resolves against $400, not the object's load address."
 
   register_indirect:
@@ -38,7 +37,12 @@ addressing_modes:
     examples:
       - "JMP vector             ' Jump to address in vector"
       - "CALL routine_ptr       ' Call through pointer"
-    notes: "The address comes from the register's contents"
+    notes: "The address is absolute: the low 20 bits of the register. In CALLPA, CALLPB, CALLD D,S and the conditional branches (DJNZ D,S and the rest of offset_units s_field_9_bit) a register S is an absolute address too"
+
+  register_relative:
+    syntax: "JMPREL {#}D"
+    encoding: "Cog and LUT execution: PC += D[19:0]; hub execution: PC += D[17:0] << 2"
+    notes: "D counts whole instructions. JMPREL is the only relative jump by a register value; #D jumps forward only"
 
   stack_return:
     syntax: "RET"
@@ -90,27 +94,27 @@ offset_units:
     field: "9-bit signed S, -256 to +255 instructions from the instruction after the branch"
     unit_in_cog: "whole instructions"
     unit_in_hub: "whole instructions, times four (the value is shifted left two bits before it is added to the program counter)"
+    crossing: "A #label here is always relative, so it cannot cross between cog and hub. To reach the other side use a register that holds the address, or the far-target forms in augmented_s_branch rule; for CALLD use CALLD PA/PB/PTRA/PTRB,#\\label"
   augmented_s_branch:
     syntax: "##label"
-    instructions: ["DJNZ", "TJZ"]
-    unit: "The ## form assembles an AUGS word plus the instruction, with an 18-bit count of whole instructions in S"
-    backward_djnz: "A backward DJNZ D,##label with a field of -303 ($3FED1), a target 303 longs back, lands on its label in hub execution. In cog execution it misses: the field is added to PC as a positive number and execution goes to hub at PC plus the field ($4_0004 with PC at $133)."
-    write_around: "A near #label (within -256 to +255 instructions) avoids the ##label form. A register holding the target address as S assembles with no AUGS word; that form has been assembled only and has not been run on the board."
-    controls: "A forward DJNZ D,##label one instruction ahead and a near backward DJNZ D,#label each landed on the label in cog and in hub execution."
-    other_s_branches: "Not documented: a backward ##label on any S-branch other than DJNZ. The others share the encoding and have not been run."
-    note: "The ## form assembles an 18-bit field for DJNZ and TJZ. Parallax's documents also give the ##Label form a 20-bit signed offset (-524288 to +524287)."
+    instructions: "The instructions of s_field_9_bit except CALLD"
+    unit: "PNut-TS assembles ##label as an AUGS word plus the instruction, with an 18-bit count of whole instructions in S"
+    rule: "In cog and LUT code give an S-branch a #label within its 9-bit range. For a farther target, branch around a JMP (see far_target): the inverse instruction (DJZ for DJNZ, TJNZ for TJZ) steps over the JMP, and an IF_ condition on the original branch goes on both lines. TJV has no inverse: branch to a nearby JMP #target that normal flow does not run into. For CALLPA and CALLPB a JMP does not work, because it pushes no return address: load PA or PB with MOV and use CALL, or give CALLPA or CALLPB a register that holds the address. In cog code a backward ##label does not reach its label: the count is taken as a positive number and execution goes to hub, at PC plus the count. In hub code a backward ##label lands on its label."
+    far_target: |
+      ' In place of DJNZ count, ##far_loop
+      DJZ  count, #.done        ' count reached 0: leave the loop
+      JMP  #far_loop
+      .done
   calld:
     d_s_form:
       syntax: "CALLD D,#label (9-bit S)"
       unit_in_cog: "whole instructions"
       unit_in_hub: "whole instructions, times four"
-      note: "CALLD PA,#label written without \\ to a label within the 9-bit range assembles to this D,S form; to a label beyond that range, in hub code, it assembles to the 20-bit relative form (see wide_form). The PA/PB/PTRA/PTRB form with R = 0 is written with #\\. Not documented: the form assembled for a far label in cog code."
+      note: "PNut-TS assembles CALLD PA,#label (no backslash) to a label within the 9-bit range as this form. To a label beyond that range it assembles the 20-bit relative form with R = 1 and the distance in instructions, in cog code and in hub code; PB, PTRA and PTRB likewise."
     wide_form:
-      syntax: "CALLD PA/PB/PTRA/PTRB,#label (20-bit A, R = 1)"
-      unit_in_hub: "bytes, for CALLD PA"
-      unit_elsewhere: "Not documented: the unit in cog execution, and for CALLD PB, PTRA and PTRB"
-      assembler_note: "pnut-ts encodes a far CALLD PA,#label with the distance in instructions, so the word does not land on its label in hub execution: for a target 1006 instructions back (field $FFFF_FC12) execution goes 1006 bytes back."
-      write_around: "A hand-encoded long holding the byte distance lands on its label: long $FE10_0000 | ((label - ($ + 4)) & $F_FFFF). It is the only write-around shown to land."
+      syntax: "CALLD PA/PB/PTRA/PTRB,#\\label (20-bit absolute address, R = 0)"
+      rule: "Do not use the far relative CALLD ...,#label (no backslash): PNut-TS puts an instruction count in its field, and in hub execution CALLD PA reads that field as bytes. Use CALLD PA/PB/PTRA/PTRB,#\\label (absolute) or the near CALLD D,#label (9-bit, whole instructions). In a Spin2 object the absolute form does not reach a hub label (see hub_symbols)."
+      hand_encoded: "For PA in hub code the long $FE10_0000 | ((label - ($ + 4)) & $F_FFFF) is a relative CALLD that lands on its label."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING (the 9-bit S branches step whole instructions, shifted left two bits in hub mode; the 20-bit immediate forms, R = 1 relative and R = 0 absolute) and the instruction-set summary (rel_imm9, rel_imm20, abs_imm20); P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JMP, CALL, CALLA, CALLB, CALLD and LOC A forms); the byte unit of the 20-bit relative forms, longs in cog and bytes in hub for LOC, instructions in cog and times four in hub for DJNZ/TJZ, and the 18-bit augmented field are read from the assembler's output (CP-031, pnut-ts v1.55.10); CALLD D,{#}S is listed with the whole-instruction S branches in the same section; CALLD PA,#label without \\ to a near label assembling to the D,S form: CP-036; to a far hub label assembling to the 20-bit relative form, a register S assembling with no AUGS, and the ## DJNZ field of -303 as a 303-long distance: CP-056; the 20-bit CALLD PA field read as a byte offset in hub execution, the far CALLD PA word's instruction-count field and the hand-encoded byte-offset long: P2 hardware verification, EF-106; backward DJNZ ## in cog and in hub, the forward ## and near controls: P2 hardware verification, EF-107; the ##Label form given as a 20-bit signed offset: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, DJZ / DJNZ, p.74, and the other S-branch entries"
 
 branch_types:
@@ -121,7 +125,7 @@ branch_types:
       - "JMP #\\label           ' Absolute jump"
       - "JMP register          ' Indirect jump"
       - "JMP #\\$400            ' Absolute jump to a fixed address"
-    timing: "JMP/CALL/RET taken: 4 clocks in cog or LUT execution, 13...20 in hub execution; DJNZ/TJZ-family branches: 2 clocks not taken, 4 taken in cog execution (2, or 13...20, in hub execution)"
+    timing: "See branch_optimization pipeline_effects"
 
   CALL:
     description: "Call with return address on stack"
@@ -147,8 +151,9 @@ branch_types:
     syntax: "CALLD return_reg, #label"
     operation: "return_reg = {C, Z, 10'b0, address of the next instruction}, then jump"
     examples:
-      - "CALLD link_reg, #function"
-      - "JMP link_reg           ' Return via jump"
+      - "CALLD link_reg, #function   ' function within -256 to +255 instructions"
+      - "CALLD PA, #\\function        ' any address; in a Spin2 object not a hub label (see hub_symbols); PA, PB, PTRA or PTRB only"
+      - "JMP link_reg           ' Return via jump; add WCZ to restore the caller's C and Z"
     return_location: "The return address is written to the D register, return_reg here"
 
   EXECF:
@@ -163,8 +168,8 @@ special_addressing:
   hub_execution:
     description: "Branches between cog and hub memory"
     rules:
-      - "JMP to $000-$3FF stays in cog or LUT execution"
-      - "JMP to $400 and above enters hub execution (the PC rolling from $3FF to $400 does not)"
+      - "A branch to $000-$3FF runs in cog or LUT RAM, from cog code or from hub code"
+      - "A branch to $400 and above enters hub execution (the PC rolling from $3FF to $400 does not)"
       - "Crossing between cog and hub is always absolute; the assembler forces it"
     examples:
       - "JMP #\\$400            ' Enter hub execution"
@@ -173,20 +178,20 @@ special_addressing:
 
   interrupt_vectors:
     description: "Hardware interrupt branch addresses"
-    registers: ["IJMP0", "IJMP1", "IJMP2", "IJMP3"]
+    registers: ["IJMP1", "IJMP2", "IJMP3"]
     setup: |
       MOV IJMP3, ##interrupt_handler
       SETINT3 #event
 
 branch_optimization:
   pipeline_effects:
-    - "Branch taken (JMP, CALL, RET, ...): 4 clocks in cog or LUT execution, 13...20 clocks in hub execution"
-    - "DJNZ/TJZ-family branches: 2 clocks when not taken"
-    - "Indirect branch (JMP register): same 4 / 13...20 clocks"
-    - "CALLA/CALLB: 5...12 clocks (cog execution); RETA/RETB: 11...18"
+    - "JMP, CALL, RET, CALLD, immediate or register: 4 clocks within cog and LUT RAM, 13...20 clocks within hub RAM"
+    - "The target decides the cost: a JMP, CALL, RET or CALLD to a hub address takes 13...20 clocks, from cog code or from hub code; JMP #\\ or CALLD from hub code to a cog address takes 4"
+    - "DJNZ, TJZ and the other conditional branches: 2 if not taken; if taken, 4 (cog/LUT) or 13...20 (hub-exec)"
+    - "CALLA/CALLB: 5...12 clocks within cog and LUT RAM, 14...32 within hub RAM; RETA/RETB: 11...18 within cog and LUT RAM, 20...40 within hub RAM (+1 clock for each if the stack long crosses a hub long boundary)"
 
   alignment:
-    - "Hub execution: branching to a hub address that is not long-aligned takes one additional clock"
+    - "Where hub-execution timing matters, put ALIGNL ahead of each hub routine so that its branch targets are long-aligned; a branch to a hub address that is not long-aligned can take one more clock"
 
 common_patterns:
   loop_control:
@@ -199,8 +204,10 @@ common_patterns:
 
   subroutine_call:
     code: |
-      CALL #subroutine
-      ' Continue after return
+      main_loop
+        CALL #subroutine
+        ' Continue after return
+        JMP #main_loop          ' keeps execution from running into the subroutine
       subroutine
         ' Function body
         RET
@@ -215,9 +222,9 @@ common_patterns:
   conditional_call:
     code: |
       CMP value, threshold WC
-      IF_C CALL #handle_low
+      IF_C CALL #handle_low      ' handle_low must end with RET WCZ, which restores the caller's C and Z
       IF_NC CALL #handle_high
-    description: "Conditional subroutine calls"
+    description: "Conditional subroutine calls. If handle_low returned with C clear, handle_high would run as well"
 
 debugging_considerations:
   return_stack:
@@ -226,21 +233,35 @@ debugging_considerations:
 
 best_practices:
   - Relative addressing is convenient for relocatable code, or code which can run from either cog RAM or hub RAM
-  - CALLA/CALLB push the return address onto a hub stack at PTRA++/PTRB++, so call depth is not limited to the 8-level hardware stack; CALL takes 4 clocks (cog), CALLA 5...12
+  - CALLA/CALLB push the return address onto a hub stack at PTRA++/PTRB++, so call depth is not limited to the 8-level hardware stack; within cog and LUT RAM CALL takes 4 clocks and CALLA 5...12
 
-hub_symbols: "In a Spin2 object, DAT hub addresses are relative to the object; PASM-only files use absolute addresses. See language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
+hub_symbols: "In a Spin2 object, hub-exec code must branch to hub labels with relative addressing (#label from hub code), because it is not located at the address it was assembled for: an absolute branch to a hub label (#\\label, or #label from cog code) does not reach it. From cog code there, branch through a register that holds the label's run-time address. In relative hub code, LOC PA,#data_label (or PB, PTRA, PTRB) gets the address of data. In a PASM-only file hub addresses are absolute and both forms work. See language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
 
 sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING; INSTRUCTION MODES, HUB EXECUTION; hardware stack depth (8 levels)"
   - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JMP, CALL, CALLA, CALLB, CALLD, RET, RETA, RETB, DJNZ, TJZ, LOC: encodings, timing)"
   - "Stack discard on a 9th push, and full 32-bit entries: EF-094 (real P2 silicon)"
+  - "hub_symbols: Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (Spin2+PASM programs: 'Hub-exec code must use relative addressing, since it is not located at its place of origin' and 'The LOC instruction can be used to get addresses of data assets within relative hub-exec code'; PASM-only programs: 'Hub-exec code may use absolute and relative addressing, since origin always matches hub address')"
   - "##label in a DAT block of a Spin2 object resolving against $400: EF-060 (real P2 silicon)"
   - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (RET {WC/WZ/WCZ}: C = K[31], Z = K[30], PC = K[19:0]; CALLA and CALLB rows: return address written to the hub long at PTRA++ or PTRB++; CALLD D,{#}S row: return address written to D)"
-  - "The ## form assembling an 18-bit field for DJNZ and TJZ: CP-031 (pnut-ts v1.55.10)"
+  - "The ## form assembling an 18-bit field: CP-031 (DJNZ and TJZ) and CP-056 (the 47 S-branch instructions)"
+  - "Far CALLD PA/PB/PTRA/PTRB,#label in cog code assembling to the 20-bit relative form with the distance in instructions: CP-064"
   - "P2 hardware verification, EF-106 (far CALLD PA,#label in hub: the field is read as a byte offset; compiler word $FE1F_FC12 lands 1006 bytes back; hand-encoded $FE1F_FFC0 lands on its label)"
-  - "P2 hardware verification, EF-107 (backward DJNZ x,##label, field $0003_FED1: misses in cog, landing in hub at PC plus the field; lands on its label in hub; forward ## and near controls passed)"
+  - "P2 hardware verification, EF-107 (backward DJNZ x,##label, field $0003_FED1: misses in cog, landing in hub at PC plus the field; lands on its label in hub; forward ## and near controls passed), EF-136 and EF-200 (the other 46 S-branches in cog: the same miss) and EF-137 and EF-201 (the other 46 in hub: land on the label)"
+  - "P2 hardware verification, EF-281 (LOC PA,#label in cog execution: the relative field counts longs)"
+  - "P2 hardware verification, EF-152 (JMP #\\ from hub to a cog or LUT target 4 clocks, hub to hub 13..20), EF-153 (CALLD from hub to a cog target 4), EF-313 (RET into hub from a cog routine called from hub code took 18 and 20, inside 13..20) and EF-198 (the extra clock for a target that is not long-aligned was not observed for JMP D, CALLA D and CALLB D)"
+  - "P2 Instructions v35 - Rev B/C Silicon, Sheet1 (JMPREL {#}D: for cogex PC += D[19:0], for hubex PC += D[17:0] << 2)"
+  - "s_field_9_bit crossing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING (an immediate S is a relative address; absolute addressing is forced when crossing between cog and hub domains)"
+  - "augmented_s_branch rule: P2 Instructions v35 - Rev B/C Silicon, Sheet1 (DJZ/DJNZ, TJZ/TJNZ and the other inverse pairs; TJV has no inverse row; CALLPA and CALLPB push {C, Z, 10'b0, PC[19:0]} onto the stack, JMP does not)"
+  - "Clocks of a conditional branch, not taken or taken: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, p.31, instruction-table legend (left figure not branching, right figure branching)"
   - "Relative addressing for code that can run from either cog RAM or hub RAM: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), BRANCH ADDRESSING"
 
 related:
+  - language/pasm2/concepts/cog_hub_execution.yaml
+  - language/pasm2/concepts/rep_instruction.yaml
+  - language/pasm2/concepts/skipf_branching.yaml
+  - language/pasm2/jmprel.yaml
+  - language/pasm2/calld.yaml
+  - language/pasm2/alignl.yaml
   - language/pasm2/concepts/labels.yaml
   - language/spin2/integration/spin2-pasm2-integration.yaml

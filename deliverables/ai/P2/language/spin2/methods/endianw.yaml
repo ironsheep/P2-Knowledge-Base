@@ -65,12 +65,12 @@ notes:
   - "Upper 16 bits of result are ALWAYS zero"
   - "Input upper bits are ignored, not preserved"
   - "Double application returns original word (with upper bits zeroed)"
-  - "Implemented by shifting word to upper half, then MOVBYTS %%0123"
+  - "WORDSWAP exchanges two memory ranges; it does not reverse the bytes of a word"
 
 related:
-  - ENDIANL
-  - MOVBYTS
-  - WORDSWAP
+  - language/spin2/methods/endianl.yaml
+  - language/spin2/methods/movbyts.yaml
+  - language/spin2/methods/wordswap.yaml
 
 see_also:
   - "Byte manipulation"

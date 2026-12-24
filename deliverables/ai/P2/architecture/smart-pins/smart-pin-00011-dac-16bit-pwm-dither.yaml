@@ -24,7 +24,7 @@ operation:
   sample_period: "X[15:0] establishes the sample period in clock cycles. The sample period must be a multiple of 256 (X[7:0]=0), so that an integral number of 256 steps are afforded the PWM, which dithers the DAC between adjacent 8-bit levels."
   output_value: "Y[15:0] establishes the DAC output value which gets captured at each sample period and used for its duration."
   completion: "On completion of each sample period, Y[15:0] is captured for the next output value and IN is raised. Therefore, you would coordinate updating Y[15:0] with IN going high."
-  versus_pseudo_random: "PWM dithering will give better dynamic range than pseudo-random dithering, since a maximum of only two adjacent 8-bit DAC levels are set for every 256 clocks. This means, though, that a frequency of Fclock/256 will be present in the output at -48dB. Parallax's documents also give this bound as a maximum of only two transitions for every 256 clocks."
+  versus_pseudo_random: "PWM dithering will give better dynamic range than pseudo-random dithering, since a maximum of only two adjacent 8-bit DAC levels are set for every 256 clocks. This means, though, that a frequency of Fclock/256 will be present in the output at -48dB."
 
 accuracy_caveat: |
   The "16-bit" output is a nominal, time-averaged figure: the smart pin dithers
@@ -45,9 +45,9 @@ y_register:
   update: "Coordinate with IN flag going high"
 
 z_register:
-  function: "ADC accumulation (if OUT=1)"
+  function: "ADC accumulation (OUT high with TT bit 0 set, P_OE)"
   usage: "16-bit ADC accumulation from the last sample period, read with RDPIN/RQPIN. The Spin2 RDPIN() method returns the C flag in bit 31, so the Spin2 example masks the result to its 16 bits"
-  enable: "If OUT is high, the ADC is enabled. In DAC-noise mode (%00001) on silicon, raising OUT with TT = %00 runs nothing, and with TT bit 0 set (P_OE / P_TT_01) the DAC drives the pin while the ADC runs (architecture/smart_pins.yaml silicon_errata). Not documented: the behavior of this mode with TT = %00."
+  enable: "OUT high runs the ADC only with TT bit 0 set (P_OE / P_TT_01); at TT = %00, OUT high reads as OUT low. TT bit 0 also enables the pin's output, so the DAC drives the pin while the ADC runs. While the ADC is not enabled, IN still rises each period and the value read is 0."
 
 in_flag: |
   Raised at end of each sample period
@@ -58,7 +58,7 @@ in_flag: |
 pin_behavior:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00011 and DAC_MODE = DAC 16-bit with PWM dither"
   reset_state: "During reset (DIR=0), IN is low and Y[15:0] is captured."
-  adc_feedback: "If OUT is high, the ADC will be enabled and RDPIN/RQPIN can be used to retrieve the 16-bit ADC accumulation from the last sample period. This can be used to measure loading on the DAC pin."
+  adc_feedback: "If OUT is high and TT bit 0 is set (P_OE), the ADC is enabled and RDPIN/RQPIN retrieve the 16-bit ADC accumulation from the last sample period; this can be used to measure loading on the DAC pin. At TT = %00, OUT high reads as OUT low."
   low_level_pin_requirement: "M[12:10] must be set to %101 to configure the low-level pin for DAC output."
 
 spin2_complete: |
@@ -85,8 +85,8 @@ spin2_complete: |
     PINCLEAR(DAC_PIN)
     WRPIN(DAC_PIN, mode)
     WXPIN(DAC_PIN, SAMPLE_PERIOD)  ' Must be multiple of 256
-    PINHIGH(DAC_PIN)               ' Enable first (general init order)
-    WYPIN(DAC_PIN, $8000)          ' Then write Y: mid-scale initial
+    PINHIGH(DAC_PIN)               ' DIR=1, OUT=1 (with P_OE the ADC runs too)
+    WYPIN(DAC_PIN, $8000)          ' write Y: mid-scale initial
     
   PUB output_sine(angle) | value16
     ' Output sine wave value
@@ -104,10 +104,11 @@ spin2_complete: |
     WRPIN(DAC_PIN, mode)
     WXPIN(DAC_PIN, $400)           ' 1024 clocks
     PINHIGH(DAC_PIN)
-    
+    WYPIN(DAC_PIN, $8000)          ' mid-scale
+
   PUB read_load_feedback() : adc_value
-    ' Read ADC to detect loading (requires OUT=1)
-    PINWRITE(DAC_PIN, 1)           ' OUT=1 enables the ADC; PINWRITE also raises DIR
+    ' Read ADC to detect loading (needs OUT high and P_OE in the mode)
+    PINWRITE(DAC_PIN, 1)           ' OUT=1 with P_OE enables the ADC; PINWRITE also raises DIR
     WAITMS(1)                      ' Allow accumulation
     adc_value := RDPIN(DAC_PIN) & $FFFF ' The 16-bit accumulation; the mask drops the C flag RDPIN() returns in bit 31
 
@@ -116,11 +117,9 @@ pasm2_complete: |
   DAT
           ORG
   
-  ' Pin assignment and mode
-  dac_pin       LONG  48
-  dac_mode      LONG  P_DAC_DITHER_PWM | P_DAC_124R_3V | P_OE
-  sample_period LONG  $100          ' 256 clocks
-  
+          CALL  #setup_dac
+          JMP   #ramp_gen           ' Loops forever
+
   ' Setup 16-bit PWM dithered DAC
   setup_dac
           MOV   pin, dac_pin
@@ -128,8 +127,8 @@ pasm2_complete: |
           WRPIN dac_mode, pin       ' Configure mode
           MOV   x, sample_period
           WXPIN x, pin              ' Set period (multiple of 256)
-          DIRH  pin                 ' Enable first (general init order)
-          WYPIN ##$8000, pin        ' Then write Y: mid-scale initial
+          DIRH  pin                 ' Start the mode
+          WYPIN ##$8000, pin        ' write Y: mid-scale initial
           RET
   
   ' Output value synchronized with IN
@@ -156,8 +155,14 @@ pasm2_complete: |
           WRPIN mode, pin
           WXPIN ##$800, pin         ' 2048 clocks
           DIRH  pin
+          WYPIN ##$8000, pin        ' mid-scale
           RET
-  
+
+  ' Pin assignment and mode
+  dac_pin       LONG  48
+  dac_mode      LONG  P_DAC_DITHER_PWM | P_DAC_124R_3V | P_OE
+  sample_period LONG  $100          ' 256 clocks
+
   ' Variables
   pin           RES   1
   mode          RES   1  
@@ -185,7 +190,7 @@ spin2_inline: |
 pwm_characteristics:
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %00011 and DAC_MODE = DAC 16-bit with PWM dither"
   sample_period_constraint: "The sample period must be a multiple of 256 (X[7:0]=0), so that an integral number of 256 steps are afforded the PWM."
-  level_bound: "A maximum of only two adjacent 8-bit DAC levels are set for every 256 clocks; Parallax's documents also give this as a maximum of only two transitions for every 256 clocks."
+  level_bound: "A maximum of only two adjacent 8-bit DAC levels are set for every 256 clocks."
   spectral_cost: "A frequency of Fclock/256 will be present in the output at -48dB."
 
 pwm_advantages: |
@@ -197,9 +202,13 @@ synchronization: |
 
 sources:
   - "y_register.limit: Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, DAC 16-Bit With PWM dither (%00011 and DAC_MODE), p.46"
-  - "z_register.enable: EF-071 (in DAC-noise mode %00001, OUT runs the ADC only with TT bit 0 set; the other DAC smart pin modes are not documented)"
+  - "z_register.enable, pin_behavior.adc_feedback: EF-219, EF-221; output enable by TT bit 0: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PINS, %TT table"
   - "dac_requirement, spin2_complete, pasm2_complete: constants per Parallax Propeller 2 Spin2 Language Documentation v55, Built-In Symbols for Smart Pin Configuration"
   - "operation, x_register, y_register, z_register.usage, in_flag, pin_behavior, pwm_characteristics: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES (%00011 and DAC_MODE)"
   - "z_register.usage (Spin2 RDPIN() bit 31): Parallax Propeller 2 Spin2 Language Documentation v55, smart pin methods (RDPIN (Pin) : Zval, Zval[31] = C flag from RDPIN, other bits are RDPIN data)"
 
-related: ["00010 (DAC PRNG Dither)", "00001 (DAC Noise)", "Normal mode with P_DAC_*"]
+related:
+  - architecture/smart_pins.yaml
+  - architecture/smart-pins/smart-pin-00010-dac-16bit-pseudo-random-dither.yaml
+  - architecture/smart-pins/smart-pin-00001-long-repository-or-dac-noise.yaml
+  - architecture/smart-pins/smart-pin-00000-normal-mode.yaml

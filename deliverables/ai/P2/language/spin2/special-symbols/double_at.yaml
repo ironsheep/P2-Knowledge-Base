@@ -38,10 +38,11 @@ how_it_works:
     offset from the object base (not an absolute address). This allows objects
     to be relocatable - they can load at any hub address.
     
-    At runtime, when you need the actual memory address:
-    1. @@ reads the stored relative offset
-    2. Adds the current object's base address
-    3. Returns the resulting absolute hub address
+    At runtime, when you need the actual memory address, @@x adds the object base
+    to the value of x:
+    1. The variable reference reads the stored offset
+    2. @@ adds the current object's base address
+    3. The result is the hub address
     
   formula: "absolute_address = object_base + stored_offset"
 
@@ -60,8 +61,8 @@ examples:
         ' @@STRLIST[index] converts offset to absolute address
         debug(zstr(@@STRLIST[index]))
     description: |
-      Classic string table pattern. @STRx stores offsets, @@STRLIST[i] 
-      retrieves absolute addresses. From Parallax documentation.
+      Classic string table pattern. @STRx stores offsets, @@STRLIST[i]
+      retrieves absolute addresses.
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, DAT Blocks (DAT Data Pointers)"
     
   - code: |
@@ -90,16 +91,16 @@ examples:
     description: "Jump table / dispatch table pattern over PASM routines (DAT symbols)"
     
   - code: |
-      ' WRONG - will not work correctly:
-      PUB badExample() | addr
-        addr := @mydata        ' This works fine - direct @ in code
-        ' No need for @@ here - @ in PUB/PRI code is already resolved
-        
-      ' RIGHT - when reading stored @ values from DAT:
+      ' Direct @ in code is already absolute - no @@:
+      PUB directExample() | addr
+        addr := @mydata
+
+      ' Reading a stored @ value from DAT needs @@:
       DAT
+        mydata      LONG 0
         ptr_to_data LONG @mydata   ' Stored as relative offset
-        
-      PUB goodExample() | addr
+
+      PUB storedExample() | addr
         addr := @@ptr_to_data      ' Must convert stored offset to absolute
     description: "When @@ is needed vs when it's not"
     
@@ -123,8 +124,8 @@ examples:
         LONG settings[4]
         
       PUB Init()
-        LONGMOVE(@settings, @@defaults, 4)  ' Copy DAT defaults to VAR
-    description: "Buffer initialization from DAT section using @@ with LONGMOVE"
+        LONGMOVE(@settings, @defaults, 4)   ' Copy DAT defaults to VAR: @, not @@
+    description: "Copying DAT data: @defaults is already its hub address. @@defaults would add the object base to the VALUE 100 and copy from the wrong place"
     
   - code: |
       VAR
@@ -154,11 +155,11 @@ spin2_vs_pasm_only:
     example_comment: "'IN SPIN2, THESE ARE OFFSETS OF STRINGS RELATIVE TO START OF OBJECT"
     
   pasm_only:
-    description: "@ in DAT data stores absolute addresses directly, @@ typically not needed"
+    description: "@ in DAT data stores absolute addresses directly; a PASM-only program has no Spin2 code in which to use @@"
     example_comment: "'IN PASM-ONLY PROGRAMS, THESE ARE ABSOLUTE ADDRESSES OF STRINGS"
 
 notes:
-  - "@@ is only needed in PUB/PRI blocks, not in DAT/CON"
+  - "@@ is used in PUB/PRI code, not in DAT or CON"
   - "Use @@ when reading @ values that were stored in DAT sections"
   - "Direct @ usage in PUB/PRI code doesn't need @@ conversion"
   - "In PASM-only programs, addresses are already absolute"

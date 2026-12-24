@@ -11,8 +11,6 @@ documentation_level: complete
 syntax: 'COGINIT #HUBEXEC+id, ##address'
 usage: 'Used with COGINIT to start a cog executing from hub RAM
 
-  Target cog executes instructions directly from hub RAM (no cog RAM load)
-
   '
 examples:
 - code: |
@@ -23,13 +21,11 @@ examples:
   description: Start Cog 5 with hub execution at label
 notes:
 - Executes instructions directly from hub RAM (no cog RAM load)
-- Hub execution is not limited to the 512 longs of cog RAM; the PC range for hub execution is $00400..$FFFFF (Parallax's documents also give $7FFFF as the top of the range)
-- ALU instructions such as ADD, MOV and NOP take 2 clocks in hub execution, the same as in cog execution. Not documented - the clocks per sequential instruction in hub execution as a general rule.
-- A branch to a hub address takes a minimum of 13 clocks (+1 if target is not long-aligned)
-- The FIFO contains (cogs+11) stages
-- These instructions cannot be used in hubexec: RDFAST, WRFAST, FBLOCK, RFBYTE, RFWORD, RFLONG, RFVAR, RFVARS, WFBYTE, WFWORD, WFLONG, and XINIT / XZERO / XCONT (when the streamer mode engages the FIFO)
-- REP works in hubexec, but it executes a hidden jump to get back to the top of the repeated instructions. Not documented: the cost of the hidden jump.
-- RDLONG/WRLONG and other hub I/O work normally in hubexec (RDLONG 9...26 / WRLONG 3...20 clocks in hubexec, egg-beater dependent)
+- Hub execution is not limited to the 512 longs of cog RAM; the PC range for hub execution is $00400..$FFFFF. A branch must occur to get there; rolling from $3FF to $400 does not
+- "In hub execution most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own (RDBYTE/RDWORD/RDLONG 9...26, WRBYTE/WRWORD/WRLONG 3...20, JMP/CALL/RET/CALLD to a hub address 13...20, CALLA/CALLB 14...32, RETA/RETB 20...40), and the FIFO instructions cannot be used."
+- "A branch to a hub address that is not long-aligned can take one more clock: where timing matters, put ALIGNL before each hub branch target"
+- These instructions cannot be used in hubexec: RDFAST, WRFAST, FBLOCK, RFBYTE, RFWORD, RFLONG, RFVAR, RFVARS, WFBYTE, WFWORD, WFLONG, GETPTR, and XINIT / XZERO / XCONT (when the streamer mode engages the FIFO)
+- "REP works in hubexec but executes a hidden jump on each pass: a pass over a 1-NOP block takes 16 clocks and over a 4-NOP block 24, the same as a DJNZ loop over that block"
 - Fast block moves (SETQ/SETQ2 with RDLONG/WRLONG/WMLONG) yield to the hub FIFO interface, so they can be used during hub execution
 - Must specify target cog ID (0-7)
 - HUBEXEC_NEW chooses an available (non-running) cog automatically; no ID is specified
@@ -45,4 +41,4 @@ related:
 - architecture/fifo.yaml
 - language/spin2/integration/spin2-pasm2-integration.yaml
 oneliner: Predefined constant for COGINIT instruction
-source: "P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution mode: same as cog execution); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), MEMORIES (the memory table: hub RAM execution range $00400..$FFFFF), INSTRUCTION MODES (the mode table: $00400..$FFFFF hub RAM) and HUB RAM (hub execution when the PC is $00400..$FFFFF); HUB EXECUTION ('When the PC is in the range of $00400 and $FFFFF, the cog is fetching instructions from hub RAM'; 13-clock minimum branch, forbidden-instruction list); THE COG -to- HUB RAM INTERFACE ((cogs+11) FIFO stages); INSTRUCTION REPEATING (REP hidden jump in hub memory); FAST BLOCK MOVES (block moves yield to the hub FIFO interface, so they can be used during hub execution); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub Execution, p.21 (PC range $00400 to $7FFFF); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Execution, p.15 (PC range $00400 to $7FFFF)"
+source: "P2 Instructions v35 Rev B/C Silicon, ADD/MOV/NOP rows (hub execution mode: same as cog execution) and the Hub Exec column (branch, stack and hub-access counts; GETPTR: FIFO IN USE); P2 hardware verification, EF-150 (NOP and ADD), EF-151 (REP and DJNZ per pass), EF-198 (unaligned hub target);Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), MEMORIES (the memory table: hub RAM execution range $00400..$FFFFF), INSTRUCTION MODES (the mode table: $00400..$FFFFF hub RAM) and HUB RAM (hub execution when the PC is $00400..$FFFFF); HUB EXECUTION ('When the PC is in the range of $00400 and $FFFFF, the cog is fetching instructions from hub RAM'; 13-clock minimum branch, forbidden-instruction list); THE COG -to- HUB RAM INTERFACE ((cogs+11) FIFO stages); INSTRUCTION REPEATING (REP hidden jump in hub memory); FAST BLOCK MOVES (block moves yield to the hub FIFO interface, so they can be used during hub execution); Propeller 2 P2X8C4M64P Hardware Manual Nov 1, 2022 Release, Hub Execution, p.21 (PC range $00400 to $7FFFF); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, Hub Execution, p.15 (PC range $00400 to $7FFFF)"

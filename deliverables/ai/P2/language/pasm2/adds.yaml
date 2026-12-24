@@ -3,7 +3,7 @@ syntax: ADDS Dest, {#}Src {WC|WZ|WCZ}
 brief_description: Add signed
 category: Math and Logic
 description: >-
-  ADDS sums the two signed values of Dest and Src together and stores the result into the Dest register. If Src is a 9-bit literal, its value is interpreted as positive (0-511; it is not sign-extended) -- use ##Value (or insert a prior AUGS instruction) for a 32-bit signed value; negative or positive. If the WC or WCZ effect is specified, the C flag is set to the true sign of the result -- the sign of (D + S) at full precision (overflow-corrected) (C=1 if negative, C=0 if non-negative); C differs from Result[31] when the sum overflows, and it is not a signed-overflow flag. Parallax's documents also describe C as set (1) when the summation results in a signed overflow (signed carry), or cleared (0) when it does not. If the WZ or WCZ effect is specified, the Z flag is set (1) if the result of Dest + Src is zero, or is cleared (0) if it is non-zero. To add signed, multi-long values, use ADD (not ADDS) followed possibly by ADDX, and finally ADDSX as described in Adding Two Multi-Long Values.
+  ADDS sums the two signed values of Dest and Src together and stores the result into the Dest register. If Src is a 9-bit literal, its value is interpreted as positive (0-511; it is not sign-extended) -- use ##Value (or insert a prior AUGS instruction) for a 32-bit signed value; negative or positive. If the WC or WCZ effect is specified, the C flag is set to the true sign of the result -- the sign of (D + S) at full precision (overflow-corrected) (C=1 if negative, C=0 if non-negative); C differs from Result[31] when the sum overflows, and it is not a signed-overflow flag. If the WZ or WCZ effect is specified, the Z flag is set (1) if the result of Dest + Src is zero, or is cleared (0) if it is non-zero. To add signed, multi-long values, use ADD (not ADDS) followed possibly by ADDX, and finally ADDSX.
 result: Sum of signed Src and signed Dest is stored in Dest.
 parameters:
 - Dest is a register containing the value to add Src to, and is where the result is
@@ -36,7 +36,7 @@ last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Add two signed values
 related:
-- ADD
-- ADDX
-- ADDSX
-- SUBS
+- language/pasm2/add.yaml
+- language/pasm2/addx.yaml
+- language/pasm2/addsx.yaml
+- language/pasm2/subs.yaml

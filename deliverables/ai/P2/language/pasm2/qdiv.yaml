@@ -27,7 +27,8 @@ long_description: 'The QDIV instruction performs unsigned division
 
 
   A preceding SETQ supplies the upper 32 bits of the 64-bit numerator; without SETQ
-  the numerator is {0, D}, a 32-bit division.
+  the numerator is {0, D}, a 32-bit division. The quotient is 32 bits, so the SETQ
+  value must be less than S (unsigned).
 
   '
 examples:
@@ -57,11 +58,11 @@ examples:
   description: "64-bit numerator division; the quotient is 32 bits."
 - code: ''' Variable division with remainder checking
 
-    SETQ    dividend_high
+    SETQ    dividend_high  '' must be less than divisor
 
     QDIV    dividend_low, divisor
 
-    '' ... wait 55 clocks ...
+    '' other work may go here; GETQX waits if the result is not ready
 
     GETQX   result_quotient
 
@@ -77,19 +78,15 @@ examples:
 
     QMUL    fixed_point_low, #3   '' First multiply by 3
 
-    '' ... wait 55 clocks ...
+    GETQX   scaled_low            '' waits for the product
 
-    GETQX   scaled_low
-
-    GETQY   scaled_high
+    GETQY   scaled_high           '' 0..2 here, so less than the divisor
 
     SETQ    scaled_high           '' Use high part in division
 
     QDIV    scaled_low, #4        '' Then divide by 4
 
-    '' ... wait 55 clocks ...
-
-    GETQX   final_result
+    GETQX   final_result          '' waits for the quotient
 
     '
   description: Multiply by 3, then divide the 64-bit product by 4
@@ -111,12 +108,15 @@ result_details:
   GETQY: 32-bit remainder
 timing_notes: The cog first waits for its hub slot to hand the command to the CORDIC solver; the result is available 55 clocks after that, and GETQX/GETQY wait for it if it has not arrived. Each cog can issue
   one CORDIC instruction per hub window (every 8 clocks).
-usage_notes: A SETQ before QDIV specifies the upper 32 bits of the numerator. Without SETQ,
+result_collection: GETQX and GETQY each return only the latest result to arrive. With several CORDIC commands in flight, read a command's results before the next command's results arrive, or they are lost.
+usage_notes: >-
+  Write SETQ directly before QDIV to specify the upper 32 bits of the numerator (the AUGS or AUGD
+  that a ## operand adds may stand between; the Q value passes through it). Without SETQ,
   the upper 32 bits are 0, and QDIV sets Q to zero (see language/pasm2/concepts/special_registers.yaml
   q_register).
-divide_by_zero: "With S = 0 in cog execution, GETQX returns NOT (the upper 32 bits of the numerator) and GETQY the lower 32 bits (D), every time, in the same time as a non-zero divide, and the next CORDIC operation is unaffected. QDIV D,#0 with no SETQ gives $FFFF_FFFF remainder D; with SETQ #1 it gives $FFFF_FFFE; with SETQ $FFFF_FFFF it gives 0. Immediate #0 and a zero register give the same results."
-quotient_over_32_bits: "With a true quotient over 32 bits, in cog execution: SETQ #3 then QDIV of 7 by 2 (true quotient $1_8000_0003, remainder 1) gives GETQX $FFFF_FFFE and GETQY $0000_000B; SETQ #5 then QDIV of 11 by 4 (true quotient $1_4000_0002, remainder 3) gives GETQX $FFFF_FFFE and GETQY $0000_0013. Neither quotient is the low 32 bits of the true quotient, and neither is $FFFF_FFFF. Not documented: the result for any other dividend whose quotient exceeds 32 bits."
-documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (DIVIDE) and SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); divide by zero: hardware-verified EF-089; quotient over 32 bits: P2 hardware verification, EF-116 (one board, cog execution, the two cases stated)"
+divide_by_zero: "With S = 0, GETQX returns NOT (the upper 32 bits of the numerator) and GETQY the lower 32 bits (D); the divide takes the normal time and the next CORDIC operation is unaffected. QDIV D,#0 with no SETQ gives $FFFF_FFFF remainder D; with SETQ #1 it gives $FFFF_FFFE; with SETQ $FFFF_FFFF it gives 0. No flag reports it: test S for zero first."
+quotient_over_32_bits: "When the SETQ value is S or more (unsigned), the true quotient needs more than 32 bits, and GETQX/GETQY follow no single rule: the result cannot be relied on to be the low 32 bits of the true quotient, or to saturate at $FFFF_FFFF. Test SETQ value < S before the QDIV."
+documentation_source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet Release November 1, 2022 (2022/11/01), CORDIC Solver, p.20, and CORDIC Solver Instructions, p.44; P2 Instructions v35 - Rev B/C Silicon, Sheet1; Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), CORDIC Solver (DIVIDE) and SETQ CONSIDERATIONS (COGINIT/QDIV/QFRAC/QROTATE without a preceding SETQ set Q to zero); one held result per channel: EF-178; AUGS/AUGD pass the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD and AUGS, pp.50-51; divide by zero: EF-089; quotient over 32 bits: EF-116, EF-183"
 documentation_level: comprehensive
 last_updated: '2025-09-19T16:04:17.443443'
 category: CORDIC Solver

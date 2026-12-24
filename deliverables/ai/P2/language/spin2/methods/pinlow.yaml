@@ -27,16 +27,18 @@ parameters:
       -1 is all ones: base pin 63 with 31 additional pins, which wraps within the
       upper port and therefore means P32..P63. PINLOW(-1) acts on half the chip.
       The -1-as-no-pin idiom is near-universal in driver code, so a pin held in a
-      variable is tested before use: `if pin >= 0`. Note the guard itself must be a
+      variable is checked before use: `if pin >= 0`. Note the guard itself must be a
       SIGNED compare - see language/spin2/operators/op_gteq.yaml.
 returns: "none"
 
 timing:
   execution_model: |
-    Spin2 methods execute via the bytecode interpreter. Method-call clock count: not documented.
+    Spin2 methods execute via the bytecode interpreter. A call's duration is not a fixed figure: the interpreter fetches bytecodes and variables from hub RAM, and each hub access waits for its RAM slice (up to cogs-1 clocks). Where timing matters, schedule against GETCT() with WAITCT() so the call time drops out, time a sequence with GETCT() before and after, or use inline PASM for clock-exact work.
   underlying_pasm: "DRVL"
-  underlying_pasm_timing: "2 clocks (fixed; same in cogexec/lutexec/hubexec — pin instructions have no execution-mode distinction per per-instruction YAMLs)"
-  pin_propagation: "+3 clocks after instruction completes before output pin physically transitions (per language/pasm2/drvh.yaml pin_output_latency)"
+  underlying_pasm_timing: "2 clocks (fixed)"
+  pin_propagation: "+3 clocks after instruction completes before output pin physically transitions"
+
+source: "timing.pin_propagation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING; smart pin note: the same, SMART PINS (%TT governs output enable; SMART output overrides OUT); Parallax Spin2 interpreter v55 (drvnz); timing.execution_model: hub RAM slice access and interpreter v55"
 
 examples:
   - code: "PINLOW(56)"
@@ -46,7 +48,7 @@ examples:
     description: "Drive pins 0 through 7 low simultaneously"
     
   - code: "PINLOW(49..40)"
-    description: "Drive pins 40 through 49 low (wraps if needed)"
+    description: "Drive pins 40 through 49 low (ranges are written Top..Bottom)"
     
   - code: |
       VAR
@@ -74,7 +76,7 @@ related_methods:
 
 notes:
   - "Pin becomes an output if it wasn't already"
-  - "Overrides any smart pin mode on the pin"
+  - "On a pin in a smart pin mode, the DIR = 1 written here releases the smart pin from reset and does not enable the output; %TT in WRPIN does. In some smart pin modes the smart pin drives the output level itself and OUT is ignored"
   - "Pin will remain low until explicitly changed"
   - "Multiple pins can be controlled simultaneously"
   - "Useful for Charlieplexing one side of LED matrix"

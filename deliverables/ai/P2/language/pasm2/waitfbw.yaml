@@ -1,26 +1,22 @@
 instruction: WAITFBW
 syntax: WAITFBW {WC|WZ|WCZ}
-no_setq_behavior: "With no preceding SETQ, no timeout is armed, so the event always satisfies the wait first: the effect then clears the flag it names (WC: C, WZ: Z, WCZ: both C and Z; each carries the same timeout result). Using this instruction with WCZ and no SETQ therefore clears C and Z in one instruction; the instruction still waits for its event (and clears the event flag), so C and Z are cleared once the event has occurred."
+no_setq_behavior: "With no preceding SETQ no timeout is armed: the instruction waits until the event flag is set, however long that takes, and WC, WZ or WCZ then writes 0 to the flag it names."
 source: "EF-020 (the no-SETQ flag clear, run on WAITSEx; same mechanism here, not run on this instruction)"
 brief_description: Wait FIFO block wrap
 category: Event
 description: >-
-  WAITFBW waits for a FIFO-interface-block-wrap event to occur (unless the event flag
-  is already set), then clears the event flag (unless it's being set again by the
-  event sensor) and resumes execution at the next instruction. Optionally, WAITFBW
-  can time-out if the FIFO-interface-block-wrap event doesn't occur soon enough;
-  setting C and/or Z flags and then resuming execution at the next instruction. To
-  set the optional timeout, insert a SETQ (with a future System Counter target value)
-  right before WAITFBW. The WC, WZ, or WCZ effect reports the outcome when a SETQ
-  timeout is specified: the C flag and/or Z flag is set (1) if a timeout
-  occurred before the event, or is cleared (0) if the event occurred before the timeout.
-  Without a SETQ no timeout is armed and the effect clears the named flags.
-  During a wait, the pipeline is stalled; no instructions execute and no interrupts
-  are processed in the cog until the wait condition ends. The FIFO-interface-block-wrap
-  event flag is set whenever the Hub RAM FIFO interface exhausts its block count and
-  reloads its block count and start address. The FIFO-interface-block-wrap event flag
-  is cleared upon execution of RDFAST, WRFAST, FBLOCK, POLLFBW, WAITFBW, JFBW, or
-  JNFBW instructions.
+  WAITFBW waits until the FIFO-interface-block-wrap event flag is set (it returns at
+  once if the flag is already set), then clears the flag (unless the event sensor is
+  setting it again) and resumes with the next instruction. While it waits, this cog
+  executes no instructions and takes no interrupts.
+  For a timeout, put SETQ right before WAITFBW with the CT value at which to give up
+  (a future CT value, not a number of clocks to wait; for example GETCT plus the
+  number of clocks). With that SETQ and WC, WZ or WCZ, the named flag is 1 if the
+  timeout came first and 0 if the event came first.
+  The flag is set whenever the hub RAM FIFO interface exhausts its block count and
+  reloads its block count and start address. It is cleared by RDFAST, WRFAST,
+  FBLOCK, POLLFBW, WAITFBW, JFBW and JNFBW. A COGINIT of a cog that has already
+  run keeps the flag; RDFAST, WRFAST or FBLOCK clears it.
 result: Waits for the FIFO-interface-block-wrap event, clears the flag, and resumes. With a prior SETQ and the WC, WZ or WCZ effect, C and/or Z are set if the timeout occurred before the event.
 parameters:
 - WC, WZ, or WCZ are optional effects to update flags.
@@ -45,15 +41,16 @@ sources:
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, WAITFBW, pp.140-141 (Result line, WC / WZ / WCZ parameter, encoding row 000011001 / 000100100, write none, C and Z Timeout Abort, 2+ clocks, Related list, wait-then-clear explanation, SETQ timeout, C and Z set if a timeout occurred before the event and cleared if the event occurred before the timeout, pipeline stalled during a wait, set condition and clearing list)"
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), EVENTS (WAITxxx waits for the event flag and then clears it unless it is set again by the event sensor; a SETQ right before supplies a future CT target that ends the wait prematurely, and with WAITxxx WC, C is set if the timeout occurred before the event and otherwise cleared; POLLFBW / WAITFBW event flag: cleared on RDFAST / WRFAST / FBLOCK, set whenever the hub RAM FIFO interface exhausts its block count and reloads its block count and start address, also cleared on POLLFBW / WAITFBW / JFBW / JNFBW), and instruction encoding listing (EEEE 1101011 CZ0 000011001 000100100 WAITFBW {WC/WZ/WCZ})"
   - "EF-020 (SETQ plus WAITSEx releases on whichever of event and timeout comes first and reports it in C, and with no SETQ a WCZ wait clears C and Z; the ledger states the mechanism is shared by the wait family)"
+  - "EF-149 (COGINIT of a cog that has run keeps the flag)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Wait for and clear FIFO-interface-block-wrap event flag
 related:
-- RDFAST
-- WRFAST
-- FBLOCK
-- POLLFBW
-- JFBW
-- JNFBW
+- language/pasm2/rdfast.yaml
+- language/pasm2/wrfast.yaml
+- language/pasm2/fblock.yaml
+- language/pasm2/pollfbw.yaml
+- language/pasm2/jfbw.yaml
+- language/pasm2/jnfbw.yaml
 - architecture/event_system.yaml

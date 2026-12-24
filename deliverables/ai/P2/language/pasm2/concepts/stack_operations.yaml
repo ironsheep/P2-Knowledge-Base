@@ -12,20 +12,20 @@ hardware_stacks:
   ptra_stack:
     pointer: "PTRA (Pointer A)"
     purpose: "Primary data/address stack"
-    width: "20-bit pointer"
+    width: "32-bit register; the low 20 bits address hub RAM"
     range: "Full hub memory access"
     operations:
       PUSHA:
         syntax: "PUSHA value"
         operation: "WRLONG value, PTRA++ (hub[PTRA] = value, then PTRA += 4)"
-        timing: "3 clocks (range 3...10 cog / 3...20 hub-exec; per language/pasm2/pusha.yaml encoding)"
+        timing: "3...10 clocks (cog or LUT exec) / 3...20 (hub exec), +1 if the long crosses a hub long"
         description: "Write then post-increment push (ascending stack)"
         source: "operation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Assembly Language (instruction aliases: PUSHA register/# = WRLONG register/#,PTRA++)"
 
       POPA:
         syntax: "POPA dest"
         operation: "RDLONG dest, --PTRA (PTRA -= 4, then dest = hub[PTRA])"
-        timing: "9 clocks (range 9...16 cog / 9...26 hub-exec; per language/pasm2/popa.yaml encoding)"
+        timing: "9...16 clocks (cog or LUT exec) / 9...26 (hub exec), +1 if the long crosses a hub long"
         description: "Pre-decrement then read pop (ascending stack)"
         source: "operation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Assembly Language (instruction aliases: POPA register = RDLONG register,--PTRA)"
 
@@ -38,18 +38,18 @@ hardware_stacks:
   ptrb_stack:
     pointer: "PTRB (Pointer B)"
     purpose: "Secondary data/address stack"
-    width: "20-bit pointer"
+    width: "32-bit register; the low 20 bits address hub RAM"
     operations:
       PUSHB:
         syntax: "PUSHB value"
         operation: "WRLONG value, PTRB++ (hub[PTRB] = value, then PTRB += 4)"
-        timing: "3 clocks (range 3...10 cog / 3...20 hub-exec; per language/pasm2/pushb.yaml encoding)"
+        timing: "3...10 clocks (cog or LUT exec) / 3...20 (hub exec), +1 if the long crosses a hub long"
         source: "operation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Assembly Language (instruction aliases: PUSHB register/# = WRLONG register/#,PTRB++)"
       
       POPB:
         syntax: "POPB dest"
         operation: "RDLONG dest, --PTRB (PTRB -= 4, then dest = hub[PTRB])"
-        timing: "9 clocks (range 9...16 cog / 9...26 hub-exec; per language/pasm2/popb.yaml encoding)"
+        timing: "9...16 clocks (cog or LUT exec) / 9...26 (hub exec), +1 if the long crosses a hub long"
         source: "operation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), Assembly Language (instruction aliases: POPB register = RDLONG register,--PTRB)"
 
   call_stack:
@@ -120,10 +120,17 @@ stack_configurations:
       RDLONG dest, PTRA++
 
   circular_stack:
-    description: "Stack with wrap-around"
+    description: "Stack with wrap-around. stack_base is a multiple of STACK_SIZE (bytes, a power of two); wrap after a push and before a pop"
     implementation: |
-      ' After each operation
-      AND PTRA, ##STACK_MASK  ' Wrap pointer
+      ' Push
+      WRLONG value, PTRA++
+      AND    PTRA, ##STACK_SIZE-1   ' wrap the offset
+      OR     PTRA, ##stack_base     ' put the base back
+      ' Pop
+      SUB    PTRA, #4
+      AND    PTRA, ##STACK_SIZE-1
+      OR     PTRA, ##stack_base
+      RDLONG dest, PTRA
 
 auto_increment_modes:
   post_increment:
@@ -147,7 +154,7 @@ common_patterns:
   function_prologue:
     code: |
       function
-        PUSHA old_ptra      ' Save registers
+        PUSHA work_reg0     ' Save registers
         PUSHA work_reg1
         PUSHA work_reg2
         ' Function body
@@ -157,7 +164,7 @@ common_patterns:
     code: |
         POPA work_reg2      ' Restore registers
         POPA work_reg1
-        POPA old_ptra
+        POPA work_reg0
         RET
     description: "Restore context and return"
 
@@ -175,6 +182,7 @@ common_patterns:
         RDLONG param1, PTRA[-1]  ' Access parameters
         RDLONG param2, PTRA[-2]
         RDLONG param3, PTRA[-3]
+        RET
     description: "Stack-based parameters"
 
   local_variables:
@@ -224,16 +232,18 @@ stack_operations_advanced:
       ' (only PTRA/PTRB take ++; a plain register cannot)
       MOV PTRB, ##stack_base
       .trace
+        CMP PTRB, PTRA WC
+        IF_AE JMP #.done          ' every entry seen (also when the stack is empty)
         RDLONG value, PTRB++
         ' Process stack entry
-        CMP PTRB, PTRA WC
-        IF_B JMP #.trace
+        JMP #.trace
+      .done
     description: "Walk stack contents"
 
 interrupt_considerations:
   context_save:
     - "Interrupts do not use the internal call stack: the return address, C and Z go to IRET1/IRET2/IRET3 (RETIx is CALLD with IRETx)"
-    - "Must save/restore PTRA/PTRB if used"
+    - "An interrupt service routine that uses PTRA or PTRB saves and restores them"
     - "Consider stack depth limits"
     
   atomic_operations:
@@ -243,18 +253,18 @@ interrupt_considerations:
 
 performance:
   operation_cycles:
-    PUSHA: "3 clocks (range 3...10 cog / 3...20 hub-exec)"
-    POPA: "9 clocks (range 9...16 cog / 9...26 hub-exec)"
-    PUSHB: "3 clocks (range 3...10 cog / 3...20 hub-exec)"
-    POPB: "9 clocks (range 9...16 cog / 9...26 hub-exec)"
-    WRLONG_PTR: "3 clocks (range 3...10 cog / 3...20 hub-exec)"
-    RDLONG_PTR: "9 clocks (range 9...16 cog / 9...26 hub-exec)"
-    CALL: "4 clocks cog / 13-20 clocks hub-exec"
-    RET: "4 clocks cog / 13-20 clocks hub-exec"
-  source: "Per per-instruction YAMLs (pusha/popa/pushb/popb/wrlong/rdlong/call/ret)"
+    PUSHA: "3...10 clocks (cog or LUT exec) / 3...20 (hub exec), +1 if the long crosses a hub long"
+    POPA: "9...16 clocks (cog or LUT exec) / 9...26 (hub exec), +1 if the long crosses a hub long"
+    PUSHB: "3...10 clocks (cog or LUT exec) / 3...20 (hub exec), +1 if the long crosses a hub long"
+    POPB: "9...16 clocks (cog or LUT exec) / 9...26 (hub exec), +1 if the long crosses a hub long"
+    WRLONG_PTR: "3...10 clocks (cog or LUT exec) / 3...20 (hub exec), +1 if the long crosses a hub long"
+    RDLONG_PTR: "9...16 clocks (cog or LUT exec) / 9...26 (hub exec), +1 if the long crosses a hub long"
+    CALL: "4 clocks to a cog or LUT target / 13...20 to a hub target"
+    RET: "4 clocks returning to cog or LUT RAM / 13...20 returning to hub RAM"
+  source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, PROPELLER 2 ASSEMBLY LANGUAGE (PASM2) IN BRIEF (clocks column), pp.153-155; P2 Instructions v35 - Rev B/C Silicon, Sheet1 (CALL and RET rows)"
 
   optimization_tips:
-    - "Use CALLA/CALLB when call depth exceeds the 8-level hardware stack (CALL itself costs 4 clocks, CALLA 5...12)"
+    - "Use CALLA/CALLB when call depth exceeds the 8-level hardware stack (in cog execution CALL costs 4 clocks, CALLA 5...12)"
     - "Batch pushes with SETQ"
     - "Keep stacks aligned"
     - "Monitor stack depth"
@@ -282,4 +292,10 @@ best_practices:
   - "Implement overflow checking for critical systems"
 
 hub_symbols: "Fragments here that use a hub symbol as an immediate assume a PASM-only file, where hub addresses are absolute. In a Spin2 object, DAT hub addresses are relative to the object: see language/spin2/integration/spin2-pasm2-integration.yaml hub_address_resolution."
+
+related:
+  - language/pasm2/pusha.yaml
+  - language/pasm2/popa.yaml
+  - language/pasm2/pushb.yaml
+  - language/pasm2/popb.yaml
 

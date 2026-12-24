@@ -16,32 +16,32 @@ aliases:
 description: |
   P2 I/O pin power comes in TWO layers, and they are different sizes.
 
-  SILICON layer (true on every board): "the Propeller 2 Smart I/O pins are grouped
-  such that each 4 I/O's have a dedicated voltage supply connection" — VIO_0_3 /
-  GIO_0_3 through VIO_60_63 / GIO_60_63, sixteen groups across the 64 pins.
+  SILICON layer (true on every board): each 4 I/O pins have a dedicated voltage supply
+  connection — VIO_0_3 / GIO_0_3 through VIO_60_63 / GIO_60_63, sixteen groups across
+  the 64 pins.
 
-  BOARD layer (P2 Edge modules): "the voltage supply connections have been brought
-  out in groups of 8 I/O pins each. Each group has a dedicated LDO regulator with
-  the VIO output labeled Vxx at the edge connector."
+  BOARD layer (P2 Edge modules): the supply connections are brought out in groups of
+  8 I/O pins. Each group has its own LDO regulator, with the VIO output labeled Vxx at
+  the edge connector.
 
   The supply domain the chip defines is the SILICON group of four; the board's group
-  of eight is one LDO feeding two of them. The Edge narrative says as much of its
-  own scheme: "The distributed power scheme is not a requirement of the P2
-  microprocessor; rather a design choice for this particular module."
+  of eight is one LDO feeding two of them, a design choice of the Edge modules and not a
+  requirement of the P2.
 
-  A pin's ADC calibration inputs (P_ADC_VIO, P_ADC_GIO) read its own silicon group's
-  rails, not the board's eight-pin LDO group (adc_reference).
+  The group of four also supplies the analog reference of each of its pins' ADCs;
+  calibrate each pin against its own P_ADC_GIO and P_ADC_VIO readings (adc_reference).
 
 sources:
+  - "adc_reference.shared_group, per-pin calibration: EF-359"
   - "description, silicon layer: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, 3. LDO regulators for I/O Pin Voltage, p.4; Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES summary, p.3, \"Smart I/O pins: 3.3 VDC, powered in groups of 4 via VIO pins.\""
   - "silicon grouping: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), PIN DESCRIPTIONS — the TQFP-100 package pinout figure. Sixteen VIO package pins labelled VIO_0_3 through VIO_60_63, and sixteen internal GIO_0_3 through GIO_60_63 blocks."
   - "silicon_power_grouping.pin_table_symbols, adc_reference: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), PIN DESCRIPTIONS — pin table: VIO_{x}_{y} = power for smart pins {x} through {y}; GIO_{x}_{y} = ground for smart pins {x} through {y} and other related circuits."
-  - "adc_reference.fact: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES summary, p.2 (64 Smart I/O pins, each with: delta-sigma ADC with 5 ranges, 2 sources, and VIO/GIO calibration; externally powered in blocks of 4 for clean analog Vdd reference), with the PIN DESCRIPTIONS pin table above; the own-group statement is these statements read together, no line states it outright"
+  - "adc_reference.fact: Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES summary, p.2 (64 Smart I/O pins, each with: delta-sigma ADC with 5 ranges, 2 sources, and VIO/GIO calibration; externally powered in blocks of 4 for clean analog Vdd reference), with the PIN DESCRIPTIONS pin table above"
+  - "silicon_power_grouping.package_layout: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), cover page pinout figure"
+  - "board_power_grouping.map (V56 and the microSD socket): P2 Edge Module Rev D (#P2-EC) guide, 12. microSD card socket, p.7 (powered by the VIO5663 LDO regulator); P2 Edge Module with 32MB RAM (#P2-EC32MB) guide, 12. microSD card socket, p.7"
   - "adc_reference.calibration_inputs: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), OVERVIEW (delta-sigma ADC with 5 ranges, 2 sources, and VIO/GIO calibration); Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES summary, p.2 (the same); Parallax Propeller 2 Spin2 Language Documentation v55, smart pin symbols, ADC Input Modes (P_ADC_GIO = ADC GIO -> IN, P_ADC_VIO = ADC VIO -> IN, P_ADC_1X..P_ADC_100X)"
   - "board_power_grouping: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, 3. LDO regulators for I/O Pin Voltage, p.4, and Edge Connector Pin Assignments, p.10: 8 independent 3.3 V LDO regulators, V00 through V56, one per 8-pin header group at 300 mA — the BOARD grouping."
   - "description, board layer: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, 3. LDO regulators for I/O Pin Voltage, p.4"
-  - "description, distributed power scheme quotation: P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, 3. LDO regulators for I/O Pin Voltage, p.4"
-
 silicon_power_grouping:
   scope: "The P2X8C4M64P package itself — true on every board."
   group_size: 4
@@ -49,25 +49,24 @@ silicon_power_grouping:
   supply_pair: "Each group shares one VIO (supply) / GIO (ground) pair: each 4 I/O pins have a dedicated voltage supply connection."
   pin_table_symbols: "VIO_{x}_{y} / GIO_{x}_{y} = power / ground for smart pins {x} through {y}. The package instances are VIO_0_3 ... VIO_60_63 and GIO_0_3 ... GIO_60_63."
   package_layout: |
-    Each rail of the TQFP-100 repeats a six-pin cycle — P(n), P(n+1), VIO_n_(n+3),
-    P(n+2), P(n+3), VDD — so each VIO pin sits centred inside the exact four I/O pins
-    it names. The package accounts for exactly 100 pins: 64 I/O + 16 VIO + 16 VDD +
-    TEST + RESN + XI + XO. GIO is internal and consumes no package pins.
+    Along each side of the TQFP-100 a six-pin cycle repeats — P(n), P(n+1), the VIO
+    pin of P(n)..P(n+3) (marked V0003, V0407, ...), P(n+2), P(n+3), VDD — so each VIO
+    pin sits centred inside the exact four I/O pins it names. The package accounts for
+    exactly 100 pins: 64 I/O + 16 VIO + 16 VDD + TEST + RESN + XI + XO. GIO consumes no
+    package pins.
 
 adc_reference:
   calibration_inputs: "The delta-sigma ADC has VIO/GIO calibration: P_ADC_GIO and P_ADC_VIO set the ADC's input to GIO or to VIO, where P_ADC_1X to P_ADC_100X set it to one of the input ranges."
   fact: |
-    A pin's ADC, set to P_ADC_VIO or P_ADC_GIO, reads the VIO or GIO of the pin's own
-    four-pin silicon group. Each smart pin has its ADC with VIO/GIO calibration and is
-    externally powered in blocks of 4 for a clean analog Vdd reference, and
-    VIO_{x}_{y} / GIO_{x}_{y} are the power and ground for smart pins x through y.
-    The board's eight-pin LDO group is not the reference domain.
+    Each smart pin has its own ADC with VIO/GIO calibration. The pins are externally
+    powered in blocks of 4 for a clean analog Vdd reference, and VIO_{x}_{y} /
+    GIO_{x}_{y} are the power and ground for smart pins x through y.
   shared_group: |
-    Pins of one four-pin silicon group share one VIO/GIO pair, so they share one
-    calibration reference. Pins in different groups are on different VIO package pins,
-    even where an Edge module feeds both from one LDO. Not documented: how far apart two
-    groups' rails sit, or how much a shared-node measurement that straddles a group
-    boundary (e.g. pins 3 and 4) differs from one inside a group.
+    Pins of one four-pin silicon group share one VIO/GIO supply pair. Pins in different
+    groups are on different VIO package pins, even where an Edge module feeds both from
+    one LDO. Calibrate each pin against its own GIO and VIO (P_ADC_GIO / P_ADC_VIO):
+    on a single chip the on-chip references differed from pin to pin by several
+    percent of span, and more within a four-pin group than between groups.
   four_and_eight: |
     On an Edge module two adjacent four-pin groups share an LDO net, so eight pins can
     look like one domain. The chip's own grouping is four: the package has a separate
@@ -88,9 +87,10 @@ board_power_grouping:
     V40: "P40-P47"
     V48: "P48-P55"
     V56: "P56-P63"
+  also_powered_by_V56: "On P2 Edge modules the regulator of P56-P63 also powers the microSD card socket."
   per_pin_current: "Smart I/O pins, 3.3 V logic level, source or sink 30 mA per I/O pin. On-board LDO regulator supplies 300 mA total, shared by this I/O pin group and edge connector pin Vxx."
   silicon_absolute_maximum: "Max. allowable current per I/O pin ±30 mA; max DC current into an input pin with internal protection diode forward biased ±10 mA"
-  budget_rule: "Eight pins at the 30 mA per-pin figure is 240 mA, inside the 300 mA the group's LDO supplies — but the edge-connector Vxx pin draws from the same 300 mA, so an add-on board powered from Vxx spends the same budget the eight pins do."
+  budget_rule: "Eight pins at the 30 mA per-pin figure is 240 mA, inside the 300 mA the group's LDO supplies — but the edge-connector Vxx pin draws from the same 300 mA, so an add-on board powered from Vxx spends the same budget the eight pins do. On P56-P63 the microSD card draws from the same 300 mA."
 
 related:
   - architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml
@@ -103,7 +103,7 @@ see_also:
   - hardware/edge-standard-module.yaml
   # P2 Edge 32MB module -- same board power architecture
   - hardware/edge-32mb-module.yaml
-  - "ADC sample/filter/capture, internal clock (mode %11000), with the P_ADC_GIO/P_ADC_VIO calibration inputs: architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml"
-  - "Ratiometric and multi-channel ADC layout is covered in the I/O & Smart Pins User Guide (Ch.16)"
+  - architecture/smart-pins/smart-pin-11000-adc-internal-clock.yaml
+  - application-notes/p2an001-single-pin-instrumentation-adc.yaml
 
-oneliner: "P2 I/O pins are powered in SILICON groups of 4 (0-3, 4-7, ..., 60-63), each sharing one VIO/GIO pair; the 8-pin grouping readers see on Edge boards is the LDO/header layer, where one LDO feeds two silicon groups. A pin's P_ADC_GIO/P_ADC_VIO reads its own silicon group's GIO/VIO."
+oneliner: "P2 I/O pins are powered in SILICON groups of 4 (0-3, 4-7, ..., 60-63), each sharing one VIO/GIO pair; the 8-pin grouping readers see on Edge boards is the LDO/header layer, where one LDO feeds two silicon groups. Calibrate each pin's ADC against its own P_ADC_GIO/P_ADC_VIO readings."

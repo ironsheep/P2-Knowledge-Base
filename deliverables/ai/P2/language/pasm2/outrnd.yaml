@@ -19,10 +19,19 @@ description: >-
   AUGD instruction prior.
 
   When Dest is a register, the register's value bits [10:0] are used as-is to
-  form the 11-bit ID range, unless a prior SETQ overrides value bits[10:6] with
-  the low five bits of the SETQ value. An ALTx between the SETQ and OUTRND keeps
-  the override, and a SETQ separated from OUTRND by other instructions is not
-  documented.
+  form the 11-bit ID range.
+
+  A prior SETQ overrides Dest[10:6], with the low five bits of its value, only
+  when it immediately precedes OUTRND (an ALTx, or the AUGD that ##Dest adds, between
+  keeps the override). With any other instruction between them, even a cancelled
+  or skipped one, OUTRND uses its own Dest[10:6]. Write the SETQ directly before OUTRND.
+
+  OUTRND does not set DIR. On a pin with no smart pin mode, the OUT bit reaches the
+  pin only while this cog's DIR bit for that pin is high. In some smart pin modes
+  the smart pin drives the output level itself and OUT is ignored.
+
+  After the instruction, it takes three additional clocks before the pin starts
+  transitioning to the new state.
 
   If the WCZ effect is specified, the C and Z flags are updated to the original
   state of OUTA / OUTB's base bit, identified by Dest.
@@ -34,8 +43,8 @@ parameters:
   identifies the I/O pin(s) whose output levels are set randomly.
 - WCZ is an optional effect to update flags.
 flags_affected:
-  C: Set to original OUT bit state
-  Z: Set to original OUT bit state
+  C: Set to the original (pre-instruction) state of the base pin's OUT bit
+  Z: Set to the original (pre-instruction) state of the base pin's OUT bit
 syntax_variants:
 - OUTRND {#}Dest {WCZ}
 timing:
@@ -50,18 +59,19 @@ encoding:
 documentation_source: "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, OUTRND, p.109; the wrap within OUTA or OUTB: P2 Instructions v35 - Rev B/C Silicon, row 363 (OUTRND: wraps within OUTA/OUTB) and the same wrap sentence in the Manual's OUTH / OUTL, p.108"
 sources:
   - "description (prior SETQ overrides D[10:6]): P2 Instructions v35 - Rev B/C Silicon, row 363 (OUTRND: OUT bits of pins D[10:6]+D[5:0]..D[5:0] = RNDs; wraps within OUTA/OUTB; prior SETQ overrides D[10:6]; C,Z = OUT bit; write OUTx; 2 clocks); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), list of changes (DIRx/OUTx/FLTx/DRVx span of pins, +D[10:6]; prior SETQ overrides D[10:6])"
-  - "description (an ALTx between the SETQ and the instruction keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, p.38 and ALTD, p.39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); a SETQ separated from OUTRND by other instructions is in no source"
+  - "description (an ALTx between the SETQ and the instruction keeps the override): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ALTB, p.38 and ALTD, p.39 (SETQ / SETQ2 does not affect ALTx instructions; the Q value passes through to the next instruction); the immediately-preceding rule and the separated, cancelled and skipped cases (immediate operand, cog execution): EF-138; AUGD keeps the Q value: Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, AUGD; three-clock latency and OUT gated by DIR: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING, and EF-114; OUT ignored in some smart pin modes: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), SMART PINS"
   - "description (Dest forms, WCZ rule, Xoroshiro128** bits, parameters): Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, OUTRND, p.109 (encoding row 001001110, write OUTx, C and Z Orig OUTx base bit, 2 clocks)"
 documentation_level: comprehensive
 last_updated: '2025-11-26'
 manual_extraction_date: '2025-01-19'
 oneliner: Set pin(s) output level randomly
 related:
-- OUTC
-- OUTNC
-- OUTZ
-- OUTNZ
-- OUTH
-- OUTL
-- OUTNOT
+- language/pasm2/outc.yaml
+- language/pasm2/outnc.yaml
+- language/pasm2/outz.yaml
+- language/pasm2/outnz.yaml
+- language/pasm2/outh.yaml
+- language/pasm2/outl.yaml
+- language/pasm2/outnot.yaml
 - architecture/io_pin_timing.yaml
+- language/pasm2/wrpin.yaml

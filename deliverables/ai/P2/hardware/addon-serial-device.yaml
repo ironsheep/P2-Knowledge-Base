@@ -31,14 +31,12 @@ pin_group:
     within an 8-pin eval-header group; the user chooses which header (base_pin)
     it plugs into. base_pin is the first pin of that group.
   base_pin_options: [0, 8, 16, 24, 32, 40, 48, 56]
-  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15"
-  p56_p63_caution: 'base_pin 56 is the Eval Board''s dedicated group P56-P63, which the Eval Board routes to its own circuits: P58-P61 are the boot flash and microSD SPI lines, P62/P63 the PC-USB serial link (P2 TXD/RXD), every pin P56-P63 drives an on-board buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). A board fitted there shares those pins with those circuits. P0-P55 are the fully free pins.'
-  base_pin_caution: >-
-    Group 56-63 (Header H): P58-P63 are shared with the host's Flash SPI and
-    serial pins - not recommended.
+  source: "Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, 11. I/O Pin Breakout Edge Headers, p.9 (each edge header carries one group of eight pins); board photograph, p.1 (edge-header silkscreen P0-P7 ... P56-P63); I/O Pin Assignments (P0-P55 fully free; Alternative functions for P56-P63), p.15; P2 Edge Module with 32MB RAM (#P2-EC32MB) v2.0 5/23/2022, Edge Connector Pin Assignments, p.10; P2 Edge Module Rev D (#P2-EC) v3.0 6/3/2022, Edge Connector Pin Assignments, p.10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, Features, p.1"
+  p56_p63_caution: "On every host P58-P61 are the boot flash and microSD lines and P62/P63 the serial programming link; a board fitted there shares them. On the Eval Board each of P56-P63 also drives a buffered LED, and P57 can be routed to the common LDO enable (a user option, not connected by default). On a P2-EC module P56 and P57 drive the module's LEDs. P0-P55 are the fully free pins on the Eval Board and the P2-EC, P0-P39 on the P2-EC32MB. At base_pin 56 the USB data pairs are on P58-P61: USB traffic there also drives the flash and microSD lines."
+  edge_hosts_caution: "With a P2-EC32MB module in the carrier, do not use base_pin 40, 48 or 56: P40-P57 are that module's PSRAM pins and do not reach the carrier. The P2 Edge Mini Breakout (#64019) has headers for base_pin 0, 8, 16, 24 and 56 only."
 
 signal_map:
-  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Device Add-on Board (#64006F), I/O Pin table, p.7"
+  source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Device Add-on Board (#64006F), I/O Pin table, p.7; usb_pin_pairing_note: Parallax Propeller 2 Documentation v35 (Rev B/C silicon), %11011 = USB host or device, full-speed (12Mbps) or low-speed (1.5Mbps)"
   pins:
     - {offset: 0, signal: "Blue LED", direction: out, notes: "1 kOhm series resistor. Assert high to light."}
     - {offset: 1, signal: "Red LED", direction: out, notes: "1 kOhm series resistor. Assert high to light."}
@@ -50,8 +48,9 @@ signal_map:
     - {offset: 7, signal: "Red LED", direction: out, notes: "1 kOhm series resistor. Assert high to light."}
   usb_pin_pairing_note: >-
     Each channel's D-/D+ occupy an adjacent even/odd pin pair (offsets 2/3 and
-    4/5), which is the ordering the P2 USB smart-pin mode requires -- the even pin
-    of the pair is the one named when configuring the mode.
+    4/5), which is the ordering the P2 USB smart-pin mode requires. WRPIN the USB
+    mode to both pins of the pair; WXPIN, which selects host or device, full or low
+    speed, and the baud rate, goes to the even pin.
 
 usb_device_capabilities:
   ports:
@@ -84,7 +83,7 @@ limitations:
 
 compatibility:
   stacking:
-    position: "Any 2x6 header position on the host board"
+    position: "Any 2x6 header position whose pins reach the P2 (see pin_group.edge_hosts_caution)"
     conflicts: "Uses all 8 pins - check with other add-ons"
 
 educational:
@@ -103,8 +102,7 @@ educational:
     - "USB descriptor parsing and generation"
     - "Real-time USB communication handling"
 
-documentation:
-  primary: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Device Add-on Board (#64006F), p.7"
+source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Device Add-on Board (#64006F), p.7"
 
 availability:
   vendor: "Parallax Inc."

@@ -2,7 +2,16 @@ instruction: ADDCT3
 syntax: ADDCT3 Dest, {#}Src
 brief_description: Add and set CT3 event trigger
 category: Event
-description: "ADDCT3 sets the hidden CT3 event trigger register to the value of Dest + Src. The result is also written to Dest. ADDCT3 clears the CT3 event flag. The flag is set whenever the System Counter (CT) passes the CT3 target, that is whenever the MSB of (CT - CT3) is 0. Parallax's documents also describe the event as triggering when CT = Dest + Src. Use the POLLCT3, WAITCT3, JCT3, and JNCT3 instructions to process CT3 time-based events."
+description: >-
+  ADDCT3 adds Src to Dest, writes the sum to Dest and sets the hidden CT3 event
+  target to it. It also clears the CT3 event flag. To make a target some clocks
+  ahead, GETCT into Dest first, then ADDCT3 Dest with the number of clocks.
+  The flag is set once CT reaches the target (the MSB of CT minus the target is 0).
+  While CT is less than 2^31 clocks past the target it is set again at once after
+  POLLCT3, WAITCT3, JCT3 or JNCT3 clears it, so for a periodic interval run ADDCT3
+  once for each period. Act on the flag with POLLCT3, WAITCT3, JCT3 or JNCT3.
+  The interval must be less than 2^31 clocks, or the target reads as already passed.
+  Add each new interval to the same register, so the period does not drift.
 flags_affected:
   C: No effect
   Z: No effect
@@ -28,13 +37,13 @@ sources:
   - "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), POLLCT3/WAITCT3 event flag (cleared on ADDCT3; set whenever CT passes the result of the ADDCT3, MSB of CT minus CT3 is 0)"
   - "P2 Instructions v35 - Rev B/C Silicon, row 147 (ADDCT3: set CT3 event to trigger on CT = D + S; adds S into D)"
   - "Propeller 2 Assembly Language (PASM2) Manual Nov 1, 2022 Release, ADDCT1/2/3, p.32 (the event triggers when CT = original Dest + Src)"
+  - "EF-383, EF-155 (the CT flag is a level: it stays set while CT is less than 2^31 clocks past the target)"
 documentation_level: comprehensive
 last_updated: '2025-09-19'
 manual_extraction_date: '2025-01-19'
 oneliner: Set CT3 counter event trigger time
-long_description: "The Src value is added into Dest and the result is also stored in the hidden CT3 event trigger register. ADDCT3 clears the CT3 event flag. The flag is set whenever the System Counter (CT) passes the CT3 target, that is whenever the MSB of (CT - CT3) is 0. Parallax's documents also describe the event as triggering when CT = Dest + Src."
 related:
-- POLLCTx
-- WAITCTx
-- JCTx
-- JNCTx
+- language/pasm2/pollct3.yaml
+- language/pasm2/waitct3.yaml
+- language/pasm2/jct3.yaml
+- language/pasm2/jnct3.yaml

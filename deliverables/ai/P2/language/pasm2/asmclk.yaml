@@ -12,17 +12,11 @@ description: >
   mode. A 16-long clock-setter program is automatically prepended to PASM-only programs which use any
   non-RCFAST clock mode, so ASMCLK is not needed at the start of such programs. Declaring the constant _AUTOCLK = 0 stops the clock-setter program from being prepended, and the
   program then begins executing in RCFAST mode; ASMCLK can then be used to set the clock mode.
+  Execute ASMCLK only while the chip is on RCFAST or already in this same compiled clock mode,
+  not from a different PLL setting: its first HUBSET would change the PLL settings while the
+  chip runs on the PLL, which can hang it (see language/pasm2/hubset.yaml leaving_the_pll).
+  In a Spin2 program change the clock with CLKSET() instead.
 examples:
-- code: |
-    CON
-      _clkfreq = 200_000_000
-      _xtlfreq = 20_000_000
-
-    DAT
-      ORG 0
-      ASMCLK              ' Sets the clock mode from _clkfreq and _xtlfreq
-      ' ... rest of program
-  description: Crystal-plus-PLL clock mode - ASMCLK assembles to the HUBSET/WAITX/HUBSET sequence
 - code: |
     CON
       _AUTOCLK = 0        ' Disable automatic clock-setter
@@ -32,7 +26,7 @@ examples:
     DAT
       ORG 0
       ASMCLK              ' Manually set clock since auto-clock disabled
-  description: ASMCLK sets the clock mode with the automatic clock-setter disabled by _AUTOCLK = 0
+  description: Crystal-plus-PLL clock mode with the automatic clock-setter disabled by _AUTOCLK = 0; ASMCLK assembles to the HUBSET/WAITX/HUBSET sequence
 - code: |
     CON
       _rcfast             ' Use internal fast RC oscillator (default)
@@ -50,7 +44,7 @@ expansion_details:
     source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup, p.58 (the ASMCLK table: the same three-instruction sequence for _clkfreq, _xtlfreq + _clkfreq, _xinfreq + _clkfreq, _xtlfreq alone and _xinfreq alone)"
     expands_to:
       - "HUBSET ##clkmode_ & !%11    ' Start external clock, stay in RCFAST"
-      - "WAITX ##20_000_000/100      ' Allow 10ms for external clock to stabilize"
+      - "WAITX ##20_000_000/100      ' Let the external clock stabilize: 10ms at 20 MHz, 6.7ms at 30 MHz (RCFAST is 20-30 MHz)"
       - "HUBSET ##clkmode_           ' Switch to external clock mode"
   rcslow:
     description: For internal slow RC oscillator
@@ -67,11 +61,11 @@ related_symbols:
   - "_RCSLOW"
   - "_RCFAST"
   - "_AUTOCLK"
-related_instructions:
-  - HUBSET
-  - CLKSET
-  - WAITX
-documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (ASMCLK), pp.57-58"
+related:
+  - language/pasm2/hubset.yaml
+  - language/spin2/methods/clkset.yaml
+  - language/pasm2/waitx.yaml
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55, Clock Setup (ASMCLK), pp.57-58; description (leaving a different PLL setting): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), HUB, Configuring the Clock Generator (PLL switching warning)"
 documentation_level: complete
 last_updated: '2025-12-04'
 category: System Control

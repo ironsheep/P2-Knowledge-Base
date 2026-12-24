@@ -47,8 +47,8 @@ architecture_keys:
     key: p2kbArchHub
     description: "Hub memory and inter-COG communication"
   smart_pins:
-    key: p2kbArchSmartPinUsageAnalysis
-    description: "Smart Pin system overview and usage patterns"
+    key: p2kbArchSmartPins
+    description: "Smart Pin system: modes and configuration"
   cordic:
     key: p2kbArchCordic
     description: "CORDIC math accelerator"
@@ -69,7 +69,7 @@ questions:
       - p2kbSpin2Pinhigh
       - p2kbSpin2Pinlow
     example: |
-      PUB blink()
+      PUB blink()           ' use your board's LED pin; on a P2-EC32MB, P40-P57 are the PSRAM
         REPEAT
           PINHIGH(56)
           WAITMS(500)
@@ -81,8 +81,10 @@ questions:
       - p2kbPasm2Testp
       - p2kbSpin2Pinread
     example: |
-      IF PINREAD(0)
-        ' Button pressed
+      PUB main() | level
+        PINFLOAT(0)
+        REPEAT
+          level := PINREAD(0)    ' 1 = pin high, 0 = pin low; which one means pressed depends on the wiring
 
   "how do I set up the clock":
     keys:
@@ -98,7 +100,15 @@ questions:
       - p2kbSpin2Coginit
       - p2kbSpin2Cogspin
     example: |
-      COGSPIN(NEWCOG, method(), @stack)
+      VAR
+        LONG stack[64]      ' size it from the method: see p2kbSpin2Cogspin stack_requirements
+
+      PUB main() | cog
+        cog := COGSPIN(NEWCOG, worker(), @stack)    ' cog < 0: no cog was free
+
+      PRI worker()
+        REPEAT
+          WAITMS(1000)
 
   # === Communication ===
 
@@ -116,10 +126,13 @@ questions:
 
   "how do I implement I2C":
     keys:
-      - p2kbPasm2Drvh
+      - p2kbPasm2Fltl
       - p2kbPasm2Drvl
       - p2kbPasm2Testp
+      - p2kbSpin2Pinfloat
+      - p2kbSpin2Pinlow
     complexity: intermediate
+    tip: "I2C lines are open-drain with pull-ups: pull a line low with DRVL (Spin2 PINLOW), release it with FLTL (Spin2 PINFLOAT), and never drive it high."
 
   "how do I implement USB":
     keys:
@@ -137,7 +150,10 @@ questions:
 
   "how do I measure a pulse":
     keys:
-      - p2kbArchSmartPin00100PulseCycleOutput
+      - p2kbArchSmartPin10000TimeAStates
+      - p2kbArchSmartPin10001TimeAHighs
+      - p2kbArchSmartPin10011CountTimeXPeriods
+      - p2kbArchSmartPin10100CountHighsXPeriods
     complexity: intermediate
 
   "how do I generate PWM":
@@ -169,20 +185,23 @@ questions:
   "how do I share data between COGs":
     keys:
       - p2kbArchHub
-    tip: "Use DAT section for shared data, VAR for private"
+    tip: "VAR and DAT are both hub RAM, so any cog given the address can read and write either. Each object instance has its own VAR; its DAT is shared with the object's other instances."
 
   # === Optimization ===
 
   "how do I speed up my code":
     keys:
       - p2kbArchCog
+      - p2kbSpin2InlinePasm
     tip: "Use inline PASM for critical sections"
 
   "how do I reduce power consumption":
     keys:
-      - p2kbPasm2Waitct1
-      - p2kbPasm2Waitx
-    tip: "Use WAIT instructions to sleep COGs"
+      - p2kbPasm2Cogstop
+      - p2kbPasm2Waitint
+      - p2kbArchClockSystem
+      - p2kbSpin2Clkset
+    tip: "Stop cogs you do not need (COGSTOP), wait for interrupts with WAITINT, and run slow phases on RCSLOW. A Spin2 program changes its clock with CLKSET."
 
   "how do I use the CORDIC":
     keys:
@@ -195,8 +214,8 @@ questions:
 troubleshooting:
   "why won't my COG start":
     checklist:
-      - "Check the stack passed to COGSPIN against the method's worst case (no source states a minimum; measure the high-water mark -- see language/spin2/methods/cogspin.yaml)"
-      - "Check COGINIT return value"
+      - "Size the stack from the method's worst case (each nested call pushes a call frame plus its parameters and locals, and expressions push onto the stack; see language/spin2/methods/cogspin.yaml stack_requirements), then confirm the high-water mark with a fill pattern (application-notes/p2an006-sizing-cog-task-stacks.yaml)."
+      - "Check the result of a COGINIT or COGSPIN with NEWCOG (or COGEXEC_NEW) with < 0, not == -1: with no cog free it is $8000_000F. For a named cog, bit 31 is not a success test."
     keys:
       - p2kbArchCog
       - p2kbSpin2Coginit

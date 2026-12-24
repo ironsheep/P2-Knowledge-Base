@@ -2,9 +2,9 @@ keyword: BYTEFIT
 type: keyword
 category: Data Declaration Directives
 description: |
-  Data declaration directive for DAT blocks that stores 8-bit values with compile-time range validation.
-  Works like BYTE but validates that values fit within the byte range (-$80 to $FF).
-  Prevents silent truncation by catching overflow errors at compile time.
+  Data declaration directive for DAT blocks and inline PASM that stores 8-bit values with compile-time range validation.
+  Works like BYTE but verifies that values fit within -$80 to $FF.
+  A value out of range stops the compile instead of being truncated.
 
 syntax:
   - "BYTEFIT value [, value2, ...]"
@@ -15,7 +15,7 @@ valid_range:
   maximum: "$FF (255)"
   note: "Combined signed/unsigned range allows both signed (-128 to 127) and unsigned (0 to 255) values"
 
-location: DAT blocks only
+location: "DAT blocks and inline PASM sections"
 
 examples:
   - code: |
@@ -35,25 +35,27 @@ examples:
   - code: |
       DAT
         zeros       BYTEFIT   0[100]            ' Fill 100 bytes with 0
-        pattern     BYTEFIT   $AA[50], $55[50]  ' Alternating pattern
+        pattern     BYTEFIT   $AA[50], $55[50]  ' 50 bytes of $AA, then 50 of $55
     description: "Using multipliers for repeated values"
 
 comparison_with_byte: |
-  BYTE silently truncates values that don't fit (stores low 8 bits only).
-  BYTEFIT validates and produces compile error if value exceeds range.
-  Use BYTEFIT when data integrity is critical.
+  Under PNut-TS an out-of-range BYTE value compiles without a warning and keeps its low 8 bits.
+  BYTEFIT stops the compile instead.
 
 error_message: "BYTEFIT values must range from -$80 to $FF"
 
 notes:
-  - "Part of base Spin2 language - no version directive required"
-  - "DAT block directive, not a function"
-  - "No parentheses required - syntax is BYTEFIT value, not BYTEFIT(value)"
+  - "No version directive required"
+  - "No parentheses - write BYTEFIT value, not BYTEFIT(value)"
   - "Compile-time validation only - no runtime overhead"
-  - "Useful for lookup tables, configuration data, and protocol structures"
+
+documentation_source: "Parallax Propeller 2 Spin2 Language Documentation v55 (BYTEFIT: -$80 to $FF, DAT sections and inline PASM)"
+sources:
+  - "BYTE keeps the low 8 bits; BYTEFIT refuses out-of-range values: CP-068"
 
 related:
-  - WORDFIT
-  - BYTE
-  - WORD
-  - LONG
+  - language/spin2/keywords/WORDFIT.yaml
+  - language/spin2/keywords/BYTE.yaml
+  - language/spin2/keywords/WORD.yaml
+  - language/spin2/keywords/LONG.yaml
+  - language/pasm2/bytefit.yaml
