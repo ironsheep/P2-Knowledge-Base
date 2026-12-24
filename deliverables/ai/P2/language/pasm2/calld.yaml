@@ -12,7 +12,7 @@ description: >-
   its own return context for a later switch back.
 
   For a label within -256 to +255 instructions, write #label (it assembles to the
-  D,S form and counts whole instructions). Farther, write #\Addr. In a Spin2
+  D,S form and counts whole instructions). Farther, with PA, PB, PTRA or PTRB write #\Addr. In a Spin2
   object #\Addr reaches cog and LUT labels, not a hub label, from hub or cog code.
   See anti_patterns. CALLD PA and CALLD PB overwrite PA or PB, and CALLD PTRA and
   CALLD PTRB overwrite that pointer.

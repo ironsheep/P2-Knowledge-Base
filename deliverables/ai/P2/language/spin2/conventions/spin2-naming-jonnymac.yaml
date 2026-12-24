@@ -21,7 +21,7 @@ indentation:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), block entries and method bodies"
   type: "spaces"
   amount: 2
-  applies_to: "Entries inside con, var, obj and dat blocks, method bodies, and nested if, repeat and case statements"
+  applies_to: "Entries inside con, var and obj blocks, data entries in a dat block, method bodies, and nested if, repeat and case statements. PASM2 is laid out in fixed columns: see pasm2_layout in language/spin2/conventions/johnny-mac-documentation-style.yaml"
   conditions: "Conditions are written in parentheses: if (rxtail <> rxhead), repeat while (rxtail == rxhead)."
 
 naming:
@@ -38,7 +38,7 @@ naming:
     observed: ["cog", "rxp", "txp", "rxhub", "rxhead", "rxtail", "txdelay", "rxbuf", "pbuf", "ircog"]
     declaration: "The type (long, byte) is lowercase, followed by two spaces and then the name."
     pointer_parameters: "A parameter that holds an address is prefixed p_: p_str, p_args."
-    locals: "Locals follow the | after the signature and are short lowercase names: | idx, c, asc, field."
+    locals: "Locals follow the | after the signature and are short lowercase names: | idx, c, asc, digits."
   data_labels:
     source: "OBEX 2824 (NEC RX), dat block"
     style: "Capitalised: Banner (a byte string in a dat block)"
@@ -48,7 +48,7 @@ naming:
     layout: "The colons of the instances in a block are aligned."
   methods:
     source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), pub and pri methods"
-    style: "lowercase. A single word where one will do (start, stop, tx, rx, str, available, rxcheck, txflush, padstr, substr, tstart); underscores between words when several are needed (fmt_number, get_hex, get_nargs, wait_for_terminal)"
+    style: "lowercase. Many names are a single word or words run together (start, stop, tx, rx, str, available, rxcheck, rxflush, txflush, rxtime, padstr, substr, tstart); others separate words with underscores (fmt_number, get_hex, get_nargs, wait_for_terminal)"
     parentheses: "Always written, even with no parameters: pub null(), pub stop(), pub setup()."
     results: "Declared after a colon, lowercase: : b, : count, : result, : p_str1, value."
     private: "pri get_hex() and pri get_nargs() (OBEX 2842) are the private helpers of the object."

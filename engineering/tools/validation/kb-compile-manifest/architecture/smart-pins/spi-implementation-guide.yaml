@@ -3,11 +3,11 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: complete_spi_master_example.spin2
-    fp: "5c4f5782204468f0"
+    fp: "bc49bbe8f002f228"
     compile: fragment
     wrap: spin2-top
   - at: complete_spi_master_example.pasm2
-    fp: "9bb14f2b4cae28d7"
+    fp: "dddb3ca0fc906691"
     compile: fragment
     wrap: spin2-top
   - at: example_pin_layouts.layout_1.comment

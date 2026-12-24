@@ -7,7 +7,7 @@ blocks:
     compile: not-code
     reason: "YAML description prose (English sentences), not code"
   - at: examples[0].code
-    fp: "8e7b5c7c75648c30"
+    fp: "79768964fe6feff8"
     compile: fragment
     wrap: spin2-method
   - at: examples[1].code
@@ -15,9 +15,9 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[2].code
-    fp: "47266b85d996e762"
+    fp: "c698e7ab4164345c"
     compile: fragment
     wrap: spin2-method
   - at: examples[3].code
-    fp: "3605c44c7a165898"
+    fp: "8557cf01406131dc"
     compile: program

@@ -185,7 +185,7 @@ spin2_pasm2_integration:
               SETINT1 #1
               RET                   ' Return to Spin2
             timerISR
-              DRVNOT #56
+              DRVNOT #16
               ADDCT1 target, ##1_000_000
               RETI1
             target long 0           ' the ISR's own register: PR0..PR7 are shared with Spin2

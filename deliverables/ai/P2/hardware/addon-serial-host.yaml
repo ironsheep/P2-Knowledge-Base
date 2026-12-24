@@ -69,7 +69,8 @@ usb_host_capabilities:
     The board requires 5 V to function. On the P2 Eval Board, move the ACC HDR
     jumper across both pins (shipped off); on the P2 Edge Module Breadboard, set the
     accessory-header 5V shunt to ON; on the P2 Edge Breakout Board (#64029), keep
-    the "HDR 5V ON" jumper fitted.
+    the "HDR 5V ON" jumper fitted; on the P2 Edge Mini Breakout (#64019) the 5 V pins of
+    the P0-P23 headers are live whenever the board is powered.
 
 development_workflow:
   source: "P2 Eval Add-on Boards (#64006 Series) v2.0 1/12/2021, P2 Eval Serial Host Add-on Board (#64006B) (enable pins and the 5 V requirement), p.3, and the host compatibility, the 8-pin header block, and the auxiliary-power recommendation, p.1; the two USB inputs and their limits: Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications, p.2"

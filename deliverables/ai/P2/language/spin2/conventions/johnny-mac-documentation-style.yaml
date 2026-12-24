@@ -39,14 +39,14 @@ block_layout:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), block structure"
   rules:
     - "Block keywords are lowercase: con, obj, var, pub, pri, dat."
-    - "A con or dat block carries a short lowercase label in braces after the keyword: con { fixed io pins }, con { timing }, con { app io pins }, con { pst / formatting }, con { license }, dat { smart pin uart/buffer manager }. Some blocks are unlabelled (con, obj, var)."
-    - "One blank line follows the block keyword line; entries are indented two spaces."
+    - "A con or dat block may carry a short lowercase label in braces after the keyword: con { fixed io pins }, con { timing }, con { app io pins }, con { pst / formatting }, con { formatted strings commands }, con { license }, dat { smart pin uart/buffer manager }. Others are unlabelled (con, obj, var, and the dat block of OBEX 2824)."
+    - "One blank line follows the block keyword line; entries are indented two spaces (PASM2 in a dat block follows pasm2_layout instead)."
     - "Two blank lines separate blocks, and two blank lines separate methods."
-  order_observed: "OBEX 2842: header, doc comment, con blocks, obj, var, pub and pri methods, dat (PASM2), con { license }. OBEX 2824: header, con blocks, obj, dat, var, pub methods, con { license }."
+  order_observed: "OBEX 2842: header, doc comment, con blocks, obj, var, pub methods, a con block that holds only a comment, more pub and pri methods, dat (PASM2), con { license }. OBEX 2824: header, con blocks, obj, dat, var, pub methods, con { license }."
 
 indentation_and_width:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), method bodies and block entries"
-  indentation: "Two spaces per level, in block entries and in method bodies and nested statements. No tabs."
+  indentation: "Two spaces per level, in con, obj, var and data entries and in method bodies and nested statements; PASM2 follows pasm2_layout. No tabs."
   line_width: "No line of OBEX 2842 or of OBEX 2824 (jm_nec_rx_demo.spin2) is longer than 100 characters; the longest lines are exactly 100 (the header rule lines, and in OBEX 2842 the rule line above the PASM2 variables)."
   statements: "Conditions are written in parentheses: if (rxtail <> rxhead), repeat while (rxtail == rxhead), elseif (c == \"\\\"). OBEX 2824 also writes if not (ir.sensor_check())."
   keywords: "Every Spin2 keyword and built-in method is lowercase in both objects: repeat, if, elseif, quit, return, case, coginit, cogstop, longmove, longfill, muldiv64, pinstart, getct, waitct, waitms, strsize, lookdown, abs."
@@ -64,23 +64,23 @@ naming:
     observed: ["cog", "rxp", "txp", "rxhub", "rxhead", "txdelay", "rxbuf", "pbuf", "ircog"]
     declaration: "The type (long, byte) is lowercase, followed by two spaces and then the name; in OBEX 2842 most variables have a trailing comment."
     pointers: "A parameter that holds an address is prefixed p_: p_str, p_args."
-    locals: "Locals follow the | after the signature and are short lowercase names: | idx, c, asc, field."
+    locals: "Locals follow the | after the signature and are short lowercase names: | idx, c, asc, digits."
   objects:
     style: "lowercase instance names, short: nstr, ir, term"
     files: "The referenced object files are lowercase with a jm_ prefix: \"jm_nstr\", \"jm_nec_rx\", \"jm_fullduplexserial\"."
     cog_marker: "OBEX 2824 marks objects that start a cog with a leading * in the comment and explains the mark under the block: '* uses cog when loaded'. The master Spin cog is listed in a comment line: ' main  ' * master Spin cog."
   methods:
-    style: "lowercase. A single word where one will do (start, stop, tx, rx, str, available, rxcheck, txflush, padstr, substr, tstart); underscores between words when several are needed (fmt_number, get_hex, get_nargs, wait_for_terminal)"
+    style: "lowercase. Many names are a single word or words run together (start, stop, tx, rx, str, available, rxcheck, rxflush, txflush, rxtime, padstr, substr, tstart); others separate words with underscores (fmt_number, get_hex, get_nargs, wait_for_terminal)"
     signature: "Parentheses are always written, even with no parameters: pub null(), pub stop(), pub setup(). A result is declared after a colon, lowercase: : b, : count, : result, : p_str1, value."
     first_methods: "OBEX 2824 begins with pub main(), which calls setup() first; OBEX 2842 begins with pub null() (doc: 'This is not a top-level object')."
   data_labels: "A DAT data label is capitalised: Banner (OBEX 2824). PASM2 labels and registers are lowercase: uart_mgr, uart_main, rx_serial, rxd, t1, p_rxbuf."
 
 comments:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), comment placement"
-  method_documentation: "A method's documentation is written with '' (two apostrophes) lines. The signature line is followed by ONE blank line, then the '' lines, then one blank line, then the body."
-  doc_continuations: "Extra lines start with '' -- . Parameters may be listed with dots filling the name column ('' -- rxpin... receive pin), and a value table continues on '' lines aligned under the text."
+  method_documentation: "In OBEX 2842 a method's documentation is written with '' (two apostrophes) lines. The signature line is followed by ONE blank line, then the '' lines, then one blank line, then the body. OBEX 2824 has no '' documentation lines on any method."
+  doc_continuations: "Extra lines usually start with '' -- ; sub-items continue on indented '' lines. Parameters may be listed with dots filling the name column ('' -- rxpin... receive pin), and a value table continues on '' lines aligned under the text."
   not_every_method: "Not every method has documentation: lower() in OBEX 2842 and main(), setup() and wait_for_terminal() in OBEX 2824 have none."
-  trailing_comments: "A single apostrophe. Trailing comments start in column 65 in both objects (declarations, statements and PASM2; one comment in OBEX 2842 starts in column 64), lowercase, without a closing period."
+  trailing_comments: "A single apostrophe. Trailing comments start in column 65 in both objects (declarations, statements and PASM2; one comment in OBEX 2842 starts in column 64), mostly beginning in lowercase, without a closing period."
   section_comments: "OBEX 2842 puts a full-width rule line (apostrophe then dashes) between the PASM2 code and its res variables."
 
 pasm2_layout:
@@ -92,7 +92,7 @@ pasm2_layout:
     - "A WC or WZ effect sits in column 57; the trailing comment starts in column 65."
     - "A conditional prefix (if_nc, if_e, if_c) and the _ret_ prefix are indented four spaces, ahead of the mnemonic column."
     - "Two blank lines separate routines. Working registers are declared with res after a rule line, and the block ends with fit 496."
-    - "Comments describe what a step means, not what the mnemonic does, and use := to state the effect: ' t1 := @rxbuf, ' rxbuf[rxhead] := t3. Not every instruction has a comment."
+    - "Comments describe what a step means, not what the mnemonic does, and often use := to state the effect: ' t1 := @rxbuf, ' rxbuf[rxhead] := t3. Not every instruction has a comment."
 
 example_documented_method:
   source: "OBEX 2842 (Full Duplex Serial), pub start()"
@@ -110,7 +110,7 @@ example_documented_method:
       stop()
 
 example_program:
-  source: "Layout shown by OBEX 2824 (NEC RX): con blocks, var block, main() calling setup(). The program itself is illustrative, not part of either object."
+  source: "Layout shown by OBEX 2824 (NEC RX): con blocks, var block, main() calling setup(). The '' lines in setup() follow OBEX 2842. The program itself is illustrative, not part of either object."
   code: |
     con { timing }
 
@@ -122,7 +122,7 @@ example_program:
 
     con { app io pins }
 
-      LED1     = 56  { O }                                          ' Eval and Edge LEDs
+      LED1     = 56  { O }                                          ' Eval and P2-EC LEDs (P2-EC32MB: 38)
 
 
     var

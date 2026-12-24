@@ -39,7 +39,6 @@ string_creation_methods:
     result: "Address of length byte followed by string (no null terminator)"
     format: "First byte = length, followed by characters"
     requires_version: "{Spin2_v43} or later (without it LSTRING is not recognized)"
-    max_length: "254 bytes of data in PNut-TS (the length byte not counted)"
     advantages:
       - "Known length without scanning"
       - "Can contain zero bytes in content"

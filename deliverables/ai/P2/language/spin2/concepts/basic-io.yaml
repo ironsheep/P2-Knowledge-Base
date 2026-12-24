@@ -275,7 +275,7 @@ common_patterns:
             buttonPressed()
 
       PRI buttonPressed()
-        PINTOGGLE(56)                 ' act on the press (no debounce here)
+        PINTOGGLE(16)                 ' act on the press (no debounce here)
 
   parallel_bus_write:
     code: |

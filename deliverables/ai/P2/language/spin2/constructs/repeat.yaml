@@ -22,7 +22,7 @@ variants:
     description: "Infinite loop - continues until QUIT, RETURN or ABORT"
     example: |
       REPEAT
-        PINTOGGLE(56)
+        PINTOGGLE(16)
         WAITMS(500)
     
   - variant: "count"

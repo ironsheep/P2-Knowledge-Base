@@ -20,7 +20,7 @@ notes:
 - "The AUGS that a ## operand adds is an instruction of its own and takes its own pattern bit. Skip a SETQ, and an ALTx, together with the instruction it serves."
 - "A CALL, CALLPA or CALLPB that is not skipped suspends the pattern until the subroutine returns. CALLA, CALLB and CALLD PA do not."
 - "In cog/LUT code, if the instruction after a CALL might be skipped, write CALL #\\address or use a register. CALLPA and CALLPB have no absolute immediate form: give them a register."
-- "After any other absolute-address branch (JMP #\\label, JMP register, RET) the first instruction executed must not be skipped. Immediate-relative branches, the default in cog/LUT code, work."
+- "After any other absolute-address branch (JMP #\\label, JMP register, or a RET that is not the return from a CALL made in the sequence) the first instruction executed must not be skipped. Immediate-relative branches, the default in cog/LUT code, work."
 - "In a REP block, use SKIPF only if every pattern gives the same instruction count; end a pattern before a REP. Skipping works only outside interrupt service routines."
 source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), INSTRUCTION SKIPPING, p.21 (SKIPF and EXECF skip only in cog/LUT memory; CALL suspends) and p.22 (cancel cases, hub reverts to SKIP, REP, Special SKIPF Branching Rules); P2 hardware verification, EF-122 and EF-166 (SKIPF in hub execution follows its pattern as SKIP does), EF-091 (AUGS takes a bit), EF-108 and EF-110 (SETQ, ALTx), EF-165 (CALLA, CALLB, CALLD PA)"
 related:

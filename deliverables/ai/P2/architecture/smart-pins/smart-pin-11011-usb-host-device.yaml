@@ -91,8 +91,8 @@ code_examples:
     code: |
       CON
         _clkfreq = 80_000_000
-        usb_dm_pin = 56                          ' Even pin (DM)
-        usb_dp_pin = 57                          ' Odd pin (DP)
+        usb_dm_pin = 16                          ' Even pin (DM)
+        usb_dp_pin = 17                          ' Odd pin (DP)
 
       PUB main() | both_pins, usb_status
         both_pins := usb_dm_pin | (1 << 6)       ' Lower pin plus one more pin
@@ -114,7 +114,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        usb_dm_pin = 56                          ' Even pin (DM)
+        usb_dm_pin = 16                          ' Even pin (DM)
         usb_both = usb_dm_pin | (1 << 6)         ' Lower pin plus one more pin
         first_gap = 67                           ' Clocks from the SOP write to the first data byte
         byte_gap = 133                           ' Clocks between data bytes
@@ -182,7 +182,7 @@ configuration_constants:
   out_override: "true"
 
 notes:
-  - "The two pins must be an even/odd pair (only the LSB of the pin numbers differs), e.g. pins 56 and 57"
+  - "The two pins must be an even/odd pair (only the LSB of the pin numbers differs), e.g. pins 16 and 17"
   - "Even pin = DM, odd pin = DP"
   - "OUT and the %HHH_LLL drive modes of both pins are overridden to control their output states"
   - "Both pins are configured with one WRPIN #%1_11011_0,bothpins; WXPIN on the lower pin sets the mode and baud rate and can be changed on the fly"

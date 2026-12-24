@@ -72,7 +72,7 @@ execution_modes:
 
   hubexec: |
     HUBEXEC (%10_0000) - code executes directly from hub RAM
-    A larger effective code space, beyond the limit of about 1,000 instructions inside cog RAM
+    A larger effective code space, beyond the limit of about 1,000 instructions in cog registers and LUT RAM together (a cog-exec load fills only registers $000..$1F7)
     Most instructions (ALU and NOP among them) take their cog-execution figure; hub reads and writes, hub branches and the stack instructions have their own, and the FIFO instructions cannot be used
     A branch to a hub address takes 13...20 clocks, and can take one more if the target is not long-aligned: where timing matters, put ALIGNL before each hub branch target
     In a Spin2 object, hub-exec code must reach its hub labels with relative addressing (JMP #label, not JMP #\label)
@@ -82,9 +82,9 @@ examples:
       DAT
         ORG 0
       blink_code
-        DIRH  #56
+        DIRH  #16
       .loop
-        OUTNOT #56
+        OUTNOT #16
         WAITX ##25_000_000
         JMP   #.loop
         

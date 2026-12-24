@@ -9,7 +9,7 @@ description: >-
   borrow. If the WZ or WCZ effect is specified, the Z flag is set (1) if the result of
   Dest - Src is zero, or is cleared (0) if it is non-zero. To subtract unsigned,
   multi-long values, use SUB followed by one or more SUBX instructions, with WC or WCZ on
-  the SUB and on every SUBX that another SUBX follows. SUB and SUBX are also used in
+  the SUB and on every SUBX that another SUBX or a SUBSX follows. SUB and SUBX are also used in
   subtracting signed, multi-long values with SUBSX ending the sequence.
 result: >-
   Difference of unsigned Dest and unsigned Src is stored in Dest and optionally the C

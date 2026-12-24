@@ -7,6 +7,11 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
     assumes: [dest_reg, label:.target]
+  - at: idioms[0].examples[1]
+    fp: "bf27d34e0cab927c"
+    compile: fragment
+    wrap: pasm2-dat
+    assumes: [d_reg_number, s_reg_number]
   - at: idioms[1].examples[0]
     fp: "d9dfd9fa0ff5c0a6"
     compile: fragment
@@ -23,6 +28,6 @@ blocks:
     wrap: pasm2-dat
     assumes: [index, base_reg, value]
   - at: idioms[0].context
-    fp: "8c3a699a40182550"
+    fp: "1081be1f4e92207d"
     compile: not-code
-    reason: "YAML description prose (English sentences) with an inline spacing listing (setd/sets/nop) that is not a complete statement sequence"
+    reason: "YAML description prose (English sentences), not code"

@@ -201,7 +201,7 @@ debug_interaction:
 
 # Events generated
 events:
-  EVENT_XMT: "The streamer took an XCONT or XZERO command, so another can be given (event 10). A lone XINIT, an idle streamer and an empty command buffer do not set it."
+  EVENT_XMT: "The streamer took an XCONT or XZERO command, so another can be given (event 10). A lone XINIT, an idle streamer and an empty command buffer do not set it. An XINIT given while a command is still buffered sets it."
   EVENT_XFI: "The streamer ran out of commands (event 11). XSTOP on an idle streamer raises none."
   EVENT_XRO: "NCO rollover occurred (event 12)"
   EVENT_XRL: "Read LUT address $1FF (event 13)"

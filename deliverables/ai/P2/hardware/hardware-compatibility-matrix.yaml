@@ -147,7 +147,7 @@ addon_board_host_compatibility:
       - part: "64007"
         name: "WX Adapter (hosts #32420S Wi-Fi module)"
         pins_used: "base+0, +1, +6 and +7 of an 8-pin group; wireless programming needs the P56-P63 RES-logo header"
-        conflicts: "on a header other than P24-P31 or P56-P63, switch the host's accessory-header 5 V off before fitting this board: the header's 5 V pin meets the adapter's RES line. On the P2 Edge Mini Breakout that 5 V is always live, so do not fit it there on a header that carries 5 V."
+        conflicts: "switch the host's accessory-header 5 V off before fitting this board on any header that has a 5 V pin: that pin meets the adapter's RES line. The P24-P31 and P56-P63 headers have none on Eval Board Rev C and the Edge carriers; on Eval Board Rev B they have one too. On the P2 Edge Mini Breakout that 5 V is always live, so do not fit it there on a header that carries 5 V."
 
       - part: "64010"
         name: "Universal Motor Driver"

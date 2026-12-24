@@ -30,6 +30,10 @@ idioms:
       DIR and OUT bits.
     examples:
       - "fltl #spi_di addpins 2    ' float spi_di, spi_ck, spi_cs together (3 pins)"
+      - |
+        ' pins in a smart pin mode: float, then leave the mode
+        fltl    #spi_di addpins 2
+        wrpin   #0, #spi_di addpins 2
     context: |
       FLTL changes only this cog's DIR and OUT bits. The DIR bits of all cogs
       are OR'd, so a pin that another cog drives stays driven until that cog
@@ -37,9 +41,7 @@ idioms:
       stops the clock, since a stopped cog's DIR and OUT no longer drive pins.
       On a pin in a smart pin mode, FLTL holds the smart pin in reset, but an
       output that %TT in WRPIN enables stays enabled: write WRPIN #0 after the
-      FLTL to leave the mode:
-          fltl    #spi_di addpins 2
-          wrpin   #0, #spi_di addpins 2
+      FLTL to leave the mode (second example).
     related_instruction: language/spin2/operators/op_ADDPINS.yaml
     related_idiom: language/pasm2/idioms/pin-control.yaml
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Verify application checksum (stop: 'if checksum failed, float spi_cs/spi_ck/spi_di pins'); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), development history table (DIRx/OUTx/FLTx/DRVx and WRPIN span of pins), SMART PINS (DIR and OUT bits of the cogs are OR'd; DIR = 0 resets a smart pin; configure with DIR low); stopped cog: EF-105"

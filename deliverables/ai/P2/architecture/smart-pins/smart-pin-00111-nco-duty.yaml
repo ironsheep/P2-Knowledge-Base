@@ -43,7 +43,7 @@ reset_state: "During reset (DIR=0), IN is low and the output is low."
 # Complete Spin2 Example
 spin2_complete: |
   CON
-    PWM_PIN = 48
+    PWM_PIN = 16
     _clkfreq = 200_000_000
     
   PUB main()
@@ -136,7 +136,7 @@ pasm2_complete: |
                 BYTE  255,196,144,100,64,36,16,4
 
   ' Pin and mode configuration
-  pwm_pin       LONG  48
+  pwm_pin       LONG  16
   nco_duty_mode LONG  P_NCO_DUTY | P_OE
 
   ' Variables

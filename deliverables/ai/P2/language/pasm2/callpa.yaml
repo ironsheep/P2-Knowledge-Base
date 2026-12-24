@@ -6,7 +6,7 @@ description: >-
   instruction (PC + 1 if Cog/LUT execution; PC + 4 if Hub execution) by pushing to
   the stack (K), copies the value of Dest to PA, and jumps to the address specified
   by Src. The routine at the new address returns with RET, or with a _RET_ prefix
-  on an instruction. C and Z are restored from the stack only by RET with WC, WZ or
+  on an instruction that does not branch. C and Z are restored from the stack only by RET with WC, WZ or
   WCZ (RET WCZ restores both); _RET_ does not restore them.
 
   The address (Src) can be absolute or relative. To specify an absolute address,

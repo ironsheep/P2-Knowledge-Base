@@ -100,8 +100,8 @@ shared_resources:
       overwritten before it is read. Results are not queued: each of the X and Y channels holds the latest
       result to arrive, so read each result before the next command's result lands. Eight
       commands can be outstanding when each result is read in time: eight SETQ+QROTATE
-      commands, one per 8-clock hub slot, return every result when result 0, ready at clock
-      54, is read at clock 60. A back-to-back QMUL fill of register instructions only reads
+      commands, one per 8-clock hub slot, return every result when the first result
+      is read right after the eighth command. A back-to-back QMUL fill of register instructions only reads
       clean through 7 commands, and hub access inside the fill or drain loop loses results.
     latency: "See architecture/cordic.yaml (result_latency)"
     throughput: "Cogs can start CORDIC operations every #cogs clocks (8 for the P2X8C4M64P); each cog's hub slot comes around every 8 clocks"

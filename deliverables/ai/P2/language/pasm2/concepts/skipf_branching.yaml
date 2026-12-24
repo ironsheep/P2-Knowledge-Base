@@ -77,7 +77,7 @@ interaction_rules:
 
   with_other_branches:
     - "SKIPF works through all immediate-relative branches, the default for immediate branches in cog/LUT memory"
-    - "In a SKIPF or EXECF sequence, after an absolute-address branch other than a CALL (JMP #\\label, JMP register, RET) the first instruction executed after the branch must not be skipped; if it might be, end the pattern before the branch"
+    - "In a SKIPF or EXECF sequence, after an absolute-address branch other than a CALL (JMP #\\label, JMP register, or a RET that is not the return from a CALL made in the sequence) the first instruction executed after the branch must not be skipped; if it might be, end the pattern before the branch"
 
   with_rep:
     - "SKIP is fully compatible with REP. Keep SKIPF out of REP blocks unless every SKIPF pattern results in the same instruction count, which REP must be initiated with"

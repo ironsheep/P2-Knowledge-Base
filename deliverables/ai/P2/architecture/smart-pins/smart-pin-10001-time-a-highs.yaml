@@ -38,7 +38,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        pulse_pin = 53                           ' Pulse input signal
+        pulse_pin = 21                           ' Pulse input signal
       
       PUB main() | pulse_width, pulse_us
         pinstart(pulse_pin, P_HIGH_TICKS, 0, 0)
@@ -93,8 +93,8 @@ configuration_constants:
   binary_value: "%10001"
   common_modifiers:
     - "P_INVERT_A - Measure low periods instead of high"
-    - "P_FILT1_AB - Add filtering to reduce glitches"
-    - "P_SCHMITT_A - Use Schmitt trigger for cleaner edges"
+    - "P_FILT1_AB - Filter the A and B inputs using the global filt1 settings"
+    - "P_SCHMITT_A - Schmitt-trigger input on the A input"
 
 notes:
   - "Only times high states, ignores low periods"

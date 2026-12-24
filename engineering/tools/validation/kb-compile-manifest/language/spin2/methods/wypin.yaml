@@ -7,7 +7,7 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[1].code
-    fp: "9df0f5794ef85a15"
+    fp: "04af0c33095e1c57"
     compile: fragment
     wrap: spin2-method
     assumes: [period]

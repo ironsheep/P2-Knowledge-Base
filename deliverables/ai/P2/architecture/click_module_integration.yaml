@@ -90,13 +90,14 @@ implementation_patterns:
     code: |
       CON
         ' P2 Eval Click Adapter positions
-        #0[16], PINS_P0_P15, PINS_P16_P31, PINS_P32_P47
+        #0[16], PINS_P0_P15, PINS_P16_P31, PINS_P32_P47, PINS_P48_P63
       
       PUB start(eClickBasePin) : ok | basePin
         case eClickBasePin
           PINS_P0_P15:   basePin := 0
           PINS_P16_P31:  basePin := 16
           PINS_P32_P47:  basePin := 32
+          PINS_P48_P63:  basePin := 48     ' SPI pins land on P56-P59: see edge_hosts_caution
           other:
             debug("Invalid base pin selection")
             return false

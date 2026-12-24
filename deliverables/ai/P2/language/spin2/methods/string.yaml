@@ -34,10 +34,9 @@ examples:
 notes:
   - "Adds the zero terminator automatically"
   - 'STRING() takes quoted characters plus numeric values 1..255; neither STRING() nor @"..." processes backslash escapes. For escapes use @\"..." (a backslash before the opening quote), e.g. @\"Line\n"'
-  - "PNut-TS rejects STRING() data of more than 254 bytes (the terminator not counted)"
   - "The address points at bytes compiled into the program, so it stays valid after the method returns; to build or change text, STRCOPY it into your own buffer first"
 sources:
-  - "quoted characters and values: Parallax Propeller 2 Spin2 Language Documentation v55, String Methods (STRING); address in the program image: Parallax Spin2 Interpreter v55 (2026.05.07), hub_str; 254-byte limit: PNut-TS v1.55.13 (error m521)"
+  - "quoted characters and values: Parallax Propeller 2 Spin2 Language Documentation v55, String Methods (STRING); address in the program image: Parallax Spin2 Interpreter v55 (2026.05.07), hub_str"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
 timing:
   execution_model: |

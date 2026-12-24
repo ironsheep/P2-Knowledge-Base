@@ -7,7 +7,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: implementation_patterns.base_pin_configuration.code
-    fp: "dbcf826ec78edef2"
+    fp: "aebd663697aec4dc"
     compile: fragment
     wrap: spin2-top
     assumes: [csPin, CLICK_OFST_CS=con, sckPin, CLICK_OFST_SCK=con, mosiPin, CLICK_OFST_MOSI=con, misoPin, CLICK_OFST_MISO=con]

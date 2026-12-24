@@ -7,7 +7,7 @@ blocks:
     compile: not-code
     reason: "YAML prose (English sentences), not code (a why_this_matters paragraph that opens with a block keyword)"
   - at: block_types[0].syntax
-    fp: "5b4e5d78a57d6924"
+    fp: "9979656c42869a23"
     compile: fragment
     wrap: spin2-top
   - at: block_types[0].example
@@ -64,6 +64,6 @@ blocks:
     wrap: spin2-top
     assumes: [blink()->0/0]
   - at: block_types[5].syntax
-    fp: "e92f777e211eea7c"
+    fp: "1ef5247f9f77605c"
     compile: fragment
     wrap: spin2-top

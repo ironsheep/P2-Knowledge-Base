@@ -91,8 +91,8 @@ errata:
 
   E5:
     title: "The Goertzel Accumulators Trail by One Clock"
-    condition: "DDS/Goertzel SINC1 bursts whose sums are read with GETXACC after the burst."
-    effect: "A reading after a SINC1 burst of N clocks holds N-1 terms. The last term is added on the first active clock of the next Goertzel burst; waiting does not deliver it."
+    condition: "DDS/Goertzel bursts, SINC1 or SINC2, whose sums are read with GETXACC after the burst."
+    effect: "A reading after a SINC1 burst of N clocks holds N-1 terms. The last term is added on the first active clock of the next Goertzel burst; waiting does not deliver it. A SINC2 burst of N clocks with a constant term C adds C * N * (N-1) / 2 to the reading when the first stage starts at zero, as a zero-term SINC1 burst leaves it."
     workaround: "Follow each SINC1 burst with a short zero-term SINC1 burst (input enables S[15:12] clear) before reading, and take the difference between an idle read before the burst and one after the zero-term burst (E4). The full procedure is language/pasm2/getxacc.yaml reading_protocol. In SINC2 a zero-term burst does not deliver the term: a SINC2 zero-term burst adds the first-stage value to the reading on every one of its clocks."
     related:
       - language/pasm2/getxacc.yaml

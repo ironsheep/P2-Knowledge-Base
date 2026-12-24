@@ -41,20 +41,20 @@ timing:
 source: "timing.pin_propagation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING; smart pin note: the same, SMART PINS (%TT governs output enable; SMART output overrides OUT); Parallax Spin2 interpreter v55 (drvnz); timing.execution_model: hub RAM slice access and interpreter v55"
 
 examples:
-  - code: "PINLOW(56)"
-    description: "Drive pin 56 low (turn off LED)"
+  - code: "PINLOW(16)"
+    description: "Drive pin 16 low"
     
   - code: "PINLOW(0 ADDPINS 7)"
     description: "Drive pins 0 through 7 low simultaneously"
     
-  - code: "PINLOW(49..40)"
-    description: "Drive pins 40 through 49 low (ranges are written Top..Bottom)"
+  - code: "PINLOW(23..16)"
+    description: "Drive pins 16 through 23 low (ranges are written Top..Bottom)"
     
   - code: |
       VAR
         LONG led_pin
       PUB main()
-        led_pin := 56
+        led_pin := 56         ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
         PINLOW(led_pin)
     description: "Use a variable for the pin number"
 

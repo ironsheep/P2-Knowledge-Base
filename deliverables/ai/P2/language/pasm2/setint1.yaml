@@ -12,7 +12,7 @@ timing:
 description: 'Set INT1 source to D[3:0].'
 notes:
 - "First point IJMP1 ($1F4) at the ISR (MOV IJMP1,#isr), then execute SETINT1."
-- "D[3:0]: 0 = off (default), 1-3 = CT passed CT1/CT2/CT3, 4-7 = SE1-SE4, 8 = PAT pin pattern, 9 = FBW FIFO block wrap, 10 = XMT streamer took an XCONT or XZERO (an idle streamer or a lone XINIT does not set it), 11 = XFI streamer finished, 12 = XRO streamer NCO rollover, 13 = XRL streamer read LUT $1FF, 14 = ATN attention, 15 = QMT GETQX/GETQY without a CORDIC result."
+- "D[3:0]: 0 = off (default), 1-3 = CT passed CT1/CT2/CT3, 4-7 = SE1-SE4, 8 = PAT pin pattern, 9 = FBW FIFO block wrap, 10 = XMT streamer took an XCONT or XZERO (an idle streamer or a lone XINIT does not set it; an XINIT given while a command is still buffered does), 11 = XFI streamer finished, 12 = XRO streamer NCO rollover, 13 = XRL streamer read LUT $1FF, 14 = ATN attention, 15 = QMT GETQX/GETQY without a CORDIC result."
 - "On an INT1 interrupt the return address and C/Z are stored in IRET1 ($1F5); return with RETI1 or RESI1. Events that arrive while the interrupt is waiting to branch or its ISR is running are ignored."
 flags_affected:
   C: No effect

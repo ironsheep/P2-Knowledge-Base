@@ -38,7 +38,7 @@ archetypes:
         _clkfreq = 200_000_000
 
       CON { pin assignments }
-        LED_PIN = 56
+        LED_PIN = 56              ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
         SERIAL_TX = 62
         SERIAL_RX = 63
 
@@ -125,16 +125,16 @@ archetypes:
 
   - archetype: "singleton_object"
     description: |
-      Uses DAT section for state shared across all instances. Useful for system-wide
+      Uses DAT section for state shared by the instances of one object image. Useful for system-wide
       resources like logging, configuration, or resource pools. Uses locks for
       multi-COG safety.
     characteristics:
-      - "Uses DAT for state (shared across instances)"
+      - "Uses DAT for state (shared by the instances of one object image)"
       - "Lock-protected for multi-COG safety"
       - "Single initialization, multiple users"
       - "Useful for logging, config, resource pools"
     template: |
-      DAT { shared state - all instances see the same data }
+      DAT { shared state - the instances of one object image see the same data }
         shared_lock    LONG  -1
         shared_counter LONG  0
 
@@ -170,7 +170,7 @@ archetypes:
     child_template: |
       CON { defaults - can be overridden by parent }
         DEFAULT_PERIOD_MS = 1000
-        DEFAULT_PIN = 56
+        DEFAULT_PIN = 56          ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
 
       VAR
         LONG period_ms
@@ -419,13 +419,13 @@ data_sharing_patterns:
             LONG[buf_ptr][i] *= 2
 
   - pattern: "shared_dat_singleton"
-    description: "Use DAT for data shared across all instances"
+    description: "Use DAT for data shared by the instances of one object image"
     code: |
       DAT
         shared_config  LONG  0
 
       PUB set_config(value)
-        shared_config := value    ' All instances see change
+        shared_config := value    ' every instance of this object image sees it
 
   - pattern: "parameter_block"
     description: "COG-to-COG communication via shared memory"
@@ -511,13 +511,13 @@ anti_patterns:
 
   - anti_pattern: "var_for_shared_data"
     severity: "logic_error"
-    description: "Using VAR when data should be shared across instances"
+    description: "Using VAR when data should be shared by the instances of one object image"
     wrong: |
       VAR
         LONG shared_counter    ' Each instance has own copy!
     correct: |
       DAT
-        shared_counter  LONG  0    ' Single copy for all
+        shared_counter  LONG  0    ' One copy for the instances of this object image
 
   - anti_pattern: "missing_error_handling"
     severity: "reliability"
@@ -590,7 +590,7 @@ notes:
   - "Combine simple objects through composition"
   - "Keep public interfaces minimal and stable"
   - "Use PRI for implementation details"
-  - "VAR is per-instance; DAT is shared across all instances"
+  - "VAR is per-instance; DAT is one copy per object image, shared by its instances"
   - "Always clean up resources in stop() methods"
   - "Use locks when multiple COGs access shared data"
 

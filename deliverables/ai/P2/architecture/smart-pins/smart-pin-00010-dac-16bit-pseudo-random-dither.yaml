@@ -60,7 +60,7 @@ pin_behavior:
 # Complete Spin2 Example
 spin2_complete: |
   CON
-    DAC_PIN = 48
+    DAC_PIN = 16
     
   VAR
     LONG dac_value
@@ -144,7 +144,7 @@ pasm2_complete: |
                 BYTE  $98,$9B,$9E,$A1,$A4,$A7,$AA,$AD
 
   ' Pin assignment and mode
-  dac_pin       LONG  48
+  dac_pin       LONG  16
   dac_mode      LONG  P_DAC_DITHER_RND | P_DAC_124R_3V | P_OE
 
   ' Variables

@@ -35,10 +35,10 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: interrupt_sources_detail[1].setup
-    fp: "acb5b198aac18c71"
+    fp: "7269d086b224019f"
     compile: fragment
     wrap: pasm2-dat
-    assumes: [timeout]
+    assumes: [timeout, isr1]
   - at: programming_patterns[0].code
     fp: "a8ed944a7ed45e5a"
     compile: fragment

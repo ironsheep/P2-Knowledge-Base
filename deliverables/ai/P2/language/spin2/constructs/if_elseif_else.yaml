@@ -32,9 +32,9 @@ syntax_forms:
     description: "Execute one of two blocks based on condition"
     example: |
       IF sensor < threshold
-        PINHIGH(56)
+        PINHIGH(16)
       ELSE
-        PINLOW(56)
+        PINLOW(16)
     
   - form: "if_elseif_chain"
     syntax: |

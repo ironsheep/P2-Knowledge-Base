@@ -48,8 +48,8 @@ pin_behavior:
 # Complete Spin2 Example
 spin2_complete: |
   CON
-    CLK_PIN = 40
-    TX_PIN = 41  ' Sync serial TX companion
+    CLK_PIN = 8
+    TX_PIN = 9  ' Sync serial TX companion
     
   PUB main()
     ' Generate a fixed number of clock transitions
@@ -120,7 +120,7 @@ pasm2_complete: |
           WXPIN #100, pin             ' 100 clocks per clock edge
           DIRH  pin
 
-          MOV   pin, #41              ' TX pin
+          MOV   pin, #9               ' TX pin
           DIRL  pin
           WRPIN ##P_SYNC_TX | P_OE | P_MINUS1_B, pin   ' B input = the clock pin (pin-1)
           WXPIN #%1_00111, pin        ' Start-stop, 8-bit
@@ -132,7 +132,7 @@ pasm2_complete: |
           RET
 
   ' Pin and mode configuration
-  clk_pin       LONG  40
+  clk_pin       LONG  8
   trans_mode    LONG  P_TRANSITION | P_OE
 
   ' Variables

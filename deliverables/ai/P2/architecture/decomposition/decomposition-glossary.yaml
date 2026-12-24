@@ -135,9 +135,8 @@ decomposition_forces:
         → policy (behavior). Layer by unit conversion and axis of change, never by line
         or component count.
       p2_mechanism: |
-        Cog register RAM is 512 longs, of which $000-$1EF are general-purpose registers,
-        so deep layering trades against per-call cost and cog-local memory — altitude
-        sometimes yields to pragmatism.
+        A Spin2 tier costs a method call and hub RAM; a PASM tier also takes register space
+        ($000-$1EF are the general-purpose registers). Altitude sometimes yields to pragmatism.
       physics_grounding:
         - "Cog-local RAM size bound — architecture/cog.yaml; architecture/p2-architecture-mental-model.yaml (cog_independence)"
       entry: "architecture/decomposition/altitude-layering.yaml"

@@ -17,7 +17,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [delay]
   - at: idioms[2].examples[0]
-    fp: "cd4aedfa5415c3f4"
+    fp: "33c80576a5f08684"
     compile: fragment
     wrap: pasm2-dat
   - at: idioms[2].examples[1]
@@ -25,7 +25,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: idioms[3].examples[0]
-    fp: "fa18ab33d82466a4"
+    fp: "1218727241d7a45c"
     compile: fragment
     wrap: pasm2-dat
   - at: idioms[3].examples[1]
@@ -37,7 +37,7 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
   - at: idioms[4].examples[1]
-    fp: "188ac62587c7a854"
+    fp: "8ed92a692bf6aca7"
     compile: fragment
     wrap: pasm2-dat
   - at: idioms[5].examples[0]
@@ -58,6 +58,6 @@ blocks:
     wrap: pasm2-dat
     assumes: [ct1, period]
   - at: idioms[1].examples[0]
-    fp: "1f516439573147e2"
+    fp: "d5d46930ccb30c7a"
     compile: fragment
     wrap: pasm2-dat

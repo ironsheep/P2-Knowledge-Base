@@ -55,10 +55,14 @@ description: |
     - Drive strength. It is a set of DRIVE MODES. The eight
       modes, their %HHH/%LLL encodings and their P_* constant names are defined once, in
       architecture/pin-drive-configuration.yaml.
-    - Slew rate. There is no slew-rate setting. The pin-mode field M[12:0] holds the mode
-      select, C (live/clocked), I, O, HHH and LLL (and, in the DAC and level-comparison
-      families, an 8-bit level D); drive strength is the HHH/LLL rung.
-source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (Smart I/O pins; drive modes), p.2, and SYSTEM CHARACTERISTICS (Absolute Maximum Electrical Ratings, DC Characteristics), pp.47-48"
+    - Slew rate. There is no slew-rate setting. In the logic, Schmitt, pin-to-pin
+      comparator and ADC modes, drive strength is the HHH/LLL rung of the pin-mode field
+      M[12:0]. A DAC mode sets its own output impedance, and a level-comparison (> D) mode
+      has a fixed drive resistance (each constant's entry in
+      language/spin2/symbols/spin2-builtin-symbols-complete.yaml gives it). In those two
+      families the low 8 bits are the level D, so do not OR P_HIGH_* or P_LOW_* constants
+      into them.
+source: "Parallax Propeller 2 (P2X8C4M64P) Datasheet 2022/11/01, FEATURES (Smart I/O pins; drive modes), p.2, Pin Modes (pin-mode families), p.24, and SYSTEM CHARACTERISTICS (Absolute Maximum Electrical Ratings, DC Characteristics), pp.47-48"
 
 instruction_to_pin_timing:
   description: |

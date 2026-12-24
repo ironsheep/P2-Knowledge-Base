@@ -329,7 +329,7 @@ coordination:
     write_side: |
       With the streamer driving a P_SYNC_TX MOSI against a P_TRANSITION SCK,
       the write pad depends on the rate too: find it for each rate by writing
-      known data and reading it back. At a losing pad, whole sectors are written
+      known data and reading it back. At a losing pad the data arrives
       corrupt with no error or status bit.
     source: "Parallax SPI Flash Programmer and Boot Loader v51, Loader, Read in remaining application longs (.block: waitx #3 'align spi_ck transitions with spi_do sampling'; the loader issues no HUBSET before this read); Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), clock sources (RCFAST, 20 MHz+, used on boot-up); write_side: XF-001 (one board, one host implementation; the rate dependence and the silent corruption)"
 

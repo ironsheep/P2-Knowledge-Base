@@ -87,7 +87,7 @@ notes:
 - "A count above $FFFF spills into D[31:16]. With X_IMM_32X1_1DAC1 + X_PINS_ON, a count of 131,072 assembles to the word for the next pin with count 0."
 - "A count of 0 stops the streamer; architecture/streamer/overview.yaml (count_field.zero) gives what stops with it."
 - "XSTOP or XINIT #0,#0 that stops a running command leaves the streamer-finished (XFI) flag reading set. Given to an idle streamer, it raises no XFI. Do not WAITXFI after XSTOP or after any XINIT with a count of 0."
-- "An XINIT given while a command is still buffered leaves the streamer-empty (XMT) flag reading set."
+- "An XINIT given while a command is still buffered sets the streamer-empty (XMT) flag."
 - "SETQ D immediately before XINIT sets the NCO frequency at the first clock of the command; with no SETQ the frequency stays as it is."
 sources:
   - "notes (XFI after XSTOP and count-0 XINIT): EF-327, EF-375; (XMT after XINIT over a buffered command): EF-328; (SETQ before XINIT): Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), STREAMER"

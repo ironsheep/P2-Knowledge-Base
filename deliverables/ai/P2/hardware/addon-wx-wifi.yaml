@@ -33,9 +33,10 @@ eval_header_occupant: false
 form_factors:
   source: "ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016, Features (32420D, a 3.3 V, 2 mm DIP package designed to work with the socket on the Propeller Activity Board, both original 32910 and WX #32912), p.1, and Functional Description (2) WX compatible headers, p.4; P2 side: P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020, overview and Specifications (a 10-pin SIP socket for the Parallax WX WiFi ESP8266 SIP Module #32420S on a standard 2x6 way accessory header), p.1, and Pin Connections (header drawing: the RES position), p.6; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, What's New for Rev C? (the 5V pin next to P62 replaced with a RESET input), p.3; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5"
   p2_five_volt_caution: >-
-    On a header other than P24-P31 or P56-P63, switch the host's accessory-header
-    5 V off before fitting the P2 WX Adapter: the header's 5 V pin meets the
-    adapter's RES line. On the P2 Edge Mini Breakout that 5 V is always live, so do
+    Switch the host's accessory-header 5 V off before fitting the P2 WX Adapter on any
+    header that has a 5 V pin: that pin meets the adapter's RES line. The P24-P31 and
+    P56-P63 headers have none on Eval Board Rev C and the Edge carriers; on Eval Board
+    Rev B they have one too. On the P2 Edge Mini Breakout that 5 V is always live, so do
     not fit it there on a header that carries 5 V.
   variants:
     - part: "32420S"
@@ -60,7 +61,7 @@ core:
   firmware: "OTA-upgradeable via the module's web UI"
   certifications: "FCC, CE, KCC, TELEC, LCIE, IC"
   power:
-    sip_vin: "3.3 V or 5 V on VIN (SIP pin 1). VIN also sets the logic level of the SIP pins: for a P2, power it from a 3.3 V supply able to give 360 mA. A P2 board's VIO pin gives up to 300 mA. At 5 V the module's outputs swing to 5 V, which the P2 I/O pins do not tolerate."
+    sip_vin: "3.3 V or 5 V on VIN (SIP pin 1). VIN also sets the logic level of the SIP pins: use 3.3 V with a P2. On the P2 WX Adapter the module runs from the header's VIO pin, which gives up to 300 mA for its 8-pin group, while transmit peaks reach 360 mA: keep other loads off that group. Wired on a breadboard, give it a 3.3 V supply able to give 360 mA. At 5 V the module's outputs swing to 5 V, which the P2 I/O pins do not tolerate."
     dip_vin: "3.3 V only"
     current: "75 mA typical, Wi-Fi transmit peaks up to 360 mA"
   operating_temperature: "0 to +70 C (+32 to +158 F)"

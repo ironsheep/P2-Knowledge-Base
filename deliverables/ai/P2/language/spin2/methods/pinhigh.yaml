@@ -41,8 +41,8 @@ timing:
 source: "timing.pin_propagation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING; smart pin note: the same, SMART PINS (%TT governs output enable; SMART output overrides OUT); Parallax Spin2 interpreter v55 (drvnz); timing.execution_model: hub RAM slice access and interpreter v55"
 
 examples:
-  - code: "PINHIGH(56)"
-    description: "Drive pin 56 high (typically an LED pin)"
+  - code: "PINHIGH(16)"
+    description: "Drive pin 16 high"
     
   - code: "PINHIGH(0 ADDPINS 7)"
     description: "Drive pins 0 through 7 high simultaneously"
@@ -52,7 +52,7 @@ examples:
     
   - code: |
       CON
-        LED = 56
+        LED = 56              ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
       PUB main()
         PINHIGH(LED)
     description: "Use a constant for the pin number"

@@ -1840,7 +1840,7 @@ spin2_builtin_symbols:
       subcategory: "event_sources"
       value: "$0000_000A"
       description: "Streamer command-empty event"
-      set_when: "The streamer takes an XCONT or XZERO command (a queued one when it takes over, or at once on an idle streamer). A lone XINIT, an idle streamer and an empty command buffer do not set it."
+      set_when: "The streamer takes an XCONT or XZERO command (a queued one when it takes over, or at once on an idle streamer). A lone XINIT, an idle streamer and an empty command buffer do not set it. An XINIT given while a command is still buffered sets it."
       language_scope: "PASM only"
       related_symbols: ["EVENT_XFI", "EVENT_XRO", "EVENT_XRL"]
 

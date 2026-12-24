@@ -35,11 +35,11 @@ examples:
     
   - code: |
       REPEAT
-        PINHIGH(56)
+        PINHIGH(16)
         WAITMS(500)
-        PINLOW(56)
+        PINLOW(16)
         WAITMS(500)
-    description: "Blink LED at 1Hz"
+    description: "Blink an LED on P16 at 1Hz"
     
   - code: |
       VAR
@@ -47,7 +47,7 @@ examples:
       PUB variable_delay()
         delay_time := 100
         REPEAT 10
-          PINTOGGLE(56)
+          PINTOGGLE(16)
           WAITMS(delay_time)
           delay_time += 50
     description: "Variable delay that increases each iteration"

@@ -51,7 +51,7 @@ pnut-ts:
     - option: "-D, --Define <symbol...>"
       description: "Define (add) preprocessor symbol(s)"
     - option: "-U, --Undefine <symbol...>"
-      description: "Undefine (remove) preprocessor symbol(s)"
+      description: "Block a #PRAGMA EXPORTDEF of the symbol(s); it does not remove a symbol defined with -D or #DEFINE"
     - option: "-I, --Include <dir...>"
       description: "Add preprocessor include directories"
     - option: "-C, --cache"

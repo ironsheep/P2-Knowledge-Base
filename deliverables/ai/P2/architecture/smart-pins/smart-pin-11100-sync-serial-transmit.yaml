@@ -51,8 +51,8 @@ pins:
 # Complete Spin2 Example
 spin2_complete: |
   CON
-    TX_PIN = 41
-    CLK_PIN = 42                             ' TX_PIN + 1, matching P_PLUS1_B
+    TX_PIN = 9
+    CLK_PIN = 10                             ' TX_PIN + 1, matching P_PLUS1_B
 
   PUB main() | mode
     ' 8-bit synchronous transmit, positive edge
@@ -129,8 +129,8 @@ pasm2_complete: |
           RET
 
   ' Pin assignments and mode constants
-  tx_pin        LONG  41
-  clk_pin       LONG  42                               ' tx_pin + 1 (P_PLUS1_B)
+  tx_pin        LONG  9
+  clk_pin       LONG  10                               ' tx_pin + 1 (P_PLUS1_B)
   sync_tx_pos   LONG  P_SYNC_TX | P_OE | P_PLUS1_B                ' %0000_0001_000_0000000000000_01_11100_0
   sync_tx_neg   LONG  P_SYNC_TX | P_OE | P_PLUS1_B | P_INVERT_B   ' %0000_1001_000_0000000000000_01_11100_0
   clk_mode      LONG  P_TRANSITION | P_OE              ' %0000_0000_000_0000000000000_01_00101_0

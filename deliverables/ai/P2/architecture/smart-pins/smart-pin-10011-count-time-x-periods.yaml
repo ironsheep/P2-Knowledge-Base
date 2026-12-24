@@ -40,7 +40,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        signal_pin = 53
+        signal_pin = 21
 
       PUB main() | total_time, avg_period
         ' Configure for 10 period measurement, A-rise to A-rise on the one pin

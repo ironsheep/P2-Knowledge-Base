@@ -8,7 +8,7 @@ blocks:
     wrap: spin2-method
     assumes: [x, handle_overflow()->1/0]
   - at: syntax_forms[1].example
-    fp: "452c2e386e3a23ec"
+    fp: "b95b3a503fb0200d"
     compile: fragment
     wrap: spin2-method
     assumes: [sensor, threshold]

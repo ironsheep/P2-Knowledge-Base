@@ -30,7 +30,7 @@ description: |-
   - %10011 to %10111: Y[1:0] selects the A-input and B-input sensitivity (%00 A rise to B rise, %01 A rise to B edge, %10 A edge to B rise, %11 A edge to B edge).
   - Serial transmit (%11100, %11110) and USB (%11011): Y is the word or byte to send.
   - Counters (%01110, %01111): Y[0] selects count-only (0) or increment/decrement (1); it is not a count, and the measurement period is X.
-  - ADC sample/filter modes (%11000, %11001) other than SINC2 sampling: Y[13:0] replaces the period set by WXPIN. In raw bitstream mode (X[5:4] = %11) the period is Y mod 512, so Y = 0 and Y = 512 both give 512.
+  - ADC sample/filter modes (%11000, %11001) other than SINC2 sampling: Y[13:0] replaces the period set by WXPIN. In the raw bitstream mode (X[5:4] = %11) of %11000 the period is Y mod 512, so Y = 0 and Y = 512 both give 512; in that mode of %11001 keep Y at 512 or less.
 
   Cogs that execute WRPIN, WXPIN, WYPIN, RDPIN or AKPIN on the same smart pin must do so at different times: the pin OR's the write-data and acknowledgement buses of all cogs, and simultaneous use clobbers the bus data.
 sources:

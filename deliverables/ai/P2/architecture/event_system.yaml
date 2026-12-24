@@ -133,7 +133,7 @@ event_clearing:
       cleared_on_cog_start: "A COGINIT of a cog that ran leaves it as it was. Clear it with an instruction from cleared_by before waiting on or testing it."
     - event: 10
       name: "streamer took a command (XCONT or XZERO)"
-      set_by: "The streamer taking an XCONT or XZERO command (a queued one when it takes over, at once on an idle streamer). A lone XINIT, an idle streamer and an empty command buffer do not set it"
+      set_by: "The streamer taking an XCONT or XZERO command (a queued one when it takes over, at once on an idle streamer). A lone XINIT, an idle streamer and an empty command buffer do not set it; an XINIT given while a command is still buffered sets it"
       cleared_by: "XINIT, XZERO, XCONT, POLLXMT, WAITXMT, JXMT, JNXMT"
       cleared_on_cog_start: "A COGINIT of a cog that ran leaves it as it was. Clear it with an instruction from cleared_by before waiting on or testing it."
     - event: 11

@@ -39,8 +39,8 @@ dac_noise_mode:
 # Complete Spin2 Example
 spin2_complete: |
   CON
-    REPO_PIN = 48
-    NOISE_PIN = 49
+    REPO_PIN = 16
+    NOISE_PIN = 17
     
   VAR
     LONG shared_value
@@ -114,8 +114,8 @@ pasm2_complete: |
           RET
           
   ' Pin assignments
-  repo_pin      LONG  48
-  noise_pin     LONG  49
+  repo_pin      LONG  16
+  noise_pin     LONG  17
   repo_mode     LONG  P_REPOSITORY
   noise_mode    LONG  P_DAC_NOISE | P_DAC_124R_3V | P_OE
 

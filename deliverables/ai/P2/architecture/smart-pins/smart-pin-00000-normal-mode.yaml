@@ -34,8 +34,8 @@ pins:
 # Complete Spin2 Example
 spin2_complete: |
   CON
-    LED_PIN = 56
-    BUTTON_PIN = 57
+    LED_PIN = 56              ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
+    BUTTON_PIN = 17
     
   PUB main()
     ' Configure as normal I/O (smart pin OFF)
@@ -102,8 +102,8 @@ pasm2_complete: |
           JMP   #main_loop
           
   ' Pin assignments
-  led_pin       LONG  56
-  button_pin    LONG  57
+  led_pin       LONG  56      ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
+  button_pin    LONG  17
   
   ' Variables
   pin           RES   1

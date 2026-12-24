@@ -18,7 +18,7 @@ window_name_rules:
     PNut-TS gives no warning for a window named after a directive or a Spin2
     reserved word: SCOPE windows named Trace and Field both compile.
   known_failure: "Under PNut, debug(`SCOPE Trace POS 0 0 SIZE 400 220 SAMPLES 256) opens no window, while the same create line named D opens one. The build gives no error."
-  guidance: "When generating code, give a window a plain short name that is not a display type, a directive of any window, or a color word (Scan, Panel, Waves, Status, Probe, Mon): such a name can stop the window opening with no build error (a SCOPE named Trace does). A directive of ANOTHER window counts too."
+  guidance: "When generating code, give a window a plain short name such as Scan, Panel, Waves, Status, Probe or Mon. Do not name it after a display type, a directive of any window (another window's directives count too) or a color word: such a name can stop the window opening with no build error (a SCOPE named Trace does)."
 
 display_types:
   - name: TERM

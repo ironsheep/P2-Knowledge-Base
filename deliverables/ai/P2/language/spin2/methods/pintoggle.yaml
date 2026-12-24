@@ -42,12 +42,12 @@ timing:
 source: "timing.pin_propagation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING; smart pin note: the same, SMART PINS; Parallax Spin2 interpreter v55 (drvnot); P2 Instructions v35, DRVNOT (toggles the OUT bit); timing.execution_model: hub RAM slice access and interpreter v55"
 
 examples:
-  - code: "PINTOGGLE(56)"
-    description: "Toggle pin 56 (LED will change state)"
+  - code: "PINTOGGLE(16)"
+    description: "Toggle pin 16 (an LED on it changes state)"
     
   - code: |
       REPEAT
-        PINTOGGLE(56)
+        PINTOGGLE(16)
         WAITMS(500)
     description: "Blink an LED at 1Hz"
     

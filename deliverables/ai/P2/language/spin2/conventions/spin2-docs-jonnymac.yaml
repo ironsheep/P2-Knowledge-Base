@@ -23,19 +23,19 @@ comment_types:
     language: "Plain English sentences; no @param or @returns tags appear in either object"
   code_comments:
     prefix: "'"
-    placement: "Trailing, starting in column 65 (one comment in OBEX 2842 starts in column 64); lowercase, no closing period"
+    placement: "Trailing, starting in column 65 (one comment in OBEX 2842 starts in column 64); mostly beginning in lowercase, no closing period"
   pasm2_comments:
     prefix: "'"
     placement: "Trailing, starting in column 65, after the optional WC/WZ column (see pasm2_layout in language/spin2/conventions/johnny-mac-documentation-style.yaml)"
-    style: "Describe the meaning of a step, using := to state the effect: ' t1 := @rxbuf. Not every instruction has a comment."
+    style: "Describe the meaning of a step, often using := to state the effect: ' t1 := @rxbuf. Not every instruction has a comment."
 
 method_documentation_layout:
   source: "OBEX 2842 (Full Duplex Serial), pub methods (null, tstart, start, stop, rx, rxcheck, rxtime, padstr, format)"
   structure:
     - "Signature line."
     - "ONE blank line."
-    - "Documentation: '' lines. The first line says what the method does."
-    - "Further lines start with '' -- and add a constraint, a parameter or a return value."
+    - "Documentation: '' lines. The first line usually says what the method does."
+    - "Further lines start with '' -- (or continue an item, indented) and add a constraint, a parameter or a return value."
     - "ONE blank line."
     - "Body, indented two spaces."
   coverage: "Not every method is documented: lower() in OBEX 2842 and main(), setup() and wait_for_terminal() in OBEX 2824 have no documentation lines."
@@ -68,9 +68,9 @@ example_null_method:
 declaration_comments:
   source: "OBEX 2842 (Full Duplex Serial) and OBEX 2824 (NEC RX), con and var blocks"
   rules:
-    - "Constants and variables carry a short trailing comment in column 65. The var entries of OBEX 2842 read ' cog flag/id', ' rx smart pin', ' hub address of rxbuf'. A few entries have none, for example txbuf."
+    - "Most variables of OBEX 2842 carry a short trailing comment in column 65: ' cog flag/id', ' rx smart pin', ' hub address of rxbuf'. For constants, a comment often sits on the first entry of a related group only, and self-explanatory ones (HOME, TAB, CLS, BUF_SIZE) have none."
     - "A pin constant carries its direction in braces after the value: IR_SENSE = 15  { I }."
-    - "A block label in braces after con or dat names the group: con { fixed io pins }."
+    - "A block label in braces after con or dat, where there is one, names the group: con { fixed io pins }."
 
 example_declarations:
   source: "OBEX 2824 (NEC RX), con blocks"

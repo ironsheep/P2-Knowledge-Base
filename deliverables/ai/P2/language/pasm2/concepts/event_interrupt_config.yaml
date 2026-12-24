@@ -95,7 +95,7 @@ event_sources:
     7: "SE4 event occurred"
     8: "Pin pattern match or mismatch selected by SETPAT becomes true"
     9: "Hub RAM FIFO interface wrapped and reloaded, established by RDFAST/WRFAST/FBLOCK"
-    10: "Streamer is ready for another command: set when the streamer takes an XCONT or XZERO (a queued one when it takes over, at once on an idle streamer); a lone XINIT, an idle streamer and an empty command buffer do not set it"
+    10: "Streamer is ready for another command: set when the streamer takes an XCONT or XZERO (a queued one when it takes over, at once on an idle streamer); a lone XINIT, an idle streamer and an empty command buffer do not set it; an XINIT given while a command is still buffered sets it"
     11: "Streamer ran out of commands, established by XINIT/XZERO/XCONT (after XSTOP do not wait for it: see language/pasm2/jxfi.yaml)"
     12: "Streamer NCO rolled over, established by XINIT/XZERO/XCONT"
     13: "Streamer read location $1FF of lookup RAM"

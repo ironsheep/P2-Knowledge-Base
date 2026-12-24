@@ -118,7 +118,7 @@ skip_behavior:
     branches_in_skipf_sequences:
       - "In a SKIPF or EXECF sequence in cog/LUT code, if the instruction after a CALL might be skipped, write the absolute form, CALL #\\address, or use a register. CALLPA and CALLPB have no absolute immediate form: give them a register. SKIP does not need this."
       - "SKIPF works through all immediate-relative branches, the default for immediate branches in cog/LUT memory"
-      - "In a SKIPF or EXECF sequence, after an absolute-address branch other than a CALL (JMP #\\label, JMP register, RET) the first instruction executed after the branch must not be skipped; if it might be, end the pattern before the branch"
+      - "In a SKIPF or EXECF sequence, after an absolute-address branch other than a CALL (JMP #\\label, JMP register, or a RET that is not the return from a CALL made in the sequence) the first instruction executed after the branch must not be skipped; if it might be, end the pattern before the branch"
 
     interrupts:
       - "Skipping only works outside of interrupt service routines (in main code)"

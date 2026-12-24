@@ -38,9 +38,10 @@ pin_group:
   five_volt_caution:
     source: "P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020, Pin Connections (header drawing: the RES position), p.6; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, What's New for Rev C? (the 5V pin next to P62 replaced with a RESET input), p.3, 3. ACC HDR Male Header, p.5, and 11a. I/O Pin Breakout Edge Headers (without 5V output), pp.9-10; P2 Edge Mini Breakout Board (#64019) v1.1 11/30/2020, 6. I/O Pin Accessory Headers (with 5V output), p.5, and 7. I/O Pin Breakout Edge Headers (without 5V output), p.6"
     text: >-
-      On a header other than P24-P31 or P56-P63, switch the host's accessory-header
-      5 V off before fitting this board: the header's 5 V pin meets the adapter's RES
-      line. On the P2 Edge Mini Breakout that 5 V is always live, so do not fit it
+      Switch the host's accessory-header 5 V off before fitting this board on any header
+      that has a 5 V pin: that pin meets the adapter's RES line. The P24-P31 and P56-P63
+      headers have none on Eval Board Rev C and the Edge carriers; on Eval Board Rev B
+      they have one too. On the P2 Edge Mini Breakout that 5 V is always live, so do not fit it
       there on a header that carries 5 V.
   base_pin_note: >-
     Wireless P2 PROGRAMMING requires the P56-P63 header marked with the "RES"
@@ -68,8 +69,8 @@ signal_map:
   - {offset: 7, signal: "DO (-> WiFi module TXD)", direction: in, notes: "module -> P2 serial (module TXD)."}
 
 power_signals:
-  source: "P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020, Pin Connections (VIO3V3, 3.3V, Supply voltage to WiFi module), p.6"
-  VIO3V3: "3.3V supply to the Wi-Fi module."
+  source: "P2 WX Adapter Add-on Board (#64007) v1.0 11/12/2020, Pin Connections (VIO3V3, 3.3V, Supply voltage to WiFi module), p.6; ESP8266 Wi-Fi Module (#32420) v1.0 05/12/2016, Specifications (transmit peaks up to 360 mA), p.3; Propeller 2 Eval Board Rev C (64000) v2.0 29/6/2020, Key Specifications (VIO up to 300 mA per 8 I/O pins), p.2"
+  VIO3V3: "3.3 V supply to the Wi-Fi module, from the header's VIO pin. That supply gives up to 300 mA for its 8-pin group and the module's transmit peaks reach 360 mA, so keep other loads off the group."
   GND: "Common ground."
 
 special_header_pin:

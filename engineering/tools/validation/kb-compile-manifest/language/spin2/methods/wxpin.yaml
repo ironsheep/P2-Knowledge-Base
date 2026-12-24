@@ -8,7 +8,7 @@ blocks:
     wrap: spin2-method
     assumes: [baud, x_val]
   - at: examples[1].code
-    fp: "bd72ec7885c19c81"
+    fp: "5cb3e97529072dda"
     compile: fragment
     wrap: spin2-method
   - at: examples[2].code

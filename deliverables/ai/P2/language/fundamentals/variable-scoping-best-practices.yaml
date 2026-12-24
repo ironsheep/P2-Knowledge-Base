@@ -5,6 +5,7 @@
 fundamental: "Variable Scoping and Best Practices"
 category: "language_basics"
 type: "scoping_rules"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, VAR Blocks, PUB and PRI Blocks, DAT Blocks, In-line PASM Code; compile errors m221, m230 and m241: PNut-TS v1.55.13; DAT sharing per object image: CP-019, CP-024"
 applies_to: ["spin2"]
 
 metadata:
@@ -35,14 +36,14 @@ detailed_scoping_rules:
   var_scope:
     description: "Instance variables - each object has its own copy"
     lifetime: "Exists for lifetime of object instance"
-    initialization: "Initialized to 0 when object created"
+    initialization: "Zero when the program starts"
     visibility: "All methods within the object"
     
   dat_scope:
     description: "Shared (class) variables - all instances of one compiled object image share the same memory; a CON override that changes the image bytes gives an instance its own DAT (see language/spin2/concepts/object-image-dedup.yaml)"
     lifetime: "Exists for program lifetime"
     initialization: "Can be pre-initialized with data"
-    visibility: "All methods in all instances of the object"
+    visibility: "All methods in all instances of one object image"
 
 duplicate_names:
   definition: "A parameter, result or local variable given the same name as a VAR, DAT or CON symbol of the same object"
@@ -65,7 +66,7 @@ critical_best_practice:
   rationale: "A duplicate name is a compile error"
 
   implementation:
-    - "Use distinct names for all variables in different scopes"
+    - "Give each parameter, result and local a name that no VAR, DAT or CON symbol of the object uses"
     - "Never reuse VAR/DAT names as parameters, returns, or locals"
     - "Consider prefixes or suffixes to distinguish scope"
 
@@ -154,7 +155,7 @@ debugging_duplicate_names:
 
 ai_code_generation_rules:
   mandatory:
-    - "NEVER use same identifier for variables in different scopes"
+    - "NEVER give a parameter, result or local the name of a VAR, DAT or CON symbol of the same object (different methods may reuse local names)"
     - "ALWAYS use distinct names for parameters vs VAR/DAT"
     - "ALWAYS use distinct names for return variables vs VAR/DAT"
     - "ALWAYS use distinct names for local variables vs VAR/DAT"

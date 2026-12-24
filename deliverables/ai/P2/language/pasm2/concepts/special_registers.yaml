@@ -62,7 +62,7 @@ registers:
       - "CRCNIB executes: Q is shifted left by four bits"
       - "COGINIT, QDIV, QFRAC or QROTATE executes without a preceding SETQ: Q is set to zero"
     - across_bytecodes: "A _RET_ SETQ2 at the end of an XBYTE routine leaves Q for the next bytecode's routine: a MUXQ as that routine's first instruction reads the SETQ2 value, in cog execution."
-    - interruption: "SETQ and SETQ2 shield the next instruction from interruption, so an interrupt service routine cannot alter Q before the intended instruction uses it. CRCNIB both takes Q as input and outputs Q, so a SETQ followed by CRCNIB instructions must not be disrupted: protect the sequence from interrupts with STALLI/ALLOWI or put it in a REP block, which is shielded from interrupts, including non-stallable debug interrupts."
+    - interruption: "SETQ and SETQ2 shield the next instruction from interruption, so an interrupt service routine cannot alter Q before the intended instruction uses it. CRCNIB both takes Q as input and outputs Q, so a SETQ followed by CRCNIB instructions must not be disrupted: put the sequence in a REP block, which is shielded from interrupts, including non-stallable debug interrupts. STALLI/ALLOWI also works, but ALLOWI re-enables interrupts the caller had stalled."
     - read_back: "Q can be read with a MUXQ into a zeroed register: MOV qval,#0 then MUXQ qval,##$FFFFFFFF. Each 1 bit in Q sets the same bit in qval."
 
   random_generator:

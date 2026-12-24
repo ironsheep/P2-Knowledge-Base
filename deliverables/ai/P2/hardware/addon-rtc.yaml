@@ -85,15 +85,16 @@ pin_mode_tip:
     weakly high (the RTC drives INT/CLKOUT open-drain).
   clkout_after_reset: "CLKOUT runs at 32.768 kHz after a chip reset, on the pin that carries SCL. Write $38 to register 0Fh first to stop CLKOUT."
   p2_side_mechanism: >-
-    Hold the pin weakly high with P_HIGH_150K and DIR HIGH: the pin then drives
+    Hold the pin weakly high with P_HIGH_150K, DIR high and OUT high: the pin then drives
     high through 150 kOhm, weak enough for the RTC's open-drain output to pull it
     low, while IN still reports the pin state.
     P_HIGH_150K is a drive strength, not a pull-up resistor: with DIR low it is
     inactive and the pin floats.
   i2c_pull_ups: >-
     Pull SCL and SDA up from the P2 side: P_HIGH_1K5 or P_HIGH_15K on each pin,
-    with DIR high, so that a high is a weak drive the RTC can pull low. The P2 has
-    no 3.3 kOhm rung. This works whether or not the bus has other pull-ups. Pick a
+    then DIR high. OUT high (PINHIGH) releases the line: the high is a weak drive the
+    RTC can pull low. OUT low (PINLOW) drives the line low, so set OUT high before DIR
+    or the line starts low. The P2 has no 3.3 kOhm rung. This works whether or not the bus has other pull-ups. Pick a
     bus rate that the rung you choose supports.
 
 board_interface:

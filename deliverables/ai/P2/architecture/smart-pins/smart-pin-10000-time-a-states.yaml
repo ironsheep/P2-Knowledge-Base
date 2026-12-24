@@ -38,7 +38,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        pwm_pin = 53                             ' PWM input signal
+        pwm_pin = 21                             ' PWM input signal
       
       PUB main() | high_time, low_time, duty, duration
         pinstart(pwm_pin, P_STATE_TICKS, 0, 0)

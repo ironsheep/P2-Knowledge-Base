@@ -81,7 +81,7 @@ examples:
   - code: |
       ' Configure for PWM output
       mode := %0000_0000_000_0000000000000_01_01001_0    ' P_PWM_SAWTOOTH | P_OE
-      WRPIN(56, mode)
+      WRPIN(16, mode)
     description: "Setup PWM mode"
     
   - code: |

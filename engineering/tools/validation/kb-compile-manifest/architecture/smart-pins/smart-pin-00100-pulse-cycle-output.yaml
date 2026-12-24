@@ -23,10 +23,10 @@ blocks:
     compile: not-code
     reason: "value gloss (a number or field value followed by its meaning), not a statement"
   - at: spin2_complete
-    fp: "d31fe1c388936087"
+    fp: "719f12106eb404b1"
     compile: program
   - at: pasm2_complete
-    fp: "3fa2f3f7eecf40bf"
+    fp: "a6aea12376eb28b0"
     compile: program
   - at: spin2_inline
     fp: "7889062fc32a3106"

@@ -14,7 +14,7 @@ description: Jump ahead or back by D whole instructions. In cog and LUT executio
 notes:
 - "D counts instructions, not bytes, in cog and in hub. A register D can jump back (a negative count); #D is a positive 9-bit count and only jumps forward."
 - "This is the relative jump by a register value. It works unchanged in relocatable code."
-- "For a jump table in cog code, compute the entry's address and use JMP D: see the example."
+- "For a jump table, add the index to the table's own address and use JMP D, as in the example: the table can then be anywhere in cog RAM."
 - "A taken JMPREL inside a REP block cancels the REP."
 examples:
 - name: Jump Table In Cog Code

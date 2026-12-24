@@ -12,15 +12,16 @@ idioms:
       depends on data computed at runtime.
     examples:
       - "setd .target, dest_reg     ' .target's D field = bits [8:0] of the value in dest_reg"
+      - |
+        setd    .op, d_reg_number
+        sets    .op, s_reg_number
+        nop                         ' two instructions of spacing;
+        nop                         ' any instructions will do
+        .op     mov     0-0, 0-0
     context: |
       SETD copies the low 9 bits of its source; to name a register, write its
       address with # (setd .target, #total). Two instructions must run between
-      the patch and the patched instruction:
-          setd    .op, d_reg_number
-          sets    .op, s_reg_number
-          nop                         ' two instructions of spacing;
-          nop                         ' any instructions will do
-      .op mov     0-0, 0-0
+      the patch and the patched instruction (second example).
     related_instruction: language/pasm2/setd.yaml
     source: "Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), REGISTER INDIRECTION (SETS/SETD/SETR copy the lower 9 bits; two instructions elapsed before executing a modified register)"
 

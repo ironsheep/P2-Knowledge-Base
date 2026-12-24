@@ -49,7 +49,7 @@ pin_behavior:
 # Complete Spin2 Example
 spin2_complete: |
   CON
-    PULSE_PIN = 48
+    PULSE_PIN = 16
     
   PUB main()
     ' Pulse train example
@@ -135,7 +135,7 @@ pasm2_complete: |
           RET
 
   ' Pin and mode configuration
-  pulse_pin     LONG  48
+  pulse_pin     LONG  16
   pulse_mode    LONG  P_PULSE | P_OE
 
   ' Variables

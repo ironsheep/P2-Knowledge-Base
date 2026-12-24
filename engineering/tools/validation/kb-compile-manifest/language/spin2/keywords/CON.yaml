@@ -7,6 +7,6 @@ blocks:
     compile: not-code
     reason: "`syntax:` TEMPLATE: the words `identifier`, `expression` are placeholders for user parts (not names of anything), so the block is not a compilable statement; the page's concrete form is its `examples:` entry"
   - at: examples[0]
-    fp: "5d22229768fbfb88"
+    fp: "4409dcccb51e8458"
     compile: fragment
     wrap: spin2-top

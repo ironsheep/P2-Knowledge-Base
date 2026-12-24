@@ -2,12 +2,17 @@ keyword: "CON"
 type: keyword
 category: "Block Structure"
 description: |
-  Constants section - defines named constant values
+  Starts a CON block, which declares symbolic constants and data structures for use
+  throughout the object. A STRUCT declaration needs {Spin2_v45} or later.
 syntax: |
   CON
     identifier = expression
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, CON Blocks; Spin2 Version Selection (STRUCT, v45)"
+related:
+  - language/spin2/constructs/blocks.yaml
+  - language/spin2/keywords/STRUCT.yaml
 examples:
   - |
     CON
-      LED_PIN = 56
+      LED_PIN = 56              ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
       BAUD_RATE = 115200

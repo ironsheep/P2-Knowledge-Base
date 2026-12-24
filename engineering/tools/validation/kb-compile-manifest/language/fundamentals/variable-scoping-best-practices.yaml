@@ -9,7 +9,7 @@ blocks:
     reason: "the teaching point is the compile error: the result name `count` duplicates the VAR `count`; pnut-ts rejects the PUB line with m230 \"Expected a unique result name\""
     fails_at: 4
   - at: critical_best_practice.implementation[0]
-    fp: "bffd8dbdce0e6bb2"
+    fp: "c3e68ff5696ce58b"
     compile: not-code
     reason: "YAML advice sentence (English), not code"
   - at: critical_best_practice.implementation[1]

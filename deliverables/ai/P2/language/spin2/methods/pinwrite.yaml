@@ -52,11 +52,11 @@ timing:
 source: "timing.pin_propagation: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), I/O PIN TIMING; data-to-pin mapping and underlying instructions: Parallax Spin2 interpreter v55 (pinwrite_); smart pin note: Silicon Documentation, SMART PINS; timing.execution_model: hub RAM slice access and interpreter v55"
 
 examples:
-  - code: "PINWRITE(56, 1)"
-    description: "Write high to pin 56"
+  - code: "PINWRITE(16, 1)"
+    description: "Write high to pin 16"
     
-  - code: "PINWRITE(56, 0)"
-    description: "Write low to pin 56"
+  - code: "PINWRITE(16, 0)"
+    description: "Write low to pin 16"
     
   - code: "PINWRITE(0 ADDPINS 7, %10101010)"
     description: "Write alternating pattern to pins 0-7"

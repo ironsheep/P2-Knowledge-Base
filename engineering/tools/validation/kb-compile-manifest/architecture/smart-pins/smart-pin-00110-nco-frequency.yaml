@@ -11,10 +11,10 @@ blocks:
     compile: not-code
     reason: "constant-name listing: the `constants:` entry names the smart-pin mode constant for each language (a bare symbol, no statement); a lone word compiles as a PASM label or fails as Spin2, so the block carries no code to compile"
   - at: spin2_complete
-    fp: "5085f9ef5b4f0c89"
+    fp: "fb7316ed91d87913"
     compile: program
   - at: pasm2_complete
-    fp: "86d1e9c36c299370"
+    fp: "7e05a2a2c92691fa"
     compile: program
   - at: phase_control
     fp: "d8762a717a7e4e32"

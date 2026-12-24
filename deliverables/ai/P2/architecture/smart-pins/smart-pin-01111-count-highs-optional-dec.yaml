@@ -37,7 +37,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        signal_pin = 53                          ' Signal to measure
+        signal_pin = 21                          ' Signal to measure
       
       PUB main() | high_time, duty_percent
         ' Configure for 1-second duty cycle measurements

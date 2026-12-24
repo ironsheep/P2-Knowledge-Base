@@ -60,8 +60,8 @@ examples:
   - code: |
       ' Set 50% PWM duty cycle: frame of 1000 base periods, base period 1 clock
       period := 1000
-      WXPIN(56, (period << 16) | 1)
-      WYPIN(56, period / 2)  ' 50% duty
+      WXPIN(16, (period << 16) | 1)
+      WYPIN(16, period / 2)  ' 50% duty
     description: "Set PWM duty cycle"
     
   - code: |

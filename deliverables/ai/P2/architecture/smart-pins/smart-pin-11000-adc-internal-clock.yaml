@@ -78,7 +78,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        adc_pin = 46                             ' Analog input pin
+        adc_pin = 24                             ' Analog input pin
       
       PUB main() | adc_value
         ' Configure ADC mode: P_ADC (mode %11000) with the 1x input range P_ADC_1X
@@ -114,7 +114,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        adc_pin = 46
+        adc_pin = 24
       
       DAT
         org
@@ -154,8 +154,8 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        adc_base = 46                            ' Starting pin
-        num_channels = 4                         ' Pins 46-49
+        adc_base = 24                            ' Starting pin
+        num_channels = 4                         ' Pins 24-27
       
       PUB main() | ch, values[4]
         ' Configure 4 consecutive pins for ADC, each as its own channel

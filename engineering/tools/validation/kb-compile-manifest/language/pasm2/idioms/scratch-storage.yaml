@@ -8,7 +8,7 @@ blocks:
     wrap: pasm2-dat
     assumes: [s, v, stop]
   - at: idioms[1].examples[0]
-    fp: "26a54da0b5d47da5"
+    fp: "cc65221712b1841d"
     compile: fragment
     wrap: pasm2-dat
   - at: idioms[2].description

@@ -500,7 +500,7 @@ x_y_z_registers:
         "%10011 (for X periods, count time)": "IN low. Z set to $00000000."
         "%10100 (for X periods, count states)": "IN low. Z set to $00000000."
         "%10101, %10110, %10111 (for periods in X+ clock cycles)": "IN low. Z set to $00000000."
-        "%11000, %11001 (ADC sample/filter/capture)": "IN low, and Z holds no new result: read Z only after IN rises again. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven. DIRL, WRPIN #0 and a cog stop do not clear the filter integrators, so the first reports after the next start continue from the count the last start left: discard them."
+        "%11000, %11001 (ADC sample/filter/capture)": "IN low, and Z holds no new result: read Z only after IN rises again. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven. After every start, discard the reports before the filter is accurate. In %11000, DIRL, WRPIN #0 and a cog stop do not clear the filter integrators, so the next start continues from the count the last one left."
         "%11010 (ADC scope with trigger)": "IN low, and Z returns 0. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven."
         "%11011 (USB)": "Do not count on a level on DP or DM while DIR is low: the two 15k pull-downs of host IDLE, or the 1.5k pull-up of device IDLE, belong to the enabled pair after DIRH."
         "%11100 (synchronous serial transmit)": "Output held low. In continuous mode (X[5]=0), a first word written with WYPIN during reset primes the shifter; during reset the buffer flows straight into the shifter. On release of reset the output reflects the LSB of the word written by any WYPIN during reset. A word written during reset survives WRPIN #0 and a new configuration made while DIR stays low."
@@ -578,7 +578,7 @@ dac_capabilities:
     - "Noise (mode %00001)"
 
 performance:
-  adc_sample_period: "POWER(2, X[3:0]) clocks (X[5:4] = %00, SINC2 sampling); when X[5:4] > %00, WYPIN after WXPIN replaces the period: with Y[13:0] in the filtering modes, but with Y mod 512 in raw bitstream mode (%11), where 0 and 512 both give 512. The accumulators are 27 bits wide, allowing up to 512 clocks per decimation in SINC3 filtering and up to 11,585 clocks in SINC2 filtering"
+  adc_sample_period: "POWER(2, X[3:0]) clocks (X[5:4] = %00, SINC2 sampling); when X[5:4] > %00, WYPIN after WXPIN replaces the period: with Y[13:0] in the filtering modes, but in raw bitstream mode (%11) of %11000 with Y mod 512, where 0 and 512 both give 512; in raw bitstream mode of %11001 keep Y at 512 or less. The accumulators are 27 bits wide, allowing up to 512 clocks per decimation in SINC3 filtering and up to 11,585 clocks in SINC2 filtering"
   pwm_resolution: "Triangle/sawtooth/SMPS PWM output: base period X[15:0] in clocks, frame period X[31:16] in base periods, output value Y[15:0]"
 
 pin_pairing:
@@ -659,7 +659,7 @@ live_update_behavior:
       wypin: "Y[1:0] sets A/B rise/edge sensitivity"
       wxpin: "Changes period count or minimum clock window"
     adc_11000_11001:
-      wypin: "For modes other than SINC2 sampling (X[5:4] > %00), WYPIN after WXPIN overrides the initial period set by X[3:0]: with Y[13:0] in the filtering modes, with Y mod 512 in raw bitstream mode"
+      wypin: "For modes other than SINC2 sampling (X[5:4] > %00), WYPIN after WXPIN overrides the initial period set by X[3:0]: with Y[13:0] in the filtering modes, with Y mod 512 in raw bitstream mode of %11000 (in %11001 keep Y at 512 or less)"
       wxpin: "Changes sample mode X[5:4] and period X[3:0]"
     sync_tx_11100:
       wypin: "Loads next word to transmit (buffered → shifter → IN raised)"

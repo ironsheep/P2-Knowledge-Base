@@ -141,7 +141,7 @@ examples:
       PRI worker()
         REPEAT
           ' Do work in parallel
-          PINTOGGLE(56)
+          PINTOGGLE(16)
           WAITMS(500)
     description: "Start worker method in new cog"
     

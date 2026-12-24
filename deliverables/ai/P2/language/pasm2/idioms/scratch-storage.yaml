@@ -76,7 +76,7 @@ idioms:
     examples:
       - |
         ' 'init' runs once; afterwards its register holds a counter
-        init    drvh    #56             ' one-time setup
+        init    drvh    #16             ' one-time setup
                 mov     init, #100      ' 'init' is now free storage
         .loop   djnz    init, #.loop
     context: |

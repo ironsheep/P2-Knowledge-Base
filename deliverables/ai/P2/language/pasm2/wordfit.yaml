@@ -16,7 +16,7 @@ valid_range:
   maximum: "$FFFF (65535)"
   combined_range: "Allows both signed word values (-32768 to 32767) and unsigned word values (0 to 65535)"
 
-storage_size: "16 bits (2 bytes) per value"
+storage_size: "16 bits (2 bytes) per value, unless a size word (BYTE, LONG) stands before that value"
 
 examples:
   - code: |

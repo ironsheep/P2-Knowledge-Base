@@ -20,7 +20,7 @@ examples:
       DAT
       chunk
         WORD start, finish-start-1   ' chunk header: start register, size-1
-        ORG $118                     ' org can be $000..$120-size
+        ORG $100                     ' org can be $000..$120-size
       start
         mov   pr0, #123
         ret
@@ -34,7 +34,7 @@ examples:
 notes:
   - "Loads a chunk from hub into cog registers, then CALLs its start register"
   - "The chunk must fit cog registers $000..$11F; the Spin2 interpreter occupies $120..$1D7 and LUT $010..$1FF"
-  - "In a cog that runs tasks, the task pointers occupy registers from $11F downward (within $100..$11F): keep the chunk out of them (the example above uses $118, so move it)"
+  - "In a cog that runs tasks, the task pointers occupy registers from $11F downward (within $100..$11F): task n's pointer is at $11F-n. Keep the chunk below the pointers of the tasks you run; ORG $100 is clear for a two-long chunk like the example while every task number in use is 0..29 (NEWTASK takes the lowest free number)"
   - "PASM must end with RET (or _RET_) to return to Spin2"
   - "Data passes through PR0..PR7"
 timing:
@@ -42,7 +42,7 @@ timing:
   cycles: "Variable based on code size"
 sources:
   - "Parallax Propeller 2 Spin2 Language Documentation v55, REGLOAD and REGEXEC (chunk header; ORG range; REGEXEC CALLs the start register), TASKS v47 (task pointers $11F..$100)"
-  - "Parallax Spin2 interpreter v55 (regexec_, regload_, call_)"
+  - "Parallax Spin2 interpreter v55 (regexec_, regload_, call_, taskspin_)"
 related:
   - language/spin2/methods/call.yaml
   - language/spin2/methods/regload.yaml

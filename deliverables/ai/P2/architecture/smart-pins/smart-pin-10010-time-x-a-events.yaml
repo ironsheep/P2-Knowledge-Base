@@ -40,7 +40,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        freq_pin = 53
+        freq_pin = 21
       
       PUB main() | period, frequency
         ' Time 100 rising edges

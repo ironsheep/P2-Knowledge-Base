@@ -48,7 +48,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        adc_pin = 46                             ' Analog input
+        adc_pin = 24                             ' Analog input
       
       PUB main() | captured_value
         ' Trigger A/B values + filter select go in X (WXPIN); Y is written as 0.
@@ -90,7 +90,7 @@ code_examples:
     code: |
       CON
         _clkfreq = 200_000_000
-        adc_pin = 46
+        adc_pin = 24
         buffer_size = 256
       
       VAR

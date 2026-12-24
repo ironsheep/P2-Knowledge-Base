@@ -12,7 +12,7 @@ blocks:
     wrap: spin2-method
     assumes: [mode]
   - at: examples[1].code
-    fp: "b09004fae92c5518"
+    fp: "c8179c974c9b3d1e"
     compile: fragment
     wrap: spin2-method
     assumes: [mode]

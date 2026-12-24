@@ -33,7 +33,7 @@ structural_signature:
 
 implementation_template: |
   CON
-    PIN_OUTPUT = 56
+    PIN_OUTPUT = 56           ' set for your board: on a P2-EC32MB, P40-P57 are the PSRAM
 
   PUB fast_operation(value1, value2) : result
     ' Critical section in inline PASM (ORG..END runs as cog-exec).

@@ -77,7 +77,7 @@ runnable_code:
   examples_zip: "P2AN004-src.zip"        # published beside the PDF
   recipes:
     - {id: rc-decay-reader,     file: rc-decay-reader.spin2,     note: "R1 — time a capacitor's discharge through a resistive/capacitive sensor (P_HIGH_TICKS)"}
-    - {id: light-to-freq-reader, file: light-to-freq-reader.spin2, note: "R2 — reciprocal frequency counter turns a TSL235R's output frequency into an irradiance"}
+    - {id: light-to-freq-reader, file: light-to-freq-reader.spin2, note: "R2 — reciprocal frequency counter turns a TSL235R's output frequency into an irradiance. Do not copy its counter start (two PINSTART calls: start both pins together, see r2_reciprocal), its wait on IN with no timeout, or its fraction print, which shows x.05 as x.5: print two digits"}
     - {id: quadrature-knob,     file: quadrature-knob.spin2,     note: "R3 — drop-in encoder knob (detent normalize, preset, clamp, debounced button) with a two-jumper self-test"}
   toolchain: "pnut-ts, _clkfreq = 200_000_000; all three recipes use debug() so compile with -d"
 

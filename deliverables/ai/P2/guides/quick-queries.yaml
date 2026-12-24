@@ -185,7 +185,7 @@ questions:
   "how do I share data between COGs":
     keys:
       - p2kbArchHub
-    tip: "VAR and DAT are both hub RAM, so any cog given the address can read and write either. Each object instance has its own VAR; its DAT is shared with the object's other instances."
+    tip: "VAR and DAT are both hub RAM, so any cog given the address can read and write either. Each object instance has its own VAR; its DAT is shared with the other instances built from the same object image."
 
   # === Optimization ===
 

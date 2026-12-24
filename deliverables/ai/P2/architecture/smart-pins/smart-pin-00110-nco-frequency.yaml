@@ -50,7 +50,7 @@ pin_behavior:
 # Complete Spin2 Example
 spin2_complete: |
   CON
-    NCO_PIN = 48
+    NCO_PIN = 16
     _clkfreq = 200_000_000      ' 200 MHz system
     
   PUB main()
@@ -80,13 +80,13 @@ spin2_complete: |
     y_val := calc_nco_value(1000, 1)
 
     ' Set up both pins while DIR is low (an NCO keeps a Y written there)
-    PINCLEAR(48 ADDPINS 1)
-    WRPIN(48 ADDPINS 1, mode)
-    WXPIN(48, $0000_0001)       ' X[31:16] = 0
-    WXPIN(49, $4000_0001)       ' X[31:16] = $4000: phase offset of 1/4
-    WYPIN(48 ADDPINS 1, y_val)  ' same Y on both
+    PINCLEAR(16 ADDPINS 1)
+    WRPIN(16 ADDPINS 1, mode)
+    WXPIN(16, $0000_0001)       ' X[31:16] = 0
+    WXPIN(17, $4000_0001)       ' X[31:16] = $4000: phase offset of 1/4
+    WYPIN(16 ADDPINS 1, y_val)  ' same Y on both
 
-    PINHIGH(48 ADDPINS 1)       ' release both with one DIR write
+    PINHIGH(16 ADDPINS 1)       ' release both with one DIR write
 
 # Complete PASM2 Example
 pasm2_complete: |
@@ -132,7 +132,7 @@ pasm2_complete: |
           RET
   
   ' Pin and mode configuration
-  nco_pin       LONG  48
+  nco_pin       LONG  16
   nco_mode      LONG  P_NCO_FREQ | P_OE
   clkf          LONG  _clkfreq     ' the compiled clock frequency
 

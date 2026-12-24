@@ -3,7 +3,7 @@
 # context declared here, never that the code is correct (F-381, F-312).
 blocks:
   - at: archetypes[0].template
-    fp: "cdfd2da53522703d"
+    fp: "1f448e732c065ab3"
     compile: fragment
     wrap: spin2-top
     assumes: [serial.start(3)]
@@ -14,10 +14,10 @@ blocks:
     fp: "9c9f42098d6d4614"
     compile: program
   - at: archetypes[3].template
-    fp: "c80a4ff5e22d7686"
+    fp: "9ceb6117ff001bed"
     compile: program
   - at: archetypes[4].child_template
-    fp: "f08b72326e539943"
+    fp: "024b3a579d004d86"
     compile: program
   - at: archetypes[4].parent_usage
     fp: "fb6bbf696fb70621"
@@ -48,7 +48,7 @@ blocks:
     fp: "96751198310e0347"
     compile: program
   - at: data_sharing_patterns[1].code
-    fp: "8d53d874e237703e"
+    fp: "e0d3d66f21ee1c39"
     compile: program
   - at: data_sharing_patterns[2].code
     fp: "fc141e2b3016e206"
@@ -77,7 +77,7 @@ blocks:
     compile: fragment
     wrap: spin2-top
   - at: anti_patterns[2].correct
-    fp: "2bc435a1c1f7164d"
+    fp: "691e69a134d5905d"
     compile: program
   - at: anti_patterns[3].wrong
     fp: "165c9e072d6aafa7"

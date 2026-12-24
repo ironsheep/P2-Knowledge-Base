@@ -34,11 +34,10 @@ examples:
 notes:
   - "First byte contains string length; the data follows it"
   - "No null terminator added, so STRSIZE, STRCOMP and STRCOPY do not apply to the data"
-  - "PNut-TS rejects LSTRING() data of more than 254 bytes (the length byte not counted)"
   - "The address points at bytes compiled into the program, so it stays valid after the method returns"
   - "REQUIRES {Spin2_v43} or later version directive at start of source file; without it the compiler defaults to v41 and LSTRING is not recognized"
 sources:
-  - "length header, values 0..255: Parallax Propeller 2 Spin2 Language Documentation v55, String Methods (LSTRING) and Spin2 Version Selection; address in the program image: Parallax Spin2 Interpreter v55 (2026.05.07), hub_str; 254-byte limit: PNut-TS v1.55.13 (error m522)"
+  - "length header, values 0..255: Parallax Propeller 2 Spin2 Language Documentation v55, String Methods (LSTRING) and Spin2 Version Selection; address in the program image: Parallax Spin2 Interpreter v55 (2026.05.07), hub_str"
   - "timing: Parallax Propeller 2 Documentation v35 (Rev B/C Silicon), THE COG -to- HUB RAM INTERFACE (a hub access waits up to #cogs-1 clocks); P2 Instructions v35 - Rev B/C Silicon, RDLONG; Parallax Spin2 Interpreter v55 (2026.05.07), hub bytecodes"
 timing:
   execution_model: |

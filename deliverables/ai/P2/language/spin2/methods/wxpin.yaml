@@ -76,7 +76,7 @@ examples:
     
   - code: |
       ' Set a PWM frame of 1000 base periods, base period 1 clock
-      WXPIN(56, (1000 << 16) | 1)
+      WXPIN(16, (1000 << 16) | 1)
     description: "Set PWM base period and frame count"
 
   - code: |

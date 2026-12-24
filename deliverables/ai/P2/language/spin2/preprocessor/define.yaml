@@ -95,7 +95,7 @@ examples:
 notes:
   - "Available in v48+ compilers - no version directive required"
   - "Symbol names are case-insensitive: DEBUG, Debug and debug are the SAME symbol"
-  - "Symbol persists until end of file or #UNDEF. Under PNut-TS a file and the files it #INCLUDEs share symbols both ways; OBJ children do not see them"
+  - "Symbol persists until end of file or #UNDEF. Under PNut-TS a file and the files it #INCLUDEs share symbols both ways; OBJ children do not see them unless #PRAGMA EXPORTDEF exports the symbol (its presence only, not its value)"
   - "PNut-TS: a CON constant does not count as defined for #IFDEF or #IFNDEF"
   - "COMPILER DIVERGENCE -- symbol values: under PNut a symbol has no value, it is simply defined or not. Under PNut-TS a symbol made with #DEFINE carries substitution text, as do the predefined __DATE__, __TIME__, __FILE__ and __VERSION__; a -D symbol substitutes nothing. For #DEFINE the value is everything after the symbol name, and the symbol name is replaced by it wherever it appears as a whole word, in any letter case, including inside a quoted string (not in comments, and not right after a single '.', so obj.NAME is safe). A #DEFINE with no value substitutes the text 1. Use presence only (#IFDEF/#IFNDEF) for source that must build under both"
   - "PNut-TS: do not reuse a symbol's name for a constant, variable or method, or as a word in a string: after #DEFINE READY, the line CON READY = 5 does not compile and the string \"System ready\" becomes \"System 1\". Names such as FEATURE_READY avoid it"

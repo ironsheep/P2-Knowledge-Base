@@ -21,7 +21,7 @@ blocks:
     fp: "41417b7e7ae01a4e"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[6].syntax_examples[0].spin2_code
-    fp: "3b2ea0d081f83406"
+    fp: "85a675d92e79ec8c"
     compile: program
   - at: spin2_pasm2_integration.integration_patterns[7].syntax_examples[0].spin2_code
     fp: "a21175b92d3e504b"

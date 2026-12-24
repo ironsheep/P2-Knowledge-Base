@@ -33,7 +33,7 @@ registers:
   z_register:
     function: "The completed measurement, placed in Z at the end of each sample period and read with RDPIN/RQPIN (ADC measurement value or accumulator result)"
     before_first_result: "Read Z only after IN has risen since the pin was enabled (TESTP, a pin event or WAITSEn): IN rises when a sample period completes, and Z then holds that measurement. A read before that is not a result: Z may hold a reset value or a value left by earlier use of the pin, so do not test the value to find out whether a result has arrived. The filtering modes' first reports after a start are not settled: in SINC2 filtering (%01) the filter is accurate from the third sample, in SINC3 filtering (%10) from the fifth; discard the reports before it."
-    reset_state: "While DIR is low IN is low and Z holds no new result: read Z only after IN rises again. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven. DIRL, WRPIN #0 and a cog stop do not clear the filter integrators, so the first reports after the next start continue from the count the last start left: discard them."
+    reset_state: "While DIR is low IN is low and Z holds no new result: read Z only after IN rises again. With TT = %01 (P_OE) the pad reads low whatever OUT is; with TT = %00 it is not driven. After every start, discard the reports before the filter is accurate (see before_first_result)."
   source: "Parallax Propeller 2 Documentation v35 (Rev B/C silicon), SMART PIN MODES, %11000 and %11001 (A input sampled on each B-input rise; WXPIN mode and period; WYPIN after WXPIN; the measurement placed in Z with IN raised); Propeller 2 P2X8C4M64P Hardware Manual, Nov 1, 2022 Release, ADC Sample/Filter/Capture, Externally Clocked (%11001), p.52"
 
 flags:

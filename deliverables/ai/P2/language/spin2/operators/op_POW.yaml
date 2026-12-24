@@ -8,7 +8,8 @@ version_directive: "{Spin2_v51}"
 description: |
   Binary operator that computes the first operand raised to the power of the 
   second operand (x^y). Both operands and the result are floating-point values.
-  The base must be greater than 0.0: a zero or negative base gives NaN.
+  The base must be greater than 0.0: a base of zero or below gives NaN at run time, and
+  stops the build when base and exponent are both constants.
   REQUIRES: {Spin2_v51} or later version directive at start of source file.
 
 syntax: "result := base POW exponent"
@@ -31,7 +32,7 @@ precedence:
   same_level: "+, -, +., -."
   note: "Parenthesize POW: ((x POW 2.0) +. 1.0). In PNut-TS it groups with + - +. -. (2.0 POW 3.0 +. 1.0 is 9.0 and 1.0 +. 3.0 POW 2.0 is 16.0, both left to right), *. binds tighter (2.0 *. 3.0 POW 2.0 is about 36.0), and 2.0 POW 3.0 POW 2.0 is 64.0, so it associates left."
 
-source: "Parallax Propeller 2 Spin2 Language Documentation v55, New Keywords Introduced by New Versions; precedence level: CP-006 (the v55 operator table has no POW row; the level is established by compiling mixed expressions); 3.0 POW 4.0 = 81.0: Parallax Propeller 2 Spin2 Language Documentation v55, Floating-point operators (fpx POW fpy returns fpx to the power of fpy); NaN cases: Parallax Spin2 Interpreter v55 (flog_, fpow_); 10.0 POW 2.0 = $42C7_FFFF: PNut-TS v1.55.13"
+source: "Parallax Propeller 2 Spin2 Language Documentation v55, New Keywords Introduced by New Versions; precedence level: CP-006 (the v55 operator table has no POW row; the level is established by compiling mixed expressions); 3.0 POW 4.0 = 81.0: Parallax Propeller 2 Spin2 Language Documentation v55, Floating-point operators (fpx POW fpy returns fpx to the power of fpy); NaN cases: Parallax Spin2 Interpreter v55 (flog_, fpow_); two constants with a base of zero or below refused: CP-086; 10.0 POW 2.0 = $42C7_FFFF: PNut-TS v1.55.13"
 aliases:
   - "POW"
   - "power"
@@ -72,7 +73,7 @@ examples:
     
 notes:
   - "REQUIRES {Spin2_v51} or later at start of source file"
-  - "The base must be greater than 0.0: a zero or negative base gives NaN, even 0.0 POW 2.0 and -2.0 POW 2.0. For a square root use FSQRT, which accepts 0.0"
+  - "The base must be greater than 0.0: at run time a base of zero or below gives NaN, whatever the exponent. With base and exponent both constants (0.0 POW 2.0, -2.0 POW 2.0) it stops the build. For a square root use FSQRT, which accepts 0.0"
   - "A whole-number power can come out slightly low or high: 10.0 POW 2.0 is 99.99999, so TRUNC gives 99. Use ROUND, or multiply (x *. x) when the exact value matters"
   - "3.0 POW 4.0 = 81.0"
 

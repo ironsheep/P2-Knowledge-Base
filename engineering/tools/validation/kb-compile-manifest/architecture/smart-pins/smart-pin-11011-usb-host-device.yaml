@@ -8,8 +8,8 @@ blocks:
     wrap: pasm2-dat
     assumes: [lowerpin]
   - at: code_examples[0].code
-    fp: "14a795cf75b9ae62"
+    fp: "e81352659e1c95b4"
     compile: program
   - at: code_examples[1].code
-    fp: "f8163e44162fa0bc"
+    fp: "76948a02e862c03b"
     compile: program

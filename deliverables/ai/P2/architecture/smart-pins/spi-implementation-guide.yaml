@@ -87,10 +87,10 @@ complete_spi_master_example:
   spin2: |
     CON
       ' Pin assignments - CLK in middle
-      SPI_MOSI = 40
-      SPI_CLK  = 41
-      SPI_MISO = 42
-      SPI_CS   = 43
+      SPI_MOSI = 8
+      SPI_CLK  = 9
+      SPI_MISO = 10
+      SPI_CS   = 11
       SPI_CLK_PERIOD = 100                    ' P_TRANSITION base period, in clocks
 
     PUB spi_init()
@@ -194,10 +194,10 @@ complete_spi_master_example:
             RET
 
     ' Pin definitions
-    spi_mosi      LONG    40
-    spi_clk       LONG    41
-    spi_miso      LONG    42
-    spi_cs        LONG    43
+    spi_mosi      LONG    8
+    spi_clk       LONG    9
+    spi_miso      LONG    10
+    spi_cs        LONG    11
 
     ' Mode configurations with a B input selector for the clock
     mosi_mode     LONG    P_SYNC_TX | P_OE | P_PLUS1_B   ' Clock from pin+1

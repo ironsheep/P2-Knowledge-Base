@@ -61,7 +61,7 @@ blocks:
     fp: "99f5aae5336b6ec9"
     compile: program
   - at: common_patterns.button_read.code
-    fp: "77019220f112473a"
+    fp: "7e523a82d5011e80"
     compile: program
   - at: common_patterns.parallel_bus_write.code
     fp: "c2a2f20fa921a9ce"

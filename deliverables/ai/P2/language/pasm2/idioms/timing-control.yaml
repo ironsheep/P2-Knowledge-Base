@@ -35,7 +35,7 @@ idioms:
                 addct1  ct1, period         ' first target
         .loop   waitct1
                 addct1  ct1, period         ' next target, from the last one
-                drvnot  #56                 ' periodic work, shorter than period
+                drvnot  #16                 ' periodic work, shorter than period
                 jmp     #.loop
         period  long    20_000
         ct1     res     1
@@ -56,7 +56,7 @@ idioms:
     pattern: "drvh #{pin}"
     description: Drive pin high
     examples:
-      - "drvh #56"
+      - "drvh #17"
       - "drvh #16"
     context: "Set output pin to high; the pin starts to change 3 clocks after the instruction"
 
@@ -64,7 +64,7 @@ idioms:
     pattern: "drvl #{pin}"
     description: Drive pin low
     examples:
-      - "drvl #56"
+      - "drvl #17"
       - "drvl #16"
     context: "Set output pin to low; the pin starts to change 3 clocks after the instruction"
 
@@ -73,7 +73,7 @@ idioms:
     description: Float pin (high impedance)
     examples:
       - "fltl #16"
-      - "fltl #56"
+      - "fltl #17"
     context: "Release this cog's drive; see language/pasm2/fltl.yaml for smart pin modes"
 
   - name: pin_test

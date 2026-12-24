@@ -47,7 +47,7 @@ block_types:
         #0, IDLE, RUNNING, ERROR    ' 0, 1, 2
         
         ' Pin group definitions (P2-specific)
-        LED_PINS = 56 ADDPINS 7      ' Pins 56..63
+        LED_PINS = 56 ADDPINS 7      ' Pins 56..63: the LEDs of the P2 Eval Board
     
     unique_features:
       - "Can define structures (STRUCT, v45+; needs {Spin2_v45})"
@@ -191,7 +191,7 @@ block_types:
 
     syntax: |
       PRI blink()
-        PINTOGGLE(56)
+        PINTOGGLE(16)
 
 memory_organization_example: |
   ' Understanding VAR vs DAT is CRITICAL for P2 development

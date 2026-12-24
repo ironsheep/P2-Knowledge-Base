@@ -11,6 +11,11 @@ blocks:
     compile: fragment
     wrap: pasm2-dat
     assumes: [spi_di=con]
+  - at: idioms[1].examples[1]
+    fp: "a6f3eebc1192d267"
+    compile: fragment
+    wrap: pasm2-dat
+    assumes: [spi_di]
   - at: idioms[2].pattern
     fp: "f01e96748520f7eb"
     compile: not-code
@@ -21,6 +26,6 @@ blocks:
     wrap: pasm2-dat
     assumes: [spi_di=con]
   - at: idioms[1].context
-    fp: "6e6b17e47022f2e6"
+    fp: "12243df415a3fcc7"
     compile: not-code
     reason: "YAML description prose (English sentences), not code"

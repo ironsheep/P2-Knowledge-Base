@@ -7,11 +7,11 @@ blocks:
     compile: fragment
     wrap: spin2-method
   - at: examples[1].code
-    fp: "72270b920b64c05f"
+    fp: "4bd2a923e845610a"
     compile: fragment
     wrap: spin2-method
   - at: examples[2].code
-    fp: "1407f9686d98f045"
+    fp: "d86d79e19bd55428"
     compile: program
   - at: examples[3].code
     fp: "749ca671d3ea0c5e"
