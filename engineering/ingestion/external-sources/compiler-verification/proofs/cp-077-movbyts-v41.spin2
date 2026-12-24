@@ -1,0 +1,3 @@
+{Spin2_v41}
+PUB go(value) : result
+  result := movbyts(value, %%0123)

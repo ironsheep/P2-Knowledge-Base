@@ -1,0 +1,5 @@
+OBJ
+  a : "cp-072-loop-child" | LIMIT = 5
+  b : "cp-072-loop-child"
+PUB go() | x
+  x := a.bump() + b.bump()

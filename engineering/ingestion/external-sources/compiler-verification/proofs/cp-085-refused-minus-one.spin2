@@ -1,0 +1,6 @@
+' cp-085-refused-minus-one.spin2
+' Control: the number -1 with one # is refused.
+
+DAT
+              org     0
+              mov     $020, #-1

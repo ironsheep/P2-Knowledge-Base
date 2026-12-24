@@ -1,0 +1,8 @@
+' CP-065: an #IFDEF opened on line 4 and never closed
+CON
+  X = 1
+#IFDEF CP065_NEVER
+  Y = 2
+
+PUB main()
+  waitms(X)

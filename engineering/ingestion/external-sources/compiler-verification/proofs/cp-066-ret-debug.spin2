@@ -1,0 +1,8 @@
+CON _clkfreq = 200_000_000
+
+DAT
+              org     0
+a             _ret_   debug("one")
+b     if_z            debug("two")
+c             mov     pa, #1
+d             _ret_   mov     pa, #2

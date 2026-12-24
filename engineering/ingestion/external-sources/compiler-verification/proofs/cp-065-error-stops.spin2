@@ -1,0 +1,8 @@
+' CP-065: #ERROR ends the pass; the stray #ENDIF after it is not reported
+#WARN before
+#ERROR "first"
+#ENDIF
+#ERROR second
+
+PUB main()
+  waitms(1)

@@ -391,6 +391,16 @@ The measured region is kept **separate from our explanation of it**. A record ho
   - If no code depends on it, it is not served, and is recorded in `KNOWLEDGE-GAPS.md`.
   - If code depends on it, it is a bench question (or a partner's, as XF). The measured fact is
     served once the run is accepted.
+- **An absence is served only when it stops wrong code** — in the YAML only; a manual is judged by
+  §1.7.2 (Stephen, 2026-12-23: *"why is a missing
+  specification mentioned at all in yaml how does this benefit a consuming agent?"*):
+  - a missing figure, rating, count or rule (no SNR figure, no per-statement clock count, no stack
+    size, no naming rule) is **not served**; it goes to `KNOWLEDGE-GAPS.md` if worth keeping;
+  - where code must cope with the missing number, the KB serves **the action** ("size the stack by
+    measuring its high-water mark", "time it with `GETCT()`"), never the absence;
+  - a missing feature, setting or field that an agent would otherwise try to use is served as a
+    fact about the chip or tool ("this mode has no slew-rate setting"), never as a fact about a
+    document.
 - **Wording:**
   - "always", "never", "guaranteed", "safe" and "complete" appear only where a document states them,
     or where the tested domain was finite and exhaustive;
@@ -409,6 +419,11 @@ The measured region is kept **separate from our explanation of it**. A record ho
   evidence rules: tested scope, the wording rules, and single-part magnitudes never written as
   limits. It never names a difference between Parallax's documents and ours. That difference is
   resolved upstream (§1.7.3), not explained to the reader (ruling 2026-11-10).
+- **A manual shares the YAML's facts and evidence rules, not its serving rules** (Stephen,
+  2026-12-23: *"remember we are auditing .yaml the need for manuals is very different"*). §1.7.1's
+  served-content boundary is the agent's bar. A human reader can use what an agent cannot: context,
+  explanation, and what a specification does not give. So a line removed from the YAML is never
+  removed from a manual on that ground alone; the manual is judged for its own reader.
 - A manual carries only errata Stephen has ratified. E1–E7 are ratified, but each is stated
   self-contained at the point of use: no E-number, and no citation to our unreleased P2 Errata.
 - The source citation waits until Parallax publishes the amended Silicon Doc.

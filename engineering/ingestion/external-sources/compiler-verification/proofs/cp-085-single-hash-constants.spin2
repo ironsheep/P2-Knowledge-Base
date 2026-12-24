@@ -1,0 +1,11 @@
+' cp-085-single-hash-constants.spin2
+' MOV with TRUE and NEGX as an immediate, written with one # and with ##.
+' Read the longs in the listing.
+
+DAT
+              org     0
+one_true      mov     $020, #TRUE
+one_negx      mov     $020, #NEGX
+two_true      mov     $020, ##TRUE
+two_negx      mov     $020, ##NEGX
+one_false     mov     $020, #FALSE

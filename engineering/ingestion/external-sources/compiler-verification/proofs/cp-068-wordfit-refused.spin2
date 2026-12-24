@@ -1,0 +1,4 @@
+DAT
+              org     0
+a             wordfit -32768, 65535
+              wordfit 65536

@@ -1,0 +1,6 @@
+' cp-085-refused-posx.spin2
+' Control: POSX with one # is refused.
+
+DAT
+              org     0
+              mov     $020, #POSX

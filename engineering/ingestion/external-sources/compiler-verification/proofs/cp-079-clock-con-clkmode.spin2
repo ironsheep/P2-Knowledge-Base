@@ -1,0 +1,5 @@
+CON _clkmode = $1234
+
+PUB main()
+  pinhigh(56)
+  repeat

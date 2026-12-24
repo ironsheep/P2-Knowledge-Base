@@ -1,0 +1,4 @@
+
+PUB main()
+  pinhigh(56)
+  repeat

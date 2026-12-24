@@ -1,0 +1,8 @@
+CON
+  LIMIT = 10
+DAT
+ledger  long 0
+PUB bump() : r
+  repeat LIMIT
+    ledger += 1
+  return ledger

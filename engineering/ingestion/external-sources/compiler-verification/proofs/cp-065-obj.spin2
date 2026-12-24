@@ -1,0 +1,5 @@
+' CP-065: the child object is in cp-065-lib/, found only through -I
+OBJ kid : "cp-065-kid"
+
+PUB main()
+  kid.null()

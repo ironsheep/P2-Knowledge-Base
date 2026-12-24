@@ -18,7 +18,7 @@ assembled word; stays CP) · `BEHAVIOUR` (what
 compiled code does; the compile does not prove it) · `BEHAVIOUR → EF-NNN` (a P2 run has since
 proved it; the KB cites the EF).
 
-**Next record ID: `CP-065`** — take the number from this line and advance it in the same edit
+**Next record ID: `CP-086`** — take the number from this line and advance it in the same edit
 that files the record.
 
 **Commands** are run from the repository root with the repository-relative path, so each output
@@ -708,8 +708,9 @@ refused-gate shape as CP-011. *Limits:* one site; one compiler version.
 
 ## Comments
 
-### CP-009 · A double-brace documentation comment between two terms of an expression is rejected (`Expected end of line (m281)`); the same comment after a complete statement, and a single-brace comment between the same terms, compile — `LEGALITY`
-*KB:* `language/spin2/conventions/vscode-pnut-documentation-style.yaml`
+### CP-009 · A double-brace documentation comment between two terms of an expression is rejected by v1.55.8 (`Expected end of line (m281)`) and accepted by v1.55.13; the same comment after a complete statement, and a single-brace comment between the same terms, compile — `LEGALITY`
+*KB:* none: v1.55.13 accepts the form, so nothing is served (served by `language/spin2/conventions/vscode-pnut-documentation-style.yaml` until 2026-12-23)
+*Re-run 2026-12-23, `pnut-ts` v1.55.13, build date 12/4/2026:* `cp-009-doc-brace-between-terms.spin2` exit 0, 6,296 bytes; `cp-009-brace-between-terms.spin2` exit 0, 6,296 bytes; the two binaries have the same SHA-256 (`1403929340ca...b04c9f2cc5`). The outputs below are the v1.55.8 run.
 *Class:* legality. The failing run stops with exit status 1 at the statement; the two controls compile.
 Whether the compiled result differs is not shown (the controls differ in form).
 *Source:* `proofs/cp-009-doc-brace-between-terms.spin2` (`result := speed {{comment between terms}} + 1`),
@@ -906,6 +907,11 @@ messages; the record supplies them.
 *Limits:* one address of each kind; the debug-mirror case is run at its first address only. One
 compiler version.
 
+**Re-run 2026-12-23, `pnut-ts` v1.55.13 (build date 12/4/2026): this is the record in force.** The other three
+programs give the same verdicts and messages. The bare address beyond the limit is now rejected at the ORGH line
+itself: `cp-012-orgh-address-beyond-limit.spin2:4:error:Hub address exceeds $100000 ceiling (m360)`.
+*KB:* also `language/spin2/assembly-directives/orgh.yaml`.
+
 ## Debug-techniques proofs («#430» batch 2)
 
 Entries CP-018 to CP-025. A listing figure, byte count or image count below is evidence for the
@@ -1005,6 +1011,9 @@ The error line is the PASM instruction that names the variable (`mov a17, #1`, l
 (Banner lines of the two controls omitted, as in CP-016.) **Grounds:** Spin2 v55 limits inline PASM to
 the first 16 long variables of the method (`spin2-v55-text.txt:285`). The record adds the error
 text and where it is reported. *Limits:* long locals only; one compiler version. *→ EF:* none — legality stays CP.
+**Re-run 2026-12-23, `pnut-ts` v1.55.13:** the same three verdicts, at the same line, with a new message: `For access
+via inline assembly, a local variable must be either a long, a structure, or a pointer, and be both within the first
+16 longs and long-aligned (m451)`.
 
 ### CP-021 · `=>` and `=<` are not Spin2 operators and are rejected (`Expected end of line (m281)`); `>=` and `<=` compile — `LEGALITY`
 *KB:* `language/spin2/operators/precedence.yaml`, `language/spin2/concepts/operators.yaml`
@@ -2449,3 +2458,321 @@ read). The output column is the compiler's line without the path; an accepted fi
 *Grounds:* from the first `calld`, `far` is 767 (`$2FF`) instructions past the next one; from the `jmp` it is 763 instructions, 3,052 (`$BEC`) bytes.
 *Limits:* layout only: what the hardware does with the field is bench evidence (EF-106, `CALLD PA` in hub execution). One compiler version.
 *→ EF:* none — layout stays CP.
+
+### CP-065 · Preprocessor diagnostics and symbols: an unclosed `#IFDEF` is reported at the end of the file, a stray `#ENDIF` is `Must be preceeded by #IFDEF or #IFNDEF`, `#ERROR` ends the pass, an undefined name in a `CON` expression stops the build, a symbol substitutes whole words inside strings, an included file shares symbols both ways, and `-I` also finds `OBJ` files — `LEGALITY`
+*KB:* the 14 files of `language/spin2/preprocessor/`, `language/spin2/preprocessor/preprocessor-overview.yaml` first
+*Class:* legality and diagnostics; the substitution row reads the strings in the binary. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+| Program in `proofs/` | What it holds | Output |
+|---|---|---|
+| `cp-065-unclosed.spin2` | `#IFDEF` on line 4 of 8, no `#ENDIF` | exit 1, `:9:error:Expected #ENDIF` |
+| `cp-065-errors.spin2` | a stray `#ENDIF`, `#IF`, `#ELSEIF`, `#DEFINE NAME(x) x`, a bare `#DEFINE`, a second `#ELSE` | exit 1, all six in one build: `:2:` `Must be preceeded by #IFDEF or #IFNDEF`; `:3:` `#if is not a supported preprocessor directive — use #ifdef or #ifndef`; `:4:` the same for `#elseif`, naming `#elseifdef or #elseifndef`; `:5:` `Expected end of line`; `:6:` `Expected a preprocessor symbol`; `:9:` `Expected #ENDIF` |
+| `cp-065-error-stops.spin2` | `#WARN`, `#ERROR`, a stray `#ENDIF`, a second `#ERROR` | exit 1, only `:2:warning:before` and `:3:error:first` |
+| `cp-065-symbols.spin2` with `cp-065-inc.spin2` | redefinition, built-ins, `#UNDEF`, an include that needs the includer's symbol, removes it and defines another, an `#INCLUDE` of a missing file in a branch not taken | exit 0; warnings `:2:` `#undef symbol [CP065_NOPE] not found`, `:5:` `#define [LEVEL] redefined: [1] replaced by [2]` (none for the same value on `:4:`), `:6:` `#define [__P2__] redefines a built-in symbol; built-in kept`, `:7:` `cannot undefine built-in symbol [__P2__]`; the binary holds `System 1` and `READYX and 2` for the source strings `System ready` and `READYX and LEVEL` |
+| `cp-065-reuse.spin2` | `#DEFINE READY`, then `CON READY = 5` | exit 1, `:3:error:Expected a unique constant name, "#", or STRUCT (m210)` |
+| `cp-065-stop.spin2` | `CON CONFIG_CHECK = SETTINGS_INCOMPLETE` | exit 1, `:2:error:Undefined symbol` |
+| `cp-065-stop-bare.spin2` | `SETTINGS_INCOMPLETE` alone on a line at the top of the file | exit 0: it declares a constant |
+| `cp-065-obj.spin2` | `OBJ` child held in `proofs/cp-065-lib/` | exit 1, `Cannot find cp-065-kid.spin2`; with `-I proofs/cp-065-lib`, exit 0 |
+
+*Grounds:* the PNut-TS v1.55.13 Preprocessor page states each of these except the `cp-065-reuse`, `cp-065-stop` and `cp-065-stop-bare` rows, for which this record is the proof. Parallax Spin2 Documentation v55 (v48 entry) gives the directives and no error text.
+*Limits:* PNut-TS only: PNut was not run, so none of this shows where or how PNut reports the same mistakes. One compiler version.
+*→ EF:* none — legality stays CP.
+
+### CP-066 · Built without `-d`, or with `DEBUG_DISABLE = 1`, a PASM `DEBUG` line emits nothing, its `_RET_` or condition included; built with `-d`, `_RET_ DEBUG` is one `BRK` carrying `_RET_`, and `IF_Z DEBUG` is `IF_NZ SKIP #1` then an unconditional `BRK` — `LAYOUT`
+*KB:* `language/pasm2/conditional-debug.yaml`
+*Class:* layout (the longs in the listing). Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+Both programs in `proofs/` hold `a _ret_ debug("one")`, `b if_z debug("two")`, `c mov pa, #1`, `d _ret_ mov pa, #2`; the second adds `DEBUG_DISABLE = 1`.
+
+| Program and options | Hub bytes | Longs |
+|---|---|---|
+| `cp-066-ret-debug.spin2`, `-l` | 8 | `$F607EC01`, `$0607EC02`: only the two `MOV`s; `a`, `b` and `c` share cog address 0 |
+| `cp-066-ret-debug.spin2`, `-d -l` | 20 | `$0D640236` (`_RET_ BRK #1`), `$5D640231` (`IF_NZ SKIP #1`), `$FD640436` (`BRK #2`), then the two `MOV`s |
+| `cp-066-ret-debug-disabled.spin2`, `-d -l` | 8 | the same two longs as the first row |
+
+*Limits:* PNut-TS only; PNut was not run. One condition. One compiler version. *→ EF:* none — layout stays CP.
+
+### CP-067 · A `DITTO` inside a `DITTO` block is refused (`Expected END (m271)`); two blocks one after the other are accepted — `LEGALITY`
+*KB:* `language/pasm2/ditto.yaml`
+*Class:* legality. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+| Program in `proofs/` | Output |
+|---|---|
+| `cp-067-ditto-nested.spin2` | exit 1, `:6:error:Expected END (m271)`, the inner `DITTO` |
+| `cp-067-ditto-single.spin2` | exit 0, 20 hub bytes: 2 `NOP` and 3 `RET` |
+
+*Limits:* PNut-TS only; a `DAT` block. One compiler version. *→ EF:* none — legality stays CP.
+
+### CP-068 · `BYTE` and `WORD` data out of range is accepted and keeps its low 8 or 16 bits; `BYTEFIT` and `WORDFIT` refuse it — `LAYOUT` + `LEGALITY`
+*KB:* `language/pasm2/bytefit.yaml`, `language/pasm2/wordfit.yaml`
+*Class:* layout and legality. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+| Program in `proofs/` | Output |
+|---|---|
+| `cp-068-byte-word-low-bits.spin2` | exit 0, no warning: `BYTE $1FF, 256, -129, $12345678` gives `FF 00 7F 78`; `WORD $1FFFF, 65536, -32769, $12345678` gives `FFFF 0000 7FFF 5678` |
+| `cp-068-bytefit-refused.spin2` | exit 1, `:4:error:BYTEFIT values must range from -$80 to $FF` for 256; `-128, 255` on line 3 is accepted |
+| `cp-068-wordfit-refused.spin2` | exit 1, `:4:error:WORDFIT values must range from -$8000 to $FFFF` for 65536; `-32768, 65535` on line 3 is accepted |
+
+*Limits:* PNut-TS only; a `DAT` block. One compiler version. *→ EF:* none — stays CP.
+
+### CP-069 · `QUIT 1` names the first loop outside the current one: it is refused in a single `REPEAT`, and in two nested loops it branches past the outer loop where a bare `QUIT` branches past the inner one; the level is 1 to 15 — `LEGALITY` + `LAYOUT`
+*KB:* `language/spin2/constructs/repeat.yaml`
+*Class:* legality and layout. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13.
+
+| Program in `proofs/` | Output |
+|---|---|
+| `cp-069-quit1-one-loop.spin2` | exit 1, `:4:error:NEXT/QUIT is not sufficiently nested within REPEAT block(s)` |
+| `cp-069-quit-bare.spin2`, `-l` | exit 0; the `QUIT` is `18 0C 12 03`, a branch to the `n++` after the inner loop |
+| `cp-069-quit1-two-loops.spin2`, `-l` | exit 0; the `QUIT 1` is `18 1C 12 07`, a branch 4 bytes further, to the end of the method; no other byte differs |
+| `cp-069-quit2-two-loops.spin2` | exit 1, `:5:error:NEXT/QUIT is not sufficiently nested within REPEAT block(s)` |
+| `cp-069-quit16.spin2` | exit 1, `:3:error:NEXT/QUIT level must be from 1 to 15` |
+
+This agrees with the Spin2 v55 version history (v52) and not with its REPEAT section: E-019 in `SOURCE-ERRATA.md`.
+
+*Limits:* `REPEAT x FROM .. TO ..` loops and `QUIT` only. One compiler version. *→ EF:* none — stays CP.
+
+### CP-070 · An object override whose two names are the same, `| TAG = TAG`, is refused (`Expected a symbol (m190)`); `| TAG = THIS_TAG` is accepted — `LEGALITY`
+*KB:* `language/spin2/concepts/object_archetypes.yaml`, `language/spin2/concepts/object-image-dedup.yaml`
+*Class:* legality. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13.
+
+| Program in `proofs/` (child: `cp-070-child.spin2`) | Output |
+|---|---|
+| `cp-070-override-same-name.spin2` | exit 1, `:4:error:Expected a symbol (m190)` |
+| `cp-070-override-two-names.spin2` | exit 0 |
+
+*Limits:* one integer constant. One compiler version. *→ EF:* none — legality stays CP.
+
+### CP-071 · `asm` ... `endasm` inside a method is refused (`Expected an instruction or variable`); the same line between `org` and `end` is accepted — `LEGALITY`
+*KB:* `architecture/patterns-analysis/asm_integration_analysis.yaml`
+*Class:* legality. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13.
+
+| Program in `proofs/` | Output |
+|---|---|
+| `cp-071-asm-endasm-refused.spin2` | exit 1, `:2:error:Expected an instruction or variable` |
+| `cp-071-org-end-accepted.spin2` | exit 0 |
+
+*Limits:* one `ADD` line in a `PUB` method. One compiler version. *→ EF:* none — legality stays CP.
+
+### CP-072 · Object images follow the compiled bytes: differing overrides of a constant the child never uses share one image and DAT; an override at the default value shares; a loop-bound override on one of two siblings forks; an override forwarded through a middle tier gives each branch its own images — `LAYOUT`
+*KB:* `language/spin2/concepts/object-image-dedup.yaml`
+*Class:* layout — the `-m` memory map's image counts and DAT entries. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13. Adds four arms to CP-024.
+
+| Program in `proofs/` | Overrides | Map summary | DAT entries |
+|---|---|---|---|
+| `cp-072-unused-top.spin2` (child `cp-072-unused-child`) | `TAG = 1`, `TAG = 2`; `TAG` unused in the child | 3 instances, 2 images, 1 shared | one `LEDGER`, image #2 |
+| `cp-072-default-top.spin2` (child `cp-072-loop-child`) | `LIMIT = 10` (the default), none | 3 instances, 2 images, 1 shared | one `LEDGER`, image #2 |
+| `cp-072-loop-top.spin2` (child `cp-072-loop-child`) | `LIMIT = 5`, none; `LIMIT` is a `REPEAT` count | 3 instances, 3 images, none shared | `LEDGER` in #2 and in #3 |
+| `cp-072-cascade-top.spin2` (`cp-072-cascade-mid`, `cp-072-cascade-leaf`) | `MID_TAG = 1`, `MID_TAG = 2`, forwarded to `LEAF_TAG` | 5 instances, 5 images, none shared | `MTAG` in #2, #4; `LTAG` in #3, #5 |
+
+*Limits:* what the map states, not what runs. One compiler version. *→ EF:* none — layout stays CP.
+
+### CP-073 · The `NEXT`/`QUIT` level must be a constant, and `NEXT 1` in a single `REPEAT` is refused — `LEGALITY`
+*KB:* `language/spin2/keywords/NEXT.yaml`, `language/spin2/keywords/QUIT.yaml`
+*Class:* legality. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13. CP-069 holds the `QUIT` nesting refusal and the level range.
+
+| Program in `proofs/` | Output |
+|---|---|
+| `cp-073-quit-variable-level.spin2` | exit 1, `:4:error:Expected a constant, unary operator, or "("` |
+| `cp-073-next-variable-level.spin2` | exit 1, `:4:error:Expected a constant, unary operator, or "("` |
+| `cp-073-next-one-loop.spin2` | exit 1, `:3:error:NEXT/QUIT is not sufficiently nested within REPEAT block(s)` |
+| `cp-073-next-two-loops.spin2` | exit 0 |
+
+*Limits:* one compiler version. *→ EF:* none — legality stays CP.
+
+### CP-074 · An override that only sizes the last `VAR` array shares one image; the same override forks when another variable follows the array; two files with the same content share one image; an override of a name the child does not declare is accepted — `LAYOUT`
+*KB:* `language/spin2/concepts/object-image-dedup.yaml`
+*Class:* layout — the `-m` memory map — plus legality for the last arm. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13. Adds four arms to CP-024 and CP-072.
+
+| Program in `proofs/` | Declarations | Result |
+|---|---|---|
+| `cp-074-last-array-top.spin2` | `LEN = 8` and none; `buf[LEN]` is the last `VAR` item | 3 instances, 2 images; one `LEDGER` |
+| `cp-074-first-array-top.spin2` | `LEN = 8` and none; `count` follows `buf[LEN]` | 3 instances, 3 images; `LEDGER` in #2 and in #3 |
+| `cp-074-copied-top.spin2` | `cp-072-loop-child` and its byte-identical copy `cp-074-copied-child` | 3 instances, 2 images; one `LEDGER`; prints `WARNING: Duplicate source: ... is byte-identical to ...` |
+| `cp-074-unknown-name-top.spin2` | `LIMITT = 5`; the child declares `LIMIT` | exit 0, no message; the map lists `LIMITT=5` |
+
+*Limits:* what the map states, not what runs. The child uses only `buf[0]`. One compiler version. *→ EF:* none — layout stays CP.
+
+### CP-075 · `DEBUG_PIN` and `DEBUG_PIN_TX` build the same binary; two value-only `debug()` statements that differ only in the expression are one record, the labelled forms two; past a DEBUG limit the build fails with `DEBUG data is too long` and `(m153)`, `(m150)` or `(m151)` — `LEGALITY` and `LAYOUT`
+*KB:* `language/spin2/constants/special-configuration-symbols.yaml`, `language/spin2/debug-commands/debug-strategy-guide.yaml`
+*Class:* legality and layout. Run 2026-12-23.
+*Compiler:* `pnut-ts -d` v1.55.13; `-d -l` for the record counts. `cp-075-make-limits.py <directory>` in `proofs/` writes the four limit programs.
+
+| Program | Output |
+|---|---|
+| `cp-075-debug-pin.spin2` (`DEBUG_PIN = 10`) | exit 0, 9,237 bytes, SHA-256 `d2fab3dd...f552fe55b` |
+| `cp-075-debug-pin-tx.spin2` (`DEBUG_PIN_TX = 10`) | exit 0, the same SHA-256 |
+| `cp-075-value-only.spin2` (`udec_(x)`, `udec_(y)`) | `DEBUG records: 1 of 255` |
+| `cp-075-labelled.spin2` (`udec(x)`, `udec(y)`) | `DEBUG records: 2 of 255` |
+| `records-255.spin2` (255 different statements) | exit 0 |
+| `records-256.spin2` (256 different statements) | exit 1, `:259:error:DEBUG data is too long (m153)` |
+| `one-record.spin2` (one 600-character string) | exit 1, `:4:error:DEBUG data is too long (m150)` |
+| `all-records.spin2` (100 different 200-character strings) | exit 1, `:81:error:DEBUG data is too long (m151)` |
+
+*Limits:* the exact byte limits behind m150 and m151 were not searched for; the listing's DEBUG data maximum differs between programs. One compiler version. *→ EF:* none — legality and layout stay CP.
+
+### CP-076 · Two child files that differ only in comments share one image and one DAT, with no warning — `LAYOUT`
+*KB:* `language/spin2/concepts/object-image-dedup.yaml`
+*Class:* layout — the `-m` memory map. Run 2026-12-23.
+*Compiler:* `pnut-ts -m` v1.55.13. Adds one arm to CP-074's copied-file case.
+
+`proofs/cp-076-commented-top.spin2` declares `cp-072-loop-child` and `cp-076-commented-child`. Exit 0; the map gives 3 instances, 2 images, one `LEDGER` (image #2, instances A and B). No duplicate-source warning is printed: the files are not byte-identical.
+
+*Limits:* one program. One compiler version. *→ EF:* none — layout stays CP.
+
+### CP-077 · `MOVBYTS()` compiles in PNut-TS with no version directive and under `{Spin2_v41}`, to the same binary — `LEGALITY`
+*KB:* `language/spin2/methods/movbyts.yaml`
+*Class:* legality. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13.
+
+`proofs/cp-077-movbyts-no-directive.spin2` and `proofs/cp-077-movbyts-v41.spin2`: both exit 0, 6,296 bytes, SHA-256 `9a1f1c28...5604e09e`.
+
+*Limits:* PNut-TS only; PNut not run. *→ EF:* none — legality stays CP.
+
+### CP-078 · In `debug()`, a data command that directly follows a string or a character argument is compiled without the leading `, `; one that follows another data command has it — `LAYOUT`
+*KB:* `language/spin2/debug-commands/debug.yaml`, `language/spin2/debug-commands/debug-formatters-decimal.yaml`, `language/spin2/debug-commands/debug-formatters-complete.yaml`
+*Class:* listing (the DEBUG records the compiler writes). Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+*Command:* `pnut-ts -d -l proofs/cp-078-debug-comma.spin2` (exit 0). DEBUG data in the listing:
+```text
+00000- 3E 00 0E 00 12 00 1B 00 22 00 29 00 31 00 04 43
+00010- 42 00 04 43 06 20 62 20 00 43 00 04 43 06 20 00
+00020- 43 00 04 06 61 20 00 43 00 04 41 78 00 40 79 00
+00030- 00 04 41 78 00 06 20 62 20 00 41 79 00 00
+```
+| Statement | Record | Second data command |
+|---|---|---|
+| `debug(udec_(x), udec_(y))`, `debug(udec_(x, y))` | `04 43 42 00` | `42`: bit 0 clear, `, ` first |
+| `debug(udec_(x), " b ", udec_(y))` | `04 43 06 " b " 00 43 00` | `43`: bit 0 set, no `, ` |
+| `debug(udec_(x), 32, udec_(y))` | `04 43 06 20 00 43 00` | `43`: no `, ` |
+| `debug(udec(x), udec(y))` | `04 41 "x" 00 40 "y" 00 00` | `40`: `, ` first |
+| `debug(udec(x), " b ", udec(y))` | `04 41 "x" 00 06 " b " 00 41 "y" 00 00` | `41`: no `, ` |
+
+**Grounds:** the v51 debugger listing outputs `, ` before a command whose bit 0 is clear (`Spin2_debugger.spin2:670-671`).
+*Limits:* unsigned decimal commands only; PNut-TS only; the output was not run. *→ EF:* none.
+
+### CP-079 · Clock symbols: `_rcslow = 0` still selects RCSLOW and `_rcfast = 0` still counts as defined; a `CON _clkmode` and a lone `_errfreq` change nothing — `LEGALITY` and `LAYOUT`
+*KB:* `language/spin2/constants/special-configuration-symbols.yaml`, `language/spin2/system-variables/clkmode.yaml`
+*Class:* legality, and binary identity (SHA-256, first 16 digits). Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026. *Command:* `pnut-ts proofs/<file>`.
+
+| File | `CON` line | Result |
+|---|---|---|
+| `cp-079-clock-none.spin2` | none | exit 0, `e5d02dd14c9401f8` |
+| `cp-079-clock-rcslow.spin2` | `_rcslow` | exit 0, `943d10fdc7f7ce63` |
+| `cp-079-clock-rcslow-zero.spin2` | `_rcslow = 0` | exit 0, `943d10fdc7f7ce63` |
+| `cp-079-clock-rcfast-zero-clkfreq.spin2` | `_rcfast = 0`, `_clkfreq = 200_000_000` | exit 1, `:1:error:Conflicting or deficient _CLKFREQ/_XTLFREQ/_XINFREQ/_RCFAST/_RCSLOW symbols found` |
+| `cp-079-clock-con-clkmode.spin2` | `_clkmode = $1234` | exit 0, `e5d02dd14c9401f8` |
+| `cp-079-clock-errfreq-only.spin2` | `_errfreq = 500_000` | exit 0, `e5d02dd14c9401f8` |
+
+*Limits:* one `_clkmode` value; Spin2 programs; PNut-TS only. *→ EF:* none.
+
+### CP-080 · A `CON` constant is not defined for `#IFDEF`; a `-D` symbol carries no substitution text — `LEGALITY`
+*KB:* `language/spin2/preprocessor/define.yaml`, `language/spin2/preprocessor/preprocessor-overview.yaml`, `language/spin2/preprocessor/warn.yaml`
+*Class:* legality. Run 2026-12-23. *Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+| Command | Result |
+|---|---|
+| `pnut-ts proofs/cp-080-ifdef-con-constant.spin2` (`FEATURE = 1`, then `#IFDEF FEATURE` around an `#ERROR`) | exit 0: the branch is skipped |
+| `pnut-ts proofs/cp-080-ifdef-define-control.spin2` (`#DEFINE FEATURE`, same branch) | exit 1, `:4:error:control: the #IFDEF branch is taken` |
+| `pnut-ts -D STACK_SIZE proofs/cp-080-command-line-symbol.spin2` (`byte STACK_SIZE`) | exit 1, `:2:error:Undefined symbol` |
+| `pnut-ts proofs/cp-080-define-symbol.spin2` (`#DEFINE STACK_SIZE 5`, same line) | exit 0 |
+
+*Limits:* PNut-TS only. *→ EF:* none.
+
+### CP-081 · Operators of one level group left to right, `&` binds tighter than `*`, and unary `||x` is refused — `LEGALITY`
+*KB:* `language/spin2/operators/precedence.yaml`, `language/spin2/operators/op_ABS.yaml`, `language/spin2/operators/op_oror.yaml`
+*Class:* legality, and folded constants read from the listing. Run 2026-12-23.
+*Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+
+- `pnut-ts -l proofs/cp-081-left-to-right.spin2`, exit 0: `100 / 10 / 5` = 2, `10 - 3 - 2` = 5, `2 * 6 & 3` = 4.
+- `pnut-ts proofs/cp-081-oror-unary.spin2` (`y := ||x`), exit 1: `:2:error:Expected an expression term (m172)`.
+
+*Limits:* the proof programs hold three expressions; a review the same day compared 73,728 constant expressions over the
+integer binary operators except `FRAC` with the served table and found no mismatch. PNut-TS only. *→ EF:* none.
+
+### CP-082 · Each version-gated Spin2 name is refused with no directive and under the supported version before its own, and accepted under its own — `LEGALITY`
+*KB:* `guides/spin2-getting-started.yaml`, `application-notes/p2an007-data-structures-new-facilities.yaml`
+*Class:* legality. Run 2026-12-23. *Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+*Command:* `python3 proofs/cp-082-version-gates.py` (writes one program per name and runs `pnut-ts`, with `-d` for the DEBUG names).
+
+| Accepted from | Refused under | Names |
+|---|---|---|
+| `{Spin2_v43}` | none, v42 | `LSTRING` |
+| `{Spin2_v45}` | none, v43 | `STRUCT` (with and without bitfields), `SIZEOF`, `BYTESWAP`, `WORDSWAP`, `LONGSWAP`, `BYTECOMP`, `WORDCOMP`, `LONGCOMP`, DEBUG `BOOL` |
+| `{Spin2_v46}` | none, v45 | DEBUG `C_Z` |
+| `{Spin2_v47}` | none, v46 | `TASKSPIN`, `TASKNEXT`, `TASKSTOP`, `TASKHALT`, `TASKCONT`, `TASKCHK`, `TASKID`, `NEWTASK`, `THISTASK`, `TASKHLT` |
+| `{Spin2_v50}` | none, v49 | `DITTO` |
+| `{Spin2_v51}` | none, v50 | `POW`, `LOG2`, `EXP2`, `LOG10`, `EXP10`, `LOG`, `EXP` |
+| `{Spin2_v52}` | none, v51 | `ENDIANL`, `ENDIANW`, `DEBUG_END_SESSION` |
+| `{Spin2_v53}` | none, v52 | `OFFSETOF` |
+
+The control for the v45 names is v43, because `{Spin2_v44}` is refused whatever follows it (CP-011). `STRUCT` and `SIZEOF`
+are refused with `"STRUCT" requires {Spin2_v45} or later`, `POW` with `Expected end of line (m281)`; the others with
+`Expected an expression term (m172)`, `Expected an instruction or variable`, or for `DITTO` `Expected a unique name, BYTE,
+WORD, LONG, or assembly instruction`. A typed pointer (`^WORD q`) is accepted with no directive. `TASKWAIT` is refused under
+v47 and v55.
+
+*Limits:* one program per name; `SIZEOF` and `OFFSETOF` were tried on a structure only, so with no directive the refusal is
+the structure's. PNut-TS only. *→ EF:* none.
+
+### CP-083 · A version directive counts after comments and blank lines and inside a `'` comment, and is ignored after a bare `CON` or a `#define` — `LEGALITY`
+*KB:* `guides/spin2-getting-started.yaml`, `application-notes/p2an005-cooperative-multitasking-tasks.yaml`
+*Class:* legality. Run 2026-12-23. *Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+*Command:* `python3 proofs/cp-082-version-gates.py`, section PLACEMENT. Each program goes on to use `STRUCT` and `SIZEOF`.
+
+| `{Spin2_v45}` stands | Result |
+|---|---|
+| on the first line | exit 0 |
+| after a `'` comment, a `{ }` comment and a blank line | exit 0 |
+| inside a `'` comment | exit 0 |
+| after a line holding only `CON` | exit 1, `:4:error:"STRUCT" requires {Spin2_v45} or later` |
+| after `#define FOO` | exit 1, `:4:error:"STRUCT" requires {Spin2_v45} or later` |
+
+*Limits:* one block keyword and one preprocessor line; PNut-TS only. *→ EF:* none.
+
+### CP-084 · Structures: what swaps, what `OFFSETOF` takes, what a nameless structure may hold, and the 15-long limit — `LEGALITY`
+*KB:* `language/spin2/concepts/struct-bitfields.yaml`, `language/spin2/concepts/type-propagation.yaml`; `language/spin2/keywords/STRUCT.yaml`; `language/spin2/operators/op_swap.yaml`, `language/spin2/operators/typed-pointers.yaml`; `application-notes/p2an007-data-structures-new-facilities.yaml`
+*Class:* legality. Run 2026-12-23. *Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+*Command:* `python3 proofs/cp-084-structures.py`: 29 cases, 0 not as expected; each refusal is matched on its own error text.
+
+| Form | Accepted | Refused |
+|---|---|---|
+| `:=:` | structure variables; members that are structures | LONG members, plain longs, nameless structures, bitfields: `Variable needs an operator` |
+| `a, b := b, a` | nameless structures; LONG members | |
+| nameless structure | `==`, `<>`, `~`, `~~` | a second member, a count (m301) |
+| `OFFSETOF` | a member; the bare name of a nameless structure | a bitfield of a member (m301), a field of a nameless structure (m660), a structure variable (m640) |
+| `name[address][index].member` | constant index | variable index: `Variable needs an operator` |
+| bitfields | overlapping ranges | a bit past the member (m680); a reversed range |
+| by value | 15 longs | 16 longs: `must not exceed 15 longs`; a `BYTE` parameter (m220) |
+| `VAR` | `^BYTE`, `^WORD`, `^LONG` with no directive; `ALIGNL` on its own line | `ALIGNL LONG x` on one line |
+| member name | | `sub` (m301) |
+
+*Limits:* PNut-TS only. The v55 text gives `:=:` and `name[address][index]` without these exceptions, so PNut may accept
+them; the served forms work in both. *→ EF:* none.
+
+### CP-085 · `#TRUE` and `#NEGX` with one `#`: accepted, and not the instruction written — `LAYOUT`
+*KB:* `language/pasm2/true.yaml`, `language/pasm2/negx.yaml`
+*Class:* layout. Run 2026-12-23. *Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+*Command:* `pnut-ts -l engineering/ingestion/external-sources/compiler-verification/proofs/cp-085-single-hash-constants.spin2`; the two `cp-085-refused-*.spin2` files without `-l`.
+
+| Source line | Result |
+|---|---|
+| `mov $020, #TRUE` | no error; the long is `$FFFF_FFFF`, not a MOV |
+| `mov $020, #NEGX` | no error; `$F604_4000`, which is `mov $020, #0` |
+| `mov $020, ##TRUE` | `$FF7F_FFFF`, `$F604_41FF` (AUGS, then the MOV) |
+| `mov $020, ##NEGX` | `$FF40_0000`, `$F604_4000` (AUGS, then the MOV) |
+| `mov $020, #FALSE` | `$F604_4000` |
+| `mov $020, #POSX`; `mov $020, #-1` | refused: `Constant must be from 0 to 511 (m130)` |
+
+*Limits:* PNut-TS only; PNut was not run. *→ EF:* none.

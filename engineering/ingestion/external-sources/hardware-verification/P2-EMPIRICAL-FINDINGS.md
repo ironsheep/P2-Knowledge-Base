@@ -160,8 +160,27 @@ measure window width. *Result:* `s255`=269px vs `s256`=270px (**exactly 1px apar
 (Stephen). *Grounds:* C-R7 — v55 text "255" INVERTS; `scope.yaml` "256×256" + manual stand.
 *Source:* `.../conflict-testF-scope-size.spin2`.
 
-### EF-031 · PLOT TEXTSTYLE justification is a per-axis HYBRID — horiz %10=right/%11=left, vert %10=top/%11=bottom — `CONFIRMED`
+### EF-031 · In PNut, PLOT TEXTSTYLE %10 puts the text right of (XX) and above (YY) the current position, and %11 left of and below it; the first reading, taken from the other viewer's captures, was the reverse — `CORRECTED`
 *KB:* `language/spin2/debug-displays/plot.yaml`
+
+> **CORRECTED 2026-12-23. This block replaces everything below it, the 2026-07-14 note included.** Both earlier
+> readings used `img-macOS/`. PNut runs on Windows, and its captures of the same program are in `img-Windows/`; the macOS
+> set is taken to be PNut-Term-TS (an inference: no log names the tool). Both sets were read pixel by pixel on 2026-12-23,
+> by a reviewer and again independently:
+>
+> | Style | PNut (`img-Windows`) | `img-macOS` |
+> |---|---|---|
+> | `$00` | x 121..198, guide 160: straddles | x 117..202: straddles |
+> | `$20` (XX %10) | x 161..238: **right** of the position | x 72..157: left |
+> | `$30` (XX %11) | x 81..158: **left** | x 162..247: right |
+> | `$00` | y 92..115, guide 104: straddles | y 91..118: straddles |
+> | `$80` (YY %10) | y 71..94: **above** | y 111..136: below |
+> | `$C0` (YY %11) | y 114..137: **below** | y 79..103: above |
+>
+> The PNut set agrees with PNut's source (`2: tx := 0; 3: tx := -w`, `2: ty := h; 3: ty := 0`), so the REF was right and
+> the "open question" below is closed. PNut is the ground truth for what a window shows. The two viewers differ on both
+> axes for %10 and %11 and agree on %00.
+
 The value→direction mapping differs by axis. *How proven:* `conflict-testI-textstyle-justify`
 — render a `$00` center-align control plus `$20`/`$30` (horiz) and `$80`/`$C0` (vert) against a
 guide line; centroid analysis of ink vs the guide. *Result:* `$00` control straddles the guide
@@ -3006,7 +3025,7 @@ Campaign [2026-11 — evidence trust](campaigns/2026-11-evidence-trust/README.md
 *Kind:* characterization · conformance (of SD:2158-2161)
 *Relation to the documents:* contradicts SD:2158-2161 read as a level: "Set whenever (INA & D) != S after 'SETPAT D/#,S/#' with C=0 and Z=0." (and the three other C/Z lines): the condition was true for 64 or more clocks after the `SETPAT` in PA1, PA4, PA6 and PA8 and the flag stayed clear. The same words can be read as an event, which the document does not state. Agrees with SD:2157 "Cleared on SETPAT" and SD:2162. The PASM2-page wording (`setpat.yaml:16-17`, `pollpat.yaml:10-11`, `waitpat.yaml:26-28`) restates the SD.
 *Applicability:* Rev C P2, one board, bare, 200 MHz; `pnut-ts` v1.55.10 `-d`; `.bin` 19,322 bytes, SHA-256 `f83850ce7bae25487f9a7c5b53abf8b45dd642b23ad7a0bf439aba5eda18aa20`; pins P0, P1 and P32, each driven by a cog, nothing attached; log `debug_261112-153208`, 2026-11-12.
-*Coverage:* PA3 (INA `==`, P0 low-high-low), PA4 (INA `==`, P0 high-low-high), PA5 (INA `!=`, P0 high-low-high), PA6 (INA `!=`, P0 low-high-low), PA7 (INB `==`, P32 low-high-low), PA8 (INB `==`, P32 high-low-high), PA10 (INB `!=`, P32 high-low-high), PA11 (as PA3 with P0 driven by another cog), PA1 (mask 0 `==`, true throughout), PA2 (mask 0 `!=`, false throughout); one-bit masks `%1/%1`; 32 clocks or more between every step; 3 repeats each. The level, Z-reversed and never-set readings are excluded by PA3-PA8; the masked-input-change reading is excluded by PA9 (EF-194). **not tested:** pins other than P0, P1 (as a masked bit) and P32; INB `!=` high-low-high; a transition within the first clocks after `SETPAT`; a pulse shorter than 32 clocks; a transition into a condition of two or more mask bits; external or smart-pin drive; other clocks; how soon after the transition the flag is set (it was always present at the read 32 clocks after).
+*Coverage:* PA3 (INA `==`, P0 low-high-low), PA4 (INA `==`, P0 high-low-high), PA5 (INA `!=`, P0 high-low-high), PA6 (INA `!=`, P0 low-high-low), PA7 (INB `==`, P32 low-high-low), PA8 (INB `==`, P32 high-low-high), PA10 (INB `!=`, P32 high-low-high), PA11 (as PA3 with P0 driven by another cog), PA1 (mask 0 `==`, true throughout), PA2 (mask 0 `!=`, false throughout); one-bit masks `%1/%1`; 32 clocks or more between every step; 3 repeats each. The level, Z-reversed and never-set readings are excluded by PA3-PA8; the masked-input-change reading is excluded by PA9 (EF-194). **not tested:** pins other than P0, P1 (as a masked bit) and P32; INB `!=` low-high-low; a transition within the first clocks after `SETPAT`; a pulse shorter than 32 clocks; a transition into a condition of two or more mask bits; external or smart-pin drive; other clocks; how soon after the transition the flag is set (it was always present at the read 32 clocks after).
 *Controls:* CTL-PIN (P0, P1, P32 low and high, 3 of 3); CLEAN (`g0 $0000_000E`, bit 8 clear before every arm, 3 of 3); PIN premise (the pin sequence equals the table in every arm); PA2 (a false condition sets nothing); GETBRK bit 8 and the POLLPAT that follows agree in every arm (r and c pairs); PA7, PA8 and PA10 move only P32 with P0 held low, so INB is the port read; PA11 repeats PA3 with the transition made by another cog.
 *Support:* single-run, 3 repeats inside the run (identical in every arm); re-derived by a second reader 2026-11-12
 *Verdicts:* execution completed · observation the flag was set after the false-to-true transition in PA3, PA5, PA7, PA10 and PA11 (sig `%00011000`) and after the second entry in PA4, PA6 and PA8 (sig `%00000011`); clear while the condition held from the `SETPAT` (PA1 `%00000000`; r1 and r2 of PA4, PA6, PA8) · conformance violates SD:2158-2161 read as a level

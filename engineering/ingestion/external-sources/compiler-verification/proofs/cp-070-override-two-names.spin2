@@ -1,0 +1,6 @@
+CON
+  THIS_TAG = 1
+OBJ
+  c : "cp-070-child" | TAG = THIS_TAG
+PUB main()
+  c.go()

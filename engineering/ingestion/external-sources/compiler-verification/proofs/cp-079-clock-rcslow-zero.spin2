@@ -1,0 +1,5 @@
+CON _rcslow = 0
+
+PUB main()
+  pinhigh(56)
+  repeat

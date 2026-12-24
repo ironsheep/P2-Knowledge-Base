@@ -1,0 +1,6 @@
+#DEFINE FEATURE
+PUB main()
+#IFDEF FEATURE
+#ERROR "control: the #IFDEF branch is taken"
+#ENDIF
+  repeat

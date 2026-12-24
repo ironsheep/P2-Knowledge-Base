@@ -1,0 +1,5 @@
+CON
+  _clkfreq = 200_000_000
+PUB go() | x, y
+  debug("v ", udec_(x))
+  debug("v ", udec_(y))

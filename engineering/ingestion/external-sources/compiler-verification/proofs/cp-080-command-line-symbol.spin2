@@ -1,0 +1,4 @@
+DAT
+        byte    STACK_SIZE
+PUB main()
+  repeat

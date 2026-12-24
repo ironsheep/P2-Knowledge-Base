@@ -1,0 +1,5 @@
+CON
+  TAG = 0
+DAT
+  t LONG TAG
+PUB go()

@@ -1,0 +1,9 @@
+{Spin2_v50}
+DAT
+              org     0
+              DITTO   2
+              nop
+              DITTO END
+              DITTO   3
+              ret
+              DITTO END

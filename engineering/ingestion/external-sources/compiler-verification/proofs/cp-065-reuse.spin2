@@ -1,0 +1,6 @@
+' CP-065: a bare #DEFINE substitutes 1, so its name cannot be declared again
+#DEFINE READY
+CON READY = 5
+
+PUB main()
+  waitms(1)

@@ -1,0 +1,7 @@
+CON
+  TAG = -1
+DAT
+ledger  long 0
+PUB bump() : r
+  ledger += 1
+  return ledger

@@ -1,0 +1,5 @@
+OBJ
+  a : "cp-072-unused-child" | TAG = 1
+  b : "cp-072-unused-child" | TAG = 2
+PUB go() | x
+  x := a.bump() + b.bump()

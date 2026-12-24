@@ -1,0 +1,7 @@
+CON
+  FEATURE = 1
+PUB main()
+#IFDEF FEATURE
+#ERROR "a CON constant counts as defined"
+#ENDIF
+  repeat

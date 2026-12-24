@@ -1,0 +1,6 @@
+PUB main() | x, y, n
+  REPEAT x FROM 0 TO 9
+    REPEAT y FROM 0 TO 9
+      n++
+      QUIT
+    n++

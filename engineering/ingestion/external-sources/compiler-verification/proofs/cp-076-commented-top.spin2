@@ -1,0 +1,5 @@
+OBJ
+  a : "cp-072-loop-child"
+  b : "cp-076-commented-child"
+PUB go() | x
+  x := a.bump() + b.bump()

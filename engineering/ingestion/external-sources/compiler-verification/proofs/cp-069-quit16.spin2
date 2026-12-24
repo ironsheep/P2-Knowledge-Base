@@ -1,0 +1,3 @@
+PUB main() | x
+  REPEAT 2
+    QUIT 16

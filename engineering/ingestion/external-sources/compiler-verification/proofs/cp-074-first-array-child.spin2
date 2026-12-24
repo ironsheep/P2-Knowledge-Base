@@ -1,0 +1,12 @@
+CON
+  LEN = 4
+VAR
+  long buf[LEN]
+  long count
+DAT
+ledger  long 0
+PUB bump() : r
+  count++
+  buf[0] := count
+  ledger += buf[0]
+  return ledger

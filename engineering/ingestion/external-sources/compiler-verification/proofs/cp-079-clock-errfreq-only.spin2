@@ -1,0 +1,5 @@
+CON _errfreq = 500_000
+
+PUB main()
+  pinhigh(56)
+  repeat

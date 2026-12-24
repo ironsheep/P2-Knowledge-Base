@@ -1,0 +1,32 @@
+' CP-065: warnings, substitution and symbols shared with an included file
+#UNDEF CP065_NOPE
+#DEFINE LEVEL 1
+#DEFINE LEVEL 1
+#DEFINE LEVEL 2
+#DEFINE __P2__ 5
+#UNDEF __P2__
+#DEFINE READY
+#DEFINE CP065_FROM_TOP
+#INCLUDE "cp-065-inc"
+
+#IFDEF CP065_NOT_DEFINED
+#INCLUDE "cp-065-no-such-file"
+#ENDIF
+
+#IFNDEF CP065_FROM_INC
+#ERROR the include's #DEFINE did not reach the includer
+#ENDIF
+
+#IFDEF CP065_FROM_TOP
+#ERROR the include's #UNDEF did not reach the includer
+#ENDIF
+
+CON
+  LVL = LEVEL                     ' LEVEL in a comment is left alone
+
+PUB main()
+  waitms(LVL)
+
+DAT
+  byte "System ready", 0
+  byte "READYX and LEVEL", 0

@@ -1,0 +1,4 @@
+PUB main() | x
+  org
+    add x, #1
+  end

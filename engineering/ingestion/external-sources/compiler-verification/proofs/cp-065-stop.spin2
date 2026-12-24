@@ -1,0 +1,5 @@
+' CP-065: an undefined name in a CON expression stops the build
+CON CONFIG_CHECK = SETTINGS_INCOMPLETE
+
+PUB main()
+  waitms(1)

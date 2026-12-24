@@ -1,0 +1,6 @@
+CON
+  LEAF_TAG = -1
+DAT
+  ltag  long LEAF_TAG
+PUB tag() : r
+  return ltag

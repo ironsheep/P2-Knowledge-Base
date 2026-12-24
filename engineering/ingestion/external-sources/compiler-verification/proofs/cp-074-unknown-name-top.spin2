@@ -1,0 +1,4 @@
+OBJ
+  a : "cp-072-loop-child" | LIMITT = 5
+PUB go() | x
+  x := a.bump()

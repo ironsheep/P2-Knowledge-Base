@@ -1,0 +1,5 @@
+CON
+  _clkfreq = 200_000_000
+  DEBUG_PIN_TX = 10
+PUB go()
+  debug("x")

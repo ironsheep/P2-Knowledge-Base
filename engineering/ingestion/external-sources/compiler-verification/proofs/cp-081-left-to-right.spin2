@@ -1,0 +1,8 @@
+CON
+  A = 100 / 10 / 5
+  B = 10 - 3 - 2
+  C = 2 * 6 & 3
+DAT
+        long    A, B, C
+PUB main()
+  repeat

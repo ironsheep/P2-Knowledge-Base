@@ -1,0 +1,4 @@
+PUB go() | a, k
+  repeat a from 1 to 3
+    repeat 2
+      next k

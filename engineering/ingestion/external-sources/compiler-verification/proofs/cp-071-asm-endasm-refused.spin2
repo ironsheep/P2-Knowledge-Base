@@ -1,0 +1,4 @@
+PUB main() | x
+  asm
+    add x, #1
+  endasm

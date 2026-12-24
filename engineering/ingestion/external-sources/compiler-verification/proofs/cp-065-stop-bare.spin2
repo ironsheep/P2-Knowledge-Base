@@ -1,0 +1,5 @@
+' CP-065: the same name alone on its line declares a constant; the build goes on
+SETTINGS_INCOMPLETE
+
+PUB main()
+  waitms(1)

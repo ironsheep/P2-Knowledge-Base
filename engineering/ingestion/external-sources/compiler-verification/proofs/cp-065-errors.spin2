@@ -1,0 +1,13 @@
+' CP-065: one malformed directive per numbered case, all in one build
+#ENDIF
+#IF CP065_A
+#ELSEIF CP065_A
+#DEFINE CP065_F(x) x
+#DEFINE
+#IFDEF CP065_A
+#ELSE
+#ELSE
+#ENDIF
+
+PUB main()
+  waitms(1)

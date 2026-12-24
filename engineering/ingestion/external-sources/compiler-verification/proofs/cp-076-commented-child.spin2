@@ -1,0 +1,9 @@
+' A copy of cp-072-loop-child that differs only in comments
+CON
+  LIMIT = 10      ' the default
+DAT
+ledger  long 0
+PUB bump() : r
+  repeat LIMIT
+    ledger += 1
+  return ledger

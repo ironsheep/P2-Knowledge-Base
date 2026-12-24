@@ -1,0 +1,5 @@
+CON  MID_TAG = -1
+OBJ  leaf : "cp-072-cascade-leaf" | LEAF_TAG = MID_TAG
+DAT  mtag  LONG  MID_TAG
+PUB tag() : r
+  return leaf.tag() + mtag

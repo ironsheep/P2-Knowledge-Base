@@ -1,0 +1,4 @@
+OBJ  a : "cp-072-cascade-mid" | MID_TAG = 1
+     b : "cp-072-cascade-mid" | MID_TAG = 2
+PUB go() | x
+  x := a.tag() + b.tag()

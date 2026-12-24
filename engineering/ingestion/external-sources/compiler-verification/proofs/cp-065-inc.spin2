@@ -1,0 +1,6 @@
+' CP-065: included by cp-065-symbols.spin2
+#IFNDEF CP065_FROM_TOP
+#ERROR the includer's #DEFINE did not reach the include
+#ENDIF
+#UNDEF CP065_FROM_TOP
+#DEFINE CP065_FROM_INC

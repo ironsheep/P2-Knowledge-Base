@@ -1,0 +1,5 @@
+OBJ
+  a : "cp-074-last-array-child" | LEN = 8
+  b : "cp-074-last-array-child"
+PUB go() | x
+  x := a.bump() + b.bump()

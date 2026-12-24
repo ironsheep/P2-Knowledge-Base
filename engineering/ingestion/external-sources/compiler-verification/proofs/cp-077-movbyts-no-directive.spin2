@@ -1,0 +1,2 @@
+PUB go(value) : result
+  result := movbyts(value, %%0123)

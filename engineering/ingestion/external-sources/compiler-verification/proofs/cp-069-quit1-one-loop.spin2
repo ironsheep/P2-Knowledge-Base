@@ -1,0 +1,5 @@
+PUB main() | x, n
+  REPEAT x FROM 0 TO 9
+    n++
+    QUIT 1
+  n++
