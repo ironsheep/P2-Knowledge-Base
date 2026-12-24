@@ -1,0 +1,6 @@
+{Spin2_v55}
+' A constant base of zero or below with a variable exponent.
+PUB main() | x, y
+  y := 2.0
+  x := -2.0 POW y
+  x := 0.0 POW y

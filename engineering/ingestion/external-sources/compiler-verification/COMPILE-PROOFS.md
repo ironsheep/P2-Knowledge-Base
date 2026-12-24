@@ -18,7 +18,7 @@ assembled word; stays CP) · `BEHAVIOUR` (what
 compiled code does; the compile does not prove it) · `BEHAVIOUR → EF-NNN` (a P2 run has since
 proved it; the KB cites the EF).
 
-**Next record ID: `CP-086`** — take the number from this line and advance it in the same edit
+**Next record ID: `CP-087`** — take the number from this line and advance it in the same edit
 that files the record.
 
 **Commands** are run from the repository root with the repository-relative path, so each output
@@ -2776,3 +2776,17 @@ them; the served forms work in both. *→ EF:* none.
 | `mov $020, #POSX`; `mov $020, #-1` | refused: `Constant must be from 0 to 511 (m130)` |
 
 *Limits:* PNut-TS only; PNut was not run. *→ EF:* none.
+
+### CP-086 · `POW` between two constants with a base of zero or below is refused; with a variable base or a variable exponent it compiles — `LEGALITY`
+*KB:* `language/spin2/operators/op_POW.yaml`
+*Class:* legality. Run 2026-12-23. *Compiler:* `pnut-ts` v1.55.13, build date 12/4/2026.
+*Command:* `pnut-ts -d engineering/ingestion/external-sources/compiler-verification/proofs/<file>`
+
+| File | Line | Result |
+|---|---|---|
+| `cp-086-refused-zero-base.spin2` | `x := 0.0 POW 2.0` | exit 1, `:6:error:Floating-point constant must be positive` |
+| `cp-086-refused-negative-base.spin2` | `x := -2.0 POW 2.0` | exit 1, `:6:error:Floating-point constant must be positive` |
+| `cp-086-pow-base-runtime.spin2` | `b := 0.0`, then `x := b POW 2.0` | exit 0 |
+| `cp-086-constant-base-variable-exponent.spin2` | `x := -2.0 POW y` and `x := 0.0 POW y` | exit 0 |
+
+*Limits:* PNut-TS only; PNut was not run. The run-time result (NaN) is from the interpreter listing, not from a run. *→ EF:* none.

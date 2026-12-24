@@ -1,0 +1,7 @@
+{Spin2_v51}
+CON
+  _clkfreq = 200_000_000
+
+PUB main() | x
+  x := -2.0 POW 2.0
+  debug(uhex(x))
